@@ -71,12 +71,9 @@ from the skeleton. Its sibling `player_steal_skeleton_pre`, the frame
 before the steal resolves, holds the same SC block without the Incense, and
 seeded from it the pad tier is a draw: a pair of `map01` monsters
 out-speeds a 17-HP fleer and deals more than 17 in one round whether the
-Run is caught or not. Walking straight out clears on 23 of 30 dealt
-streams, fighting every encounter instead on 13 of 21, and the one rest in
-reach, `dolk` P2[9] (the bed behind the inn's stair door), wipes on 14 of
-21 on the way there. From the post-steal frame the hand burns the Incense
+Run is caught or not. From the post-steal frame the hand burns the Incense
 before it sets out, no region rolls between `dolk` and Rim Elm, and the
-pad tier clears on the default stream and on seeds 1..40 alike.
+pad tier clears on the default stream and on seeds 1..40.
 
 ## A boss the anchor's party cannot outlast
 
@@ -97,8 +94,9 @@ turn to drop again. Below half HP, on a turn its core picked a strike, it
 arms Genocidal Cannon half the time, and from then on every turn is the
 cannon - about 1800 to each member, more than Vahn or Noa holds - for as
 long as its 3000 MP lasts. The next anchor's save (`PRO-10`) holds the same
-party at 3090..3583 HP. Unequipped, the hand beats Songi on 2 of 10 dealt
-streams.
+party at 3090..3583 HP; the playthrough's play-time counter advances about
+five hours between the two. Unequipped, the hand beats Songi on about one
+dealt stream in five.
 
 What a player does after that game over is equip for the fight. Songi's
 element is Dark, the cannon goes through the resist-respecting wrapper, and
@@ -110,12 +108,11 @@ against that boss's element (passive `0x1D + element`, record `+0x1D`) on
 every present member without one: Start, Equip, the member, the third Goods
 row, the guard, Yes. The third row is the slot a player keeps the least for:
 against Songi the Defender Chain's evasion, which Vahn and Noa carry second,
-is worth more than their third-slot Wonder Amulet and Spirit Talisman, and
-equipping the jewel there instead of over the chain wins on more streams.
+is worth more than their third-slot Wonder Amulet and Spirit Talisman.
 The strike combo still drops a full member, so the heal arm ignores a
 biggest-hit-seen larger than a member's whole HP when it sizes "in danger":
-holding everyone near full against a hit no heal outlasts had the guarded
-hand spending most turns on items.
+no heal outlasts that hit, and holding everyone near full against it spends
+the turns on items.
 
 A boss that **Stoned** a member is guarded against the stone instead of its
 element. Zora (`taiku`, monster 169) alternates Darkness Typhoon with Glare,
@@ -127,17 +124,11 @@ two statues). The reload wears Stone Guard (passive `0x1A`, Stone Amulet;
 Master Guard, the Wonder Amulet, counts too) in the third Goods slot. The
 fighter also treats a member that cannot take its turn (Numb, Sleep, Stone,
 Faint) as out of the round: it is neither the "weaker healer" a group heal
-is left to nor a heal target - the hand once left Spoon to a Stoned Gala
-for two rounds while Typhoon took Vahn and Noa from 791 and 717. From the
-seed-5 run's own `zora_castle` checkpoint the stretch clears on 9 of 9
-dealt streams (14 reloads) where it cleared on 6 of 9 (32 reloads) before.
+is left to nor a heal target.
 
 Part C does not wait to lose to her: the stretch to `conkram_past` wears the
 Stone guard from its first attempt (`ZORA_STRETCH`), as a player who has met
-her does, and a reload there deals a new hand as any other. Met without it,
-seed 7's party wiped with `595` of `22422` left and seven members downed; its
-guard retry on the same deal won in nine rounds, and worn from the start the
-fight is won first time on seed 7 and on the default deal (ten rounds each).
+her does, and a reload there deals a new hand as any other.
 
 Guarded, the hand still beats Songi only about half the time. The losses
 are the cannon phase: below half HP Songi arms its party-wide cast
@@ -147,37 +138,27 @@ ahead of the party (about 161), so a heal committed in a round lands after
 that round's cannon. Raising the heal line to four fifths of max HP, or
 handing out the Wonder Elixir (whose SPD share moves a member ahead of
 Songi) in place of the Power Elixir, each win on some streams and lose
-others. So a wipe after the guard retry, or a wipe with no boss element to
+others, so neither is the rule. A wipe after the guard retry, or a wipe with no boss element to
 guard, is reloaded again with a fresh hand - the rand stream advanced by an
 amount keyed on the attempt, standing in for the time a player spends on the
-game-over and card screens - up to `PAD_WIPE_ATTEMPTS` (six) attempts in all, twice that in the continuous run. The
-anchor itself points the same way: the playthrough's play-time counter
-advances about five hours between `PRO-04` (`noaru`) and `PRO-10`
-(`jouind`), over which the party's HP nearly doubles.
+game-over and card screens - up to `PAD_WIPE_ATTEMPTS` (six) attempts in all, twice that in the continuous run.
 
 Three reads keep the cannon phase from being lost on the turn order. Once
 the party-wide hit has landed two rounds running, the hit is the foe's every
 turn, and one group heal is queued each round while some member could not
-take two more of it, full HP or not: the hand that healed only once members
-read low healed one round, swung with all three the next, and the cannon
-that opened the round after dropped two members at once. The second group
+take two more of it, full HP or not. The second group
 heal a round (the backup against a caster drawn behind the foe) is cast only
-with three members standing: with one member down, Noa and Gala cast Spoon
-side by side round after round and dealt nothing until the battle stalled
-out unresolved, which ends an attempt without the reload a wipe gets. And in
+with three members standing, or two healers deal nothing until the battle
+stalls out unresolved, which ends an attempt without the reload a wipe gets. And in
 a fight down to one foe, a member whose next attack takes off at least what
 the foe still holds swings ahead of every heal, revive, item and stance,
 reckoned from the least each of its attack kinds (a spell it can still pay
-for, or an Arts entry its gauge pays for now) dealt this battle: a lone Gala at
-full HP revived Vahn into Songi's next strike round after round with Songi at
-366 HP. An Arts entry is counted only while the gauge pays for it (`ART_DEALT`),
-since the entry a member types is the longest its gauge pays for: Gala's
-eight-press entry took 1000..2000 off Che Delilas at a full gauge, and read off
-that measure at a gauge of 58 he swung for the kill into Che's special
-unguarded, typed the five-press string the gauge allowed for 135, and fell with
-Che at 274 of 12000. Together they
-take the guarded hand from about two Songi wins in five to about three in
-five.
+for, or an Arts entry its gauge pays for now) dealt this battle. An Arts entry is
+counted only while the gauge pays for it (`ART_DEALT`), since the entry a member
+types is the longest its gauge pays for: Gala's eight-press entry takes
+1000..2000 off Che Delilas at a full gauge and his five-press string at a gauge
+of 58 about 135. With these reads the guarded hand beats Songi about three
+times in five.
 
 Which hand the default stream deals moves with any change to how long a cast
 runs: seating Gilium's creature on the pass that drains PROT 0923's arm-3
@@ -189,8 +170,7 @@ before reading it as a regression.
 
 The pad heal outside battle re-enters the Items screen while the party is
 still below its line: a use's result closes the screen back to the root
-menu, and a hand that stopped there walked on with one member healed and
-another at 1% of its HP into the `jouina` encounter that wiped it.
+menu.
 
 A retry is reported as `pad (attempt N, element-E guards)`, or `pad (attempt N)`
 when there was no element to guard. The Jette
@@ -198,9 +178,7 @@ fight on `jette_fortress_late -> noaru_valley` is the same shape: a Dark
 50000 HP boss the unguarded hand loses at about half its HP, and wins once
 guarded. It is met in the **seated** pass too, so the seated pass takes the
 same guard retry - once, from the same seed - and reports it as `seated
-(element-E guards)`; unguarded, that one hand decided the segment's
-`progresses` and `pad` tiers together, and any change to how long a battle
-action runs moved it.
+(element-E guards)`.
 
 ## Lifts that ask first
 
@@ -222,12 +200,10 @@ it walks to the nearest reachable lift band's side, presses onto it once,
 and answers the picker with the option that does not just step it back
 (`script_runner::ride_option`, live only during that ride). It then tries
 the hop again, up to `MAX_CROSS_OVERS` times per scene. Pressing once and
-no further matters: a walk that kept its goal after the car set the party
-down walked straight onto the far landing's band and rode back.
+no further matters: a walk that keeps its goal after the car sets the party
+down walks straight onto the far landing's band and rides back.
 
 Whether a beat reaches the pocket at all depends on the dealt stream (the
 walks and fights before it), so this stall comes and goes with any change
-to battle timing. Over the default stream and `LEGAIA_FGL_RNG_SEED` 1..32,
-the stranded hand lost `noaru_valley -> bio_castle`'s `pad` tier on 10 to
-13 of the 33, a different set whenever battle timing moved; riding out, it
-loses none.
+to battle timing; riding out keeps the segment's `pad` tier on every
+stream of `LEGAIA_FGL_RNG_SEED` 1..32.
