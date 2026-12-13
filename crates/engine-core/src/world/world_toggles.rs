@@ -715,6 +715,22 @@ pub struct WorldToggles {
     /// [`Self::pin_retail`] leaves it alone; the native session takes
     /// `LEGAIA_FIELD_COST_IRQ_COUNT=0` / `=1` over the default.
     pub field_cost_irq_count: bool,
+    /// Under [`Self::field_cost_irq_count`], count a frame's vblanks from
+    /// its `VSync` return, a vblank handler into the vsync
+    /// ([`field_frame_units::VSYNC_RETURN_OFFSET_X100`](super::field_frame_units::VSYNC_RETURN_OFFSET_X100)):
+    /// a frame takes the next vblank once its work passes about `250`
+    /// hblanks rather than `261`, as retail's frame times read. On by
+    /// default: the cutscene films' summed last op falls `61` to `44`,
+    /// widest `104` to `88`, camera vsyncs off `15461` to `12817`
+    /// (`nilboa` `P2[11]` and `bylon` `P2[17]` land every op). A timing
+    /// model, so [`Self::pin_retail`] leaves it alone; the native session
+    /// takes `LEGAIA_FIELD_COST_VSYNC_RETURN=0` / `=1` over the default.
+    pub field_cost_vsync_return: bool,
+    /// Price a clip-arm model's quads apart from its triangles
+    /// (`field_frame_units::CLIP_QUAD_CYCLES`). On by default; a timing
+    /// model, so [`Self::pin_retail`] leaves it alone; the native session
+    /// takes `LEGAIA_FIELD_COST_CLIP_QUADS=0` / `=1` over the default.
+    pub field_cost_clip_quads: bool,
     /// Under [`Self::derived_frame_cost`], charge a field frame the score's
     /// note-ons in the vblanks its time spans: the vblank handler runs the
     /// score calc `FUN_80062F98`, and each note it keys costs the note
@@ -1298,6 +1314,8 @@ impl WorldToggles {
             field_cost_clut_fades: true,
             pager_frame_phase: true,
             field_cost_irq_count: true,
+            field_cost_vsync_return: true,
+            field_cost_clip_quads: true,
             field_cost_score_notes: true,
             field_cost_score_fade: true,
             field_cost_sprite_near: true,

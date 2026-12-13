@@ -607,6 +607,9 @@ pub struct FieldFrameFeatures {
     /// inside the row's slab, which the renderer keeps and links
     /// ([`World::effect_clip_keeps_anchor`]).
     pub npc_clip_kept_prims: u32,
+    /// Of [`Self::npc_clip_prims`]: the quads, priced apart under
+    /// [`WorldToggles::field_cost_clip_quads`](super::WorldToggles::field_cost_clip_quads).
+    pub npc_clip_quads: u32,
     pub list_actors: u32,
     /// The live script actors (field-VM channels: placements and bound
     /// objects), each an entry of the tick and render lists.
@@ -763,6 +766,9 @@ pub struct FieldFrameFeatures {
     /// ([`WorldToggles::field_cost_irq_count`](super::WorldToggles::field_cost_irq_count))
     /// rather than a share per hblank of work.
     pub irq_by_vblank: bool,
+    /// The vblanks counted from the frame's `VSync` return
+    /// ([`WorldToggles::field_cost_vsync_return`](super::WorldToggles::field_cost_vsync_return)).
+    pub irq_from_return: bool,
 }
 
 /// The swap poller's stage-6 pass on PCSX-Redux's scale, the re-attach
@@ -1561,6 +1567,7 @@ impl World {
             morph_weight_rest_vertices: morph_weights[1],
             morph_weight_deltas: morph_weights[2],
             irq_by_vblank: self.toggles.field_cost_irq_count,
+            irq_from_return: self.toggles.field_cost_vsync_return,
             ripple_bands: self.toggles.field_cost_ripple && self.field_ripple_rows().is_some(),
             floor_scan_cycles: if self.toggles.field_cost_exact_paths {
                 self.field_floor_scan_cycles()
@@ -1843,6 +1850,16 @@ impl World {
                 let prims = m.kinds.iter().map(|&k| u32::from(k)).sum::<u32>();
                 f.npc_clip_objects += u32::from(m.objects);
                 f.npc_clip_prims += prims;
+                if self.toggles.field_cost_clip_quads {
+                    // The TMD kinds alternate triangle and quad.
+                    f.npc_clip_quads += m
+                        .kinds
+                        .iter()
+                        .skip(1)
+                        .step_by(2)
+                        .map(|&k| u32::from(k))
+                        .sum::<u32>();
+                }
                 if self.effect_clip_keeps_anchor(c.ctx.field_42, c.ctx.field_72, [x, y, z]) {
                     f.npc_clip_kept_prims += prims;
                 }

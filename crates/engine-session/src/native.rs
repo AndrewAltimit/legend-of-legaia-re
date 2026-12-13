@@ -563,6 +563,18 @@ pub fn apply_env_world_toggles(toggles: &mut legaia_engine_core::world::WorldTog
             "LEGAIA_FIELD_COST_IRQ_COUNT",
             &mut toggles.field_cost_irq_count,
         ),
+        // The vblanks counted from the frame's `VSync` return
+        // (`WorldToggles::field_cost_vsync_return`).
+        (
+            "LEGAIA_FIELD_COST_VSYNC_RETURN",
+            &mut toggles.field_cost_vsync_return,
+        ),
+        // A clip-arm model's quads priced apart
+        // (`WorldToggles::field_cost_clip_quads`).
+        (
+            "LEGAIA_FIELD_COST_CLIP_QUADS",
+            &mut toggles.field_cost_clip_quads,
+        ),
         // The score's note-ons in the vblanks a frame spans
         // (`WorldToggles::field_cost_score_notes`).
         (

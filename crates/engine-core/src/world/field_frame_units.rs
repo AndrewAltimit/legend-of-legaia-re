@@ -267,6 +267,17 @@ const NPC_CYCLES: i64 = 148 + 1297;
 /// [`World::effect_clip_keeps_anchor`]: crate::world::World::effect_clip_keeps_anchor
 const CLIP_OBJECT_CYCLES: i64 = 919 + 1610 + 600;
 const CLIP_PRIM_CYCLES: i64 = 462;
+/// A quad through the clip arm: its fourth corner through `FUN_80027F00`'s
+/// two slab tests and the renderer's walk. Fitted with the triangle at
+/// [`CLIP_PRIM_CYCLES`] on three bodies none of whose primitives the slab
+/// keeps or few: `kor5` `P2[5]`'s two raised models at vsync `77` of the
+/// raise (`retail-exec actor-draws`, `149014` cycles for `10` objects,
+/// `130` triangles and `95` quads; `50104` for one object, `79` and `16`)
+/// and Zeto at vsync `700` of his line (`102780` for `6` objects, `63` and
+/// `82`, `14` kept); each lands within `2%` (`607`, `655` and `629` a quad
+/// alone). Priced as triangles, `kor5`'s pair read `17000` cycles short and
+/// the raise's first clone frame missed the `0x2D0` rung retail's crosses.
+const CLIP_QUAD_CYCLES: i64 = 617;
 const CLIP_KEPT_PRIM_CYCLES: i64 = 236;
 /// A model object a non-zero `+0x7A` sends through the shatter renderer
 /// (`0x8001BC94..0x8001BD78`): the object path's own share (`919`), the
@@ -630,16 +641,39 @@ pub fn score_note_ons_x100(n: u32) -> i64 {
         / CYCLES_PER_HBLANK_X100
 }
 
+/// Where a frame's time starts in its vsync, in hblanks x 100: the pacer's
+/// `VSync(step)` returns once the vblank's handler has run, and the frame
+/// time `FUN_800173BC` reads (`VSync(1)`) counts from that return, so the
+/// next vblank lands `263` less this into the frame's work, not `263`.
+/// Read off the PCSX-Redux films' frame times (the cutscene, field-sound and
+/// lane walk films, every distinct ring sample): the times stand thick to
+/// `251` and resume at `263`, with `252..257` all but empty (`16`, `1`,
+/// `10`, `2`, `10`, `9` against `113` at `251`); a frame that crosses a
+/// second vblank does the same, `514` then nothing to `521` and none
+/// thick before `526`. A frame whose time with no vblank inside would pass
+/// `252` takes the vblank, so the return sits a vblank handler
+/// ([`VBLANK_HANDLER_X100`]) into its vsync. The frame-span trace on Zeto's
+/// line reads the same offset (`11.6..12.6`) for the vblank's entry
+/// through the exception vector.
+pub const VSYNC_RETURN_OFFSET_X100: i64 = VBLANK_HANDLER_X100;
+
 /// The interrupt time, in hblanks x 100, of a frame whose work is
 /// `work_x100`: the count of vblanks its time `work + interrupts` spans,
-/// solved upward from none.
-pub fn frame_interrupt_x100(work_x100: i64) -> i64 {
+/// solved upward from none. With `from_return` the time counts from the
+/// `VSync` return [`VSYNC_RETURN_OFFSET_X100`] into the vsync, so each
+/// vblank lands that much sooner in the work.
+pub fn frame_interrupt_x100(work_x100: i64, from_return: bool) -> i64 {
     let irq = |n: i64| match n {
         0..=2 => FRAME_INTERRUPT_X100[n as usize],
         _ => FRAME_INTERRUPT_X100[2] + (n - 2) * VBLANK_HANDLER_X100,
     };
+    let offset = if from_return {
+        VSYNC_RETURN_OFFSET_X100
+    } else {
+        0
+    };
     let mut n = 0;
-    while n < 8 && work_x100 + irq(n) >= 263 * 100 * (n + 1) {
+    while n < 8 && work_x100 + irq(n) + offset >= 263 * 100 * (n + 1) {
         n += 1;
     }
     irq(n)
@@ -882,6 +916,7 @@ pub fn derived_field_frame_parts(f: &FieldFrameFeatures) -> [i32; 6] {
         + (f.npc_outcome_cycles_x10 / 10) as i64
         + n(f.npc_clip_objects) * CLIP_OBJECT_CYCLES
         + n(f.npc_clip_prims) * CLIP_PRIM_CYCLES
+        + n(f.npc_clip_quads) * (CLIP_QUAD_CYCLES - CLIP_PRIM_CYCLES)
         + n(f.npc_clip_kept_prims) * CLIP_KEPT_PRIM_CYCLES
         + n(f.npc_shatter_objects) * SHATTER_OBJECT_CYCLES
         + n(f.npc_shatter_verts) * SHATTER_VERTEX_CYCLES
@@ -1016,7 +1051,7 @@ pub fn derived_field_frame_parts(f: &FieldFrameFeatures) -> [i32; 6] {
     // others.
     let irq = i64::from(VBLANK_INTERRUPT_CYCLES + OTHER_INTERRUPT_CYCLES_PER_VSYNC);
     let total_x100 = if f.irq_by_vblank {
-        work_x100 + frame_interrupt_x100(work_x100)
+        work_x100 + frame_interrupt_x100(work_x100, f.irq_from_return)
     } else {
         work_x100 + work_x100 * irq * 100 / (263 * CYCLES_PER_HBLANK_X100)
     };
@@ -1496,13 +1531,22 @@ mod tests {
     /// each boundary.
     #[test]
     fn a_frames_interrupts_step_by_the_vblanks_it_spans() {
-        assert_eq!(frame_interrupt_x100(200 * 100), 215);
+        assert_eq!(frame_interrupt_x100(200 * 100, false), 215);
         // `260 + 2.2` stays inside the first vblank; `261 + 2.2` crosses it.
-        assert_eq!(frame_interrupt_x100(260 * 100), 215);
-        assert_eq!(frame_interrupt_x100(261 * 100), 1376);
-        assert_eq!(frame_interrupt_x100(480 * 100), 1376);
-        assert_eq!(frame_interrupt_x100(662 * 100), 2262);
-        assert_eq!(frame_interrupt_x100(780 * 100), 2262 + 1100);
+        assert_eq!(frame_interrupt_x100(260 * 100, false), 215);
+        assert_eq!(frame_interrupt_x100(261 * 100, false), 1376);
+        assert_eq!(frame_interrupt_x100(480 * 100, false), 1376);
+        assert_eq!(frame_interrupt_x100(662 * 100, false), 2262);
+        assert_eq!(frame_interrupt_x100(780 * 100, false), 2262 + 1100);
+        // From the `VSync` return the first vblank lands `11` hblanks
+        // sooner: `249 + 2.2` stays inside it, `250 + 2.2` crosses, and so
+        // on past each rung (`nilboa` `P2[11]`'s box frames, about `257` of
+        // work, run `269..286` on retail).
+        assert_eq!(frame_interrupt_x100(249 * 100, true), 215);
+        assert_eq!(frame_interrupt_x100(250 * 100, true), 1376);
+        assert_eq!(frame_interrupt_x100(257 * 100, true), 1376);
+        assert_eq!(frame_interrupt_x100(500 * 100, true), 1376);
+        assert_eq!(frame_interrupt_x100(504 * 100, true), 2262);
     }
 
     /// The party HUD's panel costs its column per member and each printed
