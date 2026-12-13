@@ -78,6 +78,16 @@ pub(super) enum ToolRow {
     Enter(KeyCode),
 }
 
+impl ToolRow {
+    /// Whether the original game runs with this switch on. A switch is drawn
+    /// in the settings page's "differs from the original" ink only when it
+    /// differs: *Battle cadence* is on in the original, so its default On is
+    /// plain and its Off is marked.
+    const fn original_on(self) -> bool {
+        matches!(self, ToolRow::BattleCadence)
+    }
+}
+
 /// The rows: control, label, one line of help.
 pub(super) const TOOL_ROWS: [(ToolRow, &str, &str); 30] = [
     (
@@ -1178,7 +1188,7 @@ impl PlayWindowApp {
                 (ToolValue::Press(_), false) => String::new(),
             };
             let ink = match (&value, focused) {
-                (ToolValue::Switch(true), _) => changed,
+                (ToolValue::Switch(on), _) if *on != row.original_on() => changed,
                 (_, true) => key_ink,
                 _ => text,
             };
