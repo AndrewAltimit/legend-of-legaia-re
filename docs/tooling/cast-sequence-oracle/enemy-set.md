@@ -158,7 +158,11 @@ already holds the pass's wind is the state's own timing:
 - saved before the pass began (its frame counter `gp+0x480` one short of the row's), the RAM is
   wound on to the row and the pass taken back off. Such a state can also show the turned counter
   on the recording's first row and hold it `step + 1` rows: that row is the vsync the state was
-  taken in, ahead of the pass's own `step`;
+  taken in, ahead of the pass's own `step`. A state whose seed word `0x80009010` is still the
+  first row's stands ahead of the pass's head draw as well, and has not wound the pass however
+  many rows hold the counter: `uru2_nurga_glare` (step `4`, frame `145` in the RAM, `146` on
+  three rows) stood its horizon mist two units round with the pass left on (`exact` `.9666`)
+  and reads `.9986` with it off;
 - saved inside the pass, the RAM holds the wind only past the frame driver's head-of-pass
   `rand()` draw, which the wind follows. A heavy pass's work runs past its first vsync
   (`_w75-s3/nova_scythe`'s RAM images read the counter turned at vsync `93` and the angle at
