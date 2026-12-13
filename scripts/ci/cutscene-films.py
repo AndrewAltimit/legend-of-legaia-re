@@ -204,6 +204,28 @@ def camera_line(r):
     return f"    camera first off at vsync {f['vsync']}, {at}: {'/'.join(f['words'])}; off per word: {words}"
 
 
+def opening_costs(cache, film):
+    """The frame-time samples retail's film measured before the walk-on
+    poke, the frame in flight at the save left out: the anchor's level on
+    the film's own CPU core (`LEGAIA_RC_ANCHOR_FILM`; a state's ring may
+    have been measured on another, see `walk_film.rs`'s
+    `film_opening_costs`). Empty without a cached film."""
+    path = Path(cache) / film["name"] / "walk_film.csv"
+    if not path.exists():
+        return []
+    out, last = [], None
+    for r in rows(path):
+        if int(r["vsync"]) >= POKE_AT:
+            break
+        cur = r.get("ring_cur")
+        if cur is None or not r.get("frame_cost"):
+            return []
+        if last is not None and cur != last:
+            out.append(r["frame_cost"])
+        last = cur
+    return out
+
+
 def run_engine(a, film):
     out = Path(a.out) / film["name"]
     out.mkdir(parents=True, exist_ok=True)
@@ -216,6 +238,8 @@ def run_engine(a, film):
         LEGAIA_RC_WALK_TICKS=str(film["frames"]),
         RUST_LOG="error",
     )
+    if a.film_anchor and (costs := opening_costs(a.cache, film)) and "LEGAIA_RC_ANCHOR_FILM" not in env:
+        env["LEGAIA_RC_ANCHOR_FILM"] = ",".join(costs)
     engine = os.environ.get("LEGAIA_ENGINE_BIN") or str(REPO / "target/release-test/legaia-engine")
     with open(out / "engine.log", "w") as log:
         subprocess.run(
@@ -336,6 +360,9 @@ def main():
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument("--only", help="comma list of film names")
     ap.add_argument("--cache", default=str(CACHE), help="where the retail sides are kept")
+    ap.add_argument("--film-anchor", action="store_true",
+                    help="anchor the frame-cost model on retail's opening frames (the film's CPU core), "
+                         "not the state's ring (LEGAIA_RC_ANCHOR_FILM; opt-in)")
     ap.add_argument("--out", default=str(REPO / "captures/films/cutscene"))
     ap.add_argument("--record", action="store_true", help="record the retail sides the cache lacks first")
     ap.add_argument("--iso", default=os.environ.get("LEGAIA_DISC_BIN"))
