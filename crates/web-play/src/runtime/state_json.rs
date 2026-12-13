@@ -66,22 +66,15 @@ impl LegaiaRuntime {
     }
 
     /// Which key hint the page lays over the picture: `1` while a held
-    /// Select would skip the opening (the native window's line asks the same
-    /// `World::prologue_skip_ready`), `2` while the player walks free (the
-    /// menu button would open the pause menu), else `0`.
+    /// Select would skip the opening, `2` while the player walks free (the
+    /// menu button would open the pause menu), else `0` - the native
+    /// window's hint from the same rule
+    /// ([`legaia_engine_session::key_hint::key_hint`]).
     pub fn play_key_hint(&self) -> u8 {
         let Some(w) = self.scene_host.host().map(|h| &h.world) else {
             return 0;
         };
-        if w.prologue_skip_ready() {
-            1
-        } else if matches!(w.mode, SceneMode::Field | SceneMode::WorldMap)
-            && w.field_menu_open_allowed()
-        {
-            2
-        } else {
-            0
-        }
+        legaia_engine_session::key_hint::key_hint(w).code()
     }
 
     /// The `F1` diagnostic rows, one per line: the native window's rows from

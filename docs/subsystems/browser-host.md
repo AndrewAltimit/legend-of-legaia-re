@@ -325,8 +325,10 @@ picture is in view. The page therefore lays a line of its own over the picture's
 foot (`#play-key-hint`), as the window's start-up hint does: the title's keys while
 the title card is up, *Hold Right Shift to skip the opening* while the skip would
 work, and the walking keys for the first seconds a visit walks free.
-`play_key_hint` says which of the last two applies; the names are the bound keys'
-or the controller's. A notice takes the line's place, and it is hidden with the
+`play_key_hint` says which of the last two applies, from the rule the window's
+own lines use (`legaia_engine_session::key_hint`); the names are the bound keys'
+or the controller's. The walking line shows for twelve seconds of frames that
+walk free, so the opening and a first cutscene do not spend it. A notice takes the line's place, and it is hidden with the
 on-screen pad up.
 
 A hidden tab gets no display frames, so the game stands still; the page holds the

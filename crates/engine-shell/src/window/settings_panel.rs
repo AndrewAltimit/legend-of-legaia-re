@@ -1383,7 +1383,7 @@ mod tests {
             "Cross use  Circle close"
         );
     }
-    use crate::window::app_state::startup_hint_line;
+    use crate::window::app_state::{startup_hint_line, title_hint_line};
 
     #[test]
     fn page_rows_are_game_options_and_unique() {
@@ -1592,6 +1592,14 @@ mod tests {
                 }
             }
             assert!(width(&startup_hint_line("Z", "S")) <= 310);
+            assert!(width(&title_hint_line("Enter", "Z")) <= 310);
+            // The walking line under the widest controller labels.
+            for walk in [
+                legaia_engine_session::key_hint::walk_hint_line("Arrow keys", "Z", "Enter"),
+                legaia_engine_session::key_hint::walk_hint_line("D-pad", a, b),
+            ] {
+                assert!(width(&walk) <= 310, "{walk}: {}", width(&walk));
+            }
             // The opening's skip hint under the widest controller label.
             let skip = crate::window::app_state::opening_skip_hint_line(a);
             assert!(width(&skip) <= 310, "{skip}: {}", width(&skip));

@@ -866,7 +866,11 @@ no pad input.
 The window's first twelve seconds say so at the bottom, with the keys Cross and
 Circle are on (*Z: confirm  S: back  F12: settings  Esc twice: quit*; with a
 controller pressed last, its own buttons and the Select+Start chord), until
-the panel is opened. A `--screenshot` capture leaves
+the panel is opened. Over the title, which asks for a button by name, the line
+names the key Start is on first (*Enter: Start  Z: confirm  F12: settings  Esc:
+quit*). The first twelve seconds of walking free name the walking keys
+(*Arrow keys: walk  Z: talk, confirm  Enter: menu*), as the browser play page
+does. A `--screenshot` capture leaves
 that line, the toggle notices and the quit prompt out, so it shows only what the
 game draws; `--screenshot-chrome` keeps them (for a documentation shot - they
 are timed by the wall clock, so such a capture is not frame-exact). A scripted

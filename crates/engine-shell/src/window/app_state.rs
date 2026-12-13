@@ -284,6 +284,25 @@ pub(in crate::window) fn startup_hint_line(cross: &str, circle: &str) -> String 
     format!("{cross}: confirm  {circle}: back  F12: settings  Esc twice: quit")
 }
 
+/// [`startup_hint_line`] over the title, which asks for a button by name
+/// (PRESS START BUTTON) that no key is called: the key Start is on comes
+/// first. The title has nothing to back out of, so Circle gives Start its
+/// room, and a first Esc says to press it again
+/// ([`QUIT_CONFIRM_WINDOW`]), so the line names one press.
+pub(in crate::window) fn title_hint_line(start: &str, cross: &str) -> String {
+    format!("{start}: Start  {cross}: confirm  F12: settings  Esc: quit")
+}
+
+/// Milliseconds on a monotonic clock that starts at the first call: the
+/// walking line's budget is counted on it.
+pub(in crate::window) fn hint_clock_ms() -> u64 {
+    static EPOCH: std::sync::OnceLock<std::time::Instant> = std::sync::OnceLock::new();
+    EPOCH
+        .get_or_init(std::time::Instant::now)
+        .elapsed()
+        .as_millis() as u64
+}
+
 /// The title's line after the launcher's *Play online*: what opens the
 /// Multiplayer screen. `cross` is the key or button Cross is on.
 pub(in crate::window) fn online_hint_line(cross: &str) -> String {
@@ -338,6 +357,12 @@ impl StartupHint {
     /// done.
     pub(in crate::window) fn dismiss(&mut self) {
         self.dismissed = true;
+    }
+
+    /// Armed: a player's window (or a capture that keeps its chrome), the
+    /// panel opened or not. The walking line asks this.
+    pub(in crate::window) fn armed(&self) -> bool {
+        self.armed
     }
 
     /// Armed and not yet dismissed (the panel opened): what a screen that
@@ -1301,6 +1326,10 @@ pub(super) struct PlayWindowApp {
     pub(super) options_save_error: std::cell::RefCell<Option<String>>,
     /// The start-up line pointing at that panel ([`StartupHint`]).
     pub(super) startup_hint: StartupHint,
+    /// The walking line's budget over the first steps of play
+    /// ([`legaia_engine_session::key_hint::WalkHintClock`]), the page's
+    /// walking hint's rule; shown only where [`StartupHint`] is armed.
+    pub(super) walk_hint: std::cell::Cell<legaia_engine_session::key_hint::WalkHintClock>,
     /// The help key held down, so its auto-repeat does not flip the panel.
     pub(super) help_key_held: Option<KeyCode>,
     /// The title bar text last written (`sync_minigame_caption_title`): the
