@@ -271,6 +271,15 @@ groups, primitives and cycles its drawing ran, the vertices the morph blend ran
 over, and its colour word. It is what the engine's model, placed, bank and
 morph counts are checked against.
 
+`retail-exec actor-units --state <state> --actor <record>` breaks one of those
+entries into the actor pass's units, as `field-units` does the whole pass: the
+model draw, the morph stage, each dispatcher draw and group decode, and each
+primitive by its leaf (kind and bank) and its fate (`linked`, `rejected`,
+`+offtest`), with the header word of each group the dispatcher read
+(`group word <word> k<kind>`, the kind `word >> 17`). `--entry N` takes the
+actor's `N`-th list entry, `--skip N` a later frame. It is what a model's
+priced leaf outcomes are checked against, primitive class by primitive class.
+
 `retail-exec actor-ticks --scenario <label>` lists every entry the five tick
 passes (`FUN_8002519C`) walk: the record, its tick handler (`+0x0C`), draw
 kind, sub-mode, flags and the cycles its tick ran. Over thirteen states a

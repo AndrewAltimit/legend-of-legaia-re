@@ -29,6 +29,19 @@ enum Cmd {
     /// frame: record, tick handler, draw kind, sub-mode, flags and the
     /// cycles its tick ran.
     ActorTicks(UnitsArgs),
+    /// One actor's render-list iteration on the first whole frame (after
+    /// `--skip`), broken into the actor pass's units:
+    /// `unit,count,cycles,cycles_per_unit`.
+    ActorUnits {
+        #[command(flatten)]
+        units: UnitsArgs,
+        /// The actor record, hex.
+        #[arg(long)]
+        actor: String,
+        /// Which of the actor's list entries (`0` the first).
+        #[arg(long, default_value_t = 0)]
+        entry: usize,
+    },
     /// Print where a PCSX-Redux state's CPU stood and the interrupt and
     /// counter registers it saved.
     StateInfo {
@@ -319,6 +332,21 @@ fn main() -> Result<()> {
                     d.morph_vertices,
                     d.colour
                 );
+            }
+        }
+        Cmd::ActorUnits {
+            units,
+            actor,
+            entry,
+        } => {
+            let s = units.state.load()?;
+            let a = u32::from_str_radix(actor.trim_start_matches("0x"), 16)?;
+            let pu = psx_retail_exec::field_units::actor_units_after(&s, units.skip, a, entry)?;
+            println!("unit,count,cycles,cycles_per_unit");
+            println!("total,1,{},", pu.total);
+            for (u, (n, c)) in &pu.units {
+                let per = if *n > 0 { *c as f64 / *n as f64 } else { 0.0 };
+                println!("{u},{n},{c},{per:.1}");
             }
         }
         Cmd::FieldUnits(a) => {
