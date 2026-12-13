@@ -522,6 +522,9 @@ impl World {
             c.cursor = 0;
             if self.clock.game_tick_live {
                 c.tick_scaled(u16::from(self.clock.frame_step.max(1)));
+                if self.npcs.bind_owes_frame_tick {
+                    c.tick_scaled(u16::from(self.clock.frame_step.max(1)));
+                }
             }
         }
     }
@@ -590,6 +593,9 @@ impl World {
         cursor.flags = flags;
         if self.clock.game_tick_live {
             cursor.tick_scaled(u16::from(self.clock.frame_step.max(1)));
+            if self.npcs.bind_owes_frame_tick {
+                cursor.tick_scaled(u16::from(self.clock.frame_step.max(1)));
+            }
         }
         let out = cursor.flags;
         self.npcs.clip_cursors.insert(slot, cursor);

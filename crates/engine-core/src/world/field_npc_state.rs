@@ -388,6 +388,10 @@ pub struct FieldNpcState {
     /// `+0x6A` each tick, as retail's clip tick does. A host's bind (whose
     /// step is already folded at the template rate) drops the slot.
     pub(crate) clip_rate_live: std::collections::BTreeSet<u8>,
+    /// Raised while a walk-on record takes its first slice behind the
+    /// frame's anim tick ([`crate::world::World::step_walk_on_first_slice`]):
+    /// a clip the slice binds still owes the frame's own tick.
+    pub(crate) bind_owes_frame_tick: bool,
     /// The bone count each animated NPC's clip was first bound with, keyed
     /// by placement slot - the count the hosts cut its mesh to. A re-target
     /// to a clip of another count is refused
@@ -481,6 +485,7 @@ impl FieldNpcState {
             clip_players: std::collections::BTreeMap::new(),
             phase_draws: std::collections::HashMap::new(),
             clip_rate_live: std::collections::BTreeSet::new(),
+            bind_owes_frame_tick: false,
             clip_bones: std::collections::HashMap::new(),
             glide_y: std::collections::HashMap::new(),
             cull_view: None,

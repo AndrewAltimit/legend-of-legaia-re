@@ -1282,6 +1282,27 @@ impl World {
         }
     }
 
+    /// A walk-on record's first slice, run behind the world tick on the game
+    /// frame the tile dispatch spawned it.
+    ///
+    /// Retail runs that slice from the record's context node, which the
+    /// allocator links into list `_DAT_8007C34C`, ahead of the placements'
+    /// list `_DAT_8007C354` in the walk (`FUN_8002519C`), so every placement
+    /// the slice pokes takes the frame's anim tick (`FUN_800204F8` from
+    /// `FUN_8003BC08`) after the poke. The port's dispatch comes after that
+    /// tick, so a clip the slice binds (`A2 <id> <clip>`) takes the frame's
+    /// step there as well as the bind's own. `uru` `P2[30..34]` open on `A2 2A
+    /// 2D` and spin on its end latch: the retail film reads flat 42's cursor
+    /// at `64` on the poke frame (rate `32`, the bind's step and the tick's),
+    /// and passes the latch a frame before a port that took only the bind's.
+    ///
+    /// REF: FUN_8002519C, FUN_800204F8, FUN_8003BDE0
+    pub fn step_walk_on_first_slice(&mut self) {
+        self.npcs.bind_owes_frame_tick = true;
+        self.step_cutscene_timeline();
+        self.npcs.bind_owes_frame_tick = false;
+    }
+
     // REF: FUN_8003BDE0
     pub fn step_cutscene_timeline(&mut self) {
         let Some(mut tl) = self.cutscene.timeline.take() else {
