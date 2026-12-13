@@ -308,8 +308,8 @@ actor it belongs to.
   `CutsceneTimeline::interaction_slot`) ends the same way, with the cursor
   handed back to the placement's channel. `town0d`'s Tetsu closes his
   "Nothing in particular." branch with a box, then `26 02 00` and the `26`
-  loop-back to his greeting; his other branches lead back to a picker.
-  Without the rule no option left the conversation.
+  loop-back to his greeting; his other branches lead back to a picker, so
+  this branch is the only way out of the conversation.
 
 A spawned cutscene record keeps running past its boxes: it is not a touched
 context, and its boxes are followed by `0x48` or `0x24`.

@@ -36,8 +36,8 @@ The new record takes its first slice in the game frame that spawned it.
 `FUN_80020DE0` appends its context to the actor list, and the list walk
 `FUN_8002519C` reads each node's link before it ticks the node (`lw s1,(s1)` at
 `0x800251D8`), so the walk reaches the record behind its spawner. The one
-exception is a spawner that stands last on the list: its link was read as zero,
-and the record waits for the next frame (`uru` `P2[30]`, `[32]` and `[34]`,
+exception is a spawner that stands last on the list: its link reads zero, and
+the record waits for the next frame (`uru` `P2[30]`, `[32]` and `[34]`,
 against `conc2` `P2[11]` and the credits' `edkorout`). The port keeps no list
 order and always takes the first case
 (`World::step_last_helper_in_spawn_pass`).

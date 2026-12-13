@@ -48,11 +48,10 @@ corpus. When that does not hold, one MAN reached through two scenes' windows
 inflates every count over it by an amount no assertion inside the census can
 see.
 
-The superseded declared-span entry size broke exactly this. A scene block with
-no asset-table bundle of its own (`gameover_data`) over-read into its
-neighbour's bundle and presented `town01`'s MAN as a second copy under its own
-name. With the entry size corrected the block resolves no MAN, and the Rim Elm
-renditions gating the opening one-shot `0x225` are the three real ones
+Entry size is what keeps it true: a scene block with no asset-table bundle of
+its own (`gameover_data`) resolves no MAN, where an entry size read past its
+end would present its neighbour `town01`'s MAN as a second copy under its own
+name ([`prot.md`](../../formats/prot.md)). The Rim Elm renditions gating the opening one-shot `0x225` are the three real ones
 (`town01` / `town0b` / `town0c`), each a distinct PROT entry at a distinct
 start LBA. The property is asserted disc-wide by
 `no_two_man_carriers_share_bytes_disc_wide`.
