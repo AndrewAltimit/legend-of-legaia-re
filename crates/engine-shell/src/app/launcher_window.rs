@@ -6394,11 +6394,16 @@ fn bound_message(before: &Mapping, after: &Mapping, button: &str, key: &str) -> 
     }
 }
 
+/// The Controls page's last line with no controller seen. It is drawn on one
+/// line and ellipsized past the panel, so it is short enough to fit whole
+/// (`the_no_controller_line_fits_the_panel`).
+const NO_CONTROLLER: &str = "No controller yet: plug one in.";
+
 /// The Controls page's last line: the controller connected (the first of
 /// several, with how many more), or how to get one seen.
 fn controller_line(names: &[String]) -> (String, Role) {
     match names {
-        [] => ("No controller: plug one in at any time.".into(), DIM),
+        [] => (NO_CONTROLLER.into(), DIM),
         [one] => (format!("Controller: {one}"), GOOD),
         [first, rest @ ..] => (format!("Controllers: {first} +{}", rest.len()), GOOD),
     }
@@ -7922,6 +7927,20 @@ mod tests {
                 bottom <= panel.y + panel.h - 2,
                 "{name}: the controls notes end at {bottom}, past the panel's {}",
                 panel.y + panel.h
+            );
+        }
+    }
+
+    /// The no-controller line is drawn ellipsized, so a line wider than the
+    /// panel lost its end ("plug one in at any...").
+    #[test]
+    fn the_no_controller_line_fits_the_panel() {
+        let panel = panel_rect(&BASE_STAGE);
+        for (font, condense, name) in fonts() {
+            let c = canvas_for(&font, condense);
+            assert!(
+                c.width(NO_CONTROLLER) <= panel.w - 20,
+                "{name}: the no-controller line is wider than the panel"
             );
         }
     }
