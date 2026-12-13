@@ -205,12 +205,10 @@ impl World {
                     // list's head (`0x80084598`), the list the battle party
                     // table is rebuilt from: the incoming leader fights
                     // first and the battle pre-stage reads their file.
-                    let mut list = self.party.active_party.clone();
-                    match list.first_mut() {
-                        Some(head) => *head = slot,
-                        None => list.push(slot),
-                    }
-                    self.set_active_party(list);
+                    // The talk's arm collapsed the list to one (count `1`
+                    // at `0x80084594`), so the table holds the new leader
+                    // alone until the lock drops and the party comes back.
+                    self.set_active_party(vec![slot]);
                     self.system_flag_clear(0x10);
                     self.system_flag_clear(0x11);
                     self.system_flag_clear(0x12);
