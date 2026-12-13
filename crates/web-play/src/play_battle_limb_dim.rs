@@ -47,8 +47,10 @@ impl LegaiaRuntime {
     /// Returned as `f64` so the full 53-bit value survives the JS boundary.
     pub fn play_battle_actor_limb_key(&self, i: u32) -> f64 {
         // A body on handler bank 2 (the near-camera ghost) draws flat
-        // packets, so its colour stream moves with the bank too.
-        let flat = self.body_blend_plan(i).is_some_and(|p| p.flat_bank());
+        // packets, so its colour stream moves with the bank too - unless
+        // the table renderer draws it, which has no handler banks.
+        let flat =
+            self.body_blend_plan(i).is_some_and(|p| p.flat_bank()) && !self.body_blend_table(i);
         let Some(plan) = self.limb_dim_plan(i) else {
             return if flat { FLAT_BANK_KEY } else { 0.0 };
         };
@@ -72,7 +74,7 @@ impl LegaiaRuntime {
     /// (the rest stream when nothing dims), then flattened to each
     /// primitive's first corner when the body draws on handler bank 2
     /// (`BattleActorDrawPlan::apply_flat_bank_colours`, as the native window
-    /// does) - same layout as `play_battle_actor_flat_rgba`. Empty when the
+    /// does; a body the table renderer draws keeps its corners) - same layout as `play_battle_actor_flat_rgba`. Empty when the
     /// mesh has no stream.
     pub fn play_battle_actor_limb_rgba(&self, i: u32) -> Vec<u8> {
         let Some((_, flat, ids)) = self
@@ -96,6 +98,7 @@ impl LegaiaRuntime {
             }
         }
         if let Some(blend) = self.body_blend_plan(i)
+            && !self.body_blend_table(i)
             && let Some(indices) = self
                 .battle_render
                 .as_ref()

@@ -321,7 +321,7 @@ keeps the gate's frame (`RetailBattle::walk_in_shot_aligned`): the three Koru
 mid-casts hold the wind-up entry (`5` / `6` / `7`) at cursor `0` on the live
 slot and the run entry `1` at `136` on the displayed one, the run clip the
 walk-in played (`image` `.943` to `.976` each; the walk's floor rings
-[seated](battle-effects.md#a-turning-effect-parts-banks-are-a-clock) take them to `.997`). The walk itself is the fourth case
+[seated](battle-effects.md#a-turning-effect-parts-banks-are-a-clock) take them to `.997`). Thunder Needle's arm 2 raises the caster's node `+0x42` on the pass it stages the wind-up (`0x801F7760`), so that frame draws Koru without the floor clip too (`RetailBattle::engine_image_displayed_floor_clips`, `LEGAIA_SEAT_DISPLAYED_FLOOR_CLIP`): the RAM holds `+0x42 = 1`, but its finished ordering table draws Koru through the dispatcher's bank 2, flat quads the table renderer never emits. `koru_thunder_needle_mid_cast` reads `.987` on that seat, `.975` without. The walk itself is the fourth case
 (`RetailBattle::walk_arm_follow_aligned`): arm 0 of a walking body queues the
 walk clip with the `+0x1DC` bump (PROT 0952 at `0x801F72C4..0x801F72D0`), which
 commits it mid-clip on the next anim tick, so a capture one pass into the walk
