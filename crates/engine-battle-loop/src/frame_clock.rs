@@ -1490,6 +1490,39 @@ pub const fn arts_shout_window_hblanks(wait: u32, span: u16) -> u32 {
     wait + ARTS_SHOUT_READ_TAIL_HBLANKS + (span as u32 * ARTS_SHOUT_SPAN_MILLI_HBLANKS + 500) / 1000
 }
 
+/// Hblanks from an arts shout's `CdlReadS` to the stop watch's `Pause`, past
+/// the clip's sectors, before the sectors' own share
+/// ([`ARTS_SHOUT_SECTOR_MILLI_HBLANKS`]): `13.6` vsyncs
+/// ([`arts_shout_sector_window_hblanks`]).
+pub const ARTS_SHOUT_SECTOR_TAIL_HBLANKS: u32 = 3589;
+
+/// Thousandths of an hblank an arts shout's read takes a sector of its clip:
+/// `1.013` double-speed sector periods, the emulator deferring a sector
+/// while a poll's interrupt is pending.
+pub const ARTS_SHOUT_SECTOR_MILLI_HBLANKS: u32 = 106_592;
+
+/// The sectors the clip player sets an arts shout's end on: `span * 150 / 60`
+/// whole sectors past the clip's first (`0x8003D698..0x8003D6D8`). The
+/// division truncates, so a clip of an odd span ends half a sector, a fifth
+/// of a vsync, sooner than its span reads.
+pub const fn arts_shout_sectors(span: u16) -> u32 {
+    span as u32 * 150 / 60
+}
+
+/// [`arts_shout_window_hblanks`] counted in the clip's sectors, the law the
+/// grounded frame cost ends a shout's polls on. `--cd-trace` recordings of
+/// thirty-one shouts, spans `44` to `366` vsyncs (the party-arts set's, and
+/// Cyclone, Side Kick and Hyper Elbow), read the `CdlReadS` to `Pause` time
+/// at `18` hblanks rms on this line (`10` on the spans under `100`) and `46`
+/// on the span's own: the odd spans (`45`, `51`, `61`, `75`, `77`, `87`)
+/// pause `.13` to `.25` vsyncs under the even ones. A quarter vsync decides
+/// whether the pass behind the last polled one runs loaded: Cyclone's `75`
+/// pauses `89.36` vsyncs past its read, `89.4` here and `89.6` on the span.
+pub const fn arts_shout_sector_window_hblanks(wait: u32, span: u16) -> u32 {
+    wait + ARTS_SHOUT_SECTOR_TAIL_HBLANKS
+        + (arts_shout_sectors(span) * ARTS_SHOUT_SECTOR_MILLI_HBLANKS + 500) / 1000
+}
+
 /// Hblanks into a pass that its anim commit reaches the voice site on a
 /// console's clock, outside the commit's `"ME"` decode: the retail
 /// interpreter's clock at the clip player's `CdlSetloc` on the steal's two
@@ -2427,6 +2460,30 @@ mod tests {
 
     /// An arts shout's window: the read's lead, the span at the head's pace
     /// and the tail to the `Pause`.
+    #[test]
+    fn an_arts_shouts_sector_window_reads_the_recorded_pauses() {
+        // (span, vsyncs from `CdlReadS` to `Pause` in hundredths): Sonic
+        // Javelin, Gala's Chain, Flying Knee, Slash Kick, Cyclone, Side Kick,
+        // Dragon Fangs' third line, Frost Breath.
+        for (span, t) in [
+            (44u16, 5816u32),
+            (48, 6229),
+            (51, 6519),
+            (61, 7520),
+            (75, 8936),
+            (78, 9271),
+            (180, 19607),
+            (366, 38447),
+        ] {
+            let h = arts_shout_sector_window_hblanks(0, span);
+            let want = t * HBLANKS_PER_VSYNC / 100;
+            assert!(h.abs_diff(want) < 40, "span {span}: {h} for {want}");
+        }
+        // An odd span ends half a sector sooner than the span's own line.
+        assert_eq!(arts_shout_sectors(75), 187);
+        assert!(arts_shout_sector_window_hblanks(0, 75) + 40 < arts_shout_window_hblanks(0, 75));
+    }
+
     #[test]
     fn an_arts_shouts_window_ends_at_the_pause() {
         let v = |wait, span| arts_shout_window_hblanks(wait, span) / HBLANKS_PER_VSYNC;

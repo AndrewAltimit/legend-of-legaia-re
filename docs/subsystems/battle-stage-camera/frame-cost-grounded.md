@@ -6,7 +6,8 @@ Part of [battle stage and camera](../battle-stage-camera.md): the grounded table
 
 `WorldToggles::battle_grounded_frame_cost`
 (`LEGAIA_BATTLE_GROUNDED_FRAME_COST=1`, off by default) prices a census-priced battle frame as
-one additive table of retail's own routines (`legaia_engine_battle_loop::grounded_cost`).
+one additive table of retail's own routines (`legaia_engine_battle_loop::grounded_cost`), on
+PCSX-Redux's timing alone ([which timing](#the-table-is-pcsx-reduxs-timings)).
 No term is fitted to a film. Each is a cycle count the retail interpreter reads off the
 routine over the `195` film states and states written inside six films
 ([the paths through a leaf](../../tooling/retail-frame-cost.md#the-paths-through-a-leaf)),
@@ -235,13 +236,27 @@ pass early. `WorldToggles::battle_selector_seek_cost` (on; `LEGAIA_BATTLE_SELECT
 charges the commands to the pass the selector arms on (`grounded_cost::SELECTOR_SEEK_CYCLES`),
 and the pass prices `721`. Grade `capture`.
 
-Where the polls end decides the same frame. Cyclone's recording polls `66` hblanks into the frame
-behind its last fully polled one and sends the seek three hblanks later, in the same frame
-(`754` hblanks of work); the port's window, right to a quarter of a vsync
-(`ReadS` to `Pause` `89.4` vsyncs for a span of `75`, the law's `89.6`; Side Kick's `92.7` for
-`78`, the law's `92.6`), ends inside the wait of the pass before, so its next pass runs unloaded
-at the interpreter's `711` and the seek goes a pass later. The fitted leaves price that pass
-`729`, over the rung whatever the window does.
+### A shout's window counts sectors
+
+The clip player sets a shout's end `span * 150 / 60` whole sectors past its first
+(`0x8003D698..0x8003D6D8`), and the stop watch `FUN_8003D764` sends the `Pause` once the head
+passes it. The division truncates, so a clip of an odd span ends half a sector, a fifth of a
+vsync, sooner than its span reads. `--cd-trace` recordings time thirty-one shouts of spans `44`
+to `366` vsyncs from `CdlReadS` to `Pause`: the odd spans (`45`, `51`, `61`, `75`, `77`, `87`)
+pause `.13` to `.25` vsyncs under the even ones' line, and a line through the sector counts,
+`3589` hblanks and `106.592` a sector, reads all of them at `18` hblanks rms (`10` on the spans
+under `100`) where the line through the spans reads `46`. The table ends a shout's polls on the
+sector count (`frame_clock::arts_shout_sector_window_hblanks`); the fitted line keeps the span's
+(`arts_shout_window_hblanks`). Grade `disassembly` for the count, `capture` for the line.
+
+Where the polls end decides the frame behind them. Cyclone's recording (span `75`, `187`
+sectors) pauses `89.36` vsyncs past its read, `89.4` on the sector count and `89.6` on the span,
+`66` hblanks into the frame behind its last fully polled one, and sends the seek three hblanks
+later in the same frame (`754` hblanks of work). That frame is not what parts the film: the
+commit frame under the polls is. Its work under the ratio prices `2624` hblanks, which with the
+frame end's six (`frame_clock::frame_span`) is `2630`, ten vsyncs to the hblank, and
+runs eleven; retail's frame is `2590` long and runs ten. The polled frames of the same recording
+read `1681..2217` against the price's `1696..2201`, `34` to `69` over on nine of eleven.
 
 ### A shout's polled passes keep the fitted work
 
@@ -254,6 +269,25 @@ Acrobatic Blitz's polled frames run `6`, `9`, `8`, `8`, `9`, `8` vsyncs on retai
 the film falls from `1.0000` to `.9423`. A shout's polled passes therefore keep the fitted
 leaves' work under the grounded pricing (`push_frame_cost`'s `work_polled`), and every other
 census-priced pass takes the table. Grade `capture`.
+
+The ratio is not what is off. Over `300` frames of twenty-one `--cd-trace` recordings that are
+polled from end to end and that the port's film prices, the frame's length (the `VSync` return
+to its end) reads `3.192` of the table's work at `38` hblanks rms, and that price spans the
+vsyncs retail's frame does on `.92` of them against the fitted work's `.88`. Filmed, it trades:
+Cyclone returns to `1.0000` and Super Tempest gains `.076`, Acrobatic Blitz, Triple Lizard,
+Electro Thrash and Dolphin Attack fall `.03` to `.06`, and the set nets `-.087`. The spread is
+the polls' own, `13` to `55` hblanks inside one film, against a vsync of `263`: about one polled
+frame in ten spans a vsync more or less than retail's whichever work the ratio multiplies.
+
+### The table is PCSX-Redux's timing's
+
+Every term is read off PCSX-Redux recordings and the interpreter on PCSX-Redux's clock, so the
+toggle prices that timing alone (`World::battle_grounded_in_force`). A console's and Mednafen's
+timing, which a player's session and the audio comparison run on, price a census frame as they
+do without it, the fitted price rescaled onto the console clock, and take the table's console
+twin on its own opt-in (`WorldToggles::battle_console_twin_cost`). With the twin the Rage
+string's audio row reads `.456` at the cast's offset against `.796`, its cast a mean `1.4`
+vsyncs off retail's.
 
 ### A battle end's reads and its results frame
 
