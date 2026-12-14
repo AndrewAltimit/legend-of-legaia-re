@@ -152,3 +152,28 @@ map as its street:
   measured from its pieces. Without this a walk that rode a pad every lap
   timed the clear phase at 2442 of its own frames, then 1570, where a lap
   watched whole gives 698, and stepped onto P2[44] as the phase was ending.
+
+## A door past an exit
+
+A door tile reads as a wall from inside, so a plan toward a door band
+routinely ends a tile or two short and the follower presses on at the band.
+One case looks the same and is not a door frame: a band whose tile is open
+floor in the part of the map beyond one of the scene's own exits. The lattice
+enters such a tile once the wrong doors are no longer kept off, by a route
+that crosses one of them, and the plan from inside stops against the wall
+between the two.
+
+`concnow` is the case. Its `.PCH` names P2[18], the record that changes scene
+to `conc2`, on (15, 41) and (37, 104). Both stand outside the town: every
+route onto either crosses the band to `map03` at (27..34, 15), and the walk
+from inside ends at (15, 42) and (35, 104), against the town wall. The story
+reaches P2[18] through P2[17]'s spawn (`44 62`), after the vision P2[16].
+
+The hop (`pad_hop`) tests each door band it would walk to
+(`past_an_exit`): when the plan ends short, it plans again from that cell
+with nothing kept off, and a route that reaches the tile itself, runs sixteen
+tiles or more and crosses a tile the first plan avoided puts the band behind
+every door a walk can try. When the best band left is such a one, the hop
+fails without a walk and the scene's beats are played, which is where the
+record's own story route is. A walk to both of `concnow`'s tiles crossed the
+map twice through its random fights before the beats ran.

@@ -3,6 +3,60 @@
 
 use super::*;
 
+/// The miss of a door band whose tile lies past a band that leaves the
+/// scene ([`past_an_exit`]): ranked behind every door a walk can try, ahead
+/// of a band no plan gets near.
+const PAST_AN_EXIT: i32 = i32::MAX - 1;
+
+/// The fewest tiles a free route runs before it is another way round: a
+/// door frame's own detour is a handful.
+const EXIT_DETOUR_TILES: usize = 16;
+
+/// Does the door tile `goal`, which the lattice stopped a tile or two short
+/// of at `end`, lie on the far side of a band that leaves the scene?
+///
+/// A door tile reads as a wall from inside, so a plan that ends just short
+/// of one is the usual way in, and the follower presses on at the band. But
+/// a tile that is open floor, which the same lattice enters once the wrong
+/// doors are no longer kept off, is not a door frame: it stands in the part
+/// of the map beyond an exit, and what stopped the plan is a wall between
+/// the two. `concnow`'s `.PCH` names P2[18] (the way into `conc2`) on
+/// (15, 41) and (37, 104), both outside the town: every route onto either
+/// crosses the band to `map03` at (27..34, 15), the walk from inside stops
+/// against the town wall at (15, 42) and (35, 104), and the story reaches
+/// the record through P2[17]'s spawn. Walking to each cost the hand two
+/// crossings of the map and their random fights before it played the beats.
+fn past_an_exit(
+    session: &NativeSession,
+    end: Cell,
+    goal: (i16, i16),
+    avoid: &HashSet<(i32, i32)>,
+) -> bool {
+    use super::path_planner::{PRESS_AT, UNREACHED};
+    if avoid.is_empty() {
+        return false;
+    }
+    // The probe plan leaves no press points or failed searches behind.
+    let presses = PRESS_AT.with(|m| m.borrow().clone());
+    let unreached = UNREACHED.with(|u| u.borrow().clone());
+    let free = plan_path(session, end, goal, &HashSet::new());
+    PRESS_AT.with(|m| *m.borrow_mut() = presses);
+    UNREACHED.with(|u| *u.borrow_mut() = unreached);
+    let Some(free) = free else {
+        return false;
+    };
+    let mut tiles: Vec<(i16, i16)> = free
+        .iter()
+        .map(|&c| tile_of(cell_center(c).0, cell_center(c).1))
+        .collect();
+    tiles.dedup();
+    tiles.last() == Some(&goal)
+        && tiles.len() >= EXIT_DETOUR_TILES
+        && tiles
+            .iter()
+            .any(|t| avoid.contains(&(i32::from(t.0), i32::from(t.1))))
+}
+
 /// Walk to a door toward `dest` with the pad only. `Ok(entered)` on a scene
 /// change (which may not be `dest`; the caller checks).
 pub(super) fn pad_hop(
@@ -231,7 +285,14 @@ pub(super) fn pad_hop(
                 .and_then(|p| p.last().copied())
                 .map_or(i32::MAX, |c| {
                     let t = tile_of(cell_center(c).0, cell_center(c).1);
-                    i32::from((t.0 - g.0).abs() + (t.1 - g.1).abs())
+                    let miss = i32::from((t.0 - g.0).abs() + (t.1 - g.1).abs());
+                    if (1..=DOOR_APPROACH_SLACK).contains(&miss)
+                        && past_an_exit(session, c, g, &avoid)
+                    {
+                        PAST_AN_EXIT
+                    } else {
+                        miss
+                    }
                 });
             (g, miss)
         })
@@ -251,6 +312,14 @@ pub(super) fn pad_hop(
     }
     .map(|(g, _)| *g)
     .expect("doors_to is non-empty");
+    // Every band to `dest` lies past an exit: the scene's own beats are the
+    // way there, so the hop fails without a walk (and without the crossing
+    // search a split walk component earns).
+    if misses.iter().any(|(g, m)| *g == goal && *m == PAST_AN_EXIT) {
+        return Err(format!(
+            "door {goal:?} to {dest} lies past a band that leaves the scene: no walk from here enters its tile"
+        ));
+    }
     LAST_HOP_DOOR.with(|l| *l.borrow_mut() = Some((scene_name(session), goal)));
     let dist = |a: (i16, i16)| i32::from((a.0 - goal.0).abs() + (a.1 - goal.1).abs());
     // A door the collision lattice cannot get near is a different finding
@@ -328,9 +397,9 @@ pub(super) fn pad_hop(
         return Ok(s);
     }
     // A walk that stalls against the door's own frame is a door this side
-    // cannot enter (`concnow`'s door to `conc2` at (15, 41) is entered from
-    // the north; from (15, 42) its threshold is a wall): like a refusal, the
-    // scene's other door to `dest` is tried.
+    // cannot enter: like a refusal, the scene's other door to `dest` is
+    // tried. (A band that lies past an exit never gets this far:
+    // [`past_an_exit`].)
     let at_frame = |e: &str| {
         e.contains("pad walk stalled")
             && e.split(" tiles short")
