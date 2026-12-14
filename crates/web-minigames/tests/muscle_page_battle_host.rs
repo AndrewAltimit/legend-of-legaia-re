@@ -70,3 +70,24 @@ fn the_play_page_opens_a_minigame_off_its_query() {
     let rs = repo("crates/web-play/src/play_minigames.rs");
     assert!(rs.contains("pub fn play_mg_choose_muscle_course"));
 }
+
+/// The other four games can run on the play page's runtime too, through the
+/// same door warp, and only when asked: this page's own sessions stay the
+/// default, so nothing changes for a visitor who never touches the picker.
+#[test]
+fn the_other_games_take_the_engine_host_only_when_picked() {
+    let page = repo("site/_content/minigames.html");
+    let sel = page.find("id=\"mg-host\"").expect("the host picker");
+    let body = &page[sel..sel + 700];
+    let own = body
+        .find("value=\"page\" selected")
+        .expect("this page is the default");
+    let engine = body.find("value=\"engine\"").expect("the engine option");
+    assert!(own < engine);
+    assert!(page.contains("id=\"mg-engine\""), "the embedded runtime frame");
+    // The warp sub-ids are the field VM's (`play_mg_debug_warp`'s doc).
+    assert!(page.contains("const ENGINE_SUB = { slot: 3, baka: 4, dance: 6, fishing: 0 };"));
+    let rs = repo("crates/web-play/src/play_minigames.rs");
+    assert!(rs.contains("`3` = slot machine, `4` ="));
+    assert!(rs.contains("Baka Fighter, `5` = Muscle Dome, `6` = dance, `0` = fishing"));
+}

@@ -131,5 +131,25 @@ close the class is to fold the standalone games into the play page.
 | a `World`-side SFX path | It owns its own `Spu`: `LegaiaMinigames::minigame_audio_open_on` builds a `WebAudioOut` on the page's one context once it has had a gesture (`MgSpu` in `site/js/minigame-bgm.js`), reached by `minigame_sfx_cue` and `muscle_tally_voice`. |
 | mixer-side BGM | Its music is a rendered track on an `AudioBufferSourceNode`, by design. |
 
+Every game has the other host one pick away. The Muscle Dome's contest runs in an embedded
+`play.html` by default (`?minigame=5&embed=1`), and the page's *Run this game in* picker
+(`#mg-host`) opens the slot machine, Baka Fighter, the dance and fishing the same way
+(`ENGINE_SUB`: sub-ids `3`, `4`, `6`, `0`, the field VM's op `0x3E` arm through
+`play_mg_debug_warp`), with this page's own session as the default. What closing the class
+takes from there is per game, not shared:
+
+| Game | The page's own controls the play page's launch has no parameter for |
+|---|---|
+| slot machine | none: its panel adds the paytable and the net-take readout beside the machine |
+| Baka Fighter | the fighter (`baka-char`: Vahn, Noa, Gala) |
+| dance | the floor (`dance-mode`: qualifier, finals, how-to, free play) and the track (`dance-track`) |
+| fishing | the venue (`fishing-venue`: Buma, Vidna), the lure and the rod, every tackle item held |
+| Muscle Dome | the one-foe free-play panel (`muscle-foe`) |
+
+Each row is a launch parameter the play page's query would have to take (as `course`, `level`
+and `lead` already are for the dome), plus the embedded frame's save state: it runs a
+fresh session of its own, apart from the page's save bar (`minigame-saves.js`). With those two,
+the standalone sessions and their `host_only` rows can go.
+
 It alone draws the dome's command ring as chips (the cross-out X is `FUN_801DBC30`, placed as
 `battle_party_panel::cross_out_mark`); the play hosts present the dome's selection as text rows.

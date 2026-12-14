@@ -190,6 +190,8 @@ canvas.mg-cabinet:focus-visible { outline: 2px solid var(--accent); outline-offs
   aspect-ratio: 4 / 3; border: 1px solid var(--border); border-radius: 4px; background: #000;
 }
 .muscle-battle-frame[hidden] { display: none; }
+.mg-engine-row { display: flex; align-items: center; gap: 0.5rem; margin: 0.6rem 0 0; font-size: 0.85rem; color: var(--text-muted); }
+.mg-engine-row[hidden] { display: none; }
 .muscle-duel {
   position: relative; width: 100%; max-width: 640px; margin: 0.9rem auto;
   aspect-ratio: 4 / 3; background: #0b0b10;
@@ -334,6 +336,20 @@ canvas.mg-cabinet:focus-visible { outline: 2px solid var(--accent); outline-offs
         <button class="mg-tab" type="button" data-game="fishing">Fishing</button>
         <button class="mg-tab" type="button" data-game="muscle">Muscle Dome</button>
       </div>
+      <!-- Any of the first four games on the play page's runtime instead of
+           this page's own session: play.html ?minigame=<sub>&embed=1, the
+           door warp the casino's own doors arm. Off unless picked; the dome
+           has its own picker in its panel. -->
+      <div class="mg-engine-row" id="mg-engine-row">
+        <label for="mg-host">Run this game in</label>
+        <select id="mg-host" class="mg-select" style="min-width: 10rem;"
+                title="This page runs each game's rules on its own. The game's engine opens the same game inside the play page's world, as walking through its door does: the venue's scene, its actors, its sound and the engine's frame loop.">
+          <option value="page" selected>this page</option>
+          <option value="engine">the game's engine</option>
+        </select>
+      </div>
+      <iframe id="mg-engine" class="muscle-battle-frame" hidden
+              allow="autoplay; fullscreen" title="Minigame on the play page's engine"></iframe>
 
       <!-- ---------------- dance ---------------- -->
       <section class="mg-panel" data-game="dance">
@@ -1110,12 +1126,47 @@ canvas.mg-cabinet:focus-visible { outline: 2px solid var(--accent); outline-offs
 
   const $ = (id) => document.getElementById(id);
 
+  /* The play page's runtime as a game's host (#mg-host): the door warp's
+   * sub-id per tab (the field VM's op 0x3E arm, `play_mg_debug_warp`). The
+   * dome picks its host in its own panel. Session only, and off unless
+   * picked: this page's own sessions are the default. */
+  const ENGINE_SUB = { slot: 3, baka: 4, dance: 6, fishing: 0 };
+  function engineHosted(game) {
+    const el = $('mg-host');
+    return !!el && el.value === 'engine' && ENGINE_SUB[game || active] !== undefined;
+  }
+  function engineHostSync() {
+    const frame = $('mg-engine'), row = $('mg-engine-row');
+    if (row) row.hidden = ENGINE_SUB[active] === undefined;
+    if (!frame) return;
+    const on = engineHosted(active) && !!api;
+    const want = on ? 'play.html?' + new URLSearchParams({ minigame: String(ENGINE_SUB[active]), embed: '1' }) : '';
+    frame.hidden = !on;
+    if (!on) {
+      if (frame.getAttribute('src')) frame.removeAttribute('src');
+      frame.dataset.want = '';
+    } else if (frame.dataset.want !== want) {
+      frame.dataset.want = want;
+      frame.src = want;
+      frame.addEventListener('load', () => { try { frame.focus(); } catch (e) {} }, { once: true });
+    }
+    /* The page's own panel steps aside while the engine hosts its game. */
+    document.querySelectorAll('.mg-panel').forEach(p =>
+      p.classList.toggle('is-active', p.dataset.game === active && !on));
+    if (on) {
+      if (typeof danceR !== 'undefined' && danceR) danceR.stopAll();
+      if (MgBgm.playing()) MgBgm.stop();
+    }
+  }
+
   function setTab(game) {
     active = game;
     tabsEl.querySelectorAll('.mg-tab').forEach(b =>
       b.classList.toggle('is-active', b.dataset.game === game));
     document.querySelectorAll('.mg-panel').forEach(p =>
       p.classList.toggle('is-active', p.dataset.game === game));
+    engineHostSync();
+    if (engineHosted(game)) return;
     /* Leaving the dome tab closes the arena's embedded runtime. */
     if (game !== 'muscle' && typeof muscleBattleStop === 'function') muscleBattleStop();
     if (game === 'muscle' && api && typeof muscleHost === 'function'
@@ -1142,6 +1193,7 @@ canvas.mg-cabinet:focus-visible { outline: 2px solid var(--accent); outline-offs
     const b = e.target.closest('.mg-tab');
     if (b && !b.disabled) setTab(b.dataset.game);
   });
+  $('mg-host').addEventListener('change', () => setTab(active));
 
   /* Page-level sound toggle (js/audio-toggle.js), parked at the end of the
    * tab row. Every game's audio trigger checks LegaiaSound.isSoundOn(). */
@@ -1253,7 +1305,9 @@ canvas.mg-cabinet:focus-visible { outline: 2px solid var(--accent); outline-offs
         steps = simLast ? api.drain_sim_steps(now - simLast) : 1;
       }
       simLast = now;
-      if (active === 'fishing') {
+      if (engineHosted()) {
+        /* The play page's runtime in #mg-engine steps the game. */
+      } else if (active === 'fishing') {
         if (steps > 0) fishingFrame(typeof api.drain_sim_steps === 'function' ? steps : 0);
       } else {
         for (let s = 0; s < Math.min(steps, 1); s++) {
@@ -2320,6 +2374,12 @@ canvas.mg-cabinet:focus-visible { outline: 2px solid var(--accent); outline-offs
     const b = btnOf(e);
     const digit = /^Digit([1-9])$/.exec(e.code);
     const n = digit ? Number(digit[1]) : 0;
+    if (engineHosted()) {
+      /* The embedded runtime takes its own keys once focused. */
+      const frame = $('mg-engine');
+      if (frame && !frame.hidden) { try { frame.focus(); } catch (err) {} }
+      return;
+    }
     if (active === 'dance') {
       /* Dance-local key row: Z / X / C are the three throws in one hand,
        * laid out Z = Square, X = Triangle, C = Circle. This deliberately
