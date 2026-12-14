@@ -1694,7 +1694,7 @@ impl PlayWindowApp {
                         |(g, t, gw)| {
                             let hs = w.battle.hud_surfaces.unwrap_or_default();
                             format!(
-                                "{g},{},{};{};{};{};{};{};{};{};{};{};{};{};{};{};{};{};{};{};{};{};{};{};{}",
+                                "{g},{},{};{};{};{};{};{};{};{};{};{};{};{};{};{};{};{};{};{};{};{};{};{};{};{}",
                                 t.columns().map(|c| c.to_string()).join(";"),
                                 gw.actors,
                                 gw.party,
@@ -1728,7 +1728,9 @@ impl PlayWindowApp {
                                 // blanks, cycles; `-1` with no count.
                                 gw.blank_score[0].map_or(-1, i64::from),
                                 gw.blank_score[1].map_or(-1, i64::from),
-                                gw.blank_score[2].map_or(-1, i64::from)
+                                gw.blank_score[2].map_or(-1, i64::from),
+                                // The frame's own CD commands, cycles.
+                                gw.cd_command_cycles
                             )
                         }
                     )

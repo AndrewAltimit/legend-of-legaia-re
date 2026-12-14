@@ -375,6 +375,12 @@ pub struct WorldToggles {
     /// in place of the handler's mean. PCSX-Redux's timing only. The native
     /// session lowers it from `LEGAIA_BATTLE_SCORE_BLANK_COST=0`.
     pub battle_score_blank_cost: bool,
+    /// On by default, read by the grounded table alone: the pass on which
+    /// the battle seek-ahead selector sends its seek pays the three
+    /// commands' waits (`grounded_cost::SELECTOR_SEEK_CYCLES`). PCSX-Redux's
+    /// timing only. The native session lowers it from
+    /// `LEGAIA_BATTLE_SELECTOR_SEEK_COST=0`.
+    pub battle_selector_seek_cost: bool,
     /// On by default: the battle census decides each primitive by the
     /// dispatcher leaves' own rules on the GTE's integer corners (the winding
     /// test with its zero kept, the near floor on `OTZ`, the off-screen test
@@ -1428,6 +1434,7 @@ impl WorldToggles {
             battle_grounded_frame_cost: false,
             battle_sideband_sector_cost: true,
             battle_score_blank_cost: true,
+            battle_selector_seek_cost: true,
             battle_census_retail_culls: true,
             battle_floor_walk_whole: true,
             battle_leaf_party: true,

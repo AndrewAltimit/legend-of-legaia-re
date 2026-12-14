@@ -521,6 +521,7 @@ impl World {
             || self.toggles.battle_grounded_frame_cost)
             && self.battle.derived_units.is_some();
         self.battle.me_decode_cycles = 0;
+        self.battle.selector_seek_cycles = 0;
         let with_me = |w: u16| {
             if derived {
                 w
@@ -882,6 +883,14 @@ impl World {
             },
             walker: self.effect_walk_counts(),
             extra_cycles: self.battle.me_decode_cycles + wash,
+            cd_command_cycles: if self.toggles.battle_selector_seek_cost
+                && self.toggles.battle_cd_timing
+                    == legaia_engine_battle_loop::frame_clock::CdTiming::PcsxRedux
+            {
+                self.battle.selector_seek_cycles
+            } else {
+                0
+            },
             blank_score: self.pass_blank_score(),
         };
         (gc::frame_terms(units, &gw), gw)

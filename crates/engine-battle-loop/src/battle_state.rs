@@ -1157,6 +1157,14 @@ pub struct BattleState {
     /// The same decodes in PCSX-Redux cycles
     /// (`derived_cost::me_decode_cycles`), for the derived pricing.
     pub me_decode_cycles: u64,
+    /// Cycles the battle seek-ahead selector's seek commands block the pass
+    /// that issues them for (`grounded_cost::SELECTOR_SEEK_CYCLES`), until
+    /// the push takes them.
+    pub selector_seek_cycles: u64,
+    /// The drive has read (a battle clip, a side-band slot) since the
+    /// selector last sent a seek: its next seek's commands take the longer
+    /// of their two times.
+    pub selector_seek_after_read: bool,
     /// The census's count of the frame by the derived pricing's units
     /// (`World::note_derived_units`), read while
     /// `WorldToggles::battle_derived_frame_cost` is up. `None` before the first.
@@ -2365,6 +2373,8 @@ impl BattleState {
             link_classes: None,
             floor_clip_walk: 0,
             me_decode_cycles: 0,
+            selector_seek_cycles: 0,
+            selector_seek_after_read: false,
             derived_units: None,
             hud_surfaces: None,
             price_diag: None,

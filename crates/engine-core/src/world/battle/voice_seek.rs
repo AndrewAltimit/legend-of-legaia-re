@@ -53,6 +53,16 @@ impl World {
     /// decision and its `FUN_8003EAE4` seek)
     pub(in crate::world) fn tick_voice_seek_selector(&mut self) -> Option<u8> {
         self.advance_voice_seek_drive();
+        // A clip sounding, or a side-band slot being read: the selector's
+        // next seek goes out behind a read.
+        if self.audio.battle_xa_busy_frames != 0
+            || self
+                .casting
+                .sideband_turn_passes
+                .is_some_and(|st| st.issue.is_some())
+        {
+            self.battle.selector_seek_after_read = true;
+        }
         let seat = self.voice_seek_seat();
         let retail_seat = self.retail_actor_category(seat);
         let party = retail_seat < bv::SEAT_PARTY_COUNT;
@@ -118,6 +128,16 @@ impl World {
         match step {
             bv::BattleVoiceStep::Arm { clip } => {
                 self.battle.voice_seek_latch = i32::from(clip);
+                // The seek's three commands, each waited out in `CdSync`
+                // (`grounded_cost::SELECTOR_SEEK_CYCLES`).
+                let (behind_read, behind_seek) =
+                    legaia_engine_battle_loop::grounded_cost::SELECTOR_SEEK_CYCLES;
+                self.battle.selector_seek_cycles =
+                    if std::mem::take(&mut self.battle.selector_seek_after_read) {
+                        behind_read
+                    } else {
+                        behind_seek
+                    };
                 if let Some(lba) = cd::clip_lba(u32::from(clip)) {
                     self.battle.voice_seek_drive.seek_seat = self.voice_seek_time_seat();
                     self.battle.voice_seek_drive.seek(lba);

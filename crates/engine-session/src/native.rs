@@ -481,6 +481,12 @@ pub fn apply_env_world_toggles(toggles: &mut legaia_engine_core::world::WorldTog
             "LEGAIA_BATTLE_SCORE_BLANK_COST",
             &mut toggles.battle_score_blank_cost,
         ),
+        // The selector's seek commands on the pass that sends them
+        // (`WorldToggles::battle_selector_seek_cost`).
+        (
+            "LEGAIA_BATTLE_SELECTOR_SEEK_COST",
+            &mut toggles.battle_selector_seek_cost,
+        ),
         // The console clock's twin as a census frame's whole price
         // (`WorldToggles::battle_console_twin_cost`).
         (

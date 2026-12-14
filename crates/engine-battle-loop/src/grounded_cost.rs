@@ -373,6 +373,21 @@ pub const TEMPLATE_FLOOR_CYCLES: u32 = 735;
 /// hblanks over the interpreter's work plus the blanks' interrupts.
 pub const SIDE_BAND_READ_IRQ_CYCLES: u64 = 8160;
 
+/// The battle seek-ahead selector's seek (`FUN_8004DA00` into
+/// `FUN_8003EAE4`: `CdlSetloc`, `CdlSetloc`, `CdlSeekL`), each `CdControl`
+/// waiting out its acknowledge interrupt in `CdSync`: cycles from the first
+/// command to the last acknowledge's return, `(behind a read, behind a
+/// seek)`. `--cd-trace` recordings of three fights (Gala's Side Kick, the
+/// Gaza item round, the ropeway kill) read `16888..16904` on the eight
+/// seeks sent behind a clip or a data read and `9532..9555` on the three
+/// sent behind another seek. The selector sends one on the first pass the
+/// drive stands idle, so the pass behind an arts shout's polls pays it:
+/// Side Kick's costs `721` on the recording, `711` on the interpreter,
+/// which runs no drive.
+///
+/// REF: FUN_8004DA00, FUN_8003EAE4
+pub const SELECTOR_SEEK_CYCLES: (u64, u64) = (16_890, 9_533);
+
 /// One sector of a side-band slot's read as the frame it lands in pays for
 /// it: the data-ready interrupt through the response dispatcher
 /// `FUN_8005DAB0` into the read poller `FUN_8003EF14`, `3771` cycles on the
@@ -604,6 +619,9 @@ pub struct GroundedWorld {
     /// Cycles the caller holds of its own: an art commit's `"ME"` decode,
     /// the scanline wash.
     pub extra_cycles: u64,
+    /// Cycles the frame's own CD commands block it for
+    /// ([`SELECTOR_SEEK_CYCLES`]).
+    pub cd_command_cycles: u64,
     /// The score calc of each vertical blank the frame can reach, in cycles
     /// over a quiet one, where the host hands the counts over
     /// ([`with_scored_interrupts`]).
@@ -780,7 +798,7 @@ pub fn frame_terms(u: &DerivedUnits, w: &GroundedWorld) -> GroundedTerms {
     // The read's interrupts stretch the frame like its work does, so a
     // blank can land inside them.
     let work = t.work();
-    let dma = dma_irq_cycles(w.table_words, w.party);
+    let dma = dma_irq_cycles(w.table_words, w.party) + w.cd_command_cycles;
     t.irqs = match w.side_band_slot {
         // The slot's sectors that land inside the frame, which each one
         // lengthens in turn.
@@ -1007,6 +1025,21 @@ mod tests {
             slot(Some(-period + 10), false),
             quiet.irqs + SIDE_BAND_SECTOR_IRQ_CYCLES
         );
+    }
+
+    /// The selector's seek commands lengthen the frame that sends them.
+    #[test]
+    fn a_selector_seek_blocks_the_frame_that_sends_it() {
+        let quiet = frame_terms(&DerivedUnits::default(), &GroundedWorld::default());
+        let seek = frame_terms(
+            &DerivedUnits::default(),
+            &GroundedWorld {
+                cd_command_cycles: SELECTOR_SEEK_CYCLES.0,
+                ..Default::default()
+            },
+        );
+        assert_eq!(seek.irqs, quiet.irqs + SELECTOR_SEEK_CYCLES.0);
+        assert_eq!(seek.work(), quiet.work());
     }
 
     /// A blank whose score calc is known pays it in place of the handler's
