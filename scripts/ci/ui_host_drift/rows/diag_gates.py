@@ -137,6 +137,7 @@ DIAG_GATES: list[dict[str, object]] = [
     {"env": "LEGAIA_DIAG_DAMAGE", "additive": False, "note": "print each strike roll's dealt word, inputs and both rolled sides to stderr; draws nothing"},
     {"env": "LEGAIA_DIAG_BATTLE_PRIMS", "additive": False, "note": "write the battle frame's primitives, one packet a line, to a file (keeps the meshes' CPU copies); draws nothing"},
     {"env": "LEGAIA_DIAG_BATTLE_PRIMS_TICKS", "additive": False, "note": "beside LEGAIA_DIAG_BATTLE_PRIMS, write the census only on these ticks (a `{tick}` in the path keeps one file a tick); draws nothing"},
+    {"env": "LEGAIA_DIAG_PRIMS_ANY_MODE", "additive": False, "note": "beside LEGAIA_DIAG_BATTLE_PRIMS, write the census on field, overworld and minigame frames too, with each field layer's draw watermark; draws nothing"},
     {"env": "LEGAIA_DIAG_DRAW_TRIS", "additive": False, "note": "beside LEGAIA_DIAG_DRAWS, write one census family per triangle; draws nothing"},
     {"env": "LEGAIA_DIAG_CAPTURE_TICK", "additive": False, "note": "take a gated --screenshot capture at a chosen world tick instead of on its gate; draws nothing"},
     {"env": "LEGAIA_DIAG_ARRIVAL_CUE_UNSEATED", "additive": False, "note": "leave an arrival-gated --screenshot capture's columns on the engine's own cue level instead of the capture's; draws nothing"},
