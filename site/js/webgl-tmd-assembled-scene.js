@@ -255,7 +255,6 @@ window.LegaiaUtil.installMethods(TmdRenderer, class {
       m = {
         vao: gl.createVertexArray(),
         posBuf: gl.createBuffer(),
-        uvBuf:  gl.createBuffer(),
         ctBuf:  gl.createBuffer(),
         flatBuf: null,
         idxBuf: gl.createBuffer(),
@@ -276,15 +275,13 @@ window.LegaiaUtil.installMethods(TmdRenderer, class {
     gl.enableVertexAttribArray(this.locPos);
     gl.vertexAttribPointer(this.locPos, 3, gl.FLOAT, false, 0, 0);
 
-    gl.bindBuffer(gl.ARRAY_BUFFER, m.uvBuf);
-    gl.bufferData(gl.ARRAY_BUFFER, uvs, gl.STATIC_DRAW);
-    gl.enableVertexAttribArray(this.locUv);
-    gl.vertexAttribPointer(this.locUv, 2, gl.UNSIGNED_BYTE, false, 0, 0);
-
+    /* The packed stream is kept so updateSceneMeshCbaTsb can rewrite its
+     * CBA / TSB lanes beside the UV bytes. */
+    m.uvCt = packUvCbaTsb(uvs, cbaTsb);
     gl.bindBuffer(gl.ARRAY_BUFFER, m.ctBuf);
-    gl.bufferData(gl.ARRAY_BUFFER, cbaTsb, gl.STATIC_DRAW);
-    gl.enableVertexAttribArray(this.locCbaTsb);
-    gl.vertexAttribIPointer(this.locCbaTsb, 2, gl.UNSIGNED_SHORT, 0, 0);
+    gl.bufferData(gl.ARRAY_BUFFER, m.uvCt, gl.STATIC_DRAW);
+    gl.enableVertexAttribArray(this.locUvCbaTsb);
+    gl.vertexAttribIPointer(this.locUvCbaTsb, 4, gl.UNSIGNED_SHORT, 0, 0);
 
     m.hasFlat = !!(flatRgba && flatRgba.length && this.locFlatRgba >= 0);
     if (m.hasFlat) {
@@ -638,11 +635,15 @@ window.LegaiaUtil.installMethods(TmdRenderer, class {
   updateSceneMeshCbaTsb(meshId, cbaTsb) {
     const gl = this.gl;
     const m = this.sceneMeshes.get(meshId);
-    if (!m || !m.baseIndices || !cbaTsb || cbaTsb.length !== m.vertexCount * 2) return;
+    if (!m || !m.baseIndices || !m.uvCt || !cbaTsb || cbaTsb.length !== m.vertexCount * 2) return;
     m.meshKey = null;
     gl.bindVertexArray(m.vao);
+    for (let i = 0; i < m.vertexCount; i++) {
+      m.uvCt[i * 4 + 2] = cbaTsb[i * 2];
+      m.uvCt[i * 4 + 3] = cbaTsb[i * 2 + 1];
+    }
     gl.bindBuffer(gl.ARRAY_BUFFER, m.ctBuf);
-    gl.bufferSubData(gl.ARRAY_BUFFER, 0, cbaTsb);
+    gl.bufferSubData(gl.ARRAY_BUFFER, 0, m.uvCt);
     const tail = buildSemiTail(m.baseIndices, cbaTsb);
     m.semiRanges = tail ? tail.ranges : null;
     m.semiOrder = mixedSemiOrder(tail, m.baseIndices, null);
@@ -839,7 +840,6 @@ window.LegaiaUtil.installMethods(TmdRenderer, class {
     for (const m of recs) {
       gl.deleteVertexArray(m.vao);
       gl.deleteBuffer(m.posBuf);
-      gl.deleteBuffer(m.uvBuf);
       gl.deleteBuffer(m.ctBuf);
       if (m.flatBuf) gl.deleteBuffer(m.flatBuf);
       if (m.primRefBuf) gl.deleteBuffer(m.primRefBuf);
@@ -869,7 +869,6 @@ window.LegaiaUtil.installMethods(TmdRenderer, class {
       g = {
         vao: gl.createVertexArray(),
         posBuf: gl.createBuffer(),
-        uvBuf:  gl.createBuffer(),
         ctBuf:  gl.createBuffer(),
         refBuf: gl.createBuffer(),
         idxBuf: gl.createBuffer(),
@@ -886,15 +885,10 @@ window.LegaiaUtil.installMethods(TmdRenderer, class {
     gl.enableVertexAttribArray(this.locPos);
     gl.vertexAttribPointer(this.locPos, 3, gl.FLOAT, false, 0, 0);
 
-    gl.bindBuffer(gl.ARRAY_BUFFER, g.uvBuf);
-    gl.bufferData(gl.ARRAY_BUFFER, uvs, gl.STATIC_DRAW);
-    gl.enableVertexAttribArray(this.locUv);
-    gl.vertexAttribPointer(this.locUv, 2, gl.UNSIGNED_BYTE, false, 0, 0);
-
     gl.bindBuffer(gl.ARRAY_BUFFER, g.ctBuf);
-    gl.bufferData(gl.ARRAY_BUFFER, cbaTsb, gl.STATIC_DRAW);
-    gl.enableVertexAttribArray(this.locCbaTsb);
-    gl.vertexAttribIPointer(this.locCbaTsb, 2, gl.UNSIGNED_SHORT, 0, 0);
+    gl.bufferData(gl.ARRAY_BUFFER, packUvCbaTsb(uvs, cbaTsb), gl.STATIC_DRAW);
+    gl.enableVertexAttribArray(this.locUvCbaTsb);
+    gl.vertexAttribIPointer(this.locUvCbaTsb, 4, gl.UNSIGNED_SHORT, 0, 0);
 
     const haveRefs = !!(flatRefs && flatRefs.length === (positions.length / 3) * 8
       && this.locGroundRefXz >= 0 && this.locGroundRefY >= 0);

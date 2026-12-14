@@ -231,8 +231,7 @@ pub(super) fn run_page(m: &mut Machine<'_>, f: &Frame, v: &Vertex) -> VOut {
         ]),
     );
     m.set_global("a_position", Val::f(&v.pos));
-    m.set_global("a_uv_byte", Val::f(&[3.0, 7.0]));
-    m.set_global("a_cba_tsb", Val::u(&[0, 0x80]));
+    m.set_global("a_uv_cba_tsb", Val::u(&[3, 7, 0, 0x80]));
     m.set_global(
         "a_flat_rgba",
         Val::f(&[

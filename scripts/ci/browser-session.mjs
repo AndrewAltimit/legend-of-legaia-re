@@ -55,8 +55,10 @@ export async function serveSite(site) {
 export async function launchChromium({ gl = 'egl', vsync = false } = {}) {
   const { chromium } = playwrightCore();
   // Off Linux, playwright finds the browser it installed itself.
-  let exe;
-  if (process.platform === 'linux') {
+  // LEGAIA_DIAG_CHROMIUM names another build's executable: an older Chromium carries an
+  // older ANGLE, whose linker counts gl_VertexID / gl_InstanceID as vertex attributes.
+  let exe = process.env.LEGAIA_DIAG_CHROMIUM || undefined;
+  if (!exe && process.platform === 'linux') {
     const dirs = fs.readdirSync(path.join(os.homedir(), '.cache/ms-playwright')).filter((d) => /^chromium-/.test(d)).sort();
     const dir = path.join(os.homedir(), '.cache/ms-playwright', dirs[dirs.length - 1]);
     exe = [path.join(dir, 'chrome-linux/chrome'), path.join(dir, 'chrome-linux64/chrome')].find((p) => fs.existsSync(p));

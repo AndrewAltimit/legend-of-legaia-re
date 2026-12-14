@@ -90,6 +90,23 @@ function overworldDecorationCue(vp, model, curve) {
   return { far: [far, far, far], nearZ: -1, farZ: 0, maxIr0: ir0 / 4096 };
 }
 
+/* The model program's a_uv_cba_tsb stream: per vertex [u, v, cba, tsb] as
+ * four unsigned shorts, from the mesh's UV bytes (two a vertex) and its
+ * CBA / TSB words (two a vertex). One attribute carries both because the
+ * vertex stage sits at the sixteen-attribute minimum (see the declaration in
+ * webgl-shaders.js). */
+function packUvCbaTsb(uvs, cbaTsb) {
+  const n = cbaTsb.length >> 1;
+  const out = new Uint16Array(n * 4);
+  for (let i = 0; i < n; i++) {
+    out[i * 4] = uvs[i * 2];
+    out[i * 4 + 1] = uvs[i * 2 + 1];
+    out[i * 4 + 2] = cbaTsb[i * 2];
+    out[i * 4 + 3] = cbaTsb[i * 2 + 1];
+  }
+  return out;
+}
+
 /* PSX semi-transparency (ABE) tail for a scene mesh's index list: bucket
  * every semi-transparent triangle (first vertex's TSB bit 15, packed by the
  * Rust mesh builders) into one of four per-ABR-mode runs appended after the
@@ -652,8 +669,9 @@ class TmdRenderer {
      * scene draws - the page never duplicates camera math. */
     this.occlFocus = null;
     this.locPos     = gl.getAttribLocation(this.program, 'a_position');
-    this.locUv      = gl.getAttribLocation(this.program, 'a_uv_byte');
-    this.locCbaTsb  = gl.getAttribLocation(this.program, 'a_cba_tsb');
+    /* The UV bytes and the CBA / TSB words in one integer attribute (see
+     * a_uv_cba_tsb in webgl-shaders.js, packUvCbaTsb above). */
+    this.locUvCbaTsb = gl.getAttribLocation(this.program, 'a_uv_cba_tsb');
     this.locFlatRgba = gl.getAttribLocation(this.program, 'a_flat_rgba');
     /* The continent ground's flat bucket-depth reference (see
      * overworldFlatDepth in webgl-shaders.js); -1 when the driver dropped
@@ -736,7 +754,6 @@ class TmdRenderer {
 
     this.vao    = gl.createVertexArray();
     this.posBuf = gl.createBuffer();
-    this.uvBuf  = gl.createBuffer();
     this.ctBuf  = gl.createBuffer();
     this.flatBuf = gl.createBuffer();
     this.idxBuf = gl.createBuffer();
@@ -992,16 +1009,11 @@ class TmdRenderer {
     gl.enableVertexAttribArray(this.locPos);
     gl.vertexAttribPointer(this.locPos, 3, gl.FLOAT, false, 0, 0);
 
-    gl.bindBuffer(gl.ARRAY_BUFFER, this.uvBuf);
-    gl.bufferData(gl.ARRAY_BUFFER, uvs, gl.STATIC_DRAW);
-    gl.enableVertexAttribArray(this.locUv);
-    /* UV is u8x2 sent as float (not normalized) - values 0..255. */
-    gl.vertexAttribPointer(this.locUv, 2, gl.UNSIGNED_BYTE, false, 0, 0);
-
+    /* UV bytes and CBA / TSB words, one u16x4 integer stream. */
     gl.bindBuffer(gl.ARRAY_BUFFER, this.ctBuf);
-    gl.bufferData(gl.ARRAY_BUFFER, cbaTsb, gl.STATIC_DRAW);
-    gl.enableVertexAttribArray(this.locCbaTsb);
-    gl.vertexAttribIPointer(this.locCbaTsb, 2, gl.UNSIGNED_SHORT, 0, 0);
+    gl.bufferData(gl.ARRAY_BUFFER, packUvCbaTsb(uvs, cbaTsb), gl.STATIC_DRAW);
+    gl.enableVertexAttribArray(this.locUvCbaTsb);
+    gl.vertexAttribIPointer(this.locUvCbaTsb, 4, gl.UNSIGNED_SHORT, 0, 0);
 
     /* Optional per-vertex flat colours (normalised u8 → 0..1). */
     this.useFlatColors = !!(flatRgba && flatRgba.length && this.locFlatRgba >= 0);
@@ -1365,7 +1377,6 @@ class TmdRenderer {
     if (this.ground) {
       gl.deleteVertexArray(this.ground.vao);
       gl.deleteBuffer(this.ground.posBuf);
-      gl.deleteBuffer(this.ground.uvBuf);
       gl.deleteBuffer(this.ground.ctBuf);
       gl.deleteBuffer(this.ground.refBuf);
       gl.deleteBuffer(this.ground.idxBuf);
@@ -1374,7 +1385,6 @@ class TmdRenderer {
     gl.deleteProgram(this.program);
     gl.deleteVertexArray(this.vao);
     gl.deleteBuffer(this.posBuf);
-    gl.deleteBuffer(this.uvBuf);
     gl.deleteBuffer(this.ctBuf);
     gl.deleteBuffer(this.idxBuf);
     gl.deleteTexture(this.tex);
