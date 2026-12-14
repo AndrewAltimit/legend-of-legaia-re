@@ -1282,13 +1282,12 @@ impl PlayWindowApp {
                         g.diag_readback(&mesh.positions, &fx_cam.to_cols_array());
                     let (rt, tr) = g.diag_camera();
                     let (srt, stt) = legaia_render_kernels::gte::stage_rows(
-                        &(fx_cam
-                            * Mat4::from_cols_array(
-                                &legaia_render_kernels::gte::ActorGtePlace::battle(
-                                    &self.session.host.world.battle_draw_pose(),
-                                )
-                                .placed_model(),
-                            )),
+                        &(fx_cam * Mat4::from_cols_array(
+                            &legaia_render_kernels::gte::ActorGtePlace::battle(
+                                &self.session.host.world.battle_draw_pose(),
+                            )
+                            .placed_model(),
+                        )),
                         256.0,
                         1.0,
                     );
@@ -1722,3 +1721,4 @@ fn append_kind4_tris(out: &mut String, what: &str, mvp: &Mat4, mesh: &legaia_tmd
         out.push('\n');
     }
 }
+
