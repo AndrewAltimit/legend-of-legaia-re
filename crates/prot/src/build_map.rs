@@ -130,6 +130,11 @@ pub struct BuildMap {
     pub usa_data_start: u32,
     /// The same boundary in the other build.
     pub other_data_start: u32,
+    /// `$gp` on the USA build (`0x8007B318`), `0` when the map carries none.
+    pub usa_gp: u32,
+    /// `$gp` on the other build: the base its small-data accesses add their
+    /// 16-bit offsets to.
+    pub other_gp: u32,
     /// The code overlays among the `PROT.DAT` entries that differ, by
     /// extraction index. An entry that is absent is data the build owns and
     /// reads as it is.
@@ -188,6 +193,8 @@ impl BuildMap {
             exe: align(ub, ob),
             usa_data_start: text_end(ub),
             other_data_start: text_end(ob),
+            usa_gp: measure_gp(ub).unwrap_or(0),
+            other_gp: measure_gp(ob).unwrap_or(0),
             entries: BTreeMap::new(),
         };
         for (idx, u, o) in entries {
@@ -236,6 +243,9 @@ impl BuildMap {
             "exe {:x} {:x} {:x} {:x}",
             self.exe.usa_len, self.exe.other_len, self.usa_data_start, self.other_data_start
         );
+        if self.usa_gp != 0 && self.other_gp != 0 {
+            let _ = writeln!(t, "gp {:x} {:x}", self.usa_gp, self.other_gp);
+        }
         blob(&mut t, &self.exe);
         for (idx, b) in &self.entries {
             let _ = writeln!(
@@ -271,6 +281,10 @@ impl BuildMap {
                     map.usa_data_start = hex(f[3])?;
                     map.other_data_start = hex(f[4])?;
                     current = Some(None);
+                }
+                ("gp", 3) => {
+                    map.usa_gp = hex(f[1])?;
+                    map.other_gp = hex(f[2])?;
                 }
                 ("entry", 6) => {
                     let idx: u32 = f[1]
@@ -358,7 +372,7 @@ impl BuildMap {
         // address of a re-packed one.
         let mut laid = self.exe.lay_out(&body);
         let text = (self.usa_data_start as usize).min(laid.len()) & !3;
-        self.rebase(u32::MAX, &BlobMap::default(), &mut laid[..text]);
+        self.rebase(EXE_TEXT, &BlobMap::default(), &mut laid[..text]);
         out.extend_from_slice(&laid);
         out.extend_from_slice(&body);
         // The header's `t_size` covers both halves: readers bound a pointer
@@ -436,7 +450,8 @@ impl BuildMap {
     }
 
     /// Move every address the laid-out overlay forms into USA coordinates:
-    /// jump targets, pointer words, and `lui` + low-half pairs. A `lui` whose
+    /// jump targets, pointer words, `lui` + low-half pairs and `$gp`-relative
+    /// offsets. A `lui` whose
     /// users would need different high halves afterwards is left alone, as is
     /// any address [`Self::translate`] cannot place. Returns whether some
     /// address now points into the entry's trailing copy.
@@ -480,6 +495,30 @@ impl BuildMap {
                         .then_some((i, imm))
                         .or_else(|| is_address_high(imm.wrapping_sub(1)).then_some((i, imm)));
                     continue;
+                }
+                // A small-data access: `$gp` plus a 16-bit offset. The
+                // offset is this build's; where the cell it names has a USA
+                // counterpart in reach of the USA `$gp`, it becomes that
+                // cell's offset. (`addiu gp, gp, lo` completing the `lui`
+                // that sets `$gp` is a pair, handled below.) Only in the
+                // executable's text: an overlay mixes code and data, a data
+                // word can read as such an access, and measured against USA
+                // the move loses more overlay words than it gains.
+                9 | 32..=46
+                    if idx == EXE_TEXT
+                        && rs == GP
+                        && last_lui[GP].is_none()
+                        && self.other_gp != 0 =>
+                {
+                    let target = self.other_gp.wrapping_add(imm as i16 as i32 as u32);
+                    if let Some(off) = target.checked_sub(EXE_LOAD_VA)
+                        && let Some(usa) = self.exe.to_usa(off)
+                    {
+                        let d = (EXE_LOAD_VA + usa).wrapping_sub(self.usa_gp) as i32;
+                        if let Ok(d) = i16::try_from(d) {
+                            put(out, i, (w & 0xFFFF_0000) | u32::from(d as u16));
+                        }
+                    }
                 }
                 9 | 13 | 32..=46 => {
                     if let Some((li, hi)) = last_lui[rs]
@@ -541,6 +580,24 @@ impl BuildMap {
         }
         needs_copy
     }
+}
+
+/// The index [`BuildMap::rebase`] takes for the executable's text section,
+/// which is no `PROT.DAT` entry.
+const EXE_TEXT: u32 = u32::MAX;
+
+/// Register number of `$gp`.
+const GP: usize = 28;
+
+/// The value an executable loads into `$gp` at its entry: the `lui gp` /
+/// `addiu gp, gp` pair.
+fn measure_gp(body: &[u8]) -> Option<u32> {
+    let words = body.as_chunks::<4>().0;
+    words.windows(2).find_map(|w| {
+        let (a, b) = (u32::from_le_bytes(w[0]), u32::from_le_bytes(w[1]));
+        (a >> 16 == 0x3C1C && b >> 16 == 0x279C)
+            .then(|| ((a & 0xFFFF) << 16).wrapping_add(b as u16 as i16 as i32 as u32))
+    })
 }
 
 /// A user of a `lui`: its word index, whether it is an `ori`, and the address

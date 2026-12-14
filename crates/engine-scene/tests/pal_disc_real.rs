@@ -214,6 +214,11 @@ fn the_committed_map_is_what_the_discs_measure() {
     assert_eq!(measured.usa_data_start, committed.usa_data_start);
     assert_eq!(measured.other_data_start, committed.other_data_start);
     assert_eq!(
+        (measured.usa_gp, measured.other_gp),
+        (committed.usa_gp, committed.other_gp)
+    );
+    assert_eq!(committed.usa_gp, 0x8007_B318);
+    assert_eq!(
         measured.entries.keys().collect::<Vec<_>>(),
         committed.entries.keys().collect::<Vec<_>>()
     );

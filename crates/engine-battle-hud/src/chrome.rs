@@ -112,7 +112,11 @@ pub fn battle_breadcrumb_third_tab(world: &legaia_engine_core::world::World) -> 
         CommandSurface::AttackMode
         | CommandSurface::Targeting
         | CommandSurface::ArtsInput
-        | CommandSurface::ArtsList => Some(BattleCommand::Attack.label().to_string()),
+        | CommandSurface::ArtsList => Some(crate::command_chips::battle_word(
+            world,
+            legaia_ui_formats::battle_ui_strings::BattleUiLabel::Attack,
+            BattleCommand::Attack.label(),
+        )),
         // The dome's Ra-Seru list is its own projection (`dome_command_chips`
         // carries its arm word); the battle's resolver is not its source.
         // The spell target steps (`0x19` / `0x1B` / `0x1F`) swap the chip for
@@ -138,7 +142,11 @@ pub fn battle_breadcrumb_third_tab(world: &legaia_engine_core::world::World) -> 
             let slot = command_entry_actor(world)?;
             Some(battle_magic_chip(world, slot).0)
         }
-        CommandSurface::ItemBrowse => Some(BattleCommand::Item.label().to_string()),
+        CommandSurface::ItemBrowse => Some(crate::command_chips::battle_word(
+            world,
+            legaia_ui_formats::battle_ui_strings::BattleUiLabel::Item,
+            BattleCommand::Item.label(),
+        )),
         CommandSurface::ItemTarget(_)
         | CommandSurface::ItemAllAllies
         | CommandSurface::ItemAllEnemies => {

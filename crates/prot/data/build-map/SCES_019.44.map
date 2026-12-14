@@ -1,6 +1,7 @@
 legaia-build-map 1
 build SCES_019.44
 exe 6b800 6c000 5f180 5f97c
+gp 8007b318 8007bbcc
 s 0 f4 0
 s 100 b10 f4
 s d18 4d8 d2c

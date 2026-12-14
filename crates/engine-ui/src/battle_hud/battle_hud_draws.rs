@@ -898,7 +898,7 @@ pub fn battle_hud_draws_for(
             stage_text(
                 &mut text,
                 font,
-                BEGIN_TAB_LABEL,
+                frame.tab_words.map_or(BEGIN_TAB_LABEL, |w| w.0),
                 BEGIN_TAB_X + tab_dx + PLATE_CAP_W,
                 BEGIN_TAB_Y + tab_dy + PLAQUE_CONTENT_DY,
                 ink,
@@ -1053,10 +1053,11 @@ pub fn battle_hud_draws_for(
         stage_text(
             &mut text,
             font,
-            if frame.run_tab {
-                RUN_TAB_LABEL
-            } else {
-                BEGIN_TAB_LABEL
+            match (frame.run_tab, frame.tab_words) {
+                (true, Some(w)) => w.1,
+                (false, Some(w)) => w.0,
+                (true, None) => RUN_TAB_LABEL,
+                (false, None) => BEGIN_TAB_LABEL,
             },
             BEGIN_TAB_X + tab_dx + PLATE_CAP_W,
             BEGIN_TAB_Y + tab_dy + PLAQUE_CONTENT_DY,

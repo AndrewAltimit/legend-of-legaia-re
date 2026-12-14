@@ -93,6 +93,12 @@ pub fn battle_command_chips(
     let cmd = world.battle.command.as_ref()?;
     let no_escape = world.battle.no_escape;
     let chip = |label: &str, enabled: bool| (label.to_string(), enabled);
+    // A chip's word is the disc's (`BattleUiStrings`): the records point at
+    // SCUS and overlay labels, which a PAL disc or a language pack carries in
+    // its own language. The port's English word stands in without a disc.
+    let word = |label: Option<BattleUiLabel>, fallback: &str| -> String {
+        label.map_or_else(|| fallback.to_string(), |l| battle_word(world, l, fallback))
+    };
     match cmd.phase {
         // Both round-prompt chips always carry their word. The records are
         // static SCUS labels (`0x8007B688` / `0x8007B684`) and the flow SM
@@ -104,7 +110,13 @@ pub fn battle_command_chips(
         CommandPhase::RoundPrompt { cursor } => Some(BattleCommandChips {
             chips: RoundChoice::PROMPT
                 .iter()
-                .map(|c| chip(c.label(), true))
+                .map(|c| {
+                    let disc = match c {
+                        RoundChoice::Begin => BattleUiLabel::Begin,
+                        RoundChoice::Run => BattleUiLabel::Run,
+                    };
+                    (word(Some(disc), c.label()), true)
+                })
                 .collect(),
             cursor: cursor as usize,
             phase: CommandChipPhase::RoundPrompt,
@@ -114,7 +126,7 @@ pub fn battle_command_chips(
                 .iter()
                 .map(|c| match c {
                     BattleCommand::Magic => battle_magic_chip(world, cmd.party_slot),
-                    _ => chip(c.label(), c.available(no_escape)),
+                    _ => (ring_word(world, *c), c.available(no_escape)),
                 })
                 .collect(),
             cursor: cursor as usize,
@@ -123,7 +135,7 @@ pub fn battle_command_chips(
         CommandPhase::AttackMode { cursor } => Some(BattleCommandChips {
             chips: AttackMode::PROMPT
                 .iter()
-                .map(|m| chip(m.label(), true))
+                .map(|m| (attack_mode_word(world, *m), true))
                 .collect(),
             cursor: cursor as usize,
             phase: CommandChipPhase::AttackMode,
@@ -553,7 +565,7 @@ pub fn battle_leaving_command_chips(
                     .iter()
                     .map(|c| match c {
                         BattleCommand::Magic => battle_magic_chip(world, slot),
-                        _ => (c.label().to_string(), c.available(no_escape)),
+                        _ => (ring_word(world, *c), c.available(no_escape)),
                     })
                     .collect(),
                 cursor: usize::MAX,
@@ -572,7 +584,7 @@ pub fn battle_leaving_command_chips(
             chips: BattleCommandChips {
                 chips: AttackMode::PROMPT
                     .iter()
-                    .map(|m| (m.label().to_string(), true))
+                    .map(|m| (attack_mode_word(world, *m), true))
                     .collect(),
                 cursor: gold.unwrap_or(usize::MAX),
                 phase: CommandChipPhase::AttackMode,
@@ -603,4 +615,51 @@ pub fn battle_leaving_command_chips(
         });
     }
     None
+}
+
+/// The disc's word for a battle label, or `fallback` (the port's English
+/// word) when the disc's strings are not installed or carry none.
+pub fn battle_word(
+    world: &legaia_engine_core::world::World,
+    label: legaia_ui_formats::battle_ui_strings::BattleUiLabel,
+    fallback: &str,
+) -> String {
+    world
+        .battle
+        .ui_strings
+        .get(label)
+        .filter(|s| !s.is_empty())
+        .unwrap_or(fallback)
+        .to_string()
+}
+
+/// A ring chip's word: the disc's label for the arms that have one.
+fn ring_word(
+    world: &legaia_engine_core::world::World,
+    command: legaia_engine_battle_menus::battle_input::BattleCommand,
+) -> String {
+    use legaia_engine_battle_menus::battle_input::BattleCommand;
+    use legaia_ui_formats::battle_ui_strings::BattleUiLabel;
+    let disc = match command {
+        BattleCommand::Attack => BattleUiLabel::Attack,
+        BattleCommand::Item => BattleUiLabel::Item,
+        BattleCommand::Spirit => BattleUiLabel::Spirit,
+        BattleCommand::Run => BattleUiLabel::Run,
+        _ => return command.label().to_string(),
+    };
+    battle_word(world, disc, command.label())
+}
+
+/// An attack-mode chip's word (`Auto` / `Command`), off the disc.
+fn attack_mode_word(
+    world: &legaia_engine_core::world::World,
+    mode: legaia_engine_battle_menus::battle_input::AttackMode,
+) -> String {
+    use legaia_engine_battle_menus::battle_input::AttackMode;
+    use legaia_ui_formats::battle_ui_strings::BattleUiLabel;
+    let disc = match mode {
+        AttackMode::Auto => BattleUiLabel::Auto,
+        AttackMode::Command => BattleUiLabel::Command,
+    };
+    battle_word(world, disc, mode.label())
 }
