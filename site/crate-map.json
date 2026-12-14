@@ -4881,6 +4881,7 @@
     "init_pak",
     "interior_page",
     "menu_glyph_atlas",
+    "name_entry_grid",
     "name_entry_prompts",
     "save_icon",
     "screen_elements",
