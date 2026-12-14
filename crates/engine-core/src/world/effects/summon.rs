@@ -180,7 +180,11 @@ impl World {
             let calls = std::mem::take(&mut self.casting.module_stager_calls);
             let (now, later): (Vec<_>, Vec<_>) = match entry {
                 923 => (
-                    calls.iter().copied().filter(|(arm, _)| matches!(*arm, 0 | 2)).collect(),
+                    calls
+                        .iter()
+                        .copied()
+                        .filter(|(arm, _)| matches!(*arm, 0 | 2))
+                        .collect(),
                     calls.into_iter().filter(|(arm, _)| *arm != 2).collect(),
                 ),
                 // PROT 0966's sweep, fade and shake arms run in the caller's

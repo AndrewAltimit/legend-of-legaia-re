@@ -180,7 +180,13 @@ arm 3 stores the stage byte `3` once its word has climbed to `scalar << 7`
 (`sb a1,0x278(v0)` at `0x801F6F1C`, `a1` the phase byte the switch loaded),
 so the stage drops away under the starfield its scanline wash draws from arm
 3 to arm `0x11`; the decoder reads that store with no value
-(`cast_module_camera::palma_stage_byte` carries it). Barra's
+(`cast_module_camera::palma_stage_byte` carries it). Arm `0xE` brings the
+starfield back after the flash as its word drains, alpha `0x80 - word / scalar`
+off the `scalar * 120` arm `0xD` leaves (`0x801F7ECC..0x801F7F28`), full on the
+way out (`sb` at `0x801F7F58`): `8 + step` on the first pass and the frame step
+more on each (a recording reads `0x44`, `0x48`, `0x4C` on three passes). The
+byte is a quotient no decoded site carries
+(`cast_module_camera::palma_arm_e_wash_alpha`). Barra's
 arm `0xD` steps the countdown word by `p / 8` a pass as the creature arcs
 (`0x801F7CB0..0x801F7CE0`), and arm `0xE` climbs on from that value to
 `0x56`, a third of its length from zero; arm `0xE`'s pass puts the creature

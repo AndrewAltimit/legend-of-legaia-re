@@ -184,6 +184,45 @@ which walks the quad's outline whole, so `FLAT=1` probes that one: on a quad who
 corners do not lie on one UV plane the two give different texels, and a flat packet's
 texels are only read on the flat walk.
 
+### Packets a rebuild has not reached
+
+The capture of a battle state is the buffer whose table the CPU is already
+rebuilding, so `ot-soft` cannot draw it. Its packets are not all gone, though:
+each buffer allocates from its own pool, front to back, and a rebuild caught
+part of the way through has overwritten only the front. A scan of main RAM for
+a packet's shape (the command byte, the CLUT and page words of the family in
+question) that leaves out every address either record's chain links finds the
+displayed frame's own packets behind the write cursor, with their corners and
+colours. `cort_evolved_card_first_menu` holds its crystal columns that way, and
+they placed the still's one-step residue on the columns' cue level, not on a
+raster rule ([the arrival's columns](retail-compare/battle-phase.md)).
+
+### A film frame's table
+
+A film carries no RAM, but its recording can: `LEGAIA_RAM_AT=<vsyncs past the
+cast begin>` on `cast-sequence.py --retail-only` writes main RAM and the whole
+emulator state at those vsyncs (`sstate_vram.py` pulls the VRAM), and
+`--retail-parts` a row per live part per vsync. The record `ot-soft` draws to
+the pixel is the frame the film shows next. Two helpers beside it read the
+result against the engine's side of the same frame:
+
+```bash
+# which retail packet last drew each differing pixel
+scripts/pcsx-redux/ot-soft/ot-owner-diff.py out/r1 engine/e_00834.png
+# retail's packets against the engine's census of that tick
+scripts/pcsx-redux/ot-soft/ot-census-diff.py out/r1.pk prims/00834.txt
+```
+
+The census is `LEGAIA_DIAG_BATTLE_PRIMS=<dir>/{tick}.txt` on the film's engine
+half (`cast-sequence.py --engine-env`); `film-strict.py` deletes a film's frames
+once it has scored them, so the frames come from the driver run by hand
+(`--retail-steps --rand-force --engine-only`). The engine tick is the one whose
+frame differs least from the drawn record. Packets that pair on their corners
+and differ in colour are an input the port fed the rasteriser, whatever rule
+then drew them: the `0x95` film's fire bowl, one pass up its cue ramp, and the
+`0x9A` film's starfield, on another alpha, both read as a one-step error under
+a blended layer before their packets were compared.
+
 ## When a claim goes stale
 
 Each check compares a claim's digest with the fresh frame:

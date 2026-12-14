@@ -3370,6 +3370,21 @@ impl World {
         if entry == 931 {
             self.pulse_jedo_wash(phase_in, ctx.phase);
         }
+        // PROT 0928's arm 0xE raises its starfield off the arm's word, once a
+        // pass, a store the decoder's sites cannot carry (the byte is a
+        // quotient). The word the whole pass reaches is the one retail's
+        // single `subu` leaves.
+        if entry == 928 && phase_in == 0xE {
+            use legaia_engine_cast::cast_module_camera::SPEED_SCALAR;
+            let cd = self.casting.module_cam.countdown;
+            let word = if ctx.phase != phase_in {
+                0
+            } else {
+                cd.0 - SPEED_SCALAR * i32::from(cd.1)
+            };
+            self.casting.module_pres.wash.alpha =
+                legaia_engine_cast::cast_module_camera::palma_arm_e_wash_alpha(word);
+        }
         if STAGE_DROPPING_MODULES.contains(&entry)
             && stage_before < 2
             && self.casting.module_ctx_278 >= 2

@@ -2096,3 +2096,19 @@ fn big_wave_arm8_drains_its_wash_behind_the_countdown() {
     // The finishing pass clears it.
     assert_eq!(wave_arm8_wash_alpha(0x40, -8, false, 3, true), 0);
 }
+
+/// PROT 0928 arm `0xE`: the starfield's alpha is `0x80 - word / scalar`, so a
+/// word armed at `scalar * 120` and drained four vsyncs a pass draws `12`,
+/// `16`, ... and lands on `0x80` as the word runs out
+/// (`0x801F7ECC..0x801F7F58`; a retail recording reads `0x44`, `0x48`, `0x4C`
+/// on three passes running).
+#[test]
+fn palma_arm_e_raises_the_starfield_off_its_word() {
+    let s = SPEED_SCALAR;
+    assert_eq!(palma_arm_e_wash_alpha(s * 116), 12);
+    assert_eq!(palma_arm_e_wash_alpha(s * 112), 16);
+    assert_eq!(palma_arm_e_wash_alpha(s * 60), 0x44);
+    assert_eq!(palma_arm_e_wash_alpha(s * 4), 0x7C);
+    assert_eq!(palma_arm_e_wash_alpha(0), 0x80);
+    assert_eq!(palma_arm_e_wash_alpha(-s * 2), 0x80);
+}
