@@ -562,8 +562,8 @@ fn pin_landed_words(
 
 /// Every word still open that the live task landed on its own pass, stood
 /// on the middle of the values the chain admits ([`admitted_words`]): all of
-/// them or none, and none where an open word's admitted values are not one
-/// run. An even run has two middles, and the word stands on the one further
+/// those or none, whatever the words an older task landed do, and none where
+/// the chain's arms bound no divisor or an admitted set is not one run. An even run has two middles, and the word stands on the one further
 /// from the endpoint (`player_steal_skeleton_pre`'s TR y, admitted
 /// `1020..=1021` under `1024`: `.9573` on `1020`, `.9157` on `1021`, `.8252`
 /// on the endpoint; `battle_garmel_zenoir_fire_claw_mid_cast`'s TR y and

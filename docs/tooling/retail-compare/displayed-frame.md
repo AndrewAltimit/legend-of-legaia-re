@@ -287,9 +287,11 @@ inside the lag is open in another way: it walked `step * |increment|` a pass
 until its last, which the endpoint cut short, and the RAM keeps only the
 endpoint, so the chain admits one value a unit apart for each place the
 landing pass could have set out from. Where the endpoint rule leaves such
-words open, each stands on the middle of its admitted run (all of them or
-none; `walker_tasks::stand_open_words_mid_range`). An even run has two
-middles, and the word stands on the one further from the endpoint.
+words open, each stands on the middle of its admitted run
+(`walker_tasks::stand_open_words_mid_range`): all of those or none, whatever
+the words an older task landed do, and only where the chain's arms bound a
+divisor. An even run has
+two middles, and the word stands on the one further from the endpoint.
 `battle_deroa_jette_shadow_break_mid_cast`'s focus x, walked `+1` a vsync at
 step 3 toward `-665` and admitted on `-671..=-669`, stands on `-670`: the
 still reads `exact` `.7261` to `1.0000`. A run of the same fight resumed from
