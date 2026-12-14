@@ -1449,6 +1449,10 @@ pub struct BattleState {
     /// the camera frames on retail's cadence
     /// (`World::battle_camera_state`).
     pub sm_ran_state: Option<u8>,
+    /// The framing depth `ctx[+0x6D0]` as that pass found it. A state arm
+    /// that stores the word after its own framing call frames on this one
+    /// (the Spirit / Item band's exit, `battle_cam_inputs::framing_depth`).
+    pub sm_ran_frame_height: Option<i16>,
     /// The acting seat `ctx[+0x13]` that pass ran on. A pass that ends an
     /// actor's turn (the Done band, the gate `0x5A`) frames that actor, and
     /// the host may arm the next one before the camera steps on the pass.
@@ -2421,6 +2425,7 @@ impl BattleState {
             frame_step_seed_in_state: false,
             frame_step_seed_until: None,
             sm_ran_state: None,
+            sm_ran_frame_height: None,
             sm_ran_target_clip: None,
             sm_ran_actor: None,
             defeat_sink_frame: None,

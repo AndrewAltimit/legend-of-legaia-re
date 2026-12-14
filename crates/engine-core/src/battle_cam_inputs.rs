@@ -918,6 +918,26 @@ pub fn spell_cam_inputs(world: &World, slot: u8, case: u8) -> script::SpellCamIn
     }
 }
 
+/// The framing depth `ctx[+0x6D0]` this pass's case-6 call read. The Spirit /
+/// Item band's `0x40` arms `FUN_801D5854(target, 6)` at its head
+/// (`0x801E4148`) and stores the near depth only on its exit, behind that
+/// call, so the pass that leaves the band still frames its target at the
+/// depth the band held and the Done band's own call (`0x801E5EF0`) is the
+/// first to read the new word. An item thrown at a monster shows it: a Point
+/// Card's patient framing holds raw depth through the exit pass
+/// (`item_point_card`: TR z `3686` on both `0x50` rows of `cam.csv`, the
+/// glide to `3276` opening on the first `0x51` row beside the yaw's).
+// PORT: FUN_801E295C (state `0x40`, the case-6 call at `0x801E4148` ahead of the exit's `ctx[+0x6D0]` store)
+fn framing_depth(world: &World) -> i32 {
+    use legaia_engine_battle_vm::battle_action::ActionState;
+    let exit_pass = world.battle.sm_ran_state == Some(ActionState::SpiritPostDamage.as_byte())
+        && world.battle_ctx.action_state == ActionState::DoneCleanup.as_byte();
+    match world.battle.sm_ran_frame_height {
+        Some(h) if exit_pass => i32::from(h),
+        _ => i32::from(world.battle.camera_frame_height),
+    }
+}
+
 /// The `FUN_801D5854` case-6 context inputs for the acting slot: `party_slot`
 /// is retail's `ctx[+0x13] < 3`, `char_id` its `DAT_8007BD10[slot]`,
 /// `depth_raw` `ctx[+0x6D0]` (what `camera_height_for_frame` last computed),
@@ -931,7 +951,7 @@ pub fn battle_action_framing(world: &World, acting_slot: u8) -> script::ActionFr
         scripted: world.battle_ctx.scripted_fight != 0,
         results_word: false,
         battle_over: false,
-        depth_raw: world.battle.camera_frame_height as i32,
+        depth_raw: framing_depth(world),
         yaw_base: 0,
         // The seed pass frames before its category arm narrows the byte
         // (`0x801E2D50` ahead of `0x801E2EC8`).
@@ -1190,6 +1210,25 @@ mod tests {
         world.battle.sm_ran_state = Some(0x2E);
         world.battle_ctx.action_state = 0x50;
         assert_eq!(spirit_band_framed_slot(&world), 3, "a cast's exit");
+    }
+
+    /// The band's exit stores the near depth behind its own framing call
+    /// (`0x801E414C`, then `sh v0,0x6d0(v1)` at `0x801E4294`): the pass that
+    /// leaves `0x40` frames at the depth it found, the Done band's at the
+    /// stored one.
+    #[test]
+    fn the_post_damage_exit_pass_frames_at_the_depth_it_found() {
+        let mut world = World::new();
+        world.battle.camera_frame_height = 0x800;
+        world.battle.sm_ran_frame_height = Some(0xD80);
+        world.battle.sm_ran_state = Some(0x40);
+        world.battle_ctx.action_state = 0x40;
+        assert_eq!(framing_depth(&world), 0x800, "inside the band");
+        world.battle_ctx.action_state = 0x50;
+        assert_eq!(framing_depth(&world), 0xD80, "the exit pass");
+        world.battle.sm_ran_state = Some(0x50);
+        world.battle_ctx.action_state = 0x51;
+        assert_eq!(framing_depth(&world), 0x800, "the Done band");
     }
 
     /// The off-axis open is the port's judgement; the retail-faithful mode

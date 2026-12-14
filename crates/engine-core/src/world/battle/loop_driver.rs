@@ -814,6 +814,7 @@ impl World {
             // took is that pass's; this pass re-arms its own.
             self.battle.spell_cam = None;
             self.battle.sm_ran_state = Some(self.battle_ctx.action_state);
+            self.battle.sm_ran_frame_height = Some(self.battle.camera_frame_height);
             self.battle.sm_ran_actor = Some(self.battle_ctx.active_actor);
             let outcome = self.step_battle();
             self.battle.sm_ran_target_clip = Some(self.battle_target_clip_tests());
