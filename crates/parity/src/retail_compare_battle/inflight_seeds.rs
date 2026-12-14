@@ -675,9 +675,14 @@ impl RetailBattle {
         // earlier round runs in the replay, and a heading the cast does not
         // write is one nothing restores (`theeder_summon_mid_cast`'s third
         // monster, turned to `2255`, swings its blade out of the close-up).
-        // The cast writes the caster's (its own `0x28` recomputes it from
-        // the target bearing) and may turn its targets as it lands, so
-        // those stay the replay's.
+        // The cast writes the caster's alone (its own `0x28` recomputes it
+        // from the target bearing, `0x801E4334..0x801E43A4`), so the
+        // caster's stays the replay's. A target keeps the heading its own
+        // last turn left until the cast reaches it, so one still idling in
+        // the RAM takes the capture's (`flute_lippian_midcast`'s Gobu Gobu,
+        // left on `2138` by its own strike at Vahn, where a fresh seat
+        // stands on `2048`); one the cast has put on a reaction clip stays
+        // the replay's.
         // A monster's cast on itself: the cast begin skips the facing store for
         // a self target (`beq v0,t2` at `0x801E4350`), so the caster's heading
         // is the one its last turn left, and a module frames from it
@@ -705,7 +710,16 @@ impl RetailBattle {
                     9 => s >= pc,
                     _ => target == Some(s),
                 };
-                *o = s != caster && !targeted;
+                // A target the cast has not reached still idles in the RAM
+                // (clip `0`, as `target_idle` reads a strike's): its heading
+                // is its own last turn's. One on a reaction clip may have
+                // been turned by the hit, which the replay does itself.
+                let pool = if s < pc { s } else { 3 + (s - pc) };
+                let idles = self
+                    .clip_cursors
+                    .iter()
+                    .any(|&(slot, clip, _)| usize::from(slot) == pool && clip == 0);
+                *o = s != caster && (!targeted || idles);
             }
             // A cast whose target resolves to its own caster writes no
             // heading either: the cast begin rewrites a side's group code to

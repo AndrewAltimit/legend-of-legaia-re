@@ -1369,6 +1369,57 @@ fn a_lone_member_rewrite_reads_back_as_the_party_code() {
     assert_eq!(ram_read::seed_target_code(&ram, ctx, actor), 0);
 }
 
+/// A replayed cast writes its caster's heading alone, so the target takes
+/// the capture's: the heading its own last turn left it on
+/// (`flute_lippian_midcast`: the Gobu Gobu on `2138`, Vahn on the cast's
+/// own `78`).
+#[test]
+fn a_replayed_cast_seeds_its_targets_heading() {
+    let mut ram = vec![0u8; 0x20_0000];
+    let ctx = 0x800E_B654;
+    put32(&mut ram, BATTLE_CTX, ctx);
+    put8(&mut ram, ctx, 1);
+    put8(&mut ram, ctx + 1, 2);
+    put8(&mut ram, ctx + 6, 0xFF);
+    put8(&mut ram, ctx + 7, 0x32);
+    put8(&mut ram, FORMATION_CELL, 0x04);
+    put8(&mut ram, FORMATION_CELL + 1, 0x04);
+    for (slot, base) in [(0u32, 0x800E_C9E8u32), (3, 0x800E_D264), (4, 0x800E_D538)] {
+        put32(&mut ram, ACTOR_TABLE + slot * 4, base);
+        put16(&mut ram, base + 0x14C, 50);
+        put16(&mut ram, base + 0x14E, 50);
+    }
+    let mut b = RetailBattle::from_ram(&ram).expect("seedable");
+    b.active_actor = 0;
+    b.target_code = 3;
+    b.queued_category = 2;
+    b.queued_action = 0x96;
+    b.ground = vec![
+        Some([184, -575]),
+        None,
+        None,
+        Some([219, -285]),
+        Some([400, 0]),
+    ];
+    b.facing = vec![Some(78), None, None, Some(2138), Some(1900)];
+    b.clip_cursors = vec![(0, 0, 32), (3, 0, 272), (4, 0, 16)];
+    assert_eq!(b.seed_plan(), SeedPlan::Cast);
+    let f = b.seeded_facing();
+    assert_eq!(f[0], None, "the cast begin faces its caster itself");
+    assert_eq!(
+        f[1],
+        Some(2138),
+        "the idling target, as its last turn left it"
+    );
+    assert_eq!(f[2], Some(1900), "a bystander");
+    // A group cast's targets too, each while it idles: one on a reaction
+    // clip is the cast's to turn.
+    b.target_code = 9;
+    b.clip_cursors = vec![(0, 0, 32), (3, 0, 272), (4, 9, 16)];
+    let f = b.seeded_facing();
+    assert_eq!((f[0], f[1], f[2]), (None, Some(2138), None));
+}
+
 /// A downed party member sits out every replayed round, so its heading is
 /// seeded like a spent one's; and the capture-class band seats an idle
 /// caster and its idle target on the capture's loop cursor
