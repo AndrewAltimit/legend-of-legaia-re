@@ -337,19 +337,22 @@ pub const CUTSCENE_TEXT_CENTER_X: i32 = 160;
 pub const CRAWL_LEAD_ADVANCE: i32 = 1;
 
 /// The left edge retail draws a crawl line at, from the advance of the
-/// line's text (the page past its lead). The roller draws from the page's
-/// second byte (`a0 = s1 + 1` at `0x80037594`) at
-/// `x = (0x140 - width) >> 1` (`0x8003759C..0x800375AC`), `width` being the
-/// whole page's measure, so the line sits one pixel left of the text's own
-/// centre on `0xA0` and the halving floors.
-// PORT: FUN_80037174 (the line's x, 0x80037588..0x800375AC)
+/// line's text (the page past its lead), on the NA face
+/// ([`CRAWL_LEAD_ADVANCE`]); [`crawl_line_left_x_led`] is the routine.
 pub const fn crawl_line_left_x(text_advance: i32) -> i32 {
     crawl_line_left_x_led(text_advance, CRAWL_LEAD_ADVANCE)
 }
 
-/// [`crawl_line_left_x`] for a lead of `lead` pixels
-/// (`Font::crawl_lead_advance`: the PAL roller measures in the dialog face,
-/// whose `0x1F` cell has a width).
+/// The left edge retail draws a crawl line at, from the advance of the
+/// line's text (the page past its lead) and the `lead` pixels its `0x1F`
+/// lead measures. The roller draws from the page's second byte
+/// (`a0 = s1 + 1` at `0x80037594`) at `x = (0x140 - width) >> 1`
+/// (`0x8003759C..0x800375AC`), `width` being the whole page's measure, so on
+/// the NA face the line sits one pixel left of the text's own centre on
+/// `0xA0` and the halving floors. The lead is `Font::crawl_lead_advance`:
+/// the PAL roller measures in the dialog face, whose `0x1F` cell has a
+/// width.
+// PORT: FUN_80037174 (the line's x, 0x80037588..0x800375AC)
 pub const fn crawl_line_left_x_led(text_advance: i32, lead: i32) -> i32 {
     (0x140 - (text_advance + lead)) >> 1
 }
