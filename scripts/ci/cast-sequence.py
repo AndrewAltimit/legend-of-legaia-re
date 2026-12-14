@@ -552,6 +552,15 @@ def recording_xa_left(out: Path) -> int | None:
     # pass is the recording's second frame).
     if len(frames) < 3 or frames[0][1] <= int(rows[0]["step"]) or frames[1][1] < 6:
         return None
+    # The ring says whether the state's own frame was loaded: its entry, pushed
+    # where the second frame opens, reads the clamp `0x2BC` under a line's
+    # polls. A state saved a frame ahead of the cue runs that frame a vsync long
+    # too (Fire Blow's and Explosive Fist's open states: `570` and `578`), and
+    # the loaded frame behind it is the cue's own.
+    by_vsync = {int(r["vsync"]): r for r in rows}
+    cost = by_vsync[frames[1][0]].get("cost", "")
+    if cost.isdigit() and int(cost) < 0x2BC:
+        return None
     for start, n in frames:
         if n < 6 and start > frames[0][0]:
             return start - 1
