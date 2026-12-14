@@ -347,6 +347,15 @@ canvas.mg-cabinet:focus-visible { outline: 2px solid var(--accent); outline-offs
           <option value="page" selected>this page</option>
           <option value="engine">the game's engine</option>
         </select>
+        <!-- The dance's floor while the engine hosts it: its own panel, and
+             the picker in it, are hidden then. -->
+        <label for="mg-engine-floor" id="mg-engine-floor-label" hidden>on floor</label>
+        <select id="mg-engine-floor" class="mg-select" style="min-width: 9rem;" hidden>
+          <option value="0">Qualifier</option>
+          <option value="1">Finals</option>
+          <option value="2">How-to (Disco King)</option>
+          <option value="3">Free play</option>
+        </select>
       </div>
       <iframe id="mg-engine" class="muscle-battle-frame" hidden
               allow="autoplay; fullscreen" title="Minigame on the play page's engine"></iframe>
@@ -1140,7 +1149,13 @@ canvas.mg-cabinet:focus-visible { outline: 2px solid var(--accent); outline-offs
     if (row) row.hidden = ENGINE_SUB[active] === undefined;
     if (!frame) return;
     const on = engineHosted(active) && !!api;
-    const want = on ? 'play.html?' + new URLSearchParams({ minigame: String(ENGINE_SUB[active]), embed: '1' }) : '';
+    const q = { minigame: String(ENGINE_SUB[active]), embed: '1' };
+    /* The dance's floor picker goes with the launch (`play_mg_dance_floor`). */
+    const floorEl = $('mg-engine-floor');
+    const floorOn = active === 'dance' && engineHosted(active);
+    if (floorEl) { floorEl.hidden = !floorOn; $('mg-engine-floor-label').hidden = !floorOn; }
+    if (active === 'dance' && floorEl) q.floor = String(floorEl.value);
+    const want = on ? 'play.html?' + new URLSearchParams(q) : '';
     frame.hidden = !on;
     if (!on) {
       if (frame.getAttribute('src')) frame.removeAttribute('src');
@@ -1194,6 +1209,12 @@ canvas.mg-cabinet:focus-visible { outline: 2px solid var(--accent); outline-offs
     if (b && !b.disabled) setTab(b.dataset.game);
   });
   $('mg-host').addEventListener('change', () => setTab(active));
+  /* A new floor relaunches the engine's dance on it; the picker starts on
+   * the panel's own floor. */
+  $('mg-host').addEventListener('change', () => {
+    if ($('dance-mode') && engineHosted('dance')) $('mg-engine-floor').value = $('dance-mode').value;
+  }, true);
+  $('mg-engine-floor').addEventListener('change', () => { if (engineHosted()) engineHostSync(); });
 
   /* Page-level sound toggle (js/audio-toggle.js), parked at the end of the
    * tab row. Every game's audio trigger checks LegaiaSound.isSoundOn(). */

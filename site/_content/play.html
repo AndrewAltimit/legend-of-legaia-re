@@ -3686,6 +3686,9 @@ div.play-vis-head { cursor: default; }
     course: embedQuery.has('course') ? parseInt(embedQuery.get('course'), 10) : null,
     level: embedQuery.has('level') ? parseInt(embedQuery.get('level'), 10) : null,
     lead: embedQuery.has('lead') ? parseInt(embedQuery.get('lead'), 10) : null,
+    /* The dance's floor (`play_mg_dance_floor`: 0 qualifier, 1 finals, 2
+     * how-to, 3 free play); without it the door warp's own floor. */
+    floor: embedQuery.has('floor') ? parseInt(embedQuery.get('floor'), 10) : null,
   } : null;
   /* `?cast=<spell id>[&target=<seat>][&scene=<label>][&embed=1]`: open a
    * battle straight off the disc load and cast that spell in it. `?art=<arrows>
@@ -3806,7 +3809,14 @@ div.play-vis-head { cursor: default; }
       if (req.course != null && typeof rt.play_mg_choose_muscle_course === 'function') {
         rt.play_mg_choose_muscle_course(req.course);
       }
-      rt.play_mg_debug_warp(req.sub);
+      if (req.sub === 6 && req.floor != null && !isNaN(req.floor)
+          && typeof rt.play_mg_dance_floor === 'function') {
+        /* Straight off the hall's overlay, as the how-to entry; a floor it
+         * refuses falls back to the door warp's own. */
+        if (!rt.play_mg_dance_floor(req.floor)) rt.play_mg_debug_warp(req.sub);
+      } else {
+        rt.play_mg_debug_warp(req.sub);
+      }
     } catch (e) { console.warn('minigame launch', e); }
     canvas.focus();
   }
