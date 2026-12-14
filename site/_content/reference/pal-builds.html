@@ -34,7 +34,7 @@
       <tr><td><code>legaia-extract</code>, all eight steps</td><td>yes</td><td>yes</td><td>yes</td><td>yes</td></tr>
       <tr><td>Scene assets load</td><td>yes</td><td>yes</td><td>yes</td><td>yes</td></tr>
       <tr><td>Desktop engine: logos, title in the disc's language, New Game</td><td>yes</td><td>yes</td><td>yes</td><td>yes, against a retail recording</td></tr>
-      <tr><td>Opening narration, in the dialog face with its accents</td><td>by the same code</td><td>by the same code</td><td>by the same code</td><td>yes, against a retail recording</td></tr>
+      <tr><td>Opening narration, in the dialog face with its accents</td><td>yes, against a retail recording</td><td>by the same code</td><td>yes, against a retail recording</td><td>yes, against a retail recording</td></tr>
       <tr><td>Dialog rows in the disc's language, accents drawn</td><td>yes</td><td>yes</td><td>not captured</td><td>yes, against a retail recording</td></tr>
       <tr><td>First town, pause menu, item list</td><td>yes</td><td>yes</td><td>yes</td><td>yes, against a retail recording</td></tr>
       <tr><td>A battle: prompt, command ring, a spell, damage</td><td>yes</td><td>yes</td><td>yes</td><td>yes</td></tr>
@@ -48,7 +48,7 @@
     </tbody>
   </table>
   </div>
-  <p class="hint">A "yes" is backed by a run or a disc-gated test. "Against a retail recording" means the engine's screen was set beside the same screen of the Spanish disc running in PCSX-Redux, from the publisher logos to the first pause menu. No battle was recorded, and the French, German and Italian discs were not recorded at all, so their rows mean <em>the engine shows this</em>.</p>
+  <p class="hint">A "yes" is backed by a run or a disc-gated test. "Against a retail recording" means the engine's screen was set beside the same screen of the Spanish disc running in PCSX-Redux, from the publisher logos to the first pause menu. The French and Italian discs were recorded through the opening narration only, the German disc not at all, and no battle on any disc, so the other rows mean <em>the engine shows this</em>.</p>
 </section>
 
 <section class="doc-section" id="disc-layout" data-doc="disc-layout">
@@ -206,13 +206,13 @@
     </tbody>
   </table>
   </div>
-  <p>The first block of the opening narration was dropped because its first page spells a word with an accented cell and the page reader took only ASCII. The title card's placement is the dialog pager's: its lines are padded, left-aligned and a box row apart on both builds.</p>
+  <p>The first block of the opening narration was dropped because its first page spells a word with an accented cell and the page reader took only ASCII. The title card's placement is the dialog pager's: its lines are padded, left-aligned and a box row apart on both builds. The French and Italian openings were recorded too, and the engine's narration matches both by eye; the Italian narration's spacer lines read <code>üº</code> in retail, and the engine draws them.</p>
 </section>
 
 <section class="doc-section" id="what-remains" data-doc="what-remains">
   <h2>What remains</h2>
   <ul class="bullets">
-    <li><strong>Comparison with retail PAL</strong> covers the Spanish disc from boot to the first pause menu. No battle, shop or later scene was recorded, and no French, German or Italian screen.</li>
+    <li><strong>Comparison with retail PAL</strong> covers the Spanish disc from boot to the first pause menu, and the French and Italian openings. No battle, shop or later scene was recorded, and no German screen.</li>
     <li><strong>Name entry.</strong> The PAL field overlay keeps its own letter grid, with the language's accented letters, and its own grid renderer. The engine draws the NTSC-U grid on every disc: the default name confirms, and an accented name cannot be typed.</li>
     <li><strong>The AP gauge</strong> on the pause menu and status page is shorter on a PAL disc; the engine composes it from the NTSC-U piece rects.</li>
     <li><strong>50 Hz.</strong> The engine runs every disc at the NTSC rate.</li>

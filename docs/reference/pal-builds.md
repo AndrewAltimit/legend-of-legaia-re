@@ -37,7 +37,7 @@ The text encoding, the accent cells and the route that lifts an official transla
 | `legaia-extract`, all eight steps | yes | yes | yes | yes |
 | Scene assets load (`legaia-engine info`) | yes | yes | yes | yes |
 | Desktop engine: logos, title in the disc's language, New Game | yes | yes | yes | yes, against a retail recording |
-| Opening narration, in the dialog face with its accents | by the same code | by the same code | by the same code | yes, against a retail recording |
+| Opening narration, in the dialog face with its accents | yes, against a retail recording | by the same code | yes, against a retail recording | yes, against a retail recording |
 | Dialog rows in the disc's language, accents drawn | yes | yes | not captured | yes, against a retail recording |
 | First town, pause menu, item list | yes | yes | yes | yes, against a retail recording |
 | A battle: prompt, command ring, a spell, damage | yes | yes | yes | yes |
@@ -51,7 +51,7 @@ The text encoding, the accent cells and the route that lifts an official transla
 
 "Yes" rows are backed by a run or a test: the disc-gated tests (set `LEGAIA_PAL_DISC_BIN` to any of the four images; `crates/engine-scene/tests/pal_disc_real.rs` holds most of them) and `play-window` runs whose screenshots were looked at. The battle is one random encounter in the first cave on each disc: the round prompt, the ring, a Seru spell and its damage.
 
-"Against a retail recording" means the engine's screen was set beside the same screen of the Spanish disc running in PCSX-Redux: the publisher logos, the title, the opening narration and its title card, the name entry, the first dialog in Rim Elm, the field status plaque, the pause menu and its item list. [What the recording settled](#what-the-retail-recording-settled) lists the differences it found. No battle was recorded, and the French, German and Italian discs were not recorded at all, so their rows mean *the engine shows this*.
+"Against a retail recording" means the engine's screen was set beside the same screen of the Spanish disc running in PCSX-Redux: the publisher logos, the title, the opening narration and its title card, the name entry, the first dialog in Rim Elm, the field status plaque, the pause menu and its item list. [What the recording settled](#what-the-retail-recording-settled) lists the differences it found. The French and Italian discs were recorded through the opening narration only, the German disc not at all, and no battle on any disc, so the other rows mean *the engine shows this*.
 
 ## Disc layout
 
@@ -226,13 +226,15 @@ The first block of the opening narration was dropped because its first page spel
 
 `ñ`, `¿` and `¡` draw in retail's name grid and first dialog, and the engine draws `¡` in the same dialog line.
 
+The French and Italian openings were recorded the same way, and the engine's narration matches both by eye. The Italian narration's spacer lines read `üº` in retail - the two bytes its script puts on those pages are glyphs - and the engine draws them too. Neither recording shows a line the x-tab escape would move.
+
 ## What remains
 
-- **Comparison with retail PAL** covers the Spanish disc from boot to the first pause menu. No battle, shop or later scene was recorded, and no French, German or Italian screen.
+- **Comparison with retail PAL** covers the Spanish disc from boot to the first pause menu, and the French and Italian openings. No battle, shop or later scene was recorded, and no German screen.
 - **Name entry.** The PAL field overlay keeps its own letter grid, seven rows of nineteen bytes on the Spanish disc (two six-letter blocks and a five-symbol block, with the language's accented letters, `ñ`, `¿` and `¡`), and its own grid renderer; the three control labels are translated. The engine draws and steps the NTSC-U seventeen-column grid on every disc, with `BS` and `Select`. The default name confirms; an accented name cannot be typed.
 - **The AP gauge** on the pause menu and status page is shorter on a PAL disc, and the engine composes it from the NTSC-U piece rects, which land on other texels of the PAL sheet. The icon records that place the pieces are in the executable (`0x800732A4` on NTSC-U).
 - **50 Hz.** See [above](#what-a-50-hz-clock-changes).
-- **The French and Italian x-tab.** Their text preprocessors pass `0xC1 n` (`n >= 8`) through as a pen position (French `0x80036DD0..0x80036DF8`, applied at `0x80037138..0x8003714C`); the engine reads `0xC1` as a name escape on every disc. No French or Italian line was recorded to show where the script uses it.
+- **The French and Italian x-tab.** Their text preprocessors pass `0xC1 n` (`n >= 8`) through as a pen position (French `0x80036DD0..0x80036DF8`, applied at `0x80037138..0x8003714C`); the engine reads `0xC1` as a name escape on every disc. No recorded line uses it.
 - **Battle chrome.** The Spanish `Comenzar` tab runs into the name tab beside it, whose seat is placed for `Begin`, and the Italian round prompt's second chip reads `Esegui`; neither was set beside a retail battle.
 - **Fonts outside the session.** The launcher's lettering and the minigame pages build their font from the view alone, so on a PAL disc they advance by the dialog face's table.
 - **RAM addresses.** A reader that recognises a routine by the address of a RAM cell, or by an instruction sequence the PAL build changed, does not match on a PAL disc. Mapping the cells needs pairs measured from aligned instructions on both builds, which the map does not carry yet.
