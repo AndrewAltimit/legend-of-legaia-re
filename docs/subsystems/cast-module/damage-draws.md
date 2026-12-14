@@ -106,7 +106,12 @@ the battle actors' one commit path for the party, the monsters and the creature 
 (the field's actors run another). A bump an earlier cast left on a bare seat, and
 PROT 0915's own bump behind its installer (`0x801F6E64..0x801F6E70`), reach the
 creature's first tick as that bit over the installer's zeroed byte, and the seat pass
-ends on cursor `0` with the rate lifted to `4`, as the recordings read.
+ends on cursor `0` with the rate lifted to `4`, as the recordings read. PROT 0928's
+seat arm bumps the same way behind its rate store (`0x801F7510..0x801F7520`): the commit
+parks clip `0` on its window, and the `0x9A` recording's creature holds cursor `0` until
+arm 5's exit clears the park (`0x801F75E0..0x801F75E8`). Seated without the bump, the
+port's ran the clip through once under the planet and showed it mid-stride as it rose;
+with it the film reads `.9903` and holds `143` frames identical to retail's.
 
 Over the film sets the rule moves little: it fires on Mushura's seat, three enemy casts
 (Blazing Slash and the Rogue golem's two) and fifty of the sixty-five strike films,
