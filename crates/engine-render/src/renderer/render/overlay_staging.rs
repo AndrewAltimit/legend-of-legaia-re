@@ -206,6 +206,7 @@ impl Renderer {
             append_geometry_each_cut(&mut geo, sorted, w, h, widen, cut, |k, runs| {
                 spans.push(crate::renderer::state::SortedOverlay {
                     key: key(&sorted[k]),
+                    scene_key: sorted[k].scene_key().unwrap_or(f32::NAN),
                     runs,
                     tris: None,
                     source: order[k].0,

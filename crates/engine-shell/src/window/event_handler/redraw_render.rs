@@ -389,9 +389,17 @@ impl PlayWindowApp {
                 (draws.len(), &link_rank_marks),
                 (color_draws.len(), &color_link_rank_marks),
             );
+            // Where the lead's primitives end inside an entry: the place
+            // its drop-shadow cells link at (`World::field_drop_shadows`,
+            // built with the screen primitives below).
+            self.session.host.world.presentation.link_lead_place = (self.session.frame_draw_mode()
+                == SceneMode::Field)
+                .then(|| r.link_first_rank_place(&draws, &color_draws))
+                .flatten();
             // The buffers back for the next frame's marks.
             self.exact_scratch.borrow_mut().link_marks = (link_rank_marks, color_link_rank_marks);
         } else if r.link_entries_active() {
+            self.session.host.world.presentation.link_lead_place = None;
             use legaia_engine_field::camera_frame::BattleLinkClass as Link;
             let stage = r.occlusion_env_draws();
             let rank = |i: usize, stage: usize, fx: usize| {

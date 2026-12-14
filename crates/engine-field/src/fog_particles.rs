@@ -350,8 +350,10 @@ impl FogQuad {
         if self.scene_key.is_none() {
             return self;
         }
-        // An entry spans `32` of `SZ` ([`Self::ot_index`] is `SZ >> 5`).
-        let sz = (self.ot_index + 1) as f32 * 32.0 - 1.0 / 64.0;
+        // An entry spans `32` of `SZ` ([`Self::ot_index`] is `SZ >> 5`). The
+        // last mesh primitive of a frame of `total` stands `0.5 / total` of
+        // an entry short of the edge, and a sorted ground cell half that.
+        let sz = (self.ot_index + 1) as f32 * 32.0 - 1.0 / 1024.0;
         self.depth = view.ndc_at_sz(sz);
         self.scene_key = Some(view.w_at_sz(sz)).filter(|w| w.is_finite() && *w > 0.0);
         self

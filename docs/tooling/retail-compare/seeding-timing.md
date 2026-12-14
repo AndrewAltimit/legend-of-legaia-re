@@ -594,7 +594,8 @@ The hands' and pager triangles' bob is a timer of the same primitive
 A menu or battle state hands the child the four timers, taken back by the
 display lag, as `LEGAIA_SEAT_CURSOR_TIMERS` (`retail_cursor_timers`), and
 they are seated on the capture frame (`World::seat_pause_cursor_timers`):
-the pause screens' hands and the battle item and magic windows' hand. A
+the pause screens' hands, the battle item and magic windows' hand and the
+prize exchange's list hand (`FUN_801D5DE0`, a mode-`1` call on the browsed row). A
 field state takes them too, for the name entry's hands.
 
 The play counter `0x80084570` is a clock the drive does not replay either:

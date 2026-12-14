@@ -291,4 +291,9 @@ its depth cue and sort bucket read `SZ` as they do on the walk view, and at the
 survey camera's `SZ` the cue lifts the ground to about `0xC4`. The port's frame
 scale carries the flag (`overworld_curvature::FLAT_TABLE_SCALE`), since a scale of
 `0` would also make each ground cell a field cell that paints over the decorations
-and the pointer. Scored on `world_map_display_map01_retail`.
+and the pointer. The flag is `1 / 4096` over `1`, about nine units of `SZ` at the
+survey camera's depth, and the cue steps a level every `256`: the cue reads the depth
+unscaled (`overworld_ground_cue` in both hosts' vertex stages), or every cell standing
+just under a step draws a level up, a whole row of plain at `0xBF` as `0xC0`, where
+the texture modulate crosses a 5-bit step on every other texel. Scored on
+`world_map_display_map01_retail`.

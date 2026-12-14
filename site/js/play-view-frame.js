@@ -1115,6 +1115,11 @@
             ? rt.field_terrain_link_ranks() : null,
         };
       }
+      /* The lead's place in an entry on the frame last drawn, for its
+       * drop-shadow cells (the native window's link_first_rank_place). */
+      if (typeof rt.play_set_link_lead_place === 'function') {
+        rt.play_set_link_lead_place(this.renderer.linkLeadPlace || 0);
+      }
       const ranks = rc.ranks;
       const terrainRanks = rc.terrain;
       const EFFECT_RANK = 1 << 16;

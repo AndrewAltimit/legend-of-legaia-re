@@ -512,6 +512,9 @@ pub struct LegaiaRuntime {
     /// (`play_field_prim_order_at`), for the drop-shadow pass, which the
     /// tick builds without the flag.
     pub(crate) page_debug_camera: std::cell::Cell<bool>,
+    /// The lead's place inside an ordering-table entry on the frame the page
+    /// last drew by entry (`play_set_link_lead_place`).
+    pub(crate) link_lead_place: std::cell::Cell<f32>,
     /// The launch switches last written to the page's store
     /// (`crate::play_toggles::SWITCHES_STORAGE_KEY`), so a scene entry that
     /// re-asserts unchanged switches writes nothing.
@@ -656,6 +659,7 @@ impl LegaiaRuntime {
             page_toggles: Default::default(),
             touch_layout: Default::default(),
             page_debug_camera: std::cell::Cell::new(false),
+            link_lead_place: std::cell::Cell::new(0.0),
             persisted_switches: Default::default(),
         };
         rt.restore_persisted_switches(crate::play_toggles::load_persisted_switches());

@@ -687,6 +687,13 @@ impl PlayWindowApp {
             legaia_engine_field::camera_frame::prim_link_entries(draw_mode)
                 && std::env::var_os("LEGAIA_DIAG_NO_LINK_ENTRIES").is_none(),
         );
+        // A field frame drawn by entry stages its fog sheets and the lead's
+        // drop-shadow cells at their place inside their entry
+        // (`FogQuad::linked_at_entry`, `World::field_drop_shadows`).
+        r.set_overlay_entry_places(
+            draw_mode == SceneMode::Field
+                && legaia_engine_field::camera_frame::prim_link_entries(draw_mode),
+        );
         // The overworld's per-vertex screen-Y bend (`FUN_800271A8`'s
         // table, applied by retail's overworld prim leaves), scaled for
         // this frame's camera - the same kernel the browser play page

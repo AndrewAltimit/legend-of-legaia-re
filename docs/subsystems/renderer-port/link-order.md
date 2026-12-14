@@ -255,13 +255,29 @@ of a ground quad's top row from the wall above it. Three things follow the entry
 
 - a mesh primitive keys at its integer entry, stepped back by its place in the order,
   as in battle;
-- a drop-shadow cell stands at the head of its entry (`World::field_drop_shadows`), over
-  a floor primitive linked there after it;
+- a sorted ground cell (`(max SZ >> 5) + 2`) stands behind every mesh primitive of its
+  entry and ahead of the sheets (`field_sorted_cell_depth`, a quarter of a link short
+  of the entry's far edge);
+- the lead's drop-shadow cells stand inside their entry where the lead's own primitives
+  end (`World::field_drop_shadows`, the renderer's `link_first_rank_place`): under the
+  lead's feet, over a floor primitive or a light shaft linked there after them
+  (`rikuroa2_field_door_hop`: the cell and a shaft triangle both on entry `286`). A
+  placement's cells link inside the actor lists, after its own body, and keep their
+  exact depth: that place is not modelled;
 - a fog sheet stands at the far edge of its entry (`FogQuad::linked_at_entry`), under
   every mesh primitive of it.
 
+The window's blend pass reads the same place off a sheet's or a cell's key
+(`Renderer::set_overlay_entry_places`): the whole part of the key's entry coordinate
+is the entry and the fraction a count of the frame's links, so a cell draws after the
+blended primitives linked behind it and a sheet first. On a battle or the overworld a
+scene-sorted screen primitive is its entry's last link, as before.
+
 The page stages the same ranks (`field_terrain_link_ranks`,
-`field_placement_link_ranks`, an NPC with the actors). Grade `capture` (the tables).
+`field_placement_link_ranks`, an NPC with the actors), keys its sorted ground cells
+and sheets the same way and hands the lead's place back (`play_set_link_lead_place`);
+its blend pass still draws a sorted screen primitive as its entry's last link. Grade
+`capture` (the tables).
 
 Doomsday's arm `0x0A` (PROT 0965) is the clearest case: its blue planet is an opaque disc
 (word `0x48000000`, radius `320`) and an additive disc around it (word `0xC9000000`,

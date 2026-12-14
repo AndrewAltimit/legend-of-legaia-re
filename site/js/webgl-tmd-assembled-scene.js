@@ -593,12 +593,19 @@ window.LegaiaUtil.installMethods(TmdRenderer, class {
     const list = placements.map((p, i) => [Number(p.linkClass) || 0, i, p]);
     list.sort((a, b) => (a[0] - b[0]) || (a[1] - b[1]));
     let total = 0;
-    for (const [, , p] of list) {
+    let lead = 0;
+    for (const [cls, , p] of list) {
       const m = this.sceneMeshes.get(p.meshId);
       p._linkBase = total;
       if (m && m.primLinks) total += m.primLinks.count;
+      if (cls === 0) lead = total;
     }
     this._linkTotal = Math.max(total, 1);
+    /* Where the first-ranked draws (a field's lead) end inside an entry:
+     * the place its drop-shadow cells link at (play_set_link_lead_place), a
+     * quarter of a link short of the count, as the native renderer's
+     * link_first_rank_place. */
+    this.linkLeadPlace = Math.max(lead - 0.25, 0) / this._linkTotal;
     return this._linkTotal;
   }
 

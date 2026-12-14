@@ -270,7 +270,16 @@ fn field_sorted_cell_depth(clip: vec4<f32>, fa: vec4<f32>, fb: vec4<f32>, sz_sca
         max(ground_corner_sz(fa.x, fb.z, fa.w, FIELD_SZ_PER_W), ground_corner_sz(fa.z, fb.w, fa.w, FIELD_SZ_PER_W)),
     );
     let bucket = (sz >> 5u) + 2;
-    let rep_w = f32(bucket * 32) / FIELD_SZ_PER_W;
+    // A frame drawn by entry (`gte_sat_params().z` its primitive count): the
+    // ground pass links after the actor lists and the decoration sweep, so a
+    // cell stands behind every mesh primitive of its entry (the last of them
+    // at `1 - 0.5 / total`) and ahead of the fog sheets at its far edge.
+    var place = 0.0;
+    let total = gte_sat_params().z;
+    if (total > 0.0) {
+        place = 1.0 - 0.25 / total;
+    }
+    let rep_w = (f32(bucket) + place) * 32.0 / FIELD_SZ_PER_W;
     let ab = depth_affine(u.mvp);
     let ndc = ab.x + ab.y / rep_w;
     return vec4<f32>(clip.x, clip.y, ndc * clip.w, clip.w);

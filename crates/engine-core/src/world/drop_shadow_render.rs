@@ -89,9 +89,10 @@ impl World {
             return Vec::new();
         }
         let curve_bias = self.overworld_curve_bias();
-        let link_entries = link_order
-            && self.draw_mode() == SceneMode::Field
-            && legaia_engine_field::camera_frame::prim_link_entries(SceneMode::Field);
+        let lead_place = self
+            .presentation
+            .link_lead_place
+            .filter(|_| link_order && self.draw_mode() == SceneMode::Field);
         let proj = self.field_fx_view(view);
         // The cells' corners go through the GTE's own integer `RTPT`
         // (`FUN_8001C394`) under the matrix `FUN_800172C0` loads, rebuilt
@@ -128,16 +129,20 @@ impl World {
                     let sz = (cell.ot_index + near_undo) * 4;
                     let sz = sz.saturating_sub(if near { 320 } else { 0 });
                     // A frame that draws each table entry in link order
-                    // stands the cell at the head of its entry (`32` of
-                    // `SZ`): the blob is linked from its actor's own draw,
-                    // ahead of the placed objects and the decoration sweep,
-                    // so `AddPrim`'s prepend draws it over a floor primitive
-                    // of the same entry (`mei_house_door_pcsx`: the lead's
-                    // cell and the porch quad under it, both entry `334`).
-                    let sz = if link_entries {
-                        (sz & !31) as f32 + 1.0 / 64.0
-                    } else {
-                        sz as f32
+                    // stands the lead's cell inside its entry (`32` of
+                    // `SZ`) where the lead's own primitives end
+                    // (`ScreenFxState::link_lead_place`): the blob is linked
+                    // from its actor's draw, straight after the body, and
+                    // the lead's list is the frame's first, so `AddPrim`'s
+                    // prepend draws it under the lead's feet and over a
+                    // floor primitive of the same entry
+                    // (`mei_house_door_pcsx`: the lead's cell and the porch
+                    // quad under it, both entry `334`). A placement's cell
+                    // links somewhere inside the actor lists, a place the
+                    // cell does not carry, and keeps its exact depth.
+                    let sz = match lead_place.filter(|_| flags & PARTY_CLASS_BIT != 0) {
+                        Some(place) => (sz & !31) as f32 + 32.0 * place.clamp(0.0, 0.999),
+                        None => sz as f32,
                     };
                     if link_order {
                         cell.depth = proj.ndc_at_sz(sz).map(|d| [d; 4]);

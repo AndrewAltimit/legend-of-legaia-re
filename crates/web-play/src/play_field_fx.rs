@@ -66,23 +66,6 @@ impl LegaiaRuntime {
     /// screen primitives. Empty outside game mode 3 (a field scene or the
     /// kingdom overworld) or while the script gate is clear.
     pub(crate) fn tick_field_fog_prims(&mut self) -> Vec<ScreenPrim> {
-        let centre = self.field_camera_centre();
-        let Some(session) = self.scene_host.session_mut() else {
-            return Vec::new();
-        };
-        // The session's per-tick step (`BootSession::step_field_fog`), the
-        // one the native window runs at the same point of its tick: the
-        // field follow pose, or the overworld walk pose in the field frame -
-        // retail's overworld is a game-mode-3 scene and draws the same pool
-        // through the same pass.
-        let Some(fx) = session.step_field_fog(centre) else {
-            return Vec::new();
-        };
-        // Recorded whether or not the gate let the step run: the drop
-        // shadows project through the same field-FX view either way.
-        self.fx_depth_affine = Some(fx.depth_affine());
-        let lit = self.options_state.enhanced_lighting;
-        let cutscene = self.drawn_cutscene_view();
         // Native's gate (`field_frame_links_entries`): a PSX field frame
         // whose meshes link draws each entry in link order, and a sheet keys
         // at the far edge of its own.
@@ -100,6 +83,29 @@ impl LegaiaRuntime {
                         psx,
                     )
             });
+        // The lead's place in an entry is the page renderer's count
+        // (`play_set_link_lead_place`); the drop-shadow pass reads it.
+        let lead_place = link_entries.then(|| self.link_lead_place.get());
+        if let Some(h) = self.scene_host.host_mut() {
+            h.world.presentation.link_lead_place = lead_place;
+        }
+        let centre = self.field_camera_centre();
+        let Some(session) = self.scene_host.session_mut() else {
+            return Vec::new();
+        };
+        // The session's per-tick step (`BootSession::step_field_fog`), the
+        // one the native window runs at the same point of its tick: the
+        // field follow pose, or the overworld walk pose in the field frame -
+        // retail's overworld is a game-mode-3 scene and draws the same pool
+        // through the same pass.
+        let Some(fx) = session.step_field_fog(centre) else {
+            return Vec::new();
+        };
+        // Recorded whether or not the gate let the step run: the drop
+        // shadows project through the same field-FX view either way.
+        self.fx_depth_affine = Some(fx.depth_affine());
+        let lit = self.options_state.enhanced_lighting;
+        let cutscene = self.drawn_cutscene_view();
         self.host_view_at(self.field_pass_box())
             .map(|v| {
                 let mut prims = v.fog_prims_spanning(
@@ -120,6 +126,18 @@ impl LegaiaRuntime {
 
 #[wasm_bindgen]
 impl LegaiaRuntime {
+    /// Note where the lead's primitives end inside an ordering-table entry
+    /// on the frame the page last drew by entry: its link count over the
+    /// frame's (the page renderer's `linkLeadPlace`, the native renderer's
+    /// `link_first_rank_place`). The lead's drop-shadow cells link there.
+    pub fn play_set_link_lead_place(&self, place: f32) {
+        self.link_lead_place.set(if place.is_finite() {
+            place.clamp(0.0, 1.0)
+        } else {
+            0.0
+        });
+    }
+
     /// `[a, b]` of `ndc = a + b / w` that this frame's depth-tested field
     /// screen primitives (fog sheets, drop shadows) were projected through,
     /// bit for bit (`FogView::depth_affine`); empty before any field-FX

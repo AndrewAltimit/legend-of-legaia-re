@@ -84,6 +84,14 @@ pub struct ScreenFxState {
     /// itself; [`crate::world::World::tick_field_timer_actors`] steps it and
     /// [`crate::world::ScreenFxState::cinematic_bar`] is what the two hosts draw from.
     pub(crate) cinematic_bars: Option<legaia_engine_field::field_actor_timers::ShutterBars>,
+    /// Where the lead's own primitives end inside an ordering-table entry on
+    /// the frame the host last drew by entry, as a fraction of the entry
+    /// (`camera_frame::prim_link_entries`; the native renderer's
+    /// `link_first_rank_place`). The lead's drop-shadow cells link there,
+    /// straight after its body ([`crate::world::World::field_drop_shadows`]).
+    /// `None` while the host does not draw the field by entry. A draw-side
+    /// note: no simulation reads it.
+    pub link_lead_place: Option<f32>,
     /// This frame's bar height in scanlines, republished every tick so a
     /// renderer reads a value rather than re-stepping the envelope.
     pub cinematic_bar: i16,
@@ -162,6 +170,7 @@ impl ScreenFxState {
             cinematic_bars: None,
             screen_frames: Vec::new(),
             cinematic_bar: 0,
+            link_lead_place: None,
             clear_rgb: [0; 3],
             field_light: legaia_render_kernels::field_light::FieldLight::SCENE_LOAD,
             clear_ramp: None,

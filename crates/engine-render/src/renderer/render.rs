@@ -759,9 +759,32 @@ impl Renderer {
                             {
                                 continue;
                             }
+                            // A field overlay carries its place inside
+                            // its entry (`set_overlay_entry_places`): the
+                            // fraction of the entry coordinate, as a count
+                            // of the frame's links. One at the far edge is
+                            // the entry's last link, as every overlay is on
+                            // any other frame.
+                            let placed = links
+                                .as_ref()
+                                .filter(|_| {
+                                    self.overlay_entry_places.get() && o.scene_key.is_finite()
+                                })
+                                .map(|l| {
+                                    let e = o.scene_key * near[1] / (4u32 << near[2] as u32) as f32;
+                                    let place = (e - e.floor()).clamp(0.0, 1.0);
+                                    let seq = if place > 1.0 - 1.0 / 1024.0 {
+                                        seq_top - 1 - i as u32
+                                    } else {
+                                        (place * l.total as f32) as u32
+                                    };
+                                    (e.floor(), seq)
+                                });
+                            let (key, seq) =
+                                placed.unwrap_or((keyed(o.key), seq_top - 1 - i as u32));
                             list.push(psx_blend::BlendListEntry {
-                                key: keyed(o.key),
-                                seq: seq_top - 1 - i as u32,
+                                key,
+                                seq,
                                 untextured: false,
                                 draw_index: SORTED_OVERLAY_DRAW,
                                 mode: 0,

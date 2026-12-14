@@ -942,7 +942,12 @@ float fieldSortedCellW(mat4 m, vec4 fa, vec4 fb) {
   float w2 = (m * vec4(fa.x, fb.z, fa.w, 1.0)).w;
   float w3 = (m * vec4(fa.z, fb.w, fa.w, 1.0)).w;
   int sz = clamp(int(floor(max(max(w0, w1), max(w2, w3)) * FIELD_SZ_PER_W + 0.5)), 0, 0xFFFF);
-  return float(((sz >> 5) + 2) * 32) / FIELD_SZ_PER_W;
+  /* A frame drawn by entry (u_gte_sat.z its primitive count): the ground
+   * pass links after the actor lists and the decoration sweep, so a cell
+   * stands behind every mesh primitive of its entry and ahead of the fog
+   * sheets at its far edge. */
+  float place = u_gte_sat.z > 0.0 ? 1.0 - 0.25 / u_gte_sat.z : 0.0;
+  return (float((sz >> 5) + 2) + place) * 32.0 / FIELD_SZ_PER_W;
 }
 vec4 fieldSortedCellDepth(vec4 clip, mat4 m, vec4 fa, vec4 fb) {
   float repW = fieldSortedCellW(m, fa, fb);
