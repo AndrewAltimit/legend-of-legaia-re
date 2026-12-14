@@ -959,7 +959,10 @@ fn three_actor_talk_rearm_preserves_the_party_snapshot() {
         let _ = vm::field::step(&mut host, &mut ctx, &op, 0);
     }
     world.system_flag_clear(0xD);
-    let _ = world.tick();
+    // The controller ticks on game frames: a frame's step of ticks.
+    for _ in 0..4 {
+        let _ = world.tick();
+    }
     assert_eq!(world.party.party_actor_slots, vec![Some(0), Some(2)]);
     assert_eq!(world.party.party_leader_slot, Some(0));
 }
@@ -1175,6 +1178,64 @@ fn three_actor_talk_lock_drop_mid_swap_waits_for_the_poll() {
         vec![Some(0), Some(1), Some(2)],
         "pre-collapse party restored"
     );
+}
+
+/// Under a stepping script context the player's engaged bit is up
+/// (`0x80039DB8..0x80039DD4`), and the state-0 arm reads the leader's
+/// presence flag instead of the Square edge (`0x801D294C..0x801D2990`): a
+/// script that raises it hands control on with no press, as `nilboa`'s
+/// tunnel ends do, and a press under a script that left it clear does not.
+#[test]
+fn three_actor_talk_arms_on_the_leaders_flag_under_a_script_context() {
+    let mut world = talk_world_with_participants();
+    // The arm raised the leader's flag (the base is `0x10` here); a context
+    // that holds the player routes the gate through it.
+    world.pending_scene_transition = Some(0);
+    assert!(world.script_context_engages_player());
+    world.tick_three_actor_talk();
+    assert_eq!(
+        world.dialog.three_actor_talk.unwrap().swap.phase,
+        1,
+        "the leader's flag arms the swap with no press"
+    );
+
+    let mut world = talk_world_with_participants();
+    world.system_flag_clear(0x10);
+    world.pending_scene_transition = Some(0);
+    world.request_talk_leader_switch();
+    world.tick_three_actor_talk();
+    assert_eq!(
+        world.dialog.three_actor_talk.unwrap().swap.phase,
+        0,
+        "a press under a script does not swap a leader whose flag is clear"
+    );
+}
+
+/// The controller ticks on game frames and its request is the frame's
+/// newly-pressed word (`_DAT_8007B874 & 0x80`): a Square edge on a vsync
+/// between two game frames is kept for the pass that reads it.
+#[test]
+fn three_actor_talk_keeps_a_square_edge_for_the_next_game_frame() {
+    // A one-vsync press at every phase of the frame cadence arms the swap.
+    let mut between = 0;
+    for offset in 0..6 {
+        let mut world = talk_world_with_participants();
+        for _ in 0..offset {
+            let _ = world.tick();
+        }
+        world.set_pad(input::PadButton::Square.mask());
+        let _ = world.tick();
+        between += usize::from(world.clock.game_tick_live && !world.clock.game_tick_fired);
+        world.set_pad(0);
+        for _ in 0..4 {
+            let _ = world.tick();
+        }
+        assert!(
+            world.dialog.three_actor_talk.unwrap().swap.phase >= 1,
+            "a press {offset} vsyncs in armed the swap"
+        );
+    }
+    assert!(between > 0, "a press fell between two game frames");
 }
 
 /// The suppressor gate is `_DAT_8007B6B4`: a conversation that showed a box

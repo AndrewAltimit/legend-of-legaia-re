@@ -621,6 +621,14 @@ pub struct BattleState {
     /// band's own debit lands on the state's MP, wrap and all. `false` on
     /// every ordinary fight and on a still's mid-cast replay.
     pub seed_mp_unpaid: bool,
+    /// A film's inject has stood the combatants on the cast's ground and the
+    /// action seed has not run yet (HARNESS). Retail's bodies reach that
+    /// ground on the action seed's own pass (its recentre `FUN_801EFE44`), so
+    /// no separation pass measures them there before the cast; the replay's
+    /// inject lands a prompt's worth of passes earlier, and the pass is held
+    /// through the seed's (`World::tick_battle_separation`'s caller). `false`
+    /// in play.
+    pub inject_separation_held: bool,
     /// The category `+0x1DE` an [`Self::inflight_seed`] stands on its caster:
     /// `1` reads the seed's id as an item, `4` takes the Spirit turn, anything
     /// else casts it. A debug seam (`LEGAIA_DIAG_INFLIGHT_CATEGORY`).
@@ -1142,11 +1150,21 @@ pub struct BattleState {
     pub me_decode_work: u16,
     /// The hblanks the results sequencer's own work adds to the pass in
     /// flight on its two heavy passes (`frame_clock::VICTORY_PICK_PASS_WORK`,
-    /// `frame_clock::VICTORY_RESULTS_PASS_WORK`), taken by the pass's push.
+    /// `frame_clock::VICTORY_RESULTS_PASS_WORK`) and an art commit's own work
+    /// beside its decode (`frame_clock::ART_COMMIT_OWN_HBLANKS`), taken by
+    /// the pass's push.
     pub sequencer_work: u16,
     /// The same decodes in PCSX-Redux cycles
     /// (`derived_cost::me_decode_cycles`), for the derived pricing.
     pub me_decode_cycles: u64,
+    /// Cycles the battle seek-ahead selector's seek commands block the pass
+    /// that issues them for (`grounded_cost::SELECTOR_SEEK_CYCLES`), until
+    /// the push takes them.
+    pub selector_seek_cycles: u64,
+    /// The drive has read (a battle clip, a side-band slot) since the
+    /// selector last sent a seek: its next seek's commands take the longer
+    /// of their two times.
+    pub selector_seek_after_read: bool,
     /// The census's count of the frame by the derived pricing's units
     /// (`World::note_derived_units`), read while
     /// `WorldToggles::battle_derived_frame_cost` is up. `None` before the first.
@@ -1199,6 +1217,9 @@ pub struct BattleState {
     /// (`frame_clock::battle_end_read_starts`): the last stage seen, the
     /// vsyncs since it opened and the stage's reads already started.
     pub end_read_track: crate::frame_clock::EndReadTrack,
+    /// The pass being priced starts one of the battle end's data reads
+    /// ([`Self::end_read_track`]): the grounded table charges its commands.
+    pub end_read_issue: bool,
     /// The work the last ring push priced the frame at, before a clip's polls
     /// or an arm table's step (the state's measured base plus its draw load):
     /// what the cast recorder logs beside the ring's entry.
@@ -1310,6 +1331,10 @@ pub struct BattleState {
     /// first (`World::battle_sm_pass_due`): where the page two battle frames
     /// back was drawn (`World::cast_frame_persist_vsyncs`).
     pub frame_start_ticks: [Option<u64>; 3],
+    /// The world tick (`World::score_tick`) the pass in progress opened on:
+    /// the clock the score's blank counts are stamped on
+    /// (`World::score_blank_cycles_at`).
+    pub pass_open_score_tick: Option<u64>,
     /// The battle frame the actor anim tick last ran its pass on
     /// (`World::battle_anim_pass_vsyncs`).
     pub anim_pass_frame: Option<u64>,
@@ -1393,6 +1418,22 @@ pub struct BattleState {
     /// `+0x1DC |= 5`, `0x801EEC6C..0x801EEC84`) moves it from the seat's
     /// next tick on, and this pass's step is the entry the seat ticked on.
     pub anim_slice_roots: Vec<(Option<(i16, u8)>, u16)>,
+    /// Each actor's zero-colour skip as its own slice of the last anim walk
+    /// took it (`beq v0,zero,0x800480B0` at `0x800474E0`): the skip jumps the
+    /// whole node tick, the root-motion term at `0x80047D20` with it, so the
+    /// pass's root motion stands behind the verdict the slice read, not
+    /// behind the word the pass's draw stores afterwards. Empty until the
+    /// first walk.
+    pub anim_slice_skipped: Vec<bool>,
+    /// The heading a seat's draw node still holds where a later seat's hit
+    /// walk turned the seat after its own slice of the anim walk. The node
+    /// tick copies the seat's rotation trio `+0x44..+0x4B` into the node's
+    /// `+0x24..+0x2B` at its tail (`0x80048084..0x800480A0`), and the body
+    /// draw builds its matrix from the node's copy (`addiu a0,s0,0x24` /
+    /// `jal 0x80026988` at `0x80048A44..0x80048A60`), so a party seat a
+    /// monster's hit turns draws the turn from the next pass. `None` while
+    /// the node's copy is the seat's heading.
+    pub node_yaw_hold: Vec<Option<u16>>,
     /// Each actor's display trio as the previous pass's draw stored it - the
     /// anchor the value readout projects a landed hit's numeral from
     /// (`World::battle_readout_trio`). Retail's readout `FUN_801DF6B8` runs
@@ -1403,6 +1444,12 @@ pub struct BattleState {
     /// in. Taken at the head of each battle-cadence anim pass; empty on the
     /// per-vsync cadence, where the readout reads the live trio.
     pub readout_trios: Vec<Option<[f32; 3]>>,
+    /// Each actor's body pair `+0x3C` / `+0x40` as the previous pass's draw
+    /// stored it, taken with [`Self::readout_trios`]: what a routine in the
+    /// tick passes reads of a body, since only the draw's pose decode
+    /// `FUN_8004998C` stores the pair. A summoned creature carries no seat
+    /// pair of its own, so its trio's plane half is kept here.
+    pub readout_pairs: Vec<Option<(i16, i16)>>,
     /// A replay's seeded battle frame step (`World::seed_battle_frame_step`)
     /// held back until the acting body plays clip `.0` at or past cursor
     /// `.1` (sixteenths): the pass a capture's step run began on, as its
@@ -1433,6 +1480,10 @@ pub struct BattleState {
     /// the camera frames on retail's cadence
     /// (`World::battle_camera_state`).
     pub sm_ran_state: Option<u8>,
+    /// The framing depth `ctx[+0x6D0]` as that pass found it. A state arm
+    /// that stores the word after its own framing call frames on this one
+    /// (the Spirit / Item band's exit, `battle_cam_inputs::framing_depth`).
+    pub sm_ran_frame_height: Option<i16>,
     /// The acting seat `ctx[+0x13]` that pass ran on. A pass that ends an
     /// actor's turn (the Done band, the gate `0x5A`) frames that actor, and
     /// the host may arm the next one before the camera steps on the pass.
@@ -2243,6 +2294,7 @@ impl BattleState {
             art_seed_ra_seru: false,
             forced_monster_cast: None,
             seed_mp_unpaid: false,
+            inject_separation_held: false,
             inflight_category: 2,
             inflight_agl: [0; 3],
             inflight_variant: None,
@@ -2334,12 +2386,15 @@ impl BattleState {
             frame_cpu_cost: 0,
             frame_cost_state: None,
             end_read_track: Default::default(),
+            end_read_issue: false,
             frame_work: 0,
             drawn_polys: None,
             linked_polys: None,
             link_classes: None,
             floor_clip_walk: 0,
             me_decode_cycles: 0,
+            selector_seek_cycles: 0,
+            selector_seek_after_read: false,
             derived_units: None,
             hud_surfaces: None,
             price_diag: None,
@@ -2378,6 +2433,7 @@ impl BattleState {
             surface_pass_frame: None,
             surface_pass_due: false,
             frame_start_ticks: [None; 3],
+            pass_open_score_tick: None,
             anim_pass_frame: None,
             action_fx_pass_frame: None,
             summon_fx_pass_frame: None,
@@ -2396,13 +2452,17 @@ impl BattleState {
             ring_pushed: Vec::new(),
             anim_slice_commits: Vec::new(),
             anim_slice_roots: Vec::new(),
+            anim_slice_skipped: Vec::new(),
+            node_yaw_hold: Vec::new(),
             readout_trios: Vec::new(),
+            readout_pairs: Vec::new(),
             frame_step_seed_from: None,
             frame_step_seed_after_accum: None,
             frame_step_seed_phase: None,
             frame_step_seed_in_state: false,
             frame_step_seed_until: None,
             sm_ran_state: None,
+            sm_ran_frame_height: None,
             sm_ran_target_clip: None,
             sm_ran_actor: None,
             defeat_sink_frame: None,

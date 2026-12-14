@@ -50,6 +50,44 @@ pub fn victory_gold_finalize(accumulated: u32, more_gold: bool) -> u32 {
     acc - (acc >> 1)
 }
 
+/// Which build's spoils routine pays. `FUN_8004E568` on the NA executable
+/// halves the gold a second time and cuts the summed EXP by a quarter; the
+/// French, German, Italian and Spanish executables (and the JP original) run
+/// the routine without either step - the purse takes the accumulator as it
+/// stands (Spanish `0x8004FF24..0x8004FF34`, against NA
+/// `0x8004F0D4..0x8004F0E8`) and the EXP sum goes straight to the ceiling
+/// divide (Spanish `0x8004FFC8..0x8004FFE4`, with no `sum - (sum >> 2)`
+/// ahead of it).
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub enum SpoilsRule {
+    /// `SCUS_942.54`: a quarter of the record's gold, three quarters of its
+    /// EXP.
+    #[default]
+    Na,
+    /// The `SCES_019.4x` builds: half the gold, the whole EXP.
+    Pal,
+}
+
+/// [`victory_gold_finalize`] under `rule`.
+// PORT: FUN_8004E568 (PAL sibling: the purse credit without the second halving)
+pub fn victory_gold_finalize_for(accumulated: u32, more_gold: bool, rule: SpoilsRule) -> u32 {
+    match rule {
+        SpoilsRule::Na => victory_gold_finalize(accumulated, more_gold),
+        SpoilsRule::Pal if more_gold => accumulated.saturating_add(accumulated >> 2),
+        SpoilsRule::Pal => accumulated,
+    }
+}
+
+/// [`victory_exp_per_member`] under `rule`.
+// PORT: FUN_8004E568 (PAL sibling: the EXP split without the quarter cut)
+pub fn victory_exp_per_member_for(exp_sum: u32, alive: u32, rule: SpoilsRule) -> u32 {
+    match rule {
+        SpoilsRule::Na => victory_exp_per_member(exp_sum, alive),
+        SpoilsRule::Pal if alive == 0 => 0,
+        SpoilsRule::Pal => exp_sum.div_ceil(alive),
+    }
+}
+
 /// Per-member EXP from a won battle (`FUN_8004E568`, `8004e568.txt:461`): the
 /// summed enemy EXP (record `+0x46`) is scaled by 3/4 (`v - (v >> 2)`) then
 /// **ceiling**-divided among the `alive` living, EXP-eligible party members

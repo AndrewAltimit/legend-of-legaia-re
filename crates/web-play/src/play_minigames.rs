@@ -656,6 +656,34 @@ impl LegaiaRuntime {
         }
         host.start_dance_mode(legaia_engine_minigames::dance::DanceMode::HowTo)
     }
+
+    /// The dance on floor `floor` (`DanceMode::value`: `0` qualifier, `1`
+    /// finals, `2` how-to, `3` free play), entered straight off the hall's
+    /// overlay as [`Self::play_mg_dance_how_to`] enters the how-to: the
+    /// minigames page's floor picker, handed over in the launch query
+    /// (`?minigame=6&floor=N`). The door warp opens the floor the story flags
+    /// name instead. `false` for a floor outside the four, before a scene is
+    /// loaded, during a dance already, or when the overlay does not read.
+    pub fn play_mg_dance_floor(&mut self, floor: u32) -> bool {
+        use legaia_engine_minigames::dance::DanceMode;
+        let Some(mode) = [
+            DanceMode::Qualifier,
+            DanceMode::Finals,
+            DanceMode::HowTo,
+            DanceMode::FreePlay,
+        ]
+        .into_iter()
+        .find(|m| m.value() == floor) else {
+            return false;
+        };
+        let Some(host) = self.scene_host.host_mut() else {
+            return false;
+        };
+        if host.world.mode == legaia_engine_mode::mode::SceneMode::Dance {
+            return false;
+        }
+        host.start_dance_mode(mode)
+    }
 }
 
 #[cfg(test)]

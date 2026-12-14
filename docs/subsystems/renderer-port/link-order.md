@@ -88,9 +88,10 @@ cell's do: the hall bakes in two halves by the flag and draws the second with
 The play page links its one hall mesh the same way (`singlePrimLink`, with
 the far-corner records as a run of their own).
 
-Not modelled: a posed prop's record flag `0x800`, and on the field and in the dance
-hall the order inside one bucket (retail's last-linked-first, which the battle and the
-overworld draw: [one entry draws its last link first](#one-entry-draws-its-last-link-first)).
+The field draws the order inside one entry too (retail's last-linked-first:
+[one entry draws its last link first](#one-entry-draws-its-last-link-first)).
+Not modelled: a posed prop's record flag `0x800`, and the order inside one bucket in
+the dance hall.
 
 A clean frame keeps per-pixel depth with one exception, the near shift. A field
 actor carrying the near-bucket bit - the player on a cell without `0x1000`, an NPC
@@ -204,9 +205,23 @@ linked paints over it. A battle frame draws that order (`Renderer::set_link_entr
 - The opaque pass writes that depth and the blend pass tests it, so a semi-transparent
   primitive linked after an opaque one of the same entry loses to it. The blend list keys
   on the same entry and place (`psx_blend::push_linked_draw_prims`).
-- Draws link in retail's class order (`camera_frame::BattleLinkClass`): each body and its
-  ground shadow, the backdrop shell, then the effect nodes and billboards. A packet's
-  address in the frame's arena is its link order, and the captured tables read so.
+- Draws link in retail's class order (`camera_frame::BattleLinkClass`): the effect pool's
+  billboards, each body and its ground shadow, the backdrop shell, then the effect nodes. A
+  packet's address in the frame's arena is its link order, and the captured tables read so.
+- The pool's billboards are the frame's first battle links. The render walk `FUN_80016444`
+  hands list `0`, the bodies', to the draw dispatcher ahead of list `1`, the effect nodes',
+  but the pool is not a node: the body draw tick `FUN_800480D8` runs the pool's walker
+  `FUN_801E0080` in its preamble (`jal` at `0x80048128`, once a frame behind the latch
+  `ctx[+0x272]`), ahead of its own body. So a billboard paints over any body it shares an
+  entry with. `gimard_burning_attack`'s table draws each flame puff (`FT4`, code `0x2E`)
+  after every packet of Gimard's on its entry (`22` pairs, none the other way), and the
+  Tail Fire tables (`battle_gimard_tail_fire_a` / `_b`,
+  `battle_bylon_gimard_v2_tail_fire_mid_cast`) read the same of the party and the monster.
+  Linked behind the bodies, a puff lost to Gimard's wing on that still, a wedge of `107`
+  pixels. A player summon's creature is a body node the cast links behind the seats' on
+  list `0` (the state's list reads Vahn, the monster, Gimard), and the table draws it
+  ahead of the monster and of the semi-transparent `GT4`s of page `0x5F` wherever they
+  share an entry.
 
 The overworld draws that order too (`camera_frame::prim_link_entries` takes
 `SceneMode::WorldMap`). Its PROT 0901 leaves link as the field's do (`AVSZ3` /
@@ -224,6 +239,58 @@ rounding, and the window and the page drew it differently toward the horizon. Th
 order word and the link base ride above `flags.z`'s occlusion bit on the native host,
 where the curve holds `flags.w`; the page takes them in `u_prim_mean_depth` and each
 placement's `linkClass` (`field_placement_link_ranks`).
+
+<a id="the-field-links-in-the-same-class-order"></a>
+The field draws that order as well (`camera_frame::prim_link_entries` takes
+`SceneMode::Field`), in the overworld's class order (`OverworldLinkClass`). A packet's
+address in the frame's arena is its place in the link order, and the field tables read:
+the lead's body first, its drop-shadow cells straight after it, then the placed objects
+and the NPCs (the actor lists), then the decoration sweep's cells in grid order (rows
+outer, columns inner), the ground emitter's cells, and last the fog sheets
+(`mei_house_door_pcsx`, `chest_open_trace_pcsx`, `nilboa2_field_door_hop`; inside each
+object the packets ascend in the mesh's own primitive order). So of a wall quad and the
+floor quad under it in one cell's mesh, linked at one entry, the floor (the earlier
+primitive) paints over the wall's last row: `s4_rimelm_door_transition` drew `83` pixels
+of a ground quad's top row from the wall above it. Three things follow the entry:
+
+- a mesh primitive keys at its integer entry, stepped back by its place in the order,
+  as in battle;
+- a body links as retail's walk of its model emits it, untextured and textured packets
+  interleaved (`conc3_ceremony_gala_box`'s table), and the port holds the two as two
+  meshes. So an NPC's halves take neighbouring ranks, the textured one first, and the
+  lead's likewise: a block order, not the interleave. A hair facet that should paint
+  over the face quad it shares an entry with loses that tie (Noa in
+  `conc3_ceremony_gala_box`); the other order loses more of them
+  (`garmel_zeto_appears_taunt`). A placed object's halves link textured first too;
+- a sorted ground cell (`(max SZ >> 5) + 2`) stands behind every mesh primitive of its
+  entry and ahead of the sheets (`field_sorted_cell_depth`, a quarter of a link short
+  of the entry's far edge);
+- the lead's drop-shadow cells stand inside their entry where the lead's own primitives
+  end (`World::field_drop_shadows`, the renderer's `link_first_rank_place`): under the
+  lead's feet, over a floor primitive or a light shaft linked there after them
+  (`rikuroa2_field_door_hop`: the cell and a shaft triangle both on entry `286`). A
+  placement's cells link inside the actor lists, after its own body, and keep their
+  exact depth: that place is not modelled;
+- a fog sheet stands at the far edge of its entry (`FogQuad::linked_at_entry`), under
+  every mesh primitive of it.
+
+A frame drawn by entry also takes no coplanar depth lift
+(`FieldDrawLifts::depth_draw`, the page's `_stageDepthLift`): the lift still comes out
+of the draw's model, and the link order settles the two surfaces as it does on the
+console. With the pull left in, the Genesis Tree's ray quad on entry `356` came out in
+front of the ground cell on `355` (`vozz_tree_revival_return`).
+
+The window's blend pass reads the same place off a sheet's or a cell's key
+(`Renderer::set_overlay_entry_places`): the whole part of the key's entry coordinate
+is the entry and the fraction a count of the frame's links, so a cell draws after the
+blended primitives linked behind it and a sheet first. On a battle or the overworld a
+scene-sorted screen primitive is its entry's last link, as before.
+
+The page stages the same ranks (`field_terrain_link_ranks`,
+`field_placement_link_ranks`, an NPC with the actors), keys its sorted ground cells
+and sheets the same way and hands the lead's place back (`play_set_link_lead_place`);
+its blend pass still draws a sorted screen primitive as its entry's last link. Grade
+`capture` (the tables).
 
 Doomsday's arm `0x0A` (PROT 0965) is the clearest case: its blue planet is an opaque disc
 (word `0x48000000`, radius `320`) and an additive disc around it (word `0xC9000000`,

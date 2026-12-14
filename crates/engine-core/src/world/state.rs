@@ -104,6 +104,10 @@ pub struct World {
     pub field_cost_scratch: std::cell::RefCell<super::field_frame_cost::FieldCostScratch>,
     /// [`Self::tick_field_npc_heights`]' slot list, reused frame to frame.
     pub field_npc_height_scratch: Vec<(u8, (i16, i16))>,
+    /// The buffer `walk_battle_node_hits` copies the earlier seats' headings
+    /// into, kept so a seat's hit walk allocates nothing. No state: filled
+    /// and read inside the one call.
+    pub battle_heading_scratch: Vec<u16>,
     /// The re-staged models the frame-cost model has walked, by live model
     /// id (`World::field_live_model_cost`); emptied with the scene's bank and
     /// cost table.
@@ -130,6 +134,14 @@ pub struct World {
     /// it opened (calls, texels, zero texels): a count of what the frame's
     /// own tick uploads, which the re-price keeps.
     pub field_cost_open_cyclers: (u32, u32, u32),
+    /// The CD-XA read's vsyncs left as the field frame in flight opened
+    /// (`AudioState::field_xa_busy_frames` at its opening price), and that
+    /// count while the frame is re-priced a vsync on
+    /// (`World::reprice_field_frame_in_flight`): the stop watch's `Pause`
+    /// falls that far into the frame, whichever vsync prices it.
+    pub field_cost_open_xa_left: u16,
+    /// See [`Self::field_cost_open_xa_left`]; `Some` only inside a re-price.
+    pub field_cost_xa_left_open: Option<u16>,
     /// The cycles of the one-off tick work owed to the frame in flight's
     /// price (`FieldFrameFeatures::event_cycles`): the mid-scene camera
     /// re-centres its scripts ran (`World::note_field_recentre`) and the BGM
@@ -151,9 +163,26 @@ pub struct World {
     /// the last tick): their voices are flushed to the SPU in this one's calc
     /// (`FUN_80065BAC`).
     pub score_prev_vsync_note_ons: u8,
+    /// The tones the calc keyed past each note-on's first, by the same
+    /// three vblanks (`ScoreEvents::extra_layers`): the vsync about to
+    /// tick, the one in progress, the one before. The flush writes a voice a
+    /// tone, so the vblank before's count joins its note-ons there
+    /// (`WorldToggles::field_cost_score_flush_voices`).
+    pub score_vsync_layers_pending: u8,
+    pub score_vsync_layers: u8,
+    pub score_prev_vsync_layers: u8,
     /// What the host's sequencer counted for the vsync about to tick
     /// (`World::note_score_vsync`).
     pub score_vsync_pending: u8,
+    /// The world ticks run, the clock [`Self::score_blanks`] is stamped on.
+    pub score_tick: u64,
+    /// The score calc's cycles over a quiet vblank for the vblank that opens
+    /// the vsync about to tick and the three after it
+    /// (`World::note_score_blank_cycles`), taken as the tick starts.
+    pub score_blanks_pending: Option<[u32; 4]>,
+    /// [`Self::score_blanks_pending`] as the tick in progress took it, with
+    /// the [`Self::score_tick`] its first entry's vblank opened.
+    pub score_blanks: Option<(u64, [u32; 4])>,
     /// The score calc's cycles for the channel volume / pan changes and
     /// pitch bends of the vblank that opens the next vsync
     /// (`World::note_score_vsync_events`), taken as the tick starts.
@@ -595,18 +624,27 @@ impl World {
             field_cost_offset: 0,
             field_cost_scratch: Default::default(),
             field_npc_height_scratch: Vec::new(),
+            battle_heading_scratch: Vec::new(),
             field_cost_live_models: Default::default(),
             field_drawn_table_cost: None,
             field_cost_priced: false,
             field_cost_xa_loaded: false,
             field_cost_reprice_due: false,
             field_cost_open_cyclers: (0, 0, 0),
+            field_cost_open_xa_left: 0,
+            field_cost_xa_left_open: None,
             field_cost_event_cycles: 0,
             field_cost_vsync_wait: false,
             field_cost_hud_drawn: false,
             score_vsync_note_ons: 0,
             score_prev_vsync_note_ons: 0,
+            score_vsync_layers_pending: 0,
+            score_vsync_layers: 0,
+            score_prev_vsync_layers: 0,
             score_vsync_pending: 0,
+            score_tick: 0,
+            score_blanks_pending: None,
+            score_blanks: None,
             score_vsync_events_pending: 0,
             score_vsync_event_cycles: 0,
             field_cost_open_delay: 0,

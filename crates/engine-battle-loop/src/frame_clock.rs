@@ -836,6 +836,19 @@ pub const fn me_decode_steps_work(steps: u32, timing: CdTiming) -> u16 {
     }
 }
 
+/// Hblanks a party art's anim commit spends outside its `"ME"` decode on a
+/// console's and Mednafen's timing: the commit `FUN_8004AD80`'s own work under
+/// the member's tick `FUN_8002519C` and the seek-ahead selector's longer pass
+/// (`FUN_8004DA00`). The retail interpreter's console clock on the two `0x11`
+/// commit frames of a Mednafen film of `player_steal_skeleton_pre`
+/// (`retail-exec battle-cost --frame-image --console-clock --mode parts`)
+/// reads the tick's own cycles `39755` and `38781` where the frames before
+/// read `22066` and `26327`, and the selector's `10466` against `8236` and
+/// `8243`: `7.0` and `1.0` hblanks. With the decode's `61.2` the commit pass
+/// costs `411` where its neighbour costs `337`, and under a shout's polls
+/// that is the frame's third vsync at step `2`.
+pub const ART_COMMIT_OWN_HBLANKS: u16 = 8;
+
 /// A pass's census-priced `work` with `added` hblanks of work the census does
 /// not count (an art commit's decode, the results sequencer's own passes) and
 /// the vblank interrupts the added work carries the frame across: one
@@ -1475,6 +1488,39 @@ pub const ARTS_SHOUT_SPAN_MILLI_HBLANKS: u32 = 266_140;
 /// `180`-vsync line pauses `196` after its own.
 pub const fn arts_shout_window_hblanks(wait: u32, span: u16) -> u32 {
     wait + ARTS_SHOUT_READ_TAIL_HBLANKS + (span as u32 * ARTS_SHOUT_SPAN_MILLI_HBLANKS + 500) / 1000
+}
+
+/// Hblanks from an arts shout's `CdlReadS` to the stop watch's `Pause`, past
+/// the clip's sectors, before the sectors' own share
+/// ([`ARTS_SHOUT_SECTOR_MILLI_HBLANKS`]): `13.6` vsyncs
+/// ([`arts_shout_sector_window_hblanks`]).
+pub const ARTS_SHOUT_SECTOR_TAIL_HBLANKS: u32 = 3589;
+
+/// Thousandths of an hblank an arts shout's read takes a sector of its clip:
+/// `1.013` double-speed sector periods, the emulator deferring a sector
+/// while a poll's interrupt is pending.
+pub const ARTS_SHOUT_SECTOR_MILLI_HBLANKS: u32 = 106_592;
+
+/// The sectors the clip player sets an arts shout's end on: `span * 150 / 60`
+/// whole sectors past the clip's first (`0x8003D698..0x8003D6D8`). The
+/// division truncates, so a clip of an odd span ends half a sector, a fifth
+/// of a vsync, sooner than its span reads.
+pub const fn arts_shout_sectors(span: u16) -> u32 {
+    span as u32 * 150 / 60
+}
+
+/// [`arts_shout_window_hblanks`] counted in the clip's sectors, the law the
+/// grounded frame cost ends a shout's polls on. `--cd-trace` recordings of
+/// thirty-one shouts, spans `44` to `366` vsyncs (the party-arts set's, and
+/// Cyclone, Side Kick and Hyper Elbow), read the `CdlReadS` to `Pause` time
+/// at `18` hblanks rms on this line (`10` on the spans under `100`) and `46`
+/// on the span's own: the odd spans (`45`, `51`, `61`, `75`, `77`, `87`)
+/// pause `.13` to `.25` vsyncs under the even ones. A quarter vsync decides
+/// whether the pass behind the last polled one runs loaded: Cyclone's `75`
+/// pauses `89.36` vsyncs past its read, `89.4` here and `89.6` on the span.
+pub const fn arts_shout_sector_window_hblanks(wait: u32, span: u16) -> u32 {
+    wait + ARTS_SHOUT_SECTOR_TAIL_HBLANKS
+        + (arts_shout_sectors(span) * ARTS_SHOUT_SECTOR_MILLI_HBLANKS + 500) / 1000
 }
 
 /// Hblanks into a pass that its anim commit reaches the voice site on a
@@ -2164,6 +2210,21 @@ mod tests {
 
     /// A late pass counts once the pass behind it opens, and a rekeyed pass
     /// hands its own back.
+    /// The steal's first `0x11` commit under its shout's polls: the pass
+    /// before costs the port `343` hblanks of work and the decode `59`, which
+    /// Mednafen's poll share carries to `515`, a two-vsync frame at step `2`.
+    /// With the commit's own work the frame runs its third vsync, as
+    /// retail's `541` does.
+    #[test]
+    fn an_art_commits_own_work_carries_its_polled_pass_a_vsync() {
+        use legaia_engine_cast::cast_module_frame_step::mednafen_poll_cost;
+        let (work, decode) = (343u16, 59u16);
+        assert_eq!(frame_span(mednafen_poll_cost(work + decode), 2), 2);
+        let with = mednafen_poll_cost(work + decode + ART_COMMIT_OWN_HBLANKS);
+        assert!((520..=541).contains(&with), "{with}");
+        assert_eq!(frame_span(with, 2), 3);
+    }
+
     #[test]
     fn a_step_track_counts_the_passes_that_ran_late() {
         let mut t = RetailStepTrack::parse("53 2 1\n53 2 1 late=1\n53 2 2\n53 3 2\n");
@@ -2399,6 +2460,30 @@ mod tests {
 
     /// An arts shout's window: the read's lead, the span at the head's pace
     /// and the tail to the `Pause`.
+    #[test]
+    fn an_arts_shouts_sector_window_reads_the_recorded_pauses() {
+        // (span, vsyncs from `CdlReadS` to `Pause` in hundredths): Sonic
+        // Javelin, Gala's Chain, Flying Knee, Slash Kick, Cyclone, Side Kick,
+        // Dragon Fangs' third line, Frost Breath.
+        for (span, t) in [
+            (44u16, 5816u32),
+            (48, 6229),
+            (51, 6519),
+            (61, 7520),
+            (75, 8936),
+            (78, 9271),
+            (180, 19607),
+            (366, 38447),
+        ] {
+            let h = arts_shout_sector_window_hblanks(0, span);
+            let want = t * HBLANKS_PER_VSYNC / 100;
+            assert!(h.abs_diff(want) < 40, "span {span}: {h} for {want}");
+        }
+        // An odd span ends half a sector sooner than the span's own line.
+        assert_eq!(arts_shout_sectors(75), 187);
+        assert!(arts_shout_sector_window_hblanks(0, 75) + 40 < arts_shout_window_hblanks(0, 75));
+    }
+
     #[test]
     fn an_arts_shouts_window_ends_at_the_pause() {
         let v = |wait, span| arts_shout_window_hblanks(wait, span) / HBLANKS_PER_VSYNC;

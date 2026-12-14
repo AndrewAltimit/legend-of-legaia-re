@@ -115,6 +115,39 @@ and the child takes the frame on the engine's own column at that level, or
 once none is live (`LEGAIA_CAPTURE_ARRIVAL=cue:<level>|gone`,
 `legaia_engine_capture::arrival_gate::ArrivalGate`).
 
+The gate opens on the first engine frame at or past the level, and that frame
+need not stand on it. The columns ramp `37` a vsync
+(`+0x90 = 296`), retail's prompt frames under them run three vsyncs
+(`148`, `259`, `370`) and the engine's run two (`148`, `222`, `296`), so the
+frame the gate takes for `cort_evolved_card_first_menu`'s `259` holds `296`.
+The cue pulls the columns' packet colours toward black, so that one vsync of
+ramp drew the two columns' 200 blended quads two units of a byte dark
+(`0xEC` for `0xEE` on the brightest row), a 5-bit step down on about a seventh
+of the frame. The child stands the columns on the capture's own level on the
+gate's frame (`World::seat_arrival_cue`), `0.549` to `0.700` exact;
+`LEGAIA_DIAG_ARRIVAL_CUE_UNSEATED=1` leaves the engine's.
+
+The capture's own packets say so. The state's displayed buffer is the one
+whose table the CPU is rebuilding, but the rebuild had not yet reached the
+columns' packets in that buffer's pool: 36 of the additive layer's 40
+`POLY_GT4`s and the subtractive layer's stand there unlinked, with the
+displayed frame's corners and colours
+([reading a retired table](../pixel-reasons.md#packets-a-rebuild-has-not-reached)).
+Those packets also place the columns: retail's corners sit `0.73%` farther
+from the screen's centre than the engine's on both axes, a similarity fit over
+292 corners with a residue of a third of a pixel, and the camera's depth is
+not it (the pose stepped `0.73%` in reads `.689`). The columns stand where the
+boss stood when the drop seated them. The capture's column node holds
+`(0, 0, 800)` at `+0x14`, the formation seat, while the boss's live pair
+`+0x34` reads `813` by the prompt; the replay seeds the boss from the
+capture's RAM and then runs the arrival, so its columns stand on `813`,
+thirteen units deep of some eighteen hundred to the eye. The seed reads the
+node's position (`RetailBattle::arrival_pos`) and the child stands its columns
+there beside the cue (`LEGAIA_SEAT_ARRIVAL_POS=x,y,z`,
+`World::seat_arrival_position`), `0.700` to `0.995` exact with every pixel
+inside one 5-bit step. A harness seat: it undoes the replay's history, not a
+rule of the engine's.
+
 A drive capture of the same fight stands rounds past the columns, while the
 replay reaches its first strike inside their life, so their dimmed shells wash
 the frame (`battle_jou_cort_181_strike`, `.504` to `.863`). A drive whose RAM holds no

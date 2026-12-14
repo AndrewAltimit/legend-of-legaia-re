@@ -255,6 +255,15 @@ a zero threshold went from `4.34%` of pixels apart to `0.07%` on `cast` (its wor
 frame from `50.49%` to `0.66%`), `0.92%` to `0.01%` on `cave_walk` and `0.82%` to
 `0.05%` on `lamp_walk`.
 
+A field actor's untextured half dithers by its packet kind on both hosts. The GPU dithers a
+`POLY_G3` / `POLY_G4` whatever its corners hold, and one whose corners agree looks flat to the
+shaders' derivative test, so the kind rides bit 12 of the fill's blend word
+(`legaia_tmd::mesh::BLEND_GOURAUD_BIT`): the window's colour mesh takes it from its builder, the
+page's hybrid actor mesh from `tag_hybrid_fill_packets`. Untagged, the page wrote Vahn's
+one-colour trousers truncated where the window dithers them, one 5-bit level on every other
+pixel of a posed party body. With the tag the two walks read `0.00%` of pixels apart at a zero
+threshold (`lamp_walk`'s worst frame `0.02%`, `cave_walk`'s `0.01%`).
+
 **The screen-space pass dithers its polygons too.** The GPU dithers a
 `POLY_G4` and a `POLY_GT4` as it writes them, opaque or not. The console dithers a
 `POLY_FT4` as well, so a flat textured quad linked behind the 2D chrome (a fog

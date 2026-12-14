@@ -188,6 +188,22 @@ conforms `24` a pass behind. But recomposing on the newest floor puts `kor3_fiel
 pass (`-192` to `-160`), and its frame stands on the older target's eye Y
 `1280`, which the footing gives.
 
+The player's heading is two passes old on that frame too. The pad controller
+stores the heading with the step it takes (`0x801D04C4..0x801D0548`), so the
+RAM's `0` is the newest pass's, and `kor3_field_route_walk`'s frame shows the
+diagonal `512` the route walker's earlier press walked: of the eight compass
+headings only that one fits (`.9995` over the follow-ease seat `435` / `1363`,
+`.9945` on the RAM's). The node keeps one previous position and no previous
+heading, so the seat stands the player on the RAM's
+([pixel reasons](../pixel-reasons.md), `walk-displayed-heading-pad-history`).
+
+The engine's own ease is retail's from such a state on. A 110-vsync film of
+`kor3_field_route_walk` under a held Left
+([walk film](../walk-film.md#what-it-has-settled)) starts on the state's live
+words, yaw `511` and eye Y `1292` under targets `621` and `1152`, and holds
+retail's yaw, eye, focus and player on every vsync through the stair rail's
+three turns. What the state does not hold is the ease's past, not its law.
+
 <a id="the-walk-film-before-the-save"></a>
 
 A film of the passes **before** the save settles it. The route that made the

@@ -15,10 +15,38 @@ pub(super) fn read_starting_party(
 /// Read + decode the new-game starting-inventory seed from a boot source's
 /// `SCUS_942.54` (`FUN_80034A6C`). Returns `None` when the executable isn't
 /// reachable or doesn't decode, so a boot never fails on missing seed data.
+///
+/// On a mapped PAL build the routine is read in the view's own copy of the
+/// image ([`starting_inventory_of`]).
 pub(super) fn read_starting_inventory(
     scus: &[u8],
+    version: Option<legaia_prot::DiscVersion>,
 ) -> Option<legaia_game_tables::new_game::StartingInventory> {
-    legaia_game_tables::new_game::StartingInventory::from_scus(scus)
+    starting_inventory_of(scus, version)
+}
+
+/// The new-game bag of `version`'s executable, `scus` being its
+/// `SCUS_942.54` or its USA-coordinate view. The PAL routine differs from
+/// the NA one inside the seed region (its first count is stored from a saved
+/// register), so the view's laid-out half has a gap there; the region is
+/// whole in the view's trailing copy, at the address the map sends it to.
+pub fn starting_inventory_of(
+    scus: &[u8],
+    version: Option<legaia_prot::DiscVersion>,
+) -> Option<legaia_game_tables::new_game::StartingInventory> {
+    use legaia_game_tables::new_game::{STARTING_INV_SEED_VA, StartingInventory, WARP_SEED_VA};
+    let own = version
+        .and_then(legaia_prot::build_map::BuildMap::for_version)
+        .and_then(|map| {
+            Some((
+                map.own_copy_va(STARTING_INV_SEED_VA)?,
+                map.own_copy_va(WARP_SEED_VA)?,
+            ))
+        });
+    match own {
+        Some((inv, warp)) => StartingInventory::from_scus_at(scus, inv, warp),
+        None => StartingInventory::from_scus(scus),
+    }
 }
 
 /// Build the retail proportional dialog font straight from the boot source:
@@ -41,7 +69,85 @@ pub(super) fn read_dialog_font(
         )
         .ok()?;
     let font = legaia_font::Font::from_disc_tim_and_scus(&tim, scus).ok()?;
+    let font = attach_pal_dialog_face(font, index, scus);
     Some(attach_escape_icons(font, index, scus))
+}
+
+/// PROT entry holding the PAL builds' dialog-face page, among the field's
+/// resident effect textures.
+const PAL_DIALOG_FACE_ENTRY: u32 = 874;
+/// VRAM rect the dialog-face page uploads to: `(x, y, w in words, h)`.
+const PAL_DIALOG_FACE_RECT: [u16; 4] = [320, 256, 64, 256];
+/// Distance from the dialog width table to the second table beside it.
+const PAL_WIDE_TABLE_DELTA: u32 = 0xE0;
+
+/// On a mapped PAL build, attach the second face its renderer draws padded
+/// lines (field dialog rows) from ([`legaia_font::Font::with_dialog_face`]):
+/// the page in PROT 0874 that uploads to VRAM `(320, 256)`, and the width
+/// table `0xE0` bytes past the first one in the build's executable. `font`
+/// comes back unchanged on the USA build or when either half is missing.
+pub fn attach_pal_dialog_face(
+    font: legaia_font::Font,
+    index: &legaia_engine_scene::scene::ProtIndex,
+    scus: &[u8],
+) -> legaia_font::Font {
+    use legaia_container_formats::tim_scan::{self, Source};
+    let Some(map) = index
+        .disc_version()
+        .and_then(legaia_prot::build_map::BuildMap::for_version)
+    else {
+        return font;
+    };
+    let face = || -> Option<(Vec<u8>, [u8; 256], [u8; 256])> {
+        // The build's two tables sit in the view's trailing copy: the one
+        // its unpadded lines advance by where the map sends the NA table,
+        // and the padded lines' one `0xE0` bytes on.
+        let narrow = map.own_copy_va(legaia_font::WIDTH_TABLE_VA)?;
+        let table = |va: u32| -> Option<[u8; 256]> {
+            let at = va.checked_sub(legaia_prot::build_map::EXE_LOAD_VA)? as usize
+                + legaia_prot::build_map::EXE_HEADER;
+            scus.get(at..at + 256)?.try_into().ok()
+        };
+        let menu_widths = table(narrow)?;
+        let widths = table(narrow + PAL_WIDE_TABLE_DELTA)?;
+        let entry = index.entry_bytes(PAL_DIALOG_FACE_ENTRY).ok()?;
+        let scan = tim_scan::scan_entry(&entry);
+        let tim = scan.hits.iter().find_map(|(src, hit)| {
+            let buf: &[u8] = match src {
+                Source::Raw => &entry,
+                Source::Lzs(i) => scan.lzs_sections.get(*i)?,
+            };
+            let tim = buf.get(hit.offset..hit.offset + hit.byte_len)?;
+            // 4bpp with a CLUT block; the image block's rect follows it.
+            let clut_len = u32::from_le_bytes(tim.get(8..12)?.try_into().ok()?) as usize;
+            let rect = tim.get(8 + clut_len + 4..8 + clut_len + 12)?;
+            let rect: Vec<u16> = rect
+                .as_chunks::<2>()
+                .0
+                .iter()
+                .map(|w| u16::from_le_bytes(*w))
+                .collect();
+            (rect == PAL_DIALOG_FACE_RECT).then(|| tim.to_vec())
+        })?;
+        Some((tim, menu_widths, widths))
+    };
+    match face() {
+        Some((tim, menu_widths, widths)) => match font
+            .clone()
+            .with_widths(menu_widths)
+            .with_dialog_face(&tim, widths)
+        {
+            Ok(with_face) => with_face,
+            Err(e) => {
+                log::warn!("PAL dialog face not decodable ({e:#}); dialog uses the menu face");
+                font
+            }
+        },
+        None => {
+            log::warn!("PAL dialog face not found on this disc; dialog uses the menu face");
+            font
+        }
+    }
 }
 
 /// Attach the `0xCE` escape sprites (controller buttons, icons) to `font`

@@ -497,6 +497,23 @@ impl World {
                 }
             } else {
                 ticks::gizam_stager(ctx, seat, arm);
+                // Arm 1 shows the creature (`+0x04 = 0x3FF00000` at
+                // `0x801F7824..0x801F7828`), and retail's record made the
+                // call inside the last pass's part walk, ahead of that
+                // pass's draw: its tint pass wrote the node's `+0x74` from
+                // the new word, so this pass's node tick runs. The `0x84`
+                // recording's cursor leaves `2` on the pass behind the call;
+                // latched from this pass's draw, the clip ran a pass (eight
+                // sixteenths) behind through arms 5 to 7.
+                // REF: FUN_801F7740 (`0x801F780C..0x801F7838`, the show)
+                if arm == 1
+                    && let Some(a) = self
+                        .casting
+                        .summon_actor_slot
+                        .and_then(|s| self.actors.get_mut(usize::from(s)))
+                {
+                    a.battle_node_colour_zero = Some(false);
+                }
             }
         }
         if ctx.phase == legaia_engine_cast::seru_magic_ticks::GIZAM_MISSING_ARM {

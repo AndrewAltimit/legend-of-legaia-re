@@ -111,7 +111,7 @@ What the set reads (PCSX-Redux, lengths in vsyncs):
 |---|---|---|---|
 | stream hold | `28` at two vsyncs a pass, `30` at three | the same | `.83` to `1.000` |
 | load hold | `52` to `54`, `54` and `57` at three | the same, film for film | `.83` to `1.000` |
-| results hold | `255` to `257` (`267` on the wipe) | the same on every win (`268` on the wipe) | `.917` to `1.000` |
+| results hold | `255` to `257` (`267` on the wipe) | the same on every win (`268` on the wipe) | `.975` to `1.000` |
 | exit fade | `65` / `66` | `66` | `.860` to `1.000` |
 | escape exit | `195` | `195` | `.919` |
 | return load | `281` to `429` (`442` to the wipe's title) | within `3` on every scene, `0` or `1` on all but `gaza2` (`2`) and `rugi` (`3`) | black |

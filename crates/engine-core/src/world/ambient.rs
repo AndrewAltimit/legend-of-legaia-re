@@ -1006,6 +1006,7 @@ impl World {
                 continue;
             }
             if let Some(child) = self.push_ambient_part(slot as usize, origin, rot) {
+                self.note_field_part_child_spawned();
                 self.tick_ambient_part(child, depth + 1);
             }
         }

@@ -47,24 +47,25 @@ State `0x0A` makes the same poll, `FUN_8003F2B8(1)`, and the command it waits on
 
 ## Rage's string sounds retail's cues; what its rows keep is time
 
-On retail's target (seat `5`) the rows read `cast` `0.849` and `cast_core` `0.992`: the cues, their pitch and their level are retail's, and one lag per cast cannot hold a string whose strikes drift apart.
+On retail's target (seat `5`) the rows read `cast` `0.796` and `cast_core` `0.992`: the cues, their pitch and their level are retail's, and one lag per cast cannot hold a string whose strikes drift apart.
 Frame-stepped (`scripts/mednafen/drive-timeline.py`, the cue ring's ids per vsync), retail's ring takes `0x11` three times, then `0x19` / `0x4C` / `0x2CC` per strike, and the engine pushes each on retail's vsync within one through the first three strikes. From the fourth strike on, retail's frames run at `4` and `5` vsyncs; where the engine's part from them is [Rage's frame cost](pcm-drive-late.md#rages-frame-cost-parts-art-by-art).
 
 The child opens a step track on the acting seat's cast begin (`0x28` / `0x3C`) unless the state names a band instant, and a party strike enters neither, so the channel opens the track on the capture's gate (`LEGAIA_DIAG_CAST_SEQ_BEGIN=gate`), where the recording opens. On it each cue keys within one or two vsyncs of retail's push plus its frame step.
-On `player_steal_skeleton_pre`, the other party strike with a step track, the cues key within a vsync of retail's push plus step; what moves its score is whether the onset sits a whole step or the frame's work after the push, which no fixed hold fits on both strings ([the next section](#a-ring-cue-keys-on-the-vsync-its-drain-ran-in)). Harness-only.
+On `player_steal_skeleton_pre`, the other party strike with a step track, every cue keys on retail's vsync, on the track and on the engine's own clock alike ([the steal's frames](#the-steals-frames-stand-on-a-rung)). Harness-only.
 
 ## A ring cue keys on the vsync its drain ran in
 
 `FUN_80016B6C` drains the ring at its head (`0x80016BF8`) and only after the frame's remaining work reads the frame's time (`jal 0x800173BC` at `0x8001703C`), which it stores to the ring `DAT_80084098` (`sh s0,0x0(v1)` at `0x800170B8`) before it waits out the step.
 The drain stages the cue and does not key it: the cue key-on `FUN_80065034` sets the voice's bit in the key-on accumulator `0x801CDB48`, and the next vertical blank's sound tick writes it to the SPU at its head (`FUN_80062F98` → `FUN_80065BAC`, `SpuSetKey(1, ..)` at `0x80065F74`).
 So a cue sounds on the first blank after the frame's work, not at the step's end ([the steal's key-ons](../../reference/open-rev-eng-threads.md#a-real-consoles-frame-cost)): on the steal's step-`2` frames that work runs `1.3..1.6` vsyncs and on its step-`3` frames `1.5..2.7` (`drive-timeline.py`'s `frame_cost` column, the pacer's newest sample).
-The cast channels' step tracks carry each frame's time as a fourth column (`RetailStepTrack`, `BattleState::retail_frame_cost`), and a held ring batch keys `cost / 263` whole vsyncs into the frame and at least one (`LEGAIA_DIAG_CAST_RING_AT_FRAME_COST`), rounded up as retail's flush does under `LEGAIA_DIAG_RING_DRAIN_ROUND_UP`; a track line without a time keeps the step. On the tracks recorded with times the `cast_steps` / `cast_core_steps` rows read:
+The cast channels' step tracks carry each frame's time as a fourth column (`RetailStepTrack`, `BattleState::retail_frame_cost`), and a held ring batch keys `cost / 263` whole vsyncs into the frame and at least one (`LEGAIA_DIAG_CAST_RING_AT_FRAME_COST`), rounded up as retail's flush does under `LEGAIA_DIAG_RING_DRAIN_ROUND_UP`; a track line without a time keeps the step. On the tracks recorded with times the `cast_steps` / `cast_core_steps` rows read (the steal's, whose step-`2` and step-`3` frames the two holds part most on, reads `0.986` / `0.931` held to the drain's vsync):
 
 | State | Held a step | Held to the drain's vsync |
 |---|---|---|
-| `player_steal_skeleton_pre` | `0.690` / `0.656` | `0.837` / `0.897` |
 | `evil_medallion_rage_battle` | `0.730` / `0.972` | `0.747` / `0.977` |
 | `gi_delilas_blazing_slash_mid_cast` | `0.866` / `0.998` | `0.890` / `0.998` |
+
+On the engine's own clock the drain a batch takes is its pushing pass's: the census closes a pass at the head of the next tick (`World::close_pass_after_census`), so the director leaves the batch a tick for that price and holds it from the tick it was pushed on (`AudioDirector::route_world_sfx`). Read on the pushing tick, the price was the pass before's, and a cue pushed by a dear pass behind a cheap one keyed a vsync early: the steal's first swing after each art commit, `81` and `192` against retail's `82` and `193`.
 
 Zenoir, Theeder and Guilty Cross read the same either way, to `0.001`. Rounding the time to the nearest vsync instead reads the steal `0.823` / `0.740`. Rage's step-`4` frames store the clamp `0x2BC`, which names no time past it; its overrunning frames are [timed off `VSync`'s return](#a-frames-length-is-timed-off-vsyncs-return). Harness-only, as the hold is.
 
@@ -99,6 +100,9 @@ On the Rage track the `cast_steps` run keys every cue on the vsync Mednafen's ke
 Mystic Circle, Big Wave, Mystic Shield, Ultra Charge and Final Crisis replay with the still's seeded step (`LEGAIA_BATTLE_FRAME_STEP`, `4,112` on Mystic Circle, `2,112` from arm `5` on Big Wave), which holds every `0x70` pass after the gate, so no capture arm table reaches their `cast` rows.
 Their one-session Mednafen recordings (`captures/film-retail/_w78-s3/rec`) run Big Wave's arm `6` at `3` then `4` (vsyncs `66`, `167`) where the held child runs `2` throughout, and Mystic Circle's arm `3` at `3`.
 Released on the recording's first tick, the children's bands follow those steps to a few vsyncs and the rows hold (Big Wave `0.9863`, Mystic Shield `0.995`, the rest within `0.0001`) but Mystic Circle's, which falls to `0.9594` from `0.962`.
+Mystic Circle's four hit cues (`0x16` / `0x15`, retail's keys at `312`, `320`, `328`, `336`) key a vsync early and its other six on retail's vsync. Retail's frames there run under the voice's polls: `766` hblanks on the frame of the `272` pair, `820`, `859`, `863` and `861` on the hit frames, `781` on the `399` pair's (the track's frame times), so the drain's vsync, the time over `263` rounded down, reads `2`, `3`, `3`, `3`, `3`, `2`.
+The held child's passes carry the arm table's rung as their CPU price (`600` at step `3`, `721` at `4`), which reads `2` on every one. Its table work under Mednafen's poll share reads `770`, `788`, `815`, `854`, `864` and `791`: three of the four hits on retail's vsync, the first half a hblank under the rung and the `399` pair two over it, so the price is not taken. Grade `capture`.
+
 Its arm `2` opens by vsync `12` on Mednafen as on the child (a run paused at once, `--settle 0`, shows it on its first image): a longer settle leaves the first image at `18`, and the gap's frames are filled in at the state's step, so a track's opening frames stand only as far as the first image. Grade `capture`.
 
 <a id="what-the-drain-does-to-the-cast-rows"></a>
@@ -106,12 +110,16 @@ Its arm `2` opens by vsync `12` on Mednafen as on the child (a run paused at onc
 ## What the engine's own drain does to the cast rows
 
 With each batch keyed where its pass's priced work ends (`World::battle_ring_drain_vsyncs`, Mednafen's timing), the tail cues close on the recording: Viguro's `cast_core` level reads `+0.02` dB, and quarter-second by quarter-second Mystic Circle's hit cues fit `2.5` vsyncs early, its tail `1.5`.
-Its `cast_core` median reads `0.967`: the windows are scored at the cast's one offset, where a cue two vsyncs off correlates by its phase and not by its distance. `player_steal_skeleton_pre` reads `cast_core` `0.897` and `cast` `0.837` ([the steal's frames](#the-steals-frames-stand-on-a-rung)).
+Its `cast_core` median reads `0.967`: the windows are scored at the cast's one offset, where a cue two vsyncs off correlates by its phase and not by its distance. `player_steal_skeleton_pre` reads `cast_core` `0.931` and `cast` `0.986` ([the steal's frames](#the-steals-frames-stand-on-a-rung)).
 `battle_melee_hit_spark`'s `cast` level reads `-0.08` dB for another reason. Its voice is seated on the state's drive head, so it stands on the state's instant, and its held cues key a vsync later against it: one offset cannot hold both. The cues alone read `0.998` at `0.00` dB.
 
 ## The steal's frames stand on a rung
 
-Under the string's two afterimages retail's frames wait on the GPU, and the pacer's entries read `516` and `520` hblanks where step `3` begins at `0x1FF` (`511`). Those two hold the string on step `3` through `0x1F`.
-The engine prices the same tables at `488` to `503`: the packets agree (`455` hblanks of polygons against `462`), and the rest is about a hundred small faces retail links and the engine leaves out. So its string runs eight passes at step `2` there, and the last two seconds' cues key two vsyncs off. The cast alone stays close to retail; the full mix scores those seconds at one lag on a high tone, where two vsyncs read as noise.
+Under the string's two afterimages retail's frames wait on the GPU, and the pacer's entries read `516` and `520` hblanks where step `3` begins at `0x1FF` (`511`). Those two hold the string on step `3` through `0x1F`, and the census's linked packets price them there ([the GPU wait on the census's packets](../battle-stage-camera/frame-cost-gpu.md#the-gpu-wait-on-the-censuss-packets)).
+
+The other rung is each `0x11` commit's pass, which runs under the shout before it. Retail's costs `541` and `543` hblanks and runs three vsyncs at step `2`; the retail interpreter on those frames of a Mednafen film (`captures/film-retail/_w73-s3/steal-ram`, `retail-exec battle-cost --frame-image --console-clock`) reads `411` of work where the pass before reads `337`: the `"ME"` decode's `61` and `8` of the commit's own (`frame_clock::ART_COMMIT_OWN_HBLANKS`, the member tick `FUN_8002519C`'s cycles `39755` / `38781` against `22066` / `26327`, the seek selector's `10466` against `8236`).
+With the decode alone the port's pass read `515`, five under the three-vsync edge, and every frame behind it opened a vsync ahead of retail's. With the commit's own work it reads `525` and `529`.
+
+On the engine's own clock the steal's `25` ring cues past the gate then key on retail's vsyncs, each on the sample its `cast_steps` run keys it, and `cast` reads `0.986` as `cast_steps` does. `cast_core` reads `0.931`: that recording runs its own frames from vsync `210` ([a shout on Mednafen's drive](pcm-residuals.md#a-shout-sounds-where-the-drive-reads-it)). Grade `capture` + `disassembly`.
 
 <a id="final-crisis-ends-on-a-frozen-party"></a>

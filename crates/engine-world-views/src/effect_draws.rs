@@ -175,9 +175,12 @@ pub fn effect_billboards(
 /// is exact where retail floors, up to a unit of eye space per stage, which
 /// moves a corner a pixel: a glow's fan centred on the camera's axis stands on
 /// column `159` on retail's packets and on `160` through the matrix.
-#[derive(Debug, Clone, Copy)]
+#[derive(Debug, Clone)]
 pub struct FxPlacement {
-    place: ActorGtePlace,
+    /// The frame's one placement, shared by every node of the frame: a copy
+    /// a node would make each node's row of the draw lists a few hundred
+    /// bytes wider.
+    place: std::sync::Arc<ActorGtePlace>,
     node: ActorGteBone,
     scale: u16,
     /// [`Self::apply`] aims each corner at the middle of the pixel retail's
@@ -187,14 +190,14 @@ pub struct FxPlacement {
 
 impl FxPlacement {
     fn new(
-        place: &ActorGtePlace,
+        place: &std::sync::Arc<ActorGtePlace>,
         flags: u16,
         pos: [f32; 3],
         rot: [f32; 3],
         scale: u16,
     ) -> FxPlacement {
         FxPlacement {
-            place: *place,
+            place: place.clone(),
             node: place.node(flags, pos, rot, scale),
             scale,
             on_pixels: false,
@@ -205,13 +208,68 @@ impl FxPlacement {
     /// matrix it then draws under. The winding tests read the mesh before
     /// this, through the node's own model matrix.
     pub fn apply(&self, positions: &mut [[f32; 3]]) -> [f32; 16] {
-        if self.on_pixels {
+        if self.on_pixels && fx_pixels_wants("mid") {
+            self.place
+                .place_node_on_units(&self.node, self.scale, positions);
+        } else if self.on_pixels {
             self.place
                 .place_node_on_pixels(&self.node, self.scale, positions);
         } else {
             self.place.place_node(&self.node, self.scale, positions);
         }
         self.place.placed_model()
+    }
+
+    /// [`Self::apply_eye`]'s corners alone: the whole eye points of
+    /// `positions`, for a host that bakes them into a stream of its own.
+    pub fn eye_points(&self, positions: &[[f32; 3]]) -> Vec<[f32; 3]> {
+        let mut eye = positions.to_vec();
+        self.place.place_node_eye(&self.node, self.scale, &mut eye);
+        eye
+    }
+
+    /// A diagnostic row (`LEGAIA_DIAG_FX_READBACK`): how the PSX vertex
+    /// stage's float read of this node's corners under `cam` (the host's
+    /// camera over [`ActorGtePlace::placed_model`]) parts from the eye
+    /// points the chain holds. Returns the corners read, how many read off
+    /// their eye point, how many of those land on another pixel, and the
+    /// summed eye-space offset.
+    pub fn diag_readback(
+        &self,
+        positions: &[[f32; 3]],
+        cam: &[f32; 16],
+    ) -> (usize, usize, usize, [i32; 3]) {
+        let mut eye = positions.to_vec();
+        self.place.place_node_eye(&self.node, self.scale, &mut eye);
+        let mvp = glam::Mat4::from_cols_array(cam)
+            * glam::Mat4::from_cols_array(&self.place.placed_model());
+        let h = self.place.gte_h();
+        let pixel = |e: [i32; 3]| {
+            if 2 * e[2] <= i32::from(h) || e[2] > 0xFFFF {
+                return [i64::MIN; 2];
+            }
+            let q = legaia_render_kernels::gte::gte_divide(h, e[2] as u16).0;
+            [e[0], e[1]].map(|c| (i64::from(c.clamp(-0x8000, 0x7FFF)) * q) >> 16)
+        };
+        let (mut off, mut moved, mut sum) = (0, 0, [0i32; 3]);
+        for e in &eye {
+            let e = e.map(|c| c as i32);
+            let w = self.place.world_of_eye(e);
+            let r = legaia_render_kernels::gte::stage_eye_read(&mvp, f32::from(h), 1.0, w);
+            if r != e {
+                off += 1;
+                moved += usize::from(pixel(r) != pixel(e));
+                for k in 0..3 {
+                    sum[k] += r[k] - e[k];
+                }
+            }
+        }
+        (eye.len(), off, moved, sum)
+    }
+
+    /// The camera rows the chain places under: `RT` and `TR`.
+    pub fn diag_camera(&self) -> ([[i16; 3]; 3], [i32; 3]) {
+        self.place.gte_registers()
     }
 
     /// [`Self::apply`] in eye space: the culled mesh's corners become the
@@ -259,10 +317,15 @@ fn sprite_quad_on_pixels(rb: &legaia_engine_effects::effect_ribbon::RibbonDraw) 
 /// `ringother`, `ribbonother`, `spriteother`, `parts`, `partssplit`,
 /// `partsrel`, `shadows`, `fieldparts`; `all` every one. Every kind falls
 /// into the same model draw as the sprite arm (`0x8001B160`), but none
-/// lands by default: the plain rings gain on ground discs (`s91` arm 8) and
-/// lose on ray fans (`s82` arm 9, `s91` arm 6), and the parts, ribbons and
-/// shadows move the Seru films by nothing and the enemy films by a few
-/// ten-thousandths either way.
+/// lands by default: on a pixel's middle the plain rings gain on ground
+/// discs (`s91` arm 8) and lose on ray fans near the eye (`s82` arm 9),
+/// where the vertex stage's floor takes the point off its pixel.
+///
+/// `mid` beside the kinds aims each corner inside its eye unit instead
+/// ([`ActorGtePlace::place_node_on_units`]), the sprite arm's quads
+/// included: the ray fans then read as on the float read and no Seru film
+/// falls with every kind on (`all,mid`), but four frames that match retail
+/// exactly stop matching, so it is a probe too.
 fn fx_pixels_wants(kind: &str) -> bool {
     static KINDS: std::sync::OnceLock<Vec<String>> = std::sync::OnceLock::new();
     KINDS
@@ -272,7 +335,74 @@ fn fx_pixels_wants(kind: &str) -> bool {
                 .unwrap_or_default()
         })
         .iter()
-        .any(|k| k == kind || k == "all")
+        .any(|k| k == kind || (k == "all" && kind != "mid"))
+}
+
+/// The kinds of GTE-placed battle draw [`eye_placed`] sorts.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum EyeKind {
+    /// An effect-pool quad (`FUN_800195A8`).
+    Billboard,
+    /// A move-VM part under the camera.
+    Parts,
+    /// A camera-relative part (`+0x52 & 0x780`, `FUN_8001CF50`).
+    PartsRel,
+    /// The sprite arm's unsplit quad (`FUN_8002A5A4`).
+    K4Sprite,
+    /// A sprite arm's quad through bank 3's split leaf.
+    K4SpriteSplit,
+    /// A ribbon node (`FUN_80027768`).
+    K4Ribbon,
+    /// A ring builder node (`FUN_80028158`).
+    K4Ring,
+    /// A battle ground shadow.
+    Shadows,
+}
+
+impl EyeKind {
+    /// The kind's name in `LEGAIA_DIAG_FX_EYE`.
+    pub fn token(self) -> &'static str {
+        match self {
+            EyeKind::Billboard => "billboard",
+            EyeKind::Parts => "parts",
+            EyeKind::PartsRel => "partsrel",
+            EyeKind::K4Sprite => "k4sprite",
+            EyeKind::K4SpriteSplit => "k4spritesplit",
+            EyeKind::K4Ribbon => "k4ribbon",
+            EyeKind::K4Ring => "k4ring",
+            EyeKind::Shadows => "shadows",
+        }
+    }
+}
+
+/// Whether a PSX-mode battle hands the vertex stage this kind's corners as
+/// the whole eye points retail's `RTPS` holds ([`FxPlacement::apply_eye`],
+/// [`FxBillboard::eye`]), under the camera's projection alone
+/// ([`ActorGtePlace::eye_projection`]): the stage then only divides, and the
+/// corner stands on the pixel the GTE writes by construction. Handed back
+/// in world space instead, the corner reaches the divide through the
+/// stage's read of the camera's `f32` rows, which lands some corners a
+/// pixel off.
+///
+/// Every kind does, on both hosts. `LEGAIA_DIAG_FX_EYE` narrows it for a
+/// measurement: `0` none (every kind back on the float read), a comma list
+/// only the kinds it names ([`EyeKind::token`], `kind4` for the three
+/// draw-kind-4 emitters), `1` all.
+pub fn eye_placed(kind: EyeKind) -> bool {
+    static KINDS: std::sync::OnceLock<Option<Vec<String>>> = std::sync::OnceLock::new();
+    let Some(list) = KINDS.get_or_init(|| {
+        std::env::var("LEGAIA_DIAG_FX_EYE")
+            .ok()
+            .map(|v| v.split(',').map(|k| k.trim().to_string()).collect())
+    }) else {
+        return true;
+    };
+    let kind4 = matches!(
+        kind,
+        EyeKind::K4Sprite | EyeKind::K4SpriteSplit | EyeKind::K4Ribbon | EyeKind::K4Ring
+    );
+    list.iter()
+        .any(|k| k == "1" || k == kind.token() || (kind4 && k == "kind4"))
 }
 
 /// A model drawn from a mesh library by index, with its placement.
@@ -312,6 +442,17 @@ pub struct FxPartModel {
     pub gte: Option<FxPlacement>,
 }
 
+impl FxPartModel {
+    /// The part's [`EyeKind`].
+    pub fn eye_kind(&self) -> EyeKind {
+        if self.draw.flags_52 & 0x780 != 0 {
+            EyeKind::PartsRel
+        } else {
+            EyeKind::Parts
+        }
+    }
+}
+
 /// A node that carries its own per-frame mesh (a draw-kind-4 ribbon or
 /// sprite arm, a battle ground shadow), with its placement.
 #[derive(Debug, Clone)]
@@ -340,6 +481,20 @@ pub struct FxMeshModel {
     /// The quads go through handler bank 3's split leaf
     /// ([`legaia_engine_effects::effect_ribbon::RibbonDraw::tessellated`]).
     pub tessellated: bool,
+}
+
+impl FxMeshModel {
+    /// The node's [`EyeKind`].
+    pub fn eye_kind(&self) -> EyeKind {
+        use legaia_engine_effects::effect_ribbon::Kind4Builder as B;
+        match self.builder {
+            None => EyeKind::Shadows,
+            Some(B::Sprite) if self.tessellated => EyeKind::K4SpriteSplit,
+            Some(B::Sprite) => EyeKind::K4Sprite,
+            Some(B::Ribbon) => EyeKind::K4Ribbon,
+            Some(B::Ring) => EyeKind::K4Ring,
+        }
+    }
 }
 
 /// Drop the triangles of `mesh` that retail's `NCLIP` winding test rejects
@@ -680,6 +835,8 @@ fn effect_model_draws_at(
     };
     let node = |flags: u16, pos: [f32; 3], rot: [f32; 3]| node_scaled(flags, pos, rot, 0x1000);
     let mut out = FxModelDraws::default();
+    let shared_place = place.map(|g| std::sync::Arc::new(*g));
+    let shared_place = shared_place.as_ref();
     if !overworld {
         out.effect_models = world
             .active_effect_models()
@@ -710,7 +867,7 @@ fn effect_model_draws_at(
                     single_sided: per_word_cull
                         && (!draw.colour.double_sided || draw.object_effect_kind != 0),
                     far_corner: draw.colour.links_at_far_corner(),
-                    gte: place.map(|g| FxPlacement {
+                    gte: shared_place.map(|g| FxPlacement {
                         on_pixels: fx_pixels_wants(if draw.flags_52 & 0x780 != 0 {
                             "partsrel"
                         } else if draw.colour.split_quads {
@@ -791,7 +948,7 @@ fn effect_model_draws_at(
                 },
                 single_sided: per_word_cull && rb.single_sided,
                 far_corner: rb.far_corner,
-                gte: place.map(|g| {
+                gte: shared_place.map(|g| {
                     let scale = (rb.object_effect_scale * 4096.0).round() as u16;
                     FxPlacement {
                         on_pixels: sprite_quad_on_pixels(&rb),
@@ -816,8 +973,8 @@ fn effect_model_draws_at(
             ),
             single_sided: battle && rb.single_sided,
             far_corner: rb.far_corner,
-            gte: place.zip(node).map(|(g, node)| FxPlacement {
-                place: *g,
+            gte: shared_place.zip(node).map(|(g, node)| FxPlacement {
+                place: g.clone(),
                 node,
                 scale: 0x1000,
                 on_pixels: fx_pixels_wants("shadows"),
@@ -845,7 +1002,7 @@ fn effect_model_draws_at(
                 // play page bakes them, so it drops the back faces itself.
                 single_sided: per_word_cull && !fp.colour.double_sided,
                 far_corner: fp.colour.links_at_far_corner(),
-                gte: place.map(|g| FxPlacement {
+                gte: shared_place.map(|g| FxPlacement {
                     on_pixels: fx_pixels_wants("fieldparts"),
                     ..FxPlacement::new(g, fp.flags_52, fp.world_pos, fp.rot, fp.scale)
                 }),

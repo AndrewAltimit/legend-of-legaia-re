@@ -189,7 +189,9 @@ pub(super) fn tween_passes_back(action_state: u8, yaw_counter: u16, passes: u16)
 ///   `battle_jou_party_wipe_results_retail` (hold `3`, yaw `792`, results
 ///   table to `484`) the live pose had walked one pass: a yaw sweep of the
 ///   frame's sky reads best one pass back, at `897` (sky error `3.2`,
-///   against `7.9` at `875`, `9.5` at `920`, and the two-pass `1035`).
+///   against `7.9` at `875`, `9.5` at `920`, and the two-pass `1035`). The
+///   pass behind that origin was the action's own, which the walker tasks
+///   name (`894`; the chain runs the whole lag on a wipe).
 ///
 /// Whether the live pose has walked the arming pass is read off the outcome,
 /// one capture each; a mid-pass save of the win's heavier results pass is the
@@ -785,15 +787,31 @@ fn walk_back_pose(
             _ => base,
         }
     };
+    let results_drift = results_counter_yaw_drift(ram, ctx, steps);
+    let signed = walker_tasks::live_task_increments(ram, ctx);
     let mut back = [0i32; 9];
     for k in (0..9u32).filter(|&k| k != 2) {
         let (inc, _) = rec(k);
         let g = gap(k);
+        if k == 1
+            && let Some(turned) = results_drift
+        {
+            back[1] = turned;
+            continue;
+        }
         let landed = g == 0 && inc != 0 && landed_walks;
         if passes == 0 || inc == 0 || (g == 0 && !landed) {
             continue;
         }
-        let dir = if landed { inc.signum() } else { g.signum() };
+        // A landed component's side is the live task's signed increment
+        // where the pool holds it: the table keeps only the size
+        // (`battle_balden_devil_pump_multi_cutter_mid_cast`'s focus x walked
+        // `-1` a vsync onto `-683`, from above it).
+        let dir = if landed {
+            signed.map_or(inc.signum(), |s| s[k as usize].signum())
+        } else {
+            g.signum()
+        };
         // One pass back is the table's own increment...
         let mut moved = if landed {
             landed_first_pass(inc.abs(), fs, d)
@@ -1066,6 +1084,59 @@ pub(super) fn case6_counter_yaw_drift(ram: &[u8], ctx: u32, steps: &[u8]) -> Opt
                 at
             })
             .collect(),
+    )
+}
+
+/// How far the yaw of a wipe's results hold has turned over the passes of
+/// `steps`, or `None` off that hold.
+///
+/// From the end signal on the sequencer steps the yaw counter `ctx[+0x6DA]`
+/// itself, `max(1, step >> 1)` a pass (`0x8004E728..0x8004E758`), and the
+/// results frame's tail re-arms case 6 on the pose seat every pass
+/// (`0x8004FC80..0x8004FC90`). A wipe's pose seat is the killing monster,
+/// which takes the in-fight arm: yaw `counter - heading`. Once the results
+/// table's own sweep has landed, each pass arms a gap of that one drift,
+/// whose `ceil(gap / 12)` a vsync the walker closes inside the pass, so the
+/// live yaw stands on its endpoint with the increment still in the table and
+/// the frame a pass back stood the drift short of it.
+/// `battle_jou_party_wipe_hold_retail` holds yaw `544` on the table `(1,
+/// 544)` under counter `2044` at step `2`; the frame on screen stands on
+/// `542` (a sweep of the seated yaw reads `.6764` / `.7878` / `.9219` /
+/// `.9999` / `.7743` / `.6828` at `539` / `540` / `541` / `542` / `543` /
+/// `544`).
+///
+/// `None` off a results frame, on a party pose seat (the battle-over arm's
+/// script owns that yaw), while the yaw still walks its table, or where the
+/// endpoint is not the counter less the seat's heading.
+pub(super) fn results_counter_yaw_drift(ram: &[u8], ctx: u32, steps: &[u8]) -> Option<i32> {
+    if game_anchors::u32_at(ram, END_PHASE_WORD) != 5 || game_anchors::u16_at(ram, ctx + 0x6CE) != 1
+    {
+        return None;
+    }
+    let seat = u32::from(game_anchors::u8_at(ram, ctx + 0x13));
+    if !(3..=7).contains(&seat) || game_anchors::u32_at(ram, CAMERA_OPTION) == 2 {
+        return None;
+    }
+    let actor = game_anchors::u32_at(ram, ACTOR_TABLE + seat * 4);
+    if !in_ram(actor) {
+        return None;
+    }
+    let at = ctx + TWEEN_TABLE + 4;
+    let inc = game_anchors::u16_at(ram, at) as i16;
+    let end = game_anchors::u16_at(ram, at + 2);
+    let live = game_anchors::u16_at(ram, 0x8007_B792);
+    let law = game_anchors::u16_at(ram, ctx + 0x6DA)
+        .wrapping_sub(game_anchors::u16_at(ram, actor + 0x46));
+    if inc == 0 || live != end || (law.wrapping_sub(end)) & 0xFFF != 0 {
+        return None;
+    }
+    // Only passes of the hold: the arming pass swept in from the fight's
+    // framing ([`results_passes_back`] bounds the walk).
+    Some(
+        steps
+            .iter()
+            .map(|&s| i32::from(inc.signum()) * i32::from((s >> 1).max(1)))
+            .sum(),
     )
 }
 

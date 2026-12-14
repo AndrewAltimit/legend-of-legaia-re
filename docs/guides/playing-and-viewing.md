@@ -7,6 +7,11 @@ browsing individual assets. Both ship in the release archive's
 `command-line-tools` folder; commands use the bare `./tool` form, run from a
 terminal in that folder (source builds live at `target/release/`).
 
+The disc is your own: the USA release (`SCUS-94254`), which the port is built
+against, or the French, German, Italian or Spanish one, which play as an
+experiment in their own language ([PAL builds](../reference/pal-builds.md#what-works)).
+A randomized or translated copy of the USA disc works too.
+
 There are two ways to play, and they run the same engine:
 
 | Host | Start it | Input | Notes |
@@ -96,6 +101,7 @@ not.
 | typing a word | find a setting by its name, or by a word of its help (*volume*, *flash*); the header shows what was typed, Esc clears it |
 | Delete (Backspace with nothing typed), middle-click an option | put it back on its default |
 | Shift+Delete on an option | put its whole section back on the defaults |
+| Enter twice on *All options back to default* (the list's last row) | put every option back on its default; keys, the disc and saves stay |
 | Enter, click on a *Controls* row | wait for the key that button goes on (Esc or a click calls it off) |
 | Ctrl+O | open the file dialog |
 | Ctrl+V; typing a path (`/...`, `C:\...`), or anything before a disc is chosen | enter a disc path (Enter uses it, Esc clears it) |
@@ -118,7 +124,7 @@ terminal.
 
 ### Choosing the disc
 
-![The launcher on its first start: the disc card reads Found your disc image, Legend of Legaia (USA).bin in .../Downloads/Legend of Legaia (USA), Play focused and the third button reading Use this disc](../../site/img/guides/launcher-first-run.png)
+![The launcher on its first start: the disc card reads Found your disc: Legend of Legaia (USA), Legend of Legaia (USA).bin in .../Downloads/Legend of Legaia (USA), Play focused and the third button reading Use this disc](../../site/img/guides/launcher-first-run.png)
 
 *The first start with a disc image in Downloads: the launcher found it and
 offers it; `Enter` (or Play) takes it.*
@@ -159,10 +165,17 @@ it native.
 
 The chosen image is checked before it is accepted, through the same reader the
 game boots from: a `.cue` resolves to its `.bin`, the image must be raw
-Mode 2/2352, its `SYSTEM.CNF` must boot `SCUS_942.54`, and `PROT.DAT` must be
-present. A PAL or Japanese disc is refused with the executable it boots, and
-the help box adds that a randomized or translated USA disc is accepted, since
-it still boots the USA executable. A disc that is not a PlayStation game at all
+Mode 2/2352, its `SYSTEM.CNF` must boot `SCUS_942.54` or a build the engine
+maps onto it (the French, German, Italian and Spanish discs, experimental; the disc card
+reads *Legend of Legaia (France) - ready, experimental*), and `PROT.DAT` must
+be present. Another release of the game (the English European or
+Japanese disc) is named on the disc card as itself (*Legend of Legaia (Europe)
+does not play here*), with its serial and the releases that do play; a disc
+that boots an executable no release uses is refused with that executable, and
+the help box names the releases that play. A randomized or translated USA disc
+is accepted, since it still boots the USA executable. A first-run disc found in your folders is
+offered with its release on the card (*Found your disc: Legend of Legaia
+(USA)*). A disc that is not a PlayStation game at all
 (no `SYSTEM.CNF`) is named as such, and an image whose `PROT.DAT` is missing or
 whose `SCUS_942.54` is damaged is called a damaged or partial dump, with the
 advice to dump the disc again. The check reads the file table and a few sectors, not the whole
@@ -190,7 +203,7 @@ called), then in its own
 folder, Downloads, the Desktop, Documents and the home folder, and each of
 those folders' direct subfolders, for a `.bin` or `.cue` named for the game (or
 sitting in a folder named for it) that passes the check below. One that does is
-offered on the disc card (*Found your disc image*), with *Choose disc...*
+offered on the disc card (*Found your disc: Legend of Legaia (USA)*), with *Choose disc...*
 reading *Use this disc*. The focus starts on *Play*, which (or Start) adopts
 the found disc and starts the game in one press; on *Use this disc*, `Enter`
 adopts it without starting, and `Ctrl+O` or `Shift+Enter` picks another file. Nothing else on the machine is read and nothing is written unless
@@ -971,7 +984,10 @@ only where the screen is tall enough), and the pause menu's windows slide in
 and out at their parted places. **Wide** does the same at the original size. **Original**
 keeps everything in the middle 4:3 picture, as on a PlayStation. The
 launcher's help box, the `F12` panel and the play page show a small picture
-of each choice. On a 4:3 picture all three look the same. `--ui-layout
+of each choice. On a 4:3 picture all three look the same. On a touch screen
+the row also has **Auto**, where it starts: Wide Large, and the original
+layout while the on-screen controls are up, so the HUD stays clear of the
+thumbs. `--ui-layout
 original|wide|wide-large` picks one for a session without storing it. A modder
 can rewrite the presets with a `ui_layout.toml` file
 ([expansion packs](making-expansion-packs.md#ui-layout)), and `--ui-layout-file

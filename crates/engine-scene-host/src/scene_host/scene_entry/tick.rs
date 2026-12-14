@@ -196,12 +196,22 @@ impl SceneHost {
         } else {
             0
         };
+        // The init reaches the decrescendo at its counter zero, the
+        // departing frame's step and a vsync into mode `2`, and the flush
+        // steps the volume on the vsync after: `korout` -> `kor` stores
+        // mode `2` on vsync 105 behind a step-`2` frame, raises the flag
+        // on 108 and reads `106` on 109.
+        let zero = u16::from(departure.step.max(1)) + init::DOOR_FIELD_INIT_ZERO_PAST_STEP_VSYNCS;
         self.bgm_door_close = (!self.world.audio.credits_latch
             && !departure.keeps_music
             && departure.source_open
             && self.world.field_init_hold > poll)
             .then_some(DoorBgmClose {
-                ramp_left: self.world.field_init_hold.saturating_sub(ahead),
+                ramp_left: self
+                    .world
+                    .field_init_hold
+                    .saturating_sub(ahead + zero + 1)
+                    .max(poll + 1),
                 close_left: poll,
                 step: DoorBgmCloseStep::Waiting,
             });

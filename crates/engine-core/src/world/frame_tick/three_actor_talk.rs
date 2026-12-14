@@ -115,7 +115,14 @@ impl World {
             // capture of `town01_tetsu_topic_prompt` holds the Square edge in
             // `_DAT_8007B874` under the waiting pager with `_DAT_8007B6B4 = 0`:
             // this route, not the suppressor, is what refuses it.
+            // A script context that engages the player raises the same bit
+            // (`0x80039DB8..0x80039DD4`): the engine keeps that holder apart
+            // (`Self::script_context_engages_player`). `nilboa`'s Delilas
+            // intro clears Vahn's presence flag on vsync `281` from such a
+            // context, the player's `+0x10` holding `0x80000`, and the
+            // controller arms on `283` (a watch of `+0x54` and the flags).
             camera_flags: if self.dialogue_owns_input()
+                || self.script_context_engages_player()
                 || self
                     .player_actor_slot
                     .and_then(|s| self.actors.get(usize::from(s)))
@@ -329,6 +336,49 @@ impl World {
             }
         }
         self.dialog.three_actor_talk = Some(talk);
+    }
+
+    /// A harness seat: stand up the talk controller a retail state holds
+    /// alive (`FUN_801D27E0`, spawned before the state by an op-`0x43`
+    /// sub-`2` arm the seed does not replay), as far along as retail's
+    /// (`+0x54` phase, `+0x9E` counter, the swap's record index). The
+    /// participants' poses are their seated ones. No-op when a talk is
+    /// already up.
+    pub fn seat_three_actor_talk(
+        &mut self,
+        actor_ids: [u8; 3],
+        flag_base: u16,
+        phase: i16,
+        counter: u16,
+        record: u8,
+    ) {
+        if self.dialog.three_actor_talk.is_some() {
+            return;
+        }
+        let saved = actor_ids.map(|id| {
+            let slot = self.talk_participant_slot(id);
+            self.npcs
+                .positions
+                .get(&slot)
+                .map(|&pos| (pos, self.npcs.heading(slot)))
+        });
+        self.dialog.three_actor_talk = Some(legaia_engine_field::dialog_state::ThreeActorTalk {
+            actor_ids,
+            script_id: flag_base,
+            duration: record,
+            saved,
+            // The pre-collapse party is not in the state: a lock drop keeps
+            // the party as the talk leaves it, as retail's does (its
+            // membership after a talk is the script's own party ops).
+            saved_party: [None; 4],
+            saved_party_len: 0,
+            saved_leader: None,
+            swap: legaia_engine_field::leader_swap::LeaderSwap {
+                phase,
+                counter,
+                flag_base,
+            },
+        });
     }
 
     /// Resolve a talk-instruction participant id to the engine's field-NPC

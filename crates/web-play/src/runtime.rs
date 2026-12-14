@@ -414,6 +414,9 @@ pub struct LegaiaRuntime {
     /// The disc's `CDNAME.TXT` as the session was installed with it, kept so
     /// a pack's `party.toml` can re-install the boot files it rewrites.
     pub(crate) cdname_text: Option<String>,
+    /// The loaded disc's build, from its `SYSTEM.CNF` boot line (`None` for
+    /// a bare `PROT.DAT`).
+    pub(crate) disc_version: Option<legaia_prot::DiscVersion>,
     /// The `party.toml` the installed boot files carry, if a pack's rewrote
     /// them ([`legaia_engine_session::party_override`]).
     pub(crate) party_applied: Option<legaia_expansion_format::party::PartySection>,
@@ -499,10 +502,19 @@ pub struct LegaiaRuntime {
     /// The native launch switches the page throws at runtime
     /// ([`crate::play_toggles`]), re-asserted on every scene entry.
     pub(crate) page_toggles: crate::play_toggles::PageToggles,
+    /// The touch pad's state as the current screen took it, with that
+    /// screen's key (`PageToggles::touch_shown`, the window's
+    /// `touch_layout` latch): the UI layout's *Auto* reads the pad once per
+    /// screen, so its coming up or going away moves the HUD when the screen
+    /// next changes.
+    pub(crate) touch_layout: std::cell::Cell<Option<(bool, u64)>>,
     /// The page's `F3` vantage as its last frame staged it
     /// (`play_field_prim_order_at`), for the drop-shadow pass, which the
     /// tick builds without the flag.
     pub(crate) page_debug_camera: std::cell::Cell<bool>,
+    /// The lead's place inside an ordering-table entry on the frame the page
+    /// last drew by entry (`play_set_link_lead_place`).
+    pub(crate) link_lead_place: std::cell::Cell<f32>,
     /// The launch switches last written to the page's store
     /// (`crate::play_toggles::SWITCHES_STORAGE_KEY`), so a scene entry that
     /// re-asserts unchanged switches writes nothing.
@@ -632,6 +644,7 @@ impl LegaiaRuntime {
             precise_movement_override: None,
             scus: None,
             cdname_text: None,
+            disc_version: None,
             party_applied: None,
             party_fresh: false,
             shop_opened_this_tick: false,
@@ -644,7 +657,9 @@ impl LegaiaRuntime {
             page_output_on: true,
             bgm_handoff_pending: false,
             page_toggles: Default::default(),
+            touch_layout: Default::default(),
             page_debug_camera: std::cell::Cell::new(false),
+            link_lead_place: std::cell::Cell::new(0.0),
             persisted_switches: Default::default(),
         };
         rt.restore_persisted_switches(crate::play_toggles::load_persisted_switches());

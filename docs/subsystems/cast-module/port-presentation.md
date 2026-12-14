@@ -356,7 +356,18 @@ it clears, and arm 25's rays fade on black.
 
 The engine reproduces this where its target outlives a frame, PSX rasterisation on
 both hosts ([renderer-port](../renderer-port/overlay.md#a-casts-frames-build-on-earlier-ones)):
-`World::cast_armed_wash_prim` is the drain, drawn as a backdrop. A cleared
+`World::cast_armed_wash_prim` is the drain, drawn as a backdrop. It is the
+bucket's first packet, ahead of the colour wash that shares it: the frame
+driver calls the drain after the battle pass (`jal 0x80046978` at `0x80016748`
+in `FUN_80016444`), so its `POLY_F4` links at `otlen - 1` after the dispatchers'
+tail linked the wash there (`FUN_80024EE4`, `0x80024FA4`), and a bucket draws
+its last link first. A scanline wash's strips therefore land whole on the
+drained page, their texel `0` leaving it showing. A retail ordering table of
+Genocidal Cannon's arm 3 holds the quad as packet `0` of bucket `4095` and the
+`560` strips behind it. Drawn after the strips instead, the drain took the
+frame step's `0x80` off every wash texel and the cannon's starfield, whose
+stars are no brighter than `(16, 15, 13)`, was gone: the mid-cast film reads
+`exact` `.9975` against `.9839`. Grade `disassembly` + `capture`. A cleared
 target gets no quad, since it could only darken the frame's own pixels:
 composited that way, Horn's arm-9 wash (`0x202020` a pass) took that much off
 every additive layer of the arm.

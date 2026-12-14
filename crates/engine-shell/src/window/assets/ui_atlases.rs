@@ -30,6 +30,7 @@ impl PlayWindowApp {
                     self.publisher_logos = Some(PublisherLogosAssets {
                         rects: atlas_data.rects,
                         white: atlas_data.white,
+                        pair_quads: atlas_data.pair_quads,
                         atlas,
                     });
                 }
@@ -53,6 +54,7 @@ impl PlayWindowApp {
                     );
                     self.title_screen = Some(TitleScreenAssets {
                         rect: atlas_data.rect,
+                        strip_records: atlas_data.strip_records,
                         atlas,
                     });
                 }

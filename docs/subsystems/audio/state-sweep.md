@@ -19,8 +19,10 @@ settle tick running the hosts' audio frame (`BootSession::step_audio_frame`). Dr
 | `0x8007BAC8`, `0x8007BAB8` / `0x8007BA9C`, `0x8007B750` | the track word, the requested / loaded bank index (unequal while a swap is in flight), the sound flags |
 
 A sequence's track is the `music_01` entry whose bytes carry its score and whose VAB header matches the
-bank its id installed. Two ids can carry the same score and bank (`2014` and `2015`, which `retock`'s
-states play under the word `2015`); the sweep counts those as one track.
+bank its id installed. Two entries can open on the same bytes and part later: `2015` is `2014` with one
+tone's centre note raised (`0x4C` to `0x50`), one channel-volume byte lowered and a note added `3276`
+bytes into the score, so of the entries that open alike the track is the one the sequence buffer holds
+furthest (`TrackBank::score_reach`). `retock`'s states play `2015`.
 
 | Channel | Scores | Result |
 |---|---|---|

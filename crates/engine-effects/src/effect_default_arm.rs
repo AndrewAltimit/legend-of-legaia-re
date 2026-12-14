@@ -1344,6 +1344,16 @@ pub fn default_arm_vram_mesh_in(
     s: &ActorState,
     scratch: &mut DefaultArmScratch,
 ) -> Option<legaia_tmd::mesh::VramMesh> {
+    default_arm_vram_mesh_scaled_in(s, scratch, s.field_72)
+}
+
+/// [`default_arm_vram_mesh_in`] with the render scale the corners carry
+/// named by the caller: `0x1000` leaves them the halfwords the build wrote.
+fn default_arm_vram_mesh_scaled_in(
+    s: &ActorState,
+    scratch: &mut DefaultArmScratch,
+    scale: u16,
+) -> Option<legaia_tmd::mesh::VramMesh> {
     let (mode, packed, src) = call_args(s)?;
     // A node the list walk skips runs no build, so leaves the block alone.
     let b = scratch.build_with(
@@ -1364,7 +1374,7 @@ pub fn default_arm_vram_mesh_in(
     if crate::part_shatter::part_shatter_word(s) != 0 || s.field_42 != 0 {
         colour.split_quads = false;
     }
-    let mesh = vram_mesh(&decode(&b), s.field_72, &colour);
+    let mesh = vram_mesh(&decode(&b), scale, &colour);
     (!mesh.indices.is_empty()).then_some(mesh)
 }
 
@@ -1464,13 +1474,27 @@ pub fn default_arm_draw_row_in(
     row: legaia_render_kernels::shatter::ShatterRow,
     scratch: &mut DefaultArmScratch,
 ) -> Option<crate::effect_ribbon::RibbonDraw> {
-    let mut mesh = default_arm_vram_mesh_in(s, scratch)?;
-    // The model draw's `+0x7A` gate ([`crate::part_shatter`]).
-    crate::part_shatter::apply_part_shatter_row(
-        &mut mesh,
-        crate::part_shatter::part_shatter_word(s),
-        row,
-    );
+    // The model draw's `+0x7A` gate ([`crate::part_shatter`]). The shatter
+    // renderer moves the halfwords the build wrote, and the node's matrix
+    // carries the render scale `+0x72` over what it leaves
+    // (`0x8001B240..0x8001B2C4`): scaled first, the corners round once more
+    // ahead of a push that multiplies the centroid (`c * v >> 7`, six times
+    // over at `v = 640`), and Freed's assembling shards (PROT 0912 arms 8
+    // and 9, scale `0xE00` falling) stand a pixel off retail's packets.
+    let word = crate::part_shatter::part_shatter_word(s);
+    let mesh = if word != 0 && s.field_72 != 0x1000 {
+        let mut m = default_arm_vram_mesh_scaled_in(s, scratch, 0x1000)?;
+        crate::part_shatter::apply_part_shatter_row(&mut m, word, row);
+        let k = f32::from(s.field_72) / 4096.0;
+        for p in &mut m.positions {
+            *p = p.map(|c| c * k);
+        }
+        m
+    } else {
+        let mut m = default_arm_vram_mesh_in(s, scratch)?;
+        crate::part_shatter::apply_part_shatter_row(&mut m, word, row);
+        m
+    };
     // The list walk skips a node whose `+0x10` carries `0xA` before its
     // draw kind's case (`0x8001AE4C..0x8001AE58`): no build runs for it.
     let build_cycles = call_args(s)
@@ -1937,6 +1961,36 @@ mod tests {
         assert_eq!(d.mesh.indices.len(), 10 * 6);
         s.field_9e = 0x4000;
         assert!(default_arm_draw(&s).is_none());
+    }
+
+    /// A shattering node's shards are the build's own halfwords through the
+    /// shatter renderer, with the render scale over the result: the shatter
+    /// of an unscaled node, times `+0x72`. Scaled first they round a second
+    /// time under the push (Freed's assembly, scale `0xE00`, `+0x7A = 640`).
+    #[test]
+    fn a_shattering_node_scales_its_shards_after_the_shatter() {
+        let mut s = ActorState {
+            move_substate: DRAW_KIND_MULTI,
+            field_9e: 0,
+            field_72: 0x1000,
+            field_74: 0xC900_0000,
+            field_7a: 640,
+            ..Default::default()
+        };
+        s.set_actor_u16(0x9C, 10);
+        s.set_actor_u32(0xA0, 0x00FF_FFFF);
+        s.set_actor_u32(0xA4, 0x0010_1010);
+        s.set_actor_u16(0xB6, 16);
+        s.set_actor_u16(0xBC, 0x1000);
+        s.set_actor_u16(0xBE, 0x1000);
+        let whole = default_arm_draw(&s).expect("a draw").mesh;
+        s.field_72 = 0xE00;
+        let scaled = default_arm_draw(&s).expect("a draw").mesh;
+        assert_eq!(whole.positions.len(), scaled.positions.len());
+        assert!(whole.positions.iter().any(|p| p.iter().any(|&c| c != 0.0)));
+        for (w, k) in whole.positions.iter().zip(&scaled.positions) {
+            assert_eq!(*k, w.map(|c| c * 0.875));
+        }
     }
 
     /// `kor5` `P2[5]`'s portal rings: a 32-column ring writes 32 packets,

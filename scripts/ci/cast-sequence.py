@@ -452,6 +452,17 @@ def retail_opening_pose(out: Path, first_row: bool = False) -> str | None:
         pitch, cam["yaw"], cam["trx"], cam["try"], cam["trz"], body["fx"], 0, body["fz"]))
 
 
+def state_file(out: Path) -> str | None:
+    """The PCSX-Redux state a film's recording played on from, or `None`
+    when the manifest names none this tree can read."""
+    sstate = read_kv(out / "retail" / "manifest.txt").get("sstate", "")
+    if not sstate:
+        return None
+    if not Path(sstate).exists():
+        sstate = str(REPO / "saves" / "library" / "pcsx-redux" / Path(sstate).name)
+    return sstate if Path(sstate).exists() else None
+
+
 def state_ram(sstate: str) -> bytes | None:
     """A PCSX-Redux state's main RAM `0x80000000..0x80200000`, or `None` when
     the state cannot be read."""
@@ -551,6 +562,15 @@ def recording_xa_left(out: Path) -> int | None:
     # cued after the state opens on an unloaded frame (Tornado Flame's cue
     # pass is the recording's second frame).
     if len(frames) < 3 or frames[0][1] <= int(rows[0]["step"]) or frames[1][1] < 6:
+        return None
+    # The ring says whether the state's own frame was loaded: its entry, pushed
+    # where the second frame opens, reads the clamp `0x2BC` under a line's
+    # polls. A state saved a frame ahead of the cue runs that frame a vsync long
+    # too (Fire Blow's and Explosive Fist's open states: `570` and `578`), and
+    # the loaded frame behind it is the cue's own.
+    by_vsync = {int(r["vsync"]): r for r in rows}
+    cost = by_vsync[frames[1][0]].get("cost", "")
+    if cost.isdigit() and int(cost) < 0x2BC:
         return None
     for start, n in frames:
         if n < 6 and start > frames[0][0]:
@@ -936,6 +956,55 @@ def state_approach_terms(out: Path) -> str | None:
     attack = i16((word >> 16) & 0xFFFF)
     guard = i16(ram_u32(ram, ctx + 0x6D4) & 0xFFFF)
     return f"{attack},{guard}"
+
+
+def state_make_way(out: Path) -> str | None:
+    """The make-way step's countdown `ctx[+0x6D6]` and its seven headings
+    `ctx[+0x6E6 + slot*2]` in the state's own RAM, as `countdown,a0,..,a6`, for
+    a `--physical` film's `LEGAIA_DIAG_FILM_MAKE_WAY`. State `0x14` writes both
+    off where the attacker stood then, and the SM tail steps every bystander
+    along its heading until the countdown drains (`0x801E6814..0x801E6934`), so
+    a replay that armed on another pass carries other words through the gate:
+    `battle_cave01_blue_piura_strike` holds one step due along `0x400` where the
+    replay had three due a few units of heading off, and the second monster
+    stood `29` units from retail's through the strike. A harness seat."""
+    ram = state_ram(read_kv(out / "retail" / "manifest.txt").get("sstate", ""))
+    if ram is None:
+        return None
+    ctx = ram_u32(ram, 0x8007BD24)
+    if not RAM_BASE <= ctx < RAM_TOP - 0x800:
+        return None
+    def u16(a: int) -> int:
+        return ram_u32(ram, a) & 0xFFFF
+    left = u16(ctx + 0x6D6)
+    left = left - 0x10000 if left & 0x8000 else left
+    return ",".join(str(v) for v in [left] + [u16(ctx + 0x6E6 + s * 2) for s in range(7)])
+
+
+def state_tint_blends(out: Path) -> str | None:
+    """Every pool slot's tint blend `+0x0C` and colour lanes `+0x04` in the
+    state's own RAM, for the slots whose tint state machine sits in the decay
+    arm (`+0x21C == 0`) with a flash's blend still draining, as
+    `slot:blend:lanes,..` for a `--physical` film's `LEGAIA_DIAG_FILM_TINT`.
+    The decay arm drains the blend `0x20` a vsync and the tint pass skips the
+    distance fade while any is left (`0x8004AA04`), so a far body draws at its
+    own colour for as long as the state's flash had to run. The still's seat
+    (`LEGAIA_SEAT_TINT_BLENDS`) is stood at the settle tick, and the replay's
+    walk to the gate drains it: `battle_taiku_terror_face_strike` holds `0xD00`
+    on the party, `104` vsyncs of the film, and the replay's party drew under
+    the fade from its first pass. A harness seat."""
+    ram = state_ram(read_kv(out / "retail" / "manifest.txt").get("sstate", ""))
+    if ram is None:
+        return None
+    seats = []
+    for slot in range(7):
+        p = ram_u32(ram, 0x801C9370 + slot * 4)
+        if not RAM_BASE <= p < RAM_TOP - 0x220:
+            continue
+        blend = ram_u32(ram, p + 0x0C)
+        if ram[p + 0x21C - RAM_BASE] == 0 and 0 < blend <= 0x2000:
+            seats.append(f"{slot}:{blend}:{ram_u32(ram, p + 0x04)}")
+    return ",".join(seats) or None
 
 
 def state_target_ring(out: Path) -> str | None:
@@ -2051,6 +2120,10 @@ def record_engine(a, out: Path, keep_pin: bool) -> tuple[bool, int, bool]:
     if state_creature_restage(out):
         env["LEGAIA_SEAT_CREATURE_RESTAGE"] = "1"
     ring = state_cost_ring(out)
+    # The state's score, for the blanks' calcs past the film's first tick
+    # (`LEGAIA_DIAG_FILM_SCORE_STATE`, `PlayWindowApp::seat_film_score`).
+    if (score_state := state_file(out)) and "LEGAIA_DIAG_FILM_SCORE_STATE" not in env:
+        env["LEGAIA_DIAG_FILM_SCORE_STATE"] = score_state
     if ring and "LEGAIA_BATTLE_COST_RING" not in env:
         env["LEGAIA_FILM_COST_RING"] = ring
     elif "LEGAIA_BATTLE_COST_RING" in env and (seated := ring_with_inflight_push(out, env["LEGAIA_BATTLE_COST_RING"])):
@@ -2198,6 +2271,10 @@ def record_engine(a, out: Path, keep_pin: bool) -> tuple[bool, int, bool]:
         env["LEGAIA_DIAG_FILM_APPROACH"] = t
     if a.physical and (r := state_target_ring(out)) is not None:
         env["LEGAIA_DIAG_FILM_TARGET_RING"] = r
+    if a.physical and (m := state_make_way(out)) is not None:
+        env["LEGAIA_DIAG_FILM_MAKE_WAY"] = m
+    if a.physical and (t := state_tint_blends(out)) is not None:
+        env["LEGAIA_DIAG_FILM_TINT"] = t
     # A spell film enters the cast on the replay's own stream, whose draws
     # before the cast are not retail's: seat retail's word on the cast's
     # begin key unless another rand seat or `--no-cast-rand` says otherwise.
@@ -2376,7 +2453,7 @@ def score(a, out: Path) -> int:
            "--label", out.name, "--strip", str(a.strip)]
     if a.retail_lag is not None:
         cmd += ["--retail-lag", str(a.retail_lag)]
-    if a.physical and (skip := gate_film_skip(out)):
+    if a.physical and (skip := gate_film_skip(out, a.run_away)):
         cmd += ["--engine-skip", str(skip)]
     if a.sound_tolerance is not None:
         cmd += ["--sound-tolerance", str(a.sound_tolerance)]
@@ -2417,7 +2494,7 @@ def resident_patch_of(label: str) -> str | None:
     return None
 
 
-def gate_film_skip(out: Path) -> int:
+def gate_film_skip(out: Path, opens_past_save: bool = False) -> int:
     """Engine ticks a gate film spends on the state before the pass retail's first
     row already holds.
 
@@ -2446,6 +2523,14 @@ def gate_film_skip(out: Path) -> int:
         return 0
     if not engine:
         return 0
+    # A film that opens past the recording's first row (`--run-away`: the
+    # recording plays the rounds ahead of the granted roll, the film starts on
+    # the run band's `0x65`) is held to the row it opens on, not the save's.
+    if opens_past_save:
+        state = engine[0].get("st7")
+        opens = next((i for i, r in enumerate(retail) if r.get("st7") == state), None)
+        if opens is not None:
+            retail = retail[opens:]
     first = [engine[0][k] for k in POSE_COLS]
     # A retail first row still on the state has not run its first pass, as the
     # engine's gate tick has not; only a recording whose first row has left the

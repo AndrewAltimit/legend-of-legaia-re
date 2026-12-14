@@ -270,7 +270,16 @@ fn field_sorted_cell_depth(clip: vec4<f32>, fa: vec4<f32>, fb: vec4<f32>, sz_sca
         max(ground_corner_sz(fa.x, fb.z, fa.w, FIELD_SZ_PER_W), ground_corner_sz(fa.z, fb.w, fa.w, FIELD_SZ_PER_W)),
     );
     let bucket = (sz >> 5u) + 2;
-    let rep_w = f32(bucket * 32) / FIELD_SZ_PER_W;
+    // A frame drawn by entry (`gte_sat_params().z` its primitive count): the
+    // ground pass links after the actor lists and the decoration sweep, so a
+    // cell stands behind every mesh primitive of its entry (the last of them
+    // at `1 - 0.5 / total`) and ahead of the fog sheets at its far edge.
+    var place = 0.0;
+    let total = gte_sat_params().z;
+    if (total > 0.0) {
+        place = 1.0 - 0.25 / total;
+    }
+    let rep_w = (f32(bucket) + place) * 32.0 / FIELD_SZ_PER_W;
     let ab = depth_affine(u.mvp);
     let ndc = ab.x + ab.y / rep_w;
     return vec4<f32>(clip.x, clip.y, ndc * clip.w, clip.w);
@@ -287,7 +296,15 @@ fn overworld_ground_cue(color: vec3<f32>, fa: vec4<f32>, fb: vec4<f32>, sz_scale
     if (sz_scale <= 0.0 || fa.z <= fa.x) {
         return color;
     }
-    let sz1 = ground_corner_sz(fa.z, fb.y, fa.y, sz_scale);
+    // The map display's scale is `1` with a flag bit set
+    // (`overworld_curvature::FLAT_TABLE_SCALE`); the cue steps a level every
+    // `256` of `SZ`, so the flag's nine units at the survey camera's depth
+    // would lift every cell standing just under a step.
+    var cue_scale = sz_scale;
+    if (cue_scale == 1.0 + 1.0 / 4096.0) {
+        cue_scale = 1.0;
+    }
+    let sz1 = ground_corner_sz(fa.z, fb.y, fa.y, cue_scale);
     let ir0 = max(sz1 - 0x5000, 0) >> 3u;
     let base = vec3<i32>(color) << vec3<u32>(16u);
     let far = vec3<i32>(0x1000 << 12u);
@@ -1494,6 +1511,18 @@ fn blend_pass_color(in: VsOut, front_facing: bool, mode: u32) -> vec4<f32> {
         // `(t5 >> 2) * c8 >> 7`.
         let fk = min(floor(floor(t5 / 4.0) * gain + 0.001), vec3<f32>(31.0));
         return vec4<f32>(fk * (8.0 / 255.0), 1.0);
+    }
+    if mode == 0u {
+        // `(128 * B + t5 * c8) >> 8` takes the raw product: the emulator
+        // saturates only the sum, so a packet colour above `0x80` carries a
+        // foreground past 31 into the average (a slime under its white tint,
+        // `0xFF`, reads up to four steps brighter than a saturated one).
+        // Half a bin per step over the background's `K * B`, as the console
+        // term, the product whole (`floor((B + p) / 2)` for an integer `B`
+        // is `(B + floor(p)) >> 1`).
+        let fu = min(floor(t5 * gain + 0.001), vec3<f32>(61.0));
+        let f0 = select(f5, fu, fu > vec3<f32>(31.0));
+        return vec4<f32>(f0 * (4.0 / 255.0), 1.0);
     }
     return vec4<f32>(psx_blend_term_gpu(f5, mode), 1.0);
 }

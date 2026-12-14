@@ -114,6 +114,15 @@ Both arms end at `FUN_80019B28(p1z, p1x, p2z, p2x)`, which differences
 actor and the `+ 0x800` half-turn at `0x801E439C` is what turns it back around.
 The result is masked to 12 bits and stored at `actor[+0x46]`.
 
+A monster seat is in the group while its colour word `+0x04` is non-zero (`0x801DCF54`), so a
+monster the defeat fade has walked to black is out of it though its struct still stands on
+the stage. Noa's Spikefish Flute over two living monsters and one faded corpse faces `3237`,
+the bearing to the living pair's midpoint; with the corpse counted it is `3298`, and the
+summon's opening glide runs `61` units of yaw off through state `0x33`
+(`item_spikefish_flute`: `exact` `.930` counted, `.960` not). Port:
+`battle_action::magic::face_cast_target`, on the same reading of the word the camera's group
+aim and the separation pass take (`World::battle_body_drawn`).
+
 The group codes come from the monster-AI target resolver `FUN_801E7320`, whose
 class-`8` arm writes `9` (the enemy row) and class-`7` arm writes `8` (the
 party) - so the group arm is the ordinary all-target cast, not an edge case.

@@ -27,7 +27,9 @@ game loads from it into RAM at runtime.
 |---|---|---|
 | `Region::Na` | `SCUS-94254` | NA retail; anchor build for this project. Default. |
 | `Region::Jp` | `SCPS-10059`, `SCPS-91246` | JP retail + "PlayStation The Best" reissue. A separate compile; the `+0x1B90` shift relative to NA holds only for the cells it was derived from. |
-| `Region::Eu` | `SCES-01752`, `SCES-01944–47` | EU EN + FR/DE/IT/ES localisations. Same `PROT.DAT` layout as NA with the text swapped; the executables differ in battle spoils and stat boost (see [Known builds](#known-builds)). No address shift is applied. |
+| `Region::Eu` | `SCES-01752`, `SCES-01944–47` | EU EN + FR/DE/IT/ES localisations. Same `PROT.DAT` layout as NA with the text swapped; the executables differ in battle spoils and stat boost (see [Known builds](#known-builds)). No address shift is applied: the executables are re-linked, and `legaia_prot::build_map` carries the per-build runs. |
+
+`legaia_prot::DiscVersion` names the exact build from the boot executable (`SCUS_942.54`, `SCES_019.44`, ...) and is what the tools and hosts ask when a disc is opened; `Region` is its coarse grouping.
 
 `Region::from_product_code(code)` maps a disc ID prefix to the right variant.  
 `Region::translate_addr(na_addr)` applies the per-region shift to an NA-anchor address.
@@ -59,7 +61,7 @@ This explains the dev paths visible in `SCUS_942.54` strings (`H:\PROT\FIELD\<st
 | SCPS-91246 | ? | "PlayStation The Best" reissue |
 | SCPS-45340 | ? | Unknown JP variant |
 
-The FR / DE / IT discs are container-identical to USA (same PROT layout, same monster records) but their executables are **not** the NTSC-U engine with swapped text: they carry no battle-load stat boost and pay half the record gold + the whole record EXP where NTSC-U pays a quarter + three quarters. Details in [pal-localizations.md](../tooling/pal-localizations.md#what-the-executables-do-not-share). The JP original (SCPS-10059) matches the PAL behaviour on both counts, so both are NTSC-U additions. ES and the EU English disc are unmeasured. Cross-region testing priority: SCPS-10059 (original JP) → SCUS-94254 (anchor) → SCES-01752 (EU English).
+The FR / DE / IT / ES discs are container-identical to USA (same PROT layout, same monster records) but their executables are **not** the NTSC-U engine with swapped text: they carry no battle-load stat boost and pay half the record gold + the whole record EXP where NTSC-U pays a quarter + three quarters. Details in [pal-localizations.md](../tooling/pal-localizations.md#what-the-executables-do-not-share). The JP original (SCPS-10059) matches the PAL behaviour on both counts, so both are NTSC-U additions. The EU English disc is unmeasured. The measured layout of the four PAL discs, and what runs on them (the engine plays all four as an experiment), is on [pal-builds.md](pal-builds.md). Cross-region testing priority: SCPS-10059 (original JP) → SCUS-94254 (anchor) → SCES-01752 (EU English).
 
 ## Debug flags
 

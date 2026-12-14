@@ -995,6 +995,14 @@ pub(super) fn battle_image(
             cue.map_or_else(|| "gone".to_string(), |c| format!("cue:{c}")),
         ));
     }
+    // ... standing where the capture's own stand: the replay runs the
+    // arrival with the boss already on the pair this state holds.
+    if battle.seed_plan() == crate::retail_compare_battle::SeedPlan::Prompt
+        && battle.arrival_cue.is_some_and(|c| c.is_some())
+        && let Some([x, y, z]) = battle.arrival_pos
+    {
+        env.push(("LEGAIA_SEAT_ARRIVAL_POS", format!("{x},{y},{z}")));
+    }
     // A later capture of that fight holds no column, while a replay reaches
     // its strike inside the columns' life: they are retired on the frame.
     if battle.seed_plan() != crate::retail_compare_battle::SeedPlan::Prompt

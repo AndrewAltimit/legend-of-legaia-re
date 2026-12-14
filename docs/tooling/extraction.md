@@ -111,6 +111,7 @@ prot-extract extract extracted/PROT.DAT extracted/PROT/ --cdname extracted/CDNAM
 prot-extract list   extracted/PROT.DAT --cdname extracted/CDNAME.TXT
 prot-extract locate extracted/PROT.DAT 0x17855 --in-entry 866 --cdname extracted/CDNAME.TXT
 prot-extract retail-names extracted/CDNAME.TXT
+prot-extract build-map --usa extracted --other extracted-fr -o SCES_019.44.map   # a PAL build's relocation map
 ```
 
 Splits PROT.DAT into 1233 numbered entries with CDNAME-derived filenames, plus

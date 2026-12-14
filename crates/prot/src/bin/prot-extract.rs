@@ -85,6 +85,30 @@ enum Cmd {
         #[arg(long)]
         all: bool,
     },
+    /// Measure another build's relocation map onto USA coordinates.
+    ///
+    /// Aligns the other build's executable and overlay entries against the
+    /// USA ones and writes the runs (`legaia_prot::build_map`), addresses
+    /// only. Both arguments are roots written by `legaia-extract`.
+    BuildMap {
+        /// Extracted root of the USA disc (`SCUS_942.54` + `PROT.DAT`).
+        #[arg(long)]
+        usa: PathBuf,
+        /// Extracted root of the other build (`SCES_019.44` + `PROT.DAT`).
+        #[arg(long)]
+        other: PathBuf,
+        /// First and last extraction index of the entries to align: the code
+        /// overlays. Entries outside the range are data the build owns.
+        #[arg(long, num_args = 2, default_values_t = [896, 987])]
+        entries: Vec<u32>,
+        /// A USA table whose role another table plays on the other build, as
+        /// `usa_va:len:other_va` (hex executable addresses). Repeatable.
+        #[arg(long)]
+        alias: Vec<String>,
+        /// Output file. Prints a summary to stdout either way.
+        #[arg(long, short)]
+        out: Option<PathBuf>,
+    },
 }
 
 /// Restore default SIGPIPE behaviour so piping into `head` etc. exits
@@ -113,7 +137,132 @@ fn main() -> Result<()> {
             clamp_footprint,
         } => extract(&prot, &out, cdname.as_deref(), clamp_footprint),
         Cmd::RetailNames { cdname, all } => retail_names(&cdname, all),
+        Cmd::BuildMap {
+            usa,
+            other,
+            entries,
+            alias,
+            out,
+        } => build_map(
+            &usa,
+            &other,
+            (entries[0], entries[1]),
+            &alias,
+            out.as_deref(),
+        ),
     }
+}
+
+/// The boot executable in an extracted root: the file `SYSTEM.CNF` names.
+fn root_executable(root: &Path) -> Result<(String, Vec<u8>)> {
+    let cnf = std::fs::read(root.join("SYSTEM.CNF"))
+        .with_context(|| format!("read {}/SYSTEM.CNF", root.display()))?;
+    let name = legaia_prot::disc_version::boot_executable(&cnf)
+        .with_context(|| format!("{}/SYSTEM.CNF names no boot executable", root.display()))?;
+    let bytes = std::fs::read(root.join(&name))
+        .with_context(|| format!("read {}/{name}", root.display()))?;
+    Ok((name, bytes))
+}
+
+fn build_map(
+    usa: &Path,
+    other: &Path,
+    range: (u32, u32),
+    aliases: &[String],
+    out: Option<&Path>,
+) -> Result<()> {
+    use legaia_prot::build_map::{BuildMap, EXE_LOAD_VA, Seg};
+
+    let (usa_name, usa_exe) = root_executable(usa)?;
+    let (other_name, other_exe) = root_executable(other)?;
+    if usa_name != legaia_prot::disc_version::USA_EXECUTABLE {
+        anyhow::bail!("--usa holds {usa_name}, not the USA build");
+    }
+    let mut ua = Archive::open(&usa.join("PROT.DAT"))?;
+    let mut oa = Archive::open(&other.join("PROT.DAT"))?;
+    if ua.entries.len() != oa.entries.len() {
+        anyhow::bail!(
+            "the archives differ in entry count ({} against {})",
+            ua.entries.len(),
+            oa.entries.len()
+        );
+    }
+    let mut pairs: Vec<(u32, Vec<u8>, Vec<u8>)> = Vec::new();
+    let (mut same, mut differ) = (0u32, 0u32);
+    for i in 0..ua.entries.len() {
+        let (mut a, mut b) = (Vec::new(), Vec::new());
+        let (ea, eb) = (ua.entries[i].clone(), oa.entries[i].clone());
+        ua.read_entry(&ea, &mut a)?;
+        oa.read_entry(&eb, &mut b)?;
+        if a == b {
+            same += 1;
+            continue;
+        }
+        differ += 1;
+        if (range.0..=range.1).contains(&(i as u32)) {
+            pairs.push((i as u32, a, b));
+        }
+    }
+    let mut map = BuildMap::measure(
+        &other_name,
+        &usa_exe,
+        &other_exe,
+        pairs.iter().map(|(i, a, b)| (*i, &a[..], &b[..])),
+    )?;
+    for a in aliases {
+        let f: Vec<u32> = a
+            .split(':')
+            .map(|x| u32::from_str_radix(x.trim_start_matches("0x"), 16))
+            .collect::<std::result::Result<_, _>>()
+            .with_context(|| format!("--alias {a}: expected usa_va:len:other_va in hex"))?;
+        let [u, len, o] = f[..] else {
+            anyhow::bail!("--alias {a}: expected usa_va:len:other_va");
+        };
+        map.exe.aliases.push(Seg {
+            usa: u - EXE_LOAD_VA,
+            len,
+            other: o - EXE_LOAD_VA,
+        });
+    }
+    println!(
+        "{other_name}: {same} entries identical to USA, {differ} differ, {} aligned in {}..={}",
+        pairs.len(),
+        range.0,
+        range.1
+    );
+    println!(
+        "  executable: {} runs cover {:#x} of {:#x} bytes; data from {:#x} (USA {:#x})",
+        map.exe.segs.len(),
+        map.exe.covered(),
+        map.exe.usa_len,
+        EXE_LOAD_VA + map.other_data_start,
+        EXE_LOAD_VA + map.usa_data_start,
+    );
+    let relaid = map.entries.values().filter(|m| !m.is_identity()).count();
+    println!(
+        "  overlays: {} mapped, {relaid} of them re-laid",
+        map.entries.len()
+    );
+    let mut bases: std::collections::BTreeMap<(u32, u32), u32> = Default::default();
+    for m in map.entries.values() {
+        *bases.entry((m.usa_base, m.other_base)).or_default() += 1;
+    }
+    for ((usa_base, other_base), n) in bases {
+        println!("    load address {usa_base:#x} -> {other_base:#x}: {n} entries");
+    }
+    for (idx, m) in map.entries.iter().filter(|(_, m)| !m.is_identity()) {
+        println!(
+            "    {idx:04}: {} runs cover {:#x} of {:#x} bytes (length {:+#x})",
+            m.segs.len(),
+            m.covered(),
+            m.usa_len,
+            m.other_len as i64 - m.usa_len as i64
+        );
+    }
+    if let Some(out) = out {
+        std::fs::write(out, map.to_text()).with_context(|| format!("write {}", out.display()))?;
+    }
+    Ok(())
 }
 
 /// Print the retail loader's view of a `CDNAME.TXT` beside the tolerant one.

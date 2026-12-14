@@ -92,6 +92,13 @@ impl World {
                 if let Some(a) = creature.and_then(|c| self.actors.get_mut(c)) {
                     a.battle.render_color = 0;
                     a.battle.render_flag = HIDDEN;
+                    // The hide zeroes the node's own word with the seat's
+                    // (`sw zero,0x4(s4)` / `sw zero,0x74(v1)` at
+                    // `0x801F6F14..0x801F6F20`), so the node's tick is
+                    // skipped on this pass, not from the next draw on: the
+                    // `0x8F` recording's cursor stands on `60` from the
+                    // arm's last pass.
+                    a.battle_node_colour_zero = Some(true);
                 }
             }
             5 if passed => {

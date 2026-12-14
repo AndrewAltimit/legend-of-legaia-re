@@ -2094,7 +2094,13 @@ impl RetailBattle {
     /// the frame fits `2150`). The channel keeps reading the RAM's pose.
     pub fn displayed_commit_live(&self) -> legaia_engine_camera::projection::BattleCamPose {
         let (mut live, end) = (self.displayed_cam_live, self.cam_tween.1);
-        if self.camera_behind_commit() && self.cam_tween.0.tr[2] == end.tr[2] {
+        // Only where the walk back left the depth on the RAM's: the walker
+        // tasks name the cuts' own endpoints where they chain (`2150` there),
+        // and that pose already is the frame's.
+        if self.camera_behind_commit()
+            && self.cam_tween.0.tr[2] == end.tr[2]
+            && live.tr[2] == self.cam_tween.0.tr[2]
+        {
             live.tr[2] += 2.0 * f32::from(self.cam_tween_steps[5]);
         }
         live
@@ -2173,15 +2179,94 @@ impl RetailBattle {
         {
             return Some(w.saturating_add(64 * self.display_pass_lag).min(0x1000));
         }
+        if let Some(w) = self.cast_exit_backdrop_cue() {
+            return Some(w);
+        }
         if let Some(n) = self.displayed_dim_vsyncs() {
             return Some(64 * n);
         }
         let w = self.capture_band_backdrop_cue()?;
         Some(if matches!(w, 0x800 | 0xC00 | 0x1000) {
-            w
+            self.spirit_band_ceiling_backdrop_cue(w).unwrap_or(w)
         } else {
             w.saturating_sub(64 * self.display_phase_lag)
         })
+    }
+
+    /// A Spirit / Item band's weight that reached its ceiling inside the
+    /// display lag, on the displayed frame. The ceiling keeps no date, but
+    /// the band's yaw counter does: it starts the band on the seed's `0x800`
+    /// rung beside the latch and climbs `4 * step / 3` a pass with no store
+    /// of its own (`battle_garmel_vera_v2_heal_mid_cast` holds `2060` over
+    /// weight `576`: three step-`3` passes, nine vsyncs, on both). Walked
+    /// back down the frame history's steps to the rung, it counts the vsyncs
+    /// the latch has been up, and the frame on screen stood the display lag
+    /// short of that.
+    ///
+    /// `battle_taiku_topaz_hyper_heal_mid_cast` holds the outdoor ceiling
+    /// `0x800` under counter `2093`: a step-`4` pass and ten step-`3` ones,
+    /// thirty-four vsyncs, where the ceiling takes thirty-two. Seven vsyncs
+    /// of lag back the weight read `27 * 64 = 1728` (`image` `.7657` to
+    /// `.9980`; `.8281`, `.8418`, `.8806` and `.9301` on the four rungs
+    /// between). `None` where the walk does not land on the rung or the
+    /// displayed frame had reached the ceiling too.
+    fn spirit_band_ceiling_backdrop_cue(&self, ceiling: u16) -> Option<u16> {
+        if self.backdrop_latch == 0 || !(0x3D..=0x40).contains(&self.action_state) {
+            return None;
+        }
+        let mut left = self.walk_yaw_base.checked_sub(0x800).filter(|&d| d > 0)?;
+        let mut vsyncs = 0u16;
+        for &step in &self.ring_steps {
+            let inc =
+                legaia_engine_battle_vm::battle_cam_script::action_yaw_pass_increment(step.max(1));
+            left = left.checked_sub(inc)?;
+            vsyncs += u16::from(step.max(1));
+            if left == 0 {
+                break;
+            }
+        }
+        if left != 0 {
+            return None;
+        }
+        let shown = 64 * vsyncs.checked_sub(self.display_pass_lag)?;
+        (shown < ceiling).then_some(shown)
+    }
+
+    /// The backdrop weight the displayed frame drew after a cast's exit, where
+    /// the RAM's has already reached `0`. The summon band's `0x37` exit and
+    /// the capture band's `0x71` exit clear the latch and write the ambient
+    /// base `0x21` a channel (`0x801E4E8C..0x801E4EA4`,
+    /// `0x801E5214..0x801E5248`), one above the floor; from there the base
+    /// climbs `2` a vsync and the weight falls `64` a vsync
+    /// (`FUN_80050120`), so an odd base dates the exit: `(base - 0x21) / 2`
+    /// vsyncs back. The weight left one of its ceilings, and the one it left
+    /// is the one that reaches `0` by the RAM's pass yet still stood above it
+    /// on the displayed frame, the display lag earlier; the ceilings stand
+    /// `0x400` apart and the lag's fall is far less, so at most one fits.
+    ///
+    /// `zora_glare_petrify_post` holds base `0x67` over weight `0` on two
+    /// step-`3` passes of lag: thirty-five vsyncs past the exit, the outdoor
+    /// ceiling `0x800` spent at the thirty-second, and the frame on screen,
+    /// at the twenty-ninth, drew `192`. Its backdrop reads a 5-bit step
+    /// bright over the top of the frame without it (`image` `.5675` to
+    /// `.9612`; `.6299`, `.7600` and `.7462` on `64`, `128` and `256`).
+    fn cast_exit_backdrop_cue(&self) -> Option<u16> {
+        if self.backdrop_latch != 0
+            || self.backdrop_cue != Some(0)
+            || !matches!(self.seed_plan(), SeedPlan::Action { .. })
+        {
+            return None;
+        }
+        let base = u16::from(self.ambient_word).checked_sub(0x40)?;
+        let climbed = base
+            .checked_sub(0x21)
+            .filter(|c| c % 2 == 0 && base < 0x80)?;
+        let since = climbed / 2;
+        let shown = since.checked_sub(self.display_pass_lag)?;
+        [0x800u16, 0xC00, 0x1000]
+            .into_iter()
+            .find(|&w| w <= 64 * since && w > 64 * shown)
+            .map(|w| w - 64 * shown)
     }
 
     /// The ambient base the displayed frame coloured the ground grid from, on a

@@ -38,7 +38,19 @@ pub struct SaveMenuAtlas {
     /// Whether [`ATLAS_RECT_CURSE_PLATE`] carries the Curse plate. Set by
     /// [`add_cross_out_mark`] alongside the X.
     pub has_curse_plate: bool,
+    /// Width of the AP gauge's trough piece on this disc: widget record
+    /// `0x32`'s `w`. `56` on the NA disc; a PAL disc's bar is shorter
+    /// (`31`), its sheet holding other texels past that, and the record's
+    /// seat bias moves right by the difference so the bar still ends at the
+    /// value box ([`Self::set_gauge_from_scus`]).
+    pub gauge_trough_w: u32,
 }
+
+/// The widget record that seats the AP gauge's trough (`0x31` is its cap).
+pub const GAUGE_TROUGH_WIDGET: usize = 0x32;
+/// The value box's seat from the gauge anchor (widget record `0x69`'s bias):
+/// where the trough ends on every build.
+pub const GAUGE_BOX_DX: i32 = 0x50;
 
 impl SaveMenuAtlas {
     /// Panel top-left corner tile (4x4).
@@ -143,6 +155,32 @@ impl SaveMenuAtlas {
     /// AP-gauge trough body (56x16).
     pub fn band_gauge_trough(&self) -> (u32, u32, u32, u32) {
         ATLAS_RECT_GAUGE_TROUGH
+    }
+
+    /// Pixels this disc's trough is shorter than the NA one
+    /// ([`Self::gauge_trough_w`]): `0` on the NA disc.
+    pub fn gauge_short(&self) -> u32 {
+        ATLAS_RECT_GAUGE_TROUGH
+            .2
+            .saturating_sub(self.gauge_trough_w.max(1))
+    }
+
+    /// Take the AP gauge's trough width from the disc's widget-class table
+    /// (record [`GAUGE_TROUGH_WIDGET`] of
+    /// [`legaia_ui_formats::ui_widgets::WidgetTable`]). Left alone when the
+    /// executable does not reach the table or the record is not the trough
+    /// (its right edge is the value box's seat).
+    pub fn set_gauge_from_scus(&mut self, scus: &[u8]) {
+        use legaia_ui_formats::ui_widgets::WidgetTable;
+        let Some(table) = WidgetTable::from_scus(scus) else {
+            return;
+        };
+        if let Some(rec) = table.records().get(GAUGE_TROUGH_WIDGET) {
+            let w = u32::from(rec.rect.2);
+            if i32::from(rec.bias.0) + w as i32 == GAUGE_BOX_DX {
+                self.gauge_trough_w = w;
+            }
+        }
     }
     /// AP-gauge value box (16x16).
     pub fn band_gauge_box(&self) -> (u32, u32, u32, u32) {

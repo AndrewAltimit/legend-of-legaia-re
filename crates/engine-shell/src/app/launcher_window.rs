@@ -130,6 +130,12 @@ const COPY_REPORT_HINT: &str = "Click or Ctrl+C: report";
 /// The header's key reminder ([`header_right`]): the keys that work the
 /// screen.
 const KEY_HINT: &str = "Arrows, Enter, Tab, Esc";
+/// The option list's last row ([`Item::OptReset`]), and the same row armed.
+const OPT_RESET_LABEL: &str = "All options back to default";
+const OPT_RESET_ARMED: &str = "Press again: every option to default";
+/// The help box over [`OPT_RESET_LABEL`].
+const OPT_RESET_HELP: &str = "Put every option above back on its first-start value. Keys, \
+     the disc and saves stay. Asks once more first.";
 /// The disc finder's row to the folder above.
 const FINDER_UP: &str = "Up one folder";
 /// A file dialog that came back empty sooner than this never appeared (a
@@ -439,7 +445,7 @@ fn picker_event_loop() -> Result<EventLoop<()>> {
         );
         builder.with_x11();
     }
-    builder.build().context("create event loop")
+    crate::startup_guard::guarded(|| builder.build()).context("create event loop")
 }
 
 // --- Palette -----------------------------------------------------------
@@ -530,9 +536,10 @@ const LIST_INSET: i32 = 5;
 /// How many option-list lines (rows and group headings) the panel shows on
 /// the base stage; a taller window shows more ([`visible_lines`]).
 const VISIBLE_LINES: usize = visible_lines(0);
-/// The option list's length in lines: its rows and its group headings.
+/// The option list's length in lines: its rows, its group headings and the
+/// closing *All options back to default* row.
 const OPTION_LINES: usize = {
-    let mut n = OPTION_ROWS.len();
+    let mut n = OPTION_ROWS.len() + 1;
     let mut i = 0;
     while i < OPTION_ROWS.len() {
         if OPTION_ROWS[i].0.is_some() {
@@ -558,6 +565,9 @@ const fn visible_lines(extra: i32) -> usize {
 enum Line {
     Heading(&'static str),
     Row(OptionRow),
+    /// The list's last line: every option back on its default
+    /// ([`Item::OptReset`]).
+    ResetAll,
 }
 
 /// The option list's lines in screen order.
@@ -569,6 +579,7 @@ fn option_lines() -> Vec<Line> {
         }
         v.push(Line::Row(row));
     }
+    v.push(Line::ResetAll);
     v
 }
 
@@ -633,6 +644,12 @@ const FIRST_RUN_CARD: &str =
 const FIRST_RUN_HELP: &str =
     "Pick your own .bin or .cue disc image; no game data comes with this program. Ctrl+O.";
 
+/// The line under *Disc ready* for a build the engine runs through a
+/// relocation map: the help box's short form of
+/// [`legaia_prot::DiscVersion::support_note`].
+const EXPERIMENTAL_DISC_NOTE: &str =
+    "Experimental: the disc's own language and battle rewards, at the USA disc's pace.";
+
 /// The colour legend the first run's *Choose disc* help ends on, in the ink
 /// it names: the option list marks a value the original game does not have
 /// green, and nothing else on the screen says so.
@@ -653,6 +670,8 @@ enum Item {
     Bind(u8),
     /// The Controls page's last row: every key back on its default.
     BindReset,
+    /// The option list's last row: every option back on its default.
+    OptReset,
     /// The Controls page's way to the device page ([`mobile`]).
     Device,
     /// The button that opens the Recent page.
@@ -1386,13 +1405,18 @@ impl LauncherApp {
                 }
                 self.problem = None;
                 self.typed.clear();
+                let note = info
+                    .is_experimental()
+                    .then(|| EXPERIMENTAL_DISC_NOTE.to_string());
                 self.set_disc(Some(info));
                 self.refresh_recent_offer();
                 self.focus = Item::Play;
-                self.status = Some(vec![(
+                let mut status = vec![(
                     format!("Disc ready. Press {} to play.", self.play_key()),
                     GOOD,
-                )]);
+                )];
+                status.extend(note.map(|n| (n, GOLD)));
+                self.status = Some(status);
             }
             Err(p) => {
                 log::warn!("launcher: {p}");
@@ -1453,7 +1477,7 @@ impl LauncherApp {
             .filter(|d| d.is_dir())
             .or_else(|| launcher::packs_dir().filter(|d| d.is_dir()));
         let dialog = FileQuestion {
-            title: "Choose your Legend of Legaia (USA) disc image, or a disc patch",
+            title: "Choose your Legend of Legaia disc image, or a disc patch",
             filters: &[
                 ("PlayStation disc image", &["bin", "cue", "BIN", "CUE"]),
                 ("Disc patch (applied to a copy)", &["ppf", "PPF"]),
@@ -1633,7 +1657,7 @@ impl LauncherApp {
         }
         let Some(info) = self.disc.clone() else {
             self.status = Some(vec![(
-                "Choose your Legend of Legaia (USA) disc image first.".into(),
+                "Choose your Legend of Legaia disc image first.".into(),
                 WARN,
             )]);
             self.focus = Item::ChooseDisc;
@@ -2402,6 +2426,8 @@ impl LauncherApp {
     fn horizontal(&mut self, dir: i8, evl: &ActiveEventLoop) {
         match self.focus {
             Item::Opt(_) => self.activate(self.focus, dir, evl),
+            Item::OptReset if dir < 0 => self.switch_column(),
+            Item::OptReset => {}
             Item::Bind(_) | Item::BindReset | Item::Device if dir < 0 => self.focus = Item::Panel,
             Item::Bind(_) | Item::BindReset | Item::Device => {}
             Item::RecentRow(_) if dir < 0 => self.focus = self.list_button(),
@@ -2823,6 +2849,14 @@ impl LauncherApp {
                 self.rebind = KeyRebindSession::new(Mapping::default());
                 self.save_bindings("Every key is back on its default.".into());
             }
+            Item::OptReset if !self.reset_armed => {
+                self.reset_armed = true;
+                self.status = None;
+            }
+            Item::OptReset => {
+                self.reset_armed = false;
+                self.reset_all_options();
+            }
             Item::Device => self.open_device_page(),
             Item::DataFolder if dir < 0 => self.step_card(),
             Item::DataFolder if crate::platform::get().is_some() => self.export_saves(),
@@ -3076,6 +3110,7 @@ impl LauncherApp {
             Err(p) => {
                 let tag = match p {
                     DiscProblem::WrongDisc { .. } => "Wrong disc",
+                    DiscProblem::OtherRelease { .. } => "Not playable",
                     DiscProblem::Unreadable { .. } => "Unreadable",
                     _ => "Not usable",
                 };
@@ -3762,7 +3797,10 @@ impl LauncherApp {
             }
         }
         match self.panel {
-            Panel::Options => v.extend(launcher::option_rows().iter().map(|(_, r)| Item::Opt(*r))),
+            Panel::Options => {
+                v.extend(launcher::option_rows().iter().map(|(_, r)| Item::Opt(*r)));
+                v.push(Item::OptReset);
+            }
             Panel::Controls => {
                 v.extend((0..BIND_ROWS).map(Item::Bind));
                 v.push(Item::BindReset);
@@ -3815,9 +3853,13 @@ impl LauncherApp {
         if self.list_page() {
             self.reveal_recent();
         }
-        let Item::Opt(row) = self.focus else { return };
+        let want = match self.focus {
+            Item::Opt(row) => Line::Row(row),
+            Item::OptReset => Line::ResetAll,
+            _ => return,
+        };
         let lines = option_lines();
-        if let Some(idx) = lines.iter().position(|l| *l == Line::Row(row)) {
+        if let Some(idx) = lines.iter().position(|l| *l == want) {
             self.opt_scroll = scroll_to_reveal(&lines, self.opt_scroll, idx, self.lines_shown());
         }
     }
@@ -3840,7 +3882,11 @@ impl LauncherApp {
         let order = self.order();
         let usable = |i: &Item| order.contains(i);
         self.focus = match self.focus {
-            right @ (Item::Opt(_) | Item::Bind(_) | Item::BindReset | Item::RecentRow(_)) => {
+            right @ (Item::Opt(_)
+            | Item::OptReset
+            | Item::Bind(_)
+            | Item::BindReset
+            | Item::RecentRow(_)) => {
                 self.left_at.1 = Some(right);
                 Some(self.left_at.0)
                     .filter(usable)
@@ -3967,6 +4013,7 @@ impl LauncherApp {
                 Item::DataFolder => "Saves folder",
                 Item::Quit => "Quit",
                 Item::Opt(_)
+                | Item::OptReset
                 | Item::Bind(_)
                 | Item::BindReset
                 | Item::Device
@@ -4216,6 +4263,25 @@ impl LauncherApp {
         }]);
     }
 
+    /// The *All options back to default* row, pressed twice: every option
+    /// row on its first-start value, each stored as a change of its own.
+    fn reset_all_options(&mut self) {
+        let changed = launcher::reset_all(&mut self.options, &mut self.settings);
+        self.status = None;
+        for row in &changed {
+            self.option_changed(*row);
+            // A file that would not save says so; its message stays.
+            if self.status.is_some() {
+                return;
+            }
+        }
+        self.status = Some(vec![match changed.len() {
+            0 => ("Every option is already on its default.".into(), DIM),
+            1 => ("1 option is back on its default.".into(), GOOD),
+            n => (format!("{n} options are back on their defaults."), GOOD),
+        }]);
+    }
+
     /// Whether letters look for a setting: the options are on show, and the
     /// focus is on them or a disc is already in use. Before that they start a
     /// disc path, the way in with no file dialog.
@@ -4285,7 +4351,13 @@ impl LauncherApp {
             (Some(d), _) => (
                 GOOD,
                 format!(
-                    "Legend of Legaia (USA) - ready{}",
+                    "Legend of Legaia ({}) - ready{}{}",
+                    d.version().name(),
+                    if d.is_experimental() {
+                        ", experimental"
+                    } else {
+                        ""
+                    },
                     if d.path != d.bin {
                         " (from the .cue)"
                     } else {
@@ -4294,9 +4366,9 @@ impl LauncherApp {
                 ),
             ),
             (None, Some(DiscProblem::NotSet)) | (None, None) => {
-                (GOLD, "Choose your Legend of Legaia (USA) disc image".into())
+                (GOLD, "Choose your Legend of Legaia disc image".into())
             }
-            (None, Some(p)) => (WARN, problem_headline(p).into()),
+            (None, Some(p)) => (WARN, problem_headline(p)),
         };
         let (accent, head) = match (&self.disc, &self.found_disc) {
             // The disc used last time moved, and turned up elsewhere.
@@ -4308,7 +4380,14 @@ impl LauncherApp {
             {
                 (GOLD, "Found your disc in another folder".to_string())
             }
-            (None, Some(_)) => (GOLD, "Found your disc image".to_string()),
+            // The release it is, as the ready headline names it.
+            (None, Some(found)) => (
+                GOLD,
+                format!(
+                    "Found your disc: Legend of Legaia ({})",
+                    found.version().name()
+                ),
+            ),
             _ => (accent, head),
         };
         c.rect(Rect::new(card.x, card.y, 3, card.h), accent);
@@ -4400,6 +4479,21 @@ impl LauncherApp {
                     continue;
                 }
                 Line::Row(r) => r,
+                Line::ResetAll => {
+                    let r = Rect::new(panel.x + 4, y - 1, panel.w - 14, ROW_PITCH);
+                    hits.push((Item::OptReset, r));
+                    if self.focus == Item::OptReset {
+                        c.focus_row(r);
+                    }
+                    let (label, ink) = if self.reset_armed {
+                        (OPT_RESET_ARMED, WARN)
+                    } else {
+                        (OPT_RESET_LABEL, INK)
+                    };
+                    c.text(panel.x + 10, y, label, ink);
+                    y += ROW_PITCH;
+                    continue;
+                }
             };
             let r = Rect::new(panel.x + 4, y - 1, panel.w - 14, ROW_PITCH);
             hits.push((Item::Opt(row), r));
@@ -4733,6 +4827,7 @@ impl LauncherApp {
                  more first."
                     .into()
             }
+            Item::OptReset => OPT_RESET_HELP.into(),
             Item::DataFolder => {
                 data_folder_help(self.card.as_ref(), self.settings.other_recent_cards())
             }
@@ -4830,7 +4925,8 @@ impl LauncherApp {
     }
 
     fn redraw(&mut self, evl: &ActiveEventLoop) {
-        self.reset_armed &= self.focus == Item::BindReset && self.panel == Panel::Controls;
+        self.reset_armed &= (self.focus == Item::BindReset && self.panel == Panel::Controls)
+            || (self.focus == Item::OptReset && self.panel == Panel::Options);
         let Some(atlas) = self.atlas.as_ref() else {
             log::debug!("launcher: no font atlas yet");
             return;
@@ -6043,22 +6139,29 @@ fn refused_status(p: &DiscProblem, kept: bool) -> Vec<Message> {
     msg
 }
 
-fn problem_headline(p: &DiscProblem) -> &'static str {
+fn problem_headline(p: &DiscProblem) -> String {
     match p {
-        DiscProblem::NotSet => "Choose your Legend of Legaia (USA) disc image",
+        DiscProblem::NotSet => "Choose your Legend of Legaia disc image",
         DiscProblem::BadSettings { .. } => "The saved settings could not be read",
         DiscProblem::Missing(_) => "There is no file there",
         DiscProblem::Moved(_) => "The disc used last time is no longer there",
         DiscProblem::Unreadable { .. } => "That file is not a usable disc image",
-        DiscProblem::WrongDisc { .. } => "That disc is not Legend of Legaia (USA)",
+        DiscProblem::WrongDisc { .. } => "That disc is not Legend of Legaia",
+        // The game, in a release that does not start: not "another disc".
+        DiscProblem::OtherRelease { version, .. } => {
+            return format!("Legend of Legaia ({}) does not play here", version.name());
+        }
     }
+    .into()
 }
 
 /// The file a problem is about, when it names one.
 fn problem_path(p: &DiscProblem) -> Option<&Path> {
     match p {
         DiscProblem::Missing(p) | DiscProblem::Moved(p) => Some(p),
-        DiscProblem::Unreadable { path, .. } | DiscProblem::WrongDisc { path, .. } => Some(path),
+        DiscProblem::Unreadable { path, .. }
+        | DiscProblem::WrongDisc { path, .. }
+        | DiscProblem::OtherRelease { path, .. } => Some(path),
         // The card shows where the unreadable file now is.
         DiscProblem::BadSettings { path, kept, .. } => Some(kept.as_deref().unwrap_or(path)),
         DiscProblem::NotSet => None,
@@ -6094,7 +6197,11 @@ fn problem_message(p: &DiscProblem) -> Vec<Message> {
         DiscProblem::WrongDisc { reason, fix, .. } => (
             sentence(reason),
             fix.clone()
-                .unwrap_or_else(|| "Choose the image of the Legend of Legaia (USA) disc.".into()),
+                .unwrap_or_else(|| "Choose the image of your Legend of Legaia game disc.".into()),
+        ),
+        DiscProblem::OtherRelease { version, .. } => (
+            sentence(&DiscProblem::other_release_why(*version)),
+            DiscProblem::other_release_fix(*version),
         ),
     };
     vec![(why, WARN), (hint, DIM)]
@@ -7166,6 +7273,38 @@ mod tests {
     }
 
     #[test]
+    fn another_release_is_named_as_the_game_it_is() {
+        let europe = DiscProblem::OtherRelease {
+            path: "/games/Legend of Legaia (Europe).bin".into(),
+            version: legaia_prot::DiscVersion::EuropeEnglish,
+        };
+        assert_eq!(
+            problem_headline(&europe),
+            "Legend of Legaia (Europe) does not play here"
+        );
+        let msg = problem_message(&europe);
+        assert_eq!(msg[0].0, "It is the release for Europe (SCES-01752).");
+        assert!(
+            msg[1].0.starts_with("Legaia Explorer can still browse it"),
+            "{msg:?}"
+        );
+        assert!(
+            msg[1].0.ends_with(legaia_prot::PLAYABLE_RELEASES),
+            "{msg:?}"
+        );
+        assert!(
+            europe.to_string().contains("is Legend of Legaia, but"),
+            "{europe}"
+        );
+        // Japan's text and layout differ: Explorer does not read its archive.
+        let japan = DiscProblem::OtherRelease {
+            path: "/games/legaia-jp.bin".into(),
+            version: legaia_prot::DiscVersion::Japan,
+        };
+        assert_eq!(problem_message(&japan)[1].0, legaia_prot::PLAYABLE_RELEASES);
+    }
+
+    #[test]
     fn typed_path_quotes_are_stripped() {
         assert_eq!(clean_typed_path("  \"/a b/c.bin\" "), "/a b/c.bin");
         assert_eq!(clean_typed_path("'/a/c.cue'"), "/a/c.cue");
@@ -7218,6 +7357,7 @@ mod tests {
                 out.push((format!("{} (retail)", row.label()), one(&s)));
             }
         }
+        out.push(("All options back to default".into(), one(OPT_RESET_HELP)));
         out.push((
             "Choose disc (first run)".into(),
             vec![
@@ -7237,14 +7377,23 @@ mod tests {
             DiscProblem::Moved(path.clone()),
             DiscProblem::WrongDisc {
                 path: path.clone(),
-                reason: "it is the Europe release (SCES_019.44), not the USA one (SCUS_942.54)"
+                reason: "it is the North America release (SLUS_000.01), not a Legend of \
+                         Legaia disc the engine knows"
                     .into(),
-                fix: Some("A randomized or translated copy of the USA disc works too.".into()),
+                fix: Some(legaia_prot::PLAYABLE_RELEASES.into()),
+            },
+            DiscProblem::OtherRelease {
+                path: path.clone(),
+                version: legaia_prot::DiscVersion::EuropeEnglish,
+            },
+            DiscProblem::OtherRelease {
+                path: path.clone(),
+                version: legaia_prot::DiscVersion::Japan,
             },
             DiscProblem::WrongDisc {
                 path: path.clone(),
                 reason: "it is not a PlayStation game disc (it has no SYSTEM.CNF boot file)".into(),
-                fix: Some("Choose the image of the Legend of Legaia (USA) game disc.".into()),
+                fix: Some("Choose the image of your Legend of Legaia game disc.".into()),
             },
             DiscProblem::Unreadable {
                 path: path.clone(),
@@ -7288,6 +7437,14 @@ mod tests {
                 problem_status(&p, Some(&offer)),
             ));
         }
+        // A mapped PAL disc is taken with its note under the ready line.
+        out.push((
+            "experimental disc ready".into(),
+            vec![
+                ("Disc ready. Press Enter to play.".into(), GOOD),
+                (EXPERIMENTAL_DISC_NOTE.into(), GOLD),
+            ],
+        ));
         out.push((
             "change disc + recent offer".into(),
             one(&change_disc_help(&offer)),

@@ -743,7 +743,11 @@ impl World {
         let step = u32::from(self.module_frame_step());
         let scaled = |shift: u32| (((rgb >> shift) & 0xFF) * step).min(0xFF);
         let word = scaled(16) << 16 | scaled(8) << 8 | scaled(0);
-        let mut prim = fade_prim(word, 2, 0);
+        // The drain links it at `otlen - 1` after the dispatchers' tail has
+        // linked the colour wash's strips there, and a bucket draws its last
+        // link first: the quad drains the earlier frame and the strips land
+        // on it whole. Both hosts append it behind the wash for that order.
+        let mut prim = fade_prim(word, 2, legaia_render_kernels::cast_colour_wash::WASH_OT);
         if let ScreenPrim::Flat(q) = &mut prim {
             q.depth = Some(CornerDepth::new([1.0; 4]));
         }

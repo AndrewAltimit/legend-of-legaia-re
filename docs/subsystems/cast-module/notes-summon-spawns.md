@@ -180,7 +180,13 @@ arm 3 stores the stage byte `3` once its word has climbed to `scalar << 7`
 (`sb a1,0x278(v0)` at `0x801F6F1C`, `a1` the phase byte the switch loaded),
 so the stage drops away under the starfield its scanline wash draws from arm
 3 to arm `0x11`; the decoder reads that store with no value
-(`cast_module_camera::palma_stage_byte` carries it). Barra's
+(`cast_module_camera::palma_stage_byte` carries it). Arm `0xE` brings the
+starfield back after the flash as its word drains, alpha `0x80 - word / scalar`
+off the `scalar * 120` arm `0xD` leaves (`0x801F7ECC..0x801F7F28`), full on the
+way out (`sb` at `0x801F7F58`): `8 + step` on the first pass and the frame step
+more on each (a recording reads `0x44`, `0x48`, `0x4C` on three passes). The
+byte is a quotient no decoded site carries
+(`cast_module_camera::palma_arm_e_wash_alpha`). Barra's
 arm `0xD` steps the countdown word by `p / 8` a pass as the creature arcs
 (`0x801F7CB0..0x801F7CE0`), and arm `0xE` climbs on from that value to
 `0x56`, a third of its length from zero; arm `0xE`'s pass puts the creature
@@ -261,6 +267,18 @@ stand every ring one step small and dim through the arm (`.789` on every film se
 seats arm 2's ring on the caller's frame, reached by the walk where its caller has a
 node behind it (`SummonScene::seat_walk`); arms 0 and 1, which write the module's context,
 stay on the tick. Arm 21 of the `0x95` film reads `.996`. Grade `disassembly` + `capture`.
+
+The stager's arm 1 spawns the grey the beam's flash leaves over arm 11 (kind `1`, a
+`0x80`-frame ramp from `0x808080` to black, `0x801F8C4C..0x801F8C84`). The spawner
+`FUN_80024E80` links a fade onto actor list `0` (`lw a1,-0x3cb4(v0)` at `0x80024E9C`), the
+part that makes the call ticks on list `1` (`FUN_80021B04` links there, `0x80021B70`), and
+the frame walks list `0` first (`0x800165A0..0x8001661C`). So the fade first steps, and
+first draws, on the pass after the call, one frame step down its ramp: a retail ordering
+table of that pass holds the additive quad at `0x7C` and the next at `0x78`. The port takes
+arm 1's call on the module's next tick, which is that pass, and steps the fade as it seats
+it. Seated unstepped it stood a pass behind retail's for the rest of the arm, a 5-bit step
+too bright on every other frame; arm 11 of the `0x95` film reads `exact` `.999`. Grade
+`disassembly` + `capture`.
 
 Neither stager record stands before a part calls the stager. Arm 0's bowl `0x801F9450`
 (`FUN_80021B04(caller+0x14, caller+0x24, 0x801F9450, 0x1000)`) and arm 2's ring are seated

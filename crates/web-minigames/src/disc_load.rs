@@ -199,6 +199,11 @@ impl LegaiaMinigames {
             .zip(self.scus.as_deref())
             .and_then(|(tim, scus)| {
                 let font = legaia_font::Font::from_disc_tim_and_scus(tim, scus).ok()?;
+                // A PAL build's view: the rules pages print in the menu face.
+                let font = match legaia_prot::build_map::BuildMap::menu_face_widths(scus) {
+                    Some(widths) => font.with_widths(widths),
+                    None => font,
+                };
                 let head = legaia_font::escape_icons::ICON_PROT_DAT_OFFSET as usize;
                 Some(match self.prot.get(head..) {
                     Some(h) => font.with_escape_icons_from_disc(h, scus),

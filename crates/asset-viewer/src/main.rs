@@ -415,11 +415,19 @@ fn load_backdrop_mirror_table(
     explicit: Option<&std::path::Path>,
     prot_dat: &std::path::Path,
 ) -> Option<legaia_scene_formats::battle_backdrop::MirrorXTable> {
-    let path = match explicit {
-        Some(p) => p.to_path_buf(),
-        None => prot_dat.parent()?.join("SCUS_942.54"),
+    // Beside the archive, the executable is asked for in USA coordinates: a
+    // PAL extraction holds `SCES_019.4x`, which its relocation map lays out
+    // at the addresses the table reader knows.
+    let (path, bytes) = match explicit {
+        Some(p) => (p.to_path_buf(), std::fs::read(p).ok()?),
+        None => {
+            let dir = prot_dat.parent()?;
+            let bytes =
+                legaia_prot::build_map::usa_executable(&|name| Ok(std::fs::read(dir.join(name))?))
+                    .ok()?;
+            (dir.to_path_buf(), bytes)
+        }
     };
-    let bytes = std::fs::read(&path).ok()?;
     let table = legaia_scene_formats::battle_backdrop::MirrorXTable::from_scus(&bytes);
     match &table {
         Some(t) => log::info!(

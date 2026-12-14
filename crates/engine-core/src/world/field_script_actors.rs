@@ -493,6 +493,46 @@ impl World {
             .is_some_and(|actor| self.script_arc_halts(actor))
     }
 
+    /// Where placement `slot` stands once this frame's arc walk has run, for
+    /// a walk-kernel leg the port steps ahead of that walk: the arc helper
+    /// (`FUN_801D5C08`) is linked on list `0` (`FUN_801D25EC`, `FUN_80020DE0`
+    /// with `_DAT_8007C34C`) and the placements tick on `_DAT_8007C354`
+    /// behind it, so a face-at leg (`FUN_8003774C`, the `0x4C` arm) reads its
+    /// bind's `+0x14` / `+0x18` after the helper's write of the same frame.
+    /// `None` when no arc carries the placement, the frame's walk has run
+    /// already, the frame takes no step, or the pair is still past the
+    /// walk's end ([`FieldScriptArc::fresh`]). The last arc on the actor
+    /// writes last, as the walk's order has it.
+    ///
+    /// `edson` `P2[0]` turns flat `8` onto flat `13` over 150 frames
+    /// (`CC 08 85 96 00 0D`) as flat `13` drops on a 162-frame arc: the
+    /// terminal snap reads the arc `75` steps in and lands on `0x4FD`
+    /// (`credits_edson_fullscreen_pcsx`), where the step behind reads
+    /// `0x4F9`.
+    ///
+    /// REF: FUN_8002519C, FUN_801D25EC, FUN_801D5C08, FUN_8003774C (the 0x4C arm)
+    pub(crate) fn arced_seat_after_walk(&self, actor: ScriptActorRef) -> Option<(i16, i16)> {
+        if self.script_actors.arcs_walked_tick == Some(self.clock.sim_ticks) {
+            return None;
+        }
+        let scalar = self.ramp_pool_step();
+        if scalar == 0 {
+            return None;
+        }
+        let a = self
+            .script_actors
+            .arcs
+            .iter()
+            .rev()
+            .find(|a| a.actor == actor)?;
+        if a.fresh {
+            return None;
+        }
+        let mut arc = a.arc;
+        let (x, _, z) = hop_arc::advance_hop_arc(&mut arc, scalar).position;
+        Some((x, z))
+    }
+
     /// Advance every scripted arc one field frame: the arc helper's
     /// `FUN_801D5C08` ([`hop_arc::advance_hop_arc`]) writes the actor's
     /// position, then the watcher's `FUN_801D5D60`
@@ -504,6 +544,7 @@ impl World {
     /// `DAT_1F800393` is the frame-delta scalar both the arc and the ledge
     /// hop multiply their cursor step by.
     pub fn tick_field_script_arcs(&mut self) {
+        self.script_actors.arcs_walked_tick = Some(self.clock.sim_ticks);
         if self.script_actors.arcs.is_empty() {
             if self.ramp_pool_step() != 0 {
                 self.script_actors.follow_landed = false;
@@ -1154,6 +1195,40 @@ mod npc_draw_pose_tests {
         assert!(!w.glide_armed_after_walk());
         w.field_vm.dead_arc_slices = 0;
         assert!(w.glide_armed_after_walk());
+    }
+
+    /// A leg stepped ahead of the frame's arc walk reads its arced bind
+    /// where that walk is about to put it; once the walk has run, or while
+    /// the pair is still past the walk's end, it reads the live seat.
+    #[test]
+    fn a_leg_ahead_of_the_arc_walk_reads_its_bind_a_step_on() {
+        let mut w = World::new();
+        w.mode = legaia_engine_mode::mode::SceneMode::Field;
+        w.npcs.positions.insert(4, (0x0840, 0x0840));
+        let req = hop_arc::ScriptArcRequest {
+            sub_op: 0xA,
+            tile_x: 0x18,
+            tile_z: 0x14,
+            apex: 0,
+            frames: 20,
+            explicit_y: Some(0),
+        };
+        assert!(w.start_field_script_arc(ScriptActorRef::Npc(4), &req, Some(4)));
+        assert!(!w.script_actors.arcs[0].fresh);
+        for _ in 0..3 {
+            let ahead = w
+                .arced_seat_after_walk(ScriptActorRef::Npc(4))
+                .expect("the walk has not run this tick");
+            assert_ne!(ahead, w.npcs.positions[&4]);
+            w.tick_field_script_arcs();
+            assert_eq!(w.npcs.positions[&4], ahead);
+            assert_eq!(w.arced_seat_after_walk(ScriptActorRef::Npc(4)), None);
+            w.clock.sim_ticks += 1;
+        }
+        assert_eq!(w.arced_seat_after_walk(ScriptActorRef::Npc(5)), None);
+        // A pair linked past the walk's end takes no step this frame.
+        w.script_actors.arcs[0].fresh = true;
+        assert_eq!(w.arced_seat_after_walk(ScriptActorRef::Npc(4)), None);
     }
 
     /// A pool actor a record spawned stays linked behind the records for the

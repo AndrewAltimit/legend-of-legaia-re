@@ -2733,6 +2733,7 @@
     "font",
     "game-tables",
     "iso",
+    "prot",
     "render-kernels",
     "save",
     "scene-formats",
@@ -2749,8 +2750,7 @@
     "engine-screens",
     "lzs",
     "mes",
-    "minigame-formats",
-    "prot"
+    "minigame-formats"
    ],
    "bins": [],
    "lib": true,
@@ -2880,6 +2880,7 @@
     "platform",
     "replay",
     "scenarios",
+    "startup_guard",
     "touch_host",
     "window",
     "window_placement",
@@ -4199,7 +4200,9 @@
    "lib": true,
    "modules": [
     "archive",
+    "build_map",
     "cdname",
+    "disc_version",
     "locate",
     "region",
     "runtime_toc",
@@ -4221,6 +4224,7 @@
     "engine-minigame-scenes",
     "engine-scene",
     "engine-scene-host",
+    "engine-session",
     "engine-shell",
     "explorer",
     "extract",
@@ -4231,6 +4235,7 @@
     "ui-formats",
     "web-minigames",
     "web-patcher",
+    "web-play",
     "web-viewer"
    ],
    "readme": "https://github.com/AndrewAltimit/legend-of-legaia-re/blob/main/crates/prot/README.md"
@@ -4877,6 +4882,7 @@
     "init_pak",
     "interior_page",
     "menu_glyph_atlas",
+    "name_entry_grid",
     "name_entry_prompts",
     "save_icon",
     "screen_elements",
@@ -5160,6 +5166,7 @@
     "mdec",
     "minigame-formats",
     "netplay",
+    "prot",
     "render-kernels",
     "save",
     "scene-formats",
@@ -5176,7 +5183,6 @@
     "engine-run-rules",
     "overlay-images",
     "patcher",
-    "prot",
     "randomizer"
    ],
    "bins": [],

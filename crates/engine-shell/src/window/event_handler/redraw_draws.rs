@@ -390,7 +390,20 @@ impl<'m> DrawCtx<'_, 'm> {
             } else {
                 cam
             };
+            let lead_from = (out.draws.len(), out.color_draws.len());
             self.push_actors(&mut out, &cues, in_battle, actor_cam);
+            if !in_battle {
+                // The field's lead (and a netplay guest drawn as one) links
+                // ahead of every other list (`OverworldLinkClass::Player`).
+                use legaia_engine_field::camera_frame::{
+                    OverworldLinkClass as Link, overworld_link_rank,
+                };
+                let lead = overworld_link_rank(Link::Player, (0, 0));
+                out.link_rank_marks
+                    .extend((lead_from.0..out.draws.len()).map(|i| (i, lead)));
+                out.color_link_rank_marks
+                    .extend((lead_from.1..out.color_draws.len()).map(|i| (i, lead)));
+            }
             // Arts after-image ghosts trail the live bodies: additive
             // flat-colour copies at the rate-scheduled historical poses.
             // Retail links each ghost 0x50 bytes (twenty buckets) deeper

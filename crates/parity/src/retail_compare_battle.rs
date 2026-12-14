@@ -538,6 +538,9 @@ pub struct RetailBattle {
     /// `0x801F72D0` is still up, its depth-cue level `+0x78` on the displayed
     /// frame; `Some(None)` once it has gone; `None` outside that fight.
     pub arrival_cue: Option<Option<u16>>,
+    /// Where the arrival's column node stands while it is up
+    /// (`ram_read::arrival_column_position`).
+    pub arrival_pos: Option<[i16; 3]>,
     /// Dohati's Spirit gauge `+0x170`, which sizes his body and his framing
     /// (`legaia_engine_battle_vm::battle_impact_fx::dohati_growth`); `None`
     /// in any other formation.

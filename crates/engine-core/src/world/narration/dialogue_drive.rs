@@ -1734,7 +1734,15 @@ impl World {
                 .and_then(|s| self.actors.get(usize::from(s)))
                 .map(|a| (a.move_state.world_x, a.move_state.world_z))
         } else {
-            self.talk_face_target(bind)
+            // A bind an arc carries is read after the frame's arc walk
+            // ([`Self::arced_seat_after_walk`]).
+            self.talk_face_bind_slot(bind)
+                .and_then(|s| {
+                    self.arced_seat_after_walk(
+                        legaia_engine_field::field_script_actor_state::ScriptActorRef::Npc(s),
+                    )
+                })
+                .or_else(|| self.talk_face_target(bind))
         };
         let (Some((tx, tz)), Some((x, z))) = (target, self.placement_seat(slot)) else {
             return true;
@@ -2513,6 +2521,18 @@ impl World {
         }
         let slot = u8::try_from(ch.placement_index).ok()?;
         Some(self.npcs.positions.get(&slot).copied().unwrap_or(own))
+    }
+
+    /// The placement slot a face-at bind names, when it names a placement
+    /// ([`Self::talk_face_target`]'s resolve).
+    // REF: FUN_8003C83C
+    pub(super) fn talk_face_bind_slot(&self, bind: u8) -> Option<u8> {
+        let view = self.channel_view();
+        let ch = &view[legaia_engine_field::field_channels::resolve_target(view, bind)?];
+        if ch.object_bind {
+            return None;
+        }
+        u8::try_from(ch.placement_index).ok()
     }
 
     /// Live-loop bridge for the inline-script runner: when [`crate::world::WorldToggles::use_vm_dialogue`]

@@ -397,6 +397,8 @@ pub struct Renderer {
     /// [`Self::stage_link_bases`]: the sort's scratch and the scene's
     /// answer, kept so a frame reuses their buffers.
     pub(super) link_bases: std::cell::RefCell<(Vec<LinkSortKey>, Option<LinkBases>)>,
+    /// [`Self::set_overlay_entry_places`].
+    pub(super) overlay_entry_places: std::cell::Cell<bool>,
     /// Derived per-scene point lights (world space), staged by the host
     /// via [`Self::set_scene_lights`]. Cleared on scene change.
     pub(super) scene_lights:
@@ -1053,6 +1055,20 @@ impl Renderer {
         self.link_entries.set(on);
     }
 
+    /// Whether a scene-sorted screen primitive's key carries its place
+    /// inside its ordering-table entry on a frame drawn by entry: the whole
+    /// part of the key's entry coordinate is the entry, the fraction where
+    /// among the entry's links it stands (`0` the first linked, towards `1`
+    /// the last). The field stages its fog sheets at the far edge of their
+    /// entry and the lead's drop-shadow cells where the lead's own
+    /// primitives end, so the blend pass draws a sheet first and a cell
+    /// after the primitives linked behind it. Off (a battle, the overworld),
+    /// a sorted primitive is its entry's last link, as it was.
+    /// Held until the next call.
+    pub fn set_overlay_entry_places(&self, on: bool) {
+        self.overlay_entry_places.set(on);
+    }
+
     /// Whether the next scene render draws by entry.
     pub fn link_entries_active(&self) -> bool {
         self.link_entries.get() && self.prim_link_order_active() && self.prim_near.get()[1] > 0.0
@@ -1137,6 +1153,43 @@ impl Renderer {
             *slot = out.total;
             out.total += n;
         }
+    }
+
+    /// Where the draws ranked under `below` end inside an ordering-table
+    /// entry, as a fraction of the entry: their primitives
+    /// ([`Self::set_draw_link_rank`]) over the lists' total. A field's lead
+    /// ranks under the effect nodes (`OverworldLinkClass::Player`), so with
+    /// `below` their rank this is the place its drop-shadow cells link at,
+    /// straight after its body. `None` while the frame does not draw by
+    /// entry.
+    pub fn link_first_rank_place(
+        &self,
+        draws: &[crate::SceneDraw<'_>],
+        color_draws: &[crate::ColorSceneDraw<'_>],
+        below: u32,
+    ) -> Option<f32> {
+        if !self.link_entries_active() {
+            return None;
+        }
+        let ranks = self.draw_link_rank.borrow();
+        let rank = |v: &[u32], i: usize| v.get(i).copied().unwrap_or(0);
+        let (mut first, mut total) = (0u32, 0u32);
+        for (i, d) in draws.iter().enumerate() {
+            total += d.mesh.prim_count;
+            if rank(&ranks.0, i) < below {
+                first += d.mesh.prim_count;
+            }
+        }
+        for (i, d) in color_draws.iter().enumerate() {
+            total += d.mesh.prim_count;
+            if rank(&ranks.1, i) < below {
+                first += d.mesh.prim_count;
+            }
+        }
+        // A quarter of a link short of the count: behind the last of them
+        // (`first - 0.5`) and ahead of the next draw's first (`first + 0.5`),
+        // and still that last link's own count when floored.
+        (total > 0).then(|| (first as f32 - 0.25).max(0.0) / total as f32)
     }
 
     /// The scene's link bases [`Self::stage_link_bases`] reckoned, `None`
@@ -1502,6 +1555,11 @@ pub(super) type SortedStaging = (
 pub(super) struct SortedOverlay {
     /// Its blend-list key (`psx_blend::snap_depth_key` of the scene key).
     pub key: f32,
+    /// The scene key itself, in view depth: on a frame whose overlays carry
+    /// their place inside an entry ([`Renderer::set_overlay_entry_places`])
+    /// the whole part of its entry coordinate is the entry and the fraction
+    /// the place.
+    pub scene_key: f32,
     /// Its span of [`Renderer::screen_overlay_runs`].
     pub runs: std::ops::Range<usize>,
     /// Its quad's triangles when it stages as one quad

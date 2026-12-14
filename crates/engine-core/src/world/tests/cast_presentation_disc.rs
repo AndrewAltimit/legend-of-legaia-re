@@ -220,6 +220,12 @@ fn armed_wash_arms_without_a_composited_quad() {
     };
     w.set_battle_frame_step(4);
     assert_eq!(lane(&w), 0x80);
+    // It links at `otlen - 1` behind the colour wash's strips, so a host
+    // that appends it after them draws it first (the bucket's last link).
+    assert_eq!(
+        w.cast_armed_wash_prim().map(|p| p.ot_index()),
+        Some(legaia_render_kernels::cast_colour_wash::WASH_OT)
+    );
     w.set_battle_frame_step(3);
     assert_eq!(lane(&w), 0x60);
     // Arm 10 re-arms it on every pass (`0x801F78E4`).

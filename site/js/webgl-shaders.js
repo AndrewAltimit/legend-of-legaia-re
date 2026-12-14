@@ -333,10 +333,12 @@ uniform vec4 u_gte_eye;
 uniform int u_instanced;
 uniform vec4 u_cue;
 /* LEGAIA_NO_INSTANCING (TmdRenderer's fallback when the full program will
- * not link): a driver that counts gl_InstanceID against its sixteen vertex
- * attributes has no room for the four instance columns, so the fallback
- * drops them and the instance row with them; their locations read -1, so
- * no instanced run forms and every placement draws on its own. */
+ * not link): the stage declares fourteen attributes and reads gl_VertexID
+ * and gl_InstanceID, which fills the sixteen-attribute minimum exactly on a
+ * driver that counts the two built-ins. Should a driver still refuse it,
+ * the fallback drops the four instance columns and the instance row with
+ * them; their locations read -1, so no instanced run forms and every
+ * placement draws on its own. */
 #ifdef LEGAIA_NO_INSTANCING
 const vec4 a_inst_m0 = vec4(0.0);
 const vec4 a_inst_m1 = vec4(0.0);
@@ -940,7 +942,12 @@ float fieldSortedCellW(mat4 m, vec4 fa, vec4 fb) {
   float w2 = (m * vec4(fa.x, fb.z, fa.w, 1.0)).w;
   float w3 = (m * vec4(fa.z, fb.w, fa.w, 1.0)).w;
   int sz = clamp(int(floor(max(max(w0, w1), max(w2, w3)) * FIELD_SZ_PER_W + 0.5)), 0, 0xFFFF);
-  return float(((sz >> 5) + 2) * 32) / FIELD_SZ_PER_W;
+  /* A frame drawn by entry (u_gte_sat.z its primitive count): the ground
+   * pass links after the actor lists and the decoration sweep, so a cell
+   * stands behind every mesh primitive of its entry and ahead of the fog
+   * sheets at its far edge. */
+  float place = u_gte_sat.z > 0.0 ? 1.0 - 0.25 / u_gte_sat.z : 0.0;
+  return (float((sz >> 5) + 2) + place) * 32.0 / FIELD_SZ_PER_W;
 }
 vec4 fieldSortedCellDepth(vec4 clip, mat4 m, vec4 fa, vec4 fb) {
   float repW = fieldSortedCellW(m, fa, fb);
@@ -959,7 +966,10 @@ vec4 fieldSortedCellDepth(vec4 clip, mat4 m, vec4 fa, vec4 fb) {
 vec3 overworldGroundCue(vec3 rgb, mat4 m, vec4 fa, vec4 fb) {
   if (u_curve <= 0.0 || fa.z <= fa.x) return rgb;
   float w1 = (m * vec4(fa.z, fb.y, fa.y, 1.0)).w;
-  int sz1 = clamp(int(floor(w1 * u_curve + 0.5)), 0, 0xFFFF);
+  /* The map display's scale is 1 with a flag bit set (FLAT_TABLE_SCALE); the
+   * cue steps a level every 256 of SZ, so it reads the depth unscaled. */
+  float cueScale = u_curve == 1.0 + 1.0 / 4096.0 ? 1.0 : u_curve;
+  int sz1 = clamp(int(floor(w1 * cueScale + 0.5)), 0, 0xFFFF);
   int ir0 = max(sz1 - 0x5000, 0) >> 3;
   ivec3 base = ivec3(floor(rgb * 255.0 + 0.5)) << 16;
   ivec3 ir = clamp(((ivec3(0x1000) << 12) - base) >> 12, ivec3(-0x8000), ivec3(0x7FFF));
@@ -968,8 +978,14 @@ vec3 overworldGroundCue(vec3 rgb, mat4 m, vec4 fa, vec4 fb) {
 }
 
 in vec3 a_position;
-in vec2 a_uv_byte;       /* 0..255 each, sent as Uint8x2 normalised=false */
-in uvec2 a_cba_tsb;
+/* One integer attribute for the texel address and the packet's CLUT / page
+ * words: xy = the UV bytes (0..255 each), zw = CBA and TSB, sent as four
+ * unsigned shorts (packUvCbaTsb in webgl-tmd.js). They share a slot because
+ * the stage also reads gl_VertexID and gl_InstanceID, and a driver that
+ * counts both against the sixteen-attribute minimum has room for fourteen
+ * declared inputs. A byte widened to a float is exact, so the picture is the
+ * one two separate streams drew. */
+in uvec4 a_uv_cba_tsb;
 /* Per-vertex PSX **packet colour**: rgb in 0..1 (normalised from u8, so the
  * neutral modulation word 0x80 arrives as 0.502), a = 1.0 textured /
  * 0.0 untextured.
@@ -1208,7 +1224,7 @@ void main() {
   v_cue = inst ? vec4(a_inst_m0.w, a_inst_m1.w, a_inst_m2.w, float(int(a_inst_m3.w + 0.5) % 4)) : u_cue;
   vec4 world_pos = model * vec4(a_position, 1.0);
   v_world = world_pos.xyz;
-  v_cba_tsb = a_cba_tsb;
+  v_cba_tsb = a_uv_cba_tsb.zw;
   vec4 flat_rgba = vec4(overworldGroundCue(a_flat_rgba.rgb, drawMvp,
                                         a_ground_ref_xz, a_ground_ref_y),
                      a_flat_rgba.a);
@@ -1243,7 +1259,7 @@ void main() {
   /* A light-source row (TSB bit 0x200, field_lit_mesh::tag_lit_rows) under
    * the dispatcher's raised weight alone (no ramp, IR0 1: v_cue.w 2) keeps the
    * lit colour as its leaf writes it: engine-render's raised_cue_skipped. */
-  bool raisedSkip = v_cue.w > 1.5 && v_cue.z * 4096.0 < 1.5 && (a_cba_tsb.y & 0x0200u) != 0u;
+  bool raisedSkip = v_cue.w > 1.5 && v_cue.z * 4096.0 < 1.5 && (a_uv_cba_tsb.w & 0x0200u) != 0u;
   if (u_psx.z >= 0.5 && u_palette.w <= 0.5 && v_cue.w >= 0.5 && raisedSkip) {
     v_cued = 1;
   } else if (u_psx.z >= 0.5 && u_palette.w <= 0.5 && v_cue.w >= 0.5) {
@@ -1303,7 +1319,7 @@ void main() {
   if (u_flip_y != 0) gl_Position.y = -gl_Position.y;
   v_view_z = gl_Position.w;
   v_affine_w = gl_Position.w;
-  v_uv_pw = a_uv_byte * gl_Position.w;
+  v_uv_pw = vec2(a_uv_cba_tsb.xy) * gl_Position.w;
   v_prim_bary_pw = primCornerWeight() * gl_Position.w;
   v_flat_rgba_pw = flat_rgba * gl_Position.w;
   /* The log-depth write's w (LOG_DEPTH_GLSL): the flat bucket's

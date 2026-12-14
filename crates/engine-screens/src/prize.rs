@@ -48,7 +48,11 @@ pub fn prize_window_draws(
         coins: world.minigames.casino_coins,
         confirm_cursor: session.confirming().then(|| session.confirm_cursor()),
     };
-    let (text, marks, pict) = px::prize_exchange_draws_for(inputs.font, table, &view);
+    let (text, mut marks, pict) = px::prize_exchange_draws_for(inputs.font, table, &view);
+    // The list's hand and the confirm's are kind `0` of `FUN_8002B994` in the
+    // mode their call passes (`FUN_801D5DE0`, `0x801D5E74..0x801D5E94`: mode
+    // `1` on the browsed row), so an animated one rides the kind's idle bob.
+    crate::pause_screens::bob_painter_hands(&mut [&mut marks], &[], world);
     let (origin, scale) = ui::pause_menu::stage_transform(surface_w, surface_h);
     let ctx = ss::ShopScreenCtx {
         hand_bob: (0, 0),

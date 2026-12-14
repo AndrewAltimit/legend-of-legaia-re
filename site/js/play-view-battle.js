@@ -10,13 +10,14 @@
   const {
     poseInto, BATTLE_FX_BILLBOARD_MESH, IDENTITY_MODEL,
     BATTLE_FX_MODEL_BASE, BATTLE_MESH_BASE, BATTLE_BACKDROP_SPUN_MESH,
-    BATTLE_FX_FAR_MESH, BATTLE_FX_SHADOW_MESH, uploadFxStream,
+    BATTLE_FX_FAR_MESH, BATTLE_FX_SHADOW_MESH, BATTLE_FX_POOL_MESH, uploadFxStream,
   } = window.LegaiaPlayShared;
 
   /* `camera_frame::BattleLinkClass`: the order retail links a battle's draws
    * in. The bodies, their ghosts and the grid take the default, class 0; the
-   * ground shadows name it. */
-  const LINK_BODY = 0, LINK_STAGE = 1, LINK_EFFECT = 2;
+   * ground shadows name it. The effect pool's billboards link ahead of the
+   * bodies (the body draw tick's preamble runs the pool's walker). */
+  const LINK_POOL = -1, LINK_BODY = 0, LINK_STAGE = 1, LINK_EFFECT = 2;
 
   /* Collapse the vertices of the objects a battle body leaves out this frame
    * to a point - the page's not-drawn convention. The list is the engine's:
@@ -571,8 +572,12 @@
             new Float32Array([cr, sr, 0, 0, -sr, cr, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1]));
         }
         const pitch = (pitches && i < pitches.length) ? pitches[i] : 0;
-        if (placed && drawMeshId === a.meshId) {
-          /* Placed corners are the world-scaled render frame already. */
+        if (placed && (drawMeshId === a.meshId || (a.fan && drawMeshId === a.fan.meshId))) {
+          /* Placed corners are the world-scaled render frame already. The
+           * table renderer's fan companion holds the body mesh's corners of
+           * this frame, so it is placed whenever the body is: under the
+           * placement model its corners were placed twice, and a summon
+           * creature whose node's +0x42 is raised left the screen. */
           draws[draws.length - 1].model = IDENTITY_MODEL;
         } else if (pitch) {
           /* glam's from_rotation_x(-pitch) about the placement point,
@@ -748,6 +753,13 @@
       if (verts > 0) {
         uploadFxStream(rt, this.renderer, BATTLE_FX_BILLBOARD_MESH, 'play_battle_fx_');
         draws.push({ meshId: BATTLE_FX_BILLBOARD_MESH, model: IDENTITY_MODEL });
+      }
+      /* In link order the pool's billboards are a stream of their own, linked
+       * ahead of the bodies. Guarded against a cached WASM without the export. */
+      if (typeof rt.play_battle_fx_pool_vertex_count === 'function'
+          && rt.play_battle_fx_pool_vertex_count() > 0) {
+        uploadFxStream(rt, this.renderer, BATTLE_FX_POOL_MESH, 'play_battle_fx_pool_');
+        draws.push({ meshId: BATTLE_FX_POOL_MESH, model: IDENTITY_MODEL, linkClass: LINK_POOL });
       }
       this._fxFarDraw(rt, draws, {});
       /* In link order the ground shadows are a stream of their own, linked

@@ -700,20 +700,23 @@ R = Rx(pitch) &times; Ry(yaw)</pre>
     <li><strong>A clip morph</strong>, which neither earlier table held, costs its vertices whatever its weight: <code>1</code> to <code>18</code> hblanks a frame on a morphing body, a monster or a party member whose equipment bends through its swing. A move-VM part on the model draw&rsquo;s morph stage costs its calls and vertices the same way.</li>
     <li><strong>The fixed routines</strong> are not one base: the tick pass and the frame driver take a fixed part by action state (the state machine&rsquo;s arms run from <code>1800</code> to <code>19000</code> cycles), a share an actor and a party seat; the HUD costs its packets; a hit&rsquo;s spawner part costs its twelve children on the frame it builds them.</li>
     <li><strong>The interrupts</strong> are a level and a step at each vertical blank the frame reaches: no recorded frame costs <code>252</code> to <code>262</code> hblanks or <code>514</code> to <code>526</code>, so the two blanks land there and their handlers take the gaps&rsquo; widths.</li>
+    <li><strong>A blank&rsquo;s handler runs the music.</strong> The score&rsquo;s sequencer is stepped from the vertical-blank interrupt, and a blank on which it keys a burst of notes costs the frame around it ten to twenty hblanks more. The table charges each blank the notes the score keys in it: a second, silent sequencer runs three blanks ahead of the game and hands the counts over. Seven recordings&rsquo; lone bursts land on retail&rsquo;s own frames within three hblanks (Guillotine <code>470</code> for retail&rsquo;s <code>469</code>, Seru Absorb <code>339</code> for <code>339</code>).</li>
+    <li><strong>The drive&rsquo;s interrupts land where the drive puts them.</strong> The read that follows each turn delivers its <code>33</code> sectors in the second half of its wait, one interrupt each, so the frames under them cost seven to twelve hblanks more than the frames before; and the voice seek-ahead&rsquo;s three drive commands hold the frame that sends them for about eight. Both are priced on the frames they fall in.</li>
   </ul>
   <p>Held against the interpreter on states written inside films, the table&rsquo;s work is retail&rsquo;s within a hblank or two through a strike, its return and its Done band (Medusa <code>-0.3</code> to <code>-1.4</code> hblanks, Mad Ogre <code>-0.3</code> to <code>+0.2</code>, Frog <code>+0.4</code>). On retail&rsquo;s own trajectory it reads the strike films&rsquo; frames at rms <code>7.7</code> hblanks against the fitted prices&rsquo; <code>11.2</code> and the arts&rsquo; at <code>9.0</code> against <code>13.1</code>, and the per-fight offset at <code>4.1</code> and <code>4.7</code> against <code>6.4</code> and <code>10.4</code>.</p>
   <div class="table-wrap">
   <table>
     <thead><tr><th>Set</th><th>Films</th><th>Fitted</th><th>Grounded</th><th>Films past <code>.01</code></th></tr></thead>
     <tbody>
-      <tr><td>Party arts</td><td><code>22</code></td><td><code>.9872</code></td><td><code>.9955</code></td><td>seven up, none down</td></tr>
-      <tr><td>Monster strikes</td><td><code>65</code></td><td><code>.9955</code></td><td><code>.9950</code></td><td>one up, three down</td></tr>
-      <tr><td>Enemy casts</td><td><code>28</code></td><td><code>.9827</code></td><td><code>.9859</code></td><td>two up, one down</td></tr>
-      <tr><td>Seru casts</td><td><code>10</code></td><td><code>.9969</code></td><td><code>.9969</code></td><td>none</td></tr>
+      <tr><td>Party arts</td><td><code>71</code></td><td><code>.9778</code></td><td><code>.9874</code></td><td><code>15</code> up, <code>5</code> down</td></tr>
+      <tr><td>Monster strikes</td><td><code>170</code></td><td><code>.9920</code></td><td><code>.9948</code></td><td><code>14</code> up, <code>3</code> down</td></tr>
+      <tr><td>Enemy casts</td><td><code>163</code></td><td><code>.9828</code></td><td><code>.9859</code></td><td><code>14</code> up, <code>4</code> down</td></tr>
+      <tr><td>Item uses</td><td><code>25</code></td><td><code>.9592</code></td><td><code>.9599</code></td><td>none</td></tr>
+      <tr><td>Seru casts</td><td><code>29</code></td><td><code>.9927</code></td><td><code>.9927</code></td><td>none</td></tr>
     </tbody>
   </table>
   </div>
-  <p>The step comes onto retail&rsquo;s on every set that prices a frame, and the arts rise (Dragon Fangs <code>.999</code> against <code>.941</code>, Flying Knee <code>.997</code> against <code>.962</code>). Four films fall past <code>.01</code>, three strikes and Thunder Blast, so the table stays opt-in, and none of the four is a price:</p>
+  <p>The step comes onto retail&rsquo;s on every set that prices a frame, every set that moves reads higher and every cue still lands (Biron Rage <code>.981</code> against <code>.851</code>, Somersault <code>.998</code> against <code>.872</code>, Dragon Fangs <code>1.000</code> against <code>.942</code>). Twelve films fall past <code>.01</code> and two of them lose frames that were identical, so the table stays opt-in. Five are arts with a polled frame a vsync off retail&rsquo;s or a two-ghost frame a hblank under the <code>0x2D0</code> edge; the rest stand on a rung, among them:</p>
   <ul>
     <li><strong>Frog&rsquo;s strike</strong> sits on the second blank: its return frames&rsquo; work stands flat a few hblanks under <code>514</code>, and retail&rsquo;s interrupt time, <code>12</code> to <code>21</code> on those frames, decides which of them reach it and take the blank&rsquo;s thirteen.</li>
     <li><strong>Neo Grude&rsquo;s and King Frog&rsquo;s strikes</strong> sit on the step-<code>4</code> rung, where retail&rsquo;s own ring entries straddle it frame to frame.</li>

@@ -111,6 +111,7 @@ const MAY_DIFFER: &[(&str, &str)] = &[
     ("sm_pass_frame", "frame id"),
     ("surface_pass_frame", "frame id"),
     ("frame_start_ticks", "frame id"),
+    ("pass_open_score_tick", "world tick id"),
     ("anim_pass_frame", "frame id"),
     ("defeat_sink_frame", "frame id"),
     // The world's one rand stream has moved on: the camera's draws, the
@@ -127,6 +128,7 @@ const MAY_DIFFER: &[(&str, &str)] = &[
     ("walker_pass_sweeps", "rand stream"),
     // Per-pass records the next pass overwrites before anything reads them.
     ("sm_ran_state", "per pass"),
+    ("sm_ran_frame_height", "per pass"),
     ("sm_ran_actor", "per pass"),
     ("sm_ran_target_clip", "per pass"),
     // The film recorder's copy of the word the newest pass opened on.

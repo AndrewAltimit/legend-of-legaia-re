@@ -106,7 +106,12 @@ the battle actors' one commit path for the party, the monsters and the creature 
 (the field's actors run another). A bump an earlier cast left on a bare seat, and
 PROT 0915's own bump behind its installer (`0x801F6E64..0x801F6E70`), reach the
 creature's first tick as that bit over the installer's zeroed byte, and the seat pass
-ends on cursor `0` with the rate lifted to `4`, as the recordings read.
+ends on cursor `0` with the rate lifted to `4`, as the recordings read. PROT 0928's
+seat arm bumps the same way behind its rate store (`0x801F7510..0x801F7520`): the commit
+parks clip `0` on its window, and the `0x9A` recording's creature holds cursor `0` until
+arm 5's exit clears the park (`0x801F75E0..0x801F75E8`). Seated without the bump, the
+port's ran the clip through once under the planet and showed it mid-stride as it rose;
+with it the film reads `.9903` and holds `143` frames identical to retail's.
 
 Over the film sets the rule moves little: it fires on Mushura's seat, three enemy casts
 (Blazing Slash and the Rogue golem's two) and fifty of the sixty-five strike films,
@@ -114,6 +119,44 @@ where the strike loop's bit-1 stages over the idle re-commit it. The strike and 
 means hold (`.9839`, `.9428`), the Seru set holds `.9717`, the enemy casts move by at
 most `.001`, and no `battle_` still moves. Grade `disassembly`; the measurements
 `capture`.
+
+## The creature's HP word opens its last frame's blend
+
+The seat installer `FUN_801F19EC` runs the monster seat loader on the creature's record
+(`jal 0x80054CB0` with `a1 = 4` at `0x801F1D1C`). Index `4` skips the loader's name and
+boost half (`beq s5,v0,0x80055148`) and falls into its tail, which copies the record's
+`+0x0C` into the seat's `+0x14C`, `+0x14E` and `+0x172` (`0x8005516C..0x8005517C`). So
+seat 7 holds a non-zero HP word from the pass that seats it: the Seru recordings read
+`0xC0` on Gimard's, `0x140` on Gizam's, `0x180` on Zenoir's, `0x240` on Freed's and
+`0x300` on Nighto's from the creature's first row to the end of the cast.
+
+No damage site reads the word. Two tests of the node tick and its draw do:
+
+- **The pose decoder's queued-clip gate** (`FUN_8004998C`, `lhu v0,0x14c(s3)` /
+  `beq v0,zero` at `0x80049AAC..0x80049AB4`). On the playing clip's last keyframe the
+  decode blends toward frame 0 of the clip the queue byte `+0x1DA` names, read off the
+  seat's record through `0x801C9348[slot - 3]` (`+0x4C + id * 4`, the stream at
+  `+0x88`), with the committed entry's `+0x0E` on the Z delta. A stream of another part
+  count blends toward the last frame itself and keeps the Z term (`0x80049B9C`).
+- **The natural end's step** (`FUN_80047430`, `lhu v0,0x14c(s2)` at `0x80047A8C`): the
+  body steps along its facing by the entry's `+0x0E` before the commit.
+
+A module's bare `+0x1DA` store is therefore on screen a pass before it commits: the
+creature's last frame already leans into the clip queued behind it. Zenoir's arm 7 cuts
+to the creature's body pair every pass and arm 8 walks its shot from the last cut; the
+pair on clip 1's last pass (cursor `876`) is three quarters of the way to clip 2's first
+frame, `(254, -2266)` where the self-blend gives `(253, -2262)`, and the floor, which
+stands at the focus, parts over the whole frame for the six pairs of arm 8.
+
+The engine keeps no HP on the creature's actor (a damage site must not find it), so the
+word is its own: `CastFxState::summon_hp_word`, seated beside the node radius from the
+same record, read through `World::battle_hp_word` by `World::battle_tween_target` and
+the natural end. The creature's queue byte is whole in `queued_anim`, bumped or bare.
+On retail's steps and words the `0x86` film reads `.9984` (arm 8 `.99` and up, the
+camera equal on every channel), and thirteen more Seru films rise by `.0001` to
+`.0016` with eleven more frames identical to retail's; none falls. PROT 0964's golem
+is seated by the same installer, and Rogue Thunder's film reads `.9996`. Grade `disassembly`
+(the loader call, the two tests) + `capture` (the HP words, the focus, the films).
 
 ## A staged caster clip between its stage and its idle
 

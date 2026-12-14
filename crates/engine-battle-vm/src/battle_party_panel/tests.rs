@@ -333,3 +333,35 @@ fn published_buffers_point_into_the_context() {
         assert!(buf < 0x200, "context offset {buf:#x}");
     }
 }
+
+/// A roster-arm string that puts words ahead of the name (a PAL disc's
+/// `<words> <name>`): the name lands where the escape sits, on all three
+/// result lines.
+#[test]
+fn a_team_string_with_words_ahead_of_the_name_composes_around_it() {
+    assert_eq!(
+        split_at_name(&[b'A', b' ', NAME_ESCAPE, 1]),
+        Some((&b"A "[..], &b""[..]))
+    );
+    assert_eq!(
+        split_at_name(&[NAME_ESCAPE, 1, b'x']),
+        Some((&b""[..], &b"x"[..]))
+    );
+    assert_eq!(split_at_name(b"no name"), None);
+    assert_eq!(split_at_name(&[b'A', NAME_ESCAPE]), None);
+    let team = ResultSubject::LeadsTeam { escape_operand: 0 };
+    let v = VictoryText {
+        team_tail: String::new(),
+        team_head: "Team of ".into(),
+        opening_tail: " wins!".into(),
+        report: "Got      xp      G.".into(),
+    };
+    assert_eq!(v.opening(team, "Vahn"), "Team of Vahn wins!");
+    assert_eq!(v.opening(ResultSubject::Lead(0), "Vahn"), "Vahn wins!");
+    let d = DefeatText {
+        solo_suffix: " fell".into(),
+        team_tail: " fell".into(),
+        team_head: "Team of ".into(),
+    };
+    assert_eq!(d.compose(team, "Vahn"), "Team of Vahn fell");
+}

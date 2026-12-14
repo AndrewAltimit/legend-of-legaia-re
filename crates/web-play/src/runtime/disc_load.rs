@@ -103,15 +103,24 @@ impl LegaiaRuntime {
         // A director built before this disc loaded learns its XA extents.
         self.sync_xa_file_extents();
         if !is_mode2_2352_source(image) {
+            self.disc_version = None;
             return Ok((None, None, None));
         }
         let prot = extract_prot_dat_source(image)
             .ok_or_else(|| JsValue::from_str("load_disc: PROT.DAT not found in disc image"))?;
-        Ok((
-            Some(prot),
-            extract_cdname_txt_source(image),
-            extract_scus_source(image),
-        ))
+        // The disc's build, from its boot line. A French, German, Italian or
+        // Spanish disc carries no `SCUS_942.54`: its own executable is read
+        // in USA coordinates through the build's relocation map, as the
+        // desktop engine's disc layer reads it.
+        self.disc_version = psx_iso::iso9660::read_file_in_source(image, "SYSTEM.CNF")
+            .and_then(|cnf| legaia_prot::DiscVersion::from_system_cnf(&cnf));
+        let scus = extract_scus_source(image).or_else(|| {
+            let version = self.disc_version?;
+            let map = legaia_prot::build_map::BuildMap::for_version(version)?;
+            let own = psx_iso::iso9660::read_file_in_source(image, version.executable())?;
+            map.usa_view_of_exe(&own)
+        });
+        Ok((Some(prot), extract_cdname_txt_source(image), scus))
     }
 
     /// Whether `party` still has to be installed: `Ok(false)` when the
@@ -179,8 +188,10 @@ impl LegaiaRuntime {
             auto_cdname.as_deref()
         };
         let cdname_keep = cdname_resolved.map(str::to_string);
-        let mut host = SceneHost::from_prot_bytes(prot_bytes, cdname_resolved)
-            .map_err(|e| JsValue::from_str(&format!("load_disc: {e}")))?;
+        // A PAL build's overlays read in USA coordinates from here on.
+        let mut host =
+            SceneHost::from_prot_bytes_of(prot_bytes, cdname_resolved, self.disc_version)
+                .map_err(|e| JsValue::from_str(&format!("load_disc: {e}")))?;
         self.cdname_text = cdname_keep;
         self.party_applied = None;
         // Pack maps' exits prepare their maps ahead, in idle-tick slices
@@ -239,6 +250,11 @@ impl LegaiaRuntime {
                             Ok(head) => font.with_escape_icons_from_disc(&head, scus),
                             Err(_) => font,
                         }
+                    })
+                    // A PAL build's two faces: its own menu advances, and the
+                    // page its padded (dialog) lines draw from.
+                    .map(|font| {
+                        legaia_engine_session::attach_pal_dialog_face(font, &host.index, scus)
                     })
             });
         // Install the equipment / spell / item catalogs on the host world so the

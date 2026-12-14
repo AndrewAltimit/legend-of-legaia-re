@@ -1538,7 +1538,7 @@ impl App {
                 if matches!(lib.source, Source::Disc(_))
                     && let Err(why) = crate::launch::playable_disc(lib)
                 {
-                    ui.label(RichText::new("- Play needs the USA disc").color(crate::theme::warn(ui)))
+                    ui.label(RichText::new("- the game does not run this disc").color(crate::theme::warn(ui)))
                         .on_hover_text(why);
                 }
                 let n = self.explorer.classified();
@@ -1871,7 +1871,7 @@ impl App {
     fn play_blocked(&self) -> Option<String> {
         let disc = match &self.explorer.library {
             Some(lib) => crate::launch::playable_disc(lib),
-            None => Err("Open your Legend of Legaia (USA) disc image first.".to_string()),
+            None => Err("Open your Legend of Legaia disc image first.".to_string()),
         };
         match (&self.engine, &disc) {
             _ if self.game.is_some() && self.game_is_launcher => Some(
@@ -4628,8 +4628,9 @@ impl App {
                                     (
                                         "Play",
                                         "Start the game itself on the open disc (the USA \
-                                         disc). F5. Game options (Shift+F5) sets its look, \
-                                         keys and saves.",
+                                         disc; the French, German and Italian ones are \
+                                         experimental). F5. Game options (Shift+F5) sets its \
+                                         look, keys and saves.",
                                     ),
                                 ] {
                                     ui.label(RichText::new(title).strong().color(accent));

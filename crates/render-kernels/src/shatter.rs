@@ -453,6 +453,72 @@ pub fn shatter_vram_mesh(
     }
 }
 
+/// The sweep frame of an object whose GTE state the host holds whole: its
+/// rotation `M` and translation `T` as `FUN_8001B964` / `FUN_80048A08` load
+/// them, and the node's view translation `+0x2C..+0x34`. The measure is then
+/// retail's to the unit, where [`bone_sweep_frame`] rebuilds the matrix from
+/// an `f32` pose and may stand a unit off the front.
+pub fn gte_sweep_frame(bone: &crate::gte::ActorGteBone, node_t: [i32; 3]) -> SweepFrame {
+    SweepFrame {
+        rot: bone.rot,
+        tr: bone.tr,
+        node_t,
+    }
+}
+
+/// [`shatter_vram_mesh`] with every corner placed by the host: `place` takes
+/// the corner's object and the vertex `FUN_80029DD8` hands `RTPT`, which is
+/// the kernel's output in the frame the burst offset shifted (`out + off`,
+/// kept to a halfword), and `tr_shift` is what `FUN_80029888` takes off the
+/// object's translation for it (`M * off`, `0x800298E4..0x8002991C`) - so a
+/// host that holds the object's GTE state (`ActorGteBone`) lands each corner
+/// on the eye point `RTPT` computes, `M * (out + off) + (T - M * off)`, with
+/// the GTE's own truncation instead of an `f32` pose over the local shard.
+pub fn shatter_vram_mesh_placed(
+    local: &legaia_tmd::mesh::VramMesh,
+    object_ids: &[u32],
+    input: &ShatterInput,
+    sweep_of: impl Fn(u32) -> SweepFrame,
+    place: impl Fn(u32, [i16; 3], [i16; 3]) -> [f32; 3],
+) -> legaia_tmd::mesh::VramMesh {
+    let pos = shatter_local_triangles(
+        &local.positions,
+        &local.indices,
+        object_ids,
+        input,
+        sweep_of,
+    );
+    let off = input.row.off;
+    let pick = |k: usize| local.indices[k] as usize;
+    let n = local.indices.len();
+    legaia_tmd::mesh::VramMesh {
+        positions: (0..n)
+            .map(|k| {
+                let o = object_ids.get(pick(k)).copied().unwrap_or(0);
+                // The kernel's corners are whole units less `off`.
+                let v: [i16; 3] = std::array::from_fn(|a| {
+                    (pos[k][a] as i32).wrapping_add(i32::from(off[a])) as i16
+                });
+                place(o, v, off)
+            })
+            .collect(),
+        uvs: (0..n).map(|k| local.uvs[pick(k)]).collect(),
+        cba_tsb: (0..n).map(|k| local.cba_tsb[pick(k)]).collect(),
+        colors: (0..n).map(|k| local.colors[pick(k)]).collect(),
+        normals: vec![[0.0; 3]; n],
+        indices: (0..n as u32).collect(),
+    }
+}
+
+/// The eye point `RTPT` lands a shard corner on: `v` in the offset frame
+/// ([`shatter_vram_mesh_placed`]) through the object's rotation over its
+/// translation less `M * off`.
+pub fn shard_eye_point(bone: &crate::gte::ActorGteBone, v: [i16; 3], off: [i16; 3]) -> [i32; 3] {
+    let m_off = mvmva(&bone.rot, [0; 3], off);
+    let tr: [i32; 3] = std::array::from_fn(|a| bone.tr[a].wrapping_sub(m_off[a]));
+    mvmva(&bone.rot, tr, v)
+}
+
 /// [`shatter_vram_mesh`] for the untextured half
 /// (`legaia_tmd::mesh::tmd_to_color_mesh_with_object_ids`).
 pub fn shatter_color_mesh(
@@ -510,6 +576,52 @@ mod tests {
             h3: 0,
             flags,
         }
+    }
+
+    /// A host that holds the object's GTE state places each corner on
+    /// `RTPT`'s own eye point: with a burst offset the vertex is the shifted
+    /// one and the translation gives the offset back through `M`.
+    #[test]
+    fn a_placed_corner_is_rtpts_eye_point() {
+        let bone = crate::gte::ActorGteBone {
+            rot: euler_rot_psx((100, 700, 0)),
+            tr: [10, -20, 3000],
+        };
+        let r = ShatterRow {
+            off: [40, 0, -8],
+            h3: 0,
+            flags: 0,
+        };
+        let input = ShatterInput {
+            word: shatter_word(0x40, &r),
+            row: r,
+        };
+        let local = legaia_tmd::mesh::VramMesh {
+            positions: TRI.map(|v| v.map(f32::from)).to_vec(),
+            uvs: vec![[0, 0]; 3],
+            cba_tsb: vec![[0, 0]; 3],
+            colors: vec![[128; 3]; 3],
+            normals: vec![[0.0; 3]; 3],
+            indices: vec![0, 1, 2],
+        };
+        let mut o = ShatterObject::new(input.word, &r, SweepFrame::MODEL);
+        let want = o.triangle(TRI);
+        let m = shatter_vram_mesh_placed(
+            &local,
+            &[0; 3],
+            &input,
+            |_| SweepFrame::MODEL,
+            |_, v, off| shard_eye_point(&bone, v, off).map(|c| c as f32),
+        );
+        for (k, w) in want.iter().enumerate() {
+            let v: [i16; 3] = std::array::from_fn(|a| (w[a] + i32::from(r.off[a])) as i16);
+            let m_off = mvmva(&bone.rot, [0; 3], r.off);
+            let tr: [i32; 3] = std::array::from_fn(|a| bone.tr[a] - m_off[a]);
+            assert_eq!(m.positions[k], mvmva(&bone.rot, tr, v).map(|c| c as f32));
+        }
+        // The frame of a whole GTE state is the state.
+        let f = gte_sweep_frame(&bone, [1, 2, 3]);
+        assert_eq!((f.rot, f.tr, f.node_t), (bone.rot, bone.tr, [1, 2, 3]));
     }
 
     /// The draw word: `+0x7A` low, the row's flags shifted up; a negative

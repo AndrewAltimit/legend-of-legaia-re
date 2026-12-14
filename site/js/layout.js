@@ -410,6 +410,7 @@ const NAV = [
       { href: 'reference/functions.html', text: 'Key functions', key: 'reference/functions' },
       { href: 'reference/memory-map.html', text: 'PSX RAM map', key: 'reference/memory-map' },
       { href: 'reference/builds.html', text: 'Builds and debug features', key: 'reference/builds' },
+      { href: 'reference/pal-builds.html', text: 'PAL builds', key: 'reference/pal-builds' },
       { heading: 'Names and labels' },
       { href: 'reference/gamedata.html', text: 'Game-data tables', key: 'reference/gamedata' },
       { href: 'reference/cheats.html', text: 'Cheat databases', key: 'reference/cheats' },

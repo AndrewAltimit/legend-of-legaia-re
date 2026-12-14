@@ -986,7 +986,7 @@ impl World {
             // every rollable fight in the game.
             //
             // `[AGL, ATK, UDF, LDF, INT, SPD]`.
-            let bs = def.installed_stats(scripted);
+            let bs = self.toggles.region_rules.installed_stats(&def, scripted);
             let (agl, attack, udf, ldf, intel, speed) = (bs[0], bs[1], bs[2], bs[3], bs[4], bs[5]);
             let a = &mut self.actors[mslot];
             a.battle.hp = def.hp;

@@ -6,6 +6,21 @@ Part of the [retail comparison corpus](../retail-compare.md): per-case rules for
 
 The cast begin skips its facing store for a self target (`beq v0,t2` at `0x801E4350`), so a monster casting on itself keeps the heading its last turn left, and a module frames from it. The seed stands the caster on the capture's (`RetailBattle::seeded_facing`): `battle_nilboa_neo_grude_power_up_mid_cast` holds heading `0` on the Power Up shot's yaw `0x800 - facing`, where the replay stands at `2048` and frames the half-turn.
 
+## A cast's target keeps the heading its last turn left
+
+The cast-begin arm turns the acting seat alone (`0x801E4334..0x801E43A4`
+stores `actor[+0x46]` of the caster and nothing of its target), and a replayed
+cast is dispatched at the fight's first prompt, where every monster still
+stands on its seat's `0x800`. So the seed stands a cast's target on the
+capture's heading as it does a bystander while the target still idles in the
+RAM (clip `0`), which is to say until the cast reaches it
+(`RetailBattle::seeded_facing`); the caster keeps the replay's, which the
+cast writes, and so does a target already on a reaction clip.
+`flute_lippian_midcast` and `flute_spikefish_midcast` hold the Gobu Gobu on
+`2138` and `2136`, the headings its own strike at Vahn left, and read `exact`
+`.9995` and `.9996` (`.9357` and `.9302` with the monster on `0x800`, its
+whole body a few degrees round).
+
 ## A caster held on its ground through the cast
 
 A monster's magic cast spawns its effects from its clip's effect script at

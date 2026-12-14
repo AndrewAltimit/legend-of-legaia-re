@@ -135,7 +135,8 @@ pub fn gpu_blend5(mode: u8, b: u8, f: u8) -> u8 {
 /// (`getShadeTransCol`, `getTextureTransColShadeSemi`, the texel halved
 /// before the modulate on a sprite). A flat textured polygon it walks in
 /// pixel pairs (`getTextureTransColShade32`), whose mode 0 is the console's
-/// average, [`gpu_blend5`].
+/// average, [`gpu_blend5`], while the modulate stays inside 31, and
+/// [`pcsx_textured_half5`] past it.
 pub fn pcsx_blend5(mode: u8, b: u8, f: u8) -> u8 {
     let (b, f) = (i32::from(b), i32::from(f));
     let r = match mode & 3 {
@@ -145,6 +146,19 @@ pub fn pcsx_blend5(mode: u8, b: u8, f: u8) -> u8 {
         _ => b + (f >> 2),
     };
     r.clamp(0, 31) as u8
+}
+
+/// The PCSX-Redux software GPU's mode-0 result for a flat textured polygon:
+/// texel `t5` under packet colour `c8` over background `b`,
+/// `(128 * B + t5 * c8) >> 8` saturated at 31 (`getTextureTransColShade32`,
+/// the `HalfBackAndHalfFront` arm). The product is not saturated first, so a
+/// colour above `0x80` carries a foreground past 31 into the average: a body
+/// under the white tint arm (`0xFF`) reads up to four steps over the
+/// console's `(B + min(F, 31)) >> 1`. The blend pass writes it as half a bin
+/// per whole step of the product, `(B + (t5 * c8 >> 7)) >> 1`, the same
+/// number for an integer `B`.
+pub fn pcsx_textured_half5(b: u8, t5: u8, c8: u8) -> u8 {
+    (((128 * u32::from(b) + u32::from(t5) * u32::from(c8)) >> 8).min(31)) as u8
 }
 
 /// The foreground term (8-bit units) a PSX-mode blend pass writes for the
@@ -723,4 +737,29 @@ fn append_semi_tail_by(
         p.first_index = ranges[p.mode as usize].0 + p.first_index * 3;
     }
     (out, ranges, semi_prims)
+}
+
+#[cfg(test)]
+mod textured_half_tests {
+    use super::*;
+
+    /// The flat textured mode-0 pair walk averages the raw product: the
+    /// shader's half-bin term over a whole step of it is the emulator's
+    /// number at every background, texel and colour, and above `0x80` it
+    /// passes the console's saturated average.
+    #[test]
+    fn pcsx_textured_half_takes_the_unsaturated_product() {
+        for b in 0..=31u8 {
+            for t in 0..=31u8 {
+                for c in [0x40u8, 0x80, 0xC8, 0xF0, 0xFF] {
+                    let whole = (u32::from(t) * u32::from(c)) >> 7;
+                    let term = ((u32::from(b) + whole) >> 1).min(31) as u8;
+                    assert_eq!(pcsx_textured_half5(b, t, c), term, "b {b} t {t} c {c}");
+                }
+            }
+        }
+        assert_eq!(pcsx_textured_half5(3, 31, 0xFF), 31);
+        assert_eq!(pcsx_textured_half5(3, 20, 0xFF), 21);
+        assert_eq!(gpu_blend5(0, 3, 31), 17);
+    }
 }

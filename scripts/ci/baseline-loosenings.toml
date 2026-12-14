@@ -3099,3 +3099,105 @@ changes = [
   ["shortcuts/walked/seed_9/examine_seat", 3, 4],
   ["shortcuts/walked/seed_9/restore_xz", 13, 16],
 ]
+
+[[loosening]]
+file = "scripts/ci/retail-compare-baseline.json"
+reason = "The field draws each ordering-table entry in retail's link order (lead, actor lists, decoration cells in grid order, ground cells, fog sheets), which raised these three stills' identical pixels (conc3_ceremony_gala_box .9977 -> .9990, credits_edstati3_fullscreen_pcsx .9793 -> .9796, koin3_disco_king_talk_open .9914 -> .9925) while one 8x8 block of each crossed the block test's tolerance of 24: gala_box at (240, 64) reads R -26.2, credits at (152, 48) R +32.9, koin3 at (16, 176) R +34.0, each exact on the wave's base. gala_box's block is Noa's hair facet losing an entry tie to the face quad: retail's walk of a body interleaves its untextured and textured packets, the port holds them as two meshes on neighbouring ranks, and the other block order loses more ties (garmel_zeto_appears_taunt). The other two blocks are ties of the same kind and are not traced to their packets."
+changes = [
+  ["states/conc3_ceremony_gala_box/image", 1.0, 0.999],
+  ["states/credits_edstati3_fullscreen_pcsx/image", 1.0, 0.999],
+  ["states/koin3_disco_king_talk_open/image", 1.0, 0.999],
+]
+
+[[loosening]]
+file = "scripts/ci/retail-compare-baseline.json"
+reason = "The effect pool's billboards link ahead of the bodies, as retail's table holds them (commit 'battle: the effect pool's billboards link ahead of the bodies'). The still's identical pixels rise .9824 -> .9826, and one 8x8 block at (128, 120) reads B +24.2 against the block test's tolerance of 24, a fifth of a level past it."
+changes = [
+  ["states/battle_garmel_party_vahn_hyper_elbow_mid/image", 1.0, 0.999],
+]
+
+[[loosening]]
+file = "scripts/ci/retail-compare-baseline.json"
+reason = "Baka Fighter's duel floor now stands on the emitter's own plane, which took the floor's dark bias out: the still's identical pixels rise .8501 -> .9324 and its differing pixels fall 10748 -> 4847. The block at (128, 160), on the fighter's pose, differed before and after: its mean read R +23.8 on the wave's base and reads R +25.0 now, against the block test's tolerance of 24. Every other block of the still is inside it."
+changes = [
+  ["states/minigame_baka_fighter_retail_select_right/image", 1.0, 0.999],
+]
+
+[[loosening]]
+file = "scripts/ci/retail-compare-baseline.json"
+reason = "A word the live walker task landed inside the display lag, admitted on an even run of values, now stands on the middle further from the endpoint (commit 'retail-compare: a landed word's even run stands on its far middle', bisected: .9866 on the commit before, .9830 on it). Seven retail stills rose and none fell. On this patched-disc state the camera moves the same way: its identical pixels rise .7168 -> .8834 while four more 8x8 blocks (19 against 15 of 1120) pass the block tolerance. Patched-disc state, outside the ratchet."
+changes = [
+  ["states/delilas_gi_spirit_distortion_v3/image", 0.987, 0.983],
+]
+
+[[loosening]]
+file = "scripts/ci/retail-compare-baseline.json"
+reason = "A replayed cast's idling target now stands on the heading its last turn left, where it stood on its seat's 0x800 (commit 'retail-compare: a replayed cast's idling target stands on the heading its last turn left', bisected in the lane that wrote it). Its retail twin gimard_summon_start rose .9730 -> .9883 in identical pixels and the two flute stills reached image 1.000; this patched-disc state reads image .955 -> .952 and identical pixels .7608 -> .7591 under the same seat. Patched-disc state, outside the ratchet."
+changes = [
+  ["states/shiny_refactor_gimard_precast/image", 0.955, 0.952],
+]
+
+[[loosening]]
+file = "scripts/ci/pixel-reasons-baseline.json"
+reason = "The Baka Fighter floor claim (baka-floor-gt4-spotlight, 5919 and 5909 pixels on the two select stills) is resolved: the duel floor stands on the emitter's own plane and those pixels are retail's now. The two stills' differing pixels fall 10253 -> 4343 and 10748 -> 4847 and the set's 51796 -> 39985. The claim left 4334 and 4839 unexplained when it was measured and the stills hold 4343 and 4847 today, so the set's unexplained count rises by the 17 pixels the fix trades while the reasoned count loses the 11828 that no longer differ."
+changes = [
+  ["floors/stills/minigame/unexplained", 39871, 39888],
+]
+
+[[loosening]]
+file = "scripts/ci/cutscene-baseline.json"
+reason = "korb3_p2_2's anchor state was saved on PCSX-Redux's interpreter core, which charges about 5-7 hblanks a frame more than the recompiler core its film is recorded on, so the cost model anchored on the state carries that bias as the scene's base (the entry above for this film's 457 -> 472). This wave's field cost changes (the frame length counted from the VSync return among them) move a few more of its frames over a rung retail's film does not cross; which term moved which frame is not traced. Anchored on the film's own opening frames (--film-anchor) the same binary reads last 6, widest 8, camera 294. The set moves 13/50/3822 -> 13/49/2209 (|last| / widest / camera vsyncs off)."
+changes = [
+  ["films/korb3_p2_2/camera", 472, 481],
+  ["films/korb3_p2_2/last", 7, 8],
+  ["films/korb3_p2_2/widest", 9, 10],
+]
+
+[[loosening]]
+file = "scripts/ci/cutscene-baseline.json"
+reason = "A field frame's length is now counted from the VSync return, which brings these two films' cameras nearer retail (uru_p2_32 820 -> 592 vsyncs off, uru_p2_34 955 -> 549). Each film holds one frame priced within a few hblanks of a rung under its anchor's bias, and that frame now falls on the other side, so the film's last op ends one vsync ahead of retail's where it ended level (uru_p2_34's widest lag 1 -> 2 on the same frame). What both keep is the scene's actor pass (ten bodies), the open lead on these films."
+changes = [
+  ["films/uru_p2_32/last", 0, -1],
+  ["films/uru_p2_34/last", 0, -1],
+  ["films/uru_p2_34/widest", 1, 2],
+]
+
+[[loosening]]
+file = "scripts/replays/full_game_baseline.toml"
+reason = "The talk controller ticking on game frames, the hop route that no longer walks to a door band past a scene's exit, and the pad controller's heading store landing on the game frame re-deal every seed. On the new deal seed 16 loses its first attempt at sol_tower_b2 -> usha_research: Gaza's second form (monster 166, korb3) wipes the party in round 6 with 4511 of 15000 HP left, and the reload wins it in 11 rounds. The reload replays part of the stretch's shortcut set (14/14/3/14 against the 12/12/3/12 every other seed and the default stream now fire, their rows tightened in the same commit). The seed still reaches 35/35; this is the hand's fight luck on a re-dealt run. The seed-9 entry above names the concnow -> conc2 hop as stalling two tiles short of its exit on every attempt: that was the hand's route, a door band past the scene's own exit, and with it fixed seeds 8 and 9 cross zora_castle -> conkram_past on their first attempt with no reload."
+changes = [
+  ["shortcuts/walked/seed_16/examine_face", 13, 14],
+  ["shortcuts/walked/seed_16/examine_far", 13, 14],
+  ["shortcuts/walked/seed_16/restore_xz", 13, 14],
+]
+
+[[loosening]]
+file = "scripts/ci/audio-pcm-baseline.json"
+reason = "An art commit's own work is priced beside its decode on the console clock, and a battle ring cue drains on its own pass's price. That put every ring cue of the player Steal on retail's vsync (player_steal_skeleton_pre cast .8367 -> .9857, cast_core .8967 -> .9314). Rage's string stands on a rung from both sides: ten of retail's frames from vsync 90 to 127 and four from 196 to 211 cost within six hblanks of 0x2D0, so the model's own error decides their step. Under the new terms the string's keys land nearer retail's on every strike, while the row's one whole-cast offset holds less of a string whose strikes now drift apart differently: cast .8493 -> .7964, with cast_core .9922 and the recording's own steps .9918 unchanged (docs/subsystems/audio/pcm-drive-late.md)."
+changes = [
+  ["states/evil_medallion_rage_battle/cast_corr", 0.8493, 0.7964],
+]
+
+[[loosening]]
+file = "scripts/ci/audio-pcm-baseline.json"
+reason = "These three rows already read so on the wave's base (main at d1980ae9f, re-measured there for this entry: .9904, .9919, .9990): each moved by less than the check's slack of .002 after the last bless of this file, so no gate failed and none was taken in. Guilty Cross is the capture gated on its module's arm word (arm_word_gate in audio-pcm.py): the recording opens the state's frame phase behind the pass that lands the word and the cast fits at +83 samples, which raised cast .9718 -> .9813 (blessed here) and reads the cue windows .9904. Ozma's cast and the melee hit spark's cast are not traced to a commit; the hit spark's voice is seated on the state's drive head while its held cues key a vsync later, so its one offset cannot hold both (docs/subsystems/audio/pcm-drive.md), and its cues alone read .9977."
+changes = [
+  ["states/battle_melee_hit_spark/cast_corr", 0.9996, 0.999],
+  ["states/cort_guilty_cross_mid_cast/cast_core_corr", 0.9921, 0.9904],
+  ["states/ozma_summon_mid_cast/cast_corr", 0.9927, 0.9919],
+]
+
+[[loosening]]
+file = "scripts/ci/cost-baseline.json"
+reason = "The effect pool's billboards link ahead of the bodies, so the play page uploads and draws them as a stream of their own (one scene mesh, linked in its own class) on the frames the pool is live: the retail battle bench averages 0.22 GL draws a frame more. The same wave took the page's retail town from 42.06 to 33.44 draws a frame and the battle's wasm bytes a frame from 71327 to 70907."
+changes = [
+  ["counts/browser/battle/retail/gl_draws_per_frame", 22.67, 22.89],
+]
+
+[[loosening]]
+file = "scripts/ci/cost-baseline.json"
+reason = "The bundles grew by about 62 KB gzip each (tool 7882834 -> 7944483, play 5718999 -> 5781971) for what the wave ships: the PAL build maps and disc-version code, so the pages load the French, German, Italian and Spanish discs (the largest part, about 72 KB raw by the lane's measure), the name-entry grid, and the engine world's new field and battle code."
+changes = [
+  ["counts/bundle/gzip_bytes", 7882834, 7944483],
+  ["counts/bundle/play_gzip_bytes", 5718999, 5781971],
+]

@@ -80,6 +80,15 @@ a store or a drift, one that grows names a rate.
 and CLUT rows is how a palette or texture reading is settled before a frame's colours are
 argued over: Iota's cycler rows match the kernel entry for entry.
 
+`LEGAIA_DIAG_CAST_WASH=1` writes `engine/wash.csv`, one row a tick: whether the module's
+colour wash drew, its block (`ctx[+0x27A..+0x286]`, the scroll `+0x32A` and its rate
+`+0x32C`), then the stage's stored ambient and the backdrop pair's cue weight. A
+`LEGAIA_RAM_AT` image reads the same bytes off `ctx`, `0x8007B7B0` and the records' `+0x78`,
+so a wash that scrolls or dims off retail's is a store to name, not a picture to read. The
+wash's screen row `0` against the page it samples says which side moves: Genocidal
+Cannon's starfield stood on retail's `v` base and left it only through the page's own
+scroller.
+
 The same pair settles how a recorded pixel was built.
 [`ot_layers.py`](../../../scripts/pcsx-redux/ot_layers.py) walks the ordering table the
 recording's frame handed the GPU, out of `ram_<vsync>.bin`, and prints every polygon

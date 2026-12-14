@@ -113,7 +113,7 @@ Both are code-only: the monster archive (`PROT 0867`) reads the same stats and
 rewards on all four discs. The JP original (`SCPS_100.59`) behaves like PAL on
 both counts, so both are NTSC-U additions rather than PAL removals. Anything that fingerprints a disc by its executable
 bytes (`scus-pokes`, the static-overlay map, the port-catalog denominators) is
-USA-only by construction; a PAL image needs its own bases.
+USA-only by construction; a PAL image needs its own bases. The engine reads the French, German, Italian and Spanish discs through per-build relocation maps instead - see [`pal-builds.md`](../reference/pal-builds.md#relocation-maps).
 
 ## Name-table alignment (SCES data segment)
 

@@ -3,8 +3,58 @@
 //! One subsystem's state, held as a unit on the composite [`World`].
 //! Fields keep their retail provenance notes.
 
+/// The rules that differ between the retail builds' programs, keyed by the
+/// disc the session runs ([`RegionRules::for_disc`]). The default is the NA
+/// executable's.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub struct RegionRules {
+    /// Which spoils routine pays a won battle.
+    pub spoils: legaia_engine_battle_vm::battle_formulas::SpoilsRule,
+    /// The battle loader installs a monster's six stats as its record
+    /// carries them. The NA loader `FUN_80054CB0` boosts four of them by the
+    /// fight's class; the PAL loaders copy each halfword straight into its
+    /// actor pair and go on to the spell list (Spanish
+    /// `0x80055F74..0x80056038`), and carry no read of the class byte
+    /// `ctx[+0x287]` at all.
+    pub raw_enemy_stats: bool,
+}
+
+impl RegionRules {
+    /// The French, German, Italian and Spanish executables' rules.
+    pub const PAL: Self = Self {
+        spoils: legaia_engine_battle_vm::battle_formulas::SpoilsRule::Pal,
+        raw_enemy_stats: true,
+    };
+
+    /// The rules of the disc a session opened: [`Self::PAL`] on a 50 Hz
+    /// build, the NA rules otherwise (and for a source that names no build).
+    pub fn for_disc(version: Option<legaia_prot::DiscVersion>) -> Self {
+        match version {
+            Some(v) if v.is_pal() => Self::PAL,
+            _ => Self::default(),
+        }
+    }
+
+    /// The six stats the loader installs for `def` in a fight of this class.
+    // PORT: FUN_80054CB0 (PAL sibling: the unboosted record copy)
+    pub fn installed_stats(
+        &self,
+        def: &legaia_engine_battle::monster_catalog::MonsterDef,
+        scripted: bool,
+    ) -> [u16; 6] {
+        if self.raw_enemy_stats && def.raw_stats != [0u16; 6] {
+            def.raw_stats
+        } else {
+            def.installed_stats(scripted)
+        }
+    }
+}
+
 /// Engine behaviour toggles: the live gameplay loop, VM-driven dialogue, damage finish, monster targeting, select-attack option, flashing reduction and the entry pulse gate.
 pub struct WorldToggles {
+    /// The build-specific rules ([`RegionRules`]): the NA executable's by
+    /// default, the PAL ones when the session opened a PAL disc.
+    pub region_rules: RegionRules,
     /// Scene-entry VDF pulse **enhancement** gate
     /// ([`crate::world::World::install_entry_vdf_pulse`]). On by default; clearing it
     /// keeps every never-retail-armed morph pack (jou's flesh ground)
@@ -310,6 +360,27 @@ pub struct WorldToggles {
     /// model, so [`Self::pin_retail`] leaves it alone; the native session
     /// raises it from `LEGAIA_BATTLE_GROUNDED_FRAME_COST=1`.
     pub battle_grounded_frame_cost: bool,
+    /// On by default, read by the grounded table alone: a turn pick's
+    /// side-band slot read is priced sector by sector in the frames its
+    /// sectors land in, and on the pass that issues it
+    /// (`grounded_cost::SideBandSlot`), in place of one mean over the
+    /// stage. PCSX-Redux's drive only; a drive that seeks keeps the mean.
+    /// The native session lowers it from
+    /// `LEGAIA_BATTLE_SIDEBAND_SECTOR_COST=0`.
+    pub battle_sideband_sector_cost: bool,
+    /// On by default, read by the grounded table alone: each vertical blank
+    /// a battle frame's time spans is charged the score calc of that blank,
+    /// the notes it keys and the events it decodes
+    /// (`World::note_score_blank_cycles`, `grounded_cost::with_scored_interrupts`),
+    /// in place of the handler's mean. PCSX-Redux's timing only. The native
+    /// session lowers it from `LEGAIA_BATTLE_SCORE_BLANK_COST=0`.
+    pub battle_score_blank_cost: bool,
+    /// On by default, read by the grounded table alone: the pass on which
+    /// the battle seek-ahead selector sends its seek pays the three
+    /// commands' waits (`grounded_cost::SELECTOR_SEEK_CYCLES`). PCSX-Redux's
+    /// timing only. The native session lowers it from
+    /// `LEGAIA_BATTLE_SELECTOR_SEEK_COST=0`.
+    pub battle_selector_seek_cost: bool,
     /// On by default: the battle census decides each primitive by the
     /// dispatcher leaves' own rules on the GTE's integer corners (the winding
     /// test with its zero kept, the near floor on `OTZ`, the off-screen test
@@ -736,6 +807,13 @@ pub struct WorldToggles {
     /// ([`super::field_frame_cost::CLUT_CROSS_FADE_CALL_CYCLES`]). The native
     /// session takes `LEGAIA_FIELD_COST_CLUT_FADES=0` / `=1` over the default.
     pub field_cost_clut_fades: bool,
+    /// Under [`Self::field_cost_clut_fades`], price a cross-fade's first
+    /// frame at the stepper's set-up arm
+    /// ([`super::field_frame_cost::CLUT_CROSS_FADE_ARM_CYCLES`]): the two
+    /// `StoreImage` reads and the delta build it runs once. On by default;
+    /// the native session takes `LEGAIA_FIELD_COST_CLUT_FADE_ARM=0` / `=1`
+    /// over the default.
+    pub field_cost_clut_fade_arm: bool,
     /// The dialog pager's calls run on the game frames
     /// ([`crate::world::narration::pager_call_on_game_frame`]). On by
     /// default: over the cutscene films the summed last-op lag falls `155`
@@ -812,6 +890,50 @@ pub struct WorldToggles {
     /// alone; the native session takes `LEGAIA_FIELD_COST_SPRITE_VM=0` /
     /// `=1` over the default.
     pub field_cost_sprite_vm: bool,
+    /// Under [`Self::derived_frame_cost`], price a default-arm part's tick
+    /// (draw kind `4`, `+0x9E & 0x6000` clear) as [`Self::field_cost_sprite_vm`]
+    /// prices a sprite-arm part's: the waiting tick plus a price a pass of
+    /// the move-VM dispatch loop, since both run the one part tick
+    /// `FUN_80021DF4`. On by default; a timing model, so
+    /// [`Self::pin_retail`] leaves it alone; the native session takes
+    /// `LEGAIA_FIELD_COST_DEFAULT_ARM_VM=0` / `=1` over the default.
+    pub field_cost_default_arm_vm: bool,
+    /// Under [`Self::derived_frame_cost`], price a default-arm column part
+    /// by the static arm's paths: the scaled matrix set-up, the
+    /// camera-relative node's matrix and the on-screen probe's exit
+    /// (`field_frame_units::STATIC_ARM_SCALED_CYCLES` and its siblings). On
+    /// by default; a timing model, so [`Self::pin_retail`] leaves it alone;
+    /// the native session takes `LEGAIA_FIELD_COST_STATIC_ARM_PATHS=0` /
+    /// `=1` over the default.
+    pub field_cost_static_arm_paths: bool,
+    /// Under [`Self::derived_frame_cost`], price a plain part's tick by its
+    /// wait and its move-VM passes, and charge an op-`0x25` child's seat and
+    /// first run to the frame whose tick spawns it, rather than one mean
+    /// over both. On by default; a timing model, so [`Self::pin_retail`]
+    /// leaves it alone; the native session takes
+    /// `LEGAIA_FIELD_COST_PLAIN_PART_VM=0` / `=1` over the default.
+    pub field_cost_plain_part_vm: bool,
+    /// Under the score's note term, charge the flush `FUN_80065BAC` a voice
+    /// a keyed tone (a layered note's extra tones with its note-ons) rather
+    /// than a voice a note-on: `koin1b` `P2[5]`'s section start keys nine
+    /// tones from eight notes and the next vblank's flush writes ten voices
+    /// at `995` cycles. The native session takes
+    /// `LEGAIA_FIELD_COST_SCORE_FLUSH_VOICES=0` / `=1` over the default.
+    pub field_cost_score_flush_voices: bool,
+    /// Under [`Self::derived_frame_cost`], price the frame driver's work
+    /// outside the passes at the figure the film states measure (`5.5`
+    /// hblanks) rather than the ten-state fit's `4`. Off by default: it lands
+    /// `garmel`'s pre-Songi box on retail's press (field-sound cues `8` to
+    /// `0`) and moves three cutscene films off retail's steps. The native session
+    /// takes `LEGAIA_FIELD_COST_OTHER_MEASURED=0` / `=1` over the default.
+    pub field_cost_other_measured: bool,
+    /// Under [`Self::field_cost_vsync_return`], count a field frame's length
+    /// from the `VSync` return too: a frame whose price plus the return's
+    /// offset reaches the vblank that ends its step runs a vsync longer.
+    /// On by default; a timing model, so [`Self::pin_retail`] leaves it
+    /// alone; the native session takes `LEGAIA_FIELD_COST_WALL_FROM_RETURN=0`
+    /// / `=1` over the default.
+    pub field_cost_wall_from_return: bool,
     /// Price a kingdom overworld's frames (`map01..map03`) under the field
     /// model's law, off the overworld's own cost table: PROT 0901's sweep
     /// and ground emitter, the actor passes and the fog walk. On by default;
@@ -1274,6 +1396,7 @@ pub fn scale_gold_permille(gold: u16, permille: u16) -> u16 {
 impl WorldToggles {
     pub fn new() -> Self {
         Self {
+            region_rules: RegionRules::default(),
             entry_pulse_enabled: true,
             reduce_flashing: true,
             draw_dither: true,
@@ -1309,6 +1432,9 @@ impl WorldToggles {
             derived_frame_cost: true,
             battle_derived_frame_cost: false,
             battle_grounded_frame_cost: false,
+            battle_sideband_sector_cost: true,
+            battle_score_blank_cost: true,
+            battle_selector_seek_cost: true,
             battle_census_retail_culls: true,
             battle_floor_walk_whole: true,
             battle_leaf_party: true,
@@ -1355,6 +1481,7 @@ impl WorldToggles {
             field_cost_ripple: true,
             field_cost_bgm_reattach: true,
             field_cost_clut_fades: true,
+            field_cost_clut_fade_arm: true,
             pager_frame_phase: true,
             field_cost_irq_count: true,
             field_cost_vsync_return: true,
@@ -1363,6 +1490,12 @@ impl WorldToggles {
             field_cost_score_fade: true,
             field_cost_sprite_near: true,
             field_cost_sprite_vm: true,
+            field_cost_default_arm_vm: false,
+            field_cost_static_arm_paths: true,
+            field_cost_plain_part_vm: false,
+            field_cost_score_flush_voices: true,
+            field_cost_other_measured: false,
+            field_cost_wall_from_return: true,
             world_map_frame_cost: true,
             fishing_frame_cost: true,
             battle_poly_window_count: false,

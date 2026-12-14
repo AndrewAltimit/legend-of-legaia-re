@@ -184,6 +184,67 @@ which walks the quad's outline whole, so `FLAT=1` probes that one: on a quad who
 corners do not lie on one UV plane the two give different texels, and a flat packet's
 texels are only read on the flat walk.
 
+### Packets a rebuild has not reached
+
+The capture of a battle state is the buffer whose table the CPU is already
+rebuilding, so `ot-soft` cannot draw it. Its packets are not all gone, though:
+each buffer allocates from its own pool, front to back, and a rebuild caught
+part of the way through has overwritten only the front. A scan of main RAM for
+a packet's shape (the command byte, the CLUT and page words of the family in
+question) that leaves out every address either record's chain links finds the
+displayed frame's own packets behind the write cursor, with their corners and
+colours. `cort_evolved_card_first_menu` holds its crystal columns that way, and
+they placed the still's one-step residue on the columns' cue level, not on a
+raster rule ([the arrival's columns](retail-compare/battle-phase.md)).
+
+### A film frame's table
+
+A film carries no RAM, but its recording can: `LEGAIA_RAM_AT=<vsyncs past the
+cast begin>` on `cast-sequence.py --retail-only` writes main RAM and the whole
+emulator state at those vsyncs (`sstate_vram.py` pulls the VRAM), and
+`--retail-parts` a row per live part per vsync. The record `ot-soft` draws to
+the pixel is the frame the film shows next. Two helpers beside it read the
+result against the engine's side of the same frame:
+
+```bash
+# which retail packet last drew each differing pixel
+scripts/pcsx-redux/ot-soft/ot-owner-diff.py out/r1 engine/e_00834.png
+# retail's packets against the engine's census of that tick
+scripts/pcsx-redux/ot-soft/ot-census-diff.py out/r1.pk prims/00834.txt
+```
+
+The census is `LEGAIA_DIAG_BATTLE_PRIMS=<dir>/{tick}.txt` on the film's engine
+half (`cast-sequence.py --engine-env`); `film-strict.py` deletes a film's frames
+once it has scored them, so the frames come from the driver run by hand
+(`--retail-steps --rand-force --engine-only`). The engine tick is the one whose
+frame differs least from the drawn record. Packets that pair on their corners
+and differ in colour are an input the port fed the rasteriser, whatever rule
+then drew them: the `0x95` film's fire bowl, one pass up its cue ramp, and the
+`0x9A` film's starfield, on another alpha, both read as a one-step error under
+a blended layer before their packets were compared.
+
+### A field state's link order
+
+A field state's displayed table is often one of its two records, so the same tools read
+it. The census is written on field, overworld and minigame frames under
+`LEGAIA_DIAG_PRIMS_ANY_MODE=1`, with each field layer's draw watermark (terrain,
+placements, NPCs) at its head and each corner's clip `w` in its rows: a field frame's
+`SZ` is six of them, and a primitive's table entry its corners' mean over `32`.
+
+```bash
+LEGAIA_RC_ENV_OVERRIDE="LEGAIA_DIAG_BATTLE_PRIMS=$PWD/prims.txt;LEGAIA_DIAG_PRIMS_ANY_MODE=1" \
+    scripts/ci/retail-compare.py --images --fresh --filter =LABEL --out RUN
+scripts/pcsx-redux/ot-soft/ot-link-order.py ram.bin 1 out/r1.pk prims.txt
+```
+
+[`ot-link-order.py`](../../scripts/pcsx-redux/ot-soft/ot-link-order.py) lists the engine's
+draws in the order retail linked them. A packet's address in the frame's arena is its
+place in that order, whatever entry it lands on, and of two packets on one entry the
+earlier-linked paints over the other. That is how the field's class order was read
+([the field links in the same class order](../subsystems/renderer-port/link-order.md#the-field-links-in-the-same-class-order)):
+a differing row along the seam of two primitives that share an entry is a link order,
+not a vertex.
+
 ## When a claim goes stale
 
 Each check compares a claim's digest with the fresh frame:

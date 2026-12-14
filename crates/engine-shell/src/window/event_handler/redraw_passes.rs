@@ -4,6 +4,7 @@
 //! redraw handler and returns the owned GPU resources / matrices it produced.
 
 use super::super::*;
+use legaia_engine_world_views::effect_draws::{EyeKind, eye_placed};
 
 /// Decoded cutscene camera inputs to the retail PSX GTE model:
 /// `(focus, pitch_radians, yaw_radians, roll_radians, h, tr_eye)`. See
@@ -308,7 +309,7 @@ impl PlayWindowApp {
         actor: &legaia_engine_core::world::Actor,
         tmd_idx: usize,
         input: &legaia_render_kernels::shatter::ShatterInput,
-    ) -> Option<UploadedVramMesh> {
+    ) -> Option<(UploadedVramMesh, bool)> {
         let (tmd, raw) = self.scene_tmd_data.get(tmd_idx)?;
         let masked = legaia_engine_world_views::battle_draws::battle_drawn_objects(
             &self.session.host.world,
@@ -339,17 +340,54 @@ impl PlayWindowApp {
         let rotate = actor.battle_animation.is_some()
             || self.session.host.world.player_actor_slot == Some(ai as u8);
         let view = self.body_shatter_view(ai);
-        let mut vmesh = legaia_render_kernels::shatter::shatter_vram_mesh(
-            &local,
-            &object_ids,
-            input,
-            bones,
-            rotate,
-            // A sweep row measures each object in its pose: Freed's
-            // re-forming body (PROT 0912 arm 7's row 1) comes together from
-            // the floor up.
-            |o| legaia_render_kernels::shatter::bone_sweep_frame(bones, o, rotate, &view),
-        );
+        // Under PSX mode the shards stand where the GTE puts them, as a whole
+        // body's corners do (`ActorGtePlace::battle`): `FUN_80029DD8` hands
+        // each moved vertex to `RTPT` under the object's own matrix, and the
+        // sweep measures the centroid through that matrix too. An `f32` pose
+        // over the local shard stands most corners of Freed's assembly
+        // (PROT 0912 arms 8 and 9) a pixel off retail's packets.
+        let gte = self.battle_actor_place(r).and_then(|place| {
+            let (pos, angles, scale) =
+                legaia_engine_world_views::battle_draws::battle_body_gte_inputs(w, ai)?;
+            let gte_bones = place.bones_at(pos, angles, scale, bones);
+            object_ids
+                .iter()
+                .all(|&o| (o as usize) < gte_bones.len())
+                .then(|| (place, gte_bones, place.eye_translation(pos)))
+        });
+        let mut vmesh = match &gte {
+            Some((place, gte_bones, node_t)) => {
+                legaia_render_kernels::shatter::shatter_vram_mesh_placed(
+                    &local,
+                    &object_ids,
+                    input,
+                    |o| {
+                        legaia_render_kernels::shatter::gte_sweep_frame(
+                            &gte_bones[o as usize],
+                            *node_t,
+                        )
+                    },
+                    |o, v, off| {
+                        place.world_of_eye(legaia_render_kernels::shatter::shard_eye_point(
+                            &gte_bones[o as usize],
+                            v,
+                            off,
+                        ))
+                    },
+                )
+            }
+            None => legaia_render_kernels::shatter::shatter_vram_mesh(
+                &local,
+                &object_ids,
+                input,
+                bones,
+                rotate,
+                // A sweep row measures each object in its pose: Freed's
+                // re-forming body (PROT 0912 arm 7's row 1) comes together
+                // from the floor up.
+                |o| legaia_render_kernels::shatter::bone_sweep_frame(bones, o, rotate, &view),
+            ),
+        };
         if let Some(slot) = actor.battle_tex_slot {
             for ct in &mut vmesh.cba_tsb {
                 ct[0] = legaia_actor_formats::monster_archive::relocate_cba(ct[0], slot);
@@ -372,6 +410,7 @@ impl PlayWindowApp {
         )
         .map_err(|e| log::warn!("shattered mesh upload: {e:#}"))
         .ok()
+        .map(|m| (m, gte.is_some()))
     }
 
     /// Each battle body's **untextured half** this frame, by actor slot: its
@@ -586,8 +625,12 @@ impl PlayWindowApp {
             // shatter renderer (`FUN_80029888`): its triangles come apart,
             // so the mesh is rebuilt de-indexed this frame, posed or not.
             if let Some(input) = self.body_draw_plan(ai).and_then(|p| p.shatter) {
-                if let Some(m) = self.shattered_battle_mesh(r, ai, actor, tmd_idx, &input) {
+                if let Some((m, exact)) = self.shattered_battle_mesh(r, ai, actor, tmd_idx, &input)
+                {
                     posed_overrides[ai] = Some(m);
+                    if exact {
+                        mark_exact(&mut posed_exact, ai, self.session.host.world.actors.len());
+                    }
                 }
                 continue;
             }
@@ -1005,11 +1048,11 @@ impl PlayWindowApp {
                 view_scale,
                 place.as_ref(),
             );
-            // The eye-space probe (`battle_eye_projection`): the quads'
-            // eye-space corners under the camera's projection alone.
+            // The quads' eye-space corners under the camera's projection
+            // alone (`battle_eye_projection`).
             let eye_mvp = self
                 .battle_eye_projection(place.as_ref(), cam)
-                .filter(|_| fx_eye_wants("billboard"))
+                .filter(|_| eye_placed(EyeKind::Billboard))
                 .filter(|_| sprites.iter().all(|b| b.eye.is_some()));
             if sprites.is_empty() {
                 (None, None, cam)
@@ -1043,23 +1086,20 @@ impl PlayWindowApp {
         }
     }
 
-    /// The probe `LEGAIA_DIAG_FX_EYE=1`: the clip matrix a PSX-mode battle
-    /// frame's GTE-placed effect corners draw under when they are handed to
-    /// the stage as the eye points `ActorGtePlace` computes, `cam`'s
-    /// projection alone (`ActorGtePlace::eye_projection`), in place of world
-    /// points read back through the camera's float rows. Off by default: the
-    /// float read loses to it on Death Game's face cards and beats it on
-    /// nearly every other battle effect (docs/subsystems/renderer-port/posed-bodies.md,
-    /// "What else a battle places"). `None` off the battle, outside PSX mode
-    /// and without the probe.
+    /// The clip matrix a PSX-mode battle frame's GTE-placed effect corners
+    /// draw under: `cam`'s projection alone
+    /// (`ActorGtePlace::eye_projection`), over the eye points `ActorGtePlace`
+    /// computes, so the vertex stage receives the whole `MAC1..3` retail's
+    /// `RTPS` holds and only divides. Which kinds take it is
+    /// `effect_draws::eye_placed`. `None` off the battle, outside PSX mode
+    /// and under a camera that is not the placement's own (the debug orbit),
+    /// where the corners keep the camera's read.
     fn battle_eye_projection(
         &self,
         place: Option<&legaia_render_kernels::gte::ActorGtePlace>,
         cam: Mat4,
     ) -> Option<Mat4> {
-        if self.session.host.world.mode != SceneMode::Battle
-            || std::env::var_os("LEGAIA_DIAG_FX_EYE").is_none()
-        {
+        if self.session.host.world.mode != SceneMode::Battle {
             return None;
         }
         place?
@@ -1166,8 +1206,8 @@ impl PlayWindowApp {
         }
         let world = &self.session.host.world;
         let place = self.battle_gte_place(r);
-        // The eye-space probe (`battle_eye_projection`): GTE-placed parts and
-        // nodes in eye space under the camera's projection alone.
+        // GTE-placed parts and nodes in eye space under the camera's
+        // projection alone (`battle_eye_projection`).
         let eye_cam = self
             .battle_eye_projection(place.as_ref(), fx_cam)
             .map(|_| fx_cam.to_cols_array());
@@ -1226,19 +1266,16 @@ impl PlayWindowApp {
                     p,
                     Some(&fx_cam.to_cols_array()),
                 )?;
-                let want = if p.draw.flags_52 & 0x780 != 0 {
-                    "partsrel"
-                } else {
-                    "parts"
-                };
-                let mvp = match (p.gte, eye_cam.filter(|_| fx_eye_wants(want))) {
+                let mvp = match (p.gte.as_ref(), eye_cam.filter(|_| eye_placed(p.eye_kind()))) {
                     (Some(g), Some(cam)) => g.apply_eye(&mut vmesh.positions, &cam),
                     _ => None,
                 };
                 let mvp = mvp.map(|m| Mat4::from_cols_array(&m)).unwrap_or_else(|| {
                     fx_cam
                         * Mat4::from_cols_array(
-                            &p.gte.map_or(p.model, |g| g.apply(&mut vmesh.positions)),
+                            &p.gte
+                                .as_ref()
+                                .map_or(p.model, |g| g.apply(&mut vmesh.positions)),
                         )
                 });
                 Some((upload(&vmesh, "summon/move-FX part")?, mvp, p.far_corner))
@@ -1281,19 +1318,31 @@ impl PlayWindowApp {
             // A GTE-placed node's corners: only its positions move, so they
             // go into the frame's one buffer and the rest of the mesh is
             // uploaded as it stands.
-            if let Some(g) = n.gte {
+            if let Some(g) = &n.gte {
                 gte_positions.clear();
                 gte_positions.extend_from_slice(&mesh.positions);
-                use legaia_engine_effects::effect_ribbon::Kind4Builder as B;
-                let want = match n.builder {
-                    None => "shadows",
-                    Some(B::Sprite) if n.tessellated => "k4spritesplit",
-                    Some(B::Sprite) => "k4sprite",
-                    Some(B::Ribbon) => "k4ribbon",
-                    Some(B::Ring) => "k4ring",
-                };
+                if std::env::var_os("LEGAIA_DIAG_FX_READBACK").is_some() {
+                    let (n_c, off, moved, sum) =
+                        g.diag_readback(&mesh.positions, &fx_cam.to_cols_array());
+                    let (rt, tr) = g.diag_camera();
+                    let (srt, stt) = legaia_render_kernels::gte::stage_rows(
+                        &(fx_cam
+                            * Mat4::from_cols_array(
+                                &legaia_render_kernels::gte::ActorGtePlace::battle(
+                                    &self.session.host.world.battle_draw_pose(),
+                                )
+                                .placed_model(),
+                            )),
+                        256.0,
+                        1.0,
+                    );
+                    eprintln!(
+                        "[fx-readback] tick={} {what} builder={:?} corners={n_c} off={off} moved={moved} sum={sum:?} rt={rt:?} tr={tr:?} stage_rt={srt:?} stage_tr={stt:?}",
+                        self.tick_no, n.builder
+                    );
+                }
                 mvp = match eye_cam
-                    .filter(|_| fx_eye_wants(want) || (!shadow && fx_eye_wants("kind4")))
+                    .filter(|_| eye_placed(n.eye_kind()))
                     .and_then(|cam| g.apply_eye(&mut gte_positions, &cam))
                 {
                     Some(p) => Mat4::from_cols_array(&p),
@@ -1422,17 +1471,38 @@ impl PlayWindowApp {
             }
             self.session.seat_field_fog(&fog, centre);
         }
+        let link_entries = self.field_frame_links_entries();
         let view = self.host_view();
         let mut prims = view.fog_prims_spanning(
             self.frame_cutscene_view,
             self.dynamic_lighting,
             legaia_engine_camera::widescreen::stage_extra(self.view_widen()),
+            link_entries,
         );
         prims.extend(view.beam_prims_spanning(
             self.dynamic_lighting,
             legaia_engine_camera::widescreen::stage_extra(self.view_widen()),
         ));
         prims
+    }
+
+    /// Whether this field frame draws each ordering-table entry in link
+    /// order: `set_field_prim_order`'s gate under the renderer's PSX-mode
+    /// one, on a mode that links by entry (`camera_frame::prim_link_entries`).
+    pub(super) fn field_frame_links_entries(&self) -> bool {
+        let draw_mode = self.session.frame_draw_mode();
+        let psx = self.win.renderer.as_ref().is_some_and(|r| r.psx_mode());
+        draw_mode == legaia_engine_mode::mode::SceneMode::Field
+            && psx
+            && legaia_engine_field::camera_frame::prim_link_entries(draw_mode)
+            && std::env::var_os("LEGAIA_DIAG_NO_LINK_ENTRIES").is_none()
+            && legaia_engine_world_views::field_view_window::field_prim_link_order_under(
+                &self.session.host.world,
+                draw_mode,
+                &self.session.camera,
+                self.field_debug_camera,
+                psx,
+            )
     }
 
     /// This frame's actor drop shadows (retail's `FUN_8001C394` blob), the
@@ -1716,12 +1786,4 @@ fn append_kind4_tris(out: &mut String, what: &str, mvp: &Mat4, mesh: &legaia_tmd
         }
         out.push('\n');
     }
-}
-
-/// `LEGAIA_DIAG_FX_EYE`'s filter: `1` hands every GTE-placed kind to the
-/// eye-space probe, a comma list only the kinds it names (`billboard`,
-/// `parts`, `partsrel` for camera-relative parts, `kind4`, `shadows`).
-fn fx_eye_wants(kind: &str) -> bool {
-    std::env::var("LEGAIA_DIAG_FX_EYE")
-        .is_ok_and(|v| v.trim() == "1" || v.split(',').any(|k| k.trim() == kind))
 }

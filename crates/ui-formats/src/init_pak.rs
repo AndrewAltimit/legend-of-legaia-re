@@ -15,14 +15,15 @@
 //!   "h:\mpack\monster.snd"
 //! [pointer / function-table region - references into 0x801CExxx, varies]
 //! ...
-//! [four PSX TIM blobs at fixed file offsets]
+//! [four contiguous PSX TIM blobs; NA offsets shown]
 //!   0x021C4: PROKION logo  - 8bpp 88x256, CLUT 256 colours at fb=(0,480),  pixels at fb=(768,0)
 //!   0x0D3E4: Contrail logo - 8bpp 92x256, CLUT 256 colours at fb=(0,480),  pixels at fb=(0,  0)
 //!   0x18E04: SCEA logo     - 4bpp 64x128, CLUT  16 colours at fb=(0,497),  pixels at fb=(640,0)
 //!   0x1CE44: WARNING logo  - 4bpp 64x256, CLUT  16 colours at fb=(0,492),  pixels at fb=(704,0)
 //! ```
 //!
-//! The TIM byte offsets are stable across the known build (NA retail).
+//! The first TIM's offset is the same on the NA and PAL builds, and each
+//! later one follows the TIM before it (the PAL third logo is longer).
 //! Each TIM is uncompressed and matches the RAM-extracted publisher-logo
 //! frames byte-for-byte modulo the runtime RECT fixup. See
 //! [`docs/formats/prot.md`](../../../../docs/formats/prot.md) and
@@ -70,6 +71,11 @@ pub struct InitPak<'a> {
     /// The four publisher-logo TIMs in the canonical display order:
     /// `[PROKION, Contrail, SCEA, WARNING]`.
     pub logos: [PublisherLogoTim<'a>; PUBLISHER_LOGO_COUNT],
+    /// The six 20-byte sprite descriptors that follow the fourth TIM
+    /// (`0x801F369C` on the NA build): `[u32 scale][u16 tpage][u16 clut]
+    /// [u8 u][u8 v][u8 w][u8 h][8 colour bytes]`. `None` when the bytes
+    /// there are not six records at scale `0x1000`.
+    pub descriptors: Option<[[u8; 20]; 6]>,
 }
 
 /// Parse the boot `init.pak` (PROT 0895) bytes.
@@ -78,32 +84,38 @@ pub struct InitPak<'a> {
 /// magic, missing TIMs at expected offsets, or the TIM headers don't
 /// validate).
 pub fn parse(bytes: &[u8]) -> Result<InitPak<'_>> {
-    // The TIMs live at fixed byte offsets in the NA retail build. We
-    // validate each header before treating the file as init.pak.
-    const TIM_OFFSETS: [usize; PUBLISHER_LOGO_COUNT] = [0x021C4, 0x0D3E4, 0x18E04, 0x1CE44];
-
-    // The format is its four logo TIMs at four fixed offsets, each validated
-    // below (magic, mode, CLUT flag, and every field bounds-checked against
-    // this buffer) - so the only length the parser needs is enough to reach
-    // the last one. There used to be a `>= 0x30000` floor here, which was the
-    // entry's size under the old over-read reading of the PROT TOC; PROT 0895
-    // is 75 sectors (0x25800), and the floor rejected the real file.
-    let reach = TIM_OFFSETS[PUBLISHER_LOGO_COUNT - 1] + 0x14;
-    if bytes.len() < reach {
-        anyhow::bail!(
-            "init.pak too small ({} bytes), the last logo TIM header ends at 0x{reach:x}",
-            bytes.len()
-        );
-    }
+    // The four TIMs are contiguous from one fixed offset: each starts where
+    // the one before it ends. On the NA build that puts them at 0x021C4,
+    // 0x0D3E4, 0x18E04 and 0x1CE44; the PAL builds' third logo carries a
+    // 256-entry CLUT row, so their fourth starts 0x1E0 later. Each header is
+    // validated below (magic, mode, CLUT flag, and every field bounds-checked
+    // against this buffer) before the file is treated as init.pak.
+    const FIRST_TIM: usize = 0x021C4;
 
     let mut logos = Vec::with_capacity(PUBLISHER_LOGO_COUNT);
-    for (idx, &off) in TIM_OFFSETS.iter().enumerate() {
+    let mut off = FIRST_TIM;
+    for idx in 0..PUBLISHER_LOGO_COUNT {
         let logo = parse_tim_at(bytes, off)
             .with_context(|| format!("init.pak TIM #{} at offset 0x{:x}", idx, off))?;
+        off += logo.byte_len;
         logos.push(logo);
     }
 
+    // The descriptor table sits right behind the fourth TIM on every build.
+    let descriptors = (|| {
+        let mut out = [[0u8; 20]; 6];
+        for (i, rec) in out.iter_mut().enumerate() {
+            let at = off + i * 20;
+            rec.copy_from_slice(bytes.get(at..at + 20)?);
+            if rec[..4] != [0x00, 0x10, 0x00, 0x00] {
+                return None;
+            }
+        }
+        Some(out)
+    })();
+
     Ok(InitPak {
+        descriptors,
         logos: [
             logos.remove(0),
             logos.remove(0),

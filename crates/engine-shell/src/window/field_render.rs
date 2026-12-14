@@ -91,13 +91,25 @@ pub(in crate::window) struct FieldDrawLifts {
 impl FieldDrawLifts {
     /// Draw `di`'s `(model, camera)`: the lift out of the model and into the
     /// camera's depth. As baked for a draw with no lift.
+    ///
+    /// `linked` is a frame drawn by ordering-table entry
+    /// (`Renderer::link_entries_active`): retail's link order settles two
+    /// coplanar draws there, as it does on the console, so the lift comes out
+    /// of the model and nothing goes into the depth. Pulled nearer, a decal
+    /// one entry behind a ground cell came out in front of it
+    /// (`vozz_tree_revival_return`: the tree's ray quad on entry `356`, the
+    /// cell under it on `355`).
     pub(in crate::window) fn depth_draw(
         lifts: &[[f32; 3]],
         di: usize,
         model: Mat4,
         cam: Mat4,
+        linked: bool,
     ) -> (Mat4, Mat4) {
         match lifts.get(di) {
+            Some(&lift) if lift != [0.0; 3] && linked => {
+                (Mat4::from_translation(-glam::Vec3::from(lift)) * model, cam)
+            }
             Some(&lift) if lift != [0.0; 3] => {
                 let model = Mat4::from_translation(-glam::Vec3::from(lift)) * model;
                 // The pull is the lift's length at the depth of the draw's

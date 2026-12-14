@@ -53,6 +53,8 @@ legaia-engine-effects.workspace = true
 legaia-font.workspace = true
 legaia-game-tables.workspace = true
 psx-iso.workspace = true
+# Names the build of a refused disc (`disc_problem`).
+legaia-prot.workspace = true
 legaia-app-theme.workspace = true
 psx-mdec.workspace = true
 legaia-minigame-formats.workspace = true
@@ -101,8 +103,6 @@ legaia-randomizer.workspace = true
 legaia-engine-session = { workspace = true, features = ["party-override"] }
 # The cast speed controls' page test walks the table of covered casts.
 legaia-engine-cast.workspace = true
-# Named only by the disc-gated tests that read PROT.DAT directly.
-legaia-prot.workspace = true
 # The disc-gated battle ladders load cast overlays in their loaded form.
 legaia-overlay-images.workspace = true
 toml.workspace = true

@@ -1,0 +1,258 @@
+# PAL builds
+
+The French, German, Italian and Spanish discs of *Legend of Legaia* against the USA disc the project is written for: what is on them, where they differ, and how far each tool and the engine gets with one. Every figure here is measured from the retail images; the European-English disc is listed but unmeasured.
+
+The short version: the four discs carry the USA archive with the text swapped and the USA program re-linked. Extraction and viewing work as they do on the USA disc. The desktop engine starts on them through a relocation map and shows the disc's own language; that path is experimental.
+
+| If you want | Go to |
+|---|---|
+| Which disc is which, and what works on it | [At a glance](#at-a-glance), [What works](#what-works) |
+| How the disc differs from the USA one | [Disc layout](#disc-layout), [Where the archive differs](#where-the-archive-differs) |
+| How the program differs | [The executables](#the-executables), [Overlay load addresses](#overlay-load-addresses) |
+| What a PAL disc draws differently | [Text and title](#text-and-title) |
+| How the engine reads a PAL disc | [Relocation maps](#relocation-maps) |
+| What is still missing | [What remains](#what-remains) |
+
+The text encoding, the accent cells and the route that lifts an official translation onto a USA disc are on [`pal-localizations.md`](../tooling/pal-localizations.md); the font page and the PAL text renderer are on [`dialog-font.md`](../formats/dialog-font.md#the-pal-page).
+
+## At a glance
+
+| Build | Executable | Language | `legaia_prot::DiscVersion` | Support |
+|---|---|---|---|---|
+| USA | `SCUS_942.54` | English | `Usa` | Full |
+| France | `SCES_019.44` | French | `France` | Extract and view; engine experimental |
+| Germany | `SCES_019.45` | German | `Germany` | Extract and view; engine experimental |
+| Italy | `SCES_019.46` | Italian | `Italy` | Extract and view; engine experimental |
+| Spain | `SCES_019.47` | Spanish | `Spain` | Extract and view; engine experimental |
+| Europe | `SCES_017.52` | English | `EuropeEnglish` | Recognised; no map measured |
+| Japan | `SCPS_100.59`, `SCPS_912.46` | Japanese | `Japan` | Recognised; another text codec |
+
+`DiscVersion` is read from the `BOOT=` line of `SYSTEM.CNF` wherever a disc is opened, and `DiscVersion::support` is the one answer every host gives. The executable's own header is no guide: all four PAL programs carry the *North America* region string ([`pal-localizations.md`](../tooling/pal-localizations.md#mastering-metadata-quirks)).
+
+## What works
+
+| Stage | France | Germany | Italy | Spain |
+|---|---|---|---|---|
+| Recognised by name (`legaia-extract`, launcher, play page, patcher) | yes | yes | yes | yes |
+| `legaia-extract`, all eight steps | yes | yes | yes | yes |
+| Scene assets load (`legaia-engine info`) | yes | yes | yes | yes |
+| Desktop engine: logos, title in the disc's language, New Game | yes | yes | yes | yes, against a retail recording |
+| Opening narration, in the dialog face with its accents | yes, against a retail recording | by the same code | yes, against a retail recording | yes, against a retail recording |
+| Dialog rows in the disc's language, accents drawn | yes | yes | not captured | yes, against a retail recording |
+| First town, pause menu, item list | yes | yes | yes | yes, against a retail recording |
+| A battle: prompt, command ring, a spell, damage | yes | yes | yes | yes |
+| PAL spoils and unboosted monsters | by the disc's build | same | same | same |
+| Name entry: the disc's letter grid and labels | by the same code | yes, against a retail recording | by the same code | yes, against a retail recording |
+| Shops, minigames, the rest of the story | not verified | not verified | not verified | not verified |
+| Legaia Explorer, asset viewer | read through the map | same | same | Explorer launched and looked at |
+| Browser play page | by the same code | same | same | title and opening narration, in headless Chromium |
+| Patcher, randomizer, translation import, disc patches | USA only | USA only | USA only | USA only |
+| 50 Hz timing | not modelled | not modelled | not modelled | not modelled |
+
+"Yes" rows are backed by a run or a test: the disc-gated tests (set `LEGAIA_PAL_DISC_BIN` to any of the four images; `crates/engine-scene/tests/pal_disc_real.rs` holds most of them) and `play-window` runs whose screenshots were looked at. The battle is one random encounter in the first cave on each disc: the round prompt, the ring, a Seru spell and its damage.
+
+"Against a retail recording" means the engine's screen was set beside the same screen of that disc running in PCSX-Redux; on the Spanish disc that is the publisher logos, the title, the opening narration and its title card, the name entry, the first dialog in Rim Elm, the field status plaque, the pause menu and its item list. [What the recording settled](#what-the-retail-recording-settled) lists the differences it found. The German disc was recorded over the same stretch and set beside the engine at the name entry, the first dialog and the pause menu; the French and Italian discs through the opening narration only. No battle was recorded on any disc, so the other rows mean *the engine shows this*.
+
+## Disc layout
+
+All five discs are one Mode 2 / 2352 data track with the same 45 files in the same ISO 9660 tree: `SYSTEM.CNF`, the boot executable, `PROT.DAT`, `DMY.DAT`, `CDNAME.TXT`, `MOV/MV1..6.STR` and `XA/XA1..34.XA`.
+
+| | USA | France | Germany | Italy | Spain |
+|---|---|---|---|---|---|
+| Image sectors | 198433 | 213206 | 213159 | 213219 | 213219 |
+| Executable size | 442368 | 444416 | 446464 | 446464 | 446464 |
+| Executable `t_addr` | `0x80010000` | `0x80010000` | `0x80010000` | `0x80010000` | `0x80010000` |
+| Executable `pc0` | `0x80026C28` | `0x80027288` | `0x80027608` | `0x80027890` | `0x800278C0` |
+| `$gp` | `0x8007B318` | `0x8007BBCC` | `0x8007C340` | `0x8007C0DC` | `0x8007C110` |
+| `PROT.DAT` size | 121253888 | 121409536 | 121409536 | 121401344 | 121401344 |
+| `PROT.DAT` rows / entries | 1236 / 1233 | 1236 / 1233 | 1236 / 1233 | 1236 / 1233 | 1236 / 1233 |
+| `XA/*.XA` total | 162463744 | 192561152 | 192462848 | 192593920 | 192593920 |
+
+- `DMY.DAT` is byte-identical on all five. `CDNAME.TXT` is byte-identical between USA, Germany and Spain and differs in a few label bytes on the other two.
+- The six movies carry the same picture and sound: every sector's subheader and data are identical, and the only difference is the error-detection tail of some Form 2 sectors, which the mastering left zero on one side.
+- All 34 XA files differ and are about 18.5% longer, with the same subheader coding. They account for nearly all of the 34 MB the PAL images gain.
+- `SYSTEM.CNF` sets the same `TCB`, `EVENT` and `STACK` values.
+
+## Where the archive differs
+
+Entry `i` of `PROT.DAT` is the same logical asset on every disc: no entry is added, removed or reordered. Of the 1233 entries, 1018 are byte-identical to USA on the French, German and Spanish discs and 1019 on the Italian one. The 215 (214) that differ:
+
+| Entries | What they are | How they differ |
+|---|---|---|
+| One or two per scene block (about 105) | The scene's event scripts and dialog | Translated text; about twenty grow by one sector |
+| `0863..0865`, `0867`, `0870`, `0893` | Battle and sound data, the monster archive among them | Same sizes; translated names |
+| `0874` | Resident effect textures | 51 sectors on USA, 25 on every PAL disc; carries the PAL [dialog face](#two-faces) |
+| `0890` | The title art | 73 sectors on USA, 146 on every PAL disc: the USA pair, then [the PAL one](#the-title) |
+| `0895..0987` | The boot pack and every code overlay | Re-linked code, translated string pools |
+| Nine entries in `1196..1230` | Late data blocks | Translated text and art; four change size by a sector or two |
+
+The two boot-resident regions ahead of entry 0 keep their sector bounds (LBA 3, 55 and 121 on every disc). The first one differs: it holds the dialog font, redrawn for the accented alphabet at the same offset. Eight of the differing entries are identical across the four PAL discs, so they are PAL changes rather than translations.
+
+Of the counts `legaia-extract` reports, one moves: the German disc catalogues one raw TIM fewer than the others (1133 against 1134); the streaming-container, compressed-TIM (3019) and XA clip (316) counts are the same on all four.
+
+## The executables
+
+Each PAL executable is the USA program re-linked, not relocated by a constant. The same routines and tables appear in the same order with code and strings inserted along the way, so the distance from a USA address to its PAL counterpart grows in steps through the image: from nothing at the load address to `+0x67C` by the middle of the text section and `+0x8E0` at the item table on the French build. Aligning the two images word for word finds about fifty runs of constant distance that together cover 95% of the USA executable.
+
+| | France | Germany | Italy | Spain |
+|---|---|---|---|---|
+| Runs of constant distance | 56 | 52 | 47 | 45 |
+| USA bytes with a counterpart | 95.7% | 95.5% | 95.8% | 95.7% |
+| Data segment starts (USA `0x8006F180`) | `0x8006F97C` | `0x8006FEDC` | `0x8006FE60` | `0x8006FE90` |
+| Item table (USA `0x8007436C`) | `0x80074C4C` | `0x80075360` | `0x80075130` | `0x80075160` |
+| Dialog width table (USA `0x80073F1C`) | `0x80074718` | `0x80074C78` | `0x80074BFC` | `0x80074C2C` |
+
+The 5% without a counterpart is what was rewritten: the string pools, the text renderer and its preprocessor, and the two routines whose rules differ ([below](#rules-the-pal-programs-change)). The PAL programs also carry a second width table `0xE0` bytes past the first, holding the USA font's widths; which one a line reads is [below](#two-faces).
+
+### Rules the PAL programs change
+
+The PAL executables install an enemy's stats without the NTSC-U battle-load boost and pay half the record's gold and its whole EXP, where NTSC-U pays a quarter and three quarters. Both are code differences; the monster archive holds the same numbers on all four discs. Details: [`battle.md`](../subsystems/battle.md#no-boost-on-the-pal-executables), [`battle-formulas.md`](../subsystems/battle-formulas.md#regional-difference---the-pal-executables-pay-more).
+
+All four PAL executables carry both differences. The Spanish spoils routine credits the purse with the accumulator as it stands (`0x8004FF24..0x8004FF34`, where NTSC-U halves it at `0x8004F0DC`) and sends the EXP sum straight to its ceiling divide (`0x8004FFC8..0x8004FFE4`, with no `sum - (sum >> 2)` ahead of it). Its battle loader copies each of the record's six stat halfwords into the actor pair and goes on to the spell list (`0x80055F74..0x80056038`); no PAL executable reads the fight-class byte `ctx[+0x287]` anywhere, against eight reads in the NTSC-U one.
+
+The engine keys both on the disc's build: `RegionRules::for_disc` (`crates/engine-core`) gives a session on a PAL disc the PAL spoils and the unboosted install, and every other session the NTSC-U rules. The new-game bag differs too: the PAL routine starts with fewer of the first item, and stores that count from a saved register, which the session reads in the executable's own layout.
+
+### What a 50 Hz clock changes
+
+The engine steps a PAL disc at the NTSC rate. Three things follow from the PAL machine's 50 fields a second, none of them modelled:
+
+- **Pacing.** The game advances one simulation step per vertical blank, so a PAL console runs every frame-counted wait at five sixths of the NTSC pace unless the program compensates. Whether the PAL programs rescale their per-frame steps (walk speeds, animation steps, timers) has not been measured: the relocation map aligns instructions and does not say which constants changed. The port's clock ticks sixty times a second on every disc.
+- **Music.** The sequencer's tick comes from the same blank. Whether the PAL driver rescales tempo for the slower tick is not traced; the engine clocks a sequence in SPU samples from its tempo events, which is the NTSC result on any disc.
+- **Streamed audio and video.** The XA voice banks are about 18.5% longer on a PAL disc, the same coding at more sectors, and the movies are payload-identical. The engine plays a bank at the length the disc gives it.
+
+A PAL mode would be a 50 Hz step clock with the display paced to it, and an audit of every frame-counted constant the engine holds as a NTSC literal against the PAL executable's. It is not a contained change, and nothing here starts it.
+
+## Overlay load addresses
+
+The code overlays in `PROT.DAT` entries `0896..0987` load higher on the PAL builds, because the executable ahead of them is longer. Measured from the addresses the overlays themselves form:
+
+| Slot | USA | France | Germany | Italy | Spain |
+|---|---|---|---|---|---|
+| Resident (field, battle, menu, minigames) | `0x801CE818` | `0x801CF0A8` | `0x801CF800` | `0x801CF5B8` | `0x801CF5E8` |
+| Summon and cast modules | `0x801F69D8` | `0x801F7400` | `0x801F7D98` | `0x801F7AE8` | `0x801F7A20` |
+
+Of the 92 overlay entries that differ from USA, about 60 keep the USA layout exactly: the same instructions at the same offsets, differing only in the addresses they name. The other 32 to 36 are re-laid, the field, battle and menu overlays among them. The menu overlay (`0899`) is one sector longer and the most changed, with 81% of its USA bytes finding a counterpart.
+
+## Text and title
+
+Three things a PAL disc draws differently from the USA one, each read off the disc's own code and data.
+
+### Two faces
+
+The PAL line renderer draws from two glyph pages. The French sibling of `FUN_80036888` (`0x80037088`; the other three builds carry the same body) keeps the USA walk and tests the per-call glyph padding word at both ends of it:
+
+| Padding word | Width table | Texture page | Used by |
+|---|---|---|---|
+| zero | The build's first table, `widths[c] + 1` | `0x0E`: VRAM `(896, 0)`, the boot-resident page | Menus, names, lists, battle |
+| non-zero | A second table `0xE0` bytes past it, `wide[c] + pad + 1` | `0x15`: VRAM `(320, 256)` | Field dialog rows, which the pager draws with padding `1`, and the narration crawl |
+
+The second table is the one that carries the USA table's bytes, so the map sends the USA table's address to the first table and a reader of the USA address in the USA-coordinate view finds the second. The engine session takes the first table for its menu face and the second for its dialog face (`attach_pal_dialog_face`); a font built from the view alone advances menu text by the dialog face's wider steps.
+
+The crawl is in the dialog face because the PAL roller makes it so: where the NTSC-U roller `FUN_80037174` measures and draws a line with the padding word as it finds it (`0`), the PAL one saves the word, stores `1`, calls the measure and the draw, and restores it (Spanish `0x80038364..0x80038394`). The measure walks the line's `0x1F` lead too, so the lead adds the second table's width for `0x1F` plus two.
+
+Three routines of the PAL field overlay (PROT `0897`) do the opposite around a character's name: they save the word, clear it, draw or measure the name, and restore it (French `0x801D18E0..0x801D1924` beside a party member's name, `0x801E7564..0x801E773C` across the name-entry grid, `0x801F0FDC..0x801F1010` around the typed name's width test). A name is therefore in the menu face even while a dialog box is up.
+
+The advance is at French `0x8003740C..0x80037454` and the draw mode that names the page at `0x80037464..0x800374B8`. A byte addresses the same cell on both pages. The second page is a wider drawing of the same alphabet; it is the 256x256 4bpp TIM in the third LZS section of PROT `0874` whose image block uploads to `(320, 256)`, and its glyphs are one pixel wider than the second table's entries, the same relation the USA page has to the USA table.
+
+`legaia_font::Font::with_dialog_face` carries the second page and table, and the engine session attaches them on a mapped PAL build, so a dialog row is laid out and drawn from the wide face and everything else from the narrow one.
+
+The accented letters `0x80..=0x9F` are ordinary glyphs inside a line on every build. The pager's `(b & 0x7F) < 0x20` test (`0x801D8AAC` on USA, `0x801D933C` on the French overlay, the same instructions) reads the byte after a line's terminator, not one inside it.
+
+### The title
+
+PROT `0890` on a PAL disc is twice the USA entry: the USA pair of TIMs (the 320x256 backdrop page and the 256x256 title page), then a second pair `0x24448` bytes on. The second backdrop page is the USA one again. The second title page differs from row 197 down:
+
+- its TM line reads "TM of Sony Computer Entertainment Europe Inc.";
+- NEW GAME and CONTINUE are in the disc's language, one above the other at rows 224 and 240, where the USA page keeps both on one row.
+
+The PAL menu overlay's title-strip records (`0x801E50A8`, the table the USA overlay has at the same place) address exactly that layout: records 3 and 4 are `(0, 224, w, 14)` and `(0, 240, w, 14)`, `w` being `0x70` on the French disc and `0x50` on the Spanish one, where USA has `(0, 224, 64, 16)` and `(64, 224, 64, 16)`. The other four records are the USA ones. So a PAL disc draws the second page, and the engine decodes the entry's last title page (`title_pak::title_tim_offset`) and takes the strip rects from the overlay at hand (`title_pak::title_strip_records`).
+
+The third publisher logo in PROT `0895` is the SCEE one. It carries a 256-entry CLUT block where the USA logo has 16, which moves the fourth logo `0x1E0` bytes on. It is also narrower: the two descriptor records that draw it (the third and fourth of the six behind the last TIM) are `0xF2` and `0xF0` texels wide where the SCEA ones are `0xFD` and `0xFC`. The pair drawer centres each half from its own record's width, so the engine takes the pair's quads from the disc's records (`publisher_logos::publisher_pair_quads`); drawn at the SCEA widths the two halves run past their text and leave a seam.
+
+### Battle words
+
+The battle chips (`Begin`, `Run`, `Attack`, `Item`, `Spirit`, `Auto`, `Command`) are labels in the executable and the battle overlay, reached through pointer words and `lui` pairs the engine already follows. They resolve on all four discs through the relocation map, and the chips draw the disc's words.
+
+## Relocation maps
+
+A relocation map is the measured alignment of one PAL build against USA, committed as addresses only: runs of the form "these `len` bytes at USA offset `usa` sit at offset `other` in this build", for the executable and for each overlay entry, plus each overlay's load address on both builds. The maps live in `crates/prot/data/build-map/` and are read by `legaia_prot::build_map`.
+
+The engine's disc layer uses a map to present a PAL disc in USA coordinates, so no table reader needs a second set of addresses:
+
+- **The executable.** A read of `SCUS_942.54` on a mapped disc answers with the disc's own program laid out at the USA offsets, followed by the program as it is. Every pointer in the data segment is moved to point into that trailing copy. A reader that takes the item table at `0x8007436C` reads the French item table, and the name pointers in it reach the French strings however long they are.
+- **The overlays.** A mapped entry is laid out at the USA offsets, and the addresses it forms are moved to where the USA build has the same thing: jump targets, pointer words, and `lui` pairs. An address naming bytes only the PAL build has, such as a re-packed string pool, points into a copy of the entry appended behind the USA-shaped half. The pause menu's labels are read where the overlay's own code loads them from, which is how they come out translated.
+- **Everything else** is read as it is. Scene scripts, dialog, fonts, textures, models and sound are the disc's own.
+
+The executable's laid-out text gets the same address treatment as an overlay's.
+
+How close a view comes to the USA image is measurable with both discs: inside the mapped runs, a word of the view either equals the USA word or names something the map cannot place.
+
+| Words equal to USA, inside mapped runs | France | Germany | Italy | Spain |
+|---|---|---|---|---|
+| Executable text | 94.6% | 94.4% | 94.1% | 94.1% |
+| Field overlay (`0897`) | 93.6% | 93.3% | 93.0% | 93.0% |
+| Battle overlay (`0898`) | 92.0% | 91.8% | 91.8% | 91.8% |
+| Menu overlay (`0899`) | 89.3% | 89.3% | 88.9% | 89.3% |
+
+Without the address moves the executable text stands at 87.1% on the French build. The map records each build's `$gp`, and the executable view moves a `$gp`-relative offset to its USA value where the cell it names has a USA counterpart in the image. That is a small share of them (148 words on the French build): most small-data accesses name cells past the end of the image, which no file-to-file alignment places. What still differs is mostly those, the other RAM-cell addresses, and data that was changed in place. An overlay's `$gp` offsets are left alone: an overlay mixes code and data, and measured against USA the move loses more words there than it gains.
+
+Bytes the USA build has and the PAL build lacks read as zero. An address that points at a RAM cell, or from one overlay slot into another outside the battle overlay, is left naming the PAL address.
+
+To measure a map, extract both discs and run:
+
+```bash
+prot-extract build-map --usa extracted --other extracted-fr -o crates/prot/data/build-map/SCES_019.44.map
+```
+
+`the_committed_map_is_what_the_discs_measure` re-measures the map from the two images, compares it with the committed file, and holds the table above to a floor. `the_usa_view_reads_the_builds_own_tables` checks the view against the item-table base the translation lift pins independently.
+
+## Name entry
+
+The name-entry screen's letter grid is the field overlay's own table on every build ([`name_entry_grid`](../../crates/ui-formats/src/name_entry_grid.rs)), found by the run of sentinels in its control row:
+
+| Build | Columns | Separators | Control row (backspace, default, end) |
+|---|---|---|---|
+| USA | 17 | columns 5 and 11 | 6, 6, 5 |
+| Germany | 17 | columns 5 and 11 | 6, 6, 5 |
+| France | 19 | none | 6, 7, 6 |
+| Italy | 19 | columns 6 and 13 | 7, 7, 5 |
+| Spain | 19 | columns 6 and 13 | 7, 7, 5 |
+
+The Spanish machine is the NTSC-U one with other immediates: `0x13` columns, `0x72` glyph cells, `0x85` cells in all, the opening cell `0x82` (`0x74` on NTSC-U), nine glyphs at most, and a name kept only while it measures under `0x2D` pixels in the menu face (`0x39` on NTSC-U). Its renderer steps a column by 13 pixels where the NTSC-U one steps 15, from the same origin. The three control labels and their offsets sit behind the grid; the engine reads the labels, the offsets, the column pitch and the width cap from the disc.
+
+A typed name holds each glyph as one byte. The engine keeps it that way through the record's name field, the dialog's name escape and the menu, so a name with `ñ` or an accent draws and survives a save.
+
+## What the retail recording settled
+
+A cold boot of the Spanish disc in PCSX-Redux, driven by a pad script through New Game into Rim Elm, beside the engine on the same disc:
+
+| Screen | Retail | The engine, before | Now |
+|---|---|---|---|
+| SCEE logo | One clean line | A seam down the middle | Matches |
+| Title | "Europe Inc." TM line, stacked rows in Spanish | The same | Matches |
+| Opening narration | Dialog face, every block shown | The first block missing; the rest in menu glyphs at dialog advances | Matches: a line's ink spans the same columns |
+| Title card | Three lines sharing a left edge at `x = 56`, 15 lines apart | Each line centred, 16 apart, unpadded | Matches, on the NTSC-U disc too |
+| Pause menu, item list | Menu face, tight | Menu glyphs at the dialog face's advances | Matches |
+| New-game bag | Three of the first item | Empty | The disc's count |
+| First dialog | Dialog face, `¡` and accents | The same | Matches |
+| Name entry | A 19-column grid with the language's letters | The NTSC-U 17-column grid, English labels | Matches; a name typed with `ñ` draws in the menu and saves |
+| AP gauge | A shorter bar | The NTSC-U pieces, one of them a wrong texel block | Matches |
+
+The first block of the opening narration was dropped because its first page spells a word with an accented cell and the page reader took only ASCII; a page now keeps the cells `0x80..=0xBF`. The title card's placement is the dialog pager's: its lines are padded, left-aligned and a box row apart, on both builds - a recording of the NTSC-U disc shows the same three rows at the same left edge.
+
+`ñ`, `¿` and `¡` draw in retail's name grid and first dialog, and the engine draws `¡` in the same dialog line.
+
+The French and Italian openings were recorded the same way, and the engine's narration matches both by eye. The Italian narration's spacer lines read `üº` in retail - the two bytes its script puts on those pages are glyphs - and the engine draws them too. Neither recording shows a line the x-tab escape would move.
+
+## What remains
+
+- **Comparison with retail PAL** covers the Spanish and German discs from boot to the first pause menu, and the French and Italian openings. No battle, shop or later scene was recorded on any disc: the first fight sits behind a walk across Rim Elm and several story beats, which a pad script without the game's position cannot steer.
+- **Battle result lines.** The victory report reads off every disc. The loss line and the run band's two lines read on the French, German and Italian discs; the Spanish routine reaches the run lines' roster head another way, and those two fall back to the port's English. A lone lead's victory line takes the Spanish head's opening `¡` by inference from the strings, not from the routine.
+- **The AP gauge's fill** on a PAL disc scales to the shorter trough by the NTSC-U insets; the PAL fill routine is not traced. The battle HUD's gauge keeps the NTSC-U seats.
+- **50 Hz.** See [above](#what-a-50-hz-clock-changes).
+- **The French and Italian x-tab.** Their text preprocessors pass `0xC1 n` (`n >= 8`) through as a pen position (French `0x80036DD0..0x80036DF8`, applied at `0x80037138..0x8003714C`); the engine reads `0xC1` as a name escape on every disc. No recorded line uses it.
+- **Battle chrome.** The Spanish `Comenzar` tab runs into the name tab beside it, whose seat is placed for `Begin`, and the Italian round prompt's second chip reads `Esegui`; neither was set beside a retail battle.
+- **Tests pinned to the NTSC-U script.** The engine's Rim Elm session tests pass on the Spanish disc (New Game to free roam, the save point, quit and Continue, the walk to Tetsu and his spar) except the garden blackboard's, which names script offsets that the translated text moves.
+- **RAM addresses.** A reader that recognises a routine by the address of a RAM cell, or by an instruction sequence the PAL build changed, does not match on a PAL disc. Mapping the cells needs pairs measured from aligned instructions on both builds, which the map does not carry yet.
+- **The patcher** writes USA addresses and refuses a PAL disc by name (`--allow-region-mismatch` overrides, and produces a corrupt image). The launcher does not offer disc patches on a PAL disc, and the play page's pack and patch tools are untested on one.
+- **Europe-English.** No image was available to measure. It needs one `build-map` run and a row in `BuildMap::for_version`.

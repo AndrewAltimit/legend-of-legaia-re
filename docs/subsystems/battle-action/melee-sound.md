@@ -160,6 +160,22 @@ re-face and camera row would read off the drift). `battle_nilboa_neo_grude_strik
 reads `.9960` on `--retail-steps` with its camera on retail's every row, as do
 `korb2_mage` and `tunnelb_mush_mush`.
 
+**The turn draws from the defender's next tick as well.** The body draw does not
+read the seat's heading `+0x46`. `FUN_80048A08` builds its matrix from the draw
+node's own rotation trio (`addiu a0,s0,0x24` / `jal 0x80026988` at
+`0x80048A44..0x80048A60`), and the node tick fills that trio from the seat's
+`+0x44..+0x4B` at its tail (`lwl` / `lwr` / `swl` / `swr` at
+`0x80048084..0x800480A0`, beside the position copy at `0x80048064`). A party seat
+has made that copy by the time a monster's hit walk turns it, so the pass draws it
+on the old heading and the turn shows a pass later, while the pose decoder's body
+pair is already on the new one. `battle_deene_lapis_strike` turns Noa from `2048`
+to `3847` on its first hit: retail's frame of that pass still shows her on `2048`.
+A monster a party member strikes ticks after its attacker and draws the turn on
+the hit's own pass. Port: `BattleState::node_yaw_hold`, which
+`World::battle_draw_root` reads on both hosts; `kor_shade_strike` reads `.9974`
+under it, where drawing the turn on the hit's pass read `.9942`. Grade
+`disassembly` + `capture`.
+
 **The third gate is not a character level.** `slti v0,v0,0x2` at `0x801EEAB8` reads
 `_DAT_8007BC20`, which the executable itself prints as the **`xa_flag`** debug
 counter - `FUN_80016B6C` loads it at `0x80016EB8` and passes it straight to the

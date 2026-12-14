@@ -10,9 +10,7 @@
 
 use crate::common::Rng;
 use crate::menu_painters::{Ev, cstr, hands, rig_on};
-use legaia_engine_menus::name_entry::{
-    GRID, NameEntry, NameEntryCue, NameEntryInput, NameEntryState,
-};
+use legaia_engine_menus::name_entry::{NameEntry, NameEntryCue, NameEntryInput, NameEntryState};
 use legaia_engine_ui::menu::window_painters::PainterRect;
 use legaia_engine_ui::{
     NAME_ENTRY_BASE, NameEntryView, SaveMenuAtlasRects, name_entry_chrome_sprite_draws_for,
@@ -253,7 +251,7 @@ fn the_naming_screen_steps_and_draws_as_retail_does() {
             let (grid_cursor, control_cursor) = port.cursor_cells();
             let caret_on = legaia_engine_menus::name_entry::caret_on(u64::from(frame));
             let view = NameEntryView {
-                grid_rows: &GRID,
+                grid: &port.grid,
                 name: &port.name,
                 default_name: &default,
                 grid_cursor,

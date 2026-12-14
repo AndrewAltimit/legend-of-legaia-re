@@ -750,18 +750,43 @@ impl Renderer {
                         // entry first, so it takes the higher `seq`.
                         let seq_top = links.as_ref().map_or(list.len() as u32, |l| l.total)
                             + sorted_overlay.len() as u32;
-                        for (i, o) in sorted_overlay.iter().enumerate() {
-                            // One wholly off the screen draws nothing, so it
-                            // splits no run of the scene's.
-                            if o.tris
+                        // One wholly off the screen draws nothing, so it
+                        // splits no run of the scene's.
+                        let overlay_off = |o: &SortedOverlay| {
+                            o.tris
                                 .as_ref()
                                 .is_some_and(legaia_render_kernels::screen_prim::quad_off_screen)
-                            {
+                        };
+                        for (i, o) in sorted_overlay.iter().enumerate() {
+                            if overlay_off(o) {
                                 continue;
                             }
+                            // A field overlay carries its place inside
+                            // its entry (`set_overlay_entry_places`): the
+                            // fraction of the entry coordinate, as a count
+                            // of the frame's links. One at the far edge is
+                            // the entry's last link, as every overlay is on
+                            // any other frame.
+                            let placed = links
+                                .as_ref()
+                                .filter(|_| {
+                                    self.overlay_entry_places.get() && o.scene_key.is_finite()
+                                })
+                                .map(|l| {
+                                    let e = o.scene_key * near[1] / (4u32 << near[2] as u32) as f32;
+                                    let place = (e - e.floor()).clamp(0.0, 1.0);
+                                    let seq = if place > 1.0 - 1.0 / 1024.0 {
+                                        seq_top - 1 - i as u32
+                                    } else {
+                                        (place * l.total as f32) as u32
+                                    };
+                                    (e.floor(), seq)
+                                });
+                            let (key, seq) =
+                                placed.unwrap_or((keyed(o.key), seq_top - 1 - i as u32));
                             list.push(psx_blend::BlendListEntry {
-                                key: keyed(o.key),
-                                seq: seq_top - 1 - i as u32,
+                                key,
+                                seq,
                                 untextured: false,
                                 draw_index: SORTED_OVERLAY_DRAW,
                                 mode: 0,
@@ -800,6 +825,22 @@ impl Renderer {
                         psx_blend::coalesce_sorted(&list, |head, start, count| {
                             if head.draw_index == SORTED_OVERLAY_DRAW {
                                 let (start, count) = (start as usize, count as usize);
+                                // A stretch runs on only through primitives
+                                // left out as off the screen: one placed
+                                // inside its entry
+                                // (`set_overlay_entry_places`) can come out
+                                // of list order, and the pieces between two
+                                // such draw at their own turn.
+                                let joins = overlay_stretch.as_ref().is_none_or(|r| {
+                                    start >= r.end
+                                        && sorted_overlay
+                                            .get(r.end..start)
+                                            .is_some_and(|gap| gap.iter().all(overlay_off))
+                                });
+                                if !joins && flush_overlays(&mut rp, &mut overlay_stretch) {
+                                    bound_draw = None;
+                                    bound_pipe = None;
+                                }
                                 overlay_stretch = Some(match overlay_stretch.take() {
                                     Some(r) => r.start..start + count,
                                     None => start..start + count,

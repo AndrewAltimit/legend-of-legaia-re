@@ -90,15 +90,34 @@ over its XCB connection (`xinput_xi_query_device`) instead of Xlib's
 `XIQueryDevice`, which takes libXi's lazy setup off the path. On the libXi
 side, `_XiCheckExtInit` would need to clear `vers` before its round trip.
 
-Until then, everything that launches `play-window` and waits on it relaunches
-exactly this death once. The child logs `play-window: event loop open` as
-soon as `EventLoop::new` returns, and a `SIGSEGV` without that line is the
-startup race:
+Until then the engine starts over by itself. `legaia-engine` creates its event
+loops (the play window's and the launcher's) under
+`legaia_engine_shell::startup_guard`: while `EventLoop::new` runs, `SIGSEGV`
+replaces the process image with a fresh copy of itself (`execve` of
+`/proc/self/exe`, same arguments). The pid and the standard streams carry
+over, so a launcher, a capture driver or a film run sees one child that wrote
+a `[retry]` line on stderr before its ordinary output. Nothing has been drawn,
+played or written by then, so the second start repeats nothing.
+`LEGAIA_DIAG_X11_STARTUP_RETRY` counts the starts across the `execve`; after
+five fresh starts the fault kills the process as before, which bounds a defect
+that repeats. With pointer motion flooded through `xdotool` on a private
+`Xvfb`, eight launch loops at once, about one start in eight dies in libXi;
+with the guard every launch opens its event loop.
+
+The launchers that wait on `play-window` still relaunch this death once, for a
+child built without the guard or one that used up its starts. The child logs
+`play-window: event loop open` as soon as `EventLoop::new` returns, and a
+`SIGSEGV` without that line is the startup race:
 
 | Launcher | Where | On a second startup death |
 |---|---|---|
 | `native_minigame_ladder`, the retail-compare image channel | `legaia_parity::window_child::output_retrying_startup_race`, reading the child's stderr | returns the failure; a `[retry]` line names the first |
 | Legaia Explorer's Play button | `legaia_explorer::launch::Game::poll`, reading the game's log file | an error line saying the game crashed twice while opening its window and can be started again |
+
+The film driver (`scripts/ci/cast-sequence.py`) has no relaunch of its own and
+relies on the guard. Legaia Explorer's own window and the asset viewer's
+windows create their event loops outside the guard (`eframe` owns the
+explorer's), so they can still die this way at startup.
 
 A `SIGSEGV` after the line is a different crash and is never relaunched.
 

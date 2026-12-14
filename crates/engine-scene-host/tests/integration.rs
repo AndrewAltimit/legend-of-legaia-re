@@ -55,6 +55,7 @@ mod door_pack_hold_disc;
 mod dream_return_seat_disc;
 mod edbylon_door_spin_disc;
 mod edson_aerial_shot_disc;
+mod edson_face_arc_bind_disc;
 mod encounter_region_groups_disc;
 mod encounter_step_counter_disc;
 mod entry_install_slice_disc;
@@ -160,6 +161,7 @@ mod move_op03_census_disc;
 mod muscle_contest_real;
 mod muscle_dome_battle_leg_disc;
 mod npc_live_model_scene_scope_disc;
+mod pal_battle_result_lines_disc;
 mod party_mesh_swap_disc;
 // --- lane D2 ---
 mod muscle_dome_choreo_real;

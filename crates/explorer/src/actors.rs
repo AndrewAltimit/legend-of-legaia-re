@@ -155,7 +155,8 @@ pub struct CharacterCatalog {
 pub fn character_catalogs(lib: &Library) -> Result<Vec<CharacterCatalog>> {
     // Item names come from the build's own executable (the USA table or a
     // measured PAL one, `item_names::table_va_for_exe`). The equipment stat
-    // table (section labels) is read on the USA build only.
+    // table (section labels) is read at its USA address, through the build's
+    // relocation map on a PAL disc.
     let exe = lib.executable().ok();
     let exe_name = lib
         .exe
@@ -165,10 +166,8 @@ pub fn character_catalogs(lib: &Library) -> Result<Vec<CharacterCatalog>> {
     let names = exe
         .as_deref()
         .and_then(|b| ItemNameTable::from_exe(b, &exe_name));
-    let stats = exe
-        .as_deref()
-        .filter(|_| lib.is_usa())
-        .and_then(EquipStatTable::from_scus);
+    let usa_view = lib.usa_executable().ok();
+    let stats = usa_view.as_deref().and_then(EquipStatTable::from_scus);
     let mut out = Vec::new();
     for (cslot, name) in loadout::CHARACTER_LABELS.iter().enumerate() {
         let raw = entry(lib, loadout::PLAYER_FILE_BASE + cslot as u32)?;

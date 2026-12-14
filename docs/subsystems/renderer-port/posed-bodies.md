@@ -127,10 +127,14 @@ the projector law reproduces every corner of a recorded ribbon run
   `freed_summon_mid_cast` `.9999` to `.989`). Parts alone still lose the summon
   rays.
 
-So for most battle effects the float read lands nearer retail's packets than the
-placement's own eye points: the node chain `ActorGtePlace::node` ports
-(`FUN_8001ADA4`) is not yet the one those draws take, and its floors are open. Grade
-`capture` (the films and stills above).
+So for most battle effects the float read scores nearer retail's frames than
+that probe does. The chain is not what loses: read against retail's packets it
+is the one a plain ring takes too. A RAM image inside Theeder's arm 9
+(`captures/film-retail/_w81-s5d/s82_arm9_ram`) holds `443` of `448` corners of
+its `112` ray packets on the pixel `ActorGtePlace::node`'s chain divides to.
+What loses is the read-back: the vertex stage floors the eye point it reads
+through the camera's float rows, and the probe's projection parts on near, wide
+pieces. Grade `capture` (the films, stills and packets above).
 
 The probe splits by kind (`LEGAIA_DIAG_FX_EYE=parts,partsrel,kind4,k4sprite,k4spritesplit,k4ribbon,k4ring,shadows,billboard`),
 and Death Game's whole gain is in one: its cards are the sprite arm's unsplit
@@ -153,6 +157,21 @@ Bubble Crush's split bubbles read as they do on the float read (`s84` `.9847`
 either way), while the eye-space probe drops them to `.9763`: that fall is the
 probe's projection of those near, wide pieces, not their corners' law. Grade
 `disassembly` + `capture`.
+
+A pixel's middle is the wrong aim near the eye. The stage floors the eye point
+it reads back, and under `H = 256` a pixel at depth `330` spans `1.3` eye units,
+so a point at the pixel's middle can floor under the pixel's edge: with the
+rings on their pixels' middles (`LEGAIA_DIAG_FX_PIXELS=ring`) Theeder's arm-9
+fans fall `.9995` to `.9226` on their worst pair while `s91`'s far ground discs
+gain. `ActorGtePlace::place_node_on_units` (the probe's `mid` token) aims at the
+middle of the run of whole units the divide puts on the corner's pixel, which
+floors back onto that pixel at any depth: the fans read as on the float read,
+the discs keep their gain, and with every kind placed so
+(`LEGAIA_DIAG_FX_PIXELS=all,mid`) no film of the Seru set falls (`+.0042` over
+its films and the three Death Game films). Four frames that match retail exactly
+on the default stop matching, each by one pixel (a plain ring in `s87`, a
+camera-relative ring in `s8F`): where a run is one unit wide the read-back has
+half a unit of room, so it stays a probe. Grade `capture`.
 
 The field and the overworld place their effect parts and draw-kind-4 nodes the
 same way, through the frame's field camera (`ActorGtePlace::new`, both hosts'

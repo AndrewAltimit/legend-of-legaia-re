@@ -154,6 +154,45 @@
 
   <h3 id="the-field-frame-cost-model">The field frame-cost model</h3>
   <p>Retail&rsquo;s frame step follows how long a frame took, and the port has no retail frame time to read. So the port counts what a field frame draws and ticks, turns the counts into a price in hblanks, and runs retail&rsquo;s step law on the price. This entry covers the counts, the fitted pricing, how it scores against retail captures, and the cases the price has to get right: objects the draw never reaches, the opening&rsquo;s long frames, and a frame priced off its own draw.</p>
+  <figure class="diagram dg-has-alt">
+    <svg viewBox="0 0 720 300" xmlns="http://www.w3.org/2000/svg" role="img" aria-labelledby="fcm-title">
+      <title id="fcm-title">Retail's frame step against the port's. On retail a frame's work runs, its time in hblanks is read from the VSync return, and the time goes into the sixteen-entry ring. The port has no frame time to read: it counts what the frame draws and ticks, prices the counts per unit, adds the interrupts the frame spans, and pushes that price into the same ring. Both then take the ring's longest entry against the rungs 0xF1, 0x1FF and 0x2D1 for a step of 1 to 4, and the next frame waits VSync on it. The films score the price against retail's measured time.</title>
+      <defs><marker id="fcm-arrow" class="dg-arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0,0 L10,5 L0,10 z"/></marker></defs>
+      <text class="dg-edge-label" x="20" y="18">retail</text>
+      <rect class="dg-node" x="20" y="26" width="200" height="56" rx="5"/>
+      <text class="dg-label" x="120" y="50">a frame's work</text><text class="dg-sub" x="120" y="68">draw walk, tick passes, IRQs</text>
+      <path class="dg-edge" d="M220 54 H248" marker-end="url(#fcm-arrow)"/>
+      <rect class="dg-node" x="250" y="26" width="200" height="56" rx="5"/>
+      <text class="dg-label" x="350" y="50">frame time</text><text class="dg-sub" x="350" y="68">hblanks from the VSync return</text>
+      <text class="dg-edge-label" x="20" y="146">port</text>
+      <rect class="dg-node-accent" x="20" y="154" width="200" height="56" rx="5"/>
+      <text class="dg-label" x="120" y="178">what the frame draws</text><text class="dg-sub" x="120" y="196">cells, primitives, NPCs, parts</text>
+      <path class="dg-edge" d="M220 182 H248" marker-end="url(#fcm-arrow)"/>
+      <rect class="dg-node-accent" x="250" y="154" width="200" height="56" rx="5"/>
+      <text class="dg-label" x="350" y="178">price in hblanks</text><text class="dg-sub" x="350" y="196">per-unit table + interrupts</text>
+      <path class="dg-edge-dim" d="M350 82 V154"/>
+      <text class="dg-edge-label" x="342" y="122" text-anchor="end">scored by the films</text>
+      <path class="dg-edge" d="M450 54 H470 V100 H488" marker-end="url(#fcm-arrow)"/>
+      <path class="dg-edge" d="M450 182 H470 V100"/>
+      <rect class="dg-node" x="490" y="72" width="210" height="56" rx="5"/>
+      <text class="dg-label" x="595" y="96">sixteen-entry ring</text><text class="dg-sub" x="595" y="114">0x80084098, clamp 0x2BC</text>
+      <path class="dg-edge" d="M595 128 V150" marker-end="url(#fcm-arrow)"/>
+      <rect class="dg-node" x="490" y="152" width="210" height="56" rx="5"/>
+      <text class="dg-label" x="595" y="176">step 1 to 4</text><text class="dg-sub" x="595" y="194">longest vs 0xF1/0x1FF/0x2D1</text>
+      <path class="dg-edge" d="M595 208 V230" marker-end="url(#fcm-arrow)"/>
+      <rect class="dg-node-accent" x="490" y="232" width="210" height="56" rx="5"/>
+      <text class="dg-label" x="595" y="256">VSync(step)</text><text class="dg-sub" x="595" y="274">the next frame's span</text>
+      <text class="dg-edge-label" x="20" y="246">The right column is retail's frame driver FUN_80016B6C,</text>
+      <text class="dg-edge-label" x="20" y="262">whose law the port runs on either figure.</text>
+    </svg>
+    <figcaption>The port cannot time its own frames against a PlayStation, so it prices them: the counts on the left are what retail's draw walk and tick passes reach, and the price stands in for the frame time retail's driver reads. From the ring on, both run the same law.</figcaption>
+  </figure>
+  <ol class="dg-alt-narrow">
+    <li>Retail: a frame's work runs, and its time in hblanks is read from the VSync return.</li>
+    <li>Port: the frame's draws and ticks are counted, priced per unit, and the interrupts it spans are added; the films score that price against retail's time.</li>
+    <li>Either figure goes into the sixteen-entry ring (<code>0x80084098</code>, clamped to <code>0x2BC</code>).</li>
+    <li>The ring's longest entry against <code>0xF1</code> / <code>0x1FF</code> / <code>0x2D1</code> gives a step of 1 to 4, and the next frame waits <code>VSync(step)</code>.</li>
+  </ol>
   <p>The measurements below come from two kinds of capture. A <strong>state</strong> is an emulator save state of retail, named for its scene (<code>son</code>, <code>stone</code>, <code>town01</code>); a <strong>film</strong> is a frame-by-frame recording of retail playing on from a state (<a href="../tooling/walk-film.html">walk film</a>). Scene names such as <code>son</code> are the disc&rsquo;s own labels.</p>
   <h4 id="what-the-model-counts">What the model counts</h4>
   <p><code>World::field_frame_features</code> (<a href="https://github.com/AndrewAltimit/legend-of-legaia-re/blob/main/crates/engine-core/src/world/field_frame_cost.rs"><code>field_frame_cost</code></a>) counts what the frame&rsquo;s render passes walk, through the ported retail gates and the cull view the follow camera publishes:</p>
@@ -404,6 +443,7 @@
   <p>With the pager on the game frames and the cross-fades priced, the ripple takes <code>uru</code> <code>P2[34]</code> from <code>-10</code> to <code>-7</code> and <code>ropeway</code> from <code>-4</code> to <code>-3</code>; no field-sound or frame-cost row moves.</p>
   <h4 id="term-a-clut-cross-fade">A CLUT cross-fade&rsquo;s job</h4>
   <p>Each live <code>4C 61</code> fade runs its stepper <code>FUN_801E4794</code> once a frame, blending the cell&rsquo;s row and uploading it through <code>LoadImage</code>: twelve calls at <code>40908</code> cycles on each frame <code>uru</code> <code>P2[34]</code>&rsquo;s twelve fades run (walk-film states at vsyncs <code>414</code>, <code>430</code> and <code>446</code>), none at <code>470</code>. <code>WorldToggles::field_cost_clut_fades</code> (on) prices <code>3409</code> cycles a live fade.</p>
+  <p>A fade&rsquo;s first call is dearer: with its counter at zero the stepper allocates its scratch, reads both cells back (<code>StoreImage</code>) and builds each channel&rsquo;s delta before the step, <code>10663..10667</code> cycles a call on the frame <code>uru</code> <code>P2[34]</code>&rsquo;s record arms its second run of twelve (the state at vsync <code>808</code>), in the tick pass that runs the record&rsquo;s ops. That frame passes the <code>0x2D0</code> rung on retail. <code>WorldToggles::field_cost_clut_fade_arm</code> (on) charges the frame a fade is spawned on the set-up call.</p>
   <p>The emitter&rsquo;s parts there build on the default arm&rsquo;s shape <code>3</code> and cost <code>13177</code> cycles each on retail&rsquo;s draw walk (<code>retail-exec actor-draws</code> at vsync <code>446</code>), <code>715</code> a packet against the plain rings&rsquo; <code>609</code>. Priced so, <code>uru</code> <code>P2[30]</code>&rsquo;s last op goes from <code>9</code> vsyncs early to <code>3</code>.</p>
   <h4 id="term-the-dialogue-box">The dialogue box</h4>
   <p>The pager&rsquo;s actor tick <code>FUN_801D84D0</code> draws the reading box on every frame one is up. On the interpreter (<code>retail-exec frame-cost --funcs 801D84D0,80036888,8002C69C,8002B994</code>, twenty library states with a box open) the skin emitter <code>FUN_8002C69C</code> costs <code>6304</code> cycles, the pager&rsquo;s own path <code>1625..1715</code> on a page at rest, the row printer <code>FUN_80036888</code> <code>1077</code> a row and <code>232</code> a glyph, and the page mark <code>FUN_8002B994</code> about <code>290</code>: a three-row page is twelve to fourteen hblanks. A row still typing runs the pager&rsquo;s own path <code>1957</code> higher, and the printer walks the glyphs not yet shown at <code>52</code> cycles each. With no box the pager&rsquo;s tick is its idle call, <code>971</code> cycles, where the tick passes carry its mean over the cost states, <code>3109</code>; a frame the box is priced on carries the idle call and the box what it adds over it, and a frame with none keeps the mean. Over the 63 cutscene films the retail ring rises a median <code>7</code> hblanks while a box is up, and the box term so priced leaves those frames a median <code>1</code> to <code>2</code> under the ring.</p>
@@ -418,12 +458,60 @@
     <li><p><strong>A gated static-mesh part.</strong> The walk&rsquo;s first gate (<code>0x8001AE54</code>) passes over a kind-5 move-VM part whose <code>+0x10</code> carries <code>0x2</code> or <code>0x8</code>, and a part whose colour word&rsquo;s high byte is set draws through the depth-cued leaves: <code>kor5</code> <code>P2[3]</code>&rsquo;s model-45 part (<code>28954</code> cycles at the seat, a <code>61</code>-cycle entry by vsync <code>2800</code>).</p></li>
     <li><p><strong>An arc&rsquo;s columns.</strong> A drawn plain shape-0 build costs <code>2260</code> a part, <code>233</code> a column its vertex loop runs over and <code>381</code> a packet, which lands Zeto&rsquo;s one-packet arcs (<code>17799..24793</code> cycles) and a plain ring where its packets did.</p></li>
   </ul>
-  <p>With the three fixed and the loaded frames&rsquo; own law (<a href="cutscene-internals.html">cutscene internals</a>), the cutscene films read <code>76</code>, <code>117</code>, <code>19618</code> (summed <code>|last|</code>, widest, camera vsyncs off) against <code>111</code>, <code>152</code>, <code>22597</code> with the terms off, and <code>garmel_zeto</code>&rsquo;s field-sound film lands its cue and music on retail&rsquo;s vsyncs. Three cameras rise by at most <code>16</code> vsyncs: <code>kor5</code> <code>P2[3]</code> (the clone bursts&rsquo; timing), and <code>uru</code> <code>P2[30]</code> / <code>P2[32]</code>&rsquo;s final shot, which sits on the <code>0x2D0</code> rung (the tinted bodies&rsquo; outcomes price it <code>709..714</code> against retail&rsquo;s <code>718..725</code>); <code>s2_town01</code>&rsquo;s cue lands <code>2</code> vsyncs off rather than <code>0</code>.</p>
+  <p>With the three fixed and the loaded frames&rsquo; own law (<a href="cutscene-internals.html">cutscene internals</a>), every field cost term is on by default. The cutscene set&rsquo;s totals (summed <code>|last|</code>, widest, camera vsyncs off) and the films that still part from retail are read in <a href="../reference/open-rev-eng-threads.html">the open threads register</a>; the ceilings CI holds them to are in <code>scripts/ci/cutscene-baseline.json</code>. Where the terms still miss, the miss sits on the <code>0x2D0</code> rung: <code>uru</code> <code>P2[32]</code>&rsquo;s final shot, which retail&rsquo;s frames cross every other frame (<code>718..725</code>), is priced from the tinted bodies&rsquo; primitive outcomes, whose clip runs behind retail&rsquo;s there.</p>
 
   <h4 id="a-frames-interrupts">A frame&rsquo;s interrupts</h4>
   <p>A vblank lands in a frame&rsquo;s time whole or not at all, so the interrupts a frame pays step with the vblanks its time spans rather than growing a share of one per hblank of work (<code>field_frame_units::frame_interrupt_x100</code>, <code>WorldToggles::field_cost_irq_count</code>, on; <code>LEGAIA_FIELD_COST_IRQ_COUNT=0</code> keeps the share).</p>
   <p>The vblank lands sooner in a frame&rsquo;s work than <code>263</code> hblanks: the pacer&rsquo;s <code>VSync(step)</code> returns once the vblank&rsquo;s handler has run, and the frame time <code>FUN_800173BC</code> reads counts from that return, so the next vblank falls about <code>11</code> hblanks short of <code>263</code> into the work (<code>field_frame_units::VSYNC_RETURN_OFFSET_X100</code>, <code>WorldToggles::field_cost_vsync_return</code>, on; <code>LEGAIA_FIELD_COST_VSYNC_RETURN=0</code> counts from the vblank). The films&rsquo; frame times show the step: every distinct ring sample of the cutscene, field-sound and lane walk films stands thick to <code>251</code> hblanks, all but empty at <code>252..257</code> and thick again from <code>263</code>, and the same past the second vblank (<code>514</code>, then nothing thick before <code>526</code>).</p>
-  <p>Counted from the vblank, a frame of <code>250..260</code> hblanks of work priced <code>252..262</code>, a time retail&rsquo;s frames never read: <code>nilboa</code> <code>P2[11]</code>&rsquo;s box frames (<code>257</code> of work at vsync <code>300</code>, <code>retail-exec frame-cost</code> on <code>captures/film-retail/_w80-s3/nilboa_p2_11_states</code>) run <code>269..286</code> on retail and priced <code>253..259</code>, under the rung the pad sample needs (when the game sees a press), so each page landed a frame late and the record ran <code>4</code> vsyncs behind. From the return the film holds every op on retail&rsquo;s vsync and its camera on every vsync, as does <code>bylon</code> <code>P2[17]</code>; the cutscene films read <code>44</code>, <code>88</code>, <code>12817</code> (summed <code>|last|</code>, widest, camera vsyncs off).</p>
+  <figure class="diagram dg-has-alt">
+    <svg viewBox="0 0 720 250" xmlns="http://www.w3.org/2000/svg" role="img" aria-labelledby="fvt-title">
+      <title id="fvt-title">A field frame's time in hblanks, from 0 to 820. Top: the step law, step 1 under 0xF1 (241), step 2 under 0x1FF (511), step 3 up to 0x2D0 (720), step 4 past it. Middle: counted from the VSync return, the vblanks fall at about 252, 515 and 778 hblanks rather than 263, 526 and 789. Bottom: the frame times the retail films record stand thick up to 251 hblanks, all but empty from 252 to 257, and thick again from 263; the same past the second vblank, with nothing thick from 515 to 525. A frame that runs into a vblank pays its interrupt whole.</title>
+      <rect class="dg-node" x="40.0" y="34" width="192.8" height="30"/>
+      <text class="dg-label" x="136.4" y="53">step 1</text>
+      <rect class="dg-node" x="232.8" y="34" width="216.0" height="30"/>
+      <text class="dg-label" x="340.8" y="53">step 2</text>
+      <rect class="dg-node" x="448.8" y="34" width="168.0" height="30"/>
+      <text class="dg-label" x="532.8" y="53">step 3</text>
+      <rect class="dg-node-warn" x="616.8" y="34" width="79.2" height="30"/>
+      <text class="dg-label" x="656.4" y="53">step 4</text>
+      <text class="dg-edge-label" x="40" y="24">the step law: the ring's longest entry</text>
+      <text class="dg-sub" x="232.8" y="78">0xF1</text>
+      <text class="dg-sub" x="448.8" y="78">0x1FF</text>
+      <text class="dg-sub" x="616.8" y="78">0x2D1</text>
+      <text class="dg-edge-label" x="40" y="102">vblanks, counted from the VSync return</text>
+      <path class="dg-edge-dim" d="M40.0 134 H696.0"/>
+      <path class="dg-edge" d="M241.6 110 V158"/>
+      <text class="dg-sub" x="241.6" y="172">252</text>
+      <path class="dg-edge" d="M452.0 110 V158"/>
+      <text class="dg-sub" x="452.0" y="172">515</text>
+      <path class="dg-edge" d="M662.4 110 V158"/>
+      <text class="dg-sub" x="662.4" y="172">778</text>
+      <path class="dg-edge-dim" d="M250.4 116 V152"/>
+      <path class="dg-edge-dim" d="M460.8 116 V152"/>
+      <path class="dg-edge-dim" d="M671.2 116 V152"/>
+      <text class="dg-edge-label" x="254.4" y="130">263 from the vblank</text>
+      <text class="dg-edge-label" x="40" y="198">frame times on the retail films</text>
+      <rect class="dg-node-ok" x="40.0" y="204" width="201.6" height="22"/>
+      <rect class="dg-node-warn" x="241.6" y="204" width="4.8" height="22"/>
+      <rect class="dg-node" x="246.4" y="204" width="4.0" height="22"/>
+      <rect class="dg-node-ok" x="250.4" y="204" width="201.6" height="22"/>
+      <rect class="dg-node-warn" x="452.0" y="204" width="8.8" height="22"/>
+      <rect class="dg-node-ok" x="460.8" y="204" width="235.2" height="22"/>
+      <text class="dg-sub" x="140.8" y="219">thick</text>
+      <text class="dg-sub" x="351.2" y="219">thick</text>
+      <text class="dg-sub" x="568.0" y="219">thick</text>
+      <text class="dg-edge-label" x="241.6" y="242" text-anchor="middle">all but empty 252..257</text>
+      <text class="dg-edge-label" x="456.0" y="242" text-anchor="middle">nothing thick 515..525</text>
+    </svg>
+    <figcaption>Why the step jumps where it does. The ring times a frame from the VSync return, so the next vblank arrives about <code>11</code> hblanks short of <code>263</code> into the frame's work; a frame whose work runs into it pays the vblank's interrupt whole and reads <code>263</code> or more. Retail's frame times therefore almost never land just past a vblank, and the port prices them the same way.</figcaption>
+  </figure>
+  <ul class="dg-alt-narrow">
+    <li>Step law: the ring's longest entry under <code>0xF1</code> (241 hblanks) is step 1, under <code>0x1FF</code> (511) step 2, up to <code>0x2D0</code> (720) step 3, past it step 4.</li>
+    <li>Counted from the VSync return, the vblanks fall at about 252, 515 and 778 hblanks, not 263, 526 and 789.</li>
+    <li>The retail films' frame times are thick to 251, all but empty from 252 to 257, thick again from 263, and with nothing thick from 515 to 525: a frame that reaches a vblank pays its interrupt whole.</li>
+  </ul>
+  <p>Counted from the vblank, a frame of <code>250..260</code> hblanks of work priced <code>252..262</code>, a time retail&rsquo;s frames never read: <code>nilboa</code> <code>P2[11]</code>&rsquo;s box frames (<code>257</code> of work at vsync <code>300</code>, <code>retail-exec frame-cost</code> on <code>captures/film-retail/_w80-s3/nilboa_p2_11_states</code>) run <code>269..286</code> on retail and priced <code>253..259</code>, under the rung the pad sample needs (when the game sees a press), so each page landed a frame late and the record ran <code>4</code> vsyncs behind. From the return the film holds every op on retail&rsquo;s vsync and its camera on every vsync, as does <code>bylon</code> <code>P2[17]</code>.</p>
+  <p>The frame&rsquo;s length counts from the same return. A frame whose time plus the return&rsquo;s offset reaches the vblank that ends its step is past that vblank when its work ends, so it runs a vsync longer: at step <code>2</code> a price of <code>515..525</code>, the band the ring never reads, is a three-vsync frame (<code>WorldToggles::field_cost_wall_from_return</code>, on; <code>LEGAIA_FIELD_COST_WALL_FROM_RETURN=0</code> counts the length from the vblank). Counted from the vblank, the first frame past the rung in <code>conc2</code> <code>P2[11]</code>, <code>conc2</code> <code>P2[12]</code> and <code>koin1b</code> <code>P2[5]</code> priced <code>523..524</code>, stepped <code>3</code> and ran two vsyncs where retail&rsquo;s (<code>536..538</code>) ran three; from the return the three films hold retail&rsquo;s camera on all but <code>1</code> of their vsyncs.</p>
   <p>A clip-arm model&rsquo;s quad costs more than its triangle (<code>CLIP_QUAD_CYCLES</code>, <code>617</code> beside <code>462</code>, <code>WorldToggles::field_cost_clip_quads</code>, on; <code>LEGAIA_FIELD_COST_CLIP_QUADS=0</code>): its fourth corner runs <code>FUN_80027F00</code>&rsquo;s two slab tests and the renderer&rsquo;s walk. <code>kor5</code> <code>P2[5]</code>&rsquo;s two raised models at vsync <code>77</code> of the raise cost <code>149014</code> and <code>50104</code> cycles with nothing linked (<code>130</code> triangles and <code>95</code> quads; <code>79</code> and <code>16</code>), Zeto at vsync <code>700</code> of his line <code>102780</code> (<code>63</code> and <code>82</code>, <code>14</code> kept), each within <code>2%</code> of the split price; priced as triangles the pair read <code>17000</code> cycles short and the raise&rsquo;s clone frame at vsync <code>77</code> (retail <code>697.7</code> hblanks of work, past the <code>0x2D0</code> rung) missed the rung.</p>
   <p>Each PCSX-Redux walk film&rsquo;s frame time against the interpreter&rsquo;s work for the same frame with no interrupt taken (<code>retail-exec frame-cost</code>, the <code>12,740</code> frames of the frame-cost set under the <code>0x2D0</code> rung) reads <code>2.2</code> hblanks inside one vblank (DMA and CD-ROM completions), <code>13.8</code> across one and <code>22.6</code> across two; the share priced <code>stone</code>&rsquo;s <code>662</code> hblanks of work at <code>697</code> against the <code>684</code> it measures, and every frame between the rungs high by up to <code>14</code>.</p>
   <p>The vblank&rsquo;s own handler is not a constant either: it runs the score&rsquo;s calc <code>FUN_80062F98</code>, and each note a vsync keys adds a call of the note trigger <code>FUN_80066308</code> (its voice scan <code>FUN_80066B00</code> among it) and the flush&rsquo;s key-on.</p>

@@ -20,9 +20,9 @@ use clap::Parser;
     about = "Run the full Legaia extraction pipeline (disc → PROT → categorize → sub-assets → PNG → XA → font)"
 )]
 struct Cli {
-    /// Legend of Legaia (USA) disc image: a raw Mode2/2352 `.bin` dump, or
-    /// its `.cue` sheet (the referenced BINARY track is resolved
-    /// automatically).
+    /// Legend of Legaia disc image (the USA disc, or the French, German,
+    /// Italian or Spanish one): a raw Mode2/2352 `.bin` dump, or its `.cue`
+    /// sheet (the referenced BINARY track is resolved automatically).
     bin: PathBuf,
     /// Output directory (resolved against the current directory when
     /// relative). Created if missing. Existing files are overwritten.

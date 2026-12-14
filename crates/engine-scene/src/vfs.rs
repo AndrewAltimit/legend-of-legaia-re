@@ -40,6 +40,12 @@ impl DirVfs {
 impl Vfs for DirVfs {
     fn read(&self, name: &str) -> Result<Vec<u8>> {
         let p = self.root.join(name);
+        if !p.exists()
+            && let Some(view) =
+                usa_executable_view(name, &|n| Ok(std::fs::read(self.root.join(n))?))
+        {
+            return Ok(view);
+        }
         std::fs::read(&p).with_context(|| format!("read {}", p.display()))
     }
 
@@ -66,6 +72,34 @@ impl Vfs for DirVfs {
     fn exists(&self, name: &str) -> bool {
         self.root.join(name).exists()
     }
+}
+
+/// The build of the disc behind `vfs`, from its `SYSTEM.CNF` boot line.
+/// `None` for a source without one (a bare `PROT.DAT`, a synthetic tree) or
+/// one that names a program outside the game's retail builds.
+pub fn disc_version(vfs: &dyn Vfs) -> Option<legaia_prot::DiscVersion> {
+    legaia_prot::DiscVersion::from_system_cnf(&vfs.read("SYSTEM.CNF").ok()?)
+}
+
+/// What a request for the USA executable gets on a disc that does not carry
+/// it: the disc's own executable laid out in `SCUS_942.54` coordinates
+/// ([`legaia_prot::build_map::BuildMap::usa_view_of_exe`]), when a relocation
+/// map is measured for its build. Every reader of a fixed USA table address
+/// then reads this build's copy of that table.
+///
+/// `read` reads a file of the source by name. `None` for any other name, an
+/// unmapped build, or an executable the map was not measured from.
+pub fn usa_executable_view(name: &str, read: &dyn Fn(&str) -> Result<Vec<u8>>) -> Option<Vec<u8>> {
+    use legaia_prot::build_map::BuildMap;
+    use legaia_prot::disc_version::{DiscVersion, USA_EXECUTABLE};
+
+    let bare = name.trim_start_matches(['/', '\\']);
+    if !bare.eq_ignore_ascii_case(USA_EXECUTABLE) {
+        return None;
+    }
+    let version = DiscVersion::from_system_cnf(&read("SYSTEM.CNF").ok()?)?;
+    let map = BuildMap::for_version(version)?;
+    map.usa_view_of_exe(&read(version.executable()).ok()?)
 }
 
 /// Vfs backed by a PSX `.bin` disc image. Reads files directly from the
@@ -133,11 +167,17 @@ impl DiscVfs {
 impl Vfs for DiscVfs {
     fn read(&self, name: &str) -> Result<Vec<u8>> {
         let key = normalise_disc_name(name);
-        let rec = self
-            .files
-            .get(&key)
-            .ok_or_else(|| anyhow::anyhow!("DiscVfs: '{}' not found in ISO9660 tree", name))?
-            .clone();
+        let Some(rec) = self.files.get(&key).cloned() else {
+            let own = |n: &str| -> Result<Vec<u8>> {
+                let rec = self
+                    .files
+                    .get(&normalise_disc_name(n))
+                    .ok_or_else(|| anyhow::anyhow!("DiscVfs: '{n}' not found in ISO9660 tree"))?;
+                self.read_record(rec)
+            };
+            return usa_executable_view(name, &own)
+                .ok_or_else(|| anyhow::anyhow!("DiscVfs: '{}' not found in ISO9660 tree", name));
+        };
         self.read_record(&rec)
     }
 

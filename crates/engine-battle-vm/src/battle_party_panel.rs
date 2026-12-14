@@ -805,6 +805,57 @@ fn is_glyph(b: u8) -> bool {
     (0x20..0x7F).contains(&b) || (0x80..0xC0).contains(&b) || (0xD0..0xFF).contains(&b)
 }
 
+/// A roster-arm string split at its `0xC1 <id>` name escape: what comes
+/// ahead of the name and what follows it. The NA strings open with the
+/// escape (`<name>'s team`); a PAL one can put words first (the French
+/// `L'<e>quipe de <name>`), so the name's place is wherever the escape is.
+fn split_at_name(team: &[u8]) -> Option<(&[u8], &[u8])> {
+    let at = team.iter().position(|&b| b == NAME_ESCAPE)?;
+    Some((&team[..at], team.get(at + 2..)?))
+}
+
+/// The victory pair by content, for an image whose build routine the map
+/// does not align with the NA one (the Spanish overlay's differs around
+/// these strings): the roster head - a short string holding a `0xC1 <id>`
+/// escape - directly ahead of a sentence with one `|` break and, past it,
+/// a run of blanks a figure is drawn over.
+fn scan_victory_strings(overlay: &[u8]) -> Option<(&[u8], &[u8])> {
+    let mut at = 0;
+    while let Some(hit) = overlay[at..].iter().position(|&b| b == NAME_ESCAPE) {
+        let esc = at + hit;
+        at = esc + 1;
+        // The head: back to the NUL ahead of it, on to its own NUL.
+        let start = overlay[..esc]
+            .iter()
+            .rposition(|&b| b == 0)
+            .map_or(0, |p| p + 1);
+        let Some(len) = overlay[esc + 2..].iter().take(24).position(|&b| b == 0) else {
+            continue;
+        };
+        let team_end = esc + 2 + len;
+        if esc - start > 24 {
+            continue;
+        }
+        // The sentence: the next string, past the padding NULs.
+        let Some(pad) = overlay[team_end..].iter().take(8).position(|&b| b != 0) else {
+            continue;
+        };
+        let s0 = team_end + pad;
+        let Some(slen) = overlay[s0..].iter().take(96).position(|&b| b == 0) else {
+            continue;
+        };
+        let sentence = &overlay[s0..s0 + slen];
+        let Some(bar) = sentence.iter().position(|&b| b == b'|') else {
+            continue;
+        };
+        let report = &sentence[bar + 1..];
+        if report.windows(5).any(|w| w == b"     ") && !report.contains(&b'|') {
+            return Some((&overlay[start..team_end], sentence));
+        }
+    }
+    None
+}
+
 /// Bytes as the Latin-1 `String` the hosts hand back to the font byte for
 /// byte.
 fn latin1(b: &[u8]) -> String {
@@ -817,8 +868,10 @@ fn latin1(b: &[u8]) -> String {
 pub struct DefeatText {
     /// What the solo arm appends to the lead's name.
     pub solo_suffix: String,
-    /// The roster arm's string after its leading `0xC1 <id>` name escape.
+    /// The roster arm's string after its `0xC1 <id>` name escape.
     pub team_tail: String,
+    /// The roster arm's string ahead of the escape: empty on the NA disc.
+    pub team_head: String,
 }
 
 impl DefeatText {
@@ -830,13 +883,14 @@ impl DefeatText {
         let glyphs = |b: &[u8]| b.iter().all(|&c| is_glyph(c));
         let solo = result_string(overlay_0898, DEFEAT_SOLO_SUFFIX_VA)?;
         let team = result_string(overlay_0898, DEFEAT_TEAM_VA)?;
-        let (&[escape, _operand], tail) = team.split_first_chunk::<2>()?;
-        if escape != NAME_ESCAPE || !glyphs(solo) || !glyphs(tail) || tail.is_empty() {
+        let (head, tail) = split_at_name(team)?;
+        if !glyphs(solo) || !glyphs(head) || !glyphs(tail) || (head.is_empty() && tail.is_empty()) {
             return None;
         }
         Some(Self {
             solo_suffix: latin1(solo),
             team_tail: latin1(tail),
+            team_head: latin1(head),
         })
     }
 
@@ -849,7 +903,9 @@ impl DefeatText {
     pub fn compose(&self, subject: ResultSubject, lead_name: &str) -> String {
         match subject {
             ResultSubject::Lead(_) => format!("{lead_name}{}", self.solo_suffix),
-            ResultSubject::LeadsTeam { .. } => format!("{lead_name}{}", self.team_tail),
+            ResultSubject::LeadsTeam { .. } => {
+                format!("{}{lead_name}{}", self.team_head, self.team_tail)
+            }
         }
     }
 }
@@ -867,8 +923,10 @@ impl DefeatText {
 /// raises the record.
 #[derive(Debug, Clone, PartialEq, Eq, Default)]
 pub struct EscapeText {
-    /// The roster arm's head after its leading `0xC1 <id>` name escape.
+    /// The roster arm's head after its `0xC1 <id>` name escape.
     pub team_tail: String,
+    /// The roster arm's head ahead of the escape: empty on the NA disc.
+    pub team_head: String,
     /// The successful-escape sentence (`ctx+0x159`'s tail).
     pub escaped: String,
     /// The failed-escape sentence (`ctx+0x189`'s tail).
@@ -883,8 +941,8 @@ impl EscapeText {
         let team = result_string(overlay_0898, VICTORY_TEAM_VA)?;
         let escaped = result_string(overlay_0898, ESCAPED_TAIL_VA)?;
         let failed = result_string(overlay_0898, ESCAPE_FAILED_TAIL_VA)?;
-        let (&[escape, _operand], tail) = team.split_first_chunk::<2>()?;
-        if escape != NAME_ESCAPE
+        let (head, tail) = split_at_name(team)?;
+        if !glyphs(head)
             || !glyphs(tail)
             || !glyphs(escaped)
             || !glyphs(failed)
@@ -895,6 +953,7 @@ impl EscapeText {
         }
         Some(Self {
             team_tail: latin1(tail),
+            team_head: latin1(head),
             escaped: latin1(escaped),
             failed: latin1(failed),
         })
@@ -908,7 +967,9 @@ impl EscapeText {
         let tail = if escaped { &self.escaped } else { &self.failed };
         match subject {
             ResultSubject::Lead(_) => format!("{lead_name}{tail}"),
-            ResultSubject::LeadsTeam { .. } => format!("{lead_name}{}{tail}", self.team_tail),
+            ResultSubject::LeadsTeam { .. } => {
+                format!("{}{lead_name}{}{tail}", self.team_head, self.team_tail)
+            }
         }
     }
 }
@@ -918,8 +979,10 @@ impl EscapeText {
 /// the text are carried here.
 #[derive(Debug, Clone, PartialEq, Eq, Default)]
 pub struct VictoryText {
-    /// The roster arm's head after its leading `0xC1 <id>` name escape.
+    /// The roster arm's head after its `0xC1 <id>` name escape.
     pub team_tail: String,
+    /// The roster arm's head ahead of the escape: empty on the NA disc.
+    pub team_head: String,
     /// The appended sentence up to its `|` line break: the rest of the
     /// opening line.
     pub opening_tail: String,
@@ -932,13 +995,26 @@ impl VictoryText {
     /// Read both pieces. `None` under the shapes [`DefeatText::parse`]
     /// refuses, or when the sentence has no `|` line break.
     pub fn parse(overlay_0898: &[u8]) -> Option<Self> {
+        Self::parse_at_sites(overlay_0898).or_else(|| {
+            let (team, sentence) = scan_victory_strings(overlay_0898)?;
+            Self::from_strings(team, sentence)
+        })
+    }
+
+    /// The two strings where the routine's own sites point.
+    fn parse_at_sites(overlay_0898: &[u8]) -> Option<Self> {
+        Self::from_strings(
+            result_string(overlay_0898, VICTORY_TEAM_VA)?,
+            result_string(overlay_0898, VICTORY_REPORT_VA)?,
+        )
+    }
+
+    fn from_strings(team: &[u8], sentence: &[u8]) -> Option<Self> {
         let glyphs = |b: &[u8]| b.iter().all(|&c| is_glyph(c));
-        let team = result_string(overlay_0898, VICTORY_TEAM_VA)?;
-        let sentence = result_string(overlay_0898, VICTORY_REPORT_VA)?;
-        let (&[escape, _operand], tail) = team.split_first_chunk::<2>()?;
+        let (head, tail) = split_at_name(team)?;
         let bar = sentence.iter().position(|&b| b == b'|')?;
         let (opening, report) = (&sentence[..bar], &sentence[bar + 1..]);
-        if escape != NAME_ESCAPE
+        if !glyphs(head)
             || !glyphs(tail)
             || !glyphs(opening)
             || !glyphs(report)
@@ -948,6 +1024,7 @@ impl VictoryText {
         }
         Some(Self {
             team_tail: latin1(tail),
+            team_head: latin1(head),
             opening_tail: latin1(opening),
             report: latin1(report),
         })
@@ -958,9 +1035,23 @@ impl VictoryText {
     /// first line.
     pub fn opening(&self, subject: ResultSubject, lead_name: &str) -> String {
         match subject {
-            ResultSubject::Lead(_) => format!("{lead_name}{}", self.opening_tail),
+            // A roster head that opens with an inverted mark (the Spanish
+            // one's first byte) closes on the sentence's own mark, so the
+            // lone lead's line opens with it too. Inferred from the strings'
+            // shape: the Spanish solo arm is not traced.
+            ResultSubject::Lead(_) => {
+                let mark: String = self
+                    .team_head
+                    .chars()
+                    .take_while(|&c| matches!(u32::from(c), 0xA8 | 0xAD))
+                    .collect();
+                format!("{mark}{lead_name}{}", self.opening_tail)
+            }
             ResultSubject::LeadsTeam { .. } => {
-                format!("{lead_name}{}{}", self.team_tail, self.opening_tail)
+                format!(
+                    "{}{lead_name}{}{}",
+                    self.team_head, self.team_tail, self.opening_tail
+                )
             }
         }
     }

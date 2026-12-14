@@ -38,7 +38,7 @@ pub fn item_names(exe: &[u8], exe_name: &str) -> Result<Value> {
     if table_va_for_exe(&key).is_none() {
         bail!(
             "the item table of {key} is not known; the USA disc ({USA_EXE}) and the French, \
-             German and Italian discs are"
+             German, Italian and Spanish discs are"
         );
     }
     let Some(table) = ItemNameTable::from_exe(exe, &key) else {

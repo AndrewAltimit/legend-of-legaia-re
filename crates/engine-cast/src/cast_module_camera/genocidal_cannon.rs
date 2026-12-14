@@ -22,6 +22,16 @@ pub const GENOCIDAL_CANNON_BODY: u32 = crate::cast_module_ticks::GENOCIDAL_CANNO
 /// `0x801F92A8`, which arm `0x0C` hides.
 const ARM0_RECORDS: [u32; 2] = [0x801F_8490, 0x801F_84AC];
 
+/// The records the body's pool flushes leave running: arm 0 seats its two
+/// through `FUN_80021B04` itself (`jal` at `0x801F6B48` and `0x801F6B60`), not
+/// through the pool wrapper `FUN_80050ED4`, so neither is in the table
+/// `0x801C90F0` the flush `FUN_80050E74` walks. The first is the starfield
+/// page's scroller (render mode `4`, a row a vsync over `(512, 0, 128, 256)`):
+/// a retail RAM image of arm 6, three flushes on, holds it live off the table
+/// with its rect still rolling, and the wash's stars drift up by the frame
+/// step a pass from arm 6 to arm `0x0C` because of it.
+pub const GENOCIDAL_CANNON_FLUSH_SPARES: [u32; 2] = ARM0_RECORDS;
+
 /// Arm 1's record at the origin (`0x801F6C9C..0x801F6CF0`).
 const ARM1_RECORD: u32 = 0x801F_864C;
 
@@ -365,6 +375,18 @@ mod tests {
         assert!(a1.hold, "arm 1 holds on the seed");
         assert_eq!(a1.drift.map(|d| d.tr_z), Some(-256));
         assert_eq!(a1.party_write.render_flag, Some(0xFF));
+    }
+
+    /// The flushes spare exactly arm 0's two `FUN_80021B04` seats.
+    #[test]
+    fn the_pool_flushes_spare_arm_zeros_records() {
+        assert_eq!(GENOCIDAL_CANNON_FLUSH_SPARES, [0x801F_8490, 0x801F_84AC]);
+        let a0 = genocidal_cannon_camera(&mut ModuleCamState::default(), 0, seats());
+        let seated: Vec<SpawnRecord> = a0.pass_spawns.iter().flatten().map(|s| s.record).collect();
+        assert_eq!(
+            seated,
+            GENOCIDAL_CANNON_FLUSH_SPARES.map(SpawnRecord::Module)
+        );
     }
 
     /// Arms 2 and 6 move clip 8's loop bounds; arm `0x11` spends the latch.

@@ -71,6 +71,62 @@ rect off the display buffers (`x >= 320`, at least `8 x 8`, no live part's) with
 the state holds there (`retail_retired_scroll_rects`, `LEGAIA_RC_RETIRED_SCROLLS=1`). A
 harness seat.
 
+## The inject and the gate stand on the capture's bodies
+
+Two seats keep the replay's own fight from showing in a film.
+
+**Body pairs at the inject.** The ground a film's inject stands the combatants on is the
+recording's at the cast begin, which in retail is the action seed's recentre `FUN_801EFE44`: it
+squashes and centres the live pairs `+0x34` / `+0x38` and leaves the body pairs `+0x3C` /
+`+0x40` where the last draw stored them, a pose offset from each body. The separation pass of
+that frame measures those. The ground seat stands a body pair on its live pair, and a body the
+lead-in's prompt camera never drew keeps it there, so the inject refreshes every body pair off
+the pose (`World::dispatch_inflight_seed` under `seed_mp_unpaid`). Without it the eight heal
+films on `battle_jou_party_vahn_power_punch_open` whose patient is the third member pushed him
+and the monster standing beside him `(5, 7)` apart on the seed pass - live gap `(82, 112)`
+against a drawn `(90, 170)` and a window of `181` - where retail pushes them `(1, 3)` once,
+`29` vsyncs into the cast, and the patient's close-up carried the difference through the whole
+effect (`exact` `.834` to `.887`; `.993` to `.998` with the refresh). A harness seat: in play
+the port's recentre carries the pair with the body (`move_battle_pool`).
+
+The inject also holds the separation pass until the action seed's own pass has run
+(`BattleState::inject_separation_held`). The replay injects at its first prompt, some twenty
+passes ahead of the seed, and each of those would measure the bodies on a ground retail's only
+reach on the seed's pass: `spirit_gala`'s caster was pushed `(1, 3)` there and her close-up
+opened three units of focus off (`exact` `.953`; `.999` held). A harness seat.
+
+**Ailments at the gate.** A `--physical` film reaches its gate through a fight the replay
+plays itself, and a hit that lands on the way strips Sleep or Numb as it does in play. The
+state's status word is the gate's, so the gate stands each seeded seat's ailments back on the
+bar seed's word with no cure announced (`bar_seeds::reseat_bar_status`).
+`battle_map02_lip_kid_strike` holds Numb `0x400` on the third member, who stands beside the
+camera and draws as its near ghost: retail's anim tick skips a Numb idle
+(`0x80047638..0x800476D4`), so his panels hold one pose through the strike (cursor `92` on
+every row of `pairs.csv`), and a replay that had woken him swayed them across the sky. A
+harness seat.
+
+**The make-way step at the gate.** State `0x14` writes each bystander's heading
+`ctx[+0x6E6 + slot*2]` and the countdown `ctx[+0x6D6]` off where the attacker stood, and the SM
+tail steps the bystanders until the countdown drains. A replay that armed on another pass
+reaches the gate with other words: `battle_cave01_blue_piura_strike`'s state holds one step due
+along `0x400` where the replay had three due along `1043`, and the second monster stood `29`
+units off retail's through the strike; `battle_jou_party_noa_super_tempest_open`'s holds two
+passes due that the replay had already spent, which left every bystander `(44, 22)` short and
+the body beside the camera in another place for the opening's seventeen passes. A `--physical`
+film stands both on the action context at the gate (`LEGAIA_DIAG_FILM_MAKE_WAY`, read off the
+state by `state_make_way`). A harness seat.
+
+**A flash still draining at the gate.** The decay arm of the tint state machine drains a
+flash's blend `+0x0C` by `0x20` a vsync, and while any is left the tint pass skips the distance
+fade (`0x8004AA04`), so a far body draws at its own colour. The still's seat
+(`LEGAIA_SEAT_TINT_BLENDS`) is stood at the settle tick, and the replay's walk to the gate
+drains it: `battle_taiku_terror_face_strike`'s state holds `0xD00` on all three party seats,
+`104` vsyncs of the film, and the replay's party drew under the fade from the first pass, a
+colour step dark over the whole `0x1F` band. A `--physical` film stands the state's blend and
+lanes on every decay-arm seat at the gate (`LEGAIA_DIAG_FILM_TINT`, read off the state by
+`state_tint_blends`): that film reads `.9949` exact with it and `.9855` without,
+`deene_lapis_strike` `.9987` and `.9807`. A harness seat.
+
 ## A gate film's seed
 
 A gate film (`--physical`) opens on the capture's gate, not on the first pass in the state,

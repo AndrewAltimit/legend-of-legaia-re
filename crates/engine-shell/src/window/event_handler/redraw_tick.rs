@@ -1234,6 +1234,8 @@ impl PlayWindowApp {
         }
         #[cfg(feature = "oracles")]
         self.seat_gate_rand();
+        #[cfg(feature = "oracles")]
+        self.seat_film_score();
         self.seat_strike_deal();
         self.diag_walk_poke();
         match self.session.tick() {

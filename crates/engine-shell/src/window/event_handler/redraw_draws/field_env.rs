@@ -23,8 +23,18 @@ impl<'m> DrawCtx<'_, 'm> {
                 .as_deref()
                 .is_none_or(|f| f.split(',').any(|s| s == name))
         };
+        use super::super::redraw_gpu_cost::note_layer;
+        use legaia_engine_field::camera_frame::{OverworldLinkClass as Link, overworld_link_rank};
+        note_layer("start", out.draws.len(), out.color_draws.len());
         self.push_field_terrain(out, &layer_on);
+        note_layer("terrain", out.draws.len(), out.color_draws.len());
+        // The frame's link order (`camera_frame::prim_link_entries`): the
+        // placed objects and the NPCs are the actor lists' and link ahead of
+        // the decoration sweep's cells (`push_field_terrain` marks those and
+        // the ground); the lead, pushed with the actors, links first.
+        let actors_from = (out.draws.len(), out.color_draws.len());
         self.push_field_placements(out, cues, &layer_on);
+        note_layer("placements", out.draws.len(), out.color_draws.len());
         // Occlusion-fade draw watermark: every draw pushed so
         // far is scene ENVIRONMENT (terrain, placements, posed
         // props, their colour halves) - fadeable. Everything
@@ -54,7 +64,17 @@ impl<'m> DrawCtx<'_, 'm> {
                 mask(out.color_draws.len(), &out.color_occl_fade_marks),
             )));
         }
+        // The placed objects link with the actor lists, ahead of every NPC
+        // body; the NPCs and the lead's colour half mark their own draws
+        // (`push_field_npcs`), and a draw that pass leaves unmarked links
+        // with the effect nodes.
+        let actor = overworld_link_rank(Link::Actor, (0, 0));
+        out.link_rank_marks
+            .extend((actors_from.0..out.draws.len()).map(|i| (i, actor)));
+        out.color_link_rank_marks
+            .extend((actors_from.1..out.color_draws.len()).map(|i| (i, actor)));
         self.push_field_npcs(out, cues, &layer_on);
+        note_layer("npcs", out.draws.len(), out.color_draws.len());
     }
 
     /// The field ground (or its visible-tile crop) and the terrain tiles,
@@ -77,10 +97,16 @@ impl<'m> DrawCtx<'_, 'm> {
             color_order_marks,
             occl_fade_marks,
             color_occl_fade_marks,
+            link_rank_marks,
+            color_link_rank_marks,
             ..
         } = out;
         let fade = app.occl_fade.borrow();
         let fade = fade.draws();
+        // A frame drawn by entry takes no coplanar depth lift
+        // (`FieldDrawLifts::depth_draw`).
+        let linked = self.r.link_entries_active();
+        use legaia_engine_field::camera_frame::{OverworldLinkClass as Link, overworld_link_rank};
         use legaia_engine_scene::field_occlusion::OCCLUDER_LIST_TERRAIN;
         // Bulk ground FIRST: the `.MAP` floor-grid
         // heightfield (the `0x1000` ground layer - most
@@ -106,6 +132,8 @@ impl<'m> DrawCtx<'_, 'm> {
         if layer_on("hf")
             && let Some(hf_mesh) = ground
         {
+            // The ground emitter runs last in the decoration sweep.
+            link_rank_marks.push((draws.len(), overworld_link_rank(Link::Ground, (0, 0))));
             draws.push(SceneDraw {
                 mesh: hf_mesh,
                 mvp: cam,
@@ -170,6 +198,7 @@ impl<'m> DrawCtx<'_, 'm> {
                         di,
                         facing_model(model, app.field_terrain_facing.get(di)),
                         cam,
+                        linked,
                     );
                     if app
                         .field_terrain_cell_keys
@@ -178,6 +207,15 @@ impl<'m> DrawCtx<'_, 'm> {
                     {
                         occl_fade_marks.push(draws.len());
                     }
+                    link_rank_marks.push((
+                        draws.len(),
+                        overworld_link_rank(
+                            Link::Decoration,
+                            app.field_terrain_cell_keys
+                                .get(di)
+                                .map_or((0, 0), |k| k.cell),
+                        ),
+                    ));
                     draws.push(SceneDraw {
                         mesh,
                         mvp: cam * model,
@@ -211,6 +249,7 @@ impl<'m> DrawCtx<'_, 'm> {
                         di,
                         facing_model(model, app.field_terrain_color_facing.get(di)),
                         cam,
+                        linked,
                     );
                     if app
                         .field_terrain_color_cell_keys
@@ -219,6 +258,15 @@ impl<'m> DrawCtx<'_, 'm> {
                     {
                         color_occl_fade_marks.push(color_draws.len());
                     }
+                    color_link_rank_marks.push((
+                        color_draws.len(),
+                        overworld_link_rank(
+                            Link::Decoration,
+                            app.field_terrain_color_cell_keys
+                                .get(di)
+                                .map_or((0, 0), |k| k.cell),
+                        ),
+                    ));
                     color_draws.push(ColorSceneDraw {
                         mesh,
                         mvp: cam * model,
@@ -244,6 +292,9 @@ impl<'m> DrawCtx<'_, 'm> {
         let effect_clip = |key: legaia_engine_field::object_tint::ActorTintKey, model: &Mat4| {
             cues.effect_clip(key, model)
         };
+        // A frame drawn by entry takes no coplanar depth lift
+        // (`FieldDrawLifts::depth_draw`).
+        let linked = self.r.link_entries_active();
         let posed_prop_baked_v = &store.posed.posed_prop_baked_v;
         let posed_prop_baked_c = &store.posed.posed_prop_baked_c;
         let posed_prop_live_v = &store.posed.posed_prop_live_v;
@@ -461,6 +512,7 @@ impl<'m> DrawCtx<'_, 'm> {
                         di,
                         *model,
                         cam,
+                        linked,
                     );
                     c * m
                 };
@@ -586,6 +638,7 @@ impl<'m> DrawCtx<'_, 'm> {
                         di,
                         *model,
                         cam,
+                        linked,
                     );
                     c * m
                 };

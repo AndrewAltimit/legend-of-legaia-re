@@ -232,6 +232,33 @@ impl PlayWindowApp {
             {
                 self.session.host.world.seat_capture_seek_left(left);
             }
+            // `LEGAIA_CAPTURE_ARRIVAL=cue:<level>`: the gate opens on the
+            // first frame at or past the capture's column level, up to a
+            // frame's ramp over it; the columns stand on the capture's own
+            // (`World::seat_arrival_cue`).
+            if let Some(legaia_engine_capture::arrival_gate::ArrivalGate::Cue(level)) =
+                sc.arrival_gate
+                && std::env::var_os("LEGAIA_DIAG_ARRIVAL_CUE_UNSEATED").is_none()
+                && self.capture_gate_met()
+            {
+                let was = self.session.host.world.seat_arrival_cue(level);
+                if !was.is_empty() {
+                    eprintln!("arrival cue: {was:?} seated on {level}");
+                }
+                // `LEGAIA_SEAT_ARRIVAL_POS=x,y,z`: and where the capture's
+                // own columns stand (`World::seat_arrival_position`).
+                static AT: std::sync::OnceLock<Option<[i16; 3]>> = std::sync::OnceLock::new();
+                if let Some(at) = *AT.get_or_init(|| {
+                    let v = std::env::var("LEGAIA_SEAT_ARRIVAL_POS").ok()?;
+                    let mut it = v.split(',').map(|x| x.trim().parse::<i16>());
+                    Some([it.next()?.ok()?, it.next()?.ok()?, it.next()?.ok()?])
+                }) {
+                    let moved = self.session.host.world.seat_arrival_position(at);
+                    if moved > 0 {
+                        eprintln!("arrival position: {moved} spawns seated on {at:?}");
+                    }
+                }
+            }
             // Ahead of the cast it forks: battle init clears the word.
             if let Some(n) = sc.seat_ai_counter
                 && self.session.host.world.casting.active_summon.is_none()

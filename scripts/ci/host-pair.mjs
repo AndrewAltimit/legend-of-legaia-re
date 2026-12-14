@@ -118,6 +118,20 @@ export const SCENES = {
   /* The player Seru casts whose creature, trail ring and packets each stage their own arms:
    * Theeder (0x82), Viguro (0x87), Nova (0x8B), Mushura (0x8D), Barra (0x8F), Kemaro (0x90),
    * Slippery (0x92), and the Ra-Seru summon Mule (0x9B). */
+  /* Gimard's Burning Attack (0x81): its flame puffs are the effect pool's billboards, which
+   * link ahead of the bodies and reach the page as a stream of their own. */
+  cast_gimard: { scene: 'map01', ticks: 900, every: 30, battle: 30, inflight: [0, 0x81, 3] },
+  /* The rest of the player Seru block (0x83..0x89 less Viguro), each with its struck target
+   * on screen, and two monster moves seated on a map01 monster (Fire Breath 0x25, Tail Fire
+   * 0x27): the sweep that reads whether a summon's or a target's body leaves a host's frame. */
+  cast_83: { scene: 'map01', ticks: 900, every: 30, battle: 30, inflight: [0, 0x83, 3] },
+  cast_84: { scene: 'map01', ticks: 900, every: 30, battle: 30, inflight: [0, 0x84, 3] },
+  cast_85: { scene: 'map01', ticks: 900, every: 30, battle: 30, inflight: [0, 0x85, 3] },
+  cast_86: { scene: 'map01', ticks: 900, every: 30, battle: 30, inflight: [0, 0x86, 3] },
+  cast_88: { scene: 'map01', ticks: 900, every: 30, battle: 30, inflight: [0, 0x88, 3] },
+  cast_89: { scene: 'map01', ticks: 900, every: 30, battle: 30, inflight: [0, 0x89, 3] },
+  cast_fire_breath: { scene: 'map01', ticks: 1200, every: 30, battle: 30, monsterCast: [3, 0x25], taps: [[450, 'Cross']] },
+  cast_tail_fire: { scene: 'map01', ticks: 1200, every: 30, battle: 30, monsterCast: [3, 0x27], taps: [[450, 'Cross']] },
   cast_theeder: { scene: 'map01', ticks: 900, every: 30, battle: 30, inflight: [0, 0x82, 3] },
   cast_viguro: { scene: 'map01', ticks: 900, every: 30, battle: 30, inflight: [0, 0x87, 3] },
   cast_nova: { scene: 'map01', ticks: 900, every: 30, battle: 30, inflight: [0, 0x8B, 3] },

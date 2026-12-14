@@ -76,6 +76,9 @@ unsafe impl GlobalAlloc for CountingAlloc {
 /// allocations a frame between two builds) and prints eight frames a stack.
 static SITE_SAMPLE: AtomicU64 = AtomicU64::new(97);
 static SITE_DEPTH: AtomicU64 = AtomicU64::new(4);
+/// `LEGAIA_DIAG_ALLOC_SITE_MIN_BYTES=N`: only allocations of `N` bytes or
+/// more are sampled, for finding where a rise in bytes (not in count) is.
+static SITE_MIN_BYTES: AtomicU64 = AtomicU64::new(0);
 static SITES_ARMED: AtomicBool = AtomicBool::new(false);
 static SITES: Mutex<Vec<std::backtrace::Backtrace>> = Mutex::new(Vec::new());
 thread_local! {
@@ -115,7 +118,9 @@ fn note_alloc(size: usize) {
     }
     let n = ALLOCS.fetch_add(1, Ordering::Relaxed);
     ALLOC_BYTES.fetch_add(size as u64, Ordering::Relaxed);
-    if SITES_ARMED.load(Ordering::Relaxed) && n.is_multiple_of(SITE_SAMPLE.load(Ordering::Relaxed))
+    if SITES_ARMED.load(Ordering::Relaxed)
+        && size as u64 >= SITE_MIN_BYTES.load(Ordering::Relaxed)
+        && n.is_multiple_of(SITE_SAMPLE.load(Ordering::Relaxed))
     {
         take_site();
     }
@@ -386,6 +391,12 @@ pub fn end_frame() {
             {
                 SITE_SAMPLE.store(every, Ordering::Relaxed);
                 SITE_DEPTH.store(8, Ordering::Relaxed);
+            }
+            if let Some(min) = std::env::var("LEGAIA_DIAG_ALLOC_SITE_MIN_BYTES")
+                .ok()
+                .and_then(|v| v.parse::<u64>().ok())
+            {
+                SITE_MIN_BYTES.store(min, Ordering::Relaxed);
             }
             SITES_ARMED.store(true, Ordering::Relaxed);
         }

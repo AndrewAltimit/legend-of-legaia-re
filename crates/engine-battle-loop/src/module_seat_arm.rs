@@ -355,6 +355,20 @@ pub const SEATS_ON_PASS: [u32; 23] = [
     931, 932, 933, 934,
 ];
 
+/// The modules whose seat arm polls ahead of the installer but whose seat the
+/// host stands on entry (see [`SEATS_ON_PASS`], PROT 0912): until the arm lets
+/// through, retail has no node on seat 7, so the stood creature neither ticks
+/// nor draws. The `0x8A` recording's first creature row reads cursor `1` on
+/// the pass that leaves arm 2, four passes after the arm is entered; ticked
+/// from entry, the clip ran four sixteenths ahead through arms 8 to 10.
+pub const ENTRY_SEATED_BEHIND_POLL: [u32; 1] = [912];
+
+/// Whether PROT `prot_entry`'s creature, stood on entry of seat arm `arm`,
+/// is still behind the arm's poll at module phase `phase`.
+pub fn seat_behind_poll(prot_entry: Option<u32>, arm: u8, phase: u8) -> bool {
+    prot_entry.is_some_and(|e| ENTRY_SEATED_BEHIND_POLL.contains(&e)) && phase == arm
+}
+
 /// Whether PROT `prot_entry`'s owed seat is due at module phase `phase`,
 /// given its seat arm `arm`.
 pub fn seat_due(prot_entry: Option<u32>, arm: u8, phase: u8) -> bool {
@@ -378,6 +392,16 @@ mod seat_due_tests {
         assert_eq!(w.colour, Some(0));
         // The tint state alone: the arm stores no blend word `+0x0C`.
         assert_eq!((w.flag, w.tint), (Some(0xFF), None));
+    }
+
+    /// PROT 0912's creature stands from arm 2's entry and is no node until
+    /// the arm's poll lets through.
+    #[test]
+    fn freed_stands_behind_its_poll_through_arm_two() {
+        assert!(seat_behind_poll(Some(912), 2, 2));
+        assert!(!seat_behind_poll(Some(912), 2, 3));
+        assert!(!seat_behind_poll(Some(910), 2, 2));
+        assert!(!seat_behind_poll(None, 2, 2));
     }
 
     /// A gate ahead of the installer holds the seat to the arm's pass (PROT

@@ -108,8 +108,18 @@ impl LegaiaRuntime {
         let bytes = host
             .index
             .entry_bytes(legaia_ui_formats::title_pak::PROT_INDEX_PRIMARY as u32);
+        // The entry's last title page (the one a PAL disc draws), with the
+        // strip records its menu overlay addresses that page by.
         let atlas = bytes.ok().and_then(|b| {
-            build_atlas_from_prot_888(&b, legaia_ui_formats::title_pak::TITLE_TIM_OFFSET).ok()
+            let mut atlas =
+                build_atlas_from_prot_888(&b, legaia_ui_formats::title_pak::title_tim_offset(&b))
+                    .ok()?;
+            atlas.strip_records = host
+                .index
+                .entry_bytes(legaia_ui_formats::title_pak::PROT_INDEX_OVERLAY as u32)
+                .ok()
+                .and_then(|o| legaia_ui_formats::title_pak::title_strip_records(&o));
+            Some(atlas)
         });
         if atlas.is_none() {
             crate::console_log("boot title: PROT 0888 title art unavailable");
@@ -482,7 +492,13 @@ impl LegaiaRuntime {
             .boot_front_end
             .as_ref()
             .and_then(|fe| fe.logos_session())
-            .map(|s| s.current_packets())
+            .map(|s| {
+                s.current_packets_on(
+                    self.boot_logos_atlas
+                        .as_ref()
+                        .and_then(|a| a.pair_quads.as_ref()),
+                )
+            })
         else {
             return Vec::new();
         };
@@ -588,7 +604,7 @@ impl LegaiaRuntime {
             return serde_json::json!({ "active": true, "sprites": [], "wash": wash }).to_string();
         }
         let quads: Vec<LogoQuadView> = session
-            .current_quads()
+            .current_quads_on(atlas.pair_quads.as_ref())
             .iter()
             .map(|q| LogoQuadView {
                 src: q.src,
@@ -784,12 +800,17 @@ impl LegaiaRuntime {
         origin: (i32, i32),
         scale: u32,
     ) -> Vec<SpriteDraw> {
-        if self.title_atlas.is_none() {
+        let Some(atlas) = self.title_atlas.as_ref() else {
             return Vec::new();
-        }
-        legaia_engine_screens::title_screens::title_band_state(session)
+        };
+        let mut sprites = legaia_engine_screens::title_screens::title_band_state(session)
             .map(|state| ui::title_band_sprites(state, origin, scale))
-            .unwrap_or_default()
+            .unwrap_or_default();
+        // A PAL disc's menu rows sit where its own strip records put them.
+        if let Some(records) = atlas.strip_records.as_ref() {
+            ui::retarget_title_strips(&mut sprites, records, scale);
+        }
+        sprites
     }
 
     /// Whether the title art stands behind the Continue screen this frame:

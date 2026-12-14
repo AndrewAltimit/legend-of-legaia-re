@@ -314,6 +314,11 @@ pub fn battle_hud_frame_draws(
             panels_parked: !bh::battle_panels_visible(w),
             begin_tab: bh::battle_begin_tab_visible(w) || bh::battle_run_tab_alone(w),
             run_tab: bh::battle_run_tab_alone(w),
+            tab_words: {
+                use legaia_ui_formats::battle_ui_strings::BattleUiLabel;
+                let word = |l| w.battle.ui_strings.get(l).filter(|s| !s.is_empty());
+                word(BattleUiLabel::Begin).zip(word(BattleUiLabel::Run))
+            },
             begin_tab_offset: bh::battle_begin_tab_offset(w),
             begin_tab_from: bh::battle_begin_tab_from(w),
             third_tab: third_tab.as_deref(),

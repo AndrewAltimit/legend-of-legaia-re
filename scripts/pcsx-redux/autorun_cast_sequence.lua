@@ -202,6 +202,15 @@
 --                        focus trio (stored negated) with the depth word
 --                        ctx[+0x6D0] and all nine {step, endpoint} records
 --                        of the tween table ctx[+0x118C]
+--   LEGAIA_PAIRS_TRACE   1 = also write pairs.csv, one row per in-battle
+--                        vsync before and after the inject: every seat's
+--                        live pair +0x34/+0x38, body pair +0x3C/+0x40,
+--                        whether its colour word +0x04 is raised, its clip,
+--                        node cursor, facing +0x46 and status word +0x16E:
+--                        what the separation
+--                        pass FUN_80051078 reads, and where a near-camera
+--                        ghost stands (the engine half is the child's
+--                        LEGAIA_DIAG_CAST_PAIRS)
 --   LEGAIA_PRE_SHOTS     1 = with LEGAIA_PRE_TRACE, also take a frame each
 --                        vsync before the inject while the action state is
 --                        a strike / return / Done one (0x1E..0x20, 0x50..0x5A)
@@ -791,10 +800,17 @@ probe.run({
         -- The live camera pose (pitch / yaw `0x8007B790/92`, TR
         -- `0x800840B8..C0`) with the yaw and TR z records of the tween
         -- table `ctx[+0x118C]` (`{step, endpoint}`): a module shot's walk.
-        creature = probe.csv_open(probe.out_path("creature.csv"), "vsync,clip,staged,cursor,x,y,z,facing")
+        creature = probe.csv_open(probe.out_path("creature.csv"), "vsync,clip,staged,cursor,x,y,z,facing,shatter,colour,flag,hp")
         cam = probe.csv_open(probe.out_path("cam.csv"),
             "vsync,st7,phase,step,pitch,yaw,trx,try,trz,yaw_inc,yaw_end,trz_inc,trz_end")
         probe.cast_sfx.csv = probe.csv_open(probe.out_path("sfx.csv"), "vsync,frame,st7,phase,slot,id,drain")
+        if probe.getenv_num("LEGAIA_PAIRS_TRACE", 0) ~= 0 then
+            local h = "vsync,st7,acting,step"
+            for s = 0, 7 do
+                h = h .. string.format(",s%dlx,s%dlz,s%dbx,s%dbz,s%ddrawn,s%dclip,s%dcur,s%dfacing,s%dstatus", s, s, s, s, s, s, s, s, s)
+            end
+            probe.pairs_csv = probe.csv_open(probe.out_path("pairs.csv"), h)
+        end
         if PRE_TRACE then
             pre = probe.csv_open(probe.out_path("pre.csv"),
                 "vsync,ctx6,st7,acting,step,c6da,c15,c87c," ..
@@ -1409,6 +1425,25 @@ probe.run({
             PCSX.log(string.format("[inject t%d] spell=0x%02X target=%d acting=%d",
                 elapsed, SPELL, TARGET_SEAT, acting))
         end
+        if probe.pairs_csv ~= nil and in_battle then
+            local cols = {}
+            for s = 0, 7 do
+                local a = actor(s)
+                if a ~= nil then
+                    local node = u32(a + 0x22C)
+                    local function s16(off)
+                        local v = u16(a + off)
+                        return v >= 0x8000 and v - 0x10000 or v
+                    end
+                    cols[#cols + 1] = string.format("%d,%d,%d,%d,%d,%d,%d,%d,%d", s16(0x34), s16(0x38), s16(0x3C), s16(0x40),
+                        u32(a + 4) ~= 0 and 1 or 0, u8(a + 0x1D9),
+                        ptr_ok(node) and u16(node + 0x68) or -1, u16(a + 0x46), u16(a + 0x16E))
+                else
+                    cols[#cols + 1] = "0,0,0,0,-1,-1,-1,-1,0"
+                end
+            end
+            probe.pairs_csv:row("%d,%d,%d,%d,%s", elapsed, st7, acting, probe.read_scratch_u8(0x1F800393), table.concat(cols, ","))
+        end
         if not injected and in_battle then pre_trace_row(cx, st7, acting, elapsed) end
         if not injected then return end
         if SAVE_INJECT and not inject_saved then
@@ -1527,8 +1562,9 @@ probe.run({
                     if v >= 0x8000 then v = v - 0x10000 end
                     return v
                 end
-                creature:row("%d,%d,%d,%d,%d,%d,%d,%d", elapsed, u8(a + 0x1D9), u8(a + 0x1DA),
-                    ptr_ok(node) and u16(node + 0x68) or -1, sh7(0x34), sh7(0x36), sh7(0x38), sh7(0x46))
+                creature:row("%d,%d,%d,%d,%d,%d,%d,%d,%d,%d,%d,%d", elapsed, u8(a + 0x1D9), u8(a + 0x1DA),
+                    ptr_ok(node) and u16(node + 0x68) or -1, sh7(0x34), sh7(0x36), sh7(0x38), sh7(0x46),
+                    u16(a + 0x1BA), u32(a + 0x04), u8(a + 0x21C), u16(a + 0x14C))
             end
         end
         -- The cue ring's ready edges (see sfx.csv in the header).

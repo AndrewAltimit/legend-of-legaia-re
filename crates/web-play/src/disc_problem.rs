@@ -19,8 +19,8 @@ pub fn disc_problem_head_len() -> usize {
 
 const HEAD_SECTORS: usize = 128;
 
-/// The executable of the one disc the engine runs.
-const USA_EXECUTABLE: &str = "SCUS_942.54";
+/// The USA disc's executable, which a patched USA disc keeps.
+const USA_EXECUTABLE: &str = legaia_prot::disc_version::USA_EXECUTABLE;
 
 /// [`problem`] for the page: two sentences for the player, empty when the file
 /// may be tried.
@@ -74,18 +74,30 @@ pub fn problem(name: &str, head: &[u8], file_len: u64) -> Option<String> {
                 .into(),
         );
     }
-    // The desktop programs refuse another region's disc the same way. A patched
-    // USA disc keeps its executable and passes.
+    // The page runs the USA disc, and the French, German, Italian and
+    // Spanish ones through their relocation maps (experimental, as on the
+    // desktop engine). Another build is named for what it is. A patched USA
+    // disc keeps its executable and passes.
     if let Some(cnf) = psx_iso::iso9660::read_file_in_source(head, "SYSTEM.CNF")
         && let Ok(detected) = psx_iso::region::parse(&cnf)
         && !detected.executable.eq_ignore_ascii_case(USA_EXECUTABLE)
     {
-        return Some(format!(
-            "This is the {} release ({}). The engine runs the USA disc ({USA_EXECUTABLE}): \
-             choose that one.",
-            detected.region.name(),
-            detected.executable,
-        ));
+        use legaia_prot::{DiscVersion, Support};
+        return Some(match DiscVersion::from_executable(&detected.executable) {
+            Some(v) if v.support() == Support::Experimental => return None,
+            Some(v) => format!(
+                "This is the {} release ({}). {}",
+                v.name(),
+                v.executable(),
+                legaia_prot::PLAYABLE_RELEASES,
+            ),
+            None => format!(
+                "This is the {} release ({}). {}",
+                detected.region.name(),
+                detected.executable,
+                legaia_prot::PLAYABLE_RELEASES,
+            ),
+        });
     }
     None
 }
@@ -139,25 +151,31 @@ mod tests {
         assert_eq!(problem("PROT.DAT", b"not a sector", 5000), None);
     }
 
-    /// The disc with its `SYSTEM.CNF` naming the PAL executable. Skips without a
-    /// disc.
+    /// The disc with its `SYSTEM.CNF` naming another build's executable: a
+    /// mapped PAL build is tried, an unmapped one is refused as the release
+    /// it is. Skips without a disc.
     #[test]
-    fn another_regions_disc_is_refused() {
+    fn another_regions_disc_is_tried_or_named() {
         let Ok(path) = std::env::var("LEGAIA_DISC_BIN") else {
             return;
         };
         let Ok(bytes) = std::fs::read(&path) else {
             return;
         };
-        let mut head = bytes[..disc_problem_head_len()].to_vec();
-        // Past the directory record of the same name.
-        let at = head
-            .windows(12)
-            .position(|w| w == b"\\SCUS_942.54")
-            .expect("the boot line in the head");
-        head[at + 1..at + 12].copy_from_slice(b"SCES_019.44");
-        let p = problem("disc.bin", &head, bytes.len() as u64).unwrap();
-        assert!(p.contains("SCES_019.44"), "{p}");
+        let renamed = |exe: &[u8; 11]| {
+            let mut head = bytes[..disc_problem_head_len()].to_vec();
+            // Past the directory record of the same name.
+            let at = head
+                .windows(12)
+                .position(|w| w == b"\\SCUS_942.54")
+                .expect("the boot line in the head");
+            head[at + 1..at + 12].copy_from_slice(exe);
+            problem("disc.bin", &head, bytes.len() as u64)
+        };
+        assert_eq!(renamed(b"SCES_019.47"), None);
+        let p = renamed(b"SCES_017.52").unwrap();
+        assert!(p.contains("SCES_017.52"), "{p}");
+        assert!(p.ends_with(legaia_prot::PLAYABLE_RELEASES), "{p}");
     }
 
     /// The disc's own bytes: whole, it is fine; its first sectors alone read

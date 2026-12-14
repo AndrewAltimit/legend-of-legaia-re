@@ -540,7 +540,13 @@ impl CharacterRecord {
     pub fn set_name(&mut self, name: &str) {
         let field = &mut self.raw[NAME_OFFSET..NAME_OFFSET + NAME_LEN];
         field.fill(0);
-        for (dst, b) in field.iter_mut().zip(name.bytes()) {
+        // The inverse of [`Self::name`]: a `char` up to `U+00FF` is the
+        // glyph byte of that value, so a name typed with a PAL grid's
+        // accented letters keeps one byte a letter.
+        let bytes = name
+            .chars()
+            .map(|c| u8::try_from(u32::from(c)).unwrap_or(b'?'));
+        for (dst, b) in field.iter_mut().zip(bytes) {
             *dst = b;
         }
     }

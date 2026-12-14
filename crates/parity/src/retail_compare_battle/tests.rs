@@ -1369,6 +1369,57 @@ fn a_lone_member_rewrite_reads_back_as_the_party_code() {
     assert_eq!(ram_read::seed_target_code(&ram, ctx, actor), 0);
 }
 
+/// A replayed cast writes its caster's heading alone, so the target takes
+/// the capture's: the heading its own last turn left it on
+/// (`flute_lippian_midcast`: the Gobu Gobu on `2138`, Vahn on the cast's
+/// own `78`).
+#[test]
+fn a_replayed_cast_seeds_its_targets_heading() {
+    let mut ram = vec![0u8; 0x20_0000];
+    let ctx = 0x800E_B654;
+    put32(&mut ram, BATTLE_CTX, ctx);
+    put8(&mut ram, ctx, 1);
+    put8(&mut ram, ctx + 1, 2);
+    put8(&mut ram, ctx + 6, 0xFF);
+    put8(&mut ram, ctx + 7, 0x32);
+    put8(&mut ram, FORMATION_CELL, 0x04);
+    put8(&mut ram, FORMATION_CELL + 1, 0x04);
+    for (slot, base) in [(0u32, 0x800E_C9E8u32), (3, 0x800E_D264), (4, 0x800E_D538)] {
+        put32(&mut ram, ACTOR_TABLE + slot * 4, base);
+        put16(&mut ram, base + 0x14C, 50);
+        put16(&mut ram, base + 0x14E, 50);
+    }
+    let mut b = RetailBattle::from_ram(&ram).expect("seedable");
+    b.active_actor = 0;
+    b.target_code = 3;
+    b.queued_category = 2;
+    b.queued_action = 0x96;
+    b.ground = vec![
+        Some([184, -575]),
+        None,
+        None,
+        Some([219, -285]),
+        Some([400, 0]),
+    ];
+    b.facing = vec![Some(78), None, None, Some(2138), Some(1900)];
+    b.clip_cursors = vec![(0, 0, 32), (3, 0, 272), (4, 0, 16)];
+    assert_eq!(b.seed_plan(), SeedPlan::Cast);
+    let f = b.seeded_facing();
+    assert_eq!(f[0], None, "the cast begin faces its caster itself");
+    assert_eq!(
+        f[1],
+        Some(2138),
+        "the idling target, as its last turn left it"
+    );
+    assert_eq!(f[2], Some(1900), "a bystander");
+    // A group cast's targets too, each while it idles: one on a reaction
+    // clip is the cast's to turn.
+    b.target_code = 9;
+    b.clip_cursors = vec![(0, 0, 32), (3, 0, 272), (4, 9, 16)];
+    let f = b.seeded_facing();
+    assert_eq!((f[0], f[1], f[2]), (None, Some(2138), None));
+}
+
 /// A downed party member sits out every replayed round, so its heading is
 /// seeded like a spent one's; and the capture-class band seats an idle
 /// caster and its idle target on the capture's loop cursor
@@ -3389,6 +3440,19 @@ fn a_falling_backdrop_weight_shows_its_lagging_passes() {
     assert_eq!(b.displayed_ambient_base(), Some(0x38));
     b.ambient_word = 0xC0;
     assert_eq!(b.displayed_ambient_base(), None);
+    // A cast's exit left the base on `0x21`: thirty-five vsyncs on, the
+    // outdoor ceiling is spent in RAM and stood at `192` six vsyncs back
+    // (`zora_glare_petrify_post`).
+    b.ambient_word = 0x40 + 0x67;
+    b.backdrop_cue = Some(0);
+    b.display_pass_lag = 6;
+    assert_eq!(b.displayed_backdrop_cue(), Some(192));
+    assert_eq!(b.displayed_ambient_base(), Some(0x67 - 12));
+    // Long past every ceiling's fall, and off an even base, nothing is seated.
+    b.ambient_word = 0x40 + 0x7F;
+    assert_eq!(b.displayed_backdrop_cue(), None);
+    b.ambient_word = 0x40 + 0x66;
+    assert_eq!(b.displayed_backdrop_cue(), None);
 }
 
 /// Case 7 re-arms `ceil(gap / 0xC)` from `0x700` under the approach's case 6,
@@ -4398,6 +4462,57 @@ fn a_case_six_walk_back_runs_against_the_counters_drift() {
     assert_eq!(q.yaw, 3869.0);
 }
 
+/// `battle_jou_party_wipe_hold_retail`'s words: the results hold re-arms case
+/// 6 on the killing monster (heading `1500`) every pass under the
+/// sequencer's own counter step, `1` a pass at step `2`, and the walker lands
+/// each one-unit table inside its pass. The frame two passes back stood two
+/// units short of the RAM's yaw.
+#[test]
+fn a_wipe_hold_walk_back_runs_against_the_sequencers_counter_step() {
+    let mut ram = vec![0u8; 0x20_0000];
+    let ctx = 0x800E_B654;
+    let monster = 0x800E_D264u32;
+    let rec = |k: u32| ctx + camera_align::TWEEN_TABLE + k * 4;
+    put32(&mut ram, BATTLE_CTX, ctx);
+    put8(&mut ram, ctx + 6, 0xFF);
+    put8(&mut ram, ctx + 7, 0x5A);
+    put8(&mut ram, ctx + 0x13, 5);
+    put16(&mut ram, ctx + 0x6CE, 1);
+    put32(&mut ram, seed_plan::END_PHASE_WORD, 5);
+    put16(&mut ram, ctx + 0x6DA, 2044);
+    put32(&mut ram, ACTOR_TABLE + 5 * 4, monster);
+    put16(&mut ram, monster + 0x46, 1500);
+    put8(&mut ram, RUN_STATE, 0xFE);
+    put16(&mut ram, 0x8007_B792, 544);
+    put16(&mut ram, rec(1), 1);
+    put16(&mut ram, rec(1) + 2, 544);
+    assert_eq!(
+        camera_align::results_counter_yaw_drift(&ram, ctx, &[2, 2]),
+        Some(2)
+    );
+    // Step 4 halves to two a pass; step 1 still steps one.
+    assert_eq!(
+        camera_align::results_counter_yaw_drift(&ram, ctx, &[4, 1]),
+        Some(3)
+    );
+    let p =
+        camera_align::displayed_cam_live_steps(&ram, ctx, &[2, 2], true, [None; 9], [0; 9], false);
+    assert_eq!(p.yaw, 542.0);
+    // The arming pass's sweep still walks its own table.
+    put16(&mut ram, 0x8007_B792, 792);
+    put16(&mut ram, rec(1), 35);
+    put16(&mut ram, rec(1) + 2, 484);
+    put16(&mut ram, ctx + 0x6DA, 1984);
+    assert!(camera_align::results_counter_yaw_drift(&ram, ctx, &[3]).is_none());
+    // A party pose seat is the battle-over arm's.
+    put16(&mut ram, 0x8007_B792, 544);
+    put16(&mut ram, rec(1), 1);
+    put16(&mut ram, rec(1) + 2, 544);
+    put16(&mut ram, ctx + 0x6DA, 2044);
+    put8(&mut ram, ctx + 0x13, 1);
+    assert!(camera_align::results_counter_yaw_drift(&ram, ctx, &[2, 2]).is_none());
+}
+
 /// `battle_dohaty_dohati_strike`'s words: the strike loop `0x1E` re-arms case
 /// 7 every pass on counter `592` less the heading the pass before stored
 /// (`2055`, the RAM's re-faced `2057`), style `2`, at step `3`. The RAM's
@@ -4593,6 +4708,298 @@ fn put_walker_task(
     for (k, a) in arcs.into_iter().enumerate() {
         put16(ram, at + 0x24 + k as u32 * 2, a);
     }
+}
+
+/// `super_queue_replace_*`: the seed's table (yaw to `4062`) walked one
+/// step-`2` pass from focus `(13, 393)`, and the task before it walks focus x
+/// `-1` a vsync toward `49`. A word at `13` is past that endpoint the way the
+/// task walks, where its walker would have stored `49` over it: the focus
+/// was written behind the walker, and the frame stands on `13`.
+#[test]
+fn a_word_past_its_tasks_endpoint_was_not_walked_there() {
+    let mut ram = vec![0u8; 0x20_0000];
+    let ctx = 0x800E_B654;
+    put32(&mut ram, BATTLE_CTX, ctx);
+    let live: [(i16, i16); 9] = [
+        (0, 128),
+        (86, 4062),
+        (0, 0),
+        (0, 0),
+        (6, 1024),
+        (205, 4915),
+        (-1, 7),
+        (0, 0),
+        (-6, 331),
+    ];
+    for (k, (inc, end)) in live.into_iter().enumerate() {
+        let at = ctx + camera_align::TWEEN_TABLE + k as u32 * 4;
+        put16(&mut ram, at, inc.unsigned_abs());
+        put16(&mut ram, at + 2, end as u16);
+    }
+    put16(&mut ram, 0x8007_B790, 128);
+    put16(&mut ram, 0x8007_B792, 3205);
+    put32(&mut ram, 0x8008_40BC, 972);
+    put32(&mut ram, 0x8008_40C0, 2867);
+    put32(&mut ram, 0x8008_9118, 11);
+    put32(&mut ram, 0x8008_9120, 381);
+    put_walker_task(&mut ram, ctx, 127, false, live, [0, 857, 0]);
+    let commit = |yaw_end: i16, fx: (i16, i16)| {
+        [
+            (0, 128),
+            (1, yaw_end),
+            (0, 0),
+            (0, 0),
+            (0, 960),
+            (0, 2457),
+            fx,
+            (0, 0),
+            (0, 445),
+        ]
+    };
+    put_walker_task(&mut ram, ctx, 115, true, commit(3035, (-1, 49)), [0, 2, 0]);
+    put_walker_task(&mut ram, ctx, 135, true, commit(3031, (-1, 50)), [0, 4, 0]);
+    let pose = walker_tasks::displayed_raw_pose(&ram, ctx, &[2, 2]).expect("a chain");
+    assert_eq!(
+        (pose[1], pose[4], pose[5], pose[6], pose[8]),
+        (Some(3031), Some(960), Some(2457), Some(13), Some(393))
+    );
+}
+
+/// `battle_jou_noa_finisher_hold_retail`: the win-pose script re-arms a shot
+/// that turns nothing every pass, its TR endpoints `(1273, 1649)`, `(1276,
+/// 1644)`, `(1279, 1640)` on three tasks. Their arcs are all zero, so the
+/// task armed just before the live one is the one whose endpoints stand
+/// nearest it: TR y walked `+1` a vsync on both passes (`1272` to `1266`),
+/// TR z `-1` and then `-2`.
+#[test]
+fn a_static_angle_chase_chains_by_its_nearest_endpoints() {
+    let mut ram = vec![0u8; 0x20_0000];
+    let ctx = 0x800E_B654;
+    put32(&mut ram, BATTLE_CTX, ctx);
+    let shot = |y: (i16, i16), z: (i16, i16)| -> [(i16, i16); 9] {
+        [
+            (0, 4064),
+            (0, 2345),
+            (0, 0),
+            (0, 0),
+            y,
+            z,
+            (0, 548),
+            (0, 0),
+            (0, -671),
+        ]
+    };
+    let live = shot((1, 1279), (-1, 1640));
+    for (k, (inc, end)) in live.into_iter().enumerate() {
+        let at = ctx + camera_align::TWEEN_TABLE + k as u32 * 4;
+        put16(&mut ram, at, inc.unsigned_abs());
+        put16(&mut ram, at + 2, end as u16);
+    }
+    put16(&mut ram, 0x8007_B790, 4064);
+    put16(&mut ram, 0x8007_B792, 2345);
+    put32(&mut ram, 0x8008_40BC, 1272);
+    put32(&mut ram, 0x8008_40C0, 1649);
+    put32(&mut ram, 0x8008_9118, 548);
+    put32(&mut ram, 0x8008_9120, (-671i32) as u32);
+    put_walker_task(&mut ram, ctx, 108, false, live, [0, 0, 0]);
+    put_walker_task(
+        &mut ram,
+        ctx,
+        103,
+        true,
+        shot((1, 1276), (-2, 1644)),
+        [0, 0, 0],
+    );
+    put_walker_task(
+        &mut ram,
+        ctx,
+        95,
+        true,
+        shot((1, 1273), (-1, 1649)),
+        [0, 0, 0],
+    );
+    let pose = walker_tasks::displayed_raw_pose(&ram, ctx, &[3, 3]).expect("a chain");
+    assert_eq!(
+        (pose[1], pose[4], pose[5]),
+        (Some(2345), Some(1266), Some(1658))
+    );
+}
+
+/// `minigame_muscle_dome_retail_skeleton_hyper_arts`: a dolly that cuts TR z
+/// a whole gap a pass (`2150`, `2048`, `1945`: every increment its gap, the
+/// builder's `d = 1`) under angles that never move. The frame two passes
+/// back stands on the oldest cut's endpoint.
+#[test]
+fn a_static_angle_cut_stands_on_the_older_cuts_endpoint() {
+    let mut ram = vec![0u8; 0x20_0000];
+    let ctx = 0x800E_B654;
+    put32(&mut ram, BATTLE_CTX, ctx);
+    let cut = |z: (i16, i16)| -> [(i16, i16); 9] {
+        [
+            (0, 0),
+            (0, 3231),
+            (0, 0),
+            (0, 0),
+            (0, 768),
+            z,
+            (0, 9),
+            (0, 0),
+            (0, -14),
+        ]
+    };
+    let live = cut((-103, 1945));
+    for (k, (inc, end)) in live.into_iter().enumerate() {
+        let at = ctx + camera_align::TWEEN_TABLE + k as u32 * 4;
+        put16(&mut ram, at, inc.unsigned_abs());
+        put16(&mut ram, at + 2, end as u16);
+    }
+    put16(&mut ram, 0x8007_B792, 3231);
+    put32(&mut ram, 0x8008_40BC, 768);
+    put32(&mut ram, 0x8008_40C0, 1945);
+    put32(&mut ram, 0x8008_9118, 9);
+    put32(&mut ram, 0x8008_9120, (-14i32) as u32);
+    put_walker_task(&mut ram, ctx, 112, false, live, [0, 0, 0]);
+    put_walker_task(&mut ram, ctx, 115, true, cut((-102, 2048)), [0, 0, 0]);
+    put_walker_task(&mut ram, ctx, 126, true, cut((-102, 2150)), [0, 0, 0]);
+    let pose = walker_tasks::displayed_raw_pose(&ram, ctx, &[4, 4]).expect("a chain");
+    assert_eq!(pose[5], Some(2150));
+}
+
+/// `battle_balden_devil_pump_multi_cutter_mid_cast`: the magic band's shot
+/// landed focus x on `-683` on the RAM's pass, walking `-1` a vsync. The
+/// table keeps only the `1`; the live task's copy keeps the sign, and the
+/// walk back leaves the endpoint on the side the word came from.
+#[test]
+fn a_landed_component_walks_back_out_the_side_its_task_names() {
+    let mut ram = vec![0u8; 0x20_0000];
+    let ctx = 0x800E_B654;
+    put32(&mut ram, BATTLE_CTX, ctx);
+    put8(&mut ram, ctx + 6, 0xFF);
+    put8(&mut ram, ctx + 7, 0x2B);
+    let live: [(i16, i16); 9] = [
+        (1, 64),
+        (6, 3275),
+        (0, 0),
+        (0, 0),
+        (-3, 1024),
+        (14, 6144),
+        (-1, -683),
+        (0, 0),
+        (0, 510),
+    ];
+    for (k, (inc, end)) in live.into_iter().enumerate() {
+        let at = ctx + camera_align::TWEEN_TABLE + k as u32 * 4;
+        put16(&mut ram, at, inc.unsigned_abs());
+        put16(&mut ram, at + 2, end as u16);
+    }
+    put16(&mut ram, 0x8007_B790, 64);
+    put16(&mut ram, 0x8007_B792, 3259);
+    put32(&mut ram, 0x8008_40BC, 1030);
+    put32(&mut ram, 0x8008_40C0, 6105);
+    put32(&mut ram, 0x8008_9118, (-683i32) as u32);
+    put32(&mut ram, 0x8008_9120, 510);
+    let walk = |ram: &[u8]| {
+        camera_align::displayed_cam_live_steps(ram, ctx, &[3, 3], false, [None; 9], [0; 9], false)
+    };
+    // Engine focus is the stored word negated: `683` on the endpoint.
+    assert!(
+        walk(&ram).focus[0] > 683.0,
+        "the table alone reads it upward"
+    );
+    put_walker_task(&mut ram, ctx, 120, false, live, [0, 16, 0]);
+    assert!(walk(&ram).focus[0] < 683.0);
+}
+
+/// `nivora_duel_pre_plasma_strike`: a duration history of step `2`
+/// throughout, yet the task before the live one walked three vsyncs (yaw
+/// `2318` to `2324` by `2`): the entry that pass read its step off is the one
+/// the newest pass overwrote. The frame stands where that task set out, not
+/// a vsync into its walk.
+#[test]
+fn an_older_pass_may_have_run_a_longer_step_than_the_history_keeps() {
+    let mut ram = vec![0u8; 0x20_0000];
+    let ctx = 0x800E_B654;
+    put32(&mut ram, BATTLE_CTX, ctx);
+    let table = |yaw: (i16, i16)| {
+        [
+            (0, 0),
+            yaw,
+            (0, 0),
+            (0, 0),
+            (0, 1280),
+            (0, 3276),
+            (0, -169),
+            (0, 0),
+            (0, 1023),
+        ]
+    };
+    let live = table((1, 2333));
+    for (k, (inc, end)) in live.into_iter().enumerate() {
+        let at = ctx + camera_align::TWEEN_TABLE + k as u32 * 4;
+        put16(&mut ram, at, inc.unsigned_abs());
+        put16(&mut ram, at + 2, end as u16);
+    }
+    put16(&mut ram, 0x8007_B792, 2326);
+    put32(&mut ram, 0x8008_40BC, 1280);
+    put32(&mut ram, 0x8008_40C0, 3276);
+    put32(&mut ram, 0x8008_9118, (-169i32) as u32);
+    put32(&mut ram, 0x8008_9120, 1023);
+    put_walker_task(&mut ram, ctx, 126, false, live, [0, 7, 0]);
+    put_walker_task(&mut ram, ctx, 123, true, table((2, 2331)), [0, 7, 0]);
+    put_walker_task(&mut ram, ctx, 101, true, table((1, 2327)), [0, 9, 0]);
+    let pose = walker_tasks::displayed_raw_pose(&ram, ctx, &[2, 2]).expect("a chain");
+    assert_eq!(pose[1], Some(2318));
+    // The newest pass's step is the history's own: a walk a vsync past it
+    // stays a pose inside the walk.
+    let one = walker_tasks::displayed_raw_pose(&ram, ctx, &[1]).expect("a chain");
+    assert_eq!(one[1], Some(2325));
+}
+
+/// `battle_jou_party_wipe_results_retail`: the wipe's last action pass armed
+/// its case 6 on the drifted counter (yaw to `910` by `2`, arc `13`) and the
+/// results frame behind it armed the results table in the same pass, so that
+/// task never walked. Two dead tasks stand on yaw `897`: it, and the one the
+/// pass before walked there (to `906` by `1`, arc `9`), which set out from
+/// where the task before it stood (`902` less `8`). The frame two passes back
+/// is that one's, yaw `894` over TR z `4923`.
+#[test]
+fn an_arm_halted_inside_its_pass_is_not_the_task_that_walked() {
+    let mut ram = vec![0u8; 0x20_0000];
+    let ctx = 0x800E_B654;
+    put32(&mut ram, BATTLE_CTX, ctx);
+    let table = |yaw: (i16, i16), z: i16| {
+        [
+            (0, 0),
+            yaw,
+            (0, 0),
+            (0, 0),
+            (0, 1280),
+            (z, 4915),
+            (0, 870),
+            (0, 0),
+            (0, -850),
+        ]
+    };
+    let live = table((-35, 484), -1);
+    for (k, (inc, end)) in live.into_iter().enumerate() {
+        let at = ctx + camera_align::TWEEN_TABLE + k as u32 * 4;
+        put16(&mut ram, at, inc.unsigned_abs());
+        put16(&mut ram, at + 2, end as u16);
+    }
+    put16(&mut ram, 0x8007_B792, 792);
+    put32(&mut ram, 0x8008_40BC, 1280);
+    put32(&mut ram, 0x8008_40C0, 4917);
+    put32(&mut ram, 0x8008_9118, 870);
+    put32(&mut ram, 0x8008_9120, (-850i32) as u32);
+    put_walker_task(&mut ram, ctx, 103, false, live, [0, 308, 0]);
+    put_walker_task(&mut ram, ctx, 102, true, table((2, 910), -1), [0, 13, 0]);
+    put_walker_task(&mut ram, ctx, 100, true, table((1, 906), -1), [0, 9, 0]);
+    put_walker_task(&mut ram, ctx, 123, true, table((1, 902), -1), [0, 8, 0]);
+    let pose = walker_tasks::displayed_raw_pose(&ram, ctx, &[3, 3]).expect("a chain");
+    assert_eq!((pose[1], pose[5]), (Some(894), Some(4923)));
+    // Without the task the walker set out from, nothing tells the two apart.
+    put32(&mut ram, 0x8007_C5AC + 123 * 0xD8 + 0x0C, 0);
+    assert_eq!(walker_tasks::displayed_raw_pose(&ram, ctx, &[3, 3]), None);
 }
 
 /// `battle_jou_gala_finisher_results_retail`: the results table (yaw to

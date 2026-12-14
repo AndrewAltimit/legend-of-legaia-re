@@ -88,6 +88,7 @@ fn the_top_level_windows_match() {
         label_coin: tag(0x66),
         gauge_cap: tag(0x200),
         gauge_trough: tag(0x201),
+        gauge_short: 0,
         gauge_box: tag(0x202),
         gauge_tip: tag(0x203),
         gauge_digits: (0x300, 0, 6, 6),

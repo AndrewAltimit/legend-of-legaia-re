@@ -5,7 +5,10 @@ the engine loads beside your disc) or a **disc patch** (a change to your disc's
 own data, such as a randomizer seed, a translation or new textures). Both work
 the same way on the desktop and in the browser: drop the file on the launcher
 or on the play page, or pick it with a button. Neither ever contains game data,
-so you always need your own Legend of Legaia (USA) disc image.
+so you always need your own Legend of Legaia disc image - and mods are made
+for the USA disc (`SCUS-94254`). The launcher does not lay a disc patch over
+the French, German, Italian or Spanish disc, and expansion packs are untested
+on one ([PAL builds](../reference/pal-builds.md#what-works)).
 
 The site page `guides/installing-mods.html` mirrors this guide.
 

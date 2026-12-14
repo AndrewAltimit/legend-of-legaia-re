@@ -10,11 +10,11 @@
     <li><b>Download</b><span>One archive for your system from the <a href="https://github.com/AndrewAltimit/legend-of-legaia-re/releases" target="_blank" rel="noopener">Releases page</a>.</span></li>
     <li><b>Unpack</b><span>Extract the archive to a folder of its own; keep the files together.</span></li>
     <li><b>Start</b><span><em>Legaia Explorer</em> to explore the disc, <em>Legend of Legaia</em> to play.</span></li>
-    <li><b>Pick your disc once</b><span>Your USA <code>.bin</code> (or <code>.cue</code>; <a href="#disc-image">how to make one</a>). Both programs remember it.</span></li>
+    <li><b>Pick your disc once</b><span>Your USA <code>.bin</code> (or <code>.cue</code>; <a href="#disc-image">how to make one</a>), or the French, German, Italian or Spanish one, experimental. Both programs remember it.</span></li>
   </ol>
   <div class="notice">
     <div class="notice-title">Bring your own disc - nothing is uploaded</div>
-    <p>The download contains only the project's own compiled programs: <strong>no game data</strong>. Both apps read a disc image <em>you</em> supply - a raw Mode&nbsp;2/2352 <code>.bin</code> dump of your own <em>Legend of Legaia</em> (USA) disc, <code>SCUS-94254</code>, or the <code>.cue</code> sheet beside it. They read it on your computer and write only into folders you choose; nothing is sent anywhere.</p>
+    <p>The download contains only the project's own compiled programs: <strong>no game data</strong>. Both apps read a disc image <em>you</em> supply - a raw Mode&nbsp;2/2352 <code>.bin</code> dump of your own <em>Legend of Legaia</em> disc, or the <code>.cue</code> sheet beside it: the USA release, <code>SCUS-94254</code>, which the port is built against, or the French, German, Italian or Spanish one, which play as an experiment (the table below says what each disc gets). They read it on your computer and write only into folders you choose; nothing is sent anywhere.</p>
   </div>
   <p>Two pages go further: <a href="extracting-assets.html">Extracting assets</a> has the command-line route for every asset type, and <a href="playing-and-viewing.html">Playing and viewing</a> has every option of the port. Prefer no install at all? The same engine runs in the browser on the <a href="../play.html">play page</a>.</p>
 </section>
@@ -38,7 +38,8 @@
       <tr><td>A randomized or translated copy of the USA disc</td><td>Accepted: it still boots the USA executable.</td></tr>
       <tr><td>A 2048-byte <code>.iso</code></td><td>Refused. It has no movie or voice sectors; make the image again as above.</td></tr>
       <tr><td><code>.chd</code>, <code>.pbp</code>, ECM or a zip</td><td>Refused, and named. Unpack it to a <code>.bin</code> first (for <code>.chd</code>, <code>chdman extractcd</code>).</td></tr>
-      <tr><td>A PAL or Japanese disc</td><td>Refused by the game, which targets the USA release (<code>SCUS-94254</code>). Explorer still opens it for browsing.</td></tr>
+      <tr><td>A French, German, Italian or Spanish disc</td><td>Accepted, experimental: the engine runs it through a map onto the USA release (<code>SCUS-94254</code>), with the disc's own text, name-entry letters and battle rewards, at the USA disc's pace. See <a href="../reference/pal-builds.html#what-works">PAL builds</a>.</td></tr>
+      <tr><td>The English European or Japanese disc</td><td>Refused by the game, and named as the release it is. Explorer still opens the European one for browsing.</td></tr>
     </tbody>
   </table>
   <p class="hint">Different dumping programs can write a different whole-file hash for the same disc, so an <code>[unknown]</code> line from <code>disc-extract verify</code> is not by itself a bad dump. What decides whether the game runs is the check above.</p>
@@ -115,7 +116,7 @@
   <ul class="bullets">
     <li><strong><em>Open again</em></strong> holds the last eight discs and folders; click one to reopen it. The same list sits at the foot of the top bar's <em>Open</em> menu. The <em>x</em> beside a recent entry takes it off the list, and an entry whose file has been moved or deleted drops off by itself.</li>
     <li><strong><em>The disc the game uses</em></strong> is a disc you already chose in the game's launcher. The launcher in turn offers a disc you opened in Explorer.</li>
-    <li><strong><em>Found on this computer</em></strong> appears on a first run with neither: Explorer looks in its own folder, Downloads, the Desktop, Documents and your home folder for a dump named for the game, the USA disc first, since that is the one Play starts.</li>
+    <li><strong><em>Found on this computer</em></strong> appears on a first run with neither: Explorer looks in its own folder, Downloads, the Desktop, Documents and your home folder for a dump named for the game, the USA disc first, since that is the one the port is built against.</li>
   </ul>
   <p>Explorer reopens the last disc at the next start.</p>
   <h4 id="explorer-checks">When a file is not a disc image</h4>
@@ -154,7 +155,7 @@
     <dt>Textures</dt><dd><p>A palette slider and zoom: <em>Fit</em> shows the whole image, <kbd>Ctrl</kbd> + scroll zooms, dragging moves it, and the pointer names the texel it is on. Export one image or all of them as PNG.</p><p>Many textures carry several palettes, and the wrong row looks like static, so try a few before deciding one is broken.</p></dd>
     <dt>3D model</dt><dd><p>The game's own shading, or untextured under a viewer light. Most scene meshes borrow textures another entry of their scene loads, which the <em>scene</em> option resolves.</p><p>Export as OBJ or as a textured glTF (<code>.glb</code>) that Blender opens directly.</p></dd>
     <dt>Audio</dt><dd>Play the samples of a sound bank one by one, or a music sequence through a chosen bank. A bar shows how far the sound is, and <em>Stop</em> ends it. Export WAV.</dd>
-    <dt>Text</dt><dd><p>A scene's dialog and other messages, with the accented letters of the French, German and Italian discs and each item a line names spelled out (clear <em>Item names</em> to see the tokens a language pack uses).</p><p><em>Find</em> keeps the lines holding the words you type. <em>Copy</em> puts the lines shown on the clipboard. Export as text.</p><p>A place's dialog and the scripts that run its people are in its scene bundle (<em>Scene textures and models</em>); its <em>Maps and scripts</em> entries name that entry with a button that opens it.</p></dd>
+    <dt>Text</dt><dd><p>A scene's dialog and other messages, with the accented letters of the French, German, Italian and Spanish discs and each item a line names spelled out (clear <em>Item names</em> to see the tokens a language pack uses).</p><p><em>Find</em> keeps the lines holding the words you type. <em>Copy</em> puts the lines shown on the clipboard. Export as text.</p><p>A place's dialog and the scripts that run its people are in its scene bundle (<em>Scene textures and models</em>); its <em>Maps and scripts</em> entries name that entry with a button that opens it.</p></dd>
     <dt>Script</dt><dd>For modders: the scene bundle's event scripts, disassembled (<a href="#explorer-script">below</a>).</dd>
     <dt>Overview</dt><dd><p>What the entry is in plain words (<em>Scene textures and models: the main bundle of one place</em>), the place it belongs to, what it holds (<em>18 textures, 70 3D models, 232 lines of dialog</em>), its size, and a raw <code>.BIN</code> export.</p><p>Hover a row for its technical name. <em>Show technical details</em> opens the archive index, CDNAME block, disc position and chunk table the format pages use, and stays open until you hide it.</p></dd>
     <dt>Hex</dt><dd>The raw bytes; <em>Go to</em> jumps to an offset.</dd>
@@ -216,7 +217,7 @@
     <li>Everything you set in the game's <a href="#port-launcher">launcher</a> applies to a game started from Explorer too: the display options, the gameplay tweaks and the expansion pack.</li>
   </ul>
   <p><strong>Game options</strong> beside Play (<kbd>Shift</kbd>+<kbd>F5</kbd>; just <em>Options</em> on a narrow window) opens that launcher on the disc Explorer has open. There you can pick the look - Enhanced or the original game - the enhancements, the keys and the saves, then start from its own Play.</p>
-  <div class="callout callout-tip"><p class="callout-title">When Play is greyed out</p><p>Play needs the USA disc image and the <code>command-line-tools</code> folder beside Explorer. Hover the button to see why it is greyed out; on another region's disc the disc line also says <em>Play needs the USA disc</em>. If the game stops with an error, the status line shows the end of its log and where the full log is.</p></div>
+  <div class="callout callout-tip"><p class="callout-title">When Play is greyed out</p><p>Play needs a disc the game runs (the USA one, or the French, German, Italian or Spanish one) and the <code>command-line-tools</code> folder beside Explorer. Hover the button to see why it is greyed out; on a release the game does not run the disc line also says <em>the game does not run this disc</em>. If the game stops with an error, the status line shows the end of its log and where the full log is.</p></div>
 
   <h3 id="explorer-window">The rest of the window</h3>
   <figure class="screenshot">
@@ -299,7 +300,7 @@
   <p>It scales in whole steps to stay sharp (a 640x480 window takes 4/3 so it fills). A taller window shows more of the option list, and a wider one widens both columns up to a 16:9 shape; past that, as on an ultrawide monitor, the rest is margin.</p>
   <h4 id="port-launcher-first-run">First run: the disc</h4>
   <ol class="seq">
-    <li><strong>A disc you already have is offered.</strong> On a first run the launcher offers a disc you already opened in Legaia Explorer, or looks in Downloads, the Desktop, Documents and its own folder for a dump named for the game and offers it (<em>Found your disc image</em>). <em>Play</em>, which has the focus, starts the game on a found disc straight away; <em>Use this disc</em> only takes it.</li>
+    <li><strong>A disc you already have is offered.</strong> On a first run the launcher offers a disc you already opened in Legaia Explorer, or looks in Downloads, the Desktop, Documents and its own folder for a dump named for the game and offers it (<em>Found your disc: Legend of Legaia (USA)</em>). <em>Play</em>, which has the focus, starts the game on a found disc straight away; <em>Use this disc</em> only takes it.</li>
     <li><strong>Otherwise, choose it.</strong> Pick your <code>.bin</code> or <code>.cue</code> with <em>Choose disc...</em> (<kbd>Ctrl</kbd>+<kbd>O</kbd>), drag it onto the window, or type or paste its path (<kbd>Ctrl</kbd>+<kbd>V</kbd>).</li>
     <li><strong>It is checked and remembered,</strong> together with the last few discs you used. Right-click <em>Choose disc...</em> or press <kbd>Shift</kbd>+<kbd>Enter</kbd> on it to switch back to one (a retail disc beside a randomized copy, say).</li>
     <li><strong>Play.</strong> The launcher says <em>Starting the game...</em> until the game's window is up, which shows a loading bar in the launcher's colours while it prepares its graphics, then the title screen. Both windows open no larger than your screen, so a high-DPI laptop gets the whole window.</li>
@@ -332,6 +333,7 @@
       <tr><td>Move a pack in the order on <em>Mods</em></td><td><kbd>Shift</kbd>+<kbd>Up</kbd> / <kbd>Shift</kbd>+<kbd>Down</kbd></td><td>L2 / R2</td></tr>
       <tr><td>Put an option back on its default</td><td><kbd>Delete</kbd> or middle-click</td><td>Square</td></tr>
       <tr><td>Put a whole section back on its defaults</td><td><kbd>Shift</kbd>+<kbd>Delete</kbd> on one of its rows</td><td>-</td></tr>
+      <tr><td>Put every option back on its default</td><td><kbd>Enter</kbd> twice on <em>All options back to default</em>, the list's last row</td><td>Cross twice</td></tr>
       <tr><td>Start the game</td><td><em>Play</em></td><td>Start</td></tr>
       <tr><td>Find the disc in a list of your folders</td><td><em>Find a disc on this computer...</em> on <em>Recent</em></td><td>Cross on <em>Choose disc...</em></td></tr>
       <tr><td>Leave <em>Controls</em>, <em>Recent</em> or the disc finder</td><td><kbd>Esc</kbd></td><td>Circle</td></tr>

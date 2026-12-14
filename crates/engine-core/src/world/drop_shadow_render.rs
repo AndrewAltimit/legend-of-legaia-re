@@ -89,6 +89,10 @@ impl World {
             return Vec::new();
         }
         let curve_bias = self.overworld_curve_bias();
+        let lead_place = self
+            .presentation
+            .link_lead_place
+            .filter(|_| link_order && self.draw_mode() == SceneMode::Field);
         let proj = self.field_fx_view(view);
         // The cells' corners go through the GTE's own integer `RTPT`
         // (`FUN_8001C394`) under the matrix `FUN_800172C0` loads, rebuilt
@@ -124,15 +128,31 @@ impl World {
                     let near_undo = if near { SHADOW_NEAR_SLOTS } else { 0 };
                     let sz = (cell.ot_index + near_undo) * 4;
                     let sz = sz.saturating_sub(if near { 320 } else { 0 });
+                    // A frame that draws each table entry in link order
+                    // stands the lead's cell inside its entry (`32` of
+                    // `SZ`) where the lead's own primitives end
+                    // (`ScreenFxState::link_lead_place`): the blob is linked
+                    // from its actor's draw, straight after the body, and
+                    // the lead's list is the frame's first, so `AddPrim`'s
+                    // prepend draws it under the lead's feet and over a
+                    // floor primitive of the same entry
+                    // (`mei_house_door_pcsx`: the lead's cell and the porch
+                    // quad under it, both entry `334`). A placement's cell
+                    // links somewhere inside the actor lists, a place the
+                    // cell does not carry, and keeps its exact depth.
+                    let sz = match lead_place.filter(|_| flags & PARTY_CLASS_BIT != 0) {
+                        Some(place) => (sz & !31) as f32 + 32.0 * place.clamp(0.0, 0.999),
+                        None => sz as f32,
+                    };
                     if link_order {
-                        cell.depth = proj.ndc_at_sz(sz as f32).map(|d| [d; 4]);
+                        cell.depth = proj.ndc_at_sz(sz).map(|d| [d; 4]);
                     }
                     // The same link sorts the cell among the scene's blended
                     // primitives: retail's table holds the blob and every
                     // effect packet, so the Genesis Tree's additive rays,
                     // linked nearer, wash over the blobs under Vahn and Noa
                     // (`vozz_tree_burst`).
-                    cell.scene_key = Some(proj.w_at_sz(sz as f32));
+                    cell.scene_key = Some(proj.w_at_sz(sz));
                     cell
                 }));
             }

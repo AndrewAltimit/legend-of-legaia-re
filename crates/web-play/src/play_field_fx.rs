@@ -66,6 +66,29 @@ impl LegaiaRuntime {
     /// screen primitives. Empty outside game mode 3 (a field scene or the
     /// kingdom overworld) or while the script gate is clear.
     pub(crate) fn tick_field_fog_prims(&mut self) -> Vec<ScreenPrim> {
+        // Native's gate (`field_frame_links_entries`): a PSX field frame
+        // whose meshes link draws each entry in link order, and a sheet keys
+        // at the far edge of its own.
+        let psx = self.psx_render();
+        let link_entries = psx
+            && self.scene_host.host().is_some_and(|h| {
+                let mode = h.world.draw_mode();
+                mode == legaia_engine_mode::mode::SceneMode::Field
+                    && legaia_engine_field::camera_frame::prim_link_entries(mode)
+                    && legaia_engine_world_views::field_view_window::field_prim_link_order_under(
+                        &h.world,
+                        mode,
+                        self.scene_host.camera(),
+                        self.page_debug_camera.get(),
+                        psx,
+                    )
+            });
+        // The lead's place in an entry is the page renderer's count
+        // (`play_set_link_lead_place`); the drop-shadow pass reads it.
+        let lead_place = link_entries.then(|| self.link_lead_place.get());
+        if let Some(h) = self.scene_host.host_mut() {
+            h.world.presentation.link_lead_place = lead_place;
+        }
         let centre = self.field_camera_centre();
         let Some(session) = self.scene_host.session_mut() else {
             return Vec::new();
@@ -89,6 +112,7 @@ impl LegaiaRuntime {
                     cutscene,
                     lit,
                     legaia_engine_camera::widescreen::stage_extra(self.page_toggles.view_widen),
+                    link_entries,
                 );
                 prims.extend(v.beam_prims_spanning(
                     lit,
@@ -102,6 +126,18 @@ impl LegaiaRuntime {
 
 #[wasm_bindgen]
 impl LegaiaRuntime {
+    /// Note where the lead's primitives end inside an ordering-table entry
+    /// on the frame the page last drew by entry: its link count over the
+    /// frame's (the page renderer's `linkLeadPlace`, the native renderer's
+    /// `link_first_rank_place`). The lead's drop-shadow cells link there.
+    pub fn play_set_link_lead_place(&self, place: f32) {
+        self.link_lead_place.set(if place.is_finite() {
+            place.clamp(0.0, 1.0)
+        } else {
+            0.0
+        });
+    }
+
     /// `[a, b]` of `ndc = a + b / w` that this frame's depth-tested field
     /// screen primitives (fog sheets, drop shadows) were projected through,
     /// bit for bit (`FogView::depth_affine`); empty before any field-FX

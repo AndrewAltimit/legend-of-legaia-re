@@ -1,14 +1,14 @@
 <header class="page-header">
   <div class="breadcrumb"><a href="../index.html">home</a> &middot; guides &middot; Android</div>
   <h1>Playing on Android</h1>
-  <p class="lede">The port runs on Android 14 or later, on phones, tablets and handhelds, as one app: the launcher and the game, with on-screen touch controls and support for built-in buttons and Bluetooth controllers. Like every other build it contains no game data: you choose your own Legend of Legaia (USA) disc image once and the app keeps a copy of it.</p>
+  <p class="lede">The port runs on Android 14 or later, on phones, tablets and handhelds, as one app: the launcher and the game, with on-screen touch controls and support for built-in buttons and Bluetooth controllers. Like every other build it contains no game data: you choose your own Legend of Legaia disc image once and the app keeps a copy of it.</p>
 </header>
 
 <section class="doc-section" id="need" data-doc="what-you-need">
   <h2>What you need</h2>
   <ul>
     <li>An <strong>arm64</strong> device (every phone and handheld from the last several years) running <strong>Android 14 or later</strong>, with a Vulkan driver. The app asks for Android 10 or later, but it has been tested on 14 to 17 only.</li>
-    <li>Your disc image: the single-track <code>.bin</code> of the US release. Put it anywhere the system's file picker can reach: the Download folder, an SD card, a USB stick, or a cloud folder that offers files to other apps.</li>
+    <li>Your disc image: the single-track <code>.bin</code> of the US release, or of the French, German, Italian or Spanish one, which play as an experiment as on the desktop (<a href="../reference/pal-builds.html#what-works">PAL builds</a>). Put it anywhere the system's file picker can reach: the Download folder, an SD card, a USB stick, or a cloud folder that offers files to other apps.</li>
     <li>About twice the disc's size free (450&nbsp;MB for the app's copy, plus room while it copies).</li>
   </ul>
 </section>
@@ -31,7 +31,7 @@
 
 <section class="doc-section" id="disc" data-doc="choosing-the-disc">
   <h2>Choosing the disc</h2>
-  <p>On the first start the launcher's top button is <strong>Choose disc</strong>. Tap it (or press the confirm button) and the system file picker opens; pick your disc image. The app copies it into its own storage, checks that it is the US disc, and shows <em>Disc ready</em>. From then on it starts with that disc; <strong>Change disc</strong> picks another, and forgetting a disc in <strong>Recent</strong> deletes the app's copy. The original file is never changed and can be deleted after the copy.</p>
+  <p>On the first start the launcher's top button is <strong>Choose disc</strong>. Tap it (or press the confirm button) and the system file picker opens; pick your disc image. The app copies it into its own storage, checks that it is a disc the game plays, and shows <em>Disc ready</em>. From then on it starts with that disc; <strong>Change disc</strong> picks another, and forgetting a disc in <strong>Recent</strong> deletes the app's copy. The original file is never changed and can be deleted after the copy.</p>
   <figure class="screenshot">
     <img src="../img/guides/android-choose-disc.png" width="1200" height="390" alt="Left: the launcher on its first start, under the touch controls, with Choose your Legend of Legaia (USA) disc image at the top, the Choose disc button focused, a help box saying the .bin of about 470 MB is copied into the app once, and the option list. Right: the system file picker on Downloads, listing Legend of Legaia (USA).bin, 467 MB, above the APK" loading="lazy">
     <figcaption>The first start (left) and the file picker that <strong>Choose disc</strong> opens (right): tap the <code>.bin</code>.</figcaption>
@@ -119,7 +119,7 @@
     <li><strong>The app closes while the game starts, every time</strong>: some phone GPU drivers crash while preparing one of the game's graphics pipelines. Open the app again: each start that died that way is remembered, and the next one prepares that pipeline with a workaround, one step further each time (up to two steps). An Adreno 7xx phone takes both steps at once, since the first does not help there; an Adreno 8xx phone takes the second only when the same pipeline crashes again after the first. The picture is the same at every step. While a workaround is in force the launcher says so in one line, and it starts over when Android updates the GPU driver. If the launcher says no workaround is left, send the report from the message box.</li>
     <li><strong>Naming the failing pipeline</strong> (for a bug report, with a computer and <code>adb</code>): <code>adb shell setprop debug.legaia.pipeline_probe 1</code>, start the app, and read <code>adb logcat</code>. The probe creates the game's pipelines one piece at a time, records each in a file before it tries it, and after each crash picks up where it stopped, so a few starts in a row end on the name of the piece the driver cannot compile. <code>setprop debug.legaia.pipeline_probe reset</code> starts the record over, and <code>setprop debug.legaia.pipeline_probe 0</code> turns the probe off again.</li>
     <li><strong>Controls &rsaquo; Test controllers, device report</strong> lists every input device the app sees, what it took each one for, and live button and axis values, with <em>Share</em> and <em>Copy</em>. It is the page to send when a controller does not work.</li>
-    <li><strong>The disc is not accepted</strong>: it must be the US release. A European or Japanese disc, or a modified image, is refused with the reason.</li>
+    <li><strong>The disc is not accepted</strong>: it must be the US release or the French, German, Italian or Spanish one. The English European or Japanese disc, a patched copy of a PAL disc, or a damaged image is refused with the reason; a randomized or translated US disc is accepted.</li>
   </ul>
 </section>
 

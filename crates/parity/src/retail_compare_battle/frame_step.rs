@@ -294,13 +294,6 @@ pub fn display_pass_steps(ram: &[u8]) -> [u8; 2] {
     if steps == [fs; 2] {
         return steps;
     }
-    let ctx = game_anchors::u32_at(ram, BATTLE_CTX);
-    if in_ram(ctx) && older_table_step(ram, ctx) == Some(steps[0]) {
-        return steps;
-    }
-    if step_bytes_confirm(steps[0]) {
-        return steps;
-    }
     // Bytes that disagree name a capture saved inside the `VSync` wait: the
     // newest entry is the pass to come (`0x1F800393`), and the pass the RAM
     // holds ran the step the wait byte `0x1F800392` still reads. Where the
@@ -308,6 +301,10 @@ pub fn display_pass_steps(ram: &[u8]) -> [u8; 2] {
     // newest (`battle_map01_lippian_kiss_of_death_mid_cast`: bytes `2` / `4`
     // over a clamped newest entry, and the state's record 0 ground grid
     // stands one step-`2` pass of the module shot behind the RAM's pose).
+    // The wait byte is the step the RAM's pass ran whatever the floor fits:
+    // the walker reads `0x1F800393` and the copy to `0x1F800392` waits for
+    // the `VSync` (`battle_uru2_nurga_heal_mid_cast`: bytes `2` / `4`, a floor
+    // that fits `4`, and walker tasks two vsyncs apart).
     if let Some((wait, next)) = CAPTURE_STEP_BYTES.with(|c| c.get())
         && wait != next
     {
@@ -315,6 +312,13 @@ pub fn display_pass_steps(ram: &[u8]) -> [u8; 2] {
         if recent[1] == wait {
             return [recent[1], recent[2]];
         }
+    }
+    let ctx = game_anchors::u32_at(ram, BATTLE_CTX);
+    if in_ram(ctx) && older_table_step(ram, ctx) == Some(steps[0]) {
+        return steps;
+    }
+    if step_bytes_confirm(steps[0]) {
+        return steps;
     }
     [fs; 2]
 }

@@ -392,7 +392,10 @@ impl World {
             // `ctx[+0x287]` as for a monster seat. Pinned live: a random-
             // encounter Gimard cast rolls a body of INT 60 off the record's 48
             // (`autorun_summon_body_stats.lua`).
-            agl: creature.installed_stats(self.battle.scripted_fight)[4],
+            agl: self
+                .toggles
+                .region_rules
+                .installed_stats(creature, self.battle.scripted_fight)[4],
             ..Default::default()
         };
         let summon_element = self

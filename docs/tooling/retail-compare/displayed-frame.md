@@ -43,7 +43,9 @@ still shows the frame before, the party HUD up and the target plaque over it.
 - **The walk back stops at the results table's origin**
   (`camera_align::results_passes_back`): the framing before the results stood
   still. The win's RAM still holds the load window's stand-off, the wipe's one
-  pass along the results table, each read off its one capture.
+  pass along the results table, each read off its one capture. Behind that
+  origin the walker tasks name the wipe's frame
+  ([an arm halted inside its pass](#an-arm-halted-inside-its-pass)).
 
 With the label the Done band's list wipe removes
 ([settled](../../reference/re-settled-threads/battle.md)), the wipe reads
@@ -285,8 +287,11 @@ inside the lag is open in another way: it walked `step * |increment|` a pass
 until its last, which the endpoint cut short, and the RAM keeps only the
 endpoint, so the chain admits one value a unit apart for each place the
 landing pass could have set out from. Where the endpoint rule leaves such
-words open, each stands on the middle of its admitted run (all of them or
-none, each run odd; `walker_tasks::stand_open_words_mid_range`).
+words open, each stands on the middle of its admitted run
+(`walker_tasks::stand_open_words_mid_range`): all of those or none, whatever
+the words an older task landed do, and only where the chain's arms bound a
+divisor. An even run has
+two middles, and the word stands on the one further from the endpoint.
 `battle_deroa_jette_shadow_break_mid_cast`'s focus x, walked `+1` a vsync at
 step 3 toward `-665` and admitted on `-671..=-669`, stands on `-670`: the
 still reads `exact` `.7261` to `1.0000`. A run of the same fight resumed from
@@ -300,7 +305,14 @@ the focus. `battle_map03_speed_wolf_terror_scream_mid_cast`'s focus z
 moves nineteen, all up (among them `battle_jouind_gilium_lv3_thunder_storm_mid_cast`
 `.816` to `.990`, `battle_map02_high_gomboo_steal_mid_cast` `.829` to `.977`,
 `cort_evil_seru_magic_mid_cast` `.799` to `.940`, `battle_deene_lapis_strike`
-`.916` to `.999`). A word an older task landed keeps its value, whether the
+`.916` to `.999`). The even runs move seven more, all up:
+`battle_bubu2_wailing_bird_power_up_mid_cast` reads `.9997`,
+`nivora_duel_mid_blazing_slash` `.9988`, `player_steal_skeleton_pre` `.9573`
+(TR y admitted on `1020..=1021` under `1024`; a sweep reads `.9573` on `1020`,
+`.9157` on `1021` and `.8252` on the endpoint), the two flute summons `.9357`
+and `.9302`, `battle_jou_mad_golem_forced_earthcrush_mid_cast` `.9723` and
+`battle_garmel_zenoir_fire_claw_mid_cast` `.9066` (TR y and focus x, six
+values each). A word an older task landed keeps its value, whether the
 live task then held it (increment `0`) or walked it on: the middle there loses
 as often as it wins (`battle_stone_zenoir_v2_strike`'s TR z reads `.9904` on
 the endpoint and `.9721` on the middle,
@@ -354,6 +366,119 @@ the results table's arc is its whole `369`: the frame stands on yaw `3100` with
 that focus, `image` `.570` to `.883`. Grade `disassembly` for the tasks,
 `capture` for the still.
 
+## An older pass on a longer step than the history keeps
+
+A pass reads its step off the largest of the sixteen durations the history held
+when it ran, and the newest pass has since overwritten one of them. So the
+history names the newest pass's step outright and only bounds the one before it
+from below (`frame_step::recent_pass_steps`). The walker tasks keep the walk
+itself: where the task of the oldest displayed pass walked more vsyncs than the
+history gives that pass, and the excess is less than a pass, the pass ran on the
+longer step and the frame stands where the task set out
+(`walker_tasks::displayed_raw_pose_on`). Read the other way, as a pass and part
+of the one before, the frame lands inside a walk, where no frame is drawn.
+
+`nivora_duel_pre_plasma_strike` holds sixteen durations of step `2`. Its live
+task walked two vsyncs from yaw `2324`, and the task before it three, by `2`
+from `2318`. The frame stands on `2318`: a sweep of the displayed yaw reads
+`.625` / `.9994` / `.860` / `.672` / `.536` at `2316` / `2318` / `2319` /
+`2320` / `2321`. Grade `disassembly` for the tasks and the step's source,
+`capture` for the sweep.
+
+## A word past its task's endpoint
+
+The walker steps an eye or focus word by its increment and stores the endpoint
+over it once the word stands beyond the endpoint in the increment's direction
+(`0x80021598..0x800215C8`, `0x8002162C..0x8002165C`). So a word the chain finds
+past a task's endpoint the way that task walks is not one its walk left: the
+walker would have landed it. Something wrote the word behind the walker on those
+passes, and the chain stands it where it is instead of stepping it back along
+the task's increment (`walker_tasks::displayed_raw_pose_on`).
+
+The three `super_queue_replace_*` stills hold one frame. The seed's table walked
+one step-`2` pass from focus `(13, 393)`; the task before it, the commit's
+framing, walks focus x `-1` a vsync toward `49` and holds z on `445`. Both words
+are off that framing, x on the far side of its endpoint, so the focus was
+written behind the walker ahead of the seed (which routine writes it is open).
+Stepped back along the `-1`, the seat
+stood x on `15`; the frame stands on `13`, and all three read `.9995` (a sweep
+of the seated focus x reads `.9995` / `.885` / `.830` at `13` / `14` / `15`).
+Grade `disassembly` for the walker's landing rule, `capture` for the still.
+
+## A shot that turns nothing
+
+The chain links a task to its predecessor by the angles' arcs. A framing whose
+angles do not move leaves every arc at zero, and each dead task of the framing
+stands on the same angles. The eye and focus endpoints then say which came
+first: a shot re-armed every pass on a moving target steps its endpoints a
+little each pass, so the task armed just before is the one whose endpoints stand
+nearest (`walker_tasks::displayed_raw_pose_on`).
+
+`battle_jou_noa_finisher_hold_retail` is the win-pose script's close-up, 130
+vsyncs into the results hold: three tasks on pitch `4064` and yaw `2345` with TR
+endpoints `(1273, 1649)`, `(1276, 1644)` and `(1279, 1640)`. The live task
+walked TR y `+1` a vsync and the one before it did too, so the frame two
+step-`3` passes back stands on TR y `1266`, where the ease law's widening share
+put `1263`. The still reads `.9470`, against `.8826`. Grade `disassembly` for
+the tasks, `capture` for the still.
+
+`minigame_muscle_dome_retail_skeleton_hyper_arts` is the same shape on cuts:
+the art's close-up takes TR z a whole gap a pass (`2150`, `2048`, `1945`, each
+increment its gap), and the chain stands the frame on the oldest cut's endpoint
+`2150` where the seat had added two of the table's steps to the RAM's depth
+(`2151`). It reads `.9969`. The chain's arms bound no divisor on such a
+framing, so a word its live task landed is not stood mid-run there.
+
+**A landed component's side.** The tween table keeps each increment's size, and
+the spawn signs the task's copy by the way the component walks
+(`0x80021318..0x8002144C`). A component the RAM finds on its endpoint with its
+increment still set landed on that pass, and the ease law walks it back out the
+side the live task's signed increment names
+(`walker_tasks::live_task_increments`); the table alone reads every such walk
+as upward. `battle_balden_devil_pump_multi_cutter_mid_cast`'s focus x walked
+`-1` a vsync onto `-683` from above: the frame stands on `-675`, the middle of
+the three values its tasks admit, where the upward reading put `-688`.
+
+## An arm halted inside its pass
+
+A wipe's last action pass arms case 6 on the drifted yaw counter as every
+action pass does, and the sequencer's results frame arms the results table
+behind it in the same pass (`0x8004FC80..0x8004FC90`). The action's task is
+halted before the walker runs it, so the pool holds two dead tasks standing on
+the same angles: the one the pass before walked there, and this one, armed from
+it with its whole gap still in its arc. The arcs alone do not tell them apart.
+The task that walked set out from where a third task stood, and the halted one
+has no such predecessor at the arc it holds, which is how the chain picks
+(`walker_tasks::displayed_raw_pose_on`); a wipe's results capture runs the chain
+across the whole display lag for it.
+
+`battle_jou_party_wipe_results_retail` holds the results table `(35, 484)` at
+yaw `792`, one pass from `897`, and dead tasks to `910` (by `2`, arc `13`),
+`906` (by `1`, arc `9`) and `902` (by `1`, arc `8`): the counter's `4` a pass at
+step `3`. The `906` task walked `894` to `897`, from where the `902` task left
+the yaw, and the `910` task never ran. The frame stands on yaw `894` over TR z
+`4923` and reads `.9991`, against `.619` on the arming pass's origin `897`.
+Grade `disassembly` for the tasks, `capture` for the still.
+
+## A wipe's hold turns with the sequencer's counter
+
+From the end signal on, the sequencer steps the yaw counter `ctx[+0x6DA]`
+itself, `max(1, step >> 1)` a pass (`0x8004E728..0x8004E758`), and the results
+frame's tail re-arms case 6 on its pose seat every pass
+(`0x8004FC80..0x8004FC90`). A wipe's pose seat is the killing monster, which
+takes the in-fight arm, yaw `counter - heading`. So once the results table's own
+sweep has landed, each pass arms a table one counter step wide, the walker
+closes it inside the pass, and the RAM reads a live yaw on its endpoint with the
+increment still set. Such a table holds no gap to walk back, but the frame a
+pass older stood one counter step short of it
+(`camera_align::results_counter_yaw_drift`).
+
+`battle_jou_party_wipe_hold_retail` holds yaw `544` on the table `(1, 544)`
+under counter `2044` at step `2`, and its frame stands on `542`: a sweep of the
+seated yaw reads `.676` / `.788` / `.922` / `.9999` / `.774` at `539` to `543`,
+against `.683` on the RAM's `544`. Grade `disassembly` for the counter step and
+the re-arm, `capture` for the sweep.
+
 ## Each pass on its own step
 
 The two passes the walk-back undoes need not
@@ -393,7 +518,13 @@ newest steps. `battle_map01_lippian_kiss_of_death_mid_cast` (bytes `2` / `4`,
 one clamp) shows it: its record-0 ground grid stands one step-`2` pass of
 the module shot behind the RAM's pose, and on step-`2` passes the displayed
 camera reads exact `.564` to `.9998` (on the rung's `3` it stood yaw `2` and
-TR z `55` off).
+TR z `55` off). The wait byte outranks the floor: the walker read that step
+when the RAM's pass ran, so a floor that fits the clamp's `4` does not move it.
+`battle_uru2_nurga_heal_mid_cast` (bytes `2` / `4`, a floor fitting `4`) holds
+walker tasks two vsyncs apart with endpoints two counter units apart, the
+drift of step `2`; on step-`2` passes its chain names yaw `228` over TR
+`(1274, 4843)` and the frame reads `.9994`, against `.649` on the floor's
+`4, 2`.
 `battle_jou_party_vahn_chain_late` walks back two step-`4` passes this way,
 yaw `3203` where the history's rung put `3198`;
 `battle_tunnelb_nova_scythe_wind_mid_cast` `.985` to `.992`,
@@ -450,7 +581,8 @@ Grade `disassembly` + `capture`. An older table that fits a large
 step is not proof of the step either: `nivora_duel_pre_plasma_strike` and
 `rim_elm_gimard_seru_capture_before` have unclamped histories of step `2`, yet
 their floor fits the one-pass walk-back best at `4`, so the table moved more
-than its increment says on those passes.
+than its increment says on those passes. On the first the walker tasks say why:
+[the pass before the RAM's ran step `3`](#an-older-pass-on-a-longer-step-than-the-history-keeps).
 
 ## Module shots and the endpoint test
 

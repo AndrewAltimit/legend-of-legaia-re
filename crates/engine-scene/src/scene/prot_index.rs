@@ -54,6 +54,11 @@ pub struct ProtIndex {
     /// Retail region this index was opened against. Metadata only - the TOC
     /// formula and CDNAME layout are identical across regions.
     pub region: Region,
+    /// The disc's build, when its boot line was read.
+    disc_version: Option<legaia_prot::DiscVersion>,
+    /// The build's relocation map onto USA coordinates: [`Self::entry_bytes`]
+    /// hands out a re-laid overlay entry through it.
+    build_map: Option<&'static legaia_prot::build_map::BuildMap>,
 }
 
 impl ProtIndex {
@@ -65,6 +70,9 @@ impl ProtIndex {
             Archive::open(&prot_path).with_context(|| format!("open {}", prot_path.display()))?;
         let entries = archive.entries.clone();
         let toc = archive.toc.clone();
+        let version = std::fs::read(extracted_root.join("SYSTEM.CNF"))
+            .ok()
+            .and_then(|cnf| legaia_prot::DiscVersion::from_system_cnf(&cnf));
         let cdname_path = extracted_root.join("CDNAME.TXT");
         let cdname = if cdname_path.exists() {
             Some(
@@ -83,7 +91,10 @@ impl ProtIndex {
             class_cache: Mutex::new(HashMap::new()),
             system_ui_cache: Mutex::new(None),
             region: Region::Na,
+            disc_version: None,
+            build_map: None,
         })
+        .map(|index: Self| index.with_disc_version(version))
     }
 
     /// Build an index from raw in-memory PROT.DAT bytes. WASM-safe - no
@@ -103,6 +114,8 @@ impl ProtIndex {
             class_cache: Mutex::new(HashMap::new()),
             system_ui_cache: Mutex::new(None),
             region: Region::Na,
+            disc_version: None,
+            build_map: None,
         })
     }
 
@@ -110,6 +123,30 @@ impl ProtIndex {
     pub fn with_region(mut self, region: Region) -> Self {
         self.region = region;
         self
+    }
+
+    /// Name the disc's build. A PAL build with a measured relocation map
+    /// ([`legaia_prot::build_map`]) then reads its re-laid overlay entries in
+    /// USA coordinates; `None` and the USA build read every entry as it is.
+    pub fn with_disc_version(mut self, version: Option<legaia_prot::DiscVersion>) -> Self {
+        self.set_disc_version(version);
+        self
+    }
+
+    /// [`Self::with_disc_version`] on an index already in place (a host that
+    /// built its `SceneHost` from bytes and learned the build beside them).
+    pub fn set_disc_version(&mut self, version: Option<legaia_prot::DiscVersion>) {
+        self.disc_version = version;
+        self.build_map = version.and_then(legaia_prot::build_map::BuildMap::for_version);
+        if let Some(v) = version {
+            self.region = v.region();
+        }
+        crate::lock_poison_tolerant(&self.entry_cache).clear();
+    }
+
+    /// The disc's build, when the opener named it.
+    pub fn disc_version(&self) -> Option<legaia_prot::DiscVersion> {
+        self.disc_version
     }
 
     /// Total PROT entry count (typically 1232 in retail).
@@ -179,9 +216,31 @@ impl ProtIndex {
         crate::lock_poison_tolerant(&self.archive)
             .read_entry(&entry, &mut bytes)
             .with_context(|| format!("read PROT entry {}", idx))?;
+        if let Some(view) = self
+            .build_map
+            .and_then(|m| m.usa_view_of_entry(idx, &bytes))
+        {
+            bytes = view;
+        }
         let arc = Arc::new(bytes);
         crate::lock_poison_tolerant(&self.entry_cache).insert(idx, arc.clone());
         Ok(arc)
+    }
+
+    /// An entry's bytes as the disc holds them, never re-laid: what a reader
+    /// that finds a table by its content wants on a mapped PAL build, where
+    /// [`Self::entry_bytes`] hands back the USA-coordinate view.
+    pub fn entry_bytes_own(&self, idx: u32) -> Result<Vec<u8>> {
+        let entry = self
+            .entries
+            .get(idx as usize)
+            .ok_or_else(|| anyhow::anyhow!("PROT index {} out of range", idx))?
+            .clone();
+        let mut bytes = Vec::new();
+        crate::lock_poison_tolerant(&self.archive)
+            .read_entry(&entry, &mut bytes)
+            .with_context(|| format!("read PROT entry {}", idx))?;
+        Ok(bytes)
     }
 
     /// An entry's bytes as an owned `Vec`.

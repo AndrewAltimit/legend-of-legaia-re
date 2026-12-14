@@ -477,7 +477,8 @@ project is `MIT OR Unlicense`), and three generated text files:
 
 - `README-PLAY.txt` (top level) - the file a player needs: which two programs
   to open and that `command-line-tools/` is not needed to play; start
-  `Legend of Legaia`, pick your own Legend of Legaia (USA) disc image once in
+  `Legend of Legaia`, pick your own Legend of Legaia disc image (the USA disc,
+  or the French, German, Italian or Spanish one, experimental) once in
   the launcher, set its display options, and press Play. It
   restates that no game data is included and where
   settings and saves live, and lists the keyboard controls (every pad

@@ -9,7 +9,7 @@ so they are not on [`open-rev-eng-threads.md`](../../reference/open-rev-eng-thre
 
 | Difference | State |
 |---|---|
-| PSX texel rows | Under PSX rasterisation on the native target a few primitives sample a texel row apart: `dolk2_audience`'s mossy wall (`0.09%` mean, `0.42%` worst) and `map01`'s foliage at the walk's tick `31` (`0.16%`, every fight entered there). The same on SwiftShader and a real GPU, and mostly the page reading the window's next row down, so not float noise. The fragment law agrees by evaluation (the texel rule, the tie bias, the vertex snap, the GTE limits), so the difference sits in what reaches it: the interpolated UV of those primitives. |
+| PSX texel rows | Under PSX rasterisation on the native target a few primitives sample another texel: `map01`'s foliage at the walk's tick `31` (`211` pixels, `0.27%` of the frame at a zero threshold, two tree crowns at the frame's left edge, on every frame they are on screen, and every fight entered there) and at most `7` pixels a frame of `dolk2_audience`. The same on SwiftShader and a real GPU, so not float noise, not the picture moved a pixel either way, and not the instanced runs (drawn one by one the frame reads the same); under the page's `f32` camera (`window.__psxGteCamera = false`) it reads `0.92%`, so the whole-register path is the nearer one. The fragment law agrees by evaluation, so the difference sits in what reaches it. |
 | battle body blend | Both hosts key a body's posed mesh by actor slot and apply one `apply_body_blend`. The page orders every pair of overlapping prims whose blends do not commute as the window's one list does, two average prims included. The one pair it leaves in placement order is two placements of one mesh, average against average ([the merge](host-pair-findings.md#the-cross-mesh-blend-merge)). |
 | the clean frame's near plane | The two hosts test a vertex within ten buckets of the eye at the near plane ([renderer-port](../../subsystems/renderer-port/link-order.md#the-field-sorts-by-each-primitives-link)), but the planes still differ (view depth `PSX_NEAR` against about half of it), a band no measured frame reaches. |
 | op `0x35` sub-op `8` | Open on purpose: `FUN_80019898` replays the record at `0x8007057C` through `FUN_80026478`, which in every captured state is silent, so the default no-op is faithful ([`audio/bgm-control.md`](../../subsystems/audio/bgm-control.md#sub-op-8-replays-an-empty-record)). |
@@ -25,7 +25,7 @@ so they are not on [`open-rev-eng-threads.md`](../../reference/open-rev-eng-thre
 | offline Multiplayer screen | Native only: `Tab` out of a room opens a host-or-join screen in the frame. The page's Online panel is the same step, and out of a room `Tab` stays the browser's focus key. |
 | automatic quality step-down | Page only: on a machine that cannot hold the frame rate, `play-quality-ladder.js` turns ambient occlusion and lamp shadows off and lowers the 3D scale for the session, and says so; the saved options keep their values. Neither retail nor PSX rasterisation steps down. |
 | menu screens on a light chrome | Native only: the window's chrome follows the desktop's theme, and on a light one its Multiplayer screen and game-mode picker draw in the light palette (`expansion_modes::light`). The page keeps the dark palette; a mode in play is dark on both. |
-| touch controls | Both draw an on-screen pad on a touch screen: the page's [`touch-pad.js`](../../subsystems/browser-host.md#the-touch-pad-touch-padjs), the Android build's `legaia-engine-touch`, with opacity, size and press vibration rows on both. When the pad shows is one rule, `legaia_engine_touch::visibility` natively and its twin `LegaiaTouchPad.Visibility` on the page (*Auto*, *Show them on touch*, *Hide them for a controller*). The page adds one input, the pointer kind: a desktop has no touch screen, so *Auto* starts the pad up only where the only pointer is a finger. |
+| touch controls | Both draw an on-screen pad on a touch screen: the page's [`touch-pad.js`](../../subsystems/browser-host.md#the-touch-pad-touch-padjs), the Android build's `legaia-engine-touch`, with opacity, size and press vibration rows on both. When the pad shows is one rule, `legaia_engine_touch::visibility` natively and its twin `LegaiaTouchPad.Visibility` on the page (*Auto*, *Show them on touch*, *Hide them for a controller*). The page adds one input, the pointer kind: a desktop has no touch screen, so *Auto* starts the pad up only where the only pointer is a finger. The *UI layout* row's *Auto* (the original layout while the pad is up) is one rule too, `OptionsState::effective_ui_layout`, offered on a touch build and on a page whose only pointer is a finger. |
 | VR | Page only: WebXR `immersive-vr` on the site's 3D pages ([`vr-mode.md`](../../subsystems/vr-mode.md)); the window has no OpenXR path. |
 | netplay hosting | Native only: a page cannot listen on a socket, so it joins a room a window (`--host`) or `legaia-relay` hosts ([`netplay.md`](../../subsystems/netplay.md)). |
 | pack folder watch | Native only (`--expansion-watch`); the page reloads from its pack library on `End`, as the window does by hand. |
@@ -79,6 +79,7 @@ Each is one kernel both hosts call; the rows the host pair run reads on them are
 | PSX snap tie | `PSX_SNAP_TIE_BIAS` (a 1024th of a pixel) in `psx_snap_clip` / `psxSnapClip`, for corners the engine places on whole stage pixels |
 | a sweep's persist question | `arm_frame_persist` asks `Renderer::set_frame_persist` ahead of every draw (harness only) |
 | a sweep's capture-band seat | a sweep seats nothing; films and single shots keep `CastFxState::capture_seek_recorded` (harness only) |
+| a table-rendered body under PSX placement | the fan companion draws under the identity model whenever its body's corners are placed (Gimard after Burning Attack; `cast_gimard` in the host pair) |
 | a battle under a field cutscene | `resolve_cutscene_camera` answers `None` and `camera_view::cutscene_owns_camera` answers no in battle mode, so no field cull reaches the fight |
 
 ## The Baka floor fan against retail
@@ -130,6 +131,26 @@ close the class is to fold the standalone games into the play page.
 | runtime-bank cues (`>= 0x200`) | It stages no `bse.dat`; the export reports the miss instead of truncating to static row 0. |
 | a `World`-side SFX path | It owns its own `Spu`: `LegaiaMinigames::minigame_audio_open_on` builds a `WebAudioOut` on the page's one context once it has had a gesture (`MgSpu` in `site/js/minigame-bgm.js`), reached by `minigame_sfx_cue` and `muscle_tally_voice`. |
 | mixer-side BGM | Its music is a rendered track on an `AudioBufferSourceNode`, by design. |
+
+Every game has the other host one pick away. The Muscle Dome's contest runs in an embedded
+`play.html` by default (`?minigame=5&embed=1`), and the page's *Run this game in* picker
+(`#mg-host`) opens the slot machine, Baka Fighter, the dance and fishing the same way
+(`ENGINE_SUB`: sub-ids `3`, `4`, `6`, `0`, the field VM's op `0x3E` arm through
+`play_mg_debug_warp`), with this page's own session as the default. What closing the class
+takes from there is per game, not shared:
+
+| Game | The page's own controls the play page's launch has no parameter for |
+|---|---|
+| slot machine | none: its panel adds the paytable and the net-take readout beside the machine |
+| Baka Fighter | none: `baka-char` mirrors the cabinet's own fighter select, which the engine's cabinet shows too |
+| dance | the track (`dance-track`); the floor (`dance-mode`) goes with the launch as `floor=N` (`play_mg_dance_floor`) |
+| fishing | the venue (`fishing-venue`: Buma, Vidna), the lure and the rod, every tackle item held |
+| Muscle Dome | the one-foe free-play panel (`muscle-foe`) |
+
+Each row is a launch parameter the play page's query would have to take (as `course`, `level`
+and `lead` already are for the dome), plus the embedded frame's save state: it runs a
+fresh session of its own, apart from the page's save bar (`minigame-saves.js`). With those two,
+the standalone sessions and their `host_only` rows can go.
 
 It alone draws the dome's command ring as chips (the cross-out X is `FUN_801DBC30`, placed as
 `battle_party_panel::cross_out_mark`); the play hosts present the dome's selection as text rows.

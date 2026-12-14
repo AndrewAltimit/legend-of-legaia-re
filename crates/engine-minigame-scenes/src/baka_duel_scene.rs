@@ -744,7 +744,21 @@ impl BakaDuelScene {
             i32::from(h),
         );
         let start = self.base.len() as u32;
-        self.base.extend_from_slice(&grid.positions);
+        // The emitter's own plane: it packs each lattice X word into `VXY`,
+        // so the `VY` the GTE reads is the word's high half, `0` on the
+        // non-negative half of the grid and `-1` on the other
+        // (`battle_ground_grid::implied_y`). Under the `0x6000` base matrix
+        // a unit is a third of a stage pixel at the far rows:
+        // `minigame_baka_fighter_retail_select_right` links its third
+        // lattice row at `y = 149` left of the centre line and `150` from it
+        // on. The battle host's one-unit push
+        // (`battle_backdrop::GRID_PLANE_Y`) keeps a coplanar backdrop ring
+        // off the grid; the duel has none, its glow is pulled toward the
+        // eye and its shadows lifted.
+        self.base.extend(grid.positions.iter().map(|p| {
+            let y = legaia_engine_battle_vm::battle_ground_grid::implied_y(p[0] as i32);
+            [p[0], f32::from(y), p[2]]
+        }));
         self.object_ids
             .extend(std::iter::repeat_n(u32::MAX, grid.positions.len()));
         self.uvs.extend_from_slice(&grid.uvs);

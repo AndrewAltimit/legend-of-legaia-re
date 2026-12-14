@@ -30,6 +30,11 @@ DIAG_GATES: list[dict[str, object]] = [
         "note": "bench-alloc builds: the allocation-site sampler keeps one stack in N (1 = all), eight frames deep; draws nothing",
     },
     {
+        "env": "LEGAIA_DIAG_ALLOC_SITE_MIN_BYTES",
+        "additive": False,
+        "note": "bench-alloc builds: the allocation-site sampler keeps only allocations of N bytes or more; draws nothing",
+    },
+    {
         "env": "LEGAIA_DIAG_FIELD_RIPPLE",
         "additive": False,
         "note": "field ripple: logs each scene write of its three words; draws nothing",
@@ -86,6 +91,21 @@ DIAG_GATES: list[dict[str, object]] = [
         "note": "writes the battle VRAM at one tick beside a cast recording; draws nothing",
     },
     {
+        "env": "LEGAIA_DIAG_CAST_WASH",
+        "additive": False,
+        "note": "writes the cast module's colour-wash block, the stored ambient and the backdrop cue weight each tick beside a cast recording (`wash.csv`); draws nothing",
+    },
+    {
+        "env": "LEGAIA_DIAG_CAST_PAIRS",
+        "additive": False,
+        "note": "writes every seat's live pair, body pair, clip, cursor, facing and status word each tick beside a cast recording (`pairs.csv`); draws nothing",
+    },
+    {
+        "env": "LEGAIA_DIAG_FILM_MAKE_WAY",
+        "additive": False,
+        "note": "stands the make-way step's countdown and headings a film's state held on the action context at the capture's gate; draws nothing",
+    },
+    {
         "env": "LEGAIA_DIAG_CAST_GHOSTS",
         "additive": False,
         "note": "writes each after-image ghost's ring pose beside a cast recording (`ghosts.csv`); draws nothing",
@@ -112,7 +132,8 @@ DIAG_GATES: list[dict[str, object]] = [
     {"env": "LEGAIA_DIAG_FLOAT_ACTORS", "additive": False, "note": "keep the f32 skin for the field's posed bodies under PSX mode instead of the GTE's integer placement (a probe); the page always draws the f32 skin"},
     {"env": "LEGAIA_DIAG_NO_ART_WASH", "additive": False, "note": "leave the tint pass's Super Art wash unarmed, so a Super Art's black-stage frames clear instead of building on the page before (a probe)"},
     {"env": "LEGAIA_DIAG_FLOAT_BATTLE", "additive": False, "note": "keep the f32 skin for battle bodies under PSX mode instead of the GTE's integer placement (a probe)"},
-    {"env": "LEGAIA_DIAG_FX_PIXELS", "additive": False, "note": "put further PSX-mode effect kinds' corners on the pixels the GTE writes, a comma list (ring, ribbon, parts, shadows, ...; a probe; both hosts through FxPlacement)"},
+    {"env": "LEGAIA_DIAG_FX_PIXELS", "additive": False, "note": "put further PSX-mode effect kinds' corners on the pixels the GTE writes, a comma list (ring, ribbon, parts, shadows, ...; mid aims inside the eye unit instead of at the pixel's middle; a probe; both hosts through FxPlacement)"},
+    {"env": "LEGAIA_DIAG_FX_READBACK", "additive": False, "note": "log the stage read-back of GTE-placed battle effect corners against the pixel the GTE writes (a measuring probe; native window only, draws nothing)"},
     {"env": "LEGAIA_DIAG_FX_EYE", "additive": False, "note": "draw a PSX-mode battle frame's GTE-placed effect corners in eye space under the camera's projection alone instead of through its float rows (a probe; native window only)"},
     {"env": "LEGAIA_DIAG_FLOAT_DANCE", "additive": False, "note": "keep the f32 skin for the dance floor's bodies under PSX mode instead of the GTE's integer placement (a probe)"},
     {"env": "LEGAIA_DIAG_CENSUS_FATES", "additive": False, "note": "write the battle census's stage and body fates (linked, off-screen, culled, near) a refresh to a file; draws nothing"},
@@ -121,8 +142,10 @@ DIAG_GATES: list[dict[str, object]] = [
     {"env": "LEGAIA_DIAG_DAMAGE", "additive": False, "note": "print each strike roll's dealt word, inputs and both rolled sides to stderr; draws nothing"},
     {"env": "LEGAIA_DIAG_BATTLE_PRIMS", "additive": False, "note": "write the battle frame's primitives, one packet a line, to a file (keeps the meshes' CPU copies); draws nothing"},
     {"env": "LEGAIA_DIAG_BATTLE_PRIMS_TICKS", "additive": False, "note": "beside LEGAIA_DIAG_BATTLE_PRIMS, write the census only on these ticks (a `{tick}` in the path keeps one file a tick); draws nothing"},
+    {"env": "LEGAIA_DIAG_PRIMS_ANY_MODE", "additive": False, "note": "beside LEGAIA_DIAG_BATTLE_PRIMS, write the census on field, overworld and minigame frames too, with each field layer's draw watermark; draws nothing"},
     {"env": "LEGAIA_DIAG_DRAW_TRIS", "additive": False, "note": "beside LEGAIA_DIAG_DRAWS, write one census family per triangle; draws nothing"},
     {"env": "LEGAIA_DIAG_CAPTURE_TICK", "additive": False, "note": "take a gated --screenshot capture at a chosen world tick instead of on its gate; draws nothing"},
+    {"env": "LEGAIA_DIAG_ARRIVAL_CUE_UNSEATED", "additive": False, "note": "leave an arrival-gated --screenshot capture's columns on the engine's own cue level instead of the capture's; draws nothing"},
     {"env": "LEGAIA_DIAG_FOLLOW_KNOBS", "additive": False, "note": "pose the follow camera's orbit / tilt / zoom knobs as a mouse drag would, for screenshot runs; draws nothing retail-foreign"},
     # --- lane B2 ---
     {"env": "LEGAIA_DIAG_INTRO_CAPTURE", "additive": False, "note": "write the field frame the battle intro captured as a PNG; draws nothing"},
@@ -173,6 +196,8 @@ DIAG_GATES: list[dict[str, object]] = [
     {"env": "LEGAIA_DIAG_SEAT_GATE_SFX_CURSOR", "additive": False, "note": "LEGAIA_DIAG_AUDIO_WAV: the state's cue drainer one-shot cursor gp+0x4BC, seated at the gate; draws nothing"},
     {"env": "LEGAIA_DIAG_AUDIO_WAV_FRESH", "additive": False, "note": "LEGAIA_DIAG_AUDIO_WAV: `1` moves the cue voices sounding at the gate to the silent music bus, for the cast_core channel; draws nothing"},
     {"env": "LEGAIA_DIAG_GATE_SEEK_LEFT", "additive": False, "note": "LEGAIA_DIAG_AUDIO_WAV: vsyncs the state's CD controller has left of the summon seek in flight, seated at the gate; draws nothing"},
+    {"env": "LEGAIA_DIAG_FILM_SCORE_STATE", "additive": False, "note": "LEGAIA_DIAG_CAST_SEQ: the PCSX-Redux state whose score position seats the blanks' calcs from the film's first tick (the grounded battle frame cost's score term); draws nothing"},
+    {"env": "LEGAIA_DIAG_FILM_SCORE_SHIFT", "additive": False, "note": "LEGAIA_DIAG_FILM_SCORE_STATE: whole vblanks the score seat is moved by, a probe; draws nothing"},
     {"env": "LEGAIA_DIAG_AUDIO_WAV_DONE_TAIL", "additive": False, "note": "LEGAIA_DIAG_AUDIO_WAV ticks past the Done band before it stops; draws nothing"},
     {"env": "LEGAIA_DIAG_AUDIO_WAV_SECONDS", "additive": False, "note": "LEGAIA_DIAG_AUDIO_WAV length cap; draws nothing"},
     {"env": "LEGAIA_DIAG_SFX_LOG", "additive": False, "note": "lane C: write every cue the audio director was handed (`tick,id,kind,mode,menu`), any scene, for filming menu blips against retail's cue ring; draws nothing"},
@@ -282,6 +307,21 @@ DIAG_GATES: list[dict[str, object]] = [
         "env": "LEGAIA_DIAG_UPDATE_SERVER",
         "additive": False,
         "note": "the launcher's update check reads releases from this server instead of GitHub (the Android update test's fake release; the app takes it from debug.legaia.update_server); draws nothing",
+    },
+    {
+        "env": "LEGAIA_DIAG_FILM_TINT",
+        "additive": False,
+        "note": "cast-sequence oracle: the flash blends a physical film's state held, stood on the seats at the capture gate; a harness seat, draws nothing of its own",
+    },
+    {
+        "env": "LEGAIA_DIAG_X11_STARTUP_RETRY",
+        "additive": False,
+        "note": "set by the engine itself across its restart when the event loop's creation dies in libXi (startup_guard): the fresh starts spent; draws nothing",
+    },
+    {
+        "env": "LEGAIA_DIAG_X11_STARTUP_GUARD_TEST",
+        "additive": False,
+        "note": "startup_guard's unit tests: the child that faults inside the guard; draws nothing",
     },
 ]
 

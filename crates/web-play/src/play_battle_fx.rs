@@ -177,6 +177,12 @@ pub(crate) struct BattleFxFrame {
     /// effects this frame's other streams link as. Any other frame bakes them
     /// into the main stream. Its own sub-streams and `models` stay empty.
     pub shadow: Option<Box<BattleFxFrame>>,
+    /// The effect pool's billboards, on a frame drawn in link order: retail
+    /// links them ahead of every body (`BattleLinkClass::Pool`, the body draw
+    /// tick's preamble runs the pool's walker), where the nodes this frame's
+    /// main stream bakes link behind the backdrop. Any other frame keeps them
+    /// in the main stream. Its own sub-streams and `models` stay empty.
+    pub pool: Option<Box<BattleFxFrame>>,
     /// The field move-VM parts and draw-kind-4 nodes a frame under a GTE draw
     /// camera (`play_render_gte_camera`) keeps out of the baked streams: each
     /// in its own object frame with its model, as the native field-FX pass
@@ -210,6 +216,7 @@ static EMPTY_FX_FRAME: BattleFxFrame = BattleFxFrame {
     models: Vec::new(),
     far: None,
     shadow: None,
+    pool: None,
     parts: Vec::new(),
 };
 
@@ -253,6 +260,11 @@ impl BattleFxFrame {
     /// The ground shadows' stream, empty when they went elsewhere.
     fn shadow_stream(&self) -> &BattleFxFrame {
         self.shadow.as_deref().unwrap_or(&EMPTY_FX_FRAME)
+    }
+
+    /// The pool billboards' stream, empty when they went elsewhere.
+    fn pool_stream(&self) -> &BattleFxFrame {
+        self.pool.as_deref().unwrap_or(&EMPTY_FX_FRAME)
     }
 }
 
@@ -573,6 +585,7 @@ fn push_fx_models(
         {
             let model = p
                 .gte
+                .as_ref()
                 .map_or(model, |g| mat4_mul(outer, &g.apply(&mut m.positions)));
             bake_mesh(frame.bake_target(p.far_corner), &model, &m);
             continue;
@@ -670,9 +683,16 @@ impl LegaiaRuntime {
             .page_toggles
             .psx_render
             .then(|| legaia_render_kernels::gte::ActorGtePlace::battle(&self.battle_cam_pose()));
+        let by_link = self.page_toggles.psx_render
+            && legaia_engine_field::camera_frame::prim_link_entries(SceneMode::Battle);
         for b in effect_billboards(world, s, place.as_ref()) {
             let corners = b.corners(right, up).map(|c| [c[0] * s, c[1] * s, c[2] * s]);
-            push_billboard(&mut frame, &b, corners, [right, up], s);
+            let target = if by_link {
+                frame.pool.get_or_insert_with(Default::default)
+            } else {
+                &mut frame
+            };
+            push_billboard(target, &b, corners, [right, up], s);
         }
 
         // --- 3D FX models ------------------------------------------------
@@ -688,8 +708,6 @@ impl LegaiaRuntime {
         });
         let outer = mat4_scale(s);
         push_fx_models(&mut frame, world, &lists, &outer, Some(&cam));
-        let by_link = self.page_toggles.psx_render
-            && legaia_engine_field::camera_frame::prim_link_entries(SceneMode::Battle);
         let nodes = lists.kind4.iter().map(|n| (n, false));
         for (n, shadow) in nodes.chain(lists.shadows.iter().map(|n| (n, by_link))) {
             let target = if shadow && !n.far_corner {
@@ -710,7 +728,7 @@ impl LegaiaRuntime {
                         &mat4_mul(&cam, &n.model),
                     );
                 }
-                if let Some(g) = n.gte {
+                if let Some(g) = &n.gte {
                     model = mat4_mul(&outer, &g.apply(&mut m.positions));
                 }
                 bake_mesh(target, &model, &m);
@@ -851,7 +869,7 @@ impl LegaiaRuntime {
                         &mat4_mul(&cull, &n.model),
                     );
                 }
-                let model = match n.gte {
+                let model = match &n.gte {
                     Some(g) => mat4_mul(&outer, &g.apply(&mut m.positions)),
                     None => mat4_mul(&outer, &n.model),
                 };
@@ -1147,6 +1165,49 @@ impl LegaiaRuntime {
 
     pub fn play_battle_fx_shadow_normals(&self) -> Vec<f32> {
         self.battle_fx.shadow_stream().normals.clone()
+    }
+
+    /// The pool billboards' vertex count ([`BattleFxFrame::pool`]) on a frame
+    /// drawn in link order, else `0`: the page uploads them as a mesh of its
+    /// own, linked ahead of the bodies.
+    pub fn play_battle_fx_pool_vertex_count(&self) -> u32 {
+        (self.battle_fx.pool_stream().positions.len() / 3) as u32
+    }
+
+    /// [`Self::play_battle_fx_stamp`] for the pool billboards' stream
+    /// (`play_battle_fx_pool_*`, laid out as the main stream's).
+    pub fn play_battle_fx_pool_stamp(&mut self) -> u32 {
+        let key = fx_stream_key(self.battle_fx.pool_stream());
+        match key {
+            Some(k) => self
+                .exact_stamps
+                .stamp(crate::play::exact_actors::EXACT_SLOT_FX_POOL, k),
+            None => 0,
+        }
+    }
+
+    pub fn play_battle_fx_pool_positions(&self) -> Vec<f32> {
+        self.battle_fx.pool_stream().positions.clone()
+    }
+
+    pub fn play_battle_fx_pool_uvs(&self) -> Vec<u8> {
+        self.battle_fx.pool_stream().uvs.clone()
+    }
+
+    pub fn play_battle_fx_pool_cba_tsb(&self) -> Vec<u16> {
+        self.battle_fx.pool_stream().cba_tsb.clone()
+    }
+
+    pub fn play_battle_fx_pool_indices(&self) -> Vec<u32> {
+        self.battle_fx.pool_stream().indices.clone()
+    }
+
+    pub fn play_battle_fx_pool_flat_rgba(&self) -> Vec<u8> {
+        self.battle_fx.pool_stream().flat.clone()
+    }
+
+    pub fn play_battle_fx_pool_normals(&self) -> Vec<f32> {
+        self.battle_fx.pool_stream().normals.clone()
     }
 
     /// How many field-FX parts drew in streams of their own this frame

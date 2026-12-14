@@ -354,6 +354,21 @@ fn toml_error_summary(err: &toml::de::Error, text: &str) -> String {
     }
 }
 
+impl DiscInfo {
+    /// The disc's build. A disc that validated always names one; the USA
+    /// build answers for a hand-made value that does not.
+    pub fn version(&self) -> legaia_prot::DiscVersion {
+        legaia_prot::DiscVersion::from_executable(&self.executable)
+            .unwrap_or(legaia_prot::DiscVersion::Usa)
+    }
+
+    /// `true` for a build the engine runs through a relocation map rather
+    /// than natively: experimental, and not a base for USA disc patches.
+    pub fn is_experimental(&self) -> bool {
+        self.version().support() == legaia_prot::Support::Experimental
+    }
+}
+
 /// A disc image that passed [`validate_disc`].
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct DiscInfo {
@@ -390,21 +405,52 @@ pub enum DiscProblem {
         reason: String,
         fix: Option<String>,
     },
-    /// A readable disc image, but not Legend of Legaia (USA). `fix` is what
-    /// to do instead when the reason has one of its own (another release of
-    /// the game: the USA one is needed; not a game disc at all).
+    /// A readable disc image, but not a Legend of Legaia disc the engine
+    /// runs. `fix` is what to do instead when the reason has one of its own
+    /// (a program no release boots: the discs that play; not a game disc at
+    /// all).
     WrongDisc {
         path: PathBuf,
         reason: String,
         fix: Option<String>,
     },
+    /// Legend of Legaia, but a release the engine does not start (Spain,
+    /// English Europe, Japan): named for what it is, not as another game.
+    OtherRelease {
+        path: PathBuf,
+        version: legaia_prot::DiscVersion,
+    },
+}
+
+impl DiscProblem {
+    /// What to do about a release the engine does not start: what still
+    /// works with it, then the discs that play.
+    pub fn other_release_fix(version: legaia_prot::DiscVersion) -> String {
+        match version.support() {
+            legaia_prot::Support::ExtractOnly => format!(
+                "Legaia Explorer can still browse it. {}",
+                legaia_prot::PLAYABLE_RELEASES
+            ),
+            _ => legaia_prot::PLAYABLE_RELEASES.to_string(),
+        }
+    }
+
+    /// The release clause for [`Self::OtherRelease`]: the build by its
+    /// region and the serial printed on its case.
+    pub fn other_release_why(version: legaia_prot::DiscVersion) -> String {
+        format!(
+            "it is the release for {} ({})",
+            version.name(),
+            version.serial()
+        )
+    }
 }
 
 impl fmt::Display for DiscProblem {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         match self {
             DiscProblem::NotSet => {
-                write!(f, "Choose your Legend of Legaia (USA) disc image to start.")
+                write!(f, "Choose your Legend of Legaia disc image to start.")
             }
             DiscProblem::BadSettings { path, why, kept } => write!(
                 f,
@@ -428,11 +474,7 @@ impl fmt::Display for DiscProblem {
                 }
             }
             DiscProblem::WrongDisc { path, reason, fix } => {
-                write!(
-                    f,
-                    "{} is not Legend of Legaia (USA): {reason}",
-                    path.display()
-                )?;
+                write!(f, "{} is not Legend of Legaia: {reason}", path.display())?;
                 if fix.is_some() && !reason.trim_end().ends_with(['.', '!', '?']) {
                     f.write_str(".")?;
                 }
@@ -441,12 +483,19 @@ impl fmt::Display for DiscProblem {
                     None => Ok(()),
                 }
             }
+            DiscProblem::OtherRelease { path, version } => write!(
+                f,
+                "{} is Legend of Legaia, but {}, which the engine does not run. {}",
+                path.display(),
+                Self::other_release_why(*version),
+                Self::other_release_fix(*version)
+            ),
         }
     }
 }
 
-/// Check that `path` is a Legend of Legaia (USA) disc image the engine can
-/// boot. Opens the image through the same reader the game uses, so a disc
+/// Check that `path` is a Legend of Legaia disc image the engine can boot:
+/// the USA disc, or a build [`legaia_prot::DiscVersion::plays`] names. Opens the image through the same reader the game uses, so a disc
 /// that passes here is one [`legaia_engine_session::native::NativeSession::open_disc`] accepts.
 pub fn validate_disc(path: &Path) -> std::result::Result<DiscInfo, DiscProblem> {
     use legaia_engine_scene::vfs::Vfs;
@@ -510,7 +559,7 @@ pub fn validate_disc(path: &Path) -> std::result::Result<DiscInfo, DiscProblem> 
     let cnf = vfs.read("SYSTEM.CNF").map_err(|_| {
         wrong(
             "it is not a PlayStation game disc (it has no SYSTEM.CNF boot file)".into(),
-            Some("Choose the image of the Legend of Legaia (USA) game disc."),
+            Some("Choose the image of your Legend of Legaia game disc."),
         )
     })?;
     let detected = psx_iso::region::parse(&cnf).map_err(|e| {
@@ -519,30 +568,50 @@ pub fn validate_disc(path: &Path) -> std::result::Result<DiscInfo, DiscProblem> 
             e.root_cause()
         ))
     })?;
-    if !detected.executable.eq_ignore_ascii_case(USA_EXECUTABLE) {
-        return Err(wrong(
-            format!(
-                "it is the {} release ({}), not the USA one ({USA_EXECUTABLE})",
-                detected.region.name(),
-                detected.executable,
+    // The build decides: the USA disc and a build with a measured relocation
+    // map play; any other is named for what it is.
+    let version = legaia_prot::DiscVersion::from_executable(&detected.executable);
+    let plays = version.is_some_and(legaia_prot::DiscVersion::plays);
+    if !plays {
+        return Err(match version {
+            Some(version) => DiscProblem::OtherRelease {
+                path: path.to_path_buf(),
+                version,
+            },
+            None => wrong(
+                format!(
+                    "it is the {} release ({}), not a Legend of Legaia disc the engine knows",
+                    detected.region.name(),
+                    detected.executable,
+                ),
+                Some(legaia_prot::PLAYABLE_RELEASES),
             ),
-            Some("A randomized or translated copy of the USA disc works too."),
-        ));
+        });
     }
     if !vfs.exists("PROT.DAT") {
         return Err(damaged(
             "PROT.DAT, the file that holds the game's data, is missing from it".into(),
         ));
     }
+    // A mapped build answers this read with its own program laid out at the
+    // USA addresses, which is what every table reader is then handed.
+    let program = &detected.executable;
     let exe = vfs.read(USA_EXECUTABLE).map_err(|e| {
-        damaged(format!(
-            "its game program {USA_EXECUTABLE} cannot be read ({})",
-            e.root_cause()
-        ))
+        if program.eq_ignore_ascii_case(USA_EXECUTABLE) {
+            damaged(format!(
+                "its game program {program} cannot be read ({})",
+                e.root_cause()
+            ))
+        } else {
+            damaged(format!(
+                "its game program {program} is not the retail one (a patched or damaged copy \
+                 of this release cannot be mapped)"
+            ))
+        }
     })?;
     if !exe.starts_with(b"PS-X EXE") {
         return Err(damaged(format!(
-            "its game program {USA_EXECUTABLE} is damaged (it is not a PlayStation program)"
+            "its game program {program} is damaged (it is not a PlayStation program)"
         )));
     }
     Ok(DiscInfo {
@@ -1743,6 +1812,14 @@ pub fn apply_disc_patch(
     ppf_path: &Path,
     out_dir: &Path,
 ) -> std::result::Result<DiscInfo, String> {
+    if base.is_experimental() {
+        return Err(format!(
+            "disc patches are made for the USA disc ({USA_EXECUTABLE}); this is the {} release \
+             ({})",
+            base.version().name(),
+            base.executable
+        ));
+    }
     let size = std::fs::metadata(ppf_path)
         .map_err(|e| format!("could not read {}: {e}", ppf_path.display()))?
         .len();
@@ -2212,6 +2289,34 @@ pub fn reset_section(
         }
     }
     changed
+}
+
+/// Every option row back on its default (the launcher's *All options back
+/// to default*), returning the rows that were off it: a row another row's
+/// reset carries back (the *Look and feel* preset sets the retail switches)
+/// counts too. The sweep repeats until nothing moves.
+pub fn reset_all(
+    opts: &mut legaia_engine_menus::options::OptionsState,
+    s: &mut LauncherSettings,
+) -> Vec<OptionRow> {
+    let off: Vec<OptionRow> = option_rows()
+        .iter()
+        .map(|&(_, row)| row)
+        .filter(|row| !row.is_default(opts, s))
+        .collect();
+    for _ in 0..4 {
+        let mut moved = false;
+        for &(_, row) in option_rows() {
+            if !row.is_default(opts, s) {
+                row.reset(opts, s);
+                moved = true;
+            }
+        }
+        if !moved {
+            break;
+        }
+    }
+    off
 }
 
 /// The row typed text `query` finds in [`OPTION_ROWS`]: a label that starts
@@ -3387,16 +3492,20 @@ pub fn disc_font(bin: &Path) -> Option<legaia_font::Font> {
             .map(|(_, rec)| rec.clone())
     };
     let prot = find("PROT.DAT")?;
-    let scus_rec = find(USA_EXECUTABLE)?;
     let sector = psx_iso::raw::USER_DATA_SIZE as u64;
-    let mut scus = Vec::new();
-    raw.read_user_data(
-        scus_rec.lba,
-        scus_rec.size.div_ceil(sector as u32),
-        &mut scus,
-    )
+    // The executable in USA coordinates: a mapped PAL build's width table is
+    // then read at the address the font reader knows.
+    let raw = std::cell::RefCell::new(raw);
+    let scus = legaia_prot::build_map::usa_executable(&|name| {
+        let rec = find(name).ok_or_else(|| anyhow::anyhow!("{name} is not on the disc"))?;
+        let mut out = Vec::new();
+        raw.borrow_mut()
+            .read_user_data(rec.lba, rec.size.div_ceil(sector as u32), &mut out)?;
+        out.truncate(rec.size as usize);
+        Ok(out)
+    })
     .ok()?;
-    scus.truncate(scus_rec.size as usize);
+    let mut raw = raw.into_inner();
     let start = legaia_font::FONT_TIM_PROT_DAT_OFFSET;
     let end = start + legaia_font::FONT_TIM_LEN as u64;
     let first = start / sector;
@@ -3406,7 +3515,15 @@ pub fn disc_font(bin: &Path) -> Option<legaia_font::Font> {
         .ok()?;
     let skip = (start - first * sector) as usize;
     let tim = buf.get(skip..skip + legaia_font::FONT_TIM_LEN)?;
-    legaia_font::Font::from_disc_tim_and_scus(tim, &scus).ok()
+    let font = legaia_font::Font::from_disc_tim_and_scus(tim, &scus).ok()?;
+    // The launcher letters itself in the menu face: on a PAL disc that is
+    // the build's first advance table, not the one at the NA address.
+    Some(
+        match legaia_prot::build_map::BuildMap::menu_face_widths(&scus) {
+            Some(widths) => font.with_widths(widths),
+            None => font,
+        },
+    )
 }
 
 #[cfg(test)]
@@ -4991,6 +5108,37 @@ mod tests {
     }
 
     #[test]
+    fn every_option_resets_at_once() {
+        let (mut opts, mut s): (legaia_engine_menus::options::OptionsState, LauncherSettings) =
+            Default::default();
+        // Every row stepped off its start, the preset last (it moves others).
+        for &(_, row) in OPTION_ROWS.iter().rev() {
+            row.adjust(&mut opts, &mut s, 1);
+        }
+        assert!(
+            OPTION_ROWS.iter().any(|(_, r)| !r.is_default(&opts, &s)),
+            "the steps moved something"
+        );
+        let disc = Some(PathBuf::from("/games/legaia.bin"));
+        s.disc = disc.clone();
+        let off: Vec<OptionRow> = OPTION_ROWS
+            .iter()
+            .map(|&(_, r)| r)
+            .filter(|r| !r.is_default(&opts, &s))
+            .collect();
+        assert_eq!(reset_all(&mut opts, &mut s), off, "every row that was off");
+        for &(_, row) in OPTION_ROWS.iter() {
+            assert!(
+                row.is_default(&opts, &s),
+                "{row:?} reads {}",
+                row.value(&opts, &s)
+            );
+        }
+        assert_eq!(s.disc, disc, "the disc is not an option");
+        assert!(reset_all(&mut opts, &mut s).is_empty());
+    }
+
+    #[test]
     fn typed_text_finds_a_row_by_its_name_then_its_help() {
         let found = |q: &str, from| find_option(q, from).map(|i| OPTION_ROWS[i].1);
         assert_eq!(found("mus", 0), Some(OptionRow::MusicVolume));
@@ -5092,8 +5240,10 @@ mod tests {
         assert_eq!(info.executable, USA_EXECUTABLE);
         assert_eq!(info.bin, disc);
         eprintln!("[ran] {} validates ({})", disc.display(), info.executable);
-        // Sibling dumps, when present: the USA `.cue` resolves to its `.bin`;
-        // another region's disc reads fine but is refused as the wrong disc.
+        // Sibling dumps, when present: a `.cue` resolves to its `.bin`. The
+        // USA disc and a mapped PAL build validate, each under its own
+        // executable; any other release reads fine but is refused as the
+        // release it is.
         let Some(dir) = disc.parent() else { return };
         for entry in std::fs::read_dir(dir).into_iter().flatten().flatten() {
             let p = entry.path();
@@ -5103,12 +5253,45 @@ mod tests {
             match validate_disc(&p) {
                 Ok(i) => {
                     assert_eq!(i.path, p);
-                    assert_eq!(i.executable, USA_EXECUTABLE);
+                    assert_eq!(i.version().executable(), i.executable);
+                    assert_eq!(i.is_experimental(), i.executable != USA_EXECUTABLE);
                     eprintln!("[ran] {} -> {}", p.display(), i.bin.display());
                 }
                 Err(e @ DiscProblem::WrongDisc { .. }) => eprintln!("[ran] refused: {e}"),
+                // A release of the game the engine does not run is named as
+                // that release, never as another disc.
+                Err(e @ DiscProblem::OtherRelease { version, .. }) => {
+                    assert!(!version.plays(), "{e}");
+                    eprintln!("[ran] refused: {e}");
+                }
                 Err(e) => panic!("{}: unexpected {e:?}", p.display()),
             }
         }
+    }
+
+    /// A French, German or Italian disc validates as an experimental build,
+    /// its dialog font builds, and it is no base for a USA disc patch
+    /// (disc-gated: skips and passes without `LEGAIA_PAL_DISC_BIN`).
+    #[test]
+    fn a_mapped_pal_disc_validates_as_experimental() {
+        let Some(disc) = std::env::var_os("LEGAIA_PAL_DISC_BIN")
+            .map(PathBuf::from)
+            .filter(|p| p.is_file())
+        else {
+            eprintln!("[skip] LEGAIA_PAL_DISC_BIN unset");
+            return;
+        };
+        let info = validate_disc(&disc).expect("a mapped PAL disc validates");
+        assert_ne!(info.executable, USA_EXECUTABLE);
+        assert!(info.is_experimental());
+        assert!(info.version().is_pal());
+        assert!(info.version().support_note().contains(&info.executable));
+        let font = disc_font(&disc).expect("the PAL dialog font builds from the disc");
+        assert!(font.advance_of(b'i') < font.advance_of(b'M'));
+        // e-acute: a cell the USA width table leaves empty.
+        assert!(font.advance_of(0x82) > 1);
+        let refused = apply_disc_patch(&info, Path::new("unused.ppf"), Path::new("unused"))
+            .expect_err("no USA patch on a PAL base");
+        assert!(refused.contains(&info.executable), "{refused}");
     }
 }

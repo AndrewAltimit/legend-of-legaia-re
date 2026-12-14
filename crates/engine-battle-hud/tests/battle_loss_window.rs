@@ -40,6 +40,7 @@ fn loss_world(party: u8, word: u32) -> World {
     world.tables.defeat_text = Some(DefeatText {
         solo_suffix: " SOLO".into(),
         team_tail: " TEAM".into(),
+        team_head: String::new(),
     });
     world
 }

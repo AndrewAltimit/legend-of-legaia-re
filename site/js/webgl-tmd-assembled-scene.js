@@ -255,7 +255,6 @@ window.LegaiaUtil.installMethods(TmdRenderer, class {
       m = {
         vao: gl.createVertexArray(),
         posBuf: gl.createBuffer(),
-        uvBuf:  gl.createBuffer(),
         ctBuf:  gl.createBuffer(),
         flatBuf: null,
         idxBuf: gl.createBuffer(),
@@ -276,15 +275,13 @@ window.LegaiaUtil.installMethods(TmdRenderer, class {
     gl.enableVertexAttribArray(this.locPos);
     gl.vertexAttribPointer(this.locPos, 3, gl.FLOAT, false, 0, 0);
 
-    gl.bindBuffer(gl.ARRAY_BUFFER, m.uvBuf);
-    gl.bufferData(gl.ARRAY_BUFFER, uvs, gl.STATIC_DRAW);
-    gl.enableVertexAttribArray(this.locUv);
-    gl.vertexAttribPointer(this.locUv, 2, gl.UNSIGNED_BYTE, false, 0, 0);
-
+    /* The packed stream is kept so updateSceneMeshCbaTsb can rewrite its
+     * CBA / TSB lanes beside the UV bytes. */
+    m.uvCt = packUvCbaTsb(uvs, cbaTsb);
     gl.bindBuffer(gl.ARRAY_BUFFER, m.ctBuf);
-    gl.bufferData(gl.ARRAY_BUFFER, cbaTsb, gl.STATIC_DRAW);
-    gl.enableVertexAttribArray(this.locCbaTsb);
-    gl.vertexAttribIPointer(this.locCbaTsb, 2, gl.UNSIGNED_SHORT, 0, 0);
+    gl.bufferData(gl.ARRAY_BUFFER, m.uvCt, gl.STATIC_DRAW);
+    gl.enableVertexAttribArray(this.locUvCbaTsb);
+    gl.vertexAttribIPointer(this.locUvCbaTsb, 4, gl.UNSIGNED_SHORT, 0, 0);
 
     m.hasFlat = !!(flatRgba && flatRgba.length && this.locFlatRgba >= 0);
     if (m.hasFlat) {
@@ -596,12 +593,19 @@ window.LegaiaUtil.installMethods(TmdRenderer, class {
     const list = placements.map((p, i) => [Number(p.linkClass) || 0, i, p]);
     list.sort((a, b) => (a[0] - b[0]) || (a[1] - b[1]));
     let total = 0;
-    for (const [, , p] of list) {
+    let lead = 0;
+    for (const [cls, , p] of list) {
       const m = this.sceneMeshes.get(p.meshId);
       p._linkBase = total;
       if (m && m.primLinks) total += m.primLinks.count;
+      if (cls === 0) lead = total;
     }
     this._linkTotal = Math.max(total, 1);
+    /* Where the first-ranked draws (a field's lead) end inside an entry:
+     * the place its drop-shadow cells link at (play_set_link_lead_place), a
+     * quarter of a link short of the count, as the native renderer's
+     * link_first_rank_place. */
+    this.linkLeadPlace = Math.max(lead - 0.25, 0) / this._linkTotal;
     return this._linkTotal;
   }
 
@@ -638,11 +642,15 @@ window.LegaiaUtil.installMethods(TmdRenderer, class {
   updateSceneMeshCbaTsb(meshId, cbaTsb) {
     const gl = this.gl;
     const m = this.sceneMeshes.get(meshId);
-    if (!m || !m.baseIndices || !cbaTsb || cbaTsb.length !== m.vertexCount * 2) return;
+    if (!m || !m.baseIndices || !m.uvCt || !cbaTsb || cbaTsb.length !== m.vertexCount * 2) return;
     m.meshKey = null;
     gl.bindVertexArray(m.vao);
+    for (let i = 0; i < m.vertexCount; i++) {
+      m.uvCt[i * 4 + 2] = cbaTsb[i * 2];
+      m.uvCt[i * 4 + 3] = cbaTsb[i * 2 + 1];
+    }
     gl.bindBuffer(gl.ARRAY_BUFFER, m.ctBuf);
-    gl.bufferSubData(gl.ARRAY_BUFFER, 0, cbaTsb);
+    gl.bufferSubData(gl.ARRAY_BUFFER, 0, m.uvCt);
     const tail = buildSemiTail(m.baseIndices, cbaTsb);
     m.semiRanges = tail ? tail.ranges : null;
     m.semiOrder = mixedSemiOrder(tail, m.baseIndices, null);
@@ -839,7 +847,6 @@ window.LegaiaUtil.installMethods(TmdRenderer, class {
     for (const m of recs) {
       gl.deleteVertexArray(m.vao);
       gl.deleteBuffer(m.posBuf);
-      gl.deleteBuffer(m.uvBuf);
       gl.deleteBuffer(m.ctBuf);
       if (m.flatBuf) gl.deleteBuffer(m.flatBuf);
       if (m.primRefBuf) gl.deleteBuffer(m.primRefBuf);
@@ -869,7 +876,6 @@ window.LegaiaUtil.installMethods(TmdRenderer, class {
       g = {
         vao: gl.createVertexArray(),
         posBuf: gl.createBuffer(),
-        uvBuf:  gl.createBuffer(),
         ctBuf:  gl.createBuffer(),
         refBuf: gl.createBuffer(),
         idxBuf: gl.createBuffer(),
@@ -886,15 +892,10 @@ window.LegaiaUtil.installMethods(TmdRenderer, class {
     gl.enableVertexAttribArray(this.locPos);
     gl.vertexAttribPointer(this.locPos, 3, gl.FLOAT, false, 0, 0);
 
-    gl.bindBuffer(gl.ARRAY_BUFFER, g.uvBuf);
-    gl.bufferData(gl.ARRAY_BUFFER, uvs, gl.STATIC_DRAW);
-    gl.enableVertexAttribArray(this.locUv);
-    gl.vertexAttribPointer(this.locUv, 2, gl.UNSIGNED_BYTE, false, 0, 0);
-
     gl.bindBuffer(gl.ARRAY_BUFFER, g.ctBuf);
-    gl.bufferData(gl.ARRAY_BUFFER, cbaTsb, gl.STATIC_DRAW);
-    gl.enableVertexAttribArray(this.locCbaTsb);
-    gl.vertexAttribIPointer(this.locCbaTsb, 2, gl.UNSIGNED_SHORT, 0, 0);
+    gl.bufferData(gl.ARRAY_BUFFER, packUvCbaTsb(uvs, cbaTsb), gl.STATIC_DRAW);
+    gl.enableVertexAttribArray(this.locUvCbaTsb);
+    gl.vertexAttribIPointer(this.locUvCbaTsb, 4, gl.UNSIGNED_SHORT, 0, 0);
 
     const haveRefs = !!(flatRefs && flatRefs.length === (positions.length / 3) * 8
       && this.locGroundRefXz >= 0 && this.locGroundRefY >= 0);
@@ -2096,7 +2097,11 @@ window.LegaiaUtil.installMethods(TmdRenderer, class {
    * unlifted draw and for `p = null` (the pass's reset). Returns what is
    * staged now. */
   _stageDepthLift(p, cur) {
-    const want = (p && p.lift && !p.psxPlaced) ? (p.liftDepth || 0) : 0;
+    /* A frame drawn by entry (_linkTotal) takes no depth lift: the link order
+     * settles two coplanar draws there, as on the console, and a pulled decal
+     * one entry behind a ground cell would come out in front of it (the
+     * native window's FieldDrawLifts::depth_draw). */
+    const want = (p && p.lift && !p.psxPlaced && !this._linkTotal) ? (p.liftDepth || 0) : 0;
     if (want !== cur && this.locDepthLift) this.gl.uniform1f(this.locDepthLift, want);
     return want;
   }

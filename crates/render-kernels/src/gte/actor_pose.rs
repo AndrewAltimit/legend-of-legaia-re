@@ -132,6 +132,8 @@ fn pose_bones_into(
 pub struct ActorGtePlace {
     gte: FieldGteView,
     view_inv: glam::Mat4,
+    /// The view [`Self::view_inv`] inverts, in `f64`.
+    view_exact: glam::DMat4,
     /// Host eye units per GTE eye unit: the field's `1x` view under the
     /// `6x` base matrix, the battle's eye as it stands.
     eye_scale: f32,
@@ -208,6 +210,7 @@ impl ActorGtePlace {
         Self {
             gte,
             view_inv: view.inverse().as_mat4(),
+            view_exact: view,
             eye_scale,
             raw_out,
             angles,
@@ -293,6 +296,12 @@ impl ActorGtePlace {
         self.world_of_eye(b.eye_point(v))
     }
 
+    /// The eye-space translation of a body at world position `pos` (raw, Y
+    /// down): the node's `+0x2C..+0x34` ([`actor_eye_translation`]).
+    pub fn eye_translation(&self, pos: [f32; 3]) -> [i32; 3] {
+        actor_eye_translation(&self.gte, pos.map(|c| c.round() as i16))
+    }
+
     /// A model of one object at `pos`, turned `yaw` about Y.
     pub fn place_model(&self, pos: [i16; 3], yaw: i16, model: &[[f32; 3]], out: &mut [[f32; 3]]) {
         let at = pos.map(f32::from);
@@ -319,6 +328,11 @@ impl ActorGtePlace {
             ((s as f32 + 0.5) * z as f32 / h as f32).round() as i32
         };
         self.world_of_eye([at(e[0]), at(e[1]), z])
+    }
+
+    /// The camera's `RT` and `TR` as the placement loads them.
+    pub fn gte_registers(&self) -> ([[i16; 3]; 3], [i32; 3]) {
+        (self.gte.rot.m, self.gte.tr)
     }
 
     /// The projection distance `H` the placement's GTE view carries.
@@ -432,6 +446,42 @@ impl ActorGtePlace {
         }
     }
 
+    /// [`Self::place_node_on_pixels`] aimed inside the eye unit instead of at
+    /// the pixel's middle: each of `X` and `Y` goes to the middle of the run
+    /// of whole units the divide puts on the corner's pixel, and `Z` half a
+    /// unit into its own. PSX mode's vertex stage floors the eye point it
+    /// reads back, and near the eye a pixel spans little more than one unit
+    /// (`SZ` near `H`), so a point at a pixel's middle can floor under the
+    /// pixel's edge: Theeder's arm-9 ray fans stand about `330` units from
+    /// the eye under `H = 256`, and on the pixel's middle they lose seven
+    /// per cent of a frame's pixels. The run's middle floors back onto the
+    /// corner's pixel at any depth, and onto the eye point itself where the
+    /// run is one unit. A probe (`LEGAIA_DIAG_FX_PIXELS=..,mid`).
+    pub fn place_node_on_units(&self, node: &ActorGteBone, scale: u16, positions: &mut [[f32; 3]]) {
+        self.place_node_eye(node, scale, positions);
+        let h = i32::from(self.gte.h);
+        for p in positions {
+            let e = p.map(|c| c as i32);
+            if 2 * e[2] <= h || e[2] > 0xFFFF {
+                *p = self.world_of_eye(e);
+                continue;
+            }
+            let q = super::gte_divide(self.gte.h, e[2] as u16).0;
+            let at = |c: i32| {
+                if !(-0x8000..=0x7FFF).contains(&c) || q <= 0 {
+                    return f64::from(c) + 0.5;
+                }
+                let s = (i64::from(c) * q) >> 16;
+                // The whole units `lo..=hi` whose product floors onto `s`.
+                let lo = (s << 16).div_euclid(q) + i64::from((s << 16).rem_euclid(q) != 0);
+                let hi = (((s + 1) << 16) - 1).div_euclid(q);
+                let (lo, hi) = (lo.max(-0x8000), hi.min(0x7FFF));
+                (lo + hi) as f64 / 2.0 + 0.5
+            };
+            *p = self.world_of_eye_f([at(e[0]), at(e[1]), f64::from(e[2]) + 0.5]);
+        }
+    }
+
     /// [`Self::world_of_eye`] of an eye point between whole units.
     pub fn world_of_eye_f(&self, e: [f64; 3]) -> [f32; 3] {
         let e = e.map(|c| (c * f64::from(self.eye_scale)) as f32);
@@ -508,59 +558,85 @@ impl ActorGtePlace {
     /// [`Self::billboard_eye`]) under `cam`, the host's camera over the
     /// points [`Self::placed_model`] places: `cam`'s projection alone, so a
     /// PSX-mode vertex stage reads each corner's eye-space registers back
-    /// as the whole units the GTE holds, where through the camera its float
-    /// rotation stands up to a q3.12 step off the GTE's and the recovered
-    /// point a unit off the one retail divides.
+    /// as the whole units the GTE holds and only the divide is left to it.
     ///
-    /// `cam` is the host's projection over an affine view whose rotation rows
-    /// share one scale (`psx_camera::psx_projection` times the view):
-    /// the `x` and `y` scales are its rows' lengths over the depth row's,
-    /// the `OFY` bias and the depth word its rows' parts along the depth row.
-    /// Each axis keeps the sign the placement's own view gives it. `None`
-    /// for a degenerate camera.
+    /// `cam` is the host's projection over the camera this placement was
+    /// built from (`psx_camera::psx_projection` times the view), so `cam`
+    /// times the inverse of the placement's own `RT` / `TR` is that
+    /// projection: its `x` and `y` scales, the `OFY` bias and the depth row.
+    /// The view's rows are the GTE's q3.12 entries, which are not
+    /// orthonormal (a row's length stands a few hundred-thousandths off
+    /// one), so the scales are read through that inverse and not off the
+    /// rows' lengths: a scale a hundred-thousandth short floors the stage's
+    /// read of a row to `4095 / 4096`, a unit low from `Y = 4096 / 17` up.
+    /// What the host's unfloored translation leaves in the last column is
+    /// dropped, the eye point being whole already. `None` for a degenerate
+    /// camera and for one that is not the placement's own.
     pub fn eye_projection(&self, cam: &[f32; 16]) -> Option<[f32; 16]> {
         let c = glam::DMat4::from_cols_array(&cam.map(f64::from));
-        let row = |i: usize| c.row(i);
-        let (r0, r1, r2, r3) = (row(0), row(1), row(2), row(3));
-        let n2 = r3.truncate().length_squared();
-        if !(n2 > 0.0 && n2.is_finite()) {
-            return None;
-        }
-        let n = n2.sqrt();
-        let a = r2.truncate().dot(r3.truncate()) / n2;
-        let b = r2.w - a * r3.w;
-        let bias = r1.truncate().dot(r3.truncate()) / n2;
-        let p00 = r0.truncate().length() / n;
-        let p11 = (r1.truncate() - bias * r3.truncate()).length() / n;
-        // The signs: the camera over the placement's own view of an eye point.
         let s = f64::from(self.eye_scale);
         let out_flip = if self.raw_out { -1.0 } else { 1.0 };
         let m = c
             * glam::DMat4::from_cols_array(&self.placed_model().map(f64::from))
             * glam::DMat4::from_scale(glam::DVec3::new(1.0, out_flip, 1.0))
-            * self.view_inv.as_dmat4()
+            * self.view_inv_exact()
             * glam::DMat4::from_scale(glam::DVec3::splat(s));
-        let sx = m.x_axis.x.signum();
-        let sy = m.y_axis.y.signum();
+        let w = m.z_axis.w;
+        if !(m.is_finite() && w.abs() > 1e-9 && m.x_axis.x != 0.0 && m.y_axis.y != 0.0) {
+            return None;
+        }
+        // `cam` over another view than the placement's (the exact-angle
+        // camera, a debug orbit) leaves a turn between the two in `m`: its
+        // corners keep the camera's own read.
+        let (px, py) = (m.x_axis.x.abs(), m.y_axis.y.abs());
+        let turn = [
+            m.x_axis.y / py,
+            m.x_axis.w / w,
+            m.y_axis.x / px,
+            m.y_axis.w / w,
+            m.z_axis.x / px,
+        ];
+        let slid = [m.w_axis.x / px, m.w_axis.y / py, m.w_axis.w / w];
+        if turn.iter().any(|t| t.abs() > Self::EYE_PROJECTION_TURN)
+            || slid.iter().any(|t| t.abs() > 1.01)
+        {
+            return None;
+        }
+        // `z = a w + b` over the eye point's own depth: the depth row's part
+        // along the eye axis, and the camera's constant.
+        let a = m.z_axis.z / w;
+        let r3 = c.row(3);
+        let b = c.row(2).w - a * r3.w;
         let p = [
-            sx * p00 * s,
+            m.x_axis.x,
             0.0,
             0.0,
             0.0, //
             0.0,
-            sy * p11 * s,
+            m.y_axis.y,
             0.0,
             0.0, //
             0.0,
-            bias * s,
-            a * s,
-            s, //
+            m.z_axis.y,
+            a * w,
+            w, //
             0.0,
             0.0,
             b,
             0.0,
         ];
         Some(p.map(|v| v as f32))
+    }
+
+    /// How far [`Self::eye_projection`]'s camera may stand turned from the
+    /// placement's view, per unit: above an `f32` matrix's own error, under
+    /// the step between a q3.12 entry and the angle's exact cosine.
+    const EYE_PROJECTION_TURN: f64 = 4e-6;
+
+    /// The inverse of the placement's view in `f64`: [`Self::view_inv`]
+    /// before its `f32` rounding.
+    fn view_inv_exact(&self) -> glam::DMat4 {
+        self.view_exact.inverse()
     }
 
     /// Every corner of a mesh placed in raw world space, flat `[x, y, z]`:
@@ -831,6 +907,63 @@ mod tests {
                 );
             }
         }
+    }
+
+    /// A corner on its unit floors back onto the GTE's own corner: the
+    /// depth is the eye point's, and each of `X` and `Y` floors onto a whole
+    /// unit the divide puts on the corner's pixel, with slack either way.
+    /// A node near the eye, where a unit is wider than a pixel, comes back on
+    /// the eye point itself.
+    #[test]
+    fn a_corner_on_its_unit_floors_back_onto_the_gte_pixel() {
+        let pose = battle_pose();
+        let place = ActorGtePlace::battle(&pose);
+        let view = FieldGteView::from_battle_pose(&pose);
+        let h = i32::from(view.h);
+        let verts = [[37i16, -120, 5], [-64, 0, 64], [300, 200, -100]];
+        let mut near = 0;
+        // A grid over the stage: some nodes stand far off, some nearer the
+        // eye than the projection distance.
+        let grid = (-12..=12).flat_map(|x| (-12..=12).map(move |z| (x, z)));
+        for pos in grid.map(|(x, z)| [x as f32 * 250.0, -40.0, z as f32 * 250.0]) {
+            let n = place.node(0, pos, [0.3, 1.1, 0.0], 0x1000);
+            let mut p = verts.map(|v| v.map(f32::from));
+            place.place_node_on_units(&n, 0x1000, &mut p);
+            for (p, v) in p.iter().zip(verts) {
+                let e = n.eye_point(v);
+                if 2 * e[2] <= h || e[2] > 0xFFFF {
+                    continue;
+                }
+                let raw = [p[0] / 4.0, -p[1] / 4.0, p[2] / 4.0].map(f64::from);
+                let got: [f64; 3] = std::array::from_fn(|r| {
+                    (0..3)
+                        .map(|c| f64::from(view.rot.m[r][c]) * raw[c])
+                        .sum::<f64>()
+                        / 4096.0
+                        + f64::from(view.tr[r])
+                });
+                assert_eq!(got[2].floor() as i32, e[2], "depth {got:?} {e:?}");
+                let q = crate::gte::gte_divide(view.h, e[2] as u16).0;
+                for a in 0..2 {
+                    // Four tenths of a unit either way still floors onto the pixel.
+                    let s = (i64::from(e[a]) * q) >> 16;
+                    for slack in [-0.4, 0.4] {
+                        let c = (got[a] + slack).floor() as i64;
+                        assert_eq!((c * q) >> 16, s, "axis {a}: {got:?}");
+                    }
+                    let c = got[a].floor() as i64;
+                    if e[2] < h {
+                        // One unit a pixel or more: the run is the unit.
+                        assert_eq!(c, i64::from(e[a]), "axis {a} near the eye");
+                        near += 1;
+                    }
+                }
+            }
+        }
+        assert!(
+            near > 0,
+            "no corner stood nearer than the projection distance"
+        );
     }
 
     /// An effect quad's sides are its half-extents exactly, about a floored

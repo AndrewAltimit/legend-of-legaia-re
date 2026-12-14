@@ -403,10 +403,16 @@
     "battle_jou_noa_finisher_hold_retail": {
       "battle_track": 1.0
     },
+    "battle_jou_nova_v3_scythe_wind_displayed_pass": {
+      "battle_track": 1.0
+    },
     "battle_jou_nova_v3_scythe_wind_mid_cast": {
       "battle_track": 1.0
     },
     "battle_jou_nova_v3_strike": {
+      "battle_track": 1.0
+    },
+    "battle_jou_orb_v3_grand_beam_displayed_pass": {
       "battle_track": 1.0
     },
     "battle_jou_orb_v3_grand_beam_mid_cast": {
@@ -415,25 +421,172 @@
     "battle_jou_orb_v3_strike": {
       "battle_track": 1.0
     },
+    "battle_jou_party_gala_back_punch_open": {
+      "battle_track": 1.0
+    },
+    "battle_jou_party_gala_back_punch_x3_open": {
+      "battle_track": 1.0
+    },
+    "battle_jou_party_gala_battering_ram_open": {
+      "battle_track": 1.0
+    },
+    "battle_jou_party_gala_biron_rage_open": {
+      "battle_track": 1.0
+    },
+    "battle_jou_party_gala_black_rain_open": {
+      "battle_track": 1.0
+    },
+    "battle_jou_party_gala_bull_horns_open": {
+      "battle_track": 1.0
+    },
     "battle_jou_party_gala_chain_mid": {
       "battle_track": 1.0
     },
     "battle_jou_party_gala_chain_open": {
       "battle_track": 1.0
     },
+    "battle_jou_party_gala_electro_thrash_open": {
+      "battle_track": 1.0
+    },
+    "battle_jou_party_gala_explosive_fist_open": {
+      "battle_track": 1.0
+    },
+    "battle_jou_party_gala_guillotine_open": {
+      "battle_track": 1.0
+    },
+    "battle_jou_party_gala_head_splitter_open": {
+      "battle_track": 1.0
+    },
+    "battle_jou_party_gala_ironhead_open": {
+      "battle_track": 1.0
+    },
+    "battle_jou_party_gala_lightning_storm_open": {
+      "battle_track": 1.0
+    },
+    "battle_jou_party_gala_neo_raising_open": {
+      "battle_track": 1.0
+    },
+    "battle_jou_party_gala_neo_static_raising_open": {
+      "battle_track": 1.0
+    },
+    "battle_jou_party_gala_rushing_crush_open": {
+      "battle_track": 1.0
+    },
+    "battle_jou_party_gala_side_kick_open": {
+      "battle_track": 1.0
+    },
     "battle_jou_party_gala_super_ironhead_super_open": {
+      "battle_track": 1.0
+    },
+    "battle_jou_party_noa_acrobatic_blitz_open": {
+      "battle_track": 1.0
+    },
+    "battle_jou_party_noa_ark_open": {
+      "battle_track": 1.0
+    },
+    "battle_jou_party_noa_bird_step_open": {
+      "battle_track": 1.0
+    },
+    "battle_jou_party_noa_blizzard_bash_open": {
       "battle_track": 1.0
     },
     "battle_jou_party_noa_chain_mid": {
       "battle_track": 1.0
     },
+    "battle_jou_party_noa_dolphin_attack_open": {
+      "battle_track": 1.0
+    },
     "battle_jou_party_noa_dragon_fangs_super_open": {
+      "battle_track": 1.0
+    },
+    "battle_jou_party_noa_hurricane_kick_open": {
+      "battle_track": 1.0
+    },
+    "battle_jou_party_noa_love_you_open": {
+      "battle_track": 1.0
+    },
+    "battle_jou_party_noa_mirage_lancer_open": {
+      "battle_track": 1.0
+    },
+    "battle_jou_party_noa_rushing_gale_open": {
+      "battle_track": 1.0
+    },
+    "battle_jou_party_noa_super_javelin_open": {
+      "battle_track": 1.0
+    },
+    "battle_jou_party_noa_super_tempest_open": {
+      "battle_track": 1.0
+    },
+    "battle_jou_party_noa_swan_driver_open": {
+      "battle_track": 1.0
+    },
+    "battle_jou_party_noa_tempest_break_open": {
+      "battle_track": 1.0
+    },
+    "battle_jou_party_noa_tough_love_open": {
+      "battle_track": 1.0
+    },
+    "battle_jou_party_noa_triple_lizard_open": {
+      "battle_track": 1.0
+    },
+    "battle_jou_party_noa_vulture_blade_open": {
+      "battle_track": 1.0
+    },
+    "battle_jou_party_vahn_burning_flare_open": {
       "battle_track": 1.0
     },
     "battle_jou_party_vahn_chain_late": {
       "battle_track": 1.0
     },
     "battle_jou_party_vahn_chain_open": {
+      "battle_track": 1.0
+    },
+    "battle_jou_party_vahn_charging_scorch_open": {
+      "battle_track": 1.0
+    },
+    "battle_jou_party_vahn_craze_open": {
+      "battle_track": 1.0
+    },
+    "battle_jou_party_vahn_cross_kick_open": {
+      "battle_track": 1.0
+    },
+    "battle_jou_party_vahn_cyclone_open": {
+      "battle_track": 1.0
+    },
+    "battle_jou_party_vahn_fire_blow_open": {
+      "battle_track": 1.0
+    },
+    "battle_jou_party_vahn_fire_tackle_open": {
+      "battle_track": 1.0
+    },
+    "battle_jou_party_vahn_hurricane_open": {
+      "battle_track": 1.0
+    },
+    "battle_jou_party_vahn_hyper_elbow_open": {
+      "battle_track": 1.0
+    },
+    "battle_jou_party_vahn_maximum_blow_open": {
+      "battle_track": 1.0
+    },
+    "battle_jou_party_vahn_pk_combo_open": {
+      "battle_track": 1.0
+    },
+    "battle_jou_party_vahn_power_punch_open": {
+      "battle_track": 1.0
+    },
+    "battle_jou_party_vahn_power_slash_open": {
+      "battle_track": 1.0
+    },
+    "battle_jou_party_vahn_pyro_pummel_open": {
+      "battle_track": 1.0
+    },
+    "battle_jou_party_vahn_rolling_combo_open": {
+      "battle_track": 1.0
+    },
+    "battle_jou_party_vahn_somersault_open": {
+      "battle_track": 1.0
+    },
+    "battle_jou_party_vahn_spin_combo_open": {
       "battle_track": 1.0
     },
     "battle_jou_party_vahn_tri_somersault_super_open": {

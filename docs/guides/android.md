@@ -3,7 +3,7 @@
 The port runs on Android 14 or later, on phones, tablets and handhelds, as
 one app: the launcher and the game, with on-screen touch controls and support for built-in buttons and
 Bluetooth controllers. Like every other build it contains no game data: you
-choose your own Legend of Legaia (USA) disc image once and the app keeps a
+choose your own Legend of Legaia disc image once and the app keeps a
 copy of it.
 
 The site page `guides/android.html` mirrors this guide.
@@ -13,7 +13,9 @@ The site page `guides/android.html` mirrors this guide.
 - An **arm64** device (every phone and handheld from the last several years)
   running **Android 14 or later**, with a Vulkan driver. The app asks for
   Android 10 or later, but it has been tested on 14 to 17 only.
-- Your disc image: the single-track `.bin` of the US release. Put it anywhere the
+- Your disc image: the single-track `.bin` of the US release, or of the
+  French, German, Italian or Spanish one, which play as an experiment as on the
+  desktop ([PAL builds](../reference/pal-builds.md#what-works)). Put it anywhere the
   system's file picker can reach: the Download folder, an SD card, a USB
   stick, or a cloud folder that offers files to other apps.
 - About twice the disc's size free (450 MB for the app's copy, plus room
@@ -57,8 +59,8 @@ build first, which deletes the test build's saves.
 
 On the first start the launcher's top button is **Choose disc**. Tap it (or
 press the confirm button) and the system file picker opens; pick your disc
-image. The app copies it into its own storage, checks that it is the US disc,
-and shows *Disc ready*. From then on it starts with that disc; **Change
+image. The app copies it into its own storage, checks that it is a disc the
+game plays, and shows *Disc ready*. From then on it starts with that disc; **Change
 disc** picks another, and forgetting a disc in **Recent** deletes the app's
 copy. The original file is never changed and can be deleted after the copy.
 
@@ -227,8 +229,10 @@ the same way. A release never needs an uninstall.
 - **Controls > Test controllers, device report** lists every input device the app sees, what it took
   each one for, and live button and axis values, with *Share* and *Copy*. It
   is the page to send when a controller does not work.
-- **The disc is not accepted**: it must be the US release. A European or
-  Japanese disc, or a modified image, is refused with the reason.
+- **The disc is not accepted**: it must be the US release or the French,
+  German, Italian or Spanish one. The English European or Japanese disc, a patched
+  copy of a PAL disc, or a damaged image is refused with the reason; a
+  randomized or translated US disc is accepted.
 
 ## Confirmed on an emulator, not yet on a device
 

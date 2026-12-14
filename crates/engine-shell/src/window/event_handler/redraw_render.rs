@@ -264,6 +264,7 @@ impl PlayWindowApp {
         let fx_cam = fx.fx_cam;
         // Where the effect draws start on each pass, for the primitive census.
         let fx_start = (draws.len(), color_draws.len());
+        let billboard_draw = fx.effect_billboard.is_some();
         let shadow_draws = fx.push_draws(
             &mut draws,
             &mut nclip_marks,
@@ -320,7 +321,8 @@ impl PlayWindowApp {
         // `LEGAIA_DIAG_BATTLE_PRIMS=<path>`: this battle frame's primitives,
         // one packet a line; the screen primitives join below.
         let mut prim_census = (super::redraw_gpu_cost::battle_prims_diag_path().is_some()
-            && self.session.host.world.mode == SceneMode::Battle
+            && (self.session.host.world.mode == SceneMode::Battle
+                || super::redraw_gpu_cost::prims_diag_any_mode())
             && super::redraw_gpu_cost::battle_prims_diag_tick(self.tick_no))
         .then(|| {
             use super::redraw_gpu_cost::{CensusPass, battle_prim_census_meshes};
@@ -329,6 +331,13 @@ impl PlayWindowApp {
                 self.session.frame_draw_mode(),
             );
             let mut out = format!("{{\"tick\":{}}}\n", self.tick_no);
+            if let Ok(m) = super::redraw_gpu_cost::LAYER_MARKS.lock() {
+                for (name, t, c) in m.iter() {
+                    out.push_str(&format!(
+                        "{{\"layer\":\"{name}\",\"tex\":{t},\"color\":{c}}}\n"
+                    ));
+                }
+            }
             out.push_str(&battle_prim_census_meshes(
                 CensusPass {
                     draws: &draws,
@@ -380,9 +389,21 @@ impl PlayWindowApp {
                 (draws.len(), &link_rank_marks),
                 (color_draws.len(), &color_link_rank_marks),
             );
-            // The buffers back for the next frame's marks.
-            self.exact_scratch.borrow_mut().link_marks = (link_rank_marks, color_link_rank_marks);
+            // Where the lead's primitives end inside an entry: the place
+            // its drop-shadow cells link at (`World::field_drop_shadows`,
+            // built with the screen primitives below).
+            self.session.host.world.presentation.link_lead_place = (self.session.frame_draw_mode()
+                == SceneMode::Field)
+                .then(|| {
+                    r.link_first_rank_place(
+                        &draws,
+                        &color_draws,
+                        overworld_link_rank(OverworldLinkClass::Effect, (0, 0)),
+                    )
+                })
+                .flatten();
         } else if r.link_entries_active() {
+            self.session.host.world.presentation.link_lead_place = None;
             use legaia_engine_field::camera_frame::BattleLinkClass as Link;
             let stage = r.occlusion_env_draws();
             let rank = |i: usize, stage: usize, fx: usize| {
@@ -392,17 +413,26 @@ impl PlayWindowApp {
                     Link::Body
                 } else {
                     Link::Effect
-                }) as u32
+                })
+                .rank()
             };
             let mut textured: Vec<u32> = (0..draws.len())
                 .map(|i| rank(i, stage.0, fx_start.0))
                 .collect();
-            textured[shadow_draws].fill(Link::Body as u32);
+            textured[shadow_draws].fill(Link::Body.rank());
+            // The pool's billboards are the first effect draw
+            // (`FxFrame::push_draws`), and the frame's first links.
+            if billboard_draw {
+                textured[fx_start.0] = Link::Pool.rank();
+            }
             let color = (0..color_draws.len())
                 .map(|i| rank(i, stage.1, fx_start.1))
                 .collect();
             r.set_draw_link_rank(textured, color);
         }
+        // The buffers back for the next frame's marks, on every frame: one
+        // that draws by depth stages no ranks and fills them all the same.
+        self.exact_scratch.borrow_mut().link_marks = (link_rank_marks, color_link_rank_marks);
         let scene = RenderScene {
             vram,
             draws: &draws,

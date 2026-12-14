@@ -168,6 +168,47 @@ impl GteDrawCamera {
     }
 }
 
+/// The PSX vertex stage's float eye read (`gte_eye_point` off whole
+/// registers), in `f32` as the shader runs it: rows scaled by the stage's
+/// `160` / `120` over `H`, entries floored to q3.12 a sixteenth past them.
+/// A reference for tests and diagnostics; no draw path reads it.
+pub fn stage_eye_read(mvp: &Mat4, h: f32, sz_per_w: f32, v: [f32; 3]) -> [i32; 3] {
+    use glam::{Vec3, Vec4};
+    let m = mvp.to_cols_array_2d();
+    let row = |r: usize| Vec4::new(m[0][r], m[1][r], m[2][r], m[3][r]);
+    let s = sz_per_w / h;
+    let rw = row(3);
+    let rows = [
+        row(0) * (160.0 * s),
+        (rw * 0.05 - row(1)) * (120.0 * s),
+        rw * sz_per_w,
+    ];
+    let v = Vec3::from(v);
+    rows.map(|r| {
+        let q = (r.truncate() * 4096.0 + Vec3::splat(0.0625)).floor() / 4096.0;
+        ((q.dot(v) + 0.015625).floor() + (r.w + 0.015625).floor()) as i32
+    })
+}
+
+/// [`stage_eye_read`]'s rows themselves: the q3.12 entries and whole
+/// translation the stage floors out of `mvp`.
+pub fn stage_rows(mvp: &Mat4, h: f32, sz_per_w: f32) -> ([[i32; 3]; 3], [i32; 3]) {
+    use glam::Vec4;
+    let m = mvp.to_cols_array_2d();
+    let row = |r: usize| Vec4::new(m[0][r], m[1][r], m[2][r], m[3][r]);
+    let s = sz_per_w / h;
+    let rw = row(3);
+    let rows = [
+        row(0) * (160.0 * s),
+        (rw * 0.05 - row(1)) * (120.0 * s),
+        rw * sz_per_w,
+    ];
+    (
+        rows.map(|r| [r.x, r.y, r.z].map(|e| (e * 4096.0 + 0.0625).floor() as i32)),
+        rows.map(|r| (r.w + 0.015625).floor() as i32),
+    )
+}
+
 fn whole(v: f64) -> Option<i64> {
     let r = v.round();
     ((v - r).abs() <= WHOLE_SLACK).then_some(r as i64)
@@ -243,32 +284,13 @@ mod tests {
         );
     }
 
-    /// The PSX vertex stage's float eye read (`gte_eye_point` off whole
-    /// registers), in `f32` as the shader runs it: rows scaled by the stage's
-    /// `160` / `120` over `H`, entries floored to q3.12 a sixteenth past them.
-    fn stage_eye_read(mvp: &Mat4, h: f32, sz_per_w: f32, v: [f32; 3]) -> [i32; 3] {
-        use glam::{Vec3, Vec4};
-        let m = mvp.to_cols_array_2d();
-        let row = |r: usize| Vec4::new(m[0][r], m[1][r], m[2][r], m[3][r]);
-        let s = sz_per_w / h;
-        let rw = row(3);
-        let rows = [
-            row(0) * (160.0 * s),
-            (rw * 0.05 - row(1)) * (120.0 * s),
-            rw * sz_per_w,
-        ];
-        let v = Vec3::from(v);
-        rows.map(|r| {
-            let q = (r.truncate() * 4096.0 + Vec3::splat(0.0625)).floor() / 4096.0;
-            ((q.dot(v) + 0.015625).floor() + (r.w + 0.015625).floor()) as i32
-        })
-    }
-
     /// A battle camera's projection alone over eye-space corners: the stage
-    /// reads each corner back as itself.
+    /// reads each corner back as itself, under the exact camera and under
+    /// PSX mode's q3.12 one, whose rows are not orthonormal.
     #[test]
     fn the_eye_projection_reads_corners_as_themselves() {
-        use legaia_engine_camera::projection::{BattleCamPose, battle_vp};
+        use legaia_engine_camera::projection::{BattleCamPose, GTE_H, battle_vp};
+        use legaia_engine_camera::psx_camera::{WORLD_FLIP, camera_rotation_q12, psx_projection};
         let pose = BattleCamPose {
             pitch: 300.0,
             yaw: 1500.0,
@@ -277,18 +299,41 @@ mod tests {
             focus: [200.0, -50.0, -300.0],
         };
         let place = super::super::ActorGtePlace::battle(&pose);
-        let fx = Mat4::from_cols_array(&battle_vp(&pose, 4.0, 4.0 / 3.0))
-            * Mat4::from_scale(glam::Vec3::splat(4.0));
+        let a = |v: f32| v * std::f32::consts::TAU / 4096.0;
+        let q12 = Mat4::from_cols_array(&psx_projection(GTE_H, 4.0 / 3.0))
+            * Mat4::from_translation(pose.tr.into())
+            * Mat4::from_cols_array(&camera_rotation_q12(a(pose.pitch), a(pose.yaw), 0.0))
+            * Mat4::from_translation(-glam::Vec3::from(pose.focus) * 4.0)
+            * Mat4::from_cols_array(&WORLD_FLIP);
+        let world = Mat4::from_scale(glam::Vec3::splat(4.0));
+        eye_projection_case(&place, q12 * world);
+        // The exact-angle camera is not the placement's: no projection, and
+        // the host keeps its float read.
+        if !legaia_engine_camera::psx_camera::fixed_point() {
+            let exact = Mat4::from_cols_array(&battle_vp(&pose, 4.0, 4.0 / 3.0)) * world;
+            assert!(place.eye_projection(&exact.to_cols_array()).is_none());
+        }
+    }
+
+    fn eye_projection_case(place: &super::super::ActorGtePlace, fx: Mat4) {
         let p = Mat4::from_cols_array(&place.eye_projection(&fx.to_cols_array()).unwrap());
-        for e in [[0, 0, 3000], [-1777, 905, 4123], [2500, -1300, 6100]] {
+        for e in [
+            [0, 0, 3000],
+            [-1777, 905, 4123],
+            [2500, -1300, 6100],
+            [79, 163, 730],
+            [-331, 256, 2849],
+        ] {
             assert_eq!(stage_eye_read(&p, 256.0, 1.0, e.map(|c| c as f32)), e);
             // And it is the camera's own projection: the eye point's GTE
-            // world point lands where the corner does, to a fraction of a unit.
+            // world point lands where the corner does, less the fraction of
+            // a unit the host's unfloored translation carries.
             let w = place.world_of_eye(e).map(|c| c * place.placed_model()[0]);
             let a = fx * glam::Vec4::new(w[0], w[1], w[2], 1.0);
             let b = p * glam::Vec4::new(e[0] as f32, e[1] as f32, e[2] as f32, 1.0);
-            assert!(((a.x / a.w) - (b.x / b.w)).abs() < 1e-3);
-            assert!(((a.y / a.w) - (b.y / b.w)).abs() < 1e-3);
+            let unit = 2.2 / e[2] as f32;
+            assert!(((a.x / a.w) - (b.x / b.w)).abs() < unit);
+            assert!(((a.y / a.w) - (b.y / b.w)).abs() < unit);
         }
     }
 }

@@ -2015,7 +2015,7 @@ impl World {
                     };
                     if let Some(name) = name {
                         map.entry((1, arg))
-                            .or_insert_with(|| name.clone().into_bytes());
+                            .or_insert_with(|| legaia_engine_menus::name_entry::glyph_bytes(name));
                     }
                 }
                 // `0xC2` / `0xC4` - an item name off the static item-name
@@ -2032,7 +2032,8 @@ impl World {
                             .map(|e| e.name.to_string())
                     });
                     if let Some(name) = name {
-                        map.entry((2, arg)).or_insert_with(|| name.into_bytes());
+                        map.entry((2, arg))
+                            .or_insert_with(|| legaia_engine_menus::name_entry::glyph_bytes(&name));
                     }
                 }
                 // `0xC3 xx` - a spell name off the static spell-name table
@@ -2045,7 +2046,8 @@ impl World {
                         .and_then(|t| t.spell_name(arg))
                         .map(str::to_string);
                     if let Some(name) = name {
-                        map.entry((3, arg)).or_insert_with(|| name.into_bytes());
+                        map.entry((3, arg))
+                            .or_insert_with(|| legaia_engine_menus::name_entry::glyph_bytes(&name));
                     }
                 }
                 // `0xC5 xx` - an arts name: the arts-name table row for

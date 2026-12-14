@@ -57,8 +57,23 @@ pub struct ColourWord {
 
 impl ColourWord {
     /// Decode the part's `+0x74` word and `+0x78` level.
+    ///
+    /// The low-bit raise is the dispatcher's alone (`0x800433CC`), and two
+    /// kinds of node never reach it. The model draw hands a node with `+0x42`
+    /// raised to the table renderer `FUN_8002735C` (`bne s7,zero` at
+    /// `0x8001B454`, the call at `0x8001B594`) and one with a deformation
+    /// weight `+0x7A` to its sibling `FUN_80029888` (`0x8001B464`, the call at
+    /// `0x8001B560`). Both load `IR0` from their level argument as it came
+    /// (`sw a2,0x160(sp)` / `lwc2 IR0,0x160(sp)` at `0x80027390` /
+    /// `0x80027564`; `sw a2,0xa8(sp)` / `lwc2 IR0,0xa8(sp)` at `0x800298CC` /
+    /// `0x80029B90`), so such a node at level `0` draws its baked colours
+    /// uncued.
     pub fn of(st: &ActorState) -> Self {
-        Self::from_words(st.field_74, st.field_78)
+        let mut word = Self::from_words(st.field_74, st.field_78);
+        if st.field_42 != 0 || st.field_7a != 0 {
+            word.ir0 = st.field_78;
+        }
+        word
     }
 
     /// Decode a raw `+0x74` colour word `w` and `+0x78` level `level` - for
@@ -315,6 +330,33 @@ mod tests {
         let plain = ColourWord::from_words(0x0020_2020, 0x1000);
         assert_eq!(plain.ir0, 0x1000);
         assert_eq!(plain.cue([0x80, 0x10, 0x20]), [0x20, 0x20, 0x20]);
+    }
+
+    /// The raise is the dispatcher's: a node the model draw hands to a table
+    /// renderer (`+0x42` raised, or a deformation weight `+0x7A`) keeps its
+    /// level, so Kemaro's floor (`0x68000000`, level `0`) draws its baked
+    /// rows as they are where a dispatched node loses a unit a channel.
+    #[test]
+    fn a_table_renderer_node_keeps_its_level_unraised() {
+        let mut st = ActorState::new();
+        st.field_74 = 0x6800_0000;
+        st.field_78 = 0;
+        assert_eq!(ColourWord::of(&st).ir0, 1);
+        assert_eq!(
+            ColourWord::of(&st).cue([0x30, 0x44, 0x80]),
+            [0x2F, 0x43, 0x7F]
+        );
+        st.field_42 = 1;
+        assert_eq!(ColourWord::of(&st).ir0, 0);
+        assert_eq!(
+            ColourWord::of(&st).cue([0x30, 0x44, 0x80]),
+            [0x30, 0x44, 0x80]
+        );
+        st.field_42 = 0;
+        st.field_7a = 0x100;
+        assert_eq!(ColourWord::of(&st).ir0, 0);
+        // The rest of the word decodes alike.
+        assert!(ColourWord::of(&st).split_quads && ColourWord::of(&st).double_sided);
     }
 
     /// Inferno's wall `0x58000000` links at its farthest corner; its floor's

@@ -46,6 +46,67 @@ fn apply_battle_xp_scales_three_quarters_and_ceils() {
     assert_eq!(world.party.level_up_tracker.xp[2], 26);
 }
 
+/// The PAL rule set: the whole EXP sum is split (no quarter cut), a lone
+/// enemy's gold is halved once, and a monster installs its record's stats.
+#[test]
+fn the_pal_rules_pay_whole_spoils_and_install_raw_stats() {
+    use crate::world::RegionRules;
+    use legaia_engine_battle::monster_catalog::{
+        FormationDef, FormationSlot, MonsterCatalog, MonsterDef,
+    };
+    assert_eq!(RegionRules::for_disc(None), RegionRules::default());
+    assert_eq!(
+        RegionRules::for_disc(Some(legaia_prot::DiscVersion::Usa)),
+        RegionRules::default()
+    );
+    for v in legaia_prot::DiscVersion::ALL {
+        assert_eq!(
+            RegionRules::for_disc(Some(v)) == RegionRules::PAL,
+            v.is_pal(),
+            "{v:?}"
+        );
+    }
+
+    let spoils = |rules: RegionRules| {
+        let mut cat = MonsterCatalog::new();
+        let mut def = MonsterDef::new(7, "Slime", 10, 5);
+        def.exp = 101;
+        def.gold = 60;
+        cat.insert(def);
+        let formation = FormationDef::new(1000, vec![FormationSlot::new(7)]);
+        let mut world = World {
+            party: legaia_engine_menus::party_state::PartyState {
+                party_count: 1,
+                ..Default::default()
+            },
+            ..World::default()
+        };
+        world.toggles.region_rules = rules;
+        world.actors[0].battle.hp = 100;
+        let rewards = world.apply_battle_loot(&formation, &cat);
+        (rewards.gold, world.party.level_up_tracker.xp[0])
+    };
+    // NA: 60 -> 30 -> 15 gold, 101 - 25 = 76 EXP. PAL: 30 gold, 101 EXP.
+    assert_eq!(spoils(RegionRules::default()), (15, 76));
+    assert_eq!(spoils(RegionRules::PAL), (30, 101));
+
+    let mut def = MonsterDef::new(7, "Slime", 10, 5);
+    def.raw_stats = [10, 100, 50, 40, 80, 20];
+    assert_eq!(RegionRules::PAL.installed_stats(&def, true), def.raw_stats);
+    assert_eq!(RegionRules::PAL.installed_stats(&def, false), def.raw_stats);
+    assert_eq!(
+        RegionRules::default().installed_stats(&def, true),
+        def.installed_stats(true)
+    );
+    assert_ne!(def.installed_stats(true), def.raw_stats);
+    // A synthetic def (no record behind it) keeps its built fields.
+    let bare = MonsterDef::new(7, "Slime", 10, 5);
+    assert_eq!(
+        RegionRules::PAL.installed_stats(&bare, true),
+        bare.installed_stats(true)
+    );
+}
+
 #[test]
 fn level_up_banner_countdown_clears() {
     let mut world = World {

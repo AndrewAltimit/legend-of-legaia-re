@@ -63,3 +63,76 @@ pub(super) fn score_timeline(host: &SceneHost, ram: &[u8], ahead: usize) -> Opti
     let after = (0..ahead).map(|_| step(&mut d)).collect();
     Some(ScoreTimeline { after })
 }
+
+/// The score calc's cycles over a quiet vblank for each of the `ahead`
+/// vblanks after a state's instant
+/// (`field_frame_units::score_vblank_cycles`): its note-ons and other
+/// events, and the flush of the tones the vblank before keyed. The battle
+/// frame's grounded table charges them to the frames whose time spans each
+/// blank (`World::note_score_blank_cycles`); a cast film seats them where
+/// its recording starts (`LEGAIA_DIAG_FILM_SCORE_STATE`). `None` as
+/// [`score_timeline`] returns it.
+pub fn score_blank_cycles_after(host: &SceneHost, ram: &[u8], ahead: usize) -> Option<Vec<u32>> {
+    use legaia_engine_core::world::field_frame_units::{ScoreEvents, score_vblank_cycles};
+    let bank = TrackBank::load(host);
+    let audio = RetailAudio::from_ram(ram, &bank, None);
+    let track = audio.music_slot()?.track?;
+    let bytes = host.music_bank_entry_bytes(track).ok()??;
+    let pos = crate::pcm_retail::retail_position(ram, &bank, &bytes).ok()?;
+    let mut d = TraceBgmDirector::new();
+    d.master_vol = pos.seq_vol;
+    d.start_owned_vab(pos.track, &bytes);
+    let step = |d: &mut TraceBgmDirector| -> (u32, ScoreEvents) {
+        let spu: *mut legaia_engine_audio::Spu = d.spu_mut();
+        let Some(s) = d.sequencer_mut() else {
+            return Default::default();
+        };
+        // SAFETY: the director's SPU and sequencer are disjoint fields.
+        s.step_vsync(unsafe { &mut *spu });
+        (
+            s.vsync_note_ons(),
+            ScoreEvents {
+                mixes: s.vsync_mixes(),
+                bends: s.vsync_bends(),
+                note_offs: s.vsync_note_offs(),
+                programs: s.vsync_programs(),
+                controls: s.vsync_controls(),
+                extra_layers: s.vsync_extra_layers(),
+            },
+        )
+    };
+    let mut searched = 0;
+    let mut flushed = 0;
+    loop {
+        let (next, wait) = d.sequencer().map(|s| (s.next_event(), s.pump_wait()))?;
+        if next == pos.event && wait == Some(pos.wait) {
+            break;
+        }
+        if searched >= SEARCH_VSYNCS {
+            return None;
+        }
+        let (n, ev) = step(&mut d);
+        flushed = n + ev.extra_layers;
+        searched += 1;
+    }
+    Some(
+        (0..ahead)
+            .map(|_| {
+                let (n, ev) = step(&mut d);
+                let c = score_vblank_cycles(n, flushed, ev);
+                flushed = n + ev.extra_layers;
+                c
+            })
+            .collect(),
+    )
+}
+
+/// [`score_blank_cycles_after`] off a PCSX-Redux state file's main RAM.
+pub fn score_blank_cycles_after_state(
+    host: &SceneHost,
+    sstate: &std::path::Path,
+    ahead: usize,
+) -> Option<Vec<u32>> {
+    let st = psx_pcsx_redux::SaveState::from_path(sstate).ok()?;
+    score_blank_cycles_after(host, st.main_ram(), ahead)
+}

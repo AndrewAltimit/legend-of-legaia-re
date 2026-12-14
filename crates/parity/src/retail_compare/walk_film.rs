@@ -235,6 +235,8 @@ impl WalkFilm {
         super::seat_ambient_streams(session, retail);
         // The music poller's battle pre-stage and its read in flight.
         super::seat_battle_prestage(session, retail);
+        // The talk controller the state holds alive.
+        super::seat_talk_controller(session, retail);
         // Every drawn actor's clip where the RAM holds it: a placement's
         // idle phase is the history of the passes since its clip started,
         // which the seed's scene entry does not replay, so a film left on the
@@ -518,6 +520,8 @@ impl WalkFilm {
         // on its own channel, so it reaches the film's `cues` column here.
         let mut overlay_cue: Option<u8> = None;
         let mut xa_was = session.host.world.field_xa_busy();
+        // The cue voices sounding on the two ticks before this one (`cv`).
+        let mut cv_seen = [0u32; 2];
         let mut actors = self.out.clone();
         actors.set_extension("actors.csv");
         let mut a = std::io::BufWriter::new(std::fs::File::create(&actors)?);
@@ -835,8 +839,21 @@ impl WalkFilm {
             }
             // The audio frame a play host runs once a sim tick, and one
             // video frame of samples through the mix (`listens`).
-            let film_audio =
+            let mut film_audio =
                 crate::audio_sweep::film_frame(session, run_overlay && overlay.suspends_field());
+            // `cv` is the column retail's film reads: the voice record's
+            // `+0x06`, the envelope the driver's flush read last
+            // (`FUN_80065BAC`), which a key-on raises as it is staged and a
+            // key-off leaves alone (`FUN_80067480` clears `+0x00`, `+0x04`
+            // and the held mark `+0x1D`). So a voice reads sounding from its
+            // key-on's tick, and silent two rows behind its envelope's
+            // zero: the row the flush reads it on, and the flush the port's
+            // voice writes run ahead of retail's (`Sequencer::read_envelopes`).
+            if let Some(a) = film_audio.as_mut() {
+                let live = a.sfx_mask;
+                a.sfx_mask |= cv_seen[0] | cv_seen[1];
+                cv_seen = [cv_seen[1], live];
+            }
             tick_film_party_hud(session, &mut hud, &mut hud_scene);
             // A scene change binds the new scene's actors, as a play host
             // does on entry.

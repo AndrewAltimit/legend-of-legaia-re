@@ -41,7 +41,7 @@
 <section class="doc-section" id="code">
   <h2>In the code</h2>
   <dl class="kv terms">
-    <dt id="t-scus-942-54">SCUS_942.54</dt><dd>The game's executable on the USA disc. It holds the engine core and the static tables; most game logic is elsewhere, in overlays. <a href="../subsystems/boot.html">More</a></dd>
+    <dt id="t-scus-942-54">SCUS_942.54</dt><dd>The game's executable on the USA disc; the French, German, Italian and Spanish discs carry re-linked counterparts (<code>SCES_019.44</code> to <code>SCES_019.47</code>, <a href="pal-builds.html">PAL builds</a>). It holds the engine core and the static tables; most game logic is elsewhere, in overlays. <a href="../subsystems/boot.html">More</a></dd>
     <dt id="t-overlay">Overlay</dt><dd>A block of code streamed from PROT.DAT into RAM when a mode needs it (the field, a battle, the menu) and replaced when it does not. A routine with no caller in the executable is usually called from one. <a href="../tooling/overlay-capture.html">More</a></dd>
     <dt id="t-slot-a-slot-b">Slot A, slot B</dt><dd>The two RAM windows overlays load into. Slot A, based at <code>0x801CE818</code>, holds one game-mode overlay at a time (field, battle, menu, title, a minigame). Slot B, at <code>0x801F69D8</code>, holds one small paged module: a cast or summon module, the world-map renderer, or a boss-stage module. Every image for a slot is linked at that slot's base, so an address in either window means different code in different modes. <a href="memory-map.html#overlays">More</a></dd>
     <dt id="t-cast-module">Cast module</dt><dd>One of 64 small overlays, each the program for a summon or special attack, paged in for the length of the cast. <a href="../subsystems/cast-module.html">More</a></dd>

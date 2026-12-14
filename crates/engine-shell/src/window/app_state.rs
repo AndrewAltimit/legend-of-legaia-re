@@ -141,6 +141,8 @@ pub(super) struct PublisherLogosAssets {
     pub(super) rects: [(u32, u32, u32, u32); legaia_engine_title::publisher_logos::LOGO_COUNT],
     /// The atlas's white block, which the PROKION exit's wash samples.
     pub(super) white: (u32, u32, u32, u32),
+    /// The publisher pair's quads on a disc that places them itself (PAL).
+    pub(super) pair_quads: Option<[legaia_engine_title::publisher_logos::LogoQuad; 2]>,
     /// GPU-resident sprite atlas (vertically stacked logos).
     pub(super) atlas: legaia_engine_render::UploadedSpriteAtlas,
 }
@@ -153,6 +155,8 @@ pub(super) struct TitleScreenAssets {
     /// Source rect to sample for the title quad
     /// (`(0, 0, width, height)` for the single-TIM layout).
     pub(super) rect: (u32, u32, u32, u32),
+    /// The disc's own title-strip records, when its menu overlay yields them.
+    pub(super) strip_records: Option<[(u32, u32, u32, u32); 6]>,
     /// GPU-resident sprite atlas (the 256×256 title TIM).
     pub(super) atlas: legaia_engine_render::UploadedSpriteAtlas,
 }

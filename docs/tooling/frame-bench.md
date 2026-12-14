@@ -41,6 +41,9 @@ how a hitch gets a name.
 
 `LEGAIA_PROFILE_ALLOC_SITES=1` on a `bench-alloc` binary samples allocation call
 stacks past the skip and prints the heaviest at the end, as `[alloc-site]` lines.
+`LEGAIA_DIAG_ALLOC_SITE_EVERY=1` keeps every stack, which is what diffing two builds a few
+allocations a frame apart needs, and `LEGAIA_DIAG_ALLOC_SITE_MIN_BYTES=N` keeps only
+allocations of `N` bytes or more, for a rise in bytes rather than in count.
 
 ### Entry
 

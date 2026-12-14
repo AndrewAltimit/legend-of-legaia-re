@@ -6,7 +6,8 @@ Part of [battle stage and camera](../battle-stage-camera.md): the grounded table
 
 `WorldToggles::battle_grounded_frame_cost`
 (`LEGAIA_BATTLE_GROUNDED_FRAME_COST=1`, off by default) prices a census-priced battle frame as
-one additive table of retail's own routines (`legaia_engine_battle_loop::grounded_cost`).
+one additive table of retail's own routines (`legaia_engine_battle_loop::grounded_cost`), on
+PCSX-Redux's timing alone ([which timing](#the-table-is-pcsx-reduxs-timings)).
 No term is fitted to a film. Each is a cycle count the retail interpreter reads off the
 routine over the `195` film states and states written inside six films
 ([the paths through a leaf](../../tooling/retail-frame-cost.md#the-paths-through-a-leaf)),
@@ -29,8 +30,10 @@ prices a class at its mean:
 | The template tick `FUN_8004DA00` | a packet it links | the HUD's surfaces and the readout bar's digits |
 | The effect walker | its branches | the pool's walk |
 | The interrupts | a level, and a step at each vertical blank the frame reaches (`252`, `514`, then every `263` hblanks) | the price itself |
+| A blank's score calc | the notes and events the score keys in that blank | the session's shadow sequencer, three vblanks ahead |
 | The GPU DMA's interrupts | the last table's words against the calls that move VRAM rects | the census, the party seats |
-| A side-band read's CD interrupts | the applier's stage up | the world |
+| A side-band read's CD interrupts | the pass that issues a slot's read, and each sector that lands in the frame | the stage walk's issue pass |
+| The seek-ahead selector's seek | the pass that sends it, behind a read or behind a seek | the selector's arm |
 
 The first two rows are where a class mean loses a fight. A primitive off the top of the
 screen leaves the test after `25` instructions and one off the right edge after `45` to
@@ -141,6 +144,201 @@ pick's side-band read brings CD interrupts (`4.6` a frame at `1.63` hblanks each
 `--cd-trace` recordings' reading frames). The level under the blanks' steps moves with
 what the blank's handler runs, which no count the engine holds reads.
 
+## What the interrupts carry
+
+Three things a frame's interrupts hold decide a rung on their own, and the table prices each where
+it lands. All three are read by the grounded pricing alone.
+
+### A side-band slot's sectors
+
+The turn pick's side-band read is two slots of `33` sectors
+([the side-band stage](../battle-action-exit-gates.md#the-side-band-stage-sets-the-bands-length)).
+On PCSX-Redux a slot's first sector lands `7_229_850` cycles after its `CdlReadN`, `12.8` vsyncs,
+and the rest one every `0.4`, so a slot's stage is half quiet and half a sector every other
+hundred hblanks. Each sector's data-ready interrupt runs the response dispatcher `FUN_8005DAB0`
+into the read poller `FUN_8003EF14`: `3498` cycles from the exception to the dispatcher's exit on
+every one of `2311` such interrupts of two `--cd-trace` recordings, `3771` with its return on the
+interpreter.
+
+Over the Done bands of the party-arts recordings a frame no sector lands in reads its film's level
+(`398` frames, median `0`), and one that takes four, five or six reads `7`, `9` and `12` hblanks
+over it (`141` frames). The pass whose transfer SM issues the read (`CdlSetloc`, `CdlSetmode`,
+`CdlReadN`, each `CdControl` waiting out its acknowledge in `CdSync`, `11_276` cycles at the
+median from the first command to the last acknowledge over `69` reads of four `--cd-trace`
+recordings) reads `9.5` over at the median of `40` issuing frames. On Thunder Punch's recording the stage rises on one
+`0x51` frame, the next issues the read, the four frames `12.8` vsyncs on read `546`, `527`, `527`
+and `533` against `505..513` either side, and the second slot's issuing frame reads `528`.
+
+A mean over the stage (`3.8` hblanks a frame) prices every Done-band frame of a full party
+`506..510`, a few hblanks under the second blank, where retail's alternate between `505..509` and
+`527..546` and its ring holds step `3` on the dear ones. `WorldToggles::battle_sideband_sector_cost`
+(on; `LEGAIA_BATTLE_SIDEBAND_SECTOR_COST=0` keeps the mean) prices the issue on its own pass and
+each sector in the frame it lands in, lengthening the frame as it goes, off the pass the stage walk
+issued the read on (`grounded_cost::SideBandSlot`, `World::side_band_slot_in_frame`). A drive that
+takes time to seek keeps the mean. Grade `capture` for the levels, `disassembly` for the walk.
+
+### A blank's score calc
+
+The vertical blank's handler runs the score's calc `FUN_80062F98`, and its cost is no constant:
+over `166` blanks of Frog's strike the interpreter's handler runs `6` hblanks on `123`, and `12`
+to `24` on twelve. A burst that lands on a blank inside a frame's time costs that frame ten to
+twenty hblanks, and one that carries a frame to its next blank costs it that blank's handler too.
+On Demon Fly's strike the interpreter's handler reads `28.0` hblanks on one blank against `11.8`
+on its neighbours (pad exchange in), and the recording's frame there reads `542` against
+`504..509`: sixteen frames later the ring still holds step `3` on it, where a price that stands
+on `505..509` falls to `2`.
+
+The table charges each blank a frame reaches its own calc
+(`grounded_cost::with_scored_interrupts`, `WorldToggles::battle_score_blank_cost`, on;
+`LEGAIA_BATTLE_SCORE_BLANK_COST=0` keeps the mean): the notes it keys, the voices the blank
+before keyed and the other events it decodes, at the field model's prices
+([a frame's interrupts](../engine/frame-cost-terms.md#a-frames-interrupts),
+`field_frame_units::score_vblank_cycles`), in place of the `0.9` hblanks of calc the handler's
+mean holds. Over the arts and strike films the calcs' mean is `1909` cycles a blank against that
+`1937`, so the table's level does not move. A pass is priced as it opens, ahead of the blanks its
+time will span, so the session's shadow sequencer runs three vblanks ahead of the world and hands
+the calcs over (`ScoreShadow::blank_cycles`, `World::note_score_blank_cycles`); what a step of it
+returns is unchanged.
+
+A cast film seats the calcs on its state's own score (`LEGAIA_DIAG_FILM_SCORE_STATE`,
+`retail_compare::score_blank_cycles_after`), one frame step past its first row. Seven
+recordings' lone bursts land there on retail's own frames:
+
+| Recording | Step | Retail's frame, over its neighbours | The table's |
+|---|---:|---|---:|
+| Berserker's strike (`rugi`) | `3` | `551` over `532` | `554` |
+| Back Punch | `3` | `578` over `558` | `580` |
+| Guillotine | `3` | `469` over `451` | `470` |
+| Speed Wolf's strike | `3` | `562` over `544` | `561` |
+| Devil Pump's strike | `3` | `655` over `635` | `652` |
+| Seru Absorb | `2` | `339` over `321` | `339` |
+| Queen Bee's strike | `3`, behind a gate on `2` | `491` over `473` | `488` |
+
+One tick either way the burst falls on another frame or on the vblank the pacer's wait takes,
+which no frame's sample holds. That is also the term's limit: a frame takes a burst or not by its
+own phase against the score, so a film whose passes stand a vsync off retail's puts the burst on
+another frame, and frames that sit a burst's reach under a rung (Frog's return, below) part from
+retail's one by one while agreeing in how often they cross. Grade `capture` + `disassembly`.
+
+### The seek-ahead selector's seek
+
+The battle seek-ahead selector (`FUN_8004DA00`) sends its seek on the first frame the drive
+stands idle: `CdlSetloc`, `CdlSetloc`, `CdlSeekL` through `FUN_8003EAE4`, each `CdControl`
+waiting out its acknowledge interrupt in `CdSync`. `--cd-trace` recordings of four fights (Gala's
+Side Kick, Vahn's Cyclone, the Gaza item round, the ropeway kill) read `16_887..16_904` cycles
+from the first command to the last acknowledge's return on the eight seeks sent behind a clip or
+a data read, and `9_532..9_555` on the four sent behind another seek.
+
+The frame behind an arts shout's polls pays it. Side Kick's reads `721` hblanks on the recording
+(the `VSync` return to the frame's end), one over the `0x2D0` rung, and `711` on the interpreter,
+which runs no drive, from a state inside the film; the table priced `713` and left step `4` a
+pass early. `WorldToggles::battle_selector_seek_cost` (on; `LEGAIA_BATTLE_SELECTOR_SEEK_COST=0`)
+charges the commands to the pass the selector arms on (`grounded_cost::SELECTOR_SEEK_CYCLES`),
+and the pass prices `721`. Grade `capture`.
+
+### A shout's window counts sectors
+
+The clip player sets a shout's end `span * 150 / 60` whole sectors past its first
+(`0x8003D698..0x8003D6D8`), and the stop watch `FUN_8003D764` sends the `Pause` once the head
+passes it. The division truncates, so a clip of an odd span ends half a sector, a fifth of a
+vsync, sooner than its span reads. `--cd-trace` recordings time thirty-one shouts of spans `44`
+to `366` vsyncs from `CdlReadS` to `Pause`: the odd spans (`45`, `51`, `61`, `75`, `77`, `87`)
+pause `.13` to `.25` vsyncs under the even ones' line, and a line through the sector counts,
+`3589` hblanks and `106.592` a sector, reads all of them at `18` hblanks rms (`10` on the spans
+under `100`) where the line through the spans reads `46`. The table ends a shout's polls on the
+sector count (`frame_clock::arts_shout_sector_window_hblanks`); the fitted line keeps the span's
+(`arts_shout_window_hblanks`). Grade `disassembly` for the count, `capture` for the line.
+
+Where the polls end decides the frame behind them. Cyclone's recording (span `75`, `187`
+sectors) pauses `89.36` vsyncs past its read, `89.4` on the sector count and `89.6` on the span,
+`66` hblanks into the frame behind its last fully polled one, and sends the seek three hblanks
+later in the same frame (`754` hblanks of work). That frame is not what parts the film: the
+commit frame under the polls is. Its work under the ratio prices `2624` hblanks, which with the
+frame end's six (`frame_clock::frame_span`) is `2630`, ten vsyncs to the hblank, and
+runs eleven; retail's frame is `2590` long and runs ten. The polled frames of the same recording
+read `1681..2217` against the price's `1696..2201`, `34` to `69` over on nine of eleven.
+
+### A shout's polled passes keep the fitted work
+
+A polled frame's span is its work times the poll ratio, and the shout's ratios, its seek wait and
+its window were fitted over the fitted leaves' work
+([the polls' share](#the-polls-share-on-the-grounded-work)). On the grounded work, `11` to `25`
+hblanks under it on a full party, a polled frame closes a vsync early about once a shout:
+Acrobatic Blitz's polled frames run `6`, `9`, `8`, `8`, `9`, `8` vsyncs on retail, `7`, `8`, `8`,
+`8`, `9`, `8` on the fitted work and `6`, `8`, `8`, `8`, `9`, `8` on the grounded, one short, and
+the film falls from `1.0000` to `.9423`. A shout's polled passes therefore keep the fitted
+leaves' work under the grounded pricing (`push_frame_cost`'s `work_polled`), and every other
+census-priced pass takes the table. Grade `capture`.
+
+The ratio is not what is off. Over `300` frames of twenty-one `--cd-trace` recordings that are
+polled from end to end and that the port's film prices, the frame's length (the `VSync` return
+to its end) reads `3.192` of the table's work at `38` hblanks rms, and that price spans the
+vsyncs retail's frame does on `.92` of them against the fitted work's `.88`. Filmed, it trades:
+Cyclone returns to `1.0000` and Super Tempest gains `.076`, Acrobatic Blitz, Triple Lizard,
+Electro Thrash and Dolphin Attack fall `.03` to `.06`, and the set nets `-.087`. The spread is
+the polls' own, `13` to `55` hblanks inside one film, against a vsync of `263`: about one polled
+frame in ten spans a vsync more or less than retail's whichever work the ratio multiplies.
+
+### The table is PCSX-Redux's timing's
+
+Every term is read off PCSX-Redux recordings and the interpreter on PCSX-Redux's clock, so the
+toggle prices that timing alone (`World::battle_grounded_in_force`). A console's and Mednafen's
+timing, which a player's session and the audio comparison run on, price a census frame as they
+do without it, the fitted price rescaled onto the console clock, and take the table's console
+twin on its own opt-in (`WorldToggles::battle_console_twin_cost`). With the twin the Rage
+string's audio row reads `.456` at the cast's offset against `.796`, its cast a mean `1.4`
+vsyncs off retail's.
+
+### A battle end's reads and its results frame
+
+Two of the battle end's passes carry work no census count reads, and the table takes both
+from where the fitted leaves already price them. A pass that starts one of the end's data
+reads (the stream request, the teardown staging and its streamer's reads,
+`frame_clock::battle_end_read_starts`) sends `CdlSetloc`, `CdlSetmode`, `CdlReadN`, the three
+commands a side-band slot's issue is, and pays the issue's cycles
+(`grounded_cost::SIDE_BAND_ISSUE_CYCLES`) where no slot stands. The results sequencer's heavy
+passes (`World::stage_victory_sequencer_work`: the pose pick, the reward commit) add their
+own work to the pass in flight. Without them a full party's load hold steps `2` where
+retail's read frames hold `3`, and the results frame prices `698` for the line's `729`, under
+the `0x2D1` rung, so the results hold runs a vsync short. With them the two `garmel` end
+films read `.999` for the line's `.986` with every hold at `1.000`, and the ropeway kill
+`.992` for `.990`. Grade `capture`.
+
+## What a rung costs a film
+
+The films that fall with the table on fall on single passes, not on a level. The frame step
+is the ring's worst of sixteen entries, so one pass priced across a rung holds the wrong step
+for sixteen, and retail's own frames stand on the rungs: Hyper Elbow's five two-ghost frames
+are `721`, `729`, `721`, `723` and `737` hblanks long on its `--cd-trace` recording, one to
+three over `0x2D0`, and Caruban's Fire Breath runs `703..714`, six under it. The table reads
+those frames within a few hblanks (`720`, `720`, `733`, `723`, `732` on Hyper Elbow, `710..721`
+on the breath) and the film turns on which side of the rung the first of them lands. The
+fitted line parts the same way on other films, which is where the table's gains come from.
+The blanks themselves are not what is off: the battle pacer already counts a frame from the
+`VSync` return, the first blank `252` hblanks in and the second `514`
+([the interrupts](#what-the-interrupts-carry)).
+
+Three terms the recordings show and the table does not hold:
+
+- **Moves run at once.** A party seat's facial animator moves two VRAM rects a frame. A move
+  called while the table's transfer is in flight is queued for that transfer's interrupt to
+  drain; one called after it runs at once and raises an interrupt of its own, `1.27` hblanks.
+  `dma_irq_cycles` places the calls at fixed cycles and agrees with the interpreter's count on
+  `.57` of `249` frames of the strike and arts states (`retail-exec battle-cost --mode dma`);
+  the calls move by two to three thousand cycles with the acting seat's tick, and a rule that
+  takes each seat's pair together agrees on `.66`. Hyper Elbow's two-ghost frames link
+  `35_300..35_600` words, the transfer ends where the third seat's calls land, and the
+  interpreter and the recording run both of its moves at once where the table queues one.
+- **The results streamer's frames.** Through a battle end's results hold the streamer
+  `FUN_801F6B24` starts a `16`-sector read every `24` vsyncs. The frame that starts one is `22`
+  to `32` hblanks over its neighbours on the ropeway's recording and `8` to `13` on Gaza's, of
+  which the three commands are `9.5`; the rest is the streamer's own work on what it read,
+  which differs by scene. On the ropeway those frames (`526..533`) hold the ring on step `3`
+  through the hold, the table prices them `510`, a hblank under `0x1FF`, and the hold runs
+  `257` vsyncs for retail's `255`.
+- **A shout's polled frames**, a vsync either way on one in ten
+  ([above](#a-shouts-polled-passes-keep-the-fitted-work)).
+
 ## Frog's strike sits on the second blank
 
 The two return-state pairs that fall under the
@@ -171,36 +369,51 @@ half. The arts' mean stands under retail's on that reading by the party's morphs
 parts' morph stage, which this reading does not hold and the table now counts; the enemy casts' frame rms is their capture modules' own work, which no table
 counts.
 
-Filmed, one build on the same recordings, the fitted leaves against the grounded table
-(image mean of a plain run):
+Filmed plain, one build on the same recordings, every set whole, the fitted line against
+the grounded table (image mean; "exact" is the share of pixels identical):
 
-| Set | Films | Fitted | Grounded | Films past `.01` |
-|---|---:|---:|---:|---|
-| Party arts | `22` | `.9872` | `.9955` | seven up, none down |
-| Monster strikes | `65` | `.9955` | `.9950` | one up, three down |
-| Enemy casts | `28` | `.9827` | `.9859` | two up, one down |
-| Seru casts | `10` | `.9969` | `.9969` | none: their passes run their arm tables |
+| Set | Films | Fitted | Grounded | Net | Exact | Vsyncs on retail's step | Past `.01` |
+|---|---:|---:|---:|---:|---|---|---|
+| Party arts | `71` | `.9778` | `.9874` | `+.679` | `.887` against `.825` | `.974` against `.965` | `15` up, `5` down |
+| Monster strikes | `170` | `.9920` | `.9948` | `+.478` | `.953` against `.924` | `.979` against `.965` | `14` up, `3` down |
+| Enemy casts | `163` | `.9828` | `.9859` | `+.493` | `.901` against `.885` | `.948` against `.940` | `14` up, `4` down |
+| Item uses | `25` | `.9592` | `.9599` | `+.018` | `.717` against `.715` | `.914` against `.911` | none |
+| Seru casts | `29` | `.9927` | `.9927` | `0` | - | - | none: their passes run their arm tables |
 
-The step agrees with retail's on more passes on every set, and the arts rise by `.008`:
-Dragon Fangs `.999` against `.941`, Flying Knee `.997` against `.962`, Sonic Javelin `.998`
-against `.975`, the Ropeway Flying Knees `.984` and `.997` against `.966` and `.980`,
-Thunder Punch `.996` against `.982`, Slash Kick `.999` against `.988`, Heaven's Drop's
-passes off `6` against `16`. Mush Mush's strike runs `2` passes off against `9`, Cort's
-reads `.988` against `.980`, Gilium's `.995` against `.983`, Element Change `.990` against
-`.971`, Genocidal Cannon's passes off `28` against `58`, and Caruban's and Killer Wolf's
-strikes do not move. Four films fall past `.01`, three strikes and Thunder Blast, so the
-table stays opt-in. What each one is:
+Every cue still lands: no film loses a matched cue, the strikes match three more
+(`1433` of `1437`), and the cues' summed offset falls on the arts (`591` vsyncs against
+`670`), the strikes (`129` against `198`) and the enemy casts (`1087` against `1174`). The
+camera's sustained error falls on every set that moves (arts `1.17` px against `1.73`,
+strikes `.17` against `.29`, enemy casts `2.44` against `2.63`). The battle-end films read
+`.999` on the two `garmel` ends for the line's `.986`
+([the end's reads](#a-battle-ends-reads-and-its-results-frame)). Biron Rage reads `.981`
+against `.851`, Somersault `.998` against `.872`, Guillotine `1.000` against `.926`,
+Dragon Fangs `1.000` against `.942`, Wailing Bird's strike `1.000` against `.934`.
+
+Twelve films fall past `.01`, and two of them lose frames that were identical (Caruban's
+Fire Breath its two, Rogue's Flame four of `17`), so the table stays opt-in. What parts
+each:
 
 | Film | Fitted | Grounded | What parts it |
 |---|---:|---:|---|
-| Frog's strike | `.995` | `.981` | the second blank ([above](#the-grounded-table)): the work stands a few hblanks under `514` and the blank's own interrupts decide the frame |
-| Neo Grude's strike | `.952` | `.937` | retail's own frames straddle `0x2D0` (ring entries `699..719` between clamped ones); the fitted price stands over the rung on all of them, the grounded among them |
-| King Frog's strike | `.937` | `.921` | the same rung |
-| Theeder's Thunder Blast | `.973` | `.959` | the bolt's step: on its own trajectory the film steps `3`, `3`, `3`, `4` across the bolt where retail steps `2`, `3`, `4`, `4`, so its hit and its ribbons' jitter land a vsync off retail's for twenty frames |
+| Hyper Elbow | `.997` | `.951` | two-ghost frames price `720..733` where retail's run `721..737`: the first stands a hblank under `0x2D0`, a move the table queues and retail runs at once ([what a rung costs](#what-a-rung-costs-a-film)) |
+| Rolling Combo | `.996` | `.960` | a polled frame a vsync off retail's ([the polls](#a-shouts-polled-passes-keep-the-fitted-work)); the pose decodes then alternate against retail's |
+| Cyclone | `.997` | `.974` | its commit frame under the polls, ten vsyncs to the hblank ([the window](#a-shouts-window-counts-sectors)) |
+| Pyro Pummel | `.997` | `.980` | a polled frame a vsync off |
+| Maximum Blow | `.935` | `.923` | a polled frame a vsync off |
+| King Frog's strike | `.937` | `.908` | retail's frames straddle `0x2D0` (`700..719`); the table prices `719..722` across them |
+| Green Slime's strike | `.951` | `.923` | the second blank: retail's work stands at `492..502` and the table's at `495..511`, on the `0x1FF` rung |
+| Frog's strike | `.995` | `.981` | the second blank ([above](#the-grounded-table)) |
+| Caruban's Fire Breath (`rugi`) | `.997` | `.956` | the breath's frames stand at `694..715` on retail and `716..721` on the table, on the `0x2D1` rung |
+| Rogue's Flame (`rugi`) | `.995` | `.978` | the film's opening passes, on the `0x1FF` rung |
+| Jette's Shadow Break | `.997` | `.986` | its capture module's frames, which no table counts |
+| Slippery's Poisonous Breath | `.995` | `.985` | one pass at `720` against the line's `722` |
+
+Nova's and Neo Grude's strikes fall `.010` and `.009` on the same `0x2D0` rung.
 
 ## The three strikes against the runner
 
-Three strike films held the grounded table back:
+Three strike films hold the grounded table back on the strikes:
 King Frog, Neo Grude and Frog. On retail's own steps each pass that parts the table from
 retail stands a few hblanks from a rung, King Frog's and Neo Grude's `715..719` frames on
 `0x2D1` and Frog's spark-burst passes, which stop short of the second blank.
@@ -238,20 +451,6 @@ exchange, `5.9` hblanks a blank on PCSX-Redux, flat, and a pass level of about `
 (`grounded_cost::table_words`, `dma_irq_cycles`), and no constant belongs to a fight. On retail's
 steps King Frog's passes then part from retail's rung once where they parted five times. Grade
 `disassembly` for the queue, `capture` (runner and recordings) for the levels.
-
-Filmed plain against the fitted leaves on one build, every set whole:
-
-| Set | Films | Fitted | Grounded | Net | Step agrees with retail's | Past `.01` |
-|---|---:|---:|---:|---:|---|---|
-| Party arts | `22` | `.9886` | `.9955` | `+.152` | `.993` against `.984` | six up, none down |
-| Monster strikes | `65` | `.9942` | `.9939` | `-.024` | `.992` against `.988` | one up, two down |
-| Enemy casts | `110` | `.9821` | `.9842` | `+.233` | `.955` against `.950` | eleven up, five down |
-| Seru casts | `29` | - | - | `0` | - | none: their passes run their arm tables |
-
-Down past `.01`: Frog's strike `.995` to `.973` and Neo Grude's `.951` to `.936`; Zeto's Poisonous
-Bubbles `.913` to `.894`, Caruban's two `rugi` Fire Breaths `.978` to `.959` and `.976` to `.962`,
-Rogue's Flame `.992` to `.974` and Thunder `.952` to `.935`. King Frog's strike falls `.008`. No
-cue changes, and the table stays opt-in.
 
 The strikes' scores turn on single passes: with one interrupt level for every fight the same set
 read `+.030`, Frog up and King Frog down `.019`. That is not a better level. On the runner's own work

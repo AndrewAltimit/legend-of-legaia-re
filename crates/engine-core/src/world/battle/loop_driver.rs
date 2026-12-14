@@ -814,6 +814,7 @@ impl World {
             // took is that pass's; this pass re-arms its own.
             self.battle.spell_cam = None;
             self.battle.sm_ran_state = Some(self.battle_ctx.action_state);
+            self.battle.sm_ran_frame_height = Some(self.battle.camera_frame_height);
             self.battle.sm_ran_actor = Some(self.battle_ctx.active_actor);
             let outcome = self.step_battle();
             self.battle.sm_ran_target_clip = Some(self.battle_target_clip_tests());
@@ -841,9 +842,17 @@ impl World {
         // the per-vsync cadence, where the action SM steps every tick, the
         // pass still runs once a battle frame, on the frame's first tick.
         let frame = self.battle_frame_id();
+        // A film's inject holds the pass through the action seed's
+        // (`BattleState::inject_separation_held`, a harness seat).
+        let held = self.battle.inject_separation_held;
+        if held && sm_pass && self.battle.sm_ran_state == Some(0x0C) {
+            self.battle.inject_separation_held = false;
+        }
         if sm_pass && self.battle.separation_frame != Some(frame) {
             self.battle.separation_frame = Some(frame);
-            self.tick_battle_separation();
+            if !held {
+                self.tick_battle_separation();
+            }
             self.latch_battle_tint_words();
         }
 

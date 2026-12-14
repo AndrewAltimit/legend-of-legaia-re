@@ -182,7 +182,9 @@ impl World {
                         } else {
                             usize::from(op)
                         };
-                        out.extend_from_slice(self.party_name(who).as_bytes());
+                        out.extend_from_slice(&legaia_engine_menus::name_entry::glyph_bytes(
+                            self.party_name(who),
+                        ));
                     }
                     0xC5 => out.extend(self.arts_name_token(op).unwrap_or_default()),
                     0xC7 => out.extend(

@@ -138,6 +138,14 @@ fn push_row(
         let _ = write!(out, "{sep}[{:.1},{:.1}]", c.xy[0], c.xy[1]);
     }
     out.push(']');
+    // Each corner's clip `w`, the depth the frame's `SZ` scales from (a field
+    // frame's `SZ` is six of them): a reader takes the primitive's own table
+    // entry off it where the battle leaf's `ot` does not apply.
+    out.push_str(",\"w\":[");
+    for (i, w) in ws.iter().enumerate() {
+        let _ = write!(out, "{}{w:.2}", if i == 0 { "" } else { "," });
+    }
+    out.push(']');
     // The corners as the PSX vertex snap draws them: each truncated onto the
     // stage's whole pixels a 1024th of a pixel past the exact position
     // (`psx_snap_clip`'s `PSX_SNAP_TIE_BIAS`), the integer `SX` / `SY` a

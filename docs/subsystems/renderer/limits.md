@@ -136,6 +136,27 @@ The dance hall and the Baka duel go through the same stages on their own camera'
 `H` (`camera_frame::gte_saturation`, `MinigameState::stage_h`). The fishing venue does
 not: its sky stands at a depth past what `SZ` holds.
 
+The view build folds the focus into the translation through `MVMVA`
+(`cop2 0x480012` in `FUN_8003D344`, called from `FUN_800172C0`) and stores the
+result back as the translation, so the fold is floored a component at a time: pitch
+`93`, yaw `554`, `tr = (0, 768, 4112)` and the battle focus `(163, 0, 186)` stand as
+`(988, 767, 4113)` in a recording's scratchpad matrix at `0x1F8003C8`, where the exact
+fold is `(988.99, 767.79, 4113.19)`. Eight PCSX-Redux battle states read the same way
+off their own live words: the matrix is four times the q3.12 Euler matrix, entry for
+entry, and the translation the floored fold. A battle frame carries no register camera, so its
+stages floor the host's `f32` fold, a 64th of a unit up to cover the `f32` error on a
+whole value, and a fold in the last 64th under a unit read as the next one. One unit
+of translation is a twentieth of a pixel at that depth: about one corner in twenty
+lands on the neighbouring pixel, on one battle pose in twenty. A camera at the GTE's
+precision whose angles, translation and focus are whole therefore folds in integers
+(`psx_camera::gte_view_translation`) and pulls a fraction in that last 64th back
+under it, so the stages' floor lands on the GTE's word. The fraction is kept, not
+dropped, and a fraction the stages already floor right is left alone, because the
+battle ground's stage reads the whole sum: flooring the fold moved the ground on
+eleven stills of 121, and holding it a whole 32nd under the unit moved it on
+`battle_deene_ironman_strike`. `cort_guilty_cross_mid_cast` reads `.9991` exact for `.9584`
+and `battle_melee_hit_spark` `.9928` for `.9212`.
+
 The q3.12 matrix is not quite a rotation: its truncated entries shrink it by up to
 a thousandth. Code that takes a point back from eye space therefore uses its inverse
 (`camera_rotation_inverse`), not its transpose, which stood a camera-locked part

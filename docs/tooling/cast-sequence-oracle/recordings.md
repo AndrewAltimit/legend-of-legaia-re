@@ -190,7 +190,7 @@ unturned stand, so re-record it (`--recapture`) rather than read a skipped walk 
 walk Xain one step to `(388, 575)`).
 
 Both sides also write `creature.csv`, the summon creature's clip, staged byte,
-cursor and stand per row (slot 7's `+0x1D9`, `+0x1DA`, node `+0x68`, `+0x34..+0x38`), so a
+cursor, stand and facing per row (slot 7's `+0x1D9`, `+0x1DA`, node `+0x68`, `+0x34..+0x38`, `+0x46`), then its shatter word `+0x1BA`, colour word `+0x04` and state byte `+0x21C` (the retail side adds the HP word `+0x14C`; the engine's row holds its root speed, target and rate between), so a
 walk or a clip the engine does not carry reads directly: Jedo's creature stood at
 `z = -0x800` where retail's advanced to `-0x400`. The Done band includes a flute's flee
 state `0x65`, so the Spikefish cast ends cleanly. A cast's arm can run longer in retail
@@ -214,6 +214,17 @@ the slot `+0x04` / `+0x08` points at, `-` empty). The engine writes the same row
 `depth`, `seat`, the ghost's position and whole-keyframe cursor, the history's front
 slot's, then the ghost's morph lanes as `lane:weight`), the walk's plan off the pose
 history.
+
+`LEGAIA_PAIRS_TRACE=1` in the recorder's environment writes `pairs.csv`, one row per in-battle
+vsync before and after the inject: the action state, the acting seat and the frame step, then
+per pool seat `0..7` the live pair `+0x34` / `+0x38`, the body pair `+0x3C` / `+0x40`, whether
+the colour word `+0x04` is raised, the clip `+0x1D9`, the node cursor, the facing `+0x46` and the
+status word `+0x16E`. It is what the separation pass `FUN_80051078` reads, and where a body
+beside the camera stands. The engine writes the same columns with
+`--engine-env LEGAIA_DIAG_CAST_PAIRS=1` (`engine/pairs.csv`, no header, engine ticks). Two film
+defects were read off the pair of files: a bystander pushed by a separation pass retail does not
+run, and a Numb member whose idle retail holds on one cursor
+([engine seeds](engine-seeds.md#the-inject-and-the-gate-stand-on-the-captures-bodies)).
 
 The node tick shifts the ring after the pass's root motion, not before, so a ghost stands at its
 pose's own pass (`battle_korb2_kemaro_strike`'s walk back reads this off the morph weight,

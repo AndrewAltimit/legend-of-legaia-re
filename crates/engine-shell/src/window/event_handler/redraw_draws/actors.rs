@@ -29,6 +29,8 @@ impl<'m> DrawCtx<'_, 'm> {
             nclip_marks,
             order_marks,
             color_order_marks,
+            link_rank_marks,
+            color_link_rank_marks,
             ..
         } = out;
         // The player's untextured mesh half (pants /
@@ -65,6 +67,16 @@ impl<'m> DrawCtx<'_, 'm> {
                         | legaia_engine_render::DRAW_ORDER_NEAR_CLEAN,
                 ));
             }
+            // The lead's list links first (`OverworldLinkClass::Player`),
+            // its untextured half a rank behind the textured one, as an
+            // NPC's below.
+            color_link_rank_marks.push((
+                color_draws.len(),
+                legaia_engine_field::camera_frame::overworld_link_rank(
+                    legaia_engine_field::camera_frame::OverworldLinkClass::Player,
+                    (0, 0),
+                ) + 1,
+            ));
             color_draws.push(ColorSceneDraw {
                 mesh,
                 // The posed half already stands where the GTE puts it
@@ -84,6 +96,19 @@ impl<'m> DrawCtx<'_, 'm> {
         let w = &app.session.host.world;
         let near_npcs = w.near_bucket_npcs();
         let retail_vantage = app.retail_vantage();
+        // Each body's place in the frame's link order
+        // (`camera_frame::prim_link_entries`): the actor lists link body by
+        // body, and a body's untextured and textured packets come out of one
+        // walk of its model, interleaved (`conc3_ceremony_gala_box`'s table).
+        // The port holds them as two meshes, so the two halves take
+        // neighbouring ranks, the textured one first: a block order, not the
+        // interleave. Over the stills where such a tie shows, textured first
+        // is right on more of them than the other way round.
+        let actor_rank = legaia_engine_field::camera_frame::overworld_link_rank(
+            legaia_engine_field::camera_frame::OverworldLinkClass::Actor,
+            (0, 0),
+        );
+        let mut body = 0u32;
         for d in app.field_npc_draws.iter().filter(|_| layer_on("npc")) {
             // The NPC's whole draw pose is the engine's
             // (`World::field_npc_draw_pose`, which the browser play page
@@ -184,6 +209,7 @@ impl<'m> DrawCtx<'_, 'm> {
                 .or(exact)
                 .or_else(|| npc_posed.get(&d.slot).copied())
                 .or_else(|| store.npc_morph_static.get(&d.slot));
+            let halves_at = (draws.len(), color_draws.len());
             match (posed.and_then(|p| p.0.as_ref()), d.mesh_idx) {
                 (Some(mesh), _) => draws.push(SceneDraw { mesh, mvp, cue }),
                 (None, Some(mi)) => {
@@ -209,6 +235,13 @@ impl<'m> DrawCtx<'_, 'm> {
                     }
                 }
                 (None, None) => {}
+            }
+            body = (body + 1).min(0x7FFE);
+            if color_draws.len() > halves_at.1 {
+                color_link_rank_marks.push((halves_at.1, actor_rank + 2 * body));
+            }
+            if draws.len() > halves_at.0 {
+                link_rank_marks.push((halves_at.0, actor_rank + 2 * body - 1));
             }
         }
         // Tile-board tile actors: one mesh instance per drawable

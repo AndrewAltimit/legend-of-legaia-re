@@ -411,3 +411,13 @@ below retail's. On the body point (`SpawnAnchor::CreatureBodyFacing`) arm 13 rea
 `.999` and the `0x84` film `.998` for `.979`. PROT 0927's stager fades take the same
 path and the same step (`World::run_juggernaut_stager_calls`). Grade `disassembly` +
 `capture`.
+
+Arm 1's show (`+0x21C = 0`, `+0x04 = 0x3FF00000`, `+0x0C = 0x1000` at
+`0x801F780C..0x801F7838`) stores no node word. Retail's record makes the call inside
+the pass's part walk, ahead of that pass's draw, whose tint pass writes the node's
+`+0x74` from the new word, so the creature's node ticks from the next pass: the `0x84`
+recording's cursor leaves `2` on the pass behind the call. The port's call reaches the
+module's next tick, a pass on, so it latches the node word as it lands
+(`Actor::battle_node_colour_zero`); latched from that pass's own draw, the clip ran a
+pass (eight sixteenths) behind through arms 5 to 7, and the film read `.9915` where it
+reads `.9989`. Grade `disassembly` + `capture`.

@@ -433,3 +433,18 @@ fn displayed_skills_dedup_keeps_first_positions() {
     assert_eq!(&list.ids[..6], &[3, 9, 13, 0, 0, 0x55]);
     assert!(!list.dedup(), "a clean list is left alone");
 }
+
+/// A name typed on a PAL letter grid holds accented cells as the `char` of
+/// their byte value; the record keeps one byte a letter and reads it back.
+#[test]
+fn an_accented_name_round_trips_one_byte_a_letter() {
+    let mut r = CharacterRecord::zeroed();
+    r.set_name("Ni\u{a4}o\u{82}");
+    assert_eq!(
+        &r.raw[NAME_OFFSET..NAME_OFFSET + 6],
+        &[b'N', b'i', 0xA4, b'o', 0x82, 0]
+    );
+    assert_eq!(r.name(), "Ni\u{a4}o\u{82}");
+    r.set_name("Vahn");
+    assert_eq!(r.name(), "Vahn");
+}

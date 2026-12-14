@@ -161,9 +161,13 @@ impl World {
         }
         // PROT 0923's arm 2 seats its ring on the caller and touches nothing
         // else (`lhu a3,0x72(v1)` at `0x801F8C94`): seated here, on the caller's frame,
-        // the ring takes this frame's part tick as retail's does. Arms 0 and
-        // 1 (the stage byte, the halts and the fade) stay with the module's
-        // tick, whose context they write.
+        // the ring takes this frame's part tick as retail's does. Arm 0's
+        // bowl seats here too (`jal 0x80021B04` at `0x801F8BE8`, inside the
+        // caller's step): the caller `0x801F916C` has two nodes behind it,
+        // so the walk reaches the bowl on the calling frame and it draws one
+        // step down its ramp (`+0x78 = 0xF00`) on the frame the caller
+        // retires. The stage byte arm 0 writes, and arm 1's halts and fade,
+        // stay with the module's tick, whose context they write.
         //
         // PROT 0927's spawn arms seat on the caller's frame the same way; its
         // fades, shake word and row sweep stay queued for the module's tick
@@ -175,7 +179,14 @@ impl World {
             use legaia_engine_cast::cast_module_ticks as ticks;
             let calls = std::mem::take(&mut self.casting.module_stager_calls);
             let (now, later): (Vec<_>, Vec<_>) = match entry {
-                923 => calls.into_iter().partition(|(arm, _)| *arm == 2),
+                923 => (
+                    calls
+                        .iter()
+                        .copied()
+                        .filter(|(arm, _)| matches!(*arm, 0 | 2))
+                        .collect(),
+                    calls.into_iter().filter(|(arm, _)| *arm != 2).collect(),
+                ),
                 // PROT 0966's sweep, fade and shake arms run in the caller's
                 // step too: the HP falls on the calling frame.
                 966 => (calls, Vec::new()),
@@ -197,6 +208,16 @@ impl World {
                         .as_ref()
                         .map_or(0, |sc| sc.parts.len());
                     self.casting.seat_stager_spawn(entry, s);
+                    // Arm 0 parks the bowl's handle where the module's halt
+                    // loops find it.
+                    if entry == 923 && s.record == ticks::GILIUM_BOWL_RECORD {
+                        self.casting.park_module_part(
+                            legaia_overlay_images::cast_presentation::HandleSlot::Abs(
+                                ticks::GILIUM_BOWL_HANDLE,
+                            ),
+                            s.record,
+                        );
+                    }
                     // Retail's walk reaches what a caller with a node behind
                     // it seats (`SummonScene::seat_walk`).
                     if caller.walk_successor

@@ -1694,7 +1694,7 @@ impl PlayWindowApp {
                         |(g, t, gw)| {
                             let hs = w.battle.hud_surfaces.unwrap_or_default();
                             format!(
-                                "{g},{},{};{};{};{};{};{};{};{};{};{};{};{};{};{};{};{};{};{};{}",
+                                "{g},{},{};{};{};{};{};{};{};{};{};{};{};{};{};{};{};{};{};{};{};{};{};{};{};{}",
                                 t.columns().map(|c| c.to_string()).join(";"),
                                 gw.actors,
                                 gw.party,
@@ -1714,7 +1714,23 @@ impl PlayWindowApp {
                                 gw.morph_stage[2],
                                 hs.panels,
                                 u8::from(hs.readout),
-                                hs.readout_numerals
+                                hs.readout_numerals,
+                                // The side-band slot's sectors: `-1` with no
+                                // slot timed, `0` on its issuing pass, else
+                                // the first sector's place in the frame in
+                                // thousandths of a vsync, `1` at the least.
+                                gw.side_band_slot.map_or(-1, |s| match (s.issues, s.first_sector) {
+                                    (true, _) => 0,
+                                    (_, Some(c)) => (c * 1000 / 564_480).max(1),
+                                    (_, None) => -2,
+                                }),
+                                // The score calc of the frame's first three
+                                // blanks, cycles; `-1` with no count.
+                                gw.blank_score[0].map_or(-1, i64::from),
+                                gw.blank_score[1].map_or(-1, i64::from),
+                                gw.blank_score[2].map_or(-1, i64::from),
+                                // The frame's own CD commands, cycles.
+                                gw.cd_command_cycles
                             )
                         }
                     )
@@ -1904,6 +1920,37 @@ impl PlayWindowApp {
             && let Some(v) = self.battle_vram.as_ref()
         {
             let _ = std::fs::write(rec.dir.join(format!("vram_{tick}.bin")), v.as_bytes());
+        }
+        // `LEGAIA_DIAG_CAST_WASH=1`: `wash.csv`, the resident module's colour
+        // wash block each tick (`ctx[+0x27A..+0x286]`, `+0x32A`, `+0x32C`):
+        // tick, live, alpha, amplitude, height, mode, u base, v base, scroll,
+        // scroll rate; then the stage's stored ambient (`0x8007B7B0`) and
+        // the backdrop pair's cue weight. A retail RAM image reads the same
+        // bytes.
+        if std::env::var_os("LEGAIA_DIAG_CAST_WASH").is_some()
+            && let Ok(mut f) = std::fs::OpenOptions::new()
+                .create(true)
+                .append(true)
+                .open(rec.dir.join("wash.csv"))
+        {
+            let p = &w.casting.module_pres;
+            let _ = writeln!(
+                f,
+                "{tick},{},{},{},{},{},{},{},{},{},{:02x}{:02x}{:02x},{}",
+                u8::from(p.wash_live),
+                p.wash.alpha,
+                p.wash.amplitude,
+                p.wash.height,
+                p.wash.mode,
+                p.wash.u_base,
+                p.wash.v_base,
+                p.wash.scroll,
+                p.wash.scroll_rate,
+                w.battle.ambient_stored[0],
+                w.battle.ambient_stored[1],
+                w.battle.ambient_stored[2],
+                w.battle.backdrop_cue,
+            );
         }
         // Beside it, `fxpool.csv`: every live child of the effect pool
         // (`_DAT_8007BD30`) each tick - slot, frame count and cursor, the
@@ -2233,6 +2280,49 @@ impl PlayWindowApp {
             }
             let _ = writeln!(f, "{tick},{}", cols.join(","));
         }
+        // `LEGAIA_DIAG_CAST_PAIRS=1`: `pairs.csv` (no header), per tick the
+        // action state, acting seat and frame step, then per retail seat
+        // 0..7 the live pair, the body pair, whether the body is drawn, its
+        // clip, cursor in sixteenths, facing and status word - the engine half of the
+        // probe's `pairs.csv` (`LEGAIA_PAIRS_TRACE`): what the separation
+        // pass reads, and where a near-camera ghost stands.
+        if std::env::var_os("LEGAIA_DIAG_CAST_PAIRS").is_some()
+            && let Ok(f) = std::fs::OpenOptions::new()
+                .create(true)
+                .append(true)
+                .open(rec.dir.join("pairs.csv"))
+        {
+            let mut f = std::io::BufWriter::new(f);
+            let mut cols = vec!["0,0,0,0,-1,-1,-1,-1,0".to_string(); 8];
+            for (i, a) in w.actors.iter().enumerate().take(pc + 5) {
+                if let Some(c) = cols.get_mut(seat_of(i)) {
+                    let (bx, bz) = a
+                        .battle
+                        .seat
+                        .unwrap_or((a.move_state.world_x, a.move_state.world_z));
+                    *c = format!(
+                        "{},{},{bx},{bz},{},{},{},{},{}",
+                        a.move_state.world_x,
+                        a.move_state.world_z,
+                        i32::from(
+                            a.active && (a.battle.render_color != 0 || a.battle.render_flag == 0)
+                        ),
+                        a.battle.current_anim,
+                        a.battle_animation
+                            .as_ref()
+                            .map_or(-1, |p| i32::from(p.cursor_sixteenths())),
+                        a.battle.facing_angle,
+                        w.raw_status_word(i as u8)
+                    );
+                }
+            }
+            let _ = writeln!(
+                f,
+                "{tick},{st},{acting},{},{}",
+                w.battle.frame_clock.step,
+                cols.join(",")
+            );
+        }
         // `LEGAIA_DIAG_CAST_GHOSTS=1`: `ghosts.csv` (no header), one row per
         // after-image ghost the walk plans this tick - `tick,depth,seat`, the
         // ghost's ring position and whole-keyframe cursor, then the live ring
@@ -2390,7 +2480,9 @@ impl PlayWindowApp {
         }
         // `creature.csv` (no header): the summon creature's clip, staged byte,
         // cursor in sixteenths and stand per tick, a retail RAM image's
-        // `+0x1D9`, `+0x1DA`, node `+0x68` and `+0x34..+0x38`.
+        // `+0x1D9`, `+0x1DA`, node `+0x68` and `+0x34..+0x38`; then the
+        // facing, root speed, target and rate, and last the shatter word
+        // `+0x1BA`, the colour word `+0x04` and the state byte `+0x21C`.
         if let Some(a) = w
             .casting
             .summon_actor_slot
@@ -2403,7 +2495,7 @@ impl PlayWindowApp {
             use std::io::Write as _;
             let _ = writeln!(
                 f,
-                "{tick},{},{},{},{},{},{},{},{},{},{}",
+                "{tick},{},{},{},{},{},{},{},{},{},{},{},{},{}",
                 a.battle.current_anim,
                 a.battle.queued_anim,
                 a.battle_animation
@@ -2416,6 +2508,9 @@ impl PlayWindowApp {
                 a.battle_animation.as_ref().map_or(0, |p| p.root_speed()),
                 a.battle.active_target,
                 a.battle.anim_rate.get(),
+                a.battle.shatter,
+                a.battle.render_color,
+                a.battle.render_flag,
             );
         }
         // A `--screenshot` child exits on its capture tick without reaching
@@ -2558,6 +2653,90 @@ pub(super) fn step_track_lag() -> Option<u64> {
 
 #[cfg(feature = "oracles")]
 impl PlayWindowApp {
+    /// `LEGAIA_DIAG_FILM_SCORE_STATE=<.sstate>`: seat the score's blank calcs
+    /// on a cast film's own state, so each battle frame's vertical blanks
+    /// are charged the notes retail's score keys there
+    /// (`World::note_score_blank_cycles`). The session's shadow sequencer
+    /// plays the battle track from its top, and a film opens wherever the
+    /// state's score stands; up to the recording's first tick nothing is
+    /// handed over, and from there the state's own calcs are, one a tick
+    /// (`legaia_parity::retail_compare::score_blank_cycles_after`).
+    /// `LEGAIA_DIAG_FILM_SCORE_SHIFT` moves the seat by whole vblanks, a
+    /// probe. A harness seat of the score's position; a play host never
+    /// sets it.
+    pub(super) fn seat_film_score(&mut self) {
+        static STATE: std::sync::OnceLock<Option<std::path::PathBuf>> = std::sync::OnceLock::new();
+        let path =
+            STATE.get_or_init(|| std::env::var_os("LEGAIA_DIAG_FILM_SCORE_STATE").map(Into::into));
+        // Up to the recording's first tick the seat stands empty, so the
+        // lead-in's frames keep the handler's mean.
+        let waiting = path.is_some()
+            && match &self.session.score_blank_seat {
+                None => {
+                    self.session.score_blank_seat = Some((u64::MAX, Vec::new()));
+                    true
+                }
+                Some((first, _)) => *first == u64::MAX,
+            };
+        if let Some(path) = path
+            .as_deref()
+            .filter(|_| waiting && CAST_SEQ_STARTED.load(std::sync::atomic::Ordering::Relaxed))
+        {
+            self.seat_film_score_from(path);
+        }
+    }
+
+    /// [`Self::seat_film_score`] on the recording's first tick.
+    fn seat_film_score_from(&mut self, path: &std::path::Path) {
+        let ahead = std::env::var("LEGAIA_DIAG_CAST_SEQ_MAX")
+            .ok()
+            .and_then(|v| v.parse::<usize>().ok())
+            .unwrap_or(6000)
+            + 64;
+        let calcs = legaia_parity::retail_compare::score_blank_cycles_after_state(
+            &self.session.host,
+            path,
+            ahead,
+        );
+        let shift = std::env::var("LEGAIA_DIAG_FILM_SCORE_SHIFT")
+            .ok()
+            .and_then(|v| v.parse::<i64>().ok())
+            .unwrap_or(0);
+        let world = &mut self.session.host.world;
+        // The state's first calc stands one frame step past the recording's
+        // first row, the gate's own frame: seven recordings' lone bursts
+        // land on retail's frames there and on no frame a tick either way,
+        // at step `3` (Berserker `551` over `532` at `554`, Back Punch
+        // `578` at `580`, Guillotine `469` at `470`, Speed Wolf `562` at
+        // `561`, Devil Pump `655` at `652`) and at step `2` (Seru Absorb
+        // `339` at `339`, Queen Bee `491` at `488`, its burst on step `3`
+        // behind a gate on `2`). A film on the recording's own steps stands
+        // a pass further on: its gate frame runs out on the recording's
+        // step before the track's first frame
+        // (`World::seat_retail_gate_step`).
+        let step = i64::from(world.battle.frame_clock.step.max(1));
+        let lead = if world.battle.retail_step_track.is_some() {
+            2 * step
+        } else {
+            step
+        };
+        let first = (world.score_tick as i64 + lead + shift).max(0) as u64;
+        eprintln!(
+            "cast sequence: score seat {} ({} vblanks from world tick {first})",
+            if calcs.is_some() {
+                "on the state's track"
+            } else {
+                "none: no score read"
+            },
+            calcs.as_ref().map_or(0, Vec::len),
+        );
+        // No score read: the seat stays, handing nothing over.
+        self.session.score_blank_seat = Some((first, calcs.unwrap_or_default()));
+        if let Some(Some(c)) = self.session.score_blank_seat_cycles() {
+            self.session.host.world.note_score_blank_cycles(c);
+        }
+    }
+
     /// Seat the world stream on the word the audio recorder's gate left
     /// pending (`LEGAIA_SEAT_GATE_RAND`), once, ahead of the tick after the
     /// gate, and drop the seed's melee amounts with it: from here the cast's

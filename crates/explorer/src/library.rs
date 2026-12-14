@@ -241,9 +241,13 @@ impl Library {
             .as_deref()
             .and_then(|t| cdname::parse_str(t).ok());
         let detected = legaia_extract::disc_region(bin);
-        let region = detected
-            .as_ref()
-            .map(|d| format!("{} ({})", d.region.name(), d.executable));
+        // A known release by its own name (France, not the coarse Europe),
+        // which is the name the game's launcher shows for it.
+        let region = detected.as_ref().map(|d| {
+            let place = legaia_prot::DiscVersion::from_executable(&d.executable)
+                .map_or_else(|| d.region.name().to_string(), |v| v.name().to_string());
+            format!("{place} ({})", d.executable)
+        });
         let exe = detected.map(|d| d.executable);
         let index = ProtIndex::from_bytes(prot_bytes, cdname_text.as_deref())
             .context("parsing the PROT.DAT TOC")?;
@@ -299,6 +303,26 @@ impl Library {
                 self.iso_file_bytes(f)
             }
         }
+    }
+
+    /// The executable in `SCUS_942.54` coordinates: the USA executable
+    /// itself, or a mapped PAL build's own laid out at the USA addresses
+    /// (`legaia_prot::build_map`), so a reader of a fixed USA table address
+    /// reads this build's table. An error names a build nothing maps.
+    pub fn usa_executable(&self) -> Result<Vec<u8>> {
+        legaia_prot::build_map::usa_executable(&|name| match &self.source {
+            Source::Extracted(dir) => {
+                std::fs::read(dir.join(name)).with_context(|| format!("reading {name}"))
+            }
+            Source::Disc(_) => {
+                let f = self
+                    .iso_files
+                    .iter()
+                    .find(|f| f.path.eq_ignore_ascii_case(name))
+                    .with_context(|| format!("no {name} on the disc"))?;
+                self.iso_file_bytes(f)
+            }
+        })
     }
 
     /// `true` for the USA build (or an unknown one), the build whose

@@ -36,6 +36,12 @@ pub const FONT_SHADOW_ALPHA: u8 = 254;
 /// the header + the framebuffer `(896, 0)` so a wrong slice fails loudly rather
 /// than producing garbage glyphs.
 pub(super) fn decode_font_tim(font_tim: &[u8]) -> Result<Vec<u8>> {
+    decode_font_tim_at(font_tim, (896, 0))
+}
+
+/// [`decode_font_tim`] for a font page uploaded at VRAM `origin`: the PAL
+/// dialog face sits at `(320, 256)`.
+pub(super) fn decode_font_tim_at(font_tim: &[u8], origin: (u16, u16)) -> Result<Vec<u8>> {
     let rd_u32 = |o: usize| -> Result<u32> {
         font_tim
             .get(o..o + 4)
@@ -73,8 +79,12 @@ pub(super) fn decode_font_tim(font_tim: &[u8]) -> Result<Vec<u8>> {
         rd_u16(p + 8)?,
         rd_u16(p + 10)?,
     );
-    if (dx, dy) != (896, 0) || w16 != 64 || h != 256 {
-        bail!("font TIM framebuffer ({dx},{dy}) {w16}x{h} != expected (896,0) 64x256");
+    if (dx, dy) != origin || w16 != 64 || h != 256 {
+        bail!(
+            "font TIM framebuffer ({dx},{dy}) {w16}x{h} != expected ({},{}) 64x256",
+            origin.0,
+            origin.1
+        );
     }
     let pixels = &font_tim[p + 12..];
     let stride = (w16 as usize) * 2; // bytes per row (2 px per byte)

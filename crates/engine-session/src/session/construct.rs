@@ -20,7 +20,8 @@ impl<S: AudioSink> BootSession<S> {
         // Parse the new-game starting-party template from the same source
         // (best-effort; never fails the boot).
         let starting_party = scus.and_then(read_starting_party);
-        let starting_inventory = scus.and_then(read_starting_inventory);
+        let starting_inventory =
+            scus.and_then(|scus| read_starting_inventory(scus, host.index.disc_version()));
         let (equip_modifier_table, equip_restrictions, equip_stats) =
             match scus.and_then(read_retail_equip_tables) {
                 Some((m, r, s)) => (Some(m), Some(r), Some(s)),
@@ -36,6 +37,10 @@ impl<S: AudioSink> BootSession<S> {
         // it never engages a placement's script (only a touch does), so the headless drivers - ladders,
         // oracles, the retail comparison corpus - see the world a player sees.
         host.world.npcs.animate = true;
+        // The disc's own rules: a PAL build pays its own spoils and installs
+        // its monsters unboosted.
+        host.world.toggles.region_rules =
+            legaia_engine_core::world::RegionRules::for_disc(host.index.disc_version());
 
         // Retail proportional dialog font off the disc (no save state). See
         // `BootSession::dialog_font`.
@@ -190,6 +195,7 @@ impl<S: AudioSink> BootSession<S> {
             audio,
             bgm,
             score_shadow: Default::default(),
+            score_blank_seat: None,
             cast_pace: Default::default(),
             frames: 0,
             field_fog_shot: None,

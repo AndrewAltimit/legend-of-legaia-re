@@ -39,6 +39,7 @@ pub fn save_menu_rects(a: &SaveMenuAtlas) -> SaveMenuAtlasRects {
         label_max_mp: a.band_label_max_mp(),
         gauge_cap: a.band_gauge_cap(),
         gauge_trough: a.band_gauge_trough(),
+        gauge_short: a.gauge_short(),
         gauge_box: a.band_gauge_box(),
         gauge_tip: a.band_gauge_tip(),
         gauge_digits: a.band_gauge_digits(),
@@ -94,10 +95,10 @@ pub fn name_entry_view<'a>(
     frame: u64,
     prompts: Option<&'a legaia_ui_formats::name_entry_prompts::NameEntryPrompts>,
 ) -> NameEntryView<'a> {
-    use legaia_engine_menus::name_entry::{GRID, caret_on};
+    use legaia_engine_menus::name_entry::caret_on;
     let (grid_cursor, control_cursor) = entry.cursor_cells();
     NameEntryView {
-        grid_rows: &GRID,
+        grid: &entry.grid,
         name: &entry.name,
         default_name: &entry.default_name,
         grid_cursor,

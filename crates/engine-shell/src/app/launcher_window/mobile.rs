@@ -450,8 +450,9 @@ impl LauncherApp {
                      go back to one used before."
                 }
                 Item::ChooseDisc => {
-                    "Pick your own dump of Legend of Legaia (USA): the .bin file, about 470 MB. \
-                     It is copied into the app once. No game data comes with this app."
+                    "Pick your own dump of Legend of Legaia: the USA .bin, about 470 MB, or the \
+                     French, German, Italian or Spanish one. It is copied into the app once. No \
+                     game data comes with this app."
                 }
                 Item::Expansion if self.expansion.is_none() && self.panel != Panel::Mods => {
                     "Expansion packs and patched discs: add them, turn them on and off, order \

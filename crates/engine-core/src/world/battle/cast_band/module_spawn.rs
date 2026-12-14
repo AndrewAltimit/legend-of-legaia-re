@@ -4,9 +4,10 @@
 use super::*;
 use legaia_engine_mode::mode::SceneMode;
 
-/// The module whose seat arm bumps `+0x1DC` behind the installer on the same
-/// pass (PROT 0915, Mushura).
-const INSTALL_BUMP_ENTRY: u32 = 915;
+/// The modules whose seat arm bumps `+0x1DC` behind the installer on the same
+/// pass: PROT 0915 (Mushura, `0x801F6E64..0x801F6E70`) and PROT 0928
+/// (`0x801F7510..0x801F7520`, behind its rate store).
+const INSTALL_BUMP_ENTRIES: [u32; 2] = [915, 928];
 
 impl World {
     /// A host seated the summon creature at actor `slot`: adopt the seat,
@@ -67,7 +68,8 @@ impl World {
         // does. A retail recording of Mushura's walk holds seat 7's `+0x21D`
         // at `4` from arm 6 on, and its walk clip's effect frames shed twice
         // the dust the engine's rate-`2` walk did.
-        let stale_restage = stale_restage || entry == Some(INSTALL_BUMP_ENTRY);
+        let stale_restage =
+            stale_restage || entry.is_some_and(|e| INSTALL_BUMP_ENTRIES.contains(&e));
         let Some(a) = self.actors.get_mut(slot) else {
             return;
         };

@@ -469,6 +469,24 @@ pub fn apply_env_world_toggles(toggles: &mut legaia_engine_core::world::WorldTog
             "LEGAIA_BATTLE_GROUNDED_FRAME_COST",
             &mut toggles.battle_grounded_frame_cost,
         ),
+        // The side-band slot's sectors in the frames they land in
+        // (`WorldToggles::battle_sideband_sector_cost`).
+        (
+            "LEGAIA_BATTLE_SIDEBAND_SECTOR_COST",
+            &mut toggles.battle_sideband_sector_cost,
+        ),
+        // The score calc of the blanks a battle frame spans
+        // (`WorldToggles::battle_score_blank_cost`).
+        (
+            "LEGAIA_BATTLE_SCORE_BLANK_COST",
+            &mut toggles.battle_score_blank_cost,
+        ),
+        // The selector's seek commands on the pass that sends them
+        // (`WorldToggles::battle_selector_seek_cost`).
+        (
+            "LEGAIA_BATTLE_SELECTOR_SEEK_COST",
+            &mut toggles.battle_selector_seek_cost,
+        ),
         // The console clock's twin as a census frame's whole price
         // (`WorldToggles::battle_console_twin_cost`).
         (
@@ -584,6 +602,12 @@ pub fn apply_env_world_toggles(toggles: &mut legaia_engine_core::world::WorldTog
             "LEGAIA_FIELD_COST_CLUT_FADES",
             &mut toggles.field_cost_clut_fades,
         ),
+        // A cross-fade's first frame priced at the stepper's set-up arm
+        // (`WorldToggles::field_cost_clut_fade_arm`).
+        (
+            "LEGAIA_FIELD_COST_CLUT_FADE_ARM",
+            &mut toggles.field_cost_clut_fade_arm,
+        ),
         // A frame's interrupts by the vblanks it spans
         // (`WorldToggles::field_cost_irq_count`).
         (
@@ -625,6 +649,42 @@ pub fn apply_env_world_toggles(toggles: &mut legaia_engine_core::world::WorldTog
         (
             "LEGAIA_FIELD_COST_SPRITE_VM",
             &mut toggles.field_cost_sprite_vm,
+        ),
+        // Default-arm parts' ticks priced the same way
+        // (`WorldToggles::field_cost_default_arm_vm`).
+        (
+            "LEGAIA_FIELD_COST_DEFAULT_ARM_VM",
+            &mut toggles.field_cost_default_arm_vm,
+        ),
+        // Default-arm column parts priced by the static arm's paths
+        // (`WorldToggles::field_cost_static_arm_paths`).
+        (
+            "LEGAIA_FIELD_COST_STATIC_ARM_PATHS",
+            &mut toggles.field_cost_static_arm_paths,
+        ),
+        // Plain parts' ticks by their passes, children charged at the spawn
+        // (`WorldToggles::field_cost_plain_part_vm`).
+        (
+            "LEGAIA_FIELD_COST_PLAIN_PART_VM",
+            &mut toggles.field_cost_plain_part_vm,
+        ),
+        // The score's flush priced a voice a keyed tone
+        // (`WorldToggles::field_cost_score_flush_voices`).
+        (
+            "LEGAIA_FIELD_COST_SCORE_FLUSH_VOICES",
+            &mut toggles.field_cost_score_flush_voices,
+        ),
+        // The work outside the passes at its measured figure
+        // (`WorldToggles::field_cost_other_measured`).
+        (
+            "LEGAIA_FIELD_COST_OTHER_MEASURED",
+            &mut toggles.field_cost_other_measured,
+        ),
+        // A field frame's length counted from the `VSync` return
+        // (`WorldToggles::field_cost_wall_from_return`).
+        (
+            "LEGAIA_FIELD_COST_WALL_FROM_RETURN",
+            &mut toggles.field_cost_wall_from_return,
         ),
         // A kingdom overworld's frames priced
         // (`WorldToggles::world_map_frame_cost`).

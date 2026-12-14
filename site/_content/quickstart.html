@@ -29,7 +29,9 @@
     <p class="callout-title">Bring your own disc</p>
     <p>One rule shapes everything: <strong>the project ships no Sony-owned bytes.</strong> Every tool
     works on a disc image <em>you</em> supply - a raw Mode 2/2352 <code>.bin</code> dump of the USA release,
-    <code>SCUS-94254</code>. A <code>.cue</code> sheet is accepted anywhere a disc image is.</p>
+    <code>SCUS-94254</code>, or (as an experiment) the French, German, Italian or Spanish one; the patcher,
+    the randomizer and mods take the USA disc only (<a href="guides/getting-started.html#which-disc">which disc does what</a>).
+    A <code>.cue</code> sheet is accepted anywhere a disc image is.</p>
   </aside>
 </section>
 
@@ -70,7 +72,7 @@ cargo test --workspace --profile release-test</code></pre>
 
 <section class="doc-section" id="extract">
   <h2>2 · Extract assets from a disc image</h2>
-  <p>First check that the dump is the one the tools know. A good USA image prints an <code>[ok]</code> line; a PAL or Japanese disc prints <code>[unknown]</code> with its hash and still extracts, but the offsets, fingerprints and patches all target the USA build.</p>
+  <p>First check that the dump is the one the tools know. A good USA image prints an <code>[ok]</code> line, and so do the French, German, Italian and Spanish dumps the project measured, marked <code>(experimental)</code>; any other dump prints <code>[unknown]</code> with its hash and still extracts, but the offsets, fingerprints and patches all target the USA build.</p>
 <pre><code>./disc-extract verify "/path/to/Legend of Legaia (USA).bin"
 ./legaia-extract "/path/to/Legend of Legaia (USA).bin" --out extracted</code></pre>
   <p>The second command runs the whole pipeline in about five seconds and writes roughly 900&nbsp;MB:</p>

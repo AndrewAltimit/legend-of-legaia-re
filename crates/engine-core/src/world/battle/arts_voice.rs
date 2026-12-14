@@ -178,7 +178,13 @@ impl World {
                     .saturating_add(fc::ARTS_SHOUT_READ_TAIL_VSYNCS)
             } else {
                 // To the hblank: the window's last vsync is a partial one.
-                let h = fc::arts_shout_window_hblanks(wait, span);
+                // The grounded frame cost counts the clip's whole sectors
+                // (`fc::arts_shout_sector_window_hblanks`).
+                let h = if self.battle_grounded_in_force() {
+                    fc::arts_shout_sector_window_hblanks(wait, span)
+                } else {
+                    fc::arts_shout_window_hblanks(wait, span)
+                };
                 let vsyncs = h.div_ceil(fc::HBLANKS_PER_VSYNC);
                 self.audio.battle_xa_load_short = (vsyncs * fc::HBLANKS_PER_VSYNC - h) as u16;
                 vsyncs.min(u32::from(u16::MAX)) as u16

@@ -482,6 +482,7 @@ impl FieldActors {
         let (tmd, raw) = self.entry_tmd(host, banks, i)?;
         let (mut mesh, object_ids, shading) =
             legaia_tmd::mesh::tmd_to_vram_mesh_field_hybrid(&tmd, &raw);
+        legaia_tmd::mesh::tag_hybrid_fill_packets(&mut mesh, &shading);
         let flat = crate::packet_color::hybrid(&mesh, &shading);
         // Enhanced lighting's emissive tags - the same rule the native
         // window's actor build runs (inert unless the enhancement is on).

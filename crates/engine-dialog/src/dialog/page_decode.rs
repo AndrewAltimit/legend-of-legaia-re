@@ -84,8 +84,7 @@ impl OwnedDialogPanel {
     /// The glyphs of the line whose glyph run starts at `start`, each with the
     /// reveal units before it: one unit per glyph, per spliced substitution
     /// glyph and per `0xCE` escape, none for a `0xCF` pair (the draw's count,
-    /// `FUN_80036044`). The line ends at its terminator, or at a mid-line
-    /// `0x80..=0x9F` byte the pager's `(b & 0x7F) < 0x20` test also stops on.
+    /// `FUN_80036044`). The line ends at its terminator.
     fn decode_line(&self, start: usize) -> Vec<(PanelGlyph, u32)> {
         let clut = self.current_clut;
         let glyph = |byte: u8| PanelGlyph { byte, clut };
@@ -94,8 +93,16 @@ impl OwnedDialogPanel {
         let mut interp = Interpreter::new_at(&self.bytes, start);
         loop {
             match interp.next_event() {
-                Some(MesEvent::EndOfMessage(_)) | Some(MesEvent::Control(_)) | None => break,
-                Some(MesEvent::Glyph(g)) | Some(MesEvent::WideGlyph(_, g)) => {
+                Some(MesEvent::EndOfMessage(_)) | None => break,
+                // A `0x80..=0x9F` byte inside a line is a glyph like any
+                // other: the line renderer `FUN_80036888` addresses its cell
+                // straight from the byte, and the pager's
+                // `(b & 0x7F) < 0x20` test (`0x801D8AAC`) reads the byte
+                // *after* a line's terminator, never one inside it. The PAL
+                // builds write their accented letters there (`0x82` e-acute).
+                Some(MesEvent::Glyph(g))
+                | Some(MesEvent::WideGlyph(_, g))
+                | Some(MesEvent::Control(g)) => {
                     out.push((glyph(g), units));
                     units += 1;
                 }

@@ -325,9 +325,7 @@ impl Font {
                 x: pen,
                 byte: c,
             });
-            pen = pen
-                .saturating_add(self.advance_of(c))
-                .saturating_add(opts.glyph_pad);
+            pen = pen.saturating_add(self.advance_padded(c, opts.glyph_pad));
             i += 1;
         }
         line_widths.push(pen);

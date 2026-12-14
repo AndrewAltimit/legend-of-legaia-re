@@ -65,7 +65,12 @@ Part of [the full-game ladder](../full-game-ladder.md): the overworld and dungeo
   crossing that lands beside it, hence `conkram_past`'s `son` waypoint.
 - From `zora_castle`, `concnow`'s way into Conkram's past is the walk-on
   P2[17], which spawns P2[18] (`0x3F` to `conc2`) once the visions P2[13]
-  .. P2[16] have run; its other `conc2` bands lie behind walls. The gate
+  .. P2[16] have run. The `.PCH` also names P2[18] on (15, 41) and
+  (37, 104), and neither is a way in: both tiles stand outside the town,
+  every route onto them crosses the band to `map03` at (27..34, 15), and a
+  walk from inside stops against the town wall at (15, 42) and (35, 104).
+  The hop reads a door band that way before it walks
+  ([a door past an exit](pad-tier.md#a-door-past-an-exit)). The gate
   guards P1[12] / P1[13] stand at `(11520, 15232)`, inside the gate's wall
   line (collision rows 118..121, cols 88..91), which their talk paints
   open (`4C 70`, cols 89..90) once `0x3EF` is up, raising `0x5F8`. The

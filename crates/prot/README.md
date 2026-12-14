@@ -25,6 +25,18 @@ random blobs).
   keeps it for diagnostics; nothing parses against it. See
   [`docs/formats/prot.md`](../../docs/formats/prot.md) for the evidence.
 
+- `disc_version` - which retail build a disc is, from the executable its
+  `SYSTEM.CNF` boots (`DiscVersion`: USA, the five PAL builds, Japan), with
+  how far the tools and the engine get with it (`Support`) and a sentence a
+  host can show. Every tool that opens a disc asks this one enum.
+
+- `build_map` - relocation maps: a PAL build's executable and code overlays
+  presented in `SCUS_942.54` coordinates. `align` measures the runs from two
+  images, `BuildMap` is the committed result (`data/build-map/`, addresses
+  only), and its two views are what the engine's disc layer hands a reader
+  of a fixed USA address. See
+  [`docs/reference/pal-builds.md`](../../docs/reference/pal-builds.md#relocation-maps).
+
 - `tiling` - the property that pins the size: the entries partition
   `PROT.DAT` with no gaps and no overlaps, summing to the span from the
   first start LBA to the archive's last sector. `check` returns the

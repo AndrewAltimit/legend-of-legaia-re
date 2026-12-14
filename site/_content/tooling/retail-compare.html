@@ -335,6 +335,47 @@ LEGAIA_SAVES_LIBRARY=... LEGAIA_EXTRACTED_DIR=... \
     <li><strong>Frame step.</strong> The step retail was running at is rebuilt from the state and handed over.</li>
     <li><strong>Settle.</strong> The session ticks a fixed window with no input - or, for a mid-script, battle or menu state, runs to that state&rsquo;s phase.</li>
   </ol>
+  <figure class="diagram dg-has-alt">
+    <svg viewBox="0 0 720 250" xmlns="http://www.w3.org/2000/svg" role="img" aria-labelledby="rcs-title">
+      <title id="rcs-title">How a retail save state becomes an engine session. The state's save is put through five stages in order: resume through the card-load path, seat the player on retail's position, re-arm the camera from the state's camera block, hand over the frame step, then settle or run to the state's phase. Histories the seed cannot carry, such as the rand seed, script counters, palette cyclers and clip cursors, are copied in from the capture. Both halves run the same seed: the headless session scores the state channels, and the play-window image child renders the frame for the image channel.</title>
+      <defs><marker id="rcs-arrow" class="dg-arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0,0 L10,5 L0,10 z"/></marker></defs>
+      <rect class="dg-node-accent" x="10" y="54" width="100" height="56" rx="5"/>
+      <text class="dg-label" x="60" y="78">retail</text><text class="dg-sub" x="60" y="96">save state</text>
+      <path class="dg-edge" d="M110 82 H128" marker-end="url(#rcs-arrow)"/>
+      <rect class="dg-group" x="130" y="36" width="580" height="92" rx="6"/>
+      <text class="dg-edge-label" x="140" y="30">the seed, in order</text>
+      <rect class="dg-node" x="142" y="54" width="100" height="56" rx="5"/>
+      <text class="dg-label" x="192" y="78">1 resume</text><text class="dg-sub" x="192" y="96">card-load path</text>
+      <path class="dg-edge" d="M242 82 H253" marker-end="url(#rcs-arrow)"/>
+      <rect class="dg-node" x="255" y="54" width="100" height="56" rx="5"/>
+      <text class="dg-label" x="305" y="78">2 seat</text><text class="dg-sub" x="305" y="96">retail (X, Z)</text>
+      <path class="dg-edge" d="M355 82 H366" marker-end="url(#rcs-arrow)"/>
+      <rect class="dg-node" x="368" y="54" width="100" height="56" rx="5"/>
+      <text class="dg-label" x="418" y="78">3 camera</text><text class="dg-sub" x="418" y="96">arrival snap</text>
+      <path class="dg-edge" d="M468 82 H479" marker-end="url(#rcs-arrow)"/>
+      <rect class="dg-node" x="481" y="54" width="100" height="56" rx="5"/>
+      <text class="dg-label" x="531" y="78">4 frame step</text><text class="dg-sub" x="531" y="96">handed over</text>
+      <path class="dg-edge" d="M581 82 H592" marker-end="url(#rcs-arrow)"/>
+      <rect class="dg-node" x="594" y="54" width="100" height="56" rx="5"/>
+      <text class="dg-label" x="644" y="78">5 settle</text><text class="dg-sub" x="644" y="96">or to its phase</text>
+      <rect class="dg-node-warn" x="10" y="160" width="200" height="56" rx="5"/>
+      <text class="dg-label" x="110" y="184">histories copied</text><text class="dg-sub" x="110" y="202">rand seed, counters, cyclers</text>
+      <path class="dg-edge-dim" d="M210 188 H240 V130" marker-end="url(#rcs-arrow)"/>
+      <path class="dg-edge" d="M420 128 V150 H330 V158" marker-end="url(#rcs-arrow)"/>
+      <path class="dg-edge" d="M420 150 H590 V158" marker-end="url(#rcs-arrow)"/>
+      <rect class="dg-node-ok" x="250" y="160" width="160" height="56" rx="5"/>
+      <text class="dg-label" x="330" y="184">headless session</text><text class="dg-sub" x="330" y="202">the state channels</text>
+      <rect class="dg-node-ok" x="510" y="160" width="160" height="56" rx="5"/>
+      <text class="dg-label" x="590" y="184">image child</text><text class="dg-sub" x="590" y="202">the frame</text>
+      <text class="dg-edge-label" x="250" y="238">both halves run one retail-faithful seed</text>
+    </svg>
+    <figcaption>Seeding stands the engine where the capture stood before anything is scored. What the five stages cannot rebuild from the save, the harness copies from the capture and lists with its reason; the headless session and the <code>play-window</code> image child take the same seed, so the frame and the scored channels come from one realisation of the game.</figcaption>
+  </figure>
+  <ol class="dg-alt-narrow">
+    <li>A retail save state goes through five stages: resume through the card-load path, seat the player on retail's <code>(X, Z)</code>, re-arm the camera's arrival snap, hand over the frame step, then settle or run to the state's phase.</li>
+    <li>Histories the seed cannot carry (the <code>rand()</code> seed, script counters, palette cyclers, clip cursors) are copied from the capture.</li>
+    <li>The headless session scores the state channels and the <code>play-window</code> image child renders the frame, both from the same seed.</li>
+  </ol>
 
   <p>That page&rsquo;s seeding section has five parts:</p>
   <ul class="bullets">

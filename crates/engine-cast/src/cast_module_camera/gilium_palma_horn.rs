@@ -407,6 +407,24 @@ impl PalmaSky {
     }
 }
 
+/// PROT 0928 arm `0xE`'s scanline-wash alpha `ctx[+0x27A]` after one pass,
+/// off the arm's word as the pass's drain left it (`word`): the starfield
+/// rises as the word runs out, `0x80 - word / scalar` on a byte
+/// (`div` at `0x801F7EF0`, `li v0,-0x80` / `subu` / `sb v0,0x27a(s3)` at
+/// `0x801F7F20..0x801F7F28`), and a word at or under zero stores the full
+/// `0x80` on the arm's way out (`bgtz` at `0x801F7F34`, `sb` at
+/// `0x801F7F58`). Arm `0xD` leaves the word on `scalar * 120`
+/// (`0x801F7E78..0x801F7E90`), so the first pass draws `8 + step` and each
+/// pass adds its frame step.
+///
+/// PORT: FUN_801F69F4 (PROT 0928; arm 0xE's wash alpha, `0x801F7ECC..0x801F7F58`)
+pub fn palma_arm_e_wash_alpha(word: i32) -> u8 {
+    if word <= 0 {
+        return 0x80;
+    }
+    (-0x80 - word / super::SPEED_SCALAR) as u8
+}
+
 /// PROT 0928's planet: the record arm 2 seats at `(0, 0, 0x2000)`
 /// (`0x801F6E34..0x801F6E5C`), its handle kept in `0x801FA0E0` for the
 /// epilogue's roll until arm 10 or `0x11` drops it.

@@ -1093,10 +1093,11 @@
         else if (d.fxFarCorner) order = 1;
         d.meanDepth = 1 + order;
       }
-      /* The overworld draws each ordering-table entry in link order
-       * (camera_frame::prim_link_entries): the lead first, then the
-       * landmarks, then the decorations in the sweep's order
-       * (field_placement_link_ranks, camera_frame::overworld_link_rank, the
+      /* The field and the overworld draw each ordering-table entry in link
+       * order (camera_frame::prim_link_entries): the lead first, then the
+       * actor lists (placed objects, landmarks, NPCs), then the decoration
+       * cells in the sweep's order (field_placement_link_ranks,
+       * field_terrain_link_ranks, camera_frame::overworld_link_rank, the
        * native window's link_rank_marks), anything else with the effect
        * nodes. Guarded against a cached WASM. */
       if (typeof rt.field_placement_link_ranks !== 'function'
@@ -1107,12 +1108,27 @@
        * build hands the frame a new staticDraws list. */
       let rc = this._linkRanks;
       if (!rc || rc.draws !== this.staticDraws) {
-        rc = this._linkRanks = { draws: this.staticDraws, ranks: rt.field_placement_link_ranks() };
+        rc = this._linkRanks = {
+          draws: this.staticDraws,
+          ranks: rt.field_placement_link_ranks(),
+          terrain: (typeof rt.field_terrain_link_ranks === 'function')
+            ? rt.field_terrain_link_ranks() : null,
+        };
+      }
+      /* The lead's place in an entry on the frame last drawn, for its
+       * drop-shadow cells (the native window's link_first_rank_place). */
+      if (typeof rt.play_set_link_lead_place === 'function') {
+        rt.play_set_link_lead_place(this.renderer.linkLeadPlace || 0);
       }
       const ranks = rc.ranks;
+      const terrainRanks = rc.terrain;
       const EFFECT_RANK = 1 << 16;
+      const ACTOR_RANK = 2 << 16;
       for (const d of draws) {
         if (d.placeIdx !== undefined) d.linkClass = ranks[d.placeIdx] | 0;
+        else if (d.terrainIdx !== undefined && terrainRanks) {
+          d.linkClass = terrainRanks[d.terrainIdx] | 0;
+        } else if (d.npcSlot !== undefined) d.linkClass = ACTOR_RANK;
         else if (d.effectPlayer) d.linkClass = 0;
         else d.linkClass = EFFECT_RANK;
       }

@@ -125,6 +125,33 @@ base `FUN_8001ADA4` stores at `0x1F8002F4` is the identity (`FUN_8003D178`,
 it steps through a doorway - `rugi` and `noaru` seat theirs a few units in
 front of the two NPCs their beat raises.
 
+### The table renderers take the cue level as it stands
+
+The dispatcher raises the low bit of the cue level it is handed whenever the
+colour word's top byte is non-zero (`ori a2,a2,1` at `0x800433CC`), so a node at
+level `0` is cued at `IR0 = 1`, and toward a darker far colour the op's floor
+takes a whole unit off every baked channel
+([shading](../shading.md)). Neither table renderer does that. `FUN_8002735C`
+stores its level argument and loads `IR0` from the store (`sw a2,0x160(sp)` at
+`0x80027390`, `lwc2` at `0x80027564` and `0x80027934`), and `FUN_80029888`, the
+leaf for a node with a deformation weight `+0x7A`, does the same (`0x800298CC`,
+`0x80029B90`). The model draw passes both the node's `+0x78` (`lhu a2,0x78(s0)`
+at `0x8001B590` and `0x8001B540`).
+
+So a raised `+0x42` node, or one with `+0x7A` set, at level `0` draws its baked
+colours uncued whatever its mode byte. Kemaro's cave floor (PROT 0918's record
+`0x801F8C40`, `+0x42 = 1`, word `0x68000000`, level `0`) is the worked case: a
+retail ordering table holds its rows at `0x30`, `0x44`, `0x58`, `0x6C` and
+`0x80`, where the raise drew each a unit low and dither spread that over an
+eighth of the floor's pixels. A battle body is the same: `FUN_80048A08` hands
+the tint pass's word and weight to whichever leaf the node's `+0x42` / `+0x7A`
+select (`lw a1,0x9d8(gp)` / `lw a2,0x9dc(gp)` at `0x80048FD0..0x80048FD8`), so a
+floor-clipped creature or a shattering body cues at the weight as it stands
+(`BattleActorDrawPlan::cue_ir0_gte`). The port's `ColourWord::of` leaves the level
+unraised for both kinds of node: the `0x90` film reads `exact` `.9993` with
+`220` frames identical, and Freed's four crystals (`0x8A`, arms 3 and 4) `.999`.
+Grade `disassembly` + `capture`.
+
 ### The clip reads the posed vertex
 
 `FUN_8002735C` copies each prim's

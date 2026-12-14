@@ -382,9 +382,21 @@ impl World {
             self.tick_mystic_shield();
         }
         let mut fresh = vec![false; self.actors.len()];
+        if only.is_none() {
+            self.battle.anim_slice_skipped.clear();
+            self.battle
+                .anim_slice_skipped
+                .resize(self.actors.len(), false);
+        }
         for i in 0..self.actors.len() {
             if only.is_some_and(|o| o != i) {
                 continue;
+            }
+            // This slice's tail copies the seat's heading into its node.
+            if only.is_none()
+                && let Some(h) = self.battle.node_yaw_hold.get_mut(i)
+            {
+                *h = None;
             }
             fresh[i] = self.actors[i].battle_clip_commits
                 != self.battle.anim_slice_commits.get(i).copied().unwrap_or(0);
@@ -420,6 +432,11 @@ impl World {
             // first frames until a module shows it (Terra's arms 3..6).
             // PORT: FUN_80047430 (`0x800474D4..0x800474E0`, the zero-colour skip)
             if self.battle_node_tick_skipped(i) {
+                // The pass's root motion is skipped with it
+                // (`BattleState::anim_slice_skipped`).
+                if let Some(s) = self.battle.anim_slice_skipped.get_mut(i) {
+                    *s = true;
+                }
                 continue;
             }
             // A module's bump the skip held (`CastFxState::module_bump_deferred`)
@@ -457,6 +474,9 @@ impl World {
             let fresh_from_hit = commit_after && fresh.get(i).copied().unwrap_or(false);
             let slowed_idle = self.battle_seat_slowed_idle(i);
             let creature_seat = self.casting.summon_actor_slot == Some(i as u8);
+            // The HP word the natural end's step tests (`lhu v0,0x14c(s2)`
+            // at `0x80047A8C`): the creature's is its record's.
+            let hp_word = self.battle_hp_word(i);
             let commits_at_advance = self.actors[i].battle_clip_commits;
             // A byte staged under `+0x1DC` bit 0 is cut in before the
             // natural-end test (`0x800478F4` branches to the commit at
@@ -566,7 +586,7 @@ impl World {
                     if legaia_engine_battle_vm::battle_action::motion::natural_end_steps(
                         step,
                         actor.battle.flag_bits.0,
-                        actor.battle.hp,
+                        hp_word,
                         seru_staged,
                     ) {
                         let (sin, cos) =
@@ -909,6 +929,12 @@ impl World {
         let pose = (self.battle.camera.is_some() || self.battle.stage_camera.is_some())
             .then(|| self.battle_cam_pose());
         for i in 0..self.actors.len() {
+            // A creature stood ahead of its seat arm's poll is no node yet:
+            // no draw stores a word for it, and the installer's fresh node
+            // takes its first advance whatever the arm hides.
+            if self.summon_seat_behind_poll(i) {
+                continue;
+            }
             let drawn_deep = self
                 .battle_actor_draw_plan(
                     i,
@@ -1118,7 +1144,19 @@ impl World {
     /// One seat's hit walk inside its slice; a commit it made on another seat
     /// is that seat's foreign commit, not its own slice's.
     fn walk_battle_node_hits(&mut self, i: usize, foreign: &mut [u32]) {
-        if let Some(before) = self.tick_battle_hit_events_seat(i) {
+        // The seats ahead of the walker have made their tail copy this pass.
+        // Into a kept buffer: this runs for every seat of every pass.
+        let mut headings = std::mem::take(&mut self.battle_heading_scratch);
+        headings.clear();
+        headings.extend(
+            self.actors[..i.min(self.actors.len())]
+                .iter()
+                .map(|a| a.battle.facing_angle),
+        );
+        let walked = self.tick_battle_hit_events_seat(i);
+        self.hold_turned_node_yaws(&headings);
+        self.battle_heading_scratch = headings;
+        if let Some(before) = walked {
             for (k, b) in before.into_iter().enumerate() {
                 if k != i
                     && let (Some(a), Some(f)) = (self.actors.get(k), foreign.get_mut(k))
@@ -1127,6 +1165,39 @@ impl World {
                 }
             }
         }
+    }
+
+    /// Keep the node's heading for every seat ahead of a hit walker that the
+    /// walk turned: `headings` are those seats' headings before it
+    /// ([`BattleState::node_yaw_hold`]).
+    // PORT: FUN_80047430 (`0x80048084..0x800480A0`, the tail's trio copy a later seat's turn misses)
+    pub(in crate::world) fn hold_turned_node_yaws(&mut self, headings: &[u16]) {
+        if !self.toggles.battle_sm_frame_cadence {
+            return;
+        }
+        for (k, &old) in headings.iter().enumerate() {
+            if self.actors[k].battle.facing_angle == old {
+                continue;
+            }
+            if self.battle.node_yaw_hold.len() != self.actors.len() {
+                self.battle.node_yaw_hold = vec![None; self.actors.len()];
+            }
+            self.battle.node_yaw_hold[k].get_or_insert(old);
+        }
+    }
+
+    /// The heading seat `slot`'s body draws under: its node's copy
+    /// ([`BattleState::node_yaw_hold`]), else the seat's own.
+    pub fn battle_node_yaw(&self, slot: usize) -> Option<u16> {
+        let a = self.actors.get(slot)?;
+        Some(
+            self.battle
+                .node_yaw_hold
+                .get(slot)
+                .copied()
+                .flatten()
+                .unwrap_or(a.battle.facing_angle),
+        )
     }
 
     /// The cast tick's effect-child drive (`FUN_801E09F8`, after its census):
@@ -1786,7 +1857,18 @@ impl World {
                         self.toggles.battle_cd_timing,
                     ),
                 };
+                // The commit's own work beside the decode, which the console
+                // clock reads off the same frames
+                // (`frame_clock::ART_COMMIT_OWN_HBLANKS`). PCSX-Redux's
+                // decode rate was fitted on whole commit passes and holds it.
+                let own = match self.toggles.battle_cd_timing {
+                    legaia_engine_battle_loop::frame_clock::CdTiming::PcsxRedux => 0,
+                    _ => legaia_engine_battle_loop::frame_clock::ART_COMMIT_OWN_HBLANKS,
+                };
                 self.battle.me_decode_work = self.battle.me_decode_work.saturating_add(w);
+                // Beside the decode, not in it: a shout's `CdlSetloc` is timed
+                // off the decode alone (`World::time_mednafen_shout`).
+                self.battle.sequencer_work = self.battle.sequencer_work.saturating_add(own);
             }
             // The derived pricing's own term, at the reader's measured
             // cycles a part-frame.
@@ -2369,11 +2451,41 @@ impl World {
     ///
     /// PORT: FUN_80047430 (`0x80047484..0x800474E0`, the zero-colour skip)
     pub(in crate::world) fn battle_node_tick_skipped(&self, i: usize) -> bool {
+        // A creature stood ahead of its seat arm's poll is no node yet.
+        if self.summon_seat_behind_poll(i) {
+            return true;
+        }
         (self.actors[i].battle_monster_id.is_some()
             || self.casting.summon_actor_slot == Some(i as u8))
             && self.actors[i]
                 .battle_node_colour_zero
                 .unwrap_or_else(|| self.battle_node_colour_is_zero(i))
+    }
+
+    /// Whether actor `i` is a summon creature the host stood on entry of a
+    /// seat arm that polls ahead of the installer
+    /// ([`legaia_engine_battle_loop::module_seat_arm::seat_behind_poll`]):
+    /// retail has no node on the seat until the poll lets the arm through,
+    /// so the body neither ticks nor draws.
+    pub(in crate::world) fn summon_seat_behind_poll(&self, i: usize) -> bool {
+        if self.casting.summon_actor_slot != Some(i as u8) {
+            return false;
+        }
+        let entry = self
+            .casting
+            .summon_stager
+            .as_ref()
+            .and_then(|st| self.cast_module_for(st.spell_id));
+        entry
+            .and_then(legaia_engine_cast::cast_module_camera::module_profile)
+            .and_then(|p| p.seat_arm)
+            .is_some_and(|arm| {
+                legaia_engine_battle_loop::module_seat_arm::seat_behind_poll(
+                    entry,
+                    arm,
+                    self.casting.module_phase,
+                )
+            })
     }
 
     /// Whether a loop window's rewind re-zeroes seat `i`'s hit index and

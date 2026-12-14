@@ -162,9 +162,33 @@ impl World {
                             ),
                             1,
                         );
+                        // The spawner links a fade onto actor list 0
+                        // (`0x80024E9C`) and the calling part ticks on
+                        // list 1 (`0x80021B70`), which the frame walks
+                        // second (`0x800165A0..0x8001661C`): the fade first
+                        // steps, and first draws, on the pass after the
+                        // call. This tick takes the call a pass after the
+                        // part made it, so that pass is this one and the
+                        // fade is seated a frame step down its ramp (a
+                        // retail ordering table holds `0x7C`, then `0x78`).
+                        let step = self.battle_frame_step().max(1);
+                        fade.iter_mut().for_each(|f| {
+                            f.step_vsyncs(step);
+                        });
                         self.presentation.module_fades.extend(fade);
                     }
+                    // The bowl is seated on its caller's frame
+                    // (`World::run_summon_part_stager_calls`); a call that
+                    // reaches this tick with no bowl up seats it here.
+                    let bowl_up = self.casting.active_summon.as_ref().is_some_and(|sc| {
+                        sc.parts
+                            .iter()
+                            .any(|p| !p.finished && p.tag == Some(ticks::GILIUM_BOWL_RECORD))
+                    });
                     for s in &ticks::gilium_stager_spawns(call_arm, caller) {
+                        if s.record == ticks::GILIUM_BOWL_RECORD && bowl_up {
+                            continue;
+                        }
                         self.casting.seat_stager_spawn(entry, s);
                         // Arm 0 parks the bowl's handle where the module's
                         // halt loops find it, beside the tick body's own
@@ -2700,10 +2724,12 @@ impl World {
             if arm.flushes_pool {
                 // PROT 0964's strike seats its two glows outside the pool
                 // (`ELEMENT_STRIKE_FLUSH_SPARES`), which its flushes leave.
-                let spare: &[u32] = if entry == 964 {
-                    &legaia_engine_cast::cast_module_camera::ELEMENT_STRIKE_FLUSH_SPARES
-                } else {
-                    &[]
+                // PROT 0963's arm 0 seats its two the same way
+                // (`GENOCIDAL_CANNON_FLUSH_SPARES`).
+                let spare: &[u32] = match entry {
+                    964 => &legaia_engine_cast::cast_module_camera::ELEMENT_STRIKE_FLUSH_SPARES,
+                    963 => &legaia_engine_cast::cast_module_camera::GENOCIDAL_CANNON_FLUSH_SPARES,
+                    _ => &[],
                 };
                 self.casting.flush_module_part_pool_sparing(spare);
             }
@@ -3343,6 +3369,21 @@ impl World {
         );
         if entry == 931 {
             self.pulse_jedo_wash(phase_in, ctx.phase);
+        }
+        // PROT 0928's arm 0xE raises its starfield off the arm's word, once a
+        // pass, a store the decoder's sites cannot carry (the byte is a
+        // quotient). The word the whole pass reaches is the one retail's
+        // single `subu` leaves.
+        if entry == 928 && phase_in == 0xE {
+            use legaia_engine_cast::cast_module_camera::SPEED_SCALAR;
+            let cd = self.casting.module_cam.countdown;
+            let word = if ctx.phase != phase_in {
+                0
+            } else {
+                cd.0 - SPEED_SCALAR * i32::from(cd.1)
+            };
+            self.casting.module_pres.wash.alpha =
+                legaia_engine_cast::cast_module_camera::palma_arm_e_wash_alpha(word);
         }
         if STAGE_DROPPING_MODULES.contains(&entry)
             && stage_before < 2

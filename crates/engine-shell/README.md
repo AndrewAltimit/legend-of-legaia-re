@@ -29,6 +29,10 @@ holds the glue around it:
   (pad-transition capture + deterministic playback).
 - [`scenarios`](src/scenarios.rs) - the engine integration-scenario manifest
   runner (boot a scenario headlessly, assert the SHA-256 of its `SaveFile`).
+- [`startup_guard`](src/startup_guard.rs) - a second start for a process that
+  dies while `winit` creates its X11 event loop (the libXi first-use race):
+  `SIGSEGV` inside `EventLoop::new` re-executes the program, pid and streams
+  kept
 - [`xa_clip`](src/xa_clip.rs) - XA voice-clip dispatch arithmetic behind the
   `xa-cue` census.
 - [`app`](src/app.rs) - the `legaia-engine` program itself: the clap

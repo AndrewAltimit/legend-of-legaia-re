@@ -1571,8 +1571,15 @@ impl RetailBattle {
             let confirmed = older.is_none() && steps != [frame_step(ram); 2];
             // The walker tasks' chain walks the whole display lag, across
             // whatever tables its passes ran (`walker_tasks`).
+            // A wipe's results table is armed behind the last action pass's
+            // own case 6, whose tasks the pool still holds, so its chain runs
+            // the whole lag across the arming pass where the table's own walk
+            // back stops on it (`battle_jou_party_wipe_results_retail`).
+            let wipe = game_anchors::u8_at(ram, ctx + 0x13) >= 3;
             let lag_steps: Vec<u8> = (0..usize::from(
-                results_passes_back(ram, ctx, DISPLAY_LAG_PASSES).unwrap_or(DISPLAY_LAG_PASSES),
+                results_passes_back(ram, ctx, DISPLAY_LAG_PASSES)
+                    .filter(|&n| !(wipe && n > 0))
+                    .unwrap_or(DISPLAY_LAG_PASSES),
             ))
                 .map(|n| steps.get(n).copied().unwrap_or(frame_step(ram)))
                 .collect();
@@ -1949,6 +1956,7 @@ impl RetailBattle {
             display_lag: retake_lag_vsyncs(ram, ctx),
             display_phase_lag: displayed_lag_vsyncs(ram),
             arrival_cue: arrival_columns(ram),
+            arrival_pos: arrival_column_position(ram),
             dohati_gauge: dohati_gauge(ram),
             display_pass_lag: display_pass_steps(ram).iter().map(|&s| u16::from(s)).sum(),
             display_pass_backdrop_wind: display_pass_steps(ram)
@@ -2584,6 +2592,25 @@ pub(super) fn arrival_columns(ram: &[u8]) -> Option<Option<u16>> {
         let rate = i32::from(game_anchors::u16_at(ram, n + 0x90)) >> 3;
         (level - rate * lag).clamp(0, 0x1000) as u16
     }))
+}
+
+/// Where the arrival's column node stands (`+0x14..+0x18`), for a capture
+/// that still holds it ([`arrival_columns`]): the boss seat's position as the
+/// drop seated it, which the boss may since have left.
+pub(crate) fn arrival_column_position(ram: &[u8]) -> Option<[i16; 3]> {
+    if game_anchors::u8_at(ram, FORMATION_CELL) != ARRIVAL_FORMATION_HEAD
+        || game_anchors::u8_at(ram, STAGE_ID) != 0
+    {
+        return None;
+    }
+    crate::retail_compare_script::actor_nodes(ram)
+        .into_iter()
+        .find(|&n| {
+            game_anchors::u32_at(ram, n + 0x0C) == PART_TICK
+                && game_anchors::u32_at(ram, n + 0x10) & 0x8 == 0
+                && game_anchors::u32_at(ram, n + 0x48) == ARRIVAL_COLUMN_RECORD
+        })
+        .map(|n| std::array::from_fn(|k| game_anchors::i16_at(ram, n + 0x14 + 2 * k as u32)))
 }
 
 /// PROT 0957's dealt card table (`lui 0x8020` / `-0x5D78`, `0x801F7BBC`): four

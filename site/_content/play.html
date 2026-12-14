@@ -1101,7 +1101,7 @@ div.play-vis-head { cursor: default; }
                 <option value="original">Original</option>
               </select> <span class="play-vis-name">UI layout</span>
                 <span class="play-vis-tag is-enh">Enhancement</span></label>
-              <p class="play-vis-desc">Where the HUD, dialogue boxes, menus and shops sit in widescreen: Wide moves them to the screen&rsquo;s edges, Wide Large also draws them an eighth larger, Original keeps the 4:3 layout. On a 4:3 picture every choice is the original.</p>
+              <p class="play-vis-desc">Where the HUD, dialogue boxes, menus and shops sit in widescreen: Wide moves them to the screen&rsquo;s edges, Wide Large also draws them an eighth larger, Original keeps the 4:3 layout. On a 4:3 picture every choice is the original. On a touch screen, Auto is Wide Large with the original layout while the on-screen controls are up.</p>
               <div class="play-ui-layout-picker" id="play-ui-layout-picker" role="radiogroup" aria-label="UI layout presets"></div>
               <details class="play-vis-more"><summary>More about this setting</summary><p>UI layout (OptionsState::ui_layout, the native window's row of the same name, persisted with the other options): each preset is a set of placement rules - an anchor, a pull toward the frame's edge and a scale per screen element - over the battle HUD, the field party readout, the dialogue windows, the post-battle report, the pause menu and the shops. The battle roster panels spread to the corners, the breadcrumb and plaques take the top corners, and Wide Large draws an eighth larger (by whole pixels where that is close, so text stays crisp) and keeps every window a safe margin in from the edges. Dialogue boxes snap to the top or bottom edge; the pause menu's and the shops' columns part toward the edges, and under Wide Large draw an eighth larger where the screen is tall enough. No enhancements pins Original. The pictures are drawn from the presets' own rules.</p></details>
             </li>
@@ -3686,6 +3686,9 @@ div.play-vis-head { cursor: default; }
     course: embedQuery.has('course') ? parseInt(embedQuery.get('course'), 10) : null,
     level: embedQuery.has('level') ? parseInt(embedQuery.get('level'), 10) : null,
     lead: embedQuery.has('lead') ? parseInt(embedQuery.get('lead'), 10) : null,
+    /* The dance's floor (`play_mg_dance_floor`: 0 qualifier, 1 finals, 2
+     * how-to, 3 free play); without it the door warp's own floor. */
+    floor: embedQuery.has('floor') ? parseInt(embedQuery.get('floor'), 10) : null,
   } : null;
   /* `?cast=<spell id>[&target=<seat>][&scene=<label>][&embed=1]`: open a
    * battle straight off the disc load and cast that spell in it. `?art=<arrows>
@@ -3806,7 +3809,14 @@ div.play-vis-head { cursor: default; }
       if (req.course != null && typeof rt.play_mg_choose_muscle_course === 'function') {
         rt.play_mg_choose_muscle_course(req.course);
       }
-      rt.play_mg_debug_warp(req.sub);
+      if (req.sub === 6 && req.floor != null && !isNaN(req.floor)
+          && typeof rt.play_mg_dance_floor === 'function') {
+        /* Straight off the hall's overlay, as the how-to entry; a floor it
+         * refuses falls back to the door warp's own. */
+        if (!rt.play_mg_dance_floor(req.floor)) rt.play_mg_debug_warp(req.sub);
+      } else {
+        rt.play_mg_debug_warp(req.sub);
+      }
     } catch (e) { console.warn('minigame launch', e); }
     canvas.focus();
   }
@@ -4473,6 +4483,8 @@ div.play-vis-head { cursor: default; }
       const apply = () => {
         const on = vis.shown(rules);
         if (on !== touchPad.shown()) touchPad.setShown(on);
+        /* The UI layout's Auto reads it (set_touch_controls_shown). */
+        if (typeof window.__playSyncTouchLayout === 'function') window.__playSyncTouchLayout();
         touchBtn.setAttribute('aria-pressed', on ? 'true' : 'false');
         touchBtn.classList.toggle('btn-accent', on);
         if (showSel) showSel.value = rules.show;
@@ -4733,6 +4745,40 @@ div.play-vis-head { cursor: default; }
       b.setAttribute('aria-checked', b.dataset.layout === uiLayoutEl.value ? 'true' : 'false');
     }
   }
+  /* The row's Auto (the window's touch-aware choice,
+   * OptionsState::ui_layout_auto): the default preset, and the original 4:3
+   * layout while the on-screen controls are up, clear of the thumbs. The
+   * window offers it on a touch build; the page offers it where the only
+   * pointer is a finger, or once it has been picked. A touch device's first
+   * visit starts on it, as the touch build's first start does. */
+  const UI_LAYOUT_AUTO_KEY = 'legaia.ui-layout-auto-offered';
+  function offerUiLayoutAuto() {
+    if (uiLayoutEl.querySelector('option[value="auto"]')) return;
+    const o = document.createElement('option');
+    o.value = 'auto';
+    o.textContent = 'Auto';
+    o.title = 'Wide Large, and the original layout while the on-screen controls are up';
+    uiLayoutEl.prepend(o);
+  }
+  function syncUiLayoutAuto(rt) {
+    if (!rt || typeof rt.set_touch_controls_shown !== 'function') return;
+    const touch = !!(window.LegaiaTouchPad && LegaiaTouchPad.wantedByDefault());
+    const pad = window.__playTouchPad;
+    try {
+      rt.set_touch_controls_shown(!!(pad && pad.shown()));
+      if (touch && rt.ui_layout() === 'wide-large') {
+        let offered = true;
+        try {
+          offered = localStorage.getItem(UI_LAYOUT_AUTO_KEY) === '1';
+          localStorage.setItem(UI_LAYOUT_AUTO_KEY, '1');
+        } catch (_) {}
+        if (!offered) rt.set_ui_layout('auto');
+      }
+      if (touch || rt.ui_layout() === 'auto') offerUiLayoutAuto();
+      uiLayoutEl.value = rt.ui_layout();
+    } catch (e) {}
+  }
+  window.__playSyncTouchLayout = () => syncUiLayoutAuto(window.__playRuntime);
   function applyUiLayout() {
     const rt = window.__playRuntime;
     if (rt && typeof rt.set_ui_layout === 'function') {
@@ -4928,6 +4974,7 @@ div.play-vis-head { cursor: default; }
           viewAspectEl.value = rt.view_aspect();
           renderScaleEl.value = rt.render_scale();
           pillarboxEl.checked = !!rt.pillarbox_cutscenes();
+          syncUiLayoutAuto(rt);
           if (typeof rt.ui_layout === 'function') uiLayoutEl.value = rt.ui_layout();
           if (typeof rt.display_filter === 'function') displayFilterEl.value = rt.display_filter();
           if (view && view.setDisplayFilter) view.setDisplayFilter(displayFilterEl.value);

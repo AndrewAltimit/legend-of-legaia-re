@@ -66,15 +66,25 @@ fn face_cast_target<H: BattleActionHost + ?Sized>(host: &mut H, ctx: &BattleActi
             };
             let live = host.actor(engine_slot).is_some_and(|a| {
                 // Party arm: the roster byte, i.e. seat occupancy. Monster arm:
-                // retail's `+0x4` prim word, read through its `+0x21C` twin -
-                // and, for a seat no monster was ever stood on (whose prim
-                // word retail leaves zero), through the max HP the seating
-                // never wrote. Counted, an empty seat pulls the centroid a
-                // quarter of the way to the origin: Noa's group cast on three
-                // monsters faced `3828` where retail's faces `3859`
-                // (`gizam_summon_mid_cast`, `terra_summon_mid_cast`).
+                // retail's `+0x4` colour word (`0x801DCF54`). The port's
+                // resting word is `0` under flag `0` where retail's is the
+                // neutral `0x20080200`, so a zero word reads as retail's zero
+                // only under a raised `+0x21C`: the summon fade's hide, and a
+                // dead monster the defeat fade has walked to black. For a
+                // seat no monster was ever stood on (whose word retail leaves
+                // zero) the max HP the seating never wrote stands in.
+                // Counted, an empty seat pulls the centroid a quarter of the
+                // way to the origin: Noa's group cast on three monsters faced
+                // `3828` where retail's faces `3859` (`gizam_summon_mid_cast`,
+                // `terra_summon_mid_cast`). Counted, a faded corpse turns the
+                // caster to it: her Spikefish Flute over two living monsters
+                // and one dead faced `3298` where retail's faces `3237`
+                // (`item_spikefish_flute`, `pairs.csv`), and the summon's
+                // opening glide stood `61` units of yaw off through `0x33`.
                 RetailSlot::new(retail_slot).is_party()
-                    || (a.max_hp != 0 && a.render_flag != RENDER_FLAG_HIDDEN)
+                    || (a.max_hp != 0
+                        && a.render_flag != RENDER_FLAG_HIDDEN
+                        && (a.render_color != 0 || a.render_flag == 0))
             });
             *out = GroupSlot { live, x, z };
         }

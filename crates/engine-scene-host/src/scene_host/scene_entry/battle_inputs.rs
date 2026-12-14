@@ -164,6 +164,28 @@ impl SceneHost {
                 nep::FIELD_OVERLAY_BASE_VA,
             ));
         }
+        // The letter grid and its labels, found by content in the overlay
+        // as the disc holds it; and, on a mapped PAL build, the menu face's
+        // advance table from the executable view's own copy.
+        if let Ok(own) = self
+            .index
+            .entry_bytes_own(nep::FIELD_OVERLAY_PROT_INDEX as u32)
+        {
+            self.world.tables.name_entry_grid =
+                legaia_ui_formats::name_entry_grid::NameEntryGrid::from_field_overlay(&own);
+        }
+        let map = self
+            .index
+            .disc_version()
+            .and_then(legaia_prot::build_map::BuildMap::for_version);
+        if let (Some(map), Some(scus)) = (map, self.world.tables.scus.as_deref()) {
+            self.world.tables.menu_glyph_widths = map
+                // The NA advance table (`legaia_font::WIDTH_TABLE_VA`).
+                .own_copy_va(0x8007_3F1C)
+                .and_then(|va| va.checked_sub(legaia_prot::build_map::EXE_LOAD_VA))
+                .map(|off| off as usize + legaia_prot::build_map::EXE_HEADER)
+                .and_then(|at| scus.get(at..at + 256)?.try_into().ok());
+        }
     }
 
     /// Install the battle-action move-power table onto the world from PROT

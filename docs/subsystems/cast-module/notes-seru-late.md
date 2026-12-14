@@ -220,6 +220,20 @@ engine matched word for word on the rand track); on the display trio arm 7 of th
 film reads `.962` against `.822` on `--retail-steps --rand-track`. PROT 0906's arms 4 and 5
 read the same point. Grade `disassembly` + `capture`.
 
+The trio is the one the pass before drew with. Only the draw's pose decode `FUN_8004998C`
+(from `FUN_80048A08`) stores `+0x3C..+0x40`, and the stager call runs in the calling part's
+tick, ahead of that pass's draw. A RAM image inside arm 7
+(`captures/film-retail/_w81-s5d/s86_arm7_ram`, retail vsync `1101`) holds the two live ray
+groups at `(278, -334, -2540)` and `(278, -338, -2546)`: the creature's centroid on clip
+cursors `544` and `624`, where the groups were seated on `560` and `640`. Every other word of
+the rays is the port's on the same cursor (radii, spin, phase), so the `rand()` draws are
+retail's. The port read the pose its own pass had just advanced to, a pass ahead and one to
+two units off, which moved every ray corner a pixel on about four corners in ten. Seated on
+the snapshot taken at the head of the pass (`World::stager_creature_body`,
+`BattleState::readout_pairs`), arm 7 of the `0x86` film reads `.994` on retail's steps and
+words (`.933` a pass ahead), and PROT 0906's arms 9 to 12 stand on the same point (`s84`
+`.9901`). Grade `disassembly` + `capture`.
+
 The run over the victim slows as it goes. Arm 9's pass and every pass of arm 10 take
 `(step * scalar) / 4` off the root speed of the creature record's third part entry, clip `2`
 (`lw a1,0x54(v0)` off the record pointer `0x801C9358`, `sh v0,0xc(a1)` at `0x801F7870` and

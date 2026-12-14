@@ -88,6 +88,38 @@ pub(crate) fn seed_status(world: &mut legaia_engine_core::world::World, slot: u8
     }
 }
 
+/// Stand each seeded seat's ailments back on the capture's status word, with
+/// no cure announced: the replay reached its gate through a fight of its own,
+/// and a hit that landed on the way strips what the capture still holds (the
+/// Numb a missed Kiss of Death left on `battle_map02_lip_kid_strike`'s third
+/// member, whose idle retail holds frozen through the strike, went to a
+/// lead-in swing) or leaves an ailment the capture never had. A film's gate
+/// calls it once.
+pub fn reseat_bar_status(world: &mut legaia_engine_core::world::World, seeds: &[BarSeed]) {
+    use legaia_engine_battle_vm::status_effects::{StatusKind, display_flags as f};
+    for s in seeds {
+        if s.slot >= EMPTY_SEAT_SLOT_BASE || usize::from(s.slot) >= world.actors.len() {
+            continue;
+        }
+        for (bit, kind) in [
+            (f::VENOM, StatusKind::Venom),
+            (f::TOXIC, StatusKind::Toxic),
+            (f::STONE, StatusKind::Stone),
+            (f::NUMB, StatusKind::Numb),
+            (f::SLEEP, StatusKind::Sleep),
+            (f::CURSE, StatusKind::Curse),
+        ] {
+            let has = world.raw_status_word(s.slot) & bit != 0;
+            if s.status & bit != 0 && !has {
+                world.battle.status_effects.apply(s.slot, kind);
+            } else if s.status & bit == 0 && has {
+                world.battle.status_effects.strip(s.slot, kind);
+                world.actors[usize::from(s.slot)].battle.field_flags &= !bit;
+            }
+        }
+    }
+}
+
 /// Seed the capture's HP / MP onto the engine actors (the engine enters a
 /// fight on full bars). Run on the first battle tick by the headless seed and
 /// by the `play-window` image child alike: the monster AI's picks and every

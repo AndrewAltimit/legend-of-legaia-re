@@ -85,4 +85,10 @@ pub struct FieldScriptActorState {
     /// before it retired (`FUN_801D5D60` calls the ease ahead of its retire
     /// test), so the camera follows the landed player once more.
     pub follow_landed: bool,
+    /// The world tick ([`legaia_engine_vm::frame_clock::FrameClock::sim_ticks`])
+    /// whose arc walk has run. The helpers sit on list `0`, ahead of the
+    /// placements' list, so a placement's walk kernel reads an arced bind
+    /// after that frame's arc step; a leg the port steps ahead of the arc
+    /// walk reads the step ahead while this is behind the clock.
+    pub arcs_walked_tick: Option<u32>,
 }

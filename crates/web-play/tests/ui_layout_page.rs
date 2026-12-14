@@ -129,6 +129,48 @@ fn presets_place_the_battle_hud_on_the_wide_canvas() {
     assert_eq!(sprites(&mut rt, WIDE), original);
     rt.set_ui_layout("wide");
     assert_eq!(sprites(&mut rt, WIDE), wide);
+
+    // Auto, the window's touch-aware row: the default preset with the
+    // on-screen controls away, Original with them up, read once per screen.
+    rt.set_touch_controls_shown(false);
+    rt.set_ui_layout("auto");
+    assert_eq!(rt.ui_layout(), "auto");
+    assert_eq!(sprites(&mut rt, WIDE), large);
+    rt.set_touch_controls_shown(true);
+    assert_eq!(
+        sprites(&mut rt, WIDE).len(),
+        large.len(),
+        "the same screen keeps the layout it took"
+    );
+    assert!(
+        left(&sprites(&mut rt, WIDE)) < left(&original),
+        "the pad coming up does not move the HUD under the player's eyes"
+    );
+    rt.set_ui_layout("wide");
+    rt.set_ui_layout("auto");
+    assert!(
+        left(&sprites(&mut rt, WIDE)) >= left(&original),
+        "Auto keeps the HUD in the 4:3 column while the controls are up"
+    );
+    // A preset leaves Auto, whatever the pad does.
+    rt.set_ui_layout("wide-large");
+    assert_eq!(rt.ui_layout(), "wide-large");
+    assert!(left(&sprites(&mut rt, WIDE)) < left(&original));
+}
+
+/// The row's *Auto* is a stored choice of its own and needs no disc: a
+/// preset clears it, and it reads back as `auto` only while the preset
+/// under it is the default one.
+#[test]
+fn auto_is_stored_beside_the_preset() {
+    let mut rt = LegaiaRuntime::new();
+    assert_ne!(rt.ui_layout(), "auto", "a desktop page starts on a preset");
+    rt.set_ui_layout("auto");
+    assert_eq!(rt.ui_layout(), "auto");
+    rt.set_ui_layout("nonsense");
+    assert_eq!(rt.ui_layout(), "auto");
+    rt.set_ui_layout("wide");
+    assert_eq!(rt.ui_layout(), "wide");
 }
 
 /// The screens before a game starts take the wide canvas too: PROKION's exit

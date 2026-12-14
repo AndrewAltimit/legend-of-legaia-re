@@ -217,6 +217,11 @@ pub struct AudioDirector<S: AudioSink> {
     /// tick's batch with the display tick it is released on. Empty unless
     /// the harness asks for it.
     ring_held: Vec<(u64, Vec<SfxRingOp>)>,
+    /// A battle ring batch whose pushing pass the census has yet to price
+    /// (`World::close_pass_after_census`): the tick it was pushed on, the
+    /// frame step it was pushed under and the batch. The next tick's route
+    /// reads the pass's own drain and holds it from the pushing tick.
+    ring_unpriced: Option<(u64, u64, Vec<SfxRingOp>)>,
     /// The CD input's reverb send last handed the output
     /// ([`Self::set_cd_reverb`]); `SPUCNT` bit 2, clear at boot.
     cd_reverb: bool,
@@ -334,6 +339,7 @@ impl<S: AudioSink> AudioDirector<S> {
             sfx_forced_slot: None,
             sfx_in_battle: None,
             ring_held: Vec::new(),
+            ring_unpriced: None,
             cd_reverb: false,
             commands: AudioCommandLog::default(),
             silent_ring: SilentRingLog::default(),

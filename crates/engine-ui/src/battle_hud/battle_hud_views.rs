@@ -505,6 +505,10 @@ pub struct BattleHudFrame<'a> {
     /// The lone tab reads `Run`, not `Begin`: the flee confirm `0x32`
     /// (`engine-battle-hud::battle_run_tab_alone`).
     pub run_tab: bool,
+    /// The lone tab's two words as the disc spells them (`Begin`, `Run`:
+    /// the SCUS labels the tab's records point at). `None` draws the port's
+    /// English words.
+    pub tab_words: Option<(&'a str, &'a str)>,
     /// The third breadcrumb tab behind `Begin | <name>` - the chosen ring
     /// arm's chip glided onto the trail (record `0x0D` `Attack` from the
     /// attack-mode prompt through the arts entry, record `0x0E` the Ra-Seru

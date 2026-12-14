@@ -187,8 +187,12 @@ pub fn art_animation_bank(record0: &[u8]) -> Result<Vec<ArtAnimRecord>> {
             .position(|&b| b == 0)
             .unwrap_or(name_raw.len());
         let name_bytes = &name_raw[..name_end];
-        if !name_bytes.iter().all(|&b| (0x20..0x7F).contains(&b)) {
-            bail!("art bank record {index} name is not printable ASCII");
+        // Printable ASCII, or an accented cell of the dialog font: the PAL
+        // builds name arts with letters above `0x7E`.
+        let is_glyph =
+            |b: u8| (0x20..0x7F).contains(&b) || legaia_font::latin::cell_for_byte(b).is_some();
+        if !name_bytes.iter().all(|&b| is_glyph(b)) {
+            bail!("art bank record {index} name is not printable text");
         }
         let entry = &rec[ART_ENTRY_OFFSET..];
         out.push(ArtAnimRecord {
@@ -197,7 +201,9 @@ pub fn art_animation_bank(record0: &[u8]) -> Result<Vec<ArtAnimRecord>> {
             combo,
             stream_source: rec[0x0A],
             chain_sources: [rec[0x0B], rec[0x0C], rec[0x0D]],
-            name: String::from_utf8_lossy(name_bytes).into_owned(),
+            // The font's byte space as Latin-1, so a host hands each `char`
+            // back to the font as the byte it came from.
+            name: name_bytes.iter().map(|&b| char::from(b)).collect(),
             entry_tag: entry[0],
             attach_key: entry[0x77],
             rate: entry[0x78],

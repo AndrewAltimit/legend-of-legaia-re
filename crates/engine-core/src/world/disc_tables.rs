@@ -184,6 +184,14 @@ pub struct DiscTables {
     /// `0x801F3324`), installed at field scene entry. `None` on a disc-free
     /// host, where the screen draws the port's English.
     pub name_entry_prompts: Option<legaia_ui_formats::name_entry_prompts::NameEntryPrompts>,
+    /// The name-entry screen's letter grid, control row and labels, read off
+    /// the field overlay as the disc holds it
+    /// ([`legaia_ui_formats::name_entry_grid`]). `None` draws the NA tables.
+    pub name_entry_grid: Option<legaia_ui_formats::name_entry_grid::NameEntryGrid>,
+    /// The advance table a PAL build's unpadded text measures by (its menu
+    /// face), where that is not the table at the NA address of the view.
+    /// `None` on the NA disc, whose one table is at that address.
+    pub menu_glyph_widths: Option<[u8; 256]>,
     /// Player Seru spell id (`0x81..=0x8B`) -> the **summon creature's**
     /// record element (`+0x1D`), the byte the side-effect stager switches on
     /// and the affinity scale reads as the attacker element.
@@ -307,6 +315,8 @@ impl DiscTables {
             victory_text: None,
             escape_text: None,
             name_entry_prompts: None,
+            name_entry_grid: None,
+            menu_glyph_widths: None,
             summon_elements: std::collections::HashMap::new(),
             summon_creatures: std::collections::HashMap::new(),
             steal_table: None,
