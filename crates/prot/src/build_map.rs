@@ -270,7 +270,12 @@ impl BuildMap {
         if lines.next() != Some(MAGIC) {
             bail!("not a build map (expected `{MAGIC}`)");
         }
-        let hex = |s: &str| u32::from_str_radix(s, 16).with_context(|| format!("bad hex `{s}`"));
+        // One copy of the field reader: inlined at each of its uses it was
+        // most of this function, which the browser bundle carries.
+        #[inline(never)]
+        fn hex(s: &str) -> Result<u32> {
+            u32::from_str_radix(s, 16).with_context(|| format!("bad hex `{s}`"))
+        }
         let mut map = BuildMap::default();
         // `None` until the `exe` line; then the entry being filled.
         let mut current: Option<Option<u32>> = None;
