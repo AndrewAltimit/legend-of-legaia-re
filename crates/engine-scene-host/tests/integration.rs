@@ -55,6 +55,7 @@ mod door_pack_hold_disc;
 mod dream_return_seat_disc;
 mod edbylon_door_spin_disc;
 mod edson_aerial_shot_disc;
+mod edson_face_arc_bind_disc;
 mod encounter_region_groups_disc;
 mod encounter_step_counter_disc;
 mod entry_install_slice_disc;

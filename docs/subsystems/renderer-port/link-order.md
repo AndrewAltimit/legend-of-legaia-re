@@ -216,9 +216,11 @@ linked paints over it. A battle frame draws that order (`Renderer::set_link_entr
   after every packet of Gimard's on its entry (`22` pairs, none the other way), and the
   Tail Fire tables (`battle_gimard_tail_fire_a` / `_b`,
   `battle_bylon_gimard_v2_tail_fire_mid_cast`) read the same of the party and the monster.
-  A draw-kind-4 node's `GT4`s (code `0x3E`) are list `1`'s and link behind the bodies.
-  Linked behind them too, a puff lost to Gimard's wing on `gimard_burning_attack`, a wedge
-  of `107` pixels.
+  Linked behind the bodies, a puff lost to Gimard's wing on that still, a wedge of `107`
+  pixels. A player summon's creature is a body node the cast links behind the seats' on
+  list `0` (the state's list reads Vahn, the monster, Gimard), and the table draws it
+  ahead of the monster and of the semi-transparent `GT4`s of page `0x5F` wherever they
+  share an entry.
 
 The overworld draws that order too (`camera_frame::prim_link_entries` takes
 `SceneMode::WorldMap`). Its PROT 0901 leaves link as the field's do (`AVSZ3` /
