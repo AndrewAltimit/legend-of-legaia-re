@@ -177,7 +177,18 @@ impl World {
                         });
                         self.presentation.module_fades.extend(fade);
                     }
+                    // The bowl is seated on its caller's frame
+                    // (`World::run_summon_part_stager_calls`); a call that
+                    // reaches this tick with no bowl up seats it here.
+                    let bowl_up = self.casting.active_summon.as_ref().is_some_and(|sc| {
+                        sc.parts
+                            .iter()
+                            .any(|p| !p.finished && p.tag == Some(ticks::GILIUM_BOWL_RECORD))
+                    });
                     for s in &ticks::gilium_stager_spawns(call_arm, caller) {
+                        if s.record == ticks::GILIUM_BOWL_RECORD && bowl_up {
+                            continue;
+                        }
                         self.casting.seat_stager_spawn(entry, s);
                         // Arm 0 parks the bowl's handle where the module's
                         // halt loops find it, beside the tick body's own
