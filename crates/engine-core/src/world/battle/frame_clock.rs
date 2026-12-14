@@ -2592,6 +2592,9 @@ impl World {
         self.battle.readout_trios = (0..self.actors.len())
             .map(|i| self.battle_display_trio(i))
             .collect();
+        self.battle.readout_pairs = (0..self.actors.len())
+            .map(|i| self.live_body_pair(i))
+            .collect();
         // Each actor's hit walk runs inside its own slice of the anim walk
         // (`World::tick_battle_animations_walk`), ahead of the pass's root
         // motion, as in the node tick (`0x8004787C..0x80047A44` ahead of

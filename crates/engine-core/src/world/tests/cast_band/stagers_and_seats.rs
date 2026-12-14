@@ -37,6 +37,27 @@ fn the_viguro_stager_runs_from_the_cast_band_seam() {
     assert_eq!(world.casting.module_phase, 1, "arm 0 advances ctx+0x279");
 }
 
+/// A stager call reads the creature's body point as the pass before drew
+/// it: the snapshot taken at the head of the pass, not the pose the pass's
+/// anim tick has since advanced to. Retail's draw is what stores
+/// `+0x3C..+0x40`, and the part tick that makes the call runs ahead of it.
+#[test]
+fn a_stager_call_reads_the_body_point_the_pass_before_drew() {
+    let mut world = module_code_world();
+    world.casting.summon_actor_slot = Some(7);
+    world.actors[7].move_state.world_x = 256;
+    world.actors[7].move_state.world_z = -2304;
+    // No pass snapshot (the per-vsync cadence): the live pose's point.
+    assert_eq!(world.stager_creature_body(), Some([256, 0, -2304]));
+    world.battle.readout_pairs = vec![None; 8];
+    world.battle.readout_trios = vec![None; 8];
+    world.battle.readout_pairs[7] = Some((278, -2540));
+    world.battle.readout_trios[7] = Some([256.0, -334.0, -2304.0]);
+    assert_eq!(world.stager_creature_body(), Some([278, -334, -2540]));
+    world.casting.summon_actor_slot = None;
+    assert_eq!(world.stager_creature_body(), None);
+}
+
 /// PROT 0922 (Puera, spell `0x94`)'s stager writes one byte and nothing
 /// else, and only on arm 0 - the `bnez a1` at the routine's head. It is
 /// reached through a part's op-`0x20` call, not off the module phase.

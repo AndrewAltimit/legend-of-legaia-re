@@ -1405,6 +1405,12 @@ pub struct BattleState {
     /// in. Taken at the head of each battle-cadence anim pass; empty on the
     /// per-vsync cadence, where the readout reads the live trio.
     pub readout_trios: Vec<Option<[f32; 3]>>,
+    /// Each actor's body pair `+0x3C` / `+0x40` as the previous pass's draw
+    /// stored it, taken with [`Self::readout_trios`]: what a routine in the
+    /// tick passes reads of a body, since only the draw's pose decode
+    /// `FUN_8004998C` stores the pair. A summoned creature carries no seat
+    /// pair of its own, so its trio's plane half is kept here.
+    pub readout_pairs: Vec<Option<(i16, i16)>>,
     /// A replay's seeded battle frame step (`World::seed_battle_frame_step`)
     /// held back until the acting body plays clip `.0` at or past cursor
     /// `.1` (sixteenths): the pass a capture's step run began on, as its
@@ -2399,6 +2405,7 @@ impl BattleState {
             anim_slice_commits: Vec::new(),
             anim_slice_roots: Vec::new(),
             readout_trios: Vec::new(),
+            readout_pairs: Vec::new(),
             frame_step_seed_from: None,
             frame_step_seed_after_accum: None,
             frame_step_seed_phase: None,

@@ -94,6 +94,39 @@ impl World {
         )
     }
 
+    /// The body point `+0x3C..+0x40` a stager call reads off the summon
+    /// creature, `None` with no creature seated. PROT 0908's arm 1 and PROT
+    /// 0906's arms 4 / 5 take it (PROT 0908: `a0 = creature + 0x3C` at
+    /// `0x801F83E0..0x801F83EC`, the flash on an unaligned copy of the same
+    /// eight bytes): the display trio, the pose centroid off the ground pair
+    /// at its height `+0x3E`.
+    ///
+    /// The trio is the one the pass before drew with. Only the draw's pose
+    /// decode stores `+0x3C..+0x40` (`FUN_8004998C`, from `FUN_80048A08`),
+    /// and a stager call runs in a part's tick, ahead of this pass's draw: a
+    /// RAM image inside PROT 0908's arm 7 holds each ray group on the
+    /// centroid of the clip cursor one pass back (`(278, -334, -2540)` and
+    /// `(278, -338, -2546)` for the groups seated on cursors `560` and
+    /// `640`). Off the battle cadence, where no pass snapshot is taken, it is
+    /// the live pose's.
+    pub(in crate::world) fn stager_creature_body(&self) -> Option<[i16; 3]> {
+        self.casting
+            .summon_actor_slot
+            .map(usize::from)
+            .filter(|&s| self.actors.get(s).is_some_and(|a| a.active))
+            .and_then(|s| {
+                let (x, z) = self
+                    .battle
+                    .readout_pairs
+                    .get(s)
+                    .copied()
+                    .flatten()
+                    .or_else(|| self.live_body_pair(s))?;
+                let y = self.battle_readout_trio(s)?[1] as i16;
+                Some([x, y, z])
+            })
+    }
+
     /// Run the op-`0x20` calls module `entry`'s parts made since its last
     /// tick through the module's stager, in call order, seating what each
     /// arm seats ([`gizam_stager_spawns`], [`nighto_stager_spawns`],
@@ -154,22 +187,9 @@ impl World {
         {
             return;
         }
-        // PROT 0908's arm 1 and PROT 0906's arms 4 / 5 read the creature's
-        // body point `+0x3C..+0x40` (PROT 0908: `a0 = creature + 0x3C` at
-        // `0x801F83E0..0x801F83EC`, the flash on an unaligned copy of the
-        // same eight bytes): the display trio, the pose centroid off the
-        // ground pair at its height `+0x3E`. A host without the creature's
-        // seat falls back to the director's seat.
-        let display = self
-            .casting
-            .summon_actor_slot
-            .map(usize::from)
-            .filter(|&s| self.actors.get(s).is_some_and(|a| a.active))
-            .and_then(|s| {
-                let (x, z) = self.live_body_pair(s)?;
-                let y = self.battle_display_trio(s)?[1] as i16;
-                Some([x, y, z])
-            });
+        // A host without the creature's seat falls back to the director's
+        // seat.
+        let display = self.stager_creature_body();
         let body = display
             .or_else(|| {
                 self.casting
