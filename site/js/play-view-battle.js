@@ -572,8 +572,12 @@
             new Float32Array([cr, sr, 0, 0, -sr, cr, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1]));
         }
         const pitch = (pitches && i < pitches.length) ? pitches[i] : 0;
-        if (placed && drawMeshId === a.meshId) {
-          /* Placed corners are the world-scaled render frame already. */
+        if (placed && (drawMeshId === a.meshId || (a.fan && drawMeshId === a.fan.meshId))) {
+          /* Placed corners are the world-scaled render frame already. The
+           * table renderer's fan companion holds the body mesh's corners of
+           * this frame, so it is placed whenever the body is: under the
+           * placement model its corners were placed twice, and a summon
+           * creature whose node's +0x42 is raised left the screen. */
           draws[draws.length - 1].model = IDENTITY_MODEL;
         } else if (pitch) {
           /* glam's from_rotation_x(-pitch) about the placement point,
