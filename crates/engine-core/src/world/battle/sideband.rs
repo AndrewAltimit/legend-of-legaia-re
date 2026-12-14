@@ -547,6 +547,26 @@ impl World {
         }
     }
 
+    /// Stand the arrival's fading columns on a capture's displayed depth-cue
+    /// level (HARNESS, the arrival gate's seat): every live arrival spawn
+    /// whose cue has started ramping takes `level`. The columns ramp by a
+    /// fixed step a vsync, so a replay whose frames fall on another vsync of
+    /// the ramp than the capture's passes the level between two of its own
+    /// frames; the gate takes the first frame at or past it and this seat
+    /// takes the overshoot back. Returns the levels it replaced.
+    pub fn seat_arrival_cue(&mut self, level: u16) -> Vec<u16> {
+        let mut was = Vec::new();
+        if let Some(scene) = self.casting.stage_fx.as_mut() {
+            for p in scene.parts.iter_mut().filter(|p| {
+                !p.finished && p.tag.is_some_and(is_arrival_spawn) && p.state.field_78 > level
+            }) {
+                was.push(p.state.field_78);
+                p.state.field_78 = level;
+            }
+        }
+        was
+    }
+
     /// Install a boss-stage module image (PROT `entry`), whose in-image
     /// spawn records [`StageEffect::Spawn`] names. The scene host installs
     /// PROT 0968 with the cast-effect pool.
