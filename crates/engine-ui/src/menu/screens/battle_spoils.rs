@@ -418,6 +418,7 @@ mod victory_text_tests {
     fn the_retail_sentence_draws_like_the_english_fallback() {
         let retail = VictoryText {
             team_tail: "'s team".into(),
+            team_head: String::new(),
             opening_tail: " won the battle!".into(),
             report: "Gained           Experience and           G.".into(),
         };
@@ -429,6 +430,7 @@ mod victory_text_tests {
     fn a_translated_sentence_reaches_the_report() {
         let fr = VictoryText {
             team_tail: " et son groupe".into(),
+            team_head: String::new(),
             opening_tail: " gagnent !".into(),
             report: "Obtenu      points et      Or.".into(),
         };

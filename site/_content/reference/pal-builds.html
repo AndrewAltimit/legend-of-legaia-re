@@ -39,7 +39,7 @@
       <tr><td>First town, pause menu, item list</td><td>yes</td><td>yes</td><td>yes</td><td>yes, against a retail recording</td></tr>
       <tr><td>A battle: prompt, command ring, a spell, damage</td><td>yes</td><td>yes</td><td>yes</td><td>yes</td></tr>
       <tr><td>PAL spoils and unboosted monsters</td><td>by the disc's build</td><td>same</td><td>same</td><td>same</td></tr>
-      <tr><td>Name entry</td><td>the NA letter grid</td><td>same</td><td>same</td><td>same</td></tr>
+      <tr><td>Name entry: the disc's letter grid and labels</td><td>by the same code</td><td>yes, against a retail recording</td><td>by the same code</td><td>yes, against a retail recording</td></tr>
       <tr><td>Shops, minigames, the rest of the story</td><td>not verified</td><td>not verified</td><td>not verified</td><td>not verified</td></tr>
       <tr><td>Legaia Explorer, asset viewer</td><td>read through the map</td><td>same</td><td>same</td><td>Explorer launched and looked at</td></tr>
       <tr><td>Browser play page</td><td>by the same code</td><td>same</td><td>same</td><td>title and opening narration, in headless Chromium</td></tr>
@@ -48,7 +48,7 @@
     </tbody>
   </table>
   </div>
-  <p class="hint">A "yes" is backed by a run or a disc-gated test. "Against a retail recording" means the engine's screen was set beside the same screen of the Spanish disc running in PCSX-Redux, from the publisher logos to the first pause menu. The French and Italian discs were recorded through the opening narration only, the German disc not at all, and no battle on any disc, so the other rows mean <em>the engine shows this</em>.</p>
+  <p class="hint">A "yes" is backed by a run or a disc-gated test. "Against a retail recording" means the engine's screen was set beside the same screen of that disc running in PCSX-Redux: the Spanish disc from the publisher logos to the first pause menu, the German disc at the name entry, the first dialog and the pause menu, the French and Italian discs through the opening narration. No battle was recorded on any disc, so the other rows mean <em>the engine shows this</em>.</p>
 </section>
 
 <section class="doc-section" id="disc-layout" data-doc="disc-layout">
@@ -187,6 +187,25 @@
   <p>The maps are measured with <code>prot-extract build-map</code> from two extracted discs, and a disc-gated test re-measures each one against the committed file.</p>
 </section>
 
+<section class="doc-section" id="name-entry" data-doc="name-entry">
+  <h2>Name entry</h2>
+  <p>The name-entry screen's letter grid is the field overlay's own table on every build, found by the run of sentinels in its control row.</p>
+  <div class="table-wrap">
+  <table class="data-table">
+    <thead><tr><th>Build</th><th>Columns</th><th>Separators</th><th>Control row (backspace, default, end)</th></tr></thead>
+    <tbody>
+      <tr><td>USA</td><td>17</td><td>columns 5 and 11</td><td>6, 6, 5</td></tr>
+      <tr><td>Germany</td><td>17</td><td>columns 5 and 11</td><td>6, 6, 5</td></tr>
+      <tr><td>France</td><td>19</td><td>none</td><td>6, 7, 6</td></tr>
+      <tr><td>Italy</td><td>19</td><td>columns 6 and 13</td><td>7, 7, 5</td></tr>
+      <tr><td>Spain</td><td>19</td><td>columns 6 and 13</td><td>7, 7, 5</td></tr>
+    </tbody>
+  </table>
+  </div>
+  <p>The Spanish machine is the NTSC-U one with other immediates: nineteen columns, a name of at most nine glyphs kept only while it measures under <code>0x2D</code> pixels in the menu face (<code>0x39</code> on NTSC-U), and a renderer that steps a column by 13 pixels where the NTSC-U one steps 15. The engine reads the grid, the control labels and their offsets, the column pitch and the width cap from the disc.</p>
+  <p>A typed name holds each glyph as one byte. The engine keeps it that way through the record's name field, the dialog's name escape and the menu, so a name with <code>ñ</code> or an accent draws and survives a save.</p>
+</section>
+
 <section class="doc-section" id="what-the-retail-recording-settled" data-doc="what-the-retail-recording-settled">
   <h2>What the retail recording settled</h2>
   <p>A cold boot of the Spanish disc in PCSX-Redux, driven by a pad script through New Game into Rim Elm, beside the engine on the same disc.</p>
@@ -201,8 +220,8 @@
       <tr><td>Pause menu, item list</td><td>Menu face, tight</td><td>Menu glyphs at the dialog face's advances</td><td>Matches</td></tr>
       <tr><td>New-game bag</td><td>Three of the first item</td><td>Empty</td><td>The disc's count</td></tr>
       <tr><td>First dialog</td><td>Dialog face, <code>¡</code> and accents</td><td>The same</td><td>Matches</td></tr>
-      <tr><td>Name entry</td><td>A 19-column grid with the language's letters</td><td>The NTSC-U 17-column grid, English labels</td><td>Open</td></tr>
-      <tr><td>AP gauge</td><td>A shorter bar</td><td>The NTSC-U pieces, one of them a wrong texel block</td><td>Open</td></tr>
+      <tr><td>Name entry</td><td>A 19-column grid with the language's letters</td><td>The NTSC-U 17-column grid, English labels</td><td>Matches; a name typed with <code>ñ</code> draws in the menu and saves</td></tr>
+      <tr><td>AP gauge</td><td>A shorter bar</td><td>The NTSC-U pieces, one of them a wrong texel block</td><td>Matches</td></tr>
     </tbody>
   </table>
   </div>
@@ -212,13 +231,13 @@
 <section class="doc-section" id="what-remains" data-doc="what-remains">
   <h2>What remains</h2>
   <ul class="bullets">
-    <li><strong>Comparison with retail PAL</strong> covers the Spanish disc from boot to the first pause menu, and the French and Italian openings. No battle, shop or later scene was recorded, and no German screen.</li>
-    <li><strong>Name entry.</strong> The PAL field overlay keeps its own letter grid, with the language's accented letters, and its own grid renderer. The engine draws the NTSC-U grid on every disc: the default name confirms, and an accented name cannot be typed.</li>
-    <li><strong>The AP gauge</strong> on the pause menu and status page is shorter on a PAL disc; the engine composes it from the NTSC-U piece rects.</li>
+    <li><strong>Comparison with retail PAL</strong> covers the Spanish and German discs from boot to the first pause menu, and the French and Italian openings. No battle, shop or later scene was recorded on any disc: the first fight sits behind a walk across Rim Elm and several story beats.</li>
+    <li><strong>Battle result lines.</strong> The victory report reads off every disc. The loss line reads on all four; the run band's two lines fall back to the port's English on the Spanish disc.</li>
+    <li><strong>The AP gauge's fill</strong> on a PAL disc scales to the shorter trough; the PAL fill routine is not traced, and the battle HUD's gauge keeps the NTSC-U seats.</li>
+    <li><strong>Tests pinned to the NTSC-U script.</strong> The engine's Rim Elm session tests pass on the Spanish disc (New Game to free roam, the save point, quit and Continue, the walk to Tetsu and his spar) except the garden blackboard's, which names script offsets the translated text moves.</li>
     <li><strong>50 Hz.</strong> The engine runs every disc at the NTSC rate.</li>
     <li><strong>The French and Italian x-tab.</strong> Their text preprocessors pass <code>0xC1 n</code> (<code>n &gt;= 8</code>) through as a pen position; the engine reads <code>0xC1</code> as a name escape on every disc.</li>
     <li><strong>Battle chrome.</strong> The Spanish <code>Comenzar</code> tab runs into the name tab beside it; no retail battle was recorded to set it against.</li>
-    <li><strong>Fonts outside the session.</strong> The launcher's lettering and the minigame pages advance by the dialog face's table on a PAL disc.</li>
     <li><strong>RAM addresses.</strong> A reader that recognises a routine by the address of a RAM cell does not match on a PAL disc.</li>
     <li><strong>The patcher</strong> writes USA addresses and refuses a PAL disc by name; the play page's pack and patch tools are untested on one.</li>
     <li><strong>Europe-English.</strong> No image was available to measure; it needs one map.</li>

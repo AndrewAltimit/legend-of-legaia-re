@@ -149,6 +149,7 @@ fn assured_escape_runs_the_run_band_and_leaves_the_battle() {
     // never carried.
     w.tables.escape_text = Some(legaia_engine_battle_vm::battle_party_panel::EscapeText {
         team_tail: "+TEAM".into(),
+        team_head: String::new(),
         escaped: "+ESCAPED".into(),
         failed: "+FAILED".into(),
     });
@@ -353,6 +354,7 @@ fn a_failed_run_spends_the_whole_partys_round_on_one_roll() {
     // Synthetic pieces: the disc's live in PROT 0898 and are never carried.
     w.tables.escape_text = Some(legaia_engine_battle_vm::battle_party_panel::EscapeText {
         team_tail: "+TEAM".into(),
+        team_head: String::new(),
         escaped: "+ESCAPED".into(),
         failed: "+FAILED".into(),
     });
