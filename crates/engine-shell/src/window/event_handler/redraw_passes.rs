@@ -309,7 +309,7 @@ impl PlayWindowApp {
         actor: &legaia_engine_core::world::Actor,
         tmd_idx: usize,
         input: &legaia_render_kernels::shatter::ShatterInput,
-    ) -> Option<UploadedVramMesh> {
+    ) -> Option<(UploadedVramMesh, bool)> {
         let (tmd, raw) = self.scene_tmd_data.get(tmd_idx)?;
         let masked = legaia_engine_world_views::battle_draws::battle_drawn_objects(
             &self.session.host.world,
@@ -340,17 +340,54 @@ impl PlayWindowApp {
         let rotate = actor.battle_animation.is_some()
             || self.session.host.world.player_actor_slot == Some(ai as u8);
         let view = self.body_shatter_view(ai);
-        let mut vmesh = legaia_render_kernels::shatter::shatter_vram_mesh(
-            &local,
-            &object_ids,
-            input,
-            bones,
-            rotate,
-            // A sweep row measures each object in its pose: Freed's
-            // re-forming body (PROT 0912 arm 7's row 1) comes together from
-            // the floor up.
-            |o| legaia_render_kernels::shatter::bone_sweep_frame(bones, o, rotate, &view),
-        );
+        // Under PSX mode the shards stand where the GTE puts them, as a whole
+        // body's corners do (`ActorGtePlace::battle`): `FUN_80029DD8` hands
+        // each moved vertex to `RTPT` under the object's own matrix, and the
+        // sweep measures the centroid through that matrix too. An `f32` pose
+        // over the local shard stands most corners of Freed's assembly
+        // (PROT 0912 arms 8 and 9) a pixel off retail's packets.
+        let gte = self.battle_actor_place(r).and_then(|place| {
+            let (pos, angles, scale) =
+                legaia_engine_world_views::battle_draws::battle_body_gte_inputs(w, ai)?;
+            let gte_bones = place.bones_at(pos, angles, scale, bones);
+            object_ids
+                .iter()
+                .all(|&o| (o as usize) < gte_bones.len())
+                .then(|| (place, gte_bones, place.eye_translation(pos)))
+        });
+        let mut vmesh = match &gte {
+            Some((place, gte_bones, node_t)) => {
+                legaia_render_kernels::shatter::shatter_vram_mesh_placed(
+                    &local,
+                    &object_ids,
+                    input,
+                    |o| {
+                        legaia_render_kernels::shatter::gte_sweep_frame(
+                            &gte_bones[o as usize],
+                            *node_t,
+                        )
+                    },
+                    |o, v, off| {
+                        place.world_of_eye(legaia_render_kernels::shatter::shard_eye_point(
+                            &gte_bones[o as usize],
+                            v,
+                            off,
+                        ))
+                    },
+                )
+            }
+            None => legaia_render_kernels::shatter::shatter_vram_mesh(
+                &local,
+                &object_ids,
+                input,
+                bones,
+                rotate,
+                // A sweep row measures each object in its pose: Freed's
+                // re-forming body (PROT 0912 arm 7's row 1) comes together
+                // from the floor up.
+                |o| legaia_render_kernels::shatter::bone_sweep_frame(bones, o, rotate, &view),
+            ),
+        };
         if let Some(slot) = actor.battle_tex_slot {
             for ct in &mut vmesh.cba_tsb {
                 ct[0] = legaia_actor_formats::monster_archive::relocate_cba(ct[0], slot);
@@ -373,6 +410,7 @@ impl PlayWindowApp {
         )
         .map_err(|e| log::warn!("shattered mesh upload: {e:#}"))
         .ok()
+        .map(|m| (m, gte.is_some()))
     }
 
     /// Each battle body's **untextured half** this frame, by actor slot: its
@@ -587,8 +625,12 @@ impl PlayWindowApp {
             // shatter renderer (`FUN_80029888`): its triangles come apart,
             // so the mesh is rebuilt de-indexed this frame, posed or not.
             if let Some(input) = self.body_draw_plan(ai).and_then(|p| p.shatter) {
-                if let Some(m) = self.shattered_battle_mesh(r, ai, actor, tmd_idx, &input) {
+                if let Some((m, exact)) = self.shattered_battle_mesh(r, ai, actor, tmd_idx, &input)
+                {
                     posed_overrides[ai] = Some(m);
+                    if exact {
+                        mark_exact(&mut posed_exact, ai, self.session.host.world.actors.len());
+                    }
                 }
                 continue;
             }

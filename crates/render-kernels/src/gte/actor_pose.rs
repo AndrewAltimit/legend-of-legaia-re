@@ -296,6 +296,12 @@ impl ActorGtePlace {
         self.world_of_eye(b.eye_point(v))
     }
 
+    /// The eye-space translation of a body at world position `pos` (raw, Y
+    /// down): the node's `+0x2C..+0x34` ([`actor_eye_translation`]).
+    pub fn eye_translation(&self, pos: [f32; 3]) -> [i32; 3] {
+        actor_eye_translation(&self.gte, pos.map(|c| c.round() as i16))
+    }
+
     /// A model of one object at `pos`, turned `yaw` about Y.
     pub fn place_model(&self, pos: [i16; 3], yaw: i16, model: &[[f32; 3]], out: &mut [[f32; 3]]) {
         let at = pos.map(f32::from);
