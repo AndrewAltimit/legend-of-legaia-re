@@ -170,6 +170,15 @@ pub struct World {
     /// What the host's sequencer counted for the vsync about to tick
     /// (`World::note_score_vsync`).
     pub score_vsync_pending: u8,
+    /// The world ticks run, the clock [`Self::score_blanks`] is stamped on.
+    pub score_tick: u64,
+    /// The score calc's cycles over a quiet vblank for the vblank that opens
+    /// the vsync about to tick and the three after it
+    /// (`World::note_score_blank_cycles`), taken as the tick starts.
+    pub score_blanks_pending: Option<[u32; 4]>,
+    /// [`Self::score_blanks_pending`] as the tick in progress took it, with
+    /// the [`Self::score_tick`] its first entry's vblank opened.
+    pub score_blanks: Option<(u64, [u32; 4])>,
     /// The score calc's cycles for the channel volume / pan changes and
     /// pitch bends of the vblank that opens the next vsync
     /// (`World::note_score_vsync_events`), taken as the tick starts.
@@ -628,6 +637,9 @@ impl World {
             score_vsync_layers: 0,
             score_prev_vsync_layers: 0,
             score_vsync_pending: 0,
+            score_tick: 0,
+            score_blanks_pending: None,
+            score_blanks: None,
             score_vsync_events_pending: 0,
             score_vsync_event_cycles: 0,
             field_cost_open_delay: 0,

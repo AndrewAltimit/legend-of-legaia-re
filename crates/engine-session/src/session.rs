@@ -179,6 +179,13 @@ pub struct BootSession<S: AudioSink> {
     /// The score's note-ons a vsync off the world alone
     /// ([`crate::score_shadow::ScoreShadow`]), for the frame-cost model.
     pub score_shadow: crate::score_shadow::ScoreShadow,
+    /// A harness seat of the score's blank calcs in place of the shadow's
+    /// ([`crate::score_shadow::ScoreShadow::blank_cycles`]): the world tick
+    /// (`World::score_tick`) whose opening vblank is the first entry, and
+    /// each vblank's cycles from there. Outside its span nothing is handed
+    /// over, so the frames keep the handler's mean. A play host leaves it
+    /// `None`.
+    pub score_blank_seat: Option<(u64, Vec<u32>)>,
     /// The cast speed controls (`session/cast_pace.rs`). Off until a play
     /// host takes the option ([`Self::set_cast_pace`]).
     cast_pace: legaia_engine_battle_loop::cast_pace::CastPace,

@@ -70,6 +70,7 @@ pub mod resident_disc;
 mod retail_obs;
 mod save_flags;
 mod score_seat;
+pub use score_seat::{score_blank_cycles_after, score_blank_cycles_after_state};
 mod scripted_seats;
 mod walk_film;
 mod walk_rewind;

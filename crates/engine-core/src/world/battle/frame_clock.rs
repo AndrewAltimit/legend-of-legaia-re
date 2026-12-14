@@ -238,6 +238,7 @@ impl World {
         let mut diag = None;
         let mut grounded_diag = None;
         let mut leaf_terms = (-1i16, 0u16, 0i16);
+        let mut leaf_price: Option<u16> = None;
         let census = if window_source {
             self.battle
                 .drawn_polys
@@ -434,6 +435,11 @@ impl World {
                 // `251` under the ratio reaching the clamp where the derived
                 // `245` read `681` and step `3`.
                 let grounded = grounded.filter(|_| self.toggles.battle_grounded_frame_cost);
+                // The fitted leaves' price of the same census, which a
+                // shout's poll ratios were fitted over.
+                if grounded.is_some() {
+                    leaf_price = Some(w);
+                }
                 let priced = match (
                     self.toggles.battle_derived_frame_cost,
                     self.battle.derived_units,
@@ -534,6 +540,21 @@ impl World {
             self.toggles.battle_cd_timing,
         ));
         let work_line = poly_line.unwrap_or(work);
+        // Under the grounded table a shout's polled passes keep the fitted
+        // leaves' work: the stop watch's ratios and the seek's wait were
+        // fitted over it (`frame_clock::ARTS_SHOUT_CENSUS_RATIO_MILLI`), and
+        // a polled frame's span is that work times the ratio, so a few
+        // hblanks' difference in the base moves it a vsync.
+        let work_polled = leaf_price
+            .filter(|_| !table_kept && self.toggles.battle_poly_frame_cost)
+            .map(|w| {
+                legaia_engine_battle_loop::frame_clock::with_uncounted_work(
+                    w.saturating_add(surface),
+                    me_decode,
+                    self.toggles.battle_cd_timing,
+                )
+            })
+            .unwrap_or(work);
         self.battle.frame_work = work;
         // The walker's branches up to here are this pass's.
         self.battle.effect_walk_cost =
@@ -564,6 +585,7 @@ impl World {
                     // hblanks into this pass, from the cue's own pass on.
                     (Some(_), CdTiming::PcsxRedux, Some(wait)) => {
                         use legaia_engine_battle_loop::frame_clock as fc;
+                        let work = work_polled;
                         if !self.toggles.battle_arts_shout_cd {
                             let ratio = self.toggles.battle_arts_shout_ratio_milli;
                             let c = fc::xa_partly_polled_cost(wait, work, |w| {
@@ -852,6 +874,7 @@ impl World {
             // The side-band applier's stage (`ctx[+0x276]`) with no clip
             // holding its read back (`tick_sideband_token`).
             side_band_read: self.battle_ctx.menu_open != 0 && self.audio.battle_xa_busy_frames == 0,
+            side_band_slot: self.side_band_slot_in_frame(),
             table_words: match self.battle.waited_table_words {
                 // A fight's first priced pass stands on its own table.
                 0 => gc::table_words(units),
@@ -859,8 +882,63 @@ impl World {
             },
             walker: self.effect_walk_counts(),
             extra_cycles: self.battle.me_decode_cycles + wash,
+            blank_score: self.pass_blank_score(),
         };
         (gc::frame_terms(units, &gw), gw)
+    }
+
+    /// The score calc of each vertical blank the pass being priced can
+    /// reach, in cycles over a quiet one: blank `n` is the vblank that opens
+    /// the `n + 1`-th vsync past the pass's own
+    /// (`grounded_cost::with_scored_interrupts`). `None` each where no host
+    /// handed a count over, on a drive timing other than PCSX-Redux's (the
+    /// console clock prices its own interrupts) and with
+    /// `WorldToggles::battle_score_blank_cost` lowered.
+    fn pass_blank_score(&self) -> [Option<u32>; 4] {
+        let mut out = [None; 4];
+        if !self.toggles.battle_score_blank_cost
+            || self.toggles.battle_cd_timing
+                != legaia_engine_battle_loop::frame_clock::CdTiming::PcsxRedux
+        {
+            return out;
+        }
+        if let Some(open) = self.battle.pass_open_score_tick {
+            for (n, slot) in out.iter_mut().enumerate() {
+                *slot = self.score_blank_cycles_at(open + 1 + n as u64);
+            }
+        }
+        out
+    }
+
+    /// Where the side-band slot the stage walk is timing stands against the
+    /// pass being priced (`grounded_cost::SideBandSlot`): on PCSX-Redux's
+    /// drive the slot's first sector lands
+    /// [`PCSX_READ_FIRST_SECTOR_CYCLES`](legaia_engine_battle_vm::battle_cd_drive::PCSX_READ_FIRST_SECTOR_CYCLES)
+    /// after the pass that issued its read opened, the rest at double speed.
+    /// `None` with no stage walk on passes, behind a sounding clip (the read
+    /// restarts), and on a drive that takes time to seek, whose frames keep
+    /// the stage's mean.
+    fn side_band_slot_in_frame(
+        &self,
+    ) -> Option<legaia_engine_battle_loop::grounded_cost::SideBandSlot> {
+        use legaia_engine_battle_vm::battle_cd_drive as cd;
+        let st = self.casting.sideband_turn_passes?;
+        if !self.toggles.battle_sideband_sector_cost
+            || self.battle_ctx.menu_open == 0
+            || self.audio.battle_xa_busy_frames != 0
+            || st.head.is_some()
+        {
+            return None;
+        }
+        let start = self.battle.frame_start_ticks[0]?;
+        let first_sector = st.issue.map(|issue| {
+            (issue as i64 + i64::from(st.seek) - start as i64) * cd::PCSX_VSYNC_CYCLES as i64
+                + cd::PCSX_READ_FIRST_SECTOR_CYCLES as i64
+        });
+        Some(legaia_engine_battle_loop::grounded_cost::SideBandSlot {
+            first_sector,
+            issues: st.issue == Some(start),
+        })
     }
 
     fn derived_battle_work(
@@ -2417,6 +2495,7 @@ impl World {
         let starts = &mut self.battle.frame_start_ticks;
         starts.rotate_right(1);
         starts[0] = Some(self.clock.display_frames);
+        self.battle.pass_open_score_tick = Some(self.score_tick);
         self.take_pending_frame_step();
         true
     }

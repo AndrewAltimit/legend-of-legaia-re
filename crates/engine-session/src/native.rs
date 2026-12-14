@@ -469,6 +469,18 @@ pub fn apply_env_world_toggles(toggles: &mut legaia_engine_core::world::WorldTog
             "LEGAIA_BATTLE_GROUNDED_FRAME_COST",
             &mut toggles.battle_grounded_frame_cost,
         ),
+        // The side-band slot's sectors in the frames they land in
+        // (`WorldToggles::battle_sideband_sector_cost`).
+        (
+            "LEGAIA_BATTLE_SIDEBAND_SECTOR_COST",
+            &mut toggles.battle_sideband_sector_cost,
+        ),
+        // The score calc of the blanks a battle frame spans
+        // (`WorldToggles::battle_score_blank_cost`).
+        (
+            "LEGAIA_BATTLE_SCORE_BLANK_COST",
+            &mut toggles.battle_score_blank_cost,
+        ),
         // The console clock's twin as a census frame's whole price
         // (`WorldToggles::battle_console_twin_cost`).
         (

@@ -1694,7 +1694,7 @@ impl PlayWindowApp {
                         |(g, t, gw)| {
                             let hs = w.battle.hud_surfaces.unwrap_or_default();
                             format!(
-                                "{g},{},{};{};{};{};{};{};{};{};{};{};{};{};{};{};{};{};{};{};{}",
+                                "{g},{},{};{};{};{};{};{};{};{};{};{};{};{};{};{};{};{};{};{};{};{};{};{};{}",
                                 t.columns().map(|c| c.to_string()).join(";"),
                                 gw.actors,
                                 gw.party,
@@ -1714,7 +1714,21 @@ impl PlayWindowApp {
                                 gw.morph_stage[2],
                                 hs.panels,
                                 u8::from(hs.readout),
-                                hs.readout_numerals
+                                hs.readout_numerals,
+                                // The side-band slot's sectors: `-1` with no
+                                // slot timed, `0` on its issuing pass, else
+                                // the first sector's place in the frame in
+                                // thousandths of a vsync, `1` at the least.
+                                gw.side_band_slot.map_or(-1, |s| match (s.issues, s.first_sector) {
+                                    (true, _) => 0,
+                                    (_, Some(c)) => (c * 1000 / 564_480).max(1),
+                                    (_, None) => -2,
+                                }),
+                                // The score calc of the frame's first three
+                                // blanks, cycles; `-1` with no count.
+                                gw.blank_score[0].map_or(-1, i64::from),
+                                gw.blank_score[1].map_or(-1, i64::from),
+                                gw.blank_score[2].map_or(-1, i64::from)
                             )
                         }
                     )
@@ -2632,6 +2646,72 @@ pub(super) fn step_track_lag() -> Option<u64> {
 
 #[cfg(feature = "oracles")]
 impl PlayWindowApp {
+    /// `LEGAIA_DIAG_FILM_SCORE_STATE=<.sstate>`: seat the score's blank calcs
+    /// on a cast film's own state, so each battle frame's vertical blanks
+    /// are charged the notes retail's score keys there
+    /// (`World::note_score_blank_cycles`). The session's shadow sequencer
+    /// plays the battle track from its top, and a film opens wherever the
+    /// state's score stands; up to the recording's first tick nothing is
+    /// handed over, and from there the state's own calcs are, one a tick
+    /// (`legaia_parity::retail_compare::score_blank_cycles_after`).
+    /// `LEGAIA_DIAG_FILM_SCORE_SHIFT` moves the seat by whole vblanks, a
+    /// probe. A harness seat of the score's position; a play host never
+    /// sets it.
+    pub(super) fn seat_film_score(&mut self) {
+        static STATE: std::sync::OnceLock<Option<std::path::PathBuf>> = std::sync::OnceLock::new();
+        let Some(path) =
+            STATE.get_or_init(|| std::env::var_os("LEGAIA_DIAG_FILM_SCORE_STATE").map(Into::into))
+        else {
+            return;
+        };
+        let seated = match &self.session.score_blank_seat {
+            None => {
+                self.session.score_blank_seat = Some((u64::MAX, Vec::new()));
+                false
+            }
+            Some((first, _)) => *first != u64::MAX,
+        };
+        if seated || !CAST_SEQ_STARTED.load(std::sync::atomic::Ordering::Relaxed) {
+            return;
+        }
+        let ahead = std::env::var("LEGAIA_DIAG_CAST_SEQ_MAX")
+            .ok()
+            .and_then(|v| v.parse::<usize>().ok())
+            .unwrap_or(6000)
+            + 64;
+        let calcs = legaia_parity::retail_compare::score_blank_cycles_after_state(
+            &self.session.host,
+            path,
+            ahead,
+        );
+        let shift = std::env::var("LEGAIA_DIAG_FILM_SCORE_SHIFT")
+            .ok()
+            .and_then(|v| v.parse::<i64>().ok())
+            .unwrap_or(0);
+        let world = &mut self.session.host.world;
+        // The state's first calc stands `FILM_SCORE_LEAD` world ticks past
+        // the recording's first row: five recordings' lone bursts (Berserker
+        // `551` over `532`, Back Punch `578`, Guillotine `469`, Speed Wolf
+        // `562`, Devil Pump `655`) land on the same frames at `554`, `580`,
+        // `470`, `561` and `652` there, and on no frame one tick either way.
+        const FILM_SCORE_LEAD: i64 = 3;
+        let first = (world.score_tick as i64 + FILM_SCORE_LEAD + shift).max(0) as u64;
+        eprintln!(
+            "cast sequence: score seat {} ({} vblanks from world tick {first})",
+            if calcs.is_some() {
+                "on the state's track"
+            } else {
+                "none: no score read"
+            },
+            calcs.as_ref().map_or(0, Vec::len),
+        );
+        // No score read: the seat stays, handing nothing over.
+        self.session.score_blank_seat = Some((first, calcs.unwrap_or_default()));
+        if let Some(Some(c)) = self.session.score_blank_seat_cycles() {
+            self.session.host.world.note_score_blank_cycles(c);
+        }
+    }
+
     /// Seat the world stream on the word the audio recorder's gate left
     /// pending (`LEGAIA_SEAT_GATE_RAND`), once, ahead of the tick after the
     /// gate, and drop the seed's melee amounts with it: from here the cast's

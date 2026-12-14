@@ -48,7 +48,20 @@ pub struct ScoreShadow {
     stopped: bool,
     /// The last step's events besides its note-ons.
     events: ScoreEvents,
+    /// The calcs the sequencer has run ahead of the one the last step
+    /// returned, oldest first: it stands [`AHEAD`] vblanks past the world,
+    /// so a frame priced as it opens can read the blanks its time will span
+    /// ([`Self::blank_cycles`]).
+    ahead: std::collections::VecDeque<(u32, ScoreEvents)>,
+    /// The tones the last returned calc keyed, and the calc before it: the
+    /// flush of the next vblank writes their voices.
+    keyed: [u32; 2],
+    /// The last returned calc's note-ons.
+    last: u32,
 }
+
+/// Vblanks the shadow's sequencer runs ahead of the world.
+const AHEAD: usize = 3;
 
 impl ScoreShadow {
     /// The track the world's score stands on: the track word, unless a swap
@@ -102,7 +115,10 @@ impl ScoreShadow {
             self.sequencer = wanted.and_then(|w| Self::load(host, w));
             self.starts += 1;
             self.stopped = false;
+            self.ahead.clear();
         }
+        self.keyed = [0, self.keyed[0]];
+        self.last = 0;
         self.paused = paused;
         // A score started on this tick runs no calc on it: its first calc
         // is the next vblank's. Walk films of four mid-film starts
@@ -118,16 +134,47 @@ impl ScoreShadow {
             return 0;
         };
         let spu = self.spu.get_or_insert_with(Spu::new);
-        seq.step_vsync(spu);
-        self.events = ScoreEvents {
-            mixes: seq.vsync_mixes(),
-            bends: seq.vsync_bends(),
-            note_offs: seq.vsync_note_offs(),
-            programs: seq.vsync_programs(),
-            controls: seq.vsync_controls(),
-            extra_layers: seq.vsync_extra_layers(),
-        };
-        seq.vsync_note_ons()
+        // The sequencer keeps `AHEAD` calcs in hand past the one returned;
+        // what a step returns is the same calc it would have run in step
+        // with the world, since nothing but a start, a pause or a stop
+        // (each of which drops the calcs in hand) moves the score.
+        while self.ahead.len() <= AHEAD {
+            seq.step_vsync(spu);
+            self.ahead.push_back((
+                seq.vsync_note_ons(),
+                ScoreEvents {
+                    mixes: seq.vsync_mixes(),
+                    bends: seq.vsync_bends(),
+                    note_offs: seq.vsync_note_offs(),
+                    programs: seq.vsync_programs(),
+                    controls: seq.vsync_controls(),
+                    extra_layers: seq.vsync_extra_layers(),
+                },
+            ));
+        }
+        let (note_ons, events) = self.ahead.pop_front().unwrap_or_default();
+        self.events = events;
+        self.keyed[0] = note_ons + events.extra_layers;
+        self.last = note_ons;
+        note_ons
+    }
+
+    /// The score calc's cycles over a quiet vblank for the vblank the last
+    /// [`Self::step`] counted and the three behind it
+    /// (`field_frame_units::score_vblank_cycles`, `World::note_score_blank_cycles`):
+    /// each one's own note-ons and events, and the flush of the tones the
+    /// vblank before it keyed. A score that is paused, stopped or starting
+    /// reads quiet.
+    pub fn blank_cycles(&self) -> [u32; 4] {
+        use legaia_engine_core::world::field_frame_units::score_vblank_cycles;
+        let mut out = [0; 4];
+        let mut flushed = self.keyed[1];
+        let calcs = std::iter::once((self.last, self.events)).chain(self.ahead.iter().copied());
+        for (slot, (note_ons, events)) in out.iter_mut().zip(calcs) {
+            *slot = score_vblank_cycles(note_ons, flushed, events);
+            flushed = note_ons + events.extra_layers;
+        }
+        out
     }
 
     /// The last step's events besides its note-ons (`Sequencer::vsync_mixes`,

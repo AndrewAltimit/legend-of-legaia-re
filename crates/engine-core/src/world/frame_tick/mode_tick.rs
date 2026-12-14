@@ -89,6 +89,11 @@ impl World {
         self.score_vsync_layers = std::mem::take(&mut self.score_vsync_layers_pending);
         self.score_vsync_note_ons = std::mem::take(&mut self.score_vsync_pending);
         self.score_vsync_event_cycles = std::mem::take(&mut self.score_vsync_events_pending);
+        self.score_tick += 1;
+        self.score_blanks = self
+            .score_blanks_pending
+            .take()
+            .map(|c| (self.score_tick, c));
         // A close left for a census no host ran (`World::close_pass_after_census`).
         self.close_pass_after_census();
         // The CD drive runs on every vsync, held frame or not

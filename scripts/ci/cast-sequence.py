@@ -452,6 +452,17 @@ def retail_opening_pose(out: Path, first_row: bool = False) -> str | None:
         pitch, cam["yaw"], cam["trx"], cam["try"], cam["trz"], body["fx"], 0, body["fz"]))
 
 
+def state_file(out: Path) -> str | None:
+    """The PCSX-Redux state a film's recording played on from, or `None`
+    when the manifest names none this tree can read."""
+    sstate = read_kv(out / "retail" / "manifest.txt").get("sstate", "")
+    if not sstate:
+        return None
+    if not Path(sstate).exists():
+        sstate = str(REPO / "saves" / "library" / "pcsx-redux" / Path(sstate).name)
+    return sstate if Path(sstate).exists() else None
+
+
 def state_ram(sstate: str) -> bytes | None:
     """A PCSX-Redux state's main RAM `0x80000000..0x80200000`, or `None` when
     the state cannot be read."""
@@ -2083,6 +2094,10 @@ def record_engine(a, out: Path, keep_pin: bool) -> tuple[bool, int, bool]:
     if state_creature_restage(out):
         env["LEGAIA_SEAT_CREATURE_RESTAGE"] = "1"
     ring = state_cost_ring(out)
+    # The state's score, for the blanks' calcs past the film's first tick
+    # (`LEGAIA_DIAG_FILM_SCORE_STATE`, `PlayWindowApp::seat_film_score`).
+    if (score_state := state_file(out)) and "LEGAIA_DIAG_FILM_SCORE_STATE" not in env:
+        env["LEGAIA_DIAG_FILM_SCORE_STATE"] = score_state
     if ring and "LEGAIA_BATTLE_COST_RING" not in env:
         env["LEGAIA_FILM_COST_RING"] = ring
     elif "LEGAIA_BATTLE_COST_RING" in env and (seated := ring_with_inflight_push(out, env["LEGAIA_BATTLE_COST_RING"])):

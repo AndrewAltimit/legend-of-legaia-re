@@ -1364,6 +1364,38 @@ impl World {
         };
     }
 
+    /// The score calc's cycles over a quiet vblank for the vblank that opens
+    /// the vsync about to tick and the three behind it
+    /// ([`super::field_frame_units::score_vblank_cycles`]). A host whose
+    /// sequencer runs ahead of the world hands them over once a vsync beside
+    /// [`Self::note_score_vsync`] (`ScoreShadow::blank_cycles`); the battle
+    /// frame's grounded table reads them for the blanks a pass's time spans
+    /// ([`Self::score_blank_cycles_at`]), which lie ahead of the pass that
+    /// is priced as it opens.
+    ///
+    /// REF: FUN_80062F98
+    pub fn note_score_blank_cycles(&mut self, cycles: [u32; 4]) {
+        self.score_blanks_pending = Some(cycles);
+    }
+
+    /// The score calc's cycles over a quiet vblank for the vblank that opens
+    /// world tick `tick` (`World::score_tick`), where a
+    /// host handed it over.
+    pub(in crate::world) fn score_blank_cycles_at(&self, tick: u64) -> Option<u32> {
+        let at = |base: u64, c: &[u32; 4]| {
+            tick.checked_sub(base)
+                .and_then(|i| c.get(usize::try_from(i).ok()?).copied())
+        };
+        self.score_blanks_pending
+            .as_ref()
+            .and_then(|c| at(self.score_tick + 1, c))
+            .or_else(|| {
+                self.score_blanks
+                    .as_ref()
+                    .and_then(|(base, c)| at(*base, c))
+            })
+    }
+
     /// The note-ons of the vblank that opened the vsync in progress, as
     /// [`Self::note_score_vsync`] handed them over before the tick (`0` when
     /// the host handed none). A frame model prices them with

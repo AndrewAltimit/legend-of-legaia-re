@@ -5,6 +5,27 @@
 use super::*;
 
 impl<S: AudioSink> BootSession<S> {
+    /// The seated score's calcs for the vblank that opens the next world
+    /// tick and the three behind it ([`Self::score_blank_seat`]): `None`
+    /// with no seat, `Some(None)` where the next tick lies outside it.
+    pub fn score_blank_seat_cycles(&self) -> Option<Option<[u32; 4]>> {
+        let (first, calcs) = self.score_blank_seat.as_ref()?;
+        let next = self.host.world.score_tick + 1;
+        let at = |j: u64| {
+            (next + j)
+                .checked_sub(*first)
+                .and_then(|i| calcs.get(usize::try_from(i).ok()?).copied())
+        };
+        Some(at(0).map(|c0| {
+            [
+                c0,
+                at(1).unwrap_or(0),
+                at(2).unwrap_or(0),
+                at(3).unwrap_or(0),
+            ]
+        }))
+    }
+
     /// The controller rumble the frame's last tick left
     /// (`World::rumble_frame`, `FUN_80018DB0`'s payload), which both play
     /// hosts hand their gamepad after the frame's ticks: the native window
@@ -494,6 +515,17 @@ impl<S: AudioSink> BootSession<S> {
             self.host.world.note_score_vsync(n);
             let events = self.score_shadow.last_events();
             self.host.world.note_score_vsync_events(events);
+            // The same calc and the three behind it for the battle frame's
+            // blanks (`World::note_score_blank_cycles`).
+            match self.score_blank_seat_cycles() {
+                Some(Some(c)) => self.host.world.note_score_blank_cycles(c),
+                // A seat outside its span hands nothing over.
+                Some(None) => {}
+                None => self
+                    .host
+                    .world
+                    .note_score_blank_cycles(self.score_shadow.blank_cycles()),
+            }
         }
         // The camera's half after it: route this tick's op-0x45 events,
         // advance the globals, and reset them on a scene entry

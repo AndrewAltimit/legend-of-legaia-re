@@ -360,6 +360,21 @@ pub struct WorldToggles {
     /// model, so [`Self::pin_retail`] leaves it alone; the native session
     /// raises it from `LEGAIA_BATTLE_GROUNDED_FRAME_COST=1`.
     pub battle_grounded_frame_cost: bool,
+    /// On by default, read by the grounded table alone: a turn pick's
+    /// side-band slot read is priced sector by sector in the frames its
+    /// sectors land in, and on the pass that issues it
+    /// (`grounded_cost::SideBandSlot`), in place of one mean over the
+    /// stage. PCSX-Redux's drive only; a drive that seeks keeps the mean.
+    /// The native session lowers it from
+    /// `LEGAIA_BATTLE_SIDEBAND_SECTOR_COST=0`.
+    pub battle_sideband_sector_cost: bool,
+    /// On by default, read by the grounded table alone: each vertical blank
+    /// a battle frame's time spans is charged the score calc of that blank,
+    /// the notes it keys and the events it decodes
+    /// (`World::note_score_blank_cycles`, `grounded_cost::with_scored_interrupts`),
+    /// in place of the handler's mean. PCSX-Redux's timing only. The native
+    /// session lowers it from `LEGAIA_BATTLE_SCORE_BLANK_COST=0`.
+    pub battle_score_blank_cost: bool,
     /// On by default: the battle census decides each primitive by the
     /// dispatcher leaves' own rules on the GTE's integer corners (the winding
     /// test with its zero kept, the near floor on `OTZ`, the off-screen test
@@ -1411,6 +1426,8 @@ impl WorldToggles {
             derived_frame_cost: true,
             battle_derived_frame_cost: false,
             battle_grounded_frame_cost: false,
+            battle_sideband_sector_cost: true,
+            battle_score_blank_cost: true,
             battle_census_retail_culls: true,
             battle_floor_walk_whole: true,
             battle_leaf_party: true,

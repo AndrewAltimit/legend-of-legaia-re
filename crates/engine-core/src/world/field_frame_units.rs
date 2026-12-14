@@ -829,6 +829,18 @@ pub fn score_vblank_x100(keyed: u32, flushed: u32) -> i64 {
         / CYCLES_PER_HBLANK_X100
 }
 
+/// One vblank's score calc over a quiet one, in cycles: the `keyed` note-ons
+/// it keys, the `flushed` voices the vblank before keyed and the other
+/// events it decodes ([`score_vblank_x100`] and [`score_event_cycles`] on
+/// one scale). The battle frame's grounded table charges it to the frame
+/// whose time spans the blank (`grounded_cost::with_scored_interrupts`).
+pub fn score_vblank_cycles(keyed: u32, flushed: u32, events: ScoreEvents) -> u32 {
+    (i64::from(keyed) * (SCORE_KEY_ON_CYCLES + SCORE_NOTE_ON_FILM_EXCESS_CYCLES)
+        + i64::from(flushed) * SCORE_KEY_ON_FLUSH_CYCLES
+        + i64::from(score_event_cycles(events)))
+    .clamp(0, i64::from(u32::MAX)) as u32
+}
+
 /// Where a frame's time starts in its vsync, in hblanks x 100: the pacer's
 /// `VSync(step)` returns once the vblank's handler has run, and the frame
 /// time `FUN_800173BC` reads (`VSync(1)`) counts from that return, so the

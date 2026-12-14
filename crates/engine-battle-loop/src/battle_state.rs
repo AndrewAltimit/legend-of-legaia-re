@@ -1320,6 +1320,10 @@ pub struct BattleState {
     /// first (`World::battle_sm_pass_due`): where the page two battle frames
     /// back was drawn (`World::cast_frame_persist_vsyncs`).
     pub frame_start_ticks: [Option<u64>; 3],
+    /// The world tick (`World::score_tick`) the pass in progress opened on:
+    /// the clock the score's blank counts are stamped on
+    /// (`World::score_blank_cycles_at`).
+    pub pass_open_score_tick: Option<u64>,
     /// The battle frame the actor anim tick last ran its pass on
     /// (`World::battle_anim_pass_vsyncs`).
     pub anim_pass_frame: Option<u64>,
@@ -2399,6 +2403,7 @@ impl BattleState {
             surface_pass_frame: None,
             surface_pass_due: false,
             frame_start_ticks: [None; 3],
+            pass_open_score_tick: None,
             anim_pass_frame: None,
             action_fx_pass_frame: None,
             summon_fx_pass_frame: None,

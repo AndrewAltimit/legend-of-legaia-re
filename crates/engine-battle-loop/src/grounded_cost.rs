@@ -373,6 +373,56 @@ pub const TEMPLATE_FLOOR_CYCLES: u32 = 735;
 /// hblanks over the interpreter's work plus the blanks' interrupts.
 pub const SIDE_BAND_READ_IRQ_CYCLES: u64 = 8160;
 
+/// One sector of a side-band slot's read as the frame it lands in pays for
+/// it: the data-ready interrupt through the response dispatcher
+/// `FUN_8005DAB0` into the read poller `FUN_8003EF14`, `3771` cycles on the
+/// interpreter (the field's streamed reads run the same pair,
+/// `field_frame_units::cd_sector_irq_x100`). The mean
+/// [`SIDE_BAND_READ_IRQ_CYCLES`] spreads a slot's `33` sectors over its whole
+/// stage; they land in the read's second half, one every `0.4` vsyncs, after
+/// the first sector's latency
+/// (`battle_cd_drive::PCSX_READ_FIRST_SECTOR_CYCLES`). Over the Done bands of
+/// the party-arts recordings a frame no sector lands in reads its film's
+/// level (`398` frames, median `0`) and one that takes four, five or six
+/// reads `7`, `9` and `12` hblanks over it (`141` frames), the second
+/// blank's handler among them where the sectors carry the frame to it.
+///
+/// REF: FUN_8005DAB0, FUN_8003EF14
+pub const SIDE_BAND_SECTOR_IRQ_CYCLES: u64 = 3771;
+/// The pass whose transfer SM issues a slot's read (`FUN_801F17F8` phase
+/// `1`: the file open, `CdlSetloc`, `CdlSetmode` and `CdlReadN` through the
+/// queue `FUN_8003E800`, each `CdControl` waiting out its acknowledge
+/// interrupt in `CdSync`): `9.5` hblanks over the film's level at the median
+/// of the same recordings' `40` issuing frames.
+///
+/// REF: FUN_801F17F8, FUN_8003E800
+pub const SIDE_BAND_ISSUE_CYCLES: u64 = 20_444;
+/// Cycles between two sectors of a double-speed read (`150` a second).
+pub const SIDE_BAND_SECTOR_PERIOD_CYCLES: u64 = 33_868_800 / 150;
+/// Sectors of one side-band slot (`0x10800` bytes).
+pub const SIDE_BAND_SLOT_SECTORS: u64 = 33;
+
+/// Where a side-band slot's read stands against the frame being priced.
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
+pub struct SideBandSlot {
+    /// Cycles from the frame's opening to the slot's first sector (negative
+    /// once the sectors are landing); `None` while no read is issued.
+    pub first_sector: Option<i64>,
+    /// The frame's own transfer SM issues the read
+    /// ([`SIDE_BAND_ISSUE_CYCLES`]).
+    pub issues: bool,
+}
+
+/// The sectors of a slot whose first lands `first` cycles into the frame
+/// that land inside its first `len` cycles.
+pub fn side_band_sectors_in(first: i64, len: u64) -> u64 {
+    let period = SIDE_BAND_SECTOR_PERIOD_CYCLES as i64;
+    let len = len.min(i64::MAX as u64) as i64;
+    (0..SIDE_BAND_SLOT_SECTORS as i64)
+        .filter(|k| (0..len).contains(&(first + k * period)))
+        .count() as u64
+}
+
 /// The effect walker `FUN_801E0080`: its call, a first-pass sweep, a live
 /// child's step, its draw, a retired child's visit and each advance of its
 /// overrun, exact on every frame read.
@@ -457,9 +507,31 @@ const fn cycles_of(hblanks: u64) -> u64 {
     hblanks * dc::PCSX_CYCLES_PER_HBLANK_NUM / dc::PCSX_CYCLES_PER_HBLANK_DEN
 }
 
+/// What [`VBLANK_IRQ_CYCLES`] holds of the score's calc `FUN_80062F98` over
+/// a vblank that keys nothing: the handler's mean over the strike states
+/// (`6.8` hblanks) less a quiet tick's (`5.9`). A frame whose blanks' own
+/// calcs are known ([`GroundedWorld::blank_score`]) pays those in its place.
+pub const VBLANK_SCORE_MEAN_CYCLES: u64 = 1_937;
+
 /// `work` cycles with the interrupts the frame takes: its own, and a blank's
 /// each time the running total reaches one.
 pub fn with_interrupts(work: u64) -> u64 {
+    with_scored_interrupts(work, &[None; 4])
+}
+
+/// [`with_interrupts`] with the score's calc of each blank the frame can
+/// reach, in cycles over a quiet one (`score[n]` the blank `n` blanks past
+/// the frame's first); a blank with no count keeps the handler's mean. The
+/// vblank handler runs the score's calc, so a blank whose calc keys a burst
+/// of notes costs the frame that spans it ten or twenty hblanks more: on
+/// Demon Fly's strike (`battle_map02_demon_fly_strike`) the interpreter's
+/// handler runs `28.0` hblanks on one blank against `11.8` on its
+/// neighbours, and the recording's frame there reads `542` against `505`,
+/// the second blank reached with it, which keeps the ring on step `3` for
+/// sixteen frames more.
+///
+/// REF: FUN_80062F98, FUN_80016B6C
+pub fn with_scored_interrupts(work: u64, score: &[Option<u32>; 4]) -> u64 {
     let mut total = work + FRAME_IRQ_CYCLES;
     let mut n = 0;
     loop {
@@ -473,7 +545,10 @@ pub fn with_interrupts(work: u64) -> u64 {
         if total < cycles_of(at) {
             return total;
         }
-        total += handler;
+        total += match score.get(n as usize).copied().flatten() {
+            Some(calc) => handler - VBLANK_SCORE_MEAN_CYCLES + u64::from(calc),
+            None => handler,
+        };
         n += 1;
     }
 }
@@ -517,6 +592,10 @@ pub struct GroundedWorld {
     /// The side-band applier's stage is up: a data read is in flight
     /// ([`SIDE_BAND_READ_IRQ_CYCLES`]).
     pub side_band_read: bool,
+    /// The slot read the stage walk times, where the world holds its issue
+    /// pass: its sectors are priced in the frames they land in
+    /// ([`SIDE_BAND_SECTOR_IRQ_CYCLES`]) in place of the stage's mean.
+    pub side_band_slot: Option<SideBandSlot>,
     /// The words of the table the frame's window opens on, the one built
     /// before it ([`table_words`]).
     pub table_words: u32,
@@ -525,6 +604,10 @@ pub struct GroundedWorld {
     /// Cycles the caller holds of its own: an art commit's `"ME"` decode,
     /// the scanline wash.
     pub extra_cycles: u64,
+    /// The score calc of each vertical blank the frame can reach, in cycles
+    /// over a quiet one, where the host hands the counts over
+    /// ([`with_scored_interrupts`]).
+    pub blank_score: [Option<u32>; 4],
 }
 
 /// A frame's grounded price by term, in cycles.
@@ -697,13 +780,42 @@ pub fn frame_terms(u: &DerivedUnits, w: &GroundedWorld) -> GroundedTerms {
     // The read's interrupts stretch the frame like its work does, so a
     // blank can land inside them.
     let work = t.work();
-    let read = dma_irq_cycles(w.table_words, w.party)
-        + if w.side_band_read {
-            SIDE_BAND_READ_IRQ_CYCLES
-        } else {
-            0
-        };
-    t.irqs = with_interrupts(work + read) - work;
+    let dma = dma_irq_cycles(w.table_words, w.party);
+    t.irqs = match w.side_band_slot {
+        // The slot's sectors that land inside the frame, which each one
+        // lengthens in turn.
+        Some(slot) => {
+            let fixed = dma
+                + if slot.issues {
+                    SIDE_BAND_ISSUE_CYCLES
+                } else {
+                    0
+                };
+            let mut sectors = 0;
+            loop {
+                let total = with_scored_interrupts(
+                    work + fixed + sectors * SIDE_BAND_SECTOR_IRQ_CYCLES,
+                    &w.blank_score,
+                );
+                let landed = slot
+                    .first_sector
+                    .map_or(0, |first| side_band_sectors_in(first, total));
+                if landed <= sectors {
+                    break total - work;
+                }
+                sectors = landed;
+            }
+        }
+        None => {
+            let read = dma
+                + if w.side_band_read {
+                    SIDE_BAND_READ_IRQ_CYCLES
+                } else {
+                    0
+                };
+            with_scored_interrupts(work + read, &w.blank_score) - work
+        }
+    };
     t
 }
 
@@ -855,6 +967,70 @@ mod tests {
         );
         assert_eq!(read.irqs, t.irqs + SIDE_BAND_READ_IRQ_CYCLES);
         assert!((15..30).contains(&t.hblanks()), "{}", t.hblanks());
+    }
+
+    /// A side-band slot's sectors are paid by the frames they land in: none
+    /// on the issuing pass (the first sector is `12.8` vsyncs out), the
+    /// issue's own work there, and each sector's interrupt once they land.
+    #[test]
+    fn a_slot_read_is_paid_where_its_sectors_land() {
+        let period = SIDE_BAND_SECTOR_PERIOD_CYCLES as i64;
+        // Three sectors inside a window of three periods, the first two
+        // behind it and the rest ahead.
+        assert_eq!(side_band_sectors_in(-2 * period, 3 * period as u64), 3);
+        assert_eq!(side_band_sectors_in(7_229_850, 1_200_000), 0);
+        // The slot's last sector long gone.
+        assert_eq!(side_band_sectors_in(-40 * period, 1_200_000), 0);
+        let quiet = frame_terms(&DerivedUnits::default(), &GroundedWorld::default());
+        let slot = |first_sector, issues| {
+            frame_terms(
+                &DerivedUnits::default(),
+                &GroundedWorld {
+                    side_band_read: true,
+                    side_band_slot: Some(SideBandSlot {
+                        first_sector,
+                        issues,
+                    }),
+                    ..Default::default()
+                },
+            )
+            .irqs
+        };
+        assert_eq!(slot(None, false), quiet.irqs);
+        assert_eq!(
+            slot(Some(7_229_850), true),
+            quiet.irqs + SIDE_BAND_ISSUE_CYCLES
+        );
+        // An empty frame is short of one sector period: a read in flight
+        // lands at most one sector in it.
+        assert_eq!(
+            slot(Some(-period + 10), false),
+            quiet.irqs + SIDE_BAND_SECTOR_IRQ_CYCLES
+        );
+    }
+
+    /// A blank whose score calc is known pays it in place of the handler's
+    /// mean, and a burst can carry the frame to the next blank.
+    #[test]
+    fn a_blank_pays_its_own_score_calc() {
+        let one = cycles_of(300);
+        let mean = Some(VBLANK_SCORE_MEAN_CYCLES as u32);
+        assert_eq!(
+            with_scored_interrupts(one, &[mean; 4]),
+            with_interrupts(one)
+        );
+        assert_eq!(
+            with_scored_interrupts(one, &[Some(0); 4]),
+            with_interrupts(one) - VBLANK_SCORE_MEAN_CYCLES
+        );
+        // Ten hblanks short of the second blank with a quiet first one, and
+        // a sixteen-hblank burst on it: the second blank's handler lands too.
+        let near = cycles_of(VBLANK_HBLANKS.1 - 10) - FRAME_IRQ_CYCLES - VBLANK_IRQ_CYCLES.0;
+        let burst = [Some(cycles_of(16) as u32), None, None, None];
+        assert_eq!(
+            with_scored_interrupts(near, &burst),
+            with_interrupts(near) - VBLANK_SCORE_MEAN_CYCLES + cycles_of(16) + VBLANK_IRQ_CYCLES.1
+        );
     }
 
     /// A part on the morph stage costs its calls and its vertices in the
