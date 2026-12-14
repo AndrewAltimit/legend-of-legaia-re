@@ -244,6 +244,25 @@ impl LegaiaRuntime {
             .unwrap_or_default()
     }
 
+    /// Per-terrain-draw place in the frame's link order, parallel to
+    /// [`Self::field_terrain_slots`] (the page's `linkClass`): a decoration
+    /// cell links in the sweep's order by its cell, after the actor lists
+    /// (`camera_frame::overworld_link_rank`, the native field branch's
+    /// `link_rank_marks`). Read only while the frame links by entry
+    /// ([`Self::play_render_link_entries`]).
+    pub fn field_terrain_link_ranks(&self) -> Vec<u32> {
+        use legaia_engine_field::camera_frame::{OverworldLinkClass as Link, overworld_link_rank};
+        self.field
+            .as_ref()
+            .map(|f| {
+                f.terrain
+                    .iter()
+                    .map(|d| overworld_link_rank(Link::Decoration, d.cell))
+                    .collect()
+            })
+            .unwrap_or_default()
+    }
+
     /// Per-terrain-draw depth-cue word, parallel to
     /// [`Self::field_terrain_slots`]: `1` the raised low bit of the cue
     /// weight (the cell's colour word carries a flag,

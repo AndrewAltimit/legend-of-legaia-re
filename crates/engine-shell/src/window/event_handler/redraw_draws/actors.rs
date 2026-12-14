@@ -29,6 +29,7 @@ impl<'m> DrawCtx<'_, 'm> {
             nclip_marks,
             order_marks,
             color_order_marks,
+            color_link_rank_marks,
             ..
         } = out;
         // The player's untextured mesh half (pants /
@@ -65,6 +66,14 @@ impl<'m> DrawCtx<'_, 'm> {
                         | legaia_engine_render::DRAW_ORDER_NEAR_CLEAN,
                 ));
             }
+            // The lead's list links first (`OverworldLinkClass::Player`).
+            color_link_rank_marks.push((
+                color_draws.len(),
+                legaia_engine_field::camera_frame::overworld_link_rank(
+                    legaia_engine_field::camera_frame::OverworldLinkClass::Player,
+                    (0, 0),
+                ),
+            ));
             color_draws.push(ColorSceneDraw {
                 mesh,
                 // The posed half already stands where the GTE puts it

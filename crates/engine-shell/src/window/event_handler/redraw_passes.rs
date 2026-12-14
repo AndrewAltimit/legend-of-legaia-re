@@ -1427,17 +1427,38 @@ impl PlayWindowApp {
             }
             self.session.seat_field_fog(&fog, centre);
         }
+        let link_entries = self.field_frame_links_entries();
         let view = self.host_view();
         let mut prims = view.fog_prims_spanning(
             self.frame_cutscene_view,
             self.dynamic_lighting,
             legaia_engine_camera::widescreen::stage_extra(self.view_widen()),
+            link_entries,
         );
         prims.extend(view.beam_prims_spanning(
             self.dynamic_lighting,
             legaia_engine_camera::widescreen::stage_extra(self.view_widen()),
         ));
         prims
+    }
+
+    /// Whether this field frame draws each ordering-table entry in link
+    /// order: `set_field_prim_order`'s gate under the renderer's PSX-mode
+    /// one, on a mode that links by entry (`camera_frame::prim_link_entries`).
+    pub(super) fn field_frame_links_entries(&self) -> bool {
+        let draw_mode = self.session.frame_draw_mode();
+        let psx = self.win.renderer.as_ref().is_some_and(|r| r.psx_mode());
+        draw_mode == legaia_engine_mode::mode::SceneMode::Field
+            && psx
+            && legaia_engine_field::camera_frame::prim_link_entries(draw_mode)
+            && std::env::var_os("LEGAIA_DIAG_NO_LINK_ENTRIES").is_none()
+            && legaia_engine_world_views::field_view_window::field_prim_link_order_under(
+                &self.session.host.world,
+                draw_mode,
+                &self.session.camera,
+                self.field_debug_camera,
+                psx,
+            )
     }
 
     /// This frame's actor drop shadows (retail's `FUN_8001C394` blob), the

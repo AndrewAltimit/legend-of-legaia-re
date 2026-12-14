@@ -83,12 +83,30 @@ impl LegaiaRuntime {
         self.fx_depth_affine = Some(fx.depth_affine());
         let lit = self.options_state.enhanced_lighting;
         let cutscene = self.drawn_cutscene_view();
+        // Native's gate (`field_frame_links_entries`): a PSX field frame
+        // whose meshes link draws each entry in link order, and a sheet keys
+        // at the far edge of its own.
+        let psx = self.psx_render();
+        let link_entries = psx
+            && self.scene_host.host().is_some_and(|h| {
+                let mode = h.world.draw_mode();
+                mode == legaia_engine_mode::mode::SceneMode::Field
+                    && legaia_engine_field::camera_frame::prim_link_entries(mode)
+                    && legaia_engine_world_views::field_view_window::field_prim_link_order_under(
+                        &h.world,
+                        mode,
+                        self.scene_host.camera(),
+                        self.page_debug_camera.get(),
+                        psx,
+                    )
+            });
         self.host_view_at(self.field_pass_box())
             .map(|v| {
                 let mut prims = v.fog_prims_spanning(
                     cutscene,
                     lit,
                     legaia_engine_camera::widescreen::stage_extra(self.page_toggles.view_widen),
+                    link_entries,
                 );
                 prims.extend(v.beam_prims_spanning(
                     lit,

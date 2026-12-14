@@ -88,9 +88,10 @@ cell's do: the hall bakes in two halves by the flag and draws the second with
 The play page links its one hall mesh the same way (`singlePrimLink`, with
 the far-corner records as a run of their own).
 
-Not modelled: a posed prop's record flag `0x800`, and on the field and in the dance
-hall the order inside one bucket (retail's last-linked-first, which the battle and the
-overworld draw: [one entry draws its last link first](#one-entry-draws-its-last-link-first)).
+The field draws the order inside one entry too (retail's last-linked-first:
+[one entry draws its last link first](#one-entry-draws-its-last-link-first)).
+Not modelled: a posed prop's record flag `0x800`, and the order inside one bucket in
+the dance hall.
 
 A clean frame keeps per-pixel depth with one exception, the near shift. A field
 actor carrying the near-bucket bit - the player on a cell without `0x1000`, an NPC
@@ -238,6 +239,29 @@ rounding, and the window and the page drew it differently toward the horizon. Th
 order word and the link base ride above `flags.z`'s occlusion bit on the native host,
 where the curve holds `flags.w`; the page takes them in `u_prim_mean_depth` and each
 placement's `linkClass` (`field_placement_link_ranks`).
+
+<a id="the-field-links-in-the-same-class-order"></a>
+The field draws that order as well (`camera_frame::prim_link_entries` takes
+`SceneMode::Field`), in the overworld's class order (`OverworldLinkClass`). A packet's
+address in the frame's arena is its place in the link order, and the field tables read:
+the lead's body first, its drop-shadow cells straight after it, then the placed objects
+and the NPCs (the actor lists), then the decoration sweep's cells in grid order (rows
+outer, columns inner), the ground emitter's cells, and last the fog sheets
+(`mei_house_door_pcsx`, `chest_open_trace_pcsx`, `nilboa2_field_door_hop`; inside each
+object the packets ascend in the mesh's own primitive order). So of a wall quad and the
+floor quad under it in one cell's mesh, linked at one entry, the floor (the earlier
+primitive) paints over the wall's last row: `s4_rimelm_door_transition` drew `83` pixels
+of a ground quad's top row from the wall above it. Three things follow the entry:
+
+- a mesh primitive keys at its integer entry, stepped back by its place in the order,
+  as in battle;
+- a drop-shadow cell stands at the head of its entry (`World::field_drop_shadows`), over
+  a floor primitive linked there after it;
+- a fog sheet stands at the far edge of its entry (`FogQuad::linked_at_entry`), under
+  every mesh primitive of it.
+
+The page stages the same ranks (`field_terrain_link_ranks`,
+`field_placement_link_ranks`, an NPC with the actors). Grade `capture` (the tables).
 
 Doomsday's arm `0x0A` (PROT 0965) is the clearest case: its blue planet is an opaque disc
 (word `0x48000000`, radius `320`) and an additive disc around it (word `0xC9000000`,

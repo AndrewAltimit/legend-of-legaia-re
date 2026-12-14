@@ -202,6 +202,33 @@ pub(in crate::window) fn battle_prims_diag_path() -> Option<&'static std::path::
         .as_deref()
 }
 
+/// `LEGAIA_DIAG_PRIMS_ANY_MODE=1`: write the census on field, overworld and
+/// minigame frames too, for a field state's table (`ot-census-diff.py`). The
+/// rows' `ot` stays the battle leaf's bucket; a field reader pairs on page,
+/// CLUT and corners. Read once.
+pub(in crate::window) fn prims_diag_any_mode() -> bool {
+    static ON: std::sync::OnceLock<bool> = std::sync::OnceLock::new();
+    *ON.get_or_init(|| std::env::var_os("LEGAIA_DIAG_PRIMS_ANY_MODE").is_some())
+}
+
+/// The field layers' draw watermarks of the frame being built, for the census
+/// header under [`prims_diag_any_mode`]: `(layer, textured draws, colour
+/// draws)` after each layer pushed.
+pub(in crate::window) static LAYER_MARKS: std::sync::Mutex<Vec<(&'static str, usize, usize)>> =
+    std::sync::Mutex::new(Vec::new());
+
+/// Note a layer's end in [`LAYER_MARKS`] (a census frame only).
+pub(in crate::window) fn note_layer(name: &'static str, textured: usize, color: usize) {
+    if prims_diag_any_mode()
+        && let Ok(mut m) = LAYER_MARKS.lock()
+    {
+        if name == "start" {
+            m.clear();
+        }
+        m.push((name, textured, color));
+    }
+}
+
 /// Whether this battle frame's census is written: always, unless
 /// `LEGAIA_DIAG_BATTLE_PRIMS_TICKS=<tick>,..` names the ticks to keep.
 /// Read once.

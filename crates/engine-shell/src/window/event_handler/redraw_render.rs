@@ -321,7 +321,8 @@ impl PlayWindowApp {
         // `LEGAIA_DIAG_BATTLE_PRIMS=<path>`: this battle frame's primitives,
         // one packet a line; the screen primitives join below.
         let mut prim_census = (super::redraw_gpu_cost::battle_prims_diag_path().is_some()
-            && self.session.host.world.mode == SceneMode::Battle
+            && (self.session.host.world.mode == SceneMode::Battle
+                || super::redraw_gpu_cost::prims_diag_any_mode())
             && super::redraw_gpu_cost::battle_prims_diag_tick(self.tick_no))
         .then(|| {
             use super::redraw_gpu_cost::{CensusPass, battle_prim_census_meshes};
@@ -330,6 +331,13 @@ impl PlayWindowApp {
                 self.session.frame_draw_mode(),
             );
             let mut out = format!("{{\"tick\":{}}}\n", self.tick_no);
+            if let Ok(m) = super::redraw_gpu_cost::LAYER_MARKS.lock() {
+                for (name, t, c) in m.iter() {
+                    out.push_str(&format!(
+                        "{{\"layer\":\"{name}\",\"tex\":{t},\"color\":{c}}}\n"
+                    ));
+                }
+            }
             out.push_str(&battle_prim_census_meshes(
                 CensusPass {
                     draws: &draws,

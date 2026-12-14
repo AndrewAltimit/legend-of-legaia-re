@@ -363,8 +363,14 @@ pub fn prim_link_order(mode: SceneMode) -> bool {
 
 /// Whether this frame draws each ordering-table entry in link order
 /// (`Renderer::set_link_entries`, the play page's `setLinkEntries`): in
-/// battle and on the overworld. Of two packets on one entry the
-/// later-linked draws first (`AddPrim` prepends), opaque or not.
+/// battle, on the overworld and on the field. Of two packets on one entry
+/// the later-linked draws first (`AddPrim` prepends), opaque or not.
+///
+/// The field links in the overworld's class order ([`OverworldLinkClass`]):
+/// its tables hold the lead's packets first in the frame's arena, then the
+/// placed objects' and the NPCs', then the decoration cells' in grid order,
+/// the ground's, and the fog sheets' last (`mei_house_door_pcsx`,
+/// `chest_open_trace_pcsx`, `nilboa2_field_door_hop`).
 ///
 /// The overworld's leaves (PROT 0901, `0x801F7644..0x801F8690`) link as the
 /// field's do: `AVSZ3` / `AVSZ4`, then `mfc2 OTZ` / `andi 0xFFFC` / `addu`
@@ -373,7 +379,10 @@ pub fn prim_link_order(mode: SceneMode) -> bool {
 /// linked first paints over the other. Retail's order across the frame is
 /// [`OverworldLinkClass`]'s.
 pub fn prim_link_entries(mode: SceneMode) -> bool {
-    matches!(mode, SceneMode::Battle | SceneMode::WorldMap)
+    matches!(
+        mode,
+        SceneMode::Battle | SceneMode::WorldMap | SceneMode::Field
+    )
 }
 
 /// The ordering-table shift byte `0x1F8003A4` on the overworld: `3` in the

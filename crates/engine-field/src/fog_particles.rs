@@ -335,6 +335,28 @@ impl FogQuad {
     /// the pass's own view gives the pass's quad back; `None` where the
     /// half culls through `view`, and `self` for a quad with no
     /// [`Self::source`].
+    /// The half as a frame that draws each ordering-table entry in link order
+    /// keys it (`camera_frame::prim_link_entries`): at the far edge of its
+    /// entry, behind every mesh primitive linked there.
+    ///
+    /// The field render pass emits the pool after the actor lists and the
+    /// decoration sweep, so a sheet is the last link of its entry and
+    /// `AddPrim`'s prepend draws it first: a ledge or a cell on the same
+    /// entry paints over it. A retail table of `nilboa2` holds every sheet
+    /// packet above the terrain's in the frame's arena. On its exact `SZ`
+    /// the sheet stood in front of whichever primitive of the entry linked
+    /// behind its fraction.
+    pub fn linked_at_entry(mut self, view: &FogView) -> FogQuad {
+        if self.scene_key.is_none() {
+            return self;
+        }
+        // An entry spans `32` of `SZ` ([`Self::ot_index`] is `SZ >> 5`).
+        let sz = (self.ot_index + 1) as f32 * 32.0 - 1.0 / 64.0;
+        self.depth = view.ndc_at_sz(sz);
+        self.scene_key = Some(view.w_at_sz(sz)).filter(|w| w.is_finite() && *w > 0.0);
+        self
+    }
+
     pub fn reproject(&self, view: &FogView) -> Option<FogQuad> {
         let Some(src) = self.source else {
             return Some(*self);

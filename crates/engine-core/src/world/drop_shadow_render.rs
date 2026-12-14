@@ -89,6 +89,9 @@ impl World {
             return Vec::new();
         }
         let curve_bias = self.overworld_curve_bias();
+        let link_entries = link_order
+            && self.draw_mode() == SceneMode::Field
+            && legaia_engine_field::camera_frame::prim_link_entries(SceneMode::Field);
         let proj = self.field_fx_view(view);
         // The cells' corners go through the GTE's own integer `RTPT`
         // (`FUN_8001C394`) under the matrix `FUN_800172C0` loads, rebuilt
@@ -124,15 +127,27 @@ impl World {
                     let near_undo = if near { SHADOW_NEAR_SLOTS } else { 0 };
                     let sz = (cell.ot_index + near_undo) * 4;
                     let sz = sz.saturating_sub(if near { 320 } else { 0 });
+                    // A frame that draws each table entry in link order
+                    // stands the cell at the head of its entry (`32` of
+                    // `SZ`): the blob is linked from its actor's own draw,
+                    // ahead of the placed objects and the decoration sweep,
+                    // so `AddPrim`'s prepend draws it over a floor primitive
+                    // of the same entry (`mei_house_door_pcsx`: the lead's
+                    // cell and the porch quad under it, both entry `334`).
+                    let sz = if link_entries {
+                        (sz & !31) as f32 + 1.0 / 64.0
+                    } else {
+                        sz as f32
+                    };
                     if link_order {
-                        cell.depth = proj.ndc_at_sz(sz as f32).map(|d| [d; 4]);
+                        cell.depth = proj.ndc_at_sz(sz).map(|d| [d; 4]);
                     }
                     // The same link sorts the cell among the scene's blended
                     // primitives: retail's table holds the blob and every
                     // effect packet, so the Genesis Tree's additive rays,
                     // linked nearer, wash over the blobs under Vahn and Noa
                     // (`vozz_tree_burst`).
-                    cell.scene_key = Some(proj.w_at_sz(sz as f32));
+                    cell.scene_key = Some(proj.w_at_sz(sz));
                     cell
                 }));
             }

@@ -142,7 +142,7 @@ impl<'a> HostView<'a> {
         cutscene: Option<FieldCameraView>,
         enhanced_lighting: bool,
     ) -> Vec<ScreenPrim> {
-        self.fog_prims_spanning(cutscene, enhanced_lighting, 0)
+        self.fog_prims_spanning(cutscene, enhanced_lighting, 0, false)
     }
 
     /// [`Self::fog_prims`] for a widescreen view `extra` stage pixels wider
@@ -150,11 +150,17 @@ impl<'a> HostView<'a> {
     /// (`FogPool::margin`, the sheets the 4:3 screen test freed, carried on
     /// draw-only) join the pool's own, so a sheet drifting past the old edge
     /// keeps drawing in the margin. `extra = 0` is [`Self::fog_prims`].
+    ///
+    /// `link_entries` is the host's "this field frame draws each
+    /// ordering-table entry in link order" (`camera_frame::prim_link_entries`
+    /// under PSX mode): a field sheet then keys at the far edge of its entry
+    /// (`FogQuad::linked_at_entry`).
     pub fn fog_prims_spanning(
         &self,
         cutscene: Option<FieldCameraView>,
         enhanced_lighting: bool,
         extra: i16,
+        link_entries: bool,
     ) -> Vec<ScreenPrim> {
         let world = self.world;
         let mut out: Vec<ScreenPrim> = Vec::new();
@@ -164,6 +170,10 @@ impl<'a> HostView<'a> {
             // the vsyncs between the pool's passes.
             let drawn = self.frame(cutscene).field_view();
             let reproject = world.fog_reprojection(drawn.as_ref());
+            let link_view = drawn
+                .as_ref()
+                .filter(|_| link_entries)
+                .map(|d| world.field_fx_view(d));
             // A `filter_map` gives `extend` no size, and the per-frame vec
             // would grow by doubling: one allocation, as before the cull.
             let margin: &[legaia_engine_field::fog_particles::FogQuad] = if extra > 0 {
@@ -180,6 +190,10 @@ impl<'a> HostView<'a> {
                     .filter_map(|q| match &reproject {
                         Some(v) => q.reproject(v),
                         None => Some(*q),
+                    })
+                    .map(|q| match &link_view {
+                        Some(v) => q.linked_at_entry(v),
+                        None => q,
                     })
                     .map(|q| {
                         let mut prim =
