@@ -37,8 +37,8 @@ The text encoding, the accent cells and the route that lifts an official transla
 | `legaia-extract`, all eight steps | yes | yes | yes | yes |
 | Scene assets load (`legaia-engine info`) | yes | yes | yes | yes |
 | Desktop engine: logos, title in the disc's language, New Game, the opening cutscene | yes | yes | yes | yes |
-| Dialog rows in the disc's language, in the dialog face, accents drawn | yes | not run | not run | not run |
-| First town, pause menu, item names and descriptions in the disc's language | yes | yes | yes | not run |
+| Dialog rows in the disc's language, in the dialog face, accents drawn | yes | yes | not captured | yes |
+| First town, pause menu, item names and descriptions in the disc's language | yes | yes | yes | yes |
 | A battle: prompt, command ring, a spell, damage | yes | yes | yes | yes |
 | Battle chip words in the disc's language | yes | yes | yes | yes |
 | Shops, minigames, the rest of the story | not verified | not verified | not verified | not verified |
@@ -188,6 +188,7 @@ prot-extract build-map --usa extracted --other extracted-fr -o crates/prot/data/
 - **PAL rules and timing.** The engine applies the NTSC-U stat boost and spoils split on every disc, and runs its simulation at the NTSC rate. A PAL mode would need the two rule switches and a 50 Hz clock.
 - **Captions outside the dialog box.** The opening's centred captions draw with wide word gaps on the French and Italian discs and tight on the German one. The PAL field overlays carry three routines with no USA counterpart that save the padding word, clear it, draw, and restore it (French `0x801D18E0`, `0x801E7564`, `0x801F0FDC`); what they draw is not traced, and the French and Italian preprocessors' x-tab escape (`0xC1 n`, `n >= 8`) is not ported either.
 - **The SCEE logo** draws with a seam down its middle: its 256-entry CLUT block is read as one palette.
+- **Unseen glyphs and tight chips.** The Spanish `ñ`, `¿` and `¡` have cells on both pages and widths in both tables, and the accented vowels draw in dialog, the menu and battle; no captured line happened to use those three. The Spanish `Comenzar` tab runs into the name tab beside it, whose seat is placed for `Begin`. The Italian round prompt's second chip reads `Esegui`, which has not been checked against the disc's script.
 - **RAM addresses.** A reader that recognises a routine by the address of a RAM cell, or by an instruction sequence the PAL build changed, does not match on a PAL disc. Mapping the cells needs pairs measured from aligned instructions on both builds, which the map does not carry yet.
 - **The browser play page** refuses a PAL disc by name and says the desktop engine plays it. Taking one needs the map path at five places in `crates/web-play`: the executable read, the scene host's index, the dialog face, the title page and strips, and the refusal itself, then a rebuilt bundle.
 - **Legaia Explorer and the asset viewer** read a PAL disc's static tables through the map (equipment labels, the battle-backdrop mirror table) and item names at the build's own table; neither was run on a PAL disc for this page.

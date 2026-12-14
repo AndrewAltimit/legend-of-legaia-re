@@ -34,8 +34,8 @@
       <tr><td><code>legaia-extract</code>, all eight steps</td><td>yes</td><td>yes</td><td>yes</td><td>yes</td></tr>
       <tr><td>Scene assets load</td><td>yes</td><td>yes</td><td>yes</td><td>yes</td></tr>
       <tr><td>Desktop engine: logos, title in the disc's language, New Game, the opening cutscene</td><td>yes</td><td>yes</td><td>yes</td><td>yes</td></tr>
-      <tr><td>Dialog rows in the disc's language, in the dialog face, accents drawn</td><td>yes</td><td>not run</td><td>not run</td><td>not run</td></tr>
-      <tr><td>First town, pause menu, item names and descriptions in the disc's language</td><td>yes</td><td>yes</td><td>yes</td><td>not run</td></tr>
+      <tr><td>Dialog rows in the disc's language, in the dialog face, accents drawn</td><td>yes</td><td>yes</td><td>not captured</td><td>yes</td></tr>
+      <tr><td>First town, pause menu, item names and descriptions in the disc's language</td><td>yes</td><td>yes</td><td>yes</td><td>yes</td></tr>
       <tr><td>A battle: prompt, command ring, a spell, damage</td><td>yes</td><td>yes</td><td>yes</td><td>yes</td></tr>
       <tr><td>Battle chip words in the disc's language</td><td>yes</td><td>yes</td><td>yes</td><td>yes</td></tr>
       <tr><td>Shops, minigames, the rest of the story</td><td>not verified</td><td>not verified</td><td>not verified</td><td>not verified</td></tr>
@@ -156,6 +156,7 @@
     <li><strong>PAL rules and timing.</strong> The engine applies the NTSC-U stat boost and spoils split on every disc and runs its simulation at the NTSC rate. A PAL mode needs the two rule switches and a 50 Hz clock.</li>
     <li><strong>Captions outside the dialog box.</strong> The opening's centred captions draw with wide word gaps on the French and Italian discs; the PAL-only routines behind them are not traced.</li>
     <li><strong>The SCEE logo</strong> draws with a seam down its middle.</li>
+    <li><strong>Unseen glyphs and tight chips.</strong> The Spanish <code>ñ</code>, <code>¿</code> and <code>¡</code> have cells and widths, but no captured line used them; the Spanish <code>Comenzar</code> tab runs into the name tab beside it.</li>
     <li><strong>RAM addresses.</strong> A reader that recognises a routine by the address of a RAM cell does not match on a PAL disc.</li>
     <li><strong>The browser play page</strong> refuses a PAL disc by name and says the desktop engine plays it.</li>
     <li><strong>Legaia Explorer and the asset viewer</strong> read a PAL disc's static tables through the map; neither was run on one for this page.</li>
