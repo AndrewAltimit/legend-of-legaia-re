@@ -585,6 +585,7 @@ fn push_fx_models(
         {
             let model = p
                 .gte
+                .as_ref()
                 .map_or(model, |g| mat4_mul(outer, &g.apply(&mut m.positions)));
             bake_mesh(frame.bake_target(p.far_corner), &model, &m);
             continue;
@@ -727,7 +728,7 @@ impl LegaiaRuntime {
                         &mat4_mul(&cam, &n.model),
                     );
                 }
-                if let Some(g) = n.gte {
+                if let Some(g) = &n.gte {
                     model = mat4_mul(&outer, &g.apply(&mut m.positions));
                 }
                 bake_mesh(target, &model, &m);
@@ -868,7 +869,7 @@ impl LegaiaRuntime {
                         &mat4_mul(&cull, &n.model),
                     );
                 }
-                let model = match n.gte {
+                let model = match &n.gte {
                     Some(g) => mat4_mul(&outer, &g.apply(&mut m.positions)),
                     None => mat4_mul(&outer, &n.model),
                 };

@@ -1266,14 +1266,16 @@ impl PlayWindowApp {
                     p,
                     Some(&fx_cam.to_cols_array()),
                 )?;
-                let mvp = match (p.gte, eye_cam.filter(|_| eye_placed(p.eye_kind()))) {
+                let mvp = match (p.gte.as_ref(), eye_cam.filter(|_| eye_placed(p.eye_kind()))) {
                     (Some(g), Some(cam)) => g.apply_eye(&mut vmesh.positions, &cam),
                     _ => None,
                 };
                 let mvp = mvp.map(|m| Mat4::from_cols_array(&m)).unwrap_or_else(|| {
                     fx_cam
                         * Mat4::from_cols_array(
-                            &p.gte.map_or(p.model, |g| g.apply(&mut vmesh.positions)),
+                            &p.gte
+                                .as_ref()
+                                .map_or(p.model, |g| g.apply(&mut vmesh.positions)),
                         )
                 });
                 Some((upload(&vmesh, "summon/move-FX part")?, mvp, p.far_corner))
@@ -1316,7 +1318,7 @@ impl PlayWindowApp {
             // A GTE-placed node's corners: only its positions move, so they
             // go into the frame's one buffer and the rest of the mesh is
             // uploaded as it stands.
-            if let Some(g) = n.gte {
+            if let Some(g) = &n.gte {
                 gte_positions.clear();
                 gte_positions.extend_from_slice(&mesh.positions);
                 if std::env::var_os("LEGAIA_DIAG_FX_READBACK").is_some() {

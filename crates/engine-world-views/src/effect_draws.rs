@@ -175,9 +175,12 @@ pub fn effect_billboards(
 /// is exact where retail floors, up to a unit of eye space per stage, which
 /// moves a corner a pixel: a glow's fan centred on the camera's axis stands on
 /// column `159` on retail's packets and on `160` through the matrix.
-#[derive(Debug, Clone, Copy)]
+#[derive(Debug, Clone)]
 pub struct FxPlacement {
-    place: ActorGtePlace,
+    /// The frame's one placement, shared by every node of the frame: a copy
+    /// a node would make each node's row of the draw lists a few hundred
+    /// bytes wider.
+    place: std::sync::Arc<ActorGtePlace>,
     node: ActorGteBone,
     scale: u16,
     /// [`Self::apply`] aims each corner at the middle of the pixel retail's
@@ -187,14 +190,14 @@ pub struct FxPlacement {
 
 impl FxPlacement {
     fn new(
-        place: &ActorGtePlace,
+        place: &std::sync::Arc<ActorGtePlace>,
         flags: u16,
         pos: [f32; 3],
         rot: [f32; 3],
         scale: u16,
     ) -> FxPlacement {
         FxPlacement {
-            place: *place,
+            place: place.clone(),
             node: place.node(flags, pos, rot, scale),
             scale,
             on_pixels: false,
@@ -832,6 +835,8 @@ fn effect_model_draws_at(
     };
     let node = |flags: u16, pos: [f32; 3], rot: [f32; 3]| node_scaled(flags, pos, rot, 0x1000);
     let mut out = FxModelDraws::default();
+    let shared_place = place.map(|g| std::sync::Arc::new(*g));
+    let shared_place = shared_place.as_ref();
     if !overworld {
         out.effect_models = world
             .active_effect_models()
@@ -862,7 +867,7 @@ fn effect_model_draws_at(
                     single_sided: per_word_cull
                         && (!draw.colour.double_sided || draw.object_effect_kind != 0),
                     far_corner: draw.colour.links_at_far_corner(),
-                    gte: place.map(|g| FxPlacement {
+                    gte: shared_place.map(|g| FxPlacement {
                         on_pixels: fx_pixels_wants(if draw.flags_52 & 0x780 != 0 {
                             "partsrel"
                         } else if draw.colour.split_quads {
@@ -943,7 +948,7 @@ fn effect_model_draws_at(
                 },
                 single_sided: per_word_cull && rb.single_sided,
                 far_corner: rb.far_corner,
-                gte: place.map(|g| {
+                gte: shared_place.map(|g| {
                     let scale = (rb.object_effect_scale * 4096.0).round() as u16;
                     FxPlacement {
                         on_pixels: sprite_quad_on_pixels(&rb),
@@ -968,8 +973,8 @@ fn effect_model_draws_at(
             ),
             single_sided: battle && rb.single_sided,
             far_corner: rb.far_corner,
-            gte: place.zip(node).map(|(g, node)| FxPlacement {
-                place: *g,
+            gte: shared_place.zip(node).map(|(g, node)| FxPlacement {
+                place: g.clone(),
                 node,
                 scale: 0x1000,
                 on_pixels: fx_pixels_wants("shadows"),
@@ -997,7 +1002,7 @@ fn effect_model_draws_at(
                 // play page bakes them, so it drops the back faces itself.
                 single_sided: per_word_cull && !fp.colour.double_sided,
                 far_corner: fp.colour.links_at_far_corner(),
-                gte: place.map(|g| FxPlacement {
+                gte: shared_place.map(|g| FxPlacement {
                     on_pixels: fx_pixels_wants("fieldparts"),
                     ..FxPlacement::new(g, fp.flags_52, fp.world_pos, fp.rot, fp.scale)
                 }),
