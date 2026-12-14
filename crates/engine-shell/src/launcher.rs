@@ -2294,6 +2294,34 @@ pub fn reset_section(
     changed
 }
 
+/// Every option row back on its default (the launcher's *All options back
+/// to default*), returning the rows that were off it: a row another row's
+/// reset carries back (the *Look and feel* preset sets the retail switches)
+/// counts too. The sweep repeats until nothing moves.
+pub fn reset_all(
+    opts: &mut legaia_engine_menus::options::OptionsState,
+    s: &mut LauncherSettings,
+) -> Vec<OptionRow> {
+    let off: Vec<OptionRow> = option_rows()
+        .iter()
+        .map(|&(_, row)| row)
+        .filter(|row| !row.is_default(opts, s))
+        .collect();
+    for _ in 0..4 {
+        let mut moved = false;
+        for &(_, row) in option_rows() {
+            if !row.is_default(opts, s) {
+                row.reset(opts, s);
+                moved = true;
+            }
+        }
+        if !moved {
+            break;
+        }
+    }
+    off
+}
+
 /// The row typed text `query` finds in [`OPTION_ROWS`]: a label that starts
 /// with it, else a label with a word that does, else one that holds it, else
 /// a row whose help does. Looks from row `from` on and wraps.
@@ -5072,6 +5100,37 @@ mod tests {
         assert_eq!(opts.master_volume, defaults.master_volume);
         assert_ne!(opts.bloom, defaults.bloom, "another section's row");
         assert!(reset_section("Sound", &mut opts, &mut s).is_empty());
+    }
+
+    #[test]
+    fn every_option_resets_at_once() {
+        let (mut opts, mut s): (legaia_engine_menus::options::OptionsState, LauncherSettings) =
+            Default::default();
+        // Every row stepped off its start, the preset last (it moves others).
+        for &(_, row) in OPTION_ROWS.iter().rev() {
+            row.adjust(&mut opts, &mut s, 1);
+        }
+        assert!(
+            OPTION_ROWS.iter().any(|(_, r)| !r.is_default(&opts, &s)),
+            "the steps moved something"
+        );
+        let disc = Some(PathBuf::from("/games/legaia.bin"));
+        s.disc = disc.clone();
+        let off: Vec<OptionRow> = OPTION_ROWS
+            .iter()
+            .map(|&(_, r)| r)
+            .filter(|r| !r.is_default(&opts, &s))
+            .collect();
+        assert_eq!(reset_all(&mut opts, &mut s), off, "every row that was off");
+        for &(_, row) in OPTION_ROWS.iter() {
+            assert!(
+                row.is_default(&opts, &s),
+                "{row:?} reads {}",
+                row.value(&opts, &s)
+            );
+        }
+        assert_eq!(s.disc, disc, "the disc is not an option");
+        assert!(reset_all(&mut opts, &mut s).is_empty());
     }
 
     #[test]

@@ -96,6 +96,7 @@ not.
 | typing a word | find a setting by its name, or by a word of its help (*volume*, *flash*); the header shows what was typed, Esc clears it |
 | Delete (Backspace with nothing typed), middle-click an option | put it back on its default |
 | Shift+Delete on an option | put its whole section back on the defaults |
+| Enter twice on *All options back to default* (the list's last row) | put every option back on its default; keys, the disc and saves stay |
 | Enter, click on a *Controls* row | wait for the key that button goes on (Esc or a click calls it off) |
 | Ctrl+O | open the file dialog |
 | Ctrl+V; typing a path (`/...`, `C:\...`), or anything before a disc is chosen | enter a disc path (Enter uses it, Esc clears it) |

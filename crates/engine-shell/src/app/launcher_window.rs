@@ -130,6 +130,12 @@ const COPY_REPORT_HINT: &str = "Click or Ctrl+C: report";
 /// The header's key reminder ([`header_right`]): the keys that work the
 /// screen.
 const KEY_HINT: &str = "Arrows, Enter, Tab, Esc";
+/// The option list's last row ([`Item::OptReset`]), and the same row armed.
+const OPT_RESET_LABEL: &str = "All options back to default";
+const OPT_RESET_ARMED: &str = "Press again: every option to default";
+/// The help box over [`OPT_RESET_LABEL`].
+const OPT_RESET_HELP: &str = "Put every option above back on its first-start value. Keys, \
+     the disc and saves stay. Asks once more first.";
 /// The disc finder's row to the folder above.
 const FINDER_UP: &str = "Up one folder";
 /// A file dialog that came back empty sooner than this never appeared (a
@@ -530,9 +536,10 @@ const LIST_INSET: i32 = 5;
 /// How many option-list lines (rows and group headings) the panel shows on
 /// the base stage; a taller window shows more ([`visible_lines`]).
 const VISIBLE_LINES: usize = visible_lines(0);
-/// The option list's length in lines: its rows and its group headings.
+/// The option list's length in lines: its rows, its group headings and the
+/// closing *All options back to default* row.
 const OPTION_LINES: usize = {
-    let mut n = OPTION_ROWS.len();
+    let mut n = OPTION_ROWS.len() + 1;
     let mut i = 0;
     while i < OPTION_ROWS.len() {
         if OPTION_ROWS[i].0.is_some() {
@@ -558,6 +565,9 @@ const fn visible_lines(extra: i32) -> usize {
 enum Line {
     Heading(&'static str),
     Row(OptionRow),
+    /// The list's last line: every option back on its default
+    /// ([`Item::OptReset`]).
+    ResetAll,
 }
 
 /// The option list's lines in screen order.
@@ -569,6 +579,7 @@ fn option_lines() -> Vec<Line> {
         }
         v.push(Line::Row(row));
     }
+    v.push(Line::ResetAll);
     v
 }
 
@@ -653,6 +664,8 @@ enum Item {
     Bind(u8),
     /// The Controls page's last row: every key back on its default.
     BindReset,
+    /// The option list's last row: every option back on its default.
+    OptReset,
     /// The Controls page's way to the device page ([`mobile`]).
     Device,
     /// The button that opens the Recent page.
@@ -2407,6 +2420,8 @@ impl LauncherApp {
     fn horizontal(&mut self, dir: i8, evl: &ActiveEventLoop) {
         match self.focus {
             Item::Opt(_) => self.activate(self.focus, dir, evl),
+            Item::OptReset if dir < 0 => self.switch_column(),
+            Item::OptReset => {}
             Item::Bind(_) | Item::BindReset | Item::Device if dir < 0 => self.focus = Item::Panel,
             Item::Bind(_) | Item::BindReset | Item::Device => {}
             Item::RecentRow(_) if dir < 0 => self.focus = self.list_button(),
@@ -2827,6 +2842,14 @@ impl LauncherApp {
                 self.reset_armed = false;
                 self.rebind = KeyRebindSession::new(Mapping::default());
                 self.save_bindings("Every key is back on its default.".into());
+            }
+            Item::OptReset if !self.reset_armed => {
+                self.reset_armed = true;
+                self.status = None;
+            }
+            Item::OptReset => {
+                self.reset_armed = false;
+                self.reset_all_options();
             }
             Item::Device => self.open_device_page(),
             Item::DataFolder if dir < 0 => self.step_card(),
@@ -3768,7 +3791,10 @@ impl LauncherApp {
             }
         }
         match self.panel {
-            Panel::Options => v.extend(launcher::option_rows().iter().map(|(_, r)| Item::Opt(*r))),
+            Panel::Options => {
+                v.extend(launcher::option_rows().iter().map(|(_, r)| Item::Opt(*r)));
+                v.push(Item::OptReset);
+            }
             Panel::Controls => {
                 v.extend((0..BIND_ROWS).map(Item::Bind));
                 v.push(Item::BindReset);
@@ -3821,9 +3847,13 @@ impl LauncherApp {
         if self.list_page() {
             self.reveal_recent();
         }
-        let Item::Opt(row) = self.focus else { return };
+        let want = match self.focus {
+            Item::Opt(row) => Line::Row(row),
+            Item::OptReset => Line::ResetAll,
+            _ => return,
+        };
         let lines = option_lines();
-        if let Some(idx) = lines.iter().position(|l| *l == Line::Row(row)) {
+        if let Some(idx) = lines.iter().position(|l| *l == want) {
             self.opt_scroll = scroll_to_reveal(&lines, self.opt_scroll, idx, self.lines_shown());
         }
     }
@@ -3846,7 +3876,11 @@ impl LauncherApp {
         let order = self.order();
         let usable = |i: &Item| order.contains(i);
         self.focus = match self.focus {
-            right @ (Item::Opt(_) | Item::Bind(_) | Item::BindReset | Item::RecentRow(_)) => {
+            right @ (Item::Opt(_)
+            | Item::OptReset
+            | Item::Bind(_)
+            | Item::BindReset
+            | Item::RecentRow(_)) => {
                 self.left_at.1 = Some(right);
                 Some(self.left_at.0)
                     .filter(usable)
@@ -3973,6 +4007,7 @@ impl LauncherApp {
                 Item::DataFolder => "Saves folder",
                 Item::Quit => "Quit",
                 Item::Opt(_)
+                | Item::OptReset
                 | Item::Bind(_)
                 | Item::BindReset
                 | Item::Device
@@ -4222,6 +4257,25 @@ impl LauncherApp {
         }]);
     }
 
+    /// The *All options back to default* row, pressed twice: every option
+    /// row on its first-start value, each stored as a change of its own.
+    fn reset_all_options(&mut self) {
+        let changed = launcher::reset_all(&mut self.options, &mut self.settings);
+        self.status = None;
+        for row in &changed {
+            self.option_changed(*row);
+            // A file that would not save says so; its message stays.
+            if self.status.is_some() {
+                return;
+            }
+        }
+        self.status = Some(vec![match changed.len() {
+            0 => ("Every option is already on its default.".into(), DIM),
+            1 => ("1 option is back on its default.".into(), GOOD),
+            n => (format!("{n} options are back on their defaults."), GOOD),
+        }]);
+    }
+
     /// Whether letters look for a setting: the options are on show, and the
     /// focus is on them or a disc is already in use. Before that they start a
     /// disc path, the way in with no file dialog.
@@ -4419,6 +4473,21 @@ impl LauncherApp {
                     continue;
                 }
                 Line::Row(r) => r,
+                Line::ResetAll => {
+                    let r = Rect::new(panel.x + 4, y - 1, panel.w - 14, ROW_PITCH);
+                    hits.push((Item::OptReset, r));
+                    if self.focus == Item::OptReset {
+                        c.focus_row(r);
+                    }
+                    let (label, ink) = if self.reset_armed {
+                        (OPT_RESET_ARMED, WARN)
+                    } else {
+                        (OPT_RESET_LABEL, INK)
+                    };
+                    c.text(panel.x + 10, y, label, ink);
+                    y += ROW_PITCH;
+                    continue;
+                }
             };
             let r = Rect::new(panel.x + 4, y - 1, panel.w - 14, ROW_PITCH);
             hits.push((Item::Opt(row), r));
@@ -4752,6 +4821,7 @@ impl LauncherApp {
                  more first."
                     .into()
             }
+            Item::OptReset => OPT_RESET_HELP.into(),
             Item::DataFolder => {
                 data_folder_help(self.card.as_ref(), self.settings.other_recent_cards())
             }
@@ -4849,7 +4919,8 @@ impl LauncherApp {
     }
 
     fn redraw(&mut self, evl: &ActiveEventLoop) {
-        self.reset_armed &= self.focus == Item::BindReset && self.panel == Panel::Controls;
+        self.reset_armed &= (self.focus == Item::BindReset && self.panel == Panel::Controls)
+            || (self.focus == Item::OptReset && self.panel == Panel::Options);
         let Some(atlas) = self.atlas.as_ref() else {
             log::debug!("launcher: no font atlas yet");
             return;
@@ -7280,6 +7351,7 @@ mod tests {
                 out.push((format!("{} (retail)", row.label()), one(&s)));
             }
         }
+        out.push(("All options back to default".into(), one(OPT_RESET_HELP)));
         out.push((
             "Choose disc (first run)".into(),
             vec![
