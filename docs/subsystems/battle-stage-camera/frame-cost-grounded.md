@@ -255,6 +255,21 @@ the film falls from `1.0000` to `.9423`. A shout's polled passes therefore keep 
 leaves' work under the grounded pricing (`push_frame_cost`'s `work_polled`), and every other
 census-priced pass takes the table. Grade `capture`.
 
+### A battle end's reads and its results frame
+
+Two of the battle end's passes carry work no census count reads, and the table takes both
+from where the fitted leaves already price them. A pass that starts one of the end's data
+reads (the stream request, the teardown staging and its streamer's reads,
+`frame_clock::battle_end_read_starts`) sends `CdlSetloc`, `CdlSetmode`, `CdlReadN`, the three
+commands a side-band slot's issue is, and pays the issue's cycles
+(`grounded_cost::SIDE_BAND_ISSUE_CYCLES`) where no slot stands. The results sequencer's heavy
+passes (`World::stage_victory_sequencer_work`: the pose pick, the reward commit) add their
+own work to the pass in flight. Without them a full party's load hold steps `2` where
+retail's read frames hold `3`, and the results frame prices `698` for the line's `729`, under
+the `0x2D1` rung, so the results hold runs a vsync short. With them the two `garmel` end
+films read `.999` for the line's `.986` with every hold at `1.000`, and the ropeway kill
+`.992` for `.990`. Grade `capture`.
+
 ## Frog's strike sits on the second blank
 
 The two return-state pairs that fall under the
@@ -285,36 +300,51 @@ half. The arts' mean stands under retail's on that reading by the party's morphs
 parts' morph stage, which this reading does not hold and the table now counts; the enemy casts' frame rms is their capture modules' own work, which no table
 counts.
 
-Filmed, one build on the same recordings, the fitted leaves against the grounded table
-(image mean of a plain run):
+Filmed plain, one build on the same recordings, every set whole, the fitted line against
+the grounded table (image mean; "exact" is the share of pixels identical):
 
-| Set | Films | Fitted | Grounded | Films past `.01` |
-|---|---:|---:|---:|---|
-| Party arts | `22` | `.9872` | `.9955` | seven up, none down |
-| Monster strikes | `65` | `.9955` | `.9950` | one up, three down |
-| Enemy casts | `28` | `.9827` | `.9859` | two up, one down |
-| Seru casts | `10` | `.9969` | `.9969` | none: their passes run their arm tables |
+| Set | Films | Fitted | Grounded | Net | Exact | Vsyncs on retail's step | Past `.01` |
+|---|---:|---:|---:|---:|---|---|---|
+| Party arts | `71` | `.9795` | `.9890` | `+.676` | `.892` against `.829` | `.974` against `.965` | `15` up, `5` down |
+| Monster strikes | `170` | `.9919` | `.9948` | `+.479` | `.951` against `.922` | `.979` against `.965` | `14` up, `3` down |
+| Enemy casts | `163` | `.9828` | `.9858` | `+.493` | `.900` against `.885` | `.948` against `.940` | `14` up, `4` down |
+| Item uses | `25` | `.9590` | `.9596` | `+.016` | `.685` against `.685` | `.915` against `.911` | none |
+| Seru casts | `29` | `.9926` | `.9926` | `0` | - | - | none: their passes run their arm tables |
 
-The step agrees with retail's on more passes on every set, and the arts rise by `.008`:
-Dragon Fangs `.999` against `.941`, Flying Knee `.997` against `.962`, Sonic Javelin `.998`
-against `.975`, the Ropeway Flying Knees `.984` and `.997` against `.966` and `.980`,
-Thunder Punch `.996` against `.982`, Slash Kick `.999` against `.988`, Heaven's Drop's
-passes off `6` against `16`. Mush Mush's strike runs `2` passes off against `9`, Cort's
-reads `.988` against `.980`, Gilium's `.995` against `.983`, Element Change `.990` against
-`.971`, Genocidal Cannon's passes off `28` against `58`, and Caruban's and Killer Wolf's
-strikes do not move. Four films fall past `.01`, three strikes and Thunder Blast, so the
-table stays opt-in. What each one is:
+Every cue still lands: no film loses a matched cue, the strikes match three more
+(`1433` of `1437`), and the cues' summed offset falls on the arts (`586` vsyncs against
+`666`), the strikes (`129` against `198`) and the enemy casts (`1087` against `1174`). The
+camera's sustained error falls on every set that moves (arts `1.16` px against `1.71`,
+strikes `.17` against `.29`, enemy casts `2.44` against `2.63`). The battle-end films read
+`.999` on the two `garmel` ends for the line's `.986`
+([the end's reads](#a-battle-ends-reads-and-its-results-frame)). Biron Rage reads `.981`
+against `.851`, Somersault `.998` against `.872`, Guillotine `1.000` against `.926`,
+Dragon Fangs `1.000` against `.942`, Wailing Bird's strike `1.000` against `.934`.
+
+Twelve films fall past `.01`, and two of them lose frames that were identical (Caruban's
+Fire Breath its two, Rogue's Flame four of `17`), so the table stays opt-in. What parts
+each:
 
 | Film | Fitted | Grounded | What parts it |
 |---|---:|---:|---|
-| Frog's strike | `.995` | `.981` | the second blank ([above](#the-grounded-table)): the work stands a few hblanks under `514` and the blank's own interrupts decide the frame |
-| Neo Grude's strike | `.952` | `.937` | retail's own frames straddle `0x2D0` (ring entries `699..719` between clamped ones); the fitted price stands over the rung on all of them, the grounded among them |
-| King Frog's strike | `.937` | `.921` | the same rung |
-| Theeder's Thunder Blast | `.973` | `.959` | the bolt's step: on its own trajectory the film steps `3`, `3`, `3`, `4` across the bolt where retail steps `2`, `3`, `4`, `4`, so its hit and its ribbons' jitter land a vsync off retail's for twenty frames |
+| Hyper Elbow | `.997` | `.951` | two-ghost frames price `713..720` where retail's run `721..737`: the long ordering table's queued moves read about three hblanks over the DMA count |
+| Rolling Combo | `.996` | `.960` | a shout's window ends a quarter vsync early and the next pass runs unloaded; the pose decodes then alternate against retail's |
+| Cyclone | `.997` | `.974` | the same window end ([the selector's seek](#the-seek-ahead-selectors-seek)) |
+| Pyro Pummel | `.997` | `.980` | the same window end |
+| Maximum Blow | `.935` | `.923` | the same window end |
+| King Frog's strike | `.937` | `.908` | retail's frames straddle `0x2D0` (`700..719`); the table prices `719..722` across them |
+| Green Slime's strike | `.951` | `.923` | the second blank: retail's work stands at `492..502` and the table's at `495..511`, on the `0x1FF` rung |
+| Frog's strike | `.995` | `.981` | the second blank ([above](#the-grounded-table)) |
+| Caruban's Fire Breath (`rugi`) | `.997` | `.956` | the breath's frames stand at `694..715` on retail and `716..721` on the table, on the `0x2D1` rung |
+| Rogue's Flame (`rugi`) | `.995` | `.978` | the film's opening passes, on the `0x1FF` rung |
+| Jette's Shadow Break | `.997` | `.986` | its capture module's frames, which no table counts |
+| Slippery's Poisonous Breath | `.995` | `.985` | one pass at `720` against the line's `722` |
+
+Nova's and Neo Grude's strikes fall `.010` and `.009` on the same `0x2D0` rung.
 
 ## The three strikes against the runner
 
-Three strike films held the grounded table back:
+Three strike films hold the grounded table back on the strikes:
 King Frog, Neo Grude and Frog. On retail's own steps each pass that parts the table from
 retail stands a few hblanks from a rung, King Frog's and Neo Grude's `715..719` frames on
 `0x2D1` and Frog's spark-burst passes, which stop short of the second blank.
@@ -352,20 +382,6 @@ exchange, `5.9` hblanks a blank on PCSX-Redux, flat, and a pass level of about `
 (`grounded_cost::table_words`, `dma_irq_cycles`), and no constant belongs to a fight. On retail's
 steps King Frog's passes then part from retail's rung once where they parted five times. Grade
 `disassembly` for the queue, `capture` (runner and recordings) for the levels.
-
-Filmed plain against the fitted leaves on one build, every set whole:
-
-| Set | Films | Fitted | Grounded | Net | Step agrees with retail's | Past `.01` |
-|---|---:|---:|---:|---:|---|---|
-| Party arts | `22` | `.9886` | `.9955` | `+.152` | `.993` against `.984` | six up, none down |
-| Monster strikes | `65` | `.9942` | `.9939` | `-.024` | `.992` against `.988` | one up, two down |
-| Enemy casts | `110` | `.9821` | `.9842` | `+.233` | `.955` against `.950` | eleven up, five down |
-| Seru casts | `29` | - | - | `0` | - | none: their passes run their arm tables |
-
-Down past `.01`: Frog's strike `.995` to `.973` and Neo Grude's `.951` to `.936`; Zeto's Poisonous
-Bubbles `.913` to `.894`, Caruban's two `rugi` Fire Breaths `.978` to `.959` and `.976` to `.962`,
-Rogue's Flame `.992` to `.974` and Thunder `.952` to `.935`. King Frog's strike falls `.008`. No
-cue changes, and the table stays opt-in.
 
 The strikes' scores turn on single passes: with one interrupt level for every fight the same set
 read `+.030`, Frog up and King Frog down `.019`. That is not a better level. On the runner's own work

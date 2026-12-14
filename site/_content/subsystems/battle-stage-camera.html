@@ -708,14 +708,15 @@ R = Rx(pitch) &times; Ry(yaw)</pre>
   <table>
     <thead><tr><th>Set</th><th>Films</th><th>Fitted</th><th>Grounded</th><th>Films past <code>.01</code></th></tr></thead>
     <tbody>
-      <tr><td>Party arts</td><td><code>22</code></td><td><code>.9872</code></td><td><code>.9955</code></td><td>seven up, none down</td></tr>
-      <tr><td>Monster strikes</td><td><code>65</code></td><td><code>.9955</code></td><td><code>.9950</code></td><td>one up, three down</td></tr>
-      <tr><td>Enemy casts</td><td><code>28</code></td><td><code>.9827</code></td><td><code>.9859</code></td><td>two up, one down</td></tr>
-      <tr><td>Seru casts</td><td><code>10</code></td><td><code>.9969</code></td><td><code>.9969</code></td><td>none</td></tr>
+      <tr><td>Party arts</td><td><code>71</code></td><td><code>.9795</code></td><td><code>.9890</code></td><td><code>15</code> up, <code>5</code> down</td></tr>
+      <tr><td>Monster strikes</td><td><code>170</code></td><td><code>.9919</code></td><td><code>.9948</code></td><td><code>14</code> up, <code>3</code> down</td></tr>
+      <tr><td>Enemy casts</td><td><code>163</code></td><td><code>.9828</code></td><td><code>.9858</code></td><td><code>14</code> up, <code>4</code> down</td></tr>
+      <tr><td>Item uses</td><td><code>25</code></td><td><code>.9590</code></td><td><code>.9596</code></td><td>none</td></tr>
+      <tr><td>Seru casts</td><td><code>29</code></td><td><code>.9926</code></td><td><code>.9926</code></td><td>none</td></tr>
     </tbody>
   </table>
   </div>
-  <p>The step comes onto retail&rsquo;s on every set that prices a frame, and the arts rise (Dragon Fangs <code>.999</code> against <code>.941</code>, Flying Knee <code>.997</code> against <code>.962</code>). Four films fall past <code>.01</code>, three strikes and Thunder Blast, so the table stays opt-in, and none of the four is a price:</p>
+  <p>The step comes onto retail&rsquo;s on every set that prices a frame, every set that moves reads higher and every cue still lands (Biron Rage <code>.981</code> against <code>.851</code>, Somersault <code>.998</code> against <code>.872</code>, Dragon Fangs <code>1.000</code> against <code>.942</code>). Twelve films fall past <code>.01</code> and two of them lose frames that were identical, so the table stays opt-in. Five are arts whose shout window ends a quarter vsync early or whose two-ghost frames stand three hblanks under the <code>0x2D0</code> edge; the rest stand on a rung, among them:</p>
   <ul>
     <li><strong>Frog&rsquo;s strike</strong> sits on the second blank: its return frames&rsquo; work stands flat a few hblanks under <code>514</code>, and retail&rsquo;s interrupt time, <code>12</code> to <code>21</code> on those frames, decides which of them reach it and take the blank&rsquo;s thirteen.</li>
     <li><strong>Neo Grude&rsquo;s and King Frog&rsquo;s strikes</strong> sit on the step-<code>4</code> rung, where retail&rsquo;s own ring entries straddle it frame to frame.</li>
