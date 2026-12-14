@@ -390,9 +390,13 @@ impl World {
                         // The battle end's data reads, which the
                         // interpreter's frames the price was fitted on do not
                         // carry (`frame_clock::END_READ_START_WORK`).
-                        let read = if self.toggles.battle_leaf_regrounded
-                            && self.battle_end_read_starts_now(state, passes)
-                        {
+                        let end_read = (self.toggles.battle_leaf_regrounded
+                            || self.toggles.battle_grounded_frame_cost)
+                            && self.battle_end_read_starts_now(state, passes);
+                        // The grounded table prices the read's commands
+                        // itself (`Self::grounded_battle_terms`).
+                        self.battle.end_read_issue = end_read;
+                        let read = if self.toggles.battle_leaf_regrounded && end_read {
                             legaia_engine_battle_loop::frame_clock::END_READ_START_WORK
                         } else {
                             0
@@ -882,18 +886,48 @@ impl World {
                 n => n,
             },
             walker: self.effect_walk_counts(),
-            extra_cycles: self.battle.me_decode_cycles + wash,
-            cd_command_cycles: if self.toggles.battle_selector_seek_cost
-                && self.toggles.battle_cd_timing
-                    == legaia_engine_battle_loop::frame_clock::CdTiming::PcsxRedux
-            {
-                self.battle.selector_seek_cycles
-            } else {
-                0
-            },
+            // The results sequencer's heavy passes link nothing and hold
+            // no decode: their work is the pass's own
+            // (`World::stage_victory_sequencer_work`, PCSX-Redux's timing).
+            extra_cycles: self.battle.me_decode_cycles
+                + wash
+                + u64::from(self.battle.sequencer_work) * 2152,
+            cd_command_cycles: self.pass_cd_command_cycles(),
             blank_score: self.pass_blank_score(),
         };
         (gc::frame_terms(units, &gw), gw)
+    }
+
+    /// Cycles the pass's own CD commands block it for, on PCSX-Redux's
+    /// timing: the seek-ahead selector's seek
+    /// (`grounded_cost::SELECTOR_SEEK_CYCLES`,
+    /// `WorldToggles::battle_selector_seek_cost`) and a battle end's data
+    /// read (`frame_clock::battle_end_read_starts`: the stream request, the
+    /// teardown staging and its streamer's reads), which is the same three
+    /// commands a side-band slot's issue is
+    /// (`grounded_cost::SIDE_BAND_ISSUE_CYCLES`) and is left to the slot
+    /// where the stage walk times one.
+    fn pass_cd_command_cycles(&self) -> u64 {
+        use legaia_engine_battle_loop::grounded_cost as gc;
+        if self.toggles.battle_cd_timing
+            != legaia_engine_battle_loop::frame_clock::CdTiming::PcsxRedux
+        {
+            return 0;
+        }
+        let seek = if self.toggles.battle_selector_seek_cost {
+            self.battle.selector_seek_cycles
+        } else {
+            0
+        };
+        let end_read = if self.battle.end_read_issue
+            && self.toggles.battle_sideband_sector_cost
+            && self.side_band_slot_in_frame().is_none()
+        {
+            gc::SIDE_BAND_ISSUE_CYCLES
+        } else {
+            0
+        };
+        seek + end_read
     }
 
     /// The score calc of each vertical blank the pass being priced can

@@ -1217,6 +1217,9 @@ pub struct BattleState {
     /// (`frame_clock::battle_end_read_starts`): the last stage seen, the
     /// vsyncs since it opened and the stage's reads already started.
     pub end_read_track: crate::frame_clock::EndReadTrack,
+    /// The pass being priced starts one of the battle end's data reads
+    /// ([`Self::end_read_track`]): the grounded table charges its commands.
+    pub end_read_issue: bool,
     /// The work the last ring push priced the frame at, before a clip's polls
     /// or an arm table's step (the state's measured base plus its draw load):
     /// what the cast recorder logs beside the ring's entry.
@@ -2367,6 +2370,7 @@ impl BattleState {
             frame_cpu_cost: 0,
             frame_cost_state: None,
             end_read_track: Default::default(),
+            end_read_issue: false,
             frame_work: 0,
             drawn_polys: None,
             linked_polys: None,
