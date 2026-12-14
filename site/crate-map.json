@@ -2733,6 +2733,7 @@
     "font",
     "game-tables",
     "iso",
+    "prot",
     "render-kernels",
     "save",
     "scene-formats",
@@ -2749,8 +2750,7 @@
     "engine-screens",
     "lzs",
     "mes",
-    "minigame-formats",
-    "prot"
+    "minigame-formats"
    ],
    "bins": [],
    "lib": true,
@@ -4223,6 +4223,7 @@
     "engine-minigame-scenes",
     "engine-scene",
     "engine-scene-host",
+    "engine-session",
     "engine-shell",
     "explorer",
     "extract",
