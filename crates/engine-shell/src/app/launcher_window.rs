@@ -3081,6 +3081,7 @@ impl LauncherApp {
             Err(p) => {
                 let tag = match p {
                     DiscProblem::WrongDisc { .. } => "Wrong disc",
+                    DiscProblem::OtherRelease { .. } => "Not playable",
                     DiscProblem::Unreadable { .. } => "Unreadable",
                     _ => "Not usable",
                 };
@@ -4307,7 +4308,7 @@ impl LauncherApp {
             (None, Some(DiscProblem::NotSet)) | (None, None) => {
                 (GOLD, "Choose your Legend of Legaia (USA) disc image".into())
             }
-            (None, Some(p)) => (WARN, problem_headline(p).into()),
+            (None, Some(p)) => (WARN, problem_headline(p)),
         };
         let (accent, head) = match (&self.disc, &self.found_disc) {
             // The disc used last time moved, and turned up elsewhere.
@@ -4319,7 +4320,14 @@ impl LauncherApp {
             {
                 (GOLD, "Found your disc in another folder".to_string())
             }
-            (None, Some(_)) => (GOLD, "Found your disc image".to_string()),
+            // The release it is, as the ready headline names it.
+            (None, Some(found)) => (
+                GOLD,
+                format!(
+                    "Found your disc: Legend of Legaia ({})",
+                    found.version().name()
+                ),
+            ),
             _ => (accent, head),
         };
         c.rect(Rect::new(card.x, card.y, 3, card.h), accent);
@@ -6054,7 +6062,7 @@ fn refused_status(p: &DiscProblem, kept: bool) -> Vec<Message> {
     msg
 }
 
-fn problem_headline(p: &DiscProblem) -> &'static str {
+fn problem_headline(p: &DiscProblem) -> String {
     match p {
         DiscProblem::NotSet => "Choose your Legend of Legaia (USA) disc image",
         DiscProblem::BadSettings { .. } => "The saved settings could not be read",
@@ -6062,14 +6070,21 @@ fn problem_headline(p: &DiscProblem) -> &'static str {
         DiscProblem::Moved(_) => "The disc used last time is no longer there",
         DiscProblem::Unreadable { .. } => "That file is not a usable disc image",
         DiscProblem::WrongDisc { .. } => "That disc is not Legend of Legaia (USA)",
+        // The game, in a release that does not start: not "another disc".
+        DiscProblem::OtherRelease { version, .. } => {
+            return format!("Legend of Legaia ({}) does not play here", version.name());
+        }
     }
+    .into()
 }
 
 /// The file a problem is about, when it names one.
 fn problem_path(p: &DiscProblem) -> Option<&Path> {
     match p {
         DiscProblem::Missing(p) | DiscProblem::Moved(p) => Some(p),
-        DiscProblem::Unreadable { path, .. } | DiscProblem::WrongDisc { path, .. } => Some(path),
+        DiscProblem::Unreadable { path, .. }
+        | DiscProblem::WrongDisc { path, .. }
+        | DiscProblem::OtherRelease { path, .. } => Some(path),
         // The card shows where the unreadable file now is.
         DiscProblem::BadSettings { path, kept, .. } => Some(kept.as_deref().unwrap_or(path)),
         DiscProblem::NotSet => None,
@@ -6106,6 +6121,10 @@ fn problem_message(p: &DiscProblem) -> Vec<Message> {
             sentence(reason),
             fix.clone()
                 .unwrap_or_else(|| "Choose the image of the Legend of Legaia (USA) disc.".into()),
+        ),
+        DiscProblem::OtherRelease { version, .. } => (
+            sentence(&DiscProblem::other_release_why(*version)),
+            DiscProblem::other_release_fix(*version),
         ),
     };
     vec![(why, WARN), (hint, DIM)]
@@ -7177,6 +7196,38 @@ mod tests {
     }
 
     #[test]
+    fn another_release_is_named_as_the_game_it_is() {
+        let spain = DiscProblem::OtherRelease {
+            path: "/games/Legend of Legaia (Spain).bin".into(),
+            version: legaia_prot::DiscVersion::Spain,
+        };
+        assert_eq!(
+            problem_headline(&spain),
+            "Legend of Legaia (Spain) does not play here"
+        );
+        let msg = problem_message(&spain);
+        assert_eq!(msg[0].0, "It is the release for Spain (SCES-01947).");
+        assert!(
+            msg[1].0.starts_with("Legaia Explorer can still browse it"),
+            "{msg:?}"
+        );
+        assert!(
+            msg[1].0.ends_with(legaia_prot::PLAYABLE_RELEASES),
+            "{msg:?}"
+        );
+        assert!(
+            spain.to_string().contains("is Legend of Legaia, but"),
+            "{spain}"
+        );
+        // Japan's text and layout differ: Explorer does not read its archive.
+        let japan = DiscProblem::OtherRelease {
+            path: "/games/legaia-jp.bin".into(),
+            version: legaia_prot::DiscVersion::Japan,
+        };
+        assert_eq!(problem_message(&japan)[1].0, legaia_prot::PLAYABLE_RELEASES);
+    }
+
+    #[test]
     fn typed_path_quotes_are_stripped() {
         assert_eq!(clean_typed_path("  \"/a b/c.bin\" "), "/a b/c.bin");
         assert_eq!(clean_typed_path("'/a/c.cue'"), "/a/c.cue");
@@ -7248,9 +7299,18 @@ mod tests {
             DiscProblem::Moved(path.clone()),
             DiscProblem::WrongDisc {
                 path: path.clone(),
-                reason: "it is the Europe release (SCES_019.44), not the USA one (SCUS_942.54)"
+                reason: "it is the North America release (SLUS_000.01), not a Legend of \
+                         Legaia disc the engine knows"
                     .into(),
                 fix: Some("A randomized or translated copy of the USA disc works too.".into()),
+            },
+            DiscProblem::OtherRelease {
+                path: path.clone(),
+                version: legaia_prot::DiscVersion::EuropeEnglish,
+            },
+            DiscProblem::OtherRelease {
+                path: path.clone(),
+                version: legaia_prot::DiscVersion::Japan,
             },
             DiscProblem::WrongDisc {
                 path: path.clone(),

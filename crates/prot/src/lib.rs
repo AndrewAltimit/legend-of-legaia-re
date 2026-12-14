@@ -9,5 +9,5 @@ pub mod tiling;
 pub mod timpack;
 pub mod toc_index;
 
-pub use disc_version::{DiscVersion, Support};
+pub use disc_version::{DiscVersion, PLAYABLE_RELEASES, Support};
 pub use region::Region;

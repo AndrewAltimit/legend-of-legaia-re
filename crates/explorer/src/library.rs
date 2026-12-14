@@ -241,9 +241,13 @@ impl Library {
             .as_deref()
             .and_then(|t| cdname::parse_str(t).ok());
         let detected = legaia_extract::disc_region(bin);
-        let region = detected
-            .as_ref()
-            .map(|d| format!("{} ({})", d.region.name(), d.executable));
+        // A known release by its own name (France, not the coarse Europe),
+        // which is the name the game's launcher shows for it.
+        let region = detected.as_ref().map(|d| {
+            let place = legaia_prot::DiscVersion::from_executable(&d.executable)
+                .map_or_else(|| d.region.name().to_string(), |v| v.name().to_string());
+            format!("{place} ({})", d.executable)
+        });
         let exe = detected.map(|d| d.executable);
         let index = ProtIndex::from_bytes(prot_bytes, cdname_text.as_deref())
             .context("parsing the PROT.DAT TOC")?;

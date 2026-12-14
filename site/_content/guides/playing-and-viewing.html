@@ -72,12 +72,12 @@
 
   <h3 id="choosing-the-disc">The first run: choosing the disc</h3>
   <figure class="screenshot">
-    <img src="../img/guides/launcher-first-run.png" width="960" height="720" alt="The launcher on its first start: the disc card reads Found your disc image, Legend of Legaia (USA).bin in .../Downloads/Legend of Legaia (USA); Play is focused and the third button reads Use this disc; the help box says Play starts the game on the found disc; the option list on the right" loading="lazy">
+    <img src="../img/guides/launcher-first-run.png" width="960" height="720" alt="The launcher on its first start: the disc card reads Found your disc: Legend of Legaia (USA), Legend of Legaia (USA).bin in .../Downloads/Legend of Legaia (USA); Play is focused and the third button reads Use this disc; the help box says Play starts the game on the found disc; the option list on the right" loading="lazy">
     <figcaption>The first start with a disc image in Downloads: the launcher found it and offers it. <kbd>Enter</kbd> on the focused <em>Play</em> takes it and starts.</figcaption>
   </figure>
   <ol class="seq">
     <li><strong>The launcher looks for a dump before asking for one.</strong> It checks the discs Legaia Explorer opened (its <code>settings.json</code>, whatever the files are called), then its own folder, Downloads, the Desktop, Documents and the home folder, and each of those folders' direct subfolders. It is looking for a <code>.bin</code> or <code>.cue</code> named for the game, or sitting in a folder named for it, that passes <a href="#disc-check">the disc check</a>. Nothing else on the machine is read, and nothing is written unless the disc is adopted.</li>
-    <li><strong>A found disc is offered, not taken.</strong> The disc card reads <em>Found your disc image</em> and <em>Choose disc...</em> reads <em>Use this disc</em>. The focus starts on <em>Play</em>, which (or Start on a controller) adopts the found disc and starts the game in one press. On <em>Use this disc</em>, <kbd>Enter</kbd> adopts it without starting; <kbd>Ctrl</kbd>+<kbd>O</kbd> or <kbd>Shift</kbd>+<kbd>Enter</kbd> picks another file.</li>
+    <li><strong>A found disc is offered, not taken.</strong> The disc card reads <em>Found your disc: Legend of Legaia (USA)</em> and <em>Choose disc...</em> reads <em>Use this disc</em>. The focus starts on <em>Play</em>, which (or Start on a controller) adopts the found disc and starts the game in one press. On <em>Use this disc</em>, <kbd>Enter</kbd> adopts it without starting; <kbd>Ctrl</kbd>+<kbd>O</kbd> or <kbd>Shift</kbd>+<kbd>Enter</kbd> picks another file.</li>
     <li><strong>Otherwise you pick one.</strong> <em>Choose disc...</em> opens the system file dialog, and so does <kbd>Ctrl</kbd>+<kbd>O</kbd>. Dragging the <code>.bin</code> (or <code>.cue</code>) onto the window works as well, and so does typing or pasting (<kbd>Ctrl</kbd>+<kbd>V</kbd>) its path and pressing <kbd>Enter</kbd>.</li>
     <li><strong>A disc that passes is remembered.</strong> It is written to <code>launcher.toml</code> in the platform's config directory (<a href="#config-saves">where your files live</a>). The next start shows it ready with <em>Play</em> focused, so <kbd>Enter</kbd> starts the game. <em>Change disc...</em> picks another one.</li>
   </ol>
@@ -98,7 +98,9 @@
   <table class="compact">
     <thead><tr><th>What you picked</th><th>What the launcher says</th></tr></thead>
     <tbody>
-      <tr><td>A PAL or Japanese disc</td><td>Refused, with the executable it boots. The help box adds that a randomized or translated USA disc is accepted, since it still boots the USA executable.</td></tr>
+      <tr><td>A French, German or Italian disc</td><td>Accepted, experimental: the disc card reads <em>Legend of Legaia (France) - ready, experimental</em>.</td></tr>
+      <tr><td>The English European, Spanish or Japanese disc</td><td>Refused and named as itself (<em>Legend of Legaia (Spain) does not play here</em>), with its serial and the releases that play.</td></tr>
+      <tr><td>A disc that boots another executable</td><td>Refused, with the executable it boots. The help box adds that a randomized or translated USA disc is accepted, since it still boots the USA executable.</td></tr>
       <tr><td>A disc that is not a PlayStation game (no <code>SYSTEM.CNF</code>)</td><td>Named as such.</td></tr>
       <tr><td>An image whose <code>PROT.DAT</code> is missing or whose <code>SCUS_942.54</code> is damaged</td><td>A damaged or partial dump, with the advice to dump the disc again.</td></tr>
       <tr><td>An image shorter than its own file table says</td><td>Incomplete, with how much of the disc it holds: a copy or a download that stopped early.</td></tr>

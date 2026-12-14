@@ -209,11 +209,27 @@ pub fn playable_disc(lib: &Library) -> Result<PathBuf, String> {
                     not an extracted folder."
             .into());
     };
-    match lib.exe.as_deref() {
-        Some(exe) if exe.eq_ignore_ascii_case(USA_EXE) => Ok(bin.clone()),
-        Some(exe) => Err(format!(
-            "The game runs on the USA disc, which boots {USA_EXE}; this disc boots {exe}."
-        )),
+    exe_plays(lib.exe.as_deref()).map(|()| bin.clone())
+}
+
+/// Whether a disc booting `exe` starts the game: the USA build, or one the
+/// engine runs through a relocation map (the French, German and Italian
+/// discs, as the game's launcher takes them), else why not.
+fn exe_plays(exe: Option<&str>) -> Result<(), String> {
+    use legaia_prot::{DiscVersion, PLAYABLE_RELEASES};
+    match exe {
+        Some(exe) => match DiscVersion::from_executable(exe) {
+            Some(v) if v.plays() => Ok(()),
+            Some(v) => Err(format!(
+                "The game does not run the release for {} ({}). {PLAYABLE_RELEASES}",
+                v.name(),
+                v.serial()
+            )),
+            None => Err(format!(
+                "This disc boots {exe}, which is not a Legend of Legaia release; the game \
+                 runs on the USA disc ({USA_EXE})."
+            )),
+        },
         None => Err(format!(
             "This disc has no readable SYSTEM.CNF; the game needs the USA disc ({USA_EXE})."
         )),
@@ -426,6 +442,21 @@ pub fn suggested_out_dir(bin: &Path) -> Option<PathBuf> {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn the_releases_the_engine_maps_play_too() {
+        assert_eq!(exe_plays(Some(USA_EXE)), Ok(()));
+        // France, Germany and Italy start through their relocation maps.
+        for exe in ["SCES_019.44", "SCES_019.45", "SCES_019.46"] {
+            assert_eq!(exe_plays(Some(exe)), Ok(()), "{exe}");
+        }
+        let spain = exe_plays(Some("SCES_019.47")).unwrap_err();
+        assert!(spain.contains("release for Spain (SCES-01947)"), "{spain}");
+        assert!(spain.ends_with(legaia_prot::PLAYABLE_RELEASES), "{spain}");
+        let other = exe_plays(Some("SLUS_000.01")).unwrap_err();
+        assert!(other.contains("not a Legend of Legaia release"), "{other}");
+        assert!(exe_plays(None).is_err());
+    }
 
     /// Held by every test that writes a script and runs it. A `fork` on
     /// another test thread while a script is still open for writing hands

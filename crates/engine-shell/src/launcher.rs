@@ -413,6 +413,36 @@ pub enum DiscProblem {
         reason: String,
         fix: Option<String>,
     },
+    /// Legend of Legaia, but a release the engine does not start (Spain,
+    /// English Europe, Japan): named for what it is, not as another game.
+    OtherRelease {
+        path: PathBuf,
+        version: legaia_prot::DiscVersion,
+    },
+}
+
+impl DiscProblem {
+    /// What to do about a release the engine does not start: what still
+    /// works with it, then the discs that play.
+    pub fn other_release_fix(version: legaia_prot::DiscVersion) -> String {
+        match version.support() {
+            legaia_prot::Support::ExtractOnly => format!(
+                "Legaia Explorer can still browse it. {}",
+                legaia_prot::PLAYABLE_RELEASES
+            ),
+            _ => legaia_prot::PLAYABLE_RELEASES.to_string(),
+        }
+    }
+
+    /// The release clause for [`Self::OtherRelease`]: the build by its
+    /// region and the serial printed on its case.
+    pub fn other_release_why(version: legaia_prot::DiscVersion) -> String {
+        format!(
+            "it is the release for {} ({})",
+            version.name(),
+            version.serial()
+        )
+    }
 }
 
 impl fmt::Display for DiscProblem {
@@ -456,6 +486,13 @@ impl fmt::Display for DiscProblem {
                     None => Ok(()),
                 }
             }
+            DiscProblem::OtherRelease { path, version } => write!(
+                f,
+                "{} is Legend of Legaia, but {}, which the engine does not run. {}",
+                path.display(),
+                Self::other_release_why(*version),
+                Self::other_release_fix(*version)
+            ),
         }
     }
 }
@@ -537,28 +574,13 @@ pub fn validate_disc(path: &Path) -> std::result::Result<DiscInfo, DiscProblem> 
     // The build decides: the USA disc and a build with a measured relocation
     // map play; any other is named for what it is.
     let version = legaia_prot::DiscVersion::from_executable(&detected.executable);
-    let plays = version.is_some_and(|v| {
-        matches!(
-            v.support(),
-            legaia_prot::Support::Full | legaia_prot::Support::Experimental
-        )
-    });
+    let plays = version.is_some_and(legaia_prot::DiscVersion::plays);
     if !plays {
         return Err(match version {
-            Some(v) => wrong(
-                format!(
-                    "it is the {} release ({}), which the engine does not run",
-                    v.name(),
-                    v.executable()
-                ),
-                Some(match v.support() {
-                    legaia_prot::Support::ExtractOnly => {
-                        "Its files still extract and view. The USA, French, German and Italian \
-                         discs play."
-                    }
-                    _ => "The USA, French, German and Italian discs play.",
-                }),
-            ),
+            Some(version) => DiscProblem::OtherRelease {
+                path: path.to_path_buf(),
+                version,
+            },
             None => wrong(
                 format!(
                     "it is the {} release ({}), not a Legend of Legaia disc the engine knows",
@@ -5157,7 +5179,7 @@ mod tests {
         // Sibling dumps, when present: a `.cue` resolves to its `.bin`. The
         // USA disc and a mapped PAL build validate, each under its own
         // executable; any other release reads fine but is refused as the
-        // wrong disc.
+        // release it is.
         let Some(dir) = disc.parent() else { return };
         for entry in std::fs::read_dir(dir).into_iter().flatten().flatten() {
             let p = entry.path();
@@ -5172,6 +5194,12 @@ mod tests {
                     eprintln!("[ran] {} -> {}", p.display(), i.bin.display());
                 }
                 Err(e @ DiscProblem::WrongDisc { .. }) => eprintln!("[ran] refused: {e}"),
+                // A release of the game the engine does not run is named as
+                // that release, never as another disc.
+                Err(e @ DiscProblem::OtherRelease { version, .. }) => {
+                    assert!(!version.plays(), "{e}");
+                    eprintln!("[ran] refused: {e}");
+                }
                 Err(e) => panic!("{}: unexpected {e:?}", p.display()),
             }
         }

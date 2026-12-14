@@ -154,6 +154,12 @@ impl DiscVersion {
         }
     }
 
+    /// Whether the engine starts on this build: the USA disc, or a build
+    /// with a measured relocation map.
+    pub fn plays(self) -> bool {
+        matches!(self.support(), Support::Full | Support::Experimental)
+    }
+
     /// One sentence on what works with this build, for a host to show beside
     /// the disc it was handed.
     pub fn support_note(self) -> String {
@@ -176,6 +182,10 @@ impl DiscVersion {
         }
     }
 }
+
+/// The sentence a host shows beside a disc that does not play: the builds
+/// that do ([`DiscVersion::plays`]), named as players know them.
+pub const PLAYABLE_RELEASES: &str = "The USA, French, German and Italian discs play.";
 
 /// The executable name on a `SYSTEM.CNF` `BOOT=` line (`SCUS_942.54`), without
 /// the `cdrom:\` device prefix and the `;1` version suffix.
@@ -203,6 +213,21 @@ pub fn boot_executable(cnf: &[u8]) -> Option<String> {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn the_playable_sentence_names_the_builds_that_play() {
+        let playing: Vec<_> = DiscVersion::ALL.into_iter().filter(|v| v.plays()).collect();
+        assert_eq!(
+            playing,
+            [
+                DiscVersion::Usa,
+                DiscVersion::France,
+                DiscVersion::Germany,
+                DiscVersion::Italy
+            ],
+            "PLAYABLE_RELEASES names the builds that play: update its wording"
+        );
+    }
 
     #[test]
     fn executables_round_trip() {

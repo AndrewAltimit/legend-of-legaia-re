@@ -38,7 +38,8 @@
       <tr><td>A randomized or translated copy of the USA disc</td><td>Accepted: it still boots the USA executable.</td></tr>
       <tr><td>A 2048-byte <code>.iso</code></td><td>Refused. It has no movie or voice sectors; make the image again as above.</td></tr>
       <tr><td><code>.chd</code>, <code>.pbp</code>, ECM or a zip</td><td>Refused, and named. Unpack it to a <code>.bin</code> first (for <code>.chd</code>, <code>chdman extractcd</code>).</td></tr>
-      <tr><td>A PAL or Japanese disc</td><td>Refused by the game, which targets the USA release (<code>SCUS-94254</code>). Explorer still opens it for browsing.</td></tr>
+      <tr><td>A French, German or Italian disc</td><td>Accepted, experimental: the engine runs it through a map onto the USA release (<code>SCUS-94254</code>), with the disc's own text.</td></tr>
+      <tr><td>The English European, Spanish or Japanese disc</td><td>Refused by the game, and named as the release it is. Explorer still opens the European ones for browsing.</td></tr>
     </tbody>
   </table>
   <p class="hint">Different dumping programs can write a different whole-file hash for the same disc, so an <code>[unknown]</code> line from <code>disc-extract verify</code> is not by itself a bad dump. What decides whether the game runs is the check above.</p>
@@ -216,7 +217,7 @@
     <li>Everything you set in the game's <a href="#port-launcher">launcher</a> applies to a game started from Explorer too: the display options, the gameplay tweaks and the expansion pack.</li>
   </ul>
   <p><strong>Game options</strong> beside Play (<kbd>Shift</kbd>+<kbd>F5</kbd>; just <em>Options</em> on a narrow window) opens that launcher on the disc Explorer has open. There you can pick the look - Enhanced or the original game - the enhancements, the keys and the saves, then start from its own Play.</p>
-  <div class="callout callout-tip"><p class="callout-title">When Play is greyed out</p><p>Play needs the USA disc image and the <code>command-line-tools</code> folder beside Explorer. Hover the button to see why it is greyed out; on another region's disc the disc line also says <em>Play needs the USA disc</em>. If the game stops with an error, the status line shows the end of its log and where the full log is.</p></div>
+  <div class="callout callout-tip"><p class="callout-title">When Play is greyed out</p><p>Play needs a disc the game runs (the USA one, or the French, German or Italian one) and the <code>command-line-tools</code> folder beside Explorer. Hover the button to see why it is greyed out; on a release the game does not run the disc line also says <em>the game does not run this disc</em>. If the game stops with an error, the status line shows the end of its log and where the full log is.</p></div>
 
   <h3 id="explorer-window">The rest of the window</h3>
   <figure class="screenshot">
@@ -299,7 +300,7 @@
   <p>It scales in whole steps to stay sharp (a 640x480 window takes 4/3 so it fills). A taller window shows more of the option list, and a wider one widens both columns up to a 16:9 shape; past that, as on an ultrawide monitor, the rest is margin.</p>
   <h4 id="port-launcher-first-run">First run: the disc</h4>
   <ol class="seq">
-    <li><strong>A disc you already have is offered.</strong> On a first run the launcher offers a disc you already opened in Legaia Explorer, or looks in Downloads, the Desktop, Documents and its own folder for a dump named for the game and offers it (<em>Found your disc image</em>). <em>Play</em>, which has the focus, starts the game on a found disc straight away; <em>Use this disc</em> only takes it.</li>
+    <li><strong>A disc you already have is offered.</strong> On a first run the launcher offers a disc you already opened in Legaia Explorer, or looks in Downloads, the Desktop, Documents and its own folder for a dump named for the game and offers it (<em>Found your disc: Legend of Legaia (USA)</em>). <em>Play</em>, which has the focus, starts the game on a found disc straight away; <em>Use this disc</em> only takes it.</li>
     <li><strong>Otherwise, choose it.</strong> Pick your <code>.bin</code> or <code>.cue</code> with <em>Choose disc...</em> (<kbd>Ctrl</kbd>+<kbd>O</kbd>), drag it onto the window, or type or paste its path (<kbd>Ctrl</kbd>+<kbd>V</kbd>).</li>
     <li><strong>It is checked and remembered,</strong> together with the last few discs you used. Right-click <em>Choose disc...</em> or press <kbd>Shift</kbd>+<kbd>Enter</kbd> on it to switch back to one (a retail disc beside a randomized copy, say).</li>
     <li><strong>Play.</strong> The launcher says <em>Starting the game...</em> until the game's window is up, which shows a loading bar in the launcher's colours while it prepares its graphics, then the title screen. Both windows open no larger than your screen, so a high-DPI laptop gets the whole window.</li>
