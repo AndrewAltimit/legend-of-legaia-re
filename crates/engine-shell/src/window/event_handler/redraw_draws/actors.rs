@@ -67,13 +67,15 @@ impl<'m> DrawCtx<'_, 'm> {
                         | legaia_engine_render::DRAW_ORDER_NEAR_CLEAN,
                 ));
             }
-            // The lead's list links first (`OverworldLinkClass::Player`).
+            // The lead's list links first (`OverworldLinkClass::Player`),
+            // its untextured half a rank behind the textured one, as an
+            // NPC's below.
             color_link_rank_marks.push((
                 color_draws.len(),
                 legaia_engine_field::camera_frame::overworld_link_rank(
                     legaia_engine_field::camera_frame::OverworldLinkClass::Player,
                     (0, 0),
-                ),
+                ) + 1,
             ));
             color_draws.push(ColorSceneDraw {
                 mesh,
@@ -97,11 +99,11 @@ impl<'m> DrawCtx<'_, 'm> {
         // Each body's place in the frame's link order
         // (`camera_frame::prim_link_entries`): the actor lists link body by
         // body, and a body's untextured and textured packets come out of one
-        // walk of its model, interleaved. The port holds them as two meshes,
-        // so the two halves take neighbouring ranks, the untextured one
-        // first: its packets start each body's run in the field tables
-        // (`conc3_ceremony_gala_box`), and a hair facet then paints over the
-        // face quad it shares an entry with.
+        // walk of its model, interleaved (`conc3_ceremony_gala_box`'s table).
+        // The port holds them as two meshes, so the two halves take
+        // neighbouring ranks, the textured one first: a block order, not the
+        // interleave. Over the stills where such a tie shows, textured first
+        // is right on more of them than the other way round.
         let actor_rank = legaia_engine_field::camera_frame::overworld_link_rank(
             legaia_engine_field::camera_frame::OverworldLinkClass::Actor,
             (0, 0),
@@ -236,10 +238,10 @@ impl<'m> DrawCtx<'_, 'm> {
             }
             body = (body + 1).min(0x7FFE);
             if color_draws.len() > halves_at.1 {
-                color_link_rank_marks.push((halves_at.1, actor_rank + 2 * body - 1));
+                color_link_rank_marks.push((halves_at.1, actor_rank + 2 * body));
             }
             if draws.len() > halves_at.0 {
-                link_rank_marks.push((halves_at.0, actor_rank + 2 * body));
+                link_rank_marks.push((halves_at.0, actor_rank + 2 * body - 1));
             }
         }
         // Tile-board tile actors: one mesh instance per drawable

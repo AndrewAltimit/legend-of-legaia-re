@@ -223,6 +223,28 @@ then drew them: the `0x95` film's fire bowl, one pass up its cue ramp, and the
 `0x9A` film's starfield, on another alpha, both read as a one-step error under
 a blended layer before their packets were compared.
 
+### A field state's link order
+
+A field state's displayed table is often one of its two records, so the same tools read
+it. The census is written on field, overworld and minigame frames under
+`LEGAIA_DIAG_PRIMS_ANY_MODE=1`, with each field layer's draw watermark (terrain,
+placements, NPCs) at its head and each corner's clip `w` in its rows: a field frame's
+`SZ` is six of them, and a primitive's table entry its corners' mean over `32`.
+
+```bash
+LEGAIA_RC_ENV_OVERRIDE="LEGAIA_DIAG_BATTLE_PRIMS=$PWD/prims.txt;LEGAIA_DIAG_PRIMS_ANY_MODE=1" \
+    scripts/ci/retail-compare.py --images --fresh --filter =LABEL --out RUN
+scripts/pcsx-redux/ot-soft/ot-link-order.py ram.bin 1 out/r1.pk prims.txt
+```
+
+[`ot-link-order.py`](../../scripts/pcsx-redux/ot-soft/ot-link-order.py) lists the engine's
+draws in the order retail linked them. A packet's address in the frame's arena is its
+place in that order, whatever entry it lands on, and of two packets on one entry the
+earlier-linked paints over the other. That is how the field's class order was read
+([the field links in the same class order](../subsystems/renderer-port/link-order.md#the-field-links-in-the-same-class-order)):
+a differing row along the seam of two primitives that share an entry is a link order,
+not a vertex.
+
 ## When a claim goes stale
 
 Each check compares a claim's digest with the fresh frame:

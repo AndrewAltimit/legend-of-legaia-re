@@ -165,8 +165,15 @@ fn the_page_cue_reprojects_the_kernel_corner() {
         "the GLSL cue must depth the (x1, z0) corner:\n{body}"
     );
     assert!(
-        body.contains("int sz1 = clamp(int(floor(w1 * u_curve + 0.5)), 0, 0xFFFF);"),
+        body.contains("int sz1 = clamp(int(floor(w1 * cueScale + 0.5)), 0, 0xFFFF);"),
         "SZ1 is the corner's clip w in SZ units, rounded and saturated:\n{body}"
+    );
+    // The map display's scale is `1` with a flag bit set
+    // (`overworld_curvature::FLAT_TABLE_SCALE`); the cue reads the depth
+    // unscaled there, as the native vertex stage does.
+    assert!(
+        body.contains("float cueScale = u_curve == 1.0 + 1.0 / 4096.0 ? 1.0 : u_curve;"),
+        "the cue's SZ scale drops the flat-table flag:\n{body}"
     );
 }
 
