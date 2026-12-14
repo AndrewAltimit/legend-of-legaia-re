@@ -750,15 +750,15 @@ impl Renderer {
                         // entry first, so it takes the higher `seq`.
                         let seq_top = links.as_ref().map_or(list.len() as u32, |l| l.total)
                             + sorted_overlay.len() as u32;
-                        let mut overlay_off = vec![false; sorted_overlay.len()];
-                        for (i, o) in sorted_overlay.iter().enumerate() {
-                            // One wholly off the screen draws nothing, so it
-                            // splits no run of the scene's.
-                            if o.tris
+                        // One wholly off the screen draws nothing, so it
+                        // splits no run of the scene's.
+                        let overlay_off = |o: &SortedOverlay| {
+                            o.tris
                                 .as_ref()
                                 .is_some_and(legaia_render_kernels::screen_prim::quad_off_screen)
-                            {
-                                overlay_off[i] = true;
+                        };
+                        for (i, o) in sorted_overlay.iter().enumerate() {
+                            if overlay_off(o) {
                                 continue;
                             }
                             // A field overlay carries its place inside
@@ -833,8 +833,9 @@ impl Renderer {
                                 // such draw at their own turn.
                                 let joins = overlay_stretch.as_ref().is_none_or(|r| {
                                     start >= r.end
-                                        && (r.end..start)
-                                            .all(|k| overlay_off.get(k).copied().unwrap_or(false))
+                                        && sorted_overlay
+                                            .get(r.end..start)
+                                            .is_some_and(|gap| gap.iter().all(overlay_off))
                                 });
                                 if !joins && flush_overlays(&mut rp, &mut overlay_stretch) {
                                     bound_draw = None;

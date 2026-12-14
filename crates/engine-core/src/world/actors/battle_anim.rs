@@ -1145,12 +1145,17 @@ impl World {
     /// is that seat's foreign commit, not its own slice's.
     fn walk_battle_node_hits(&mut self, i: usize, foreign: &mut [u32]) {
         // The seats ahead of the walker have made their tail copy this pass.
-        let headings: Vec<u16> = self.actors[..i.min(self.actors.len())]
-            .iter()
-            .map(|a| a.battle.facing_angle)
-            .collect();
+        // Into a kept buffer: this runs for every seat of every pass.
+        let mut headings = std::mem::take(&mut self.battle_heading_scratch);
+        headings.clear();
+        headings.extend(
+            self.actors[..i.min(self.actors.len())]
+                .iter()
+                .map(|a| a.battle.facing_angle),
+        );
         let walked = self.tick_battle_hit_events_seat(i);
         self.hold_turned_node_yaws(&headings);
+        self.battle_heading_scratch = headings;
         if let Some(before) = walked {
             for (k, b) in before.into_iter().enumerate() {
                 if k != i

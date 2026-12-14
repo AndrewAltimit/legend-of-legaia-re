@@ -402,8 +402,6 @@ impl PlayWindowApp {
                     )
                 })
                 .flatten();
-            // The buffers back for the next frame's marks.
-            self.exact_scratch.borrow_mut().link_marks = (link_rank_marks, color_link_rank_marks);
         } else if r.link_entries_active() {
             self.session.host.world.presentation.link_lead_place = None;
             use legaia_engine_field::camera_frame::BattleLinkClass as Link;
@@ -432,6 +430,9 @@ impl PlayWindowApp {
                 .collect();
             r.set_draw_link_rank(textured, color);
         }
+        // The buffers back for the next frame's marks, on every frame: one
+        // that draws by depth stages no ranks and fills them all the same.
+        self.exact_scratch.borrow_mut().link_marks = (link_rank_marks, color_link_rank_marks);
         let scene = RenderScene {
             vram,
             draws: &draws,
