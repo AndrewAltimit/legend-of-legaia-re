@@ -1495,6 +1495,18 @@ fn blend_pass_color(in: VsOut, front_facing: bool, mode: u32) -> vec4<f32> {
         let fk = min(floor(floor(t5 / 4.0) * gain + 0.001), vec3<f32>(31.0));
         return vec4<f32>(fk * (8.0 / 255.0), 1.0);
     }
+    if mode == 0u {
+        // `(128 * B + t5 * c8) >> 8` takes the raw product: the emulator
+        // saturates only the sum, so a packet colour above `0x80` carries a
+        // foreground past 31 into the average (a slime under its white tint,
+        // `0xFF`, reads up to four steps brighter than a saturated one).
+        // Half a bin per step over the background's `K * B`, as the console
+        // term, the product whole (`floor((B + p) / 2)` for an integer `B`
+        // is `(B + floor(p)) >> 1`).
+        let fu = min(floor(t5 * gain + 0.001), vec3<f32>(61.0));
+        let f0 = select(f5, fu, fu > vec3<f32>(31.0));
+        return vec4<f32>(f0 * (4.0 / 255.0), 1.0);
+    }
     return vec4<f32>(psx_blend_term_gpu(f5, mode), 1.0);
 }
 

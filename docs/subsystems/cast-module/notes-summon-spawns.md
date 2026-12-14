@@ -263,13 +263,16 @@ node behind it (`SummonScene::seat_walk`); arms 0 and 1, which write the module'
 stay on the tick. Arm 21 of the `0x95` film reads `.996`. Grade `disassembly` + `capture`.
 
 The stager's arm 1 spawns the grey the beam's flash leaves over arm 11 (kind `1`, a
-`0x80`-frame ramp from `0x808080` to black, `0x801F8C4C..0x801F8C84`). The fade is on the
-screen on the pass of the call and already one frame step down its ramp: a retail ordering
-table of the pass after the three parts halt holds the additive quad at `0x78`, the one
-before it `0x7C`, and each later pass takes the step off. Seated unstepped, the port's quad
-stood a pass behind retail's for the rest of the arm, a 5-bit step too bright on every
-other frame; stepped on the call's pass, arm 11 of the `0x95` film reads `exact` `.999`.
-Which walk steps it on that pass is not traced. Grade `capture`.
+`0x80`-frame ramp from `0x808080` to black, `0x801F8C4C..0x801F8C84`). The spawner
+`FUN_80024E80` links a fade onto actor list `0` (`lw a1,-0x3cb4(v0)` at `0x80024E9C`), the
+part that makes the call ticks on list `1` (`FUN_80021B04` links there, `0x80021B70`), and
+the frame walks list `0` first (`0x800165A0..0x8001661C`). So the fade first steps, and
+first draws, on the pass after the call, one frame step down its ramp: a retail ordering
+table of that pass holds the additive quad at `0x7C` and the next at `0x78`. The port takes
+arm 1's call on the module's next tick, which is that pass, and steps the fade as it seats
+it. Seated unstepped it stood a pass behind retail's for the rest of the arm, a 5-bit step
+too bright on every other frame; arm 11 of the `0x95` film reads `exact` `.999`. Grade
+`disassembly` + `capture`.
 
 Neither stager record stands before a part calls the stager. Arm 0's bowl `0x801F9450`
 (`FUN_80021B04(caller+0x14, caller+0x24, 0x801F9450, 0x1000)`) and arm 2's ring are seated

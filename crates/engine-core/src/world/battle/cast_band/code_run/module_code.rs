@@ -162,14 +162,15 @@ impl World {
                             ),
                             1,
                         );
-                        // The fade is on the screen on the pass of the call,
-                        // one frame step down its ramp: a retail ordering
-                        // table of the pass that halts the three parts
-                        // already holds the quad at `0x7C`, and each later
-                        // pass takes the step off it. Seated unstepped, the
-                        // grey stood a pass behind retail's through the rest
-                        // of arm 11, a 5-bit step too bright on every other
-                        // frame.
+                        // The spawner links a fade onto actor list 0
+                        // (`0x80024E9C`) and the calling part ticks on
+                        // list 1 (`0x80021B70`), which the frame walks
+                        // second (`0x800165A0..0x8001661C`): the fade first
+                        // steps, and first draws, on the pass after the
+                        // call. This tick takes the call a pass after the
+                        // part made it, so that pass is this one and the
+                        // fade is seated a frame step down its ramp (a
+                        // retail ordering table holds `0x7C`, then `0x78`).
                         let step = self.battle_frame_step().max(1);
                         fade.iter_mut().for_each(|f| {
                             f.step_vsyncs(step);
