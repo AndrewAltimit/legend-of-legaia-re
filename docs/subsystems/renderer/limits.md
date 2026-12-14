@@ -141,7 +141,9 @@ The view build folds the focus into the translation through `MVMVA`
 result back as the translation, so the fold is floored a component at a time: pitch
 `93`, yaw `554`, `tr = (0, 768, 4112)` and the battle focus `(163, 0, 186)` stand as
 `(988, 767, 4113)` in a recording's scratchpad matrix at `0x1F8003C8`, where the exact
-fold is `(988.99, 767.79, 4113.19)`. A battle frame carries no register camera, so its
+fold is `(988.99, 767.79, 4113.19)`. Eight PCSX-Redux battle states read the same way
+off their own live words: the matrix is four times the q3.12 Euler matrix, entry for
+entry, and the translation the floored fold. A battle frame carries no register camera, so its
 stages floor the host's `f32` fold, a 64th of a unit up to cover the `f32` error on a
 whole value, and a fold in the last 64th under a unit read as the next one. One unit
 of translation is a twentieth of a pixel at that depth: about one corner in twenty
