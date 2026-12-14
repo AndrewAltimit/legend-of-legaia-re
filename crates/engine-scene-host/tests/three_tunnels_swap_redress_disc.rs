@@ -196,3 +196,76 @@ fn a_leader_swap_puts_the_incoming_member_in_the_players_body() {
         );
     }
 }
+
+/// A tunnel end hands control on with no press. P2[1] (the Fire Ravine's end)
+/// sets the leader's presence flag `0x451` and waits `0x40` frames
+/// (`54 51`, `60 0B`, `4A 40 00`): its own stepping context holds the
+/// player's engaged bit up (`0x80039DB8..0x80039DD4`), and under it the
+/// controller's state-0 arm reads the leader's flag instead of the Square
+/// edge (`0x801D294C..0x801D2990`), so the swap to the next member whose flag
+/// is clear runs behind that wait.
+#[test]
+fn a_tunnel_end_hands_control_to_the_next_member_with_no_press() {
+    let Some(dir) = extracted_dir() else {
+        eprintln!("[skip] LEGAIA_DISC_BIN unset or extracted/ incomplete");
+        return;
+    };
+    let index = Arc::new(
+        legaia_engine_scene::scene::ProtIndex::open_extracted(&dir).expect("open extracted"),
+    );
+    let scene = legaia_engine_scene::scene::Scene::load(&index, "nilboa").expect("nilboa");
+    let man = scene
+        .field_man_payload(&index)
+        .expect("payload")
+        .expect("nilboa MAN");
+    let mf = legaia_scene_formats::man_section::parse(&man).expect("parse MAN");
+
+    let mut host = SceneHost::new(index);
+    host.world.load_party(legaia_save::Party::zeroed(3));
+    host.enter_field_scene("nilboa", 0).expect("enter nilboa");
+    tick_pressing(&mut host, 30);
+    assert!(host.world.install_gated_p2_record(&mf, &man, 0), "P2[0]");
+    let mut armed = None;
+    for t in 0..30_000 {
+        tick_pressing(&mut host, 1);
+        if armed.is_none() && host.world.dialog.three_actor_talk.is_some() {
+            armed = Some(t);
+        }
+        if armed.is_some_and(|a| t > a + 600) && !host.world.cutscene_timeline_active() {
+            break;
+        }
+    }
+    assert!(
+        host.world.dialog.three_actor_talk.is_some(),
+        "the talk armed"
+    );
+    assert_eq!(host.world.party.party_leader_slot, Some(0));
+    assert!(!host.world.system_flag_test(0x451));
+
+    // Member 0's tunnel end. Cross pages its text; nothing presses Square.
+    assert!(host.world.install_gated_p2_record(&mf, &man, 1), "P2[1]");
+    let mut raised = None;
+    let mut swapped = None;
+    for t in 0..30_000 {
+        tick_pressing(&mut host, 1);
+        if raised.is_none() && host.world.system_flag_test(0x451) {
+            raised = Some(t);
+        }
+        if host.world.party.party_leader_slot != Some(0) {
+            swapped = Some(t);
+            break;
+        }
+    }
+    let raised = raised.expect("P2[1] raised the Fire Ravine member's flag");
+    let swapped = swapped.expect("the controller swapped the leader under the record");
+    assert!(swapped > raised, "the flag arms the swap");
+    assert_eq!(
+        host.world.party.party_leader_slot,
+        Some(1),
+        "the next member whose flag is clear leads"
+    );
+    assert!(
+        host.world.dialog.three_actor_talk.is_some(),
+        "the talk stays armed"
+    );
+}
