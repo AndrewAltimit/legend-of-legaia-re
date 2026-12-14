@@ -338,10 +338,6 @@ impl World {
         self.dialog.three_actor_talk = Some(talk);
     }
 
-    /// Resolve a talk-instruction participant id to the engine's field-NPC
-    /// placement slot - the same actor-list walk the op-`0x43` sub-2 arm
-    /// performs (retail `FUN_8003C83C`); an unmatched id passes through raw.
-    // REF: FUN_8003C83C (id resolve)
     /// A harness seat: stand up the talk controller a retail state holds
     /// alive (`FUN_801D27E0`, spawned before the state by an op-`0x43`
     /// sub-`2` arm the seed does not replay), as far along as retail's
@@ -385,6 +381,10 @@ impl World {
         });
     }
 
+    /// Resolve a talk-instruction participant id to the engine's field-NPC
+    /// placement slot - the same actor-list walk the op-`0x43` sub-2 arm
+    /// performs (retail `FUN_8003C83C`); an unmatched id passes through raw.
+    // REF: FUN_8003C83C (id resolve)
     fn talk_participant_slot(&self, id: u8) -> u8 {
         let view = self.channel_view();
         legaia_engine_field::field_channels::resolve_target(view, id)

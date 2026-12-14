@@ -9,7 +9,11 @@ Scene-specific facts the route and the pad hand depend on. Each is a property of
 - Inside an armed three-actor talk (`43 02`) each party member stands in
   its own part of the map, and the pad hand presses Square - the edge the
   talk controller `FUN_801D27E0` reads - to hand control to the next member
-  when a walk-on beat is out of the leader's walk component. Three rules
+  when a walk-on beat is out of the leader's walk component. A tunnel end
+  hands control on by itself: its record raises the leader's presence flag
+  and the controller arms on that under the running script
+  ([the leader swap](../../subsystems/cutscene/script-helpers.md#a-script-hands-control-on-by-raising-the-leaders-flag)).
+  Three rules
   hold the split together, all keyed on the armed talk. A script's picker
   is answered with the first option whose branch spawns no record and
   changes no scene: `nilboa`'s tunnel mouths (`P2[4]` / `P2[5]` / `P2[6]`)

@@ -100,7 +100,25 @@ stateDiagram-v2
   happens behind a white flash.
 
 Port: `legaia_engine_field::leader_swap::LeaderSwap` (defined in
-`crates/engine-field`).
+`crates/engine-field`), hosted by `World::tick_three_actor_talk` on game
+frames. The engine keeps the script runner's hold on the player apart from
+the player's flag word, so the host raises the kernel's busy bit from
+`World::script_context_engages_player` as well as from the word itself.
+
+### A script hands control on by raising the leader's flag
+
+Because every stepping context raises the engaged bit, a record that sets the
+leader's own presence flag swaps the leader with no press. `nilboa` is built
+on it. Each tunnel end (P2[1], P2[2], P2[3]) sets its member's flag
+(`0x451`, `0x452`, `0x453`) and waits `0x40` frames, the two fades' length,
+so the next member whose flag is clear takes over where they stand. The last
+end clears `0x451`, sets the other two, waits `0x21` and spawns the Delilas
+intro P2[7], so the swap lands on Vahn one frame before the intro's first op.
+P2[30] and P2[31] set a flag, wait `0x40`, move the member they just left
+and clear the flag again: a forced hand-over that leaves the member free to
+be swapped back to. Regression:
+`three_actor_talk_arms_on_the_leaders_flag_under_a_script_context`
+(`engine-core`).
 
 ### The request is a pad edge, which makes it player-reachable
 
@@ -110,6 +128,12 @@ Port: `legaia_engine_field::leader_swap::LeaderSwap` (defined in
 inside `World::tick_three_actor_talk`, not in a host key handler: every host drives
 `World::set_pad`, so one read reaches all three. `World::request_talk_leader_switch` remains for
 callers with no pad word - scripted timelines, replay fixtures, tests.
+
+The word is the game frame's: retail samples the pad once a frame, so an edge
+holds from one controller pass to the next. The hosts' edge lasts one vsync,
+and the controller runs on game frames only, so `World` keeps a Square edge
+that falls on a vsync between two passes for the pass that reads it
+(`three_actor_talk_keeps_a_square_edge_for_the_next_game_frame`).
 
 Why it matters: in `nilboa` the `43 02` that arms the talk names `0x5F`, P2[17], which branches
 on the leader flags `0x10` / `0x11` / `0x12` and installs *that leader's* ravine banner and tile
