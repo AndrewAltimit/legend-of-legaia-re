@@ -60,22 +60,6 @@ how = "LEGAIA_RC_ENV_OVERRIDE='LEGAIA_BATTLE_BACKDROP_CUE=192', three vsyncs of 
 evidence = "With the latch down FUN_80050120 takes step << 6 off the weight a pass and floors it at 0 (0x800506C8..0x800506F8), and raises the ambient base 2 a vsync (0x80050724..0x80050758); a weight on the floor leaves no count of the passes since it got there, and the ambient base (103) dates the latch's fall only given the weight it fell from, which the RAM no longer holds. A sweep of the seat reads 0 .5675, 64 .6299, 128 .7600, 192 .9612, 256 .7462, 384 .5314: one basin at three vsyncs."
 
 [[cause]]
-id = "wipe-results-entry-yaw-one-chase-pass"
-kind = "test-setup"
-method = "correct"
-what = "battle_jou_party_wipe_results_retail (hold 3, step 3, display lag 6) shows the frame two passes before the RAM's, and the seat walks the camera back one: the results table's arming pass (yaw 897, from the RAM's 792 on the table to 484). The pass before it is the wipe's in-fight framing, which case 6 re-arms on every action pass on a drifting yaw counter, so the live yaw still moved that pass; the seat stands it at the arming pass's origin, three units round from the frame on screen, and the whole stage turns with it."
-how = "LEGAIA_RC_ENV_OVERRIDE='LEGAIA_BATTLE_CAM_ALIGN=0,894,0,1280,4920,-870,0,850,0,0,484,0,1280,4915,-870,-0,850,0': the seated pose with its live yaw 894, three less."
-evidence = "A sweep of the seated live yaw under --fresh reads exact .3875 / .6763 / .7626 / .9217 / .9819 / .6191 / .8144 / .4341 at 885 / 891 / 892 / 893 / 894 / 897 / 895 / 901: a single peak at 894. Three is one step-3 pass of an in-fight re-arm whose gap is under its twelve-frame table (ceil(gap / 12) a vsync), the chase that follows the counter's drift (0x801E29E4..0x801E2A24); the counter the pass read is not in the RAM (the results frame stores 0x7C0 over it, 0x8004F920), so the gap, and with it the step, is not recoverable from the state."
-
-[[cause]]
-id = "super-queue-seat-tr-z-eight-units-out"
-kind = "test-setup"
-method = "correct"
-what = "The three super_queue_replace stills hold one frame of the same glide (the walker pass right after the 0x0C seed's arm, yaw 3205 walking to 4062, TR z 2867 to 4915), and the image child stands the displayed camera one pass back along the RAM's step table: TR z 2457 (2867 less two vsyncs of the table's 205). The frame on screen stands at about 2449, eight units nearer, and the stage, the floor grid and the bodies all sit a fraction of a pixel off with it."
-how = "LEGAIA_RC_ENV_OVERRIDE='LEGAIA_BATTLE_CAM_ALIGN=128,3031,0,960,2449,-15,0,-393,0,128,4062,0,1024,4915,-7,-0,-331,0': the seated pose with TR z 2449."
-evidence = "A sweep of the seated TR z on super_queue_replace_gala_back_punch reads exact .5991 / .7234 / .7839 / .8591 / .9357 / .9510 / .9547 / .9253 / .8845 / .8296 / .7196 at 2409 / 2425 / 2433 / 2441 / 2445 / 2447 / 2449 / 2451 / 2453 / 2457 / 2473, one basin; the seated yaw is on its optimum (3019 / 3027 / 3035 / 3043 read .3226 / .5092 / .4794 / .3359) and TR y 952 / 968 read lower. All three stills move together (.8296 -> .9547). No one-table walk from 2449 reaches the RAM's 2867 (ceil(2466 / 12) = 206 a vsync makes 2861 at step 2), so the frame on screen is not one walk of the RAM's table back; which pass it was is open."
-
-[[cause]]
 id = "baka-floor-gt4-spotlight"
 kind = "engine-gap"
 method = "mask"
@@ -146,3 +130,19 @@ method = "correct"
 what = "s91's arm 8 ground discs (the ring builder FUN_80028158's flat rings over the floor) stand their edges and texel rows a pixel off retail's: the engine reads each placed corner back through the battle camera's float rows, where retail's RTPT writes the corner's whole SX / SY, and the large near discs cross pixel edges."
 how = "LEGAIA_DIAG_FX_PIXELS=ring (film-strict.py --gate --only s91 --engine-env LEGAIA_DIAG_FX_PIXELS=ring): plain, non-camera-relative rings placed on the pixels the GTE divide writes (ActorGtePlace::place_node_on_pixels), as the sprite arm's quads are by default."
 evidence = "The ring builder's TMD falls into the same model draw as the sprite arm (case 4 at 0x8001B128..0x8001B160 into 0x8001B160, the camera times the node's scaled rotation and the MVMVA translation at 0x8001B240..0x8001B408), so its corners take the same RTPT. Corrected, s91's arm 8 pairs read .9213 -> .9712 (retail vsync 1395, engine tick 1293) and .979 -> .993 (1520 / 1381); the film .9956 -> .9959. The same law is not the default: it loses on ray fans (s82 arm 9, a pair .9995 -> .9226; camera-relative s91 arm 6 .9994 -> .857), so another term decides those rings' pixels and the law is not yet the whole ring path."
+
+[[cause]]
+id = "focus-z-landed-inside-lag-on-its-endpoint"
+kind = "unrecoverable"
+method = "correct"
+what = "gaza2_card_pre_neo_star_slash's displayed pass belongs to a task whose predecessor's slot was handed out again, and that task walks focus z -1 a vsync onto -437, where the RAM's pass found it. Whether it had landed before the displayed frame is not in the RAM: the seat stands it a whole step-3 walk short (-434), the frame on screen stands on the endpoint, and the floor and the bodies sit a fraction of a pixel off with it."
+how = "LEGAIA_RC_ENV_OVERRIDE='LEGAIA_BATTLE_CAM_ALIGN_DISPLAYED=0,1366,0,1286,5029,-195,0,437,0,0,1383,0,1283,3726,-261,-0,680,0': the seated pose with focus z 437 (retail-compare.py --images --fresh --filter =gaza2_card_pre_neo_star_slash)."
+evidence = "A sweep of the seated focus z reads exact .7979 / .8527 / .9204 / .9993 / .9243 at 434 / 435 / 436 / 437 / 438: one peak on the endpoint. The task's yaw endpoint (1375) stands two passes of the counter's drift (4 a pass at step 3, 0x801E29E4..0x801E2A24) behind its successor's (1383), so it walked a pass before the displayed one and its -1 had six vsyncs to close a gap of at most twelve; the arms admit -437..-434 there. The same shape on cort_evolved_card_pre_doomsday stands three short of its endpoint (.9397 against .8726 on it), so the endpoint is not a rule."
+
+[[cause]]
+id = "steal-pre-tr-y-landed-by-the-live-task"
+kind = "test-setup"
+method = "correct"
+what = "player_steal_skeleton_pre's last three walker tasks each walk TR y +1 a vsync toward 1024 at step 2, and the RAM's pass landed it. The seat leaves the word on that endpoint; the frame two passes back stood four units under it (1020), and the stage and the bodies sit a fraction of a pixel low."
+how = "LEGAIA_RC_ENV_OVERRIDE='LEGAIA_BATTLE_CAM_ALIGN=128,3631,0,1020,4589,-271,0,-299,0,128,2358,0,1024,4915,-111,-0,-119,0': the seated pose with TR y 1020 (retail-compare.py --images --fresh --filter =player_steal_skeleton_pre)."
+evidence = "A sweep of the seated TR y reads exact .8948 / .9070 / .9573 / .9157 / .8720 / .8252 at 1018 / 1019 / 1020 / 1021 / 1022 / 1024: one peak. The arms bound it: the live task armed +1 on a gap it closed in two vsyncs (1 or 2), so the task before it, also +1 for two vsyncs, armed on 3 or 4, and the displayed frame stood on 1021 or 1020 (FUN_801D829C's ceil(gap / d), 0x801D8438..0x801D8474; the walker's landing, 0x80021598..0x800215C8). The endpoint the seat keeps is outside that pair; which of the two is not in the RAM's tasks."
