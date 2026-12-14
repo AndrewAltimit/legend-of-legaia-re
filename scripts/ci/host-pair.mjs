@@ -118,6 +118,9 @@ export const SCENES = {
   /* The player Seru casts whose creature, trail ring and packets each stage their own arms:
    * Theeder (0x82), Viguro (0x87), Nova (0x8B), Mushura (0x8D), Barra (0x8F), Kemaro (0x90),
    * Slippery (0x92), and the Ra-Seru summon Mule (0x9B). */
+  /* Gimard's Burning Attack (0x81): its flame puffs are the effect pool's billboards, which
+   * link ahead of the bodies and reach the page as a stream of their own. */
+  cast_gimard: { scene: 'map01', ticks: 900, every: 30, battle: 30, inflight: [0, 0x81, 3] },
   cast_theeder: { scene: 'map01', ticks: 900, every: 30, battle: 30, inflight: [0, 0x82, 3] },
   cast_viguro: { scene: 'map01', ticks: 900, every: 30, battle: 30, inflight: [0, 0x87, 3] },
   cast_nova: { scene: 'map01', ticks: 900, every: 30, battle: 30, inflight: [0, 0x8B, 3] },
