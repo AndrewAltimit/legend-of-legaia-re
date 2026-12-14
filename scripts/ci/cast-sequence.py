@@ -2385,7 +2385,7 @@ def score(a, out: Path) -> int:
            "--label", out.name, "--strip", str(a.strip)]
     if a.retail_lag is not None:
         cmd += ["--retail-lag", str(a.retail_lag)]
-    if a.physical and (skip := gate_film_skip(out)):
+    if a.physical and (skip := gate_film_skip(out, a.run_away)):
         cmd += ["--engine-skip", str(skip)]
     if a.sound_tolerance is not None:
         cmd += ["--sound-tolerance", str(a.sound_tolerance)]
@@ -2426,7 +2426,7 @@ def resident_patch_of(label: str) -> str | None:
     return None
 
 
-def gate_film_skip(out: Path) -> int:
+def gate_film_skip(out: Path, opens_past_save: bool = False) -> int:
     """Engine ticks a gate film spends on the state before the pass retail's first
     row already holds.
 
@@ -2455,6 +2455,14 @@ def gate_film_skip(out: Path) -> int:
         return 0
     if not engine:
         return 0
+    # A film that opens past the recording's first row (`--run-away`: the
+    # recording plays the rounds ahead of the granted roll, the film starts on
+    # the run band's `0x65`) is held to the row it opens on, not the save's.
+    if opens_past_save:
+        state = engine[0].get("st7")
+        opens = next((i for i, r in enumerate(retail) if r.get("st7") == state), None)
+        if opens is not None:
+            retail = retail[opens:]
     first = [engine[0][k] for k in POSE_COLS]
     # A retail first row still on the state has not run its first pass, as the
     # engine's gate tick has not; only a recording whose first row has left the
