@@ -2659,21 +2659,28 @@ impl PlayWindowApp {
     /// sets it.
     pub(super) fn seat_film_score(&mut self) {
         static STATE: std::sync::OnceLock<Option<std::path::PathBuf>> = std::sync::OnceLock::new();
-        let Some(path) =
-            STATE.get_or_init(|| std::env::var_os("LEGAIA_DIAG_FILM_SCORE_STATE").map(Into::into))
-        else {
-            return;
-        };
-        let seated = match &self.session.score_blank_seat {
-            None => {
-                self.session.score_blank_seat = Some((u64::MAX, Vec::new()));
-                false
-            }
-            Some((first, _)) => *first != u64::MAX,
-        };
-        if seated || !CAST_SEQ_STARTED.load(std::sync::atomic::Ordering::Relaxed) {
-            return;
+        let path =
+            STATE.get_or_init(|| std::env::var_os("LEGAIA_DIAG_FILM_SCORE_STATE").map(Into::into));
+        // Up to the recording's first tick the seat stands empty, so the
+        // lead-in's frames keep the handler's mean.
+        let waiting = path.is_some()
+            && match &self.session.score_blank_seat {
+                None => {
+                    self.session.score_blank_seat = Some((u64::MAX, Vec::new()));
+                    true
+                }
+                Some((first, _)) => *first == u64::MAX,
+            };
+        if let Some(path) = path
+            .as_deref()
+            .filter(|_| waiting && CAST_SEQ_STARTED.load(std::sync::atomic::Ordering::Relaxed))
+        {
+            self.seat_film_score_from(path);
         }
+    }
+
+    /// [`Self::seat_film_score`] on the recording's first tick.
+    fn seat_film_score_from(&mut self, path: &std::path::Path) {
         let ahead = std::env::var("LEGAIA_DIAG_CAST_SEQ_MAX")
             .ok()
             .and_then(|v| v.parse::<usize>().ok())
