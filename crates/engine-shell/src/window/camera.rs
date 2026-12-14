@@ -361,6 +361,18 @@ impl PlayWindowApp {
             ),
             Vec4::new(0.0, 0.0, b, 0.0),
         );
+        // At the GTE's precision the focus is folded into the translation
+        // in whole 4096ths, held where the vertex stages floor it to the
+        // word the view build's `MVMVA` leaves.
+        if let Some(folded) = legaia_engine_camera::psx_camera::gte_view_translation(
+            pitch_rad,
+            yaw_rad,
+            roll_rad,
+            tr.to_array(),
+            target.to_array(),
+        ) {
+            return proj * Mat4::from_translation(Vec3::from(folded)) * r * f;
+        }
         proj * t * r * Mat4::from_translation(-target) * f
     }
 

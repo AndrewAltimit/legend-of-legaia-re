@@ -265,13 +265,93 @@ pub fn psx_camera_vp(
     aspect: f32,
 ) -> [f32; 16] {
     let r = camera_rotation(pitch_rad, yaw_rad, roll_rad);
+    let proj = psx_projection(h, aspect);
+    if let Some(folded) = gte_view_translation(pitch_rad, yaw_rad, roll_rad, tr, focus) {
+        return mat4_mul(
+            &proj,
+            &mat4_mul(&mat4_translation(folded), &mat4_mul(&r, &WORLD_FLIP)),
+        );
+    }
     let t = mat4_translation(tr);
     let neg_focus = mat4_translation([-focus[0], -focus[1], -focus[2]]);
-    let proj = psx_projection(h, aspect);
     mat4_mul(
         &proj,
         &mat4_mul(&t, &mat4_mul(&r, &mat4_mul(&neg_focus, &WORLD_FLIP))),
     )
+}
+
+/// How near a whole unit a translation or focus component reads as whole.
+const WHOLE_UNIT_SLACK: f32 = 0.001;
+
+/// The largest fraction [`gte_view_translation`] leaves on a component, in
+/// 4096ths: `1 - 2 / 64`. The mesh vertex stages floor the translation a
+/// 64th of a unit up (`GTE_FLOAT_SLACK`, there for the `f32` error on a value
+/// that is whole), so a fraction inside that last 64th reads as the next
+/// unit; held one more 64th under it, the floor lands on the GTE's.
+const FOLD_FRACTION_MAX: i64 = 4096 - 2 * 64;
+
+/// The view translation `tr - R * focus` for a camera at the GTE's precision,
+/// held where the vertex stages floor it to the word the GTE holds.
+///
+/// The view build `FUN_800172C0` loads the rotation and the trio
+/// `0x800840B8`, runs the stored focus through `MVMVA` (`cop2 0x480012` in
+/// `FUN_8003D344`: `sf = 1`, the rotation matrix, `V0`, plus `TR`) and stores
+/// `MAC1..3` back as the translation (`FUN_8005B6A8`). `MVMVA` shifts its
+/// sums right by twelve, arithmetically, so each component loses its fraction
+/// toward minus infinity: a pose with pitch `93`, yaw `554`,
+/// `tr = (0, 768, 4112)` and the battle focus `(163, 0, 186)` holds
+/// `(988, 767, 4113)` in a recording's scratchpad matrix, where the exact
+/// fold is `(988.99, 767.79, 4113.19)`. The stages floor the fold too, but a
+/// 64th of a unit up, which read that `988.99` as `989`: a unit of
+/// translation is a twentieth of a pixel at that depth, one corner in twenty
+/// on the next pixel.
+///
+/// The fold keeps its fraction, because the battle ground wants it: its
+/// emitter loads the raw eye words and hands over corners relative to the
+/// focus, so nothing of the fold is floored there, and its stage reads the
+/// whole sum. Only a fraction in the last 32nd is pulled back
+/// ([`FOLD_FRACTION_MAX`]), which moves the ground by at most that.
+///
+/// `Some` only for a camera at the GTE's precision ([`set_fixed_point`])
+/// whose angles, translation and focus are all whole units; a pose drawn
+/// between two ticks keeps the `f32` fold, which is continuous. `focus` is the
+/// engine's un-negated, world-scaled trio, as [`psx_camera_vp`] takes it: the
+/// battle's `4 * R` over the raw focus is `R` over four times the focus.
+// REF: FUN_800172C0, FUN_8003D344
+pub fn gte_view_translation(
+    pitch_rad: f32,
+    yaw_rad: f32,
+    roll_rad: f32,
+    tr: [f32; 3],
+    focus: [f32; 3],
+) -> Option<[f32; 3]> {
+    if !fixed_point() {
+        return None;
+    }
+    let whole = |v: f32, slack: f32| ((v - v.round()).abs() <= slack).then(|| v.round() as i64);
+    let mut angles = [0i32; 3];
+    for (a, rad) in angles.iter_mut().zip([pitch_rad, yaw_rad, roll_rad]) {
+        *a = whole(rad / std::f32::consts::TAU * 4096.0, WHOLE_ANGLE_SLACK)? as i32;
+    }
+    let (mut t, mut f) = ([0i64; 3], [0i64; 3]);
+    for k in 0..3 {
+        t[k] = whole(tr[k], WHOLE_UNIT_SLACK)?;
+        f[k] = whole(focus[k], WHOLE_UNIT_SLACK)?;
+    }
+    Some(view_fold_q12(angles, t, f).map(|acc| {
+        let fraction = (acc & 4095).min(FOLD_FRACTION_MAX);
+        ((acc >> 12) as f64 + fraction as f64 / 4096.0) as f32
+    }))
+}
+
+/// `tr - R * focus` in 4096ths of a unit, off the q3.12 Euler matrix. The
+/// GTE's word is this shifted right by twelve, arithmetically.
+fn view_fold_q12(angles: [i32; 3], tr: [i64; 3], focus: [i64; 3]) -> [i64; 3] {
+    let e = euler_q12(angles);
+    std::array::from_fn(|i| {
+        let turned: i64 = (0..3).map(|j| i64::from(e[i][j]) * focus[j]).sum();
+        (tr[i] << 12) - turned
+    })
 }
 
 /// World-space **eye position** of [`psx_camera_vp`]'s pose, in raw retail
@@ -493,6 +573,43 @@ pub fn world_map_top_view_vp(
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    /// The view translation is the GTE's floored fold of the focus: a
+    /// recording of the Acid Slime's divide holds the matrix
+    /// `(10812, 0, 12304; 1752, 16216, -1540; -12180, 2328, 10700)` and the
+    /// translation `(988, 767, 4113)` at scratchpad `0x1F8003C8` for pitch
+    /// `93`, yaw `554`, `tr = (0, 768, 4112)` and the stored focus
+    /// `(163, 0, 186)`. The engine's focus is that trio negated and lifted by
+    /// the battle's world scale.
+    #[test]
+    fn the_view_translation_is_the_gtes_floored_fold() {
+        let e = euler_q12([93, 554, 0]);
+        assert_eq!(
+            e.map(|r| r.map(|v| v * 4)),
+            [
+                [10812, 0, 12304],
+                [1752, 16216, -1540],
+                [-12180, 2328, 10700]
+            ]
+        );
+        let fold = view_fold_q12([93, 554, 0], [0, 768, 4112], [-652, 0, -744]);
+        assert_eq!(fold.map(|acc| acc >> 12), [988, 767, 4113]);
+        // The exact fold is `(988.99, 767.79, 4113.19)`: its `x` stands in
+        // the last 64th under `989`, where a floor taken a 64th up reads
+        // `989`.
+        let exact = fold.map(|acc| acc as f64 / 4096.0);
+        assert!((exact[0] - 988.99).abs() < 0.01 && (exact[1] - 767.79).abs() < 0.01);
+        assert!((fold[0] & 4095) > FOLD_FRACTION_MAX && (fold[1] & 4095) < FOLD_FRACTION_MAX);
+        let held =
+            |acc: i64| (acc >> 12) as f64 + (acc & 4095).min(FOLD_FRACTION_MAX) as f64 / 4096.0;
+        assert_eq!((held(fold[0]) + 1.0 / 64.0).floor(), 988.0);
+        assert_eq!(held(fold[1]), exact[1]);
+        // A focus on the origin folds to the translation itself.
+        assert_eq!(
+            view_fold_q12([93, 554, 0], [0, 768, 4112], [0; 3]),
+            [0, 768 << 12, 4112 << 12]
+        );
+    }
 
     /// The projection is the retail GTE transform, not an approximation of
     /// one: project a handful of points through the matrix and compare with
