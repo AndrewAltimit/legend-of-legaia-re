@@ -481,10 +481,12 @@ python3 scripts/ci/third-party-licenses.py "${LICENSE_TARGETS[@]}" \
             printf '    run directly: it is the same game plus every command-line option.\n\n' ;;
     esac
     printf 'The launcher opens. The first time, click "Choose disc..." and pick\n'
-    printf 'YOUR Legend of Legaia (USA) disc image: the .bin file of a Mode2/2352\n'
-    printf 'dump (or its .cue sheet). Dragging the file onto the window, or typing\n'
-    printf 'its path, works too. The disc is checked and remembered; if it is the\n'
-    printf 'wrong one (another region, not a disc image, moved), the launcher\n'
+    printf 'YOUR Legend of Legaia disc image: the .bin file of a Mode2/2352\n'
+    printf 'dump (or its .cue sheet) of the USA disc, or of the French, German,\n'
+    printf 'Italian or Spanish one (experimental). Dragging the file onto the\n'
+    printf 'window, or typing its path, works too. The disc is checked and\n'
+    printf 'remembered; if it is the wrong one (a release that does not play,\n'
+    printf 'not a disc image, moved), the launcher\n'
     printf 'says why. Then press Play (Enter) for the title screen.\n\n'
     printf 'The launcher also sets the display options - fullscreen, window size,\n'
     printf 'enhanced lighting, see-through walls, fog, bloom, the PlayStation\n'

@@ -1,6 +1,6 @@
 # legend-of-legaia-re
 
-**Legend of Legaia** (PlayStation, 1998, NA `SCUS-94254`), running as a from-scratch Rust port you can play today - in a native window or in your browser - from your own disc image. Around the port sit a full asset extractor, a disc patcher (randomizer, translation packs, content mods), interactive viewers, and byte-level documentation of every format on the disc.
+**Legend of Legaia** (PlayStation, 1998), running as a from-scratch Rust port you can play today - in a native window or in your browser - from your own disc image: the USA release (`SCUS-94254`), or, as an experiment, the French, German, Italian or Spanish one. Around the port sit a full asset extractor, a disc patcher (randomizer, translation packs, content mods), interactive viewers, and byte-level documentation of every format on the disc.
 
 **Project site:** [andrewaltimit.github.io/legend-of-legaia-re](https://andrewaltimit.github.io/legend-of-legaia-re/) - play, browse and patch in the browser, nothing to install.
 
@@ -81,7 +81,7 @@ Known gaps:
 
 - **Bug reports help.** If you hit a visual glitch, a mistimed animation or a stuck script, an [issue](https://github.com/AndrewAltimit/legend-of-legaia-re/issues) naming the scene and what you did is the fastest way to a fix.
 - **Frame-for-frame parity is still closing.** The [retail comparison corpus](docs/tooling/retail-compare.md) scores the port against retail save states - RAM, camera, and the frame on screen - and ranks where it still differs.
-- **The port targets the USA disc.** The French, German, Italian and Spanish discs play as an experiment, in their own language at the USA disc's pace ([`docs/reference/pal-builds.md`](docs/reference/pal-builds.md)); the English European and Japanese discs are named and refused. The patcher and the randomizer target `SCUS-94254` only, and an official PAL translation can be lifted into a USA language pack.
+- **The port targets the USA disc.** The French, German, Italian and Spanish discs play as an experiment, in their own language with the PAL battle rewards, at the USA disc's pace ([`docs/reference/pal-builds.md`](docs/reference/pal-builds.md)); the English European and Japanese discs are named and refused. The patcher, the randomizer, disc patches, translation packs, cheat-code lists and expansion packs are made for `SCUS-94254` only (a randomized or translated USA disc still plays), and an official PAL translation can be lifted into a USA language pack.
 - **Open questions remain** in the reverse engineering itself: [open threads](docs/reference/open-rev-eng-threads.md).
 
 ## Quick start
@@ -188,8 +188,12 @@ The reference dump:
 | Disc | SHA-256 (Mode2/2352 .bin) |
 |---|---|
 | Legend of Legaia (USA), SCUS-94254 | `e6120a5d70716dd2f026a2da32d0171d52651971b52c4347a68541299f75258c` |
+| Legend of Legaia (France), SCES-01944 (experimental) | `13e2971e518ecad0d01447cf70b810017e181a8f268bea681453dc57beb0c307` |
+| Legend of Legaia (Germany), SCES-01945 (experimental) | `56a798ad58fa86def09e257d7f2fb8a16376a4f0d83b36779ff2aecd988f9931` |
+| Legend of Legaia (Italy), SCES-01946 (experimental) | `7780f9c23fc4415c11aff7d177b292cdfa54e9b1064311ffeed700de6bfabdc1` |
+| Legend of Legaia (Spain), SCES-01947 (experimental) | `a2023b98e3605f0d69968b54c81956590f781edfb775fe868a8e5310a22c26da` |
 
-This hash is a sanity check against the project author's dump; different dumping tools can produce a different whole-image hash for the same disc. For canonical per-track verification, cross-check against [Redump](http://redump.org/disc/425/).
+`disc-extract verify` names each of these. The hashes are a sanity check against the project author's dumps; different dumping tools can produce a different whole-image hash for the same disc. For canonical per-track verification, cross-check against [Redump](http://redump.org/disc/425/).
 
 ## Documentation
 

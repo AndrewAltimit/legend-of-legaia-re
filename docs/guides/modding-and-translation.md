@@ -107,7 +107,11 @@ PAL `SCES` builds included - stops with a region error, because a USA-built
 patch "applies" to a PAL disc yet produces a corrupt hybrid.
 `--allow-region-mismatch` overrides the guard; only pass it when you know the
 patch was built for that exact disc. The PAL discs themselves are documented
-in [pal-localizations.md](../tooling/pal-localizations.md).
+in [pal-localizations.md](../tooling/pal-localizations.md). The French, German,
+Italian and Spanish discs play in the port unpatched, as an experiment
+([PAL builds](../reference/pal-builds.md#what-works)); for a randomized game in
+one of those languages, patch a USA disc with a translation
+([section 5](#5-translate-the-game)).
 
 ## 3. Share and verify a patch
 

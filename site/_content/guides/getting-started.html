@@ -8,7 +8,7 @@
   <h2>At a glance</h2>
   <ol class="steps">
     <li><b>Download + verify</b><span>One archive per platform, checked against <code>SHA256SUMS</code>.</span></li>
-    <li><b>Check your disc image</b><span><code>disc-extract verify</code> confirms the USA build the tools target.</span></li>
+    <li><b>Check your disc image</b><span><code>disc-extract verify</code> names the release your dump is.</span></li>
     <li><b>Extract everything</b><span><code>legaia-extract</code>: about five seconds, roughly 900&nbsp;MB, one <code>extracted/</code> tree.</span></li>
     <li><b>Pick a tool</b><span>Per-format extractors, the engine, the viewer, the patcher.</span></li>
   </ol>
@@ -22,7 +22,7 @@
   <div class="notice">
     <div class="notice-title">Bring your own disc</div>
     <p>One rule shapes everything here: <strong>the project ships no Sony-owned bytes.</strong> The archive contains only the project's own compiled tools and its own expansion pack, which points at your disc rather than carrying any of it.</p>
-    <p>Every tool operates on a disc image <em>you</em> supply: a raw Mode 2/2352 <code>.bin</code> dump of your own <em>Legend of Legaia</em> (USA) disc, <code>SCUS-94254</code>. A <code>.cue</code> sheet is accepted anywhere a disc image is: the referenced <code>BINARY</code> track is resolved automatically.</p>
+    <p>Every tool operates on a disc image <em>you</em> supply: a raw Mode 2/2352 <code>.bin</code> dump of your own <em>Legend of Legaia</em> disc: the USA release, <code>SCUS-94254</code>, or (as an experiment) the French, German, Italian or Spanish one (<a href="#check-disc">section 2</a> says what each covers). A <code>.cue</code> sheet is accepted anywhere a disc image is: the referenced <code>BINARY</code> track is resolved automatically.</p>
   </div>
   <h3 id="make-a-disc-image">Making the disc image</h3>
   <p>Read the game disc with a tool that keeps whole 2352-byte sectors:</p>
@@ -78,11 +78,22 @@
   <div class="cli"><code>./disc-extract verify "/path/to/Legend of Legaia (USA).bin"</code></div>
   <p>A good USA dump prints:</p>
 <pre><code>[ok] matches: Legend of Legaia (USA) - SCUS-94254 - Mode2/2352 .bin</code></pre>
-  <p>There are two other outcomes:</p>
+  <p>The French, German, Italian and Spanish dumps the project measured print the same line with their own release and serial, marked <code>(experimental)</code>. There are two other outcomes:</p>
   <ul class="bullets">
-    <li><strong>An <code>[unknown]</code> line with the computed SHA-256.</strong> The dump is not the one the tools know: a PAL disc, a re-track, a bad rip. This is not a failure - the extraction tools still run on it, and the French, German and Italian discs extract in full (<a href="../reference/pal-builds.html#what-works">PAL builds</a>) - but the fingerprints, offsets, and the randomizer's patches all target the USA build.</li>
+    <li><strong>An <code>[unknown]</code> line with the computed SHA-256.</strong> The dump is not one the tools know: another release, a re-track, a bad rip. This is not a failure - the extraction tools still run on it - but the fingerprints, offsets, and the randomizer's patches all target the USA build.</li>
     <li><strong><code>not a Mode2/2352 disc image: &lt;path&gt;</code>.</strong> The file is not a Mode 2/2352 image at all, and is rejected up front. <a href="#make-a-disc-image">Make the image again</a> with a tool that keeps whole sectors.</li>
   </ul>
+  <h3 id="which-disc">Which disc does what</h3>
+  <table class="compact">
+    <thead><tr><th>Disc</th><th>What works</th></tr></thead>
+    <tbody>
+      <tr><td>USA, <code>SCUS-94254</code></td><td>Everything: the project is built and measured against it.</td></tr>
+      <tr><td>French, German, Italian or Spanish, <code>SCES-01944</code> to <code>SCES-01947</code></td><td>Extracts and views like the USA disc; plays as an experiment on the desktop game, Legaia Explorer and the browser play page, in its own language with the PAL battle rewards, at the USA disc's pace.</td></tr>
+      <tr><td>English European or Japanese</td><td>Recognised by name; does not play.</td></tr>
+      <tr><td>A randomized or translated copy of the USA disc</td><td>Plays: it still boots the USA executable.</td></tr>
+    </tbody>
+  </table>
+  <p>The patcher, the randomizer, disc patches, translation packs and expansion packs are made for the USA disc. What each PAL disc is checked for is on <a href="../reference/pal-builds.html#what-works">PAL builds</a>.</p>
 </section>
 
 <section class="doc-section" id="one-shot-extract">

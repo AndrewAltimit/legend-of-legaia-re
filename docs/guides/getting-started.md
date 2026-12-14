@@ -37,7 +37,9 @@ One rule shapes everything here: **the project ships no Sony-owned bytes.**
 The archive contains only the project's own compiled tools and the project's
 own expansion pack, which points at your disc rather than carrying any of it. Every tool operates
 on a disc image *you* supply - a raw Mode 2/2352 `.bin` dump of your own
-*Legend of Legaia* (USA) disc, `SCUS-94254`. A `.cue` sheet is accepted
+*Legend of Legaia* disc: the USA release, `SCUS-94254`, or (as an experiment)
+the French, German, Italian or Spanish one ([section 2](#2-check-your-disc-image)
+says what each covers). A `.cue` sheet is accepted
 anywhere a disc image is: the referenced `BINARY` track is resolved
 automatically. To make one from the game disc, read it with a tool that keeps
 whole 2352-byte sectors: ImgBurn's *Create image file from disc* on Windows,
@@ -104,19 +106,30 @@ A good USA dump prints:
 [ok] matches: Legend of Legaia (USA) - SCUS-94254 - Mode2/2352 .bin
 ```
 
-An unrecognized dump (a PAL disc, a re-track, a bad rip) prints an `[unknown]`
-line with the computed SHA-256 instead of failing - the extraction tools still
-run on it (the French, German, Italian and Spanish discs extract in full; see
-[PAL builds](../reference/pal-builds.md#what-works)), but the fingerprints,
-offsets, and the randomizer's patches all target the USA build. A file that is not a Mode 2/2352 image at all is
-rejected up front with `not a Mode2/2352 disc image: <path>`.
+The French, German, Italian and Spanish dumps the project measured print the
+same line with their own release and serial, marked `(experimental)`. Any
+other dump (another release, a re-track, a bad rip) prints an `[unknown]` line
+with the computed SHA-256 instead of failing - the extraction tools still run
+on it, but the fingerprints, offsets, and the randomizer's patches all target
+the USA build. A file that is not a Mode 2/2352 image at all is rejected up
+front with `not a Mode2/2352 disc image: <path>`.
 
-The French, German, Italian and Spanish discs extract and view like the USA one, and
-the desktop engine plays them as an experiment, in the disc's own
-language and at the USA disc's pace; the browser play page takes them from
-the release after this one. The English European and Japanese discs are
-named and refused, and the patcher and randomizer take the USA disc only. What that covers and what it does not is on
-[`pal-builds.md`](../reference/pal-builds.md).
+Which disc does what:
+
+- **The USA disc** (`SCUS-94254`) is the one the project is built and
+  measured against: everything works on it.
+- **The French, German, Italian and Spanish discs** (`SCES-01944` to
+  `SCES-01947`) extract and view like the USA one, and play as an experiment
+  on the desktop game, Legaia Explorer and the browser play page: in the
+  disc's own language, with the PAL battle rewards, at the USA disc's pace.
+- **The English European and Japanese discs** are recognised by name and do
+  not play.
+- **The patcher, the randomizer, disc patches, translation packs and
+  expansion packs** are made for the USA disc. A randomized or translated
+  copy of the USA disc still plays.
+
+What each PAL disc is checked for is on
+[`pal-builds.md`](../reference/pal-builds.md#what-works).
 
 ## 3. Extract everything in one shot
 

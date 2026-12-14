@@ -6,7 +6,7 @@
 
 <section class="doc-section" id="at-a-glance">
   <h2>What you need, and the two ways to play</h2>
-  <p>You need one thing the project does not ship: a disc image of the USA release of the game, dumped from your own disc as a raw <code>.bin</code> (with or without its <code>.cue</code>). A randomized or translated copy of the USA disc works too. <a href="#disc-check">What the disc check accepts</a> lists the rest.</p>
+  <p>You need one thing the project does not ship: a disc image of the game, dumped from your own disc as a raw <code>.bin</code> (with or without its <code>.cue</code>). The USA release (<code>SCUS-94254</code>) is the one the port is built against; the French, German, Italian and Spanish discs play as an experiment, in their own language. A randomized or translated copy of the USA disc works too. <a href="#disc-check">What the disc check accepts</a> lists the rest.</p>
   <p>There are two ways to play, and they run the same engine:</p>
   <div class="table-wrap">
   <table class="compact">
@@ -88,7 +88,7 @@
   <ul class="bullets">
     <li>a <code>.cue</code> resolves to its <code>.bin</code>;</li>
     <li>the image is raw Mode 2/2352;</li>
-    <li>its <code>SYSTEM.CNF</code> boots <code>SCUS_942.54</code>, the USA executable;</li>
+    <li>its <code>SYSTEM.CNF</code> boots <code>SCUS_942.54</code>, the USA executable, or the French, German, Italian or Spanish one, which the engine maps onto it (experimental);</li>
     <li><code>PROT.DAT</code>, the game's main archive, is present.</li>
   </ul>
   <p>The check reads the file table and a few sectors, not the whole image. It is not the SHA-256 fingerprint <code>disc-extract verify</code> computes.</p>
@@ -98,9 +98,9 @@
   <table class="compact">
     <thead><tr><th>What you picked</th><th>What the launcher says</th></tr></thead>
     <tbody>
-      <tr><td>A French, German or Italian disc</td><td>Accepted, experimental: the disc card reads <em>Legend of Legaia (France) - ready, experimental</em>.</td></tr>
-      <tr><td>The English European, Spanish or Japanese disc</td><td>Refused and named as itself (<em>Legend of Legaia (Spain) does not play here</em>), with its serial and the releases that play.</td></tr>
-      <tr><td>A disc that boots another executable</td><td>Refused, with the executable it boots. The help box adds that a randomized or translated USA disc is accepted, since it still boots the USA executable.</td></tr>
+      <tr><td>A French, German, Italian or Spanish disc</td><td>Accepted, experimental: the disc card reads <em>Legend of Legaia (France) - ready, experimental</em>, and the help box says what that means (<a href="../reference/pal-builds.html#what-works">PAL builds</a>).</td></tr>
+      <tr><td>The English European or Japanese disc</td><td>Refused and named as itself (<em>Legend of Legaia (Europe) does not play here</em>), with its serial and the releases that play.</td></tr>
+      <tr><td>A disc that boots another executable</td><td>Refused, with the executable it boots, and the help box names the releases that play. A randomized or translated USA disc is accepted, since it still boots the USA executable.</td></tr>
       <tr><td>A disc that is not a PlayStation game (no <code>SYSTEM.CNF</code>)</td><td>Named as such.</td></tr>
       <tr><td>An image whose <code>PROT.DAT</code> is missing or whose <code>SCUS_942.54</code> is damaged</td><td>A damaged or partial dump, with the advice to dump the disc again.</td></tr>
       <tr><td>An image shorter than its own file table says</td><td>Incomplete, with how much of the disc it holds: a copy or a download that stopped early.</td></tr>

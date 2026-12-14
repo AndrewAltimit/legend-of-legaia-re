@@ -88,6 +88,7 @@ legaia-engine play-window --disc "$LEGAIA_DISC_BIN" --join 192.168.1.4:7462 --ro
   <h2>Limits</h2>
   <ul class="bullets">
     <li><strong>Same release, same pack.</strong> Everyone in a room runs the same release and the same expansion pack (or none); the relay turns a mismatch away, and the refusal names the host's release and yours. The desktop archives and this site's play page of one release share a room; a build from source (or the site between releases) is a development build, which joins only other development builds.</li>
+    <li><strong>The disc is not compared.</strong> &ldquo;Release&rdquo; above is the port's version, not the game disc's: the relay does not check which disc each player loaded. Online play is built against the USA disc; a room that mixes it with a French, German, Italian or Spanish disc is untested.</li>
     <li><strong>Your world is yours.</strong> Only avatars are shared while roaming: battles, doors, dialogue and story progress are each player's own, and avatars do not collide.</li>
     <li><strong>Play with people you trust.</strong> The room code is the only access control, there is no encryption beyond a TLS proxy, and a host decides everything in a game it runs.</li>
   </ul>

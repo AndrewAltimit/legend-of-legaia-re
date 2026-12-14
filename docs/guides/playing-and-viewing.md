@@ -7,6 +7,11 @@ browsing individual assets. Both ship in the release archive's
 `command-line-tools` folder; commands use the bare `./tool` form, run from a
 terminal in that folder (source builds live at `target/release/`).
 
+The disc is your own: the USA release (`SCUS-94254`), which the port is built
+against, or the French, German, Italian or Spanish one, which play as an
+experiment in their own language ([PAL builds](../reference/pal-builds.md#what-works)).
+A randomized or translated copy of the USA disc works too.
+
 There are two ways to play, and they run the same engine:
 
 | Host | Start it | Input | Notes |
@@ -167,8 +172,8 @@ be present. Another release of the game (the English European or
 Japanese disc) is named on the disc card as itself (*Legend of Legaia (Europe)
 does not play here*), with its serial and the releases that do play; a disc
 that boots an executable no release uses is refused with that executable, and
-the help box adds that a randomized or translated USA disc is accepted, since
-it still boots the USA executable. A first-run disc found in your folders is
+the help box names the releases that play. A randomized or translated USA disc
+is accepted, since it still boots the USA executable. A first-run disc found in your folders is
 offered with its release on the card (*Found your disc: Legend of Legaia
 (USA)*). A disc that is not a PlayStation game at all
 (no `SYSTEM.CNF`) is named as such, and an image whose `PROT.DAT` is missing or

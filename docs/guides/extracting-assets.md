@@ -6,8 +6,9 @@ The release archive's `Legaia Explorer` (`Legaia Explorer.exe` on Windows,
 `Legaia Explorer.app` on macOS, `legaia-explorer` in a source build) does the
 common cases with buttons:
 
-1. **Open** your disc image - the `.bin` of a Mode2/2352 dump, or its `.cue` -
-   with *Open disc image...* (Ctrl+O), by typing its path (Ctrl+L), or by
+1. **Open** your disc image - the `.bin` of a Mode2/2352 dump, or its `.cue`;
+   the USA disc, or the French, German, Italian or Spanish one, which extract
+   and view alike - with *Open disc image...* (Ctrl+O), by typing its path (Ctrl+L), or by
    dropping it on the window. A folder `legaia-extract` already wrote opens
    too. The app checks the image before loading and reopens it next time.
    With something open, the *Open* menu in the top bar holds all of these:
@@ -37,7 +38,7 @@ common cases with buttons:
    builds), *Audio* (play samples, play a sequence with a sound bank; the
    row above the list has *Stop* and shows how far the sound is),
    *Text* (scene dialog and MES messages, with the accented letters of the
-   French, German and Italian discs, an item named where the line names
+   French, German, Italian and Spanish discs, an item named where the line names
    one unless *Item names* is cleared; *Find* keeps the lines holding every
    word you type), *Script* (a scene bundle's field scripts disassembled into
    their operations, one record at a time, with the item a give names;
@@ -90,7 +91,8 @@ common cases with buttons:
    Saves, key bindings and options are the same ones the game uses when you
    start it directly, and the disc is remembered for the game too: starting
    it later by double-clicking goes straight to the title screen instead of
-   asking for the disc. It needs the USA disc image; when it is unavailable,
+   asking for the disc. It needs a disc the game plays (the USA one, or the
+   French, German, Italian or Spanish one, experimental); when it is unavailable,
    hovering over it says why. If the game stops with an error, the status line
    shows the end of its log and where the full log is.
 

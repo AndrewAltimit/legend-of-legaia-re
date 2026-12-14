@@ -8,7 +8,8 @@
   <h2>The disc image</h2>
 
   <h3 id="which-disc">What do I need to play?</h3>
-  <p>Your own copy of <em>Legend of Legaia</em> for the PlayStation, USA release (<code>SCUS-94254</code>), dumped to a raw <code>.bin</code> file (Mode&nbsp;2/2352, every sector whole). The desktop apps also take the <code>.cue</code> sheet beside it; the browser page takes the <code>.bin</code> itself. Nothing from the game ships with the port: no data, no music, no executable. Every program reads the disc image you supply, on your machine, and uploads nothing.</p>
+  <p>Your own copy of <em>Legend of Legaia</em> for the PlayStation, dumped to a raw <code>.bin</code> file (Mode&nbsp;2/2352, every sector whole). The desktop apps also take the <code>.cue</code> sheet beside it; the browser page takes the <code>.bin</code> itself. Nothing from the game ships with the port: no data, no music, no executable. Every program reads the disc image you supply, on your machine, and uploads nothing.</p>
+  <p>The USA release (<code>SCUS-94254</code>) is the disc the port is built and measured against. The French, German, Italian and Spanish discs also play, as an experiment (<a href="#pal-disc">below</a>). The ROM patcher, the randomizer, translations and mods are made for the USA disc only.</p>
 
   <h3 id="no-image">I have the CD but no image file. How do I make one?</h3>
   <p>With a PC and a CD or DVD drive: ImgBurn's <em>Create image file from disc</em> on Windows, or <code>cdrdao read-cd --read-raw</code> on Linux and macOS. The steps are in <a href="desktop-apps.html#disc-image">Before you start: a disc image</a>.</p>
@@ -20,7 +21,7 @@
       <tr><td>A 2048-byte <code>.iso</code></td><td>Dump again as a raw <code>.bin</code>: an <code>.iso</code> has no room for the movies and voices.</td></tr>
       <tr><td><code>.chd</code>, <code>.pbp</code>, ECM or a zip</td><td>Unpack it to a <code>.bin</code> first (<code>chdman extractcd</code> for <code>.chd</code>).</td></tr>
       <tr><td>A French, German, Italian or Spanish disc</td><td>Experimental, on the desktop engine and the browser page: it starts in the disc's own language, pays its own battle spoils, and play past the first town is unverified. See <a href="../reference/pal-builds.html">PAL builds</a>.</td></tr>
-      <tr><td>Another PAL disc, or a Japanese one</td><td>Not run. Legaia Explorer still opens other releases to browse.</td></tr>
+      <tr><td>The English European disc, or a Japanese one</td><td>Not run. Legaia Explorer still opens other releases to browse.</td></tr>
       <tr><td>A randomized or translated copy of the USA disc</td><td>That works: it still boots the USA executable.</td></tr>
     </tbody>
   </table>
@@ -194,7 +195,7 @@
   <p>New content made for the port - maps, quests, fights, trading cards, game modes - that plays beside your own disc and carries none of its data. Every release includes the sample pack. On the desktop, the launcher's <em>Mods...</em> button opens the page that turns packs on; on the play page, the <em>Mods</em> panel (its button is in the row above the picture) loads an <code>.lxpack</code> once the disc is up. Dropping the file on the launcher or anywhere on the play page works too, and so does a <code>.ppf</code> disc patch (<a href="installing-mods.html">Installing and using mods</a>). With a pack on, Select in the pause menu opens its Journal. The steps are in <a href="playing-expansion-packs.html">Playing an expansion pack</a>; making one is <a href="making-expansion-packs.html">Making expansion packs</a>.</p>
 
   <h3 id="pal-disc">Can I play with a European (PAL) disc, in French, German, Italian or Spanish?</h3>
-  <p>Yes, as an experiment. The French, German, Italian and Spanish discs play in the desktop game, and on the browser play page from the release after this one, in the disc's own language: the title, the opening, dialogue, menus, the name-entry letters and battle commands are the disc's, and battles pay the PAL game's rewards against its unboosted enemies. The opening through the first town has been set beside the original Spanish game; play past the first town is unverified on every disc. The game runs at the USA disc's pace, not the PAL game's 50&nbsp;Hz. The European English and Japanese discs are named and refused, and the randomizer and the ROM patcher take the USA disc only. What is checked on each disc is on the <a href="../reference/pal-builds.html#what-works">PAL builds</a> page.</p>
+  <p>Yes, as an experiment. The French, German, Italian and Spanish discs play in the desktop game, Legaia Explorer and the browser play page, in the disc's own language: the title, the opening, dialogue, menus, the name-entry letters and battle commands are the disc's, and battles pay the PAL game's rewards against its unboosted enemies. The opening through the first town has been set beside the original Spanish game; play past the first town is unverified on every disc. The game runs at the USA disc's pace, not the PAL game's 50&nbsp;Hz. The European English and Japanese discs are named and refused, and the randomizer, the ROM patcher, translations and mods take the USA disc only. What is checked on each disc is on the <a href="../reference/pal-builds.html#what-works">PAL builds</a> page.</p>
   <p>To play in one of those languages with the randomizer or a mod, use a USA disc and a translation, as below.</p>
 
   <h3 id="language">Can I play in another language?</h3>
@@ -265,7 +266,7 @@
   <ol class="steps">
     <li><b>What happened</b><span>What you did, what you expected, and what you saw instead.</span></li>
     <li><b>Original mode</b><span>Whether it still happens with Original mode on. That tells an enhancement's side effect apart from the game itself.</span></li>
-    <li><b>Your disc</b><span>The plain USA disc, or a randomized or patched copy (and its seed or patch).</span></li>
+    <li><b>Your disc</b><span>The plain USA disc, a randomized or patched copy (and its seed or patch), or the French, German, Italian or Spanish disc you played.</span></li>
     <li><b>A picture</b><span><kbd>Print Screen</kbd> saves a screenshot on both hosts; a short video is better for anything that moves. For a "looks different" report, footage of the original at the same moment helps most.</span></li>
     <li><b>A save near it</b><span>Desktop: <em>Export session</em> on the <kbd>F12</kbd> <em>Tools</em> page writes an <code>.lgsf</code> into the saves folder. Browser: <em>Export save</em> on the <em>Saves</em> panel.</span></li>
   </ol>
