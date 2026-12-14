@@ -392,7 +392,10 @@ fn a_three_actor_talk_ends_when_the_lock_drops_not_on_a_timer() {
     // reads clear; the engine folds the one-frame 0 -> 5 delay into the same
     // tick. Clearing the flag is what the scene's onward script does.
     world.system_flag_clear(0xD);
-    world.tick();
+    // The controller is an actor: it polls on the next game frame.
+    for _ in 0..4 {
+        world.tick();
+    }
     assert!(
         world.dialog.three_actor_talk.is_none(),
         "{}: the controller retires on the flag drop",

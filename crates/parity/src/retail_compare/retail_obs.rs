@@ -306,6 +306,15 @@ pub struct RetailObs {
     /// save (a breakpoint-free watch of the word under `noaru`'s pre-stage:
     /// `240` on the vsync a read issues, down by one a row).
     pub cd_read_timeout: u32,
+    /// The field talk controller alive at the save (the actor whose handler
+    /// `+0x0C` is `FUN_801D27E0`, spawned by `FUN_801D2D38`): its three
+    /// participants' flat MAN indices (`+0x50` of the actors at `+0x80`,
+    /// `+0x84`, `+0x88`), its presence-flag base `+0x50`, its phase `+0x54`
+    /// and its fade counter `+0x9E`, and the global index of the record a
+    /// swap spawns: `+0x72` plus the scene MAN header's first two partition
+    /// counts, which the spawner subtracted (`FUN_8003D064` on
+    /// `_DAT_8007B898 + 0x22` at `0x801D2DA8`). Field states only.
+    pub talk_controller: Option<([u8; 3], u16, i16, u16, u8)>,
     /// The BGM swap poller has a track change in flight at the save: the
     /// requested and the loaded index differ (`_DAT_8007BAB8` /
     /// `_DAT_8007BA9C`, `FUN_800243F0`).
@@ -740,6 +749,34 @@ impl RetailObs {
                 .then(|| game_anchors::u32_at(ram, 0x8007_BC80).min(0x1_0000)),
             cd_read_sectors: game_anchors::u32_at(ram, 0x8007_BC94).min(0x1_0000),
             cd_read_timeout: game_anchors::u32_at(ram, 0x8007_BC70),
+            talk_controller: matches!(class, StateClass::Field)
+                .then(|| {
+                    crate::retail_compare_script::actor_nodes(ram)
+                        .into_iter()
+                        .find(|&n| game_anchors::u32_at(ram, n + 0x0C) == TALK_CONTROLLER_HANDLER)
+                })
+                .flatten()
+                .and_then(|n| {
+                    let mut ids = [0u8; 3];
+                    for (i, id) in ids.iter_mut().enumerate() {
+                        let a = game_anchors::u32_at(ram, n + 0x80 + 4 * i as u32);
+                        if !(0x8000_0000..0x8020_0000).contains(&a) {
+                            return None;
+                        }
+                        *id = u8::try_from(game_anchors::u16_at(ram, a + 0x50)).ok()?;
+                    }
+                    let man = game_anchors::u32_at(ram, 0x8007_B898);
+                    let pair = i32::from(game_anchors::u16_at(ram, man + 0x22) as i16)
+                        + i32::from(game_anchors::u16_at(ram, man + 0x24) as i16);
+                    let record = i32::from(game_anchors::u16_at(ram, n + 0x72) as i16) + pair;
+                    Some((
+                        ids,
+                        game_anchors::u16_at(ram, n + 0x50),
+                        game_anchors::u16_at(ram, n + 0x54) as i16,
+                        game_anchors::u16_at(ram, n + 0x9E),
+                        u8::try_from(record).ok()?,
+                    ))
+                }),
             battle_prestage: matches!(class, StateClass::Field | StateClass::WorldMap).then(|| {
                 [
                     game_anchors::u32_at(ram, 0x8007_BA98).min(2) as u8,
@@ -1080,6 +1117,28 @@ pub(super) const SLOT_TABLE_VA: u32 = 0x801C_6460;
 /// [`legaia_engine_core::world::World::retire_seated_emitter_duplicates`].
 pub fn seat_missing_emitters(session: &mut NativeSession, retail: &RetailObs) -> Vec<usize> {
     session.host.world.seat_missing_emitters(&retail.emitters)
+}
+
+/// The field talk controller's handler (`FUN_801D27E0`, the leader swap).
+pub const TALK_CONTROLLER_HANDLER: u32 = 0x801D_27E0;
+
+/// Seat the field talk controller a save holds alive
+/// ([`RetailObs::talk_controller`]): the seed's replay starts after the
+/// op-`0x43` sub-`2` arm that spawned it, so without it the swap a script
+/// asks for later never runs (`nilboa`'s Delilas intro: the state holds the
+/// controller over flats `48`, `49`, `50` with flag base `0x451`, and its
+/// swap from Gala to Vahn on vsync `319` re-points the battle pre-stage).
+/// A harness seat; `LEGAIA_RC_NO_TALK_SEAT=1` keeps the seed's.
+pub fn seat_talk_controller(session: &mut NativeSession, retail: &RetailObs) {
+    if std::env::var_os("LEGAIA_RC_NO_TALK_SEAT").is_some() {
+        return;
+    }
+    if let Some((ids, flag_base, phase, counter, record)) = retail.talk_controller {
+        session
+            .host
+            .world
+            .seat_three_actor_talk(ids, flag_base, phase, counter, record);
+    }
 }
 
 /// The CD driver's read timeout at its start (`li v0,0xF0` at `0x8003DC54`).

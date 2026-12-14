@@ -778,8 +778,23 @@ impl World {
         // scene script drops the talk lock (system flag 0xD), the controller
         // despawns and the story party un-collapses. Same all-hosts tick
         // position as the ramps above.
+        // The controller is an actor (`FUN_801D27E0`), ticked once a game
+        // frame by the actor walk: its fade counters add the frame step a
+        // frame, not a vsync (`nilboa`'s Delilas intro: phase `1` on vsync
+        // `283`, `2` on `316`).
         if runs_master_driver {
-            self.tick_three_actor_talk();
+            if self.clock.game_tick_fired || !self.clock.game_tick_live {
+                self.tick_three_actor_talk();
+            } else if self.dialog.three_actor_talk.is_some()
+                && self.input.just_pressed(input::PadButton::Square)
+            {
+                // Retail's newly-pressed word `_DAT_8007B874` is the game
+                // frame's: the pad is sampled once a frame, so an edge
+                // holds from one controller pass to the next. The hosts'
+                // edge lasts one vsync, so a press between two game
+                // frames is kept for the pass that reads it.
+                self.dialog.talk_switch_requested = true;
+            }
         }
         // Menu-staged Door uses (Door of Wind warp / Door of Light
         // escape): hand the staged record to the pause-menu session, whose
