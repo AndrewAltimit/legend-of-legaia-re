@@ -137,3 +137,24 @@ be read against the recording over the same bars: over `40` s every octave from 
 agrees within `0.6` dB, all but one within `0.3`. The `+1.7` dB its plain track score reads is the river.
 
 <a id="the-cast-channel"></a>
+
+<a id="every-track"></a>
+
+## Every track
+
+The library's mednafen states stand on a dozen tracks, so the `track` rows above hear a dozen. `scripts/ci/audio-pcm-tracks.py` makes retail play the rest from one of those states. A scratch copy of `mei_house_inside` has its track word `0x8007BAC8` set to the track's id, the one store a field-VM op `0x35` sub-op `1` makes; retail's own [swap poller](bgm-swap.md#the-swap-takes-a-settle-and-a-read) then reads the entry off the disc, installs it and plays it. mednafen runs on from the copy, a state is saved `150` vsyncs into the new track, and that state is recorded and scored as a library state is (`pcm-retail --state`). Report only; the recordings stay under `captures/`.
+
+Of the bank's ids `2000..=2081`, seventy-six play this way. `2068` is the ending's bank with no score, which only [the field init's slot-10 arm](bgm-music-01.md#the-ending-theme-two-entries-on-sound-slot-10) plays; `2074` is the ending's score with no bank, which the poller plays over whatever bank is resident (the report says so and scores nothing); `2078..=2081` are placeholder fills and never start.
+
+Over the first `45` s of each of the seventy-six:
+
+| Reading | Tracks |
+|---|---|
+| `track` correlation `0.999` or better | `42` |
+| `0.998` or better | `61` |
+| lowest | `2050` `0.9911`, `2066` `0.9933`, `2060` `0.9944`, `2073` `0.9945`, `2077` `0.9959` |
+| level | within `0.01` dB on every track |
+
+No track holds a note the render lacks or keys one a vsync off. The low rows are the brightest scores, and [the note fit](pcm-residuals.md#how-a-residual-gets-a-cause) (`audio-note-fit.py --state`) reads `0` flushes a vsync off on each of `2060`, `2066`, `2073` and `2077` (`162` to `307` flushes), a per-flush scatter of `0.5` to `0.7` samples, and `0.998` to `0.9998` with every note at its own offset: the fraction of a sample a KON write stands inside its output sample, which a percussive score's top octave hears and a pad does not. `2050` plays once and is nearly out by the saved state, so its row is two windows.
+
+The same seating settles which entry a state plays. `2014` and `2015` open on the same bytes, and a state on `2015` scored against `2014`'s entry reads `0.1` to `0.6` for two seconds in every seven, the note `2015` adds; [the sweep](state-sweep.md) names the entry the sequence buffer holds furthest. [The keying differential](differentials.md#the-keying-differential) run fifteen minutes a track (`--track all --vsyncs 54000`) reads zero in `key`, `voice`, `release` and `sound` as its four-minute run does.

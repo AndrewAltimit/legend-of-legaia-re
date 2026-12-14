@@ -151,6 +151,7 @@ def main() -> None:
     ap.add_argument("label")
     ap.add_argument("--wav", type=Path, required=True, help="mednafen's recording of the state")
     ap.add_argument("--pass", dest="pass_no", default="0", help="pcm-retail --pass")
+    ap.add_argument("--state", type=Path, help="a state file in place of the library's (`audio-pcm-tracks.py`'s)")
     ap.add_argument("--seconds", type=float, default=28)
     ap.add_argument("--lag", type=int, default=-780, help="render against recording, samples")
     ap.add_argument("--reach", type=int, default=800, help="how far a note may move")
@@ -162,7 +163,8 @@ def main() -> None:
         subprocess.run(
             [str(exe), "pcm-retail", "--label", a.label, "--pass", a.pass_no,
              "--samples", str(int((a.seconds + 2) * 44100)), "--vsync-samples", str(VSYNC),
-             "--stems", str(prefix), "--engine-wav", str(prefix.with_suffix(".wav"))],
+             "--stems", str(prefix), "--engine-wav", str(prefix.with_suffix(".wav")),
+             *(["--state", str(a.state)] if a.state else [])],
             cwd=REPO, check=True, env=dict(os.environ, RUST_LOG="error"),
         )
         fit(a, prefix)

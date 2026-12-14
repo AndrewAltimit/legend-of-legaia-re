@@ -58,13 +58,6 @@ _spec.loader.exec_module(audio_pcm)
 _display = itertools.count(330)
 
 
-def ram_of(state: Path) -> bytes:
-    raw = state.read_bytes()
-    b = gzip.decompress(raw) if raw[:2] == b"\x1f\x8b" else raw
-    base = audio_pcm.main_ram_offset(b)
-    return b[base : base + 0x20_0000]
-
-
 def u32(ram: bytes, at: int) -> int:
     return struct.unpack_from("<I", ram, at)[0]
 
@@ -126,8 +119,13 @@ def play_into(poked: Path, saved_out: Path, disc: Path) -> bool:
                     continue
                 time.sleep(0.1)
                 seen = saved.stat().st_mtime_ns
+                # One read serves the test and the copy: a late key press can
+                # have the emulator writing the file again behind it.
                 try:
-                    ram = ram_of(saved)
+                    raw = saved.read_bytes()
+                    b = gzip.decompress(raw) if raw[:2] == b"\x1f\x8b" else raw
+                    base = audio_pcm.main_ram_offset(b)
+                    ram = b[base : base + 0x20_0000]
                 except Exception:
                     continue
                 if not playing(ram):
@@ -136,7 +134,7 @@ def play_into(poked: Path, saved_out: Path, disc: Path) -> bool:
                 now = u32(ram, VCOUNT)
                 since = now if since is None else since
                 if now - since >= PLAYED_VSYNCS:
-                    shutil.copy(saved, saved_out)
+                    saved_out.write_bytes(raw)
                     return True
             return False
         finally:
@@ -227,30 +225,41 @@ def main() -> int:
             r = subprocess.run(
                 [str(exe), "pcm-retail", "--label", str(track), "--state", str(state), "--pass", p,
                  "--retail-wav", str(wav), "--samples", str(a.seconds * 44100), "--json", str(js),
-                 "--per-second"],
+                 "--per-second", "--verbose"],
                 capture_output=True, text=True)
             if r.returncode != 0 or not js.exists():
                 best = best or {"track": track, "error": (r.stderr.strip().splitlines() or ["?"])[-1][:160]}
                 continue
             s = json.loads(js.read_text())
             s["track"], s["pass"], s["log"] = track, p, r.stdout
+            m = re.search(r"RetailSeqPosition \{ track: (\d+)", r.stdout)
+            s["plays"] = int(m.group(1)) if m else None
             if best is None or "error" in best or s["corr_median"] > best["corr_median"]:
                 best = s
         return best
 
     with concurrent.futures.ThreadPoolExecutor(a.jobs) as pool:
         rows = [r for r in pool.map(score, ids) if r]
-    good = sorted((r for r in rows if "error" not in r), key=lambda r: r["corr_median"])
+    # A word whose entry is no `[VAB][SEQ]` pair plays another entry's score
+    # over whatever bank is resident (`2074` is the ending's score alone): the
+    # row is retail's reading of the word, not a track.
+    good = sorted((r for r in rows if "error" not in r and r["plays"] == r["track"]),
+                  key=lambda r: r["corr_median"])
     print(f"{'track':<6} {'corr':>7} {'p10':>7} {'level':>7} {'resid':>7} {'pass':>4}  first second under {a.floor}")
     for r in good:
         first = ""
         for line in r["log"].splitlines():
             m = re.search(r"^\s+(\d+)s: corr (-?[\d.]+)", line)
-            if m and float(m.group(2)) < a.floor:
+            # The first second holds the release tails of notes keyed before
+            # the state, which a render from the score's top does not.
+            if m and int(m.group(1)) > 0 and float(m.group(2)) < a.floor and "residual 0.0 dB" not in line:
                 first = f"{m.group(1)} ({m.group(2)})"
                 break
         print(f"{r['track']:<6} {r['corr_median']:>7.4f} {r.get('corr_p10', 0):>7.4f} "
               f"{r['level_db']:>+7.2f} {r.get('residual_db', 0):>7.1f} {r['pass']:>4}  {first}")
+    for r in rows:
+        if "error" not in r and r["plays"] != r["track"]:
+            print(f"{r['track']:<6} not a track: retail plays {r['plays']}'s score under the word")
     for r in rows:
         if "error" in r:
             print(f"{r['track']:<6} not scored: {r['error']}")

@@ -329,6 +329,15 @@ A shop or prize-counter state opens its screen on a menu-overlay runtime the fil
 A shop state is saved under the merchant's talk, its record parked on the op `0x49` that opened the shop (`retock`'s Arms Shop keeper, flat `59`, cursor `91`); the drive seats that talk behind the arm (`retail_engaged_talk`, `World::seed_engaged_talk`), so the record resumes past the op when the shop closes and holds the scene's wanderers stood, as retail's does. Unseated, `shop_leave`'s ten wanderers walked off at vsync `122` and the keeper never turned into his closing line; seated, one row of the keeper's turn is off, the film's game-frame phase.
 Harness seats; `LEGAIA_RC_NO_OVERLAY=1` ticks the field alone. The `conc` menu film opened on Select reads `0` camera and position rows off (`556` before), the `retock` shop film `0` (`336`) with its seven cues paired. The pause menu's own blips are a host's; the film's column carries them by the hosts' rule (above).
 
+### What the menu sound set reads
+
+[`film-sets/menu-sound.txt`](../../scripts/ci/film-sets/menu-sound.txt) films shops, the prize counter, item and spell use, a picker and the doors a menu leads to, report only. The shop films (buy, sell, equip, back), the prize counter, the town's pause menu and a walked door behind a menu visit pair every cue on retail's vsync. What the others read:
+
+- **A use overwrites the picker's pick.** Retail's column shows a cue `0` beside each use: the apply screens call `FUN_80035BD0(0)` on the slot the picker's `0x36` went to and push `0x25` (or the refusal `0x23`) into the next, and descriptor `0` is silent outside a battle ([the closed slot](../formats/sfx-table.md#the-ring-is-two-arrays-aged-by-one-function-and-drained-by-another)). The port drops the pick instead of rewriting it, so the rows read retail-only (`menu_use` `1`, `menu_incense` `4`, `menu_heal` `7`) and nothing sounds differently. A healing item's `0x25` lands a vsync behind its overwrite on retail and on it in the port.
+- **A picker's answer rings a game frame late.** `doman`'s quiz pushes its confirm `0x20` and the record's `0x206` on one vsync; the port's record resumes on the next game frame, two vsyncs on.
+- **A Door of Light is three vsyncs early from its load on.** The old score's ramp, the close, the attach and the new score's first key all read `-3` (retail's close on vsync `609`), the offset the film already holds when mode `2` opens.
+- **A Door of Wind's lift is priced a rung low.** Of the forty-four game frames between the door's cue and the wind's loop, retail runs nine at four vsyncs and the port runs every one at three, so the loop, the close, the attach and the first key read `-9`. The frames are the same frames; the cost is the overworld's under the lift.
+
 ## Cutscene films
 
 A cutscene can be filmed from any state of its scene. `--poke V:X:Z` stands the

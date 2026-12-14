@@ -271,7 +271,7 @@ impl TrackBank {
 
     /// Every track whose entry carries `score`, and the ones among them
     /// whose VAB header also matches `vab_size` (two tracks can share one
-    /// score; two that share both play the same thing).
+    /// score's opening bytes; [`Self::score_reach`] tells those apart).
     fn identify(&self, score: &[u8], vab_size: Option<&[u8]>) -> (Vec<u16>, Vec<u16>) {
         let all: Vec<_> = self
             .tracks
@@ -290,6 +290,22 @@ impl TrackBank {
             .map(|(id, _)| *id)
             .collect();
         (all.iter().map(|(id, _)| *id).collect(), bank)
+    }
+
+    /// How many bytes of `id`'s entry, from where it carries the score that
+    /// opens at `start` in `ram`, the buffer there holds.
+    fn score_reach(&self, id: u16, ram: &[u8], start: usize) -> usize {
+        let (Some(entry), Some(head)) = (self.entry(id), ram.get(start..start + 24)) else {
+            return 0;
+        };
+        let Some(at) = entry.windows(24).position(|w| w == head) else {
+            return 0;
+        };
+        entry[at..]
+            .iter()
+            .zip(&ram[start..])
+            .take_while(|(a, b)| a == b)
+            .count()
     }
 
     /// The BPMs the track's score writes - its header tempo and every
@@ -372,6 +388,16 @@ impl RetailAudio {
             let vab_size = ram.get(hdr + 12..hdr + 0x20);
             let flags = rd16(rec + 0x98);
             let (score_tracks, bank_tracks) = bank.identify(score, vab_size);
+            // Two entries can open on the same bytes and part later (`2014`
+            // and `2015`): the one the buffer holds furthest is the track.
+            let furthest = |ids: Vec<u16>| {
+                let reach = |id: &u16| bank.score_reach(*id, ram, start);
+                let best = ids.iter().map(reach).max().unwrap_or(0);
+                ids.into_iter()
+                    .filter(|id| reach(id) == best)
+                    .collect::<Vec<_>>()
+            };
+            let (score_tracks, bank_tracks) = (furthest(score_tracks), furthest(bank_tracks));
             let track = bank_tracks.first().or(score_tracks.first()).copied();
             seqs.push(RetailSeqSlot {
                 slot,

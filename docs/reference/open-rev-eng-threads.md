@@ -545,6 +545,8 @@ no static call reaches: the note callback `FUN_80061B24` (installed at `_DAT_801
 `FUN_80026234`) and the selector-`0x21` key-off `FUN_80066AC4`; neither is shown to run off the lock.
 So no writer known to run off the lock can put the flushed note back. Grade `disassembly`.
 
+**The score keys on time outside the fight.** Retail playing `2013` from a mednafen field state (`audio-pcm-tracks.py`, the track word stored into `mei_house_inside`) keys every flush of its first `42` s on the render's vsync: the note fit reads `0` of `379` flushes a vsync off, and the state's bars (event `443`) lie inside them. So the late note is not the score's or libsnd's at those bars on that emulator; it is something the fight does. Grade `capture`.
+
 **Next step.** A state from the mednafen battle that leads into `theeder_summon_mid_cast`, run with
 that voice's KON and KOFF bits and its envelope watched per vsync: whether its note keyed once a vsync
 late or keyed on time and keyed again (a re-key looks the same at the state). The library holds no
