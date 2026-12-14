@@ -330,9 +330,6 @@ pub fn cutscene_narration_draws_for(
     if text.is_empty() {
         return Vec::new();
     }
-    // A card is the dialog pager's box, and the pager's lines are padded:
-    // on a PAL disc that is the dialog face (`Font::crawl_glyph_pad` is the
-    // same test). The NA card keeps its measured unpadded placement.
     let layout = font.layout_ascii_padded(text, font.crawl_glyph_pad());
     let left_x = center_x - (layout.advance_x as i32 / 2);
     text_draws_for(&layout, (left_x, top_y), color)
@@ -366,11 +363,21 @@ pub const fn crawl_line_left_x(text_advance: i32) -> i32 {
 pub const fn crawl_line_left_x_led(text_advance: i32, lead: i32) -> i32 {
     (0x140 - (text_advance + lead)) >> 1
 }
-/// Stage-space top row of the title card's first page (the capture-pinned
-/// band `y = 92..130`).
-pub const CUTSCENE_CARD_TOP_Y: i32 = 92;
-/// Row pitch between title-card pages, in stage pixels.
-pub const CUTSCENE_CARD_PITCH: i32 = 16;
+/// Stage-space top row of the title card's first page. A card is the dialog
+/// pager's box without its frame, and retail recordings of `map01`'s card on
+/// the NA and the Spanish disc put its three lines' ink at `y = 92`, `107`
+/// and `122`: the pager's 15-line row pitch, the glyph cells two rows above
+/// their ink on the NA face.
+pub const CUTSCENE_CARD_TOP_Y: i32 = 90;
+/// Row pitch between title-card pages, in stage pixels: the dialog box's.
+pub const CUTSCENE_CARD_PITCH: i32 = 15;
+/// Stage-space left edge of a title card's lines. The lines share one left
+/// edge, as a box's rows do; both recordings start their ink at `x = 56`.
+pub const CUTSCENE_CARD_LEFT_X: i32 = 56;
+/// Rows the PAL dialog face's cells sit above their ink beyond the NA
+/// face's two: the Spanish recording's ink is on the NA recording's rows,
+/// and the face's capitals start one row lower in their cells.
+pub const CUTSCENE_CARD_PAL_LIFT: i32 = 1;
 
 /// The narration crawl and the title card in retail's **320x240 stage**
 /// pixels, for both play hosts to scale through their stage transform
@@ -379,8 +386,8 @@ pub const CUTSCENE_CARD_PITCH: i32 = 16;
 /// `crawl` is each visible roller line as `(text, top_y)` with `top_y` in the
 /// PSX framebuffer's 240 lines (`NarrationLine::y`); `card` is the title
 /// card's pages in order. A crawl line sits where the roller draws it
-/// ([`crawl_line_left_x`]); a card page is centred on
-/// [`CUTSCENE_TEXT_CENTER_X`]. Both draw at the font's own 1x glyph size - the retail
+/// ([`crawl_line_left_x`]); a card page starts at
+/// [`CUTSCENE_CARD_LEFT_X`]. Both draw at the font's own 1x glyph size - the retail
 /// crawl (`FUN_80037174`) prints one 16-line-pitch row of stage-sized glyphs,
 /// so a host that scales only the row's Y into its surface draws the glyphs a
 /// fraction of retail's size and the rows further apart than 16 stage lines.
@@ -400,15 +407,16 @@ pub fn cutscene_text_stage_draws(
             crawl_line_left_x_led(layout.advance_x as i32, font.crawl_lead_advance() as i32);
         out.extend(text_draws_for(&layout, (left_x, y), color));
     }
+    // A card's lines are the pager's: padded by its glyph pad (the dialog
+    // face on a PAL disc), left-aligned on the box's column.
+    let lift = CUTSCENE_CARD_PAL_LIFT * font.crawl_glyph_pad() as i32;
     for (i, text) in card.iter().enumerate() {
-        let y = CUTSCENE_CARD_TOP_Y + CUTSCENE_CARD_PITCH * i as i32;
-        out.extend(cutscene_narration_draws_for(
-            font,
-            text,
-            CUTSCENE_TEXT_CENTER_X,
-            y,
-            color,
-        ));
+        if text.is_empty() {
+            continue;
+        }
+        let y = CUTSCENE_CARD_TOP_Y - lift + CUTSCENE_CARD_PITCH * i as i32;
+        let layout = font.layout_ascii_padded(text, legaia_font::measure::DIALOG_GLYPH_PAD);
+        out.extend(text_draws_for(&layout, (CUTSCENE_CARD_LEFT_X, y), color));
     }
     out
 }

@@ -33,20 +33,22 @@
       <tr><td>Recognised by name (<code>legaia-extract</code>, launcher, play page, patcher)</td><td>yes</td><td>yes</td><td>yes</td><td>yes</td></tr>
       <tr><td><code>legaia-extract</code>, all eight steps</td><td>yes</td><td>yes</td><td>yes</td><td>yes</td></tr>
       <tr><td>Scene assets load</td><td>yes</td><td>yes</td><td>yes</td><td>yes</td></tr>
-      <tr><td>Desktop engine: logos, title in the disc's language, New Game, the opening cutscene</td><td>yes</td><td>yes</td><td>yes</td><td>yes</td></tr>
-      <tr><td>Dialog rows in the disc's language, in the dialog face, accents drawn</td><td>yes</td><td>yes</td><td>not captured</td><td>yes</td></tr>
-      <tr><td>First town, pause menu, item names and descriptions in the disc's language</td><td>yes</td><td>yes</td><td>yes</td><td>yes</td></tr>
+      <tr><td>Desktop engine: logos, title in the disc's language, New Game</td><td>yes</td><td>yes</td><td>yes</td><td>yes, against a retail recording</td></tr>
+      <tr><td>Opening narration, in the dialog face with its accents</td><td>by the same code</td><td>by the same code</td><td>by the same code</td><td>yes, against a retail recording</td></tr>
+      <tr><td>Dialog rows in the disc's language, accents drawn</td><td>yes</td><td>yes</td><td>not captured</td><td>yes, against a retail recording</td></tr>
+      <tr><td>First town, pause menu, item list</td><td>yes</td><td>yes</td><td>yes</td><td>yes, against a retail recording</td></tr>
       <tr><td>A battle: prompt, command ring, a spell, damage</td><td>yes</td><td>yes</td><td>yes</td><td>yes</td></tr>
-      <tr><td>Battle chip words in the disc's language</td><td>yes</td><td>yes</td><td>yes</td><td>yes</td></tr>
+      <tr><td>PAL spoils and unboosted monsters</td><td>by the disc's build</td><td>same</td><td>same</td><td>same</td></tr>
+      <tr><td>Name entry</td><td>the NA letter grid</td><td>same</td><td>same</td><td>same</td></tr>
       <tr><td>Shops, minigames, the rest of the story</td><td>not verified</td><td>not verified</td><td>not verified</td><td>not verified</td></tr>
-      <tr><td>Legaia Explorer, asset viewer</td><td>read through the map; not run</td><td>same</td><td>same</td><td>same</td></tr>
-      <tr><td>Browser play page</td><td>refused, by name</td><td>refused, by name</td><td>refused, by name</td><td>refused, by name</td></tr>
+      <tr><td>Legaia Explorer, asset viewer</td><td>read through the map</td><td>same</td><td>same</td><td>Explorer launched and looked at</td></tr>
+      <tr><td>Browser play page</td><td>by the same code</td><td>same</td><td>same</td><td>title and opening narration, in headless Chromium</td></tr>
       <tr><td>Patcher, randomizer, translation import, disc patches</td><td>USA only</td><td>USA only</td><td>USA only</td><td>USA only</td></tr>
-      <tr><td>PAL game rules and 50 Hz timing</td><td>not modelled</td><td>not modelled</td><td>not modelled</td><td>not modelled</td></tr>
+      <tr><td>50 Hz timing</td><td>not modelled</td><td>not modelled</td><td>not modelled</td><td>not modelled</td></tr>
     </tbody>
   </table>
   </div>
-  <p class="hint">A "yes" is backed by a run or a disc-gated test. Nothing has been compared against the PAL game running in an emulator, so it means <em>the engine shows this</em>, not <em>the engine matches retail PAL here</em>.</p>
+  <p class="hint">A "yes" is backed by a run or a disc-gated test. "Against a retail recording" means the engine's screen was set beside the same screen of the Spanish disc running in PCSX-Redux, from the publisher logos to the first pause menu. No battle was recorded, and the French, German and Italian discs were not recorded at all, so their rows mean <em>the engine shows this</em>.</p>
 </section>
 
 <section class="doc-section" id="disc-layout" data-doc="disc-layout">
@@ -108,7 +110,9 @@
     </tbody>
   </table>
   </div>
-  <p>The 5% without a counterpart is what was rewritten: the string pools, the text renderer, and the two routines whose rules differ. The PAL programs install an enemy's stats without the NTSC-U battle-load boost, and pay half the record's gold and its whole EXP where NTSC-U pays a quarter and three quarters (<a href="builds.html#regional-differences">builds</a>).</p>
+  <p>The 5% without a counterpart is what was rewritten: the string pools, the text renderer, and the two routines whose rules differ. The PAL programs install an enemy's stats without the NTSC-U battle-load boost, and pay half the record's gold and its whole EXP where NTSC-U pays a quarter and three quarters (<a href="builds.html#regional-differences">builds</a>). All four PAL executables carry both differences, and the engine keys both on the disc's build: a session on a PAL disc pays the PAL spoils and installs its monsters unboosted. The new-game bag differs too, and is read from the disc's own routine.</p>
+  <h3 id="what-a-50-hz-clock-changes">What a 50 Hz clock changes</h3>
+  <p>The engine steps a PAL disc at the NTSC rate. On a PAL console the game advances one step per vertical blank, fifty a second, so every frame-counted wait runs at five sixths of the NTSC pace unless the program compensates; whether the PAL programs rescale their per-frame steps has not been measured. The sequencer's tick comes from the same blank, and whether the PAL driver rescales tempo is not traced. The XA voice banks are about 18.5% longer on a PAL disc and the movies are payload-identical. A PAL mode would be a 50 Hz step clock and an audit of every frame-counted constant against the PAL executable; nothing here starts it.</p>
 </section>
 
 <section class="doc-section" id="overlay-load-addresses" data-doc="overlay-load-addresses">
@@ -130,10 +134,12 @@
   <h2>Text and title</h2>
   <p>Three things a PAL disc draws differently from the USA one, each read off the disc's own code and data.</p>
   <h3 id="two-faces">Two faces</h3>
-  <p>The PAL line renderer draws from two glyph pages and picks by the per-call glyph padding word. With the word at zero (menus, battle, the narration crawl) it reads the width table at the USA table's place and the boot-resident page at VRAM <code>(896, 0)</code>. With it non-zero, which is every field dialog row, it reads a second table <code>0xE0</code> bytes further on and a wider drawing of the same alphabet at VRAM <code>(320, 256)</code>, a page held in PROT <code>0874</code>. The engine attaches that second face on a PAL disc, so dialog rows are laid out and drawn from it.</p>
+  <p>The PAL line renderer draws from two glyph pages and picks by the per-call glyph padding word. With the word at zero (menus, names, lists, battle) it reads the build's first width table and the boot-resident page at VRAM <code>(896, 0)</code>. With it non-zero, which is every field dialog row and every line of the narration crawl, it reads a second table <code>0xE0</code> bytes further on and a wider drawing of the same alphabet at VRAM <code>(320, 256)</code>, a page held in PROT <code>0874</code>. The second table is the one that carries the USA table's bytes. The engine session takes the first for its menu face and the second for its dialog face.</p>
+  <p>The crawl is in the dialog face because the PAL roller stores <code>1</code> in the padding word around its measure and draw calls, where the NTSC-U roller leaves the word at zero. Three routines of the PAL field overlay do the opposite around a character's name: they clear the word, draw or measure the name, and restore it, so a name is in the menu face even while a dialog box is up.</p>
   <p>The accented letters <code>0x80..0x9F</code> are ordinary glyphs inside a line on every build: the pager's control test reads the byte after a line's terminator, never one inside it.</p>
   <h3 id="the-title">The title</h3>
   <p>PROT <code>0890</code> on a PAL disc holds the USA title art followed by a second pair. The second title page reads "TM of Sony Computer Entertainment Europe Inc." and carries NEW GAME and CONTINUE in the disc's language, one above the other; the PAL menu overlay's title-strip records address exactly those rows. So that is the page a PAL disc draws, and the one the engine decodes.</p>
+  <p>The SCEE publisher logo is narrower than the SCEA one, and the pair drawer centres each half from its own descriptor record's width; the engine takes the pair's quads from the disc's records.</p>
   <h3 id="battle-words">Battle words</h3>
   <p>The battle chips (<code>Begin</code>, <code>Run</code>, <code>Attack</code>, <code>Item</code>, <code>Spirit</code>, <code>Auto</code>, <code>Command</code>) are labels in the executable and the battle overlay. They resolve through the relocation map on all four discs, and the chips draw the disc's words.</p>
 </section>
@@ -181,18 +187,40 @@
   <p>The maps are measured with <code>prot-extract build-map</code> from two extracted discs, and a disc-gated test re-measures each one against the committed file.</p>
 </section>
 
+<section class="doc-section" id="what-the-retail-recording-settled" data-doc="what-the-retail-recording-settled">
+  <h2>What the retail recording settled</h2>
+  <p>A cold boot of the Spanish disc in PCSX-Redux, driven by a pad script through New Game into Rim Elm, beside the engine on the same disc.</p>
+  <div class="table-wrap">
+  <table class="data-table">
+    <thead><tr><th>Screen</th><th>Retail</th><th>The engine, before</th><th>Now</th></tr></thead>
+    <tbody>
+      <tr><td>SCEE logo</td><td>One clean line</td><td>A seam down the middle</td><td>Matches</td></tr>
+      <tr><td>Title</td><td>"Europe Inc." TM line, stacked rows in Spanish</td><td>The same</td><td>Matches</td></tr>
+      <tr><td>Opening narration</td><td>Dialog face, every block shown</td><td>The first block missing; the rest in menu glyphs at dialog advances</td><td>Matches: a line's ink spans the same columns</td></tr>
+      <tr><td>Title card</td><td>Three lines sharing a left edge, 15 lines apart</td><td>Each line centred, 16 apart, unpadded</td><td>Matches, on the NTSC-U disc too</td></tr>
+      <tr><td>Pause menu, item list</td><td>Menu face, tight</td><td>Menu glyphs at the dialog face's advances</td><td>Matches</td></tr>
+      <tr><td>New-game bag</td><td>Three of the first item</td><td>Empty</td><td>The disc's count</td></tr>
+      <tr><td>First dialog</td><td>Dialog face, <code>¡</code> and accents</td><td>The same</td><td>Matches</td></tr>
+      <tr><td>Name entry</td><td>A 19-column grid with the language's letters</td><td>The NTSC-U 17-column grid, English labels</td><td>Open</td></tr>
+      <tr><td>AP gauge</td><td>A shorter bar</td><td>The NTSC-U pieces, one of them a wrong texel block</td><td>Open</td></tr>
+    </tbody>
+  </table>
+  </div>
+  <p>The first block of the opening narration was dropped because its first page spells a word with an accented cell and the page reader took only ASCII. The title card's placement is the dialog pager's: its lines are padded, left-aligned and a box row apart on both builds.</p>
+</section>
+
 <section class="doc-section" id="what-remains" data-doc="what-remains">
   <h2>What remains</h2>
   <ul class="bullets">
-    <li><strong>Comparison with retail PAL.</strong> Nothing has been checked against the PAL game in an emulator. Every screen past the first town and the first cave's battle is unverified on every disc.</li>
-    <li><strong>PAL rules and timing.</strong> The engine applies the NTSC-U stat boost and spoils split on every disc and runs its simulation at the NTSC rate. A PAL mode needs the two rule switches and a 50 Hz clock.</li>
-    <li><strong>Captions outside the dialog box.</strong> The opening's centred captions draw with wide word gaps on the French and Italian discs; the PAL-only routines behind them are not traced.</li>
-    <li><strong>The SCEE logo</strong> draws with a seam down its middle.</li>
-    <li><strong>Unseen glyphs and tight chips.</strong> The Spanish <code>ñ</code>, <code>¿</code> and <code>¡</code> have cells and widths, but no captured line used them; the Spanish <code>Comenzar</code> tab runs into the name tab beside it.</li>
+    <li><strong>Comparison with retail PAL</strong> covers the Spanish disc from boot to the first pause menu. No battle, shop or later scene was recorded, and no French, German or Italian screen.</li>
+    <li><strong>Name entry.</strong> The PAL field overlay keeps its own letter grid, with the language's accented letters, and its own grid renderer. The engine draws the NTSC-U grid on every disc: the default name confirms, and an accented name cannot be typed.</li>
+    <li><strong>The AP gauge</strong> on the pause menu and status page is shorter on a PAL disc; the engine composes it from the NTSC-U piece rects.</li>
+    <li><strong>50 Hz.</strong> The engine runs every disc at the NTSC rate.</li>
+    <li><strong>The French and Italian x-tab.</strong> Their text preprocessors pass <code>0xC1 n</code> (<code>n &gt;= 8</code>) through as a pen position; the engine reads <code>0xC1</code> as a name escape on every disc.</li>
+    <li><strong>Battle chrome.</strong> The Spanish <code>Comenzar</code> tab runs into the name tab beside it; no retail battle was recorded to set it against.</li>
+    <li><strong>Fonts outside the session.</strong> The launcher's lettering and the minigame pages advance by the dialog face's table on a PAL disc.</li>
     <li><strong>RAM addresses.</strong> A reader that recognises a routine by the address of a RAM cell does not match on a PAL disc.</li>
-    <li><strong>The browser play page</strong> refuses a PAL disc by name and says the desktop engine plays it.</li>
-    <li><strong>Legaia Explorer and the asset viewer</strong> read a PAL disc's static tables through the map; neither was run on one for this page.</li>
-    <li><strong>The patcher</strong> writes USA addresses and refuses a PAL disc by name.</li>
+    <li><strong>The patcher</strong> writes USA addresses and refuses a PAL disc by name; the play page's pack and patch tools are untested on one.</li>
     <li><strong>Europe-English.</strong> No image was available to measure; it needs one map.</li>
   </ul>
 </section>

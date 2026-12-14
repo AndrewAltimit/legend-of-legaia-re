@@ -133,7 +133,19 @@ impl SceneHost {
     /// filesystem access. Pass `cdname_text` if the CDNAME.TXT contents are
     /// available; omit to skip scene-name resolution.
     pub fn from_prot_bytes(prot_bytes: Vec<u8>, cdname_text: Option<&str>) -> Result<Self> {
-        let p = ProtIndex::from_bytes(prot_bytes, cdname_text)?;
+        Self::from_prot_bytes_of(prot_bytes, cdname_text, None)
+    }
+
+    /// [`Self::from_prot_bytes`] for a disc whose build the caller read off
+    /// its `SYSTEM.CNF`: a mapped PAL build's overlays then read in USA
+    /// coordinates (`ProtIndex::with_disc_version`), as [`Self::open_disc`]
+    /// arranges for a disc it opens itself.
+    pub fn from_prot_bytes_of(
+        prot_bytes: Vec<u8>,
+        cdname_text: Option<&str>,
+        version: Option<legaia_prot::DiscVersion>,
+    ) -> Result<Self> {
+        let p = ProtIndex::from_bytes(prot_bytes, cdname_text)?.with_disc_version(version);
         Ok(Self::new(Arc::new(p)))
     }
 

@@ -46,7 +46,9 @@ mod scene_entry;
 mod tick_owner;
 
 use disc_tables::*;
-pub use disc_tables::{BATTLE_XA_CLIP_SLOTS, attach_escape_icons};
+pub use disc_tables::{
+    BATTLE_XA_CLIP_SLOTS, attach_escape_icons, attach_pal_dialog_face, starting_inventory_of,
+};
 pub use frame_steps::step_npc_clip_players;
 pub use scene_entry::{NewGameHost, start_new_game_on};
 pub use tick_owner::{TickClaims, TickOwner, world_holds_field_pad};

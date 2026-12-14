@@ -15,7 +15,8 @@ form with an extended target `tt`, the cutscene context `0xF8` in the opening:
 …                       ; N pages total
 ```
 
-Each page is framed `0x1F <printable ASCII> 0x00`, with the dialog renderer's two-byte name
+Each page is framed `0x1F <glyph bytes> 0x00` - printable ASCII, plus the font's accented cells
+`0x80..=0xBF` on the French, German, Italian and Spanish discs - with the dialog renderer's two-byte name
 escapes (`0xC1..=0xC7` and an operand byte, any value) allowed inside. The page count `N` equals
 the number of framed pages that follow, which validates the parse.
 
@@ -38,7 +39,7 @@ blocks (`World::install_helper_record`, `World::install_cutscene_timeline_record
 
 A sibling **title-card block** `[0xCC 0xF8 0x89 b1 b2]` carries the same page framing (after
 an optional short placement word) but presents differently: the pages show **simultaneously**,
-centered, and a later card block whose pages are blank clears the card. `map01`'s fly-in uses it
+as the rows of an unframed dialog box, and a later card block whose pages are blank clears the card. `map01`'s fly-in uses it
 for the "twilight of humanity" card and its clear.
 
 The op is not a card of its own: it is `4C 89` on the cutscene context, the dialog pager's
@@ -57,6 +58,13 @@ rows in `card_held_box`): the record waits as retail's does. Pinned by
 `engine-session/tests/opening_title_card_pager_disc.rs`. The other cards on the disc (`concend`,
 `dream`, `jouine`, `noaru`, `uru`, `urudre2`) set a press of `120` to `300` frames and hold
 their records for it.
+
+The card's rows are placed as a box's are. Retail recordings of `map01`'s card on the NA and the
+Spanish disc put the ink of its three lines at `y = 92`, `107` and `122` (the pager's 15-line row
+pitch) from one shared left edge at `x = 56`, and the lines measure with the pager's glyph padding
+of `1`; on a PAL disc that padding selects the dialog face
+([`pal-builds.md`](../../reference/pal-builds.md#two-faces)). The engine's overlay draws them so
+(`cutscene_text_stage_draws`). Grade `capture`.
 
 Five rules follow from the card being the pager's box:
 

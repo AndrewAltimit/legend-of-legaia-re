@@ -63,7 +63,8 @@ pub use audio_director::AudioDirector;
 pub use front_end::{AttractLane, FrontEnd, FrontEndScreen, FrontEndStep, NoMovieLane};
 pub use session::{
     BootConfig, BootSession, MENU_BUTTONS, NewGameHost, PauseMenuPress, RETAIL_MENU_BUTTONS,
-    TickClaims, TickOwner, start_new_game_on, world_holds_field_pad,
+    TickClaims, TickOwner, attach_pal_dialog_face, start_new_game_on, starting_inventory_of,
+    world_holds_field_pad,
 };
 pub use title_continue::{CardPorts, ContinueLoad, ContinueScreen, ContinueStep};
 

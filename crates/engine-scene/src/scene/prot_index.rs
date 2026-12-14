@@ -129,13 +129,19 @@ impl ProtIndex {
     /// ([`legaia_prot::build_map`]) then reads its re-laid overlay entries in
     /// USA coordinates; `None` and the USA build read every entry as it is.
     pub fn with_disc_version(mut self, version: Option<legaia_prot::DiscVersion>) -> Self {
+        self.set_disc_version(version);
+        self
+    }
+
+    /// [`Self::with_disc_version`] on an index already in place (a host that
+    /// built its `SceneHost` from bytes and learned the build beside them).
+    pub fn set_disc_version(&mut self, version: Option<legaia_prot::DiscVersion>) {
         self.disc_version = version;
         self.build_map = version.and_then(legaia_prot::build_map::BuildMap::for_version);
         if let Some(v) = version {
             self.region = v.region();
         }
         crate::lock_poison_tolerant(&self.entry_cache).clear();
-        self
     }
 
     /// The disc's build, when the opener named it.

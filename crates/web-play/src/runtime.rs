@@ -414,6 +414,9 @@ pub struct LegaiaRuntime {
     /// The disc's `CDNAME.TXT` as the session was installed with it, kept so
     /// a pack's `party.toml` can re-install the boot files it rewrites.
     pub(crate) cdname_text: Option<String>,
+    /// The loaded disc's build, from its `SYSTEM.CNF` boot line (`None` for
+    /// a bare `PROT.DAT`).
+    pub(crate) disc_version: Option<legaia_prot::DiscVersion>,
     /// The `party.toml` the installed boot files carry, if a pack's rewrote
     /// them ([`legaia_engine_session::party_override`]).
     pub(crate) party_applied: Option<legaia_expansion_format::party::PartySection>,
@@ -638,6 +641,7 @@ impl LegaiaRuntime {
             precise_movement_override: None,
             scus: None,
             cdname_text: None,
+            disc_version: None,
             party_applied: None,
             party_fresh: false,
             shop_opened_this_tick: false,
