@@ -83,6 +83,15 @@ module through `FUN_801F1ED4`. The countdown is one word in the module's own
 image (`0x801F7960` in PROT 0903), armed as a multiple of `*(0x1F80037D)` and
 drained by `*(0x1F80037D) * *(0x1F800393)` per battle frame.
 
+PROT 0903's arm 11 turns the creature onto its victim at the head of every pass,
+ahead of the camera call and the range poll that ends the arm:
+`FUN_80019B28(victim, creature) + 0x800` on the two live pairs `+0x34` / `+0x38`
+(`0x801F73A4..0x801F73C4`, the poll `jal 0x8004E2F0` at `0x801F740C`). The pass that
+finds the creature in range has therefore turned it once more from where the walk left
+it: the `0x81` recording's facing climbs `12` to `16` over the walk and reads `19` from
+the pass behind it. Port: `World::summon_walk_to_victim`. Grade `disassembly` +
+`capture`.
+
 A walk arm hands the camera back to the action SM's framing: PROT 0903's arm
 11 calls `FUN_801D5854(7, 6)` (case 6 on the creature) every pass, with
 `6 * scalar * delta` added to the yaw base per pass. The yaw base

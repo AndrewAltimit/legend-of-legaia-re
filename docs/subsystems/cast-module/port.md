@@ -195,6 +195,14 @@ creatures stood up to a whole arm early with their clip already running. PROT
 entry, Vera hung in the white rise through the arm's 180-frame countdown that retail
 holds empty: the `0x83` film reads arm 5 at `.741` seated on entry and `.888` seated
 on the pass.
+PROT 0912's arm 2 polls the stream ahead of its installer too (`0x801F6C24`), but seats
+its crystal records on the creature in the same pass, so the host stands the creature on
+entry and holds it behind the poll instead (`module_seat_arm::seat_behind_poll`): until
+the arm lets through it neither ticks nor draws, and no draw latches its node word. The
+`0x8A` recording's first creature row reads cursor `1` on the pass that leaves arm 2,
+four passes after the arm is entered; ticked from entry, Freed's clip ran four sixteenths
+ahead through arms 8 to 10, and arm 10 reads `.9999` for `.9927`. Grade `disassembly` +
+`capture`.
 The engine seats the creature in a high slot, and
 `World::battle_actor_draw_plan` hands that slot seat 7 so the tint pass
 reaches it on both hosts.

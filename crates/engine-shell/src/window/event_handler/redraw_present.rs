@@ -2480,7 +2480,9 @@ impl PlayWindowApp {
         }
         // `creature.csv` (no header): the summon creature's clip, staged byte,
         // cursor in sixteenths and stand per tick, a retail RAM image's
-        // `+0x1D9`, `+0x1DA`, node `+0x68` and `+0x34..+0x38`.
+        // `+0x1D9`, `+0x1DA`, node `+0x68` and `+0x34..+0x38`; then the
+        // facing, root speed, target and rate, and last the shatter word
+        // `+0x1BA`, the colour word `+0x04` and the state byte `+0x21C`.
         if let Some(a) = w
             .casting
             .summon_actor_slot
@@ -2493,7 +2495,7 @@ impl PlayWindowApp {
             use std::io::Write as _;
             let _ = writeln!(
                 f,
-                "{tick},{},{},{},{},{},{},{},{},{},{}",
+                "{tick},{},{},{},{},{},{},{},{},{},{},{},{},{}",
                 a.battle.current_anim,
                 a.battle.queued_anim,
                 a.battle_animation
@@ -2506,6 +2508,9 @@ impl PlayWindowApp {
                 a.battle_animation.as_ref().map_or(0, |p| p.root_speed()),
                 a.battle.active_target,
                 a.battle.anim_rate.get(),
+                a.battle.shatter,
+                a.battle.render_color,
+                a.battle.render_flag,
             );
         }
         // A `--screenshot` child exits on its capture tick without reaching

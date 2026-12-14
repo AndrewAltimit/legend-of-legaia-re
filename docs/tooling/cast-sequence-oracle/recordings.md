@@ -190,7 +190,7 @@ unturned stand, so re-record it (`--recapture`) rather than read a skipped walk 
 walk Xain one step to `(388, 575)`).
 
 Both sides also write `creature.csv`, the summon creature's clip, staged byte,
-cursor and stand per row (slot 7's `+0x1D9`, `+0x1DA`, node `+0x68`, `+0x34..+0x38`), so a
+cursor, stand and facing per row (slot 7's `+0x1D9`, `+0x1DA`, node `+0x68`, `+0x34..+0x38`, `+0x46`), then its shatter word `+0x1BA`, colour word `+0x04` and state byte `+0x21C` (the retail side adds the HP word `+0x14C`; the engine's row holds its root speed, target and rate between), so a
 walk or a clip the engine does not carry reads directly: Jedo's creature stood at
 `z = -0x800` where retail's advanced to `-0x400`. The Done band includes a flute's flee
 state `0x65`, so the Spikefish cast ends cleanly. A cast's arm can run longer in retail

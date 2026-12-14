@@ -800,7 +800,7 @@ probe.run({
         -- The live camera pose (pitch / yaw `0x8007B790/92`, TR
         -- `0x800840B8..C0`) with the yaw and TR z records of the tween
         -- table `ctx[+0x118C]` (`{step, endpoint}`): a module shot's walk.
-        creature = probe.csv_open(probe.out_path("creature.csv"), "vsync,clip,staged,cursor,x,y,z,facing")
+        creature = probe.csv_open(probe.out_path("creature.csv"), "vsync,clip,staged,cursor,x,y,z,facing,shatter,colour,flag,hp")
         cam = probe.csv_open(probe.out_path("cam.csv"),
             "vsync,st7,phase,step,pitch,yaw,trx,try,trz,yaw_inc,yaw_end,trz_inc,trz_end")
         probe.cast_sfx.csv = probe.csv_open(probe.out_path("sfx.csv"), "vsync,frame,st7,phase,slot,id,drain")
@@ -1562,8 +1562,9 @@ probe.run({
                     if v >= 0x8000 then v = v - 0x10000 end
                     return v
                 end
-                creature:row("%d,%d,%d,%d,%d,%d,%d,%d", elapsed, u8(a + 0x1D9), u8(a + 0x1DA),
-                    ptr_ok(node) and u16(node + 0x68) or -1, sh7(0x34), sh7(0x36), sh7(0x38), sh7(0x46))
+                creature:row("%d,%d,%d,%d,%d,%d,%d,%d,%d,%d,%d,%d", elapsed, u8(a + 0x1D9), u8(a + 0x1DA),
+                    ptr_ok(node) and u16(node + 0x68) or -1, sh7(0x34), sh7(0x36), sh7(0x38), sh7(0x46),
+                    u16(a + 0x1BA), u32(a + 0x04), u8(a + 0x21C), u16(a + 0x14C))
             end
         end
         -- The cue ring's ready edges (see sfx.csv in the header).
