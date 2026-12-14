@@ -52,13 +52,16 @@ pub const ITEM_COUNT: usize = 256;
 pub const USA_EXE: &str = "SCUS_942.54";
 
 /// The item table's base on the measured PAL builds (French, German,
-/// Italian). The pointer-table region drifts per language, so these are
+/// Italian, Spanish). The pointer-table region drifts per language, so these are
 /// located, not shift-computed (`docs/tooling/pal-localizations.md`); the
 /// translation lift pins the same bases.
-pub const PAL_TABLE_VAS: [(&str, u32); 3] = [
+pub const PAL_TABLE_VAS: [(&str, u32); 4] = [
     ("SCES_019.44", 0x8007_4C4C),
     ("SCES_019.45", 0x8007_5360),
     ("SCES_019.46", 0x8007_5130),
+    // Spanish: where the build's relocation map puts the USA table
+    // (`legaia_prot::build_map`), not an independent measurement.
+    ("SCES_019.47", 0x8007_5160),
 ];
 
 /// The item table's base on build `exe` (its boot executable's name):

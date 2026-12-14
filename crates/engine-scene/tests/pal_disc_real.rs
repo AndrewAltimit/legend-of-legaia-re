@@ -90,9 +90,10 @@ fn the_usa_view_reads_the_builds_own_tables() {
     let named = (0..=255u8).filter(|&id| viewed.name(id).is_some()).count();
     assert!(named > 150, "only {named} items named");
 
-    // Where the translation lift pins this build's table independently, the
-    // two reads name the same items and the map agrees on the address. The
-    // Spanish build has no pin: its table is the one the map finds.
+    // Where a pin exists for this build, the two reads name the same items
+    // and the map agrees on the address. The French, German and Italian pins
+    // are the translation lift's, measured independently; the Spanish one is
+    // the map's own, so for that build this is a consistency check.
     let Some(pinned) = ItemNameTable::from_exe(&own, version.executable()) else {
         eprintln!("[ran] {named} items named; no independent pin for this build");
         return;
@@ -304,4 +305,43 @@ fn the_title_reads_the_pal_page_and_its_strip_records() {
     assert_eq!((rec[3].0, rec[3].1, rec[3].3), (0, 224, 14));
     assert_eq!((rec[4].0, rec[4].1, rec[4].3), (0, 240, 14));
     assert_eq!(rec[3].2, rec[4].2);
+}
+
+/// The battle chips' words resolve on a PAL disc through the map: every one
+/// is there, and they are the disc's own, not the USA disc's.
+#[test]
+fn the_battle_chip_words_are_the_discs_own() {
+    use legaia_ui_formats::battle_ui_strings::BattleUiLabel as L;
+    let Some((vfs, version)) = pal() else { return };
+    let index = ProtIndex::from_bytes(vfs.read("PROT.DAT").unwrap(), None)
+        .expect("index")
+        .with_disc_version(Some(version));
+    let view = vfs.read(USA_EXECUTABLE).expect("the USA view");
+    let words = crate::battle_overlay_readers::battle_ui_strings_for_disc(&index, Some(&view));
+    let english = [
+        (L::Begin, "Begin"),
+        (L::Run, "Run"),
+        (L::Attack, "Attack"),
+        (L::Item, "Item"),
+        (L::Spirit, "Spirit"),
+        (L::Auto, "Auto"),
+        (L::Command, "Command"),
+    ];
+    let mut translated = 0;
+    for (label, usa) in english {
+        let word = words
+            .get(label)
+            .unwrap_or_else(|| panic!("{label:?} unresolved"));
+        assert!(
+            (2..=16).contains(&word.chars().count()) && word.chars().all(|c| c as u32 >= 0x20),
+            "{label:?} is not a chip word"
+        );
+        translated += usize::from(word != usa);
+    }
+    assert!(
+        translated >= 5,
+        "only {translated} of 7 words differ from USA"
+    );
+    // The Ra-Seru run: an empty slot, three names, the `-` placeholder.
+    assert_eq!(words.raseru_label(4), Some("-"));
 }

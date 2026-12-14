@@ -110,7 +110,7 @@ run on it, but the fingerprints, offsets, and the randomizer's patches all
 target the USA build. A file that is not a Mode 2/2352 image at all is
 rejected up front with `not a Mode2/2352 disc image: <path>`.
 
-The French, German and Italian discs extract and view like the USA one, and
+The French, German, Italian and Spanish discs extract and view like the USA one, and
 the desktop engine starts on them as an experiment, in the disc's own
 language. What that covers and what it does not is on
 [`pal-builds.md`](../reference/pal-builds.md).

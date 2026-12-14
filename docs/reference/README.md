@@ -9,7 +9,7 @@ Two pairs carry most of the lookups. For an address, [`functions.md`](functions.
 | [`functions.md`](functions.md) | Notable Ghidra-traced function entry points (the canonical directory) - index page over the per-subsystem tables in `docs/reference/functions/`. |
 | [`memory-map.md`](memory-map.md) | RAM map + key globals. |
 | [`builds.md`](builds.md) | Region data; known builds. |
-| [`pal-builds.md`](pal-builds.md) | The French, German and Italian discs measured against USA: layout, archive and executable differences, relocation maps, and what each tool and the engine supports. |
+| [`pal-builds.md`](pal-builds.md) | The French, German, Italian and Spanish discs measured against USA: layout, archive and executable differences, relocation maps, and what each tool and the engine supports. |
 | [`cheats.md`](cheats.md) | GameShark / Mednafen cheat database parser + classifier; pinned RAM offsets for character record, inventory, battle actor, story flags. |
 | [`gamedata.md`](gamedata.md) | Curated arts/magic/items/weapons/armor/accessories/enemies/shops/casino/fishing tables mined from public walkthroughs, each field with a disc source pinned to it by a disc-gated test. Labels for binary records under reverse engineering. |
 | [`music-tracks.md`](music-tracks.md) | Every BGM cue across its four naming spaces (sound-test id, in-game context, OST title, relocalization), joined to the disc. The `music_01` bank is **piecewise** in extraction space. Resolver `engine-system::music_labels`. |

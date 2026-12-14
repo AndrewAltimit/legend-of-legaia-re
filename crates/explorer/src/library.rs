@@ -305,6 +305,26 @@ impl Library {
         }
     }
 
+    /// The executable in `SCUS_942.54` coordinates: the USA executable
+    /// itself, or a mapped PAL build's own laid out at the USA addresses
+    /// (`legaia_prot::build_map`), so a reader of a fixed USA table address
+    /// reads this build's table. An error names a build nothing maps.
+    pub fn usa_executable(&self) -> Result<Vec<u8>> {
+        legaia_prot::build_map::usa_executable(&|name| match &self.source {
+            Source::Extracted(dir) => {
+                std::fs::read(dir.join(name)).with_context(|| format!("reading {name}"))
+            }
+            Source::Disc(_) => {
+                let f = self
+                    .iso_files
+                    .iter()
+                    .find(|f| f.path.eq_ignore_ascii_case(name))
+                    .with_context(|| format!("no {name} on the disc"))?;
+                self.iso_file_bytes(f)
+            }
+        })
+    }
+
     /// `true` for the USA build (or an unknown one), the build whose
     /// executable the static-table readers address.
     pub fn is_usa(&self) -> bool {
