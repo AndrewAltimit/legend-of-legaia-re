@@ -4538,6 +4538,85 @@ mod tests {
         assert_eq!(w.battle.me_decode_cycles, 0, "the push takes it");
     }
 
+    /// A pass reads the score calcs of the blanks its time will span off
+    /// what the host handed over, whether its push comes before the next
+    /// tick takes the hand-over or after, and reads none on a console's
+    /// timing or with nothing handed over.
+    #[test]
+    fn a_pass_reads_the_score_calcs_of_its_blanks() {
+        use legaia_engine_battle_loop::frame_clock::CdTiming;
+        let mut w = World::new();
+        w.mode = legaia_engine_mode::mode::SceneMode::Battle;
+        w.toggles.battle_cd_timing = CdTiming::PcsxRedux;
+        w.score_tick = 40;
+        w.battle.pass_open_score_tick = Some(40);
+        assert_eq!(w.pass_blank_score(), [None; 4], "no host count");
+        // Handed over behind tick 40: the vblanks that open ticks 41..=44.
+        w.note_score_blank_cycles([11, 22, 33, 44]);
+        assert_eq!(
+            w.pass_blank_score(),
+            [Some(11), Some(22), Some(33), Some(44)]
+        );
+        // The next tick takes it; the pass still reads the same blanks.
+        w.score_tick = 41;
+        w.score_blanks = w.score_blanks_pending.take().map(|c| (41, c));
+        assert_eq!(
+            w.pass_blank_score(),
+            [Some(11), Some(22), Some(33), Some(44)]
+        );
+        // A pass that opened a tick later reads from its own first blank.
+        w.battle.pass_open_score_tick = Some(41);
+        assert_eq!(w.pass_blank_score(), [Some(22), Some(33), Some(44), None]);
+        w.toggles.battle_cd_timing = CdTiming::Mednafen;
+        assert_eq!(w.pass_blank_score(), [None; 4]);
+        w.toggles.battle_cd_timing = CdTiming::PcsxRedux;
+        w.toggles.battle_score_blank_cost = false;
+        assert_eq!(w.pass_blank_score(), [None; 4]);
+    }
+
+    /// A turn pick's slot read stands against the pass being priced by the
+    /// pass that issued it: nothing while the read is not issued, the issue
+    /// on its own pass, and the first sector a first-sector latency past it.
+    #[test]
+    fn a_slot_read_stands_against_the_pass_by_its_issue() {
+        use legaia_engine_battle_loop::cast_fx_state::SidebandTurnPasses;
+        use legaia_engine_battle_vm::battle_cd_drive as cd;
+        let mut w = World::new();
+        w.mode = legaia_engine_mode::mode::SceneMode::Battle;
+        assert_eq!(w.side_band_slot_in_frame(), None, "no stage walk");
+        w.battle_ctx.menu_open = 2;
+        w.battle.frame_start_ticks[0] = Some(100);
+        w.casting.sideband_turn_passes = Some(SidebandTurnPasses {
+            slots_left: 2,
+            request: 97,
+            ..Default::default()
+        });
+        let slot = w.side_band_slot_in_frame().expect("a stage walk on passes");
+        assert_eq!((slot.first_sector, slot.issues), (None, false));
+        w.casting.sideband_turn_passes.as_mut().unwrap().issue = Some(100);
+        let slot = w.side_band_slot_in_frame().unwrap();
+        assert!(slot.issues);
+        assert_eq!(
+            slot.first_sector,
+            Some(cd::PCSX_READ_FIRST_SECTOR_CYCLES as i64)
+        );
+        // Six vsyncs on, the first sector is that much nearer.
+        w.battle.frame_start_ticks[0] = Some(106);
+        let slot = w.side_band_slot_in_frame().unwrap();
+        assert!(!slot.issues);
+        assert_eq!(
+            slot.first_sector,
+            Some(cd::PCSX_READ_FIRST_SECTOR_CYCLES as i64 - 6 * cd::PCSX_VSYNC_CYCLES as i64)
+        );
+        // A drive that seeks keeps the stage's mean, and so does a read a
+        // sounding clip holds back.
+        w.casting.sideband_turn_passes.as_mut().unwrap().head = Some(1000);
+        assert_eq!(w.side_band_slot_in_frame(), None);
+        w.casting.sideband_turn_passes.as_mut().unwrap().head = None;
+        w.audio.battle_xa_busy_frames = 3;
+        assert_eq!(w.side_band_slot_in_frame(), None);
+    }
+
     /// A film's opening pass, priced on the table before the lead-in's census
     /// came back, is priced again on the census once it has counted the
     /// frame, from the capture state's ring where the film names one.
