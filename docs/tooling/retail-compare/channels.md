@@ -63,6 +63,15 @@ The detail lists every heading more than a sixteenth turn off with both
 values, and tags the party-bank placements (`+0x10 & 0x01000000`). Set
 `LEGAIA_RC_FACING_DUMP` to print every matched pair.
 
+Read with no tolerance, the dump over every field state parts on two
+placements that no ambient stream turns. `geremi_field_door_hop`'s flat `53`
+reads `0x1BC` against `0x200`: the system script snaps it onto flat `55`, a
+wanderer, every pass ([walk film](../walk-film.md#what-it-has-settled)), and
+retail's `55` stood at `(4952, 10816)` a pass before the capture where the
+seed's stands at `(4928, 10816)`. `edson`'s flat `8` reads `0x4FD` against
+`0x4FC` on both credits states, a face-at that lands on a bind in flight
+([menuctrl](../../subsystems/script-vm-menuctrl.md#4c-85--8e--8f-halt-acquire-and-the-player-face-turn)).
+
 A placement the ambient motion VM is turning is not scored either
 (`retail_ambient_heading`): its node runs `FUN_80038158` (`+0x10 & 0x80`, no
 script or pursue context holding it under `+0x500`), and the stream variant

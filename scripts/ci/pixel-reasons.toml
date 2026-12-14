@@ -122,3 +122,11 @@ method = "correct"
 what = "gaza2_card_pre_neo_star_slash's displayed pass belongs to a task whose predecessor's slot was handed out again, and that task walks focus z -1 a vsync onto -437, where the RAM's pass found it. Whether it had landed before the displayed frame is not in the RAM: the seat stands it a whole step-3 walk short (-434), the frame on screen stands on the endpoint, and the floor and the bodies sit a fraction of a pixel off with it."
 how = "LEGAIA_RC_ENV_OVERRIDE='LEGAIA_BATTLE_CAM_ALIGN_DISPLAYED=0,1366,0,1286,5029,-195,0,437,0,0,1383,0,1283,3726,-261,-0,680,0': the seated pose with focus z 437 (retail-compare.py --images --fresh --filter =gaza2_card_pre_neo_star_slash)."
 evidence = "A sweep of the seated focus z reads exact .7979 / .8527 / .9204 / .9993 / .9243 at 434 / 435 / 436 / 437 / 438: one peak on the endpoint. The task's yaw endpoint (1375) stands two passes of the counter's drift (4 a pass at step 3, 0x801E29E4..0x801E2A24) behind its successor's (1383), so it walked a pass before the displayed one and its -1 had six vsyncs to close a gap of at most twelve; the arms admit -437..-434 there. The same shape on cort_evolved_card_pre_doomsday stands three short of its endpoint (.9397 against .8726 on it), so the endpoint is not a rule."
+
+[[cause]]
+id = "walk-displayed-heading-pad-history"
+kind = "unrecoverable"
+method = "correct"
+what = "kor3_field_route_walk is saved two passes after the route walker changed its press. The pad controller stores the heading with the step it takes (FUN_801D01B0, 0x801D04C4..0x801D0548), so the RAM holds the newest pass's heading 0 while the frame on screen, the pass two back, drew the player on the diagonal 512 he walked then; the seat stands him on the RAM's."
+how = "LEGAIA_RC_ENV_OVERRIDE='LEGAIA_SEAT_HEADING=512' (retail-compare.py --images --filter =kor3_field_route_walk)."
+evidence = "A sweep of the eight compass headings the controller can store, over the follow-ease seat 435 / 1363, reads 0 .9945, 512 .9995, 1024 .9930, 1536 .9917, 2048 .9913, 2560 .9919, 3072 .9921, 3584 .9922: one heading fits. The player node holds one previous position (+0x1C / +0x20) and no previous heading, the pad buffer the last frame's word only (0x8000, Left), and the older press is the route walker's closed-loop steering, which no word of the state records."
