@@ -149,7 +149,8 @@ same record, read through `World::battle_hp_word` by `World::battle_tween_target
 the natural end. The creature's queue byte is whole in `queued_anim`, bumped or bare.
 On retail's steps and words the `0x86` film reads `.9984` (arm 8 `.99` and up, the
 camera equal on every channel), and thirteen more Seru films rise by `.0001` to
-`.0016` with eleven more frames identical to retail's; none falls. Grade `disassembly`
+`.0016` with eleven more frames identical to retail's; none falls. PROT 0964's golem
+is seated by the same installer, and Rogue Thunder's film reads `.9996`. Grade `disassembly`
 (the loader call, the two tests) + `capture` (the HP words, the focus, the films).
 
 ## A staged caster clip between its stage and its idle
