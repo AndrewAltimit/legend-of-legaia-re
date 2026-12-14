@@ -204,9 +204,21 @@ linked paints over it. A battle frame draws that order (`Renderer::set_link_entr
 - The opaque pass writes that depth and the blend pass tests it, so a semi-transparent
   primitive linked after an opaque one of the same entry loses to it. The blend list keys
   on the same entry and place (`psx_blend::push_linked_draw_prims`).
-- Draws link in retail's class order (`camera_frame::BattleLinkClass`): each body and its
-  ground shadow, the backdrop shell, then the effect nodes and billboards. A packet's
-  address in the frame's arena is its link order, and the captured tables read so.
+- Draws link in retail's class order (`camera_frame::BattleLinkClass`): the effect pool's
+  billboards, each body and its ground shadow, the backdrop shell, then the effect nodes. A
+  packet's address in the frame's arena is its link order, and the captured tables read so.
+- The pool's billboards are the frame's first battle links. The render walk `FUN_80016444`
+  hands list `0`, the bodies', to the draw dispatcher ahead of list `1`, the effect nodes',
+  but the pool is not a node: the body draw tick `FUN_800480D8` runs the pool's walker
+  `FUN_801E0080` in its preamble (`jal` at `0x80048128`, once a frame behind the latch
+  `ctx[+0x272]`), ahead of its own body. So a billboard paints over any body it shares an
+  entry with. `gimard_burning_attack`'s table draws each flame puff (`FT4`, code `0x2E`)
+  after every packet of Gimard's on its entry (`22` pairs, none the other way), and the
+  Tail Fire tables (`battle_gimard_tail_fire_a` / `_b`,
+  `battle_bylon_gimard_v2_tail_fire_mid_cast`) read the same of the party and the monster.
+  A draw-kind-4 node's `GT4`s (code `0x3E`) are list `1`'s and link behind the bodies.
+  Linked behind them too, a puff lost to Gimard's wing on `gimard_burning_attack`, a wedge
+  of `107` pixels.
 
 The overworld draws that order too (`camera_frame::prim_link_entries` takes
 `SceneMode::WorldMap`). Its PROT 0901 leaves link as the field's do (`AVSZ3` /

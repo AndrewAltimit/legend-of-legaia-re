@@ -373,6 +373,19 @@ behind. A seat op relinks its placement to the list's tail
 `P2[14]` seats flat 15 (`A3 0F 17 32`), walks it (`B7 0F 00 81`) and turns
 flat 16 onto it (`CC 10 85 12 00 0F`): flat 16 ticks first and its turn lands
 on `0x2D2`, where the walker's new position each frame overshot to `0x25D`.
+
+A bind a scripted arc carries is read after the frame's arc step. The arc
+helper `FUN_801D5C08` is a list-`0` node (`FUN_801D25EC` links the pair with
+`_DAT_8007C34C`) and the placements tick on `_DAT_8007C354` behind it, so the
+helper has written the bind's `+0x14` / `+0x18` by the time the turner's leg
+runs. `edson` `P2[0]` turns flat `8` onto flat `13` over 150 frames
+(`CC 08 85 96 00 0D`) while flat `13` drops from tile `(19, 56)` to `(11, 62)`
+on a 162-frame arc (`C3 0D 0A ..`, cursor step `0x1000 / 162 = 25` a frame):
+the terminal snap reads the arc `75` game frames in and both credits states
+hold `0x4FD`. The port steps a timeline's legs ahead of its arc walk, so the
+leg reads the bind where that walk is about to put it
+(`World::arced_seat_after_walk`) and lands on `0x4FC`; read a step behind it
+landed on `0x4F9`.
 The port steps a record's compass walks and face-at legs together in list
 order (`World::actor_list_key`, `FieldNpcState::tail_relinks`).
 

@@ -449,18 +449,44 @@ pub fn overworld_link_rank(class: OverworldLinkClass, cell: (u8, u8)) -> u32 {
 }
 
 /// The classes of a battle frame's draws in the order retail links them,
-/// read off the packets' arena addresses in the captured tables: each
+/// read off the captured tables: the effect pool's billboards, then each
 /// body and its ground shadow, then the backdrop shell, then the effect
-/// nodes and the pool's billboards.
-#[repr(u32)]
+/// nodes.
+///
+/// The render walk `FUN_80016444` hands list `0` to the draw dispatcher
+/// first, where the bodies stand, and list `1`, the effect nodes', after
+/// it. The pool is not a node: the body draw tick `FUN_800480D8` runs the
+/// pool's walker `FUN_801E0080` in its preamble (`jal` at `0x80048128`,
+/// once a frame behind the latch `ctx[+0x272]`), ahead of its own body, so
+/// the walker's billboards are the frame's first battle links and paint
+/// over any body they share an entry with. `gimard_burning_attack`'s table
+/// draws each flame puff (`FT4`, code `0x2E`) after every packet of
+/// Gimard's that shares its entry, and the Tail Fire tables
+/// (`battle_gimard_tail_fire_a` / `_b`,
+/// `battle_bylon_gimard_v2_tail_fire_mid_cast`) read the same of the party
+/// and the monster: no pair the other way in any of them.
+///
+/// REF: FUN_80016444, FUN_800480D8, FUN_801E0080
+#[repr(i32)]
 #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord)]
 pub enum BattleLinkClass {
+    /// The effect pool's billboards, linked from the first body's draw
+    /// preamble.
+    Pool = -1,
     /// Party and monster bodies, their ghosts and ground shadows.
     Body = 0,
     /// The backdrop shell and its spun slot.
     Stage = 1,
-    /// Effect models, parts, draw-kind-4 nodes and pool billboards.
+    /// Effect models, parts and draw-kind-4 nodes.
     Effect = 2,
+}
+
+impl BattleLinkClass {
+    /// The class as a link rank (`Renderer::set_draw_link_rank`): lower
+    /// links first.
+    pub fn rank(self) -> u32 {
+        (self as i32 + 1) as u32
+    }
 }
 
 /// The ordering-table shift byte `0x1F8003A4` on the field: `3` in every
@@ -732,6 +758,17 @@ mod tests {
         assert!(deco(127, 4) < deco(0, 5));
         assert!(deco(3, 5) < deco(4, 5));
         assert!(deco(127, 127) < overworld_link_rank(C::Ground, (0, 0)));
+    }
+
+    /// The pool's billboards link from the first body's draw preamble, so
+    /// they stand ahead of every body, the backdrop and the effect nodes.
+    #[test]
+    fn the_effect_pool_links_ahead_of_the_bodies() {
+        use BattleLinkClass as C;
+        assert_eq!(C::Pool.rank(), 0);
+        assert!(C::Pool.rank() < C::Body.rank());
+        assert!(C::Body.rank() < C::Stage.rank());
+        assert!(C::Stage.rank() < C::Effect.rank());
     }
 
     /// The overworld's clip `w` is its `SZ`, as in battle; the field's is a

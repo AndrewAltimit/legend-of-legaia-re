@@ -264,6 +264,7 @@ impl PlayWindowApp {
         let fx_cam = fx.fx_cam;
         // Where the effect draws start on each pass, for the primitive census.
         let fx_start = (draws.len(), color_draws.len());
+        let billboard_draw = fx.effect_billboard.is_some();
         let shadow_draws = fx.push_draws(
             &mut draws,
             &mut nclip_marks,
@@ -392,12 +393,18 @@ impl PlayWindowApp {
                     Link::Body
                 } else {
                     Link::Effect
-                }) as u32
+                })
+                .rank()
             };
             let mut textured: Vec<u32> = (0..draws.len())
                 .map(|i| rank(i, stage.0, fx_start.0))
                 .collect();
-            textured[shadow_draws].fill(Link::Body as u32);
+            textured[shadow_draws].fill(Link::Body.rank());
+            // The pool's billboards are the first effect draw
+            // (`FxFrame::push_draws`), and the frame's first links.
+            if billboard_draw {
+                textured[fx_start.0] = Link::Pool.rank();
+            }
             let color = (0..color_draws.len())
                 .map(|i| rank(i, stage.1, fx_start.1))
                 .collect();
