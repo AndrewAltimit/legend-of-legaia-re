@@ -304,6 +304,41 @@ the `0x2D1` rung, so the results hold runs a vsync short. With them the two `gar
 films read `.999` for the line's `.986` with every hold at `1.000`, and the ropeway kill
 `.992` for `.990`. Grade `capture`.
 
+## What a rung costs a film
+
+The films that fall with the table on fall on single passes, not on a level. The frame step
+is the ring's worst of sixteen entries, so one pass priced across a rung holds the wrong step
+for sixteen, and retail's own frames stand on the rungs: Hyper Elbow's five two-ghost frames
+are `721`, `729`, `721`, `723` and `737` hblanks long on its `--cd-trace` recording, one to
+three over `0x2D0`, and Caruban's Fire Breath runs `703..714`, six under it. The table reads
+those frames within a few hblanks (`720`, `720`, `733`, `723`, `732` on Hyper Elbow, `710..721`
+on the breath) and the film turns on which side of the rung the first of them lands. The
+fitted line parts the same way on other films, which is where the table's gains come from.
+The blanks themselves are not what is off: the battle pacer already counts a frame from the
+`VSync` return, the first blank `252` hblanks in and the second `514`
+([the interrupts](#what-the-interrupts-carry)).
+
+Three terms the recordings show and the table does not hold:
+
+- **Moves run at once.** A party seat's facial animator moves two VRAM rects a frame. A move
+  called while the table's transfer is in flight is queued for that transfer's interrupt to
+  drain; one called after it runs at once and raises an interrupt of its own, `1.27` hblanks.
+  `dma_irq_cycles` places the calls at fixed cycles and agrees with the interpreter's count on
+  `.57` of `249` frames of the strike and arts states (`retail-exec battle-cost --mode dma`);
+  the calls move by two to three thousand cycles with the acting seat's tick, and a rule that
+  takes each seat's pair together agrees on `.66`. Hyper Elbow's two-ghost frames link
+  `35_300..35_600` words, the transfer ends where the third seat's calls land, and the
+  interpreter and the recording run both of its moves at once where the table queues one.
+- **The results streamer's frames.** Through a battle end's results hold the streamer
+  `FUN_801F6B24` starts a `16`-sector read every `24` vsyncs. The frame that starts one is `22`
+  to `32` hblanks over its neighbours on the ropeway's recording and `8` to `13` on Gaza's, of
+  which the three commands are `9.5`; the rest is the streamer's own work on what it read,
+  which differs by scene. On the ropeway those frames (`526..533`) hold the ring on step `3`
+  through the hold, the table prices them `510`, a hblank under `0x1FF`, and the hold runs
+  `257` vsyncs for retail's `255`.
+- **A shout's polled frames**, a vsync either way on one in ten
+  ([above](#a-shouts-polled-passes-keep-the-fitted-work)).
+
 ## Frog's strike sits on the second blank
 
 The two return-state pairs that fall under the
@@ -339,16 +374,16 @@ the grounded table (image mean; "exact" is the share of pixels identical):
 
 | Set | Films | Fitted | Grounded | Net | Exact | Vsyncs on retail's step | Past `.01` |
 |---|---:|---:|---:|---:|---|---|---|
-| Party arts | `71` | `.9795` | `.9890` | `+.676` | `.892` against `.829` | `.974` against `.965` | `15` up, `5` down |
-| Monster strikes | `170` | `.9919` | `.9948` | `+.479` | `.951` against `.922` | `.979` against `.965` | `14` up, `3` down |
-| Enemy casts | `163` | `.9828` | `.9858` | `+.493` | `.900` against `.885` | `.948` against `.940` | `14` up, `4` down |
-| Item uses | `25` | `.9590` | `.9596` | `+.016` | `.685` against `.685` | `.915` against `.911` | none |
-| Seru casts | `29` | `.9926` | `.9926` | `0` | - | - | none: their passes run their arm tables |
+| Party arts | `71` | `.9778` | `.9874` | `+.679` | `.887` against `.825` | `.974` against `.965` | `15` up, `5` down |
+| Monster strikes | `170` | `.9920` | `.9948` | `+.478` | `.953` against `.924` | `.979` against `.965` | `14` up, `3` down |
+| Enemy casts | `163` | `.9828` | `.9859` | `+.493` | `.901` against `.885` | `.948` against `.940` | `14` up, `4` down |
+| Item uses | `25` | `.9592` | `.9599` | `+.018` | `.717` against `.715` | `.914` against `.911` | none |
+| Seru casts | `29` | `.9927` | `.9927` | `0` | - | - | none: their passes run their arm tables |
 
 Every cue still lands: no film loses a matched cue, the strikes match three more
-(`1433` of `1437`), and the cues' summed offset falls on the arts (`586` vsyncs against
-`666`), the strikes (`129` against `198`) and the enemy casts (`1087` against `1174`). The
-camera's sustained error falls on every set that moves (arts `1.16` px against `1.71`,
+(`1433` of `1437`), and the cues' summed offset falls on the arts (`591` vsyncs against
+`670`), the strikes (`129` against `198`) and the enemy casts (`1087` against `1174`). The
+camera's sustained error falls on every set that moves (arts `1.17` px against `1.73`,
 strikes `.17` against `.29`, enemy casts `2.44` against `2.63`). The battle-end films read
 `.999` on the two `garmel` ends for the line's `.986`
 ([the end's reads](#a-battle-ends-reads-and-its-results-frame)). Biron Rage reads `.981`
@@ -361,11 +396,11 @@ each:
 
 | Film | Fitted | Grounded | What parts it |
 |---|---:|---:|---|
-| Hyper Elbow | `.997` | `.951` | two-ghost frames price `713..720` where retail's run `721..737`: the long ordering table's queued moves read about three hblanks over the DMA count |
-| Rolling Combo | `.996` | `.960` | a shout's window ends a quarter vsync early and the next pass runs unloaded; the pose decodes then alternate against retail's |
-| Cyclone | `.997` | `.974` | the same window end ([the selector's seek](#the-seek-ahead-selectors-seek)) |
-| Pyro Pummel | `.997` | `.980` | the same window end |
-| Maximum Blow | `.935` | `.923` | the same window end |
+| Hyper Elbow | `.997` | `.951` | two-ghost frames price `720..733` where retail's run `721..737`: the first stands a hblank under `0x2D0`, a move the table queues and retail runs at once ([what a rung costs](#what-a-rung-costs-a-film)) |
+| Rolling Combo | `.996` | `.960` | a polled frame a vsync off retail's ([the polls](#a-shouts-polled-passes-keep-the-fitted-work)); the pose decodes then alternate against retail's |
+| Cyclone | `.997` | `.974` | its commit frame under the polls, ten vsyncs to the hblank ([the window](#a-shouts-window-counts-sectors)) |
+| Pyro Pummel | `.997` | `.980` | a polled frame a vsync off |
+| Maximum Blow | `.935` | `.923` | a polled frame a vsync off |
 | King Frog's strike | `.937` | `.908` | retail's frames straddle `0x2D0` (`700..719`); the table prices `719..722` across them |
 | Green Slime's strike | `.951` | `.923` | the second blank: retail's work stands at `492..502` and the table's at `495..511`, on the `0x1FF` rung |
 | Frog's strike | `.995` | `.981` | the second blank ([above](#the-grounded-table)) |
