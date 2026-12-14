@@ -4656,7 +4656,7 @@ fn a_word_past_its_tasks_endpoint_was_not_walked_there() {
     let mut ram = vec![0u8; 0x20_0000];
     let ctx = 0x800E_B654;
     put32(&mut ram, BATTLE_CTX, ctx);
-    let live = [
+    let live: [(i16, i16); 9] = [
         (0, 128),
         (86, 4062),
         (0, 0),
