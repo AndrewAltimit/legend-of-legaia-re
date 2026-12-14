@@ -2702,7 +2702,15 @@ impl PlayWindowApp {
         // `562`, Devil Pump `655`) land on the same frames at `554`, `580`,
         // `470`, `561` and `652` there, and on no frame one tick either way.
         const FILM_SCORE_LEAD: i64 = 3;
-        let first = (world.score_tick as i64 + FILM_SCORE_LEAD + shift).max(0) as u64;
+        // A film on the recording's own steps stands a pass further on: its
+        // gate frame runs out on the recording's step before the track's
+        // first frame (`World::seat_retail_gate_step`).
+        let gate_pass = if world.battle.retail_step_track.is_some() {
+            i64::from(world.battle.frame_clock.step.max(1))
+        } else {
+            0
+        };
+        let first = (world.score_tick as i64 + FILM_SCORE_LEAD + gate_pass + shift).max(0) as u64;
         eprintln!(
             "cast sequence: score seat {} ({} vblanks from world tick {first})",
             if calcs.is_some() {
