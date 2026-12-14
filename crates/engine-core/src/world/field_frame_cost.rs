@@ -1395,6 +1395,17 @@ impl World {
         if !self.toggles.field_cost_wall_from_return || !self.toggles.field_cost_vsync_return {
             return 0;
         }
+        // A frame a CD-XA read loads is priced off whole frames already: the
+        // polled ratio (`field_xa_loaded_frame_cost`) was fitted to their
+        // lengths in vsyncs, return and all. With the offset on top
+        // `garmel`'s pre-Zeto line opened on two five-vsync frames where
+        // retail's runs four (its ring pushes at `385`, `390`, `395`, `400`,
+        // `406`; the port's work `394..405` prices `1266..1302` against the
+        // six-vsync edge at `1309`), and the commit behind the line keyed
+        // two vsyncs late.
+        if self.field_cost_xa_loaded {
+            return 0;
+        }
         let x100 = i64::from(cost) * 100 + super::field_frame_units::VSYNC_RETURN_OFFSET_X100;
         (x100 / 100) as i32 - cost
     }
