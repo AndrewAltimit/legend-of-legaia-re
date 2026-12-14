@@ -577,3 +577,35 @@ fn a_quad_fans_from_its_first_corner() {
     assert_eq!(fan_quads_from_first_corner(&mut own, |v| v), 0);
     assert_eq!(own, vec![0, 1, 2, 3, 4, 5]);
 }
+
+/// A hybrid mesh's untextured Gouraud vertices take the colour-mesh packet
+/// tag, its flat fills and its textured vertices do not (bit 12 of a textured
+/// prim is the lit-window tag).
+#[test]
+fn a_hybrid_meshs_gouraud_fills_take_the_packet_tag() {
+    let mut mesh = VramMesh {
+        cba_tsb: vec![
+            [0, TSB_GOURAUD_BIT],
+            [0, 0],
+            [0x7F00, TSB_GOURAUD_BIT | 0x1F],
+            [0, TSB_GOURAUD_BIT | TSB_SEMI_TRANSPARENT_BIT],
+        ],
+        positions: vec![[0.0; 3]; 4],
+        uvs: vec![[0; 2]; 4],
+        indices: Vec::new(),
+        normals: Vec::new(),
+        colors: Vec::new(),
+    };
+    let shading = VertexShading {
+        colors: vec![[1, 2, 3]; 4],
+        textured: vec![0, 0, 1, 0],
+    };
+    tag_hybrid_fill_packets(&mut mesh, &shading);
+    assert_eq!(mesh.cba_tsb[0][1], TSB_GOURAUD_BIT | BLEND_GOURAUD_BIT);
+    assert_eq!(mesh.cba_tsb[1][1], 0, "a flat fill is written truncated");
+    assert_eq!(mesh.cba_tsb[2][1], TSB_GOURAUD_BIT | 0x1F, "textured");
+    assert_eq!(
+        mesh.cba_tsb[3][1],
+        TSB_GOURAUD_BIT | TSB_SEMI_TRANSPARENT_BIT | BLEND_GOURAUD_BIT
+    );
+}

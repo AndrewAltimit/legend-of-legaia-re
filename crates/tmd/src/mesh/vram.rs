@@ -348,6 +348,25 @@ pub struct VertexShading {
     pub textured: Vec<u8>,
 }
 
+/// Give a hybrid mesh's **untextured Gouraud packets** the colour-mesh packet
+/// tag ([`super::BLEND_GOURAUD_BIT`]) in their TSB lane, for a host that draws
+/// the whole hybrid mesh through one shader and reads an untextured prim's
+/// TSB as its blend word (the browser renderer). The GPU dithers a `POLY_G3`
+/// / `POLY_G4` whatever its corners hold, and one whose corners agree looks
+/// flat to a shader's derivative test: untagged, a field character's
+/// one-colour Gouraud trousers were written truncated where the window's
+/// colour mesh ([`super::tmd_to_color_mesh`], tagged by its builder) dithers
+/// them. The walk marks a Gouraud group with [`super::TSB_GOURAUD_BIT`]; this
+/// carries it to the bit the fill reads. Textured vertices are left alone:
+/// bit 12 of a textured prim is the lit-window tag.
+pub fn tag_hybrid_fill_packets(mesh: &mut VramMesh, shading: &VertexShading) {
+    for (ct, &textured) in mesh.cba_tsb.iter_mut().zip(&shading.textured) {
+        if textured == 0 && ct[1] & super::TSB_GOURAUD_BIT != 0 {
+            ct[1] |= super::BLEND_GOURAUD_BIT;
+        }
+    }
+}
+
 /// Like [`tmd_to_vram_mesh_with_object_ids_lenient`] but also returns the
 /// per-vertex [`VertexShading`] (flat/gouraud RGB + a textured flag) the
 /// field-character hybrid renderer needs. The mesh + object-id arrays are

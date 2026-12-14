@@ -97,13 +97,14 @@ impl LegaiaRuntime {
         else {
             return false;
         };
-        let (mesh, object_ids, shading) = match posed.as_ref() {
+        let (mut mesh, object_ids, shading) = match posed.as_ref() {
             Some((tmd, raw, _)) => legaia_tmd::mesh::tmd_to_vram_mesh_field_hybrid(tmd, raw),
             None => legaia_tmd::mesh::tmd_to_vram_mesh_field_hybrid(&gtmd.tmd, &gtmd.raw),
         };
         if mesh.indices.is_empty() {
             return false;
         }
+        legaia_tmd::mesh::tag_hybrid_fill_packets(&mut mesh, &shading);
         let flat = crate::packet_color::hybrid(&mesh, &shading);
         self.dynamic_mesh_cur = Some(StagedActorMesh {
             mesh,
