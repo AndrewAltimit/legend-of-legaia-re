@@ -15,10 +15,38 @@ pub(super) fn read_starting_party(
 /// Read + decode the new-game starting-inventory seed from a boot source's
 /// `SCUS_942.54` (`FUN_80034A6C`). Returns `None` when the executable isn't
 /// reachable or doesn't decode, so a boot never fails on missing seed data.
+///
+/// On a mapped PAL build the routine is read in the view's own copy of the
+/// image ([`starting_inventory_of`]).
 pub(super) fn read_starting_inventory(
     scus: &[u8],
+    version: Option<legaia_prot::DiscVersion>,
 ) -> Option<legaia_game_tables::new_game::StartingInventory> {
-    legaia_game_tables::new_game::StartingInventory::from_scus(scus)
+    starting_inventory_of(scus, version)
+}
+
+/// The new-game bag of `version`'s executable, `scus` being its
+/// `SCUS_942.54` or its USA-coordinate view. The PAL routine differs from
+/// the NA one inside the seed region (its first count is stored from a saved
+/// register), so the view's laid-out half has a gap there; the region is
+/// whole in the view's trailing copy, at the address the map sends it to.
+pub fn starting_inventory_of(
+    scus: &[u8],
+    version: Option<legaia_prot::DiscVersion>,
+) -> Option<legaia_game_tables::new_game::StartingInventory> {
+    use legaia_game_tables::new_game::{STARTING_INV_SEED_VA, StartingInventory, WARP_SEED_VA};
+    let own = version
+        .and_then(legaia_prot::build_map::BuildMap::for_version)
+        .and_then(|map| {
+            Some((
+                map.own_copy_va(STARTING_INV_SEED_VA)?,
+                map.own_copy_va(WARP_SEED_VA)?,
+            ))
+        });
+    match own {
+        Some((inv, warp)) => StartingInventory::from_scus_at(scus, inv, warp),
+        None => StartingInventory::from_scus(scus),
+    }
 }
 
 /// Build the retail proportional dialog font straight from the boot source:
@@ -58,7 +86,7 @@ const PAL_WIDE_TABLE_DELTA: u32 = 0xE0;
 /// the page in PROT 0874 that uploads to VRAM `(320, 256)`, and the width
 /// table `0xE0` bytes past the first one in the build's executable. `font`
 /// comes back unchanged on the USA build or when either half is missing.
-fn attach_pal_dialog_face(
+pub fn attach_pal_dialog_face(
     font: legaia_font::Font,
     index: &legaia_engine_scene::scene::ProtIndex,
     scus: &[u8],
@@ -70,14 +98,18 @@ fn attach_pal_dialog_face(
     else {
         return font;
     };
-    let face = || -> Option<(Vec<u8>, [u8; 256])> {
-        // The table's own bytes sit in the view's trailing copy; the second
-        // table has no USA counterpart, so it is reached from the first.
+    let face = || -> Option<(Vec<u8>, [u8; 256], [u8; 256])> {
+        // The build's two tables sit in the view's trailing copy: the one
+        // its unpadded lines advance by where the map sends the NA table,
+        // and the padded lines' one `0xE0` bytes on.
         let narrow = map.own_copy_va(legaia_font::WIDTH_TABLE_VA)?;
-        let at = (narrow + PAL_WIDE_TABLE_DELTA).checked_sub(legaia_prot::build_map::EXE_LOAD_VA)?
-            as usize
-            + legaia_prot::build_map::EXE_HEADER;
-        let widths: [u8; 256] = scus.get(at..at + 256)?.try_into().ok()?;
+        let table = |va: u32| -> Option<[u8; 256]> {
+            let at = va.checked_sub(legaia_prot::build_map::EXE_LOAD_VA)? as usize
+                + legaia_prot::build_map::EXE_HEADER;
+            scus.get(at..at + 256)?.try_into().ok()
+        };
+        let menu_widths = table(narrow)?;
+        let widths = table(narrow + PAL_WIDE_TABLE_DELTA)?;
         let entry = index.entry_bytes(PAL_DIALOG_FACE_ENTRY).ok()?;
         let scan = tim_scan::scan_entry(&entry);
         let tim = scan.hits.iter().find_map(|(src, hit)| {
@@ -97,10 +129,14 @@ fn attach_pal_dialog_face(
                 .collect();
             (rect == PAL_DIALOG_FACE_RECT).then(|| tim.to_vec())
         })?;
-        Some((tim, widths))
+        Some((tim, menu_widths, widths))
     };
     match face() {
-        Some((tim, widths)) => match font.clone().with_dialog_face(&tim, widths) {
+        Some((tim, menu_widths, widths)) => match font
+            .clone()
+            .with_widths(menu_widths)
+            .with_dialog_face(&tim, widths)
+        {
             Ok(with_face) => with_face,
             Err(e) => {
                 log::warn!("PAL dialog face not decodable ({e:#}); dialog uses the menu face");

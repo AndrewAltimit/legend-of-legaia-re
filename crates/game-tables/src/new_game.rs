@@ -458,18 +458,42 @@ impl StartingParty {
 /// either register so both regions decode through one walker. See the
 /// instruction encodings in `docs/formats/new-game-table.md`.
 fn replay_seed_stores(region: &[u8]) -> std::collections::BTreeMap<u32, u8> {
+    replay_seed_stores_after(&[], region)
+}
+
+/// How far ahead of the inventory seed the routine is searched for a
+/// constant it keeps in a saved register.
+const SEED_PRELUDE_LEN: usize = 0x100;
+
+/// [`replay_seed_stores`] with the constants the routine holds in saved
+/// registers when it reaches the region: every `addiu $sN,$zero,imm`
+/// (`$s1..$s7`) in `prelude`, the code ahead of it. The NA routine loads
+/// each stored byte into `$v0` beside its store; the French, German, Italian
+/// and Spanish ones store the first slot's count from `$s1`, which they
+/// load once near the routine's head (Spanish `addiu s1,zero,N` at
+/// `0x80035734`, `sb s1,0x1819(s0)` at `0x800357CC`).
+fn replay_seed_stores_after(prelude: &[u8], region: &[u8]) -> std::collections::BTreeMap<u32, u8> {
     use std::collections::BTreeMap;
 
     let mut bytes: BTreeMap<u32, u8> = BTreeMap::new();
     // The scratch registers a seed store may use: $v0 (2) and $v1 (3).
     let mut regs: [u32; 32] = [0; 32];
+    let mut held = [false; 32];
+    for chunk in prelude.as_chunks::<4>().0 {
+        let word = u32::from_le_bytes(*chunk);
+        let rt = ((word >> 16) & 0x1F) as usize;
+        if word >> 26 == 0x09 && (word >> 21) & 0x1F == 0 && (17..=23).contains(&rt) {
+            regs[rt] = word & 0xFFFF;
+            held[rt] = true;
+        }
+    }
     for chunk in region.as_chunks::<4>().0 {
         let word = u32::from_le_bytes(*chunk);
         let op = word >> 26;
         let rs = (word >> 21) & 0x1F;
         let rt = ((word >> 16) & 0x1F) as usize;
         let imm = word & 0xFFFF;
-        let is_scratch = rt == 2 || rt == 3;
+        let is_scratch = rt == 2 || rt == 3 || held[rt];
         match op {
             // addiu rt, $zero, imm  (load the constant; low 16 bits are all the
             // stores below use).
@@ -545,12 +569,27 @@ impl StartingInventory {
     /// reader ignores). Returns `None` if the image isn't a PSX-EXE or a region
     /// is out of range.
     pub fn from_scus(scus: &[u8]) -> Option<Self> {
+        Self::from_scus_at(scus, STARTING_INV_SEED_VA, WARP_SEED_VA)
+    }
+
+    /// [`Self::from_scus`] with the two regions at `inv_va` and `warp_va`:
+    /// where another build's routine carries them. A caller reading a PAL
+    /// build through its USA-coordinate view passes the regions' addresses
+    /// in the view's own copy of the image, where the routine is whole (the
+    /// laid-out half has gaps where the two routines differ, and the PAL
+    /// one's count store falls in one).
+    pub fn from_scus_at(scus: &[u8], inv_va: u32, warp_va: u32) -> Option<Self> {
         let map = ExeMap::parse(scus)?;
-        let inv_off = map.off(STARTING_INV_SEED_VA)?;
+        let inv_off = map.off(inv_va)?;
         let inv = scus.get(inv_off..inv_off + STARTING_INV_SEED_LEN)?;
-        let warp_off = map.off(WARP_SEED_VA)?;
+        let warp_off = map.off(warp_va)?;
         let warp = scus.get(warp_off..warp_off + WARP_SEED_LEN)?;
-        Some(Self::decode_regions(inv, warp))
+        // A constant the routine holds in a saved register is loaded ahead
+        // of both regions (`replay_seed_stores_after`).
+        let prelude = scus.get(warp_off.saturating_sub(SEED_PRELUDE_LEN)..warp_off)?;
+        let mut bytes = replay_seed_stores_after(prelude, inv);
+        bytes.extend(replay_seed_stores_after(prelude, warp));
+        Some(Self::decode_from_bytes(bytes))
     }
 
     /// Decode a 40-byte inventory-seed region alone (exposed for callers that
@@ -1046,5 +1085,30 @@ mod tests {
         .flat_map(|w| w.to_le_bytes())
         .collect::<Vec<u8>>();
         assert!(!region_unlocks_all_warps(&half));
+    }
+
+    /// A count stored from a saved register the routine loaded earlier (the
+    /// PAL builds' first slot) decodes; the same store with no load ahead of
+    /// it is not a seed store.
+    #[test]
+    fn a_count_held_in_a_saved_register_decodes() {
+        let addiu = |rt: u32, imm: u32| (0x09 << 26) | (rt << 16) | imm;
+        let sb = |rt: u32, off: u32| (0x28u32 << 26) | (16 << 21) | (rt << 16) | off;
+        let words = |ws: &[u32]| -> Vec<u8> { ws.iter().flat_map(|w| w.to_le_bytes()).collect() };
+        let region = words(&[
+            addiu(2, 0x77),
+            sb(2, INVENTORY_SC_OFFSET),
+            sb(17, INVENTORY_SC_OFFSET + 1),
+        ]);
+        let held = replay_seed_stores_after(&words(&[addiu(17, 3)]), &region);
+        assert_eq!(
+            StartingInventory::decode_from_bytes(held).items(),
+            &[(0x77, 3)]
+        );
+        let bare = replay_seed_stores(&region);
+        assert_eq!(
+            StartingInventory::decode_from_bytes(bare).items(),
+            &[(0x77, 0)]
+        );
     }
 }

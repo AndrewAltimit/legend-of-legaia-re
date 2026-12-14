@@ -662,6 +662,17 @@ impl Font {
         Ok(self)
     }
 
+    /// Replace the menu face's advance table. A PAL build keeps two tables:
+    /// the one its unpadded lines advance by (menus, names, lists) and,
+    /// `0xE0` bytes on, the one its padded lines do - and it is the second
+    /// that carries the NA table's bytes, so a reader of the NA table's
+    /// address in USA coordinates gets the dialog face's advances. The host
+    /// hands the first table here.
+    pub fn with_widths(mut self, widths: [u8; 256]) -> Self {
+        self.widths = widths;
+        self
+    }
+
     /// `true` when the PAL dialog face is attached.
     pub fn has_dialog_face(&self) -> bool {
         self.dialog_face.is_some()

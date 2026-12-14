@@ -20,7 +20,8 @@ impl<S: AudioSink> BootSession<S> {
         // Parse the new-game starting-party template from the same source
         // (best-effort; never fails the boot).
         let starting_party = scus.and_then(read_starting_party);
-        let starting_inventory = scus.and_then(read_starting_inventory);
+        let starting_inventory =
+            scus.and_then(|scus| read_starting_inventory(scus, host.index.disc_version()));
         let (equip_modifier_table, equip_restrictions, equip_stats) =
             match scus.and_then(read_retail_equip_tables) {
                 Some((m, r, s)) => (Some(m), Some(r), Some(s)),

@@ -138,6 +138,27 @@ fn the_dialog_font_has_accent_widths() {
     for c in [0x82usize, 0x85, 0x81, 0xA4, 0xA8, 0xAD] {
         assert!(widths[c] > 0, "{c:#04x} has no width");
     }
+    // The build's own two tables, in the trailing copy: the unpadded lines'
+    // one where the map sends the NA table (the address each build's
+    // measure routine indexes for a zero padding word), and `0xE0` on the
+    // padded lines' one, which is the table the view shows at the NA
+    // address. A capital is narrower in the first.
+    let (_, version) = pal().unwrap();
+    let map = BuildMap::for_version(version).unwrap();
+    let own = map.own_copy_va(0x8007_3F1C).expect("the table is mapped");
+    let narrow_va = match version.executable() {
+        "SCES_019.44" => 0x8007_4718u32,
+        "SCES_019.45" => 0x8007_4C78,
+        "SCES_019.46" => 0x8007_4BFC,
+        _ => 0x8007_4C2C,
+    };
+    assert_eq!(own - map.pointer_shift(), narrow_va);
+    let o = (own - EXE_LOAD_VA) as usize + EXE_HEADER;
+    assert_eq!(&view[o + 0xE0 + 0x20..o + 0xE0 + 0x80], &widths[0x20..0x80]);
+    let narrower = (b'A'..=b'Z')
+        .filter(|&c| view[o + c as usize] < widths[c as usize])
+        .count();
+    assert!(narrower > 13, "{narrower} capitals narrower");
 }
 
 /// The index the engine uses hands out the mapped overlays in USA
@@ -344,4 +365,26 @@ fn the_battle_chip_words_are_the_discs_own() {
     );
     // The Ra-Seru run: an empty slot, three names, the `-` placeholder.
     assert_eq!(words.raseru_label(4), Some("-"));
+}
+
+/// The new-game bag decodes from the view's own copy of the image, as the
+/// session reads it: the PAL routine stores its first slot's count from a
+/// saved register, and the slot has one.
+#[test]
+fn the_starting_bag_has_its_counts() {
+    use legaia_game_tables::new_game::{STARTING_INV_SEED_VA, StartingInventory, WARP_SEED_VA};
+    let Some((vfs, version)) = pal() else { return };
+    let view = vfs.read(USA_EXECUTABLE).expect("the USA view");
+    let map = BuildMap::for_version(version).unwrap();
+    // The routine is whole in the view's own copy of the image.
+    let bag = StartingInventory::from_scus_at(
+        &view,
+        map.own_copy_va(STARTING_INV_SEED_VA).expect("mapped"),
+        map.own_copy_va(WARP_SEED_VA).expect("mapped"),
+    )
+    .expect("the seed code is in the view");
+    assert!(!bag.items().is_empty(), "no starting item");
+    for &(id, count) in bag.items() {
+        assert!(count > 0, "item {id:#x} has no count");
+    }
 }
