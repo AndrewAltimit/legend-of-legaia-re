@@ -287,7 +287,15 @@ fn overworld_ground_cue(color: vec3<f32>, fa: vec4<f32>, fb: vec4<f32>, sz_scale
     if (sz_scale <= 0.0 || fa.z <= fa.x) {
         return color;
     }
-    let sz1 = ground_corner_sz(fa.z, fb.y, fa.y, sz_scale);
+    // The map display's scale is `1` with a flag bit set
+    // (`overworld_curvature::FLAT_TABLE_SCALE`); the cue steps a level every
+    // `256` of `SZ`, so the flag's nine units at the survey camera's depth
+    // would lift every cell standing just under a step.
+    var cue_scale = sz_scale;
+    if (cue_scale == 1.0 + 1.0 / 4096.0) {
+        cue_scale = 1.0;
+    }
+    let sz1 = ground_corner_sz(fa.z, fb.y, fa.y, cue_scale);
     let ir0 = max(sz1 - 0x5000, 0) >> 3u;
     let base = vec3<i32>(color) << vec3<u32>(16u);
     let far = vec3<i32>(0x1000 << 12u);

@@ -961,7 +961,10 @@ vec4 fieldSortedCellDepth(vec4 clip, mat4 m, vec4 fa, vec4 fb) {
 vec3 overworldGroundCue(vec3 rgb, mat4 m, vec4 fa, vec4 fb) {
   if (u_curve <= 0.0 || fa.z <= fa.x) return rgb;
   float w1 = (m * vec4(fa.z, fb.y, fa.y, 1.0)).w;
-  int sz1 = clamp(int(floor(w1 * u_curve + 0.5)), 0, 0xFFFF);
+  /* The map display's scale is 1 with a flag bit set (FLAT_TABLE_SCALE); the
+   * cue steps a level every 256 of SZ, so it reads the depth unscaled. */
+  float cueScale = u_curve == 1.0 + 1.0 / 4096.0 ? 1.0 : u_curve;
+  int sz1 = clamp(int(floor(w1 * cueScale + 0.5)), 0, 0xFFFF);
   int ir0 = max(sz1 - 0x5000, 0) >> 3;
   ivec3 base = ivec3(floor(rgb * 255.0 + 0.5)) << 16;
   ivec3 ir = clamp(((ivec3(0x1000) << 12) - base) >> 12, ivec3(-0x8000), ivec3(0x7FFF));

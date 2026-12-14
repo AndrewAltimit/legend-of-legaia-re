@@ -96,6 +96,33 @@ pub const PLATE_TOP_DY: i32 = -3;
 pub const PLATE_BODY_BOTTOM_DY: i32 = 0x25;
 pub const PLATE_BOTTOM_DY: i32 = 0x28;
 
+/// The pixels `[left, right)` of row `r` of a plate bevel `rows` tall whose
+/// left edge runs `left.0 -> left.1` and right edge `right.0 -> right.1` over
+/// those rows, as the GPU fills a `0x2A` quad's slanted edges.
+///
+/// The console draws a pixel whose integer point lies on or right of the left
+/// edge and left of the right one (the top-left rule): `ceil(L) ..
+/// ceil(R)`. PCSX-Redux's software GPU (`truncated`) walks each edge in 16.16
+/// from its top corner by a delta truncated toward zero and fills
+/// `[L >> 16, (R >> 16) - 1]` (`soft.cc`, the `drawPoly*` row loops), so a
+/// right edge closing by a fraction ends a pixel short of the console's.
+pub fn plate_bevel_span(
+    left: (i32, i32),
+    right: (i32, i32),
+    rows: i32,
+    r: i32,
+    truncated: bool,
+) -> (i32, i32) {
+    let rows = rows.max(1);
+    if truncated {
+        let walk = |(a, b): (i32, i32)| ((a << 16) + ((b - a) << 16) / rows * r) >> 16;
+        (walk(left), walk(right))
+    } else {
+        let ceil = |(a, b): (i32, i32)| (a * rows + (b - a) * r + rows - 1).div_euclid(rows);
+        (ceil(left), ceil(right))
+    }
+}
+
 /// What a host with no view-projection passes as the dodge test's input.
 ///
 /// The kernel picks between its two rows on the player's projected screen
@@ -255,22 +282,20 @@ pub fn field_party_hud_draws_for(
     // font-atlas quad and the scrim leads the text half instead.
     {
         let mut scrim_rects: Vec<(i32, i32, i32, i32)> = Vec::new();
+        let truncated = legaia_render_kernels::ui_tint::truncated_rows();
         for (ordinal, _) in members.iter().enumerate() {
             let x = FIELD_HUD_X0 + ordinal as i32 * FIELD_HUD_PITCH;
             let bevel_rows = -PLATE_TOP_DY; // 3
             for r in 0..bevel_rows {
                 // Widens from the narrow top edge to the full body width.
-                let t = (r + 1) as f32 / bevel_rows as f32;
-                let l =
-                    PLATE_BEVEL_LEFT_DX as f32 + (PLATE_LEFT_DX - PLATE_BEVEL_LEFT_DX) as f32 * t;
-                let rr =
-                    PLATE_TOP_RIGHT_DX as f32 + (PLATE_RIGHT_DX - PLATE_TOP_RIGHT_DX) as f32 * t;
-                scrim_rects.push((
-                    x + l.round() as i32,
-                    y + PLATE_TOP_DY + r,
-                    (rr - l).round() as i32,
-                    1,
-                ));
+                let (l, rr) = plate_bevel_span(
+                    (PLATE_BEVEL_LEFT_DX, PLATE_LEFT_DX),
+                    (PLATE_TOP_RIGHT_DX, PLATE_RIGHT_DX),
+                    bevel_rows,
+                    r,
+                    truncated,
+                );
+                scrim_rects.push((x + l, y + PLATE_TOP_DY + r, rr - l, 1));
             }
             scrim_rects.push((
                 x + PLATE_LEFT_DX,
@@ -280,16 +305,14 @@ pub fn field_party_hud_draws_for(
             ));
             let close_rows = PLATE_BOTTOM_DY - PLATE_BODY_BOTTOM_DY; // 3
             for r in 0..close_rows {
-                let t = (r + 1) as f32 / close_rows as f32;
-                let l = PLATE_LEFT_DX as f32 + (PLATE_BEVEL_LEFT_DX - PLATE_LEFT_DX) as f32 * t;
-                let rr =
-                    PLATE_RIGHT_DX as f32 + (PLATE_BOTTOM_RIGHT_DX - PLATE_RIGHT_DX) as f32 * t;
-                scrim_rects.push((
-                    x + l.round() as i32,
-                    y + PLATE_BODY_BOTTOM_DY + r,
-                    (rr - l).round() as i32,
-                    1,
-                ));
+                let (l, rr) = plate_bevel_span(
+                    (PLATE_LEFT_DX, PLATE_BEVEL_LEFT_DX),
+                    (PLATE_RIGHT_DX, PLATE_BOTTOM_RIGHT_DX),
+                    close_rows,
+                    r,
+                    truncated,
+                );
+                scrim_rects.push((x + l, y + PLATE_BODY_BOTTOM_DY + r, rr - l, 1));
             }
         }
         match scrim_src {
@@ -554,6 +577,29 @@ mod tests {
     /// The plate's outer silhouette, measured off the retail overworld
     /// framebuffers as a hard 2:1 brightness step: left `12`, top `9`,
     /// bottom `52`, and - with three members up - right `308`.
+    /// The bevel rows as each GPU fills them: the closing bevel's right edge
+    /// (`x + 92` to `x + 88` over three rows) ends a pixel shorter on
+    /// PCSX-Redux's truncated walk than under the console's top-left rule.
+    #[test]
+    fn bevel_rows_follow_each_gpus_edge_walk() {
+        let top = |r, t| plate_bevel_span((-1, -4), (89, 92), 3, r, t);
+        let close = |r, t| plate_bevel_span((-4, -1), (92, 88), 3, r, t);
+        for t in [false, true] {
+            assert_eq!(
+                [top(0, t), top(1, t), top(2, t)],
+                [(-1, 89), (-2, 90), (-3, 91)]
+            );
+        }
+        assert_eq!(
+            [close(0, false), close(1, false), close(2, false)],
+            [(-4, 92), (-3, 91), (-2, 90)]
+        );
+        assert_eq!(
+            [close(0, true), close(1, true), close(2, true)],
+            [(-4, 92), (-3, 90), (-2, 89)]
+        );
+    }
+
     #[test]
     fn the_scrim_spans_the_retail_measured_rect() {
         let f = font();
