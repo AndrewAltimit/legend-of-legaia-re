@@ -2696,21 +2696,24 @@ impl PlayWindowApp {
             .and_then(|v| v.parse::<i64>().ok())
             .unwrap_or(0);
         let world = &mut self.session.host.world;
-        // The state's first calc stands `FILM_SCORE_LEAD` world ticks past
-        // the recording's first row: five recordings' lone bursts (Berserker
-        // `551` over `532`, Back Punch `578`, Guillotine `469`, Speed Wolf
-        // `562`, Devil Pump `655`) land on the same frames at `554`, `580`,
-        // `470`, `561` and `652` there, and on no frame one tick either way.
-        const FILM_SCORE_LEAD: i64 = 3;
-        // A film on the recording's own steps stands a pass further on: its
-        // gate frame runs out on the recording's step before the track's
-        // first frame (`World::seat_retail_gate_step`).
-        let gate_pass = if world.battle.retail_step_track.is_some() {
-            i64::from(world.battle.frame_clock.step.max(1))
+        // The state's first calc stands one frame step past the recording's
+        // first row, the gate's own frame: seven recordings' lone bursts
+        // land on retail's frames there and on no frame a tick either way,
+        // at step `3` (Berserker `551` over `532` at `554`, Back Punch
+        // `578` at `580`, Guillotine `469` at `470`, Speed Wolf `562` at
+        // `561`, Devil Pump `655` at `652`) and at step `2` (Seru Absorb
+        // `339` at `339`, Queen Bee `491` at `488`, its burst on step `3`
+        // behind a gate on `2`). A film on the recording's own steps stands
+        // a pass further on: its gate frame runs out on the recording's
+        // step before the track's first frame
+        // (`World::seat_retail_gate_step`).
+        let step = i64::from(world.battle.frame_clock.step.max(1));
+        let lead = if world.battle.retail_step_track.is_some() {
+            2 * step
         } else {
-            0
+            step
         };
-        let first = (world.score_tick as i64 + FILM_SCORE_LEAD + gate_pass + shift).max(0) as u64;
+        let first = (world.score_tick as i64 + lead + shift).max(0) as u64;
         eprintln!(
             "cast sequence: score seat {} ({} vblanks from world tick {first})",
             if calcs.is_some() {
