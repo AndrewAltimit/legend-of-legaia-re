@@ -122,7 +122,7 @@ need not stand on it. The columns ramp `37` a vsync
 frame the gate takes for `cort_evolved_card_first_menu`'s `259` holds `296`.
 The cue pulls the columns' packet colours toward black, so that one vsync of
 ramp drew the two columns' 200 blended quads two units of a byte dark
-(`0xEC` for `0xEE` on the brightest row), a 5-bit step down on about a fifth
+(`0xEC` for `0xEE` on the brightest row), a 5-bit step down on about a seventh
 of the frame. The child stands the columns on the capture's own level on the
 gate's frame (`World::seat_arrival_cue`), `0.549` to `0.700` exact;
 `LEGAIA_DIAG_ARRIVAL_CUE_UNSEATED=1` leaves the engine's.
