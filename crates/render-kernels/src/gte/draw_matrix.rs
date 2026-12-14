@@ -317,7 +317,13 @@ mod tests {
 
     fn eye_projection_case(place: &super::super::ActorGtePlace, fx: Mat4) {
         let p = Mat4::from_cols_array(&place.eye_projection(&fx.to_cols_array()).unwrap());
-        for e in [[0, 0, 3000], [-1777, 905, 4123], [2500, -1300, 6100], [79, 163, 730], [-331, 256, 2849]] {
+        for e in [
+            [0, 0, 3000],
+            [-1777, 905, 4123],
+            [2500, -1300, 6100],
+            [79, 163, 730],
+            [-331, 256, 2849],
+        ] {
             assert_eq!(stage_eye_read(&p, 256.0, 1.0, e.map(|c| c as f32)), e);
             // And it is the camera's own projection: the eye point's GTE
             // world point lands where the corner does, less the fraction of

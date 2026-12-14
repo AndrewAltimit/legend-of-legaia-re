@@ -231,7 +231,11 @@ impl FxPlacement {
     /// points the chain holds. Returns the corners read, how many read off
     /// their eye point, how many of those land on another pixel, and the
     /// summed eye-space offset.
-    pub fn diag_readback(&self, positions: &[[f32; 3]], cam: &[f32; 16]) -> (usize, usize, usize, [i32; 3]) {
+    pub fn diag_readback(
+        &self,
+        positions: &[[f32; 3]],
+        cam: &[f32; 16],
+    ) -> (usize, usize, usize, [i32; 3]) {
         let mut eye = positions.to_vec();
         self.place.place_node_eye(&self.node, self.scale, &mut eye);
         let mvp = glam::Mat4::from_cols_array(cam)

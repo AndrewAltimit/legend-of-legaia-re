@@ -128,6 +128,7 @@ DIAG_GATES: list[dict[str, object]] = [
     {"env": "LEGAIA_DIAG_NO_ART_WASH", "additive": False, "note": "leave the tint pass's Super Art wash unarmed, so a Super Art's black-stage frames clear instead of building on the page before (a probe)"},
     {"env": "LEGAIA_DIAG_FLOAT_BATTLE", "additive": False, "note": "keep the f32 skin for battle bodies under PSX mode instead of the GTE's integer placement (a probe)"},
     {"env": "LEGAIA_DIAG_FX_PIXELS", "additive": False, "note": "put further PSX-mode effect kinds' corners on the pixels the GTE writes, a comma list (ring, ribbon, parts, shadows, ...; mid aims inside the eye unit instead of at the pixel's middle; a probe; both hosts through FxPlacement)"},
+    {"env": "LEGAIA_DIAG_FX_READBACK", "additive": False, "note": "log the stage read-back of GTE-placed battle effect corners against the pixel the GTE writes (a measuring probe; native window only, draws nothing)"},
     {"env": "LEGAIA_DIAG_FX_EYE", "additive": False, "note": "draw a PSX-mode battle frame's GTE-placed effect corners in eye space under the camera's projection alone instead of through its float rows (a probe; native window only)"},
     {"env": "LEGAIA_DIAG_FLOAT_DANCE", "additive": False, "note": "keep the f32 skin for the dance floor's bodies under PSX mode instead of the GTE's integer placement (a probe)"},
     {"env": "LEGAIA_DIAG_CENSUS_FATES", "additive": False, "note": "write the battle census's stage and body fates (linked, off-screen, culled, near) a refresh to a file; draws nothing"},

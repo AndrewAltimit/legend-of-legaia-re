@@ -84,7 +84,10 @@ fn the_other_games_take_the_engine_host_only_when_picked() {
         .expect("this page is the default");
     let engine = body.find("value=\"engine\"").expect("the engine option");
     assert!(own < engine);
-    assert!(page.contains("id=\"mg-engine\""), "the embedded runtime frame");
+    assert!(
+        page.contains("id=\"mg-engine\""),
+        "the embedded runtime frame"
+    );
     // The warp sub-ids are the field VM's (`play_mg_debug_warp`'s doc).
     assert!(page.contains("const ENGINE_SUB = { slot: 3, baka: 4, dance: 6, fishing: 0 };"));
     let rs = repo("crates/web-play/src/play_minigames.rs");

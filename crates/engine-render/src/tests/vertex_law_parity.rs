@@ -1181,7 +1181,11 @@ fn a_battle_eye_point_lands_on_the_gte_pixel_on_both_hosts() {
         s = s.wrapping_mul(1_664_525).wrapping_add(1_013_904_223);
         lo + ((s >> 8) % (hi - lo) as u32) as i32
     };
-    for (pitch, yaw, stage_w) in [(300.0, 1500.0, 0.0), (77.0, 3011.0, 0.0), (300.0, 1500.0, 426.0)] {
+    for (pitch, yaw, stage_w) in [
+        (300.0, 1500.0, 0.0),
+        (77.0, 3011.0, 0.0),
+        (300.0, 1500.0, 426.0),
+    ] {
         let pose = BattleCamPose {
             pitch,
             yaw,
@@ -1190,7 +1194,11 @@ fn a_battle_eye_point_lands_on_the_gte_pixel_on_both_hosts() {
             focus: [200.0, -50.0, -300.0],
         };
         let place = ActorGtePlace::battle(&pose);
-        let aspect = if stage_w > 0.0 { stage_w / 240.0 } else { 4.0 / 3.0 };
+        let aspect = if stage_w > 0.0 {
+            stage_w / 240.0
+        } else {
+            4.0 / 3.0
+        };
         let fx = glam::Mat4::from_cols_array(&battle_vp_q12(&pose, aspect))
             * glam::Mat4::from_scale(glam::Vec3::splat(4.0));
         let eye_mvp = place.eye_projection(&fx.to_cols_array()).unwrap();
@@ -1250,9 +1258,15 @@ fn battle_vp_q12(pose: &legaia_engine_camera::projection::BattleCamPose, aspect:
     use legaia_engine_camera::psx_camera::{WORLD_FLIP, camera_rotation_q12, psx_projection};
     let a = |v: f32| v * std::f32::consts::TAU / 4096.0;
     let f = pose.focus.map(|c| c * 4.0);
-    (glam::Mat4::from_cols_array(&psx_projection(legaia_engine_camera::projection::GTE_H, aspect))
-        * glam::Mat4::from_translation(pose.tr.into())
-        * glam::Mat4::from_cols_array(&camera_rotation_q12(a(pose.pitch), a(pose.yaw), a(pose.roll)))
+    (glam::Mat4::from_cols_array(&psx_projection(
+        legaia_engine_camera::projection::GTE_H,
+        aspect,
+    )) * glam::Mat4::from_translation(pose.tr.into())
+        * glam::Mat4::from_cols_array(&camera_rotation_q12(
+            a(pose.pitch),
+            a(pose.yaw),
+            a(pose.roll),
+        ))
         * glam::Mat4::from_translation(-glam::Vec3::from(f))
         * glam::Mat4::from_cols_array(&WORLD_FLIP))
     .to_cols_array()
