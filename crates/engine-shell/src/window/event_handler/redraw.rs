@@ -250,8 +250,9 @@ impl PlayWindowApp {
     /// state held (`LEGAIA_FILM_YAW`) and the block roll's approach terms
     /// (`LEGAIA_DIAG_FILM_APPROACH`), the monster picker's recent-target
     /// ring (`LEGAIA_DIAG_FILM_TARGET_RING`), the make-way step's countdown
-    /// and headings (`LEGAIA_DIAG_FILM_MAKE_WAY`) and the ailments the bar
-    /// seeds carry (`bar_seeds::reseat_bar_status`).
+    /// and headings (`LEGAIA_DIAG_FILM_MAKE_WAY`), the flash blends still
+    /// draining (`LEGAIA_DIAG_FILM_TINT`) and the ailments the bar seeds
+    /// carry (`bar_seeds::reseat_bar_status`).
     fn seat_film_guard(&mut self) {
         if self.screenshot.as_ref().is_none_or(|sc| {
             sc.film_guard.is_none()
@@ -261,6 +262,7 @@ impl PlayWindowApp {
                 && sc.film_approach.is_none()
                 && sc.film_target_ring.is_none()
                 && sc.film_make_way.is_none()
+                && sc.film_tint.is_empty()
         }) || !self.capture_gate_met()
         {
             return;
@@ -274,7 +276,14 @@ impl PlayWindowApp {
         let approach = sc.film_approach.take();
         let ring = sc.film_target_ring.take();
         let make_way = sc.film_make_way.take();
+        let tint = std::mem::take(&mut sc.film_tint);
         let world = &mut self.session.host.world;
+        if !tint.is_empty() {
+            eprintln!("film tint: {tint:?}");
+            for (slot, blend, lanes) in tint {
+                world.seat_battle_tint_blend(slot, blend, Some(lanes));
+            }
+        }
         // The ailments the state held at the gate: the replay's own fight
         // may have struck one off on the way.
         legaia_engine_capture::bar_seeds::reseat_bar_status(world, &sc.battle_bars);

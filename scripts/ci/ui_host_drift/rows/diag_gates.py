@@ -303,6 +303,11 @@ DIAG_GATES: list[dict[str, object]] = [
         "note": "the launcher's update check reads releases from this server instead of GitHub (the Android update test's fake release; the app takes it from debug.legaia.update_server); draws nothing",
     },
     {
+        "env": "LEGAIA_DIAG_FILM_TINT",
+        "additive": False,
+        "note": "cast-sequence oracle: the flash blends a physical film's state held, stood on the seats at the capture gate; a harness seat, draws nothing of its own",
+    },
+    {
         "env": "LEGAIA_DIAG_X11_STARTUP_RETRY",
         "additive": False,
         "note": "set by the engine itself across its restart when the event loop's creation dies in libXi (startup_guard): the fresh starts spent; draws nothing",

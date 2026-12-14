@@ -116,6 +116,17 @@ the body beside the camera in another place for the opening's seventeen passes. 
 film stands both on the action context at the gate (`LEGAIA_DIAG_FILM_MAKE_WAY`, read off the
 state by `state_make_way`). A harness seat.
 
+**A flash still draining at the gate.** The decay arm of the tint state machine drains a
+flash's blend `+0x0C` by `0x20` a vsync, and while any is left the tint pass skips the distance
+fade (`0x8004AA04`), so a far body draws at its own colour. The still's seat
+(`LEGAIA_SEAT_TINT_BLENDS`) is stood at the settle tick, and the replay's walk to the gate
+drains it: `battle_taiku_terror_face_strike`'s state holds `0xD00` on all three party seats,
+`104` vsyncs of the film, and the replay's party drew under the fade from the first pass, a
+colour step dark over the whole `0x1F` band. A `--physical` film stands the state's blend and
+lanes on every decay-arm seat at the gate (`LEGAIA_DIAG_FILM_TINT`, read off the state by
+`state_tint_blends`): that film reads `.9949` exact with it and `.9855` without,
+`deene_lapis_strike` `.9987` and `.9807`. A harness seat.
+
 ## A gate film's seed
 
 A gate film (`--physical`) opens on the capture's gate, not on the first pass in the state,

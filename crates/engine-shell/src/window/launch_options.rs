@@ -463,6 +463,14 @@ pub struct ScreenshotConfig {
     /// off where the attacker stood, and the replay armed on its own pass.
     /// Set by the cast-sequence oracle; `None` in play.
     pub film_make_way: Option<(i16, [u16; 7])>,
+    /// `LEGAIA_DIAG_FILM_TINT=slot:blend:lanes,..` (HARNESS): the tint blend
+    /// `+0x0C` and colour lanes `+0x04` a `--physical` film's state held on
+    /// each pool slot in the decay arm with a flash still draining, stood on
+    /// the seats when the capture's gate opens
+    /// (`World::seat_battle_tint_blend`). The replay's walk to the gate
+    /// drained the still's seat. Set by the cast-sequence oracle; empty in
+    /// play.
+    pub film_tint: Vec<(u8, u32, u32)>,
     /// `LEGAIA_DIAG_FILM_TARGET_RING=<s>,<s>,<s>,<s>` (HARNESS): the monster
     /// picker's recent-target ring `0x8007BDBC[0..4]` a `--physical` film's
     /// state held (`255` = empty), stood on the battle when the capture's
@@ -1692,6 +1700,21 @@ impl ScreenshotConfig {
                     let angles: Vec<u16> = w.map_while(|s| s.parse().ok()).collect();
                     Some((left, angles.try_into().ok()?))
                 }),
+            film_tint: std::env::var("LEGAIA_DIAG_FILM_TINT")
+                .ok()
+                .map(|v| {
+                    v.split(',')
+                        .filter_map(|e| {
+                            let mut w = e.trim().split(':');
+                            Some((
+                                w.next()?.parse().ok()?,
+                                w.next()?.parse().ok()?,
+                                w.next()?.parse().ok()?,
+                            ))
+                        })
+                        .collect()
+                })
+                .unwrap_or_default(),
             film_target_ring: std::env::var("LEGAIA_DIAG_FILM_TARGET_RING")
                 .ok()
                 .and_then(|v| {

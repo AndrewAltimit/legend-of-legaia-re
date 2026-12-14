@@ -981,6 +981,32 @@ def state_make_way(out: Path) -> str | None:
     return ",".join(str(v) for v in [left] + [u16(ctx + 0x6E6 + s * 2) for s in range(7)])
 
 
+def state_tint_blends(out: Path) -> str | None:
+    """Every pool slot's tint blend `+0x0C` and colour lanes `+0x04` in the
+    state's own RAM, for the slots whose tint state machine sits in the decay
+    arm (`+0x21C == 0`) with a flash's blend still draining, as
+    `slot:blend:lanes,..` for a `--physical` film's `LEGAIA_DIAG_FILM_TINT`.
+    The decay arm drains the blend `0x20` a vsync and the tint pass skips the
+    distance fade while any is left (`0x8004AA04`), so a far body draws at its
+    own colour for as long as the state's flash had to run. The still's seat
+    (`LEGAIA_SEAT_TINT_BLENDS`) is stood at the settle tick, and the replay's
+    walk to the gate drains it: `battle_taiku_terror_face_strike` holds `0xD00`
+    on the party, `104` vsyncs of the film, and the replay's party drew under
+    the fade from its first pass. A harness seat."""
+    ram = state_ram(read_kv(out / "retail" / "manifest.txt").get("sstate", ""))
+    if ram is None:
+        return None
+    seats = []
+    for slot in range(7):
+        p = ram_u32(ram, 0x801C9370 + slot * 4)
+        if not RAM_BASE <= p < RAM_TOP - 0x220:
+            continue
+        blend = ram_u32(ram, p + 0x0C)
+        if ram[p + 0x21C - RAM_BASE] == 0 and 0 < blend <= 0x2000:
+            seats.append(f"{slot}:{blend}:{ram_u32(ram, p + 0x04)}")
+    return ",".join(seats) or None
+
+
 def state_target_ring(out: Path) -> str | None:
     """The monster picker's recent-target ring `0x8007BDBC[0..4]` in the state's
     own RAM, for a `--physical` film's `LEGAIA_DIAG_FILM_TARGET_RING`. Each
@@ -2247,6 +2273,8 @@ def record_engine(a, out: Path, keep_pin: bool) -> tuple[bool, int, bool]:
         env["LEGAIA_DIAG_FILM_TARGET_RING"] = r
     if a.physical and (m := state_make_way(out)) is not None:
         env["LEGAIA_DIAG_FILM_MAKE_WAY"] = m
+    if a.physical and (t := state_tint_blends(out)) is not None:
+        env["LEGAIA_DIAG_FILM_TINT"] = t
     # A spell film enters the cast on the replay's own stream, whose draws
     # before the cast are not retail's: seat retail's word on the cast's
     # begin key unless another rand seat or `--no-cast-rand` says otherwise.
