@@ -311,31 +311,7 @@ pub fn name_entry_chrome_sprite_draws_for(
     out
 }
 
-/// Build [`TextDraw`]s for one opening-cutscene narration page (a single
-/// subtitle line), horizontally centered at `center_x` with its baseline at
-/// `top_y`, both in surface pixels. The host calls this with the active
-/// page text from `legaia_engine_field::cutscene_narration::CutsceneNarration`
-/// each frame; an empty / completed narration draws nothing.
-///
-/// Centering is computed from the font metrics (`center_x - width / 2`), the
-/// same scheme [`now_checking_text_draws_for`] uses for retail-style centered
-/// dialog. Subtitles are bottom-anchored by the caller's `top_y`.
-pub fn cutscene_narration_draws_for(
-    font: &legaia_font::Font,
-    text: &str,
-    center_x: i32,
-    top_y: i32,
-    color: [f32; 4],
-) -> Vec<TextDraw> {
-    if text.is_empty() {
-        return Vec::new();
-    }
-    let layout = font.layout_ascii_padded(text, font.crawl_glyph_pad());
-    let left_x = center_x - (layout.advance_x as i32 / 2);
-    text_draws_for(&layout, (left_x, top_y), color)
-}
-
-/// Stage-space centre column of the narration crawl and the title card.
+/// Stage-space centre column of the narration crawl.
 pub const CUTSCENE_TEXT_CENTER_X: i32 = 160;
 
 /// What a crawl line's `0x1F` lead adds to retail's measure of it. The roller
