@@ -78,9 +78,32 @@ pub const NAME_WIDTH_CAP: u32 = 0x39;
 /// escape (the grid selects neither), so the widest line is the whole name.
 // REF: FUN_80035F04
 pub fn name_width_px(widths: &[u8; 256], name: &str) -> u32 {
-    name.bytes()
-        .map(|b| u32::from(widths[usize::from(b)]) + 1)
+    name.chars()
+        .map(|c| u32::from(widths[usize::from(glyph_byte(c))]) + 1)
         .sum()
+}
+
+/// The font byte a name's `char` stands for: a name holds each glyph as the
+/// `char` of its byte value, so an accented cell (`0x80..=0xFF`, the PAL
+/// grids' letters) is one `char` and one glyph.
+pub fn glyph_byte(c: char) -> u8 {
+    u8::try_from(u32::from(c)).unwrap_or(b'?')
+}
+
+/// A display string as the font's bytes: each `char` up to `U+00FF` is the
+/// glyph byte of that value (the form the disc's string readers and the name
+/// entry hand a name, an item or a spell in), anything past it its UTF-8.
+/// Splicing a name into a dialog line goes through this - its UTF-8 would
+/// turn an accented letter into two bytes, the first of them an escape.
+pub fn glyph_bytes(text: &str) -> Vec<u8> {
+    let mut out = Vec::with_capacity(text.len());
+    for c in text.chars() {
+        match u8::try_from(u32::from(c)) {
+            Ok(b) => out.push(b),
+            Err(_) => out.extend_from_slice(c.encode_utf8(&mut [0; 4]).as_bytes()),
+        }
+    }
+    out
 }
 
 /// The six selectable glyph rows, exactly as laid out in the retail charset
@@ -277,6 +300,10 @@ pub struct NameEntry {
     /// arm measures a name with ([`name_width_px`]); `None` on a disc-free
     /// build, where only the nine-glyph bound applies.
     pub glyph_widths: Option<[u8; 256]>,
+    /// The disc's letter grid and control row
+    /// ([`legaia_ui_formats::name_entry_grid`]): the NA tables unless the
+    /// host installed another build's ([`Self::with_grid`]).
+    pub grid: legaia_ui_formats::name_entry_grid::NameEntryGrid,
 }
 
 impl NameEntry {
@@ -289,11 +316,12 @@ impl NameEntry {
     /// REF: FUN_801E6B34
     pub fn new(char_index: usize, initial: &str) -> Self {
         let name: String = initial.chars().take(NAME_MAX).collect();
+        let grid = legaia_ui_formats::name_entry_grid::NameEntryGrid::na();
         Self {
             char_index,
             default_name: name.clone(),
             name,
-            cursor: SELECT_OPEN_CELL,
+            cursor: grid.open_cell(),
             state: NameEntryState::Editing,
             confirm_yes: false,
             arming: false,
@@ -301,7 +329,26 @@ impl NameEntry {
             confirm_shape: false,
             saved_frame_step_floor: None,
             glyph_widths: None,
+            grid,
         }
+    }
+
+    /// Seat another build's grid (a PAL disc's nineteen columns of its own
+    /// letters), with the cursor on that grid's opening cell.
+    pub fn with_grid(mut self, grid: legaia_ui_formats::name_entry_grid::NameEntryGrid) -> Self {
+        self.cursor = grid.open_cell();
+        self.grid = grid;
+        self
+    }
+
+    /// Install an advance table the host read itself: a PAL build measures
+    /// a name by its menu face's table, which is not the one at the NA
+    /// address of its USA-coordinate view.
+    pub fn with_widths(mut self, widths: Option<[u8; 256]>) -> Self {
+        if widths.is_some() {
+            self.glyph_widths = widths;
+        }
+        self
     }
 
     /// Install the advance table read from `scus` (`SCUS_942.54`), so the
@@ -322,24 +369,24 @@ impl NameEntry {
             Some(widths) => {
                 let mut trial = self.name.clone();
                 trial.push(g);
-                name_width_px(widths, &trial) < NAME_WIDTH_CAP
+                name_width_px(widths, &trial) < self.grid.width_cap
             }
             None => true,
         }
     }
 
     /// Grid row / column of a navigation cell.
-    fn row_col(cell: usize) -> (usize, usize) {
-        (cell / GRID_COLS, cell % GRID_COLS)
+    fn row_col(&self, cell: usize) -> (usize, usize) {
+        (cell / self.grid.cols, cell % self.grid.cols)
     }
 
     /// `true` when a navigation cell can host the cursor: a glyph cell that is
     /// not a `|` separator, or any control-row cell (the `+2`-shifted retail
     /// read maps every control-row column onto one of the three buttons).
     pub fn is_selectable(&self, cell: usize) -> bool {
-        let (row, col) = Self::row_col(cell);
+        let (row, col) = self.row_col(cell);
         if row < CHAR_ROWS {
-            GRID[row].as_bytes().get(col).copied() != Some(b'|')
+            self.grid.rows[row].get(col).copied() != Some(b'|')
         } else {
             true
         }
@@ -347,11 +394,11 @@ impl NameEntry {
 
     /// The glyph under a char-row cell (`None` for separators / control rows).
     pub fn glyph_at(&self, cell: usize) -> Option<char> {
-        let (row, col) = Self::row_col(cell);
+        let (row, col) = self.row_col(cell);
         if row >= CHAR_ROWS {
             return None;
         }
-        let b = *GRID[row].as_bytes().get(col)?;
+        let b = *self.grid.rows[row].get(col)?;
         if b == b'|' { None } else { Some(b as char) }
     }
 
@@ -360,13 +407,14 @@ impl NameEntry {
     /// `0x66` (backspace), 8..=13 are `0x64` (default), 14.. are `0x65`
     /// (end) - i.e. raw columns 0..=5 / 6..=11 / 12..=16.
     pub fn control_at(&self, cell: usize) -> Option<Control> {
-        let (row, col) = Self::row_col(cell);
+        use legaia_ui_formats::name_entry_grid::{CTRL_BACKSPACE, CTRL_DEFAULT};
+        let (row, col) = self.row_col(cell);
         if row < CHAR_ROWS {
             return None;
         }
-        Some(match col {
-            0..=5 => Control::Backspace,
-            6..=11 => Control::Default,
+        Some(match self.grid.control_byte(col) {
+            CTRL_BACKSPACE => Control::Backspace,
+            CTRL_DEFAULT => Control::Default,
             _ => Control::End,
         })
     }
@@ -378,11 +426,8 @@ impl NameEntry {
     /// Both hosts project the screen through this and [`caret_on`]; each used
     /// to carry its own copy of the mapping.
     pub fn cursor_cells(&self) -> (Option<(usize, usize)>, Option<usize>) {
-        if self.cursor < CHAR_CELLS {
-            return (
-                Some((self.cursor / GRID_COLS, self.cursor % GRID_COLS)),
-                None,
-            );
+        if self.cursor < self.grid.char_cells() {
+            return (Some(self.row_col(self.cursor)), None);
         }
         let idx = self.control_at(self.cursor).map(|c| match c {
             Control::Backspace => 0,
@@ -402,8 +447,8 @@ impl NameEntry {
     }
 
     /// The grid byte under a glyph-row cell (`0x801F29F0 + cell`).
-    fn grid_byte(cell: usize) -> u8 {
-        GRID[cell / GRID_COLS].as_bytes()[cell % GRID_COLS]
+    fn grid_byte(&self, cell: usize) -> u8 {
+        self.grid.rows[cell / self.grid.cols][cell % self.grid.cols]
     }
 
     /// Move the cursor one step of `delta` (`-17` up, `+17` down, `+1` right,
@@ -415,13 +460,14 @@ impl NameEntry {
     /// cell of the button it reached. A vertical step into the control row
     /// keeps its column: the button is whichever one owns that column.
     fn move_cursor(&mut self, delta: isize) {
-        let (n, cols) = (NAV_CELLS as isize, GRID_COLS as isize);
+        let (n, cols) = (self.grid.nav_cells() as isize, self.grid.cols as isize);
+        let (char_cells, nav_cells) = (self.grid.char_cells(), self.grid.nav_cells());
         let old = self.cursor;
         let old_button = self.control_at(old);
         let mut c = old as isize;
         // Retail's loop has no bound; no reachable cell spins it, and the
         // bound here only keeps a hand-set cursor from hanging the port.
-        for _ in 0..2 * NAV_CELLS {
+        for _ in 0..2 * nav_cells {
             if delta == 1 && c % cols == cols - 1 {
                 c -= cols - 1;
             } else if delta == -1 && c % cols == 0 {
@@ -436,20 +482,20 @@ impl NameEntry {
                 c -= n;
             }
             let cell = c as usize;
-            if cell >= CHAR_CELLS {
-                if old >= CHAR_CELLS && self.control_at(cell) == old_button {
+            if cell >= char_cells {
+                if old >= char_cells && self.control_at(cell) == old_button {
                     continue;
                 }
                 break;
             }
-            if Self::grid_byte(cell) != b'|' {
+            if self.grid_byte(cell) != b'|' {
                 break;
             }
         }
         let mut cell = c as usize;
         if delta == -1 {
             let button = self.control_at(cell);
-            while cell > CHAR_CELLS && self.control_at(cell - 1) == button {
+            while cell > char_cells && self.control_at(cell - 1) == button {
                 cell -= 1;
             }
         }
@@ -461,11 +507,11 @@ impl NameEntry {
     fn step_editing(&mut self, input: NameEntryInput) -> Option<NameEntryCue> {
         self.line = NameEntryLine::Editing;
         // A cursor on a separator backs up a row (`0x801F0494..0x801F04D4`).
-        while self.cursor < CHAR_CELLS
-            && self.cursor >= GRID_COLS
-            && Self::grid_byte(self.cursor) == b'|'
+        while self.cursor < self.grid.char_cells()
+            && self.cursor >= self.grid.cols
+            && self.grid_byte(self.cursor) == b'|'
         {
-            self.cursor -= GRID_COLS;
+            self.cursor -= self.grid.cols;
         }
         if input.cancel {
             // The cancel button takes the last glyph (`0x801F0570..0x801F0580`).
@@ -475,15 +521,15 @@ impl NameEntry {
         if input.start {
             // Start alone jumps to Select, and on Select is a confirm
             // (`0x801F0588..0x801F05C4`).
-            if self.cursor < SELECT_FIRST_CELL {
-                self.cursor = SELECT_OPEN_CELL;
+            if self.cursor < self.grid.start_confirm_cell() {
+                self.cursor = self.grid.open_cell();
                 return Some(NameEntryCue::Accept);
             }
             confirm = true;
         }
         if confirm {
-            if self.cursor < CHAR_CELLS {
-                let g = Self::grid_byte(self.cursor) as char;
+            if self.cursor < self.grid.char_cells() {
+                let g = self.grid_byte(self.cursor) as char;
                 if self.accepts(g) {
                     self.name.push(g);
                     return Some(NameEntryCue::Accept);
@@ -513,9 +559,9 @@ impl NameEntry {
         // Up, down, right, left, in the order the arm tests the repeat word
         // (`0x801F0778..0x801F07A8`).
         let delta = if input.up {
-            -(GRID_COLS as isize)
+            -(self.grid.cols as isize)
         } else if input.down {
-            GRID_COLS as isize
+            self.grid.cols as isize
         } else if input.right {
             1
         } else if input.left {
@@ -931,5 +977,61 @@ mod tests {
         assert!(e.glyph_widths.is_none());
         type_glyph(&mut e, 'W', 12);
         assert_eq!(e.name.chars().count(), NAME_MAX);
+    }
+
+    /// A PAL grid: nineteen columns, its own letters. The machine opens on
+    /// that grid's end button, walks its separators, types an accented cell
+    /// as one glyph and measures it by the installed table.
+    #[test]
+    fn a_pal_grid_types_its_own_letters() {
+        use legaia_ui_formats::name_entry_grid::NameEntryGrid;
+        let mut grid = NameEntryGrid::na();
+        grid.cols = 19;
+        grid.rows = std::array::from_fn(|r| {
+            let mut row = vec![b'A' + r as u8; 19];
+            (row[6], row[13]) = (b'|', b'|');
+            row
+        });
+        grid.rows[2][2] = 0xA5;
+        (grid.backspace_cols, grid.default_cols) = (7, 7);
+        grid.width_cap = 0x2D;
+        let press = |e: &mut NameEntry, f: fn(&mut NameEntryInput)| {
+            let mut i = NameEntryInput::default();
+            f(&mut i);
+            e.step(i)
+        };
+        let mut e = NameEntry::new(0, "Vahn")
+            .with_grid(grid)
+            .with_widths(Some([5; 256]));
+        assert_eq!(e.cursor, 0x82);
+        assert_eq!(e.cursor_cells(), (None, Some(2)));
+        // Up from the end button lands on the last glyph row, same column.
+        press(&mut e, |i| i.up = true);
+        assert_eq!(e.cursor_cells(), (Some((5, 16)), None));
+        // Left across the separator at column 13.
+        for _ in 0..3 {
+            press(&mut e, |i| i.left = true);
+        }
+        assert_eq!(e.cursor_cells(), (Some((5, 12)), None));
+        e.cursor = 2 * 19 + 2;
+        assert_eq!(e.glyph_at(e.cursor), Some('\u{a5}'));
+        press(&mut e, |i| i.confirm = true);
+        assert_eq!(e.name, "Vahn\u{a5}");
+        assert_eq!(glyph_bytes(&e.name), b"Vahn\xa5");
+        assert_eq!(name_width_px(&[5; 256], &e.name), 30);
+        // Six pixels a glyph under a 45 px cap: seven glyphs fit, not eight.
+        for _ in 0..4 {
+            press(&mut e, |i| i.confirm = true);
+        }
+        assert_eq!(e.name.chars().count(), 7);
+        // Start jumps to the end button; the control row splits 7 / 7 / 5.
+        press(&mut e, |i| i.start = true);
+        assert_eq!(e.cursor, 0x82);
+        e.cursor = 114 + 6;
+        assert_eq!(e.control_at(e.cursor), Some(Control::Backspace));
+        e.cursor = 114 + 7;
+        assert_eq!(e.control_at(e.cursor), Some(Control::Default));
+        e.cursor = 114 + 14;
+        assert_eq!(e.control_at(e.cursor), Some(Control::End));
     }
 }

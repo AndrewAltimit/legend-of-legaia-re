@@ -70,8 +70,14 @@ impl World {
         let initial = self.party_name(slot).to_string();
         // The disc's advance table rides in so the append arm applies
         // retail's 57 px width cap as well as its nine-glyph bound.
+        // A PAL disc seats its own letter grid and measures by its menu
+        // face's table (`DiscTables::name_entry_grid`, `menu_glyph_widths`).
         let mut entry = legaia_engine_menus::name_entry::NameEntry::new(slot, &initial)
-            .with_scus_widths(self.tables.scus.as_deref());
+            .with_scus_widths(self.tables.scus.as_deref())
+            .with_widths(self.tables.menu_glyph_widths);
+        if let Some(grid) = self.tables.name_entry_grid.clone() {
+            entry = entry.with_grid(grid);
+        }
         entry.saved_frame_step_floor = Some(self.clock.frame_step_floor);
         self.set_frame_step_floor(1);
         self.party.name_entry = Some(entry);
@@ -204,7 +210,8 @@ impl World {
                     k => k - 0xC0,
                 };
                 if let Some(name) = subs.as_ref().and_then(|m| m.get(&(key, raw[i + 1]))) {
-                    out.push_str(&String::from_utf8_lossy(name));
+                    // Glyph bytes, each kept as the `char` of its value.
+                    out.extend(name.iter().map(|&b| b as char));
                 }
                 i += 2;
                 continue;

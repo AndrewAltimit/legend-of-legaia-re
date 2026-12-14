@@ -1024,8 +1024,13 @@ pub fn ap_gauge_sprites(
             color: [1.0, 1.0, 1.0, 1.0],
         });
     };
-    push(rects.gauge_cap, gauge_x, gauge_y);
-    push(rects.gauge_trough, gauge_x + 0x18, gauge_y);
+    // The trough ends at the value box and the cap sits against its left
+    // end: records `0x31` / `0x32` seat them at `+0` / `+0x18` on the NA
+    // disc and `+0x19` / `+0x31` on a PAL one, whose trough is 31 texels.
+    let trough_dx = 0x50 - rects.gauge_trough.2 as i32;
+    let cap_dx = trough_dx - rects.gauge_cap.2 as i32;
+    push(rects.gauge_cap, gauge_x + cap_dx, gauge_y);
+    push(rects.gauge_trough, gauge_x + trough_dx, gauge_y);
     push(rects.gauge_box, gauge_x + 0x50, gauge_y);
     push(rects.gauge_tip, gauge_x + 0x60, gauge_y);
 
@@ -1052,12 +1057,14 @@ pub fn ap_gauge_sprites(
     // fill quads into the frame's OT bucket so they render on top of
     // the trough; appending here (list order = draw order) stacks the
     // same way.
-    let fill_w = u32::from(ap) / 2;
+    // `value / 2` across the NA trough's 50-pixel channel; a shorter
+    // trough keeps the same three-pixel insets.
+    let fill_w = u32::from(ap) * rects.gauge_trough.2.saturating_sub(6) / 100;
     if fill_w > 0 {
         let (fx, fy, fw, fh) = rects.gauge_fill;
         out.push(SpriteDraw {
             dst: (
-                stage_origin.0 + (gauge_x + 0x1b) * scale,
+                stage_origin.0 + (gauge_x + trough_dx + 3) * scale,
                 stage_origin.1 + (gauge_y + 5) * scale,
                 fill_w * stage_scale,
                 fh * stage_scale,

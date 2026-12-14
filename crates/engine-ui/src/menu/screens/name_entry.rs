@@ -60,8 +60,11 @@ pub const NAME_ENTRY_OPTION_PITCH: i32 = 12;
 /// `name_entry::NameEntry` projected to primitives, so this crate stays
 /// decoupled from engine-core). Built per frame by the shell.
 pub struct NameEntryView<'a> {
-    /// The six selectable glyph rows (`|` marks a non-selectable separator).
-    pub grid_rows: &'a [&'a str],
+    /// The disc's letter grid, control labels and their geometry
+    /// ([`legaia_ui_formats::name_entry_grid`]): six glyph rows (`|` marks a
+    /// non-selectable separator), the column pitch, the three control
+    /// labels' offsets and the name's width cap.
+    pub grid: &'a legaia_ui_formats::name_entry_grid::NameEntryGrid,
     /// Working name buffer.
     pub name: &'a str,
     /// The template default name (the middle control's quoted label).
@@ -120,14 +123,14 @@ pub fn name_entry_hand_call(view: &NameEntryView<'_>) -> Option<(i32, i32)> {
         None
     } else if let Some((r, c)) = view.grid_cursor {
         Some((
-            NAME_ENTRY_BASE.0 + c as i32 * NAME_ENTRY_COL_PITCH - 0x10,
+            NAME_ENTRY_BASE.0 + c as i32 * view.grid.col_pitch - 0x10,
             NAME_ENTRY_BASE.1 + 4 + r as i32 * NAME_ENTRY_ROW_PITCH - 2,
         ))
     } else {
         view.control_cursor.map(|i| {
             (
-                NAME_ENTRY_BASE.0 + [0, 112, 208][i.min(2)] - 0x10,
-                NAME_ENTRY_CONTROL_Y - 2,
+                NAME_ENTRY_BASE.0 + view.grid.label_xs[i.min(2)] - 0x10,
+                NAME_ENTRY_BASE.1 + view.grid.label_y - 2,
             )
         })
     }
@@ -200,25 +203,30 @@ pub fn name_entry_draws_for(font: &legaia_font::Font, view: &NameEntryView<'_>) 
     ));
     // The caret needs room for a tenth byte too (`slti v0,v0,0x9` on the
     // name's length, `0x801E6E74`).
-    if !view.confirming && view.caret_on && view.name.len() < 9 {
+    if !view.confirming && view.caret_on && view.name.chars().count() < 9 {
         // The measurer `FUN_80035F04` over the name: each byte's table
-        // width plus one, blanks included.
-        let name_w: i32 = view.name.bytes().map(|b| font.advance_of(b) as i32).sum();
+        // width plus one, blanks included. A name holds each glyph as the
+        // `char` of its byte value.
+        let name_w: i32 = view
+            .name
+            .chars()
+            .map(|c| font.advance_of(u8::try_from(u32::from(c)).unwrap_or(b'?')) as i32)
+            .sum();
         // Retail draws the `_` caret, ink 5 teal, at the name-field box's
         // left edge (`base + 0xAC`, 4 px left of the name pen) plus the
         // name's width plus 6 (`0x801E6EF8..0x801E6EFC`) - 2 px after the
         // name. It is drawn only while the glyph under a grid cursor
         // (its width + 1, `0x801E6EC4..0x801E6ECC`) or, off the grid, 12 px
         // (`li s0,0xc`) still fits the 57 px field (`slti v0,v0,0x39`).
-        let room = match view.grid_cursor.and_then(|(r, c)| {
-            view.grid_rows
-                .get(r)
-                .and_then(|row| row.as_bytes().get(c).copied())
-        }) {
+        let room = match view
+            .grid_cursor
+            .and_then(|(r, c)| view.grid.rows.get(r).and_then(|row| row.get(c).copied()))
+        {
             Some(ch) => font.advance_of(ch) as i32,
             None => 0xC,
         };
-        if name_w + room < 0x39 {
+        // The field's bound is the build's own (`slti v0,v0,0x39` NA).
+        if name_w + room < view.grid.width_cap as i32 {
             out.extend(text_draws_for(
                 &font.layout_ascii("_"),
                 (
@@ -232,30 +240,36 @@ pub fn name_entry_draws_for(font: &legaia_font::Font, view: &NameEntryView<'_>) 
 
     // Character grid: ink-7 white, skipping `|` separators and blank cells
     // (retail draws nothing for the selectable space cells).
-    for (r, row) in view.grid_rows.iter().enumerate() {
-        for (c, ch) in row.bytes().enumerate() {
+    for (r, row) in view.grid.rows.iter().enumerate() {
+        for (c, &ch) in row.iter().enumerate() {
             if ch == b'|' || ch == b' ' {
                 continue;
             }
-            let x = NAME_ENTRY_GRID_ORIGIN.0 + c as i32 * NAME_ENTRY_COL_PITCH;
+            let x = NAME_ENTRY_GRID_ORIGIN.0 + c as i32 * view.grid.col_pitch;
             let y = NAME_ENTRY_GRID_ORIGIN.1 + r as i32 * NAME_ENTRY_ROW_PITCH;
-            out.extend(text_draws_for(
-                &font.layout_ascii(&(ch as char).to_string()),
-                (x, y),
-                white,
-            ));
+            out.extend(text_draws_for(&font.layout(&[ch]), (x, y), white));
         }
     }
 
     // Control bar: gold labels "BS" / `` `<default>' `` / "Select" (the
     // middle label is the quoted template name - the retail button restores
     // it).
+    // The two outer labels are the disc's bytes (`BS` / `Select` on the NA
+    // disc, the language's words on a PAL one), at the offsets its position
+    // table gives them.
     let quoted = format!("`{}'", view.default_name);
-    let labels: [&str; 3] = ["BS", &quoted, "Select"];
-    for (i, label) in labels.iter().enumerate() {
+    let layouts = [
+        font.layout(&view.grid.labels[0]),
+        font.layout_ascii(&quoted),
+        font.layout(&view.grid.labels[1]),
+    ];
+    for (i, layout) in layouts.iter().enumerate() {
         out.extend(text_draws_for(
-            &font.layout_ascii(label),
-            (NAME_ENTRY_CONTROL_XS[i], NAME_ENTRY_CONTROL_Y),
+            layout,
+            (
+                NAME_ENTRY_GRID_ORIGIN.0 + view.grid.label_xs[i],
+                NAME_ENTRY_BASE.1 + view.grid.label_y,
+            ),
             gold,
         ));
     }

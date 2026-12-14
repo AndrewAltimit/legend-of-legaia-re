@@ -94,10 +94,10 @@ pub fn name_entry_view<'a>(
     frame: u64,
     prompts: Option<&'a legaia_ui_formats::name_entry_prompts::NameEntryPrompts>,
 ) -> NameEntryView<'a> {
-    use legaia_engine_menus::name_entry::{GRID, caret_on};
+    use legaia_engine_menus::name_entry::caret_on;
     let (grid_cursor, control_cursor) = entry.cursor_cells();
     NameEntryView {
-        grid_rows: &GRID,
+        grid: &entry.grid,
         name: &entry.name,
         default_name: &entry.default_name,
         grid_cursor,

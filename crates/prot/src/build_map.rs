@@ -382,6 +382,32 @@ impl BuildMap {
         Some(out)
     }
 
+    /// The map whose USA-coordinate view `view` is
+    /// ([`Self::usa_view_of_exe`]), recognised by its length: the USA-shaped
+    /// half plus that build's own image. `None` for the NA executable and
+    /// for anything else.
+    pub fn of_view(view: &[u8]) -> Option<&'static BuildMap> {
+        use crate::DiscVersion as V;
+        [V::France, V::Germany, V::Italy, V::Spain]
+            .into_iter()
+            .filter_map(Self::for_version)
+            .find(|m| view.len() == EXE_HEADER + (m.exe.usa_len + m.exe.other_len) as usize)
+    }
+
+    /// The advance table a PAL build's unpadded text measures by, out of
+    /// its view: the 256 bytes where the map sends the NA table
+    /// (`0x80073F1C`), in the view's own copy of the image. The table at
+    /// the NA address of the view is the padded lines' one, `0xE0` bytes on
+    /// in the build - the one that carries the NA table's bytes. `None`
+    /// for a view this is not.
+    pub fn menu_face_widths(view: &[u8]) -> Option<[u8; 256]> {
+        /// `legaia_font::WIDTH_TABLE_VA`.
+        const NA_WIDTH_TABLE_VA: u32 = 0x8007_3F1C;
+        let map = Self::of_view(view)?;
+        let at = (map.own_copy_va(NA_WIDTH_TABLE_VA)? - EXE_LOAD_VA) as usize + EXE_HEADER;
+        view.get(at..at + 256)?.try_into().ok()
+    }
+
     /// Where the build's own byte for USA address `usa_va` sits in
     /// [`Self::usa_view_of_exe`]'s trailing copy, as a virtual address of
     /// the view. A reader that needs bytes *around* a mapped table - a second

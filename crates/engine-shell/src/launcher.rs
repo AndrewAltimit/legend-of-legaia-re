@@ -3518,7 +3518,15 @@ pub fn disc_font(bin: &Path) -> Option<legaia_font::Font> {
         .ok()?;
     let skip = (start - first * sector) as usize;
     let tim = buf.get(skip..skip + legaia_font::FONT_TIM_LEN)?;
-    legaia_font::Font::from_disc_tim_and_scus(tim, &scus).ok()
+    let font = legaia_font::Font::from_disc_tim_and_scus(tim, &scus).ok()?;
+    // The launcher letters itself in the menu face: on a PAL disc that is
+    // the build's first advance table, not the one at the NA address.
+    Some(
+        match legaia_prot::build_map::BuildMap::menu_face_widths(&scus) {
+            Some(widths) => font.with_widths(widths),
+            None => font,
+        },
+    )
 }
 
 #[cfg(test)]

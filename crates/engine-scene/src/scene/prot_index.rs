@@ -227,6 +227,22 @@ impl ProtIndex {
         Ok(arc)
     }
 
+    /// An entry's bytes as the disc holds them, never re-laid: what a reader
+    /// that finds a table by its content wants on a mapped PAL build, where
+    /// [`Self::entry_bytes`] hands back the USA-coordinate view.
+    pub fn entry_bytes_own(&self, idx: u32) -> Result<Vec<u8>> {
+        let entry = self
+            .entries
+            .get(idx as usize)
+            .ok_or_else(|| anyhow::anyhow!("PROT index {} out of range", idx))?
+            .clone();
+        let mut bytes = Vec::new();
+        crate::lock_poison_tolerant(&self.archive)
+            .read_entry(&entry, &mut bytes)
+            .with_context(|| format!("read PROT entry {}", idx))?;
+        Ok(bytes)
+    }
+
     /// An entry's bytes as an owned `Vec`.
     ///
     /// Historically the "extended footprint" view, as distinct from an

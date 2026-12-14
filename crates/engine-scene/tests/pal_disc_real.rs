@@ -155,6 +155,11 @@ fn the_dialog_font_has_accent_widths() {
     assert_eq!(own - map.pointer_shift(), narrow_va);
     let o = (own - EXE_LOAD_VA) as usize + EXE_HEADER;
     assert_eq!(&view[o + 0xE0 + 0x20..o + 0xE0 + 0x80], &widths[0x20..0x80]);
+    // A host with only the view finds the same table.
+    assert_eq!(
+        BuildMap::menu_face_widths(&view).expect("a view")[..],
+        view[o..o + 256]
+    );
     let narrower = (b'A'..=b'Z')
         .filter(|&c| view[o + c as usize] < widths[c as usize])
         .count();
@@ -387,4 +392,53 @@ fn the_starting_bag_has_its_counts() {
     for &(id, count) in bag.items() {
         assert!(count > 0, "item {id:#x} has no count");
     }
+}
+
+/// The name-entry grid reads off the field overlay as the disc holds it:
+/// six rows with the language's accented letters, a control row, the two
+/// translated labels and the code's column pitch and width cap.
+#[test]
+fn the_name_entry_grid_is_the_discs_own() {
+    use legaia_ui_formats::name_entry_grid::NameEntryGrid;
+    let Some((vfs, _)) = pal() else { return };
+    let raw = entries(&vfs);
+    let grid = NameEntryGrid::from_field_overlay(&raw[897]).expect("the grid's control row");
+    let na = NameEntryGrid::na();
+    assert!(grid.cols >= na.cols, "{} columns", grid.cols);
+    assert!(grid.rows.iter().all(|r| r.len() == grid.cols));
+    let separators = grid.rows[0].iter().filter(|&&b| b == b'|').count();
+    assert!(
+        separators == 0 || separators == 2,
+        "{separators} separators"
+    );
+    assert!(
+        grid.rows.iter().flatten().any(|&b| b >= 0x80),
+        "no accented letter on the grid"
+    );
+    assert_eq!(grid.rows[0][0], b'A');
+    assert_eq!(grid.rows[5][grid.cols - 1], b'~');
+    assert!(grid.labels.iter().all(|l| !l.is_empty()));
+    assert_ne!(grid.labels, na.labels);
+    assert_eq!(grid.label_xs[0], 0);
+    assert_eq!(grid.label_y, na.label_y);
+    // The grid fits the window the NA one fills.
+    assert!(grid.col_pitch * grid.cols as i32 <= na.col_pitch * na.cols as i32);
+    assert!(grid.width_cap <= na.width_cap);
+}
+
+/// The AP gauge's trough record reads through the view as the build's own:
+/// shorter than the NA one and seated so it still ends at the value box.
+#[test]
+fn the_ap_gauge_trough_is_the_discs_own() {
+    let Some((vfs, _)) = pal() else { return };
+    let view = vfs.read(USA_EXECUTABLE).expect("the USA view");
+    let table = legaia_ui_formats::ui_widgets::WidgetTable::from_scus(&view).expect("the table");
+    let trough = &table.records()[0x32];
+    let cap = &table.records()[0x31];
+    assert!(trough.rect.2 < 56, "trough {} wide", trough.rect.2);
+    assert_eq!(i32::from(trough.bias.0) + i32::from(trough.rect.2), 0x50);
+    assert_eq!(
+        i32::from(cap.bias.0) + i32::from(cap.rect.2),
+        i32::from(trough.bias.0)
+    );
 }

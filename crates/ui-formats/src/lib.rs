@@ -13,6 +13,7 @@ pub mod battle_ui_strings;
 pub mod init_pak;
 pub mod interior_page;
 pub mod menu_glyph_atlas;
+pub mod name_entry_grid;
 pub mod name_entry_prompts;
 pub mod save_icon;
 pub mod screen_elements;

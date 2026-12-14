@@ -377,6 +377,7 @@ pub fn build_atlas(
         has_cross_out: false,
         has_rot_stamp: false,
         has_curse_plate: false,
+        gauge_trough_w: ATLAS_RECT_GAUGE_TROUGH.2,
     })
 }
 

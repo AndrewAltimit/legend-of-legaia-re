@@ -227,6 +227,10 @@ pub(super) fn build_save_menu_atlas(
                 menu_glyph_tim_bytes.as_deref(),
             ) {
                 Ok(mut a) => {
+                    // The AP gauge's trough is the disc's own width.
+                    if let Some(scus) = session.host.world.tables.scus.as_deref() {
+                        a.set_gauge_from_scus(scus);
+                    }
                     // The red cross-out X lives on the battle effect page, not
                     // the system-UI sheet; bake it into the same atlas so it
                     // draws in the chip list (the browser page bakes it too).

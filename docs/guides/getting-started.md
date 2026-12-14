@@ -106,14 +106,16 @@ A good USA dump prints:
 
 An unrecognized dump (a PAL disc, a re-track, a bad rip) prints an `[unknown]`
 line with the computed SHA-256 instead of failing - the extraction tools still
-run on it (the French, German and Italian discs extract in full; see
+run on it (the French, German, Italian and Spanish discs extract in full; see
 [PAL builds](../reference/pal-builds.md#what-works)), but the fingerprints,
 offsets, and the randomizer's patches all target the USA build. A file that is not a Mode 2/2352 image at all is
 rejected up front with `not a Mode2/2352 disc image: <path>`.
 
 The French, German, Italian and Spanish discs extract and view like the USA one, and
-the desktop engine starts on them as an experiment, in the disc's own
-language. What that covers and what it does not is on
+the desktop engine plays them as an experiment, in the disc's own
+language and at the USA disc's pace; the browser play page takes them from
+the release after this one. The English European and Japanese discs are
+named and refused, and the patcher and randomizer take the USA disc only. What that covers and what it does not is on
 [`pal-builds.md`](../reference/pal-builds.md).
 
 ## 3. Extract everything in one shot

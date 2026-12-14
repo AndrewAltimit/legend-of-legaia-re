@@ -145,6 +145,10 @@ impl LegaiaRuntime {
                     (Ok(panel_bytes), Ok(pill_bytes)) => {
                         match build_atlas(&panel_bytes, &pill_bytes, glyph_tim.as_deref()) {
                             Ok(mut a) => {
+                                // The AP gauge's trough is the disc's own width.
+                                if let Some(scus) = self.scus.as_deref() {
+                                    a.set_gauge_from_scus(scus);
+                                }
                                 // The red cross-out X off the battle effect
                                 // page, baked into the same atlas the chips
                                 // draw from (the native window bakes it too).

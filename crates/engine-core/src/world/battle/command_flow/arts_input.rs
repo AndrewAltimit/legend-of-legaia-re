@@ -358,7 +358,9 @@ impl World {
         while let Some(c) = b.next() {
             if c == 0xC1 {
                 let who = b.next().unwrap_or(0);
-                name.extend_from_slice(self.party_name(usize::from(who)).as_bytes());
+                name.extend_from_slice(&legaia_engine_menus::name_entry::glyph_bytes(
+                    self.party_name(usize::from(who)),
+                ));
             } else {
                 name.push(c);
             }
