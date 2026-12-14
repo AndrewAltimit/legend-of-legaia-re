@@ -579,24 +579,22 @@ fn battle_end_cam_inputs(
             });
             inputs.phase = script::BattleCamPhase::ActionEnd;
         }
-        VictoryPhase::Results { hold } => {
+        VictoryPhase::Results { .. } => {
             inputs.action.style = 0;
             inputs.phase = script::BattleCamPhase::Action;
-            // The results frame stages the win pose into `+0x1DA`
-            // (`0x8004EF14`) on the pass it opens, and frames at its tail
-            // (`jal 0x801d5854` at `0x8004FC90`) before the anim tick has
-            // latched that byte into `+0x1DB`, the one the script indexes
-            // (`0x801D61E8`). So the opening pass frames the arm's bare base
-            // and the pose's own shot starts a pass later:
-            // `battle_jou_gala_finisher_results_retail`, `3` vsyncs into the
-            // hold on a step of `3`, holds the table's endpoints on
-            // `(0, -5 * y, 0x500)` with the accumulator at `96`. The hold
-            // reads `1` on the tick that stands for the results pass (the
-            // pass adds its own step), so that pass spans holds up to the
-            // step.
-            if u32::from(hold) <= u32::from(world.battle_frame_step().max(1)) {
-                inputs.action.anim_id = 0;
-            }
+            // The script indexes the byte the anim commit latched,
+            // `actor[+0x1DB]` (`lbu v0,0x1db(s2)` at `0x801D5DAC`, and the
+            // other characters' arms at `0x801D5FC0` / `0x801D61E8`), not
+            // the pose the results frame staged into `+0x1DA`
+            // (`0x8004EF14`). The commit `FUN_8004AD80` copies it
+            // (`0x8004AEB0..0x8004AEB8`) once the pose clip's stream is
+            // decoded, so until then every pass frames the arm's bare base:
+            // one pass on a lone member, six on `garmel_levelup_vahn`,
+            // whose commit lands eleven vsyncs into the hold.
+            // `battle_jou_gala_finisher_results_retail`, `3` vsyncs in on a
+            // step of `3`, holds the table's endpoints on
+            // `(0, -5 * y, 0x500)` with the accumulator at `96`.
+            inputs.action.anim_id = world.actors.get(seat).map_or(0, |a| a.battle.latched_anim);
         }
         VictoryPhase::Exit { .. } => {
             inputs.action.style = 0;
