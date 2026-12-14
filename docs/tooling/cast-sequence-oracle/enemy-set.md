@@ -128,11 +128,14 @@ A state saved inside a voice line's read holds the clip player's stop watch poll
 (`FUN_8003D764`), which no field the seeds carry stands in for, and the replay's line ends
 wherever its own lead-in cued it (`battle_jou_party_vahn_chain_late`'s retail frames run nine
 vsyncs for `66` vsyncs past the gate). The driver reads the span off the recording
-(`recording_xa_left`: a first frame past its step, then frames of six vsyncs or more, to the
-first that is not) and the engine stands the line there at the gate (`LEGAIA_SEAT_XA_LEFT`,
+(`recording_xa_left`: a first frame past its step whose ring entry reads the clamp `0x2BC`, then
+frames of six vsyncs or more, to the first that is not) and the engine stands the line there at the gate (`LEGAIA_SEAT_XA_LEFT`,
 `World::seat_battle_xa_left`). Of the arts and strike sets it seats Vahn's Chain late and Gala's
 Flying Knee late; a recording whose line is cued after the state (Tornado Flame's second frame is
-its cue pass) is left alone. Both are harness seats.
+its cue pass) is left alone. The ring entry is what tells the two apart where the state's own
+frame runs a vsync long: Fire Blow's and Explosive Fist's open states stand a frame ahead of the
+shout's cue, their first frames cost `570` and `578`, and seated mid-line they priced the pass
+before the commit under polls that had not started. Both are harness seats.
 
 ## The backdrop angle at the cast begin
 

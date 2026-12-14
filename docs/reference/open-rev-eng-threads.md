@@ -269,6 +269,14 @@ The steal's ring cues are closed on Mednafen's timing. A cue keys on the first b
 
 Ranked again over the strike set (`65` films) the mean sustained error is `0.24` px, every film but `retona_king_frog_strike` (`2.9`) and `jou_nova_v3_strike` (`2.4`) under `1.5`; over the arts set (`22` films) it is `0.74`, Dragon Fangs' super open (`7.3`) and Heaven's Drop at `h6` (`4.9`) the two over `1`, both parting late in a string the step paces. Grade `capture`.
 
+Ranked over every film of the four sets (`cast-sequence.py --camera-only`, no frame read), the plain sustained error reads `0.29` px over the strikes (`170` films), `1.7` over the arts (`71`), `2.6` over the enemy casts (`163`) and `18` over the Seru (`29`), and the same films on retail's steps and words read `0.000`, `0.011`, `0.001` and under `1`. Grade `capture`.
+
+The top of each plain list is one of three things. A fast orbit amplifies one pass: `s8B`'s arm 16 turns some `1250` units a pass, the port leaves step `3` a pass before retail at its `216`th vsync and the rest of the cast stands `1254` units round (`330` px). A `rand()` word deals another cast: `retockin`'s Evil Shadow kills its victim on the port's stream (arm 11) where retail's survives (arm 12), and `s8D`'s arm 12 parts on equal steps, a film whose strict run holds `0.25` px.
+
+And a price stands across a rung from retail's entry: of ten census-priced first partings (Biron Rage `539` against the line's `509`, Power Slash, Fire Tackle, Neo Static Raising, Swordie's, Neo Grude's and Mush Mush's strikes, Theeder's Thunderbolt), the grounded table's price stands on retail's side of the rung on eight, King Frog's strike (`721` for `719`) and Zenoir's Fire Claw the two it misses. Grade `capture`.
+
+A heal's clip is its own case. Retail's frames under the funnel's clip run `8` and `9` vsyncs on a full party (`5` and `6` on the lightest), the port's polled price `6` and `7`: the clamp ends within four vsyncs of retail's on both, with the port's cast `11` to `43` vsyncs further on, so its `0x40` runs step `4` where retail's has fallen to `3`. One ratio does not carry it: at `3.4` (`LEGAIA_BATTLE_MODULE_LINE_RATIO=3400`) Orb's heal on the ropeway gains `.021` and Spoon's in `bubu2` loses `.012`. Grade `capture`.
+
 Filmed on retail's own steps and `rand()` words (the strict films), the step is out of the camera and what is left is law. The strike set (`108` films) holds a mean sustained `0.000` px and the arts set (`53`) `0.007`. The enemy casts (`163`) read `0.011` and the Seru (`29`) `0.027`; before the fixes below they read `0.019` and `0.129`. Grade `capture`.
 
 Each fix was a framing order inside a cast module, read from its disassembly:
