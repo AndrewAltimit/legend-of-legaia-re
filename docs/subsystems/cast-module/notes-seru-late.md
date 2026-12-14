@@ -230,9 +230,9 @@ the rays is the port's on the same cursor (radii, spin, phase), so the `rand()` 
 retail's. The port read the pose its own pass had just advanced to, a pass ahead and one to
 two units off, which moved every ray corner a pixel on about four corners in ten. Seated on
 the snapshot taken at the head of the pass (`World::stager_creature_body`,
-`BattleState::readout_pairs`), arm 7 of the `0x86` film reads `.994` against `.933` on
-retail's steps and words, and PROT 0906's arms 9 to 12 gain with it (`s84` `.9901` against
-`.9888`). Grade `disassembly` + `capture`.
+`BattleState::readout_pairs`), arm 7 of the `0x86` film reads `.994` on retail's steps and
+words (`.933` a pass ahead), and PROT 0906's arms 9 to 12 stand on the same point (`s84`
+`.9901`). Grade `disassembly` + `capture`.
 
 The run over the victim slows as it goes. Arm 9's pass and every pass of arm 10 take
 `(step * scalar) / 4` off the root speed of the creature record's third part entry, clip `2`
