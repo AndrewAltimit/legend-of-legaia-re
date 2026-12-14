@@ -90,8 +90,10 @@ fn attach_pal_dialog_face(
             let clut_len = u32::from_le_bytes(tim.get(8..12)?.try_into().ok()?) as usize;
             let rect = tim.get(8 + clut_len + 4..8 + clut_len + 12)?;
             let rect: Vec<u16> = rect
-                .chunks_exact(2)
-                .map(|w| u16::from_le_bytes([w[0], w[1]]))
+                .as_chunks::<2>()
+                .0
+                .iter()
+                .map(|w| u16::from_le_bytes(*w))
                 .collect();
             (rect == PAL_DIALOG_FACE_RECT).then(|| tim.to_vec())
         })?;
