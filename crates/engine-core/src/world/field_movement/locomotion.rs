@@ -337,11 +337,10 @@ impl World {
         let frame_walk = !self.toggles.smooth_walk && self.clock.game_tick_live;
         // The heading stores (`sh v0,0x26(s2)` per resolved mask,
         // `0x801D04C4..0x801D0548`) are the controller's, so the turn lands
-        // with the frame's step: a
-        // wall the last step reached turns the player on the next game
-        // frame, not on the vsyncs between. `kor3_field_route_walk`'s film
-        // under a held Left turns onto the stair rail's skid on the pass at
-        // vsync `34`, with the step.
+        // with the frame's step: a wall the last step reached turns the
+        // player on the next game frame, not on the vsyncs between.
+        // `kor3_field_route_walk`'s film under a held Left turns onto the
+        // stair rail's skid on the pass at vsync `34`, with the step.
         // REF: FUN_801D01B0 (`0x801D04C4..0x801D0548`; called once a frame, `0x801D16F4`)
         if !frame_walk || self.clock.game_tick_fired {
             self.actors[slot].move_state.render_26 = heading;
