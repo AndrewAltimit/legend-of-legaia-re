@@ -181,6 +181,8 @@ impl World {
         self.battle.voice_seek_latch = 0;
         self.battle.voice_seek_drive = cd::CdDrive::at(cd::SIDE_BAND_LBA);
         self.battle.voice_seek_drive_at = 0;
+        self.battle.selector_seek_after_read = false;
+        self.battle.selector_seek_cycles = 0;
     }
 
     /// A harness seat stands `0x0A`'s poll on what the recording's drive had
