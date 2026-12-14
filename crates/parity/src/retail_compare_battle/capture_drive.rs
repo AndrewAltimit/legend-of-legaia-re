@@ -2187,10 +2187,49 @@ impl RetailBattle {
         }
         let w = self.capture_band_backdrop_cue()?;
         Some(if matches!(w, 0x800 | 0xC00 | 0x1000) {
-            w
+            self.spirit_band_ceiling_backdrop_cue(w).unwrap_or(w)
         } else {
             w.saturating_sub(64 * self.display_phase_lag)
         })
+    }
+
+    /// A Spirit / Item band's weight that reached its ceiling inside the
+    /// display lag, on the displayed frame. The ceiling keeps no date, but
+    /// the band's yaw counter does: it starts the band on the seed's `0x800`
+    /// rung beside the latch and climbs `4 * step / 3` a pass with no store
+    /// of its own (`battle_garmel_vera_v2_heal_mid_cast` holds `2060` over
+    /// weight `576`: three step-`3` passes, nine vsyncs, on both). Walked
+    /// back down the frame history's steps to the rung, it counts the vsyncs
+    /// the latch has been up, and the frame on screen stood the display lag
+    /// short of that.
+    ///
+    /// `battle_taiku_topaz_hyper_heal_mid_cast` holds the outdoor ceiling
+    /// `0x800` under counter `2093`: a step-`4` pass and ten step-`3` ones,
+    /// thirty-four vsyncs, where the ceiling takes thirty-two. Seven vsyncs
+    /// of lag back the weight read `27 * 64 = 1728` (`image` `.7657` to
+    /// `.9980`; `.8281`, `.8418`, `.8806` and `.9301` on the four rungs
+    /// between). `None` where the walk does not land on the rung or the
+    /// displayed frame had reached the ceiling too.
+    fn spirit_band_ceiling_backdrop_cue(&self, ceiling: u16) -> Option<u16> {
+        if self.backdrop_latch == 0 || !(0x3D..=0x40).contains(&self.action_state) {
+            return None;
+        }
+        let mut left = self.walk_yaw_base.checked_sub(0x800).filter(|&d| d > 0)?;
+        let mut vsyncs = 0u16;
+        for &step in &self.ring_steps {
+            let inc =
+                legaia_engine_battle_vm::battle_cam_script::action_yaw_pass_increment(step.max(1));
+            left = left.checked_sub(inc)?;
+            vsyncs += u16::from(step.max(1));
+            if left == 0 {
+                break;
+            }
+        }
+        if left != 0 {
+            return None;
+        }
+        let shown = 64 * vsyncs.checked_sub(self.display_pass_lag)?;
+        (shown < ceiling).then_some(shown)
     }
 
     /// The backdrop weight the displayed frame drew after a cast's exit, where

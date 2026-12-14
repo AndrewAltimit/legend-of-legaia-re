@@ -346,6 +346,15 @@ the capture's state, and the drive stops before steering there (`battle_garmel_v
 That capture's `image` reads `.414` to `.805` on the RAM's word and `.986` on
 the displayed one.
 
+A weight on its ceiling in that band may have got there inside the display
+lag. The yaw counter dates it: it leaves the `0x800` rung beside the latch and
+climbs `4 * step / 3` a pass, so walked back down the frame history's steps it
+counts the vsyncs the latch has been up
+(`RetailBattle::spirit_band_ceiling_backdrop_cue`).
+`battle_taiku_topaz_hyper_heal_mid_cast` holds `0x800` under counter `2093`,
+thirty-four vsyncs where the ceiling takes thirty-two, and the frame on
+screen, seven vsyncs back, drew `1728` (`image` `.7657` to `.9980` exact).
+
 A cast's exit leaves the weight falling `64` a vsync, and a capture a few
 passes later holds `0` where the frame on screen still drew some. The ambient
 base dates the exit: the summon and capture bands' exits write `0x21` a
