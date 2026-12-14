@@ -377,10 +377,10 @@ pub const SIDE_BAND_READ_IRQ_CYCLES: u64 = 8160;
 /// `FUN_8003EAE4`: `CdlSetloc`, `CdlSetloc`, `CdlSeekL`), each `CdControl`
 /// waiting out its acknowledge interrupt in `CdSync`: cycles from the first
 /// command to the last acknowledge's return, `(behind a read, behind a
-/// seek)`. `--cd-trace` recordings of three fights (Gala's Side Kick, the
-/// Gaza item round, the ropeway kill) read `16888..16904` on the eight
-/// seeks sent behind a clip or a data read and `9532..9555` on the three
-/// sent behind another seek. The selector sends one on the first pass the
+/// seek)`. `--cd-trace` recordings of four fights (Gala's Side Kick, Vahn's
+/// Cyclone, the Gaza item round, the ropeway kill) read `16887..16904` on
+/// the eight seeks sent behind a clip or a data read and `9532..9555` on the
+/// four sent behind another seek. The selector sends one on the first pass the
 /// drive stands idle, so the pass behind an arts shout's polls pays it:
 /// Side Kick's costs `721` on the recording, `711` on the interpreter,
 /// which runs no drive.

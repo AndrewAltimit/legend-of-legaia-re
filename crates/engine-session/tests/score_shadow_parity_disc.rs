@@ -89,3 +89,60 @@ fn the_note_count_is_the_worlds_with_or_without_audio() {
         );
     }
 }
+
+/// The shadow's sequencer runs three vblanks ahead of the world so a battle
+/// pass can read the blanks its time will span
+/// (`ScoreShadow::blank_cycles`). What it hands over for a vblank ahead is
+/// what it hands over for that vblank once the world reaches it, and the
+/// vblank the last step counted carries that step's own note-ons.
+#[test]
+fn the_calcs_ahead_are_the_calcs_the_world_reaches() {
+    use legaia_engine_core::world::field_frame_units::score_vblank_cycles;
+    if std::env::var_os("LEGAIA_DISC_BIN").is_none() {
+        eprintln!("[skip] LEGAIA_DISC_BIN unset (disc-gated convention)");
+        return;
+    }
+    let Some(extracted) = extracted_dir() else {
+        eprintln!("[skip] extracted/ missing");
+        return;
+    };
+    let cfg = BootConfig {
+        scene: "dohaty".to_string(),
+        enable_audio: false,
+    };
+    let mut s = NativeSession::open(&extracted, &cfg).expect("open session");
+    s.host.world.toggles.field_cost_score_notes = true;
+    s.enter_field_live(
+        "dohaty",
+        &FieldLiveOpts {
+            live_loop: false,
+            ..Default::default()
+        },
+    )
+    .expect("enter dohaty");
+    s.host.world.toggles.field_cost_score_notes = true;
+    let mut rows = Vec::new();
+    for _ in 0..600u32 {
+        s.tick().expect("tick");
+        rows.push((s.score_shadow.starts(), s.score_shadow.blank_cycles()));
+    }
+    let (mut held, mut loud) = (0, 0);
+    for w in rows.windows(5) {
+        // One score playing across the ticks, started before the first of
+        // them: a score reads quiet on the tick it starts.
+        if w.iter().any(|r| r.0 != w[0].0) {
+            continue;
+        }
+        let w = &w[1..];
+        for ahead in 1..4 {
+            assert_eq!(
+                w[0].1[ahead], w[ahead].1[0],
+                "the calc {ahead} vblanks ahead is the one the world reaches"
+            );
+        }
+        held += 1;
+        loud += usize::from(w[0].1[0] >= score_vblank_cycles(1, 0, Default::default()));
+    }
+    eprintln!("[ran] {held} windows held, {loud} with a note keyed");
+    assert!(held > 100 && loud > 0, "a score plays under the windows");
+}

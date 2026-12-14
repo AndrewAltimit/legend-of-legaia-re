@@ -29,8 +29,10 @@ prices a class at its mean:
 | The template tick `FUN_8004DA00` | a packet it links | the HUD's surfaces and the readout bar's digits |
 | The effect walker | its branches | the pool's walk |
 | The interrupts | a level, and a step at each vertical blank the frame reaches (`252`, `514`, then every `263` hblanks) | the price itself |
+| A blank's score calc | the notes and events the score keys in that blank | the session's shadow sequencer, three vblanks ahead |
 | The GPU DMA's interrupts | the last table's words against the calls that move VRAM rects | the census, the party seats |
-| A side-band read's CD interrupts | the applier's stage up | the world |
+| A side-band read's CD interrupts | the pass that issues a slot's read, and each sector that lands in the frame | the stage walk's issue pass |
+| The seek-ahead selector's seek | the pass that sends it, behind a read or behind a seek | the selector's arm |
 
 The first two rows are where a class mean loses a fight. A primitive off the top of the
 screen leaves the test after `25` instructions and one off the right edge after `45` to
@@ -140,6 +142,118 @@ one-blank frame it runs `19` on Frog's fight and `28` through a Done band, where
 pick's side-band read brings CD interrupts (`4.6` a frame at `1.63` hblanks each on the
 `--cd-trace` recordings' reading frames). The level under the blanks' steps moves with
 what the blank's handler runs, which no count the engine holds reads.
+
+## What the interrupts carry
+
+Three things a frame's interrupts hold decide a rung on their own, and the table prices each where
+it lands. All three are read by the grounded pricing alone.
+
+### A side-band slot's sectors
+
+The turn pick's side-band read is two slots of `33` sectors
+([the side-band stage](../battle-action-exit-gates.md#the-side-band-stage-sets-the-bands-length)).
+On PCSX-Redux a slot's first sector lands `7_229_850` cycles after its `CdlReadN`, `12.8` vsyncs,
+and the rest one every `0.4`, so a slot's stage is half quiet and half a sector every other
+hundred hblanks. Each sector's data-ready interrupt runs the response dispatcher `FUN_8005DAB0`
+into the read poller `FUN_8003EF14`: `3498` cycles from the exception to the dispatcher's exit on
+every one of `2311` such interrupts of two `--cd-trace` recordings, `3771` with its return on the
+interpreter.
+
+Over the Done bands of the party-arts recordings a frame no sector lands in reads its film's level
+(`398` frames, median `0`), and one that takes four, five or six reads `7`, `9` and `12` hblanks
+over it (`141` frames). The pass whose transfer SM issues the read (`CdlSetloc`, `CdlSetmode`,
+`CdlReadN`, each `CdControl` waiting out its acknowledge in `CdSync`, `11_276` cycles at the
+median from the first command to the last acknowledge over `69` reads of four `--cd-trace`
+recordings) reads `9.5` over at the median of `40` issuing frames. On Thunder Punch's recording the stage rises on one
+`0x51` frame, the next issues the read, the four frames `12.8` vsyncs on read `546`, `527`, `527`
+and `533` against `505..513` either side, and the second slot's issuing frame reads `528`.
+
+A mean over the stage (`3.8` hblanks a frame) prices every Done-band frame of a full party
+`506..510`, a few hblanks under the second blank, where retail's alternate between `505..509` and
+`527..546` and its ring holds step `3` on the dear ones. `WorldToggles::battle_sideband_sector_cost`
+(on; `LEGAIA_BATTLE_SIDEBAND_SECTOR_COST=0` keeps the mean) prices the issue on its own pass and
+each sector in the frame it lands in, lengthening the frame as it goes, off the pass the stage walk
+issued the read on (`grounded_cost::SideBandSlot`, `World::side_band_slot_in_frame`). A drive that
+takes time to seek keeps the mean. Grade `capture` for the levels, `disassembly` for the walk.
+
+### A blank's score calc
+
+The vertical blank's handler runs the score's calc `FUN_80062F98`, and its cost is no constant:
+over `166` blanks of Frog's strike the interpreter's handler runs `6` hblanks on `123`, and `12`
+to `24` on twelve. A burst that lands on a blank inside a frame's time costs that frame ten to
+twenty hblanks, and one that carries a frame to its next blank costs it that blank's handler too.
+On Demon Fly's strike the interpreter's handler reads `28.0` hblanks on one blank against `11.8`
+on its neighbours (pad exchange in), and the recording's frame there reads `542` against
+`504..509`: sixteen frames later the ring still holds step `3` on it, where a price that stands
+on `505..509` falls to `2`.
+
+The table charges each blank a frame reaches its own calc
+(`grounded_cost::with_scored_interrupts`, `WorldToggles::battle_score_blank_cost`, on;
+`LEGAIA_BATTLE_SCORE_BLANK_COST=0` keeps the mean): the notes it keys, the voices the blank
+before keyed and the other events it decodes, at the field model's prices
+([a frame's interrupts](../engine/frame-cost-terms.md#a-frames-interrupts),
+`field_frame_units::score_vblank_cycles`), in place of the `0.9` hblanks of calc the handler's
+mean holds. Over the arts and strike films the calcs' mean is `1909` cycles a blank against that
+`1937`, so the table's level does not move. A pass is priced as it opens, ahead of the blanks its
+time will span, so the session's shadow sequencer runs three vblanks ahead of the world and hands
+the calcs over (`ScoreShadow::blank_cycles`, `World::note_score_blank_cycles`); what a step of it
+returns is unchanged.
+
+A cast film seats the calcs on its state's own score (`LEGAIA_DIAG_FILM_SCORE_STATE`,
+`retail_compare::score_blank_cycles_after`), one frame step past its first row. Seven
+recordings' lone bursts land there on retail's own frames:
+
+| Recording | Step | Retail's frame, over its neighbours | The table's |
+|---|---:|---|---:|
+| Berserker's strike (`rugi`) | `3` | `551` over `532` | `554` |
+| Back Punch | `3` | `578` over `558` | `580` |
+| Guillotine | `3` | `469` over `451` | `470` |
+| Speed Wolf's strike | `3` | `562` over `544` | `561` |
+| Devil Pump's strike | `3` | `655` over `635` | `652` |
+| Seru Absorb | `2` | `339` over `321` | `339` |
+| Queen Bee's strike | `3`, behind a gate on `2` | `491` over `473` | `488` |
+
+One tick either way the burst falls on another frame or on the vblank the pacer's wait takes,
+which no frame's sample holds. That is also the term's limit: a frame takes a burst or not by its
+own phase against the score, so a film whose passes stand a vsync off retail's puts the burst on
+another frame, and frames that sit a burst's reach under a rung (Frog's return, below) part from
+retail's one by one while agreeing in how often they cross. Grade `capture` + `disassembly`.
+
+### The seek-ahead selector's seek
+
+The battle seek-ahead selector (`FUN_8004DA00`) sends its seek on the first frame the drive
+stands idle: `CdlSetloc`, `CdlSetloc`, `CdlSeekL` through `FUN_8003EAE4`, each `CdControl`
+waiting out its acknowledge interrupt in `CdSync`. `--cd-trace` recordings of four fights (Gala's
+Side Kick, Vahn's Cyclone, the Gaza item round, the ropeway kill) read `16_887..16_904` cycles
+from the first command to the last acknowledge's return on the eight seeks sent behind a clip or
+a data read, and `9_532..9_555` on the four sent behind another seek.
+
+The frame behind an arts shout's polls pays it. Side Kick's reads `721` hblanks on the recording
+(the `VSync` return to the frame's end), one over the `0x2D0` rung, and `711` on the interpreter,
+which runs no drive, from a state inside the film; the table priced `713` and left step `4` a
+pass early. `WorldToggles::battle_selector_seek_cost` (on; `LEGAIA_BATTLE_SELECTOR_SEEK_COST=0`)
+charges the commands to the pass the selector arms on (`grounded_cost::SELECTOR_SEEK_CYCLES`),
+and the pass prices `721`. Grade `capture`.
+
+Where the polls end decides the same frame. Cyclone's recording polls `66` hblanks into the frame
+behind its last fully polled one and sends the seek three hblanks later, in the same frame
+(`754` hblanks of work); the port's window, right to a quarter of a vsync
+(`ReadS` to `Pause` `89.4` vsyncs for a span of `75`, the law's `89.6`; Side Kick's `92.7` for
+`78`, the law's `92.6`), ends inside the wait of the pass before, so its next pass runs unloaded
+at the interpreter's `711` and the seek goes a pass later. The fitted leaves price that pass
+`729`, over the rung whatever the window does.
+
+### A shout's polled passes keep the fitted work
+
+A polled frame's span is its work times the poll ratio, and the shout's ratios, its seek wait and
+its window were fitted over the fitted leaves' work
+([the polls' share](#the-polls-share-on-the-grounded-work)). On the grounded work, `11` to `25`
+hblanks under it on a full party, a polled frame closes a vsync early about once a shout:
+Acrobatic Blitz's polled frames run `6`, `9`, `8`, `8`, `9`, `8` vsyncs on retail, `7`, `8`, `8`,
+`8`, `9`, `8` on the fitted work and `6`, `8`, `8`, `8`, `9`, `8` on the grounded, one short, and
+the film falls from `1.0000` to `.9423`. A shout's polled passes therefore keep the fitted
+leaves' work under the grounded pricing (`push_frame_cost`'s `work_polled`), and every other
+census-priced pass takes the table. Grade `capture`.
 
 ## Frog's strike sits on the second blank
 
