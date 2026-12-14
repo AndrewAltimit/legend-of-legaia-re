@@ -159,6 +159,14 @@ pub struct World {
     /// the last tick): their voices are flushed to the SPU in this one's calc
     /// (`FUN_80065BAC`).
     pub score_prev_vsync_note_ons: u8,
+    /// The tones the calc keyed past each note-on's first, by the same
+    /// three vblanks (`ScoreEvents::extra_layers`): the vsync about to
+    /// tick, the one in progress, the one before. The flush writes a voice a
+    /// tone, so the vblank before's count joins its note-ons there
+    /// (`WorldToggles::field_cost_score_flush_voices`).
+    pub score_vsync_layers_pending: u8,
+    pub score_vsync_layers: u8,
+    pub score_prev_vsync_layers: u8,
     /// What the host's sequencer counted for the vsync about to tick
     /// (`World::note_score_vsync`).
     pub score_vsync_pending: u8,
@@ -616,6 +624,9 @@ impl World {
             field_cost_hud_drawn: false,
             score_vsync_note_ons: 0,
             score_prev_vsync_note_ons: 0,
+            score_vsync_layers_pending: 0,
+            score_vsync_layers: 0,
+            score_prev_vsync_layers: 0,
             score_vsync_pending: 0,
             score_vsync_events_pending: 0,
             score_vsync_event_cycles: 0,

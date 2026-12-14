@@ -638,6 +638,24 @@ pub fn apply_env_world_toggles(toggles: &mut legaia_engine_core::world::WorldTog
             "LEGAIA_FIELD_COST_DEFAULT_ARM_VM",
             &mut toggles.field_cost_default_arm_vm,
         ),
+        // Default-arm column parts priced by the static arm's paths
+        // (`WorldToggles::field_cost_static_arm_paths`).
+        (
+            "LEGAIA_FIELD_COST_STATIC_ARM_PATHS",
+            &mut toggles.field_cost_static_arm_paths,
+        ),
+        // Plain parts' ticks by their passes, children charged at the spawn
+        // (`WorldToggles::field_cost_plain_part_vm`).
+        (
+            "LEGAIA_FIELD_COST_PLAIN_PART_VM",
+            &mut toggles.field_cost_plain_part_vm,
+        ),
+        // The score's flush priced a voice a keyed tone
+        // (`WorldToggles::field_cost_score_flush_voices`).
+        (
+            "LEGAIA_FIELD_COST_SCORE_FLUSH_VOICES",
+            &mut toggles.field_cost_score_flush_voices,
+        ),
         // A field frame's length counted from the `VSync` return
         // (`WorldToggles::field_cost_wall_from_return`).
         (

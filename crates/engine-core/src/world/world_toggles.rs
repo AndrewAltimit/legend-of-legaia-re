@@ -827,6 +827,28 @@ pub struct WorldToggles {
     /// [`Self::pin_retail`] leaves it alone; the native session takes
     /// `LEGAIA_FIELD_COST_DEFAULT_ARM_VM=0` / `=1` over the default.
     pub field_cost_default_arm_vm: bool,
+    /// Under [`Self::derived_frame_cost`], price a default-arm column part
+    /// by the static arm's paths: the scaled matrix set-up, the
+    /// camera-relative node's matrix and the on-screen probe's exit
+    /// (`field_frame_units::STATIC_ARM_SCALED_CYCLES` and its siblings). On
+    /// by default; a timing model, so [`Self::pin_retail`] leaves it alone;
+    /// the native session takes `LEGAIA_FIELD_COST_STATIC_ARM_PATHS=0` /
+    /// `=1` over the default.
+    pub field_cost_static_arm_paths: bool,
+    /// Under [`Self::derived_frame_cost`], price a plain part's tick by its
+    /// wait and its move-VM passes, and charge an op-`0x25` child's seat and
+    /// first run to the frame whose tick spawns it, rather than one mean
+    /// over both. On by default; a timing model, so [`Self::pin_retail`]
+    /// leaves it alone; the native session takes
+    /// `LEGAIA_FIELD_COST_PLAIN_PART_VM=0` / `=1` over the default.
+    pub field_cost_plain_part_vm: bool,
+    /// Under the score's note term, charge the flush `FUN_80065BAC` a voice
+    /// a keyed tone (a layered note's extra tones with its note-ons) rather
+    /// than a voice a note-on: `koin1b` `P2[5]`'s section start keys nine
+    /// tones from eight notes and the next vblank's flush writes ten voices
+    /// at `995` cycles. The native session takes
+    /// `LEGAIA_FIELD_COST_SCORE_FLUSH_VOICES=0` / `=1` over the default.
+    pub field_cost_score_flush_voices: bool,
     /// Under [`Self::field_cost_vsync_return`], count a field frame's length
     /// from the `VSync` return too: a frame whose price plus the return's
     /// offset reaches the vblank that ends its step runs a vsync longer.
@@ -1387,6 +1409,9 @@ impl WorldToggles {
             field_cost_sprite_near: true,
             field_cost_sprite_vm: true,
             field_cost_default_arm_vm: false,
+            field_cost_static_arm_paths: true,
+            field_cost_plain_part_vm: false,
+            field_cost_score_flush_voices: true,
             field_cost_wall_from_return: true,
             world_map_frame_cost: true,
             fishing_frame_cost: true,

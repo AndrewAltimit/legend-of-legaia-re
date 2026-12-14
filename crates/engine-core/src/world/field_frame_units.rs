@@ -370,6 +370,36 @@ const DEFAULT_ARM_NEAR_PART_CYCLES: i64 = 233 + 788;
 /// each, `17799..24793` cycles) and seven rings, and `rugi` `P2[72]`'s plain
 /// rings, within a few cycles of retail's draw walk.
 const DEFAULT_ARM_COLUMN_PART_CYCLES: i64 = 2260;
+/// The static arm's two matrix branches (`FUN_8001ADA4`), timed per entry on
+/// the interpreter (`retail-exec frame-cost --marks
+/// 8001B1E0,8001B1E8,8001B240,8001B2D4,8001B36C,8001B3A8`) over `uru`
+/// `P2[34]`'s state at vsync `790` and `garmel_zeto_appears_rising`:
+/// a render scale `+0x72` other than `0x1000` takes the scaled set-up
+/// (`bne` at `0x8001B248`, `0x8001B250..0x8001B2C0`: two matrix helpers, a
+/// scale `FUN_8005B4E8` and a multiply) at `699` cycles against `267`, and a
+/// camera-relative node (`+0x52 & 0x780`, `0x8001B378`) builds its matrix
+/// in `FUN_8001CF50` at `646` against the plain multiply's `176`. The column
+/// price above was read off `garmel`'s and `rugi`'s rings, which take
+/// neither; `uru`'s six rings take both and cost `13243` on retail's walk
+/// where the plain price reads `12084`.
+pub const STATIC_ARM_SCALED_CYCLES: i64 = 699 - 267;
+pub const STATIC_ARM_FACING_CYCLES: i64 = 646 - 176;
+/// The on-screen probe `FUN_8001B73C` as those plain rings ran it: a hit on
+/// its third point.
+pub const ONSCREEN_PROBE_RING_CYCLES: i32 = 183;
+/// What the on-screen probe `FUN_8001B73C` costs by the point it leaves on
+/// (`first`, [`actor_box_first_on_screen`](super::field_frame_cost::actor_box_first_on_screen)):
+/// `145` cycles on its first point, `19` a point that fails before it and
+/// `59` for each later `RTPT` batch of three, `414` when all nine fail.
+/// Interpreter calls on the two states above read `145`, `164`, `183`,
+/// `381` and `414`; a point that fails on its row test costs a few more
+/// (`439` once).
+pub fn onscreen_probe_cycles(first: Option<u32>) -> i32 {
+    match first {
+        Some(i) => 145 + 19 * i as i32 + 59 * (i as i32 / 3),
+        None => 414,
+    }
+}
 const DEFAULT_ARM_COLUMN_CYCLES: i64 = 233;
 const DEFAULT_ARM_COLUMN_PACKET_CYCLES: i64 = 381;
 const DEFAULT_ARM_BUILD_PACKET_CYCLES: i64 = 291;
@@ -459,6 +489,24 @@ const MOVE_VM_PASS_CYCLES: i64 = 120;
 /// (`retail-exec actor-ticks`).
 const TICK_DEFAULT_ARM_PART_CYCLES: i64 = 870;
 const TICK_PART_CYCLES: i64 = 2_243;
+/// A plain part's tick (no draw kind, sub-mode `0`) split as a sprite
+/// part's is, under
+/// [`WorldToggles::field_cost_plain_part_vm`](super::WorldToggles::field_cost_plain_part_vm):
+/// `uru` `P2[34]`'s three op-`4C 60` spawners cost `838` cycles a tick
+/// waiting and `3515` on the tick that seats a child, their three
+/// companions `1016` with a VM call of `312` (`retail-exec actor-ticks` and
+/// `frame-cost --calls --funcs 80023070` on the walk-film states at vsyncs
+/// `722` and `790`, `captures/film-retail/_w81-s3/uru_p2_34_states`). The
+/// one mean, [`TICK_PLAIN_PART_CYCLES`], holds the spawning ticks of the
+/// states it was read off.
+const TICK_PLAIN_PART_WAIT_CYCLES: i64 = 838;
+/// A part's tick with its VM entered, less the call: `1016 - 312`.
+const TICK_PLAIN_PART_VM_CYCLES: i64 = 704;
+/// What an op-`0x25` child costs the tick that seats it, past the spawner's
+/// own two passes: the spawning tick's `3515` less its entered tick (`704`)
+/// and those passes, the child's seat and its first run (`1079` cycles of
+/// the call) among it.
+pub const PART_CHILD_SPAWN_CYCLES: u32 = (3_515 - 704 - 2 * 120) as u32;
 
 /// A morph-weight actor's tick `FUN_8002174C` (`4C D8`): its own path and
 /// the blend's call (`230` cycles), the rest-pose copy (`38` a vertex,
@@ -1108,6 +1156,13 @@ pub fn derived_field_frame_parts(f: &FieldFrameFeatures) -> [i32; 6] {
         + n(f.default_arm_column_parts) * DEFAULT_ARM_COLUMN_PART_CYCLES
         + n(f.default_arm_columns) * DEFAULT_ARM_COLUMN_CYCLES
         + n(f.default_arm_column_packets) * DEFAULT_ARM_COLUMN_PACKET_CYCLES
+        + if f.static_arm_paths {
+            n(f.default_arm_column_scaled_parts) * STATIC_ARM_SCALED_CYCLES
+                + n(f.default_arm_column_facing_parts) * STATIC_ARM_FACING_CYCLES
+                + i64::from(f.default_arm_column_probe_cycles)
+        } else {
+            0
+        }
         + (n(f.default_arm_packets) - n(f.default_arm_near_packets) - n(f.default_arm_column_packets))
             .saturating_sub(n(f.default_arm_textured_packets) - n(f.default_arm_near_textured_packets))
             * DEFAULT_ARM_PACKET_CYCLES
@@ -1158,13 +1213,21 @@ pub fn derived_field_frame_parts(f: &FieldFrameFeatures) -> [i32; 6] {
         + n(f.cycler_parts) * TICK_PART_CYCLES
         + n(f.scroll_parts) * TICK_SCROLL_PART_CYCLES
         + n(f.emitter_parts) * TICK_EMITTER_PART_CYCLES
-        + n(f.parts)
-            .saturating_sub(n(f.sprite_parts))
-            .saturating_sub(n(f.static_parts))
-            .saturating_sub(n(f.cycler_parts))
-            .saturating_sub(n(f.scroll_parts))
-            .saturating_sub(n(f.emitter_parts))
-            * TICK_PLAIN_PART_CYCLES;
+        + {
+            let plain = n(f.parts)
+                .saturating_sub(n(f.sprite_parts))
+                .saturating_sub(n(f.static_parts))
+                .saturating_sub(n(f.cycler_parts))
+                .saturating_sub(n(f.scroll_parts))
+                .saturating_sub(n(f.emitter_parts));
+            if f.plain_vm_split {
+                (plain - n(f.plain_vm_parts)).max(0) * TICK_PLAIN_PART_WAIT_CYCLES
+                    + n(f.plain_vm_parts) * TICK_PLAIN_PART_VM_CYCLES
+                    + n(f.plain_vm_ops) * MOVE_VM_PASS_CYCLES
+            } else {
+                plain * TICK_PLAIN_PART_CYCLES
+            }
+        };
     // The frame's mid-scene camera re-centres, whose sweep the field VM runs
     // inside the tick pass.
     let tick = tick + n(f.event_cycles);

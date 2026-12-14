@@ -430,9 +430,22 @@ pub fn walker_near_rejected(depth: i32, posed: bool, near_exempt: bool) -> bool 
 // PORT: FUN_8001B73C
 pub fn actor_box_on_screen(
     g: &legaia_render_kernels::gte::FieldGteView,
-    [x, y, z]: [i16; 3],
+    at: [i16; 3],
     r: i16,
 ) -> bool {
+    actor_box_first_on_screen(g, at, r).is_some()
+}
+
+/// [`actor_box_on_screen`]'s first point on screen, in the probe's own
+/// order (`0..9`), or `None` when it tests all nine and returns `0`. The
+/// probe leaves at the first hit, so the index is what the call costs
+/// ([`super::field_frame_units::onscreen_probe_cycles`]).
+// PORT: FUN_8001B73C
+pub fn actor_box_first_on_screen(
+    g: &legaia_render_kernels::gte::FieldGteView,
+    [x, y, z]: [i16; 3],
+    r: i16,
+) -> Option<u32> {
     let h = r.wrapping_add(1).wrapping_shl(6);
     let top = y.wrapping_sub(r.wrapping_add(1).wrapping_shl(7));
     let (x0, x1) = (x.wrapping_sub(h), x.wrapping_add(h));
@@ -449,10 +462,11 @@ pub fn actor_box_on_screen(
         [x, top.wrapping_add(h), z],
     ]
     .into_iter()
-    .any(|v| {
+    .position(|v| {
         let (sx, sy) = g.rtps(v).sxy;
         (sx as u16) < 0x140 && (0..0xF1).contains(&sy)
     })
+    .map(|i| i as u32)
 }
 
 /// The matrix `FUN_800172C0` builds from the camera globals `g`: the field
@@ -729,6 +743,26 @@ pub struct FieldFrameFeatures {
     pub default_arm_column_parts: u32,
     pub default_arm_column_packets: u32,
     pub default_arm_columns: u32,
+    /// Of [`Self::default_arm_column_parts`], under
+    /// [`Self::static_arm_paths`]: those drawn at a render scale other than
+    /// `0x1000` (`+0x72`), those a camera-relative node (`+0x52 & 0x780`),
+    /// and what their on-screen probes cost past the plain rings' the
+    /// column price was read off
+    /// ([`super::field_frame_units::onscreen_probe_cycles`]).
+    /// The plain parts (no draw kind, sub-mode `0`) whose tick enters the
+    /// move VM this frame and the passes their last runs took, under
+    /// [`Self::plain_vm_split`].
+    pub plain_vm_parts: u32,
+    pub plain_vm_ops: u32,
+    /// The plain parts' ticks are priced by their wait and their move-VM
+    /// passes rather than at one mean.
+    pub plain_vm_split: bool,
+    pub default_arm_column_scaled_parts: u32,
+    pub default_arm_column_facing_parts: u32,
+    pub default_arm_column_probe_cycles: i32,
+    /// The default-arm column parts are priced by the static arm's paths
+    /// (the three counts above).
+    pub static_arm_paths: bool,
     /// The live move-VM parts on the static-mesh draw kind `5` (a library
     /// mesh record, `SpawnSubmode::draw_kind_and_mode`), with their meshes'
     /// objects, groups and primitives by leaf kind: the walk's case `5`
@@ -1019,6 +1053,22 @@ impl World {
             .saturating_add(CLUT_CROSS_FADE_ARM_CYCLES);
     }
 
+    /// A part's op `0x25` seated a child on this frame's tick: the spawn and
+    /// the child's first run happen inside the op
+    /// ([`super::field_frame_units::PART_CHILD_SPAWN_CYCLES`]), so the
+    /// frame in flight pays them
+    /// ([`WorldToggles::field_cost_plain_part_vm`](super::WorldToggles::field_cost_plain_part_vm)).
+    ///
+    /// REF: FUN_80021B04, FUN_80023070 (`0x80023900`)
+    pub(in crate::world) fn note_field_part_child_spawned(&mut self) {
+        if !self.toggles.field_frame_cost || !self.toggles.field_cost_plain_part_vm {
+            return;
+        }
+        self.field_cost_event_cycles = self
+            .field_cost_event_cycles
+            .saturating_add(super::field_frame_units::PART_CHILD_SPAWN_CYCLES);
+    }
+
     /// A spawned record's slice ran on to the op at `code`: its dispatch
     /// goes into the price of the frame in flight.
     ///
@@ -1299,6 +1349,11 @@ impl World {
     ///
     /// REF: FUN_80062F98, FUN_80063CEC, FUN_8006861C, FUN_80067C1C, FUN_80067480
     pub fn note_score_vsync_events(&mut self, events: super::field_frame_units::ScoreEvents) {
+        self.score_vsync_layers_pending = if self.toggles.field_cost_score_flush_voices {
+            events.extra_layers.min(u32::from(u8::MAX)) as u8
+        } else {
+            0
+        };
         self.score_vsync_events_pending = if self.toggles.field_cost_score_events {
             super::field_frame_units::score_event_cycles(events)
         } else {
@@ -1335,7 +1390,11 @@ impl World {
     /// REF: FUN_80062F98, FUN_80066308, FUN_80016B6C
     pub(in crate::world) fn charge_score_vblank(&mut self) {
         let n = self.score_vsync_note_ons;
-        let flushed = self.score_prev_vsync_note_ons;
+        // The flush writes a voice a keyed tone, a layered note's second
+        // among them.
+        let flushed = self
+            .score_prev_vsync_note_ons
+            .saturating_add(self.score_prev_vsync_layers);
         let events = self.score_vsync_event_cycles;
         let fade = self.toggles.field_cost_score_fade && self.audio.bgm_fade_vsyncs > 0;
         if (n == 0 && flushed == 0 && events == 0 && !fade)
@@ -2454,6 +2513,17 @@ impl World {
                 (_, 3) => f.cycler_parts += 1,
                 (_, 4) => f.scroll_parts += 1,
                 (_, 5) => f.emitter_parts += 1,
+                // A plain part whose wait runs out on this frame's drain
+                // enters the move VM for the passes its last run took.
+                _ if self.toggles.field_cost_plain_part_vm => {
+                    f.plain_vm_split = true;
+                    let drain = i32::from(self.clock.frame_step.max(1))
+                        * legaia_engine_field::clut_cell_fx::SPEED_SCALAR as i32;
+                    if i32::from(s.wait_timer) - drain < 0 {
+                        f.plain_vm_parts += 1;
+                        f.plain_vm_ops += u32::from(p.last_vm_ops.max(1));
+                    }
+                }
                 _ => {}
             }
         }
@@ -2748,6 +2818,22 @@ impl World {
                 f.default_arm_column_parts += 1;
                 f.default_arm_column_packets += n;
                 f.default_arm_columns += columns;
+                if self.toggles.field_cost_static_arm_paths {
+                    let st = &p.state;
+                    f.static_arm_paths = true;
+                    f.default_arm_column_scaled_parts += u32::from(st.field_72 != 0x1000);
+                    f.default_arm_column_facing_parts += u32::from(st.field_52 & 0x780 != 0);
+                    if let Some(g) = gte.as_ref() {
+                        let hit = actor_box_first_on_screen(
+                            g,
+                            [st.world_x, st.world_y, st.world_z],
+                            0,
+                        );
+                        f.default_arm_column_probe_cycles +=
+                            super::field_frame_units::onscreen_probe_cycles(hit)
+                                - super::field_frame_units::ONSCREEN_PROBE_RING_CYCLES;
+                    }
+                }
             }
             if near {
                 f.default_arm_near_parts += 1;

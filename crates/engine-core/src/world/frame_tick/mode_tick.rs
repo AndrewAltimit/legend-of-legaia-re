@@ -85,6 +85,8 @@ impl World {
         // The score's note-ons of the vblank this vsync opens on
         // (`World::note_score_vsync`), read by the frame models this tick.
         self.score_prev_vsync_note_ons = self.score_vsync_note_ons;
+        self.score_prev_vsync_layers = self.score_vsync_layers;
+        self.score_vsync_layers = std::mem::take(&mut self.score_vsync_layers_pending);
         self.score_vsync_note_ons = std::mem::take(&mut self.score_vsync_pending);
         self.score_vsync_event_cycles = std::mem::take(&mut self.score_vsync_events_pending);
         // A close left for a census no host ran (`World::close_pass_after_census`).
