@@ -168,8 +168,8 @@ impl DiscVersion {
             Support::Full => format!("This is {what}, the build the engine is written against."),
             Support::Experimental => format!(
                 "This is {what}. Support for it is experimental: the engine reads it through a \
-                 relocation map onto the USA layout, its text and fonts are the disc's own, and \
-                 play follows the USA rules where the two programs differ."
+                 relocation map onto the USA layout, in the disc's own language and with its \
+                 battle rewards, at the USA disc's pace."
             ),
             Support::ExtractOnly => format!(
                 "This is {what}. Its files extract and view like the USA disc's, but the engine \

@@ -1871,7 +1871,7 @@ impl App {
     fn play_blocked(&self) -> Option<String> {
         let disc = match &self.explorer.library {
             Some(lib) => crate::launch::playable_disc(lib),
-            None => Err("Open your Legend of Legaia (USA) disc image first.".to_string()),
+            None => Err("Open your Legend of Legaia disc image first.".to_string()),
         };
         match (&self.engine, &disc) {
             _ if self.game.is_some() && self.game_is_launcher => Some(

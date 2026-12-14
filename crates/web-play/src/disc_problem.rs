@@ -19,7 +19,7 @@ pub fn disc_problem_head_len() -> usize {
 
 const HEAD_SECTORS: usize = 128;
 
-/// The executable of the one disc the engine runs.
+/// The USA disc's executable, which a patched USA disc keeps.
 const USA_EXECUTABLE: &str = legaia_prot::disc_version::USA_EXECUTABLE;
 
 /// [`problem`] for the page: two sentences for the player, empty when the file
@@ -92,10 +92,10 @@ pub fn problem(name: &str, head: &[u8], file_len: u64) -> Option<String> {
                 legaia_prot::PLAYABLE_RELEASES,
             ),
             None => format!(
-                "This is the {} release ({}). The engine runs the USA disc ({USA_EXECUTABLE}): \
-                 choose that one.",
+                "This is the {} release ({}). {}",
                 detected.region.name(),
                 detected.executable,
+                legaia_prot::PLAYABLE_RELEASES,
             ),
         });
     }

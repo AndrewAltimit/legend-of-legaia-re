@@ -405,9 +405,10 @@ pub enum DiscProblem {
         reason: String,
         fix: Option<String>,
     },
-    /// A readable disc image, but not Legend of Legaia (USA). `fix` is what
-    /// to do instead when the reason has one of its own (another release of
-    /// the game: the USA one is needed; not a game disc at all).
+    /// A readable disc image, but not a Legend of Legaia disc the engine
+    /// runs. `fix` is what to do instead when the reason has one of its own
+    /// (a program no release boots: the discs that play; not a game disc at
+    /// all).
     WrongDisc {
         path: PathBuf,
         reason: String,
@@ -449,7 +450,7 @@ impl fmt::Display for DiscProblem {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         match self {
             DiscProblem::NotSet => {
-                write!(f, "Choose your Legend of Legaia (USA) disc image to start.")
+                write!(f, "Choose your Legend of Legaia disc image to start.")
             }
             DiscProblem::BadSettings { path, why, kept } => write!(
                 f,
@@ -473,11 +474,7 @@ impl fmt::Display for DiscProblem {
                 }
             }
             DiscProblem::WrongDisc { path, reason, fix } => {
-                write!(
-                    f,
-                    "{} is not Legend of Legaia (USA): {reason}",
-                    path.display()
-                )?;
+                write!(f, "{} is not Legend of Legaia: {reason}", path.display())?;
                 if fix.is_some() && !reason.trim_end().ends_with(['.', '!', '?']) {
                     f.write_str(".")?;
                 }
@@ -497,8 +494,8 @@ impl fmt::Display for DiscProblem {
     }
 }
 
-/// Check that `path` is a Legend of Legaia (USA) disc image the engine can
-/// boot. Opens the image through the same reader the game uses, so a disc
+/// Check that `path` is a Legend of Legaia disc image the engine can boot:
+/// the USA disc, or a build [`legaia_prot::DiscVersion::plays`] names. Opens the image through the same reader the game uses, so a disc
 /// that passes here is one [`legaia_engine_session::native::NativeSession::open_disc`] accepts.
 pub fn validate_disc(path: &Path) -> std::result::Result<DiscInfo, DiscProblem> {
     use legaia_engine_scene::vfs::Vfs;
@@ -562,7 +559,7 @@ pub fn validate_disc(path: &Path) -> std::result::Result<DiscInfo, DiscProblem> 
     let cnf = vfs.read("SYSTEM.CNF").map_err(|_| {
         wrong(
             "it is not a PlayStation game disc (it has no SYSTEM.CNF boot file)".into(),
-            Some("Choose the image of the Legend of Legaia (USA) game disc."),
+            Some("Choose the image of your Legend of Legaia game disc."),
         )
     })?;
     let detected = psx_iso::region::parse(&cnf).map_err(|e| {
@@ -587,7 +584,7 @@ pub fn validate_disc(path: &Path) -> std::result::Result<DiscInfo, DiscProblem> 
                     detected.region.name(),
                     detected.executable,
                 ),
-                Some("A randomized or translated copy of the USA disc works too."),
+                Some(legaia_prot::PLAYABLE_RELEASES),
             ),
         });
     }

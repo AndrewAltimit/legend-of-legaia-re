@@ -16,7 +16,7 @@
 use std::path::{Path, PathBuf};
 use std::process::{Child, Command, Stdio};
 
-use crate::library::{Library, Source, USA_EXE};
+use crate::library::{Library, Source};
 
 /// The engine binary's file name on this platform.
 pub fn engine_file_name() -> String {
@@ -226,12 +226,12 @@ fn exe_plays(exe: Option<&str>) -> Result<(), String> {
                 v.serial()
             )),
             None => Err(format!(
-                "This disc boots {exe}, which is not a Legend of Legaia release; the game \
-                 runs on the USA disc ({USA_EXE})."
+                "This disc boots {exe}, which is not a Legend of Legaia release. \
+                 {PLAYABLE_RELEASES}"
             )),
         },
         None => Err(format!(
-            "This disc has no readable SYSTEM.CNF; the game needs the USA disc ({USA_EXE})."
+            "This disc has no readable SYSTEM.CNF. {PLAYABLE_RELEASES}"
         )),
     }
 }
@@ -442,6 +442,7 @@ pub fn suggested_out_dir(bin: &Path) -> Option<PathBuf> {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::library::USA_EXE;
 
     #[test]
     fn the_releases_the_engine_maps_play_too() {

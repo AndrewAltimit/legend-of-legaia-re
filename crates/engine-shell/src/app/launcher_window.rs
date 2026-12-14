@@ -644,6 +644,12 @@ const FIRST_RUN_CARD: &str =
 const FIRST_RUN_HELP: &str =
     "Pick your own .bin or .cue disc image; no game data comes with this program. Ctrl+O.";
 
+/// The line under *Disc ready* for a build the engine runs through a
+/// relocation map: the help box's short form of
+/// [`legaia_prot::DiscVersion::support_note`].
+const EXPERIMENTAL_DISC_NOTE: &str =
+    "Experimental: the disc's own language and battle rewards, at the USA disc's pace.";
+
 /// The colour legend the first run's *Choose disc* help ends on, in the ink
 /// it names: the option list marks a value the original game does not have
 /// green, and nothing else on the screen says so.
@@ -1401,7 +1407,7 @@ impl LauncherApp {
                 self.typed.clear();
                 let note = info
                     .is_experimental()
-                    .then(|| info.version().support_note());
+                    .then(|| EXPERIMENTAL_DISC_NOTE.to_string());
                 self.set_disc(Some(info));
                 self.refresh_recent_offer();
                 self.focus = Item::Play;
@@ -1471,7 +1477,7 @@ impl LauncherApp {
             .filter(|d| d.is_dir())
             .or_else(|| launcher::packs_dir().filter(|d| d.is_dir()));
         let dialog = FileQuestion {
-            title: "Choose your Legend of Legaia (USA) disc image, or a disc patch",
+            title: "Choose your Legend of Legaia disc image, or a disc patch",
             filters: &[
                 ("PlayStation disc image", &["bin", "cue", "BIN", "CUE"]),
                 ("Disc patch (applied to a copy)", &["ppf", "PPF"]),
@@ -1651,7 +1657,7 @@ impl LauncherApp {
         }
         let Some(info) = self.disc.clone() else {
             self.status = Some(vec![(
-                "Choose your Legend of Legaia (USA) disc image first.".into(),
+                "Choose your Legend of Legaia disc image first.".into(),
                 WARN,
             )]);
             self.focus = Item::ChooseDisc;
@@ -4360,7 +4366,7 @@ impl LauncherApp {
                 ),
             ),
             (None, Some(DiscProblem::NotSet)) | (None, None) => {
-                (GOLD, "Choose your Legend of Legaia (USA) disc image".into())
+                (GOLD, "Choose your Legend of Legaia disc image".into())
             }
             (None, Some(p)) => (WARN, problem_headline(p)),
         };
@@ -6135,12 +6141,12 @@ fn refused_status(p: &DiscProblem, kept: bool) -> Vec<Message> {
 
 fn problem_headline(p: &DiscProblem) -> String {
     match p {
-        DiscProblem::NotSet => "Choose your Legend of Legaia (USA) disc image",
+        DiscProblem::NotSet => "Choose your Legend of Legaia disc image",
         DiscProblem::BadSettings { .. } => "The saved settings could not be read",
         DiscProblem::Missing(_) => "There is no file there",
         DiscProblem::Moved(_) => "The disc used last time is no longer there",
         DiscProblem::Unreadable { .. } => "That file is not a usable disc image",
-        DiscProblem::WrongDisc { .. } => "That disc is not Legend of Legaia (USA)",
+        DiscProblem::WrongDisc { .. } => "That disc is not Legend of Legaia",
         // The game, in a release that does not start: not "another disc".
         DiscProblem::OtherRelease { version, .. } => {
             return format!("Legend of Legaia ({}) does not play here", version.name());
@@ -6191,7 +6197,7 @@ fn problem_message(p: &DiscProblem) -> Vec<Message> {
         DiscProblem::WrongDisc { reason, fix, .. } => (
             sentence(reason),
             fix.clone()
-                .unwrap_or_else(|| "Choose the image of the Legend of Legaia (USA) disc.".into()),
+                .unwrap_or_else(|| "Choose the image of your Legend of Legaia game disc.".into()),
         ),
         DiscProblem::OtherRelease { version, .. } => (
             sentence(&DiscProblem::other_release_why(*version)),
@@ -7374,7 +7380,7 @@ mod tests {
                 reason: "it is the North America release (SLUS_000.01), not a Legend of \
                          Legaia disc the engine knows"
                     .into(),
-                fix: Some("A randomized or translated copy of the USA disc works too.".into()),
+                fix: Some(legaia_prot::PLAYABLE_RELEASES.into()),
             },
             DiscProblem::OtherRelease {
                 path: path.clone(),
@@ -7387,7 +7393,7 @@ mod tests {
             DiscProblem::WrongDisc {
                 path: path.clone(),
                 reason: "it is not a PlayStation game disc (it has no SYSTEM.CNF boot file)".into(),
-                fix: Some("Choose the image of the Legend of Legaia (USA) game disc.".into()),
+                fix: Some("Choose the image of your Legend of Legaia game disc.".into()),
             },
             DiscProblem::Unreadable {
                 path: path.clone(),
@@ -7431,6 +7437,14 @@ mod tests {
                 problem_status(&p, Some(&offer)),
             ));
         }
+        // A mapped PAL disc is taken with its note under the ready line.
+        out.push((
+            "experimental disc ready".into(),
+            vec![
+                ("Disc ready. Press Enter to play.".into(), GOOD),
+                (EXPERIMENTAL_DISC_NOTE.into(), GOLD),
+            ],
+        ));
         out.push((
             "change disc + recent offer".into(),
             one(&change_disc_help(&offer)),
