@@ -147,10 +147,12 @@ whole value, and a fold in the last 64th under a unit read as the next one. One 
 of translation is a twentieth of a pixel at that depth: about one corner in twenty
 lands on the neighbouring pixel, on one battle pose in twenty. A camera at the GTE's
 precision whose angles, translation and focus are whole therefore folds in integers
-(`psx_camera::gte_view_translation`) and holds the fraction a 32nd under the unit, so
-the stages' floor lands on the GTE's word. The fraction is kept, not dropped, because
-the battle ground's stage reads the whole sum: flooring the fold moved the ground on
-eleven stills of 121. `cort_guilty_cross_mid_cast` reads `.9991` exact for `.9584`
+(`psx_camera::gte_view_translation`) and pulls a fraction in that last 64th back
+under it, so the stages' floor lands on the GTE's word. The fraction is kept, not
+dropped, and a fraction the stages already floor right is left alone, because the
+battle ground's stage reads the whole sum: flooring the fold moved the ground on
+eleven stills of 121, and holding it a whole 32nd under the unit moved it on
+`battle_deene_ironman_strike`. `cort_guilty_cross_mid_cast` reads `.9991` exact for `.9584`
 and `battle_melee_hit_spark` `.9928` for `.9212`.
 
 The q3.12 matrix is not quite a rotation: its truncated entries shrink it by up to

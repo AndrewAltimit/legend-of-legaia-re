@@ -284,11 +284,13 @@ pub fn psx_camera_vp(
 const WHOLE_UNIT_SLACK: f32 = 0.001;
 
 /// The largest fraction [`gte_view_translation`] leaves on a component, in
-/// 4096ths: `1 - 2 / 64`. The mesh vertex stages floor the translation a
-/// 64th of a unit up (`GTE_FLOAT_SLACK`, there for the `f32` error on a value
-/// that is whole), so a fraction inside that last 64th reads as the next
-/// unit; held one more 64th under it, the floor lands on the GTE's.
-const FOLD_FRACTION_MAX: i64 = 4096 - 2 * 64;
+/// 4096ths. The mesh vertex stages floor the translation a 64th of a unit up
+/// (`GTE_FLOAT_SLACK`, there for the `f32` error on a value that is whole),
+/// so a fraction inside that last 64th reads as the next unit; held twelve
+/// 4096ths under it, the stages' own `f32` error included, the floor lands
+/// on the GTE's. No further down: a fraction the stages already floor right
+/// is the ground's to keep.
+const FOLD_FRACTION_MAX: i64 = 4096 - 64 - 12;
 
 /// The view translation `tr - R * focus` for a camera at the GTE's precision,
 /// held where the vertex stages floor it to the word the GTE holds.
@@ -309,8 +311,9 @@ const FOLD_FRACTION_MAX: i64 = 4096 - 2 * 64;
 /// The fold keeps its fraction, because the battle ground wants it: its
 /// emitter loads the raw eye words and hands over corners relative to the
 /// focus, so nothing of the fold is floored there, and its stage reads the
-/// whole sum. Only a fraction in the last 32nd is pulled back
-/// ([`FOLD_FRACTION_MAX`]), which moves the ground by at most that.
+/// whole sum. Only a fraction the stages would floor wrong is pulled back
+/// ([`FOLD_FRACTION_MAX`]), which moves the ground by at most a 54th of a
+/// unit on those poses and not at all on the rest.
 ///
 /// `Some` only for a camera at the GTE's precision ([`set_fixed_point`])
 /// whose angles, translation and focus are all whole units; a pose drawn
