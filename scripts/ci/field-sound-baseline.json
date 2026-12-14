@@ -59,7 +59,7 @@
       "cues": {
         "retail": 1,
         "paired": 1,
-        "widest": 1,
+        "widest": 0,
         "engine_only": 0
       },
       "heard": {
@@ -140,13 +140,13 @@
       "cues": {
         "retail": 2,
         "paired": 2,
-        "widest": 1,
-        "engine_only": 1
+        "widest": 0,
+        "engine_only": 0
       },
       "heard": {
         "retail": 6,
         "paired": 6,
-        "widest": 1,
+        "widest": 0,
         "engine_only": 0
       },
       "word": {
@@ -266,7 +266,7 @@
       "emitter": {
         "retail": 4,
         "paired": 4,
-        "widest": 6,
+        "widest": 4,
         "engine_only": 0
       }
     },
@@ -320,7 +320,7 @@
       "emitter": {
         "retail": 1,
         "paired": 1,
-        "widest": 4,
+        "widest": 3,
         "engine_only": 0
       }
     },

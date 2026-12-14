@@ -2,14 +2,14 @@
   "films": {
     "garmel_levelup_vahn": {
       "recording": "f354480310d9",
-      "image": 0.9798,
+      "image": 0.9856,
       "states": {
         "end_gate": {
           "retail": 2,
           "reached": 1,
           "gap": 0,
           "rand": 1,
-          "image": 0.9598
+          "image": 0.9607
         },
         "stream_hold": {
           "retail": 28,
@@ -30,7 +30,7 @@
           "reached": 1,
           "gap": 0,
           "rand": 1,
-          "image": 0.9487
+          "image": 0.9746
         },
         "exit_fade": {
           "retail": 66,
@@ -50,7 +50,7 @@
           "reached": 1,
           "gap": 0,
           "rand": 0,
-          "image": 0.9976
+          "image": 0.9977
         }
       },
       "cue": 1.0,
@@ -59,14 +59,14 @@
     },
     "garmel_vahn_tornado_flame_kill": {
       "recording": "4448a0c4d086",
-      "image": 0.9795,
+      "image": 0.9856,
       "states": {
         "end_gate": {
           "retail": 2,
           "reached": 1,
           "gap": 0,
           "rand": 1,
-          "image": 0.9598
+          "image": 0.9607
         },
         "stream_hold": {
           "retail": 28,
@@ -87,7 +87,7 @@
           "reached": 1,
           "gap": 0,
           "rand": 1,
-          "image": 0.9477
+          "image": 0.9746
         },
         "exit_fade": {
           "retail": 66,
@@ -116,7 +116,7 @@
     },
     "gaza2_s81_kill": {
       "recording": "8a1b45bc9b8b",
-      "image": 0.8695,
+      "image": 0.8741,
       "states": {
         "end_gate": {
           "retail": 3,
@@ -144,7 +144,7 @@
           "reached": 1,
           "gap": 1,
           "rand": 1,
-          "image": 0.9738
+          "image": 0.9879
         },
         "exit_fade": {
           "retail": 66,
@@ -164,7 +164,7 @@
           "reached": 1,
           "gap": 0,
           "rand": 0,
-          "image": 0.5843
+          "image": 0.5941
         }
       },
       "cue": 1.0,
@@ -173,7 +173,7 @@
     },
     "gimard_solo": {
       "recording": "b7f8eefb61f1",
-      "image": 0.9776,
+      "image": 0.9781,
       "states": {
         "end_gate": {
           "retail": 2,
@@ -221,7 +221,7 @@
           "reached": 1,
           "gap": 0,
           "rand": 0,
-          "image": 0.9175
+          "image": 0.92
         }
       },
       "cue": 1.0,
@@ -230,7 +230,7 @@
     },
     "gimard_solo_held": {
       "recording": "b7f8eefb61f1",
-      "image": 0.9776,
+      "image": 0.9781,
       "states": {
         "end_gate": {
           "retail": 2,
@@ -278,7 +278,7 @@
           "reached": 1,
           "gap": 0,
           "rand": 0,
-          "image": 0.9175
+          "image": 0.92
         }
       },
       "cue": 1.0,
@@ -287,7 +287,7 @@
     },
     "gimard_solo_mash": {
       "recording": "b7f8eefb61f1",
-      "image": 0.9776,
+      "image": 0.9781,
       "states": {
         "end_gate": {
           "retail": 2,
@@ -335,7 +335,7 @@
           "reached": 1,
           "gap": 0,
           "rand": 0,
-          "image": 0.9175
+          "image": 0.92
         }
       },
       "cue": 1.0,
@@ -344,7 +344,7 @@
     },
     "gobu_s81_kill": {
       "recording": "3c15001eab61",
-      "image": 0.9988,
+      "image": 0.9992,
       "states": {
         "end_gate": {
           "retail": 2,
@@ -372,7 +372,7 @@
           "reached": 1,
           "gap": 0,
           "rand": 1,
-          "image": 0.9992
+          "image": 1.0
         },
         "exit_fade": {
           "retail": 66,
@@ -401,7 +401,7 @@
     },
     "jou_gala_ironhead_kill": {
       "recording": "abaa1e8151d4",
-      "image": 0.9885,
+      "image": 0.9888,
       "states": {
         "end_gate": {
           "retail": 2,
@@ -458,7 +458,7 @@
     },
     "map01_gobu_wipe": {
       "recording": "1af149a8e44f",
-      "image": 0.9994,
+      "image": 0.9997,
       "states": {
         "end_gate": {
           "retail": 5,
@@ -472,14 +472,14 @@
           "reached": 1,
           "gap": 1,
           "rand": 1,
-          "image": 0.9986
+          "image": 0.9995
         },
         "exit_fade": {
           "retail": 66,
           "reached": 1,
           "gap": 0,
           "rand": 1,
-          "image": 0.9986
+          "image": 0.9993
         },
         "return_load": {
           "retail": 442,
@@ -501,7 +501,7 @@
     },
     "rikuroa_absorb": {
       "recording": "1c5e5f4c48a1",
-      "image": 0.9997,
+      "image": 0.9998,
       "states": {
         "end_gate": {
           "retail": 2,
@@ -558,7 +558,7 @@
     },
     "ropeway_noa_javelin_kill": {
       "recording": "d6b9c5866ce5",
-      "image": 0.9899,
+      "image": 0.9902,
       "states": {
         "end_gate": {
           "retail": 3,
@@ -606,7 +606,7 @@
           "reached": 1,
           "gap": 0,
           "rand": 0,
-          "image": 0.9757
+          "image": 0.9758
         }
       },
       "cue": 1.0,
@@ -615,7 +615,7 @@
     },
     "rugi_flee": {
       "recording": "f1b888374e78",
-      "image": 0.7127,
+      "image": 0.731,
       "states": {
         "escape_exit": {
           "retail": 195,
@@ -635,7 +635,7 @@
           "reached": 1,
           "gap": 0,
           "rand": 0,
-          "image": 0.6499
+          "image": 0.6502
         }
       }
     }

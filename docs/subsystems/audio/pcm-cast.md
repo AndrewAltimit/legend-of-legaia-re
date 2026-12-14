@@ -194,7 +194,7 @@ Three party actions stand beside the casts, so a strike's sound is scored as a c
 
 | State | `cast` corr | Level | Reading |
 |---|---|---|---|
-| `battle_melee_hit_spark` | `0.9996` | `-0.08` dB | a melee impact; `cast_core` `0.998` at `0.00` dB ([held cues once](pcm-cast-core.md#the-held-cues-sound-once), [the drain](pcm-drive.md#what-the-drain-does-to-the-cast-rows)) |
+| `battle_melee_hit_spark` | `0.9990` | `-0.08` dB | a melee impact; `cast_core` `0.998` at `0.00` dB ([held cues once](pcm-cast-core.md#the-held-cues-sound-once), [the drain](pcm-drive.md#what-the-drain-does-to-the-cast-rows)) |
 | `noa_levelup_fight_pre` | `0.9996` | `0.00` dB | Noa's last blow; the engine's recording ends `20` vsyncs past the Done band, before the level-up banner, and the retail cue tail is silent past `0.5` s: no cue sounds for the level-up |
 | `player_steal_skeleton_pre` | `0.986` | `-0.04` dB | Vahn's arts string into the kill and the steal banner, `5.7` s of cues. On the engine's own clock every ring cue past the gate keys on retail's vsync (`25` of `25`, [the steal's frames](pcm-drive.md#the-steals-frames-stand-on-a-rung)), and the row is the one its recording's own steps read (`cast_steps`). What it keeps is the first shout, `13` samples off its recording's ([a shout on Mednafen's drive](pcm-residuals.md#a-shout-sounds-where-the-drive-reads-it)). Its shouts are `rand()` picks past the gate ([the stream at the gate](pcm-cast-core.md#the-stream-at-the-gate-is-the-states)) |
 

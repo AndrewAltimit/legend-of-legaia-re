@@ -47,7 +47,7 @@ State `0x0A` makes the same poll, `FUN_8003F2B8(1)`, and the command it waits on
 
 ## Rage's string sounds retail's cues; what its rows keep is time
 
-On retail's target (seat `5`) the rows read `cast` `0.849` and `cast_core` `0.992`: the cues, their pitch and their level are retail's, and one lag per cast cannot hold a string whose strikes drift apart.
+On retail's target (seat `5`) the rows read `cast` `0.796` and `cast_core` `0.992`: the cues, their pitch and their level are retail's, and one lag per cast cannot hold a string whose strikes drift apart.
 Frame-stepped (`scripts/mednafen/drive-timeline.py`, the cue ring's ids per vsync), retail's ring takes `0x11` three times, then `0x19` / `0x4C` / `0x2CC` per strike, and the engine pushes each on retail's vsync within one through the first three strikes. From the fourth strike on, retail's frames run at `4` and `5` vsyncs; where the engine's part from them is [Rage's frame cost](pcm-drive-late.md#rages-frame-cost-parts-art-by-art).
 
 The child opens a step track on the acting seat's cast begin (`0x28` / `0x3C`) unless the state names a band instant, and a party strike enters neither, so the channel opens the track on the capture's gate (`LEGAIA_DIAG_CAST_SEQ_BEGIN=gate`), where the recording opens. On it each cue keys within one or two vsyncs of retail's push plus its frame step.
