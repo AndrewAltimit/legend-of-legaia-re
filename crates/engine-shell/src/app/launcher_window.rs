@@ -445,7 +445,7 @@ fn picker_event_loop() -> Result<EventLoop<()>> {
         );
         builder.with_x11();
     }
-    builder.build().context("create event loop")
+    crate::startup_guard::guarded(|| builder.build()).context("create event loop")
 }
 
 // --- Palette -----------------------------------------------------------
