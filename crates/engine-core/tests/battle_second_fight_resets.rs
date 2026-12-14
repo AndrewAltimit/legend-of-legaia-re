@@ -127,6 +127,7 @@ const MAY_DIFFER: &[(&str, &str)] = &[
     ("walker_pass_sweeps", "rand stream"),
     // Per-pass records the next pass overwrites before anything reads them.
     ("sm_ran_state", "per pass"),
+    ("sm_ran_frame_height", "per pass"),
     ("sm_ran_actor", "per pass"),
     ("sm_ran_target_clip", "per pass"),
     // The film recorder's copy of the word the newest pass opened on.
