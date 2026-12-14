@@ -7268,16 +7268,16 @@ mod tests {
 
     #[test]
     fn another_release_is_named_as_the_game_it_is() {
-        let spain = DiscProblem::OtherRelease {
-            path: "/games/Legend of Legaia (Spain).bin".into(),
-            version: legaia_prot::DiscVersion::Spain,
+        let europe = DiscProblem::OtherRelease {
+            path: "/games/Legend of Legaia (Europe).bin".into(),
+            version: legaia_prot::DiscVersion::EuropeEnglish,
         };
         assert_eq!(
-            problem_headline(&spain),
-            "Legend of Legaia (Spain) does not play here"
+            problem_headline(&europe),
+            "Legend of Legaia (Europe) does not play here"
         );
-        let msg = problem_message(&spain);
-        assert_eq!(msg[0].0, "It is the release for Spain (SCES-01947).");
+        let msg = problem_message(&europe);
+        assert_eq!(msg[0].0, "It is the release for Europe (SCES-01752).");
         assert!(
             msg[1].0.starts_with("Legaia Explorer can still browse it"),
             "{msg:?}"
@@ -7287,8 +7287,8 @@ mod tests {
             "{msg:?}"
         );
         assert!(
-            spain.to_string().contains("is Legend of Legaia, but"),
-            "{spain}"
+            europe.to_string().contains("is Legend of Legaia, but"),
+            "{europe}"
         );
         // Japan's text and layout differ: Explorer does not read its archive.
         let japan = DiscProblem::OtherRelease {

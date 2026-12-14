@@ -161,7 +161,7 @@ it native.
 The chosen image is checked before it is accepted, through the same reader the
 game boots from: a `.cue` resolves to its `.bin`, the image must be raw
 Mode 2/2352, its `SYSTEM.CNF` must boot `SCUS_942.54` or a build the engine
-maps onto it (the French, German and Italian discs, experimental; the disc card
+maps onto it (the French, German, Italian and Spanish discs, experimental; the disc card
 reads *Legend of Legaia (France) - ready, experimental*), and `PROT.DAT` must
 be present. Another release of the game (the English European, Spanish or
 Japanese disc) is named on the disc card as itself (*Legend of Legaia (Spain)

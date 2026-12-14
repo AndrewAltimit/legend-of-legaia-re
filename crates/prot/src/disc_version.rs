@@ -185,7 +185,7 @@ impl DiscVersion {
 
 /// The sentence a host shows beside a disc that does not play: the builds
 /// that do ([`DiscVersion::plays`]), named as players know them.
-pub const PLAYABLE_RELEASES: &str = "The USA, French, German and Italian discs play.";
+pub const PLAYABLE_RELEASES: &str = "The USA, French, German, Italian and Spanish discs play.";
 
 /// The executable name on a `SYSTEM.CNF` `BOOT=` line (`SCUS_942.54`), without
 /// the `cdrom:\` device prefix and the `;1` version suffix.
@@ -223,7 +223,8 @@ mod tests {
                 DiscVersion::Usa,
                 DiscVersion::France,
                 DiscVersion::Germany,
-                DiscVersion::Italy
+                DiscVersion::Italy,
+                DiscVersion::Spain
             ],
             "PLAYABLE_RELEASES names the builds that play: update its wording"
         );

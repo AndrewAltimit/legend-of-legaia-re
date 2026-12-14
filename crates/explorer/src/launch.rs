@@ -213,7 +213,7 @@ pub fn playable_disc(lib: &Library) -> Result<PathBuf, String> {
 }
 
 /// Whether a disc booting `exe` starts the game: the USA build, or one the
-/// engine runs through a relocation map (the French, German and Italian
+/// engine runs through a relocation map (the French, German, Italian and Spanish
 /// discs, as the game's launcher takes them), else why not.
 fn exe_plays(exe: Option<&str>) -> Result<(), String> {
     use legaia_prot::{DiscVersion, PLAYABLE_RELEASES};
@@ -446,13 +446,14 @@ mod tests {
     #[test]
     fn the_releases_the_engine_maps_play_too() {
         assert_eq!(exe_plays(Some(USA_EXE)), Ok(()));
-        // France, Germany and Italy start through their relocation maps.
-        for exe in ["SCES_019.44", "SCES_019.45", "SCES_019.46"] {
+        // France, Germany, Italy and Spain start through their relocation
+        // maps.
+        for exe in ["SCES_019.44", "SCES_019.45", "SCES_019.46", "SCES_019.47"] {
             assert_eq!(exe_plays(Some(exe)), Ok(()), "{exe}");
         }
-        let spain = exe_plays(Some("SCES_019.47")).unwrap_err();
-        assert!(spain.contains("release for Spain (SCES-01947)"), "{spain}");
-        assert!(spain.ends_with(legaia_prot::PLAYABLE_RELEASES), "{spain}");
+        let europe = exe_plays(Some("SCES_017.52")).unwrap_err();
+        assert!(europe.contains("(SCES-01752)"), "{europe}");
+        assert!(europe.ends_with(legaia_prot::PLAYABLE_RELEASES), "{europe}");
         let other = exe_plays(Some("SLUS_000.01")).unwrap_err();
         assert!(other.contains("not a Legend of Legaia release"), "{other}");
         assert!(exe_plays(None).is_err());
