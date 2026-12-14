@@ -302,6 +302,16 @@ DIAG_GATES: list[dict[str, object]] = [
         "additive": False,
         "note": "the launcher's update check reads releases from this server instead of GitHub (the Android update test's fake release; the app takes it from debug.legaia.update_server); draws nothing",
     },
+    {
+        "env": "LEGAIA_DIAG_X11_STARTUP_RETRY",
+        "additive": False,
+        "note": "set by the engine itself across its restart when the event loop's creation dies in libXi (startup_guard): the fresh starts spent; draws nothing",
+    },
+    {
+        "env": "LEGAIA_DIAG_X11_STARTUP_GUARD_TEST",
+        "additive": False,
+        "note": "startup_guard's unit tests: the child that faults inside the guard; draws nothing",
+    },
 ]
 
 
