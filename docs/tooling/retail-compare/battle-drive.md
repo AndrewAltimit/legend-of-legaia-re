@@ -92,6 +92,10 @@ same state byte. Three refinements:
   screen predates it and stands that gap behind
   (`RetailBattle::displayed_commit_live`): `1945` with step `103` is `2151`, and
   a scan of the frame's depth peaks at `2150`, where the speed lines land too.
+  Where the walker tasks chain across the lag they name it outright: the
+  capture's three tasks end on `2150`, `2048` and `1945`
+  ([a shot that turns nothing](displayed-frame.md#a-shot-that-turns-nothing)),
+  and the seat stands on `2150`.
 - **Label.** That pass is also the one the art-constant arm of the anim
   commit places and opens the art's name label on (`FUN_8004C650`, then
   `FUN_801D8DE8(0x4C, 0)`, `0x8004BB5C..0x8004BC40`), and the displayed

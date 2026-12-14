@@ -135,6 +135,27 @@ fn tasks(ram: &[u8], ctx: u32) -> Vec<Task> {
         .collect()
 }
 
+/// The live walker task's signed increments, in the table's order, where
+/// the pool holds exactly one live task on the RAM's table. The tween table
+/// keeps each increment's size; the spawn signs the task's copy by the way
+/// the component walks (`0x80021318..0x8002144C`), which is the only place a
+/// component already on its endpoint still says which side it came from.
+pub(super) fn live_task_increments(ram: &[u8], ctx: u32) -> Option<[i32; 9]> {
+    let all = tasks(ram, ctx);
+    let rec = |k: u32| {
+        let at = ctx + camera_align::TWEEN_TABLE + k * 4;
+        (
+            i32::from(game_anchors::i16_at(ram, at)).abs(),
+            i32::from(game_anchors::i16_at(ram, at + 2)),
+        )
+    };
+    let mut live = all.iter().filter(|t| {
+        !t.marked && (0..9u32).all(|k| (t.inc[k as usize].abs(), t.end[k as usize]) == rec(k))
+    });
+    let task = live.next()?;
+    live.next().is_none().then_some(task.inc)
+}
+
 /// The pose the walker tasks put on screen `steps.len()` passes before the
 /// RAM's, newest pass first, in the walker's raw space (angles 12-bit, the
 /// eye and the stored focus words); a component is `None` where the chain
@@ -326,6 +347,32 @@ pub(super) fn displayed_raw_pose_on(
                 && n > 0
             {
                 found.retain(|f| walked(f.1));
+            }
+        }
+        // Still several under a framing that turns nothing (every angle
+        // increment `0` on the task and on each candidate): the arcs say
+        // nothing, and the eye and focus endpoints do. A framing re-armed
+        // every pass on a moving shot steps its endpoints a little each pass,
+        // so the task armed just before is the one whose endpoints stand
+        // nearest this task's. `battle_jou_noa_finisher_hold_retail`: the
+        // win-pose script's TR `(1273, 1649)`, `(1276, 1644)`, `(1279,
+        // 1640)` on three tasks.
+        if found.iter().any(|f| f.1 != found[0].1)
+            && (0..2).all(|k| task.inc[k] == 0)
+            && found.iter().all(|f| (0..2).all(|k| f.1.inc[k] == 0))
+        {
+            let far = |prior: &Task| -> i32 {
+                (3..9)
+                    .map(|k| (i32::from(prior.end[k] as i16) - i32::from(task.end[k] as i16)).abs())
+                    .sum()
+            };
+            if let Some(near) = found.iter().map(|f| far(f.1)).min()
+                && found
+                    .iter()
+                    .filter(|f| far(f.1) == near)
+                    .all(|f| f.1 == found.iter().find(|g| far(g.1) == near).unwrap().1)
+            {
+                found.retain(|f| far(f.1) == near);
             }
         }
         let Some(&(t, prior, b, d)) = found.first() else {
@@ -560,7 +607,16 @@ fn stand_open_words_mid_range(
     // holds the endpoint.
     let landed_live =
         |k: usize| live.0.inc[k] != 0 && word(EYE_WORDS[k - 3]) as i16 == live.0.end[k] as i16;
-    if open.is_empty() || !open.iter().all(|&k| landed_live(k)) {
+    // Words an older task landed stay open (below); the live task's own
+    // stand on their middles whatever those do.
+    let open: Vec<usize> = open.into_iter().filter(|&k| landed_live(k)).collect();
+    // A chain whose arms bound no divisor (a framing that turns nothing
+    // leaves the arcs empty, and a cut arms on `d = 1`) admits a whole walk
+    // of values, and its middle means nothing:
+    // `minigame_muscle_dome_retail_skeleton_hyper_arts` cuts TR z `103` a
+    // pass and stood on the cut's own origin.
+    let bounded = chain.iter().map(|c| c.2.0).max().is_some_and(|lo| lo > 1);
+    if open.is_empty() || !bounded {
         return;
     }
     let mids: Vec<(usize, Option<i32>)> = open

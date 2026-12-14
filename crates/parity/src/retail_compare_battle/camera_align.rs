@@ -788,6 +788,7 @@ fn walk_back_pose(
         }
     };
     let results_drift = results_counter_yaw_drift(ram, ctx, steps);
+    let signed = walker_tasks::live_task_increments(ram, ctx);
     let mut back = [0i32; 9];
     for k in (0..9u32).filter(|&k| k != 2) {
         let (inc, _) = rec(k);
@@ -802,7 +803,15 @@ fn walk_back_pose(
         if passes == 0 || inc == 0 || (g == 0 && !landed) {
             continue;
         }
-        let dir = if landed { inc.signum() } else { g.signum() };
+        // A landed component's side is the live task's signed increment
+        // where the pool holds it: the table keeps only the size
+        // (`battle_balden_devil_pump_multi_cutter_mid_cast`'s focus x walked
+        // `-1` a vsync onto `-683`, from above it).
+        let dir = if landed {
+            signed.map_or(inc.signum(), |s| s[k as usize].signum())
+        } else {
+            g.signum()
+        };
         // One pass back is the table's own increment...
         let mut moved = if landed {
             landed_first_pass(inc.abs(), fs, d)

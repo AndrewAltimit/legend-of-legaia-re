@@ -403,6 +403,40 @@ stood x on `15`; the frame stands on `13`, and all three read `.9995` (a sweep
 of the seated focus x reads `.9995` / `.885` / `.830` at `13` / `14` / `15`).
 Grade `disassembly` for the walker's landing rule, `capture` for the still.
 
+## A shot that turns nothing
+
+The chain links a task to its predecessor by the angles' arcs. A framing whose
+angles do not move leaves every arc at zero, and each dead task of the framing
+stands on the same angles. The eye and focus endpoints then say which came
+first: a shot re-armed every pass on a moving target steps its endpoints a
+little each pass, so the task armed just before is the one whose endpoints stand
+nearest (`walker_tasks::displayed_raw_pose_on`).
+
+`battle_jou_noa_finisher_hold_retail` is the win-pose script's close-up, 130
+vsyncs into the results hold: three tasks on pitch `4064` and yaw `2345` with TR
+endpoints `(1273, 1649)`, `(1276, 1644)` and `(1279, 1640)`. The live task
+walked TR y `+1` a vsync and the one before it did too, so the frame two
+step-`3` passes back stands on TR y `1266`, where the ease law's widening share
+put `1263`. The still reads `.9470`, against `.8826`. Grade `disassembly` for
+the tasks, `capture` for the still.
+
+`minigame_muscle_dome_retail_skeleton_hyper_arts` is the same shape on cuts:
+the art's close-up takes TR z a whole gap a pass (`2150`, `2048`, `1945`, each
+increment its gap), and the chain stands the frame on the oldest cut's endpoint
+`2150` where the seat had added two of the table's steps to the RAM's depth
+(`2151`). It reads `.9969`. The chain's arms bound no divisor on such a
+framing, so a word its live task landed is not stood mid-run there.
+
+**A landed component's side.** The tween table keeps each increment's size, and
+the spawn signs the task's copy by the way the component walks
+(`0x80021318..0x8002144C`). A component the RAM finds on its endpoint with its
+increment still set landed on that pass, and the ease law walks it back out the
+side the live task's signed increment names
+(`walker_tasks::live_task_increments`); the table alone reads every such walk
+as upward. `battle_balden_devil_pump_multi_cutter_mid_cast`'s focus x walked
+`-1` a vsync onto `-683` from above: the frame stands on `-675`, the middle of
+the three values its tasks admit, where the upward reading put `-688`.
+
 ## An arm halted inside its pass
 
 A wipe's last action pass arms case 6 on the drifted yaw counter as every

@@ -2094,7 +2094,13 @@ impl RetailBattle {
     /// the frame fits `2150`). The channel keeps reading the RAM's pose.
     pub fn displayed_commit_live(&self) -> legaia_engine_camera::projection::BattleCamPose {
         let (mut live, end) = (self.displayed_cam_live, self.cam_tween.1);
-        if self.camera_behind_commit() && self.cam_tween.0.tr[2] == end.tr[2] {
+        // Only where the walk back left the depth on the RAM's: the walker
+        // tasks name the cuts' own endpoints where they chain (`2150` there),
+        // and that pose already is the frame's.
+        if self.camera_behind_commit()
+            && self.cam_tween.0.tr[2] == end.tr[2]
+            && live.tr[2] == self.cam_tween.0.tr[2]
+        {
             live.tr[2] += 2.0 * f32::from(self.cam_tween_steps[5]);
         }
         live
