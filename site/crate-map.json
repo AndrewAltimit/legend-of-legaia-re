@@ -2880,6 +2880,7 @@
     "platform",
     "replay",
     "scenarios",
+    "startup_guard",
     "touch_host",
     "window",
     "window_placement",
