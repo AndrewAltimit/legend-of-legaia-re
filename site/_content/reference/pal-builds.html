@@ -146,6 +146,38 @@
     <li><strong>The overlays.</strong> A mapped entry is laid out at the USA offsets, and the addresses it forms are moved to where the USA build has the same thing. The pause menu's labels are read where the overlay's own code loads them from, which is how they come out translated.</li>
     <li><strong>Everything else</strong> is read as it is: scene scripts, dialog, fonts, textures, models and sound are the disc's own.</li>
   </ul>
+  <figure class="diagram dg-has-alt">
+    <svg viewBox="0 0 720 290" xmlns="http://www.w3.org/2000/svg" role="img" aria-labelledby="pal-map-title">
+      <title id="pal-map-title">How the engine reads a PAL program in USA coordinates. Top: the PAL disc's program, its runs in the PAL build's order, with bytes only the PAL build has, such as longer strings, between them. The relocation map lists each run as a USA offset, a PAL offset and a length. Bottom: the view the engine reads lays each run at its USA offset, reads bytes only the USA build has as zero, and appends the PAL program as it is; the data segment's pointers are moved into that trailing copy, so a table read at its USA address reaches the translated strings.</title>
+      <defs><marker id="pal-arrow" class="dg-arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0,0 L10,5 L0,10 z"/></marker></defs>
+      <text class="dg-edge-label" x="20" y="22">the PAL disc's program (SCES_019.44, .45, .46)</text>
+      <rect class="dg-node-accent" x="20" y="30" width="170" height="36" rx="3"/><text class="dg-label" x="105" y="53">run A</text>
+      <rect class="dg-node-warn" x="190" y="30" width="60" height="36" rx="3"/><text class="dg-sub" x="220" y="52">PAL only</text>
+      <rect class="dg-node-accent" x="250" y="30" width="200" height="36" rx="3"/><text class="dg-label" x="350" y="53">run B</text>
+      <rect class="dg-node-accent" x="450" y="30" width="250" height="36" rx="3"/><text class="dg-label" x="575" y="53">run C</text>
+      <polygon class="dg-group" points="20,66 190,66 170,170 20,170"/>
+      <polygon class="dg-group" points="250,66 450,66 390,170 200,170"/>
+      <polygon class="dg-group" points="450,66 700,66 540,170 390,170"/>
+      <text class="dg-label" x="322" y="114">relocation map</text>
+      <text class="dg-sub" x="322" y="130">(usa, other, len) per run</text>
+      <text class="dg-edge-label" x="20" y="226">the engine's view, USA coordinates</text>
+      <rect class="dg-node-accent" x="20" y="170" width="150" height="36" rx="3"/><text class="dg-label" x="95" y="193">run A</text>
+      <rect class="dg-node" x="170" y="170" width="30" height="36" rx="3"/>
+      <rect class="dg-node-accent" x="200" y="170" width="190" height="36" rx="3"/><text class="dg-label" x="295" y="193">run B</text>
+      <rect class="dg-node-accent" x="390" y="170" width="150" height="36" rx="3"/><text class="dg-label" x="465" y="193">run C</text>
+      <rect class="dg-node-ok" x="560" y="170" width="140" height="36" rx="3"/><text class="dg-sub" x="630" y="192">PAL program as is</text>
+      <text class="dg-sub" x="185" y="192">zero</text>
+      <path class="dg-edge" d="M300 206 C300 260, 620 260, 630 210" marker-end="url(#pal-arrow)"/>
+      <text class="dg-edge-label" x="290" y="278">data pointers move into the copy, where the PAL strings sit</text>
+    </svg>
+    <figcaption>The executable's view. A run sits at the USA offset the map gives it, so a reader keeps its USA address (the item table at <code>0x8007436C</code> reads the French table); bytes only the USA build has read as zero; and the pointers in the data segment are moved into the trailing copy, where a translated string can be any length. An overlay entry is laid out the same way, with only the addresses that name PAL-only bytes pointing into its appended copy.</figcaption>
+  </figure>
+  <ol class="dg-alt-narrow">
+    <li>The PAL program holds the same runs as the USA one, at other offsets, with bytes only the PAL build has between them.</li>
+    <li>The relocation map lists each run as a USA offset, a PAL offset and a length.</li>
+    <li>The view the engine reads lays each run at its USA offset, reads bytes only the USA build has as zero, and appends the PAL program as it is.</li>
+    <li>The data segment's pointers are moved into that copy, so a table read at its USA address reaches the translated strings.</li>
+  </ol>
   <p>The maps are measured with <code>prot-extract build-map</code> from two extracted discs, and a disc-gated test re-measures each one against the committed file.</p>
 </section>
 

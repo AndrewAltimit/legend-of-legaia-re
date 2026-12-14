@@ -80,7 +80,7 @@
 <pre><code>[ok] matches: Legend of Legaia (USA) - SCUS-94254 - Mode2/2352 .bin</code></pre>
   <p>There are two other outcomes:</p>
   <ul class="bullets">
-    <li><strong>An <code>[unknown]</code> line with the computed SHA-256.</strong> The dump is not the one the tools know: a PAL disc, a re-track, a bad rip. This is not a failure - the extraction tools still run on it - but the fingerprints, offsets, and the randomizer's patches all target the USA build.</li>
+    <li><strong>An <code>[unknown]</code> line with the computed SHA-256.</strong> The dump is not the one the tools know: a PAL disc, a re-track, a bad rip. This is not a failure - the extraction tools still run on it, and the French, German and Italian discs extract in full (<a href="../reference/pal-builds.html#what-works">PAL builds</a>) - but the fingerprints, offsets, and the randomizer's patches all target the USA build.</li>
     <li><strong><code>not a Mode2/2352 disc image: &lt;path&gt;</code>.</strong> The file is not a Mode 2/2352 image at all, and is rejected up front. <a href="#make-a-disc-image">Make the image again</a> with a tool that keeps whole sectors.</li>
   </ul>
 </section>
