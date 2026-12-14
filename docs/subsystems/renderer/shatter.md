@@ -135,7 +135,30 @@ path untouched while the word is zero.
 The battle hosts hand the kernel each object's sweep frame through
 `shatter::bone_sweep_frame`: the object's pose under the body-to-view map
 `engine-world-views::battle_draws::battle_shatter_view` (world scale, camera `Rx(pitch) * Ry(yaw)`, the
-body's facing), measured from the body root. A battle effect part's sweep is
+body's facing), measured from the body root.
+
+Under PSX mode the native window places a battle body's shards as retail's
+`RTPT` does. `FUN_80029DD8` hands each moved vertex, a halfword in the
+object's own frame, to `RTPT` under the object's matrix, so the corner is
+`M * v + T` with the GTE's truncation, the same eye point a whole body's
+corner takes (`ActorGtePlace::battle`, `ActorGteBone`). The window builds
+each object's GTE state for the drawn pose, measures the sweep through it
+(`shatter::gte_sweep_frame`, with the node's eye translation) and lands every
+corner on `shatter::shard_eye_point` (`shatter::shatter_vram_mesh_placed`);
+the body then draws through the camera alone, as a placed body does. An
+`f32` pose over the local shard stands corners a pixel off the packets:
+A shattering body's ghosts and the browser page keep the `f32` pose.
+
+The render scale `+0x72` goes over the shards, not under them: the shatter
+renderer moves the halfwords of the mesh and the node's matrix carries the
+scale (`0x8001B240..0x8001B2C4`). A draw-kind-4 ring node's mesh is built in
+its own halfwords, shattered, and only then scaled
+(`effect_default_arm::default_arm_draw_row_in`), as a part's is
+(`SummonPartDraw::apply_render_state`). Scaled first, each corner rounds a
+second time ahead of a push that multiplies the centroid (`c * v >> 7`, six
+times over at `v = 640`). Freed's assembly (`0x8A`, PROT 0912 arms 8 and 9)
+is fourteen such ring nodes at scale `0xE00` falling `0x100` a pass: its
+arm 8 reads `.9997` a pair and arm 9 `.9962`, the film `.9979`. A battle effect part's sweep is
 measured the same way (`effect_draws::part_shatter_sweep`: the camera, the
 node's `Rx * Ry * Rz` and its render scale, from the node's origin), and a
 shattered part or draw-kind-4 node keeps only the shards inside the depth
