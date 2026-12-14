@@ -475,6 +475,21 @@ impl World {
         if seated {
             self.settle_seated_clips();
         }
+        // A film's inject (`seed_mp_unpaid`) stands ahead of the action
+        // seed, whose recentre `FUN_801EFE44` is what moved retail's live
+        // pairs onto this ground. It writes `+0x34` / `+0x38` only, so the
+        // separation pass of that frame measures the body pairs the last
+        // draw stored, each a pose offset from its body. The ground seats
+        // above stand the pair on the live pair, and a body the lead-in's
+        // prompt camera left undrawn would keep it there: two bodies a pose
+        // apart then read closer than any drawn frame shows them and are
+        // pushed where retail's are not (the heal items' patient and the
+        // monster beside him on `battle_jou_party_vahn_power_punch_open`,
+        // live gap `(82, 112)` against a drawn `(90, 170)`, window `181`).
+        // A mid-cast still's seed carries its own pairs.
+        if self.battle.seed_mp_unpaid {
+            self.refresh_battle_body_pairs();
+        }
         // An item or a Spirit turn pays no MP and resolves no spell target.
         if matches!(self.battle.inflight_category, 1 | 4) {
             self.battle_ctx.camera_variant_pin = self.battle.inflight_variant;

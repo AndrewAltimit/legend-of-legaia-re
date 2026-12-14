@@ -91,6 +91,11 @@ DIAG_GATES: list[dict[str, object]] = [
         "note": "writes the cast module's colour-wash block, the stored ambient and the backdrop cue weight each tick beside a cast recording (`wash.csv`); draws nothing",
     },
     {
+        "env": "LEGAIA_DIAG_CAST_PAIRS",
+        "additive": False,
+        "note": "writes every seat's live pair, body pair, clip, cursor, facing and status word each tick beside a cast recording (`pairs.csv`); draws nothing",
+    },
+    {
         "env": "LEGAIA_DIAG_CAST_GHOSTS",
         "additive": False,
         "note": "writes each after-image ghost's ring pose beside a cast recording (`ghosts.csv`); draws nothing",

@@ -2264,6 +2264,49 @@ impl PlayWindowApp {
             }
             let _ = writeln!(f, "{tick},{}", cols.join(","));
         }
+        // `LEGAIA_DIAG_CAST_PAIRS=1`: `pairs.csv` (no header), per tick the
+        // action state, acting seat and frame step, then per retail seat
+        // 0..7 the live pair, the body pair, whether the body is drawn, its
+        // clip, cursor in sixteenths, facing and status word - the engine half of the
+        // probe's `pairs.csv` (`LEGAIA_PAIRS_TRACE`): what the separation
+        // pass reads, and where a near-camera ghost stands.
+        if std::env::var_os("LEGAIA_DIAG_CAST_PAIRS").is_some()
+            && let Ok(f) = std::fs::OpenOptions::new()
+                .create(true)
+                .append(true)
+                .open(rec.dir.join("pairs.csv"))
+        {
+            let mut f = std::io::BufWriter::new(f);
+            let mut cols = vec!["0,0,0,0,-1,-1,-1,-1,0".to_string(); 8];
+            for (i, a) in w.actors.iter().enumerate().take(pc + 5) {
+                if let Some(c) = cols.get_mut(seat_of(i)) {
+                    let (bx, bz) = a
+                        .battle
+                        .seat
+                        .unwrap_or((a.move_state.world_x, a.move_state.world_z));
+                    *c = format!(
+                        "{},{},{bx},{bz},{},{},{},{},{}",
+                        a.move_state.world_x,
+                        a.move_state.world_z,
+                        i32::from(
+                            a.active && (a.battle.render_color != 0 || a.battle.render_flag == 0)
+                        ),
+                        a.battle.current_anim,
+                        a.battle_animation
+                            .as_ref()
+                            .map_or(-1, |p| i32::from(p.cursor_sixteenths())),
+                        a.battle.facing_angle,
+                        w.raw_status_word(i as u8)
+                    );
+                }
+            }
+            let _ = writeln!(
+                f,
+                "{tick},{st},{acting},{},{}",
+                w.battle.frame_clock.step,
+                cols.join(",")
+            );
+        }
         // `LEGAIA_DIAG_CAST_GHOSTS=1`: `ghosts.csv` (no header), one row per
         // after-image ghost the walk plans this tick - `tick,depth,seat`, the
         // ghost's ring position and whole-keyframe cursor, then the live ring

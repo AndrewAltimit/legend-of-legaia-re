@@ -215,6 +215,17 @@ the slot `+0x04` / `+0x08` points at, `-` empty). The engine writes the same row
 slot's, then the ghost's morph lanes as `lane:weight`), the walk's plan off the pose
 history.
 
+`LEGAIA_PAIRS_TRACE=1` in the recorder's environment writes `pairs.csv`, one row per in-battle
+vsync before and after the inject: the action state, the acting seat and the frame step, then
+per pool seat `0..7` the live pair `+0x34` / `+0x38`, the body pair `+0x3C` / `+0x40`, whether
+the colour word `+0x04` is raised, the clip `+0x1D9`, the node cursor, the facing `+0x46` and the
+status word `+0x16E`. It is what the separation pass `FUN_80051078` reads, and where a body
+beside the camera stands. The engine writes the same columns with
+`--engine-env LEGAIA_DIAG_CAST_PAIRS=1` (`engine/pairs.csv`, no header, engine ticks). Two film
+defects were read off the pair of files: a bystander pushed by a separation pass retail does not
+run, and a Numb member whose idle retail holds on one cursor
+([engine seeds](engine-seeds.md#the-inject-and-the-gate-stand-on-the-captures-bodies)).
+
 The node tick shifts the ring after the pass's root motion, not before, so a ghost stands at its
 pose's own pass (`battle_korb2_kemaro_strike`'s walk back reads this off the morph weight,
 [battle-actor-rendering](../../subsystems/battle-actor-rendering.md#the-after-image-ghost-walk-fun_80049348)).
