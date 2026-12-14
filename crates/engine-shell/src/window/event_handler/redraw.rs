@@ -248,8 +248,10 @@ impl PlayWindowApp {
     /// the track coin retail drew through the recording
     /// (`LEGAIA_FILM_COIN`), the action yaw counter and framing depth the
     /// state held (`LEGAIA_FILM_YAW`) and the block roll's approach terms
-    /// (`LEGAIA_DIAG_FILM_APPROACH`) and the monster picker's recent-target
-    /// ring (`LEGAIA_DIAG_FILM_TARGET_RING`).
+    /// (`LEGAIA_DIAG_FILM_APPROACH`), the monster picker's recent-target
+    /// ring (`LEGAIA_DIAG_FILM_TARGET_RING`), the make-way step's countdown
+    /// and headings (`LEGAIA_DIAG_FILM_MAKE_WAY`) and the ailments the bar
+    /// seeds carry (`bar_seeds::reseat_bar_status`).
     fn seat_film_guard(&mut self) {
         if self.screenshot.as_ref().is_none_or(|sc| {
             sc.film_guard.is_none()
@@ -258,6 +260,7 @@ impl PlayWindowApp {
                 && sc.film_yaw.is_none()
                 && sc.film_approach.is_none()
                 && sc.film_target_ring.is_none()
+                && sc.film_make_way.is_none()
         }) || !self.capture_gate_met()
         {
             return;
@@ -270,7 +273,21 @@ impl PlayWindowApp {
         let yaw = sc.film_yaw.take();
         let approach = sc.film_approach.take();
         let ring = sc.film_target_ring.take();
+        let make_way = sc.film_make_way.take();
         let world = &mut self.session.host.world;
+        // The ailments the state held at the gate: the replay's own fight
+        // may have struck one off on the way.
+        legaia_engine_capture::bar_seeds::reseat_bar_status(world, &sc.battle_bars);
+        if let Some((left, angles)) = make_way {
+            let ctx = &mut world.battle_ctx;
+            eprintln!(
+                "film make way: {left} {angles:?} (was {} {:?})",
+                ctx.dodge_countdown,
+                &ctx.dodge_angles[..7]
+            );
+            ctx.dodge_countdown = left;
+            ctx.dodge_angles[..7].copy_from_slice(&angles);
+        }
         if let Some(ring) = ring {
             let held = &mut world.battle.monster_ai_state.recent_targets;
             eprintln!("film target ring: {ring:?} (was {held:?})");

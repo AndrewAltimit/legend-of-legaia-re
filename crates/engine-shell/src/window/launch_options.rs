@@ -456,6 +456,13 @@ pub struct ScreenshotConfig {
     /// (`FUN_801EC3E4`, `0x801EC5E4..0x801EC64C`) reads both. Set by the
     /// cast-sequence oracle; `None` in play.
     pub film_approach: Option<(i16, i16)>,
+    /// `LEGAIA_DIAG_FILM_MAKE_WAY=<countdown>,<a0>,..,<a6>` (HARNESS): the
+    /// make-way step's countdown `ctx[+0x6D6]` and its seven pool headings
+    /// `ctx[+0x6E6 + slot*2]` a `--physical` film's state held, stood on the
+    /// action context when the capture's gate opens. State `0x14` wrote them
+    /// off where the attacker stood, and the replay armed on its own pass.
+    /// Set by the cast-sequence oracle; `None` in play.
+    pub film_make_way: Option<(i16, [u16; 7])>,
     /// `LEGAIA_DIAG_FILM_TARGET_RING=<s>,<s>,<s>,<s>` (HARNESS): the monster
     /// picker's recent-target ring `0x8007BDBC[0..4]` a `--physical` film's
     /// state held (`255` = empty), stood on the battle when the capture's
@@ -1676,6 +1683,14 @@ impl ScreenshotConfig {
                 .and_then(|v| {
                     let (a, g) = v.trim().split_once(',')?;
                     Some((a.trim().parse().ok()?, g.trim().parse().ok()?))
+                }),
+            film_make_way: std::env::var("LEGAIA_DIAG_FILM_MAKE_WAY")
+                .ok()
+                .and_then(|v| {
+                    let mut w = v.split(',').map(|s| s.trim());
+                    let left = w.next()?.parse().ok()?;
+                    let angles: Vec<u16> = w.map_while(|s| s.parse().ok()).collect();
+                    Some((left, angles.try_into().ok()?))
                 }),
             film_target_ring: std::env::var("LEGAIA_DIAG_FILM_TARGET_RING")
                 .ok()

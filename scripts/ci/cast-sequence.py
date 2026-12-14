@@ -947,6 +947,29 @@ def state_approach_terms(out: Path) -> str | None:
     return f"{attack},{guard}"
 
 
+def state_make_way(out: Path) -> str | None:
+    """The make-way step's countdown `ctx[+0x6D6]` and its seven headings
+    `ctx[+0x6E6 + slot*2]` in the state's own RAM, as `countdown,a0,..,a6`, for
+    a `--physical` film's `LEGAIA_DIAG_FILM_MAKE_WAY`. State `0x14` writes both
+    off where the attacker stood then, and the SM tail steps every bystander
+    along its heading until the countdown drains (`0x801E6814..0x801E6934`), so
+    a replay that armed on another pass carries other words through the gate:
+    `battle_cave01_blue_piura_strike` holds one step due along `0x400` where the
+    replay had three due a few units of heading off, and the second monster
+    stood `29` units from retail's through the strike. A harness seat."""
+    ram = state_ram(read_kv(out / "retail" / "manifest.txt").get("sstate", ""))
+    if ram is None:
+        return None
+    ctx = ram_u32(ram, 0x8007BD24)
+    if not RAM_BASE <= ctx < RAM_TOP - 0x800:
+        return None
+    def u16(a: int) -> int:
+        return ram_u32(ram, a) & 0xFFFF
+    left = u16(ctx + 0x6D6)
+    left = left - 0x10000 if left & 0x8000 else left
+    return ",".join(str(v) for v in [left] + [u16(ctx + 0x6E6 + s * 2) for s in range(7)])
+
+
 def state_target_ring(out: Path) -> str | None:
     """The monster picker's recent-target ring `0x8007BDBC[0..4]` in the state's
     own RAM, for a `--physical` film's `LEGAIA_DIAG_FILM_TARGET_RING`. Each
@@ -2207,6 +2230,8 @@ def record_engine(a, out: Path, keep_pin: bool) -> tuple[bool, int, bool]:
         env["LEGAIA_DIAG_FILM_APPROACH"] = t
     if a.physical and (r := state_target_ring(out)) is not None:
         env["LEGAIA_DIAG_FILM_TARGET_RING"] = r
+    if a.physical and (m := state_make_way(out)) is not None:
+        env["LEGAIA_DIAG_FILM_MAKE_WAY"] = m
     # A spell film enters the cast on the replay's own stream, whose draws
     # before the cast are not retail's: seat retail's word on the cast's
     # begin key unless another rand seat or `--no-cast-rand` says otherwise.

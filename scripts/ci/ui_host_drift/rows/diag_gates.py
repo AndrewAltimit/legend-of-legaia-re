@@ -96,6 +96,11 @@ DIAG_GATES: list[dict[str, object]] = [
         "note": "writes every seat's live pair, body pair, clip, cursor, facing and status word each tick beside a cast recording (`pairs.csv`); draws nothing",
     },
     {
+        "env": "LEGAIA_DIAG_FILM_MAKE_WAY",
+        "additive": False,
+        "note": "stands the make-way step's countdown and headings a film's state held on the action context at the capture's gate; draws nothing",
+    },
+    {
         "env": "LEGAIA_DIAG_CAST_GHOSTS",
         "additive": False,
         "note": "writes each after-image ghost's ring pose beside a cast recording (`ghosts.csv`); draws nothing",
