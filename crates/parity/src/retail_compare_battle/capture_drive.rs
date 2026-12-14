@@ -2179,6 +2179,9 @@ impl RetailBattle {
         {
             return Some(w.saturating_add(64 * self.display_pass_lag).min(0x1000));
         }
+        if let Some(w) = self.cast_exit_backdrop_cue() {
+            return Some(w);
+        }
         if let Some(n) = self.displayed_dim_vsyncs() {
             return Some(64 * n);
         }
@@ -2188,6 +2191,43 @@ impl RetailBattle {
         } else {
             w.saturating_sub(64 * self.display_phase_lag)
         })
+    }
+
+    /// The backdrop weight the displayed frame drew after a cast's exit, where
+    /// the RAM's has already reached `0`. The summon band's `0x37` exit and
+    /// the capture band's `0x71` exit clear the latch and write the ambient
+    /// base `0x21` a channel (`0x801E4E8C..0x801E4EA4`,
+    /// `0x801E5214..0x801E5248`), one above the floor; from there the base
+    /// climbs `2` a vsync and the weight falls `64` a vsync
+    /// (`FUN_80050120`), so an odd base dates the exit: `(base - 0x21) / 2`
+    /// vsyncs back. The weight left one of its ceilings, and the one it left
+    /// is the one that reaches `0` by the RAM's pass yet still stood above it
+    /// on the displayed frame, the display lag earlier; the ceilings stand
+    /// `0x400` apart and the lag's fall is far less, so at most one fits.
+    ///
+    /// `zora_glare_petrify_post` holds base `0x67` over weight `0` on two
+    /// step-`3` passes of lag: thirty-five vsyncs past the exit, the outdoor
+    /// ceiling `0x800` spent at the thirty-second, and the frame on screen,
+    /// at the twenty-ninth, drew `192`. Its backdrop reads a 5-bit step
+    /// bright over the top of the frame without it (`image` `.5675` to
+    /// `.9612`; `.6299`, `.7600` and `.7462` on `64`, `128` and `256`).
+    fn cast_exit_backdrop_cue(&self) -> Option<u16> {
+        if self.backdrop_latch != 0
+            || self.backdrop_cue != Some(0)
+            || !matches!(self.seed_plan(), SeedPlan::Action { .. })
+        {
+            return None;
+        }
+        let base = u16::from(self.ambient_word).checked_sub(0x40)?;
+        let climbed = base
+            .checked_sub(0x21)
+            .filter(|c| c % 2 == 0 && base < 0x80)?;
+        let since = climbed / 2;
+        let shown = since.checked_sub(self.display_pass_lag)?;
+        [0x800u16, 0xC00, 0x1000]
+            .into_iter()
+            .find(|&w| w <= 64 * since && w > 64 * shown)
+            .map(|w| w - 64 * shown)
     }
 
     /// The ambient base the displayed frame coloured the ground grid from, on a

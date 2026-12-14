@@ -346,6 +346,20 @@ the capture's state, and the drive stops before steering there (`battle_garmel_v
 That capture's `image` reads `.414` to `.805` on the RAM's word and `.986` on
 the displayed one.
 
+A cast's exit leaves the weight falling `64` a vsync, and a capture a few
+passes later holds `0` where the frame on screen still drew some. The ambient
+base dates the exit: the summon and capture bands' exits write `0x21` a
+channel as they clear the latch (`0x801E4E8C..0x801E4EA4`,
+`0x801E5214..0x801E5248`) and the base climbs `2` a vsync from there, so an
+odd base stands `(base - 0x21) / 2` vsyncs past it. The ceiling the weight
+left is the one spent by the RAM's pass yet not by the displayed frame's
+(`RetailBattle::cast_exit_backdrop_cue`). `zora_glare_petrify_post` holds
+base `0x67` over weight `0` on two step-`3` passes of lag: thirty-five vsyncs
+past the exit, the outdoor ceiling `0x800` spent at the thirty-second, `192`
+on screen. Without it the backdrop reads a 5-bit step bright over the top of
+the frame (`image` `.5675` exact, `.9612` with it; `.6299`, `.7600` and
+`.7462` on `64`, `128` and `256`).
+
 A monster's magic band seats the same word: the clip commit raises the latch
 (`0x8004E2C0`), so the weight and the ambient base run from there, and a frame
 the RAM holds after a clip's first passes drew both a display lag earlier

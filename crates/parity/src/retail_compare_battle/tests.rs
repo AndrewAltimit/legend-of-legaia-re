@@ -3389,6 +3389,19 @@ fn a_falling_backdrop_weight_shows_its_lagging_passes() {
     assert_eq!(b.displayed_ambient_base(), Some(0x38));
     b.ambient_word = 0xC0;
     assert_eq!(b.displayed_ambient_base(), None);
+    // A cast's exit left the base on `0x21`: thirty-five vsyncs on, the
+    // outdoor ceiling is spent in RAM and stood at `192` six vsyncs back
+    // (`zora_glare_petrify_post`).
+    b.ambient_word = 0x40 + 0x67;
+    b.backdrop_cue = Some(0);
+    b.display_pass_lag = 6;
+    assert_eq!(b.displayed_backdrop_cue(), Some(192));
+    assert_eq!(b.displayed_ambient_base(), Some(0x67 - 12));
+    // Long past every ceiling's fall, and off an even base, nothing is seated.
+    b.ambient_word = 0x40 + 0x7F;
+    assert_eq!(b.displayed_backdrop_cue(), None);
+    b.ambient_word = 0x40 + 0x66;
+    assert_eq!(b.displayed_backdrop_cue(), None);
 }
 
 /// Case 7 re-arms `ceil(gap / 0xC)` from `0x700` under the approach's case 6,
