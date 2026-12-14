@@ -49,8 +49,12 @@ impl PlayWindowApp {
         let Some(session) = self.boot_ui.logos_session() else {
             return Vec::new();
         };
+        let pair = self
+            .publisher_logos
+            .as_ref()
+            .and_then(|a| a.pair_quads.as_ref());
         let packets: Vec<legaia_engine_ui::boot_logos::LogoPacketView> = session
-            .current_packets()
+            .current_packets_on(pair)
             .into_iter()
             .map(|p| legaia_engine_ui::boot_logos::LogoPacketView {
                 xy: p.xy,
@@ -100,7 +104,7 @@ impl PlayWindowApp {
         // wash stays here, over it.
         let on_stage = self.boot_logo_psx_stage();
         let quads: Vec<LogoQuadView> = session
-            .current_quads()
+            .current_quads_on(assets.pair_quads.as_ref())
             .iter()
             .filter(|_| !on_stage)
             .map(|q| LogoQuadView {

@@ -182,6 +182,12 @@ impl Font {
     /// UTF-8 bytes. Use [`Font::layout`] directly when you have a pre-encoded
     /// dialog string.
     pub fn layout_ascii(&self, text: &str) -> Layout {
+        self.layout_ascii_padded(text, 0)
+    }
+
+    /// [`Self::layout_ascii`] on a line drawn with glyph padding
+    /// `glyph_pad` ([`Self::layout_padded`]).
+    pub fn layout_ascii_padded(&self, text: &str, glyph_pad: u32) -> Layout {
         let mut bytes = Vec::with_capacity(text.len());
         for c in text.chars() {
             match u8::try_from(u32::from(c)) {
@@ -189,7 +195,7 @@ impl Font {
                 Err(_) => bytes.extend_from_slice(c.encode_utf8(&mut [0; 4]).as_bytes()),
             }
         }
-        self.layout(&bytes)
+        self.layout_padded(&bytes, glyph_pad)
     }
 
     /// Lay out `text` with word-wrap at `box_width_px` pixels. Words

@@ -679,6 +679,30 @@ impl Font {
         }
     }
 
+    /// The glyph padding the crawl roller draws its lines with. The NA
+    /// roller `FUN_80037174` leaves the padding word alone and it reads `0`
+    /// under a crawl; the PAL roller saves it, stores `1` around its measure
+    /// and draw calls and restores it (Spanish `0x80038364..0x80038394`:
+    /// `lw s0`, `sw 1`, `jal` measure, `jal` draw, `sw s0`), so a PAL crawl
+    /// line is in the dialog face.
+    // PORT: FUN_80037174 (PAL sibling: the padding word around the line, Spanish 0x80038364..0x80038394)
+    pub fn crawl_glyph_pad(&self) -> u32 {
+        u32::from(self.dialog_face.is_some())
+    }
+
+    /// What a crawl line's `0x1F` lead adds to the roller's measure of it:
+    /// the measure walks every byte (`widths[b] + pad + 1`), the lead
+    /// included, from the table the line's padding selects.
+    pub fn crawl_lead_advance(&self) -> u32 {
+        let pad = self.crawl_glyph_pad();
+        let width = match &self.dialog_face {
+            Some(face) => face.widths[0x1F],
+            // The NA table's byte for `0x1F` (`0x80073F3B`) is `0`.
+            None => 0,
+        };
+        u32::from(width) + pad + INTER_GLYPH_PAD as u32
+    }
+
     /// Atlas rows to add to a glyph cell's origin on a line drawn with glyph
     /// padding `pad`: the dialog face's page, or `0`.
     pub fn face_atlas_y(&self, pad: u32) -> u32 {

@@ -19,11 +19,13 @@
 //! Immediately after the op come exactly `N` **pages**, each encoded as:
 //!
 //! ```text
-//! 0x1F  <printable ASCII bytes...>  0x00
+//! 0x1F  <glyph bytes...>  0x00
 //! ```
 //!
 //! `0x1F` (ASCII Unit Separator) marks the start of a page; `0x00` terminates
-//! it. The bytes between are plain 7-bit ASCII (the US English narration),
+//! it. The bytes between are plain 7-bit ASCII on the NA disc, with the
+//! font's accented cells (`0x80..=0xBF`) beside it on the French, German,
+//! Italian and Spanish ones,
 //! plus the dialog renderer's two-byte name escapes (`0xC1..=0xC7` and an
 //! operand). A page typically corresponds to one rendered subtitle line.
 //!
@@ -64,6 +66,9 @@ pub struct NarrationPage {
 /// The name-escape families a page may carry (`0xC1` character, `0xC2` /
 /// `0xC4` item, ...), each followed by one operand byte.
 const NAME_ESCAPES: std::ops::RangeInclusive<u8> = 0xC1..=0xC7;
+
+/// The font's accented Latin cells, below the name escapes.
+const ACCENT_CELLS: std::ops::RangeInclusive<u8> = 0x80..=0xBF;
 
 /// How a narration block presents on screen.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -118,8 +123,7 @@ impl NarrationBlock {
     /// presented separately from the decoded [`pages`](Self::pages).
     pub fn byte_span(&self) -> (usize, usize) {
         let end = match self.pages.last() {
-            // A page is `[0x1F][text bytes][0x00]`; text is 7-bit ASCII, so
-            // its byte length equals its `char` length. End is one past the
+            // A page is `[0x1F][raw bytes][0x00]`. End is one past the
             // `0x00`: offset + 1 (start marker) + text + 1 (terminator).
             Some(last) => last.offset + 2 + last.raw.len(),
             None => {
@@ -153,7 +157,7 @@ const PAGE_END: u8 = 0x00;
 /// Decode the `0x1F`/`0x00`-framed page that starts at `body[start]` (which
 /// must be the `0x1F` marker). Returns the decoded page and the index just
 /// past its `0x00` terminator, or `None` if the run is not a valid page
-/// (non-ASCII byte, or no terminator before the buffer ends).
+/// (a byte that is no glyph, or no terminator before the buffer ends).
 fn read_page(body: &[u8], start: usize) -> Option<(NarrationPage, usize)> {
     if body.get(start) != Some(&PAGE_START) {
         return None;
@@ -185,8 +189,11 @@ fn read_page(body: &[u8], start: usize) -> Option<(NarrationPage, usize)> {
             j += 2;
             continue;
         }
-        // Everything else is plain 7-bit printable ASCII.
-        if !(0x20..0x7F).contains(&b) {
+        // Everything else is a glyph: printable ASCII, or one of the
+        // font's accented Latin cells (`0x80..=0xBF`), which the French,
+        // German, Italian and Spanish scripts spell their pages with. The
+        // text keeps such a byte as the `char` of the same value.
+        if !(0x20..0x7F).contains(&b) && !ACCENT_CELLS.contains(&b) {
             return None;
         }
         text.push(b as char);
@@ -420,16 +427,33 @@ mod tests {
     }
 
     #[test]
-    fn rejects_non_ascii_page_bytes() {
+    fn rejects_page_bytes_that_are_no_glyph() {
+        for bad in [0x05u8, 0x7F, 0xC8, 0xFF] {
+            let mut body = vec![OP_MENU_CTRL_EXT, EXT_TARGET_CUTSCENE, OP0_NARRATION, 0x01];
+            body.push(PAGE_START);
+            body.extend_from_slice(&[0x48, bad, 0x49]);
+            body.push(PAGE_END);
+            let blocks = parse_narration(&body);
+            // The op is recognised (0x1F follows) but the page fails to decode.
+            assert_eq!(blocks.len(), 1, "{bad:#x}");
+            assert_eq!(blocks[0].pages.len(), 0, "{bad:#x}");
+            assert!(!blocks[0].count_matches());
+        }
+    }
+
+    /// The translated discs spell pages with the font's accented cells; the
+    /// text keeps each as the `char` of the same value.
+    #[test]
+    fn a_page_keeps_its_accented_cells() {
         let mut body = vec![OP_MENU_CTRL_EXT, EXT_TARGET_CUTSCENE, OP0_NARRATION, 0x01];
         body.push(PAGE_START);
-        body.extend_from_slice(&[0x48, 0x80, 0x49]); // 0x80 is not printable ASCII
+        body.extend_from_slice(&[0x48, 0x82, 0xA4]);
         body.push(PAGE_END);
         let blocks = parse_narration(&body);
-        // The op is recognised (0x1F follows) but the page fails to decode.
-        assert_eq!(blocks.len(), 1);
-        assert_eq!(blocks[0].pages.len(), 0);
-        assert!(!blocks[0].count_matches());
+        assert!(blocks[0].count_matches());
+        assert_eq!(blocks[0].pages[0].text, "H\u{82}\u{a4}");
+        assert_eq!(blocks[0].pages[0].raw, [0x48, 0x82, 0xA4]);
+        assert_eq!(blocks[0].byte_span().1, body.len());
     }
 
     #[test]
@@ -488,7 +512,7 @@ mod tests {
         // Op present, declares 1 page, but the page fails to decode.
         let mut body = vec![OP_MENU_CTRL_EXT, EXT_TARGET_CUTSCENE, OP0_NARRATION, 0x01];
         body.push(PAGE_START);
-        body.extend_from_slice(&[0x48, 0x80, 0x49]); // 0x80 not printable
+        body.extend_from_slice(&[0x48, 0x05, 0x49]); // 0x05 is no glyph
         body.push(PAGE_END);
         let blocks = parse_narration(&body);
         assert_eq!(blocks.len(), 1);

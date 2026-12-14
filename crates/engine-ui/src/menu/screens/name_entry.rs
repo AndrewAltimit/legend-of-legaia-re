@@ -330,7 +330,10 @@ pub fn cutscene_narration_draws_for(
     if text.is_empty() {
         return Vec::new();
     }
-    let layout = font.layout_ascii(text);
+    // A card is the dialog pager's box, and the pager's lines are padded:
+    // on a PAL disc that is the dialog face (`Font::crawl_glyph_pad` is the
+    // same test). The NA card keeps its measured unpadded placement.
+    let layout = font.layout_ascii_padded(text, font.crawl_glyph_pad());
     let left_x = center_x - (layout.advance_x as i32 / 2);
     text_draws_for(&layout, (left_x, top_y), color)
 }
@@ -354,7 +357,14 @@ pub const CRAWL_LEAD_ADVANCE: i32 = 1;
 /// centre on `0xA0` and the halving floors.
 // PORT: FUN_80037174 (the line's x, 0x80037588..0x800375AC)
 pub const fn crawl_line_left_x(text_advance: i32) -> i32 {
-    (0x140 - (text_advance + CRAWL_LEAD_ADVANCE)) >> 1
+    crawl_line_left_x_led(text_advance, CRAWL_LEAD_ADVANCE)
+}
+
+/// [`crawl_line_left_x`] for a lead of `lead` pixels
+/// (`Font::crawl_lead_advance`: the PAL roller measures in the dialog face,
+/// whose `0x1F` cell has a width).
+pub const fn crawl_line_left_x_led(text_advance: i32, lead: i32) -> i32 {
+    (0x140 - (text_advance + lead)) >> 1
 }
 /// Stage-space top row of the title card's first page (the capture-pinned
 /// band `y = 92..130`).
@@ -385,8 +395,9 @@ pub fn cutscene_text_stage_draws(
         if !(0..=240 - 8).contains(&y) || text.is_empty() {
             continue;
         }
-        let layout = font.layout_ascii(text);
-        let left_x = crawl_line_left_x(layout.advance_x as i32);
+        let layout = font.layout_ascii_padded(text, font.crawl_glyph_pad());
+        let left_x =
+            crawl_line_left_x_led(layout.advance_x as i32, font.crawl_lead_advance() as i32);
         out.extend(text_draws_for(&layout, (left_x, y), color));
     }
     for (i, text) in card.iter().enumerate() {

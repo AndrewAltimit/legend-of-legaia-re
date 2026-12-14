@@ -476,4 +476,14 @@ fn a_padded_line_draws_from_the_dialog_face() {
         .sum();
     assert_eq!(padded.advance_x, plain.advance_x + extra);
     assert_eq!(font.advance_padded(b'A', 0), base.advance_of(b'A'));
+
+    // The crawl: unpadded with a one-pixel lead on the NA face, padded by
+    // one with the second table's `0x1F` width in the lead on the PAL one.
+    assert_eq!((base.crawl_glyph_pad(), base.crawl_lead_advance()), (0, 1));
+    assert_eq!(font.crawl_glyph_pad(), 1);
+    assert_eq!(font.crawl_lead_advance(), u32::from(wide[0x1F]) + 2);
+    assert_eq!(
+        font.layout_ascii_padded("Ab c", 1),
+        font.layout_padded(text, 1)
+    );
 }

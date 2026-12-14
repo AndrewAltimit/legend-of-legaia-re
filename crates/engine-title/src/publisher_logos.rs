@@ -129,6 +129,34 @@ pub const LOGO_QUADS: [&[LogoQuad]; LOGO_COUNT] = [
     &[],
 ];
 
+/// The publisher pair's two quads from its descriptors (records 2 and 3 of
+/// the table behind the fourth TIM), by the pair drawer's own arithmetic:
+/// `FUN_801D0868` centres the left record on `320 - w/2` and the right on
+/// `320 + w/2`, both at `y = 224`, and the emitter spans half-extents
+/// `w >> 1` / `h >> 1` either side. On the NA build this is the SCEA row of
+/// [`LOGO_QUADS`]; the PAL builds' SCEE logo is narrower (`0xF2` and `0xF0`
+/// texels against `0xFD` and `0xFC`), and drawn at the NA widths its two
+/// halves run past their text and leave a seam.
+// PORT: FUN_801d0868 (the pair's centres from each record's own width)
+pub fn publisher_pair_quads(left: &[u8; 20], right: &[u8; 20]) -> [LogoQuad; 2] {
+    const CENTRE: (i32, i32) = (320, 224);
+    let quad = |rec: &[u8; 20], side: i32| {
+        let (u, v, w, h) = (
+            u32::from(rec[8]),
+            u32::from(rec[9]),
+            u32::from(rec[10]),
+            u32::from(rec[11]),
+        );
+        let (hw, hh) = ((w >> 1) as i32, (h >> 1) as i32);
+        let cx = CENTRE.0 + side * (w / 2) as i32;
+        LogoQuad {
+            src: (u, v, w, h),
+            dst: (cx - hw, CENTRE.1 - hh, 2 * hw as u32, 2 * hh as u32),
+        }
+    };
+    [quad(left, -1), quad(right, 1)]
+}
+
 /// Neutral brightness in the retail emitter.
 ///
 /// The logo quads are **opaque** `POLY_GT4`s (GP0 code `0x3C`); the fade
@@ -293,6 +321,10 @@ pub struct LogosAtlas {
     /// samples to draw the untextured [`WASH_RECT`] quad through its sprite
     /// overlay.
     pub white: LogoRect,
+    /// The publisher pair's quads when this disc's descriptors place them
+    /// off the NA row of [`LOGO_QUADS`] ([`publisher_pair_quads`]): a PAL
+    /// disc's SCEE logo. `None` draws the table's row.
+    pub pair_quads: Option<[LogoQuad; 2]>,
 }
 
 /// Side of the [`LogosAtlas::white`] block.
@@ -350,12 +382,18 @@ pub fn build_atlas_from_init_pak(prot_0895_bytes: &[u8]) -> anyhow::Result<Logos
         atlas[off..off + (WHITE_BLOCK * 4) as usize].fill(0xFF);
     }
 
+    let pair_quads = pak
+        .descriptors
+        .as_ref()
+        .map(|d| publisher_pair_quads(&d[2], &d[3]))
+        .filter(|q| q[..] != *LOGO_QUADS[LOGO_SCEA]);
     Ok(LogosAtlas {
         rgba: atlas,
         width: atlas_w,
         height: atlas_h,
         rects,
         white: (0, y_cursor, WHITE_BLOCK, WHITE_BLOCK),
+        pair_quads,
     })
 }
 
@@ -700,6 +738,25 @@ impl PublisherLogosSession {
             .collect()
     }
 
+    /// [`Self::current_quads`] on a disc whose publisher pair has its own
+    /// quads ([`LogosAtlas::pair_quads`]).
+    pub fn current_quads_on(&self, pair: Option<&[LogoQuad; 2]>) -> Vec<LogoQuad> {
+        match (self.current_step(), pair) {
+            (Some(s), Some(pair)) if s.logo == LOGO_SCEA => pair.to_vec(),
+            _ => self.current_quads().to_vec(),
+        }
+    }
+
+    /// [`Self::current_packets`] on such a disc.
+    pub fn current_packets_on(&self, pair: Option<&[LogoQuad; 2]>) -> Vec<LogoPacket> {
+        let logo = self.current_logo();
+        let level = self.retail_level();
+        self.current_quads_on(pair)
+            .iter()
+            .map(|q| LogoPacket::of(logo, q, level))
+            .collect()
+    }
+
     /// The quads to draw for the current logo, in the [`STAGE`] space.
     pub fn current_quads(&self) -> &'static [LogoQuad] {
         match self.current_step() {
@@ -983,5 +1040,24 @@ mod tests {
         assert!(s.is_done());
         assert_eq!(s.current_logo(), LOGO_COUNT);
         assert!(s.current_quads().is_empty());
+    }
+
+    /// The pair's quads from its descriptors: the NA records give the NA
+    /// row, the PAL records a narrower pair that still meets at `x = 320`.
+    #[test]
+    fn the_publisher_pair_follows_its_descriptors() {
+        let rec = |v: u8, w: u8| {
+            let mut r = [0u8; 20];
+            r[1] = 0x10;
+            (r[9], r[10], r[11]) = (v, w, 0x40);
+            r
+        };
+        let na = publisher_pair_quads(&rec(0, 0xFD), &rec(0x40, 0xFC));
+        assert_eq!(na[..], *LOGO_QUADS[LOGO_SCEA]);
+        let pal = publisher_pair_quads(&rec(0, 0xF2), &rec(0x40, 0xF0));
+        assert_eq!(pal[0].src, (0, 0, 242, 64));
+        assert_eq!(pal[0].dst, (78, 192, 242, 64));
+        assert_eq!(pal[1].src, (0, 64, 240, 64));
+        assert_eq!(pal[1].dst, (320, 192, 240, 64));
     }
 }

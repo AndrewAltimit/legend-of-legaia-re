@@ -71,6 +71,11 @@ pub struct InitPak<'a> {
     /// The four publisher-logo TIMs in the canonical display order:
     /// `[PROKION, Contrail, SCEA, WARNING]`.
     pub logos: [PublisherLogoTim<'a>; PUBLISHER_LOGO_COUNT],
+    /// The six 20-byte sprite descriptors that follow the fourth TIM
+    /// (`0x801F369C` on the NA build): `[u32 scale][u16 tpage][u16 clut]
+    /// [u8 u][u8 v][u8 w][u8 h][8 colour bytes]`. `None` when the bytes
+    /// there are not six records at scale `0x1000`.
+    pub descriptors: Option<[[u8; 20]; 6]>,
 }
 
 /// Parse the boot `init.pak` (PROT 0895) bytes.
@@ -96,7 +101,21 @@ pub fn parse(bytes: &[u8]) -> Result<InitPak<'_>> {
         logos.push(logo);
     }
 
+    // The descriptor table sits right behind the fourth TIM on every build.
+    let descriptors = (|| {
+        let mut out = [[0u8; 20]; 6];
+        for (i, rec) in out.iter_mut().enumerate() {
+            let at = off + i * 20;
+            rec.copy_from_slice(bytes.get(at..at + 20)?);
+            if rec[..4] != [0x00, 0x10, 0x00, 0x00] {
+                return None;
+            }
+        }
+        Some(out)
+    })();
+
     Ok(InitPak {
+        descriptors,
         logos: [
             logos.remove(0),
             logos.remove(0),

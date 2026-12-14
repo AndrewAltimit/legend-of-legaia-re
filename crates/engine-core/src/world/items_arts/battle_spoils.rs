@@ -142,8 +142,11 @@ impl World {
         // Retail scales the summed EXP by 3/4 then ceiling-divides among the
         // living members (`FUN_8004E568` `8004e568.txt:461`), NOT a plain
         // floor-divide of the raw sum.
-        let per_member_xp =
-            legaia_engine_battle_vm::battle_formulas::victory_exp_per_member(xp_reward, divisor);
+        let per_member_xp = legaia_engine_battle_vm::battle_formulas::victory_exp_per_member_for(
+            xp_reward,
+            divisor,
+            self.toggles.region_rules.spoils,
+        );
         if per_member_xp == 0 {
             return Vec::new();
         }
@@ -314,7 +317,11 @@ impl World {
         let gold_credited = if no_reward {
             0
         } else {
-            legaia_engine_battle_vm::battle_formulas::victory_gold_finalize(gold_acc, more_gold)
+            legaia_engine_battle_vm::battle_formulas::victory_gold_finalize_for(
+                gold_acc,
+                more_gold,
+                self.toggles.region_rules.spoils,
+            )
         };
         if no_reward {
             xp_total = 0;
@@ -327,8 +334,11 @@ impl World {
         let alive = (0..usize::from(self.party.party_count))
             .filter(|&i| self.actors.get(i).is_some_and(|a| a.battle.hp > 0))
             .count() as u32;
-        let xp_share =
-            legaia_engine_battle_vm::battle_formulas::victory_exp_per_member(xp_total, alive);
+        let xp_share = legaia_engine_battle_vm::battle_formulas::victory_exp_per_member_for(
+            xp_total,
+            alive,
+            self.toggles.region_rules.spoils,
+        );
         let level_ups = if xp_total > 0 {
             self.apply_battle_xp(xp_total)
         } else {

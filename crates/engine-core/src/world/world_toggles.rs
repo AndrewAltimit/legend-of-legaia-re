@@ -3,8 +3,58 @@
 //! One subsystem's state, held as a unit on the composite [`World`].
 //! Fields keep their retail provenance notes.
 
+/// The rules that differ between the retail builds' programs, keyed by the
+/// disc the session runs ([`RegionRules::for_disc`]). The default is the NA
+/// executable's.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub struct RegionRules {
+    /// Which spoils routine pays a won battle.
+    pub spoils: legaia_engine_battle_vm::battle_formulas::SpoilsRule,
+    /// The battle loader installs a monster's six stats as its record
+    /// carries them. The NA loader `FUN_80054CB0` boosts four of them by the
+    /// fight's class; the PAL loaders copy each halfword straight into its
+    /// actor pair and go on to the spell list (Spanish
+    /// `0x80055F74..0x80056038`), and carry no read of the class byte
+    /// `ctx[+0x287]` at all.
+    pub raw_enemy_stats: bool,
+}
+
+impl RegionRules {
+    /// The French, German, Italian and Spanish executables' rules.
+    pub const PAL: Self = Self {
+        spoils: legaia_engine_battle_vm::battle_formulas::SpoilsRule::Pal,
+        raw_enemy_stats: true,
+    };
+
+    /// The rules of the disc a session opened: [`Self::PAL`] on a 50 Hz
+    /// build, the NA rules otherwise (and for a source that names no build).
+    pub fn for_disc(version: Option<legaia_prot::DiscVersion>) -> Self {
+        match version {
+            Some(v) if v.is_pal() => Self::PAL,
+            _ => Self::default(),
+        }
+    }
+
+    /// The six stats the loader installs for `def` in a fight of this class.
+    // PORT: FUN_80054CB0 (PAL sibling: the unboosted record copy)
+    pub fn installed_stats(
+        &self,
+        def: &legaia_engine_battle::monster_catalog::MonsterDef,
+        scripted: bool,
+    ) -> [u16; 6] {
+        if self.raw_enemy_stats && def.raw_stats != [0u16; 6] {
+            def.raw_stats
+        } else {
+            def.installed_stats(scripted)
+        }
+    }
+}
+
 /// Engine behaviour toggles: the live gameplay loop, VM-driven dialogue, damage finish, monster targeting, select-attack option, flashing reduction and the entry pulse gate.
 pub struct WorldToggles {
+    /// The build-specific rules ([`RegionRules`]): the NA executable's by
+    /// default, the PAL ones when the session opened a PAL disc.
+    pub region_rules: RegionRules,
     /// Scene-entry VDF pulse **enhancement** gate
     /// ([`crate::world::World::install_entry_vdf_pulse`]). On by default; clearing it
     /// keeps every never-retail-armed morph pack (jou's flesh ground)
@@ -1325,6 +1375,7 @@ pub fn scale_gold_permille(gold: u16, permille: u16) -> u16 {
 impl WorldToggles {
     pub fn new() -> Self {
         Self {
+            region_rules: RegionRules::default(),
             entry_pulse_enabled: true,
             reduce_flashing: true,
             draw_dither: true,

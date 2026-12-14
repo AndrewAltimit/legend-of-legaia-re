@@ -36,6 +36,10 @@ impl<S: AudioSink> BootSession<S> {
         // it never engages a placement's script (only a touch does), so the headless drivers - ladders,
         // oracles, the retail comparison corpus - see the world a player sees.
         host.world.npcs.animate = true;
+        // The disc's own rules: a PAL build pays its own spoils and installs
+        // its monsters unboosted.
+        host.world.toggles.region_rules =
+            legaia_engine_core::world::RegionRules::for_disc(host.index.disc_version());
 
         // Retail proportional dialog font off the disc (no save state). See
         // `BootSession::dialog_font`.
