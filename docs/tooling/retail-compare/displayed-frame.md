@@ -375,6 +375,26 @@ from `2318`. The frame stands on `2318`: a sweep of the displayed yaw reads
 `2320` / `2321`. Grade `disassembly` for the tasks and the step's source,
 `capture` for the sweep.
 
+## A word past its task's endpoint
+
+The walker steps an eye or focus word by its increment and stores the endpoint
+over it once the word stands beyond the endpoint in the increment's direction
+(`0x80021598..0x800215C8`, `0x8002162C..0x8002165C`). So a word the chain finds
+past a task's endpoint the way that task walks is not one its walk left: the
+walker would have landed it. Something wrote the word behind the walker on those
+passes, and the chain stands it where it is instead of stepping it back along
+the task's increment (`walker_tasks::displayed_raw_pose_on`).
+
+The three `super_queue_replace_*` stills hold one frame. The seed's table walked
+one step-`2` pass from focus `(13, 393)`; the task before it, the commit's
+framing, walks focus x `-1` a vsync toward `49` and holds z on `445`. Both words
+are off that framing, x on the far side of its endpoint, so the focus was
+written behind the walker ahead of the seed (which routine writes it is open).
+Stepped back along the `-1`, the seat
+stood x on `15`; the frame stands on `13`, and all three read `.9995` (a sweep
+of the seated focus x reads `.9995` / `.885` / `.830` at `13` / `14` / `15`).
+Grade `disassembly` for the walker's landing rule, `capture` for the still.
+
 ## An arm halted inside its pass
 
 A wipe's last action pass arms case 6 on the drifted yaw counter as every

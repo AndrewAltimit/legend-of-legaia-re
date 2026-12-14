@@ -210,9 +210,16 @@ pub(super) fn displayed_raw_pose_on(
         b[1] = task.angle_before(1, t);
         for k in 3..9 {
             b[k] = pose[k].and_then(|p| {
+                let gap = i32::from(task.end[k] as i16) - i32::from(p as i16);
+                // A word past the endpoint the way the task walks is not one
+                // its walk left: the walker stores the endpoint over any word
+                // it steps beyond it (`0x80021598..0x800215C8`), so something
+                // else wrote this one after the walker ran, and it stood.
+                if task.inc[k] != 0 && gap != 0 && gap.signum() != task.inc[k].signum() {
+                    return Some(p);
+                }
                 // A word on its endpoint may have landed there.
-                (task.inc[k] == 0 || (p as i16) != (task.end[k] as i16))
-                    .then(|| p - t * task.inc[k])
+                (task.inc[k] == 0 || gap != 0).then(|| p - t * task.inc[k])
             });
         }
         b

@@ -4646,6 +4646,61 @@ fn put_walker_task(
     }
 }
 
+/// `super_queue_replace_*`: the seed's table (yaw to `4062`) walked one
+/// step-`2` pass from focus `(13, 393)`, and the task before it walks focus x
+/// `-1` a vsync toward `49`. A word at `13` is past that endpoint the way the
+/// task walks, where its walker would have stored `49` over it: the focus
+/// was written behind the walker, and the frame stands on `13`.
+#[test]
+fn a_word_past_its_tasks_endpoint_was_not_walked_there() {
+    let mut ram = vec![0u8; 0x20_0000];
+    let ctx = 0x800E_B654;
+    put32(&mut ram, BATTLE_CTX, ctx);
+    let live = [
+        (0, 128),
+        (86, 4062),
+        (0, 0),
+        (0, 0),
+        (6, 1024),
+        (205, 4915),
+        (-1, 7),
+        (0, 0),
+        (-6, 331),
+    ];
+    for (k, (inc, end)) in live.into_iter().enumerate() {
+        let at = ctx + camera_align::TWEEN_TABLE + k as u32 * 4;
+        put16(&mut ram, at, inc.unsigned_abs());
+        put16(&mut ram, at + 2, end as u16);
+    }
+    put16(&mut ram, 0x8007_B790, 128);
+    put16(&mut ram, 0x8007_B792, 3205);
+    put32(&mut ram, 0x8008_40BC, 972);
+    put32(&mut ram, 0x8008_40C0, 2867);
+    put32(&mut ram, 0x8008_9118, 11);
+    put32(&mut ram, 0x8008_9120, 381);
+    put_walker_task(&mut ram, ctx, 127, false, live, [0, 857, 0]);
+    let commit = |yaw_end: i16, fx: (i16, i16)| {
+        [
+            (0, 128),
+            (1, yaw_end),
+            (0, 0),
+            (0, 0),
+            (0, 960),
+            (0, 2457),
+            fx,
+            (0, 0),
+            (0, 445),
+        ]
+    };
+    put_walker_task(&mut ram, ctx, 115, true, commit(3035, (-1, 49)), [0, 2, 0]);
+    put_walker_task(&mut ram, ctx, 135, true, commit(3031, (-1, 50)), [0, 4, 0]);
+    let pose = walker_tasks::displayed_raw_pose(&ram, ctx, &[2, 2]).expect("a chain");
+    assert_eq!(
+        (pose[1], pose[4], pose[5], pose[6], pose[8]),
+        (Some(3031), Some(960), Some(2457), Some(13), Some(393))
+    );
+}
+
 /// `nivora_duel_pre_plasma_strike`: a duration history of step `2`
 /// throughout, yet the task before the live one walked three vsyncs (yaw
 /// `2318` to `2324` by `2`): the entry that pass read its step off is the one
