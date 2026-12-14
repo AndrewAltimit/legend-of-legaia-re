@@ -2097,7 +2097,11 @@ window.LegaiaUtil.installMethods(TmdRenderer, class {
    * unlifted draw and for `p = null` (the pass's reset). Returns what is
    * staged now. */
   _stageDepthLift(p, cur) {
-    const want = (p && p.lift && !p.psxPlaced) ? (p.liftDepth || 0) : 0;
+    /* A frame drawn by entry (_linkTotal) takes no depth lift: the link order
+     * settles two coplanar draws there, as on the console, and a pulled decal
+     * one entry behind a ground cell would come out in front of it (the
+     * native window's FieldDrawLifts::depth_draw). */
+    const want = (p && p.lift && !p.psxPlaced && !this._linkTotal) ? (p.liftDepth || 0) : 0;
     if (want !== cur && this.locDepthLift) this.gl.uniform1f(this.locDepthLift, want);
     return want;
   }

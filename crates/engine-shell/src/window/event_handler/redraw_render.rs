@@ -394,7 +394,13 @@ impl PlayWindowApp {
             // built with the screen primitives below).
             self.session.host.world.presentation.link_lead_place = (self.session.frame_draw_mode()
                 == SceneMode::Field)
-                .then(|| r.link_first_rank_place(&draws, &color_draws))
+                .then(|| {
+                    r.link_first_rank_place(
+                        &draws,
+                        &color_draws,
+                        overworld_link_rank(OverworldLinkClass::Effect, (0, 0)),
+                    )
+                })
                 .flatten();
             // The buffers back for the next frame's marks.
             self.exact_scratch.borrow_mut().link_marks = (link_rank_marks, color_link_rank_marks);

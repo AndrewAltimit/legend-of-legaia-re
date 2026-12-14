@@ -255,6 +255,13 @@ of a ground quad's top row from the wall above it. Three things follow the entry
 
 - a mesh primitive keys at its integer entry, stepped back by its place in the order,
   as in battle;
+- a body links as retail's walk of its model emits it, untextured and textured packets
+  interleaved, and the port holds the two as two meshes. So an NPC's halves take
+  neighbouring ranks, the untextured one first (its packets start each body's run in
+  the tables: `conc3_ceremony_gala_box`), and the lead's likewise. That is a block
+  order, not the interleave: a hair facet paints over the face quad it shares an entry
+  with, and a textured primitive that should win such a tie loses it
+  (`garmel_zeto_appears_taunt`). A placed object's halves link textured first;
 - a sorted ground cell (`(max SZ >> 5) + 2`) stands behind every mesh primitive of its
   entry and ahead of the sheets (`field_sorted_cell_depth`, a quarter of a link short
   of the entry's far edge);
@@ -266,6 +273,12 @@ of a ground quad's top row from the wall above it. Three things follow the entry
   exact depth: that place is not modelled;
 - a fog sheet stands at the far edge of its entry (`FogQuad::linked_at_entry`), under
   every mesh primitive of it.
+
+A frame drawn by entry also takes no coplanar depth lift
+(`FieldDrawLifts::depth_draw`, the page's `_stageDepthLift`): the lift still comes out
+of the draw's model, and the link order settles the two surfaces as it does on the
+console. With the pull left in, the Genesis Tree's ray quad on entry `356` came out in
+front of the ground cell on `355` (`vozz_tree_revival_return`).
 
 The window's blend pass reads the same place off a sheet's or a cell's key
 (`Renderer::set_overlay_entry_places`): the whole part of the key's entry coordinate

@@ -1155,16 +1155,18 @@ impl Renderer {
         }
     }
 
-    /// Where the first-ranked draws of these lists end inside an
-    /// ordering-table entry, as a fraction of the entry: the primitives of
-    /// rank `0` ([`Self::set_draw_link_rank`]) over the lists' total. A
-    /// field's lead ranks `0` (`OverworldLinkClass::Player`), so this is the
-    /// place its drop-shadow cells link at, straight after its body. `None`
-    /// while the frame does not draw by entry.
+    /// Where the draws ranked under `below` end inside an ordering-table
+    /// entry, as a fraction of the entry: their primitives
+    /// ([`Self::set_draw_link_rank`]) over the lists' total. A field's lead
+    /// ranks under the effect nodes (`OverworldLinkClass::Player`), so with
+    /// `below` their rank this is the place its drop-shadow cells link at,
+    /// straight after its body. `None` while the frame does not draw by
+    /// entry.
     pub fn link_first_rank_place(
         &self,
         draws: &[crate::SceneDraw<'_>],
         color_draws: &[crate::ColorSceneDraw<'_>],
+        below: u32,
     ) -> Option<f32> {
         if !self.link_entries_active() {
             return None;
@@ -1174,13 +1176,13 @@ impl Renderer {
         let (mut first, mut total) = (0u32, 0u32);
         for (i, d) in draws.iter().enumerate() {
             total += d.mesh.prim_count;
-            if rank(&ranks.0, i) == 0 {
+            if rank(&ranks.0, i) < below {
                 first += d.mesh.prim_count;
             }
         }
         for (i, d) in color_draws.iter().enumerate() {
             total += d.mesh.prim_count;
-            if rank(&ranks.1, i) == 0 {
+            if rank(&ranks.1, i) < below {
                 first += d.mesh.prim_count;
             }
         }

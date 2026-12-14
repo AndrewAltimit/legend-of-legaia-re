@@ -64,22 +64,17 @@ impl<'m> DrawCtx<'_, 'm> {
                 mask(out.color_draws.len(), &out.color_occl_fade_marks),
             )));
         }
-        let lead_marks = out.color_link_rank_marks.len();
-        self.push_field_npcs(out, cues, &layer_on);
-        note_layer("npcs", out.draws.len(), out.color_draws.len());
+        // The placed objects link with the actor lists, ahead of every NPC
+        // body; the NPCs and the lead's colour half mark their own draws
+        // (`push_field_npcs`), and a draw that pass leaves unmarked links
+        // with the effect nodes.
         let actor = overworld_link_rank(Link::Actor, (0, 0));
         out.link_rank_marks
             .extend((actors_from.0..out.draws.len()).map(|i| (i, actor)));
-        // The lead's colour half keeps the mark its own push gave it.
-        let lead: Vec<usize> = out.color_link_rank_marks[lead_marks..]
-            .iter()
-            .map(|m| m.0)
-            .collect();
-        out.color_link_rank_marks.extend(
-            (actors_from.1..out.color_draws.len())
-                .filter(|i| !lead.contains(i))
-                .map(|i| (i, actor)),
-        );
+        out.color_link_rank_marks
+            .extend((actors_from.1..out.color_draws.len()).map(|i| (i, actor)));
+        self.push_field_npcs(out, cues, &layer_on);
+        note_layer("npcs", out.draws.len(), out.color_draws.len());
     }
 
     /// The field ground (or its visible-tile crop) and the terrain tiles,
@@ -108,6 +103,9 @@ impl<'m> DrawCtx<'_, 'm> {
         } = out;
         let fade = app.occl_fade.borrow();
         let fade = fade.draws();
+        // A frame drawn by entry takes no coplanar depth lift
+        // (`FieldDrawLifts::depth_draw`).
+        let linked = self.r.link_entries_active();
         use legaia_engine_field::camera_frame::{OverworldLinkClass as Link, overworld_link_rank};
         use legaia_engine_scene::field_occlusion::OCCLUDER_LIST_TERRAIN;
         // Bulk ground FIRST: the `.MAP` floor-grid
@@ -200,6 +198,7 @@ impl<'m> DrawCtx<'_, 'm> {
                         di,
                         facing_model(model, app.field_terrain_facing.get(di)),
                         cam,
+                        linked,
                     );
                     if app
                         .field_terrain_cell_keys
@@ -250,6 +249,7 @@ impl<'m> DrawCtx<'_, 'm> {
                         di,
                         facing_model(model, app.field_terrain_color_facing.get(di)),
                         cam,
+                        linked,
                     );
                     if app
                         .field_terrain_color_cell_keys
@@ -292,6 +292,9 @@ impl<'m> DrawCtx<'_, 'm> {
         let effect_clip = |key: legaia_engine_field::object_tint::ActorTintKey, model: &Mat4| {
             cues.effect_clip(key, model)
         };
+        // A frame drawn by entry takes no coplanar depth lift
+        // (`FieldDrawLifts::depth_draw`).
+        let linked = self.r.link_entries_active();
         let posed_prop_baked_v = &store.posed.posed_prop_baked_v;
         let posed_prop_baked_c = &store.posed.posed_prop_baked_c;
         let posed_prop_live_v = &store.posed.posed_prop_live_v;
@@ -509,6 +512,7 @@ impl<'m> DrawCtx<'_, 'm> {
                         di,
                         *model,
                         cam,
+                        linked,
                     );
                     c * m
                 };
@@ -634,6 +638,7 @@ impl<'m> DrawCtx<'_, 'm> {
                         di,
                         *model,
                         cam,
+                        linked,
                     );
                     c * m
                 };

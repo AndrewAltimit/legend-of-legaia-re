@@ -743,12 +743,15 @@ mod tests {
     }
 
     /// The overworld links by entry on its own cameras, on its walk
-    /// camera's `SZ` or a scripted shot's sixth, at shift 3.
+    /// camera's `SZ` or a scripted shot's sixth, at shift 3. The field links
+    /// by entry too, on the near reject's own scale.
     #[test]
     fn the_overworld_links_by_entry_in_the_sweep_order() {
         assert!(prim_link_entries(SceneMode::WorldMap));
         assert!(prim_link_entries(SceneMode::Battle));
-        assert!(!prim_link_entries(SceneMode::Field));
+        assert!(prim_link_entries(SceneMode::Field));
+        assert!(!prim_link_entries(SceneMode::Dance));
+        assert_eq!(prim_link_scale(SceneMode::Field, true, 0.0), None);
         assert_eq!(
             prim_link_scale(SceneMode::WorldMap, true, 1.0),
             Some((1.0, 3))

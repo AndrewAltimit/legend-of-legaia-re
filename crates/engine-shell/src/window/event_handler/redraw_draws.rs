@@ -398,9 +398,11 @@ impl<'m> DrawCtx<'_, 'm> {
                 use legaia_engine_field::camera_frame::{
                     OverworldLinkClass as Link, overworld_link_rank,
                 };
+                // The textured half a rank behind the untextured one
+                // (`push_field_npcs`), both inside the lead's class.
                 let lead = overworld_link_rank(Link::Player, (0, 0));
                 out.link_rank_marks
-                    .extend((lead_from.0..out.draws.len()).map(|i| (i, lead)));
+                    .extend((lead_from.0..out.draws.len()).map(|i| (i, lead + 1)));
                 out.color_link_rank_marks
                     .extend((lead_from.1..out.color_draws.len()).map(|i| (i, lead)));
             }

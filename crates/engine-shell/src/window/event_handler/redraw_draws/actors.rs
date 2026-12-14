@@ -29,6 +29,7 @@ impl<'m> DrawCtx<'_, 'm> {
             nclip_marks,
             order_marks,
             color_order_marks,
+            link_rank_marks,
             color_link_rank_marks,
             ..
         } = out;
@@ -93,6 +94,19 @@ impl<'m> DrawCtx<'_, 'm> {
         let w = &app.session.host.world;
         let near_npcs = w.near_bucket_npcs();
         let retail_vantage = app.retail_vantage();
+        // Each body's place in the frame's link order
+        // (`camera_frame::prim_link_entries`): the actor lists link body by
+        // body, and a body's untextured and textured packets come out of one
+        // walk of its model, interleaved. The port holds them as two meshes,
+        // so the two halves take neighbouring ranks, the untextured one
+        // first: its packets start each body's run in the field tables
+        // (`conc3_ceremony_gala_box`), and a hair facet then paints over the
+        // face quad it shares an entry with.
+        let actor_rank = legaia_engine_field::camera_frame::overworld_link_rank(
+            legaia_engine_field::camera_frame::OverworldLinkClass::Actor,
+            (0, 0),
+        );
+        let mut body = 0u32;
         for d in app.field_npc_draws.iter().filter(|_| layer_on("npc")) {
             // The NPC's whole draw pose is the engine's
             // (`World::field_npc_draw_pose`, which the browser play page
@@ -193,6 +207,7 @@ impl<'m> DrawCtx<'_, 'm> {
                 .or(exact)
                 .or_else(|| npc_posed.get(&d.slot).copied())
                 .or_else(|| store.npc_morph_static.get(&d.slot));
+            let halves_at = (draws.len(), color_draws.len());
             match (posed.and_then(|p| p.0.as_ref()), d.mesh_idx) {
                 (Some(mesh), _) => draws.push(SceneDraw { mesh, mvp, cue }),
                 (None, Some(mi)) => {
@@ -218,6 +233,13 @@ impl<'m> DrawCtx<'_, 'm> {
                     }
                 }
                 (None, None) => {}
+            }
+            body = (body + 1).min(0x7FFE);
+            if color_draws.len() > halves_at.1 {
+                color_link_rank_marks.push((halves_at.1, actor_rank + 2 * body - 1));
+            }
+            if draws.len() > halves_at.0 {
+                link_rank_marks.push((halves_at.0, actor_rank + 2 * body));
             }
         }
         // Tile-board tile actors: one mesh instance per drawable

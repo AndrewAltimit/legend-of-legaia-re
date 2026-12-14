@@ -448,8 +448,8 @@ fn a_changed_page_depth_key_is_caught() {
     let native = compose_scene_lit_shader(VRAM_MESH_SHADER_SRC);
     for (from, to) in [
         (
-            "return float(((sz >> 5) + 2) * 32) / FIELD_SZ_PER_W;",
-            "return float(((sz >> 5) + 3) * 32) / FIELD_SZ_PER_W;",
+            "return (float((sz >> 5) + 2) + place) * 32.0 / FIELD_SZ_PER_W;",
+            "return (float((sz >> 5) + 3) + place) * 32.0 / FIELD_SZ_PER_W;",
         ),
         (
             "return u_curve <= 0.0 && u_ground_drop <= 0.0 && fa.x > fa.z;",
