@@ -516,7 +516,11 @@ fn pin_landed_words(
 /// Every word still open that the live task landed on its own pass, stood
 /// on the middle of the values the chain admits ([`admitted_words`]): all of
 /// them or none, and none where an open word's admitted values are not one
-/// odd run.
+/// run. An even run has two middles, and the word stands on the one further
+/// from the endpoint (`player_steal_skeleton_pre`'s TR y, admitted
+/// `1020..=1021` under `1024`: `.9573` on `1020`, `.9157` on `1021`, `.8252`
+/// on the endpoint; `battle_garmel_zenoir_fire_claw_mid_cast`'s TR y and
+/// focus x, six values each, `.8415` to `.9066`).
 ///
 /// A word the live task armed off its endpoint (a nonzero increment) and
 /// landed inside the lag walked `step * |increment|` a pass until its last,
@@ -562,12 +566,17 @@ fn stand_open_words_mid_range(
     let mids: Vec<(usize, Option<i32>)> = open
         .iter()
         .map(|&k| {
-            let hits = admitted_words(k, word(EYE_WORDS[k - 3]), chain, oldest);
+            let at = word(EYE_WORDS[k - 3]);
+            let hits = admitted_words(k, at, chain, oldest);
             let run = hits.windows(2).all(|w| w[1] == w[0] + 1);
-            (
-                k,
-                (run && hits.len() % 2 == 1).then(|| hits[hits.len() / 2]),
-            )
+            // An even run has two middles: the one further from the
+            // endpoint the word landed on.
+            let mid = if hits.len() % 2 == 1 || hits.first().is_some_and(|&h| h > at) {
+                hits.len() / 2
+            } else {
+                (hits.len() / 2).saturating_sub(1)
+            };
+            (k, (run && !hits.is_empty()).then(|| hits[mid]))
         })
         .collect();
     if mids.iter().all(|m| m.1.is_some()) {
@@ -916,6 +925,24 @@ mod tests {
         pose[5] = None;
         stand_open_words_mid_range(&mut pose, &word, &held, &task(1, -665));
         assert_eq!(pose[5], None, "the live task held the word on its endpoint");
+        // An even run has two middles; the word stands on the one further
+        // from its endpoint (`player_steal_skeleton_pre`'s TR y: `+1` a
+        // vsync at step 2 toward `1024`, admitted `1020..=1021`).
+        let even = [(task(1, 1024), 2, (12, 12)), (task(1, 1024), 2, (12, 12))];
+        let word = |_va: u32| 1024;
+        assert_eq!(
+            admitted_words(5, 1024, &even, &task(1, 1024)),
+            vec![1020, 1021]
+        );
+        let mut pose = [Some(0); 9];
+        pose[5] = None;
+        stand_open_words_mid_range(&mut pose, &word, &even, &task(1, 1024));
+        assert_eq!(pose[5], Some(1020));
+        let down = [(task(-1, 1024), 2, (12, 12)), (task(-1, 1024), 2, (12, 12))];
+        let mut pose = [Some(0); 9];
+        pose[5] = None;
+        stand_open_words_mid_range(&mut pose, &word, &down, &task(-1, 1024));
+        assert_eq!(pose[5], Some(1028));
         // The live task walks the word on, off its own endpoint: an older
         // task landed it (`battle_doman_killer_wolf_terror_scream_mid_cast`).
         let walked = [(task(-7, 4761), 3, (12, 12)), (task(1, 4838), 3, (12, 12))];

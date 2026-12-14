@@ -288,7 +288,8 @@ until its last, which the endpoint cut short, and the RAM keeps only the
 endpoint, so the chain admits one value a unit apart for each place the
 landing pass could have set out from. Where the endpoint rule leaves such
 words open, each stands on the middle of its admitted run (all of them or
-none, each run odd; `walker_tasks::stand_open_words_mid_range`).
+none; `walker_tasks::stand_open_words_mid_range`). An even run has two
+middles, and the word stands on the one further from the endpoint.
 `battle_deroa_jette_shadow_break_mid_cast`'s focus x, walked `+1` a vsync at
 step 3 toward `-665` and admitted on `-671..=-669`, stands on `-670`: the
 still reads `exact` `.7261` to `1.0000`. A run of the same fight resumed from
@@ -302,7 +303,14 @@ the focus. `battle_map03_speed_wolf_terror_scream_mid_cast`'s focus z
 moves nineteen, all up (among them `battle_jouind_gilium_lv3_thunder_storm_mid_cast`
 `.816` to `.990`, `battle_map02_high_gomboo_steal_mid_cast` `.829` to `.977`,
 `cort_evil_seru_magic_mid_cast` `.799` to `.940`, `battle_deene_lapis_strike`
-`.916` to `.999`). A word an older task landed keeps its value, whether the
+`.916` to `.999`). The even runs move seven more, all up:
+`battle_bubu2_wailing_bird_power_up_mid_cast` reads `.9997`,
+`nivora_duel_mid_blazing_slash` `.9988`, `player_steal_skeleton_pre` `.9573`
+(TR y admitted on `1020..=1021` under `1024`; a sweep reads `.9573` on `1020`,
+`.9157` on `1021` and `.8252` on the endpoint), the two flute summons `.9357`
+and `.9302`, `battle_jou_mad_golem_forced_earthcrush_mid_cast` `.9723` and
+`battle_garmel_zenoir_fire_claw_mid_cast` `.9066` (TR y and focus x, six
+values each). A word an older task landed keeps its value, whether the
 live task then held it (increment `0`) or walked it on: the middle there loses
 as often as it wins (`battle_stone_zenoir_v2_strike`'s TR z reads `.9904` on
 the endpoint and `.9721` on the middle,
