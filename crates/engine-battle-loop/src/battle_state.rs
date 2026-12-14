@@ -1425,6 +1425,15 @@ pub struct BattleState {
     /// behind the word the pass's draw stores afterwards. Empty until the
     /// first walk.
     pub anim_slice_skipped: Vec<bool>,
+    /// The heading a seat's draw node still holds where a later seat's hit
+    /// walk turned the seat after its own slice of the anim walk. The node
+    /// tick copies the seat's rotation trio `+0x44..+0x4B` into the node's
+    /// `+0x24..+0x2B` at its tail (`0x80048084..0x800480A0`), and the body
+    /// draw builds its matrix from the node's copy (`addiu a0,s0,0x24` /
+    /// `jal 0x80026988` at `0x80048A44..0x80048A60`), so a party seat a
+    /// monster's hit turns draws the turn from the next pass. `None` while
+    /// the node's copy is the seat's heading.
+    pub node_yaw_hold: Vec<Option<u16>>,
     /// Each actor's display trio as the previous pass's draw stored it - the
     /// anchor the value readout projects a landed hit's numeral from
     /// (`World::battle_readout_trio`). Retail's readout `FUN_801DF6B8` runs
@@ -2444,6 +2453,7 @@ impl BattleState {
             anim_slice_commits: Vec::new(),
             anim_slice_roots: Vec::new(),
             anim_slice_skipped: Vec::new(),
+            node_yaw_hold: Vec::new(),
             readout_trios: Vec::new(),
             readout_pairs: Vec::new(),
             frame_step_seed_from: None,

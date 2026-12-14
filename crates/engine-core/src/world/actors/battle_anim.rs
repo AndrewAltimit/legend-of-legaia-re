@@ -392,6 +392,12 @@ impl World {
             if only.is_some_and(|o| o != i) {
                 continue;
             }
+            // This slice's tail copies the seat's heading into its node.
+            if only.is_none()
+                && let Some(h) = self.battle.node_yaw_hold.get_mut(i)
+            {
+                *h = None;
+            }
             fresh[i] = self.actors[i].battle_clip_commits
                 != self.battle.anim_slice_commits.get(i).copied().unwrap_or(0);
             // Hit-reaction chaining first: a finished reaction clip takes the
@@ -1138,7 +1144,14 @@ impl World {
     /// One seat's hit walk inside its slice; a commit it made on another seat
     /// is that seat's foreign commit, not its own slice's.
     fn walk_battle_node_hits(&mut self, i: usize, foreign: &mut [u32]) {
-        if let Some(before) = self.tick_battle_hit_events_seat(i) {
+        // The seats ahead of the walker have made their tail copy this pass.
+        let headings: Vec<u16> = self.actors[..i.min(self.actors.len())]
+            .iter()
+            .map(|a| a.battle.facing_angle)
+            .collect();
+        let walked = self.tick_battle_hit_events_seat(i);
+        self.hold_turned_node_yaws(&headings);
+        if let Some(before) = walked {
             for (k, b) in before.into_iter().enumerate() {
                 if k != i
                     && let (Some(a), Some(f)) = (self.actors.get(k), foreign.get_mut(k))
@@ -1147,6 +1160,39 @@ impl World {
                 }
             }
         }
+    }
+
+    /// Keep the node's heading for every seat ahead of a hit walker that the
+    /// walk turned: `headings` are those seats' headings before it
+    /// ([`BattleState::node_yaw_hold`]).
+    // PORT: FUN_80047430 (`0x80048084..0x800480A0`, the tail's trio copy a later seat's turn misses)
+    pub(in crate::world) fn hold_turned_node_yaws(&mut self, headings: &[u16]) {
+        if !self.toggles.battle_sm_frame_cadence {
+            return;
+        }
+        for (k, &old) in headings.iter().enumerate() {
+            if self.actors[k].battle.facing_angle == old {
+                continue;
+            }
+            if self.battle.node_yaw_hold.len() != self.actors.len() {
+                self.battle.node_yaw_hold = vec![None; self.actors.len()];
+            }
+            self.battle.node_yaw_hold[k].get_or_insert(old);
+        }
+    }
+
+    /// The heading seat `slot`'s body draws under: its node's copy
+    /// ([`BattleState::node_yaw_hold`]), else the seat's own.
+    pub fn battle_node_yaw(&self, slot: usize) -> Option<u16> {
+        let a = self.actors.get(slot)?;
+        Some(
+            self.battle
+                .node_yaw_hold
+                .get(slot)
+                .copied()
+                .flatten()
+                .unwrap_or(a.battle.facing_angle),
+        )
     }
 
     /// The cast tick's effect-child drive (`FUN_801E09F8`, after its census):

@@ -313,16 +313,24 @@ impl World {
         bp.cur.source = source;
         bp.cur.pose = Some(pose);
         bp.cur.roots.clear();
-        bp.cur.roots.extend(self.actors.iter().map(|a| {
-            a.active.then(|| {
-                [
-                    f32::from(a.move_state.world_x),
-                    f32::from(a.move_state.world_y),
-                    f32::from(a.move_state.world_z),
-                    f32::from(a.battle.facing_angle & 0xFFF),
-                ]
-            })
-        }));
+        let hold = &self.battle.node_yaw_hold;
+        bp.cur
+            .roots
+            .extend(self.actors.iter().enumerate().map(|(i, a)| {
+                a.active.then(|| {
+                    let yaw = hold
+                        .get(i)
+                        .copied()
+                        .flatten()
+                        .unwrap_or(a.battle.facing_angle);
+                    [
+                        f32::from(a.move_state.world_x),
+                        f32::from(a.move_state.world_y),
+                        f32::from(a.move_state.world_z),
+                        f32::from(yaw & 0xFFF),
+                    ]
+                })
+            }));
         bp.cur.readout.clear();
         bp.cur.readout.extend((0..self.actors.len()).map(|i| {
             self.actors[i]
@@ -509,7 +517,7 @@ impl World {
             f32::from(a.move_state.world_y),
             f32::from(a.move_state.world_z),
         ];
-        let mut facing = f32::from(a.battle.facing_angle & 0xFFF);
+        let mut facing = f32::from(self.battle_node_yaw(slot)? & 0xFFF);
         if let (Some(lag), Some(d)) = (
             self.battle_present.lag(),
             self.battle_present.root_delta(slot),
@@ -1578,5 +1586,44 @@ mod tests {
             w.battle_draw_shadow_offset(0),
             Some(battle_shadow_offset(&w.actors[0]))
         );
+    }
+
+    /// A seat a later seat's hit walk turned draws under the heading its
+    /// node copied in its own slice, until its next slice copies the new one
+    /// (`FUN_80047430`'s tail, `0x80048084..0x800480A0`).
+    #[test]
+    fn a_seat_turned_behind_its_slice_draws_the_turn_a_pass_late() {
+        let mut w = battle_world();
+        w.actors[0].active = true;
+        w.actors[1].active = true;
+        w.actors[0].battle.facing_angle = 2048;
+        w.actors[1].battle.facing_angle = 100;
+        // Seat 1's hit walk: seat 0, ahead of it, has made its copy.
+        let before = [w.actors[0].battle.facing_angle];
+        w.actors[0].battle.facing_angle = 3847;
+        w.hold_turned_node_yaws(&before);
+        assert_eq!(w.battle_node_yaw(0), Some(2048));
+        assert_eq!(w.battle_draw_root(0).unwrap().1, 2048.0);
+        assert_eq!(w.battle_node_yaw(1), Some(100), "the walker's own is live");
+        // A second turn in the pass leaves the node on the first copy.
+        let before = [w.actors[0].battle.facing_angle];
+        w.actors[0].battle.facing_angle = 3900;
+        w.hold_turned_node_yaws(&before);
+        assert_eq!(w.battle_node_yaw(0), Some(2048));
+        // The seat's next slice copies the heading.
+        w.tick_battle_animations_walk(false);
+        assert_eq!(w.battle_node_yaw(0), Some(3900));
+        assert_eq!(w.battle_draw_root(0).unwrap().1, 3900.0);
+    }
+
+    /// Off retail's cadence the walk runs every vsync and nothing is held.
+    #[test]
+    fn the_per_vsync_cadence_holds_no_node_heading() {
+        let mut w = battle_world();
+        w.toggles.battle_sm_frame_cadence = false;
+        w.actors[0].active = true;
+        w.actors[0].battle.facing_angle = 3847;
+        w.hold_turned_node_yaws(&[2048]);
+        assert_eq!(w.battle_node_yaw(0), Some(3847));
     }
 }
