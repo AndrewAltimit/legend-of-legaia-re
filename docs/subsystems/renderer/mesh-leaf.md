@@ -143,7 +143,11 @@ colours uncued whatever its mode byte. Kemaro's cave floor (PROT 0918's record
 `0x801F8C40`, `+0x42 = 1`, word `0x68000000`, level `0`) is the worked case: a
 retail ordering table holds its rows at `0x30`, `0x44`, `0x58`, `0x6C` and
 `0x80`, where the raise drew each a unit low and dither spread that over an
-eighth of the floor's pixels. The port's `ColourWord::of` leaves the level
+eighth of the floor's pixels. A battle body is the same: `FUN_80048A08` hands
+the tint pass's word and weight to whichever leaf the node's `+0x42` / `+0x7A`
+select (`lw a1,0x9d8(gp)` / `lw a2,0x9dc(gp)` at `0x80048FD0..0x80048FD8`), so a
+floor-clipped creature or a shattering body cues at the weight as it stands
+(`BattleActorDrawPlan::cue_ir0_gte`). The port's `ColourWord::of` leaves the level
 unraised for both kinds of node: the `0x90` film reads `exact` `.9993` with
 `220` frames identical, and Freed's four crystals (`0x8A`, arms 3 and 4) `.999`.
 Grade `disassembly` + `capture`.

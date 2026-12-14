@@ -83,6 +83,10 @@ pub struct BattleActorDrawPlan {
     /// word is zero and the body takes the plain dispatcher
     /// ([`World::battle_actor_shatter`]).
     pub shatter: Option<legaia_render_kernels::shatter::ShatterInput>,
+    /// The body's node raises `+0x42`, so `FUN_80048A08` hands every object
+    /// to the table renderer `FUN_8002735C` (`0x80048E84..0x80048FE4`,
+    /// `BattleActor::floor_clip`).
+    pub table_rendered: bool,
 }
 
 impl BattleActorDrawPlan {
@@ -208,10 +212,19 @@ impl BattleActorDrawPlan {
         f32::from(self.tint.weight) / 4096.0
     }
 
-    /// [`Self::cue_ir0`] as the prim dispatcher hands it to the leaves
-    /// ([`legaia_engine_battle::battle_body_blend::draw_word_ir0`]), for PSX
-    /// mode's cue at the GTE's precision.
+    /// [`Self::cue_ir0`] as the body's leaf loads it, for PSX mode's cue at
+    /// the GTE's precision. The prim dispatcher raises the weight's low bit
+    /// under a non-zero mode byte
+    /// ([`legaia_engine_battle::battle_body_blend::draw_word_ir0`]). The two
+    /// table renderers do not: `FUN_8002735C`, which draws a body whose node
+    /// raises `+0x42` ([`Self::table_rendered`]), and `FUN_80029888`, which
+    /// draws one with a deformation weight `+0x7A` ([`Self::shatter`]), load
+    /// `IR0` from the weight as `FUN_80048A08` passes it (`lw a2,0x9dc(gp)`
+    /// at `0x80048FD8`; `0x80027564`, `0x80029B90`).
     pub fn cue_ir0_gte(&self) -> f32 {
+        if self.table_rendered || self.shatter.is_some() {
+            return self.cue_ir0();
+        }
         f32::from(legaia_engine_battle::battle_body_blend::draw_word_ir0(
             self.draw_colour,
             self.tint.weight,
@@ -577,6 +590,10 @@ impl World {
             radius,
             seat,
             shatter: self.battle_actor_shatter(actor_idx),
+            table_rendered: self
+                .actors
+                .get(actor_idx)
+                .is_some_and(|a| a.battle.floor_clip),
         })
     }
 
@@ -837,6 +854,15 @@ mod tests {
             ..plan
         };
         assert_eq!(both.nclip_mode(), 0);
+        // The weight's low-bit raise is the dispatcher's: a body the table
+        // renderer draws (its node's `+0x42` raised) cues at the weight as
+        // it stands.
+        assert!(ghost.cue_ir0_gte() > ghost.cue_ir0());
+        let clipped = BattleActorDrawPlan {
+            table_rendered: true,
+            ..ghost
+        };
+        assert_eq!(clipped.cue_ir0_gte(), clipped.cue_ir0());
         // A shattering body draws both sides whatever its word.
         world.actors[0].battle.shatter = 0x100;
         let shattering = world
