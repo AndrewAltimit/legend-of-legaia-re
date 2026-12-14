@@ -391,7 +391,7 @@ impl World {
                         // interpreter's frames the price was fitted on do not
                         // carry (`frame_clock::END_READ_START_WORK`).
                         let end_read = (self.toggles.battle_leaf_regrounded
-                            || self.toggles.battle_grounded_frame_cost)
+                            || self.battle_grounded_in_force())
                             && self.battle_end_read_starts_now(state, passes);
                         // The grounded table prices the read's commands
                         // itself (`Self::grounded_battle_terms`).
@@ -438,7 +438,7 @@ impl World {
                 // its line's clip on frames retail's ring clamps, the line's
                 // `251` under the ratio reaching the clamp where the derived
                 // `245` read `681` and step `3`.
-                let grounded = grounded.filter(|_| self.toggles.battle_grounded_frame_cost);
+                let grounded = grounded.filter(|_| self.battle_grounded_in_force());
                 // The fitted leaves' price of the same census, which a
                 // shout's poll ratios were fitted over.
                 if grounded.is_some() {
@@ -466,6 +466,8 @@ impl World {
                         use legaia_engine_battle_loop::console_cost as cc;
                         let line = cc::rescale(priced.1, &units, &gw);
                         match grounded {
+                            // Unreached: the grounded table is PCSX-Redux's
+                            // timing's alone (`Self::battle_grounded_in_force`).
                             Some(_) => (cc::frame_hblanks(&units, &gw), line),
                             // The twin itself, its extra cycles left to the
                             // caller as the rescale leaves them
@@ -521,8 +523,7 @@ impl World {
         // The results sequencer's heavy passes link nothing either.
         let me_decode = std::mem::take(&mut self.battle.me_decode_work)
             .saturating_add(std::mem::take(&mut self.battle.sequencer_work));
-        let derived = (self.toggles.battle_derived_frame_cost
-            || self.toggles.battle_grounded_frame_cost)
+        let derived = (self.toggles.battle_derived_frame_cost || self.battle_grounded_in_force())
             && self.battle.derived_units.is_some();
         self.battle.me_decode_cycles = 0;
         self.battle.selector_seek_cycles = 0;
@@ -1336,13 +1337,24 @@ impl World {
         };
     }
 
+    /// Whether the grounded table prices this fight's frames
+    /// (`WorldToggles::battle_grounded_frame_cost`): on PCSX-Redux's timing
+    /// alone, whose recordings and interpreter its terms were read off. A
+    /// console's and Mednafen's timing keep the pricing they run without it,
+    /// and take the table's console twin on its own opt-in
+    /// (`WorldToggles::battle_console_twin_cost`).
+    pub(in crate::world) fn battle_grounded_in_force(&self) -> bool {
+        self.toggles.battle_grounded_frame_cost
+            && self.toggles.battle_cd_timing
+                == legaia_engine_battle_loop::frame_clock::CdTiming::PcsxRedux
+    }
+
     /// The walk of the frame the census counted, while the price reads it
     /// there: under `WorldToggles::battle_walker_census_frame`, and always
     /// under the grounded pricing, whose every other term is that frame's.
     fn noted_walk(&self) -> Option<crate::world::NotedWalk> {
-        self.effect_walk_noted.filter(|_| {
-            self.toggles.battle_walker_census_frame || self.toggles.battle_grounded_frame_cost
-        })
+        self.effect_walk_noted
+            .filter(|_| self.toggles.battle_walker_census_frame || self.battle_grounded_in_force())
     }
 
     /// The live move-VM parts the pass is priced with, off the same frame.
@@ -4894,6 +4906,51 @@ mod tests {
         assert_eq!(
             price(CdTiming::Mednafen, true, None, true),
             mednafen_poll_cost(own)
+        );
+    }
+
+    /// The grounded table is PCSX-Redux's timing's: a console's and
+    /// Mednafen's timing price a census frame as they do without it, so what
+    /// a player's session runs on does not move with the toggle.
+    #[test]
+    fn the_grounded_table_prices_pcsx_reduxs_timing_alone() {
+        use legaia_engine_battle_loop::derived_cost::{DerivedUnits, PrimTally};
+        use legaia_engine_cast::cast_module_frame_step::CdTiming;
+        let price = |timing: CdTiming, grounded: bool| {
+            let mut w = World::new();
+            w.mode = legaia_engine_mode::mode::SceneMode::Battle;
+            w.toggles.battle_cd_timing = timing;
+            w.toggles.battle_grounded_frame_cost = grounded;
+            w.party.party_count = 3;
+            w.battle_ctx.action_state = 0x1E;
+            let mut leaves = [[0; 3]; 10];
+            leaves[6] = [900, 0, 700];
+            leaves[8] = [600, 0, 0];
+            w.note_linked_polys(2600);
+            w.note_derived_units(DerivedUnits {
+                prims: PrimTally {
+                    tris_linked: 900,
+                    tris_culled: 700,
+                    quads_linked: 600,
+                    leaves,
+                    path_cycles: 480_000,
+                    groups: 130,
+                    ..Default::default()
+                },
+                objects: 70,
+                bodies: 4,
+                grid_cells: Some(117),
+                ..Default::default()
+            });
+            w.push_frame_cost(None);
+            w.battle.push_diag.0
+        };
+        for timing in [CdTiming::Mednafen, CdTiming::Console] {
+            assert_eq!(price(timing, true), price(timing, false), "{timing:?}");
+        }
+        assert_ne!(
+            price(CdTiming::PcsxRedux, true),
+            price(CdTiming::PcsxRedux, false)
         );
     }
 
