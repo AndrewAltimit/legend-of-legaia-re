@@ -132,6 +132,10 @@ pub struct PageToggles {
     /// last `play_cutscene_pillarboxed` answered: the UI layout's frame is
     /// the 4:3 column while it holds.
     pub pillarbox_held: bool,
+    /// Whether the page's on-screen touch pad is up, as the page last said
+    /// (`LegaiaRuntime::set_touch_controls_shown`): the input of the *UI
+    /// layout* row's *Auto* (`OptionsState::effective_ui_layout`).
+    pub touch_shown: bool,
 }
 
 impl Default for PageToggles {
@@ -155,6 +159,7 @@ impl Default for PageToggles {
             exp_rate_session: None,
             gold_rate_session: None,
             pillarbox_held: false,
+            touch_shown: false,
         }
     }
 }

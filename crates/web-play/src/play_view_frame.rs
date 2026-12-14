@@ -58,15 +58,34 @@ impl LegaiaRuntime {
     }
 
     /// The UI layout preset (`OptionsState::ui_layout`, the window's *UI
-    /// layout* row): `original`, `wide` or `wide-large`. An unknown label is
-    /// ignored. Persisted with the other options.
+    /// layout* row): `original`, `wide` or `wide-large`, or `auto`, the
+    /// row's touch-aware choice (`OptionsState::ui_layout_auto`: the default
+    /// preset, and *Original* while the on-screen controls are up). A preset
+    /// leaves *Auto*, as a step of the window's row does. An unknown label
+    /// is ignored. Persisted with the other options.
     pub fn set_ui_layout(&mut self, label: &str) {
-        if let Some(p) = UiLayoutPreset::from_label(label)
-            && self.options_state.ui_layout != p
-        {
-            self.options_state.ui_layout = p;
+        let o = &mut self.options_state;
+        let (preset, auto) = if label == "auto" {
+            (UiLayoutPreset::default(), true)
+        } else if let Some(p) = UiLayoutPreset::from_label(label) {
+            (p, false)
+        } else {
+            return;
+        };
+        if (o.ui_layout, o.ui_layout_auto) != (preset, auto) {
+            o.ui_layout = preset;
+            o.ui_layout_auto = auto;
             self.persist_and_apply_options();
+            // A pick on the row is seen at once.
+            self.touch_layout.set(None);
         }
+    }
+
+    /// Whether the page's on-screen touch pad is up
+    /// (`LegaiaTouchPad`'s `shown`): what *Auto* reads. The layout follows
+    /// it when the screen next changes (`touch_layout_shown`).
+    pub fn set_touch_controls_shown(&mut self, shown: bool) {
+        self.page_toggles.touch_shown = shown;
     }
 
     /// A session-only UI layout preset (not persisted) over the stored one:
@@ -104,7 +123,13 @@ impl LegaiaRuntime {
 
     /// The persisted UI layout preset's label (`original` while
     /// Retail-faithful pins it).
+    ///
+    /// `auto` while the row's touch-aware choice holds
+    /// (`OptionsState::ui_layout_follows_touch`).
     pub fn ui_layout(&self) -> String {
+        if self.options_state.ui_layout_follows_touch() {
+            return "auto".to_string();
+        }
         self.options_state.ui_layout.label().to_string()
     }
 
@@ -200,6 +225,46 @@ impl LegaiaRuntime {
             .map_or(0, |(_, frame)| frame.side_room())
     }
 
+    /// Which screen is up, as a number that changes when it does: the
+    /// front end's and menu's state, the world's mode, the scene (the
+    /// window's `screen_key`).
+    fn screen_key(&self) -> u64 {
+        use std::hash::{Hash, Hasher};
+        let mut h = std::collections::hash_map::DefaultHasher::new();
+        let f = self.hotkey_screens();
+        (
+            f.boot_logos,
+            f.title,
+            f.save_select,
+            f.pause_menu,
+            f.game_over,
+        )
+            .hash(&mut h);
+        if let Some(host) = self.scene_host.host() {
+            std::mem::discriminant(&host.world.mode).hash(&mut h);
+            if let Some(s) = host.scene.as_ref() {
+                s.name.hash(&mut h);
+            }
+        }
+        h.finish()
+    }
+
+    /// The touch pad's state for the screen that is up, taken once per
+    /// screen: the window's rule (`Window::ui_layout`), so a controller
+    /// picked up mid-battle moves the HUD at the next screen and not under
+    /// the player's eyes.
+    fn touch_layout_shown(&self) -> bool {
+        let key = self.screen_key();
+        match self.touch_layout.get() {
+            Some((shown, k)) if k == key => shown,
+            _ => {
+                let shown = self.page_toggles.touch_shown;
+                self.touch_layout.set(Some((shown, key)));
+                shown
+            }
+        }
+    }
+
     /// The session's preset and the frame it places in on the canvas, `None`
     /// under *Original*. The canvas is the view, except while *Pillarbox
     /// cutscenes* holds a scripted shot at 4:3: then the frame is the 4:3
@@ -211,10 +276,14 @@ impl LegaiaRuntime {
         surface_w: u32,
         surface_h: u32,
     ) -> Option<(UiLayoutPreset, legaia_engine_ui::ui_layout::LayoutFrame)> {
-        let preset = self
-            .page_toggles
-            .ui_layout_override
-            .unwrap_or(self.options_state.ui_layout);
+        let preset = self.page_toggles.ui_layout_override.unwrap_or_else(|| {
+            if self.options_state.ui_layout_follows_touch() {
+                self.options_state
+                    .effective_ui_layout(self.touch_layout_shown())
+            } else {
+                self.options_state.ui_layout
+            }
+        });
         if preset == UiLayoutPreset::Original {
             return None;
         }

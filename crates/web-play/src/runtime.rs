@@ -499,6 +499,12 @@ pub struct LegaiaRuntime {
     /// The native launch switches the page throws at runtime
     /// ([`crate::play_toggles`]), re-asserted on every scene entry.
     pub(crate) page_toggles: crate::play_toggles::PageToggles,
+    /// The touch pad's state as the current screen took it, with that
+    /// screen's key (`PageToggles::touch_shown`, the window's
+    /// `touch_layout` latch): the UI layout's *Auto* reads the pad once per
+    /// screen, so its coming up or going away moves the HUD when the screen
+    /// next changes.
+    pub(crate) touch_layout: std::cell::Cell<Option<(bool, u64)>>,
     /// The page's `F3` vantage as its last frame staged it
     /// (`play_field_prim_order_at`), for the drop-shadow pass, which the
     /// tick builds without the flag.
@@ -644,6 +650,7 @@ impl LegaiaRuntime {
             page_output_on: true,
             bgm_handoff_pending: false,
             page_toggles: Default::default(),
+            touch_layout: Default::default(),
             page_debug_camera: std::cell::Cell::new(false),
             persisted_switches: Default::default(),
         };
