@@ -154,8 +154,15 @@ impl SaveMenuAtlas {
     }
     /// AP-gauge trough body (56x16).
     pub fn band_gauge_trough(&self) -> (u32, u32, u32, u32) {
-        let (x, y, w, h) = ATLAS_RECT_GAUGE_TROUGH;
-        (x, y, self.gauge_trough_w.clamp(1, w), h)
+        ATLAS_RECT_GAUGE_TROUGH
+    }
+
+    /// Pixels this disc's trough is shorter than the NA one
+    /// ([`Self::gauge_trough_w`]): `0` on the NA disc.
+    pub fn gauge_short(&self) -> u32 {
+        ATLAS_RECT_GAUGE_TROUGH
+            .2
+            .saturating_sub(self.gauge_trough_w.max(1))
     }
 
     /// Take the AP gauge's trough width from the disc's widget-class table

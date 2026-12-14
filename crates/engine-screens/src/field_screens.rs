@@ -39,6 +39,7 @@ pub fn save_menu_rects(a: &SaveMenuAtlas) -> SaveMenuAtlasRects {
         label_max_mp: a.band_label_max_mp(),
         gauge_cap: a.band_gauge_cap(),
         gauge_trough: a.band_gauge_trough(),
+        gauge_short: a.gauge_short(),
         gauge_box: a.band_gauge_box(),
         gauge_tip: a.band_gauge_tip(),
         gauge_digits: a.band_gauge_digits(),

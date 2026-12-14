@@ -101,6 +101,7 @@ fn the_condition_page_matches() {
         icon_goods: tag(0x104),
         gauge_cap: tag(0x200),
         gauge_trough: tag(0x201),
+        gauge_short: 0,
         gauge_box: tag(0x202),
         gauge_tip: tag(0x203),
         gauge_digits: (0x300, 0, 6, 6),

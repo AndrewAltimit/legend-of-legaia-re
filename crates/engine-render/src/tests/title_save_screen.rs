@@ -216,6 +216,7 @@ pub(super) fn pinned_save_menu_rects() -> SaveMenuAtlasRects {
         label_max_mp: (212, 216, 20, 10),
         gauge_cap: (40, 200, 24, 16),
         gauge_trough: (66, 200, 56, 16),
+        gauge_short: 0,
         gauge_box: (124, 200, 16, 16),
         gauge_tip: (142, 200, 8, 16),
         gauge_digits: (152, 200, 60, 6),

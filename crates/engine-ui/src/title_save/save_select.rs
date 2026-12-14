@@ -411,6 +411,11 @@ pub struct SaveMenuAtlasRects {
     /// anchor `(WX+0x40, WY+0x2d)`.
     pub gauge_cap: (u32, u32, u32, u32),
     pub gauge_trough: (u32, u32, u32, u32),
+    /// Pixels this disc's trough is shorter than the NA one's 56: `0` on
+    /// the NA disc, `25` on a PAL one, whose widget records seat the cap
+    /// and the trough that much further right so the bar still ends at the
+    /// value box (`SaveMenuAtlas::set_gauge_from_scus`).
+    pub gauge_short: u32,
     pub gauge_box: (u32, u32, u32, u32),
     pub gauge_tip: (u32, u32, u32, u32),
     /// Red value-digit strip ("0".."9"): ten 6x6 cells at a 6-px

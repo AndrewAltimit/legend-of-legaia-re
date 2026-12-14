@@ -61,6 +61,7 @@ const fn blank_rects() -> legaia_engine_ui::SaveMenuAtlasRects {
         label_max_mp: Z,
         gauge_cap: Z,
         gauge_trough: Z,
+        gauge_short: 0,
         gauge_box: Z,
         gauge_tip: Z,
         gauge_digits: Z,

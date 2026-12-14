@@ -140,6 +140,7 @@ fn chrome_rects() -> SaveMenuAtlasRects {
         label_max_mp: band(),
         gauge_cap: band(),
         gauge_trough: band(),
+        gauge_short: 0,
         gauge_box: band(),
         gauge_tip: band(),
         gauge_digits: band(),

@@ -47,6 +47,7 @@ fn the_gauge_content_is_the_fill_and_readout_retail_draws() {
     let rects = SaveMenuAtlasRects {
         gauge_cap: tag(0x200),
         gauge_trough: tag(0x201),
+        gauge_short: 0,
         gauge_box: tag(0x202),
         gauge_tip: tag(0x203),
         gauge_100: tag(0x6B),

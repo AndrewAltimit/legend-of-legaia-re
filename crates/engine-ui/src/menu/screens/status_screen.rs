@@ -1024,13 +1024,19 @@ pub fn ap_gauge_sprites(
             color: [1.0, 1.0, 1.0, 1.0],
         });
     };
-    // The trough ends at the value box and the cap sits against its left
-    // end: records `0x31` / `0x32` seat them at `+0` / `+0x18` on the NA
-    // disc and `+0x19` / `+0x31` on a PAL one, whose trough is 31 texels.
-    let trough_dx = 0x50 - rects.gauge_trough.2 as i32;
-    let cap_dx = trough_dx - rects.gauge_cap.2 as i32;
-    push(rects.gauge_cap, gauge_x + cap_dx, gauge_y);
-    push(rects.gauge_trough, gauge_x + trough_dx, gauge_y);
+    // Records `0x31` / `0x32` seat the cap and the trough at `+0` / `+0x18`
+    // on the NA disc. A PAL disc's trough is shorter and both sit that much
+    // further right (`+0x19` / `+0x31`), so the bar still ends at the box.
+    let short = rects
+        .gauge_short
+        .min(rects.gauge_trough.2.saturating_sub(1));
+    let (tx, ty, tw, th) = rects.gauge_trough;
+    push(rects.gauge_cap, gauge_x + short as i32, gauge_y);
+    push(
+        (tx, ty, tw - short, th),
+        gauge_x + 0x18 + short as i32,
+        gauge_y,
+    );
     push(rects.gauge_box, gauge_x + 0x50, gauge_y);
     push(rects.gauge_tip, gauge_x + 0x60, gauge_y);
 
@@ -1057,14 +1063,18 @@ pub fn ap_gauge_sprites(
     // fill quads into the frame's OT bucket so they render on top of
     // the trough; appending here (list order = draw order) stacks the
     // same way.
-    // `value / 2` across the NA trough's 50-pixel channel; a shorter
-    // trough keeps the same three-pixel insets.
-    let fill_w = u32::from(ap) * rects.gauge_trough.2.saturating_sub(6) / 100;
+    // A shorter (PAL) trough scales the fill to its channel; that scaling
+    // is the port's, the PAL fill routine not being traced.
+    let fill_w = if short == 0 {
+        u32::from(ap) / 2
+    } else {
+        u32::from(ap) * 50u32.saturating_sub(short) / 100
+    };
     if fill_w > 0 {
         let (fx, fy, fw, fh) = rects.gauge_fill;
         out.push(SpriteDraw {
             dst: (
-                stage_origin.0 + (gauge_x + trough_dx + 3) * scale,
+                stage_origin.0 + (gauge_x + 0x1b + short as i32) * scale,
                 stage_origin.1 + (gauge_y + 5) * scale,
                 fill_w * stage_scale,
                 fh * stage_scale,

@@ -585,6 +585,7 @@ mod target_panel_tests {
             label_max_mp: z,
             gauge_cap: z,
             gauge_trough: z,
+            gauge_short: 0,
             gauge_box: z,
             gauge_tip: z,
             gauge_digits: z,
