@@ -923,6 +923,12 @@ impl World {
         let pose = (self.battle.camera.is_some() || self.battle.stage_camera.is_some())
             .then(|| self.battle_cam_pose());
         for i in 0..self.actors.len() {
+            // A creature stood ahead of its seat arm's poll is no node yet:
+            // no draw stores a word for it, and the installer's fresh node
+            // takes its first advance whatever the arm hides.
+            if self.summon_seat_behind_poll(i) {
+                continue;
+            }
             let drawn_deep = self
                 .battle_actor_draw_plan(
                     i,
