@@ -519,6 +519,18 @@ pins that in both modes.
 | A scalar or 4x4 uniform write (`elideSameUniforms`) | The uniform already holds the value: the renderer keeps a copy per program and uniform name | A uniform is program state and keeps its value across draws and program switches until written or relinked. Writes the copy cannot follow are sent: a location looked up before the copy was installed, a program not in use, a vector or array setter (which also drops the program's copy), a relink, a restored context. |
 | A HUD readout's DOM write (`setText` in `play.html`) | The string is the one shown | Assigning `textContent` replaces the text node even when equal, and that sends the page through style, layout and paint. |
 
+The model program's vertex stage sits at WebGL 2's floor of sixteen vertex
+attributes: it declares fourteen and reads `gl_VertexID` and `gl_InstanceID`,
+which some ANGLE builds count as attributes when they link ("Too many
+attributes (gl_InstanceID)"). The texel address and the packet's CLUT and page
+words therefore share one integer stream (`a_uv_cba_tsb`, `packUvCbaTsb`), and a
+new per-vertex input has to ride an existing one. Should the full program still
+fail to link, `TmdRenderer` relinks it under `LEGAIA_NO_INSTANCING`, without
+the instance columns, and every placement draws on its own.
+`LEGAIA_DIAG_CHROMIUM=<chrome>` puts another Chromium build under the browser
+drivers ([`browser-session.mjs`](../../scripts/ci/browser-session.mjs)), which
+is how an ANGLE that counts the built-ins is tested.
+
 The pose and morph decisions wait for `renderer.settleHook`, a one-shot that
 `renderAssembled` calls once `vp` and `lightFrame` are this frame's: the lights
 are picked against the camera that draws, so nothing earlier in the frame knows

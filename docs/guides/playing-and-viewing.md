@@ -979,7 +979,10 @@ only where the screen is tall enough), and the pause menu's windows slide in
 and out at their parted places. **Wide** does the same at the original size. **Original**
 keeps everything in the middle 4:3 picture, as on a PlayStation. The
 launcher's help box, the `F12` panel and the play page show a small picture
-of each choice. On a 4:3 picture all three look the same. `--ui-layout
+of each choice. On a 4:3 picture all three look the same. On a touch screen
+the row also has **Auto**, where it starts: Wide Large, and the original
+layout while the on-screen controls are up, so the HUD stays clear of the
+thumbs. `--ui-layout
 original|wide|wide-large` picks one for a session without storing it. A modder
 can rewrite the presets with a `ui_layout.toml` file
 ([expansion packs](making-expansion-packs.md#ui-layout)), and `--ui-layout-file
