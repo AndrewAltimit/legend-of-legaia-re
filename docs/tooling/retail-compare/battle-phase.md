@@ -133,10 +133,20 @@ columns' packets in that buffer's pool: 36 of the additive layer's 40
 `POLY_GT4`s and the subtractive layer's stand there unlinked, with the
 displayed frame's corners and colours
 ([reading a retired table](../pixel-reasons.md#packets-a-rebuild-has-not-reached)).
-What is left on the still is those quads' placement: retail's corners sit
-`0.73%` farther from the screen's centre than the engine's on both axes, a
-similarity fit over 292 corners with a residue of a third of a pixel, and the
-camera's depth is not it (the pose stepped `0.73%` in reads `.689`).
+Those packets also place the columns: retail's corners sit `0.73%` farther
+from the screen's centre than the engine's on both axes, a similarity fit over
+292 corners with a residue of a third of a pixel, and the camera's depth is
+not it (the pose stepped `0.73%` in reads `.689`). The columns stand where the
+boss stood when the drop seated them. The capture's column node holds
+`(0, 0, 800)` at `+0x14`, the formation seat, while the boss's live pair
+`+0x34` reads `813` by the prompt; the replay seeds the boss from the
+capture's RAM and then runs the arrival, so its columns stand on `813`,
+thirteen units deep of some eighteen hundred to the eye. The seed reads the
+node's position (`RetailBattle::arrival_pos`) and the child stands its columns
+there beside the cue (`LEGAIA_SEAT_ARRIVAL_POS=x,y,z`,
+`World::seat_arrival_position`), `0.700` to `0.995` exact with every pixel
+inside one 5-bit step. A harness seat: it undoes the replay's history, not a
+rule of the engine's.
 
 A drive capture of the same fight stands rounds past the columns, while the
 replay reaches its first strike inside their life, so their dimmed shells wash

@@ -245,6 +245,19 @@ impl PlayWindowApp {
                 if !was.is_empty() {
                     eprintln!("arrival cue: {was:?} seated on {level}");
                 }
+                // `LEGAIA_SEAT_ARRIVAL_POS=x,y,z`: and where the capture's
+                // own columns stand (`World::seat_arrival_position`).
+                static AT: std::sync::OnceLock<Option<[i16; 3]>> = std::sync::OnceLock::new();
+                if let Some(at) = *AT.get_or_init(|| {
+                    let v = std::env::var("LEGAIA_SEAT_ARRIVAL_POS").ok()?;
+                    let mut it = v.split(',').map(|x| x.trim().parse::<i16>());
+                    Some([it.next()?.ok()?, it.next()?.ok()?, it.next()?.ok()?])
+                }) {
+                    let moved = self.session.host.world.seat_arrival_position(at);
+                    if moved > 0 {
+                        eprintln!("arrival position: {moved} spawns seated on {at:?}");
+                    }
+                }
             }
             // Ahead of the cast it forks: battle init clears the word.
             if let Some(n) = sc.seat_ai_counter

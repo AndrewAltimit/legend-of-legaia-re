@@ -567,6 +567,32 @@ impl World {
         was
     }
 
+    /// Stand the arrival's live spawns where a capture's own stand (HARNESS,
+    /// beside [`Self::seat_arrival_cue`]): the drop seats its records on the
+    /// boss seat's position as the arrival runs, and a replay seeded from a
+    /// later state's RAM runs the arrival with the boss already on the
+    /// pair that state holds. `cort_evolved_card_first_menu`'s column nodes
+    /// stand on `(0, 0, 800)`, the formation seat, and the boss on `813`:
+    /// thirteen units, four times that under the battle's world scale, is
+    /// `0.73%` of the columns' depth. Returns how many it moved.
+    pub fn seat_arrival_position(&mut self, at: [i16; 3]) -> usize {
+        let mut moved = 0;
+        if let Some(scene) = self.casting.stage_fx.as_mut() {
+            for p in scene
+                .parts
+                .iter_mut()
+                .filter(|p| !p.finished && p.tag.is_some_and(is_arrival_spawn))
+            {
+                let st = &mut p.state;
+                if [st.world_x, st.world_y, st.world_z] != at {
+                    [st.world_x, st.world_y, st.world_z] = at;
+                    moved += 1;
+                }
+            }
+        }
+        moved
+    }
+
     /// Install a boss-stage module image (PROT `entry`), whose in-image
     /// spawn records [`StageEffect::Spawn`] names. The scene host installs
     /// PROT 0968 with the cast-effect pool.
