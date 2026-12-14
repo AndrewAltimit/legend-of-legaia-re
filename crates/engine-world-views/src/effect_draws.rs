@@ -205,7 +205,10 @@ impl FxPlacement {
     /// matrix it then draws under. The winding tests read the mesh before
     /// this, through the node's own model matrix.
     pub fn apply(&self, positions: &mut [[f32; 3]]) -> [f32; 16] {
-        if self.on_pixels {
+        if self.on_pixels && fx_pixels_wants("mid") {
+            self.place
+                .place_node_on_units(&self.node, self.scale, positions);
+        } else if self.on_pixels {
             self.place
                 .place_node_on_pixels(&self.node, self.scale, positions);
         } else {
@@ -259,10 +262,15 @@ fn sprite_quad_on_pixels(rb: &legaia_engine_effects::effect_ribbon::RibbonDraw) 
 /// `ringother`, `ribbonother`, `spriteother`, `parts`, `partssplit`,
 /// `partsrel`, `shadows`, `fieldparts`; `all` every one. Every kind falls
 /// into the same model draw as the sprite arm (`0x8001B160`), but none
-/// lands by default: the plain rings gain on ground discs (`s91` arm 8) and
-/// lose on ray fans (`s82` arm 9, `s91` arm 6), and the parts, ribbons and
-/// shadows move the Seru films by nothing and the enemy films by a few
-/// ten-thousandths either way.
+/// lands by default: on a pixel's middle the plain rings gain on ground
+/// discs (`s91` arm 8) and lose on ray fans near the eye (`s82` arm 9),
+/// where the vertex stage's floor takes the point off its pixel.
+///
+/// `mid` beside the kinds aims each corner inside its eye unit instead
+/// ([`ActorGtePlace::place_node_on_units`]), the sprite arm's quads
+/// included: the ray fans then read as on the float read and no Seru film
+/// falls with every kind on (`all,mid`), but four frames that match retail
+/// exactly stop matching, so it is a probe too.
 fn fx_pixels_wants(kind: &str) -> bool {
     static KINDS: std::sync::OnceLock<Vec<String>> = std::sync::OnceLock::new();
     KINDS
@@ -272,7 +280,7 @@ fn fx_pixels_wants(kind: &str) -> bool {
                 .unwrap_or_default()
         })
         .iter()
-        .any(|k| k == kind || k == "all")
+        .any(|k| k == kind || (k == "all" && kind != "mid"))
 }
 
 /// A model drawn from a mesh library by index, with its placement.

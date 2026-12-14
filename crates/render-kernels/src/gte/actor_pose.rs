@@ -432,6 +432,42 @@ impl ActorGtePlace {
         }
     }
 
+    /// [`Self::place_node_on_pixels`] aimed inside the eye unit instead of at
+    /// the pixel's middle: each of `X` and `Y` goes to the middle of the run
+    /// of whole units the divide puts on the corner's pixel, and `Z` half a
+    /// unit into its own. PSX mode's vertex stage floors the eye point it
+    /// reads back, and near the eye a pixel spans little more than one unit
+    /// (`SZ` near `H`), so a point at a pixel's middle can floor under the
+    /// pixel's edge: Theeder's arm-9 ray fans stand about `330` units from
+    /// the eye under `H = 256`, and on the pixel's middle they lose seven
+    /// per cent of a frame's pixels. The run's middle floors back onto the
+    /// corner's pixel at any depth, and onto the eye point itself where the
+    /// run is one unit. A probe (`LEGAIA_DIAG_FX_PIXELS=..,mid`).
+    pub fn place_node_on_units(&self, node: &ActorGteBone, scale: u16, positions: &mut [[f32; 3]]) {
+        self.place_node_eye(node, scale, positions);
+        let h = i32::from(self.gte.h);
+        for p in positions {
+            let e = p.map(|c| c as i32);
+            if 2 * e[2] <= h || e[2] > 0xFFFF {
+                *p = self.world_of_eye(e);
+                continue;
+            }
+            let q = super::gte_divide(self.gte.h, e[2] as u16).0;
+            let at = |c: i32| {
+                if !(-0x8000..=0x7FFF).contains(&c) || q <= 0 {
+                    return f64::from(c) + 0.5;
+                }
+                let s = (i64::from(c) * q) >> 16;
+                // The whole units `lo..=hi` whose product floors onto `s`.
+                let lo = (s << 16).div_euclid(q) + i64::from((s << 16).rem_euclid(q) != 0);
+                let hi = (((s + 1) << 16) - 1).div_euclid(q);
+                let (lo, hi) = (lo.max(-0x8000), hi.min(0x7FFF));
+                (lo + hi) as f64 / 2.0 + 0.5
+            };
+            *p = self.world_of_eye_f([at(e[0]), at(e[1]), f64::from(e[2]) + 0.5]);
+        }
+    }
+
     /// [`Self::world_of_eye`] of an eye point between whole units.
     pub fn world_of_eye_f(&self, e: [f64; 3]) -> [f32; 3] {
         let e = e.map(|c| (c * f64::from(self.eye_scale)) as f32);
@@ -831,6 +867,63 @@ mod tests {
                 );
             }
         }
+    }
+
+    /// A corner on its unit floors back onto the GTE's own corner: the
+    /// depth is the eye point's, and each of `X` and `Y` floors onto a whole
+    /// unit the divide puts on the corner's pixel, with slack either way.
+    /// A node near the eye, where a unit is wider than a pixel, comes back on
+    /// the eye point itself.
+    #[test]
+    fn a_corner_on_its_unit_floors_back_onto_the_gte_pixel() {
+        let pose = battle_pose();
+        let place = ActorGtePlace::battle(&pose);
+        let view = FieldGteView::from_battle_pose(&pose);
+        let h = i32::from(view.h);
+        let verts = [[37i16, -120, 5], [-64, 0, 64], [300, 200, -100]];
+        let mut near = 0;
+        // A grid over the stage: some nodes stand far off, some nearer the
+        // eye than the projection distance.
+        let grid = (-12..=12).flat_map(|x| (-12..=12).map(move |z| (x, z)));
+        for pos in grid.map(|(x, z)| [x as f32 * 250.0, -40.0, z as f32 * 250.0]) {
+            let n = place.node(0, pos, [0.3, 1.1, 0.0], 0x1000);
+            let mut p = verts.map(|v| v.map(f32::from));
+            place.place_node_on_units(&n, 0x1000, &mut p);
+            for (p, v) in p.iter().zip(verts) {
+                let e = n.eye_point(v);
+                if 2 * e[2] <= h || e[2] > 0xFFFF {
+                    continue;
+                }
+                let raw = [p[0] / 4.0, -p[1] / 4.0, p[2] / 4.0].map(f64::from);
+                let got: [f64; 3] = std::array::from_fn(|r| {
+                    (0..3)
+                        .map(|c| f64::from(view.rot.m[r][c]) * raw[c])
+                        .sum::<f64>()
+                        / 4096.0
+                        + f64::from(view.tr[r])
+                });
+                assert_eq!(got[2].floor() as i32, e[2], "depth {got:?} {e:?}");
+                let q = crate::gte::gte_divide(view.h, e[2] as u16).0;
+                for a in 0..2 {
+                    // Four tenths of a unit either way still floors onto the pixel.
+                    let s = (i64::from(e[a]) * q) >> 16;
+                    for slack in [-0.4, 0.4] {
+                        let c = (got[a] + slack).floor() as i64;
+                        assert_eq!((c * q) >> 16, s, "axis {a}: {got:?}");
+                    }
+                    let c = got[a].floor() as i64;
+                    if e[2] < h {
+                        // One unit a pixel or more: the run is the unit.
+                        assert_eq!(c, i64::from(e[a]), "axis {a} near the eye");
+                        near += 1;
+                    }
+                }
+            }
+        }
+        assert!(
+            near > 0,
+            "no corner stood nearer than the projection distance"
+        );
     }
 
     /// An effect quad's sides are its half-extents exactly, about a floored
