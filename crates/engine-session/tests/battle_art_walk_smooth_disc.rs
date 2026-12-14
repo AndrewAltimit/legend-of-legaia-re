@@ -163,6 +163,10 @@ struct Sample {
     cursor: i32,
     live: [f32; 4],
     drawn: [f32; 4],
+    /// The heading the seat's draw node holds: the stored one, or the one
+    /// its own slice copied when a later seat's hit walk turned it since
+    /// (`BattleState::node_yaw_hold`).
+    node_yaw: f32,
     bones: Vec<([i16; 3], [i16; 3])>,
     /// The stored pose.
     live_bones: Vec<([i16; 3], [i16; 3])>,
@@ -233,6 +237,9 @@ fn sample(w: &legaia_engine_core::world::World, slot: usize) -> Sample {
         cursor,
         live,
         drawn,
+        node_yaw: w
+            .battle_node_yaw(slot)
+            .map_or(live[3], |y| f32::from(y & 0xFFF)),
         bones,
         live_bones: live_bones.clone(),
         screen_live,
@@ -633,6 +640,7 @@ fn check(name: &str, on: &[Vec<Sample>], off: &[Vec<Sample>]) {
             off.len(),
             "{name} slot {slot}: the fights diverged"
         );
+        let mut held = 0u64;
         for (a, b) in on.iter().zip(off) {
             assert_eq!(
                 (
@@ -655,10 +663,18 @@ fn check(name: &str, on: &[Vec<Sample>], off: &[Vec<Sample>]) {
                 ),
                 "{name} slot {slot}: the simulation must not see the smooth draw"
             );
+            // Retail's draw reads the node, whose heading is the stored one
+            // except on the pass a later seat's hit walk turned the seat.
             assert_eq!(
                 (b.drawn, &b.bones),
-                (b.live, &b.live_bones),
-                "{name} slot {slot} tick {}: off draws the stored body",
+                ([b.live[0], b.live[1], b.live[2], b.node_yaw], &b.live_bones),
+                "{name} slot {slot} tick {}: off draws the body its node holds",
+                b.tick
+            );
+            held = if b.node_yaw == b.live[3] { 0 } else { held + 1 };
+            assert!(
+                held <= b.span.max(1),
+                "{name} slot {slot} tick {}: the node held an old heading past one pass",
                 b.tick
             );
         }
