@@ -665,7 +665,10 @@ fn stand_open_words_mid_range(
 /// before the landing is `4`: `5116`. The still reads `.9866` there, `.9597`
 /// on the middle `5115`.
 ///
-/// `None` where the pool holds no single rest, the chain's passes are not all
+/// `battle_rugi_berserker_3_strike`'s TR y walks from `1024` the same way
+/// (`.9783` to `.9909`).
+///
+/// `None` on a focus word, where the pool holds no single rest, the chain's passes are not all
 /// one step, or its arms do not admit the shots' divisor. It assumes that
 /// step for the whole walk, which the RAM does not hold; the admitted range
 /// bounds what a wrong guess can do.
@@ -676,6 +679,14 @@ fn rest_walk_word(
     pool: &[Task],
 ) -> Option<i32> {
     const D: i32 = 0xC;
+    // The eye's words only: a framing's eye endpoints are its own constants,
+    // so an older task's names where the eye stood, while a focus endpoint
+    // is a body's position and an idle table's is the formation's
+    // (`battle_garmel_zenoir_fire_claw_mid_cast`'s focus x reads `.9066` on
+    // the middle and `.8875` walked from the idle table's `-829`).
+    if !(3..=5).contains(&k) {
+        return None;
+    }
     let live = chain.first()?;
     let step = live.1;
     if step <= 0
