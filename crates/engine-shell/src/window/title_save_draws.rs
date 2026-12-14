@@ -395,7 +395,11 @@ impl PlayWindowApp {
         // the save-select panel, slot pills, and cursor - all of
         // which use retail-pinned framebuffer coords.
         let (stage_origin, scale) = self.save_select_stage(surface_w, surface_h);
-        legaia_engine_ui::title_band_sprites(state, stage_origin, scale)
+        let mut sprites = legaia_engine_ui::title_band_sprites(state, stage_origin, scale);
+        if let Some(records) = assets.strip_records.as_ref() {
+            legaia_engine_ui::retarget_title_strips(&mut sprites, records, scale);
+        }
+        sprites
     }
 
     /// **Deprecated path** kept as a no-disc fallback. The retail title

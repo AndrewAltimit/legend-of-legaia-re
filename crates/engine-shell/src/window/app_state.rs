@@ -153,6 +153,8 @@ pub(super) struct TitleScreenAssets {
     /// Source rect to sample for the title quad
     /// (`(0, 0, width, height)` for the single-TIM layout).
     pub(super) rect: (u32, u32, u32, u32),
+    /// The disc's own title-strip records, when its menu overlay yields them.
+    pub(super) strip_records: Option<[(u32, u32, u32, u32); 6]>,
     /// GPU-resident sprite atlas (the 256×256 title TIM).
     pub(super) atlas: legaia_engine_render::UploadedSpriteAtlas,
 }

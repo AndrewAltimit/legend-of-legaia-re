@@ -203,6 +203,38 @@ pub const TITLE_STRIP_RECORDS: [(u32, u32, u32, u32); 6] = [
     (0, 208, 254, 16),
 ];
 
+/// Re-aim title strips at the records of the menu overlay at hand
+/// (`legaia_ui_formats::title_pak::title_strip_records`). The builders above
+/// place the USA records; a PAL overlay keeps the same six strips with other
+/// rects for NEW GAME and CONTINUE (one row each, in the disc's language).
+/// Each sprite sampling a USA record that differs takes the disc's rect and
+/// stays centred where it was, as the strip drawer centres a record by its
+/// own half extents. The wordmark (record 0) is drawn in halves and is the
+/// same on every build, so it is left alone.
+pub fn retarget_title_strips(
+    sprites: &mut [SpriteDraw],
+    records: &[(u32, u32, u32, u32); 6],
+    stage_scale: u32,
+) {
+    let scale = stage_scale.max(1);
+    for s in sprites {
+        let Some(k) = (1..6).find(|&k| s.src == TITLE_STRIP_RECORDS[k]) else {
+            continue;
+        };
+        let to = records[k];
+        if to == s.src {
+            continue;
+        }
+        let (cx, cy) = (
+            s.dst.0 + (s.dst.2 / 2) as i32,
+            s.dst.1 + (s.dst.3 / 2) as i32,
+        );
+        let (w, h) = (to.2 * scale, to.3 * scale);
+        s.dst = (cx - (w / 2) as i32, cy - (h / 2) as i32, w, h);
+        s.src = to;
+    }
+}
+
 /// Stage x every title strip is centred on (`0xA0`).
 pub const TITLE_STRIP_CENTRE_X: i32 = 0xA0;
 
@@ -479,5 +511,37 @@ mod tests {
             assert_eq!(b.dst.1, 20 + a.dst.1 * 2);
             assert_eq!(b.dst.2, a.dst.2 * 2);
         }
+    }
+
+    /// A PAL overlay's menu rows: the strip keeps its centre and takes the
+    /// disc's rect; strips whose records agree are untouched.
+    #[test]
+    fn strips_take_the_discs_own_records() {
+        let mut records = TITLE_STRIP_RECORDS;
+        records[3] = (0, 224, 112, 14);
+        records[4] = (0, 240, 112, 14);
+        let state = TitleBandState {
+            alpha: 1.0,
+            press_start: false,
+            menu: Some((0, true)),
+            dim: None,
+        };
+        let usa = title_band_sprites(state, (0, 0), 2);
+        let mut pal = usa.clone();
+        retarget_title_strips(&mut pal, &records, 2);
+        assert_eq!(usa.len(), pal.len());
+        let mut moved = 0;
+        for (a, b) in usa.iter().zip(&pal) {
+            if a.src == TITLE_STRIP_RECORDS[3] || a.src == TITLE_STRIP_RECORDS[4] {
+                moved += 1;
+                assert_eq!((b.src.2, b.src.3), (112, 14));
+                assert_eq!((b.dst.2, b.dst.3), (224, 28));
+                assert_eq!(b.dst.0 + 112, a.dst.0 + (a.dst.2 / 2) as i32);
+                assert_eq!(b.dst.1 + 14, a.dst.1 + (a.dst.3 / 2) as i32);
+            } else {
+                assert_eq!((a.src, a.dst), (b.src, b.dst));
+            }
+        }
+        assert_eq!(moved, 2);
     }
 }

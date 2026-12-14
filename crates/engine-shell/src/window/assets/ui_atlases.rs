@@ -53,6 +53,7 @@ impl PlayWindowApp {
                     );
                     self.title_screen = Some(TitleScreenAssets {
                         rect: atlas_data.rect,
+                        strip_records: atlas_data.strip_records,
                         atlas,
                     });
                 }

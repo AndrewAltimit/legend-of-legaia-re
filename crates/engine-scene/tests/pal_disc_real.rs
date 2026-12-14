@@ -261,3 +261,42 @@ fn the_committed_map_is_what_the_discs_measure() {
         );
     }
 }
+
+/// The title a PAL disc draws: the second title page of PROT 0890, and the
+/// menu overlay's own strip records, which put NEW GAME and CONTINUE on two
+/// rows of that page where the USA records split one row.
+#[test]
+fn the_title_reads_the_pal_page_and_its_strip_records() {
+    use legaia_ui_formats::title_pak;
+    let Some((vfs, version)) = pal() else { return };
+    let index = ProtIndex::from_bytes(vfs.read("PROT.DAT").unwrap(), None)
+        .expect("index")
+        .with_disc_version(Some(version));
+    let art = index
+        .entry_bytes(u32::from(title_pak::PROT_INDEX_PRIMARY))
+        .expect("PROT 0890");
+    // Two pairs; the second title page differs from the first (the USA one).
+    let at = title_pak::title_tim_offset(&art);
+    assert_eq!(
+        at,
+        title_pak::TITLE_TIM_OFFSET + title_pak::TITLE_PAIR_STRIDE
+    );
+    let first = title_pak::extract_title_tim(&art, title_pak::TITLE_TIM_OFFSET).unwrap();
+    let last = title_pak::extract_title_tim(&art, at).unwrap();
+    assert_eq!(first.pixel_rect, last.pixel_rect);
+    assert_ne!(first.bytes, last.bytes);
+
+    let overlay = index
+        .entry_bytes(u32::from(title_pak::PROT_INDEX_OVERLAY))
+        .expect("PROT 0899");
+    let rec = title_pak::title_strip_records(&overlay).expect("six strip records");
+    // Wordmark, prompt, TM line and copyright line: the USA rects.
+    assert_eq!(rec[0], (0, 0, 254, 148));
+    assert_eq!(rec[1], (0, 176, 254, 16));
+    assert_eq!(rec[2], (0, 192, 254, 16));
+    assert_eq!(rec[5], (0, 208, 254, 16));
+    // The two menu rows: stacked, each from the page's left edge.
+    assert_eq!((rec[3].0, rec[3].1, rec[3].3), (0, 224, 14));
+    assert_eq!((rec[4].0, rec[4].1, rec[4].3), (0, 240, 14));
+    assert_eq!(rec[3].2, rec[4].2);
+}

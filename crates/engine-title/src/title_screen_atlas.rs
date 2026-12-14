@@ -52,6 +52,10 @@ pub struct TitleScreenAtlas {
     /// quad" behaviour can sample this; retail-faithful renderers
     /// use the per-band rects below.
     pub rect: (u32, u32, u32, u32),
+    /// The title-strip records of the disc's own menu overlay
+    /// ([`title_pak::title_strip_records`]), when the host read them. `None`
+    /// draws the USA records.
+    pub strip_records: Option<[(u32, u32, u32, u32); 6]>,
 }
 
 impl TitleScreenAtlas {
@@ -106,6 +110,7 @@ pub fn build_atlas_from_prot_888(
         width,
         height,
         rect: (0, 0, width, height),
+        strip_records: None,
     })
 }
 

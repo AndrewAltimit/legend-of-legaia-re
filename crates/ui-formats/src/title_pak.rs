@@ -779,6 +779,49 @@ pub const TITLE_BAND_MENU_NEW_GAME: (u32, u32, u32, u32) = (0, 227, 65, 10);
 /// can stack the two rows vertically on screen.
 pub const TITLE_BAND_MENU_CONTINUE: (u32, u32, u32, u32) = (65, 227, 62, 10);
 
+/// Distance between two title TIM pairs in PROT 0890. The USA entry holds
+/// one pair (the 320x256 backdrop page and the 256x256 title page); the PAL
+/// entries hold that same pair followed by a second, whose title page reads
+/// "TM of Sony Computer Entertainment Europe Inc." and carries the menu rows
+/// in the disc's language, one above the other.
+pub const TITLE_PAIR_STRIDE: usize = 0x24448;
+
+/// Offset of the title page a build draws: the one in the entry's **last**
+/// pair. [`TITLE_TIM_OFFSET`] on the USA disc, one [`TITLE_PAIR_STRIDE`]
+/// later on a PAL disc - the page the PAL menu overlay's strip records
+/// ([`title_strip_records`]) address, which place NEW GAME and CONTINUE on
+/// rows of their own that the first page leaves empty.
+pub fn title_tim_offset(entry: &[u8]) -> usize {
+    let mut at = TITLE_TIM_OFFSET;
+    while extract_title_tim(entry, at + TITLE_PAIR_STRIDE).is_ok() {
+        at += TITLE_PAIR_STRIDE;
+    }
+    at
+}
+
+/// File offset, in PROT 0899, of the menu overlay's title-strip record table
+/// (`0x801E50A8`): six 20-byte records.
+pub const TITLE_STRIP_TABLE_OFFSET: usize = 0x16890;
+
+/// The six title-strip records' texel rects `(u, v, w, h)` as the menu
+/// overlay at hand holds them: wordmark, PRESS START BUTTON, the TM line, NEW
+/// GAME, CONTINUE, the copyright line. A record is
+/// `[u32 flags][u16 tpage][u16 clut][u8 u][u8 v][u8 w][u8 h][8 colour bytes]`.
+/// `None` when the bytes there are not six records on the title page
+/// (tpage `0x0098`).
+pub fn title_strip_records(overlay: &[u8]) -> Option<[(u32, u32, u32, u32); 6]> {
+    let mut out = [(0, 0, 0, 0); 6];
+    for (i, rec) in out.iter_mut().enumerate() {
+        let at = TITLE_STRIP_TABLE_OFFSET + i * 20;
+        let r = overlay.get(at..at + 20)?;
+        if r[4..6] != [0x98, 0x00] || r[10] == 0 || r[11] == 0 {
+            return None;
+        }
+        *rec = (r[8].into(), r[9].into(), r[10].into(), r[11].into());
+    }
+    Some(out)
+}
+
 /// PSX TIM magic word (`0x00000010` LE).
 const TIM_MAGIC: u32 = 0x0000_0010;
 

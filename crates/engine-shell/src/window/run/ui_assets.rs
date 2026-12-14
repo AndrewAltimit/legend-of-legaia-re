@@ -75,9 +75,16 @@ pub(super) fn build_title_screen_atlas(
     {
         Ok(b) => match legaia_engine_title::title_screen_atlas::build_atlas_from_prot_888(
             &b,
-            legaia_ui_formats::title_pak::TITLE_TIM_OFFSET,
+            // The entry's last title page: the one a PAL disc draws.
+            legaia_ui_formats::title_pak::title_tim_offset(&b),
         ) {
-            Ok(a) => {
+            Ok(mut a) => {
+                a.strip_records = session
+                    .host
+                    .index
+                    .entry_bytes(legaia_ui_formats::title_pak::PROT_INDEX_OVERLAY as u32)
+                    .ok()
+                    .and_then(|o| legaia_ui_formats::title_pak::title_strip_records(&o));
                 log::info!(
                     "play-window: title-screen atlas built ({}x{})",
                     a.width,
