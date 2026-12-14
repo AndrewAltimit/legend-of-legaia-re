@@ -4,6 +4,7 @@
 //! redraw handler and returns the owned GPU resources / matrices it produced.
 
 use super::super::*;
+use legaia_engine_world_views::effect_draws::{EyeKind, eye_placed};
 
 /// Decoded cutscene camera inputs to the retail PSX GTE model:
 /// `(focus, pitch_radians, yaw_radians, roll_radians, h, tr_eye)`. See
@@ -1005,11 +1006,11 @@ impl PlayWindowApp {
                 view_scale,
                 place.as_ref(),
             );
-            // The eye-space probe (`battle_eye_projection`): the quads'
-            // eye-space corners under the camera's projection alone.
+            // The quads' eye-space corners under the camera's projection
+            // alone (`battle_eye_projection`).
             let eye_mvp = self
                 .battle_eye_projection(place.as_ref(), cam)
-                .filter(|_| fx_eye_wants("billboard"))
+                .filter(|_| eye_placed(EyeKind::Billboard))
                 .filter(|_| sprites.iter().all(|b| b.eye.is_some()));
             if sprites.is_empty() {
                 (None, None, cam)
@@ -1043,23 +1044,20 @@ impl PlayWindowApp {
         }
     }
 
-    /// The probe `LEGAIA_DIAG_FX_EYE=1`: the clip matrix a PSX-mode battle
-    /// frame's GTE-placed effect corners draw under when they are handed to
-    /// the stage as the eye points `ActorGtePlace` computes, `cam`'s
-    /// projection alone (`ActorGtePlace::eye_projection`), in place of world
-    /// points read back through the camera's float rows. Off by default: the
-    /// float read loses to it on Death Game's face cards and beats it on
-    /// nearly every other battle effect (docs/subsystems/renderer-port/posed-bodies.md,
-    /// "What else a battle places"). `None` off the battle, outside PSX mode
-    /// and without the probe.
+    /// The clip matrix a PSX-mode battle frame's GTE-placed effect corners
+    /// draw under: `cam`'s projection alone
+    /// (`ActorGtePlace::eye_projection`), over the eye points `ActorGtePlace`
+    /// computes, so the vertex stage receives the whole `MAC1..3` retail's
+    /// `RTPS` holds and only divides. Which kinds take it is
+    /// `effect_draws::eye_placed`. `None` off the battle, outside PSX mode
+    /// and under a camera that is not the placement's own (the debug orbit),
+    /// where the corners keep the camera's read.
     fn battle_eye_projection(
         &self,
         place: Option<&legaia_render_kernels::gte::ActorGtePlace>,
         cam: Mat4,
     ) -> Option<Mat4> {
-        if self.session.host.world.mode != SceneMode::Battle
-            || std::env::var_os("LEGAIA_DIAG_FX_EYE").is_none()
-        {
+        if self.session.host.world.mode != SceneMode::Battle {
             return None;
         }
         place?
@@ -1166,8 +1164,8 @@ impl PlayWindowApp {
         }
         let world = &self.session.host.world;
         let place = self.battle_gte_place(r);
-        // The eye-space probe (`battle_eye_projection`): GTE-placed parts and
-        // nodes in eye space under the camera's projection alone.
+        // GTE-placed parts and nodes in eye space under the camera's
+        // projection alone (`battle_eye_projection`).
         let eye_cam = self
             .battle_eye_projection(place.as_ref(), fx_cam)
             .map(|_| fx_cam.to_cols_array());
@@ -1226,12 +1224,7 @@ impl PlayWindowApp {
                     p,
                     Some(&fx_cam.to_cols_array()),
                 )?;
-                let want = if p.draw.flags_52 & 0x780 != 0 {
-                    "partsrel"
-                } else {
-                    "parts"
-                };
-                let mvp = match (p.gte, eye_cam.filter(|_| fx_eye_wants(want))) {
+                let mvp = match (p.gte, eye_cam.filter(|_| eye_placed(p.eye_kind()))) {
                     (Some(g), Some(cam)) => g.apply_eye(&mut vmesh.positions, &cam),
                     _ => None,
                 };
@@ -1284,16 +1277,27 @@ impl PlayWindowApp {
             if let Some(g) = n.gte {
                 gte_positions.clear();
                 gte_positions.extend_from_slice(&mesh.positions);
-                use legaia_engine_effects::effect_ribbon::Kind4Builder as B;
-                let want = match n.builder {
-                    None => "shadows",
-                    Some(B::Sprite) if n.tessellated => "k4spritesplit",
-                    Some(B::Sprite) => "k4sprite",
-                    Some(B::Ribbon) => "k4ribbon",
-                    Some(B::Ring) => "k4ring",
-                };
+                if std::env::var_os("LEGAIA_DIAG_FX_READBACK").is_some() {
+                    let (n_c, off, moved, sum) =
+                        g.diag_readback(&mesh.positions, &fx_cam.to_cols_array());
+                    let (rt, tr) = g.diag_camera();
+                    let (srt, stt) = legaia_render_kernels::gte::stage_rows(
+                        &(fx_cam * Mat4::from_cols_array(
+                            &legaia_render_kernels::gte::ActorGtePlace::battle(
+                                &self.session.host.world.battle_draw_pose(),
+                            )
+                            .placed_model(),
+                        )),
+                        256.0,
+                        1.0,
+                    );
+                    eprintln!(
+                        "[fx-readback] tick={} {what} builder={:?} corners={n_c} off={off} moved={moved} sum={sum:?} rt={rt:?} tr={tr:?} stage_rt={srt:?} stage_tr={stt:?}",
+                        self.tick_no, n.builder
+                    );
+                }
                 mvp = match eye_cam
-                    .filter(|_| fx_eye_wants(want) || (!shadow && fx_eye_wants("kind4")))
+                    .filter(|_| eye_placed(n.eye_kind()))
                     .and_then(|cam| g.apply_eye(&mut gte_positions, &cam))
                 {
                     Some(p) => Mat4::from_cols_array(&p),
@@ -1718,10 +1722,3 @@ fn append_kind4_tris(out: &mut String, what: &str, mvp: &Mat4, mesh: &legaia_tmd
     }
 }
 
-/// `LEGAIA_DIAG_FX_EYE`'s filter: `1` hands every GTE-placed kind to the
-/// eye-space probe, a comma list only the kinds it names (`billboard`,
-/// `parts`, `partsrel` for camera-relative parts, `kind4`, `shadows`).
-fn fx_eye_wants(kind: &str) -> bool {
-    std::env::var("LEGAIA_DIAG_FX_EYE")
-        .is_ok_and(|v| v.trim() == "1" || v.split(',').any(|k| k.trim() == kind))
-}

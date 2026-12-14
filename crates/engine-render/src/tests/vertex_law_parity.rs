@@ -1155,3 +1155,105 @@ fn a_widened_stage_keeps_retails_screen_points_on_both_hosts() {
         diffs.len()
     );
 }
+
+/// PSX mode in battle: a GTE-placed effect corner reaches the stage as the
+/// whole eye point retail's `RTPS` holds, under the camera's projection
+/// alone (`ActorGtePlace::eye_projection`). Both hosts read it back as
+/// itself and land it on the pixel the GTE's divide writes, under the
+/// fixed-point camera whose q3.12 rows are not orthonormal.
+#[test]
+fn a_battle_eye_point_lands_on_the_gte_pixel_on_both_hosts() {
+    use legaia_engine_camera::projection::BattleCamPose;
+    use legaia_render_kernels::gte::{ActorGtePlace, gte_divide};
+    let native = parse_wgsl(&compose_scene_lit_shader(VRAM_MESH_SHADER_SRC));
+    let page = parse_glsl(&page_vertex_glsl(), naga::ShaderStage::Vertex);
+    let mut mn = Machine::new(&native, no_fetch());
+    let mut mp = Machine::new(&page, no_fetch());
+    // No frame camera words: the battle stages none.
+    mn.set_uniform("gte_focus", Val::f(&[0.0; 4]));
+    mn.set_uniform("gte_eye", Val::f(&[0.0; 4]));
+    mp.set_uniform("u_gte_focus", Val::f(&[0.0; 4]));
+    mp.set_uniform("u_gte_eye", Val::f(&[0.0; 4]));
+    // The page hands a draw its own clip matrix as `u_gte_mvp`.
+    mp.set_uniform("u_gte_draw", Val::I(vec![1]));
+    let mut s: u32 = 0x1234_5678;
+    let mut rnd = |lo: i32, hi: i32| {
+        s = s.wrapping_mul(1_664_525).wrapping_add(1_013_904_223);
+        lo + ((s >> 8) % (hi - lo) as u32) as i32
+    };
+    for (pitch, yaw, stage_w) in [(300.0, 1500.0, 0.0), (77.0, 3011.0, 0.0), (300.0, 1500.0, 426.0)] {
+        let pose = BattleCamPose {
+            pitch,
+            yaw,
+            roll: 0.0,
+            tr: [12.0, 900.0, 6000.0],
+            focus: [200.0, -50.0, -300.0],
+        };
+        let place = ActorGtePlace::battle(&pose);
+        let aspect = if stage_w > 0.0 { stage_w / 240.0 } else { 4.0 / 3.0 };
+        let fx = glam::Mat4::from_cols_array(&battle_vp_q12(&pose, aspect))
+            * glam::Mat4::from_scale(glam::Vec3::splat(4.0));
+        let eye_mvp = place.eye_projection(&fx.to_cols_array()).unwrap();
+        let frame = Frame {
+            mvp: eye_mvp,
+            curve: 0.0,
+            snap: true,
+            prim_near: [0.0; 4],
+            ground_drop: 0.0,
+            order: None,
+            gte_sat: [1.0, 256.0],
+            link: None,
+            stage_w,
+        };
+        let half_w = if stage_w > 0.0 { stage_w * 0.5 } else { 160.0 };
+        for _ in 0..64 {
+            let e = [rnd(-400, 400), rnd(-300, 300), rnd(200, 3000)];
+            let tri = [e, [e[0] + 40, e[1], e[2] + 3], [e[0], e[1] + 40, e[2] - 5]]
+                .map(|e| e.map(|c| c as f32));
+            let v = Vertex {
+                pos: tri[0],
+                colour: [0x80; 3],
+                fa: [0.0; 4],
+                fb: [0.0; 4],
+                corners: [
+                    [tri[0][0], tri[0][1], tri[0][2], 3.0],
+                    [tri[1][0], tri[1][1], tri[1][2], 1.0],
+                    [tri[2][0], tri[2][1], tri[2][2], 1.0],
+                    [0.0; 4],
+                ],
+            };
+            let q = gte_divide(256, e[2] as u16).0;
+            let want = [
+                160 + ((i64::from(e[0]) * q) >> 16),
+                114 + ((i64::from(e[1]) * q) >> 16),
+            ];
+            let n = run_native(&mut mn, &frame, &v);
+            mp.set_uniform("u_gte_mvp", mat(&frame.mvp));
+            let p = run_page(&mut mp, &frame, &v);
+            for (host, o) in [("native", n), ("page", p)] {
+                let px = [
+                    o.0[0] / o.0[2] * half_w + 160.0,
+                    (1.0 - o.0[1] / o.0[2]) * 120.0,
+                ];
+                assert!(
+                    (px[0] - want[0] as f32).abs() < 0.01 && (px[1] - want[1] as f32).abs() < 0.01,
+                    "{host}: eye point {e:?} drew at {px:?}, the GTE writes {want:?}"
+                );
+            }
+        }
+    }
+}
+
+/// `battle_vp` over the GTE's q3.12 camera rotation, as PSX mode draws it
+/// (`psx_camera::set_fixed_point`, a process-wide switch a test leaves be).
+fn battle_vp_q12(pose: &legaia_engine_camera::projection::BattleCamPose, aspect: f32) -> [f32; 16] {
+    use legaia_engine_camera::psx_camera::{WORLD_FLIP, camera_rotation_q12, psx_projection};
+    let a = |v: f32| v * std::f32::consts::TAU / 4096.0;
+    let f = pose.focus.map(|c| c * 4.0);
+    (glam::Mat4::from_cols_array(&psx_projection(legaia_engine_camera::projection::GTE_H, aspect))
+        * glam::Mat4::from_translation(pose.tr.into())
+        * glam::Mat4::from_cols_array(&camera_rotation_q12(a(pose.pitch), a(pose.yaw), a(pose.roll)))
+        * glam::Mat4::from_translation(-glam::Vec3::from(f))
+        * glam::Mat4::from_cols_array(&WORLD_FLIP))
+    .to_cols_array()
+}

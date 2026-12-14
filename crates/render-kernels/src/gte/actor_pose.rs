@@ -132,6 +132,8 @@ fn pose_bones_into(
 pub struct ActorGtePlace {
     gte: FieldGteView,
     view_inv: glam::Mat4,
+    /// The view [`Self::view_inv`] inverts, in `f64`.
+    view_exact: glam::DMat4,
     /// Host eye units per GTE eye unit: the field's `1x` view under the
     /// `6x` base matrix, the battle's eye as it stands.
     eye_scale: f32,
@@ -208,6 +210,7 @@ impl ActorGtePlace {
         Self {
             gte,
             view_inv: view.inverse().as_mat4(),
+            view_exact: view,
             eye_scale,
             raw_out,
             angles,
@@ -319,6 +322,11 @@ impl ActorGtePlace {
             ((s as f32 + 0.5) * z as f32 / h as f32).round() as i32
         };
         self.world_of_eye([at(e[0]), at(e[1]), z])
+    }
+
+    /// The camera's `RT` and `TR` as the placement loads them.
+    pub fn gte_registers(&self) -> ([[i16; 3]; 3], [i32; 3]) {
+        (self.gte.rot.m, self.gte.tr)
     }
 
     /// The projection distance `H` the placement's GTE view carries.
@@ -544,59 +552,85 @@ impl ActorGtePlace {
     /// [`Self::billboard_eye`]) under `cam`, the host's camera over the
     /// points [`Self::placed_model`] places: `cam`'s projection alone, so a
     /// PSX-mode vertex stage reads each corner's eye-space registers back
-    /// as the whole units the GTE holds, where through the camera its float
-    /// rotation stands up to a q3.12 step off the GTE's and the recovered
-    /// point a unit off the one retail divides.
+    /// as the whole units the GTE holds and only the divide is left to it.
     ///
-    /// `cam` is the host's projection over an affine view whose rotation rows
-    /// share one scale (`psx_camera::psx_projection` times the view):
-    /// the `x` and `y` scales are its rows' lengths over the depth row's,
-    /// the `OFY` bias and the depth word its rows' parts along the depth row.
-    /// Each axis keeps the sign the placement's own view gives it. `None`
-    /// for a degenerate camera.
+    /// `cam` is the host's projection over the camera this placement was
+    /// built from (`psx_camera::psx_projection` times the view), so `cam`
+    /// times the inverse of the placement's own `RT` / `TR` is that
+    /// projection: its `x` and `y` scales, the `OFY` bias and the depth row.
+    /// The view's rows are the GTE's q3.12 entries, which are not
+    /// orthonormal (a row's length stands a few hundred-thousandths off
+    /// one), so the scales are read through that inverse and not off the
+    /// rows' lengths: a scale a hundred-thousandth short floors the stage's
+    /// read of a row to `4095 / 4096`, a unit low from `Y = 4096 / 17` up.
+    /// What the host's unfloored translation leaves in the last column is
+    /// dropped, the eye point being whole already. `None` for a degenerate
+    /// camera and for one that is not the placement's own.
     pub fn eye_projection(&self, cam: &[f32; 16]) -> Option<[f32; 16]> {
         let c = glam::DMat4::from_cols_array(&cam.map(f64::from));
-        let row = |i: usize| c.row(i);
-        let (r0, r1, r2, r3) = (row(0), row(1), row(2), row(3));
-        let n2 = r3.truncate().length_squared();
-        if !(n2 > 0.0 && n2.is_finite()) {
-            return None;
-        }
-        let n = n2.sqrt();
-        let a = r2.truncate().dot(r3.truncate()) / n2;
-        let b = r2.w - a * r3.w;
-        let bias = r1.truncate().dot(r3.truncate()) / n2;
-        let p00 = r0.truncate().length() / n;
-        let p11 = (r1.truncate() - bias * r3.truncate()).length() / n;
-        // The signs: the camera over the placement's own view of an eye point.
         let s = f64::from(self.eye_scale);
         let out_flip = if self.raw_out { -1.0 } else { 1.0 };
         let m = c
             * glam::DMat4::from_cols_array(&self.placed_model().map(f64::from))
             * glam::DMat4::from_scale(glam::DVec3::new(1.0, out_flip, 1.0))
-            * self.view_inv.as_dmat4()
+            * self.view_inv_exact()
             * glam::DMat4::from_scale(glam::DVec3::splat(s));
-        let sx = m.x_axis.x.signum();
-        let sy = m.y_axis.y.signum();
+        let w = m.z_axis.w;
+        if !(m.is_finite() && w.abs() > 1e-9 && m.x_axis.x != 0.0 && m.y_axis.y != 0.0) {
+            return None;
+        }
+        // `cam` over another view than the placement's (the exact-angle
+        // camera, a debug orbit) leaves a turn between the two in `m`: its
+        // corners keep the camera's own read.
+        let (px, py) = (m.x_axis.x.abs(), m.y_axis.y.abs());
+        let turn = [
+            m.x_axis.y / py,
+            m.x_axis.w / w,
+            m.y_axis.x / px,
+            m.y_axis.w / w,
+            m.z_axis.x / px,
+        ];
+        let slid = [m.w_axis.x / px, m.w_axis.y / py, m.w_axis.w / w];
+        if turn.iter().any(|t| t.abs() > Self::EYE_PROJECTION_TURN)
+            || slid.iter().any(|t| t.abs() > 1.01)
+        {
+            return None;
+        }
+        // `z = a w + b` over the eye point's own depth: the depth row's part
+        // along the eye axis, and the camera's constant.
+        let a = m.z_axis.z / w;
+        let r3 = c.row(3);
+        let b = c.row(2).w - a * r3.w;
         let p = [
-            sx * p00 * s,
+            m.x_axis.x,
             0.0,
             0.0,
             0.0, //
             0.0,
-            sy * p11 * s,
+            m.y_axis.y,
             0.0,
             0.0, //
             0.0,
-            bias * s,
-            a * s,
-            s, //
+            m.z_axis.y,
+            a * w,
+            w, //
             0.0,
             0.0,
             b,
             0.0,
         ];
         Some(p.map(|v| v as f32))
+    }
+
+    /// How far [`Self::eye_projection`]'s camera may stand turned from the
+    /// placement's view, per unit: above an `f32` matrix's own error, under
+    /// the step between a q3.12 entry and the angle's exact cosine.
+    const EYE_PROJECTION_TURN: f64 = 4e-6;
+
+    /// The inverse of the placement's view in `f64`: [`Self::view_inv`]
+    /// before its `f32` rounding.
+    fn view_inv_exact(&self) -> glam::DMat4 {
+        self.view_exact.inverse()
     }
 
     /// Every corner of a mesh placed in raw world space, flat `[x, y, z]`:
