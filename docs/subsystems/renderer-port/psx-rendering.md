@@ -255,6 +255,12 @@ a zero threshold went from `4.34%` of pixels apart to `0.07%` on `cast` (its wor
 frame from `50.49%` to `0.66%`), `0.92%` to `0.01%` on `cave_walk` and `0.82%` to
 `0.05%` on `lamp_walk`.
 
+What the two walks still read at a zero threshold is not a fade: every pixel
+apart sits on a posed party body, in the checker of one dither cell, the page
+one 5-bit level above the window (`59` pixels on `cave_walk`'s worst frame,
+`178` on `lamp_walk`'s). The fades, the tunnel's rings and the scenery pair
+exactly.
+
 **The screen-space pass dithers its polygons too.** The GPU dithers a
 `POLY_G4` and a `POLY_GT4` as it writes them, opaque or not. The console dithers a
 `POLY_FT4` as well, so a flat textured quad linked behind the 2D chrome (a fog
