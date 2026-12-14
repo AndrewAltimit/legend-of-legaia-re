@@ -656,6 +656,12 @@ pub fn apply_env_world_toggles(toggles: &mut legaia_engine_core::world::WorldTog
             "LEGAIA_FIELD_COST_SCORE_FLUSH_VOICES",
             &mut toggles.field_cost_score_flush_voices,
         ),
+        // The work outside the passes at its measured figure
+        // (`WorldToggles::field_cost_other_measured`).
+        (
+            "LEGAIA_FIELD_COST_OTHER_MEASURED",
+            &mut toggles.field_cost_other_measured,
+        ),
         // A field frame's length counted from the `VSync` return
         // (`WorldToggles::field_cost_wall_from_return`).
         (

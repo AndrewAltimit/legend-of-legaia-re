@@ -892,6 +892,15 @@ pub fn cd_sector_irq_x100(total_x100: i64) -> i64 {
 /// Fitted, not derived: the frame driver's work outside the priced passes
 /// and the pacer's measure past it (`2..6` hblanks over the ten states).
 const OTHER_HBLANKS: i64 = 4;
+/// The same work measured, in hblanks x 100: the interpreter's ring sample
+/// with no interrupt taken less its tick, draw, decoration and fog passes,
+/// on the first whole frame of each film-state set under
+/// `captures/film-retail/` (`retail-exec frame-cost`). Thirty sets with no
+/// pass of their own outside those four read `4.4..6.4`, median `5.5`
+/// (`uru` `5.4..6.1`, `garmel` `5.3..6.4`, `kor5` `4.4..5.1`, `korb3`
+/// `5.6..6.3`): the master driver around its passes (`2.4..2.6`) and the
+/// pacer's measure past it (`3.6..4.0`).
+const OTHER_MEASURED_X100: i64 = 550;
 
 /// The frame time, in hblanks, a field frame that draws `f` costs on
 /// PCSX-Redux's clock, priced from the derived per-unit table: the work of
@@ -1286,8 +1295,13 @@ pub fn derived_field_frame_parts(f: &FieldFrameFeatures) -> [i32; 6] {
     let ticked = n(f.cycler_calls) * COST_PER_CYCLER_CALL
         + n(f.cycler_texels) * COST_PER_CYCLER_TEXEL
         + n(f.cycler_zero_texels) * COST_PER_CYCLER_ZERO_TEXEL;
-    let work_x100 =
-        cycles * 10_000 / CYCLES_PER_HBLANK_X100 + (ticked >> 10) * 100 + OTHER_HBLANKS * 100;
+    let work_x100 = cycles * 10_000 / CYCLES_PER_HBLANK_X100
+        + (ticked >> 10) * 100
+        + if f.other_measured {
+            OTHER_MEASURED_X100
+        } else {
+            OTHER_HBLANKS * 100
+        };
     // Each 263 hblanks of work takes one vblank interrupt and the vsync's
     // others.
     let irq = i64::from(VBLANK_INTERRUPT_CYCLES + OTHER_INTERRUPT_CYCLES_PER_VSYNC);

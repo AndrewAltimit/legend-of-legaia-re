@@ -861,6 +861,9 @@ pub struct FieldFrameFeatures {
     /// The vblanks counted from the frame's `VSync` return
     /// ([`WorldToggles::field_cost_vsync_return`](super::WorldToggles::field_cost_vsync_return)).
     pub irq_from_return: bool,
+    /// The work outside the priced passes at its measured figure
+    /// ([`WorldToggles::field_cost_other_measured`](super::WorldToggles::field_cost_other_measured)).
+    pub other_measured: bool,
     /// A CD data read streams through the frame
     /// ([`WorldToggles::field_cost_cd_sectors`](super::WorldToggles::field_cost_cd_sectors)):
     /// its sector interrupts land in the frame's time.
@@ -1958,6 +1961,7 @@ impl World {
             morph_weight_deltas: morph_weights[2],
             irq_by_vblank: self.toggles.field_cost_irq_count,
             irq_from_return: self.toggles.field_cost_vsync_return,
+            other_measured: self.toggles.field_cost_other_measured,
             cd_sector_stream: self.toggles.field_cost_cd_sectors && self.field_cd_read_streaming(),
             ripple_bands: self.toggles.field_cost_ripple && self.field_ripple_rows().is_some(),
             floor_scan_cycles: if self.toggles.field_cost_exact_paths {

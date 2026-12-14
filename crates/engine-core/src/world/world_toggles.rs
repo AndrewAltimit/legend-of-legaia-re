@@ -849,6 +849,13 @@ pub struct WorldToggles {
     /// at `995` cycles. The native session takes
     /// `LEGAIA_FIELD_COST_SCORE_FLUSH_VOICES=0` / `=1` over the default.
     pub field_cost_score_flush_voices: bool,
+    /// Under [`Self::derived_frame_cost`], price the frame driver's work
+    /// outside the passes at the figure the film states measure (`5.5`
+    /// hblanks) rather than the ten-state fit's `4`. Off by default: it lands
+    /// `garmel`'s pre-Songi box on retail's press (field-sound cues `8` to
+    /// `0`) and moves three cutscene films off retail's steps. The native session
+    /// takes `LEGAIA_FIELD_COST_OTHER_MEASURED=0` / `=1` over the default.
+    pub field_cost_other_measured: bool,
     /// Under [`Self::field_cost_vsync_return`], count a field frame's length
     /// from the `VSync` return too: a frame whose price plus the return's
     /// offset reaches the vblank that ends its step runs a vsync longer.
@@ -1412,6 +1419,7 @@ impl WorldToggles {
             field_cost_static_arm_paths: true,
             field_cost_plain_part_vm: false,
             field_cost_score_flush_voices: true,
+            field_cost_other_measured: false,
             field_cost_wall_from_return: true,
             world_map_frame_cost: true,
             fishing_frame_cost: true,
