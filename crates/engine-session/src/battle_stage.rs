@@ -228,6 +228,10 @@ fn wave_texture_slot(world: &legaia_engine_core::world::World, actor: usize, id:
 /// scales into the creature node's size `+0x58` (`lbu v1,0x1f(v1)`).
 const SUMMON_RECORD_SIZE_CLASS: usize = 0x1F;
 
+/// The creature record's HP word, the monster record's `+0x0C`
+/// (`lhu v0,0xc(s4)` at `0x8005516C`).
+const SUMMON_RECORD_HP: usize = 0x0C;
+
 /// A cast's summon creature, seated on the world ([`seat_summon_creature`]).
 pub struct SummonSeat {
     /// The high actor slot the creature holds.
@@ -310,8 +314,15 @@ pub fn seat_summon_creature(
         .as_ref()
         .and_then(|c| c.mesh.block.get(SUMMON_RECORD_SIZE_CLASS).copied())
         .map(|size| i16::from(size) << 5);
+    // The record's HP word `+0x0C`, which the installer's `FUN_80054CB0`
+    // call copies into the seat's `+0x14C`.
+    let hp_word = cast
+        .as_ref()
+        .and_then(|c| c.mesh.block.get(SUMMON_RECORD_HP..SUMMON_RECORD_HP + 2))
+        .map(|b| u16::from_le_bytes([b[0], b[1]]));
     let world = &mut host.world;
     world.casting.summon_body_radius = body_radius;
+    world.casting.summon_hp_word = hp_word;
     // The seat installer uploads the creature's texture pool into battle
     // texture slot 2 whatever the formation holds (`jal 0x80055468` with
     // `li a3,0x2` in its delay slot, `0x801F1D10..0x801F1D14`): CLUT row

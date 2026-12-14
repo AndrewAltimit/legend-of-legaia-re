@@ -1418,6 +1418,13 @@ pub struct BattleState {
     /// `+0x1DC |= 5`, `0x801EEC6C..0x801EEC84`) moves it from the seat's
     /// next tick on, and this pass's step is the entry the seat ticked on.
     pub anim_slice_roots: Vec<(Option<(i16, u8)>, u16)>,
+    /// Each actor's zero-colour skip as its own slice of the last anim walk
+    /// took it (`beq v0,zero,0x800480B0` at `0x800474E0`): the skip jumps the
+    /// whole node tick, the root-motion term at `0x80047D20` with it, so the
+    /// pass's root motion stands behind the verdict the slice read, not
+    /// behind the word the pass's draw stores afterwards. Empty until the
+    /// first walk.
+    pub anim_slice_skipped: Vec<bool>,
     /// Each actor's display trio as the previous pass's draw stored it - the
     /// anchor the value readout projects a landed hit's numeral from
     /// (`World::battle_readout_trio`). Retail's readout `FUN_801DF6B8` runs
@@ -2436,6 +2443,7 @@ impl BattleState {
             ring_pushed: Vec::new(),
             anim_slice_commits: Vec::new(),
             anim_slice_roots: Vec::new(),
+            anim_slice_skipped: Vec::new(),
             readout_trios: Vec::new(),
             readout_pairs: Vec::new(),
             frame_step_seed_from: None,

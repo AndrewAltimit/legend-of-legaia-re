@@ -1809,7 +1809,22 @@ impl World {
         } else {
             0
         };
-        if a.battle.hp == 0 || queued >= 0x10 {
+        // The creature's seat: its queue byte is whole in `queued_anim`
+        // (the module's stores, bumped or bare), and its HP word is its
+        // record's ([`Self::battle_hp_word`]).
+        let creature = self.casting.summon_actor_slot == Some(slot as u8)
+            && self.casting.summon_hp_word.is_some();
+        let queued = if creature {
+            a.battle.queued_anim
+        } else {
+            queued
+        };
+        let hp = if creature {
+            self.battle_hp_word(slot)
+        } else {
+            a.battle.hp
+        };
+        if hp == 0 || queued >= 0x10 {
             return Some(TweenTarget {
                 frame0: None,
                 z_bias: 0,
@@ -1830,6 +1845,23 @@ impl World {
         // for either seat, which a party table never produces.
         let frame0 = frame0.filter(|f| f.len() == player.part_count());
         Some(TweenTarget { frame0, z_bias })
+    }
+
+    /// Seat `slot`'s HP word `+0x14C` as the anim tick and the pose decoder
+    /// test it for zero. The summon creature's is its record's `+0x0C`: the
+    /// seat installer runs the monster seat loader on seat 7
+    /// (`jal 0x80054CB0` with `a1 = 4` at `0x801F1D1C`, the stores at
+    /// `0x8005516C..0x8005517C`), so the word stands non-zero from the seat
+    /// on (`0x180` on Zenoir's, `0x240` on Freed's). The engine keeps no HP
+    /// on the creature's actor, which no damage site may find.
+    // REF: FUN_80054CB0 (`0x80055148..0x8005517C`, the HP word from record `+0x0C`)
+    pub(in crate::world) fn battle_hp_word(&self, slot: usize) -> u16 {
+        if self.casting.summon_actor_slot == Some(slot as u8)
+            && let Some(hp) = self.casting.summon_hp_word
+        {
+            return hp;
+        }
+        self.actors.get(slot).map_or(0, |a| a.battle.hp)
     }
 
     /// The floor part `FUN_801DEA50`'s direct arm seats for codes

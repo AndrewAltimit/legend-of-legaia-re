@@ -1510,6 +1510,39 @@ fn a_downed_actor_does_not_tween_or_step() {
     assert_eq!(world.actors[0].move_state.world_z, z0);
 }
 
+/// The summon creature carries no HP on its actor, and its seat's HP word is
+/// its record's (`FUN_80054CB0` from the seat installer): with the word
+/// known, the last frame of its clip blends toward the clip its queue byte
+/// names and the natural end steps it; without one it blends toward itself.
+#[test]
+fn a_creature_tweens_into_its_queued_clip_on_its_records_hp_word() {
+    let seat = |hp_word: Option<u16>| {
+        let mut world = end_step_world(64);
+        world.actors[0].battle.hp = 0;
+        world.casting.summon_actor_slot = Some(0);
+        world.casting.summon_hp_word = hp_word;
+        // The module's bare store: clip 0 queued behind the playing lunge.
+        world.actors[0].battle.queued_anim = 0;
+        world.actors[0].battle_animation.as_mut().unwrap().step = 64;
+        world
+    };
+    let world = seat(Some(0x180));
+    assert_eq!(world.battle_hp_word(0), 0x180);
+    let t = world.battle_tween_target(0).expect("a playing clip");
+    assert_eq!(t.z_bias, 64);
+    assert_eq!(t.frame0.as_ref().map(|f| f[0].tz), Some(0));
+    // No record word: the HP gate fails as it does for a downed actor.
+    let world = seat(None);
+    assert_eq!(world.battle_hp_word(0), 0);
+    let t = world.battle_tween_target(0).expect("a playing clip");
+    assert_eq!((t.frame0.is_none(), t.z_bias), (true, 0));
+    // A queue byte past the action table blends toward itself too.
+    let mut world = seat(Some(0x180));
+    world.actors[0].battle.queued_anim = 0x10;
+    let t = world.battle_tween_target(0).expect("a playing clip");
+    assert_eq!((t.frame0.is_none(), t.z_bias), (true, 0));
+}
+
 /// A clip whose entry head carries an animation cue track at `+0x54`
 /// (`(frame, cue)` pairs, `FUN_800508DC`).
 fn cue_track_clip(action_id: u8, track: &[(u16, u16)]) -> MonsterAnimation {
@@ -2298,6 +2331,48 @@ fn a_reaction_staged_after_the_seats_slice_slides_from_its_next_tick() {
     world.tick_battle_animations_walk(true);
     world.tick_battle_locomotion_dt(3);
     assert_ne!(pair(&world), stood, "the block slides from the next tick");
+}
+
+/// The zero-colour skip jumps the whole node tick (`0x800474E0`), the
+/// root-motion term with it, and the walk ends on the draw's latch of the
+/// word: a body hidden on this pass still steps on it, and stands from the
+/// next (Aluru's last back-off step on PROT 0916's arm `0x11`).
+#[test]
+fn a_body_hidden_on_this_pass_still_steps_its_root_motion() {
+    let mut world = World::new();
+    world.enter_battle(1, 1);
+    assert!(world.toggles.battle_sm_frame_cadence);
+    let mut clips: Vec<Option<MonsterAnimation>> = vec![None; 12];
+    clips[0] = Some(root_speed_clip(0, -4));
+    // The creature's seat: past the party in retail's pool, so the skip
+    // reads its node word.
+    let seat = 0;
+    world.casting.summon_actor_slot = Some(0);
+    world.set_actor_battle_action_clips(seat, std::sync::Arc::new(clips));
+    world.apply_battle_pose(
+        seat,
+        legaia_engine_battle_vm::battle_action::Pose::Idle as u8,
+    );
+    world.battle.anim_pass_vsyncs = 3;
+    let pair = |w: &World| {
+        (
+            w.actors[seat].move_state.world_x,
+            w.actors[seat].move_state.world_z,
+        )
+    };
+    world.actors[seat].battle_node_colour_zero = Some(false);
+    world.tick_battle_animations_walk(true);
+    // The pass's draw latches a zero word behind the slice.
+    world.actors[seat].battle_node_colour_zero = Some(true);
+    let stood = pair(&world);
+    world.tick_battle_locomotion_dt(3);
+    let stepped = pair(&world);
+    assert_ne!(stepped, stood, "the hiding pass still steps");
+    // The next pass's slice reads the zero word and skips the tick whole.
+    world.tick_battle_animations_walk(true);
+    world.actors[seat].battle_node_colour_zero = Some(true);
+    world.tick_battle_locomotion_dt(3);
+    assert_eq!(pair(&world), stepped, "the hidden body stands");
 }
 
 /// The node tick shifts its history ring after the pass's root motion

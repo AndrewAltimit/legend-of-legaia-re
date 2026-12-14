@@ -501,8 +501,19 @@ impl World {
             }
             // The root-motion term sits in the node's tick, which a zero
             // colour word skips (`0x800474D4..0x800474E0`): a creature whose
-            // fade has drained stands where it stopped.
-            if self.battle_node_tick_skipped(i) {
+            // fade has drained stands where it stopped. On retail's cadence
+            // the verdict is the one the node's slice of this pass's walk
+            // read: the walk ends on the draw's latch of the word, and a
+            // body hidden on this pass still steps on it. Aluru backs off
+            // through PROT 0916's arm `0x11` and is hidden on the arm's last
+            // pass; the `0x8E` recording's creature steps once more on that
+            // pass (`-3051` to `-3075`) and stands from the next.
+            // PORT: FUN_80047430 (`0x800474D4..0x800474E0` ahead of `0x80047D20`, the skip the root-motion term stands behind)
+            let skipped = match self.battle.anim_slice_skipped.get(i) {
+                Some(&s) if self.toggles.battle_sm_frame_cadence => s,
+                _ => self.battle_node_tick_skipped(i),
+            };
+            if skipped {
                 continue;
             }
             self.drive_playing_root_motion(i, dt);

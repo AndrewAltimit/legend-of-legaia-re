@@ -629,14 +629,29 @@ impl World {
         };
         let pos = (a.move_state.world_x, a.move_state.world_z);
         let size = self.creature_size_class();
+        let (vx, vz) = self.battle_seat_of(usize::from(victim));
+        // `FUN_80019B28(victim, creature) + 0x800` on the two live pairs
+        // `+0x34` / `+0x38` (`lh a0,0x38(s2)` .. `lh a3,0x34(s3)`,
+        // `0x801F73A4..0x801F73C4`), ahead of the range poll
+        // (`jal 0x8004E2F0` at `0x801F740C`): the pass that finds the
+        // creature in range has turned it once more from where the walk
+        // left it. The `0x81` recording's facing climbs `12` to `16` over
+        // the walk and reads `19` on the pass behind it; read off the
+        // victim's body pair, which sways with its idle, and left alone on
+        // the arriving pass, the port's wandered `12` to `14` and stopped.
+        let (lx, lz) = self
+            .actors
+            .get(usize::from(victim))
+            .map_or((vx, vz), |v| (v.move_state.world_x, v.move_state.world_z));
+        let bearing =
+            legaia_engine_battle_vm::battle_action::bearing_12bit_approx(lz, lx, pos.1, pos.0);
+        let facing = bearing.wrapping_add(0x800) & 0xFFF;
         if self.creature_range_metric(pos, size, victim) == 0 {
+            if let Some(a) = self.actors.get_mut(usize::from(slot)) {
+                a.battle.facing_angle = facing;
+            }
             return true;
         }
-        let (vx, vz) = self.battle_seat_of(usize::from(victim));
-        // `FUN_80019B28(victim, creature) + 0x800` (`0x801F73A4..0x801F73C4`).
-        let bearing =
-            legaia_engine_battle_vm::battle_action::bearing_12bit_approx(vz, vx, pos.1, pos.0);
-        let facing = bearing.wrapping_add(0x800) & 0xFFF;
         // The walk is the creature clip's own root motion: the anim tick's
         // positive-speed term steps it along this facing while the range
         // poll against its target `+0x1DD` (the victim -

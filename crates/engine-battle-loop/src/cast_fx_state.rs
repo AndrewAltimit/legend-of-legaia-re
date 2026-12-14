@@ -80,6 +80,15 @@ pub struct CastFxState {
     /// `0x801F1DE4..0x801F1DF0`). Set by the host's seat; `None` while no
     /// creature record is known.
     pub summon_body_radius: Option<i16>,
+    /// The seated creature's HP word `+0x14C`: its actor record's `+0x0C`,
+    /// which the seat installer `FUN_801F19EC` has the monster seat loader
+    /// copy into seat 7 (`jal 0x80054CB0` with `a1 = 4` at `0x801F1D1C`,
+    /// the stores at `0x8005516C..0x8005517C`). No damage site reads it, but
+    /// the pose decoder's queued-clip gate and the anim tick's natural-end
+    /// step both test the word for zero. Set by the host's seat beside
+    /// [`Self::summon_body_radius`]; `None` while no creature record is
+    /// known.
+    pub summon_hp_word: Option<u16>,
     /// A cast the action SM is carrying whose outcome is still owed - folded
     /// once, at retail's seam (`World::settle_cast_band` / the stager's
     /// strike).
@@ -734,6 +743,7 @@ impl CastFxState {
             summon_actor_slot: None,
             creature_channel_object: None,
             summon_body_radius: None,
+            summon_hp_word: None,
             pending_cast: None,
             module_phase: 0,
             module_voice_due: None,

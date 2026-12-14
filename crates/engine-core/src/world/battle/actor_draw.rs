@@ -632,6 +632,11 @@ impl World {
     /// the flag is down, so a zero word under a raised flag is retail's zero.
     // REF: FUN_8004A908, FUN_800480D8
     pub fn battle_body_hidden(&self, actor_idx: usize) -> bool {
+        // A creature stood ahead of its seat arm's poll is no node yet
+        // (`World::summon_seat_behind_poll`).
+        if self.summon_seat_behind_poll(actor_idx) {
+            return true;
+        }
         self.actors.get(actor_idx).is_some_and(|a| {
             a.battle.render_flag == legaia_engine_battle_vm::battle_target_group::RENDER_FLAG_HIDDEN
                 && a.battle.render_color == 0
