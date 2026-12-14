@@ -621,6 +621,14 @@ pub struct BattleState {
     /// band's own debit lands on the state's MP, wrap and all. `false` on
     /// every ordinary fight and on a still's mid-cast replay.
     pub seed_mp_unpaid: bool,
+    /// A film's inject has stood the combatants on the cast's ground and the
+    /// action seed has not run yet (HARNESS). Retail's bodies reach that
+    /// ground on the action seed's own pass (its recentre `FUN_801EFE44`), so
+    /// no separation pass measures them there before the cast; the replay's
+    /// inject lands a prompt's worth of passes earlier, and the pass is held
+    /// through the seed's (`World::tick_battle_separation`'s caller). `false`
+    /// in play.
+    pub inject_separation_held: bool,
     /// The category `+0x1DE` an [`Self::inflight_seed`] stands on its caster:
     /// `1` reads the seed's id as an item, `4` takes the Spirit turn, anything
     /// else casts it. A debug seam (`LEGAIA_DIAG_INFLIGHT_CATEGORY`).
@@ -2251,6 +2259,7 @@ impl BattleState {
             art_seed_ra_seru: false,
             forced_monster_cast: None,
             seed_mp_unpaid: false,
+            inject_separation_held: false,
             inflight_category: 2,
             inflight_agl: [0; 3],
             inflight_variant: None,

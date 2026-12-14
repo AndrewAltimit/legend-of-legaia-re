@@ -489,6 +489,9 @@ impl World {
         // A mid-cast still's seed carries its own pairs.
         if self.battle.seed_mp_unpaid {
             self.refresh_battle_body_pairs();
+            // And no separation pass measures them on this ground before the
+            // action seed's: retail's reach it on that pass.
+            self.battle.inject_separation_held = seed.ground.iter().any(Option::is_some);
         }
         // An item or a Spirit turn pays no MP and resolves no spell target.
         if matches!(self.battle.inflight_category, 1 | 4) {

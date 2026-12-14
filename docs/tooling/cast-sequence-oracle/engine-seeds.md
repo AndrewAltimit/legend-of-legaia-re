@@ -89,6 +89,12 @@ against a drawn `(90, 170)` and a window of `181` - where retail pushes them `(1
 effect (`exact` `.834` to `.887`; `.993` to `.998` with the refresh). A harness seat: in play
 the port's recentre carries the pair with the body (`move_battle_pool`).
 
+The inject also holds the separation pass until the action seed's own pass has run
+(`BattleState::inject_separation_held`). The replay injects at its first prompt, some twenty
+passes ahead of the seed, and each of those would measure the bodies on a ground retail's only
+reach on the seed's pass: `spirit_gala`'s caster was pushed `(1, 3)` there and her close-up
+opened three units of focus off (`exact` `.953`; `.999` held). A harness seat.
+
 **Ailments at the gate.** A `--physical` film reaches its gate through a fight the replay
 plays itself, and a hit that lands on the way strips Sleep or Numb as it does in play. The
 state's status word is the gate's, so the gate stands each seeded seat's ailments back on the

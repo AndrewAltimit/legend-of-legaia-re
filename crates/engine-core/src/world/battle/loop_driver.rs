@@ -841,9 +841,17 @@ impl World {
         // the per-vsync cadence, where the action SM steps every tick, the
         // pass still runs once a battle frame, on the frame's first tick.
         let frame = self.battle_frame_id();
+        // A film's inject holds the pass through the action seed's
+        // (`BattleState::inject_separation_held`, a harness seat).
+        let held = self.battle.inject_separation_held;
+        if held && sm_pass && self.battle.sm_ran_state == Some(0x0C) {
+            self.battle.inject_separation_held = false;
+        }
         if sm_pass && self.battle.separation_frame != Some(frame) {
             self.battle.separation_frame = Some(frame);
-            self.tick_battle_separation();
+            if !held {
+                self.tick_battle_separation();
+            }
             self.latch_battle_tint_words();
         }
 
