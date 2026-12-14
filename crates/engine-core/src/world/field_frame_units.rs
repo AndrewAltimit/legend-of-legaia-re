@@ -1446,6 +1446,75 @@ mod tests {
         assert_eq!(want, 7_848);
     }
 
+    /// A default-arm column part pays the static arm's paths it takes:
+    /// `uru` `P2[34]`'s six rings (scaled, camera-relative, every probe point
+    /// off screen) cost `13243` cycles on retail's walk where the plain
+    /// rings' price reads `12084`.
+    #[test]
+    fn a_column_part_pays_the_static_arm_paths_it_takes() {
+        assert_eq!(onscreen_probe_cycles(Some(0)), 145);
+        assert_eq!(onscreen_probe_cycles(Some(1)), 164);
+        assert_eq!(onscreen_probe_cycles(Some(2)), ONSCREEN_PROBE_RING_CYCLES);
+        assert_eq!(onscreen_probe_cycles(Some(6)), 377);
+        assert_eq!(onscreen_probe_cycles(None), 414);
+        let plain = FieldFrameFeatures {
+            sprite_parts: 6,
+            default_arm_parts: 6,
+            parts: 6,
+            default_arm_packets: 96,
+            default_arm_column_parts: 6,
+            default_arm_column_packets: 96,
+            default_arm_columns: 96,
+            ..FieldFrameFeatures::default()
+        };
+        let uru = FieldFrameFeatures {
+            static_arm_paths: true,
+            default_arm_column_scaled_parts: 6,
+            default_arm_column_facing_parts: 6,
+            default_arm_column_probe_cycles: 6 * (414 - ONSCREEN_PROBE_RING_CYCLES),
+            ..plain
+        };
+        let cycles = |f: &FieldFrameFeatures| {
+            i64::from(derived_field_frame_parts(f)[2]) * CYCLES_PER_HBLANK_X100 / 100
+        };
+        let want = 6 * (STATIC_ARM_SCALED_CYCLES + STATIC_ARM_FACING_CYCLES + 231);
+        assert_eq!(want, 6 * 1133);
+        let d = cycles(&uru) - cycles(&plain);
+        assert!(
+            (d - want).abs() <= CYCLES_PER_HBLANK_X100 / 100,
+            "{d} against {want}"
+        );
+    }
+
+    /// A plain part's tick under its split: the wait, or the entered tick
+    /// and its passes.
+    #[test]
+    fn a_plain_part_tick_is_its_wait_or_its_vm_passes_under_its_toggle() {
+        let mean = FieldFrameFeatures {
+            parts: 6,
+            ..FieldFrameFeatures::default()
+        };
+        let split = FieldFrameFeatures {
+            plain_vm_split: true,
+            plain_vm_parts: 3,
+            plain_vm_ops: 6,
+            ..mean
+        };
+        let cycles = |f: &FieldFrameFeatures| {
+            i64::from(derived_field_frame_parts(f)[4]) * CYCLES_PER_HBLANK_X100 / 100
+        };
+        let want = 3 * TICK_PLAIN_PART_WAIT_CYCLES
+            + 3 * TICK_PLAIN_PART_VM_CYCLES
+            + 6 * MOVE_VM_PASS_CYCLES
+            - 6 * TICK_PLAIN_PART_CYCLES;
+        let d = cycles(&split) - cycles(&mean);
+        assert!(
+            (d - want).abs() <= CYCLES_PER_HBLANK_X100 / 100,
+            "{d} against {want}"
+        );
+        assert_eq!(PART_CHILD_SPAWN_CYCLES, 2_571);
+    }
+
     /// Under the sprite-VM split a sprite part's tick costs its waiting
     /// path plus a price a dispatch pass: `chapter2_garmel_pre_zeto`'s
     /// thirty-six waiting sparks (`888` cycles each on retail's tick pass,

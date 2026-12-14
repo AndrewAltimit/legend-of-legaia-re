@@ -2824,11 +2824,8 @@ impl World {
                     f.default_arm_column_scaled_parts += u32::from(st.field_72 != 0x1000);
                     f.default_arm_column_facing_parts += u32::from(st.field_52 & 0x780 != 0);
                     if let Some(g) = gte.as_ref() {
-                        let hit = actor_box_first_on_screen(
-                            g,
-                            [st.world_x, st.world_y, st.world_z],
-                            0,
-                        );
+                        let hit =
+                            actor_box_first_on_screen(g, [st.world_x, st.world_y, st.world_z], 0);
                         f.default_arm_column_probe_cycles +=
                             super::field_frame_units::onscreen_probe_cycles(hit)
                                 - super::field_frame_units::ONSCREEN_PROBE_RING_CYCLES;
@@ -3464,6 +3461,38 @@ mod tests {
         assert_eq!(w.field_cost_open_delay, 28);
         w.toggles.field_cost_score_opening = false;
         assert_eq!(open(&mut w, 485, 12), (Some(2), Some(485)));
+    }
+
+    /// The flush writes a voice a keyed tone: the vblank before's layered
+    /// tones join its note-ons in the next vblank's charge.
+    #[test]
+    fn the_flush_counts_the_vblank_befores_layered_tones() {
+        use super::super::field_frame_units::{ScoreEvents, score_vblank_x100};
+        let charge = |voices: bool| {
+            let mut w = World::new();
+            w.mode = legaia_engine_mode::mode::SceneMode::Field;
+            w.toggles.field_frame_cost = true;
+            w.toggles.field_cost_score_notes = true;
+            w.toggles.field_cost_score_flush_voices = voices;
+            w.install_field_cost_table(Some(FieldCostTable::default()));
+            w.npcs.cull_view = Some(town01_view());
+            w.price_field_frame();
+            w.note_score_vsync_events(ScoreEvents {
+                extra_layers: 4,
+                ..ScoreEvents::default()
+            });
+            w.score_vsync_layers = std::mem::take(&mut w.score_vsync_layers_pending);
+            w.score_prev_vsync_layers = std::mem::take(&mut w.score_vsync_layers);
+            w.score_prev_vsync_note_ons = 8;
+            w.score_vsync_note_ons = 0;
+            w.score_vsync_event_cycles = 0;
+            w.clock.frame_cost = Some(600);
+            w.clock.actor_vsync_accum = 1;
+            w.charge_score_vblank();
+            w.clock.frame_cost.unwrap() - 600
+        };
+        assert_eq!(i64::from(charge(false)), score_vblank_x100(0, 8) / 100);
+        assert_eq!(i64::from(charge(true)), score_vblank_x100(0, 12) / 100);
     }
 
     /// A frame's length counts from the `VSync` return: a price inside the
