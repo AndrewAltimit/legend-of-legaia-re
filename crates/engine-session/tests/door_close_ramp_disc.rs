@@ -108,6 +108,10 @@ fn a_held_doors_score_fades_under_the_load_and_closes_after_the_floor() {
         "{hold_left} vsyncs of the load left at the close"
     );
     assert!(close > 120, "the close waits for the floor: tick {close}");
+    // `korout` -> `kor` on PCSX-Redux: the volume first reads lower on vsync
+    // 109, four into mode `2` behind a step-`2` frame (the init's counter
+    // zero and the flush after it), and the source closes on 235.
+    assert_eq!(close - ramp, 126, "the ramp opens at the init's zero");
     let (start, left): (u32, u16) = start_at.expect("the overworld's track starts");
     assert_eq!(start - close, 56, "the track's read behind the close");
     assert_eq!(left, 54, "the side-band bank's read is still ahead");
