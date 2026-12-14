@@ -41,7 +41,75 @@ pub(super) fn read_dialog_font(
         )
         .ok()?;
     let font = legaia_font::Font::from_disc_tim_and_scus(&tim, scus).ok()?;
+    let font = attach_pal_dialog_face(font, index, scus);
     Some(attach_escape_icons(font, index, scus))
+}
+
+/// PROT entry holding the PAL builds' dialog-face page, among the field's
+/// resident effect textures.
+const PAL_DIALOG_FACE_ENTRY: u32 = 874;
+/// VRAM rect the dialog-face page uploads to: `(x, y, w in words, h)`.
+const PAL_DIALOG_FACE_RECT: [u16; 4] = [320, 256, 64, 256];
+/// Distance from the dialog width table to the second table beside it.
+const PAL_WIDE_TABLE_DELTA: u32 = 0xE0;
+
+/// On a mapped PAL build, attach the second face its renderer draws padded
+/// lines (field dialog rows) from ([`legaia_font::Font::with_dialog_face`]):
+/// the page in PROT 0874 that uploads to VRAM `(320, 256)`, and the width
+/// table `0xE0` bytes past the first one in the build's executable. `font`
+/// comes back unchanged on the USA build or when either half is missing.
+fn attach_pal_dialog_face(
+    font: legaia_font::Font,
+    index: &legaia_engine_scene::scene::ProtIndex,
+    scus: &[u8],
+) -> legaia_font::Font {
+    use legaia_container_formats::tim_scan::{self, Source};
+    let Some(map) = index
+        .disc_version()
+        .and_then(legaia_prot::build_map::BuildMap::for_version)
+    else {
+        return font;
+    };
+    let face = || -> Option<(Vec<u8>, [u8; 256])> {
+        // The table's own bytes sit in the view's trailing copy; the second
+        // table has no USA counterpart, so it is reached from the first.
+        let narrow = map.own_copy_va(legaia_font::WIDTH_TABLE_VA)?;
+        let at = (narrow + PAL_WIDE_TABLE_DELTA).checked_sub(legaia_prot::build_map::EXE_LOAD_VA)?
+            as usize
+            + legaia_prot::build_map::EXE_HEADER;
+        let widths: [u8; 256] = scus.get(at..at + 256)?.try_into().ok()?;
+        let entry = index.entry_bytes(PAL_DIALOG_FACE_ENTRY).ok()?;
+        let scan = tim_scan::scan_entry(&entry);
+        let tim = scan.hits.iter().find_map(|(src, hit)| {
+            let buf: &[u8] = match src {
+                Source::Raw => &entry,
+                Source::Lzs(i) => scan.lzs_sections.get(*i)?,
+            };
+            let tim = buf.get(hit.offset..hit.offset + hit.byte_len)?;
+            // 4bpp with a CLUT block; the image block's rect follows it.
+            let clut_len = u32::from_le_bytes(tim.get(8..12)?.try_into().ok()?) as usize;
+            let rect = tim.get(8 + clut_len + 4..8 + clut_len + 12)?;
+            let rect: Vec<u16> = rect
+                .chunks_exact(2)
+                .map(|w| u16::from_le_bytes([w[0], w[1]]))
+                .collect();
+            (rect == PAL_DIALOG_FACE_RECT).then(|| tim.to_vec())
+        })?;
+        Some((tim, widths))
+    };
+    match face() {
+        Some((tim, widths)) => match font.clone().with_dialog_face(&tim, widths) {
+            Ok(with_face) => with_face,
+            Err(e) => {
+                log::warn!("PAL dialog face not decodable ({e:#}); dialog uses the menu face");
+                font
+            }
+        },
+        None => {
+            log::warn!("PAL dialog face not found on this disc; dialog uses the menu face");
+            font
+        }
+    }
 }
 
 /// Attach the `0xCE` escape sprites (controller buttons, icons) to `font`

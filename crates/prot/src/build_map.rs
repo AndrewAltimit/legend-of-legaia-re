@@ -1,7 +1,8 @@
 //! Relocation maps: another build's executable and overlays presented in
 //! `SCUS_942.54` coordinates.
 //!
-//! The French, German and Italian executables are the USA program re-linked:
+//! The French, German, Italian and Spanish executables are the USA program
+//! re-linked:
 //! the same routines and tables in the same order, with code and strings
 //! inserted along the way, so a table sits a few hundred to a few thousand
 //! bytes further on and the distance changes from one table to the next. No
@@ -155,6 +156,10 @@ impl BuildMap {
                 (
                     DiscVersion::Italy,
                     include_str!("../data/build-map/SCES_019.46.map"),
+                ),
+                (
+                    DiscVersion::Spain,
+                    include_str!("../data/build-map/SCES_019.47.map"),
                 ),
             ] {
                 if let Ok(map) = BuildMap::parse(text) {
@@ -361,6 +366,15 @@ impl BuildMap {
         let t_size = (out.len() - EXE_HEADER) as u32;
         out[0x1C..0x20].copy_from_slice(&t_size.to_le_bytes());
         Some(out)
+    }
+
+    /// Where the build's own byte for USA address `usa_va` sits in
+    /// [`Self::usa_view_of_exe`]'s trailing copy, as a virtual address of
+    /// the view. A reader that needs bytes *around* a mapped table - a second
+    /// table the build adds beside it - goes through this.
+    pub fn own_copy_va(&self, usa_va: u32) -> Option<u32> {
+        let other = self.exe.to_other(usa_va.checked_sub(EXE_LOAD_VA)?)?;
+        Some(EXE_LOAD_VA + self.pointer_shift() + other)
     }
 
     /// What [`Self::usa_view_of_exe`] adds to a data pointer: the distance

@@ -416,3 +416,64 @@ fn inked_layout_lays_out_as_the_plain_one() {
     assert_eq!(inks, vec![4, 4, 7, 7]);
     assert_eq!(ink, 7);
 }
+
+/// A 4bpp 256x256 font page TIM uploading at `origin`, every pixel index `fill`.
+fn page_tim(origin: (u16, u16), fill: u8) -> Vec<u8> {
+    let mut t = Vec::new();
+    t.extend_from_slice(&0x10u32.to_le_bytes());
+    t.extend_from_slice(&0x08u32.to_le_bytes());
+    // CLUT block: length, rect, 16 colours.
+    t.extend_from_slice(&(12u32 + 32).to_le_bytes());
+    for v in [0u16, 480, 16, 1] {
+        t.extend_from_slice(&v.to_le_bytes());
+    }
+    t.extend_from_slice(&[0u8; 32]);
+    // Image block.
+    t.extend_from_slice(&(12u32 + 128 * 256).to_le_bytes());
+    for v in [origin.0, origin.1, 64, 256] {
+        t.extend_from_slice(&v.to_le_bytes());
+    }
+    t.extend(std::iter::repeat_n(fill | (fill << 4), 128 * 256));
+    t
+}
+
+/// The PAL dialog face: a padded line advances by the second table and takes
+/// its glyphs from the second page; an unpadded line is untouched.
+#[test]
+fn a_padded_line_draws_from_the_dialog_face() {
+    let base = synthetic_for_tests();
+    let (aw, ah) = base.atlas_dimensions();
+    let mut wide = [0u8; 256];
+    for (c, w) in wide.iter_mut().enumerate() {
+        *w = base.advance_of(c as u8) as u8 + 2;
+    }
+    assert!(!base.has_dialog_face());
+    assert!(
+        base.clone()
+            .with_dialog_face(&page_tim((896, 0), 1), wide)
+            .is_err(),
+        "the menu page is not the dialog face"
+    );
+    let font = base
+        .clone()
+        .with_dialog_face(&page_tim(DIALOG_FACE_VRAM, 1), wide)
+        .expect("dialog face");
+    assert!(font.has_dialog_face());
+    assert_eq!(font.atlas_dimensions(), (aw, ah + ROWS * GLYPH_H));
+
+    let text = b"Ab c";
+    assert_eq!(font.layout(text), base.layout(text));
+    let (plain, padded) = (base.layout_padded(text, 1), font.layout_padded(text, 1));
+    assert_eq!(plain.glyphs.len(), padded.glyphs.len());
+    for (a, b) in plain.glyphs.iter().zip(&padded.glyphs) {
+        assert_eq!(b.atlas_y, a.atlas_y + ah);
+        assert_eq!(b.atlas_x, a.atlas_x);
+    }
+    // `wide[c] + 1 + pad` against `widths[c] + 1 + pad`, per byte.
+    let extra: u32 = text
+        .iter()
+        .map(|&c| u32::from(wide[c as usize]) + 1 - base.advance_of(c))
+        .sum();
+    assert_eq!(padded.advance_x, plain.advance_x + extra);
+    assert_eq!(font.advance_padded(b'A', 0), base.advance_of(b'A'));
+}

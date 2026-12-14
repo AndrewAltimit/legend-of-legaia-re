@@ -37,6 +37,12 @@ mod tests;
 
 use disc_source::*;
 pub use disc_source::{FONT_SHADOW_ALPHA, FONT_SHADOW_TEXEL};
+
+/// VRAM origin of the PAL dialog face's glyph page (texture page `0x15`).
+pub const DIALOG_FACE_VRAM: (u16, u16) = (320, 256);
+
+/// RAM address of the 256-byte dialog width table in `SCUS_942.54`.
+pub const WIDTH_TABLE_VA: u32 = disc_source::WIDTH_TABLE_RAM;
 pub use escape_table::{EscapeEntry, EscapeTable};
 use extracted_dir::{decode_atlas_png, parse_widths_csv};
 pub use extracted_dir::{export_extracted_font_dir, extracted_font_dir};
@@ -135,6 +141,18 @@ pub struct Font {
     /// pager pieces retail draws as sprites rather than as font glyphs - by
     /// [`sprite_cell_ids`] id.
     sprite_cells: std::collections::BTreeMap<u16, EscapeCell>,
+    /// The PAL builds' second face ([`Font::with_dialog_face`]): the page and
+    /// width table a padded line draws from. `None` on the USA build, where
+    /// one page serves every line.
+    dialog_face: Option<DialogFace>,
+}
+
+/// The PAL dialog face: its width table and where its glyph page sits in the
+/// atlas.
+#[derive(Debug, Clone)]
+struct DialogFace {
+    widths: [u8; 256],
+    atlas_y: u32,
 }
 
 /// Ids of the menu sprite cells a host can attach with
@@ -346,6 +364,7 @@ impl Font {
             atlas_h,
             escapes: Vec::new(),
             sprite_cells: Default::default(),
+            dialog_face: None,
         })
     }
 
@@ -403,6 +422,7 @@ impl Font {
             atlas_h,
             escapes: Vec::new(),
             sprite_cells: Default::default(),
+            dialog_face: None,
         }
     }
 
@@ -430,6 +450,7 @@ impl Font {
             atlas_h: ROWS * GLYPH_H,
             escapes: Vec::new(),
             sprite_cells: Default::default(),
+            dialog_face: None,
         })
     }
 
@@ -598,6 +619,75 @@ impl Font {
         out
     }
 
+    /// Attach the PAL builds' second face: the glyph page and width table
+    /// their line renderer switches to whenever the per-call glyph padding
+    /// is non-zero, which is every field dialog row.
+    ///
+    /// The four PAL renderers (French `0x80037088`, the `FUN_80036888`
+    /// sibling) keep the USA walk and add one test of the padding word at
+    /// each end of it. The advance (`0x8003740C..0x80037454`) reads
+    /// `widths[c] + 1` from the table the USA build has when the padding is
+    /// zero, and `wide[c] + pad + 1` from a second table `0xE0` bytes past
+    /// it otherwise. The draw mode closing the line (`0x80037464..0x800374B8`)
+    /// names texture page `0x0E`, VRAM `(896, 0)`, when it is zero and page
+    /// `0x15`, VRAM `(320, 256)`, otherwise. The cell a byte addresses is
+    /// the same on both pages.
+    ///
+    /// `font_tim` is the page uploaded at `(320, 256)`, `widths` the second
+    /// table indexed by character byte. The page is appended to the atlas.
+    // PORT: FUN_80036888 (PAL sibling: the padded-line face, French 0x8003740C..0x800374B8)
+    pub fn with_dialog_face(mut self, font_tim: &[u8], widths: [u8; 256]) -> Result<Self> {
+        let indexed = disc_source::decode_font_tim_at(font_tim, DIALOG_FACE_VRAM)
+            .context("decode dialog-face TIM")?;
+        let page = disc_source::pack_stencil_atlas(&indexed);
+        let page_w = COLS * GLYPH_W;
+        let page_h = ROWS * GLYPH_H;
+        let (aw, base_h) = (self.atlas_w, self.atlas_h);
+        if aw < page_w {
+            anyhow::bail!("atlas narrower than a glyph page");
+        }
+        self.atlas_rgba
+            .resize((aw * (base_h + page_h) * 4) as usize, 0);
+        for r in 0..page_h {
+            let src = (r * page_w * 4) as usize;
+            let dst = ((base_h + r) * aw * 4) as usize;
+            let n = (page_w * 4) as usize;
+            self.atlas_rgba[dst..dst + n].copy_from_slice(&page[src..src + n]);
+        }
+        self.atlas_h = base_h + page_h;
+        self.dialog_face = Some(DialogFace {
+            widths,
+            atlas_y: base_h,
+        });
+        Ok(self)
+    }
+
+    /// `true` when the PAL dialog face is attached.
+    pub fn has_dialog_face(&self) -> bool {
+        self.dialog_face.is_some()
+    }
+
+    /// The pen advance of `c` on a line drawn with glyph padding `pad`:
+    /// [`Self::advance_of`] plus the padding, from the dialog face's table
+    /// when one is attached and the padding is non-zero.
+    pub fn advance_padded(&self, c: u8, pad: u32) -> u32 {
+        match &self.dialog_face {
+            Some(face) if pad != 0 && c >= FIRST_CHAR => {
+                face.widths[c as usize] as u32 + INTER_GLYPH_PAD as u32 + pad
+            }
+            _ => self.advance_of(c) + pad,
+        }
+    }
+
+    /// Atlas rows to add to a glyph cell's origin on a line drawn with glyph
+    /// padding `pad`: the dialog face's page, or `0`.
+    pub fn face_atlas_y(&self, pad: u32) -> u32 {
+        match &self.dialog_face {
+            Some(face) if pad != 0 => face.atlas_y,
+            _ => 0,
+        }
+    }
+
     /// Pixel advance for character `c`. Returns `0` for characters outside
     /// the printable range (e.g. `\0`, control bytes).
     pub fn advance_of(&self, c: u8) -> u32 {
@@ -653,6 +743,7 @@ pub fn synthetic_for_tests() -> Font {
         atlas_h,
         escapes: Vec::new(),
         sprite_cells: Default::default(),
+        dialog_face: None,
     }
 }
 

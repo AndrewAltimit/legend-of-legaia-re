@@ -75,7 +75,7 @@ pub fn problem(name: &str, head: &[u8], file_len: u64) -> Option<String> {
         );
     }
     // The page runs the USA disc only. Another build is named for what it is:
-    // the desktop engine reads the French, German and Italian discs through a
+    // the desktop engine reads the French, German, Italian and Spanish discs through a
     // relocation map, and this bundle does not carry that path. A patched
     // USA disc keeps its executable and passes.
     if let Some(cnf) = psx_iso::iso9660::read_file_in_source(head, "SYSTEM.CNF")

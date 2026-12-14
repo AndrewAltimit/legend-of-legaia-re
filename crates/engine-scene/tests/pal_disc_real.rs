@@ -1,7 +1,7 @@
 //! Disc-gated oracle for the PAL builds: recognition, the committed
 //! relocation maps, and the USA-coordinate views the engine reads through.
 //!
-//! `LEGAIA_PAL_DISC_BIN` names a French, German or Italian image; the
+//! `LEGAIA_PAL_DISC_BIN` names a French, German, Italian or Spanish image; the
 //! map-measurement test also needs the USA disc in `LEGAIA_DISC_BIN`. Every
 //! test skips and passes when its disc is absent. Nothing here prints or
 //! pins disc text: counts, addresses and equalities only.
@@ -86,9 +86,17 @@ fn the_usa_view_reads_the_builds_own_tables() {
         EXE_HEADER + USA_EXE_BODY + own.len() - EXE_HEADER
     );
 
-    let pinned = ItemNameTable::from_exe(&own, version.executable()).expect("pinned PAL table");
     let viewed = ItemNameTable::from_exe(&view, USA_EXECUTABLE).expect("table through the view");
-    let mut named = 0;
+    let named = (0..=255u8).filter(|&id| viewed.name(id).is_some()).count();
+    assert!(named > 150, "only {named} items named");
+
+    // Where the translation lift pins this build's table independently, the
+    // two reads name the same items and the map agrees on the address. The
+    // Spanish build has no pin: its table is the one the map finds.
+    let Some(pinned) = ItemNameTable::from_exe(&own, version.executable()) else {
+        eprintln!("[ran] {named} items named; no independent pin for this build");
+        return;
+    };
     for id in 0..=255u8 {
         assert_eq!(
             pinned.name(id).is_some(),
@@ -100,15 +108,10 @@ fn the_usa_view_reads_the_builds_own_tables() {
         };
         // The pinned read keeps accented letters; the USA-shaped read keeps
         // the ASCII ones.
-        let ascii: String = p.chars().filter(char::is_ascii).collect();
-        if ascii == p {
+        if p.is_ascii() {
             assert_eq!(p, v, "item {id:#04x}");
         }
-        named += 1;
     }
-    assert!(named > 150, "only {named} items named");
-
-    // The map agrees with the pinned base on where the table is.
     let map = BuildMap::for_version(version).unwrap();
     let pinned_va = item_names::table_va_for_exe(version.executable()).unwrap();
     assert_eq!(
@@ -129,8 +132,9 @@ fn the_dialog_font_has_accent_widths() {
     for c in (b'A'..=b'Z').chain(b'a'..=b'z') {
         assert!((2..=12).contains(&widths[c as usize]), "{c:#04x}");
     }
-    // e-acute, a-grave, u-umlaut, n-tilde: cells the USA table leaves at 0.
-    for c in [0x82usize, 0x85, 0x81, 0xA4] {
+    // e-acute, a-grave, u-umlaut, n-tilde, inverted question and exclamation
+    // marks: cells the USA table leaves at 0.
+    for c in [0x82usize, 0x85, 0x81, 0xA4, 0xA8, 0xAD] {
         assert!(widths[c] > 0, "{c:#04x} has no width");
     }
 }
