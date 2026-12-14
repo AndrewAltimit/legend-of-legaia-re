@@ -422,7 +422,7 @@ pub(super) fn displayed_raw_pose_on(
             // chain reaches it through `task`'s own walk.
             if t == rest && found.iter().all(|f| f.1 == prior) {
                 chain.push((task, t, d));
-                pin_landed_words(&mut out, &word, &chain, prior, divisor);
+                pin_landed_words(&mut out, &word, &chain, prior, divisor, &all);
             }
             return Some(out);
         }
@@ -444,7 +444,7 @@ pub(super) fn displayed_raw_pose_on(
         pose = b;
         task = *prior;
     }
-    pin_landed_words(&mut pose, &word, &chain, &task, divisor);
+    pin_landed_words(&mut pose, &word, &chain, &task, divisor, &all);
     Some(pose)
 }
 
@@ -531,6 +531,7 @@ fn pin_landed_words(
     chain: &[(Task, i32, (i32, i32))],
     oldest: &Task,
     divisor: Option<i32>,
+    pool: &[Task],
 ) {
     if fill_from_displayed_source(pose) {
         return;
@@ -540,7 +541,7 @@ fn pin_landed_words(
         if std::env::var_os("LEGAIA_DIAG_S4_NO_OPEN_WORD_ENDPOINT").is_none() {
             stand_open_words_on_endpoint(pose, word, chain, oldest);
         }
-        stand_open_words_mid_range(pose, word, chain, oldest);
+        stand_open_words_mid_range(pose, word, chain, oldest, pool);
         return;
     };
     if chain.iter().any(|c| !(c.2.0..=c.2.1).contains(&dv)) {
@@ -557,7 +558,7 @@ fn pin_landed_words(
             pose[k] = w;
         }
     }
-    stand_open_words_mid_range(pose, word, chain, oldest);
+    stand_open_words_mid_range(pose, word, chain, oldest, pool);
 }
 
 /// Every word still open that the live task landed on its own pass, stood
@@ -595,6 +596,7 @@ fn stand_open_words_mid_range(
     word: &impl Fn(u32) -> i32,
     chain: &[(Task, i32, (i32, i32))],
     oldest: &Task,
+    pool: &[Task],
 ) {
     if std::env::var_os("LEGAIA_DIAG_S4_NO_MID_RANGE").is_some() {
         return;
@@ -632,7 +634,13 @@ fn stand_open_words_mid_range(
             } else {
                 (hits.len() / 2).saturating_sub(1)
             };
-            (k, (run && !hits.is_empty()).then(|| hits[mid]))
+            // The walk from the word's last rest names one of them where
+            // the pool still holds that rest ([`rest_walk_word`]).
+            let walked = rest_walk_word(k, at, chain, pool).filter(|w| hits.contains(w));
+            (
+                k,
+                (run && !hits.is_empty()).then(|| walked.unwrap_or(hits[mid])),
+            )
         })
         .collect();
     if mids.iter().all(|m| m.1.is_some()) {
@@ -640,6 +648,62 @@ fn stand_open_words_mid_range(
             pose[k] = w;
         }
     }
+}
+
+/// The displayed value of a word the live task landed, walked forward from
+/// the word's last rest: a framing re-armed every pass on the shots' divisor
+/// (`inc = ceil(gap / 0xC)`, `step * inc` a pass) closes on its endpoint
+/// along one sequence of gaps from where it set out, and only one value of
+/// that sequence lies the chain's passes short of the landing. The rest is
+/// the endpoint of the pool's older tasks that held the word still
+/// (increment `0`) on another endpoint, where they all name one.
+///
+/// `battle_deene_ironman_strike`'s TR z landed on `5120` at `1` a vsync, two
+/// step-3 passes inside the lag, which admits `5114..=5116`; seven older
+/// tasks hold it at rest on `4915`. From a gap of `205` the walk reads
+/// `151, 112, 82, 61, 43, 31, 22, 16, 10, 7, 4, 1, 0`, and the gap two passes
+/// before the landing is `4`: `5116`. The still reads `.9866` there, `.9597`
+/// on the middle `5115`.
+///
+/// `None` where the pool holds no single rest, the chain's passes are not all
+/// one step, or its arms do not admit the shots' divisor. It assumes that
+/// step for the whole walk, which the RAM does not hold; the admitted range
+/// bounds what a wrong guess can do.
+fn rest_walk_word(
+    k: usize,
+    at: i32,
+    chain: &[(Task, i32, (i32, i32))],
+    pool: &[Task],
+) -> Option<i32> {
+    const D: i32 = 0xC;
+    let live = chain.first()?;
+    let step = live.1;
+    if step <= 0
+        || chain
+            .iter()
+            .any(|c| c.1 != step || !(c.2.0..=c.2.1).contains(&D))
+        || chain.iter().any(|c| c.0.end[k] as i16 != at as i16)
+    {
+        return None;
+    }
+    let mut rests = pool
+        .iter()
+        .filter(|t| t.inc[k] == 0 && t.end[k] as i16 != at as i16)
+        .map(|t| t.end[k]);
+    let rest = rests.next()?;
+    if rests.any(|r| r != rest) {
+        return None;
+    }
+    // The gaps the walk leaves, pass by pass, down to the landing.
+    let mut gaps = vec![(at - rest).abs()];
+    while let Some(&g) = gaps.last().filter(|&&g| g > 0) {
+        gaps.push((g - step * ((g + D - 1) / D)).max(0));
+        if gaps.len() > 64 {
+            return None;
+        }
+    }
+    let back = gaps.len().checked_sub(1 + chain.len())?;
+    Some(at - (at - rest).signum() * gaps[back])
 }
 
 /// Every eye or focus word `pose` leaves open stood on the endpoint of the
@@ -974,12 +1038,12 @@ mod tests {
         );
         let mut pose = [Some(0); 9];
         pose[5] = None;
-        stand_open_words_mid_range(&mut pose, &word, &chain, &task(1, -665));
+        stand_open_words_mid_range(&mut pose, &word, &chain, &task(1, -665), &[]);
         assert_eq!(pose[5], Some(-670));
         let held = [(task(0, -665), 3, (12, 12)), (task(1, -665), 3, (12, 12))];
         let mut pose = [Some(0); 9];
         pose[5] = None;
-        stand_open_words_mid_range(&mut pose, &word, &held, &task(1, -665));
+        stand_open_words_mid_range(&mut pose, &word, &held, &task(1, -665), &[]);
         assert_eq!(pose[5], None, "the live task held the word on its endpoint");
         // An even run has two middles; the word stands on the one further
         // from its endpoint (`player_steal_skeleton_pre`'s TR y: `+1` a
@@ -992,12 +1056,12 @@ mod tests {
         );
         let mut pose = [Some(0); 9];
         pose[5] = None;
-        stand_open_words_mid_range(&mut pose, &word, &even, &task(1, 1024));
+        stand_open_words_mid_range(&mut pose, &word, &even, &task(1, 1024), &[]);
         assert_eq!(pose[5], Some(1020));
         let down = [(task(-1, 1024), 2, (12, 12)), (task(-1, 1024), 2, (12, 12))];
         let mut pose = [Some(0); 9];
         pose[5] = None;
-        stand_open_words_mid_range(&mut pose, &word, &down, &task(-1, 1024));
+        stand_open_words_mid_range(&mut pose, &word, &down, &task(-1, 1024), &[]);
         assert_eq!(pose[5], Some(1028));
         // The live task walks the word on, off its own endpoint: an older
         // task landed it (`battle_doman_killer_wolf_terror_scream_mid_cast`).
@@ -1005,7 +1069,7 @@ mod tests {
         let word = |_va: u32| 4817;
         let mut pose = [Some(0); 9];
         pose[5] = None;
-        stand_open_words_mid_range(&mut pose, &word, &walked, &task(1, 4838));
+        stand_open_words_mid_range(&mut pose, &word, &walked, &task(1, 4838), &[]);
         assert_eq!(pose[5], None, "an older task landed the word");
     }
 
@@ -1068,5 +1132,24 @@ mod tests {
             (task(-1, -350), 4, (0xC, 0xC)),
         ];
         assert_eq!(pinned_word(5, -350, &chain, &task(-1, -350)), None);
+    }
+
+    /// `battle_deene_ironman_strike`'s TR z: landed on `5120` two step-3
+    /// passes inside the lag, at rest on `4915` before the strike framing.
+    #[test]
+    fn a_landed_word_stands_on_the_walk_from_its_rest() {
+        let chain = [(task(1, 5120), 3, (12, 12)), (task(1, 5120), 3, (12, 12))];
+        let pool = [task(0, 4915), task(0, 4915), task(1, 5120)];
+        assert_eq!(rest_walk_word(5, 5120, &chain, &pool), Some(5116));
+        let word = |_va: u32| 5120;
+        let mut pose = [Some(0); 9];
+        pose[5] = None;
+        stand_open_words_mid_range(&mut pose, &word, &chain, &task(1, 5120), &pool);
+        assert_eq!(pose[5], Some(5116));
+        // Two rests name none, and neither does a chain of mixed steps.
+        let two = [task(0, 4915), task(0, 4800)];
+        assert_eq!(rest_walk_word(5, 5120, &chain, &two), None);
+        let mixed = [(task(1, 5120), 3, (12, 12)), (task(1, 5120), 2, (12, 12))];
+        assert_eq!(rest_walk_word(5, 5120, &mixed, &pool), None);
     }
 }
