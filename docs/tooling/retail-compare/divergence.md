@@ -228,6 +228,19 @@ displayed frame's already: seating the track on the RAM's counters walked
 back two passes leaves the still unchanged, one pass or three moves it by
 thousands of pixels.
 
+On `minigame_dance_retail_ready` the stage-front strip (CLUT `0x7EC0`, the
+near quads at buckets `264..292`) is the visible remainder: the capture draws
+the strip's bright edge row at `y` `213` and the engine at `212`. The camera
+rises through the count-in, about one row every two passes, so no table the
+state or a run from it holds is the displayed pass: a run from the state that
+keeps every vsync (`autorun_walk_route.lua`, `LEGAIA_PLAY_ONLY=1`,
+`LEGAIA_SHOTS=1..12`) rebuilds the two records with the strip's top corners on
+rows `214`, `213`, `213`, `212`, `212`, `211`, pass after pass, and none of
+those tables rasterised reproduces the capture's row `213` (each leaves `118`
+to `128` of the row's `200` pixels off). The displayed pass is older than the
+state's own records, as on the go-out still; the table that settles the row
+needs a run that ends on this moment, a vsync at a time up to the save.
+
 `LEGAIA_DIAG_DANCE_TRIS=<path>` writes the kept textured triangles of the
 hall, the marker tiles and the props with each corner through its record's
 registers, in the corners `ot-raster.py --list` prints for a retail table,
