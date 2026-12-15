@@ -59,6 +59,14 @@ Frames pair on the action-SM clock, never on wall time:
    `within`, because a part or fade spawned by the pass already took that
    frame's whole step in retail and one tick in the engine. Read a small camera
    residual on a slow arm against this rule.
+   On the game clock the segment opens at the head of the pass whose rows hold
+   its first row (`Side::pass_head_clock`): a pass that runs past its step shows
+   the key it moves only on the rows its work has reached, while the clock
+   spreads the pass's step over all of its rows. Seru `0x9B`'s arm 2 opens two
+   rows into the 700-hblank pass that arms it; read off that row, the segment
+   opened a game vsync into the pass, and every other grab of the white
+   fade-out paired with the engine pass ahead of retail's, off the pass's
+   `rand()` word.
 5. **CD-seek waits.** A summon module's seek and poll arms are paired inside a
    tolerance window instead of strictly ([CD-seek waits](clock-and-waits.md#cd-seek-waits)).
    Everywhere else the rule above holds as written.

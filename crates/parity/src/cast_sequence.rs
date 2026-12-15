@@ -507,6 +507,21 @@ impl Side {
         Some(out)
     }
 
+    /// The game clock (`clock`, [`Self::game_clock`]) at the head of the pass
+    /// whose rows hold the row at `t`: the row after the last wait end
+    /// (`wait_ends`, [`Self::wait_end_rows`]) ahead of it. `None` for a row
+    /// not in the recording or ahead of its first wait end.
+    pub(crate) fn pass_head_clock(
+        &self,
+        clock: &[u64],
+        wait_ends: &[usize],
+        t: u64,
+    ) -> Option<u64> {
+        let i = self.rows.binary_search_by_key(&t, |r| r.t).ok()?;
+        let w = *wait_ends.iter().rev().find(|&&w| w < i)?;
+        clock.get(w + 1).copied()
+    }
+
     /// The rows each pass's `VSync` wait ended on, in order
     /// ([`Self::wait_ends`]): the state and the `rand()` word the next pass
     /// opens on. Empty without the `frame` column.
@@ -1027,6 +1042,22 @@ pub fn compare_with(
             })
             .unwrap_or(t)
     };
+    // Where a retail segment opens on the game clock: the head of the pass
+    // whose rows it opens in. A pass that runs past its step shows the state
+    // it left only on the rows its work had reached by then, while the game
+    // clock spreads the pass's step over all of its rows, so a segment read
+    // off its first row opened a game vsync or more into the pass, and the
+    // engine's segment, opened on the pass's own tick, paired a pass early
+    // from there on (Seru 0x9B's arm 2 opens two rows into the 700-hblank
+    // pass that arms it, and its white fade-out paired off the pass's `rand()`
+    // word on every other grab).
+    let wait_ends = retail.wait_end_rows();
+    let opens = |t: u64| -> u64 {
+        clock
+            .as_ref()
+            .and_then(|c| retail.pass_head_clock(c, &wait_ends, t))
+            .unwrap_or_else(|| game(t))
+    };
     let frames = retail.frames();
     let aligned = align(&rs, &es);
     let to_engine: BTreeMap<usize, usize> = aligned.iter().copied().collect();
@@ -1179,7 +1210,7 @@ pub fn compare_with(
             let to_end = game(rseg.end).saturating_sub(game(shown));
             (live[&eseg.end] - base).saturating_sub(to_end)
         } else {
-            game(shown).saturating_sub(game(rseg.start))
+            game(shown).saturating_sub(opens(rseg.start))
         };
         let want = live
             .range(eseg.start..=eseg.end)
@@ -2052,6 +2083,22 @@ mod tests {
         // 19..=25, four vsyncs of game time each.
         assert_eq!((c[12], c[18]), (12, 15));
         assert_eq!((c[19], c[25]), (16, 19));
+    }
+
+    /// A segment that opens inside a pass opens on the pass's head: a slow
+    /// pass shows the state it left only on its later rows, while the game
+    /// clock spreads its step over all of them.
+    #[test]
+    fn a_segment_opens_on_its_pass_head() {
+        let s = side(&[(1, 4, 4), (2, 4, 7), (3, 4, 7), (4, 4, 7), (5, 4, 7)]);
+        let c = s.game_clock().unwrap();
+        let w = s.wait_end_rows();
+        // Rows 12..=18 are one pass (vsyncs 112..=118); 19..=25 the next.
+        assert_eq!(s.pass_head_clock(&c, &w, 112), Some(12));
+        assert_eq!(s.pass_head_clock(&c, &w, 115), Some(12));
+        assert_eq!(s.pass_head_clock(&c, &w, 118), Some(12));
+        assert_eq!(s.pass_head_clock(&c, &w, 119), Some(16));
+        assert_eq!(s.pass_head_clock(&c, &w, 999), None);
     }
 
     /// No frame counter, no game clock: the pairing stays on wall vsyncs.
