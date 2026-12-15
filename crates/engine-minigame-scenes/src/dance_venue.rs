@@ -93,11 +93,16 @@ pub fn venue_camera_at(e: &DanceSceneEntry, pose: DanceCameraPose) -> FieldCamer
 
 // --- what the GPU refuses to draw (the hall under the far poses) ---------
 
-/// The GTE screen offset (`OFX`, `OFY`) a projected corner is centred on.
-/// Only the SXY saturation below reads it, and a polygon that saturates is
-/// already wider than the screen, so the exact origin does not move a verdict
-/// on an on-screen polygon.
-const GTE_SCREEN_OFFSET: [i64; 2] = [160, 120];
+/// The GTE screen offset (`OFX`, `OFY`) a projected corner is centred on:
+/// retail's `(160, 114)` ([`legaia_engine_camera::projection::GTE_OFY`]),
+/// the origin the hosts' PSX projection draws from. The span verdict reads it
+/// only through the SXY saturation, but the corners
+/// [`psx_screen_points`] reports are screen pixels, set beside a retail
+/// table's packet corners.
+const GTE_SCREEN_OFFSET: [i64; 2] = [
+    legaia_engine_camera::projection::GTE_OFX as i64,
+    legaia_engine_camera::projection::GTE_OFY as i64,
+];
 
 /// The widest polygon the PSX GPU rasterises: a primitive whose vertices lie
 /// more than `1023` pixels apart horizontally or `511` vertically is skipped
@@ -1127,7 +1132,7 @@ mod tests {
         let behind = psx_screen_xy(&v, [300.0, 0.0, -200.0]);
         assert_eq!(behind[0], 0x3FF);
         let ahead = psx_screen_xy(&v, [0.0, 0.0, 0.0]);
-        assert_eq!(ahead, [160, 120]);
+        assert_eq!(ahead, [160, 114]);
     }
 
     #[test]

@@ -199,22 +199,51 @@ link at buckets `285..302` and the floor quad under the middle dancer (`0x7E80`)
 at `321`, deeper than its corners' mean puts it: the floor's records carry flag
 `0x800` (`EnvDraw::far_corner_order`), which links a cell at its farthest
 corner (`FUN_80045194`), and the blob's slot (`(sum SZ + 0xA0) >> 4 >> 2`)
-reads the engine's own `SZ` to the slot. So the hall bakes in two halves by
-that flag and draws the second at its farthest corner, as the field pass
-does per draw; a prop takes its own record's flag. Every retail dance still
-then reads `1.000` within tolerance but `dancing` (`.989`), and its exact
-share rises over the per-pixel frame: `ready` `.958` to `.960`, `dancing`
-`.958` to `.959`, `judged` `.982` to `.985`, `go_in`,
-`go_out`. One beam on the go-out table's buckets `423..425`
+reads the engine's own `SZ` to the slot. So a hall record with that flag
+draws at its farthest corner, as the field pass does per draw; a prop takes
+its own record's flag. One beam on the go-out table's buckets `423..425`
 stands in another pose than the port's (whose copy lands off screen), unlit
 on this pass, so it costs that still nothing.
+
+<a id="the-dance-halls-record-registers"></a>
+The hall's remaining row offsets were its world-space bake. Retail draws each
+record through its own GTE registers: a decoration cell's `RT` is the camera
+matrix times the record's q3.12 rotation and its `TR` the record's place less
+the focus under the eye words (`FUN_801F7088`), a placed object's (the floor
+walks' marker tiles and props) its place under the camera's own `TR`
+(`FUN_8001ADA4`), each floored by `MulMatrix` and `MVMVA`
+([draw_matrix](../../../crates/render-kernels/src/gte/draw_matrix.rs)). Baked
+into world coordinates, those floors fold into one `f32` point per corner. Set
+corner by corner against `minigame_dance_retail_go_out`'s record `0` (the
+pass one behind the displayed one) with the camera on that pass, the
+world-space projection put `222` of the hall's on-screen corners a row low
+(`y` `+1`) beside `1021` exact; the per-record registers put none there. The
+stage screen's top edge was the visible case: one row low, with its Gouraud
+ramp a row behind. The native window now draws the hall, the marker tiles and
+the props record by record under each record's placement matrix
+(`VenuePlace`), from which PSX mode's vertex stage rebuilds the whole
+registers (`GteDrawCamera::draw_registers`; a cell carries `DRAW_ORDER_CELL`),
+and the clean frame keeps the coplanar lift. The camera itself is the
+displayed frame's already: seating the track on the RAM's counters walked
+back two passes leaves the still unchanged, one pass or three moves it by
+thousands of pixels.
+
+`LEGAIA_DIAG_DANCE_TRIS=<path>` writes the kept textured triangles of the
+hall, the marker tiles and the props with each corner through its record's
+registers, in the corners `ot-raster.py --list` prints for a retail table,
+and the bodies' triangles to `<path>.cast`. Its former corners came from the
+`f32` world projection on a screen centre of `(160, 120)`, six rows below
+retail's `OFY` of `114`
+([projection](../../../crates/engine-camera/src/projection.rs)), so they
+never paired with a table's.
 
 The play page draws the hall as one mesh: under the PSX look its draw takes
 the link word (`TmdRenderer.singlePrimLink`), and the hall's farthest-corner
 records, which the page's bake puts last
 (`play_mg_dance_env_far_vertex_start`), draw as a run of their own under the
 far-corner word (`singleFarRange`). Its semi-transparent pass keys every
-primitive at its mean.
+primitive at its mean. Its hall is still the world-space bake, so its corners
+carry the row offsets the native window's record registers removed.
 
 The image child carries the emulator's rule on a PCSX-Redux state, beside the
 texel rule (`PsxTexelRule::PcsxRedux`, `psx_params.w = 2`):

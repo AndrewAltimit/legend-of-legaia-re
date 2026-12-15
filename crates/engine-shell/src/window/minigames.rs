@@ -57,12 +57,12 @@ pub(super) struct DanceVenueGpu {
     pub(super) cpu_vram: psx_tim::Vram,
     /// Whether the HUD page reached the venue VRAM.
     pub(super) hud_staged: bool,
-    /// The hall's draws + the walk-ground heightfield, baked into raw world
-    /// coordinates (placement transform and coplanar lift applied), in two
-    /// halves by the record's link rule: `[0]` links at its corners' mean,
-    /// `[1]` at its farthest corner (`EnvDraw::far_corner_order`, record
-    /// flag `0x800`).
-    pub(super) hall: [VenueHallHalf; 2],
+    /// The hall's draws, one per record in object-local coordinates under
+    /// its own placement ([`VenuePlace`]), then the walk-ground heightfield
+    /// (already in world space). Drawn record by record, PSX mode reads each
+    /// record's GTE registers back out of its matrix, so a corner floors
+    /// where the decoration pass and the actor draw floor it.
+    pub(super) hall: Vec<VenueHallRecord>,
     /// The step-marker tiles: the hall's wall panels and stage screens.
     pub(super) markers: Vec<VenueMarkerGpu>,
     /// The hall's animated props (the spotlight beams and their fixtures),
@@ -76,13 +76,14 @@ pub(super) struct DanceVenueGpu {
         Option<std::sync::Arc<legaia_engine_minigame_scenes::dance_cast_scene::DanceCastAssets>>,
 }
 
-/// One link rule's share of the dance hall: the bake and this frame's
-/// upload of it.
+/// One hall record: its bake and this frame's upload of it.
 #[derive(Default)]
-pub(super) struct VenueHallHalf {
-    /// The textured draws.
+pub(super) struct VenueHallRecord {
+    /// Where the record stands and how it links.
+    pub(super) place: VenuePlace,
+    /// The textured half.
     pub(super) textured: VenueTexturedBake,
-    /// The untextured draws, baked the same way.
+    /// The untextured half.
     pub(super) untextured: VenueColorBake,
     /// This frame's upload of [`Self::textured`], carrying only the
     /// triangles the PSX GPU draws under the venue camera
@@ -94,6 +95,55 @@ pub(super) struct VenueHallHalf {
     pub(super) untextured_kept: Option<Vec<u32>>,
 }
 
+/// A hall draw's placement as the renderer takes it: its model matrix and
+/// its link word.
+///
+/// Retail draws each record through its own GTE registers: a decoration
+/// cell's `RT` is the camera matrix times the record's rotation and its `TR`
+/// the record's place less the focus under the eye words (`FUN_801F7088`),
+/// a placed object's `TR` its place under the camera's own `TR`
+/// (`FUN_8001ADA4`), both floored by `MulMatrix` / `MVMVA`. A bake in world
+/// space folds those floors into one `f32` point and puts about one corner in
+/// ten a row low (`minigame_dance_retail_go_out`'s stage screen); drawn under
+/// its record's matrix, the vertex stage rebuilds the registers whole
+/// (`legaia_render_kernels::gte::GteDrawCamera::draw_registers`).
+#[derive(Debug, Clone, Copy, Default)]
+pub(super) struct VenuePlace {
+    /// The record's place and q3.12 rotation (`FUN_80026988`), whole units.
+    pub(super) psx: Mat4,
+    /// [`Self::psx`] with the cross-draw coplanar lift, for the clean
+    /// frame's per-pixel depth (the linked frame sorts coplanar draws by
+    /// their links instead, as the console does).
+    pub(super) clean: Mat4,
+    /// The draw's link word: `DRAW_ORDER_FAR_CORNER` for a record with flag
+    /// `0x800`, `DRAW_ORDER_CELL` for a decoration cell.
+    pub(super) order: u8,
+    /// The record (`None` for the heightfield), for the diagnostics.
+    pub(super) draw: Option<legaia_engine_minigame_scenes::dance_venue::VenueDraw>,
+}
+
+impl VenuePlace {
+    /// The placement of `vd`.
+    pub(super) fn of(vd: &legaia_engine_minigame_scenes::dance_venue::VenueDraw) -> Self {
+        let d = vd.draw;
+        let rot =
+            legaia_render_kernels::battle_intro::placement_rotation(d.rot_x, d.rot_y, d.rot_z);
+        let at = Vec3::new(d.world_x as f32, d.world_y as f32, d.world_z as f32);
+        Self {
+            psx: Mat4::from_translation(at) * rot,
+            clean: Mat4::from_translation(at + Vec3::from(vd.lift)) * rot,
+            order: u8::from(d.far_corner_order) * legaia_engine_render::DRAW_ORDER_FAR_CORNER
+                + u8::from(!vd.placed) * legaia_engine_render::DRAW_ORDER_CELL,
+            draw: Some(*vd),
+        }
+    }
+
+    /// The model matrix the frame draws this record with.
+    pub(super) fn model(&self, linked: bool) -> Mat4 {
+        if linked { self.psx } else { self.clean }
+    }
+}
+
 /// One step-marker tile: each mesh its flipbook row can stage, baked at the
 /// tile's place, and the one on the GPU this frame.
 pub(super) struct VenueMarkerGpu {
@@ -101,6 +151,8 @@ pub(super) struct VenueMarkerGpu {
     pub(super) class: usize,
     /// The mesh a tile shows before its first step, the record's own.
     pub(super) rest_slot: i16,
+    /// The tile's place (every mesh of its row stands there).
+    pub(super) place: VenuePlace,
     pub(super) baked: std::collections::HashMap<i16, (VenueTexturedBake, VenueColorBake)>,
     /// What the uploads hold: the mesh and the kept triangles of each half.
     pub(super) shown: Option<(i16, Vec<u32>, Vec<u32>)>,
@@ -112,6 +164,7 @@ pub(super) struct VenueMarkerGpu {
 /// place, and the one on the GPU this frame.
 pub(super) struct VenuePropGpu {
     pub(super) venue_draw: legaia_engine_minigame_scenes::dance_venue::VenueDraw,
+    pub(super) place: VenuePlace,
     pub(super) baked: std::collections::HashMap<
         legaia_engine_scene::field_env::PropPoseKey,
         (VenueTexturedBake, VenueColorBake),
@@ -126,11 +179,15 @@ pub(super) struct VenuePropGpu {
     pub(super) untextured_gpu: Option<UploadedColorMesh>,
 }
 
-/// The venue's textured half in world space, kept CPU-side so each frame can
-/// re-upload the triangles the GPU would draw.
+/// One venue draw's textured half in its record's own coordinates, kept
+/// CPU-side so each frame can re-upload the triangles the GPU would draw.
 #[derive(Default)]
 pub(super) struct VenueTexturedBake {
+    /// Object-local corners, drawn under the record's [`VenuePlace`].
     pub(super) positions: Vec<[f32; 3]>,
+    /// The same corners placed in world space, which the GPU's span test
+    /// (`dance_venue::psx_gpu_visible_indices`) projects.
+    pub(super) world: Vec<[f32; 3]>,
     pub(super) uvs: Vec<[u8; 2]>,
     pub(super) cba_tsb: Vec<[u16; 2]>,
     pub(super) normals: Vec<[f32; 3]>,
@@ -138,10 +195,11 @@ pub(super) struct VenueTexturedBake {
     pub(super) indices: Vec<u32>,
 }
 
-/// The venue's untextured half in world space.
+/// One venue draw's untextured half, as [`VenueTexturedBake`].
 #[derive(Default)]
 pub(super) struct VenueColorBake {
     pub(super) positions: Vec<[f32; 3]>,
+    pub(super) world: Vec<[f32; 3]>,
     pub(super) colors: Vec<[u8; 3]>,
     pub(super) blend: Vec<u16>,
     pub(super) indices: Vec<u32>,
