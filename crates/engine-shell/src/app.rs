@@ -551,6 +551,7 @@ fn run_command(cmd: Cmd) -> Result<()> {
             save_anywhere,
             action_movement,
             no_occlusion_fade,
+            pal_50hz,
             no_ssao,
             spatial_aa,
             sharpen,
@@ -665,6 +666,7 @@ fn run_command(cmd: Cmd) -> Result<()> {
                         .with_pillarbox(pillarbox_cutscenes)
                         .with_ui_layout(ui_layout)
                         .with_temporal_aa(temporal_aa, temporal_aa_quality),
+                    pal_clock: pal_50hz,
                     ..window::LaunchFidelity::retail()
                 }
             } else {
@@ -714,6 +716,7 @@ fn run_command(cmd: Cmd) -> Result<()> {
                         instant_controls: !no_instant_controls,
                     },
                     occlusion_fade: !no_occlusion_fade,
+                    pal_clock: pal_50hz,
                     ssao: !no_ssao,
                     post_fx: window::PostFxLaunch {
                         spatial_aa,

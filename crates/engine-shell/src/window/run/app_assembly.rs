@@ -378,6 +378,24 @@ impl PlayWindowApp {
             );
             self.options_state.light_shadows = false;
         }
+        // `--pal-50hz`: the PAL console's clock, on a PAL disc only. The
+        // sequencer rate is process-wide and read as a sequence starts, so it
+        // is set here, before the first one does.
+        if fidelity.pal_clock
+            && self
+                .session
+                .host
+                .index
+                .disc_version()
+                .is_some_and(|v| v.is_pal())
+        {
+            self.sim_stepper
+                .set_rate(legaia_engine_field::frame_step::VsyncRate::Pal);
+            legaia_engine_audio::sequencer::set_vsync_hz(
+                legaia_engine_field::frame_step::VsyncRate::Pal.hz(),
+            );
+            log::info!("play-window: PAL clock, 50 vsyncs a second");
+        }
         if !fidelity.occlusion_fade {
             self.options_pins.pin(
                 &self.options_state,

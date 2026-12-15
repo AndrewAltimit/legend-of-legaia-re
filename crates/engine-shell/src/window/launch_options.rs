@@ -40,6 +40,11 @@ pub struct LaunchFidelity {
     pub pacing: legaia_engine_session::session_switches::Pacing,
     /// The camera-occlusion fade around the player.
     pub occlusion_fade: bool,
+    /// `--pal-50hz`: on a PAL disc, run the sim and the music sequencer on
+    /// the PAL console's 50 Hz vsync (`frame_step::VsyncRate::Pal`), five
+    /// sixths of the NA pace, as the PAL game plays. Off by default on every
+    /// disc; a USA disc ignores it.
+    pub pal_clock: bool,
     /// The volumetric ground fog.
     pub volumetric_fog: bool,
     /// Screen-space ambient occlusion (`--no-ssao` turns it off for the
@@ -208,6 +213,7 @@ impl LaunchFidelity {
             tweaks: legaia_engine_session::session_switches::GameplayTweaks::default(),
             pacing: legaia_engine_session::session_switches::Pacing::default(),
             occlusion_fade: true,
+            pal_clock: false,
             volumetric_fog: true,
             ssao: true,
             post_fx: PostFxLaunch::default(),
@@ -229,6 +235,7 @@ impl LaunchFidelity {
             tweaks: legaia_engine_session::session_switches::GameplayTweaks::retail(),
             pacing: legaia_engine_session::session_switches::Pacing::retail(),
             occlusion_fade: false,
+            pal_clock: false,
             volumetric_fog: false,
             ssao: false,
             post_fx: PostFxLaunch::default(),

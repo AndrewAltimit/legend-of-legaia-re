@@ -207,6 +207,32 @@ pub const RETAIL_BGM_SEQ_VOL: u8 = 107;
 /// key-off and key-on masks (`FUN_80065BAC`).
 pub const FLUSH_SAMPLES: u64 = (SPU_INTERNAL_RATE / 60) as u64;
 
+/// The vsync rate new sequencers clock their `SsSeqCalc` at: `60`, or `50`
+/// for the PAL clock ([`set_vsync_hz`]).
+static VSYNC_HZ: std::sync::atomic::AtomicU32 = std::sync::atomic::AtomicU32::new(60);
+
+/// Clock every sequencer created from here on at `hz` vsyncs a second: `50`
+/// on the PAL clock, `60` otherwise (any other value reads as `60`).
+///
+/// A PAL program calls `SsSetTickMode(4)` where the NA one calls
+/// `SsSetTickMode(1)` (Spanish `0x80026688`, `li a0,4`, against NA
+/// `move a0,v0` with `v0 = 1`), and libsnd's arm for mode `4`
+/// (`0x80064720`) installs a tick divisor of `50` where mode `1` installs
+/// `60`. With the vsync at 50 Hz the tempo budget is spent fifty times a
+/// second in `882`-sample flush periods, so a score keeps its tempo in
+/// seconds within the budget's rounding.
+pub fn set_vsync_hz(hz: u32) {
+    VSYNC_HZ.store(
+        if hz == 50 { 50 } else { 60 },
+        std::sync::atomic::Ordering::Relaxed,
+    );
+}
+
+/// The rate [`set_vsync_hz`] last chose.
+pub fn vsync_hz() -> u32 {
+    VSYNC_HZ.load(std::sync::atomic::Ordering::Relaxed)
+}
+
 /// Sequencer state machine. One per playing SEQ.
 pub struct Sequencer {
     seq: Seq,
@@ -355,6 +381,11 @@ pub struct Sequencer {
     voices_seen: bool,
     /// Samples advanced since the last key-on flush, `0..FLUSH_SAMPLES`.
     flush_pos: u64,
+    /// SPU samples per flush period: [`FLUSH_SAMPLES`] at 60 Hz, `882` at
+    /// 50 Hz ([`set_vsync_hz`]).
+    flush_samples: u64,
+    /// libsnd's tick divisor `0x801CD2BC`: the vsync rate.
+    tick_divisor: u32,
     /// Note layers allocated since the last flush, keyed at the next one.
     pending: Vec<PendingKey>,
     /// A dropped layer's stray store: the staged voice-0 key-on whose ADSR2

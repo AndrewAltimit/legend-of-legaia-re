@@ -1537,6 +1537,14 @@ pub(crate) enum Cmd {
         /// the `F4` key.
         #[arg(long, default_value_t = false)]
         no_occlusion_fade: bool,
+        /// On a French, German, Italian or Spanish disc, run at the PAL
+        /// console's pace: 50 game frames a second and the music sequencer
+        /// on the 50 Hz tick, as the PAL game plays (every frame-counted
+        /// step five sixths of the USA speed; the music keeps its tempo).
+        /// Off by default: a PAL disc runs at the USA disc's 60 Hz pace, the
+        /// PAL slowdown removed. Ignored on the USA disc.
+        #[arg(long, default_value_t = false)]
+        pal_50hz: bool,
         /// Disable the volumetric ground-fog ENHANCEMENT for this session,
         /// whatever the options file says. Off by default; with it on,
         /// scenes that read as misty or night (Rim Elm under the Mist, Drake
