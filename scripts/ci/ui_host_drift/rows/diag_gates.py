@@ -359,5 +359,7 @@ DIAG_ROOTS = [
     REPO / "crates" / "web-patcher",
     REPO / "crates" / "parity",
     REPO / "crates" / "updater",
+    # The desktop programs' shared crate: the X11 start-up guard's retry count.
+    REPO / "crates" / "app-theme",
     REPO / "crates" / "android",
 ]
