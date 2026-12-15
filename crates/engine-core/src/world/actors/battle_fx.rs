@@ -954,6 +954,12 @@ impl World {
     ///   `ot + 0x8` and `ot + 0x1000`): the beams and the whole scene nearer
     ///   than entry `0x400` draw undithered, the far backdrop and the grid
     ///   dithered.
+    /// - **PROT 0916's light bands** (Aluru's blast, arms `0x11..=0x13`) end
+    ///   with `SetDrawMode(0, 0, 0x3F)` at the bands' own entry, the framing
+    ///   depth over eight (`clear a1` / `move a2,a1` / `li a3,0x3f` /
+    ///   `jal 0x80059010` at `0x801F810C..0x801F8128` and
+    ///   `0x801F84F4..0x801F8510`, linked at `ctx[+0x6D0] >> 3` through
+    ///   `jal 0x8003D2C4`): the bands and everything nearer draw undithered.
     /// - **A fade quad** (`FUN_80024EE4`) links `SetDrawMode(0, 0, abr << 5 | 0xE)`
     ///   at its quad's entry, its layer (`0x80024FAC..0x80024FDC`), so a
     ///   scene fade (Cross Beam's subtractive wash at `0x80`) undithers
@@ -965,7 +971,7 @@ impl World {
     /// of its own. A frame [`Self::frame_dither`] already draws undithered
     /// has no cut.
     ///
-    /// REF: FUN_801F726C, FUN_80024EE4, FUN_80059010
+    /// REF: FUN_801F726C, FUN_80024EE4, FUN_80059010, overlay_summon_aluru_0916_801f69f8
     pub fn battle_dither_cut(&self) -> Option<u32> {
         if self.mode != SceneMode::Battle || !self.frame_dither() {
             return None;
@@ -973,12 +979,15 @@ impl World {
         let beam = self
             .cross_beam_draw()
             .map(|_| legaia_render_kernels::cast_beam::CROSS_BEAM_BODY_OT);
+        let bands = self.aluru_band_draw().map(|_| {
+            legaia_render_kernels::cast_aluru::aluru_band_entry(self.battle.camera_frame_height)
+        });
         let fades = self
             .screen_fade_draws()
             .into_iter()
             .map(|(_, _, ot)| ot)
             .filter(|&ot| ot >= legaia_render_kernels::screen_prim::CHROME_OT_BUCKETS);
-        beam.into_iter().chain(fades).max()
+        beam.into_iter().chain(bands).chain(fades).max()
     }
 
     /// The backdrop pair's depth-cue weight this frame, `1.0 = 0x1000`, or

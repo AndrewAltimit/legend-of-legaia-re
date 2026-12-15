@@ -384,8 +384,13 @@ primitives draw after it, and nothing nearer in a battle frame raises the bit
 again: every entry from `0` through the packet's is undithered, the farther ones
 keep the frame's word. `World::battle_dither_cut` names the farthest such entry
 on a frame: PROT 0948's beam builder (Cross Beam's arm 3, entries `2` and
-`0x400`) and a fade quad at a scene layer (Cross Beam's subtractive wash at
-`0x80`). A fade at a chrome layer (the summon band's flashes at `1`) cuts nothing
+`0x400`), PROT 0916's light bands (Aluru's blast, `SetDrawMode(0, 0, 0x3F)` at
+the bands' own entry, `ctx[+0x6D0] >> 3`; `0x801F84F4..0x801F8510`) and a fade
+quad at a scene layer (Cross Beam's subtractive wash at `0x80`). The Seru film
+`s8E` shows the bands' cut: dithered, its blast frames lost a 5-bit step across
+whole rows of the gradients; with the engine's own frame inverted under the
+emulator's walk, the undithered bands reproduce every retail channel of those
+rows. A fade at a chrome layer (the summon band's flashes at `1`) cuts nothing
 the port draws on the frame's word. The desktop renderer drops the dither of a
 mesh primitive whose link depth is nearer than the cut and of a screen quad at
 or nearer than its entry (`Renderer::set_dither_cut`, the kernel's `DitherCut`);
