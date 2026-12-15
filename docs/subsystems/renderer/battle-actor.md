@@ -62,6 +62,13 @@ a blend of `0xC00`, which the dispatcher stages as the GTE far colour and
 `IR0` - the limb's own packet colours pushed three quarters of the way toward
 a blue-black. No other per-object colour rule exists in the draw.
 
+The word it quarters is the node's `+0x74` as the draw tick left it: the tint
+pass `FUN_8004A908`'s word (the lanes on the plain arm, a darker copy past the
+body's radius, the outdoor inversion, a status colour) or the grey gate's
+stamp, not the lanes the tint pass reads. A far rotted limb therefore dims a
+darker word than a near one. The port reads it off the draw plan's
+`draw_colour` (`World::battle_limb_dim_plan`).
+
 Port: `legaia_engine_battle_vm::battle_actor_draw` (`LimbDimPlan`), resolved by
 `World::battle_limb_dim_plan`. The native window applies it to the per-frame
 posed mesh; the browser play page re-uploads the actor's packet-colour stream
@@ -83,8 +90,9 @@ the textured or untextured flag (`web-play::play_battle_limb_dim::mark_cue_skip`
 Both vertex stages are held equal by
 `vertex_law_parity::a_rot_dimmed_corner_skips_the_draw_cue_on_both_hosts`.
 With the body's grey tint cue stacked on top, Noa's rotted arms on
-`teien_berserker_strike` drew about two five-bit steps too bright; without it
-that film scores `exact` .9990. A shattered body's kernel rebuilds the vertex
+`teien_berserker_strike` drew about two five-bit steps too bright; without it,
+and with the Rot word read off the tint pass's depth-cued word, that film
+scores `exact` .9999. A shattered body's kernel rebuilds the vertex
 walk and carries no mark, so a rotted limb that shatters still takes both cues.
 
 ### The ground shadow

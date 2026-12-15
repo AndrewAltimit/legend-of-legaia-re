@@ -336,13 +336,14 @@ impl World {
     /// re-colours the per-frame posed mesh, the browser play page re-uploads
     /// the actor's packet-colour stream when [`LimbDimPlan::key`] changes.
     ///
-    /// The colour word is the render node's `+0x74`, which the tint pass
-    /// `FUN_8004A908` packs from the actor's `+0x04` lanes (`>> 2` each). The
-    /// engine's resting `render_color` is `0` where retail's is the neutral
-    /// `0x20080200`, so a zero word reads as neutral here. An active tint is
-    /// the host's per-draw cue on the whole mesh; retail replaces it on a
-    /// dimmed object instead, so a limb dimmed during a tint flash also takes
-    /// the flash in the port.
+    /// The colour word is the render node's `+0x74` as the draw reads it
+    /// (`lw v0,0x9d8(gp)` at `0x80048D6C`, reloaded from `+0x74` per object at
+    /// `0x80048BEC`): the tint pass `FUN_8004A908`'s word, the actor's `+0x04`
+    /// lanes packed `>> 2` on the plain arm, scaled toward the depth cue on a
+    /// far body's arm, inverted on an outdoor stage's, a status colour over
+    /// them; or the grey gate's stamp. [`Self::battle_actor_draw_plan`]'s
+    /// `draw_colour` under the frame's camera. Read off the lanes alone, a
+    /// far rotted limb drew on the plain arm's brighter word.
     pub fn battle_limb_dim_plan(
         &self,
         actor_idx: usize,
@@ -364,14 +365,22 @@ impl World {
             w => w,
         };
         let [r, g, b] = legaia_engine_battle_vm::battle_impact_fx::unpack_actor_state_rgb(word);
-        let colour = u32::from(r) | (u32::from(g) << 8) | (u32::from(b) << 16);
-        LimbDimPlan::resolve(
-            colour,
-            actor_idx as i16,
-            status,
-            table.row(roster_id),
-            object_count,
-        )
+        let lanes = u32::from(r) | (u32::from(g) << 8) | (u32::from(b) << 16);
+        let row = table.row(roster_id);
+        // Which objects dim reads no colour: resolve on the lanes first, so a
+        // body with nothing rotted never pays for its draw plan.
+        LimbDimPlan::resolve(lanes, actor_idx as i16, status, row, object_count)?;
+        let pose = (self.battle.camera.is_some() || self.battle.stage_camera.is_some())
+            .then(|| self.battle_draw_pose());
+        let colour = self
+            .battle_actor_draw_plan(
+                actor_idx,
+                pose.as_ref(),
+                legaia_engine_camera::projection::BATTLE_WORLD_SCALE,
+                self.battle.stage_outdoor,
+            )
+            .map_or(lanes, |p| p.draw_colour & 0x00FF_FFFF);
+        LimbDimPlan::resolve(colour, actor_idx as i16, status, row, object_count)
     }
 
     /// The Rot palette window row of each party CLUT slot (`481 + slot`),
@@ -849,6 +858,20 @@ mod tests {
         assert_eq!(dimmed, vec![5, 6, 7]);
         // Neutral node colour 0x808080 -> far (0x20, 0x20, 0x40).
         assert_eq!(plan.far, [0x20, 0x20, 0x40]);
+    }
+
+    /// The Rot override dims the node's `+0x74` as the tint pass left it
+    /// (`0x80048BEC`, `0x80048D6C`), not the lanes: a Venom colour stamped
+    /// over the lanes is what a rotted limb quarters.
+    #[test]
+    fn a_rotted_limb_dims_the_tint_pass_word() {
+        let mut world = world_with_table();
+        world.battle.status_effects.apply(0, StatusKind::Rot);
+        world.battle.status_effects.set_rot_limb(0, 1);
+        world.battle.status_effects.apply(0, StatusKind::Venom);
+        let plan = world.battle_limb_dim_plan(0, 12).expect("rotted limb");
+        // Venom's 0xFF2020 -> R/G quartered, B halved.
+        assert_eq!(plan.far, [0x08, 0x08, 0x7F]);
     }
 
     #[test]
