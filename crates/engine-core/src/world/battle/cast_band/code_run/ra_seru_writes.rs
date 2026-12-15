@@ -316,7 +316,7 @@ impl World {
 
     /// Keep `ModuleCamState::row_tr_y` on the row's middle: `-4 * +0x3E` over
     /// the living monsters, the TR y a cut on the row stands on.
-    fn keep_row_tr_y(&mut self, monster_count: u8) {
+    pub(super) fn keep_row_tr_y(&mut self, monster_count: u8) {
         let row = self.ra_seru_row(monster_count);
         if !row.is_empty() {
             let sum: i32 = row
