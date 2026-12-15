@@ -133,14 +133,14 @@ stays short: an older correction leaves it and keeps its row in the
 
 ### The cutscene films that end off retail
 
-**Known.** [`cutscene-films.py`](../../scripts/ci/cutscene-films.py) plays a beat on both sides and reads the engine's lag at every stop of the record's program counter ([cutscene films](../tooling/walk-film.md#cutscene-films)). A negative lag is the engine ahead. Over the set the summed last-op lag reads `12` vsyncs, the summed widest `37`, and the camera is off on `1797` of `194607` vsyncs. Every field cost term is on by default ([the terms together](../subsystems/engine/frame-cost-terms.md#the-field-cost-terms-together)). The films that still part:
+**Known.** [`cutscene-films.py`](../../scripts/ci/cutscene-films.py) plays a beat on both sides and reads the engine's lag at every stop of the record's program counter ([cutscene films](../tooling/walk-film.md#cutscene-films)). A negative lag is the engine ahead. Over the set the summed last-op lag reads `12` vsyncs, the summed widest `37`, and the camera is off on `1761` of `194607` vsyncs. Every field cost term is on by default ([the terms together](../subsystems/engine/frame-cost-terms.md#the-field-cost-terms-together)). The films that still part:
 
 | Film | Last op | Widest | Camera off | Where it parts |
 |---|---|---|---|---|
 | `korb3` `P2[2]` | `+8` | `10` | `481` of `5500` | `+4` at `+0x1CD` (vsync `495`), then by ones to `+10` at `+0xC46`; yaw and pitch from vsync `545` |
 | `uru` `P2[32]` | `-1` | `2` | `592` of `2169` | pitch from vsync `468` (`+0x2E0`), `-2` from `+0x2E3` |
 | `uru` `P2[34]` | `-1` | `2` | `549` of `2336` | pitch and eye from vsync `718` (`+0x425`), `-1` from `+0x434` |
-| `deroa` `P2[9]` | `0` | `2` | `80` of `7999` | eye `x` / `y` on alternate frames of the shake from vsync `772`, the `rand()` stream the same |
+| `deroa` `P2[9]` | `0` | `2` | `44` of `7999` | inside the `rand()` stream's split from vsync `1370` |
 | `bubu2` `P2[2]` | `+1` | `1` | `3` of `7999` | `+1` at `+0x173B` (vsync `7668`), the last frames `3` hblanks over the `0x2D0` rung on the anchor's level |
 | `kor5` `P2[3]` | `+1` | `1` | `52` of `6685` | `+1` at `+0x5A3`, the jumper's landing |
 | `uru` `P2[30]` | `0` | `1` | `27` of `2199` | eye `y` from vsync `822` |
@@ -166,11 +166,13 @@ On the interpreter the frame from `715` costs `515` and runs its two vsyncs (`52
 
 The pre-Songi box frames (`garmel_songi`, states `_w80-s1/songi_box`) read `250..254` hblanks of work on the interpreter against the port's `250`, and the interpreter's ring `252..261` sits `3.1..3.9` over its work (the pacer's measure); the port's passes stand `1.8` hblanks under (decoration `-1.7`, actor pass `-1.1`, fog walk `-1.0`, tick pass `+2.1`) and its work outside the passes `2` under. The fog walk links the same `34` quads on both sides. With the outside work at its measured `5.5` the same three cutscene films still leave retail's steps (`bubu2` `P2[2]` camera `3` to `115`, `conc2` `P2[12]` `0` to `40`, `uru` `P2[32]` `592` to `604`). Grade `capture`.
 
+On `film_117`'s first frame `retail-exec field-units` itemises the decoration pass at `274048` cycles against the port's `272408`: the box cells with a record the gate does not draw take a `139`-cycle path the model prices at `99` (`16` of `17` such cells countable from the table), and the fog walk keeps `48` half-sheets where the model counts the `34` it links (the `14` below row `0xF0` are kept, not drawn). Priced, the record cells add `0.2` hblanks and move neither cue.
+
 One clip law is unread. An `A2` poke runs the clip tick `FUN_800204F8` at the op (`jal` at `0x801DEAB4`) and the actor's own tick `FUN_8003BC08` runs it again (`0x8003BDC4`), so a poked clip takes two steps on its bind frame, which `2740` of `2803` paired binds over the films read. Clips `9` and `16` behind a `B1 <id> 18` (the party-bank bit rising) read one step on `19` of `32` binds. Skipping the actor's own step on every bind is not the law: it moves the films' summed last op several-fold. Grade `disassembly` + `capture`.
 
 What the films closed is in the settled register ([scripts](re-settled-threads/field/scripts.md), [camera and drawing](re-settled-threads/field/camera-render.md)), and the readings they overturned in the falsified one ([field scripts](re-do-not-re-walk/field-scripts.md), [measurement](re-do-not-re-walk/measurement.md)).
 
-**Next step.** `korb3` `P2[2]` first, since it is the one film past `4` vsyncs: price its frames from vsync `495` (`retail-exec frame-cost` on a state inside the first box run) against the model on the film's own anchor, to tell the boxed frames' price from the anchor's `7` hblanks. Then `uru`'s emitter beat: the parts' ticks and the spawning tick, which are the largest of the per-pass shortfalls. Then which `A2` binds skip the actor's own clip step (a list-order or party-bank read of `FUN_8003BC08`'s callers), and `deroa` `P2[9]`'s shake pairs from vsync `772`.
+**Next step.** `korb3` `P2[2]` first, since it is the one film past `4` vsyncs: price its frames from vsync `495` (`retail-exec frame-cost` on a state inside the first box run) against the model on the film's own anchor, to tell the boxed frames' price from the anchor's `7` hblanks. Then `uru`'s emitter beat: the parts' ticks and the spawning tick, which are the largest of the per-pass shortfalls. Then which `A2` binds skip the actor's own clip step (a list-order or party-bank read of `FUN_8003BC08`'s callers), and where `deroa` `P2[9]`'s `rand()` stream parts from retail's at vsync `1370`.
 
 Answered questions: [settled field / locomotion](re-settled-threads/field.md), [settled text / dialog](re-settled-threads/text-dialog.md); falsified readings: [field / locomotion](re-do-not-re-walk.md#field--locomotion), [menus / UI](re-do-not-re-walk.md#menus--ui).
 
