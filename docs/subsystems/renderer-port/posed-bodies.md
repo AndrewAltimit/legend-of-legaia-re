@@ -64,7 +64,7 @@ resolves through the venue camera when a host hands it an `ActorGtePlace`
 (`DanceCastSurface::frame_placed`, called by the window and by the page's
 `play_mg_dance_scene_frame_placed`). `LEGAIA_DIAG_FLOAT_DANCE=1` /
 `window.__psxFloatDance = true` are the dance's probes. The five retail
-dance stills rise (`minigame_dance_retail_dancing` `.967` to `.983`); the
+dance stills rise (`minigame_dance_retail_dancing` `.989`); the
 overworld stills hold.
 
 Battle bodies take the same placement. The battle draw pass `FUN_80048A08`
@@ -89,7 +89,7 @@ clips a body and stages it on a body it placed. `LEGAIA_DIAG_FLOAT_BATTLE=1` /
 `window.__psxFloatBattle = true` are the probes. Across the corpus the
 battle stills move the most where a body fills the frame
 (`battle_nilboa_rock_lizard_earthquake_mid_cast` `.979` to `1`,
-`rikuroa_caruban_pre_fire_breath` `.954` to `.967`); the largest fall is
+`rikuroa_caruban_pre_fire_breath` `1.000`); the largest fall is
 `.006` (`battle_deene_ironman_jagged_earth_mid_cast`).
 
 ## What else a battle places
@@ -181,7 +181,7 @@ whole pixel could land on either side of it. The Genesis Tree's burst fans and
 walls (`vozz_tree_burst`, `vozz_tree_grown`) all meet at a hub retail draws on
 column `159` and the `f32` matrix put on `160`; every additive fan's gradient
 then read a step off across part of its span, a sparse speckle over the whole
-frame (`vozz_tree_burst` exact `.864` to `.995`).
+frame (`vozz_tree_burst`).
 
 A body's tint reads its view depth off the same floored chain
 (`projection::battle_view_depth`). The depth over sixteen sets the cue weight and,

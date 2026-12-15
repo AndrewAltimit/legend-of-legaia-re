@@ -222,7 +222,7 @@ and `4` vsyncs in turn until its gate.
 Neither Ozma (`.635`) nor Odd Dimension (`.710`) loses its film to the step. On retail's own steps
 (`--retail-steps`) they score `.632` and `.724`. Ozma's arms 6 to 20 already match retail's step on
 every game-clock vsync, its slow frames are paired by the game clock, and its arms 7 to 9 score
-`.35` to `.46` on what they draw; Odd Dimension's low arms 5 to 7 (`.41` to `.54`) run no slow frame
+`.35` to `.46` on what they draw; Odd Dimension's low arms 5 to 7 run no slow frame
 at all.
 
 ## The action SM's cadence

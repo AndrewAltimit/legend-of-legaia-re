@@ -96,7 +96,7 @@ wait), where no pass of the render is the state's; `minigame_muscle_dome` holds 
 `rim_elm_gimard_seru_capture_before`, `ending_vignette_rimelm_walkaway` and `noa_levelup_fight_pre` read
 `0.99` to `1.00` second by second until their script stops or changes the score (`15`, `12` and `17` s
 in), which this channel does not run. `battle_gimard_tail_fire_a`, `player_steal_skeleton_pre`,
-`evil_medallion_rage_battle` and `zora_glare_petrify_pre` read `0.991` to `0.999` with `+0.6` to `+3.5`
+`evil_medallion_rage_battle` and `zora_glare_petrify_pre` read `1.000` with `+0.6` to `+3.5`
 dB of their own cues in the recording.
 
 The `rimelm` row's residual is the emitter, and a silenced recording cannot show it alone: stopping the

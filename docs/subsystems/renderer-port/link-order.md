@@ -310,8 +310,8 @@ additive one's centre and only the rim glows. Sorted with every semi-transparent
 after the opaque ones, the planet reads bright blue
 (`cort_evolved_card_pre_doomsday__B6` arm `0x0A` `.906` against `1.000`, arm `0x0B` `.957`
 against `1.000`). On the battle stills the order raises fourteen, the most on a backdrop
-trunk and a creature's shadow (`battle_vozz_mushrin_strike` `.992` to `1.000`,
-`battle_rikuroa2_golem_strike` `.996` to `1.000`), and drops two
+trunk and a creature's shadow (`battle_vozz_mushrin_strike` `1.000`,
+`battle_rikuroa2_golem_strike` `1.000`), and drops two
 (`battle_vozz_viguro_thunder_break_mid_cast` `1.000` to `.998`,
 `battle_jou_cort_181_strike` `.989` to `.988`). Grade `disassembly` (the leaves) +
 `capture` (the table). On such a frame the page draws the ground shadows from a stream of their own
@@ -337,7 +337,7 @@ sorts it in front of the smoke and the frame shows the pit's dark wedges over it
 Keyed on the quad's mean, the pit sorts behind the near smoke as retail's table
 draws it: `chitei2_cort_pre_mystic_shield` reads `.9889` against `.9830` on both film
 seats. Across the retail-compare stills six rise (`conc3_ceremony_mist_pillar` `.988`
-to `.992`, `battle_tunnelb_nova_scythe_wind_mid_cast` `.994` to `.996`,
+to `.992`, `battle_tunnelb_nova_scythe_wind_mid_cast` `1.000`,
 `chitei2_cort_pre_guilty_cross` and `chitei2_cort_pre_mystic_circle` to `1.000`) and one
 falls, `credits_eddoman_fullscreen_pcsx` `.9955` to `.9946`; no film of the seru, enemy
 or arts sets falls more than `.0002`. Grade `disassembly` (the leaf) + `capture` (the table).
@@ -349,8 +349,8 @@ of the screen to below its bottom, and the body's packets (CLUTs
 `0x7900..0x7905`) in `113..308`, so the ring paints over the belly. Per pixel the
 belly stands in front of the ring wherever it reaches past the ring's radius.
 
-Worked on Sol Tower's shell: `battle_kor_dead_bone_strike` `.969` to `.993`,
-`battle_korb2_kemaro_strike` `.971` to `.990`, `battle_kor_spoon_strike` `.966`
+Worked on Sol Tower's shell: `battle_kor_dead_bone_strike` `1.000`,
+`battle_korb2_kemaro_strike` `1.000`, `battle_kor_spoon_strike` `.966`
 to `.984`.
 
 Two primitives at exactly one mean depth, such as Genocidal Cannon's four
@@ -362,7 +362,7 @@ so the tie lands on the same node on both
 ([host drift](../../tooling/host-drift/host-pair-findings.md#what-it-has-found)).
 
 A backdrop wall authored once a side, two faces over one outline with opposite windings, ties the same way, and the mirrored copy draws both. Its colour word `0x48000000` lowers the dispatcher's winding mask to `0x7FFFFFFF` (`0x80043520..0x80043540`), which every leaf's two-half `NCLIP` test then cannot fail (`0x80044E68..0x80044EAC` in `FUN_80044DC8`), so both faces reach one bucket and the one linked first paints last, whichever way it winds (a bucket draws its newest link first).
-`backdrop_shell_mesh` carries that copy once per winding and draws it under the cull, so each face's surviving twin has to stand at its face's own place in the list: it runs each primitive's reversed twin directly after it (a quad's two triangles together, the pairing its corners are read from), and the face first in the TMD keeps the tie. With the reversed run appended whole, a face that winds away in the forward run reached the frame after every forward face and lost; on `garmel`'s stage the wall band (`POLY_GT4`, CLUT `0x7643`) then drew its lit face (top colour `87` or `127`) over the `47` face retail's table draws last (`battle_garmel_party_vahn_tornado_flame_open` `.993` to `.997`, `battle_garmel_party_gala_flying_knee_mid` `.989` to `.994`). Grade `disassembly` + `capture`.
+`backdrop_shell_mesh` carries that copy once per winding and draws it under the cull, so each face's surviving twin has to stand at its face's own place in the list: it runs each primitive's reversed twin directly after it (a quad's two triangles together, the pairing its corners are read from), and the face first in the TMD keeps the tie. With the reversed run appended whole, a face that winds away in the forward run reached the frame after every forward face and lost; on `garmel`'s stage the wall band (`POLY_GT4`, CLUT `0x7643`) then drew its lit face (top colour `87` or `127`) over the `47` face retail's table draws last (`battle_garmel_party_vahn_tornado_flame_open` `1.000`, `battle_garmel_party_gala_flying_knee_mid` `.989` to `.994`). Grade `disassembly` + `capture`.
 
 An arts after-image ghost links twenty buckets behind its own corners. The ghost
 walk draws each ghost through the body draw `FUN_80048A08` on a node whose `+0x10`

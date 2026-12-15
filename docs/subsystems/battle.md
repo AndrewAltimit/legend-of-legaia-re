@@ -671,7 +671,7 @@ The sweep is a frame's, not a vsync's. Noa's tag-`0x29` / `0x2D` arm draws `rand
 
 The clip pass reads the cursor the frame's node advance left: the pose the frame then draws. A Thunder Punch recording (`battle_garmel_party_gala_thunder_punch_open`, `--fx-spawns --ghost-trace`) shows Gala's tag-`0x17` clip reach cursor `0x40` at the end of one frame's work, and the very next draw sheds the target's selector-`2` puffs (`FUN_801DFDF0` from `0x8004A838`, called with the target's facing) beside her own.
 
-A clip pass run ahead of the advance gives the target the tint a pass late, so its first puffs and their `rand()` words come a pass after retail's and the stream parts there for the rest of the return. On retail's cadence `World::tick_battle_clip_arms` runs behind the pass's walk and ahead of its draw (`World::tick_battle_anim_pass`), and the tag-`0x67` ribbon is dealt with it there. On its own steps the film's return draws retail's words pass for pass, and plain it reads `.905` to `.951` (`0x20` `.862` to `.955`). Grade `capture`.
+A clip pass run ahead of the advance gives the target the tint a pass late, so its first puffs and their `rand()` words come a pass after retail's and the stream parts there for the rest of the return. On retail's cadence `World::tick_battle_clip_arms` runs behind the pass's walk and ahead of its draw (`World::tick_battle_anim_pass`), and the tag-`0x67` ribbon is dealt with it there. On its own steps the film's return draws retail's words pass for pass, and plain it reads `.905` to `.951`. Grade `capture`.
 
 ### The other clip-tag arms
 
