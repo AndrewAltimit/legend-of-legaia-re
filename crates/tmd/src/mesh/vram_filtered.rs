@@ -147,12 +147,15 @@ pub fn tmd_to_vram_mesh_filtered_lit_vertices<F>(
 where
     F: FnMut(u16, u16, &[(u8, u8)]) -> bool,
 {
-    let mut lit = Vec::new();
-    let mut positions = Vec::new();
-    let mut uvs = Vec::new();
-    let mut cba_tsb = Vec::new();
-    let mut colors = Vec::new();
-    let mut indices = Vec::new();
+    // Sized once for the most the walk emits (the filter only drops), so a
+    // mesh rebuilt every frame (a morphing prop) does not regrow its lists.
+    let (corners, tris) = super::vram_posed::textured_capacity(tmd, buf);
+    let mut lit = Vec::with_capacity(corners);
+    let mut positions = Vec::with_capacity(corners);
+    let mut uvs = Vec::with_capacity(corners);
+    let mut cba_tsb = Vec::with_capacity(corners);
+    let mut colors = Vec::with_capacity(corners);
+    let mut indices = Vec::with_capacity(tris * 3);
 
     for o in &tmd.objects {
         let object_vert_count = o.header.n_vert;
