@@ -401,7 +401,11 @@ fn vs_main(
     out.clip_pos = clip;
     out.world_pos = position;
     out.uv_affine = vec2<f32>(f32(uv_in.x), f32(uv_in.y));
-    out.cba_tsb = cba_tsb_in;
+    // A corner that leaves the draw's cue out (`VERTEX_CUE_SKIP` in the third
+    // UV byte: a Rot-dimmed battle limb, its colour carrying its own cue)
+    // rides the TSB varying's bit 16, above every TSB bit, to the fragment.
+    let cue_skip = uv_in.z != 0u;
+    out.cba_tsb = vec2<u32>(cba_tsb_in.x, cba_tsb_in.y | select(0u, CUE_SKIP_TSB_BIT, cue_skip));
     out.normal = normal_in;
     out.prim_color = overworld_ground_cue(
         vec3<f32>(f32(color_in.x), f32(color_in.y), f32(color_in.z)),
@@ -418,7 +422,7 @@ fn vs_main(
     // every stage reads back as the attribute. The desktop compiles the same
     // value either way. Docs: renderer.md, the Adreno vertex-stage miscompile.
     let diag_after_overworld = out.prim_color;
-    if cue_at_vertex() && !raised_cue_skipped(cba_tsb_in.y) {
+    if cue_at_vertex() && !raised_cue_skipped(cba_tsb_in.y) && !cue_skip {
         out.prim_color = psx_cue_colour_gte(
             apply_grade(out.prim_color, u.grade), u.depth_cue.rgb * 255.0, vertex_ir0(position),
         );
@@ -543,6 +547,10 @@ fn pcsx_widened(
 // How far the walk-ground mesh sits under its authored heights
 // (`legaia_engine_scene::coplanar_draws::GROUND_SINK`, raw Y-down units).
 const GROUND_SINK: f32 = 0.4;
+
+// The varying TSB's flag for a corner that skips the draw's cue
+// (`VERTEX_CUE_SKIP`).
+const CUE_SKIP_TSB_BIT: u32 = 0x10000u;
 
 // A light-source row (`TSB_LIT_ROW_BIT`) under the dispatcher's raised weight
 // alone (`IR0 = 1`, `DRAW_ORDER_CUE_RAISED`): its leaf writes the lit colour as
@@ -1424,6 +1432,9 @@ fn fs_main(in: VsOut, @builtin(front_facing) front_facing: bool) -> @location(0)
     var ir0 = u.depth_cue.a;
     if !palette_on {
         ir0 = cue_ramp_ir0(u.depth_cue.a, u.cue_ramp, in.clip_pos.w);
+        if (tsb & CUE_SKIP_TSB_BIT) != 0u {
+            ir0 = 0.0;
+        }
         if (ground_diag & 1u) != 0u {
             ir0 = 0.0;
         }
@@ -1566,6 +1577,9 @@ fn blend_pass_color(in: VsOut, front_facing: bool, mode: u32) -> vec4<f32> {
     var ir0 = u.depth_cue.a;
     if !palette_on {
         ir0 = cue_ramp_ir0(u.depth_cue.a, u.cue_ramp, in.clip_pos.w);
+        if (tsb & CUE_SKIP_TSB_BIT) != 0u {
+            ir0 = 0.0;
+        }
     }
     let cue_first = !palette_on && ir0 > 0.0;
     if cue_first && !cue_at_vertex() {

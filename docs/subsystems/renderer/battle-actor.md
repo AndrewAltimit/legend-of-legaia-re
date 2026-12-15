@@ -65,10 +65,27 @@ a blue-black. No other per-object colour rule exists in the draw.
 Port: `legaia_engine_battle_vm::battle_actor_draw` (`LimbDimPlan`), resolved by
 `World::battle_limb_dim_plan`. The native window applies it to the per-frame
 posed mesh; the browser play page re-uploads the actor's packet-colour stream
-when the plan's key changes (`web-play::play_battle_limb_dim`). One
-deliberate difference: the port's tint flash is a per-draw cue over the whole
-mesh, so a limb dimmed during a flash also takes the flash, where retail's
-override replaces it.
+when the plan's key changes (`web-play::play_battle_limb_dim`).
+
+The Rot pair **replaces** the body's own word and blend; it does not stack on
+them. The reload stores `+0x74` / `+0x78` into `gp+0x9D8` / `gp+0x9DC`, the
+override writes both slots (`0x80048D6C..0x80048DA8`), and every draw call
+reads its far colour and weight back out of those two slots (`lw a1,0x9d8(gp)`
+/ `lw a2,0x9dc(gp)` ahead of `jal 0x80043390` at `0x80048ED0`, and ahead of
+the light-source sibling `FUN_80029888` at `0x80048FC0` and the table renderer
+`FUN_8002735C` at `0x80048FE4`). The hosts stage the
+body's word and blend as a cue over the whole draw (the tint pass, the cursor
+dim) and bake the Rot cue into the dimmed corners' colours, so each dimmed
+corner is marked to leave the draw's cue out: the third UV byte on a native
+VRAM-mesh vertex (`engine_render::VERTEX_CUE_SKIP`), bit 16 of a colour-mesh
+blend word (`BLEND_CUE_SKIP`), and on the browser page an alpha a quarter off
+the textured or untextured flag (`web-play::play_battle_limb_dim::mark_cue_skip`).
+Both vertex stages are held equal by
+`vertex_law_parity::a_rot_dimmed_corner_skips_the_draw_cue_on_both_hosts`.
+With the body's grey tint cue stacked on top, Noa's rotted arms on
+`teien_berserker_strike` drew about two five-bit steps too bright; without it
+that film scores `exact` .9990. A shattered body's kernel rebuilds the vertex
+walk and carries no mark, so a rotted limb that shatters still takes both cues.
 
 ### The ground shadow
 

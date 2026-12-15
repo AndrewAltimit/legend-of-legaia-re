@@ -1225,6 +1225,7 @@ impl PlayWindowApp {
                         &vmesh.colors,
                         &vmesh.indices,
                         vwalk,
+                        &[],
                     )
                     .ok()
                 };
@@ -1443,6 +1444,7 @@ fn place_npc_exact(
                     &v.colors,
                     &v.indices,
                     body_link_walks(walk_of, raw).0,
+                    &[],
                 )
                 .ok()
             })

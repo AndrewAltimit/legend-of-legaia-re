@@ -215,8 +215,17 @@ impl VramMesh {
     /// [`fan_quads_from_first_corner`] over this mesh, every per-vertex
     /// stream copied for the second triangle's corners.
     pub fn fan_quads_from_first_corner(&mut self) -> usize {
+        self.fan_quads_from_first_corner_sources().len() / 2
+    }
+
+    /// [`Self::fan_quads_from_first_corner`], returning the vertex each
+    /// appended corner copies, in append order: a caller's own per-vertex
+    /// stream follows the mesh by pushing each source's entry.
+    pub fn fan_quads_from_first_corner_sources(&mut self) -> Vec<u32> {
         let mut indices = std::mem::take(&mut self.indices);
-        let n = fan_quads_from_first_corner(&mut indices, |v| {
+        let mut sources = Vec::new();
+        fan_quads_from_first_corner(&mut indices, |v| {
+            sources.push(v);
             let v = v as usize;
             let i = self.positions.len() as u32;
             self.positions.push(self.positions[v]);
@@ -231,7 +240,7 @@ impl VramMesh {
             i
         });
         self.indices = indices;
-        n
+        sources
     }
 }
 
@@ -239,8 +248,16 @@ impl ColorMesh {
     /// [`fan_quads_from_first_corner`] over this mesh, every per-vertex
     /// stream copied for the second triangle's corners.
     pub fn fan_quads_from_first_corner(&mut self) -> usize {
+        self.fan_quads_from_first_corner_sources().len() / 2
+    }
+
+    /// [`Self::fan_quads_from_first_corner`], returning the vertex each
+    /// appended corner copies, in append order.
+    pub fn fan_quads_from_first_corner_sources(&mut self) -> Vec<u32> {
         let mut indices = std::mem::take(&mut self.indices);
-        let n = fan_quads_from_first_corner(&mut indices, |v| {
+        let mut sources = Vec::new();
+        fan_quads_from_first_corner(&mut indices, |v| {
+            sources.push(v);
             let v = v as usize;
             let i = self.positions.len() as u32;
             self.positions.push(self.positions[v]);
@@ -251,7 +268,7 @@ impl ColorMesh {
             i
         });
         self.indices = indices;
-        n
+        sources
     }
 }
 

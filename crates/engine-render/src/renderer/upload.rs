@@ -25,6 +25,8 @@ struct VramStreams<'a> {
     cba_tsb: &'a [[u16; 2]],
     normals: &'a [[f32; 3]],
     colors: &'a [[u8; 3]],
+    /// Corners that skip the draw's cue ([`VERTEX_CUE_SKIP`]); empty for none.
+    cue_skip: &'a [bool],
 }
 
 /// The VRAM-mesh vertex bytes ([`crate::renderer::VRAM_VERTEX_STRIDE`] per
@@ -45,6 +47,7 @@ fn pack_vram_vertices(
         cba_tsb,
         normals,
         colors,
+        cue_skip,
     } = streams;
     for (i, ((((pos, uv), ct), n), c)) in positions
         .iter()
@@ -55,10 +58,15 @@ fn pack_vram_vertices(
         .enumerate()
     {
         bytes.extend_from_slice(bytemuck::cast_slice(pos));
-        // UV padded to 4 bytes (Uint8x4 - extra bytes ignored by shader).
+        // UV padded to 4 bytes (Uint8x4): the third byte is the corner's
+        // cue skip ([`VERTEX_CUE_SKIP`]), the fourth unused.
         bytes.push(uv[0]);
         bytes.push(uv[1]);
-        bytes.push(0);
+        bytes.push(if cue_skip.get(i).copied().unwrap_or(false) {
+            VERTEX_CUE_SKIP
+        } else {
+            0
+        });
         bytes.push(0);
         bytes.extend_from_slice(&ct[0].to_le_bytes());
         bytes.extend_from_slice(&ct[1].to_le_bytes());
@@ -149,6 +157,7 @@ fn pack_color_vertices(
     positions: &[[f32; 3]],
     colors: &[[u8; 3]],
     blend: &[u16],
+    cue_skip: &[bool],
 ) {
     for (i, (pos, c)) in positions.iter().zip(colors.iter()).enumerate() {
         bytes.extend_from_slice(bytemuck::cast_slice(pos));
@@ -156,7 +165,12 @@ fn pack_color_vertices(
         bytes.push(c[1]);
         bytes.push(c[2]);
         bytes.push(0xFF); // opaque alpha (Unorm8x4)
-        let word = blend.get(i).copied().unwrap_or(0) as u32;
+        let word = blend.get(i).copied().unwrap_or(0) as u32
+            | if cue_skip.get(i).copied().unwrap_or(false) {
+                BLEND_CUE_SKIP
+            } else {
+                0
+            };
         bytes.extend_from_slice(&word.to_le_bytes());
         bytes.extend_from_slice(bytemuck::cast_slice(&linked_corner_ref(
             i, plan, ordinals, positions,
@@ -405,6 +419,7 @@ impl Renderer {
                 cba_tsb,
                 normals,
                 colors,
+                cue_skip: &[],
             },
             indices,
             flat_refs,
@@ -414,7 +429,9 @@ impl Renderer {
 
     /// [`Self::upload_vram_mesh`] for the textured half of a body drawn as
     /// two meshes, placed in its model's walk ([`LinkWalk`]); `None` is
-    /// [`Self::upload_vram_mesh`].
+    /// [`Self::upload_vram_mesh`]. `cue_skip` marks the corners that leave
+    /// the draw's cue out ([`VERTEX_CUE_SKIP`]: a battle body's Rot-dimmed
+    /// limbs, whose colours carry their own cue); empty for none.
     #[allow(clippy::too_many_arguments)]
     pub fn upload_vram_mesh_linked(
         &self,
@@ -425,6 +442,7 @@ impl Renderer {
         colors: &[[u8; 3]],
         indices: &[u32],
         walk: Option<LinkWalk>,
+        cue_skip: &[bool],
     ) -> Result<UploadedVramMesh> {
         self.upload_vram_mesh_walked(
             VramStreams {
@@ -433,6 +451,7 @@ impl Renderer {
                 cba_tsb,
                 normals,
                 colors,
+                cue_skip,
             },
             indices,
             &[],
@@ -453,6 +472,7 @@ impl Renderer {
             cba_tsb,
             normals,
             colors,
+            cue_skip,
         } = streams;
         if !flat_refs.is_empty() && flat_refs.len() != positions.len() {
             anyhow::bail!(
@@ -507,6 +527,7 @@ impl Renderer {
                 cba_tsb,
                 normals,
                 colors,
+                cue_skip,
             },
             flat_refs,
         );
@@ -652,6 +673,32 @@ impl Renderer {
         blend: &[u16],
         walk: Option<LinkWalk>,
     ) -> Result<UploadedColorMesh> {
+        self.upload_color_mesh_walked(positions, colors, indices, blend, walk, &[])
+    }
+
+    /// [`Self::upload_color_mesh_blended`] with the corners `cue_skip` marks
+    /// leaving the draw's cue out ([`BLEND_CUE_SKIP`]: a battle body's
+    /// Rot-dimmed limbs, whose colours carry their own cue).
+    pub fn upload_color_mesh_cue_skipped(
+        &self,
+        positions: &[[f32; 3]],
+        colors: &[[u8; 3]],
+        indices: &[u32],
+        blend: &[u16],
+        cue_skip: &[bool],
+    ) -> Result<UploadedColorMesh> {
+        self.upload_color_mesh_walked(positions, colors, indices, blend, None, cue_skip)
+    }
+
+    fn upload_color_mesh_walked(
+        &self,
+        positions: &[[f32; 3]],
+        colors: &[[u8; 3]],
+        indices: &[u32],
+        blend: &[u16],
+        walk: Option<LinkWalk>,
+        cue_skip: &[bool],
+    ) -> Result<UploadedColorMesh> {
         if positions.len() != colors.len() {
             anyhow::bail!(
                 "color mesh: positions ({}) and colors ({}) length mismatch",
@@ -694,6 +741,7 @@ impl Renderer {
             positions,
             colors,
             blend,
+            cue_skip,
         );
         let vertex_buf = self.mesh_buffers.upload(
             &self.device,
@@ -791,6 +839,7 @@ impl Renderer {
                 cba_tsb,
                 normals,
                 colors,
+                cue_skip: &[],
             },
             &[],
         );
@@ -849,6 +898,7 @@ impl Renderer {
             positions,
             colors,
             blend,
+            &[],
         );
         let size = sc.staged.len() as u64 - at;
         if size > 0 {

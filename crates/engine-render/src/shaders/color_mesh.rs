@@ -141,7 +141,9 @@ fn vs_main(
     }
     out.world_pos = position;
     out.color = color;
-    if cue_at_vertex() {
+    // A corner whose blend word raises bit 16 (`BLEND_CUE_SKIP`, a Rot-dimmed
+    // battle limb) carries its own cue in its colour: no draw cue on it.
+    if cue_at_vertex() && (blend & 0x10000u) == 0u {
         // `DPCS` runs on the fill's corner words, as on a textured packet's,
         // and the GPU interpolates the results.
         out.color = vec4<f32>(
@@ -262,7 +264,7 @@ fn fs_main(in: VsOut, @builtin(front_facing) front_facing: bool) -> @location(0)
         ir0 = 0.0;
     } else {
         graded = apply_grade(enhanced, u.grade);
-        ir0 = cue_ramp_ir0(u.depth_cue.a, u.cue_ramp, in.clip_pos.w);
+        ir0 = select(cue_ramp_ir0(u.depth_cue.a, u.cue_ramp, in.clip_pos.w), 0.0, (in.blend & 0x10000u) != 0u);
     }
     let cued = psx_depth_cue(graded, dyn_far(u.depth_cue.rgb, u.light_dir, u.light_color), ir0);
     let rgb = psx_write5(
@@ -339,7 +341,7 @@ fn blend_pass_color(in: VsOut, front_facing: bool, mode: u32) -> vec4<f32> {
         ir0 = 0.0;
     } else {
         graded = apply_grade(enhanced, u.grade);
-        ir0 = cue_ramp_ir0(u.depth_cue.a, u.cue_ramp, in.clip_pos.w);
+        ir0 = select(cue_ramp_ir0(u.depth_cue.a, u.cue_ramp, in.clip_pos.w), 0.0, (in.blend & 0x10000u) != 0u);
     }
     let cued = psx_depth_cue(graded, dyn_far(u.depth_cue.rgb, u.light_dir, u.light_color), ir0);
     // Off PSX mode the blend state finishes the equation with the mode's

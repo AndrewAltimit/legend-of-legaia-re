@@ -271,6 +271,20 @@ impl LimbDimPlan {
         }
     }
 
+    /// Which vertices of a stream index-parallel with `object_ids` dim: the
+    /// corners whose object draws on the Rot pair instead of the body's own
+    /// colour word and blend. Retail's per-object reload
+    /// (`0x80048BEC..0x80048C00`) stages the body's `+0x74` / `+0x78` into
+    /// `gp+0x9D8` / `gp+0x9DC`, and the Rot override (`0x80048D68..0x80048DA8`)
+    /// overwrites both before the dispatcher call (`lw a1,0x9d8(gp)` /
+    /// `lw a2,0x9dc(gp)`, `jal 0x80043390` at `0x80048ED0`), so a dimmed
+    /// object's corners take the Rot cue *in place of* the body's whole-draw
+    /// cue, never on top of it. A host bakes [`Self::apply_rgb`] into the
+    /// colour stream and leaves these corners out of the draw's cue.
+    pub fn dimmed_vertices(&self, object_ids: &[u32]) -> Vec<bool> {
+        object_ids.iter().map(|&o| self.is_dimmed(o)).collect()
+    }
+
     /// Apply the plan to a per-vertex `[r, g, b]` packet-colour stream
     /// index-parallel with `object_ids` (the native VRAM-mesh layout). A
     /// length mismatch leaves the stream untouched.
@@ -499,6 +513,9 @@ mod tests {
         let mut rgb = vec![[0x80u8; 3]; 3];
         plan.apply_rgb(&mut rgb, &ids);
         assert_eq!(rgb[2], [0x38, 0x38, 0x50]);
+        // The dimmed corners are the ones that leave the body's cue out: the
+        // Rot pair replaces the body's word and blend, it is not added to it.
+        assert_eq!(plan.dimmed_vertices(&ids), vec![false, true, true]);
         // A stream from a different vertex walk is left alone.
         let mut short = vec![[0x80u8; 3]; 2];
         plan.apply_rgb(&mut short, &ids);

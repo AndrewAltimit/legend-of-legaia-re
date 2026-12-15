@@ -114,6 +114,12 @@ fn rejected(clip: &[f32]) -> bool {
 }
 
 pub(super) fn run_native(m: &mut Machine<'_>, f: &Frame, v: &Vertex) -> VOut {
+    run_native_with(m, f, v, false)
+}
+
+/// [`run_native`] with the corner's cue skip (`VERTEX_CUE_SKIP` /
+/// `BLEND_CUE_SKIP`) raised when `skip`.
+fn run_native_with(m: &mut Machine<'_>, f: &Frame, v: &Vertex, skip: bool) -> VOut {
     m.set_uniform("mvp", mat(&f.mvp));
     // The order word as `scene_staging`'s `push` stages it: under PSX mode
     // the overworld carries it above `flags.z`'s occlusion bit and the field
@@ -152,7 +158,7 @@ pub(super) fn run_native(m: &mut Machine<'_>, f: &Frame, v: &Vertex) -> VOut {
         .iter()
         .map(|a| match a.name.as_deref().unwrap_or_default() {
             "position" => Val::f(&v.pos),
-            "uv_in" => Val::u(&[3, 7, 0, 0]),
+            "uv_in" => Val::u(&[3, 7, u32::from(skip) * u32::from(crate::VERTEX_CUE_SKIP), 0]),
             "cba_tsb_in" => Val::u(&[0, 0x80]),
             "normal_in" => Val::f(&[0.0; 3]),
             "color_in" => Val::u(&[
@@ -175,7 +181,7 @@ pub(super) fn run_native(m: &mut Machine<'_>, f: &Frame, v: &Vertex) -> VOut {
                 f32::from(v.colour[2]) / 255.0,
                 1.0,
             ]),
-            "blend" => Val::u(&[0]),
+            "blend" => Val::u(&[if skip { crate::BLEND_CUE_SKIP } else { 0 }]),
             other => panic!("unstaged vertex input {other}"),
         })
         .collect();
@@ -202,6 +208,12 @@ pub(super) fn run_native(m: &mut Machine<'_>, f: &Frame, v: &Vertex) -> VOut {
 }
 
 pub(super) fn run_page(m: &mut Machine<'_>, f: &Frame, v: &Vertex) -> VOut {
+    run_page_with(m, f, v, false)
+}
+
+/// [`run_page`] with the corner's cue-skip alpha (`mark_cue_skip`'s `0xC0`
+/// on a textured corner) when `skip`.
+fn run_page_with(m: &mut Machine<'_>, f: &Frame, v: &Vertex, skip: bool) -> VOut {
     const IDENTITY: [f32; 16] = [
         1.0, 0.0, 0.0, 0.0, 0.0, 1.0, 0.0, 0.0, 0.0, 0.0, 1.0, 0.0, 0.0, 0.0, 0.0, 1.0,
     ];
@@ -238,7 +250,7 @@ pub(super) fn run_page(m: &mut Machine<'_>, f: &Frame, v: &Vertex) -> VOut {
             f32::from(v.colour[0]) / 255.0,
             f32::from(v.colour[1]) / 255.0,
             f32::from(v.colour[2]) / 255.0,
-            1.0,
+            if skip { 192.0 / 255.0 } else { 1.0 },
         ]),
     );
     m.set_global("a_ground_ref_xz", Val::f(&v.fa));
@@ -508,6 +520,53 @@ fn untextured_vertices_project_identically_on_both_hosts() {
         .collect();
     let (_, keyed) = compare(&compose_scene_lit_shader(COLOR_MESH_SHADER_SRC), &verts);
     assert!(keyed > 200, "{keyed} keyed vertices");
+}
+
+/// A battle body's Rot-dimmed corner (`VERTEX_CUE_SKIP` / `BLEND_CUE_SKIP`,
+/// the page's quarter-off alpha) leaves the draw's cue out on both hosts and
+/// both meshes: retail's body draw `FUN_80048A08` hands the dimmed object the
+/// Rot colour word and blend in place of the body's (`0x80048D68..
+/// 0x80048DA8`), so the corner keeps the colour it carries, while an
+/// unmarked corner of the same draw takes the cue.
+#[test]
+fn a_rot_dimmed_corner_skips_the_draw_cue_on_both_hosts() {
+    let page = parse_glsl(&page_vertex_glsl(), naga::ShaderStage::Vertex);
+    let f = frames()
+        .into_iter()
+        .find(|f| f.snap && f.curve == 0.0 && f.order.is_none())
+        .expect("a PSX field frame");
+    let v = Vertex {
+        fa: [0.0; 4],
+        fb: [0.0; 4],
+        colour: [0x38, 0x38, 0x50],
+        ..vertices()[0]
+    };
+    // The body's whole-draw cue: grey `0x80` at `IR0` 0.4, one value for the
+    // draw (`DrawCue` near `-1`, far `0`).
+    let far = [128.0 / 255.0; 3];
+    for src in [VRAM_MESH_SHADER_SRC, COLOR_MESH_SHADER_SRC] {
+        let native = parse_wgsl(&compose_scene_lit_shader(src));
+        let mut mn = Machine::new(&native, no_fetch());
+        let mut mp = Machine::new(&page, no_fetch());
+        mn.set_uniform("depth_cue", Val::f(&[far[0], far[1], far[2], 0.0]));
+        mn.set_uniform("cue_ramp", Val::f(&[-1.0, 1.0, 0.4, 1.0]));
+        mp.set_uniform("u_cue", Val::f(&[-1.0, 0.0, 0.4, 1.0]));
+        mp.set_uniform("u_cue_far", Val::f(&far));
+        for skip in [false, true] {
+            let a = run_native_with(&mut mn, &f, &v, skip);
+            let b = run_page_with(&mut mp, &f, &v, skip);
+            for k in 0..3 {
+                assert!((a.2[k] - b.2[k]).abs() < 1e-3, "{skip}: {a:?} {b:?}");
+            }
+            let raw = f32::from(v.colour[0]);
+            if skip {
+                assert_eq!(a.2[0], raw, "a skipped corner keeps its colour");
+                assert!(matches!(mp.global("v_cued"), Val::I(c) if c[0] == 1));
+            } else {
+                assert!(a.2[0] > raw + 20.0, "the cue reaches an unmarked corner");
+            }
+        }
+    }
 }
 
 /// The PSX vertex snap truncates onto the 320 x 240 stage, rows top-down, as
