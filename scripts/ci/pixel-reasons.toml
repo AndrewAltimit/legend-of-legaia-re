@@ -130,3 +130,11 @@ method = "correct"
 what = "nivora_duel_pre_plasma_strike's horizon mist ribbon (the kept object 1, slot-1 Y angle 0x800891D2) stands one unit short of retail's through the whole film. The probe injects the cast 37 vsyncs past the state, and the seat winds the 18 passes between at the first row's step (step 2, one unit each); retail's frames fit one more unit, a wind the state's RAM and the recording's rows do not hold."
 how = "film-strict.py --gate --only nivora_duel_pre_plasma_strike__7B --engine-env LEGAIA_BATTLE_BACKDROP_YAW=6888 (the seat's 6887 plus one)."
 evidence = "FUN_80046A20 winds the angle step >> 1 a pass (0x80046D34..0x80046D5C). A +-1 sweep of the seat over the 102 films whose stage keeps object 1 raises only this film at +1 (.9859 -> .9939) and map01_gomboo_steal at -1 (fixed in the seat's opening-pass rule); every other film falls at either side, so the seat's rule holds wherever the rows carry the passes."
+
+[[cause]]
+id = "strike-attacker-drawn-uncued"
+kind = "engine-gap"
+method = "correct"
+what = "battle_deroa_spoon_v2_strike's Spoon and battle_stone_gizam_v2_strike's Gizam, the striking monster in seat 4, draw one or two 5-bit steps brighter than retail. The engine cues the body toward the neutral 0x80 at its near-arm weight (0x50C on both, a3 << 2); retail's frame on screen draws it with IR0 0, the dispatcher's uncued bank 0 (beq zero,a2 at 0x80043494). Why the displayed frame's node weight was 0 is open: the state's RAM holds the near arm's 0x4C8 / 0x4AC, and the ordering tables it keeps carry the body cued (0x7901 packets at 99 / 100 for baked 88)."
+how = "LEGAIA_RC_ENV_OVERRIDE='LEGAIA_DIAG_TINT_SET=4:-:0' (seat 4's weight 0, its colour kept)."
+evidence = "The Spoon's flat packets (CLUT 0x7901, baked 88) solved texel by texel against the state's VRAM admit 86..91 on retail's frame and 100..102 on the engine's: a cue at weight under 0x130 toward 0x80, or none. A sweep of weight 0 on every monster seat over the 170 latch-down strike stills raises only these two (.9794 -> .9994, .9649 -> .9894) and drops the rest, so it is a fact of these two frames, not of strikes."
