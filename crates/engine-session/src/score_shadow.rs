@@ -46,6 +46,9 @@ pub struct ScoreShadow {
     stops: u32,
     /// The slot's occupant was stopped and no start has installed since.
     stopped: bool,
+    /// The world's sub-op `4` replay count as last read
+    /// ([`legaia_engine_core::world::AudioState::bgm_replays`]).
+    replays: u32,
     /// The last step's events besides its note-ons.
     events: ScoreEvents,
     /// The calcs the sequencer has run ahead of the one the last step
@@ -99,7 +102,13 @@ impl ScoreShadow {
         let world = &host.world;
         let wanted = Self::wanted(world, self.track);
         let paused = world.audio.bgm_script_paused();
-        let replay = self.paused && !paused;
+        // Sub-op 4's replay starts the score from its top paused or not, a
+        // score a stop silenced included (`bubu2` `P2[2]`'s fade stops its
+        // score at vsync `4554` and the replay plays it again from `5109`).
+        let replays = world.audio.bgm_replays();
+        let replayed = replays != self.replays;
+        self.replays = replays;
+        let replay = (self.paused && !paused) || replayed;
         // A stop of the slot's occupant (the timed release's expiry, a
         // commit's release of the held score) silences it until the next
         // start installs: `korb3` `P2[2]`'s release fades and stops its score

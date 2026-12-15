@@ -909,6 +909,10 @@ pub const CLUT_CROSS_FADE_ARM_CYCLES: u32 = 10_664;
 /// bit 1, `0x8002479C`) skips.
 pub const BGM_REATTACH_CYCLES: u32 = 22_879;
 
+/// Op `0x35` sub-op `4`'s replay call (`FUN_80026478`), measured on `bubu2`
+/// `P2[2]`'s replay (see [`World::note_field_bgm_replayed`]).
+pub const BGM_REPLAY_CYCLES: u32 = 25_066;
+
 impl World {
     /// A CD data read streams sectors this frame: the BGM swap poller's
     /// payload read (stage `3`, [`BgmSwapPoller::reading`]). Each sector
@@ -1054,6 +1058,24 @@ impl World {
         self.field_cost_event_cycles = self
             .field_cost_event_cycles
             .saturating_add(CLUT_CROSS_FADE_ARM_CYCLES);
+    }
+
+    /// Op `0x35` sub-op `4` replayed the score on this frame's tick: the
+    /// replay `FUN_80026478` runs inside the op. `retail-exec frame-cost
+    /// --funcs 80026478 --calls` on `bubu2` `P2[2]`'s walk-film state at
+    /// vsync `5106` (`captures/film-retail/_w82-s5b/bubu2_p2_2`) reads the
+    /// one call at `25066` cycles; the swap's stage-6 re-attach, the same
+    /// routine, reads [`BGM_REATTACH_CYCLES`] on `ropeway`'s score
+    /// ([`WorldToggles::field_cost_bgm_reattach`](super::WorldToggles::field_cost_bgm_reattach)).
+    ///
+    /// REF: FUN_80026478
+    pub(in crate::world) fn note_field_bgm_replayed(&mut self) {
+        if !self.toggles.field_frame_cost || !self.toggles.field_cost_bgm_reattach {
+            return;
+        }
+        self.field_cost_event_cycles = self
+            .field_cost_event_cycles
+            .saturating_add(BGM_REPLAY_CYCLES);
     }
 
     /// A part's op `0x25` seated a child on this frame's tick: the spawn and
