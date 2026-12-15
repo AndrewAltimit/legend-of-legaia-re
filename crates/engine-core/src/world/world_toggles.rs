@@ -17,6 +17,9 @@ pub struct RegionRules {
     /// `0x80055F74..0x80056038`), and carry no read of the class byte
     /// `ctx[+0x287]` at all.
     pub raw_enemy_stats: bool,
+    /// The battle value cluster's words: where the count, total and damage
+    /// labels sit on the glyph sheet and how the count makes room for them.
+    pub combo_labels: legaia_engine_battle_vm::battle_value_readout::ComboLabelSet,
 }
 
 impl RegionRules {
@@ -24,6 +27,7 @@ impl RegionRules {
     pub const PAL: Self = Self {
         spoils: legaia_engine_battle_vm::battle_formulas::SpoilsRule::Pal,
         raw_enemy_stats: true,
+        combo_labels: legaia_engine_battle_vm::battle_value_readout::ComboLabelSet::PAL,
     };
 
     /// The rules of the disc a session opened: [`Self::PAL`] on a 50 Hz

@@ -96,13 +96,14 @@ pub fn battle_value_readout_layout_with(
     if hud.popups.is_empty() && hud.combo.is_none() && multi.is_none() {
         return None;
     }
+    let words = &world.toggles.region_rules.combo_labels;
     let cluster = match multi {
-        Some(m) => Some(vr::multi_row_cluster(&m.values(), m.slide())),
+        Some(m) => Some(vr::multi_row_cluster_in(words, &m.values(), m.slide())),
         None => hud
             .combo
             .as_ref()
             .filter(|c| !c.hidden)
-            .map(|c| vr::combo_cluster(c.style, c.hits, c.total, c.slide())),
+            .map(|c| vr::combo_cluster_in(words, c.style, c.hits, c.total, c.slide())),
     };
     let heal_tint = world.toggles.heal_numerals;
     let mut runs = Vec::new();

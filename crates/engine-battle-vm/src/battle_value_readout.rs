@@ -708,26 +708,87 @@ pub enum ComboStyle {
 }
 
 /// One label blit of the cluster: an inclusive texel rect on
-/// [`GLYPH_TPAGE`] and its screen seat, drawn 1:1.
+/// [`GLYPH_TPAGE`] and its screen seat.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct ComboLabel {
     /// Inclusive texel rect `(u0, v0, u1, v1)`.
     pub uv: (u8, u8, u8, u8),
     pub x: i32,
     pub y: i32,
+    /// Drawn width in screen pixels. The rect's own width on the NTSC-U
+    /// build; a PAL build's `DAÑO` samples 40 texels into the 56-pixel quad
+    /// the NTSC-U `DAMAGE` fills ([`ComboLabelSet::PAL`]).
+    pub w: u32,
     /// Which word the rect carries - the font fallback's text.
     pub word: &'static str,
 }
 
 impl ComboLabel {
-    /// Drawn width / height (the rect is inclusive).
+    /// Drawn width / height (the rect is inclusive in `v`).
     pub const fn size(&self) -> (u32, u32) {
-        (
-            (self.uv.2 - self.uv.0) as u32 + 1,
-            (self.uv.3 - self.uv.1) as u32 + 1,
-        )
+        (self.w, (self.uv.3 - self.uv.1) as u32 + 1)
+    }
+
+    /// The rect's own width, `u1 - u0 + 1`.
+    pub const fn uv_width(uv: (u8, u8, u8, u8)) -> u32 {
+        (uv.2 - uv.0) as u32 + 1
     }
 }
+
+/// The cluster's build-specific words: where each label sits on the glyph
+/// sheet and how the hit count makes room for a longer one.
+///
+/// The PAL battle overlays draw the same cluster with other immediates
+/// (Spanish PROT `0898`, the counterparts of `0x801E8264`, `0x801E8ABC..0x801E8B10`,
+/// `0x801E8B98`, `0x801E8BD0`, `0x801E8F28` / `0x801E8F40` and
+/// `0x801E9090..0x801E90B4`): the count word is 72 texels wide (`ACIERTOS`,
+/// `TREFFER`, ...) and starts `0x27` further left, the hit count moves left
+/// with it, `TOTAL` sits at `u = 0x48`, and the damage word is 40 texels
+/// wide but drawn over the NTSC-U `DAMAGE` quad's 56 pixels.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct ComboLabelSet {
+    pub hit: (u8, u8, u8, u8),
+    pub total: (u8, u8, u8, u8),
+    pub damage: (u8, u8, u8, u8),
+    /// Left edge of the count word, from the anchor (`+0x68` NTSC-U).
+    pub hit_dx: i32,
+    /// Drawn width of the count word (the quad runs to `anchor + 0x87`).
+    pub hit_w: u32,
+    /// Right edge of the count's 24-pixel cells, from the anchor.
+    pub count_right_dx: i32,
+}
+
+impl ComboLabelSet {
+    /// `SCUS_942.54`'s battle overlay.
+    pub const NTSC: Self = Self {
+        hit: LABEL_HIT,
+        total: LABEL_TOTAL,
+        damage: LABEL_DAMAGE,
+        hit_dx: COMBO_HIT_LABEL_SEAT.0 - COMBO_ANCHOR_REST_X,
+        hit_w: ComboLabel::uv_width(LABEL_HIT),
+        count_right_dx: COMBO_COUNT_RIGHT_X - COMBO_ANCHOR_REST_X,
+    };
+
+    /// The French, German, Italian and Spanish battle overlays.
+    pub const PAL: Self = Self {
+        hit: (0x00, 0xF0, 0x47, 0xFF),
+        total: (0x48, 0xF0, 0x77, 0xFF),
+        damage: (0x00, 0xE0, 0x27, 0xEF),
+        hit_dx: 0x41,
+        hit_w: 0x87 - 0x41 + 1,
+        count_right_dx: COMBO_COUNT_RIGHT_X - COMBO_ANCHOR_REST_X - 0x27,
+    };
+}
+
+impl Default for ComboLabelSet {
+    fn default() -> Self {
+        Self::NTSC
+    }
+}
+
+/// The drawn width of the damage word: the NTSC-U `DAMAGE` quad's on every
+/// build.
+const DAMAGE_LABEL_W: u32 = ComboLabel::uv_width(LABEL_DAMAGE);
 
 /// The laid-out cluster: its labels and every digit cell.
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
@@ -790,6 +851,17 @@ fn cluster_digits(mut value: u32) -> Vec<u8> {
 ///
 /// PORT: FUN_801E805C (`0x801E89D8..0x801E91B8`, the cluster's draw)
 pub fn combo_cluster(style: ComboStyle, hits: u16, total: u32, slide: i32) -> ComboCluster {
+    combo_cluster_in(&ComboLabelSet::NTSC, style, hits, total, slide)
+}
+
+/// [`combo_cluster`] with a build's own words ([`ComboLabelSet`]).
+pub fn combo_cluster_in(
+    words: &ComboLabelSet,
+    style: ComboStyle,
+    hits: u16,
+    total: u32,
+    slide: i32,
+) -> ComboCluster {
     // The value row's label hugs the value: it moves one cell left per digit
     // past two (`shiny_refactor_gimard_levelup`'s `DAMAGE 233` sits its label
     // at `x = 192`, sixteen left of the two-digit seat), so the label's seat
@@ -799,22 +871,24 @@ pub fn combo_cluster(style: ComboStyle, hits: u16, total: u32, slide: i32) -> Co
     match style {
         ComboStyle::HitTotal => {
             out.labels.push(ComboLabel {
-                uv: LABEL_HIT,
-                x: COMBO_HIT_LABEL_SEAT.0 + slide,
+                uv: words.hit,
+                x: COMBO_ANCHOR_REST_X + words.hit_dx + slide,
                 y: COMBO_HIT_LABEL_SEAT.1,
+                w: words.hit_w,
                 word: "HIT",
             });
             out.labels.push(ComboLabel {
-                uv: LABEL_TOTAL,
+                uv: words.total,
                 x: COMBO_TOTAL_LABEL_SEAT.0 + label_shift + slide,
                 y: COMBO_TOTAL_LABEL_SEAT.1,
+                w: ComboLabel::uv_width(words.total),
                 word: "TOTAL",
             });
             // The count is the full-size 24-px cell, one gap apart like the
             // floating numeral's run.
             out.cells.extend(right_aligned_cells(
                 u32::from(hits),
-                COMBO_COUNT_RIGHT_X + slide,
+                COMBO_ANCHOR_REST_X + words.count_right_dx + slide,
                 COMBO_COUNT_Y,
                 u32::from(DIGIT_CELL),
                 i32::from(DIGIT_CELL) + DIGIT_GAP,
@@ -822,9 +896,10 @@ pub fn combo_cluster(style: ComboStyle, hits: u16, total: u32, slide: i32) -> Co
         }
         ComboStyle::Damage => {
             out.labels.push(ComboLabel {
-                uv: LABEL_DAMAGE,
+                uv: words.damage,
                 x: COMBO_DAMAGE_LABEL_SEAT.0 + label_shift + slide,
                 y: COMBO_DAMAGE_LABEL_SEAT.1,
+                w: DAMAGE_LABEL_W,
                 word: "DAMAGE",
             });
         }
@@ -902,6 +977,11 @@ const MULTI_ROW_RIGHT: i32 = 0x3E;
 /// `slide` is the records' glide off their rest seats, toward each row's
 /// seat A ([`MULTI_ROW_SLIDE_SIGN`]).
 pub fn multi_row_cluster(values: &[u32], slide: i32) -> ComboCluster {
+    multi_row_cluster_in(&ComboLabelSet::NTSC, values, slide)
+}
+
+/// [`multi_row_cluster`] with a build's own damage word ([`ComboLabelSet`]).
+pub fn multi_row_cluster_in(words: &ComboLabelSet, values: &[u32], slide: i32) -> ComboCluster {
     let n = values.len().clamp(1, MULTI_ROW_X.len());
     let mut out = ComboCluster::default();
     for (k, &value) in values.iter().take(n).enumerate() {
@@ -926,9 +1006,10 @@ pub fn multi_row_cluster(values: &[u32], slide: i32) -> ComboCluster {
         out.cells.extend(cells);
         if k + 1 == n {
             out.labels.push(ComboLabel {
-                uv: LABEL_DAMAGE,
+                uv: words.damage,
                 x: x + 0x0A,
                 y: MULTI_ROW_VALUE_Y - 0x0E,
+                w: DAMAGE_LABEL_W,
                 word: "DAMAGE",
             });
         }
