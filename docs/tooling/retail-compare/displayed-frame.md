@@ -704,6 +704,20 @@ move up with it, none down (`battle_nilboa_aluru_v2_aluru_cannon_mid_cast`
 `.9997`, `battle_chitei2_kemaro_lv2_strike` `.9968`). A harness seat: the
 engine's own latch rises on retail's pass, and the still is drawn from the RAM's.
 
+The commit that raised the latch also dimmed the bystanders. `FUN_8004E13C`
+raises `+0x21C = 1` on every live body but the acting seat and its target
+(`sb v0,0x21c(v1)` at `0x8004E1B8`) and stores the latch (`sb s0,0x243(v0)` at
+`0x8004E2C0`) in the same call, so a frame drawn before the latch rose was drawn
+before the dim as well, and the seat lowers both
+(`World::seat_battle_displayed_precommit`). The flag reaches the pixel without
+the tint SM: on an outdoor stage the tint pass inverts a far body's grey only
+while its `+0x21C` reads `0` (`lbu v0,0x21c(s1)` at `0x8004ABB8`).
+`battle_map02_hell_s_trigger_strike`'s RAM dates the raise to its own pass: the
+weight reads `0`, and the bystanders Vahn and Noa hold `+0x21C = 1` over lanes
+still on the neutral `0x20080200`, which arm 1 would have begun to ease. With
+the flag left up, they drew the dark depth-cue grey and the still read image
+`.997`; with both lowered it reads `1.000`, `.9982` of its pixels identical.
+
 ## The cast's own start
 
 A mid-cast RAM does not hold the camera its cast set

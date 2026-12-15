@@ -664,7 +664,8 @@ impl PlayWindowApp {
         }
         // ... and the latch the tint pass reads, down where the displayed
         // frame predates its raise (`LEGAIA_DIAG_DISPLAYED_LATCH_DOWN`,
-        // `RetailBattle::displayed_latch_down`).
+        // `RetailBattle::displayed_latch_down`), with the bystander dim the
+        // same commit raised.
         if self
             .screenshot
             .as_ref()
@@ -672,7 +673,7 @@ impl PlayWindowApp {
             && self.session.host.world.mode == SceneMode::Battle
             && self.capture_phase_met()
         {
-            self.session.host.world.battle_ctx.gauge_rearm_latch = 0;
+            self.session.host.world.seat_battle_displayed_precommit();
         }
         if let Some(b) = self
             .screenshot

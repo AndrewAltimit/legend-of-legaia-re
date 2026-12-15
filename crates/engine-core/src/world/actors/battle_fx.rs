@@ -1002,6 +1002,25 @@ impl World {
         self.battle.backdrop_cue = weight;
     }
 
+    /// Capture alignment (never in play): stand the battle on a displayed
+    /// frame drawn before the solo commit that raised `ctx[+0x243]`. That
+    /// commit's `FUN_8004E13C` writes the latch and the bystander dim in one
+    /// call (`sb v0,0x21c(v1)` at `0x8004E1B8`, `sb s0,0x243(v0)` at
+    /// `0x8004E2C0`), so the frame on screen had neither: the latch reads
+    /// down and every dimmed bystander reads `+0x21C == 0`. The flag is not
+    /// only the tint SM's arm: the tint pass inverts an outdoor stage's far
+    /// grey only on a body whose `+0x21C` is `0` (`lbu v0,0x21c(s1)` at
+    /// `0x8004ABB8`).
+    pub fn seat_battle_displayed_precommit(&mut self) {
+        use legaia_engine_battle_vm::battle_formulas::STATE_DIM;
+        self.battle_ctx.gauge_rearm_latch = 0;
+        for a in &mut self.actors {
+            if a.active && a.battle.render_flag == STATE_DIM {
+                a.battle.render_flag = 0;
+            }
+        }
+    }
+
     /// The battle ambient base the ground grid is coloured from this frame,
     /// 8 bits a channel: near colour `battle_ground_grid::battle_ambient_colour`
     /// of it, far colour `battle_ground_grid::grid_far_colour` of it. Settles
