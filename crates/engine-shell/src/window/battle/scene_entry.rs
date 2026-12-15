@@ -507,6 +507,7 @@ impl PlayWindowApp {
         let keep = self.battle_mesh_base.min(self.meshes.len());
         self.meshes.truncate(keep);
         self.battle_rest_vmesh.clear();
+        self.masked_tmds.borrow_mut().clear();
         self.scene_tmd_data
             .truncate(keep.min(self.scene_tmd_data.len()));
         let keep_color = self.battle_color_mesh_base.min(self.color_meshes.len());

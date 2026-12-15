@@ -220,6 +220,7 @@ impl PlayWindowApp {
             npc_exact: std::collections::HashMap::new(),
             npc_exact_place: std::collections::HashMap::new(),
             exact_scratch: Default::default(),
+            masked_tmds: Default::default(),
             npc_pose_cache: std::collections::HashMap::new(),
             npc_pose_verify: std::collections::HashMap::new(),
             npc_anim_bundles: (None, None),

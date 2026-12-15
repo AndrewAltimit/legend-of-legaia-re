@@ -240,6 +240,7 @@ impl PlayWindowApp {
             };
         }
         self.scene_tmd_data = tmd_data;
+        self.masked_tmds.borrow_mut().clear();
         self.field_terrain_draws = field_terrain_draws;
         self.field_lit.sources = lit_sources;
         self.field_lit.light = None;

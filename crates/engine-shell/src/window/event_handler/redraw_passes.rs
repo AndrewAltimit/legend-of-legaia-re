@@ -511,6 +511,7 @@ impl PlayWindowApp {
                 .battle_draw_pose_frame(ai)
                 .or(actor.pose_frame.as_ref());
             let morphed = world.battle_morphed_tmd(ai, tmd);
+            let unmorphed = morphed.is_none();
             let tmd = morphed.as_ref().unwrap_or(tmd);
             let masked = legaia_engine_world_views::battle_draws::battle_drawn_objects(
                 world,
@@ -518,8 +519,8 @@ impl PlayWindowApp {
                 tmd.objects.len(),
             )
             .filter(|d| !d.iter().all(|&drawn| drawn))
-            .map(|d| legaia_engine_battle::battle_attach_swap::mask_tmd(tmd, &d));
-            let tmd = masked.as_ref().unwrap_or(tmd);
+            .map(|d| self.masked_body_tmd(unmorphed, tmd_idx, tmd, raw, &d));
+            let tmd = masked.as_deref().unwrap_or(tmd);
             let mesh = match pose {
                 Some(pose) => {
                     let rotate = actor.battle_animation.is_some()
@@ -593,6 +594,27 @@ impl PlayWindowApp {
             }
         }
         (out, exact_out)
+    }
+
+    /// Battle body TMD `tmd` with the objects outside `drawn` emptied
+    /// (`battle_attach_swap::mask_tmd`): scene TMD `tmd_idx`'s memoised copy
+    /// (`MaskedTmdMemo`) when `tmd` is that TMD as it stands, a fresh one
+    /// when this frame's clip morph blended it.
+    fn masked_body_tmd(
+        &self,
+        unmorphed: bool,
+        tmd_idx: usize,
+        tmd: &legaia_tmd::Tmd,
+        raw: &[u8],
+        drawn: &[bool],
+    ) -> std::rc::Rc<legaia_tmd::Tmd> {
+        if unmorphed {
+            self.masked_tmds.borrow_mut().get(tmd_idx, tmd, raw, drawn)
+        } else {
+            std::rc::Rc::new(legaia_engine_battle::battle_attach_swap::mask_tmd(
+                tmd, drawn,
+            ))
+        }
     }
 
     pub(super) fn build_posed_actor_overrides(
@@ -770,6 +792,7 @@ impl PlayWindowApp {
             // the draw and restored after it): the posed mesh is built from
             // a blended clone, the rest TMD stays untouched.
             let morphed = self.session.host.world.battle_morphed_tmd(ai, tmd);
+            let unmorphed = morphed.is_none();
             let tmd = morphed.as_ref().unwrap_or(tmd);
             // A party seat draws the objects its per-channel model table
             // names for the playing stream's channels (`FUN_80048A08` after
@@ -782,8 +805,8 @@ impl PlayWindowApp {
             )
             // Every object drawn is the TMD as it stands: no copy to mask.
             .filter(|d| !d.iter().all(|&drawn| drawn))
-            .map(|d| legaia_engine_battle::battle_attach_swap::mask_tmd(tmd, &d));
-            let tmd = masked.as_ref().unwrap_or(tmd);
+            .map(|d| self.masked_body_tmd(unmorphed, tmd_idx, tmd, raw, &d));
+            let tmd = masked.as_deref().unwrap_or(tmd);
             // Under PSX mode the field player's vertices stand where the
             // GTE puts them (`ExactActorPlace`), in world space.
             let player_place = exact.as_ref().filter(|_| is_field_player).map(|place| {

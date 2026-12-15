@@ -1379,6 +1379,68 @@ pub(crate) struct ExactScratch {
     pub(super) posed_bins: legaia_tmd::mesh::NormalBins,
 }
 
+/// A battle body's scene TMD with the objects its seat does not draw this
+/// frame emptied (`battle_attach_swap::mask_tmd`), memoised by
+/// `(scene TMD index, drawn-object bits)`. Each entry names the TMD it was
+/// cut from (its object list's and its bytes' address and length) and is
+/// rebuilt when the index names another; a body draws one of a few masks, so
+/// a frame clones no TMD once each has been seen. Cleared on leaving a fight.
+#[derive(Default)]
+pub(crate) struct MaskedTmdMemo {
+    entries: std::collections::HashMap<(usize, u64), MaskedTmd>,
+}
+
+struct MaskedTmd {
+    source: [usize; 4],
+    tmd: std::rc::Rc<legaia_tmd::Tmd>,
+}
+
+impl MaskedTmdMemo {
+    /// `mask_tmd(tmd, drawn)`, the copy shared while scene TMD `tmd_idx` is
+    /// the same `(tmd, raw)`. A mask over more than 64 objects is cut fresh.
+    pub(crate) fn get(
+        &mut self,
+        tmd_idx: usize,
+        tmd: &legaia_tmd::Tmd,
+        raw: &[u8],
+        drawn: &[bool],
+    ) -> std::rc::Rc<legaia_tmd::Tmd> {
+        let cut = || {
+            std::rc::Rc::new(legaia_engine_battle::battle_attach_swap::mask_tmd(
+                tmd, drawn,
+            ))
+        };
+        // `mask_tmd` keeps the objects past the end of `drawn`, so only the
+        // objects `drawn` covers carry a bit; the length is in the key too.
+        let n = drawn.len().min(tmd.objects.len());
+        if n > 56 {
+            return cut();
+        }
+        let bits = drawn[..n]
+            .iter()
+            .enumerate()
+            .fold((n as u64) << 56, |b, (i, &d)| b | (u64::from(d) << i));
+        let source = [
+            tmd.objects.as_ptr() as usize,
+            tmd.objects.len(),
+            raw.as_ptr() as usize,
+            raw.len(),
+        ];
+        let e = self
+            .entries
+            .entry((tmd_idx, bits))
+            .or_insert_with(|| MaskedTmd { source, tmd: cut() });
+        if e.source != source {
+            *e = MaskedTmd { source, tmd: cut() };
+        }
+        std::rc::Rc::clone(&e.tmd)
+    }
+
+    pub(crate) fn clear(&mut self) {
+        self.entries.clear();
+    }
+}
+
 /// One GTE-placed NPC's recorded mesh halves (`npc_exact_place`), with the
 /// address and length of the `npc_anim_srcs` bytes they were walked from.
 pub(crate) struct NpcExactPlacement {
