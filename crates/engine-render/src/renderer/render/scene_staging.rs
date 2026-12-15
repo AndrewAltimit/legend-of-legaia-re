@@ -405,6 +405,13 @@ impl Renderer {
         ];
         let curve_bias = self.overworld_curve_bias.get();
         let gte_camera = self.active_gte_camera();
+        // `LEGAIA_DIAG_GTE_DRAWS=<path>`: each draw's clip matrix in and the
+        // whole-register matrix out, rewritten every frame (the host pair's
+        // per-draw diff against the page).
+        let gte_log_path = std::env::var_os("LEGAIA_DIAG_GTE_DRAWS");
+        let gte_log = gte_log_path
+            .as_ref()
+            .map(|_| std::cell::RefCell::new(String::new()));
         let (occl_env_textured, occl_env_color) = self.occl_env_counts.get();
         let occl_fade = self.occl_fade_draws.borrow();
         let occl_word = |i: usize, env: usize, color: bool| -> f32 {
@@ -550,9 +557,32 @@ impl Renderer {
                 }
                 _ => (depth_cue, cue_ramp),
             };
-            let mvp = gte_camera
-                .and_then(|c| c.whole_register_matrix(&mvp, placement))
-                .unwrap_or(mvp);
+            let whole = gte_camera.and_then(|c| c.whole_register_matrix(&mvp, placement));
+            if let Some(log) = gte_log.as_ref() {
+                use std::fmt::Write as _;
+                let mut l = log.borrow_mut();
+                let _ = write!(
+                    l,
+                    "{slot} {} in",
+                    u8::from(placement == legaia_render_kernels::gte::GtePlacement::Cell)
+                );
+                for v in mvp.to_cols_array() {
+                    let _ = write!(l, " {v:e}");
+                }
+                match whole {
+                    Some(w) => {
+                        let _ = write!(l, " out");
+                        for v in w.to_cols_array() {
+                            let _ = write!(l, " {v:e}");
+                        }
+                    }
+                    None => {
+                        let _ = write!(l, " none");
+                    }
+                }
+                let _ = writeln!(l, " cue {depth_cue:?} ramp {cue_ramp:?} flags {flags:?}");
+            }
+            let mvp = whole.unwrap_or(mvp);
             let u = MeshUniforms {
                 // Reversed-Z applied centrally (see `reverse_z`).
                 // The model rows above were recovered from the unbiased
@@ -616,6 +646,9 @@ impl Renderer {
                 Some(order_color.get(i).copied().unwrap_or(0)),
                 links.as_ref().map(|l| l.color[i]),
             );
+        }
+        if let (Some(path), Some(log)) = (gte_log_path, gte_log) {
+            let _ = std::fs::write(path, log.into_inner());
         }
         let buf_borrow = self.scene_uniforms_buf.borrow();
         let buf: &wgpu::Buffer = &buf_borrow;

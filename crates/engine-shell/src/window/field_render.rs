@@ -31,6 +31,7 @@ pub(super) type WorldMapDrawList = (
     Vec<Option<usize>>,
     Vec<bool>,
     Vec<legaia_engine_scene::field_view_window::CellKey>,
+    Vec<[f32; 3]>,
 );
 
 /// One baked placed-object draw list: the `(mesh, model)` draws, the floor

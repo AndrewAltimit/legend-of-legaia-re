@@ -225,6 +225,9 @@ impl<'m> DrawCtx<'_, 'm> {
                 )
             }
         };
+        // A frame drawn by entry takes no coplanar depth lift
+        // (`FieldDrawLifts::depth_draw`).
+        let linked = self.r.link_entries_active();
         for (i, (mesh_idx, model)) in app.world_map_terrain_draws.iter().enumerate() {
             let near = i < deco_start && landmark_near(model);
             let (model, swap) = if i < deco_start {
@@ -250,7 +253,20 @@ impl<'m> DrawCtx<'_, 'm> {
                 .flatten()
                 .and_then(|v| store.field_lit.meshes.get(v));
             if let Some(mesh) = lit.or_else(|| store.meshes.get(mesh_idx)) {
-                let mvp = cam * model;
+                // The coplanar lift out of the model: a lifted decoration
+                // stood a fraction of a unit off its record, which no whole
+                // register holds, so PSX mode drew it off the f32 matrix
+                // while the page drew its registers (map01's tree crowns).
+                let mvp = {
+                    let (m, c) = crate::window::field_render::FieldDrawLifts::depth_draw(
+                        &app.world_map_terrain_lifts,
+                        i,
+                        model,
+                        cam,
+                        linked,
+                    );
+                    c * m
+                };
                 let far = app.world_map_terrain_far.get(i).copied().unwrap_or(false);
                 let raised = app
                     .world_map_terrain_cells
@@ -317,7 +333,16 @@ impl<'m> DrawCtx<'_, 'm> {
                 None => *mesh_idx,
             };
             if let Some(mesh) = store.color_meshes.get(mesh_idx) {
-                let mvp = cam * model;
+                let mvp = {
+                    let (m, c) = crate::window::field_render::FieldDrawLifts::depth_draw(
+                        &app.world_map_terrain_color_lifts,
+                        i,
+                        model,
+                        cam,
+                        linked,
+                    );
+                    c * m
+                };
                 let far = app
                     .world_map_terrain_color_far
                     .get(i)

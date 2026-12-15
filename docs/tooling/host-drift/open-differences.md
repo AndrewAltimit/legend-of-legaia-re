@@ -9,7 +9,6 @@ so they are not on [`open-rev-eng-threads.md`](../../reference/open-rev-eng-thre
 
 | Difference | State |
 |---|---|
-| PSX texel rows | Under PSX rasterisation on the native target a few primitives sample another texel: `map01`'s tree crowns on every frame they are on screen, and at most `11` pixels a frame of `dolk2_audience` past a threshold of `32` (its body halves link in one walk on both hosts; [what is ruled out](#the-map01-tree-crowns)). |
 | battle body blend | Both hosts key a body's posed mesh by actor slot and apply one `apply_body_blend`. The page orders every pair of overlapping prims whose blends do not commute as the window's one list does, two average prims included. The one pair it leaves in placement order is two placements of one mesh, average against average ([the merge](host-pair-findings.md#the-cross-mesh-blend-merge)). |
 | the clean frame's near plane | The two hosts test a vertex within ten buckets of the eye at the near plane ([renderer-port](../../subsystems/renderer-port/link-order.md#the-field-sorts-by-each-primitives-link)), but the planes still differ (view depth `PSX_NEAR` against about half of it), a band no measured frame reaches. |
 | op `0x35` sub-op `8` | Open on purpose: `FUN_80019898` replays the record at `0x8007057C` through `FUN_80026478`, which in every captured state is silent, so the default no-op is faithful ([`audio/bgm-control.md`](../../subsystems/audio/bgm-control.md#sub-op-8-replays-an-empty-record)). |
@@ -80,21 +79,21 @@ Each is one kernel both hosts call; the rows the host pair run reads on them are
 | a sweep's persist question | `arm_frame_persist` asks `Renderer::set_frame_persist` ahead of every draw (harness only) |
 | a sweep's capture-band seat | a sweep seats nothing; films and single shots keep `CastFxState::capture_seek_recorded` (harness only) |
 | a table-rendered body under PSX placement | the fan companion draws under the identity model whenever its body's corners are placed (Gimard after Burning Attack; `cast_gimard` in the host pair) |
+| world-map coplanar lifts | out of the model on both hosts (`FieldDrawLifts::depth_draw` over `world_map_terrain_lifts`, the page's `_liftedModel`), so a lifted decoration takes whole registers in PSX mode ([the crowns](#the-map01-tree-crowns)) |
 | fishing pond rings over the water | in PSX mode both hosts upload the pond with its ground cells' refs (`FishingSurface::ground_refs`; the page's `play_mg_fishing_scene_ground_refs` into `uploadMesh`), so a cell stands at its bucket and a ring on the water draws over it, as a retail film of a lure landing shows ([below](#the-fishing-pond-rings)) |
 | a battle under a field cutscene | `resolve_cutscene_camera` answers `None` and `camera_view::cutscene_owns_camera` answers no in battle mode, so no field cull reaches the fight |
 
 ## The map01 tree crowns
 
-On the walk's tick `31` the crowns part by `211` pixels (`0.27%` of the frame at a zero threshold;
-`78` past a threshold of `32` on SwiftShader), two crowns at the frame's left edge, on every frame they
-are on screen and in every fight entered there. It is the same on SwiftShader and a real GPU (the
-page on each parts from the other by one pixel), so not float noise in the rasteriser, not the
-picture moved a pixel either way, and not the instanced runs (drawn one by one the frame reads the
-same). Under the page's `f32` camera (`window.__psxGteCamera = false`) it reads `0.92%`, so the
-whole-register path is the nearer one. It is not the link order: with `LEGAIA_DIAG_NO_LINK_ENTRIES`
-on the window and the page's `setLinkEntries` held off, the crowns still part. Nor the bend's `SZ`
-floor, which both hosts read a 64th past the value. The fragment law agrees by evaluation, so the
-difference sits in what reaches it: a corner or a per-draw word of the decoration draws.
+A world-map draw carried its coplanar lift (`legaia_engine_scene::coplanar_draws`) in its
+translation on the window, a fraction of a unit off its record (`-0.75` in `y` on the crowns of
+`map01`'s walk), which no whole register holds: PSX mode's whole-register path refused the draw
+and placed it off the `f32` matrix, while the page, which takes each placement's lift out of its
+model (`_liftedModel`), drew the registers. A per-draw dump of both hosts' clip matrices
+(`LEGAIA_DIAG_GTE_DRAWS` on the window, the page's `play_gte_draw_matrix` answers) named the draws.
+The window now takes the lift out as the field's draws do (`FieldDrawLifts::depth_draw`): none on a
+frame drawn by entry, a depth pull on a clean frame. The walk's tick `31` reads `1` pixel past a
+threshold of `32` (it read `78`).
 
 ## The fishing pond rings
 

@@ -105,6 +105,8 @@ impl PlayWindowApp {
             world_map_terrain_draws: Vec::new(),
             world_map_terrain_far: Vec::new(),
             world_map_terrain_color_far: Vec::new(),
+            world_map_terrain_lifts: Vec::new(),
+            world_map_terrain_color_lifts: Vec::new(),
             world_map_terrain_cells: Vec::new(),
             world_map_terrain_color_cells: Vec::new(),
             world_map_terrain_color_draws: Vec::new(),

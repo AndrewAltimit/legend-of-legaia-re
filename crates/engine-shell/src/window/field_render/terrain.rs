@@ -71,6 +71,7 @@ impl PlayWindowApp {
                 Vec::new(),
                 Vec::new(),
                 Vec::new(),
+                Vec::new(),
             );
         };
         // Free-roam walk view: read the *walk* `.MAP` (`Scene::walk_field_map_
@@ -125,8 +126,20 @@ impl PlayWindowApp {
         // The landmarks keep their bind record (a kingdom MAN's object
         // records tint them - map02's walls around Jeremi draw half-dark), the
         // decorations have none.
-        let (mut draws, mut records, mut keys, mut far, mut radius) = if landmarks.is_empty() {
-            (Vec::new(), Vec::new(), Vec::new(), Vec::new(), Vec::new())
+        // The coplanar lift each draw's translation carries (`l.6` / `d.6`):
+        // the frame takes it back out (`FieldDrawLifts::depth_draw`), as the
+        // field's draws and the page's placements do.
+        let (mut draws, mut records, mut keys, mut far, mut radius, mut lifts) = if landmarks
+            .is_empty()
+        {
+            (
+                Vec::new(),
+                Vec::new(),
+                Vec::new(),
+                Vec::new(),
+                Vec::new(),
+                Vec::new(),
+            )
         } else {
             let l = self.resolve_placement_draws(
                 res,
@@ -144,7 +157,7 @@ impl PlayWindowApp {
                     .map(|(&r, c)| legaia_engine_scene::field_env::placed_object_key_of(r, c.cell))
                     .collect();
             let far = l.3.iter().map(|c| c.far_corner_order).collect();
-            (l.0, l.4, keys, far, l.3)
+            (l.0, l.4, keys, far, l.3, l.6)
         };
         let deco_start = draws.len();
         if !deco.is_empty() {
@@ -153,12 +166,14 @@ impl PlayWindowApp {
             draws.extend(d.0);
             far.extend(d.3.iter().map(|c| c.far_corner_order));
             radius.extend(d.3);
+            lifts.extend(d.6);
         }
         records.resize(draws.len(), None);
         keys.resize(draws.len(), None);
         far.resize(draws.len(), false);
         radius.resize(draws.len(), Default::default());
-        (draws, deco_start, records, keys, far, radius)
+        lifts.resize(draws.len(), [0.0; 3]);
+        (draws, deco_start, records, keys, far, radius, lifts)
     }
 
     /// Resolve the world-map water/CLUT-cell animation for the active scene.
