@@ -280,6 +280,9 @@ pub struct ZoneFollow {
     /// only a bare [`Camera::tick`] (a test, a preview) draws on this copy
     /// alone. A rest shake (`amplitude == 0`) draws nothing.
     pub(super) shake_seed: u32,
+    /// The mover's pair the world drew at its seat
+    /// (`CameraWorld::take_mover_shake_draws`); `None` draws live.
+    pub(super) mover_shake_draws: Option<[u32; 2]>,
     /// The player tick's shake pair, drawn where its step sits in the frame
     /// (ahead of the record slices) and lent in for the tick by
     /// [`Camera::tick_on_stream`] ([`CameraWorld::take_player_shake_draws`]);
@@ -378,6 +381,7 @@ impl Default for ZoneFollow {
             },
             shake_offset: [0, 0],
             shake_seed: 1,
+            mover_shake_draws: None,
             player_shake_draws: None,
             script_eye_written: [false; 2],
             focus_held: None,

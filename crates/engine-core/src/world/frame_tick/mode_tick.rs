@@ -219,6 +219,40 @@ impl World {
         self.locomotion.player_shake_draws = Some([r0, r1]);
     }
 
+    /// The camera mover's shake draws, at its seat in the actor walk. The
+    /// mover `FUN_801DC0BC` is a node of record list `0`, linked behind the
+    /// records, and with the amplitude `_DAT_8007B630` up its tail draws two
+    /// `rand()` values (`0x801DD298` / `0x801DD2B4`): after the player's
+    /// pair, the ambient emitter's draws and the record slices, ahead of
+    /// the ambient parts' random-operand ops (`0x801D371C`). `deroa`
+    /// `P2[9]`'s retail film (an exec trace on `rand`) draws a part's op
+    /// behind the mover on every second frame of its shake, where the port,
+    /// drawing the mover's pair after the world tick, took the part's value
+    /// and showed another eye `X` / `Y`. Drawn only for a mover the camera
+    /// left standing or one this frame's record slices linked ahead of the
+    /// seat (a fresh mover a record arms steps on the arming frame), on a
+    /// frame-opening vsync, and lent to the camera
+    /// ([`crate::world::FieldLocomotion::mover_shake_draws`]).
+    ///
+    /// REF: FUN_801DC0BC, FUN_8002519C
+    pub(crate) fn draw_mover_shake_pair(&mut self) {
+        self.locomotion.mover_shake_draws = None;
+        let opens = !self.clock.game_tick_live || self.clock.game_tick_fired;
+        if !opens
+            || !(self.locomotion.camera_mover_live
+                || self.field_vm.mover_linked_tick == self.frame
+                    && self.field_vm.glide_apply > 0
+                    && !self.camera.glide_arm_after_walk)
+            || self.camera.shake_amplitude == 0
+            || !legaia_engine_field::camera::zone_camera_scene(self)
+        {
+            return;
+        }
+        let r0 = self.next_rand();
+        let r1 = self.next_rand();
+        self.locomotion.mover_shake_draws = Some([r0, r1]);
+    }
+
     fn tick_modes(&mut self) -> Option<StepOutcome> {
         self.frame += 1;
         // Does retail run the master frame driver on a frame in this mode?
@@ -1165,6 +1199,8 @@ impl World {
                 // driver runs under it (`Self::battle_intro_owns_frame`, read
                 // ahead of the carriers above).
                 if actor_tick_fired && !intro_owns_walk {
+                    // The camera mover closes record list `0`.
+                    self.draw_mover_shake_pair();
                     // The part list walks ahead of the placements'.
                     self.run_banked_ambient_part_ticks();
                     // A crossing that spawns a walk-on record this frame

@@ -265,6 +265,24 @@ impl CameraMover {
         globals[4] = eye[1];
     }
 
+    /// [`Self::store_frame`] on a pair of `rand()` values drawn earlier in
+    /// the frame, at the mover's own seat in the actor walk.
+    /// PORT: FUN_801DC0BC
+    pub fn store_frame_drawn(
+        &self,
+        globals: &mut [i32; AXIS_COUNT],
+        shake_offset: &mut [i32; 2],
+        amplitude: u32,
+        draws: [u32; 2],
+    ) {
+        self.write_globals(globals);
+        *shake_offset = [0, 0];
+        let mut eye = [globals[3], globals[4]];
+        crate::battle_camera::apply_shake_drawn(&mut eye, shake_offset, amplitude, draws);
+        globals[3] = eye[0];
+        globals[4] = eye[1];
+    }
+
     /// The current pose of all ten pairs, focus Y's included, which the tick
     /// never stores ([`Self::write_globals`]).
     pub fn values(&self) -> [i32; AXIS_COUNT] {

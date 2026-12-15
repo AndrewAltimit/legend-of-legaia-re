@@ -318,6 +318,14 @@ impl CameraWorld for World {
         self.locomotion.player_shake_draws.take()
     }
 
+    fn take_mover_shake_draws(&mut self) -> Option<[u32; 2]> {
+        self.locomotion.mover_shake_draws.take()
+    }
+
+    fn set_camera_mover_live(&mut self, live: bool) {
+        self.locomotion.camera_mover_live = live;
+    }
+
     fn peek_player_shake_draws(&self) -> Option<[u32; 2]> {
         self.locomotion.player_shake_draws
     }

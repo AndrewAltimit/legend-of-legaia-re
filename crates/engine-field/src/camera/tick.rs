@@ -10,10 +10,13 @@ impl Camera {
     pub fn tick_on_stream<W: CameraWorld + ?Sized>(&mut self, world: &mut W) {
         self.release_unheld_shot(world);
         self.zone.player_shake_draws = world.take_player_shake_draws();
+        self.zone.mover_shake_draws = world.take_mover_shake_draws();
         self.zone.shake_seed = world.rng_state();
         self.tick(world);
         world.set_rng_state(self.zone.shake_seed);
         self.zone.player_shake_draws = None;
+        self.zone.mover_shake_draws = None;
+        world.set_camera_mover_live(self.mover.is_some());
     }
 
     /// Hand a staged shot nobody holds back to the follow ease.
@@ -173,12 +176,20 @@ impl Camera {
             let arrived = mv.tick(dt);
             // A mover the walk did not reach this vsync stores nothing.
             if dt > 0 {
-                mv.store_frame(
-                    &mut self.globals.0,
-                    &mut self.zone.shake_offset,
-                    u32::from(world.camera_shake_amplitude()),
-                    &mut self.zone.shake_seed,
-                );
+                match self.zone.mover_shake_draws.take() {
+                    Some(draws) => mv.store_frame_drawn(
+                        &mut self.globals.0,
+                        &mut self.zone.shake_offset,
+                        u32::from(world.camera_shake_amplitude()),
+                        draws,
+                    ),
+                    None => mv.store_frame(
+                        &mut self.globals.0,
+                        &mut self.zone.shake_offset,
+                        u32::from(world.camera_shake_amplitude()),
+                        &mut self.zone.shake_seed,
+                    ),
+                }
             }
             if arrived {
                 self.mover = None;

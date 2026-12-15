@@ -198,6 +198,19 @@ pub trait CameraWorld {
     fn peek_player_shake_draws(&self) -> Option<[u32; 2]> {
         None
     }
+    /// The camera mover's shake draws, taken at the mover's seat in the
+    /// frame's actor walk: the mover `FUN_801DC0BC` is a node of record list
+    /// `0`, so its pair (`0x801DD298` / `0x801DD2B4`) comes after the record
+    /// slices and ahead of the ambient parts' `rand()` ops. A world that
+    /// runs the camera after them draws the pair there and lends it here.
+    /// The default draws live.
+    fn take_mover_shake_draws(&mut self) -> Option<[u32; 2]> {
+        None
+    }
+    /// Tell the world whether a camera mover stands after this tick, so it
+    /// knows to draw the mover's pair at its seat next frame
+    /// ([`Self::take_mover_shake_draws`]). The default ignores it.
+    fn set_camera_mover_live(&mut self, _live: bool) {}
     /// Whether a ledge hop is in flight.
     fn ledge_hop_active(&self) -> bool;
     /// Whether the player's scripted arc is live.
