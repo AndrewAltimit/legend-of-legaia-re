@@ -12,7 +12,23 @@ use super::*;
 /// one. The fixed-width placeholder is the last resort: it advances every
 /// glyph 9px where retail advances `widths[c] + 1` (4..10), which stretched
 /// every string by roughly a third.
+///
+/// A PAL disc takes its own font first: its pages are redrawn for the
+/// accented alphabet and it carries a second face
+/// ([`legaia_font::Font::with_dialog_face`]), neither of which an
+/// `extracted/font/` from another disc has. A USA tree beside the working
+/// directory otherwise drew the whole battle HUD and every menu in the
+/// NTSC-U glyphs at NTSC-U advances on a PAL disc.
 pub(super) fn load_dialog_font(session: &NativeSession, extracted_root: &Path) -> Font {
+    if session
+        .host
+        .index
+        .disc_version()
+        .is_some_and(|v| v.is_pal())
+        && let Some(font) = session.dialog_font.clone()
+    {
+        return font;
+    }
     Font::load_from_extracted(extracted_root)
         .map_err(|e| log::debug!("extracted/font not loaded ({e:#}); trying the disc"))
         .ok()
