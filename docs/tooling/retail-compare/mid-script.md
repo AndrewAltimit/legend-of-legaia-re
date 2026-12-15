@@ -98,6 +98,15 @@ non-text op just past the box, met the same way and past a walking
 placement's leg too: `juui1_vortex_gala_box` is parked on `+0x23F`, a `33`
 test on flat `8`'s face leg, one collapse call after the press, and gated on
 the leg the engine's box had gone `22` ticks before the frame. The state channels keep the RAM gate and its legs.
+The drive pages such a box the way the frame on screen shows it paged: the
+displayed frame is the display lag before the press, with the page whole and
+its mark up, so the recorded player let it type out and stand. The drive
+presses through typing elsewhere (a press completes a page at once), and the
+frame the lag back from its press still typed the box's first row. Under a
+gate past the press it lets the page type and holds the press
+`COLLAPSE_PAGE_HOLD_TICKS` past the page's first waiting call
+(`ScriptGate::advance_pad`): `juui1_vortex_gala_box` shows both rows and the
+mark (`634` pixels off, the mark's blink phase among them).
 
 **A glide within the frame step.** Retail's mover credits the whole frame
 step at once (`t += DAT_1F800393`, `FUN_801DC0BC`), so its frames left fall

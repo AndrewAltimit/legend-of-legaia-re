@@ -732,7 +732,15 @@ impl PlayWindowApp {
                     {
                         own.resumed_early.set(true);
                     }
-                    g.advance_pad(&self.session.host.world, self.tick_no)
+                    let pad = g.advance_pad(&self.session.host.world, self.tick_no);
+                    if let Some(own) = self
+                        .screenshot
+                        .as_ref()
+                        .and_then(|sc| sc.script_gate.as_ref())
+                    {
+                        own.page_up_since.set(g.page_up_since.get());
+                    }
+                    pad
                 }
                 None => 0,
             };

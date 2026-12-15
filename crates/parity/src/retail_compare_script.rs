@@ -595,6 +595,7 @@ pub fn script_gate_from_retail(scripts: &RetailScripts) -> Option<ScriptGate> {
         retire_watch: std::cell::Cell::new((false, false)),
         system_pc: scripts.system_pc,
         resumed_early: std::cell::Cell::new(false),
+        page_up_since: std::cell::Cell::new(None),
         typing: scripts.typing.filter(|_| s.op & 0x7F < 0x20),
         // A text op takes the mid-page arms ([`displayed_script_gate_from_retail`]
         // adds the `0x48` collapse to a gate past the box).
