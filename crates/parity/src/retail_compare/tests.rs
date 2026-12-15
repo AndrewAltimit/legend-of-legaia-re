@@ -1361,3 +1361,45 @@ fn smoke_frames_on_other_displays_are_resampled() {
         SmokeFrame::measure_sized(&grey(0, 3), (aw, ah), &grey(0, fw * fh), (fw, fh)).is_none()
     );
 }
+
+/// The fog seat takes a record back by its proximity ageing too: a record
+/// inside the player's box aged twice its rate a pass (five times with a
+/// D-pad bit held), one outside it once.
+#[test]
+fn the_fog_roll_back_undoes_the_players_box() {
+    let mut ram = vec![0u8; 0x20_0000];
+    let put32 = |ram: &mut Vec<u8>, va: u32, v: u32| {
+        let o = (va & 0x1F_FFFF) as usize;
+        ram[o..o + 4].copy_from_slice(&v.to_le_bytes());
+    };
+    let put16 = |ram: &mut Vec<u8>, va: u32, v: u16| {
+        let o = (va & 0x1F_FFFF) as usize;
+        ram[o..o + 2].copy_from_slice(&v.to_le_bytes());
+    };
+    let pool = 0x8010_0000u32;
+    put32(&mut ram, FOG_POOL_PTR, pool);
+    put16(&mut ram, pool, 0xFFFF);
+    let player = 0x8011_0000u32;
+    put32(&mut ram, 0x8007_C364, player);
+    put16(&mut ram, player + 0x14, 1000);
+    put16(&mut ram, player + 0x18, 2000);
+    // Record 0 on the player, record 1 far off; both age 1000 at rate 4.
+    for (slot, x) in [(0u32, 1000i32), (1, 9000)] {
+        let r = pool + 0xA4 + slot * 0x18;
+        put16(&mut ram, r, 1000);
+        put16(&mut ram, r + 2, 4);
+        ram[((r + 4) & 0x1F_FFFF) as usize] = slot as u8;
+        ram[((r + 5) & 0x1F_FFFF) as usize] = 1;
+        put32(&mut ram, r + 8, (x << 4) as u32);
+        put32(&mut ram, r + 0xC, (2000 << 4) as u32);
+    }
+    let ages = |ram: &[u8]| -> Vec<u16> {
+        retail_fog_stepped_back_for_test(ram, 2)
+            .iter()
+            .map(|p| p.age)
+            .collect()
+    };
+    assert_eq!(ages(&ram), [1000 - 16, 1000 - 8]);
+    put32(&mut ram, 0x8007_B850, 0x1000);
+    assert_eq!(ages(&ram), [1000 - 40, 1000 - 8]);
+}

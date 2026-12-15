@@ -196,6 +196,19 @@ player walked, which the child seats beside them (`LEGAIA_SEAT_FOG_OFFSET`).
 `concnow_field_door_hop`'s word reads `163` to the engine's `233`: every sheet
 stood about `70` units high, and seated the frame reads `.996` from `.887`.
 
+The rewind takes a record's age back by more than its rate where the walk aged
+it more: inside the player's box (`+-0x180` in `x`, `+-0x80` in `y` and `z`
+round the player actor `0x8007C364`'s `+0x14..+0x18`) a pass ages it twice its
+rate, and five times with a D-pad bit of the held word `0x8007B850` up
+(`0x8003F64C..0x8003F710`). The test reads the record's position before that
+pass's drift, so the rewind takes the drift off first; the player and the pad
+are the state's, taken to stand through the passes. Rewound by its rate alone,
+each sheet round the player stood a pass or two older than retail's, and older
+is brighter and wider while a sheet fades in: `ending_vignette_rimelm_walkaway`
+drew the mist band round Vahn one 5-bit step high on every channel. With the
+box rewound it reads `.9936`, `stone_field_route_walk` `.9998` and
+`teien_field_run` `.9999`.
+
 ## Sprite-arm sheets
 
 The ambient tree's draw-kind-4 sprite-arm sheets are the same case: an
