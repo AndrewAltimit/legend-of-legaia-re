@@ -470,7 +470,11 @@ pub struct ScreenshotConfig {
     /// (`World::seat_battle_tint_blend`). The replay's walk to the gate
     /// drained the still's seat. Set by the cast-sequence oracle; empty in
     /// play.
-    pub film_tint: Vec<(u8, u32, u32)>,
+    /// A fourth field `:1` names a seat in the bystander dim arm
+    /// (`+0x21C == 1`), stood through `World::seat_battle_dim`: the gate's
+    /// pass in the replay eased it on its own step, where the state's RAM
+    /// had eased it on retail's.
+    pub film_tint: Vec<(u8, u32, u32, u8)>,
     /// `LEGAIA_DIAG_FILM_TARGET_RING=<s>,<s>,<s>,<s>` (HARNESS): the monster
     /// picker's recent-target ring `0x8007BDBC[0..4]` a `--physical` film's
     /// state held (`255` = empty), stood on the battle when the capture's
@@ -1710,6 +1714,7 @@ impl ScreenshotConfig {
                                 w.next()?.parse().ok()?,
                                 w.next()?.parse().ok()?,
                                 w.next()?.parse().ok()?,
+                                w.next().and_then(|s| s.parse().ok()).unwrap_or(0),
                             ))
                         })
                         .collect()

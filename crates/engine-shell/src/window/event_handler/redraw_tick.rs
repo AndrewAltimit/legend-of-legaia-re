@@ -959,6 +959,16 @@ impl PlayWindowApp {
                 {
                     world.seat_battle_backdrop_cue(w);
                 }
+                // ... and the ground grid's ambient base, the RAM's own
+                // (`LEGAIA_FILM_AMBIENT_BASE`): the still's seat is the
+                // displayed frame's and holds while the gate does. A seat of
+                // the harness.
+                if let Some(b) = std::env::var("LEGAIA_FILM_AMBIENT_BASE")
+                    .ok()
+                    .and_then(|v| v.trim().parse::<u8>().ok())
+                {
+                    world.battle.ambient_stored = [b; 3];
+                }
                 // ... and the numerals on the state's ring timers
                 // (`LEGAIA_FILM_POPUPS=slot:value:timer,...`, oldest first).
                 if let Ok(v) = std::env::var("LEGAIA_FILM_POPUPS") {

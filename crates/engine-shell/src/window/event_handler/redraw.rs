@@ -64,6 +64,36 @@ impl PlayWindowApp {
         })
     }
 
+    /// A spell film's tint seat (`LEGAIA_DIAG_FILM_TINT` beside
+    /// `LEGAIA_DIAG_CAST_SEQ`, no capture gate): the flash blends the state
+    /// held, wound on to the cast begin, stood on the cast film's first tick.
+    /// The still's seat (`LEGAIA_SEAT_TINT_BLENDS`) is stood at the settle
+    /// tick and the replay drains it on its way to the cast:
+    /// `taiku_topaz_pre_hyper_heal__2F` held `0x1700` on the party at the
+    /// begin where the replay drew `0`, its ghosted party a step dark. A
+    /// harness seat.
+    fn seat_spell_film_tint(&mut self) {
+        if self
+            .screenshot
+            .as_ref()
+            .is_none_or(|sc| sc.film_tint.is_empty())
+            || std::env::var("LEGAIA_DIAG_CAST_SEQ_BEGIN").as_deref() == Ok("gate")
+            || std::env::var_os("LEGAIA_DIAG_CAST_SEQ").is_none()
+            || !self.cast_film_begun()
+        {
+            return;
+        }
+        let Some(sc) = self.screenshot.as_mut() else {
+            return;
+        };
+        let tint = std::mem::take(&mut sc.film_tint);
+        eprintln!("film tint at the cast begin: {tint:?}");
+        let world = &mut self.session.host.world;
+        for (slot, blend, lanes, state) in tint {
+            world.seat_film_tint(slot, blend, lanes, state);
+        }
+    }
+
     /// On the tick the capture's gate opens, stand the fight on the hand retail
     /// was dealt (`LEGAIA_STRIKE_DEAL`), once.
     pub(super) fn seat_strike_deal(&mut self) {
@@ -254,6 +284,7 @@ impl PlayWindowApp {
     /// draining (`LEGAIA_DIAG_FILM_TINT`) and the ailments the bar seeds
     /// carry (`bar_seeds::reseat_bar_status`).
     fn seat_film_guard(&mut self) {
+        self.seat_spell_film_tint();
         if self.screenshot.as_ref().is_none_or(|sc| {
             sc.film_guard.is_none()
                 && sc.film_rand.is_none()
@@ -280,8 +311,8 @@ impl PlayWindowApp {
         let world = &mut self.session.host.world;
         if !tint.is_empty() {
             eprintln!("film tint: {tint:?}");
-            for (slot, blend, lanes) in tint {
-                world.seat_battle_tint_blend(slot, blend, Some(lanes));
+            for (slot, blend, lanes, state) in tint {
+                world.seat_film_tint(slot, blend, lanes, state);
             }
         }
         // The ailments the state held at the gate: the replay's own fight

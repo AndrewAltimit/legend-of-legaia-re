@@ -981,7 +981,7 @@ def state_make_way(out: Path) -> str | None:
     return ",".join(str(v) for v in [left] + [u16(ctx + 0x6E6 + s * 2) for s in range(7)])
 
 
-def state_tint_blends(out: Path) -> str | None:
+def state_tint_blends(out: Path, dim: bool = False) -> str | None:
     """Every pool slot's tint blend `+0x0C` and colour lanes `+0x04` in the
     state's own RAM, for the slots whose tint state machine sits in the decay
     arm (`+0x21C == 0`) with a flash's blend still draining, as
@@ -1002,9 +1002,51 @@ def state_tint_blends(out: Path) -> str | None:
         if not RAM_BASE <= p < RAM_TOP - 0x220:
             continue
         blend = ram_u32(ram, p + 0x0C)
-        if ram[p + 0x21C - RAM_BASE] == 0 and 0 < blend <= 0x2000:
+        state = ram[p + 0x21C - RAM_BASE]
+        if state == 0 and 0 < blend <= 0x2000:
             seats.append(f"{slot}:{blend}:{ram_u32(ram, p + 0x04)}")
+        # A bystander still dimming (`+0x21C == 1`): its lanes are time since the
+        # commit, and the replay's gate pass eases them on its own step.
+        elif dim and state == 1:
+            seats.append(f"{slot}:{blend}:{ram_u32(ram, p + 0x04)}:1")
     return ",".join(seats) or None
+
+
+def cast_tint_blends(out: Path, cast: int) -> str | None:
+    """[`state_tint_blends`] wound on to the cast begin, for a spell film's
+    `LEGAIA_DIAG_FILM_TINT` (stood on the cast film's first tick). The decay
+    arm drains `dt * 0x20` a battle pass (`FUN_80050120`, `0x800501C0..0x80050210`),
+    so each pass the main loop's frame counter `gp+0x480` counts between the
+    state and the cast row takes `0x20` times its step, as
+    [`wound_state_backdrop_yaw`] winds the backdrop. `taiku_topaz_pre_hyper_heal`
+    holds `0x17C0` in its state and its recording's tint rows read `0x1700` at
+    the cast begin, two step-`3` passes on. A harness seat."""
+    seats = state_tint_blends(out)
+    ram = state_ram(read_kv(out / "retail" / "manifest.txt").get("sstate", ""))
+    if seats is None or ram is None:
+        return None
+    frame = ram_u32(ram, 0x8007B798)
+    try:
+        with open(out / "retail" / "meta.csv", newline="") as f:
+            rows = [(int(r["vsync"]), int(r["frame"]), int(r["step"])) for r in csv.DictReader(f)]
+    except (OSError, KeyError, ValueError):
+        return None
+    if not rows or rows[0][1] < frame:
+        return None
+    drain = (rows[0][1] - frame) * rows[0][2] * 0x20
+    prev = rows[0][1]
+    for vsync, f, step in rows[1:]:
+        if vsync > cast:
+            break
+        if f != prev:
+            drain += step * 0x20
+            prev = f
+    out_seats = []
+    for seat in seats.split(","):
+        slot, blend, lanes = seat.split(":")
+        if (left := int(blend) - drain) > 0:
+            out_seats.append(f"{slot}:{left}:{lanes}")
+    return ",".join(out_seats) or None
 
 
 def state_target_ring(out: Path) -> str | None:
@@ -1412,6 +1454,18 @@ def state_backdrop_cue(out: Path) -> int | None:
     if not (RAM_BASE <= rec < RAM_TOP - 0x80):
         return None
     return ram_u32(ram, rec + 0x78) & 0xFFFF
+
+
+def state_ambient_base(out: Path) -> int | None:
+    """The ground grid's ambient base in the state's RAM (`0x8007B7B0` less the
+    `0x40` floor offset), for a `--physical` film's `LEGAIA_FILM_AMBIENT_BASE`:
+    `FUN_80050120` walks it `8` a vsync down from `0x80` while a monster's magic
+    holds the latch, and the film runs on from the RAM's. A harness seat."""
+    ram = state_ram(read_kv(out / "retail" / "manifest.txt").get("sstate", ""))
+    if ram is None:
+        return None
+    word = ram[0x7B7B0]
+    return word - 0x40 if 0x40 <= word <= 0xC0 else None
 
 
 def state_key(ram: bytes) -> tuple[int, int] | None:
@@ -1989,6 +2043,13 @@ def record_engine(a, out: Path, keep_pin: bool) -> tuple[bool, int, bool]:
         env["LEGAIA_FILM_GHOSTS"] = ghosts
     if a.physical and (cue := state_backdrop_cue(out)) is not None:
         env["LEGAIA_FILM_BACKDROP_CUE"] = str(cue)
+    # ... and the ambient base the same way: the still's seat
+    # (`LEGAIA_BATTLE_AMBIENT_BASE`, the displayed frame's) is stood on every
+    # tick the capture's gate holds, which pinned the dim of a monster's magic
+    # at its displayed value through the cast's opening state.
+    if a.physical and (base := state_ambient_base(out)) is not None:
+        env["LEGAIA_FILM_AMBIENT_BASE"] = str(base)
+        env.pop("LEGAIA_BATTLE_AMBIENT_BASE", None)
     # A monster strike's drive (`action,<seat>,<state>,3,...`) plays the
     # state's own queue unless the still already steered it: by its own `q`,
     # or by a gate on the first swing's clip and cursor (`k` / `u`), which
@@ -2279,7 +2340,13 @@ def record_engine(a, out: Path, keep_pin: bool) -> tuple[bool, int, bool]:
         env["LEGAIA_DIAG_FILM_TARGET_RING"] = r
     if a.physical and (m := state_make_way(out)) is not None:
         env["LEGAIA_DIAG_FILM_MAKE_WAY"] = m
-    if a.physical and (t := state_tint_blends(out)) is not None:
+    if a.physical and (t := state_tint_blends(out, dim=True)) is not None:
+        env["LEGAIA_DIAG_FILM_TINT"] = t
+    # A spell film stands the state's draining flash blends on its first tick,
+    # wound on to the cast begin ([`cast_tint_blends`]).
+    if (not a.physical and "LEGAIA_DIAG_FILM_TINT" not in env
+            and (cast := int(read_kv(out / "retail" / "done.txt").get("cast", "0") or 0))
+            and (t := cast_tint_blends(out, cast)) is not None):
         env["LEGAIA_DIAG_FILM_TINT"] = t
     # A spell film enters the cast on the replay's own stream, whose draws
     # before the cast are not retail's: seat retail's word on the cast's

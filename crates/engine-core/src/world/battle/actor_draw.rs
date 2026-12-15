@@ -718,6 +718,17 @@ impl World {
         }
     }
 
+    /// A film's tint seat (`LEGAIA_DIAG_FILM_TINT`): a seat in the decay arm
+    /// with a flash still draining ([`Self::seat_battle_tint_blend`]), or with
+    /// `state == 1` one in the bystander dim arm ([`Self::seat_battle_dim`]).
+    pub fn seat_film_tint(&mut self, slot: u8, blend: u32, lanes: u32, state: u8) {
+        if state == legaia_engine_battle_vm::battle_formulas::STATE_DIM {
+            self.seat_battle_dim(slot, blend, lanes);
+        } else {
+            self.seat_battle_tint_blend(slot, blend, Some(lanes));
+        }
+    }
+
     /// Stand seat `slot` in the bystander dim arm (`+0x21C == 1`) with the
     /// blend and colour lanes a capture's displayed frame drew
     /// (`LEGAIA_SEAT_DIM_LANES`): how far the dim had eased is time since
