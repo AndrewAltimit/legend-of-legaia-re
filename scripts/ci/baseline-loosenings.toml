@@ -3201,3 +3201,37 @@ changes = [
   ["counts/bundle/gzip_bytes", 7882834, 7944483],
   ["counts/bundle/play_gzip_bytes", 5718999, 5781971],
 ]
+
+[[loosening]]
+file = "scripts/ci/retail-compare-baseline.json"
+reason = "Two battle stills give back a little of the coarse image score (the share of 8x8 blocks within tolerance) for a gain on the identical-pixel share. battle_map02_hell_s_trigger_strike: the strike's displayed frame is now drawn before the latch reads it down (c440f2607, ctx[+0x243] and the tint pass at 0x8004AA14). The striker Gala's pixels rise from .826 to .999 identical and the still's identical-pixel share from .9830 to .9866, but the bystanders Vahn and Noa are now dimmed where retail draws them on the plain arm, so image falls 1.000 -> .997; the lead is to apply the latch-down seat to the acting seat only. battle_garmel_party_gala_flying_knee_mid: a split quad's fragment from the other half's triangle reads the packet's UVs (a0d749eb7). One 8x8 block of the 1120 crosses the block-mean tolerance (image .99286 -> .99196) while the identical-pixel share moves .96219 -> .96226."
+changes = [
+  ["states/battle_garmel_party_gala_flying_knee_mid/image", 0.993, 0.992],
+  ["states/battle_map02_hell_s_trigger_strike/image", 1.0, 0.997],
+]
+
+[[loosening]]
+file = "scripts/ci/film-strict-baseline.json"
+reason = "retona_songi_hyper_lightning holds one frame fewer identical to retail's (25 -> 24) across the wave's two split-quad fixes in the PSX instrument: a0d749eb7 (the crossed fragment reads the packet's UVs) took it 25 -> 23 and b9828ec1b (the crossed fragment reads the packet's corner colours) back to 24. The film's identical-pixel share rises over the same steps (exact .9986 -> .9991, step .9993 -> .9994 against the committed row), so the lost frame is a few tip pixels moving on a frame that was exact, while the rest of the film draws nearer retail."
+changes = [
+  ["retona_songi_hyper_lightning/identical", 25, 24],
+]
+
+[[loosening]]
+file = "scripts/ci/battle-end-baseline.json"
+reason = "The victory stream and load holds of three films read lower on the image channel: garmel_vahn_tornado_flame_kill and garmel_levelup_vahn stream_hold .9739 -> .9678 and load_hold .9716 -> .9658, gaza2_s81_kill stream_hold .9665 -> .9586 and load_hold .9629 -> .9463. The cause is the fitted leaf frame cost, not the draw set: as the struck monster tumbles into the shot its primitives move from culled or off screen to linked, and the leaves' line charges about .05 hblanks for each where retail's frame takes about .02, so the engine's frames reach step 4 about forty vsyncs before retail's (a --gpu-cost recording reads retail's table 2537 -> 3468 polygons and the census links 2534 -> 3493; docs/subsystems/battle-stage-camera/frame-cost-leaves.md). On --retail-steps the same states read 1.000."
+changes = [
+  ["films/garmel_levelup_vahn/states/load_hold/image", 0.9716, 0.9658],
+  ["films/garmel_levelup_vahn/states/stream_hold/image", 0.9739, 0.9678],
+  ["films/garmel_vahn_tornado_flame_kill/states/load_hold/image", 0.9716, 0.9658],
+  ["films/garmel_vahn_tornado_flame_kill/states/stream_hold/image", 0.9739, 0.9678],
+  ["films/gaza2_s81_kill/states/load_hold/image", 0.9629, 0.9463],
+  ["films/gaza2_s81_kill/states/stream_hold/image", 0.9665, 0.9586],
+]
+
+[[loosening]]
+file = "scripts/ci/cutscene-baseline.json"
+reason = "BGM sub-op 4 replays the score from its top, paused or stopped (5d6fab7c3): op 0x35 sub-op 4 calls FUN_80026478, and the replay call is now priced on the frame whose tick runs the op. bubu2 P2[2]'s camera comes to retail (115 -> 3 vsyncs off) and its last op ends one vsync behind retail's where it ended level: the film's last frames sit 3 hblanks over the 0x2D0 rung on the anchor's level. The set moves 13/49/2209 -> 12/37/1761 (|last| / widest / camera vsyncs off)."
+changes = [
+  ["films/bubu2_p2_2/last", 0, 1],
+]

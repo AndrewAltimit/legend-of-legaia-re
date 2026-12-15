@@ -4,9 +4,9 @@
       "recording": "969ea9c087e8",
       "ops": 38,
       "made": 37,
-      "last": -2,
-      "widest": 2,
-      "camera": 164,
+      "last": 0,
+      "widest": 0,
+      "camera": 0,
       "vsyncs": 1124,
       "scenes": 1
     },
@@ -14,9 +14,9 @@
       "recording": "0dce4c0597a9",
       "ops": 214,
       "made": 213,
-      "last": 0,
+      "last": 1,
       "widest": 1,
-      "camera": 115,
+      "camera": 3,
       "vsyncs": 7999,
       "scenes": 1
     },
@@ -135,8 +135,8 @@
       "ops": 215,
       "made": 211,
       "last": 0,
-      "widest": 12,
-      "camera": 92,
+      "widest": 2,
+      "camera": 44,
       "vsyncs": 7999,
       "scenes": 1
     },
@@ -366,7 +366,7 @@
       "made": 50,
       "last": 0,
       "widest": 0,
-      "camera": 80,
+      "camera": 0,
       "vsyncs": 3060,
       "scenes": 1
     },
@@ -486,7 +486,7 @@
       "made": 43,
       "last": 0,
       "widest": 0,
-      "camera": 12,
+      "camera": 0,
       "vsyncs": 3001,
       "scenes": 1
     },
@@ -526,7 +526,7 @@
       "made": 62,
       "last": 0,
       "widest": 2,
-      "camera": 32,
+      "camera": 0,
       "vsyncs": 2482,
       "scenes": 1
     },
