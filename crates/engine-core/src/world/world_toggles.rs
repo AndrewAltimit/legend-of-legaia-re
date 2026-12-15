@@ -69,6 +69,12 @@ pub struct WorldToggles {
     /// The build-specific rules ([`RegionRules`]): the NA executable's by
     /// default, the PAL ones when the session opened a PAL disc.
     pub region_rules: RegionRules,
+    /// The session runs the PAL console's 50 Hz vsync (`--pal-50hz`, the
+    /// *PAL speed* row on a PAL disc; `crate::options::apply_to_world`, which
+    /// both hosts re-assert every tick). The per-vsync limits the PAL overlays
+    /// rescale read it
+    /// ([`legaia_engine_field::escape_timer::EscapeTimerLimits::for_clock`]).
+    pub pal_50hz: bool,
     /// Scene-entry VDF pulse **enhancement** gate
     /// ([`crate::world::World::install_entry_vdf_pulse`]). On by default; clearing it
     /// keeps every never-retail-armed morph pack (jou's flesh ground)
@@ -1411,6 +1417,7 @@ impl WorldToggles {
     pub fn new() -> Self {
         Self {
             region_rules: RegionRules::default(),
+            pal_50hz: false,
             entry_pulse_enabled: true,
             reduce_flashing: true,
             draw_dither: true,
