@@ -849,12 +849,15 @@ fn cluster_digits(mut value: u32) -> Vec<u8> {
 /// `(x + 0x68, y - 0x10)`, the value's 16-px cells ending at `x + 0x88`, the
 /// count's 24-px cells ending at `(x + 0x60, y - 0x1A)`.
 ///
-/// PORT: FUN_801E805C (`0x801E89D8..0x801E91B8`, the cluster's draw)
+/// The NTSC words; the hosts run [`combo_cluster_in`] with the disc's.
 pub fn combo_cluster(style: ComboStyle, hits: u16, total: u32, slide: i32) -> ComboCluster {
     combo_cluster_in(&ComboLabelSet::NTSC, style, hits, total, slide)
 }
 
-/// [`combo_cluster`] with a build's own words ([`ComboLabelSet`]).
+/// [`combo_cluster`] with a build's own words ([`ComboLabelSet`]): the entry
+/// both hosts take (`legaia_engine_screens::battle_value_readout`).
+///
+/// PORT: FUN_801E805C (`0x801E89D8..0x801E91B8`, the cluster's draw)
 pub fn combo_cluster_in(
     words: &ComboLabelSet,
     style: ComboStyle,
