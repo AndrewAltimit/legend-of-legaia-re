@@ -93,7 +93,21 @@ fn pack_vram_vertices(
         bytes.push(c[1]);
         bytes.push(c[2]);
         bytes.push(0);
-        let flat = flat_refs.get(i).copied().unwrap_or([0.0; 8]);
+        let mut flat = flat_refs.get(i).copied().unwrap_or([0.0; 8]);
+        // A quad the instrument splits, with no flat refs: its corners'
+        // packet colours in the second half of the lane, which the shader
+        // reads only while the first half is zero
+        // (`split_quad_corner_colours`).
+        if flat_refs.is_empty()
+            && let Some([c0, c1, c2, c3, 4]) = quad_walk.then(|| plan[i])
+            && cba_tsb[c0 as usize][1] & psx_blend::TSB_FLAT_QUAD_BIT == 0
+        {
+            for (k, v) in [c0, c1, c2, c3].into_iter().enumerate() {
+                let c = colors[v as usize];
+                flat[4 + k] =
+                    ((u32::from(c[0]) << 16 | u32::from(c[1]) << 8 | u32::from(c[2])) + 1) as f32;
+            }
+        }
         bytes.extend_from_slice(bytemuck::cast_slice(&flat));
         bytes.extend_from_slice(bytemuck::cast_slice(&linked_corner_ref(
             i, plan, ordinals, positions,

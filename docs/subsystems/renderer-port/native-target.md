@@ -188,6 +188,15 @@ outline-walked `POLY_FT4` uses), and such a fragment takes them whole; a fragmen
 its own half keeps its plane's, which a draw whose vertex stage moves its UVs needs.
 `battle_target_cursor_rugi_slippery_retail` reads `14` differing pixels with it.
 
+The packet colour has the same tip. A crossed fragment's own colour plane, extrapolated
+to the corner its host triangle lacks, can land a step off the packet's corner, so a
+split quad also stages its four corner colours (in the flat-ref lane's second half,
+which nothing reads on a mesh with no flat refs) and the vertex stage cues each at its
+own corner as it cues its vertex's (`split_quad_corner_colours`). The fragment packs them
+beside its winding verdict, the stage having no free location left, and a crossed
+fragment interpolates the walked half from them (`split_quad_colour`), under the same
+guard the UVs take: the two corners both halves share must read back the packet's.
+
 The same loops blend a flat packet in pixel pairs and, where a span is odd, its last
 pixel alone (`getTextureTransColShade`). That routine leaves green and blue in place
 in the 15-bit word, so mode 3's shift and mode 2's subtraction keep fractions the pair

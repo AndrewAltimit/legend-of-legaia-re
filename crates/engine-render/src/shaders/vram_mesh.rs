@@ -109,11 +109,15 @@ struct VsOut {
     // stage value from the provoking vertex, which the fragment's raw view
     // (bit 256) draws. Part of the Adreno vertex-stage structure (`vs_main`).
     @location(12) @interpolate(flat) prim_color_flat: vec3<f32>,
-    // The overworld's winding verdict on the unbent corners
+    // `x`: the overworld's winding verdict on the unbent corners
     // (`overworld_unbent_winding`): `WOUND_KEPT` skips the fragment stage's
-    // own test.
-    @location(13) @interpolate(flat) wound: u32,
+    // own test; bit `QUAD_C_STAGED` above it when `yzw` hold a split quad's
+    // four corner colours (`split_quad_corner_colours`). One location: the
+    // stage has no other free (`max_inter_stage_shader_variables`).
+    @location(13) @interpolate(flat) wound: vec4<u32>,
 };
+
+const QUAD_C_STAGED: u32 = 0x100u;
 
 // `z = a * w + b` of `m`'s depth row over its `w` row, read the way
 // `legaia_engine_field::overworld_draw_order::depth_affine` reads it: the
@@ -390,8 +394,8 @@ fn vs_main(
     if prim_near_rejected(u.mvp, prim_c0, prim_c1, prim_c2, prim_c3) {
         clip = PRIM_REJECTED_CLIP;
     }
-    out.wound = overworld_unbent_winding(prim_c0, prim_c1, prim_c2, prim_c3, ground);
-    if out.wound == WOUND_DROPPED || (ground && overworld_ground_dropped(flat_a, flat_b)) {
+    out.wound = vec4<u32>(overworld_unbent_winding(prim_c0, prim_c1, prim_c2, prim_c3, ground), 0u, 0u, 0u);
+    if out.wound.x == WOUND_DROPPED || (ground && overworld_ground_dropped(flat_a, flat_b)) {
         clip = PRIM_REJECTED_CLIP;
     }
     out.clip_pos = clip;
@@ -449,6 +453,21 @@ fn vs_main(
     out.quad_u = vec4<f32>(-1.0);
     if u.psx_params.z >= 1.5 {
         prim_corner_stage(&out, flat_a, flat_b, prim_c0, prim_c1, prim_c2, prim_c3);
+    }
+    if u.psx_params.z > 2.5 && out.prim_n == 4u && all(flat_a == vec4<f32>(0.0))
+        && any(flat_b != vec4<f32>(0.0)) {
+        let c = split_quad_corner_colours(
+            flat_b, array<vec3<f32>, 4>(prim_c0.xyz, prim_c1, prim_c2, prim_c3), cba_tsb_in.y,
+        );
+        if c.x != 0u {
+            let w = c - vec4<u32>(1u);
+            out.wound = vec4<u32>(
+                out.wound.x | QUAD_C_STAGED,
+                (w.x << 8u) | (w.y >> 16u),
+                ((w.y & 0xFFFFu) << 16u) | (w.z >> 8u),
+                ((w.z & 0xFFu) << 24u) | w.w,
+            );
+        }
     }
     if u.psx_params.z > 2.5 {
         // The normal lane carries the quad's UVs under this rule
@@ -1008,7 +1027,7 @@ fn pcsx_odd_pixel(in: VsOut) -> bool {
 // and PCSX-Redux's walk of a flat one fills only its outline, the first half
 // less the fold.
 fn winding_dropped(in: VsOut, front_facing: bool) -> bool {
-    let back = in.wound != WOUND_KEPT
+    let back = (in.wound.x & 0xFFu) != WOUND_KEPT
         && ((u.flags.x >= 0.5 && u.flags.x < 1.5 && !front_facing)
             || (u.flags.x >= 1.5 && front_facing));
     if tri_walked(in) {
@@ -1081,6 +1100,73 @@ fn taa_dejittered(
 // (`quad_split_known`), and its halves are walked as triangles.
 fn quad_walked(in: VsOut) -> bool {
     return in.quad_u.x >= 0.0 && (in.prim_n != 4u || (in.cba_tsb.y & 0x0400u) != 0u);
+}
+
+// A split quad's corner colours as its packets carry them: the upload's
+// bytes (`flat_b` with no flat refs, `r << 16 | g << 8 | b` plus one), each
+// cued at its own corner the way the vertex stage cues its vertex's.
+fn split_quad_corner_colours(fb: vec4<f32>, at: array<vec3<f32>, 4>, tsb: u32) -> vec4<u32> {
+    var corners = at;
+    var out = vec4<u32>(0u);
+    for (var k = 0; k < 4; k = k + 1) {
+        let w = u32(fb[k]);
+        if w == 0u {
+            return vec4<u32>(0u);
+        }
+        let raw = w - 1u;
+        var c = vec3<f32>(f32(raw >> 16u), f32((raw >> 8u) & 0xFFu), f32(raw & 0xFFu));
+        if cue_at_vertex() && !raised_cue_skipped(tsb) {
+            c = psx_cue_colour_gte(apply_grade(c, u.grade), u.depth_cue.rgb * 255.0, vertex_ir0(corners[k]));
+        }
+        let b = vec3<u32>(clamp(round(c), vec3<f32>(0.0), vec3<f32>(255.0)));
+        out[k] = ((b.x << 16u) | (b.y << 8u) | b.z) + 1u;
+    }
+    return out;
+}
+
+// The packet colour of a split quad's fragment that the walk handed from the
+// other half's host triangle (`quad_split_known`): the walked half's corners
+// read from the packet, as `fragment_sample_uv` reads its UVs, where the
+// fragment's own plane extrapolated to the corner it lacks reads a step
+// apart (a battle ground cell's tip). `prim` otherwise.
+fn split_quad_colour(
+    in: VsOut, prim: vec3<f32>, dx: vec3<f32>, dy: vec3<f32>, z: f32, widened: bool,
+) -> vec3<f32> {
+    if !quad_split_known(in) || (in.wound.x & QUAD_C_STAGED) == 0u || z < 1.5 {
+        return prim;
+    }
+    let p = in.wound.yzw;
+    let quad_c = vec4<u32>(
+        p.x >> 8u,
+        ((p.x & 0xFFu) << 16u) | (p.y >> 16u),
+        ((p.y & 0xFFFFu) << 8u) | (p.z >> 24u),
+        p.z & 0xFFFFFFu,
+    );
+    let frag = in.clip_pos.xy;
+    let host = prim_host_point(frag, z);
+    let t = prim_tri_walked(in.quad_x, in.quad_y, in.prim_n, host, vec2<i32>(floor(frag)), widened);
+    let second = all(t.x == vec3<i32>(in.quad_x.yzw)) && all(t.y == vec3<i32>(in.quad_y.yzw))
+        && !(all(t.x == vec3<i32>(in.quad_x.xyz)) && all(t.y == vec3<i32>(in.quad_y.xyz)));
+    let host_second = in.prim_bary.x == 0.0 && in.prim_bary.w != 0.0;
+    let host_first = in.prim_bary.w == 0.0 && in.prim_bary.x != 0.0;
+    if !((second && host_first) || (!second && host_second)) {
+        return prim;
+    }
+    let at = prim_drawn_at(t, in.quad_x, in.quad_y, in.prim_n, widened);
+    let words = select(quad_c.xyz, quad_c.yzw, second);
+    let both = select(vec2<i32>(1, 2), vec2<i32>(0, 1), second);
+    var out = prim;
+    for (var i = 0; i < 3; i = i + 1) {
+        let shift = u32(16 - 8 * i);
+        let pc = vec3<i32>((words >> vec3<u32>(shift)) & vec3<u32>(0xFFu));
+        let a = prim_corner_bytes(at, in.prim_color[i], dx[i], dy[i], host);
+        // Only where the corners both halves share read back the packet's.
+        if a[both.x] != pc[both.x] || a[both.y] != pc[both.y] {
+            return prim;
+        }
+        out[i] = f32(clamp(prim_interp(t, pc, frag, z), 0, 255));
+    }
+    return out;
 }
 
 // Whether the fragment's packet is a quad the instrument splits into two
@@ -1297,6 +1383,13 @@ fn fs_main(in: VsOut, @builtin(front_facing) front_facing: bool) -> @location(0)
                 draw_dither(in.clip_pos.z) < 0.5 && (tsb & 0x8000u) == 0u && u.flags.y < 1.5,
             ), pcsx_exact_spans(),
         );
+        prim = split_quad_colour(
+            in, prim, prim_dx, prim_dy,
+            prim_colour_rule(
+                u.psx_params.z,
+                draw_dither(in.clip_pos.z) < 0.5 && (tsb & 0x8000u) == 0u && u.flags.y < 1.5,
+            ), pcsx_exact_spans(),
+        );
     } else {
         prim = psx_packet_colour(
             pcsx_span_colour(in.prim_color, prim_dx, tin.prim_bary, bary_dx, in.clip_pos.x),
@@ -1459,6 +1552,7 @@ fn blend_pass_color(in: VsOut, front_facing: bool, mode: u32) -> vec4<f32> {
             in.prim_color, prim_dx, prim_dy, in.quad_x, in.quad_y, in.prim_n,
             in.clip_pos.xy, u.psx_params.z, pcsx_exact_spans(),
         );
+        prim = split_quad_colour(in, prim, prim_dx, prim_dy, u.psx_params.z, pcsx_exact_spans());
     } else {
         prim = psx_packet_colour(
             pcsx_span_colour(in.prim_color, prim_dx, tin.prim_bary, bary_dx, in.clip_pos.x),
