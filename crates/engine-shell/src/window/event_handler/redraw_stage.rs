@@ -1211,27 +1211,32 @@ impl PlayWindowApp {
                         ),
                     );
                 }
+                // Both halves at their places in one walk of the model
+                // (`hybrid_link_walk`), as the page's one hybrid mesh.
+                let (vwalk, cwalk) = body_link_walks(tmd, raw);
                 let vm = if vmesh.indices.is_empty() {
                     None
                 } else {
-                    r.upload_vram_mesh(
+                    r.upload_vram_mesh_linked(
                         &vmesh.positions,
                         &vmesh.uvs,
                         &vmesh.cba_tsb,
                         &vmesh.normals,
                         &vmesh.colors,
                         &vmesh.indices,
+                        vwalk,
                     )
                     .ok()
                 };
                 let cm = if cmesh.is_empty() {
                     None
                 } else {
-                    r.upload_color_mesh_blended(
+                    r.upload_color_mesh_linked(
                         &cmesh.positions,
                         &cmesh.colors,
                         &cmesh.indices,
                         &cmesh.blend,
+                        cwalk,
                     )
                     .ok()
                 };
@@ -1375,6 +1380,26 @@ pub(crate) struct NpcExactPlacement {
     placement: legaia_tmd::mesh::PosedPlacement,
 }
 
+/// A body's two halves at their places in one walk of its model
+/// ([`legaia_tmd::mesh::hybrid_link_walk`], [`legaia_engine_render::LinkWalk`]):
+/// retail's dispatcher links its textured and untextured packets
+/// interleaved, as the play page's one hybrid mesh does. `None` on both when
+/// either half is empty. The halves must draw at neighbouring link ranks,
+/// the textured first (an NPC's `2 * body - 1` and `2 * body`).
+pub(crate) fn body_link_walks(
+    tmd: &legaia_tmd::Tmd,
+    raw: &[u8],
+) -> (
+    Option<legaia_engine_render::LinkWalk>,
+    Option<legaia_engine_render::LinkWalk>,
+) {
+    let (t, c, total) = legaia_tmd::mesh::hybrid_link_walk(tmd, raw);
+    match legaia_engine_render::LinkWalk::halves(&t, &c, total) {
+        Some((t, c)) => (Some(t), Some(c)),
+        None => (None, None),
+    }
+}
+
 /// Place NPC `slot`'s posed body where the GTE puts it (`at`) and stand its
 /// halves in `meshes`. The halves the TMD emits are recorded once per
 /// source (`places`) and re-placed in place, their vertices written over
@@ -1405,16 +1430,19 @@ fn place_npc_exact(
             ),
         );
     };
+    // Each half at its places in one walk of the model (`hybrid_link_walk`).
+    let walk_of = morphed.unwrap_or(tmd);
     let upload_vram = |v: &legaia_tmd::mesh::VramMesh| {
         (!v.indices.is_empty())
             .then(|| {
-                r.upload_vram_mesh(
+                r.upload_vram_mesh_linked(
                     &v.positions,
                     &v.uvs,
                     &v.cba_tsb,
                     &v.normals,
                     &v.colors,
                     &v.indices,
+                    body_link_walks(walk_of, raw).0,
                 )
                 .ok()
             })
@@ -1423,8 +1451,14 @@ fn place_npc_exact(
     let upload_color = |c: &legaia_tmd::mesh::ColorMesh| {
         (!c.is_empty())
             .then(|| {
-                r.upload_color_mesh_blended(&c.positions, &c.colors, &c.indices, &c.blend)
-                    .ok()
+                r.upload_color_mesh_linked(
+                    &c.positions,
+                    &c.colors,
+                    &c.indices,
+                    &c.blend,
+                    body_link_walks(walk_of, raw).1,
+                )
+                .ok()
             })
             .flatten()
     };

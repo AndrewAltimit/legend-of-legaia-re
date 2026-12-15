@@ -609,3 +609,24 @@ fn a_hybrid_meshs_gouraud_fills_take_the_packet_tag() {
         TSB_GOURAUD_BIT | TSB_SEMI_TRANSPARENT_BIT | BLEND_GOURAUD_BIT
     );
 }
+
+#[test]
+fn the_hybrid_walk_places_each_half_in_one_count() {
+    // An all-textured body: every textured primitive in walk order, no
+    // untextured half.
+    let ft3 = synth_pyramid_tmd();
+    let pyramid = parse(&ft3).unwrap();
+    let (t, c, total) = hybrid_link_walk(&pyramid, &ft3);
+    assert_eq!(t, vec![0, 1, 2, 3]);
+    assert!(c.is_empty());
+    assert_eq!(total, 4);
+    assert_eq!(tmd_to_vram_mesh(&pyramid, &ft3).indices.len(), 3 * t.len());
+    // An all-untextured one: the colour half takes the places.
+    let g3 = synth_untextured_g3_tmd();
+    let tri = parse(&g3).unwrap();
+    let (t, c, total) = hybrid_link_walk(&tri, &g3);
+    assert!(t.is_empty());
+    assert_eq!(c, vec![0]);
+    assert_eq!(total, 1);
+    assert_eq!(tmd_to_color_mesh(&tri, &g3).indices.len(), 3 * c.len());
+}

@@ -256,12 +256,16 @@ of a ground quad's top row from the wall above it. Three things follow the entry
 - a mesh primitive keys at its integer entry, stepped back by its place in the order,
   as in battle;
 - a body links as retail's walk of its model emits it, untextured and textured packets
-  interleaved (`conc3_ceremony_gala_box`'s table), and the port holds the two as two
-  meshes. So an NPC's halves take neighbouring ranks, the textured one first, and the
-  lead's likewise: a block order, not the interleave. A hair facet that should paint
-  over the face quad it shares an entry with loses that tie (Noa in
-  `conc3_ceremony_gala_box`); the other order loses more of them
-  (`garmel_zeto_appears_taunt`). A placed object's halves link textured first too;
+  interleaved (`conc3_ceremony_gala_box`'s table). The port holds the two as two
+  meshes on neighbouring ranks, the textured one first, and a posed NPC's or the
+  lead's halves carry each primitive's place in that one walk
+  (`legaia_tmd::mesh::hybrid_link_walk`, `LinkWalk`): the first half adds nothing to
+  the frame's link count and the second the walk's total, so both count from one base
+  and the pair links as the interleave. The play page draws the body as one hybrid
+  mesh in walk order, the same places. A hair facet that paints over the face quad it
+  shares an entry with keeps that tie (Vahn and Noa in `conc3_ceremony_gala_box`,
+  `.9996`); of the field stills it moves, none falls more than `.00003`. A static
+  mesh and a placed object's halves keep the block order, textured first;
 - a sorted ground cell (`(max SZ >> 5) + 2`) stands behind every mesh primitive of its
   entry and ahead of the sheets (`field_sorted_cell_depth`, a quarter of a link short
   of the entry's far edge);

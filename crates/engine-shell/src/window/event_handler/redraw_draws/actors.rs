@@ -100,10 +100,11 @@ impl<'m> DrawCtx<'_, 'm> {
         // (`camera_frame::prim_link_entries`): the actor lists link body by
         // body, and a body's untextured and textured packets come out of one
         // walk of its model, interleaved (`conc3_ceremony_gala_box`'s table).
-        // The port holds them as two meshes, so the two halves take
-        // neighbouring ranks, the textured one first: a block order, not the
-        // interleave. Over the stills where such a tie shows, textured first
-        // is right on more of them than the other way round.
+        // The port holds them as two meshes on neighbouring ranks, the
+        // textured one first, and a posed body's halves carry their places
+        // in that one walk (`body_link_walks`), so the pair links as the
+        // interleave, as the page's one hybrid mesh does. A static mesh
+        // keeps the block order.
         let actor_rank = legaia_engine_field::camera_frame::overworld_link_rank(
             legaia_engine_field::camera_frame::OverworldLinkClass::Actor,
             (0, 0),

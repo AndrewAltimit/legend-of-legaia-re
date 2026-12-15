@@ -111,6 +111,16 @@ fn linked_corner_ref(
     rec
 }
 
+/// A walked half's semi-transparent primitives at their walk places, as its
+/// vertices' count lanes carry them ([`MeshRewriteScratch::plan_prims`]).
+fn walk_semi_prims(prims: &mut [psx_blend::SemiPrim], walk: Option<&LinkWalk>) {
+    if let Some(w) = walk {
+        for p in prims {
+            p.ordinal = w.place(p.ordinal);
+        }
+    }
+}
+
 /// The colour-mesh vertex bytes ([`crate::renderer::COLOR_VERTEX_STRIDE`]
 /// per vertex) appended to `bytes`, as [`pack_vram_vertices`] for the
 /// untextured half.
@@ -158,8 +168,10 @@ pub(crate) struct MeshRewriteScratch {
 }
 
 impl MeshRewriteScratch {
-    /// Fill `plan` and `ordinals` for a mesh; its primitive count.
-    fn plan_prims(&mut self, vertex_count: usize, indices: &[u32]) -> u32 {
+    /// Fill `plan` and `ordinals` for a mesh, each ordinal its place in
+    /// `walk` when the mesh is one half of a body's walk; the places the mesh
+    /// takes in the frame's link count (its primitives, or the walk's span).
+    fn plan_prims(&mut self, vertex_count: usize, indices: &[u32], walk: Option<&LinkWalk>) -> u32 {
         use legaia_render_kernels::prim_near_reject as near;
         near::prim_corner_plan_into(
             vertex_count,
@@ -167,7 +179,16 @@ impl MeshRewriteScratch {
             &mut self.plan,
             &mut self.plan_scratch,
         );
-        near::prim_link_ordinals_into(&self.plan, indices, &mut self.ordinals)
+        let count = near::prim_link_ordinals_into(&self.plan, indices, &mut self.ordinals);
+        match walk {
+            Some(w) => {
+                for o in self.ordinals.iter_mut() {
+                    *o = w.place(*o);
+                }
+                w.span
+            }
+            None => count,
+        }
     }
 }
 
@@ -359,6 +380,62 @@ impl Renderer {
         indices: &[u32],
         flat_refs: &[[f32; 8]],
     ) -> Result<UploadedVramMesh> {
+        self.upload_vram_mesh_walked(
+            VramStreams {
+                positions,
+                uvs,
+                cba_tsb,
+                normals,
+                colors,
+            },
+            indices,
+            flat_refs,
+            None,
+        )
+    }
+
+    /// [`Self::upload_vram_mesh`] for the textured half of a body drawn as
+    /// two meshes, placed in its model's walk ([`LinkWalk`]); `None` is
+    /// [`Self::upload_vram_mesh`].
+    #[allow(clippy::too_many_arguments)]
+    pub fn upload_vram_mesh_linked(
+        &self,
+        positions: &[[f32; 3]],
+        uvs: &[[u8; 2]],
+        cba_tsb: &[[u16; 2]],
+        normals: &[[f32; 3]],
+        colors: &[[u8; 3]],
+        indices: &[u32],
+        walk: Option<LinkWalk>,
+    ) -> Result<UploadedVramMesh> {
+        self.upload_vram_mesh_walked(
+            VramStreams {
+                positions,
+                uvs,
+                cba_tsb,
+                normals,
+                colors,
+            },
+            indices,
+            &[],
+            walk,
+        )
+    }
+
+    fn upload_vram_mesh_walked(
+        &self,
+        streams: VramStreams<'_>,
+        indices: &[u32],
+        flat_refs: &[[f32; 8]],
+        walk: Option<LinkWalk>,
+    ) -> Result<UploadedVramMesh> {
+        let VramStreams {
+            positions,
+            uvs,
+            cba_tsb,
+            normals,
+            colors,
+        } = streams;
         if !flat_refs.is_empty() && flat_refs.len() != positions.len() {
             anyhow::bail!(
                 "vram mesh flat refs: {} for {} vertices",
@@ -397,7 +474,7 @@ impl Renderer {
         }
         let mut guard = self.mesh_rewrite.borrow_mut();
         let sc = &mut *guard;
-        let prim_count = sc.plan_prims(positions.len(), indices);
+        let prim_count = sc.plan_prims(positions.len(), indices, walk.as_ref());
         sc.packed.clear();
         sc.packed
             .reserve(positions.len() * crate::renderer::VRAM_VERTEX_STRIDE as usize);
@@ -425,8 +502,9 @@ impl Renderer {
         // Append the per-ABR-mode semi-transparent tail for the PSX-faithful
         // blend pass. The opaque pass still draws `0..indices.len()`
         // (`index_count` below), so the default path is unchanged.
-        let (indices_with_tail, semi_ranges, semi_prims) =
+        let (indices_with_tail, semi_ranges, mut semi_prims) =
             psx_blend::append_semi_tail(indices, cba_tsb, positions, &sc.plan);
+        walk_semi_prims(&mut semi_prims, walk.as_ref());
         let index_buf = self.mesh_buffers.upload(
             &self.device,
             &self.queue,
@@ -452,6 +530,7 @@ impl Renderer {
             semi_ranges,
             semi_prims,
             prim_count,
+            link_walk: walk,
             cpu,
         })
     }
@@ -542,6 +621,19 @@ impl Renderer {
         indices: &[u32],
         blend: &[u16],
     ) -> Result<UploadedColorMesh> {
+        self.upload_color_mesh_linked(positions, colors, indices, blend, None)
+    }
+
+    /// [`Self::upload_color_mesh_blended`] for the untextured half of a body
+    /// drawn as two meshes, placed in its model's walk ([`LinkWalk`]).
+    pub fn upload_color_mesh_linked(
+        &self,
+        positions: &[[f32; 3]],
+        colors: &[[u8; 3]],
+        indices: &[u32],
+        blend: &[u16],
+        walk: Option<LinkWalk>,
+    ) -> Result<UploadedColorMesh> {
         if positions.len() != colors.len() {
             anyhow::bail!(
                 "color mesh: positions ({}) and colors ({}) length mismatch",
@@ -573,7 +665,7 @@ impl Renderer {
         }
         let mut guard = self.mesh_rewrite.borrow_mut();
         let sc = &mut *guard;
-        let prim_count = sc.plan_prims(positions.len(), indices);
+        let prim_count = sc.plan_prims(positions.len(), indices, walk.as_ref());
         sc.packed.clear();
         sc.packed
             .reserve(positions.len() * crate::renderer::COLOR_VERTEX_STRIDE as usize);
@@ -595,11 +687,12 @@ impl Renderer {
         // Append the per-ABR-mode semi-transparent tail for the PSX-faithful
         // blend pass. The opaque pass still draws `0..indices.len()`
         // (`index_count` below), so the default path is unchanged.
-        let (indices_with_tail, semi_ranges, semi_prims) = if blend.is_empty() {
+        let (indices_with_tail, semi_ranges, mut semi_prims) = if blend.is_empty() {
             (indices.to_vec(), [(0u32, 0u32); 4], Vec::new())
         } else {
             psx_blend::append_semi_tail_words(indices, blend, positions, &sc.plan)
         };
+        walk_semi_prims(&mut semi_prims, walk.as_ref());
         let index_buf = self.mesh_buffers.upload(
             &self.device,
             &self.queue,
@@ -627,6 +720,7 @@ impl Renderer {
             semi_ranges,
             semi_prims,
             prim_count,
+            link_walk: walk,
             cpu,
         })
     }
@@ -666,7 +760,7 @@ impl Renderer {
         }
         let mut guard = self.mesh_rewrite.borrow_mut();
         let sc = &mut *guard;
-        sc.plan_prims(n, indices);
+        sc.plan_prims(n, indices, mesh.link_walk.as_ref());
         let at = sc.staged.len() as u64;
         pack_vram_vertices(
             &mut sc.staged,
@@ -728,7 +822,7 @@ impl Renderer {
         }
         let mut guard = self.mesh_rewrite.borrow_mut();
         let sc = &mut *guard;
-        sc.plan_prims(n, indices);
+        sc.plan_prims(n, indices, mesh.link_walk.as_ref());
         let at = sc.staged.len() as u64;
         pack_color_vertices(
             &mut sc.staged,

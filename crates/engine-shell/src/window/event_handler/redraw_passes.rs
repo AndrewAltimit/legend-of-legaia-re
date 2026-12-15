@@ -829,6 +829,13 @@ impl PlayWindowApp {
             } else {
                 legaia_tmd::mesh::tmd_to_vram_mesh_posed(tmd, raw, &pose.bone_outputs)
             };
+            // The field lead's halves at their places in one walk of its
+            // model, as an NPC's (`body_link_walks`).
+            let (vwalk, cwalk) = if is_field_player {
+                super::redraw_stage::body_link_walks(tmd, raw)
+            } else {
+                (None, None)
+            };
             if is_field_player {
                 let cmesh = if player_place.is_some() {
                     legaia_tmd::mesh::tmd_to_color_mesh_posed_with(
@@ -841,11 +848,12 @@ impl PlayWindowApp {
                     legaia_tmd::mesh::tmd_to_color_mesh_posed_rot(tmd, raw, &pose.bone_outputs)
                 };
                 if !cmesh.is_empty() {
-                    match r.upload_color_mesh_blended(
+                    match r.upload_color_mesh_linked(
                         &cmesh.positions,
                         &cmesh.colors,
                         &cmesh.indices,
                         &cmesh.blend,
+                        cwalk,
                     ) {
                         Ok(m) => player_color_posed = Some(m),
                         Err(e) => {
@@ -983,13 +991,14 @@ impl PlayWindowApp {
                     &pose.bone_outputs[..pose.bone_outputs.len().min(2)]
                 );
             }
-            match r.upload_vram_mesh(
+            match r.upload_vram_mesh_linked(
                 &vmesh.positions,
                 &vmesh.uvs,
                 &vmesh.cba_tsb,
                 &vmesh.normals,
                 &vmesh.colors,
                 &vmesh.indices,
+                vwalk,
             ) {
                 Ok(m) => posed_overrides[ai] = Some(m),
                 Err(e) => log::warn!("posed mesh upload: {e:#}"),
