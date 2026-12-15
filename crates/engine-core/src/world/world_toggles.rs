@@ -466,6 +466,11 @@ pub struct WorldToggles {
     /// with the move-VM parts. On by default; the session lowers it from
     /// `LEGAIA_BATTLE_LEAF_WALKER=0`.
     pub battle_leaf_walker: bool,
+    /// Under [`Self::battle_census_retail_culls`], a frame's handler-bank-2
+    /// primitives of kinds `18` and `19` priced at what their leaves save
+    /// over bank 1's (`frame_clock::leaf_bank2_work`), over the share the
+    /// leaves' fit holds. The session sets it from `LEGAIA_BATTLE_LEAF_BANK2`.
+    pub battle_leaf_bank2: bool,
     /// Under [`Self::battle_census_retail_culls`], the HUD a frame shows
     /// priced through the battle template tick's packets
     /// (`frame_clock::hud_template_work`): the roster panels, the readout
@@ -1465,6 +1470,7 @@ impl WorldToggles {
             battle_arts_shout_ratio_milli:
                 legaia_engine_battle_loop::frame_clock::ARTS_SHOUT_CENSUS_RATIO_MILLI,
             battle_leaf_walker: true,
+            battle_leaf_bank2: false,
             battle_leaf_hud: false,
             battle_leaf_part_walk: false,
             battle_leaf_builds: true,

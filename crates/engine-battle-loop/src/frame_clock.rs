@@ -1005,6 +1005,60 @@ pub fn leaf_build_work(u: &crate::derived_cost::DerivedUnits) -> u16 {
     crate::derived_cost::hblanks(u64::from(u.effect_build_cycles)).min(u64::from(u16::MAX)) as u16
 }
 
+/// What a frame's handler-bank-2 primitives of kinds `18` and `19` run under
+/// bank 1's leaves of the same kind and fate, in cycles (`0` or less): the
+/// dispatcher sends a body whose colour word carries `0x04000000` without
+/// `0x20000000` to bank 2 (`0x800434D8..0x800434E8`), whose leaves
+/// (`0x800457C4`, `0x80045988`) are shorter than bank 1's
+/// (`0x800453BC`, `0x80045584`): a kind-`18` culled triangle `68` cycles
+/// against `92`, a kind-`19` linked quad `208` against `236`
+/// ([`crate::derived_cost::LEAF_COSTS`]). A fate bank 2's leaf never reached
+/// in the library (an off-screen kind-`19`) counts nothing.
+pub fn leaf_bank2_cycles(p: &crate::derived_cost::PrimTally) -> i64 {
+    use crate::derived_cost::LEAF_COSTS as L;
+    // Rows of `LEAF_COSTS`: (bank 1, bank 2) of kinds 18 and 19.
+    let mut total = 0i64;
+    for (b1, b2) in [(6usize, 7usize), (8, 9)] {
+        let (one, two) = (&L[b1], &L[b2]);
+        let pairs = [
+            (one.linked, two.linked),
+            (one.off_screen, two.off_screen),
+            (one.culled, two.culled),
+        ];
+        for (fate, (c1, c2)) in pairs.into_iter().enumerate() {
+            if c1 == 0 || c2 == 0 {
+                continue;
+            }
+            total += i64::from(p.leaves[b2][fate]) * (i64::from(c2) - i64::from(c1));
+        }
+    }
+    total
+}
+
+/// Thousandths of [`leaf_bank2_cycles`]' saving a leaf-priced frame takes
+/// off: half. The leaves' fit prices a kind-`18` / `19` primitive by its
+/// topology and fate whatever its bank, so it reads a frame heavy in bank-2
+/// bodies (an art's ghosts, a monster struck down) over retail's, and a
+/// residual follows a misstated primitive price at about half its slope,
+/// the rest answered elsewhere in the fit
+/// (`docs/subsystems/battle-stage-camera/frame-cost-leaves.md`).
+pub const LEAF_BANK2_WEIGHT_MILLI: u64 = 500;
+
+/// What the leaves' intercept ([`LEAF_FRAME_BASE`]) reads with the bank-2
+/// term in place, over its own, in hblanks: the fit's frames held bank-2
+/// bodies at their average share, which its intercept and unit prices
+/// carried; with the term taking them off, the intercept refitted on the
+/// film sets' paired frames stands `2` higher.
+pub const LEAF_BANK2_BASE: i32 = 2;
+
+/// What a leaf-priced frame's bank-2 primitives move its work, in hblanks
+/// (`0` or less on any frame with a bank-2 body of note): [`LEAF_BANK2_BASE`]
+/// less [`leaf_bank2_cycles`]' saving at [`LEAF_BANK2_WEIGHT_MILLI`].
+pub fn leaf_bank2_work(p: &crate::derived_cost::PrimTally) -> i32 {
+    let saved = leaf_bank2_cycles(p).unsigned_abs() * LEAF_BANK2_WEIGHT_MILLI / 1000;
+    LEAF_BANK2_BASE - crate::derived_cost::hblanks(saved).min(0x7FFF) as i32
+}
+
 /// What a leaf-priced frame's weapon trails cost over the swept-band unit
 /// their packets are priced at ([`LEAF_UNIT_MILLI`]), in hblanks: the sweep
 /// driver's capture walk and its band calls at their own cycles
@@ -2321,6 +2375,29 @@ mod tests {
         assert_eq!(leaf_party_shortfall(1), 13);
         assert_eq!(leaf_party_shortfall(0), 13);
         assert_eq!(leaf_party_shortfall(4), 0);
+    }
+
+    /// Bank 2's leaves of kinds 18 and 19 run under bank 1's by their own
+    /// cycles; bank 1's primitives and an unreached bank-2 fate save nothing.
+    #[test]
+    fn bank_two_bodies_take_their_shorter_leaves_off() {
+        let mut p = crate::derived_cost::PrimTally::default();
+        p.leaves[6] = [100, 100, 100];
+        p.leaves[8] = [100, 100, 100];
+        assert_eq!(leaf_bank2_cycles(&p), 0);
+        assert_eq!(leaf_bank2_work(&p), LEAF_BANK2_BASE);
+        // Kind 18 bank 2: linked -6, off screen -3, culled -24 a primitive;
+        // kind 19 bank 2: linked -28, its off-screen fate unreached, culled 0.
+        p.leaves[7] = [10, 10, 10];
+        p.leaves[9] = [10, 10, 10];
+        assert_eq!(leaf_bank2_cycles(&p), -(60 + 30 + 240) - 280);
+        // A Garmel frame of the struck monster on bank 2 (the census of
+        // `garmel_vahn_tornado_flame_kill` 405 vsyncs in): about 34 hblanks
+        // under bank 1's leaves, half of it taken off.
+        p.leaves[7] = [1008, 179, 1019];
+        p.leaves[9] = [1503, 0, 846];
+        assert_eq!(leaf_bank2_cycles(&p), -73_125);
+        assert_eq!(leaf_bank2_work(&p), LEAF_BANK2_BASE - 17);
     }
 
     /// An idle walk (one call, one sweep) is the leaves' base already; every

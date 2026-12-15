@@ -401,11 +401,19 @@ impl World {
                         } else {
                             0
                         };
+                        // The bank-2 bodies' shorter leaves
+                        // (`frame_clock::leaf_bank2_work`).
+                        let bank2 = if self.toggles.battle_leaf_bank2 {
+                            legaia_engine_battle_loop::frame_clock::leaf_bank2_work(&u.prims)
+                        } else {
+                            0
+                        };
                         let w = price(&u, c.shadows, leaf_backdrop, tick).saturating_add(read)
                         .saturating_add(walk)
                         .saturating_add(walker)
                         .saturating_add(builds)
-                        .saturating_sub(short);
+                        .saturating_sub(short)
+                        .saturating_add_signed(bank2 as i16);
                         if hud >= 0 {
                             w.saturating_add(hud as u16)
                         } else {
