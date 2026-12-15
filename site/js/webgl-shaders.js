@@ -737,10 +737,14 @@ int overworldCurveEntry(int i) {
 }
 
 /* The rows the bend adds to a corner's SY off the GTE's own floored SZ
- * (engine-render's overworld_curve_rows); sz is in GTE units. */
+ * (engine-render's overworld_curve_rows); sz is in GTE units. The SZ is a
+ * whole eye-space depth carried through a float scale and back, so it can
+ * land a hair under its integer: floored a 64th past it, as the window floors
+ * it. Truncated bare, a corner whose SZ is a multiple of 32 read the entry
+ * below on this host only, a row off on the tree crowns of map01. */
 float overworldCurveRows(float sz) {
   if (u_curve <= 0.0 || u_curve == 1.0 + 1.0 / 4096.0) return u_curve_bias;
-  return u_curve_bias + float(overworldCurveEntry((clamp(int(sz), 0, 0xFFFF) >> 5) + 1));
+  return u_curve_bias + float(overworldCurveEntry((clamp(int(floor(sz + 0.015625)), 0, 0xFFFF) >> 5) + 1));
 }
 
 vec4 overworldCurve(vec4 clip) {
@@ -1260,7 +1264,15 @@ void main() {
    * the dispatcher's raised weight alone (no ramp, IR0 1: v_cue.w 2) keeps the
    * lit colour as its leaf writes it: engine-render's raised_cue_skipped. */
   bool raisedSkip = v_cue.w > 1.5 && v_cue.z * 4096.0 < 1.5 && (a_uv_cba_tsb.w & 0x0200u) != 0u;
-  if (u_psx.z >= 0.5 && u_palette.w <= 0.5 && v_cue.w >= 0.5 && raisedSkip) {
+  /* A corner whose colour carries its own cue (a Rot-dimmed battle limb:
+   * retail hands its object the Rot colour word and blend in place of the
+   * body's) marks its alpha a quarter off the textured / untextured value
+   * (0.75 / 0.25, both on their side of 0.5): no draw cue, at either stage.
+   * Twin of engine-render's VERTEX_CUE_SKIP. */
+  bool cueSkip = a_flat_rgba.a > 0.125 && a_flat_rgba.a < 0.875;
+  if (cueSkip && u_palette.w <= 0.5) {
+    v_cued = 1;
+  } else if (u_psx.z >= 0.5 && u_palette.w <= 0.5 && v_cue.w >= 0.5 && raisedSkip) {
     v_cued = 1;
   } else if (u_psx.z >= 0.5 && u_palette.w <= 0.5 && v_cue.w >= 0.5) {
     mat4 m = drawMvp;

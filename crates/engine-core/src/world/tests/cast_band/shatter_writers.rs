@@ -147,3 +147,27 @@ fn spikefish_outcome_arm_breaks_up_the_creature_while_it_holds() {
         3 * SPIKEFISH_SHATTER_STEP_PER_TICK
     );
 }
+
+/// The Spikefish flute's arm 5 grows its creature `10 * step` a pass ahead
+/// of its countdown test (`0x801F7018..0x801F7044`): a held tick grows `10`,
+/// and the tick that hands over grows its pass's owed ticks too.
+#[test]
+fn spikefish_grow_arm_grows_the_whole_pass_it_leaves_on() {
+    let mut world = shatter_world();
+    world.casting.module_phase = 5;
+    world.actors[9].battle.render_scale = Some(0x300);
+    world.casting.module_cam.countdown =
+        legaia_engine_cast::cast_module_camera::ModuleCountdown(0x40, 0);
+    world.run_cast_module_code(0x97, 0).expect("PROT 0925 runs");
+    assert_eq!(world.casting.module_phase, 5, "still held");
+    assert_eq!(world.actors[9].battle.render_scale, Some(0x300 + 10));
+    world.casting.module_cam.countdown =
+        legaia_engine_cast::cast_module_camera::ModuleCountdown(1, 2);
+    world.run_cast_module_code(0x97, 0).expect("PROT 0925 runs");
+    assert_ne!(world.casting.module_phase, 5, "handed over");
+    assert_eq!(
+        world.actors[9].battle.render_scale,
+        Some(0x300 + 10 + 3 * 10),
+        "the leaving tick grows its two owed ticks with it"
+    );
+}

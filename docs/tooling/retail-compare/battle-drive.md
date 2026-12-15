@@ -132,7 +132,7 @@ confirm arms (`0x50 -> 0x5A`, `FUN_801D388C(0xC, 0)` at `0x801D20B0`). The drive
 confirms on the next tick everywhere else, so on these captures it holds the
 cursor until the camera has landed (`ActionSteer::harvest_pacing`,
 `CorpusEntry::harvest`): the round's first framing then starts where retail's
-did. `battle_ropeway_party_gala_flying_knee_mid` reads `image` `.592` to `.910`,
+did. `battle_ropeway_party_gala_flying_knee_mid` reads `image` `.996`,
 `camera` `.964` to `.981`; `battle_garmel_party_noa_lizard_tail_mid` `.819` to
 `.891`; `battle_garmel_party_vahn_hyper_elbow_mid` takes its `camera` to `.997`
 while its frame falls `.834` to `.749`, the focus `30` units off on the image

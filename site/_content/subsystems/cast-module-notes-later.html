@@ -139,6 +139,7 @@
   </ul>
   <p>Seating the record set at the band's entry instead draws every additive shell over the whole cast, which is a white frame.</p>
   <p>The creature's stores are <code>World::apply_spikefish_writes</code>: the seat's colour word <code>0x3FFFFFFF</code> and node scale <code>0x300</code>, arm 5's <code>+0x72 += 10 * step</code>, and arm 6's freeze (<code>+0x21D = 0</code>) with the red tint state <code>+0x21C = 3</code>.</p>
+  <p>Arm 5's grow sits ahead of its countdown test (<code>0x801F7018..0x801F7030</code>, <code>bgtz</code> at <code>0x801F7044</code>), so the pass that leaves the arm grows by its whole step too, and the port's tick that hands over grows its pass's owed ticks with it. Grown only to that tick, the blowfish stood up to 30 units of scale short of retail's through arms 6 to 8, and every edge of it drew off retail's.</p>
 
   <h4 id="prot-0924-the-finale-is-a-one-in-128-kill">PROT 0924: the finale is a one-in-128 kill</h4>
   <ol class="seq">

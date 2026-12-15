@@ -458,6 +458,23 @@ story-beat effects (op `0x13` effect-descriptor children, op `0x1F` morph
 installs, op `0x14` colour ramps at absolute world positions). These are
 cutscene-driven, not entry-ambient.
 
+### Rogue's Tower: one texture, two looks
+
+`rugi`'s walls and torches change between brick with candles and rock with purple flames, with the same geometry. The 4-bit wall pages (`(704, 0)`, `(768, 0)`) are authored so that two images share each texel, and CLUT row `508` decides which one shows: palette 0 draws the bricks, palettes 11..15 (`x = 176..240`) the rock. Row `506`'s palette 0, the flame sprites' (`(576, 0)`), is opaque black in the brick look, so the additive flames vanish.
+
+Prescript record 34, installed through `P1[1]`'s `34 30 00`, runs the change once system flag `0x594` is set (the flag a save past the tower's entry carries):
+
+1. clear `0x462` / `0x463`, wait for `0x594`, then loop forever;
+2. wait 600 vsyncs, raise `0x463`, and step palettes `2..15` onto palette 0, `MoveImage((x, 508, 16, 2), (0, 508))` every 3 vsyncs;
+3. clear `0x463`, raise `0x462` (the rock hold), and cycle palettes `11..15` three times, 16 vsyncs on `11`;
+4. step back down to palette 1 and clear `0x462`, unless flag `0x46A` holds the rock.
+
+Records 35 and 36 step the page frames (`(800, 0)`.. onto `(768, 0)`) on the same clock, and records 23 / 25 / 26 / 28 ease the torch rows `506` / `507` on `0x462` / `0x463`. The port runs all of it through the move VM's op `0x40` (`rugi_illusion_flicker_disc`: rock 639 ticks after entry, brick again at 869).
+
+A battle does not interrupt the cycle. The tree's parts stay in their lists through the fight without ticking, and the battle's return reloads the scene's whole TIM list (images and CLUTs back to the disc), so the first field frame draws bricks and the resumed part steps the rock palette back in within a hold step. A PCSX-Redux run of `battle_menu_rugi_barra_retail` to its field return reads all 17 TIM images at the disc bytes on the second field frame, row 508 back at rock by frame 100 with `0x462` still set, and bricks with both flags clear by frame 300 (capture). The port keeps the field VRAM across the fight instead of reloading it, so it holds the rock through those first frames.
+
+A replay resumed from a battle state seats a fresh tree, so its record 34 starts at step 1: the `rugi_flee` battle-end film draws bricks after the flee where retail, saved inside the hold, draws rock.
+
 ### The VRAM-rect scroller (render mode 4)
 
 Mode 4 is the sibling of the CLUT-cell cycler, and it animates **texels in

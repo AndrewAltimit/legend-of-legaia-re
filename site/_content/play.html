@@ -674,8 +674,10 @@ div.play-vis-head { cursor: default; }
       <label for="play-file">Disc:</label>
       <input type="file" id="play-file" accept=".bin">
       <span class="play-status" id="play-status">
-        No disc loaded - pick a <code>.bin</code> Mode2/2352 image of your own copy
-        (<a href="guides/desktop-apps.html#disc-image">how to make one</a>). It is read
+        No disc loaded - pick a <code>.bin</code> Mode2/2352 image of your own copy: the USA
+        release, or the French, German, Italian or Spanish one
+        (<a href="guides/faq.html#pal-disc">an experiment</a>;
+        <a href="guides/desktop-apps.html#disc-image">how to make an image</a>). It is read
         locally, nothing is uploaded; a disc loaded on another page here is picked up automatically.
       </span>
       <button type="button" id="play-copy-report" class="btn btn-ghost play-report-btn"
@@ -1128,6 +1130,12 @@ div.play-vis-head { cursor: default; }
                 <span class="play-vis-tag is-retail">Retail</span></label>
               <p class="play-vis-desc">Hides props outside the camera&rsquo;s area as the PS1 does. Off draws every prop in the map.</p>
               <details class="play-vis-more"><summary>More about this setting</summary><p>Retail static-object windowing: placed objects outside the camera's tile window are not drawn (the retail_static_window option, persisted like the native config). Off draws every placement.</p></details>
+            </li>
+            <li class="play-vis-row" id="play-pal-clock-row" hidden>
+              <label class="play-vis-head"><input type="checkbox" id="play-pal-clock"> <span class="play-vis-name">PAL speed (50 Hz)</span>
+                <span class="play-vis-tag is-retail">Retail</span></label>
+              <p class="play-vis-desc">Runs at the European PlayStation&rsquo;s pace, as this disc plays there: 50 frames a second, everything a sixth slower, music at its own tempo. Off plays at the USA disc&rsquo;s speed. Listed for a French, German, Italian or Spanish disc.</p>
+              <details class="play-vis-more"><summary>More about this setting</summary><p>A PAL program switches the console to 50 Hz at boot and keeps the USA per-frame steps, so it plays at five sixths of the USA pace; its music driver ticks at 50 Hz with the same tempo. On, the engine's frame clock and music sequencer run at 50 Hz (the pal_clock option, persisted like the native config; the desktop's --pal-50hz). Off by default.</p></details>
             </li>
           </ul>
         </details>
@@ -3266,9 +3274,9 @@ div.play-vis-head { cursor: default; }
         /* By here the engine has built its menu assets, so the atlas is
            finally answerable for. */
         const cb = ensureChrome();
-        if (cb) cb.blitDarkened(ctx, md.sprites, md.darken);
         const fb = ensureFont();
-        if (fb) fb.blit(ctx, md.texts);
+        if (cb) cb.blitDarkened(ctx, md.sprites, md.darken, fb, md.texts);
+        else if (fb) fb.blit(ctx, md.texts);
       };
       const backToTitle = () => {
         /* Options closed, or Continue backed out without loading: retail
@@ -5158,6 +5166,8 @@ div.play-vis-head { cursor: default; }
   const retailModeEl = document.getElementById('play-retail-mode');
   const viewWindowEl = document.getElementById('play-retail-view-window');
   const staticWindowEl = document.getElementById('play-retail-static-window');
+  const palClockEl = document.getElementById('play-pal-clock');
+  const palClockRow = document.getElementById('play-pal-clock-row');
   const markersEl = document.getElementById('play-world-map-markers');
   const smartEl = document.getElementById('play-smart-monsters');
   const fxOutlineEl = document.getElementById('play-fx-outline');
@@ -5249,6 +5259,11 @@ div.play-vis-head { cursor: default; }
     if (v !== undefined) viewWindowEl.checked = !!v;
     const st = rtCall('retail_static_window');
     if (st !== undefined) staticWindowEl.checked = !!st;
+    /* The PAL speed box is listed only on a PAL disc, as the launcher and
+     * the F12 page list the row. */
+    palClockRow.hidden = !rtCall('play_pal_disc');
+    const pc = rtCall('pal_clock');
+    if (pc !== undefined) palClockEl.checked = !!pc;
     const r = rtCall('retail_mode');
     if (r !== undefined) retailModeEl.checked = !!r;
   }
@@ -5337,6 +5352,10 @@ div.play-vis-head { cursor: default; }
   });
   staticWindowEl.addEventListener('change', () => {
     rtCall('set_retail_static_window', !!staticWindowEl.checked);
+    canvas.focus();
+  });
+  palClockEl.addEventListener('change', () => {
+    rtCall('set_pal_clock', !!palClockEl.checked);
     canvas.focus();
   });
   markersEl.addEventListener('change', () => { rtCall('set_world_map_markers', !!markersEl.checked); canvas.focus(); });

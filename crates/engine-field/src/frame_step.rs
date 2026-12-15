@@ -79,6 +79,38 @@ pub trait FrameStepWorld: CameraWorld {
 /// is denominated in (`SIM_HZ == RETAIL_FPS`).
 pub const TICK_SECS: f64 = 1.0 / 60.0;
 
+/// The vertical-blank rate a session's sim tick stands for.
+///
+/// Every PAL program calls `SetVideoMode(MODE_PAL)` at boot (Spanish
+/// `0x80016B34`, a call the NA program does not make; the NA boot at
+/// `0x80015E90` goes straight on to the `ResetGraph` that follows), so a PAL
+/// console blanks fifty times a second and every per-vsync step runs at five
+/// sixths of the NA pace. [`Self::Pal`] is that clock, offered on a PAL
+/// disc as the retail-faithful option; [`Self::Ntsc`] is the port's
+/// default on every disc.
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
+pub enum VsyncRate {
+    #[default]
+    Ntsc,
+    Pal,
+}
+
+impl VsyncRate {
+    /// Blanks a second (the retail rates' round figures; the port's NA
+    /// tick has always been the round 60).
+    pub const fn hz(self) -> u32 {
+        match self {
+            Self::Ntsc => 60,
+            Self::Pal => 50,
+        }
+    }
+
+    /// One tick, in seconds.
+    pub fn tick_secs(self) -> f64 {
+        1.0 / f64::from(self.hz())
+    }
+}
+
 /// The most ticks one display frame may run, and the most backlog the
 /// stepper keeps: wall time beyond it is dropped.
 pub const MAX_BACKLOG_TICKS: u32 = 4;
@@ -89,7 +121,7 @@ pub const MAX_BACKLOG_TICKS: u32 = 4;
 /// since the previous call and runs that many world ticks.
 /// While the game is paused or single-stepped it calls [`Self::resync`] so
 /// the gap does not come back as catch-up ticks.
-#[derive(Debug, Clone, Copy, Default, PartialEq)]
+#[derive(Debug, Clone, Copy, PartialEq)]
 pub struct SimStepper {
     /// Undrained wall time, seconds, in `[0, MAX_BACKLOG_TICKS * TICK_SECS]`.
     accum: f64,
@@ -98,6 +130,20 @@ pub struct SimStepper {
     period: f64,
     /// Frames averaged into [`Self::period`] (saturating).
     frames: u32,
+    /// One tick, seconds: [`TICK_SECS`] unless [`Self::set_rate`] chose the
+    /// PAL clock.
+    tick_secs: f64,
+}
+
+impl Default for SimStepper {
+    fn default() -> Self {
+        Self {
+            accum: 0.0,
+            period: 0.0,
+            frames: 0,
+            tick_secs: TICK_SECS,
+        }
+    }
 }
 
 /// Frames the period average needs before the display lock may engage.
@@ -116,6 +162,20 @@ impl SimStepper {
         Self::default()
     }
 
+    /// Tick at `rate` from here on: the backlog is dropped and the display
+    /// lock re-measured against the new tick.
+    pub fn set_rate(&mut self, rate: VsyncRate) {
+        *self = Self {
+            tick_secs: rate.tick_secs(),
+            ..Self::default()
+        };
+    }
+
+    /// One tick, seconds.
+    pub fn tick_secs(&self) -> f64 {
+        self.tick_secs
+    }
+
     /// Add `elapsed_secs` of wall time and return how many ticks to run now.
     ///
     /// The backlog is clamped to [`MAX_BACKLOG_TICKS`] ticks **before** it
@@ -131,15 +191,15 @@ impl SimStepper {
             self.note_period(elapsed_secs);
             self.accum += self.snapped(elapsed_secs);
         }
-        let cap = f64::from(MAX_BACKLOG_TICKS) * TICK_SECS;
+        let cap = f64::from(MAX_BACKLOG_TICKS) * self.tick_secs;
         if self.accum > cap {
             self.accum = cap;
         }
         // Whole ticks elapsed. The epsilon keeps a delta that is exactly a
         // tick in decimal (16.666.. ms) from flooring to zero on rounding.
-        let ticks = ((self.accum + 1e-9) / TICK_SECS).floor() as u32;
+        let ticks = ((self.accum + 1e-9) / self.tick_secs).floor() as u32;
         let ticks = ticks.min(MAX_BACKLOG_TICKS);
-        self.accum = (self.accum - f64::from(ticks) * TICK_SECS).max(0.0);
+        self.accum = (self.accum - f64::from(ticks) * self.tick_secs).max(0.0);
         ticks
     }
 
@@ -165,7 +225,7 @@ impl SimStepper {
             return None;
         }
         (1..=4u32).find_map(|k| {
-            let q = TICK_SECS / f64::from(k);
+            let q = self.tick_secs / f64::from(k);
             let n = (self.period / q).round();
             (n >= 1.0 && (self.period - n * q).abs() <= LOCK_TOLERANCE * self.period).then_some(q)
         })
@@ -423,6 +483,24 @@ mod tests {
     fn a_jittery_60_hz_display_runs_one_tick_a_frame() {
         assert!(cadence(60.0, 1.5 * MS, 600).iter().all(|&t| t == 1));
         assert!(cadence(59.94, 1.5 * MS, 600).iter().all(|&t| t == 1));
+    }
+
+    /// On the PAL clock a 50 Hz display runs one tick a frame, and a 60 Hz
+    /// one runs fifty ticks a second, not sixty.
+    #[test]
+    fn the_pal_clock_runs_fifty_ticks_a_second() {
+        let run = |hz: f64, frames: u32| {
+            let mut s = SimStepper::new();
+            s.set_rate(VsyncRate::Pal);
+            (0..frames)
+                .map(|i| s.drain(jittered(1.0 / hz, MS, i)))
+                .collect::<Vec<u32>>()
+        };
+        let fifty = run(50.0, 600);
+        assert!(fifty[60..].iter().all(|&t| t == 1));
+        let sixty: u32 = run(60.0, 600).iter().sum();
+        assert!((499..=501).contains(&sixty), "{sixty} ticks in ten seconds");
+        assert_eq!(SimStepper::new().tick_secs(), TICK_SECS);
     }
 
     /// A 120 Hz display runs one tick every second frame, strictly

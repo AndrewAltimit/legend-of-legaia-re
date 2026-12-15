@@ -218,7 +218,10 @@ The four apply screens sound their own cue. As an item lands or a spell is cast,
 each overwrites the pick with `0` and pushes `0x25`: the single-target apply at
 `0x801D84B8`, the all-party apply at `0x801D8120`, the group cast at `0x801D9368`
 and the target cast at `0x801D9680`. A member the validator turns down
-overwrites it with `0x23` instead (`0x801D8480`, `0x801D96E0`). Engine:
+overwrites it with `0x23` instead (`0x801D8480`, `0x801D96E0`). The two item applies
+split the pair across two calls: the confirm overwrites the pick and raises the
+sub-state (`0x801D8458`, `0x801D80D8`), and the next call pushes the `0x25`, so an
+item's cue keys a vsync after the confirm's (`PauseItemsSession::use_cue_pending`). Engine:
 `field_menu_dispatch::pause_frame_blip` on both hosts, which asks the open screen
 (`FieldMenuSubsession::confirm_blip`, a step on a copy of the session) before
 `field_menu::pause_edge_blip`.

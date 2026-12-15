@@ -52,7 +52,8 @@ pub(crate) fn run_dialog(
         )
     })?;
 
-    let event_loop = EventLoop::new().context("create event loop")?;
+    let event_loop =
+        legaia_app_theme::startup_guard::guarded(EventLoop::new).context("create event loop")?;
     event_loop.set_control_flow(ControlFlow::Poll);
     let mut app = DialogApp {
         title: format!("MES {} - message {}", path.display(), message_index),

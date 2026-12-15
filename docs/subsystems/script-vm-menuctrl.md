@@ -812,6 +812,11 @@ so each morph-weight frame re-uploads the posed mesh over the instances of that
 model (native `redraw_stage`, browser `play_morph_env_slots`), and
 `World::actor_slot_drawn` leaves the actor out.
 
+The blend reads `+0x6E` (`lh a3,0x6e(s4)` at `0x80021838`) before the handler's tail steps the
+ramp (`0x80021880..0x8002190C`), so the mesh a frame shows trails the live weight by one step. Both
+hosts pose at the weight the apply read (`MorphWeightActor::posed`), which the retail-compare
+seat matches ([seeding](../tooling/retail-compare/seeding-timing.md)).
+
 #### The model operand is a scene-bank index
 
 The `0x4C` arm adds the scene-bank base before the call - `lhu s0,-0x4908(v1)`

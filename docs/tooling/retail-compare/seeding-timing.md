@@ -113,6 +113,18 @@ holds keeps its uploads in its own packet buffer (`DAT_8007B728[gp+0x434]`
 for the newest, which VRAM matches, the other for the one before). It is
 one frame off by construction. `LEGAIA_RC_CELL_PHASE=off` seeds the RAM's
 adds and that record for every cycler, the comparison arm.
+A program with counted loops (`0x18 n .. 0x19` inside the never-retiring
+`0x1A`) whose counts or waits `2F 05` draws from `rand()` is walked back along
+its executed path instead (`cycler_traced_adds`): the part's loop registers
+(`+0x88` / `+0x8C`, `+0x8A` / `+0x8E`, the open's PC and the count left) say
+whether a body start was reached from its close or its open, and a word
+`2F 05` wrote is unknown only before the op that wrote it.
+`koin1b_field_route_walk`'s lamp cells `(144..176, 507)` read that way
+(`4128` pixels off on the older buffer's cells, `29` walked). Swapping the
+fallback cells for VRAM's newest upload instead moved `kor3_field_route_walk`
+and `minigame_dance_retail_dancing` the wrong way, and swapping every
+cycler's for VRAM's dropped the dance hall states by thousands of pixels: the
+older buffer stays the fallback.
 
 No single buffer is right for every cycler, and the derivation is why.
 `koin1`'s spotlight cones (`casino_ticket_counter*`, cell `(16, 507)`) ride
@@ -126,7 +138,7 @@ newest cells for every cycler lifted the casino but dropped
 other phases. Derived per cycler, the casino reads `0.991` / `0.992` to
 `0.997` / `0.996`, the dance hall `0.847`, `baka_fighter_entry_pretransition`
 `0.975` to `0.988` (its hue rows sit out long waits), and the retail
-`rugi_field_card_boot` `0.992` to `0.995`; no field state with a cycler
+`rugi_field_card_boot` `1.000`; no field state with a cycler
 drops. The casino, dance and Baka states run on a patched disc, so they
 confirm the harness rule and nothing in the engine.
 
@@ -184,6 +196,19 @@ player walked, which the child seats beside them (`LEGAIA_SEAT_FOG_OFFSET`).
 `concnow_field_door_hop`'s word reads `163` to the engine's `233`: every sheet
 stood about `70` units high, and seated the frame reads `.996` from `.887`.
 
+The rewind takes a record's age back by more than its rate where the walk aged
+it more: inside the player's box (`+-0x180` in `x`, `+-0x80` in `y` and `z`
+round the player actor `0x8007C364`'s `+0x14..+0x18`) a pass ages it twice its
+rate, and five times with a D-pad bit of the held word `0x8007B850` up
+(`0x8003F64C..0x8003F710`). The test reads the record's position before that
+pass's drift, so the rewind takes the drift off first; the player and the pad
+are the state's, taken to stand through the passes. Rewound by its rate alone,
+each sheet round the player stood a pass or two older than retail's, and older
+is brighter and wider while a sheet fades in: `ending_vignette_rimelm_walkaway`
+drew the mist band round Vahn one 5-bit step high on every channel. With the
+box rewound it reads `.9936`, `stone_field_route_walk` `.9998` and
+`teien_field_run` `.9999`.
+
 ## Sprite-arm sheets
 
 The ambient tree's draw-kind-4 sprite-arm sheets are the same case: an
@@ -223,8 +248,7 @@ entries on every pose node of `map01_tree_revival_cutscene`).
 `garmel`'s cave mist fades in at `-26` a vsync: the RAM's level `3939` packs
 colour `4`, and the frame on screen, six vsyncs back at `4095`, draws `0`.
 Seated on the RAM's level, each dithered additive sheet lit the high
-dither cells a step brighter than retail's frame (`garmel_zeto_appears_taunt`
-exact `.866` to `.942`), and the revival's puff sheets over `map01`'s ridge
+dither cells a step brighter than retail's frame (`garmel_zeto_appears_taunt`), and the revival's puff sheets over `map01`'s ridge
 stood a pass bright.
 
 The other draw-kind-4 parts (no sprite-arm bit) are the default arm's
@@ -366,6 +390,16 @@ the frame step). `jouine`'s flesh wall (`cort_evolved_pre_battle`) rises
 `51` / `81` per vsync, and seeded on the RAM's weights it was drawn six
 vsyncs more swollen than the frame on the TV.
 
+The `4C D8` morph-weight actors are taken back one step further
+(`retail_morph_weights`, `LEGAIA_SEAT_MORPH_WEIGHTS`). Their handler
+`FUN_8002174C` blends the mesh at `+0x6E` (`lh a3,0x6e(s4)` at `0x80021838`)
+before its tail steps the ramp (`0x80021880..0x8002190C`), so the mesh a frame
+draws trails the live word by one step, and the frame on screen stands three
+steps behind the RAM's weight. The engine keeps that order on both hosts: the
+blend reads the weight the last tick started from (`MorphWeightActor::posed`).
+`jagaroom_field_door_hop`'s six flesh-wall actors drew the walls one step
+swollen until both were in: the still reads `51` pixels off retail's.
+
 ## Walkers, the player and placed objects' clips
 
 The ambient walkers are clocks too - every placement the facing channel counts as
@@ -408,8 +442,8 @@ so the object-clip list below does not name it. Its party-bank clip word and
 cursor (`retail_player_clip`, taken back the display lag, the `+0x10` bit
 `0x01000000` naming the bank) go to the child as `LEGAIA_SEAT_PLAYER_CLIP` and
 stand the body there on the capture frame (`World::seed_player_clip`):
-`dohaty_field_card_walk` `.994` to `1.000`, `jou_field_card_walk` `.993` to
-`.998`, `kor4_field_route_walk` `.984` to `.994`.
+`dohaty_field_card_walk` `1.000`, `jou_field_card_walk` `.993` to
+`.998`, `kor4_field_route_walk` `1.000`.
 
 So are the placed objects' clips. Which frame of a door's swing is up is
 touch history: `door_warp_rim_elm_to_mei_house` and `mei_house_door_pcsx`

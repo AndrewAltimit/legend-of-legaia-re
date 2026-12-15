@@ -545,12 +545,15 @@ fn render_xa(xa: &Path, start: usize, samples: usize) -> Result<Vec<i16>> {
     let source = read_wav(xa)?;
     let mut mix = OfflineMixer::new(SPU_INTERNAL_RATE);
     mix.play_xa_shout(
-        source.get(start..).unwrap_or_default().to_vec(),
+        source,
         rate,
         psx_xa::Channels::Mono,
         legaia_engine_session::audio_director::XA_CUE_GAIN,
         0,
     );
+    // Stood at `start` rather than cut there, so the converter bursts on the
+    // phase the clip's head sets (`xa_resample::FIRST_BURST_PUSHES`).
+    mix.seat_xa_seconds((start as f64 + 0.5) / f64::from(rate.max(1)));
     let mut pcm = vec![0i16; samples * 2];
     for f in pcm.as_chunks_mut::<2>().0 {
         let (l, r) = mix.next_frame();

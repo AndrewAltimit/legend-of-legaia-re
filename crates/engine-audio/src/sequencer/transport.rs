@@ -61,6 +61,8 @@ impl Sequencer {
             voice_keys_seen: [0; crate::spu::NUM_VOICES],
             voices_seen: false,
             flush_pos: 0,
+            flush_samples: u64::from(SPU_INTERNAL_RATE / super::vsync_hz()),
+            tick_divisor: super::vsync_hz(),
             pending: Vec::new(),
             voice0_adsr2_zeroed: None,
             next_pending_id: 0,

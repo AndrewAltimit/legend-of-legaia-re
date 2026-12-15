@@ -557,6 +557,7 @@ impl World {
             prev_colour,
             prev_weight,
         });
+        let t = diag_tint_set(seat, t);
         let verdict = tick::battle_actor_tick(
             &tick::BattleActorView {
                 flags: 0,
@@ -718,6 +719,17 @@ impl World {
         }
     }
 
+    /// A film's tint seat (`LEGAIA_DIAG_FILM_TINT`): a seat in the decay arm
+    /// with a flash still draining ([`Self::seat_battle_tint_blend`]), or with
+    /// `state == 1` one in the bystander dim arm ([`Self::seat_battle_dim`]).
+    pub fn seat_film_tint(&mut self, slot: u8, blend: u32, lanes: u32, state: u8) {
+        if state == legaia_engine_battle_vm::battle_formulas::STATE_DIM {
+            self.seat_battle_dim(slot, blend, lanes);
+        } else {
+            self.seat_battle_tint_blend(slot, blend, Some(lanes));
+        }
+    }
+
     /// Stand seat `slot` in the bystander dim arm (`+0x21C == 1`) with the
     /// blend and colour lanes a capture's displayed frame drew
     /// (`LEGAIA_SEAT_DIM_LANES`): how far the dim had eased is time since
@@ -775,6 +787,38 @@ impl World {
                 a.battle.render_flag == RENDER_FLAG_DEFEAT_FADE && a.battle.render_color == 0
             })
     }
+}
+
+/// `LEGAIA_DIAG_TINT_SET=seat:colour:weight,..` (DIAGNOSTIC): stand the tint
+/// pass's far colour (hex, `-` keeps the pass's) and `IR0` weight (hex) on a
+/// retail seat, to test which body's cue moves a frame. Read once.
+fn diag_tint_set(seat: i16, mut t: tint::BattleTint) -> tint::BattleTint {
+    static SET: std::sync::OnceLock<Vec<(i16, Option<u32>, u16)>> = std::sync::OnceLock::new();
+    let set = SET.get_or_init(|| {
+        std::env::var("LEGAIA_DIAG_TINT_SET")
+            .map(|v| {
+                v.split(',')
+                    .filter_map(|it| {
+                        let mut f = it.split(':');
+                        let seat = f.next()?.trim().parse().ok()?;
+                        let colour = f.next()?.trim();
+                        let colour = (colour != "-")
+                            .then(|| u32::from_str_radix(colour, 16).ok())
+                            .flatten();
+                        let weight = u16::from_str_radix(f.next()?.trim(), 16).ok()?;
+                        Some((seat, colour, weight))
+                    })
+                    .collect()
+            })
+            .unwrap_or_default()
+    });
+    if let Some(&(_, colour, weight)) = set.iter().find(|(s, _, _)| *s == seat) {
+        if let Some(c) = colour {
+            t.colour = (t.colour & 0xFF00_0000) | (c & 0x00FF_FFFF);
+        }
+        t.weight = weight;
+    }
+    t
 }
 
 #[cfg(test)]

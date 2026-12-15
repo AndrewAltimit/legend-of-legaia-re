@@ -60,8 +60,8 @@ One offset holds a cast whose keys keep one shift against retail's. A cast whose
 through fits that offset to its louder stretch, and a cue a vsync off its retail copy does not correlate,
 so the row reads how much of the cast sits at one shift, not how far the rest is off. It also reads the
 mix: where the score or the resumed SPU's held voices carry most of a window's energy, the cue can sit
-anywhere. On the Rage string `cast_core_corr` reads `.9922` while its cue windows, taken alone at that
-offset, read `.80`, and on the steal `.9314` over `.003` (its cast-core recording runs its own frames past vsync `210`).
+anywhere. On the Rage string `cast_core_corr` reads `.9928` while its cue windows, taken alone at that
+offset, read `.08`; on the recording's own steps they read `.97` at the offset and `.9974` in all.
 
 `pcm_retail::piece_cast_score` refits each half second whose cast is not silent within four vsyncs of the
 chosen offset (a CD-seek wait's voice on its own offset, the track as the mix re-rendered it), on what
@@ -75,10 +75,11 @@ lobe (Megaton Press's `cast_core` reads `3.14` vsyncs at `.026` and `.9995` on i
 
 | State, `cast_core` | `at_offset` | `corr` | `shift` |
 |---|---:|---:|---:|
-| `evil_medallion_rage_battle` | `.7999` | `.9931` | `.90` |
+| `evil_medallion_rage_battle` | `.0840` | `.9953` | `1.40` |
+| the same, `cast_core_steps` | `.9697` | `.9974` | `.38` |
 | the same, [console twin](../battle-stage-camera/frame-cost-console.md#the-console-twin) | `.0357` | `.9931` | `.80` |
-| `player_steal_skeleton_pre` | `.0033` | `.9314` | `.80` |
-| `cort_mystic_circle_mid_cast` | `.9674` | `.9770` | `.47` |
+| `player_steal_skeleton_pre` | `.9501` | `.9901` | `.00` |
+| `cort_mystic_circle_mid_cast` | `.9992` | `.9992` | `.24` |
 
 The summons whose voice follows a CD-seek wait read `.98` to `.9998` at their offset, a shift of `.3` or
 under. Harness-only. Grade `capture`.
@@ -161,23 +162,23 @@ applied level tracks a frame-stepped retail one within `8` units across the ramp
 
 | State | `cast` corr | Level | Offset | Reading |
 |---|---|---|---|---|
-| `zeto_call_wave_mid_cast` | `0.9992` | `+0.01` dB | `+159` | the voice `XA11` channel `0` lands where retail's does, at the cue gain |
-| `zeto_big_wave_mid_cast` | `0.986` | `-0.03` dB | `+104` | the voice alike to `5.5` s (quarter-seconds at `0.99..1.00`); from `5.75` to `7.25` s, the party's hit and its reactions, the quarters read `0.33..0.74` with the level right, and the best fit at `6.75..7.0` s puts the engine's sounds `67` ms (four vsyncs) early. No retail cue capture of the cast exists |
-| `cort_mystic_shield_mid_cast` | `0.995` | `+0.00` dB | `-1070` | the cast fits `1.45` vsyncs before its gate ([a frame step](#the-cast-offset-reaches-a-frame-step)) |
-| `cort_guilty_cross_mid_cast` | `0.972` | `+0.01` dB | `-1910` | [the frame step](#the-casts-step-is-pcsx-reduxs) moves the arms; the voice `XA22` channel `5` lands within `32` ms of retail's; the cast fits `1.89` vsyncs before its gate |
-| `theeder_summon_mid_cast` | `0.964` | `+0.03` dB | `+389` | the score's held pad [seated from the state](#the-cast-channel-seats-the-scores-held-notes); the cast ends with retail's, `17` s in, so the score is over those seconds alone; the band runs on its arm table; the voice on the cast's own offset; the sweep strikes all three seats, as retail's does ([cast module](../cast-module/notes-seru.md#prot-0904-theeder)) |
-| `zenoir_summon_mid_cast` | `0.998` | `-0.03` dB | `-347` | opened on [the state's own pass](pcm-drive-late.md#where-a-voices-lateness-sits), where arm 3 drains its word to `0` exactly; [Monaural](#the-monaural-states); seconds `13..14` hold both struck seats' reaction cues ([settled](../../reference/re-settled-threads/audio.md#what-sounds-at-the-end-of-zenoirs-cast)), the port's a few vsyncs late on the module's frame step |
-| `nighto_summon_mid_cast` | `0.983` | `-0.08` dB | `+463` | the voice past the drive's wait aligns `9.7` vsyncs earlier than the engine's, inside the seek window |
+| `zeto_call_wave_mid_cast` | `0.9994` | `+0.01` dB | `+159` | the voice `XA11` channel `0` lands where retail's does, at the cue gain |
+| `zeto_big_wave_mid_cast` | `0.987` | `-0.03` dB | `+104` | the voice alike to `5.5` s (quarter-seconds at `0.99..1.00`); from `5.75` to `7.25` s, the party's hit and its reactions, the quarters read `0.33..0.74` with the level right, and the best fit at `6.75..7.0` s puts the engine's sounds `67` ms (four vsyncs) early. No retail cue capture of the cast exists |
+| `cort_mystic_shield_mid_cast` | `0.998` | `+0.00` dB | `-1070` | the cast fits `1.45` vsyncs before its gate ([a frame step](#the-cast-offset-reaches-a-frame-step)) |
+| `cort_guilty_cross_mid_cast` | `0.982` | `-0.02` dB | `+83` | the capture arms on [Mednafen's cost](#guilty-cross-runs-its-capture-arms-at-mednafens-cost); the voice `XA22` channel `5` lands within `32` ms of retail's; the gate is the [arm word's pass](#the-step-track-opens-on-the-states-instant) |
+| `theeder_summon_mid_cast` | `0.968` | `+0.03` dB | `+389` | the score's held pad [seated from the state](#the-cast-channel-seats-the-scores-held-notes); the cast ends with retail's, `17` s in, so the score is over those seconds alone; the band runs on its arm table; the voice on the cast's own offset; the sweep strikes all three seats, as retail's does ([cast module](../cast-module/notes-seru.md#prot-0904-theeder)) |
+| `zenoir_summon_mid_cast` | `0.999` | `-0.03` dB | `-347` | opened on [the state's own pass](pcm-drive-late.md#where-a-voices-lateness-sits), where arm 3 drains its word to `0` exactly; [Monaural](#the-monaural-states); seconds `13..14` hold both struck seats' reaction cues ([settled](../../reference/re-settled-threads/audio.md#what-sounds-at-the-end-of-zenoirs-cast)), the port's a few vsyncs late on the module's frame step |
+| `nighto_summon_mid_cast` | `0.988` | `-0.08` dB | `+463` | the voice past the drive's wait aligns `9.7` vsyncs earlier than the engine's, inside the seek window |
 | `orb_summon_mid_cast` | `0.995` | `0.00` dB | `+608` | the voice `64` ms after retail's, at retail's gain (`0.906` against `0.905`) |
-| `swordie_summon_mid_cast` | `0.990` | `+0.04` dB | `-1042` | the voice `6` ms after retail's, at retail's gain (`0.906` against `0.908`) |
-| `gilium_summon_mid_cast` | `0.991` | `+0.02` dB | `-1365` | the voice `6.0` vsyncs after mednafen's, inside the seek window; the state stands inside arm 1's `CdlSetloc` ([the selector seeks](pcm-drive-late.md#the-selector-seeks-when-the-side-band-drops)) |
+| `swordie_summon_mid_cast` | `0.997` | `+0.04` dB | `-1042` | the voice `6` ms after retail's, at retail's gain (`0.906` against `0.908`) |
+| `gilium_summon_mid_cast` | `0.997` | `+0.02` dB | `-1365` | the voice `6.0` vsyncs after mednafen's, inside the seek window; the state stands inside arm 1's `CdlSetloc` ([the selector seeks](pcm-drive-late.md#the-selector-seeks-when-the-side-band-drops)) |
 | `battle_gimard_tail_fire_a`, `_b` | `0.992`, `0.999` | `-0.10`, `+0.00` dB | | Tail Fire's two frames: the monster's own cues alone |
-| `zora_glare_petrify_pre` | `0.947` | `-0.01` dB | | Glare from inside the capture band's seek ([seated](pcm-drive.md#the-capture-bands-seek)); the voice `XA23` channel `7` |
-| `cort_evil_seru_magic_mid_cast` | `0.996` | `+0.04` dB | | Evil Seru Magic from inside the same seek; the voice `XA22` channel `6` |
-| `cort_mystic_circle_mid_cast` | `0.962` | `+0.04` dB | | [the drain](pcm-drive.md#what-the-drain-does-to-the-cast-rows) |
-| `gi_delilas_blazing_slash_mid_cast` | `0.995` | `-0.06` dB | | Blazing Slash from inside the capture band's seek, its offset on [the seated seek's reach](pcm-drive.md#a-seated-seek-reaches-a-step-and-a-vsync); the voice `XA20` channel `0` |
-| `che_delilas_megaton_press_mid_cast` | `0.999` | `0.00` dB | | Megaton Press, the same; channel `1` |
-| `lu_delilas_plasma_strike_mid_cast` | `0.996` | `-0.02` dB | | Plasma Strike, the same; channel `2`, [read from inside the file](pcm-drive-late.md#plasma-strikes-voice-starts-inside-its-file) |
+| `zora_glare_petrify_pre` | `0.948` | `-0.01` dB | | Glare from inside the capture band's seek ([seated](pcm-drive.md#the-capture-bands-seek)); the voice `XA23` channel `7` |
+| `cort_evil_seru_magic_mid_cast` | `0.997` | `+0.04` dB | | Evil Seru Magic from inside the same seek; the voice `XA22` channel `6` |
+| `cort_mystic_circle_mid_cast` | `0.991` | `+0.04` dB | | [the drain](pcm-drive.md#what-the-drain-does-to-the-cast-rows) |
+| `gi_delilas_blazing_slash_mid_cast` | `0.996` | `-0.06` dB | | Blazing Slash from inside the capture band's seek, its offset on [the seated seek's reach](pcm-drive.md#a-seated-seek-reaches-a-step-and-a-vsync); the voice `XA20` channel `0` |
+| `che_delilas_megaton_press_mid_cast` | `0.9997` | `0.00` dB | | Megaton Press, the same; channel `1` |
+| `lu_delilas_plasma_strike_mid_cast` | `0.999` | `-0.02` dB | | Plasma Strike, the same; channel `2`, [read from inside the file](pcm-drive-late.md#plasma-strikes-voice-starts-inside-its-file) |
 | `cort_evolved_final_crisis_mid_cast` | `0.997` | `+0.01` dB | | Final Crisis from inside its voice, `XA25`, [seated off the drive head](pcm-drive-late.md#a-voice-under-the-gate-stands-on-the-states-drive-head); the [wipe's freeze](pcm-drive.md#final-crisis-ends-on-a-frozen-party) |
 | `cort_evolved_ultra_charge_mid_cast` | `0.994` | `0.00` dB | | two windows; retail's arm `1` frames overrun their step ([Ultra Charge's gate](pcm-drive-late.md#ultra-charges-gate-is-inside-a-long-arm)), and the voice is [seated off the drive head](pcm-drive-late.md#a-voice-under-the-gate-stands-on-the-states-drive-head) |
 
@@ -196,7 +197,7 @@ Three party actions stand beside the casts, so a strike's sound is scored as a c
 |---|---|---|---|
 | `battle_melee_hit_spark` | `0.9990` | `-0.08` dB | a melee impact; `cast_core` `0.998` at `0.00` dB ([held cues once](pcm-cast-core.md#the-held-cues-sound-once), [the drain](pcm-drive.md#what-the-drain-does-to-the-cast-rows)) |
 | `noa_levelup_fight_pre` | `0.9996` | `0.00` dB | Noa's last blow; the engine's recording ends `20` vsyncs past the Done band, before the level-up banner, and the retail cue tail is silent past `0.5` s: no cue sounds for the level-up |
-| `player_steal_skeleton_pre` | `0.986` | `-0.04` dB | Vahn's arts string into the kill and the steal banner, `5.7` s of cues. On the engine's own clock every ring cue past the gate keys on retail's vsync (`25` of `25`, [the steal's frames](pcm-drive.md#the-steals-frames-stand-on-a-rung)), and the row is the one its recording's own steps read (`cast_steps`). What it keeps is the first shout, `13` samples off its recording's ([a shout on Mednafen's drive](pcm-residuals.md#a-shout-sounds-where-the-drive-reads-it)). Its shouts are `rand()` picks past the gate ([the stream at the gate](pcm-cast-core.md#the-stream-at-the-gate-is-the-states)) |
+| `player_steal_skeleton_pre` | `0.991` | `-0.04` dB | Vahn's arts string into the kill and the steal banner, `5.7` s of cues. On the engine's own clock every ring cue past the gate keys on retail's vsync (`25` of `25`, [the steal's frames](pcm-drive.md#the-steals-frames-stand-on-a-rung)), and the row is the one its recording's own steps read (`cast_steps`). What it keeps is the first shout, `13` samples off its recording's ([a shout on Mednafen's drive](pcm-residuals.md#a-shout-sounds-where-the-drive-reads-it)). Its shouts are `rand()` picks past the gate ([the stream at the gate](pcm-cast-core.md#the-stream-at-the-gate-is-the-states)) |
 
 `rim_elm_gimard_seru_capture_before` is not a row: the state stands partway into its action, and the gate
 replays the action from its start, about thirty vsyncs before the recording opens.
@@ -250,10 +251,10 @@ each batch keys where its pass's priced CPU work ends (`World::battle_ring_drain
 
 | State | `cast` (the engine's steps) | `cast_steps` (mednafen's steps) |
 |---|---|---|
-| `cort_guilty_cross_mid_cast` | `0.972` | `0.981` |
-| `zenoir_summon_mid_cast` | `0.998` | `0.998` |
-| `theeder_summon_mid_cast` | `0.964` | `0.964` |
-| `swordie_summon_mid_cast` | `0.990` | `0.990` |
+| `cort_guilty_cross_mid_cast` | `0.982` | `0.982` |
+| `zenoir_summon_mid_cast` | `0.999` | `0.999` |
+| `theeder_summon_mid_cast` | `0.968` | `0.968` |
+| `swordie_summon_mid_cast` | `0.997` | `0.998` |
 
 These states are Mednafen's, and the `cast` channel's child runs Mednafen's own CD timing
 (`CdTiming::Mednafen`, [emulator timing](../../tooling/emulator-timing.md#cd-response-psxcdccpp)):
@@ -261,7 +262,7 @@ Theeder, Zenoir and Swordie on the steps their recordings ran, every other arm o
 CD response moves the arms: on PCSX-Redux's, Zenoir's arms 8 to 12 run at `4`, where Mednafen's polls
 take a fifth of the CPU and the recording runs them at `2`.
 
-Guilty Cross's whole loss is the step. Theeder's is not: mednafen runs its arms `6` to `12` at `1` or `2`
+Guilty Cross's step is held to Mednafen's ([below](#guilty-cross-runs-its-capture-arms-at-mednafens-cost)), and its `cast` reads as `cast_steps` does. Theeder's loss is not the step: mednafen runs its arms `6` to `12` at `1` or `2`
 against the table's `3` and `4`, and the score moves by `0.01` either way. Zenoir's arms match, and what
 its row keeps is the cast's sound against them: the ring cues of arm 12 key about four vsyncs ahead of
 retail's, two of them the arm's own lead, and the voice sits about two vsyncs late against the track.
@@ -284,8 +285,20 @@ step-`3` frames key it two in (the ring drains behind the frame's work,
 
 `MEDNAFEN_CAPTURE_ARM_COST_TAILS` (`crates/engine-cast/src/cast_module_frame_step.rs`) holds those rows,
 Mednafen only: the child's band drops to `2` at vsync `232`, enters arm `4` at `312` and returns to `3`
-at `368`, and `cast` reads `0.972` against `cast_steps`'s `0.981` on the recording's own steps; arm `4`'s
-cues key a vsync early, on the pass arm `3`'s countdown lands on at step `2`. Grade `capture`.
+at `368`, and `cast` reads `0.982`, as `cast_steps` does on the recording's own steps. On the engine's
+own clock the five cues key at console vsyncs `313`, `361`, `382`, `487` and `499` of its recording; the step-track run keys
+`314`, `362`, `384`, `486` and `498`.
+
+The voice measures the cues against retail's sound. Subtracted from both recordings as the decoded
+clip (`XA22` channel `5`, fitted in gain and lag), it leaves the cues alone, and fitted one by one
+(`0.14` s from each key) on the cast-core recording that keeps retail's frames
+([the score muted, not stopped](pcm-residuals.md#a-shout-sounds-where-the-drive-reads-it)), retail's
+cues sound at `313.9`, `361.9`, `382.9`, `487.9` and `499.9` on the voice's clock: spaced `48`, `21`,
+`105`, `12`, the engine's own spacing, every cue `0.9` vsync behind the engine's against the voice. The
+stopped-score recording puts the last three a vsync later, its own frames, not retail's. The
+step-track run keys the first three on the engine's spacing and the last two three vsyncs early. The
+last two read `1.000` at their own shift, so pitch, envelope, level and voice are retail's.
+Grade `capture`.
 
 Swordie's loss is the step as well, and it sits in the kill. The finish's three ring cues (`0x18` twice,
 then `0x27A`, at `839`, `875` and `917` vsyncs from the state) fit `4.6` to `7.6` vsyncs behind the

@@ -308,6 +308,10 @@ pub struct AudioState {
     /// world ([`Self::bgm_slot_stops`]) falls silent at each until the next
     /// start installs.
     pub(crate) bgm_slot_stops: u32,
+    /// How many times op `0x35` sub-op `4` has replayed the slot's score
+    /// (`FUN_80026478` at `0x801E0180`), which starts it from its top
+    /// whether or not a pause held it.
+    pub(crate) bgm_replays: u32,
     /// Vsyncs left of the score's volume fade a timed release's arm started
     /// (`FUN_80062004`'s decrescendo; [`super::field_frame_units::score_fade_vsyncs`]).
     /// A stop of the slot's occupant ends it.
@@ -519,6 +523,15 @@ impl AudioState {
         self.bgm_slot_stops
     }
 
+    /// How many times op `0x35` sub-op `4` has replayed the slot's score
+    /// from its top (`FUN_80026478`): a score counted off the world restarts
+    /// at each, paused or stopped before it or not.
+    ///
+    /// REF: FUN_80026478
+    pub fn bgm_replays(&self) -> u32 {
+        self.bgm_replays
+    }
+
     /// Whether the field script holds the BGM slot paused (sound-flags bit
     /// 1; see the field's doc).
     pub fn bgm_script_paused(&self) -> bool {
@@ -566,6 +579,7 @@ impl AudioState {
             sound_release: legaia_engine_system::sound_state::SoundReleaseTimer::default(),
             pending_sound_release: false,
             bgm_slot_stops: 0,
+            bgm_replays: 0,
             bgm_fade_vsyncs: 0,
             start_pending_commit: false,
             bgm_script_paused: false,

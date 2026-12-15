@@ -10,10 +10,13 @@ impl Camera {
     pub fn tick_on_stream<W: CameraWorld + ?Sized>(&mut self, world: &mut W) {
         self.release_unheld_shot(world);
         self.zone.player_shake_draws = world.take_player_shake_draws();
+        self.zone.mover_shake_draws = world.take_mover_shake_draws();
         self.zone.shake_seed = world.rng_state();
         self.tick(world);
         world.set_rng_state(self.zone.shake_seed);
         self.zone.player_shake_draws = None;
+        self.zone.mover_shake_draws = None;
+        world.set_camera_mover_live(self.mover.is_some());
     }
 
     /// Hand a staged shot nobody holds back to the follow ease.
@@ -173,12 +176,20 @@ impl Camera {
             let arrived = mv.tick(dt);
             // A mover the walk did not reach this vsync stores nothing.
             if dt > 0 {
-                mv.store_frame(
-                    &mut self.globals.0,
-                    &mut self.zone.shake_offset,
-                    u32::from(world.camera_shake_amplitude()),
-                    &mut self.zone.shake_seed,
-                );
+                match self.zone.mover_shake_draws.take() {
+                    Some(draws) => mv.store_frame_drawn(
+                        &mut self.globals.0,
+                        &mut self.zone.shake_offset,
+                        u32::from(world.camera_shake_amplitude()),
+                        draws,
+                    ),
+                    None => mv.store_frame(
+                        &mut self.globals.0,
+                        &mut self.zone.shake_offset,
+                        u32::from(world.camera_shake_amplitude()),
+                        &mut self.zone.shake_seed,
+                    ),
+                }
             }
             if arrived {
                 self.mover = None;
@@ -485,6 +496,55 @@ impl Camera {
         world.set_rng_state(self.zone.shake_seed);
         self.zone.player_shake_draws = None;
         self.zone.spawn_eased = true;
+    }
+
+    /// The spawn frame's follow arm for a player who stood still since the
+    /// last pass. Retail's player tick runs `FUN_801DB510` + `FUN_801DAA50`
+    /// at `0x801D1834` / `0x801D183C` whenever the player was free at the
+    /// tick's lock read, and the walk-on record's first slice runs after the
+    /// tick. An unmoved player gives the ease nothing to compose or pin, but
+    /// the edge clamp still runs, against the window of the block the tick's
+    /// per-frame re-query just loaded ([`Self::requery_zone_block`]), so the
+    /// slice's own op `0x46` and its glide arm come after it: `noaru`
+    /// `P2[29]`'s poke frame clamps focus `z` from `-12544` to `-10112` on
+    /// the new tile's window `[-8, -11, 8, 33]`, ahead of the record's
+    /// `46 24 F8 F5 08 30`, and its `80`-frame glide leaves from there.
+    ///
+    /// A moved player's pass is [`Self::ease_ahead_of_spawn_slice`].
+    ///
+    /// REF: FUN_801D1344, FUN_801DB510, FUN_801DAA50
+    pub(super) fn clamp_ahead_of_spawn_slice<W: CameraWorld + ?Sized>(&mut self, world: &W) {
+        if self.mover.is_some()
+            || self.script_owns_focus
+            || self.mode != CameraMode::Follow
+            || !self.zone.active
+            || !self.zone.follow_enabled
+            || world.story_flags() & CAMERA_HOLD_FLAG != 0
+            || world.scene_mode() == legaia_engine_mode::mode::SceneMode::Menu
+            || !zone_camera_scene(world)
+            || !world.cutscene_timeline_holds_camera()
+            || self.zone.prev_timeline
+            || world.field_player_locked_at_walk_gate()
+        {
+            return;
+        }
+        let Some(at_tick) = world.player_pos_at_player_tick() else {
+            return;
+        };
+        if Some(at_tick) != self.zone.prev_player {
+            return;
+        }
+        let clamped = crate::camera_zone::clamp_focus(
+            [self.globals.0[6], self.globals.0[8]],
+            self.zone.config.mode_nibble(),
+            self.zone.attrs.kind != 0,
+            self.zone.attrs.box_bytes,
+            self.zone.view_window,
+            world.scene_save_allowed(),
+            world.script_focus_override_at_player_tick(),
+        );
+        self.globals.0[6] = clamped[0];
+        self.globals.0[8] = clamped[1];
     }
 
     fn held_shake_under_script<W: CameraWorld + ?Sized>(&mut self, world: &W, skip: bool) {

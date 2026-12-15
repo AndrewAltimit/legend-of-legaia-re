@@ -26,6 +26,47 @@ impl LegaiaRuntime {
     pub fn play_resync_sim_clock(&mut self) {
         self.sim_stepper.resync();
     }
+
+    /// Whether the loaded disc is a PAL one (French, German, Italian or
+    /// Spanish): the page lists its *PAL speed* box only then.
+    pub fn play_pal_disc(&self) -> bool {
+        self.disc_version.is_some_and(|v| v.is_pal())
+    }
+
+    /// The *PAL speed (50 Hz)* option (`OptionsState::pal_clock`, persisted
+    /// like the native config).
+    pub fn pal_clock(&self) -> bool {
+        self.options_state.pal_clock
+    }
+
+    /// Turn the PAL speed option on or off: on a PAL disc the sim and the
+    /// music move to the 50 Hz clock (the native window's `F12` row and
+    /// `--pal-50hz`, through the same stepper and sequencer rate).
+    pub fn set_pal_clock(&mut self, on: bool) {
+        if self.options_state.pal_clock != on {
+            self.options_state.pal_clock = on;
+            self.persist_and_apply_options();
+        }
+    }
+}
+
+impl LegaiaRuntime {
+    /// Put the sim and the music on the clock the PAL speed option asks
+    /// for: 50 Hz on a PAL disc with it on, 60 Hz otherwise. The stepper is
+    /// re-rated only on a change; a playing score moves over at its next
+    /// flush (`sequencer::set_vsync_hz`).
+    pub(crate) fn apply_pal_clock(&mut self) {
+        use legaia_engine_field::frame_step::VsyncRate;
+        let rate = if self.options_state.pal_clock && self.play_pal_disc() {
+            VsyncRate::Pal
+        } else {
+            VsyncRate::Ntsc
+        };
+        if self.sim_stepper.tick_secs() != rate.tick_secs() {
+            self.sim_stepper.set_rate(rate);
+        }
+        legaia_engine_audio::sequencer::set_vsync_hz(rate.hz());
+    }
 }
 
 #[cfg(test)]
@@ -43,5 +84,25 @@ mod tests {
         }
         rt.play_resync_sim_clock();
         assert_eq!(rt.play_drain_sim_steps(10.0), 0);
+    }
+
+    /// The PAL speed option moves the page's clock only on a PAL disc: with
+    /// no disc it is stored and the stepper stays at 60 Hz. (A PAL disc's
+    /// 50 Hz is not asserted here: the sequencer rate is process-wide, and
+    /// this binary's audio tests read it.)
+    #[test]
+    fn the_pal_speed_option_needs_a_pal_disc() {
+        let mut rt = LegaiaRuntime::new();
+        rt.set_pal_clock(true);
+        assert!(rt.pal_clock() && !rt.play_pal_disc());
+        assert_eq!(
+            rt.sim_stepper.tick_secs(),
+            legaia_engine_field::frame_step::TICK_SECS
+        );
+        rt.set_pal_clock(false);
+        assert_eq!(
+            rt.sim_stepper.tick_secs(),
+            legaia_engine_field::frame_step::TICK_SECS
+        );
     }
 }

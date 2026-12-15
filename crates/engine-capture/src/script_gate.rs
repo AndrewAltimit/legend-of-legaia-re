@@ -162,6 +162,9 @@ pub struct ScriptGate {
     /// Set once [`Self::drive_resume`] has started the record ahead of
     /// [`SCRIPT_RESUME_TICK`].
     pub resumed_early: std::cell::Cell<bool>,
+    /// The tick the gate's box first stood whole and waiting, for a gate
+    /// past the page's press ([`Self::advance_pad`]'s collapse hold).
+    pub page_up_since: std::cell::Cell<Option<u64>>,
     /// A text gate caught while the pager still types its page: the typing
     /// row's window index (`_DAT_801F3530`) and the reveal counter
     /// (`_DAT_801F2748`) of pager state `0x0B`. `None` for a page that is up
@@ -431,6 +434,7 @@ impl ScriptGate {
             retire_watch: std::cell::Cell::new((false, false)),
             system_pc,
             resumed_early: std::cell::Cell::new(false),
+            page_up_since: std::cell::Cell::new(None),
             typing,
             pager,
             latch,
@@ -979,6 +983,36 @@ impl ScriptGate {
         {
             return legaia_engine_system::input::PadButton::Cross.mask();
         }
+        // A capture just past a page's press, the box collapsing: the frame
+        // on screen is the display lag before the press, and shows the page
+        // whole and waiting with its mark, so the recorded player let it type
+        // out and stand. The replay pressed through the typing (which
+        // completes a page at once) and on the page's first waiting call, and
+        // the frame the lag back still typed its first row
+        // (`juui1_vortex_gala_box`). Let the page type out, and hold the
+        // press until it has stood longer than the lag.
+        if self
+            .pager
+            .as_ref()
+            .is_some_and(|p| PagerPhase::is_collapse(p.state))
+        {
+            match self.panel(world) {
+                Some(d) if d.is_waiting_for_input() => {
+                    let since = self.page_up_since.get().unwrap_or(tick);
+                    self.page_up_since.set(Some(since));
+                    if tick - since < COLLAPSE_PAGE_HOLD_TICKS {
+                        return 0;
+                    }
+                }
+                // A press while the page types completes it at once: let it
+                // type out, as the frame on screen shows it whole.
+                Some(_) => {
+                    self.page_up_since.set(None);
+                    return 0;
+                }
+                None => self.page_up_since.set(None),
+            }
+        }
         match self.context(world) {
             Some(c) if c.dialog_open && c.pc != self.pc && c.page_lead != Some(self.pc) => {
                 legaia_engine_system::input::PadButton::Cross.mask()
@@ -1129,6 +1163,10 @@ pub fn last_wait_frame(bc: &[u8], pc: usize, wait: i16, step: u16) -> bool {
 /// record the scene's own entry starts (the credits' vignette driver) is
 /// found running instead, and the settle-window sample stays the ungated one.
 pub const SCRIPT_RESUME_TICK: u64 = crate::SETTLE_TICKS;
+
+/// Ticks a gate past a page's press holds the page whole before the replay
+/// presses: longer than the display lag, so the displayed frame shows it up.
+pub const COLLAPSE_PAGE_HOLD_TICKS: u64 = 12;
 
 /// Start the gate's record from its first opcode when no engine context runs
 /// it. A capture inside a partition-2 record the card-load resume does not
@@ -1620,6 +1658,7 @@ mod tests {
             retire_watch: std::cell::Cell::new((false, false)),
             system_pc: Some(159),
             resumed_early: std::cell::Cell::new(false),
+            page_up_since: std::cell::Cell::new(None),
             typing: None,
             pager: None,
             latch: None,

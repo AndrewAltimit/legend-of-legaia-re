@@ -310,8 +310,20 @@ impl CameraWorld for World {
         self.locomotion.shake_amplitude_at_player_tick
     }
 
+    fn script_focus_override_at_player_tick(&self) -> [i16; 2] {
+        self.locomotion.script_focus_at_player_tick
+    }
+
     fn take_player_shake_draws(&mut self) -> Option<[u32; 2]> {
         self.locomotion.player_shake_draws.take()
+    }
+
+    fn take_mover_shake_draws(&mut self) -> Option<[u32; 2]> {
+        self.locomotion.mover_shake_draws.take()
+    }
+
+    fn set_camera_mover_live(&mut self, live: bool) {
+        self.locomotion.camera_mover_live = live;
     }
 
     fn peek_player_shake_draws(&self) -> Option<[u32; 2]> {
@@ -332,6 +344,9 @@ impl CameraWorld for World {
 
     fn take_camera_zone_requests(&mut self) -> Vec<CameraZoneRequest> {
         World::take_camera_zone_requests(self)
+    }
+    fn take_camera_zone_request_players(&mut self) -> Vec<Option<[i32; 3]>> {
+        World::take_camera_zone_request_players(self)
     }
 
     fn drain_field_events(&mut self) -> Vec<FieldEvent> {

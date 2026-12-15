@@ -14,7 +14,6 @@ pub mod launcher;
 pub mod platform;
 pub mod replay;
 pub mod scenarios;
-pub mod startup_guard;
 pub mod touch_host;
 pub mod window;
 pub mod window_placement;

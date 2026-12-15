@@ -298,8 +298,10 @@ impl App {
             Some(p) => format!("{p}  |  {}", self.base_title),
             None => self.base_title.clone(),
         };
+        // The program's name last, so a task switcher full of windows still
+        // says which one is the viewer.
         if let Some(w) = &self.window {
-            w.set_title(&title);
+            w.set_title(&format!("{title}  -  Legaia asset viewer"));
         }
     }
 
@@ -636,8 +638,11 @@ impl ApplicationHandler for App {
         if self.window.is_some() {
             return;
         }
+        let icon = crate::window_icon_rgba()
+            .and_then(|(rgba, w, h)| winit::window::Icon::from_rgba(rgba, w, h).ok());
         let attrs = WindowAttributes::default()
-            .with_title("legaia asset viewer")
+            .with_title("Legaia asset viewer")
+            .with_window_icon(icon)
             .with_inner_size(winit::dpi::LogicalSize::new(1024, 768));
         // A failure here (no display, no GPU adapter the renderer can use)
         // ends the run with a sentence instead of a panic backtrace.

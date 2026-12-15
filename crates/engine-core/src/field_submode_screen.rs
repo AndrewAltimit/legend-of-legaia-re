@@ -130,6 +130,14 @@ pub struct SubmodeScreen {
     /// The dispatcher retired the actor - retail's `_DAT_8007B450 = 1`, which
     /// is the op-`0x49` Done signal.
     pub done: bool,
+    /// The dispatcher retired the actor on this actor pass. Retail's driver
+    /// node sits behind the record contexts in the walk `FUN_8002519C`, so a
+    /// record parked on `_DAT_8007B450` reads the `1` on the pass after the
+    /// one that wrote it: `bubu1` `P2[1]`'s Ra-Seru notice retires on the
+    /// pass from vsync `278` and the record leaves its `49 08` on the pass
+    /// from `280` (`captures/film-retail/_w82-s5b/bubu1_p2_1`, watch on
+    /// `0x8007B450`). Cleared at the head of the next pass.
+    pub retired_this_pass: bool,
     /// Whatever the last tick drew and did, for a renderer to consume.
     pub frame: HubFrame,
     /// `FUN_801E9DC8`'s return for the confirm panel, supplied by the host
@@ -285,7 +293,14 @@ impl SubmodeScreen {
 
     /// Did a screen armed by `owner` hand the frame back?
     pub fn is_done_for(&self, owner: Op49ParkOwner) -> bool {
-        self.done && self.owner == owner
+        self.done && !self.retired_this_pass && self.owner == owner
+    }
+
+    /// Did a screen armed by `owner` retire on this pass, behind the record
+    /// that parks on it ([`Self::retired_this_pass`])? The park still reads
+    /// the screen up.
+    pub fn is_retiring_for(&self, owner: Op49ParkOwner) -> bool {
+        self.done && self.retired_this_pass && self.owner == owner
     }
 
     /// Every text/sprite draw the last tick produced.

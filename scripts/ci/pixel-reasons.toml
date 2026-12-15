@@ -48,7 +48,7 @@ id = "fog-sheets-newest-offset-word"
 kind = "test-setup"
 method = "correct"
 what = "A field state's fog sheets are seated rewound to the displayed pass (retail_fog_displayed), but stood against the camera's eased vertical offset _DAT_8007BCAC as the RAM holds it on its newest pass (LEGAIA_SEAT_FOG_OFFSET). The displayed frame's sheets stood on an older value of the ease, which the RAM no longer holds, so every sheet sits a few units high and its blend edges land on other pixels."
-how = "concnow_field_door_hop (RAM word 163, rising toward its gap 226 = target 6 less footing -220), with its fog tint seated (LEGAIA_SEAT_FOG_TINT, 106): LEGAIA_RC_ENV_OVERRIDE='LEGAIA_SEAT_FOG_OFFSET=157', the best of a sweep over 130..171; .7841 seated, .9507 corrected."
+how = "concnow_field_door_hop (RAM word 163, rising toward its gap 226 = target 6 less footing -220), with its fog tint seated (LEGAIA_SEAT_FOG_TINT, 106): LEGAIA_RC_ENV_OVERRIDE='LEGAIA_SEAT_FOG_OFFSET=157', the best of a sweep over 130..171; .7960 seated, .9954 corrected."
 evidence = "92% of the still's differing pixels (14583 of 15817) lie where the engine's frame changes when the sheets are dropped (LEGAIA_SEAT_FOG=x), and nearly all differ by one or two 5-bit steps in grey. The sweep reads 163 .7793 (seated), 160 .8170, 158 .8366, 157 .8791, 156 .8676, 155 .8608, 154 .8452, 150 .7955, 145 .7629, 140 .7390: one basin below the RAM's word, on the side the ease rises from. The ease steps by the gap over 16 while the player moves and by one once he stands (FUN_801DA390), so the passes between the displayed table and the save leave the older word unknown; the RAM's player stands settled on the save's pass (+0x16 == +0x1E, +0x18 == +0x20)."
 
 [[cause]]
@@ -116,9 +116,17 @@ how = "Mask the box's text area, (20, 6) 284 x 56."
 evidence = "ot-soft over the state: record 1 draws the page at rest with its mark (the engine's frame) and record 0 the scroll's last step, two pixels short and unmarked; the capture matches neither (2901 and 3764 pixels) and stands a further ten pixels back. The page mark's timer (0x801C6014) reads 10 on its frame 0, a wait that began inside the display lag on this scene's frame step, so the displayed frame belongs to the scroll arm the RAM has left. A gate on the wait takes no displayed frame (ScriptGate::takes_displayed_frame is for a pager arm the RAM still stands in); a retake the lag less the mark's timer back would need the engine's scroll on retail's frame step."
 
 [[cause]]
-id = "save-title-outline-under-darkening"
-kind = "engine-gap"
-method = "mask"
-what = "The card screen's header tab draws its 'Load' title under the 'Now checking' panel's subtractive darkening (B - F, grey 0x50). Retail's glyph outline, a dark texel of the font CLUT, floors at black; the port darkens a text under the quad by taking the grey off its tint (SaveScreenDarken: both hosts draw text after sprites), which is exact for the glyph's ink and leaves the outline at texel times the lowered tint, two 5-bit steps over black."
-how = "Mask the title's glyph box, (35, 13) 34 x 15."
-evidence = "ot-soft over load_slot2_grid (record 1) reproduces the capture to the pixel; the title's four glyph sprites (0x64, CLUT 0x7F8D, at (35..55, 13)) link ahead of the full-screen 0x2B quad of colour 0x505050 in bucket 1068, and each of the 78 differing pixels is owned by that quad, reads (0, 0, 0) in retail and (2, 2, 2) in the engine, on the glyphs' outline."
+id = "backdrop-wind-across-inject-gap"
+kind = "unrecoverable"
+method = "correct"
+what = "nivora_duel_pre_plasma_strike's horizon mist ribbon (the kept object 1, slot-1 Y angle 0x800891D2) stands one unit short of retail's through the whole film. The probe injects the cast 37 vsyncs past the state, and the seat winds the 18 passes between at the first row's step (step 2, one unit each); retail's frames fit one more unit, a wind the state's RAM and the recording's rows do not hold."
+how = "film-strict.py --gate --only nivora_duel_pre_plasma_strike__7B --engine-env LEGAIA_BATTLE_BACKDROP_YAW=6888 (the seat's 6887 plus one)."
+evidence = "FUN_80046A20 winds the angle step >> 1 a pass (0x80046D34..0x80046D5C). A +-1 sweep of the seat over the 102 films whose stage keeps object 1 raises only this film at +1 (.9859 -> .9939) and map01_gomboo_steal at -1 (fixed in the seat's opening-pass rule); every other film falls at either side, so the seat's rule holds wherever the rows carry the passes."
+
+[[cause]]
+id = "strike-attacker-drawn-uncued"
+kind = "unrecoverable"
+method = "correct"
+what = "battle_deroa_spoon_v2_strike's Spoon and battle_stone_gizam_v2_strike's Gizam, the striking monster in seat 4, draw one or two 5-bit steps brighter than retail. The displayed frame is the strike's first pass, where the seat's tint blend +0x0C was still draining: FUN_80050120's decay arm takes 0x20 a vsync off a 0x2000 stamp (on the Spoon, the cue group of seat 3's Hyper Heal on it), and while it is non-zero the tint pass FUN_8004A908 hands it to the node's +0x78 as the weight toward the neutral lanes (0x8004AA70) in place of the near arm's a3 << 2. The blend is spent by the RAM's pass, so the state carries no trace of when it ran out; the engine cues at the near arm (0x50C) where retail's frame cued at 0x80 or less."
+how = "LEGAIA_RC_ENV_OVERRIDE='LEGAIA_DIAG_TINT_SET=4:-:0' (seat 4's weight 0, its colour kept)."
+evidence = "PCSX-Redux replays with store watches on the seat's +0x0C and its node's +0x78: from deroa_spoon_v2_pre_hyper_heal the heal stamps 0x2000 at 0x801E24F0, the decay arm drains it once the lanes are home, and the node's weight reads 0x140 / 0xE0 / 0x80 / 0x20 on the last passes before the strike loop's second pass and 0x4F4 / 0x4C8 (near arm, 0x8004AA80) from there on; from battle_stone_zenoir_v2_fire_claw_mid_cast Gizam's reads 0xA0 / 0x40, then 0x4B0, the same way. The only other writer of the node's colour and weight is the after-image pass (0x800493D4 / 0x800493DC), which the tint pass overwrites the same pass. The Spoon's flat packets (CLUT 0x7901, baked 88) solved against the state's VRAM admit 86..91 on retail's frame (weight under 0x130) and 100..102 on the engine's. A sweep of weight 0 on every monster seat over the 170 latch-down strike stills raises only these two (.9794 -> .9994, .9649 -> .9894)."

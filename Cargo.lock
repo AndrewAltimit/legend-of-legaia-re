@@ -1739,6 +1739,9 @@ dependencies = [
 [[package]]
 name = "legaia-app-theme"
 version = "0.1.0"
+dependencies = [
+ "libc",
+]
 
 [[package]]
 name = "legaia-art"
@@ -1824,6 +1827,7 @@ dependencies = [
  "legaia-ui-formats",
  "libc",
  "log",
+ "png",
  "psx-seq",
  "psx-tim",
  "psx-vab",
@@ -3404,6 +3408,7 @@ dependencies = [
  "legaia-engine-session",
  "legaia-engine-system",
  "legaia-engine-ui",
+ "legaia-engine-vm",
  "legaia-expansion-format",
  "legaia-font",
  "legaia-game-tables",

@@ -1658,14 +1658,19 @@ pub fn rewind_floor_bob(
 }
 
 /// Every `4C D8` morph-weight actor's envelope (`+0x0C == 0x8002174C`,
-/// [`legaia_engine_field::morph_weight_apply::MorphWeightEnvelope`]), taken back
-/// by the display lag the way [`retail_morphs`] takes its lanes: the frame on
-/// screen was built before the state's tick stepped the ramp.
+/// [`legaia_engine_field::morph_weight_apply::MorphWeightEnvelope`]) at the
+/// weight the frame on screen blended its mesh at: the RAM's taken back the
+/// display lag the way [`retail_morphs`] takes its lanes, and one step more,
+/// since the handler's apply pass reads `+0x6E` (`0x80021838`) before its
+/// tail steps it (`0x80021880..0x8002190C`). `jagaroom_field_door_hop`'s
+/// six actors seated two steps back drew the room's walls one step swollen
+/// past the capture (`9471` pixels off); three steps back, `51`.
+// REF: FUN_8002174C
 pub fn retail_morph_weights(
     ram: &[u8],
 ) -> Vec<legaia_engine_capture::field_seeds::MorphWeightSeed> {
     let step = i32::from(crate::retail_compare_battle::frame_step(ram).max(1));
-    let lag = crate::retail_compare_battle::DISPLAY_LAG_PASSES as i32;
+    let lag = crate::retail_compare_battle::DISPLAY_LAG_PASSES as i32 + 1;
     crate::retail_compare_script::actor_nodes(ram)
         .into_iter()
         .filter(|&n| game_anchors::u32_at(ram, n + 0x0C) == 0x8002_174C)
@@ -1892,6 +1897,56 @@ pub fn retail_fog_live(ram: &[u8]) -> Vec<legaia_engine_field::fog_particles::Fo
     retail_fog_stepped_back(ram, 0)
 }
 
+/// The player actor pointer `FUN_8003F3FC` reads for its proximity box
+/// (`lui v1,0x8008` / `lw v1,-0x3C9C(v1)` at `0x8003F64C`): `+0x14` / `+0x16`
+/// / `+0x18` its `x` / `y` / `z`.
+const FOG_PLAYER_PTR: u32 = 0x8007_C364;
+
+/// The packed held pad word the fog walk masks with
+/// [`legaia_engine_field::fog_particles::FOG_DPAD_MASK`]
+/// (`lw v1,-0x47B0(v1)` at `0x8003F6D0`).
+const FOG_HELD_PAD: u32 = 0x8007_B850;
+
+/// The fog camera offset `FUN_8003F3FC` takes off a record's `y`
+/// (`lw v0,0x994(gp)` at `0x8003F448`).
+const FOG_Y_OFFSET: u32 = 0x8007_BCAC;
+
+/// How many more steps than its rate one walk aged a record: the walk ages a record again inside the player's box
+/// (`0x8003F64C..0x8003F710`), three times more again with a D-pad bit
+/// held, tested on the record's position before that pass's drift. The
+/// player and the pad are the state's, taken to stand through the passes.
+fn fog_box_extra_steps(ram: &[u8], x: i32, z: i32, y: i16) -> i32 {
+    use legaia_engine_field::fog_particles::{FOG_DPAD_MASK, FOG_PLAYER_BOX};
+    let player = game_anchors::u32_at(ram, FOG_PLAYER_PTR);
+    if (player & 0xFFE0_0000) != 0x8000_0000 {
+        return 0;
+    }
+    let p = [0x14u32, 0x16, 0x18].map(|o| i32::from(game_anchors::i16_at(ram, player + o)));
+    let sy = i32::from(y) - game_anchors::u32_at(ram, FOG_Y_OFFSET) as i32;
+    let held = game_anchors::u32_at(ram, FOG_HELD_PAD) & FOG_DPAD_MASK != 0;
+    let (sx, sz) = (x >> 4, z >> 4);
+    let [bx, by, bz] = FOG_PLAYER_BOX;
+    let inside = sx - bx < p[0]
+        && p[0] < sx + bx
+        && sz - bz < p[2]
+        && p[2] < sz + bz
+        && sy - by < p[1]
+        && p[1] < sy + by;
+    match (inside, held) {
+        (false, _) => 0,
+        (true, false) => 1,
+        (true, true) => 4,
+    }
+}
+
+#[cfg(test)]
+pub(super) fn retail_fog_stepped_back_for_test(
+    ram: &[u8],
+    back: i32,
+) -> Vec<legaia_engine_field::fog_particles::FogParticle> {
+    retail_fog_stepped_back(ram, back)
+}
+
 fn retail_fog_stepped_back(
     ram: &[u8],
     back: i32,
@@ -1900,6 +1955,7 @@ fn retail_fog_stepped_back(
     if (pool & 0xFFE0_0000) != 0x8000_0000 {
         return Vec::new();
     }
+    let dt = i32::from(crate::retail_compare_battle::frame_step(ram).max(1));
     let in_flight = retail_fog_in_flight(ram);
     (0..legaia_engine_field::fog_particles::FOG_POOL_SLOTS as u32)
         .map(|i| pool + 0xA4 + i * 0x18)
@@ -1911,16 +1967,32 @@ fn retail_fog_stepped_back(
             let rate = game_anchors::u16_at(ram, r + 2);
             let vx = game_anchors::u8_at(ram, r + 6) as i8;
             let vz = game_anchors::u8_at(ram, r + 7) as i8;
+            let y = game_anchors::i16_at(ram, r + 0x10);
+            let mut x = game_anchors::u32_at(ram, r + 8) as i32;
+            let mut z = game_anchors::u32_at(ram, r + 0xC) as i32;
+            let mut age = i32::from(game_anchors::u16_at(ram, r));
+            // One pass at a time, newest first: the drift comes off first,
+            // then the age, its proximity share read at the position the
+            // pass started from.
+            let mut left = back;
+            while left > 0 {
+                let d = left.min(dt);
+                x -= i32::from(vx) * d;
+                z -= i32::from(vz) * d;
+                let step = i32::from(rate) * d;
+                age -= step * (1 + fog_box_extra_steps(ram, x, z, y));
+                left -= d;
+            }
             legaia_engine_field::fog_particles::FogParticle {
-                age: game_anchors::u16_at(ram, r).wrapping_sub((i32::from(rate) * back) as u16),
+                age: age as u16,
                 rate,
                 slot: game_anchors::u8_at(ram, r + 4),
                 alive: true,
                 vx,
                 vz,
-                x: game_anchors::u32_at(ram, r + 8) as i32 - i32::from(vx) * back,
-                z: game_anchors::u32_at(ram, r + 0xC) as i32 - i32::from(vz) * back,
-                y: game_anchors::i16_at(ram, r + 0x10),
+                x,
+                z,
+                y,
                 grey: game_anchors::u8_at(ram, r + 0x14),
             }
         })
@@ -2519,6 +2591,21 @@ pub(super) fn cell_fx_displayed_phase(
         step,
         lag,
     );
+    // A program with counted loops and `2F 05` writes, walked along its
+    // executed path (`cycler_traced_adds`).
+    let walked = walked.or_else(|| {
+        let reg = |o: u32| game_anchors::u16_at(ram, n + o);
+        cycler_traced_adds(
+            &words,
+            [(reg(0x88), reg(0x8C)), (reg(0x8A), reg(0x8E))],
+            pc,
+            k,
+            [fx.h_add, fx.s_add, fx.v_add],
+            vel,
+            step,
+            lag,
+        )
+    });
     match walked {
         Some([h, s, v]) => Some(legaia_engine_field::clut_cell_fx::ClutCellFx {
             h_add: h,

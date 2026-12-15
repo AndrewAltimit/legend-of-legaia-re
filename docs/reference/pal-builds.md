@@ -40,18 +40,20 @@ The text encoding, the accent cells and the route that lifts an official transla
 | Opening narration, in the dialog face with its accents | yes, against a retail recording | by the same code | yes, against a retail recording | yes, against a retail recording |
 | Dialog rows in the disc's language, accents drawn | yes | yes | not captured | yes, against a retail recording |
 | First town, pause menu, item list | yes | yes | yes | yes, against a retail recording |
-| A battle: prompt, command ring, a spell, damage | yes | yes | yes | yes |
+| A battle: prompt, command ring, a spell, damage | yes | yes | yes | yes, against a retail recording |
 | PAL spoils and unboosted monsters | by the disc's build | same | same | same |
 | Name entry: the disc's letter grid and labels | by the same code | yes, against a retail recording | by the same code | yes, against a retail recording |
 | Shops, minigames, the rest of the story | not verified | not verified | not verified | not verified |
 | Legaia Explorer, asset viewer | read through the map | same | same | Explorer launched and looked at |
 | Browser play page | by the same code | same | same | title and opening narration, in headless Chromium |
 | Patcher, randomizer, translation import, disc patches | USA only | USA only | USA only | USA only |
-| 50 Hz timing | not modelled | not modelled | not modelled | not modelled |
+| 50 Hz timing (*PAL speed* row, `--pal-50hz`; off by default) | yes | yes | yes | yes, ticks and music timed |
 
 "Yes" rows are backed by a run or a test: the disc-gated tests (set `LEGAIA_PAL_DISC_BIN` to any of the four images; `crates/engine-scene/tests/pal_disc_real.rs` holds most of them) and `play-window` runs whose screenshots were looked at. The battle is one random encounter in the first cave on each disc: the round prompt, the ring, a Seru spell and its damage.
 
-"Against a retail recording" means the engine's screen was set beside the same screen of that disc running in PCSX-Redux; on the Spanish disc that is the publisher logos, the title, the opening narration and its title card, the name entry, the first dialog in Rim Elm, the field status plaque, the pause menu and its item list. [What the recording settled](#what-the-retail-recording-settled) lists the differences it found. The German disc was recorded over the same stretch and set beside the engine at the name entry, the first dialog and the pause menu; the French and Italian discs through the opening narration only. No battle was recorded on any disc, so the other rows mean *the engine shows this*.
+"Against a retail recording" means the engine's screen was set beside the same screen of that disc running in PCSX-Redux; on the Spanish disc that is the publisher logos, the title, the opening narration and its title card, the name entry, the first dialog in Rim Elm, the field status plaque, the pause menu and its item list. [What the recording settled](#what-the-retail-recording-settled) lists the differences it found.
+
+The German disc was recorded over the same stretch and set beside the engine at the opening narration, the name entry, the first dialog and the pause menu; the French and Italian discs through the opening narration only. One battle was recorded on the Spanish disc, a Green Slime forced from free roam in Rim Elm ([below](#the-retail-battle)); the other battle rows mean *the engine shows this*.
 
 ## Disc layout
 
@@ -114,13 +116,17 @@ The engine keys both on the disc's build: `RegionRules::for_disc` (`crates/engin
 
 ### What a 50 Hz clock changes
 
-The engine steps a PAL disc at the NTSC rate. Three things follow from the PAL machine's 50 fields a second, none of them modelled:
+Every PAL program switches the console to PAL video at boot and leaves the game's per-vsync steps as the NTSC-U program has them, so a PAL console plays every frame-counted step at five sixths of the NTSC-U pace while the music keeps its tempo. Read off the Spanish executable against the NTSC-U one:
 
-- **Pacing.** The game advances one simulation step per vertical blank, so a PAL console runs every frame-counted wait at five sixths of the NTSC pace unless the program compensates. Whether the PAL programs rescale their per-frame steps (walk speeds, animation steps, timers) has not been measured: the relocation map aligns instructions and does not say which constants changed. The port's clock ticks sixty times a second on every disc.
-- **Music.** The sequencer's tick comes from the same blank. Whether the PAL driver rescales tempo for the slower tick is not traced; the engine clocks a sequence in SPU samples from its tempo events, which is the NTSC result on any disc.
+- **Video.** The boot routine calls libetc's `SetVideoMode(1)` (`jal` at `0x80016B34`, Spanish `0x800615D8`) ahead of `ResetGraph`; the NTSC-U boot (`0x80015E90`) makes no such call. `PutDispEnv` reads the mode through `GetVideoMode` and sets the PAL bit of GP1 `0x08`. The vertical blank, which every frame-counted wait counts, comes fifty times a second.
+- **Pacing.** The executables keep the NTSC-U per-vsync constants. The aligned runs differ in a handful of immediates outside the text and spoils code, and the timing ones are the adaptive frame step's hblank thresholds (`0x80017124..0x80017148`: `0xF1` / `0x1FF` / `0x2D1` become `0x119` / `0x245` / `0x317`, for a field of 313 lines). The field overlay rescales two wall-clock limits of the escape-timer actor (its expired hold `0x79` becomes `0x65`, the ink threshold `0x708` becomes `0x5DC`, at NA `0x801D3098` / `0x801D30D8`); walk speeds, animation steps and the rest stay per vsync.
+- **Music.** The sound start calls `SsSetTickMode(4)` where the NTSC-U one calls `SsSetTickMode(1)` (`0x80026688`), and libsnd's arm for mode `4` installs a tick divisor of `50` where mode `1` installs `60` ([`sequencer.md`](../subsystems/audio/sequencer.md#where-wall-clock-tempo-becomes-an-integer-tick-step)). The tempo budget is spent fifty times a second, so a score keeps its tempo in seconds within the budget's rounding; per-vsync volume slides run at the slower tick.
 - **Streamed audio and video.** The XA voice banks are about 18.5% longer on a PAL disc, the same coding at more sectors, and the movies are payload-identical. The engine plays a bank at the length the disc gives it.
 
-A PAL mode would be a 50 Hz step clock with the display paced to it, and an audit of every frame-counted constant the engine holds as a NTSC literal against the PAL executable's. It is not a contained change, and nothing here starts it.
+The engine runs a PAL disc at the NTSC-U pace by default: the port's clock ticks sixty times a second on every disc, which removes the PAL slowdown. The *PAL speed (50 Hz)* option (`OptionsState::pal_clock`) runs the PAL clock instead: the sim on a 50 Hz `SimStepper` (`frame_step::VsyncRate::Pal`) and every sequencer on 882-sample flush periods with the divisor `50`. The launcher, the game's `F12` page and the browser play page list the row only while a PAL disc is the one in use; `play-window --pal-50hz` holds it on for a session.
+
+It switches live: the stepper re-rates at once and a playing score takes the new rate at its next flush period, keeping its tempo across the switch.
+Measured on the Spanish disc in Rim Elm (`play-window` under Xvfb, ticks counted from the window's pacing log over about 30 s): 49.9 ticks a second with the row on, 59.7 with it off, and 60.0 on the USA disc with it on. A score of quarter notes at 120 BPM keys every 0.500 s at 60 Hz, at 50 Hz, and on either side of a switch made mid-score. The two escape-timer limits keep their NTSC-U values in both modes.
 
 ## Overlay load addresses
 
@@ -224,35 +230,52 @@ A typed name holds each glyph as one byte. The engine keeps it that way through 
 
 ## What the retail recording settled
 
-A cold boot of the Spanish disc in PCSX-Redux, driven by a pad script through New Game into Rim Elm, beside the engine on the same disc:
+A cold boot of the Spanish disc in PCSX-Redux, driven by a pad script through New Game into Rim Elm, beside the engine on the same disc. The comparison is by eye, screen against screen; it is not a pixel score:
 
-| Screen | Retail | The engine, before | Now |
+| Screen | Retail | The engine, before | The engine, set beside retail by eye |
 |---|---|---|---|
-| SCEE logo | One clean line | A seam down the middle | Matches |
-| Title | "Europe Inc." TM line, stacked rows in Spanish | The same | Matches |
-| Opening narration | Dialog face, every block shown | The first block missing; the rest in menu glyphs at dialog advances | Matches: a line's ink spans the same columns |
-| Title card | Three lines sharing a left edge at `x = 56`, 15 lines apart | Each line centred, 16 apart, unpadded | Matches, on the NTSC-U disc too |
-| Pause menu, item list | Menu face, tight | Menu glyphs at the dialog face's advances | Matches |
+| SCEE logo | One clean line | A seam down the middle | The same |
+| Title | "Europe Inc." TM line, stacked rows in Spanish | The same | The same |
+| Opening narration | Dialog face, every block shown | The first block missing; the rest in menu glyphs at dialog advances | The same: a line's ink spans the same columns |
+| Title card | Three lines sharing a left edge at `x = 56`, 15 lines apart | Each line centred, 16 apart, unpadded | The same, on the NTSC-U disc too |
+| Pause menu, item list | Menu face, tight | Menu glyphs at the dialog face's advances | The same |
 | New-game bag | Three of the first item | Empty | The disc's count |
-| First dialog | Dialog face, `¡` and accents | The same | Matches |
-| Name entry | A 19-column grid with the language's letters | The NTSC-U 17-column grid, English labels | Matches; a name typed with `ñ` draws in the menu and saves |
-| AP gauge | A shorter bar | The NTSC-U pieces, one of them a wrong texel block | Matches |
+| First dialog | Dialog face, `¡` and accents | The same | The same |
+| Name entry | A 19-column grid with the language's letters | The NTSC-U 17-column grid, English labels | The same grid; a name typed with `ñ` draws in the menu and saves |
+| AP gauge | A shorter bar | The NTSC-U pieces, one of them a wrong texel block | The same |
 
-The first block of the opening narration was dropped because its first page spells a word with an accented cell and the page reader took only ASCII; a page now keeps the cells `0x80..=0xBF`. The title card's placement is the dialog pager's: its lines are padded, left-aligned and a box row apart, on both builds - a recording of the NTSC-U disc shows the same three rows at the same left edge.
+The first block of the opening narration was dropped because its first page spells a word with an accented cell and the page reader took only ASCII; a page now keeps the glyph cells `0x80..=0xBF` and `0xD0..=0xFF` (the German first crawl spells `ß` as `0xE1`). The title card's placement is the dialog pager's: its lines are padded, left-aligned and a box row apart, on both builds - a recording of the NTSC-U disc shows the same three rows at the same left edge.
 
 `ñ`, `¿` and `¡` draw in retail's name grid and first dialog, and the engine draws `¡` in the same dialog line.
 
-The French and Italian openings were recorded the same way, and the engine's narration matches both by eye. The Italian narration's spacer lines read `üº` in retail - the two bytes its script puts on those pages are glyphs - and the engine draws them too. Neither recording shows a line the x-tab escape would move.
+Every PAL text preprocessor copies an escape `0xC1 n` with `n >= 8` (other than the leader's `0x63`) through unchanged (French `0x80036DD0..0x80036DF8`, Italian `0x80037374..0x800373A0`, the same arm in the German and Spanish programs), and the line renderer takes it as a pen position: the pen goes to the line's left edge plus `n` (French `0x80037138..0x8003714C`). The NTSC-U preprocessor and `FUN_80036888` have no such arm.
+A scan of every dialog line on the five discs finds it on the Italian disc alone, in the casino's prize list (`koin1`, PROT 543: an item name, a colon, then `0xC1 0x86`..`0xC1 0xA1` before the price), where it lines the prices up; the other discs' `0xC1` arguments are the party slots `0..2` and the leader.
+A PAL session keeps the pair in the page (`RegionRules::text_pen_escape`) and the dialogue row moves its pen (`legaia_engine_ui::dialog_reading_box`).
+
+The French, German and Italian openings were recorded the same way; every full narration line the engine draws has the retail line's ink span on all three. The Italian narration's spacer lines read `üº` in retail - the two bytes its script puts on those pages are glyphs - and the engine draws them too. Neither recording shows a line the x-tab escape would move.
+
+## The retail battle
+
+A Spanish battle was recorded in PCSX-Redux from the free-roam state of the Spanish recording: a Green Slime (`Cieno verde`) forced by writing the formation word and the game mode, at the Spanish cells of NA `0x8007BD0C` and `0x8007B83C`, then played to the victory report and, in a second run, run away from. The engine played the same formation from `--scene town01 --battle cell:7`.
+
+| Screen | Retail | The engine, before | The engine, set beside retail by eye |
+|---|---|---|---|
+| Breadcrumb tabs, ring labels, plaques | Menu face; `Comenzar` inside the NA 36-pixel tab, the name plaque at `x = 60` | The NTSC-U font beside a USA `extracted/font/`: wider glyphs, the tab ran into the plaque, `Automático` lost its accent | The same: the disc's own font wins on a PAL disc |
+| Hit cluster | `ACIERTOS` and `TOTAL` | `ACIE` and `RTOS T`: the NA texel rects | The same words: the PAL overlays' rects and seats |
+| AP plate | The shorter trough, cap `25` pixels right | The NA trough width, a red texel block | The same |
+| Run line | `Vahn se ha escapado con éxito.` | The port's English | The disc's line |
+
+The hit cluster's words are the battle overlay's immediates: the count word is 72 texels wide and starts `0x27` further left, the count's cells move with it, `TOTAL` sits at `u = 0x48`, and the damage word is 40 texels drawn over the NA `DAMAGE` quad's 56 pixels (`legaia_engine_battle_vm::battle_value_readout::ComboLabelSet`). The Spanish battle overlay re-lays the result lines' solo arm (`0x801D9464..0x801D95E0`): its victory and failed-run lines open with a one-byte `¡` string ahead of the name, its escaped line does not, and the run lines are read where the roster arm's sites point.
+
+The recordings are in `captures/film-retail/_w82-s3b/` (gitignored).
 
 ## What remains
 
-- **Comparison with retail PAL** covers the Spanish and German discs from boot to the first pause menu, and the French and Italian openings. No battle, shop or later scene was recorded on any disc: the first fight sits behind a walk across Rim Elm and several story beats, which a pad script without the game's position cannot steer.
-- **Battle result lines.** The victory report reads off every disc. The loss line and the run band's two lines read on the French, German and Italian discs; the Spanish routine reaches the run lines' roster head another way, and those two fall back to the port's English. A lone lead's victory line takes the Spanish head's opening `¡` by inference from the strings, not from the routine.
-- **The AP gauge's fill** on a PAL disc scales to the shorter trough by the NTSC-U insets; the PAL fill routine is not traced. The battle HUD's gauge keeps the NTSC-U seats.
-- **50 Hz.** See [above](#what-a-50-hz-clock-changes).
-- **The French and Italian x-tab.** Their text preprocessors pass `0xC1 n` (`n >= 8`) through as a pen position (French `0x80036DD0..0x80036DF8`, applied at `0x80037138..0x8003714C`); the engine reads `0xC1` as a name escape on every disc. No recorded line uses it.
-- **Battle chrome.** The Spanish `Comenzar` tab runs into the name tab beside it, whose seat is placed for `Begin`, and the Italian round prompt's second chip reads `Esegui`; neither was set beside a retail battle.
-- **Tests pinned to the NTSC-U script.** The engine's Rim Elm session tests pass on the Spanish disc (New Game to free roam, the save point, quit and Continue, the walk to Tetsu and his spar) except the garden blackboard's, which names script offsets that the translated text moves.
+- **Comparison with retail PAL** covers the Spanish and German discs from boot to the first pause menu, the French and Italian openings, and one Spanish battle. No shop or later scene was recorded on any disc.
+- **The AP gauge's fill** on a PAL disc scales to the shorter trough by the NTSC-U insets, on the status screen and the battle plate alike; the PAL fill routine is not traced.
+- **50 Hz.** The escape timer keeps its NTSC-U limits under the PAL clock. See [above](#what-a-50-hz-clock-changes).
+- **The x-tab's typing pace.** The pen escape (below) types as two units of the typewriter; the PAL glyph count's rule for it is not traced. Its drawn place is not compared with a retail recording.
+- **Battle chrome.** Only the Spanish battle was set beside a retail one. The Italian round prompt's second chip reads `Esegui` because the disc does: the Italian executable's chip pool holds `Auto`, `Comando`, `Tutti`, `PM`, `Attacca`, `Oggetto`, `Esegui`, `Inizia` in the slots where the NTSC-U one holds `Auto`, `Command`, `All`, `MP`, `Attack`, `Item`, `Run`, `Begin`, and its options screen renders the Field Move `Run` as `Esegui` too; the escape the confirm names is the battle overlay's `Fuggi`, as the Spanish one's is `Escapar`.
 - **RAM addresses.** A reader that recognises a routine by the address of a RAM cell, or by an instruction sequence the PAL build changed, does not match on a PAL disc. Mapping the cells needs pairs measured from aligned instructions on both builds, which the map does not carry yet.
 - **The patcher** writes USA addresses and refuses a PAL disc by name (`--allow-region-mismatch` overrides, and produces a corrupt image). The launcher does not offer disc patches on a PAL disc, and the play page's pack and patch tools are untested on one.
 - **Europe-English.** No image was available to measure. It needs one `build-map` run and a row in `BuildMap::for_version`.

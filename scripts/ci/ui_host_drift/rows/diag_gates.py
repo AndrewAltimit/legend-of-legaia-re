@@ -81,6 +81,11 @@ DIAG_GATES: list[dict[str, object]] = [
         "note": "writes the frame's draw-kind-4 and ground-shadow triangles in stage space to a file; draws nothing",
     },
     {
+        "env": "LEGAIA_DIAG_GTE_DRAWS",
+        "additive": False,
+        "note": "writes each draw's clip matrix and its whole-register matrix to a file every frame, the host pair's per-draw diff against the page's play_gte_draw_matrix; draws nothing",
+    },
+    {
         "env": "LEGAIA_DIAG_ROOT_PICK",
         "additive": False,
         "note": "prints which walked-back camera root the retail-compare image child picked; draws nothing",
@@ -132,9 +137,9 @@ DIAG_GATES: list[dict[str, object]] = [
     {"env": "LEGAIA_DIAG_FLOAT_ACTORS", "additive": False, "note": "keep the f32 skin for the field's posed bodies under PSX mode instead of the GTE's integer placement (a probe); the page always draws the f32 skin"},
     {"env": "LEGAIA_DIAG_NO_ART_WASH", "additive": False, "note": "leave the tint pass's Super Art wash unarmed, so a Super Art's black-stage frames clear instead of building on the page before (a probe)"},
     {"env": "LEGAIA_DIAG_FLOAT_BATTLE", "additive": False, "note": "keep the f32 skin for battle bodies under PSX mode instead of the GTE's integer placement (a probe)"},
-    {"env": "LEGAIA_DIAG_FX_PIXELS", "additive": False, "note": "put further PSX-mode effect kinds' corners on the pixels the GTE writes, a comma list (ring, ribbon, parts, shadows, ...; mid aims inside the eye unit instead of at the pixel's middle; a probe; both hosts through FxPlacement)"},
+    {"env": "LEGAIA_DIAG_FX_PIXELS", "additive": False, "note": "put further PSX-mode effect kinds' corners on the pixels the GTE writes where they draw on the float read, a comma list (ring, ribbon, parts, shadows, fieldparts, ...; mid aims inside the eye unit instead of at the pixel's middle; a probe; native window only: in a battle it moves only a kind LEGAIA_DIAG_FX_EYE takes off the eye points)"},
     {"env": "LEGAIA_DIAG_FX_READBACK", "additive": False, "note": "log the stage read-back of GTE-placed battle effect corners against the pixel the GTE writes (a measuring probe; native window only, draws nothing)"},
-    {"env": "LEGAIA_DIAG_FX_EYE", "additive": False, "note": "draw a PSX-mode battle frame's GTE-placed effect corners in eye space under the camera's projection alone instead of through its float rows (a probe; native window only)"},
+    {"env": "LEGAIA_DIAG_FX_EYE", "additive": False, "note": "narrow which of a PSX-mode battle frame's GTE-placed effect kinds draw as eye points under the camera's projection alone, every kind by default (0 none, back on the float rows; a comma list only those; a measuring probe; native window only, the page draws every kind on the float rows)"},
     {"env": "LEGAIA_DIAG_FLOAT_DANCE", "additive": False, "note": "keep the f32 skin for the dance floor's bodies under PSX mode instead of the GTE's integer placement (a probe)"},
     {"env": "LEGAIA_DIAG_CENSUS_FATES", "additive": False, "note": "write the battle census's stage and body fates (linked, off-screen, culled, near) a refresh to a file; draws nothing"},
     {"env": "LEGAIA_DIAG_CAST_PRES", "additive": False, "note": "print one stderr line per cast-module arm that fires presentation calls; draws nothing"},
@@ -167,6 +172,7 @@ DIAG_GATES: list[dict[str, object]] = [
     {"env": "LEGAIA_DIAG_CAST_SEQ_AMBIENT", "additive": False, "note": "the LEGAIA_* names a film's child inherited from the shell, written to its config.txt for the strict score's configuration check; draws nothing"},
     {"env": "LEGAIA_DIAG_CAST_SEQ_OVERRIDES", "additive": False, "note": "the --engine-env settings a film's child ran with, written to its config.txt for the strict score's configuration check; draws nothing"},
     {"env": "LEGAIA_DIAG_FISHING_SWELL", "additive": False, "note": "retail-compare minigame child: stand the pond swell's angle on the state's frame clock; draws nothing of its own"},
+    {"env": "LEGAIA_DIAG_FISHING_PARTY", "additive": False, "note": "retail-compare minigame child: stand the shore party's clip cursors on the state's displayed frame; draws nothing of its own"},
     {"env": "LEGAIA_DIAG_CAST_SEQ_MAX", "additive": False, "note": "LEGAIA_DIAG_CAST_SEQ frame cap; draws nothing"},
     {"env": "LEGAIA_DIAG_CAST_BODIES", "additive": False, "note": "beside LEGAIA_DIAG_CAST_SEQ, write every battle body a tick (drawn, triangles, position) to bodies.csv; draws nothing"},
     {"env": "LEGAIA_DIAG_CAST_PARTS", "additive": False, "note": "beside LEGAIA_DIAG_CAST_SEQ, write every live part of the cast scene to parts.csv; draws nothing"},
@@ -309,6 +315,16 @@ DIAG_GATES: list[dict[str, object]] = [
         "note": "the launcher's update check reads releases from this server instead of GitHub (the Android update test's fake release; the app takes it from debug.legaia.update_server); draws nothing",
     },
     {
+        "env": "LEGAIA_DIAG_DISPLAYED_LATCH_DOWN",
+        "additive": False,
+        "note": "retail-compare: the tint pass reads ctx[+0x243] down on a still whose displayed frame predates the latch; a harness seat, draws nothing of its own",
+    },
+    {
+        "env": "LEGAIA_DIAG_TINT_SET",
+        "additive": False,
+        "note": "battle tint pass: stand a seat's far colour and IR0 weight, to test which body's cue moves a frame; recolours a body retail draws, draws nothing new",
+    },
+    {
         "env": "LEGAIA_DIAG_FILM_TINT",
         "additive": False,
         "note": "cast-sequence oracle: the flash blends a physical film's state held, stood on the seats at the capture gate; a harness seat, draws nothing of its own",
@@ -316,7 +332,7 @@ DIAG_GATES: list[dict[str, object]] = [
     {
         "env": "LEGAIA_DIAG_X11_STARTUP_RETRY",
         "additive": False,
-        "note": "set by the engine itself across its restart when the event loop's creation dies in libXi (startup_guard): the fresh starts spent; draws nothing",
+        "note": "set by each desktop program (engine, Explorer, asset viewer) across its restart when the event loop's creation dies in libXi (legaia_app_theme::startup_guard): the fresh starts spent; draws nothing",
     },
     {
         "env": "LEGAIA_DIAG_X11_STARTUP_GUARD_TEST",
@@ -359,5 +375,7 @@ DIAG_ROOTS = [
     REPO / "crates" / "web-patcher",
     REPO / "crates" / "parity",
     REPO / "crates" / "updater",
+    # The desktop programs' shared crate: the X11 start-up guard's retry count.
+    REPO / "crates" / "app-theme",
     REPO / "crates" / "android",
 ]

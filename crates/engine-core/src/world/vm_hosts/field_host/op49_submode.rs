@@ -60,7 +60,8 @@ impl FieldHostImpl<'_> {
             // the field script must not park the cutscene timeline's own
             // op-`0x49` - which is the town01 name-entry hand-off.
             let owner = self.world.op49_park_owner();
-            if self.world.field_vm.submode_screen.is_open_for(owner) {
+            let s = &self.world.field_vm.submode_screen;
+            if s.is_open_for(owner) || s.is_retiring_for(owner) {
                 Op49State::Armed
             } else if self.world.field_vm.submode_screen.is_done_for(owner) {
                 Op49State::Done

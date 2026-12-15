@@ -442,3 +442,39 @@ fn the_ap_gauge_trough_is_the_discs_own() {
         i32::from(trough.bias.0)
     );
 }
+
+/// The opening's two narration crawls frame whole on the disc: every page
+/// the op declares decodes, whatever cells the translation spells it with.
+#[test]
+fn the_opening_narration_frames_every_page() {
+    let Some((vfs, version)) = pal() else { return };
+    let cdname = String::from_utf8(vfs.read("CDNAME.TXT").expect("CDNAME.TXT")).unwrap();
+    let index = ProtIndex::from_bytes(vfs.read("PROT.DAT").unwrap(), Some(&cdname))
+        .expect("index")
+        .with_disc_version(Some(version));
+    let scene =
+        crate::scene::Scene::load(&index, legaia_game_tables::new_game::OPENING_CUTSCENE_SCENE)
+            .expect("load the opening");
+    let man = scene
+        .field_man_payload(&index)
+        .expect("MAN fetch")
+        .expect("the opening has a MAN");
+    let blocks = legaia_scene_formats::cutscene_text::parse_narration(&man);
+    let crawls: Vec<_> = blocks
+        .iter()
+        .filter(|b| b.kind == legaia_scene_formats::cutscene_text::NarrationKind::Crawl)
+        .collect();
+    for b in &crawls {
+        eprintln!(
+            "crawl @{:#x}: {} of {} pages",
+            b.op_offset,
+            b.pages.len(),
+            b.declared_pages
+        );
+    }
+    assert_eq!(crawls.len(), 2, "two crawls");
+    assert!(
+        crawls.iter().all(|b| b.count_matches()),
+        "every declared page frames"
+    );
+}

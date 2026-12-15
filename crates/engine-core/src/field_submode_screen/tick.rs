@@ -318,6 +318,7 @@ impl World {
         if retired {
             self.field_vm.submode_screen.open = false;
             self.field_vm.submode_screen.done = true;
+            self.field_vm.submode_screen.retired_this_pass = true;
             // Retail retires the node; the engine drops the pool slot the same
             // way every other kill-bit actor goes.
             if let Some(idx) = self.find_actor_by_handler(ActorHandler::SubmodeDriver) {

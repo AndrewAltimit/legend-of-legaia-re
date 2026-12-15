@@ -1488,6 +1488,7 @@ impl World {
                 down_rate: down_rate as i16,
                 descending: false,
             },
+            posed: 0,
         });
         Some(slot_idx)
     }
@@ -1550,7 +1551,8 @@ impl World {
     /// live envelopes over the `4C D8` morph-weight actors. An actor is known by
     /// its two rates; several sharing a pair take the seeds in slot order. Where
     /// a ping-pong stands is time since the scene entered, which a seed cannot
-    /// reach by running.
+    /// reach by running. The seeded weight is the one the frame on screen
+    /// blended at, so it seats both the envelope and the posed weight.
     pub fn seed_morph_weight_actors(
         &mut self,
         seeds: impl IntoIterator<Item = (i16, i16, i16, bool)>,
@@ -1569,6 +1571,7 @@ impl World {
             if let Some(m) = self.actors[slot].morph_weights.as_mut() {
                 m.envelope.weight = weight;
                 m.envelope.descending = descending;
+                m.posed = weight;
             }
         }
     }
@@ -1583,14 +1586,16 @@ impl World {
             .filter(|(_, a)| a.active)
             .filter_map(|(i, a)| {
                 let m = a.morph_weights.as_ref()?;
-                Some((u8::try_from(i).ok()?, m.envelope.weight))
+                Some((u8::try_from(i).ok()?, m.posed))
             })
             .collect()
     }
 
     /// The **one** engine-side morph kernel both hosts draw through: actor
     /// `slot`'s mesh with its rest pose restored and its morph deltas
-    /// re-blended at the live `+0x6E` weight, returned as a posed TMD
+    /// re-blended at the weight the last apply pass read
+    /// ([`MorphWeightActor::posed`](legaia_engine_field::morph_weight_apply::MorphWeightActor::posed)),
+    /// returned as a posed TMD
     /// alongside the raw bytes a VRAM-mesh build needs and the weight it was
     /// posed at.
     ///
@@ -1609,7 +1614,7 @@ impl World {
         let m = actor.morph_weights.as_ref()?;
         let gtmd = actor.tmd_ref.as_ref()?;
         let mut groups = Self::tmd_group_vertex_bytes(&gtmd.tmd);
-        let weight = m.envelope.weight;
+        let weight = m.posed;
         if legaia_engine_field::morph_weight_apply::apply_morph_weights(
             &m.block,
             &mut groups,

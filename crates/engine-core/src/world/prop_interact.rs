@@ -697,6 +697,10 @@ impl World {
                     }
                     id.held_box = Some(held);
                     id.panel = None;
+                    // The branch runs in the commit's own call, as after a
+                    // page's press (the talk runner's note).
+                    // REF: FUN_80039B7C (0x80039BB4..0x80039BCC, 0x80039C84..0x80039C8C)
+                    dismissed = true;
                 } else if panel.is_done() {
                     // Dismissed: resume the record just past the segment -
                     // which for the cupboard is `48`, a `26` to the shared
@@ -2005,6 +2009,12 @@ impl World {
         for w in record.windows(2) {
             let (esc, arg) = (w[0], w[1]);
             match esc {
+                // A PAL build's pen position (`RegionRules::text_pen_escape`):
+                // the pair goes through to the row renderer, which moves the
+                // pen (`legaia_engine_ui::dialog_reading_box`).
+                0xC1 if arg >= 8 && arg != 99 && self.toggles.region_rules.text_pen_escape => {
+                    map.entry((1, arg)).or_insert_with(|| vec![0xC1, arg]);
+                }
                 0xC1 => {
                     // `0xC1 99` = current party leader; other args index the
                     // roster order.

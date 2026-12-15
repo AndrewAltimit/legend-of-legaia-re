@@ -60,7 +60,13 @@ a rule.
   tick, which a film never takes. The gate stands the backdrop pair on the RAM's own weight
   (`LEGAIA_FILM_BACKDROP_CUE`; otherwise `uru2_nurga_heal`'s sky opens half again as bright),
   and the ghost bits of `+0x08` on the RAM's (`LEGAIA_FILM_GHOSTS`): the gate pass's test reads
-  the replay's camera, so a body beside the seated pose draws solid for a pass.
+  the replay's camera, so a body beside the seated pose draws solid for a pass. The ground
+  grid's ambient base takes the RAM's too (`LEGAIA_FILM_AMBIENT_BASE`, the base word
+  `ctx[+0x890]` that `FUN_80050120`'s ramp steps, with the colour it stores), and the still's
+  displayed-frame seat (`LEGAIA_BATTLE_AMBIENT_BASE`) is dropped: it is stood on every tick
+  the gate holds, which pinned a monster magic's dimming ground on its displayed value. Seated
+  on the stored colour alone, the first pass stepped the replay's own word:
+  `nilboa_aluru_v2_aluru_cannon`'s ground stood a step bright for three passes.
 - **Ground.** The child stands each seat on the RAM's pairs (`LEGAIA_BATTLE_GROUND_SNAP_RAM`),
   not on the displayed frame's ground the still stands a walker on. The film runs on from the
   gate on the RAM's clip cursors, so a walker seated on its ring slot two passes back starts that

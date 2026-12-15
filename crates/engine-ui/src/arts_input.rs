@@ -787,7 +787,29 @@ pub fn arts_input_chrome_draws(
                 rects.chip_cap_l.2,
                 rects.chip_cap_l.3,
             );
-            push(rects.chip_body, bx, by, body_w as u32, rects.chip_body.3);
+            // The body is tiled, not stretched: retail lays the 24-wide
+            // cell down from the body's left edge and clips the last one
+            // (`arts_list_vahn_page2`'s 48-wide `Arms` chip is two whole
+            // `uv (215, 96)` sprites, `arts_bar_offclass_gala_nail`'s 36-wide
+            // one a whole cell and a 12-wide one).
+            let tile = rects.chip_body.2 as i32;
+            let mut x = 0;
+            while x < body_w && tile > 0 {
+                let w = tile.min(body_w - x);
+                push(
+                    (
+                        rects.chip_body.0,
+                        rects.chip_body.1,
+                        w as u32,
+                        rects.chip_body.3,
+                    ),
+                    bx + x,
+                    by,
+                    w as u32,
+                    rects.chip_body.3,
+                );
+                x += w;
+            }
             push(
                 rects.chip_cap_r,
                 bx + body_w,
@@ -831,6 +853,11 @@ pub fn arts_input_chrome_draws(
                 DPAD_SIZE.0,
                 DPAD_SIZE.1,
             );
+            // The glyph is a `POLY_FT4` run `uv 0..16` over fifteen pixels
+            // (`ui_tint::ALPHA_WALKED_QUAD`).
+            if let Some(d) = out.last_mut() {
+                d.color[3] = legaia_render_kernels::ui_tint::ALPHA_WALKED_QUAD;
+            }
         }
     }
 
@@ -899,6 +926,12 @@ pub struct ApPlateRects {
     pub tip: (u32, u32, u32, u32),
     /// The `100` glyph a full gauge shows in place of digits (16x6).
     pub full_mark: (u32, u32, u32, u32),
+    /// Pixels this disc's trough is shorter than the NA one
+    /// (`SaveMenuAtlasRects::gauge_short`): `0` on the NA disc. The status
+    /// screen's gauge law ([`crate::menu::screens::status_screen::ap_gauge_sprites`]):
+    /// the cap and the trough sit that much further right and the trough
+    /// samples that much less, so the plate still ends at the box.
+    pub short: u32,
 }
 
 /// The bottom-right AP plate: cap + trough, the gouraud fill scaled to
@@ -949,27 +982,31 @@ pub fn ap_plate_draws(
         });
     };
     let (px, py) = AP_PLATE_SEAT;
-    push(rects.cap, px, py, rects.cap.2, rects.cap.3);
+    let short = rects.short.min(rects.trough.2.saturating_sub(1));
+    let (tx, ty, tw, th) = rects.trough;
+    push(rects.cap, px + short as i32, py, rects.cap.2, rects.cap.3);
     push(
-        rects.trough,
-        px + rects.cap.2 as i32,
+        (tx, ty, tw - short, th),
+        px + rects.cap.2 as i32 + short as i32,
         py,
-        rects.trough.2,
-        rects.trough.3,
+        tw - short,
+        th,
     );
     // Gouraud fill: the captured span is x 235..285 at a full gauge, so a
-    // value of `v` fills `v/100` of that span.
-    let filled = (AP_FILL_W as i64 * value.min(100) as i64 / 100) as i32;
+    // value of `v` fills `v/100` of that span. A shorter (PAL) trough scales
+    // it to its channel, as the status screen's gauge does.
+    let fill_w = AP_FILL_W - short as i32;
+    let filled = (i64::from(fill_w) * value.min(100) as i64 / 100) as i32;
     if filled > 0 {
         push(
             rects.fill,
-            AP_FILL_X,
+            AP_FILL_X + short as i32,
             AP_FILL_Y,
             filled as u32,
             AP_FILL_H as u32,
         );
     }
-    let box_x = px + rects.cap.2 as i32 + rects.trough.2 as i32;
+    let box_x = px + rects.cap.2 as i32 + tw as i32;
     push(rects.box_, box_x, py, rects.box_.2, rects.box_.3);
     // The right tip closes the plate past the value box (anchor `+0x60`).
     push(
@@ -1810,6 +1847,34 @@ mod tests {
         assert_eq!(d[0].dst.0, 178);
     }
 
+    /// A chip wider than its body cell tiles the cell from the body's left
+    /// edge and clips the last tile, as retail's sprites do: the 54-AP chip
+    /// (a 48-wide body) is two whole cells, the 42-AP one (36 wide) a whole
+    /// cell and a 12-wide one. Stretching the cell read its texels at half
+    /// rate on the body rows the label strip does not cover.
+    #[test]
+    fn a_wide_chip_tiles_its_body_cell() {
+        let r = ArtsInputAtlasRects::BAKED;
+        let cell = r.chip_body.2 as i32;
+        for (cost, want) in [
+            (54u16, vec![cell, cell]),
+            (42, vec![cell, 12]),
+            (30, vec![cell]),
+        ] {
+            let f = frame_costs(&[], &[], [cost, 30, 30, 30]);
+            let dir = ChipDirection::Left;
+            let (bx, _) = f.chip_anchor(dir);
+            let body: Vec<_> = arts_input_chrome_draws(&r, &f, (0, 0), 1)
+                .into_iter()
+                .filter(|d| (d.src.0, d.src.1) == (r.chip_body.0, r.chip_body.1))
+                .filter(|d| d.dst.0 >= bx && d.dst.0 < bx + f.chip_w(dir))
+                .collect();
+            let widths: Vec<i32> = body.iter().map(|d| d.dst.2 as i32).collect();
+            assert_eq!(widths, want, "cost {cost}");
+            assert!(body.iter().all(|d| d.src.2 == d.dst.2), "one texel a pixel");
+        }
+    }
+
     /// An earlier pennant draws over the next one: its right cap lands
     /// after the next pennant's label, and the next pennant's left cap
     /// before its own label.
@@ -1935,6 +2000,7 @@ mod tests {
             digits: (0, 16, 60, 6),
             tip: (96, 0, 8, 16),
             full_mark: (0, 24, 16, 6),
+            short: 0,
         };
         let at = |draws: &[SpriteDraw], src: (u32, u32, u32, u32)| {
             draws

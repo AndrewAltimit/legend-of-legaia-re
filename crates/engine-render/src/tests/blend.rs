@@ -1243,3 +1243,15 @@ fn psx_blend_semi_key_floors_each_corner_at_zero() {
     };
     assert_eq!(prim.depth_key(&z_to_w_mvp(0.0)), 30.0);
 }
+
+/// `minigame_muscle_dome_retail_title`'s course card: the knockout pass
+/// (white texel `31`, packet colour `26` on its row) takes `(6, 7, 7)` off
+/// the wall's `(11, 9, 8)` in the PCSX-Redux capture, red truncating and
+/// green / blue rounding up (`ot-soft` reproduces the frame to the pixel).
+#[test]
+fn pcsx_undithered_subtract_rounds_green_and_blue_up() {
+    assert_eq!(psx_blend::pcsx_sub_term([31; 3], [26; 3]), [6, 7, 7]);
+    // A whole product subtracts the same on every channel.
+    assert_eq!(psx_blend::pcsx_sub_term([31; 3], [128; 3]), [31, 31, 31]);
+    assert_eq!(psx_blend::pcsx_sub_term([0; 3], [26; 3]), [0, 0, 0]);
+}

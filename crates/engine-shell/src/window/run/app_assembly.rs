@@ -105,6 +105,8 @@ impl PlayWindowApp {
             world_map_terrain_draws: Vec::new(),
             world_map_terrain_far: Vec::new(),
             world_map_terrain_color_far: Vec::new(),
+            world_map_terrain_lifts: Vec::new(),
+            world_map_terrain_color_lifts: Vec::new(),
             world_map_terrain_cells: Vec::new(),
             world_map_terrain_color_cells: Vec::new(),
             world_map_terrain_color_draws: Vec::new(),
@@ -290,6 +292,7 @@ impl PlayWindowApp {
             scenes_page: Default::default(),
             tools_page: Default::default(),
             keys_reset: Default::default(),
+            settings_reset: Default::default(),
             chrome_dark: true,
             fx_outline: std::env::var_os("LEGAIA_DIAG_FX").is_some(),
             cheat_file: None,
@@ -377,6 +380,25 @@ impl PlayWindowApp {
             );
             self.options_state.light_shadows = false;
         }
+        // The PAL console's clock (`OptionsState::pal_clock`, the PAL speed
+        // row), on a PAL disc only; `--pal-50hz` pins it on for the session.
+        // The sequencer rate is process-wide, so it is set here, before the
+        // first score starts.
+        crate::launcher::set_pal_disc(
+            self.session
+                .host
+                .index
+                .disc_version()
+                .is_some_and(|v| v.is_pal()),
+        );
+        if fidelity.pal_clock {
+            self.options_pins.pin(
+                &self.options_state,
+                legaia_engine_menus::options::options_pin::PAL_CLOCK,
+            );
+            self.options_state.pal_clock = true;
+        }
+        self.apply_pal_clock();
         if !fidelity.occlusion_fade {
             self.options_pins.pin(
                 &self.options_state,

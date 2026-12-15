@@ -87,6 +87,21 @@ pub(crate) const VRAM_VERTEX_STRIDE: u64 = 68 + PRIM_REF_BYTES;
 /// (2 x f32) + additive colour / kind (4 x f32).
 const GLOW_VERTEX_STRIDE: u64 = 36;
 
+/// A VRAM-mesh corner's third UV byte when the corner leaves its draw's cue
+/// (`SceneDraw::cue`, the frame cue) out: the vertex and fragment stages run
+/// no cue on it. A battle body's Rot-dimmed limb is the case - retail's body
+/// draw `FUN_80048A08` hands such an object the Rot colour word and blend
+/// `0xC00` in place of the body's own `+0x74` / `+0x78` (`0x80048D68..
+/// 0x80048DA8`), the pair the host stages as the whole draw's cue, so the
+/// corner colour carries the Rot cue baked
+/// (`legaia_engine_battle_vm::battle_actor_draw::LimbDimPlan`) and takes no
+/// second one.
+pub const VERTEX_CUE_SKIP: u8 = 1;
+
+/// [`VERTEX_CUE_SKIP`] on a colour mesh: the blend word's bit 16, above
+/// every bit of the TSB-shaped word ([`Renderer::upload_color_mesh_cue_skipped`]).
+pub const BLEND_CUE_SKIP: u32 = 0x1_0000;
+
 /// Bytes per vertex of a colour mesh: position, colour, blend word, and the
 /// primitive-corner record.
 pub(crate) const COLOR_VERTEX_STRIDE: u64 = 20 + PRIM_REF_BYTES;

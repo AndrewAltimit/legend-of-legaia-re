@@ -127,6 +127,24 @@ lanes on every decay-arm seat at the gate (`LEGAIA_DIAG_FILM_TINT`, read off the
 `state_tint_blends`): that film reads `.9949` exact with it and `.9855` without,
 `deene_lapis_strike` `.9987` and `.9807`. A harness seat.
 
+A decay-arm seat whose flash has fully drained is seated too, with its blend `0`: the replay's
+walk to the gate can end inside a flash of its own that retail's state no longer holds.
+`battle_nilboa_aluru_v2_strike`'s state holds Aluru at `+0x0C = 0`, its node at
+`0x707070` / `0x3CC` (the distance fade at `+0x34 = 4652`), while the replay reached the gate
+with a blend of `0x8E0` still draining, so Aluru drew at its own colour, one level bright on
+its red texels, for the film's first `35` passes: `.9989` exact with the zero seat, `.9801`
+without.
+
+The same seat covers a bystander in the dim arm (`+0x21C == 1`, the field's fourth value `1`,
+`World::seat_battle_dim`): the replay's gate pass eases the lanes on its own step, where the
+state's RAM eased them on retail's, and `nilboa_aluru_v2_aluru_cannon`'s two dimmed monsters
+drew `0x1C0` on the gate where the RAM holds `0x180`, their near-camera ghosts (`B + F/4`) a
+pass too bright to vanish when retail's do. A spell film (no gate) stands the decay-arm seats
+on its cast begin instead, wound on from the state by `0x20` times the step of every pass
+between (`cast_tint_blends`): `taiku_topaz_pre_hyper_heal`'s state holds `0x17C0` on the
+party, its recording `0x1700` at the begin, and the replay had drained the still's seat to `0`,
+the party a colour step dark through `0x3D` and `0x3E`.
+
 ## A gate film's seed
 
 A gate film (`--physical`) opens on the capture's gate, not on the first pass in the state,

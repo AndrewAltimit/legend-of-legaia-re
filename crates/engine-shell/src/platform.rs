@@ -178,7 +178,7 @@ impl LoopLease {
             LOOP.with(|s| s.borrow_mut().take())
                 .context("the event loop is in use")?
         } else {
-            crate::startup_guard::guarded(EventLoop::new).context("create event loop")?
+            legaia_app_theme::startup_guard::guarded(EventLoop::new).context("create event loop")?
         };
         Ok(Self(Some(l)))
     }

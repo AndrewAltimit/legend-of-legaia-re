@@ -78,7 +78,7 @@ the captured frame (`LEGAIA_SEAT_MENU_GLIDE_LEFT`,
 `BattleCamera::align_menu_glide_frames_left`), its yaw left to the orbit. On
 the fixed settle tick the engine's arm had landed long before, framing the
 whole formation where retail's frame is still behind the leader's back:
-`gaza2_card_first_menu` `0.634` to `0.921`, `cort_evolved_card_first_menu`
+`gaza2_card_first_menu` `1.000`, `cort_evolved_card_first_menu`
 `0.338` to `0.930`. The headless `camera` channel takes the same seat at the
 RAM's own instant, with no display lag (`RetailBattle::menu_glide_left_live`),
 since it reads the live pose rather than the frame on screen.
@@ -150,7 +150,7 @@ rule of the engine's.
 
 A drive capture of the same fight stands rounds past the columns, while the
 replay reaches its first strike inside their life, so their dimmed shells wash
-the frame (`battle_jou_cort_181_strike`, `.504` to `.863`). A drive whose RAM holds no
+the frame (`battle_jou_cort_181_strike`, `.989`). A drive whose RAM holds no
 column retires the replay's on the capture frame (`LEGAIA_SEAT_ARRIVAL_GONE`,
 `World::retire_arrival_spawns`).
 
@@ -194,7 +194,7 @@ through arm 1's nineteenth; its arm 1 drains the word `512` to `-8` and arm 2 op
 the frame step from arm 0, stood a pass behind: the still's display matched the replay
 one pass nearer the gate (`exact` `.4869`, `.9838` with the gate moved a pass on). On the
 recording's own steps the gate is retail's and the still reads `.9838`; on the engine's
-priced band it reads the same, and `zeto_call_wave_mid_cast` `.4953` to `.9916`, while
+priced band it reads the same, and `zeto_call_wave_mid_cast` `.9998`, while
 `zeto_big_wave_mid_cast`, whose frame is the camera alone, holds `1.0`.
 
 The seed speaks for the capture arm alone. The child names that arm

@@ -22,11 +22,8 @@ fn the_battle_result_lines_are_the_discs_own() {
     assert!(!victory.opening_tail.is_empty() && !victory.report.is_empty());
     assert_ne!(victory.opening_tail, " won the battle!");
     assert!(DefeatText::parse(&overlay).is_some(), "the loss line");
-    // The run lines share the victory report's roster head, which the
-    // Spanish routine reaches another way; without them the run band shows
-    // the port's English.
-    eprintln!(
-        "[ran] run lines read: {}",
-        EscapeText::parse(&overlay).is_some()
-    );
+    // The run lines: the PAL overlays re-lay the solo arm, so the sentences
+    // are read where the roster arm's sites point.
+    let escape = EscapeText::parse(&overlay).expect("the run lines");
+    assert!(!escape.escaped.is_empty() && !escape.failed.is_empty());
 }

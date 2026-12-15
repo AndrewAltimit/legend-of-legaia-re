@@ -9,7 +9,6 @@ so they are not on [`open-rev-eng-threads.md`](../../reference/open-rev-eng-thre
 
 | Difference | State |
 |---|---|
-| PSX texel rows | Under PSX rasterisation on the native target a few primitives sample another texel: `map01`'s foliage at the walk's tick `31` (`211` pixels, `0.27%` of the frame at a zero threshold, two tree crowns at the frame's left edge, on every frame they are on screen, and every fight entered there) and at most `7` pixels a frame of `dolk2_audience`. The same on SwiftShader and a real GPU, so not float noise, not the picture moved a pixel either way, and not the instanced runs (drawn one by one the frame reads the same); under the page's `f32` camera (`window.__psxGteCamera = false`) it reads `0.92%`, so the whole-register path is the nearer one. The fragment law agrees by evaluation, so the difference sits in what reaches it. |
 | battle body blend | Both hosts key a body's posed mesh by actor slot and apply one `apply_body_blend`. The page orders every pair of overlapping prims whose blends do not commute as the window's one list does, two average prims included. The one pair it leaves in placement order is two placements of one mesh, average against average ([the merge](host-pair-findings.md#the-cross-mesh-blend-merge)). |
 | the clean frame's near plane | The two hosts test a vertex within ten buckets of the eye at the near plane ([renderer-port](../../subsystems/renderer-port/link-order.md#the-field-sorts-by-each-primitives-link)), but the planes still differ (view depth `PSX_NEAR` against about half of it), a band no measured frame reaches. |
 | op `0x35` sub-op `8` | Open on purpose: `FUN_80019898` replays the record at `0x8007057C` through `FUN_80026478`, which in every captured state is silent, so the default no-op is faithful ([`audio/bgm-control.md`](../../subsystems/audio/bgm-control.md#sub-op-8-replays-an-empty-record)). |
@@ -80,7 +79,32 @@ Each is one kernel both hosts call; the rows the host pair run reads on them are
 | a sweep's persist question | `arm_frame_persist` asks `Renderer::set_frame_persist` ahead of every draw (harness only) |
 | a sweep's capture-band seat | a sweep seats nothing; films and single shots keep `CastFxState::capture_seek_recorded` (harness only) |
 | a table-rendered body under PSX placement | the fan companion draws under the identity model whenever its body's corners are placed (Gimard after Burning Attack; `cast_gimard` in the host pair) |
+| world-map coplanar lifts | out of the model on both hosts (`FieldDrawLifts::depth_draw` over `world_map_terrain_lifts`, the page's `_liftedModel`), so a lifted decoration takes whole registers in PSX mode ([the crowns](#the-map01-tree-crowns)) |
+| fishing pond rings over the water | in PSX mode both hosts upload the pond with its ground cells' refs (`FishingSurface::ground_refs`; the page's `play_mg_fishing_scene_ground_refs` into `uploadMesh`), so a cell stands at its bucket and a ring on the water draws over it, as a retail film of a lure landing shows ([below](#the-fishing-pond-rings)) |
 | a battle under a field cutscene | `resolve_cutscene_camera` answers `None` and `camera_view::cutscene_owns_camera` answers no in battle mode, so no field cull reaches the fight |
+
+## The map01 tree crowns
+
+A world-map draw carried its coplanar lift (`legaia_engine_scene::coplanar_draws`) in its
+translation on the window, a fraction of a unit off its record (`-0.75` in `y` on the crowns of
+`map01`'s walk), which no whole register holds: PSX mode's whole-register path refused the draw
+and placed it off the `f32` matrix, while the page, which takes each placement's lift out of its
+model (`_liftedModel`), drew the registers. A per-draw dump of both hosts' clip matrices
+(`LEGAIA_DIAG_GTE_DRAWS` on the window, the page's `play_gte_draw_matrix` answers) named the draws.
+The window now takes the lift out as the field's draws do (`FieldDrawLifts::depth_draw`): none on a
+frame drawn by entry, a depth pull on a clean frame. The walk's tick `31` reads `1` pixel past a
+threshold of `32` (it read `78`).
+
+## The fishing pond rings
+
+The pond's rings are default-arm parts seated on the water plane (`y = 0`), coplanar with the
+ground cell under them. Retail links a ground cell at `(max SZ >> 5) + 2`, behind the ring's own
+link, so the ring paints over it: a PCSX-Redux film of `minigame_fishing_retail_lure_cast` shows the
+lure's rings bright (TSB `0xC83F`, ABR `1`, packet colour `103`). The page's single-mesh pond carried
+no ground refs, so each cell depth-tested per pixel and the ring failed the test against it; on the
+`fishing` pair's tick `211` the ring was missing on the page alone. The lead's ambient ring
+(TSB `0xC85F`, ABR `2`, colour `31`) subtracts: a film of `minigame_fishing_retail_ready` holds seven
+ambient re-rolls of the dwell timer `0x801D9060` in `1500` vsyncs and no bright ring after any.
 
 ## The Baka floor fan against retail
 

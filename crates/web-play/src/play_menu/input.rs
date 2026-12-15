@@ -122,7 +122,13 @@ impl LegaiaRuntime {
                 (m.sub.is_none(), save)
             })
             .unwrap_or((true, false));
-        if edge != 0 && !save_sub {
+        // An item use's `0x25` keys on the call after its confirm, with or
+        // without an edge (`PauseItemsSession::use_cue_pending`).
+        let use_cue_owed = matches!(
+            self.play_menu_sub_session(),
+            Some(FieldMenuSubsession::Items(s)) if s.use_cue_pending
+        );
+        if (edge != 0 || use_cue_owed) && !save_sub {
             let _ = self.play_menu_edge_blip(edge, start_closes_menu);
         }
         // Window 7 (spell level-up notice) owns the pad while armed: retail's

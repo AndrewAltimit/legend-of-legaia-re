@@ -240,6 +240,34 @@ pub const ALPHA_GOURAUD_POLY: f32 = 2.0;
 /// [`ALPHA_GOURAUD_POLY`] for a flat textured polygon (`POLY_FT4`), which the
 /// console alone dithers.
 pub const ALPHA_FLAT_POLY: f32 = 3.0;
+/// A sprite draw's tint alpha standing for a flat textured quad (`POLY_FT4`)
+/// drawn scaled, whose texels the PCSX-Redux software GPU's walk takes from
+/// the quad's corner UV a whole step a pixel (`sprite_uv` in the text
+/// shader), where the console and the host sample at the pixel centre. To
+/// any other frame it is an opaque tint, `1`.
+pub const ALPHA_WALKED_QUAD: f32 = 4.0;
+
+/// A text draw's tint alpha standing for "drawn under a full-screen `B - F`
+/// quad of grey `level`" (the save screen's darkening, `FUN_80024EE4(1, 2,
+/// grey)`): `ALPHA_SUBTRACT_BASE + level / 256`, read back by
+/// [`subtract_level`]. Retail draws the glyph, then the quad takes `grey >> 3`
+/// off every 5-bit channel of what the glyph left, floored at `0`; a host
+/// whose text pass runs after the quad does the subtraction in the text
+/// shader. The draw is opaque.
+pub const ALPHA_SUBTRACT_BASE: f32 = 8.0;
+
+/// The tint alpha of a text draw under a `B - F` quad of grey `level`
+/// ([`ALPHA_SUBTRACT_BASE`]).
+pub fn subtract_alpha(level: u8) -> f32 {
+    ALPHA_SUBTRACT_BASE + f32::from(level) / 256.0
+}
+
+/// The grey of a [`subtract_alpha`] marker, or `None` for any other alpha.
+pub fn subtract_level(alpha: f32) -> Option<u8> {
+    (ALPHA_SUBTRACT_BASE..ALPHA_SUBTRACT_BASE + 1.0)
+        .contains(&alpha)
+        .then(|| ((alpha - ALPHA_SUBTRACT_BASE) * 256.0).round() as u8)
+}
 
 /// The colour byte the GPU reads on row `row` of a Gouraud quad `h` rows tall
 /// running from `top` to `bottom`: a 12-bit gradient truncated toward zero,

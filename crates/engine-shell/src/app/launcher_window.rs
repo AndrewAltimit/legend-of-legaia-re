@@ -445,7 +445,7 @@ fn picker_event_loop() -> Result<EventLoop<()>> {
         );
         builder.with_x11();
     }
-    crate::startup_guard::guarded(|| builder.build()).context("create event loop")
+    legaia_app_theme::startup_guard::guarded(|| builder.build()).context("create event loop")
 }
 
 // --- Palette -----------------------------------------------------------
@@ -538,8 +538,10 @@ const LIST_INSET: i32 = 5;
 const VISIBLE_LINES: usize = visible_lines(0);
 /// The option list's length in lines: its rows, its group headings and the
 /// closing *All options back to default* row.
+/// The PAL speed row is not counted: listed on a PAL disc alone, it is the
+/// one line a whole-list window scrolls for there.
 const OPTION_LINES: usize = {
-    let mut n = OPTION_ROWS.len() + 1;
+    let mut n = OPTION_ROWS.len();
     let mut i = 0;
     while i < OPTION_ROWS.len() {
         if OPTION_ROWS[i].0.is_some() {
@@ -1052,19 +1054,17 @@ impl LauncherApp {
         app.refresh_recent_offer();
         app.refresh_saves();
         app.recheck_pack_set();
-        // The first run, or a remembered disc that is no longer where it
-        // was: a player who already has the dump need not hunt for it. A
-        // disc used before is offered instead when one is remembered, and a
-        // remembered disc that broke (not a disc, another region) keeps its
-        // reason.
+        // No disc in use - the first run, a remembered disc that is no
+        // longer where it was, one that no longer opens (overwritten, cut
+        // short, another region's), or a settings file that would not read:
+        // a player who already has a good dump need not hunt for it. A disc used before is offered instead when one is remembered;
+        // a remembered disc that broke keeps its reason in the help box
+        // beside the one found ([`found_instead_status`]).
         let moved = match &app.problem {
             Some(DiscProblem::Missing(p) | DiscProblem::Moved(p)) => Some(p.clone()),
             _ => None,
         };
-        if app.disc.is_none()
-            && app.recent_offer.is_none()
-            && (moved.is_some() || matches!(app.problem, Some(DiscProblem::NotSet) | None))
-        {
+        if app.disc.is_none() && app.recent_offer.is_none() {
             // The moved disc under its own name first; then a disc opened in
             // Legaia Explorer, whatever its file is called; then a dump named
             // for the game in the usual folders.
@@ -1113,6 +1113,12 @@ impl LauncherApp {
             {
                 None
             }
+            // The remembered disc broke, and a good one turned up: say what
+            // was wrong with the old one, and that Play takes the new one.
+            (Some(p), None) if app.found_disc.is_some() && *p != DiscProblem::NotSet => app
+                .found_disc
+                .as_ref()
+                .map(|found| found_instead_status(p, found)),
             (Some(p), _) => Some(problem_status(p, offer)),
             (None, Some(o)) => Some(vec![(recent_offer_line(o), GOOD)]),
             (None, None) => None,
@@ -1152,6 +1158,18 @@ impl LauncherApp {
         self.disc = disc;
         self.atlas = None;
         self.upload_font();
+        self.note_pal_disc();
+    }
+
+    /// List the PAL speed row while the disc Play takes is a PAL one: the
+    /// disc in use, else the one on offer (`launcher::set_pal_disc`).
+    fn note_pal_disc(&self) {
+        let disc = self
+            .disc
+            .as_ref()
+            .or(self.found_disc.as_ref())
+            .or(self.recent_offer.as_ref());
+        launcher::set_pal_disc(disc.is_some_and(|d| d.version().is_pal()));
     }
 
     fn upload_font(&mut self) {
@@ -4200,7 +4218,7 @@ impl LauncherApp {
     /// Put the focus on the first row of section `name`, at the top of the
     /// list.
     fn go_to_section(&mut self, name: &str) {
-        let Some(i) = launcher::OPTION_ROWS
+        let Some(i) = launcher::option_rows()
             .iter()
             .position(|(h, _)| *h == Some(name))
         else {
@@ -4368,7 +4386,16 @@ impl LauncherApp {
             (None, Some(DiscProblem::NotSet)) | (None, None) => {
                 (GOLD, "Choose your Legend of Legaia disc image".into())
             }
-            (None, Some(p)) => (WARN, problem_headline(p)),
+            // The remembered disc broke: say so, not "that file".
+            (None, Some(p)) => (
+                WARN,
+                remembered_headline(p)
+                    .filter(|_| {
+                        self.settings.disc.is_some()
+                            && self.settings.disc.as_deref() == problem_path(p)
+                    })
+                    .unwrap_or_else(|| problem_headline(p)),
+            ),
         };
         let (accent, head) = match (&self.disc, &self.found_disc) {
             // The disc used last time moved, and turned up elsewhere.
@@ -4925,6 +4952,7 @@ impl LauncherApp {
     }
 
     fn redraw(&mut self, evl: &ActiveEventLoop) {
+        self.note_pal_disc();
         self.reset_armed &= (self.focus == Item::BindReset && self.panel == Panel::Controls)
             || (self.focus == Item::OptReset && self.panel == Panel::Options);
         let Some(atlas) = self.atlas.as_ref() else {
@@ -6137,6 +6165,49 @@ fn refused_status(p: &DiscProblem, kept: bool) -> Vec<Message> {
         msg.push((p.to_string(), WARN));
     }
     msg
+}
+
+/// The help box on opening when the remembered disc broke (`p`) and the
+/// search found a good one: what was wrong, then that Play takes the
+/// found disc. The disc card already shows the found one.
+fn found_instead_status(p: &DiscProblem, found: &DiscInfo) -> Vec<Message> {
+    let head = match p {
+        DiscProblem::BadSettings {
+            kept: Some(kept), ..
+        } => format!("{} (kept as {}).", problem_headline(p), file_name_of(kept)),
+        _ => match problem_path(p) {
+            Some(path) => format!(
+                "{}: {}.",
+                remembered_headline(p).unwrap_or_else(|| problem_headline(p)),
+                file_name_of(path)
+            ),
+            None => sentence(&problem_headline(p)),
+        },
+    };
+    vec![
+        (head, WARN),
+        (
+            format!(
+                "Play uses {}, found in your folders, instead.",
+                file_name_of(&found.path)
+            ),
+            GOOD,
+        ),
+    ]
+}
+
+/// [`problem_headline`] for the disc the settings remember, when the
+/// problem is one with the file itself: it reads as the disc used last
+/// time, not as a file the player has just chosen. `None` for the rest.
+fn remembered_headline(p: &DiscProblem) -> Option<String> {
+    Some(
+        match p {
+            DiscProblem::Unreadable { .. } => "The disc used last time is not a usable disc image",
+            DiscProblem::WrongDisc { .. } => "The disc used last time is not Legend of Legaia",
+            _ => return None,
+        }
+        .into(),
+    )
 }
 
 fn problem_headline(p: &DiscProblem) -> String {
@@ -7435,6 +7506,10 @@ mod tests {
             out.push((
                 format!("{p:?} + recent offer"),
                 problem_status(&p, Some(&offer)),
+            ));
+            out.push((
+                format!("{p:?} + a disc found instead"),
+                found_instead_status(&p, &offer),
             ));
         }
         // A mapped PAL disc is taken with its note under the ready line.

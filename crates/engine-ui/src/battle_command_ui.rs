@@ -560,7 +560,15 @@ pub fn battle_command_chip_sprites(
             // mednafen command-menu frames agree with that squeeze to three
             // pixels of the glyph; a 15x15 one-to-one crop costs eighty.
             src: atlas.dpad,
-            color: CHIP_COLOR,
+            // Under the PCSX-Redux instrument that emulator's walk reads the
+            // cell's top-left 15x15 texels one to one
+            // (`ui_tint::ALPHA_WALKED_QUAD`, the text shader's `sprite_uv`).
+            color: [
+                CHIP_COLOR[0],
+                CHIP_COLOR[1],
+                CHIP_COLOR[2],
+                legaia_render_kernels::ui_tint::ALPHA_WALKED_QUAD,
+            ],
         });
     }
     out
@@ -1228,7 +1236,8 @@ mod tests {
         let all = chips(4);
         let sprites =
             battle_command_chip_sprites(&CommandChipAtlas::SHEET, &ring(&all, 0), (0, 0), 1);
-        assert!(sprites.iter().all(|s| s.color == CHIP_COLOR));
+        // The D-pad glyph's alpha marks its walked quad; no sprite is tinted.
+        assert!(sprites.iter().all(|s| s.color[..3] == CHIP_COLOR[..3]));
         let gold_v = title_pak::OVERLAY_SYSTEM_UI_TAB_BODY.1;
         let gold: Vec<&SpriteDraw> = sprites.iter().filter(|s| s.src.1 == gold_v).collect();
         // The Item chip's five pieces: two caps and three body tiles.
@@ -1335,6 +1344,7 @@ mod tests {
         let blue_v = title_pak::OVERLAY_SYSTEM_UI_BATTLE_PLATE_BODY.1;
         let plates = sprites.len() - 1; // less the D-pad glyph
         assert_eq!(sprites.iter().filter(|s| s.src.1 == blue_v).count(), plates);
-        assert!(sprites.iter().all(|s| s.color == CHIP_COLOR));
+        // The D-pad glyph's alpha marks its walked quad; no sprite is tinted.
+        assert!(sprites.iter().all(|s| s.color[..3] == CHIP_COLOR[..3]));
     }
 }

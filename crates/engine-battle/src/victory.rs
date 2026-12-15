@@ -229,6 +229,15 @@ pub struct VictorySequence {
     /// is non-zero. `0` on every other end, and where the port skips its
     /// load holds.
     pub teardown_load_left: u16,
+    /// The side-band request `ctx[+0x26B]` as the sequencer's head read it
+    /// on the latest pass, or `None` on the signal's own pass. The yaw
+    /// counter `ctx[+0x6DA]` follows the head's reading, not the request's
+    /// state at the pass's tail: the action SM steps it at its own head on
+    /// the pass that raises the signal (`0x801E29E4..0x801E2A24`), before the
+    /// sequencer runs, and the sequencer skips its step on the pass the
+    /// archive lands in, since the loader drops the request behind it
+    /// (`0x8004E5C8`, then `FUN_800520F0`).
+    pub head_request_up: Option<bool>,
 }
 
 impl VictorySequence {
@@ -494,6 +503,7 @@ mod tests {
             rest_after_pick: VICTORY_REST_FRAMES,
             reward_wait: 0,
             teardown_load_left: 0,
+            head_request_up: None,
         };
         // The request drops on the first pass that leaves the hold
         // VICTORY_STREAM_FRAMES vsyncs or more in, whatever the pass's step:

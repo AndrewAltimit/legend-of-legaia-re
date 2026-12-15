@@ -16,6 +16,12 @@
 //! The guard covers the event loop's creation only. A fault after it is a
 //! different crash and dies as it always did; so does a fault on the last
 //! allowed start, which bounds a defect that repeats.
+//!
+//! Every desktop program that opens a winit event loop takes it: the play
+//! window and the launcher (`legaia-engine`), Legaia Explorer, and each of
+//! the asset viewer's windows. A program whose event loop comes from
+//! somewhere it cannot wrap would have to arm the guard around more than the
+//! creation, which this module does not offer.
 
 /// The starts already spent on this launch, carried across the `execve`.
 pub const RETRY_ENV: &str = "LEGAIA_DIAG_X11_STARTUP_RETRY";
@@ -51,10 +57,13 @@ pub fn retries_spent() -> u32 {
 #[cfg(all(unix, not(any(target_os = "macos", target_os = "android"))))]
 mod imp {
     use super::{MAX_RETRIES, RETRY_ENV, retries_spent};
+    use std::boxed::Box;
     use std::ffi::{CString, c_char, c_int};
+    use std::format;
     use std::os::unix::ffi::OsStringExt;
     use std::ptr;
     use std::sync::atomic::{AtomicPtr, Ordering};
+    use std::vec::Vec;
 
     /// What the handler hands `execve`: built before it is armed, because a
     /// signal handler may not allocate.
@@ -171,7 +180,9 @@ mod imp {
 #[cfg(all(test, unix, not(any(target_os = "macos", target_os = "android"))))]
 mod tests {
     use super::*;
+    use std::println;
     use std::process::Command;
+    use std::string::{String, ToString};
 
     /// Set in the child this test starts; its value is the last start that
     /// faults (`0` = the first only, `9` = every one).

@@ -910,6 +910,9 @@ pub(super) fn battle_image(
     if let Some(w) = battle.displayed_backdrop_cue() {
         env.push(("LEGAIA_BATTLE_BACKDROP_CUE", w.to_string()));
     }
+    if battle.displayed_latch_down() {
+        env.push(("LEGAIA_DIAG_DISPLAYED_LATCH_DOWN", "1".to_string()));
+    }
     if let Some(b) = battle.displayed_ambient_base() {
         env.push(("LEGAIA_BATTLE_AMBIENT_BASE", b.to_string()));
     }

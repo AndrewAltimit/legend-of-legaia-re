@@ -16,14 +16,14 @@
           "reached": 1,
           "gap": 0,
           "rand": 1,
-          "image": 0.9739
+          "image": 0.9678
         },
         "load_hold": {
           "retail": 52,
           "reached": 1,
           "gap": 0,
           "rand": 1,
-          "image": 0.9716
+          "image": 0.9658
         },
         "results_hold": {
           "retail": 257,
@@ -37,7 +37,7 @@
           "reached": 1,
           "gap": 0,
           "rand": 1,
-          "image": 0.9802
+          "image": 0.9863
         },
         "return_load": {
           "retail": 307,
@@ -50,7 +50,7 @@
           "reached": 1,
           "gap": 0,
           "rand": 0,
-          "image": 0.9977
+          "image": 0.9983
         }
       },
       "cue": 1.0,
@@ -73,14 +73,14 @@
           "reached": 1,
           "gap": 0,
           "rand": 1,
-          "image": 0.9739
+          "image": 0.9678
         },
         "load_hold": {
           "retail": 52,
           "reached": 1,
           "gap": 0,
           "rand": 1,
-          "image": 0.9716
+          "image": 0.9658
         },
         "results_hold": {
           "retail": 257,
@@ -94,7 +94,7 @@
           "reached": 1,
           "gap": 0,
           "rand": 1,
-          "image": 0.98
+          "image": 0.9859
         },
         "return_load": {
           "retail": 307,
@@ -107,7 +107,7 @@
           "reached": 1,
           "gap": 0,
           "rand": 0,
-          "image": 0.9977
+          "image": 0.9983
         }
       },
       "cue": 1.0,
@@ -130,14 +130,14 @@
           "reached": 1,
           "gap": 0,
           "rand": 0,
-          "image": 0.9665
+          "image": 0.9586
         },
         "load_hold": {
           "retail": 54,
           "reached": 1,
           "gap": 0,
           "rand": 1,
-          "image": 0.9629
+          "image": 0.9463
         },
         "results_hold": {
           "retail": 256,
@@ -187,28 +187,28 @@
           "reached": 1,
           "gap": 0,
           "rand": 1,
-          "image": 0.9994
+          "image": 1.0
         },
         "load_hold": {
           "retail": 52,
           "reached": 1,
           "gap": 0,
           "rand": 1,
-          "image": 0.9999
+          "image": 1.0
         },
         "results_hold": {
           "retail": 256,
           "reached": 1,
           "gap": 0,
           "rand": 1,
-          "image": 0.9999
+          "image": 1.0
         },
         "exit_fade": {
           "retail": 66,
           "reached": 1,
           "gap": 0,
           "rand": 1,
-          "image": 0.9999
+          "image": 1.0
         },
         "return_load": {
           "retail": 424,
@@ -244,28 +244,28 @@
           "reached": 1,
           "gap": 0,
           "rand": 1,
-          "image": 0.9994
+          "image": 1.0
         },
         "load_hold": {
           "retail": 52,
           "reached": 1,
           "gap": 0,
           "rand": 1,
-          "image": 0.9999
+          "image": 1.0
         },
         "results_hold": {
           "retail": 256,
           "reached": 1,
           "gap": 0,
           "rand": 1,
-          "image": 0.9999
+          "image": 1.0
         },
         "exit_fade": {
           "retail": 66,
           "reached": 1,
           "gap": 0,
           "rand": 1,
-          "image": 0.9999
+          "image": 1.0
         },
         "return_load": {
           "retail": 424,
@@ -301,28 +301,28 @@
           "reached": 1,
           "gap": 0,
           "rand": 1,
-          "image": 0.9994
+          "image": 1.0
         },
         "load_hold": {
           "retail": 52,
           "reached": 1,
           "gap": 0,
           "rand": 1,
-          "image": 0.9999
+          "image": 1.0
         },
         "results_hold": {
           "retail": 256,
           "reached": 1,
           "gap": 0,
           "rand": 1,
-          "image": 0.9999
+          "image": 1.0
         },
         "exit_fade": {
           "retail": 66,
           "reached": 1,
           "gap": 0,
           "rand": 1,
-          "image": 0.9999
+          "image": 1.0
         },
         "return_load": {
           "retail": 424,
@@ -401,7 +401,7 @@
     },
     "jou_gala_ironhead_kill": {
       "recording": "abaa1e8151d4",
-      "image": 0.9888,
+      "image": 0.9897,
       "states": {
         "end_gate": {
           "retail": 2,
@@ -429,7 +429,7 @@
           "reached": 1,
           "gap": 0,
           "rand": 1,
-          "image": 0.9999
+          "image": 1.0
         },
         "exit_fade": {
           "retail": 66,
@@ -449,7 +449,7 @@
           "reached": 1,
           "gap": 0,
           "rand": 0,
-          "image": 0.9054
+          "image": 0.9139
         }
       },
       "cue": 1.0,
@@ -458,7 +458,7 @@
     },
     "map01_gobu_wipe": {
       "recording": "1af149a8e44f",
-      "image": 0.9997,
+      "image": 1.0,
       "states": {
         "end_gate": {
           "retail": 5,
@@ -472,14 +472,14 @@
           "reached": 1,
           "gap": 1,
           "rand": 1,
-          "image": 0.9995
+          "image": 1.0
         },
         "exit_fade": {
           "retail": 66,
           "reached": 1,
           "gap": 0,
           "rand": 1,
-          "image": 0.9993
+          "image": 0.9997
         },
         "return_load": {
           "retail": 442,
@@ -558,7 +558,7 @@
     },
     "ropeway_noa_javelin_kill": {
       "recording": "d6b9c5866ce5",
-      "image": 0.9902,
+      "image": 0.9903,
       "states": {
         "end_gate": {
           "retail": 3,
@@ -572,28 +572,28 @@
           "reached": 1,
           "gap": 0,
           "rand": 0,
-          "image": 0.9857
+          "image": 0.9874
         },
         "load_hold": {
           "retail": 57,
           "reached": 1,
           "gap": 0,
           "rand": 1,
-          "image": 0.9859
+          "image": 0.9873
         },
         "results_hold": {
           "retail": 255,
           "reached": 1,
           "gap": 0,
           "rand": 1,
-          "image": 0.9993
+          "image": 0.9994
         },
         "exit_fade": {
           "retail": 65,
           "reached": 1,
           "gap": 1,
           "rand": 1,
-          "image": 0.9973
+          "image": 0.9994
         },
         "return_load": {
           "retail": 429,
@@ -615,7 +615,7 @@
     },
     "rugi_flee": {
       "recording": "f1b888374e78",
-      "image": 0.731,
+      "image": 0.7399,
       "states": {
         "escape_exit": {
           "retail": 195,
@@ -635,7 +635,7 @@
           "reached": 1,
           "gap": 0,
           "rand": 0,
-          "image": 0.6502
+          "image": 0.663
         }
       }
     }

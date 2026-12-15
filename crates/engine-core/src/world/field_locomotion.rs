@@ -181,6 +181,12 @@ pub struct FieldLocomotion {
     /// record raises it at vsync `806` and `rand()` first moves at `808`).
     /// Refreshed with [`Self::let_through_at_player_tick`].
     pub shake_amplitude_at_player_tick: u8,
+    /// The script focus override `_DAT_8007B628` / `_DAT_8007B62A` as the
+    /// player's field tick read it: its follow arm's edge clamp
+    /// (`FUN_801DAA50` at `0x801D183C`) runs ahead of the record slices, so
+    /// a `4C CF` a walk-on record stages in its first slice is not yet in
+    /// that clamp. Refreshed with [`Self::let_through_at_player_tick`].
+    pub script_focus_at_player_tick: [i16; 2],
     /// The two `rand()` values the player tick's shake step draws, taken at
     /// the tick's seat in the frame (ahead of the record slices and every
     /// object that draws after it) and handed to the camera, which runs
@@ -189,6 +195,13 @@ pub struct FieldLocomotion {
     /// `P2[9]`'s retail film shows the pair a record's `4C 84` raises on the
     /// next frame, drawn ahead of that frame's other eighty-nine values.
     pub player_shake_draws: Option<[u32; 2]>,
+    /// The camera mover's two `rand()` values, drawn at the mover's seat
+    /// in the actor walk (after the record slices, ahead of the ambient
+    /// parts) and lent to the camera (`CameraWorld::take_mover_shake_draws`).
+    pub mover_shake_draws: Option<[u32; 2]>,
+    /// Whether the camera left a mover standing after its last tick
+    /// (`CameraWorld::set_camera_mover_live`).
+    pub camera_mover_live: bool,
     /// The player's `(x, y, z)` as the player's tick left it on the frame's
     /// camera leg (`0x801D17DC`): after the walk and the settle, before any
     /// record slice moves him. `None` on a vsync the tick did not run.
@@ -445,7 +458,10 @@ impl FieldLocomotion {
             locked_at_walk_gate: false,
             let_through_at_player_tick: false,
             shake_amplitude_at_player_tick: 0,
+            script_focus_at_player_tick: [0; 2],
             player_shake_draws: None,
+            mover_shake_draws: None,
+            camera_mover_live: false,
             player_pos_at_tick: None,
             precise_move_carry: (0.0, 0.0),
             player_scale_ramps: legaia_engine_motion_vm::ambient_motion::RampScheduler::new(),

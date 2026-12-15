@@ -108,10 +108,15 @@ const BAKA_SELECT_GAP: u64 = 150;
 const WARP_TICK: u64 = 20;
 /// Ticks the entry may take to reach the captured phase.
 const ENTRY_DEADLINE: u64 = 900;
-/// The displayed frame is the one built a game frame (two vsyncs) before the
-/// RAM's, so the replay takes its frame where the lineup stands that much
-/// short of the cursors the RAM holds.
-const BAKA_DISPLAY_LAG_VSYNCS: i32 = 2;
+/// The displayed frame is the one built the display lag's two passes before
+/// the RAM's, each on the cabinet's step of two vsyncs, so the replay takes
+/// its frame where the lineup stands that much short of the cursors the RAM
+/// holds.
+const BAKA_DISPLAY_LAG_VSYNCS: i32 =
+    crate::retail_compare_battle::DISPLAY_LAG_PASSES as i32 * BAKA_FRAME_STEP;
+/// The cabinet's frame step: every lineup pass in the select states moves
+/// each idle cursor `0x10`, two vsyncs of its selector step `8`.
+const BAKA_FRAME_STEP: i32 = 2;
 /// Ticks past the select's settle the replay may wait for its lineup to
 /// reach retail's idle frames: two full cycles of the three clips' joint
 /// period (`lcm(17, 15)` frames of two vsyncs).
@@ -161,6 +166,9 @@ pub struct RetailMinigame {
     /// The pond swell's angle in the displayed frame, when the fishing overlay
     /// is resident ([`displayed_fishing_swell`]).
     pub fishing_swell: Option<i32>,
+    /// The shore party's clip cursors in the displayed frame, by model, when
+    /// the fishing overlay is resident ([`displayed_fishing_party`]).
+    pub fishing_party: Option<[u16; 3]>,
     /// The fishing exchange's words, when the fishing overlay is resident.
     pub fishing_exchange: Option<FishingExchangeWords>,
     /// The slot machine's cash-out picker cursor, when its overlay is
@@ -221,6 +229,46 @@ fn displayed_fishing_swell(ram: &[u8]) -> i32 {
     let lag = i32::from(display_lag_vsyncs(ram));
     let vsyncs = lag + lag / i32::from(DISPLAY_LAG_PASSES);
     game_anchors::u32_at(ram, FISHING_SWELL_ANGLE) as i32 - (vsyncs << 4)
+}
+
+/// The shore party the setup spawns (`0x801CF66C..0x801CF79C`), by model:
+/// each actor's clip `+0x5C`, rate `+0x6A` and facing `+0x26`.
+const FISHING_PARTY: [(i16, i16, i16); 3] = [(2, 16, 0x800), (0xB, 8, 0x680), (0xC, 8, 0x600)];
+
+/// The shore party's clip cursors as the displayed frame drew them. The
+/// actor tick (`FUN_800204F8`) steps each cursor `+0x68` by its gated rate
+/// times the frame step before the frame draws, so the RAM's cursor is the
+/// newest pass's and the displayed one the display lag's vsyncs back. The
+/// gate and the span come off the bound clip `+0x4C` (header byte `+1` bit
+/// `0`, divisor `+6`, frame count `+2`).
+fn displayed_fishing_party(ram: &[u8]) -> Option<[u16; 3]> {
+    use crate::retail_compare_battle::display_lag_vsyncs;
+    const POOL: std::ops::Range<u32> = 0x8008_0000..0x8009_0000;
+    let lag = i32::from(display_lag_vsyncs(ram));
+    let mut out = [None; 3];
+    for a in POOL.step_by(4) {
+        let h = |off: u32| game_anchors::u16_at(ram, a + off) as i16;
+        for (m, &(clip, rate, facing)) in FISHING_PARTY.iter().enumerate() {
+            if out[m].is_some() || h(0x5C) != clip || h(0x6A) != rate || h(0x26) != facing {
+                continue;
+            }
+            let rec = game_anchors::u32_at(ram, a + 0x4C);
+            let gated = game_anchors::u8_at(ram, rec + 1) & 1 != 0;
+            let div = game_anchors::u8_at(ram, rec + 6);
+            let span = i32::from(game_anchors::u16_at(ram, rec + 2)) * 16;
+            if span == 0 {
+                continue;
+            }
+            let step = i32::from(legaia_engine_vm::actor_tick::clip_step(
+                rate as u16,
+                gated,
+                div,
+            ));
+            let cursor = i32::from(h(0x68));
+            out[m] = Some((cursor - step * lag).rem_euclid(span) as u16);
+        }
+    }
+    Some([out[0]?, out[1]?, out[2]?])
 }
 
 /// The fishing prize exchange's words a capture on one of its screens holds.
@@ -452,6 +500,9 @@ impl RetailMinigame {
             ),
             fishing_swell: (minigame == Some(MinigameSubId::Fishing))
                 .then(|| displayed_fishing_swell(ram)),
+            fishing_party: (minigame == Some(MinigameSubId::Fishing))
+                .then(|| displayed_fishing_party(ram))
+                .flatten(),
             fishing_exchange: (minigame == Some(MinigameSubId::Fishing)).then(|| {
                 FishingExchangeWords {
                     list_cursor: game_anchors::u32_at(ram, FISHING_LIST_CURSOR),
@@ -1268,6 +1319,10 @@ pub(super) fn run_minigame(
         if let Some(angle) = mg.fishing_swell {
             seats.push(("LEGAIA_DIAG_FISHING_SWELL", angle.to_string()));
         }
+        // ... and so are the shore party's idle clips.
+        if let Some([a, b, c]) = mg.fishing_party {
+            seats.push(("LEGAIA_DIAG_FISHING_PARTY", format!("{a},{b},{c}")));
+        }
         // The hall's animated props: their clip cursors are a clock of the
         // hall's game frames too.
         let props: Vec<(u8, i16)> = mg.dance_props.iter().flatten().copied().collect();
@@ -1346,6 +1401,7 @@ mod tests {
             dance_props: [None; DANCE_PROP_CLIPS],
             dance_song: None,
             fishing_swell: None,
+            fishing_party: None,
             fishing_exchange: None,
             slot_cursor: 0,
             slot_lcg: 0,
@@ -1380,6 +1436,7 @@ mod tests {
             dance_props: [None; DANCE_PROP_CLIPS],
             dance_song: None,
             fishing_swell: None,
+            fishing_party: None,
             fishing_exchange: None,
             slot_cursor: 0,
             slot_lcg: 0,
@@ -1405,6 +1462,7 @@ mod tests {
             dance_props: [None; DANCE_PROP_CLIPS],
             dance_song: None,
             fishing_swell: None,
+            fishing_party: None,
             fishing_exchange: None,
             slot_cursor: 0,
             slot_lcg: 0,
@@ -1491,6 +1549,7 @@ mod tests {
             dance_props: [None; DANCE_PROP_CLIPS],
             dance_song: None,
             fishing_swell: None,
+            fishing_party: None,
             fishing_exchange: Some(words),
             slot_cursor: 0,
             slot_lcg: 0,
@@ -1528,6 +1587,7 @@ mod tests {
         // The help pages and the tackle list, through rows 1 and 2.
         let hub = |state, hub_cursor, tackle_cursor| RetailMinigame {
             fishing_swell: None,
+            fishing_party: None,
             fishing_exchange: Some(FishingExchangeWords {
                 hub_cursor,
                 tackle_cursor,

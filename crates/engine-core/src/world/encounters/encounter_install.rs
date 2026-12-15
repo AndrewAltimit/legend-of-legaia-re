@@ -231,7 +231,23 @@ impl World {
             self.toggles.live_gameplay_loop = true;
             self.battle.player_driven = true;
         }
-        self.force_encounter(id).then_some(id)
+        self.force_encounter_at_player(id).then_some(id)
+    }
+
+    /// [`Self::force_encounter`] after the region battle setup for the tile
+    /// the player stands on, which is what every retail fight entry runs
+    /// first: a walked roll stores the setup before it rolls (`FUN_801D9E1C`,
+    /// the `beqz fp` exit at `0x801DA16C` comes after it) and the scripted
+    /// entry op `0x3E` calls `FUN_801D9E1C(player, 0)` at `0x801E0710`. So a
+    /// debug fight started where the player stands is staged where an
+    /// organic one would be: battle init loads stage `map + (_DAT_8007BD60 &
+    /// 0x7F)` (`0x80051A08..0x80051A3C`), and in Rim Elm's village that is
+    /// the village backdrop (variant 3), not the sparring ground.
+    ///
+    /// REF: FUN_801D9E1C, FUN_800513F0
+    pub fn force_encounter_at_player(&mut self, formation_id: u16) -> bool {
+        self.apply_region_battle_setup_at_player();
+        self.force_encounter(formation_id)
     }
 
     /// Install a formation + monster catalog pair. Boot wires this once;

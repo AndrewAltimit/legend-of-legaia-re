@@ -24,7 +24,7 @@
 //!
 //! `0x1F` (ASCII Unit Separator) marks the start of a page; `0x00` terminates
 //! it. The bytes between are plain 7-bit ASCII on the NA disc, with the
-//! font's accented cells (`0x80..=0xBF`) beside it on the French, German,
+//! font's accented cells (`0x80..=0xBF`, `0xD0..=0xFF`) beside it on the French, German,
 //! Italian and Spanish ones,
 //! plus the dialog renderer's two-byte name escapes (`0xC1..=0xC7` and an
 //! operand). A page typically corresponds to one rendered subtitle line.
@@ -69,6 +69,11 @@ const NAME_ESCAPES: std::ops::RangeInclusive<u8> = 0xC1..=0xC7;
 
 /// The font's accented Latin cells, below the name escapes.
 const ACCENT_CELLS: std::ops::RangeInclusive<u8> = 0x80..=0xBF;
+
+/// The glyph cells above the control bytes `0xC0..=0xCF`: every PAL build's
+/// width tables give `0xD0..=0xFF` a width, and the German opening spells
+/// `ß` as `0xE1` on its first crawl's fourth page.
+const HIGH_CELLS: std::ops::RangeInclusive<u8> = 0xD0..=0xFF;
 
 /// How a narration block presents on screen.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -190,10 +195,10 @@ fn read_page(body: &[u8], start: usize) -> Option<(NarrationPage, usize)> {
             continue;
         }
         // Everything else is a glyph: printable ASCII, or one of the
-        // font's accented Latin cells (`0x80..=0xBF`), which the French,
-        // German, Italian and Spanish scripts spell their pages with. The
-        // text keeps such a byte as the `char` of the same value.
-        if !(0x20..0x7F).contains(&b) && !ACCENT_CELLS.contains(&b) {
+        // font's accented Latin cells (`0x80..=0xBF`, `0xD0..=0xFF`), which
+        // the French, German, Italian and Spanish scripts spell their pages
+        // with. The text keeps such a byte as the `char` of the same value.
+        if !(0x20..0x7F).contains(&b) && !ACCENT_CELLS.contains(&b) && !HIGH_CELLS.contains(&b) {
             return None;
         }
         text.push(b as char);
@@ -428,7 +433,7 @@ mod tests {
 
     #[test]
     fn rejects_page_bytes_that_are_no_glyph() {
-        for bad in [0x05u8, 0x7F, 0xC8, 0xFF] {
+        for bad in [0x05u8, 0x7F, 0xC8, 0xCF] {
             let mut body = vec![OP_MENU_CTRL_EXT, EXT_TARGET_CUTSCENE, OP0_NARRATION, 0x01];
             body.push(PAGE_START);
             body.extend_from_slice(&[0x48, bad, 0x49]);
@@ -447,12 +452,12 @@ mod tests {
     fn a_page_keeps_its_accented_cells() {
         let mut body = vec![OP_MENU_CTRL_EXT, EXT_TARGET_CUTSCENE, OP0_NARRATION, 0x01];
         body.push(PAGE_START);
-        body.extend_from_slice(&[0x48, 0x82, 0xA4]);
+        body.extend_from_slice(&[0x48, 0x82, 0xA4, 0xE1]);
         body.push(PAGE_END);
         let blocks = parse_narration(&body);
         assert!(blocks[0].count_matches());
-        assert_eq!(blocks[0].pages[0].text, "H\u{82}\u{a4}");
-        assert_eq!(blocks[0].pages[0].raw, [0x48, 0x82, 0xA4]);
+        assert_eq!(blocks[0].pages[0].text, "H\u{82}\u{a4}\u{e1}");
+        assert_eq!(blocks[0].pages[0].raw, [0x48, 0x82, 0xA4, 0xE1]);
         assert_eq!(blocks[0].byte_span().1, body.len());
     }
 

@@ -353,6 +353,10 @@ leaves a frame) and price `7` to `20` hblanks over retail's `711..719`, across `
 Mush Mush's are quad-heavy (`1871` quads against `992` triangles) and price about five
 under, where retail's ring clamps.
 
+The same trade shows inside one fight when a body turns toward the camera. In Vahn's Tornado Flame on Garmel (`battle_garmel_party_vahn_tornado_flame_open`), the struck monster tumbles into the shot over about `60` vsyncs, and its primitives move from off screen and culled to linked.
+
+A `--gpu-cost` recording reads retail's table climbing from `2537` to `3468` polygons while its CPU stays at `689..719` hblanks, step `3` throughout (the GPU draws `480..600`, so the frame is the CPU's). The census links the same rise (`2534` to `3493`): the draw set is retail's. But the leaves' line charges each primitive that leaves the culled or off-screen count about `.05` hblanks where retail's frame takes about `.02`, so it reads `723..730` from the creature's sixth pass and runs those frames at step `4`, forty vsyncs before retail does.
+
 Neither grounded price is a correction on its own. Each primitive priced at the
 interpreter's class mean in place of the fitted one, the mean shift taken out, reads the
 `--retail-steps` films' per-film offsets `8.4` / `8.4` / `11.4` hblanks rms (arts, strikes,

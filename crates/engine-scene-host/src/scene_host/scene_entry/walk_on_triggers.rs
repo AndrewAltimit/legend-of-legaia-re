@@ -133,6 +133,35 @@ impl SceneHost {
         false
     }
 
+    /// Seat the world's walk-on test (`World::walk_on_spawn_due`) ahead of
+    /// its tick: the tiles whose crossing spawns a record (the lookup's
+    /// first record on the tile has a non-zero gate) and the last tile this
+    /// dispatch compared. Off the field (the world map's portals are the
+    /// entity SM's) the list is empty.
+    pub(super) fn seat_walk_on_spawn_tiles(&mut self) {
+        let mut tiles = std::mem::take(&mut self.world.npcs.walk_on_spawn_tiles);
+        tiles.clear();
+        if matches!(self.world.mode, legaia_engine_mode::mode::SceneMode::Field) {
+            let tables = self.walk_on_tables();
+            for t in self
+                .field_triggers
+                .0
+                .iter()
+                .chain(self.field_triggers.1.iter())
+            {
+                let tile = (t.tile_x, t.tile_z);
+                if !tiles.contains(&tile)
+                    && legaia_engine_field::field_warp_tile::walk_on_kind1(tile, &tables)
+                        .is_some_and(|k| k.gate != 0)
+                {
+                    tiles.push(tile);
+                }
+            }
+        }
+        self.world.npcs.walk_on_spawn_tiles = tiles;
+        self.world.npcs.walk_on_last_tile = self.last_trigger_tile;
+    }
+
     // REF: FUN_801D1EC4, FUN_801D5630, FUN_8003BDE0
     pub(super) fn dispatch_walk_on_trigger(&mut self) {
         let on_world_map = match self.world.mode {

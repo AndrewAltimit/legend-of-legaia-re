@@ -50,6 +50,7 @@ impl Camera {
         // records along a region edge.
         let tile = ((x - 0x40) >> 7, (z - 0x40) >> 7);
         let pending = std::mem::take(&mut self.zone.pending);
+        self.zone.pending_at.clear();
         let zone = &mut self.zone;
 
         // 1. The attribute box: the world's latch of scratchpad
@@ -186,11 +187,24 @@ impl Camera {
         }
 
         // 4. Compose (`FUN_801DAB90`).
+        //
+        // A carried player (locked, the `0x10000` bit letting the ease
+        // through) composes where he stood when the pass began, as his
+        // focus pin below does: the player tick runs the ease ahead of the
+        // record slice that walks him this frame, and the port's camera
+        // ticks after it. `town01` `P2[4]` walks Vahn west from vsync `91`;
+        // composed on the stepped spot, the first eased yaw read `16`
+        // against retail's `15` and stayed a unit off for twelve vsyncs.
+        // REF: FUN_801D1344 (0x801D1704..0x801D1740), FUN_801DB510
+        let (cx, cz) = match zone.pass_player {
+            Some([px, pz]) if locked && !gated => (px, pz),
+            _ => (x, z),
+        };
         let inputs = ComposeInputs {
-            player: [x, y, z],
+            player: [cx, y, cz],
             // The static ladder, not the live one: the composer swaps the
             // MAN's own rungs in around its floor sample.
-            floor_y: world.sample_field_floor_height_static(x, z),
+            floor_y: world.sample_field_floor_height_static(cx, cz),
             attr_box: zone.attrs.box_bytes,
             live_pitch: self.globals.0[0],
             live_yaw: self.globals.0[1],
@@ -632,6 +646,7 @@ impl Camera {
     /// REF: FUN_801DE3E0, FUN_801DB8EC, FUN_801D1EC4
     pub(super) fn drain_zone_requests_under_script<W: CameraWorld + ?Sized>(&mut self, world: &W) {
         let pending = std::mem::take(&mut self.zone.pending);
+        self.zone.pending_at.clear();
         self.run_zone_requests(world, pending);
     }
 
@@ -647,10 +662,21 @@ impl Camera {
             self.load_scene_zone_block(world);
         }
         let req = self.zone.pending.remove(0);
+        // The snap `FUN_801DB8EC` runs inside the op, on the player as the
+        // op finds him: a walk leg the same slice armed steps behind the
+        // script (`tunnelc` `P2[14]`'s `[4C 39]` / `[4C 3E]` snap the focus
+        // onto the poke's seat, `-6592`, and the leg's first step lands on
+        // the frame after).
+        // REF: FUN_801DB8EC, FUN_8003BC08
+        let at = if self.zone.pending_at.is_empty() {
+            None
+        } else {
+            self.zone.pending_at.remove(0)
+        };
         let armed = std::mem::take(&mut self.zone.snap_pending);
         self.run_zone_requests(world, vec![req]);
         if std::mem::replace(&mut self.zone.snap_pending, armed) {
-            self.snap_to_follow_shot(world, None);
+            self.snap_to_follow_shot(world, at);
             self.zone.script_snapped = true;
             self.zone.script_eye_written = [true; 2];
         }

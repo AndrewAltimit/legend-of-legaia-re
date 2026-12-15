@@ -366,6 +366,60 @@ impl UploadedVram {
     }
 }
 
+/// One half of a body the port draws as two meshes (textured, untextured),
+/// placed in one walk of its model: retail's prim dispatcher links each packet
+/// as the walk meets it, the two kinds interleaved, where two meshes would
+/// otherwise link as two blocks. [`Self::place`] is the walk place of the
+/// mesh's `i`-th primitive and [`Self::span`] the places the mesh adds to the
+/// frame's link count: `0` on the half that links first and the walk's total
+/// on the other, so both halves count from one base. The two halves must take
+/// neighbouring link ranks ([`Renderer::set_draw_link_rank`]), the first
+/// ahead. [`LinkWalk::halves`] builds the pair from
+/// `legaia_tmd::mesh::hybrid_link_walk`.
+///
+/// One pointer wide (`Option<LinkWalk>` too): every uploaded mesh carries
+/// one, and the hosts hold per-actor vectors of uploaded meshes each frame.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct LinkWalk(Arc<LinkWalkPlaces>);
+
+#[derive(Debug, PartialEq, Eq)]
+struct LinkWalkPlaces {
+    places: Box<[u32]>,
+    span: u32,
+}
+
+impl LinkWalk {
+    /// The `(textured, untextured)` walks of a body whose halves both draw,
+    /// the textured one linking first; `None` when either half is empty
+    /// (one mesh is its own walk).
+    pub fn halves(textured: &[u32], untextured: &[u32], total: u32) -> Option<(Self, Self)> {
+        if textured.is_empty() || untextured.is_empty() {
+            return None;
+        }
+        let half = |places: &[u32], span| {
+            Self(Arc::new(LinkWalkPlaces {
+                places: places.into(),
+                span,
+            }))
+        };
+        Some((half(textured, 0), half(untextured, total)))
+    }
+
+    /// Local primitive `ordinal`'s walk place.
+    pub fn place(&self, ordinal: u32) -> u32 {
+        self.0
+            .places
+            .get(ordinal as usize)
+            .copied()
+            .unwrap_or(ordinal)
+    }
+
+    /// The places the mesh adds to the frame's link count.
+    pub fn span(&self) -> u32 {
+        self.0.span
+    }
+}
+
 /// VRAM-mesh: position + per-vertex UV (u8) + per-vertex CBA + TSB (u16).
 /// Combined with an [`UploadedVram`] this lets the fragment shader do a
 /// proper PSX texture lookup that selects the right texture page + CLUT
@@ -387,9 +441,13 @@ pub struct UploadedVramMesh {
     /// PSX-faithful blend pass re-orders these per frame by projected
     /// depth, mirroring the retail ordering table.
     pub(super) semi_prims: Vec<psx_blend::SemiPrim>,
-    /// Primitives in the mesh as uploaded
-    /// ([`legaia_render_kernels::prim_near_reject::prim_link_ordinals`]).
+    /// The places in the frame's link order the mesh takes: its primitives
+    /// as uploaded ([`legaia_render_kernels::prim_near_reject::prim_link_ordinals`]),
+    /// or a [`LinkWalk`]'s span.
     pub(super) prim_count: u32,
+    /// The mesh's half of its body's walk ([`LinkWalk`]), which every
+    /// re-placement of its vertices keeps.
+    pub(super) link_walk: Option<LinkWalk>,
     /// The upload's CPU streams, kept while [`Renderer::set_keep_cpu_meshes`]
     /// is up (the frame-cost model prices the drawn triangles off them).
     ///
@@ -469,9 +527,13 @@ pub struct UploadedColorMesh {
     /// PSX-faithful blend pass re-orders these per frame by projected
     /// depth, mirroring the retail ordering table.
     pub(super) semi_prims: Vec<psx_blend::SemiPrim>,
-    /// Primitives in the mesh as uploaded
-    /// ([`legaia_render_kernels::prim_near_reject::prim_link_ordinals`]).
+    /// The places in the frame's link order the mesh takes: its primitives
+    /// as uploaded ([`legaia_render_kernels::prim_near_reject::prim_link_ordinals`]),
+    /// or a [`LinkWalk`]'s span.
     pub(super) prim_count: u32,
+    /// The mesh's half of its body's walk ([`LinkWalk`]), which every
+    /// re-placement of its vertices keeps.
+    pub(super) link_walk: Option<LinkWalk>,
     /// As [`UploadedVramMesh::cpu_copy`].
     pub(super) cpu: Option<std::sync::Arc<MeshCpuCopy>>,
 }
@@ -716,6 +778,21 @@ pub struct Scene<'a> {
 #[cfg(test)]
 mod clip_pack_tests {
     use super::*;
+
+    #[test]
+    fn a_body_walk_counts_both_halves_from_one_base() {
+        // Textured places 0, 2, 3 and untextured 1, 4 of one walk of five.
+        let (t, c) = LinkWalk::halves(&[0, 2, 3], &[1, 4], 5).unwrap();
+        // The first half adds nothing to the count, so the second starts at
+        // the same base and the pair spans the walk.
+        assert_eq!((t.span(), c.span()), (0, 5));
+        assert_eq!((t.place(1), c.place(0), c.place(1)), (2, 1, 4));
+        // A place past the walk keeps the mesh's own ordinal.
+        assert_eq!(t.place(9), 9);
+        // One half alone is its own walk.
+        assert!(LinkWalk::halves(&[0, 1], &[], 2).is_none());
+        assert!(LinkWalk::halves(&[], &[0], 1).is_none());
+    }
 
     #[test]
     fn half_floats_round_trip_the_values_a_clip_carries() {

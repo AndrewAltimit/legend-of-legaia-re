@@ -756,6 +756,20 @@ impl LegaiaRuntime {
             .unwrap_or_default()
     }
 
+    /// Each vertex's ground cell, 8 floats a vertex
+    /// (`FishingSurface::ground_refs`, `[x0, z0, x1, z1, y00, y10, y01, y11]`
+    /// on the walk ground's span, zeros elsewhere): the refs the native
+    /// window uploads with the pond in PSX mode, so a ground cell stands at
+    /// its bucket and a ring on the water links in front of it. Empty with
+    /// no scene or no ground.
+    pub fn play_mg_fishing_scene_ground_refs(&self) -> Vec<f32> {
+        self.minigame_ui
+            .fishing_surface
+            .ground_refs()
+            .map(|r| r.into_iter().flatten().collect())
+            .unwrap_or_default()
+    }
+
     /// Triangle indices.
     pub fn play_mg_fishing_scene_indices(&self) -> Vec<u32> {
         self.minigame_ui

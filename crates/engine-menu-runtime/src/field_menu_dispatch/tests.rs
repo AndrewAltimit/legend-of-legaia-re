@@ -980,10 +980,10 @@ fn a_use_after_a_declined_incense_leaves_the_items_screen_up() {
     assert_eq!(w.party.inventory.get(&0x8A).copied(), Some(3));
 }
 
-/// The target step's confirm sounds the apply screen's own cue: `0x25` as
-/// the heal lands (`FUN_801D8308`, `0x801D84B8`), `0x23` on a member the
-/// validator turns down (`0x801D8480`). Every other edge keeps the pickers'
-/// rule.
+/// The target step's confirm sounds the apply screen's own cue: `0x25` on
+/// the call after the heal's confirm (`FUN_801D8308`, `0x801D8458` then
+/// `0x801D84B8`), `0x23` on a member the validator turns down
+/// (`0x801D8480`). Every other edge keeps the pickers' rule.
 #[test]
 fn an_item_use_sounds_0x25_and_a_refused_member_0x23() {
     use legaia_engine_menus::menu_cues::MenuBlip;
@@ -1006,18 +1006,26 @@ fn an_item_use_sounds_0x25_and_a_refused_member_0x23() {
         panic!("Items");
     };
     assert!(items.target_select(), "the target panel opened");
-    // Vahn is short of HP: the confirm uses the leaf.
-    assert_eq!(s.confirm_blip(cross), Some(MenuBlip::Use));
-    assert_eq!(
-        pause_frame_blip(cross, false, None, Some(&s)),
-        Some(MenuBlip::Use)
-    );
+    // Vahn is short of HP: the confirm uses the leaf, and its call
+    // silences the pick (`0x801D8458`).
+    assert_eq!(s.confirm_blip(cross), Some(MenuBlip::Silent));
+    assert_eq!(pause_frame_blip(cross, false, None, Some(&s)), None);
     assert_eq!(
         pause_frame_blip(PadButton::Down.mask(), false, None, Some(&s)),
         Some(MenuBlip::Cursor)
     );
     // The preview spends nothing.
     assert_eq!(w.party.inventory.get(&0x77).copied(), Some(3));
+    // The use lands; the next call pushes `0x25` whatever the pad holds
+    // (`0x801D84B8`), and the call after it is the picker's again.
+    let _ = tick_open_subsession(&mut s, cross, None, &mut w);
+    assert_eq!(w.party.inventory.get(&0x77).copied(), Some(2));
+    assert_eq!(
+        pause_frame_blip(0, false, None, Some(&s)),
+        Some(MenuBlip::Use)
+    );
+    let _ = tick_open_subsession(&mut s, 0, None, &mut w);
+    assert_eq!(pause_frame_blip(0, false, None, Some(&s)), None);
     // Noa has fallen: a leaf cannot reach her.
     let _ = tick_open_subsession(&mut s, PadButton::Down.mask(), None, &mut w);
     assert_eq!(s.confirm_blip(cross), Some(MenuBlip::Refuse));

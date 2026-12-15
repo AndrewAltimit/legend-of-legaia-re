@@ -77,6 +77,10 @@ pub struct CameraRig {
     /// here instead of writing the globals directly - see
     /// `camera_hooks`.
     pub zone_requests: Vec<crate::camera::CameraZoneRequest>,
+    /// The player as each of [`Self::zone_requests`]' ops found him, in
+    /// step with them: a snap arm snaps on that position, not on where a
+    /// walk leg the same slice armed has stepped him since.
+    pub zone_request_players: Vec<Option<[i32; 3]>>,
     /// The tile the player's field tick re-queried the camera zone at this
     /// frame, `None` when it did not. Retail's per-frame re-query
     /// (`FUN_801DE3E0` at `0x801D182C`, scratchpad bit 22 raised) sits in
@@ -135,6 +139,7 @@ impl CameraRig {
             register_ramps: Vec::new(),
             registers: Default::default(),
             zone_requests: Vec::new(),
+            zone_request_players: Vec::new(),
             zone_requery_tile: None,
             script_focus: [0, 0],
             focus_stored: [0, 0],

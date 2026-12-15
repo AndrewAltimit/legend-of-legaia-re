@@ -175,15 +175,19 @@ impl World {
         let calls = std::mem::take(&mut self.casting.module_stager_calls);
         // A capture cell's stager runs only for the body whose arms seat
         // per arm; its other bodies keep the pager's whole-set placement,
-        // which already holds the records the stager would seat.
+        // which already holds the records the stager would seat. Once the
+        // band has left `0x70` the body is the one it last ran: a part still
+        // live calls the stager through `gp[+0x714]` as before, and PROT
+        // 0953's charge emitter `0x801F78CC` seats its rays on through the
+        // "saving up his strength" line (state `0x51`) on a retail recording.
+        let per_arm = match self.casting.capture_spell {
+            Some(s) => self.capture_per_arm_entry(s),
+            None => self.casting.module_per_arm_entry,
+        };
         if matches!(
             entry,
             938 | 940 | 941 | 942 | 944 | 945 | 950 | 951 | 953 | 955 | 958 | 959 | 960 | 962 | 963
-        ) && self
-            .casting
-            .capture_spell
-            .and_then(|s| self.capture_per_arm_entry(s))
-            != Some(entry)
+        ) && per_arm != Some(entry)
         {
             return;
         }

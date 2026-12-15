@@ -42,7 +42,13 @@ Frames pair on the action-SM clock, never on wall time:
    recording without the column keeps the two-pass law. A run of `fade_back`
    `1` rows that ends with no fade is the fade's end, not a younger one: the
    table being built no longer links the quad, and the pair stays on the
-   scene's own pass (`fade_spent_at`). A fade's block is already stepped
+   scene's own pass (`fade_spent_at`). Nor is a `1` grabbed inside a pass that
+   reads `2` on a later row of its own: a pass that runs past its step is grabbed
+   before it reaches its fade actor, and the screen shows the scene's own pass
+   (`fade_links_later_in_pass`). Seru `0x9A`..`0xA0`'s arm-1/2 exits each open a
+   600-to-700-hblank pass on such a grab, which matches the scene's pass to
+   `.987..1.0` and the younger row worse, down to `.03`; a one-row pass that reads `1`
+   (`0x82`, `0x8E`) keeps the move. A fade's block is already stepped
    on its spawn pass (the actor ticks on that pass, `spawn_screen_fade`):
    `battle_kor_spoon_strike`'s summon white rise links the fade in the
    current table on every vsync (`fade_back` `2`), and the flash-in's block
@@ -59,6 +65,14 @@ Frames pair on the action-SM clock, never on wall time:
    `within`, because a part or fade spawned by the pass already took that
    frame's whole step in retail and one tick in the engine. Read a small camera
    residual on a slow arm against this rule.
+   On the game clock the segment opens at the head of the pass whose rows hold
+   its first row (`Side::pass_head_clock`): a pass that runs past its step shows
+   the key it moves only on the rows its work has reached, while the clock
+   spreads the pass's step over all of its rows. Seru `0x9B`'s arm 2 opens two
+   rows into the 700-hblank pass that arms it; read off that row, the segment
+   opened a game vsync into the pass, and every other grab of the white
+   fade-out paired with the engine pass ahead of retail's, off the pass's
+   `rand()` word.
 5. **CD-seek waits.** A summon module's seek and poll arms are paired inside a
    tolerance window instead of strictly ([CD-seek waits](clock-and-waits.md#cd-seek-waits)).
    Everywhere else the rule above holds as written.

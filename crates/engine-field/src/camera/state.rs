@@ -257,6 +257,8 @@ pub struct ZoneFollow {
     /// [`Camera::zone_follow_tick`]. See
     /// `legaia_engine_core::world::camera_hooks`.
     pub(super) pending: Vec<CameraZoneRequest>,
+    /// The player as each of [`Self::pending`]'s ops found him, in step.
+    pub(super) pending_at: Vec<Option<[i32; 3]>>,
     /// The camera's **visible tile window** (`0x1F8003E8..EB`, signed
     /// tiles) as the focus edge clamp reads it. Seeded to the field default
     /// and overwritten by a camera-region record's mask-kind side-write -
@@ -278,6 +280,9 @@ pub struct ZoneFollow {
     /// only a bare [`Camera::tick`] (a test, a preview) draws on this copy
     /// alone. A rest shake (`amplitude == 0`) draws nothing.
     pub(super) shake_seed: u32,
+    /// The mover's pair the world drew at its seat
+    /// (`CameraWorld::take_mover_shake_draws`); `None` draws live.
+    pub(super) mover_shake_draws: Option<[u32; 2]>,
     /// The player tick's shake pair, drawn where its step sits in the frame
     /// (ahead of the record slices) and lent in for the tick by
     /// [`Camera::tick_on_stream`] ([`CameraWorld::take_player_shake_draws`]);
@@ -369,12 +374,14 @@ impl Default for ZoneFollow {
             script_snapped: false,
             spawn_eased: false,
             pending: Vec::new(),
+            pending_at: Vec::new(),
             view_window: {
                 let (a, b, c, d) = legaia_engine_system::mode_entry_init::FIELD_DEFAULT_VIEW_WINDOW;
                 [a, b, c, d]
             },
             shake_offset: [0, 0],
             shake_seed: 1,
+            mover_shake_draws: None,
             player_shake_draws: None,
             script_eye_written: [false; 2],
             focus_held: None,

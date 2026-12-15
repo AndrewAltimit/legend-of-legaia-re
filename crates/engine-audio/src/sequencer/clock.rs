@@ -57,16 +57,30 @@ impl Sequencer {
         }
         let mut remaining = samples;
         while remaining > 0 {
-            let step = remaining.min(FLUSH_SAMPLES - self.flush_pos);
+            let step = remaining.min(self.flush_samples - self.flush_pos);
             if self.exact_tempo {
                 self.advance_events(spu, step);
             }
             self.flush_pos += step;
             remaining -= step;
-            if self.flush_pos >= FLUSH_SAMPLES {
+            if self.flush_pos >= self.flush_samples {
                 self.flush_pos = 0;
                 self.flush_period(spu);
+                self.follow_vsync_rate();
             }
+        }
+    }
+
+    /// Take up the rate [`super::set_vsync_hz`] last chose, at a flush
+    /// boundary: a score playing when the PAL clock is switched on or off
+    /// moves to the new vsync with its next period, and the tempo budget,
+    /// read every vsync, follows the new divisor from there. A no-op while
+    /// the rate stands (always, on the 60 Hz default).
+    fn follow_vsync_rate(&mut self) {
+        let hz = super::vsync_hz();
+        if hz != self.tick_divisor {
+            self.tick_divisor = hz;
+            self.flush_samples = u64::from(SPU_INTERNAL_RATE / hz);
         }
     }
 
@@ -114,7 +128,7 @@ impl Sequencer {
         let (_, budget) = crate::seq_calc::tempo_set_budget(
             self.seq.header.ppqn.max(1) as i16,
             bpm,
-            crate::seq_calc::RETAIL_TICK_DIVISOR,
+            self.tick_divisor,
         );
         i64::from(budget.max(1))
     }

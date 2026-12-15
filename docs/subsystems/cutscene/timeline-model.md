@@ -105,6 +105,10 @@ actor tick, `FUN_8003BC08`), so the compose reads him on the tile he leaves: `re
 applies a 70-frame glide and then walks the player (`45 C0 46 00`, `C1 F8 04 45`), and retail's
 focus holds `-13376` on Z for the whole walk. The port drains the op's event behind the tick and
 composes from the position the op latched (`CameraRig::apply_players`).
+The snap arms take the same seat: the world queues the player's position beside each arm
+(`CameraRig::zone_request_players`) and the snap composes on it, so `tunnelc` `P2[14]`'s arms land
+the focus on the poke's seat, `-6592`, where a snap read behind the step would land on `-6584`.
+An unpaired or parked arm keeps the live player.
 
 ### A record can hand the camera back while it holds the player
 

@@ -180,6 +180,12 @@ pub trait CameraWorld {
     fn camera_shake_amplitude_at_player_tick(&self) -> u8 {
         self.camera_shake_amplitude()
     }
+    /// The script focus override (`_DAT_8007B628` / `_DAT_8007B62A`) as
+    /// the player's field tick read it, ahead of the record slices that may
+    /// stage one later in the pass. The default is the live pair.
+    fn script_focus_override_at_player_tick(&self) -> [i16; 2] {
+        self.script_focus_override()
+    }
     /// The two `rand()` values the player's field tick drew for its camera
     /// leg's shake step, taken once per tick. Retail's step sits at the head
     /// of the frame's actor walk, ahead of every record slice and object
@@ -192,12 +198,30 @@ pub trait CameraWorld {
     fn peek_player_shake_draws(&self) -> Option<[u32; 2]> {
         None
     }
+    /// The camera mover's shake draws, taken at the mover's seat in the
+    /// frame's actor walk: the mover `FUN_801DC0BC` is a node of record list
+    /// `0`, so its pair (`0x801DD298` / `0x801DD2B4`) comes after the record
+    /// slices and ahead of the ambient parts' `rand()` ops. A world that
+    /// runs the camera after them draws the pair there and lends it here.
+    /// The default draws live.
+    fn take_mover_shake_draws(&mut self) -> Option<[u32; 2]> {
+        None
+    }
+    /// Tell the world whether a camera mover stands after this tick, so it
+    /// knows to draw the mover's pair at its seat next frame
+    /// ([`Self::take_mover_shake_draws`]). The default ignores it.
+    fn set_camera_mover_live(&mut self, _live: bool) {}
     /// Whether a ledge hop is in flight.
     fn ledge_hop_active(&self) -> bool;
     /// Whether the player's scripted arc is live.
     fn player_script_arc_live(&self) -> bool;
     /// Take the camera-zone arms the field VM queued this frame.
     fn take_camera_zone_requests(&mut self) -> Vec<CameraZoneRequest>;
+    /// The player as each queued arm's op found him, in step with
+    /// [`Self::take_camera_zone_requests`]; empty when they are not paired.
+    fn take_camera_zone_request_players(&mut self) -> Vec<Option<[i32; 3]>> {
+        Vec::new()
+    }
     /// Drain the field event queue.
     fn drain_field_events(&mut self) -> Vec<FieldEvent>;
     /// Hand the events the camera did not consume back to the queue.

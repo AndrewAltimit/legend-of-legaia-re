@@ -40,6 +40,12 @@ pub struct LaunchFidelity {
     pub pacing: legaia_engine_session::session_switches::Pacing,
     /// The camera-occlusion fade around the player.
     pub occlusion_fade: bool,
+    /// `--pal-50hz`: on a PAL disc, run the sim and the music sequencer on
+    /// the PAL console's 50 Hz vsync (`frame_step::VsyncRate::Pal`), five
+    /// sixths of the NA pace, as the PAL game plays: pins
+    /// `OptionsState::pal_clock` on for the session. Off by default on every
+    /// disc; a USA disc ignores it.
+    pub pal_clock: bool,
     /// The volumetric ground fog.
     pub volumetric_fog: bool,
     /// Screen-space ambient occlusion (`--no-ssao` turns it off for the
@@ -208,6 +214,7 @@ impl LaunchFidelity {
             tweaks: legaia_engine_session::session_switches::GameplayTweaks::default(),
             pacing: legaia_engine_session::session_switches::Pacing::default(),
             occlusion_fade: true,
+            pal_clock: false,
             volumetric_fog: true,
             ssao: true,
             post_fx: PostFxLaunch::default(),
@@ -229,6 +236,7 @@ impl LaunchFidelity {
             tweaks: legaia_engine_session::session_switches::GameplayTweaks::retail(),
             pacing: legaia_engine_session::session_switches::Pacing::retail(),
             occlusion_fade: false,
+            pal_clock: false,
             volumetric_fog: false,
             ssao: false,
             post_fx: PostFxLaunch::default(),
@@ -470,7 +478,11 @@ pub struct ScreenshotConfig {
     /// (`World::seat_battle_tint_blend`). The replay's walk to the gate
     /// drained the still's seat. Set by the cast-sequence oracle; empty in
     /// play.
-    pub film_tint: Vec<(u8, u32, u32)>,
+    /// A fourth field `:1` names a seat in the bystander dim arm
+    /// (`+0x21C == 1`), stood through `World::seat_battle_dim`: the gate's
+    /// pass in the replay eased it on its own step, where the state's RAM
+    /// had eased it on retail's.
+    pub film_tint: Vec<(u8, u32, u32, u8)>,
     /// `LEGAIA_DIAG_FILM_TARGET_RING=<s>,<s>,<s>,<s>` (HARNESS): the monster
     /// picker's recent-target ring `0x8007BDBC[0..4]` a `--physical` film's
     /// state held (`255` = empty), stood on the battle when the capture's
@@ -859,6 +871,10 @@ pub struct ScreenshotConfig {
     /// displayed frame, laid on the water on the frame the capture is taken
     /// (`FishingVenue::seat_swell`); taken once.
     pub seat_fishing_swell: std::cell::Cell<Option<i32>>,
+    /// `LEGAIA_DIAG_FISHING_PARTY=<lead>,<second>,<third>`: the shore party's
+    /// clip cursors in a retail state's displayed frame, stood on from the
+    /// frame the capture is taken (`FishingVenue::party_seat`); taken once.
+    pub seat_fishing_party: std::cell::Cell<Option<[u16; 3]>>,
     /// `LEGAIA_SEAT_BALLOON`: the text balloon a retail state's displayed
     /// frame drew (the place-name banner a door leaves up, which a card
     /// load never raises), or none, written over the field's on the frame
@@ -1025,6 +1041,10 @@ pub struct ScreenshotConfig {
     /// `LEGAIA_BATTLE_BACKDROP_CUE=<weight>`: the backdrop pair's depth-cue
     /// weight a capture-band capture holds, stood on at the captured phase.
     pub battle_backdrop_cue: Option<u16>,
+    /// `LEGAIA_DIAG_DISPLAYED_LATCH_DOWN=1` (HARNESS): the captured frame was
+    /// drawn before the latch `ctx[+0x243]` rose
+    /// (`RetailBattle::displayed_latch_down`), so the tint pass reads it down.
+    pub battle_latch_down: bool,
     /// `LEGAIA_BATTLE_AMBIENT_BASE=<base>`: the ambient base the captured frame's
     /// ground grid is coloured from (`RetailBattle::displayed_ambient_base`).
     pub battle_ambient_base: Option<u8>,
@@ -1710,6 +1730,7 @@ impl ScreenshotConfig {
                                 w.next()?.parse().ok()?,
                                 w.next()?.parse().ok()?,
                                 w.next()?.parse().ok()?,
+                                w.next().and_then(|s| s.parse().ok()).unwrap_or(0),
                             ))
                         })
                         .collect()
@@ -1960,6 +1981,14 @@ impl ScreenshotConfig {
                     .ok()
                     .and_then(|v| v.parse().ok()),
             ),
+            seat_fishing_party: std::cell::Cell::new(
+                std::env::var("LEGAIA_DIAG_FISHING_PARTY")
+                    .ok()
+                    .and_then(|v| {
+                        let c: Vec<u16> = v.split(',').filter_map(|w| w.parse().ok()).collect();
+                        <[u16; 3]>::try_from(c).ok()
+                    }),
+            ),
             seat_turning_parts: std::cell::Cell::new(
                 std::env::var("LEGAIA_SEAT_TURNING_PARTS")
                     .ok()
@@ -2193,6 +2222,7 @@ impl ScreenshotConfig {
                 .and_then(|v| {
                     legaia_engine_battle_loop::battle_state::CaptureApproach::from_env(&v)
                 }),
+            battle_latch_down: std::env::var_os("LEGAIA_DIAG_DISPLAYED_LATCH_DOWN").is_some(),
             battle_ambient_base: std::env::var("LEGAIA_BATTLE_AMBIENT_BASE")
                 .ok()
                 .and_then(|s| s.parse().ok()),

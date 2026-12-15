@@ -159,6 +159,16 @@ entry as a battle frame does, and the host's sample point drew a slanted wall
 seam a pixel off its walk every few rows: `rayman2_field_door_hop` reads `.9945`
 without the walk's spans and `.9998` with them.
 
+A corner another corner of the packet stands on is one corner of that outline. The ring
+builder `FUN_80028158` writes each slice of a disc as a quad with its apex twice (a
+battle body's ground shadow, a subtractive `GT4` fan), and the vertex stage finds a
+vertex's margin by the first corner at its position, so both copies take one margin:
+the corner's own, out along the edges to the nearest corners that stand elsewhere. With
+the margin of a zero-length edge instead, the apex stood a hair inside the slice and the
+host never offered the far half of the walk's top row, nor the pixels the walks of two
+slices both fill on their shared edge: `battle_item_target_gaza2_retail` lost `58` shadow
+pixels that way.
+
 The walk also decides which half of a split quad paints a pixel. PCSX-Redux draws
 a Gouraud or untextured quad's second half `(v1, v3, v2)` first and its first half
 `(v0, v1, v2)` over it (`drawPoly4TGEx4`, `drawPolyShade4`), and each half's
@@ -167,6 +177,25 @@ half's walk fills takes that half's texel and colour, whichever side of the exac
 edge its sample point lies (`prim_tri_walked`): on a battle ground cell or a body's
 quad the other half's plane read a texel or a colour step apart, an isolated pixel
 on the diagonal.
+
+The pixel can also reach the host from the other half's triangle alone. The widened
+halves overlap a hair, and at a quad's tip (a battle ground cell's right corner) only
+the second half's host triangle offers the pixel the first half's walk paints. Its
+fragment then has the first half's corners but its own plane, and extrapolated to the
+corner that plane does not hold it read the texel beside retail's. A split quad
+therefore stages its four corner UVs (`quad_split_known`, the normal lane the
+outline-walked `POLY_FT4` uses), and such a fragment takes them whole; a fragment of
+its own half keeps its plane's, which a draw whose vertex stage moves its UVs needs.
+`battle_target_cursor_rugi_slippery_retail` reads `14` differing pixels with it.
+
+The packet colour has the same tip. A crossed fragment's own colour plane, extrapolated
+to the corner its host triangle lacks, can land a step off the packet's corner, so a
+split quad also stages its four corner colours (in the flat-ref lane's second half,
+which nothing reads on a mesh with no flat refs) and the vertex stage cues each at its
+own corner as it cues its vertex's (`split_quad_corner_colours`). The fragment packs them
+beside its winding verdict, the stage having no free location left, and a crossed
+fragment interpolates the walked half from them (`split_quad_colour`), under the same
+guard the UVs take: the two corners both halves share must read back the packet's.
 
 The same loops blend a flat packet in pixel pairs and, where a span is odd, its last
 pixel alone (`getTextureTransColShade`). That routine leaves green and blue in place
@@ -213,7 +242,7 @@ port the panel's textured grass two to three steps brighter, the walk's UV or
 cue across the folded corners not carried yet. The
 console draws neither: its first triangle spans `2047` columns and the
 polygon-size limit skips it. The stand-in runs in battle frames only. On the
-field it lifts `map03_field_door_hop` (`.997` to `1.000`) but opens black holes
+field it lifts `map03_field_door_hop` (`1.000`) but opens black holes
 in `concend_field_door_hop` and `vozz_field_card_boot` that the captures do not
 show, on passes that test the per-face winding; how the walk meets the field's
 winding test is not read yet.

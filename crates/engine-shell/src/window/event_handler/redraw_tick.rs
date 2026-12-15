@@ -732,7 +732,15 @@ impl PlayWindowApp {
                     {
                         own.resumed_early.set(true);
                     }
-                    g.advance_pad(&self.session.host.world, self.tick_no)
+                    let pad = g.advance_pad(&self.session.host.world, self.tick_no);
+                    if let Some(own) = self
+                        .screenshot
+                        .as_ref()
+                        .and_then(|sc| sc.script_gate.as_ref())
+                    {
+                        own.page_up_since.set(g.page_up_since.get());
+                    }
+                    pad
                 }
                 None => 0,
             };
@@ -959,6 +967,19 @@ impl PlayWindowApp {
                 {
                     world.seat_battle_backdrop_cue(w);
                 }
+                // ... and the ground grid's ambient base word `ctx[+0x890]`,
+                // the RAM's own (`LEGAIA_FILM_AMBIENT_BASE`), with the colour
+                // it stores: the still's seat is the displayed frame's colour
+                // and holds while the gate does, and the ramp steps the word.
+                // A seat of the harness.
+                if let Some(word) = std::env::var("LEGAIA_FILM_AMBIENT_BASE")
+                    .ok()
+                    .and_then(|v| v.trim().parse::<u32>().ok())
+                {
+                    world.battle_ctx.ambient_base = word;
+                    world.battle.ambient_stored =
+                        legaia_engine_battle_vm::battle_ground_grid::ambient_base_rgb(word);
+                }
                 // ... and the numerals on the state's ring timers
                 // (`LEGAIA_FILM_POPUPS=slot:value:timer,...`, oldest first).
                 if let Ok(v) = std::env::var("LEGAIA_FILM_POPUPS") {
@@ -1081,6 +1102,25 @@ impl PlayWindowApp {
                     seat,
                     &sc.battle_bars,
                     sc.battle_approach_yaw,
+                );
+            }
+        }
+        // A film that opens on a granted flee re-seats the party's bars on
+        // the replay's grant (`legaia_engine_capture::bar_seeds::reseat_party_bars`):
+        // the grant test is the recorder's (`0x65` with the roll's outcome up).
+        if let Some(sc) = self.screenshot.as_ref()
+            && self.session.host.world.mode == SceneMode::Battle
+            && !sc.battle_bars.is_empty()
+            && self.session.host.world.battle_ctx.action_state == 0x65
+            && self.session.host.world.battle_ctx.absorbed_seru != 0
+            && std::env::var("LEGAIA_DIAG_CAST_SEQ_BEGIN").as_deref() == Ok("run")
+        {
+            static RESEATED: std::sync::atomic::AtomicBool =
+                std::sync::atomic::AtomicBool::new(false);
+            if !RESEATED.swap(true, std::sync::atomic::Ordering::Relaxed) {
+                legaia_engine_capture::bar_seeds::reseat_party_bars(
+                    &mut self.session.host.world,
+                    &sc.battle_bars,
                 );
             }
         }

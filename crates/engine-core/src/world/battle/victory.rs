@@ -149,6 +149,7 @@ impl World {
             } else {
                 0
             },
+            head_request_up: None,
         };
         // The victory arm's pick is a `ctx[+0x13]` store (`sb v1,0x2(s5)`,
         // `0x801E66EC..0x801E6760`), so the acting slot names the pose seat
@@ -382,6 +383,11 @@ impl World {
         if let Some(live) = self.battle.victory.as_mut() {
             live.teardown_load_left = seq.teardown_load_left;
         }
+        // The sequencer's head reads the request before this pass's stream
+        // tick can drop it; the yaw counter's step follows that reading.
+        if self.battle.pass_step() != 0 {
+            seq.head_request_up = Some(seq.side_band_request_up());
+        }
         match seq.phase {
             VictoryPhase::Loading { frames_left } => {
                 let pass = self.battle.pass_step() != 0;
@@ -445,9 +451,14 @@ impl World {
                     // twin at `0x8004FB1C`): the same kind-2 template the
                     // escape teardown spawns - `B - F`, black -> white, a
                     // fade to black both hosts draw off `screen_fade`.
-                    self.presentation.fade = Some(legaia_engine_system::fade::FadeState::load(
+                    // The sequencer runs inside the battle tick, at the head
+                    // of actor list `0x8007C34C`; the spawner links the fade
+                    // at the list's tail, so the walk ramps it on this pass
+                    // and the pass's own frame shows its first step.
+                    self.spawn_battle_pass_fade(
                         &legaia_engine_system::fade::escape_fade_template(),
-                    ));
+                        0,
+                    );
                     if seq.cause == BattleEndCause::PartyWipe {
                         // The annihilated arm floors EVERY member at 1 HP
                         // on this frame (`0x8004FB94..0x8004FBA4`, one

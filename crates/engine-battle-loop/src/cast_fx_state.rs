@@ -385,6 +385,11 @@ pub struct CastFxState {
     /// whose stager an op-`0x20` call reaches; `None` until a cast's first
     /// tick.
     pub module_running_entry: Option<u32>,
+    /// The capture body whose arms seat per arm, as the band last ran it
+    /// (`World::capture_per_arm_entry`). Kept once the band leaves `0x70`:
+    /// the stager pointer `gp[+0x714]` stays the module's until the next
+    /// cast pages another image, so a part still live calls it.
+    pub module_per_arm_entry: Option<u32>,
     /// PROT 0925's stager words `0x801F8014` / `0x801F8018`
     /// ([`legaia_engine_cast::cast_module_ticks::SpikefishStagerWords`]).
     pub module_spikefish_words: legaia_engine_cast::cast_module_ticks::SpikefishStagerWords,
@@ -817,6 +822,7 @@ impl CastFxState {
             dark_typhoon_swirl: (0, 0),
             dark_typhoon_marks: [(0, 0); 4],
             module_running_entry: None,
+            module_per_arm_entry: None,
             module_spikefish_words: Default::default(),
             module_ozma_word: 0,
             module_ozma_ladder: 0,

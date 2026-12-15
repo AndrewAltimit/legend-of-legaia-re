@@ -240,7 +240,7 @@ it short of black (`fan_fading_through_lag`): the kill test at
 past `0x1000`. `meta_summon_mid_cast`'s fan holds `0x132C`; its newest table
 drew the rays black at `0xFFA` and the displayed frame at `0xCC8`, where the
 replay's own fan stood at `0xFFA` and drew none (`image` `.998` to `1.000`;
-`freed_summon_mid_cast`'s fan, mid-fade at `0x996`, `.988` to `.989`).
+`freed_summon_mid_cast`'s fan, mid-fade at `0x996`, `1.000`).
 
 A growing default-arm node is the same clock on another block. A draw-kind-4
 node on the default emitter (`+0x56 == 4`, `+0x9E & 0x6000 == 0`) in render

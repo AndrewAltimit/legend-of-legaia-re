@@ -556,6 +556,16 @@ impl PlayWindowApp {
             let Some(mut mesh) = mesh else {
                 continue;
             };
+            // The corners the posed build dimmed draw on their baked Rot cue
+            // in place of the body's (`LimbDimPlan::dimmed_vertices`).
+            let mut cue_skip = pose
+                .and_then(|_| {
+                    legaia_engine_world_views::battle_draws::battle_body_color_dimmed(
+                        world, ai, tmd, raw,
+                    )
+                })
+                .filter(|k| k.len() == mesh.positions.len())
+                .unwrap_or_default();
             // A raised `+0x42` draws through the table renderer, which sets
             // each page's rule from the word and fans each quad from its
             // first corner.
@@ -565,13 +575,18 @@ impl PlayWindowApp {
                 plan.apply_body_blend_color_on(&mut mesh, fans);
             }
             if fans {
-                mesh.fan_quads_from_first_corner();
+                for v in mesh.fan_quads_from_first_corner_sources() {
+                    if let Some(&k) = cue_skip.get(v as usize) {
+                        cue_skip.push(k);
+                    }
+                }
             }
-            match r.upload_color_mesh_blended(
+            match r.upload_color_mesh_cue_skipped(
                 &mesh.positions,
                 &mesh.colors,
                 &mesh.indices,
                 &mesh.blend,
+                &cue_skip,
             ) {
                 Ok(m) => out[ai] = Some(m),
                 Err(e) => log::warn!("battle body colour upload: {e:#}"),
@@ -829,6 +844,13 @@ impl PlayWindowApp {
             } else {
                 legaia_tmd::mesh::tmd_to_vram_mesh_posed(tmd, raw, &pose.bone_outputs)
             };
+            // The field lead's halves at their places in one walk of its
+            // model, as an NPC's (`body_link_walks`).
+            let (vwalk, cwalk) = if is_field_player {
+                super::redraw_stage::body_link_walks(tmd, raw)
+            } else {
+                (None, None)
+            };
             if is_field_player {
                 let cmesh = if player_place.is_some() {
                     legaia_tmd::mesh::tmd_to_color_mesh_posed_with(
@@ -841,11 +863,12 @@ impl PlayWindowApp {
                     legaia_tmd::mesh::tmd_to_color_mesh_posed_rot(tmd, raw, &pose.bone_outputs)
                 };
                 if !cmesh.is_empty() {
-                    match r.upload_color_mesh_blended(
+                    match r.upload_color_mesh_linked(
                         &cmesh.positions,
                         &cmesh.colors,
                         &cmesh.indices,
                         &cmesh.blend,
+                        cwalk,
                     ) {
                         Ok(m) => player_color_posed = Some(m),
                         Err(e) => {
@@ -935,16 +958,21 @@ impl PlayWindowApp {
                 continue;
             }
             // Rot limb dimming (`FUN_80048A08`), the browser page's twin in
-            // `web-play::play_battle_limb_dim`.
-            if actor.battle_animation.is_some() {
+            // `web-play::play_battle_limb_dim`. A dimmed corner draws on the
+            // Rot cue baked into its colour in place of the body's cue
+            // (`LimbDimPlan::dimmed_vertices`), so it skips the draw's.
+            let mut cue_skip = if actor.battle_animation.is_some() {
                 legaia_engine_world_views::battle_draws::dim_posed_battle_mesh(
                     &self.session.host.world,
                     ai,
                     tmd,
                     raw,
                     &mut vmesh.colors,
-                );
-            }
+                )
+                .unwrap_or_default()
+            } else {
+                Vec::new()
+            };
             // The body's whole-mesh semi-transparency (the near-camera ghost
             // pass `FUN_8004DC68`, the capture / defeat fade): the colour
             // word's ABE + ABR onto every prim's TSB, as `FUN_80043390` ORs
@@ -965,7 +993,11 @@ impl PlayWindowApp {
                 }
             }
             if fans {
-                vmesh.fan_quads_from_first_corner();
+                for v in vmesh.fan_quads_from_first_corner_sources() {
+                    if let Some(&k) = cue_skip.get(v as usize) {
+                        cue_skip.push(k);
+                    }
+                }
             }
             if std::env::var_os("LEGAIA_DIAG_POSE").is_some() {
                 let (lo, hi) = vmesh.aabb();
@@ -983,13 +1015,15 @@ impl PlayWindowApp {
                     &pose.bone_outputs[..pose.bone_outputs.len().min(2)]
                 );
             }
-            match r.upload_vram_mesh(
+            match r.upload_vram_mesh_linked(
                 &vmesh.positions,
                 &vmesh.uvs,
                 &vmesh.cba_tsb,
                 &vmesh.normals,
                 &vmesh.colors,
                 &vmesh.indices,
+                vwalk,
+                &cue_skip,
             ) {
                 Ok(m) => posed_overrides[ai] = Some(m),
                 Err(e) => log::warn!("posed mesh upload: {e:#}"),

@@ -90,9 +90,9 @@ over its XCB connection (`xinput_xi_query_device`) instead of Xlib's
 `XIQueryDevice`, which takes libXi's lazy setup off the path. On the libXi
 side, `_XiCheckExtInit` would need to clear `vers` before its round trip.
 
-Until then the engine starts over by itself. `legaia-engine` creates its event
-loops (the play window's and the launcher's) under
-`legaia_engine_shell::startup_guard`: while `EventLoop::new` runs, `SIGSEGV`
+Until then the programs start over by themselves. `legaia-engine` (the play
+window and the launcher), Legaia Explorer and the asset viewer create their
+event loops under `legaia_app_theme::startup_guard`: while `EventLoop::new` runs, `SIGSEGV`
 replaces the process image with a fresh copy of itself (`execve` of
 `/proc/self/exe`, same arguments). The pid and the standard streams carry
 over, so a launcher, a capture driver or a film run sees one child that wrote
@@ -115,9 +115,9 @@ child built without the guard or one that used up its starts. The child logs
 | Legaia Explorer's Play button | `legaia_explorer::launch::Game::poll`, reading the game's log file | an error line saying the game crashed twice while opening its window and can be started again |
 
 The film driver (`scripts/ci/cast-sequence.py`) has no relaunch of its own and
-relies on the guard. Legaia Explorer's own window and the asset viewer's
-windows create their event loops outside the guard (`eframe` owns the
-explorer's), so they can still die this way at startup.
+relies on the guard. Legaia Explorer builds its event loop itself under the
+guard and hands it to `eframe`, and each of the asset viewer's windows does the
+same, so no desktop program opens its window outside it.
 
 A `SIGSEGV` after the line is a different crash and is never relaunched.
 

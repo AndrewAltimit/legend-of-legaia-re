@@ -164,7 +164,7 @@ pub(super) fn retail_cast_parts(ram: &[u8]) -> Vec<legaia_engine_effects::summon
         .into_iter()
         .filter(|&n| {
             let rec = game_anchors::u32_at(ram, n + 0x48);
-            live(n)
+            (live(n) || (cones && cone_killed_on_screen(ram, n, lag)))
                 && SLOT_B.contains(&rec)
                 && (per_pass.contains(&rec)
                     || (cones && ELEMENT_CHANGE_CONE_RECORDS.contains(&rec))
@@ -183,8 +183,18 @@ pub(super) fn retail_cast_parts(ram: &[u8]) -> Vec<legaia_engine_effects::summon
             } else {
                 &[]
             };
-            let level =
-                level_ramping(ram, n).then(|| (0x78, displayed_morph_halfword(ram, n, 0x78, lag)));
+            // A cone its program killed on the pass before the RAM's stopped
+            // ticking there: its words are that pass's, one step short of
+            // the lag ([`cone_killed_on_screen`]), and its level, however it
+            // stands on the clamp, is taken back the rest.
+            let killed = game_anchors::u32_at(ram, n + 0x10) & 0x8 != 0;
+            let lag = if killed {
+                lag - killed_pass_step(ram)
+            } else {
+                lag
+            };
+            let level = (killed || level_ramping(ram, n))
+                .then(|| (0x78, displayed_morph_halfword(ram, n, 0x78, lag)));
             legaia_engine_effects::summon::CastPartSeed {
                 tag,
                 pokes: legaia_engine_effects::summon::CAST_PART_SEED_OFFSETS
@@ -196,6 +206,44 @@ pub(super) fn retail_cast_parts(ram: &[u8]) -> Vec<legaia_engine_effects::summon
             }
         })
         .collect()
+}
+
+/// Vsyncs between a part killed on the pass before the RAM's and the RAM:
+/// the newest pass's step ([`pass_steps`]).
+fn killed_pass_step(ram: &[u8]) -> i32 {
+    i32::from(pass_steps(ram)[0])
+}
+
+/// Whether Element Change cone `node` (one of
+/// [`ELEMENT_CHANGE_CONE_RECORDS`](legaia_engine_cast::cast_module_camera::ELEMENT_CHANGE_CONE_RECORDS)
+/// past the emitter) is dead in the RAM but drew on the displayed frame.
+///
+/// Each cone's program fades it out at `+0x90 = 512` (`64` a vsync) and kills
+/// it when its last wait runs out, the oldest cone of the fan first, one every
+/// three passes. A killed part stays on its list with `+0x10` bit `0x8` and
+/// is not ticked again, so its words are its last pass's. On
+/// `battle_rugi_rogue_element_change_mid_cast` the oldest cone holds wait
+/// `-8` and level `0x1000` (its siblings `56 .. 440` and `0x200 .. 0xE00`,
+/// `768` apart): neither of the two ordering tables the state keeps links it
+/// (the newest draws six cones at the RAM's levels, `111 .. 15` inner red;
+/// the one before six at a pass younger, `119 .. 23`), so it died on the
+/// pass before the RAM's, and the frame on screen, two passes back, drew it
+/// one pass before its death at level `0xF00`. Left out, the fan stood a red
+/// step or two short over its whole width; seated with every word one pass
+/// short of the lag, the still draws retail's frame pixel for pixel, where a
+/// level one vsync of fade either side of `0xF00` leaves it well short.
+///
+/// A dead cone counts while the lag reaches past its death pass, its wait
+/// inside the one pass's countdown (`8` a vsync).
+fn cone_killed_on_screen(ram: &[u8], node: u32, lag: i32) -> bool {
+    use legaia_engine_cast::cast_module_camera::ELEMENT_CHANGE_CONE_RECORDS;
+    let step = killed_pass_step(ram);
+    let wait = i32::from(game_anchors::i16_at(ram, node + 0x54));
+    game_anchors::u32_at(ram, node + 0x0C) == PART_TICK
+        && game_anchors::u32_at(ram, node + 0x10) & 0x8 != 0
+        && ELEMENT_CHANGE_CONE_RECORDS[1..].contains(&game_anchors::u32_at(ram, node + 0x48))
+        && lag > step
+        && (-8 * step..=0).contains(&wait)
 }
 
 /// The ids PROT 0964 runs: Element Change `0xAF` and the Rogue strikes

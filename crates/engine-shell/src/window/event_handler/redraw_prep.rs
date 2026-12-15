@@ -107,6 +107,11 @@ impl PlayWindowApp {
                 let mg = &mut self.session.host.world.minigames;
                 mg.fishing_venue.seat_swell(angle);
             }
+            // ... and the shore party on the displayed frame's clip cursors
+            // (`LEGAIA_DIAG_FISHING_PARTY`).
+            if due && let Some(c) = sc.seat_fishing_party.take() {
+                self.session.host.world.minigames.fishing_venue.party_seat = Some(c);
+            }
             // ... and the text balloon the displayed frame drew, or none
             // (`LEGAIA_SEAT_BALLOON`).
             if due && let Some(b) = sc.seat_balloon.take() {
@@ -656,6 +661,18 @@ impl PlayWindowApp {
             && self.capture_phase_met()
         {
             self.session.host.world.seat_battle_backdrop_cue(w);
+        }
+        // ... and the latch the tint pass reads, down where the displayed
+        // frame predates its raise (`LEGAIA_DIAG_DISPLAYED_LATCH_DOWN`,
+        // `RetailBattle::displayed_latch_down`).
+        if self
+            .screenshot
+            .as_ref()
+            .is_some_and(|sc| sc.battle_latch_down)
+            && self.session.host.world.mode == SceneMode::Battle
+            && self.capture_phase_met()
+        {
+            self.session.host.world.battle_ctx.gauge_rearm_latch = 0;
         }
         if let Some(b) = self
             .screenshot

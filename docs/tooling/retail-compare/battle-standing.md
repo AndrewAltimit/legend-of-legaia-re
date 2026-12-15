@@ -90,8 +90,8 @@ case aims at those positions - case 6 on a caster, case 0 on a member, case
   retail's puts the whole body off with it. The target therefore takes the
   ring's displayed pair as well, after the alignment, in the strike loop and
   in a monster special's `0x2B..=0x2D` (`RetailBattle::displayed_target_seat`).
-  `battle_melee_hit_spark` reads `.977` to `.999`, `battle_deene_lapis_strike`
-  `.979` to `1.000`, `battle_noaru_slippery_v2_strike` `.986` to `.998`.
+  `battle_melee_hit_spark` reads `1.000`, `battle_deene_lapis_strike`
+  `.979` to `1.000`, `battle_noaru_slippery_v2_strike` `.999`.
 - **After-image ghosts on the displayed frame.** The ghost walk
   ([`FUN_80049348`](../../subsystems/battle-actor-rendering.md#the-after-image-ghost-walk-fun_80049348))
   re-poses each ghost from the history ring's cursor `+0x17A` and live pair
@@ -145,7 +145,7 @@ case aims at those positions - case 6 on a caster, case 0 on a member, case
   walked one root-motion step past retail's stop. The strike framing (case 7)
   then aimed at a pair `30` units off, and the near-camera ghost pass, which
   measures from the framing's point, left the skeleton solid where retail ghosts
-  it: `camera` `.852` to `.976`, `image` `.603` to `.786`. Seeding every
+  it. Seeding every
   combatant's heading, the target included after the strike, moves the corpus
   both ways: `rim_elm_gimard_victory`'s Gimard, struck twice, reads `.792` seeded so, `.909` without.
 
@@ -177,10 +177,10 @@ case aims at those positions - case 6 on a caster, case 0 on a member, case
   `743 / 743 / 280` of a stamp `1023 / 1023 / 0`, and Koru after Gala's
   Lightning Storm holds `0x1A8 / 0x1A8 / 0x357` where the screen, six vsyncs
   back, drew `0x178 / 0x178 / 0x387` (the replay stood at `0x190`;
-  `koru_pre_*` `.9196` to `.9988`, a sweep of the lag reading `.9274`, `.9988`
+  `koru_pre_*`, a sweep of the lag reading `.9274`, `.9988`
   and `.9470` at `4`, `6` and `8`). Monster seats draining a hit's blend take
-  it the same way (`battle_jou_zenoir_v3_strike` `.9119` to `.9996`,
-  `koru_*_mid_cast` `.925` to `.975`..`.987`). `taiku_topaz_pre_hyper_heal` holds `0x17C0`
+  it the same way (`battle_jou_zenoir_v3_strike` `.9996`,
+  `koru_*_mid_cast`..`.987`). `taiku_topaz_pre_hyper_heal` holds `0x17C0`
   on all three seats and reads `.991` to `1.0`, `rugi_berserker_3_pre_spore_gas`
   `.994` to `1.0`. On `battle_taiku_topaz_hyper_heal_mid_cast` (`.988` to `.977`)
   retail draws far Vahn with the near-camera ghost's mode bits, which the
@@ -206,8 +206,8 @@ case aims at those positions - case 6 on a caster, case 0 on a member, case
   `battle_ropeway_orb_heal_mid_cast` holds `0xC0` on the three party
   seats and its displayed table ghosts Vahn and Gala in a flat `0x4F`: seated
   seven vsyncs back (`0x1A0`) it reads `exact` `.8850` to `.9917`,
-  `battle_cave01_theeder_thunderbolt_mid_cast` `.9649` to `.9999`,
-  `battle_dolk_drake_ghost_windhash_mid_cast` `.9909` to `.9993`, and no other
+  `battle_cave01_theeder_thunderbolt_mid_cast` `.9999`,
+  `battle_dolk_drake_ghost_windhash_mid_cast` `.9993`, and no other
   battle still moves. `LEGAIA_DIAG_S4_NO_DIM_LANES` turns it off.
 - **A fixed-colour arm still easing.** The arms `3`, `4` and `6..=10` of
   `+0x21C` ease each lane toward the arm's colour at `8 * scale` lane units a
@@ -299,6 +299,14 @@ the counter at `0x212` (nine step-`2` passes), bar and plaque retired at
 `14` with both tables at rest, and the screen shows them six and five pixels
 short of their seats.
 
+The target plaque (record `0x51`, `x = 304 - w` on both seats, row `234` to
+`192`) rises on the same pass: every category arm of the seed falls into
+`FUN_801E6D84` (`jal` at `0x801E3028`), which raises the actor plaque and,
+for a monster target, the target plaque in one call. So the walk seats it
+beside the actor plaque (`target_plaque_rise`):
+`battle_jou_party_gala_guillotine_open` retires both at `15`, and the screen
+holds the plate three rows short of its seat.
+
 A cast's seed raises the same pair off the seed's own rung. Every seed clears the
 glide table and stores the counter's `0x800` rung in that call's delay slot
 (`0x801E2CEC..0x801E2CF8`), and only the Attack arm overwrites it with `0x200`. A
@@ -327,7 +335,7 @@ seat B row `168` from `234`) open on the actor plaque's pass, so the same seat
 times them; inside an action the image child lands a `(x, 168)` seat on the
 action's panels glide rather than the round prompt's. The game-code half is the
 glide itself ([battle-hud.md](../../subsystems/battle-hud.md)):
-`battle_nilboa_koru_dead_end_crisis_mid_cast` reads `.933` to `.998`, the panel
+`battle_nilboa_koru_dead_end_crisis_mid_cast` reads `1.000`, the panel
 nine rows short of its seat on both sides.
 
 A Spirit turn's AP bar and AP plate are seated by value as well as by glide

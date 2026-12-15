@@ -17,6 +17,18 @@ pub struct RegionRules {
     /// `0x80055F74..0x80056038`), and carry no read of the class byte
     /// `ctx[+0x287]` at all.
     pub raw_enemy_stats: bool,
+    /// The battle value cluster's words: where the count, total and damage
+    /// labels sit on the glyph sheet and how the count makes room for them.
+    pub combo_labels: legaia_engine_battle_vm::battle_value_readout::ComboLabelSet,
+    /// A text escape `0xC1 n` with `n >= 8` (and not the leader's `0x63`) is
+    /// a pen position, not a name: every PAL preprocessor copies the pair
+    /// through (Italian `0x80037374..0x800373A0`, French
+    /// `0x80036DD0..0x80036DF8`, the same arm in the German and Spanish
+    /// programs) and the line renderer sets the pen to the line's left edge
+    /// plus `n` (French `0x80037138..0x8003714C`). The NA preprocessor
+    /// (`0x8003668C`) and renderer (`FUN_80036888`) have no such arm. The
+    /// Italian casino's prize list (`koin1`, PROT 543) tabs its prices with it.
+    pub text_pen_escape: bool,
 }
 
 impl RegionRules {
@@ -24,6 +36,8 @@ impl RegionRules {
     pub const PAL: Self = Self {
         spoils: legaia_engine_battle_vm::battle_formulas::SpoilsRule::Pal,
         raw_enemy_stats: true,
+        combo_labels: legaia_engine_battle_vm::battle_value_readout::ComboLabelSet::PAL,
+        text_pen_escape: true,
     };
 
     /// The rules of the disc a session opened: [`Self::PAL`] on a 50 Hz

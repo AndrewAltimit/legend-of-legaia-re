@@ -279,6 +279,51 @@ pub fn has_untextured_prims(tmd: &Tmd, buf: &[u8]) -> bool {
     })
 }
 
+/// Each primitive's place in one walk of `tmd`'s model, for the two halves
+/// the port draws it as: `(textured, untextured, total)`, where
+/// `textured[i]` is the walk place of the `i`-th primitive
+/// [`super::tmd_to_vram_mesh`] (or any posed twin) emits and `untextured[i]`
+/// that of the `i`-th one [`tmd_to_color_mesh`] emits. Retail's prim
+/// dispatcher walks a body object by object, group by group, primitive by
+/// primitive, and links each packet as it goes, textured and untextured
+/// interleaved (`conc3_ceremony_gala_box`'s table); the play page's hybrid
+/// mesh (`tmd_to_vram_mesh_field_hybrid`) keeps that order whole. A primitive
+/// neither half emits takes no place.
+pub fn hybrid_link_walk(tmd: &Tmd, buf: &[u8]) -> (Vec<u32>, Vec<u32>, u32) {
+    use crate::descriptor::Descriptor;
+    let (mut textured, mut untextured) = (Vec::new(), Vec::new());
+    let mut place = 0u32;
+    for o in &tmd.objects {
+        let object_vert_count = o.header.n_vert;
+        for g in
+            legaia_prims::iter_groups_lenient(buf, o.primitives_byte_offset, o.primitives_byte_size)
+        {
+            let colour_group = Descriptor::for_flags(g.header.flags)
+                .is_some_and(|d| !d.packet_shape.is_textured());
+            for prim in &g.prims {
+                let raw_idx = prim.vertex_indices();
+                if !matches!(raw_idx.len(), 3 | 4)
+                    || raw_idx.iter().any(|&i| (i as u32) >= object_vert_count)
+                {
+                    continue;
+                }
+                // The textured half's rule (`vram_mesh_walk`), then the
+                // colour half's (`tmd_to_color_mesh_with_object_ids`); a
+                // primitive both emit is one packet, one place.
+                let (t, c) = (!prim.uvs.is_empty(), colour_group);
+                if t {
+                    textured.push(place);
+                }
+                if c {
+                    untextured.push(place);
+                }
+                place += u32::from(t || c);
+            }
+        }
+    }
+    (textured, untextured, place)
+}
+
 /// The ABR the GPU's texpage register holds after `tmd`'s textured prims:
 /// the blend mode an untextured prim drawn among them takes. An untextured
 /// packet has no page of its own, and every textured polygon's page halfword

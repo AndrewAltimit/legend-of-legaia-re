@@ -86,6 +86,7 @@ impl LegaiaRuntime {
         // the follow-camera distance preset, through the session step both
         // hosts also re-assert on every tick (`BootSession::apply_option_knobs`).
         self.apply_option_knobs();
+        self.apply_pal_clock();
     }
 
     /// Park the audio output node at the master volume, or zero under the

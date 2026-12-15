@@ -38,7 +38,7 @@
       <tr><td>A randomized or translated copy of the USA disc</td><td>Accepted: it still boots the USA executable.</td></tr>
       <tr><td>A 2048-byte <code>.iso</code></td><td>Refused. It has no movie or voice sectors; make the image again as above.</td></tr>
       <tr><td><code>.chd</code>, <code>.pbp</code>, ECM or a zip</td><td>Refused, and named. Unpack it to a <code>.bin</code> first (for <code>.chd</code>, <code>chdman extractcd</code>).</td></tr>
-      <tr><td>A French, German, Italian or Spanish disc</td><td>Accepted, experimental: the engine runs it through a map onto the USA release (<code>SCUS-94254</code>), with the disc's own text, name-entry letters and battle rewards, at the USA disc's pace. See <a href="../reference/pal-builds.html#what-works">PAL builds</a>.</td></tr>
+      <tr><td>A French, German, Italian or Spanish disc</td><td>Accepted, experimental: the engine runs it through a map onto the USA release (<code>SCUS-94254</code>), with the disc's own text, name-entry letters and battle rewards, at the USA disc's pace (the <em>PAL speed (50 Hz)</em> option, listed with a PAL disc, for the PAL game's). See <a href="../reference/pal-builds.html#what-works">PAL builds</a>.</td></tr>
       <tr><td>The English European or Japanese disc</td><td>Refused by the game, and named as the release it is. Explorer still opens the European one for browsing.</td></tr>
     </tbody>
   </table>
@@ -102,12 +102,12 @@
 
   <h3 id="explorer-open">First run: open your disc</h3>
   <figure class="screenshot">
-    <img src="../img/desktop/explorer-welcome.jpg" width="1280" height="500" alt="Legaia Explorer's start page: the title, a gold Open disc image button beside Open extracted folder, and a list of what each view does" loading="lazy">
-    <figcaption>The start page, with the gold <em>Open disc image...</em> button and, once you have opened something, the <em>Open again</em> list.</figcaption>
+    <img src="../img/desktop/explorer-welcome.jpg" width="1280" height="540" alt="Legaia Explorer's start page on a first run: the title, a gold Open Legend of Legaia (USA).bin button for a disc found in Downloads, beside Another disc image and Open extracted folder, the folder it was found in under them, and a list of what each view does" loading="lazy">
+    <figcaption>A first run with a dump in Downloads: the disc found takes the gold button. With nothing found the gold button is <em>Open disc image...</em>; once you have opened something, the <em>Open again</em> list sits underneath.</figcaption>
   </figure>
   <p>There are three ways to open the disc image:</p>
   <ul class="bullets">
-    <li>click the gold <em>Open disc image...</em> button (<kbd>Ctrl</kbd>+<kbd>O</kbd>);</li>
+    <li>click the gold <em>Open disc image...</em> button (<kbd>Ctrl</kbd>+<kbd>O</kbd>), or the gold button naming a disc Explorer found for you (<a href="#explorer-offers">below</a>);</li>
     <li>drop the <code>.bin</code> or <code>.cue</code> onto the window;</li>
     <li>type its path (<kbd>Ctrl</kbd>+<kbd>L</kbd>).</li>
   </ul>
@@ -117,8 +117,10 @@
     <li><strong><em>Open again</em></strong> holds the last eight discs and folders; click one to reopen it. The same list sits at the foot of the top bar's <em>Open</em> menu. The <em>x</em> beside a recent entry takes it off the list, and an entry whose file has been moved or deleted drops off by itself.</li>
     <li><strong><em>The disc the game uses</em></strong> is a disc you already chose in the game's launcher. The launcher in turn offers a disc you opened in Explorer.</li>
     <li><strong><em>Found on this computer</em></strong> appears on a first run with neither: Explorer looks in its own folder, Downloads, the Desktop, Documents and your home folder for a dump named for the game, the USA disc first, since that is the one the port is built against.</li>
+    <li><strong><em>The disc you opened last, now in ...</em></strong> appears when the disc you had open last time has been moved: Explorer looks for a file of the same name in those folders and the folders inside them, as the game's launcher does for its own disc, and offers it in place of the moved-disc warning.</li>
+    <li><strong>Any of these takes the gold button</strong> (<em>Open Legend of Legaia (USA).bin</em>), with the folder it is in underneath, so a first run is one click from a fresh download to the disc; <em>Another disc image...</em> beside it opens the file dialog.</li>
   </ul>
-  <p>Explorer reopens the last disc at the next start.</p>
+  <p>Explorer reopens the last disc at the next start, or offers it from where it moved to.</p>
   <h4 id="explorer-checks">When a file is not a disc image</h4>
   <p>Explorer checks the image before loading it. If the file is not a disc image, a red banner says what it is instead (a 2048-byte <code>.iso</code>, a <code>.chd</code>, an archive, a <code>.cue</code> naming a <code>.bin</code> that is not there) and what to choose, with <em>Copy</em> for a bug report.</p>
   <ul class="bullets">
@@ -308,7 +310,7 @@
   <p><strong>With a controller,</strong> Cross on <em>Choose disc...</em> opens the launcher's own disc finder, since the desktop's file window needs a mouse. Open folders with Cross until you reach the <code>.bin</code> or <code>.cue</code>, and Cross on it uses it. Each image is checked as it is listed, so another release of the game reads <em>Wrong disc</em> before you pick it. On a desktop with no file window to show, the disc finder opens in its place, as Explorer's own browser does.</p>
   <h4 id="port-launcher-screen">What is on the screen</h4>
   <dl class="kv terms">
-    <dt>The disc card</dt><dd>At the top. It says whether the disc is ready, or what is wrong with it: moved (a disc moved into another of your usual folders is found again and offered), not a disc image, another region's disc, or a damaged or partial dump. A file that is not a raw <code>.bin</code> is named for what it is, with what to choose instead (<a href="#disc-image">the table above</a>).</dd>
+    <dt>The disc card</dt><dd>At the top. It says whether the disc is ready, or what is wrong with it: moved, not a disc image, another region's disc, or a damaged or partial dump. When the disc used last time is gone or no longer opens and a good copy of the game sits in one of your usual folders (Downloads, the Desktop, Documents, the launcher's own folder), that one is offered instead: the card reads <em>Found your disc</em>, the help box says what was wrong with the old one, and <em>Play</em> starts on the one found. A file that is not a raw <code>.bin</code> is named for what it is, with what to choose instead (<a href="#disc-image">the table above</a>).</dd>
     <dt>The help box</dt><dd>Under the buttons. It explains whichever row is focused. On a larger window it also lists the option sections, with how many rows of each you changed; click one to go to it.</dd>
     <dt><em>Continue...</em> / <em>Recent</em></dt><dd><p>The saves on your cards, and the discs and memory cards used before. The button reads <em>Continue...</em> once there is a save: <kbd>Enter</kbd> on a save starts the game on it without the title screen.</p><p><em>Find a disc on this computer...</em> opens the same disc finder from the keyboard; <kbd>Backspace</kbd> goes up a folder. With a controller, choosing a memory card or an expansion pack past the ones used before opens the finder on those files too, with your emulators' card folders (DuckStation, Mednafen, RetroArch, ePSXe) at the top of its places.</p></dd>
     <dt>The options</dt><dd>Turn the enhancements on or off before you start, in a scrolling list grouped as Window, Graphics, Lighting, Camera and motion, Play, Gameplay tweaks, Battle tuning, Sound and Original game. They are the same settings the in-game keys below change, and a row with a key of its own names it after its label (<em>Bloom F10</em>).</dd>

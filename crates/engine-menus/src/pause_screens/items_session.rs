@@ -147,6 +147,16 @@ pub struct PauseItemsSession {
     /// picker opens on it and every move of that picker writes it
     /// ([`crate::field_menu::party_cursor_on_entry`]).
     pub party_cursor: u8,
+    /// The apply screen's `0x25`, owed to the call after the use's confirm.
+    /// Both item applies step on a confirm that lands (`0x801D8458` /
+    /// `0x801D80D8`: the pick overwritten with `0`, the sub-state raised)
+    /// and push the cue from the next call's state (`0x801D84B8` /
+    /// `0x801D8120`), a vsync on at the menu's step `1`. Raised on the
+    /// screen the use rebuilt, read by [`Self::confirm_blip`], lowered as
+    /// that call steps the screen.
+    ///
+    /// REF: FUN_801D8308, FUN_801D7FF8
+    pub use_cue_pending: bool,
 }
 
 impl PauseItemsSession {
@@ -172,6 +182,7 @@ impl PauseItemsSession {
             incense_window: 0,
             arrange_pending: false,
             party_cursor: 0,
+            use_cue_pending: false,
         }
     }
 
@@ -299,16 +310,19 @@ impl PauseItemsSession {
     }
 
     /// The cue this frame's `pressed` edge sounds in place of the picker's,
-    /// for the target step's confirm: [`MenuBlip::Use`] when the item lands,
-    /// [`MenuBlip::Refuse`] when the validator turns the member down.
-    /// `None` everywhere else (the edge keeps the picker's own cue).
+    /// for the target step's confirm: [`MenuBlip::Silent`] when the item
+    /// lands, [`MenuBlip::Refuse`] when the validator turns the member down,
+    /// and [`MenuBlip::Use`] on the call after a use
+    /// ([`Self::use_cue_pending`]). `None` everywhere else (the edge keeps
+    /// the picker's own cue).
     ///
     /// Retail's single-target apply (`FUN_801D8308`) overwrites the pick with
-    /// `0` and pushes `0x25` as it applies (`0x801D84B0` / `0x801D84B8`), or
-    /// overwrites it with `0x23` on a refused member (`0x801D8480`); the
-    /// all-party apply (`FUN_801D7FF8`) pushes the same `0x25`
-    /// (`0x801D8120`). The answer is the flow's own: the step runs on a
-    /// copy of the item-use session.
+    /// `0` on the confirm (`0x801D8458`) and pushes `0x25` from the next
+    /// call's state (`0x801D84B0` / `0x801D84B8`), or overwrites it with
+    /// `0x23` on a refused member (`0x801D8480`); the all-party apply
+    /// (`FUN_801D7FF8`) does the same (`0x801D80D8`, `0x801D8120`). The
+    /// answer is the flow's own: the step runs on a copy of the item-use
+    /// session.
     ///
     /// REF: FUN_801D8308, FUN_801D7FF8
     ///
@@ -335,6 +349,9 @@ impl PauseItemsSession {
     pub fn confirm_blip(&self, pressed: u16) -> Option<crate::menu_cues::MenuBlip> {
         use crate::inventory_use::InventoryUseEvent;
         use crate::menu_cues::MenuBlip;
+        if self.use_cue_pending {
+            return Some(MenuBlip::Use);
+        }
         if !self.target_select() {
             return self.browse_confirm_blip(pressed);
         }
@@ -346,7 +363,9 @@ impl PauseItemsSession {
         let _ = probe.drain_events();
         probe.input(ev);
         probe.drain_events().iter().find_map(|e| match e {
-            InventoryUseEvent::Used { .. } => Some(MenuBlip::Use),
+            // The confirm's call silences the pick; the `0x25` is the next
+            // call's ([`Self::use_cue_pending`]).
+            InventoryUseEvent::Used { .. } => Some(MenuBlip::Silent),
             InventoryUseEvent::InvalidConfirm => Some(MenuBlip::Refuse),
             _ => None,
         })

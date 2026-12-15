@@ -249,6 +249,47 @@ pub struct FishingVenue {
     /// `_DAT_80083838` whose bit `0` sizes the trail's spark (inference: a
     /// frame counter's parity).
     catch_frames: u32,
+    /// The game frames the venue has run, which the shore party's clips
+    /// step on ([`VenueFrames`]).
+    pub frames: VenueFrames,
+    /// The shore party's clip cursors (`+0x68`) as a retail state's displayed
+    /// frame drew them, by model, for the still comparison: the clips are a
+    /// clock of the frames since the setup spawned the party. The
+    /// [`crate::fishing_scene::FishingSurface`] stands its bodies on them.
+    pub party_seat: Option<[u16; 3]>,
+}
+
+/// How many recent frame steps [`VenueFrames`] keeps.
+const VENUE_FRAME_HISTORY: usize = 16;
+
+/// The venue's game frames: how many have run and the frame step
+/// (`DAT_1F800393`) of the newest few, so a host that poses the party once a
+/// redraw steps its clips once per game frame on that frame's own step, as
+/// the actor tick does.
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
+pub struct VenueFrames {
+    count: u64,
+    steps: [u8; VENUE_FRAME_HISTORY],
+}
+
+impl VenueFrames {
+    /// Record one game frame run on `step` vsyncs.
+    pub fn push(&mut self, step: u8) {
+        self.steps[(self.count % VENUE_FRAME_HISTORY as u64) as usize] = step;
+        self.count += 1;
+    }
+
+    /// Game frames run since the venue armed.
+    pub fn count(&self) -> u64 {
+        self.count
+    }
+
+    /// The step game frame `n` (counted from `0`) ran on, while it is still
+    /// in the history.
+    pub fn step(&self, n: u64) -> Option<u8> {
+        (n < self.count && self.count - n <= VENUE_FRAME_HISTORY as u64)
+            .then(|| self.steps[(n % VENUE_FRAME_HISTORY as u64) as usize])
+    }
 }
 
 /// VA of the ripple record the lead's roll spawns on `rand() & 1 != 0`
@@ -380,6 +421,8 @@ impl Default for FishingVenue {
             camera: Default::default(),
             catch_flash: Vec::new(),
             catch_frames: 0,
+            frames: VenueFrames::default(),
+            party_seat: None,
         }
     }
 }
@@ -943,6 +986,7 @@ pub fn tick_venue_actors(
         }
         return out;
     }
+    v.frames.push(step.clamp(0, 255) as u8);
     // The pond swell, from the driver's shared tail (`jal 0x801D03B0` at
     // `0x801D037C`): every running frame, whatever the state or sub-screen,
     // the angle `DAT_1F800393 << 4` a game frame.
@@ -1152,6 +1196,21 @@ pub fn project_to_retail_screen(
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    /// The venue's frame history names each recent frame's step and forgets
+    /// the ones past its depth.
+    #[test]
+    fn venue_frames_keep_the_newest_steps() {
+        let mut f = VenueFrames::default();
+        for n in 0..20u8 {
+            f.push(2 + n % 2);
+        }
+        assert_eq!(f.count(), 20);
+        assert_eq!(f.step(19), Some(3));
+        assert_eq!(f.step(4), Some(2));
+        assert_eq!(f.step(3), None, "past the history");
+        assert_eq!(f.step(20), None, "not run yet");
+    }
     use legaia_engine_fishing::fishing::PondSession;
 
     fn session() -> PondSession {

@@ -91,6 +91,7 @@ impl World {
         // A per-arm capture module's stager-only records go in as its body
         // first ticks, inside `0x70` - not at the pager.
         let per_arm = self.capture_per_arm_entry(spell_id);
+        self.casting.module_per_arm_entry = per_arm;
         // ... unless its stager is ported, in which case its parts' own
         // op-`0x20` calls seat them (`Self::run_part_stager_calls`).
         if arm == 0

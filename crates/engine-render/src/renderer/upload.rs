@@ -25,6 +25,8 @@ struct VramStreams<'a> {
     cba_tsb: &'a [[u16; 2]],
     normals: &'a [[f32; 3]],
     colors: &'a [[u8; 3]],
+    /// Corners that skip the draw's cue ([`VERTEX_CUE_SKIP`]); empty for none.
+    cue_skip: &'a [bool],
 }
 
 /// The VRAM-mesh vertex bytes ([`crate::renderer::VRAM_VERTEX_STRIDE`] per
@@ -45,6 +47,7 @@ fn pack_vram_vertices(
         cba_tsb,
         normals,
         colors,
+        cue_skip,
     } = streams;
     for (i, ((((pos, uv), ct), n), c)) in positions
         .iter()
@@ -55,10 +58,15 @@ fn pack_vram_vertices(
         .enumerate()
     {
         bytes.extend_from_slice(bytemuck::cast_slice(pos));
-        // UV padded to 4 bytes (Uint8x4 - extra bytes ignored by shader).
+        // UV padded to 4 bytes (Uint8x4): the third byte is the corner's
+        // cue skip ([`VERTEX_CUE_SKIP`]), the fourth unused.
         bytes.push(uv[0]);
         bytes.push(uv[1]);
-        bytes.push(0);
+        bytes.push(if cue_skip.get(i).copied().unwrap_or(false) {
+            VERTEX_CUE_SKIP
+        } else {
+            0
+        });
         bytes.push(0);
         bytes.extend_from_slice(&ct[0].to_le_bytes());
         bytes.extend_from_slice(&ct[1].to_le_bytes());
@@ -68,6 +76,10 @@ fn pack_vram_vertices(
             {
                 pack_quad_uvs([c0, c1, c2, c3].map(|v| uvs[v as usize]))
             }
+            // Any other quad, which the instrument walks as two triangles:
+            // its corner UVs, which a fragment of the half whose host
+            // triangle the walk did not hand the pixel reads exactly.
+            Some([c0, c1, c2, c3, 4]) => pack_quad_uvs([c0, c1, c2, c3].map(|v| uvs[v as usize])),
             // An opaque `FT3`, whose spans the instrument's vertex stage
             // covers whole.
             Some([c0, c1, c2, _, 3])
@@ -89,7 +101,21 @@ fn pack_vram_vertices(
         bytes.push(c[1]);
         bytes.push(c[2]);
         bytes.push(0);
-        let flat = flat_refs.get(i).copied().unwrap_or([0.0; 8]);
+        let mut flat = flat_refs.get(i).copied().unwrap_or([0.0; 8]);
+        // A quad the instrument splits, with no flat refs: its corners'
+        // packet colours in the second half of the lane, which the shader
+        // reads only while the first half is zero
+        // (`split_quad_corner_colours`).
+        if flat_refs.is_empty()
+            && let Some([c0, c1, c2, c3, 4]) = quad_walk.then(|| plan[i])
+            && cba_tsb[c0 as usize][1] & psx_blend::TSB_FLAT_QUAD_BIT == 0
+        {
+            for (k, v) in [c0, c1, c2, c3].into_iter().enumerate() {
+                let c = colors[v as usize];
+                flat[4 + k] =
+                    ((u32::from(c[0]) << 16 | u32::from(c[1]) << 8 | u32::from(c[2])) + 1) as f32;
+            }
+        }
         bytes.extend_from_slice(bytemuck::cast_slice(&flat));
         bytes.extend_from_slice(bytemuck::cast_slice(&linked_corner_ref(
             i, plan, ordinals, positions,
@@ -111,6 +137,16 @@ fn linked_corner_ref(
     rec
 }
 
+/// A walked half's semi-transparent primitives at their walk places, as its
+/// vertices' count lanes carry them ([`MeshRewriteScratch::plan_prims`]).
+fn walk_semi_prims(prims: &mut [psx_blend::SemiPrim], walk: Option<&LinkWalk>) {
+    if let Some(w) = walk {
+        for p in prims {
+            p.ordinal = w.place(p.ordinal);
+        }
+    }
+}
+
 /// The colour-mesh vertex bytes ([`crate::renderer::COLOR_VERTEX_STRIDE`]
 /// per vertex) appended to `bytes`, as [`pack_vram_vertices`] for the
 /// untextured half.
@@ -121,6 +157,7 @@ fn pack_color_vertices(
     positions: &[[f32; 3]],
     colors: &[[u8; 3]],
     blend: &[u16],
+    cue_skip: &[bool],
 ) {
     for (i, (pos, c)) in positions.iter().zip(colors.iter()).enumerate() {
         bytes.extend_from_slice(bytemuck::cast_slice(pos));
@@ -128,7 +165,12 @@ fn pack_color_vertices(
         bytes.push(c[1]);
         bytes.push(c[2]);
         bytes.push(0xFF); // opaque alpha (Unorm8x4)
-        let word = blend.get(i).copied().unwrap_or(0) as u32;
+        let word = blend.get(i).copied().unwrap_or(0) as u32
+            | if cue_skip.get(i).copied().unwrap_or(false) {
+                BLEND_CUE_SKIP
+            } else {
+                0
+            };
         bytes.extend_from_slice(&word.to_le_bytes());
         bytes.extend_from_slice(bytemuck::cast_slice(&linked_corner_ref(
             i, plan, ordinals, positions,
@@ -158,8 +200,10 @@ pub(crate) struct MeshRewriteScratch {
 }
 
 impl MeshRewriteScratch {
-    /// Fill `plan` and `ordinals` for a mesh; its primitive count.
-    fn plan_prims(&mut self, vertex_count: usize, indices: &[u32]) -> u32 {
+    /// Fill `plan` and `ordinals` for a mesh, each ordinal its place in
+    /// `walk` when the mesh is one half of a body's walk; the places the mesh
+    /// takes in the frame's link count (its primitives, or the walk's span).
+    fn plan_prims(&mut self, vertex_count: usize, indices: &[u32], walk: Option<&LinkWalk>) -> u32 {
         use legaia_render_kernels::prim_near_reject as near;
         near::prim_corner_plan_into(
             vertex_count,
@@ -167,7 +211,16 @@ impl MeshRewriteScratch {
             &mut self.plan,
             &mut self.plan_scratch,
         );
-        near::prim_link_ordinals_into(&self.plan, indices, &mut self.ordinals)
+        let count = near::prim_link_ordinals_into(&self.plan, indices, &mut self.ordinals);
+        match walk {
+            Some(w) => {
+                for o in self.ordinals.iter_mut() {
+                    *o = w.place(*o);
+                }
+                w.span()
+            }
+            None => count,
+        }
     }
 }
 
@@ -359,6 +412,68 @@ impl Renderer {
         indices: &[u32],
         flat_refs: &[[f32; 8]],
     ) -> Result<UploadedVramMesh> {
+        self.upload_vram_mesh_walked(
+            VramStreams {
+                positions,
+                uvs,
+                cba_tsb,
+                normals,
+                colors,
+                cue_skip: &[],
+            },
+            indices,
+            flat_refs,
+            None,
+        )
+    }
+
+    /// [`Self::upload_vram_mesh`] for the textured half of a body drawn as
+    /// two meshes, placed in its model's walk ([`LinkWalk`]); `None` is
+    /// [`Self::upload_vram_mesh`]. `cue_skip` marks the corners that leave
+    /// the draw's cue out ([`VERTEX_CUE_SKIP`]: a battle body's Rot-dimmed
+    /// limbs, whose colours carry their own cue); empty for none.
+    #[allow(clippy::too_many_arguments)]
+    pub fn upload_vram_mesh_linked(
+        &self,
+        positions: &[[f32; 3]],
+        uvs: &[[u8; 2]],
+        cba_tsb: &[[u16; 2]],
+        normals: &[[f32; 3]],
+        colors: &[[u8; 3]],
+        indices: &[u32],
+        walk: Option<LinkWalk>,
+        cue_skip: &[bool],
+    ) -> Result<UploadedVramMesh> {
+        self.upload_vram_mesh_walked(
+            VramStreams {
+                positions,
+                uvs,
+                cba_tsb,
+                normals,
+                colors,
+                cue_skip,
+            },
+            indices,
+            &[],
+            walk,
+        )
+    }
+
+    fn upload_vram_mesh_walked(
+        &self,
+        streams: VramStreams<'_>,
+        indices: &[u32],
+        flat_refs: &[[f32; 8]],
+        walk: Option<LinkWalk>,
+    ) -> Result<UploadedVramMesh> {
+        let VramStreams {
+            positions,
+            uvs,
+            cba_tsb,
+            normals,
+            colors,
+            cue_skip,
+        } = streams;
         if !flat_refs.is_empty() && flat_refs.len() != positions.len() {
             anyhow::bail!(
                 "vram mesh flat refs: {} for {} vertices",
@@ -397,7 +512,7 @@ impl Renderer {
         }
         let mut guard = self.mesh_rewrite.borrow_mut();
         let sc = &mut *guard;
-        let prim_count = sc.plan_prims(positions.len(), indices);
+        let prim_count = sc.plan_prims(positions.len(), indices, walk.as_ref());
         sc.packed.clear();
         sc.packed
             .reserve(positions.len() * crate::renderer::VRAM_VERTEX_STRIDE as usize);
@@ -412,6 +527,7 @@ impl Renderer {
                 cba_tsb,
                 normals,
                 colors,
+                cue_skip,
             },
             flat_refs,
         );
@@ -425,8 +541,9 @@ impl Renderer {
         // Append the per-ABR-mode semi-transparent tail for the PSX-faithful
         // blend pass. The opaque pass still draws `0..indices.len()`
         // (`index_count` below), so the default path is unchanged.
-        let (indices_with_tail, semi_ranges, semi_prims) =
+        let (indices_with_tail, semi_ranges, mut semi_prims) =
             psx_blend::append_semi_tail(indices, cba_tsb, positions, &sc.plan);
+        walk_semi_prims(&mut semi_prims, walk.as_ref());
         let index_buf = self.mesh_buffers.upload(
             &self.device,
             &self.queue,
@@ -452,6 +569,7 @@ impl Renderer {
             semi_ranges,
             semi_prims,
             prim_count,
+            link_walk: walk,
             cpu,
         })
     }
@@ -542,6 +660,45 @@ impl Renderer {
         indices: &[u32],
         blend: &[u16],
     ) -> Result<UploadedColorMesh> {
+        self.upload_color_mesh_linked(positions, colors, indices, blend, None)
+    }
+
+    /// [`Self::upload_color_mesh_blended`] for the untextured half of a body
+    /// drawn as two meshes, placed in its model's walk ([`LinkWalk`]).
+    pub fn upload_color_mesh_linked(
+        &self,
+        positions: &[[f32; 3]],
+        colors: &[[u8; 3]],
+        indices: &[u32],
+        blend: &[u16],
+        walk: Option<LinkWalk>,
+    ) -> Result<UploadedColorMesh> {
+        self.upload_color_mesh_walked(positions, colors, indices, blend, walk, &[])
+    }
+
+    /// [`Self::upload_color_mesh_blended`] with the corners `cue_skip` marks
+    /// leaving the draw's cue out ([`BLEND_CUE_SKIP`]: a battle body's
+    /// Rot-dimmed limbs, whose colours carry their own cue).
+    pub fn upload_color_mesh_cue_skipped(
+        &self,
+        positions: &[[f32; 3]],
+        colors: &[[u8; 3]],
+        indices: &[u32],
+        blend: &[u16],
+        cue_skip: &[bool],
+    ) -> Result<UploadedColorMesh> {
+        self.upload_color_mesh_walked(positions, colors, indices, blend, None, cue_skip)
+    }
+
+    fn upload_color_mesh_walked(
+        &self,
+        positions: &[[f32; 3]],
+        colors: &[[u8; 3]],
+        indices: &[u32],
+        blend: &[u16],
+        walk: Option<LinkWalk>,
+        cue_skip: &[bool],
+    ) -> Result<UploadedColorMesh> {
         if positions.len() != colors.len() {
             anyhow::bail!(
                 "color mesh: positions ({}) and colors ({}) length mismatch",
@@ -573,7 +730,7 @@ impl Renderer {
         }
         let mut guard = self.mesh_rewrite.borrow_mut();
         let sc = &mut *guard;
-        let prim_count = sc.plan_prims(positions.len(), indices);
+        let prim_count = sc.plan_prims(positions.len(), indices, walk.as_ref());
         sc.packed.clear();
         sc.packed
             .reserve(positions.len() * crate::renderer::COLOR_VERTEX_STRIDE as usize);
@@ -584,6 +741,7 @@ impl Renderer {
             positions,
             colors,
             blend,
+            cue_skip,
         );
         let vertex_buf = self.mesh_buffers.upload(
             &self.device,
@@ -595,11 +753,12 @@ impl Renderer {
         // Append the per-ABR-mode semi-transparent tail for the PSX-faithful
         // blend pass. The opaque pass still draws `0..indices.len()`
         // (`index_count` below), so the default path is unchanged.
-        let (indices_with_tail, semi_ranges, semi_prims) = if blend.is_empty() {
+        let (indices_with_tail, semi_ranges, mut semi_prims) = if blend.is_empty() {
             (indices.to_vec(), [(0u32, 0u32); 4], Vec::new())
         } else {
             psx_blend::append_semi_tail_words(indices, blend, positions, &sc.plan)
         };
+        walk_semi_prims(&mut semi_prims, walk.as_ref());
         let index_buf = self.mesh_buffers.upload(
             &self.device,
             &self.queue,
@@ -627,6 +786,7 @@ impl Renderer {
             semi_ranges,
             semi_prims,
             prim_count,
+            link_walk: walk,
             cpu,
         })
     }
@@ -666,7 +826,7 @@ impl Renderer {
         }
         let mut guard = self.mesh_rewrite.borrow_mut();
         let sc = &mut *guard;
-        sc.plan_prims(n, indices);
+        sc.plan_prims(n, indices, mesh.link_walk.as_ref());
         let at = sc.staged.len() as u64;
         pack_vram_vertices(
             &mut sc.staged,
@@ -679,6 +839,7 @@ impl Renderer {
                 cba_tsb,
                 normals,
                 colors,
+                cue_skip: &[],
             },
             &[],
         );
@@ -728,7 +889,7 @@ impl Renderer {
         }
         let mut guard = self.mesh_rewrite.borrow_mut();
         let sc = &mut *guard;
-        sc.plan_prims(n, indices);
+        sc.plan_prims(n, indices, mesh.link_walk.as_ref());
         let at = sc.staged.len() as u64;
         pack_color_vertices(
             &mut sc.staged,
@@ -737,6 +898,7 @@ impl Renderer {
             positions,
             colors,
             blend,
+            &[],
         );
         let size = sc.staged.len() as u64 - at;
         if size > 0 {

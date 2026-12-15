@@ -3434,6 +3434,20 @@ fn a_falling_backdrop_weight_shows_its_lagging_passes() {
     b.backdrop_cue = Some(2 * 64);
     assert_eq!(b.displayed_backdrop_cue(), Some(0));
     assert_eq!(b.displayed_ambient_base(), Some(0x80));
+    // ... nor had the latch risen, so the tint pass read it down; a ramp
+    // as old as the lag rose on the displayed frame's own pass.
+    assert!(b.displayed_latch_down());
+    b.ambient_word = 0x90;
+    b.backdrop_cue = Some(6 * 64);
+    assert!(!b.displayed_latch_down());
+    b.ambient_word = 0xC0;
+    b.backdrop_cue = Some(0);
+    assert!(b.displayed_latch_down());
+    b.backdrop_latch = 0;
+    assert!(!b.displayed_latch_down());
+    b.backdrop_latch = 1;
+    b.ambient_word = 0xB0;
+    b.backdrop_cue = Some(2 * 64);
     // Off a fallen latch the base climbs two a vsync.
     b.backdrop_latch = 0;
     b.ambient_word = 0x84;

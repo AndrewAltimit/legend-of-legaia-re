@@ -282,6 +282,13 @@ and the whole film `.976`, cues `1.000` (one pass an arm, `.331`). Grade
   arm 0 seven (`0x801F7BD0` .. `0x801F7A0C`, `0x801F6B0C..0x801F6BB0`), the charge's
   four (`0x801F7854`, `0x801F77C8`, `0x801F7838`, `0x801F78CC`). The charge hides every
   party seat, its arm 1 tints the caster `7` and its arm 2 shows the party again. The
+  emitter `0x801F78CC` outlives the body: it keeps calling the stager (arms 0 and 1,
+  the rays `0x801F78FC` / `0x801F794C`) after the band leaves `0x70`, through the
+  "Xain is saving up his strength." line in `0x51`, since the stager pointer
+  `gp[+0x714]` stays the module's until the next cast pages another image. The port
+  keeps the body the band last ran (`CastFxState::module_per_arm_entry`) for those
+  calls; stopped with the band, the rays went missing from the line
+  (`tunnelc_xain_bull_charge` strict film `.9970`). The
   punch's arm 6 seats two trail records `0x801F7AF8` a battle frame, held or not, each
   with three `rand()` draws stored over it (`+0x84 = r % 3 - 1`, `+0xB4 = r % 0x400 +
   0x80`, `+0x28 = n * 0x600 + r % 0x200` for its running index `n`), and on its pass

@@ -292,6 +292,14 @@ impl World {
         if entry == 915 && profile.is_some() && matches!(ctx.phase, 7 | 8) {
             self.mushura_spin_ahead(ctx.phase, seat_slot);
         }
+        // PROT 0931's arm 26 and PROT 0933's arm `0xC` read the row's middle
+        // on the pass that cuts to it, between the gate and the cut
+        // (`0x801F80C8..0x801F812C`, `0x801F7C70..0x801F7DA4`): the director
+        // frames the `+0x3E` the bodies hold as the arm runs, not the one a
+        // pass before it.
+        if matches!((entry, ctx.phase), (931, 26) | (933, 0xC)) {
+            self.keep_row_tr_y(ctx.monster_count);
+        }
         let drive_holds = self.module_drive_holds(ctx.phase);
         let direction = if has_trampoline {
             None

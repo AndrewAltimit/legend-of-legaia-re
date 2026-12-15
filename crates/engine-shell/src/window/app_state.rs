@@ -714,6 +714,12 @@ pub(super) struct PlayWindowApp {
     pub(super) world_map_terrain_far: Vec<bool>,
     /// [`Self::world_map_terrain_far`] for the colour bridge.
     pub(super) world_map_terrain_color_far: Vec<bool>,
+    /// The coplanar lift each world-map terrain draw's translation carries
+    /// (`legaia_engine_scene::coplanar_draws`), parallel to the draws: the
+    /// frame takes it out of the model (`FieldDrawLifts::depth_draw`).
+    pub(super) world_map_terrain_lifts: Vec<[f32; 3]>,
+    /// [`Self::world_map_terrain_lifts`] for the colour bridge.
+    pub(super) world_map_terrain_color_lifts: Vec<[f32; 3]>,
     /// Each world-map terrain draw's grid cell and cull radius (the
     /// record's `+0x1E` byte): the widening a landmark's actor cull takes,
     /// and the cell and radius the decoration sweep's window gate tests.
@@ -1312,6 +1318,9 @@ pub(super) struct PlayWindowApp {
     pub(super) scenes_page: super::scenes_panel::ScenesPage,
     /// The Keys page's reset row (`hud::text_list::KeysReset`).
     pub(super) keys_reset: super::hud::KeysReset,
+    /// The Settings page's closing *All options back to default* row
+    /// (`settings_panel::SettingsReset`).
+    pub(super) settings_reset: super::settings_panel::SettingsReset,
     /// The Tools page's cursor and last refusal (`window::tools_panel`).
     pub(super) tools_page: super::tools_panel::ToolsPage,
     /// A wireframe box around every effect sprite (`LEGAIA_DIAG_FX`, or the

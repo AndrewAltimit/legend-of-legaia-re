@@ -104,6 +104,10 @@ pub(super) struct DrawLists<'m> {
     pub link_rank_marks: Vec<(usize, u32)>,
     /// [`Self::link_rank_marks`] by colour draw index.
     pub color_link_rank_marks: Vec<(usize, u32)>,
+    /// The field lead's textured draw, when the actor pass drew it: the one
+    /// draw of the lead's rank (`OverworldLinkClass::Player`), so its two
+    /// halves count from one base (`body_link_walks`).
+    pub lead_draw: Option<usize>,
 }
 
 /// The per-draw cues every mode's pass shares: the player's op-`4C 81` tint
@@ -192,6 +196,7 @@ impl<'m> DrawCtx<'_, 'm> {
             color_body_marks: Vec::new(),
             link_rank_marks,
             color_link_rank_marks,
+            lead_draw: None,
         };
         // Object-effect clips (a raised `+0x42`, field-VM `4C C2`): the
         // draw indices that carry one, staged on the renderer below.
@@ -398,11 +403,24 @@ impl<'m> DrawCtx<'_, 'm> {
                 use legaia_engine_field::camera_frame::{
                     OverworldLinkClass as Link, overworld_link_rank,
                 };
+                // The lead's textured half takes the rank and its untextured
+                // half the next (`push_field_npcs`); any other actor this
+                // pass drew (a netplay guest) links after the pair, so it
+                // never shares the lead's base and overlaps its walk places.
                 let lead = overworld_link_rank(Link::Player, (0, 0));
                 out.link_rank_marks
-                    .extend((lead_from.0..out.draws.len()).map(|i| (i, lead)));
+                    .extend((lead_from.0..out.draws.len()).map(|i| {
+                        (
+                            i,
+                            if Some(i) == out.lead_draw {
+                                lead
+                            } else {
+                                lead + 2
+                            },
+                        )
+                    }));
                 out.color_link_rank_marks
-                    .extend((lead_from.1..out.color_draws.len()).map(|i| (i, lead)));
+                    .extend((lead_from.1..out.color_draws.len()).map(|i| (i, lead + 2)));
             }
             // Arts after-image ghosts trail the live bodies: additive
             // flat-colour copies at the rate-scheduled historical poses.

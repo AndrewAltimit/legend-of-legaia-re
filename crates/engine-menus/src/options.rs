@@ -256,6 +256,16 @@ pub struct OptionsState {
     /// for retail's frustum, so a farther or re-aimed camera draws the whole
     /// map instead of opening black edges. Off draws the whole map always.
     pub retail_view_window: bool,
+    /// The PAL console's clock, on a French, German, Italian or Spanish disc:
+    /// fifty game frames a second and the music sequencer on the 50 Hz tick
+    /// (`frame_step::VsyncRate::Pal`, `sequencer::set_vsync_hz`), as the PAL
+    /// program plays after its boot's `SetVideoMode(MODE_PAL)`. Every
+    /// frame-counted step then runs at five sixths of the USA pace while the
+    /// music keeps its tempo. **Default off**: a PAL disc plays at the USA
+    /// disc's 60 Hz pace. A USA disc ignores it, and *No enhancements* does
+    /// not set it (the faithful mode is the USA game's). `--pal-50hz` pins it
+    /// on for a session.
+    pub pal_clock: bool,
     /// Volumetric ground fog (engine-only, non-retail): a low drifting mist
     /// bank over the scenes that read as misty or night, parted by the
     /// characters walking through it ([`legaia_render_kernels::fog_volume`]). Mirrors into
@@ -564,6 +574,7 @@ impl Default for OptionsState {
             reduce_flashing: true,
             retail_static_window: true,
             retail_view_window: true,
+            pal_clock: false,
             volumetric_fog: false,
             enhanced_lighting: true,
             lighting_time_of_day: "auto".to_string(),
@@ -698,6 +709,9 @@ impl OptionsState {
         }
         if knobs & VIEW_WINDOW != 0 {
             self.retail_view_window = from.retail_view_window;
+        }
+        if knobs & PAL_CLOCK != 0 {
+            self.pal_clock = from.pal_clock;
         }
         if knobs & VOLUMETRIC_FOG != 0 {
             self.volumetric_fog = from.volumetric_fog;
@@ -1669,6 +1683,8 @@ pub mod options_pin {
     pub const TEXTURE_FILTER: u32 = 1 << 19;
     /// `cast_speed_controls`.
     pub const CAST_SPEED: u32 = 1 << 20;
+    /// `pal_clock` (`--pal-50hz`).
+    pub const PAL_CLOCK: u32 = 1 << 21;
     /// `bloom` - clear of the retail-row bits above [`ROW_FIRST`].
     pub const BLOOM: u32 = 1 << 24;
     /// `ssao`.

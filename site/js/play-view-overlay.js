@@ -230,8 +230,8 @@
           ctx.globalAlpha = 1;
           ctx.fillStyle = '#000';
           ctx.fillRect(0, 0, ov.width, ov.height);
-          if (this._menuChrome) this._menuChrome.blitDarkened(ctx, draws.sprites, draws.darken);
-          if (this._menuFont) this._menuFont.blit(ctx, draws.texts);
+          if (this._menuChrome) this._menuChrome.blitDarkened(ctx, draws.sprites, draws.darken, this._menuFont, draws.texts);
+          else if (this._menuFont) this._menuFont.blit(ctx, draws.texts);
           this._overlayPainted = menuKey;
           return;
         }

@@ -483,7 +483,7 @@ gave as four vsyncs). The recordings put the onset a whole frame step after the 
 Wave's first cue `3.9` vsyncs after the engine's, which pushes on retail's vsync), so the lag is
 the step, not `step - 1`. Holding the key-on a battle frame step leaves every cast row's median
 correlation where it was and lowers the tenth percentile on Swordie (`0.77` to `0.33`), Zenoir
-(`0.68` to `0.33`), Theeder and Guilty Cross, raising it only on Big Wave (`0.48` to `0.52`):
+(`0.68` to `0.33`), Theeder and Guilty Cross, raising it only on Big Wave:
 the port's battle step is its cost model's, `2` through Big Wave's reactions where retail runs
 `4`, and `4` through Zenoir's kill phase where retail alternates `3` and `4`, so a lag on the
 port's step moves half the cues the wrong way. It is not ported. What closes it: the battle

@@ -29,8 +29,11 @@
 //! and every write lands whole. [`folder_list`] is the folder listing
 //! behind the in-app file finders a controller can work (the launcher's and
 //! Explorer's), where the desktop's file dialog wants a mouse.
+//! [`startup_guard`] starts a program over when its X11 event loop's
+//! creation dies in libXi (the launcher, the play window, Explorer and the
+//! asset viewer all create theirs under it).
 //!
-//! No dependencies: each consumer converts a [`Rgb`] into its toolkit's
+//! No dependencies but `libc` (the guard, on X11 desktops): each consumer converts a [`Rgb`] into its toolkit's
 //! colour (`egui::Color32::from_rgb`, a `[f32; 4]` for the launcher's
 //! software canvas and the play window's text layer).
 
@@ -47,6 +50,7 @@ pub mod icons;
 pub mod placement;
 pub mod release_layout;
 pub mod settings_file;
+pub mod startup_guard;
 pub mod win_icon;
 
 /// An sRGB colour, 8 bits per channel, opaque.

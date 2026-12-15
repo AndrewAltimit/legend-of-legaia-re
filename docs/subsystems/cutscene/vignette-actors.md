@@ -154,6 +154,8 @@ flies both Seru across its aerial shot on 470- and 370-frame arcs, waits for the
 lasts the glide, about 300 vsyncs in the retail film, not the arcs (disc-gated
 `edson_aerial_shot_disc`).
 
+The player's own leg takes the same exemption and keeps walking. A record's compass leg on the player (`C1 F8 ..`) parks its next op on him until the leg lands, but `32 F8 0A` lowers the bit and the ops after it run at once while the player tick plays the leg out: `deroa` `P2[9]` clears it under a `C1 F8 00 54` leg, re-seats Vahn with `A3 F8 0F 75` and the leg walks on from the seat, a step past it on the seat's own frame since the kernel steps after the slice (`CutsceneTimeline::player_halt_cleared`). The retail film has every frame of it.
+
 ## Two more spins hold the record
 
 Besides the clip end latch (`AD <id> 08`), a record spins on

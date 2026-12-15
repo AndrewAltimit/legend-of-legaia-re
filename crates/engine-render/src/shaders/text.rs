@@ -11,9 +11,10 @@
 /// plain 8-bit multiply (`Renderer::set_ui_psx_tint`).
 pub(crate) fn text_shader_src() -> String {
     format!(
-        "{}\n{}\n{}",
+        "{}\n{}\nconst SUBTRACT_ALPHA_BASE: f32 = {:?};\n{}",
         legaia_render_kernels::ui_tint::wgsl_ui_tint(),
         super::PSX_BLEND_WGSL,
+        legaia_render_kernels::ui_tint::ALPHA_SUBTRACT_BASE,
         TEXT_SHADER_BODY
     )
 }
@@ -47,9 +48,30 @@ fn vs_main(
 @group(0) @binding(0) var t_atlas: texture_2d<f32>;
 @group(0) @binding(1) var s_atlas: sampler;
 
+// The atlas point a sprite pixel samples. The console's GPU takes a quad's UV
+// at the pixel plus half a texel, which the host's pixel centre gives. The
+// PCSX-Redux software GPU (`PSX_BLEND == 2`) walks a flat quad from its corner
+// UV a whole step a pixel, so its pixel `k` reads the UV at the pixel's own
+// corner: a 16-texel cell over 15 pixels (the command ring's D-pad glyph,
+// `uv 0..16` over `220..235`) is a crop of its first fifteen texels there,
+// where the console squeezes the whole cell. Only a draw that stands for such
+// a quad says so (`ui_tint::ALPHA_WALKED_QUAD`): a window's sprites and tiles
+// are other packets, which that emulator samples at the pixel.
+fn sprite_uv(uv: vec2<f32>, alpha: f32) -> vec2<f32> {
+    let dx = dpdx(uv);
+    let dy = dpdy(uv);
+    if PSX_BLEND != 2u || alpha < 3.5 || alpha > 4.5 {
+        return uv;
+    }
+    let dims = vec2<f32>(textureDimensions(t_atlas));
+    let step = vec2<f32>(dx.x, dy.y);
+    let back = select(vec2<f32>(0.0), 0.5 * step - vec2<f32>(1.0 / 64.0) / dims, step > vec2<f32>(0.0));
+    return uv - back;
+}
+
 @fragment
 fn fs_main(in: VsOut) -> @location(0) vec4<f32> {
-    let texel = textureSample(t_atlas, s_atlas, in.uv);
+    let texel = textureSample(t_atlas, s_atlas, sprite_uv(in.uv, in.color.a));
     if PSX_BLEND != 0u && abs(texel.a * 255.0 - DIALOG_FILL_ALPHA) < 0.5 {
         return dialog_fill(texel.rgb * in.color.rgb, in.clip_pos.xy);
     }
@@ -62,6 +84,17 @@ fn fs_main(in: VsOut) -> @location(0) vec4<f32> {
         return vec4<f32>((c5 * 8.0 + floor(c5 / 4.0)) / 255.0, 1.0);
     }
     let tinted = ui_tint(texel, in.color.rgb, UI_QUANTIZE);
+    // A text under a full-screen `B - F` quad (`ui_tint::ALPHA_SUBTRACT_BASE`,
+    // the save screen's darkening): retail draws the glyph and the quad then
+    // takes its grey off what the glyph left, `grey >> 3` on 5-bit channels in
+    // PSX mode, floored at black. Opaque.
+    if in.color.a >= SUBTRACT_ALPHA_BASE && in.color.a < SUBTRACT_ALPHA_BASE + 1.0 {
+        let grey = round((in.color.a - SUBTRACT_ALPHA_BASE) * 256.0);
+        if PSX_BLEND != 0u {
+            return vec4<f32>(ui_expand5(max(psx_bin5(tinted.rgb) - vec3<f32>(floor(grey / 8.0)), vec3<f32>(0.0))), tinted.a);
+        }
+        return vec4<f32>(max(tinted.rgb - vec3<f32>(grey / 255.0), vec3<f32>(0.0)), tinted.a);
+    }
     // Half-transparent black is a mode-0 `POLY_F4` of colour 0 (the field
     // HUD's plates): `B >> 1`. At exactly one half a bright odd background's
     // own low bits round up into the next bin, as `psx_blend`'s mode 0 says.
@@ -78,7 +111,7 @@ const HALF_BLACK_ALPHA: f32 = 0.5015;
 // alpha (`ui_tint::ALPHA_GOURAUD_POLY`, `ALPHA_FLAT_POLY`): the console dithers
 // every texture-blended polygon, the PCSX-Redux software GPU a Gouraud one.
 fn poly_dithered(alpha: f32) -> bool {
-    return (PSX_BLEND != 0u && alpha > 1.5 && alpha < 2.5) || (PSX_BLEND == 1u && alpha >= 2.5);
+    return (PSX_BLEND != 0u && alpha > 1.5 && alpha < 2.5) || (PSX_BLEND == 1u && alpha >= 2.5 && alpha < 3.5);
 }
 
 // The polygon's 8-bit modulate `(t5 * c8) >> 4`, which the dither cuts.
@@ -127,7 +160,7 @@ fn dialog_fill(rgb: vec3<f32>, frag: vec2<f32>) -> vec4<f32> {
 // atlas alpha is zero is PSX colour 0x0000 - never drawn - so it discards.
 // The tint's alpha plays no part: the equation carries the blend.
 fn blend_color(in: VsOut, mode: u32) -> vec4<f32> {
-    let texel = textureSample(t_atlas, s_atlas, in.uv);
+    let texel = textureSample(t_atlas, s_atlas, sprite_uv(in.uv, in.color.a));
     if (texel.a < 0.5) {
         discard;
     }
@@ -144,8 +177,26 @@ fn blend_color(in: VsOut, mode: u32) -> vec4<f32> {
         f5 = floor(clamp(m + console_dither_offset(in.clip_pos.xy), vec3<f32>(0.0), vec3<f32>(255.0)) / 8.0);
     } else if PSX_BLEND == 2u && mode == 0u {
         return vec4<f32>(floor(f5 / 2.0) * (8.0 / 255.0), 1.0);
+    } else if PSX_BLEND == 2u && mode == 2u {
+        f5 = pcsx_sub_term(texel, in.color.rgb, f5);
     }
     return vec4<f32>(psx_blend_term_gpu(f5, mode), 1.0);
+}
+
+// The PCSX-Redux software GPU's undithered textured `B - F`
+// (`getTextureTransColShadeX`, twin of `psx_blend::pcsx_sub_term`): it
+// subtracts each channel's modulate in place in the 15-bit word, so the
+// fraction a shifted channel keeps rounds the subtrahend up. Red, at bit 0,
+// takes `(t5 * c) >> 7`; green, at bit 5, `ceil(((t5 * c) >> 2) / 32)`;
+// blue, at bit 10, `ceil(t5 * c / 128)`. Only for an opaque texel under a
+// packet colour byte `c` (the tint `c / 128`); any other tint keeps `f5`.
+fn pcsx_sub_term(texel: vec4<f32>, tint: vec3<f32>, f5: vec3<f32>) -> vec3<f32> {
+    let c = floor(tint * 128.0 + 0.5);
+    if texel.a < 0.999 || any(abs(tint * 128.0 - c) > vec3<f32>(0.01)) {
+        return f5;
+    }
+    let p = floor(texel.rgb * 255.0 / 8.0 + 0.001) * c;
+    return vec3<f32>(floor(p.x / 128.0), ceil(floor(p.y / 4.0) / 32.0), ceil(p.z / 128.0));
 }
 
 // The per-ABR entries (`psx_blend::blend_entry`).

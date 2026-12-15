@@ -664,6 +664,7 @@ pub fn arts_input_chrome_draws(
                 digits: r.gauge_digits,
                 tip: r.gauge_tip,
                 full_mark: r.gauge_100,
+                short: r.gauge_short,
             },
             &frame,
             plate_origin,

@@ -40,7 +40,7 @@ Below these, what the `track` channel reads is a fraction of a sample per flush:
 ## CD-XA
 
 The silenced recording of a state with a one-shot sounding, the resumed SPU subtracted, is the CD input alone (`xa` channel, `--xa-wav`). On `battle_melee_hit_spark` it is `XA2` channel 9 from source sample `35891`, and through the port's rate converter and cue gain that channel fits it at correlation `0.9990`, level `-0.13` dB, residual `-27` dB, with no lag drift across the `0.25` s left of the clip.
-The start has to stand on the converter's six-step phase: the score repeats every six source samples, and three off it reads `0.991` on the same audio. The `-0.13` dB is not the CD volume, whose attenuation matrix reads unity in the state (`DecodeVolume`), and it stands across every window; whether it is mednafen's filter against the published zig-zag rows is not settled here.
+The start has to stand on the converter's six-step phase: the score repeats every six source samples, and three off it reads `0.991` on the same audio. The `-0.13` dB is not the CD volume, whose attenuation matrix reads unity in the state (`DecodeVolume`), and it stands across every window. It is not mednafen's filter: fitted against the decoded clips on [the phase the recordings hold](voice-shouts.md#the-converters-phase), the published rows read `0.99990` to `0.999999` with the port's gain to `0.1` percent.
 On the page, a shout fired through the live output and read off the output node is that channel's sibling (`XA2` channel 14) at correlation `0.993` and no lag drift across a second, at the mix's `0.81` of the decoded channel.
 
 ## A clip's start
@@ -69,7 +69,11 @@ The constant stands on the clock the cues key on. With the cast's cues keyed on 
 
 A shout's waveform holds its correlation only within a few samples (`0.94` at its own lag over the first shout's opening, `0.0` nine samples off it), so a cast row reads which shouts fell near the centre: on the plain recording the second lands on its sample and the first `13` off, and `cast_steps` reads `0.986` where the mean read `0.869`. The four stand apart by about Mednafen's random seek term (`0..25000` cycles a seek, `psx/cdc.cpp`), which no state carries. Grade `capture`.
 
-The steal's cast-core recording (`<label>.castcore.wav`) parts from its plain recording two vsyncs into the second shout: from vsync `210` on, its cues and the voice's tail sit two vsyncs later than the plain recording's, whose own cue key-ons the cast run matches to the sample. The silenced copy runs its own frames there, so the steal's `cast_core` rows score that recording's clock past `210`, not the engine's. Grade `capture`.
+The steal's stopped-score recording (`<label>.castcore.wav`) parts from its plain recording two vsyncs into the second shout: from vsync `210` on, its cues and the voice's tail sit two vsyncs later than the plain recording's (best lag `0.00` to `0.03` vsyncs through `3.0` s, `-2.00` from `3.5` s). Stopping the score takes the sequencer's work out of every frame, and the steal's frames stand on a step's edge ([its frames](pcm-drive.md#the-steals-frames-stand-on-a-rung)), so the lighter frames move.
+Rage's stopped-score recording (`evil_medallion_rage_battle`) drifts the other way, `2` vsyncs early by its second second and `4` by its sixth, and Guilty Cross's keys its last two cues a vsync late.
+These states' cast-core recordings keep the score playing at sequence volume `0` instead (`<label>.castcore_clock.wav`, `audio-pcm.py`'s `CAST_CORE_CLOCK_STATES`: each open slot's channel record `+0x58` / `+0x5A` zeroed, which the key-on chain folds into every note), and that recording stands at lag `0.00` against the plain one throughout (`4` s on the steal, `9` on Rage, the cues on Guilty Cross).
+A summon whose duck re-volumes the score (`FUN_80067E9C`) lifts the mute, so it keeps the stopped score: Theeder's muted recording plays its score at `+0.57` dB.
+On it the steal's `cast_core` reads `0.990`, its windows at the cast's offset `0.950`, shift `0.00`; Rage's `cast_core_steps` reads `0.9974` (tenth percentile `0.96`), its cues retail's on retail's steps, so what its `cast` row keeps is the engine's frame steps. Grade `capture`.
 
 ## The tempo offset
 

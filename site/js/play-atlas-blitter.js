@@ -178,7 +178,11 @@
       for (const d of draws) {
         const s = d.src, dst = d.dst, col = d.color;
         if (!s || !dst || s[2] <= 0 || s[3] <= 0 || dst[2] <= 0 || dst[3] <= 0) continue;
-        ctx.globalAlpha = col ? col[3] : 1;
+        /* An alpha past 1 is a draw marker the native shader reads
+         * (`ui_tint::ALPHA_WALKED_QUAD` on the D-pad glyph), an opaque tint
+         * to this page. The canvas ignores a globalAlpha outside 0..1 and
+         * keeps the last draw's, so it is clamped here. */
+        ctx.globalAlpha = col ? Math.min(1, Math.max(0, col[3])) : 1;
         const c = col || [1, 1, 1, 1];
         ctx.drawImage(this.tinter && this.texelDense ? this._tintedRect(c, s) : this._tinted(c),
           s[0], s[1], s[2], s[3], dst[0], dst[1], dst[2], dst[3]);
@@ -190,16 +194,39 @@
      * one `B - F` quad under its active panel. Blit the sprites under the
      * quad, subtract `level` from every channel of what the canvas holds
      * (`subtractFlat`, on the GPU), then blit the rest past the quad itself.
-     * The native window draws the same quad through its ABR-2 pipeline. */
-    blitDarkened(ctx, draws, darken) {
-      if (!draws) return;
-      if (!darken || !(darken.level > 0)) { this.blit(ctx, draws); return; }
-      const at = Math.max(0, Math.min(draws.length, darken.at | 0));
-      this.blit(ctx, draws.slice(0, at));
+     * The native window draws the same quad through its ABR-2 pipeline.
+     * `font` / `texts` are the list's texts, drawn here too: a text whose
+     * tint alpha is the subtract marker (`ui_tint::ALPHA_SUBTRACT_BASE`, a
+     * text under the quad) is blitted opaque before the subtraction, as
+     * retail draws it under the quad, and the rest after the sprites. */
+    blitDarkened(ctx, draws, darken, font, texts) {
+      const under = [], over = [];
+      for (const t of texts || []) {
+        const a = t.color ? t.color[3] : 1;
+        if (a >= SUBTRACT_ALPHA_BASE && a < SUBTRACT_ALPHA_BASE + 1) {
+          under.push({ dst: t.dst, src: t.src, color: [t.color[0], t.color[1], t.color[2], 1] });
+        } else {
+          over.push(t);
+        }
+      }
+      const list = draws || [];
+      if (!darken || !(darken.level > 0)) {
+        this.blit(ctx, list);
+        if (font) { font.blit(ctx, under); font.blit(ctx, over); }
+        return;
+      }
+      const at = Math.max(0, Math.min(list.length, darken.at | 0));
+      this.blit(ctx, list.slice(0, at));
+      if (font) font.blit(ctx, under);
       subtractFlat(ctx, Math.min(255, darken.level | 0));
-      this.blit(ctx, draws.slice(at + 1));
+      this.blit(ctx, list.slice(at + 1));
+      if (font) font.blit(ctx, over);
     }
   }
+
+  /* `ui_tint::ALPHA_SUBTRACT_BASE`: a text tint alpha from here to one past
+   * it marks a text drawn under the save screen's darkening quad. */
+  const SUBTRACT_ALPHA_BASE = 8;
 
   /* `max(0, B - g)` on every channel of `ctx`'s whole canvas, without reading
    * a pixel back: `max(0, B - g)` is `1 - min(1, (1 - B) + g)`, so invert

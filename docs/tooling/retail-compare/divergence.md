@@ -204,8 +204,8 @@ that flag and draws the second at its farthest corner, as the field pass
 does per draw; a prop takes its own record's flag. Every retail dance still
 then reads `1.000` within tolerance but `dancing` (`.989`), and its exact
 share rises over the per-pixel frame: `ready` `.958` to `.960`, `dancing`
-`.958` to `.959`, `judged` `.982` to `.985`, `go_in` `.969` to `.972`,
-`go_out` `.933` to `.949`. One beam on the go-out table's buckets `423..425`
+`.958` to `.959`, `judged` `.982` to `.985`, `go_in`,
+`go_out`. One beam on the go-out table's buckets `423..425`
 stands in another pose than the port's (whose copy lands off screen), unlit
 on this pass, so it costs that still nothing.
 
@@ -245,11 +245,22 @@ texel rule (`PsxTexelRule::PcsxRedux`, `psx_params.w = 2`):
   with it the three read `.94`, `.50` and `1.70`. Over the summon, mid-cast
   and field-route states the PCSX-Redux mean absolute error goes from `8.02`
   to `7.92` with the block score level (`.941`), no state moving by more
-  than `.009`; `kor_field_route_walk` reads `12.3` to `12.0`.
+  than `.009`; `kor_field_route_walk` reads `12.3` to `12.0`;
+- an undithered textured `B - F` subtracts each channel's modulate in place in
+  the 15-bit word (`getTextureTransColShadeX`), so the fraction a shifted
+  channel keeps rounds the subtrahend up: red takes `(t5 * c) >> 7`, green
+  `ceil(((t5 * c) >> 2) / 32)` and blue `ceil(t5 * c / 128)`
+  (`psx_blend::pcsx_sub_term`, the text shader's `pcsx_sub_term`). The
+  overlay pass applies it to a sprite whose tint is a packet colour byte.
+  `minigame_muscle_dome_retail_title`'s course card shows it: its two
+  knockout passes (white texel, colour `26` on the row) take `(6, 7, 7)` off
+  the wall, and `ot-soft` over the state's table, with the card's colours set
+  to the frame's `(20, 51)`, reproduces the capture to the pixel. The still
+  reads `1.0`.
 
 Over the field states the PCSX-Redux bias moved from `-2.3` to `-0.3` and the
 mean absolute error from `5.7` to `4.2`; the block score moves on a few dozen
-states, `jagaroom_field_door_hop` `.982` to `.997` the largest field gain, none
+states, `jagaroom_field_door_hop` `1.000` the largest field gain, none
 lower by more than `.004`.
 
 ## A near-camera ghost is checked against retail's own packets
@@ -317,7 +328,7 @@ the camera never stood on. `battle_tunnelc_xain_bloody_horns_mid_cast`'s table
 walk reads yaw `2578`, where Noa clears the radius and draws solid; the chain
 reads `3090`, ten units off the displayed `3100`, where she ghosts as retail
 draws her (`image` exact `.916` to `.946`, the `_2` twin `.914` to `.947`).
-`battle_jou_party_noa_super_tempest_open` reads `.957` to `.997`: the chain's
+`battle_jou_party_noa_super_tempest_open` reads `1.000`: the chain's
 pass ghosts Vahn, standing beside the camera, where the table walk drew him
 solid across the right of the frame.
 

@@ -218,6 +218,7 @@ impl PlayWindowApp {
                     world_map_terrain_keys,
                     world_map_terrain_far,
                     world_map_terrain_cells,
+                    world_map_terrain_lifts,
                 ),
             terrain_color:
                 (
@@ -227,6 +228,7 @@ impl PlayWindowApp {
                     world_map_terrain_color_keys,
                     world_map_terrain_color_far,
                     world_map_terrain_color_cells,
+                    world_map_terrain_color_lifts,
                 ),
         } = world_map;
         self.meshes = meshes;
@@ -303,6 +305,8 @@ impl PlayWindowApp {
         self.world_map_terrain_keys = world_map_terrain_keys;
         self.world_map_terrain_color_keys = world_map_terrain_color_keys;
         self.world_map_terrain_far = world_map_terrain_far;
+        self.world_map_terrain_lifts = world_map_terrain_lifts;
+        self.world_map_terrain_color_lifts = world_map_terrain_color_lifts;
         self.world_map_terrain_color_far = world_map_terrain_color_far;
         self.world_map_terrain_cells = world_map_terrain_cells;
         self.world_map_terrain_color_cells = world_map_terrain_color_cells;

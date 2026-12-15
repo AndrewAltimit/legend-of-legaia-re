@@ -695,29 +695,15 @@ pub fn find_disc(
 /// The remembered disc `missing` under its own file name in `dirs` (each
 /// folder, then each one's direct subfolders), passing `validate`: a dump
 /// moved from Downloads into Documents, or into a folder of its own, is
-/// offered back without a hunt. A renamed file is left to [`find_disc`].
+/// offered back without a hunt (`legaia_app_theme::folder_list::find_moved`,
+/// the search Explorer makes for the disc it opened last). A renamed file is
+/// left to [`find_disc`].
 pub fn find_moved_disc(
     missing: &Path,
     dirs: &[PathBuf],
     validate: impl Fn(&Path) -> std::result::Result<DiscInfo, DiscProblem>,
 ) -> Option<DiscInfo> {
-    let name = missing.file_name()?;
-    let try_in = |d: &Path| {
-        let p = d.join(name);
-        (p != missing && p.is_file())
-            .then(|| validate(&p).ok())
-            .flatten()
-    };
-    dirs.iter().find_map(|d| {
-        try_in(d).or_else(|| {
-            std::fs::read_dir(d)
-                .ok()?
-                .flatten()
-                .take(FIND_DISC_ENTRY_LIMIT)
-                .filter(|e| e.file_type().is_ok_and(|t| t.is_dir()))
-                .find_map(|e| try_in(&e.path()))
-        })
-    })
+    legaia_app_theme::folder_list::find_moved(missing, dirs, |p| validate(p).ok())
 }
 
 /// What one row of the disc finder's folder listing is.
@@ -2107,12 +2093,15 @@ pub enum OptionRow {
     EnemyStats,
     RetailTileCrop,
     RetailObjectWindow,
+    /// The PAL console's 50 Hz clock (`OptionsState::pal_clock`). Listed only
+    /// while a PAL disc is the one in use ([`set_pal_disc`]).
+    PalClock,
     Retail,
 }
 
 /// The option rows in screen order, with the heading each group starts
 /// under (`Some` on a group's first row).
-pub const OPTION_ROWS: [(Option<&str>, OptionRow); 65] = [
+pub const OPTION_ROWS: [(Option<&str>, OptionRow); 66] = [
     (Some("Start here"), OptionRow::Preset),
     (None, OptionRow::Picture),
     (Some("Window"), OptionRow::Fullscreen),
@@ -2177,6 +2166,7 @@ pub const OPTION_ROWS: [(Option<&str>, OptionRow); 65] = [
     (None, OptionRow::MonoDownmix),
     (Some("Original game"), OptionRow::RetailTileCrop),
     (None, OptionRow::RetailObjectWindow),
+    (None, OptionRow::PalClock),
     (None, OptionRow::Retail),
 ];
 
@@ -2193,16 +2183,57 @@ pub const TOUCH_ROWS: [OptionRow; 6] = [
     OptionRow::TouchVibration,
 ];
 
+/// Whether the disc in use is a PAL one (French, German, Italian or
+/// Spanish): the launcher sets it as its disc changes, the play window as
+/// its session opens. It lists [`OptionRow::PalClock`].
+static PAL_DISC: std::sync::atomic::AtomicBool = std::sync::atomic::AtomicBool::new(false);
+
+/// Note whether the disc in use is a PAL one ([`PAL_DISC`]).
+pub fn set_pal_disc(pal: bool) {
+    PAL_DISC.store(pal, std::sync::atomic::Ordering::Relaxed);
+}
+
+/// Whether [`set_pal_disc`] last said the disc in use is a PAL one.
+pub fn pal_disc() -> bool {
+    PAL_DISC.load(std::sync::atomic::Ordering::Relaxed)
+}
+
+/// Whether `row` is listed with the disc in use: [`OptionRow::PalClock`] on
+/// a PAL disc only.
+pub fn row_listed(row: OptionRow) -> bool {
+    row != OptionRow::PalClock || pal_disc()
+}
+
 /// The option rows of this host: [`OPTION_ROWS`] on a desktop. Where a
 /// [`platform`](crate::platform) is installed the window rows go, since the
 /// system owns the window, and the touch rows come in after *Start here*.
+/// The PAL row is left out unless the disc in use is a PAL one
+/// ([`row_listed`]).
 pub fn option_rows() -> &'static [(Option<&'static str>, OptionRow)] {
-    static MOBILE: std::sync::OnceLock<Vec<(Option<&'static str>, OptionRow)>> =
-        std::sync::OnceLock::new();
-    if crate::platform::get().is_none() {
-        return &OPTION_ROWS;
-    }
-    MOBILE.get_or_init(|| mobile_rows(&OPTION_ROWS))
+    host_rows(pal_disc())
+}
+
+/// Every option row of this host, the PAL row with them whatever the disc:
+/// what a reset walks, so a row the disc in use does not list cannot keep a
+/// stale value.
+pub fn every_option_row() -> &'static [(Option<&'static str>, OptionRow)] {
+    host_rows(true)
+}
+
+fn host_rows(pal: bool) -> &'static [(Option<&'static str>, OptionRow)] {
+    type Rows = std::sync::OnceLock<Vec<(Option<&'static str>, OptionRow)>>;
+    static LISTS: [Rows; 4] = [const { Rows::new() }; 4];
+    let mobile = crate::platform::get().is_some();
+    LISTS[usize::from(mobile) * 2 + usize::from(pal)].get_or_init(|| {
+        let rows = if mobile {
+            mobile_rows(&OPTION_ROWS)
+        } else {
+            OPTION_ROWS.to_vec()
+        };
+        rows.into_iter()
+            .filter(|&(_, r)| pal || r != OptionRow::PalClock)
+            .collect()
+    })
 }
 
 /// `rows` as a phone or handheld lists them.
@@ -2282,7 +2313,7 @@ pub fn reset_section(
     s: &mut LauncherSettings,
 ) -> Vec<OptionRow> {
     let mut changed = Vec::new();
-    for &(_, row) in option_rows() {
+    for &(_, row) in every_option_row() {
         if group_of(row) == name && !row.is_default(opts, s) {
             row.reset(opts, s);
             changed.push(row);
@@ -2299,14 +2330,14 @@ pub fn reset_all(
     opts: &mut legaia_engine_menus::options::OptionsState,
     s: &mut LauncherSettings,
 ) -> Vec<OptionRow> {
-    let off: Vec<OptionRow> = option_rows()
+    let off: Vec<OptionRow> = every_option_row()
         .iter()
         .map(|&(_, row)| row)
         .filter(|row| !row.is_default(opts, s))
         .collect();
     for _ in 0..4 {
         let mut moved = false;
-        for &(_, row) in option_rows() {
+        for &(_, row) in every_option_row() {
             if !row.is_default(opts, s) {
                 row.reset(opts, s);
                 moved = true;
@@ -2598,6 +2629,7 @@ impl OptionRow {
             Self::EnemyStats => "Enemy strength",
             Self::RetailTileCrop => "Original ground culling",
             Self::RetailObjectWindow => "Original prop culling",
+            Self::PalClock => "PAL speed (50 Hz)",
             Self::Retail => "No enhancements",
         }
     }
@@ -2859,6 +2891,10 @@ impl OptionRow {
                 "Hide props outside the camera's area, as the original does. Off draws \
                  every prop in the map."
             }
+            Self::PalClock => {
+                "Play at the European PlayStation's 50 Hz pace: a sixth slower, music \
+                 in time. Off plays at the USA speed."
+            }
             Self::Retail => {
                 "Play as the original does: every enhancement off, your settings kept for \
                  later. The picture stays sharp; PlayStation pixel look is its own row."
@@ -2930,6 +2966,7 @@ impl OptionRow {
                 | Self::RenderScale
                 | Self::TemporalAaQuality
                 | Self::Theme
+                | Self::PalClock
         )
     }
 
@@ -3044,6 +3081,7 @@ impl OptionRow {
             }
             Self::RetailTileCrop => on_off(opts.retail_view_window),
             Self::RetailObjectWindow => on_off(opts.retail_static_window),
+            Self::PalClock => on_off(opts.pal_clock),
             Self::Retail => on_off(s.switches.retail),
         }
     }
@@ -3077,6 +3115,9 @@ impl OptionRow {
             | Self::TouchOpacity
             | Self::TouchSize
             | Self::TouchVibration
+            // The original's pace is the disc's: 60 Hz on the USA disc that
+            // No enhancements plays as, 50 on a PAL one.
+            | Self::PalClock
             | Self::Retail => None,
             _ => {
                 let (opts, s) = original_state();
@@ -3307,6 +3348,7 @@ impl OptionRow {
             Self::EnemyStats => w.enemy_stat_permille = d.enemy_stat_permille,
             Self::RetailTileCrop => opts.retail_view_window = o.retail_view_window,
             Self::RetailObjectWindow => opts.retail_static_window = o.retail_static_window,
+            Self::PalClock => opts.pal_clock = o.pal_clock,
             Self::Retail => w.retail = d.retail,
         }
     }
@@ -3467,6 +3509,7 @@ impl OptionRow {
             ),
             Self::RetailTileCrop => opts.retail_view_window ^= true,
             Self::RetailObjectWindow => opts.retail_static_window ^= true,
+            Self::PalClock => opts.pal_clock ^= true,
             Self::Retail => s.switches.retail ^= true,
         }
     }
@@ -4878,6 +4921,7 @@ mod tests {
             EnemyStats => "play-enemy-stats",
             RetailTileCrop => "play-retail-view-window",
             RetailObjectWindow => "play-retail-static-window",
+            PalClock => "play-pal-clock",
             Retail => "play-retail-mode",
         })
     }

@@ -71,9 +71,11 @@ mod retail_obs;
 mod save_flags;
 mod score_seat;
 pub use score_seat::{score_blank_cycles_after, score_blank_cycles_after_state};
+mod cycler_trace;
 mod scripted_seats;
 mod walk_film;
 mod walk_rewind;
+pub use cycler_trace::cycler_traced_adds;
 pub use minigame_run::{RetailMinigame, run_minigame_listening};
 pub use scripted_seats::*;
 #[cfg(test)]

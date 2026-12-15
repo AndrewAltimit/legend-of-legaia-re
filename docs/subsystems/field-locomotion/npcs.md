@@ -45,6 +45,9 @@ Retail resolves conflicts by **execution order inside the per-actor tick** `FUN_
 | 3 | `FUN_80038158` | `*(s16 *)(_DAT_801C6EA4 + 8) == 0`, `+0x80 != 0`, `!(+0x10 & 8)` | ambient tail-section-1 motion: wander snaps, facing ramps (`0x04` / `0x0D`) |
 | 4 | move-table consumer | `+0x5C > 0` or `+0x10 & 0x1000` | animation only |
 
+A walk-on record's first slice runs ahead of every placement's driver on the frame its tile spawns it: the compare runs in the player's node (`FUN_801D1EC4` from the settle) and the record's context node sits in list `_DAT_8007C34C`, ahead of the placements' `_DAT_8007C354` in the walk `FUN_8002519C`. A slice that raises the system lock or engages the player stands every stream on that frame, so a villager mid-turn stops a step short of where its ramp was headed.
+The port's compare runs behind the world tick, so on a spawning crossing (`World::walk_on_spawn_due`) the streams wait for the scene host's dispatch and run behind it. On the cutscene films (`rayman` `P2[14]`, `town0b` `P2[19]` / `P2[28]`, `town0e` `P2[6]`, `conc2` `P2[9]` / `P2[11..13]` / `P2[19]`) every placement holds retail's heading through the beat. Grade `disassembly` + `capture`.
+
 An actor running both a scripted leg and an ambient stream in one frame faces wherever the **ambient** stream put it. Stage 3's gate word `*(s16 *)(_DAT_801C6EA4 + 8)` is a bracket guard, not a pause: the scene-init bind sweep `FUN_8003AEB0` and the field VM's script-context spawn calls set it around one call and clear it after ([motion-vm.md](../motion-vm.md#the-driver-fun_8003bc08)). Outside this tick, the spawn-prologue pre-run writes the heading once at scene load, and the player's is set by `FUN_801D01B0` straight from the remapped pad, a snap.
 
 ### `+0x16` is the actor's Y, and no consumer reads it as a tilt

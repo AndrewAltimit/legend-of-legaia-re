@@ -507,6 +507,21 @@ impl Side {
         Some(out)
     }
 
+    /// The game clock (`clock`, [`Self::game_clock`]) at the head of the pass
+    /// whose rows hold the row at `t`: the row after the last wait end
+    /// (`wait_ends`, [`Self::wait_end_rows`]) ahead of it. `None` for a row
+    /// not in the recording or ahead of its first wait end.
+    pub(crate) fn pass_head_clock(
+        &self,
+        clock: &[u64],
+        wait_ends: &[usize],
+        t: u64,
+    ) -> Option<u64> {
+        let i = self.rows.binary_search_by_key(&t, |r| r.t).ok()?;
+        let w = *wait_ends.iter().rev().find(|&&w| w < i)?;
+        clock.get(w + 1).copied()
+    }
+
     /// The rows each pass's `VSync` wait ended on, in order
     /// ([`Self::wait_ends`]): the state and the `rand()` word the next pass
     /// opens on. Empty without the `frame` column.
@@ -643,6 +658,32 @@ impl Side {
             .map(|r| r.fade_back)
             .find(|&f| f != Some(FADE_FRAMES_BACK as u8))
             == Some(None)
+    }
+
+    /// Whether the pass whose rows hold row `ix` links its own fade quad on a
+    /// later row: a `fade_back = 1` grab inside it was read before the pass
+    /// reached its fade actor, not off a younger fade.
+    ///
+    /// A pass that runs past its step is grabbed while its work is still
+    /// running. Its first rows read `1` (the table it builds holds no quad
+    /// yet) and its later rows `2`, and the screen shows the scene's own pass,
+    /// fade and all: Seru `0x9B`, `0x9C`, `0x9D`, `0x9F`, `0x9A` and `0xA0`
+    /// each open a 600-to-700-hblank pass on such a grab, which matches the
+    /// scene's pass to `.987..1.0` and the fade's younger row worse, down to `.03`.
+    /// A one-row pass that reads `1` (`0x82`, `0x8E`) has no later row and
+    /// keeps the move.
+    fn fade_links_later_in_pass(&self, ix: usize) -> bool {
+        let Some(ws) = self.wait_ends() else {
+            return false;
+        };
+        let end = ws
+            .iter()
+            .map(|&(w, _)| w)
+            .find(|&w| w >= ix)
+            .unwrap_or(self.rows.len() - 1);
+        self.rows[ix + 1..=end.max(ix)]
+            .iter()
+            .any(|r| r.fade_back == Some(2))
     }
 
     fn row_at(&self, t: u64) -> Option<&Row> {
@@ -1027,6 +1068,22 @@ pub fn compare_with(
             })
             .unwrap_or(t)
     };
+    // Where a retail segment opens on the game clock: the head of the pass
+    // whose rows it opens in. A pass that runs past its step shows the state
+    // it left only on the rows its work had reached by then, while the game
+    // clock spreads the pass's step over all of its rows, so a segment read
+    // off its first row opened a game vsync or more into the pass, and the
+    // engine's segment, opened on the pass's own tick, paired a pass early
+    // from there on (Seru 0x9B's arm 2 opens two rows into the 700-hblank
+    // pass that arms it, and its white fade-out paired off the pass's `rand()`
+    // word on every other grab).
+    let wait_ends = retail.wait_end_rows();
+    let opens = |t: u64| -> u64 {
+        clock
+            .as_ref()
+            .and_then(|c| retail.pass_head_clock(c, &wait_ends, t))
+            .unwrap_or_else(|| game(t))
+    };
     let frames = retail.frames();
     let aligned = align(&rs, &es);
     let to_engine: BTreeMap<usize, usize> = aligned.iter().copied().collect();
@@ -1179,7 +1236,7 @@ pub fn compare_with(
             let to_end = game(rseg.end).saturating_sub(game(shown));
             (live[&eseg.end] - base).saturating_sub(to_end)
         } else {
-            game(shown).saturating_sub(game(rseg.start))
+            game(shown).saturating_sub(opens(rseg.start))
         };
         let want = live
             .range(eseg.start..=eseg.end)
@@ -1252,6 +1309,7 @@ pub fn compare_with(
         let fade_job = (lag == Lag::Auto
             && row.fade_back == Some(FADE_FRAMES_BACK as u8)
             && !retail.fade_spent_at(ix)
+            && !retail.fade_links_later_in_pass(ix)
             && job.cands[0].2.fade.is_some_and(|level| level > 0))
         .then(|| {
             retail
@@ -2054,6 +2112,22 @@ mod tests {
         assert_eq!((c[19], c[25]), (16, 19));
     }
 
+    /// A segment that opens inside a pass opens on the pass's head: a slow
+    /// pass shows the state it left only on its later rows, while the game
+    /// clock spreads its step over all of them.
+    #[test]
+    fn a_segment_opens_on_its_pass_head() {
+        let s = side(&[(1, 4, 4), (2, 4, 7), (3, 4, 7), (4, 4, 7), (5, 4, 7)]);
+        let c = s.game_clock().unwrap();
+        let w = s.wait_end_rows();
+        // Rows 12..=18 are one pass (vsyncs 112..=118); 19..=25 the next.
+        assert_eq!(s.pass_head_clock(&c, &w, 112), Some(12));
+        assert_eq!(s.pass_head_clock(&c, &w, 115), Some(12));
+        assert_eq!(s.pass_head_clock(&c, &w, 118), Some(12));
+        assert_eq!(s.pass_head_clock(&c, &w, 119), Some(16));
+        assert_eq!(s.pass_head_clock(&c, &w, 999), None);
+    }
+
     /// No frame counter, no game clock: the pairing stays on wall vsyncs.
     #[test]
     fn game_clock_needs_the_frame_column() {
@@ -2160,6 +2234,32 @@ mod tests {
         // A recording that ends inside the run says nothing of the fade's end.
         s.rows.truncate(9);
         assert!(!s.fade_spent_at(7));
+    }
+
+    /// A slow pass grabbed before it reached its fade actor reads `1` on its
+    /// first rows and `2` on a later one: no younger fade. A one-row pass
+    /// that reads `1` has no later row to link on.
+    #[test]
+    fn a_slow_pass_links_its_fade_later() {
+        // Seru 0x9B's vsyncs 457..=464: the 700-hblank pass opens on row 2.
+        let mut s = side(&[(1, 1, 1), (2, 2, 4), (3, 4, 1), (4, 3, 3)]);
+        let words = [1, 2, 3, 3, 3, 3, 4, 4, 4];
+        let backs = [2, 1, 1, 1, 2, 2, 2, 2, 2];
+        for ((r, w), b) in s.rows.iter_mut().zip(words).zip(backs) {
+            r.rand = Some(w);
+            r.fade_back = Some(b);
+        }
+        assert_eq!(
+            s.wait_ends()
+                .unwrap()
+                .iter()
+                .map(|w| w.0)
+                .collect::<Vec<_>>()[..3],
+            [0, 1, 5]
+        );
+        assert!(s.fade_links_later_in_pass(2));
+        assert!(s.fade_links_later_in_pass(3));
+        assert!(!s.fade_links_later_in_pass(1));
     }
 
     /// A shot shows the pass two wait ends back, so a slow frame holds the

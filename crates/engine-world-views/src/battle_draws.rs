@@ -415,20 +415,38 @@ pub fn battle_ground_shadows_at(
 /// stream `legaia_tmd::mesh::tmd_to_vram_mesh_posed_rot` built from the
 /// same `tmd` / `raw` (it walks the textured prims in the order
 /// `tmd_to_vram_mesh_with_object_ids` does, which supplies the object of
-/// each vertex). Returns whether anything was dimmed.
+/// each vertex). Returns the dimmed corners
+/// ([`legaia_engine_battle_vm::battle_actor_draw::LimbDimPlan::dimmed_vertices`]),
+/// which draw on the Rot cue baked here in place of the body's whole-draw
+/// cue, or `None` when nothing dims.
 pub fn dim_posed_battle_mesh(
     world: &World,
     actor_idx: usize,
     tmd: &legaia_tmd::Tmd,
     raw: &[u8],
     colors: &mut [[u8; 3]],
-) -> bool {
-    let Some(plan) = world.battle_limb_dim_plan(actor_idx, tmd.objects.len()) else {
-        return false;
-    };
-    let mut ids = legaia_tmd::mesh::tmd_to_vram_mesh_with_object_ids(tmd, raw).1;
+) -> Option<Vec<bool>> {
+    dim_battle_colours(world, actor_idx, tmd.objects.len(), colors, || {
+        legaia_tmd::mesh::tmd_to_vram_mesh_with_object_ids(tmd, raw).1
+    })
+}
+
+/// The Rot limb dimming of one body's colour stream `colors`, index-parallel
+/// with its TMD object ids (`ids`, walked only once a plan exists: the walk
+/// builds a whole mesh, so a body with nothing dimmed must not pay it every
+/// frame): the colours dimmed in place and the dimmed corners returned,
+/// `None` when nothing dims (or the streams disagree).
+fn dim_battle_colours(
+    world: &World,
+    actor_idx: usize,
+    objects: usize,
+    colors: &mut [[u8; 3]],
+    ids: impl FnOnce() -> Vec<u32>,
+) -> Option<Vec<bool>> {
+    let plan = world.battle_limb_dim_plan(actor_idx, objects)?;
+    let mut ids = ids();
     if ids.len() != colors.len() {
-        return false;
+        return None;
     }
     // The rule tests the draw pass's channel counter, so an object
     // drawn in another object's channel (an equipment variant) dims
@@ -439,7 +457,27 @@ pub fn dim_posed_battle_mesh(
         }
     }
     plan.apply_rgb(colors, &ids);
-    true
+    Some(plan.dimmed_vertices(&ids))
+}
+
+/// The dimmed corners of body `actor_idx`'s untextured half (the stream
+/// [`battle_body_color_mesh`] walks), `None` when nothing dims: the corners
+/// [`battle_body_color_mesh_placed`] dims, which draw on the Rot cue in
+/// place of the body's whole-draw cue.
+pub fn battle_body_color_dimmed(
+    world: &World,
+    actor_idx: usize,
+    tmd: &legaia_tmd::Tmd,
+    raw: &[u8],
+) -> Option<Vec<bool>> {
+    let plan = world.battle_limb_dim_plan(actor_idx, tmd.objects.len())?;
+    let mut ids = legaia_tmd::mesh::tmd_to_color_mesh_with_object_ids(tmd, raw).1;
+    if let Some(ch) = battle_live_object_channels(world, actor_idx) {
+        for id in &mut ids {
+            *id = ch.get(*id as usize).copied().unwrap_or(*id);
+        }
+    }
+    Some(plan.dimmed_vertices(&ids))
 }
 
 /// A battle body's **untextured half** at rest: its `F*` / `G*` prims as a
@@ -515,17 +553,13 @@ pub fn battle_body_color_mesh_placed(
         &mut mesh.blend,
         legaia_tmd::mesh::textured_abr(tmd, raw),
     );
-    if let Some(plan) = world.battle_limb_dim_plan(actor_idx, tmd.objects.len()) {
-        let mut ids = legaia_tmd::mesh::tmd_to_color_mesh_with_object_ids(tmd, raw).1;
-        if ids.len() == mesh.colors.len() {
-            if let Some(ch) = battle_live_object_channels(world, actor_idx) {
-                for id in &mut ids {
-                    *id = ch.get(*id as usize).copied().unwrap_or(*id);
-                }
-            }
-            plan.apply_rgb(&mut mesh.colors, &ids);
-        }
-    }
+    dim_battle_colours(
+        world,
+        actor_idx,
+        tmd.objects.len(),
+        &mut mesh.colors,
+        || legaia_tmd::mesh::tmd_to_color_mesh_with_object_ids(tmd, raw).1,
+    );
     Some(mesh)
 }
 

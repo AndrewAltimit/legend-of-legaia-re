@@ -442,9 +442,20 @@ impl World {
             // A module's bump the skip held (`CastFxState::module_bump_deferred`)
             // commits on the first tick that runs.
             // PORT: FUN_80047430 (`0x800478EC..0x800478F8`, the bit-0 commit once the tick runs)
+            // The commit sits behind the tick's advance (`0x800478EC`, past
+            // the walks at `0x800478A8..0x800478E8`) and zeroes the cursor, so
+            // the clip draws its first keyframe on this pass and advances on
+            // the next, like any commit staged ahead of the slice: Evil Seru
+            // Magic's arm 21 shows Cort and stages idle with the bump, and the
+            // recording holds clip `0` at cursor `0` on the pass the hide lets
+            // the tick run, `8` the pass after. Advanced here, Cort's idle
+            // stood `8` ahead through the rest of the cast.
             if i < 8 && self.casting.module_bump_deferred & (1 << i) != 0 {
                 self.casting.module_bump_deferred &= !(1 << i);
                 self.commit_staged_battle_anim_at_boundary(i);
+                if let Some(f) = fresh.get_mut(i) {
+                    *f = true;
+                }
             }
             self.stamp_rage_delegation(i);
             // The decoder's last-frame tween reads the clip queued behind

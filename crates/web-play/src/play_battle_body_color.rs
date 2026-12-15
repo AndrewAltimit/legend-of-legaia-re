@@ -30,9 +30,16 @@ impl LegaiaRuntime {
     /// colour word's blend onto the words, bank 2's flat colours, and the Rot
     /// limb dimming.
     fn body_color_drawn(&self, i: u32) -> Option<legaia_tmd::mesh::ColorMesh> {
+        self.body_color_drawn_skips(i).map(|(m, _)| m)
+    }
+
+    /// [`Self::body_color_drawn`] with its Rot-dimmed corners
+    /// (`LimbDimPlan::dimmed_vertices`; empty when nothing dims).
+    fn body_color_drawn_skips(&self, i: u32) -> Option<(legaia_tmd::mesh::ColorMesh, Vec<bool>)> {
         let (actor_idx, mut mesh, ids) = self.body_color_rest(i)?;
         let host = self.scene_host.host()?;
         let objects = ids.iter().copied().max().map_or(0, |m| m as usize + 1);
+        let mut skip = Vec::new();
         if let Some(plan) = host.world.battle_limb_dim_plan(actor_idx, objects) {
             let ch = legaia_engine_world_views::battle_draws::battle_live_object_channels(
                 &host.world,
@@ -46,6 +53,7 @@ impl LegaiaRuntime {
                 None => ids,
             };
             plan.apply_rgb(&mut mesh.colors, &ids);
+            skip = plan.dimmed_vertices(&ids);
         }
         if let Some(plan) = self.battle_draw_plan(actor_idx) {
             // A raised `+0x42` draws through the table renderer, which sets
@@ -57,7 +65,7 @@ impl LegaiaRuntime {
             );
             plan.apply_body_blend_color_on(&mut mesh, table);
         }
-        Some(mesh)
+        Some((mesh, skip))
     }
 }
 
@@ -95,13 +103,18 @@ impl LegaiaRuntime {
 
     /// The untextured half's `[r, g, b, 0]` fill stream (alpha `0`: every
     /// vertex is an untextured prim's), dimmed and flattened as the body's.
+    /// A Rot-dimmed corner carries the cue-skip alpha
+    /// (`play_battle_limb_dim::mark_cue_skip`).
     pub fn play_battle_actor_color_rgba(&self, i: u32) -> Vec<u8> {
-        self.body_color_drawn(i)
-            .map(|m| {
-                m.colors
+        self.body_color_drawn_skips(i)
+            .map(|(m, skip)| {
+                let mut out: Vec<u8> = m
+                    .colors
                     .iter()
                     .flat_map(|c| [c[0], c[1], c[2], 0])
-                    .collect()
+                    .collect();
+                crate::play_battle_limb_dim::mark_cue_skip(&mut out, &skip);
+                out
             })
             .unwrap_or_default()
     }

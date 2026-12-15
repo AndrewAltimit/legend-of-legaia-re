@@ -38,6 +38,16 @@ impl FieldHostImpl<'_> {
         if matches!(sub_op, 2 | 4 | 0xA) {
             self.world.disarm_sound_release();
         }
+        // Sub-op 4 replays the slot's score from its top (`FUN_80026478` at
+        // `0x801E0180` resets the read cursor and sets the play flag), and
+        // the call runs inside the op, on the frame whose tick runs the
+        // record: `bubu2` `P2[2]`'s replay at vsync `5109` restarts a score
+        // its fade had stopped at `4554`.
+        // REF: FUN_80026478
+        if sub_op == 4 {
+            self.world.audio.bgm_replays = self.world.audio.bgm_replays.wrapping_add(1);
+            self.world.note_field_bgm_replayed();
+        }
         // Sound-flag bit 2 up - raised by sub-op 6 and not yet cleared by the
         // field init (`0x801D7348`), or the init's install slice still open
         // over it: the poller copies the requested index onto the loaded one
