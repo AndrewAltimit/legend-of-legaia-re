@@ -1827,6 +1827,7 @@ dependencies = [
  "legaia-ui-formats",
  "libc",
  "log",
+ "png",
  "psx-seq",
  "psx-tim",
  "psx-vab",

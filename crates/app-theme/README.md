@@ -25,7 +25,7 @@ from a short list of flat shapes and writes the SVG, the 256 px PNG, the
 
 | Module | What it carries |
 |---|---|
-| `icons` | The PNGs as bytes (`GAME_PNG`, `EXPLORER_PNG`) for the window icons, and the `.ico` paths for build scripts. |
+| `icons` | The PNGs as bytes (`GAME_PNG`, `EXPLORER_PNG`) for the window icons (the asset viewer's windows take Explorer's), and the `.ico` paths for build scripts. |
 | `win_icon` | `embed_in_bins`, for a build script: compiles a one-icon resource with the toolchain's resource compiler (`<arch>-w64-mingw32-windres`, `windres`, `llvm-windres`, `rc.exe`, or `$LEGAIA_WINDRES`) and links it into the package's binaries, on a Windows target only. |
 | `drop_backend` | `prefer_x11_for_drop_from_env`: on a Wayland session with XWayland on offer, the launcher and Explorer open as X11 clients, because winit 0.30 has no Wayland drag-and-drop; each has its own opt-out (`LEGAIA_LAUNCHER_WAYLAND`, `LEGAIA_EXPLORER_WAYLAND`). |
 | `settings_file` | `set_aside` / `set_aside_notice` / `write_atomic`: a settings file that exists but does not parse is renamed to `<name>.broken` (never overwritten by the defaults) and the program says where it went; every settings write lands whole (temp file, then rename). Explorer's `settings.json` and the launcher's `launcher.toml` both go through it. |

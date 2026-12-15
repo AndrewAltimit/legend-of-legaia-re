@@ -450,12 +450,37 @@ fn reset_sigpipe() {
     }
 }
 
+/// The viewer's window icon, straight RGBA with its width and height:
+/// Legaia Explorer's (`legaia_app_theme::icons::EXPLORER_PNG`, a disc under
+/// a magnifying glass), the other program that browses the disc's assets.
+pub(crate) fn window_icon_rgba() -> Option<(Vec<u8>, u32, u32)> {
+    let decoded = (|| -> anyhow::Result<(Vec<u8>, u32, u32)> {
+        let mut reader =
+            png::Decoder::new(std::io::Cursor::new(legaia_app_theme::icons::EXPLORER_PNG))
+                .read_info()?;
+        let mut buf = vec![0; reader.output_buffer_size().unwrap_or(0)];
+        let info = reader.next_frame(&mut buf)?;
+        anyhow::ensure!(
+            info.color_type == png::ColorType::Rgba && info.bit_depth == png::BitDepth::Eight,
+            "not 8-bit RGBA"
+        );
+        buf.truncate(info.buffer_size());
+        Ok((buf, info.width, info.height))
+    })();
+    decoded.map_err(|e| log::warn!("window icon: {e:#}")).ok()
+}
+
 fn main() -> std::process::ExitCode {
     reset_sigpipe();
     // First, so `--help`, the logger and every error reach the terminal.
     let at_terminal = first_run::attach_terminal();
     env_logger::Builder::from_env(env_logger::Env::default().default_filter_or("info")).init();
     let args = Args::parse();
+    // Every window the viewer opens through `EngineWindow` takes the icon;
+    // the PROT browser builds its own window and asks for it there.
+    if let Some((rgba, w, h)) = window_icon_rgba() {
+        legaia_engine_render::window::set_app_icon(rgba, w, h);
+    }
     // Whether the view came from the desktop dialog: then a failure is said
     // in a dialog too, there being no terminal to print it in.
     let mut from_dialog = false;

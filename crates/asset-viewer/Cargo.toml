@@ -36,6 +36,8 @@ legaia-engine-ui.workspace = true
 legaia-scene-formats.workspace = true
 legaia-ui-formats.workspace = true
 log.workspace = true
+# The window icon (`window_icon_rgba`): Legaia Explorer's PNG, decoded.
+png.workspace = true
 winit.workspace = true
 # The double-click first-run dialog (`first_run`): a desktop message box
 # and folder picker (xdg-desktop-portal / zenity on Linux, no GTK link),
@@ -48,3 +50,8 @@ legaia-release-version.workspace = true
 # quietly instead of panicking on a broken pipe.
 [target.'cfg(unix)'.dependencies]
 libc.workspace = true
+
+# build.rs embeds the icon into its Windows executable
+# (`legaia_app_theme::win_icon`; a no-op for every other target).
+[build-dependencies]
+legaia-app-theme.workspace = true
