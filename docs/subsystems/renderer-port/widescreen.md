@@ -25,10 +25,15 @@ place (NDC `x` divided by the widening) except where an untextured primitive
 is drawn to the display's edge (`screen_prim::reaches_display_edge`), which
 reaches the widened frame's edge instead - a quad spanning the display
 (`0..=319` or `0..=320`: a fade, a wash, a flash, a tint, the cast wash's
-gradient bands) and a fill that runs out to column `0` or `320` (the lantern
-darkness mask's side fills, `FUN_801E3894`, in `jiji` and `cave01`). A
-projected shape's corner lands on those columns only by chance, so moving
-geometry keeps its place. A textured quad stays in the column, except the
+gradient bands) and a fill in one flat colour that runs out to column `0` or
+`320` (the lantern darkness mask's side fills, `FUN_801E3894`, in `jiji` and
+`cave01`). A projected shape's corner lands on those columns only by chance,
+so moving geometry keeps its place, and a shaded quad short of the full width
+is a shape: an attached light's gouraud fan (`FUN_801E3658`) has its apex on
+the light's centre, which stands on column `0` whenever the light does, and
+carried to the widened edge it drew long wedges out of Rim Elm's Genesis tree
+glow in `town0b` (`widened_geometry_keeps_a_light_pool_on_column_zero_in_place`).
+A textured quad stays in the column, except the
 cast wash's scanline backdrop, a 256-texel row repeated across each line,
 which continues its pattern into the margins
 (`cast_colour_wash::scanline_margin_strips`). The scene viewport's
