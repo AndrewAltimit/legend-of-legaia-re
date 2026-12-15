@@ -121,7 +121,10 @@ fn main() -> eframe::Result {
         log::info!("Wayland session - opening through XWayland so dropped files arrive");
         builder.with_x11();
     }
-    let event_loop = builder.build().map_err(eframe::Error::WinitEventLoop)?;
+    // Under the X11 start-up crash guard: a fault inside libXi's first use
+    // starts the program over (`legaia_app_theme::startup_guard`).
+    let event_loop = legaia_app_theme::startup_guard::guarded(|| builder.build())
+        .map_err(eframe::Error::WinitEventLoop)?;
     let app = eframe::create_native(
         "Legaia Explorer",
         options,

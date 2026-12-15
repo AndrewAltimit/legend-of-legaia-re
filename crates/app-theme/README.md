@@ -4,7 +4,8 @@ The look the desktop programs share: one palette, in a dark and a light
 variant, and the spacing values; and the words both programs that start the
 game use when it fails (`game_exit`); the two programs' icons and where the
 release archive puts them ([below](#icons-and-where-the-release-puts-the-programs)).
-No dependencies and no toolkit types, so every consumer converts a token into
+No toolkit types and no dependency but `libc` (the start-up guard, on X11
+desktops), so every consumer converts a token into
 its own colour type.
 
 | Consumer | What it takes |
@@ -31,11 +32,12 @@ from a short list of flat shapes and writes the SVG, the 256 px PNG, the
 | `placement` | `restore` / `restore_physical`: where a window reopens. The outer position a program saved when it last closed (physical pixels) is put back only when enough of the title bar to grab lands on a monitor that is still connected; otherwise the desktop places the window. Explorer, the launcher and the play window all use it. |
 | `folder_list` | `list`, `drive_places`, `find_dumps`: the folder listing behind the in-app file finders a controller can work (the launcher's disc / card / pack finder, Explorer's file browser), and the first-run search both make for a file named like a Legend of Legaia dump. |
 | `release_layout` | `find_engine`: the release archive keeps every command-line program in `command-line-tools/` below the two double-click programs, and this finds `legaia-engine` there, beside the program (a `cargo build`), or inside `Legend of Legaia.app`. The `legaia-launch` stub and Explorer's Play button both use it. |
+| `startup_guard` | `guarded`: runs a program's event-loop creation with a restart armed. On an X11 display winit's `EventLoop::new` can die of `SIGSEGV` in libXi's first use; inside the guard the fault re-executes the program (same pid, arguments and streams), at most five times. The launcher, the play window, Explorer and every asset-viewer window create their event loops under it. |
 | `disc_text` | `incomplete_image` / `is_short_read`: the wording for a disc image cut short (an interrupted copy or download), which opens fine and fails only on a read past its end; the launcher and Explorer both report it through this. |
 
-`win_icon`, `release_layout`, `drop_backend`, `settings_file` and `folder_list` need `std`
-(processes, paths, files, the environment); the palette does not. None of them adds a
-dependency.
+`win_icon`, `release_layout`, `drop_backend`, `settings_file`, `folder_list` and
+`startup_guard` need `std` (processes, paths, files, the environment); the palette does
+not. Only `startup_guard` adds a dependency: `libc`, for `sigaction` and `execve`.
 
 ## The palette
 

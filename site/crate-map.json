@@ -399,13 +399,14 @@
     "placement",
     "release_layout",
     "settings_file",
+    "startup_guard",
     "win_icon",
     "spacing",
     "chrome"
    ],
    "band": "leaves",
    "track": "tooling",
-   "scope": "The desktop programs' one palette (dark and light) and spacing values: Explorer's egui theme, the game launcher, the play window's own chrome; plus the failed-game wording (<code>game_exit</code>) the launcher and Explorer share. No dependencies.",
+   "scope": "The desktop programs' one palette (dark and light) and spacing values: Explorer's egui theme, the game launcher, the play window's own chrome; plus the failed-game wording (<code>game_exit</code>) the launcher and Explorer share, and the X11 start-up crash guard (<code>startup_guard</code>) every desktop program opens its event loop under. Only <code>libc</code>.",
    "dependents": [
     "asset-viewer",
     "engine-render",
@@ -2880,7 +2881,6 @@
     "platform",
     "replay",
     "scenarios",
-    "startup_guard",
     "touch_host",
     "window",
     "window_placement",

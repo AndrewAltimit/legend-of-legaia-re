@@ -1739,6 +1739,9 @@ dependencies = [
 [[package]]
 name = "legaia-app-theme"
 version = "0.1.0"
+dependencies = [
+ "libc",
+]
 
 [[package]]
 name = "legaia-art"

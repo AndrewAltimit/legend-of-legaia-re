@@ -90,9 +90,9 @@ over its XCB connection (`xinput_xi_query_device`) instead of Xlib's
 `XIQueryDevice`, which takes libXi's lazy setup off the path. On the libXi
 side, `_XiCheckExtInit` would need to clear `vers` before its round trip.
 
-Until then the engine starts over by itself. `legaia-engine` creates its event
-loops (the play window's and the launcher's) under
-`legaia_engine_shell::startup_guard`: while `EventLoop::new` runs, `SIGSEGV`
+Until then the programs start over by themselves. `legaia-engine` (the play
+window and the launcher), Legaia Explorer and the asset viewer create their
+event loops under `legaia_app_theme::startup_guard`: while `EventLoop::new` runs, `SIGSEGV`
 replaces the process image with a fresh copy of itself (`execve` of
 `/proc/self/exe`, same arguments). The pid and the standard streams carry
 over, so a launcher, a capture driver or a film run sees one child that wrote

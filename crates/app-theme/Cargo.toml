@@ -8,3 +8,8 @@ description = "The palette, spacing and failed-game wording the desktop apps sha
 [lib]
 name = "legaia_app_theme"
 path = "src/lib.rs"
+
+# `startup_guard`: the SIGSEGV handler that starts the program over
+# (`sigaction`, `execve`), on the X11 desktops only.
+[target.'cfg(all(unix, not(any(target_os = "macos", target_os = "android"))))'.dependencies]
+libc.workspace = true

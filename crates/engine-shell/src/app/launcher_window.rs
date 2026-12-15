@@ -445,7 +445,7 @@ fn picker_event_loop() -> Result<EventLoop<()>> {
         );
         builder.with_x11();
     }
-    crate::startup_guard::guarded(|| builder.build()).context("create event loop")
+    legaia_app_theme::startup_guard::guarded(|| builder.build()).context("create event loop")
 }
 
 // --- Palette -----------------------------------------------------------

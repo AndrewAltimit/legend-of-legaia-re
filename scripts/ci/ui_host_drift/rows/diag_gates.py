@@ -316,7 +316,7 @@ DIAG_GATES: list[dict[str, object]] = [
     {
         "env": "LEGAIA_DIAG_X11_STARTUP_RETRY",
         "additive": False,
-        "note": "set by the engine itself across its restart when the event loop's creation dies in libXi (startup_guard): the fresh starts spent; draws nothing",
+        "note": "set by each desktop program (engine, Explorer, asset viewer) across its restart when the event loop's creation dies in libXi (legaia_app_theme::startup_guard): the fresh starts spent; draws nothing",
     },
     {
         "env": "LEGAIA_DIAG_X11_STARTUP_GUARD_TEST",

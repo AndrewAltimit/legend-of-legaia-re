@@ -905,7 +905,8 @@ fn run(cmd: Cmd) -> Result<()> {
         }
     };
 
-    let event_loop = EventLoop::new().context("create event loop")?;
+    let event_loop =
+        legaia_app_theme::startup_guard::guarded(EventLoop::new).context("create event loop")?;
     // The TMD viewer needs continuous redraws to animate; everything else
     // can wait on input/redraw events.
     let needs_animation = pending

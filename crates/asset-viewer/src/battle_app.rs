@@ -93,7 +93,8 @@ pub(crate) fn run_battle_scene(extracted_root: &Path, queued_action: u8) -> Resu
     // Queue the requested action - enter_battle seeded action_state at Begin.
     world.battle_ctx.queued_action = queued_action;
 
-    let event_loop = EventLoop::new().context("create event loop")?;
+    let event_loop =
+        legaia_app_theme::startup_guard::guarded(EventLoop::new).context("create event loop")?;
     event_loop.set_control_flow(ControlFlow::Poll);
     let mut app = BattleSceneApp {
         title: format!("Battle scene - {actor_count} actors, queued_action={queued_action}"),
