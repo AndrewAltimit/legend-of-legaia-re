@@ -3235,3 +3235,12 @@ reason = "BGM sub-op 4 replays the score from its top, paused or stopped (5d6fab
 changes = [
   ["films/bubu2_p2_2/last", 0, 1],
 ]
+
+[[loosening]]
+file = "scripts/replays/full_game_baseline.toml"
+reason = "The wave's rand-shifting picks re-deal the seeds. On the new deal seed 13 loses its first attempt at a boss door early in the run and reloads its own save there, so the tetsu_spar -> mist_rim_elm stretch is walked twice and its shortcut set (examine_face, examine_seat and restore_xz, one each) fires twice: 13/12/4/13 against the 12/12/3/12 the other seeds and the default stream fire. The seed still reaches 35/35 with that one reload; every other seed reaches 35/35 on its committed counts. This is the hand's fight luck on a re-dealt run, as the seed-16 entry above."
+changes = [
+  ["shortcuts/walked/seed_13/examine_face", 12, 13],
+  ["shortcuts/walked/seed_13/examine_seat", 3, 4],
+  ["shortcuts/walked/seed_13/restore_xz", 12, 13],
+]
