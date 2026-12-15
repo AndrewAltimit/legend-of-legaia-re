@@ -43,28 +43,28 @@ The level-up jingle `0x50` and the pose's voice cue `573` follow, `38` vsyncs ap
 
 | State | `cast` | `cast_core` | `cast_core` p10 |
 |---|---|---|---|
-| `zeto_call_wave_mid_cast` | `0.999` | `0.9997` | `1.00` |
-| `zeto_big_wave_mid_cast` | `0.986` | `0.998` | `0.45` |
-| `cort_guilty_cross_mid_cast` | `0.981` | `0.990` | `0.22` |
-| `cort_mystic_shield_mid_cast` | `0.995` | `0.998` | `0.98` |
-| `theeder_summon_mid_cast` | `0.964` | `0.993` | `0.20` |
-| `zenoir_summon_mid_cast` | `0.998` | `0.998` | `-0.05` |
-| `nighto_summon_mid_cast` | `0.983` | `0.998` | `0.98` |
-| `orb_summon_mid_cast` | `0.995` | `0.999` | `0.99` |
-| `swordie_summon_mid_cast` | `0.990` | `0.995` | `0.28` |
-| `gilium_summon_mid_cast` | `0.991` | `0.996` | `0.92` |
-| `zora_glare_petrify_pre` | `0.948` | `0.996` | `0.79` |
-| `cort_evil_seru_magic_mid_cast` | `0.996` | `0.999` | `0.60` |
-| `cort_mystic_circle_mid_cast` | `0.962` | `0.967` | `0.25` |
-| `gi_delilas_blazing_slash_mid_cast` | `0.995` | `0.9985` | `0.61` |
-| `che_delilas_megaton_press_mid_cast` | `0.999` | `0.9995` | `0.97` |
-| `lu_delilas_plasma_strike_mid_cast` | `0.996` | `0.995` | `0.59` |
-| `cort_evolved_final_crisis_mid_cast` | `0.997` | `0.999` | `0.40` |
+| `zeto_call_wave_mid_cast` | `0.9994` | `1.000` | `1.00` |
+| `zeto_big_wave_mid_cast` | `0.987` | `0.9993` | `0.44` |
+| `cort_guilty_cross_mid_cast` | `0.982` | `0.9999` | `0.22` |
+| `cort_mystic_shield_mid_cast` | `0.998` | `1.000` | `1.00` |
+| `theeder_summon_mid_cast` | `0.968` | `0.996` | `0.79` |
+| `zenoir_summon_mid_cast` | `0.999` | `0.9998` | `0.72` |
+| `nighto_summon_mid_cast` | `0.988` | `1.000` | `0.98` |
+| `orb_summon_mid_cast` | `0.995` | `1.000` | `0.99` |
+| `swordie_summon_mid_cast` | `0.997` | `1.000` | `0.82` |
+| `gilium_summon_mid_cast` | `0.997` | `1.000` | `1.00` |
+| `zora_glare_petrify_pre` | `0.948` | `0.9998` | `0.69` |
+| `cort_evil_seru_magic_mid_cast` | `0.997` | `0.9999` | `0.62` |
+| `cort_mystic_circle_mid_cast` | `0.991` | `0.999` | `0.23` |
+| `gi_delilas_blazing_slash_mid_cast` | `0.996` | `1.000` | `0.71` |
+| `che_delilas_megaton_press_mid_cast` | `0.9997` | `1.000` | `0.97` |
+| `lu_delilas_plasma_strike_mid_cast` | `0.999` | `1.000` | `0.59` |
+| `cort_evolved_final_crisis_mid_cast` | `0.997` | `1.000` | `0.75` |
 | `battle_gimard_tail_fire_a`, `_b` | `0.992`, `0.999` | `0.984`, `0.985` | two windows each |
 
-Taken out of the score, every summon and boss cast reads `0.99` or better but Mystic Circle and the Tail Fire states, which hold two scored windows each. Where the two halves stand alone, quarter-second by quarter-second, the level and pan of each window agree to `0.1` dB, and an XA voice's or a cue's octave bands to `0.02` dB, so the voices are retail's: pitch, volume, pan and send.
-What the tenth percentile keeps is time, in two kinds. The hit and reaction cues of Big Wave (`5.75` to `7` s) and Mystic Circle (`4.5` to `6.75` s) fit early against retail's drain at the frame's end ([settled](../../reference/re-settled-threads/audio.md#when-does-a-ring-cue-sound-against-the-frame-that-pushed-it); the current lags are in [the engine's own drain](pcm-drive.md#what-the-drain-does-to-the-cast-rows)).
-And the voices that fit at their best lag still read `0.8` to `0.9` with the band levels equal, which is phase: the clip's start or the converter's phase a fraction of a sample apart.
+Taken out of the score, every summon and boss cast reads `0.996` or better but the Tail Fire states, which hold two scored windows each. Their two windows read `1.000` a sample apart: the second cue of each keys two samples off the first against retail's, under a hblank of the frame's work.
+Most rows read `1.000` because their median window is the CD-XA voice alone, which matches retail's sample for sample on [the converter's phase](voice-shouts.md#the-converters-phase); on the phase that bursts a sample later the same windows read `0.8` to `0.9`. Where the cast's halves stand alone, quarter-second by quarter-second, the level and pan of each window agree to `0.1` dB, and an XA voice's or a cue's octave bands to `0.02` dB, so the voices are retail's: pitch, volume, pan and send.
+What the tenth percentile keeps is time. The hit and reaction cues of Big Wave (`5.75` to `7` s) and Mystic Circle (`4.5` to `6.75` s) fit early against retail's drain at the frame's end ([settled](../../reference/re-settled-threads/audio.md#when-does-a-ring-cue-sound-against-the-frame-that-pushed-it); the current lags are in [the engine's own drain](pcm-drive.md#what-the-drain-does-to-the-cast-rows)), and Guilty Cross's last three cues a vsync early against its first two ([measured against the voice](pcm-cast.md#guilty-cross-runs-its-capture-arms-at-mednafens-cost)).
 
 Glare's `cast` row is the score, not the cast: the cast alone reads `0.996`. Fitted note by note against the recording (`scripts/ci/audio-note-fit.py`), its `537` notes key on the render's sample: the per-flush offset reads `-0.04 + 0.063` a staged voice with a scatter of `0.62` samples, and `0.156 / ratio` against pitch.
 What the render loses (`0.975` as rendered, `0.996` with every note at its own offset) is not a vsync: the whole-window lag holds at `0` across every quarter-second, and the fit's few whole-vsync moves are long looped tones and notes under the cast, where the fit locks on a period.
