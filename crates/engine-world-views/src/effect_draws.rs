@@ -312,7 +312,11 @@ fn sprite_quad_on_pixels(rb: &legaia_engine_effects::effect_ribbon::RibbonDraw) 
 }
 
 /// `LEGAIA_DIAG_FX_PIXELS`: a comma list of further draw kinds whose corners
-/// go on retail's pixels ([`FxPlacement::on_pixels`]), a probe - `ring`,
+/// go on retail's pixels ([`FxPlacement::on_pixels`]) where they draw on the
+/// float read ([`FxPlacement::apply`]): a battle kind [`eye_placed`] takes
+/// off the eye points, or the field's parts. A PSX-mode battle on the native
+/// window eye-places every kind by default, so there the probe moves nothing
+/// unless `LEGAIA_DIAG_FX_EYE` narrows that. A probe - `ring`,
 /// `ribbon` (unsplit, unshattered), `ringrel` (a camera-relative ring),
 /// `ringother`, `ribbonother`, `spriteother`, `parts`, `partssplit`,
 /// `partsrel`, `shadows`, `fieldparts`; `all` every one. Every kind falls
@@ -384,10 +388,11 @@ impl EyeKind {
 /// stage's read of the camera's `f32` rows, which lands some corners a
 /// pixel off.
 ///
-/// Every kind does, on both hosts. `LEGAIA_DIAG_FX_EYE` narrows it for a
-/// measurement: `0` none (every kind back on the float read), a comma list
-/// only the kinds it names ([`EyeKind::token`], `kind4` for the three
-/// draw-kind-4 emitters), `1` all.
+/// Every kind does on the native window. The browser has no eye path: the
+/// page places every kind through [`FxPlacement::apply`], the float read.
+/// `LEGAIA_DIAG_FX_EYE` narrows it for a measurement: `0` none (every kind
+/// back on the float read), a comma list only the kinds it names
+/// ([`EyeKind::token`], `kind4` for the three draw-kind-4 emitters), `1` all.
 pub fn eye_placed(kind: EyeKind) -> bool {
     static KINDS: std::sync::OnceLock<Option<Vec<String>>> = std::sync::OnceLock::new();
     let Some(list) = KINDS.get_or_init(|| {

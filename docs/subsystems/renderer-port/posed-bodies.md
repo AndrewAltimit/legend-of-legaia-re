@@ -105,73 +105,72 @@ those of a camera times a turn. Grade `disassembly` + `capture` (the packets).
 
 The battle has no whole-register camera (`frame_gte_camera` is the field's), so a
 placed corner handed back in world space reaches the divide through the vertex
-stage's float read (`gte_eye_point`): the camera's `f32` rows floored to q3.12,
-which read the placement's eye point one to three units off it (mostly low in `Y`
-and `Z` under a cast camera). The probe `LEGAIA_DIAG_FX_EYE=1` (native window)
-hands the stage the eye points themselves: each corner the whole `MAC1..3`
-`ActorGtePlace::place_node_eye` / `billboard_eye` computes, drawn under the
-camera's projection alone (`ActorGtePlace::eye_projection`,
-`FxPlacement::apply_eye`), whose rows the stage reads back as the identity. The
-placement's camera words are retail's (the matrix and translation the scratchpad
-saves at `0x1F8003C8` in `battle_retona_viguro_lv2_thunder_break_mid_cast`), and
-the projector law reproduces every corner of a recorded ribbon run
-(`FUN_801E1D98`'s `FUN_800195A8` calls). Even so the probe is off by default:
+stage's float read (`gte_eye_point`): the camera's `f32` rows floored to q3.12.
+The native window does not hand them back so. In a PSX-mode battle it draws every
+GTE-placed kind (parts, draw-kind-4 nodes, ground shadows, pool billboards) as
+the eye points themselves: each corner the whole `MAC1..3`
+`ActorGtePlace::place_node_eye` / `billboard_eye` computes, under the camera's
+projection alone (`effect_draws::eye_placed`, `FxPlacement::apply_eye`,
+`ActorGtePlace::eye_projection`), whose rows the stage reads back as the
+identity, so the stage only divides. The projection is read through the
+placement's own view inverse, not off the q3.12 rows' lengths. A camera turned off
+the placement's view (the debug orbit) has no such projection and keeps the float
+read. `LEGAIA_DIAG_FX_EYE` narrows the eye path for a measurement: `0` puts every
+kind back on the float read, a list (`parts`, `partsrel`, `kind4`, `k4sprite`,
+`k4spritesplit`, `k4ribbon`, `k4ring`, `shadows`, `billboard`) keeps only the
+kinds it names. The browser has no eye path: the page places every kind through
+`FxPlacement::apply`, the float read.
 
-- Death Game's face cards (PROT 0957's stager parts) take it: their outer edges
-  stand on retail's columns and their texel rows on retail's lines
-  (`taiku_puera_death_game` strict `.9643` to `.9943`, its card frames `.84` to
-  `.999`).
-- Nearly everything else loses: every Seru film (29 of 29, net `-.29`), 190 of
-  581 battle stills (net `-.76`; the camera-relative nodes of
-  `battle_kor_shade_fatal_decision_mid_cast` `.984` to `.734`, the summon rays of
-  `freed_summon_mid_cast` `.9999` to `.989`). Parts alone still lose the summon
-  rays.
+The placement's camera words are retail's (the matrix and translation the
+scratchpad saves at `0x1F8003C8` in
+`battle_retona_viguro_lv2_thunder_break_mid_cast`), and the projector law
+reproduces every corner of a recorded ribbon run (`FUN_801E1D98`'s
+`FUN_800195A8` calls). The chain is the one a plain ring takes too: a RAM image
+inside Theeder's arm 9 (`captures/film-retail/_w81-s5d/s82_arm9_ram`) holds `443`
+of `448` corners of its `112` ray packets on the pixel `ActorGtePlace::node`'s
+chain divides to. Grade `disassembly` + `capture`.
 
-So for most battle effects the float read scores nearer retail's frames than
-that probe does. The chain is not what loses: read against retail's packets it
-is the one a plain ring takes too. A RAM image inside Theeder's arm 9
-(`captures/film-retail/_w81-s5d/s82_arm9_ram`) holds `443` of `448` corners of
-its `112` ray packets on the pixel `ActorGtePlace::node`'s chain divides to.
-What loses is the read-back: the vertex stage floors the eye point it reads
-through the camera's float rows, and the probe's projection parts on near, wide
-pieces. Grade `capture` (the films, stills and packets above).
+The two reads now agree. With the view translation folded as `MVMVA` folds it
+(`psx_camera::gte_view_translation`), the float read lands where the eye points
+do: filmed strict on retail's steps and words, `s82`, `s87`, `s8F` and `s91` read
+the same under `LEGAIA_DIAG_FX_EYE=0` as by default (`.99709`, `.99858`,
+`.99627`, `.99662`; `s87` moves in the sixth place), identical frames and all.
+Grade `capture`.
 
-The probe splits by kind (`LEGAIA_DIAG_FX_EYE=parts,partsrel,kind4,k4sprite,k4spritesplit,k4ribbon,k4ring,shadows,billboard`),
-and Death Game's whole gain is in one: its cards are the sprite arm's unsplit
-quads. `FUN_8002A5A4` writes the quad's corners as whole halfwords, each
+The sprite arm's unsplit quads (Death Game's face cards) are where the float read
+parted most. `FUN_8002A5A4` writes the quad's corners as whole halfwords, each
 half-extent halved toward zero (`0x8002A674..0x8002A6C8`), and case 4 falls into
 the model draw, which loads the camera times the node's scaled rotation with the
 translation the dispatcher's `MVMVA` stored (`0x8001B240..0x8001B408`) before the
 quad leaf's `RTPT`: exactly the chain `ActorGtePlace::node` and
-`place_node_eye` compute. Such a quad is placed on retail's pixels by default
-(`FxPlacement`'s `on_pixels`, `ActorGtePlace::place_node_on_pixels`, both hosts):
-each corner is divided as the GTE divides (`H / SZ` through `gte_divide`) and
-handed back at the middle of that pixel on its own depth, so a float camera floors
-onto retail's `SX` / `SY` whichever way its rows round
-(`taiku_puera_death_game` strict `.9942`). A quad the colour word sends to bank
-3's split leaf (`FUN_80045BB4`, sixteen `GT3`s) keeps the float read. The leaf
-splits in model space, each midpoint and the centre floored (`sra` at
-`0x80045D3C..0x80045D44` and `0x80045F24..0x80045F2C`, as `subdivide_quad`
-does), and runs `RTPT` on them under the same matrix. Placed on their pixels,
-Bubble Crush's split bubbles read as they do on the float read (`s84` `.9847`
-either way), while the eye-space probe drops them to `.9763`: that fall is the
-probe's projection of those near, wide pieces, not their corners' law. Grade
-`disassembly` + `capture`.
+`place_node_eye` compute. On the float read (the page, or the window under
+`LEGAIA_DIAG_FX_EYE`) such a quad is placed on retail's pixels
+(`FxPlacement`'s `on_pixels`, `ActorGtePlace::place_node_on_pixels`): each corner
+is divided as the GTE divides (`H / SZ` through `gte_divide`) and handed back at
+the middle of that pixel on its own depth, so a float camera floors onto retail's
+`SX` / `SY` whichever way its rows round (`taiku_puera_death_game` strict
+`.9942`). A quad the colour word sends to bank 3's split leaf (`FUN_80045BB4`,
+sixteen `GT3`s) keeps the float read. The leaf splits in model space, each
+midpoint and the centre floored (`sra` at `0x80045D3C..0x80045D44` and
+`0x80045F24..0x80045F2C`, as `subdivide_quad` does), and runs `RTPT` on them under
+the same matrix: placed on their pixels, Bubble Crush's split bubbles read as they
+do on the float read (`s84` `.9847` either way). Grade `disassembly` + `capture`.
 
-A pixel's middle is the wrong aim near the eye. The stage floors the eye point
-it reads back, and under `H = 256` a pixel at depth `330` spans `1.3` eye units,
-so a point at the pixel's middle can floor under the pixel's edge: with the
-rings on their pixels' middles (`LEGAIA_DIAG_FX_PIXELS=ring`) Theeder's arm-9
-fans fall `.9995` to `.9226` on their worst pair while `s91`'s far ground discs
-gain. `ActorGtePlace::place_node_on_units` (the probe's `mid` token) aims at the
-middle of the run of whole units the divide puts on the corner's pixel, which
-floors back onto that pixel at any depth: the fans read as on the float read,
-the discs keep their gain, and with every kind placed so
-(`LEGAIA_DIAG_FX_PIXELS=all,mid`) no film of the Seru set falls (`+.0042` over
-its films and the three Death Game films). Four frames that match retail exactly
-on the default stop matching, each by one pixel (a plain ring in `s87`, a
-camera-relative ring in `s8F`): where a run is one unit wide the read-back has
-half a unit of room, so it stays a probe. Grade `capture`.
+`LEGAIA_DIAG_FX_PIXELS` puts further kinds on their pixels the same way, and it
+is a probe of the float read only. In a battle on the native window it moves a
+kind only once `LEGAIA_DIAG_FX_EYE` has taken that kind off the eye points: by
+default, `LEGAIA_DIAG_FX_PIXELS=ring` films the four films above identical to the
+default. It still acts on the field's parts (`fieldparts`), which have no eye
+path, and the page reads no environment. On the float read a pixel's middle is
+the wrong aim near the eye: the stage floors the eye point it reads back, and
+under `H = 256` a pixel at depth `330` spans `1.3` eye units, so a point at the
+pixel's middle can floor under the pixel's edge. Under `LEGAIA_DIAG_FX_EYE=0` the
+rings on their pixels' middles (`ring`) take `s82` from `.99709` to `.99552` and
+`s91` a little under its default. `ActorGtePlace::place_node_on_units` (the
+probe's `mid` token) aims at the middle of the run of whole units the divide puts
+on the corner's pixel, which floors back onto that pixel at any depth; with every
+kind placed so (`all,mid`) the four films read their default to the fifth place,
+identical frames unchanged. Grade `capture`.
 
 The field and the overworld place their effect parts and draw-kind-4 nodes the
 same way, through the frame's field camera (`ActorGtePlace::new`, both hosts'
