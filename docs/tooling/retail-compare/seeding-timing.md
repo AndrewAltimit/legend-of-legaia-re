@@ -113,14 +113,18 @@ holds keeps its uploads in its own packet buffer (`DAT_8007B728[gp+0x434]`
 for the newest, which VRAM matches, the other for the one before). It is
 one frame off by construction. `LEGAIA_RC_CELL_PHASE=off` seeds the RAM's
 adds and that record for every cycler, the comparison arm.
-`koin1b_field_route_walk`'s lamp cells `(144..176, 507)` fall back this way:
-their loops are counted, the count drawn by `2F 05` (`rand`), and the frame
-on screen shows the newest upload, which VRAM holds, where the older buffer
-draws the glow a step bright (`4128` pixels; `29` on the newest cells,
-`LEGAIA_DIAG_S2_CELL_VRAM=1`). The same swap for every fallback cycler moves
-`kor3_field_route_walk` and `minigame_dance_retail_dancing` the other way, so
-the register files it as that state's seat
-([pixel reasons](../pixel-reasons.md), `cycler-rand-loop-older-buffer-seat`).
+A program with counted loops (`0x18 n .. 0x19` inside the never-retiring
+`0x1A`) whose counts or waits `2F 05` draws from `rand()` is walked back along
+its executed path instead (`cycler_traced_adds`): the part's loop registers
+(`+0x88` / `+0x8C`, `+0x8A` / `+0x8E`, the open's PC and the count left) say
+whether a body start was reached from its close or its open, and a word
+`2F 05` wrote is unknown only before the op that wrote it.
+`koin1b_field_route_walk`'s lamp cells `(144..176, 507)` read that way
+(`4128` pixels off on the older buffer's cells, `29` walked). Swapping the
+fallback cells for VRAM's newest upload instead moved `kor3_field_route_walk`
+and `minigame_dance_retail_dancing` the wrong way, and swapping every
+cycler's for VRAM's dropped the dance hall states by thousands of pixels: the
+older buffer stays the fallback.
 
 No single buffer is right for every cycler, and the derivation is why.
 `koin1`'s spotlight cones (`casino_ticket_counter*`, cell `(16, 507)`) ride

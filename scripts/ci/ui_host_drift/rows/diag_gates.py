@@ -60,11 +60,6 @@ DIAG_GATES: list[dict[str, object]] = [
         "note": "full-game ladder: prints each box-talk lean step of the pad hand; draws nothing",
     },
     {
-        "env": "LEGAIA_DIAG_S2_CELL_VRAM",
-        "additive": False,
-        "note": "retail-compare driver (parity): the fallback CLUT-cycler cells seated from the state's VRAM instead of its older packet buffer, a pixel-reasons correction run; draws nothing new",
-    },
-    {
         "env": "LEGAIA_DIAG_NO_POPUP_LAW",
         "additive": False,
         "note": "retail-compare parent: hands the image child the stepped-back numeral cells instead of the renderer-law seat; draws nothing of its own",

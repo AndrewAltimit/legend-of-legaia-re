@@ -2524,6 +2524,21 @@ pub(super) fn cell_fx_displayed_phase(
         step,
         lag,
     );
+    // A program with counted loops and `2F 05` writes, walked along its
+    // executed path (`cycler_traced_adds`).
+    let walked = walked.or_else(|| {
+        let reg = |o: u32| game_anchors::u16_at(ram, n + o);
+        cycler_traced_adds(
+            &words,
+            [(reg(0x88), reg(0x8C)), (reg(0x8A), reg(0x8E))],
+            pc,
+            k,
+            [fx.h_add, fx.s_add, fx.v_add],
+            vel,
+            step,
+            lag,
+        )
+    });
     match walked {
         Some([h, s, v]) => Some(legaia_engine_field::clut_cell_fx::ClutCellFx {
             h_add: h,
