@@ -397,6 +397,17 @@ pub struct CutsceneTimeline {
     /// between the two.
     // REF: FUN_8003BC08, FUN_8003774C
     pub player_landed_hold: bool,
+    /// The record cleared the player's halt bit (`32 F8 0A`) while its own
+    /// leg on him was still in flight. The dispatcher prelude parks a
+    /// cross-context op on the player only while his `0x400` is up
+    /// (`0x801DE90C..0x801DE944`), and the halt clear is the one op it lets
+    /// through (`0x801DE8E0..0x801DE904`), so the record's next ops on him
+    /// run at once while the walk kernel plays the leg out. `deroa` `P2[9]`
+    /// clears the bit under a `C1 F8 00 54` leg, re-seats Vahn with
+    /// `A3 F8 0F 75` and the leg walks on from the new seat. A new leg on
+    /// the player raises the bit again.
+    // REF: FUN_801DE840 (0x801DE8E0..0x801DE944), FUN_8003774C
+    pub player_halt_cleared: bool,
     /// The record ended (`0x21`) with a `C7 F8` leg still in flight: the
     /// slice only finishes the walk until it lands, then the record ends.
     pub finish_after_walk: bool,
@@ -641,6 +652,7 @@ impl CutsceneTimeline {
             npc_facings: Vec::new(),
             npc_faces: Vec::new(),
             player_landed_hold: false,
+            player_halt_cleared: false,
             finish_after_walk: false,
             npc_landed_hold: Vec::new(),
             park_landed: None,

@@ -226,12 +226,27 @@ impl World {
             glide_hold = true;
         }
         let mut player_glide_landed = false;
+        // This frame's leg step, which retail's kernel takes after the
+        // slice (`FUN_8003BC08`: runner `0x8003BD34`, kernel `0x8003BD50`):
+        // a seat the slice gives the player (`A3 F8`) lands under it, and
+        // the step goes on from the seat.
+        let mut player_glide_step: Option<(i16, i16)> = None;
         if let Some(mut glide) = tl.player_glide.take() {
             if grid == 0 {
                 tl.player_glide = Some(glide);
             } else {
                 glide.state.speed = grid;
-                if self.step_player_glide(&mut glide) {
+                let at = |w: &Self| {
+                    w.player_actor_slot
+                        .and_then(|p| w.actors.get(usize::from(p)))
+                        .map(|a| (a.move_state.world_x, a.move_state.world_z))
+                };
+                let before = at(self);
+                let stepping = self.step_player_glide(&mut glide);
+                if let (Some(b), Some(a)) = (before, at(self)) {
+                    player_glide_step = Some((a.0.wrapping_sub(b.0), a.1.wrapping_sub(b.1)));
+                }
+                if stepping {
                     tl.player_glide = Some(glide);
                 } else {
                     tl.player_landed_hold = true;
@@ -672,9 +687,20 @@ impl World {
                 // (`0x801DE8E0..0x801DE904`).
                 // REF: FUN_801DE840 (0x801DEE90..0x801DEF1C)
                 let own_glide_target = opcode_byte & 0x80 != 0
+                    && !tl.player_halt_cleared
                     && (tl.player_glide.is_some() || glide_hold)
                     && vm::field::peek_extended(&tl.bytecode, pc) == Some(0xF8)
                     && !(opcode_byte & 0x7F == 0x32 && tl.bytecode.get(pc + 2) == Some(&0x0A));
+                // The halt clear on the player drops the bit the leg holds
+                // for the record (`CutsceneTimeline::player_halt_cleared`).
+                if opcode_byte & 0x80 != 0
+                    && opcode_byte & 0x7F == 0x32
+                    && tl.bytecode.get(pc + 2) == Some(&0x0A)
+                    && vm::field::peek_extended(&tl.bytecode, pc) == Some(0xF8)
+                    && (tl.player_glide.is_some() || glide_hold)
+                {
+                    tl.player_halt_cleared = true;
+                }
                 // The NPC legs this context armed hold their actors the
                 // same way (the `s7 = 3` advance is taken for every target).
                 // That includes a walk-to-tile leg armed earlier in this same
@@ -1003,6 +1029,7 @@ impl World {
                             tl.player_landed_hold = true;
                             face_landed = true;
                         } else {
+                            tl.player_halt_cleared = false;
                             tl.walk_wait =
                                 Some(legaia_engine_field::cutscene_timeline::TimelineWalk {
                                     slot,
@@ -1205,6 +1232,7 @@ impl World {
                         }
                         None => {
                             tl.ctx.flags |= 0x400;
+                            tl.player_halt_cleared = false;
                             glide_hold = true;
                             if !live {
                                 tl.player_landed_hold = true;
@@ -1308,6 +1336,7 @@ impl World {
                         }
                         tl.pc = pc + 6;
                         tl.ctx.flags |= 0x400;
+                        tl.player_halt_cleared = false;
                         glide_hold = true;
                         let landed = if grid_live {
                             grid > 0 && host.world.step_player_face_leg_by(&mut ramp, grid)
@@ -1346,6 +1375,19 @@ impl World {
                         // is (`0x801E3134`): no floor sample after it.
                         let copy = op == 0x4C && tl.bytecode.get(pc + 2) == Some(&0xE3);
                         if let FieldStepResult::Advance { next_pc } = r {
+                            // A leg in flight steps on from the seat: the
+                            // kernel's step this frame comes after the slice.
+                            // `deroa` `P2[9]` seats Vahn with `A3 F8 0F 75`
+                            // under its `C1 F8 00 54` leg and the retail film
+                            // has him a step past the seat on that frame.
+                            if op == 0x23
+                                && let Some((dx, dz)) = player_glide_step.take()
+                                && let Some(slot) = host.world.player_actor_slot
+                                && let Some(a) = host.world.actors.get_mut(slot as usize)
+                            {
+                                a.move_state.world_x = a.move_state.world_x.wrapping_add(dx);
+                                a.move_state.world_z = a.move_state.world_z.wrapping_add(dz);
+                            }
                             if !copy
                                 && let Some(slot) = host.world.player_actor_slot
                                 && let Some(actor) = host.world.actors.get(slot as usize)
@@ -1483,6 +1525,7 @@ impl World {
                                 frames: 0,
                             };
                         glide.state.speed = grid;
+                        tl.player_halt_cleared = false;
                         if grid == 0 || host.world.step_player_glide(&mut glide) {
                             tl.player_glide = Some(glide);
                         } else {

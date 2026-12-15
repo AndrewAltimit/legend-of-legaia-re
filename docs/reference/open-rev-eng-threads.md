@@ -133,14 +133,14 @@ stays short: an older correction leaves it and keeps its row in the
 
 ### The cutscene films that end off retail
 
-**Known.** [`cutscene-films.py`](../../scripts/ci/cutscene-films.py) plays a beat on both sides and reads the engine's lag at every stop of the record's program counter ([cutscene films](../tooling/walk-film.md#cutscene-films)). A negative lag is the engine ahead. Over the set the summed last-op lag reads `12` vsyncs, the summed widest `47`, and the camera is off on `1821` of `194607` vsyncs. Every field cost term is on by default ([the terms together](../subsystems/engine/frame-cost-terms.md#the-field-cost-terms-together)). The films that still part:
+**Known.** [`cutscene-films.py`](../../scripts/ci/cutscene-films.py) plays a beat on both sides and reads the engine's lag at every stop of the record's program counter ([cutscene films](../tooling/walk-film.md#cutscene-films)). A negative lag is the engine ahead. Over the set the summed last-op lag reads `12` vsyncs, the summed widest `37`, and the camera is off on `1809` of `194607` vsyncs. Every field cost term is on by default ([the terms together](../subsystems/engine/frame-cost-terms.md#the-field-cost-terms-together)). The films that still part:
 
 | Film | Last op | Widest | Camera off | Where it parts |
 |---|---|---|---|---|
 | `korb3` `P2[2]` | `+8` | `10` | `481` of `5500` | `+4` at `+0x1CD` (vsync `495`), then by ones to `+10` at `+0xC46`; yaw and pitch from vsync `545` |
 | `uru` `P2[32]` | `-1` | `2` | `592` of `2169` | pitch from vsync `468` (`+0x2E0`), `-2` from `+0x2E3` |
 | `uru` `P2[34]` | `-1` | `2` | `549` of `2336` | pitch and eye from vsync `718` (`+0x425`), `-1` from `+0x434` |
-| `deroa` `P2[9]` | `0` | `12` | `92` of `7999` | `+12` between `+0xA54` and `+0xA63` |
+| `deroa` `P2[9]` | `0` | `2` | `80` of `7999` | eye `x` / `y` on alternate frames of the shake from vsync `772`, the `rand()` stream the same |
 | `bubu2` `P2[2]` | `+1` | `1` | `3` of `7999` | `+1` at `+0x173B` (vsync `7668`), the last frames `3` hblanks over the `0x2D0` rung on the anchor's level |
 | `kor5` `P2[3]` | `+1` | `1` | `52` of `6685` | `+1` at `+0x5A3`, the jumper's landing |
 | `uru` `P2[30]` | `0` | `1` | `27` of `2199` | eye `y` from vsync `822` |
@@ -170,7 +170,7 @@ One clip law is unread. An `A2` poke runs the clip tick `FUN_800204F8` at the op
 
 What the films closed is in the settled register ([scripts](re-settled-threads/field/scripts.md), [camera and drawing](re-settled-threads/field/camera-render.md)), and the readings they overturned in the falsified one ([field scripts](re-do-not-re-walk/field-scripts.md), [measurement](re-do-not-re-walk/measurement.md)).
 
-**Next step.** `korb3` `P2[2]` first, since it is the one film past `4` vsyncs: price its frames from vsync `495` (`retail-exec frame-cost` on a state inside the first box run) against the model on the film's own anchor, to tell the boxed frames' price from the anchor's `7` hblanks. Then `uru`'s emitter beat: the parts' ticks and the spawning tick, which are the largest of the per-pass shortfalls. Then which `A2` binds skip the actor's own clip step (a list-order or party-bank read of `FUN_8003BC08`'s callers), and the single stretch of `deroa` `P2[9]` (`+0xA54`).
+**Next step.** `korb3` `P2[2]` first, since it is the one film past `4` vsyncs: price its frames from vsync `495` (`retail-exec frame-cost` on a state inside the first box run) against the model on the film's own anchor, to tell the boxed frames' price from the anchor's `7` hblanks. Then `uru`'s emitter beat: the parts' ticks and the spawning tick, which are the largest of the per-pass shortfalls. Then which `A2` binds skip the actor's own clip step (a list-order or party-bank read of `FUN_8003BC08`'s callers), and `deroa` `P2[9]`'s shake pairs from vsync `772`.
 
 Answered questions: [settled field / locomotion](re-settled-threads/field.md), [settled text / dialog](re-settled-threads/text-dialog.md); falsified readings: [field / locomotion](re-do-not-re-walk.md#field--locomotion), [menus / UI](re-do-not-re-walk.md#menus--ui).
 
