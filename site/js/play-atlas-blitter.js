@@ -178,7 +178,11 @@
       for (const d of draws) {
         const s = d.src, dst = d.dst, col = d.color;
         if (!s || !dst || s[2] <= 0 || s[3] <= 0 || dst[2] <= 0 || dst[3] <= 0) continue;
-        ctx.globalAlpha = col ? col[3] : 1;
+        /* An alpha past 1 is a draw marker the native shader reads
+         * (`ui_tint::ALPHA_WALKED_QUAD` on the D-pad glyph), an opaque tint
+         * to this page. The canvas ignores a globalAlpha outside 0..1 and
+         * keeps the last draw's, so it is clamped here. */
+        ctx.globalAlpha = col ? Math.min(1, Math.max(0, col[3])) : 1;
         const c = col || [1, 1, 1, 1];
         ctx.drawImage(this.tinter && this.texelDense ? this._tintedRect(c, s) : this._tinted(c),
           s[0], s[1], s[2], s[3], dst[0], dst[1], dst[2], dst[3]);
