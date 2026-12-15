@@ -306,6 +306,7 @@ impl<'m> DrawCtx<'_, 'm> {
             order_marks,
             body_marks,
             color_body_marks,
+            lead_draw,
             ..
         } = out;
         // Flat tiled ground grid (retail's func_0x801d02c0 grass)
@@ -632,6 +633,9 @@ impl<'m> DrawCtx<'_, 'm> {
                     )
                 {
                     clip_marks.push((draws.len(), c));
+                }
+                if !in_battle && app.session.host.world.player_actor_slot == Some(i as u8) {
+                    *lead_draw = Some(draws.len());
                 }
                 if !in_battle
                     && app.session.host.world.player_actor_slot == Some(i as u8)
