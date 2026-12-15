@@ -133,7 +133,7 @@ stays short: an older correction leaves it and keeps its row in the
 
 ### The cutscene films that end off retail
 
-**Known.** [`cutscene-films.py`](../../scripts/ci/cutscene-films.py) plays a beat on both sides and reads the engine's lag at every stop of the record's program counter ([cutscene films](../tooling/walk-film.md#cutscene-films)). A negative lag is the engine ahead. Over the set the summed last-op lag reads `12` vsyncs, the summed widest `37`, and the camera is off on `1809` of `194607` vsyncs. Every field cost term is on by default ([the terms together](../subsystems/engine/frame-cost-terms.md#the-field-cost-terms-together)). The films that still part:
+**Known.** [`cutscene-films.py`](../../scripts/ci/cutscene-films.py) plays a beat on both sides and reads the engine's lag at every stop of the record's program counter ([cutscene films](../tooling/walk-film.md#cutscene-films)). A negative lag is the engine ahead. Over the set the summed last-op lag reads `12` vsyncs, the summed widest `37`, and the camera is off on `1797` of `194607` vsyncs. Every field cost term is on by default ([the terms together](../subsystems/engine/frame-cost-terms.md#the-field-cost-terms-together)). The films that still part:
 
 | Film | Last op | Widest | Camera off | Where it parts |
 |---|---|---|---|---|

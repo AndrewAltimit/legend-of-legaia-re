@@ -187,11 +187,24 @@ impl Camera {
         }
 
         // 4. Compose (`FUN_801DAB90`).
+        //
+        // A carried player (locked, the `0x10000` bit letting the ease
+        // through) composes where he stood when the pass began, as his
+        // focus pin below does: the player tick runs the ease ahead of the
+        // record slice that walks him this frame, and the port's camera
+        // ticks after it. `town01` `P2[4]` walks Vahn west from vsync `91`;
+        // composed on the stepped spot, the first eased yaw read `16`
+        // against retail's `15` and stayed a unit off for twelve vsyncs.
+        // REF: FUN_801D1344 (0x801D1704..0x801D1740), FUN_801DB510
+        let (cx, cz) = match zone.pass_player {
+            Some([px, pz]) if locked && !gated => (px, pz),
+            _ => (x, z),
+        };
         let inputs = ComposeInputs {
-            player: [x, y, z],
+            player: [cx, y, cz],
             // The static ladder, not the live one: the composer swaps the
             // MAN's own rungs in around its floor sample.
-            floor_y: world.sample_field_floor_height_static(x, z),
+            floor_y: world.sample_field_floor_height_static(cx, cz),
             attr_box: zone.attrs.box_bytes,
             live_pitch: self.globals.0[0],
             live_yaw: self.globals.0[1],
