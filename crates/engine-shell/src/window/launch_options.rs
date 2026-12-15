@@ -1037,6 +1037,10 @@ pub struct ScreenshotConfig {
     /// `LEGAIA_BATTLE_BACKDROP_CUE=<weight>`: the backdrop pair's depth-cue
     /// weight a capture-band capture holds, stood on at the captured phase.
     pub battle_backdrop_cue: Option<u16>,
+    /// `LEGAIA_DIAG_DISPLAYED_LATCH_DOWN=1` (HARNESS): the captured frame was
+    /// drawn before the latch `ctx[+0x243]` rose
+    /// (`RetailBattle::displayed_latch_down`), so the tint pass reads it down.
+    pub battle_latch_down: bool,
     /// `LEGAIA_BATTLE_AMBIENT_BASE=<base>`: the ambient base the captured frame's
     /// ground grid is coloured from (`RetailBattle::displayed_ambient_base`).
     pub battle_ambient_base: Option<u8>,
@@ -2206,6 +2210,7 @@ impl ScreenshotConfig {
                 .and_then(|v| {
                     legaia_engine_battle_loop::battle_state::CaptureApproach::from_env(&v)
                 }),
+            battle_latch_down: std::env::var_os("LEGAIA_DIAG_DISPLAYED_LATCH_DOWN").is_some(),
             battle_ambient_base: std::env::var("LEGAIA_BATTLE_AMBIENT_BASE")
                 .ok()
                 .and_then(|s| s.parse().ok()),

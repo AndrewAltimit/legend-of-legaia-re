@@ -673,6 +673,37 @@ nearest its own pose, the ghost bits read on it as well
 replay's focus stood `76` units of x short of the walk back's, which is where
 Xain stood off retail's in its frame.
 
+## The latch the tint pass read
+
+The battle context's latch `ctx[+0x243]` changes how every body is tinted. The
+tint pass `FUN_8004A908` sends a body past its radius to the plain arm while the
+latch is up (`lbu v0,0x243(v0)` at `0x8004AA14`) and to the depth-cue arm, a
+darker copy of itself, while it is down
+([the distance fade](../../subsystems/battle-actor-rendering.md#the-distance-fade)).
+A strike's solo commit raises the latch, so a strike state can hold it up in RAM
+over a frame on screen that was tinted with it down.
+
+The backdrop weight dates the raise. `FUN_80050120` adds `64` to it every vsync
+the latch is up (`0x80050600..0x80050648`), so the weight counts those vsyncs,
+and a count under the display lag rose after the frame on screen was drawn
+(`RetailBattle::displayed_latch_down`, with the ambient base vouching for the
+count as it does for [the dimmed base](battle-drive-capture.md)). The image child
+then reads the latch down from the captured phase on
+(`LEGAIA_DIAG_DISPLAYED_LATCH_DOWN`); films drop the seat. A count equal to the
+lag rose on the displayed frame's own pass, ahead of its draw:
+`battle_jou_aluru_v3_aluru_cannon_mid_cast` (weight `512`, lag `8`) reads
+`1.000` with the latch up and lost a tenth of its frame read down.
+
+`battle_tunnelb_mush_mush_strike` holds the latch up over weight `0`. Its RAM
+gives Gala (seat 2, view depth `6260`, radius `640`) the plain arm's node words
+`0x04808080` / `0x500`; her flat packets on screen, solved texel by texel
+against the state's VRAM, take far colour about `0x68` at weight about `0x540`,
+the depth-cue arm's `128 * 320 / 391` at `3 * (2 * 391 - 320)`. Seated, the
+still reads `.9996`, and five more strike and cast stills with a young weight
+move up with it, none down (`battle_nilboa_aluru_v2_aluru_cannon_mid_cast`
+`.9997`, `battle_chitei2_kemaro_lv2_strike` `.9968`). A harness seat: the
+engine's own latch rises on retail's pass, and the still is drawn from the RAM's.
+
 ## The cast's own start
 
 A mid-cast RAM does not hold the camera its cast set

@@ -657,6 +657,18 @@ impl PlayWindowApp {
         {
             self.session.host.world.seat_battle_backdrop_cue(w);
         }
+        // ... and the latch the tint pass reads, down where the displayed
+        // frame predates its raise (`LEGAIA_DIAG_DISPLAYED_LATCH_DOWN`,
+        // `RetailBattle::displayed_latch_down`).
+        if self
+            .screenshot
+            .as_ref()
+            .is_some_and(|sc| sc.battle_latch_down)
+            && self.session.host.world.mode == SceneMode::Battle
+            && self.capture_phase_met()
+        {
+            self.session.host.world.battle_ctx.gauge_rearm_latch = 0;
+        }
         if let Some(b) = self
             .screenshot
             .as_ref()

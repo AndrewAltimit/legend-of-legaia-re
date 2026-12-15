@@ -2269,6 +2269,33 @@ impl RetailBattle {
             .map(|w| w - 64 * shown)
     }
 
+    /// Whether the displayed frame was drawn before the latch `ctx[+0x243]`
+    /// rose. `FUN_80050120` raises the backdrop weight `64` a vsync from the
+    /// pass the latch rose (`0x80050600..0x80050648`), so the weight counts the
+    /// vsyncs the latch has been up, and a count short of the display lag
+    /// rose after the frame on screen was drawn. A count equal to the lag
+    /// rose on that frame's own pass, ahead of its draw:
+    /// `battle_jou_aluru_v3_aluru_cannon_mid_cast` (weight `512`, lag `8`)
+    /// draws its bodies on the plain arm, and read down it lost a tenth of its
+    /// frame.
+    ///
+    /// The tint pass `FUN_8004A908` reads the latch: up, every body takes the
+    /// plain arm (`lbu v0,0x243(v0)` at `0x8004AA14`); down, a body past its
+    /// radius takes the depth-cue arm, toward a darker copy of itself.
+    /// `battle_tunnelb_mush_mush_strike`'s Gala (seat 2, view depth `6260`,
+    /// radius `640`) holds node words `0x04808080` / `0x500` in RAM, the plain
+    /// arm's; her flat packets on screen solve, texel by texel, to far colour
+    /// `0x68` at weight about `0x540`, the depth-cue arm's `128 * 320 / 391` at
+    /// `3 * (2 * 391 - 320)`.
+    pub fn displayed_latch_down(&self) -> bool {
+        // `displayed_dim_vsyncs` vouches for the weight's count (an action
+        // capture, the latch up, the ambient base on the same ramp).
+        self.displayed_dim_vsyncs().is_some()
+            && self
+                .backdrop_cue
+                .is_some_and(|w| w / 64 < self.display_phase_lag)
+    }
+
     /// The ambient base the displayed frame coloured the ground grid from, on a
     /// monster's magic capture: the latch is up, so `FUN_80050120` took `8` a
     /// channel a vsync off the base since that frame was drawn, from a ceiling of

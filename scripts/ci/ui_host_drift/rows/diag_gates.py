@@ -314,6 +314,11 @@ DIAG_GATES: list[dict[str, object]] = [
         "note": "the launcher's update check reads releases from this server instead of GitHub (the Android update test's fake release; the app takes it from debug.legaia.update_server); draws nothing",
     },
     {
+        "env": "LEGAIA_DIAG_DISPLAYED_LATCH_DOWN",
+        "additive": False,
+        "note": "retail-compare: the tint pass reads ctx[+0x243] down on a still whose displayed frame predates the latch; a harness seat, draws nothing of its own",
+    },
+    {
         "env": "LEGAIA_DIAG_FILM_TINT",
         "additive": False,
         "note": "cast-sequence oracle: the flash blends a physical film's state held, stood on the seats at the capture gate; a harness seat, draws nothing of its own",

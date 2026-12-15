@@ -74,6 +74,9 @@ DROP_ENV = {
     # displayed frame's ground, which a film running on from the RAM's does not
     # stand on.
     "LEGAIA_BATTLE_DISPLAYED_BYSTANDERS",
+    # The latch the displayed frame's tint pass read, down where the frame
+    # predates its raise: one frame's, not the run's.
+    "LEGAIA_DIAG_DISPLAYED_LATCH_DOWN",
     # The still's pin to the default step, for a replay whose gate counts
     # passes from a prompt the capture's history did not run on: a film plays
     # the whole cast from there, and retail's ring ran the party's step
