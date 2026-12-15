@@ -257,11 +257,11 @@ CAST_STATES = [
 # Cast states whose cast-core recording keeps the score running at sequence
 # volume `0` (`<label>.castcore_clock.wav`) instead of stopping it. Stopping
 # the score takes the sequencer's CPU work out of the frame, and on a state
-# whose frames sit on a step's edge that moves the frames: the steal's
-# stopped-score recording runs two vsyncs late from vsync `210` on against
-# its plain recording. Muted, its windows fit at the cast's offset with no
-# shift (docs/subsystems/audio/pcm-residuals.md, "A shout on Mednafen's drive").
-CAST_CORE_CLOCK_STATES = {"player_steal_skeleton_pre"}
+# whose frames sit on a step's edge that moves the frames: against their
+# plain recordings the steal's stopped-score recording runs two vsyncs late
+# from vsync `210` on and Rage's two to four early from its second second.
+# Muted, both stand at lag `0` against their plain recordings (docs/subsystems/audio/pcm-residuals.md, "A shout on Mednafen's drive").
+CAST_CORE_CLOCK_STATES = {"evil_medallion_rage_battle", "player_steal_skeleton_pre"}
 
 
 def castcore_kind(label: str) -> str:

@@ -60,8 +60,8 @@ One offset holds a cast whose keys keep one shift against retail's. A cast whose
 through fits that offset to its louder stretch, and a cue a vsync off its retail copy does not correlate,
 so the row reads how much of the cast sits at one shift, not how far the rest is off. It also reads the
 mix: where the score or the resumed SPU's held voices carry most of a window's energy, the cue can sit
-anywhere. On the Rage string `cast_core_corr` reads `.9922` while its cue windows, taken alone at that
-offset, read `.80`.
+anywhere. On the Rage string `cast_core_corr` reads `.9928` while its cue windows, taken alone at that
+offset, read `.08`; on the recording's own steps they read `.97` at the offset and `.9974` in all.
 
 `pcm_retail::piece_cast_score` refits each half second whose cast is not silent within four vsyncs of the
 chosen offset (a CD-seek wait's voice on its own offset, the track as the mix re-rendered it), on what
@@ -75,7 +75,8 @@ lobe (Megaton Press's `cast_core` reads `3.14` vsyncs at `.026` and `.9995` on i
 
 | State, `cast_core` | `at_offset` | `corr` | `shift` |
 |---|---:|---:|---:|
-| `evil_medallion_rage_battle` | `.7999` | `.9931` | `.90` |
+| `evil_medallion_rage_battle` | `.0840` | `.9953` | `1.40` |
+| the same, `cast_core_steps` | `.9697` | `.9974` | `.38` |
 | the same, [console twin](../battle-stage-camera/frame-cost-console.md#the-console-twin) | `.0357` | `.9931` | `.80` |
 | `player_steal_skeleton_pre` | `.9501` | `.9901` | `.00` |
 | `cort_mystic_circle_mid_cast` | `.9992` | `.9992` | `.24` |
