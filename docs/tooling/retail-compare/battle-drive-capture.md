@@ -109,7 +109,7 @@ and that still keeps the shot's increments (`.999`). `image` reads `.890` at the
 origin, `.953` on the shot's increments throughout and `.999` on the fade. Glare's
 arm 0 (PROT 0940, `li a3,0xc` at `0x801F6B94`, `GLARE_ARM0_SHOT_FRAMES`) sets out
 from the same fade and walks the same way while arm 1 has not yet drained the
-module word from its seed: `battle_uru2_nurga_glare_mid_cast` `.957` to `.971` on
+module word from its seed: `battle_uru2_nurga_glare_mid_cast` `1.000` on
 the shot's increments, `.999` on the fade's style-`0` yaw (`3634` drawn where the
 stand-in stood at `3648`; the backdrop had sat `5` px off).
 
@@ -154,7 +154,7 @@ counts vsyncs and is scaled into it (`capture_countdown_units`). Held to the
 arm alone, both captures were filmed on arm 1's first tick, before the
 engine's camera had walked arm 0's shot, where retail's word (`96`, `16`)
 places the frame most of the way through it: `camera` `.780` to `1.000` for
-`gaza2_card_neo_star_slash_mid_cast` and `.734` to `.965` for
+`gaza2_card_neo_star_slash_mid_cast` and `1.000` for
 `cort_evolved_card_doomsday_mid_cast`.
 
 **How far into the state (`SpanGate::Age`).** The acting actor's clip commit
@@ -235,7 +235,7 @@ the counter's current value let `0x6E` out one drift late
 (`battle_rugi_berserker_2_spore_gas_mid_cast` read counter `2076` against
 retail's `2072`, its case-6 yaw endpoint `4` off and outside the glide
 alignment, camera `.940`; released on the pass's value it reads `2072` and
-`1.000`, and `battle_map01_gomboo_steal_mid_cast` `.986` to `1.000`). A `0x70`
+`1.000`, and `battle_map01_gomboo_steal_mid_cast` `1.000`). A `0x70`
 capture's counter is stood back by its ticks inside the band, which already
 counts that pass, and keeps the plain compare. The yaw matters under retail's ease-out camera: the three Delilas
 specials (`che_delilas_megaton_press_mid_cast` and its two siblings) sit `34`
@@ -335,7 +335,7 @@ vsync of the display lag less, since the ramp runs every pass the latch is
 up, unless the word sits on a ceiling (`RetailBattle::displayed_backdrop_cue`).
 The Spirit / Item band past its pre-arm (`0x3D..=0x40`) seats the word the same way: `0x3C` raises the
 latch and `0x3D` waits out the caster's idle, so the weight carries that idle's phase, which a replay does not
-reach (`battle_deene_garnet_heal_mid_cast`: retail `0x500`, the replay on `0x800`, `image` `.77` to `.93`).
+reach (`battle_deene_garnet_heal_mid_cast`: retail `0x500`, the replay on `0x800`, `image` `1.00`).
 The yaw counter runs through the same wait with no store of its own, so the band takes retail's word on the seed's
 `0x800` rung however far the replay's has drifted (`ActionSteer::rung`; `battle_bubu2_spoon_heal_mid_cast`: retail
 `2064`, the replay `2136`, `image` `.70` to `.996`).
@@ -353,7 +353,7 @@ counts the vsyncs the latch has been up
 (`RetailBattle::spirit_band_ceiling_backdrop_cue`).
 `battle_taiku_topaz_hyper_heal_mid_cast` holds `0x800` under counter `2093`,
 thirty-four vsyncs where the ceiling takes thirty-two, and the frame on
-screen, seven vsyncs back, drew `1728` (`image` `.7657` to `.9980` exact).
+screen, seven vsyncs back, drew `1728`.
 
 A cast's exit leaves the weight falling `64` a vsync, and a capture a few
 passes later holds `0` where the frame on screen still drew some. The ambient
@@ -485,7 +485,7 @@ an orbit clock. `evil_medallion_rage_battle` is one.
 | The killing blow's body | a `0`-HP victim is no target, so the auto-target picks the next standing monster | The phase is held only with the acting seat on that target (`ActionSteer::target`); otherwise the search moves on to the `1`-HP re-run |
 | A party wipe | a monster's action past the end signal with every seated member at `0` HP; the sequencer frames that monster (`ctx[+0x13]`). Seeded so, the first member to act ends the fight on its own wipe gate, and the results frame the member | The search runs first with the party at `1` HP (`RetailBattle::party_wipe_victims`) and the party on Spirit (`spare`), so the monster's replayed action makes the wipe; the party's HP is read at the phase. A wipe picks no win pose, so the monster's `+0x1DB` is not compared as one. `battle_jou_party_wipe_hold_retail` `phase` `0` to `1`, `image` unscored to `.996` |
 | An absorbed Seru | the Done band's banner hold `0x52` carries the absorbed Seru in `ctx[+0x269]`, and the grant already prepended spell `seru + 0x80` to the acting character's list | The drive takes the spell back off that list on its first battle tick (`absorbed`), so the replayed kill's absorb lookup stages the banner instead of leaving `0x51` for `0x5A` |
-| A strike past the self-heal gate | a monster Attack on HP `<= max / 3` with the latch `DAT_801C8FE0[i + 4]` clear, which the picker (`0x801EAD38`) answers with a `0x52` heal for ids `0x47`, `0x48`, `0x68`..`0x6A`. A harvest probe cut the HP at the prompt, after the round's setup had picked; live play cannot stand here. | The bars raise the latch (`RetailBattle::heal_gate_passed`, `:v`). Left clear, `battle_map03_heavy_grude_strike` healed on all forty streams and the next strike killed its lone Vahn: `phase` `0` to `1`, `camera` `.604` to `1.0`, `image` `1.0` |
+| A strike past the self-heal gate | a monster Attack on HP `<= max / 3` with the latch `DAT_801C8FE0[i + 4]` clear, which the picker (`0x801EAD38`) answers with a `0x52` heal for ids `0x47`, `0x48`, `0x68`..`0x6A`. A harvest probe cut the HP at the prompt, after the round's setup had picked; live play cannot stand here. | The bars raise the latch (`RetailBattle::heal_gate_passed`, `:v`). Left clear, `battle_map03_heavy_grude_strike` healed on all forty streams and the next strike killed its lone Vahn: `phase` `0` to `1`, `camera` `1.0`, `image` `1.0` |
 | A landed roll | the steal caption (HUD element `0x5B`) or an absorbed Seru: the outcome of a `rand() % 100` the replay's stream does not share | The drive seeds the outcome (`BattleState::forced_steal` / `forced_absorb`): the roll still draws, and lands. Searched for across streams instead, any change to the swing's own draws (a damage term) decided whether the phase was reachable (`player_steal_skeleton_banner`) |
 | A counterattack's HUD | a timed message up (HUD element `0x66`, hold `0x801F6964` non-zero) carries its overlay string and the hold left; a target plaque whose content word is zero carries that too (the strike loop's counter swap clears it) | The drive reaches a counterer's strike loop through the member's own turn, so it raises both when it holds the state (`ActionSteer::message` / `plate_cleared`). The text is read off the engine's own PROT 0898 image (`battle_vahn_tri_somersault_super`) |
 

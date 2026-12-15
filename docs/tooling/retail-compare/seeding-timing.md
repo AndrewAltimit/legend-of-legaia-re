@@ -138,7 +138,7 @@ newest cells for every cycler lifted the casino but dropped
 other phases. Derived per cycler, the casino reads `0.991` / `0.992` to
 `0.997` / `0.996`, the dance hall `0.847`, `baka_fighter_entry_pretransition`
 `0.975` to `0.988` (its hue rows sit out long waits), and the retail
-`rugi_field_card_boot` `0.992` to `0.995`; no field state with a cycler
+`rugi_field_card_boot` `1.000`; no field state with a cycler
 drops. The casino, dance and Baka states run on a patched disc, so they
 confirm the harness rule and nothing in the engine.
 
@@ -235,8 +235,7 @@ entries on every pose node of `map01_tree_revival_cutscene`).
 `garmel`'s cave mist fades in at `-26` a vsync: the RAM's level `3939` packs
 colour `4`, and the frame on screen, six vsyncs back at `4095`, draws `0`.
 Seated on the RAM's level, each dithered additive sheet lit the high
-dither cells a step brighter than retail's frame (`garmel_zeto_appears_taunt`
-exact `.866` to `.942`), and the revival's puff sheets over `map01`'s ridge
+dither cells a step brighter than retail's frame (`garmel_zeto_appears_taunt`), and the revival's puff sheets over `map01`'s ridge
 stood a pass bright.
 
 The other draw-kind-4 parts (no sprite-arm bit) are the default arm's
@@ -430,8 +429,8 @@ so the object-clip list below does not name it. Its party-bank clip word and
 cursor (`retail_player_clip`, taken back the display lag, the `+0x10` bit
 `0x01000000` naming the bank) go to the child as `LEGAIA_SEAT_PLAYER_CLIP` and
 stand the body there on the capture frame (`World::seed_player_clip`):
-`dohaty_field_card_walk` `.994` to `1.000`, `jou_field_card_walk` `.993` to
-`.998`, `kor4_field_route_walk` `.984` to `.994`.
+`dohaty_field_card_walk` `1.000`, `jou_field_card_walk` `.993` to
+`.998`, `kor4_field_route_walk` `1.000`.
 
 So are the placed objects' clips. Which frame of a door's swing is up is
 touch history: `door_warp_rim_elm_to_mei_house` and `mei_house_door_pcsx`

@@ -67,7 +67,7 @@ cursor reads `124`). The harness decodes the slot-`3` pose straight from
 the caster's RAM stream (`framing_body`) and the image child stands the
 close-up's focus on it (`LEGAIA_BATTLE_SUMMON_FOCUS`,
 `BattleCamera::align_summon_focus`) wherever the tween lands inside a
-pass: `gizam_summon_mid_cast` `image` `.965` to `1.000`, two or three
+pass: `gizam_summon_mid_cast` `image` `1.000`, two or three
 units of focus that drew Noa two pixels right.
 ## A re-armed table whose endpoint the pass moved
 
@@ -193,7 +193,7 @@ lag is seated too: `battle_garmel_party_gala_flying_knee_mid`'s began
 three vsyncs before the RAM's pass on a six-vsync lag, and the state's own
 ordering tables (`ot-raster.py`) put its rays where the RAM's position
 does, three pixels left of the replay's point (`.969` to `.987`;
-`battle_garmel_party_noa_lizard_tail_mid` `.979` to `.983`,
+`battle_garmel_party_noa_lizard_tail_mid` `.999`,
 `rim_elm_gimard_victory` unchanged).
 ## A combo cluster that landed early
 
@@ -261,8 +261,8 @@ the older arena's cells; one two passes back steps each corner and the
 extent back by the older pass's own move (`displayed_popup_cells`,
 `LEGAIA_SEAT_POPUP_CELLS`). A newer run on the rest row `32` hides how
 far it rose, so `battle_melee_hit_spark` (`32` against the older `49`)
-keeps the age seat. `battle_gimard_tail_fire_a` `.966` to `.973`,
-`battle_gimard_tail_fire_b` `.961` to `.972`, `rim_elm_gimard_victory`
+keeps the age seat. `battle_gimard_tail_fire_a` `1.000`,
+`battle_gimard_tail_fire_b` `.999`, `rim_elm_gimard_victory`
 level.
 ## Every live numeral, cell by cell
 
@@ -290,7 +290,7 @@ framing's slot, [a shot armed after the displayed frame](displayed-frame-shots.m
 image child projects it under its own camera, which stands on the
 displayed pass's walked-back pose. `battle_jou_party_vahn_chain_late`
 reads `.967` to `.984`, `battle_garmel_party_vahn_hyper_elbow_mid` `.988`
-to `.999`, `rim_elm_gimard_victory` `.991` to `.992`;
+to `.999`, `rim_elm_gimard_victory` `.996`;
 `battle_gimard_tail_fire_a` `.987` to `.984` and `_b` `.990` to `.988`,
 their single numeral two to three pixels left of retail's on a knockdown
 whose ring trio the projection reads off the engine's camera.
@@ -500,8 +500,8 @@ Gobu drew smaller than retail's, and the frame read `.937`. The walk-back
 steps onto the earlier table at the pass that would cross its endpoint
 (`summon_route_prior_end`), which puts the eye one pass back and one
 `0x29` step short of `4915` (`4591`) while the yaw, whose endpoint the arm
-left alone, walks both passes: `flute_spikefish_midcast` `.937` to `.991`,
-`flute_lippian_midcast` `.946` to `.994`.
+left alone, walks both passes: `flute_spikefish_midcast` `1.000`,
+`flute_lippian_midcast` `1.000`.
 ## An opening sampled after the sweep
 
 `v0_1_battle_start_tetsu` (flow

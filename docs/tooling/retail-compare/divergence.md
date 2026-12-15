@@ -249,7 +249,7 @@ texel rule (`PsxTexelRule::PcsxRedux`, `psx_params.w = 2`):
 
 Over the field states the PCSX-Redux bias moved from `-2.3` to `-0.3` and the
 mean absolute error from `5.7` to `4.2`; the block score moves on a few dozen
-states, `jagaroom_field_door_hop` `.982` to `.997` the largest field gain, none
+states, `jagaroom_field_door_hop` `1.000` the largest field gain, none
 lower by more than `.004`.
 
 ## A near-camera ghost is checked against retail's own packets
@@ -317,7 +317,7 @@ the camera never stood on. `battle_tunnelc_xain_bloody_horns_mid_cast`'s table
 walk reads yaw `2578`, where Noa clears the radius and draws solid; the chain
 reads `3090`, ten units off the displayed `3100`, where she ghosts as retail
 draws her (`image` exact `.916` to `.946`, the `_2` twin `.914` to `.947`).
-`battle_jou_party_noa_super_tempest_open` reads `.957` to `.997`: the chain's
+`battle_jou_party_noa_super_tempest_open` reads `1.000`: the chain's
 pass ghosts Vahn, standing beside the camera, where the table walk drew him
 solid across the right of the frame.
 

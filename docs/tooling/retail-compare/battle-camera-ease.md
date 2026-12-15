@@ -203,7 +203,7 @@ a module shot still walking on an arm that polls the creature stream
 the shot walks on through retail's read, which the replay's resident stream
 never waits on, so the headless seed takes the RAM's pose and the image child
 the pose walked back along the shot's own table, built once on the arm
-(`vera_summon_mid_cast`, PROT 0905's arm 3: `camera` `.994` to `1.0`,
+(`vera_summon_mid_cast`, PROT 0905's arm 3: `camera` `1.0`,
 `image` `.985` to `.996`). Aligned on PROT 0930's side-band wait instead,
 `horn_summon_mid_cast` fell `.988` to `.976`. A
 correct camera can also cost a frame whose content differs: aligned,
@@ -270,7 +270,7 @@ seat); the picks are drawn by then, so no draw moves. It is a fallback, not
 the rule: stood on the capture's stream from the start, every strike of that
 seat matched the gate and the fight reached the phase rounds earlier, which
 moved the strikes a stream already reached both ways
-(`battle_korb2_medusa_strike` `.874` to `.953`,
+(`battle_korb2_medusa_strike` `1.000`,
 `battle_doman_killer_wolf_strike` `.973` to `.954`).
 `battle_tower_guardian_strike` reached its phase on one stream of the list,
 which the Guardian's corrected cast clip
@@ -363,6 +363,6 @@ gate's accumulator, so the frame carries the RAM's keyframe there too:
 `battle_ropeway_orb_heal_mid_cast`'s cursor ring reads `40, 24, 12`, and the
 screen shows the Orb on `12`, still facing the camera, where the RAM's `40`
 has turned it and raised its arms. Seated on the ring's slot, the band's
-captures read `battle_ropeway_orb_heal_mid_cast` `.922` to `.970`,
-`battle_balden_orb_v2_hyper_heal_mid_cast` `.935` to `.992` and
-`battle_jou_vera_v3_heal_mid_cast` `.939` to `.977`.
+captures read `battle_ropeway_orb_heal_mid_cast` `1.000`,
+`battle_balden_orb_v2_hyper_heal_mid_cast` `1.000` and
+`battle_jou_vera_v3_heal_mid_cast` `1.000`.

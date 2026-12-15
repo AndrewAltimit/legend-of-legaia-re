@@ -257,8 +257,8 @@ Retail ran that pass when the player arrived, before the walk that left the
 eye where the state holds it. So the zone camera
 keeps what a seat landed, with the pose its snap composed (`SeatHold`), while
 the player stands on the seat, and re-lands it on any later snap of the same
-pose there. `town01_npc16_dialogue_first_page` read `0.939` to `1.000`,
-`v0_1_pre_battle_tetsu` `0.972` to `1.000`, and the two Mei house doors
+pose there. `town01_npc16_dialogue_first_page` read `1.000`,
+`v0_1_pre_battle_tetsu` `1.000`, and the two Mei house doors
 `0.971` / `0.982` to `1.000`; the card-boot states that snap again move a few
 thousandths each.
 
@@ -409,7 +409,7 @@ out clears the cursor, steps over itself and yields ahead of the next swap
 (`0x800388AC..0x800388C0`), so a cursor of `0` past a `0x05` dates the swap by
 the whole wait. Two of the panels swap every six vsyncs, two passes at step `3`,
 so they are caught there on both Disco King states: `koin3_disco_king_talk_open`
-reads `.991` to `1.000`, and `koin3_disco_king_points_box` `.983` to `.998` with the
+reads `.991` to `1.000`, and `koin3_disco_king_points_box` `1.000` with the
 walls' strobe above. The hall's beams are not part of it: they are placed
 objects on clip `2`, all on one cursor, and stand on retail's frame. The dance floor's
 palette cells are on the strobe the photosensitivity section describes

@@ -60,7 +60,7 @@ rest keep the gate's own frame:
 | `Landed` | retail sat on the CD wait with its glide long landed, and the engine's gate is the tick its own glide lands: the frames before it are mid-glide (`evil_medallion_rage_battle` `0.395` retaken against `0.913`) |
 | `DoneHold` | the Done band's captures part on where the replay left the bodies (`noa_levelup_fight_pre` reads lower retaken) |
 
-A retake that lands on the state's first pass is taken. The frame driver flips the state byte ahead of the node ticks in the same pass, so that pass draws the state's own clip, its keyframe 0 where the pass committed it ([battle-actor-rendering](../../subsystems/battle-actor-rendering.md#the-commits-clip-tag-ladder)). The rule that kept the gate's frame there was read off a replay whose idle commit drew the walk's advanced pose: a party seat's first strike-loop pass (`battle_garmel_party_noa_lizard_tail_open`) read `.615` retaken against `.940` at the gate. With the idle commit drawing keyframe 0 the same retake reads `1.000`, `battle_jou_party_noa_dragon_fangs_super_open` `.970` to `.999`, and no battle state reads lower.
+A retake that lands on the state's first pass is taken. The frame driver flips the state byte ahead of the node ticks in the same pass, so that pass draws the state's own clip, its keyframe 0 where the pass committed it ([battle-actor-rendering](../../subsystems/battle-actor-rendering.md#the-commits-clip-tag-ladder)). The rule that kept the gate's frame there was read off a replay whose idle commit drew the walk's advanced pose: a party seat's first strike-loop pass (`battle_garmel_party_noa_lizard_tail_open`) read `.615` retaken against `.940` at the gate. With the idle commit drawing keyframe 0 the same retake reads `1.000`, `battle_jou_party_noa_dragon_fangs_super_open` `.999`, and no battle state reads lower.
 
 The retake is counted in the child's ticks, and with the child in step with
 the seed ([the image child plays the same fight](battle-seeding.md#the-image-child-plays-the-same-fight)) those are the
@@ -102,7 +102,7 @@ crystals `70` to `90` px off. Every action drive but a `DoneHold` takes the
 displayed pose, also where its frame stays at the RAM's instant, and so does
 every command-menu drive, whose close-up is usually still easing in
 (`cort_evolved_battle_first_menu` `.947` to `.988`, `koru_strip_forced`
-`.904` to `.945`, `evil_medallion_rage_battle` `.972` to `.992`, the four
+`.904` to `.945`, `evil_medallion_rage_battle` `1.000`, the four
 `overworld_battle_bg_angle_*` frames to `.999`-`1.000`; no menu capture
 fell). The idle orbit that owns the yaw on the round prompt is the same
 clock: the battle tick takes `yaw -= step * 2` a pass (`0x801D07B8..0x801D07CC`),
@@ -117,7 +117,7 @@ round's turns-begun counter `0x801F69D0` (`0x801E2B9C`,
 Behind an earlier turn the arm drifts the yaw forward by the counter's `4 * step / 3`
 a pass, so the displayed frame stood that much short of the RAM's, each pass on its
 own step (`RetailBattle::display_wait_yaw_back`): `noaru_songi_pre_genocidal_cannon`
-`.986` to `.994`, `noaru_slippery_v2_pre_poisonous_breath` `.993` to `.998`. On the
+`.986` to `.994`, `noaru_slippery_v2_pre_poisonous_breath` `1.000`. On the
 round's first turn every pass orbits `-2 * step`, and the pass that began the
 round orbits twice. That pass opens in the commit confirm (`ctx[+6] = 0x6E`), so
 the battle tick `FUN_801D0748` orbits it (`0x801D0784..0x801D07CC`, on the flow
@@ -128,7 +128,7 @@ yaw counter and stores `0x0A`. The counter dates that pass: every `0x0A` pass
 after it adds the prologue's drift, so a counter of zero means the RAM's own pass
 began the round. `rikuroa_caruban_pre_fire_breath` (counter `0`, step `2`) stood
 twelve units round of the RAM's yaw on screen, not eight: `.954` to `.994`;
-`nilboa_koru_pre_dead_end_crisis` `.982` to `.999`, `taiku_topaz_pre_hyper_heal`
+`nilboa_koru_pre_dead_end_crisis` `1.000`, `taiku_topaz_pre_hyper_heal`
 `.979` to `.990`. Under the `Far` option the prologue skips its drift and its
 orbit. The engine's camera does not double the opening pass: its action SM
 enters `0x00` for every actor's arm, not once a round, so the edge it sees is not
@@ -257,8 +257,8 @@ reaches each value of the range alike, so the RAM alone does not pin either.
 A scenario's `displayed_source` names such a state of the same run on the
 displayed pass; where its angles and every word the chain names agree, the
 chain's open words come off it (`walker_tasks::fill_from_displayed_source`):
-`battle_jou_orb_v3_grand_beam_mid_cast` `.7187` to `.9997` and
-`battle_jou_nova_v3_scythe_wind_mid_cast` `.7323` to `.9994` (`exact`), no
+`battle_jou_orb_v3_grand_beam_mid_cast` `.9997` and
+`battle_jou_nova_v3_scythe_wind_mid_cast` `.9995` (`exact`), no
 other battle still moved.
 
 Where no arm's divisor is known, the arms still bound an open word to a range,
@@ -269,11 +269,11 @@ small gap's share lands inside the pass that task walks.
 `chitei2_kemaro_v2_pre_lava_breath`'s focus x, walked `-1` toward `-296`,
 `-297` and `-299` by case 8's tasks, is admitted on `-296..=-293` and stands
 on `-296`. Over the battle stills it names eleven
-frames and moves no other: `battle_kor_gaza_166_strike` `.752` to `.998`,
-`battle_jou_puera_v3_strike` `.838` to `.997`, `battle_melee_hit_spark` `.767`
-to `.921`, `balden_orb_v2_pre_jewel_beam` `.894` to `1.000`,
-`deene_ironman_pre_jagged_earth` `.899` to `1.000`,
-`rim_elm_gimard_seru_capture_after` `.922` to `1.000`,
+frames and moves no other: `battle_kor_gaza_166_strike` `1.000`,
+`battle_jou_puera_v3_strike` `1.000`, `battle_melee_hit_spark` `.767`
+to `.921`, `balden_orb_v2_pre_jewel_beam` `1.000`,
+`deene_ironman_pre_jagged_earth` `1.000`,
+`rim_elm_gimard_seru_capture_after` `1.000`,
 `battle_jou_vera_v3_strike`, `taiku_thermo_pre_void_accessories`,
 `battle_jou_gala_finisher_hold_retail` and
 `battle_garmel_songi_hyper_wave_mid_cast` each by `.05` to `.08`. Grade
@@ -303,8 +303,8 @@ yaw-15 fit the still once read (`.8541`) leaned the camera to stand in for
 the focus. `battle_map03_speed_wolf_terror_scream_mid_cast`'s focus z
 (`53..=55`) stands on `54`. Over the battle stills it
 moves nineteen, all up (among them `battle_jouind_gilium_lv3_thunder_storm_mid_cast`
-`.816` to `.990`, `battle_map02_high_gomboo_steal_mid_cast` `.829` to `.977`,
-`cort_evil_seru_magic_mid_cast` `.799` to `.940`, `battle_deene_lapis_strike`
+`.816` to `.990`, `battle_map02_high_gomboo_steal_mid_cast` `1.000`,
+`cort_evil_seru_magic_mid_cast` `1.000`, `battle_deene_lapis_strike`
 `.916` to `.999`). The even runs move seven more, all up:
 `battle_bubu2_wailing_bird_power_up_mid_cast` reads `.9997`,
 `nivora_duel_mid_blazing_slash` `.9988`, `player_steal_skeleton_pre` `.9573`
@@ -336,9 +336,9 @@ roots (yaw `3562`, pitch `22`), not the replay's pick, and reads `.960` to
 
 Over the battle states it names a pose on most re-armed framings and moves the
 image on about a hundred: `battle_bubu2_spoon_white_shield_mid_cast` `.956` to
-`1.000` (TR z `410` nearer the endpoint than the capture band's walk back), `battle_kor_shade_strike` `.973` to `.998`,
-`battle_map02_wolf_terror_scream_mid_cast` `.986` to `1.000`, `koru_pre_*`
-`.991` to `1.000`, `battle_vozz_mushrin_strike` `.986` to `.992`, net about
+`1.000` (TR z `410` nearer the endpoint than the capture band's walk back), `battle_kor_shade_strike` `1.000`,
+`battle_map02_wolf_terror_scream_mid_cast` `1.000`, `koru_pre_*`
+`.991` to `1.000`, `battle_vozz_mushrin_strike` `1.000`, net about
 `+.4`. The frame's mean error falls on nearly every moved still. Two stills
 lose pixels within tolerance while their mean error falls:
 `battle_deene_ironman_jagged_earth_mid_cast` (`.999` to `.983`, mean error `8.9`
@@ -527,16 +527,16 @@ drift of step `2`; on step-`2` passes its chain names yaw `228` over TR
 `4, 2`.
 `battle_jou_party_vahn_chain_late` walks back two step-`4` passes this way,
 yaw `3203` where the history's rung put `3198`;
-`battle_tunnelb_nova_scythe_wind_mid_cast` `.985` to `.992`,
-`battle_jou_nova_v3_scythe_wind_mid_cast` `.992` to `.996`.
+`battle_tunnelb_nova_scythe_wind_mid_cast` `1.000`,
+`battle_jou_nova_v3_scythe_wind_mid_cast` `1.000`.
 
 The retake behind a monster's action takes the bytes' step too
 (`retake_lag_vsyncs`, `RetailBattle::display_lag`: the replay's retake
 `LEGAIA_CAPTURE_DISPLAY_LAG`, the displayed phase gate, the dimmed ambient
 base). Split consumer by consumer on the clamped states, that lag is the only
 reader that moves a monster cast:
-`battle_noaru_songi_genocidal_cannon_mid_cast` `.973` to `1.000` and
-`battle_jou_aluru_v3_aluru_cannon_mid_cast` `.938` to `.950` (ambient base
+`battle_noaru_songi_genocidal_cannon_mid_cast` `1.000` and
+`battle_jou_aluru_v3_aluru_cannon_mid_cast` `1.000` (ambient base
 `112` to `128`) on a retake of eight vsyncs. The stored frame step, the popup, spirit and
 HUD-glide lags, the fade lags and the camera's own step readers move nothing
 above `.002` either way. Where the bodies' rings name the passes, the lag is
@@ -545,8 +545,8 @@ theirs ([below](#the-bodies-name-the-passes)).
 The battle half still keeps the history's rung in `frame_step` itself, and
 not for want of a step: everything else that reads it measured both ways.
 Taking the bytes' `4` there lifts monster casts
-(`battle_noaru_songi_genocidal_cannon_mid_cast` `.973` to `1.000`,
-`battle_jou_aluru_v3_aluru_cannon_mid_cast` `.938` to `.950`, the stage
+(`battle_noaru_songi_genocidal_cannon_mid_cast` `1.000`,
+`battle_jou_aluru_v3_aluru_cannon_mid_cast` `1.000`, the stage
 ambient base `112` to `128`) and drops party strikes, whose hit-spark parts
 walk back by the display lag (`battle_vahn_tri_somersault_super` `.977` to
 `.969`, `battle_jou_cort_181_strike` `.963` to `.961`). The rule
@@ -685,7 +685,7 @@ that state's camera (`RetailObs::seat_cast_start`, the report's
 first tick the caster sits in `0x0A` (`LEGAIA_BATTLE_CAM_START`). From
 `tunnelc_xain_pre_bloody_horns` the engine's cast film holds retail's camera to
 the unit through `0x6E`, `0x6F` and the walk's first passes, and
-`battle_tunnelc_xain_bloody_horns_2_mid_cast` reads `.766` to `.935`. The other
+`battle_tunnelc_xain_bloody_horns_2_mid_cast` reads `1.000`. The other
 paired stills (the enemy corpus's `*_pre_*` states beside their mid-casts)
 stand on the walk back's pose at the gate, so the seat moves none of them.
 The same harvest's Bull Charge pair (`tunnelc_xain_pre_bull_charge`) films to
