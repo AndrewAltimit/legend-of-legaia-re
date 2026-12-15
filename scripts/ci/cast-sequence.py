@@ -1819,7 +1819,7 @@ def recording_cast_backdrop_yaw(out: Path) -> int | None:
 def opening_pass_wind(out: Path, cast: int) -> int:
     """The wind the state's RAM holds of a pass the film runs again.
 
-    A film that begins on its recording's first row replays the pass the row
+    A film that begins in its recording's first pass replays the pass that row
     stands in. Where the row opens that pass - its frame count lasts the whole
     step - and the RAM has wound the backdrop for it already, so does the engine:
     `map01_frog_strike`'s ribbon packets fit one unit short of the RAM's angle
@@ -1854,7 +1854,13 @@ def opening_pass_wind(out: Path, cast: int) -> int:
                     for r in csv.DictReader(f)]
     except (OSError, KeyError, ValueError):
         return 0
-    if not rows or rows[0][0] != cast:
+    # The film replays the pass its begin row stands in, and the row need not be the
+    # recording's first: `map01_gomboo_steal` begins on row `3`, the head draw of the
+    # pass whose counter turned on row `1`, and its horizon mist fits one unit short of
+    # the wound angle (`.9846` -> `.9988`). A begin row in a later pass replays none of
+    # the passes the state's RAM holds.
+    begin = next((f for v, f, _, _ in rows if v == cast), None)
+    if not rows or begin != rows[0][1]:
         return 0
     step = rows[0][2]
     held = sum(1 for _, frame, _, _ in rows[: step + 1] if frame == rows[0][1])
