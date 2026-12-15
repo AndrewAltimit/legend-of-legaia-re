@@ -96,6 +96,8 @@ struct Corner {
     w: f32,
     /// The corner's texture coordinate, where the host kept them.
     uv: Option<[u8; 2]>,
+    /// The corner's colour word, before any draw-time cue.
+    rgb: [u8; 3],
 }
 
 /// `psx_snap_clip`'s tie bias, in stage pixels.
@@ -172,6 +174,13 @@ fn push_row(
         }
         out.push(']');
     }
+    // Each corner's colour word (a Gouraud packet's corners differ).
+    out.push_str(",\"rgb\":[");
+    for (i, c) in corners.iter().enumerate() {
+        let [r, g, b] = c.rgb;
+        let _ = write!(out, "{}[{r},{g},{b}]", if i == 0 { "" } else { "," });
+    }
+    out.push(']');
     out.push_str("}\n");
 }
 
@@ -199,6 +208,7 @@ pub fn prims_jsonl<'a>(
                 xy: [(x / w * 0.5 + 0.5) * width, (0.5 - y / w * 0.5) * height],
                 w,
                 uv: s.uvs.get(i as usize).copied(),
+                rgb: s.colors.get(i as usize).copied().unwrap_or([0x80; 3]),
             })
         };
         let kept = |c: &[Corner], word: [u16; 2]| {
@@ -383,7 +393,7 @@ mod tests {
         d.streams.uvs = &uvs;
         let out = prims_jsonl([d], &[], 320.0, 240.0);
         assert!(
-            out.contains("\"sxy\":[[80,60],[240,60],[80,180],[240,180]],\"uv\":[[0,0],[31,0],[0,63],[31,63]]}"),
+            out.contains("\"sxy\":[[80,60],[240,60],[80,180],[240,180]],\"uv\":[[0,0],[31,0],[0,63],[31,63]],\"rgb\""),
             "{out}"
         );
     }
