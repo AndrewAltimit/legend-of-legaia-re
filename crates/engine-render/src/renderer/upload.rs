@@ -864,6 +864,7 @@ impl Renderer {
         );
         let size = sc.staged.len() as u64 - at;
         if size > 0 {
+            mesh.vertex_buf.forget_contents();
             sc.copies.push(((*mesh.vertex_buf).clone(), at, size));
         }
         mesh.bounds = position_bounds(positions);
@@ -921,6 +922,7 @@ impl Renderer {
         );
         let size = sc.staged.len() as u64 - at;
         if size > 0 {
+            mesh.vertex_buf.forget_contents();
             sc.copies.push(((*mesh.vertex_buf).clone(), at, size));
         }
         mesh.bounds = position_bounds(positions);
