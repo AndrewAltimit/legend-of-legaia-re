@@ -248,7 +248,7 @@ fn garden_blackboard_panorama_returns_the_view() {
         if overview && parked(&w) == slots.len() {
             hid_all = true;
         }
-        let (pc, picker) =
+        let (pc, four_way) =
             w.session()
                 .host
                 .world
@@ -258,13 +258,19 @@ fn garden_blackboard_panorama_returns_the_view() {
                 .map_or((None, false), |i| {
                     (
                         Some(i.pc),
-                        i.panel.as_ref().is_some_and(|p| p.picker().is_some()),
+                        i.panel
+                            .as_ref()
+                            .and_then(|p| p.picker())
+                            .is_some_and(|p| p.n == 4),
                     )
                 });
-        // The overview's question (`+0x1A4`) and its four-way picker.
-        if pc.is_some_and(|pc| (0x1A4..0x22F).contains(&pc)) {
+        // The overview's question (`+0x1A4` on the NTSC-U script) is the
+        // talk's one four-way picker; the earlier Yes / No is two-way. Told
+        // apart by its arity rather than its offset, which a translated
+        // script moves.
+        if four_way {
             overview = true;
-            if picker && picked.is_none() {
+            if picked.is_none() {
                 picked = Some(f);
             }
         }
