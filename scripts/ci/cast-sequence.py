@@ -1457,15 +1457,21 @@ def state_backdrop_cue(out: Path) -> int | None:
 
 
 def state_ambient_base(out: Path) -> int | None:
-    """The ground grid's ambient base in the state's RAM (`0x8007B7B0` less the
-    `0x40` floor offset), for a `--physical` film's `LEGAIA_FILM_AMBIENT_BASE`:
-    `FUN_80050120` walks it `8` a vsync down from `0x80` while a monster's magic
-    holds the latch, and the film runs on from the RAM's. A harness seat."""
+    """The ground grid's ambient base word `ctx[+0x890]` in the state's RAM (three
+    10-bit lanes, `0x20080200` the ceiling), for a `--physical` film's
+    `LEGAIA_FILM_AMBIENT_BASE`: `FUN_80050120` walks it `8` a vsync a channel
+    down from the ceiling while a monster's magic holds the latch
+    (`0x80050600..0x8005075C`), and the film runs on from the RAM's. The ramp
+    steps the word, not the stored colour `0x8007B7B0` it writes: seated on the
+    colour alone, `nilboa_aluru_v2_aluru_cannon`'s first pass stepped the
+    replay's own word and drew the ground a step bright for three passes. A
+    harness seat."""
     ram = state_ram(read_kv(out / "retail" / "manifest.txt").get("sstate", ""))
-    if ram is None:
+    ctx = ram_u32(ram, 0x8007BD24) if ram else 0
+    if not (RAM_BASE <= ctx < RAM_TOP - 0x900):
         return None
-    word = ram[0x7B7B0]
-    return word - 0x40 if 0x40 <= word <= 0xC0 else None
+    word = ram_u32(ram, ctx + 0x890)
+    return word if 0x0802_0080 <= word <= 0x2008_0200 else None
 
 
 def state_key(ram: bytes) -> tuple[int, int] | None:

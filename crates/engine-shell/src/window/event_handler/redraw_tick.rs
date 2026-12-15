@@ -959,15 +959,18 @@ impl PlayWindowApp {
                 {
                     world.seat_battle_backdrop_cue(w);
                 }
-                // ... and the ground grid's ambient base, the RAM's own
-                // (`LEGAIA_FILM_AMBIENT_BASE`): the still's seat is the
-                // displayed frame's and holds while the gate does. A seat of
-                // the harness.
-                if let Some(b) = std::env::var("LEGAIA_FILM_AMBIENT_BASE")
+                // ... and the ground grid's ambient base word `ctx[+0x890]`,
+                // the RAM's own (`LEGAIA_FILM_AMBIENT_BASE`), with the colour
+                // it stores: the still's seat is the displayed frame's colour
+                // and holds while the gate does, and the ramp steps the word.
+                // A seat of the harness.
+                if let Some(word) = std::env::var("LEGAIA_FILM_AMBIENT_BASE")
                     .ok()
-                    .and_then(|v| v.trim().parse::<u8>().ok())
+                    .and_then(|v| v.trim().parse::<u32>().ok())
                 {
-                    world.battle.ambient_stored = [b; 3];
+                    world.battle_ctx.ambient_base = word;
+                    world.battle.ambient_stored =
+                        legaia_engine_battle_vm::battle_ground_grid::ambient_base_rgb(word);
                 }
                 // ... and the numerals on the state's ring timers
                 // (`LEGAIA_FILM_POPUPS=slot:value:timer,...`, oldest first).
