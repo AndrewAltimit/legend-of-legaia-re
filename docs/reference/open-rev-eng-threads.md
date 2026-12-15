@@ -133,7 +133,7 @@ stays short: an older correction leaves it and keeps its row in the
 
 ### The cutscene films that end off retail
 
-**Known.** [`cutscene-films.py`](../../scripts/ci/cutscene-films.py) plays a beat on both sides and reads the engine's lag at every stop of the record's program counter ([cutscene films](../tooling/walk-film.md#cutscene-films)). A negative lag is the engine ahead. Over the set the summed last-op lag reads `12` vsyncs, the summed widest `47`, and the camera is off on `1901` of `194607` vsyncs. Every field cost term is on by default ([the terms together](../subsystems/engine/frame-cost-terms.md#the-field-cost-terms-together)). The films that still part:
+**Known.** [`cutscene-films.py`](../../scripts/ci/cutscene-films.py) plays a beat on both sides and reads the engine's lag at every stop of the record's program counter ([cutscene films](../tooling/walk-film.md#cutscene-films)). A negative lag is the engine ahead. Over the set the summed last-op lag reads `12` vsyncs, the summed widest `47`, and the camera is off on `1821` of `194607` vsyncs. Every field cost term is on by default ([the terms together](../subsystems/engine/frame-cost-terms.md#the-field-cost-terms-together)). The films that still part:
 
 | Film | Last op | Widest | Camera off | Where it parts |
 |---|---|---|---|---|
@@ -141,7 +141,6 @@ stays short: an older correction leaves it and keeps its row in the
 | `uru` `P2[32]` | `-1` | `2` | `592` of `2169` | pitch from vsync `468` (`+0x2E0`), `-2` from `+0x2E3` |
 | `uru` `P2[34]` | `-1` | `2` | `549` of `2336` | pitch and eye from vsync `718` (`+0x425`), `-1` from `+0x434` |
 | `deroa` `P2[9]` | `0` | `12` | `92` of `7999` | `+12` between `+0xA54` and `+0xA63` |
-| `noaru` `P2[29]` | `0` | `0` | `80` of `3060` | focus `z` alone, from vsync `31` |
 | `bubu2` `P2[2]` | `+1` | `1` | `3` of `7999` | `+1` at `+0x173B` (vsync `7668`), the last frames `3` hblanks over the `0x2D0` rung on the anchor's level |
 | `kor5` `P2[3]` | `+1` | `1` | `52` of `6685` | `+1` at `+0x5A3`, the jumper's landing |
 | `uru` `P2[30]` | `0` | `1` | `27` of `2199` | eye `y` from vsync `822` |
@@ -164,8 +163,6 @@ On the default anchor three frames decide the `uru` films: `P2[34]`'s frame at v
 On the interpreter the frame from `715` costs `515` and runs its two vsyncs (`525.9` hblanks with the waits), as the port's `514` does; the recompiler's `528` runs three. So the port stands within `5` hblanks of the interpreter through the beat, and the film's last op `-1` is the recompiler charging the heavier frames `8..14` hblanks over the interpreter. Grade `capture`.
 
 `kor5` `P2[3]`'s `+1` is the wait on the jumper behind `C3 17 0A`. Both sides land on the arc's eleventh frame, but retail's frame from vsync `1452` runs three vsyncs at step `2`, so its landing is a vsync later than the port's count of the same frames. Grade `capture`.
-
-`noaru` `P2[29]`'s focus `z` lands on `-10112` (`0x2780`) on the poke frame while focus `x` stands: the edge clamp `FUN_801DAA50` run against the record's first op, `46 24 F8 F5 08 30`, with focus `x` unmoved. Op `0x46` (`0x801DF2AC..0x801DF350`) only writes the window bytes, so the clamp is a later caller's on the same frame; the port's follow tick does not run under the spawned record from that frame on. Grade `disassembly` + `capture`.
 
 The pre-Songi box frames (`garmel_songi`, states `_w80-s1/songi_box`) read `250..254` hblanks of work on the interpreter against the port's `250`, and the interpreter's ring `252..261` sits `3.1..3.9` over its work (the pacer's measure); the port's passes stand `1.8` hblanks under (decoration `-1.7`, actor pass `-1.1`, fog walk `-1.0`, tick pass `+2.1`) and its work outside the passes `2` under. The fog walk links the same `34` quads on both sides. With the outside work at its measured `5.5` the same three cutscene films still leave retail's steps (`bubu2` `P2[2]` camera `3` to `115`, `conc2` `P2[12]` `0` to `40`, `uru` `P2[32]` `592` to `604`). Grade `capture`.
 
