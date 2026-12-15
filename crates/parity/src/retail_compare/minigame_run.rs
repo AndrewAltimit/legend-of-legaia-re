@@ -108,10 +108,15 @@ const BAKA_SELECT_GAP: u64 = 150;
 const WARP_TICK: u64 = 20;
 /// Ticks the entry may take to reach the captured phase.
 const ENTRY_DEADLINE: u64 = 900;
-/// The displayed frame is the one built a game frame (two vsyncs) before the
-/// RAM's, so the replay takes its frame where the lineup stands that much
-/// short of the cursors the RAM holds.
-const BAKA_DISPLAY_LAG_VSYNCS: i32 = 2;
+/// The displayed frame is the one built the display lag's two passes before
+/// the RAM's, each on the cabinet's step of two vsyncs, so the replay takes
+/// its frame where the lineup stands that much short of the cursors the RAM
+/// holds.
+const BAKA_DISPLAY_LAG_VSYNCS: i32 =
+    crate::retail_compare_battle::DISPLAY_LAG_PASSES as i32 * BAKA_FRAME_STEP;
+/// The cabinet's frame step: every lineup pass in the select states moves
+/// each idle cursor `0x10`, two vsyncs of its selector step `8`.
+const BAKA_FRAME_STEP: i32 = 2;
 /// Ticks past the select's settle the replay may wait for its lineup to
 /// reach retail's idle frames: two full cycles of the three clips' joint
 /// period (`lcm(17, 15)` frames of two vsyncs).
