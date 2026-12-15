@@ -1542,7 +1542,10 @@ pub(crate) enum Cmd {
         /// on the 50 Hz tick, as the PAL game plays (every frame-counted
         /// step five sixths of the USA speed; the music keeps its tempo).
         /// Off by default: a PAL disc runs at the USA disc's 60 Hz pace, the
-        /// PAL slowdown removed. Ignored on the USA disc.
+        /// PAL slowdown removed. The switch holds the *PAL speed (50 Hz)*
+        /// option row on for this session, whatever the options file says;
+        /// the launcher and the `F12` page list that row on a PAL disc.
+        /// Ignored on the USA disc.
         #[arg(long, default_value_t = false)]
         pal_50hz: bool,
         /// Disable the volumetric ground-fog ENHANCEMENT for this session,

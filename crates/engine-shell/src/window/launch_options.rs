@@ -42,7 +42,8 @@ pub struct LaunchFidelity {
     pub occlusion_fade: bool,
     /// `--pal-50hz`: on a PAL disc, run the sim and the music sequencer on
     /// the PAL console's 50 Hz vsync (`frame_step::VsyncRate::Pal`), five
-    /// sixths of the NA pace, as the PAL game plays. Off by default on every
+    /// sixths of the NA pace, as the PAL game plays: pins
+    /// `OptionsState::pal_clock` on for the session. Off by default on every
     /// disc; a USA disc ignores it.
     pub pal_clock: bool,
     /// The volumetric ground fog.

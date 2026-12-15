@@ -104,6 +104,7 @@ impl LegaiaRuntime {
         self.sync_xa_file_extents();
         if !is_mode2_2352_source(image) {
             self.disc_version = None;
+            self.apply_pal_clock();
             return Ok((None, None, None));
         }
         let prot = extract_prot_dat_source(image)
@@ -114,6 +115,8 @@ impl LegaiaRuntime {
         // desktop engine's disc layer reads it.
         self.disc_version = psx_iso::iso9660::read_file_in_source(image, "SYSTEM.CNF")
             .and_then(|cnf| legaia_prot::DiscVersion::from_system_cnf(&cnf));
+        // The PAL speed option reaches the clock once the disc says PAL.
+        self.apply_pal_clock();
         let scus = extract_scus_source(image).or_else(|| {
             let version = self.disc_version?;
             let map = legaia_prot::build_map::BuildMap::for_version(version)?;

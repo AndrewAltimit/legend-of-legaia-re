@@ -34,7 +34,7 @@ use legaia_engine_system::input::PadButton;
 /// monsters, the saved-chain Arts list, the gameplay tweaks and the battle
 /// tuning) and *No enhancements*, as the play page's boxes take them
 /// live ([`LIVE_SWITCH_ROWS`]).
-pub(super) const SETTINGS_ROWS_DESKTOP: [OptionRow; 64] = [
+pub(super) const SETTINGS_ROWS_DESKTOP: [OptionRow; 65] = [
     OptionRow::Preset,
     OptionRow::Picture,
     OptionRow::Fullscreen,
@@ -98,28 +98,33 @@ pub(super) const SETTINGS_ROWS_DESKTOP: [OptionRow; 64] = [
     OptionRow::MonoDownmix,
     OptionRow::RetailTileCrop,
     OptionRow::RetailObjectWindow,
+    OptionRow::PalClock,
     OptionRow::Retail,
 ];
 
 /// The rows of this host: [`SETTINGS_ROWS_DESKTOP`], or that list as a phone
 /// or handheld lists it (`launcher::mobile_rows`: the touch rows in, the
-/// window rows out).
+/// window rows out); the PAL speed row only while the session's disc is a
+/// PAL one (`launcher::row_listed`).
 pub(super) fn settings_rows() -> &'static [OptionRow] {
-    static MOBILE: std::sync::OnceLock<Vec<OptionRow>> = std::sync::OnceLock::new();
-    if crate::platform::get().is_none() {
-        return &SETTINGS_ROWS_DESKTOP;
-    }
-    MOBILE.get_or_init(|| {
+    type Rows = std::sync::OnceLock<Vec<OptionRow>>;
+    static LISTS: [Rows; 4] = [const { Rows::new() }; 4];
+    let mobile = crate::platform::get().is_some();
+    let pal = crate::launcher::pal_disc();
+    LISTS[usize::from(mobile) * 2 + usize::from(pal)].get_or_init(|| {
         let mut rows: Vec<OptionRow> = SETTINGS_ROWS_DESKTOP
             .iter()
             .copied()
-            .filter(|r| *r != OptionRow::Fullscreen)
+            .filter(|r| !mobile || *r != OptionRow::Fullscreen)
+            .filter(|r| pal || *r != OptionRow::PalClock)
             .collect();
-        let at = rows
-            .iter()
-            .position(|r| group_of(*r) == "Window")
-            .unwrap_or(rows.len());
-        rows.splice(at..at, crate::launcher::TOUCH_ROWS);
+        if mobile {
+            let at = rows
+                .iter()
+                .position(|r| group_of(*r) == "Window")
+                .unwrap_or(rows.len());
+            rows.splice(at..at, crate::launcher::TOUCH_ROWS);
+        }
         rows
     })
 }
@@ -992,6 +997,7 @@ impl PlayWindowApp {
                     r.set_dynamic_lighting(self.dynamic_lighting);
                 }
             }
+            OptionRow::PalClock => self.apply_pal_clock(),
             _ if !row.is_game_option() => {
                 self.set_world_switches(&switches.switches);
                 self.remember_switch(|stored| copy_changed(&before, &switches.switches, stored));
@@ -1001,6 +1007,24 @@ impl PlayWindowApp {
         }
         self.session.apply_option_knobs(&self.options_state, None);
         self.persist_and_apply_options();
+    }
+
+    /// Put the sim and the music on the clock `OptionsState::pal_clock`
+    /// asks for: the PAL console's 50 Hz on a PAL disc with the row on, the
+    /// USA 60 Hz otherwise. The stepper is re-rated only on a change (its
+    /// backlog drops); a playing score moves over at its next flush.
+    pub(in crate::window) fn apply_pal_clock(&mut self) {
+        use legaia_engine_field::frame_step::VsyncRate;
+        let rate = if self.options_state.pal_clock && crate::launcher::pal_disc() {
+            VsyncRate::Pal
+        } else {
+            VsyncRate::Ntsc
+        };
+        if self.sim_stepper.tick_secs() != rate.tick_secs() {
+            self.sim_stepper.set_rate(rate);
+            log::info!("play-window: {} vsyncs a second", rate.hz());
+        }
+        legaia_engine_audio::sequencer::set_vsync_hz(rate.hz());
     }
 
     /// Pick the chrome's palette from the row's choice and the window.
@@ -1089,6 +1113,9 @@ impl PlayWindowApp {
         }
         self.session.apply_option_knobs(&self.options_state, None);
         self.persist_and_apply_options();
+        // Lifting the pins hands a `--pal-50hz` session back the stored
+        // PAL speed row.
+        self.apply_pal_clock();
         self.remember_switch(|s| s.retail = on);
     }
 
@@ -1506,7 +1533,7 @@ pub(super) fn copy_changed(
 #[cfg(test)]
 mod tests {
     use super::*;
-    const SETTINGS_ROWS: [OptionRow; 64] = SETTINGS_ROWS_DESKTOP;
+    const SETTINGS_ROWS: [OptionRow; 65] = SETTINGS_ROWS_DESKTOP;
 
     /// A controller line names the buttons the game's Cross and Circle are on.
     #[test]

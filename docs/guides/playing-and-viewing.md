@@ -387,6 +387,7 @@ applies.
 | Sound | Mono output | `legaia-options.toml` | - | off |
 | Original game | Original ground culling (`retail_view_window`) | `legaia-options.toml` | - | on |
 | Original game | Original prop culling (`retail_static_window`) | `legaia-options.toml` | - | on |
+| Original game | PAL speed (50 Hz) (`pal_clock`, `--pal-50hz`; listed with a PAL disc only) | `legaia-options.toml` | - | off |
 | Original game | No enhancements (`--retail`) | `launcher.toml` | - | off |
 
 A row with a key of its own in the game names that key after its label, in

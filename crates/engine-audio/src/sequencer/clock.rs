@@ -66,7 +66,21 @@ impl Sequencer {
             if self.flush_pos >= self.flush_samples {
                 self.flush_pos = 0;
                 self.flush_period(spu);
+                self.follow_vsync_rate();
             }
+        }
+    }
+
+    /// Take up the rate [`super::set_vsync_hz`] last chose, at a flush
+    /// boundary: a score playing when the PAL clock is switched on or off
+    /// moves to the new vsync with its next period, and the tempo budget,
+    /// read every vsync, follows the new divisor from there. A no-op while
+    /// the rate stands (always, on the 60 Hz default).
+    fn follow_vsync_rate(&mut self) {
+        let hz = super::vsync_hz();
+        if hz != self.tick_divisor {
+            self.tick_divisor = hz;
+            self.flush_samples = u64::from(SPU_INTERNAL_RATE / hz);
         }
     }
 

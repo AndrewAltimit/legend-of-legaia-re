@@ -44,7 +44,7 @@
       <tr><td>Legaia Explorer, asset viewer</td><td>read through the map</td><td>same</td><td>same</td><td>Explorer launched and looked at</td></tr>
       <tr><td>Browser play page</td><td>by the same code</td><td>same</td><td>same</td><td>title and opening narration, in headless Chromium</td></tr>
       <tr><td>Patcher, randomizer, translation import, disc patches</td><td>USA only</td><td>USA only</td><td>USA only</td><td>USA only</td></tr>
-      <tr><td>50 Hz timing (<code>--pal-50hz</code>, off by default)</td><td>yes</td><td>yes</td><td>yes</td><td>yes</td></tr>
+      <tr><td>50 Hz timing (<em>PAL speed</em> row, <code>--pal-50hz</code>; off by default)</td><td>yes</td><td>yes</td><td>yes</td><td>yes, ticks and music timed</td></tr>
     </tbody>
   </table>
   </div>
@@ -113,7 +113,7 @@
   <p>The 5% without a counterpart is what was rewritten: the string pools, the text renderer, and the two routines whose rules differ. The PAL programs install an enemy's stats without the NTSC-U battle-load boost, and pay half the record's gold and its whole EXP where NTSC-U pays a quarter and three quarters (<a href="builds.html#regional-differences">builds</a>). All four PAL executables carry both differences, and the engine keys both on the disc's build: a session on a PAL disc pays the PAL spoils and installs its monsters unboosted. The new-game bag differs too, and is read from the disc's own routine.</p>
   <h3 id="what-a-50-hz-clock-changes">What a 50 Hz clock changes</h3>
   <p>Every PAL program switches the console to PAL video at boot (a <code>SetVideoMode(1)</code> call the USA boot does not make) and keeps the USA program's per-vsync steps, so a PAL console plays every frame-counted step at five sixths of the USA pace. The only timing constants it changes are the adaptive frame step's hblank thresholds, for a 313-line field, and two limits of the escape-timer actor. The music keeps its tempo: the PAL sound start calls <code>SsSetTickMode(4)</code> where the USA one calls <code>SsSetTickMode(1)</code>, which sets libsnd's tick divisor to 50, so the tempo budget is spent fifty times a second. The XA voice banks are about 18.5% longer on a PAL disc and the movies are payload-identical.</p>
-  <p>The engine runs a PAL disc at the USA pace by default, which removes the PAL slowdown. <code>play-window --pal-50hz</code> runs the PAL clock instead: fifty game frames a second and the music sequencer on the 50 Hz tick.</p>
+  <p>The engine runs a PAL disc at the USA pace by default, which removes the PAL slowdown. The <em>PAL speed (50 Hz)</em> option runs the PAL clock instead: fifty game frames a second and the music sequencer on the 50 Hz tick. The launcher, the game's F12 page and the browser play page list it only while a PAL disc is in use, and it switches live; <code>play-window --pal-50hz</code> holds it on for a session. On the Spanish disc the game measures 49.9 ticks a second with it on and 59.7 with it off, and the music keeps its tempo across a switch.</p>
 </section>
 
 <section class="doc-section" id="overlay-load-addresses" data-doc="overlay-load-addresses">

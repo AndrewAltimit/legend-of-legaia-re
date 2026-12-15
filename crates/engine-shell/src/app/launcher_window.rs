@@ -538,8 +538,10 @@ const LIST_INSET: i32 = 5;
 const VISIBLE_LINES: usize = visible_lines(0);
 /// The option list's length in lines: its rows, its group headings and the
 /// closing *All options back to default* row.
+/// The PAL speed row is not counted: listed on a PAL disc alone, it is the
+/// one line a whole-list window scrolls for there.
 const OPTION_LINES: usize = {
-    let mut n = OPTION_ROWS.len() + 1;
+    let mut n = OPTION_ROWS.len();
     let mut i = 0;
     while i < OPTION_ROWS.len() {
         if OPTION_ROWS[i].0.is_some() {
@@ -1156,6 +1158,18 @@ impl LauncherApp {
         self.disc = disc;
         self.atlas = None;
         self.upload_font();
+        self.note_pal_disc();
+    }
+
+    /// List the PAL speed row while the disc Play takes is a PAL one: the
+    /// disc in use, else the one on offer (`launcher::set_pal_disc`).
+    fn note_pal_disc(&self) {
+        let disc = self
+            .disc
+            .as_ref()
+            .or(self.found_disc.as_ref())
+            .or(self.recent_offer.as_ref());
+        launcher::set_pal_disc(disc.is_some_and(|d| d.version().is_pal()));
     }
 
     fn upload_font(&mut self) {
@@ -4204,7 +4218,7 @@ impl LauncherApp {
     /// Put the focus on the first row of section `name`, at the top of the
     /// list.
     fn go_to_section(&mut self, name: &str) {
-        let Some(i) = launcher::OPTION_ROWS
+        let Some(i) = launcher::option_rows()
             .iter()
             .position(|(h, _)| *h == Some(name))
         else {
@@ -4938,6 +4952,7 @@ impl LauncherApp {
     }
 
     fn redraw(&mut self, evl: &ActiveEventLoop) {
+        self.note_pal_disc();
         self.reset_armed &= (self.focus == Item::BindReset && self.panel == Panel::Controls)
             || (self.focus == Item::OptReset && self.panel == Panel::Options);
         let Some(atlas) = self.atlas.as_ref() else {

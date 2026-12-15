@@ -47,7 +47,7 @@ The text encoding, the accent cells and the route that lifts an official transla
 | Legaia Explorer, asset viewer | read through the map | same | same | Explorer launched and looked at |
 | Browser play page | by the same code | same | same | title and opening narration, in headless Chromium |
 | Patcher, randomizer, translation import, disc patches | USA only | USA only | USA only | USA only |
-| 50 Hz timing (`--pal-50hz`, off by default) | yes | yes | yes | yes |
+| 50 Hz timing (*PAL speed* row, `--pal-50hz`; off by default) | yes | yes | yes | yes, ticks and music timed |
 
 "Yes" rows are backed by a run or a test: the disc-gated tests (set `LEGAIA_PAL_DISC_BIN` to any of the four images; `crates/engine-scene/tests/pal_disc_real.rs` holds most of them) and `play-window` runs whose screenshots were looked at. The battle is one random encounter in the first cave on each disc: the round prompt, the ring, a Seru spell and its damage.
 
@@ -123,7 +123,7 @@ Every PAL program switches the console to PAL video at boot and leaves the game'
 - **Music.** The sound start calls `SsSetTickMode(4)` where the NTSC-U one calls `SsSetTickMode(1)` (`0x80026688`), and libsnd's arm for mode `4` installs a tick divisor of `50` where mode `1` installs `60` ([`sequencer.md`](../subsystems/audio/sequencer.md#where-wall-clock-tempo-becomes-an-integer-tick-step)). The tempo budget is spent fifty times a second, so a score keeps its tempo in seconds within the budget's rounding; per-vsync volume slides run at the slower tick.
 - **Streamed audio and video.** The XA voice banks are about 18.5% longer on a PAL disc, the same coding at more sectors, and the movies are payload-identical. The engine plays a bank at the length the disc gives it.
 
-The engine runs a PAL disc at the NTSC-U pace by default: the port's clock ticks sixty times a second on every disc, which removes the PAL slowdown. `play-window --pal-50hz` on a PAL disc runs the PAL clock instead: the sim on a 50 Hz `SimStepper` (`frame_step::VsyncRate::Pal`) and every sequencer on 882-sample flush periods with the divisor `50`. The two escape-timer limits keep their NTSC-U values in both modes.
+The engine runs a PAL disc at the NTSC-U pace by default: the port's clock ticks sixty times a second on every disc, which removes the PAL slowdown. The *PAL speed (50 Hz)* option (`OptionsState::pal_clock`) runs the PAL clock instead: the sim on a 50 Hz `SimStepper` (`frame_step::VsyncRate::Pal`) and every sequencer on 882-sample flush periods with the divisor `50`. The launcher, the game's `F12` page and the browser play page list the row only while a PAL disc is the one in use; `play-window --pal-50hz` holds it on for a session. It switches live: the stepper re-rates at once and a playing score takes the new rate at its next flush period, keeping its tempo across the switch. Measured on the Spanish disc in Rim Elm (`play-window` under Xvfb, ticks counted from the window's pacing log over about 30 s): 49.9 ticks a second with the row on, 59.7 with it off, and 60.0 on the USA disc with it on. A score of quarter notes at 120 BPM keys every 0.500 s at 60 Hz, at 50 Hz, and on either side of a switch made mid-score. The two escape-timer limits keep their NTSC-U values in both modes.
 
 ## Overlay load addresses
 

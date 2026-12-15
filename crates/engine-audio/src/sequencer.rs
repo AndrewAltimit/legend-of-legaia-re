@@ -211,8 +211,10 @@ pub const FLUSH_SAMPLES: u64 = (SPU_INTERNAL_RATE / 60) as u64;
 /// for the PAL clock ([`set_vsync_hz`]).
 static VSYNC_HZ: std::sync::atomic::AtomicU32 = std::sync::atomic::AtomicU32::new(60);
 
-/// Clock every sequencer created from here on at `hz` vsyncs a second: `50`
-/// on the PAL clock, `60` otherwise (any other value reads as `60`).
+/// Clock every sequencer at `hz` vsyncs a second: `50` on the PAL clock,
+/// `60` otherwise (any other value reads as `60`). A sequencer created from
+/// here on starts on it; one already playing takes it up at its next flush
+/// boundary.
 ///
 /// A PAL program calls `SsSetTickMode(4)` where the NA one calls
 /// `SsSetTickMode(1)` (Spanish `0x80026688`, `li a0,4`, against NA
