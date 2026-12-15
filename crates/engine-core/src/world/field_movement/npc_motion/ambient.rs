@@ -704,6 +704,79 @@ impl World {
         order[..ahead].iter().copied().collect()
     }
 
+    /// Whether the scene host's walk-on dispatch, behind this tick, spawns a
+    /// record on the player's crossing this frame.
+    ///
+    /// Retail's tile compare runs in the player's node (`FUN_801D1EC4` from
+    /// the settle), the new record's context node sits in list
+    /// `_DAT_8007C34C` and the placements in `_DAT_8007C354`, so the walk
+    /// (`FUN_8002519C`) runs the record's first slice before any placement's
+    /// driver `FUN_8003BC08`. A slice that raises the system lock
+    /// (`_DAT_1F800394 & 0x400`) or engages the player stands every stream on
+    /// that frame. The port's compare runs behind the world tick, so on a
+    /// spawning crossing the streams wait for it
+    /// ([`Self::run_owed_field_npc_ambient`]). `rayman` `P2[14]`'s cutscene
+    /// film holds three villagers mid-turn on the spawn frame; ticked ahead
+    /// of the slice each took one more `0x80` step than retail's.
+    ///
+    /// The test is the dispatch's own, short of the record's install gate: a
+    /// changed tile on a game frame, under no script, admitted by its cell
+    /// and the player's movement lock, whose first kind-1 record has a
+    /// non-zero gate. Only a scene host seats the tiles.
+    // REF: FUN_801D1EC4, FUN_8002519C, FUN_8003BC08
+    pub(crate) fn walk_on_spawn_due(&self) -> bool {
+        if self.npcs.walk_on_spawn_tiles.is_empty() || !self.clock.game_tick_fired {
+            return false;
+        }
+        let Some(last) = self.npcs.walk_on_last_tile else {
+            return false;
+        };
+        let Some(actor) = self
+            .player_actor_slot
+            .and_then(|s| self.actors.get(usize::from(s)))
+        else {
+            return false;
+        };
+        let (tx, tz) = (
+            i32::from(actor.move_state.world_x) >> 7,
+            i32::from(actor.move_state.world_z) >> 7,
+        );
+        if !(0..=0x7F).contains(&tx) || !(0..=0x7F).contains(&tz) {
+            return false;
+        }
+        let tile = (tx as u8, tz as u8);
+        if tile == last || !self.npcs.walk_on_spawn_tiles.contains(&tile) {
+            return false;
+        }
+        let cell = self
+            .terrain
+            .object_cells
+            .get(usize::from(tile.1) * 0x80 + usize::from(tile.0))
+            .copied()
+            .unwrap_or(legaia_engine_field::field_warp_tile::WALK_ON_CELL_MASK);
+        let locked =
+            actor.move_state.flags & legaia_engine_field::field_warp_tile::MOVEMENT_LOCK != 0;
+        legaia_engine_field::field_warp_tile::cell_admits_walk_on(cell)
+            && !locked
+            && !self.name_entry_active()
+            && self.board.grid.is_none()
+            && self.active_fmv().is_none()
+            && !self.field_scripts_held_for_battle()
+            && !self.cutscene_timeline_active()
+            && !self.dialogue_owns_input()
+            && !self.script_context_engages_player()
+    }
+
+    /// The streams [`Self::walk_on_spawn_due`] held for the walk-on dispatch:
+    /// the scene host runs them behind it, and a tick no host followed runs
+    /// them at the head of the next.
+    pub fn run_owed_field_npc_ambient(&mut self) {
+        if std::mem::take(&mut self.npcs.ambient_owed) {
+            self.tick_field_npc_ambient();
+            self.tick_field_npc_heights();
+        }
+    }
+
     pub fn tick_field_npc_ambient(&mut self) {
         self.tick_object_ambient();
         if self.npcs.ambient.is_empty() {
@@ -1398,5 +1471,59 @@ mod release_hold_tests {
             w.npcs.ambient_engage_owner,
             Some(AmbientEngageOwner::Placement(1))
         );
+    }
+}
+
+#[cfg(test)]
+mod walk_on_spawn_tests {
+    use crate::world::World;
+
+    fn crossing_world() -> World {
+        let mut w = World::new();
+        w.player_actor_slot = Some(1);
+        let a = w.spawn_actor(1);
+        // Tile (10, 12).
+        a.move_state.world_x = 10 * 128 + 64;
+        a.move_state.world_z = 12 * 128 + 64;
+        w.clock.game_tick_fired = true;
+        w.npcs.walk_on_spawn_tiles = vec![(10, 12)];
+        w.npcs.walk_on_last_tile = Some((9, 12));
+        w
+    }
+
+    #[test]
+    fn a_spawning_crossing_holds_the_streams_for_the_dispatch() {
+        let w = crossing_world();
+        assert!(w.walk_on_spawn_due());
+    }
+
+    #[test]
+    fn no_crossing_or_no_seat_holds_nothing() {
+        let mut w = crossing_world();
+        w.npcs.walk_on_last_tile = Some((10, 12));
+        assert!(!w.walk_on_spawn_due(), "the same tile is no crossing");
+        let mut w = crossing_world();
+        w.npcs.walk_on_spawn_tiles = vec![(11, 12)];
+        assert!(!w.walk_on_spawn_due(), "a tile with no spawning record");
+        let mut w = crossing_world();
+        w.npcs.walk_on_last_tile = None;
+        assert!(!w.walk_on_spawn_due(), "the entry's arrival compare");
+        let mut w = crossing_world();
+        w.clock.game_tick_fired = false;
+        assert!(!w.walk_on_spawn_due(), "a vsync that opens no frame");
+        let mut w = crossing_world();
+        w.actors[1].move_state.flags |= legaia_engine_field::field_warp_tile::MOVEMENT_LOCK;
+        assert!(
+            !w.walk_on_spawn_due(),
+            "the player's movement lock spends it"
+        );
+    }
+
+    #[test]
+    fn owed_streams_run_once() {
+        let mut w = crossing_world();
+        w.npcs.ambient_owed = true;
+        w.run_owed_field_npc_ambient();
+        assert!(!w.npcs.ambient_owed);
     }
 }

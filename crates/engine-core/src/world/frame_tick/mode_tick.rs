@@ -96,6 +96,8 @@ impl World {
             .map(|c| (self.score_tick, c));
         // A close left for a census no host ran (`World::close_pass_after_census`).
         self.close_pass_after_census();
+        // Streams a walk-on dispatch owed that no host ran.
+        self.run_owed_field_npc_ambient();
         // The CD drive runs on every vsync, held frame or not
         // (`World::tick_cast_drive`).
         self.tick_cast_drive();
@@ -1164,10 +1166,19 @@ impl World {
                 if actor_tick_fired && !intro_owns_walk {
                     // The part list walks ahead of the placements'.
                     self.run_banked_ambient_part_ticks();
-                    self.tick_field_npc_ambient();
-                    // The same driver's height arm (`FUN_8003BC08`), after
-                    // the tick moved anyone: the glide-class NPCs' Y.
-                    self.tick_field_npc_heights();
+                    // A crossing that spawns a walk-on record this frame
+                    // runs that record's first slice ahead of the streams
+                    // (`World::walk_on_spawn_due`): the streams wait for the
+                    // host's dispatch.
+                    if self.walk_on_spawn_due() {
+                        self.npcs.ambient_owed = true;
+                    } else {
+                        self.tick_field_npc_ambient();
+                        // The same driver's height arm (`FUN_8003BC08`),
+                        // after the tick moved anyone: the glide-class NPCs'
+                        // Y.
+                        self.tick_field_npc_heights();
+                    }
                 }
                 // Screen-effect widgets (mask / sprite / panel / letterbox,
                 // the ending-scene op-0x43 family) tick after the script step

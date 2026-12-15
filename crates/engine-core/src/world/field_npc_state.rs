@@ -410,6 +410,16 @@ pub struct FieldNpcState {
     /// slots whose clip the slice bound, each still owing the frame's own
     /// tick.
     pub(crate) owed_frame_ticks: Option<std::collections::BTreeSet<u8>>,
+    /// The tiles whose kind-1 crossing spawns a record (the first record on
+    /// the tile has a non-zero gate), seated by the scene host each tick
+    /// ahead of the world's; empty on a bare world.
+    pub walk_on_spawn_tiles: Vec<(u8, u8)>,
+    /// The scene host's last compared tile, seated with
+    /// [`Self::walk_on_spawn_tiles`].
+    pub walk_on_last_tile: Option<(u8, u8)>,
+    /// The frame's ambient streams wait behind the walk-on dispatch
+    /// ([`crate::world::World::run_owed_field_npc_ambient`]).
+    pub(crate) ambient_owed: bool,
     /// The anim-control word `+0x62` an `A2` poke's own consumer call saw
     /// (`jal 0x800204F8` at `0x801DEAB4`), per slot whose clip the hosts
     /// bind at the cue drain: the bind's step runs under it, ahead of the
@@ -520,6 +530,9 @@ impl FieldNpcState {
             phase_draws: std::collections::HashMap::new(),
             clip_rate_live: std::collections::BTreeSet::new(),
             owed_frame_ticks: None,
+            walk_on_spawn_tiles: Vec::new(),
+            walk_on_last_tile: None,
+            ambient_owed: false,
             poke_flags: std::collections::BTreeMap::new(),
             clip_bones: std::collections::HashMap::new(),
             glide_y: std::collections::HashMap::new(),

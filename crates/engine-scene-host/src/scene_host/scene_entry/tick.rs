@@ -670,6 +670,7 @@ impl SceneHost {
         // (`World::close_pass_after_census`).
         self.world.battle.pass_close_after_census = self.world.toggles.battle_poly_frame_cost;
         self.refresh_battle_prestage_plan();
+        self.seat_walk_on_spawn_tiles();
         let _ = self.world.tick();
         self.measure_fog_volume_light();
         // The arena hub's screens run every tick, including the ones after a
@@ -777,6 +778,9 @@ impl SceneHost {
         // A request still pending here is the one the hold just released.
         let released = self.world.pending_named_scene_transition.is_some();
         self.dispatch_walk_on_trigger();
+        // The streams the world held for this dispatch
+        // (`World::walk_on_spawn_due`) run behind the record's first slice.
+        self.world.run_owed_field_npc_ambient();
         // The walk-on record takes its first slice inside the dispatch, so
         // an exit record that opens on its `0x3F` (`dolk` `P2[0]`, Drake
         // Castle's gate to `map01`) posts the scene change after the hold
