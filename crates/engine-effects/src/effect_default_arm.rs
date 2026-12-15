@@ -905,6 +905,9 @@ pub fn decode(b: &Build) -> Decoded {
     };
     let (vtop, ptop) = (rel(vtop), rel(ptop));
     let mut out = Decoded::default();
+    // Sized for what the build can hold, so a node decoded every frame does
+    // not regrow its lists.
+    out.verts.reserve((nvert as usize).min(b.bytes.len() / 8));
     for k in 0..nvert {
         let (Some(xy), Some(z)) = (rd(vtop + k * 8), rd(vtop + k * 8 + 4)) else {
             break;
@@ -915,10 +918,26 @@ pub fn decode(b: &Build) -> Decoded {
         return out;
     };
     let count = hdr & 0xFFFF;
+    out.packets
+        .reserve((count as usize).min(b.bytes.len() / PACKET_BYTES as usize));
     for k in 0..count {
         let p = ptop + 8 + k * PACKET_BYTES;
-        let w: Option<Vec<u32>> = (0..9).map(|n| rd(p + n * 4)).collect();
-        let Some(w) = w else { break };
+        // The packet's nine words, read up to the first that runs past the
+        // build (which ends the walk).
+        let mut w = [0u32; 9];
+        let mut whole = true;
+        for (n, word) in (0u32..).zip(w.iter_mut()) {
+            match rd(p + n * 4) {
+                Some(v) => *word = v,
+                None => {
+                    whole = false;
+                    break;
+                }
+            }
+        }
+        if !whole {
+            break;
+        }
         let idx = [w[7] & 0xFFFF, w[7] >> 16, w[8] & 0xFFFF, w[8] >> 16].map(|h| (h >> 3) as usize);
         if idx.iter().any(|&i| i >= out.verts.len()) {
             continue;
