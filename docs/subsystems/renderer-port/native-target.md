@@ -159,6 +159,16 @@ entry as a battle frame does, and the host's sample point drew a slanted wall
 seam a pixel off its walk every few rows: `rayman2_field_door_hop` reads `.9945`
 without the walk's spans and `.9998` with them.
 
+A corner another corner of the packet stands on is one corner of that outline. The ring
+builder `FUN_80028158` writes each slice of a disc as a quad with its apex twice (a
+battle body's ground shadow, a subtractive `GT4` fan), and the vertex stage finds a
+vertex's margin by the first corner at its position, so both copies take one margin:
+the corner's own, out along the edges to the nearest corners that stand elsewhere. With
+the margin of a zero-length edge instead, the apex stood a hair inside the slice and the
+host never offered the far half of the walk's top row, nor the pixels the walks of two
+slices both fill on their shared edge: `battle_item_target_gaza2_retail` lost `58` shadow
+pixels that way.
+
 The walk also decides which half of a split quad paints a pixel. PCSX-Redux draws
 a Gouraud or untextured quad's second half `(v1, v3, v2)` first and its first half
 `(v0, v1, v2)` over it (`drawPoly4TGEx4`, `drawPolyShade4`), and each half's

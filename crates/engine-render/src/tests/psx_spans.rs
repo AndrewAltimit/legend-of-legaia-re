@@ -358,3 +358,61 @@ fn abutting_quads_draw_each_pixel_once_per_walk() {
     }
     assert!(gaps > 0, "the unwidened halves miss nothing");
 }
+
+/// A fan's slice, its apex written twice (the ring builder `FUN_80028158`'s
+/// ground shadow, `battle_item_target_gaza2_retail`'s packet
+/// `(169,222) (169,222) (66,235) (72,222)` as the host lays it out). The
+/// vertex stage widens a vertex by the margin of the first corner standing
+/// where it stands (`quad_corner_slot`), so both copies of the apex must take
+/// one margin: the corner's own, out along the edges to the corners that
+/// stand elsewhere. Off by one copy, the apex stood a hair inside the slice's
+/// top row and the host never offered that row's far half to the walk that
+/// holds it: the shadow's edge rows went unsubtracted.
+#[test]
+fn a_fans_doubled_apex_widens_as_one_corner() {
+    let module = parse_wgsl(&crate::shaders::compose_psx_shader(
+        crate::shaders::VRAM_MESH_SHADER_SRC,
+    ));
+    let mut m = Machine::new(&module, Box::new(|_, _, _| [0; 4]));
+    let q: [(i32, i32); 4] = [(169, 222), (169, 222), (66, 235), (72, 222)];
+    let qx = Val::f(&q.map(|c| c.0 as f32));
+    let qy = Val::f(&q.map(|c| c.1 as f32));
+    let margin: Vec<(f64, f64)> = (0..4)
+        .map(|k| {
+            let f = m.function("pcsx_edge_margin");
+            let o = m
+                .call(
+                    f,
+                    vec![qx.clone(), qy.clone(), Val::u(&[4]), Val::I(vec![k])],
+                )
+                .expect("no discard")
+                .expect("a margin");
+            (f64::from(o.floats()[0]), f64::from(o.floats()[1]))
+        })
+        .collect();
+    assert_eq!(margin[0], margin[1], "the apex's two copies");
+    // The host's real half, `(v2, v1, v3)`, its corners widened as the vertex
+    // stage widens them (each by its position's first corner), offers every
+    // pixel of the walk's rows.
+    let corner = |k: usize| {
+        let first = (0..4).find(|&j| q[j] == q[k]).unwrap();
+        (
+            f64::from(q[k].0) + margin[first].0,
+            f64::from(q[k].1) + margin[first].1,
+        )
+    };
+    let [a, b, c] = [2usize, 1, 3].map(corner);
+    let area = (b.0 - a.0) * (c.1 - a.1) - (b.1 - a.1) * (c.0 - a.0);
+    for (y, l, r) in walk([q[2], q[1], q[3]]) {
+        for x in l..r {
+            let s = (f64::from(x) + 1.0 - 1.0 / 256.0, f64::from(y));
+            let w = |p: (f64, f64), q: (f64, f64)| {
+                ((q.0 - p.0) * (s.1 - p.1) - (q.1 - p.1) * (s.0 - p.0)) / area
+            };
+            assert!(
+                [w(b, c), w(c, a), w(a, b)].iter().all(|&v| v >= 0.0),
+                "pixel ({x}, {y}) is the walk's and the host does not offer it"
+            );
+        }
+    }
+}

@@ -280,8 +280,23 @@ fn pcsx_edge_margin(qx: vec4<f32>, qy: vec4<f32>, n: u32, k: i32) -> vec2<f32> {
     if (area == 0.0) {
         return vec2<f32>(0.0);
     }
-    let a = q[k] - q[prev[k]];
-    let b = q[next[k]] - q[k];
+    // A corner another corner stands on (a fan's apex, written twice by the
+    // ring builder `FUN_80028158`) is one corner of the outline: its edges run
+    // to the nearest corners that stand elsewhere. Both copies then stand a hair
+    // out along the same two edges, whichever of them the vertex stage's
+    // position match names (`quad_corner_slot` takes the first).
+    var p = prev[k];
+    var nx = next[k];
+    for (var s = 0u; s < 2u; s = s + 1u) {
+        if (all(q[p] == q[k])) {
+            p = prev[p];
+        }
+        if (all(q[nx] == q[k])) {
+            nx = next[nx];
+        }
+    }
+    let a = q[k] - q[p];
+    let b = q[nx] - q[k];
     let side = sign(area);
     var na = vec2<f32>(a.y, -a.x) * side;
     var nb = vec2<f32>(b.y, -b.x) * side;
