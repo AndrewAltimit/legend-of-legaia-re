@@ -264,8 +264,14 @@ of a ground quad's top row from the wall above it. Three things follow the entry
   and the pair links as the interleave. The play page draws the body as one hybrid
   mesh in walk order, the same places. A hair facet that paints over the face quad it
   shares an entry with keeps that tie (Vahn and Noa in `conc3_ceremony_gala_box`,
-  `.9996`); of the field stills it moves, none falls more than `.00003`. A static
-  mesh and a placed object's halves keep the block order, textured first;
+  `.9996`); of the field stills it moves, none falls more than `.00003`. The lead's
+  textured half is the one draw of its rank: any other actor the actor pass draws
+  links two ranks on (`DrawLists::lead_draw`), so it never shares the lead's base.
+  A static mesh, a placed object's and a decoration cell's halves keep the block
+  order, textured first: walked and paired the same way, the field stills read
+  `-.0004` net (`deene_field_card_walk` `.99905` to `.99833` against
+  `urudre2_king_nebular_dialog` `.99944` to `.99975`), so retail's order there is not
+  settled by the walk alone;
 - a sorted ground cell (`(max SZ >> 5) + 2`) stands behind every mesh primitive of its
   entry and ahead of the sheets (`field_sorted_cell_depth`, a quarter of a link short
   of the entry's far edge);
