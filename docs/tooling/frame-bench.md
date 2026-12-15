@@ -349,6 +349,15 @@ These are shapes that recur, not measurements:
   (`tmd_to_vram_mesh_posed_placed_into`), and a small rebuilt mesh takes back
   the pooled buffer that already holds its bytes, since every queue write is a
   staging allocation in the driver.
+- **A whole-scene stream re-sent for a few moving vertices.** The dance hall hands the
+  single-mesh renderer all of its corners every frame while only the bodies move, and its
+  ambient tree repaints a few VRAM rows. The renderer keeps the last upload and sends only
+  the span that moved (and the corner records that read it); the ambient image crosses as
+  the rows it wrote (`play_mg_dance_ambient_step_rows`), and the hall's drawable subsets only
+  when they change (`play_mg_dance_visible_serial`).
+- **A buffer re-specified each frame is not free on the page.** Replacing a re-posed body's
+  `bufferSubData` with `bufferData` (so the GPU need not finish last frame's store first)
+  cost a third of the uncapped battle rate on ANGLE's GL backend; the in-place write stays.
 - **Shadow layers multiply the draw count.** A draw wholly outside a lamp's
   frustum writes no depth to that layer, so both hosts test each mesh's box per
   light. See [`renderer-port.md`](../subsystems/renderer-port.md#frame-profiler).
