@@ -183,6 +183,19 @@ pub fn dialog_row_draws_into(
             start = i;
             continue;
         }
+        // A PAL build's pen position `0xC1 n`: the pen goes to the row's
+        // left edge plus `n` (French `0x80037138..0x8003714C`). Only a PAL
+        // session leaves the pair in a page (`RegionRules::text_pen_escape`);
+        // the NA renderer never sees it.
+        if bytes[i] == PEN_ESCAPE
+            && let Some(&n) = bytes.get(i + 1)
+        {
+            run(&bytes[start..i], &mut x, ink, out);
+            x = pen.0 + i32::from(n);
+            i += 2;
+            start = i;
+            continue;
+        }
         // Step whole pairs, so an operand is never read as a lead.
         i += if matches!(bytes[i], 0xCE | 0xCF) {
             2
@@ -192,6 +205,10 @@ pub fn dialog_row_draws_into(
     }
     run(&bytes[start..i.min(bytes.len())], &mut x, ink, out);
 }
+
+/// A PAL build's pen-position escape: `0xC1 n` puts the pen `n` pixels right
+/// of the row's left edge ([`dialog_row_draws_into`]).
+pub const PEN_ESCAPE: u8 = 0xC1;
 
 /// The ink the field pager stages before its rows: `7`, the dialogue white.
 pub const DIALOG_DEFAULT_INK: u8 = 7;
@@ -281,6 +298,23 @@ mod tests {
         let sprite = d.iter().find(|t| t.dst.2 == 16).expect("the sprite draws");
         assert_eq!(sprite.dst.1, 18, "y_offset -2 from the row pen");
         assert_eq!(sprite.color, [1.0, 1.0, 1.0, MENU_TEXT_WHITE[3]]);
+    }
+
+    /// A PAL pen escape moves the pen to the row's left edge plus its
+    /// operand and draws nothing: the Italian prize list's prices line up
+    /// whatever the item name's width.
+    #[test]
+    fn a_pen_escape_tabs_to_its_column() {
+        let font = legaia_font::synthetic_for_tests();
+        let mut ink = DIALOG_DEFAULT_INK;
+        for name in [&b"A"[..], b"ABCD"] {
+            let mut row = name.to_vec();
+            row.extend([PEN_ESCAPE, 0x40, b'9']);
+            let mut out = Vec::new();
+            dialog_row_draws_into(&font, &row, (10, 20), &mut ink, &mut out);
+            assert_eq!(out.len(), name.len() + 1, "the escape draws nothing");
+            assert_eq!(out.last().unwrap().dst.0, 10 + 0x40);
+        }
     }
 
     /// A speaker tag's colour pairs restage the ink: `CF 04` prints the name

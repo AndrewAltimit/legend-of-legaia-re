@@ -123,7 +123,10 @@ Every PAL program switches the console to PAL video at boot and leaves the game'
 - **Music.** The sound start calls `SsSetTickMode(4)` where the NTSC-U one calls `SsSetTickMode(1)` (`0x80026688`), and libsnd's arm for mode `4` installs a tick divisor of `50` where mode `1` installs `60` ([`sequencer.md`](../subsystems/audio/sequencer.md#where-wall-clock-tempo-becomes-an-integer-tick-step)). The tempo budget is spent fifty times a second, so a score keeps its tempo in seconds within the budget's rounding; per-vsync volume slides run at the slower tick.
 - **Streamed audio and video.** The XA voice banks are about 18.5% longer on a PAL disc, the same coding at more sectors, and the movies are payload-identical. The engine plays a bank at the length the disc gives it.
 
-The engine runs a PAL disc at the NTSC-U pace by default: the port's clock ticks sixty times a second on every disc, which removes the PAL slowdown. The *PAL speed (50 Hz)* option (`OptionsState::pal_clock`) runs the PAL clock instead: the sim on a 50 Hz `SimStepper` (`frame_step::VsyncRate::Pal`) and every sequencer on 882-sample flush periods with the divisor `50`. The launcher, the game's `F12` page and the browser play page list the row only while a PAL disc is the one in use; `play-window --pal-50hz` holds it on for a session. It switches live: the stepper re-rates at once and a playing score takes the new rate at its next flush period, keeping its tempo across the switch. Measured on the Spanish disc in Rim Elm (`play-window` under Xvfb, ticks counted from the window's pacing log over about 30 s): 49.9 ticks a second with the row on, 59.7 with it off, and 60.0 on the USA disc with it on. A score of quarter notes at 120 BPM keys every 0.500 s at 60 Hz, at 50 Hz, and on either side of a switch made mid-score. The two escape-timer limits keep their NTSC-U values in both modes.
+The engine runs a PAL disc at the NTSC-U pace by default: the port's clock ticks sixty times a second on every disc, which removes the PAL slowdown. The *PAL speed (50 Hz)* option (`OptionsState::pal_clock`) runs the PAL clock instead: the sim on a 50 Hz `SimStepper` (`frame_step::VsyncRate::Pal`) and every sequencer on 882-sample flush periods with the divisor `50`. The launcher, the game's `F12` page and the browser play page list the row only while a PAL disc is the one in use; `play-window --pal-50hz` holds it on for a session.
+
+It switches live: the stepper re-rates at once and a playing score takes the new rate at its next flush period, keeping its tempo across the switch.
+Measured on the Spanish disc in Rim Elm (`play-window` under Xvfb, ticks counted from the window's pacing log over about 30 s): 49.9 ticks a second with the row on, 59.7 with it off, and 60.0 on the USA disc with it on. A score of quarter notes at 120 BPM keys every 0.500 s at 60 Hz, at 50 Hz, and on either side of a switch made mid-score. The two escape-timer limits keep their NTSC-U values in both modes.
 
 ## Overlay load addresses
 
@@ -245,6 +248,10 @@ The first block of the opening narration was dropped because its first page spel
 
 `ñ`, `¿` and `¡` draw in retail's name grid and first dialog, and the engine draws `¡` in the same dialog line.
 
+Every PAL text preprocessor copies an escape `0xC1 n` with `n >= 8` (other than the leader's `0x63`) through unchanged (French `0x80036DD0..0x80036DF8`, Italian `0x80037374..0x800373A0`, the same arm in the German and Spanish programs), and the line renderer takes it as a pen position: the pen goes to the line's left edge plus `n` (French `0x80037138..0x8003714C`). The NTSC-U preprocessor and `FUN_80036888` have no such arm.
+A scan of every dialog line on the five discs finds it on the Italian disc alone, in the casino's prize list (`koin1`, PROT 543: an item name, a colon, then `0xC1 0x86`..`0xC1 0xA1` before the price), where it lines the prices up; the other discs' `0xC1` arguments are the party slots `0..2` and the leader.
+A PAL session keeps the pair in the page (`RegionRules::text_pen_escape`) and the dialogue row moves its pen (`legaia_engine_ui::dialog_reading_box`).
+
 The French, German and Italian openings were recorded the same way; every full narration line the engine draws has the retail line's ink span on all three. The Italian narration's spacer lines read `üº` in retail - the two bytes its script puts on those pages are glyphs - and the engine draws them too. Neither recording shows a line the x-tab escape would move.
 
 ## The retail battle
@@ -266,9 +273,9 @@ The recordings are in `captures/film-retail/_w82-s3b/` (gitignored).
 
 - **Comparison with retail PAL** covers the Spanish and German discs from boot to the first pause menu, the French and Italian openings, and one Spanish battle. No shop or later scene was recorded on any disc.
 - **The AP gauge's fill** on a PAL disc scales to the shorter trough by the NTSC-U insets, on the status screen and the battle plate alike; the PAL fill routine is not traced.
-- **50 Hz.** `--pal-50hz` is a desktop switch only: the launcher, the browser play page and the options screen do not offer it, and the escape timer keeps its NTSC-U limits under it. See [above](#what-a-50-hz-clock-changes).
-- **The French and Italian x-tab.** Their text preprocessors pass `0xC1 n` (`n >= 8`) through as a pen position (French `0x80036DD0..0x80036DF8`, applied at `0x80037138..0x8003714C`); the engine reads `0xC1` as a name escape on every disc. No recorded line uses it.
-- **Battle chrome.** The Italian round prompt's second chip reads `Esegui`; only the Spanish battle was set beside a retail one.
+- **50 Hz.** The escape timer keeps its NTSC-U limits under the PAL clock. See [above](#what-a-50-hz-clock-changes).
+- **The x-tab's typing pace.** The pen escape (below) types as two units of the typewriter; the PAL glyph count's rule for it is not traced. Its drawn place is not compared with a retail recording.
+- **Battle chrome.** Only the Spanish battle was set beside a retail one. The Italian round prompt's second chip reads `Esegui` because the disc does: the Italian executable's chip pool holds `Auto`, `Comando`, `Tutti`, `PM`, `Attacca`, `Oggetto`, `Esegui`, `Inizia` in the slots where the NTSC-U one holds `Auto`, `Command`, `All`, `MP`, `Attack`, `Item`, `Run`, `Begin`, and its options screen renders the Field Move `Run` as `Esegui` too; the escape the confirm names is the battle overlay's `Fuggi`, as the Spanish one's is `Escapar`.
 - **RAM addresses.** A reader that recognises a routine by the address of a RAM cell, or by an instruction sequence the PAL build changed, does not match on a PAL disc. Mapping the cells needs pairs measured from aligned instructions on both builds, which the map does not carry yet.
 - **The patcher** writes USA addresses and refuses a PAL disc by name (`--allow-region-mismatch` overrides, and produces a corrupt image). The launcher does not offer disc patches on a PAL disc, and the play page's pack and patch tools are untested on one.
 - **Europe-English.** No image was available to measure. It needs one `build-map` run and a row in `BuildMap::for_version`.

@@ -227,6 +227,7 @@
   </table>
   </div>
   <p>The first block of the opening narration was dropped because its first page spells a word with an accented cell and the page reader took only ASCII; the German one, whose first crawl spells <code>ß</code> with a cell above the control bytes, dropped the same way. The title card's placement is the dialog pager's: its lines are padded, left-aligned and a box row apart on both builds. The French, German and Italian openings were recorded too, and every full narration line the engine draws has the retail line's ink span; the Italian narration's spacer lines read <code>üº</code> in retail, and the engine draws them.</p>
+  <p>Every PAL program reads a text escape <code>0xC1 n</code> with <code>n</code> of 8 or more (other than the leader's <code>0x63</code>) as a pen position, the line's left edge plus <code>n</code>; the USA program has no such rule. Of the five discs only the Italian one uses it, to line up the prices in the casino's prize list, and the engine moves the pen there too on a PAL disc.</p>
 </section>
 
 <section class="doc-section" id="the-retail-battle" data-doc="the-retail-battle">
@@ -250,9 +251,9 @@
   <ul class="bullets">
     <li><strong>Comparison with retail PAL</strong> covers the Spanish and German discs from boot to the first pause menu, the French and Italian openings, and one Spanish battle. No shop or later scene was recorded on any disc.</li>
     <li><strong>The AP gauge's fill</strong> on a PAL disc scales to the shorter trough; the PAL fill routine is not traced.</li>
-    <li><strong>50 Hz.</strong> <code>--pal-50hz</code> is a desktop switch only: the launcher, the browser play page and the options screen do not offer it.</li>
-    <li><strong>The French and Italian x-tab.</strong> Their text preprocessors pass <code>0xC1 n</code> (<code>n &gt;= 8</code>) through as a pen position; the engine reads <code>0xC1</code> as a name escape on every disc.</li>
-    <li><strong>Battle chrome.</strong> Only the Spanish battle was set beside a retail one.</li>
+    <li><strong>50 Hz.</strong> The escape timer keeps its USA limits under the PAL clock.</li>
+    <li><strong>The x-tab's typing pace.</strong> The pen escape types as two units of the typewriter, and its place is not compared with a retail recording.</li>
+    <li><strong>Battle chrome.</strong> Only the Spanish battle was set beside a retail one. The Italian round prompt's <code>Esegui</code> is the disc's own word for the USA <code>Run</code> chip (its options screen calls the Field Move <code>Run</code> that too).</li>
     <li><strong>RAM addresses.</strong> A reader that recognises a routine by the address of a RAM cell does not match on a PAL disc.</li>
     <li><strong>The patcher</strong> writes USA addresses and refuses a PAL disc by name; the play page's pack and patch tools are untested on one.</li>
     <li><strong>Europe-English.</strong> No image was available to measure; it needs one map.</li>
