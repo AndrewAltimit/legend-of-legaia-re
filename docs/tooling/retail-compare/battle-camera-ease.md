@@ -174,7 +174,7 @@ value whatever the two holds read. `koru_pre_*` (yaw `3445` to `3496` on case
 8, then `3595` on case 7; depth `6730` to `5998`; pitch `4073` to `4061`) read
 `image` `.735` one pass back, `.906` two with the pitch held, and `.976` with it
 walked; `cort_evolved_card_pre_doomsday` (depth `6270` to `5922`) `.820` to
-`.996`, and its patched twin `cort_evolved_pre_doomsday` `.743` to `.937`. A
+`.996`, and its patched twin `cort_evolved_pre_doomsday`. A
 target on its knockdown or get-up (case 8 on the held passes too), a framing
 style `2` / `3` and a monster's pull-in keep the one-pass pose.
 

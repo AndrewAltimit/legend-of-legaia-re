@@ -270,7 +270,7 @@ of a ground quad's top row from the wall above it. Three things follow the entry
   A static mesh, a placed object's and a decoration cell's halves keep the block
   order, textured first: walked and paired the same way, the field stills read
   `-.0004` net (`deene_field_card_walk` `.99905` to `.99833` against
-  `urudre2_king_nebular_dialog` `.99944` to `.99975`), so retail's order there is not
+  `urudre2_king_nebular_dialog` `.99950`), so retail's order there is not
   settled by the walk alone;
 - a sorted ground cell (`(max SZ >> 5) + 2`) stands behind every mesh primitive of its
   entry and ahead of the sheets (`field_sorted_cell_depth`, a quarter of a link short
@@ -362,7 +362,7 @@ so the tie lands on the same node on both
 ([host drift](../../tooling/host-drift/host-pair-findings.md#what-it-has-found)).
 
 A backdrop wall authored once a side, two faces over one outline with opposite windings, ties the same way, and the mirrored copy draws both. Its colour word `0x48000000` lowers the dispatcher's winding mask to `0x7FFFFFFF` (`0x80043520..0x80043540`), which every leaf's two-half `NCLIP` test then cannot fail (`0x80044E68..0x80044EAC` in `FUN_80044DC8`), so both faces reach one bucket and the one linked first paints last, whichever way it winds (a bucket draws its newest link first).
-`backdrop_shell_mesh` carries that copy once per winding and draws it under the cull, so each face's surviving twin has to stand at its face's own place in the list: it runs each primitive's reversed twin directly after it (a quad's two triangles together, the pairing its corners are read from), and the face first in the TMD keeps the tie. With the reversed run appended whole, a face that winds away in the forward run reached the frame after every forward face and lost; on `garmel`'s stage the wall band (`POLY_GT4`, CLUT `0x7643`) then drew its lit face (top colour `87` or `127`) over the `47` face retail's table draws last (`battle_garmel_party_vahn_tornado_flame_open` `1.000`, `battle_garmel_party_gala_flying_knee_mid` `.989` to `.994`). Grade `disassembly` + `capture`.
+`backdrop_shell_mesh` carries that copy once per winding and draws it under the cull, so each face's surviving twin has to stand at its face's own place in the list: it runs each primitive's reversed twin directly after it (a quad's two triangles together, the pairing its corners are read from), and the face first in the TMD keeps the tie. With the reversed run appended whole, a face that winds away in the forward run reached the frame after every forward face and lost; on `garmel`'s stage the wall band (`POLY_GT4`, CLUT `0x7643`) then drew its lit face (top colour `87` or `127`) over the `47` face retail's table draws last (`battle_garmel_party_vahn_tornado_flame_open` `1.000`, `battle_garmel_party_gala_flying_knee_mid` `.993`). Grade `disassembly` + `capture`.
 
 An arts after-image ghost links twenty buckets behind its own corners. The ghost
 walk draws each ghost through the body draw `FUN_80048A08` on a node whose `+0x10`
@@ -377,8 +377,8 @@ draw a ghost at its own pose with `DRAW_ORDER_FAR_BUCKETS` (the page's `meanDept
 each ghost scaled about the eye until it stands past its body, which a depth
 buffer needs and a link does not. On the battle stills the link rises fifteen and
 drops none: `battle_jou_nighto_v3_eye_beam_mid_cast` `.976` to `.994`,
-`battle_deene_ironman_jagged_earth_mid_cast` `.986` to `.996`,
-`battle_vahn_tri_somersault_super` `.971` to `.977`.
+`battle_deene_ironman_jagged_earth_mid_cast` `.983`,
+`battle_vahn_tri_somersault_super`.
 
 The battle's screen-space packets link among the scene's. `FUN_800485BC` links
 each weapon-trail band at its four corners' projector depths averaged

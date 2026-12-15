@@ -145,7 +145,7 @@ case aims at those positions - case 6 on a caster, case 0 on a member, case
   walked one root-motion step past retail's stop. The strike framing (case 7)
   then aimed at a pair `30` units off, and the near-camera ghost pass, which
   measures from the framing's point, left the skeleton solid where retail ghosts
-  it: `camera` `.852` to `.976`, `image` `.603` to `.786`. Seeding every
+  it. Seeding every
   combatant's heading, the target included after the strike, moves the corpus
   both ways: `rim_elm_gimard_victory`'s Gimard, struck twice, reads `.792` seeded so, `.909` without.
 
@@ -177,10 +177,10 @@ case aims at those positions - case 6 on a caster, case 0 on a member, case
   `743 / 743 / 280` of a stamp `1023 / 1023 / 0`, and Koru after Gala's
   Lightning Storm holds `0x1A8 / 0x1A8 / 0x357` where the screen, six vsyncs
   back, drew `0x178 / 0x178 / 0x387` (the replay stood at `0x190`;
-  `koru_pre_*` `.9196` to `.9988`, a sweep of the lag reading `.9274`, `.9988`
+  `koru_pre_*`, a sweep of the lag reading `.9274`, `.9988`
   and `.9470` at `4`, `6` and `8`). Monster seats draining a hit's blend take
   it the same way (`battle_jou_zenoir_v3_strike` `.9996`,
-  `koru_*_mid_cast` `.925` to `.975`..`.987`). `taiku_topaz_pre_hyper_heal` holds `0x17C0`
+  `koru_*_mid_cast`..`.987`). `taiku_topaz_pre_hyper_heal` holds `0x17C0`
   on all three seats and reads `.991` to `1.0`, `rugi_berserker_3_pre_spore_gas`
   `.994` to `1.0`. On `battle_taiku_topaz_hyper_heal_mid_cast` (`.988` to `.977`)
   retail draws far Vahn with the near-camera ghost's mode bits, which the

@@ -204,8 +204,8 @@ that flag and draws the second at its farthest corner, as the field pass
 does per draw; a prop takes its own record's flag. Every retail dance still
 then reads `1.000` within tolerance but `dancing` (`.989`), and its exact
 share rises over the per-pixel frame: `ready` `.958` to `.960`, `dancing`
-`.958` to `.959`, `judged` `.982` to `.985`, `go_in` `.969` to `.972`,
-`go_out` `.933` to `.949`. One beam on the go-out table's buckets `423..425`
+`.958` to `.959`, `judged` `.982` to `.985`, `go_in`,
+`go_out`. One beam on the go-out table's buckets `423..425`
 stands in another pose than the port's (whose copy lands off screen), unlit
 on this pass, so it costs that still nothing.
 

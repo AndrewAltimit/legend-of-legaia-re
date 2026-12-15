@@ -101,7 +101,7 @@ duellists hold still, and the frame read `0.611` against retail's with the
 crystals `70` to `90` px off. Every action drive but a `DoneHold` takes the
 displayed pose, also where its frame stays at the RAM's instant, and so does
 every command-menu drive, whose close-up is usually still easing in
-(`cort_evolved_battle_first_menu` `.947` to `.988`, `koru_strip_forced`
+(`cort_evolved_battle_first_menu`, `koru_strip_forced`
 `.904` to `.945`, `evil_medallion_rage_battle` `1.000`, the four
 `overworld_battle_bg_angle_*` frames to `.999`-`1.000`; no menu capture
 fell). The idle orbit that owns the yaw on the round prompt is the same

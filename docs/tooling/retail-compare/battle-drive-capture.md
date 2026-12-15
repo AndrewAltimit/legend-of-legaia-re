@@ -53,7 +53,7 @@ toward an endpoint the RAM holds; where it set out from is the replay's history.
 headless channel takes retail's live camera there (`RetailBattle::walk_arm_follow_aligned`,
 `BattleCamera::align_module_shot`), with the yaw put as far short of the engine's endpoint
 as retail's stood from its when the two endpoints agree within the yaw ease band (the
-follow heads for `3653` against retail's `3658`): `camera` `.878` to `1.000`. The image
+follow heads for `3653` against retail's `3658`). The image
 child keeps the displayed pose its `LEGAIA_BATTLE_CAM_ALIGN` seats, since walking the
 follow's table back stops on its last re-arm, not on the frame on screen.
 

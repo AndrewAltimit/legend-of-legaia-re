@@ -424,7 +424,7 @@ TR.z is that law over its own words). The Theeder Thunderbolt film shows the
 dolly at `25` or `26` a step-`2` pass. `battle_cave01_theeder_thunderbolt_mid_cast`
 holds accumulator `64` over depth `3072` (`3379`) and its screen stood on
 `3328`, which is where the near-camera Vahn draws: `image` `.977` to `.998`
-(`nighto_v3_eye_beam` `.996`, `pump_bat_windcutter` `.993` to `1.000`).
+(`nighto_v3_eye_beam` `.996`, `pump_bat_windcutter`).
 ## On the battle-frame cadence the flash is aligned too
 
 With
