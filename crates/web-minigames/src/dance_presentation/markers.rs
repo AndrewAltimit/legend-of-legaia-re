@@ -26,6 +26,11 @@ pub(crate) struct DanceMarkers {
     indices: Vec<u32>,
     /// `(tile index, this span's mesh value, first vertex, vertex count)`.
     spans: Vec<(usize, i16, usize, usize)>,
+    /// Each tile's rest mesh: its cell record's own (`EnvDraw::env_slot`),
+    /// which the tile draws until a clock names one of its row's - the
+    /// native window's `VenueMarkerGpu::rest_slot`. `None` with no cell
+    /// draw found.
+    rest: Vec<Option<i16>>,
     /// The hall's animated props ([`DanceVenue::props`]), each a span of
     /// the same block posed per frame.
     props: Vec<PropSpan>,
@@ -96,15 +101,19 @@ impl DanceMarkers {
         let tiles = self.floor.tiles();
         for &(tile, mesh, start, len) in &self.spans {
             let tile_state = tiles.get(tile);
-            let own = tile_state.and_then(|t| t.actor.mesh);
+            let has_span = |m: &i16| {
+                self.spans
+                    .iter()
+                    .any(|&(t, candidate, ..)| t == tile && candidate == *m)
+            };
+            let own = tile_state
+                .and_then(|t| t.actor.mesh)
+                .filter(|m| has_span(m));
             let named = tile_state
                 .and_then(|t| mesh_of(t.actor.class as usize))
-                .filter(|m| {
-                    self.spans
-                        .iter()
-                        .any(|&(t, candidate, ..)| t == tile && candidate == *m)
-                });
-            let current = named.or(own);
+                .filter(|m| has_span(m));
+            let rest = self.rest.get(tile).copied().flatten();
+            let current = named.or(own).or(rest);
             if current == Some(mesh) || len == 0 {
                 continue;
             }
@@ -293,12 +302,13 @@ fn bake_dance_marker_tiles(
         // (`dance_venue::split_marker_draws` matches the two by place), the
         // native window's marker placement; the tile's own place and turn
         // should no draw stand there.
-        let place = venue_markers
-            .iter()
-            .find(|m| {
-                let d = &m.venue_draw.draw;
-                [d.world_x, d.world_y, d.world_z] == tile.pos.map(i32::from)
-            })
+        let cell_draw = venue_markers.iter().find(|m| {
+            let d = &m.venue_draw.draw;
+            [d.world_x, d.world_y, d.world_z] == tile.pos.map(i32::from)
+        });
+        let rest = cell_draw.and_then(|m| i16::try_from(m.venue_draw.draw.env_slot).ok());
+        out.rest.push(rest);
+        let place = cell_draw
             .map(|m| m.venue_draw.placement())
             .unwrap_or_else(|| {
                 let mut psx = legaia_render_kernels::battle_intro::placement_rotation(
@@ -325,6 +335,13 @@ fn bake_dance_marker_tiles(
             {
                 meshes.push(m);
             }
+        }
+        // And the record's own, which the tile shows before its first step
+        // (the native window bakes it beside the row).
+        if let Some(r) = rest
+            && !meshes.contains(&r)
+        {
+            meshes.push(r);
         }
         for mesh in meshes {
             let Ok(slot) = usize::try_from(mesh) else {
@@ -587,6 +604,19 @@ mod marker_mesh_tests {
             spans: vec![(0, 3, 0, 2), (0, 5, 2, 1)],
             ..Default::default()
         }
+    }
+
+    /// With no clock naming a mesh and no step staged, the tile shows its
+    /// cell record's own mesh, as the native window draws its rest slot; a
+    /// named mesh still wins.
+    #[test]
+    fn an_unstepped_tile_shows_its_rest_mesh() {
+        let mut m = one_tile();
+        m.rest = vec![Some(5)];
+        let live = m.live_positions_for(|_| None, None).to_vec();
+        assert_eq!(live, [1.0, 2.0, 3.0, 1.0, 2.0, 3.0, 7.0, 8.0, 9.0]);
+        let live = m.live_positions_for(|_| Some(3), None).to_vec();
+        assert_eq!(live, [1.0, 2.0, 3.0, 4.0, 5.0, 6.0, 7.0, 8.0, 9.0]);
     }
 
     /// The running dance's clock names the mesh; a span off it collapses onto

@@ -605,7 +605,7 @@
       kind: 'dance', gen, world: origin, worldPos: world,
       markerBase,
       hall: {
-        records: true, full: buf.idx, castLen, key: null,
+        records: true, full: buf.idx, castLen, key: null, flat: buf.flat,
         envBase, envIdx: env.idx, envRecs, envOwner: owner(envRecs, ep.length / 3),
         markerIdx: markers ? markers.idx : null, markerRecs,
         markerOwner: markers ? owner(markerRecs, markers.pos.length / 3) : null,
@@ -624,7 +624,8 @@
    * record's kept triangles (the span cut, `play_mg_dance_env_visible_indices`
    * / `play_mg_dance_marker_visible_indices`) as one run under its own
    * placement, the hall's records in the window's draw order, then the
-   * marker block's, then the bodies under the identity. */
+   * marker block's, then the bodies under the identity - every textured
+   * run first, then every untextured one. */
   function recordIndices(rt, view, sc) {
     const hall = sc.hall;
     const r = view.renderer;
@@ -640,11 +641,20 @@
     const out = new Uint32Array(envIdx.length + mIdx.length + hall.castLen);
     const draws = [];
     let w = 0;
-    const emit = (idx, recs, owner, base) => {
+    /* The window draws each record's textured half in its textured list
+     * and its untextured half in its colour list, and links every
+     * textured draw ahead of every colour draw (`Renderer::link_bases`
+     * with no ranks staged): so all the textured runs - the hall's records,
+     * the marker block's, the bodies' - then all the untextured ones, in
+     * the same record order. A triangle's half is its first vertex's flag
+     * (alpha under 128 = untextured, as `semiPrimOrder` splits them). */
+    const flat = hall.flat;
+    const untex = (v) => !!(flat && flat.length && flat[v * 4 + 3] < 128);
+    const emit = (idx, recs, owner, base, textured) => {
       const counts = new Uint32Array(recs.length);
       for (let i = 0; i + 2 < idx.length; i += 3) {
         const k = owner[idx[i]];
-        if (k >= 0) counts[k] += 3;
+        if (k >= 0 && untex(idx[i] + base) !== textured) counts[k] += 3;
       }
       const at = new Uint32Array(recs.length);
       for (let k = 0; k < recs.length; k++) {
@@ -655,17 +665,23 @@
       }
       for (let i = 0; i + 2 < idx.length; i += 3) {
         const k = owner[idx[i]];
-        if (k < 0) continue;
+        if (k < 0 || untex(idx[i] + base) === textured) continue;
         const o = at[k];
         out[o] = idx[i] + base; out[o + 1] = idx[i + 1] + base; out[o + 2] = idx[i + 2] + base;
         at[k] = o + 3;
       }
     };
-    emit(envIdx, hall.envRecs, hall.envOwner, hall.envBase);
-    if (hall.markerIdx) emit(mIdx, hall.markerRecs, hall.markerOwner, sc.markerBase);
-    draws.push({ start: w, count: hall.castLen, psx: IDENTITY_MODEL, clean: IDENTITY_MODEL, cell: false, word: 1 });
-    out.set(hall.full.subarray(0, hall.castLen), w);
-    w += hall.castLen;
+    const castIdx = hall.full.subarray(0, hall.castLen);
+    for (const textured of [true, false]) {
+      emit(envIdx, hall.envRecs, hall.envOwner, hall.envBase, textured);
+      if (hall.markerIdx) emit(mIdx, hall.markerRecs, hall.markerOwner, sc.markerBase, textured);
+      const from = w;
+      for (let i = 0; i + 2 < castIdx.length; i += 3) {
+        if (untex(castIdx[i]) === textured) continue;
+        out[w++] = castIdx[i]; out[w++] = castIdx[i + 1]; out[w++] = castIdx[i + 2];
+      }
+      if (w > from) draws.push({ start: from, count: w - from, psx: IDENTITY_MODEL, clean: IDENTITY_MODEL, cell: false, word: 1 });
+    }
     r.singleFarRange = null;
     r.singleDraws = draws;
     r.updateIndices(w === out.length ? out : out.subarray(0, w));
