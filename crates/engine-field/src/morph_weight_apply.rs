@@ -328,6 +328,23 @@ pub struct MorphWeightActor {
     pub rest_pose: Vec<u8>,
     /// `+0x3C` / `+0x3E` / `+0x40` / `+0x6E`.
     pub envelope: MorphWeightEnvelope,
+    /// The weight the handler's last apply pass blended the mesh at:
+    /// `+0x6E` as it stood **before** the same call's tail stepped it.
+    /// `FUN_8002174C` reads the weight for the blend (`lh a3,0x6e(s4)` at
+    /// `0x80021838`) ahead of the ramp (`0x80021880..0x8002190C`), so the
+    /// mesh a frame draws trails the live word by one step.
+    pub posed: i16,
+}
+
+impl MorphWeightActor {
+    /// One call of `FUN_8002174C`: the apply pass blends at the live weight,
+    /// then the tail steps the envelope.
+    ///
+    /// PORT: FUN_8002174C
+    pub fn tick(&mut self, dt: u8) {
+        self.posed = self.envelope.weight;
+        self.envelope.tick(dt);
+    }
 }
 
 /// Build the `actor+0x90` rest-pose snapshot the spawner allocates and fills
@@ -593,6 +610,25 @@ mod tests {
             }
         }
         assert!(turns > 4, "only {turns} turns in 400 frames");
+    }
+
+    /// The handler blends at `+0x6E` before its tail steps it, so the mesh a
+    /// call leaves posed trails the live weight by one step.
+    #[test]
+    fn the_posed_weight_trails_the_live_word_by_one_step() {
+        let mut m = MorphWeightActor {
+            envelope: MorphWeightEnvelope {
+                weight: 0,
+                up_rate: 68,
+                down_rate: 68,
+                descending: false,
+            },
+            ..Default::default()
+        };
+        m.tick(2);
+        assert_eq!((m.posed, m.envelope.weight), (0, 136));
+        m.tick(2);
+        assert_eq!((m.posed, m.envelope.weight), (136, 272));
     }
 
     /// The two rates are independent - a fast rise with a slow fall spends

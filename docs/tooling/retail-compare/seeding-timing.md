@@ -366,6 +366,16 @@ the frame step). `jouine`'s flesh wall (`cort_evolved_pre_battle`) rises
 `51` / `81` per vsync, and seeded on the RAM's weights it was drawn six
 vsyncs more swollen than the frame on the TV.
 
+The `4C D8` morph-weight actors are taken back one step further
+(`retail_morph_weights`, `LEGAIA_SEAT_MORPH_WEIGHTS`). Their handler
+`FUN_8002174C` blends the mesh at `+0x6E` (`lh a3,0x6e(s4)` at `0x80021838`)
+before its tail steps the ramp (`0x80021880..0x8002190C`), so the mesh a frame
+draws trails the live word by one step, and the frame on screen stands three
+steps behind the RAM's weight. The engine keeps that order on both hosts: the
+blend reads the weight the last tick started from (`MorphWeightActor::posed`).
+`jagaroom_field_door_hop`'s six flesh-wall actors drew the walls one step
+swollen until both were in: the still reads `51` pixels off retail's.
+
 ## Walkers, the player and placed objects' clips
 
 The ambient walkers are clocks too - every placement the facing channel counts as

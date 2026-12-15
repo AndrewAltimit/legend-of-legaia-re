@@ -1658,14 +1658,19 @@ pub fn rewind_floor_bob(
 }
 
 /// Every `4C D8` morph-weight actor's envelope (`+0x0C == 0x8002174C`,
-/// [`legaia_engine_field::morph_weight_apply::MorphWeightEnvelope`]), taken back
-/// by the display lag the way [`retail_morphs`] takes its lanes: the frame on
-/// screen was built before the state's tick stepped the ramp.
+/// [`legaia_engine_field::morph_weight_apply::MorphWeightEnvelope`]) at the
+/// weight the frame on screen blended its mesh at: the RAM's taken back the
+/// display lag the way [`retail_morphs`] takes its lanes, and one step more,
+/// since the handler's apply pass reads `+0x6E` (`0x80021838`) before its
+/// tail steps it (`0x80021880..0x8002190C`). `jagaroom_field_door_hop`'s
+/// six actors seated two steps back drew the room's walls one step swollen
+/// past the capture (`9471` pixels off); three steps back, `51`.
+// REF: FUN_8002174C
 pub fn retail_morph_weights(
     ram: &[u8],
 ) -> Vec<legaia_engine_capture::field_seeds::MorphWeightSeed> {
     let step = i32::from(crate::retail_compare_battle::frame_step(ram).max(1));
-    let lag = crate::retail_compare_battle::DISPLAY_LAG_PASSES as i32;
+    let lag = crate::retail_compare_battle::DISPLAY_LAG_PASSES as i32 + 1;
     crate::retail_compare_script::actor_nodes(ram)
         .into_iter()
         .filter(|&n| game_anchors::u32_at(ram, n + 0x0C) == 0x8002_174C)

@@ -312,14 +312,14 @@ impl World {
             // `FUN_8002174C`, over the actors the field VM's `4C D8`
             // allocator seated (`World::spawn_morph_weight_actor`). Retail
             // runs the ramp in the same per-frame handler call as the apply
-            // pass; the engine splits them because the blend is a render-time
-            // read the hosts make (`World::morph_weight_posed_tmd`) and only
-            // the envelope is simulation state.
+            // pass, after it; the engine keeps the weight that apply read
+            // (`MorphWeightActor::posed`) and the hosts blend at it on their
+            // render-time read (`World::morph_weight_posed_tmd`).
             // REF: FUN_8002174C
             if a.handler.kernel() == legaia_engine_field::actor_handler::HandlerKernel::MorphWeights
             {
                 if let Some(m) = a.morph_weights.as_mut() {
-                    m.envelope.tick(frame_delta);
+                    m.tick(frame_delta);
                 }
                 continue;
             }
