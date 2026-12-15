@@ -319,6 +319,11 @@ DIAG_GATES: list[dict[str, object]] = [
         "note": "retail-compare: the tint pass reads ctx[+0x243] down on a still whose displayed frame predates the latch; a harness seat, draws nothing of its own",
     },
     {
+        "env": "LEGAIA_DIAG_TINT_SET",
+        "additive": False,
+        "note": "battle tint pass: stand a seat's far colour and IR0 weight, to test which body's cue moves a frame; recolours a body retail draws, draws nothing new",
+    },
+    {
         "env": "LEGAIA_DIAG_FILM_TINT",
         "additive": False,
         "note": "cast-sequence oracle: the flash blends a physical film's state held, stood on the seats at the capture gate; a harness seat, draws nothing of its own",
