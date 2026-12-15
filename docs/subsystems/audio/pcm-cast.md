@@ -291,12 +291,13 @@ own clock the five cues key at console vsyncs `313`, `361`, `382`, `487` and `49
 
 The voice measures the cues against retail's sound. Subtracted from both recordings as the decoded
 clip (`XA22` channel `5`, fitted in gain and lag), it leaves the cues alone, and fitted one by one
-(`0.14` s from each key) retail's sound at `313.9`, `361.9`, `383.9`, `488.9` and
-`500.9` on the voice's clock: spaced `48`, `22`, `105`, `12` where the engine's run `48`, `21`, `105`,
-`12`. So the third cue (`0x17`, after the second `0x17`) and the two behind it (`0x5C`, `0x12`) key a
-vsync early against the first two, and every cue `0.9` vsync early against the voice; the step-track
-run keys the first three on retail's vsync and the last two three early. The last two read `1.000` at
-their own shift, so pitch, envelope, level and voice are retail's: what the row keeps is time.
+(`0.14` s from each key) on the cast-core recording that keeps retail's frames
+([the score muted, not stopped](pcm-residuals.md#a-shout-sounds-where-the-drive-reads-it)), retail's
+cues sound at `313.9`, `361.9`, `382.9`, `487.9` and `499.9` on the voice's clock: spaced `48`, `21`,
+`105`, `12`, the engine's own spacing, every cue `0.9` vsync behind the engine's against the voice. The
+stopped-score recording puts the last three a vsync later, its own frames, not retail's. The
+step-track run keys the first three on the engine's spacing and the last two three vsyncs early. The
+last two read `1.000` at their own shift, so pitch, envelope, level and voice are retail's.
 Grade `capture`.
 
 Swordie's loss is the step as well, and it sits in the kill. The finish's three ring cues (`0x18` twice,

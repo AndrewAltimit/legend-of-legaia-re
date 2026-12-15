@@ -260,8 +260,17 @@ CAST_STATES = [
 # whose frames sit on a step's edge that moves the frames: against their
 # plain recordings the steal's stopped-score recording runs two vsyncs late
 # from vsync `210` on and Rage's two to four early from its second second.
-# Muted, both stand at lag `0` against their plain recordings (docs/subsystems/audio/pcm-residuals.md, "A shout on Mednafen's drive").
-CAST_CORE_CLOCK_STATES = {"evil_medallion_rage_battle", "player_steal_skeleton_pre"}
+# Guilty Cross's keys its last cues a vsync late. Muted, each stands
+# at lag `0` against its plain recording. A summon's duck re-volumes the
+# sequence (`FUN_80067E9C`) and lifts the mute, so a ducked state stays on
+# the stopped score (Theeder's muted recording plays its score at
+# `+0.57` dB). See docs/subsystems/audio/pcm-residuals.md, "A shout on
+# Mednafen's drive".
+CAST_CORE_CLOCK_STATES = {
+    "cort_guilty_cross_mid_cast",
+    "evil_medallion_rage_battle",
+    "player_steal_skeleton_pre",
+}
 
 
 def castcore_kind(label: str) -> str:
