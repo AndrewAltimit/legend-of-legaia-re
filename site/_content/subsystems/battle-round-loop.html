@@ -468,6 +468,18 @@
     <dt class="rpe-retail">Retail</dt><dd>The hold counts <a href="../reference/glossary.html#t-vsync-pass-frame-step">vsyncs</a>. The results frame&rsquo;s own frame step is the hold&rsquo;s first count, so the fade comes <code>255</code> vsyncs after the results frame rather than <code>256</code>. A party wipe counts the same way: its results frame is the end signal&rsquo;s own pass, and a recording reads the hold at the step on its first vsync.</dd>
     <dt class="rpe-port">Port</dt><dd>The port counts the same way, seeding the results frame&rsquo;s step and adding the frame step once a sequencer pass, and fades on retail&rsquo;s vsync, a wipe&rsquo;s included. Its exit phase climbs by the step a pass too, so the battle leaves on retail&rsquo;s pass.</dd>
   </dl>
+  <h4 id="the-exit-fade-darkens-on-the-pass-that-starts-it">The exit fade darkens on the pass that starts it</h4>
+  <dl class="rpe">
+    <dt class="rpe-retail">Retail</dt><dd>The sequencer runs inside the battle tick, at the head of the actor list the fade joins at its tail, so the fade takes its first step on the pass that spawns it and that pass&rsquo;s own frame is already a step darker.</dd>
+    <dt class="rpe-port">Port</dt><dd>The port steps the fade on its spawn pass, as it does the fades the action SM spawns, so every won fight&rsquo;s fade to black runs on retail&rsquo;s pass.</dd>
+    <dt class="rpe-evidence">Evidence</dt><dd>The battle-end films: retail&rsquo;s screen brightness through the fade, pass for pass, against the port&rsquo;s.</dd>
+  </dl>
+  <h4 id="the-load-window-camera-turns-with-the-action-sm-on-the-signals-pass">The load window&rsquo;s camera turns on the signal&rsquo;s pass and waits a pass at its end</h4>
+  <dl class="rpe">
+    <dt class="rpe-retail">Retail</dt><dd>Through the load hold the camera turns slowly round the posing member on a counter. The pass that ends the fight still runs the action SM, which turns it at the SM&rsquo;s rate before it raises the signal; the sequencer then holds it while the win-pose archive streams. The pass the archive lands in has already read the stream as busy, so the counter starts again on the pass after it. A party wipe sets the counter outright on its first pass.</dd>
+    <dt class="rpe-port">Port</dt><dd>The port reads the stream as the sequencer&rsquo;s head read it, and turns on the signal&rsquo;s pass at the SM&rsquo;s rate, so the camera turns where retail&rsquo;s does.</dd>
+    <dt class="rpe-evidence">Evidence</dt><dd>The battle-end films&rsquo; camera columns, which agree to the unit through the stream and load holds on every film whose framing agreed when the fight ended; and the frame driver&rsquo;s disassembly for the order.</dd>
+  </dl>
   <h4 id="the-level-up-jingle-keys-a-vsync-after-the-results-frame">The level-up jingle keys a vsync after the results frame</h4>
   <dl class="rpe">
     <dt class="rpe-retail">Retail</dt><dd>The jingle keys on two voices of the reward bank one vsync after the results frame, the victory voice keys 21 vsyncs later, and nothing else keys until the field returns. The battle score is neither paused nor ducked under it.</dd>
