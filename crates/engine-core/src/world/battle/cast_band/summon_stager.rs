@@ -86,6 +86,7 @@ impl World {
         self.casting.module_gizam_waited = 0;
         self.casting.module_barra_scroll = (0, 0);
         self.casting.module_running_entry = None;
+        self.casting.module_per_arm_entry = None;
         self.casting.module_spikefish_words = Default::default();
         self.casting.module_ozma_word = 0;
         self.casting.module_stager_seats.clear();
