@@ -153,7 +153,8 @@ to *Never*.
 Back never ends a game: in the game it opens or closes the settings, in the
 launcher it closes the page you are on, and on the launcher's main page it
 sends the app to the background, like Home. **Quit** in the launcher closes
-the app.
+the app, and so does swiping it away in the recent-apps view: opening it
+again starts it afresh.
 
 ## Saves and settings
 

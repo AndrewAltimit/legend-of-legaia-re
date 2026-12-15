@@ -62,6 +62,9 @@ public class MainActivity extends NativeActivity implements InputManager.InputDe
     private static final int ALLOW_INSTALL = 3;
     private static final String INSTALL_RESULT = "legaia.android.INSTALL_RESULT";
 
+    // Set by the first onCreate in this process (see onCreate).
+    private static boolean created;
+
     private final StringBuilder out = new StringBuilder();
     private String pickKind = "disc";
     private volatile boolean cancelled;
@@ -80,6 +83,14 @@ public class MainActivity extends NativeActivity implements InputManager.InputDe
 
     @Override
     protected void onCreate(Bundle saved) {
+        // A second activity on a process that already ran one cannot start
+        // the game (see onDestroy). End the process before the native side
+        // starts; the system then starts the launch again in a new one.
+        if (created) {
+            Log.w("legaia", "a second activity on a process that already ran the game: ending the process");
+            android.os.Process.killProcess(android.os.Process.myPid());
+        }
+        created = true;
         super.onCreate(saved);
         // Leave input to the window's ordinary dispatch, which this class
         // overrides below, rather than the native queue.
@@ -212,16 +223,25 @@ public class MainActivity extends NativeActivity implements InputManager.InputDe
 
     // The engine's event loop is one per process (winit refuses a second), and
     // the system may keep the process after the activity is gone: swiped out
-    // of recents, finished by the game, or reclaimed in the background. A
-    // later launch would then start a new activity on a process whose loop
-    // can never run again, and sit on the splash screen until the app is
-    // force-stopped. Ending the process with its activity gives every launch
-    // a fresh one. A rotation does not come here (configChanges covers it).
+    // of recents, finished by the game, or reclaimed in the background. So
+    // the process ends with its activity, and every launch gets a fresh one.
+    //
+    // It ends before super.onDestroy(), never after: NativeActivity's
+    // onDestroy unloads the native code, and android-activity's destroy
+    // handler waits there, on this (the main) thread, for android_main to
+    // return. The winit loop android_main runs does not return on a destroy,
+    // so the wait never ends: the activity never finishes destroying, the
+    // process stays "running" with its main thread stuck, and the next launch
+    // sits on the splash screen until the app is force-stopped. (AOSP kills
+    // such a process after its remove-task destroy timeout; not every phone
+    // does.) The running game needs nothing from this: its interrupted-game
+    // copy is written as it plays. A rotation does not come here
+    // (configChanges covers it).
     @Override
     protected void onDestroy() {
-        super.onDestroy();
         Log.i("legaia", "activity destroyed: ending the process");
         android.os.Process.killProcess(android.os.Process.myPid());
+        super.onDestroy();
     }
 
     // --- Input -------------------------------------------------------------

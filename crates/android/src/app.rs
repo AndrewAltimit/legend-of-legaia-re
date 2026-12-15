@@ -22,8 +22,9 @@ fn android_main(app: AndroidApp) {
     // process, so a second activity on a process that already ran one cannot
     // start the game (winit answers "EventLoop can't be recreated" and the
     // splash screen never clears). The activity ends the process when it is
-    // destroyed, so this is the fallback: end the process now, and the next
-    // launch starts clean, rather than hang.
+    // destroyed, and ends it again before a second onCreate reaches the
+    // native side, so this is the last fallback: end the process now, and
+    // the next launch starts clean, rather than hang.
     static STARTED: std::sync::atomic::AtomicBool = std::sync::atomic::AtomicBool::new(false);
     if STARTED.swap(true, std::sync::atomic::Ordering::SeqCst) {
         log::warn!("a second activity on a process that already ran the game: ending the process");

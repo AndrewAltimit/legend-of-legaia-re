@@ -35,6 +35,24 @@ one `engine(cmd, arg)` method for everything the system owns: picking,
 sharing, rumble, the device report, finishing, and the update's network and
 install.
 
+### One activity per process
+
+winit's loop is one per process, so the process ends with its activity:
+`MainActivity.onDestroy` calls `Process.killProcess` *before*
+`super.onDestroy()`, and a second `onCreate` in a process that already ran
+one ends it before the native side starts (the system then starts the launch
+in a new process; `android_main`'s `STARTED` guard is the last fallback). The
+order matters: `NativeActivity.onDestroy` unloads the native code, and
+android-activity's destroy handler waits there, on the main thread, for
+`android_main` to return, which winit's loop never does on a destroy. Killed
+after `super.onDestroy()`, the process was never killed at all: swiped out of
+recents, it kept its main thread stuck in that wait, and the next launch sat
+on the splash screen until a force stop. AOSP hides this by killing the
+process after its remove-task destroy timeout (`Destroy timeout of
+remove-task` in the system log); not every phone does. The `nodisc` tier
+swipes the app out of recents and checks that the process ends without that
+timeout and that the next launch draws the launcher.
+
 ## Controller detection
 
 A device is a controller when it reports `SOURCE_GAMEPAD` or
@@ -241,7 +259,7 @@ lead's position).
 
 | Tier | Needs | Covers |
 |---|---|---|
-| `nodisc` | nothing | first launch, the picker opened and cancelled, touch and pad navigation, every controller kind, unplug and replug, Back, suspend, sleep and wake, the touch settings, the three-finger way back, persistence |
+| `nodisc` | nothing | first launch, the picker opened and cancelled, touch and pad navigation, every controller kind, unplug and replug, Back, suspend, sleep and wake, the touch settings, the three-finger way back, persistence, swiped out of recents and launched again |
 | `disc` | `LEGAIA_DISC_BIN`; optional `LEGAIA_ENGINE_BIN` (a desktop `legaia-engine`) | the disc picked through the system picker and remembered, the title, New Game, the first field, a walk, the field menu, the interrupted-game save, kill and continue, suspend, sleep, unplug in the game, the field's frame rate, the title compared with the desktop build |
 
 The `disc` tier is local only: it copies the disc onto the emulator and its
