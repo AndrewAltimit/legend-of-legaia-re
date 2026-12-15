@@ -522,3 +522,36 @@ fn a_seeded_map_define_names_the_stage_block() {
     host.world.seed_battle_map_define(Some(0x4C6 | 0x200));
     assert_eq!(host.battle_stage_scene(), None);
 }
+
+/// A debug fight started where the player stands runs the region battle
+/// setup for that tile first, as every retail fight entry does (a walked
+/// roll before its roll, op `0x3E` at `0x801E0710`), so battle init's
+/// `map + (_DAT_8007BD60 & 0x7F)` names the region's stage: Rim Elm's
+/// village is variant 3, extraction 9 - what the retail Killer Bee and Queen
+/// Bee fights in `town01` hold resident (`battle_town01_killer_bee_strike`,
+/// `_queen_bee_strike` read `_DAT_8007BD60 = 3`) - not the sparring ground
+/// (7) the no-region fallback names.
+#[test]
+fn a_fight_started_in_rim_elms_village_is_staged_in_the_village() {
+    let Some(extracted) = extracted_dir() else {
+        eprintln!("[skip] extracted/ or LEGAIA_DISC_BIN missing");
+        return;
+    };
+    let mut host = SceneHost::open_extracted(&extracted).expect("open SceneHost");
+    host.enter_field_scene("town01", 0).expect("enter town01");
+    for _ in 0..4 {
+        host.tick().expect("tick");
+    }
+    let slot = host.world.player_actor_slot.expect("player") as usize;
+    let ms = &host.world.actors[slot].move_state;
+    eprintln!("town01 spawn ({}, {})", ms.world_x, ms.world_z);
+    assert!(
+        host.world.force_battle_here().is_some(),
+        "town01 arms a fight"
+    );
+    assert_eq!(
+        host.world.encounters.region_setup.map(|s| s.stage_variant),
+        Some(3)
+    );
+    assert_eq!(host.battle_stage_entry(), Some(9));
+}

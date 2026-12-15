@@ -271,7 +271,7 @@ impl LegaiaRuntime {
             host.world.toggles.live_gameplay_loop = true;
             host.world.battle.player_driven = true;
         }
-        host.world.force_encounter(id)
+        host.world.force_encounter_at_player(id)
     }
 
     /// Talk to the live scene's placement `slot` through

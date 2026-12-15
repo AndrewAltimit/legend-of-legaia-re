@@ -32,6 +32,8 @@ define unless a fight start rewrote it: the Muscle Dome's `FUN_801D1510`
 stores `0x4C6` (`other6`) while the field under the fight stays `koin1`
 ([arena backdrop](../minigame-muscle-dome.md#arena-backdrop-extraction-1225)).
 
+Inside a block the stage is `map + (_DAT_8007BD60 & 0x7F)` (`0x80051A08..0x80051A3C`), the variant the region reader `FUN_801D9E1C` stores for the tile a fight starts on. Every retail entry runs that reader first: a walked roll stores the setup before it rolls, and the scripted entry op `0x3E` calls `FUN_801D9E1C(player, 0)` at `0x801E0710`. Rim Elm shows it: the retail Killer Bee and Queen Bee fights in `town01` read `_DAT_8007BD60 = 3` and fight on extraction 9, the village, while the Tetsu spar reads `1` (extraction 7). The port's debug fight starters (`--battle`, the `F12` Tools row, the page's battle button) go through `World::force_encounter_at_player`, which runs the same setup; the slot table above is only the fallback for a fight no region has staged.
+
 Port: `ProtIndex::battle_stage_entry_for_scene`, consumed by the one stage
 resolver both hosts run on the battle edge
 (`engine-session::battle_stage::resolve_battle_stage`). Tests

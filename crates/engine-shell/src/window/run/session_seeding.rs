@@ -307,6 +307,14 @@ pub(super) fn arm_requested_battle(session: &mut NativeSession, spec: &str) {
             "play-window: --battle {row} replays its record's BGM words (track start + sound set)"
         );
     }
+    // The region battle setup for the tile the player stands on, as every
+    // retail fight entry runs it first (`World::force_encounter_at_player`):
+    // a `--battle` in Rim Elm's village fights on the village stage. A
+    // replay that names its stage (`LEGAIA_BATTLE_STAGE` below) stands on
+    // no such tile and keeps the setup it seeds.
+    if std::env::var_os("LEGAIA_BATTLE_STAGE").is_none() {
+        world.apply_region_battle_setup_at_player();
+    }
     // `LEGAIA_BATTLE_STAGE=N[,K[,M]]` stamps the battle-stage variant the
     // fight is staged in (`_DAT_8007BD60 & 0x1F`), with `K` battle init's
     // keep-object-1 byte (`_DAT_8007B64B`) and with `M` the map id
