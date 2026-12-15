@@ -378,15 +378,18 @@ fn far_arm_mesh_fanned(
         uv: std::array::from_fn(|i| lerp(a.uv[i], b.uv[i], t)),
         rgb: std::array::from_fn(|i| lerp(a.rgb[i], b.rgb[i], t)),
     };
-    let mut out = legaia_tmd::mesh::VramMesh {
-        positions: Vec::new(),
-        uvs: Vec::new(),
-        cba_tsb: Vec::new(),
-        indices: Vec::new(),
-        normals: Vec::new(),
-        colors: Vec::new(),
-    };
+    // Sized for an unclipped walk (a fanned quad's six corners apart), the
+    // most a mesh rebuilt every frame emits short of a clip.
     let idx = &mesh.indices;
+    let n = idx.len();
+    let mut out = legaia_tmd::mesh::VramMesh {
+        positions: Vec::with_capacity(n),
+        uvs: Vec::with_capacity(n),
+        cba_tsb: Vec::with_capacity(n),
+        indices: Vec::with_capacity(n),
+        normals: Vec::with_capacity(n),
+        colors: Vec::with_capacity(n),
+    };
     let mut i = 0;
     while i + 3 <= idx.len() {
         let b = idx[i];
@@ -396,11 +399,12 @@ fn far_arm_mesh_fanned(
             && idx[i + 3] == b + 2
             && idx[i + 4] == b + 1
             && idx[i + 5] == b + 3;
-        let ring: Vec<u32> = if quad {
-            vec![b, b + 1, b + 3, b + 2]
+        let (ring, ring_len) = if quad {
+            ([b, b + 1, b + 3, b + 2], 4)
         } else {
-            vec![idx[i], idx[i + 1], idx[i + 2]]
+            ([idx[i], idx[i + 1], idx[i + 2], idx[i + 2]], 3)
         };
+        let ring = &ring[..ring_len];
         let first = if quad {
             [b, b + 1, b + 2]
         } else {
@@ -410,9 +414,14 @@ fn far_arm_mesh_fanned(
         if !front(first.map(|c| mesh.positions[c as usize])) {
             continue;
         }
-        let corners: Vec<Corner> = ring.iter().map(|&c| corner(c)).collect();
-        let poly = match clip {
-            Some(c) => clip_ring(&corners, c, at),
+        let corners: [Corner; 4] = std::array::from_fn(|k| corner(ring[k.min(ring_len - 1)]));
+        let corners = &corners[..ring_len];
+        let clipped;
+        let poly: &[Corner] = match clip {
+            Some(c) => {
+                clipped = clip_ring(corners, c, at);
+                &clipped
+            }
             None => corners,
         };
         if poly.len() < 3 {
@@ -437,7 +446,7 @@ fn far_arm_mesh_fanned(
             continue;
         }
         let base = out.positions.len() as u32;
-        for c in &poly {
+        for c in poly {
             push(&mut out, c);
         }
         for k in 1..poly.len() as u32 - 1 {
