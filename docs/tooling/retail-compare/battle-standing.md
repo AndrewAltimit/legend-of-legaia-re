@@ -299,6 +299,14 @@ the counter at `0x212` (nine step-`2` passes), bar and plaque retired at
 `14` with both tables at rest, and the screen shows them six and five pixels
 short of their seats.
 
+The target plaque (record `0x51`, `x = 304 - w` on both seats, row `234` to
+`192`) rises on the same pass: every category arm of the seed falls into
+`FUN_801E6D84` (`jal` at `0x801E3028`), which raises the actor plaque and,
+for a monster target, the target plaque in one call. So the walk seats it
+beside the actor plaque (`target_plaque_rise`):
+`battle_jou_party_gala_guillotine_open` retires both at `15`, and the screen
+holds the plate three rows short of its seat.
+
 A cast's seed raises the same pair off the seed's own rung. Every seed clears the
 glide table and stores the counter's `0x800` rung in that call's delay slot
 (`0x801E2CEC..0x801E2CF8`), and only the Attack arm overwrites it with `0x200`. A

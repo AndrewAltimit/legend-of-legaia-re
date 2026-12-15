@@ -295,6 +295,17 @@ const ATTACK_RUNG_STATES: [u8; 3] = [0x14, 0x19, 0x1E];
 const ATTACK_ARM_WIDGETS: [([i16; 2], [i16; 2]); 2] =
     [([16, 192], [16, 234]), ([16, 12], [16, -26])];
 
+/// The target plaque's rise (record `0x51`, `x = 304 - w` on both seats,
+/// row `234` to `192`). The action seed's category arms all fall into
+/// `FUN_801E6D84` (`jal` at `0x801E3028`), which raises the actor plaque and,
+/// for a monster target, the target plaque in one call, so on the Attack arm
+/// it rises on the arm's pass beside the actor plaque.
+/// `battle_jou_party_gala_guillotine_open` retires both at `15`, and the
+/// frame on screen holds the plate three rows short of its seat.
+fn target_plaque_rise(target: [i16; 2], start: [i16; 2]) -> bool {
+    target[1] == 192 && start[1] == 234 && target[0] == start[0] && target[0] != 16
+}
+
 /// What the prologue adds to the yaw counter on a pass of frame step `step`:
 /// `(step * 4) / 3`, or `1` where that truncates to zero
 /// (`0x801E29E4..0x801E2A24`).
@@ -356,7 +367,8 @@ pub(super) fn attack_arm_glide_seats(ram: &[u8], ctx: u32) -> Vec<HudGlideSeat> 
             let last = u16::from(game_anchors::u8_at(ram, r + 1));
             let total = 16u16;
             (game_anchors::u8_at(ram, r) == 0
-                && ATTACK_ARM_WIDGETS.contains(&(at(4), at(8)))
+                && (ATTACK_ARM_WIDGETS.contains(&(at(4), at(8)))
+                    || target_plaque_rise(at(4), at(8)))
                 && displayed <= last
                 && total - last.min(total) <= 4)
                 .then(|| HudGlideSeat {
