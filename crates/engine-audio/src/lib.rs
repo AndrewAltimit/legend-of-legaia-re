@@ -935,6 +935,12 @@ impl OfflineMixer {
         self.state.xa.as_ref().is_some_and(|x| !x.is_done())
     }
 
+    /// Mirror of [`StreamResampler::seat_xa_seconds`]: stand the attached
+    /// stream `seconds` into its clip, its converter on the clip's phase there.
+    pub fn seat_xa_seconds(&mut self, seconds: f64) -> Option<(f64, f64)> {
+        self.state.seat_xa_seconds(seconds)
+    }
+
     /// Run a closure with mutable access to the underlying SPU model
     /// (mirror of [`AudioOut::with_spu`]).
     pub fn with_spu<F, R>(&mut self, f: F) -> R
