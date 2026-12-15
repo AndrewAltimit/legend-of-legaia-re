@@ -537,31 +537,32 @@ fn decode_prim(
 /// the strict variant was a TMD rendering only the first object's worth
 /// of geometry, with the rest of the model missing.
 pub fn iter_groups_lenient(buf: &[u8], section_start: usize, section_size: usize) -> Vec<Group> {
-    let Some(section_end) = section_start.checked_add(section_size) else {
-        return Vec::new();
-    };
-    if section_end > buf.len() {
-        return Vec::new();
-    }
-    let mut out = Vec::new();
-    let mut pos = section_start;
-    while pos + GROUP_HEADER_SIZE <= section_end {
-        let Ok(header) = GroupHeader::parse(buf, pos) else {
-            break;
-        };
-        if header.is_terminator() {
-            break;
-        }
-        if header.ilen == 0 {
-            break;
-        }
-        let header_offset = pos;
-        let prim_base = pos + GROUP_HEADER_SIZE;
+    groups_lenient_iter(buf, section_start, section_size)
+        .map(|g| Group {
+            header_offset: g.header_offset,
+            header: g.header,
+            prims: g.prims().collect(),
+        })
+        .collect()
+}
+
+/// One group of a primitive section as [`groups_lenient_iter`] walks it: the
+/// header, with its primitives decoded on demand rather than into a list.
+#[derive(Debug, Clone, Copy)]
+pub struct GroupRef<'a> {
+    buf: &'a [u8],
+    pub header_offset: usize,
+    pub header: GroupHeader,
+}
+
+impl<'a> GroupRef<'a> {
+    /// The group's primitives, decoded one at a time exactly as
+    /// [`iter_groups_lenient`] decodes them into [`Group::prims`].
+    pub fn prims(&self) -> impl Iterator<Item = Prim> + 'a {
+        let buf = self.buf;
+        let header = self.header;
+        let prim_base = self.header_offset + GROUP_HEADER_SIZE;
         let stride = header.prim_stride();
-        let group_total = header.total_bytes();
-        if pos + group_total > section_end {
-            break;
-        }
         let n_verts = header.n_vertices();
         let vert_off = vertex_offset_bytes(header.flags);
         let descriptor = Descriptor::for_flags(header.flags);
@@ -570,28 +571,54 @@ pub fn iter_groups_lenient(buf: &[u8], section_start: usize, section_size: usize
         // Texture block starts after the prim's leading colour words (if any);
         // the descriptor resolves the exact offset per row.
         let texblock_off = descriptor.and_then(|d| d.texture_block_offset);
-        let mut prims = Vec::with_capacity(header.count as usize);
-        for i in 0..header.count as usize {
-            let prim_off = prim_base + i * stride;
-            prims.push(decode_prim(
+        (0..header.count as usize).map(move |i| {
+            decode_prim(
                 buf,
-                prim_off,
+                prim_base + i * stride,
                 stride,
                 n_verts,
                 vert_off,
                 texblock_off,
                 is_textured,
                 is_gouraud,
-            ));
+            )
+        })
+    }
+}
+
+/// [`iter_groups_lenient`] as an iterator that allocates nothing: the same
+/// walk, the same groups, each primitive decoded as its caller reaches it.
+/// For the builders that run per body per frame.
+pub fn groups_lenient_iter(
+    buf: &[u8],
+    section_start: usize,
+    section_size: usize,
+) -> impl Iterator<Item = GroupRef<'_>> + '_ {
+    let section_end = section_start
+        .checked_add(section_size)
+        .filter(|&end| end <= buf.len());
+    let mut pos = section_start;
+    std::iter::from_fn(move || {
+        let section_end = section_end?;
+        if pos + GROUP_HEADER_SIZE > section_end {
+            return None;
         }
-        out.push(Group {
+        let header = GroupHeader::parse(buf, pos).ok()?;
+        if header.is_terminator() || header.ilen == 0 {
+            return None;
+        }
+        let group_total = header.total_bytes();
+        if pos + group_total > section_end {
+            return None;
+        }
+        let header_offset = pos;
+        pos += group_total;
+        Some(GroupRef {
+            buf,
             header_offset,
             header,
-            prims,
-        });
-        pos += group_total;
-    }
-    out
+        })
+    })
 }
 
 /// The group headers of one primitive section, walked as

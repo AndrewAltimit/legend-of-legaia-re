@@ -98,12 +98,12 @@ pub fn tmd_to_color_mesh_with_object_ids(tmd: &Tmd, buf: &[u8]) -> (ColorMesh, V
     let mut object_ids = Vec::new();
     for (o_idx, o) in tmd.objects.iter().enumerate() {
         let object_vert_count = o.header.n_vert;
-        let groups = legaia_prims::iter_groups_lenient(
+        let groups = legaia_prims::groups_lenient_iter(
             buf,
             o.primitives_byte_offset,
             o.primitives_byte_size,
         );
-        for g in &groups {
+        for g in groups {
             let desc = Descriptor::for_flags(g.header.flags);
             // Only untextured prims have a colour block; textured ones go
             // through the VRAM-mesh path.
@@ -111,7 +111,7 @@ pub fn tmd_to_color_mesh_with_object_ids(tmd: &Tmd, buf: &[u8]) -> (ColorMesh, V
                 continue;
             }
             let blend_word = fill_blend_word(g.header.abe(), desc);
-            for prim in &g.prims {
+            for ref prim in g.prims() {
                 let raw_idx = prim.vertex_indices();
                 if raw_idx.is_empty() || raw_idx.iter().any(|&i| (i as u32) >= object_vert_count) {
                     continue;
@@ -203,18 +203,18 @@ fn tmd_to_color_mesh_posed_placed(
         };
         let [cx, sx, cy, sy, cz, sz] = trig;
         let object_vert_count = o.header.n_vert;
-        let groups = legaia_prims::iter_groups_lenient(
+        let groups = legaia_prims::groups_lenient_iter(
             buf,
             o.primitives_byte_offset,
             o.primitives_byte_size,
         );
-        for g in &groups {
+        for g in groups {
             let desc = Descriptor::for_flags(g.header.flags);
             if desc.is_none_or(|d| d.packet_shape.is_textured()) {
                 continue;
             }
             let blend_word = fill_blend_word(g.header.abe(), desc);
-            for prim in &g.prims {
+            for ref prim in g.prims() {
                 let raw_idx = prim.vertex_indices();
                 if raw_idx.is_empty() || raw_idx.iter().any(|&i| (i as u32) >= object_vert_count) {
                     continue;
@@ -296,11 +296,11 @@ pub fn hybrid_link_walk(tmd: &Tmd, buf: &[u8]) -> (Vec<u32>, Vec<u32>, u32) {
     for o in &tmd.objects {
         let object_vert_count = o.header.n_vert;
         for g in
-            legaia_prims::iter_groups_lenient(buf, o.primitives_byte_offset, o.primitives_byte_size)
+            legaia_prims::groups_lenient_iter(buf, o.primitives_byte_offset, o.primitives_byte_size)
         {
             let colour_group = Descriptor::for_flags(g.header.flags)
                 .is_some_and(|d| !d.packet_shape.is_textured());
-            for prim in &g.prims {
+            for ref prim in g.prims() {
                 let raw_idx = prim.vertex_indices();
                 if !matches!(raw_idx.len(), 3 | 4)
                     || raw_idx.iter().any(|&i| (i as u32) >= object_vert_count)
@@ -335,11 +335,11 @@ pub fn textured_abr(tmd: &Tmd, buf: &[u8]) -> u8 {
     use crate::descriptor::Descriptor;
     for o in &tmd.objects {
         for g in
-            legaia_prims::iter_groups_lenient(buf, o.primitives_byte_offset, o.primitives_byte_size)
+            legaia_prims::groups_lenient_iter(buf, o.primitives_byte_offset, o.primitives_byte_size)
         {
             let textured =
                 Descriptor::for_flags(g.header.flags).is_some_and(|d| d.packet_shape.is_textured());
-            if let Some(p) = g.prims.first().filter(|_| textured) {
+            if let Some(p) = g.prims().next().filter(|_| textured) {
                 return ((p.tsb >> 5) & 3) as u8;
             }
         }

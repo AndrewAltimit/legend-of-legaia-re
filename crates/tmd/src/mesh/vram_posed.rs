@@ -33,14 +33,14 @@ pub fn tmd_to_vram_mesh_posed(
             .unwrap_or([0.0; 3]);
 
         let object_vert_count = o.header.n_vert;
-        let groups = legaia_prims::iter_groups_lenient(
+        let groups = legaia_prims::groups_lenient_iter(
             buf,
             o.primitives_byte_offset,
             o.primitives_byte_size,
         );
 
-        for g in &groups {
-            for prim in &g.prims {
+        for g in groups {
+            for ref prim in g.prims() {
                 let raw_idx = prim.vertex_indices();
                 if raw_idx.is_empty() || raw_idx.iter().any(|&i| (i as u32) >= object_vert_count) {
                     continue;
@@ -197,14 +197,14 @@ pub fn tmd_to_vram_mesh_posed_placed(
         let [cx, sx, cy, sy, cz, sz] = trig;
 
         let object_vert_count = o.header.n_vert;
-        let groups = legaia_prims::iter_groups_lenient(
+        let groups = legaia_prims::groups_lenient_iter(
             buf,
             o.primitives_byte_offset,
             o.primitives_byte_size,
         );
 
-        for g in &groups {
-            for prim in &g.prims {
+        for g in groups {
+            for ref prim in g.prims() {
                 let raw_idx = prim.vertex_indices();
                 if raw_idx.is_empty() || raw_idx.iter().any(|&i| (i as u32) >= object_vert_count) {
                     continue;
