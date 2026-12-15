@@ -197,8 +197,10 @@ pub(crate) struct MeshRewriteScratch {
     staging: Option<wgpu::Buffer>,
     /// One fresh upload's vertex bytes: effect meshes upload every frame.
     packed: Vec<u8>,
-    /// One fresh upload's indices with their semi-transparent tail.
+    /// One fresh upload's indices with their semi-transparent tail, and
+    /// the tail's per-ABR buckets.
     tail: Vec<u32>,
+    tail_buckets: [Vec<u32>; 4],
 }
 
 impl MeshRewriteScratch {
@@ -543,8 +545,14 @@ impl Renderer {
         // Append the per-ABR-mode semi-transparent tail for the PSX-faithful
         // blend pass. The opaque pass still draws `0..indices.len()`
         // (`index_count` below), so the default path is unchanged.
-        let (semi_ranges, mut semi_prims) =
-            psx_blend::append_semi_tail_into(&mut sc.tail, indices, cba_tsb, positions, &sc.plan);
+        let (semi_ranges, mut semi_prims) = psx_blend::append_semi_tail_into(
+            &mut sc.tail,
+            &mut sc.tail_buckets,
+            indices,
+            cba_tsb,
+            positions,
+            &sc.plan,
+        );
         walk_semi_prims(&mut semi_prims, walk.as_ref());
         let index_buf = self.mesh_buffers.upload(
             &self.device,
@@ -762,6 +770,7 @@ impl Renderer {
         } else {
             psx_blend::append_semi_tail_words_into(
                 &mut sc.tail,
+                &mut sc.tail_buckets,
                 indices,
                 blend,
                 positions,
