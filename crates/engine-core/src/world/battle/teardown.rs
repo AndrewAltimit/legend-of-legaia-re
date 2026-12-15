@@ -347,6 +347,7 @@ impl World {
         }
         if self.mode == SceneMode::Field && !dome_leg {
             self.battle_return_man_sweeps();
+            self.restart_field_ambient_streams();
         }
     }
 

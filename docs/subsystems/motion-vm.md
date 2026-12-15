@@ -582,6 +582,23 @@ The only disc source of this bytecode is **MAN tail-section 1** (parser
   and `overlay_0896_801cd520` write `_DAT_8007C34C`-list nodes with different
   layouts; the field VM `FUN_801DE840` never writes it.
 
+### A battle return starts every stream over
+
+The battle's mode switch runs the per-stage init `FUN_8001E1B4`, which resets
+the actor pool, and the return's MAN load spawns each bound actor afresh:
+`+0x84` at the stream's first op, the wait cursor clear, the variant chosen on
+the first tick. The engine keeps the field resident under a fight, so
+`World::finish_battle` rebuilds each channel's interpreter where its actor
+stands (`World::restart_field_ambient_streams`). `rugi`'s placement 35 shows
+it: its stream (`05 10`, cue `0x210`, `05 10`, `0x212`, `05 28`, `0x211`,
+`05 10`, `0x213`, `05 10`, `01`) loops every 104 vsyncs, and after the
+`rugi_flee` film's escape retail sounds `0x210` 13 vsyncs into the field,
+then `0x212`, `0x211` and `0x213` 16, 56 and 72 vsyncs on (the film's
+`sfx.csv`). A resumed stream sounded `0x211` first, half a loop out; the
+restarted one keys retail's order four vsyncs behind it. Where retail seats
+a walking actor on the return (its placement, or where it stood) is not
+measured: the engine keeps the position. Grade `disassembly` + `capture`.
+
 ### The op table
 
 Dispatch is the 32-entry jump table at `0x80010FE8` indexed `op - 1`; the
