@@ -109,7 +109,7 @@
     r.singlePrimLink = !!(flags && flags.primLink);
     r.singleFarRange = null;
     if (vram && vram.length) r.uploadVram(vram);
-    r.uploadMesh(buf.pos, buf.uvs, buf.ct, buf.idx, buf.flat);
+    r.uploadMesh(buf.pos, buf.uvs, buf.ct, buf.idx, buf.flat, buf.ground);
     return true;
   }
 
@@ -248,10 +248,16 @@
       ct: rt.play_mg_fishing_scene_cba_tsb(),
       flat: rt.play_mg_fishing_scene_flat_rgba(),
       idx: rt.play_mg_fishing_scene_indices(),
+      /* PSX mode draws the pond's ground cells at their buckets, as the
+       * native window uploads them (`FishingSurface::ground_refs`): a ring
+       * on the water links in front of the cell under it. */
+      ground: (view.renderer && view.renderer.psxMode
+        && typeof rt.play_mg_fishing_scene_ground_refs === 'function')
+        ? rt.play_mg_fishing_scene_ground_refs() : null,
     };
     /* The pond's water sheets are semi-transparent (ABE) prims. */
     if (!takeRenderer(view, rt.play_mg_fishing_scene_vram(), buf, { semiTwoPass: true })) return null;
-    return { kind: 'fishing', gen, buf, ripples: 0 };
+    return { kind: 'fishing', gen, buf, ripples: 0, psx: !!view.renderer.psxMode };
   }
 
   /* The lead's ambient ripples: the overlay's own ripple parts, each a
@@ -267,7 +273,7 @@
     if (!n) {
       if (sc.ripples) {
         const b = sc.buf;
-        r.uploadMesh(b.pos, b.uvs, b.ct, b.idx, b.flat);
+        r.uploadMesh(b.pos, b.uvs, b.ct, b.idx, b.flat, b.ground);
         sc.ripples = 0;
       }
       return pondPos;
@@ -284,7 +290,9 @@
       cat(b.uvs, rt.play_mg_fishing_ripple_uvs(), Uint8Array),
       cat(b.ct, rt.play_mg_fishing_ripple_cba_tsb(), Uint16Array),
       idx,
-      cat(b.flat, rt.play_mg_fishing_ripple_flat_rgba(), Uint8Array));
+      cat(b.flat, rt.play_mg_fishing_ripple_flat_rgba(), Uint8Array),
+      /* The rings are no ground cell: zeros past the pond's refs. */
+      b.ground && b.ground.length ? cat(b.ground, new Float32Array(n * 8), Float32Array) : null);
     sc.ripples = n;
     return pos;
   }
@@ -292,7 +300,11 @@
   function fishingFrame(rt, view, skipDraw) {
     const gen = typeof rt.play_mg_fishing_scene_frame === 'function'
       ? rt.play_mg_fishing_scene_frame() : -1;
-    if (gen >= 0 && (!S.scene || S.scene.gen !== gen)) S.scene = fishingUpload(rt, view, gen);
+    /* A PSX toggle re-uploads: the ground refs ride PSX mode only. */
+    if (gen >= 0 && (!S.scene || S.scene.gen !== gen
+        || S.scene.psx !== !!(view.renderer && view.renderer.psxMode))) {
+      S.scene = fishingUpload(rt, view, gen);
+    }
     if (skipDraw) return;
     const r = view.renderer;
     if (gen < 0 || !S.scene || !r) {

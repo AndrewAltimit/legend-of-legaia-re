@@ -1000,9 +1000,33 @@ class TmdRenderer {
    * (flag 0) are FILLED with it. Omit it only for geometry that has no packet
    * colour at all (a generated heightfield): the attribute then falls back to
    * the neutral 0x80 constant and the draw is `texel * 1.0`. */
-  uploadMesh(positions, uvs, cbaTsb, indices, flatRgba) {
+  uploadMesh(positions, uvs, cbaTsb, indices, flatRgba, groundRefs) {
     const gl = this.gl;
     gl.bindVertexArray(this.vao);
+
+    /* Optional ground cells, 8 floats a vertex (engine-render's flat refs,
+     * `[x0, z0, x1, z1, y00, y10, y01, y11]`; zeros off the ground): a cell
+     * then stands at its ordering-table bucket, as the native window's
+     * `upload_vram_mesh_with_flat_refs` draws it, and what links on it (the
+     * fishing pond's rings) draws over it. Without them the attributes read
+     * zeros: no vertex is a ground cell. */
+    const locXz = this.locGroundRefXz, locY = this.locGroundRefY;
+    if (locXz >= 0 && locY >= 0) {
+      if (groundRefs && groundRefs.length === (positions.length / 3) * 8) {
+        if (!this.groundRefBuf) this.groundRefBuf = gl.createBuffer();
+        gl.bindBuffer(gl.ARRAY_BUFFER, this.groundRefBuf);
+        gl.bufferData(gl.ARRAY_BUFFER, groundRefs, gl.DYNAMIC_DRAW);
+        gl.enableVertexAttribArray(locXz);
+        gl.vertexAttribPointer(locXz, 4, gl.FLOAT, false, 32, 0);
+        gl.enableVertexAttribArray(locY);
+        gl.vertexAttribPointer(locY, 4, gl.FLOAT, false, 32, 16);
+      } else {
+        gl.disableVertexAttribArray(locXz);
+        gl.disableVertexAttribArray(locY);
+        gl.vertexAttrib4f(locXz, 0, 0, 0, 0);
+        gl.vertexAttrib4f(locY, 0, 0, 0, 0);
+      }
+    }
 
     gl.bindBuffer(gl.ARRAY_BUFFER, this.posBuf);
     gl.bufferData(gl.ARRAY_BUFFER, positions, gl.DYNAMIC_DRAW);
