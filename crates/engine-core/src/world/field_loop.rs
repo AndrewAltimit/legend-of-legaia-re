@@ -1885,6 +1885,8 @@ impl World {
             xa_cues: std::mem::take(&mut self.audio.field_xa_cues),
             zone_requests: std::mem::take(&mut self.camera.zone_requests),
         }));
+        // Parked arms snap on the live player when they run.
+        self.camera.zone_request_players.clear();
         true
     }
 

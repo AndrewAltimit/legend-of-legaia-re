@@ -50,6 +50,7 @@ impl Camera {
         // records along a region edge.
         let tile = ((x - 0x40) >> 7, (z - 0x40) >> 7);
         let pending = std::mem::take(&mut self.zone.pending);
+        self.zone.pending_at.clear();
         let zone = &mut self.zone;
 
         // 1. The attribute box: the world's latch of scratchpad
@@ -632,6 +633,7 @@ impl Camera {
     /// REF: FUN_801DE3E0, FUN_801DB8EC, FUN_801D1EC4
     pub(super) fn drain_zone_requests_under_script<W: CameraWorld + ?Sized>(&mut self, world: &W) {
         let pending = std::mem::take(&mut self.zone.pending);
+        self.zone.pending_at.clear();
         self.run_zone_requests(world, pending);
     }
 
@@ -647,10 +649,21 @@ impl Camera {
             self.load_scene_zone_block(world);
         }
         let req = self.zone.pending.remove(0);
+        // The snap `FUN_801DB8EC` runs inside the op, on the player as the
+        // op finds him: a walk leg the same slice armed steps behind the
+        // script (`tunnelc` `P2[14]`'s `[4C 39]` / `[4C 3E]` snap the focus
+        // onto the poke's seat, `-6592`, and the leg's first step lands on
+        // the frame after).
+        // REF: FUN_801DB8EC, FUN_8003BC08
+        let at = if self.zone.pending_at.is_empty() {
+            None
+        } else {
+            self.zone.pending_at.remove(0)
+        };
         let armed = std::mem::take(&mut self.zone.snap_pending);
         self.run_zone_requests(world, vec![req]);
         if std::mem::replace(&mut self.zone.snap_pending, armed) {
-            self.snap_to_follow_shot(world, None);
+            self.snap_to_follow_shot(world, at);
             self.zone.script_snapped = true;
             self.zone.script_eye_written = [true; 2];
         }

@@ -333,6 +333,9 @@ impl CameraWorld for World {
     fn take_camera_zone_requests(&mut self) -> Vec<CameraZoneRequest> {
         World::take_camera_zone_requests(self)
     }
+    fn take_camera_zone_request_players(&mut self) -> Vec<Option<[i32; 3]>> {
+        World::take_camera_zone_request_players(self)
+    }
 
     fn drain_field_events(&mut self) -> Vec<FieldEvent> {
         World::drain_field_events(self)

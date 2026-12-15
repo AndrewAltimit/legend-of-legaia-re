@@ -51,7 +51,15 @@ impl Camera {
         // nibble-C sub-4) queue on the world because the field VM's host is
         // `World` while these globals live here. Both hosts call this right
         // before `tick`, so this is the one drain point.
-        self.zone.pending.extend(world.take_camera_zone_requests());
+        let reqs = world.take_camera_zone_requests();
+        let mut at = world.take_camera_zone_request_players();
+        if at.len() != reqs.len() {
+            at = vec![None; reqs.len()];
+        }
+        // Keep the two in step whatever drained the queue before.
+        self.zone.pending_at.resize(self.zone.pending.len(), None);
+        self.zone.pending.extend(reqs);
+        self.zone.pending_at.extend(at);
         self.zone.script_snapped = false;
         self.zone.script_eye_written = [false; 2];
         // The player tick's per-frame zone re-query leads the frame, so its

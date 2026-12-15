@@ -198,6 +198,11 @@ pub trait CameraWorld {
     fn player_script_arc_live(&self) -> bool;
     /// Take the camera-zone arms the field VM queued this frame.
     fn take_camera_zone_requests(&mut self) -> Vec<CameraZoneRequest>;
+    /// The player as each queued arm's op found him, in step with
+    /// [`Self::take_camera_zone_requests`]; empty when they are not paired.
+    fn take_camera_zone_request_players(&mut self) -> Vec<Option<[i32; 3]>> {
+        Vec::new()
+    }
     /// Drain the field event queue.
     fn drain_field_events(&mut self) -> Vec<FieldEvent>;
     /// Hand the events the camera did not consume back to the queue.

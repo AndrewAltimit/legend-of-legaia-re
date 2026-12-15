@@ -50,7 +50,10 @@ impl World {
     pub fn push_camera_zone_request(&mut self, req: CameraZoneRequest) {
         const CAP: usize = 16;
         if self.camera.zone_requests.len() < CAP {
+            let at = legaia_engine_field::camera::CameraWorld::player_world_pos(&*self)
+                .map(|(x, y, z)| [x, y, z]);
             self.camera.zone_requests.push(req);
+            self.camera.zone_request_players.push(at);
             self.pending_field_events
                 .push(legaia_engine_field::field_events::FieldEvent::CameraZoneArm);
         }
@@ -59,6 +62,12 @@ impl World {
     /// Take everything the field VM queued this frame.
     pub fn take_camera_zone_requests(&mut self) -> Vec<CameraZoneRequest> {
         std::mem::take(&mut self.camera.zone_requests)
+    }
+
+    /// The player as each queued arm's op found him
+    /// ([`legaia_engine_field::camera_rig::CameraRig::zone_request_players`]).
+    pub fn take_camera_zone_request_players(&mut self) -> Vec<Option<[i32; 3]>> {
+        std::mem::take(&mut self.camera.zone_request_players)
     }
 
     /// Whether retail's **per-frame** camera-zone re-query is enabled right

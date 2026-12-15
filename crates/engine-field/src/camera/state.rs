@@ -257,6 +257,8 @@ pub struct ZoneFollow {
     /// [`Camera::zone_follow_tick`]. See
     /// `legaia_engine_core::world::camera_hooks`.
     pub(super) pending: Vec<CameraZoneRequest>,
+    /// The player as each of [`Self::pending`]'s ops found him, in step.
+    pub(super) pending_at: Vec<Option<[i32; 3]>>,
     /// The camera's **visible tile window** (`0x1F8003E8..EB`, signed
     /// tiles) as the focus edge clamp reads it. Seeded to the field default
     /// and overwritten by a camera-region record's mask-kind side-write -
@@ -369,6 +371,7 @@ impl Default for ZoneFollow {
             script_snapped: false,
             spawn_eased: false,
             pending: Vec::new(),
+            pending_at: Vec::new(),
             view_window: {
                 let (a, b, c, d) = legaia_engine_system::mode_entry_init::FIELD_DEFAULT_VIEW_WINDOW;
                 [a, b, c, d]
