@@ -3166,6 +3166,7 @@
     "engine-session",
     "parity",
     "render-kernels",
+    "web-minigames",
     "web-play"
    ],
    "readme": "https://github.com/AndrewAltimit/legend-of-legaia-re/blob/main/crates/engine-vm/README.md"
@@ -5034,6 +5035,7 @@
     "engine-session",
     "engine-system",
     "engine-ui",
+    "engine-vm",
     "expansion-format",
     "font",
     "game-tables",
