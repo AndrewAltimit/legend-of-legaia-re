@@ -240,6 +240,12 @@ pub const ALPHA_GOURAUD_POLY: f32 = 2.0;
 /// [`ALPHA_GOURAUD_POLY`] for a flat textured polygon (`POLY_FT4`), which the
 /// console alone dithers.
 pub const ALPHA_FLAT_POLY: f32 = 3.0;
+/// A sprite draw's tint alpha standing for a flat textured quad (`POLY_FT4`)
+/// drawn scaled, whose texels the PCSX-Redux software GPU's walk takes from
+/// the quad's corner UV a whole step a pixel (`sprite_uv` in the text
+/// shader), where the console and the host sample at the pixel centre. To
+/// any other frame it is an opaque tint, `1`.
+pub const ALPHA_WALKED_QUAD: f32 = 4.0;
 
 /// The colour byte the GPU reads on row `row` of a Gouraud quad `h` rows tall
 /// running from `top` to `bottom`: a 12-bit gradient truncated toward zero,

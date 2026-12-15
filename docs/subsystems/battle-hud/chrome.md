@@ -386,7 +386,19 @@ alike. One emulator's rasteriser is not the console's, but the draw is one
 leaf at one anchor in every state, so the port draws one glyph: the arts
 entry's is the clusters' squeeze at the clusters' seat
 (`arts_input::DPAD_SEAT`). Drawn as a crop beside the clusters' squeeze, it
-changed size the frame the arts entry opened. Every
+changed size the frame the arts entry opened. The two readings are the two
+rasterisers' texel rules, not two draws: the console takes a quad's UV at the
+pixel plus half a texel, PCSX-Redux walks a flat quad from its corner UV a
+whole step a pixel. The glyph's sprite says it stands for such a quad
+(`ui_tint::ALPHA_WALKED_QUAD`), and under the PCSX-Redux instrument the sprite
+shader samples it the walk's way (`sprite_uv`), so the same squeezed sprite reads
+as the crop there. A window's sprites and tiles are other packets, which that
+emulator samples at the pixel, so the rule is the marked draw's alone.
+
+An arts-entry chip wider than its 24-wide body cell (an off-class or weapon-arm
+command, width `cost - 6`) tiles the cell from the body's left edge and clips
+the last tile: `arts_list_vahn_page2`'s 48-wide `Arms` chip is two whole
+`uv (215, 96)` sprites. Only the label strip is stretched. Every
 chip in one cluster is built at the **same** interior width. The label is
 left-aligned at the interior's left edge, four rows down.
 

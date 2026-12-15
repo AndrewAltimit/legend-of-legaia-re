@@ -47,9 +47,30 @@ fn vs_main(
 @group(0) @binding(0) var t_atlas: texture_2d<f32>;
 @group(0) @binding(1) var s_atlas: sampler;
 
+// The atlas point a sprite pixel samples. The console's GPU takes a quad's UV
+// at the pixel plus half a texel, which the host's pixel centre gives. The
+// PCSX-Redux software GPU (`PSX_BLEND == 2`) walks a flat quad from its corner
+// UV a whole step a pixel, so its pixel `k` reads the UV at the pixel's own
+// corner: a 16-texel cell over 15 pixels (the command ring's D-pad glyph,
+// `uv 0..16` over `220..235`) is a crop of its first fifteen texels there,
+// where the console squeezes the whole cell. Only a draw that stands for such
+// a quad says so (`ui_tint::ALPHA_WALKED_QUAD`): a window's sprites and tiles
+// are other packets, which that emulator samples at the pixel.
+fn sprite_uv(uv: vec2<f32>, alpha: f32) -> vec2<f32> {
+    let dx = dpdx(uv);
+    let dy = dpdy(uv);
+    if PSX_BLEND != 2u || alpha < 3.5 || alpha > 4.5 {
+        return uv;
+    }
+    let dims = vec2<f32>(textureDimensions(t_atlas));
+    let step = vec2<f32>(dx.x, dy.y);
+    let back = select(vec2<f32>(0.0), 0.5 * step - vec2<f32>(1.0 / 64.0) / dims, step > vec2<f32>(0.0));
+    return uv - back;
+}
+
 @fragment
 fn fs_main(in: VsOut) -> @location(0) vec4<f32> {
-    let texel = textureSample(t_atlas, s_atlas, in.uv);
+    let texel = textureSample(t_atlas, s_atlas, sprite_uv(in.uv, in.color.a));
     if PSX_BLEND != 0u && abs(texel.a * 255.0 - DIALOG_FILL_ALPHA) < 0.5 {
         return dialog_fill(texel.rgb * in.color.rgb, in.clip_pos.xy);
     }
@@ -78,7 +99,7 @@ const HALF_BLACK_ALPHA: f32 = 0.5015;
 // alpha (`ui_tint::ALPHA_GOURAUD_POLY`, `ALPHA_FLAT_POLY`): the console dithers
 // every texture-blended polygon, the PCSX-Redux software GPU a Gouraud one.
 fn poly_dithered(alpha: f32) -> bool {
-    return (PSX_BLEND != 0u && alpha > 1.5 && alpha < 2.5) || (PSX_BLEND == 1u && alpha >= 2.5);
+    return (PSX_BLEND != 0u && alpha > 1.5 && alpha < 2.5) || (PSX_BLEND == 1u && alpha >= 2.5 && alpha < 3.5);
 }
 
 // The polygon's 8-bit modulate `(t5 * c8) >> 4`, which the dither cuts.
@@ -127,7 +148,7 @@ fn dialog_fill(rgb: vec3<f32>, frag: vec2<f32>) -> vec4<f32> {
 // atlas alpha is zero is PSX colour 0x0000 - never drawn - so it discards.
 // The tint's alpha plays no part: the equation carries the blend.
 fn blend_color(in: VsOut, mode: u32) -> vec4<f32> {
-    let texel = textureSample(t_atlas, s_atlas, in.uv);
+    let texel = textureSample(t_atlas, s_atlas, sprite_uv(in.uv, in.color.a));
     if (texel.a < 0.5) {
         discard;
     }
