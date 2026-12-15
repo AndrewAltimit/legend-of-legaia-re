@@ -23,14 +23,24 @@
 //! nothing renormalises that.
 //!
 //! The six-step counter's power-on value is undefined on hardware (it is the
-//! phase at which the extra seventh sample lands); a fresh converter starts it
-//! at six, the phase a sector boundary always restores.
+//! phase at which the extra seventh sample lands). Every sector carries a
+//! multiple of six pushes (`2016` or `4032` at 37.8 kHz, twice that at
+//! 18.9 kHz), so once set the phase holds from clip to clip. Mednafen's
+//! recordings hold it one push ahead of a clip's own sixes: each burst follows
+//! a clip's 5th, 11th, 17th... sample ([`FIRST_BURST_PUSHES`]). Fitted against
+//! the decoded clips, six cast recordings (Vera, Iota, Puera, Call Wave, Guilty
+//! Cross, Mystic Circle) read `0.99990..=0.999999` on that phase and
+//! `0.9896..=0.9995` on the sixth sample's; a fresh converter starts on it.
 
 /// Number of taps in each coefficient row.
 pub const ZIGZAG_TAPS: usize = 29;
 
 /// Ring buffer length (the hardware's 32-entry history).
 const RING: usize = 32;
+
+/// Pushes from a clip's first sample to the converter's first burst: the
+/// phase Mednafen's recordings hold (see the module notes). Grade `capture`.
+pub const FIRST_BURST_PUSHES: u8 = 5;
 
 /// The seven coefficient rows, `ZIGZAG_TABLES[k][i - 1]` applied to the ring
 /// entry `i` samples behind the write head. Values are the hardware's, as
@@ -121,13 +131,21 @@ impl Default for ZigZagResampler {
 }
 
 impl ZigZagResampler {
-    /// A converter with a zeroed history and the six-step counter at six.
+    /// A converter with a zeroed history whose next push is a clip's first
+    /// sample: its first burst follows [`FIRST_BURST_PUSHES`] pushes.
     pub fn new() -> Self {
+        Self::at_push(0)
+    }
+
+    /// A converter with a zeroed history whose next push is the clip's
+    /// `push`-th (from `0`), on the phase a clip played from its head holds.
+    pub fn at_push(push: u64) -> Self {
+        let first = u64::from(FIRST_BURST_PUSHES);
         Self {
             left: Channel::new(),
             right: Channel::new(),
             p: 0,
-            six_step: 6,
+            six_step: ((first + 6 - push % 6 - 1) % 6 + 1) as u8,
             out: [(0, 0); 7],
             out_pos: 7,
         }
@@ -176,6 +194,16 @@ pub struct XaRateConverter {
 }
 
 impl XaRateConverter {
+    /// A converter standing at source frame `frame` of a clip, on the phase a
+    /// clip played from its head reaches there (an 18.9 kHz frame is two
+    /// pushes). Its history is zeroed.
+    pub fn at_source_frame(frame: u64, doubled: bool) -> Self {
+        Self {
+            zz: ZigZagResampler::at_push(if doubled { frame * 2 } else { frame }),
+            owed: None,
+        }
+    }
+
     /// Produce the next 44.1 kHz output, pulling source frames from `read`
     /// as the converter needs them. `doubled` selects the 18.9 kHz rule.
     /// Returns `None` once `read` runs dry with no output pending.
@@ -233,6 +261,27 @@ mod tests {
         let (a, b) = (&ZIGZAG_TABLES[1], &ZIGZAG_TABLES[3]);
         for d in 0..=13 {
             assert_eq!(a[15 + d], b[13 - d], "rows 1/3, offset {d}");
+        }
+    }
+
+    /// A fresh converter bursts after a clip's 5th push and every six after,
+    /// and a converter stood at a later push keeps that phase.
+    #[test]
+    fn bursts_follow_the_clips_fifth_push() {
+        let bursts = |mut z: ZigZagResampler, from: u64| {
+            (from..from + 18)
+                .filter(|_| {
+                    z.push((1, 1));
+                    let burst = z.pop().is_some();
+                    while z.pop().is_some() {}
+                    burst
+                })
+                .collect::<Vec<_>>()
+        };
+        assert_eq!(bursts(ZigZagResampler::new(), 0), vec![4, 10, 16]);
+        for from in 1..12 {
+            let want: Vec<u64> = (from..from + 18).filter(|j| j % 6 == 4).collect();
+            assert_eq!(bursts(ZigZagResampler::at_push(from), from), want, "{from}");
         }
     }
 

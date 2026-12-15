@@ -31,6 +31,22 @@ The port runs this converter for every XA stream at 37.8 or 18.9 kHz
 (`legaia_engine_audio::xa_resample`, inside `XaPlayback`); any other rate
 keeps the linear path.
 
+<a id="the-converters-phase"></a>
+
+The six-step counter's phase is the one thing the rows do not fix. Hardware
+leaves it undefined at power-on, and every sector carries a multiple of six
+pushes, so once set it holds from clip to clip. Mednafen's recordings hold it
+one push ahead of a clip's own sixes: each burst follows the clip's 5th, 11th,
+17th... sample. Fitted against the decoded clip at every phase and integer lag
+(the published rows, `>> 15`), six cast recordings from four sessions
+(`vera`, `iota`, `puera`, `zeto_call_wave`, `cort_guilty_cross`,
+`cort_mystic_circle`) read `0.99990` to `0.999999` on that phase, at the
+port's level, and `0.9896` to `0.9995` on the phase that bursts on the sixth
+sample, which the port ran before. A fresh converter starts on Mednafen's
+phase (`xa_resample::FIRST_BURST_PUSHES`), and the cast recorder's XA seat
+stands its converter on the phase the clip's head sets at the seated sample.
+No console has been measured. Grade `capture`.
+
 ### The CD input volume
 
 The SPU scales the CD input by its CD volume registers (`0x1F801DB0` /

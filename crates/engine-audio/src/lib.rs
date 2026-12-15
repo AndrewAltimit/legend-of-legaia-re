@@ -468,7 +468,7 @@ impl StreamResampler {
 
     /// Stand the sounding CD-XA stream `seconds` into its clip: the cursor
     /// moves there, any response delay still pending is spent and the rate
-    /// converter starts afresh. Returns the cursor's old and new positions in
+    /// converter starts afresh on the phase the clip's head sets there. Returns the cursor's old and new positions in
     /// seconds, `None` with no stream sounding. A harness seat (the cast
     /// recorder's `LEGAIA_SEAT_GATE_XA_SECONDS`); no play path calls it.
     pub fn seat_xa_seconds(&mut self, seconds: f64) -> Option<(f64, f64)> {
@@ -479,7 +479,8 @@ impl StreamResampler {
             .floor()
             .min(x.source_frames() as f64);
         x.start_delay = 0;
-        x.rate_conv = Default::default();
+        x.rate_conv =
+            xa_resample::XaRateConverter::at_source_frame(x.cursor as u64, x.sample_rate == 18_900);
         Some((was, x.cursor / rate))
     }
 
