@@ -787,7 +787,29 @@ pub fn arts_input_chrome_draws(
                 rects.chip_cap_l.2,
                 rects.chip_cap_l.3,
             );
-            push(rects.chip_body, bx, by, body_w as u32, rects.chip_body.3);
+            // The body is tiled, not stretched: retail lays the 24-wide
+            // cell down from the body's left edge and clips the last one
+            // (`arts_list_vahn_page2`'s 48-wide `Arms` chip is two whole
+            // `uv (215, 96)` sprites, `arts_bar_offclass_gala_nail`'s 36-wide
+            // one a whole cell and a 12-wide one).
+            let tile = rects.chip_body.2 as i32;
+            let mut x = 0;
+            while x < body_w && tile > 0 {
+                let w = tile.min(body_w - x);
+                push(
+                    (
+                        rects.chip_body.0,
+                        rects.chip_body.1,
+                        w as u32,
+                        rects.chip_body.3,
+                    ),
+                    bx + x,
+                    by,
+                    w as u32,
+                    rects.chip_body.3,
+                );
+                x += w;
+            }
             push(
                 rects.chip_cap_r,
                 bx + body_w,
@@ -831,6 +853,11 @@ pub fn arts_input_chrome_draws(
                 DPAD_SIZE.0,
                 DPAD_SIZE.1,
             );
+            // The glyph is a `POLY_FT4` run `uv 0..16` over fifteen pixels
+            // (`ui_tint::ALPHA_WALKED_QUAD`).
+            if let Some(d) = out.last_mut() {
+                d.color[3] = legaia_render_kernels::ui_tint::ALPHA_WALKED_QUAD;
+            }
         }
     }
 
@@ -1818,6 +1845,34 @@ mod tests {
             arts_list_caption_text_draws(&bare, ArtsListCaption::NextPage, "Ab", ink, (0, 0), 1);
         assert_eq!(d.len(), 2);
         assert_eq!(d[0].dst.0, 178);
+    }
+
+    /// A chip wider than its body cell tiles the cell from the body's left
+    /// edge and clips the last tile, as retail's sprites do: the 54-AP chip
+    /// (a 48-wide body) is two whole cells, the 42-AP one (36 wide) a whole
+    /// cell and a 12-wide one. Stretching the cell read its texels at half
+    /// rate on the body rows the label strip does not cover.
+    #[test]
+    fn a_wide_chip_tiles_its_body_cell() {
+        let r = ArtsInputAtlasRects::BAKED;
+        let cell = r.chip_body.2 as i32;
+        for (cost, want) in [
+            (54u16, vec![cell, cell]),
+            (42, vec![cell, 12]),
+            (30, vec![cell]),
+        ] {
+            let f = frame_costs(&[], &[], [cost, 30, 30, 30]);
+            let dir = ChipDirection::Left;
+            let (bx, _) = f.chip_anchor(dir);
+            let body: Vec<_> = arts_input_chrome_draws(&r, &f, (0, 0), 1)
+                .into_iter()
+                .filter(|d| (d.src.0, d.src.1) == (r.chip_body.0, r.chip_body.1))
+                .filter(|d| d.dst.0 >= bx && d.dst.0 < bx + f.chip_w(dir))
+                .collect();
+            let widths: Vec<i32> = body.iter().map(|d| d.dst.2 as i32).collect();
+            assert_eq!(widths, want, "cost {cost}");
+            assert!(body.iter().all(|d| d.src.2 == d.dst.2), "one texel a pixel");
+        }
     }
 
     /// An earlier pennant draws over the next one: its right cap lands
