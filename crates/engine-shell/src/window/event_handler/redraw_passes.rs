@@ -626,8 +626,13 @@ impl PlayWindowApp {
         let super::ExactScratch {
             gte: player_gte,
             battle_gte,
+            posed: posed_meshes,
+            posed_bins,
             ..
         } = &mut *scratch;
+        if posed_meshes.len() < self.session.host.world.actors.len() {
+            posed_meshes.resize_with(self.session.host.world.actors.len(), Default::default);
+        }
         let player_slot = self.session.host.world.player_actor_slot;
         for (ai, actor) in self.session.host.world.actors.iter().enumerate() {
             if !actor.active {
@@ -832,18 +837,32 @@ impl PlayWindowApp {
                 }
                 at(o, v)
             };
-            let mut vmesh = if player_place.is_some() || battle_bones.is_some() {
-                legaia_tmd::mesh::tmd_to_vram_mesh_posed_with(
+            // Built into the slot's mesh from last frame, handed back after
+            // the upload below.
+            let mut vmesh = std::mem::take(&mut posed_meshes[ai]);
+            if player_place.is_some() || battle_bones.is_some() {
+                legaia_tmd::mesh::tmd_to_vram_mesh_posed_placed_into(
                     tmd,
                     raw,
                     &pose.bone_outputs,
-                    &at_logged,
-                )
+                    Some(&at_logged),
+                    &mut vmesh,
+                    None,
+                    posed_bins,
+                );
             } else if actor.battle_animation.is_some() || player_slot == Some(ai as u8) {
-                legaia_tmd::mesh::tmd_to_vram_mesh_posed_rot(tmd, raw, &pose.bone_outputs)
+                legaia_tmd::mesh::tmd_to_vram_mesh_posed_placed_into(
+                    tmd,
+                    raw,
+                    &pose.bone_outputs,
+                    None,
+                    &mut vmesh,
+                    None,
+                    posed_bins,
+                );
             } else {
-                legaia_tmd::mesh::tmd_to_vram_mesh_posed(tmd, raw, &pose.bone_outputs)
-            };
+                vmesh = legaia_tmd::mesh::tmd_to_vram_mesh_posed(tmd, raw, &pose.bone_outputs);
+            }
             // The field lead's halves at their places in one walk of its
             // model, as an NPC's (`body_link_walks`).
             let (vwalk, cwalk) = if is_field_player {
@@ -955,6 +974,7 @@ impl PlayWindowApp {
                 }
             }
             if vmesh.indices.is_empty() {
+                posed_meshes[ai] = vmesh;
                 continue;
             }
             // Rot limb dimming (`FUN_80048A08`), the browser page's twin in
@@ -1028,6 +1048,7 @@ impl PlayWindowApp {
                 Ok(m) => posed_overrides[ai] = Some(m),
                 Err(e) => log::warn!("posed mesh upload: {e:#}"),
             }
+            posed_meshes[ai] = vmesh;
         }
         (
             posed_overrides,

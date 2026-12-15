@@ -13,7 +13,7 @@ use super::{compute_smooth_normals, prim_tsb_word};
 /// does not).
 ///
 /// [`TexturedMesh`]: super::TexturedMesh
-#[derive(Debug, Clone)]
+#[derive(Debug, Clone, Default)]
 pub struct VramMesh {
     pub positions: Vec<[f32; 3]>,
     pub uvs: Vec<[u8; 2]>,

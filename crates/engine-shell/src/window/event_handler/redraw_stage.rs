@@ -1372,6 +1372,11 @@ pub(crate) struct ExactScratch {
     /// textured then colour), handed back after the frame stages them so
     /// the next frame's marks reuse the buffers.
     pub(super) link_marks: (Vec<LinkMark>, Vec<LinkMark>),
+    /// Each actor slot's posed textured mesh, built into in place every
+    /// frame (`tmd_to_vram_mesh_posed_placed_into`) and handed back after
+    /// its upload, so a posed body re-uses last frame's lists.
+    pub(super) posed: Vec<legaia_tmd::mesh::VramMesh>,
+    pub(super) posed_bins: legaia_tmd::mesh::NormalBins,
 }
 
 /// One GTE-placed NPC's recorded mesh halves (`npc_exact_place`), with the

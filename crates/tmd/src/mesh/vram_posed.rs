@@ -151,6 +151,35 @@ pub fn tmd_to_vram_mesh_posed_placed(
     bone_offsets: &[([i16; 3], [i16; 3])],
     place: Option<&dyn Fn(usize, [i16; 3]) -> [f32; 3]>,
 ) -> (super::VramMesh, Vec<Option<super::LitVertex>>) {
+    let mut mesh = super::VramMesh::default();
+    let mut lit = Vec::new();
+    tmd_to_vram_mesh_posed_placed_into(
+        tmd,
+        buf,
+        bone_offsets,
+        place,
+        &mut mesh,
+        Some(&mut lit),
+        &mut super::NormalBins::default(),
+    );
+    (mesh, lit)
+}
+
+/// [`tmd_to_vram_mesh_posed_placed`] into a caller's buffers: every list of
+/// `mesh` is cleared and refilled, so a caller that keeps `mesh` and `bins`
+/// between frames allocates nothing once they have grown to its largest body.
+/// `lit` is filled the same way when given, and left alone (its vertices not
+/// computed) when not. The output is the allocating builder's, bit for bit.
+#[allow(clippy::type_complexity)]
+pub fn tmd_to_vram_mesh_posed_placed_into(
+    tmd: &Tmd,
+    buf: &[u8],
+    bone_offsets: &[([i16; 3], [i16; 3])],
+    place: Option<&dyn Fn(usize, [i16; 3]) -> [f32; 3]>,
+    mesh: &mut super::VramMesh,
+    mut lit: Option<&mut Vec<Option<super::LitVertex>>>,
+    bins: &mut super::NormalBins,
+) {
     const A2R: f32 = std::f32::consts::TAU / 4096.0;
     // Sized once for what a body emits (a textured primitive's corners, and
     // three indices a triangle), from a walk of the group headers that
@@ -174,12 +203,28 @@ pub fn tmd_to_vram_mesh_posed_placed(
             let v = h.n_vertices();
             (c + n * v, t + n * if v == 4 { 2 } else { 1 })
         });
-    let mut positions = Vec::with_capacity(corners);
-    let mut uvs = Vec::with_capacity(corners);
-    let mut cba_tsb = Vec::with_capacity(corners);
-    let mut colors = Vec::with_capacity(corners);
-    let mut indices = Vec::with_capacity(tris * 3);
-    let mut lit = Vec::with_capacity(corners);
+    let super::VramMesh {
+        positions,
+        uvs,
+        cba_tsb,
+        indices,
+        normals,
+        colors,
+    } = mesh;
+    positions.clear();
+    uvs.clear();
+    cba_tsb.clear();
+    colors.clear();
+    indices.clear();
+    positions.reserve(corners);
+    uvs.reserve(corners);
+    cba_tsb.reserve(corners);
+    colors.reserve(corners);
+    indices.reserve(tris * 3);
+    if let Some(lit) = lit.as_deref_mut() {
+        lit.clear();
+        lit.reserve(corners);
+    }
 
     for (o_idx, o) in tmd.objects.iter().enumerate() {
         let (bone_pos, trig) = match bone_offsets.get(o_idx) {
@@ -213,28 +258,31 @@ pub fn tmd_to_vram_mesh_posed_placed(
                     continue;
                 }
                 let ct = [prim.cba, prim_tsb_word(prim, &g.header)];
-                let lit_normals =
-                    super::vram_filtered::lit_prim_normals(buf, o, g.header.flags, prim);
+                let lit_normals = lit.as_ref().and_then(|_| {
+                    super::vram_filtered::lit_prim_normals(buf, o, g.header.flags, prim)
+                });
                 let object_rgb = super::vram_filtered::object_rgb(o);
                 let mut push_vert = |vidx: u16, uv_idx: usize| -> u32 {
-                    lit.push(lit_normals.as_ref().and_then(|ns| {
-                        ns.get(uv_idx).map(|n| {
-                            let n = n.unwrap_or([0; 3]);
-                            let r = rot_zyx(
-                                [n[0] as f32, n[1] as f32, n[2] as f32],
-                                cx,
-                                sx,
-                                cy,
-                                sy,
-                                cz,
-                                sz,
-                            );
-                            super::LitVertex {
-                                normal: r.map(|c| c.round().clamp(-32768.0, 32767.0) as i16),
-                                object_rgb,
-                            }
-                        })
-                    }));
+                    if let Some(lit) = lit.as_deref_mut() {
+                        lit.push(lit_normals.as_ref().and_then(|ns| {
+                            ns.get(uv_idx).map(|n| {
+                                let n = n.unwrap_or([0; 3]);
+                                let r = rot_zyx(
+                                    [n[0] as f32, n[1] as f32, n[2] as f32],
+                                    cx,
+                                    sx,
+                                    cy,
+                                    sy,
+                                    cz,
+                                    sz,
+                                );
+                                super::LitVertex {
+                                    normal: r.map(|c| c.round().clamp(-32768.0, 32767.0) as i16),
+                                    object_rgb,
+                                }
+                            })
+                        }));
+                    }
                     let v = &o.vertices[vidx as usize];
                     let i = positions.len() as u32;
                     positions.push(match place {
@@ -278,18 +326,7 @@ pub fn tmd_to_vram_mesh_posed_placed(
         }
     }
 
-    let normals = compute_smooth_normals(&positions, &indices);
-    (
-        super::VramMesh {
-            positions,
-            uvs,
-            cba_tsb,
-            indices,
-            normals,
-            colors,
-        },
-        lit,
-    )
+    super::smooth_normals_into(positions, indices, bins, normals);
 }
 
 /// A posed body's two mesh halves ([`tmd_to_vram_mesh_posed_with`] and
