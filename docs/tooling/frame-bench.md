@@ -341,6 +341,14 @@ These are shapes that recur, not measurements:
   entry (`entry_bytes_extended`) in a browser export's tick path is invisible on
   the native window, which holds its own copy. `entry_bytes` hands out the
   index's shared one. The per-export table is what shows the difference.
+- **A list per primitive is the usual churn.** The heaviest counts were small
+  collections built in an inner loop: a group's primitives collected only to be
+  walked (`legaia_prims::groups_lenient_iter` streams them), a packet's words
+  collected to be indexed, a polygon's ring, a masked copy of a body's TMD. A
+  body rebuilt every frame builds into last frame's mesh
+  (`tmd_to_vram_mesh_posed_placed_into`), and a small rebuilt mesh takes back
+  the pooled buffer that already holds its bytes, since every queue write is a
+  staging allocation in the driver.
 - **Shadow layers multiply the draw count.** A draw wholly outside a lamp's
   frustum writes no depth to that layer, so both hosts test each mesh's box per
   light. See [`renderer-port.md`](../subsystems/renderer-port.md#frame-profiler).
