@@ -108,6 +108,7 @@ window.MgFishing = (function () {
         if (!s) continue;
         b.members[i].anchor = { x: s.x, y: s.y, z: s.z, yaw: s.facing * A2R };
         b.members[i].rate = s.rate || 16;
+        b.members[i].step = s.step || b.members[i].rate;
       }
       const lead = b.members.length ? b.members[0].anchor : { x: 0, y: 0, z: 0, yaw: 0 };
       b.anchor = Object.assign({}, lead);
@@ -289,12 +290,30 @@ window.MgFishing = (function () {
       const b = scene;
       if (!b) return;
       let posed = false;
+      /* The clips step in the actor tick (engine fishing_scene::FishingSurface):
+       * once a venue game frame, by the gated step times that frame's step,
+       * wrapping to 0 at the clip's last sixteenth. Before the pond runs a
+       * venue frame, one vsync a redraw. */
+      const steps = [];
+      const count = api.fishing_venue_frame_count ? api.fishing_venue_frame_count() : 0;
+      if (count > 0) {
+        const seen = b.framesSeen;
+        if (seen !== undefined && seen <= count) {
+          for (let n = seen; n < count; n++) steps.push(api.fishing_venue_frame_step(n) || 1);
+        }
+        b.framesSeen = count;
+      } else {
+        b.framesSeen = undefined;
+        steps.push(1);
+      }
       for (const m of b.members) {
         if (!m.clip || !m.oid) continue;
         const c = m.clip;
+        for (const s of steps) {
+          m.cursor += (m.step || m.rate) * s;
+          if (m.cursor >= c.frameCount * 16 - 1) m.cursor = 0;
+        }
         const frame = Math.min(m.cursor >> 4, c.frameCount - 1);
-        m.cursor += m.rate;
-        if (m.cursor > c.frameCount * 16 - 1) m.cursor = 0;
         poseWorld(b.out, b.base, m.oid, c, frame, m.anchor, m.base);
         posed = true;
       }

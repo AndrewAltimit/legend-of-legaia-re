@@ -3408,6 +3408,7 @@ dependencies = [
  "legaia-engine-session",
  "legaia-engine-system",
  "legaia-engine-ui",
+ "legaia-engine-vm",
  "legaia-expansion-format",
  "legaia-font",
  "legaia-game-tables",

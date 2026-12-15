@@ -128,6 +128,16 @@ pub(crate) struct FishingMember {
     /// Whether the member's scene-bank clip matched its rig (else it plays
     /// its locomotion idle).
     scene_clip: bool,
+    /// The clip cursor's step a vsync of game time: the rate through the
+    /// clip header's gate (`legaia_engine_vm::actor_tick::clip_step`).
+    step: u16,
+}
+
+/// ANM record `rec`'s step gate: whether its header scales the step and the
+/// divisor it scales by (clip byte `+6`), as `FUN_800204F8` reads them.
+fn clip_gate(anm: &PlayerAnmBundle, rec: usize) -> (bool, u8) {
+    anm.record_lenient(rec)
+        .map_or((false, 0), |r| (r.blends(), (r.flag & 0xFF) as u8))
 }
 
 /// Every frame of ANM record `rec` as the page's absolute pose stream, or
@@ -495,6 +505,17 @@ impl LegaiaMinigames {
                 })
                 .flatten();
             let scene_clip = scene_stream.is_some();
+            let gate = match (scene_clip, anm.as_ref(), locomotion.as_ref()) {
+                (true, Some(a), _) => clip_gate(a, (placement.clip as usize).saturating_sub(1)),
+                (false, _, Some(l)) => clip_gate(l, idle_rec),
+                _ => (false, 0),
+            };
+            let rate = if placement.rate == 0 {
+                16
+            } else {
+                placement.rate
+            };
+            let step = legaia_engine_vm::actor_tick::clip_step(rate, gate.0, gate.1);
             let (clip_dims, clip_frames) = scene_stream
                 .or_else(|| {
                     locomotion
@@ -508,6 +529,7 @@ impl LegaiaMinigames {
                 clip_dims,
                 clip_frames,
                 scene_clip,
+                step,
             });
         }
 
@@ -739,7 +761,9 @@ impl LegaiaMinigames {
     /// `x` / `z` / `facing` are the setup's spawn words
     /// ([`legaia_engine_minigame_scenes::fishing_venue::party_placements`]); `y` is the
     /// floor under the seat (the venue `.MAP` through the ground solver); `rate` the clip rate in sixteenths of a
-    /// frame per tick.
+    /// frame per tick; `step` the cursor's step a vsync of game time (the
+    /// rate through the clip header's gate), which the page multiplies by
+    /// each venue frame's step ([`Self::fishing_venue_frame_step`]).
     pub fn fishing_party_json(&self, venue: u32) -> String {
         let Some(s) = self.fishing_scene.as_ref() else {
             return "[]".to_string();
@@ -753,12 +777,24 @@ impl LegaiaMinigames {
                 let y = s.seat_floor(p.x, p.z);
                 let rate = if p.rate == 0 { 16 } else { p.rate };
                 Some(format!(
-                    r#"{{"model":{},"x":{},"y":{},"z":{},"facing":{},"rate":{}}}"#,
-                    p.model, p.x, y, p.z, p.facing, rate
+                    r#"{{"model":{},"x":{},"y":{},"z":{},"facing":{},"rate":{},"step":{}}}"#,
+                    p.model, p.x, y, p.z, p.facing, rate, m.step
                 ))
             })
             .collect();
         format!("[{}]", rows.join(","))
+    }
+
+    /// Game frames the venue has run since it armed
+    /// (`FishingVenue::frames`): the shore party's clips step once each.
+    pub fn fishing_venue_frame_count(&self) -> f64 {
+        self.fishing_venue_actors.frames.count() as f64
+    }
+
+    /// The frame step venue frame `n` ran on, or `0` once it has left the
+    /// history.
+    pub fn fishing_venue_frame_step(&self, n: f64) -> u32 {
+        u32::from(self.fishing_venue_actors.frames.step(n as u64).unwrap_or(0))
     }
 
     /// The fishing camera for `venue` as a column-major view-projection over
