@@ -119,9 +119,11 @@ pub struct SaveSelectOverlayDraws {
 ///
 /// `sprite` indexes [`SaveSelectOverlayDraws::sprites`]: that entry is the
 /// quad (a white texel tinted `grey / 255`), to be blended `B - F`; every
-/// sprite before it is under the darkening. The texts under it come
-/// pre-darkened - a glyph is a flat ink, so `max(0, ink - grey)` is exact -
-/// because both hosts draw their text after their sprites.
+/// sprite before it is under the darkening. Both hosts draw their text after
+/// their sprites, so each text under it carries the grey in its tint's alpha
+/// (`ui_tint::subtract_alpha`): the native text shader subtracts it after
+/// the modulation, and the browser page draws those texts before its
+/// subtraction.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct SaveScreenDarken {
     pub sprite: usize,
@@ -153,7 +155,17 @@ fn darken_under(
         return;
     }
     let g = f32::from(level) / 255.0;
+    // With the quad, each opaque text under it carries the grey in its alpha
+    // (`ui_tint::subtract_alpha`) and the hosts take it off after the texture
+    // modulation, as retail's quad does: a glyph's outline texel floors at
+    // black where a darkened tint left it two 5-bit steps over. Without the
+    // quad (no atlas) the tint is darkened, which is exact for the ink.
+    let marked = rects.is_some();
     for t in &mut out.texts {
+        if marked && t.color[3] == 1.0 {
+            t.color[3] = legaia_render_kernels::ui_tint::subtract_alpha(level);
+            continue;
+        }
         for c in &mut t.color[..3] {
             *c = (*c - g).max(0.0);
         }
@@ -902,6 +914,39 @@ mod tests {
         }
         assert!(plain.darken.is_none());
         assert!(confirm.darken.is_none(), "no atlas, no quad");
+    }
+
+    /// With the atlas the quad goes in, and each opaque text under it keeps
+    /// its ink and carries the grey for the host to take off after the
+    /// modulation (`ui_tint::subtract_alpha`); a faded one is darkened.
+    #[test]
+    fn texts_under_the_quad_carry_its_grey() {
+        let text = |a: f32| TextDraw {
+            dst: (0, 0, 8, 8),
+            src: (0, 0, 8, 8),
+            color: [0.5, 0.25, 1.0, a],
+        };
+        let mut out = SaveSelectOverlayDraws {
+            texts: vec![text(1.0), text(0.5)],
+            ..Default::default()
+        };
+        let rects = SaveMenuAtlasRects::default();
+        darken_under(&mut out, 0x50, Some(&rects), (0, 0), 1, 0);
+        assert_eq!(
+            out.darken,
+            Some(SaveScreenDarken {
+                sprite: 0,
+                level: 0x50
+            })
+        );
+        assert_eq!(out.texts[0].color[..3], [0.5, 0.25, 1.0]);
+        assert_eq!(
+            legaia_render_kernels::ui_tint::subtract_level(out.texts[0].color[3]),
+            Some(0x50)
+        );
+        let g = 0x50 as f32 / 255.0;
+        assert!((out.texts[1].color[0] - (0.5 - g)).abs() < 1e-6);
+        assert_eq!(out.texts[1].color[3], 0.5);
     }
 
     #[test]

@@ -247,6 +247,28 @@ pub const ALPHA_FLAT_POLY: f32 = 3.0;
 /// any other frame it is an opaque tint, `1`.
 pub const ALPHA_WALKED_QUAD: f32 = 4.0;
 
+/// A text draw's tint alpha standing for "drawn under a full-screen `B - F`
+/// quad of grey `level`" (the save screen's darkening, `FUN_80024EE4(1, 2,
+/// grey)`): `ALPHA_SUBTRACT_BASE + level / 256`, read back by
+/// [`subtract_level`]. Retail draws the glyph, then the quad takes `grey >> 3`
+/// off every 5-bit channel of what the glyph left, floored at `0`; a host
+/// whose text pass runs after the quad does the subtraction in the text
+/// shader. The draw is opaque.
+pub const ALPHA_SUBTRACT_BASE: f32 = 8.0;
+
+/// The tint alpha of a text draw under a `B - F` quad of grey `level`
+/// ([`ALPHA_SUBTRACT_BASE`]).
+pub fn subtract_alpha(level: u8) -> f32 {
+    ALPHA_SUBTRACT_BASE + f32::from(level) / 256.0
+}
+
+/// The grey of a [`subtract_alpha`] marker, or `None` for any other alpha.
+pub fn subtract_level(alpha: f32) -> Option<u8> {
+    (ALPHA_SUBTRACT_BASE..ALPHA_SUBTRACT_BASE + 1.0)
+        .contains(&alpha)
+        .then(|| ((alpha - ALPHA_SUBTRACT_BASE) * 256.0).round() as u8)
+}
+
 /// The colour byte the GPU reads on row `row` of a Gouraud quad `h` rows tall
 /// running from `top` to `bottom`: a 12-bit gradient truncated toward zero,
 /// stepped from the top edge's value plus one half.

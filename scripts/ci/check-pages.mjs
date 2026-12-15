@@ -489,6 +489,13 @@ async function main() {
         let bad = 0;
         for (let i = 0; i < want.length; i++) if (want[i] !== got[i]) bad++;
         if (bad || reads) out.push(`level ${g}: ${bad} bytes off max(0, B - level), ${reads} canvas reads`);
+        // A text carrying the subtract marker (`ui_tint::subtract_alpha`) is drawn under
+        // the subtraction, opaque; an unmarked one over it.
+        const text = (x, a) => ({ dst: [x, 64, 4, 4], src: [0, 0, 4, 4], color: [1, 1, 1, a] });
+        blitter.blitDarkened(ctx, [], { at: 0, level: g }, blitter, [text(64, 8 + g / 256), text(80, 1)]);
+        const under = ctx.getImageData(65, 65, 1, 1).data, over = ctx.getImageData(81, 65, 1, 1).data;
+        if (under[0] !== 255 - g || under[3] !== 255) out.push(`level ${g}: a text under the quad reads ${under[0]}, not ${255 - g}`);
+        if (over[0] !== 255) out.push(`level ${g}: a text over the quad reads ${over[0]}, not 255`);
       }
       return out;
     });

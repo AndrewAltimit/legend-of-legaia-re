@@ -116,14 +116,6 @@ how = "Mask the box's text area, (20, 6) 284 x 56."
 evidence = "ot-soft over the state: record 1 draws the page at rest with its mark (the engine's frame) and record 0 the scroll's last step, two pixels short and unmarked; the capture matches neither (2901 and 3764 pixels) and stands a further ten pixels back. The page mark's timer (0x801C6014) reads 10 on its frame 0, a wait that began inside the display lag on this scene's frame step, so the displayed frame belongs to the scroll arm the RAM has left. A gate on the wait takes no displayed frame (ScriptGate::takes_displayed_frame is for a pager arm the RAM still stands in); a retake the lag less the mark's timer back would need the engine's scroll on retail's frame step."
 
 [[cause]]
-id = "save-title-outline-under-darkening"
-kind = "engine-gap"
-method = "mask"
-what = "The card screen's header tab draws its 'Load' title under the 'Now checking' panel's subtractive darkening (B - F, grey 0x50). Retail's glyph outline, a dark texel of the font CLUT, floors at black; the port darkens a text under the quad by taking the grey off its tint (SaveScreenDarken: both hosts draw text after sprites), which is exact for the glyph's ink and leaves the outline at texel times the lowered tint, two 5-bit steps over black."
-how = "Mask the title's glyph box, (35, 13) 34 x 15."
-evidence = "ot-soft over load_slot2_grid (record 1) reproduces the capture to the pixel; the title's four glyph sprites (0x64, CLUT 0x7F8D, at (35..55, 13)) link ahead of the full-screen 0x2B quad of colour 0x505050 in bucket 1068, and each of the 78 differing pixels is owned by that quad, reads (0, 0, 0) in retail and (2, 2, 2) in the engine, on the glyphs' outline."
-
-[[cause]]
 id = "backdrop-wind-across-inject-gap"
 kind = "unrecoverable"
 method = "correct"

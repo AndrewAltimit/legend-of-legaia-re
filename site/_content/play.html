@@ -3274,9 +3274,9 @@ div.play-vis-head { cursor: default; }
         /* By here the engine has built its menu assets, so the atlas is
            finally answerable for. */
         const cb = ensureChrome();
-        if (cb) cb.blitDarkened(ctx, md.sprites, md.darken);
         const fb = ensureFont();
-        if (fb) fb.blit(ctx, md.texts);
+        if (cb) cb.blitDarkened(ctx, md.sprites, md.darken, fb, md.texts);
+        else if (fb) fb.blit(ctx, md.texts);
       };
       const backToTitle = () => {
         /* Options closed, or Continue backed out without loading: retail

@@ -11,9 +11,10 @@
 /// plain 8-bit multiply (`Renderer::set_ui_psx_tint`).
 pub(crate) fn text_shader_src() -> String {
     format!(
-        "{}\n{}\n{}",
+        "{}\n{}\nconst SUBTRACT_ALPHA_BASE: f32 = {:?};\n{}",
         legaia_render_kernels::ui_tint::wgsl_ui_tint(),
         super::PSX_BLEND_WGSL,
+        legaia_render_kernels::ui_tint::ALPHA_SUBTRACT_BASE,
         TEXT_SHADER_BODY
     )
 }
@@ -83,6 +84,17 @@ fn fs_main(in: VsOut) -> @location(0) vec4<f32> {
         return vec4<f32>((c5 * 8.0 + floor(c5 / 4.0)) / 255.0, 1.0);
     }
     let tinted = ui_tint(texel, in.color.rgb, UI_QUANTIZE);
+    // A text under a full-screen `B - F` quad (`ui_tint::ALPHA_SUBTRACT_BASE`,
+    // the save screen's darkening): retail draws the glyph and the quad then
+    // takes its grey off what the glyph left, `grey >> 3` on 5-bit channels in
+    // PSX mode, floored at black. Opaque.
+    if in.color.a >= SUBTRACT_ALPHA_BASE && in.color.a < SUBTRACT_ALPHA_BASE + 1.0 {
+        let grey = round((in.color.a - SUBTRACT_ALPHA_BASE) * 256.0);
+        if PSX_BLEND != 0u {
+            return vec4<f32>(ui_expand5(max(psx_bin5(tinted.rgb) - vec3<f32>(floor(grey / 8.0)), vec3<f32>(0.0))), tinted.a);
+        }
+        return vec4<f32>(max(tinted.rgb - vec3<f32>(grey / 255.0), vec3<f32>(0.0)), tinted.a);
+    }
     // Half-transparent black is a mode-0 `POLY_F4` of colour 0 (the field
     // HUD's plates): `B >> 1`. At exactly one half a bright odd background's
     // own low bits round up into the next bin, as `psx_blend`'s mode 0 says.

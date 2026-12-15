@@ -592,10 +592,16 @@ the lines. engine-ui draws it: `card_banner_draws_for`,
 at `CARD_DAMAGED_Y`, and `save_select_overlay_draws` for the composition. The
 three sprite records and the fill texel are baked into the shared save-menu
 atlas (`legaia_ui_formats::title_pak::SAVE_MENU_ATLAS_*`). The darkening quad is
-`SaveScreenDarken`, a white texel tinted `grey / 255`, with the grey also
-subtracted from the ink of text already emitted (both hosts draw text after
-sprites); the native window blends it through its ABR-2 overlay span, the
-browser page subtracts it from the 2D canvas on the GPU (`AtlasBlitter::blitDarkened`:
+`SaveScreenDarken`, a white texel tinted `grey / 255`. Both hosts draw text
+after sprites, so each text already emitted carries the grey in its tint's
+alpha (`ui_tint::subtract_alpha`) and is darkened after its texture
+modulation, as retail's quad darkens the glyph it covers: the native text
+shader takes `grey >> 3` off each 5-bit channel, and the browser page draws
+those texts before its subtraction. Taking the grey off the tint instead is
+exact for a glyph's ink but leaves its outline texel two 5-bit steps over the
+black retail floors it at (`load_slot2_grid`'s "Load" title). The native
+window blends the quad through its ABR-2 overlay span, the browser page
+subtracts it from the 2D canvas on the GPU (`AtlasBlitter::blitDarkened`:
 invert, add the grey, invert back, exact in 8 bits on opaque pixels). It never
 reads the canvas back: a full-canvas `getImageData` on every frame the panel is
 up held the Load screen to a few frames a second on a GPU-backed canvas, and
