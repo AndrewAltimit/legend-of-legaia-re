@@ -105,6 +105,11 @@ pub(crate) struct MinigameUi {
     /// The CPU copy of the hall's VRAM its ambient tree repaints
     /// (`play_mg_dance_ambient_step`).
     pub(crate) dance_ambient_vram: Option<psx_tim::Vram>,
+    /// The hall's drawable subsets as `play_mg_dance_visible_serial` last
+    /// found them (env, marker block), and the serial it bumps when either
+    /// changes.
+    pub(crate) dance_visible: (Vec<u32>, Vec<u32>),
+    pub(crate) dance_visible_serial: u32,
 }
 
 /// The PROT entries the standalone presentation bundle reads, in extraction

@@ -1470,6 +1470,35 @@ impl LegaiaRuntime {
         }
     }
 
+    /// [`Self::play_mg_dance_env_visible_indices`] and
+    /// [`Self::play_mg_dance_marker_visible_indices`] worked out for this
+    /// frame and kept: a serial that moves whenever either subset differs
+    /// from the last call's, so the page fetches them
+    /// ([`Self::play_mg_dance_visible_env_kept`],
+    /// [`Self::play_mg_dance_visible_marker_kept`]) only on a change rather
+    /// than copying and hashing both every frame.
+    pub fn play_mg_dance_visible_serial(&mut self) -> u32 {
+        let env = self.play_mg_dance_env_visible_indices();
+        let marker = self.play_mg_dance_marker_visible_indices();
+        let kept = &mut self.minigame_ui.dance_visible;
+        if kept.0 != env || kept.1 != marker {
+            *kept = (env, marker);
+            self.minigame_ui.dance_visible_serial =
+                self.minigame_ui.dance_visible_serial.wrapping_add(1);
+        }
+        self.minigame_ui.dance_visible_serial
+    }
+
+    /// The env subset [`Self::play_mg_dance_visible_serial`] kept.
+    pub fn play_mg_dance_visible_env_kept(&self) -> Vec<u32> {
+        self.minigame_ui.dance_visible.0.clone()
+    }
+
+    /// The marker-block subset [`Self::play_mg_dance_visible_serial`] kept.
+    pub fn play_mg_dance_visible_marker_kept(&self) -> Vec<u32> {
+        self.minigame_ui.dance_visible.1.clone()
+    }
+
     pub fn play_mg_dance_env_flat_rgba(&self) -> Vec<u8> {
         self.minigame_art()
             .map(|a| a.dance_env_flat_rgba())

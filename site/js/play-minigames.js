@@ -631,9 +631,19 @@
     const r = view.renderer;
     if (!r || !r.updateIndices) return;
     const live = sc.vp && sc.vp.length === 16;
-    const vis = live ? rt.play_mg_dance_env_visible_indices() : null;
-    const mvis = live && hall.markerIdx ? rt.play_mg_dance_marker_visible_indices() : null;
-    const key = vis ? `${vis.length}:${hallIndexKey(vis)}:${mvis ? mvis.length + ':' + hallIndexKey(mvis) : '-'}` : 'full';
+    let vis = null, mvis = null, key = 'full';
+    if (live && typeof rt.play_mg_dance_visible_serial === 'function') {
+      /* The engine keeps this frame's subsets and moves a serial when they
+       * change: the arrays cross only then. */
+      key = 'serial:' + rt.play_mg_dance_visible_serial();
+      if (key === hall.key) return;
+      vis = rt.play_mg_dance_visible_env_kept();
+      mvis = hall.markerIdx ? rt.play_mg_dance_visible_marker_kept() : null;
+    } else if (live) {
+      vis = rt.play_mg_dance_env_visible_indices();
+      mvis = hall.markerIdx ? rt.play_mg_dance_marker_visible_indices() : null;
+      key = `${vis.length}:${hallIndexKey(vis)}:${mvis ? mvis.length + ':' + hallIndexKey(mvis) : '-'}`;
+    }
     if (key === hall.key) return;
     hall.key = key;
     const envIdx = vis || hall.envIdx;

@@ -537,9 +537,18 @@ impl LegaiaMinigames {
         let Some(b) = self.dance_bodies.as_ref().filter(|b| !b.env.is_empty()) else {
             return Vec::new();
         };
-        let positions: Vec<[f32; 3]> = b.env.positions.as_chunks::<3>().0.to_vec();
+        let mut memo = self.dance_visible_memo.borrow_mut();
+        if let Some((at, kept)) = &memo.env
+            && at == camera
+        {
+            return kept.clone();
+        }
+        let positions = b.env.positions.as_chunks::<3>().0;
         let (ox, oy, oz) = b.origin;
-        dance_venue::psx_gpu_visible_indices(camera, &positions, [ox, oy, oz], &b.env.indices)
+        let out =
+            dance_venue::psx_gpu_visible_indices(camera, positions, [ox, oy, oz], &b.env.indices);
+        memo.env = Some((*camera, out.clone()));
+        out
     }
 
     /// Noa's body - the overlay spawns dancer kind 0 from the resident global
@@ -681,4 +690,17 @@ impl LegaiaMinigames {
     fn dance_body(&self, dancer: u32) -> Option<&DanceBodyMesh> {
         self.dance_bodies.as_ref()?.dancers.get(dancer as usize)
     }
+}
+
+/// `LegaiaMinigames::dance_visible_memo`: the env cut by the camera it was
+/// made under (the hall's corners never move once loaded), the marker cut by
+/// its camera and the live corners it read, bit for bit.
+#[derive(Default)]
+pub(crate) struct VisibleMemo {
+    pub(crate) env: Option<(legaia_engine_camera::psx_camera::FieldCameraView, Vec<u32>)>,
+    pub(crate) marker: Option<(
+        legaia_engine_camera::psx_camera::FieldCameraView,
+        Vec<f32>,
+        Vec<u32>,
+    )>,
 }

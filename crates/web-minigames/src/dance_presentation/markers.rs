@@ -462,9 +462,22 @@ impl LegaiaMinigames {
         } else {
             &m.live
         };
-        let positions: Vec<[f32; 3]> = flat.as_chunks::<3>().0.to_vec();
+        let mut memo = self.dance_visible_memo.borrow_mut();
+        if let Some((at, corners, kept)) = &memo.marker
+            && at == camera
+            && corners.len() == flat.len()
+            && corners
+                .iter()
+                .zip(flat.iter())
+                .all(|(a, b)| a.to_bits() == b.to_bits())
+        {
+            return kept.clone();
+        }
+        let positions = flat.as_chunks::<3>().0;
         let (ox, oy, oz) = b.origin;
-        dance_venue::psx_gpu_visible_indices(camera, &positions, [ox, oy, oz], &m.indices)
+        let out = dance_venue::psx_gpu_visible_indices(camera, positions, [ox, oy, oz], &m.indices);
+        memo.marker = Some((*camera, flat.clone(), out.clone()));
+        out
     }
 }
 

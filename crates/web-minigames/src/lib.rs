@@ -181,6 +181,11 @@ pub struct LegaiaMinigames {
     /// dedicated dancer NPCs, their choreography ANM bundle and the VRAM they
     /// sample (see `dance_presentation.rs`).
     dance_bodies: Option<dance_presentation::DanceBodies>,
+    /// The hall's last drawable subsets and what they were cut for
+    /// (`dance_env_visible_indices_with`, `dance_marker_visible_indices_with`):
+    /// the cut projects every vertex, and a frame whose camera (and, for the
+    /// marker block, whose live corners) did not move has the same answer.
+    dance_visible_memo: std::cell::RefCell<dance_presentation::VisibleMemo>,
 
     /// Parsed per-species table (PROT 0972 rodata; cached so the roster panel
     /// and each recast read it without re-decoding).
@@ -462,6 +467,7 @@ impl LegaiaMinigames {
             baka_names: None,
             dance_pres: None,
             dance_bodies: None,
+            dance_visible_memo: Default::default(),
             fishing_species: None,
             fishing_overlay: None,
             fishing_pond: None,
