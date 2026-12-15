@@ -1394,11 +1394,45 @@ pub(crate) fn body_link_walks(
     Option<legaia_engine_render::LinkWalk>,
     Option<legaia_engine_render::LinkWalk>,
 ) {
-    let (t, c, total) = legaia_tmd::mesh::hybrid_link_walk(tmd, raw);
-    match legaia_engine_render::LinkWalk::halves(&t, &c, total) {
-        Some((t, c)) => (Some(t), Some(c)),
-        None => (None, None),
+    use std::hash::{Hash, Hasher};
+    type Walks = (
+        Option<legaia_engine_render::LinkWalk>,
+        Option<legaia_engine_render::LinkWalk>,
+    );
+    thread_local! {
+        /// The walks by the walk's exact inputs: a lead or re-posed NPC asks
+        /// every frame, and the walk (a group parse of the whole model plus
+        /// two place lists) is the same each time.
+        static WALKS: std::cell::RefCell<std::collections::HashMap<u64, Walks>> =
+            Default::default();
     }
+    // The inputs `hybrid_link_walk` reads: each object's vertex count and
+    // primitive bytes.
+    let mut h = std::collections::hash_map::DefaultHasher::new();
+    for o in &tmd.objects {
+        o.header.n_vert.hash(&mut h);
+        raw.get(o.primitives_byte_offset..)
+            .and_then(|b| b.get(..o.primitives_byte_size))
+            .hash(&mut h);
+    }
+    let key = h.finish();
+    WALKS.with_borrow_mut(|walks| {
+        if let Some(w) = walks.get(&key) {
+            return w.clone();
+        }
+        let (t, c, total) = legaia_tmd::mesh::hybrid_link_walk(tmd, raw);
+        let w = match legaia_engine_render::LinkWalk::halves(&t, &c, total) {
+            Some((t, c)) => (Some(t), Some(c)),
+            None => (None, None),
+        };
+        // Bodies change with the scene; a long session keeps no more than
+        // a scene's worth.
+        if walks.len() >= 256 {
+            walks.clear();
+        }
+        walks.insert(key, w.clone());
+        w
+    })
 }
 
 /// Place NPC `slot`'s posed body where the GTE puts it (`at`) and stand its
