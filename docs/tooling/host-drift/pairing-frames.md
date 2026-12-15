@@ -115,9 +115,9 @@ child built without the guard or one that used up its starts. The child logs
 | Legaia Explorer's Play button | `legaia_explorer::launch::Game::poll`, reading the game's log file | an error line saying the game crashed twice while opening its window and can be started again |
 
 The film driver (`scripts/ci/cast-sequence.py`) has no relaunch of its own and
-relies on the guard. Legaia Explorer's own window and the asset viewer's
-windows create their event loops outside the guard (`eframe` owns the
-explorer's), so they can still die this way at startup.
+relies on the guard. Legaia Explorer builds its event loop itself under the
+guard and hands it to `eframe`, and each of the asset viewer's windows does the
+same, so no desktop program opens its window outside it.
 
 A `SIGSEGV` after the line is a different crash and is never relaunched.
 
