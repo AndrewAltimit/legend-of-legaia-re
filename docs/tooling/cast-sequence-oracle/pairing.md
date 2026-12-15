@@ -42,7 +42,13 @@ Frames pair on the action-SM clock, never on wall time:
    recording without the column keeps the two-pass law. A run of `fade_back`
    `1` rows that ends with no fade is the fade's end, not a younger one: the
    table being built no longer links the quad, and the pair stays on the
-   scene's own pass (`fade_spent_at`). A fade's block is already stepped
+   scene's own pass (`fade_spent_at`). Nor is a `1` grabbed inside a pass that
+   reads `2` on a later row of its own: a pass that runs past its step is grabbed
+   before it reaches its fade actor, and the screen shows the scene's own pass
+   (`fade_links_later_in_pass`). Seru `0x9A`..`0xA0`'s arm-1/2 exits each open a
+   600-to-700-hblank pass on such a grab, which matches the scene's pass to
+   `.987..1.0` and the younger row worse, down to `.03`; a one-row pass that reads `1`
+   (`0x82`, `0x8E`) keeps the move. A fade's block is already stepped
    on its spawn pass (the actor ticks on that pass, `spawn_screen_fade`):
    `battle_kor_spoon_strike`'s summon white rise links the fade in the
    current table on every vsync (`fade_back` `2`), and the flash-in's block

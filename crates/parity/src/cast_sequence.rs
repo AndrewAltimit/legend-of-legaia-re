@@ -660,6 +660,32 @@ impl Side {
             == Some(None)
     }
 
+    /// Whether the pass whose rows hold row `ix` links its own fade quad on a
+    /// later row: a `fade_back = 1` grab inside it was read before the pass
+    /// reached its fade actor, not off a younger fade.
+    ///
+    /// A pass that runs past its step is grabbed while its work is still
+    /// running. Its first rows read `1` (the table it builds holds no quad
+    /// yet) and its later rows `2`, and the screen shows the scene's own pass,
+    /// fade and all: Seru `0x9B`, `0x9C`, `0x9D`, `0x9F`, `0x9A` and `0xA0`
+    /// each open a 600-to-700-hblank pass on such a grab, which matches the
+    /// scene's pass to `.987..1.0` and the fade's younger row worse, down to `.03`.
+    /// A one-row pass that reads `1` (`0x82`, `0x8E`) has no later row and
+    /// keeps the move.
+    fn fade_links_later_in_pass(&self, ix: usize) -> bool {
+        let Some(ws) = self.wait_ends() else {
+            return false;
+        };
+        let end = ws
+            .iter()
+            .map(|&(w, _)| w)
+            .find(|&w| w >= ix)
+            .unwrap_or(self.rows.len() - 1);
+        self.rows[ix + 1..=end.max(ix)]
+            .iter()
+            .any(|r| r.fade_back == Some(2))
+    }
+
     fn row_at(&self, t: u64) -> Option<&Row> {
         let i = self.rows.binary_search_by_key(&t, |r| r.t).ok()?;
         self.rows.get(i)
@@ -1283,6 +1309,7 @@ pub fn compare_with(
         let fade_job = (lag == Lag::Auto
             && row.fade_back == Some(FADE_FRAMES_BACK as u8)
             && !retail.fade_spent_at(ix)
+            && !retail.fade_links_later_in_pass(ix)
             && job.cands[0].2.fade.is_some_and(|level| level > 0))
         .then(|| {
             retail
@@ -2207,6 +2234,32 @@ mod tests {
         // A recording that ends inside the run says nothing of the fade's end.
         s.rows.truncate(9);
         assert!(!s.fade_spent_at(7));
+    }
+
+    /// A slow pass grabbed before it reached its fade actor reads `1` on its
+    /// first rows and `2` on a later one: no younger fade. A one-row pass
+    /// that reads `1` has no later row to link on.
+    #[test]
+    fn a_slow_pass_links_its_fade_later() {
+        // Seru 0x9B's vsyncs 457..=464: the 700-hblank pass opens on row 2.
+        let mut s = side(&[(1, 1, 1), (2, 2, 4), (3, 4, 1), (4, 3, 3)]);
+        let words = [1, 2, 3, 3, 3, 3, 4, 4, 4];
+        let backs = [2, 1, 1, 1, 2, 2, 2, 2, 2];
+        for ((r, w), b) in s.rows.iter_mut().zip(words).zip(backs) {
+            r.rand = Some(w);
+            r.fade_back = Some(b);
+        }
+        assert_eq!(
+            s.wait_ends()
+                .unwrap()
+                .iter()
+                .map(|w| w.0)
+                .collect::<Vec<_>>()[..3],
+            [0, 1, 5]
+        );
+        assert!(s.fade_links_later_in_pass(2));
+        assert!(s.fade_links_later_in_pass(3));
+        assert!(!s.fade_links_later_in_pass(1));
     }
 
     /// A shot shows the pass two wait ends back, so a slow frame holds the
