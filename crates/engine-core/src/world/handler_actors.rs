@@ -349,6 +349,7 @@ impl World {
         // `man_load_actor_reset`). Its body is the dispatcher `FUN_801F159C`
         // in `crate::field_submode_screen`, which retires the actor itself
         // when a screen hands back - hence before the retire sweep below.
+        self.field_vm.submode_screen.retired_this_pass = false;
         self.tick_submode_screen(frame_delta);
         // The scripted-scene programs the MAN loader resumed
         // (`FUN_801D4A60`); a closer retires itself, so before the sweep.
