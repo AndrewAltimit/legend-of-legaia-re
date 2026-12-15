@@ -1322,6 +1322,42 @@ impl LegaiaRuntime {
             .unwrap_or_default()
     }
 
+    /// The baked hall's vertices in their record's own coordinates
+    /// (`LegaiaMinigames::dance_env_local_positions`), drawn under
+    /// [`Self::play_mg_dance_env_records`].
+    pub fn play_mg_dance_env_local_positions(&self) -> Vec<f32> {
+        self.minigame_art()
+            .map(|a| a.dance_env_local_positions())
+            .unwrap_or_default()
+    }
+
+    /// The baked hall's records and their placements, 36 words each
+    /// (`LegaiaMinigames::dance_env_records`): the native window draws each
+    /// record under its own model matrix, so PSX mode takes each record's
+    /// own GTE registers.
+    pub fn play_mg_dance_env_records(&self) -> Vec<f32> {
+        self.minigame_art()
+            .map(|a| a.dance_env_records())
+            .unwrap_or_default()
+    }
+
+    /// The marker block's last positions in each span's own coordinates
+    /// (`LegaiaMinigames::dance_marker_local_positions`): read after
+    /// [`Self::play_mg_dance_marker_step`].
+    pub fn play_mg_dance_marker_local_positions(&self) -> Vec<f32> {
+        self.minigame_art()
+            .map(|a| a.dance_marker_local_positions())
+            .unwrap_or_default()
+    }
+
+    /// The marker block's spans and their placements
+    /// (`LegaiaMinigames::dance_marker_records`).
+    pub fn play_mg_dance_marker_records(&self) -> Vec<f32> {
+        self.minigame_art()
+            .map(|a| a.dance_marker_records())
+            .unwrap_or_default()
+    }
+
     pub fn play_mg_dance_env_uvs(&self) -> Vec<i32> {
         self.minigame_art()
             .map(|a| a.dance_env_uvs())

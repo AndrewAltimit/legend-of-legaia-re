@@ -451,6 +451,57 @@ pub struct VenueDraw {
     pub placed: bool,
 }
 
+/// Where one venue draw stands as both hosts draw it: the model matrix its
+/// object-local corners take and how it links.
+///
+/// Retail draws each record through its own GTE registers: a decoration
+/// cell's `RT` is the camera matrix times the record's q3.12 rotation and its
+/// `TR` the record's place less the focus under the eye words
+/// (`FUN_801F7088`), a placed object's `TR` its place under the camera's own
+/// `TR` (`FUN_8001ADA4`), both floored by `MulMatrix` / `MVMVA`. Drawn under
+/// [`Self::psx`], a host's PSX vertex stage rebuilds those registers whole
+/// (`legaia_render_kernels::gte::GteDrawCamera::draw_registers`), where a
+/// bake in world space folds the floors into one `f32` point.
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub struct VenuePlacement {
+    /// The record's whole-unit place times its rotation (`FUN_80026988`,
+    /// `Rx * Ry * Rz`), column-major.
+    pub psx: [f32; 16],
+    /// [`Self::psx`] with the cross-draw coplanar lift, for the clean
+    /// frame's per-pixel depth (a frame drawn by link sorts coplanar draws
+    /// by their links instead, as the console does).
+    pub clean: [f32; 16],
+    /// Record flag `0x800`: the draw links at its farthest corner
+    /// (`FUN_80045194`).
+    pub far_corner: bool,
+    /// A terrain or decoration cell rather than a placed object: its `TR`
+    /// floors under the eye words.
+    pub cell: bool,
+}
+
+impl VenueDraw {
+    /// Where this draw stands ([`VenuePlacement`]).
+    pub fn placement(&self) -> VenuePlacement {
+        let d = &self.draw;
+        let rot =
+            legaia_render_kernels::battle_intro::placement_rotation(d.rot_x, d.rot_y, d.rot_z)
+                .to_cols_array();
+        let at = [d.world_x as f32, d.world_y as f32, d.world_z as f32];
+        let mut psx = rot;
+        let mut clean = rot;
+        for i in 0..3 {
+            psx[12 + i] = at[i];
+            clean[12 + i] = at[i] + self.lift[i];
+        }
+        VenuePlacement {
+            psx,
+            clean,
+            far_corner: d.far_corner_order,
+            cell: !self.placed,
+        }
+    }
+}
+
 /// A step-marker tile as the venue places it: the actor retail's floor pass
 /// spawns on a cell whose kind-1 `.MAP` record resolves to clip `6..=9`
 /// (`FUN_801D2A10`), whose handler `FUN_801D0640` flips its mesh through its

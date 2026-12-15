@@ -237,13 +237,21 @@ retail's `OFY` of `114`
 ([projection](../../../crates/engine-camera/src/projection.rs)), so they
 never paired with a table's.
 
-The play page draws the hall as one mesh: under the PSX look its draw takes
-the link word (`TmdRenderer.singlePrimLink`), and the hall's farthest-corner
-records, which the page's bake puts last
-(`play_mg_dance_env_far_vertex_start`), draw as a run of their own under the
-far-corner word (`singleFarRange`). Its semi-transparent pass keys every
-primitive at its mean. Its hall is still the world-space bake, so its corners
-carry the row offsets the native window's record registers removed.
+The play page draws the same records. Its one mesh carries each hall record's
+and each marker span's object-local corners (`play_mg_dance_env_local_positions`,
+`play_mg_dance_marker_local_positions`), and the frame draws it as one run per
+record (`TmdRenderer.singleDraws`) under that record's model matrix
+(`play_mg_dance_env_records`, `play_mg_dance_marker_records`): both hosts take
+it from `VenueDraw::placement`, so under the GTE draw camera each run asks
+`play_gte_draw_matrix` for its own whole registers, a cell's under the eye
+words. Each run carries its record's link word under the PSX look
+(`TmdRenderer.singlePrimLink`; `2` at the farthest corner), the span cut keeps
+its per-frame subsets, the bodies stay one draw in raw world space after the
+hall, and the semi-transparent pass keys every primitive at its mean over the
+world-space twin (`singleOrderPositions`). `window.__psxDanceBaked = true`
+keeps the world-space bake as a probe. The host pair's `dance` scene under
+`--mode retail` reads a mean `0.28%` off the window, worst frame `0.57%`
+(SwiftShader); its residual is the texel-tie rows the other venues show.
 
 The image child carries the emulator's rule on a PCSX-Redux state, beside the
 texel rule (`PsxTexelRule::PcsxRedux`, `psx_params.w = 2`):

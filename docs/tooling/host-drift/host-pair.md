@@ -177,7 +177,7 @@ screen primitives read level on both:
 |---|---|---|---|
 | `slots` | `0.18%`, `0.29%` | `0.02%`, `0.26%` | textured tie rows: the dot matrix and the panel edges a row apart |
 | `cast_cannon` | `0.18%`, `0.64%` | `0.19%`, `0.64%` | tick `921` the wash's starfield page, one-texel stars a texel apart on SwiftShader; tick `81` the battle intro's rotated shards on the GPU |
-| `baka`, `dance`, `muscle` | `0.22%`, `0.31%`, `0.01%` | `0.21%`, `0.31%`, `0.01%` | the same tie rows |
+| `baka`, `dance`, `muscle` | `0.22%`, `0.28%`, `0.01%` | `0.21%`, `0.28%`, `0.01%` | the same tie rows; the dance hall draws record by record under each record's placement, as the window does |
 | `battle`, `arts`, `results`, `battle_menus` | `0.25%`, `0.28%`, `0.21%`, `0.18%` | `0.25%`, `0.28%`, `0.20%`, `0.18%` | the intro's shards again, in every fight |
 | `lamp_walk`, `town_walk`, `cast_thunder` | `0.34%`, `0.20%`, `0.24%` | `0.34%`, `0.20%`, `0.23%` | level: sloped 3D edges |
 

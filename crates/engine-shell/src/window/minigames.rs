@@ -123,17 +123,15 @@ pub(super) struct VenuePlace {
 }
 
 impl VenuePlace {
-    /// The placement of `vd`.
+    /// The placement of `vd` (`VenueDraw::placement`, the kernel the browser
+    /// play page draws its hall records under too).
     pub(super) fn of(vd: &legaia_engine_minigame_scenes::dance_venue::VenueDraw) -> Self {
-        let d = vd.draw;
-        let rot =
-            legaia_render_kernels::battle_intro::placement_rotation(d.rot_x, d.rot_y, d.rot_z);
-        let at = Vec3::new(d.world_x as f32, d.world_y as f32, d.world_z as f32);
+        let p = vd.placement();
         Self {
-            psx: Mat4::from_translation(at) * rot,
-            clean: Mat4::from_translation(at + Vec3::from(vd.lift)) * rot,
-            order: u8::from(d.far_corner_order) * legaia_engine_render::DRAW_ORDER_FAR_CORNER
-                + u8::from(!vd.placed) * legaia_engine_render::DRAW_ORDER_CELL,
+            psx: Mat4::from_cols_array(&p.psx),
+            clean: Mat4::from_cols_array(&p.clean),
+            order: u8::from(p.far_corner) * legaia_engine_render::DRAW_ORDER_FAR_CORNER
+                + u8::from(p.cell) * legaia_engine_render::DRAW_ORDER_CELL,
             draw: Some(*vd),
         }
     }

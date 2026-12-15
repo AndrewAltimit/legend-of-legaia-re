@@ -651,6 +651,17 @@ class TmdRenderer {
      * list `[start, count]` whose records link at their farthest corner
      * (record flag 0x800, the native window's second hall draw), or null. */
     this.singleFarRange = null;
+    /* The single mesh drawn as several placements (the play page's dance
+     * hall, the native window's one draw per hall record): null, or
+     * [{ start, count, psx, clean, cell, word }] over its original index
+     * list, each run drawn under its own model matrix - `psx` where the link
+     * order is on, `clean` (the coplanar lift) otherwise - and, under a GTE
+     * draw camera, its own whole registers (`cell` for a terrain or
+     * decoration cell); `word` is its link word (2 = farthest corner).
+     * `singleOrderPositions` is the mesh in world space, which the blend
+     * pass keys its primitives over. Supersedes `singleFarRange`. */
+    this.singleDraws = null;
+    this.singleOrderPositions = null;
     this._singleLinkOn = false;
     this.gteCamWords = null;
     this.gteDrawMatrix = null;
@@ -1078,6 +1089,15 @@ class TmdRenderer {
    * DRAW_ORDER_FAR_CORNER. The uniform goes back to word 1 after. */
   _drawSingleOpaque() {
     const gl = this.gl;
+    if (this.singleDraws) {
+      for (const d of this.singleDraws) {
+        if (!(d.count > 0)) continue;
+        this._stageSingleDraw(d);
+        gl.drawElements(gl.TRIANGLES, d.count, gl.UNSIGNED_INT, d.start * 4);
+      }
+      this._stageSingleDraw(null);
+      return;
+    }
     const far = this.singleFarRange;
     const n = this.indexCount;
     if (!this._singleLinkOn || !far || !(far[1] > 0) || !this.locPrimMeanDepth) {
@@ -1091,6 +1111,43 @@ class TmdRenderer {
     if (end > start) gl.drawElements(gl.TRIANGLES, end - start, gl.UNSIGNED_INT, start * 4);
     gl.uniform1f(this.locPrimMeanDepth, 1);
     if (n > end) gl.drawElements(gl.TRIANGLES, n - end, gl.UNSIGNED_INT, end * 4);
+  }
+
+  /* One placement of the single mesh (`singleDraws`) up: its model, its
+   * whole registers under a GTE draw camera and its link word; `null` puts
+   * the mesh's own identity placement back. `render` leaves the frame's
+   * view-projection and GTE state in `_singleMvp` / `_singleGteOn`. */
+  _stageSingleDraw(d) {
+    const gl = this.gl;
+    const model = d ? (this._singleLinkOn ? d.psx : d.clean) : IDENTITY4;
+    gl.uniformMatrix4fv(this.locModel, false, model);
+    if (this._singleGteOn) this._stageGteDraw(this._singleMvp, model, !!(d && d.cell));
+    if (this._singleLinkOn && this.locPrimMeanDepth) {
+      gl.uniform1f(this.locPrimMeanDepth, d && d.word ? d.word : 1);
+    }
+  }
+
+  /* The `singleDraws` placement each blend-pass primitive of `o`
+   * (`semiPrimOrder`) belongs to, by the source index it starts at; cached
+   * on the order scratch for the draw list it was built against. */
+  _singleSemiDraws(o) {
+    const draws = this.singleDraws;
+    if (!draws || !o) return null;
+    if (o.drawsFor === draws && o.drawOf) return o.drawOf;
+    const n = o.seq.length;
+    const of = new Int32Array(n);
+    for (let k = 0; k < n; k++) {
+      const i = o.prims[k * 3 + 2];
+      let lo = 0, hi = draws.length - 1, at = -1;
+      while (lo <= hi) {
+        const mid = (lo + hi) >> 1;
+        if (draws[mid].start <= i) { at = mid; lo = mid + 1; } else hi = mid - 1;
+      }
+      of[k] = at >= 0 && i < draws[at].start + draws[at].count ? at : -1;
+    }
+    o.drawOf = of;
+    o.drawsFor = draws;
+    return of;
   }
 
   /* Rebuild the single mesh's primitive-corner stream (`_bindPrimRefs`) for
@@ -1215,6 +1272,8 @@ class TmdRenderer {
     const gteOn = !!(this.mvpOverride && this.gteDrawMatrix);
     this._stageGteFrame(gteOn);
     if (gteOn) this._stageGteDraw(mvp, IDENTITY4, false);
+    this._singleMvp = mvp;
+    this._singleGteOn = gteOn;
     if (this.locLogDepthOn) gl.uniform1i(this.locLogDepthOn, 0);
     /* The single-mesh viewer never bends (the curve is an overworld
      * scene-pass term, staged by renderAssembled). */
@@ -1315,24 +1374,38 @@ class TmdRenderer {
             try { single.primPlan = this.primPlanFn((single.cpuPositions.length / 3) | 0, single.cpuIndices); } catch (_) { single.primPlan = null; }
             single.primPlanFor = single.cpuIndices;
           }
-          orderSemiPrims(o, single.cpuIndices, single.cpuPositions, mvp, single.primPlan);
+          /* A mesh drawn as several placements keys its primitives in
+           * world space, and each run stays inside one placement. */
+          const drawOf = this._singleSemiDraws(o);
+          const keyPos = drawOf && this.singleOrderPositions
+            && this.singleOrderPositions.length === single.cpuPositions.length
+            ? this.singleOrderPositions : single.cpuPositions;
+          orderSemiPrims(o, single.cpuIndices, keyPos, mvp, single.primPlan);
           let bound = -1;
+          let boundDraw = -2;
           for (let j = 0; j < o.order.length;) {
             const k = o.order[j];
             const mode = o.prims[k * 3];
             const start = o.prims[k * 3 + 1];
+            const dk = drawOf ? drawOf[k] : -1;
             let count = 3;
             for (j++; j < o.order.length; j++) {
               const e = o.order[j];
               if (o.prims[e * 3] !== mode || o.prims[e * 3 + 1] !== start + count) break;
+              if (drawOf && drawOf[e] !== dk) break;
               count += 3;
             }
             if (mode !== bound) {
               this._setSemiBlend(mode, this.locSemiMode);
               bound = mode;
             }
+            if (drawOf && dk !== boundDraw) {
+              this._stageSingleDraw(dk >= 0 ? this.singleDraws[dk] : null);
+              boundDraw = dk;
+            }
             gl.drawElements(gl.TRIANGLES, count, gl.UNSIGNED_INT, start * 4);
           }
+          if (drawOf) this._stageSingleDraw(null);
         } else {
           for (const r of this.singleSemiRanges) {
             this._setSemiBlend(r.mode, this.locSemiMode);
