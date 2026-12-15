@@ -528,11 +528,31 @@ fn battle_end_cam_inputs(
     // (`ctx[+0x26B]`, `0x8004E5C8`), and the escape arm (`ctx[+0x07] ==
     // 0x67`, `0x8004E644`, returned above).
     // PORT: FUN_8004E568 (0x8004E5B8..0x8004E644, the gates ahead of the yaw step)
-    inputs.results_sequencer = world.battle_stage_id() == 0 && !seq.side_band_request_up();
-    // On those early exits nothing steps it: the action SM stopped with the
-    // signal (`0x80047040`). The load window's capture holds `68` through
-    // the request (`rim_elm_gimard_victory` vsyncs `322..350`).
-    inputs.results_yaw_held = !inputs.results_sequencer;
+    // The request is the one the head read: the pass the archive lands in
+    // drops it behind the sequencer, so that pass still skips the step.
+    match seq.head_request_up {
+        // The signal's own pass: the action SM ran first and stepped the
+        // counter at its head (`0x801E29E4..0x801E2A24`) before it raised
+        // the signal; the sequencer behind it reads the request up and
+        // returns. `gimard_solo`'s recording steps the framing's yaw end by
+        // the SM's `2` on that pass and holds it through the request.
+        //
+        // A party wipe's results frame runs on that pass too, and it stores
+        // the counter (`ctx[+0x6DA] = 0x7C0` at `0x8004F920`) behind both
+        // steps, so the pass leaves the store alone.
+        None => {
+            inputs.results_sequencer = false;
+            inputs.results_yaw_held = seq.cause == BattleEndCause::PartyWipe;
+        }
+        Some(request_up) => {
+            inputs.results_sequencer = world.battle_stage_id() == 0 && !request_up;
+            // On those early exits nothing steps it: the action SM stopped
+            // with the signal (`0x80047040`). The load window's capture holds
+            // `68` through the request (`rim_elm_gimard_victory` vsyncs
+            // `322..350`) and steps on the pass after the one it drops on.
+            inputs.results_yaw_held = !inputs.results_sequencer;
+        }
+    }
     inputs.acting_body = display.map(|d| [d[0], d[2]]);
     inputs.action = script::ActionFraming {
         party_slot: party,

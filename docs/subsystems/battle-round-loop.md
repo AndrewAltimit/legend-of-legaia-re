@@ -465,6 +465,17 @@ Each frame the arm also raises the actor's `+0x1DC` bit 2. The port takes the po
 The sequencer, not the action SM, steps the yaw counter `ctx[+0x6DA]` from the signal on: by `max(1, DAT_1F800393 >> 1)` a pass, with no camera-option test (`0x8004E728..0x8004E758`), half the action SM's `4 * step / 3`. It skips the step on its three early exits: a stage module running (`gp+0x332`, `0x8004E5B8`), the side-band request still up at the load hold's head (`ctx[+0x26B]`, `0x8004E5C8`) and the escape arm (`0x8004E644`). The retail RAM of the wipe states reads the counter `1984` at the results frame and `2044` 126 vsyncs into the hold. The port raises `BattleCamInputs::results_sequencer` past the same exits, and on them, with the action SM stopped by the signal (`0x80047040`), `BattleCamInputs::results_yaw_held` holds the counter: nothing steps it.
 
 On a party win the load window is where the step shows: `autorun_victory_timeline.lua` from `rim_elm_gimard_victory` (column `yaw6da`) holds the counter at `68` while the side-band request is up (vsyncs `322..350`), then steps it `1` a pass at step `2` to `93` before the results frame stores `0x780` at vsync `402`.
+Two passes at the window's edges follow the frame driver's order. The signal's own pass runs the action SM first,
+which steps the counter at its head (`0x801E29E4..0x801E2A24`) before its `0x5A` arm raises the signal, and the
+sequencer behind it reads the request up and returns: the pass steps by the SM's `4 * step / 3`, not the sequencer's half.
+The pass the archive lands in drops the request behind the sequencer (the loader step `FUN_800520F0` after `0x800470E4`),
+so its head still read the request up and it does not step; the first step falls on the pass after. On a party wipe the
+results frame runs on the signal's pass and stores `0x7C0` behind both steps, so that pass leaves the counter at the store.
+The port reads the request as the sequencer's head saw it (`VictorySequence::head_request_up`, `None` on the signal's pass).
+The battle-end films whose framing agrees at the gate (`gimard_solo`, `rikuroa_absorb`, `gobu_s81_kill`,
+`jou_gala_ironhead_kill`, the wipe) read a yaw gap of `0` through the stream and load holds. Grade `disassembly` (the
+order) + `capture` (the films' `yaw_end`).
+
 `rim_elm_gimard_victory_load_window` (vsync `366`, counter `76`) and `_late` (`392`, `89`) are stills inside it.
 Their image child places the frame on the counter rather than seating it. The capture's ground is seated on the window's first tick, the gate is the first tick whose engine counter has come forward to retail's word, and the frame is the display lag (two passes) before it, framed on the engine's own case-8 law with no camera alignment (`ScreenshotConfig::seats_load_window`, `battle_drive::loading_counter_reached`). So the still scores the window's drift.
 

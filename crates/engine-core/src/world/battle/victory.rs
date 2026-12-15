@@ -149,6 +149,7 @@ impl World {
             } else {
                 0
             },
+            head_request_up: None,
         };
         // The victory arm's pick is a `ctx[+0x13]` store (`sb v1,0x2(s5)`,
         // `0x801E66EC..0x801E6760`), so the acting slot names the pose seat
@@ -381,6 +382,11 @@ impl World {
         seq.teardown_load_left = seq.teardown_load_left.saturating_sub(1);
         if let Some(live) = self.battle.victory.as_mut() {
             live.teardown_load_left = seq.teardown_load_left;
+        }
+        // The sequencer's head reads the request before this pass's stream
+        // tick can drop it; the yaw counter's step follows that reading.
+        if self.battle.pass_step() != 0 {
+            seq.head_request_up = Some(seq.side_band_request_up());
         }
         match seq.phase {
             VictoryPhase::Loading { frames_left } => {
