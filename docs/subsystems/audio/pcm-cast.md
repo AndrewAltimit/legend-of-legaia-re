@@ -285,9 +285,18 @@ step-`3` frames key it two in (the ring drains behind the frame's work,
 `MEDNAFEN_CAPTURE_ARM_COST_TAILS` (`crates/engine-cast/src/cast_module_frame_step.rs`) holds those rows,
 Mednafen only: the child's band drops to `2` at vsync `232`, enters arm `4` at `312` and returns to `3`
 at `368`, and `cast` reads `0.981`, as `cast_steps` does on the recording's own steps. On the engine's
-own clock the five cues key at console vsyncs `313`, `361`, `382`, `487` and `499` of its recording, retail's
-spacing to the vsync behind one constant offset the cast's fit takes; the step-track run keys
-`314`, `362`, `384`, `486` and `498`. What the row keeps is not the cues' time. Grade `capture`.
+own clock the five cues key at console vsyncs `313`, `361`, `382`, `487` and `499` of its recording; the step-track run keys
+`314`, `362`, `384`, `486` and `498`.
+
+The voice measures the cues against retail's sound. Subtracted from both recordings as the decoded
+clip (`XA22` channel `5`, fitted in gain and lag), it leaves the cues alone, and fitted one by one
+(`0.14` s from each key) retail's sound at `313.9`, `361.9`, `383.9`, `488.9` and
+`500.9` on the voice's clock: spaced `48`, `22`, `105`, `12` where the engine's run `48`, `21`, `105`,
+`12`. So the third cue (`0x17`, after the second `0x17`) and the two behind it (`0x5C`, `0x12`) key a
+vsync early against the first two, and every cue `0.9` vsync early against the voice; the step-track
+run keys the first three on retail's vsync and the last two three early. The last two read `1.000` at
+their own shift, so pitch, envelope, level and voice are retail's: what the row keeps is time.
+Grade `capture`.
 
 Swordie's loss is the step as well, and it sits in the kill. The finish's three ring cues (`0x18` twice,
 then `0x27A`, at `839`, `875` and `917` vsyncs from the state) fit `4.6` to `7.6` vsyncs behind the
