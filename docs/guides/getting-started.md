@@ -121,7 +121,8 @@ Which disc does what:
 - **The French, German, Italian and Spanish discs** (`SCES-01944` to
   `SCES-01947`) extract and view like the USA one, and play as an experiment
   on the desktop game, Legaia Explorer and the browser play page: in the
-  disc's own language, with the PAL battle rewards, at the USA disc's pace.
+  disc's own language, with the PAL battle rewards, at the USA disc's pace
+  (`--pal-50hz` for the PAL game's).
 - **The English European and Japanese discs** are recognised by name and do
   not play.
 - **The patcher, the randomizer, disc patches, translation packs and
