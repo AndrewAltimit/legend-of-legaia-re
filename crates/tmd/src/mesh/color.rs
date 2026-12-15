@@ -187,7 +187,30 @@ fn tmd_to_color_mesh_posed_placed(
     use crate::descriptor::Descriptor;
     const A2R: f32 = std::f32::consts::TAU / 4096.0;
 
+    // Sized once for what a body emits (an untextured primitive's corners,
+    // three indices a triangle) from a walk of the group headers, as the
+    // textured half is, so a body posed every frame does not regrow its lists.
+    let (corners, tris) = tmd
+        .objects
+        .iter()
+        .flat_map(|o| {
+            legaia_prims::group_headers_lenient_iter(
+                buf,
+                o.primitives_byte_offset,
+                o.primitives_byte_size,
+            )
+        })
+        .filter(|h| Descriptor::for_flags(h.flags).is_some_and(|d| !d.packet_shape.is_textured()))
+        .fold((0usize, 0usize), |(c, t), h| {
+            let n = h.count as usize;
+            let v = h.n_vertices();
+            (c + n * v, t + n * if v == 4 { 2 } else { 1 })
+        });
     let mut out = ColorMesh::default();
+    out.positions.reserve(corners);
+    out.colors.reserve(corners);
+    out.blend.reserve(corners);
+    out.indices.reserve(tris * 3);
     for (o_idx, o) in tmd.objects.iter().enumerate() {
         let (bone_pos, trig) = match bone_offsets.get(o_idx) {
             Some((p, r)) => {
