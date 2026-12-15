@@ -1074,6 +1074,7 @@ class TmdRenderer {
 
     this.indexCount = indices.length;
     this.posByteLength = positions.byteLength;
+    this._singleLastPos = null;
     gl.bindVertexArray(null);
     /* The single-mesh path's normal record (see _ensureNormals). */
     if (!this.single) this.single = { vao: this.vao, normBuf: null };
@@ -1152,12 +1153,12 @@ class TmdRenderer {
 
   /* Rebuild the single mesh's primitive-corner stream (`_bindPrimRefs`) for
    * its link order; a no-op unless `singlePrimLink` is on. */
-  _singlePrimRefs() {
+  _singlePrimRefs(span) {
     const m = this.single;
     if (!this.singlePrimLink || !m || !m.cpuPositions || !m.cpuIndices) return;
     const gl = this.gl;
     gl.bindVertexArray(this.vao);
-    this._bindPrimRefs(m, m.cpuPositions, m.cpuIndices);
+    this._bindPrimRefs(m, m.cpuPositions, m.cpuIndices, span);
     gl.bindVertexArray(null);
   }
 
@@ -1199,13 +1200,30 @@ class TmdRenderer {
   updatePositions(positions) {
     const gl = this.gl;
     if (positions.byteLength !== this.posByteLength) return;
+    /* Against the last upload (a copy: the play page poses into the array
+     * it hands over): a pose that moved nothing sends nothing, since the
+     * buffer, the corner stream and the normals already hold its answer,
+     * and one that moved some vertices (the dance hall's bodies, its hall
+     * still) re-sends only their span and the corners that read them. */
+    const last = this._singleLastPos;
+    const span = last && last.length === positions.length ? changedVertexSpan(last, positions) : undefined;
+    if (span === null) {
+      if (this.single) this.single.cpuPositions = positions;
+      return;
+    }
     gl.bindBuffer(gl.ARRAY_BUFFER, this.posBuf);
-    gl.bufferSubData(gl.ARRAY_BUFFER, 0, positions);
+    if (span) {
+      gl.bufferSubData(gl.ARRAY_BUFFER, span[0] * 12, positions, span[0] * 3, (span[1] - span[0]) * 3);
+      last.set(positions.subarray(span[0] * 3, span[1] * 3), span[0] * 3);
+    } else {
+      gl.bufferSubData(gl.ARRAY_BUFFER, 0, positions);
+      this._singleLastPos = Float32Array.from(positions);
+    }
     if (this.single) {
       this.single.cpuPositions = positions;
       this.single.normalsDirty = true;
     }
-    this._singlePrimRefs();
+    this._singlePrimRefs(span);
   }
 
   /* Replace just the index buffer of the last `uploadMesh` (the vertex
@@ -1439,6 +1457,8 @@ class TmdRenderer {
       gl.depthFunc(gl.LESS);
       gl.uniform1i(this.locSemiPass, -1);
       gl.bindBuffer(gl.ARRAY_BUFFER, this.posBuf);
+      /* The echoes overwrite the buffer: the next updatePositions sends whole. */
+      this._singleLastPos = null;
       for (const p of trail.passes) {
         if (!p.positions || p.positions.byteLength !== this.posByteLength) continue;
         gl.bufferSubData(gl.ARRAY_BUFFER, 0, p.positions);
