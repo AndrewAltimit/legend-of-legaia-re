@@ -984,7 +984,7 @@ def state_make_way(out: Path) -> str | None:
 def state_tint_blends(out: Path, dim: bool = False) -> str | None:
     """Every pool slot's tint blend `+0x0C` and colour lanes `+0x04` in the
     state's own RAM, for the slots whose tint state machine sits in the decay
-    arm (`+0x21C == 0`) with a flash's blend still draining, as
+    arm (`+0x21C == 0`), a flash's blend still draining or drained to `0`, as
     `slot:blend:lanes,..` for a `--physical` film's `LEGAIA_DIAG_FILM_TINT`.
     The decay arm drains the blend `0x20` a vsync and the tint pass skips the
     distance fade while any is left (`0x8004AA04`), so a far body draws at its
@@ -992,7 +992,11 @@ def state_tint_blends(out: Path, dim: bool = False) -> str | None:
     (`LEGAIA_SEAT_TINT_BLENDS`) is stood at the settle tick, and the replay's
     walk to the gate drains it: `battle_taiku_terror_face_strike` holds `0xD00`
     on the party, `104` vsyncs of the film, and the replay's party drew under
-    the fade from its first pass. A harness seat."""
+    the fade from its first pass. A drained blend (`0`) is seated as well: the
+    replay can reach the gate inside a flash of its own that the state no longer
+    holds (`battle_nilboa_aluru_v2_strike`'s Aluru, `0x8E0` left in the replay,
+    `0` in the state). A spell film's wound seat drops it (`cast_tint_blends`
+    keeps a positive blend only). A harness seat."""
     ram = state_ram(read_kv(out / "retail" / "manifest.txt").get("sstate", ""))
     if ram is None:
         return None
@@ -1003,7 +1007,7 @@ def state_tint_blends(out: Path, dim: bool = False) -> str | None:
             continue
         blend = ram_u32(ram, p + 0x0C)
         state = ram[p + 0x21C - RAM_BASE]
-        if state == 0 and 0 < blend <= 0x2000:
+        if state == 0 and blend <= 0x2000:
             seats.append(f"{slot}:{blend}:{ram_u32(ram, p + 0x04)}")
         # A bystander still dimming (`+0x21C == 1`): its lanes are time since the
         # commit, and the replay's gate pass eases them on its own step.
