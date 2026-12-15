@@ -227,19 +227,19 @@ A typed name holds each glyph as one byte. The engine keeps it that way through 
 
 ## What the retail recording settled
 
-A cold boot of the Spanish disc in PCSX-Redux, driven by a pad script through New Game into Rim Elm, beside the engine on the same disc:
+A cold boot of the Spanish disc in PCSX-Redux, driven by a pad script through New Game into Rim Elm, beside the engine on the same disc. The comparison is by eye, screen against screen; it is not a pixel score:
 
-| Screen | Retail | The engine, before | Now |
+| Screen | Retail | The engine, before | The engine, set beside retail by eye |
 |---|---|---|---|
-| SCEE logo | One clean line | A seam down the middle | Matches |
-| Title | "Europe Inc." TM line, stacked rows in Spanish | The same | Matches |
-| Opening narration | Dialog face, every block shown | The first block missing; the rest in menu glyphs at dialog advances | Matches: a line's ink spans the same columns |
-| Title card | Three lines sharing a left edge at `x = 56`, 15 lines apart | Each line centred, 16 apart, unpadded | Matches, on the NTSC-U disc too |
-| Pause menu, item list | Menu face, tight | Menu glyphs at the dialog face's advances | Matches |
+| SCEE logo | One clean line | A seam down the middle | The same |
+| Title | "Europe Inc." TM line, stacked rows in Spanish | The same | The same |
+| Opening narration | Dialog face, every block shown | The first block missing; the rest in menu glyphs at dialog advances | The same: a line's ink spans the same columns |
+| Title card | Three lines sharing a left edge at `x = 56`, 15 lines apart | Each line centred, 16 apart, unpadded | The same, on the NTSC-U disc too |
+| Pause menu, item list | Menu face, tight | Menu glyphs at the dialog face's advances | The same |
 | New-game bag | Three of the first item | Empty | The disc's count |
-| First dialog | Dialog face, `¡` and accents | The same | Matches |
-| Name entry | A 19-column grid with the language's letters | The NTSC-U 17-column grid, English labels | Matches; a name typed with `ñ` draws in the menu and saves |
-| AP gauge | A shorter bar | The NTSC-U pieces, one of them a wrong texel block | Matches |
+| First dialog | Dialog face, `¡` and accents | The same | The same |
+| Name entry | A 19-column grid with the language's letters | The NTSC-U 17-column grid, English labels | The same grid; a name typed with `ñ` draws in the menu and saves |
+| AP gauge | A shorter bar | The NTSC-U pieces, one of them a wrong texel block | The same |
 
 The first block of the opening narration was dropped because its first page spells a word with an accented cell and the page reader took only ASCII; a page now keeps the glyph cells `0x80..=0xBF` and `0xD0..=0xFF` (the German first crawl spells `ß` as `0xE1`). The title card's placement is the dialog pager's: its lines are padded, left-aligned and a box row apart, on both builds - a recording of the NTSC-U disc shows the same three rows at the same left edge.
 
@@ -251,11 +251,11 @@ The French, German and Italian openings were recorded the same way; every full n
 
 A Spanish battle was recorded in PCSX-Redux from the free-roam state of the Spanish recording: a Green Slime (`Cieno verde`) forced by writing the formation word and the game mode, at the Spanish cells of NA `0x8007BD0C` and `0x8007B83C`, then played to the victory report and, in a second run, run away from. The engine played the same formation from `--scene town01 --battle cell:7`.
 
-| Screen | Retail | The engine, before | Now |
+| Screen | Retail | The engine, before | The engine, set beside retail by eye |
 |---|---|---|---|
-| Breadcrumb tabs, ring labels, plaques | Menu face; `Comenzar` inside the NA 36-pixel tab, the name plaque at `x = 60` | The NTSC-U font beside a USA `extracted/font/`: wider glyphs, the tab ran into the plaque, `Automático` lost its accent | Matches: the disc's own font wins on a PAL disc |
-| Hit cluster | `ACIERTOS` and `TOTAL` | `ACIE` and `RTOS T`: the NA texel rects | Matches: the PAL overlays' rects and seats |
-| AP plate | The shorter trough, cap `25` pixels right | The NA trough width, a red texel block | Matches |
+| Breadcrumb tabs, ring labels, plaques | Menu face; `Comenzar` inside the NA 36-pixel tab, the name plaque at `x = 60` | The NTSC-U font beside a USA `extracted/font/`: wider glyphs, the tab ran into the plaque, `Automático` lost its accent | The same: the disc's own font wins on a PAL disc |
+| Hit cluster | `ACIERTOS` and `TOTAL` | `ACIE` and `RTOS T`: the NA texel rects | The same words: the PAL overlays' rects and seats |
+| AP plate | The shorter trough, cap `25` pixels right | The NA trough width, a red texel block | The same |
 | Run line | `Vahn se ha escapado con éxito.` | The port's English | The disc's line |
 
 The hit cluster's words are the battle overlay's immediates: the count word is 72 texels wide and starts `0x27` further left, the count's cells move with it, `TOTAL` sits at `u = 0x48`, and the damage word is 40 texels drawn over the NA `DAMAGE` quad's 56 pixels (`legaia_engine_battle_vm::battle_value_readout::ComboLabelSet`). The Spanish battle overlay re-lays the result lines' solo arm (`0x801D9464..0x801D95E0`): its victory and failed-run lines open with a one-byte `¡` string ahead of the name, its escaped line does not, and the run lines are read where the roster arm's sites point.
