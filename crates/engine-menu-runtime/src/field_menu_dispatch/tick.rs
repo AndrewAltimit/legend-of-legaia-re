@@ -56,6 +56,11 @@ pub fn tick_open_subsession(
     key_pressed: Option<&str>,
     world: &mut World,
 ) -> Option<Mapping> {
+    // The call that pushes a use's `0x25` has keyed it by now
+    // (`PauseItemsSession::use_cue_pending`).
+    if let FieldMenuSubsession::Items(s) = active {
+        s.use_cue_pending = false;
+    }
     if step_equip_character_picker(active, edge, world) {
         return None;
     }
@@ -164,6 +169,8 @@ fn resume_after_use(active: &mut FieldMenuSubsession, world: &mut World) {
             next.focus = s.focus;
             next.command_cursor = s.command_cursor;
             next.resume_use(slot, target_row);
+            // The apply screen's `0x25` is the next call's.
+            next.use_cue_pending = true;
             *s = next;
         }
         FieldMenuSubsession::Spells(s) => {
