@@ -1452,12 +1452,22 @@ impl World {
             self.ra_seru_row_word(monster_count, 0, FLAG_PARKED);
         }
         if phase == 5 {
+            // The grow sits ahead of the arm's countdown test
+            // (`0x801F7018..0x801F7030`, then `bgtz` at `0x801F7044`): the
+            // pass that leaves grows by its whole `10 * step` too, so the
+            // tick that hands over grows its pass's owed ticks
+            // (`World::module_pass`).
+            let ticks = 1 + if passed {
+                u16::from(self.casting.module_cam.countdown.1)
+            } else {
+                0
+            };
             if let Some(a) = self.actors.get_mut(usize::from(creature)) {
                 a.battle.render_scale = Some(
                     a.battle
                         .render_scale
                         .unwrap_or(0x1000)
-                        .wrapping_add(SCALE_PER_TICK),
+                        .wrapping_add(SCALE_PER_TICK * ticks),
                 );
             }
             if passed {
