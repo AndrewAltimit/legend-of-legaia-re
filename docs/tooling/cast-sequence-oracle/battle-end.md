@@ -146,7 +146,11 @@ blocked on retail (`blocks.csv` of a `--hit-trace` recording: `173` against
 hold reads a vsync over retail's: the shout clip's stop watch ends its heavy
 frames a vsync early. A film
 that starts on a granted flee (`--run-away`) has no strike to pair its cues on,
-and its cue score is not meaningful.
+and its cue score is not meaningful. Its replay plays the refused rolls ahead of
+the grant on its own `rand()` stream, so the monsters' strikes there are the
+replay's: the child re-seats the party's bars, retail's at its grant, on the
+replay's grant (`bar_seeds::reseat_party_bars`), and the flee carries them to
+the field's HUD as retail's does (`rugi_flee`: `1380` / `1372` / `852` on both).
 
 ### The battle-end ratchet
 

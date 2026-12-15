@@ -120,6 +120,32 @@ pub fn reseat_bar_status(world: &mut legaia_engine_core::world::World, seeds: &[
     }
 }
 
+/// Stand the party's HP / MP on the seeds' again, and nothing else: a film
+/// that opens on a granted flee (`--run-away`) plays the round's refused
+/// rolls on the replay's own `rand()` stream, so the monsters' strikes
+/// between the first battle tick and the grant are the replay's, not the
+/// recording's. The seeds are the recording's bars on its grant, which the
+/// flee carries to the field (the battle's HP is persisted to the roster at
+/// teardown), so the film re-seats them on the replay's grant.
+pub fn reseat_party_bars(world: &mut legaia_engine_core::world::World, seeds: &[BarSeed]) {
+    let party = usize::from(world.party.party_count);
+    for s in seeds {
+        let slot = usize::from(s.slot);
+        if slot >= party {
+            continue;
+        }
+        let Some(a) = world.actors.get_mut(slot) else {
+            continue;
+        };
+        a.battle.hp = s.hp;
+        a.battle.liveness = a.battle.hp;
+        if a.battle.hp_display.is_some() {
+            a.battle.hp_display = Some(a.battle.hp);
+        }
+        a.battle.mp = s.mp;
+    }
+}
+
 /// Seed the capture's HP / MP onto the engine actors (the engine enters a
 /// fight on full bars). Run on the first battle tick by the headless seed and
 /// by the `play-window` image child alike: the monster AI's picks and every

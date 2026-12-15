@@ -1105,6 +1105,25 @@ impl PlayWindowApp {
                 );
             }
         }
+        // A film that opens on a granted flee re-seats the party's bars on
+        // the replay's grant (`legaia_engine_capture::bar_seeds::reseat_party_bars`):
+        // the grant test is the recorder's (`0x65` with the roll's outcome up).
+        if let Some(sc) = self.screenshot.as_ref()
+            && self.session.host.world.mode == SceneMode::Battle
+            && !sc.battle_bars.is_empty()
+            && self.session.host.world.battle_ctx.action_state == 0x65
+            && self.session.host.world.battle_ctx.absorbed_seru != 0
+            && std::env::var("LEGAIA_DIAG_CAST_SEQ_BEGIN").as_deref() == Ok("run")
+        {
+            static RESEATED: std::sync::atomic::AtomicBool =
+                std::sync::atomic::AtomicBool::new(false);
+            if !RESEATED.swap(true, std::sync::atomic::Ordering::Relaxed) {
+                legaia_engine_capture::bar_seeds::reseat_party_bars(
+                    &mut self.session.host.world,
+                    &sc.battle_bars,
+                );
+            }
+        }
         if let Some(sc) = self.screenshot.as_ref()
             && self.session.host.world.mode == SceneMode::Battle
             && sc.mystic_shield.replace(false)
