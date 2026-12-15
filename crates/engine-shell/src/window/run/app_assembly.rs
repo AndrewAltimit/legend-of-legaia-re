@@ -290,6 +290,7 @@ impl PlayWindowApp {
             scenes_page: Default::default(),
             tools_page: Default::default(),
             keys_reset: Default::default(),
+            settings_reset: Default::default(),
             chrome_dark: true,
             fx_outline: std::env::var_os("LEGAIA_DIAG_FX").is_some(),
             cheat_file: None,

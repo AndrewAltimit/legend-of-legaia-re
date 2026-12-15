@@ -1312,6 +1312,9 @@ pub(super) struct PlayWindowApp {
     pub(super) scenes_page: super::scenes_panel::ScenesPage,
     /// The Keys page's reset row (`hud::text_list::KeysReset`).
     pub(super) keys_reset: super::hud::KeysReset,
+    /// The Settings page's closing *All options back to default* row
+    /// (`settings_panel::SettingsReset`).
+    pub(super) settings_reset: super::settings_panel::SettingsReset,
     /// The Tools page's cursor and last refusal (`window::tools_panel`).
     pub(super) tools_page: super::tools_panel::ToolsPage,
     /// A wireframe box around every effect sprite (`LEGAIA_DIAG_FX`, or the

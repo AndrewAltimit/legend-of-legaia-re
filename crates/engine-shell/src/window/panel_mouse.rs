@@ -87,7 +87,7 @@ impl PlayWindowApp {
                 super::settings_panel::scroll_to_cursor(self.settings_scroll, self.settings_cursor),
                 SETTINGS_SHOWN,
                 self.settings_cursor,
-                super::settings_panel::settings_rows().len(),
+                super::settings_panel::settings_len(),
             ),
             PanelPage::Cheats => (
                 0,
@@ -183,7 +183,7 @@ impl PlayWindowApp {
             return;
         };
         let n = match self.panel_page() {
-            PanelPage::Settings => super::settings_panel::settings_rows().len(),
+            PanelPage::Settings => super::settings_panel::settings_len(),
             PanelPage::Cheats => super::cheats_panel::CHEAT_ROWS,
             PanelPage::Scenes => self.scenes_rows().len(),
             PanelPage::Tools => super::tools_panel::TOOL_COUNT,

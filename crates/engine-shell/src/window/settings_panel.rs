@@ -8,6 +8,8 @@
 //! Left / Right change it, Cross steps it; `L2` / `R2` (or `Page Up` /
 //! `Page Down`) jump a section; `L1` / `R1` (or `Shift+Tab` / `Tab`) turn to
 //! the page before or after, Circle, Start, `F12` or `Esc` close the panel,
+//! and the list's last row, *All options back to default*, puts every row
+//! on its first-start value on a second press ([`SettingsReset`]),
 //! and the mouse works it too (`window::panel_mouse`). The game holds
 //! still under the panel, except in a multiplayer session, whose peers would
 //! stall: there `F12` shows the key list alone and takes no pad input. The
@@ -122,6 +124,32 @@ pub(super) fn settings_rows() -> &'static [OptionRow] {
     })
 }
 
+/// The Settings page's rows with its closing *All options back to default*
+/// row: the cursor's range, where [`settings_rows()`] is the option rows'.
+pub(super) fn settings_len() -> usize {
+    settings_rows().len() + 1
+}
+
+/// The closing row's label, and the label while it waits for the second
+/// press - the launcher's two (`launcher_window::OPT_RESET_LABEL`).
+const RESET_LABEL: &str = "All options back to default";
+const RESET_ARMED: &str = "Press again: every option to default";
+/// The closing row's help.
+const RESET_HELP: &str = "Put every setting on this page back on its first-start value, as \
+     the launcher's row of the same name does. Keys, saves and the disc stay. Enter asks once \
+     more first.";
+
+/// The Settings page's *All options back to default* row: a first press
+/// arms it, a second resets, and any other press takes the arming back.
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
+pub(in crate::window) enum SettingsReset {
+    #[default]
+    Idle,
+    Armed,
+    /// Done: how many rows moved back.
+    Done(usize),
+}
+
 /// The launch switches the page changes live. Each is remembered in the
 /// launcher's settings file, where its row there reads it back.
 #[cfg(test)]
@@ -176,7 +204,7 @@ const PLATE_FOOT_MARGIN: i32 = 8;
 
 /// The first shown row that keeps `cursor` in view from `scroll`.
 pub(super) fn scroll_to_cursor(scroll: usize, cursor: usize) -> usize {
-    let max = settings_rows().len().saturating_sub(SETTINGS_SHOWN);
+    let max = settings_len().saturating_sub(SETTINGS_SHOWN);
     if cursor < scroll {
         cursor
     } else if cursor >= scroll + SETTINGS_SHOWN {
@@ -534,6 +562,7 @@ impl PlayWindowApp {
         }
         self.hotkey_help = true;
         self.keys_reset = Default::default();
+        self.settings_reset = Default::default();
         self.panel_page = PanelPage::Settings;
         self.startup_hint.dismiss();
         self.scripted_panel_focus();
@@ -611,6 +640,11 @@ impl PlayWindowApp {
             return;
         };
         let page = self.panel_page();
+        // Any press but the one that presses it takes the armed settings
+        // reset back.
+        if input != PanelInput::Confirm && !(input == PanelInput::Reset && self.on_reset_row()) {
+            self.settings_reset = Default::default();
+        }
         match input {
             PanelInput::Close => self.hotkey_help = false,
             PanelInput::Flip(dir) => self.flip_panel(dir),
@@ -630,7 +664,8 @@ impl PlayWindowApp {
     pub(super) fn panel_move(&mut self, d: i32) {
         match self.panel_page() {
             PanelPage::Settings => {
-                let n = settings_rows().len() as i32;
+                self.settings_reset = Default::default();
+                let n = settings_len() as i32;
                 self.settings_cursor = (self.settings_cursor as i32 + d).rem_euclid(n) as usize;
                 self.settings_scroll = scroll_to_cursor(self.settings_scroll, self.settings_cursor);
             }
@@ -655,6 +690,7 @@ impl PlayWindowApp {
     /// Cross, `Enter` or a click on the picked row of the shown page.
     pub(super) fn panel_confirm(&mut self) {
         match self.panel_page() {
+            PanelPage::Settings if self.on_reset_row() => self.settings_reset_press(),
             PanelPage::Settings => self.change_setting(1),
             PanelPage::Cheats => self.cheats_apply(),
             PanelPage::Scenes => self.scenes_go(),
@@ -685,7 +721,7 @@ impl PlayWindowApp {
     /// `Home` / `End`: the first or the last row of the shown page's list.
     pub(super) fn panel_to_end(&mut self, last: bool) {
         let (at, rows) = match self.panel_page() {
-            PanelPage::Settings => (self.settings_cursor, settings_rows().len()),
+            PanelPage::Settings => (self.settings_cursor, settings_len()),
             PanelPage::Cheats => (self.cheats_page.cursor, super::cheats_panel::CHEAT_ROWS),
             PanelPage::Scenes => (self.scenes_page.cursor, self.scenes_rows().len()),
             PanelPage::Tools => (self.tools_page.cursor, super::tools_panel::TOOL_COUNT),
@@ -736,6 +772,7 @@ impl PlayWindowApp {
 
     pub(super) fn flip_panel(&mut self, dir: i8) {
         self.keys_reset = Default::default();
+        self.settings_reset = Default::default();
         self.panel_page = self.panel_page.turned(dir);
         if self.panel_page == PanelPage::Scenes {
             self.scenes_page_shown();
@@ -746,6 +783,10 @@ impl PlayWindowApp {
     /// Step the row under the cursor and push it to everything that reads it,
     /// the same way the row's toggle key does.
     pub(super) fn change_setting(&mut self, dir: i8) {
+        // The closing reset row has no value to step; only a press works it.
+        if self.on_reset_row() {
+            return;
+        }
         let aspect = self.options_state.view_aspect;
         if settings_rows()[self.settings_cursor] == OptionRow::Preset {
             self.edit_preset(false);
@@ -758,6 +799,12 @@ impl PlayWindowApp {
     /// `Delete` / `Backspace`: the row under the cursor back on its default,
     /// as the launcher's `Delete` puts it.
     pub(super) fn reset_setting(&mut self) {
+        // `Delete` on the closing reset row presses it, as on the Keys
+        // page's reset row.
+        if self.on_reset_row() {
+            self.settings_reset_press();
+            return;
+        }
         let aspect = self.options_state.view_aspect;
         if settings_rows()[self.settings_cursor] == OptionRow::Preset {
             self.edit_preset(true);
@@ -812,7 +859,10 @@ impl PlayWindowApp {
     /// default, as the launcher's does.
     pub(super) fn reset_setting_section(&mut self) {
         let at = self.settings_cursor;
-        let group = group_of(settings_rows()[at]);
+        let Some(&focused) = settings_rows().get(at) else {
+            return;
+        };
+        let group = group_of(focused);
         for (i, row) in settings_rows().iter().enumerate() {
             if group_of(*row) == group {
                 self.settings_cursor = i;
@@ -820,6 +870,53 @@ impl PlayWindowApp {
             }
         }
         self.settings_cursor = at;
+    }
+
+    /// Whether the cursor is on the closing *All options back to default*
+    /// row, past the option rows.
+    pub(super) fn on_reset_row(&self) -> bool {
+        self.settings_cursor >= settings_rows().len()
+    }
+
+    /// The closing row pressed (Cross, `Enter`, `Delete`, a click): the
+    /// first press arms it, the second puts every row of the page back on
+    /// its first-start value, each through the row's own reset so it is
+    /// applied and remembered as a `Delete` on it would be.
+    pub(super) fn settings_reset_press(&mut self) {
+        self.settings_reset = match self.settings_reset {
+            SettingsReset::Idle | SettingsReset::Done(_) => SettingsReset::Armed,
+            SettingsReset::Armed => SettingsReset::Done(self.reset_all_settings()),
+        };
+    }
+
+    /// The rows of the page off their first-start value.
+    fn settings_off_default(&self) -> usize {
+        let switches = self.live_switches();
+        settings_rows()
+            .iter()
+            .filter(|r| !r.is_default(&self.options_state, &switches))
+            .count()
+    }
+
+    /// Every row of the page back on its default; how many moved. A row the
+    /// *No enhancements* row holds does not reset while it does, and the
+    /// rows one row speaks for (the *Look and feel* preset) move with it,
+    /// so the walk repeats until nothing is left off its default, as the
+    /// launcher's `reset_all` does.
+    fn reset_all_settings(&mut self) -> usize {
+        let at = self.settings_cursor;
+        let before = self.settings_off_default();
+        for _ in 0..4 {
+            if self.settings_off_default() == 0 {
+                break;
+            }
+            for i in 0..settings_rows().len() {
+                self.settings_cursor = i;
+                self.reset_setting();
+            }
+        }
+        self.settings_cursor = at;
+        before.saturating_sub(self.settings_off_default())
     }
 
     /// The *Look and feel* row, as the launcher's: a step flips between
@@ -1072,7 +1169,10 @@ impl PlayWindowApp {
     /// The settings page's heading: the page's name and the launcher group
     /// the focused row sits in, so a row deep in the list says where it is.
     pub(super) fn settings_heading(&self) -> String {
-        match group_of(settings_rows()[self.settings_cursor]) {
+        let Some(&row) = settings_rows().get(self.settings_cursor) else {
+            return "Settings".to_string();
+        };
+        match group_of(row) {
             "" => "Settings".to_string(),
             g => format!("Settings: {g}"),
         }
@@ -1083,7 +1183,7 @@ impl PlayWindowApp {
         let heading = self.chrome().heading;
         let text = self.chrome().text;
         let faint = self.chrome().faint;
-        let height = plate_height(SETTINGS_SHOWN.min(settings_rows().len()), HELP_LINES);
+        let height = plate_height(SETTINGS_SHOWN.min(settings_len()), HELP_LINES);
         let mut out = Vec::new();
         self.push_scrim(
             &mut out,
@@ -1108,12 +1208,12 @@ impl PlayWindowApp {
         let retail = switches.switches.retail;
         let mut y = Y0 + HEAD_H;
         let scroll = scroll_to_cursor(self.settings_scroll, self.settings_cursor);
-        if settings_rows().len() > SETTINGS_SHOWN
+        if settings_len() > SETTINGS_SHOWN
             && let Some(src) = self.battle_hud_solid_src()
         {
             // The scroll bar: the whole list is the track, the view the thumb.
             let track_h = SETTINGS_SHOWN as i32 * ROW_H;
-            let n = settings_rows().len() as i32;
+            let n = settings_len() as i32;
             let thumb_h = track_h * SETTINGS_SHOWN as i32 / n;
             let max = n - SETTINGS_SHOWN as i32;
             let thumb_y = y + (track_h - thumb_h) * scroll as i32 / max.max(1);
@@ -1191,10 +1291,47 @@ impl PlayWindowApp {
             put(&mut out, &shown, (right - width(&shown), y - 2), ink);
             y += ROW_H;
         }
+        // The closing reset row, once the list scrolls down to it.
+        let reset_at = settings_rows().len();
+        if (scroll..scroll + SETTINGS_SHOWN).contains(&reset_at) {
+            let focused = self.on_reset_row();
+            if focused {
+                self.push_focus_row(&mut out, (X0, y), (WIDTH, ROW_H));
+            }
+            let (label, ink) = match self.settings_reset {
+                SettingsReset::Armed => (RESET_ARMED.to_string(), self.chrome().changed),
+                SettingsReset::Done(0) => (
+                    "Every option is already on its default".to_string(),
+                    self.chrome().changed,
+                ),
+                SettingsReset::Done(n) => (
+                    format!(
+                        "{n} option{} back on default",
+                        if n == 1 { "" } else { "s" }
+                    ),
+                    self.chrome().changed,
+                ),
+                SettingsReset::Idle => (RESET_LABEL.to_string(), text),
+            };
+            put(&mut out, &label, (left, y - 2), ink);
+            y += ROW_H;
+        }
         y += ROWS_GAP;
         // The row's help in the controls' words of the device used last,
         // then the controls - or, in their place, what went wrong saving.
-        let row = settings_rows()[self.settings_cursor];
+        let Some(&row) = settings_rows().get(self.settings_cursor) else {
+            let help = wrap_lines(&self.panel_words(RESET_HELP), WIDTH - 12, &width);
+            for (k, line) in help.iter().take(HELP_LINES).enumerate() {
+                put(&mut out, line, (left, y + k as i32 * HELP_H), text);
+            }
+            put(
+                &mut out,
+                &self.panel_controls(CONTROLS, PAD_CONTROLS),
+                (left, controls_y(Y0, height)),
+                heading,
+            );
+            return out;
+        };
         // A faint row says why, in the launcher's words after its help.
         let reason = row.faint_reason(&self.options_state, &switches);
         // The UI layout row shows its presets as pictures beside a shorter
@@ -1490,6 +1627,17 @@ mod tests {
         assert_eq!(scroll_to_cursor(last, 0), 0);
     }
 
+    /// The closing *All options back to default* row sits past the option
+    /// rows, and the list scrolls far enough to show it.
+    #[test]
+    fn the_reset_row_closes_the_list_and_scrolls_into_view() {
+        let n = settings_len();
+        assert_eq!(n, settings_rows().len() + 1);
+        let at = scroll_to_cursor(0, n - 1);
+        assert!((at..at + SETTINGS_SHOWN).contains(&(n - 1)));
+        assert_eq!(at, n - SETTINGS_SHOWN);
+    }
+
     #[test]
     fn chord_needs_select_held_and_leaves_the_soft_reset_alone() {
         let (sel, start) = (PadButton::Select.mask(), PadButton::Start.mask());
@@ -1576,6 +1724,19 @@ mod tests {
             let previews = 3 * (h * 16 / 9) + 2 * 4;
             let lines = wrap_lines(UI_LAYOUT_PANEL_HELP, WIDTH - 12 - previews - 6, &width);
             assert!(lines.len() <= HELP_LINES, "{lines:?}");
+            // The closing reset row: its help, and each of its labels.
+            for table in widest_word_tables() {
+                let lines = wrap_lines(&device_words(RESET_HELP, &table), WIDTH - 12, &width);
+                assert!(lines.len() <= HELP_LINES, "{lines:?}");
+            }
+            for label in [
+                RESET_LABEL,
+                RESET_ARMED,
+                "Every option is already on its default",
+                "64 options back on default",
+            ] {
+                assert!(width(label) <= WIDTH - 12, "{label}: {}", width(label));
+            }
             assert!(width(CONTROLS) <= WIDTH - 12, "{}", width(CONTROLS));
             let [a, b] = WIDEST_PAD_LABELS;
             let pad = pad_controls(&PAD_CONTROLS.replace("{square}", a), a, b);

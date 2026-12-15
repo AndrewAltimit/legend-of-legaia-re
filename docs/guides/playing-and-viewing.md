@@ -195,7 +195,11 @@ A remembered disc that is no longer where it was is looked for before the
 launcher asks: under its own file name in the folders the first run searches
 and their direct subfolders, then as the first run looks. A dump moved from
 Downloads into Documents reads *Found your disc in another folder*, with
-*Play* on it.
+*Play* on it. A remembered disc that is still there but no longer opens as
+the game (overwritten, cut short, another region's release) or a settings
+file that would not read gets the first run's search too: a good dump it
+finds is offered on the disc card, and the help box names what was wrong
+with the old one over *Play uses ..., found in your folders, instead.*
 
 On a first run the launcher looks for a dump before asking for one: first the
 discs Legaia Explorer opened (its `settings.json`, whatever the files are
@@ -784,7 +788,10 @@ next gives the mix back; `Delete` on it puts every row it speaks for back on
 *Enhanced*. `Page Up` / `Page Down` (L2 / R2) jump to the section before or
 after, so the sound rows near the end are one press from the top, and on the
 panel's list pages they never quick-save or quick-load. `Shift+Delete` puts the
-focused row's whole section back on its defaults. The mouse works the panel
+focused row's whole section back on its defaults, and the list's last row,
+*All options back to default*, puts every row back on its first-start value
+on a second `Enter` (Cross), as the launcher's row of that name does; keys,
+saves and the disc stay. The mouse works the panel
 too: the wheel walks the list, a click on a setting steps it (the right
 button, or the `<` beside its value, steps it back), a click on a cheat, a
 scene or a tool picks it and a second one presses it, and a click on the
