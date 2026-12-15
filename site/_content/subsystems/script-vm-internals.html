@@ -340,6 +340,60 @@ switch (*pbVar43 &amp; 0x7f) {
   </figure>
   <p>An engine that steps a context every vsync credits the step on the vsyncs that are game frames and nothing between them (<a href="cutscene-internals.html#pacing">cutscenes: record pacing</a>).</p>
 
+  <h3 id="one-pass-of-the-walk">One pass of the walk, in order</h3>
+  <p>The frame hands <code>FUN_8002519C</code> its lists in a fixed order (<code>FUN_80016444</code>, <code>0x800165A0..0x8001661C</code>): list 0 at <code>0x8007C34C</code> (the player's tick, the camera, the script handlers and every record context), then the effect parts on list 1, then lists 3 and 2, the placements on <code>0x8007C354</code>. Two timings in the field follow from where a node sits in that order.</p>
+  <figure class="diagram dg-has-alt">
+    <svg viewBox="0 0 720 300" xmlns="http://www.w3.org/2000/svg" role="img" aria-labelledby="walk-pass-title">
+      <title id="walk-pass-title">One pass of the actor walk FUN_8002519C, left to right. List 0 runs first: the player's tick, whose tile compare can spawn a walk-on record; the camera and script handlers; the record contexts, the new record among them, which takes its first slice in this pass; and behind the records the submode driver FUN_801F159C. Then list 1's effect parts, list 3, and list 2's placements. So a walk-on record's first slice runs before any placement is driven, and a record parked on op 0x49 reads the driver's Done one pass after the driver writes it.</title>
+      <defs><marker id="walk-arrow" class="dg-arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0,0 L10,5 L0,10 z"/></marker></defs>
+      <text class="dg-edge-label" x="20" y="22">one pass of FUN_8002519C, in walk order</text>
+      <rect class="dg-group" x="14" y="34" width="432" height="96" rx="6"/>
+      <text class="dg-sub" x="230" y="51">list 0 (0x8007C34C)</text>
+      <rect class="dg-node" x="24" y="60" width="96" height="52" rx="4"/>
+      <text class="dg-label" x="72" y="82">player tick</text>
+      <text class="dg-sub" x="72" y="99">tile compare</text>
+      <rect class="dg-node" x="130" y="60" width="90" height="52" rx="4"/>
+      <text class="dg-label" x="175" y="82">camera,</text>
+      <text class="dg-sub" x="175" y="99">handlers</text>
+      <rect class="dg-node-accent" x="230" y="60" width="100" height="52" rx="4"/>
+      <text class="dg-label" x="280" y="82">records</text>
+      <text class="dg-sub" x="280" y="99">new one included</text>
+      <rect class="dg-node-warn" x="340" y="60" width="96" height="52" rx="4"/>
+      <text class="dg-label" x="388" y="82">submode</text>
+      <text class="dg-sub" x="388" y="99">FUN_801F159C</text>
+      <rect class="dg-node" x="462" y="60" width="72" height="52" rx="4"/>
+      <text class="dg-label" x="498" y="82">list 1</text>
+      <text class="dg-sub" x="498" y="99">parts</text>
+      <rect class="dg-node" x="544" y="60" width="60" height="52" rx="4"/>
+      <text class="dg-label" x="574" y="90">list 3</text>
+      <rect class="dg-node-ok" x="614" y="60" width="92" height="52" rx="4"/>
+      <text class="dg-label" x="660" y="82">list 2</text>
+      <text class="dg-sub" x="660" y="99">placements</text>
+      <path class="dg-edge" d="M120 86 H128" marker-end="url(#walk-arrow)"/>
+      <path class="dg-edge" d="M220 86 H228" marker-end="url(#walk-arrow)"/>
+      <path class="dg-edge" d="M330 86 H338" marker-end="url(#walk-arrow)"/>
+      <path class="dg-edge" d="M446 86 H460" marker-end="url(#walk-arrow)"/>
+      <path class="dg-edge" d="M534 86 H542" marker-end="url(#walk-arrow)"/>
+      <path class="dg-edge" d="M604 86 H612" marker-end="url(#walk-arrow)"/>
+      <path class="dg-edge" d="M72 112 C72 146, 266 146, 266 116" marker-end="url(#walk-arrow)"/>
+      <text class="dg-edge-label" x="166" y="152" text-anchor="middle">1</text>
+      <text class="dg-edge-label" x="24" y="184">1. the compare spawns a walk-on record into list 0; its first slice</text>
+      <text class="dg-edge-label" x="24" y="200">runs this pass, before any placement's driver: a lock it raises stands them</text>
+      <path class="dg-edge" d="M388 112 C388 146, 296 146, 296 116" marker-end="url(#walk-arrow)"/>
+      <text class="dg-edge-label" x="342" y="152" text-anchor="middle">2</text>
+      <text class="dg-edge-label" x="24" y="226">2. the driver writes Done (0x8007B450 = 1) behind the records, so a record</text>
+      <text class="dg-edge-label" x="24" y="242">parked on op 0x49 reads it on the next pass and leaves the op there</text>
+      <text class="dg-edge-label" x="24" y="284">grade: disassembly (walk order, list membership) + capture (bubu1 P2[1], the cutscene films)</text>
+    </svg>
+    <figcaption>Where a node sits in the walk sets when it sees another node's write. A record the player's tile compare spawns runs ahead of every placement in the same pass; the submode driver runs behind the records, so a parked record reads its retire a pass late. The port keeps both: the placements' streams wait for a spawning crossing's first slice (<code>World::walk_on_spawn_due</code>), and the op <code>0x49</code> park stays Armed for the pass its screen retires (<code>SubmodeScreen::retired_this_pass</code>).</figcaption>
+  </figure>
+  <ol class="dg-alt-narrow">
+    <li>List 0 runs first: the player's tick, the camera and script handlers, every record context, and behind the records the submode driver <code>FUN_801F159C</code>.</li>
+    <li>Then the effect parts on list 1, list 3, and the placements on list 2.</li>
+    <li>A walk-on record the player's tile compare spawns takes its first slice in that pass, ahead of every placement's driver.</li>
+    <li>The submode driver writes Done behind the records, so a record parked on op <code>0x49</code> reads it on the next pass.</li>
+  </ol>
+
   <h3 id="a-touchs-first-slice">A touch's first slice reads the touch frame's pad</h3>
   <dl class="rpe">
     <dt class="rpe-retail">Retail</dt><dd>The player's tick posts a touch, and the touched record's context runs later in the same walk of the actor lists. Its first slice therefore reads the pass's own held word <code>_DAT_8007B850</code>. <code>town01</code> P2[12] tests it first (<code>42 01 00 05 00</code>, Down, and hops off the ledge).</dd>
