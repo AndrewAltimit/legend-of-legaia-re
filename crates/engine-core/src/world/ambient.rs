@@ -700,36 +700,47 @@ impl World {
 
     /// Rebase seeds whose `record_off` holds the record's absolute address
     /// onto the scene's stager bundle: the base most of them agree on, each
-    /// address less one of the bundle's record offsets. A seed no base puts
-    /// on a record is dropped. Returns the base, `None` (seeds untouched)
-    /// when no record matches or two bases tie, as a lone seed's do. A battle state's parked field parts name
+    /// address less the offset of a record the engine runs a live part of,
+    /// or failing a single such base, of any record of the bundle. A seed no
+    /// base puts on a record is dropped. Returns the base, `None` (seeds
+    /// untouched) when no record matches or two bases tie, as a lone seed's
+    /// do against several records. A battle state's parked field parts name
     /// their records this way, the bundle word having been repointed by the
     /// battle (`legaia_parity::retail_compare::retail_stashed_part_vm`).
     pub fn rebase_part_vm_seeds(&self, seeds: &mut Vec<AmbientVmSeed>) -> Option<u32> {
-        let offs: std::collections::BTreeSet<u32> = self
+        let all: std::collections::BTreeSet<u32> = self
             .props
             .stagers
             .iter()
             .map(|r| r.record_off as u32)
             .collect();
-        let mut votes: std::collections::HashMap<u32, usize> = Default::default();
-        for s in seeds.iter() {
-            for &o in &offs {
-                if let Some(base) = s.record_off.checked_sub(o) {
-                    *votes.entry(base).or_insert(0) += 1;
+        let live: std::collections::BTreeSet<u32> = self
+            .ambient
+            .fx
+            .iter()
+            .filter(|p| !p.finished)
+            .map(|p| p.record_off as u32)
+            .filter(|o| all.contains(o))
+            .collect();
+        let vote = |offs: &std::collections::BTreeSet<u32>| -> Option<u32> {
+            let mut votes: std::collections::HashMap<u32, usize> = Default::default();
+            for s in seeds.iter() {
+                for &o in offs {
+                    if let Some(base) = s.record_off.checked_sub(o) {
+                        *votes.entry(base).or_insert(0) += 1;
+                    }
                 }
             }
-        }
-        let best = votes.values().copied().max()?;
-        let mut winners = votes.iter().filter(|&(_, &n)| n == best);
-        let (&base, _) = winners.next()?;
-        if winners.next().is_some() {
+            let best = votes.values().copied().max()?;
+            let mut winners = votes.iter().filter(|&(_, &n)| n == best);
+            let (&base, _) = winners.next()?;
             // A tie (a lone seed agrees with every record) names no base.
-            return None;
-        }
+            winners.next().is_none().then_some(base)
+        };
+        let base = vote(&live).or_else(|| vote(&all))?;
         seeds.retain_mut(|s| {
             s.record_off = s.record_off.wrapping_sub(base);
-            offs.contains(&s.record_off)
+            all.contains(&s.record_off)
         });
         Some(base)
     }
@@ -2155,5 +2166,13 @@ mod part_vm_seat_tests {
         let mut lone = vec![seed(BASE + 0x554, 1, 0, 0)];
         assert_eq!(w.rebase_part_vm_seeds(&mut lone), None);
         assert_eq!(lone[0].record_off, BASE + 0x554);
+        // ... unless the engine runs a single record's part: the lone seed
+        // lands on it.
+        w.ambient.fx.push(part(0x79A));
+        assert_eq!(
+            w.rebase_part_vm_seeds(&mut lone),
+            Some(BASE + 0x554 - 0x79A)
+        );
+        assert_eq!(lone[0].record_off, 0x79A);
     }
 }
