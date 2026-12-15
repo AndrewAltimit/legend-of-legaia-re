@@ -335,7 +335,7 @@ fn vs_main(
     // Battle frames only (`sz_per_w` 1): on the field's culled passes the
     // stand-in opened holes the capture does not show (`concend` and `vozz`
     // door / card states), a law not yet read.
-    if u.psx_params.z > 2.5 && prim_c0.w > 3.5 && normal_in.x >= 0.0
+    if u.psx_params.z > 2.5 && prim_c0.w > 3.5 && normal_in.x >= 0.0 && (cba_tsb_in.y & 0x0400u) != 0u
         && gte_sat_params().x > 0.0 && gte_sat_params().x < 1.5 {
         let k = quad_corner_slot(position, prim_c0.xyz, prim_c1, prim_c2, prim_c3);
         let a = quad_corner_stage(prim_c0.xyz, false);
@@ -996,7 +996,7 @@ fn pcsx_odd_pixel(in: VsOut) -> bool {
     }
     let p = vec2<i32>(floor(in.clip_pos.xy));
     if in.prim_n == 4u {
-        return in.quad_u.x >= 0.0
+        return quad_walked(in)
             && pcsx_span_odd_pixel(quad_walk_span(in.quad_x, in.quad_y, p.y), p.x);
     }
     let t = PrimTri(vec3<i32>(in.quad_x.xyz), vec3<i32>(in.quad_y.xyz));
@@ -1028,12 +1028,12 @@ fn winding_dropped(in: VsOut, front_facing: bool) -> bool {
         if back || !pcsx_exact_spans() || in.prim_n < 3u || in.prim_n > 4u {
             return back;
         }
-        if in.quad_u.x >= 0.0 {
+        if quad_walked(in) {
             return !quad_walk_covers(floor(in.clip_pos.xy), in.quad_x, in.quad_y);
         }
         return !pcsx_prim_covers(in.quad_x, in.quad_y, in.prim_n, vec2<i32>(floor(in.clip_pos.xy)));
     }
-    return u.psx_params.z > 2.5 && in.quad_u.x >= 0.0
+    return u.psx_params.z > 2.5 && quad_walked(in)
         && !quad_walk_covers(floor(in.clip_pos.xy), in.quad_x, in.quad_y);
 }
 
@@ -1075,6 +1075,27 @@ fn taa_dejittered(
     return out;
 }
 
+// Whether the fragment's packet is a `POLY_FT4` the PCSX-Redux instrument
+// walks along its outline, its corner UVs staged (`quad_walk_stage`), or an
+// opaque flat triangle staged the same way. A split quad's UVs are staged too
+// (`quad_split_known`), and its halves are walked as triangles.
+fn quad_walked(in: VsOut) -> bool {
+    return in.quad_u.x >= 0.0 && (in.prim_n != 4u || (in.cba_tsb.y & 0x0400u) != 0u);
+}
+
+// Whether the fragment's packet is a quad the instrument splits into two
+// triangle walks, its corner UVs staged whole. The walk can hand a pixel to
+// the half whose host triangle does not reach it (the widened halves meet a
+// hair off the walk's shared edge, so at a quad's tip only the other host
+// triangle offers the pixel); that fragment's own plane extrapolated to the
+// walk's half reads its UVs off by a texel, where the packet's corners read
+// them exactly (a battle ground cell's right tip took the texel beside
+// retail's).
+fn quad_split_known(in: VsOut) -> bool {
+    return u.psx_params.z > 2.5 && in.prim_n == 4u && in.quad_u.x >= 0.0
+        && (in.cba_tsb.y & 0x0400u) == 0u;
+}
+
 // The fragment's sample UV: the quad walk on such a primitive, else the texel
 // rule of its triangle.
 fn fragment_sample_uv(
@@ -1092,7 +1113,7 @@ fn fragment_sample_uv(
         );
         return vec2<f32>(tex & vec2<i32>(255)) + vec2<f32>(0.5);
     }
-    if u.psx_params.z > 2.5 && in.quad_u.x >= 0.0 {
+    if u.psx_params.z > 2.5 && quad_walked(in) {
         return quad_walk_uv(floor(in.clip_pos.xy), in.quad_x, in.quad_y, in.quad_u, in.quad_v);
     }
     if u.psx_params.z >= 1.5 && in.prim_n >= 3u {
@@ -1101,8 +1122,31 @@ fn fragment_sample_uv(
         let walked = pcsx_exact_spans();
         let t = prim_tri_walked(in.quad_x, in.quad_y, in.prim_n, host, vec2<i32>(floor(in.clip_pos.xy)), walked);
         let at = prim_drawn_at(t, in.quad_x, in.quad_y, in.prim_n, walked);
-        let cu = prim_corner_bytes(at, in.uv_affine.x, uv_dx.x, uv_dy.x, host);
-        let cv = prim_corner_bytes(at, in.uv_affine.y, uv_dx.y, uv_dy.y, host);
+        var cu = prim_corner_bytes(at, in.uv_affine.x, uv_dx.x, uv_dy.x, host);
+        var cv = prim_corner_bytes(at, in.uv_affine.y, uv_dx.y, uv_dy.y, host);
+        if quad_split_known(in) {
+            // The packet's own corner UVs, whichever half's host triangle the
+            // fragment came from (`quad_split_known`).
+            let second = all(t.x == vec3<i32>(in.quad_x.yzw)) && all(t.y == vec3<i32>(in.quad_y.yzw))
+                && !(all(t.x == vec3<i32>(in.quad_x.xyz)) && all(t.y == vec3<i32>(in.quad_y.xyz)));
+            let pu = vec3<i32>(select(in.quad_u.xyz, in.quad_u.yzw, second));
+            let pv = vec3<i32>(select(in.quad_v.xyz, in.quad_v.yzw, second));
+            // Only where the fragment's own UVs are the packet's: the two
+            // corners both halves share read back the same from either plane,
+            // and a draw whose vertex stage moves its UVs (a scrolling
+            // backdrop) keeps its own.
+            let both = select(vec2<i32>(1, 2), vec2<i32>(0, 1), second);
+            // A host triangle's corner weights hold a zero for the corner it
+            // lacks: `v3` on the first half, `v0` on the second.
+            let host_second = in.prim_bary.x == 0.0 && in.prim_bary.w != 0.0;
+            let host_first = in.prim_bary.w == 0.0 && in.prim_bary.x != 0.0;
+            let crossed = (second && host_first) || (!second && host_second);
+            if crossed && cu[both.x] == pu[both.x] && cu[both.y] == pu[both.y]
+                && cv[both.x] == pv[both.x] && cv[both.y] == pv[both.y] {
+                cu = pu;
+                cv = pv;
+            }
+        }
         if z > 2.5 && in.prim_n == PRIM_GROUND_CELL {
             // The emitter's `FT4`, which the walk takes whole. A cell's UVs
             // are a rectangle's corners, so the three here give the fourth.

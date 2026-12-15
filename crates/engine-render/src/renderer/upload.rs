@@ -68,6 +68,10 @@ fn pack_vram_vertices(
             {
                 pack_quad_uvs([c0, c1, c2, c3].map(|v| uvs[v as usize]))
             }
+            // Any other quad, which the instrument walks as two triangles:
+            // its corner UVs, which a fragment of the half whose host
+            // triangle the walk did not hand the pixel reads exactly.
+            Some([c0, c1, c2, c3, 4]) => pack_quad_uvs([c0, c1, c2, c3].map(|v| uvs[v as usize])),
             // An opaque `FT3`, whose spans the instrument's vertex stage
             // covers whole.
             Some([c0, c1, c2, _, 3])

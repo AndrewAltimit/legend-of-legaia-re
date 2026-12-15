@@ -178,6 +178,16 @@ edge its sample point lies (`prim_tri_walked`): on a battle ground cell or a bod
 quad the other half's plane read a texel or a colour step apart, an isolated pixel
 on the diagonal.
 
+The pixel can also reach the host from the other half's triangle alone. The widened
+halves overlap a hair, and at a quad's tip (a battle ground cell's right corner) only
+the second half's host triangle offers the pixel the first half's walk paints. Its
+fragment then has the first half's corners but its own plane, and extrapolated to the
+corner that plane does not hold it read the texel beside retail's. A split quad
+therefore stages its four corner UVs (`quad_split_known`, the normal lane the
+outline-walked `POLY_FT4` uses), and such a fragment takes them whole; a fragment of
+its own half keeps its plane's, which a draw whose vertex stage moves its UVs needs.
+`battle_target_cursor_rugi_slippery_retail` reads `14` differing pixels with it.
+
 The same loops blend a flat packet in pixel pairs and, where a span is odd, its last
 pixel alone (`getTextureTransColShade`). That routine leaves green and blue in place
 in the 15-bit word, so mode 3's shift and mode 2's subtraction keep fractions the pair
