@@ -212,6 +212,24 @@ pub fn pcsx_dithered_term(mode: u8, m8: u16, d: u8) -> f32 {
     t as f32
 }
 
+/// The PCSX-Redux software GPU's undithered textured `B - F` subtrahend, in
+/// 5-bit steps, for texel `t5` under packet colour `c` (an `[r, g, b]`
+/// pair each): `getTextureTransColShadeX` subtracts each channel's modulate
+/// in place in the 15-bit word, `XCOL(dest) - ((XCOL(texel) * c) >> 7)`, and
+/// masks the difference back to the channel. Red sits at bit 0, so its
+/// modulate truncates, `(t5 * c) >> 7`; green and blue keep the fraction
+/// their shift leaves room for, which the mask then takes out of the
+/// difference, rounding the subtrahend up: green `ceil(((t5 * c) >> 2) /
+/// 32)`, blue `ceil(t5 * c / 128)`. The text shader's `pcsx_sub_term`.
+pub fn pcsx_sub_term(t5: [u8; 3], c: [u8; 3]) -> [u8; 3] {
+    let p: [u32; 3] = std::array::from_fn(|k| u32::from(t5[k]) * u32::from(c[k]));
+    [
+        (p[0] >> 7).min(255) as u8,
+        (p[1] >> 2).div_ceil(32).min(255) as u8,
+        p[2].div_ceil(128).min(255) as u8,
+    ]
+}
+
 /// The PCSX-Redux dithered result on one channel: background `b5`, 8-bit
 /// foreground `m8`, dither offset `d`.
 pub fn pcsx_dithered5(mode: u8, b5: u8, m8: u16, d: u8) -> u8 {

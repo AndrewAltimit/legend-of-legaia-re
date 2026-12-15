@@ -177,8 +177,26 @@ fn blend_color(in: VsOut, mode: u32) -> vec4<f32> {
         f5 = floor(clamp(m + console_dither_offset(in.clip_pos.xy), vec3<f32>(0.0), vec3<f32>(255.0)) / 8.0);
     } else if PSX_BLEND == 2u && mode == 0u {
         return vec4<f32>(floor(f5 / 2.0) * (8.0 / 255.0), 1.0);
+    } else if PSX_BLEND == 2u && mode == 2u {
+        f5 = pcsx_sub_term(texel, in.color.rgb, f5);
     }
     return vec4<f32>(psx_blend_term_gpu(f5, mode), 1.0);
+}
+
+// The PCSX-Redux software GPU's undithered textured `B - F`
+// (`getTextureTransColShadeX`, twin of `psx_blend::pcsx_sub_term`): it
+// subtracts each channel's modulate in place in the 15-bit word, so the
+// fraction a shifted channel keeps rounds the subtrahend up. Red, at bit 0,
+// takes `(t5 * c) >> 7`; green, at bit 5, `ceil(((t5 * c) >> 2) / 32)`;
+// blue, at bit 10, `ceil(t5 * c / 128)`. Only for an opaque texel under a
+// packet colour byte `c` (the tint `c / 128`); any other tint keeps `f5`.
+fn pcsx_sub_term(texel: vec4<f32>, tint: vec3<f32>, f5: vec3<f32>) -> vec3<f32> {
+    let c = floor(tint * 128.0 + 0.5);
+    if texel.a < 0.999 || any(abs(tint * 128.0 - c) > vec3<f32>(0.01)) {
+        return f5;
+    }
+    let p = floor(texel.rgb * 255.0 / 8.0 + 0.001) * c;
+    return vec3<f32>(floor(p.x / 128.0), ceil(floor(p.y / 4.0) / 32.0), ceil(p.z / 128.0));
 }
 
 // The per-ABR entries (`psx_blend::blend_entry`).

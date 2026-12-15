@@ -245,7 +245,18 @@ texel rule (`PsxTexelRule::PcsxRedux`, `psx_params.w = 2`):
   with it the three read `.94`, `.50` and `1.70`. Over the summon, mid-cast
   and field-route states the PCSX-Redux mean absolute error goes from `8.02`
   to `7.92` with the block score level (`.941`), no state moving by more
-  than `.009`; `kor_field_route_walk` reads `12.3` to `12.0`.
+  than `.009`; `kor_field_route_walk` reads `12.3` to `12.0`;
+- an undithered textured `B - F` subtracts each channel's modulate in place in
+  the 15-bit word (`getTextureTransColShadeX`), so the fraction a shifted
+  channel keeps rounds the subtrahend up: red takes `(t5 * c) >> 7`, green
+  `ceil(((t5 * c) >> 2) / 32)` and blue `ceil(t5 * c / 128)`
+  (`psx_blend::pcsx_sub_term`, the text shader's `pcsx_sub_term`). The
+  overlay pass applies it to a sprite whose tint is a packet colour byte.
+  `minigame_muscle_dome_retail_title`'s course card shows it: its two
+  knockout passes (white texel, colour `26` on the row) take `(6, 7, 7)` off
+  the wall, and `ot-soft` over the state's table, with the card's colours set
+  to the frame's `(20, 51)`, reproduces the capture to the pixel. The still
+  reads `1.0`.
 
 Over the field states the PCSX-Redux bias moved from `-2.3` to `-0.3` and the
 mean absolute error from `5.7` to `4.2`; the block score moves on a few dozen
