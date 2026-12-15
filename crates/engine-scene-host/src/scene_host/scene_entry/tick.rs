@@ -722,6 +722,8 @@ impl SceneHost {
             // TIM back to the disc's texels (`World::reload_field_tims`).
             // REF: FUN_801D6704 (`0x801D6B0C`)
             self.world.ambient.tim_reload_due = true;
+            // ... and allocates the fog pool afresh (`0x801D7364`).
+            self.world.reset_fog_for_battle_return();
         }
         // The minigame door-warp's return is the same re-entry: the return
         // warp `FUN_80026018` latches mode 2 (MAIN INIT) with the field-entry

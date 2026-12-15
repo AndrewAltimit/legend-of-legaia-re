@@ -1134,6 +1134,11 @@ is two cloud wisps in the effect-texture pool: texture page `0x0027` (VRAM
 left half samples staged row 1 (`v 0x58..0x6F`), the right half row 0
 (`v 0x40..0x57`), each `u 0..0x3F`. Rows 2 and 3 are staged and unread.
 
+A battle does not carry the sheets back. The field init allocates the pool afresh on every entry, the battle return's included: all of `FUN_801D6704`'s arms join at `0x801D7324`, which allocates `0x824` bytes, seeds the free stack (`FUN_8001FA00` at `0x801D7384`) and clears each record's alive byte (`0x801D73AC..0x801D73D4`), so the field comes back with no fog and the spawner fills it from the first pass (disassembly).
+The gate, the regions and the cap are the field reset's, and the live word `_DAT_8007BCA8` is the render walk's, so only the records go.
+The port clears them on the scene host's battle return (`World::reset_fog_for_battle_return`); it used to keep the fight's sheets.
+On the battle-end films the `ropeway_noa_javelin_kill` field state reads `.998` and Gimard's (`gimard_solo`) `.922`; where each new sheet stands is the spawner's `rand()` draw, which those films do not share with retail.
+
 ### Where the fog texels come from
 
 The page halfword is the upper half of word 1 of a staged UV row
