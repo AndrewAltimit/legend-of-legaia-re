@@ -303,6 +303,10 @@ focus on the disc on offer, else on *Open disc image*.
 The start page also offers the disc the game itself boots - the `disc` of the
 engine's `launcher.toml` (`launch::engine_disc_offer`) - while it is not on the
 recent list, so a disc chosen in the game's launcher opens here in one click.
+A disc on offer (that one, or one found by name on a first run) takes the
+start page's gold button (*Open Legend of Legaia (USA).bin*), with its folder
+on the line under the buttons; *Open disc image* then reads *Another disc
+image...* beside it.
 On a first run with nothing to open again, it offers instead a disc image
 named for the game found in the program's folder, Downloads, Desktop,
 Documents or the home folder (`launch::found_disc_offer`, the search the
