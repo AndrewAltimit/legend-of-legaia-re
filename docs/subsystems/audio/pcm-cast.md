@@ -164,7 +164,7 @@ applied level tracks a frame-stepped retail one within `8` units across the ramp
 | `zeto_call_wave_mid_cast` | `0.9992` | `+0.01` dB | `+159` | the voice `XA11` channel `0` lands where retail's does, at the cue gain |
 | `zeto_big_wave_mid_cast` | `0.986` | `-0.03` dB | `+104` | the voice alike to `5.5` s (quarter-seconds at `0.99..1.00`); from `5.75` to `7.25` s, the party's hit and its reactions, the quarters read `0.33..0.74` with the level right, and the best fit at `6.75..7.0` s puts the engine's sounds `67` ms (four vsyncs) early. No retail cue capture of the cast exists |
 | `cort_mystic_shield_mid_cast` | `0.995` | `+0.00` dB | `-1070` | the cast fits `1.45` vsyncs before its gate ([a frame step](#the-cast-offset-reaches-a-frame-step)) |
-| `cort_guilty_cross_mid_cast` | `0.972` | `+0.01` dB | `-1910` | [the frame step](#the-casts-step-is-pcsx-reduxs) moves the arms; the voice `XA22` channel `5` lands within `32` ms of retail's; the cast fits `1.89` vsyncs before its gate |
+| `cort_guilty_cross_mid_cast` | `0.981` | `-0.02` dB | `+83` | the capture arms on [Mednafen's cost](#guilty-cross-runs-its-capture-arms-at-mednafens-cost); the voice `XA22` channel `5` lands within `32` ms of retail's; the gate is the [arm word's pass](#the-step-track-opens-on-the-states-instant) |
 | `theeder_summon_mid_cast` | `0.964` | `+0.03` dB | `+389` | the score's held pad [seated from the state](#the-cast-channel-seats-the-scores-held-notes); the cast ends with retail's, `17` s in, so the score is over those seconds alone; the band runs on its arm table; the voice on the cast's own offset; the sweep strikes all three seats, as retail's does ([cast module](../cast-module/notes-seru.md#prot-0904-theeder)) |
 | `zenoir_summon_mid_cast` | `0.998` | `-0.03` dB | `-347` | opened on [the state's own pass](pcm-drive-late.md#where-a-voices-lateness-sits), where arm 3 drains its word to `0` exactly; [Monaural](#the-monaural-states); seconds `13..14` hold both struck seats' reaction cues ([settled](../../reference/re-settled-threads/audio.md#what-sounds-at-the-end-of-zenoirs-cast)), the port's a few vsyncs late on the module's frame step |
 | `nighto_summon_mid_cast` | `0.983` | `-0.08` dB | `+463` | the voice past the drive's wait aligns `9.7` vsyncs earlier than the engine's, inside the seek window |
@@ -250,7 +250,7 @@ each batch keys where its pass's priced CPU work ends (`World::battle_ring_drain
 
 | State | `cast` (the engine's steps) | `cast_steps` (mednafen's steps) |
 |---|---|---|
-| `cort_guilty_cross_mid_cast` | `0.972` | `0.981` |
+| `cort_guilty_cross_mid_cast` | `0.981` | `0.981` |
 | `zenoir_summon_mid_cast` | `0.998` | `0.998` |
 | `theeder_summon_mid_cast` | `0.964` | `0.964` |
 | `swordie_summon_mid_cast` | `0.990` | `0.990` |
@@ -261,7 +261,7 @@ Theeder, Zenoir and Swordie on the steps their recordings ran, every other arm o
 CD response moves the arms: on PCSX-Redux's, Zenoir's arms 8 to 12 run at `4`, where Mednafen's polls
 take a fifth of the CPU and the recording runs them at `2`.
 
-Guilty Cross's whole loss is the step. Theeder's is not: mednafen runs its arms `6` to `12` at `1` or `2`
+Guilty Cross's step is held to Mednafen's ([below](#guilty-cross-runs-its-capture-arms-at-mednafens-cost)), and its `cast` reads as `cast_steps` does. Theeder's loss is not the step: mednafen runs its arms `6` to `12` at `1` or `2`
 against the table's `3` and `4`, and the score moves by `0.01` either way. Zenoir's arms match, and what
 its row keeps is the cast's sound against them: the ring cues of arm 12 key about four vsyncs ahead of
 retail's, two of them the arm's own lead, and the voice sits about two vsyncs late against the track.
@@ -284,8 +284,10 @@ step-`3` frames key it two in (the ring drains behind the frame's work,
 
 `MEDNAFEN_CAPTURE_ARM_COST_TAILS` (`crates/engine-cast/src/cast_module_frame_step.rs`) holds those rows,
 Mednafen only: the child's band drops to `2` at vsync `232`, enters arm `4` at `312` and returns to `3`
-at `368`, and `cast` reads `0.972` against `cast_steps`'s `0.981` on the recording's own steps; arm `4`'s
-cues key a vsync early, on the pass arm `3`'s countdown lands on at step `2`. Grade `capture`.
+at `368`, and `cast` reads `0.981`, as `cast_steps` does on the recording's own steps. On the engine's
+own clock the five cues key at console vsyncs `313`, `361`, `382`, `487` and `499` of its recording, retail's
+spacing to the vsync behind one constant offset the cast's fit takes; the step-track run keys
+`314`, `362`, `384`, `486` and `498`. What the row keeps is not the cues' time. Grade `capture`.
 
 Swordie's loss is the step as well, and it sits in the kill. The finish's three ring cues (`0x18` twice,
 then `0x27A`, at `839`, `875` and `917` vsyncs from the state) fit `4.6` to `7.6` vsyncs behind the

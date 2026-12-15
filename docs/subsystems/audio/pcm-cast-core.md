@@ -45,7 +45,7 @@ The level-up jingle `0x50` and the pose's voice cue `573` follow, `38` vsyncs ap
 |---|---|---|---|
 | `zeto_call_wave_mid_cast` | `0.999` | `0.9997` | `1.00` |
 | `zeto_big_wave_mid_cast` | `0.986` | `0.998` | `0.45` |
-| `cort_guilty_cross_mid_cast` | `0.972` | `0.992` | `0.55` |
+| `cort_guilty_cross_mid_cast` | `0.981` | `0.990` | `0.22` |
 | `cort_mystic_shield_mid_cast` | `0.995` | `0.998` | `0.98` |
 | `theeder_summon_mid_cast` | `0.964` | `0.993` | `0.20` |
 | `zenoir_summon_mid_cast` | `0.998` | `0.998` | `-0.05` |
