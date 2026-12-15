@@ -1,7 +1,7 @@
 {
  "floors": {
-  "films": {"share": 0.0, "unexplained": 20423448},
-  "films/enemy": {"share": 0.0, "unexplained": 14111575},
+  "films": {"share": 0.0032, "unexplained": 20154488},
+  "films/enemy": {"share": 0.00465, "unexplained": 13842615},
   "films/seru": {"share": 0.0, "unexplained": 6311873},
   "stills": {"share": 0.18668, "unexplained": 678260},
   "stills/battle": {"share": 0.04393, "unexplained": 487542},
@@ -965,7 +965,7 @@
   "korb2_mage_void_accessories": {"colour": 6216, "moved": 5563, "pairs": 275, "rest": 916, "set": "enemy"},
   "korb2_medusa_glare": {"colour": 5708, "moved": 8637, "pairs": 314, "rest": 7310, "set": "enemy"},
   "map01_gobu_gobu_steal": {"colour": 3009, "moved": 4086, "pairs": 100, "rest": 411, "set": "enemy"},
-  "map01_gomboo_steal": {"colour": 74719, "moved": 38181, "pairs": 105, "rest": 3150, "set": "enemy"},
+  "map01_gomboo_steal": {"colour": 2951, "moved": 5780, "pairs": 105, "rest": 395, "set": "enemy"},
   "map01_green_slime_divide": {"colour": 4355, "moved": 6260, "pairs": 222, "rest": 1461, "set": "enemy"},
   "map01_lippian_kiss_of_death": {"colour": 3439, "moved": 25454, "pairs": 322, "rest": 45195, "set": "enemy"},
   "map02_high_gomboo_power_up": {"colour": 3256, "moved": 2660, "pairs": 211, "rest": 285, "set": "enemy"},
@@ -1069,7 +1069,7 @@
   "tunnelb_nova_pre_scythe_wind__5B": {"colour": 4572, "moved": 5773, "pairs": 273, "rest": 2482, "set": "enemy"},
   "tunnelc_freed_water_crystals": {"colour": 14772, "moved": 6353, "pairs": 494, "rest": 1298, "set": "enemy"},
   "tunnelc_xain_bloody_horns": {"colour": 14844, "moved": 9130, "pairs": 281, "rest": 1988, "set": "enemy"},
-  "tunnelc_xain_bull_charge": {"colour": 49796, "moved": 13837, "pairs": 162, "rest": 68526, "set": "enemy"},
+  "tunnelc_xain_bull_charge": {"colour": 30173, "moved": 3454, "pairs": 162, "rest": 1101, "set": "enemy"},
   "tunnelc_xain_strike__5C": {"colour": 11332, "moved": 6818, "pairs": 251, "rest": 3063, "set": "enemy"},
   "tunnelc_xain_terio_punch": {"colour": 9080, "moved": 24311, "pairs": 453, "rest": 7580, "set": "enemy"},
   "uru2_nurga_glare": {"colour": 8829, "moved": 9237, "pairs": 307, "rest": 11229, "set": "enemy"},
@@ -1078,6 +1078,15 @@
   "vozz_viguro_thunder_break": {"colour": 11338, "moved": 12584, "pairs": 217, "rest": 5504, "set": "enemy"}
  },
  "claims": {
+  "backdrop-wind-across-inject-gap": {
+   "nivora_duel_pre_plasma_strike__7B:131..139": {"differing": 12355, "digest": "35d6a7a2f8341b7e", "explained": 12240, "film": "nivora_duel_pre_plasma_strike__7B", "left": 115, "vsyncs": [131, 139]},
+   "nivora_duel_pre_plasma_strike__7B:1347..1349": {"differing": 5598, "digest": "6b506ce143179216", "explained": 564, "film": "nivora_duel_pre_plasma_strike__7B", "left": 5034, "vsyncs": [1347, 1349]},
+   "nivora_duel_pre_plasma_strike__7B:1393..1393": {"differing": 2931, "digest": "5bed60cab4e89bf3", "explained": 2869, "film": "nivora_duel_pre_plasma_strike__7B", "left": 62, "vsyncs": [1393, 1393]},
+   "nivora_duel_pre_plasma_strike__7B:267..273": {"differing": 11048, "digest": "191701b09d05fd23", "explained": 10676, "film": "nivora_duel_pre_plasma_strike__7B", "left": 372, "vsyncs": [267, 273]},
+   "nivora_duel_pre_plasma_strike__7B:599..607": {"differing": 14670, "digest": "0e25d025b74503d5", "explained": 14540, "film": "nivora_duel_pre_plasma_strike__7B", "left": 130, "vsyncs": [599, 607]},
+   "nivora_duel_pre_plasma_strike__7B:627..633": {"differing": 14056, "digest": "b4d47db5c41a3b15", "explained": 13904, "film": "nivora_duel_pre_plasma_strike__7B", "left": 152, "vsyncs": [627, 633]},
+   "nivora_duel_pre_plasma_strike__7B:99..105": {"differing": 9880, "digest": "31c495d09ae5d339", "explained": 9812, "film": "nivora_duel_pre_plasma_strike__7B", "left": 68, "vsyncs": [99, 105]}
+  },
   "bystander-dim-commit-inside-lag": {
    "battle_bubu2_spoon_heal_mid_cast": {"broken": 0, "differing": 2361, "digest": "addb34178516eec3", "explained": 2300, "left": 61, "px": "eNrt1iGP1EAYxvGWEnqKQUJI6Ec4JGK5EQgkAoEj9y1AELqAOEVqESR8BAQCcQm7zYmVJzEk17DiBIGdppebdtubh9lP8D4CQ/L+9S/TdmY6bZJomqZpmqZpmqb9N90i3W3SPSDd7B+715S6Qbp8juSQcQ2yhnB2wFHPOOAT5UacUq7DinJHgXIPC+7+7m9/nTHu2L8tCJcu0MEdiO5aCY/jILqsxG/Xyi4HvjpMojNNiWlFuBr4YQi3hv9DTIwB/KXpmW21uSDGwyU222K9lKYPsf7xeaCcX0sPnF7t3PhdvMHdeO3VEye5OF6ToZKum0X34WkQd7SJ7s0JrJO3C6o1SulEyNoFqi6U0jwn48yedg5zyb24V1TtoeyKj3nlE4gnVvG+rn7efL4nO2fcLNuKrp7Mu+YZpHkOdUjuOkgPYtCGtJvgl9J6DHg0xsUTXBpd9UV2GVp89rLLozPxxJImeuf2fQ15QSxsd0e8bpzob/ZiYMY7sS3lBpwPxHXthM0AeQPas90rDPnA6rDAGBhn0b+S3SqUHfGhOcgnuJfE9y3vyyXzS5Q5O08Y1xScWxrqByadX+ec/gFrmqZpmqZpmkb1F7QxJQ0="},
    "battle_jou_spoon_v3_hyper_heal_mid_cast": {"broken": 431, "differing": 5082, "digest": "8e175131785f1433", "explained": 1887, "left": 3626, "px": "eNrtl81r1EAUwN8k6ya1SzdIoSuuTQpCPaYXWRG7EYoK9tCjN1cQvUmPRYsZPyg97rHgZUH/AI89aUoF/RN6KBLq1cOKYgOGXWc32d3MTLp5h4ofzYOykP7y5r037ysAueSSSy655JLLvyGFY9ZXPIPj1KaB4krWEoqz9ArS3xKKo8ccQWScTyE5pYS0bgp57hbSWWxcHGz49D+UqEgDKRZ0GhjqbC+bDaSJyFKCySyg+ntCqCMLSUcXG7HGYYYX/VZAGa+vEQFlmpH9ftyLQms89zHSN9POqLqLjGPOkgNvPGczjrWryofsOu9x5zdxnHkbwZ1j6ZCZ0rMKrMXJOrYdzioGO3dhKVtfgXH2PskYCp1+nOfCDE770efsT1lcpw/MbWe0czPo/yysZ7hRbkNkn9AUNFFffP+BwIkFOBVxxSCridOBvtG8i/JIsC+uIn9i+OhCVA98gg/SmC5QrpZ9dU+qJKPIOMrHz5PqwIMyu2AC75MPCa1JJQxVQ2oIhBWOOI+ozkzWxUSdOaL3ilx6nSrX6Vy8pQD/OyrMfhoy1OGKRuw3Do2eg0oTnVDqr6ofv6/GrcsYesxz0ewgDhT05P0CuL6osykf1Xv7Cd9Qn1MnOie5Fa3KEYnth6lkKj2REou47Thgyf+syQl4OYxf2B75q1O536w9iuK3kcgQ3VqRuMqlHjcN8wk/DKUmzdDKVP9+4Wlz2IoZsioNKb1n37Mi1WhsnzGYA1/4ig779tlqRRh3pC3kM5ONu7Zi8PNsUWul7KiFBvCtvOyZfgpHWpy604yrpowUcqN1NeneNAUrdXNSg2k+DOpeygTVwGpLk2olZVRTqBktrn7VtpW+H3B+TIDjVVKGPytzHbN+y3sE8XCbiubLQbEkfQTM7ylbh/JQMsTdl/XZUKec/cx3l8oL9DIk7rwR/a3Lqxm9D92A4wBqg00u2Q1uXUtwUaXdBHEib0Nhl7ihwDkgbgxvQXlN64HU3UWpg/MKzDCLI+5OwwGzI2zedRA76p2vq6B1u/KVC3f0zg9SOVIRuVBnnBT+yRf8a3V/D9I4bUvgvP65vIPKLFUd0d8UDmqeuKh0d4JCWeRITbRDZZzHOF8aF8v8m4zzU7lFXqH7OY1jZpicI+Tlt+Ae49pS/VV5E7s/g/lS0eC/fXRPquDHLEdL4gQqeFLOuN0QSjbh7VO80a4ey5VuqJZs1cvKU/MwhIK9KyRLK4XrgJSU6mgODxv2YQCkaMjdSniksRCrdf/ob47hBcudzn0j+0E6yG+yAMk1IJdccsnlJIr+l3PGf8JZx8ydLKE4jPg4TkVy2qaD4spNnD4TebuLuGNhFfnRd4CM3wPkdWSE7xf09/Bu"}
