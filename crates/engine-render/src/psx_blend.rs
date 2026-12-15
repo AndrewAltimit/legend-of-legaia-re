@@ -654,7 +654,33 @@ pub fn append_semi_tail(
     positions: &[[f32; 3]],
     plan: &[[u32; 5]],
 ) -> (Vec<u32>, [(u32, u32); 4], Vec<SemiPrim>) {
-    append_semi_tail_by(indices, positions, plan, |v| cba_tsb[v][1])
+    let mut out = Vec::new();
+    let (ranges, prims) =
+        append_semi_tail_by(&mut out, indices, positions, plan, |v| cba_tsb[v][1]);
+    (out, ranges, prims)
+}
+
+/// [`append_semi_tail`] writing the indices with their tail into `out`
+/// (cleared first), so an upload that runs every frame reuses one list.
+pub(crate) fn append_semi_tail_into(
+    out: &mut Vec<u32>,
+    indices: &[u32],
+    cba_tsb: &[[u16; 2]],
+    positions: &[[f32; 3]],
+    plan: &[[u32; 5]],
+) -> ([(u32, u32); 4], Vec<SemiPrim>) {
+    append_semi_tail_by(out, indices, positions, plan, |v| cba_tsb[v][1])
+}
+
+/// [`append_semi_tail_words`] into `out`, as [`append_semi_tail_into`].
+pub(crate) fn append_semi_tail_words_into(
+    out: &mut Vec<u32>,
+    indices: &[u32],
+    blend: &[u16],
+    positions: &[[f32; 3]],
+    plan: &[[u32; 5]],
+) -> ([(u32, u32); 4], Vec<SemiPrim>) {
+    append_semi_tail_by(out, indices, positions, plan, |v| blend[v])
 }
 
 /// [`append_semi_tail`] for the untextured colour-mesh path, whose
@@ -666,7 +692,9 @@ pub fn append_semi_tail_words(
     positions: &[[f32; 3]],
     plan: &[[u32; 5]],
 ) -> (Vec<u32>, [(u32, u32); 4], Vec<SemiPrim>) {
-    append_semi_tail_by(indices, positions, plan, |v| blend[v])
+    let mut out = Vec::new();
+    let (ranges, prims) = append_semi_tail_by(&mut out, indices, positions, plan, |v| blend[v]);
+    (out, ranges, prims)
 }
 
 /// A semi triangle's primitive corners: the quad's four when `plan` names
@@ -707,11 +735,12 @@ pub(crate) fn refresh_semi_centroids(
 /// Shared bucketing core: `word_of` maps a vertex index to its packed
 /// blend word (ABE bit 15, ABR bits 5..=6).
 fn append_semi_tail_by(
+    out: &mut Vec<u32>,
     indices: &[u32],
     positions: &[[f32; 3]],
     plan: &[[u32; 5]],
     word_of: impl Fn(usize) -> u16,
-) -> (Vec<u32>, [(u32, u32); 4], Vec<SemiPrim>) {
+) -> ([(u32, u32); 4], Vec<SemiPrim>) {
     let mut buckets: [Vec<u32>; 4] = Default::default();
     // One prim per semi triangle, kept in original mesh order so the
     // per-frame blend list sees retail's prim submission order; its
@@ -745,7 +774,8 @@ fn append_semi_tail_by(
             });
         }
     }
-    let mut out = indices.to_vec();
+    out.clear();
+    out.extend_from_slice(indices);
     let mut ranges = [(0u32, 0u32); 4];
     for (mode, bucket) in buckets.iter().enumerate() {
         ranges[mode] = (out.len() as u32, bucket.len() as u32);
@@ -754,7 +784,7 @@ fn append_semi_tail_by(
     for p in &mut semi_prims {
         p.first_index = ranges[p.mode as usize].0 + p.first_index * 3;
     }
-    (out, ranges, semi_prims)
+    (ranges, semi_prims)
 }
 
 #[cfg(test)]

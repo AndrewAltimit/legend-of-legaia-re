@@ -197,6 +197,8 @@ pub(crate) struct MeshRewriteScratch {
     staging: Option<wgpu::Buffer>,
     /// One fresh upload's vertex bytes: effect meshes upload every frame.
     packed: Vec<u8>,
+    /// One fresh upload's indices with their semi-transparent tail.
+    tail: Vec<u32>,
 }
 
 impl MeshRewriteScratch {
@@ -541,15 +543,15 @@ impl Renderer {
         // Append the per-ABR-mode semi-transparent tail for the PSX-faithful
         // blend pass. The opaque pass still draws `0..indices.len()`
         // (`index_count` below), so the default path is unchanged.
-        let (indices_with_tail, semi_ranges, mut semi_prims) =
-            psx_blend::append_semi_tail(indices, cba_tsb, positions, &sc.plan);
+        let (semi_ranges, mut semi_prims) =
+            psx_blend::append_semi_tail_into(&mut sc.tail, indices, cba_tsb, positions, &sc.plan);
         walk_semi_prims(&mut semi_prims, walk.as_ref());
         let index_buf = self.mesh_buffers.upload(
             &self.device,
             &self.queue,
             "vram mesh index buffer",
             MeshBufferKind::Index,
-            bytemuck::cast_slice(&indices_with_tail),
+            bytemuck::cast_slice(&sc.tail),
         );
         let cpu = self.keep_cpu_meshes.get().then(|| {
             std::sync::Arc::new(MeshCpuCopy {
@@ -753,10 +755,18 @@ impl Renderer {
         // Append the per-ABR-mode semi-transparent tail for the PSX-faithful
         // blend pass. The opaque pass still draws `0..indices.len()`
         // (`index_count` below), so the default path is unchanged.
-        let (indices_with_tail, semi_ranges, mut semi_prims) = if blend.is_empty() {
-            (indices.to_vec(), [(0u32, 0u32); 4], Vec::new())
+        let (semi_ranges, mut semi_prims) = if blend.is_empty() {
+            sc.tail.clear();
+            sc.tail.extend_from_slice(indices);
+            ([(0u32, 0u32); 4], Vec::new())
         } else {
-            psx_blend::append_semi_tail_words(indices, blend, positions, &sc.plan)
+            psx_blend::append_semi_tail_words_into(
+                &mut sc.tail,
+                indices,
+                blend,
+                positions,
+                &sc.plan,
+            )
         };
         walk_semi_prims(&mut semi_prims, walk.as_ref());
         let index_buf = self.mesh_buffers.upload(
@@ -764,7 +774,7 @@ impl Renderer {
             &self.queue,
             "color mesh index buffer",
             MeshBufferKind::Index,
-            bytemuck::cast_slice(&indices_with_tail),
+            bytemuck::cast_slice(&sc.tail),
         );
         let cpu = self.keep_cpu_meshes.get().then(|| {
             std::sync::Arc::new(MeshCpuCopy {
