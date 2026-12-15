@@ -448,6 +448,8 @@ After an unscripted wipe retail is in CARD INIT, so the port runs no further bat
 
 The template's trailing id word, `0`, is the quad's OT bucket (the nearest). Its hold word is `-1`, so the black holds until `finish_battle` tears the battle down with its fade actor. Both hosts draw `World::presentation.fade` through `screen_prim::screen_fade_prim` (`crates/render-kernels`) in their screen-overlay pass.
 
+The fade ramps on the pass that spawns it. The sequencer runs inside the battle tick, which heads the actor list `0x8007C34C`, and the spawner `FUN_80024E80` links the fade actor at that list's tail, so the walk ticks it later in the same pass and the spawn pass's own frame shows the first step (`8` at two vsyncs a pass). The end films' luma through the exit fade follows that ramp pass for pass, from the spawn pass on; the port spawns it through `World::spawn_battle_pass_fade`, as it does the action SM's fades. Grade `disassembly` (the list order) + `capture` (the films' luma, pass for pass).
+
 #### The wipe frames the killing monster
 
 The action SM's wipe arm stores no seat, so `ctx[+0x13]` still holds whoever acted last when the annihilated arm runs - usually the monster that landed the wiping blow (`battle_jou_party_wipe_results_retail`: seat `5`). The sequencer's shared tail frames it with `FUN_801D5854(ctx[+0x13], 6)` (`0x8004FC80..0x8004FC90`), the in-fight arm for a monster seat, and the results frame:

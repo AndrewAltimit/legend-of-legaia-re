@@ -445,9 +445,14 @@ impl World {
                     // twin at `0x8004FB1C`): the same kind-2 template the
                     // escape teardown spawns - `B - F`, black -> white, a
                     // fade to black both hosts draw off `screen_fade`.
-                    self.presentation.fade = Some(legaia_engine_system::fade::FadeState::load(
+                    // The sequencer runs inside the battle tick, at the head
+                    // of actor list `0x8007C34C`; the spawner links the fade
+                    // at the list's tail, so the walk ramps it on this pass
+                    // and the pass's own frame shows its first step.
+                    self.spawn_battle_pass_fade(
                         &legaia_engine_system::fade::escape_fade_template(),
-                    ));
+                        0,
+                    );
                     if seq.cause == BattleEndCause::PartyWipe {
                         // The annihilated arm floors EVERY member at 1 HP
                         // on this frame (`0x8004FB94..0x8004FBA4`, one
