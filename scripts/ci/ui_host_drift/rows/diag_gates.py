@@ -172,6 +172,7 @@ DIAG_GATES: list[dict[str, object]] = [
     {"env": "LEGAIA_DIAG_CAST_SEQ_AMBIENT", "additive": False, "note": "the LEGAIA_* names a film's child inherited from the shell, written to its config.txt for the strict score's configuration check; draws nothing"},
     {"env": "LEGAIA_DIAG_CAST_SEQ_OVERRIDES", "additive": False, "note": "the --engine-env settings a film's child ran with, written to its config.txt for the strict score's configuration check; draws nothing"},
     {"env": "LEGAIA_DIAG_FISHING_SWELL", "additive": False, "note": "retail-compare minigame child: stand the pond swell's angle on the state's frame clock; draws nothing of its own"},
+    {"env": "LEGAIA_DIAG_FISHING_PARTY", "additive": False, "note": "retail-compare minigame child: stand the shore party's clip cursors on the state's displayed frame; draws nothing of its own"},
     {"env": "LEGAIA_DIAG_CAST_SEQ_MAX", "additive": False, "note": "LEGAIA_DIAG_CAST_SEQ frame cap; draws nothing"},
     {"env": "LEGAIA_DIAG_CAST_BODIES", "additive": False, "note": "beside LEGAIA_DIAG_CAST_SEQ, write every battle body a tick (drawn, triangles, position) to bodies.csv; draws nothing"},
     {"env": "LEGAIA_DIAG_CAST_PARTS", "additive": False, "note": "beside LEGAIA_DIAG_CAST_SEQ, write every live part of the cast scene to parts.csv; draws nothing"},

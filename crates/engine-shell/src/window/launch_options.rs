@@ -871,6 +871,10 @@ pub struct ScreenshotConfig {
     /// displayed frame, laid on the water on the frame the capture is taken
     /// (`FishingVenue::seat_swell`); taken once.
     pub seat_fishing_swell: std::cell::Cell<Option<i32>>,
+    /// `LEGAIA_DIAG_FISHING_PARTY=<lead>,<second>,<third>`: the shore party's
+    /// clip cursors in a retail state's displayed frame, stood on from the
+    /// frame the capture is taken (`FishingVenue::party_seat`); taken once.
+    pub seat_fishing_party: std::cell::Cell<Option<[u16; 3]>>,
     /// `LEGAIA_SEAT_BALLOON`: the text balloon a retail state's displayed
     /// frame drew (the place-name banner a door leaves up, which a card
     /// load never raises), or none, written over the field's on the frame
@@ -1976,6 +1980,14 @@ impl ScreenshotConfig {
                 std::env::var("LEGAIA_DIAG_FISHING_SWELL")
                     .ok()
                     .and_then(|v| v.parse().ok()),
+            ),
+            seat_fishing_party: std::cell::Cell::new(
+                std::env::var("LEGAIA_DIAG_FISHING_PARTY")
+                    .ok()
+                    .and_then(|v| {
+                        let c: Vec<u16> = v.split(',').filter_map(|w| w.parse().ok()).collect();
+                        <[u16; 3]>::try_from(c).ok()
+                    }),
             ),
             seat_turning_parts: std::cell::Cell::new(
                 std::env::var("LEGAIA_SEAT_TURNING_PARTS")

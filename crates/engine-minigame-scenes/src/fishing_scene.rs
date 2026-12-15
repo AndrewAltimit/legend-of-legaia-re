@@ -55,6 +55,9 @@ struct Body {
     flat: Vec<u8>,
     oids: Vec<u32>,
     frames: Vec<Vec<[i32; 6]>>,
+    /// The cursor's step a vsync of game time: the clip rate `+0x6A` through
+    /// the clip header's gate (`legaia_engine_vm::actor_tick::clip_step`).
+    step: u16,
 }
 
 /// The decoded pond: the static map, the three bodies and the VRAM.
@@ -126,6 +129,13 @@ pub(crate) fn clip_frames(
             })
             .collect(),
     )
+}
+
+/// ANM record `rec`'s step gate: whether its header scales the step and the
+/// divisor it scales by (clip byte `+6`), as `FUN_800204F8` reads them.
+fn clip_gate(anm: &PlayerAnmBundle, rec: usize) -> (bool, u8) {
+    anm.record_lenient(rec)
+        .map_or((false, 0), |r| (r.blends(), (r.flag & 0xFF) as u8))
 }
 
 /// Frame-0 rigid transforms of scene-ANM record `anim_id - 1` (a bound
@@ -225,24 +235,27 @@ impl FishingSceneAssets {
             let (mesh, oids, shading) =
                 legaia_tmd::mesh::tmd_to_vram_mesh_field_hybrid(&tmd, &tmd_bytes);
             let flat = legaia_engine_field::packet_color::hybrid(&mesh, &shading);
-            let frames = (!seat.party_bank)
+            let venue_rec = (seat.clip as usize).saturating_sub(1);
+            let (frames, gate) = (!seat.party_bank)
                 .then(|| {
-                    anm.as_ref()
-                        .and_then(|a| clip_frames(a, (seat.clip as usize).saturating_sub(1), bones))
+                    let a = anm.as_ref()?;
+                    Some((clip_frames(a, venue_rec, bones)?, clip_gate(a, venue_rec)))
                 })
                 .flatten()
                 .or_else(|| {
-                    locomotion
-                        .as_ref()
-                        .and_then(|l| clip_frames(l, idle_rec, bones))
+                    let l = locomotion.as_ref()?;
+                    Some((clip_frames(l, idle_rec, bones)?, clip_gate(l, idle_rec)))
                 })
                 .unwrap_or_default();
+            let rate = if seat.rate == 0 { 16 } else { seat.rate };
+            let step = legaia_engine_vm::actor_tick::clip_step(rate, gate.0, gate.1);
             bodies.push(Body {
                 seat,
                 mesh,
                 flat,
                 oids,
                 frames,
+                step,
             });
         }
         let catch = crate::fishing_catch::CatchBodies::load(&scene, anm.as_ref());
@@ -726,6 +739,10 @@ pub struct FishingSurface {
     generation: u32,
     /// Per-body clip cursor, sixteenths of a frame.
     cursors: Vec<u32>,
+    /// The venue's game-frame count the cursors stand on.
+    frames_seen: Option<u64>,
+    /// The seat the cursors were last stood on ([`crate::fishing_venue::FishingVenue::party_seat`]).
+    seated: Option<[u16; 3]>,
     /// The landed fish's clip frame.
     catch_frame: usize,
 }
@@ -746,6 +763,8 @@ impl FishingSurface {
                 self.generation = self.generation.wrapping_add(1);
             }
             self.cursors.clear();
+            self.frames_seen = None;
+            self.seated = None;
             return None;
         };
         let venue = session.venue;
@@ -753,6 +772,8 @@ impl FishingSurface {
             self.assets = None;
             self.scene = None;
             self.cursors.clear();
+            self.frames_seen = None;
+            self.seated = None;
         }
         if self.assets.is_none() {
             if self.failed {
@@ -839,6 +860,36 @@ impl FishingSurface {
             }
         });
         self.cursors.resize(assets.bodies.len(), 0);
+        // The party's clips step in the actor tick (`FUN_800204F8`), once a
+        // game frame by the rate times that frame's step, and the frame draws
+        // the stepped cursor. A seated state stands them on its own.
+        let frames = mg.fishing_venue.frames;
+        let seat = mg.fishing_venue.party_seat;
+        let pending = match self.frames_seen {
+            Some(seen) if seen <= frames.count() && seat == self.seated => seen..frames.count(),
+            _ => frames.count()..frames.count(),
+        };
+        self.frames_seen = Some(frames.count());
+        if seat != self.seated {
+            self.seated = seat;
+            if let Some(c) = seat {
+                for (i, b) in assets.bodies.iter().enumerate() {
+                    self.cursors[i] = u32::from(c[usize::from(b.seat.model).min(2)]);
+                }
+            }
+        }
+        for n in pending {
+            let step = u16::from(frames.step(n).unwrap_or(1));
+            for (i, b) in assets.bodies.iter().enumerate() {
+                let (c, _) = legaia_engine_vm::actor_tick::clip_cursor_tick(
+                    self.cursors[i] as i16,
+                    0,
+                    b.step.wrapping_mul(step) as i16,
+                    b.frames.len() as u16,
+                );
+                self.cursors[i] = c.max(0) as u32;
+            }
+        }
         let mut lead_pose = None;
         let mut posed = Vec::new();
         for (i, b) in assets.bodies.iter().enumerate() {
@@ -853,20 +904,10 @@ impl FishingSurface {
                 lead_pose = Some((x, y as i16, z, facing));
             }
             let n = b.frames.len();
-            let rate = if seat.rate == 0 {
-                16
-            } else {
-                u32::from(seat.rate)
-            };
             let frame = if n == 0 {
                 0
             } else {
                 (self.cursors[i] >> 4) as usize % n
-            };
-            self.cursors[i] = if n == 0 {
-                0
-            } else {
-                (self.cursors[i] + rate) % (n as u32 * 16)
             };
             let base = scene.bases[i];
             let len = b.mesh.positions.len();

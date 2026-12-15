@@ -107,6 +107,11 @@ impl PlayWindowApp {
                 let mg = &mut self.session.host.world.minigames;
                 mg.fishing_venue.seat_swell(angle);
             }
+            // ... and the shore party on the displayed frame's clip cursors
+            // (`LEGAIA_DIAG_FISHING_PARTY`).
+            if due && let Some(c) = sc.seat_fishing_party.take() {
+                self.session.host.world.minigames.fishing_venue.party_seat = Some(c);
+            }
             // ... and the text balloon the displayed frame drew, or none
             // (`LEGAIA_SEAT_BALLOON`).
             if due && let Some(b) = sc.seat_balloon.take() {

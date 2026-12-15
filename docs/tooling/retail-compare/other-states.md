@@ -192,6 +192,10 @@ builds stands on retail's symbols, and the frame needs no seat. It reads `1.000`
   The pond's swell is a clock of the frames since the venue opened, so the child
   takes its angle (`LEGAIA_DIAG_FISHING_SWELL`): `0x801D9118` less three passes'
   steps, the display lag's two and the one `FUN_801D03B0` adds after it stores.
+  The shore party's idle clips are the same kind of clock, so the child also
+  takes their cursors (`LEGAIA_DIAG_FISHING_PARTY`): each actor's `+0x68`,
+  found by its clip, rate and facing, walked back the display lag's vsyncs at
+  the step its bound clip `+0x4C` gates.
 - **The fishing hub's screens**: the help pages (`0x65` / `0x66`, hub row 1),
   the tackle list (`0x6E`, row 2) and the prize exchange's list, quantity
   picker and confirm (`0x78..=0x7A`, row 3), read off the hub menu's cursor
