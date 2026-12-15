@@ -1294,6 +1294,15 @@ impl SceneHost {
                 if let Err(err) = underlay_field_texture_pool(&self.index, &mut res.vram) {
                     eprintln!("[scene] effect-texture VRAM underlay skipped: {err:#}");
                 }
+                // What a battle's return reloads: the scene's own TIMs as the
+                // load placed them (`World::reload_field_tims`). The overworld's
+                // kingdom loader is another walk, and keeps its VRAM.
+                if legaia_engine_scene::scene::is_world_map_scene(name) {
+                    self.world.seat_field_tim_reload(&res.vram, &[]);
+                } else {
+                    self.world
+                        .seat_field_tim_reload(&res.vram, &res.scene_tim_rects);
+                }
                 self.world.init_scene_animations(&res);
                 // Scene-entry VDF pulse (enhancement): when the scene's VDF
                 // pack is populated but the entry-ambient tree armed no

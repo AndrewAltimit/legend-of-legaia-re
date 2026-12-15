@@ -141,6 +141,7 @@ impl World {
         if self.ambient.venue_restore.is_some() {
             return false;
         }
+        let reloaded = self.reload_field_tims(vram);
         let moved = self.apply_script_vram_moves(vram);
         let copied = self.apply_vram_rect_copies(vram, back_buffer);
         let ambient = self.step_ambient_fx(vram);
@@ -150,7 +151,7 @@ impl World {
         let materials = self.step_expansion_materials(vram);
         // A seated Grid Duel's card page (no-op without one).
         let duel = self.step_duel_card_page(vram);
-        moved | copied | ambient | clut | seeded | materials | duel
+        reloaded | moved | copied | ambient | clut | seeded | materials | duel
     }
 
     /// Whether the field-NPC clip players advance this tick: only while the

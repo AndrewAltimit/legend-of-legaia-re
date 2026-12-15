@@ -1105,6 +1105,14 @@ pub(super) fn battle_image(
     if let Some(x) = retail.cue_clut_source {
         env.push(("LEGAIA_SEAT_CUE_CLUT", x.to_string()));
     }
+    // The field's ambient parts where the battle parked them, for a run that
+    // plays on to the return (`retail_stashed_part_vm`).
+    if !retail.return_part_vm.is_empty() {
+        env.push((
+            "LEGAIA_DIAG_RETURN_PART_VM",
+            legaia_engine_capture::field_seeds::part_vm_env(&retail.return_part_vm),
+        ));
+    }
     // A round prompt caught with its far framing still walking: the
     // engine's own case-9 arm, stood as far along as retail's displayed
     // frame had come (`RetailBattle::menu_glide_left`).

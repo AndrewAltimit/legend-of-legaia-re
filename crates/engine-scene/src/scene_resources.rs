@@ -219,6 +219,12 @@ pub struct SceneResources {
     /// inspection wireframe (see `world_map_overlay::wireframe_segments_3d`)
     /// but not yet as placed solid meshes.
     pub world_map_slot4: Option<legaia_scene_formats::world_map_overlay::KingdomSlot4>,
+    /// The VRAM rects `(x, y, w, h)` in halfwords the scene's own TIMs
+    /// (not the shared blocks') load into, image then CLUT, in upload
+    /// order: what the field init's walk of the scene's entries puts back
+    /// on a battle's return (`FUN_80020224` from `FUN_801D6704`). Empty
+    /// for the general-purpose [`SceneResources::build_with_shared`].
+    pub scene_tim_rects: Vec<(u16, u16, u16, u16)>,
 }
 
 impl SceneResources {

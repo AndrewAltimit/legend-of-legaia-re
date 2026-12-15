@@ -850,3 +850,121 @@ mod tilt_env_tests {
         assert_eq!(tilts_from_env("9:0,x:1:2,4:5:6"), vec![(4, 5, 6)]);
     }
 }
+
+/// Ambient move-VM seeds (`retail_stashed_part_vm`) as
+/// `LEGAIA_DIAG_RETURN_PART_VM`: `record:pc:wait:l0:l1:l2:l3:5c:x:y:z` per
+/// part, then for a mode-3 cycler `:h:s:v:dh:ds:dv:white:dwhite:gate:mode`,
+/// `;`-joined, decimal.
+pub fn part_vm_env(s: &[legaia_engine_core::world::ambient::AmbientVmSeed]) -> String {
+    s.iter()
+        .map(|p| {
+            let mut e = format!(
+                "{}:{}:{}:{}:{}:{}:{}:{}:{}:{}:{}",
+                p.record_off,
+                p.pc,
+                p.wait_timer,
+                p.loops[0],
+                p.loops[1],
+                p.loops[2],
+                p.loops[3],
+                p.field_5c,
+                p.pos[0],
+                p.pos[1],
+                p.pos[2]
+            );
+            if let Some(c) = p.cell {
+                e += &format!(
+                    ":{}:{}:{}:{}:{}:{}:{}:{}:{}:{}",
+                    c.adds[0],
+                    c.adds[1],
+                    c.adds[2],
+                    c.rates[0],
+                    c.rates[1],
+                    c.rates[2],
+                    c.white[0],
+                    c.white[1],
+                    c.gate,
+                    c.mode
+                );
+            }
+            e
+        })
+        .collect::<Vec<_>>()
+        .join(";")
+}
+
+/// Parse [`part_vm_env`]; malformed entries are dropped.
+pub fn part_vm_from_env(v: &str) -> Vec<legaia_engine_core::world::ambient::AmbientVmSeed> {
+    v.split(';')
+        .filter_map(|e| {
+            let mut f = e.trim().split(':');
+            let mut seed = legaia_engine_core::world::ambient::AmbientVmSeed {
+                record_off: f.next()?.parse().ok()?,
+                pc: f.next()?.parse().ok()?,
+                wait_timer: f.next()?.parse().ok()?,
+                loops: [
+                    f.next()?.parse().ok()?,
+                    f.next()?.parse().ok()?,
+                    f.next()?.parse().ok()?,
+                    f.next()?.parse().ok()?,
+                ],
+                field_5c: f.next()?.parse().ok()?,
+                pos: [
+                    f.next()?.parse().ok()?,
+                    f.next()?.parse().ok()?,
+                    f.next()?.parse().ok()?,
+                ],
+                cell: None,
+            };
+            let rest: Vec<&str> = f.collect();
+            if !rest.is_empty() {
+                let n = |i: usize| rest.get(i).and_then(|w| w.parse::<i16>().ok());
+                seed.cell = Some(legaia_engine_core::world::ambient::AmbientCellSeed {
+                    adds: [n(0)?, n(1)?, n(2)?],
+                    rates: [n(3)?, n(4)?, n(5)?],
+                    white: [n(6)?, n(7)?],
+                    gate: n(8)?,
+                    mode: rest.get(9)?.parse().ok()?,
+                });
+            }
+            Some(seed)
+        })
+        .collect()
+}
+
+#[cfg(test)]
+mod part_vm_env_tests {
+    use super::*;
+    use legaia_engine_core::world::ambient::{AmbientCellSeed, AmbientVmSeed};
+
+    #[test]
+    fn part_vm_env_round_trips_with_and_without_a_cycler() {
+        let seeds = vec![
+            AmbientVmSeed {
+                record_off: 0x8014_C33E,
+                pc: 31,
+                wait_timer: 40,
+                loops: [1, 2, 3, 4],
+                field_5c: -1,
+                pos: [10, -20, 30],
+                cell: None,
+            },
+            AmbientVmSeed {
+                record_off: 0xCE4,
+                pc: 29,
+                wait_timer: 56,
+                loops: [0; 4],
+                field_5c: 0,
+                pos: [0; 3],
+                cell: Some(AmbientCellSeed {
+                    adds: [0, 0, -120],
+                    rates: [0, 0, 8],
+                    white: [0, 0],
+                    gate: 332,
+                    mode: 0,
+                }),
+            },
+        ];
+        assert_eq!(part_vm_from_env(&part_vm_env(&seeds)), seeds);
+    }
+}

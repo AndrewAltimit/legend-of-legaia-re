@@ -228,6 +228,28 @@ pub struct AmbientVmSeed {
     /// stood up for the state ([`World::seat_ambient_part_vm`]) is seated
     /// on, since the draw walk prices it by it (drawn or near-rejected).
     pub pos: [i16; 3],
+    /// A mode-3 CLUT-cell cycler's levels where the seed carries them
+    /// ([`AmbientCellSeed`]); `None` keeps the engine's.
+    pub cell: Option<AmbientCellSeed>,
+}
+
+/// A mode-3 CLUT-cell cycler's own words (`clut_cell_fx::mode3_integrate`
+/// reads them every tick): where its adds stand, how fast they move, its
+/// white blend and its gate. Rogue's Tower's torch rows ease on these, so a
+/// part seated on its program alone draws the head-of-tree level
+/// (`World::seat_ambient_part_vm`).
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
+pub struct AmbientCellSeed {
+    /// `+0x90` / `+0x92` / `+0x94`, the H / S / V adds.
+    pub adds: [i16; 3],
+    /// `+0x96` / `+0x98` / `+0x9A`, their rates.
+    pub rates: [i16; 3],
+    /// `+0x68` / `+0x6A`, the white amount and its rate.
+    pub white: [i16; 2],
+    /// `+0x9C`, the frame gate (low halfword).
+    pub gate: i16,
+    /// `+0x9E`, the blend mode.
+    pub mode: u16,
 }
 
 /// A positional sound emitter retail holds, for
@@ -654,6 +676,13 @@ impl World {
             st.field_5c = seed.field_5c;
             [st.world_x, st.world_y, st.world_z] = seed.pos;
             st.world_y_mirror = seed.pos[1];
+            if let Some(c) = seed.cell {
+                [st.tween_src_x, st.tween_src_y, st.tween_src_z] = c.adds;
+                [st.tween_scale_x, st.tween_scale_y, st.tween_scale_z] = c.rates;
+                [st.field_68, st.field_6a] = c.white;
+                st.field_9c = i32::from(c.gate);
+                st.field_9e = c.mode;
+            }
         }
         for (&off, &n) in &used {
             for part in self
@@ -667,6 +696,38 @@ impl World {
             }
         }
         (seated, seeds.len())
+    }
+
+    /// Rebase seeds whose `record_off` holds the record's absolute address
+    /// onto the scene's stager bundle: the base most of them agree on, each
+    /// address less one of the bundle's record offsets. A seed no base puts
+    /// on a record is dropped. Returns the base, `None` (seeds untouched)
+    /// when no record matches. A battle state's parked field parts name
+    /// their records this way, the bundle word having been repointed by the
+    /// battle (`legaia_parity::retail_compare::retail_stashed_part_vm`).
+    pub fn rebase_part_vm_seeds(&self, seeds: &mut Vec<AmbientVmSeed>) -> Option<u32> {
+        let offs: std::collections::BTreeSet<u32> = self
+            .props
+            .stagers
+            .iter()
+            .map(|r| r.record_off as u32)
+            .collect();
+        let mut votes: std::collections::HashMap<u32, usize> = Default::default();
+        for s in seeds.iter() {
+            for &o in &offs {
+                if let Some(base) = s.record_off.checked_sub(o) {
+                    *votes.entry(base).or_insert(0) += 1;
+                }
+            }
+        }
+        let (&base, _) = votes
+            .iter()
+            .max_by_key(|&(&b, &n)| (n, std::cmp::Reverse(b)))?;
+        seeds.retain_mut(|s| {
+            s.record_off = s.record_off.wrapping_sub(base);
+            offs.contains(&s.record_off)
+        });
+        Some(base)
     }
 
     /// Spawn each positional sound emitter retail holds (`+0x5A == 5`) whose
@@ -1864,6 +1925,37 @@ pub(crate) fn read_rect(vram: &psx_tim::Vram, x: u16, y: u16, w: u16, h: u16) ->
 }
 
 impl World {
+    /// Seat the scene's TIM list for a battle's return
+    /// ([`crate::world::AmbientFxState::tim_reload`]): each rect with the
+    /// texels `vram` holds there now, the scene's load image.
+    pub fn seat_field_tim_reload(&mut self, vram: &psx_tim::Vram, rects: &[(u16, u16, u16, u16)]) {
+        self.ambient.tim_reload = rects
+            .iter()
+            .map(|&(x, y, w, h)| ((x, y, w, h), read_rect(vram, x, y, w, h)))
+            .collect();
+        self.ambient.tim_reload_due = false;
+    }
+
+    /// The battle return's TIM reload, owed once
+    /// ([`crate::world::AmbientFxState::tim_reload_due`]): every rect of
+    /// [`crate::world::AmbientFxState::tim_reload`] written back, in upload
+    /// order; `true` when a texel changed. Rogue's Tower (`rugi`) comes back
+    /// from a fight inside its rock hold drawing bricks, the disc's palette,
+    /// until record 34's next step copies the rock palette in again
+    /// (`docs/subsystems/field-ambient-fx.md`, "Rogue's Tower").
+    ///
+    /// REF: FUN_801D6704 (`0x801D6B0C`), FUN_80020224
+    pub fn reload_field_tims(&mut self, vram: &mut psx_tim::Vram) -> bool {
+        if !std::mem::take(&mut self.ambient.tim_reload_due) {
+            return false;
+        }
+        let mut wrote = false;
+        for (rect, texels) in &self.ambient.tim_reload {
+            wrote |= restore_rect(vram, *rect, texels);
+        }
+        wrote
+    }
+
     /// Write [`crate::world::AmbientFxState::vram_rect_seed`] over the
     /// engine's VRAM; `true` when a texel changed. Capture alignment only.
     pub(crate) fn apply_vram_rect_seed(&mut self, vram: &mut psx_tim::Vram) -> bool {
@@ -1965,6 +2057,7 @@ mod part_vm_seat_tests {
 
     fn seed(record_off: u32, pc: i16, wait_timer: i16, x: i16) -> AmbientVmSeed {
         AmbientVmSeed {
+            cell: None,
             record_off,
             pc,
             wait_timer,

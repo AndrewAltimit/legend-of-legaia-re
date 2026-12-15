@@ -2264,7 +2264,88 @@ pub fn retail_part_vm(ram: &[u8]) -> Vec<legaia_engine_core::world::ambient::Amb
                 loops: [0x88u32, 0x8A, 0x8C, 0x8E].map(|o| game_anchors::u16_at(ram, n + o)),
                 field_5c: game_anchors::i16_at(ram, n + 0x5C),
                 pos: [0x14u32, 0x16, 0x18].map(|o| game_anchors::i16_at(ram, n + o)),
+                cell: None,
             })
+        })
+        .collect()
+}
+
+/// Where the field's actor-pool block lives in RAM (`0x8007C348`), which a
+/// battle's mode-entry prologue parks in VRAM and the field init copies back.
+const ACTOR_POOL_BLOCK: u32 = 0x8007_C348;
+/// The field re-entry word `_DAT_8007B8B8`: the prologue stores `1` when it
+/// parks the pool.
+const FIELD_REENTRY_WORD: u32 = 0x8007_B8B8;
+
+/// [`retail_part_vm`] of the field a battle state will return to: the
+/// battle's mode-entry prologue `FUN_80016230` parks the whole `0x7B0C`-byte
+/// actor-pool block at `0x8007C348` in the VRAM rect `(960, 0, 64, 256)` and
+/// raises the re-entry word to `1`, the battle reseeds the pool for its own
+/// actors, and the field init `FUN_801D6704` copies the block back on the
+/// return, so the field's ambient parts resume where the fight stopped them.
+/// The block is spliced over a copy of the state's RAM and its part ticks
+/// read as a field state's are, with one difference: the battle has pointed
+/// the stager-bundle word `0x8007B8D0` at its own bundle (`0x8009D69C` on
+/// `battle_menu_rugi_barra_retail`, `0x8014BD30` on the field), so each
+/// seed's `record_off` is the record's absolute address, which the child
+/// rebases on the scene's records (`World::rebase_part_vm_seeds`). Empty
+/// when the word is not `1` or no VRAM is at hand.
+/// `battle_menu_rugi_barra_retail` holds sixteen parts there, Rogue's
+/// Tower's record 34 among them, inside its rock hold.
+pub fn retail_stashed_part_vm(
+    ram: &[u8],
+    vram: &[u8],
+) -> Vec<legaia_engine_core::world::ambient::AmbientVmSeed> {
+    use legaia_engine_mode::mode_transition::{ACTOR_POOL_BYTES, ACTOR_POOL_STASH_RECT};
+    if game_anchors::u32_at(ram, FIELD_REENTRY_WORD) != 1 {
+        return Vec::new();
+    }
+    let (x, y, w, h) = ACTOR_POOL_STASH_RECT;
+    let (x, y, w, h) = (
+        usize::from(x),
+        usize::from(y),
+        usize::from(w),
+        usize::from(h),
+    );
+    let mut block = Vec::with_capacity(w * h * 2);
+    for row in y..y + h {
+        let at = (row * 1024 + x) * 2;
+        let Some(line) = vram.get(at..at + w * 2) else {
+            return Vec::new();
+        };
+        block.extend_from_slice(line);
+    }
+    let start = (ACTOR_POOL_BLOCK & 0x1F_FFFF) as usize;
+    let mut spliced = ram.to_vec();
+    let Some(dst) = spliced.get_mut(start..start + ACTOR_POOL_BYTES) else {
+        return Vec::new();
+    };
+    dst.copy_from_slice(&block[..ACTOR_POOL_BYTES]);
+    let ram = &spliced;
+    crate::retail_compare_script::actor_nodes(ram)
+        .into_iter()
+        .filter(|&n| {
+            game_anchors::u32_at(ram, n + 0x0C) == PART_TICK
+                && game_anchors::u32_at(ram, n + 0x10) & 0x8 == 0
+        })
+        .map(|n| legaia_engine_core::world::ambient::AmbientVmSeed {
+            record_off: game_anchors::u32_at(ram, n + 0x48),
+            pc: game_anchors::i16_at(ram, n + 0x70),
+            wait_timer: game_anchors::i16_at(ram, n + 0x54),
+            loops: [0x88u32, 0x8A, 0x8C, 0x8E].map(|o| game_anchors::u16_at(ram, n + o)),
+            field_5c: game_anchors::i16_at(ram, n + 0x5C),
+            pos: [0x14u32, 0x16, 0x18].map(|o| game_anchors::i16_at(ram, n + o)),
+            // A mode-3 cycler's levels: the torch rows ease on them.
+            cell: (game_anchors::i16_at(ram, n + 0x5A) == 3).then(|| {
+                let h = |o: u32| game_anchors::i16_at(ram, n + o);
+                legaia_engine_core::world::ambient::AmbientCellSeed {
+                    adds: [h(0x90), h(0x92), h(0x94)],
+                    rates: [h(0x96), h(0x98), h(0x9A)],
+                    white: [h(0x68), h(0x6A)],
+                    gate: h(0x9C),
+                    mode: game_anchors::u16_at(ram, n + 0x9E),
+                }
+            }),
         })
         .collect()
 }
@@ -2292,6 +2373,7 @@ pub fn retail_emitters(ram: &[u8]) -> Vec<legaia_engine_core::world::ambient::Am
                     loops: [0x88u32, 0x8A, 0x8C, 0x8E].map(|o| game_anchors::u16_at(ram, n + o)),
                     field_5c: h(0x5C),
                     pos: [h(0x14), h(0x16), h(0x18)],
+                    cell: None,
                 },
                 pos: [h(0x14), h(0x16), h(0x18)],
                 levels: (h(0x90), h(0x92)),

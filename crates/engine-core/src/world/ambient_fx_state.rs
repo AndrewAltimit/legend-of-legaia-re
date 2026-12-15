@@ -103,6 +103,18 @@ pub struct AmbientFxState {
     /// [`crate::world::World::apply_script_vram_moves`], cleared on scene
     /// entry with it.
     pub script_vram_stp: Vec<(u16, u16, bool)>,
+    /// The scene's own TIM rects with the texels its load put there
+    /// (`SceneResources::scene_tim_rects`), seated at the field entry: what
+    /// a battle's return reloads. The return's field init walks the
+    /// scene's entries again (`FUN_80020224` at `0x801D6B0C`, unconditional
+    /// on the re-entry word), which uploads every TIM back over whatever a
+    /// palette cycler or a stamp had made of it, while the ambient parts
+    /// come back from the battle's stash mid-program
+    /// ([`crate::world::World::reload_field_tims`]).
+    pub tim_reload: Vec<SeededVramRect>,
+    /// A battle's return is owed [`Self::tim_reload`] on the next field VRAM
+    /// pass.
+    pub tim_reload_due: bool,
     /// Queued field-VM op-`0x43` sub-`0x12` VRAM rectangle copies, in the
     /// emission order the arm resolved them (one call, or two for a copy
     /// wider than a VRAM page). Queued by
@@ -201,6 +213,8 @@ impl AmbientFxState {
             clut_blend_fx: Vec::new(),
             script_vram_moves: Vec::new(),
             script_vram_stp: Vec::new(),
+            tim_reload: Vec::new(),
+            tim_reload_due: false,
             vram_rect_copies: Vec::new(),
             vram_grabs: Vec::new(),
             grabs_ahead: Vec::new(),

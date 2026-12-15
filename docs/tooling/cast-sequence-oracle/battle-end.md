@@ -151,6 +151,11 @@ the grant on its own `rand()` stream, so the monsters' strikes there are the
 replay's: the child re-seats the party's bars, retail's at its grant, on the
 replay's grant (`bar_seeds::reseat_party_bars`), and the flee carries them to
 the field's HUD as retail's does (`rugi_flee`: `1380` / `1372` / `852` on both).
+The field it returns to runs on the battle state's own ambient programs: the
+child seats the field parts the battle parked in VRAM on the first field frame
+after the return
+([Rogue's Tower](../../subsystems/field-ambient-fx.md#rogues-tower-one-texture-two-looks)),
+so `rugi_flee`'s field draws the rock hold retail was saved in.
 
 ### The battle-end ratchet
 

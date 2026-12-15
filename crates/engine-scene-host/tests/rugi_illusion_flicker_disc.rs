@@ -79,3 +79,57 @@ fn rugi_walls_flicker_to_rock_on_the_600_vsync_clock() {
         "the rock look holds through its loops"
     );
 }
+
+/// A battle's return reloads the scene's TIM list (`FUN_80020224` from the
+/// field init `FUN_801D6704` at `0x801D6B0C`), so a fight left inside the
+/// rock hold comes back to the disc's brick palette, and the resumed record
+/// 34 steps the rock back in on its next palette step, the hold flag up all
+/// the while. A PCSX-Redux run of `battle_menu_rugi_barra_retail` to its
+/// field return reads the 17 TIM images at the disc bytes on the second field
+/// frame and row 508 back at rock by frame 100.
+#[test]
+fn rugi_battle_return_reloads_the_brick_palette_and_the_hold_steps_rock_back() {
+    let Some(ex) = extracted_dir() else { return };
+    let mut host = SceneHost::open_extracted(&ex).expect("open");
+    host.world.system_flag_set(ARMED);
+    host.enter_field_scene("rugi", 0).expect("enter rugi");
+    let brick = palette(&host, 0);
+    let rock = palette(&host, 176);
+    // Into the rock hold.
+    let mut held = false;
+    for _ in 0..800u32 {
+        host.tick().expect("tick");
+        let _ = host.step_headless_frame_tail();
+        if host.world.system_flag_test(ROCK_HOLD) && palette(&host, 0) == rock {
+            held = true;
+            break;
+        }
+    }
+    assert!(held, "the walls never reached the rock hold");
+    // The return's reload, as the scene host arms it on the way out of a
+    // battle: the next field VRAM pass writes the disc's texels back.
+    // A pass with no game tick banked moves no part, so it shows the reload
+    // alone.
+    host.world.ambient.tim_reload_due = true;
+    let _ = host.step_headless_frame_tail();
+    assert!(
+        !host.world.ambient.tim_reload_due,
+        "the reload is owed once"
+    );
+    let first = palette(&host, 0);
+    assert_eq!(first, brick, "the return draws the disc's brick palette");
+    let mut rock_again = None;
+    for tick in 0..120u32 {
+        if palette(&host, 0) == brick {
+            assert!(host.world.system_flag_test(ROCK_HOLD), "still in the hold");
+        }
+        host.tick().expect("tick");
+        let _ = host.step_headless_frame_tail();
+        if palette(&host, 0) != brick && palette(&host, 0) != first {
+            rock_again = Some(tick);
+            break;
+        }
+    }
+    let at = rock_again.expect("the hold never stepped a palette back in");
+    eprintln!("[rugi] brick on the return, the hold's next step {at} ticks on");
+}

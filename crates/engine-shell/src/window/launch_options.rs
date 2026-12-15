@@ -858,6 +858,15 @@ pub struct ScreenshotConfig {
     /// (`World::seat_ambient_part_banks`); taken once.
     pub seat_turning_parts:
         std::cell::Cell<Option<Vec<legaia_engine_core::world::ambient::AmbientBankSeed>>>,
+    /// `LEGAIA_DIAG_RETURN_PART_VM`: a battle state's field ambient parts as
+    /// the battle parked them (`legaia_parity::retail_compare::retail_stashed_part_vm`),
+    /// seated over the engine's fresh tree on the first field frame after the
+    /// return (`World::seat_ambient_part_vm`); taken once.
+    pub seat_return_part_vm:
+        std::cell::Cell<Option<Vec<legaia_engine_core::world::ambient::AmbientVmSeed>>>,
+    /// Whether the run has been in a battle since start, which arms
+    /// [`Self::seat_return_part_vm`] for the return.
+    pub seat_return_part_vm_armed: std::cell::Cell<bool>,
     /// `LEGAIA_SEAT_DANCE_MARKERS`: the dance's marker tiles as a retail
     /// state's displayed frame drew them, written over the game's on the frame
     /// the capture is taken (`DanceGame::seat_step_marker`); taken once.
@@ -1994,6 +2003,12 @@ impl ScreenshotConfig {
                     .ok()
                     .map(|v| legaia_engine_capture::field_seeds::turning_parts_from_env(&v)),
             ),
+            seat_return_part_vm: std::cell::Cell::new(
+                std::env::var("LEGAIA_DIAG_RETURN_PART_VM")
+                    .ok()
+                    .map(|v| legaia_engine_capture::field_seeds::part_vm_from_env(&v)),
+            ),
+            seat_return_part_vm_armed: std::cell::Cell::new(false),
             seat_clear: std::env::var("LEGAIA_SEAT_CLEAR").ok().and_then(|v| {
                 let c: Vec<u8> = v.split(',').filter_map(|e| e.trim().parse().ok()).collect();
                 <[u8; 3]>::try_from(c).ok()

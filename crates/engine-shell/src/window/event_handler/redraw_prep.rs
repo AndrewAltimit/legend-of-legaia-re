@@ -81,6 +81,24 @@ impl PlayWindowApp {
             if due && let Some(parts) = sc.seat_turning_parts.take() {
                 self.session.host.world.seat_ambient_part_banks(&parts);
             }
+            // ... and, on the first field frame after a battle state's return,
+            // the field's ambient parts where the battle parked them
+            // (`LEGAIA_DIAG_RETURN_PART_VM`): the fresh tree the replay seated
+            // under the battle starts every program at its head.
+            let mode = self.session.host.world.mode;
+            if mode == legaia_engine_mode::mode::SceneMode::Battle {
+                sc.seat_return_part_vm_armed.set(true);
+            } else if sc.seat_return_part_vm_armed.get()
+                && mode == legaia_engine_mode::mode::SceneMode::Field
+                && let Some(mut parts) = sc.seat_return_part_vm.take()
+            {
+                let world = &mut self.session.host.world;
+                let base = world.rebase_part_vm_seeds(&mut parts);
+                let (seated, of) = world.seat_ambient_part_vm(&parts);
+                log::info!(
+                    "capture: seated {seated} of {of} returned ambient parts (bundle base {base:#x?})"
+                );
+            }
             // ... and the dance's marker tiles on the steps the displayed frame
             // drew (`LEGAIA_SEAT_DANCE_MARKERS`).
             if due
