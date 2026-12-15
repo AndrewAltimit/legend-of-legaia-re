@@ -135,6 +135,7 @@ impl World {
         self.locomotion.let_through_at_player_tick =
             self.flags.story_flags & legaia_engine_field::camera::CAMERA_LOCKED_EASE_FLAG != 0;
         self.locomotion.shake_amplitude_at_player_tick = self.camera.shake_amplitude;
+        self.locomotion.script_focus_at_player_tick = self.camera.script_focus;
         self.locomotion.player_shake_draws = None;
         // Only the field arm's player tick re-queries the camera zone.
         self.camera.zone_requery_tile = None;

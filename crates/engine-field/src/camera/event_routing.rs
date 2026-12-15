@@ -71,6 +71,8 @@ impl Camera {
         {
             self.requery_zone_block(world, tx, tz);
         }
+        // The spawn frame's follow arm clamps ahead of the record's slice.
+        self.clamp_ahead_of_spawn_slice(world);
         let mut applied = 0usize;
         let mut leftover = Vec::new();
         for ev in world.drain_field_events() {

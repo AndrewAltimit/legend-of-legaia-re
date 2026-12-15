@@ -180,6 +180,12 @@ pub trait CameraWorld {
     fn camera_shake_amplitude_at_player_tick(&self) -> u8 {
         self.camera_shake_amplitude()
     }
+    /// The script focus override (`_DAT_8007B628` / `_DAT_8007B62A`) as
+    /// the player's field tick read it, ahead of the record slices that may
+    /// stage one later in the pass. The default is the live pair.
+    fn script_focus_override_at_player_tick(&self) -> [i16; 2] {
+        self.script_focus_override()
+    }
     /// The two `rand()` values the player's field tick drew for its camera
     /// leg's shake step, taken once per tick. Retail's step sits at the head
     /// of the frame's actor walk, ahead of every record slice and object

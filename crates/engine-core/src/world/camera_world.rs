@@ -310,6 +310,10 @@ impl CameraWorld for World {
         self.locomotion.shake_amplitude_at_player_tick
     }
 
+    fn script_focus_override_at_player_tick(&self) -> [i16; 2] {
+        self.locomotion.script_focus_at_player_tick
+    }
+
     fn take_player_shake_draws(&mut self) -> Option<[u32; 2]> {
         self.locomotion.player_shake_draws.take()
     }

@@ -181,6 +181,12 @@ pub struct FieldLocomotion {
     /// record raises it at vsync `806` and `rand()` first moves at `808`).
     /// Refreshed with [`Self::let_through_at_player_tick`].
     pub shake_amplitude_at_player_tick: u8,
+    /// The script focus override `_DAT_8007B628` / `_DAT_8007B62A` as the
+    /// player's field tick read it: its follow arm's edge clamp
+    /// (`FUN_801DAA50` at `0x801D183C`) runs ahead of the record slices, so
+    /// a `4C CF` a walk-on record stages in its first slice is not yet in
+    /// that clamp. Refreshed with [`Self::let_through_at_player_tick`].
+    pub script_focus_at_player_tick: [i16; 2],
     /// The two `rand()` values the player tick's shake step draws, taken at
     /// the tick's seat in the frame (ahead of the record slices and every
     /// object that draws after it) and handed to the camera, which runs
@@ -445,6 +451,7 @@ impl FieldLocomotion {
             locked_at_walk_gate: false,
             let_through_at_player_tick: false,
             shake_amplitude_at_player_tick: 0,
+            script_focus_at_player_tick: [0; 2],
             player_shake_draws: None,
             player_pos_at_tick: None,
             precise_move_carry: (0.0, 0.0),
