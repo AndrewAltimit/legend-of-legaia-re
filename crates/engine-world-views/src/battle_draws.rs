@@ -426,21 +426,25 @@ pub fn dim_posed_battle_mesh(
     raw: &[u8],
     colors: &mut [[u8; 3]],
 ) -> Option<Vec<bool>> {
-    let ids = legaia_tmd::mesh::tmd_to_vram_mesh_with_object_ids(tmd, raw).1;
-    dim_battle_colours(world, actor_idx, tmd.objects.len(), ids, colors)
+    dim_battle_colours(world, actor_idx, tmd.objects.len(), colors, || {
+        legaia_tmd::mesh::tmd_to_vram_mesh_with_object_ids(tmd, raw).1
+    })
 }
 
 /// The Rot limb dimming of one body's colour stream `colors`, index-parallel
-/// with its TMD object ids `ids`: the colours dimmed in place and the dimmed
-/// corners returned, `None` when nothing dims (or the streams disagree).
+/// with its TMD object ids (`ids`, walked only once a plan exists: the walk
+/// builds a whole mesh, so a body with nothing dimmed must not pay it every
+/// frame): the colours dimmed in place and the dimmed corners returned,
+/// `None` when nothing dims (or the streams disagree).
 fn dim_battle_colours(
     world: &World,
     actor_idx: usize,
     objects: usize,
-    mut ids: Vec<u32>,
     colors: &mut [[u8; 3]],
+    ids: impl FnOnce() -> Vec<u32>,
 ) -> Option<Vec<bool>> {
     let plan = world.battle_limb_dim_plan(actor_idx, objects)?;
+    let mut ids = ids();
     if ids.len() != colors.len() {
         return None;
     }
@@ -549,8 +553,13 @@ pub fn battle_body_color_mesh_placed(
         &mut mesh.blend,
         legaia_tmd::mesh::textured_abr(tmd, raw),
     );
-    let ids = legaia_tmd::mesh::tmd_to_color_mesh_with_object_ids(tmd, raw).1;
-    dim_battle_colours(world, actor_idx, tmd.objects.len(), ids, &mut mesh.colors);
+    dim_battle_colours(
+        world,
+        actor_idx,
+        tmd.objects.len(),
+        &mut mesh.colors,
+        || legaia_tmd::mesh::tmd_to_color_mesh_with_object_ids(tmd, raw).1,
+    );
     Some(mesh)
 }
 
