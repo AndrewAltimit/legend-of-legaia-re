@@ -74,6 +74,9 @@ const SCENES = {
    * drawn through their own GTE registers in the PlayStation look (on screen from about frame
    * 250). The plain world_map walk never has them on screen. */
   world_mist: { scene: 'map01', frames: 800, pad: [[30, 790, 'ArrowUp']], optional: true },
+  /* By name only: the dance hall, warped to from Rim Elm at frame 20 as host-pair's `dance`
+   * is, its record runs, ambient VRAM and bodies on a rhythm of presses. */
+  dance: { scene: 'town01', frames: 600, optional: true, warp: { at: 20, sub: 6 }, keys: danceKeys(), keyHold: 4 },
   /* By name only: a scene whose morphs run every tick, for a change to them. */
   bio_castle: { scene: 'jouina', frames: 300, pad: walk, optional: true },
   /* The overlay's own screens, by name only. Each has to show the screen it is named for,
@@ -100,6 +103,11 @@ const SCENES = {
  * one-frame press on the frame between was never read there. The rows wait for the
  * menu's slide-in, which the retail mode finishes near frame 180: a press before it went
  * to the field (an X closed the menu, a Down walked the lead). */
+function danceKeys() {
+  const keys = [];
+  for (let n = 40; n < 580; n += 16) keys.push([n, ['KeyZ', 'KeyA', 'KeyX'][((n / 16) | 0) % 3]]);
+  return keys;
+}
 function menuKeys() {
   const keys = [[90, 'Enter']];
   for (let row = 0; row < 7; row++) {
@@ -251,6 +259,7 @@ async function stepRun(cfg) {
       rt.debug_talk_to_placement((n - sc.talk) / 20);
     }
     if (sc.arm === n) rt.debug_arm_scene_shop(0);
+    if (sc.warp && sc.warp.at === n) rt.play_mg_debug_warp(sc.warp.sub);
     if (sc.movie && n === sc.movie.at) {
       if (!rt.play_fmv_trigger(sc.movie.id)) throw new Error('play_fmv_trigger refused');
       /* Up to the install, uncounted: the read takes the time it takes, and the world is held. */
