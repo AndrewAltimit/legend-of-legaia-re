@@ -1333,8 +1333,26 @@ impl RetailObs {
             self.scroll_rects.extend(retail_flipbook_rects(ram, v));
             // The cycled CLUT cells as the frame after the displayed one
             // uploaded them, written after the engine's own cycler output.
-            self.scroll_rects
-                .extend(retail_older_buffer_cell_rects(ram));
+            let mut cells = retail_older_buffer_cell_rects(ram);
+            // `LEGAIA_DIAG_S2_CELL_VRAM=1` (a pixel-reasons correction run):
+            // those cells as VRAM holds them, the newest upload, in place of
+            // the older buffer's. `koin1b`'s lamp cells run a counted loop
+            // whose count `2F 05` draws from `rand()`, which the walk back
+            // does not read, and its frame on screen shows the newest upload.
+            if std::env::var_os("LEGAIA_DIAG_S2_CELL_VRAM").is_some() {
+                for ((x, y, w, h), texels) in cells.iter_mut() {
+                    for row in 0..usize::from(*h) {
+                        for col in 0..usize::from(*w) {
+                            let o = ((usize::from(*y) + row) * 1024 + usize::from(*x) + col) * 2;
+                            if let Some(b) = v.get(o..o + 2) {
+                                texels[row * usize::from(*w) + col] =
+                                    u16::from_le_bytes([b[0], b[1]]);
+                            }
+                        }
+                    }
+                }
+            }
+            self.scroll_rects.extend(cells);
         }
     }
 

@@ -113,6 +113,14 @@ holds keeps its uploads in its own packet buffer (`DAT_8007B728[gp+0x434]`
 for the newest, which VRAM matches, the other for the one before). It is
 one frame off by construction. `LEGAIA_RC_CELL_PHASE=off` seeds the RAM's
 adds and that record for every cycler, the comparison arm.
+`koin1b_field_route_walk`'s lamp cells `(144..176, 507)` fall back this way:
+their loops are counted, the count drawn by `2F 05` (`rand`), and the frame
+on screen shows the newest upload, which VRAM holds, where the older buffer
+draws the glow a step bright (`4128` pixels; `29` on the newest cells,
+`LEGAIA_DIAG_S2_CELL_VRAM=1`). The same swap for every fallback cycler moves
+`kor3_field_route_walk` and `minigame_dance_retail_dancing` the other way, so
+the register files it as that state's seat
+([pixel reasons](../pixel-reasons.md), `cycler-rand-loop-older-buffer-seat`).
 
 No single buffer is right for every cycler, and the derivation is why.
 `koin1`'s spotlight cones (`casino_ticket_counter*`, cell `(16, 507)`) ride
