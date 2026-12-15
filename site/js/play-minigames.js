@@ -801,7 +801,17 @@
       }
     }
     /* The hall's ambient tree repaints its palettes and strips every frame. */
-    if (typeof rt.play_mg_dance_ambient_step === 'function' && view.renderer) {
+    if (typeof rt.play_mg_dance_ambient_step_rows === 'function' && view.renderer) {
+      /* Only the rows the tree wrote, where the texture still holds the
+       * hall's image; else the whole image, as a view of the engine's own
+       * (no megabyte copied onto the JS heap per frame). */
+      const rows = rt.play_mg_dance_ambient_step_rows();
+      const r = view.renderer;
+      if (rows.length === 2 && !(r.uploadVramRows
+        && r.uploadVramRows(rt.play_mg_dance_ambient_rows_view(rows[0], rows[1]), rows[0], 'dance'))) {
+        r.uploadVram(rt.play_mg_dance_ambient_rows_view(0, 512), 'dance');
+      }
+    } else if (typeof rt.play_mg_dance_ambient_step === 'function' && view.renderer) {
       const vram = rt.play_mg_dance_ambient_step();
       if (vram.length) view.renderer.uploadVram(vram);
     }

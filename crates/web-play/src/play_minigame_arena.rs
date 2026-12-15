@@ -1256,6 +1256,54 @@ impl LegaiaRuntime {
     /// Staged on the first frame of a dance and put back after the last, as
     /// the native window's venue copy does.
     pub fn play_mg_dance_ambient_step(&mut self) -> Vec<u8> {
+        if !self.dance_ambient_step() {
+            return Vec::new();
+        }
+        self.minigame_ui
+            .dance_ambient_vram
+            .as_ref()
+            .map(|v| v.as_bytes().to_vec())
+            .unwrap_or_default()
+    }
+
+    /// [`Self::play_mg_dance_ambient_step`] without the megabyte copied out:
+    /// the rows `[lo, hi)` the tree wrote since the last call
+    /// (`Vram::take_touched_rows`), for the page to re-send through
+    /// [`Self::play_mg_dance_ambient_rows_view`], or empty when it wrote
+    /// nothing. A fresh hall image counts every row.
+    pub fn play_mg_dance_ambient_step_rows(&mut self) -> Vec<u32> {
+        if !self.dance_ambient_step() {
+            return Vec::new();
+        }
+        match self
+            .minigame_ui
+            .dance_ambient_vram
+            .as_mut()
+            .and_then(|v| v.take_touched_rows())
+        {
+            Some((lo, hi)) => vec![lo as u32, hi as u32],
+            None => Vec::new(),
+        }
+    }
+
+    /// Rows `[lo, hi)` of the hall's ambient image, whole rows of 2048
+    /// bytes, as a view of the engine's own: valid until the next call into
+    /// the engine, so the page hands it straight to GL.
+    pub fn play_mg_dance_ambient_rows_view(&self, lo: u32, hi: u32) -> js_sys::Uint8Array {
+        let bytes: &[u8] = self
+            .minigame_ui
+            .dance_ambient_vram
+            .as_ref()
+            .map_or(&[], |v| v.as_bytes());
+        let row = psx_tim::VRAM_WIDTH * 2;
+        let end = (hi as usize * row).min(bytes.len());
+        let start = (lo as usize * row).min(end);
+        // SAFETY: as `field_vram_view`.
+        unsafe { js_sys::Uint8Array::view(&bytes[start..end]) }
+    }
+
+    /// The ambient tree's frame step behind both exports: whether it wrote.
+    fn dance_ambient_step(&mut self) -> bool {
         let in_dance = self.scene_host.host().is_some_and(|h| {
             h.world.mode == legaia_engine_mode::mode::SceneMode::Dance
                 && h.world.minigames.dance_venue.is_some()
@@ -1265,7 +1313,7 @@ impl LegaiaRuntime {
             if let Some(h) = self.scene_host.host_mut() {
                 h.world.restore_dance_ambient();
             }
-            return Vec::new();
+            return false;
         }
         let staged = self
             .scene_host
@@ -1274,7 +1322,7 @@ impl LegaiaRuntime {
         if !staged {
             let body = self.play_mg_dance_body_vram();
             if body.is_empty() {
-                return Vec::new();
+                return false;
             }
             let mut vram = psx_tim::Vram::new();
             vram.write_block(0, 0, 1024, 512, &body);
@@ -1295,19 +1343,15 @@ impl LegaiaRuntime {
             // window (`sync_dance_venue`, whose staging frame steps nothing):
             // a pass here ran the hall's flip-books a frame ahead for the whole
             // dance.
-            return Vec::new();
+            return false;
         }
         let Some(vram) = self.minigame_ui.dance_ambient_vram.as_mut() else {
-            return Vec::new();
+            return false;
         };
         let Some(h) = self.scene_host.host_mut() else {
-            return Vec::new();
+            return false;
         };
-        if h.world.step_dance_ambient(vram) {
-            vram.as_bytes().to_vec()
-        } else {
-            Vec::new()
-        }
+        h.world.step_dance_ambient(vram)
     }
 
     pub fn play_mg_dance_body_vram(&self) -> Vec<u8> {
