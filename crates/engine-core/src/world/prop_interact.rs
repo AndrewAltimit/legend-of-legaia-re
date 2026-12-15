@@ -697,6 +697,10 @@ impl World {
                     }
                     id.held_box = Some(held);
                     id.panel = None;
+                    // The branch runs in the commit's own call, as after a
+                    // page's press (the talk runner's note).
+                    // REF: FUN_80039B7C (0x80039BB4..0x80039BCC, 0x80039C84..0x80039C8C)
+                    dismissed = true;
                 } else if panel.is_done() {
                     // Dismissed: resume the record just past the segment -
                     // which for the cupboard is `48`, a `26` to the shared

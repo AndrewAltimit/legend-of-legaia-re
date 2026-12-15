@@ -177,6 +177,13 @@ impl World {
                     }
                     id.held_box = Some(held);
                     id.panel = None;
+                    // The commit stores `0` / `3` / `6` / `9` like a page's
+                    // press, so the dialog SM takes the chosen option's jump
+                    // (`FUN_80038050`'s `0x27..0x2A` arm, a continue) and
+                    // runs the branch's ops in the same call: `doman`'s quiz
+                    // rings the record's `0x206` on the confirm's vsync.
+                    // REF: FUN_80039B7C (0x80039BB4..0x80039BCC, 0x80039C84..0x80039C8C)
+                    dismissed = true;
                 } else if panel.is_done() {
                     // Plain box dismissed: the SM walks the cursor past the
                     // shown text (`legaia_mes::dialog_box::shown_text_end`),
