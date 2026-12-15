@@ -217,7 +217,7 @@ impl MeshRewriteScratch {
                 for o in self.ordinals.iter_mut() {
                     *o = w.place(*o);
                 }
-                w.span
+                w.span()
             }
             None => count,
         }

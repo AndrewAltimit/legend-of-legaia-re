@@ -369,17 +369,23 @@ impl UploadedVram {
 /// One half of a body the port draws as two meshes (textured, untextured),
 /// placed in one walk of its model: retail's prim dispatcher links each packet
 /// as the walk meets it, the two kinds interleaved, where two meshes would
-/// otherwise link as two blocks. `places[i]` is the walk place of the mesh's
-/// `i`-th primitive and `span` the places the mesh adds to the frame's link
-/// count: `0` on the half that links first and the walk's total on the
-/// other, so both halves count from one base. The two halves must take
+/// otherwise link as two blocks. [`Self::place`] is the walk place of the
+/// mesh's `i`-th primitive and [`Self::span`] the places the mesh adds to the
+/// frame's link count: `0` on the half that links first and the walk's total
+/// on the other, so both halves count from one base. The two halves must take
 /// neighbouring link ranks ([`Renderer::set_draw_link_rank`]), the first
 /// ahead. [`LinkWalk::halves`] builds the pair from
 /// `legaia_tmd::mesh::hybrid_link_walk`.
+///
+/// One pointer wide (`Option<LinkWalk>` too): every uploaded mesh carries
+/// one, and the hosts hold per-actor vectors of uploaded meshes each frame.
 #[derive(Clone, Debug, PartialEq, Eq)]
-pub struct LinkWalk {
-    pub places: Arc<[u32]>,
-    pub span: u32,
+pub struct LinkWalk(Arc<LinkWalkPlaces>);
+
+#[derive(Debug, PartialEq, Eq)]
+struct LinkWalkPlaces {
+    places: Box<[u32]>,
+    span: u32,
 }
 
 impl LinkWalk {
@@ -390,24 +396,27 @@ impl LinkWalk {
         if textured.is_empty() || untextured.is_empty() {
             return None;
         }
-        Some((
-            Self {
-                places: textured.into(),
-                span: 0,
-            },
-            Self {
-                places: untextured.into(),
-                span: total,
-            },
-        ))
+        let half = |places: &[u32], span| {
+            Self(Arc::new(LinkWalkPlaces {
+                places: places.into(),
+                span,
+            }))
+        };
+        Some((half(textured, 0), half(untextured, total)))
     }
 
     /// Local primitive `ordinal`'s walk place.
     pub fn place(&self, ordinal: u32) -> u32 {
-        self.places
+        self.0
+            .places
             .get(ordinal as usize)
             .copied()
             .unwrap_or(ordinal)
+    }
+
+    /// The places the mesh adds to the frame's link count.
+    pub fn span(&self) -> u32 {
+        self.0.span
     }
 }
 
@@ -776,7 +785,7 @@ mod clip_pack_tests {
         let (t, c) = LinkWalk::halves(&[0, 2, 3], &[1, 4], 5).unwrap();
         // The first half adds nothing to the count, so the second starts at
         // the same base and the pair spans the walk.
-        assert_eq!((t.span, c.span), (0, 5));
+        assert_eq!((t.span(), c.span()), (0, 5));
         assert_eq!((t.place(1), c.place(0), c.place(1)), (2, 1, 4));
         // A place past the walk keeps the mesh's own ordinal.
         assert_eq!(t.place(9), 9);
