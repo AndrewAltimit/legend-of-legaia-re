@@ -81,6 +81,11 @@ DIAG_GATES: list[dict[str, object]] = [
         "note": "writes the frame's draw-kind-4 and ground-shadow triangles in stage space to a file; draws nothing",
     },
     {
+        "env": "LEGAIA_DIAG_GTE_DRAWS",
+        "additive": False,
+        "note": "writes each draw's clip matrix and its whole-register matrix to a file every frame, the host pair's per-draw diff against the page's play_gte_draw_matrix; draws nothing",
+    },
+    {
         "env": "LEGAIA_DIAG_ROOT_PICK",
         "additive": False,
         "note": "prints which walked-back camera root the retail-compare image child picked; draws nothing",
