@@ -380,6 +380,19 @@ ahead of the replay's, the waits, radii and levels equal. The capture harness se
 the emitter from the RAM (`ELEMENT_CHANGE_CONE_RECORDS`, the emitter only beside a live cone, since
 PROT 0958 shares its address); the still reads `1.000` against `.974`. Grade `disassembly` + `capture`.
 
+**The screen holds a cone neither kept table links.** Each cone fades out at `+0x90 = 512`
+(`64` a vsync on its `+0x78` level) and dies when its last wait runs out, the oldest of the fan
+first, one every three passes. A killed part stays on its list with `+0x10` bit `0x8` and is not
+ticked again, so its words are its death pass's. On `battle_rugi_rogue_element_change_mid_cast`
+the oldest cone holds wait `-8` and level `0x1000` beside siblings at `0x200 .. 0xE00`: the
+newest table draws six cones at the RAM's levels (inner red `111 .. 15`), the one before six at a
+pass younger (`119 .. 23`), and neither links the dead one, so it died on the pass before the
+RAM's. The displayed frame, two passes back, drew it one pass before its death at level `0xF00`;
+without it the fan stood a red step or two short over its whole width. The capture harness seats
+such a cone with every word one pass short of the lag (`cone_killed_on_screen` in
+`retail_compare_battle/ram_read.rs`), and the still draws retail's frame pixel for pixel. Grade
+`capture`.
+
 Thunder's `k = 5` arm (phase `0x69`, `0x801F75F8`) seats its spray every pass ahead of the
 countdown test, in two rounds (`s8 = 0, 1`, `sltiu v0,s8,0x2` at `0x801F7710`): each round draws
 `x = 0x80 - rand() % 257`, then `y` the same way, and seats `0x801F9AD0` and `0x801F9B20` at
