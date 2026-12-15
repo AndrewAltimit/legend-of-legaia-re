@@ -1075,7 +1075,11 @@ pub fn battle_hud_draws_for(
     if let Some(name) = frame.move_name.filter(|n| !n.is_empty()) {
         // A spell name's element plate counts in the width it centres on.
         let layout = font.layout(&crate::battle_hud_chrome::banner_line_bytes(name));
-        let lead = name.as_bytes()[0];
+        let lead = name
+            .chars()
+            .next()
+            .and_then(|c| u8::try_from(u32::from(c)).ok())
+            .unwrap_or(name.as_bytes()[0]);
         let centred = i32::from(crate::battle_name_banner::banner_x(
             layout.advance_x as i32,
             lead,
@@ -1421,6 +1425,7 @@ pub fn battle_hud_draws_for(
                 digits: rects.gauge_digits,
                 tip: rects.gauge_tip,
                 full_mark: rects.gauge_100,
+                short: rects.gauge_short,
             },
             value,
             // The slide in with the ring ([`BattleHudFrame::ap_plate_dx`])

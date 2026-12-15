@@ -782,12 +782,56 @@ pub const RESULT_TEXT_REFS: [(u32, legaia_overlay_images::string_refs::StrRef); 
     ]
 };
 
+/// The roster arm's sites for the two escape sentences (`0x801D8660` /
+/// `0x801D8668`, `0x801D8684` / `0x801D868C`). The PAL battle overlays
+/// re-lay the solo arm, so its sites in [`RESULT_TEXT_REFS`] have no
+/// counterpart in a mapped PAL image (Spanish `0x801D9464..0x801D95E0`
+/// against NA `0x801D8540..0x801D8610`); the roster arm keeps the NA layout
+/// and forms the same two addresses (Spanish `0x801D9630..0x801D9638`,
+/// `0x801D9654..0x801D965C`).
+pub const ESCAPE_ROSTER_REFS: [(u32, legaia_overlay_images::string_refs::StrRef); 2] = {
+    use legaia_overlay_images::string_refs::StrRef::Pair;
+    [
+        (
+            ESCAPED_TAIL_VA,
+            Pair {
+                lui: 0x801D_8660,
+                lo: 0x801D_8668,
+            },
+        ),
+        (
+            ESCAPE_FAILED_TAIL_VA,
+            Pair {
+                lui: 0x801D_8684,
+                lo: 0x801D_868C,
+            },
+        ),
+    ]
+};
+
 /// One result-window string out of a PROT 0898 image: read where its site
 /// points ([`RESULT_TEXT_REFS`]), up to its NUL, at most 96 bytes.
 fn result_string(overlay_0898: &[u8], retail_va: u32) -> Option<&[u8]> {
+    result_string_in(&RESULT_TEXT_REFS, overlay_0898, retail_va)
+}
+
+/// An escape sentence: where the solo arm's site points, else where the
+/// roster arm's does ([`ESCAPE_ROSTER_REFS`]). An empty read counts as
+/// none.
+fn escape_string(overlay_0898: &[u8], retail_va: u32) -> Option<&[u8]> {
+    result_string(overlay_0898, retail_va)
+        .filter(|s| !s.is_empty())
+        .or_else(|| result_string_in(&ESCAPE_ROSTER_REFS, overlay_0898, retail_va))
+}
+
+fn result_string_in<'a>(
+    refs: &[(u32, legaia_overlay_images::string_refs::StrRef)],
+    overlay_0898: &'a [u8],
+    retail_va: u32,
+) -> Option<&'a [u8]> {
     const MAX_LEN: usize = 96;
     let va = legaia_overlay_images::string_refs::resolve(
-        &RESULT_TEXT_REFS,
+        refs,
         overlay_0898,
         OVERLAY_0898_LINK_BASE,
         retail_va,
@@ -854,6 +898,15 @@ fn scan_victory_strings(overlay: &[u8]) -> Option<(&[u8], &[u8])> {
         }
     }
     None
+}
+
+/// The inverted marks (`¿` `0xA8`, `¡` `0xAD`) a roster head opens with:
+/// the mark the Spanish solo arm copies ahead of the lead's name.
+fn opening_mark(team_head: &str) -> String {
+    team_head
+        .chars()
+        .take_while(|&c| matches!(u32::from(c), 0xA8 | 0xAD))
+        .collect()
 }
 
 /// Bytes as the Latin-1 `String` the hosts hand back to the font byte for
@@ -939,8 +992,8 @@ impl EscapeText {
     pub fn parse(overlay_0898: &[u8]) -> Option<Self> {
         let glyphs = |b: &[u8]| b.iter().all(|&c| is_glyph(c));
         let team = result_string(overlay_0898, VICTORY_TEAM_VA)?;
-        let escaped = result_string(overlay_0898, ESCAPED_TAIL_VA)?;
-        let failed = result_string(overlay_0898, ESCAPE_FAILED_TAIL_VA)?;
+        let escaped = escape_string(overlay_0898, ESCAPED_TAIL_VA)?;
+        let failed = escape_string(overlay_0898, ESCAPE_FAILED_TAIL_VA)?;
         let (head, tail) = split_at_name(team)?;
         if !glyphs(head)
             || !glyphs(tail)
@@ -963,10 +1016,18 @@ impl EscapeText {
     /// team suffix on the roster arm), then the escaped or the failed
     /// sentence. Nothing re-points the escape buffers' operand, so the line
     /// names the lead whoever ran.
+    ///
+    /// The Spanish solo arm copies a one-byte `¡` string ahead of the name
+    /// for the failed line (`0x801D9590..0x801D95C4`) and not for the escaped
+    /// one (`0x801D9554..0x801D9588`), the same mark its roster head opens
+    /// with; the NA heads open with none.
     pub fn compose(&self, subject: ResultSubject, lead_name: &str, escaped: bool) -> String {
         let tail = if escaped { &self.escaped } else { &self.failed };
         match subject {
-            ResultSubject::Lead(_) => format!("{lead_name}{tail}"),
+            ResultSubject::Lead(_) if escaped => format!("{lead_name}{tail}"),
+            ResultSubject::Lead(_) => {
+                format!("{}{lead_name}{tail}", opening_mark(&self.team_head))
+            }
             ResultSubject::LeadsTeam { .. } => {
                 format!("{}{lead_name}{}{tail}", self.team_head, self.team_tail)
             }
@@ -1035,17 +1096,16 @@ impl VictoryText {
     /// first line.
     pub fn opening(&self, subject: ResultSubject, lead_name: &str) -> String {
         match subject {
-            // A roster head that opens with an inverted mark (the Spanish
-            // one's first byte) closes on the sentence's own mark, so the
-            // lone lead's line opens with it too. Inferred from the strings'
-            // shape: the Spanish solo arm is not traced.
+            // The Spanish solo arm copies a one-byte `¡` string (the
+            // roster head's opening mark) ahead of the name
+            // (`0x801D94C0..0x801D94D0`, then the name and the sentence),
+            // so the lone lead's line opens with it too.
             ResultSubject::Lead(_) => {
-                let mark: String = self
-                    .team_head
-                    .chars()
-                    .take_while(|&c| matches!(u32::from(c), 0xA8 | 0xAD))
-                    .collect();
-                format!("{mark}{lead_name}{}", self.opening_tail)
+                format!(
+                    "{}{lead_name}{}",
+                    opening_mark(&self.team_head),
+                    self.opening_tail
+                )
             }
             ResultSubject::LeadsTeam { .. } => {
                 format!(

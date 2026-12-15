@@ -522,7 +522,18 @@ pub fn text_actor_dark_frame_draws_for(
 ///
 /// REF: FUN_80036514
 pub fn banner_line_bytes(line: &str) -> Vec<u8> {
-    let b = line.as_bytes();
+    // The line holds the disc's bytes one `char` each (a PAL string's
+    // accented cells are `U+0080..=U+00FF`, `latin1` in
+    // `legaia_engine_battle_vm::battle_party_panel`), so it goes back to the
+    // font byte for byte; its UTF-8 would draw `0xC2` / `0xC3` lead bytes as
+    // glyphs ahead of every accented letter. (`Font::layout_ascii`'s rule.)
+    let mut b = Vec::with_capacity(line.len());
+    for c in line.chars() {
+        match u8::try_from(u32::from(c)) {
+            Ok(x) => b.push(x),
+            Err(_) => b.extend_from_slice(c.encode_utf8(&mut [0; 4]).as_bytes()),
+        }
+    }
     let mut out = Vec::with_capacity(b.len());
     let mut i = 0;
     while i < b.len() {

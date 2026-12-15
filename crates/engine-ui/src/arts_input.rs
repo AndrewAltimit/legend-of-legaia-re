@@ -899,6 +899,12 @@ pub struct ApPlateRects {
     pub tip: (u32, u32, u32, u32),
     /// The `100` glyph a full gauge shows in place of digits (16x6).
     pub full_mark: (u32, u32, u32, u32),
+    /// Pixels this disc's trough is shorter than the NA one
+    /// (`SaveMenuAtlasRects::gauge_short`): `0` on the NA disc. The status
+    /// screen's gauge law ([`crate::menu::screens::status_screen::ap_gauge_sprites`]):
+    /// the cap and the trough sit that much further right and the trough
+    /// samples that much less, so the plate still ends at the box.
+    pub short: u32,
 }
 
 /// The bottom-right AP plate: cap + trough, the gouraud fill scaled to
@@ -949,27 +955,31 @@ pub fn ap_plate_draws(
         });
     };
     let (px, py) = AP_PLATE_SEAT;
-    push(rects.cap, px, py, rects.cap.2, rects.cap.3);
+    let short = rects.short.min(rects.trough.2.saturating_sub(1));
+    let (tx, ty, tw, th) = rects.trough;
+    push(rects.cap, px + short as i32, py, rects.cap.2, rects.cap.3);
     push(
-        rects.trough,
-        px + rects.cap.2 as i32,
+        (tx, ty, tw - short, th),
+        px + rects.cap.2 as i32 + short as i32,
         py,
-        rects.trough.2,
-        rects.trough.3,
+        tw - short,
+        th,
     );
     // Gouraud fill: the captured span is x 235..285 at a full gauge, so a
-    // value of `v` fills `v/100` of that span.
-    let filled = (AP_FILL_W as i64 * value.min(100) as i64 / 100) as i32;
+    // value of `v` fills `v/100` of that span. A shorter (PAL) trough scales
+    // it to its channel, as the status screen's gauge does.
+    let fill_w = AP_FILL_W - short as i32;
+    let filled = (i64::from(fill_w) * value.min(100) as i64 / 100) as i32;
     if filled > 0 {
         push(
             rects.fill,
-            AP_FILL_X,
+            AP_FILL_X + short as i32,
             AP_FILL_Y,
             filled as u32,
             AP_FILL_H as u32,
         );
     }
-    let box_x = px + rects.cap.2 as i32 + rects.trough.2 as i32;
+    let box_x = px + rects.cap.2 as i32 + tw as i32;
     push(rects.box_, box_x, py, rects.box_.2, rects.box_.3);
     // The right tip closes the plate past the value box (anchor `+0x60`).
     push(
@@ -1935,6 +1945,7 @@ mod tests {
             digits: (0, 16, 60, 6),
             tip: (96, 0, 8, 16),
             full_mark: (0, 24, 16, 6),
+            short: 0,
         };
         let at = |draws: &[SpriteDraw], src: (u32, u32, u32, u32)| {
             draws
