@@ -93,11 +93,18 @@ impl PlayWindowApp {
                 && let Some(mut parts) = sc.seat_return_part_vm.take()
             {
                 let world = &mut self.session.host.world;
-                let base = world.rebase_part_vm_seeds(&mut parts);
-                let (seated, of) = world.seat_ambient_part_vm(&parts);
-                log::info!(
-                    "capture: seated {seated} of {of} returned ambient parts (bundle base {base:#x?})"
-                );
+                match world.rebase_part_vm_seeds(&mut parts) {
+                    Some(base) => {
+                        let (seated, of) = world.seat_ambient_part_vm(&parts);
+                        log::info!(
+                            "capture: seated {seated} of {of} returned ambient parts (bundle base {base:#x})"
+                        );
+                    }
+                    None => log::info!(
+                        "capture: {} returned ambient parts name no bundle base; not seated",
+                        parts.len()
+                    ),
+                }
             }
             // ... and the dance's marker tiles on the steps the displayed frame
             // drew (`LEGAIA_SEAT_DANCE_MARKERS`).

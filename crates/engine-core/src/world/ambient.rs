@@ -702,7 +702,7 @@ impl World {
     /// onto the scene's stager bundle: the base most of them agree on, each
     /// address less one of the bundle's record offsets. A seed no base puts
     /// on a record is dropped. Returns the base, `None` (seeds untouched)
-    /// when no record matches. A battle state's parked field parts name
+    /// when no record matches or two bases tie, as a lone seed's do. A battle state's parked field parts name
     /// their records this way, the bundle word having been repointed by the
     /// battle (`legaia_parity::retail_compare::retail_stashed_part_vm`).
     pub fn rebase_part_vm_seeds(&self, seeds: &mut Vec<AmbientVmSeed>) -> Option<u32> {
@@ -720,9 +720,13 @@ impl World {
                 }
             }
         }
-        let (&base, _) = votes
-            .iter()
-            .max_by_key(|&(&b, &n)| (n, std::cmp::Reverse(b)))?;
+        let best = votes.values().copied().max()?;
+        let mut winners = votes.iter().filter(|&(_, &n)| n == best);
+        let (&base, _) = winners.next()?;
+        if winners.next().is_some() {
+            // A tie (a lone seed agrees with every record) names no base.
+            return None;
+        }
         seeds.retain_mut(|s| {
             s.record_off = s.record_off.wrapping_sub(base);
             offs.contains(&s.record_off)
@@ -2123,5 +2127,33 @@ mod part_vm_seat_tests {
             .map(|p| (p.record_off, p.state.world_x))
             .collect();
         assert_eq!(live, [(0x728, 7), (0x196, 0)]);
+    }
+
+    /// A battle state's parked parts name their records by address; the
+    /// base most of them agree on rebases them onto the scene's records, a
+    /// seed off every record is dropped, and a lone seed names no base.
+    #[test]
+    fn parked_part_addresses_rebase_on_the_scene_records() {
+        let mut w = World::new();
+        w.props.stagers = [0x554usize, 0x79A, 0xCE4, 0x100E]
+            .iter()
+            .map(|&o| legaia_overlay_images::summon_overlay::SummonPart {
+                record_off: o,
+                model_sel: -1,
+                reserved: 0,
+                bytecode: o + 4..o + 8,
+            })
+            .collect();
+        const BASE: u32 = 0x8014_BD30;
+        let mut seeds: Vec<AmbientVmSeed> = [0x554, 0x79A, 0xCE4, 0x9999]
+            .iter()
+            .map(|&o| seed(BASE + o, 1, 0, 0))
+            .collect();
+        assert_eq!(w.rebase_part_vm_seeds(&mut seeds), Some(BASE));
+        let offs: Vec<u32> = seeds.iter().map(|s| s.record_off).collect();
+        assert_eq!(offs, [0x554, 0x79A, 0xCE4]);
+        let mut lone = vec![seed(BASE + 0x554, 1, 0, 0)];
+        assert_eq!(w.rebase_part_vm_seeds(&mut lone), None);
+        assert_eq!(lone[0].record_off, BASE + 0x554);
     }
 }
