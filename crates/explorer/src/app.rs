@@ -486,12 +486,26 @@ pub struct App {
     pad_active: bool,
     /// The in-app file browser while it is open (`crate::file_browser`).
     file_browser: Option<crate::file_browser::FileBrowser>,
-    /// The disc the game itself boots, offered on the start page while it
-    /// is not on the recent list ([`crate::launch::engine_disc_offer`]).
+    /// The disc offered on the start page's gold button: the one the game
+    /// itself boots while it is not on the recent list
+    /// ([`crate::launch::engine_disc_offer`]), the disc opened last found
+    /// in another folder, or a dump found on a first run.
     game_disc: Option<PathBuf>,
-    /// [`Self::game_disc`] was found in the usual folders on a first run
-    /// ([`crate::launch::found_disc_offer`]), not chosen in the game.
-    game_disc_found: bool,
+    /// Where [`Self::game_disc`] came from.
+    game_disc_from: DiscOffer,
+}
+
+/// Where the start page's offered disc ([`App::game_disc`]) came from.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+enum DiscOffer {
+    /// The disc the game uses.
+    Game,
+    /// The disc opened last, under its own name in another folder
+    /// ([`crate::launch::moved_disc_offer`]).
+    Moved,
+    /// A dump named for the game, found on a first run
+    /// ([`crate::launch::found_disc_offer`]).
+    Found,
 }
 
 impl App {
@@ -509,13 +523,20 @@ impl App {
         // a first run.
         let last = explorer.settings.last_source.clone();
         let open = initial.or_else(|| last.clone().filter(|p| p.exists()));
+        // A disc that moved is looked for under its own name in the usual
+        // folders, as the game's launcher looks for its remembered disc: found,
+        // it takes the start page's gold button in place of the warning.
+        let mut moved = None;
         if open.is_none()
             && let Some(gone) = last.filter(|p| !p.exists())
         {
-            explorer.error = Some(format!(
-                "The disc opened last is no longer at {} - open it from where it is now.",
-                gone.display()
-            ));
+            moved = crate::launch::moved_disc_offer(&gone);
+            if moved.is_none() {
+                explorer.error = Some(format!(
+                    "The disc opened last is no longer at {} - open it from where it is now.",
+                    gone.display()
+                ));
+            }
         }
         let path_text = open
             .as_ref()
@@ -621,9 +642,17 @@ impl App {
             pad_active: false,
             file_browser: None,
             game_disc: None,
-            game_disc_found: false,
+            game_disc_from: DiscOffer::Game,
         };
         app.game_disc = crate::launch::engine_disc_offer(&app.explorer.settings.recent);
+        if let Some(found) = moved {
+            log::info!(
+                "explorer: the disc opened last is now at {}",
+                found.display()
+            );
+            app.game_disc = Some(found);
+            app.game_disc_from = DiscOffer::Moved;
+        }
         // A first run with nothing to open: look where a dump usually is.
         if app.game_disc.is_none()
             && app.explorer.settings.recent.is_empty()
@@ -631,7 +660,7 @@ impl App {
             && app.explorer.loading().is_none()
         {
             app.game_disc = crate::launch::found_disc_offer();
-            app.game_disc_found = app.game_disc.is_some();
+            app.game_disc_from = DiscOffer::Found;
         }
         if let Some(t) = app.auto.tab.clone() {
             if t.eq_ignore_ascii_case("about") {
@@ -4507,10 +4536,14 @@ impl App {
                         let mut open_offer = false;
                         ui.horizontal(|ui| {
                             let big = egui::vec2(230.0, 38.0);
-                            let why = if self.game_disc_found {
-                                "a disc image named for the game, found on this computer"
-                            } else {
-                                "the disc image you chose in the game"
+                            let why = match self.game_disc_from {
+                                DiscOffer::Found => {
+                                    "a disc image named for the game, found on this computer"
+                                }
+                                DiscOffer::Moved => {
+                                    "the disc you opened last, found in another folder"
+                                }
+                                DiscOffer::Game => "the disc image you chose in the game",
                             };
                             if let Some((disc, name)) = &offer {
                                 let b = ui
@@ -4574,14 +4607,14 @@ impl App {
                             }
                         });
                         if let Some((disc, _)) = &offer {
-                            let lead = if self.game_disc_found {
-                                "Found on this computer"
-                            } else {
-                                "The disc the game uses"
+                            let (lead, sep) = match self.game_disc_from {
+                                DiscOffer::Found => ("Found on this computer", ", in"),
+                                DiscOffer::Moved => ("The disc you opened last, now", " in"),
+                                DiscOffer::Game => ("The disc the game uses", ", in"),
                             };
                             let folder = disc
                                 .parent()
-                                .map(|d| format!(", in {}", short_folder(d)))
+                                .map(|d| format!("{sep} {}", short_folder(d)))
                                 .unwrap_or_default();
                             ui.label(RichText::new(format!("{lead}{folder}.")).weak());
                             if open_offer {

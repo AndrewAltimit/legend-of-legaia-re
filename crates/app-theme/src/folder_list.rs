@@ -160,6 +160,34 @@ pub fn find_dumps(dirs: &[PathBuf], cap: usize) -> Vec<PathBuf> {
     found
 }
 
+/// The file `missing` under its own name in `dirs` (each folder, then each
+/// one's direct subfolders, at most [`FIND_ENTRY_LIMIT`] entries of a
+/// folder), the first one `accept` takes: a dump moved from Downloads into
+/// Documents, or into a folder of its own, is found again without a hunt.
+/// The launcher offers its remembered disc back this way, and Explorer the
+/// disc it opened last. A renamed file is left to [`find_dumps`].
+pub fn find_moved<T>(
+    missing: &Path,
+    dirs: &[PathBuf],
+    accept: impl Fn(&Path) -> Option<T>,
+) -> Option<T> {
+    let name = missing.file_name()?;
+    let try_in = |d: &Path| {
+        let p = d.join(name);
+        (p != missing && p.is_file()).then(|| accept(&p)).flatten()
+    };
+    dirs.iter().find_map(|d| {
+        try_in(d).or_else(|| {
+            std::fs::read_dir(d)
+                .ok()?
+                .flatten()
+                .take(FIND_ENTRY_LIMIT)
+                .filter(|e| e.file_type().is_ok_and(|t| t.is_dir()))
+                .find_map(|e| try_in(&e.path()))
+        })
+    })
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

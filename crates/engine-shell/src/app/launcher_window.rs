@@ -4372,7 +4372,16 @@ impl LauncherApp {
             (None, Some(DiscProblem::NotSet)) | (None, None) => {
                 (GOLD, "Choose your Legend of Legaia disc image".into())
             }
-            (None, Some(p)) => (WARN, problem_headline(p)),
+            // The remembered disc broke: say so, not "that file".
+            (None, Some(p)) => (
+                WARN,
+                remembered_headline(p)
+                    .filter(|_| {
+                        self.settings.disc.is_some()
+                            && self.settings.disc.as_deref() == problem_path(p)
+                    })
+                    .unwrap_or_else(|| problem_headline(p)),
+            ),
         };
         let (accent, head) = match (&self.disc, &self.found_disc) {
             // The disc used last time moved, and turned up elsewhere.
@@ -6152,7 +6161,11 @@ fn found_instead_status(p: &DiscProblem, found: &DiscInfo) -> Vec<Message> {
             kept: Some(kept), ..
         } => format!("{} (kept as {}).", problem_headline(p), file_name_of(kept)),
         _ => match problem_path(p) {
-            Some(path) => format!("{}: {}.", problem_headline(p), file_name_of(path)),
+            Some(path) => format!(
+                "{}: {}.",
+                remembered_headline(p).unwrap_or_else(|| problem_headline(p)),
+                file_name_of(path)
+            ),
             None => sentence(&problem_headline(p)),
         },
     };
@@ -6166,6 +6179,20 @@ fn found_instead_status(p: &DiscProblem, found: &DiscInfo) -> Vec<Message> {
             GOOD,
         ),
     ]
+}
+
+/// [`problem_headline`] for the disc the settings remember, when the
+/// problem is one with the file itself: it reads as the disc used last
+/// time, not as a file the player has just chosen. `None` for the rest.
+fn remembered_headline(p: &DiscProblem) -> Option<String> {
+    Some(
+        match p {
+            DiscProblem::Unreadable { .. } => "The disc used last time is not a usable disc image",
+            DiscProblem::WrongDisc { .. } => "The disc used last time is not Legend of Legaia",
+            _ => return None,
+        }
+        .into(),
+    )
 }
 
 fn problem_headline(p: &DiscProblem) -> String {

@@ -695,29 +695,15 @@ pub fn find_disc(
 /// The remembered disc `missing` under its own file name in `dirs` (each
 /// folder, then each one's direct subfolders), passing `validate`: a dump
 /// moved from Downloads into Documents, or into a folder of its own, is
-/// offered back without a hunt. A renamed file is left to [`find_disc`].
+/// offered back without a hunt (`legaia_app_theme::folder_list::find_moved`,
+/// the search Explorer makes for the disc it opened last). A renamed file is
+/// left to [`find_disc`].
 pub fn find_moved_disc(
     missing: &Path,
     dirs: &[PathBuf],
     validate: impl Fn(&Path) -> std::result::Result<DiscInfo, DiscProblem>,
 ) -> Option<DiscInfo> {
-    let name = missing.file_name()?;
-    let try_in = |d: &Path| {
-        let p = d.join(name);
-        (p != missing && p.is_file())
-            .then(|| validate(&p).ok())
-            .flatten()
-    };
-    dirs.iter().find_map(|d| {
-        try_in(d).or_else(|| {
-            std::fs::read_dir(d)
-                .ok()?
-                .flatten()
-                .take(FIND_DISC_ENTRY_LIMIT)
-                .filter(|e| e.file_type().is_ok_and(|t| t.is_dir()))
-                .find_map(|e| try_in(&e.path()))
-        })
-    })
+    legaia_app_theme::folder_list::find_moved(missing, dirs, |p| validate(p).ok())
 }
 
 /// What one row of the disc finder's folder listing is.

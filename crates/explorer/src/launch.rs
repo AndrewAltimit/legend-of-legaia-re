@@ -184,6 +184,20 @@ pub fn found_disc_offer() -> Option<PathBuf> {
     ))
 }
 
+/// The disc opened last (`gone`, no longer where it was) under its own name
+/// in the usual folders ([`disc_search_dirs`]), as the game's launcher finds
+/// its remembered disc (`legaia_app_theme::folder_list::find_moved`): a dump
+/// moved into another folder is offered back on the start page, never
+/// opened unasked. Only a `.bin` or `.cue` is looked for; an extracted
+/// folder that moved is not.
+pub fn moved_disc_offer(gone: &std::path::Path) -> Option<PathBuf> {
+    use legaia_app_theme::folder_list;
+    if !folder_list::has_extension(gone, &["bin", "cue"]) {
+        return None;
+    }
+    folder_list::find_moved(gone, &disc_search_dirs(), |p| Some(p.to_path_buf()))
+}
+
 /// The dump to offer among `found` (a `.cue` ahead of its `.bin`, as
 /// `find_dumps` sorts them): one named for the USA release first, the disc
 /// Play boots, then the rest in order.
