@@ -737,10 +737,14 @@ int overworldCurveEntry(int i) {
 }
 
 /* The rows the bend adds to a corner's SY off the GTE's own floored SZ
- * (engine-render's overworld_curve_rows); sz is in GTE units. */
+ * (engine-render's overworld_curve_rows); sz is in GTE units. The SZ is a
+ * whole eye-space depth carried through a float scale and back, so it can
+ * land a hair under its integer: floored a 64th past it, as the window floors
+ * it. Truncated bare, a corner whose SZ is a multiple of 32 read the entry
+ * below on this host only, a row off on the tree crowns of map01. */
 float overworldCurveRows(float sz) {
   if (u_curve <= 0.0 || u_curve == 1.0 + 1.0 / 4096.0) return u_curve_bias;
-  return u_curve_bias + float(overworldCurveEntry((clamp(int(sz), 0, 0xFFFF) >> 5) + 1));
+  return u_curve_bias + float(overworldCurveEntry((clamp(int(floor(sz + 0.015625)), 0, 0xFFFF) >> 5) + 1));
 }
 
 vec4 overworldCurve(vec4 clip) {
