@@ -126,14 +126,14 @@ impl LinkMesh {
             let n_vert = o.header.n_vert;
             let mut prims = Vec::new();
             let mut groups = 0;
-            for g in legaia_tmd::legaia_prims::iter_groups_lenient(
+            for g in legaia_tmd::legaia_prims::groups_lenient_iter(
                 raw,
                 o.primitives_byte_offset,
                 o.primitives_byte_size,
             ) {
                 groups += 1;
                 let kind = (g.header.flags >> 1) as u8;
-                for p in &g.prims {
+                for ref p in g.prims() {
                     let idx = p.vertex_indices();
                     if idx.iter().any(|&i| u32::from(i) >= n_vert) {
                         continue;
@@ -315,6 +315,8 @@ fn casts_shadow(
 #[derive(Debug, Default)]
 pub struct LinkScratch {
     clip: Vec<[f32; 3]>,
+    /// The clip corners as the GTE leaves them ([`tally_retail`]).
+    corners: Vec<(i32, i32, i32)>,
     /// Decide each primitive by the leaves' own rules ([`tally_retail`]):
     /// under `WorldToggles::battle_derived_frame_cost` or
     /// `WorldToggles::battle_census_retail_culls`, set each count.
@@ -403,9 +405,13 @@ fn tally_object(
     }
     if scratch.retail_rules {
         let collect = scratch.collect.map(|semi| (&mut scratch.packets, semi));
+        scratch.corners.clear();
+        scratch
+            .corners
+            .extend(scratch.clip.iter().map(|&c| gte_corner(c)));
         return tally_retail(
             obj,
-            &scratch.clip,
+            &scratch.corners,
             faces,
             offscreen_reject,
             scratch.bank2,
@@ -551,7 +557,7 @@ impl RetailLeaf {
 /// such: it projects as the GTE saturates it.
 fn tally_retail(
     obj: &LinkObject,
-    clip: &[[f32; 3]],
+    corners: &[(i32, i32, i32)],
     faces: Faces,
     quad_off_screen: bool,
     bank2: bool,
@@ -563,7 +569,6 @@ fn tally_retail(
         groups: obj.groups,
         ..Default::default()
     };
-    let corners: Vec<(i32, i32, i32)> = clip.iter().map(|&c| gte_corner(c)).collect();
     // The census's winding sign against retail's: `Faces::Ccw` keeps a
     // counter-clockwise turn in NDC (y up), which is a negative `NCLIP` on
     // the screen (y down).
