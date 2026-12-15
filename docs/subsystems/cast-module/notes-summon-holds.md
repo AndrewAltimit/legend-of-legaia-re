@@ -300,6 +300,15 @@ scale `0x300`, arm 5's `+0x72 += 10 * step`, arm 6's freeze (`+0x21D = 0`) with
 the red tint state `+0x21C = 3`. Seating the record set at the band's entry
 draws every additive shell over the whole cast, which is a white frame.
 
+Arm 5's grow sits ahead of its countdown test (`0x801F7018..0x801F7030`, `bgtz`
+at `0x801F7044`), so the pass that leaves the arm grows by its whole step too.
+The port's one-vsync ticks stop on the tick that hands over, so that tick grows
+its pass's owed ticks with it (`module_cam.countdown.1`). Grown only to the
+handing-over tick, the blowfish stood up to 30 units of scale short of retail's
+through arms 6 to 8 (the recording's leaving pass runs at step 4), and every
+edge of it drew off retail's. With the whole pass, `item_spikefish_flute` scores
+strict `exact` .9933 and its Gobu Gobu twin .9950.
+
 PROT 0924's finale is a one-in-128 kill. Arm 0 draws `rand()`
 (`0x801F6B0C`) and raises the word `0x801F7C4C` only when the low seven bits
 are zero; arm 2 picks its cue off the word (`0x189` on the kill path, `0x18A`
