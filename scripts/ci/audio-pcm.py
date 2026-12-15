@@ -36,7 +36,8 @@ Two channels per state:
            state's CD controller (`LEGAIA_SEAT_CAPTURE_SEEK_LEFT`)
     cast_core  the engine's cast against a recording of the state with its open
            sequence bitmap zeroed and the score's sounding voices stopped
-           (`<label>.castcore.wav`): the cue voices sounding at the state ring
+           (`<label>.castcore.wav`; `.castcore_clock.wav`, the score played on
+           at volume `0`, for `CAST_CORE_CLOCK_STATES`): the cue voices sounding at the state ring
            on, which the resumed SPU renders sample for sample, and the cast is
            all that moves, so no score reconstruction stands under it.
            Harness-only, beside `cast`; `cast_core_steps` is the same on the
@@ -253,6 +254,22 @@ CAST_STATES = [
 # the `cast_steps` channel, and how many mednafen frames the stepping logs: a
 # frame-advance key the emulator drops repeats a vsync, so this runs past the
 # cast's own length.
+# Cast states whose cast-core recording keeps the score running at sequence
+# volume `0` (`<label>.castcore_clock.wav`) instead of stopping it. Stopping
+# the score takes the sequencer's CPU work out of the frame, and on a state
+# whose frames sit on a step's edge that moves the frames: the steal's
+# stopped-score recording runs two vsyncs late from vsync `210` on against
+# its plain recording. Muted, its windows fit at the cast's offset with no
+# shift (docs/subsystems/audio/pcm-residuals.md, "A shout on Mednafen's drive").
+CAST_CORE_CLOCK_STATES = {"player_steal_skeleton_pre"}
+
+
+def castcore_kind(label: str) -> str:
+    """The cast-core recording's suffix: `castcore_clock` for a state the
+    stopped score's lighter frames would move, `castcore` otherwise."""
+    return "castcore_clock" if label in CAST_CORE_CLOCK_STATES else "castcore"
+
+
 CAST_STEP_STATES = {
     "cort_guilty_cross_mid_cast": 1350,
     "zenoir_summon_mid_cast": 1650,
@@ -284,6 +301,7 @@ CAST_DONE_TAIL = 20
 CAST_RECORD_SECONDS = 40
 OPEN_SEQUENCE_BITMAP = 0x1C_D2B8  # _DAT_801CD2B8, main-RAM offset
 VOICE_RECORDS = 0x1C_DB50  # libsnd's per-voice records, 0x36 bytes each
+SEQ_RECORD_TABLE = 0x1C_D2C0  # libsnd's per-slot record pointers, main-RAM offset
 CUE_OWNER = 0x21  # a record's `+0x10` owner for the cue slot
 ADSR_RELEASE = 3  # mednafen's ADSR.Phase for release
 CORR_SLACK = 0.002
@@ -554,7 +572,8 @@ def state_seat_hp(state: Path) -> str:
     return ",".join(str(v) for v in out)
 
 
-def silenced_copy(state: Path, out: Path, stop_score: bool = False) -> None:
+def silenced_copy(state: Path, out: Path, stop_score: bool = False,
+                  keep_clock: bool = False) -> None:
     """A copy of a state whose game code writes no more sequence voices.
 
     With `stop_score` the score's sounding voices stop too: every voice whose
@@ -567,7 +586,18 @@ def silenced_copy(state: Path, out: Path, stop_score: bool = False) -> None:
     b = bytearray(gzip.decompress(raw) if raw[:2] == b"\x1f\x8b" else raw)
     base = main_ram_offset(b)
     at = base + OPEN_SEQUENCE_BITMAP
-    b[at : at + 2] = struct.pack("<H", 0)
+    if keep_clock:
+        # The score plays on, its work in every frame, at sequence volume `0`:
+        # each open slot's channel record (`*(0x801CD2C0 + slot * 4)`) `+0x58` /
+        # `+0x5A`, which the key-on chain `FUN_80067550` folds into every note.
+        bitmap = struct.unpack_from("<H", b, at)[0]
+        for slot in range(16):
+            if bitmap & (1 << slot):
+                rec = struct.unpack_from("<I", b, base + SEQ_RECORD_TABLE + slot * 4)[0]
+                if rec & 0xFF00_0000 == 0x8000_0000:
+                    struct.pack_into("<HH", b, base + (rec & 0x1F_FFFF) + 0x58, 0, 0)
+    else:
+        b[at : at + 2] = struct.pack("<H", 0)
     if stop_score:
         spu = max(b.find(b"SPU"), 0)
         for v in range(24):
@@ -664,10 +694,16 @@ def capture_missing(want, library: Path, manifest: dict, out: Path, disc: Path, 
         silenced_copy(state, silent, stop_score=True)
         record(silent, wav, CAST_RECORD_SECONDS, disc)
 
+    def cast_core_clock(label: str, state: Path, wav: Path) -> None:
+        silent = out / f"{label}.castcore_clock.mcr"
+        silenced_copy(state, silent, stop_score=True, keep_clock=True)
+        record(silent, wav, CAST_RECORD_SECONDS, disc)
+
     tasks = []
     for labels, suffix, fn in ((STATES, "", track), (CAST_STATES, "", cast),
                                (MIX_STATES, "", track),
                                (CAST_STATES, ".castcore", cast_core),
+                               (sorted(CAST_CORE_CLOCK_STATES), ".castcore_clock", cast_core_clock),
                                (CORE_STATES, ".core", core), (XA_STATES, ".core", core)):
         for label in filter(want, labels):
             state = state_file(label, library, manifest)
@@ -1021,7 +1057,7 @@ def main() -> int:
             return kept
         made = work / f"{label}.{kind}.mcr"
         if not made.exists():
-            silenced_copy(state, made, stop_score=stop_score)
+            silenced_copy(state, made, stop_score=stop_score, keep_clock=kind == "castcore_clock")
         return made
     manifest = tomllib.loads((REPO / "scripts" / "scenarios.toml").read_text())
 
@@ -1099,9 +1135,10 @@ def main() -> int:
                 f"window {d['window'][0] / vs:+.1f}..{d['window'][1] / vs:+.1f} vsyncs")
         rows = {"cast_corr": c["corr_median"], "cast_level": c["level_db"]}
         rows |= piece_rows("cast", c)
-        core_wav = out / f"{label}.castcore.wav"
+        kind = castcore_kind(label)
+        core_wav = out / f"{label}.{kind}.wav"
         if core_wav.exists():
-            silent = silenced(label, "castcore", state, stop_score=True)
+            silent = silenced(label, kind, state, stop_score=True)
             k = cast_core_score(exe, label, work, library, disc, silent, core_wav, cast, None, reach)
             if k and k["corr_median"] >= 0:
                 rows |= {"cast_core_corr": k["corr_median"], "cast_core_level": k["level_db"]}
@@ -1119,7 +1156,7 @@ def main() -> int:
                      "cast_steps_level": c["level_db"]}
             rows |= piece_rows("cast_steps", c)
             if core_wav.exists():
-                silent = silenced(label, "castcore", state, stop_score=True)
+                silent = silenced(label, kind, state, stop_score=True)
                 k = cast_core_score(exe, label, work, library, disc, silent, core_wav, sc, steps, reach)
                 if k and k["corr_median"] >= 0:
                     rows |= {"cast_core_steps_corr": k["corr_median"],
