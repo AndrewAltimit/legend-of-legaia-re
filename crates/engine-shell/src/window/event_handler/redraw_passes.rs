@@ -903,8 +903,12 @@ impl PlayWindowApp {
                 vmesh = legaia_tmd::mesh::tmd_to_vram_mesh_posed(tmd, raw, &pose.bone_outputs);
             }
             // The field lead's halves at their places in one walk of its
-            // model, as an NPC's (`body_link_walks`).
-            let (vwalk, cwalk) = if is_field_player {
+            // model, as an NPC's (`body_link_walks`). A fight draws the body
+            // as its textured mesh alone, which has to count its own links:
+            // on the pair's terms it counts none, and the drop shadow behind
+            // it in the order ties with its first primitives.
+            let in_battle = self.session.host.world.mode == SceneMode::Battle;
+            let (vwalk, cwalk) = if is_field_player && !in_battle {
                 super::redraw_stage::body_link_walks(tmd, raw)
             } else {
                 (None, None)
