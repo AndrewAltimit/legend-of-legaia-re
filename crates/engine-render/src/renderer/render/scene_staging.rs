@@ -444,6 +444,10 @@ impl Renderer {
         } else {
             None
         };
+        let effects = match self.stage_fx_from.get() {
+            Some(from) if !self.psx_mode.get() => from..scene.draws.len(),
+            _ => 0..0,
+        };
         let push = |bytes: &mut [u8],
                     slot: usize,
                     mvp: Mat4,
@@ -593,19 +597,22 @@ impl Renderer {
                 let _ = writeln!(l, " cue {depth_cue:?} ramp {cue_ramp:?} flags {flags:?}");
             }
             let mvp = whole.unwrap_or(mvp);
+            let clip_matrix = fold_screen_rows(mvp, curve_bias);
+            // A frame linked by entry (PSX mode) keys every draw on one law; a
+            // clean battle's effect billboards share planes facing the eye.
+            // No draw is both.
+            let clip_matrix = if link_base.is_some() {
+                reverse_z_exact(clip_matrix)
+            } else if effects.contains(&slot) {
+                reverse_z_by_w(clip_matrix)
+            } else {
+                reverse_z(clip_matrix)
+            };
             let u = MeshUniforms {
                 // Reversed-Z applied centrally (see `reverse_z`).
                 // The model rows above were recovered from the unbiased
                 // matrix; only the staged clip matrix carries the offset.
-                mvp: {
-                    let m = fold_screen_rows(mvp, curve_bias);
-                    self.temporal_jitter(if link_base.is_some() {
-                        reverse_z_exact(m)
-                    } else {
-                        reverse_z(m)
-                    })
-                    .to_cols_array_2d()
-                },
+                mvp: self.temporal_jitter(clip_matrix).to_cols_array_2d(),
                 depth_cue,
                 psx_params,
                 tex_window,
