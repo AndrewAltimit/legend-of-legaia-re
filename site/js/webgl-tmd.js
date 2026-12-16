@@ -1308,7 +1308,6 @@ class TmdRenderer {
     if (gteOn) this._stageGteDraw(mvp, IDENTITY4, false);
     this._singleMvp = mvp;
     this._singleGteOn = gteOn;
-    if (this.locLogDepthOn) gl.uniform1i(this.locLogDepthOn, 0);
     /* The single-mesh viewer never bends (the curve is an overworld
      * scene-pass term, staged by renderAssembled). */
     if (this.locCurve) gl.uniform1f(this.locCurve, 0);
@@ -1325,6 +1324,13 @@ class TmdRenderer {
       gl.uniform1f(this.locPrimMeanDepth, link ? 1 : 0);
       this._singleLinkOn = link;
     }
+    /* A linked primitive's one depth is a view depth (`v_depth_w`), which only
+     * the log-of-w scale writes; per-pixel depth keeps the rasterised one.
+     * `lastLogDepth` tells the passes over this frame which scale it wrote:
+     * left at the field's, the dancers' drop shadows tested log depths
+     * against rasterised ones and lay over their shoes. */
+    this.lastLogDepth = !!(this._singleLinkOn && this.logDepth && this.locPrimMeanDepth);
+    if (this.locLogDepthOn) gl.uniform1i(this.locLogDepthOn, this.lastLogDepth ? 1 : 0);
     /* The GTE's register limits (the same scene-pass staging): only a draw
      * under an engine view-projection takes the frame's word - the play
      * page's dance hall and Baka duel, whose frame stages it from the shared
