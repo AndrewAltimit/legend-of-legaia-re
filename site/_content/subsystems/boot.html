@@ -1,18 +1,14 @@
 <header class="page-header">
   <div class="breadcrumb"><a href="../index.html">home</a> &middot; <a href="index.html">subsystems</a> &middot; boot path</div>
   <h1>Boot path</h1>
-  <p class="lede">Everything between the disc spinning up and the moment you press NEW GAME. The publisher logos fade by, the wordmark appears - and behind that the game reads its archive directory, streams its first code overlay and enters the &ldquo;what mode am I in&rdquo; state machine that runs for the rest of the session. This page follows that chain, the title screen, and the scripted opening NEW GAME starts. The per-address tables live on <a href="boot-internals.html">boot internals</a>.</p>
+  <p class="lede">Boot covers everything from power-on to the first playable scene: hardware initialisation, the publisher logos, the title screen and the scripted opening that New Game starts. During it the game loads the archive directory and the first code overlays, and enters the mode loop that runs for the rest of the session. Addresses, tables and per-frame timing are on <a href="boot-internals.html">boot internals</a>.</p>
 </header>
 
 <section class="doc-section" id="how-it-works">
-  <h2>What boot has to do, and the chain it runs</h2>
-  <p>Almost every PlayStation game bundles its files into one archive so the disc can stream them; Legaia&rsquo;s is <code>PROT.DAT</code>, with a table of contents saying &ldquo;entry N starts at sector S&rdquo;. Boot has three jobs:</p>
-  <ol class="bullets">
-    <li><strong>Read that table.</strong> Every later load is a lookup in it.</li>
-    <li><strong>Route each asset by its type.</strong> Each asset&rsquo;s size word carries a type byte, and one router, the <em>asset-type dispatcher</em>, hands the bytes to the matching handler (<a href="../formats/asset-type.html">asset-type</a>).</li>
-    <li><strong>Enter the mode machine.</strong> One variable, the <em>mode word</em>, says which screen or activity owns the frame; <a href="#main-loop">the main loop</a> runs whatever it names.</li>
-  </ol>
-  <p>A cold boot is six writes of a literal into the mode word. Each one hands the frame to the next screen, and none of the screens is named in the mode table - which is why the order has to be read off the stores rather than the table's dev labels (the names the developers left on the disc).</p>
+  <h2>Overview</h2>
+  <p>Legaia keeps nearly all of its data and code in one archive, <code>PROT.DAT</code>, whose table of contents (TOC) gives the start sector of each numbered entry. Boot reads that table into memory, because every later load is a lookup in it. It then enters the <em>mode loop</em>: one variable, the <em>mode word</em>, names the current screen or activity, and <a href="#main-loop">the main loop</a> runs the handler registered for it.</p>
+  <p>Loaded assets are routed by type. Each asset&rsquo;s size word carries a type byte, and a routine called the <em>asset-type dispatcher</em> passes the data to the matching handler (<a href="../formats/asset-type.html">asset-type</a>).</p>
+  <p>A cold boot passes through the following stages. Each stage ends by writing the next mode number into the mode word.</p>
   <ol class="steps">
     <li><b>Hardware init</b><span>GPU, CD, sound, heap; the PROT.DAT directory and the CDNAME name map into RAM</span></li>
     <li><b>Mode 16 &middot; READ INIT</b><span>one frame: upload the four <code>init.pak</code> logo textures</span></li>
@@ -20,35 +16,30 @@
     <li><b>Mode 22 &middot; CARD INIT</b><span>stream PROT 0899 into slot A</span></li>
     <li><b>Mode 23 &middot; CARD</b><span>the title screen, ticking as a spawned actor</span></li>
     <li><b>Mode 2 &middot; MAIN INIT</b><span>NEW GAME: stream the field <a href="../reference/glossary.html#t-overlay">overlay</a> 0897, load <code>opdeene</code></span></li>
-    <li><b>Mode 3 &middot; MAIN</b><span>the field loop - the game proper</span></li>
+    <li><b>Mode 3 &middot; MAIN</b><span>the field loop, where normal play takes place</span></li>
   </ol>
-  <p>An <em>overlay</em> is a chunk of code streamed from the disc into RAM on demand, and <em>slot A</em> is the fixed window of RAM most of them load into (<a href="#overlay-slots">two slots and one index rule</a>).</p>
+  <p>An <em>overlay</em> is a block of code streamed from the disc into RAM on demand, and <em>slot A</em> is the fixed window of RAM that most of them load into (<a href="#overlay-slots">overlay slots</a>). The mode names are the labels the developers left in the mode table. Several of them do not describe the screen they run, so the order above is taken from the six store instructions that write the mode word.</p>
 </section>
 
 <section class="doc-section" id="at-a-glance">
-  <h2>At a glance</h2>
-  <p>The names and addresses the rest of the page uses. <code>FUN_80xxxxxx</code> and <code>_DAT_80xxxxxx</code> are a routine and a variable at that RAM address in the original executable, <code>SCUS_942.54</code>; &ldquo;PROT <em>nnnn</em>&rdquo; is a numbered entry of the archive <code>PROT.DAT</code>.</p>
+  <h2>Key addresses</h2>
+  <p>The rest of the page uses the names and addresses below. <code>FUN_80xxxxxx</code> and <code>_DAT_80xxxxxx</code> are a routine and a variable at that RAM address in the original executable, <code>SCUS_942.54</code>; &ldquo;PROT <em>nnnn</em>&rdquo; is a numbered entry of <code>PROT.DAT</code>.</p>
   <dl class="kv">
     <dt>Entry point</dt><dd><code>main()</code> = <code>FUN_80015E90</code>; it never returns in normal play</dd>
     <dt>Archive directory</dt><dd>The first three sectors of <code>PROT.DAT</code> (6 KB) land at <code>0x801C70F0</code>; every later load is a table lookup</dd>
     <dt>Mode machine</dt><dd>14 modes, each an INIT / per-frame pair, in a table at <code>0x8007078C</code>; the current mode is the word <code>_DAT_8007B83C</code></dd>
     <dt>Overlay window</dt><dd>Slot A at <code>0x801CE818</code> holds one of field / battle / menu / cutscene / minigame code at a time</dd>
-    <dt>Title screen</dt><dd>Has no mode of its own: it runs under <code>CARD</code> (modes 22/23), the same pair as the pause menu, from code at the tail of PROT 0899</dd>
+    <dt>Title screen</dt><dd>Runs under <code>CARD</code> (modes 22/23), the same pair as the pause menu, from code at the tail of PROT 0899; it has no mode of its own</dd>
     <dt>NEW GAME</dt><dd>Writes mode 2 (field) and opens the prologue scene <code>opdeene</code>; name entry comes later, in <code>town01</code></dd>
-    <dt>In the port</dt><dd>The port is this project's engine. <code>engine-session::BootSession</code> runs the per-frame order; <code>engine-mode::mode::ModeSeat</code> holds the mode word; <code>engine-title::title_overlay</code> is the title tick</dd>
+    <dt>In the port</dt><dd>The port is this project&rsquo;s engine. <code>engine-session::BootSession</code> runs the per-frame order; <code>engine-mode::mode::ModeSeat</code> holds the mode word; <code>engine-title::title_overlay</code> is the title tick</dd>
     <dt>Confidence</dt><dd>Confirmed - mode table read off the disc; title tick and launch write pinned by live watchpoints</dd>
   </dl>
 </section>
 
 <section class="doc-section" id="main-loop">
-  <h2>The main loop: one mode word, one table</h2>
-  <p>After hardware init, <code>main()</code> spins forever: run the current mode&rsquo;s handler; if the handler wrote a different mode, tidy up and switch.</p>
-  <p>Each mode has two handlers:</p>
-  <ul class="bullets">
-    <li>its <strong>INIT handler</strong> runs for one frame and usually streams an overlay into slot A;</li>
-    <li>its <strong>per-frame handler</strong> runs the game from then on, through the master frame driver that ticks actors, VMs (the script interpreters) and draws.</li>
-  </ul>
-  <p>Writing the mode word is the only way to change what the game is doing.</p>
+  <h2>The main loop</h2>
+  <p>After hardware initialisation, <code>main()</code> loops for the rest of the session. Each iteration runs the current mode&rsquo;s handler. If the handler wrote a different mode number, the loop cleans up and switches to the new mode.</p>
+  <p>Each mode has two handlers. The <strong>INIT handler</strong> runs for one frame and usually streams an overlay into slot A. The <strong>per-frame handler</strong> runs on every following frame, usually through the master frame driver, which updates the actors and script interpreters and then draws. Writing the mode word is the only way to change mode.</p>
   <figure class="diagram">
     <svg viewBox="0 0 860 250" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="The main loop reads the mode word and dispatches the mode table: the INIT handler runs once and streams an overlay into slot A, the per-frame handler runs every frame through the master frame driver, and any handler may write a new mode word, which feeds back into the loop.">
       <defs><marker id="bt-loop-arrow" class="dg-arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0,0 L10,5 L0,10 z"/></marker></defs>
@@ -73,24 +64,20 @@
       <text class="dg-edge-label" x="430" y="24" text-anchor="middle">a handler writes a new mode word</text>
       <text class="dg-edge-label" x="747" y="150" text-anchor="end">pause menu skips this</text>
     </svg>
-    <figcaption>One loop, one table. A mode switch also stops CD audio, flushes the GPU queue and clears held input before the new mode&rsquo;s INIT runs.</figcaption>
+    <figcaption>The main loop. A mode switch also stops CD audio, flushes the GPU queue and clears held input before the new mode&rsquo;s INIT runs.</figcaption>
   </figure>
-  <aside class="callout callout-trap">
-    <p class="callout-title">No caller in the executable does not mean dead code</p>
-    <p>Most gameplay code is <strong>not</strong> in the executable. The field VM, dialog renderer and battle logic live in overlays streamed into slot A. &ldquo;Zero callers in <code>SCUS_942.54</code>&rdquo; never means dead code - it means the caller is in an overlay.</p>
-  </aside>
-  <p>Init stages in order: <a href="boot-internals.html#init-sequence">internals</a>.</p>
+  <p>The order of the initialisation stages is on <a href="boot-internals.html#init-sequence">internals</a>.</p>
 </section>
 
 <section class="doc-section" id="game-mode">
-  <h2>The game modes a player sees</h2>
-  <p>Walking a town, fighting, browsing the pause menu, watching a movie - to the game these are <em>modes</em>, and exactly one is active. Each takes two numbers in the table, its INIT handler and its per-frame handler. Half the table is dev tooling the retail disc never enters; these are the ones a player sees:</p>
+  <h2>Game modes</h2>
+  <p>One mode is active at a time. A mode uses two numbers in the table, one for its INIT handler and one for its per-frame handler. Half of the 14 pairs are development tools that the retail disc does not enter. The table lists the ones a player sees.</p>
   <div class="table-wrap">
   <table class="data-table">
-    <thead><tr><th>Mode</th><th>Disc name</th><th>What it really is</th><th>Overlay</th></tr></thead>
+    <thead><tr><th>Mode</th><th>Disc name</th><th>Used for</th><th>Overlay</th></tr></thead>
     <tbody>
       <tr><td>2/3</td><td>MAIN</td><td>field and town gameplay, including the three kingdom overworlds</td><td>0897</td></tr>
-      <tr><td>12/13</td><td>MAPDSIP</td><td>world-map display - a head swap over the field overlay</td><td>0981 over 0897</td></tr>
+      <tr><td>12/13</td><td>MAPDSIP</td><td>world-map display; replaces the head of the field overlay</td><td>0981 over 0897</td></tr>
       <tr><td>16/17</td><td>READ</td><td>publisher logos at boot</td><td>0895 (<code>init.pak</code>)</td></tr>
       <tr><td>18/19</td><td>GAME OVER</td><td>game over</td><td>0902</td></tr>
       <tr><td>20/21</td><td>BATTLE</td><td>battle; setup is in the executable, the overlay comes in via the field</td><td>0898</td></tr>
@@ -100,18 +87,16 @@
     </tbody>
   </table>
   </div>
-  <ul class="bullets">
-    <li><strong>The pause menu runs under CARD, not the field mode</strong>, and mode 23 runs no frame driver - so nothing in the world moves while the menu is up.</li>
-    <li><strong>The mode word does not say which minigame.</strong> All five share modes 24/25; the sub-id the door warp wrote (<code>op0 &minus; 100</code>) picks the overlay (<a href="asset-loader.html#warp-flow">warp flow</a>).</li>
-    <li><strong>The dev names mislead.</strong> CONFIG is the debug menu, READ is the logo screen, CARD is the title and the whole menu.</li>
-  </ul>
-  <p>The full 14-row table, with every INIT handler address and the dev modes, is on <a href="boot-internals.html#mode-table">internals</a>.</p>
+  <p>The disc names are not a reliable guide to a mode&rsquo;s purpose: CONFIG is the debug menu, READ is the logo screen, and CARD covers both the title screen and the whole menu.</p>
+  <p>The pause menu runs under CARD rather than as part of the field mode, and mode 23 does not run the frame driver. The world is therefore stopped while the menu is open.</p>
+  <p>The five warp minigames share modes 24/25. Which one to run is given by a separate sub-id that the door warp writes (<code>op0 &minus; 100</code>); see <a href="asset-loader.html#warp-flow">warp flow</a>.</p>
+  <p>The full 14-row table, with every INIT handler address and the development modes, is on <a href="boot-internals.html#mode-table">internals</a>.</p>
 </section>
 
 <section class="doc-section" id="overlay-slots">
-  <h2>Code that pages in: two slots and one index rule</h2>
-  <p>The executable holds the engine - loaders, the renderer core, the sound libraries, the mode table. Most game logic is not in it.</p>
-  <p>Field scripts, battle, the menu, movies and each minigame are separate code images in <code>PROT.DAT</code>, streamed into one of two fixed windows of RAM when a mode needs them. That is why a function with no caller in the executable is not dead: its caller is usually in an image that is not loaded yet.</p>
+  <h2>Overlay slots</h2>
+  <p>The executable contains the loaders, the renderer core, the sound libraries and the mode table. Most game logic is kept in separate code images in <code>PROT.DAT</code>: the field scripts, battle, the menu, the movie player and each minigame. An image is streamed into one of two fixed windows of RAM when a mode needs it.</p>
+  <p>This affects how the code is read. A function with no caller in <code>SCUS_942.54</code> is not dead code, because its caller is usually in an overlay. An address in an overlay window also identifies a routine only together with the image that is loaded there.</p>
   <figure class="diagram">
     <svg viewBox="0 0 860 260" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="Memory layout of code. The executable is always resident and holds the two overlay loaders. Slot A, at 0x801CE818, holds exactly one of: the field overlay 0897, battle 0898, the menu and title 0899, the movie player 0970, the battle intro 0979, a minigame 0972 to 0977 or 0980, or the boot logos 0895. Slot B, at 0x801F69D8, holds a render library, 0900 or 0901, or a battle cast module, 0903 to 0966. A mode's init handler calls a loader with a small parameter, and the extraction index of the entry it loads is the parameter plus 0x37F.">
       <defs><marker id="bt-ov-arrow" class="dg-arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0,0 L10,5 L0,10 z"/></marker></defs>
@@ -139,79 +124,51 @@
       <path class="dg-edge" d="M250 78 L348 78" marker-end="url(#bt-ov-arrow)"/>
       <path class="dg-edge" d="M250 190 L348 190" marker-end="url(#bt-ov-arrow)"/>
     </svg>
-    <figcaption>Entry numbers are extraction indices. Both slots are fixed addresses, so two images that would overlap can never be resident together - and the same address means different code in different modes.</figcaption>
+    <figcaption>Entry numbers are extraction indices. Both slots are at fixed addresses, so two images for the same slot cannot be resident together, and one address holds different code in different modes.</figcaption>
   </figure>
-  <ul class="bullets">
-    <li><strong>One index rule.</strong> Both loaders add <code>0x381</code> to their parameter and index the in-RAM directory, which counts two words ahead of the extraction numbering - so the entry loaded is <code>parameter + 0x37F</code>. Parameter 2 is the field overlay 0897, 3 is battle 0898, 4 is the menu 0899.</li>
-    <li><strong>The census is closed.</strong> A scan of the whole executable for both loaders finds sixteen call sites, with constant parameters for the fixed images and computed ones for the bands: a minigame's warp sub-id, a spell's cast module, a battle stage.</li>
-    <li><strong>Parameter 0 has one producer: <code>main()</code> itself,</strong> loading the boot logo image before the mode loop starts. Parameter 1 has none, so entry 0896 is unreachable from any loader call.</li>
-    <li><strong>Three init handlers load nothing.</strong> The battle mode's setup lives in the executable; the logo mode calls straight into the image <code>main()</code> already loaded; and one dev mode writes mode 0 and bounces back to the debug menu it came from.</li>
-    <li><strong>A wipe is not the game-over image.</strong> A party wipe routes to the title's own menu: the screen stays black through the loads, then the NEW GAME / CONTINUE rows wash in from white with no Press Start prompt in front of them. The game-over overlay 0902 has an init handler and no retail path that stores its mode.</li>
-    <li><strong>Swaps save what they cover.</strong> The minigame and map-display modes back up the scene name or the field image's first <code>0x4000</code> bytes before loading over them, and restore on the way out - which is how a minigame returns you to the room you left.</li>
-  </ul>
-  <p>The practical consequence for tracing: an address in the overlay window names a routine only together with the image that is resident.</p>
+  <h3>Choosing the entry to load</h3>
+  <p>Both loaders add <code>0x381</code> to their parameter and use the result to index the in-RAM directory. That directory counts two words ahead of the extraction numbering used on this site, so the entry loaded is <code>parameter + 0x37F</code>. Parameter 2 is the field overlay 0897, 3 is battle 0898 and 4 is the menu 0899.</p>
+  <p>The executable calls the two loaders from sixteen sites. Fixed images use a constant parameter; minigames, cast modules and battle stages compute theirs from a warp sub-id, a spell or a stage number. Parameter 0 is used only by <code>main()</code>, which loads the boot-logo image before the mode loop starts. Nothing passes parameter 1, so no loader call reaches entry 0896.</p>
+  <h3>Modes that do not load an overlay</h3>
+  <p>Three INIT handlers load nothing. Battle setup is in the executable, the logo mode calls into the image that <code>main()</code> already loaded, and one development mode writes mode 0 and returns to the debug menu.</p>
+  <h3>Restoring the previous image</h3>
+  <p>The minigame and map-display modes save what they overwrite, either the scene name or the first <code>0x4000</code> bytes of the field image, and restore it on exit. This is how leaving a minigame returns the player to the same room.</p>
+  <h3>Party wipe and game over</h3>
+  <p>A party wipe returns to the title menu. The screen stays black through the loads, then the NEW GAME / CONTINUE rows fade in from white without a Press Start prompt. The separate game-over overlay, 0902, has an INIT handler, but no retail code path stores its mode number.</p>
   <p>Per-mode handler addresses and what each loads: <a href="boot-internals.html#mode-table">internals</a>. How an image is identified and extracted from the disc: <a href="../tooling/static-overlay-pipeline.html">static overlay pipeline</a>.</p>
 </section>
 
 <section class="doc-section" id="init-pak-publisher-logos">
-  <h2>Boot-time art: logos, wordmark and system UI</h2>
-  <p>Three separate sources feed the boot screens.</p>
-  <h3>Publisher logos - PROT 0895 <code>init.pak</code></h3>
-  <p>Four uncompressed TIMs (PROKION, Contrail, &ldquo;SCEA Presents&rdquo;, an epilepsy warning) played by the bundle&rsquo;s own sequencer in the order SCEA, Contrail, PROKION.</p>
-  <ul class="bullets">
-    <li><strong>The fade is not alpha.</strong> The quads are opaque and the sequencer scales their vertex colour, so the PSX texture blend <code>texel &times; colour / 128</code> darkens them to black.</li>
-    <li><strong>The warning is uploaded and never drawn</strong> - its sprite descriptor is the one no emit call passes.</li>
-    <li><strong>PROKION does not fade out.</strong> It holds at full while an additive grey quad over the screen rises a step a frame to white, and the white background carries into the loading frames.</li>
-    <li><strong>The port</strong> draws that wash on <a href="../reference/glossary.html#t-host">both hosts</a> and is checked against the retail sequencer frame by frame - logo, level, wash grey and the tail's white.</li>
-  </ul>
-  <h3>Title wordmark - PROT 0890</h3>
-  <p>One 256&times;256 sheet holds the orb, wordmark, Press Start prompt, copyright lines and the NEW GAME / CONTINUE footer; retail samples it in bands, and a demo-build label on the sheet is never drawn.</p>
-  <h3>System-UI textures - raw TOC entry 0, <code>init_data</code></h3>
-  <p>The 118 sectors between the TOC and extraction entry 0 are two TOC entries the extraction index skips:</p>
-  <ul class="bullets">
-    <li><code>init_data</code> - the menu font, the boot cursor and several sprite sheets, which <code>init.pak</code> loads and uploads;</li>
-    <li><code>gameover_data</code> - the GAME OVER screen's art.</li>
-  </ul>
-  <p>Per-logo offsets, quad rectangles and pacing; the wordmark's source rectangles; the two head entries' TIMs and loaders: <a href="boot-internals.html#boot-art">internals</a>.</p>
-  <p>The <a href="../play.html">play page</a> and the native window both run the logo stage ahead of the title card.</p>
-</section>
+  <h2>Boot-screen art</h2>
+  <p>The boot screens draw from three sources in <code>PROT.DAT</code>.</p>
+  <h3>Publisher logos</h3>
+  <p>PROT 0895, <code>init.pak</code>, holds four uncompressed TIM textures (PROKION, Contrail, &ldquo;SCEA Presents&rdquo; and an epilepsy warning) and its own sequencer, which shows SCEA, Contrail and PROKION in that order. The warning is uploaded to video memory but no draw call uses its sprite descriptor.</p>
+  <p>The logos fade by vertex colour rather than by transparency. The quads are opaque, and the sequencer lowers their vertex colour so that the PSX texture blend <code>texel &times; colour / 128</code> darkens them to black. PROKION is the exception: it stays at full brightness while an additive grey quad over the whole screen brightens one step a frame to white, and the white background remains through the loading frames.</p>
+  <p>The port draws the logo stage ahead of the title card on the <a href="../play.html">play page</a> and in the native window. Both <a href="../reference/glossary.html#t-host">hosts</a> are checked against the retail sequencer frame by frame for the logo shown, its level, the grey of the wash and the white at the end.</p>
+  <h3>Title wordmark</h3>
+  <p>PROT 0890 is one 256&times;256 sheet with the orb, the wordmark, the Press Start prompt, the copyright lines and the NEW GAME / CONTINUE footer. The game samples it in bands. The sheet also has a demo-build label that is never drawn.</p>
+  <h3>System-UI textures</h3>
+  <p>Two further TOC entries occupy the 118 sectors between the TOC and extraction entry 0, so the extraction index skips them. Raw TOC entry 0, <code>init_data</code>, holds the menu font, the boot cursor and several sprite sheets, which <code>init.pak</code> loads and uploads. The other, <code>gameover_data</code>, holds the GAME OVER screen&rsquo;s art.</p>
+  <p>Offsets, quad rectangles, logo pacing and the loaders are on <a href="boot-internals.html#boot-art">internals</a>.</p>
 
 <section class="doc-section" id="title-overlay-state">
-  <h2>The title screen: a small program under the menu's mode</h2>
-  <p>The title screen is a small program of its own. It has five parts:</p>
-  <ul class="bullets">
-    <li>an attract countdown that eventually plays the opening movie;</li>
-    <li>a Press-Start wait;</li>
-    <li>a two-row NEW GAME / CONTINUE menu;</li>
-    <li>the memory-card manager;</li>
-    <li>the launch.</li>
-  </ul>
-  <p>It runs as a spawned actor under the <code>CARD</code> pair, whose INIT loads PROT 0899 - which is also why the title shares code with the save screen. The tick (<code>FUN_801DD35C</code>) is a 25-way sub-mode switch.</p>
-  <ul class="bullets">
-    <li><strong>Attract.</strong> A countdown starting at <code>0x8000</code> drains each frame; when it underflows the game switches to movie mode and plays <code>MV1.STR</code> (<a href="cutscene.html">cutscene</a>), then comes back to the title.
-      <ul class="bullets">
-        <li>Input re-arms the countdown only while more than <code>0x10</code> frames are left; in the last few frames the input block is skipped, so a held button cannot hold the movie off.</li>
-      </ul>
-    </li>
-    <li><strong>NEW GAME</strong> fades out, writes mode 2 and the scene id <code>opdeene</code>. <strong>CONTINUE</strong> detours through the card-load path first and then writes the same mode 2.</li>
-    <li><strong>No arrow cursor.</strong> The two menu rows are a band of the title sheet; the selection is shown bright vs dim.</li>
-    <li><strong>The menu opens on NEW GAME on the US build, saves or no saves.</strong>
-      <ul class="bullets">
-        <li>Startup raises the row to CONTINUE only when its card scan finds a save, and that scan compares every filename against a <code>BISCUS-94254PRO-</code> prefix no US save carries (they are <code>BASCUS-</code>), so the count stays zero.</li>
-        <li>The row is never reset afterwards: a later title - after a party wipe, or a backed-out Continue - opens on whichever row it last held.</li>
-        <li>The port does the same on both hosts (the native window and the browser play page).</li>
-      </ul>
-    </li>
-  </ul>
-  <p>State struct, countdown instruction and the packed pad-mask layout the tick reads: <a href="boot-internals.html#title-tick">internals</a>.</p>
-  <h3 id="title-overlay-source">Where the title overlay lives on disc</h3>
-  <p>The title code is the <strong>tail of PROT entry 0899</strong> - the same entry whose head is the options-menu bundle - streamed raw and uncompressed straight into the overlay window: 74 sectors from LBA 47227 (LBA is a sector's address on the disc), in five DMA bursts that all land inside the entry.</p>
+  <h2>The title screen</h2>
+  <p>The title screen runs as a spawned actor under the <code>CARD</code> mode pair, whose INIT handler loads PROT 0899. It shares that overlay with the pause menu and the save screen. Its per-frame routine, <code>FUN_801DD35C</code>, is a 25-way switch over sub-modes that cover the Press Start wait, the two-row NEW GAME / CONTINUE menu, the memory-card manager, the start of the game, and the attract countdown.</p>
+  <h3>Attract movie</h3>
+  <p>A countdown starting at <code>0x8000</code> runs while the title waits for input. When it underflows, the game switches to movie mode, plays <code>MV1.STR</code> (<a href="cutscene.html">cutscene</a>) and returns to the title. Input restarts the countdown only while more than <code>0x10</code> frames are left. The input block is skipped in the last few frames, so holding a button does not delay the movie further.</p>
+  <h3>New Game and Continue</h3>
+  <p>New Game fades out, then writes mode 2 and the scene name <code>opdeene</code>. Continue goes through the memory-card load first and then writes the same mode.</p>
+  <p>The menu has no arrow cursor. Its two rows are part of the title sheet, and the selected row is drawn brighter than the other.</p>
+  <p>On the US build the menu opens on New Game even when the card holds a save. Startup moves the selection to Continue only if its card scan finds a save, and the scan compares filenames with the prefix <code>BISCUS-94254PRO-</code>, whereas US saves begin <code>BASCUS-</code>. The selection is not reset later, so a title screen reached after a party wipe or a cancelled Continue opens on the row last used. The port behaves the same way in the native window and on the browser play page.</p>
+  <p>The state struct, the countdown instruction and the packed pad mask are on <a href="boot-internals.html#title-tick">internals</a>.</p>
+  <h3 id="title-overlay-source">Location on disc</h3>
+  <p>The title code is the tail of PROT entry 0899; the head of the same entry is the options-menu bundle. It is stored uncompressed and streamed straight into the overlay window: 74 sectors from LBA 47227 (an LBA is a sector&rsquo;s address on the disc), in five DMA bursts that all fall inside the entry.</p>
   <p>The same tail carries two embedded TIMs (TIM is the PlayStation's texture file format), the save-menu UI atlas and the memory-card icon strip. Sector ranges and burst offsets: <a href="boot-internals.html#title-source-detail">internals</a>.</p>
 </section>
 
 <section class="doc-section" id="new-game-chain">
-  <h2>What NEW GAME launches: a scripted opening, then name entry</h2>
-  <p>Press NEW GAME and you do not get a name-entry screen. You get a scripted opening - the creation-myth crawl, the Seru intro, the Mist story, a fly-in over Rim Elm - and only once you stand in Rim Elm does &ldquo;Select your name&rdquo; appear. Every leg is an ordinary field scene chained by its own script, not a movie (<a href="cutscene.html#opdeene">how the opening is built</a>).</p>
+  <h2>New Game and the opening</h2>
+  <p>New Game starts a scripted opening: the creation-myth text crawl, the introduction of the Seru, the story of the Mist, and a fly-in over Rim Elm. Name entry opens at the end of it, in Rim Elm. Each part is an ordinary field scene that its own script chains to the next, not a movie (<a href="cutscene.html#opdeene">how the opening is built</a>).</p>
   <figure class="diagram">
     <svg viewBox="0 0 860 170" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="The opening chain: opdeene creation myth, opstati Seru intro, opurud Mist story, map01 world-map fly-in, town01 Rim Elm where name entry opens. A confirm press from opdeene onward skips straight to town01.">
       <defs><marker id="ng-arrow" class="dg-arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0,0 L10,5 L0,10 z"/></marker></defs>
@@ -232,26 +189,28 @@
       <path class="dg-edge-dim" d="M85 86 L85 130 L780 130 L780 90" marker-end="url(#ng-arrow)"/>
       <text class="dg-edge-label" x="430" y="150" text-anchor="middle">confirm press: skip straight to town01 (armed once opdeene's timeline sets flag bit 26)</text>
     </svg>
-    <figcaption>Five field scenes, each one's script ending in a scene change to the next. The skip is a one-shot: it clears its own flag bit as it fires.</figcaption>
+    <figcaption>The five field scenes of the opening. Each scene&rsquo;s script ends in a scene change to the next. The skip clears its own flag bit when it fires, so it works once.</figcaption>
   </figure>
+  <h3>Starting state</h3>
+  <p>Before the opening, the game sets gold to a hard-coded 500, clears a region of story flags and expands the executable&rsquo;s <a href="../formats/new-game-table.html">starting-party template</a> into the live <code>0x414</code>-byte character records, including the default names.</p>
+  <h3>Skipping the opening</h3>
+  <p>Once <code>opdeene</code>&rsquo;s timeline sets a flag bit in the <a href="../reference/glossary.html#t-scratchpad">scratchpad</a>, holding Select fades the screen out, sets the <code>town01</code> entry coordinates and requests a scene change to <code>town01</code> by name. The name is a literal in the field overlay, so <code>opdeene</code>&rsquo;s own data contains no <code>town01</code> string.</p>
+  <h3>Name entry</h3>
+  <p><code>town01</code>&rsquo;s opening timeline opens the name-entry screen with field-VM op <code>0x49</code> sub-op 3 (the field VM is the interpreter for scene scripts). The screen has a 6&times;17 letter grid, a row with Backspace, Default and End, and a Yes/No confirmation. A name holds at most nine letters and 57 pixels, and is stored in the character record at <code>+0x2A7</code>.</p>
+  <p>The controls behave as follows:</p>
   <ul class="bullets">
-    <li><strong>The fresh-state seed.</strong> Gold is set to a hard-coded 500, a story-flag region is zeroed, and the executable&rsquo;s <a href="../formats/new-game-table.html">starting-party template</a> is expanded into the live <code>0x414</code>-byte character records, default names included.</li>
-    <li><strong>The intro skip.</strong> Once <code>opdeene</code>&rsquo;s timeline raises a <a href="../reference/glossary.html#t-scratchpad">scratchpad</a> flag bit, a held Select fades out, sets the <code>town01</code> entry coordinates and issues a name-based scene change to <code>town01</code>. The target name is a literal in the field overlay, which is why <code>opdeene</code>&rsquo;s own data holds no <code>town01</code> string.</li>
-    <li><strong>Name entry</strong> opens from <code>town01</code>&rsquo;s opening timeline (field-VM op <code>0x49</code> sub-op 3, an instruction of the scene-script interpreter). The name lands in the character record at <code>+0x2A7</code>.
-      <ul class="bullets">
-        <li><strong>The grid.</strong> A 6&times;17 letter grid plus a Backspace / Default / End row, and a Yes/No commit. The cancel button (Circle) takes the last letter. A name holds at most nine letters and 57 pixels.</li>
-        <li><strong>Moving sideways.</strong> A sideways step wraps inside its own row and walks past the <code>|</code> separators.</li>
-        <li><strong>Moving down.</strong> A step down into the control row keeps its column, so the way back up lands on the letter it came from. Start jumps the hand (the cursor) to End.</li>
-        <li><strong>Committing.</strong> End accepts any name with a length, a name of blanks included, and the Yes/No prompt that follows opens on No, tests confirm before Up/Down and has no cancel. Yes stores the name as typed, trailing blanks and all.</li>
-      </ul>
-    </li>
+    <li>Left and right wrap within the current row and step over the <code>|</code> separators.</li>
+    <li>Moving down into the control row remembers the column, so moving back up returns to the same letter.</li>
+    <li>Start moves the cursor to End, and the cancel button (Circle) deletes the last letter.</li>
+    <li>End accepts any name that is not empty, including one made only of blanks, and opens the Yes/No prompt on No. The prompt tests confirm before Up/Down and cannot be cancelled.</li>
+    <li>Yes stores the name as typed, including trailing blanks.</li>
   </ul>
-  <p>Skip conditions, the scene-change packet and the name-entry grid&rsquo;s addresses: <a href="boot-internals.html#new-game-detail">internals</a>.</p>
+  <p>The skip conditions, the scene-change packet and the addresses behind the name-entry grid are on <a href="boot-internals.html#new-game-detail">internals</a>.</p>
 </section>
 
 <section class="doc-section" id="debug-flags">
-  <h2>Debug flags: two RAM values between retail and a dev station</h2>
-  <p>Two RAM values decide whether the game behaves like the shipped disc or a dev station. On real hardware both read &ldquo;retail&rdquo;; a cheat device can flip them, which is how the debug menu on the retail disc becomes reachable.</p>
+  <h2>Debug flags</h2>
+  <p>Two RAM values select between retail and development behaviour. On real hardware both hold their retail values. A cheat device can change them, which makes the debug menu on the retail disc reachable.</p>
   <div class="table-wrap">
   <table class="data-table">
     <thead><tr><th>Address</th><th>Role</th><th>Retail value</th></tr></thead>
@@ -261,29 +220,14 @@
     </tbody>
   </table>
   </div>
+  <p>The loader selector is read as a halfword at 40 sites. A non-zero value loads by PROT index; zero opens a host path that ends in <code>break 0x103</code>.</p>
+  <p>The debug-mode word is tested by the input dispatcher and by about 14 checks in the field overlay. Writing 1 to its top byte, <code>_DAT_8007B98F</code>, makes every check read as active, and SELECT+&#9651; then opens the debug menu. How the two flags were identified is on <a href="boot-internals.html#debug-flag-notes">internals</a>.</p>
+  <h3>Debug-menu entries that fail on a console</h3>
+  <p>Three debug-menu entries do not work on a retail console:</p>
   <ul class="bullets">
-    <li><strong>The loader selector</strong> is read as a halfword at 40 sites; <code>!= 0</code> takes the PROT-index path, <code>== 0</code> opens a host path that ends in <code>break 0x103</code>.</li>
-    <li><strong>The debug-mode word</strong> is tested by the input dispatcher and ~14 field-overlay gates; poking its top byte <code>_DAT_8007B98F</code> to 1 makes every gate read active, and SELECT+&#9651; opens the debug menu.</li>
-  </ul>
-  <details class="disclosure">
-    <summary>History: why both flags were once read backwards</summary>
-    <div class="disclosure-body">
-      <p>A sweep for absolute <code>lui</code>+offset references saw no writer for the loader flag, because the one write is gp-relative, and concluded it booted at 0; the executable&rsquo;s header carries <code>b_size = 0</code>, so no BSS is cleared either.</p>
-      <p>The debug byte returned zero byte-granular references because consumers read the word.</p>
-      <p>Both are under <a href="../reference/re-do-not-re-walk.html">do-not-re-walk</a>; the gp-relative blind spot is why the <a href="../tooling/address-reference-scan.html#gp-relative">address reference scan</a> has a gp-relative sibling sweep.</p>
-    </div>
-  </details>
-  <h3>Three debug-menu entries fail on a retail console</h3>
-  <p>Not every debug-menu entry works once it is reached. On a retail console three of them fail:</p>
-  <ul class="bullets">
-    <li><strong>TMD TEST</strong> (mode 6) stores its two draw buffers at the fixed addresses <code>0x80400040</code> and <code>0x80419040</code> instead of taking them from the heap.
-      <ul class="bullets">
-        <li>A 2 MB console has no RAM there. The addresses wrap onto the BIOS area and the game's own code, so the console crashes.</li>
-        <li>The branch is the <code>beq</code> at <code>0x8001F6D8</code>; replacing it with a <code>nop</code> should send the mode down the heap path, but that has not been tested.</li>
-      </ul>
-    </li>
-    <li><strong>TEST</strong> (mode 10) has an empty start-up handler, so it hangs.</li>
-    <li><strong>READ</strong> (mode 16) jumps into the boot overlay <code>init.pak</code>, which is no longer loaded once the debug menu has replaced it.</li>
+    <li>TMD TEST (mode 6) stores its two draw buffers at the fixed addresses <code>0x80400040</code> and <code>0x80419040</code> instead of allocating them from the heap. A 2 MB console has no RAM there, so the addresses wrap onto the BIOS area and the game&rsquo;s own code, and the console crashes. The branch is the <code>beq</code> at <code>0x8001F6D8</code>; replacing it with a <code>nop</code> should send the mode down the heap path, but that has not been tested.</li>
+    <li>TEST (mode 10) has an empty INIT handler, so it hangs.</li>
+    <li>READ (mode 16) jumps into the boot overlay <code>init.pak</code>, which is no longer loaded once the debug menu has replaced it.</li>
   </ul>
   <p>The mode table these entries come from is on <a href="boot-internals.html#mode-table">internals</a>. Found by Stann0x.</p>
 </section>

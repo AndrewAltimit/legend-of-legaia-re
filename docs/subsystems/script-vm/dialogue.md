@@ -56,8 +56,9 @@ NPC is the **interaction pipeline**, not a text-carrying instruction:
    about Biron", which re-enters the same speech). Oracle: the disc-gated
    `npc_conversation_terminates`.
 
-## The interaction cursor: one record, two consecutive scripts
+<a id="the-interaction-cursor-one-record-two-consecutive-scripts"></a>
 
+## The interaction cursor
 A partition-1 placement record is a single byte stream carrying **two**
 consecutive scripts under **one** cursor, and the split is what decides where an
 interaction begins.
@@ -93,8 +94,9 @@ derives the cursor structurally instead
 segment so the walk can never desync inside message bytes and read an ASCII `!`
 as a terminator).
 
-### The port applies it to every placement, talk NPCs included
+<a id="the-port-applies-it-to-every-placement-talk-npcs-included"></a>
 
+### The cursor in the port
 Entering a
 talk record at `script_pc0` would re-run its spawn section on every talk - its
 seat pokes, and any story-flag write it carries - then trip the terminator and
@@ -105,8 +107,9 @@ two entry points are `placement_interaction_record` (cursor, the interaction
 dispatch) and `placement_inline_prologue` (`script_pc0`, for whole-record disc
 sweeps).
 
-### The cursor is the load slice's, and it moves
+<a id="the-cursor-is-the-load-slices-and-it-moves"></a>
 
+### Where the cursor starts and stops
 The spawn section stops at
 the first `0x21` it *executes*, which is not the first one in the bytes when the
 section is flag-dispatched. The pickup spots are the common shape (`dolk2`
@@ -134,8 +137,9 @@ therefore silent from anywhere else, on the first talk as on any other:
 and skip to their closing `0x21` outside it. Pinned disc-wide by
 `engine-scene-host/tests/field_pickup_once_disc.rs`.
 
-### Which talkers say nothing
+<a id="which-talkers-say-nothing"></a>
 
+### Records with no dialogue
 A disc sweep talks to every talkable placement
 of every field scene from every standable tile around it, under a cold flag
 bank and under the bank of each milestone of the playthrough spine
@@ -192,8 +196,9 @@ own context as the target's stand-in and keeps the caller's halt state across
 a cross-context op, so the halt bit left there does not turn each later
 cross-context op into a `Halt` and end an inn stay before its gold gate.
 
-### Where retail ends it (capture)
+<a id="where-retail-ends-it-capture"></a>
 
+### Capture: end of a talk
 `retock_innkeeper_talk_open`, a Cross
 cadence, exec-BPs on the arm's entry and on `0x801E21D0`
 ([`autorun_w5b_field_watch.lua`](../../../scripts/pcsx-redux/autorun_w5b_field_watch.lua)):
@@ -211,8 +216,9 @@ consistent with its one documented use (non-zero only while a placement's
 spawn section is pre-run, [0x43 sub-0/1/A/B - scripted arc jump](opcodes-actor-ctrl.md#0x43-sub-01ab---scripted-arc-jump)), so it
 is not a modal-window flag.
 
-### What ends the halt (capture)
+<a id="what-ends-the-halt-capture"></a>
 
+### Capture: end of the halt
 The two `0x400` bits the acquire set are
 cleared by the walk kernel `FUN_8003774C`, which the same bit dispatches
 (`FUN_8003BC08` runs the dialog SM at `0x8003BD34` and then, on `+0x10 &
@@ -238,8 +244,9 @@ engine carries the window as `InlineDialogue::face_ramp`
 through the ported motion VM by `World::step_talk_face_ramp`; the runner
 parks a player-targeted op while it is open.
 
-### The face-at bind names an actor, not the conversation
+<a id="the-face-at-bind-names-an-actor-not-the-conversation"></a>
 
+### Face-at targets
 The kernel's
 FaceTarget arm reads the bind at op `+3` and resolves it like any
 cross-context id: `0xF8` to the player, `0xFB` to the world-map entity, anything
@@ -257,8 +264,9 @@ port resolves the bind through the scene's channel set
 only for an id no channel carries. The census is
 `crates/engine-scene/tests/talk_face_acquire_bind_disc.rs`.
 
-### The end rule is the dialog SM's, not the acquire's
+<a id="the-end-rule-is-the-dialog-sms-not-the-acquires"></a>
 
+### End of a talk
 Once a box's lines are
 scanned, `FUN_80039B7C` hands the byte after them to `FUN_80038050`
 (`jal 0x80038050` at `0x80039C84`) and ends the talk when it returns `0`
@@ -314,8 +322,9 @@ actor it belongs to.
 A spawned cutscene record keeps running past its boxes: it is not a touched
 context, and its boxes are followed by `0x48` or `0x24`.
 
-### A continue runs on the frame the box is seen done
+<a id="a-continue-runs-on-the-frame-the-box-is-seen-done"></a>
 
+### Timing of a continue
 The SM's box-done arm walks the
 cursor past the text, clears `+0x9C`, raises the box-close byte `+0x62 = 0x20` and takes
 `FUN_80038050`'s verdict (`0x80039C5C..0x80039C8C`); a continue branches to `0x80039D64`,
@@ -344,8 +353,9 @@ the walk-touch post) opens the interacted actor's inline dialogue from
 (`host.scene_transition_named` → `SceneHost::tick`). The dialog-dismiss gate
 is the `0x4C` nibble-5 sub-4 poll.
 
-### Option-choice effects run to completion
+<a id="option-choice-effects-run-to-completion"></a>
 
+### Effects of a menu choice
 A MES-embedded option picker's
 confirm advances the PC to `Picker::jump_target(choice)` and keeps stepping, so
 the chosen option's branch reaches its scripted effect. Two refinements keep the

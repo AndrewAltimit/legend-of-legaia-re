@@ -2,12 +2,13 @@
 
 Part of [the field script VM](../script-vm.md): the intra-function label catalogue, `asset field-disasm` and the FMV-trigger sweep.
 
-## Decompile quirks worth knowing
+<a id="decompile-quirks-worth-knowing"></a>
 
+## Reading the decompiled C
 - **`switchD_801e00f4::default()` is misleading**. Ghidra renders the function-epilogue tail block as a synthetic function call; in the original asm, opcodes that "fall through to default" actually advance `param_2` via the `addiu s8, s8, N` instruction in the **MIPS branch-delay slot** of the `j 0x801df09c` jump. So 0x39, 0x3B, 0x44, 0x4C and friends DO advance the PC - just not in a way the C-level decompile makes obvious. Always check the raw asm before deciding "this opcode doesn't advance".
 - The individual exit labels (`0x801df098`, `0x801df09c`, `0x801e00b8`, `0x801e00bc`, ...) and the PC delta each supplies are tabulated in the [label catalogue](#intra-function-label-catalogue) below.
 - **0x42 mode 0 jump-take target** is `pc + 3 + LE_u16(operand[2..4])` (non-extended), found via the join point `LAB_801e35fc: return iVar18 + uVar31 + iVar24` - not the obvious `pc + 2 + delta`.
-- **Relative-jump deltas wrap at 16 bits.** Each script's PC is stored as a signed 16-bit value (`*(short *)(ctx + 0x9e)`), so every relative branch (`0x26` JMP_REL, the `0x7x` flag-TEST conditional jump, `0x42` COND_JMP, the `0x4E` compare jumps) computes `(base + delta) mod 0x10000`. A delta with the high bit set is a **backward** jump, e.g. `0xFFFE` = -2 - the per-frame "park here" wait loop idiom (`[21] [26 FE FF]` ping-pongs two bytes until a story flag flips a guarded TEST). Computing `base + delta` in a wider int without the 16-bit truncation turns every backward jump into a `+0xFFxx` forward overrun ("PC runs away to 0x10102"). The port's `rel_jump(base, lo, hi)` helper wraps in `u16`.
+- Relative-jump deltas wrap at 16 bits. Each script's PC is stored as a signed 16-bit value (`*(short *)(ctx + 0x9e)`), so every relative branch (`0x26` JMP_REL, the `0x7x` flag-TEST conditional jump, `0x42` COND_JMP, the `0x4E` compare jumps) computes `(base + delta) mod 0x10000`. A delta with the high bit set is a **backward** jump, e.g. `0xFFFE` = -2 - the per-frame "park here" wait loop idiom (`[21] [26 FE FF]` ping-pongs two bytes until a story flag flips a guarded TEST). Computing `base + delta` in a wider int without the 16-bit truncation turns every backward jump into a `+0xFFxx` forward overrun ("PC runs away to 0x10102"). The port's `rel_jump(base, lo, hi)` helper wraps in `u16`.
 
 ### Intra-function label catalogue
 
@@ -65,8 +66,9 @@ two outcomes without the join, branching to `0x801dee4c` on non-zero and to
 differ only in the argument they hand the dialog poll. See
 [`script-vm-menuctrl.md`](../script-vm-menuctrl.md) for the sub-op table.
 
-#### The same labels seen through a mis-based print
+<a id="the-same-labels-seen-through-a-mis-based-print"></a>
 
+#### Labels in a mis-based print
 The label-promotion artifact above compounds with the base error catalogued in
 [`dump-corpus-integrity.md`](../../tooling/dump-corpus-integrity.md), and the
 combination is the single largest source of fake worklist rows in the
@@ -121,8 +123,9 @@ The library is `legaia_scene_formats::field_disasm::{decode, LinearWalker, find_
 > (`man_field_scripts::scene_fmv_triggers`; see
 > [`cutscene.md`](../cutscene.md)), plus the disc-decoded `fmv_dispatch` table.
 
-## FMV-trigger sites - exhaustive backward sweep
+<a id="fmv-trigger-sites---exhaustive-backward-sweep"></a>
 
+## FMV-trigger sites
 A grep across every Ghidra dump in the corpus for writes to the global game-mode word `_DAT_8007B83C = 0x1A` (the `StrInit` mode that boots the str_fmv overlay) finds only the field-VM op plus the title-attract path (pinned at two PCs in the title overlay). The sites are codified in [`legaia_engine_system::movie::cutscene_trigger`](../../../crates/engine-system/src/movie/cutscene_trigger.rs) as `FMV_TRIGGER_SITES`:
 
 | Label | Function | Mode-write addr | FMV-id source | Trigger condition |
@@ -131,8 +134,9 @@ A grep across every Ghidra dump in the corpus for writes to the global game-mode
 | `title_attract_loop` | `FUN_801DE234`, case `0x10` | `0x801E0F50` | Hardcoded `0` (= `MV1.STR`, intro) | Title-screen idle countdown `DAT_801ef16c` underflows. |
 | `title_tick_inline` | `FUN_801DD35C` | `0x801DDCF0` | Hardcoded `0` (= `MV1.STR`, intro) | Same attract countdown, inline fall-through past the decrement at `0x801DDCCC` - the PC a live watchpoint reports. |
 
-### `FUN_801E30E4` has zero static callers
+<a id="fun_801e30e4-has-zero-static-callers"></a>
 
+### Callers of `FUN_801E30E4`
 It is a label inside `FUN_801DE840`, not a callable subroutine. Ghidra promotes it to a `FUN_` symbol because the JT entry at `0x801CF008[2]` resolves there; the actual control flow is the dispatch chain above. A direct `grep -rn 'jal 0x801e30e4' ghidra/scripts/funcs/` returns zero matches.
 
 The per-scene trigger assignment is **disc-sourced**: the `0x4C 0xE2` ops live LZS-compressed inside each scene's MAN (which is why a raw bytewise PROT scan misses them, and finds only entry 0373 `taiku`, `fmv_id=5`, whose MAN is an uncompressed stream chunk). Walking the decompressed scripts recovers the literal `fmv_id` operands for all nine trigger scenes (`town01`, `garmel`, `deroa`, `chitei2`, `dohaty`, `taiku`, `town0d`, `uru`, `jouine`), each in a partition-2 record.

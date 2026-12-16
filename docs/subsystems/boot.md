@@ -13,8 +13,9 @@ Terms used below: an **overlay** is a block of code + data streamed from
 **slot A** is the overlay window based at `0x801CE818`; a **VA** is a runtime
 virtual address; **SCUS** is the main executable `SCUS_942.54`.
 
-## At a glance
+<a id="at-a-glance"></a>
 
+## Summary
 | Stage | Retail routine | Where it lives | Port counterpart |
 |---|---|---|---|
 | Entry + init | `FUN_80026C28` → `main()` `FUN_80015E90` | SCUS | `engine-session`'s `BootSession` construction |
@@ -45,15 +46,15 @@ flowchart TD
     M3 --> O["New game only: opdeene, opstati, opurud,<br/>map01, town01 + name entry"]
 ```
 
-**Three things that catch people out:**
+Three points affect how the rest of the page is read:
 
-- **No mode-table row is named for the title screen.** It runs under the
+- No mode-table row is named for the title screen. It runs under the
   `CARD` pair (22/23), sharing a mode and an overlay with the pause menu; see
   [The title screen runs under the `CARD` pair](#the-title-screen-runs-under-the-card-pair-modes-2223).
-- **Loader constants and extraction indices differ by 2.** The in-RAM TOC is
+- Loader constants and extraction indices differ by 2. The in-RAM TOC is
   raw `PROT.DAT` from byte 0, so a loader's `param + 0x381` is extraction entry
   `param + 0x37F`; see [the index-space note](#overlay-loaders-and-index-spaces).
-- **The pad mask is not the raw PSX pad word.** See
+- The pad mask is not the raw PSX pad word. See
   [Pad-mask layout](#pad-mask-layout-important) before reading any input code.
 
 ## The main loop (`FUN_80015E90`)
@@ -78,7 +79,7 @@ formatter `FUN_800567A8` (`main.exe` / `pad_init` / `init_mem` / `init_work` /
 4. **Heap.** `FUN_8002B3D4(2, DAT_8007B414, size)` with `size = 0x134800`, or
    `0x200000` when the probe reports the expanded-RAM dev console - a branch the
    stub probe never takes.
-5. **Build flag, boot scene name, CDNAME map.** The store at `0x80015F08`
+5. Build flag, boot scene name, CDNAME map. The store at `0x80015F08`
    writes the build-mode halfword `gp+0x5AA` = `_DAT_8007B8C2` from
    `FUN_8003F084`, a two-instruction leaf returning `1`; it is the flag's only
    writer, so retail always boots with it **set** (see [Debug flags](#debug-flags)).
@@ -90,7 +91,7 @@ formatter `FUN_800567A8` (`main.exe` / `pad_init` / `init_mem` / `init_work` /
    16-byte-record name table at `0x80088758` with an unbounded, unterminated
    copy loop, so long names come back mangled rather than truncated
    ([`formats/cdname.md`](../formats/cdname.md#the-loader-mangles-long-names)).
-6. **Display env + mode machine.** `FUN_8001DAF8(0x400)` (DISPENV/DRAWENV
+6. Display env + mode machine. `FUN_8001DAF8(0x400)` (DISPENV/DRAWENV
    pair), `FUN_8001DCF8(10)` (the boot mode-init), `FUN_8001E3B8(0xC800)`
    (primitive-packet + ordering-table allocator), one priming `FUN_8001698C` /
    `FUN_80016B6C` frame pass, `SetDispMask(1)`, then `FUN_8003EBE4(0)` at
@@ -133,7 +134,7 @@ Afterwards retail resolves every asset by **integer constant** through
 `FUN_8003E8A8` (index-based; consumed by the streaming loader and the overlay
 loaders).
 
-**`FUN_8003E6BC` is not a resolver.** Ghidra labels it `path_opener` and
+`FUN_8003E6BC` is not a resolver. Ghidra labels it `path_opener` and
 annotates it "dev path -> PROT index via CDNAME map"; the body does neither. It
 calls `FUN_800608F0`, whose whole body is `break 0x103` (the SN/PsyQ
 debug-station host trap), then the lseek / read / close siblings
@@ -201,17 +202,17 @@ reads it out of `SCUS_942.54` (`asset mode-table SCUS_942.54`; disc-gated
 
 Notes on the table:
 
-- **Two name pools, and no `<NAME> INIT` string on the disc.** Odd (per-frame)
+- The names come from two pools, and no `<NAME> INIT` string is on the disc. Odd (per-frame)
   names live in the 12-byte-stride pool at `0x800109D0..0x80010AD8`. Even names
   point into a tighter pool at `0x8007B3DC..0x8007B408` holding the bare nouns;
   six even modes (4, 6, 8, 10, 12, 14) point into the odd pool instead and carry
   the `TEST`-suffixed names (and `MAPDSIP MODE INIT`).
-- **Spellings to keep when quoting.** Mode 2's name has a trailing space
-  (`MAIN `); the 12/13 pair is misspelled `MAPDSIP` on the disc.
-- **One shared per-frame handler.** 12 of the 14 per-frame modes use
+- Two names are spelled unusually on the disc: mode 2's name has a trailing space
+  (`MAIN `), and the 12/13 pair is misspelled `MAPDSIP`.
+- 12 of the 14 per-frame modes use
   `0x80025EEC`, parameterised by `+0x14`. Only mode 13 (world-map display) and
   mode 23 (menu / memory card) carry their own.
-- **The dev names mislead.** `MAIN` is field / town gameplay (`game_mode 0x03`
+- The dev names do not always describe the mode. `MAIN` is field / town gameplay (`game_mode 0x03`
   is the on-field loop), not an options screen: its scene init `FUN_801D6704`
   is the map loader (debug strings `map_name`, `map_read`, `man_set`,
   `camera_set`, `fog_set`, `tmds: %d`, `game_mode`, `program_mode`; it calls the
@@ -304,8 +305,9 @@ Per-row detail:
 - **Mode 26.** The title tick writes `_DAT_8007B83C = 0x1A` on attract
   underflow to enter it.
 
-##### Three INIT handlers stage nothing
+<a id="three-init-handlers-stage-nothing"></a>
 
+##### INIT handlers that stage no overlay
 Modes 4, 16 and 20 carry no overlay request at all.
 
 | Mode | Handler | Whole body |
@@ -314,10 +316,10 @@ Modes 4, 16 and 20 carry no overlay request at all.
 | 16 `READ` | `FUN_8002612C` | frame, `jal 0x801CE9C0`, epilogue |
 | 20 `BATTLE` | `FUN_800565D8` | frame, `jal 0x80055B6C`, epilogue |
 
-- **Mode 4 bounces off itself.** It writes master mode `0`, handing straight
-  back to the debug menu it was entered from; mode 5 is never reached. Mode 14's
+- Mode 4 writes master mode `0`, which returns to the debug menu it was
+  entered from; mode 5 is never reached. Mode 14's
   `FUN_8002B904` has the same body.
-- **Mode 16 calls into the `init.pak` overlay.** `0x801CE9C0` is PROT **0895**
+- Mode 16 calls into the `init.pak` overlay. `0x801CE9C0` is PROT **0895**
   file `+0x1A8`, a clean `addiu sp, sp, -0x230` prologue at the slot-A base, and
   is the mode's whole body. The handler never calls the loader, so it assumes
   0895 is already resident - which the boot path guarantees. Image:
@@ -326,20 +328,20 @@ Modes 4, 16 and 20 carry no overlay request at all.
   Not a retail-stripped dev path: the "`0x801CE9C0` is not a function entry"
   reading is VA aliasing at the shared slot-A base against the debug-menu
   overlay's `FUN_801CE97C`.
-- **Entered from the debug menu, mode 16 lands in the wrong image.** Any slot-A
+- Mode 16 fails when it is entered from the debug menu, because any slot-A
   load replaces 0895. Once the debug menu (0971) is resident, `0x801CE9C0` is
   0971 file `+0x1A8` - `lui at` / `sw zero, -0x4748(at)` in the middle of
-  `FUN_801CE97C`'s global-clear block, entered with no frame. That is why
-  picking READ from the debug menu fails.
-- **Mode 20 is an ordinary call.** `FUN_80055B6C` is the battle scene setup
-  entry and is linked into SCUS, so battle needs no overlay swap here.
+  `FUN_801CE97C`'s global-clear block, entered with no frame.
+- Mode 20 calls `FUN_80055B6C`, the battle scene setup entry. It is linked
+  into SCUS, so battle needs no overlay swap here.
 
 All three are mirrored as `mode_init_bare` in `engine-mode::mode`, beside
 `mode_init_stage` for the staging rows.
 
-##### Two debug modes that cannot run on a retail console
+<a id="two-debug-modes-that-cannot-run-on-a-retail-console"></a>
 
-**Mode 6 `TMD TEST` writes its draw buffers over the kernel.** The init handler
+##### Debug modes that fail on a retail console
+Mode 6 `TMD TEST` writes its draw buffers over the kernel. The init handler
 `0x801CF730` (PROT 0971 file `+0xF18`) calls `FUN_8001E3B8` at `0x801CF758`
 while the master mode still reads `6`, and `FUN_8001E3B8` calls `FUN_8001F690`
 at `0x8001E510`. That routine compares the mode against `6`
@@ -369,8 +371,9 @@ record's next-mode field (`+0x08 = 0`) is read only by `FUN_800179C0`
 the per-frame drivers. Mode 10 never reaches one, so the main loop calls the
 empty handler forever.
 
-##### Mode 23 runs no frame driver
+<a id="mode-23-runs-no-frame-driver"></a>
 
+##### Mode 23 and the frame driver
 The in-field pause menu runs under the CARD pair, not field mode 3: every
 menu-open capture in the save library (equipment / status / options, from
 `map01` and `town01`) holds `_DAT_8007B83C = 0x17`.
@@ -399,19 +402,19 @@ menu-open scenarios with a scripted Start press and asserts convergence on scene
 mode, active scene and the `game_mode` byte (engine `0x17` vs the retail
 snapshot).
 
-##### The mode word does not determine the scene
+<a id="the-mode-word-does-not-determine-the-scene"></a>
 
+##### Minigame sub-id
 Modes 24 / 25 host **all five** warp minigames. Retail's discriminator is a
 second register, the signed halfword `_DAT_8007BA34`: the field VM's op-`0x3E`
 arm writes `sub_id = op0 - 100` there (`sh v1,-0x45cc(v0)` at `0x801E07B8`) in
 the delay slot of the pair that puts `0x18` into `_DAT_8007B83C`, and
 `FUN_80025980` reads it twice with `lh` to pick the overlay and its init entry.
-That init's last act sets the mode word to `0x19` and leaves the sub-id
-standing.
+That init finally sets the mode word to `0x19` and does not clear the sub-id.
 
-So the pair is the key, not the word: `0x19` alone cannot tell fishing from
-dance. And `0x18` is the INIT half, which runs for one frame - keying a live
-minigame on it never observes one. The port's `GameMode::scene_mode_with_warp`
+A running minigame is therefore identified by the pair of words: `0x19` alone
+does not distinguish fishing from dance, and `0x18` is the INIT half, which runs
+for one frame only. The port's `GameMode::scene_mode_with_warp`
 takes the pair; `GameMode::for_scene_mode` is its deliberately lossy inverse.
 
 #### New Game boot chain (title → field)
@@ -430,7 +433,7 @@ takes the pair; `GameMode::for_scene_mode` is its deliberately lossy inverse.
 3. **Mode-2 init.** `FUN_80025B64` loads the field overlay (`FUN_8003EBE4(2)`)
    and calls `FUN_801D6704`.
 
-**The black before the opening.** `LaunchFade` (`0x801DF8D0`) adds the frame
+The screen is black between the title and the opening. `LaunchFade` (`0x801DF8D0`) adds the frame
 step to a wait each frame, and once the wait passes `0x5A` it climbs a ramp by
 the step shifted left 8 until `0x1200`, then hands to `LaunchGame`; every frame
 it washes the screen black (`FUN_80024EE4(1, 2, 0xFFFFFF)`). A newly pressed
@@ -484,7 +487,7 @@ The default display name is copied to `+0x2A7` - the name the
 per slot, all `$s0`-relative with `$s0` at the save-context base; the disc-gated
 `new_game_seed_disc` oracle re-derives them from the executable's encodings.
 
-**The cap cells are a literal, not a template field.** Record `+0x10C`
+The cap cells are a literal rather than a template field. Record `+0x10C`
 (current) and `+0x120` (max) take a hardcoded `100` for every roster slot.
 Vahn's template agility is also `100`, so his record alone cannot tell the two
 apart; Noa (`120`) and Gala (`80`) seed the cap at `100` while their agility
@@ -517,29 +520,30 @@ retail roster, and a NEW GAME reseeds it.
 
 <a id="title-screen-is-not-in-the-mode-table"></a>
 
-#### The title screen runs under the `CARD` pair (modes 22/23)
+<a id="the-title-screen-runs-under-the-card-pair-modes-2223"></a>
 
+#### Title screen mode (`CARD`, 22/23)
 No mode-table row is named for the title: the table is a fixed 28-record array
 and its `+0x00` pointers yield the fourteen name pairs above and nothing else.
 The title is still mode-table-driven:
 
-- **`main()` seeds the mode before the loop.** `FUN_8001D424` (called at
+- `main()` seeds the mode before the loop. `FUN_8001D424` (called at
   `0x80016024`) writes `_DAT_8007B83C = 0x10` - mode 16 - at `0x8001D5B8`
   (`sh s0,-0x47c4(at)`, `s0` set to `0x10` one instruction earlier).
-- **One overlay load precedes the loop, and it is `init.pak`.** Of the 16
+- One overlay load precedes the loop, and it is `init.pak`. Of the 16
   loader call sites, the only one before the loop is `0x8001612C` with `a0 = 0`
   (extraction 0895). The loop's first read of the table is
   `0x8001616C addiu s0,v0,0x78c`, forty instructions later.
-- **Mode 16 runs the publisher-logo boot pass.** `FUN_8002612C` is eight
+- Mode 16 runs the publisher-logo boot pass. `FUN_8002612C` is eight
   instructions whose only call is `jal 0x801CE9C0`. That routine forms
   `0x801D09E4` / `0x801DBC04` / `0x801E7624` / `0x801EB664` - `+8` into each of
   the four TIMs of the [init.pak layout](#boot-initpak-prot-0895) - writes
   their `RECT` halfwords, uploads each through `FUN_800198E0`, spawns two actors
   from descriptors at `0x801D09AC` / `0x801D09C4`, and closes with
   `_DAT_8007B83C = 0x11` at `0x801CEC94`.
-- **`init.pak` hands the front end to `CARD`.** PROT 0895 stores the mode cell
+- `init.pak` hands the front end to `CARD`. PROT 0895 stores the mode cell
   at exactly three sites; the second, `0x801CF4D4`, writes `0x16` = 22.
-- **Mode 22 spawns the title as an actor.** `FUN_8002574C` loads PROT 0899
+- Mode 22 spawns the title as an actor. `FUN_8002574C` loads PROT 0899
   (`0x800258B4 jal 0x8003ebe4`, `a0 = 4`), spawns the actor for spawn-descriptor
   `0x800706D4` (`0x800257A0 jal 0x80020de0`) whose `+8` handler word is
   `0x801E36A0`, and ends `_DAT_8007B83C = 0x17` at `0x80025974`.
@@ -558,8 +562,9 @@ which is why the title screen, the memory-card manager and the in-field pause
 menu share one mode pair and one overlay. The title *wordmark* TIM is in PROT
 0890 (see [Title art](#title-art)).
 
-#### The boot mode chain, end to end
+<a id="the-boot-mode-chain-end-to-end"></a>
 
+#### Boot mode chain
 Six stores carry a cold boot from reset to the field; each is a `sh` of a
 literal into `_DAT_8007B83C`.
 
@@ -576,7 +581,7 @@ Mode `0x10` is not the title screen - it is one frame of logo INIT, and the
 logos run under `0x11`. The title has no mode of its own; it shares `CARD MODE`
 with the pause menu.
 
-**The `0x801CF4D4` store is one arm of a branch.** `0x801CF490..0x801CF4E8`
+The `0x801CF4D4` store is one arm of a branch. `0x801CF490..0x801CF4E8`
 runs on the logo sequencer's phase `3`, calls the shared core-state reset
 `FUN_80025CB4`, then tests the front-end entry word `_DAT_8007BB00`: non-zero
 stores `CARD INIT`; zero stores `CONFIG INIT` (the debug menu) at `0x801CF4E4`
@@ -585,8 +590,9 @@ it hands off, so a retail cold boot always takes the front-end arm. The title
 dispatcher's `Init` arm reads the same word at `0x801DD97C` to route to
 sub-mode `0x11`.
 
-#### The port's seat at the mode table
+<a id="the-ports-seat-at-the-mode-table"></a>
 
+#### Mode table in the port
 The engine's counterpart of `_DAT_8007B83C` is `ModeSeat`
 (`crates/engine-mode/src/mode.rs`), owned
 by `engine-session`'s `BootSession` and driven once per frame from
@@ -610,13 +616,13 @@ What the seat provides:
   The port clears the same edges through `InputState::clear_edges`. (Two stores
   in that block, `gp+0x564` and `gp+0x494`, are copies of the new mode rather
   than clears; a fourth clear at `0x8007B938` sits beside the three.)
-- **Where the swallow may not go.** Retail clears the pad words and the *next*
+- The clear happens on `enter` only. Retail clears the pad words and the *next*
   loop pass polls the pad fresh, so the clear only discards input for the mode
   being left. The port's hosts publish a pad word immediately *before* each
   tick, so clearing at the top of a frame would discard that frame's own input.
   The seat therefore swallows on `enter` (a host-performed transition) and not
   on a change it adopts from the world.
-- **Every frame carries a mode word.** The mode-trace oracle
+- Every frame carries a mode word. The mode-trace oracle
   (`legaia-engine mode-trace`) samples the seat for its `game_mode` field.
 - **The title row persists.** `ModeSeat::title_row` carries retail's
   never-reset title row counter across titles; see the
@@ -695,7 +701,7 @@ enqueue below):
   maintains the load counters `gp+0x8E8` / `gp+0x964`. Drive transport, not
   ported. `see ghidra/scripts/funcs/8003daa8.txt`.
 
-**The register / interrupt tier is documented only.** The engine reads a disc
+The register / interrupt tier is documented only. The engine reads a disc
 image directly and has no drive to command. These rows leave the port worklist
 through scope rows in `scripts/ci/port-catalog-ignore.toml`: `libcd` for the
 driver and its re-arm / init / mixer entries, `worklist_phantom` for the BIOS
@@ -793,7 +799,7 @@ including the six row-patch records at `0x1A018..0x1AA7C`:
 - **`0x07F40`, ASCII battle font.** 16×16 cells, drawn as 14×15 sprites through
   the menu-glyph atlas CLUT bank's sub-palette 13 at `(208,510)`; chip labels and
   battle captions.
-- **`0x1B80C`, the GAME OVER page.** Not boot-resident. Its pixels are
+- `0x1B80C`, the GAME OVER page. Not boot-resident. Its pixels are
   mostly index-15 fill, and over 98 retail field, battle and menu save states
   none holds its 15 non-zero row-480 CLUT entries and at most 19 of its 2053
   non-fill pixel words sit at `(640,0)` - coincidence level. The port's scene
@@ -901,7 +907,7 @@ Capture pipeline:
 (cold-boot mode, `LEGAIA_NO_SSTATE=1`) arms write breakpoints inside the overlay
 range; PCSX-Redux Lua write breakpoints catch CD-DMA-channel-3 writes.
 
-**There is no unindexed gap after entry 899.** An entry's size is the sector gap
+There is no unindexed gap after entry 899. An entry's size is the sector gap
 to the next entry, `size_sectors = toc[p+3] - toc[p+2]` - exactly what retail's
 span routine `FUN_8003E68C` computes (`see ghidra/scripts/funcs/8003e68c.txt`).
 That gives 899 its 74 sectors, ending at sector 47301 where 900 begins. The
@@ -961,7 +967,7 @@ stores. The underflow path falls through into a block that prepares draw
 primitives via `FUN_80058490`, writes `_DAT_8007B83C = 0x1A` (at `0x801DDCF0`)
 and zeroes `_DAT_8007BA78`.
 
-**A second timer gates the menu's arrival.** Sub-mode `0x11` `AttractDelay`
+A second timer delays the menu. Sub-mode `0x11` `AttractDelay`
 spends the accumulator `_DAT_8007BAB4` at `8 * frame_scalar` per frame before it
 hands to `0x10`. The tick never seeds that word: mode 22's init does, with
 `0x100` at `0x8002579C` (`addiu s0,zero,0x100` / `sw s0,0x79c(gp)`), its only
@@ -1008,8 +1014,8 @@ The jump table at `0x801CF244`, with the role names the port's
 | `0x0b` | `0x801dea5c` | `SlotGrid` | `0x18` | `0x801ddd94` | `ContinueFadeIn` |
 | `0x0c` | `0x801de680` | `LoadNotice` | | | |
 
-**This state machine is the front-end title menu + memory-card manager +
-new-game / continue launcher.** It contains no opening narration and no name
+This state machine is the front-end title menu + memory-card manager +
+new-game / continue launcher. It contains no opening narration and no name
 entry; both happen downstream of the field launch. Every string it references is
 a card / save message (`s_Now_checking_MEMORY_CARD`, `s_Do_you_wish_to_format`,
 `s_Load_successful`, `s_No_Legend_of_Legaia_data_on_this`, …), drawn by the
@@ -1019,7 +1025,7 @@ Facts about the graph:
 
 - **`0x01` is never entered.** Nothing in the function stores `1` to the
   selector; the slot jumps straight to the epilogue.
-- **`0x10` is the menu and the only attract-fire state.** Two-option cursor
+- `0x10` is the menu and the only attract-fire state. Two-option cursor
   `_DAT_8007B820`, up / down on `pad & 0x4000` / `0x1000`, confirm on `0x844`.
   The countdown decrement at `0x801DDCC8` and the two attract stores below it sit
   inside this handler's extent (`0x801DDB0C..0x801DDD94`), and no branch from
@@ -1030,7 +1036,7 @@ Facts about the graph:
   shared tail (`0x801DFFE8..0x801E007C`), which re-cues: L1 / Cross the confirm
   `0x20`, then a cursor press with no face or shoulder button held the move
   `0x21` - frozen or not.
-- **`0x15` is the card-check poll.** Counter to `0x259`, "Now checking" / "An
+- `0x15` is the card-check poll. Counter to `0x259`, "Now checking" / "An
   error occurred" + retry.
 - **Two master-mode-`2` writers.** `LaunchGame` (`0x06`) writes it at
   `0x801DFC00` on the NEW GAME route, reached as menu confirm → `0x16` → `0x06`.
@@ -1047,7 +1053,8 @@ Facts about the graph:
   the last, the `0x04` / `0x05` / `0x13` cluster has no entry from the rest of
   the graph.
 
-**The menu opens on NEW GAME on the US build, saves or no saves.** The row
+On the US build the menu opens on NEW GAME whether or not the card holds
+saves. The row
 counter has three stepping writers in the title tick and two more in `init.pak`
 (`0x801CF1DC` / `0x801CF300`), which raise it to `1` (CONTINUE) only when
 `0x801F3978` is non-zero. That word is the match count of `init.pak`'s card scan
@@ -1088,8 +1095,9 @@ bring. On the two-row menu a greyed row also turns Up / Down into a wrap back
 onto NEW GAME, which reads as dead arrow keys. `TitleSession::without_save_data`
 (the row skipped) survives only for the synthetic `legaia-engine title` driver.
 
-#### A cold boot always shows sub-mode `0x10`, never `0x02`
+<a id="a-cold-boot-always-shows-sub-mode-0x10-never-0x02"></a>
 
+#### Sub-mode on a cold boot
 `Init` (`0x00`) writes `state[+0x204] = 0x02` and then overwrites it with
 `0x11` when the entry word `_DAT_8007BB00` reads non-zero. On retail that
 overwrite always happens, so the `0x02` two-row menu is unreachable from a cold
@@ -1102,7 +1110,7 @@ boot:
   `0x801CEBF8` behind the dev / dual-mode word `_DAT_8007B868 != 0`), and one
   re-raises it (`0x801CEBD8` stores `1` when `_DAT_8007B850 & 1`) - all dev-flag
   or pad-hold arms.
-- **Capture agrees.** Polling the word and the sub-mode per vsync across a cold
+- A capture agrees. Polling the word and the sub-mode per vsync across a cold
   boot: `_DAT_8007BB00` goes `0 -> 1` in the frame the master mode steps
   `0x10 -> 0x11`, holds `1` through `CARD INIT` (`0x16`) and the title (`0x17`);
   the sub-mode is written `0x11` on the frame after the title mode is entered,
@@ -1110,7 +1118,7 @@ boot:
   the title from the attract FMV the word reads `2`, so the overwrite holds on
   the second entry too.
 
-**The sub-mode word is at `0x801F0204`, not `0x801DD920`.** `0x801DD920` is the
+The sub-mode word is at `0x801F0204`, not `0x801DD920`. `0x801DD920` is the
 *instruction* address of the `sw v0,0x204(a2)` that writes it, with
 `a2 = 0x801F0000` from a `lui a2,0x801f` four instructions earlier.
 
@@ -1130,7 +1138,7 @@ It is pinned by a PCSX-Redux cold-boot pixel capture and the save-state anchors
 chain + narration mechanics:
 [`cutscene.md`](cutscene.md#in-engine-3d-opening-the-five-scene-new-game-chain).
 
-**The chain advances by script execution.** `opdeene`'s timeline record P2[18]
+The chain advances by script execution. `opdeene`'s timeline record P2[18]
 ends with a field-VM `0x3F` SceneChange to `opstati`, which chains to `opurud`,
 then `map01`, which scene-changes into `town01` at tile `(0x1D, 0x5B)`. Each
 leg's opening record spawns through one of two mechanisms, both pinned by an
@@ -1199,7 +1207,7 @@ to black - locks the player and clears the bit, and once the fade has run
 tears down the playing narration / timeline and returns `town01`; the host then
 runs `BootSession::enter_field_live` on it.
 
-- **The arm fires by execution.** Entering `opdeene` installs its timeline
+- The arm is set by running the script. Entering `opdeene` installs its timeline
   record as a spawned field-VM context (`World::load_cutscene_timeline_from_man`)
   and the `GFLAG_SET 26` writes the bit through the same host path the main
   field VM uses. A static MAN-walk arm (`World::arm_prologue_handoff_from_man`,
@@ -1207,7 +1215,7 @@ runs `BootSession::enter_field_live` on it.
   fallback, so a cutscene scene that never issues the write cannot produce a
   false skip. Disc-gated `opdeene_prologue_arm.rs` pins the `GFLAG_SET 26` at
   the partition-2 record-18 offset `0xA5E` and asserts `town01` carries no arm.
-- **The narration plays from the timeline records by execution.** Each leg's
+- The narration plays from the timeline records by execution. Each leg's
   inline subtitle pages (`legaia_scene_formats::cutscene_text`) roll through the crawl
   roller (`FUN_80037174`; engine
   [`CutsceneNarration`](../../crates/engine-field/src/cutscene_narration.rs)) as
@@ -1222,7 +1230,7 @@ launches, during the `town01` opening (master mode `0x03`; captured in the
 `name_input_ui` save state). It belongs to the field / dialog overlay, not the
 title state machine.
 
-**The opening script opens it.** Field-VM op `0x49` STATE_RESUME sub-op 3 at
+The opening script opens it. Field-VM op `0x49` STATE_RESUME sub-op 3 at
 `town01` partition-2 record 3 (P2[3]) body offset `0x02c6` (`49 03 00`), in the
 opening cutscene timeline. After the establishing camera pan the script suspends
 there and `op49_invoke_setup` (`func_0x80020de0(0x8007065c, _DAT_8007c34c)`)
@@ -1232,7 +1240,7 @@ hands off to the overlay; Vahn's walk-out plays after the name commits. In the
 RAM `0x800EB280`, byte-identical), so the script is parked exactly on this op.
 Regression: `crates/engine-scene-host/tests/town01_opening_timeline_trace.rs`.
 
-**Only the script freezes.** The prompt is an actor on the field list, not a
+Only the script is suspended. The prompt is an actor on the field list, not a
 mode, so the field frame and the camera mover `FUN_801DC0BC` keep running. The
 op before the `49 03` (`+0x2B1`) is an op-`0x45` configure with a 16-frame glide
 to pitch `292`, yaw `-510`, eye `(-600, 8, 3840)`; the glide lands under the
@@ -1321,7 +1329,7 @@ holds it and the renderer to retail call by call), driven on the world by
 `World::party.party_names`) and rendered through
 [`legaia_engine_ui::menu::screens::name_entry`](../../crates/engine-ui/src/menu/screens/name_entry.rs).
 
-- **It is reached by executing the scene's own bytecode.** The `town01` entry
+- It is reached by executing the scene's own bytecode. The `town01` entry
   installs P2[3] as a spawned cutscene timeline: on the natural chain arrival via
   the walk-on tile trigger at `(0x1D, 0x5B)`, or on the intro skip via
   `World::install_town01_opening_timeline` (gated on `entering_town01_opening`
@@ -1449,7 +1457,7 @@ rather than blitting the full quad:
 | `(8, 209, 234, 14)` | "© 1998,1999..." copyright | every post-fade phase |
 | `(0, 226, 256, 11)` | "NEW GAME CONTINUE" strip | the menu rows, sampled as two halves |
 
-- **The prompt is strip record 1, centred like every strip.** Its rect is the
+- The prompt is strip record 1, centred like every strip. Its rect is the
   menu overlay's descriptor record 1 ([`save-screen.md`](save-screen.md#the-title-strips-behind-the-load-window)),
   and its glyphs (texel columns `66..=189`) sit centred in that 254-texel
   width, so the strip drawer's law - each record centred on `x = 0xA0` by its
@@ -1457,7 +1465,7 @@ rather than blitting the full quad:
   it (sub-mode `0x10` shows the rows at once); the port's PressStart phase
   draws it by that law. A tighter crop at `x = 60` centred on its own
   196-texel width stood the text 30 pixels left of centre.
-- **Retail never shows the prompt.** In PROT 0899 the table at `0x801E50A8`
+- Retail never shows the prompt. In PROT 0899 the table at `0x801E50A8`
   has one reader, the strip drawer `FUN_801E2EE4` (`0x801E2F1C`), and the
   drawer has six callers, all in `FUN_801E0418`, passing records `0`, `3`,
   `3`, `4`, `2` and `5`; no pointer word names the drawer, so nothing reaches
@@ -1490,8 +1498,9 @@ band each frame (`title_screen_sprite_draws`), with the press-start band gated
 on phase; the `atlas_present` flag on `title_draws_for` suppresses the
 font-rendered "PRESS START" so the band is not duplicated.
 
-### Pad-mask layout (important)
+<a id="pad-mask-layout-important"></a>
 
+### Pad-mask layout
 The per-frame mask `_DAT_8007B850` and the newly-pressed mask `_DAT_8007B874`
 use a **packed** layout built by `FUN_8001822C`, not the raw 16-bit PSX pad
 word. The builder does `~((pad[2] << 8) | pad[3]) & 0xFFFF`, so the libpad
@@ -1517,7 +1526,7 @@ the raw PSX word (used for host keyboard / gamepad plumbing, re-exported by
 `engine-system`'s `input`), and `retail_packed` + the `PACK_*` constants are
 this packed word, which kernels ported from retail input code read.
 
-**Not the master mode index:** a town / field subsystem prints from a separate
+One set of strings looks like mode names but is not indexed by the master mode: a town / field subsystem prints from a separate
 format-string pool at `0x80011079..0x80011109` (`"    town "`, `"mode %d"`,
 `"    baria mode "`, `"    walking set"`, `"end of mes works set"`,
 `"open port.dat"`, `"nt_group_table %x"`). Those have no LUI+ADDIU caller
@@ -1590,7 +1599,7 @@ The port carries the placements as `publisher_logos::LOGO_VRAM` in `LOGO_UPLOAD_
 the body's skip arms as `publisher_logos::read_init`, which the front end opens the logo
 session through; the retail differential runs the body against both.
 
-**The logo CLUT rows stay resident after boot.** Nothing re-uploads
+The logo CLUT rows stay resident after boot. Nothing re-uploads
 `(320..575, 507)` until a scene's own TIM claims the cells, so PROKION's palette
 - entries `131..161` are a 31-step grey ramp `0x0421 * k` at `(451..481, 507)` -
 shows up in the VRAM of every field state, `teien`'s hedge CLUT row included. A
@@ -1644,8 +1653,9 @@ complete a single sun; SCEA's two 64-row halves read
 taking the level as its only argument and reading the centre offsets from the
 records' own `w` byte.
 
-### The health warning is never drawn
+<a id="the-health-warning-is-never-drawn"></a>
 
+### Health warning
 Retail uploads the WARNING TIM and never displays it - not from this overlay and
 not from any other.
 
@@ -1653,12 +1663,12 @@ not from any other.
   ids 0, 2, 3, 4 and 5; none passes 1. No other reference to the descriptor
   table exists in the image (`find-address-word-refs.py 0x801F369C` finds exactly
   the two `lui` / `addiu` pairs inside `FUN_801CFBB8` and `FUN_801D0868`).
-- **The descriptor is never requested at runtime.** Over one cold boot carried
+- The descriptor is never requested at runtime. Over one cold boot carried
   through the logos, the title, the attract FMV and back to the title
   (`scripts/pcsx-redux/autorun_boot_warning_screen.lua`), an exec breakpoint on
   `FUN_801CFBB8` logs descriptor 1 zero times; 0, 2, 3, 4 and 5 all draw, in
   sequencer order.
-- **No primitive carries its CLUT.** A textured-primitive sweep of main RAM (the
+- No primitive carries its CLUT. A textured-primitive sweep of main RAM (the
   CLUT id is the high halfword of packet word 3) finds no packet bearing
   descriptor 1's CLUT `0x7E80`. The three logo CLUTs, swept as a positive
   control, each land on their documented screen rect: SCEA at `(68, 192)` +
@@ -1781,8 +1791,9 @@ centre-sampled walk with exact gradients read the left SCEA quad's 253 texels
 onto 252 columns differently along its split; with the emulator's walk the
 page's SCEA hold is the native window's frame pixel for pixel. Off PSX rasterisation the page keeps its sprites.
 
-### The code region, and where it ends
+<a id="the-code-region-and-where-it-ends"></a>
 
+### Code region
 The entry is mapped in
 [`static-overlays.toml`](../../crates/asset/data/static-overlays.toml) as
 `boot_init_pak`, slot A, base `0x801CE818`. The base is recovered from the
@@ -1803,12 +1814,12 @@ slot B - so it is a disc fact, independent of the mode-16 call.
   act, and the third function stores `0x16` at `0x801CF4D4`. The boot chain out
   of `READ INIT` is therefore set inside this overlay, not by the mode table's
   next-mode column.
-- **No `anchor_va` on the map row.** `static_overlay::is_prologue` only accepts
+- The map row has no `anchor_va`. `static_overlay::is_prologue` only accepts
   `addiu sp, sp, -X` immediates in `0xFF80..0xFFF8` (frames up to `0x100`) and
   this entry's frame is `0x230`; the base rests on jal recovery plus the
   string-anchor cross-check.
 
-**Where the dev-tree `title.pak` went.** The file itself is extraction entry 0
+The dev-tree `title.pak` is also on the disc. The file itself is extraction entry 0
 (raw TOC index 2): `FUN_801CECD0` loads that index on the retail branch of the
 gate whose dev branch opens `title.pak` ([loader](#the-loader-fun_801cecd0)). It
 holds two TIMs (images `(704,0)` and `(704,256)`) and a TMD. The title *screen*
@@ -1827,10 +1838,10 @@ its CDNAME label.
 
 ## Debug flags
 
-**`_DAT_8007B8C2` - dev / retail loader-path selector.** `!= 0` is retail (PROT
+`_DAT_8007B8C2` - dev / retail loader-path selector. `!= 0` is retail (PROT
 TOC index), `== 0` is dev (host trap); retail boots with the halfword at `1`.
 
-- **Every read is a test.** All 40 read sites in SCUS are `lh` at `0x8007B8C2`
+- Every read is a test. All 40 read sites in SCUS are `lh` at `0x8007B8C2`
   and split the same way: `!= 0` loads a PROT entry by constant index, `== 0`
   opens a literal `h:\…` path through `FUN_800608F0` (`break 0x103`), which
   retail hardware cannot service. `FUN_8001D8FC`, `FUN_8003E360` and
@@ -1847,7 +1858,7 @@ TOC index), `== 0` is dev (host trap); retail boots with the halfword at `1`.
   it selects the branch that traps.
   ([memory map](../reference/memory-map/cells.md#0x8007b8c2---build-mode-devretail-loader-selector))
 
-**`_DAT_8007B98F` - the debug-mode byte.** It is the most-significant byte
+`_DAT_8007B98F` - the debug-mode byte. It is the most-significant byte
 (offset +3) of the 32-bit debug-mode word `_DAT_8007B98C` (NA build offset; JP
 retail uses `0x07D51F`, an `0x1B90` build shift). No code reads the *byte*; the
 consumers read the *word*, tested as the debug gate by the input dispatcher

@@ -70,8 +70,9 @@ whose SET sits behind the record's text, and `0x50A`'s writer is native
 minigame-overlay code the script census cannot see
 ([native flag-bank writers: the minigame result toggle `0x50A` + the `0x5D6` negative](flag-writers.md#native-flag-bank-writers-the-minigame-result-toggle-0x50a--the-0x5d6-negative)).
 
-## A system flag can be a live position test, not progress
+<a id="a-system-flag-can-be-a-live-position-test-not-progress"></a>
 
+## Position flags
 A flag the census reports as "set in one scene, tested in another" is usually a
 progress latch, but the same ops build a **continuously re-evaluated predicate**
 when the entry script's per-frame body owns them, and the two are
@@ -138,8 +139,9 @@ outside arm of `CD F8 0A 0E 33 48` at `+0xAC` and nothing in the scene lowers
 it, so there the bit is a latch: up once the loop has run a pass with the
 party outside the plaza box.
 
-## What arriving in a spoke writes
+<a id="what-arriving-in-a-spoke-writes"></a>
 
+## Flags written on arrival
 The region story-flag families are C1/C2 gates on partition-2 records, and a
 family's SETs come from the records a visit plays - walk-on beats, talks - not
 from the scene load. A tile-poke route with the SET / CLEAR helpers under exec
@@ -163,7 +165,7 @@ record re-sets are left out; they fire in every scene.
 
 Three things follow:
 
-- **No gate family fires on arrival.** `rayman`'s `0x201 -> 0x1FB -> 0x200 ->
+- No gate family fires on arrival. `rayman`'s `0x201 -> 0x1FB -> 0x200 ->
   0x1FC` chain, `bubu2`'s requires-all chain, the `station` / `station3` gates on
   `taiku`'s `0x38F` and `deroa`'s `0x3E1`-gated descent all belong to records a
   visit has to play. Their SET order needs a human play-forward (or a scripted
@@ -176,14 +178,15 @@ Three things follow:
   `0x49C` from the entry families already measured. Only the `doman`-era route
   into `deroa` finds it clear, so the endgame saves re-assert latches they
   already carry.
-- **`map03`'s entry keeps a one-hot story-stage word.** From the `doman`-era save
+- `map03`'s entry keeps a one-hot story-stage word. From the `doman`-era save
   it clears `0x570` and sets `0x56D`; from the endgame save it clears `0x56D`
   and sets `0x56E`. The story state also picks which `bubu` the one door tile
   `(92, 52)` leads to: the `doman`-era save lands in `bubu2`, the endgame save
   in `bubu1`.
 
-## Disc-wide SYSTEM-flag census tooling
+<a id="disc-wide-system-flag-census-tooling"></a>
 
+## Flag census
 An overworld progress gate reads a SYSTEM flag (`0x7x` TEST) in one scene, but the **setter** that opens it (`0x5x` SET / `0x6x` CLEAR) almost always lives in a *different* scene's MAN. To resolve a gate to its writer, `legaia_engine_scene::man_census` walks the flag ops out of the decoded MAN:
 
 - `walk_partition_gflag_sites` reports every flag site in a MAN partition at real opcode boundaries, tagging each with its bank (`FlagBank::Scratchpad` for the `0x2E`/`0x2F` global ops, `FlagBank::System` for the `0x50..=0x7F` ops), the full flag number (`(lead & 0x8F) << 8 | operand` for system flags), and the SET/CLEAR/TEST kind.
@@ -191,8 +194,9 @@ An overworld progress gate reads a SYSTEM flag (`0x7x` TEST) in one scene, but t
 
 CLI: `legaia-engine man-scripts --scene <name> --gflag-partition <N>` lists both banks for one scene; `legaia-engine man-scripts --system-flag-census` runs the disc-wide census. The flag-index arithmetic mirrors the dispatchers above, and the engine's own bit helpers are `World::system_flag_set`/`_clear`/`_test`.
 
-### Shipped scene scripts carry developer flag-setting menus
+<a id="shipped-scene-scripts-carry-developer-flag-setting-menus"></a>
 
+### Developer flag menus
 Not every clean SET in a scene's MAN is a story writer. Several shipped
 records hold a **debug picker whose options write that scene's own story
 flags**, and once the walk crosses text
@@ -244,7 +248,8 @@ pad-driven flag editor resident in the field overlay
 ([native flag-bank writers: the minigame result toggle `0x50A` + the `0x5D6` negative](flag-writers.md#native-flag-bank-writers-the-minigame-result-toggle-0x50a--the-0x5d6-negative)),
 which can write any index. These menus are per-scene and write named flags.
 
-## A second script-byte carrier: the streaming variant MAN
+<a id="a-second-script-byte-carrier-the-streaming-variant-man"></a>
 
+## Variant MANs
 A live whole-playthrough capture (PCSX-Redux exec-bps on `0x8003CE08`/`0x8003CE34`, probe `autorun_flag_firehose.lua`) shows every story-flag write across the chapter-1 scenes returning to the dispatcher's own `0x5x`/`0x6x` arms (`ra 0x801E3598` / `0x801E35C0`, field overlay resident) - the ops above are the **only** story-flag writers observed. The remaining callers touch only low system indices: `0`/`3` staged by the world-map entity SM (`FUN_801DA51C`), `0x35` set at battle-end victory (`FUN_8004E568`) and cleared by the entity SM, `0xB`/`0xC`/`0x18` interaction/engagement locks, `0xE` by two dispatcher spawn ops.
 That result is chapter-1-scoped: the mode-24 minigame overlays add native story-flag writers that are simply not resident in chapter 1 ([native flag-bank writers: the minigame result toggle `0x50A` + the `0x5D6` negative](flag-writers.md#native-flag-bank-writers-the-minigame-result-toggle-0x50a--the-0x5d6-negative)).

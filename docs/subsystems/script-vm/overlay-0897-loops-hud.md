@@ -6,8 +6,9 @@ Part of [the field script VM](../script-vm.md): the actor-band command loops, th
 
 `FUN_801F71E0` (1070 instr) and `FUN_801F5748` (2777 instr, overlay base `0x801CE818`, contains `switchD_801D2830`) iterate the per-actor pointer band based at `0x801C9370` (`= 0x801D0000 - 0x6C90`), touching command fields `+0x1D9`, `+0x1DF` (the [move-power](../../formats/move-power.md) action id), `+0x249`, `+0x24D` and the HP field `+0x14C`. They are large, global-entangled queue/command processors.
 
-### Neither address is a portable entry
+<a id="neither-address-is-a-portable-entry"></a>
 
+### Entry addresses
 The body above is real code; the two
 entry points it is filed under are not.
 
@@ -49,8 +50,9 @@ number-draw arms. The classifier marks all three UNCERTAIN because the dumped
 window ends at the `jal` with no `jr ra` - the window is truncated, not the
 function. `see ghidra/scripts/funcs/overlay_0897_801da0f0.txt`.
 
-## The `overlay_0897_801dbc30` dump is a chimera of two PROT entries
+<a id="the-overlay_0897_801dbc30-dump-is-a-chimera-of-two-prot-entries"></a>
 
+## The `overlay_0897_801dbc30` dump
 `0x801DBC30` and `0x801DBB8C` are real entries - in **PROT 0898**, where they
 are the command ring's chip cross-out mark and the battle message box's open
 half (the "party-name panel" reading is
@@ -80,8 +82,9 @@ nothing but step a scratchpad byte before jumping to it: `0x1F8003E8` /
 `0x1F8003E9`, two cells of the camera's visible-tile window (op `0x46`, [opcode table](../script-vm.md#opcode-table)),
 not a table pointer.
 
-### The seeding loop, and what it really seeds
+<a id="the-seeding-loop-and-what-it-really-seeds"></a>
 
+### The seeding loop
 The loop belongs to PROT 0898's `FUN_801D3894` (prologue
 `addiu sp,sp,-0x38`), which carries thirteen loops of this family - one per
 HUD layout it installs - of which `0x801D3FC0` is the one the dump picked up:
