@@ -49,8 +49,8 @@ every pass, so the walk back along the table is retail's own pose, and the
 child stands on it (`RetailBattle::stand_on_displayed_pose`,
 `LEGAIA_BATTLE_CAM_STAND_DISPLAYED`). The camera channel still reads the law.
 It is not a general rule: over every other battle state the same stand loses
-(`cort_evolved_final_crisis_mid_cast` `1.000` to `.344`,
-`battle_rugi_barra_windcutter_mid_cast` `.861` to `.543`), because a shot armed
+(`.656` on `cort_evolved_final_crisis_mid_cast`, `.318` on
+`battle_rugi_barra_windcutter_mid_cast`), because a shot armed
 once holds a table that does not describe the passes behind it.
 
 ## A party strike stands on the walked-back pose too
@@ -115,8 +115,7 @@ rebuilds the arm's `807` exactly (the store `4` off) and reads the film's
 `822`. The pairing is named by hand
 where a film confirms it: a target can turn between two states without a clip
 commit, and from `battle_garmel_party_noa_lizard_tail_open` the
-`battle_garmel_party_noa_lizard_tail_mid` walk back turns `73` units and reads
-`.983` to `.879`. Nor does it settle the pass steps where the history and the
+`battle_garmel_party_noa_lizard_tail_mid` walk back turns `73` units and loses `.104`. Nor does it settle the pass steps where the history and the
 floor disagree (`battle_jou_party_vahn_chain_late`: steps read `3, 3`, the film
 ran `4, 3`, yaw `3198` against `3206`).
 
@@ -145,7 +144,7 @@ A walker whose turn `walk_heading` reads, and a party seat (`party_strike_end_sh
 
 The turn on top of the drift is left out on a monster seat, because the rings do not rebuild it. The re-face is the same store for either side: `0x801E36F0..0x801E371C` bears from the target's body pair onto the attacker's live pair, `+ 0x800`, on every pass of `0x1E`, and the approach poll's (`0x801E3568..0x801E3588`) from the target's live pair. On the library's first monster swings the rings rebuild the two headings the RAM holds (the arm's, off the table, and the stored one) to within two units on slots `2` and `1`.
 Taken one slot further for the heading the oldest pass's arm read, neither law predicts the yaw the displayed frame stands on. A sweep of that pass's endpoint shift reads best on `-16..-8` for `battle_vozz_mushrin_strike`, where the body-pair rebuild gives `+30` and the live-pair one `+62`. It reads best on `-12..-8` for `battle_stone_zenoir_v2_strike` (`+4` / `+30`), and on `0..8` for `battle_map02_wolf_strike` (`+0` / `+39`).
-Slot `3` there is the walk's record, stood up to `92` units from slot `2`, so it is not the live pair the arrival pass bore from. Applied as a party seat's turn is, the rebuild costs the strike set `.16` net (`battle_vozz_mushrin_strike` `.986` to `.901`). Grade `disassembly` for the store, `capture` for the sweeps.
+Slot `3` there is the walk's record, stood up to `92` units from slot `2`, so it is not the live pair the arrival pass bore from. Applied as a party seat's turn is, the rebuild costs the strike set `.16` net (`.085` of it on `battle_vozz_mushrin_strike`). Grade `disassembly` for the store, `capture` for the sweeps.
 
 The two rows that read lowest disagree on which pass turned. `battle_kor_shade_strike` (a second swing, `ctx[+0x15] = 2`) walks back to yaw `2539` and a sweep reads `1.000` on `2547..2549`: on the walker's re-arm that is an endpoint `25..30` lower on the pass before the RAM's, a heading near `2190` read where the RAM's arm read `2165`. The body-pair store over every ring slot reads `2157..2165` and the live-pair one `2181..2185`, which lands on the two roots `2545` / `2548`. `battle_vozz_mushrin_strike` wants no turn on that arm: its sweep reads best on the upper root of the RAM's own heading. No single law over the rings fits both.
 The walker tasks name both frames without the heading: `battle_kor_shade_strike`'s pass before the RAM's ran a task that left the yaw at `2098` and set out from `2548`, and `battle_vozz_mushrin_strike`'s set out from `700` ([the walker tasks](displayed-frame.md#the-walker-tasks-name-the-root); `1.000`, `1.000`).
@@ -340,7 +339,7 @@ at pitch `2`, TR y `1270`, TR z `5226` against the chain's `5`, `1257`, `5187`, 
 `5153`, focus `(48, 686)` against `6`, `5171`, `(43, 696)`. Over the
 two hundred cast stills nine rise and none falls, the others among them Moldy Breath,
   Windcutter on Barra and
-Boogie Pump (`.557` and `.5085` to `.999`) and `battle_vozz_viguro_thunder_break_mid_cast`.
+Boogie Pump (`1.000`) and `battle_vozz_viguro_thunder_break_mid_cast`.
 
 A turning case `0xE` shot leaves the framing it replaced in its own yaw: the
 case aims the live yaw `step * 4` on every pass (`0x801DCB18`), and the

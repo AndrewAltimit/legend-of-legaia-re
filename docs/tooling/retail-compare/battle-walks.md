@@ -36,7 +36,7 @@ engine's own replay measures the push:
    after round. `battle_bylon_theeder_v2_thunderbolt_mid_cast`'s Theeder and
    Gala read `60`, `58`, `62` and `50` over the rounds, and the last moved
    Gala `35` units, which shifted the prompt framing's box the displayed
-   walk starts from (`image` `.948` to `.999`, harness-only).
+   walk starts from (`image` `1.000`, harness-only).
 3. The acting seat's own drift is its approach, whose direction is the heading
    every framing case subtracts, so it is tried under two rules
    (`UndriftActing`). Under the first a seat that walked moves with its
@@ -114,12 +114,12 @@ Its focus is the law's arm on that seat outright: carrying the replay's own
 endpoint by the snap's move kept wherever the replay's walk ended, which can
 stand off retail's ring slot across the walk (`battle_nilboa_lu_delilas_strike`
 `-14` where retail's slot reads `0`, and some forty arrival-pass strikes `9` to
-`15` units off on one axis); on the law's own arm the live focus is retail's. Placing the walk on the counter alone cost the states whose endpoint the step-back moved furthest (`battle_tunnela_mad_bird_strike` `.996` to `.981`, `battle_geremi_spikefish_strike` `.999` to `.989`); with the arm seat every arrival-pass strike in the corpus reads `camera` `1.000`. Case 6 frames the live pair itself, so the seat moves no body pair: seated through the body pair the replay's pose centroid put Gimard's endpoint `43` units off retail's.
+`15` units off on one axis); on the law's own arm the live focus is retail's. Placing the walk on the counter alone cost the states whose endpoint the step-back moved furthest (`battle_tunnela_mad_bird_strike` `.015`, `battle_geremi_spikefish_strike` `.010`); with the arm seat every arrival-pass strike in the corpus reads `camera` `1.000`. Case 6 frames the live pair itself, so the seat moves no body pair: seated through the body pair the replay's pose centroid put Gimard's endpoint `43` units off retail's.
 The displayed frame of such a capture stands two passes back on the walk, and each of those passes re-armed case 6 on the walker's live pair a ring stride further back: the arm of pass `k` back read ring slot `k + 1` (`arrival_end_shift`).
-Walked back against the RAM's endpoint alone, the frame stands short of a camera that was chasing the walk (`battle_map02_lip_kid_strike` draws focus `(255, 687)`, ring slot `1` its endpoint `(83, 224)`); walked back against the walker's slots it draws `(243, 657)`, and the near body that seemed a few pixels off sits on retail's. `image` rises `.890` to `.980` there, `battle_retona_lip_king_strike` `1.000`, `battle_map02_death_wings_strike` `1.000`, `battle_deene_lapis_strike` `1.000`, `battle_garmel_zeto_strike` `1.000`; of the arrival-pass strikes only `battle_town01_queen_bee_strike` moves the other way, one block (`.998` to `.997`).
+Walked back against the RAM's endpoint alone, the frame stands short of a camera that was chasing the walk (`battle_map02_lip_kid_strike` draws focus `(255, 687)`, ring slot `1` its endpoint `(83, 224)`); walked back against the walker's slots it draws `(243, 657)`, and the near body that seemed a few pixels off sits on retail's. `image` reads `1.000` there, `battle_retona_lip_king_strike` `1.000`, `battle_map02_death_wings_strike` `1.000`, `battle_deene_lapis_strike` `1.000`, `battle_garmel_zeto_strike` `1.000`; of the arrival-pass strikes only `battle_town01_queen_bee_strike` moves the other way, by one block.
 The walk back steps those passes on the frame history's step, so it takes the shift only where the older ordering table's floor confirms that step (`arrival_end_shift_confirmed`). The floor scores each candidate step on its best yaw within `8` units of the walk back's own (`OLDER_TABLE_YAW_SLACK`): the step is how far the walker moved the table, and the yaw's endpoint moves between passes on its own clock (the counter's drift, the re-face), which the one-pass walk back does not model.
 Held to the candidate's yaw, those few units outweighed the focus: `battle_cave01_theeder_strike` (history `2`) has an older table that fits the step-`2` walk back (focus z `466`) at `0.73` px on a yaw `4` units short of the RAM's, and `1.27` px on the RAM's yaw, where step `3` read `1.21` and refused the shift.
-Confirmed, its two passes walk back against a shift of `56` to focus z `520`, where a sweep of the displayed focus z reads best (`518..=522`); `image` `.974` to `1.000`, `battle_nilboa_lucifer_strike` `1.000`, `battle_noaru_songi_strike` `1.000`, and no state falls.
+Confirmed, its two passes walk back against a shift of `56` to focus z `520`, where a sweep of the displayed focus z reads best (`518..=522`); `image` `1.000`, `battle_nilboa_lucifer_strike` `1.000`, `battle_noaru_songi_strike` `1.000`, and no state falls.
 The arrival pass also comes with the walk clip still running: the staged idle has not committed (all three clip-record slots on the walk, `+0x1D9` the walk), the cursor ring still steps along the walk, and the table is still case 6's on ring slot `1`, so the passes back chased the walker the same way. `battle_ropeway_curry_devil_strike` frames `(51, 276)`, slot `1`, with slot `2` at `(64, 347)`; walked back against the RAM's endpoint alone its whole floor and backdrop stand two to five pixels off retail's, the 3D scene shifted against an exact HUD (`image` `.933`), and against the walker's slots it reads `.999`.
 What `battle_nilboa_gi_delilas_strike` parted on next was the stage's nearest stalagmite at the top right, which retail draws about a quarter brighter than the replay did and a few pixels left. It is stage geometry, not an effect part: the state's actor lists hold no live move-VM part (tick `0x80021DF4`), and the pillar's packets in RAM are opaque `GT4`s on tpage `0x0D`, CLUT `0x77C2`. Their vertex colours differ between the state's packet buffers (`0x3C3C3C` / `0x525252` in one, `0x444444` / `0x5D5D5D` in the next), so the shade is the depth cue of the pass the camera sweep stands on.
 The whole backdrop, not the pillar alone, read about a fifth darker in the engine (the far wall and the mist too, the floor and bodies equal), and the backdrop pair's `+0x78` weight said why: the state's RAM holds `1472` on both records (latch `ctx[+0x243] = 1`, step `3`), the replay held `1792` at its gate.
@@ -127,7 +127,7 @@ The latch is not raised early. The walk clip's commit raises it (`FUN_8004E13C`,
 The replay walked `28`. The counter climbed `28` units over the walk on both sides, but retail's frame history reads four step-`2` passes and then five step-`3` passes (the walk toward the camera costs `541..563` hsyncs a frame against `360..460` before it), and a step-`3` pass climbs `4` units in three vsyncs.
 The replay ran every pass on the default step, so the walk-start seat turned the units into `28` vsyncs of distance and the walk took fourteen passes.
 The walk-start seat (`World::seat_capture_approach_start`) now takes the ring's own steps for a walk still on its clip at the capture (`CaptureApproach::ring_steps`): the newest passes whose increments add up to the units left are the walk's, the attacker stands back by their vsyncs, the cursor by their advances, and the passes run on those steps.
-The replay then reaches its gate on retail's weight, accumulator, counter and cursor together (`image` `.929` to `.999`, `camera` `1.000` held). A harness seat: the default step pin is the drive's, and what the engine's own frame pricing makes of that walk is the frame-cost model's question.
+The replay then reaches its gate on retail's weight, accumulator, counter and cursor together (`image` and `camera` `1.000`). A harness seat: the default step pin is the drive's, and what the engine's own frame pricing makes of that walk is the frame-cost model's question.
 The counter's reading comes off the tween table, since the accumulator counts from the walk's last loop re-commit and says nothing of the arrival. Case 7 aims `0x700` under the approach's case 6 and re-arms `ceil(gap / 0xC)` every pass, so the increments fall on one ladder (`150`, then by the step) and the table's increment names how many passes have run (`strike_passes_off_table`): `battle_nilboa_warfish_strike` sits on the first at accumulator `288`, `battle_map02_poisonous_worm_strike` on the second at `384`.
 The arrival's idle stage rides the `+0x1DC` bit-0 cut, a walk entry carrying the `+0x76` lock refuses it (`0x80047940..0x80047948`), and the walk plays on until its natural end, restarting the accumulator at each loop re-commit (the [commit](../../subsystems/battle-action/port.md#the-locked-walk-at-arrival)); the engine's clip age leaves those re-commits out.
 The image child stands such a walker on the displayed frame's ring pair and seats its walk cursor at the displayed frame, as it does a struck body: the walk carries it `speed * scale / 8` a vsync, two game frames of which separate the screen from the RAM.
@@ -136,7 +136,7 @@ The return state `0x20` re-arms the same way on each held pass, and when it arms
 Case 8 copies the target's held pair into the endpoint, so the endpoint is the pair the RAM's arm read; ring slot `1` stands in for it where it decodes, and where that slot ran into its own loop (its decode blends toward the clip's first frame) a target at rest since names it by the endpoint itself. Both cases build the table on the action shots' divisor (`li a3,0xc` at `0x801D67CC` / `0x801D6EF0`), so the return state walks back on `0xC`, not the largest increment's own estimate. `minigame_muscle_dome_retail_tornado_flame` holds both: Red Piura's slot `1` decodes `781` against an endpoint of `957`, and the estimate read `7`; its displayed focus z stands on `940`, not `931`.
 The child, standing the walker on that slot, tests its framing against that endpoint rather than the RAM's (`RetailBattle::displayed_cam_end`), and every focus component takes the walked-back pose.
 The strike loop's first arm chased another yaw. Case 7 subtracts the heading the pass before wrote, the loop re-faces onto the target's **body** pair and the walk states onto its **live** pair (`0x801E3568..0x801E3588` against `0x801E36F0..0x801E371C`), so where the frame on screen stood one arm into the loop (`walk_heading`), the walk back runs against that endpoint rather than the RAM's, and the body draws on the walk's heading.
-A monster whose nearest ring slot is `2` is that case: Warhalf's yaw `795`, where the RAM's endpoint gives `759`, on heading `1836` for the RAM's `1730` (`battle_korb2_warhalf_strike` `image` `1.000`, `battle_tunnelb_warman_strike` `1.000`, `battle_map02_mad_ogre_strike` `1.000`; a yaw sweep of the Warhalf child reads `.729`, `.845`, `.938`, `.785` at `700`, `759`, `800`, `850`). Nearest on slot `3` is a pass later and takes no shift: `12` units of it read `battle_noaru_gilium_lv2_strike` `.904` to `.585`.
+A monster whose nearest ring slot is `2` is that case: Warhalf's yaw `795`, where the RAM's endpoint gives `759`, on heading `1836` for the RAM's `1730` (`battle_korb2_warhalf_strike` `image` `1.000`, `battle_tunnelb_warman_strike` `1.000`, `battle_map02_mad_ogre_strike` `1.000`; a yaw sweep of the Warhalf child reads `.729`, `.845`, `.938`, `.785` at `700`, `759`, `800`, `850`). Nearest on slot `3` is a pass later and takes no shift: `12` units of it cost `battle_noaru_gilium_lv2_strike` `.319`.
 A walker the `+0x76` lock keeps on the walk clip is the exception: its loop passes back it off the target a ring step at a time (`battle_geremi_ogre_strike` stands `304`, `317`, `330` off on slots `3`, `2`, `1`), so nearest on slot `3` its displayed frame is still the walk's last pass and takes the shift. A yaw sweep of the Ogre child peaks at `190` where the RAM's endpoint gives `168`; the walk back on the shift lands on `189`.
 So does a walker whose RAM pass has just committed its swing while the clip-record ring (`+0x234`) still holds the walk's record on slots `1..=3`: the displayed frame's pass ran the walk (`battle_map03_moldy_worm_strike`, swing clip `5` on the RAM's pass alone, yaw `1429` to `1438`, `image` `1.000`). An arrival off the walk clip, its record changed by slot `2`, keeps the RAM's endpoint: Gilium's and `battle_korb2_medusa_strike`'s children peak on it.
 A monster strike-clip gate also takes the strike cursor `ctx[+0x15]`: a stream whose AI rolled a longer queue plays the captured clip as a later swing (`battle_noaru_gilium_lv2_strike`, retail's first swing `0x08` against the engine's `0x07` then `0x08`). And a state the engine left past retail's age unreached is not re-run on its last tick: it missed another gate, a different swing.
@@ -179,7 +179,7 @@ reads yaw `2175`, against the `2288` of an unturned member.
   reads off the size byte, not with the bars at the formation recentre that
   follows it: the replay's round raised the gauge to `16`, so
   `battle_dohaty_dohati_strike`'s seed framed on size `26` (TR z `5324`)
-  where retail's gauge `8` gave `25` (`5120`; camera `.977` to `1.000`).
+  where retail's gauge `8` gave `25` (`5120`; camera `1.000`).
 - **A reacting monster stands on its body pair.** A body on a reaction clip
   (`2`..`5`, `0x0B`) the replay strikes at another keyframe than retail's
   puts its centroid elsewhere for the same live pair (`rim_elm_gimard_seru_capture_before`'s
@@ -249,8 +249,8 @@ captures move, none down:
 |---|---|---|
 | `player_steal_skeleton_banner` | `1.000` | `1.000` |
 | `rim_elm_gimard_victory` | `.996` | `.996` |
-| `super_queue_replace_*` (three) | `.850` to `.968` | `.550` to `.654` |
-| `battle_vahn_tri_somersault_super` | `.848` to `1.0` | `.577` to `.711` |
+| `super_queue_replace_*` (three) | `1.000` | `1.000` |
+| `battle_vahn_tri_somersault_super` | `1.000` | `.994` |
 
 Two limits are measured rather than argued:
 
@@ -273,9 +273,9 @@ Two limits are measured rather than argued:
   Attack, so it sits out with the spent monsters. The HUD's HP readout is
   the measured win (Viguro's Gala on `875` where the extra swing left
   `846`, `battle_korb2_aluru_strike`'s on `1287`, not `1129`); the frame
-  scores barely move and not one way (`image` `.637` to `.611` on Viguro,
-  whose difference is the cast's particle placement, `.946` to `.922` on
-  Aluru, whose stream and swing frame changed, `.982` to `.996` on
+  scores barely move and not one way (`image` down `.026` on Viguro, whose difference is the
+  cast's particle placement, down `.024` on Aluru, whose stream and swing frame changed, up
+  `.014` on
   `battle_rugi_slippery_poisonous_breath_mid_cast`).
 - **A live key keeps its key.** A combatant whose key the capture holds
   live ranks behind the acting seat - the turn pick took the seat over it -
@@ -283,13 +283,12 @@ Two limits are measured rather than argued:
   beside Vahn's spent key, yet on every stream the replay's round runs
   Gimard's swing first, whose knockback moves Vahn `159` units before his
   own turn. Sat out, the round runs in retail's order and lands Vahn within
-  `19` units of his pair (`50` otherwise), but the frame frames him on
-  another heading (`image` `.720` to `.628`) and
-  `nivora_duel_pre_plasma_strike` falls `.921` to `.712`, so live keys stay.
+  `19` units of his pair (`50` otherwise), but the frame frames him on another heading
+  (`image` loses `.092`) and `nivora_duel_pre_plasma_strike` falls by `.209`, so live keys stay.
 - **A revived victim keeps its key.** A victim seeded at `1` HP for the
   replayed kill reads a spent key as well. Sat out, the two
   `rim_elm_gimard_seru_capture_*` drives frame Vahn's last swing some fifty
-  yaw units further off (`camera` `.962` to `.932`, `.953` to `.918`).
+  yaw units further off (`camera` loses `.030` and `.035`).
 
 A monster's Attack is replayed with the party on Spirit when the capture's
 round shows the whole party on Spirit (`+0x1DE == 4` on every seat,

@@ -134,10 +134,9 @@ the newest upload is `v = -12`, the older buffer's `-18`, and the displayed
 framebuffer, two ticks back, is back at `-12` - the walk undoes tick `N`
 (`+6`), the `+2` velocity run, and tick `N - 1` (`-6`). Seeding VRAM's
 newest cells for every cycler lifted the casino but dropped
-`minigame_dance_pcsx` (`0.834` to `0.814`), whose strobes and fades are on
-other phases. Derived per cycler, the casino reads `0.991` / `0.992` to
-`0.997` / `0.996`, the dance hall `0.847`, `baka_fighter_entry_pretransition`
-`0.975` to `0.988` (its hue rows sit out long waits), and the retail
+`minigame_dance_pcsx` (by `0.020`), whose strobes and fades are on
+other phases. Derived per cycler, the casino reads `1.000`, the dance hall `0.942`,
+`baka_fighter_entry_pretransition` `1.000` (its hue rows sit out long waits), and the retail
 `rugi_field_card_boot` `1.000`; no field state with a cycler
 drops. The casino, dance and Baka states run on a patched disc, so they
 confirm the harness rule and nothing in the engine.
@@ -265,8 +264,7 @@ steady one: `map01`'s Genesis Tree revival grows a ring of `32` columns
 round each of four points every `81` vsyncs at a steady step, and retail's
 spacing reads `84` to `104` vsyncs, so the ring through the camera stood
 two passes past retail's while the far ones lagged it. Seated, the ring
-bands lie on retail's packets (`.789` to `.835`, and `.926` with the
-ridge's puff sheets taken back too). The engine's own colour word stays.
+bands lie on retail's packets (as the ridge's puff sheets do, taken back too). The engine's own colour word stays.
 `vozz_ozma_hatching_crawl`'s sparkles round Ozma's egg are `rand()` history
 like the mist, and the two the engine had put beside Gala leave the frame;
 `garmel_zeto_appears_rising`'s light bars stand where retail's do, where a
@@ -452,8 +450,7 @@ so the object-clip list below does not name it. Its party-bank clip word and
 cursor (`retail_player_clip`, taken back the display lag, the `+0x10` bit
 `0x01000000` naming the bank) go to the child as `LEGAIA_SEAT_PLAYER_CLIP` and
 stand the body there on the capture frame (`World::seed_player_clip`):
-`dohaty_field_card_walk` `1.000`, `jou_field_card_walk` `.993` to
-`.998`, `kor4_field_route_walk` `1.000`.
+`dohaty_field_card_walk` `1.000`, `jou_field_card_walk` `1.000`, `kor4_field_route_walk` `1.000`.
 
 So are the placed objects' clips. Which frame of a door's swing is up is
 touch history: `door_warp_rim_elm_to_mei_house` and `mei_house_door_pcsx`
@@ -553,10 +550,9 @@ fields: `from` `+0xB8`, `to` `+0xBE`, delay `+0xC4`, hold `+0xC6`, clock
 `+0xC8`, duration `+0xD4`, blend `+0xD2`, kind `+0xD6`) goes to the child as
 `LEGAIA_SEAT_GRADE`, its clock taken back by the display lag, and stands on
 the capture frame where the engine's held target differs
-(`retail_scene_grade`, `World::seat_held_scene_grade`; `urudre1_house_free`
-image `.466` to `.994`). A grade the replay set itself is left on its own
+(`retail_scene_grade`, `World::seat_held_scene_grade`; `urudre1_house_free` image `.996`). A grade the replay set itself is left on its own
 clock: seated over it, four states whose tween had just landed fell
-(`minigame_dance_pcsx` `.830` to `.786`).
+(`minigame_dance_pcsx` by `.044`).
 
 So are the attached lights' keyframe records. An op `34 1x` light
 (`FUN_801E4470`, [script-vm](../../subsystems/script-vm/opcodes-effects-music.md#0x34-sub-1-is-an-attached-light))

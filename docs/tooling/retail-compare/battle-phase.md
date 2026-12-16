@@ -78,8 +78,7 @@ the captured frame (`LEGAIA_SEAT_MENU_GLIDE_LEFT`,
 `BattleCamera::align_menu_glide_frames_left`), its yaw left to the orbit. On
 the fixed settle tick the engine's arm had landed long before, framing the
 whole formation where retail's frame is still behind the leader's back:
-`gaza2_card_first_menu` `1.000`, `cort_evolved_card_first_menu`
-`0.338` to `0.930`. The headless `camera` channel takes the same seat at the
+`gaza2_card_first_menu` `1.000`, `cort_evolved_card_first_menu` `1.000`. The headless `camera` channel takes the same seat at the
 RAM's own instant, with no display lag (`RetailBattle::menu_glide_left_live`),
 since it reads the live pose rather than the frame on screen.
 
@@ -124,7 +123,7 @@ The cue pulls the columns' packet colours toward black, so that one vsync of
 ramp drew the two columns' 200 blended quads two units of a byte dark
 (`0xEC` for `0xEE` on the brightest row), a 5-bit step down on about a seventh
 of the frame. The child stands the columns on the capture's own level on the
-gate's frame (`World::seat_arrival_cue`), `0.549` to `0.700` exact;
+gate's frame (`World::seat_arrival_cue`), worth `0.151` of the exact share;
 `LEGAIA_DIAG_ARRIVAL_CUE_UNSEATED=1` leaves the engine's.
 
 The capture's own packets say so. The state's displayed buffer is the one
@@ -144,7 +143,7 @@ capture's RAM and then runs the arrival, so its columns stand on `813`,
 thirteen units deep of some eighteen hundred to the eye. The seed reads the
 node's position (`RetailBattle::arrival_pos`) and the child stands its columns
 there beside the cue (`LEGAIA_SEAT_ARRIVAL_POS=x,y,z`,
-`World::seat_arrival_position`), `0.700` to `0.995` exact with every pixel
+`World::seat_arrival_position`): `0.995` exact with every pixel
 inside one 5-bit step. A harness seat: it undoes the replay's history, not a
 rule of the engine's.
 

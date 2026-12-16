@@ -143,8 +143,7 @@ entries (`0x2BC`), which the floor would settle, but the stage draws no grid
 to confirm against, so a module shot whose history ran one step through the
 display lag and the pass before it walks back on that step: two step-`4`
 passes, TR z `4704`, where the frame on screen stands (a TR z sweep of the
-still reads `.938` at `4613`, `.954` at `4760` and `.988` at `4704`). `image`
-`.938` to `.988`; the near body at the frame's right edge, the cream body the
+still reads `.938` at `4613`, `.954` at `4760` and `.988` at `4704`). The near body at the frame's right edge, the cream body the
 dolly carries in, was this walk back. A harness seat.
 
 Neo Star Slash and Doomsday do gate on module words, which their directors
@@ -153,8 +152,8 @@ delta` a pass, the director's own unit) and PROT 0965's `0x801F8370`, which
 counts vsyncs and is scaled into it (`capture_countdown_units`). Held to the
 arm alone, both captures were filmed on arm 1's first tick, before the
 engine's camera had walked arm 0's shot, where retail's word (`96`, `16`)
-places the frame most of the way through it: `camera` `.780` to `1.000` for
-`gaza2_card_neo_star_slash_mid_cast` and `1.000` for
+places the frame most of the way through it: `camera` `1.000` for
+`gaza2_card_neo_star_slash_mid_cast` and for
 `cort_evolved_card_doomsday_mid_cast`.
 
 **How far into the state (`SpanGate::Age`).** The acting actor's clip commit
@@ -275,11 +274,10 @@ past `0`) and the table still walks on its angles or focus
 (`module_shot_walking`; a drift moves TR alone, so a table home on those has
 finished). Walked back on the re-arm's share instead, the Koru captures
 (PROT 0962) stood the displayed pose `64` yaw units round of the frame on
-screen (`image` `.789` to `.579`).
+screen (`image` down `.210`).
 `battle_map01_lippian_kiss_of_death_mid_cast` (PROT 0955 arm 1, the arm-0
-shot one pass in) reads camera `.916` to `1.000`, image `.704` to `.886`;
-`zeto_call_wave_mid_cast` (PROT 0946 arm 2, on arm 1's `0x100`-frame pan)
-reads `.998` to `.996` on the table's walk.
+shot one pass in) reads `1.000` on both channels, as `zeto_call_wave_mid_cast` (PROT 0946
+arm 2, on arm 1's `0x100`-frame pan) does on the table's walk.
 
 An arm that builds its shot on **every** pass, ahead of its countdown gate,
 is the exception: the table the RAM holds was built on the RAM's own pass, so
@@ -304,7 +302,7 @@ adding `scalar << 7`; arm 4 drains `scalar * step` ahead of each re-arm, so the
 countdown's `768` counts eight step-`4` passes, and the focus x walked
 `ceil(gap / 0xC) * step` a pass from `-709` stands at `-785` two passes back
 (`scythe_wind_arm4_focus_x`). The rest of the pose is the walker tasks' (yaw `350`,
-TR z `3085`, focus z `-506`); `image` `.7379` to `.9998`. A sweep of the other
+TR z `3085`, focus z `-506`); the still reads `exact` `.9999`. A sweep of the other
 components had read `.8092` at TR z `3095`, focus z `-502`, each of them leaning
 against the focus x the endpoint had moved.
 
@@ -338,13 +336,12 @@ latch and `0x3D` waits out the caster's idle, so the weight carries that idle's 
 reach (`battle_deene_garnet_heal_mid_cast`: retail `0x500`, the replay on `0x800`, `image` `1.00`).
 The yaw counter runs through the same wait with no store of its own, so the band takes retail's word on the seed's
 `0x800` rung however far the replay's has drifted (`ActionSteer::rung`; `battle_bubu2_spoon_heal_mid_cast`: retail
-`2064`, the replay `2136`, `image` `.70` to `.996`).
+`2064`, the replay `2136`; `image` `1.000`).
 The pin holds through the wait `0x3D` too, not only in the capture's own state: the clip commit that ends the
 wait zeroes the accumulator an `Age` gate counts, so the replay can meet its gate on the very pass that enters
 the capture's state, and the drive stops before steering there (`battle_garmel_vera_v2_heal_mid_cast`: retail
-`2060`, the replay's wait `36` passes longer, `camera` `.875` to `1.000`).
-That capture's `image` reads `.414` to `.805` on the RAM's word and `.986` on
-the displayed one.
+`2060`, the replay's wait `36` passes longer, `camera` `1.000`). That capture's `image`
+reads `1.000` on the displayed word.
 
 A weight on its ceiling in that band may have got there inside the display
 lag. The yaw counter dates it: it leaves the `0x800` rung beside the latch and
@@ -409,8 +406,8 @@ walk, run from a default state). Mystic Shield's arm-0 shot
 (`cort_mystic_shield_mid_cast`, `34` vsyncs into its `0x40` frames) tweens the
 yaw from where `0x6F` left it, so held to the capture's whole counter the
 engine opened the shot `42` units further round (yaw `56` against retail's
-`14`, camera `.986`); held short, it reads `22` (camera `1.000`, image `.993`
-to `.999`). The eight units left are the counter rate, not the shot: the
+`14`, camera `.986`); held short, it reads `22` (camera and image
+`1.000`). The eight units left are the counter rate, not the shot: the
 capture's own tween table (pitch `288` of `0x200` at `8` a vsync, yaw `14`
 at `2` a vsync onto `0`) puts retail's arm-0 shot `36` vsyncs in, opening
 from yaw `86`. The replay opens from `94` because the hold stands the counter
@@ -463,8 +460,7 @@ the band run long, so a capture can sit half a pass off it:
 On the arm's first pass the drive stretches one pass a step longer
 (`World::stretch_battle_frame`, settled on the pass after), which moves both
 clocks onto retail's; the gate then lands on retail's word, and the display-lag
-retake two passes back on retail's displayed frame (`.952` to `.960`, the
-per-vsync replay's `.961`).
+retake two passes back on retail's displayed frame.
 
 **Ahead of the seed pass (`SpanGate::Landed`).** `0x00`, `0x0A` and `0x0B` run
 before the seed pass copies the next actor into `ctx[+0x13]` from `ctx[+0x274]`
@@ -532,8 +528,8 @@ an orbit clock. `evil_medallion_rage_battle` is one.
   start's Auto pool arm (`FUN_801F0450`) built it from weighted `rand()`
   picks. Landed on those bytes, the replay strikes three times before Gobu
   Gobu's knockdown (`9`, `19`, `31` accumulated) where retail's frame shows
-  `2 HIT`, `TOTAL 19`, and both bodies stand further off retail's ground
-  (`image` `.832` to `.759`), so the drive keeps the engine's own picks. Why
+  `2 HIT`, `TOTAL 19`, and both bodies stand further off retail's ground (`image` down
+  `.073`), so the drive keeps the engine's own picks. Why
   retail's strike loop ends after the second hit is open.
 - **A frame older than the surface.** `arts_input_start_gala_nail` sits in
   the arts entry `0x50` with all thirteen HUD glide records at `elapsed`
@@ -541,7 +537,7 @@ an orbit clock. `evil_medallion_rage_battle` is one.
   capture's own pass, and the frame on screen is the Auto / Command prompt
   `0x78`, with retail's member close-up already landed. Driven to the
   prompt instead, the engine frames the prompt's target (case `1` on the
-  member's `+0x1DD`) rather than the close-up (`image` `.866` to `.255`),
+  member's `+0x1DD`) rather than the close-up (`image` down `.611`),
   so the drive keeps the entry's frame until that framing is settled.
 - **A stream that reaches on the wrong swing.** `battle_map01_frog_strike` holds
   the queue `06 06 06` at strike cursor `2`, on its first clip `0x06` at

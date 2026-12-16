@@ -133,10 +133,8 @@ ticked on time (`map01`'s credits record with the ambient emitter
 `FUN_801D6058` spawned after it, `conc3_mist_night_free` with its grade
 actor). For the second, a gate with no wait meets the glide on a game frame
 the step above retail's frames left (`ScriptGate::glide_lead`):
-`credits_rimelm_walkaway_pcsx` position `.971` to `1`,
-`ending_vignette_rimelm_walkaway` `.982` to `1`, `conc3_mist_night_free`
-facing `.941` and npcs `.929` to `1`, `juui1_vortex_party_flying` image
-`.979` to `.999`.
+`credits_rimelm_walkaway_pcsx` and `ending_vignette_rimelm_walkaway` read position `1`,
+`conc3_mist_night_free` facing and npcs `1`, `juui1_vortex_party_flying` image `1.000`.
 
 A glide armed while a mover still lives is the engine's to time, not the
 state's. `FUN_801DD310` looks the live mover up by its tick word (`jal

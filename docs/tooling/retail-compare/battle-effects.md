@@ -105,8 +105,8 @@ lag's passes are the history's newest whole ones (`rewound_passes`). The channel
 block `+0xB4..+0xBA` / `+0xC8` steps the same way, `(rate * delta) >> 6` a pass
 (`0x80021E90..0x80021F98`), and the position `+0x14` / `+0x18` by
 `((trig * speed + (vel << 12)) * delta) >> 18`, so they are taken back on the
-same passes; over the battle stills that moves five by under `.0004` (Lizard Tail
-`.9615` to `.9618`, `rim_elm_gimard_victory` `.9084` to `.9083`). Taken back
+same passes; over the battle stills that moves five by under `.0004` (Lizard Tail up,
+`rim_elm_gimard_victory` down). Taken back
 at `rate >> 3` a vsync, Call Wave's rays at lean rates `68`, `-114` and `-21`
 stood `4`, `6` and `2` units off the displayed roll two step-`4` passes back,
 and a ray under a pixel wide breaks into other dashes on so small a turn:
@@ -134,8 +134,7 @@ the state's screen), and its screen is two passes behind the RAM: the
 youngest wave not yet seated, the oldest still at radii `256 / 384`, out
 past the screen's corners. The replay's waves stood on its own passes and
 drew rays into the top corners where retail's frame has none; seated off
-the RAM a lag back the top `60` rows read mae `.13` (`.53`), `image` `.937`
-to `.938`. What was left of that still, a cream body near the camera at
+the RAM a lag back the top `60` rows read mae `.13` (`.53`). What was left of that still, a cream body near the camera at
 `x >= 256` in rows `112..140`, was the camera's walk back, not the body:
 the dolly the cast walks moves the eye alone, and the walk back reads it
 as the table it is ([a shot that moves the eye alone](battle-drive-capture.md#a-shot-that-moves-the-eye-alone)),
@@ -156,8 +155,7 @@ shape `1` fans its three pairs `C8 >> 3` apart). Four of the twenty in
 `battle_rugi_rogue_rogue_thunder_mid_cast` stand on the switch pass at
 `384`; taken back on `-96` they drew at `480`, two and a half times retail's
 beam, where the frame on screen drew `288`. Taken back across the switch, the
-three Rogue strikes read `0.871` to `0.976` (Thunder), `0.918` to `0.981`
-(Flame) and `0.921` to `0.971` (Wind). A program the walk cannot follow (a
+three Rogue strikes read `1.000`. A program the walk cannot follow (a
 loop, a variable-size op, a PC not past a wait) keeps the single-rate
 rewind.
 
@@ -177,8 +175,7 @@ eight turns less than `rate / 8` a vsync, and the seat takes the bank back
 pass by pass on the frame step (`ram_read::passes_delta`), not
 `(rate >> 3) * lag`. The Rogue rays turn at `+0x84` between `-15` and `15`:
 a ray at `6` turns `3` a step-`4` pass, where the per-vsync rewind held it
-still, a pixel or two round at the screen's edge (Thunder `.889` to `.947`,
-Flame `.931` to `.971`, Wind `.915` to `.948`).
+still, a pixel or two round at the screen's edge.
 
 The Rogue strikes' two glows are a clock too. Arm 0 seats the white glow
 `0x801F9058` and the element's coloured one once (`ELEMENT_STRIKE_FLUSH_SPARES`),
@@ -189,8 +186,8 @@ own step-`4` passes, which never stand on retail's wait:
 radius `290`, and the replay drew its frame from wait `952`, one vsync short
 of the displayed frame, a step of blue dimmer across the whole disc. While a
 PROT 0964 id (`0xAF..=0xB2`) is acting, the seat takes both glows off the RAM
-a display lag back with the rays (Thunder `.801` to `.889`, Wind `.866` to
-`.915`; Flame and Element Change unchanged).
+a display lag back with the rays (Thunder and Wind rise; Flame and Element Change are
+unchanged).
 
 ## A turning effect part's banks are a clock
 
@@ -239,7 +236,7 @@ it short of black (`fan_fading_through_lag`): the kill test at
 `0x80022BB4..0x80022BB8` jumps past the post-VM clamp, so the level reads
 past `0x1000`. `meta_summon_mid_cast`'s fan holds `0x132C`; its newest table
 drew the rays black at `0xFFA` and the displayed frame at `0xCC8`, where the
-replay's own fan stood at `0xFFA` and drew none (`image` `.998` to `1.000`;
+replay's own fan stood at `0xFFA` and drew none (`image` `1.000`;
 `freed_summon_mid_cast`'s fan, mid-fade at `0x996`, `1.000`).
 
 A growing default-arm node is the same clock on another block. A draw-kind-4
@@ -291,7 +288,7 @@ effect script stomps code `0x83` at frames `1`, `5`, `9` and `13`, and a `0x70`
 capture stands him on the walked ground, so the replay's walk takes no steps.
 The three `koru_*_mid_cast` states hold three of those rings under him, the
 flat gold ellipse of nested bands (radii `224`, `448`, `672`, scale `3072`); the
-replay drew none of them, and seated they read `image` `.974` to `.997` each.
+replay drew none of them, and seated they read `image` `1.000`.
 The engine's own walk stomps the same rings (a cast-sequence film of
 `koru_pre_gigaton_press` shows them from arm 2 on), so the gap was the seat's,
 not the game's.
@@ -391,7 +388,7 @@ walker's child tick run forward from the seed sweep (frame 0, one decrement
 into its first hold) dates every live puff: `19, 15, 11, 7, 3` sweeps, a pair
 each, one four-sweep pass apart. The dead pair is the next pass older, `23`,
 retired by the RAM's pass and on frame 6 four sweeps back, the far end of the
-cloud: seated, `image` `.958` to `.989`. The rule wants evenly stepped live
+cloud: seated, it lifts `image` by `.031`. The rule wants evenly stepped live
 ages (three at least), no more dead slots on the batch than the oldest live
 group, a dead age that has retired, and children that do not move. What
 remains on the frame is the creature and camera, which the image gate still
@@ -445,11 +442,10 @@ past the displayed frame, as on a capture saved mid-pass.
 
 Routing every consumer through the phase measured that way moved more images
 down than up -
-`gimard_burning_attack` `.872` to `.712` (its module walk yaw taken back one
-pass instead of two), `battle_vahn_tri_somersault_super` `.948` to `.912`,
-`cort_evolved_final_crisis_mid_cast` `.997` to `.970`,
-`cort_mystic_circle_mid_cast` `.991` to `.970`, `s5_tetsu_battle` `.996` to
-`.995`. The last but one moved on the step alone: reading a clamped history
+`gimard_burning_attack` by `.160` (its module walk yaw taken back one
+pass instead of two), `battle_vahn_tri_somersault_super` by `.036`,
+`cort_evolved_final_crisis_mid_cast` by `.027`,
+`cort_mystic_circle_mid_cast` by `.021`, `s5_tetsu_battle` by `.001`. The last but one moved on the step alone: reading a clamped history
 entry as a step-`4` pass for every consumer (the frame driver's own rule for
 that pass) lengthened a lag the consumers were measured on at the
 history-max step `3`. The routing is reverted; the two-pass law and
@@ -464,7 +460,7 @@ flash-out at the RAM actor's own value (`199`, `197`); their screens are one
 5-bit step brighter than that table's raster (`scripts/mednafen/ot-raster.py`),
 one pass of a fade draining `2.125` a vsync, where the two-pass law stood the
 replay's flash a pass too young. Gating those frames a pass later on the
-fade moved their sparks off retail's (`horn` `image` `.985` to `.979`), so
+fade moved their sparks off retail's (`horn` loses `.006`), so
 the gate keeps the law and the image child steps only the fades on, by
 `display_lag - display_fade_lag` vsyncs, after the gate's own flash
 alignment (`LEGAIA_SEAT_FADE_LEAD`, `World::lead_screen_fades`).

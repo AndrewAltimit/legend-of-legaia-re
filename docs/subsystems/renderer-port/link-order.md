@@ -57,7 +57,7 @@ actor tick hands it to the floor sampler (`jal 0x80019278` at `0x8003BC98`), whi
 `0x800000` over a cell without bit `0x1000` (`World::landmark_near_buckets`). On
 `map01_tree_revival_cutscene` the Genesis Tree's castle carries it (`+0x10 = 0x08808880`), and its
 walls link ten buckets in front of the revival's additive cloud sheet behind them; without it the
-sheet washed the castle's lower half (`.961` to `.966`). The ground cells
+sheet washed the castle's lower half. The ground cells
 keep their own `(max SZ >> 5) + 14` bucket (`FUN_801F89B8`). The stage's `flags.w` lane
 carries the curvature scale on the world map, so the draw-order word rides in `flags.z`
 above the occlusion bit, and the near-bucket shift of `320` `SZ` is taken by that scale.
@@ -322,8 +322,7 @@ after the opaque ones, the planet reads bright blue
 against `1.000`). On the battle stills the order raises fourteen, the most on a backdrop
 trunk and a creature's shadow (`battle_vozz_mushrin_strike` `1.000`,
 `battle_rikuroa2_golem_strike` `1.000`), and drops two
-(`battle_vozz_viguro_thunder_break_mid_cast` `1.000` to `.998`,
-`battle_jou_cort_181_strike` `.989` to `.988`). Grade `disassembly` (the leaves) +
+(`battle_vozz_viguro_thunder_break_mid_cast` by `.002`, `battle_jou_cort_181_strike` by `.001`). Grade `disassembly` (the leaves) +
 `capture` (the table). On such a frame the page draws the ground shadows from a stream of their own
 (`play_battle_fx_shadow_*`), linked with the bodies; on any other they ride its effect
 stream. The host pair's `cast_doomsday` scene films the cast on both.
@@ -346,10 +345,9 @@ triangle weights the near rim `2/3` where the mean weights it `1/2`, so the port
 sorts it in front of the smoke and the frame shows the pit's dark wedges over it.
 Keyed on the quad's mean, the pit sorts behind the near smoke as retail's table
 draws it: `chitei2_cort_pre_mystic_shield` reads `.9889` against `.9830` on both film
-seats. Across the retail-compare stills six rise (`conc3_ceremony_mist_pillar` `.988`
-to `.992`, `battle_tunnelb_nova_scythe_wind_mid_cast` `1.000`,
+seats. Across the retail-compare stills six rise (`conc3_ceremony_mist_pillar` `1.000`, `battle_tunnelb_nova_scythe_wind_mid_cast` `1.000`,
 `chitei2_cort_pre_guilty_cross` and `chitei2_cort_pre_mystic_circle` to `1.000`) and one
-falls, `credits_eddoman_fullscreen_pcsx` `.9955` to `.9946`; no film of the seru, enemy
+falls, `credits_eddoman_fullscreen_pcsx` by `.0009`; no film of the seru, enemy
 or arts sets falls more than `.0002`. Grade `disassembly` (the leaf) + `capture` (the table).
 
 The retail table of Dohati's Chaos Breath, arm 1, shows the class
@@ -360,8 +358,7 @@ of the screen to below its bottom, and the body's packets (CLUTs
 belly stands in front of the ring wherever it reaches past the ring's radius.
 
 Worked on Sol Tower's shell: `battle_kor_dead_bone_strike` `1.000`,
-`battle_korb2_kemaro_strike` `1.000`, `battle_kor_spoon_strike` `.966`
-to `.984`.
+`battle_korb2_kemaro_strike` `1.000`, `battle_kor_spoon_strike` `.998`.
 
 Two primitives at exactly one mean depth, such as Genocidal Cannon's four
 overlapping octagon nodes over one side-band page, keep the first one drawn:
@@ -386,7 +383,7 @@ draw a ghost at its own pose with `DRAW_ORDER_FAR_BUCKETS` (the page's `meanDept
 (`prim_near_reject::ot_buckets_view_depth`). The clean frame keeps the stand-in,
 each ghost scaled about the eye until it stands past its body, which a depth
 buffer needs and a link does not. On the battle stills the link rises fifteen and
-drops none: `battle_jou_nighto_v3_eye_beam_mid_cast` `.976` to `.994`,
+drops none: `battle_jou_nighto_v3_eye_beam_mid_cast` `1.000`,
 `battle_deene_ironman_jagged_earth_mid_cast` `.983`,
 `battle_vahn_tri_somersault_super`.
 

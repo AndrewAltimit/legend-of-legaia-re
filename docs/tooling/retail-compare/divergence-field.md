@@ -422,8 +422,7 @@ at `(5312, 4032)` in `rim_elm_zoom_intro`, where retail holds it at `-256`.
 Drawn on the seat's floor plus the script's displacement, the strip sat
 about `270` units low, and the sky behind the cliff rim read as a scripted
 camera caught mid-move. The displacement of a floor follower is the floor's
-rise between seat and stand (`World::object_draw_displacements`); the frame
-scores `0.981` to `1.000`.
+rise between seat and stand (`World::object_draw_displacements`); the frame scores `1.000`.
 
 The tell is in the per-draw comparison
 ([comparing a frame draw by draw](image.md#comparing-a-frame-draw-by-draw)): one draw's corners sit a constant

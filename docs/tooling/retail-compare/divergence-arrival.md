@@ -26,7 +26,7 @@ a compose the port gets wrong:
   (`retail_fog_tint`, `LEGAIA_SEAT_FOG_TINT`): each byte ramps through its
   own slot of the ramp pool `0x801C66A0`, so a byte still ramping is taken
   back the two frame steps between the newest frame and the screen
-  (`retona` `27 -> 38`, `.9386` to `.9906`; `concnow_field_door_hop`, ramping
+  (`retona` `27 -> 38`; `concnow_field_door_hop`, ramping
   `0x80 -> 90`, `105 -> 106`).
 - `keikoku_chest_open` shows the party HP readout over a chest whose record
   is already running: the chest actor (`P1`, `+0x50 = 19`) is engaged
@@ -113,7 +113,7 @@ yaw sweep left into a wall: its staging descriptor reads yaw `233`, which the
 engine composes to the unit, and the live yaw `220`, where the last moving
 frame left it. The image child lands retail's three angles after its snap as
 well (`RetailObs::seat_angles`, `LEGAIA_SEAT_ANGLES`,
-`ZoneFollow::seat_angles_after_snap`); the frame reads `.979` to `1.000`.
+`ZoneFollow::seat_angles_after_snap`); the frame reads `1.000`.
 The `camera` channel's yaw tolerance absorbs a 13-unit miss, which is why it
 read `1.000` against a frame that did not.
 
@@ -258,8 +258,7 @@ eye where the state holds it. So the zone camera
 keeps what a seat landed, with the pose its snap composed (`SeatHold`), while
 the player stands on the seat, and re-lands it on any later snap of the same
 pose there. `town01_npc16_dialogue_first_page` read `1.000`,
-`v0_1_pre_battle_tetsu` `1.000`, and the two Mei house doors
-`0.971` / `0.982` to `1.000`; the card-boot states that snap again move a few
+`v0_1_pre_battle_tetsu` `1.000`, and the two Mei house doors `1.000`; the card-boot states that snap again move a few
 thousandths each.
 
 The hold keys on the player's footing as well as the spot, and a seat stands
@@ -408,8 +407,8 @@ the frame on screen, which still shows the swap before it. A wait that runs
 out clears the cursor, steps over itself and yields ahead of the next swap
 (`0x800388AC..0x800388C0`), so a cursor of `0` past a `0x05` dates the swap by
 the whole wait. Two of the panels swap every six vsyncs, two passes at step `3`,
-so they are caught there on both Disco King states: `koin3_disco_king_talk_open`
-reads `.991` to `1.000`, and `koin3_disco_king_points_box` `1.000` with the
+so they are caught there on both Disco King states: `koin3_disco_king_talk_open` and
+`koin3_disco_king_points_box` read `1.000` with the
 walls' strobe above. The hall's beams are not part of it: they are placed
 objects on clip `2`, all on one cursor, and stand on retail's frame. The dance floor's
 palette cells are on the strobe the photosensitivity section describes

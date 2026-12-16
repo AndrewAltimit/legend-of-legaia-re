@@ -363,8 +363,7 @@ the next pass on, the port's golem held the installer's rate `2` for a pass, com
 pass late and stood one keyframe behind retail's for the rest of the cast: its limbs read
 up to `1.4%` wider on screen and a share of its semi-transparent packets linked a bucket
 deeper. Seated with its seat-pass tick (`World::run_seat_pass_node_tick`), the replay
-reads `16`, `28`, `40` from the same seat, and the strict films read Thunder `.955` to
-`.974`, Flame `.973` to `.999` and Wind `.993` to `.997`. Grade `capture`.
+reads `16`, `28`, `40` from the same seat, and the three strict films rise. Grade `capture`.
 
 **Element Change's flame cones turn with the passes.** Arm 0 seats the emitter `0x801F8EB8` on
 the caster's `+0x34` trio and `+0x44` angles (`jal 0x80050ED4` at `0x801F8AB0`). Its program sets

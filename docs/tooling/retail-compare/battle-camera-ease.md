@@ -55,9 +55,8 @@ is put as far short of the engine's endpoint as retail's live focus stood
 from its, while the engine glides. `player_steal_skeleton_pre` is the case:
 yaw `3239` four passes into its ease onto `2358`, the case-7 focus `110` /
 `122` short of an endpoint the engine's lands `16` off, where the engine's
-own glide had closed to `20` short (`camera` `.976` to `1.0`, `image` `.786`
-to `.929`; `battle_noa_miracle_art_combo`'s displayed frame `.644` to
-`.782`). Under a yaw that is itself only within the ease band, the focus
+own glide had closed to `20` short (`camera` and `image`
+`1.000`; `battle_noa_miracle_art_combo`'s displayed frame `.996`). Under a yaw that is itself only within the ease band, the focus
 keeps the engine's own: carried there, `rim_elm_gimard_victory` (focus
 endpoints `102` apart), `rim_elm_gimard_seru_capture_before` and
 `battle_melee_hit_spark` all fell.
@@ -173,8 +172,7 @@ the engine's on its own pose) passes the test and is seated on the displayed
 value whatever the two holds read. `koru_pre_*` (yaw `3445` to `3496` on case
 8, then `3595` on case 7; depth `6730` to `5998`; pitch `4073` to `4061`) read
 `image` `.735` one pass back, `.906` two with the pitch held, and `.976` with it
-walked; `cort_evolved_card_pre_doomsday` (depth `6270` to `5922`) `.820` to
-`.996`, and its patched twin `cort_evolved_pre_doomsday`. A
+walked; `cort_evolved_card_pre_doomsday` (depth `6270` to `5922`) `1.000`, and its patched twin `cort_evolved_pre_doomsday`. A
 target on its knockdown or get-up (case 8 on the held passes too), a framing
 style `2` / `3` and a monster's pull-in keep the one-pass pose.
 
@@ -195,20 +193,18 @@ that stood a few rows high in the engine were the held pitch.
 
 Replayed
 casts are left out but for the summon invoke `0x32`: their close-ups and
-module shots measured worse aligned (`shiny_refactor_gimard_precast` `.904`
-to `.861`, with the camera channel level), so the step table there is not the
+module shots measured worse aligned (`shiny_refactor_gimard_precast` down `.043`, with the camera channel level), so the step table there is not the
 whole of what retail framed. The invoke is the exception, below, and so is
 a module shot still walking on an arm that polls the creature stream
 (`cast_module_camera::creature_poll_arm`, `RetailBattle::module_cam_aligned`):
 the shot walks on through retail's read, which the replay's resident stream
 never waits on, so the headless seed takes the RAM's pose and the image child
 the pose walked back along the shot's own table, built once on the arm
-(`vera_summon_mid_cast`, PROT 0905's arm 3: `camera` `1.0`,
-`image` `.985` to `.996`). Aligned on PROT 0930's side-band wait instead,
-`horn_summon_mid_cast` fell `.988` to `.976`. A
+(`vera_summon_mid_cast`, PROT 0905's arm 3: `camera` and `image` `1.000`). Aligned on PROT 0930's side-band wait instead,
+`horn_summon_mid_cast` fell by `.012`. A
 correct camera can also cost a frame whose content differs: aligned,
 `battle_melee_hit_spark` films the engine's mid-somersault Vahn closer up
-(`camera` `.948` to `.990`, `image` `.566` to `.536`). The `super_queue_replace_*`
+(`camera` up `.042`, `image` down `.030`). The `super_queue_replace_*`
 trio, captured two passes into `0x14`, read pitch `128` at rest in retail's
 table - tilted by an earlier action's style - against the engine's `3`; with the variant pinned and the origin aligned the trio's frames read `.547` (`.331` without), the remaining gap the per-art yaw and the approach focus.
 
@@ -243,8 +239,8 @@ steps read `17` frames, `66` vsyncs, `15` at step 4 against retail's `17`,
 
 A monster's strike takes the pin and the stamp on the same terms as a party
 member's action; a monster cast does not (its Magic arm stores `0` over the
-roll, and stamped across the cast states `battle_map01_lippian_kiss_of_death_mid_cast`
-framed `.916` to `.843`). The strike keeps the seed's roll too - Attack makes no store of its
+roll, and stamped across the cast states `battle_map01_lippian_kiss_of_death_mid_cast` lost
+`.073` of its camera). The strike keeps the seed's roll too - Attack makes no store of its
 own - and the in-fight arm reads bit 1 as the shot's tilt: across the
 26 strike captures retail's pitch is `128` exactly where `ctx[+0xD]` has bit
 1 (`battle_korb2_medusa_strike` `3`, `battle_chitei2_kemaro_lv2_strike` `1`).
@@ -271,7 +267,7 @@ the rule: stood on the capture's stream from the start, every strike of that
 seat matched the gate and the fight reached the phase rounds earlier, which
 moved the strikes a stream already reached both ways
 (`battle_korb2_medusa_strike` `1.000`,
-`battle_doman_killer_wolf_strike` `.973` to `.954`).
+`battle_doman_killer_wolf_strike` down `.019`).
 `battle_tower_guardian_strike` reached its phase on one stream of the list,
 which the Guardian's corrected cast clip
 ([monster casts the drive relies on](battle-drive-capture.md#monster-casts-the-drive-relies-on)) took away; it reaches on the
@@ -320,8 +316,8 @@ body does not play. And it lands a walked-in charge cast whose image child
 keeps the gate's frame (`RetailBattle::walk_in_shot_aligned`): the three Koru
 mid-casts hold the wind-up entry (`5` / `6` / `7`) at cursor `0` on the live
 slot and the run entry `1` at `136` on the displayed one, the run clip the
-walk-in played (`image` `.943` to `.976` each; the walk's floor rings
-[seated](battle-effects.md#a-turning-effect-parts-banks-are-a-clock) take them to `.997`). Thunder Needle's arm 2 raises the caster's node `+0x42` on the pass it stages the wind-up (`0x801F7760`), so that frame draws Koru without the floor clip too (`RetailBattle::engine_image_displayed_floor_clips`, `LEGAIA_SEAT_DISPLAYED_FLOOR_CLIP`): the RAM holds `+0x42 = 1`, but its finished ordering table draws Koru through the dispatcher's bank 2, flat quads the table renderer never emits. `koru_thunder_needle_mid_cast` reads `.987` on that seat, `.975` without. The walk itself is the fourth case
+walk-in played (`image` `1.000` with the walk's floor rings
+[seated](battle-effects.md#a-turning-effect-parts-banks-are-a-clock)). Thunder Needle's arm 2 raises the caster's node `+0x42` on the pass it stages the wind-up (`0x801F7760`), so that frame draws Koru without the floor clip too (`RetailBattle::engine_image_displayed_floor_clips`, `LEGAIA_SEAT_DISPLAYED_FLOOR_CLIP`): the RAM holds `+0x42 = 1`, but its finished ordering table draws Koru through the dispatcher's bank 2, flat quads the table renderer never emits. `koru_thunder_needle_mid_cast` reads `.987` on that seat, `.975` without. The walk itself is the fourth case
 (`RetailBattle::walk_arm_follow_aligned`): arm 0 of a walking body queues the
 walk clip with the `+0x1DC` bump (PROT 0952 at `0x801F72C4..0x801F72D0`), which
 commits it mid-clip on the next anim tick, so a capture one pass into the walk
@@ -339,8 +335,8 @@ on passes the history stores as the clamp `0x2BC` the frame step reads `3`
 where the passes ran `4`, so the replay's frame stands short of the screen
 while the rings name the keyframe it showed. `cort_evolved_card_doomsday_mid_cast`
 holds Cort's clip `7` on a cursor ring of `128, 96, 64`, `32` a pass, which is
-`8` a vsync over four-vsync passes; the retake drew `80`, and the ring's `64`
-reads `image` `.894` to `.997`. Across the corpus's cast states the seat also
+`8` a vsync over four-vsync passes; the retake drew `80`, and the ring's `64` is worth
+`.103` of `image`. Across the corpus's cast states the seat also
 lifts `battle_teien_berserker_stone_circle_mid_cast`,
 `battle_nilboa_neo_grude_power_up_mid_cast` and
 `battle_taiku_thermo_void_accessories_mid_cast`, and moves no state down by

@@ -24,7 +24,7 @@ Shapes the corpus separates, each with what it indicates:
 | retail word held by a flag the entry script already consumed (`garmel`'s `0x196`) | script progress: the track was started by a beat that has since cleared its trigger flag, so a card load would not restart it |
 | camera depth and position off on an ending vignette (`ending_vignette_rimelm_walkaway`) | the credits walk against the camera glide: a frame of residue left ([ending vignettes are mid-script](divergence-arrival.md#ending-vignettes-are-mid-script)) |
 | camera eye X / Y a few units off retail's on a scripted glide whose law lands every other axis exactly (`urudre2_dark_floor` `(0, -5)`, `conc3_ceremony_mist_monsters` `(12, -13)`) | the screen shake (`_DAT_8007B630 != 0`): the RAM eye carries that frame's jitter pair (scene control block `*(0x801C6EA4)` `+0x18` / `+0x1C`, two `rand()` draws), and the displayed frame is the pass before, whose pair the RAM no longer holds |
-| camera eye X / Y a few units off retail's on a settled scripted shot, the shake at rest (`conc3_ceremony_noa_box` `(2, -4)`) | the pair live when the shot snapped: the player tick's `FUN_801D9D30` takes it back out of eye X / Y on its next frame, so the shot stands that far off the script's eye for as long as it holds. It is `rand()` history; the image child stands a scripted shot with no glide in flight on the RAM's eye X / Y and pair (`LEGAIA_SEAT_SHAKE`), `.4919` to `.9978` |
+| camera eye X / Y a few units off retail's on a settled scripted shot, the shake at rest (`conc3_ceremony_noa_box` `(2, -4)`) | the pair live when the shot snapped: the player tick's `FUN_801D9D30` takes it back out of eye X / Y on its next frame, so the shot stands that far off the script's eye for as long as it holds. It is `rand()` history; the image child stands a scripted shot with no glide in flight on the RAM's eye X / Y and pair (`LEGAIA_SEAT_SHAKE`) |
 | a translucent near-camera body brighter or wider in the engine frame (`theeder_summon_mid_cast`, `nivora_duel_pre_megaton_press`) | the near-camera ghost (`0x8300_0000`, bank 2, `B + F/4`) a frame or two off the displayed one, not a blend defect ([below](#a-near-camera-ghost-is-checked-against-retails-own-packets)) |
 
 ## The other framebuffer
@@ -332,7 +332,7 @@ measured as its frame less the same frame with the ghost's colours zeroed.
   retail framebuffers (the displayed one at VRAM `y = 244` and the one
   being built at `y = 4`) show a fainter ghost than retail's own packets
   predict, which is open; seated on the captured heading `1933` (the replay
-  leaves Che on `2048`) the frame rises `.893` to `.899`.
+  leaves Che on `2048`) the frame rises by `.006`.
 - `theeder_summon_mid_cast`: the yellow blade at the bottom right is the
   third Gilium's leg (word `0x87FF2020`, the Venom tint under the ghost
   mode). Retail draws the same blade in the frame it is building (VRAM
@@ -377,7 +377,7 @@ the displayed pose: under a follow re-armed every pass that table names a pose
 the camera never stood on. `battle_tunnelc_xain_bloody_horns_mid_cast`'s table
 walk reads yaw `2578`, where Noa clears the radius and draws solid; the chain
 reads `3090`, ten units off the displayed `3100`, where she ghosts as retail
-draws her (`image` exact `.916` to `.946`, the `_2` twin `.914` to `.947`).
+draws her (`exact` `.9991`, the `_2` twin `.9966`).
 `battle_jou_party_noa_super_tempest_open` reads `1.000`: the chain's
 pass ghosts Vahn, standing beside the camera, where the table walk drew him
 solid across the right of the frame.

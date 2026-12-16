@@ -45,7 +45,7 @@ stood some `0x700` round. The drive waits out each glide before it presses
 toward the cursor - a harness pacing, which no play path reads - and walks the
 cursor onto the captured monster (`BattleDrive::Menu`'s `pick`). On a
 three-monster rugi fight recorded for the cursor (Barra, Barra, Slippery)
-that moved the camera `.875` to `1.000` and the frame `.717` to `.996`; the
+that puts the camera and the frame on `1.000`; the
 Gaza cursor states are unchanged.
 
 **Arts strings.** A party seat whose committed queue `+0x1DF..+0x1EE` holds an
@@ -109,8 +109,7 @@ same state byte. Three refinements:
   `1945`, where the art's own arm reads `1817`) and no glide of the engine's
   agrees with its endpoints. The capture takes the live pose outright
   (`RetailBattle::camera_behind_commit`, `LEGAIA_SEAT_CAM_BEHIND_COMMIT`,
-  `BattleCamera::align_commit_pass`): `image` `.678` to `.706`, `camera`
-  `.986` to `1.0`.
+  `BattleCamera::align_commit_pass`): `camera` `1.000`.
 - **Speed lines.** The rays behind the banner are a static part, the
   effect-script table arm's code `45` (record `0x801F5628`, library mesh
   `13`; codes `10`, `46` and `47` seat the same fan). Its program never
@@ -133,11 +132,10 @@ confirms on the next tick everywhere else, so on these captures it holds the
 cursor until the camera has landed (`ActionSteer::harvest_pacing`,
 `CorpusEntry::harvest`): the round's first framing then starts where retail's
 did. `battle_ropeway_party_gala_flying_knee_mid` reads `image` `.996`,
-`camera` `.964` to `.981`; `battle_garmel_party_noa_lizard_tail_mid` `.819` to
-`.891`; `battle_garmel_party_vahn_hyper_elbow_mid` takes its `camera` to `.997`
-while its frame falls `.834` to `.749`, the focus `30` units off on the image
+`camera` `1.000`, `battle_garmel_party_noa_lizard_tail_mid` `.999`;
+`battle_garmel_party_vahn_hyper_elbow_mid` gained camera by it while its frame fell `.085`, the focus `30` units off on the image
 child's walk back. A state the probe did not play keeps the next-tick confirm:
-paced the same way, `battle_vahn_tri_somersault_super` fell `.957` to `.823`.
+paced the same way, `battle_vahn_tri_somersault_super` fell by `.134`.
 
 **The strike loop's framed body.** That focus was not the walk back's. Case 7
 re-arms every pass on the midpoint of the attacker's and the target's body pairs,

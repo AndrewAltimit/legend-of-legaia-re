@@ -486,8 +486,8 @@ and every pass of arm `0xD` copy the victim's position trio `+0x34..+0x3B` over 
 (`lwl` / `lwr` off the victim, `swl` / `swr` to the handle's `+0x14`,
 `0x801F7BA0..0x801F7C30` and `0x801F7D34..0x801F7DC4`): the cone falls with the victim
 from `-8192` and stands round it on the floor. Left on their seat the four hung in
-the sky over the creature (`World::barra_dive_parts_on_victim`; arms `0xD` to `0xF`
-`.956` / `.946` / `.983` to `1.000` / `.990` / `.999`, the `0x8F` film `.987` to `.999`).
+the sky over the creature (`World::barra_dive_parts_on_victim`; on the victim, arms `0xD` to
+`0xF` read `1.000`, `.990` and `.999`).
 Grade `disassembly` + `capture`.
 
 The module's stage byte `ctx[+0x278]` is ported by hand too

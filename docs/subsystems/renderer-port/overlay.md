@@ -142,10 +142,9 @@ numeral on screen, fading, so two `419`s stand stacked where a cleared frame
 draws one. The ring fills while the latch reads `2`
 (`World::battle_frame_ring_keep`, which both hosts' ring-keep reads), since the
 latch rises at the solo commit, long before the backdrop is out.
-`LEGAIA_DIAG_NO_ART_WASH=1` leaves it unarmed (a probe). On the arts films'
-`--retail-steps` replays, state `0x1F` of Tri-Somersault goes `.819` to `.951`
-and the film `.947` to `.967`; Dragon Fangs `.953` to `.973`, Super Ironhead
-`.968` to `.974`. Grade `disassembly` for the arm, `capture` for the films.
+`LEGAIA_DIAG_NO_ART_WASH=1` leaves it unarmed (a probe). On the arts films' `--retail-steps` replays
+the wash lifts Tri-Somersault (its state `0x1F` most), Dragon Fangs and Super
+Ironhead. Grade `disassembly` for the arm, `capture` for the films.
 
 The play page does the same under PSX rasterisation: `LegaiaPsxTarget`
 ([`webgl-psx-target.js`](../../../site/js/webgl-psx-target.js)) holds the same ring,

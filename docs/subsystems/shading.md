@@ -398,7 +398,7 @@ the browser host marks its screen quads the same way and passes its mesh pass th
 cut as a link `w` (`play_dither_cut_w`, `setDitherCut`), which a primitive
 linked nearer than it compares its own link with; the far-bucket ground grid
 keeps the frame's word on both. On a Cross Beam frame the two hosts' pictures
-are then the same pixel for pixel (`host-pair.mjs --scene cast_cross_beam`). The three Cross Beam films read `.993` where they read `.945` to `.969`
+are then the same pixel for pixel (`host-pair.mjs --scene cast_cross_beam`). The three Cross Beam films read `.993` where they read up to `.048` lower
 with the bit up through the table.
 
 Every other caller of `SetDrawMode` (`FUN_80059010`) a battle can reach, by its

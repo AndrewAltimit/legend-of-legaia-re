@@ -115,8 +115,7 @@ at `0x801F83B8`, ahead of the `+0x16E & 4` guard and the roll. The tint then eas
 home through the knockdown, and the body lies in its own colours when the defeat
 fade takes it. With the arm left raised the victim lay solid red, the dead-idle
 fallback (which wants arm `0`) never put it into the fade, and arm `0x14`'s poll of a
-dead victim's colour held `56` ticks past retail's (`0x8B`'s arm `0x14` `.969` to `.991`
-on retail's steps, `194` ticks to retail's `138`). Grade `disassembly` + `capture`.
+dead victim's colour held `56` ticks past retail's (`0x8B`'s arm `0x14` ran `194` ticks to retail's `138`). Grade `disassembly` + `capture`.
 
 Arm 16 turns the victim by `sin(W) / 2` a pass and lifts it `-sin(W) * d >> 14`
 (`nova_motion`), so the shots of arms 14..18 and the lift all scale with the

@@ -41,7 +41,7 @@ case aims at those positions - case 6 on a caster, case 0 on a member, case
   seed's formation recentre (`jal 0x801EFE44` at `0x801E2D44`) has moved
   every combatant since that frame was built, and the image child stands
   them on the ring's slot instead (`RetailBattle::engine_image_ground_snaps`;
-  `super_queue_replace_*` `.938` to `.996`). Elsewhere the RAM's pair
+  `super_queue_replace_*` `1.000`). Elsewhere the RAM's pair
   stands, except for the acting party seat in the strike loop
   (below). A struck monster stood on its body pair (reaction clip
   `2..=5` / `0x0B`, not the acting seat) is the exception. The hit's push
@@ -73,8 +73,7 @@ case aims at those positions - case 6 on a caster, case 0 on a member, case
   Vahn backs off his struck target `(111, -285)` -> `(119, -303)` ->
   `(122, -310)` on one `0x0F` swing;
   `battle_melee_hit_spark`'s follows Gimard `+5` a frame on Somersault,
-  and `battle_vahn_tri_somersault_super` reads `.987`
-  to `.997`.
+  and `battle_vahn_tri_somersault_super` reads `.994`.
 - **A monster strike that moved inside the lag on the clip it showed.** A
   monster in the strike loop whose displayed clip is the RAM's (no commit
   in the window, not a walk on the clock) but whose live pair the ring
@@ -90,8 +89,7 @@ case aims at those positions - case 6 on a caster, case 0 on a member, case
   retail's puts the whole body off with it. The target therefore takes the
   ring's displayed pair as well, after the alignment, in the strike loop and
   in a monster special's `0x2B..=0x2D` (`RetailBattle::displayed_target_seat`).
-  `battle_melee_hit_spark` reads `1.000`, `battle_deene_lapis_strike`
-  `.979` to `1.000`, `battle_noaru_slippery_v2_strike` `.999`.
+  `battle_melee_hit_spark` reads `1.000`, `battle_deene_lapis_strike` `1.000`, `battle_noaru_slippery_v2_strike` `.999`.
 - **After-image ghosts on the displayed frame.** The ghost walk
   ([`FUN_80049348`](../../subsystems/battle-actor-rendering.md#the-after-image-ghost-walk-fun_80049348))
   re-poses each ghost from the history ring's cursor `+0x17A` and live pair
@@ -116,9 +114,8 @@ case aims at those positions - case 6 on a caster, case 0 on a member, case
   `battle_nilboa_gi_delilas_strike`'s walker had cut its live pair back at a
   loop end inside the walk's depths, so retail's two ghosts trail the body by
   pairs the replay's ring, begun on the seat, never held;
-  over the battle states seventeen others rise, Jewel Beam's Orb `.951` to
-  `.996` and the Tail Fire Gimards `.984` / `.978` to `.990` / `.987`, and
-  none falls.
+  over the battle states seventeen others rise, Jewel Beam's Orb and the Tail Fire Gimards
+  among them, and none falls.
 - **Heading.** On a capture past the end signal each placed combatant takes its
   heading `+0x46` (a `:facing` field after `:x:z`). The attack band's recompute
   stores it every frame of a swing and nothing turns the actor back, so the
@@ -134,8 +131,7 @@ case aims at those positions - case 6 on a caster, case 0 on a member, case
   partway into the swing (SCUS `0x800478A0`), not the swing's commit: a capture
   on the action's first swing whose target still idles in the RAM has not been
   turned (`battle_ropeway_party_gala_flying_knee_mid`: Gala on `0x0E` at cursor
-  `2`, the Killer Bee on the `2592` its own last turn left; `image` `.539` to
-  `.598`).
+  `2`, the Killer Bee on the `2592` its own last turn left).
 
   The heading moves the approach. The range law `FUN_8004E2F0` measures the
   attacker's live pair against the target's body pair, which is the live pair
@@ -181,9 +177,8 @@ case aims at those positions - case 6 on a caster, case 0 on a member, case
   and `.9470` at `4`, `6` and `8`). Monster seats draining a hit's blend take
   it the same way (`battle_jou_zenoir_v3_strike` `.9996`,
   `koru_*_mid_cast`..`.987`). `taiku_topaz_pre_hyper_heal` holds `0x17C0`
-  on all three seats and reads `.991` to `1.0`, `rugi_berserker_3_pre_spore_gas`
-  `.994` to `1.0`. On `battle_taiku_topaz_hyper_heal_mid_cast` (`.988` to `.977`)
-  retail draws far Vahn with the near-camera ghost's mode bits, which the
+  on all three seats and reads `1.000`, as `rugi_berserker_3_pre_spore_gas` does. On
+  `battle_taiku_topaz_hyper_heal_mid_cast` (down `.011`) retail draws far Vahn with the near-camera ghost's mode bits, which the
   engine's frame does not raise, and undimmed he stands out brighter than the
   dimmed body did. This is a harness seat.
 - **A bystander dim still easing.** A clip commit whose header byte `+0x87` is
@@ -205,7 +200,7 @@ case aims at those positions - case 6 on a caster, case 0 on a member, case
   record 0 draws the dim's flat `0x606060`, which the replay had drawn too.
   `battle_ropeway_orb_heal_mid_cast` holds `0xC0` on the three party
   seats and its displayed table ghosts Vahn and Gala in a flat `0x4F`: seated
-  seven vsyncs back (`0x1A0`) it reads `exact` `.8850` to `.9917`,
+  seven vsyncs back (`0x1A0`) it reads `exact` `.9923`,
   `battle_cave01_theeder_thunderbolt_mid_cast` `.9999`,
   `battle_dolk_drake_ghost_windhash_mid_cast` `.9993`, and no other
   battle still moves. `LEGAIA_DIAG_S4_NO_DIM_LANES` turns it off.

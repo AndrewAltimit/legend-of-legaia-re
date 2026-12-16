@@ -198,9 +198,7 @@ at most `0x100` (`0x801F823C..0x801F8280`), and the packet links at the two
 ends' average (`0x801F8340..0x801F8384`). Arm 9's shot stands at the creature's
 mouth, where both ends are inside that band, so the prongs are thick bolts
 crossing in front of the body; at the fixed one-pixel width, composited without
-a link, they were hairlines. On `--retail-steps` the `0x82` film reads `.998`
-against `.986`: arm 9 `.961` to `1.000`, arm 12 `.927` to `.988`, arm 13 `.970`
-to `.991`. Arm 12's first frame stays at `.85`: its one pair projects through
+a link, they were hairlines. On `--retail-steps` the `0x82` film reads `.998`: arm 9 `1.000`, arm 12 `.988`, arm 13 `.991`. Arm 12's first frame stays at `.85`: its one pair projects through
 arm 11's close shot, which the rest tip stands behind, and retail's frame holds
 a screen-wide wedge the port's projection does not reproduce. Grade
 `disassembly` + `capture`.

@@ -258,7 +258,7 @@ rendezvous fall where the parts' own waits put them. Arm 7's record is the charg
 seated on the creature's display trio (`a0 = creature + 0x3C`, `0x801F6F6C`): a
 `--retail-parts` recording holds it at `(-3, -269, 386)`, the body's centre, over a seat
 at `(0, 0, 492)`. On the seat anchor the ball stood off the body and showed as a glint
-on one claw (`0x87`'s arms 8 and 9 `.965` / `.967` to `1.000` on retail's steps). The seating arms `2`, `3`, `4` and
+on one claw (`0x87`'s arms 8 and 9, `1.000` on retail's steps). The seating arms `2`, `3`, `4` and
 `6` run on the caller's frame instead, right after the frame's part tick
 (`World::seat_viguro_stager_spawns_now`), as retail's call inside the caller's step
 seats them: queued to the next tick, every ring arm 12's emitter `0x801F8158` seats

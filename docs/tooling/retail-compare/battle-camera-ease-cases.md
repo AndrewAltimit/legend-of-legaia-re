@@ -42,11 +42,11 @@ last sixteen frame times in RAM
 and the step is their maximum - but only that window of it. A capture in
 `0x33` / `0x34` whose step is not the engine's `2` has the drive install
 it while the engine sits in that state (`RetailBattle::frame_step_seed`,
-`LEGAIA_BATTLE_FRAME_STEP` for the image child): `theeder` `image` `.380`
-to `.538`, `nighto` `.876` to `.984`. The seed stays off pad drives, which
+`LEGAIA_BATTLE_FRAME_STEP` for the image child): `theeder` and `nighto` read `image`
+`1.000`. The seed stays off pad drives, which
 play every earlier round through the same states - seeded there,
 `battle_vahn_tri_somersault_super`'s drive reached its round 380 ticks
-later (camera `.864` to `.663`). With the camera's tweens kept in display
+later (camera down `.201`). With the camera's tweens kept in display
 frames under any step, a replayed cast in the module states `0x35` /
 `0x36` measured mixed (`gimard_burning_attack` `image` `+.022`, `camera`
 `-.026`), so those stay at the default step too.
@@ -85,8 +85,8 @@ read as "`0x6F` arms no framing". That walk lands one increment short on
 a capture still closing on its yaw: `battle_map01_gomboo_steal_mid_cast`'s
 yaw (`21` a unit, `183` to go at step `3`) drew `147` units back, where
 the table's walk put it at `126`, the backdrop eight pixels across
-(`image` `.824` to `.916`; `battle_bubu2_wailing_bird_power_up_mid_cast`
-`.927` to `.940`; `zora_glare_petrify_pre` holds `.999`).
+(`image` `1.000`, as `battle_bubu2_wailing_bird_power_up_mid_cast` and
+`zora_glare_petrify_pre`).
 The yaw endpoint walks with the counter's drift as well
 ([a case-6 framing's yaw walks with the counter](displayed-frame-shots.md#a-case-6-framings-yaw-walks-with-the-counter)). And a capture
 that reads `0x70` may be this pass still: once the load is done `0x6F`
@@ -192,7 +192,7 @@ stood at `(-4, -330, 378)`. A ramp younger than the
 lag is seated too: `battle_garmel_party_gala_flying_knee_mid`'s began
 three vsyncs before the RAM's pass on a six-vsync lag, and the state's own
 ordering tables (`ot-raster.py`) put its rays where the RAM's position
-does, three pixels left of the replay's point (`.969` to `.987`;
+does, three pixels left of the replay's point (`.996`;
 `battle_garmel_party_noa_lizard_tail_mid` `.999`,
 `rim_elm_gimard_victory` unchanged).
 ## A combo cluster that landed early
@@ -205,7 +205,7 @@ the `DAMAGE` label at rest on `x = 208`, the frame on `228`). The cluster
 opens the pass after the damage write that pushes the numeral
 (`FUN_801E805C`), so the newest numeral's ring timer `ctx[+0x85C]` clocks
 it: its age less two passes, less the display lag
-(`combo_cluster_timer_seat`; `image` `.938` to `.953`).
+(`combo_cluster_timer_seat`; `image` `.999`).
 ## A numeral that sank instead of rising
 
 Retail's floating value rises
@@ -288,10 +288,9 @@ newest passes' steps back, and its anchor taken as the struck body's
 display trio off the actor's ring slot behind the displayed pass (the
 framing's slot, [a shot armed after the displayed frame](displayed-frame-shots.md#a-shot-armed-after-the-displayed-frame)); the
 image child projects it under its own camera, which stands on the
-displayed pass's walked-back pose. `battle_jou_party_vahn_chain_late`
-reads `.967` to `.984`, `battle_garmel_party_vahn_hyper_elbow_mid` `.988`
-to `.999`, `rim_elm_gimard_victory` `.996`;
-`battle_gimard_tail_fire_a` `.987` to `.984` and `_b` `.990` to `.988`,
+displayed pass's walked-back pose. `battle_jou_party_vahn_chain_late` reads `1.000`,
+`battle_garmel_party_vahn_hyper_elbow_mid` `.999`, `rim_elm_gimard_victory` `.996`;
+`battle_gimard_tail_fire_a` and `_b` lose `.003` and `.002`,
 their single numeral two to three pixels left of retail's on a knockdown
 whose ring trio the projection reads off the engine's camera.
 ## A frame step the replay does not run
@@ -310,10 +309,10 @@ clip reaches the cursor the run's opening pass read
 and Gimard's reaction cursor (`36`) on retail's displayed frame. A
 history that never left its step is not seeded, nor a run on the base
 clip `0`, which names no swing (`cort_evil_seru_magic_mid_cast`'s
-state-`0x6F` run read `image` `1.000` to `.967`); over the whole state a
-never-left history measured both ways (`battle_noa_miracle_art_combo` step `3`, `.962` to
-`.972`; `battle_vahn_tri_somersault_super` step `4`, `.955` to `.861`).
-The step seed alone read `.887` to `.884`: the struck reaction's ray
+state-`0x6F` run lost `.033`); over the whole state a
+never-left history measured both ways (`battle_noa_miracle_art_combo` step `3`, up `.010`;
+`battle_vahn_tri_somersault_super` step `4`, down `.094`).
+The step seed alone cost `.003`: the struck reaction's ray
 burst (record `0x801F54B4`) drew shorter, because its lane weight is the
 replay's own clock and the table-form parts ticked once a vsync. On the
 battle pass's part tick ([effect-vm](../../subsystems/effect-vm.md)) the
@@ -350,7 +349,7 @@ clamp under bytes `3` / `4` over fifteen step-`3` entries; its cursor
 rings advance `24` a pass, and on the default `2` the replay crossed
 Gala's hit keyframe a pass early, so the struck monster drew its reaction
 at cursor `16` where retail's frame is the commit pass. Only this test reads it: applied to every reader of the run, it
-moved `battle_map01_lippian_kiss_of_death_mid_cast` `.999` to `.980`.
+cost `battle_map01_lippian_kiss_of_death_mid_cast` `.019`.
 ## A spell's damage is a draw
 
 `battle_gimard_tail_fire_a` / `_b` show
@@ -423,7 +422,7 @@ nearer (`camera_align::spell_close_up_tr_z_back`, only where the RAM's
 TR.z is that law over its own words). The Theeder Thunderbolt film shows the
 dolly at `25` or `26` a step-`2` pass. `battle_cave01_theeder_thunderbolt_mid_cast`
 holds accumulator `64` over depth `3072` (`3379`) and its screen stood on
-`3328`, which is where the near-camera Vahn draws: `image` `.977` to `.998`
+`3328`, which is where the near-camera Vahn draws: `image` `1.000`
 (`nighto_v3_eye_beam` `.996`, `pump_bat_windcutter`).
 ## On the battle-frame cadence the flash is aligned too
 
@@ -487,8 +486,8 @@ headless seed from the live pose, which the channel scores, and the image
 child from the **displayed** one, the live pose walked back two game
 frames along the step table (`displayed_cam_live`). Retail's RAM is one
 pass into the ease and the frame on screen older than it, so the RAM's
-pose lands the frame past retail's (`flute_spikefish_midcast` `.910` to
-`.810`) and the displayed one on it.
+pose lands the frame past retail's (`flute_spikefish_midcast` loses
+`.100`) and the displayed one on it.
 
 One pass into the ease is also one pass since its table was armed: the
 route arm re-arms case 6 on the close-up depth on the pass it stores
@@ -561,8 +560,7 @@ that much from the capture's cursor at the dispatch
 (`RetailBattle::with_inflight_idle`, `InflightCastSeed::idle`, the third
 `;` field of `LEGAIA_BATTLE_INFLIGHT`). Nobody is pushed, every live pair
 is the captured one at the phase, and the bodies land within `6` units of
-retail's. The frame reads `.874` to `.867`:
-what is left is a whole-frame shift of about seven pixels - the summon
+retail's. The frame score falls by `.007`: what is left is a whole-frame shift of about seven pixels - the summon
 close-up's focus on the displayed frame - and aligned for that shift the
 frame's error falls (mean `11.7` to `11.3`).
 ## A pose two frames on
@@ -600,8 +598,7 @@ third cycle, and the lane gate met the first cycle after the knockdown
 ended, a whole idle loop early. Where the capture's lane is still `0x200`
 and the victim plays a clip other than its idle, the drive also waits for
 the engine's victim to reach that clip's displayed cursor
-(`ActionSteer::fading_clip`, `RetailBattle::target_fade_clip`): image
-`.985` to `.998`. An action drive's age is
+(`ActionSteer::fading_clip`, `RetailBattle::target_fade_clip`). An action drive's age is
 the camera's close-up accumulator itself (`BattleCamera::close_up_accum`,
 `ctx[+0x87C]`), which every commit of the acting seat zeroes, a same-id
 re-commit included (`0x8004BF74`): the Spirit band stages its clip at
@@ -626,8 +623,7 @@ reaches the swing at `+3803`, after rounds of party swings that pushed Gaza back
 its approach lands at clip age `352`, short of retail's (the age-short
 re-run), framing a Gaza `800` units along a walk retail's never took -
 retail's is parked on its seat at `(0, 1490)` by the dead Move clip.
-Neither stream frames retail's pose, so the drop to `0.899` (image
-`0.608` to `0.503`) is which stream won, not a camera defect. A seed that
+Neither stream frames retail's pose, so the drop to `0.899` (image down `0.105`) is which stream won, not a camera defect. A seed that
 re-aimed the monster's first swing (the strike twin of the replayed
 cast's target) brought it to `0.924` but cost `battle_gaza2_park_0x19`
 its image, and was not kept.

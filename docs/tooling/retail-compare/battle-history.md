@@ -52,7 +52,7 @@ ahead of the seed have staged nothing yet and count as out of flight
 (`rikuroa_caruban_pre_fire_breath`'s Caruban fills the frame: `1.000`). The summon band's invoke and
 freeze (`0x32..=0x34`) are seated the same way: they stage no clip on the
 victim before the module's hit, so `gimard_summon_start`'s idling Gobu Gobu
-reads its loop's own clock (`.955` to `.979` on the battle-frame cadence,
+reads its loop's own clock (`1.000` on the battle-frame cadence,
 where the replay's loop phase had drifted two keyframes). `zeto_big_wave_mid_cast`'s
 caster idles through PROT 0946's band in a close-up the sway fills, and seated
 on retail's cursor the frame reads `.959` against `.520`. Outside the band an
@@ -77,21 +77,19 @@ it idles: the hit that stages its reaction has not landed, and nothing else
 in the action touches its loop (`battle_korb2_warhalf_strike`'s Vahn, walked
 onto at idle cursor `0` on the displayed frame). So does a party strike's
 monster target (`battle_ropeway_party_noa_sonic_javelin_open`'s
-Orb, whose idle bob stood it a sphere's height off retail's: `.794` to `.854`), past
+Orb, whose idle bob stood it a sphere's height off retail's: `1.000`), past
 the first swing's commit too: the attacker stands on its seeded ground, so the
 commit's range step onto the target's body pair (`0x8004BF7C..0x8004C118`) no
 longer decides where the body is drawn (`battle_ropeway_party_gala_flying_knee_mid`'s
-Killer Bee on idle cursor `24`, `.985` to `.992`;
+Killer Bee on idle cursor `24`, `.996`;
 `minigame_muscle_dome_retail_red_piura_vahn_strike` `1.000`). So does a monster cast's
 party target idling through the cast band `0x28..=0x2F`, which stages nothing
 on the victim before the hit (`battle_nilboa_aluru_v2_aluru_cannon_mid_cast`'s
-Vahn, a close-up, `.874` to `.964`; `battle_deene_ironman_jagged_earth_mid_cast`
-`.871` to `.961`, `battle_tower_guardian_windhash_mid_cast` `1.000`). So does the patient
+Vahn, a close-up, `1.000`; `battle_deene_ironman_jagged_earth_mid_cast` `.983`, `battle_tower_guardian_windhash_mid_cast` `1.000`). So does the patient
 of a Spirit / Item band action `0x3C..=0x3F` while it idles: `0x3C` stages the caster's
 commit clip alone, `0x3D` and `0x3E` wait on that clip, and the first clip the band can
 stage on the target is the flight hit's reaction (`+0x1DC |= 4`, `0x801E19D8`)
-(`battle_nilboa_amethyst_heal_mid_cast`'s Amethyst A under its twin's Heal, `.984` to
-`1.000`; the Spoon Hyper Heal stills rise too). So does the acting monster
+(`battle_nilboa_amethyst_heal_mid_cast`'s Amethyst A under its twin's Heal, `1.000`; the Spoon Hyper Heal stills rise too). So does the acting monster
 idling in the strike loop `0x1E` with its first swing staged: the idle runs
 from the end of its walk or close-in.
 
@@ -104,10 +102,9 @@ its get-up (`+0x1D9 = +0x1DA = 4`, `+0x1DC = 4`, the history ring at
 `+0x17A` showing the knockdown's last keyframe seventeen frames back) where
 the replay's knockdown had two keyframes left. The seat runs the
 knockdown's natural end first - the death arm, the fade's arm `2`, the
-get-up commit - and then lands the get-up's cursor (`.971` to `.981`, with the fade's additive draw
+get-up commit - and then lands the get-up's cursor (with the fade's additive draw
 [restored](../../subsystems/battle-actor-rendering.md#how-the-tint-words-reach-the-pixel)). A monster's other reactions stay on the
-replay's clock: seated on its knockdown, `rim_elm_gimard_victory` read
-`.888` to `.883`.
+replay's clock: seated on its knockdown, `rim_elm_gimard_victory` loses `.005`.
 
 A seat that moves a body's pair moves what rides on it, and the Mystic Shield's
 sphere rides Cort's a pass late. The shield arm copies its seat's trio
@@ -263,11 +260,11 @@ older, from the last actor's Done tail, so a monster near the camera draws as a
 
 | State | `camera` | `image` |
 |---|---|---|
-| `kor_ghost_knight_pre_v_windhash` | `.593` to `1.0` | `.254` to `.925` |
-| `chitei2_kemaro_v2_pre_lava_breath` | `.638` to `1.0` | `.256` to `.887` |
-| `ropeway_curry_devil_pre_cross_beam` | `.655` to `1.0` | `.266` to `.883` |
-| `deene_garnet_pre_heal` | `.590` to `1.0` | `.363` to `.932` |
-| `rugi_rogue_pre_rogue_wind` | `.564` to `1.0` | `.507` to `.959` |
+| `kor_ghost_knight_pre_v_windhash` | `1.000` | `1.000` |
+| `chitei2_kemaro_v2_pre_lava_breath` | `1.000` | `1.000` |
+| `ropeway_curry_devil_pre_cross_beam` | `1.000` | `1.000` |
+| `deene_garnet_pre_heal` | `1.000` | `1.000` |
+| `rugi_rogue_pre_rogue_wind` | `1.000` | `1.000` |
 
 ## Rewards already granted
 
@@ -296,9 +293,8 @@ won capture on the results frame or past it reads the report buffer
 without one (`RetailBattle::results_drop`), and the drive seeds that outcome
 (`ActionSteer::loot`, `BattleState::forced_drop`): the roll still draws. Rolled on
 the replay's own stream, `battle_jou_gala_finisher_hold_retail` showed a Healing
-Flower row retail's report does not have. With the level-up gate the two
-finisher holds read `image` `.841` to `.991` (Gala) and `.861` to `.994` (Noa),
-harness only.
+Flower row retail's report does not have. With the level-up gate the two finisher holds read
+`image` `1.000`, harness only.
 
 ## Field script state and surprise openings
 

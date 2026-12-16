@@ -82,7 +82,7 @@ Note for note the score is the same; a track reaches any bar `0.29 %` early, by 
 
 ## A state's pass
 
-The tick stream's phase against the vsync differs pass by pass, so a track's later pass keys some notes a vsync off its first. `--pass 0` stops where the state's `+0x90` wait matches to the tenth of a tick, its own phase: `0.842` to `0.971` on `minigame_slot_machine` (its ninth pass), `0.903` to `0.931` on `menu_status_town`.
+The tick stream's phase against the vsync differs pass by pass, so a track's later pass keys some notes a vsync off its first. `--pass 0` stops where the state's `+0x90` wait matches to the tenth of a tick, its own phase. `minigame_slot_machine` (its ninth pass) and `menu_status_town` are scored there.
 
 ## What the second-pass hunt found above the SPU
 

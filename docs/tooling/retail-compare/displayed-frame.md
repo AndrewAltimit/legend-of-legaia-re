@@ -25,8 +25,8 @@ inside the lag (`SpanGate::Results` with its hold `gp+0xA54` under the lag,
 `RetailBattle::results_opened_inside_lag`) takes it across the entry: the RAM
 has opened the report or loss window and dismissed the HUD, while the screen
 still shows the frame before, the party HUD up and the target plaque over it.
-`battle_jou_party_wipe_results_retail` (hold `3`, lag `6`) reads `.638` to
-`.755` on that retake alone. Three more pieces hold these frames:
+`battle_jou_party_wipe_results_retail` (hold `3`, lag `6`) takes `.117` of `image` from
+that retake alone. Three more pieces hold these frames:
 
 - **The state is the sequencer's phase.** Past the end signal the drive's
   "in its state" test (`BattleDrive::in_action_state`) asks for the gate's
@@ -48,9 +48,8 @@ still shows the frame before, the party HUD up and the target plaque over it.
   ([an arm halted inside its pass](#an-arm-halted-inside-its-pass)).
 
 With the label the Done band's list wipe removes
-([settled](../../reference/re-settled-threads/battle.md)), the wipe reads
-`1.000` and the Gala finisher `.623` to `.976` (`camera` `.955` to `.976`:
-the engine's opening tick has already stepped the results table once). The
+([settled](../../reference/re-settled-threads/battle.md)), the wipe and the Gala finisher
+read `1.000`. The
 rest keep the gate's own frame:
 
 | Gate | Why it keeps the RAM's frame |
@@ -93,7 +92,7 @@ walked the oldest pass back `3 * 28` where retail's frame stands `3 * 25` back.
 same move, stands past that walk back: its frame reads best `6` yaw units
 further round, as if the pass before chased an endpoint `10` to `22` units
 further than the counter's drift puts it. The walker tasks name it (yaw
-`3464`, the eye and focus a pass further back too: `.986` to `1.000`;
+`3464`, the eye and focus a pass further back too: `1.000`;
 [the walker tasks](#the-walker-tasks-name-the-root)). The child aligns its glide to that pose rather than the RAM's. On `nivora_duel_mid_blazing_slash` the case-6
 yaw still has `589` to go: two passes back the camera stands some `250`
 units round, the far ice crystals swing across the screen while the two
@@ -101,8 +100,7 @@ duellists hold still, and the frame read `0.611` against retail's with the
 crystals `70` to `90` px off. Every action drive but a `DoneHold` takes the
 displayed pose, also where its frame stays at the RAM's instant, and so does
 every command-menu drive, whose close-up is usually still easing in
-(`cort_evolved_battle_first_menu`, `koru_strip_forced`
-`.904` to `.945`, `evil_medallion_rage_battle` `1.000`, the four
+(`cort_evolved_battle_first_menu`, `koru_strip_forced` `.998`, `evil_medallion_rage_battle` `1.000`, the four
 `overworld_battle_bg_angle_*` frames to `.999`-`1.000`; no menu capture
 fell). The idle orbit that owns the yaw on the round prompt is the same
 clock: the battle tick takes `yaw -= step * 2` a pass (`0x801D07B8..0x801D07CC`),
@@ -117,7 +115,7 @@ round's turns-begun counter `0x801F69D0` (`0x801E2B9C`,
 Behind an earlier turn the arm drifts the yaw forward by the counter's `4 * step / 3`
 a pass, so the displayed frame stood that much short of the RAM's, each pass on its
 own step (`RetailBattle::display_wait_yaw_back`): `noaru_songi_pre_genocidal_cannon`
-`.986` to `.994`, `noaru_slippery_v2_pre_poisonous_breath` `1.000`. On the
+`1.000`, `noaru_slippery_v2_pre_poisonous_breath` `1.000`. On the
 round's first turn every pass orbits `-2 * step`, and the pass that began the
 round orbits twice. That pass opens in the commit confirm (`ctx[+6] = 0x6E`), so
 the battle tick `FUN_801D0748` orbits it (`0x801D0784..0x801D07CC`, on the flow
@@ -127,9 +125,8 @@ orbits state `0x00` again (`0x801E2A3C..0x801E2A6C`) before the arm zeroes the
 yaw counter and stores `0x0A`. The counter dates that pass: every `0x0A` pass
 after it adds the prologue's drift, so a counter of zero means the RAM's own pass
 began the round. `rikuroa_caruban_pre_fire_breath` (counter `0`, step `2`) stood
-twelve units round of the RAM's yaw on screen, not eight: `.954` to `.994`;
-`nilboa_koru_pre_dead_end_crisis` `1.000`, `taiku_topaz_pre_hyper_heal`
-`.979` to `.990`. Under the `Far` option the prologue skips its drift and its
+twelve units round of the RAM's yaw on screen, not eight: `1.000`;
+`nilboa_koru_pre_dead_end_crisis` `1.000`, `taiku_topaz_pre_hyper_heal` `1.000`. Under the `Far` option the prologue skips its drift and its
 orbit. The engine's camera does not double the opening pass: its action SM
 enters `0x00` for every actor's arm, not once a round, so the edge it sees is not
 the round's.
@@ -154,8 +151,8 @@ set increment on a zero gap had landed earlier than that pass, and the middle
 lands within a unit or two of the recording. On
 `battle_balden_devil_pump_multi_cutter_mid_cast` the pitch reads `64` on
 increment `1`; its recording stood at `59` two passes back, which is where the
-walk lands, and the frame reads `.950` to `.985` (`battle_noaru_barra_v2_multi_cutter_mid_cast`
-`.972` to `1.000`; no battle state falls). It is held to the magic band and to
+walk lands, and the frame reads `.996` (`battle_noaru_barra_v2_multi_cutter_mid_cast`
+`1.000`; no battle state falls). It is held to the magic band and to
 a table some other component still walks: a turning shot lands its yaw inside
 every pass with the rest idle, and the module states keep a once-built table's
 increments after landing. The strike band read mixed (`battle_cave01_theeder_strike`
@@ -182,8 +179,8 @@ pose and its own at the gate, and takes for the pitch and the yaw the root that
 lands on, where the gate gap is within `8` units, the carried pose within `4` of
 a root and a unit nearer the upper (`pick_displayed_roots`). The eye and the
 focus keep the lower root: their roots part by a unit or two, and picked this
-way they read lower on two stills and higher on none. Both Caruban stills rise
-(`.940` to `.994`, `.951` to `.995`, the yaw `3565`); of the nineteen
+way they read lower on two stills and higher on none. Both Caruban stills rise (the yaw
+`3565`); of the nineteen
 magic-band stills that carry a second root, no other moves.
 `battle_jou_orb_v3_grand_beam_mid_cast`'s replay carries its yaw to `68`
 against roots `47` / `44`, and keeps the lower.
@@ -192,8 +189,8 @@ No guard on the replay's landing parts the eye's and the focus's roots. Over
 the twenty-one magic-band stills that carry a second root they part by two or
 three units, inside what a replay lands on. Where the gate gap is zero the
 carried pose names the upper root twice, `battle_jou_orb_v3_grand_beam_mid_cast`'s
-TR z and `battle_rikuroa_caruban_fire_breath_mid_cast`'s TR y, and both read
-lower on it (`.998` to `.997`, `.999` to `.998`). The one still that reads higher
+TR z and `battle_rikuroa_caruban_fire_breath_mid_cast`'s TR y, and both read `.001` lower on
+it. The one still that reads higher
 on its upper eye and focus roots, `battle_nilboa_aluru_v2_aluru_cannon_mid_cast`,
   has its replay land on the lower focus x exactly. Taking
 every upper root instead costs the two Caruban stills `.02` each.
@@ -270,8 +267,7 @@ small gap's share lands inside the pass that task walks.
 `-297` and `-299` by case 8's tasks, is admitted on `-296..=-293` and stands
 on `-296`. Over the battle stills it names eleven
 frames and moves no other: `battle_kor_gaza_166_strike` `1.000`,
-`battle_jou_puera_v3_strike` `1.000`, `battle_melee_hit_spark` `.767`
-to `.921`, `balden_orb_v2_pre_jewel_beam` `1.000`,
+`battle_jou_puera_v3_strike` `1.000`, `battle_melee_hit_spark` `1.000`, `balden_orb_v2_pre_jewel_beam` `1.000`,
 `deene_ironman_pre_jagged_earth` `1.000`,
 `rim_elm_gimard_seru_capture_after` `1.000`,
 `battle_jou_vera_v3_strike`, `taiku_thermo_pre_void_accessories`,
@@ -293,8 +289,8 @@ the words an older task landed do, and only where the chain's arms bound a
 divisor. An even run has
 two middles, and the word stands on the one further from the endpoint.
 `battle_deroa_jette_shadow_break_mid_cast`'s focus x, walked `+1` a vsync at
-step 3 toward `-665` and admitted on `-671..=-669`, stands on `-670`: the
-still reads `exact` `.7261` to `1.0000`. A run of the same fight resumed from
+step 3 toward `-665` and admitted on `-671..=-669`, stands on `-670`: the still reads
+`exact` `1.0000`. A run of the same fight resumed from
 `battle_deroa_jette_strike` ([capture coverage](../capture-coverage.md#filling-the-worklist))
 reaches Shadow Break on the same `rand()` seed word with its yaw one unit off,
 and its own still behaves the same way: `.7619` on the chain, `1.0000` with its
@@ -303,9 +299,8 @@ yaw-15 fit the still once read (`.8541`) leaned the camera to stand in for
 the focus. `battle_map03_speed_wolf_terror_scream_mid_cast`'s focus z
 (`53..=55`) stands on `54`. Over the battle stills it
 moves nineteen, all up (among them `battle_jouind_gilium_lv3_thunder_storm_mid_cast`
-`.816` to `.990`, `battle_map02_high_gomboo_steal_mid_cast` `1.000`,
-`cort_evil_seru_magic_mid_cast` `1.000`, `battle_deene_lapis_strike`
-`.916` to `.999`). The even runs move seven more, all up:
+`1.000`, `battle_map02_high_gomboo_steal_mid_cast` `1.000`,
+`cort_evil_seru_magic_mid_cast` `1.000`, `battle_deene_lapis_strike` `1.000`). The even runs move seven more, all up:
 `battle_bubu2_wailing_bird_power_up_mid_cast` reads `.9997`,
 `nivora_duel_mid_blazing_slash` `.9988`, `player_steal_skeleton_pre` `.9573`
 (TR y admitted on `1020..=1021` under `1024`; a sweep reads `.9573` on `1020`,
@@ -331,18 +326,16 @@ The chain lands on every value a sweep or a film pinned:
 `koru_pre_*` to the unit (pitch `4058`, yaw `3598`, TR `(-113, 1280, 5995)`,
 focus z `-402`), where the walk back's lower root missed pitch and depth by
 three. On `battle_rugi_caruban_2_fire_breath_mid_cast` it names the walk's own
-roots (yaw `3562`, pitch `22`), not the replay's pick, and reads `.960` to
-`1.000`.
+roots (yaw `3562`, pitch `22`), not the replay's pick, and reads `1.000`.
 
 Over the battle states it names a pose on most re-armed framings and moves the
-image on about a hundred: `battle_bubu2_spoon_white_shield_mid_cast` `.956` to
+image on about a hundred: `battle_bubu2_spoon_white_shield_mid_cast`
 `1.000` (TR z `410` nearer the endpoint than the capture band's walk back), `battle_kor_shade_strike` `1.000`,
-`battle_map02_wolf_terror_scream_mid_cast` `1.000`, `koru_pre_*`
-`.991` to `1.000`, `battle_vozz_mushrin_strike` `1.000`, net about
+`battle_map02_wolf_terror_scream_mid_cast` `1.000`, `koru_pre_*` `1.000`, `battle_vozz_mushrin_strike` `1.000`, net about
 `+.4`. The frame's mean error falls on nearly every moved still. Two stills
 lose pixels within tolerance while their mean error falls:
-`battle_deene_ironman_jagged_earth_mid_cast` (`.999` to `.983`, mean error `8.9`
-to `8.2`) and `battle_deene_lapis_strike` (`.987` to `.978`, `8.6` to `5.7`);
+`battle_deene_ironman_jagged_earth_mid_cast` (down `.016`, mean error `8.9` to `8.2`) and
+`battle_deene_lapis_strike` (down `.009`, `8.6` to `5.7`);
 on both the backdrop lands and the residue left is on the bodies, which the
 walk back's camera had been covering. Grade `disassembly` for the tasks and
 the walker, `capture` for the sweeps and the film it meets.
@@ -362,8 +355,8 @@ and a word the predecessor held at increment `0` stood on its endpoint
 `battle_jou_gala_finisher_results_retail` the load window's case-8 stand-off
 tasks land the yaw on `3100` and then `3101` (the counter's drift moves the
 stand-off's endpoint), the focus on `(681, -117)` and then `(679, -119)`, and
-the results table's arc is its whole `369`: the frame stands on yaw `3100` with
-that focus, `image` `.570` to `.883`. Grade `disassembly` for the tasks,
+the results table's arc is its whole `369`: the frame stands on yaw `3100` with that focus,
+which is worth `.313` of `image`. Grade `disassembly` for the tasks,
 `capture` for the still.
 
 ## An older pass on a longer step than the history keeps
@@ -517,7 +510,7 @@ less the newest entry reads that byte, the two passes on screen take its two
 newest steps. `battle_map01_lippian_kiss_of_death_mid_cast` (bytes `2` / `4`,
 one clamp) shows it: its record-0 ground grid stands one step-`2` pass of
 the module shot behind the RAM's pose, and on step-`2` passes the displayed
-camera reads exact `.564` to `.9998` (on the rung's `3` it stood yaw `2` and
+camera reads `exact` `.9999` (on the rung's `3` it stood yaw `2` and
 TR z `55` off). The wait byte outranks the floor: the walker read that step
 when the RAM's pass ran, so a floor that fits the clamp's `4` does not move it.
 `battle_uru2_nurga_heal_mid_cast` (bytes `2` / `4`, a floor fitting `4`) holds
@@ -548,9 +541,9 @@ Taking the bytes' `4` there lifts monster casts
 (`battle_noaru_songi_genocidal_cannon_mid_cast` `1.000`,
 `battle_jou_aluru_v3_aluru_cannon_mid_cast` `1.000`, the stage
 ambient base `112` to `128`) and drops party strikes, whose hit-spark parts
-walk back by the display lag (`battle_vahn_tri_somersault_super` `.977` to
-`.969`, `battle_jou_cort_181_strike` `.963` to `.961`). The rule
-that once parted `nivora_duel_pre_megaton_press` (`1.000` to `.958`) moved no
+walk back by the display lag (`battle_vahn_tri_somersault_super` by `.008`,
+`battle_jou_cort_181_strike` by `.002`). The rule
+that once parted `nivora_duel_pre_megaton_press` (by `.042`) moved no
 pass step: its passes are step `4` both ways, but the walk-back takes the
 shots' divisor `0xC` only for steps that differ from `frame_step`'s rung, and
 with the rung at `4` it fell back on the largest increment's estimate, `7`
@@ -637,8 +630,8 @@ with the counter still on `0x200` is the walker pass right after the seed's
 arm. The `super_queue_replace_*` captures are that pass: yaw `3205` walking to
 `4062`, the `0x800` rung's endpoint. Walked back both passes along the seed's
 table the eye stood at depth `1965`, closer than any pose the seed's ease
-passed through; one pass back it stands at `2457`, and the frames read `.656`
-to `.744`.
+passed through; one pass back it stands at `2457`, and the frames
+read `1.000`.
 
 ## A walk-in body across arm 0
 

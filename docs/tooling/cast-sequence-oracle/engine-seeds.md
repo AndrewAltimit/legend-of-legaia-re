@@ -85,8 +85,7 @@ the pose (`World::dispatch_inflight_seed` under `seed_mp_unpaid`). Without it th
 films on `battle_jou_party_vahn_power_punch_open` whose patient is the third member pushed him
 and the monster standing beside him `(5, 7)` apart on the seed pass - live gap `(82, 112)`
 against a drawn `(90, 170)` and a window of `181` - where retail pushes them `(1, 3)` once,
-`29` vsyncs into the cast, and the patient's close-up carried the difference through the whole
-effect (`exact` `.834` to `.887`; `.993` to `.998` with the refresh). A harness seat: in play
+`29` vsyncs into the cast, and the patient's close-up carried the difference through the whole effect (worth `.053` of `exact`, and `.998` with the refresh). A harness seat: in play
 the port's recentre carries the pair with the body (`move_battle_pool`).
 
 The inject also holds the separation pass until the action seed's own pass has run

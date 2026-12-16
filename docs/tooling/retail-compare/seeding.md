@@ -111,8 +111,8 @@ sixteen clamps under scratchpad step bytes `4` / `4`, and a PCSX-Redux film
 from the first steps its camera mover `4` a pass. Of the library states whose
 newest entry is the clamp, all but one hold step byte `4`. Field and
 world-map states take the newest-entry rule (`frame_step`), and every rewind
-the step scales moves with it: the tree revival's rings and mist `.926` to
-`.961`, the Karisto vignette's walking cranes onto their displayed seat. A
+the step scales moves with it: the tree revival's rings and mist, and the
+Karisto vignette's walking cranes, onto their displayed seat. A
 battle state keeps the longest entry, its lag confirmed against the older
 ordering table's floor or the pacer's step bytes
 ([a drive's frame is the one the display showed](displayed-frame.md)).
@@ -171,7 +171,7 @@ engine verdict:
   `CC 36 51 60 0F 07 42`, Mei on `(12352, 1984)` facing index `7`, where her
   record `P1[21]` seats her on `(12288, 1984)` facing `0`; the heading seat
   below then turns her (`town0d_house_interior` / `town0d_house_free`:
-  `npcs` `.983` to `1`, `facing` `.963` to `1`, `image` `.977` to `.993`). The
+  `npcs`, `facing` and `image` read `1.000`). The
   engine reaches the seat itself (`engine-scene-host`'s
   `town0d_mei_arrival_seat_disc`). The off-map park literal is seated the same way: a
   placement retail holds on the park seat, whose flat a partition-2 beat
@@ -267,7 +267,7 @@ engine verdict:
   `town0e_epilogue_vahn_alone`, taken after the record retired, shows no
   readout where a card load past it does. The seed raises the bit when the
   state's word holds it (`RetailObs::menu_lock`, the image child's
-  `LEGAIA_SEAT_MENU_LOCK`; `image` `.965` to `1.000`). A state whose word
+  `LEGAIA_SEAT_MENU_LOCK`). A state whose word
   lacks it, `keikoku_chest_open` among them, keeps the engine's own HUD.
   A cutscene the scene's system loop spawned is history of the same kind.
   `town0e` `P1[0]` starts the ending's epilogue from its per-frame body:
