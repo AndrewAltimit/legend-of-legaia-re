@@ -300,6 +300,16 @@ frames the caster after it is put back, so arm 28's shot centres `z = 944`. Arm 
 spawns three fades: a white flash, a held blue grade parked in the part pool until arm 27's
 flush, and the delayed white-in, so arm 27 opens white.
 
+The creature's cursor moves `32` sixteenths a pass at rate `8` on step `4`, on retail and
+on the port alike. On the recording's vsyncs it reads `32` every five to seven, which is the
+pass running slow, not another cadence: keyed by action state, arm and pass, `creature.csv`'s
+clip, staged byte, cursor, position and facing agree on every pass of arms 11..28 of `s99`
+and of `chitei2_cort_pre_mystic_circle__AD`, and a pose read one or two keyframes either side
+drops `s99` by five points or more. What arms 11..24 lost was the table renderer's
+clip ([what a raised `+0x42` draws](../../subsystems/renderer/mesh-leaf.md#port)) and, on
+arms 11..13, the shrunk row's ground shadow drawn at its full radius; the film reads
+`exact` `.9998`. Grade `disassembly` + `capture`.
+
 Arm 22's sphere is not the cast's. The state holds Cort's
 [Mystic Shield](../../subsystems/cast-module/camera.md#the-mystic-shield-effect) from an
 earlier turn, and the actor pass copies the seat's render scale onto it every frame; arm 21

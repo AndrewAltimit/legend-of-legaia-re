@@ -436,6 +436,22 @@ fn terra_halves_the_rows_radius_with_its_scale() {
     assert_eq!(world.actors[e].battle.render_radius, Some(0x140));
 }
 
+/// PROT 0927 (Juggernaut)'s arm 0 does the same to its row
+/// (`0x801F6C78..0x801F6CAC`), and arm 27 puts both back
+/// (`0x801F80F0..0x801F8110`).
+#[test]
+fn juggernaut_halves_the_rows_radius_with_its_scale() {
+    let mut world = module_code_world();
+    let e = 1usize;
+    world.actors[e].battle.render_radius = Some(0x140);
+    world.apply_juggernaut_writes(0, true, 1, 0x99);
+    assert_eq!(world.actors[e].battle.render_scale, Some(0x800));
+    assert_eq!(world.actors[e].battle.render_radius, Some(0xA0));
+    world.apply_juggernaut_writes(27, true, 1, 0x99);
+    assert_eq!(world.actors[e].battle.render_scale, Some(0x1000));
+    assert_eq!(world.actors[e].battle.render_radius, Some(0x140));
+}
+
 /// A Ra-Seru module's creature rate store (`sb ..,0x21D(s4)`) is on the
 /// creature as the module's tick returns, ahead of the frame's anim tick:
 /// PROT 0934's arm `0x12` pass stores `4` and the same pass's clip advance

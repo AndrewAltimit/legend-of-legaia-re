@@ -200,7 +200,7 @@ from the first corner, every corner placed through the object's GTE state.
 The shader clip then stays on the body's untextured half only, and
 `LEGAIA_DIAG_TABLE_CLIP_SHADER=1` puts the textured half back on it.
 Juggernaut's emergence (`s99`, row 1's slab `-0x300..0`) reads `exact`
-`.9991` on retail's steps and words: a `--gte-at 0x80048E60` recording holds
+`.9998` on retail's steps and words: a `--gte-at 0x80048E60` recording holds
 every object's draw `RT` / `TR` equal to the port's through arms 11..14, and
 a RAM image of arm 14 drawn by `ot-soft` holds the dome's triangles cut to
 new corners (`(174,63)` / `(145,1)` / `(176,1)`, texel `V` `93` where the
