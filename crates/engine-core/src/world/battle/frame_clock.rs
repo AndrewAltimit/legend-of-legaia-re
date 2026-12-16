@@ -239,6 +239,7 @@ impl World {
         let mut grounded_diag = None;
         let mut leaf_terms = (-1i16, 0u16, 0i16);
         let mut leaf_price: Option<u16> = None;
+        let mut bank2_taken = 0u16;
         let census = if window_source {
             self.battle
                 .drawn_polys
@@ -408,12 +409,13 @@ impl World {
                         } else {
                             0
                         };
+                        bank2_taken = bank2;
                         let w = price(&u, c.shadows, leaf_backdrop, tick).saturating_add(read)
                         .saturating_add(walk)
                         .saturating_add(walker)
                         .saturating_add(builds)
                         .saturating_sub(short)
-                        .saturating_add_signed(bank2 as i16);
+                        .saturating_sub(bank2_taken);
                         if hud >= 0 {
                             w.saturating_add(hud as u16)
                         } else {
@@ -448,9 +450,12 @@ impl World {
                 // `245` read `681` and step `3`.
                 let grounded = grounded.filter(|_| self.battle_grounded_in_force());
                 // The fitted leaves' price of the same census, which a
-                // shout's poll ratios were fitted over.
-                if grounded.is_some() {
-                    leaf_price = Some(w);
+                // shout's poll ratios were fitted over: without the bank-2
+                // term too, as the ratios were fitted without it (a shout's
+                // polled frame is that work times the ratio, so the term's
+                // few hblanks moved Acrobatic Blitz's polled passes a vsync).
+                if grounded.is_some() || bank2_taken != 0 {
+                    leaf_price = Some(w.saturating_add(bank2_taken));
                 }
                 let priced = match (
                     self.toggles.battle_derived_frame_cost,

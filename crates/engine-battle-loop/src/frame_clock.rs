@@ -1013,12 +1013,16 @@ pub fn leaf_build_work(u: &crate::derived_cost::DerivedUnits) -> u16 {
 /// (`0x800453BC`, `0x80045584`): a kind-`18` culled triangle `68` cycles
 /// against `92`, a kind-`19` linked quad `208` against `236`
 /// ([`crate::derived_cost::LEAF_COSTS`]). A fate bank 2's leaf never reached
-/// in the library (an off-screen kind-`19`) counts nothing.
+/// in the library (an off-screen kind-`19`) counts nothing. An after-image
+/// ghost's bank-2 primitives are left out
+/// ([`crate::derived_cost::PrimTally::ghost_bank2`]): the fitted ghost unit
+/// ([`LEAF_UNIT_MILLI`]) stands on ghosts drawn on bank 2 and holds the
+/// saving already.
 pub fn leaf_bank2_cycles(p: &crate::derived_cost::PrimTally) -> i64 {
     use crate::derived_cost::LEAF_COSTS as L;
     // Rows of `LEAF_COSTS`: (bank 1, bank 2) of kinds 18 and 19.
     let mut total = 0i64;
-    for (b1, b2) in [(6usize, 7usize), (8, 9)] {
+    for (k, (b1, b2)) in [(6usize, 7usize), (8, 9)].into_iter().enumerate() {
         let (one, two) = (&L[b1], &L[b2]);
         let pairs = [
             (one.linked, two.linked),
@@ -1029,34 +1033,22 @@ pub fn leaf_bank2_cycles(p: &crate::derived_cost::PrimTally) -> i64 {
             if c1 == 0 || c2 == 0 {
                 continue;
             }
-            total += i64::from(p.leaves[b2][fate]) * (i64::from(c2) - i64::from(c1));
+            let n = p.leaves[b2][fate].saturating_sub(p.ghost_bank2[k][fate]);
+            total += i64::from(n) * (i64::from(c2) - i64::from(c1));
         }
     }
     total
 }
 
 /// Thousandths of [`leaf_bank2_cycles`]' saving a leaf-priced frame takes
-/// off: half. The leaves' fit prices a kind-`18` / `19` primitive by its
-/// topology and fate whatever its bank, so it reads a frame heavy in bank-2
-/// bodies (an art's ghosts, a monster struck down) over retail's, and a
-/// residual follows a misstated primitive price at about half its slope,
-/// the rest answered elsewhere in the fit
-/// (`docs/subsystems/battle-stage-camera/frame-cost-leaves.md`).
+/// off.
 pub const LEAF_BANK2_WEIGHT_MILLI: u64 = 500;
 
-/// What the leaves' intercept ([`LEAF_FRAME_BASE`]) reads with the bank-2
-/// term in place, over its own, in hblanks: the fit's frames held bank-2
-/// bodies at their average share, which its intercept and unit prices
-/// carried; with the term taking them off, the intercept refitted on the
-/// film sets' paired frames stands `2` higher.
-pub const LEAF_BANK2_BASE: i32 = 2;
-
-/// What a leaf-priced frame's bank-2 primitives move its work, in hblanks
-/// (`0` or less on any frame with a bank-2 body of note): [`LEAF_BANK2_BASE`]
-/// less [`leaf_bank2_cycles`]' saving at [`LEAF_BANK2_WEIGHT_MILLI`].
-pub fn leaf_bank2_work(p: &crate::derived_cost::PrimTally) -> i32 {
+/// What a leaf-priced frame's bank-2 bodies take off its work, in hblanks:
+/// [`leaf_bank2_cycles`] at [`LEAF_BANK2_WEIGHT_MILLI`].
+pub fn leaf_bank2_work(p: &crate::derived_cost::PrimTally) -> u16 {
     let saved = leaf_bank2_cycles(p).unsigned_abs() * LEAF_BANK2_WEIGHT_MILLI / 1000;
-    LEAF_BANK2_BASE - crate::derived_cost::hblanks(saved).min(0x7FFF) as i32
+    crate::derived_cost::hblanks(saved).min(u64::from(u16::MAX)) as u16
 }
 
 /// What a leaf-priced frame's weapon trails cost over the swept-band unit
@@ -2385,7 +2377,7 @@ mod tests {
         p.leaves[6] = [100, 100, 100];
         p.leaves[8] = [100, 100, 100];
         assert_eq!(leaf_bank2_cycles(&p), 0);
-        assert_eq!(leaf_bank2_work(&p), LEAF_BANK2_BASE);
+        assert_eq!(leaf_bank2_work(&p), 0);
         // Kind 18 bank 2: linked -6, off screen -3, culled -24 a primitive;
         // kind 19 bank 2: linked -28, its off-screen fate unreached, culled 0.
         p.leaves[7] = [10, 10, 10];
@@ -2397,7 +2389,10 @@ mod tests {
         p.leaves[7] = [1008, 179, 1019];
         p.leaves[9] = [1503, 0, 846];
         assert_eq!(leaf_bank2_cycles(&p), -73_125);
-        assert_eq!(leaf_bank2_work(&p), LEAF_BANK2_BASE - 17);
+        assert_eq!(leaf_bank2_work(&p), 17);
+        // An after-image's share is the ghost unit's.
+        p.ghost_bank2 = [p.leaves[7], p.leaves[9]];
+        assert_eq!(leaf_bank2_cycles(&p), 0);
     }
 
     /// An idle walk (one call, one sweep) is the leaves' base already; every

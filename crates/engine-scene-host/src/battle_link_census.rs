@@ -1135,6 +1135,10 @@ pub fn battle_link_count(
             scratch,
         );
         scratch.bank2 = false;
+        // The fitted ghost unit holds what bank 2 saves on an after-image
+        // (`PrimTally::ghost_bank2`).
+        let mut tally = tally;
+        tally.ghost_bank2 = [tally.leaves[7], tally.leaves[9]];
         out.ghosts += n;
         units.ghosts += 1;
         units.ghost_objects += objects;
