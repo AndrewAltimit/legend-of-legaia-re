@@ -1035,6 +1035,12 @@ pub struct BattleState {
     /// [`Self::separation_frame`] made, by engine slot. The pass's camera arm
     /// read the pairs ahead of them (`World::battle_pre_separation_live`).
     pub separation_nudges: Vec<(usize, i16, i16)>,
+    /// The strike loop's drift steps of frame [`Self::drift_frame`], by
+    /// engine slot: the pass's camera arm read the pairs ahead of them too
+    /// (`BattleActionHost::note_swing_drift`).
+    pub drift_nudges: Vec<(usize, i16, i16)>,
+    /// The battle frame [`Self::drift_nudges`] were made in.
+    pub drift_frame: Option<u64>,
     /// Battle VRAM `MoveImage`s a stage module issued this frame, in order.
     /// Applied to the host's battle VRAM by
     /// `World::apply_battle_vram_moves`; cleared at battle
@@ -2370,6 +2376,8 @@ impl BattleState {
             separation_frame: None,
             separation_tint_zero: [false; 7],
             separation_nudges: Vec::new(),
+            drift_nudges: Vec::new(),
+            drift_frame: None,
             vram_moves: Vec::new(),
             vram_scrolls: Vec::new(),
             cell_fx: Vec::new(),

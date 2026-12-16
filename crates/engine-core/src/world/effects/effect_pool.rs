@@ -688,14 +688,7 @@ impl World {
         angle: u16,
         sweeps: u8,
     ) {
-        if !self.effect_pool_live() {
-            return;
-        }
-        let mut master = None;
-        self.with_effect_pool(|pool, host, catalog| {
-            master = pool.spawn_by_ui_id(host, ui_id, world_pos, angle, catalog);
-        });
-        let Some(mi) = master else {
+        let Some(mi) = self.seat_effect_master(ui_id, world_pos, angle) else {
             return;
         };
         // The spawner seats an id-`4` / `0x13` trigger ahead of the pool
@@ -712,6 +705,25 @@ impl World {
         self.with_effect_pool(|pool, host, catalog| {
             pool.catch_up_master(host, catalog, mi, sweeps);
         });
+    }
+
+    /// Seat effect `ui_id`'s master and draw its children's legs, leaving the
+    /// trigger an id `4` / `0x13` queues in `pending_burst_triggers`: the
+    /// caller runs its burst ([`Self::seat_run_hit_bursts`]).
+    pub(crate) fn seat_effect_master(
+        &mut self,
+        ui_id: u8,
+        world_pos: [i16; 3],
+        angle: u16,
+    ) -> Option<usize> {
+        if !self.effect_pool_live() {
+            return None;
+        }
+        let mut master = None;
+        self.with_effect_pool(|pool, host, catalog| {
+            master = pool.spawn_by_ui_id(host, ui_id, world_pos, angle, catalog);
+        });
+        master
     }
 
     /// Run `walk` with the pool and the catalog out of the world, so the

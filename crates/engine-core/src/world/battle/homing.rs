@@ -473,9 +473,16 @@ impl World {
     /// frame's walker, which sweeps them with the rest; the table form stays
     /// queued for the host's routing.
     ///
-    /// The burst-trigger ids `4` / `0x13` are seated with their burst on the
-    /// spot (`World::seat_run_hit_bursts`): the trigger and its thirty-six
-    /// draws in the anim tick, then one walk over every master. With
+    /// The burst-trigger ids `4` / `0x13` run their burst
+    /// (`World::seat_run_hit_bursts`) once every spawn of the pass is seated:
+    /// its thirty-six draws fall behind the legs of the masters the same
+    /// script spawns after the trigger, and ahead of the one walk over every
+    /// master. A `--fx-spawns` recording of `battle_map03_scale_lizard_strike`
+    /// seats the trigger (`ra` `0x801DFE8C`) and then effect `1` on one seed
+    /// word, deals effect `1`'s sixteen leg pairs (`0x801DFF6C` /
+    /// `0x801DFFD4`), and only then the burst's first word (`0x801F3154`).
+    /// Run on the spot, the burst took the legs' words: every spark and every
+    /// puff of such a hit flew off another child's. With
     /// `WorldToggles::battle_burst_spawn_order` off they stay queued for the
     /// host's routing, behind the walk: the older masters' mirror draws then
     /// take the burst's first words. Returns whether a burst was seated
@@ -501,7 +508,7 @@ impl World {
             if early(&s) {
                 let at = [s.at.0, s.at.1, s.at.2]
                     .map(|v| v.clamp(i32::from(i16::MIN), i32::from(i16::MAX)) as i16);
-                self.spawn_effect_caught_up(s.effect, at, s.facing, 0);
+                self.seat_effect_master(s.effect, at, s.facing);
                 if vm::battle_burst::trigger_for_effect(s.effect).is_some() {
                     burst = true;
                 } else {
@@ -511,6 +518,8 @@ impl World {
                 self.battle.effect_spawns.push(s);
             }
         }
+        // The bursts behind every spawn of the pass, not inside their own.
+        self.seat_run_hit_bursts();
         self.casting.bursts_seated_in_pass = scenes..self.casting.active_action_fx.len();
         burst && busy
     }

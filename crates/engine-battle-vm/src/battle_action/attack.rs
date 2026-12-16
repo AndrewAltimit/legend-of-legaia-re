@@ -564,6 +564,7 @@ fn swing_drift<H: BattleActionHost + ?Sized>(host: &mut H, ctx: &BattleActionCtx
             None => (raw.0 >> 15, raw.1 >> 15),
         };
         host.set_actor_position(who, x.wrapping_add(dx as i16), z.wrapping_add(dz as i16));
+        host.note_swing_drift(who, dx as i16, dz as i16);
     };
     nudge(host, slot, facing, -SWING_DRIFT_SPEED);
     let target_facing = host.actor(target).map(|a| a.facing_angle);

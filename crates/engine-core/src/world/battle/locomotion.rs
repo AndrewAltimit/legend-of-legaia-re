@@ -1461,13 +1461,24 @@ impl World {
     /// and read the pairs there, one `jal` ahead of the separation
     /// (`jal 0x80051078` at `0x80047050`): the Done band's case 8 walks to
     /// where a body stood before the pass's nudge (after Doomsday the
-    /// evolved Cort's focus trails his walk by a pass).
+    /// evolved Cort's focus trails his walk by a pass). The strike loop's own
+    /// drift comes off too: `0x1E` frames at `0x801E36E8` and drifts at
+    /// `0x801E37C0`, so the art shot of `battle_jou_party_noa_ark_open`'s last
+    /// swing aims at `z` `822`, where Noa stood before the pass's step.
     // PORT: FUN_80046A20 (`0x80047048..0x80047050`, the camera's pairs ahead of the separation)
     pub(crate) fn battle_pre_separation_live(&self, slot: usize) -> Option<(i16, i16)> {
         let m = &self.actors.get(slot)?.move_state;
         let (mut x, mut z) = (m.world_x, m.world_z);
-        if self.battle.separation_frame == Some(self.battle_frame_id()) {
-            for &(e, dx, dz) in &self.battle.separation_nudges {
+        let frame = Some(self.battle_frame_id());
+        let b = &self.battle;
+        for (at, nudges) in [
+            (b.separation_frame, &b.separation_nudges),
+            (b.drift_frame, &b.drift_nudges),
+        ] {
+            if at != frame {
+                continue;
+            }
+            for &(e, dx, dz) in nudges {
                 if e == slot {
                     x = x.wrapping_sub(dx);
                     z = z.wrapping_sub(dz);
