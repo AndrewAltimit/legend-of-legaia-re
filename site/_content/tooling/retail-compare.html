@@ -42,7 +42,7 @@
   </figure>
   <div class="callout callout-limit" id="cast-sequence"><p class="callout-title">A still cannot see a cast</p><p>The corpus scores one frame per state, and a cast (a spell, a summon or a monster&rsquo;s special) runs for hundreds of vsyncs. A high image score on a <code>*_mid_cast</code> state therefore says that frame is close and nothing about the order, timing or length of the cast around it: an arm that runs late, a record seated all at once and a missing camera arm can all sit in frames no state holds. On most summons the state&rsquo;s one instant is the white flash, which the metric cannot see under.</p><p>Before treating a cast as matched, record it with the <a href="cast-sequence-oracle.html">cast-sequence oracle</a> (<a href="#cast-sequence-oracle">summary below</a>).</p></div>
 
-  <h3 id="reading-order">How to read this page and its companions</h3>
+  <h3 id="reading-order">Companion pages</h3>
   <p>Start with <a href="#running">Running it</a> and <a href="#reading">Reading the report</a>. The sections after them define the model the scores come from: what the corpus holds, what is read out of a state, how the engine is seeded for each kind of state, what each channel scores, and what the recurring kinds of low score mean.</p>
   <p>This page carries each of those in outline and stands alone. Most of the corpus&rsquo;s documentation, by length, is in three catalogues - the seeding model, battle states and divergence shapes - and they are reference material on five companion pages. Each entry there describes one piece of history a save state holds that a fresh engine session does not, and what the harness does about it; read the entry a report sends you to rather than a catalogue end to end.</p>
   <div class="table-wrap">
@@ -133,7 +133,7 @@ LEGAIA_SAVES_LIBRARY=... LEGAIA_EXTRACTED_DIR=... \
   <p>It builds only with <code>engine-shell</code>&rsquo;s <code>oracles</code> feature, which the driver passes to its own <code>cargo build</code>. A binary built without it names the feature instead of running (<a href="https://github.com/AndrewAltimit/legend-of-legaia-re/blob/main/crates/engine-shell/README.md#parity-oracles" target="_blank" rel="noopener">crate README</a>).</p>
 
   <h3 id="parallel-states-and-the-result-cache">Parallel states and the result cache</h3>
-  <h4 id="run-jobs"><code>--jobs</code>: states side by side</h4>
+  <h4 id="run-jobs">Parallel runs (<code>--jobs</code>)</h4>
   <p>A state&rsquo;s seed is its own engine session and its image child its own process, so states run side by side on worker threads. The default is half the cores, up to 8, from the driver, and 1 from the subcommand. Most of a child&rsquo;s wall clock is the Vulkan driver coming up and scene load, which is why this scales to about a dozen children.</p>
   <p><code>report.json</code> is the same at any count, because:</p>
   <ul class="bullets">
@@ -566,7 +566,7 @@ LEGAIA_SAVES_LIBRARY=... LEGAIA_EXTRACTED_DIR=... \
   <h3 id="the-facing-channel">The facing channel</h3>
   <p>The channel compares headings: the player&rsquo;s, and each <a href="../reference/glossary.html#t-placement">placement</a>&rsquo;s. Most of this section is about which headings it leaves out, because a heading that is walk history or a random pick says nothing about the port.</p>
 
-  <h4 id="ch-facing-read">Where the two headings are read</h4>
+  <h4 id="ch-facing-read">Source of the two headings</h4>
   <p>Retail&rsquo;s heading is <code>+0x26</code> on every actor node. The engine keeps the player&rsquo;s as <code>render_26</code> and each placement&rsquo;s in <code>World::npcs.headings</code>, both a half-turn from retail&rsquo;s space (<code>engine = retail + 0x800</code>; a placement with no entry is the spawn default, retail <code>0</code>).</p>
   <p>This channel and the <a href="#the-npcs-channel">npcs channel</a> read those stored records, never the draw accessors the smooth field actors interpolate (<code>World::field_npc_drawn_pose</code>). The seed and the image child both run under <code>WorldToggles::pin_retail</code>, which turns <code>smooth_actors</code> off.</p>
 

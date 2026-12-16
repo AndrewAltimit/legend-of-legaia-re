@@ -53,7 +53,7 @@ give the type its `apply` method; see the world-map rows below).
 
 ### The module-disclosure regex misses the markdown-heading form
 
-`MODULE_NOT_WIRED_RE` accepted `//! NOT WIRED:` and `//! NOT WIRED` but not
+`MODULE_NOT_WIRED_RE` accepted `//! NOT WIRED:` and `//! **NOT WIRED**` but not
 `//! # NOT WIRED`. A file disclosed under that heading showed its *module*
 anchors as disclosed and its *function* anchors as undisclosed - a split that is
 itself the tell. Fix: the leading run is `[#*\s]*`. Still unrecognised:

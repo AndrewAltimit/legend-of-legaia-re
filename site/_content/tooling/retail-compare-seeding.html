@@ -5,7 +5,7 @@
 </header>
 
 <section class="doc-section" id="pages">
-  <h2>Where this page sits</h2>
+  <h2>About this page</h2>
   <p>The retail comparison corpus is documented on six pages. The first is the tour and stands alone; the other five are reference, in the order the tour introduces their subjects.</p>
   <div class="table-wrap">
   <table class="compact">
@@ -25,16 +25,16 @@
 <section class="doc-section" id="seeding">
   <h2>The seeding model</h2>
   <p>A seed runs in five stages - resume, seat, camera, frame step, settle - which the corpus page <a href="retail-compare.html#seeding">lists in order</a>. This section takes the two halves of a seed in turn (the headless session that scores the state channels, and the image child that renders the frame), then what a seed leaves out and the histories the harness copies across.</p>
-  <h3 id="seed-state-channels">How the state channels are seeded</h3>
+  <h3 id="seed-state-channels">State channels</h3>
   <p>The state channels are measured headlessly, with no window and no renderer.</p>
 
-  <h4 id="seed-resume">The resume goes through the card-load path</h4>
+  <h4 id="seed-resume">Resume through the card-load path</h4>
   <p>The engine is opened on the state&rsquo;s scene and seeded through its own card-load path, <code>BootSession::resume_save</code> over the lifted save. That path does three things in order: it seeds the story flags, enters the scene, and hydrates party, flags, bag and gold over whatever the entry reset.</p>
   <p>Seeding the flags first is retail&rsquo;s order, because the card load copies the save block over the live game-state window before the field init runs. It is what lets an entry script or a bind-time prologue read the saved story: <code>rikuroa</code>&rsquo;s Genesis-tree objects arm their withered morph only while flag <code>0x142</code> is clear.</p>
   <p>The player is then seated on retail&rsquo;s <code>(X, Z)</code> with the floor-sampled <code>Y</code>. The seat is <code>SceneHost::debug_seat_standing</code> over <code>World::debug_seat_player</code>, the kernel behind <code>LEGAIA_SEAT</code>. On a field scene it is a warp landing, and it re-centres the region box and the windowed static-object list on the seat. The zone camera&rsquo;s arrival snap is re-armed, and the session ticks a fixed settle window with no input.</p>
   <p>BGM starts are recorded by a director on the scene host&rsquo;s event route.</p>
 
-  <h4 id="seed-walk-rewind">A state saved mid-walk shows a frame two passes older than its RAM</h4>
+  <h4 id="seed-walk-rewind">States saved during a walk</h4>
   <p>A state is saved mid-walk when the pad was walking the player: the position <code>+0x14/+0x18</code> differs from the previous-pass pair <code>+0x1C/+0x20</code>, which is the follow ease&rsquo;s own stationary test. Such a state shows a frame two passes older than its RAM, drawn under a follow camera two ease steps short of the RAM&rsquo;s.</p>
   <p>The image child therefore stands the player one walk step behind the previous-pass pair and lands the camera taken back two steps of <code>FUN_801DB510</code>&rsquo;s ease (<code>walk_rewind</code>). The newest step is taken back against the staging target. The older step is taken back against the target recomposed at the previous pass&rsquo;s player, when recomposing the newest pass reproduces the staging pose. A mode-4 block aims from the walk-region box centre, so its yaw target turns as the player walks.</p>
   <p>The constant walk step, and the floor under the player being its footing, are inference. The headless <code>camera</code> channel keeps scoring the compose against the RAM.</p>
@@ -49,16 +49,16 @@
     <li>A wall press (<code>noaru_field_card_walk</code>) holds the same pad with the deltas down and both framebuffers on one pose, so it is left alone.</li>
   </ul>
 
-  <h4 id="seed-camera-block">The camera snap composes from the state&rsquo;s own parameter block</h4>
+  <h4 id="seed-camera-block">Camera snap</h4>
   <p>The arrival snap composes from the state&rsquo;s own camera parameter block (<code>0x8007B607..0x8007B627</code>, <code>ZoneFollow::arm_arrival_over</code>; <code>play-window</code> takes it as <code>LEGAIA_SEAT_CAMERA_BLOCK</code>) rather than from a tile re-query. The composer, the edge clamp and the ease stay the engine&rsquo;s.</p>
   <p>The block holds whichever camera-region record a script or a walk-on loader last installed, and that is walk history. <code>kor5</code>&rsquo;s <code>P2[0]</code> / <code>P2[1]</code> are one-op loaders on the walk-on band at tile X <code>28</code> / <code>26</code>, and the room&rsquo;s camera (pitch <code>700</code>, <code>H</code> <code>400</code> against the re-query&rsquo;s <code>340</code> / <code>448</code>) is the one the player last crossed into.</p>
   <p>The block is taken only when retail&rsquo;s camera has composed from it, which is the case when a staging descriptor carries its <code>H</code>: <code>0x801F3580</code>, the follow ease&rsquo;s, or <code>0x801C6EA8</code>, op <code>0x45</code> APPLY&rsquo;s. The test is needed because a loader that runs after the last compose leaves the live camera on the previous block until the player moves. <code>kor5_field_card_boot</code> arrives on <code>P2[0]</code>&rsquo;s tile, so its block already reads <code>700</code> while the camera still shows the <code>340</code> shot the re-query reproduces. Such a block is not dropped: the snap composes the pose from the re-query and then leaves the state&rsquo;s block loaded (<code>ZoneFollow::seat_block_after_snap</code>), so the next compose reads what retail&rsquo;s reads. In that state <code>kor5</code> <code>P2[3]</code> hands the shot back with <code>45 C0 50 00</code> at <code>+0x13DB</code>, and its glide runs to the band&rsquo;s <code>700</code> / <code>0</code> / <code>400</code> pose, not back to the seat&rsquo;s <code>340</code> shot.</p>
 
-  <h4 id="seed-standing">The seat is a player standing on the tile, not crossing onto it</h4>
+  <h4 id="seed-standing">Player seat</h4>
   <p>The walk-on dispatcher&rsquo;s last-tile pair (<code>FUN_801D1EC4</code>) is stamped with the seat tile, because a retail capture of a player stood on a trigger tile holds that tile in the pair already. Seating without the stamp fired the tile&rsquo;s walk-on record on the first tick: <code>kor5_post_43a_checkpoint</code> stands on <code>P2[4]</code>, whose record walked the player out of the temple.</p>
   <p>The overworld&rsquo;s portals are entity auto-engages rather than walk-on records. So on a world map the seat also holds its tile against them until the player steps off (<code>WorldMapState::seat_hold_tile</code>). A pending-door capture stands on the portal that already fired, and re-engaging it crossed the door a second time inside the settle window.</p>
 
-  <h4 id="seed-frame-step">The frame step retail was running at is handed over</h4>
+  <h4 id="seed-frame-step">Frame step</h4>
   <p>The seed also hands over the frame step retail was running at: <code>RetailObs::frame_step</code>, rebuilt from the frame-time ring at <code>0x80084098</code> as the display lag is, then <code>World::seed_frame_step</code>, and <code>LEGAIA_SEAT_FRAME_STEP</code> for the image child.</p>
   <p>The step is measured, not installed. <code>FUN_80016B6C</code> takes the longest of its last sixteen frame times and only raises it to the floor <code>0x8007B9D8</code>, so a scene on a floor of <code>2</code> runs at <code>3</code> wherever a frame costs more than two fields. Many of the field captures do - <code>koin1</code>, <code>koin3</code>, <code>kor5</code>, <code>teien</code>, <code>jouine</code>, the overworld - and the engine, whose tick is scheduled rather than measured, keeps the floor.</p>
   <p>That is load history like the camera block, and it decides which sums a script&rsquo;s <code>0x4A</code> wait can hold (<a href="../subsystems/cutscene-internals.html#pacing">cutscene, record pacing</a>): a gate on a wait of <code>15</code> is never met on a step of <code>2</code>. The seeded step never goes under the engine&rsquo;s own floor.</p>
@@ -71,10 +71,10 @@
   <p><strong>Where the scratchpad is held, the pacer&rsquo;s own byte wins.</strong> On a field or overworld state that holds the scratchpad, the newest-entry rule is only the fallback. The seed takes the pacer&rsquo;s step byte <code>0x1F800393</code> itself (<code>RetailObs::seat_step</code>), for the headless run and for <code>LEGAIA_SEAT_FRAME_STEP</code>. That settles the one clamped state the ring cannot (<code>field_walled_collision_pin</code>, step byte <code>3</code>). A battle state keeps the history&rsquo;s step on both sides.</p>
   <p><code>conc3_ceremony_plaza</code>, forty-odd actors at the Conkram ceremony, is one of the clamped rings. Seated at <code>3</code>, the ceremony record&rsquo;s walks and flat <code>35</code>&rsquo;s <code>B8 23 84 0A</code> turn drifted apart, and the gate stood the turn nine budget units in where retail&rsquo;s <code>+0x54</code> reads four.</p>
 
-  <h4 id="seed-flags-first">A diagnostic arm: <code>--flags-first</code></h4>
+  <h4 id="seed-flags-first">Diagnostic option <code>--flags-first</code></h4>
   <p><code>--flags-first</code> is a diagnostic arm for the headless side: hydrate, enter through <code>enter_scene_live</code> directly (no resume landing, no saved seat), hydrate again. Comparing its report with the default isolates what the landing itself contributes.</p>
 
-  <h3 id="seed-image-child">How the image channel is seeded</h3>
+  <h3 id="seed-image-child">Image channel</h3>
   <p>The image channel comes from <code>play-window</code>, the real renderer, run as a child process from a scratch directory under the report, and seeded the same way as the headless side:</p>
   <ol class="seq">
     <li>The lifted save is written as a scratch LGSF file whose resume point is the state&rsquo;s scene.</li>
@@ -85,7 +85,7 @@
   <p>Live NPCs are on in both the child and the headless session. A placement&rsquo;s script runs only while its actor carries the engaged bit (<code>+0x10 &amp; 0x100</code>, raised by a touch), so an idle resume holds the seat instead of letting a talk body walk the player off it.</p>
   <div class="callout callout-trap"><p class="callout-title">A <code>--scene</code> door entry is not an equivalent seed</p><p>It stages the scene for the free-roam picker (story-twin event flags, the entry BGM pause dropped) and runs its arrival from the picker&rsquo;s seat. An entry script then moves the player or points a dialogue shot before the seat applies, so a frame whose headless camera channel is exact would score the arrival instead of the scene.</p></div>
 
-  <h3 id="what-seeding-does-not-carry">What seeding does not carry</h3>
+  <h3 id="what-seeding-does-not-carry">Limits of seeding</h3>
   <p>Three kinds of state are not carried by the seed: script progress outside a running record, actor state, and timing. Each is an instrument limit, not an engine verdict. Where a piece of that state is history the capture holds outright, the harness copies it across as a harness seat, and those seats are listed under each kind.</p>
 
   <h4 id="seed-limit-script">Script progress outside a running record</h4>
@@ -141,11 +141,11 @@
   <h4 id="seed-limit-timing">Timing</h4>
   <p>Retail&rsquo;s frame is one instant; the engine&rsquo;s is a fixed tick after entry. Ambient animation and water CLUT-walk phases cannot be phase-aligned. What can be aligned is either held through the warm-up or copied from the capture onto the frame the image child captures, and the next sub-section lists each case.</p>
 
-  <h3 id="seed-histories">Histories the seed holds or copies from the capture</h3>
+  <h3 id="seed-histories">Values held or copied from the capture</h3>
   <p>Each entry below is a clock or a random history that ran in retail between the scene entry and the capture. The engine cannot replay it, so the harness reads where it stood off the state and stands the engine there. Most are handed to the image child as an environment variable and written over the engine&rsquo;s own value on the frame it captures.</p>
   <p>One rule recurs. The frame on screen is older than the RAM by the <em>display lag</em> (<code>display_lag_vsyncs</code>, two passes), so a value read from RAM is first taken back by that lag to what the displayed frame drew.</p>
 
-  <h4 id="seed-counters-rand">Script counters and the <code>rand()</code> seed are held through the warm-up</h4>
+  <h4 id="seed-counters-rand">Script counters and the <code>rand()</code> seed</h4>
   <p>Two kinds of script history are held through the headless warm-up instead of being run as game time: the field VM&rsquo;s script-counter table (<code>0x801C6460</code>, <code>hold_slot_table</code>) and, on field and overworld states, the BIOS <code>rand()</code> seed <code>0x80009010</code> (<code>hold_rand_seed</code>). Every warm-up tick therefore draws the value retail&rsquo;s next draw would.</p>
   <p><code>map03</code>&rsquo;s cart clock (<code>P1[0]</code> <code>+0x248</code>) rolls <code>rand() &amp; 0xFF</code> against <code>1</code> every frame once its counter holds <code>240</code>, and <code>minigame_fishing_pcsx</code> is captured with the counter there. A warm-up on a free-running stream rolled it, spawned <code>P2[18]</code> and flew the cart back (<code>0x5A3</code>, <code>0x467</code> up, <code>0x466</code> down) where retail had not rolled yet.</p>
   <p>The image child holds the counter table the same way. The seed hands it over as <code>LEGAIA_SEAT_SLOT_TABLE</code> (<code>field_seeds::slot_table_env</code>), and the window writes it back before every tick up to its capture. A timer the frame&rsquo;s scripts count towards then stands where retail&rsquo;s stood on both halves of the score.</p>
@@ -293,7 +293,7 @@
   <p>A PCSX-Redux film of <code>edson</code> <code>P2[0]</code>&rsquo;s shrink (<code>43 14 A4 00 70 00 00 07 40 00</code>, step <code>3</code>) puts the displayed left edge on the RAM clock less <code>6</code> at every frame. <code>credits_edson_fullscreen_pcsx</code> holds clock <code>6</code> under a display that still shows the whole grab, and seated on the RAM&rsquo;s clock the panel drew <code>15</code> px in (<code>image</code> <code>1.000</code>).</p>
   <p><strong>The second page&rsquo;s rect runs to the far edge its quad reaches, not the image&rsquo;s.</strong> The handler starts that quad at <code>u + 0x100 + 0xE</code> and ends it at <code>u + w0 + 0x10</code> (<code>0x801F8838..0x801F88B0</code>), sixteen texels past the <code>320</code>-wide grab, and the <code>43 12</code> split copies source <code>+0xF0</code> for <code>0x60</code> columns to cover them. A seed cut at the image&rsquo;s width left those texels unseeded and the panel&rsquo;s right edge drew whatever the engine held there.</p>
 
-  <h4 id="seed-crawl-lines">The ending crawl&rsquo;s lines stand on the displayed frame</h4>
+  <h4 id="seed-crawl-lines">Lines of the ending crawl</h4>
   <p>The ending crawl&rsquo;s lines, the credit names beside a vignette&rsquo;s panel, are the sprite widget <code>FUN_801F7A9C</code> (<code>43 10</code>), and a state holding one hands the child every live widget&rsquo;s fields (<code>retail_sprite_seats</code>, <code>LEGAIA_SEAT_SPRITES</code>): position <code>+0x14 / +0x16</code>, tween start <code>+0x3C / +0x3E</code>, clock <code>+0x9C</code>, colours. Each line stands on the displayed frame as the rest of the scene does: a tween in flight takes its clock back the display lag and the engine&rsquo;s widget re-derives its place from it (<code>displayed_sprite_seats</code>).</p>
   <p><code>credits_edlast_casting_pcsx</code>&rsquo;s <code>Casting</code> line holds <code>+0x16 = 100</code> at clock <code>432</code> of its <code>832</code>-frame climb from <code>208</code>, and its glyphs stand a row lower on the frame, at the climb&rsquo;s <code>428</code>. Where the two sides hold different counts of live widgets the child runs its own on by the record&rsquo;s RAM wait less its context&rsquo;s (<code>LEGAIA_SEAT_SPRITE_WAIT</code>).</p>
   <p>A <code>SPRT</code> samples texel <code>u + i</code> at pixel <code>x + i</code>, so the widget&rsquo;s quad ends on <code>u + w</code>, and a <code>256</code>-wide crawl line ends on texel <code>255</code> with that column drawn as its own quad (<code>screen_fx::frame</code>, <code>sprt_spans</code>). Drawn over <code>u + w - 1</code>, every name trailed its texels by a pixel right and down from the second column and row on, which a run-on of the crawl by two frames past the displayed one had hidden on <code>edlast</code>. The vignette panels&rsquo; credit names (<code>credits_edson_panel_pcsx</code> <code>.971</code>, <code>credits_edstati3_panel_pcsx</code> <code>.988</code>, <code>credits_edteien_panel_pcsx</code> <code>.991</code>) read <code>1</code> with it.</p>
@@ -334,7 +334,7 @@
   <h4 id="seed-play-clock">The play clock</h4>
   <p>The play counter <code>0x80084570</code> is a clock the drive does not replay either: the root window's play time is that word over 60, and the list kernel's page triangles draw while <code>word &amp; 0x18</code> is non-zero (<code>0x80032FC0</code>). A menu or battle state hands the child the word taken back by the display lag as <code>LEGAIA_SEAT_PLAY_CLOCK</code> (<code>retail_play_counter</code>), seated on the capture frame (<code>World::seat_play_clock</code>).</p>
 
-  <h3 id="both-halves-run-retail-faithful">Both halves run retail-faithful</h3>
+  <h3 id="both-halves-run-retail-faithful">Retail-faithful mode</h3>
   <p>The image child and the headless seeds run on the same retail pin, so the frame and the scored channels come from one realisation of the game.</p>
   <ul class="bullets">
     <li>The image child is <code>play-window --retail</code>, whose session switches end in <code>WorldToggles::pin_retail</code> (<code>SessionSwitches::apply</code>).</li>
@@ -347,7 +347,7 @@
 <section class="doc-section" id="mid-script">
   <h2>Mid-script states</h2>
   <p>A field capture taken while a spawned script record runs is run to that record&rsquo;s phase instead of being sampled after the settle window (<a href="retail-compare.html#mid-script">outline on the corpus page</a>). The entries below cover what is read off the state, the gate and its special cases, which frame the image child takes, and the drives that get the engine there.</p>
-  <h3 id="ms-what-the-state-holds">What a mid-script state holds</h3>
+  <h3 id="ms-what-the-state-holds">Mid-script states</h3>
   <p>The record&rsquo;s context sits on the SCUS actor lists (<code>_DAT_8007C34C..</code>, linked through <code>+0x00</code>). The seed reads these fields from it:</p>
   <div class="table-wrap">
   <table class="compact">
@@ -365,7 +365,7 @@
   <p>The cutscene camera mover (tick <code>FUN_801DC0BC</code>) on the same lists gives the shot&rsquo;s progress: <code>+0x9C</code> counts up to the duration <code>+0x9E</code>, and <code>+0x10 &amp; 0x8</code> marks it landed. A camera move in flight is called a <em>glide</em> below, and the frames it has still to run its <em>glide left</em>.</p>
   <p>The scene system script (tick <code>FUN_801DA51C</code>) and the player are not candidates.</p>
 
-  <h3 id="ms-the-gate">The gate: when the engine stands where retail stood</h3>
+  <h3 id="ms-the-gate">The gate</h3>
   <p>The engine&rsquo;s context for the record is found by the record&rsquo;s first 48 bytes, so the partition and the index need no mapping. The gate is met when that context either:</p>
   <ul class="bullets">
     <li>holds the retail PC with at least the retail wait and at most the retail glide left; or</li>
@@ -374,14 +374,14 @@
   <p>The run has a deadline of 9000 ticks. A gate it never meets keeps the settle-window sample, and the <code>script</code> detail says which it was.</p>
   <p>The plain rule meets some captures too early or too late, because a record can sit on one PC for a long time or for one frame only. The cases below each replace part of the rule.</p>
 
-  <h4 id="ms-one-frame-pc">A PC the record stands on for one frame only</h4>
+  <h4 id="ms-one-frame-pc">Script positions held for one frame</h4>
   <p>Two kinds of PC are the record&rsquo;s last frame there, and both are met without waiting for the glide. Waiting out retail&rsquo;s frames left let the record run on and meet on the visit, after a slice retail had not run.</p>
   <ul class="bullets">
     <li><strong>A cross-context op straight after a wait.</strong> A cross-context <code>A2</code> / <code>A3</code> / <code>AB</code> / <code>AC</code> / <code>B1</code> / <code>B2</code> straight after a <code>4A</code> wait is a PC a completed wait yields onto and the next slice runs (<code>script_gate::arrival_frame_pc</code>). <code>conc3_mist_night_free</code> is parked on <code>P2[10]</code> <code>+0x18C5</code> (<code>A3 24 7F 7F</code>) with <code>23</code> glide frames left; the engine stood there at <code>26..24</code>, a step-<code>3</code> frame ahead of its glide, and met at <code>23</code> with <code>+0x18C5..+0x18DE</code> run.</li>
     <li><strong>A wait one frame step short of its target.</strong> A <code>4A</code> wait retail holds one frame step short of its target is the record&rsquo;s last frame on that PC too (<code>script_gate::last_wait_frame</code>). <code>vozz_tree_revival_return</code> is parked on <code>P2[17]</code> <code>+0x24B</code> (<code>4A 46 00</code>, count <code>68</code> at step <code>2</code>) with <code>56</code> glide frames left, the engine&rsquo;s glide <code>20</code> frames behind there. It met on the visit the frame after, with the <code>A2 09 23</code> behind the wait run, which binds flat <code>9</code>&rsquo;s clip <code>35</code> a frame early.</li>
   </ul>
 
-  <h4 id="ms-text">A dialogue box is met on the frame the capture shows</h4>
+  <h4 id="ms-text">Dialogue boxes</h4>
   <p>A text segment is met once the engine&rsquo;s box has typed its page and waits for the press - the press that turns the page, or on the last page the press that closes the box. That is the frame every such capture shows. Counting only the page-turn wait missed every capture on a closing page (<code>garmel</code>&rsquo;s Songi taunt), and the run sampled the settle window instead.</p>
   <p><strong>A capture caught while the pager still types</strong> (<code>_DAT_801F2734</code> in state <code>0x0B</code>) is met on the typing row instead: the same window row (<code>_DAT_801F3530</code>) with the reveal counter <code>_DAT_801F2748</code> at least the capture&rsquo;s. <code>casino_ticket_counter_dialog</code> shows &ldquo;This is the P&rdquo; with the rest of its page still to type; met on the page&rsquo;s wait, its frame showed the whole page and read <code>0.976</code>, and met on the counter it reads <code>0.992</code>.</p>
   <p><strong>A capture in any other arm of a page is met on the arm too</strong> (<code>ScriptGate::pager</code>). Here an arm is one state of the dialog pager&rsquo;s state machine:</p>
@@ -422,7 +422,7 @@
   <p>A gate that also waits on the record&rsquo;s wait is therefore met with the glide within <code>step - 1</code> of retail&rsquo;s, and the capture aligns it exactly. <code>juui1_vortex_exit_flash</code> holds <code>87</code> left on wait <code>36</code> at step <code>3</code>; gated on the glide alone the engine ran to wait <code>39</code> and the three flying placements stood <code>48</code> units past retail&rsquo;s (npcs <code>.75</code> to <code>1</code>, image <code>1.000</code>).</p>
   <p>A gate with no wait keeps the exact test. There the glide is the clock, and met a vsync early <code>son_field_door_hop</code>&rsquo;s walkers had not finished the frame.</p>
 
-  <h4 id="ms-glide-arming-frame">A glide that ticked on its arming frame</h4>
+  <h4 id="ms-glide-arming-frame">Glides that tick on their first frame</h4>
   <p>The engine&rsquo;s glide count starts falling on the game frame after the arm, which is retail&rsquo;s rule only when the arming record was its list&rsquo;s last node.</p>
   <p>The actor sweep <code>FUN_8002519C</code> reads a node&rsquo;s <code>next</code> before it calls the handler (<code>lw s1,0x0(s1)</code> at <code>0x800251D8</code>, the <code>jalr</code> at <code>0x800252B4</code>), and the spawn links the mover at the tail (<code>FUN_80020454</code>). So a mover spawned by the tail record is passed over until the next frame, while one spawned with another node behind the record is reached on the same frame and credits the step there. The state says which:</p>
   <ul class="bullets">
@@ -465,19 +465,19 @@
   <p>The count is not taken back instead: a leg younger than the lag was armed after the displayed frame was built, so the frame predates the record&rsquo;s arrival on the PC.</p>
   <p><code>conc3_ceremony_mist_monsters</code> is parked on <code>B2 40 18</code> with flat <code>64</code> six frames into <code>CC 40 85 0F 00 3D</code> and flat <code>61</code> twelve into the <code>CC 3D 85 0F 00 40</code> two passes before it. On the PC alone the engine met it on flat <code>64</code>&rsquo;s first turn frame and drew flat <code>61</code> a pass past the displayed frame&rsquo;s turn (image <code>.943</code>, facing <code>.998</code>); met on the turn it reads <code>.961</code> and <code>1.0</code>.</p>
 
-  <h4 id="ms-landed-shot">A capture with no camera mover holds a landed shot</h4>
+  <h4 id="ms-landed-shot">Captures without a camera mover</h4>
   <p>Retail frees the mover when its glide ends, so a capture with no camera mover on its lists holds a landed shot. There the record&rsquo;s context is met on the gate PC only once the engine&rsquo;s glide has landed too. <code>name_input_ui</code> is parked on the opening&rsquo;s <code>49 03</code> one op after a 16-frame glide, and the first tick on that PC is the glide&rsquo;s first frame.</p>
 
-  <h4 id="ms-timed-release">A timed BGM release counts retail&rsquo;s time, not the replay&rsquo;s</h4>
+  <h4 id="ms-timed-release">Timed BGM release</h4>
   <p>The op-<code>0x35</code> sub-op <code>5</code> timed release is history of the same kind as a glide. The seed replays the record from an op before the capture&rsquo;s PC, so a release it re-arms has counted the engine&rsquo;s ticks since, and the dialogue the drive pages is quicker than the player retail recorded.</p>
   <p>When the gate meets, the seed stands the engine&rsquo;s release on the state&rsquo;s cells (<code>gp+0x808</code> / <code>+0x814</code> / <code>+0x81C</code>): a release retail has spent, its field-BGM source stopped, fires now; one retail still counts takes its elapsed vsyncs (<code>retail_obs::seat_timed_release</code>).</p>
   <p><code>chapter2_garmel_pre_songi</code> and <code>chapter2_garmel_pre_zeto</code> are the cases: <code>P2[12]</code> runs <code>9 (2033) &middot; 5 (100)</code> and pages a line, and both states hold <code>2043</code> stopped behind the pending commit.</p>
 
-  <h4 id="ms-scene-change-tail">A capture parked right after a scene change</h4>
+  <h4 id="ms-scene-change-tail">Captures right after a scene change</h4>
   <p>A capture parked on the PC right after a record&rsquo;s <code>0x3F</code> scene change is inside the departing scene&rsquo;s transition hold: the record spins on its <code>26 FF FF</code> tail while the streaming actor (<code>FUN_8001FD44</code>) holds the old scene. The engine retires the record on the tick it executes the <code>0x3F</code>, so that PC is never one it holds. The gate is met once the record&rsquo;s context has retired into a held transition, and then once the camera glide has no more left than retail&rsquo;s.</p>
   <p><code>son_arrival_from_doman</code> is such a capture. <code>map03</code> <code>P2[13]</code>, the <code>son</code> portal cutscene, stages its shots with op <code>0x45</code> configures (the last a 299-frame glide to pitch <code>814</code>, <code>H</code> <code>252</code>), and the state is caught on its tail with that glide almost landed - the overworld&rsquo;s &ldquo;entry&rdquo; camera there is that record&rsquo;s, not the zone camera&rsquo;s.</p>
 
-  <h3 id="ms-displayed-frame">The frame is gated two game frames earlier than the RAM</h3>
+  <h3 id="ms-displayed-frame">Frame gate</h3>
   <p>The field double-buffers exactly as the battle does (<a href="retail-compare-battle-drive.html#replayed-casts">replayed casts</a>): the display scans out the frame built two frames before the one the RAM holds. So the image child&rsquo;s gate takes <code>2 * step</code> vsyncs off the retail wait (<code>parity::retail_compare_script::displayed_script_gate_from_retail</code>, the step rebuilt from the frame-duration history). The state channels keep the RAM&rsquo;s wait.</p>
   <p><strong>A gate with no wait to take back</strong> - one on the player&rsquo;s clip latch, a text gate mid-page, a walk-to-tile&rsquo;s wait - keeps the RAM&rsquo;s phase, and the child takes its frame <code>display_lag</code> ticks before the tick it meets it on (<code>ScriptGate::takes_displayed_frame</code>, the <code>.retake</code> re-run). A box two pager calls into its first row was not drawn yet, which no reveal counter taken back names: <code>concend</code>&rsquo;s box openings read <code>.79</code>..<code>.83</code> on the counter and <code>.99</code>..<code>1.00</code> on the retake.</p>
   <p>Three captures show what the two frames are worth:</p>
@@ -487,15 +487,15 @@
     <li>A camera glide in flight is taken back the same way: the displayed frame had <code>2 * step</code> more vsyncs of glide left (<code>kor5_post_436_organic</code>&rsquo;s closing shot).</li>
   </ul>
 
-  <h4 id="ms-glide-align">The glide is aligned on the capture frame</h4>
+  <h4 id="ms-glide-align">Glide alignment</h4>
   <p>The gate is met on the first engine tick whose glide has no more left than the displayed frame&rsquo;s, which is not the same progress. The mover credits the adaptive frame-skip factor per logic tick (<code>t = min(t + DAT_1F800393, d)</code>, <code>FUN_801DC0BC</code>), so how far a glide has come at a script phase is the frame-skip history since its beat, and the engine&rsquo;s counter lands a frame or two past retail&rsquo;s.</p>
   <p>On the frame it captures, the image child puts the glide exactly the gate&rsquo;s frames short of its end (<code>Camera::align_glide_frames_left</code>), keeping the engine&rsquo;s own start and end poses. <code>kor5_post_436_organic</code> was one frame further along an 80-frame linear glide (pitch <code>600</code> against retail&rsquo;s <code>590</code>, eye Z <code>7622</code> against <code>7552</code>); on a tiled floor that one frame cost a quarter of the image score.</p>
 
-  <h3 id="ms-drives">Three drives get the engine to the gate</h3>
+  <h3 id="ms-drives">Reaching the gate</h3>
   <p>Three drives get the engine there without changing the retail state it started from: resuming the record, engaging a placement or an object, and paging dialogue.</p>
   <p><code>play-window</code> takes the same gate as <code>LEGAIA_SCRIPT_GATE</code>, with the same resume and paging, so the image channel frames the phase the state channels scored. It is handed only when the headless run met the gate.</p>
 
-  <h4 id="ms-drive-resume">Resume: install a record the card load does not start</h4>
+  <h4 id="ms-drive-resume">Resume</h4>
   <p>A record the card-load entry does not start - its one-shot gate flag is already in the save, or its trigger is a walk-on tile the seat does not cross - is installed from its first opcode at the settle tick, ungated, as the modal timeline (a concurrent context when another timeline holds that slot). The record replays its own staging: its <code>MoveTo</code>s, camera beats and pokes run from the top.</p>
   <p>It is installed earlier when retail&rsquo;s system script says the record took the player before the scene&rsquo;s per-frame body ever ran (<a href="#a-record-that-took-the-player-at-the-install-pass">below</a>).</p>
   <p><strong>The run&rsquo;s latches are cleared first.</strong> The system flags the record set in the straight-line run that ends on the gate PC (from its last jump, picker or flag test) are cleared before the replay. Retail executed that run to stand where it was captured, so its latches are already in the state, and a replay that tests them takes the other arm. Engagement clears the same latches.</p>
@@ -512,7 +512,7 @@
   <p><strong>A record that runs <em>after</em> a spawned record has ended inherits that record&rsquo;s music the same way.</strong> <code>vozz</code>&rsquo;s entry spawns the Songi aftermath <code>P2[14]</code> (<code>44 2A</code>) behind the fight&rsquo;s marker <code>0x2B5</code>. <code>P2[14]</code> clears the marker, raises <code>0x2B6</code> and swaps to <code>2025</code> (<code>35 E9 07 09</code> at <code>+0x456</code>, committed at <code>+0x4C9</code>), and the Genesis Tree touch <code>P1[7]</code> tests <code>0x2B6</code> (<code>+0x49</code>) and starts nothing before its own <code>2035</code> (<code>+0x3DF</code>).</p>
   <p>A card load over the same flags starts <code>2004</code>, so the touch states (<code>vozz_tree_vahn_touch_box</code>, <code>_closeup_noa_vahn</code>, <code>_rings</code>) held the wrong word. When the gate&rsquo;s record starts no track on its way to the gate PC and tests a flag such a spawned record raises, with that flag up and the marker down in the save, the seed replays the spawned record&rsquo;s last start and the control words after it first (<code>man_field_scripts::walk_marker_scores</code>).</p>
 
-  <h4 id="ms-drive-engagement">Engagement: touch the placement or object the capture is inside</h4>
+  <h4 id="ms-drive-engagement">Engagement</h4>
   <p>A capture inside a conversation holds the talked-to placement&rsquo;s own context, engaged. The engine keeps a placement&rsquo;s idle body on a channel and runs a talk on its inline runner. So a record the engine finds only on its idle channel is engaged at the settle tick through the interaction probe&rsquo;s own dispatch (<code>World::trigger_field_interact</code>), on the placement whose interaction record carries the capture&rsquo;s head bytes.</p>
   <p>The runner holds its PC on a segment&rsquo;s start while the box is up - the PC retail&rsquo;s <code>+0x9E</code> holds - and the gate reads it like a timeline. The headless seed runs talks on the inline runner as both play hosts do (<code>WorldToggles::use_vm_dialogue</code>); without it the record never left its idle channel and the innkeeper states were sampled with no box on screen.</p>
   <p><strong>A capture past a fight its talk staged is engaged where that fight&rsquo;s talk ended.</strong> Retail&rsquo;s talk and the placement are one context, the talk ends on the <code>21</code> after the <code>3E</code> with the PC past it, and the engagement after the fight resumes there (<code>post_battle_resume</code>). <code>v0_1_post_battle_tetsu_town</code> is held on &ldquo;You did well.&rdquo; at <code>town01</code> <code>P1[10]</code> <code>+0x804</code>, past the sparring fight&rsquo;s <code>3E FF 04</code> / <code>21</code> at <code>+0x7F7</code>; opened at the entry, the talk only reached that line through the fight, and the frame was sampled with no box.</p>
@@ -520,12 +520,12 @@
   <p><strong>A placed object&rsquo;s record is engaged the same way.</strong> Retail&rsquo;s touched object (<code>FUN_801D5B5C</code> raises its <code>+0x10 |= 0x100</code>) is a partition-0 context like a talk. The engine keeps its idle body on the object-bind channel and runs a touch on the inline runner with a prop binding (<code>World::start_prop_interaction</code>). The seat stands the player where retail&rsquo;s stood, so no movement contact posts that touch; a gate the engine finds only on an object channel touches the prop whose record carries the capture&rsquo;s head bytes.</p>
   <p><code>tower_field_walk</code> is caught in the lift&rsquo;s <code>P0[17]</code> at <code>+0xF4</code>, the <code>B3 F8 0A</code> arrival test after the player&rsquo;s walk onto the platform (<code>C7 F8 1F 0F 02</code>). Left on its channel at <code>+0x14</code> the gate was never met in the deadline, and touched it is met a few ticks after the settle.</p>
 
-  <h4 id="ms-drive-paging">Paging: press through the conversation</h4>
+  <h4 id="ms-drive-paging">Paging</h4>
   <p>From the settle tick on, while the record sits in a dialog box short of the gate PC, <code>Cross</code> is pressed every other tick - the presses the player made to page the conversation to where it was captured.</p>
   <p><strong>A topic menu on the way is steered rather than confirmed blind.</strong> The cursor is walked onto the option whose branch target is the last one at or before the gate PC and confirmed there, with no press while the menu still slides in (one would commit its opening cursor). <code>Cross</code> alone took option 0 every time, and <code>v0_1_tetsu_dialogue_accept</code> looped on Tetsu&rsquo;s first topic, short of the spar arm (<code>town01</code> <code>P1[10]</code>, picker at <code>+0x17F</code>, third arm <code>+0x766</code>) it is captured in.</p>
   <p><strong>Items the run gives on its way to the gate are taken back</strong> before the replay, which grants them again (op <code>0x39</code>, in the same straight-line run whose flag sets are cleared above): that arm gives item <code>119</code> at <code>+0x7A6</code>.</p>
 
-  <h3 id="a-record-that-took-the-player-at-the-install-pass">A record that took the player at the install pass</h3>
+  <h3 id="a-record-that-took-the-player-at-the-install-pass">Records that take the player at the install pass</h3>
   <p>A cutscene that starts before the scene&rsquo;s per-frame script loop has run once must be resumed before the engine&rsquo;s loop runs too, or the loop leaves marks retail never made.</p>
   <p>The scene system script&rsquo;s context (tick <code>FUN_801DA51C</code>) is on the same actor lists, and its PC <code>+0x9E</code> is where the entry script&rsquo;s last pass parked. The system state machine runs no pass while a record holds the player (<a href="../subsystems/script-vm.html#engagement">script VM, engagement and the system script</a>), so in a capture inside a cutscene that PC is the pass the record interrupted.</p>
   <p>The opening&rsquo;s records interrupt the first one. In both scenes below the PC is the one right after the install slice&rsquo;s last <code>0x21</code>, with the per-frame loop never entered:</p>
@@ -542,7 +542,7 @@
   <p>So the seed carries the system PC on the gate (<code>ScriptGate::system_pc</code>, the <code>:s&lt;pc&gt;</code> tail of <code>LEGAIA_SCRIPT_GATE</code>) and starts the record on the first tick the engine&rsquo;s own system script stands on it (<code>ScriptGate::drive_resume</code>), before the next pass. The record&rsquo;s latches are then left to the replay rather than raised at the settle tick.</p>
   <p><strong>Only an install park is taken early.</strong> A park inside the loop - one a later jump comes back to, <code>legaia_engine_capture::script_gate::loops_back_to</code> - is a PC the engine first stands on the tick <em>before</em> its own first pass, and retail&rsquo;s body has run there. <code>rikuroa_post_caruban</code> and the <code>garmel</code> captures hold the selector bit that pass raises, and keep the settle-tick resume.</p>
 
-  <h4 id="ms-replay-exposes">Two shapes the replay has exposed in the engine</h4>
+  <h4 id="ms-replay-exposes">Engine defects found by the replay</h4>
   <p>What the replay exposes is the engine&rsquo;s own record execution, and two shapes it has shown are worth knowing:</p>
   <ul class="bullets">
     <li><strong>Talk bodies a cutscene never engages.</strong> A placement&rsquo;s own script runs only while <code>+0x10 &amp; 0x100</code> is up, and only a touch raises it; a poke, a walk or a placement from a cutscene record leaves it down (<a href="../subsystems/script-vm.html#engagement">script VM</a>). An engine that stepped every placement a record addressed ran their talk bodies: <code>dolk2_market_noa</code>&rsquo;s Noa (<code>P1[2]</code>) set <code>0x2FE</code>, and the <code>town01</code> opening states picked up <code>0x20A</code> / <code>0x23D</code> from <code>P1[10]</code> / <code>P1[11]</code>.</li>
@@ -554,7 +554,7 @@
   <h2>Menu states</h2>
   <p>A menu-class capture names its screen in the menu overlay&rsquo;s sub-screen word, and what the corpus does with it follows from that word (<a href="retail-compare.html#menu">outline on the corpus page</a>). The cases follow one by one.</p>
 
-  <h4 id="menu-pause-screens">The pause menu&rsquo;s screens are driven through the pad</h4>
+  <h4 id="menu-pause-screens">Pause menu screens</h4>
   <p>The pause menu&rsquo;s screens are the routes of its root rows, plus the two later steps of the Equip row:</p>
   <div class="table-wrap">
   <table class="compact narrow">
@@ -581,7 +581,7 @@
   <p>One edge is pressed every <code>MENU_PRESS_GAP</code> ticks. The gap is fourteen because a screen change holds the pad for thirteen (<a href="../subsystems/field-menu.html#the-window-slide-input-lock">field menu</a>). The headless side presses the edges into <code>BootSession</code>&rsquo;s menu; the image side hands the same edges to <code>play-window</code> as a <code>--pad-script</code> after the card-load resume.</p>
   <p>The <code>menu</code> channel is 1 when the engine&rsquo;s menu holds the same sub-screen: <code>0x01</code> on the root list, otherwise the open row&rsquo;s id. The engine&rsquo;s Equip screen reads as <code>0x12</code> in its character picker, <code>0x13</code> on its slot list and <code>0x14</code> on its candidates. The <code>mode</code> channel wants the engine in <code>Menu</code>. The field channels keep their meaning, since the menu opens over the seated field.</p>
 
-  <h4 id="menu-past-confirm">Past a row&rsquo;s confirm, the press path reads the state</h4>
+  <h4 id="menu-past-confirm">After a row's confirm</h4>
   <p>A capture deeper than a row&rsquo;s first screen is reached by reading how far the capture had gone:</p>
   <div class="table-wrap">
   <table class="compact">
@@ -597,14 +597,14 @@
   </div>
   <p>The confirmed row is <code>_DAT_8007BB88</code>: a bag slot, a spell id or a stock item id, according to the screen. On <code>0x15</code> the three words are the party cursor <code>DAT_801E46C4</code> (how far Down), the page cursor <code>DAT_801E46C0</code> (how far Right) and the step word <code>DAT_801E46AC</code> (whether the page&rsquo;s list is open).</p>
 
-  <h4 id="menu-script-entered">Script-entered screens are armed, not driven</h4>
+  <h4 id="menu-script-entered">Screens opened by a script</h4>
   <p>The casino prize exchange (<code>0x20</code>) is entered by script, and no root row routes to it. The seed arms it the way the counter&rsquo;s op <code>49 07 00</code> does (<code>LEGAIA_SEAT_PRIZE</code>, <code>World::try_arm_prize_exchange</code>) in place of a pad drive.</p>
   <p>A gold shop&rsquo;s screens (<code>0x1A..=0x1F</code>) are armed the same way, from the op <code>49 00</code> record that the state&rsquo;s entry-context pointer <code>_DAT_8007B450</code> names (<code>LEGAIA_SEAT_SHOP</code>, <code>World::try_arm_field_shop</code>). The press path past the root window follows the sub-screen id, so a state saved on a buy list&rsquo;s first row replays.</p>
 
-  <h4 id="menu-map-display">The map display classes as a menu</h4>
+  <h4 id="menu-map-display">Map display</h4>
   <p>The map display (game mode <code>0x0D</code>) classes as a menu: a settled overworld field, then <code>L1</code>. It scores no <code>camera</code> channel, because the survey camera is staged on the frame, not on the follow camera&rsquo;s globals that the channel reads.</p>
 
-  <h4 id="menu-title">A capture with the word clear is the title screen&rsquo;s</h4>
+  <h4 id="menu-title">Captures of the title screen</h4>
   <p>A capture whose sub-screen word is clear belongs to the title / boot family. Its screen is the title overlay&rsquo;s sub-mode word <code>0x801F0204</code> (<a href="https://github.com/AndrewAltimit/legend-of-legaia-re/blob/main/crates/engine-title/src/title_overlay.rs" target="_blank" rel="noopener"><code>engine-title::title_overlay</code></a>):</p>
   <div class="table-wrap">
   <table class="compact">
@@ -623,7 +623,7 @@
   <p>For <code>0x15</code>, the drive picks the committed port off <code>_DAT_8007B834</code>, commits at tick <code>940</code>, and captures later, at the card screen&rsquo;s own frame count since the commit (<code>_DAT_801EF124</code>). When the capture committed <code>SLOT 2</code>, the scenario&rsquo;s card goes in port 2 (<code>--card</code>). The engine runs retail&rsquo;s card check (<a href="../subsystems/save-screen.html#the-card-check-under-now-checking">save screen</a>), so a capture caught mid-check (<code>load_slot2_grid</code>, the check&rsquo;s 235th frame) shows the grid of <code>USED</code> cells and the empty panel under the dialog.</p>
   <p>Any other title sub-mode is kept in the report with a <code>menu not seedable:</code> reason and counted as a classified limit.</p>
 
-  <h4 id="menu-staging-source">A pause menu&rsquo;s camera target comes from the capture it was opened from</h4>
+  <h4 id="menu-staging-source">Camera target of a pause menu</h4>
   <p>A pause-menu capture keeps the field&rsquo;s camera words (<code>0x8007B790</code>, <code>0x800840B8..</code>, the focus pair) where the field left them. It does not keep the follow ease&rsquo;s staging descriptor <code>0x801F3580</code>, the pose the follow camera is easing toward. The menu overlay loads over the field overlay&rsquo;s window: <code>0x801CE000</code> up to <code>0x801F3xxx</code> differ between a walk state and a menu opened from it, and the descriptor reads zero. So a menu state&rsquo;s own RAM has only the live pose to score against.</p>
   <p>That matters because the ease runs only on a frame the player moved. A menu opened over a player standing mid-ease holds that ease&rsquo;s pose, and the pose it was heading for is the descriptor of the capture the menu was opened from.</p>
   <p>A scenario names that capture as its <code>staging_source</code>. The corpus reads the source&rsquo;s descriptor and takes it as the menu state&rsquo;s staging pose when the source stands on the menu state&rsquo;s live pose and player position (<code>RetailObs::seat_source_staging</code>; the report&rsquo;s <code>staging_source</code> detail says which).</p>
@@ -637,12 +637,12 @@
     <li><strong>Title Continue grid</strong> (sub-screen clear). There is no field to seed: the child boots its own front end (<code>--boot-ui</code>) and is driven to the grid by a fixed pad script (<code>TITLE_CONTINUE_PRESSES</code>, captured at <code>TITLE_CONTINUE_CAPTURE_TICK</code>). The state scores the image channels only.</li>
   </ul>
 
-  <h4 id="menu-card-panel">The <code>card_panel</code> channel is a pixel test</h4>
+  <h4 id="menu-card-panel">The <code>card_panel</code> channel</h4>
   <p>Both kinds of grid add a channel, <code>card_panel</code>: the fraction of pixels of the info panel (<code>CARD_INFO_PANEL</code>, <code>x 8..312</code>, <code>y 128..224</code>) within <code>24</code> of retail&rsquo;s on every channel.</p>
   <p>It is a pixel test because the panel is 2D and drawn 1:1, so a numeral in the wrong ink or a glyph a row off moves it where the <code>8 &times; 8</code> block test does not. Like <code>image</code>, a run without a display leaves it unmeasured.</p>
   <p>The states are <code>load_grid_endgame_card</code> and <code>save_grid_endgame_card_conc</code>, both on the library card <code>playthrough-endgame-7saves.mcr</code>.</p>
 
-  <h4 id="menu-like-for-like">What a like-for-like menu frame shows is the engine&rsquo;s</h4>
+  <h4 id="menu-like-for-like">Remaining differences on a menu frame</h4>
   <p>With the screen and the card matched, what the frame compares is the engine&rsquo;s own menu. Two properties of it show there:</p>
   <ul class="bullets">
     <li>The Status and Equip character lists are the present party (<code>DAT_80084594</code> over <code>0x80084598</code>; <code>field_menu_dispatch::status_snapshots</code> and <code>EquipScreenModel::party_row</code>), not every roster record. The New Game template seeds all four records, so a roster walk listed Noa, Gala and Terra beside a Vahn still travelling alone.</li>
@@ -699,7 +699,7 @@
   <p><strong>The warp is taken at tick <code>20</code>.</strong> The save leaves the player standing at <code>koin1</code>&rsquo;s sign-up counter, whose talk opens at tick <code>31</code>, so the seed takes the warp ahead of it. Retail&rsquo;s warp is the last op of the record that seated him.</p>
   <p><strong>The count-in gate is taken back by the display lag.</strong> A dance frame stands the display lag behind the RAM, so the gate takes the banner counter and the <code>GO!</code> accumulator back two game frames. The two do not move at the same rate: the accumulator moves <code>dt * 2</code> a frame (<code>0x801CFC08</code> / <code>0x801CFC5C</code>), twice the counter&rsquo;s step, and the emit draws it doubled again as the brightness <code>acc * 2</code>. A gate that took the brightness back by the counter&rsquo;s lag stood one frame short, and <code>GO!</code> read one step dim on <code>minigame_dance_retail_go_out</code> and one step bright on <code>_go_in</code>.</p>
 
-  <h4 id="mg-dance-hall-seats">The dance hall&rsquo;s light show takes four harness seats</h4>
+  <h4 id="mg-dance-hall-seats">Light show of the dance hall</h4>
   <p>The hall&rsquo;s light show is palette work on a clock of game frames. The capture measured those frames&rsquo; lengths and the engine&rsquo;s fixed tick does not, and the hall&rsquo;s base palettes are the walked-in field&rsquo;s last paint (<a href="../subsystems/minigame-dance.html#the-halls-palettes-are-the-fields-last-paint">dance</a>). So a dance state&rsquo;s image child takes three seats, none of which changes the game:</p>
   <div class="table-wrap">
   <table class="compact">
@@ -715,7 +715,7 @@
   <p>For the cycler adds, the leader is walked back through its strobe loop and each follower stands on the leader&rsquo;s adds at the pass of its last copy (<code>dance_cell_displayed</code>). That is why the floor&rsquo;s every-other-pass rows land a run behind the walls&rsquo; on some frames.</p>
   <p>The hall&rsquo;s animated props (its beams, fixtures and curtain) are clip actors on the same clock of game frames, so the child also takes <code>LEGAIA_SEAT_DANCE_PROPS</code>: each clip&rsquo;s <code>+0x68</code> cursor off the state, walked back the display lag&rsquo;s passes (<code>HallProps::seat_passes_back</code>). The engine animates them whatever the seat; the seat only stands them on the capture&rsquo;s phase, as the marker seat does the tiles&rsquo;.</p>
 
-  <h4 id="mg-unseeded">What stays unseeded, and what each needs</h4>
+  <h4 id="mg-unseeded">Values that are not seeded</h4>
   <div class="callout callout-limit">
     <p class="callout-title">Phases with random or pad history after entry</p>
     <ul class="bullets">
