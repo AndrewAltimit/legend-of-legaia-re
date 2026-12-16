@@ -1162,7 +1162,8 @@ fn fragment_tri(in: VsOut, host: vec2<f32>, own: bool) -> PrimTri {
         if take_second {
             take_second = !a || (b && own);
         } else {
-            take_second = b && !a;
+            // A widened quad's hair past both walks stays with the second.
+            take_second = !a && (b || pcsx_exact_spans());
         }
     }
     if take_second {
