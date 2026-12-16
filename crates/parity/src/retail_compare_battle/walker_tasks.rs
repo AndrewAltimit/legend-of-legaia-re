@@ -644,7 +644,12 @@ fn pin_landed_words(
 /// ([`admitted_words`]) is walked on to that pass by the chain's own tasks,
 /// and only the ones whose floor is the table's stay. Where several do (an
 /// eye word and a focus word that move the view alike, the focus height,
-/// which the grid never takes), the one nearest the laws' guess, `pose`.
+/// which the grid never takes, a word that very pass landed), the one nearest
+/// the endpoint it landed on: seven stills hold the word one unit off it five
+/// times (`battle_stone_zenoir_v2_strike`'s TR z `5733` under `5734`,
+/// `battle_jou_freed_v3_strike`'s focus x `53` under `54`) and three off it
+/// twice (`battle_retona_hells_rat_strike`, `battle_map02_high_gomboo_strike`).
+/// Grade capture: nothing in the RAM parts those.
 /// `cort_evil_seru_magic_mid_cast`'s focus x, admitted `60..=62`, stands on
 /// `62`: 21 differing pixels, 4317 on the middle.
 fn stand_open_words_on_floor(
@@ -743,11 +748,8 @@ fn stand_open_words_on_floor(
         return;
     }
     FLOOR_PROVEN.with(|c| c.set(true));
-    let far = |s: &[i32; 6]| -> i32 {
-        (0..6)
-            .map(|i| pose[3 + i].map_or(0, |g| (g - s[i]).abs()))
-            .sum()
-    };
+    let landing = chain.last().map_or(*oldest, |c| c.0);
+    let far = |s: &[i32; 6]| -> i32 { (0..6).map(|i| (landing.end[3 + i] - s[i]).abs()).sum() };
     if let Some(s) = best.1.iter().min_by_key(|s| far(s)) {
         for i in 0..6 {
             pose[3 + i] = Some(s[i]);
