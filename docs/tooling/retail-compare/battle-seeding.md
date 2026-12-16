@@ -1,6 +1,13 @@
 # Battle states: entering the fight
 
-Part of the [retail comparison corpus](../retail-compare.md): what a battle capture holds, and how the seed enters the same fight on the same stream.
+Part of the [retail comparison corpus](../retail-compare.md): what a battle capture holds, and how
+the engine is put into the same fight.
+
+Both halves of the comparison (the headless run that scores the state channels, and the image
+child that draws the frame) replay the fight from its start to the capture's *phase*, the point of
+the action state machine at which the state was saved. A *seat* below is either a combatant's slot
+in the fight or, as a verb, writing a captured value over the engine's. All of these writes belong
+to the harness.
 
 A battle capture carries its encounter in RAM, all of it resident while the
 fight runs ([battle](../../subsystems/battle.md)):
@@ -15,9 +22,9 @@ fight runs ([battle](../../subsystems/battle.md)):
 | combatant HP / max / MP / max | actor table `0x801C9370[slot]`, `+0x14C` / `+0x14E` / `+0x150` / `+0x152` |
 | camera | the field's rotation / translation globals; `H` is `256` |
 
-The seed replays the fight from a running field and then places it at the
-capture's phase. Each step below exists because leaving it out moves a channel
-for a reason that is not a port defect:
+The seed replays the fight from a running field and then brings it to the capture's phase. Each
+step below is needed, because leaving it out changes a channel for a reason that is not a fault of
+the port:
 
 | Step | What is taken from the capture | Engine side / knob |
 |---|---|---|
@@ -43,186 +50,171 @@ for a reason that is not a port defect:
 
 ## Rolling HP readout
 
-The bar step `FUN_80047430` moves a quarter of the accumulator `+0x10`,
-rounded away from zero, off both the readout `+0x172` and the accumulator
-each pass, so `+0x172 - +0x10` stays fixed through a roll and the roll walks
-back exactly: each earlier accumulator is the `a` with `a - q(a)` equal to
-the later one (of two such, the smaller). The frame on screen is the
-double buffer's two passes older than the RAM, and the seat lands ahead of
-the capture tick's own pass, which steps the bar once more before the frame
-is drawn, so the image child seats the readout three steps back
-(`battle_run::displayed_readout`). `battle_menu_rugi_barra_retail` holds
-Vahn's readout at `1604` with the accumulator at `-10`; its frame draws
-`1595`, the RAM's roll two steps back (`1595, -19` -> `1600, -14` ->
-`1604, -10`), where the readout stood on the RAM's words drew `1607`.
+The bar step `FUN_80047430` moves a quarter of the accumulator `+0x10`, rounded away from zero,
+off both the readout `+0x172` and the accumulator each pass. `+0x172 - +0x10` therefore stays
+fixed while the number rolls, and the roll can be walked back exactly: each earlier accumulator is
+the `a` with `a - q(a)` equal to the later one (of two such, the smaller).
+
+The displayed frame is two passes older than the RAM, and the seat is written before the capture
+tick's own pass, which steps the bar once more before the frame is drawn. The image child
+therefore sets the readout three steps back (`battle_run::displayed_readout`).
+`battle_menu_rugi_barra_retail` holds Vahn's readout at `1604` with the accumulator at `-10`. Its
+frame draws `1595`, the RAM's roll two steps back (`1595, -19` -> `1600, -14` -> `1604, -10`);
+with the RAM's words the engine drew `1607`.
 
 ## Seeding the fight
 
-The scene is entered through the card-load path and the field settles the same
-window a field state does. The fight is entered from a running field, as
-retail's was, so the scene's track has started.
+The scene is entered through the card-load path, and the field settles for the same window as a
+field state. The fight is entered from a running field, as retail's was, so the scene's track has
+started.
 
-- **Formation.** The formation cell is matched against the scene's registered
-  MAN rows. A cell no row carries (a fight installed from another table) is
-  registered as a formation of its own, carrying the scripted bit, with the
-  monster archive's stats for its ids. The bit is read from the byte battle
-  setup latched, `ctx[+0x287]`, not from `0x8007BD60 & 0x80` it was latched
-  from: the action SM's `0x5A` wipe scans clear that bit at the end of an
-  action, so a state saved past the first action reads it clear on a scripted
-  fight. Read from the bit, a Muscle Dome leg
-  entered as an ordinary fight, and its Hyper Art film's camera stood `78` px
-  off retail's through the return (`.748`; `.868` on the latched byte)
-  ([`FormationCell`](../../../crates/engine-capture/src/formation_cell.rs)).
-  The bosses and duels are such cells (Cort, Zeto, the Delilas duels at
-  `jou`, Zora at `town01`), and so is every showcase fight staged on a scene
-  whose rows never held it (the summon captures on `map03`). The image child
-  registers the same cell through `play-window --battle cell:[s:]ids`, so
-  both sides arm the same formation id with the same monsters.
-- **Party.** Retail's present list `0x8007BD10` becomes the engine's active
-  party. A guest seat, or a battle-id fight whose init re-seeds the trio, is
-  not the save window's field party.
-- **Stage.** The stage variant `0x8007BD60 & 0x1F` and battle init's
-  keep-object-1 byte `0x8007B64B` are stamped
-  (`World::seed_battle_stage_variant` / `seed_battle_backdrop_keep_object_1`;
-  `play-window` reads both as `LEGAIA_BATTLE_STAGE=variant,keep`). A battle
-  capture's player actor is no longer the field walker whose tile names them,
-  so both come from the region reader. The second matters: nilboa's Thunder
-  Ravine region keeps the backdrop shell's object 1, the horizon mist ribbon.
-  The map id `0x80084540` the variant is added to is stamped too
-  (`World::seed_battle_map_define`, the third `LEGAIA_BATTLE_STAGE` field):
-  a fight start can point it away from the scene the state stands in, and a
-  Muscle Dome leg does - the captures stand in `koin1` with the word at
-  `0x4C6`, the arena data file, so the stage is the arena backdrop
-  (extraction 1225) and not a `koin1` stream.
+- **Formation.** The formation cell is matched against the scene's registered MAN rows. A cell
+  that no row carries (a fight installed from another table) is registered as a formation of its
+  own, with the scripted bit and the monster archive's stats for its ids. Bosses and duels are
+  such cells (Cort, Zeto, the Delilas duels at `jou`, Zora at `town01`), and so is every showcase
+  fight staged on a scene whose rows never held it (the summon captures on `map03`). The image
+  child registers the same cell through `play-window --battle cell:[s:]ids`, so both sides arm the
+  same formation id with the same monsters.
+  - The scripted bit is read from the byte that battle setup latched, `ctx[+0x287]`
+    ([`FormationCell`](../../../crates/engine-capture/src/formation_cell.rs)). Its source
+    `0x8007BD60 & 0x80` is cleared by the action SM's `0x5A` wipe scans at the end of an action,
+    so a state saved past the first action reads it clear on a scripted fight. A Muscle Dome leg
+    read that way entered as an ordinary fight, and its Hyper Art film's camera was `78` px off
+    retail's through the return (`.748`; `.868` on the latched byte).
+- **Party.** Retail's present list `0x8007BD10` becomes the engine's active party. A guest seat,
+  or a battle-id fight whose init re-seeds the trio, differs from the save window's field party.
+- **Stage.** The stage variant `0x8007BD60 & 0x1F` and battle init's keep-object-1 byte
+  `0x8007B64B` are set (`World::seed_battle_stage_variant` / `seed_battle_backdrop_keep_object_1`;
+  `play-window` reads both as `LEGAIA_BATTLE_STAGE=variant,keep`). In a battle capture the player
+  actor is no longer the field walker whose tile names them, so both come from the region reader.
+  The keep byte matters in nilboa's Thunder Ravine region, which keeps the backdrop shell's object
+  1, the horizon mist ribbon. The map id `0x80084540`, to which the variant is added, is set too
+  (`World::seed_battle_map_define`, the third `LEGAIA_BATTLE_STAGE` field), because a fight start
+  can point it away from the current scene. The Muscle Dome captures are in `koin1` with the word
+  at `0x4C6`, the arena data file, so the stage is the arena backdrop (extraction 1225) and not a
+  `koin1` stream.
 
-`World::force_encounter` then arms the row through the ordinary transition -
-the path `play-window --battle` takes, including the scripted carrier's
-replayed tutorial arm and the carrier's replayed BGM words
-([the track word in battle](battle-casts.md#the-track-word-in-battle)). When the mode flips, the retail
-combatants' live HP / MP are written over the engine's, and the session is
-placed at the capture's phase.
+`World::force_encounter` then arms the row through the ordinary transition, the path that
+`play-window --battle` takes, including the scripted carrier's replayed tutorial arm and its
+replayed BGM words ([the track word in battle](battle-casts.md#the-track-word-in-battle)). When
+the mode changes to battle, the retail combatants' live HP and MP are written over the engine's,
+and the session is brought to the capture's phase.
 
 <a id="the-seat-order-is-the-captures"></a>
 
 ## Seat order
 
-Battle init reorders a two-species formation on an odd `rand()`
-(`FUN_80055B6C`, `0x80055C7C..0x80055D2C`: the other species opens in front),
-rewriting the formation cells in place, and battle setup draws each seated
-body's opening clip phase (`FUN_800513F0`). A capture stands after both: its
-cells hold the order as rolled and its anim nodes the phases as they ran on.
-An entry that rolled again would seat the other order half the time and score
-the roll, not the port (`enemies` `0.000`, `enemy_hp` `0.500` on a two-seat
-fight).
+Battle init reorders a two-species formation on an odd `rand()` (`FUN_80055B6C`,
+`0x80055C7C..0x80055D2C`: the other species opens in front) and rewrites the formation cells in
+place. Battle setup draws each body's opening clip phase (`FUN_800513F0`). A capture was saved
+after both, so its cells hold the rolled order and its anim nodes the running phases. An entry
+that rolled again would use the other order half the time and score the roll instead of the port
+(`enemies` `0.000`, `enemy_hp` `0.500` on a two-seat fight).
 
-- Both sides hand the entry the capture's ids in seat order
-  (`legaia_engine_capture::seat_pin`: `EncounterState::seat_pin` on the
-  headless seed, `LEGAIA_BATTLE_SEATS=<hex,hex..>` to the image child).
-  `World::enter_battle_from_formation` takes the pin: each id is seated on the
-  first authored seat of its species, and neither the roll nor the opening
-  phases draw. A played fight never sets it.
+- Both sides pass the entry the capture's ids in seat order (`legaia_engine_capture::seat_pin`:
+  `EncounterState::seat_pin` on the headless seed, `LEGAIA_BATTLE_SEATS=<hex,hex..>` to the image
+  child). `World::enter_battle_from_formation` takes the pin: each id goes to the first authored
+  seat of its species, and neither the roll nor the opening phases draw. A played fight never sets
+  it.
 - The bodies' phases come from the capture instead
   (`LEGAIA_SEAT_BATTLE_CLIPS`, each anim node's cursor).
 - The scene's MAN row is matched on the capture's ids as authored, and failing
   that as the rebuild would leave them (`seat_pin::rebuilt_order`), so a
   capture that holds the rolled order still enters through its row.
 
-## The stream at the entry
+## Random stream at the entry
 
-Retail's RNG state at the instant its fight began is not in the capture. Its
-state at the capture is - the BIOS seed word `0x80009010`
-([battle-formulas](../../subsystems/battle-formulas.md#rng-primitive)) - and the
-recurrence steps back exactly, so an entry seed `k` steps before it would
-replay retail's own draws if the drive took exactly `k` draws to the phase.
-No such seed closes: the engine's draw count from the entry to the phase moves
-with the stream it is dealt (`noa_levelup_fight_pre`: `545` to `579` over the
-first seeds, `447` where the swing lands early), and stepping the capture's
-word back by every `k` from `530` to `580` gave no run that drew exactly `k`.
-The engine does not draw what retail drew between the two (the intro hold
-alone parts them), so the capture's word names no entry. Left
-alone, the engine's would be whatever the field settle happened to draw, so
-every channel that rides a draw (a monster's pick and target, the battle
-camera, the frame) would move whenever a field-side port changed how many
-draws it takes.
+The capture holds retail's random state at the save (the BIOS seed word `0x80009010`,
+[battle-formulas](../../subsystems/battle-formulas.md#rng-primitive)), not at the start of the
+fight. The entry state cannot be recovered from it. The generator steps back exactly, so a seed
+`k` steps earlier would replay retail's own draws if the drive took exactly `k` draws to the
+phase, but the engine's draw count depends on the stream itself: `noa_levelup_fight_pre` takes
+`545` to `579` over the first seeds, `447` where the swing lands early, and no `k` from `530` to
+`580` gave a run that drew exactly `k`. The engine also does not draw what retail drew between the
+two (the intro hold alone differs).
 
-- The pinned stream is the stream as battle init left it. Init's own
-  draws - the species-order roll and each seat's opening clip phase - are
-  behind every capture, so the entry takes neither
-  ([the seat order](#the-seat-order-is-the-captures)) and the fight's first
+Without a fixed seed the engine would enter on whatever the field settle happened to draw. Every
+channel that depends on a draw (a monster's pick and target, the battle camera, the frame) would
+then change whenever a change to the field altered its number of draws. The stream is therefore
+pinned:
+
+- **Start of the stream.** The pinned stream is the one that battle init left. Init's own draws
+  (the species-order roll and each body's opening clip phase) came before every capture, so the
+  entry takes neither ([the seat order](#the-seat-order-is-the-captures)), and the fight's first
   draw is the stream's first.
-- A stream whose replay seats a monster the capture does not hold is another
-  fight. The gate reads the acting seat alone, so a round ahead of the phase
-  that cast Divide or Clone still reaches it, with the twin on the field. The
-  search keeps such a run as a fallback while the remaining streams are tried
-  (`EngineBattle::seated_monsters` against the capture's seat count), and an
-  [undrift](battle-walks.md#a-push-the-capture-already-holds) re-run that seats more than the
-  first run did is refused: `battle_map01_green_slime_strike`, a lone Green
-  Slime, reached its phase with one slime and its re-run, seeded on other
-  ground, had the slime divide two rounds earlier (plaque "Green Slime A").
-  `LEGAIA_RC_SEED_TRACE=1` prints the count as `seated=`.
-- The world stream is set to a fixed seed just before `World::force_encounter`,
-  on the headless seed and in the image child alike (`LEGAIA_BATTLE_RNG_SEED`).
-- It is held there at the head of every tick of the field-side intro transition
-  (`EncounterState::rng_hold`): the field's NPC programs keep drawing until the
-  fight is in battle mode. The hold is applied at the head of a tick, so the
-  draws of the tick that opens the fight still reach the fight's stream.
-- A capture of something a draw decides is still one realisation of the stream.
-  The seeds in `BATTLE_RNG_SEEDS` are tried in order, and the first under which
-  the fight is still on, its opening reached a prompt, and the drive or replayed
-  cast reached the capture's phase is the one scored. A state no seed satisfies
-  keeps the first seed's run, `never reached`.
-- Which stream that is, is a search result, and so is a state's pin
-  (`BATTLE_RNG_PINS`, tried ahead of the list; `LEGAIA_RC_PIN_SEED` stands in
-  for it in a sweep, and the report's `stream` detail names the one used).
-  A state is pinned only when its first reaching stream frames the phase
-  worse than the baseline holds, or its image child never reaches the phase
-  and writes no frame; the pin is then the first stream in list order that
-  reaches the phase headlessly, gets a frame from the child, and scores the
-  camera, then the frame, no worse. A pin whose state scores the same
-  unpinned is dropped.
-- The pins are re-searched whenever the draws a seed takes before its phase
-  change (a world-stream move, a toggle the seed and the child now share).
-  `LEGAIA_RC_NO_PINS=1` runs the corpus with the table dropped, which names
-  the states that need one; `LEGAIA_RC_SEED_SCAN=1` (with
-  `LEGAIA_RC_SEED_TRACE=1`) runs a state's whole list headlessly instead of
-  stopping at the first reaching stream, so one run lists every stream that
-  reaches and on which tick; each candidate is then run with its frame under
-  `LEGAIA_RC_PIN_SEED`, in list order. A headless reach implies the child's
-  only while the two halves replay the fight tick for tick
-  ([below](#the-image-child-plays-the-same-fight)). When they parted, the
-  `korb3` Gaza park states reached the phase headlessly on stream after
-  stream whose child ended the fight elsewhere (`phase gate not met`), and
-  their pins were the frame-checked streams that happened to survive it;
-  with the halves in step, each reaches on its first stream and needs none.
-- A capture past the end signal also wants retail's win pose. The results
-  sequencer draws it from the stream (`victory_pose_id`), and the results camera
-  is that pose's own script (`battle_over_script`). The pose actor's latched
-  `+0x1DB` is read (`RetailBattle::win_pose`); a seed that reaches the phase on
-  another pose is kept only as the fallback, and the remaining seeds are tried
-  for one that draws retail's (`noa_levelup_banner`). When none does, the
-  fallback's stream runs again with retail's pose seated over the pick
-  (`RetailBattle::pose_seat`, `BattleState::forced_victory_pose`), as retail's
-  held-button select stands over it after the pick's two draws: a change of
-  frame pacing that finishes the replayed fight on other streams no longer
-  turns the shot (`battle_jou_gala_finisher_hold_retail`, whose reaching
-  streams all drew `0x11` or `0x12` for Gala's `0x14`: `.994` seated, `.600` without).
-- The pose stands on the capture's seat. The results sequencer poses the
-  acting slot `ctx[+0x13]` the victory arm left (the member who finished the
-  fight), and a drive that seats the capture's beaten monster at the HP it
-  reads lets whichever member acts first close the fight: in
-  `noa_levelup_banner` that was Gala, whose pose framed another shot
-  (`camera` `.995`, `image` `.942`) where retail's Vahn poses. The drive
-  seeds the capture's seat as the pose seat (`BattleState::forced_victory_seat`,
-  primed by `BattleDrive::prime`), and the state reads `1.000` on both. A
-  harness seat: the engine's own pose pick is unchanged.
+- **Setting it.** The world stream is set to a fixed seed just before `World::force_encounter`, in
+  the headless seed and the image child alike (`LEGAIA_BATTLE_RNG_SEED`).
+- **Holding it.** It is held there at the start of every tick of the field-side intro transition
+  (`EncounterState::rng_hold`), because the field's NPC programs keep drawing until the fight is
+  in battle mode. The draws of the tick that opens the fight still reach the fight's stream.
+
+<a id="the-search-over-seeds"></a>
+
+### Search over seeds
+
+The seeds in `BATTLE_RNG_SEEDS` are tried in order. The first one is scored under which the fight
+is still on, its opening reached a prompt, and the drive or replayed cast reached the capture's
+phase. If no seed does, the state keeps the first seed's run, `never reached`.
+
+A run that seats a monster the capture does not hold is another fight. The gate reads only the
+acting seat, so a run in which an earlier round cast Divide or Clone still reaches it, with the
+twin on the field. The search keeps such a run only as a fallback (`EngineBattle::seated_monsters`
+against the capture's seat count), and an
+[undrift](battle-walks.md#a-push-the-capture-already-holds) re-run that seats more than the first
+run did is refused. `battle_map01_green_slime_strike`, a lone Green Slime, reached its phase with
+one slime; its re-run, seeded on other ground, had the slime divide two rounds earlier (plaque
+"Green Slime A"). `LEGAIA_RC_SEED_TRACE=1` prints the count as `seated=`.
+
+### Pins of single states
+
+`BATTLE_RNG_PINS` names a seed that is tried before the list (`LEGAIA_RC_PIN_SEED` replaces it in
+a sweep, and the report's `stream` detail names the one used). A state is pinned only in two
+cases: its first reaching stream frames the phase worse than the baseline holds, or its image
+child never reaches the phase and writes no frame. The pin is then the first stream in list order
+that reaches the phase headlessly, gets a frame from the child, and scores the camera, then the
+frame, no worse. A pin whose state scores the same without it is dropped.
+
+Search the pins again whenever the draws before the phase change (a change to the world stream, or
+a toggle that the seed and the child now share):
+
+- `LEGAIA_RC_NO_PINS=1` runs the corpus without the table and shows which states need a pin.
+- `LEGAIA_RC_SEED_SCAN=1` (with `LEGAIA_RC_SEED_TRACE=1`) runs a state's whole list headlessly and
+  lists every stream that reaches the phase and on which tick.
+- Each candidate is then run with its frame under `LEGAIA_RC_PIN_SEED`, in list order.
+
+A headless reach implies the child's only while the two halves replay the fight tick for tick
+([below](#the-image-child-plays-the-same-fight)). While they differed, the `korb3` Gaza park
+states reached the phase headlessly on stream after stream whose child ended the fight elsewhere
+(`phase gate not met`), and their pins were the streams that happened to give a frame. With the
+halves in step, each reaches on its first stream and needs no pin.
+
+### Win pose
+
+A capture past the end signal also needs retail's win pose. The results sequencer draws it from
+the stream (`victory_pose_id`), and the results camera is that pose's own script
+(`battle_over_script`). The pose actor's latched `+0x1DB` is read (`RetailBattle::win_pose`), and
+a seed that reaches the phase on another pose is kept only as the fallback (`noa_levelup_banner`).
+
+If no seed draws retail's pose, the fallback's stream runs again with retail's pose written over
+the pick (`RetailBattle::pose_seat`, `BattleState::forced_victory_pose`), as retail's held-button
+select does after the pick's two draws. A change of frame pacing that ends the replayed fight on
+other streams then no longer changes the shot: `battle_jou_gala_finisher_hold_retail`'s reaching
+streams all drew `0x11` or `0x12` for Gala's `0x14` (`.994` with the seat, `.600` without).
+
+The pose also has to be on the capture's seat. The results sequencer poses the acting slot
+`ctx[+0x13]` that the victory arm left, the member who finished the fight. A drive that puts the
+beaten monster at the HP it reads lets whichever member acts first end the fight. In
+`noa_levelup_banner` that was Gala, whose pose framed another shot (`camera` `.995`, `image`
+`.942`), where Vahn poses in retail. The drive therefore names the capture's seat as the pose seat
+(`BattleState::forced_victory_seat`, set by `BattleDrive::prime`), and the state reads `1.000` on
+both.
 
 <a id="the-image-child-plays-the-same-fight"></a>
 
 ## Image child
 
-The frame is only evidence about the state the channels scored if the
-`play-window` child replays that fight tick for tick. These couplings make that
-true:
+The frame is useful only if the `play-window` child replays the fight of the scored channels tick
+for tick. This needs the following:
 
 | Coupling | Why it matters | Mechanism |
 |---|---|---|
@@ -234,77 +226,66 @@ true:
 | The compass | The battle camera opens on the field's compass azimuth (`battle_entry_yaw`). A seed whose field camera lacked the play hosts' render bias opened the idle orbit hundreds of units round from the child's, and a menu drive's glide-landed hold parted on it | The headless seed gives its field camera the hosts' bias (`retail_compare::seat_host_camera`) |
 | Capture-frame aligns | An align the child applies between ticks is world state the seed never had | The idle orbit's yaw (`LEGAIA_BATTLE_ORBIT_YAW`) is aligned on the captured frame alone, gated or fixed-tick, as the seed aligns it where it samples |
 
-Whether the halves agree is measured, not assumed. With
-`LEGAIA_DIAG_TICK_DIGEST=<path>` set, every session tick appends one line
-(process, session frame, mode, pad word, stream, action-SM context, field
-compass, battle camera, and each combatant's ground, HP and clip cursor),
-and the parent and its child, which inherits the variable, write into the
-same file. Split on the process and on the frame counter's restarts
-(`scripts/ci/tick-digest-diff.py`), a child's lines equal one headless run's
-up to the capture, or the first unequal line names the tick and the channel
-where they parted. A child that differs on purpose (a menu capture driven
-to the displayed surface, `displayed_menu_flow`, rather than the RAM's)
-parts where that choice takes effect and nowhere earlier.
+### Checking the two halves
 
-A monster strike's child can miss its gate outright. The replay reaches the
-striker's turns on its own `rand()` count, so one unit of an earlier walk or
-separation nudge can aim each of them at another member than the capture's
-`+0x1DD`. A child that exits with "phase gate not met" is run again as a rescue
-with `LEGAIA_BATTLE_STRIKE_AIM=1`: from the seed pass to the Attack arm, the
-striker's physical turns aim at the capture's target while that member stands
-(`BattleDrive::steer`, harness only). Only a missed gate takes it. Aiming every
-turn from the start lets an earlier turn than the one retail stands on meet the
-gate, which cost `battle_jou_gola_gola_v3_strike`'s camera `1.000` to `.873`. If
-the rescue misses too, the child drops to the default step, unaimed and then
-aimed.
+With `LEGAIA_DIAG_TICK_DIGEST=<path>` set, every session tick appends one line: process, session
+frame, mode, pad word, stream, action-SM context, field compass, battle camera, and each
+combatant's ground, HP and clip cursor. The parent and its child, which inherits the variable,
+write into the same file. `scripts/ci/tick-digest-diff.py` splits it on the process and on the
+frame counter's restarts. A child's lines equal one headless run's up to the capture, or the first
+unequal line names the tick and the channel where they differ. A child that differs on purpose (a
+menu capture driven to the displayed surface, `displayed_menu_flow`, instead of the RAM's) differs
+only from that point on.
 
-A later turn than retail's can open the phase as well. The replay runs rounds
-the capture's history may not hold, and a party swing in one of them can leave
-another monster on its knockdown when the striker's turn comes up again:
-`battle_dohaty_nova_v2_strike`'s replay met the gate some `2400` ticks in with
-the second Nova off its ground on clip `8`, where the capture's stands idle on
-its pair and draws as the near-camera ghost above the striker. So a monster
-strike's drive also names the other monster slots the capture holds on clip
-`0` (`ActionSteer::idle_bystanders`, the drive's `B<mask>` token,
-`RetailBattle::idle_bystanders`), and the gate waits for a turn that finds
-each of them idle or down. Both halves read it, so the headless search and
-the child miss the same turns and take the same rescue. The party's seats are
-not named: a film's party stands on its guard clip from the first prompt
-(`LEGAIA_BATTLE_GUARD`), which is never clip `0`.
+### Monster strikes
 
-A monster strike's drive also carries the capture's round, `ctx[+0x28A]`
-(`ActionSteer::round`, the drive's `R<round>` token). Past the first round the
-phase is met only on a round at least that late, since a replay whose first
-round already put the swing on the capture's seat framed the opening
-formation (`battle_deene_lapis_strike`). In the first round it is met only
-there: a swing in a later round stands on rounds the capture never played.
-`battle_garmel_zenoir_strike` is a round-`0` capture whose first reaching stream
-met it some `2500` ticks in (`image` `.988`, `camera` `.997`), where a stream
-reaching it in the first round reads `1.000` on both. The search tries every
-stream with the round held, then again without it when none reaches
-(`RetailBattle::round_pin`): `battle_rugi_puera_v2_strike`'s Puera strikes Gala
-in the first round on no listed stream (on most it casts there) and keeps a
-later round's swing.
+The replay reaches a striker's turns on its own `rand()` count, so it can meet the phase on
+another target, turn or round than the capture's. Three rules on the drive prevent that, and both
+halves read all three:
 
-The headless search takes the same aim once no stream reached the phase on the
-targets the replay picked itself (`RetailBattle::strike_aim_steer`, carried on the
-drive as `ActionSteer::strike_aim`), so a strike the replay only ever aims at another
-member is scored at all: `battle_balden_verial_strike`'s replay aimed at Gala where
-retail's Verial walked to Noa, and `battle_ropeway_curry_devil_strike`'s at Noa
-for Vahn.
+- **Target.** One unit of an earlier walk or separation nudge can aim the strike at another member
+  than the capture's `+0x1DD`. A child that exits with "phase gate not met" is run again with
+  `LEGAIA_BATTLE_STRIKE_AIM=1`: from the seed pass to the Attack arm, the striker's physical turns
+  aim at the capture's target while that member stands (`BattleDrive::steer`). If that misses too,
+  the child uses the default step, first unaimed and then aimed. Only a missed gate is run this
+  way, because aiming every turn from the start lets an earlier turn than retail's meet the gate,
+  which lowered `battle_jou_gola_gola_v3_strike`'s camera from `1.000` to `.873`.
+- **Target, in the search.** The headless search uses the same aim once no stream reached the
+  phase on the targets the replay picked itself (`RetailBattle::strike_aim_steer`,
+  `ActionSteer::strike_aim`). `battle_balden_verial_strike`'s replay aimed at Gala where retail's
+  Verial walked to Noa, and `battle_ropeway_curry_devil_strike`'s at Noa for Vahn.
+- **Bystanders.** In a later round a party swing can leave another monster on its knockdown when
+  the striker's turn comes up again. The drive names the other monster slots that the capture
+  holds on clip `0` (`ActionSteer::idle_bystanders`, the drive's `B<mask>` token,
+  `RetailBattle::idle_bystanders`), and the gate waits for a turn that finds each of them idle or
+  down. `battle_dohaty_nova_v2_strike`'s replay met the gate some `2400` ticks in with the second
+  Nova off its ground on clip `8`, where the capture's stands idle on its pair and is drawn as the
+  near-camera ghost above the striker. The party's seats are not named: a film's party stands on
+  its guard clip from the first prompt (`LEGAIA_BATTLE_GUARD`), which is never clip `0`.
+- **Round.** The drive carries the capture's round, `ctx[+0x28A]` (`ActionSteer::round`, the
+  drive's `R<round>` token). Past the first round the phase is met only on a round at least that
+  late, because a replay whose first round already put the swing on the capture's seat framed the
+  opening formation (`battle_deene_lapis_strike`). A first-round capture is met only in the first
+  round: `battle_garmel_zenoir_strike`'s first reaching stream met it some `2500` ticks in
+  (`image` `.988`, `camera` `.997`), and a stream that reaches it in the first round reads `1.000`
+  on both. The search tries every stream with the round held, then again without it when none
+  reaches (`RetailBattle::round_pin`): `battle_rugi_puera_v2_strike`'s Puera strikes Gala in the
+  first round on no listed stream (on most it casts there) and keeps a later round's swing.
 
-A party attack has the twin miss. The replay plays the earlier members' swings of the
-capture's round again, and a harvest's raised pool kept retail's target standing
-where the replay's swings strike it down, so the acting seat's art lands on the next
-monster: `jou_gala_heavens_drop_strike_h6`'s Noa killed slot `3`, Gala's Heaven's Drop
-struck slot `5`, and its camera read `.850`. A run whose acting seat stands on another
-target than the capture's `+0x1DD` is kept only as a fallback, and the streams run
-again with the other members on Spirit (`RetailBattle::party_spare`, the drive's
-`spare`), the headless twin of the film's re-record. Both Heaven's Drop states then
-read `camera` `1.000`.
+### Party attacks
 
-A prompt capture's child runs past the seed's sample on purpose. The seed
-samples sixty ticks after the first prompt (`BATTLE_SETTLE_TICKS`), while
-the intro's enemy-name banner is still up; retail's prompt frame is a
-surface the player sat on, banner gone, which the child's later fixed tick
-(`BATTLE_CAPTURE_TICK` past the prompt) shows. Taken at the seed's own tick, the prompt frames read `0.92`-`0.97` on that banner, against `1.000` at the later tick.
+The replay plays the earlier members' swings of the capture's round again. A harvest's raised HP
+pool kept retail's target standing where the replay's swings strike it down, so the acting
+member's art lands on the next monster. In `jou_gala_heavens_drop_strike_h6` Noa killed slot `3`,
+Gala's Heaven's Drop struck slot `5`, and its camera read `.850`. A run whose acting seat is on
+another target than the capture's `+0x1DD` is kept only as a fallback, and the streams run again
+with the other members on Spirit (`RetailBattle::party_spare`, the drive's `spare`), as a film
+does when it is recorded again. Both Heaven's Drop states then read `camera` `1.000`.
+
+### Prompt captures
+
+The child of a prompt capture runs past the seed's sample. The seed samples sixty ticks after the
+first prompt (`BATTLE_SETTLE_TICKS`), while the intro's enemy-name banner is still up. Retail's
+prompt frame was taken after the player had waited on it, with the banner gone, which the child's
+later fixed tick (`BATTLE_CAPTURE_TICK` past the prompt) shows. Taken at the seed's tick, the
+prompt frames read `0.92`-`0.97` on that banner, against `1.000` at the later tick.
