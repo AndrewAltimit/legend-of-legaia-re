@@ -259,9 +259,11 @@ extra pass or target exists. One knob covers both because they are one
 term over one pre-pass, applied by one multiply: a separate toggle would
 add a key and a row for no independent cost. The key light is aimed through
 `contact_light`, which needs to know the frame the staged camera takes
-points in - the field and world-map cameras take the Y-up render frame, a
-battle's camera composed with the stage model takes retail's Y-down one
-(`Renderer::set_ssao_camera_y_down`). With enhanced lighting off the
+points in. Every camera the window stages takes retail's Y-down points
+(`renderer::ssao::contact_key_light`): the field, world-map, scripted and
+`F3` cameras carry the world flip, a battle's the stage model's. The page's
+field matrix is for a Y-up frame and its battle's for a Y-down one, so the
+page passes the kernel the frame it has (`ssao_frame_packet`). With enhanced lighting off the
 strength word is zero and the march does not run.
 
 **The browser twin** is `site/js/webgl-ssao.js`, driven from the scene pass
@@ -277,7 +279,9 @@ scene's blend pass. The numbers arrive from the engine
 native window stages it), and the GLSL helpers transcribe the WGSL ones
 name for name; `ssao_parity` evaluates both texts against
 `legaia_render_kernels::ssao`. GL's window `y` runs up, which the page's
-`ssao_view_pos` and `view_to_px` absorb. The pass needs
+`ssao_view_pos` and `view_to_px` absorb; the noise, the half-resolution
+grid and the sample rounding are no mirror image of themselves, so the page
+counts those from the top row as the window does (`flip_row`). The pass needs
 `EXT_color_buffer_float`; a driver without it turns the pass off for the
 session, as it does for one that cannot link it. It stays out of a WebXR
 session, whose eyes draw into their own framebuffer.

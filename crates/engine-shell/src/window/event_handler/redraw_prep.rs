@@ -1420,7 +1420,7 @@ impl PlayWindowApp {
 
     /// This frame's cutscene camera (`frame_step::scripted_view`); `None`
     /// while no cutscene timeline owns the camera.
-    pub(super) fn resolve_cutscene_camera(&mut self) -> Option<CutsceneCam> {
+    pub(in crate::window) fn resolve_cutscene_camera(&mut self) -> Option<CutsceneCam> {
         // The cutscene camera also owns the WORLD-MAP frame while the opening
         // chain's map01 leg runs its timeline: retail's Rim Elm fly-in is
         // three op-0x45 beats in map01's opening record (snap to the high

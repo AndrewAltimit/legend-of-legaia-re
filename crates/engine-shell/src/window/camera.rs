@@ -468,6 +468,18 @@ impl PlayWindowApp {
         ))
     }
 
+    /// The scene camera ambient occlusion reconstructs view space from: `cam`
+    /// in the units the frame's scene is authored in, over retail Y-down
+    /// points either way (the field cameras carry `FIELD_WORLD_FLIP`, the
+    /// stage model its own flip).
+    pub(super) fn ssao_camera(&self, cam: Mat4) -> Mat4 {
+        if self.session.host.world.mode == SceneMode::Battle {
+            cam * Self::battle_stage_model()
+        } else {
+            cam
+        }
+    }
+
     /// Camera parameters for the cutscene shot, decoded from the cutscene
     /// timeline's executed op-`0x45` Camera Configure params (read from
     /// `World::camera.state`, committed by `FUN_801DE084`). Returns

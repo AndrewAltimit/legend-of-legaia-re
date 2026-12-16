@@ -335,6 +335,27 @@ impl HeadlessPlayWindow {
         self.app.headless_frame_prep();
     }
 
+    /// The contact shadows' key light in this frame's view space
+    /// (`x` right, `y` up, `z` away from the eye; `w` the strength), as the
+    /// draw path hands it to the ambient-occlusion pass: the frame's own
+    /// camera under the scene's mood, enhanced lighting on.
+    pub fn contact_light_view(&mut self) -> [f32; 4] {
+        let shot = self.app.resolve_cutscene_camera();
+        let overworld = self.app.session.host.world.shows_overworld();
+        let cam = self.app.compute_scene_camera(4.0 / 3.0, overworld, shot);
+        legaia_engine_render::ssao::contact_key_light(
+            &Default::default(),
+            &self.app.ssao_camera(cam),
+            &self.app.lighting_mood(),
+            true,
+        )
+    }
+
+    /// Whether a scripted shot owns this frame's camera.
+    pub fn scripted_shot(&mut self) -> bool {
+        self.app.resolve_cutscene_camera().is_some()
+    }
+
     /// One physical key press and release, delivered as the window's
     /// keyboard handler receives it (`handle_key`: the hotkeys, the minigame
     /// and debug keys, then the pad mapping). `code` is the

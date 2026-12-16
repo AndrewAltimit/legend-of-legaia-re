@@ -294,9 +294,9 @@ pub fn shader_words(p: &SsaoParams) -> [[f32; 4]; 4] {
 ///
 /// `key_dir` is the mood's key light (the direction *toward* the light, in
 /// the retail Y-down frame, so "from above" is `-Y`). `camera_y_down` says
-/// which frame the staged camera takes points in: the field and world-map
-/// cameras take the Y-up render frame, a battle's camera composed with the
-/// battle stage model takes retail's Y-down one. The direction goes to view
+/// which frame the staged camera takes points in: every camera the native
+/// window stages takes retail's Y-down points; the browser play page's field
+/// matrix is for its Y-up render frame, its battle's for the Y-down one. The direction goes to view
 /// space through the same rows [`view_scale`] measures, so it lands in the
 /// frame [`view_position`] reconstructs. `strength` is
 /// [`SsaoParams::contact_strength`] scaled by the key light's luminance
