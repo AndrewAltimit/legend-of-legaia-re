@@ -1,13 +1,13 @@
 # Player-character mesh packs
 
-Vahn, Noa and Gala each have two models on the disc, one per game form.
-The **field form** is a small pre-built mesh pack that stays resident across
-every field scene. The **battle form** is not a stored mesh at all: at battle
+Vahn, Noa and Gala each have two models on the disc, one per game form. The
+**field form** is a small pre-built mesh pack that stays resident across every
+field scene. The **battle form** is not stored as a whole mesh. At battle
 setup the game *assembles* each party member from five equipment-selected
 sections of that character's player battle file, which is why equipping a
-different weapon or armour changes the in-battle model. A third copy -
-PROT 1204, the same characters pre-assembled with default equipment - exists
-only for the Baka Fighter minigame.
+different weapon or armour changes the in-battle model. A third copy - PROT
+1204, the same characters pre-assembled with default equipment - exists only
+for the Baka Fighter minigame.
 
 This page covers where each form lives, how it is installed into the global
 mesh pool `DAT_8007C018`, how its textures and palettes reach VRAM (the PSX
@@ -201,8 +201,8 @@ Phase `0x0A` streams raw `0x369` to the arena head, sets
 from that cursor. Mid-battle, `*0x8007B878` opens with `count = 0x20` and the
 arena opens with `count = 0x1E` whose member 0 (`base + 0x1F*4`) carries the
 TMD magic and is `DAT_8007C018[3]`. Both walks could reach the address
-arithmetically (`0x0076939C` raw / `0x001DE0E7` pre-shift), so the provenance
-of the bytes discriminates, not the arithmetic.
+arithmetically (`0x0076939C` raw / `0x001DE0E7` pre-shift), so the writer has
+to be identified from where the bytes came from.
 
 `0x8007B878` has four references disc-wide: writers `0x8001F268` (the
 `s7 != 0` arm of the install dispatcher `FUN_8001F05C`,
@@ -212,7 +212,7 @@ the phase-`0x0C` walk. `0x8007B8CC` has exactly one reference (the `lw` at
 extent (`0x8007B800`). Field save states read `*0x8007B824 = 0`, the word that
 arm alone writes, so the `s7 != 0` path does not run in retail.
 
-The registrar never walks a stale buffer. `FUN_8001E890` has one
+The registrar does not read an out-of-date buffer. `FUN_8001E890` has one
 load-state word, `gp+0x6AC` (`0x8007B9C4`):
 
 | Value | Behaviour |
@@ -276,9 +276,9 @@ Two three-byte SCUS tables hold the rows, copied to the stack at `0x8001EC14`
 and `0x8001EC34`: `0x8007B3A4 = {3, 2, 3}` is the equip slot added to
 `record + 0x196`, and `0x8007B3A8 = {3, 5, 3}` is the group. The bytes are the
 Ra-Seru slots ([`save-record.md`](save-record.md)), and the live TMD groups of
-eight retail states hold the law for all three characters with the byte both
-zero and non-zero (capture): `town0b`, `uru` and `concend` before the Ra-Seru,
-`vozz`, `rikuroa`, `chitei2`, `rugi` and `bubu1` after.
+eight retail states confirm the rule for all three characters with the byte
+both zero and non-zero (capture): `town0b`, `uru` and `concend` before the
+Ra-Seru, `vozz`, `rikuroa`, `chitei2`, `rugi` and `bubu1` after.
 
 The swap is **binary**: it never changes `nobj`, adds no object and uploads no
 mesh. Other item identity on the field model is carried by the
@@ -326,7 +326,7 @@ rule rather than being re-uploaded per scene.
 
 ### Scroll-cell residue in live VRAM
 
-Resident is not immutable. Two runtime mechanisms write into the atlas band.
+The atlas band in VRAM changes while the game runs. Two mechanisms write into it.
 
 Face-frame stamps (field-VM op `4C 60`). Below the live texel rows each
 strip carries authored alternate-face frames (blink / mouth variants).
@@ -343,18 +343,19 @@ helper `FUN_8003CE9C`, so they sit at arbitrary byte parity - a u16-aligned
 scan misses them. Handler: the sub-`0x60` arm at `0x801E1B28..0x801E1B90` in
 the field-VM dispatcher `FUN_801DE840` (`jal FUN_80058490` at `0x801E1B84`);
 sub-`0x61` is the 16x1 CLUT-cell sibling. Recurring cells: Vahn blink pair
-`(837|832, 328, 5, 20) -> (832, 264)` + `(832, 368, 3, 12) -> (832, 300)`;
-Noa `(852, 336, 6, 16) -> (852, 268)` + `(852, 368, 4, 8) -> (853, 284)`.
-Most scene MANs carry dozens. A script that stamps once and never stamps back
-leaves the cell **parked on the alternate frame**.
+`(837|832, 328, 5, 20) -> (832, 264)` + `(832, 368, 3, 12) -> (832, 300)`; Noa
+`(852, 336, 6, 16) -> (852, 268)` + `(852, 368, 4, 8) -> (853, 284)`. Most
+scene MANs carry dozens. A script that stamps once and never stamps back
+leaves the cell showing the alternate frame.
 
-The known parked case: a 3-word difference at VRAM `(853, 271)`,
-`(856, 271)`, `(857, 271)` in Noa's strip. It is installed by **town01 MAN
-partition-2 record 3** (the Rim Elm opening timeline), body offsets `+0x392`
-/ `+0x3A0`, which runs the two Noa stamps once after the opening's white
-flash. The frame parked at `(852, 336)` differs from the boot cell only at
-strip row 15, columns 1/4/5. Not a 2-row scroll phase (a scroll would move
-most rows; probes `scripts/pcsx-redux/autorun_s2s3_scroll_installer.lua` /
+In one known case, a cell is left on the alternate frame: a 3-word difference
+at VRAM `(853, 271)`, `(856, 271)`, `(857, 271)` in Noa's strip. It is
+installed by **town01 MAN partition-2 record 3** (the Rim Elm opening
+timeline), body offsets `+0x392` / `+0x3A0`, which runs the two Noa stamps
+once after the opening's white flash. The frame parked at `(852, 336)` differs
+from the boot cell only at strip row 15, columns 1/4/5. Not a 2-row scroll
+phase (a scroll would move most rows; probes
+`scripts/pcsx-redux/autorun_s2s3_scroll_installer.lua` /
 `autorun_s2s3_atlas_stamp.lua` show the wrap-scroll path silent while the
 `4C 60` pair fires), not an upload defect, and not the pause menu. A later
 re-upload of the band (the battle effect-texture path) restores the disc

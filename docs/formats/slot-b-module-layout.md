@@ -32,14 +32,13 @@ flowchart TD
 | spawn-record band | `[i16 model_sel][u16 reserved][move-VM bytecode]` records | the consumer's own pointer-forming instruction (below) |
 | inherited tail | a byte-identical, same-file-offset copy of another extracted image's bytes | out of scope here - see [cast-module.md](../subsystems/cast-module/anatomy.md#a-module-image-ends-in-another-images-bytes) |
 
-Which routine owns a head table varies across the band, and the routine that
-forms the table's address and bounds it with `sltiu` settles it, per
+Which routine owns a head table varies across the band, and the routine that forms the table's
+address and bounds it with `sltiu` settles it, per
 [cast-module.md](../subsystems/cast-module/anatomy.md#image-anatomy-recovered-from-the-bytes):
-39 heads hold 51 tables, eleven of them stacking two or three. The parser
-bounds the head without deciding its owners - the two questions are
-independent, and only the extent is a byte-accounting claim. Its run stops at
-the first word that is not an in-image VA, so in the six heads whose stacked
-tables are one zero word apart (0917, 0930, 0941, 0943, 0952, 0966) it bounds
+39 heads hold 51 tables, eleven of them stacking two or three. The parser finds the extent of
+the head without working out which routine uses it, since only the extent matters for byte
+accounting. Its run stops at the first word that is not an in-image VA, so in the six heads
+whose stacked tables are one zero word apart (0917, 0930, 0941, 0943, 0952, 0966) it bounds
 only the first table.
 
 <a id="the-regions-are-not-laid-out-head-to-tail"></a>
@@ -80,10 +79,10 @@ is data in the image's tail.
 
 ### Frameless functions
 
-Frame matching answers "where does this body end", not "where do bodies
-start": a **frameless leaf** has no prologue, so nothing in the scan names it.
-The head jump table does, and a table word is the stronger evidence of the two -
-a routine reached only through a table is still a routine.
+Frame matching answers "where does this body end", not "where do bodies start":
+a **frameless leaf** has no prologue, so nothing in the scan names it. The head
+jump table lists such routines, and a table word is the stronger evidence of the
+two - a routine reached only through a table is still a routine.
 
 PROT 0949 is the worked case, and it is also a worked case for reading the
 consumer's pointer-forming instruction rather than counting table words.
@@ -104,10 +103,10 @@ partition.
 
 ## The spawn-record band
 
-A record is named by an **instruction**, never by a statistic. The module
-materialises the record's address with a `lui` / `addiu` pair and passes it in
-`$a2` to a `jal` into one of two spawn helpers ([how the pointer is
-resolved](#resolving-the-pointer-a-spawn-call-is-handed)):
+Records are found from the module's **instructions**, not from patterns in the
+data. The module materialises the record's address with a `lui` / `addiu` pair
+and passes it in `$a2` to a `jal` into one of two spawn helpers ([how the
+pointer is resolved](#resolving-the-pointer-a-spawn-call-is-handed)):
 
 | Helper | What it is |
 |---|---|
@@ -130,19 +129,18 @@ entropy test.
 ### Reserved halfword `+0x02`
 
 A record header of the shape `[i16 model_sel][u16 ?]` reads as a flags word by
-default, and that default is not a measurement. Nothing reads `+0x02`:
-`FUN_80021B04` loads only `($a2)` (`lh` at `0x80021B2C`, `lhu` at
-`0x80021B30`, and again at `0x80021BD0` / `0x80021C98` / `0x80021CB4`), and the
-move VM starts the program at halfword index 2 (`actor[+0x70] = 2`, `sll v0,1`
-at `0x800230B8`), so `+0x02` is stepped over rather than fetched. It is zero in
-every band record and in every PROT 0898 effect-prototype record. Confidence on
-the halfword is therefore **Unknown**, and it is named `reserved` wherever the
-docs quote this record shape. Both legs of that evidence - `FUN_80021B04`
-loading only `($a2)`, and the move VM starting at halfword index 2 - are
-properties of the *record shape*, not of the band, so the rename covers every
-carrier of it: the summon stagers, the cast band, the PROT 0898 effect
-prototypes, the per-scene prescript stagers and the battle-overlay burst
-records. The four Rust structs that carry the halfword
+default, but nothing reads `+0x02`: `FUN_80021B04` loads only `($a2)` (`lh` at
+`0x80021B2C`, `lhu` at `0x80021B30`, and again at `0x80021BD0` / `0x80021C98` /
+`0x80021CB4`), and the move VM starts the program at halfword index 2
+(`actor[+0x70] = 2`, `sll v0,1` at `0x800230B8`), so `+0x02` is stepped over
+rather than fetched. It is zero in every band record and in every PROT 0898
+effect-prototype record. Confidence on the halfword is therefore **Unknown**,
+and it is named `reserved` wherever the docs quote this record shape. Both legs
+of that evidence - `FUN_80021B04` loading only `($a2)`, and the move VM
+starting at halfword index 2 - are properties of the *record shape*, not of the
+band, so the rename covers every carrier of it: the summon stagers, the cast
+band, the PROT 0898 effect prototypes, the per-scene prescript stagers and the
+battle-overlay burst records. The four Rust structs that carry the halfword
 (`legaia_overlay_images::summon_overlay::SummonPart`,
 `legaia_engine_effects::summon::SummonPartRuntime`,
 `legaia_engine_core::world::ambient::AmbientPart`,
@@ -175,14 +173,14 @@ three further shapes:
   above the delay slot of any unconditional jump (`j`, `jr`, `b`), because
   that word is an arm's, not the fall-through path's.
 
-A last writer that is a load or any other instruction names nothing, and so
-does a call crossed while the followed register is caller-saved, the routine's
-`jr ra`, or its `addiu sp,sp,-N` prologue. The sibling generic
-claim in `byte_account` (`claim_spawn_records`) follows the same three shapes
-and also treats an image-local wrapper that forwards its own argument as a
-spawn call - PROT 0980's `FUN_801D3FD0`, 0976's `FUN_801D6E04` and 0972's
-`FUN_801D7A5C` move `$a3` into `$a2`; no band image has such a wrapper, since
-the band has no internal `jal`.
+If the last writer is a load or any other instruction, the pointer stays
+unresolved. The same applies to a call crossed while the followed register is
+caller-saved, the routine's `jr ra`, or its `addiu sp,sp,-N` prologue. The
+sibling generic claim in `byte_account` (`claim_spawn_records`) follows the
+same three shapes and also treats an image-local wrapper that forwards its own
+argument as a spawn call - PROT 0980's `FUN_801D3FD0`, 0976's `FUN_801D6E04`
+and 0972's `FUN_801D7A5C` move `$a3` into `$a2`; no band image has such a
+wrapper, since the band has no internal `jal`.
 
 The spawn parser [`summon_overlay::parse`](../../crates/overlay-images/src/summon_overlay.rs),
 which the cast-effect pool and the summon scene graph are built from, reads its
@@ -209,8 +207,8 @@ extent rests on. Of the band's 1384 spawn call sites, 28 resolve to nothing:
 26 whose `$a2` writer lies beyond the walk's reach, one whose last writer is
 not a `lui` chain, and one whose straight line ends at an arm's delay slot.
 
-The call-site filter is the one the **inherited tail** makes necessary. Every
-band image ends in a byte-identical, same-file-offset run of another extracted
+The call-site filter is needed because of the **inherited tail**. Every band
+image ends in a byte-identical, same-file-offset run of another extracted
 image, so a module's buffer still holds a fragment of a sibling's body - and
 that fragment's spawn calls are real `jal` words with real `lui`/`addiu` pairs
 in front of them. PROT 0909 (`summon_viguro`) is the measured case: three of
@@ -229,16 +227,17 @@ starts mid-body, so its prologue is missing and the calls fall outside the
 partition; in those six the frame is complete and the call passes. The filter tests for a partition, and where the residue frames
 cleanly it lets the donor's call through.
 
-The cut that closes this is the image's own **content end**: a call site at or
-above it is the donor's, whatever it frames as. `slot_b_module::parse_with_tail`
-takes that offset and drops every call site and every record target from there
-up. Over the band it removes a credited pointer on all six images - 0908,
-0910, 0920, 0943 and 0961 at offsets `0x26D8`, `0x26D8`, `0x1EF4`, `0x17E0`,
-`0x1DAC`, and 0945. The 0945 donor routine at `0x801F7F2C` completes each pair
-in the call's delay slot ([above](#resolving-the-pointer-a-spawn-call-is-handed)),
-so its three calls resolve to three of the donor's records, which the cut drops
-like the others. The content end comes from `inherited_tail.py` when the other images
-are in hand, and from `slot_b_module::content_end` when only this one is.
+The filter uses the end of the image's own content, the **content end**. A call site
+at or above it belongs to the other image, even if it lies inside a framed body.
+`slot_b_module::parse_with_tail` takes that offset and drops every call site and
+every record target from there up. Over the band it removes a credited pointer on all
+six images - 0908, 0910, 0920, 0943 and 0961 at offsets `0x26D8`, `0x26D8`, `0x1EF4`,
+`0x17E0`, `0x1DAC`, and 0945. The 0945 donor routine at `0x801F7F2C` completes each
+pair in the call's delay slot
+([above](#resolving-the-pointer-a-spawn-call-is-handed)), so its three calls resolve
+to three of the donor's records, which the cut drops like the others. The content end
+comes from `inherited_tail.py` when the other images are in hand, and from
+`slot_b_module::content_end` when only this one is.
 
 ### Bounding the highest record
 
@@ -257,11 +256,12 @@ and the third is a fallback the first two outrank:
 
 ### Maximal WAIT
 
-The third row is weaker than the other two and is treated as such. `WAIT`
-retires like any other instruction once its counter expires, so nothing in the
-VM stops there; the evidence is the band's layout, and the band emits the
-maximal operand mid-program as well as at the end. Ending the walk at the
-*first* one costs 48 of the extents the HALT rule reproduces exactly.
+The third row is weaker evidence than the other two, so it is used only as a
+fallback. `WAIT` retires like any other instruction once its counter expires,
+so nothing in the VM stops there; the evidence is the band's layout, and the
+band emits the maximal operand mid-program as well as at the end. Ending the
+walk at the *first* one costs 48 of the extents the HALT rule reproduces
+exactly.
 
 So the walk remembers the last maximal `WAIT` it stepped over and returns it
 only where it would otherwise have no bound at all - where it runs off the
@@ -282,24 +282,21 @@ them:
 1. Round the end up to 4. The records are word-aligned, so a program whose
    last halfword lands mid-word is followed by one halfword of padding. Without
    this step the walk misses by exactly 4 bytes on a large minority of records.
-2. HALT outranks the idle loop. Most records that idle-loop still emit the
-   record's `HALT` in the very next halfword, and the record ends after the
-   `HALT`. So an armed loop ends the program only when a `HALT` does not follow
-   it immediately.
-3. Chain, don't assume one record per pointer. Above the highest credited
-   record the bytes often keep reading as `[header][program]`, and those are
-   records the consumer reaches by some other route. The parser keeps them in
-   `chained_records`, apart from the pointer-credited ones.
+2. `HALT` takes precedence over the idle loop. Most records that idle-loop still emit the record's
+   `HALT` in the very next halfword, and the record ends after the `HALT`. So an armed loop ends
+   the program only when a `HALT` does not follow it immediately.
+3. There can be more records than pointers. Above the highest credited record the bytes often keep
+   reading as `[header][program]`, and those are records the consumer reaches by some other route.
+   The parser keeps them in `chained_records`, apart from the pointer-credited ones.
 4. Fall back to the last maximal WAIT. The section above: where the walk
    dies with no terminator, the last `0x09 0x0FFF` it stepped over bounds the
    record.
-5. A `HALT` a forward branch jumps is not the end. Ten `0x2F` sub-ops are
+5. A `HALT` that a forward branch skips does not end the program. Ten `0x2F` sub-ops are
    conditional branches whose taken side adds a displacement
    ([`move-vm-overlay-ext.md`](../subsystems/move-vm-overlay-ext.md#the-ten-conditional-branch-arms)),
-   and the pool-headroom guard `2F 37 <n> 0001` exists to skip the `HALT`
-   right behind it. The walk records each forward target and, at a `HALT`
-   below one, resumes there. Without it the walk ended field effect records
-   at their guard and called the rest of the program residue.
+   and the pool-headroom guard `2F 37 <n> 0001` exists to skip the `HALT` right behind it. The
+   walk records each forward target and, at a `HALT` below one, resumes there. Without it the walk
+   ended field effect records at their guard and called the rest of the program residue.
 
 Under those five, chaining `[header][program]` from every record start
 reproduces 1231 of the band's 1238 bounded record extents exactly (the band's
@@ -308,10 +305,9 @@ very walk), no chain overruns a measured end, and every one of the 62 images
 that has a highest record bounds it. The seven that miss stall below the
 measured end and are listed as a residue.
 
-The residue has one direction, which follows from the claim and not from the walk's program counter.
-What holds without exception is that no miss ever *terminates* above the
-measured end, so the rule never claims bytes the band does not bound; it
-declines to claim bytes the band does.
+Every miss is in the same direction, which follows from the claim and not from the walk's program
+counter. What holds without exception is that no miss ever *terminates* above the measured end, so
+the rule never claims bytes the band does not bound; it declines to claim bytes the band does.
 
 The walk's PC is a different matter, and it does run past the end. Re-measured
 over the band's pointer-credited extents, the misses split three ways: the PC
@@ -365,7 +361,7 @@ Two instruments consume the claims.
   shape and takes them out of the **code** denominator
   ([disc-coverage.md](../tooling/disc-coverage.md#spawn_record_band-a-shape-a-parser-names)).
 
-The second one matters because a record band otherwise scores as un-dumped
-code: `in_data_segment`'s second leg rejects a run holding a `lui $rt, 0x80xx`,
-and a record's move-VM bytecode is arbitrary bytes, so a long enough band
-contains that word by accident.
+Without the second, a record band is counted as code that has not been dumped:
+`in_data_segment`'s second leg rejects a run holding a `lui $rt, 0x80xx`, and a
+record's move-VM bytecode is arbitrary bytes, so a long enough band contains
+that word by accident.

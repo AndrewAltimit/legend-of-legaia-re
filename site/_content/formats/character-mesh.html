@@ -185,7 +185,7 @@
     <li><code>0x8007B3A4 = {3, 2, 3}</code> is the equip slot added to <code>record + 0x196</code>;</li>
     <li><code>0x8007B3A8 = {3, 5, 3}</code> is the group.</li>
   </ul>
-  <p>The bytes are the Ra-Seru slots (<a href="save-record.html">save record</a>). The live TMD groups of eight retail captures hold the law for all three characters with the byte both zero and non-zero: <code>town0b</code>, <code>uru</code> and <code>concend</code> before the Ra-Seru, <code>vozz</code>, <code>rikuroa</code>, <code>chitei2</code>, <code>rugi</code> and <code>bubu1</code> after.</p>
+  <p>The bytes are the Ra-Seru slots (<a href="save-record.html">save record</a>). The live TMD groups of eight retail captures confirm the rule for all three characters with the byte both zero and non-zero: <code>town0b</code>, <code>uru</code> and <code>concend</code> before the Ra-Seru, <code>vozz</code>, <code>rikuroa</code>, <code>chitei2</code>, <code>rugi</code> and <code>bubu1</code> after.</p>
   <p>The swap is <strong>binary</strong>: it never changes <code>nobj</code>, adds no object and uploads no mesh. Other item identity on the field model is carried by the <a href="#textures">texture atlas</a>, not by geometry.</p>
   <p>Retail runs it from the party pack load and from field op <code>4C 3F</code> (<code>jal</code> at <code>0x801E1128</code>; <code>town0b</code>, <code>vozz</code>, <code>rikuroa</code>, <code>urudre3</code>, <code>jouine</code>), so an equip made in a menu shows at the next of those. The fishing shore and the dance floor load the pack themselves and take the same bytes (<code>World::party_field_equip</code>).</p>
   <p>The port's swap is <code>character_pack::equipment_swap::apply</code>. It runs over the head of <code>World::global_tmd_pool</code> (<code>World::apply_party_mesh_swap</code>), which both hosts' player rig reads and the rig signal rebuilds. A party placement a host already built takes the new mesh at the next scene entry.</p>
@@ -233,7 +233,7 @@
       <p><code>legaia_tmd::mesh::tmd_to_vram_mesh_field_hybrid</code> returns per-vertex <code>VertexShading</code> (RGB + a textured flag) parallel to the mesh. The site's <code>/characters.html</code> field form renders through it (a <code>u_use_flat_colors</code> branch in the shared <code>TmdRenderer</code> shader).</p>
 
   <h3 id="scroll-residue">Differences from a live VRAM dump</h3>
-      <p>Resident is not immutable. Two runtime mechanisms write into the atlas band.</p>
+      <p>The atlas band in VRAM changes while the game runs. Two mechanisms write into it.</p>
       <p>Face-frame stamps (field-VM op <code>4C 60</code>). Below the live texel rows each strip carries authored alternate-face frames (blink / mouth variants). Cutscene scripts stamp them over the live cell with a literal-operand <code>MoveImage</code>:</p>
       <div class="table-wrap"><table>
         <thead><tr><th>Bytes</th><th>Field</th></tr></thead>
@@ -248,11 +248,11 @@
     <li>Vahn's blink pair: <code>(837|832, 328, 5, 20) -&gt; (832, 264)</code> + <code>(832, 368, 3, 12) -&gt; (832, 300)</code>;</li>
     <li>Noa's: <code>(852, 336, 6, 16) -&gt; (852, 268)</code> + <code>(852, 368, 4, 8) -&gt; (853, 284)</code>.</li>
   </ul>
-      <p>Most scene MANs carry dozens. A script that stamps once and never stamps back leaves the cell <strong>parked on the alternate frame</strong>.</p>
+      <p>Most scene MANs carry dozens. A script that stamps once and never stamps back leaves the cell showing the alternate frame.</p>
   <details class="disclosure" id="scroll-residue-detail">
-    <summary>The known parked case: three words in Noa&rsquo;s strip</summary>
+    <summary>Example: three words in Noa's strip</summary>
     <div class="disclosure-body">
-      <p>The known parked case: a 3-word difference at VRAM <code>(853, 271)</code>, <code>(856, 271)</code>, <code>(857, 271)</code> in Noa's strip. It is installed by <strong>town01 MAN partition-2 record 3</strong> (the Rim Elm opening timeline), body offsets <code>+0x392</code> / <code>+0x3A0</code>, which runs the two Noa stamps once after the opening's white flash. The frame parked at <code>(852, 336)</code> differs from the boot cell only at strip row 15, columns 1/4/5.</p>
+      <p>In one known case, a cell is left on the alternate frame: a 3-word difference at VRAM <code>(853, 271)</code>, <code>(856, 271)</code>, <code>(857, 271)</code> in Noa's strip. It is installed by <strong>town01 MAN partition-2 record 3</strong> (the Rim Elm opening timeline), body offsets <code>+0x392</code> / <code>+0x3A0</code>, which runs the two Noa stamps once after the opening's white flash. The frame left at <code>(852, 336)</code> differs from the boot cell only at strip row 15, columns 1/4/5.</p>
       <p>Not a 2-row scroll phase (a scroll would move most rows; probes <code>scripts/pcsx-redux/autorun_s2s3_scroll_installer.lua</code> / <code>autorun_s2s3_atlas_stamp.lua</code> show the wrap-scroll path silent while the <code>4C 60</code> pair fires), not an upload defect, and not the pause menu. A later re-upload of the band (the battle effect-texture path) restores the disc bytes.</p>
     </div>
   </details>
@@ -289,16 +289,16 @@
     <p>A rebuilt PROT 0874 must keep its first four words (<code>meta[0]</code>, <code>meta[1]</code>, <code>type&lt;&lt;24|size0</code>, <code>offset0</code>) byte-exact <em>and</em> keep &sect;0 decoding to retail's 46 236 bytes - pad the pack tail; retail itself pads ~19 KB in slot 4. <code>legaia_party_swap::fieldize</code> does this.</p>
     <p>A rebuild that changes &sect;0's decoded size hangs the next battle load with a wild read at <code>0x808425F8</code> under PCSX-Redux.</p>
   </aside>
-  <p>The mechanism has two halves:</p>
+  <p>The hang has two causes that act together:</p>
   <ul class="bullets">
     <li>Boot sizes the buffers from the disc header. <code>FUN_8001ED60</code> runs once at boot: it loads raw <code>0x36C</code>, takes descriptors 0 and 1's size fields (<code>+0x08</code> / <code>+0x10</code>, <code>&amp; 0x00FFFFFF</code>), rounds each up to a word and stores them to <code>gp+0x69C</code> and <code>gp+0x6C8</code> (<code>0x8001EE2C</code> / <code>0x8001EE30</code>).</li>
-    <li>The allocations are exactly those sizes. <code>FUN_8001E1B4</code> mallocs them (<code>lw a1,0x6c8(gp)</code> at <code>0x8001E2C8</code> for &sect;1 into <code>0x8007B75C</code>; <code>lw a1,0x69c(gp)</code> at <code>0x8001E2D4</code> for &sect;0 into <code>gp+0x6BC</code>), and <code>FUN_8001E890</code> decompresses into them (<code>0x8001EA64</code> / <code>0x8001EA80</code>).</li>
+    <li>The allocations use those sizes. <code>FUN_8001E1B4</code> mallocs them (<code>lw a1,0x6c8(gp)</code> at <code>0x8001E2C8</code> for &sect;1 into <code>0x8007B75C</code>; <code>lw a1,0x69c(gp)</code> at <code>0x8001E2D4</code> for &sect;0 into <code>gp+0x6BC</code>), and <code>FUN_8001E890</code> decompresses into them (<code>0x8001EA64</code> / <code>0x8001EA80</code>).</li>
     <li>The pack walk trusts the offset table. <code>0x8001EB4C</code> in <code>FUN_8001E890</code> calls <code>tmd_register(*(gp+0x6BC) + word*4)</code> over &sect;0's decoded pack. A stream that decodes to a different length than the header word gets a pack truncated at <code>gp+0x69C</code> bytes, and a truncated pack's offset table reads mesh payload as offsets.</li>
     <li>The address is a whole word offset. With the measured buffer base, <code>0x808425F8 - base = 0x006F50BC = 4 * 0x1BD42F</code>.</li>
     <li>A rebuild that grows &sect;0 and its header size word gets a matching buffer. No shipped patcher path produces the mismatched case.</li>
   </ul>
   <details class="disclosure" id="unreachable-address-detail">
-    <summary>What can reach <code>0x808425F8</code>, and what cannot: the candidates ruled out</summary>
+    <summary>Possible writers of <code>0x808425F8</code></summary>
     <div class="disclosure-body">
       <p>Ruled out, from the bytes:</p>
       <div class="table-wrap"><table>
@@ -327,7 +327,7 @@
         <li><code>*0x8007B878</code> opens with <code>count = 0x20</code>;</li>
         <li>the arena opens with <code>count = 0x1E</code>, whose member 0 (<code>base + 0x1F*4</code>) carries the TMD magic and is <code>DAT_8007C018[3]</code>.</li>
       </ul>
-      <p>Both walks could reach the address arithmetically (<code>0x0076939C</code> raw / <code>0x001DE0E7</code> pre-shift), so the provenance of the bytes discriminates, not the arithmetic.</p>
+      <p>Both walks could reach the address arithmetically (<code>0x0076939C</code> raw / <code>0x001DE0E7</code> pre-shift), so the writer has to be identified from where the bytes came from.</p>
       <p><code>0x8007B878</code> has four references disc-wide:</p>
       <ul class="bullets">
         <li>writer <code>0x8001F268</code>, the <code>s7 != 0</code> arm of the install dispatcher <code>FUN_8001F05C</code> (<code>*0x8007B8CC + ((size + 3) &amp; ~3)</code>);</li>
@@ -335,7 +335,7 @@
         <li>one reader, the phase-<code>0x0C</code> walk.</li>
       </ul>
       <p><code>0x8007B8CC</code> has exactly one reference (the <code>lw</code> at <code>0x8001F258</code>), nothing writes it, and it sits in <code>.bss</code> above SCUS's loaded extent (<code>0x8007B800</code>). Field save states read <code>*0x8007B824 = 0</code>, the word that arm alone writes, so the <code>s7 != 0</code> path does not run in retail.</p>
-      <p>The registrar never walks a stale buffer. <code>FUN_8001E890</code> has one load-state word, <code>gp+0x6AC</code> (<code>0x8007B9C4</code>):</p>
+      <p>The registrar does not read an out-of-date buffer. <code>FUN_8001E890</code> has one load-state word, <code>gp+0x6AC</code> (<code>0x8007B9C4</code>):</p>
       <div class="table-wrap"><table>
         <thead><tr><th>Value</th><th>Behaviour</th></tr></thead>
         <tbody>
@@ -389,7 +389,7 @@
   </aside>
 
   <h3 id="player-file-source">Load addresses of the player files</h3>
-      <p><code>FUN_80052770</code> opens each file through the dual-mode wrapper <code>FUN_800558FC(path, …, char+0x360)</code>. The ISO9660 branch <code>FUN_800608F0</code> is a <code>trap</code> stub on this build, so the load always goes through <code>FUN_8003E8A8(char+0x360)</code>, which reads <code>toc[idx+2]</code> from the in-RAM PROT TOC (<code>0x801C70F0</code>) as a sector offset into <code>PROT.DAT</code>. There is no <code>DATA\</code> tree on the disc.</p>
+      <p><code>FUN_80052770</code> opens each file through the dual-mode wrapper <code>FUN_800558FC(path, …, char+0x360)</code>. The ISO9660 branch <code>FUN_800608F0</code> is a stub that only raises a break exception on this build, so the load always goes through <code>FUN_8003E8A8(char+0x360)</code>, which reads <code>toc[idx+2]</code> from the in-RAM PROT TOC (<code>0x801C70F0</code>) as a sector offset into <code>PROT.DAT</code>. There is no <code>DATA\</code> tree on the disc.</p>
       <div class="table-wrap"><table>
         <thead><tr><th>Player</th><th>Raw TOC <code>char+0x360</code></th><th>Extraction</th><th><code>PROT.DAT</code> offset</th><th>Size</th></tr></thead>
         <tbody>
@@ -399,7 +399,7 @@
           <tr><td>Terra</td><td><code>0x364</code></td><td>0866</td><td><code>0x3897800</code></td><td>47 sectors</td></tr>
         </tbody>
       </table></div>
-      <p>(The stub entries 0859..0862 are one sector each; an old <code>0861</code> attribution for Vahn was that entry's over-read window, not the file's own slot.)</p>
+      <p>(The stub entries 0859..0862 are one sector each; Vahn's file was once attributed to 0861 because that entry's extraction read past its end.)</p>
 
   <h3 id="battle-pose-source">Rest pose sources</h3>
   <p>Each battle TMD is a set of <strong>object-local</strong> pieces (head, torso, limbs). The engine places each with a flat per-object transform - no skeleton hierarchy, and <strong>no pivot or centroid subtraction</strong>:</p>
@@ -447,7 +447,7 @@
       <p>Separately, <code>FUN_800520F0</code> registers the <code>etmd</code> pack into the <strong>effect window</strong> <code>DAT_8007C018[3..]</code>, not the party slots. Sibling battle files, raw &rarr; extraction: <code>etim.dat</code> <code>0x368</code> &rarr; 0870, <code>efect.dat</code> <code>0x36B</code> &rarr; 0873, and the battle-type-conditional pair <code>0x367</code> / <code>0x36D</code> &rarr; 0869 / 0875 (<a href="effect.html#battle-effect-cluster-befect_data">effect &sect; Battle effect cluster</a>).</p>
 
   <h3 id="pose-shape">Rest-pose orientation</h3>
-      <p>Posing the assembled TMD at frame 0 of its own idle gives a measurable shape - the cheapest check that splice + <code>anm_bones</code> + <code>R*v + T</code> came out right. PSX battle-world units, Y pointing <strong>down</strong>:</p>
+      <p>Posing the assembled TMD at frame 0 of its own idle gives a shape that can be measured, which is a simple check of splice + <code>anm_bones</code> + <code>R*v + T</code>. PSX battle-world units, Y pointing <strong>down</strong>:</p>
       <div class="table-wrap"><table>
         <thead><tr><th>Character</th><th>Player file</th><th>Posed AABB (x, y, z)</th><th>Head (min y)</th><th>Feet (max y)</th></tr></thead>
         <tbody>
