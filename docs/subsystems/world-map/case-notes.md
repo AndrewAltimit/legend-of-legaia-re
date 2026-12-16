@@ -94,3 +94,51 @@ first snaps to the high aerial shot (pitch `735`, H `368`, eye trio `(-1268, -37
 `(412, -2336, 12384)` in mode 2, a quadratic ease-out on every component. A per-frame RAM capture
 of the live camera globals confirms it. Pin: `engine-scene-host/tests/map01_flyin_camera.rs`. The
 rule is in [cutscene camera](walking.md#cutscene-camera).
+
+## Landmarks
+
+### Hidden landmarks on `map01`
+
+Drake has two golden-bridge (mesh 6) stamps, and retail shows one bridge, at the record-441 site.
+Record 441 is a plain decoration at the road crossing `(12224, 6336)` and draws there. Record 349
+(placed, flags `0x0017`, grid cell over the river at `(10688, 5312)`) is spawned by a script and
+does not rest at its cell.
+
+Record 349's bind record and record 414's (pack mesh 31, cell `(96, 20)` in the sea south of Rim
+Elm's gate) both open with `23 7F 7F`, the move to the off-map hide box. A retail capture at the
+gate holds both actors at `(0x3FC0, 0x3FC0)` with meshes resolved. The rule is in [landmarks
+hidden by their script](terrain-load.md#landmarks-hidden-by-their-script).
+
+### Posed landmarks
+
+The kingdom maps carry four landmarks [posed by a clip](terrain-load.md#posed-landmarks):
+
+| Map | Record | Clip | Frame |
+|---|---|---|---|
+| `map01` | 409 | 5 | frame 0, or the last frame with `0x27B` set |
+| `map02` | 476 / 477 (three stamps) | 4 | frame 0 with `0x1D5` set, looping with it clear |
+| `map03` | 458, Conkram's shell lid | 4 | frame 0 or the last, on flag `0x4C8` |
+
+**Conkram's lid** is pack mesh 16 at cell `(66, 104)`, ANM record 3, one bone, 15 frames. The town
+under it is the decoration cell `459` (mesh 17) and the window sweep's record 457 (mesh 15, draw
+kind `5`, unposed). Frame 0 lifts the lid `160` units, moves it `264` units north and pitches it
+back (`r_x = 0xEA0`). Drawn unposed, the lid lies flat in front of the town; posed off both arms
+of its script at once, it lies over the town. A retail capture beside the town holds the lid actor
+at `+0x56 = 1`, `+0x5C = 4`, `+0x62 = 0x1F`, cursor `0`. Disc-gated:
+`crates/engine-scene-host/tests/map03_conkram_shell_disc.rs`,
+`crates/web-play/tests/map03_conkram_shell_page.rs`.
+
+**`map02`'s stamps** test `0x1D5` (`71 D5 05 00`), set holding frame 0 (`4C 35`). Every retail
+`map02` state in the library has it up and holds the stamps at `+0x62 = 0x1F`, cursor `0`.
+**`map01` record 409** snaps to frame 0 and then, with `0x27B` set (`72 7B 05 00`), to its last
+frame (`4C 36`). A `map01` state with `0x27B` up holds it at `+0x62 = 0x9F`, cursor `304` (frame
+19 of 20). The engine's bank reads the same words in the image child.
+
+### Floating castle and cart
+
+Zora's Floating Castle is `map03` `P1[1]`. Its script picks one of four positions on the story
+word `0x56D..0x570`, raises the fixed-height bit (`31 1D`) and sets `+0x8E = 900` (`4C 42 84 03`),
+and its motion stream drifts it across the kingdom. A retail `map03` capture holds the actor (pool
+model 49) at `(8256, -900, 6304)`. The Karisto cart (`map02` `P1[3..5]`, `map03` `P1[3]` /
+`P1[4]`) holds `228` the same way. Disc-gated:
+`crates/engine-scene-host/tests/map03_floating_castle_disc.rs`.
