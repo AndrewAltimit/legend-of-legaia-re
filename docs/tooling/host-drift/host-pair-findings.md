@@ -47,6 +47,7 @@ the world was right and the picture was not:
 | A close a tick late | A sub-screen that closes the whole menu closes it on its own tick (`close_finished_menu`) |
 | A light aimed from below | The window's field camera takes retail Y-down points and told the contact-shadow march they were Y-up: the key light stood under the floor, and the ground at a character's feet took no shadow. `contact_key_light` states the one frame; `contact_light_disc` reads the light's sign off every camera |
 | A noise read upside down | The page's ambient occlusion counts its noise, half-resolution grid and sample rounding from the top row (`flip_row`) |
+| Two screen primitives taken for one mesh's | The merge leaves two average prims of one mesh unordered, and a fog sheet and a drop shadow, which have no mesh, read as that pair: the shadow darkened the sheet drawn under it. They are ordered (`semiUnordered`), keyed at the entry and place the window gives them in a frame drawn by entry (`_keyOverlays`, `play_render_overlay_entry_places`) |
 | A fight staged off its ground | The window's sweep started its fight without the region's battle setup (stage and music), where the page's button runs it: both take `force_encounter_at_player` |
 | A fade added to a fade | A map install drops an earlier install's fade pair |
 
@@ -68,7 +69,7 @@ an average mesh keyed is still one draw. Across meshes it is the merge:
 | the one exception | Average prims of two placements of one mesh (`semiUnordered`). `town01` places one mesh of 182 average prims three times over one another: ordered, it drew 88 draws a frame under PSX rasterisation against 44, and the host pair drew the same pixels either way |
 | the order | The window's key (clip `w` of the centroid, snapped to a whole `SZ`) and its tie: the entry submitted later first, where the window submits every textured draw's prims and then every untextured draw's |
 | the draws | An entry joins the last batch of its own placement and mode when no batch after that one holds a prim that both overlaps it, by the same test, and is ordered against it. A batch's indices are written past the mesh's semi tail, so a frame without a merge still draws from the tail |
-| the drop shadows | The actors' blobs are screen primitives with a scene sort key (`ScreenPrim::scene_key`). The page stages them right after the backdrops (`play_screen_prim_sorted`: key, run span, NDC box) and hands them to the scene pass (`sortedOverlayHook`); each joins the merge as an average item of its own, drawn through the screen-primitive pass with the scene's flip closed around it. A blob that meets no blend draws after the per-mesh loop |
+| the drop shadows and fog sheets | The actors' blobs and the fog pool's sheets are screen primitives with a scene sort key (`ScreenPrim::scene_key`). The page stages them right after the backdrops (`play_screen_prim_sorted`: key, run span, NDC box) and hands them to the scene pass (`sortedOverlayHook`); each joins the merge as an average item of its own, drawn through the screen-primitive pass with the scene's flip closed around it. A blob that meets no blend draws after the per-mesh loop |
 
 The usual group is a fight's additive effect stream against its subtractive
 ground shadows. The draw count is the cost; the snapped-triangle test keeps it near

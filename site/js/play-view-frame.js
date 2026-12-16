@@ -1836,6 +1836,13 @@
           try { on = rt.play_render_link_entries(); } catch (_) { on = false; }
         }
         this.renderer.setLinkEntries(on);
+        /* Whether the fog sheets and drop-shadow cells carry their place inside
+         * their entry (the window's set_overlay_entry_places). */
+        let places = false;
+        if (typeof rt.play_render_overlay_entry_places === 'function') {
+          try { places = rt.play_render_overlay_entry_places(); } catch (_) { places = false; }
+        }
+        this.renderer.overlayEntryPlaces = !!places;
       }
       /* The field ground's depth rule (field_view_window::field_ground_drop):
        * retail's ordering-table buckets at retail's angles under the PSX

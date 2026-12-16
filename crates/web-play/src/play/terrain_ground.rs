@@ -259,6 +259,16 @@ impl LegaiaRuntime {
         })
     }
 
+    /// Whether this frame's scene-sorted screen primitives carry their place
+    /// inside their ordering-table entry: a field frame drawn by entry, the
+    /// native window's `Renderer::set_overlay_entry_places` gate.
+    pub fn play_render_overlay_entry_places(&self) -> bool {
+        self.scene_host
+            .session()
+            .is_some_and(|s| s.frame_draw_mode() == legaia_engine_mode::mode::SceneMode::Field)
+            && self.play_render_link_entries()
+    }
+
     /// Per-terrain-draw `DRAW_ORDER_*` word (`1` = farthest corner), parallel
     /// to [`Self::field_terrain_slots`].
     pub fn field_terrain_draw_order(&self) -> Vec<u8> {

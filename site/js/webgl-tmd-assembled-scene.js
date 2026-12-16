@@ -77,10 +77,11 @@ function semiCommute(a, b) {
  * placed three times over one another, cost 44 draws a frame ordered (44 to
  * 88 under PSX rasterisation), and the host pair drew the same pixels either
  * way. Two meshes' average prims are ordered (two bodies under an average
- * whole-mesh blend). */
+ * whole-mesh blend), and so are two scene-sorted screen primitives, which
+ * have no mesh: an additive fog sheet over an actor's average drop shadow. */
 function semiUnordered(itA, a, itB, b) {
   return semiCommute(a, b)
-    || ((a | b) === SEMI_AVG && itA.m === itB.m && !itA.forced && !itB.forced);
+    || ((a | b) === SEMI_AVG && !!itA.m && itA.m === itB.m && !itA.forced && !itB.forced);
 }
 
 /* Each semi prim's screen rectangle under `mvp` (x0, y0, x1, y1 in NDC, a
@@ -494,6 +495,35 @@ window.LegaiaUtil.installMethods(TmdRenderer, class {
     return false;
   }
 
+  /* A view-depth key as an entry coordinate, in a frame drawn by entry
+   * (`render.rs` `keyed`, ahead of its floor). */
+  _entryOf(w) {
+    return f32(f32(w * f32(this.primNear[1])) / (4 << (this.primNear[2] | 0)));
+  }
+
+  /* Key the frame's scene-sorted screen primitives as the window does, and
+   * put the list in the order it draws them: far to near, a tie latest
+   * first (`overlay_staging`). In a frame drawn by entry the key is the
+   * entry; on a field frame the fraction of the entry coordinate is the
+   * primitive's place among the frame's links, and one at the far edge is
+   * the entry's last link, as every one is elsewhere. */
+  _keyOverlays(overlays) {
+    overlays.forEach((o, i) => { o.key0 = snapDepthKey(o.key); o.at = i; });
+    overlays.sort((a, b) => (b.key0 - a.key0) || (b.at - a.at));
+    const linked = this._linkTotal > 0;
+    const top = linked ? this._linkTotal + overlays.length : 2 ** 50;
+    overlays.forEach((o, i) => {
+      o.sortKey = linked ? Math.floor(this._entryOf(o.key0)) : o.key0;
+      o.sortSeq = top - 1 - i;
+      if (!linked || !this.overlayEntryPlaces || !Number.isFinite(o.key)) return;
+      const e = this._entryOf(o.key);
+      const place = e - Math.floor(e);
+      o.sortKey = Math.floor(e);
+      if (!(place > 1 - 1 / 1024)) o.sortSeq = Math.floor(f32(place * this._linkTotal));
+    });
+    overlays.sort((a, b) => (b.sortKey - a.sortKey) || (b.sortSeq - a.sortSeq));
+  }
+
   /* One group's blend entries for this frame, far to near: every semi prim
    * of every member keyed as the window keys it (`psx_blend::push_draw_prims`
    * / `push_forced_draw`: the clip w of the prim's centroid, or of a forced
@@ -528,10 +558,11 @@ window.LegaiaUtil.installMethods(TmdRenderer, class {
     for (let gi = 0; gi < group.length; gi++) {
       const it = group[gi];
       if (it.overlay) {
-        /* Its link's key; the window submits it after every scene draw, so
-         * it draws first among equal keys. */
-        key[at] = snapDepthKey(it.overlay.key);
-        seq[at] = 2 ** 50 + gi;
+        /* Its link's key (`_keyOverlays`); off a field frame the window
+         * submits it after every scene draw, so it draws first among equal
+         * keys. */
+        key[at] = it.overlay.sortKey;
+        seq[at] = it.overlay.sortSeq;
         item[at] = gi;
         prim[at] = -2;
         at++;
@@ -543,8 +574,9 @@ window.LegaiaUtil.installMethods(TmdRenderer, class {
         const b = it.m.aabb;
         const mx = f32(mvp[3]), my = f32(mvp[7]), mz = f32(mvp[11]), mw = f32(mvp[15]);
         const w = b ? f32(f32(f32(f32(mx * f32(b.cx)) + f32(my * f32(b.cy))) + f32(mz * f32(b.cz))) + mw) : mw;
-        key[at] = snapDepthKey(w);
-        seq[at] = rank;
+        const linked = this._linkTotal > 0;
+        key[at] = linked ? Math.floor(this._entryOf(snapDepthKey(w))) : snapDepthKey(w);
+        seq[at] = linked ? (it.p._linkBase || 0) : rank;
         item[at] = gi;
         prim[at] = -1;
         at++;
@@ -1531,6 +1563,7 @@ window.LegaiaUtil.installMethods(TmdRenderer, class {
           overlays = got.items;
           overlayDraw = got.draw;
           for (const o of overlays) o.grouped = false;
+          this._keyOverlays(overlays);
         }
       } catch (e) { overlays = null; }
     }

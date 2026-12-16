@@ -137,6 +137,7 @@ check(!semiUnordered({ m: meshA }, 1, { m: meshA }, 2), 'an add and a subtractio
 /* A scene-sorted screen primitive (an actor's drop shadow, `m: null`) is an average blend
  * of its own: ordered against any mesh's additive rays, as the window's one list orders it. */
 check(!semiUnordered({ m: null, overlay: {} }, 4, { m: meshA }, 1), "a drop shadow is ordered against a mesh's additive prims");
+check(!semiUnordered({ m: null, overlay: {} }, 4, { m: null, overlay: {} }, 4), 'two scene-sorted screen primitives are ordered');
 
 if (failures.length) {
   console.error(`\n${failures.length} failure(s):\n  ${failures.join('\n  ')}`);
