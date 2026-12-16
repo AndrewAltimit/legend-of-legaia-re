@@ -186,8 +186,9 @@ Cutscene audio is XA-ADPCM interleaved in the movie's sectors; the audio cursor 
 
 The loop:
 
-1. Decode the video frames and (disc mode) the audio track up front
-   (`cutscene_av::decode_str_av_from_disc` / `decode_str_video_only`).
+1. Read the stream once: the video frames as bitstreams and (disc mode) the decoded audio track
+   (`cutscene_av::decode_str_av_from_disc` / `decode_str_video_only`). A frame's picture is decoded
+   when it is due (`cutscene_av::MovieFrames`), in `play-window` too, so a movie starts at once.
 2. Stage the decoded audio into `AudioOut` on the first redraw, so the audio cursor and the
    picture start together.
 3. On `RedrawRequested`: show the frame due at the current playback position

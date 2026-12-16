@@ -2102,33 +2102,42 @@ impl LauncherApp {
                 &mut lines,
             );
         }
+        // A phone has no window to drop a file on and no file manager that
+        // reaches the app's own folder: its picker is the way in.
+        let phone = crate::platform::get().is_some();
         row(
             RecentEntry {
                 label: "Add a pack...".into(),
                 value: String::new(),
                 value_ink: DIM,
-                help: "Choose an .lxpack (it is installed in the packs folder) or the pack.toml in a pack folder. Dropping either on this window works too."
-                    .into(),
+                help: if phone {
+                    mobile::ADD_PACK_HELP
+                } else {
+                    "Choose an .lxpack (it is installed in the packs folder) or the pack.toml in a pack folder. Dropping either on this window works too."
+                }
+                .into(),
                 kind: RecentKind::AddPack,
             },
             &mut lines,
         );
-        row(
-            RecentEntry {
-                label: "Open packs folder".into(),
-                value: String::new(),
-                value_ink: DIM,
-                help: format!(
-                    "Copy an .lxpack or a pack folder here and it is listed. {}",
-                    installed_dir
-                        .as_ref()
-                        .map(|d| d.display().to_string())
-                        .unwrap_or_default()
-                ),
-                kind: RecentKind::OpenPacksFolder,
-            },
-            &mut lines,
-        );
+        if !phone {
+            row(
+                RecentEntry {
+                    label: "Open packs folder".into(),
+                    value: String::new(),
+                    value_ink: DIM,
+                    help: format!(
+                        "Copy an .lxpack or a pack folder here and it is listed. {}",
+                        installed_dir
+                            .as_ref()
+                            .map(|d| d.display().to_string())
+                            .unwrap_or_default()
+                    ),
+                    kind: RecentKind::OpenPacksFolder,
+                },
+                &mut lines,
+            );
+        }
         lines.push(RecentLine::Heading("Disc patches"));
         let patched_dir = launcher::patched_dir();
         let copies = patched_dir
@@ -2163,7 +2172,11 @@ impl LauncherApp {
         }
         if copies.is_empty() {
             row(
-                RecentEntry::note("None: drop a .ppf here to add one."),
+                RecentEntry::note(if phone {
+                    mobile::NO_PATCHES
+                } else {
+                    "None: drop a .ppf here to add one."
+                }),
                 &mut lines,
             );
         }

@@ -503,7 +503,9 @@ window shows its first frame (the game prints `legaia-engine: game window up`
 on its output, which the launcher watches; past 20 seconds without it the
 launcher hides anyway), so the screen never stands empty between the two. The
 game's window opens on a loading bar in the launcher's colours (*Menu
-colours*) while it prepares its graphics. Both windows open no larger than 90%
+colours*) while it prepares its graphics: up to half a minute for the first
+game on a computer, or after a graphics driver update, and a line under the
+bar says so; later starts take a second or two. Both windows open no larger than 90%
 of the monitor they open on, keeping their shape, so a 960x720 window on a
 laptop at 200% scaling fits its screen. When the game exits normally the
 launcher ends with it. When it stops with an error, the launcher comes back

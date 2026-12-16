@@ -72,6 +72,11 @@ tap the `.bin`.*
 Nothing on the way to playing asks you to type: every screen from the first
 start to the game is buttons and lists.
 
+**Mods:** *Mods...* > *Add a pack...* picks an `.lxpack` and copies it into
+the app; tap a pack to pick it and again to turn it on or off. A `.ppf` patch
+goes through *Change disc*: choose the patch there, and it makes a patched
+copy of your disc ([installing mods](installing-mods.md)).
+
 ## Controls
 
 ### Controllers and handheld buttons

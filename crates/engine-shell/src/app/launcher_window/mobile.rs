@@ -24,6 +24,14 @@ pub(super) const TOUCH_HINT: &str = "Tap, or press a button";
 pub(super) const FIRST_RUN_CARD: &str =
     "Use your own .bin dump of the game. Choose disc copies it into the app, once.";
 
+/// The Mods page's *Add a pack* help.
+pub(super) const ADD_PACK_HELP: &str =
+    "Choose an .lxpack file. It is copied into the app and listed here.";
+
+/// The Mods page's line with no patched disc: the disc picker takes a patch
+/// too ([`LauncherApp::open_path`]).
+pub(super) const NO_PATCHES: &str = "None: Change disc takes a .ppf too.";
+
 /// How often the device page reads the controllers again.
 const DEVICE_REFRESH: Duration = Duration::from_millis(80);
 
@@ -459,6 +467,9 @@ impl LauncherApp {
                      and remove them."
                 }
                 Item::Panel if self.panel == Panel::Controls => "Back to the options.",
+                Item::Expansion if self.panel == Panel::Mods => {
+                    "Back to the options. Tap a pack to pick it, and again to turn it on or off."
+                }
                 Item::Panel => "See and change what each button does, and test your controller.",
                 Item::Device => {
                     "What the app sees: your controllers and their live buttons, the screen, \

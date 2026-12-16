@@ -1459,8 +1459,10 @@ impl PlayWindowApp {
 
 /// A row's help on the page: the launcher's help, and after it why the row
 /// reads faint when it does ([`OptionRow::faint_reason`]), the sentence the
-/// launcher's help box adds.
+/// launcher's help box adds. The launcher's closing *In game: I.* goes: here
+/// the key stands beside the row's name.
 pub(super) fn panel_help(help: &str, reason: Option<&str>) -> String {
+    let help = help.split(" In game: ").next().unwrap_or(help);
     match reason {
         Some(r) => format!("{help} {r}"),
         None => help.to_string(),
@@ -1551,6 +1553,19 @@ mod tests {
         );
     }
     use crate::window::app_state::{startup_hint_line, title_hint_line};
+
+    #[test]
+    fn the_panel_names_a_rows_key_once() {
+        for &row in settings_rows() {
+            let help = panel_help(row.help(), None);
+            assert!(!help.contains("In game:"), "{help}");
+            assert!(!help.trim().is_empty(), "{row:?}");
+        }
+        assert_eq!(
+            panel_help("Glow. In game: F10.", Some("Off.")),
+            "Glow. Off."
+        );
+    }
 
     #[test]
     fn page_rows_are_game_options_and_unique() {

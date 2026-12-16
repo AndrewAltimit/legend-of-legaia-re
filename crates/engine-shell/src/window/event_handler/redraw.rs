@@ -1211,7 +1211,9 @@ pub(in crate::window) fn draw_loading_frame(
     );
     if shown.elapsed() >= LOADING_NOTE_AFTER {
         let note = font.layout_ascii(LOADING_NOTE);
-        let nk = (k / 2).max(1);
+        // Half the headline's step, rounded up: at a third it is too small to
+        // read on a phone.
+        let nk = (k + 1) / 2;
         let nx = (w as i32 - note.advance_x as i32 * nk) / 2;
         let ny = y + (layout.advance_y as i32 + 16) * k;
         if nx >= 0 {
