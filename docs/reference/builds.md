@@ -1,11 +1,6 @@
 # Builds + region data
 
-The known builds of *Legend of Legaia* and what differs between them, plus the
-build-level facts that are handy when testing against a running game: the debug
-flags and their pad chords, the developer menus, and the RAM cells that
-published cheat codes poke. The project's anchor build is the North American
-retail disc, `SCUS-94254`; every address on this page is that build's unless a
-column says otherwise.
+This page lists the known builds of *Legend of Legaia* and how their executables differ. It also covers the facts about a build that matter when testing against a running game: the debug flags and their button chords, the developer menus, and the RAM cells that published cheat codes write. The anchor build is the North American retail disc, `SCUS-94254`; every address on this page is from that build unless a column says otherwise.
 
 Sources are public cheat-code databases and save-state guides, cross-checked
 against the disassembly where a row cites a function or an instruction address.
@@ -61,11 +56,12 @@ This explains the dev paths visible in `SCUS_942.54` strings (`H:\PROT\FIELD\<st
 | SCPS-91246 | ? | "PlayStation The Best" reissue |
 | SCPS-45340 | ? | Unknown JP variant |
 
-The FR / DE / IT / ES discs are container-identical to USA (same PROT layout, same monster records) but their executables are **not** the NTSC-U engine with swapped text: they carry no battle-load stat boost and pay half the record gold + the whole record EXP where NTSC-U pays a quarter + three quarters. Details in [pal-localizations.md](../tooling/pal-localizations.md#what-the-executables-do-not-share). The JP original (SCPS-10059) matches the PAL behaviour on both counts, so both are NTSC-U additions. The EU English disc is unmeasured. The measured layout of the four PAL discs, and what runs on them (the engine plays all four as an experiment), is on [pal-builds.md](pal-builds.md). Cross-region testing priority: SCPS-10059 (original JP) → SCUS-94254 (anchor) → SCES-01752 (EU English).
+The FR / DE / IT / ES discs have the same PROT layout and the same monster records as the USA disc, but their executables contain different game code as well as different text: they have no battle-load stat boost and pay half the record gold + the whole record EXP where NTSC-U pays a quarter + three quarters. Details in [pal-localizations.md](../tooling/pal-localizations.md#what-the-executables-do-not-share). The JP original (SCPS-10059) matches the PAL behaviour on both counts, so both are NTSC-U additions. The EU English disc is unmeasured. The measured layout of the four PAL discs, and what runs on them (the engine plays all four as an experiment), is on [pal-builds.md](pal-builds.md).
+Cross-region testing priority: SCPS-10059 (original JP) → SCUS-94254 (anchor) → SCES-01752 (EU English).
 
 ## Debug flags
 
-Two distinct flags in the same RAM page:
+Three flags in the same RAM page control the developer features left in the retail executable:
 
 | Flag | NA address | JP address | Effect |
 |---|---|---|---|
@@ -73,9 +69,7 @@ Two distinct flags in the same RAM page:
 | `_DAT_8007B9B0` | `0x8007B9B0` | - | Overlay **print flag**. Separate from the menu enable: the slot-A minigame overlays gate their `printf`-style readouts on it, several of them additionally on held pad bit `0x2`. In the fishing overlay that pair also swaps the bite cadence for a debug value. |
 | `_DAT_8007B98F` | `0x8007B98F` | `0x8007D51F` | In-game debug menu enable. Accessed as the high byte of the word at `0x8007B98C` - the GameShark byte-write `8007B98F 0001` makes the LE word non-zero (`0x01000000`), enabling every debug branch with one check. |
 
-All three do have static writers in `SCUS_942.54`, reached `$gp`-relative
-(`$gp = 0x8007B318`, from the `lui`/`addiu` pair at `0x80026CA8`) - which is why a
-`lui`-pair-only cross-reference sweep reports none:
+All three have static writers in `SCUS_942.54`. They are reached `$gp`-relative (`$gp = 0x8007B318`, from the `lui`/`addiu` pair at `0x80026CA8`), so a cross-reference sweep that looks only for `lui` pairs reports none:
 
 | Cell | Writer(s) |
 |---|---|
@@ -83,7 +77,7 @@ All three do have static writers in `SCUS_942.54`, reached `$gp`-relative
 | `0x8007B98C` | `sw` at `0x8001D444` (clear), `0x8001D490`, `0x8001D4B0` (`gp+0x674`) |
 | `0x8007B9B0` | `sw zero` at `0x8001D448` (`gp+0x698`) |
 
-Only the *byte* `0x8007B98F` has no accessor of its own - it is reached as the high
+Only the *byte* `0x8007B98F` has no accessor of its own: it is reached as the high
 byte of the word at `0x8007B98C`. Published GameShark codes additionally prove all
 three are runtime-writable by external POKE.
 
@@ -109,18 +103,15 @@ Once `_DAT_8007B98F` is set, these button combos are live. Dispatcher: `FUN_8001
 
 `FUN_8001822C` per-frame:
 - Reads BIOS pad data at `0x800840F8`, builds 32-bit button mask `_DAT_8007B850`.
-- `if (_DAT_8007B98C == 0) _DAT_8007B850 &= 0xFFFF` - the upper 16 bits (controller 2 / debug bindings) are stripped when debug is OFF. **This is the master gate.**
+- `if (_DAT_8007B98C == 0) _DAT_8007B850 &= 0xFFFF` - the upper 16 bits (controller 2, which holds the debug bindings) are stripped when debug is off.
 - Then a large block guarded by `if (_DAT_8007B98C != 0)` handles the button combos above.
 
-Two consequences of that mask, both load-bearing when driving the menu externally:
+That mask has two consequences when driving the menu externally:
 
-- **The combos are pad-port-2 bindings.** The debug block reads the upper 16 bits, so
+- The combos are read from pad port 2. The debug block reads the upper 16 bits, so
   the chord must arrive on the second controller port; the same chord on port 1 lands
   in the low half and is ignored.
-- **The gate does not latch for the session.** The word's sole `sw` writer is the
-  shared menu/title/save-init routine, which scene transitions run - so entering a
-  scene can clear `_DAT_8007B98C` mid-session and the gate has to be re-asserted
-  rather than set once.
+- The gate can be cleared during a session. The word's only `sw` writer is the shared menu/title/save-init routine, which scene transitions run, so entering a scene can clear `_DAT_8007B98C` and the gate has to be written again.
 
 GameShark D-code globals:
 - `DAT_8007B7C0` - previous-frame button mask (so `D007B7C0 XXXX` D-codes mean "wait for the user to press XXXX").
@@ -129,11 +120,9 @@ GameShark D-code globals:
 
 ## Developer menus
 
-`SELECT + Triangle` above opens the in-game debug menu. It is not one screen -
-it is four separate tools, each resident in a different overlay, that the
-retail debug branches reach:
+`SELECT + Triangle` opens the in-game debug menu. The debug branches reach four separate tools, spread over two overlays:
 
-| Tool | Retail entry | Lives in |
+| Tool | Retail entry | Image |
 |---|---|---|
 | Row list (`MAP CHANGE`, `CAMERA`, `ENCOUNT`, ... 24 rows) | `FUN_801EAD98` draws it, `FUN_801E9F64` feeds each row's pad edits | field overlay (PROT 0897) - the world map is a 0897-hosted mode, not an overlay of its own |
 | EVENT FLAG editor | value step at `0x801EA51C`, list cursor at `0x801EA10C` / `0x801EA0CC` (arms of the dev-menu dispatcher) | field overlay (0897) |
@@ -147,36 +136,29 @@ The two editors take the whole pad instead: both read the **packed** words
 `_DAT_8007BB84` (newly pressed) and `_DAT_8007B850` (held), Up/Down walking
 their own cursor and Left/Right editing the hovered value.
 
-The character editor is worth reading even outside a debug build, because it
-runs a two-stage clamp over all four party records at the end of **every**
-tick, whichever row is hovered. That clamp is the game's own statement of its
-stat caps - see [`docs/subsystems/save-screen.md`](../subsystems/save-screen.md)
-for where the records live, and the port in `legaia_engine_core`.
+At the end of every tick the character editor runs a two-stage clamp over all
+four party records, whichever row is selected. The clamp limits are the stat
+caps of the game. See
+[`docs/subsystems/save-screen.md`](../subsystems/save-screen.md) for where the
+records live, and the port in `legaia_engine_core`.
 
 ### Reaching the menus in the engine
 
-The Rust port carries all four kernel families, and both play hosts mount
-them behind an explicit opt-in. `legaia-engine`'s `play-window` keys on
-`LEGAIA_DEV_MENU=1`; the browser play page keys on its Dev-menu checkbox
-(`crates/web-play/src/play_dev_menu.rs`), which starts unchecked on every
-load and is deliberately neither persisted nor URL-readable, so it is the
-same shape of opt-in - a deliberate act by the person running the program
-that a shared link cannot carry. With the opt-in taken, a row list is drawn
-and driven once a frame off the same packed pad words retail's dev code
-reads; without it nothing runs and no draw is produced, so a default
-build/page is unchanged. Square swaps the list for the battle-records page
-on both hosts.
+The Rust port carries all four tool families, and both play hosts enable them
+only when asked. `legaia-engine`'s `play-window` reads `LEGAIA_DEV_MENU=1`;
+the browser play page reads its Dev-menu checkbox
+(`crates/web-play/src/play_dev_menu.rs`), which starts unchecked on every load
+and is neither persisted nor readable from the URL, so a shared link cannot
+switch it on. With the menu enabled, a row list is drawn and driven once a
+frame off the same packed pad words retail's dev code reads; without it
+nothing runs and no draw is produced, so a default build/page is unchanged.
+Square swaps the list for the battle-records page on both hosts.
 
-The engine's list carries the subset of retail's rows whose backing state the
-engine owns - `MAP_CHANGE`, `ENCOUNT`, `EVENT_FLAG`, `PLAYER_PARAM`, `EQUIP` -
-rather than all 24, so that no row steps a value nothing reads. The rows that
-are missing need overlay-resident state the engine never loads: the flag-list
-table (`DAT_801F2E94`, stride `0xA` with an `'X'` sentinel) is the clearest
-case, and without it the EVENT FLAG page edits a raw index only.
+The engine's list carries the subset of retail's rows whose backing state exists in the engine (`MAP_CHANGE`, `ENCOUNT`, `EVENT_FLAG`, `PLAYER_PARAM`, `EQUIP`) rather than all 24. The missing rows need overlay data the engine does not load, for example the flag-list table (`DAT_801F2E94`, stride `0xA` with an `'X'` sentinel); without it the EVENT FLAG page edits a raw index only.
 
 ## Camera control axes
 
-The debug coordinate overlay uses cinematography axis names - useful as a string-search anchor for finding the camera-debug renderer:
+The debug coordinate overlay names its camera axes in film terms. The strings help locate the camera-debug renderer in a dump:
 
 ```
 VX (truck), VY (pedestal), VZ (zoom)
@@ -185,7 +167,7 @@ AX (crane), AY (tongue/pan), AZ (roll)
 SC (FOV)
 ```
 
-They live in the **field overlay** (PROT 0897), not in `SCUS_942.54` - the block
+They are stored in the field overlay (PROT 0897), not in `SCUS_942.54`. The block
 starts at `0x801CF1E4` and runs `VX VY VZ AX AY AZ WX WZ SC WY`, then `DCX` /
 `DCY` / `DCZ`, `MX0` / `MY0` / `MX1` / `MY1`, and `PLAYER_STAT` / `HEIGHT_STAT` /
 `FREEZE_STAT` / `ANM_FREEZE_FLAG`. Search the extracted PROT entry, not the
@@ -196,8 +178,8 @@ executable.
 The block labels of `CDNAME.TXT` past the per-scene blocks. The numbers are the
 file's own `#define` values, which are raw in-RAM TOC indices: the extraction
 entry (the `NNNN` in a `PROT entry NNNN` citation) is the define **minus 2**
-([`cdname.md`](../formats/cdname.md#numbering-space)). A label is a hint, not a
-verdict - several blocks hold something other than what their name suggests.
+([`cdname.md`](../formats/cdname.md#numbering-space)). Labels are only hints:
+several blocks hold something other than what their name suggests.
 
 | `#define` range | Label | Extraction entries | What the entries hold |
 |---|---|---|---|
