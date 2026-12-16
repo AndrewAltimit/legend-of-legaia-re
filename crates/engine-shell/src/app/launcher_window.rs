@@ -636,6 +636,9 @@ struct SectionIndex {
 const TYPED_PATH_HELP: &str = "Enter checks the typed path and uses the disc there. \
      Backspace edits it, Esc clears it, Ctrl+V pastes.";
 
+/// The disc card's headline while a path is typed with no disc in use.
+const TYPED_PATH_HEAD: &str = "Type the path of your disc image";
+
 /// The disc card's line with no disc chosen. The card holds two lines of it;
 /// that no game data ships is on the *Choose disc* help.
 const FIRST_RUN_CARD: &str =
@@ -1758,7 +1761,9 @@ impl LauncherApp {
         let mut set = self.settings.enabled_packs();
         if let Some(i) = set.iter().position(|p| p == path) {
             set.remove(i);
-            self.status = Some(vec![(format!("{} is off.", file_name_of(path)), DIM)]);
+            let name =
+                launcher::inspect_expansion(path).map_or_else(|_| file_name_of(path), |i| i.name);
+            self.status = Some(vec![(format!("{name} is off."), DIM)]);
             self.apply_pack_set(set);
         } else {
             self.try_expansion(path);
@@ -1787,14 +1792,7 @@ impl LauncherApp {
         self.apply_pack_set(set);
         self.build_recent();
         // Keep the focus on the pack that moved.
-        if let Some(r) = self
-            .recent
-            .iter()
-            .position(|e| e.kind == RecentKind::Pack(path.clone()))
-        {
-            self.focus = Item::RecentRow(r);
-        }
-        self.reveal_focus();
+        self.focus_row_of(&RecentKind::Pack(path));
         true
     }
 
@@ -2979,10 +2977,12 @@ impl LauncherApp {
     /// of its rows goes to the button that opened it.
     fn leave_page(&mut self) {
         self.finder = None;
+        // Read off the page being left.
+        let button = self.list_button();
         self.panel = Panel::Options;
         match self.focus {
             Item::Bind(_) | Item::BindReset | Item::Device => self.focus = Item::Panel,
-            Item::RecentRow(_) => self.focus = self.list_button(),
+            Item::RecentRow(_) => self.focus = button,
             _ => {}
         }
     }
@@ -3593,7 +3593,10 @@ impl LauncherApp {
             }
             RecentKind::Pack(path) => {
                 self.toggle_pack(&path);
+                // The pack changed groups: its row moved, and the focus goes
+                // with it, so a second Enter takes it back.
                 self.after_recent_change(Item::RecentRow(index));
+                self.focus_row_of(&RecentKind::Pack(path));
             }
             RecentKind::AddPack => {
                 self.browse_expansion();
@@ -3693,13 +3696,29 @@ impl LauncherApp {
     }
 
     /// Rows changed: rebuild them and keep the focus on `want` when it is
-    /// still there, else on the page's button.
+    /// still there, on the nearest row that does something when a note took
+    /// its place, else on the page's button.
     fn after_recent_change(&mut self, want: Item) {
         self.build_recent();
         self.focus = match want {
-            Item::RecentRow(i) if i >= self.recent.len() => self.list_button(),
+            Item::RecentRow(i) => {
+                let acts = |e: &RecentEntry| e.kind != RecentKind::Note;
+                let after = (i..self.recent.len()).find(|&r| acts(&self.recent[r]));
+                let before = || (0..i.min(self.recent.len())).rfind(|&r| acts(&self.recent[r]));
+                after
+                    .or_else(before)
+                    .map_or(self.list_button(), Item::RecentRow)
+            }
             _ => want,
         };
+    }
+
+    /// Put the focus on the list row that is `kind`, when there is one.
+    fn focus_row_of(&mut self, kind: &RecentKind) {
+        if let Some(row) = self.recent.iter().position(|e| e.kind == *kind) {
+            self.focus = Item::RecentRow(row);
+        }
+        self.reveal_focus();
     }
 
     /// The first row of the Recent page that does something.
@@ -4417,6 +4436,12 @@ impl LauncherApp {
             ),
             _ => (accent, head),
         };
+        // A path being typed after one that failed is not the one refused.
+        let (accent, head) = if self.disc.is_none() && !self.typed.is_empty() && !self.typed_tried {
+            (GOLD, TYPED_PATH_HEAD.to_string())
+        } else {
+            (accent, head)
+        };
         c.rect(Rect::new(card.x, card.y, 3, card.h), accent);
         c.text(card.x + 10, card.y + 6, "Disc", FAINT);
         let tx = card.x + 10 + c.width("Disc") + 10;
@@ -4803,7 +4828,12 @@ impl LauncherApp {
                              address and code. In a game already running, Tab opens the same \
                              screen."
                 .into(),
-            Item::Expansion if self.panel == Panel::Mods => "Back to the options.".into(),
+            Item::Expansion if self.panel == Panel::Mods => {
+                "Back to the options. Right or Tab goes to \
+                                                             the list; Enter turns a pack on or \
+                                                             off."
+                    .into()
+            }
             Item::Expansion => match (&self.expansion, &self.set_report) {
                 (_, Some(r)) if !r.ok() => format!(
                     "These packs cannot play together: {} Enter opens Mods to change the set.",
@@ -7946,6 +7976,31 @@ mod tests {
             app.recent_lines[0],
             RecentLine::Heading("Find a memory card")
         );
+    }
+
+    /// A change that leaves a note where the focused row was (the last pack
+    /// turned off, or the only one turned on) never leaves the focus on it:
+    /// nothing was highlighted, and the next press acted from the top of the
+    /// screen.
+    #[test]
+    fn a_changed_list_never_focuses_a_note() {
+        let mut app = LauncherApp::new(None, Some(DiscProblem::NotSet), Default::default(), None);
+        app.panel = Panel::Mods;
+        app.build_recent();
+        assert_eq!(app.recent[0].kind, RecentKind::Note, "no pack is on");
+        for row in 0..app.recent.len() + 2 {
+            app.after_recent_change(Item::RecentRow(row));
+            assert!(app.order().contains(&app.focus), "row {row}");
+            assert_ne!(app.focus, Item::Expansion, "row {row}: a row is near");
+        }
+        app.focus_row_of(&RecentKind::AddPack);
+        let Item::RecentRow(r) = app.focus else {
+            panic!("{:?}", app.focus);
+        };
+        assert_eq!(app.recent[r].kind, RecentKind::AddPack);
+        // Esc on a row goes back to the button that opened the page.
+        app.leave_page();
+        assert_eq!((app.panel, app.focus), (Panel::Options, Item::Expansion));
     }
 
     /// Every button label fits its button, in both fonts, in each of its

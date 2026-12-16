@@ -1141,10 +1141,20 @@ pub(in crate::window) fn loading_atlas<'a>(
     }
 }
 
+/// Why a loading screen is still up, under its bar: the graphics driver keeps
+/// what it built, so only the first start on a card (or after a driver
+/// update) has all of it to build, which can take half a minute.
+const LOADING_NOTE: &str = "Preparing graphics. Only the first start takes this long.";
+
+/// How long the loading screen stands before [`LOADING_NOTE`]: a start whose
+/// graphics are already built is past it sooner.
+const LOADING_NOTE_AFTER: std::time::Duration = std::time::Duration::from_secs(3);
+
 /// One loading-screen frame, in the launcher's palette (`dark` or light) so
 /// the press of *Play* hands from one window to the next without a change of
 /// look: the palette's ground, "Loading" with stepping dots in its gold, and under it a
-/// bar filling as `built` of `total` pipelines are ready. Drawn through the
+/// bar filling as `built` of `total` pipelines are ready; a wait past
+/// [`LOADING_NOTE_AFTER`] says why under it. Drawn through the
 /// text pipeline alone (the font atlas's solid texel paints the ground and
 /// the bar).
 pub(in crate::window) fn draw_loading_frame(
@@ -1199,6 +1209,27 @@ pub(in crate::window) fn draw_loading_frame(
                 ..d
             }),
     );
+    if shown.elapsed() >= LOADING_NOTE_AFTER {
+        let note = font.layout_ascii(LOADING_NOTE);
+        let nk = (k / 2).max(1);
+        let nx = (w as i32 - note.advance_x as i32 * nk) / 2;
+        let ny = y + (layout.advance_y as i32 + 16) * k;
+        if nx >= 0 {
+            draws.extend(
+                legaia_engine_ui::text_draws_for(&note, (0, 0), palette.ink_dim.to_f32())
+                    .into_iter()
+                    .map(|d| legaia_engine_ui::TextDraw {
+                        dst: (
+                            nx + d.dst.0 * nk,
+                            ny + d.dst.1 * nk,
+                            d.dst.2 * nk as u32,
+                            d.dst.3 * nk as u32,
+                        ),
+                        ..d
+                    }),
+            );
+        }
+    }
     let overlay = legaia_engine_render::TextOverlay {
         atlas,
         draws: &draws,
