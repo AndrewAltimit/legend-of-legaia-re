@@ -2,10 +2,9 @@
 
 Part of [the randomizer / disc patcher](../randomizer.md): the subcommands, what `randomize` does, its options and reading a disc without patching it.
 
-The top-level binary turns a disc + seed into a portable patch. Every disc
-argument takes a raw Mode 2/2352 `.bin` or a `.cue` sheet (resolved to the
-`.bin` it references), and writing over an existing output file prints a
-one-line `overwriting PATH` notice:
+`legaia-patcher` turns a disc and a seed into a portable patch. Every disc argument takes a raw
+Mode 2/2352 `.bin` or a `.cue` sheet (resolved to the `.bin` it references). Writing over an
+existing output file prints a one-line `overwriting PATH` notice. Examples of each command:
 
 ```bash
 legaia-patcher drops     --input DISC.bin                       # read-only: monster drops
@@ -73,33 +72,31 @@ legaia-patcher verify    --input DISC.bin --patch run.ppf       # apply + sanity
 
 ## What `randomize` does
 
-`randomize` plans the run, applies it to an in-memory copy of the disc, diffs the
-result against the original, and writes the changes as a **PPF 3.0** patch
-(default `<input>.ppf`).
+`randomize` applies the run to an in-memory copy of the disc, compares the result with the
+original, and writes the changes as a PPF 3.0 patch (default `<input>.ppf`).
 
-`--output` also writes a full patched `.bin` for local play, plus a matching
-single-track Mode 2/2352 `.cue` beside it - some emulators reject a bare BIN
-(mednafen does, on a >64 MiB image) and need the cue sheet to open it.
+| Option | Effect |
+|---|---|
+| `--output` | also writes a full patched `.bin` for local play, with a single-track Mode 2/2352 `.cue` beside it |
+| `--dry-run` | reports the plan without writing |
+| `--manifest` | writes a small TOML record of the seed, options and change counts; it holds no game bytes, so it can be shared |
+| `--allow-region-mismatch` | allows a disc other than the USA one |
 
-The seed is resolved from a number or a hashed string, and is always printed so a
-run reproduces exactly. The same seed yields a byte-identical patched image and
-PPF.
+The `.cue` is needed because some emulators reject a bare BIN (mednafen does for an image above 64
+MiB).
 
-`--dry-run` reports the plan without writing. `--manifest` writes a small TOML
-record of the seed, options, and change counts - it embeds no game bytes, so it
-is safe to share.
+The seed is a number or a hashed string and is always printed. The same seed and options give a
+byte-identical image and PPF.
 
-`randomize` and `verify` refuse a non-USA disc: every offset and code hook
-targets the USA build (SCUS-94254), and a USA-built patch "applies" to a PAL
-disc (SCES_019.44/.45/.46) but produces a corrupt hybrid. `verify` prints the
-detected `disc:` label; `--allow-region-mismatch` overrides the guard when you
-know the patch was built for that exact disc.
+`randomize` and `verify` refuse a disc other than the USA one (SCUS-94254), because every offset
+and code hook is for that build. A USA patch would apply to a PAL disc (SCES_019.44/.45/.46)
+without an error and leave it corrupt. `verify` prints the detected `disc:` label. Use
+`--allow-region-mismatch` only when the patch was built for that exact disc.
 
 ## `randomize` options
 
-These passes take a **mode**: `shuffle` (permute the existing population -
-the multiset is preserved), `random` (draw each slot from the valid pool), or
-`none`.
+Each of these takes a mode: `shuffle` (permute the existing values, so the same set stays on the
+disc), `random` (draw each slot from the valid pool) or `none`.
 
 | Mode option | Reassigns | Detail |
 |---|---|---|
@@ -118,13 +115,12 @@ the multiset is preserved), `random` (draw each slot from the valid pool), or
 | `--equip-bonus` | equipment stat bonuses | [Equipment stat bonuses](equipment-arts.md#equipment-stat-bonuses) |
 | `--equip-mask` | who can equip each item | [Equip mask](equipment-arts.md#equip-mask-who-can-equip-what) |
 
-The monster-stats / move-power / element-affinity / spell-cost passes are the
-battle-tuning group; `--equip-bonus` and `--equip-mask` edit the equipment
-table's stat tuple and equip mask respectively (disjoint bytes, so they compose).
+### Code-hook features
 
-**Code-hook features.** Each of these injects a same-size machine-code hook into
-the retail executable to add behaviour the game has no table for. They are off
-unless asked for:
+These write a same-size machine-code hook into the retail executable, to add behaviour that no
+game table controls. All are off unless asked for. The `--enemy-stat-scale` to
+`--enemy-attack-count` rows and the price, name and power options edit data instead, and are
+listed here because they take a value:
 
 | Option | Effect | Chance option | Detail |
 |---|---|---|---|
@@ -161,7 +157,7 @@ unless asked for:
 | `--seru-catch-rate PCT` | override every capturable Seru's catch chance with one flat percent (the odds a killing blow absorbs its magic; retail 1..=80% per monster); only the 63 capturable records are touched | 0..=100 | [Seru catch rate](battle-tuning.md#seru-catch-rate) |
 | `--enemy-attack-count MULT` | scale how many hits enemies land with their standard attacks - divides each attack entry's AGL price so the per-round AGL gauge affords proportionally more (or fewer) strikes; a retail attacker always keeps at least one hit per turn | 0.1..=5 | [Enemy attack count](battle-tuning.md#enemy-attack-count) |
 
-**Tuning the encounter and door passes:**
+### Encounter and door options
 
 | Option | Meaning |
 |---|---|
@@ -170,10 +166,11 @@ unless asked for:
 | `--solo-strong-threshold N` | Cut-off for "over-strong", as a percent of the area's native average (default 200). |
 | `--door-coupling` | `coupled` (default, bidirectional) or `decoupled` (one-way). |
 
-**Seeding the new game.** `--starting-items N` seeds `N` random consumables
-(0 = vanilla). The random fill shares a **seven-slot capacity** with the
-convenience toggles below, additively - five slots with `--all-warps`. See
-[Starting-bag convenience toggles](new-game.md#starting-bag-convenience-toggles).
+### New game options
+
+`--starting-items N` seeds `N` random consumables (0 keeps the retail bag). The random fill and
+the options below share seven slots, or five with `--all-warps`. See [Starting-bag convenience
+toggles](new-game.md#starting-bag-convenience-toggles).
 
 | Option | Meaning |
 |---|---|
@@ -184,7 +181,7 @@ convenience toggles below, additively - five slots with `--all-warps`. See
 | `--all-warps` | Unlock every Door-of-Wind destination from the start. |
 | `--starting-level N` | Begin at level `N` instead of 1 (0/1 = vanilla; range 2..=14). See [Starting level](new-game.md#starting-level). |
 
-**Toggles:**
+### Other options
 
 | Option | Meaning |
 |---|---|
@@ -194,10 +191,9 @@ convenience toggles below, additively - five slots with `--all-warps`. See
 
 ## Reading the disc without patching it
 
-`verify` applies a PPF to a copy of the user's disc and confirms the result still
-parses end to end. It is the recipient's check that a shared patch + seed match
-their own disc - including the region: it prints the detected `disc:` label and
-refuses a non-USA disc unless `--allow-region-mismatch` is passed (see above).
+`verify` applies a PPF to a copy of the user's disc and checks that the result still parses end to
+end. A recipient runs it to confirm that a shared patch matches their own disc, including its
+region.
 
 The `drops`, `chests`, `shops`, `casino`, `steals`, `arts`, `doors`,
 `starting-items`, `monster-stats`, `move-powers`, `affinity`, `spell-costs`,
@@ -206,20 +202,15 @@ decode the randomizable populations off the user's disc and print them, with ite
 ids and names resolved from the disc's own SCUS table, and chests and doors
 grouped by scene via CDNAME.
 
-`monster-block`, `monster-model` ([custom monster
-models](content-art.md#custom-monster-models)) and the `tim-*` family ([texture
-replacement](content-art.md#texture-replacement)) are the manual-edit subcommands.
-`monster-block`: `--dump` LZS-decodes a
-single monster's `battle_data` block (PROT 867) to a file for hex editing, and
-`--write` re-packs the edited block into its fixed `0x14000`-byte slot on a
-copy of the disc (`--output` / `--patch`), through the same
-`DiscPatcher::patch_monster_slot` path the stat randomizer uses. The
-walkthrough lives in the
-[modding guide](../../guides/modding-and-translation.md).
+`monster-block`, `monster-model` ([custom monster models](content-art.md#custom-monster-models))
+and the `tim-*` commands ([texture replacement](content-art.md#texture-replacement)) are for
+manual edits. `monster-block --dump` decodes one monster's `battle_data` block (PROT 867) to a
+file for hex editing, and `--write` re-packs the edited block into its fixed `0x14000`-byte slot
+on a copy of the disc (`--output` / `--patch`), through the same `DiscPatcher::patch_monster_slot`
+path as the stat randomizer. The walkthrough is in the [modding
+guide](../../guides/modding-and-translation.md).
 
-Two are worth knowing about specifically. `chests` lists the exact 275-site
-treasure population the chest randomizer reassigns - the natural place to audit
-for quest / key items a run might want to keep static. `doors` lists every
-scene-transition exit (home scene → destination + entry tile) with its shuffle
-class: walk-door (the pool) versus excluded script/cutscene-invoked or world-map
-transition (see [Doors](navigation.md#doors-scene-transitions)).
+`chests` lists the 275 sites that the chest randomizer reassigns, which is the place to look for
+quest or key items to keep static. `doors` lists every scene-transition exit (home scene,
+destination and entry tile) with its class: a walk-through door that is shuffled, or a script or
+world-map transition that is not (see [Doors](navigation.md#doors-scene-transitions)).

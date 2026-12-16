@@ -6,169 +6,66 @@ Part of [the randomizer / disc patcher](../randomizer.md): equipment stats, equi
 
 ### Equipment stat bonuses
 
-`--equip-bonus` redistributes the passive stat tuples on the static
-`SCUS_942.54` equipment bonus table (`DAT_80074F68`, 8-byte rows; see
-[equipment-table.md](../../formats/equipment-table.md)). Each row's `+0..+4` is
-the five-stat bonus `[INT, ATK, UDF, LDF, SPD]`; `+5` the accessory passive,
-`+6` the equip-character mask, `+7` the slot type (body / head / weapon /
-footwear, plus a Ra-Seru bit). The pass moves only the `+0..+4` tuple, and only
-within a slot category - a weapon's stats only ever land on another weapon,
-armor on armor. The mask, passive and slot type stay with their row, and the
-total power of each category stays the same. `Shuffle` permutes each category's
-tuples (the per-category multiset is preserved); `Random` draws each row's tuple
-from its category pool.
+`--equip-bonus` redistributes the stat bonuses that equipment gives. `Shuffle` permutes them
+within each slot category and `Random` draws each from its category's pool, so a weapon's stats
+only go to another weapon and armor to armor.
 
-It edits bonus rows, not item ids: several items can share one record, so a
-per-id rewrite would double-edit a shared row and corrupt its bonuses
-(`equip_stats::items_for_rows` maps rows → the ids that reach them). Rows no
-equippable item references are left untouched, so an unused row cannot give a
-real item meaningless values. The table is in `SCUS_942.54`, so the edit is a
-same-size in-place SCUS patch. `legaia-patcher equip-bonuses` lists the table,
-grouped by slot category, with the items that reference each row.
+The bonuses are in the static `SCUS_942.54` equipment bonus table (`DAT_80074F68`, 8-byte rows;
+see [equipment-table.md](../../formats/equipment-table.md)):
+
+| Bytes | Content | Edited by |
+|---|---|---|
+| `+0..+4` | the five-stat bonus `[INT, ATK, UDF, LDF, SPD]` | `--equip-bonus` |
+| `+5` | accessory passive | - |
+| `+6` | equip-character mask | `--equip-mask`, `--equip-owner` |
+| `+7` | slot type (body / head / weapon / footwear, plus a Ra-Seru bit) | - |
+
+The pass edits rows and not item ids, because several items can share one row and an edit per item
+would change a shared row twice (`equip_stats::items_for_rows` maps rows to the ids that reach
+them). Rows that no equippable item uses are left alone, so a meaningless row never reaches a real
+item. The edit is a same-size in-place SCUS patch. `legaia-patcher equip-bonuses` lists the table
+by slot category, with the items that use each row.
 
 ### Equip mask (who can equip what)
 
-`--equip-mask` randomizes the `+6` equip-character mask of that same bonus table
-(`1` Vahn, `2` Noa, `4` Gala, `7` = any) - who can wear each piece of gear. It
-moves only the `+6` byte, disjoint from the stat pass, so the two compose: run
-both and a shuffled-stat sword also lands on a shuffled owner. The reassignment
-is within a slot category (`+7 & 0x60`), so `Shuffle` preserves each category's
-mask multiset - a character keeps exactly the same *count* of equippable weapons
-/ body / head / footwear it had in retail (it can never be left with zero
-equippable gear in a slot); `Random` draws each row's mask from its category
-pool. Like the stat pass it edits bonus rows (not item ids) and skips rows no
-equippable item references, so an unused row cannot give a real item a zero
-mask, which nobody could equip. The engine reads the same `+6` byte
-(`legaia_engine_menus::equipment::DiscEquipInfo::can_equip`), so a patched disc
-re-gates each character's equip picker. `legaia-patcher equip-bonuses` lists the
-current mask (`V/N/G` / `any`) beside each row. The pass runs after the
-[equipment editor](#equipment-editor-command-costs-and-equip-owners), so a named
-`--equip-owner` mask joins the pool it redistributes. In the browser patcher it
-is Who can equip what, beside the stat-bonus control.
+`--equip-mask` randomizes who can wear each piece of gear: the `+6` mask of the same table (`1`
+Vahn, `2` Noa, `4` Gala, `7` any). It writes only that byte, so it combines with the stat pass.
+
+The masks move within a slot category (`+7 & 0x60`). `Shuffle` keeps each category's set of masks,
+so every character can equip as many weapons, body pieces, head pieces and footwear as in retail.
+`Random` draws each row's mask from its category's pool. Like the stat pass, it edits rows and
+skips those that no equippable item uses; otherwise an unused row could give a real item a zero
+mask, which nobody could equip.
+
+The engine reads the same byte (`legaia_engine_menus::equipment::DiscEquipInfo::can_equip`), so a
+patched disc changes each character's equip picker there too. `legaia-patcher equip-bonuses` lists
+the current mask (`V/N/G` / `any`) beside each row. The pass runs after the [equipment
+editor](#equipment-editor-command-costs-and-equip-owners), so a mask set by `--equip-owner` joins
+the pool it redistributes. In the browser patcher it is Who can equip what, beside the stat-bonus
+control.
 
 ### Weapon specialty
 
-`--weapon-specialty` (a toggle, not a mode) reassigns which weapon class each
-character favors. In retail, equipping a weapon outside a character's favored class
-(Vahn blades, Noa claws, Gala clubs/axes) makes that character's arm command
-cost more AP in an arts combo, so fewer commands fit. As the
-[arts command gauge](../../subsystems/arts-command-gauge.md) doc traces, the cost is
-not a runtime class comparison - it is a per-(character, weapon) byte baked into
-the player battle file, at the weapon section's `decoded_section[+0x04]` (swing
-record) `+0x74` (favored `0x1E` / off-class `0x2A`).
+`--weapon-specialty` (a toggle) changes which weapon class each character favors. In retail Vahn
+favors blades, Noa claws, and Gala clubs and axes. A weapon outside the favored class makes that
+character's arm command cost more AP in an arts combo, so fewer commands fit. The cost is not
+computed from the class at runtime. It is one byte per character and weapon in the player battle
+file, at the weapon section's `decoded_section[+0x04]` (swing record) `+0x74`: favored `0x1E`,
+off-class `0x2A` ([arts command gauge](../../subsystems/arts-command-gauge.md)).
 
-The pass permutes the three favored families (`{blade, claw, club}`) among the
-three characters - a seeded bijection, so each class keeps exactly one
-specialist - then walks each player file (`0863` Vahn / `0864` Noa / `0865`
-Gala) and, for every weapon section, decompresses it, rewrites the arm-cost byte
-for the character's new favored relationship, and re-compresses in place. The
-byte lives inside an LZS stream, so this is the one feature that decompresses +
-re-compresses a section per edit (a section too tight to re-pack is skipped and
-reported; in practice every one re-packs). The Astral Sword and non-class gear
-carry no family and are never touched, so the Astral Sword always has the high
-cost. `legaia-patcher weapon-specialty` shows each character's current favored
-class.
+The pass assigns the three favored families (`{blade, claw, club}`) to the three characters by a
+seeded permutation, so each class keeps one specialist. It then walks each player file (`0863`
+Vahn / `0864` Noa / `0865` Gala), decompresses every weapon section, rewrites the arm-cost byte
+and recompresses the section in place. A section too tight to re-pack would be skipped and
+reported; every retail one re-packs. The Astral Sword and gear without a class are never changed,
+so the Astral Sword always has the high cost. `legaia-patcher weapon-specialty` shows each
+character's current favored class.
 
 ### Equipment editor (command costs and equip owners)
 
-Two manual, seedless edits over the same tables the specialty shuffle and
-the equip-mask shuffle randomize, for modders who want a specific outcome -
-"the Astral Sword should not be so costly to use", "let Noa use axes at the
-favored price", "make the kicks wider", "let everyone equip the Ra-Seru
-Blade and Gala's boots".
-
-**Command cost** - `--swing-cost CHAR:ITEM[:up]=COST` (repeatable,
-comma-separated). `CHAR` is `Vahn` / `Noa` / `Gala` (or `V` / `N` / `G`, or
-`0..2`), `ITEM` an item id (decimal or `0xHH`), `COST` the byte the Arts gauge
-reads for one press of the command that item prices: the AP the press charges
-and the pennant width plus 6. Each of the four commands is priced by the
-equipment section that fills it in that character's player battle file
-(`section[+0x04]` swing record `+0x74`): section 2 prices Left and section 3
-Right - the weapon and the Ra-Seru arm, in that order for Vahn and Gala and the
-reverse for Noa, whose weapon is her Right - and the footwear section prices
-Down from its `+0x04` record and Up from a second record at `+0x08`, addressed
-with the `:up` suffix (`Gala:0x5E:up=42`). Body and head gear price nothing.
-Retail weapon tiers are 30 favored / 42 off-class / 54 far off-class; every
-Ra-Seru and footwear record ships at 30. The minimum is 24: the pennant is a
-text window `cost - 6` pixels wide and the command label (`High` / `Arms` /
-`RaSeru` / `Low`) is condensed to fit it - it can be read down to 24, is clean
-only from retail's 30 up, is illegible below 24, and is 1 pixel wide at 7
-(measured on an emulator sweep; see
-[arts-command-gauge.md](../../subsystems/arts-command-gauge.md#how-the-gauge-consumes-it)).
-The same item is priced per character, so each edit names one. An item the
-character's file has no section for (or `:up` on anything but footwear) is
-reported (`no section`) and skipped - there is no byte to set; what that
-character pays instead is the section's default record, addressable in place of
-an item id: `default` (or `fist` / `unarmed`) for the weapon section, `raseru`
-for the Ra-Seru section, `feet` (or `barefoot`) for the footwear section with
-`feet:up` for its Up kick - e.g. `Noa:default=42`, `Gala:feet:up=36`. One value
-per character per record, shared by every unlisted item of that slot they equip
-and by the empty-slot swing. The section is decompressed, rewritten and
-recompressed in place; a section that does not fit is reported and left alone.
-Applied after `--weapon-specialty`, so a named cost wins over the permutation.
-
-**Equip owner** - `--equip-owner ITEM=OWNERS` (repeatable). `OWNERS` is any
-set of the letters `V` `N` `G`, `any`, or `none`. Rewrites the low three bits
-of the item's `+6` equip-character mask in the SCUS equipment stat-bonus
-table, the byte the equip screen gates on - for every slot: weapon, body,
-head, footwear. Several items can share one bonus row, in which case they
-move together and the report says which.
-
-A character's battle look for an item comes from a per-item record in their own
-player file, and the retail files only carry records for the items their
-character can equip, so an owner edit alone would leave the new owner on the
-section's default record at battle load (the bare hand, and for a weapon or
-footwear the default record's cost - see
-[arts-command-gauge.md](../../subsystems/arts-command-gauge.md#if-the-astral-sword-is-forced-onto-another-character)).
-For a **weapon**, the patcher instead carries the model over: the weapon's
-primitives are cut out of the donor file's record with the same item-alone cut
-the equipment viewer uses, re-seated into the new owner's own grip (the three
-skeletons' hand frames differ by up to a right angle; the transform is
-calibrated from the weapons both files carry, per weapon class - see
-[battle-data-pack.md](../../formats/battle-data-pack.md#carrying-a-weapon-into-another-characters-file)),
-seated on the new owner's own bare arm and swing records, the donor's texture
-tile and palettes ride along on the owner's section columns, and the record
-keeps the donor weapon's arm cost (so the Astral Sword swings at 54 for Noa too
-until `--swing-cost Noa:0xBA=…` says otherwise) - format detail in
-[battle-data-pack.md](../../formats/battle-data-pack.md#carrying-a-weapon-into-another-characters-file).
-The rebuilt record is appended to the owner's weapon section and the file
-re-packed. Room is the constraint: the retail player files tile their footprints
-exactly, so the patcher re-packs the three files with the optimal LZS parse (a
-few sectors each) and moves the boundaries between PROT entries 863..865 - same
-total footprint, index space preserved, still a PPF - which pays for one or two
-carried-over weapons. Past that the records go to the `DMY.DAT` annex: the
-rebuilt file's header (with the descriptor table) stays in its PROT entry and
-its whole slot region is written into `DMY.DAT`, the 18,000-sector
-developer-fixture file at the end of the disc that no retail code path loads,
-with the table's offsets displaced to reach it. The loader streams a player file
-by those offsets alone - a fixed 16-sector prologue from the entry's TOC start,
-then each selected slot by a forward seek of its offset - and discards the
-entry's TOC span, so nothing in retail notices where the records sit (detail in
-[battle-data-pack.md](../../formats/battle-data-pack.md#parking-the-records-in-dmydat)).
-Same-size image, still a PPF, room for every weapon on every character; a bump
-marker in `DMY.DAT`'s last sector lets a second patch of the same disc allocate
-past the first. Only when the annex is missing or full does the CLI's
-`--allow-relayout` grow the target entries with a whole-disc relayout
-(`--output` only, no PPF; the web patcher never relays out); without it the
-model stays out and the report says so
-(`no room in the player files or the DMY.DAT annex`), the owner falling through
-to the default record. `--no-model-transplant` keeps the default-look behaviour
-on purpose. Ra-Seru level forms, body, head and footwear are never carried over
-(a Ra-Seru arm or an armour section is the donor's whole re-sculpted limb, not
-an item to seat); they fall through, and the report names every such (character,
-item) pair with the cost it pays.
-
-`legaia-patcher equipment --input disc.bin` lists every equippable item with
-its owners, attack bonus, and the command cost each character's file carries
-(`L30` / `R42` / `D30/U30` - the command letter and its cost; `-` where the
-file has no section) plus the three default records per character. The
-ROM-patcher page's Equipment group shows the same table read from the
-user's disc - the default records on top, a number box per command per
-character (two for footwear), an owner checkbox per character, a dash where
-a character cannot equip the item, and once a box is ticked either a
-highlighted cost box at the donor's price (the model will be carried over)
-or `-> N` for the default cost that applies - and sends the identical token
-lists.
+Two manual edits change the same bytes as the specialty shuffle and the equip-mask shuffle, for
+modders who want a specific result such as a cheaper Astral Sword, axes for Noa at the favored
+price, or Gala's boots for everyone. Neither takes a seed.
 
 ```bash
 legaia-patcher randomize --input disc.bin --output out.bin \
@@ -177,6 +74,111 @@ legaia-patcher randomize --input disc.bin --output out.bin \
   --swing-cost Vahn:0x09=36,Gala:0x5E:up=42,Gala:feet:up=42 \
   --equip-owner 0xBA=any,0x63=any
 ```
+
+#### Command cost
+
+`--swing-cost CHAR:ITEM[:up]=COST` (repeatable, comma-separated) sets what one press of an arts
+command costs.
+
+| Part | Values |
+|---|---|
+| `CHAR` | `Vahn` / `Noa` / `Gala`, or `V` / `N` / `G`, or `0..2` |
+| `ITEM` | an item id, decimal or `0xHH`, or one of the default records below |
+| `:up` | footwear only: the Up command instead of Down |
+| `COST` | the AP that one press charges, which is also the command pennant's width plus 6 |
+
+Retail weapon costs are 30 favored, 42 off-class and 54 far off-class; every Ra-Seru and footwear
+record ships at 30. The minimum is 24. The pennant is a text window `cost - 6` pixels wide, and
+its label (`High` / `Arms` / `RaSeru` / `Low`) is condensed to fit. On an emulator sweep the label
+is clean from 30 up, readable down to 24 and illegible below that, and at 7 the pennant is 1 pixel
+wide ([arts-command-gauge.md](../../subsystems/arts-command-gauge.md#how-the-gauge-consumes-it)).
+
+Each command takes its cost from the equipment section that fills it in that character's player
+battle file (`section[+0x04]` swing record `+0x74`):
+
+| Command | Section |
+|---|---|
+| Left | section 2: the weapon for Vahn and Gala, the Ra-Seru arm for Noa |
+| Right | section 3: the Ra-Seru arm for Vahn and Gala, the weapon for Noa |
+| Down | footwear, the record at `+0x04` |
+| Up | footwear, a second record at `+0x08`, addressed with `:up` (`Gala:0x5E:up=42`) |
+
+Body and head gear price nothing. The same item has a separate cost per character, so each edit
+names one. If the character's file has no section for the item, or `:up` is used on anything but
+footwear, the edit is reported as `no section` and skipped. Such an item uses the section's
+default record, as does an empty slot, and that record can be set by name: `default` (or `fist` /
+`unarmed`) for the weapon section, `raseru` for the Ra-Seru section, and `feet` (or `barefoot`)
+with `feet:up` for footwear, for example `Noa:default=42` or `Gala:feet:up=36`.
+
+The section is decompressed, rewritten and recompressed in place; one that does not fit is
+reported and left alone. The edit runs after `--weapon-specialty` and overrides it.
+
+#### Equip owner
+
+`--equip-owner ITEM=OWNERS` (repeatable) sets who can equip an item. `OWNERS` is any set of the
+letters `V` `N` `G`, or `any`, or `none`. It rewrites the low three bits of the item's `+6` mask,
+which the equip screen checks for every slot: weapon, body, head and footwear. Items that share a
+bonus row change together, and the report names them.
+
+A new owner also needs a battle model for the item. The model comes from a per-item record in each
+character's own player file, and the retail files only hold records for the items their character
+can equip. Without one, the new owner gets the section's default record at battle load: the bare
+hand, and the default record's cost for a weapon or footwear
+([example](../../subsystems/arts-command-gauge.md#if-the-astral-sword-is-forced-onto-another-character)).
+
+For a weapon, the patcher copies the model across ([format
+detail](../../formats/battle-data-pack.md#carrying-a-weapon-into-another-characters-file)):
+
+1. It cuts the weapon's primitives out of the donor file's record, with the same cut that the
+   equipment viewer uses.
+2. It fits them to the new owner's grip. The three skeletons' hand frames differ by up to a right
+   angle; the transform is calibrated per weapon class from the weapons that both files hold.
+3. It places them on the new owner's own bare arm and swing records, with the donor's texture tile
+   and palettes on the owner's section columns.
+4. It keeps the donor weapon's arm cost, so the Astral Sword costs 54 for Noa too unless
+   `--swing-cost Noa:0xBA=…` changes it.
+
+Ra-Seru level forms, body, head and footwear are never copied, because such a section is the
+donor's whole re-sculpted limb. The new owner gets the default record, and the report names every
+such pair of character and item with the cost it pays. `--no-model-transplant` keeps the default
+look for weapons too.
+
+#### Room for copied models
+
+The copied record is appended to the owner's weapon section. The retail player files fill their
+footprints completely, so the patcher finds room in this order:
+
+1. It re-packs the three files with the optimal LZS parse, which saves a few sectors each, and
+   moves the boundaries between PROT entries 863..865. The total footprint and the index space
+   stay the same. This is enough for one or two weapons.
+2. It moves the records to the `DMY.DAT` annex, the 18,000-sector developer-fixture file at the
+   end of the disc that no retail code loads. The rebuilt file's header, with the descriptor
+   table, stays in its PROT entry, and its whole slot region is written into `DMY.DAT` with the
+   table's offsets displaced to reach it. The loader streams a player file by those offsets alone
+   (a fixed 16-sector prologue from the entry's TOC start, then a forward seek per selected slot)
+   and discards the entry's TOC span, so it reads the records normally
+   ([detail](../../formats/battle-data-pack.md#parking-the-records-in-dmydat)). There is room for
+   every weapon on every character. A marker in `DMY.DAT`'s last sector lets a second patch of the
+   same disc allocate past the first.
+3. If the annex is missing or full, the CLI's `--allow-relayout` grows the target entries with a
+   whole-disc relayout. This needs `--output`, cannot produce a PPF, and is not available in the
+   browser.
+
+The first two keep the image size and still produce a PPF. If none applies, the model is left out,
+the owner gets the default record, and the report says
+`no room in the player files or the DMY.DAT annex`.
+
+#### Listing the current values
+
+`legaia-patcher equipment --input disc.bin` lists every equippable item with its owners, attack
+bonus and the cost in each character's file (`L30` / `R42` / `D30/U30`, the command letter and its
+cost; `-` where the file has no section), plus the three default records per character.
+
+The ROM-patcher page's Equipment group shows the same table from the user's disc: the default
+records first, a number box per command per character, an owner checkbox per character, and a dash
+where a character cannot equip the item. Ticking an owner shows either a highlighted cost box at
+the donor's price (the model will be copied) or `-> N`, the default cost that applies. The page
+sends the same option strings as the CLI.
 
 Disc-gated oracle: `crates/patcher/tests/equipment_edit_real.rs` (round trip
 off the patched image for weapon, Ra-Seru, footwear Up and default records,
@@ -187,134 +189,110 @@ idempotence).
 
 ### Arts button combos
 
-Each art's combo lives in two files, and both must change together
-(emulator playtests proved editing only the menu copy leaves the trigger on the
-old combo - see [art-data.md](../../formats/art-data.md)):
+`--arts shuffle|random` gives each art a new button combo. Each combo is stored in two places, and
+both must change together; with only the menu copy edited, the old combo still fires the art
+([art-data.md](../../formats/art-data.md)):
 
-- **The matcher** (what fires the art) reads the per-character art records at RAM
-  `0x80160EFC`/`0x80176998`/`0x8018BA54`, where the combo is the `1=L,2=R,3=D,4=U`
-  byte run at record `+0`, on a fixed `0xD0` stride. They load from each
-  character's player-data file `record0` - Vahn `PROT 0863`, Noa `0864`, Gala
-  `0865`. `randomize_arts` decompresses `record0`, rewrites each art's combo
-  bytes in place (located by clean-start search filtered to the `0xD0` grid;
-  multi-record arts like Noa's 3-level Hurricane Kick get all their records),
-  and recompresses to fit the original footprint.
-- **The display** is the SCUS `DAT_80075EC4` arts-name table `+8` glyph string
-  (the menu arrows), rewritten in place to the same combo.
+- The matcher, which fires the art, reads the per-character art records at RAM
+  `0x80160EFC`/`0x80176998`/`0x8018BA54`. The combo is the `1=L,2=R,3=D,4=U` byte run at record
+  `+0`, on a fixed `0xD0` stride. The records load from `record0` of each character's player-data
+  file (Vahn `PROT 0863`, Noa `0864`, Gala `0865`). `randomize_arts` decompresses `record0`,
+  rewrites each art's combo bytes in place (found by a clean-start search limited to the `0xD0`
+  grid; arts with several records, such as Noa's 3-level Hurricane Kick, get all of them) and
+  recompresses it into the original footprint.
+- The menu arrows are the `+8` glyph string of the SCUS `DAT_80075EC4` arts-name table, rewritten
+  in place to the same combo.
 
-`apply::randomize_arts` (`--arts shuffle|random`) assigns each art a new combo
-and writes it to both copies. Because the display glyph strings are
-deduplicated across characters (Vahn's Cyclone and Noa's Swan Driver share
-one `D U U U` string), the assignment is a permutation of the *distinct combo
-strings'* contents within each length class - so each art keeps its input
-count (a 4-input art stays 4 inputs) and each character's combos stay unique
-(every character's arts map to distinct strings; a bijection keeps them
-distinct). `Shuffle` reassigns existing same-length combos (no new input
-ambiguity); `Random` writes fresh same-length combos. The per-character
-Miracle Art (`0xFF09` marker) is left untouched. `legaia-patcher arts` lists
-the current combos.
+Each art keeps its number of inputs, and each character's combos stay unique. The menu strings are
+shared between characters (Vahn's Cyclone and Noa's Swan Driver share one `D U U U` string), so
+`apply::randomize_arts` assigns new combos per distinct string within each length class. `Shuffle`
+reassigns existing combos of the same length, which adds no new input ambiguity; `Random` writes
+new ones of the same length. Each character's Miracle Art (`0xFF09` marker) is left alone.
+`legaia-patcher arts` lists the current combos.
 
 ### Arts damage power
 
-A party member's Tactical Art does not draw its damage from the move-power table
-(that is special-attack-only). Each art's 1-4 per-strike power bytes live at a
-fixed offset `+0x24` inside the same `0xD0`-stride `record0` art record whose
-combo the [button-combo](#arts-button-combos) editor rewrites - pinned by
-back-tracing the arts damage kernel `FUN_801EC3E4` and byte-validating every
-art's tier across the three player files (see [art-data.md § Damage power
-byte](../../formats/art-data.md#damage-power-byte---pinned-to-record0-0x24)). A
-power byte is a tier: `mult = [12,18,20,22,28][(v-0xC)%5]`, defence facet
-`(v-0xC)%10 < 5 ? UDF : LDF`; valid values are `0x0C..=0x1F`.
+`--arts-power COMBO=VALUE` sets the damage of one Tactical Art, chosen by its combo (`RDLDL` is
+Vahn's Burning Flare). `VALUE` is a power tier `0x0C..=0x1F`, or `0` to disable the art's hits.
 
-`apply::set_arts_power` (`--arts-power COMBO=VALUE`) targets an art by its input
-combo (`RDLDL` = Vahn's Burning Flare), decompresses that character's `record0`,
-and sets every active power byte of the matched record to `VALUE` (the hit count
-is preserved - a non-hit slot is never promoted, and an art with no damage byte,
-e.g. Gala's spirit-only Biron Rage, is skipped), then recompresses to fit.
-`VALUE` is a power tier `0x0C..=0x1F` (lower = weaker, an "arts power-down") or
-`0` to disable the art's hits. There is no second copy to sync (the power has no
-menu display). A combo shared across characters (e.g. `UDU`) edits the matching
-art in each file. `legaia-patcher arts` lists every art's combo, AP, and current
-power tiers. Seedless targeted edit; no Sony bytes. Module
-[`legaia_arts_patch::arts_power`](../../../crates/arts-patch/src/arts_power.rs);
-disc oracle `crates/patcher/tests/arts_power_real.rs`. The web patcher exposes
-this (and the AP override below) as a per-art picker - "Tactical-Art overrides":
-choose the art by name, pick a per-hit damage tier or "no damage", and a note
-under the row spells out any combo-sharing art the edit also reaches; the raw
-`combo=value` syntax stays available on the same page as an advanced input.
+Each art's 1-4 per-strike power bytes are at `+0x24` of the same `0xD0`-stride `record0` art
+record that holds its [combo](#arts-button-combos); the move-power table covers special attacks
+only. A power byte is a tier: `mult = [12,18,20,22,28][(v-0xC)%5]`, defence facet
+`(v-0xC)%10 < 5 ? UDF : LDF`. The offset is traced back from the arts damage kernel `FUN_801EC3E4`
+and byte-validated against every art in the three player files ([art-data.md § Damage power
+byte](../../formats/art-data.md#damage-power-byte---pinned-to-record0-0x24)).
+
+`apply::set_arts_power` decompresses that character's `record0`, sets every active power byte of
+the matched record to `VALUE` and recompresses it to fit. The hit count is kept: an unused strike
+slot stays unused, and an art with no damage byte, such as Gala's Biron Rage, is skipped. A combo
+shared between characters (for example `UDU`) edits the matching art in each file. The menu does
+not show the power, so there is no second copy to update. `legaia-patcher arts` lists every art's
+combo, AP and power tiers. Module
+[`legaia_arts_patch::arts_power`](../../../crates/arts-patch/src/arts_power.rs); disc oracle
+`crates/patcher/tests/arts_power_real.rs`.
+
+In the browser patcher this option and the AP override below are the "Tactical-Art overrides"
+picker: choose an art by name, then a per-hit damage tier or "no damage". A note under the row
+names any art that shares the combo and is edited too. The `combo=value` syntax is available on
+the same page as an advanced input.
 
 ### Super Art damage power
 
-`--super-art-power NAME=VALUE` is the Super Art sibling of the knob above -
-`--super-art-power "Tri-Somersault"=0x1A`. It takes the same power tier
-(`0x0C..=0x1F`, or `0` to disable the hits), sets every active per-strike byte
-of the named Super Art (hit count preserved), and is a same-size `record0` edit
-with no display copy to sync. Module
-[`legaia_arts_patch::super_art_power`](../../../crates/arts-patch/src/super_art_power.rs);
-disc oracle `crates/patcher/tests/super_art_power_real.rs`. Browser: the fifteen
-Super Arts are options in the "Tactical-Art overrides" picker, in a per-
-character `... - Super Arts` group beside that character's regular arts. A Super
-Art row's damage control behaves exactly like a regular row's; its AP control is
-disabled and reads "Paid by the chain arts", and the row names that Super Art's
-own chain arts with a button that adds a picker row for each - see [Super Art
-AP](#where-a-super-arts-ap-actually-lives). The advanced `name=value` text field
-remains as the CLI-syntax route and merges with the picker rows.
+`--super-art-power NAME=VALUE` does the same for a Super Art, chosen by name, for example
+`--super-art-power "Tri-Somersault"=0x1A`. It takes the same tiers (`0x0C..=0x1F`, or `0` to
+disable the hits) and sets every active per-strike byte with the hit count kept. The edit is a
+same-size change to `record0`. Module
+[`legaia_arts_patch::super_art_power`](../../../crates/arts-patch/src/super_art_power.rs); disc
+oracle `crates/patcher/tests/super_art_power_real.rs`.
 
-A Super Art needs its own option. The other arts options select an art by
-something a Super Art does not have. `--arts-power` and `--arts` address an art
-by its input combo, and a Super Art is not entered as a combo at all - it is a
-find/replace over the finished action queue (`FUN_801EF9E4`), so its record
-carries no combo run at `+0`. `--arts-ap-grant` / `--arts-ap-cost` address an
-art by its row in the SCUS arts-name table `DAT_80075EC4`, and that table holds
-exactly 45 records - 15 per character - none of them a Super Art. And there is
-no AP cost to override: retail charges the chain arts and the Super itself is
-free (see
-[arts-command-gauge.md](../../subsystems/arts-command-gauge.md#what-an-art-costs-in-ap)).
-Damage is the knob a Super Art has.
+In the browser, the fifteen Super Arts are in the "Tactical-Art overrides" picker, in a
+`... - Super Arts` group per character. The damage control works as for other arts. The AP control
+is disabled and reads "Paid by the chain arts", and the row names the chain arts with a button
+that adds a picker row for each (see [Super Art AP](#super-art-ap)). The advanced `name=value`
+text field merges with the picker rows.
+
+Super Arts have their own option because the keys that the other options use do not exist for
+them. A Super Art is not entered as a combo: it is a find/replace over the finished action queue
+(`FUN_801EF9E4`), and its record has no combo run at `+0`. It has no row in the SCUS arts-name
+table `DAT_80075EC4` either, which holds 45 records, 15 per character.
 
 <a id="where-a-super-arts-ap-actually-lives"></a>
 
 #### Super Art AP
 
-"A Super Art has no AP cost" is true of the *record* and false of the
-*experience*, and the tooling says both. Firing a Super does spend AP - all of
-it charged to the chain arts that trigger it, which is exactly trigger
-condition 2 in [art-data.md](../../formats/art-data.md): every art in the Find
-string must already be known and paid for. Condition 3 is the other half - the
-Super itself consumes nothing.
+A Super Art has no AP cost of its own. Performing one still spends AP, all of it charged by the
+chain arts that trigger it: every art in its Find string must be known and paid for (trigger
+condition 2 in [art-data.md](../../formats/art-data.md)), and the Super itself consumes nothing
+(condition 3; see
+[arts-command-gauge.md](../../subsystems/arts-command-gauge.md#what-an-art-costs-in-ap)).
 
-The reason is how retail computes a cost. It computes an art's cost as
-`multiplier x command_count` with the multiplier keyed on the art's position in
-its character's arts list, and a Super Art has no position in that list. The
-`+2` AP byte in the 45-record arts-name table is a display mirror with a single
-reader (the status-panel renderer `FUN_801D33D8`), and no Super Art has a row
-there either. So there is no per-Super number on the disc for `--arts-ap-grant`
-/ `--arts-ap-cost` to key on - but the lever the player feels is real and is
-already reachable: it is the chain arts, each of which *is* an arts-table row.
+Retail computes an art's cost as `multiplier x command_count`, with the multiplier taken from the
+art's position in its character's arts list, and a Super Art has no position there. The `+2` AP
+byte in the arts-name table is a display copy with a single reader (the status-panel renderer
+`FUN_801D33D8`). The disc therefore holds no Super Art cost for `--arts-ap-grant` /
+`--arts-ap-cost` to change.
 
-To make a Super Art cheaper or dearer to set up, target its chain arts by
-combo. Tri-Somersault fires on Somersault > Cyclone > Somersault - `UDU` at 18
-AP and `DUUU` at 24 AP on the retail disc - so:
+To make a Super Art cheaper or dearer to perform, change the cost of its chain arts.
+Tri-Somersault fires on Somersault > Cyclone > Somersault, which on the retail disc are `UDU` at
+18 AP and `DUUU` at 24 AP:
 
 ```bash
 legaia-patcher randomize --input DISC.bin \
   --arts-ap-cost Vahn:UDU=6 --arts-ap-cost Vahn:DUUU=6   # cheaper Tri-Somersault setup
 ```
 
-(`legaia-patcher arts` prints each Super Art's trigger chain and each regular
-art's combo.) The browser picker does this for you: a Super Art row names its
-chain arts and its + Add rows for those arts button drops a row for each,
-pre-set to "Costs AP". No per-Super AP field is injected - making a Super Art
-charge AP of its own would be a new mechanic, not a fix.
+`legaia-patcher arts` prints each Super Art's trigger chain and each regular art's combo. In the
+browser picker, the + Add rows for those arts button on a Super Art row adds a row for each chain
+art, preset to "Costs AP".
 
-**How its record is addressed.** The `0xD0`-stride art array in a decoded
-`record0` is indexed by action constant: the record for constant `c` is at
-`base + (c - 0x10) * 0xD0`. Each Super Art's finisher constant is the `finisher`
-field of `legaia_art::SuperArt`, so the address is computed. The record's
-`+0x10` name field holds the Super Art's English name for all fifteen. The
-editor returns a row only when the name matches, so it writes nothing on an
-unrecognized build. The constant-to-row mapping is documented at [art-data.md §
-Art records are indexed by action
+##### Record addressing
+
+The `0xD0`-stride art array in a decoded `record0` is indexed by action constant: the record for
+constant `c` is at `base + (c - 0x10) * 0xD0`. Each Super Art's finisher constant is the
+`finisher` field of `legaia_art::SuperArt`, so the address is computed. The record's `+0x10` name
+field holds the Super Art's English name for all fifteen, and the editor only writes when the name
+matches, so it changes nothing on an unrecognized build. The mapping is documented at [art-data.md
+§ Art records are indexed by action
 constant](../../formats/art-data.md#art-records-are-indexed-by-action-constant).
 
 `legaia-patcher arts` lists each character's Super Arts under its regular
@@ -329,21 +307,19 @@ Retail lists them nowhere. A row appears once that Super Art has been
 performed, sits in AP order among the regular arts, and carries the name, the
 chain's AP cost and the arrows to type.
 
-It is mutually exclusive with `--shiny-seru`, the arts AP overrides,
-`--oscillating-ap`, `--super-arts-pack` and `--delilas-challenge`: they contend
-for the same injected-code regions.
+It cannot be combined with `--shiny-seru`, the arts AP overrides, `--oscillating-ap`,
+`--super-arts-pack` or `--delilas-challenge`, because they use the same injected-code regions.
+
 <a id="the-injected-code-arena-budget"></a>
-Why the pair cannot fit is the
-[arena budget](../randomizer-internals.md#the-injected-code-arena-budget); the hook
-itself is described under
+The sizes are in the [arena budget](../randomizer-internals.md#the-injected-code-arena-budget),
+and the hook is described under
 [internals](../randomizer-internals.md#show-super-arts-on-the-in-battle-move-list).
 
 ### Super Arts Pack (by ZetaPhoenix)
 
-`--super-arts-pack` installs the Super Arts Pack, a community mod by
-ZetaPhoenix. Each character gains five Super Arts on top of the retail
-five, each with its own name banner, hit count and animation, triggered by its
-own arts chain exactly the way a retail Super Art is:
+`--super-arts-pack` installs the Super Arts Pack, a community mod by ZetaPhoenix. Each character
+gains five Super Arts on top of the retail five. Each has its own name banner, hit count and
+animation, and is triggered by its own arts chain in the same way as a retail Super Art:
 
 | | Added Super Arts |
 |---|---|
@@ -351,21 +327,19 @@ own arts chain exactly the way a retail Super Art is:
 | Noa | Double Lizard, Falcon Talons, Chilling Smash, Zephyr Swipes, Grand Maelstrom |
 | Gala | Ground Pound, Storm Kick, System Shock, Skyvolt Knee, Raging Bull |
 
-The author's block and hook words are installed byte-for-byte, with his
-name-banner fix. Mutually exclusive with `--shiny-seru`, `--show-super-arts`,
-the arts AP overrides and `--delilas-challenge`. What the block holds, how it
-reaches RAM and which words are edited:
+The author's block and hook words are installed byte-for-byte, with his name-banner fix. The
+option cannot be combined with `--shiny-seru`, `--show-super-arts`, the arts AP overrides or
+`--delilas-challenge`. What the block holds, how it reaches RAM and which words are edited:
 [internals](../randomizer-internals.md#super-arts-pack-by-zetaphoenix).
 
 ### Arts AP override
 
-`--arts-ap-grant [CHARACTER:]COMBO=AMOUNT` makes a targeted Tactical Art
-grant `AMOUNT` AP (clamped at the native 100 cap) instead of costing it, and
-admits it at any AP level. `--arts-ap-cost [CHARACTER:]COMBO=AMOUNT` instead sets
-what the art costs (`1..=100`), replacing the value retail computes; the
-art's menu AP number is rewritten to match. Both are keyed per (character, arts
-row), are repeatable or comma-separated, leave enemies untouched, and are
-mutually exclusive with `--shiny-seru`.
+`--arts-ap-grant [CHARACTER:]COMBO=AMOUNT` makes a Tactical Art grant `AMOUNT` AP instead of
+costing it, up to the normal cap of 100, and lets it be used at any AP level.
+`--arts-ap-cost [CHARACTER:]COMBO=AMOUNT` sets what the art costs (`1..=100`) in place of the
+value retail computes, and rewrites the art's AP number in the menu to match. Both apply per
+character and arts row, can be repeated or comma-separated, do not affect enemies, and cannot be
+combined with `--shiny-seru`.
 
 ```bash
 legaia-patcher randomize --input DISC.bin --arts-ap-grant Vahn:RDLDL=10   # Burning Flare grants 10 AP
@@ -377,38 +351,33 @@ Hook design: [internals](../randomizer-internals.md#arts-ap-override) and
 
 ### Spirit AP
 
-`--spirit-ap AP` sets how much AP the Spirit command charges into the battle AP
-gauge (the 0..100 gauge Super and Miracle Arts spend). Retail charges 32. `0`
-turns Spirit into a pure defensive stance (the guard boost is untouched), `100`
-fills the gauge in one press, and a negative value makes Spirit drain the gauge.
-Range `-100..=100`. Patched site:
-[internals](../randomizer-internals.md#spirit-ap).
+`--spirit-ap AP` sets how much AP the Spirit command adds to the battle AP gauge, the 0..100 gauge
+that Super and Miracle Arts spend. Retail adds 32. `0` leaves only Spirit's guard boost, `100`
+fills the gauge in one press, and a negative value makes Spirit drain it. Range `-100..=100`.
+Patched site: [internals](../randomizer-internals.md#spirit-ap).
 
 ### Enemy-damage AP
 
-`--damage-ap AP` sets how much AP an actor's gauge gains when it is damaged,
-as AP per 100% of max HP lost. Retail is 100: a hit for a quarter of max HP
-grants 25, and every damaging hit grants at least 1. `0` stops damage feeding
-the gauge, `200` fills twice as fast, and a negative value makes being hit drain
-the gauge, floored at zero. Range `-200..=200`. Patched sites:
+`--damage-ap AP` sets how much AP an actor gains when it is damaged, as AP per 100% of max HP
+lost. Retail is 100: a hit for a quarter of max HP gives 25, and every damaging hit gives at least
+1. With `0`, damage gives no AP; `200` fills the gauge twice as fast; a negative value makes being
+hit drain it, down to zero. Range `-200..=200`. Patched sites:
 [internals](../randomizer-internals.md#enemy-damage-ap).
 
 <a id="the-signed-accrual-tail"></a>
-Negative settings of both sliders need a zero floor retail does not have; see
-[the signed accrual tail](../randomizer-internals.md#the-signed-accrual-tail).
+Negative values of both options need a floor at zero that retail does not have; see [the signed
+accrual tail](../randomizer-internals.md#the-signed-accrual-tail).
 
 ### Oscillating AP costs
 
-`--oscillating-ap [DAMAGE_PCT]` deals every Tactical Art, at the start of every
-battle, onto one of two sides at random:
+`--oscillating-ap [DAMAGE_PCT]` puts every Tactical Art on one of two sides at random at the start
+of every battle:
 
 | Side | AP | Damage |
 |---|---|---|
-| **cost** | retail: gated on and charged its computed cost | 100% |
-| **grant** | admitted at any AP level; *adds* the AP it would have cost (clamped at 100) | `DAMAGE_PCT`% (default 20) |
+| cost | retail: needs and spends its computed cost | 100% |
+| grant | usable at any AP level; adds the AP it would have cost (up to 100) | `DAMAGE_PCT`% (default 20) |
 
-The deal is per art and per battle, so a fight is a mix of both sides and the
-next fight a different mix. Enemies are untouched, and the in-battle arts list
-shows a grant-side art as `0` AP. Mutually exclusive with every other feature
-that uses the injected-code regions. Hook design:
-[internals](../randomizer-internals.md#oscillating-ap-costs).
+The draw is per art and per battle. Enemies are not affected, and the in-battle arts list shows a
+grant-side art as `0` AP. The option cannot be combined with any other feature that uses the
+injected-code regions. Hook design: [internals](../randomizer-internals.md#oscillating-ap-costs).
