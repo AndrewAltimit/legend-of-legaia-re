@@ -165,6 +165,11 @@ pub struct BattleIntro {
     /// right. Empty for every other style; they tick on the retail grid's
     /// clock and draw only while [`Self::view_extra`] is non-zero.
     pub(super) margin_particles: Vec<Vec<crate::battle_intro_particles::IntroParticle>>,
+
+    /// The wash the scatter style has taken off the display so far, in
+    /// 5-bit steps, for the margins' picture under the patches
+    /// ([`Self::margin_backdrop_prims`]).
+    pub(super) margin_wash_5: u16,
     /// Widescreen: the stage pixels the host's view shows past each side of
     /// the 320-pixel display ([`BattleIntro::set_view_widen`]). `0` (4:3)
     /// draws exactly retail's frame; a wider view widens the draw-side
@@ -266,6 +271,7 @@ impl BattleIntro {
             parts: None,
             margin_tiles: Vec::new(),
             margin_particles: Vec::new(),
+            margin_wash_5: 0,
             view_extra: 0,
         }
     }
@@ -533,7 +539,7 @@ impl BattleIntro {
     /// that column *is* the display, so every style samples the texels it
     /// samples at 4:3 - and, for the tile shatter, the parts past the column
     /// land in the margin pages its margin columns sample
-    /// ([`tiles::margin_land_rect`]), so the whole widened picture breaks
+    /// ([`tiles::margin_page_rect`]), so the whole widened picture breaks
     /// apart. `widen <= 1` is [`Self::land_capture_rgba`] exactly.
     pub fn land_capture_rgba_widened(
         &mut self,
@@ -568,7 +574,12 @@ impl BattleIntro {
         };
         let stage_px = col_w as f32 / f32::from(crate::vram_capture::PSX_SCREEN_WIDTH);
         for side in [tiles::MarginSide::Left, tiles::MarginSide::Right] {
-            let rect = tiles::margin_land_rect(side, tiles::MARGIN_MAX_COLS);
+            let tpage = if self.margin_tiles.is_empty() {
+                crate::battle_intro_particles::margin_particle_tpage(side)
+            } else {
+                tiles::margin_tpage(side)
+            };
+            let rect = tiles::margin_page_rect(tpage, tiles::MARGIN_MAX_COLS);
             // The whole page clears first, as retail's init clears around
             // its own capture: a texel past the landed frame is a hole.
             let page_y = rect.y - crate::vram_capture::FIELD_CAPTURE_V_OFFSET;
@@ -923,8 +934,19 @@ mod capture_landing_tests {
     /// that sample the two margin pages and keeps every retail one.
     #[test]
     fn the_margin_particles_draw_only_in_a_widened_view() {
-        use crate::battle_intro_tiles::{MarginSide, margin_tpage};
+        use crate::battle_intro_particles::margin_particle_tpage as margin_tpage;
+        use crate::battle_intro_tiles::{MarginSide, margin_page_rect};
         use crate::screen_prim::ScreenPrim;
+        // Neither page may lie in the display model's rect, which is written
+        // over every frame.
+        let trail = crate::battle_intro::CURTAIN_TRAIL_RECT;
+        for side in [MarginSide::Left, MarginSide::Right] {
+            let r = margin_page_rect(margin_tpage(side), 12);
+            assert!(
+                r.y + r.h <= trail.y || r.x + r.w <= trail.x || r.x >= trail.x + trail.w,
+                "{side:?} page {r:?} under the display model"
+            );
+        }
         for style in [IntroStyle::ScatterParticles, IntroStyle::SpinUpParticles] {
             let mut retail = bare_intro(style);
             let mut narrow = bare_intro(style).with_margin_particles(7);

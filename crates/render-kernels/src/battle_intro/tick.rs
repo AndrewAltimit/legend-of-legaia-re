@@ -145,6 +145,7 @@ impl BattleIntro {
                 | IntroStyle::Swirl
         ) {
             self.curtain_trail_prims(&mut out.prims);
+            self.margin_backdrop_prims(&mut out.prims);
         }
 
         match &mut self.set {
@@ -169,6 +170,9 @@ impl BattleIntro {
                     out.prims.push(wash_prim(PARTICLE_WASH_RGB));
                     self.pending_wash_5 = self
                         .pending_wash_5
+                        .saturating_add(SCATTER_DISPLAY_DECAY_5 * u16::from(frame_step));
+                    self.margin_wash_5 = self
+                        .margin_wash_5
                         .saturating_add(SCATTER_DISPLAY_DECAY_5 * u16::from(frame_step));
                 }
                 // The model takes the wash as a decay, so it lands only the

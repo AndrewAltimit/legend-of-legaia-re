@@ -286,6 +286,46 @@ impl BattleIntro {
         );
     }
 
+    /// The captured picture beside the display under a particle style's
+    /// margin columns (widescreen, draw-only): what the display model is to
+    /// the retail grid, so a patch that flies off the margin uncovers the
+    /// frame there as it does in the 4:3 column. The scatter's wash dims it.
+    pub(super) fn margin_backdrop_prims(&self, prims: &mut Vec<ScreenPrim>) {
+        if self.view_extra <= 0 || self.margin_particles.is_empty() || self.captured.is_none() {
+            return;
+        }
+        let grey = 0x80 * u32::from(31 - self.margin_wash_5.min(31)) / 31;
+        let width = PSX_SCREEN_WIDTH as i16;
+        for (side, x0) in [
+            (crate::battle_intro_tiles::MarginSide::Left, -240),
+            (crate::battle_intro_tiles::MarginSide::Right, width),
+        ] {
+            let tpage = crate::battle_intro_particles::margin_particle_tpage(side) as u16;
+            let (v0, h) = (FIELD_CAPTURE_V_OFFSET as u8, PSX_SCREEN_HEIGHT as i16);
+            // Four pages of 64 texels, the last one 48 wide.
+            for k in 0..4 {
+                let x = x0 + k * 64;
+                let w = 64.min(240 - k * 64);
+                prims.push(ScreenPrim::Textured(ScreenQuad {
+                    xy: [(x, 0), (x + w, 0), (x, h), (x + w, h)],
+                    uv: [
+                        (0, v0),
+                        (w as u8, v0),
+                        (0, v0 + h as u8),
+                        (w as u8, v0 + h as u8),
+                    ],
+                    clut: 0,
+                    tpage: tpage + k as u16,
+                    color: grey << 16 | grey << 8 | grey,
+                    gouraud: None,
+                    semi_transparent: false,
+                    ot_index: CURTAIN_TRAIL_OT,
+                    depth: None,
+                }));
+            }
+        }
+    }
+
     /// The five textured backdrop quads that put [`CURTAIN_TRAIL_RECT`] on
     /// screen behind the live row strips - the port's stand-in for the display
     /// buffer retail draws over without clearing. Five because a 15-bpp

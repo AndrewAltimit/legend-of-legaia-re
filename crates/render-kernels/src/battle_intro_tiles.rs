@@ -435,13 +435,15 @@ pub const fn margin_tpage(side: MarginSide) -> i16 {
 /// The VRAM rect a margin block's picture lands in: [`margin_tpage`]'s page
 /// at the capture's four-row offset, `cols * 20` texels wide.
 pub fn margin_land_rect(side: MarginSide, cols: usize) -> crate::vram_capture::VramRect {
-    let y = match side {
-        MarginSide::Left => 256,
-        MarginSide::Right => 0,
-    };
+    margin_page_rect(margin_tpage(side), cols)
+}
+
+/// The VRAM rect `cols * 20` texels of margin picture land in on the page
+/// `tpage` names.
+pub fn margin_page_rect(tpage: i16, cols: usize) -> crate::vram_capture::VramRect {
     crate::vram_capture::VramRect::new(
-        704,
-        y + crate::vram_capture::FIELD_CAPTURE_V_OFFSET,
+        (tpage as u16 & 0xF) * 64,
+        (tpage as u16 >> 4 & 1) * 256 + crate::vram_capture::FIELD_CAPTURE_V_OFFSET,
         (cols.min(MARGIN_MAX_COLS) * 20) as u16,
         crate::vram_capture::PSX_SCREEN_HEIGHT,
     )
