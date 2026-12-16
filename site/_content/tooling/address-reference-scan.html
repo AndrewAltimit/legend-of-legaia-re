@@ -5,7 +5,7 @@
 </header>
 
 <section class="doc-section" id="why">
-  <h2>What this solves</h2>
+  <h2>Purpose</h2>
   <p>A call-graph tool looks for <code>jal</code>, the MIPS call instruction. Legaia reaches much of its code some other way, and each is invisible to that search:</p>
   <ul class="bullets">
     <li><strong>Through a table.</strong> A menu renderer, a sub-screen dispatcher, an actor template's per-frame tick - the address sits in memory as a plain 32-bit word and something loads and jumps through it. No instruction on the disc ever names it.</li>
@@ -66,7 +66,7 @@
 </section>
 
 <section class="doc-section" id="reading">
-  <h2>What a hit means, and where it is</h2>
+  <h2>Reading a hit</h2>
   <p>A hit is found at an offset in a file. Reporting it as a memory address requires knowing where its containing file loads. There are three cases, kept apart because conflating them has put an impossible address into this project's own notes:</p>
   <table>
     <thead><tr><th>Image</th><th>Load address comes from</th><th>A hit is reported as</th></tr></thead>
@@ -152,7 +152,7 @@
 </section>
 
 <section class="doc-section" id="controls">
-  <h2>Controls: the tool is run against known answers first</h2>
+  <h2>Controls</h2>
   <p>A tool is only worth its negatives if its positives are checked, so it is run against known answers before a "nothing found" is believed:</p>
   <ul class="bullets">
     <li>a known template word (<code>8004da00</code> &rarr; exactly one hit at SCUS <code>0x800767FC</code>, classified <code>template-field</code>; <code>--expect-scus</code> turns that into a pass/fail exit status);</li>
@@ -163,7 +163,7 @@
 </section>
 
 <section class="doc-section" id="limits">
-  <h2>Limits: what the scan cannot see</h2>
+  <h2>Limits</h2>
   <aside class="callout callout-limit">
   <p class="callout-title">What it cannot see</p>
   <ul>
@@ -176,7 +176,7 @@
     <li><strong>Aliased branches.</strong> A <code>BR</code> hit in an image that does not hold the routine is not a reference to it; pass <code>--home</code> and read <code>branch_alias</code>.</li>
   </ul>
   </aside>
-  <h3 id="ghidra-side">When the Ghidra-side scripts are the better tool</h3>
+  <h3 id="ghidra-side">When to use the Ghidra scripts</h3>
   <p>Three Ghidra-side scripts cover pieces of this from inside a loaded program: <code>find_lui_writers.py</code>, <code>find_addr_data.py</code> / <code>find_data_word.py</code>, and <code>find_terrain_emitter_caller.py</code> (catalogued on <a href="ghidra.html#script-catalogue">Ghidra in Docker</a>).</p>
   <ul class="bullets">
     <li>They stay the right tool when you want the containing <em>function</em> of a hit, which they can name and this cannot.</li>

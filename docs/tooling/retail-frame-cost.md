@@ -702,25 +702,26 @@ LEGAIA_RAM_AT=320,329 scripts/ci/cast-sequence.py --physical \
     --frames 4 --mode parts
 ```
 
-Over the unclamped frames the runner reaches from `28` such states across Dragon Fangs
-(`jou_noa_dragon_fangs_super_open`, `64` frames) and `21` across King Frog's strike
-(`27`), the recorded ring entry runs `31` to `33` hblanks over the runner's on the
-median (`21..49` over frames of `440` to `711`): the interrupts the runner leaves out.
-The term is a step, not a slope. Over the first frames of every film's own library state
-(`894` frames, `114` films) and `220` frames from states inside Dragon Fangs, King Frog,
-Neo Grude, Caruban's strike and Death Game, the recording runs `11` over the runner on
-frames that cross no vblank (Death Game's capture band, `232` against `243`), `18` to `22`
-on frames that cross one and `33` to `35` on frames that cross two, flat between the
-steps: `10.3` hblanks a frame of its own and `11.6` a vblank the window crosses, the
+Over the unclamped frames the runner reaches from `28` such states across Dragon
+Fangs (`jou_noa_dragon_fangs_super_open`, `64` frames) and `21` across King
+Frog's strike (`27`), the recorded ring entry runs `31` to `33` hblanks over the
+runner's on the median (`21..49` over frames of `440` to `711`): the interrupts
+the runner leaves out. The term changes in steps. Over the first frames of every
+film's own library state (`894` frames, `114` films) and `220` frames from
+states inside Dragon Fangs, King Frog, Neo Grude, Caruban's strike and Death
+Game, the recording runs `11` over the runner on frames that cross no vblank
+(Death Game's capture band, `232` against `243`), `18` to `22` on frames that
+cross one and `33` to `35` on frames that cross two, flat between the steps:
+`10.3` hblanks a frame of its own and `11.6` a vblank the window crosses, the
 crossing counted with the interrupts in (`derived_cost::FRAME_IRQ_CYCLES`,
-`VBLANK_IRQ_CYCLES`). The runner's own work with that term lands on the recording at rms
-`4.6` hblanks, against `12.2` with the vblanks' term alone, which read every frame `11`
-under. The `DrawSync(0)` wait the ring
-entry includes (`FUN_800173BC` stores `VSync(1)` before it at `gp+0x3A8` and after it
-at `gp+0x3AC`, and the frame driver pushes the second) is `0` to `2` hblanks on every
-Dragon Fangs state and on fifteen through Megaton Press (`nivora_duel_pre_megaton_press`,
-its arm 15 among them): on PCSX-Redux the GPU has drawn the last table before the CPU
-finishes the next.
+`VBLANK_IRQ_CYCLES`). The runner's own work with that term lands on the
+recording at rms `4.6` hblanks, against `12.2` with the vblanks' term alone,
+which read every frame `11` under. The `DrawSync(0)` wait the ring entry
+includes (`FUN_800173BC` stores `VSync(1)` before it at `gp+0x3A8` and after it
+at `gp+0x3AC`, and the frame driver pushes the second) is `0` to `2` hblanks on
+every Dragon Fangs state and on fifteen through Megaton Press
+(`nivora_duel_pre_megaton_press`, its arm 15 among them): on PCSX-Redux the GPU
+has drawn the last table before the CPU finishes the next.
 
 ### Command-surface frames
 

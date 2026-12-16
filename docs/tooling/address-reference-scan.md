@@ -1,8 +1,8 @@
 # Non-`jal` address-reference scan
 
-A routine with "no caller" is often a routine nobody scanned for correctly.
-Call-graph tools look for `jal`, and this engine reaches a great deal of its
-code some other way:
+A routine reported as having no caller often has one in a form that the scan did
+not cover. Call-graph tools look for `jal`, and this engine reaches a great deal
+of its code some other way:
 
 - through a **function-pointer table** - the menu overlay's sub-screen
   dispatch array, a window descriptor's content-renderer slot, a
@@ -63,11 +63,11 @@ bytes cannot support ([`call-target-integrity.md`](call-target-integrity.md),
 | Overlay images | the committed map [`static-overlays.toml`](../../crates/asset/data/static-overlays.toml) | file offset + VA, named by image |
 | Other PROT entries (`--prot`) | none - streamed data | file offset only |
 
-The middle row is the one that bites. Many overlays share a load base, so the
-same VA is a different word in each slot-A sibling: the *image* is as much of
-the answer as the offset is. The bottom row is why `--prot` hits carry no VA -
-a streamed entry has no load base, and inventing one would be the phantom-VA
-defect all over again.
+The middle row is the most common source of errors. Many overlays share a load
+base, so the same VA is a different word in each slot-A sibling: the *image* is
+as much of the answer as the offset is. The bottom row is why `--prot` hits
+carry no VA - a streamed entry has no load base, and an invented one would
+produce phantom addresses.
 
 The overlay corpus is whatever `static-overlays.toml` maps when the scan runs,
 and the map grows as overlays are recovered. A sweep figure quoted on another
@@ -214,8 +214,7 @@ against a known answer before trusting a "nothing found":
 
 ## The gp-relative and `lui`+load forms
 
-[`scripts/ghidra-analysis/find-gp-relative-refs.py`](../../scripts/ghidra-analysis/find-gp-relative-refs.py)
-covers the two forms the five-form sweep is structurally blind to.
+[`scripts/ghidra-analysis/find-gp-relative-refs.py`](../../scripts/ghidra-analysis/find-gp-relative-refs.py) covers the two forms that the five-form sweep cannot find.
 
 - **`disp(gp)`.** The point of the small-data pointer is that the address never
   appears in the instruction stream. `sw a0,0x678(gp)` carries a 16-bit
@@ -237,11 +236,11 @@ covers the two forms the five-form sweep is structurally blind to.
   `addiu`/`ori` result that *equals* the target is reported too. `--no-base-disp`
   turns the walk off.
 
-The gp form is a silent half-answer. `gp+0x678` - the battle sound bank's
-record table, [`bse-dat.md`](../formats/bse-dat.md) - has one gp-relative writer
-and seven `lui`+`lw` readers. A five-form sweep of its absolute address
-`0x8007B990` finds the seven readers and not the writer: the one instruction
-that fills the table carries only `0x678`.
+A scan for the gp form alone finds only part of the references. `gp+0x678` - the
+battle sound bank's record table, [`bse-dat.md`](../formats/bse-dat.md) - has
+one gp-relative writer and seven `lui`+`lw` readers. A five-form sweep of its
+absolute address `0x8007B990` finds the seven readers and not the writer: the
+one instruction that fills the table carries only `0x678`.
 
 ```bash
 # Recover $gp from the runtime's own `lui gp` / `addiu gp` pair.
@@ -332,7 +331,7 @@ first and indexes the formed register, which the pair scans always saw. A lax
 walk reports dozens of "indexed" sites in both, every one a register rewritten
 between the `lui` and the `addu`.
 
-Both silent-negative shapes on this page have now produced a corrected doc.
+Both kinds of missed reference on this page have led to a corrected doc.
 `gp+0x678` is the small-data one. The base-plus-displacement one is the camera
 zone loader's scratchpad side-write at `0x1F8003E8..EB`
 ([`encounter.md`](../formats/encounter.md#the-scratchpad-window-0x1f8003e8eb)),
@@ -448,8 +447,8 @@ a hit, which they can name and this cannot.
 
 What the host-side scan adds is corpus and closure: it runs against every image
 at once without importing anything, it includes the raw PROT entries no Ghidra
-project holds, and it covers all five forms in one pass - which is what turns
-"I did not find a caller" into "no reference exists".
+project holds, and it covers all five forms in one pass. A negative result from
+it therefore means that no reference in these forms exists.
 
 ## See also
 

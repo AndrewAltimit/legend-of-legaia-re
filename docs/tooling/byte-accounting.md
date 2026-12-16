@@ -54,9 +54,10 @@ asset account 0086 --depth 2 --json > kingdom.json
    the instance.
 3. Merge the claims (they overlap and arrive out of order) and take the
    complement. Each maximal uncovered run is one residue, classified by shape.
-4. Where a claim covers a compressed span, the walker decodes it and accounts the payload in a
-   nested pass. Both figures are reported: an LZS stream is 100 % accounted on the outer pass by
-   construction, and the number worth reading is what the decoded side accounts to.
+4. Where a claim covers a compressed span, the walker decodes it and accounts
+   the payload in a nested pass. Both figures are reported: an LZS stream is 100
+   % accounted on the outer pass by construction, so use the figure for the
+   decoded side.
 
 <a id="what-the-number-means"></a>
 
@@ -113,16 +114,16 @@ the class with a count nothing on the disc states.
 Two consequences, both measured over the 18 retail members.
 
 - The reported count was wrong on eleven of them. The fitted list's
-  per-descriptor floor of 32 bytes rejects the 4-byte ANM slot that the
-  count-4 bundles carry, so every one of them fitted at `n = 1` - validating
-  one descriptor is vacuously easy. Reading the count word first, and
-  validating it the way `FUN_80020224` walks it, reports 4 / 5 / 3 / 1 as the
-  headers state. Nothing on the disc changes class either way.
+  per-descriptor floor of 32 bytes rejects the 4-byte ANM slot that the count-4
+  bundles carry, so every one of them fitted at `n = 1`, because one descriptor
+  is easy to satisfy by chance. Reading the count word first, and validating it
+  the way `FUN_80020224` walks it, reports 4 / 5 / 3 / 1 as the headers state.
+  Nothing on the disc changes class either way.
 - Three members are not bundles at all. `0485` is an offset pack behind a
   DATA_FIELD chunk header, `0872` is a bare offset pack, and `0981` is a code
   image that opens with a string pool. The first two are recovered from the
-  offset-pack anchor `offsets[0] == 4 + 4 * count`, which is a layout law
-  rather than a guess; the third has no structural walker and stays residue.
+  offset-pack anchor `offsets[0] == 4 + 4 * count`, which the layout requires;
+  the third has no structural walker and stays residue.
 
 So read `lzs_container` as "nothing earlier claimed it and the first words fit
 a descriptor shape". The walker behind it, `descriptor_bundle`, is the one that
@@ -184,8 +185,8 @@ load-bearing.
 | `high_entropy` | At or above 7.2 bits/byte. Already compressed, or sample data. |
 | `mixed` | None of the above. |
 
-Three ordering traps are built into that sequence, and each has a one-sided failure mode that a
-naive classifier walks straight into.
+The order of that sequence matters in three places. A classifier that ignores it
+makes the same error every time.
 
 - A pointer table decodes as code. A word like `0x801C1234` has primary opcode
   `0x20`, a plausible `lb`, so a table of overlay pointers passes an
@@ -205,16 +206,16 @@ naive classifier walks straight into.
   MIPS puts a halfword at or above `0x8000` in every load, store and `lui`-pair
   word, so code never passes the STP-clear test.
 
-A run's boundaries are drawn by the claims around it, not by its content, so
-one run can be two findings glued together - and the vocabulary then has to name
+A run's boundaries are drawn by the claims around it, not by its content, so one
+run can be two findings glued together - and the vocabulary then has to name
 both with one word. A kilobyte of unwalked content followed by a hundred
 kilobytes of fill arrives as a single run and reads as `ascii_text`, because the
 NUL asymmetry below takes it and `zero_pad` will not. A residue run is therefore
-cut wherever a sector or more of fill sits inside it. Each piece still earns
-its own shape and the residue total does not move; only the reporting changes,
-and the fill stops being counted as work. Entry `0970` is the case: 3924 bytes
-of unwalked content and a 131172-byte hole came out as one 135096-byte
-`ascii_text` run at 0.23 bits/byte.
+cut wherever a sector or more of fill sits inside it. Each piece still gets its
+own shape and the residue total does not move; only the reporting changes, and
+the fill stops being counted as work. Entry `0970` is the case: 3924 bytes of
+unwalked content and a 131172-byte hole came out as one 135096-byte `ascii_text`
+run at 0.23 bits/byte.
 
 There is a fourth asymmetry, and it inflates `work_bytes` rather than misnaming
 a run. `ascii_text` counts NUL as printable, because a string pool is mostly
@@ -225,9 +226,8 @@ residue that is almost all padding: of the overlay entry `0899`'s `ascii_text`
 residue, the runs that are at least 90 % NUL are the large majority by bytes,
 and the one dense string pool is a small minority. So read an `ascii_text` run
 by its zero fraction (`asset account --json` reports it per run) before treating
-it as a format nobody walked - and do not "fix" it by widening `zero_pad`, which
-would move bytes out of `work_bytes` by redefining the instrument rather than by
-understanding them.
+it as a format nobody walked. Widening `zero_pad` is not a fix: it would move
+bytes out of `work_bytes` without documenting them.
 
 ## Overlay code images
 
@@ -355,7 +355,7 @@ constants - so a row cannot be widened here without widening the parser that
 reads it, and re-pinning a table in the parser moves the claim with it. The
 rows are asserted against the disc: every row is in bounds, the rows are
 disjoint from each other, and no row overlaps a dump extent the bytes confirm
-in that image. That last one is the real guard, because an overlap is
+in that image. That last one matters most, because an overlap is
 invisible in the accounted total - the sink merges ranges before reporting,
 and a merged range keeps no owner, so a table wrongly placed inside a function
 would silently agree with the number.
@@ -379,8 +379,8 @@ bytes are.
 
 ### Evidence for a base address
 
-PROT `0896` produced two wrong readings in a row here, one about its base and
-one about what a base buys, and the second outlived the first.
+PROT `0896` was misread twice on this page: once about its base address, and
+once about what a known base allows.
 
 "No load base makes the image self-consistent" was a reading of one metric - a
 ratio over the image's `lui`+`addiu` pairs, which is blind to the call graph and
@@ -413,10 +413,10 @@ of pointers then reads as fully accounted while everything it points at stays
 residue. The battle overlay's effect-prototype table `0x801F6324` was that case:
 its sixty-one `u32`s were claimed and the fifty-four unique records behind them
 - three and a half kilobytes, packed, ending at the table itself - ranked as one
-unbroken `low_entropy` run, which is what a completely decoded structure looks
-like when only its index is claimed.
-[`move_power::parse_effect_proto_records`](../formats/move-power.md#effect-prototype-records---the-spawn-path)
-had been decoding them the whole time.
+  unbroken `low_entropy` run. A fully decoded structure looks like this when
+  only its index is claimed.
+  [`move_power::parse_effect_proto_records`](../formats/move-power.md#effect-prototype-records---the-spawn-path)
+  had been decoding them the whole time.
 
 Two properties of the pool make the claim exact rather than a guess about
 lengths: the records are packed, so each one ends where the next begins, and the

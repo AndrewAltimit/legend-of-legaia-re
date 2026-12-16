@@ -6,7 +6,7 @@
 </header>
 
 <section class="doc-section" id="overview">
-  <h2>What this solves</h2>
+  <h2>Purpose</h2>
   <p>Disassembling the executable, <code>SCUS_942.54</code>, alone gives you the loader, the renderer wrappers and the sound driver, and a wall of <code>jal 0x801Dxxxx</code> calls (<code>jal</code> is the MIPS call instruction) into code that is not on the disc as a file Ghidra can open. Overlay capture is the dynamic answer. Reach for it when:</p>
   <ul class="bullets">
     <li>a function you are tracing lives at <code>0x801C0000+</code> and no static image contains it;</li>

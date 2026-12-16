@@ -88,7 +88,7 @@
   <h3 id="seed-retarget-confusion">Seed retarget <code>FUN_801E7320</code></h3>
 <p>The seed's retarget <code>FUN_801E7320</code> found a confused monster in a party of two misreading its own band's first seat as a party seat, the gate reading the typed list where retail masks <code>0x380</code>, and a confused cast always crossing sides: in retail a group cast crosses one time in three and comes to nothing the other two.</p>
 
-  <h3 id="round-sweep-seven-slots">Round sweep <code>FUN_801D88CC</code> stops at seven slots; magic-level check <code>FUN_801E70BC</code> matches</h3>
+  <h3 id="round-sweep-seven-slots">Round sweep <code>FUN_801D88CC</code> and magic-level check <code>FUN_801E70BC</code></h3>
 <p>The round sweep <code>FUN_801D88CC</code> stops at seven slots, so a fifth monster seat keeps its spent gauge and its stream; the port reset it. The magic-level check <code>FUN_801E70BC</code> matches.</p>
 
 </section>
@@ -272,7 +272,7 @@
   <h3 id="bag-window-selector">Bag window selector <code>FUN_8004313C</code></h3>
 <p>The same search for setters with no live caller found the bag's window selector <code>FUN_8004313C</code> unwired: the live game never left the full window, so a lone character saw the whole array.</p>
 
-  <h3 id="take-item-fallback">Take-item fallback <code>FUN_800430AC</code> walks the present party; shout selector <code>FUN_8004C140</code> matches</h3>
+  <h3 id="take-item-fallback">Take-item fallback <code>FUN_800430AC</code> and shout selector <code>FUN_8004C140</code></h3>
 <p>The take-item fallback <code>FUN_800430AC</code> walks the present-party list at <code>0x80084598</code>; the port walked the whole roster, so a script could take an accessory off a member who was not in the party. The shout selector <code>FUN_8004C140</code> matches over every roster id and action constant.</p>
 
   <h3 id="use-list-probe">Use list&rsquo;s applicability probe <code>FUN_8003043C</code></h3>
@@ -289,7 +289,7 @@
   <h3 id="best-equipment-row">Best Equipment row <code>FUN_801CF88C</code> / <code>FUN_801CF760</code></h3>
 <p>The Best Equipment row <code>FUN_801CF88C</code> / <code>FUN_801CF760</code> found the port taking the last copy of a piece by zeroing its count, where the take helper zeroes the id and leaves a hole, and walking the bag in id order, where a tie goes to the first slot the walk reaches.</p>
 
-  <h3 id="cursor-auto-repeat">Cursor auto-repeat <code>FUN_80035C24</code> had no port; the inn&rsquo;s restore op matches</h3>
+  <h3 id="cursor-auto-repeat">Cursor auto-repeat <code>FUN_80035C24</code> and the inn's restore op</h3>
 <p>Reading the shop's quantity steppers for a differential turned up the word they step on: the window kernel's cursor auto-repeat <code>FUN_80035C24</code> had no port, so no list in the game repeated on a held direction, and buying ninety-nine of anything took ninety-eight presses or nine and eight. The steppers' own arithmetic reads the same as the port's.</p>
 <p>The inn's restore op <code>4C 82</code> writes exactly the two HP and MP words the port writes.</p>
 
@@ -384,7 +384,7 @@
 <p>The lure's flight and in-water move in <code>FUN_801D26CC</code>, with the tail's record, replaced what the port had reconstructed: the record is the lure's distance from its spawn point, and line comes in by the press, not by holding. An inn's <code>4C 82</code> and <code>3A</code> match.</p>
 
   <h3 id="muscle-dome-contest">Muscle Dome <code>FUN_801CEA6C</code> / <code>FUN_801D1184</code> / <code>FUN_801D0F60</code></h3>
-<p>The Muscle Dome's arena re-entry <code>FUN_801CEA6C</code>, the leg's rows <code>FUN_801D1184</code> and the settlement <code>FUN_801D0F60</code> match the port's <code>DomeContest</code> over whole contests. Reading them for the differential found what the contest does around that arithmetic: the arena copies the <code>0x2000</code>-byte SC block out on first entry and settlement copies it back, keeping only the lead's <code>+0xE8</code> / <code>+0xEC</code>.</p>
+<p>The Muscle Dome's arena re-entry <code>FUN_801CEA6C</code>, the leg's rows <code>FUN_801D1184</code> and the settlement <code>FUN_801D0F60</code> match the port's <code>DomeContest</code> over whole contests. Reading them for the differential found a part that the port lacked, the save-block copy: the arena copies the <code>0x2000</code>-byte SC block out on first entry and settlement copies it back, keeping only the lead's <code>+0xE8</code> / <code>+0xEC</code>.</p>
 <p>The port kept the legs' HP, items and gold, and an Expert or Master fighter's stripped gear never came back. It also set the prize latch <code>0x6CB</code> itself, which the arena only reads and the lobby's winner's scene sets after testing it.</p>
 
   <h3 id="tile-board-flat-cell">Tile board walk machine <code>FUN_801EF2B0</code></h3>

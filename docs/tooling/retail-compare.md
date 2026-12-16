@@ -437,7 +437,7 @@ rasteriser rules, the same instant.
 
 ## Divergence shapes
 
-A low score has a shape, and the shape says where to look: the engine drew
+The kind of difference behind a low score shows where to look: the engine drew
 retail's other framebuffer, an emulator's dither, a mesh retail does not draw,
 script history a card load undoes, or a clock the seed does not replay.
 

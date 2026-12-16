@@ -10,7 +10,10 @@ This page lists the ways a dump misleads, how the sweep
 `check-dump-base-integrity.py` measures them, and what to do instead: read the
 bytes of the extracted image, not the dump's metadata.
 
-It is the dump-level sibling of [call-target integrity](call-target-integrity.md). That page's subject is a decoded `jal` target, which is a property of the bytes and survives a wrong base. This page's subject is the *printed address*, which is a property of the base and does not.
+It is the dump-level sibling of [call-target
+integrity](call-target-integrity.md). That page is about a decoded `jal` target,
+which depends on the bytes and stays correct when the base is wrong. This page's
+subject is the *printed address*, which is a property of the base and does not.
 
 ```mermaid
 flowchart LR
@@ -108,7 +111,7 @@ So the capture's slot A is PROT 0898 - established by extent identity across
 the whole set, not inferred from the sibling's label. A dump that cannot be
 resolved directly can still be resolved through a dump that can, whenever the
 two share an extent. The extent is the join key the attribution artifact is
-already keyed on, which is what makes the cross-check cheap.
+already keyed on, so the cross-check needs no extra data.
 
 The residual caution is the one worth keeping: a capture's slot B is whatever
 the emulator held at that instant, so this settles slot A and says nothing
@@ -128,11 +131,12 @@ the live per-delta counts; what is stable is the delta and its reading.
 | `+0x9818` / `+0xD818` | `overlay_0978_*` | One `0x801C0000` import of 0978's over-read footprint; the delta names the stratum - `+0xD818` = field_battle_intro (0979) bytes, `+0x9818` = dance (0980) bytes. |
 | `+0xE818` / `+0xA018` | `overlay_0977_*` | Same shape for 0977's footprint: `+0xE818` = 0977's own code, `+0xA018` = the 0979 stratum. Per-dump resolution: [re-settled-threads.md](../reference/re-settled-threads/title-boot-overlays.md#prot-0977--0978-extraction--the-dump-re-key). |
 
-The `+0xE818` mistake is not confined to the field overlay. `overlay_0899_xxx_dat_*`
-dumps take the same delta into the *menu* overlay, so the base error travels with
-the operator rather than with the program. The per-program deltas measured across
-the whole `0x801C…` / `0x801D…` printed band, and every affected address, are
-tabulated in [phantom-print-index.md](phantom-print-index.md).
+The `+0xE818` mistake is not confined to the field overlay.
+`overlay_0899_xxx_dat_*` dumps take the same delta into the *menu* overlay, so
+the base error comes from the person who ran the dump script and not from the
+program. The per-program deltas measured across the whole `0x801C…` / `0x801D…`
+printed band, and every affected address, are tabulated in
+[phantom-print-index.md](phantom-print-index.md).
 
 `+0xE818` is a single mis-based batch run. Every member resolves
 single-hit into `overlay_field_0897.bin`, with a median of 35 consecutive
@@ -164,11 +168,11 @@ bytes, and re-keying an `overlay_0896_*` printed VA runs:
 | `0x9000 ..< 0x2E000` | field (PROT 0897) | `printed + 0x5818` |
 | `>= 0x2E000` | battle_action (PROT 0898) | `printed - 0x1F7E8` |
 
-Read against the `+0xE818` row above, that is the trap worth naming: the two
-mis-based batches take different deltas. An `overlay_0896_*` VA re-keyed
-with the 0897 batch's `+0xE818`, or with the `0x167E8` the 0897-into-0898
-over-read uses, lands `0x9000` off - close enough to disassemble into plausible
-code, which is exactly how a wrong re-key survives review.
+Read against the `+0xE818` row above, this shows a source of errors: the two
+mis-based batches take different deltas. An `overlay_0896_*` VA re-keyed with
+the 0897 batch's `+0xE818`, or with the `0x167E8` the 0897-into-0898 over-read
+uses, lands `0x9000` off - close enough to disassemble into plausible code,
+which is exactly how a wrong re-key survives review.
 
 The table is a **per-program** law, not a per-prefix one. The byte-level sweep
 ([`overlay-va-aliases.md`](../reference/overlay-va-aliases.md#prot-0896-two-programs-one-law-each))
@@ -215,14 +219,14 @@ does this directly. Validate any new base by disassembling one known anchor and
 comparing against a `MATCH` dump before trusting the rest.
 
 Its walk ends the body at a `jr ra` or an outbound `j` only once nothing already
-walked branches past it. Neither half of that rule is safe alone, and each
-fails silently in the opposite direction: stopping at the first `j` truncates
-any routine that jumps forward to a shared epilogue, and stopping at the first
+walked branches past it. Both halves of the rule are needed. Each one alone
+gives a wrong extent without an error: stopping at the first `j` truncates any
+routine that jumps forward to a shared epilogue, and stopping at the first
 `jr ra` truncates any routine with an early-exit arm. A walk that ends any other
 way - the instruction cap, the end of the input, an explicit `--max-size` -
 prints an `INCOMPLETE BODY` marker, because an instruction count that is really
-a lower bound is indistinguishable from a whole body once it is quoted
-somewhere else.
+a lower bound is indistinguishable from a whole body once it is quoted somewhere
+else.
 
 ### The frontier rule needs an upper bound, or it fails the other way
 
@@ -234,7 +238,7 @@ body. Measured against
 a 68-byte routine became a 20060-byte one, and a 4-byte jump-table slot became a
 32256-byte one.
 
-That failure is loud in *size* and silent in *correctness*, and it does more
+The result is visibly too large but is not reported as wrong, and it does more
 damage than the truncation it fixes, for two reasons. A rebuild deletes the
 function entries inside its span, so real entries disappear from the project.
 And every address inside the merged body then reports as an interior of it -
@@ -257,9 +261,9 @@ Two bounds close it, and both are needed:
   likely to be several routines. A refusal is cheaper than a merged body.
 
 The status string carries the crossed-return count into the verdict, so a body
-that used its budget is visible rather than merely plausible. Callers test it
-with a prefix match, not equality: a status string that both carries detail and
-is compared exactly breaks on the first detail.
+that used its budget can be recognised. Callers test it with a prefix match, not
+equality: a status string that both carries detail and is compared exactly
+breaks on the first detail.
 
 ## Re-running the sweep
 
@@ -274,13 +278,13 @@ scripts/ghidra-analysis/check-dump-base-integrity.py --update-baseline
 ```
 
 `--check` is the gateable form the pre-commit hook runs. A bare sweep exits
-non-zero whenever any dump is SHIFTED, and the corpus has a standing
-population of those - catalogued on this page - so it reports a fact, not a
-regression, and could gate nothing. `--check` compares against the SHIFTED
-set recorded in `scripts/ghidra-analysis/dump-base-baseline.json` and fails
-only on a dump that is newly mis-based.
+non-zero whenever any dump is SHIFTED, and the corpus has a standing population
+of those - catalogued on this page - so it cannot be used as a gate. `--check`
+compares against the SHIFTED set recorded in
+`scripts/ghidra-analysis/dump-base-baseline.json` and fails only on a dump that
+is newly mis-based.
 
-A set and not a count, deliberately. The corpus grows every time an overlay is
+The baseline is a set and not a count. The corpus grows every time an overlay is
 imported, so a count ratchet would fire on healthy growth and stay silent when
 a mis-based dump replaced a sound one. `NOT_FOUND` stays outside the ratchet
 for the reason given above - it grades UNVERIFIABLE, not known-bad, and gating
@@ -307,7 +311,11 @@ cases where a base can be self-consistently wrong.
 
 ## What `canon()` must fold
 
-The sweep compares Ghidra's rendering against capstone's, so every spelling the two disassemblers disagree on has to be folded, or the comparison fails on identical machine code. An unfolded spelling sends the dump to `NOT_FOUND`, which reads as "this dump is of an overlay nobody extracted" - a fact about the game - when it is a fact about the comparison.
+The sweep compares Ghidra's rendering against capstone's, so every spelling the
+two disassemblers disagree on has to be folded, or the comparison fails on
+identical machine code. An unfolded spelling sends the dump to `NOT_FOUND`,
+which suggests that the dump is of an overlay that was not extracted, although
+the comparison is what failed.
 
 | Divergence | Ghidra | capstone | Fold |
 |---|---|---|---|
@@ -329,12 +337,14 @@ What the COP2 and `sub` folds make resolvable:
   `muscle_dome`) all resolve as holding summon_render (PROT 0900) resident in
   slot B.
 
-**A resolver's negative class is where its own bugs accumulate**, because a false negative there looks like missing data rather than a broken comparison. Validate any change to `canon()` against a dump known to be correctly based - a tagged one whose bytes can be confirmed by hand - before trusting the counts.
+Errors in a resolver collect in its negative class, because a false negative
+there looks like missing data rather than a broken comparison. Validate any
+change to `canon()` against a dump known to be correctly based - a tagged one
+whose bytes can be confirmed by hand - before trusting the counts.
 
 ## Two false positives of the method
 
-Recording these is what makes the rest of the count credible - both are the
-sweep being wrong, not the dumps.
+In both cases the sweep is wrong and the dumps are correct.
 
 **`+0x2800` (8 dumps, `overlay_world_map_top_ext`).** PROT 0901 resolves
 through its documented PROT 0900 sibling alias. The bytes genuinely appear in
@@ -351,11 +361,10 @@ the map (`bin_filename()` = `overlay_<label>_<prot_index:04>.bin`), so the
 committed code and the map are both correct; the local `.bin` simply predates
 the correction and was never regenerated.
 
-Nothing to fix in the repository, therefore - the fix is to re-extract, and
-the generalisable trap is worth more than the instance: `extracted/` is
-gitignored, so a stale image from an older map revision survives indefinitely
-on one machine and silently mis-attributes every dump taken from it. Delete
-and regenerate `extracted/overlays/` after any change to
+The repository needs no change; extract the image again. The same can happen
+with any image: `extracted/` is gitignored, so an image from an older map
+revision can stay on one machine and give the wrong attribution for every dump
+taken from it. Delete and regenerate `extracted/overlays/` after any change to
 `static-overlays.toml`. A filename that disagrees with the map is the tell.
 
 ### What a stale extraction directory looks like
@@ -391,7 +400,7 @@ Confirmed instruction-by-instruction against `overlay_field_0897.bin` at base
 
 Each row is resolved by taking the dump's opening instruction stream, finding those exact words in an extracted overlay image, and reporting the VA the bytes occupy. Every row is a **printed** VA that has a dump but no function entry behind it, which is why each reads as unported work in a worklist.
 
-The pattern generalises: a mis-based print and a genuine interior fragment are
+In general, a mis-based print and a genuine interior fragment are
 indistinguishable from the dump alone, and both are common enough that "there
 is a dump at this address" carries almost no information about whether a
 function lives there.

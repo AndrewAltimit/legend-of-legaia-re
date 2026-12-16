@@ -63,10 +63,10 @@ graph
 For the true base `B`, every internal call target `T` maps to file offset
 `T - B`, which begins a function prologue (`addiu sp, sp, -X`). Tallying
 `B = T - prologue_offset` over every (distinct-call-target, prologue-offset)
-pair, the true base wins by a landslide (the field overlay recovers `0x801CE818`
-with 59 corroborating call targets; battle with 44). `asset overlay scan` prints
-the winning base and its vote count per entry, so the recovery is reproducible
-from the disc rather than taken on trust.
+pair, the true base gets far more votes than any other (the field overlay
+recovers `0x801CE818` with 59 corroborating call targets; battle with 44).
+`asset overlay scan` prints the winning base and its vote count per entry, so
+the recovery is reproducible from the disc rather than taken on trust.
 
 This is decisive enough to catch and correct mislabelled overlays. The
 historical "PROT 0896 = options/pause-menu overlay" label is wrong: PROT 0896
@@ -79,17 +79,17 @@ byte-searching the corpus for `FUN_801CF650`'s instruction signature
 menu-dump functions aligning as prologues and by jal-recovery (30 votes). PROT
 0899 and the field overlay (PROT 0897) are VA-alias siblings in slot A - both
 load at `0x801CE818` at different times, so `0x801CF650` is a `"Give"` string in
-0897 but the equip aggregator in 0899. That is the exact aliasing this pipeline
-exists to disambiguate. (PROT 0896 is the pipeline's cautionary tale: recovered
-over the old over-reading window it returned a convincing 60-vote base
-`0x801C5818`, but the votes came from the FIELD overlay's bytes carried in
-0896's over-read tail from file `+0x9000` - that code's self-consistency at
-`0x801CE818` fixes the result to `0x801CE818 − 0x9000` *by construction*.
-Scanned over its own `0x9000`-byte entry it yields no landslide, so 0896's true
-link base is unrecovered, and a live mode-24 entry capture refuted the old
-"mode-24 OTHER overlay" reading (the SCUS-resident OTHER INIT streams each
-minigame's own overlay directly into slot A; 0896's bytes appear nowhere in RAM
-across the window or in any parked library state - probe
+0897 but the equip aggregator in 0899. The pipeline exists to separate such
+cases. (PROT 0896 is the pipeline's cautionary tale: recovered over the old
+over-reading window it returned a convincing 60-vote base `0x801C5818`, but the
+votes came from the FIELD overlay's bytes carried in 0896's over-read tail from
+file `+0x9000` - that code's self-consistency at `0x801CE818` fixes the result
+to `0x801CE818 − 0x9000` *by construction*. Scanned over its own `0x9000`-byte
+entry it yields no landslide, so 0896's true link base is unrecovered, and a
+live mode-24 entry capture refuted the old "mode-24 OTHER overlay" reading (the
+SCUS-resident OTHER INIT streams each minigame's own overlay directly into slot
+A; 0896's bytes appear nowhere in RAM across the window or in any parked library
+state - probe
 [`autorun_minigame_overlay_capture.lua`](../../scripts/pcsx-redux/autorun_minigame_overlay_capture.lua)
 + [`overlay_residency.py`](../../scripts/pcsx-redux/overlay_residency.py)).
 Moral: when an entry's footprint over-reads a KNOWN overlay, subtract the
@@ -203,8 +203,8 @@ is the entry→base map - one record per overlay:
 
 ### `content_bytes` and `clean_copy_bytes`
 
-The two fields look interchangeable and are not, and the failure mode is silent
-in the flattering direction.
+The two fields have different meanings. Using the wrong one gives no error and
+makes the result look better than it is.
 
 - `content_bytes` says how long the image is. It comes from the entry's own
   sector extent ([`prot.md`](../formats/prot.md)), which is exactly the slice the
@@ -265,10 +265,9 @@ and `*DAT_80010390`; see [`prot.md`](../formats/prot.md#overlay-loaders-parallel
   byte-matches RAM, pinning the base) or a cross-referenced RE result
   (`base_source = cross_ref`). The base is cross-checked the slot-B way: a high
   fraction of the overlay's internal absolute self-pointers
-  (`lui 0x801f/0x8020 ; addiu`) must resolve in-file at the committed base. This
-  is precisely where static extraction earns its keep: the *disc* entry
-  disassembles cleanly at the link base even though the *runtime* buffer is
-  unusable.
+  (`lui 0x801f/0x8020 ; addiu`) must resolve in-file at the committed base.
+  Static extraction helps here: the *disc* entry disassembles cleanly at the
+  link base even though the *runtime* buffer is unusable.
 
   A reference that leaves the image is not automatically evidence against
   the base. Counting every one of them against it - which the check did -
@@ -345,11 +344,11 @@ and `*DAT_80010390`; see [`prot.md`](../formats/prot.md#overlay-loaders-parallel
 ### Base address of a slot-B image
 
 The cast-band images carry no internal `jal`, so `asset overlay scan` recovers
-nothing for any of them and reports a blank base (PROT 0967, at the same base, is
-the exception: it calls its own leaf `FUN_801F7628` from two sites) - which reads as "no base" and is only
-"no votes in the form this sweep counts". Two other forms in the image's own
-operands do decide it, and both are properties of the bytes rather than of the
-load base, which is what makes them evidence.
+nothing for any of them and reports a blank base (PROT 0967, at the same base,
+is the exception: it calls its own leaf `FUN_801F7628` from two sites) - which
+reads as "no base" and is only "no votes in the form this sweep counts". Two
+other forms in the image's own operands do decide it. Both depend on the bytes
+and not on the assumed load base, so they can be used as evidence.
 
 - **A head jump table.** The leading words of a module are in-image VAs
   ([`slot-b-module-layout.md`](../formats/slot-b-module-layout.md)). Their being
@@ -389,8 +388,8 @@ the extracted images, address-ordered, reads:
 | `+0x1800` .. `+0xB000` | PROT 0972 (fishing), a previous load |
 | `+0xB000` .. | PROT 0897 (field), an older load still |
 
-Each boundary is exactly the previous occupant's length, which is what makes
-the reading structural rather than a guess. Two consequences worth carrying:
+Each boundary is exactly the previous occupant's length, which supports this
+reading. Two consequences worth carrying:
 
 - **A capture's slot-A bytes are not one overlay's**, so "this dump came from
   the DEBUG MODE capture" bounds nothing. Resolve the bytes per VA.
@@ -543,16 +542,16 @@ in the strings:
   through the image's two shared leaves `FUN_801D896C` and `FUN_801D8BE0` and a
   single SCUS-range draw call at `0x8003D38C`.
 
-Nothing here is a port target, and the reason is stronger than "no host calls
-it": no address this image names in the SCUS range denotes anything on this
-disc. Of the twenty-nine SCUS-range `jal` targets its dumps cite, not one is a
-function entry in this disc's `SCUS_942.54` - none opens a frame and none
-follows a `jr ra` + delay slot; every one lands mid-body, which is what a
-foreign build's link edits look like read through the wrong executable. The same
-caution applies to its SCUS-range *data* references: `0x8007AA14` and
-`0x8007B124` are heavily used here and are not evidence about the USA globals at
-those addresses. The rows are filed in `scripts/ci/port-catalog-ignore.toml`
-under `[jp_options_status_overlay]` and `[worklist_foreign_build_scus]`.
+Nothing here is a port target, because no address this image names in the SCUS
+range denotes anything on this disc. Of the twenty-nine SCUS-range `jal` targets
+its dumps cite, not one is a function entry in this disc's `SCUS_942.54` - none
+opens a frame and none follows a `jr ra` + delay slot; every one lands mid-body,
+which is what a foreign build's link edits look like read through the wrong
+executable. The same caution applies to its SCUS-range *data* references:
+`0x8007AA14` and `0x8007B124` are heavily used here and are not evidence about
+the USA globals at those addresses. The rows are filed in
+`scripts/ci/port-catalog-ignore.toml` under `[jp_options_status_overlay]` and
+`[worklist_foreign_build_scus]`.
 
 <a id="the-link-time-tables-are-corroboration-not-a-discriminator"></a>
 
