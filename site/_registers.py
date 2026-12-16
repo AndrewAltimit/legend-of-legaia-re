@@ -94,7 +94,7 @@ AREA_IDS = {
 # Sections of a source doc that the site fragment states in its own words
 # (claimed there by a hand `data-doc`), so the renderer skips them.
 HAND_SECTIONS = {
-    "open": {"what-this-page-is-for", "what-an-evidence-grade-means", "status-conventions",
+    "open": {"how-the-register-is-organised", "what-an-evidence-grade-means", "status-conventions",
              "how-a-thread-is-laid-out", "adding-a-thread", "related-pages"},
     "settled": {"the-evidence-column", "how-a-thread-is-laid-out", "related-pages"},
     "falsified": {"related-pages"},

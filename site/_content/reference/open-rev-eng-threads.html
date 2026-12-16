@@ -25,7 +25,7 @@
     <svg viewBox="0 0 760 200" role="img" aria-label="Thread lifecycle: a question moves from open to partial to mostly resolved, then to the settled register; a reading that is disproved leaves for the do-not-re-walk register">
       <defs><marker id="ore-arrow" class="dg-arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0,0 L10,5 L0,10 z"/></marker></defs>
       <rect class="dg-group" x="10" y="14" width="470" height="84" rx="8"/>
-      <text class="dg-sub" x="245" y="32">this page - live hunts</text>
+      <text class="dg-sub" x="245" y="32">this page - open questions</text>
       <rect class="dg-node-accent" x="24" y="44" width="120" height="42" rx="6"/>
       <text class="dg-label" x="84" y="70">open</text>
       <rect class="dg-node-accent" x="182" y="44" width="120" height="42" rx="6"/>
@@ -62,7 +62,7 @@
   <p>Each open question belongs to one area of the game, and the table counts them per area and by status. Pick an area, jump to its list, and read a thread's <em>What would close it</em> line: it names the probe, dump or capture that would close the question.</p>
   <!--REGISTER-SUMMARY:open-->
   <p class="hint">The counts, the areas and every row below are rendered from <code>docs/reference/open-rev-eng-threads.md</code> when the site is built, so a thread that opens or closes in the docs changes this table in the same build. A thread is either a row of an area's table or a write-up of its own whose first line states its status; a write-up that a row links to is that row's long form and is not counted twice.</p>
-  <p>Each thread is one card: the question with its status tag (<span class="tag tag-open">open</span>, <span class="tag tag-partial">partial</span> or <span class="tag tag-mostly">mostly resolved</span>), then <em>What is known</em> ending on the grade of the evidence behind it, then <em>What would close it</em>. A card's <em>write-up</em> link opens the long account under its area, with every measurement tried. The tags and grades are explained after the areas, in <a href="#grades">what an evidence grade means</a> and <a href="#status-conventions">status conventions</a>.</p>
+  <p>Each thread is one card: the question with its status tag (<span class="tag tag-open">open</span>, <span class="tag tag-partial">partial</span> or <span class="tag tag-mostly">mostly resolved</span>), then <em>What is known</em> ending on the grade of the evidence behind it, then <em>What would close it</em>. A card's <em>write-up</em> link opens the full account under its area, with the measurements. The tags and grades are explained after the areas, in <a href="#grades">what an evidence grade means</a> and <a href="#status-conventions">status conventions</a>.</p>
   <p>An area with no open question stays on the page, says so, and links to the settled and falsified pages for that area.</p>
 </section>
 
@@ -103,7 +103,7 @@
     </tbody>
   </table>
   <p>Many rows qualify the status in parentheses - <em>partial (transcode closed)</em>, <em>open (narrowed)</em> - to say how far it got.</p>
-  <p>Each area above opens with a list of threads. A thread states three things: the question, <em>what is known</em> with the grade of the evidence behind it, and <em>what would close it</em> - the concrete next step. The measurements behind a thread - every address, capture and reading that was tried and ruled out - are in a write-up after the list, which the thread links to. A write-up starts with what is <strong>Known</strong> and ends with the <strong>Next step</strong>.</p>
+  <p>Each area above opens with a list of threads. A thread states three things: the question, <em>what is known</em> with the grade of the evidence behind it, and <em>what would close it</em> - the concrete next step. The measurements behind a thread are in a write-up after the list, which the thread links to. Every write-up gives the question, why it matters, what is established, what was ruled out and the next step.</p>
 </section>
 
 <section class="doc-section" id="adding-rows" data-doc="adding-a-thread">

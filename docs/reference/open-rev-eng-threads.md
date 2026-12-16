@@ -61,8 +61,12 @@ Each area below holds a table of one-line rows with four cells: the question,
 its status, what is known with its evidence grade, and the concrete next step
 that would close it. An area with no open question says so and links to the
 settled and falsified pages for that area. The measurements behind a row are in
-a `###` write-up after the table, which the row's last cell links to. A write-up
-starts with what is **Known** and ends with the **Next step**.
+a `###` write-up after the table, which the row's last cell links to. Every
+write-up has the same parts: the **question**, **why it matters**, what is
+**established** with its evidence grade, what was **ruled out**, and the
+**next step**. Scores are per film, with `1.000` meaning every compared frame is
+identical to retail's. Measurements made under different settings are only
+compared within one table.
 
 ## Recently corrected
 
@@ -130,52 +134,109 @@ register.
 
 ### The cutscene films that end off retail
 
-**Known.** [`cutscene-films.py`](../../scripts/ci/cutscene-films.py) plays the same scene in the port and in retail, and measures the engine's lag at every stop of the record's program counter ([cutscene films](../tooling/walk-film.md#cutscene-films)). A negative lag is the engine ahead. Over the set the summed last-op lag reads `12` vsyncs, the summed widest `37`, and the camera is off on `1717` of `194607` vsyncs. Every field cost term is on by default ([the terms together](../subsystems/engine/frame-cost-terms.md#the-field-cost-terms-together)). The films that still differ:
+**Question.** Which cutscene films still run at a different speed from retail, and what makes the frames concerned cost more or less in the port?
+
+**Why it matters.** A field frame lasts as many vsyncs as its work needs. If the port prices a frame on the wrong side of a step threshold, the rest of the scene plays a vsync early or late and the camera follows it.
+
+**How it is measured.** [`cutscene-films.py`](../../scripts/ci/cutscene-films.py) plays the same scene in the port and in retail, and measures the engine's lag at every stop of the record's program counter ([cutscene films](../tooling/walk-film.md#cutscene-films)). A negative lag means the engine is ahead. Costs are in hblanks. The *anchor* is the starting cost the model takes from the save state's ring of recent frame costs.
+
+**Established.** Over the set the summed last-op lag is `12` vsyncs, the summed widest lag `37`, and the camera is off on `1717` of `194607` vsyncs. Every field cost term is on by default ([the terms together](../subsystems/engine/frame-cost-terms.md#the-field-cost-terms-together)). These films still differ:
 
 | Film | Last op | Widest | Camera off | Where it differs |
 |---|---|---|---|---|
 | `korb3` `P2[2]` | `+8` | `10` | `481` of `5500` | `+4` at `+0x1CD` (vsync `495`), then by ones to `+10` at `+0xC46`; yaw and pitch from vsync `545` |
 | `uru` `P2[32]` | `-1` | `2` | `592` of `2169` | pitch from vsync `468` (`+0x2E0`), `-2` from `+0x2E3` |
 | `uru` `P2[34]` | `-1` | `2` | `549` of `2336` | pitch and eye from vsync `718` (`+0x425`), `-1` from `+0x434` |
-| `deroa` `P2[9]` | `0` | `2` | `0` of `7999` | widest `2` at `+0x10E5` / `+0x13C8`; its `rand()` stream reads retail's on every vsync but `2804` |
-| `bubu2` `P2[2]` | `+1` | `1` | `3` of `7999` | `+1` at `+0x173B` (vsync `7668`), the last frames `3` hblanks over the `0x2D0` rung on the anchor's level |
+| `deroa` `P2[9]` | `0` | `2` | `0` of `7999` | widest `2` at `+0x10E5` / `+0x13C8`; its `rand()` stream matches retail's on every vsync but `2804` |
+| `bubu2` `P2[2]` | `+1` | `1` | `3` of `7999` | `+1` at `+0x173B` (vsync `7668`), the last frames `3` hblanks over the `0x2D0` threshold on the anchor's level |
 | `kor5` `P2[3]` | `+1` | `1` | `52` of `6685` | `+1` at `+0x5A3`, the jumper's landing |
 | `uru` `P2[30]` | `0` | `1` | `27` of `2199` | eye `y` from vsync `822` |
 
 Grade `capture`.
 
-Two of the save states the films start from carry higher frame costs than their films. `uru_field_run` and `korb3_field_walk` were saved on PCSX-Redux's interpreter core, and a profile of the same frames on that core (`autorun_field_frame_profile.lua`) reads `453..455` and `436..438` hblanks where the recompiler's films read `446..448` and `430..432` ([a frame's interrupts](../subsystems/engine/frame-cost-terms.md#a-frames-interrupts)).
-The model takes its starting cost from the state's ring, so it starts each of those films about `7` hblanks too high. On the films' own opening level (`cutscene-films.py --film-anchor`) `korb3` `P2[2]`'s camera is off on `302` vsyncs and `uru` `P2[32]`'s on `487`, while `uru` `P2[30]` and `P2[34]` rise ([the film anchor](../tooling/walk-film.md)). Grade `capture`.
+#### Starting cost of the save states
 
-On that level the model prices `uru`'s emitter beat (vsyncs `718..810` of `P2[34]`) `10..13` hblanks under retail, which the anchor's `7` hides. `retail-exec frame-cost` on states of the beat (`captures/film-retail/_w81-s3/uru_p2_34_states`, vsync `790`) puts the shortfall in every pass a little: the tick passes `46` against `51` hblanks (the parts' ticks and an emitter's spawning tick, `3515` cycles against `838` idle), the actor pass `380` against `384`, the decoration `112` against `114`, the ground `162` against `163.5`, the work outside the passes `4` against `6`.
-Against that, a frame across two vblanks reads `19.5..20` hblanks over its interrupt-free work in these films where the model charges `22.6`. Grade `capture`.
+Two of the save states carry higher frame costs than the films recorded from them, so the model starts those films about `7` hblanks too high. `uru_field_run` and `korb3_field_walk` were saved on PCSX-Redux's interpreter core, where a profile of the same frames (`autorun_field_frame_profile.lua`) reads `453..455` and `436..438` hblanks. The recompiler's films read `446..448` and `430..432` ([a frame's interrupts](../subsystems/engine/frame-cost-terms.md#a-frames-interrupts)).
 
-The rows that stand a vsync off are that anchor's. `P2[34]`'s frame at vsync `434` opens on a four-note vblank and prices `503` on the anchor: anything that raises it `4` hblanks (a spawned child's `3.6`, [the derived model](../subsystems/engine/derived-frame-cost.md)) runs it three vsyncs where retail's `504` runs two, and on the films' own level the same frame prices `499` and holds.
-On that level with the parts' ticks and spawns priced the film keeps retail's frames to vsync `716`, where it reads `509` against the `515` the second vblank needs, and its two-vblank frames read `528` against `538..542`: the passes' class means are `8` hblanks short between them. So a term that is right moves these films off as often as on while the anchor stands `7` over.
-`P2[32]`'s early ops from vsync `512` to `761`, its spike frame at `699` among them, follow from the rung it crosses a frame early at `470` on the anchor (`511` against `506`). Grade `capture`.
+Starting from the film's own opening level instead (`cutscene-films.py --film-anchor`) helps two films and hurts two: the camera of `korb3` `P2[2]` is off on `302` vsyncs and that of `uru` `P2[32]` on `487`, while `uru` `P2[30]` and `P2[34]` get worse ([the film anchor](../tooling/walk-film.md)). Grade `capture`.
 
-On the default anchor three frames decide the `uru` films: `P2[34]`'s frame at vsync `716` prices `514` against retail's `528`, one hblank short of its second vblank; `P2[32]` crosses the `0x1FE` rung a frame early at vsync `470` (`511` against `506`); `P2[30]` runs its emitter beat's lighter frames at step `3` (`715`) where retail's pass the `0x2D0` rung on every frame. Grade `capture`.
+#### The emitter beat in `uru`
 
-`P2[34]`'s frame at vsync `716` is the recording core's, not the model's. `retail-exec frame-cost --interrupts` resumed on the film's own states (`captures/film-retail/_w81-s3/uru_p2_34_states`, recorded on PCSX-Redux's recompiler) prices the beat's frames from vsync `701` at `454`, `451`, `475`, `492`, `515`, `565`, `580`, `576`, `600`, `596`, where the port prices `455`, `455`, `474`, `494`, `514`, `562`, `581`, `581`, `601`, `601` and the recompiler's ring reads `457`, `454`, `477`, `500`, `528`, `573`, `587`, `585`, `608`, `610`.
-On the interpreter the frame from `715` costs `515` and runs its two vsyncs (`525.9` hblanks with the waits), as the port's `514` does; the recompiler's `528` runs three. So the port stands within `5` hblanks of the interpreter through the beat, and the film's last op `-1` is the recompiler charging the heavier frames `8..14` hblanks over the interpreter. Grade `capture`.
+On the film's own level the model prices the emitter beat (vsyncs `718..810` of `P2[34]`) `10..13` hblanks under retail, which the anchor's extra `7` hides. `retail-exec frame-cost`, run on a state inside the beat (`captures/film-retail/_w81-s3/uru_p2_34_states`, vsync `790`), shows that every pass is a little short:
 
-`kor5` `P2[3]`'s `+1` is the wait on the jumper behind `C3 17 0A`. Both sides land on the arc's eleventh frame, but retail's frame from vsync `1452` runs three vsyncs at step `2`, so its landing is a vsync later than the port's count of the same frames. Grade `capture`.
+| Pass | Port | Retail |
+|---|---|---|
+| Tick passes (the parts' ticks; an emitter's spawning tick costs `3515` cycles against `838` idle) | `46` | `51` |
+| Actor pass | `380` | `384` |
+| Decoration | `112` | `114` |
+| Ground | `162` | `163.5` |
+| Work outside the passes | `4` | `6` |
 
-The pre-Songi box frames (`garmel_songi`, states `_w80-s1/songi_box`) read `250..254` hblanks of work on the interpreter against the port's `250`, and the interpreter's ring `252..261` sits `3.1..3.9` over its work (the pacer's measure); the port's passes stand `1.8` hblanks under (decoration `-1.7`, actor pass `-1.1`, fog walk `-1.0`, tick pass `+2.1`) and its work outside the passes `2` under. The fog walk links the same `34` quads on both sides. With the outside work at its measured `5.5` the same three cutscene films still leave retail's steps (`bubu2` `P2[2]` camera `3` to `115`, `conc2` `P2[12]` `0` to `40`, `uru` `P2[32]` `592` to `604`). Grade `capture`.
+In the other direction, a frame that spans two vblanks costs `19.5..20` hblanks over its interrupt-free work in these films, and the model charges `22.6`. Grade `capture`.
 
-On `film_117`'s first frame `retail-exec field-units` itemises the decoration pass at `274048` cycles against the port's `272408`: the box cells with a record the gate does not draw take a `139`-cycle path the model prices at `99` (`16` of `17` such cells countable from the table), and the fog walk keeps `48` half-sheets where the model counts the `34` it links (the `14` below row `0xF0` are kept, not drawn). Priced, the record cells add `0.2` hblanks and move neither cue.
+#### Frames that decide the `uru` films
 
-One rule for clip timing is not yet understood. An `A2` poke runs the clip tick `FUN_800204F8` at the op (`jal` at `0x801DEAB4`) and the actor's own tick `FUN_8003BC08` runs it again (`0x8003BDC4`), so a poked clip takes two steps on its bind frame, which `2740` of `2803` paired binds over the films read. Clips `9` and `16` behind a `B1 <id> 18` (the party-bank bit rising) read one step on `19` of `32` binds. Skipping the actor's own step on every bind is not the law: it moves the films' summed last op several-fold. Grade `disassembly` + `capture`.
+Three frames on the default anchor decide the three `uru` films. Grade `capture`.
 
-Questions the films have answered are in the settled register ([scripts](re-settled-threads/field/scripts.md), [camera and drawing](re-settled-threads/field/camera-render.md)), and the readings they overturned in the falsified one ([field scripts](re-do-not-re-walk/field-scripts.md), [measurement](re-do-not-re-walk/measurement.md)).
+| Film | Frame | Port | Retail | Effect |
+|---|---|---|---|---|
+| `P2[34]` | vsync `716` | `514` | `528` | One hblank short of its second vblank. |
+| `P2[32]` | vsync `470` | `511` | `506` | Crosses the `0x1FE` threshold a frame early. The ops from vsync `512` to `761`, the spike frame at `699` included, follow from it. |
+| `P2[30]` | the emitter beat's lighter frames | `715`, step `3` | over the `0x2D0` threshold on every frame | Runs them a step short. |
 
-**Next step.** `korb3` `P2[2]` first, since it is the one film past `4` vsyncs: price its frames from vsync `495` (`retail-exec frame-cost` on a state inside the first box run) against the model on the film's own anchor, to tell the boxed frames' price from the anchor's `7` hblanks. Then `uru`'s emitter beat: the parts' ticks and the spawning tick, which are the largest of the per-pass shortfalls. Then which `A2` binds skip the actor's own clip step (a list-order or party-bank read of `FUN_8003BC08`'s callers), and what parts `deroa` `P2[9]`'s `rand()` stream from retail's on vsync `2804`.
+The `P2[34]` frame at vsync `716` is a difference between two emulator cores. The film was recorded on PCSX-Redux's recompiler, which charges the heavier frames `8..14` hblanks more than the interpreter does. The port stays within `5` hblanks of the interpreter through the beat. The interpreter figures come from `retail-exec frame-cost --interrupts` on the film's own states (`captures/film-retail/_w81-s3/uru_p2_34_states`). Costs of the beat's frames from vsync `701`:
+
+| Source | Frame costs |
+|---|---|
+| Interpreter | `454`, `451`, `475`, `492`, `515`, `565`, `580`, `576`, `600`, `596` |
+| Port | `455`, `455`, `474`, `494`, `514`, `562`, `581`, `581`, `601`, `601` |
+| Recompiler's ring (the film) | `457`, `454`, `477`, `500`, `528`, `573`, `587`, `585`, `608`, `610` |
+
+On the interpreter the frame from `715` costs `515` and takes two vsyncs (`525.9` hblanks with the waits), as the port's `514` does. The recompiler's `528` takes three. Grade `capture`.
+
+A correct term can move these films off retail as often as on while the anchor is `7` too high. `P2[34]`'s frame at vsync `434` opens on a four-note vblank and prices `503` on the anchor. Any term that adds `4` hblanks to it, such as a spawned child's `3.6` ([the derived model](../subsystems/engine/derived-frame-cost.md)), makes it take three vsyncs where retail's `504` takes two. On the film's own level the same frame prices `499` and keeps its length.
+On that level, with the parts' ticks and spawns priced, the film keeps retail's frames to vsync `716`, where it costs `509` against the `515` the second vblank needs. Its two-vblank frames cost `528` against `538..542`, because the mean costs per class of pass are `8` hblanks short between them. Grade `capture`.
+
+#### Smaller differences
+
+- `kor5` `P2[3]`: the `+1` is the wait on the jumper behind `C3 17 0A`. Both sides land on the arc's eleventh frame, but retail's frame from vsync `1452` takes three vsyncs at step `2`, so it lands a vsync later than the port's count of the same frames. Grade `capture`.
+- `garmel_songi` (states `_w80-s1/songi_box`), the box frames before Songi: the interpreter reads `250..254` hblanks of work and the port `250`. The interpreter's ring, `252..261`, is `3.1..3.9` over its work, which is the pacer's own measure. The port's passes are `1.8` hblanks under (decoration `-1.7`, actor pass `-1.1`, fog walk `-1.0`, tick pass `+2.1`) and its work outside the passes is `2` under. The fog walk links the same `34` quads on both sides. Grade `capture`.
+- `film_117`, first frame: `retail-exec field-units` itemises the decoration pass at `274048` cycles against the port's `272408`. Box cells with a record that the gate does not draw take a `139`-cycle path which the model prices at `99` (`16` of `17` such cells can be counted from the table). The fog walk keeps `48` half-sheets where the model counts the `34` it links; the `14` below row `0xF0` are kept but not drawn. Pricing the record cells adds `0.2` hblanks and moves neither cue.
+
+#### The clip step after an `A2` poke
+
+The rule for how far a poked clip advances on its first frame is only partly known. An `A2` poke runs the clip tick `FUN_800204F8` at the op (`jal` at `0x801DEAB4`), and the actor's own tick `FUN_8003BC08` runs it again (`0x8003BDC4`). A poked clip should therefore take two steps on its bind frame, and `2740` of the `2803` paired binds in the films do. Clips `9` and `16` behind a `B1 <id> 18` (the party-bank bit rising) take one step on `19` of `32` binds. Grade `disassembly` + `capture`.
+
+**Ruled out.**
+
+- Skipping the actor's own clip step on every bind: it multiplies the films' summed last-op lag several times.
+- Charging the work outside the passes at its measured `5.5`. Three films then leave retail's steps: the camera of `bubu2` `P2[2]` goes from `3` vsyncs off to `115`, `conc2` `P2[12]` from `0` to `40`, and `uru` `P2[32]` from `592` to `604`. Grade `capture`.
+
+Questions the films have answered are in the settled register ([scripts](re-settled-threads/field/scripts.md), [camera and drawing](re-settled-threads/field/camera-render.md)), and the readings they disproved are in the falsified one ([field scripts](re-do-not-re-walk/field-scripts.md), [measurement](re-do-not-re-walk/measurement.md)).
+
+**Next step.** In this order:
+
+1. `korb3` `P2[2]`, the only film more than `4` vsyncs off. Price its frames from vsync `495` (`retail-exec frame-cost` on a state inside the first box run) against the model on the film's own anchor, to separate the cost of the boxed frames from the anchor's `7` hblanks.
+2. `uru`'s emitter beat: the parts' ticks and the spawning tick, which are the largest of the per-pass shortfalls.
+3. Which `A2` binds skip the actor's own clip step: read the callers of `FUN_8003BC08` for a list-order or party-bank test.
+4. What makes the `rand()` stream of `deroa` `P2[9]` differ from retail's on vsync `2804`.
 
 Answered questions: [settled field / locomotion](re-settled-threads/field.md), [settled text / dialog](re-settled-threads/text-dialog.md); falsified readings: [field / locomotion](re-do-not-re-walk.md#field--locomotion), [menus / UI](re-do-not-re-walk.md#menus--ui).
 
 ## Battle / rendering
 
-Most open questions in this area are about timing. The port's battle frames show retail's poses, and the remaining differences between a film and its recording are in the vsync on which a frame appears. That depends on the frame step, the number of vsyncs a battle frame takes, which follows from the cost of the frame. A row's write-up below the table holds the measurements.
+Most open questions in this area are about timing. The port's battle frames show retail's poses, and the remaining differences between a film and its recording are in the vsync on which a frame appears. That depends on the frame step, the number of vsyncs a battle frame takes, which follows from the cost of the frame.
+
+These terms recur in the write-ups, and [frame cost
+vocabulary](../subsystems/battle-stage-camera/frame-cost-census.md#words-the-pricing-passages-use) defines the rest:
+
+- *hblank*: the unit of cost, `263` to a vsync.
+- *ring*: retail's buffer of the last sixteen frame costs. The highest entry sets the step, at thresholds of `0xF1`, `0x1FF` and `0x2D1` hblanks.
+- *price*: the cost the port computes for a frame, in place of measuring it.
+- *census*: the port's count of the primitives retail would link, from which it prices a frame.
+- *pass*: one run of the battle's per-frame logic, which lasts as many vsyncs as the step says.
+- *arm*: one state of a cast module's script.
+- *plain* film: one played on the port's own prices. A film *on retail's steps* takes its step, and a film *on retail's steps and words* also its random numbers, from the recording.
 
 | Thread | Status | What is known | What would close it |
 |---|---|---|---|
@@ -189,234 +250,506 @@ Most open questions in this area are about timing. The port's battle frames show
 
 ### The frame step's per-fight offset
 
-**Known.** Medusa's strike, Windhash, Spoon's Hyper Heal and Moldy Worm's strike read lower once the ring feeds ordinary frames: on Medusa a party member mid-fade near the lens moves the replay's gate, on Moldy Worm and Devil Pump a bearing unit. Death Trigger parks in `0x19` under the capture's seats.
+**Question.** Why does a battle frame's price in the port differ from retail's by an amount that is constant within one fight and different between fights?
 
-On the step's edge (Neo Grude, King Frog, Mush Mush) the residue is a per-fight offset that no count reads: on the census's pricing it is the price ([a fight's offset](../subsystems/battle-stage-camera/frame-cost-leaves.md#a-fights-offset-is-the-price)), the fit's triangles priced over their leaves and its quads under ([what the fitted prices trade](../subsystems/battle-stage-camera/frame-cost-leaves.md#what-the-fitted-prices-trade)). Grade `capture`.
+**Why it matters.** When a fight's frames cost close to a step threshold, an offset of `10` to `20` hblanks puts them on the wrong side of it, and the fight then runs a vsync per frame too fast or too slow.
 
-On retail's trajectory, with retail's raw `701..0x2CF` entries scored (`film-step-model.py`, which had kept retail's entry for every frame at or over `0x2BC` and read `1.0` on Neo Grude's and the Mage's strikes), the strike and arts sets read retail's step on `.988` of their census-priced passes on the line, `.989` on the derived pricing and `.992` on the grounded table: `67`, `66` and `42` passes off. The Mage's plain miss is that rung: its `0x1F` and `0x20` frames cost retail `706..715`, and the line prices two of them `721` and `727`.
-The interrupts are not the offset: with the pad exchange charged the interpreter's run of a pass stands `1` to `6` hblanks under its recording, interrupts and all ([settled battle](re-settled-threads/battle.md)), and on Gobu Gobu's state every routine is the recording's to `10` cycles, the ring's last `2` hblanks the counter's reading ([the pad exchange](../tooling/retail-frame-cost.md#the-pad-exchange)). Grade `capture`.
+**Established.** The offset comes from the fitted prices. The fit charges triangles more than their routines cost and quads less ([what the fitted prices trade](../subsystems/battle-stage-camera/frame-cost-leaves.md#what-the-fitted-prices-trade)), so a fight whose mix of primitives is off the average is priced high or low as a whole ([a fight's offset](../subsystems/battle-stage-camera/frame-cost-leaves.md#a-fights-offset-is-the-price)). It shows on the strikes whose frames lie on a threshold: Neo Grude, King Frog and Mush Mush. Grade `capture`.
 
-Filmed plain, the grounded table reads higher on every set that moves (arts `+.679` over `71` films, strikes `+.478` over `170`, enemy casts `+.493` over `163`, items `+.018`, the Seru casts unmoved) with every cue landing, and twelve films fall past `.01`, two of them losing identical frames ([the table](../subsystems/battle-stage-camera/frame-cost-grounded.md#the-grounded-table)). Pass by pass on the recordings' steps its decodes, walker and grid are the retail runner's to a fraction of a hblank, and the interrupts' level that moved between fights is the GPU DMA's, which the table counts ([the three strikes against the runner](../subsystems/battle-stage-camera/frame-cost-grounded.md#the-three-strikes-against-the-runner)). Grade `capture`.
+Three pricings exist. The *fitted line* is the default. The *grounded table* (`--engine-env LEGAIA_BATTLE_GROUNDED_FRAME_COST=1`) adds up cycle counts of retail's own routines. The *regrounded price* (`WorldToggles::battle_leaf_regrounded`) fits the same terms as the line again on the interpreter's frames. The last two are opt-in.
 
-The battle-end films meet the same edge on a full party. On `garmel_levelup_vahn` retail runs Vahn's `0x20` frames from vsync `385` at step `3` on entries `689..719`; the line prices the same passes `722..730` from the state's sixteenth pass on and runs them at `4`. On `ropeway_noa_javelin_kill` retail's exit fade (`0xE3`) costs `496..509`, so its ring falls to step `2` fourteen frames in and the fade lasts `65` vsyncs; the line prices it `517..522`, holds `3` and lasts `66`. On `rugi_flee` retail's run band `0x65` costs `456..494` and enters `0x66` at step `2`; the line prices its last passes `512..523` and enters at `3`. The grounded table prices all three `483..715`, on retail's side of each rung. Grade `capture`.
+#### Step agreement on retail's trajectory
 
-Filmed with the grounded table (`--engine-env LEGAIA_BATTLE_GROUNDED_FRAME_COST=1`), both garmel films read `.999` against `.986`, every hold `1.000`, and Vahn's `0x20` steps are retail's frame for frame; `ropeway_noa_javelin_kill` reads `.992` against `.990` with the table pricing the end's read starts and the results sequencer's passes ([the end's reads](../subsystems/battle-stage-camera/frame-cost-grounded.md#a-battle-ends-reads-and-its-results-frame)), its results hold two vsyncs long (`257` against `255`). Grade `capture`.
+With retail's raw `701..0x2CF` entries scored, `film-step-model.py` reads the strike and arts sets as follows. Grade `capture`.
 
-The ropeway's stream hold then runs retail's `30` vsyncs and deals retail's pose, and what is left is its exit fade: entered on step `2`, it lasts `66` vsyncs for retail's `65`. The exit fade's length is the step alone: its phase counter steps by the frame step to `67`, retail's from `5` at three a frame until its ring falls to `2`, and a fade that fell on retail's frame would end on retail's vsync. Grade `capture`.
+| Pricing | Passes on retail's step | Passes off |
+|---|---|---|
+| Fitted line | `.988` | `67` |
+| Derived pricing | `.989` | `66` |
+| Grounded table | `.992` | `42` |
 
-The census is not what the line misses. Held leaf by leaf and fate by fate against the retail runner on states recorded inside the films (`LEGAIA_RAM_AT`, then `retail-exec battle-cost --mode parts`), the census counts each leaf's primitives within a few per cent on the ropeway exit fade, Garmel's `0x20` sixteenth pass, Gobu's results and `rugi_flee`'s run band, and the dispatcher objects exactly.
-Priced on the runner's own counts, the leaf fit reads `10` to `20` hblanks over the recorded entries on each full party (ropeway's exit fade `518` against `505`), and its classes miss in opposite directions: the shadows' packets at `.438` an hblank cost `.15` on the runner (`FUN_80028158`, `10.8` hblanks for three bodies against `31.5`),
-the grid's share runs `16` to `22` over (`FUN_801D02C0`), a winding-rejected triangle (`68` to `92` cycles a pass) is priced at `105`, and the objects' dispatch, draw and decode run `13` to `30` under. On Garmel's sixteenth pass the walker adds a few more (four sweeps against the runner's three, `65` child steps against `46`). Gobu's lone Vahn reads the other way, `18` under, the party shortfall taking off more than its results frames lack. Grade `capture`.
+The raw entries matter because the script had kept retail's own entry for every frame at or over `0x2BC`, and so read `1.0` on Neo Grude's and the Mage's strikes. The Mage's miss on a plain run is at that threshold: its `0x1F` and `0x20` frames cost retail `706..715`, and the line prices two of them `721` and `727`.
 
-Re-fitted on the interpreter's own frames, the same terms hold together (`frame_clock::regrounded_leaf_frame_work`, opt-in as `WorldToggles::battle_leaf_regrounded`): the grid at its walk's cycles, a shadow packet at its builder's `.15`, and each drawn body's draw, decode and tick as a term of its own (`12.1` hblanks), the rest fitted by least squares on `619` frames of `194` fights (library battle states and states recorded inside films, no live effect child, outside the summon and capture bands) against the ring entry with its interrupts and the party shortfall added back.
-On the half of the fights held out the fitted line reads `+4.2` over at rms `15.8`, the regrounded price `-0.8` at `14.3`. Filmed, Garmel's battle end takes retail's steps (`garmel_levelup_vahn`), but the ropeway's Done band, stream hold and results hold then price `505..516` where retail's ring keeps step `3` on entries of `512..541` the interpreter's frames do not carry (the early Done band reads `10` to `25` over the runner and its blanks' interrupts), and at step `2` the frame span law (`FRAME_END_HBLANKS`) gives a `506..510` frame three vsyncs where retail's exit fade runs such frames in two: the film falls `.990` to `.942`, its results hold `60` vsyncs long. `jou_gala_ironhead_kill` re-deals its end words (`.9885` to `.9827`). Grade `capture`.
+#### The census against the runner
 
-The span half is settled ([the frame step](../subsystems/battle-stage-camera/frame-step.md)): at an end of `6` hblanks the ropeway's results hold and exit fade run retail's `258` and `66` under the regrounded price. The ring's half is the drive. A `--cd-trace` recording of the ropeway film (`--gpu-cost` beside it) holds every frame CPU-bound, and from the Done band through the results a data read starts every `24` vsyncs (`Setloc`, `Setmode 0xA0`, `ReadN`, each `CdControl` waiting in `CdSync` on its acknowledge interrupt): the frames that start one cost `7` to `44` hblanks over their neighbours,
- `22` on the mean over ten, and they are the `512..541` entries that hold retail's step at `3`. The port prices no such read, so under the regrounded price its Done band falls to `2`, the stream hold ends two vsyncs early and the pose pick draws another word (`0x13` against `0x12`, `.854`). Grade `capture`.
-The reads go through the queue `FUN_8003E800`, and marks on it (`LEGAIA_CD_MARKS`) in the garmel, gimard and ropeway battle ends name the same passes on all three: the Done band's first (the side-band read, from `0x80055A4C`), the stream request's raise and its drop, `17` vsyncs past the drop (from `0x8001FD18`), the results frame (the teardown staging, PROT 0978, from `0x8003ECE8`) and five reads of the staging's streamer `FUN_801F6B24` (from `0x801F7060` .. `0x801F72A0`) `29..30`, `51..54`, `73..78`, `95..102` and `121..132` vsyncs past it.
-Priced on those passes under the regrounded price (`frame_clock::battle_end_read_starts`, `END_READ_START_WORK`), the ropeway's pose is retail's again and its stream hold `30`: both garmel films read `.990` against `.980`, the ropeway `.982` against `.990`, `jou_gala_ironhead_kill` `.983` against `.9885`, and the battle end's `rand()` and length rows still part on the garmel and ropeway films. Grade `capture`.
+The census counts primitives correctly; the error is in the price per unit. On states recorded inside the films (`LEGAIA_RAM_AT`, then `retail-exec battle-cost --mode parts`), it counts each leaf's primitives within a few per cent of the retail runner, and the dispatcher's objects exactly, on the ropeway exit fade, the sixteenth `0x20` pass of Garmel's fight, Gobu's results and the run band of `rugi_flee`.
 
-Vsync by vsync against the recordings, the battle end's rows that part under the regrounded price come from three places, none of them a read seat.
-Garmel's two films: the price stands `20..30` hblanks over retail through the load and results holds (`465` against `437..449`, `480..484` against `448..462`), so the results hold's first pass, dear on both sides (retail `493`, the price `517` with its read), crosses `0x1FF`, and sixteen passes run at step `3` where retail's run `2`: the hold ends a vsync long and the exit fade draws other words.
-The ropeway: the Done band prices `506..510` flat where retail's entries scatter `498..532` around the same mean, and the ring's maximum of sixteen keeps retail's step at `3` while the price's falls to `2` sixty-three vsyncs in. The scatter is not a read (the `--cd-trace` recording starts none between the band's first pass and the stream request), and the retail interpreter, GPU DMA timed (`--mode dma`), prices the same frames `488..496` from a state inside them.
-`jou_gala_ironhead_kill`: the shout's polled frames (`p_kind` loaded) take their span from the census work under the polls, and `11` hblanks less closes one a vsync early (tick `417` against `418`), which moves every later `rand()` draw by a vsync. `gaza2_s81_kill`'s results hold reads a vsync short with the price off as well. Grade `capture`.
-That row is the recording's, not the span law's. The hold's second pass, the results frame, costs the port `1034` hblanks and runs four vsyncs at the span law's end of `6` (five at `20`). On the cached recording retail's runs five (its ring stores the clamp `0x2BC`), the hold `256`; on a fresh `--cd-trace` recording of the same film (`captures/film-retail/_w75-s2b/gaza2-cd`) the same frame ends its work at `844.6` hblanks, runs four, and the hold reads `255`, the port's. Grade `capture`.
+Priced on the runner's own counts, the line reads `10` to `20` hblanks over the recorded entries on each full party (the ropeway's exit fade `518` against `505`). Its classes miss in opposite directions. Grade `capture`.
 
-A module line's frames carry the same offset. `nilboa_koru_pre_gigaton_press` reads `.981` plain and `.988` on retail's steps, every cue in place and `0x6E` at `1.000`; what is left is arm 4 under the module's line, `349` retail vsyncs against `297` engine ticks, the line's frames short by the census's per-fight offset times the poll share ([a line's frames](../subsystems/battle-stage-camera/frame-cost-hud.md#a-lines-frames-carry-the-offset)).
-Every counted term in, the polled-leaf price runs it `318` and Call Wave's arm 2 long ([the ring builds](../subsystems/battle-stage-camera/frame-cost-cd.md#the-ring-builds)). The `koru_pre_*` stills read `1.000` seated on the backdrop weight their screen drew and the held pass's walker task ([the walker tasks](../tooling/retail-compare/displayed-frame.md#the-walker-tasks-name-the-root)), so the arm's span is the film's one residual. Grade `capture`.
+| Class | Priced | Runner |
+|---|---|---|
+| Shadow packets (`FUN_80028158`) | `.438` hblanks each, `31.5` for three bodies | `.15` each, `10.8` for three bodies |
+| Ground grid (`FUN_801D02C0`) | `16` to `22` over | |
+| A winding-rejected triangle | `105` cycles | `68` to `92` cycles |
+| The objects' dispatch, draw and decode | `13` to `30` under | |
+| Walker, Garmel's sixteenth pass | four sweeps, `65` child steps | three sweeps, `46` child steps |
 
-Measured as the engine's default across the battle rows, the regrounded price helps the cast audio
-rows and costs the films. `evil_medallion_rage_battle`'s `cast` reads `0.9533` from `0.8493`: its two
-one-ghost `0x1F` frames price `712` and `715` where the fitted line's `726` crossed the step-`4` edge
-over Mednafen's `708` and `709`, on a census that matches the interpreter's leaf by leaf on the
-recording's images. The steal's `cast_core` reads `0.9040` from `0.8967`. No other of the 45 cast states'
-rows moves by `0.0005`, and none of the `609` battle stills' channels moves at all: they stand on
-seeded steps. Of the gate film set, `jou_noa_chain_mid`'s image falls `.9996` to `.9648` and
-`noaru_barra_v2_pre_multi_cutter__65`'s `.9994` to `.9877`, cues unchanged. The battle-end set loses
-eighteen rows (the ropeway's load hold `.986` to `.947` and exit fade `.997` to `.966`, Garmel's results
-holds a vsync long, three films' end `rand()` words). It stays off. Grade `capture`.
+Gobu's results, with Vahn alone, read the other way, `18` under: the party shortfall takes off more than those frames lack.
 
-**Next step.** A price that holds on a fight off the average mix. Neither grounded primitive price is that on its own: priced at the interpreter's class means or leaf by leaf, the films' per-fight offsets read wider than on the fitted prices, because the fit's terms stand in for each other. The terms would have to be re-grounded together, each against the interpreter's own part of the same frame (`retail-exec battle-cost --mode parts`), and the offsets of Neo Grude, King Frog and Mush Mush, and Koru's arm-4 line, read on the result.
+#### The grounded table on films
+
+Filmed plain, the grounded table scores higher on every set that moves: arts `+.679` summed over `71` films, strikes `+.478` over `170`, enemy casts `+.493` over `163`, items `+.018`, the Seru casts unchanged. Every cue lands. Twelve films fall by more than `.01`, two of them losing identical frames ([the table](../subsystems/battle-stage-camera/frame-cost-grounded.md#the-grounded-table)).
+
+Pass by pass on the recordings' steps, its decodes, walker and grid match the retail runner's to a fraction of a hblank. The interrupt level that moved between fights is the GPU DMA's, which the table counts ([the three strikes against the runner](../subsystems/battle-stage-camera/frame-cost-grounded.md#the-three-strikes-against-the-runner)). Grade `capture`.
+
+#### Battle ends on a full party
+
+The frames of a battle's end lie on the same thresholds. The grounded table prices all three of these `483..715`, on retail's side of each threshold:
+
+| Film | Frames | Retail | Fitted line |
+|---|---|---|---|
+| `garmel_levelup_vahn` | Vahn's `0x20`, from vsync `385` | `689..719`, step `3` | `722..730` from the state's sixteenth pass on, step `4` |
+| `ropeway_noa_javelin_kill` | exit fade (`0xE3`) | `496..509`; falls to step `2` fourteen frames in and lasts `65` vsyncs | `517..522`; holds step `3` and lasts `66` |
+| `rugi_flee` | run band `0x65` | `456..494`; enters `0x66` at step `2` | `512..523` on the last passes; enters at step `3` |
+
+Filmed with the grounded table, both garmel films read `.999` against `.986`, every hold `1.000`, and Vahn's `0x20` steps match retail's frame for frame. `ropeway_noa_javelin_kill` reads `.992` against `.990` once the table also prices the end's read starts and the results sequencer's passes ([the end's reads](../subsystems/battle-stage-camera/frame-cost-grounded.md#a-battle-ends-reads-and-its-results-frame)); its results hold is two vsyncs long (`257` against `255`). Its stream hold then runs retail's `30` vsyncs and deals retail's pose.
+
+What is left there is the exit fade, which enters on step `2` and lasts `66` vsyncs for retail's `65`. Its length depends on the step alone: the phase counter rises by the frame step to `67`, and retail's rises from `5` at three a frame until its ring falls to `2`. A fade that fell on retail's frame would end on retail's vsync. Grade `capture`.
+
+#### CD reads at the end of a battle
+
+The ring's high entries at the end of a battle are data reads. A `--cd-trace` recording of the ropeway film, with `--gpu-cost`, shows that the CPU limits every frame. From the Done band through the results, a read starts every `24` vsyncs (`Setloc`, `Setmode 0xA0`, `ReadN`, each `CdControl` waiting in `CdSync` on its acknowledge interrupt). A frame that starts one costs `7` to `44` hblanks more than its neighbours, `22` on the mean over ten. These are the entries of `512..541` that keep retail's step at `3`.
+
+The reads go through the queue `FUN_8003E800`. Marks on it (`LEGAIA_CD_MARKS`) name the same passes in the garmel, gimard and ropeway battle ends:
+
+| Read | Queued from | When |
+|---|---|---|
+| Side-band read | `0x80055A4C` | the Done band's first pass |
+| The stream request | `0x8001FD18` | its raise, its drop, and `17` vsyncs past the drop |
+| The teardown staging, PROT 0978 | `0x8003ECE8` | the results frame |
+| Five reads of the staging's streamer `FUN_801F6B24` | `0x801F7060` .. `0x801F72A0` | `29..30`, `51..54`, `73..78`, `95..102` and `121..132` vsyncs past the results frame |
+
+Grade `capture`.
+
+#### The regrounded price
+
+`frame_clock::regrounded_leaf_frame_work` keeps the line's terms and grounds three of them: the grid at its walk's cycles, a shadow packet at its builder's `.15`, and each drawn body's draw, decode and tick as a term of its own (`12.1` hblanks). The rest are fitted by least squares on `619` frames of `194` fights (library battle states and states recorded inside films, with no live effect child, outside the summon and capture bands). The target is the ring entry with its interrupts and the party shortfall added back.
+
+On the half of the fights held out of the fit, the line reads `+4.2` over with an rms of `15.8`, and the regrounded price `-0.8` with `14.3`. On film, as the default, it helps the cast audio rows and lowers the film scores, so it stays off. Grade `capture`.
+
+| Row | Fitted line | Regrounded price |
+|---|---|---|
+| `evil_medallion_rage_battle`, `cast` | `0.8493` | `0.9533` |
+| The steal, `cast_core` | `0.8967` | `0.9040` |
+| The `609` battle stills; the other rows of the 45 cast states | - | no change (under `0.0005`) |
+| `jou_noa_chain_mid`, image | `.9996` | `.9648`, cues unchanged |
+| `noaru_barra_v2_pre_multi_cutter__65`, image | `.9994` | `.9877`, cues unchanged |
+| Ropeway, load hold | `.986` | `.947` |
+| Ropeway, exit fade | `.997` | `.966` |
+| Battle-end set | - | eighteen rows fall, among them Garmel's results holds a vsync long and three films' end `rand()` words |
+
+The gain on the medallion comes from its two one-ghost `0x1F` frames, which price `712` and `715` where the line's `726` crossed the step-`4` threshold; Mednafen reads `708` and `709`, on a census that matches the interpreter's leaf by leaf on the recording's images. The stills do not move because they run on seeded steps.
+
+With the frame span fixed at an end of `6` hblanks, the ropeway's results hold and exit fade take retail's `258` and `66` under this price, which settles the span half ([the frame step](../subsystems/battle-stage-camera/frame-step.md)). The rest is the CD reads. Priced on the passes above (`frame_clock::battle_end_read_starts`, `END_READ_START_WORK`), the battle ends score:
+
+| Film | Compared with | Regrounded, before the span and read terms | Regrounded, with both |
+|---|---|---|---|
+| Both garmel films | `.980` | takes retail's steps (`garmel_levelup_vahn`) | `.990` |
+| `ropeway_noa_javelin_kill` | `.990` | `.942` | `.982`, retail's pose, stream hold `30` |
+| `jou_gala_ironhead_kill` | `.9885` | `.9827`, end words dealt differently | `.983` |
+
+- Before those two terms the ropeway's Done band, stream hold and results hold priced `505..516` where retail's ring keeps step `3` on entries of `512..541`, which the interpreter's frames do not carry (its early Done band reads `10` to `25` over the runner and its blanks' interrupts). At step `2` the span law (`FRAME_END_HBLANKS`) gave a `506..510` frame three vsyncs where retail's exit fade runs such frames in two, and the results hold ran `60` vsyncs long.
+- With the span fixed and the reads unpriced, the Done band falls to step `2`, the stream hold ends two vsyncs early and the pose pick draws another word (`0x13` against `0x12`, `.854`).
+
+#### Rows still off under the regrounded price
+
+The `rand()` and length rows of the garmel and ropeway films still differ. Compared vsync by vsync, the causes are these. None is a missing read. Grade `capture`.
+
+- Garmel's two films: the price is `20..30` hblanks over retail through the load and results holds (`465` against `437..449`, `480..484` against `448..462`). The results hold's first pass is dear on both sides (retail `493`, the port `517` with its read), crosses `0x1FF` in the port, and sixteen passes then run at step `3` where retail's run `2`. The hold ends a vsync long and the exit fade draws other words.
+- The ropeway: the Done band prices a flat `506..510` where retail's entries scatter `498..532` around the same mean. The ring keeps the maximum of sixteen entries, so retail's step stays at `3` while the port's falls to `2` sixty-three vsyncs in. The scatter is not a read, since the `--cd-trace` recording starts none between the band's first pass and the stream request. The retail interpreter with GPU DMA timed (`--mode dma`) prices the same frames `488..496` from a state inside them.
+- `jou_gala_ironhead_kill`: the shout's polled frames (`p_kind` loaded) take their length from the census work under the polls. `11` hblanks less closes one a vsync early (tick `417` against `418`), which moves every later `rand()` draw by a vsync.
+- `gaza2_s81_kill`: the results hold is a vsync short with any pricing, and the recording is the reason. The hold's second pass, the results frame, costs the port `1034` hblanks and takes four vsyncs at the span law's end of `6` (five at `20`). On the cached recording retail's takes five (its ring stores the clamp `0x2BC`) and the hold `256`. On a fresh `--cd-trace` recording (`captures/film-retail/_w75-s2b/gaza2-cd`) the same frame ends its work at `844.6` hblanks and takes four, and the hold reads the port's `255`.
+
+#### Frames under a module's voice line
+
+A voice line's frames carry the same offset, multiplied by the share of the CPU the CD polls take ([a line's frames](../subsystems/battle-stage-camera/frame-cost-hud.md#a-lines-frames-carry-the-offset)). `nilboa_koru_pre_gigaton_press` reads `.981` plain and `.988` on retail's steps, with every cue in place and `0x6E` at `1.000`. What is left is arm 4 under the module's line, `349` retail vsyncs against `297` engine ticks.
+
+With every counted term in, the polled-leaf price runs that arm `318` and makes Call Wave's arm 2 too long ([the ring builds](../subsystems/battle-stage-camera/frame-cost-cd.md#the-ring-builds)). The `koru_pre_*` stills read `1.000` when seated on the backdrop weight their screen drew and the held pass's walker task ([the walker tasks](../tooling/retail-compare/displayed-frame.md#the-walker-tasks-name-the-root)), so the arm's length is the film's only residual. Grade `capture`.
+
+**Ruled out.**
+
+- The interrupts as the source of the offset. With the pad exchange charged, the interpreter's run of a pass is `1` to `6` hblanks under its recording, interrupts included ([settled battle](re-settled-threads/battle.md)). On Gobu Gobu's state every routine matches the recording to `10` cycles, and the ring's last `2` hblanks are the counter's own reading ([the pad exchange](../tooling/retail-frame-cost.md#the-pad-exchange)). Grade `capture`.
+- Correct prices per primitive on their own. Priced at the interpreter's class means or leaf by leaf, the films' per-fight offsets are wider than on the fitted prices, because the fit's terms compensate for each other.
+
+Some strikes are low for other reasons. Medusa's strike, Windhash, Spoon's Hyper Heal and Moldy Worm's strike read lower once the ring feeds ordinary frames: on Medusa a party member in mid-fade near the lens moves the replay's gate, and on Moldy Worm and Devil Pump the difference is one bearing unit. Death Trigger parks in `0x19` under the capture's seats.
+
+**Next step.** A price that holds on a fight off the average mix. The terms have to be grounded together, each against the interpreter's own part of the same frame (`retail-exec battle-cost --mode parts`), and then checked on the offsets of Neo Grude, King Frog and Mush Mush and on Koru's arm-4 line.
 
 ### A full party's cost on a summon arm
 
-**Known.** Six full-party recordings set against the lone caster's read the same on every clamped arm and `14`..`25` hblanks dearer on some arms under the clamp, `29`..`135` on four (Barra's arms 3 and 4 in both fights, Gimard's arm 6, Iota's arm 3) ([the arm step table](../subsystems/battle-stage-camera/arm-step-table.md#what-the-arm-step-table-is)). An arm a longer fight runs past the lone recording's length also runs its tail on the closing frame's row (Gimard's arm 12). Grade `capture`.
+**Question.** How many hblanks does each extra party member add to a frame of a summon, given that the summon hides the party?
 
-The unit is the bodies' own ticks. Priced by the retail runner on states from inside Barra's arm 3 (`retail-exec battle-cost --mode parts` / `spans`, the lone caster's and Gala's on `battle_kor_spoon_strike`), the two frames call every routine and link every primitive alike except the battle anim tick `FUN_80047430`, once a body (`2` against `5`), and inside a party member's the facial animator `FUN_8004C7B4` with its MoveImages (`1` against `3`): `8` to `9` hblanks of interrupt-free work.
-A `--cd-trace` recording of each cast reads the clip's stop watch at `.64` to `.67` of every frame of arms 3 to 6 on both sides, so that work is about a third of what the frame costs: arm 4's work `84` / `95` hblanks (lone / full), its cost `235` / `277`. Arm 3's dear first frames carry the fight's stage besides. Hiding the members draws nothing, but it does not stop their ticks ([the arm table](../subsystems/battle-stage-camera/arm-step-table.md#what-the-arm-step-table-is)). Grade `capture`.
+**Why it matters.** A summon that runs at the lone caster's cost can play some of its arms a step too fast in a full party. An *arm* is one state of the cast module's script.
 
-**Next step.** The engine holds the counts, but its summon arm tables carry rungs, not costs. Tables that carry each frame's lone cost (`cast-arm-cost-rows.py` reads it off the same recordings) give the term a base: the bodies' work over the arm's poll share, checked on the full-party Barra and Gimard films before it goes on by default.
+**Established.** Hidden members are not drawn, but their per-frame ticks still run. Six full-party recordings were compared with the lone caster's. Every clamped arm reads the same. Some arms under the clamp cost `14`..`25` hblanks more, and four cost `29`..`135` more: Barra's arms 3 and 4 in both fights, Gimard's arm 6 and Iota's arm 3 ([the arm step table](../subsystems/battle-stage-camera/arm-step-table.md#what-the-arm-step-table-is)). An arm that runs past the lone recording's length in a longer fight also runs its tail on the closing frame's row (Gimard's arm 12). Grade `capture`.
+
+The extra work is the bodies' own ticks. The retail runner priced states from inside Barra's arm 3 (`retail-exec battle-cost --mode parts` / `spans`, the lone caster's and Gala's on `battle_kor_spoon_strike`). The two frames call every routine and link every primitive the same number of times, except for these two, which add `8` to `9` hblanks of interrupt-free work:
+
+| Routine | Runs | Lone | Full party |
+|---|---|---|---|
+| Battle anim tick `FUN_80047430` | once a body | `2` | `5` |
+| Facial animator `FUN_8004C7B4`, with its MoveImages | once a party member, inside the tick | `1` | `3` |
+
+The voice clip multiplies that work by about three. A `--cd-trace` recording of each cast has the clip's stop watch at `.64` to `.67` of every frame of arms 3 to 6 on both sides, so the work is about a third of the frame's cost. Arm 4 works `84` hblanks alone and `95` in a full party, and costs `235` and `277`. The dear first frames of arm 3 also carry the fight's stage. Grade `capture`.
+
+**Ruled out.** Drawing as the source: hiding the members stops their draws and leaves their ticks running ([the arm table](../subsystems/battle-stage-camera/arm-step-table.md#what-the-arm-step-table-is)).
+
+**Next step.** The engine has the counts, but its summon arm tables hold steps and not costs. Tables that hold each frame's lone cost (`cast-arm-cost-rows.py` reads it off the same recordings) would give the term a base: the bodies' work over the arm's poll share. Check it on the full-party Barra and Gimard films before turning it on by default.
 
 ### A real console's frame cost
 
-**Known.** The frame's entry is `max(cpu, dma + draw of the previous pass's table)` from one vsync. The GPU half is modelled on the v2 GPU's measured costs with no free constant, which reads mednafen's waits to `8` hblanks at the median ([what a real console's frame costs](../subsystems/battle-stage-camera/frame-cost-console.md#what-a-real-consoles-frame-costs)). The CD half is PCSX-Redux's response time ([the CD stop watch](../subsystems/battle-stage-camera/frame-cost-cd.md#the-cd-stop-watch)). The instruction cost is two cycles an instruction on PCSX-Redux and the R3000's cache, load and GTE timing on Mednafen. What is left is whether hardware runs at Mednafen's. Grade `capture`.
+**Question.** Does a real PlayStation take as long over a battle frame as the emulators the port is measured against?
 
-The retail interpreter's console clock prices the GTE as Mednafen does (a command runs its latency beside the CPU, the next GTE access waits it out): a battle pass's CPU window reads `.93` of its PCSX-Redux cycles (sd `.02`, `1740` passes of the strike and arts states), `.85` without the latency ([a pass's window](../tooling/retail-frame-cost.md#a-passs-window-and-its-interrupts)).
+**Why it matters.** The port can price frames on PCSX-Redux's timing or on Mednafen's, and the two differ. Only a recording from hardware can say which one a console matches.
 
-The ratio is each routine's own, `.64` for the ground grid to `1.39` for a culled primitive, and a Mednafen film's frames seated in the interpreter read Mednafen's CPU word on that clock to about a hblank, with eighteen hblanks of interrupts a blank ([a Mednafen frame in the interpreter](../tooling/retail-frame-cost.md#a-mednafen-frame-in-the-interpreter)). The engine prices both timings on it ([the console's clock](../subsystems/battle-stage-camera/frame-cost-console.md#the-consoles-clock)), so Mednafen's side is closed. Grade `capture`.
+**Established.** A frame's entry is `max(cpu, dma + draw of the previous pass's table)`, counted from one vsync. Grade `capture`.
 
-The GPU half counts what retail links. On `player_steal_skeleton_pre` (a Mednafen film, `frame-cost-film.py --ram-out`) the `0x1E` frames after Vahn's first shout are the GPU's: the CPU ends at `495`, `495` and `416` hblanks and the entries read `546`, `520` and `516`, the wait on Mednafen's rules over a table of `2368..2378` polygons reading `511..512`.
-Retail's table links the bodies' faces whose `NCLIP` is zero (`172` of `1042` body packets on one frame; the leaves cull a negative area only, [the dispatch table](../subsystems/renderer.md#per-prim-dispatch-table-fun_80043390)), which the host's drawn meshes leave out, so the wait is priced on the census's linked packets ([the GPU wait on the census's packets](../subsystems/battle-stage-camera/frame-cost-gpu.md#the-gpu-wait-on-the-censuss-packets)). Grade `capture`.
+| Half | State |
+|---|---|
+| GPU | Modelled on the v2 GPU's measured costs with no free constant. It reads Mednafen's waits to `8` hblanks at the median ([what a real console's frame costs](../subsystems/battle-stage-camera/frame-cost-console.md#what-a-real-consoles-frame-costs)). |
+| CD | PCSX-Redux's response time ([the CD stop watch](../subsystems/battle-stage-camera/frame-cost-cd.md#the-cd-stop-watch)). |
+| CPU | Two cycles an instruction on PCSX-Redux; the R3000's cache, load and GTE timing on Mednafen. Whether hardware runs at Mednafen's rate is not known. |
 
-The steal's ring cues are closed on Mednafen's timing. A cue keys on the first blank after its drain, and the art commit's pass carries the commit's own work beside its `"ME"` decode, so it runs three vsyncs at step `2` as retail's does: every ring cue of the steal keys on retail's vsync on the port's own clock, and its `cast` reads `.986` ([the steal's frames](../subsystems/audio/pcm-drive.md#the-steals-frames-stand-on-a-rung), [settled](re-settled-threads/battle/timing.md#threads)). Grade `capture` + `disassembly`.
+#### The console clock
 
-**Next step.** A real console's ring (`0x80084098`) with `gp+0x3A8` / `gp+0x3AC`, logged through a full party's strike and a cast's voice, decides both halves; a strike with an art's commit in it also reads the [`"ME"` decode](../subsystems/battle-stage-camera/frame-cost-console.md#the-me-reader-on-the-consoles-clock). The bodies' share is now priced on the census's linked packets ([the GPU wait on the census's packets](../subsystems/battle-stage-camera/frame-cost-gpu.md#the-gpu-wait-on-the-censuss-packets)); the stage, grid and effects are still the host's draws.
+The retail interpreter's console clock prices the GTE as Mednafen does: a command runs its latency beside the CPU, and the next GTE access waits for it to finish. On that clock a battle pass's CPU window reads `.93` of its PCSX-Redux cycles (sd `.02`, `1740` passes of the strike and arts states), and `.85` without the latency ([a pass's window](../tooling/retail-frame-cost.md#a-passs-window-and-its-interrupts)).
+
+The ratio varies by routine, from `.64` for the ground grid to `1.39` for a culled primitive. A Mednafen film's frames, seated in the interpreter, read Mednafen's CPU word on that clock to about a hblank, with eighteen hblanks of interrupts a blank ([a Mednafen frame in the interpreter](../tooling/retail-frame-cost.md#a-mednafen-frame-in-the-interpreter)). The engine prices both timings on it ([the console's clock](../subsystems/battle-stage-camera/frame-cost-console.md#the-consoles-clock)), so nothing is left to explain on Mednafen's side. Grade `capture`.
+
+#### The GPU wait
+
+The GPU half counts what retail links. On `player_steal_skeleton_pre` (a Mednafen film, `frame-cost-film.py --ram-out`) the GPU limits the `0x1E` frames after Vahn's first shout. The CPU ends at `495`, `495` and `416` hblanks and the entries read `546`, `520` and `516`. The wait on Mednafen's rules, over a table of `2368..2378` polygons, reads `511..512`.
+
+Retail's table links the bodies' faces whose `NCLIP` is zero, because the leaves cull a negative area only ([the dispatch table](../subsystems/renderer.md#per-prim-dispatch-table-fun_80043390)). On one frame they are `172` of `1042` body packets. The host's drawn meshes leave them out, so the wait is priced on the census's linked packets ([the GPU wait on the census's packets](../subsystems/battle-stage-camera/frame-cost-gpu.md#the-gpu-wait-on-the-censuss-packets)). The stage, grid and effects are still counted from the host's draws. Grade `capture`.
+
+#### The steal's cues
+
+The steal's ring cues agree with Mednafen's timing. A cue keys on the first blank after its drain. The art commit's pass carries the commit's own work beside its `"ME"` decode, so it takes three vsyncs at step `2`, as retail's does. Every ring cue of the steal keys on retail's vsync on the port's own clock, and its `cast` reads `.986` ([the steal's frames](../subsystems/audio/pcm-drive.md#the-steals-frames-stand-on-a-rung), [settled](re-settled-threads/battle/timing.md#threads)). Grade `capture` + `disassembly`.
+
+**Next step.** Log a real console's ring (`0x80084098`) with `gp+0x3A8` / `gp+0x3AC` through a full party's strike and a cast's voice, which decides both the CPU and the CD half. A strike with an art's commit in it would also read the [`"ME"` decode](../subsystems/battle-stage-camera/frame-cost-console.md#the-me-reader-on-the-consoles-clock).
 
 ### The battle camera against retail
 
-**Known.** Ranked by `cast-camera-rank.py` over the strike, arts, Seru and enemy film sets, the residue is pacing, not framing law: where the worst films part, the engine holds retail's pose of the pass before or after to the unit (`kor_shade_pre_fatal_decision`'s `0x6E` chase). What sets the pass is the frame step ([a heavy fight's hit frames](../subsystems/battle-stage-camera/frame-cost-gpu.md#a-heavy-fights-hit-frames)) and, in the harness, where a film opens. The player summons, filmed per arm on retail's steps, hold no sustained error over `5` px: what is left there is the exit band's pass a vsync apart ([the image table](../tooling/cast-sequence-oracle/image-table.md#a-plain-films-low-arm-can-be-the-recordings)). Grade `capture`.
+**Question.** Where does the port's battle camera still differ from retail's, and is the cause the camera's own rules or the pace of the fight?
 
-Ranked again over the strike set (`65` films) the mean sustained error is `0.24` px, every film but `retona_king_frog_strike` (`2.9`) and `jou_nova_v3_strike` (`2.4`) under `1.5`; over the arts set (`22` films) it is `0.74`, Dragon Fangs' super open (`7.3`) and Heaven's Drop at `h6` (`4.9`) the two over `1`, both parting late in a string the step paces. Grade `capture`.
+**Why it matters.** Every battle film is scored on its pixels, and a camera that is a few pixels off moves all of them.
 
-Ranked over every film of the four sets (`cast-sequence.py --camera-only`, no frame read), the plain sustained error reads `0.29` px over the strikes (`170` films), `1.7` over the arts (`71`), `2.6` over the enemy casts (`163`) and `18` over the Seru (`29`), and the same films on retail's steps and words read `0.000`, `0.011`, `0.001` and under `1`. Grade `capture`.
+**Established.** On retail's own frame steps and `rand()` words the camera matches to well under a pixel. On a plain run, which uses the port's own pricing, it differs because the fight's pace does. The table gives the mean sustained error in pixels for each film set (`cast-sequence.py --camera-only`, which compares cameras without reading frames, and `cast-camera-rank.py`). Grade `capture`.
 
-The top of each plain list is one of three things. A fast orbit amplifies one pass: `s8B`'s arm 16 turns some `1250` units a pass, the port leaves step `3` a pass before retail at its `216`th vsync and the rest of the cast stands `1254` units round (`330` px). A `rand()` word deals another cast: `retockin`'s Evil Shadow kills its victim on the port's stream (arm 11) where retail's survives (arm 12), and `s8D`'s arm 12 parts on equal steps, a film whose strict run holds `0.25` px.
+| Film set | Films | Plain run | Retail's steps and words |
+|---|---|---|---|
+| Strikes | `170` | `0.29` | `0.000` |
+| Arts | `71` | `1.7` | `0.011` |
+| Enemy casts | `163` | `2.6` | `0.001` |
+| Seru | `29` | `18` | under `1` (`0.021` in the thread's row) |
 
-And a price stands across a rung from retail's entry: of ten census-priced first partings (Biron Rage `539` against the line's `509`, Power Slash, Fire Tackle, Neo Static Raising, Swordie's, Neo Grude's and Mush Mush's strikes, Theeder's Thunderbolt), the grounded table's price stands on retail's side of the rung on eight, King Frog's strike (`721` for `719`) and Zenoir's Fire Claw the two it misses. Grade `capture`.
+Where the worst films part, the engine holds retail's pose of the pass before or after, to the unit (the `0x6E` chase of `kor_shade_pre_fatal_decision`). What decides the pass is the frame step ([a heavy fight's hit frames](../subsystems/battle-stage-camera/frame-cost-gpu.md#a-heavy-fights-hit-frames)) and, in the harness, where a film opens. The player summons, filmed per arm on retail's steps, hold no sustained error over `5` px, and what is left there is the exit band's pass a vsync apart ([the image table](../tooling/cast-sequence-oracle/image-table.md#a-plain-films-low-arm-can-be-the-recordings)).
 
-A heal's clip is its own case. Retail's frames under the funnel's clip run `8` and `9` vsyncs on a full party (`5` and `6` on the lightest), the port's polled price `6` and `7`: the clamp ends within four vsyncs of retail's on both, with the port's cast `11` to `43` vsyncs further on, so its `0x40` runs step `4` where retail's has fallen to `3`. One ratio does not carry it: at `3.4` (`LEGAIA_BATTLE_MODULE_LINE_RATIO=3400`) Orb's heal on the ropeway gains `.021` and Spoon's in `bubu2` loses `.012`. Grade `capture`.
+#### Plain runs
 
-Filmed on retail's own steps and `rand()` words (the strict films), the step is out of the camera and what is left is law. The strike set (`108` films) holds a mean sustained `0.000` px and the arts set (`53`) `0.007`. The enemy casts (`163`) read `0.011` and the Seru (`29`) `0.027`; before the fixes below they read `0.019` and `0.129`. Grade `capture`.
+The largest errors on smaller sets of plain films: over `65` strikes the mean is `0.24` px, with every film under `1.5` but `retona_king_frog_strike` (`2.9`) and `jou_nova_v3_strike` (`2.4`). Over `22` arts films it is `0.74`, with two over `1`: Dragon Fangs' super open (`7.3`) and Heaven's Drop at `h6` (`4.9`). Both part late in a string, where the step sets the pace.
 
-Each fix was a framing order inside a cast module, read from its disassembly:
+A film at the top of a plain list has one of three causes. Grade `capture`.
 
-- PROT 0941's Steal calls case 6 before each arm turns the thief, so a pass frames the heading the pass before left; its `0xFF` arm frames nothing ([its notes](../subsystems/cast-module/routine-catalogue-bodies.md#fourteen-trampoline-arm-bodies)).
+| Cause | Example |
+|---|---|
+| A fast orbit turns one pass into a large angle. | `s8B`'s arm 16 turns about `1250` units a pass. The port leaves step `3` a pass before retail at its `216`th vsync, and the rest of the cast stands `1254` units round (`330` px). |
+| A `rand()` word deals another cast. | `retockin`'s Evil Shadow kills its victim on the port's stream (arm 11), where retail's survives (arm 12). `s8D`'s arm 12 parts on equal steps; its run on retail's words holds `0.25` px. |
+| The port's price and retail's are on opposite sides of a step threshold. | Of ten such first partings, the grounded table is on retail's side on eight: Biron Rage (`539` against the line's `509`), Power Slash, Fire Tackle, Neo Static Raising, Swordie's, Neo Grude's and Mush Mush's strikes, and Theeder's Thunderbolt. It misses King Frog's strike (`721` for `719`) and Zenoir's Fire Claw. |
+
+A heal's clip is a separate case. Retail's frames under the funnel's clip take `8` and `9` vsyncs on a full party and `5` and `6` on the lightest; the port's polled price gives `6` and `7`. The clamp ends within four vsyncs of retail's on both, but the port's cast is `11` to `43` vsyncs further on, so its `0x40` runs step `4` where retail's has fallen to `3`. Grade `capture`.
+
+#### Framing order inside the cast modules
+
+On films run with retail's steps and words, the strikes (`108` films) read `0.000` px and the arts (`53`) `0.007`. The errors that remained were in the casts, and each came from the order in which a cast module frames and moves. The order retail uses, read from the modules' disassembly:
+
+- PROT 0941's Steal calls case 6 before each arm turns the thief, so a pass frames the heading the pass before left. Its `0xFF` arm frames nothing ([its notes](../subsystems/cast-module/routine-catalogue-bodies.md#fourteen-trampoline-arm-bodies)).
 - A pass whose last gate returns `0` spends its drift for the whole pass, in the capture band's `0x70` and the summon band's `0x36` (Glare, Dark Typhoon, Big Wave, Lapis Wave, Iota).
 - PROT 0917's climb gates on the TR y global, which the walker that lands arm 0's cut has already reset.
 - PROT 0903's `0xFF` arm frames case 8 once more.
 - Spoon's arm 6 and Nighto's arm 5 build their passing tween over the whole pass's drift.
 
-On those films the strict score gains up to `.052` (`retona_hells_rat_steal` `.999`), and none falls. Grade `disassembly` + `capture`.
+Framed in that order, the enemy casts (`163`) read `0.011` px against `0.019` and the Seru (`29`) `0.027` against `0.129`. The score on retail's steps and words rises by up to `.052` (`retona_hells_rat_steal` `.999`) and falls on no film. Grade `disassembly` + `capture`.
 
-What is left over `0.1` px is `s86`'s focus (`4` units), `0.31` px. Grade `capture`.
+Three more casts had a cause of their own:
 
-`s9F`'s arm `0xC` row height was when the row is read, not how.
-PROT 0933's arm `0xC` reads the row on the pass that cuts to it, between the gate and the cut: the loop sums `-(+0x3E)` over the living monsters (`lh v0,0x3e(v0)` at `0x801F7CC4`, `subu s3,s3,v0` at `0x801F7CD0`), shifts it by two and divides by their count (`0x801F7D50..0x801F7D7C`), and stores the quotient straight into the cut's TR y (`sh v1,0x2a(sp)` in the delay slot of `jal 0x801D829C` at `0x801F7DA0`).
-PROT 0931's arm 26 has the same shape (`0x801F80C8..0x801F812C`). The port kept the mean in the arm's writes, behind the director, so the cut framed the row a tick behind: `-1043` where the arm's pass holds `-1044`, TR y `4172` for retail's `4176`.
-Kept ahead of the director on those two arms, `s9F`'s camera equals retail's on every vsync (`291` rows off before), as `s9D`'s does; the recording ends at vsync `3297`, ahead of the cut, so neither film's pixels move (`.9984`, `.9976`). Grade `disassembly` + `capture`.
+| Cast | Cause | Result |
+|---|---|---|
+| `s9F`, PROT 0933 arm `0xC` | The row height is read on the pass that cuts to the row, and the port read it a tick late. Details below. | Camera equal on every vsync (`291` rows off before) |
+| Fatal Decision, PROT 0954 arm 11 | The arm stages the victim's reaction and frames it before the victim's anim tick commits the clip, so case 8 reads an idle victim ([its notes](../subsystems/cast-module/notes-enemy-casts-late.md#prot-0954-fatal-decision)). A `--watch` recording holds the victim's `+0x1D9` at `0` through the arm's pass. The port committed the clip at once and framed over the flinch (TR y target `745` for retail's `640`). | `jou_nightmare_forced_fatal_decision` `0.00` px from `1.73` (strict `.9999`) |
+| `s84`, Gizam's release ([its notes](../subsystems/cast-module/notes-seru.md#prot-0906-gizam)) | The first arm-6 pass was priced under arm 5's key and ran step `4` for retail's `3`. The counter drifted one unit over, and the Done band's case-6 tween stepped `136` a frame for `135`. | Every camera row equal |
 
-Two films closed. Fatal Decision's arm 11 stages the victim's reaction and frames it before the victim's anim tick commits the clip, so case 8 reads an idle victim ([its notes](../subsystems/cast-module/notes-enemy-casts-late.md#prot-0954-fatal-decision)): a `--watch` recording holds the victim's `+0x1D9` at `0` through the arm's pass, and the port, which committed the clip at once, framed over the flinch (TR y target `745` for retail's `640`).
-Staged, `jou_nightmare_forced_fatal_decision` reads `0.00` px from `1.73` (strict `.9999`).
-`s84`'s yaw ladder was the step of the pass Gizam's release ends ([its notes](../subsystems/cast-module/notes-seru.md#prot-0906-gizam)): priced under arm 5's key, the first arm-6 pass ran step `4` for retail's `3`, the counter drifted one unit over, and the Done band's case-6 tween stepped `136` a frame for `135`.
-Re-priced on arm 6, every camera row of the film equals retail's. Grade `disassembly` + `capture`.
+Grade `disassembly` + `capture`.
 
-**Next step.** The row left is sub-unit: `s86`'s focus against a RAM read of the pass.
+PROT 0933's arm `0xC` reads the row between the gate and the cut. The loop sums `-(+0x3E)` over the living monsters (`lh v0,0x3e(v0)` at `0x801F7CC4`, `subu s3,s3,v0` at `0x801F7CD0`), shifts the sum by two and divides it by their count (`0x801F7D50..0x801F7D7C`). It stores the quotient straight into the cut's TR y (`sh v1,0x2a(sp)` in the delay slot of `jal 0x801D829C` at `0x801F7DA0`). PROT 0931's arm 26 has the same shape (`0x801F80C8..0x801F812C`).
+
+The port kept the mean in the arm's writes, behind the director, so the cut framed the row a tick behind: `-1043` where the arm's pass holds `-1044`, TR y `4172` for retail's `4176`. Writing it ahead of the director on those two arms makes `s9F` and `s9D` equal retail's. The recording ends at vsync `3297`, before the cut, so neither film's pixels move (`.9984`, `.9976`). Grade `disassembly` + `capture`.
+
+#### What is left
+
+Only one film is over `0.1` px: the focus of `s86` is `4` units off, `0.31` px. Grade `capture`.
+
+**Ruled out.** A single ratio for the heal clip's polled frames. At `3.4` (`LEGAIA_BATTLE_MODULE_LINE_RATIO=3400`) Orb's heal on the ropeway gains `.021` and Spoon's in `bubu2` loses `.012`. Grade `capture`.
+
+**Next step.** Compare the focus of `s86` with a RAM read of the same pass.
 
 ### Seru arms low on retail's steps
 
-**Known.** Read arm by arm on retail's steps, a few arms of the player Seru set stay low. Ozma's bolt arms 7 to 9 read about `.98` with the `rand()` stream intact.
-The bolts of arms 8 and 9 are retail's packet for packet: RAM images of arm 8 (vsyncs `1450`, `1460`, `1480`) read against the engine's primitive census (`LEGAIA_DIAG_BATTLE_PRIMS_TICKS`) pair all `36..39` of each table's bolt packets with none moved on the ticks that table was built on (record 1 of `1460` with ticks `1004..1006`, record 0 with `1008..1010`), so what holds those arms is which pass's ring the paired frame shows, not the ring.
-Zenoir's arm 7 was its rays' seat, not their edges. A RAM image inside the arm (`captures/film-retail/_w81-s5d/s86_arm7_ram`, retail vsync `1101`) holds the two live ray groups with the engine's own words on the same clip cursor: each ray's radii, spin and phase are equal (`(45, 549)` at `371`, phase `256`), so the `rand()` draws are retail's. The groups' positions were not: retail's stand at `(278, -334, -2540)` and `(278, -338, -2546)`, the port's at `(278, -336, -2542)` and `(278, -339, -2546)`.
-The stager seats them on the creature's display trio `+0x3C..+0x40`, which only the draw's pose decode `FUN_8004998C` stores, and the call runs in a part's tick ahead of that pass's draw: retail's point is the centroid of the clip cursor one pass back (`-334` at cursor `544`, the port read `560`'s `-336`). Seated on the trio the pass before drew with, the arm reads `.994` and the film `.9953`, where a pass ahead costs the arm `.06`; Gizam's stager arms 4 and 5 read the same point (`s84` `.9905`). Grade `disassembly` + `capture`.
-A module arm's own spawn on the body point (`SpawnAnchor::CreatureBody`, `CreatureBodyFacing`) does not owe that pass: seated on the trio the pass before drew with, Mule's arms 14 and 15 (PROT 0929) fall `.13` and `.37` a pair and Viguro's arm-7 spawns `.017`, while Gizam's arm 7 and Kemaro's films do not move, so those anchors keep the live trio. Grade `capture`.
-The arm's last frame and arm 8's six pairs were the camera's focus, which arm 7 cuts to the creature's body pair: the creature's last frame blends toward the clip queued behind it ([the HP word](../subsystems/cast-module/damage-draws.md#the-creatures-hp-word-opens-its-last-frames-blend)), and the film reads `.9984`. Grade `disassembly` + `capture`.
-Freed's assembly (`0x8A` arms 8 and 9) was the order of two steps, not the shatter. A RAM image of arm 8 (`captures/film-retail/_w81-s5g/s8A_arm8_ram`, vsync `869`) draws, through `ot-soft`, the frame retail shows at `879` to the pixel, and its packets name what parted: `422` semi-transparent `GT3` shards (page `0xA8`, CLUT `0x7A00`) from fourteen ring nodes on one seat, deformation row `0`, `+0x7A` at `640` rising `64` a pass, render scale `+0x72` at `0xE00` falling `0x100` a pass.
-The port built each ring already scaled and shattered that, so every corner rounded once more ahead of a push of six centroids, and `288` of the `422` shards stood a pixel off. Shattered in the build's halfwords and scaled after ([the shatter port](../subsystems/renderer/shatter.md#port)), `398` stand on retail's corners, the paired frame differs in `12` pixels of one step, arm 8 reads `.9997` and arm 9 `.9962`. The creature's own re-forming body (`536` `FT3`, page `0x17`) takes its shards on the GTE's eye points. Grade `capture`.
-Slippery's arm 10 (`.977`) holds retail's `rand()` words, damage and camera; the recording lacks the rain streaks that lean one way, which is PCSX-Redux's shaded-line routine and not the game's ([its notes](../subsystems/cast-module/notes-summon-holds.md#prot-0920-slippery)).
-Viguro's arm-12 bolts, the same ribbon call, land stroke for stroke on retail's, pass for pass, leaving one-pixel fringes along each segment. A RAM image of its lowest frame (vsync `1289`) pairs every bolt packet and all `172` of the green streak packets with the census of the paired tick (`1356`) at a median offset under a pixel, none moved, so the arm's residual is below the packet: the rasteriser's edges, not the geometry.
-Theeder's first sweep frame, where retail holds a screen-wide wedge ([its notes](../subsystems/cast-module/notes-seru.md#prot-0904-theeder)). The engine's census on the paired tick (`1193` of the `0x82` film) holds arm 11's exit packet, the core alone from the root `(181, 130)` to the rest tip, which stands behind the eye and saturates to `(-1024, 1023)`; its first fan pair comes a tick later (`1194`) and projects through arm 12's framing (root `(162, 98)`). Retail's frame holds that pair through arm 11's view, so the first sweep pass's packet is both a pass early and a view late against the port's.
-The disassembly settles which pass draws what. Arm 11's exit pass arms the instant cut to arm 12's framing (`FUN_801D829C`, frame count `1`, at `0x801F7814`) and then calls the fan routine on the rest tip (`0x801F792C`), which finds the count arm 10 zeroed (`0x801F7760`) and draws the core alone; the pass stores the next arm (`0x801F7F04`) and returns, so nothing of arm 12 runs on it. Arm 12's first pass draws the one pair. Both project through `FUN_800195A8`'s `RotTrans` on whatever matrix the GTE holds.
-The recording's frames show what that order makes of the cut: the last charge pass (`244`) is on screen at vsyncs `1141` / `1143` in arm 11's close shot, and the next two shots already hold arm 12's scene with the pair; the exit pass's core-alone frame is never captured. Read so, the cut a module arms shows on the following pass's scene, whose packets project through the view the exit pass drew: retail's paired frame is the first sweep pass, the engine's tick (`1193`) the exit pass, whose scene already shows the cut.
-Landing Theeder's module shots a pass late in the engine (a trial over every shot of `0x82`) dropped the film `.998` to `.988`, since every other frame of the film pairs on the cut as the engine lands it; the residual is the pairing of that one frame, not the module. Grade `disassembly` + `capture`.
-An arm low on the plain seat alone is the recording's pacing, not the director ([the image table](../tooling/cast-sequence-oracle/image-table.md#a-plain-films-low-arm-can-be-the-recordings)). Grade `capture`.
+**Question.** When a player's Seru cast is replayed on retail's own frame steps, why do a few of its arms still score below the rest, and is the cause in the port?
 
-The arms that closed are in the settled register ([battle](re-settled-threads/battle.md)) and on the [cast module](../subsystems/cast-module/notes-summon-creatures.md) page.
+**Why it matters.** On retail's steps the pacing is out of the comparison, so a low arm is either a drawing error in the port or a fault of the recording or the comparison. Each has to be told apart before anything is changed.
 
-Freed's arm 4 (`0x8A` film, `.906` at its lowest, retail vsync `653`, engine tick `677`) was the scoring instrument, not the arm. Under the PCSX-Redux instrument (`LEGAIA_PSX_CAPTURE_RASTER=pcsx-redux`) the engine drew one-pixel dark and bright lines along the crystals' quad seams that neither the recording nor the engine's console-rule frame shows (`(2, 2, 2)` in 5-bit where retail reads `(24, 31, 31)`).
-The crystals are a raised node's far-arm mesh, which retail links as two `GT3` packets fanned on `v0`-`v3`. Emitted as a fan on shared corners, the primitive plan read each pair as one `GT4` in packet order, the instrument took the quad as folded, and its widening margins pointed inward ([the fan's record](../subsystems/renderer-port/gpu-rules.md#a-far-arm-fan-is-two-triangles)).
-Drawn as two triangles under the instrument, the seams close on the `0x8A` film, the `0x90` film, whose creature and floor slab take the same arm, and the enemy set's `teien_berserker_pre_stone_circle__B9` (`.9973`). No film and no battle still falls. Grade `disassembly` + `capture`.
+**Established.** Most of the low arms are explained. In the table, *cause* says whether the difference is in the port, in the recording or in how frames are paired. Scores are per pair of frames, with `1.000` identical.
 
-Kemaro's bite (PROT 0918) parts by one pass. On the `0x90` film (retail vsync `2303`, engine tick `2204`, `.977`) the frame that first shows the bite's ring and cross still holds the spear in retail, on its way out of the right edge, and the port's spear is gone; the frame before it, retail's spear stands at rest and the port's has started (`.988`). The arm's close stands at `.999`. Arm 19 is the film's other low run (`.973`). Grade `capture`.
+| Cast and arm | Cause | State |
+|---|---|---|
+| Kemaro (PROT 0918, `0x90` film), arm 13 | The port's spear leaves the jaws a pass before retail's | open |
+| Kemaro, arm 19 | Not known; `.973` | open |
+| Ozma, arms 8 and 9 | Frame pairing | explained |
+| Ozma, arms 7 and 8, body close-up | The port cut the creature's quads on the wrong diagonal | fixed |
+| Zenoir, arms 7 and 8 | The port placed the ray groups a pass ahead; the camera's focus | fixed |
+| Freed (`0x8A`), arms 8 and 9 | The port scaled the rings before shattering them | fixed |
+| Freed, arm 4 | The scoring instrument | fixed |
+| Slippery, arm 10 | The recording emulator's line drawing | explained |
+| Viguro, arm 12 | Rasteriser edges, under a pixel | explained |
+| Theeder (`0x82`), first sweep frame | Frame pairing | explained |
+| Done band close-up, `0x90` film and Rogue Thunder | The port's floor did not follow the focus height | fixed |
+| `s84`, Done band | Camera yaw | fixed |
 
-The `0x90` film's lowest run was not an arm. The Done band's close-up under the magic-level banner (state `0x51`, retail vsyncs `2611..2647`) read `.75` a pair with the camera equal on every channel the film compares, the pixels parting only on the near floor below row `141`. The band eases the focus height back to `0` from where the cast left it, and retail's floor stands at the focus height, which the port's stood under ([the grid follows the focus](../subsystems/battle-stage-camera/background.md#the-grid-follows-the-focus)).
-With the floor lifted the run reads `1.000` and the film rises on retail's steps and words; Rogue Thunder's capture arm `0x6A` band (`.806` over `53` passes) was the same floor, and its film rises with it. No other film of the Seru and enemy sets moves. Grade `disassembly` + `capture`.
+An arm that is low only on the plain run reflects the recording's pacing and not the director ([the image table](../tooling/cast-sequence-oracle/image-table.md#a-plain-films-low-arm-can-be-the-recordings)). Grade `capture`. The arms that closed are also in the settled register ([battle](re-settled-threads/battle.md)) and on the [cast module](../subsystems/cast-module/notes-summon-creatures.md) page.
 
-`s84`'s Done band (`.66` a pair over `28` passes) was the [camera's](#the-battle-camera-against-retail) yaw ladder, the pass Gizam's release ends priced on the wrong arm; re-priced, the band reads `.99` and up and the film `.9989`. Grade `disassembly` + `capture`.
+#### Kemaro's bite
 
-Ozma's body close-up (`sA0` arms 7 and 8, `.82` a pair) was the creature's quads cut along the wrong diagonal. The creature's node raises `+0x42`, which sends its objects through the table renderer, and that renderer fans each quad from its first corner as two `GT3`s on `v0`-`v3`, each in its own bucket ([a raised actor's quads](../subsystems/renderer/mesh-leaf.md#what-a-raised-0x42-draws)); the port drew them as the dispatcher's `GT4`, cut on `v1`-`v2`.
-A RAM image of the arm, drawn by `ot-soft`, reproduces retail's frame to the pixel and holds `169` of the creature's quads as such pairs, and a `--watch` on one packet finds the fan's stores (`0x80027CD8`, `0x80027E68`).
-Re-cut on both hosts, every Seru film whose creature raises `+0x42` rises and no film falls: `sA0`, `s9E` `.9987`, `s8D` `.9973`, `s8B` `.9982`, `s99` (with its row's clip and shadow radius since ported) `.9998`, Thunder Needle `.9914`. Grade `disassembly` + `capture`.
+The port is one pass early. On the `0x90` film (retail vsync `2303`, engine tick `2204`, `.977`) the frame that first shows the bite's ring and cross still holds the spear in retail, on its way out of the right edge, and the port's spear is gone. In the frame before it, retail's spear is at rest and the port's has started to move (`.988`). The arm's close reads `.999`. Arm 19 is the film's other low run (`.973`). Grade `capture`.
 
-**Next step.** For Kemaro, a `--retail-parts` recording of arm 13: which pass first adds to the spear's node, against the port's first step of it ([where a film leaves retail's words](../tooling/cast-sequence-oracle/seru-set.md#where-a-plain-film-leaves-retails-words)).
+#### Ozma
+
+Arms 7 to 9, the bolts, read about `.98` with the `rand()` stream intact. The bolts of arms 8 and 9 match retail's packet for packet. RAM images of arm 8 (vsyncs `1450`, `1460`, `1480`), read against the engine's primitive census (`LEGAIA_DIAG_BATTLE_PRIMS_TICKS`), pair all `36..39` of each table's bolt packets with none moved, on the ticks that table was built on (record 1 of `1460` with ticks `1004..1006`, record 0 with `1008..1010`). What lowers the score is which pass's ring the paired frame shows.
+
+The body close-up (`sA0` arms 7 and 8) read `.82` a pair because the port cut the creature's quads along the wrong diagonal. The creature's node raises `+0x42`, which sends its objects through the table renderer. That renderer fans each quad from its first corner as two `GT3`s on `v0`-`v3`, each in its own bucket ([a raised actor's quads](../subsystems/renderer/mesh-leaf.md#what-a-raised-0x42-draws)), and the port drew them as the dispatcher's `GT4`, cut on `v1`-`v2`.
+A RAM image of the arm, drawn by `ot-soft`, reproduces retail's frame to the pixel and holds `169` of the creature's quads as such pairs. A `--watch` on one packet finds the fan's stores (`0x80027CD8`, `0x80027E68`).
+
+With the quads cut retail's way on both hosts, every Seru film whose creature raises `+0x42` rises and no film falls: `sA0`, `s9E` `.9987`, `s8D` `.9973`, `s8B` `.9982`, `s99` (with its row's clip and shadow radius since ported) `.9998`, Thunder Needle `.9914`. Grade `disassembly` + `capture`.
+
+#### Zenoir
+
+Arm 7's difference was the position of its rays. A RAM image inside the arm (`captures/film-retail/_w81-s5d/s86_arm7_ram`, retail vsync `1101`) holds the two live ray groups with the engine's own words on the same clip cursor. Each ray's radii, spin and phase are equal (`(45, 549)` at `371`, phase `256`), so the `rand()` draws are retail's. The groups' positions differed:
+
+| Group | Retail | Port |
+|---|---|---|
+| First | `(278, -334, -2540)` | `(278, -336, -2542)` |
+| Second | `(278, -338, -2546)` | `(278, -339, -2546)` |
+
+The stager places them on the creature's display position `+0x3C..+0x40`. Only the draw's pose decode `FUN_8004998C` stores those words, and the stager runs in a part's tick ahead of that pass's draw. Retail's point is therefore the centroid of the clip cursor one pass back (`-334` at cursor `544`, where the port read `560`'s `-336`). Placed on the position the previous pass drew with, the arm reads `.994` and the film `.9953`; a position one pass ahead costs the arm `.06`. Gizam's stager arms 4 and 5 read the same point (`s84` `.9905`). Grade `disassembly` + `capture`.
+
+The arm's last frame and arm 8's six pairs were the camera's focus, which arm 7 cuts to the creature's body pair. The creature's last frame blends toward the clip queued behind it ([the HP word](../subsystems/cast-module/damage-draws.md#the-creatures-hp-word-opens-its-last-frames-blend)), and with that the film reads `.9984`. Grade `disassembly` + `capture`.
+
+#### Freed's assembly
+
+In `0x8A` arms 8 and 9 the port did two steps in the wrong order. A RAM image of arm 8 (`captures/film-retail/_w81-s5g/s8A_arm8_ram`, vsync `869`) draws, through `ot-soft`, the frame retail shows at `879` to the pixel. Its packets are `422` semi-transparent `GT3` shards (page `0xA8`, CLUT `0x7A00`) from fourteen ring nodes on one seat, with deformation row `0`, `+0x7A` at `640` rising `64` a pass, and render scale `+0x72` at `0xE00` falling `0x100` a pass.
+
+The port built each ring already scaled and shattered that, so every corner rounded once more ahead of a push of six centroids, and `288` of the `422` shards were a pixel off. Shattered in the build's halfwords and scaled after ([the shatter port](../subsystems/renderer/shatter.md#port)), `398` are on retail's corners, the paired frame differs in `12` pixels of one step, arm 8 reads `.9997` and arm 9 `.9962`. The creature's own re-forming body (`536` `FT3`, page `0x17`) takes its shards on the GTE's eye points. Grade `capture`.
+
+#### Freed's arm 4
+
+The scoring instrument caused this one (`0x8A` film, `.906` at its lowest, retail vsync `653`, engine tick `677`). Under the PCSX-Redux instrument (`LEGAIA_PSX_CAPTURE_RASTER=pcsx-redux`) the engine drew one-pixel dark and bright lines along the crystals' quad seams, which neither the recording nor the engine's console-rule frame shows (`(2, 2, 2)` in 5-bit where retail reads `(24, 31, 31)`).
+
+The crystals are a raised node's far-arm mesh, which retail links as two `GT3` packets fanned on `v0`-`v3`. Emitted as a fan on shared corners, the primitive plan read each pair as one `GT4` in packet order. The instrument then took the quad as folded, and its widening margins pointed inward ([the fan's record](../subsystems/renderer-port/gpu-rules.md#a-far-arm-fan-is-two-triangles)).
+Drawn as two triangles under the instrument, the seams close on the `0x8A` film, on the `0x90` film, whose creature and floor slab take the same arm, and on the enemy set's `teien_berserker_pre_stone_circle__B9` (`.9973`). No film and no battle still falls. Grade `disassembly` + `capture`.
+
+#### Slippery and Viguro
+
+Slippery's arm 10 (`.977`) has retail's `rand()` words, damage and camera. The recording lacks the rain streaks that lean one way. PCSX-Redux's shaded-line routine leaves them out, and the game draws them ([its notes](../subsystems/cast-module/notes-summon-holds.md#prot-0920-slippery)).
+
+Viguro's arm-12 bolts use the same ribbon call and land on retail's stroke for stroke and pass for pass, leaving one-pixel fringes along each segment. A RAM image of its lowest frame (vsync `1289`) pairs every bolt packet and all `172` of the green streak packets with the census of the paired tick (`1356`) at a median offset under a pixel, none moved. The residual is in the rasteriser's edges and not in the geometry.
+
+#### Theeder's first sweep frame
+
+On this frame retail shows a screen-wide wedge ([its notes](../subsystems/cast-module/notes-seru.md#prot-0904-theeder)) that the paired engine frame lacks, because the two frames belong to different passes. The engine's tick is the exit pass of arm 11, and retail's frame is the first pass of arm 12.
+
+In the disassembly, arm 11's exit pass arms the instant cut to arm 12's framing (`FUN_801D829C`, frame count `1`, at `0x801F7814`) and then calls the fan routine on the rest tip (`0x801F792C`). The routine finds the count arm 10 zeroed (`0x801F7760`) and draws the core alone. The pass stores the next arm (`0x801F7F04`) and returns, so nothing of arm 12 runs on it. Arm 12's first pass draws the one fan pair. Both project through `FUN_800195A8`'s `RotTrans` on whatever matrix the GTE holds.
+
+The engine's census on the paired tick (`1193` of the `0x82` film) holds arm 11's exit packet, the core from the root `(181, 130)` to the rest tip, which is behind the eye and saturates to `(-1024, 1023)`. Its first fan pair comes a tick later (`1194`) and projects through arm 12's framing (root `(162, 98)`). Retail's frame holds that pair through arm 11's view.
+
+In the recording, the last charge pass (`244`) is on screen at vsyncs `1141` / `1143` in arm 11's close shot, and the next two shots already hold arm 12's scene with the pair. The exit pass's core-alone frame is never captured. A cut armed by a module therefore shows on the following pass's scene, whose packets still project through the view the exit pass drew. Grade `disassembly` + `capture`.
+
+#### The Done band's close-up
+
+The `0x90` film's lowest run is in the Done band, in the close-up under the magic-level banner (state `0x51`, retail vsyncs `2611..2647`). It read `.75` a pair with the camera equal on every channel the film compares, and the pixels differed only on the near floor below row `141`. The band eases the focus height back to `0` from where the cast left it. Retail's floor stays at the focus height and the port's stayed below it ([the grid follows the focus](../subsystems/battle-stage-camera/background.md#the-grid-follows-the-focus)).
+
+With the floor lifted the run reads `1.000` and the film rises on retail's steps and words. Rogue Thunder's capture arm `0x6A` band (`.806` over `53` passes) had the same cause, and its film rises with it. No other film of the Seru and enemy sets moves. Grade `disassembly` + `capture`.
+
+`s84`'s Done band (`.66` a pair over `28` passes) was the [camera's](#the-battle-camera-against-retail) yaw, from the pass at the end of Gizam's release being priced on the wrong arm. Priced on the right one, the band reads `.99` and up and the film `.9989`. Grade `disassembly` + `capture`.
+
+**Ruled out.**
+
+- Landing Theeder's camera shots a pass later in the engine. Tried on every shot of `0x82`, it lowered the film from `.998` to `.988`, because every other frame of the film pairs on the cut as the engine lands it. Grade `disassembly` + `capture`.
+- Giving a module arm's own spawn on the body point (`SpawnAnchor::CreatureBody`, `CreatureBodyFacing`) the one-pass delay that Zenoir's ray groups need. Placed on the position the previous pass drew with, Mule's arms 14 and 15 (PROT 0929) fall `.13` and `.37` a pair and Viguro's arm-7 spawns `.017`, while Gizam's arm 7 and Kemaro's films do not move. Those anchors keep the live position. Grade `capture`.
+
+**Next step.** For Kemaro, a `--retail-parts` recording of arm 13, to find which pass first adds to the spear's node in retail and compare it with the port's first step ([where a film leaves retail's words](../tooling/cast-sequence-oracle/seru-set.md#where-a-plain-film-leaves-retails-words)).
 
 ### The party arts' frame cost
 
-**Known.** What is left of the party arts' films (`scripts/ci/film-sets/arts.txt`) is the frame step, and of the step a handful of passes whose price sits within a few hblanks of the `0x2D1` rung, the cost at which a frame takes one more vsync. The terms read off the PCSX-Redux recordings are the polygon base, the close shot's base, the shout's own pass, a voice line's span in passes, where a shout's polls end, an effect's ring builds and a weapon trail's sweep. The census and the span law price them, both on by default (`WorldToggles::battle_poly_frame_cost`, `battle_frame_span_law`), with the arts shout's seek timing (`World::time_arts_voice_seek`). The paragraphs below state each term and what a trial of the alternatives reads.
+**Question.** Why do the films of the party's arts score below retail, and which of their frames still take the wrong number of vsyncs?
 
-**Where the films stand.** On the recording's own steps (`--retail-steps`) the arts set reads `.9944` against `.9835` plain, so the step is worth about `.011` of the set's image. The census on retail's trajectory (`film-step-model.py`) reads retail's step on `.988` of the census-priced passes once retail's raw entries over `0x2BC` are scored (`.998` with them left out, which hid the `0x2D1` rung), the grounded table on `.994`. A plain run reads it on `.980` of frames (`film-step-model.py --plain`), and every cue of the set lands, Tri-Somersault's `0x019` and Super Ironhead's `18` included.
+**Why it matters.** The voice lines and banners of the arts are timed on vsyncs. If the port's frames are shorter than retail's, the voice and the banner outlast the action.
 
-Of the `45` plain passes off retail's step, `13` are frames retail runs over `0x2D0` that the census prices under it (Heaven's Drop, Tri-Somersault's one pass at `713`, the Chains' `0x1F` at `719`, the first loaded pass of a seeking shout), `30` are frames retail runs at `676..719` that the census prices `721..750` (Heaven's Drop, the Flying Knees, the Chains' and Tri-Somersault's `0x20`, Dragon Fangs' lone ghost), and two sit on the `0x1FF` rung in the Done band. The over-priced thirty are the HUD an arts frame shows and the fight's own offset.
+**Established.** What is left of the arts films (`scripts/ci/film-sets/arts.txt`) is the frame step, and within the step a few passes whose price is within a few hblanks of `0x2D1`, the cost at which a frame takes one more vsync. On the recording's own steps (`--retail-steps`) the set reads `.9944` against `.9835` plain, so the step is worth about `.011` of the set's image. Every cue of the set lands, Tri-Somersault's `0x019` and Super Ironhead's `18` included.
 
-Two runs of clamped frames are work the census's flat units do not carry; each is priced by a term of its own, on by default. Frost Breath's eight `0x20` passes carry two texture-`1` ring builds at `38928` cycles each, `36` hblanks ([the ring builds](../subsystems/battle-stage-camera/frame-cost-cd.md#the-ring-builds)); Tri-Somersault's slow-motion `0x1E` passes carry Vahn's sixteen-step weapon-trail sweep, sixteen keyframe decodes a frame, `81` to `106` hblanks where the unit priced `43` ([a weapon trail's sweep](../subsystems/battle-stage-camera/frame-cost-hud.md#a-weapon-trails-sweep)). Without the two terms the arts read `.9862`, a plain run's step on `.979` of frames and `56` passes off; with the HUD and the list walk beside them, `.9912`, `.988` and `33`.
+| Run | Passes on retail's step |
+|---|---|
+| Census on retail's trajectory (`film-step-model.py`), retail's raw entries over `0x2BC` scored | `.988` |
+| The same with those entries left out, which hides the `0x2D1` threshold | `.998` |
+| Grounded table on retail's trajectory | `.994` |
+| Plain run (`film-step-model.py --plain`) | `.980` of frames |
 
-Heaven's Drop keeps `16` of them (`13` with the opt-ins): its late `0x20` frames price `20` to `35` over retail's `687..716` through the dead target's sink with the counts and the walk's own cost matching the interpreter's, the leaves' triangle prices over their leaves' ([what the fitted prices trade](../subsystems/battle-stage-camera/frame-cost-leaves.md#what-the-fitted-prices-trade)).
+Four terms bring the plain runs closer. The ring builds and the weapon trail are on by default. The HUD an arts frame shows and the actor render's list walk are opt-in. The rows come from different recordings of the same films, so compare them only approximately; where a row has its own baseline it is given:
 
-The over-priced eight are the HUD an arts frame shows, two plaques where the leaves' intercept holds a strike's: priced, with the actor render's list walk, the arts read `.9878`, a plain run's step agrees on `.985` of frames and `41` passes stay off, but two strike films fall past `.01`, so both terms stay opt-in ([the HUD a frame shows](../subsystems/battle-stage-camera/frame-cost-hud.md#the-hud-a-frame-shows)).
+| Plain run | Set score | Frames on retail's step | Passes off |
+|---|---|---|---|
+| All four terms off | `.9862` | `.979` | `56` |
+| Ring builds and weapon trail on (the default) | `.9870` | `.983` | `45` of `2698` |
+| All four on | `.9912` | `.988` | `33` |
+| HUD and list walk on, the other two not yet priced | `.9878` from `.9835` | `.985` from `.980` | `41` |
 
-Neither fall is a term priced wrong: Frog's strike sits on the `0x1FF` rung under the second blank's interrupt and agrees with retail's step on more passes with the terms than without, and Neo Grude's frames price over retail's before either term ([the second blank's gap](../subsystems/battle-stage-camera/frame-cost-leaves.md#the-second-blanks-gap)). What would let them on is the strikes' per-fight offset, not another term.
+Grade `capture`.
 
-No draw term stands behind the worst rows: on the recording's steps Dragon Fangs reads `.997` with its return state at `.995` or over, so neither a separation push (`FUN_80050BB8`) nor a missing effect parts its return from retail's: a plain run's one pass off retail's step is the lone-ghost pass ([the knife edge](../subsystems/battle-stage-camera/frame-cost-hud.md#the-knife-edge-on-retails-own-code)), `716` on retail and `745` on the leaves (`738` with the opt-in terms), on a stretch the fight prices `13` to `22` over retail either side of it, and the clip runs a game tick ahead from there to the Done band; the lowest parts left on those steps are the opening pairs of films that begin inside a shout (Flying Knee's `0x1F`, `.923` over `23` pairs). Grade `capture`.
+#### The passes that are off
 
-**The Super Arts' return.** The return state `0x20` of a Super Art opens in slow motion with the ground grid's gate closed and the backdrop pair fading, and a share charged on the backdrop pair's flag charges those frames the grid's walk: `--cd-trace` recordings read them at `2.78` times the leaves' work where every frame that draws the grid reads `3.11`. The share follows the grid's gate ([the backdrop share is the grid's walk](../subsystems/battle-stage-camera/frame-cost-leaves.md#the-backdrop-share-is-the-grids-walk)), and Dragon Fangs' return runs its polled passes on retail's lengths: `.939` against `.923`, Heaven's Drop `.987` against `.973`, Super Ironhead `.996` against `.985`. Grade `disassembly` for the gate, `capture` for the ratios and films.
+Of the `45` plain passes off retail's step:
 
-**The base under a close shot.** `battle_jou_party_gala_super_ironhead_super_open` stands with one Theeder alive and costs `442` hblanks a bare `0x1E` frame, where the action-state table's full-party row is `622`. The census counts what the shot links, so it holds this case: the film's frames are off retail's step on `2` of `223`, both within `25` hblanks of an edge.
+- `13` are frames retail runs over `0x2D0` that the census prices under it: Heaven's Drop, Tri-Somersault's one pass at `713`, the Chains' `0x1F` at `719`, and the first loaded pass of a seeking shout.
+- `30` are frames retail runs at `676..719` that the census prices `721..750`: Heaven's Drop, the Flying Knees, the Chains' and Tri-Somersault's `0x20`, and Dragon Fangs' lone ghost. The cause is the HUD an arts frame shows and the fight's own offset.
+- `2` are at the `0x1FF` threshold in the Done band.
 
-**An arts shout's own pass.** The commit that issues the shout costs over `0x2D0` itself (Tri-Somersault's `--cd-trace` recording issues `SeekL` inside frames `1509` and `1539`), and the seek timing loads it ([an arts shout's seek](../subsystems/battle-stage-camera/frame-cost-cd.md#an-arts-shouts-read)). On Slash Kick and Sonic Javelin the shout's first polled frame runs `6` and `7` vsyncs on both sides and the next `8`, but on step `3` where retail's runs `4`: retail's commit frame costs over `0x2D0` (Sonic Javelin's `737` on a `--cd-trace` recording, its `CdlSetloc` / `CdlSeekL` interrupts `8` hblanks of it) and the port's `714`.
-Adding the three interrupts to the cue pass seats retail's step on Sonic Javelin and the film falls `.9664` to `.9506`, so it is not ported. Grade `capture`.
+Heaven's Drop accounts for `16` of them (`13` with the opt-ins). Its late `0x20` frames price `20` to `35` over retail's `687..716` through the dead target's sink. The counts and the walk's own cost match the interpreter's, and the excess is in the leaves' triangle prices ([what the fitted prices trade](../subsystems/battle-stage-camera/frame-cost-leaves.md#what-the-fitted-prices-trade)).
 
-**A polled frame's length.** On retail's trajectory (`--cd-trace` recordings, each engine pass on the recording's step) a fully polled frame that draws the grid costs `3.11` times the leaves' work at the median, `3.08` to `3.16` film by film, and `2.90` times its own cost less the CD interrupt spans on every film. Over those `356` frames the span lands on retail's vsync count for `.86` at a ratio of `3.1` and `.77` at `3.2` (`frame_clock::ARTS_SHOUT_CENSUS_RATIO_MILLI`). A plain run still reads better at `3.2`: with `3.11` the set's mean reads `.9821` (Tornado Flame `-.0196`, Dragon Fangs `-.0104`), so the default stays ([an arts shout's window](../subsystems/battle-stage-camera/frame-cost-cd.md#an-arts-shouts-window)). Grade `capture`.
+The HUD an arts frame shows is two plaques, where the leaves' intercept holds a strike's. The HUD and list-walk terms stay opt-in because two strike films fall by more than `.01` with them ([the HUD a frame shows](../subsystems/battle-stage-camera/frame-cost-hud.md#the-hud-a-frame-shows)). Neither fall comes from a wrong price in those terms. Frog's strike is at the `0x1FF` threshold under the second blank's interrupt and agrees with retail's step on more passes with the terms than without. Neo Grude's frames price over retail's before either term ([the second blank's gap](../subsystems/battle-stage-camera/frame-cost-leaves.md#the-second-blanks-gap)).
 
-Each loaded pass is a knife edge at either ratio: Super Ironhead's first shout prices three frames `1565..1581` where `1558` parts six vsyncs from seven, and a frame a vsync long moves every later pass boundary under the line.
+#### Terms that price an arts frame
 
-**Where a shout's polls end.** The stop watch pauses the drive `13.7` vsyncs and `12` a thousand of the span past the clip's span, counted from its `CdlReadS` (twenty-six shouts of the arts films' `--cd-trace` recordings, spans `44` to `366`), and the read goes out `3.20` vsyncs after the seek on a seeking shout. The port's window ends there, to the hblank, and the pass the `Pause` lands in runs its remaining work at full speed. The image channel pairs on the game clock and does not move (`.9835` against `.9834`); over the films' `65` strike-state segments the port's ticks stand `52` vsyncs from retail's summed film by film, against `123`, and `8936` in all against retail's `8938`. Grade `capture`.
+The census and the span law price these frames, both on by default (`WorldToggles::battle_poly_frame_cost`, `battle_frame_span_law`), with the arts shout's seek timing (`World::time_arts_voice_seek`). A *shout* is an art's voice clip, and a *polled* frame is one the clip's CD polling stretches.
 
-A module line's polled frames take the same share of the CPU as an arts shout's: the polls' share is one law, and the lines differ in the census's work ([the polls' share is one law](../subsystems/battle-stage-camera/frame-cost-cd.md#the-polls-share-is-one-law)).
+| Term | What it adds |
+|---|---|
+| The polygons a shot links | Retail's unloaded frames on the arts and strike films read `35 + .181` a linked polygon (rms `39` hblanks, the step right on `.93` of frames held out by film) against the table's rms `84` and `.76`. The enemy casts' Done-band settles run from `300` to `688` on a full party along the same line. This is the [census](../subsystems/battle-stage-camera/frame-cost-census.md#the-census), on by default on both hosts. |
+| Ring builds | Frost Breath's eight `0x20` passes carry two texture-`1` ring builds at `38928` cycles each, `36` hblanks ([the ring builds](../subsystems/battle-stage-camera/frame-cost-cd.md#the-ring-builds)). |
+| Weapon trail | Tri-Somersault's slow-motion `0x1E` passes carry Vahn's sixteen-step sweep, sixteen keyframe decodes a frame, `81` to `106` hblanks where the unit priced `43` ([a weapon trail's sweep](../subsystems/battle-stage-camera/frame-cost-hud.md#a-weapon-trails-sweep)). |
+| A close shot's base | `battle_jou_party_gala_super_ironhead_super_open`, with one Theeder alive, costs `442` hblanks a bare `0x1E` frame, where the action-state table's full-party row is `622`. The census counts what the shot links, so the film is off retail's step on only `2` of `223` frames, both within `25` hblanks of a threshold. |
 
-**What the census missed under the lines.** With the effect nodes' ring builds and the far-arm parts priced, `3.2` times the leaves' work reads the enemy lines' fully polled spans on retail's count for `.634` of `6200` frames against `.432` ([the ring builds](../subsystems/battle-stage-camera/frame-cost-cd.md#the-ring-builds)). Filmed, the builds and far-arm terms move the four sets by `-.0056` summed over `226` films, and with the polled-leaf price Call Wave's arm 3 falls (`-.046` lone target), its image following the pass the line ends on: the line's end to the pass is what the terms wait on. Grade `capture`.
+Grade `capture`.
 
-**The base is the polygons a shot links.** On the arts and strike films retail's unloaded frames read `35 + .181` a linked polygon (rms `39` hblanks, the step right on `.93` of frames held out by film) against the table's rms `84` and `.76`, and the enemy casts' Done-band settles run from `300` to `688` on a full party along the same line. Body triangles, their on-screen share and the ground grid's drawn cells, the counts the world holds, do not predict the linked count held out by film ([the step agreement table](../tooling/cast-sequence-oracle.md#the-step-agreement-table)).
+#### The Super Arts' return
 
-The polygon pricing is the [census](../subsystems/battle-stage-camera/frame-cost-census.md#the-census), on by default on both hosts.
+The return state `0x20` of a Super Art opens in slow motion, with the ground grid's gate closed and the backdrop pair fading. The share charged for the backdrop follows the grid's gate, because what it pays for is the grid's walk ([the backdrop share is the grid's walk](../subsystems/battle-stage-camera/frame-cost-leaves.md#the-backdrop-share-is-the-grids-walk)). `--cd-trace` recordings read the return's frames at `2.78` times the leaves' work, and every frame that draws the grid at `3.11`. Charged on the backdrop pair's flag, those frames would pay for a walk they do not make.
 
-**A voice line's span in passes.** A frame under the polls runs `6` to `9` vsyncs on the recordings and `5` with the span law off, so with it off Tornado Flame's `357`-vsync line covers about `50` of retail's passes and `70` of the port's: its return state `0x20` runs on under the polls and reads `.795`, and the *HYPER ARTS!!* banner, timed on vsyncs, outlasts retail's against the action. The [span law](../subsystems/battle-stage-camera/frame-step.md#a-frames-span) prices the span and is on by default.
+With the share on the gate, Dragon Fangs' return runs its polled passes on retail's lengths (`.939` against `.923`), Heaven's Drop reads `.987` against `.973` and Super Ironhead `.996` against `.985`. Grade `disassembly` for the gate, `capture` for the ratios and films.
 
-Counting the span in passes off the table's work (each loaded pass draining the line by the vsyncs retail's frame would run) reads the enemy sample's step agreement `.860` against `.817` without it, and its films `.9388` against `.9417`: the table's work is too far from a frame's own, and Aluru Cannon's `0x2B`, loaded through all of retail's `317` vsyncs, runs out of line early. What holds is the narrow case: the same count read only at the Done band ([a spent voice line loads no Done-band frame](../subsystems/battle-stage-camera/frame-cost-gpu.md#a-voice-line-loads-no-done-band-frame)).
+#### The commit that issues a shout
 
-Tri-Somersault's cue `0x019` stands between cursors `186` and `192` of the Somersault clip, a `6`-tick window that retail reaches one pass after the first lone ghost because the frame after that ghost runs step `3` (cursor `+18`, not `+24`). The port runs that frame on step `3` and the film plays all `28` cues. Grade `capture`.
+The commit pass that issues a shout itself costs over `0x2D0` (Tri-Somersault's `--cd-trace` recording issues `SeekL` inside frames `1509` and `1539`), and the seek timing loads it ([an arts shout's seek](../subsystems/battle-stage-camera/frame-cost-cd.md#an-arts-shouts-read)). On Slash Kick and Sonic Javelin the shout's first polled frame takes `6` and `7` vsyncs on both sides and the next `8`, but on step `3` where retail's runs `4`. Retail's commit frame there costs over `0x2D0` (Sonic Javelin's `737` on a `--cd-trace` recording, `8` hblanks of it its `CdlSetloc` / `CdlSeekL` interrupts) and the port's `714`. Grade `capture`.
 
-**Next step.** The HUD an arts frame shows and the actor render's list walk are priced and opt-in, because two strike films fall with them on; what would let them on is the strikes' [per-fight offset](#the-frame-steps-per-fight-offset), not another term. The passes left after that are knife edges with no term of their own.
+#### The length of a polled frame
+
+On retail's trajectory (`--cd-trace` recordings, each engine pass on the recording's step) a fully polled frame that draws the grid costs `3.11` times the leaves' work at the median, `3.08` to `3.16` film by film, and `2.90` times its own cost less the CD interrupt spans on every film. Each loaded pass is close to a threshold at either ratio: Super Ironhead's first shout prices three frames `1565..1581` where `1558` separates six vsyncs from seven, and a frame a vsync long moves every later pass boundary under the line. The ratio is `frame_clock::ARTS_SHOUT_CENSUS_RATIO_MILLI`:
+
+| Ratio | Frames on retail's vsync count, over `356` | Plain run |
+|---|---|---|
+| `3.1` | `.86` | set mean `.9821` at `3.11` (Tornado Flame `-.0196`, Dragon Fangs `-.0104`) |
+| `3.2` (the default) | `.77` | reads better ([an arts shout's window](../subsystems/battle-stage-camera/frame-cost-cd.md#an-arts-shouts-window)) |
+
+A module line's polled frames take the same share of the CPU as a shout's. The lines differ in the census's work ([the polls' share is one law](../subsystems/battle-stage-camera/frame-cost-cd.md#the-polls-share-is-one-law)). With the effect nodes' ring builds and the far-arm parts priced, `3.2` times the leaves' work reads the enemy lines' fully polled spans on retail's count for `.634` of `6200` frames against `.432` ([the ring builds](../subsystems/battle-stage-camera/frame-cost-cd.md#the-ring-builds)). Grade `capture`.
+
+#### Where a shout's polls end
+
+The stop watch pauses the drive `13.7` vsyncs plus `12` a thousand of the span after the clip's span, counted from its `CdlReadS` (twenty-six shouts of the arts films' `--cd-trace` recordings, spans `44` to `366`). On a seeking shout the read goes out `3.20` vsyncs after the seek. The port's window ends there, to the hblank, and the pass the `Pause` lands in runs its remaining work at full speed.
+
+The image channel pairs on the game clock and does not move (`.9835` against `.9834`). Over the films' `65` strike-state segments the port's ticks are `52` vsyncs from retail's summed film by film, against `123`, and total `8936` against retail's `8938`. Grade `capture`.
+
+#### The length of a voice line in passes
+
+A frame under the polls takes `6` to `9` vsyncs on the recordings and `5` with the span law off. Without the law, Tornado Flame's `357`-vsync line therefore covers about `50` of retail's passes and `70` of the port's. Its return state `0x20` runs on under the polls and reads `.795`, and the *HYPER ARTS!!* banner, timed on vsyncs, outlasts retail's against the action. The [span law](../subsystems/battle-stage-camera/frame-step.md#a-frames-span) prices the span and is on by default.
+
+Tri-Somersault's cue `0x019` falls between cursors `186` and `192` of the Somersault clip, a `6`-tick window. Retail reaches it one pass after the first lone ghost, because the frame after that ghost runs step `3` (cursor `+18`, not `+24`). The port runs that frame on step `3` and the film plays all `28` cues. Grade `capture`.
+
+**Ruled out.** All graded `capture`.
+
+- A missing draw term behind the lowest rows. On the recording's steps Dragon Fangs reads `.997` with its return state at `.995` or over, so neither a separation push (`FUN_80050BB8`) nor a missing effect separates its return from retail's. Its one plain pass off retail's step is the lone-ghost pass ([the knife edge](../subsystems/battle-stage-camera/frame-cost-hud.md#the-knife-edge-on-retails-own-code)): `716` on retail, `745` on the leaves and `738` with the opt-in terms, on a stretch the fight prices `13` to `22` over retail on either side. The clip runs a game tick ahead from there to the Done band. The lowest parts left on those steps are the opening pairs of films that begin inside a shout (Flying Knee's `0x1F`, `.923` over `23` pairs).
+- Charging the commit's three CD interrupts to the cue pass. It gives Sonic Javelin retail's step, and the film falls from `.9664` to `.9506`.
+- Predicting the linked polygons from body triangles, their on-screen share and the ground grid's drawn cells, which are the counts the world holds. They do not predict the linked count held out by film ([the step agreement table](../tooling/cast-sequence-oracle.md#the-step-agreement-table)).
+- Counting a voice line's span in passes off the action-state table's work, each loaded pass draining the line by the vsyncs retail's frame would take. The enemy sample's step agreement reads `.860` against `.817` without it, and its films `.9388` against `.9417`. The table's work is too far from a frame's own, and Aluru Cannon's `0x2B`, loaded through all of retail's `317` vsyncs, runs out of line early. The same count holds in one narrower case, read only at the Done band ([a spent voice line loads no Done-band frame](../subsystems/battle-stage-camera/frame-cost-gpu.md#a-voice-line-loads-no-done-band-frame)).
+- The ring-build and far-arm terms on enemy lines as they are. Filmed, they move the four sets by `-.0056` summed over `226` films, and with the polled-leaf price Call Wave's arm 3 falls (`-.046` lone target), because its image follows the pass the line ends on. The terms need the line's end to be right to the pass first.
+
+**Next step.** Remove the strikes' [per-fight offset](#the-frame-steps-per-fight-offset), which is what keeps the HUD and list-walk terms from being on by default. The passes left after that are within a few hblanks of a threshold and have no term of their own.
 
 ### A summon's opening on Mednafen
 
-**Known.** Priced on a seeking drive, the side-band stage drops `-1` to `5` vsyncs past the module's arm 1 on Orb, Theeder, Nighto and Swordie, where retail drops it `-1` to `9` past ([the side-band token](../subsystems/cast-module/cast-voice.md#the-side-band-token)). Grade `capture`.
+**Question.** How many vsyncs does each frame take in the opening states of a summon (`0x33` the close-up, `0x34` the flash, `0x35` after it) on Mednafen, and does the port price them the same?
 
-The flash's frames are retail's ring law over frames the interpreter reproduces. Frame-stepped Mednafen recordings of both states (`frame-cost-film.py --ram-out`, `captures/film-retail/_w76-s4c/mednafen-0x34/`),
-each frame's image seated in the retail interpreter (`battle-cost --frame-image --console-clock --mode irq`), read Mednafen's CPU word `gp+0x3A8` through `0x34` to within `5` hblanks on one-blank frames and `20` under on two-blank ones, the eighteen hblanks a blank Mednafen adds ([a Mednafen frame](../tooling/retail-frame-cost.md#a-mednafen-frame-in-the-interpreter)). Theeder's flash costs `371` falling to `149`, Nighto's `202` falling to `86`. Theeder's ring holds step `3` sixteen passes past the close-up's last `531`, then `2`; Nighto's opens on `3` for a pass, runs `2`, and ends on `1`. Grade `capture`.
+**Why it matters.** Mednafen models the CPU's cache, load and GTE timing, so its openings test the port's price on a clock PCSX-Redux does not have. A wrong step here also moves everything after it in the cast.
 
-The port's opposite steps were the still harness's, not its price. The retail-compare child seats the capture's step (`LEGAIA_BATTLE_FRAME_STEP='3,51'` on Theeder, `'3,52'` on Nighto) with the party cost step off, which is where `2` and `3` came from. Run plain on Mednafen's drive (`LEGAIA_BATTLE_CD_TIMING=mednafen`, the cast-sequence recorder `LEGAIA_DIAG_CAST_SEQ`), the port prices both close-ups `505` then `460` and both flashes a flat `460..462` (`measured_frame_cost`'s full-party row, read off PCSX-Redux's steps): Theeder's flash runs `3` four passes then `2`, Nighto's `2` throughout. Grade `capture`.
+**Established.** The retail interpreter accounts for Mednafen's frames, and the port's census counts what retail links. Priced on that census, the port runs retail's steps on Nighto and Swordie. On Theeder it prices the end of the close-up too low, so the flash falls to step `2` early.
 
-The census links what retail links under the flash. The Mednafen state is saved about `22` vsyncs into `0x34`, not on its first pass: the caster's cast clip loops on cursors `128..136` and leaves the loop `20` vsyncs before `0x35` on Mednafen, the port and PCSX-Redux alike, and `0x34` runs `60` vsyncs on the port and on PCSX-Redux's Nighto film (`_w69-seru/films/s85`). Held at that place, the port's census reads `506`, `505`, `498`, `462`, `449`, `437` and `422` where retail's table links `507`, `471`, `461`, `444`, `428` and `398`;
-both drop to the backdrop's `40` / `41` on the same pass, when the caster's body leaves the draw tick (`FUN_8001ADA4` stops calling the body draw `FUN_80048A08`; seated in the interpreter, `--mode groups`), and both fall to `24` / `25` by `0x35`.
-Before that place the port's `1031` packets are three bodies the close-up still frames, which the recording holds no frame of. From it on retail draws the caster's body alone: every other body keeps its lit word (`0x20080200` until `0x35`'s hide), and the draw tick leaves it out, as the port's draw plan does a pass or two later. Grade `capture`.
+#### Retail's frames
 
-Priced on the census on the console clock (`WorldToggles::battle_summon_opening_census`, on by default, `LEGAIA_BATTLE_SUMMON_OPENING_CENSUS=0` lowers it), the per-vsync step through `0x33..0x35` against the four Mednafen recordings (`_w73-s21/mednafen-summons`, aligned on `0x35`'s entry) reads `.797` on Nighto against `.464` on the band's row, `.895` on Swordie against `.737`, `.688` on Theeder against `.645`, and `.942` on Orb either way. Nighto's flash runs `3` to `33` vsyncs before `0x35` (retail `34`), then `2`, and enters `0x35` at `1`; Swordie's falls to `1` `13` vsyncs before (retail `16`). Grade `capture`.
+Frame-stepped Mednafen recordings of Theeder's and Nighto's openings (`frame-cost-film.py --ram-out`, `captures/film-retail/_w76-s4c/mednafen-0x34/`) were seated frame by frame in the retail interpreter (`battle-cost --frame-image --console-clock --mode irq`). It reads Mednafen's CPU word `gp+0x3A8` through `0x34` to within `5` hblanks on one-blank frames and `20` under on two-blank ones; Mednafen adds eighteen hblanks a blank ([a Mednafen frame](../tooling/retail-frame-cost.md#a-mednafen-frame-in-the-interpreter)). Grade `capture`.
 
-Theeder's does not. Retail's close-up tail climbs `488`, `499`, `505`, `506` and `531` on its ring, which holds step `3` sixteen passes past the `531` to `16` vsyncs before `0x35`; the census prices the same passes `476..489` on the console clock (`501..509` on PCSX-Redux's), and its last dear pass is the close-up's first, so the flash falls to `2` `44` vsyncs before. The linked counts agree there (`1574` and `1351` against retail's `1591` and `1350`), so the tail's excess is work the census does not count. Grade `capture`.
+| Summon | Cost of the flash | Steps |
+|---|---|---|
+| Theeder | `371` falling to `149` | `3` for sixteen passes past the close-up's last `531`, then `2` |
+| Nighto | `202` falling to `86` | `3` for a pass, then `2`, ending on `1` |
 
-Most of that excess is the `summon.dat` read. A frame-stepped recording of the tail with its RAM images (`captures/film-retail/_w76-s4d/mednafen-theeder-tail/`), each frame's image seated in the interpreter (`battle-cost --frame-image --console-clock --mode irq --pad-exchange`), reads Mednafen's word to `-7..+0` hblanks on the passes with the drive paused or seeking (`2911`, `2912`, `2916`, `2922`) and `13`, `15`, `19` and `14` hblanks short on passes while the drive streams the slot's sectors (`DriveStatus 5`, `2.5` sectors a vsync): about `1.9` hblanks a sector, which the interpreter, with no drive, does not run.
-The census's console price stands about `10` hblanks under the interpreter on the tail (`476..480` against `486..493`). Grade `capture`.
+#### What the flash links
 
-The tail's dearest pass is those sectors and one more vertical blank. Its word (`530`) stands `37` over the interpreter's `493`, where the streaming passes ahead of it stand `13` to `19` over. The recording samples every vsync: those passes are caught working on one vsync edge and waiting in `VSync` on the next, and the `530` pass is caught working on two (`23840`, `23841`). So it runs the streaming passes' `19` over, which carries it past the second edge, and a blank costs a Mednafen frame eighteen. Grade `capture`.
+The census links what retail links under the flash. Held at the same place in the cast, the port's census and retail's table read:
 
-A sector term alone would not move the step: it lifts the port's tail to about `495`, under the `512` rung and short of the second edge. The port crosses both only once the census's ten hblanks are in as well.
+| Source | Packets linked, pass by pass |
+|---|---|
+| Port | `506`, `505`, `498`, `462`, `449`, `437`, `422` |
+| Retail | `507`, `471`, `461`, `444`, `428`, `398` |
 
-The default ladder seed reads the same with the census pricing the opening and without it: part C reaches `35` of `35` milestones on its first attempt with no reload either way, part B `140` of `140`. The stream re-deals from the Caruban fight on, so the frames differ (the credits at `17598124` against `18041330`). Grade `capture`.
+Both drop to the backdrop's `40` / `41` on the same pass, when the caster's body leaves the draw tick (`FUN_8001ADA4` stops calling the body draw `FUN_80048A08`; seated in the interpreter, `--mode groups`), and both fall to `24` / `25` by `0x35`.
 
-The `CdlPause` behind the slot's last sector is no part of it. At vsync `23842` the `530` word is already written and the CPU waits in `VSync`, with the drive still reading (`DriveStatus 5`, command `6`) and the cast still in `0x33`; the pause stands in the next row, with the next pass drawing. That pass reads `454` against the interpreter's `451`, and the second slot's last pass `8` over: neither the command nor its first response costs a visible wait. Grade `capture`.
+The place matters because the Mednafen state is saved about `22` vsyncs into `0x34` and not on its first pass. The caster's cast clip loops on cursors `128..136` and leaves the loop `20` vsyncs before `0x35` on Mednafen, the port and PCSX-Redux alike, and `0x34` runs `60` vsyncs on the port and on PCSX-Redux's Nighto film (`_w69-seru/films/s85`). Before that place the port's `1031` packets are three bodies the close-up still frames, and the recording has no frame of them. From it on, retail draws the caster's body alone. Every other body keeps its lit word (`0x20080200` until `0x35`'s hide) and the draw tick leaves it out, as the port's draw plan does a pass or two later. Grade `capture`.
 
-Mednafen's completion time is its own estimate, not a console's: `Command_Pause` (`src/psx/cdc.cpp`) writes the first response and returns the delay to the second as `1124584` cycles, plus `CurSector * 42596 / 4500` for the head's place on the disc, plus a random `0..100000` (`PSX_GetRandU32`), doubled at single speed and marked in the source as an approximation. A completion read off a Mednafen recording can therefore move by up to `100000` cycles (`0.18` vsyncs) between two runs of one frame, and only the console can price it. Grade `docs`.
+#### The port's steps
 
-**Next step.** The port's price of the tail: the census's ten hblanks against the interpreter's parts of one of these passes (`battle-cost --frame-image --mode parts`), then `1.9` hblanks a sector while a `summon.dat` slot streams and the blank they reach, checked on Theeder's flash and on Orb, Nighto and Swordie, whose openings must hold.
+The census prices the opening on the console clock by default (`WorldToggles::battle_summon_opening_census`; `LEGAIA_BATTLE_SUMMON_OPENING_CENSUS=0` turns it off). The table gives the share of vsyncs through `0x33..0x35` on retail's step, against the four Mednafen recordings (`_w73-s21/mednafen-summons`, aligned on `0x35`'s entry). Grade `capture`.
+
+| Summon | Census | The band's table row | Flash |
+|---|---|---|---|
+| Nighto | `.797` | `.464` | `3` to `33` vsyncs before `0x35` (retail `34`), then `2`, entering `0x35` at `1` |
+| Swordie | `.895` | `.737` | falls to `1` `13` vsyncs before (retail `16`) |
+| Theeder | `.688` | `.645` | falls to `2` `44` vsyncs before (retail `16`) |
+| Orb | `.942` | `.942` | |
+
+With the band's table row (`measured_frame_cost`'s full-party row, read off PCSX-Redux's steps), a plain run on Mednafen's drive (`LEGAIA_BATTLE_CD_TIMING=mednafen`, the cast-sequence recorder `LEGAIA_DIAG_CAST_SEQ`) prices both close-ups `505` then `460` and both flashes a flat `460..462`: Theeder's flash runs `3` for four passes and then `2`, and Nighto's `2` throughout.
+
+On a seeking drive, the side-band stage drops `-1` to `5` vsyncs past the module's arm 1 on Orb, Theeder, Nighto and Swordie, where retail drops it `-1` to `9` past ([the side-band token](../subsystems/cast-module/cast-voice.md#the-side-band-token)). Grade `capture`.
+
+The default ladder seed plays the same with the census pricing and without it: part C reaches `35` of `35` milestones on its first attempt with no reload either way, and part B `140` of `140`. The `rand()` stream differs from the Caruban fight on, so the frames differ (the credits at `17598124` against `18041330`). Grade `capture`.
+
+#### The end of Theeder's close-up
+
+Retail's last close-up passes climb `488`, `499`, `505`, `506` and `531`, and the `531` holds step `3` for sixteen more passes, to `16` vsyncs before `0x35`. The census prices the same passes `476..489` on the console clock (`501..509` on PCSX-Redux's), and its last dear pass is the close-up's first. The linked counts agree there (`1574` and `1351` against retail's `1591` and `1350`), so the difference is work the census does not count. It has three parts. Grade `capture`.
+
+| Part | Size | Evidence |
+|---|---|---|
+| The `summon.dat` read | about `1.9` hblanks a sector, at `2.5` sectors a vsync | The interpreter, which has no drive, is `13`, `15`, `19` and `14` hblanks short on passes while the drive streams the slot's sectors (`DriveStatus 5`), and `-7..+0` on passes with the drive paused or seeking (`2911`, `2912`, `2916`, `2922`). |
+| One more vertical blank, on the last pass | eighteen hblanks | The word `530` is `37` over the interpreter's `493`, where the streaming passes before it are `13` to `19` over. Those are caught working on one vsync edge and waiting in `VSync` on the next; the `530` pass is caught working on two (`23840`, `23841`). The `19` hblanks of streaming carry it past the second edge. |
+| The census's own price | about `10` hblanks | `476..480` against the interpreter's `486..493` on the same passes. |
+
+The measurements come from a frame-stepped recording of those passes with RAM images (`captures/film-retail/_w76-s4d/mednafen-theeder-tail/`), each image seated in the interpreter (`battle-cost --frame-image --console-clock --mode irq --pad-exchange`).
+
+A sector term alone would not change the step. It lifts the port's passes to about `495`, under the `512` threshold and short of the second edge. The port crosses both only with the census's ten hblanks added as well.
+
+**Ruled out.**
+
+- The port's price as the source of the opposite steps that the still comparison showed. The retail-compare child seats the capture's step (`LEGAIA_BATTLE_FRAME_STEP='3,51'` on Theeder, `'3,52'` on Nighto) with the party cost step off, and those seats are the `2` and `3` it reported. Grade `capture`.
+- The `CdlPause` behind the slot's last sector. At vsync `23842` the `530` word is already written and the CPU waits in `VSync`, with the drive still reading (`DriveStatus 5`, command `6`) and the cast still in `0x33`; the pause appears in the next row, with the next pass drawing. That pass reads `454` against the interpreter's `451`, and the second slot's last pass `8` over, so neither the command nor its first response costs a visible wait. Grade `capture`.
+- Mednafen as a source for the pause's completion time. `Command_Pause` (`src/psx/cdc.cpp`) writes the first response and returns the delay to the second as `1124584` cycles, plus `CurSector * 42596 / 4500` for the head's place on the disc, plus a random `0..100000` (`PSX_GetRandU32`), doubled at single speed. The source marks it as an approximation. The figure can move by up to `100000` cycles (`0.18` vsyncs) between two runs of one frame, and only a console can price it. Grade `docs`.
+
+**Next step.** Fix the port's price for the end of the close-up. First compare the census's ten hblanks with the interpreter's parts of one of these passes (`battle-cost --frame-image --mode parts`). Then add `1.9` hblanks a sector while a `summon.dat` slot streams, and the blank those sectors reach. Check it on Theeder's flash and on Orb, Nighto and Swordie, whose openings must not change.
 
 Answered questions: [settled battle / arts / level-up](re-settled-threads/battle.md), [settled rendering / camera](re-settled-threads/rendering-camera.md), [settled world map](re-settled-threads/world-map.md); falsified readings: [battle](re-do-not-re-walk.md#battle--arts--level-up), [rendering / camera](re-do-not-re-walk.md#rendering--camera).
 
@@ -434,8 +767,8 @@ No open threads. Answered questions: [settled measurement + corpus](re-settled-t
 
 ## Measurement + tooling
 
-One live hunt, and it is about the instruments rather than the game: a capture-graded
-claim is only as good as the save state it was measured on.
+One question is open. It concerns the save states used for measurement: a claim graded
+`capture` depends on the save state it was measured on.
 
 | Thread | Status | What is known | What would close it |
 |---|---|---|---|
