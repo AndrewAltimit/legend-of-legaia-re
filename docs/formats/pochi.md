@@ -1,6 +1,6 @@
 # Pochi-filler placeholder slots
 
-Not an asset format: a placeholder. 266 of the 1233 PROT entries are reserved-but-unused slots holding a developer fill pattern, which the game never loads. Each is exactly one 2048-byte sector, and none carries a parseable TIM (measured over all 266, asserted as a test). Detection class `pochi_filler`; detector `legaia_disc_audit::categorize::is_pochi_filler` in `crates/disc-audit/src/categorize.rs`.
+266 of the 1233 PROT entries are reserved-but-unused slots holding a developer fill pattern, which the game never loads. Each is one 2048-byte sector, and none carries a parseable TIM (measured over all 266, asserted as a test). Detection class `pochi_filler`; detector `legaia_disc_audit::categorize::is_pochi_filler` in `crates/disc-audit/src/categorize.rs`.
 
 ## Layout
 

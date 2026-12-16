@@ -150,7 +150,7 @@
   </ol>
   <aside class="callout callout-trap">
     <p class="callout-title">Scenes without a floor</p>
-  <p>Both consumers fail <em>quietly</em> when the second link breaks. <code>Scene::walk_heightfield</code> returns <code>None</code> with no LUT - no ground surface at all, not a flat one - and <code>field_env::resolve_env_draws</code> falls back to <code>world_y = 0</code> for every placed object and terrain tile. The result is a scene that still draws its walls and props, flattened onto the origin plane, over nothing.</p>
+  <p>Neither consumer reports an error when the second link breaks. <code>Scene::walk_heightfield</code> returns <code>None</code> with no LUT - no ground surface at all, not a flat one - and <code>field_env::resolve_env_draws</code> falls back to <code>world_y = 0</code> for every placed object and terrain tile. The result is a scene that still draws its walls and props, flattened onto the origin plane, over nothing.</p>
   <p>So a floorless field scene is a symptom of MAN resolution, not of this file: the map parses, the object layer resolves, and the placement counts stay right. <code>crates/engine-scene/tests/field_floor_layer_disc.rs</code> is the corpus-wide guard - it asserts the MAN and the LUT resolve for every field-map block on the disc bar three named ones, because a draw-count assertion cannot see this failure.</p></aside>
 </section>
 

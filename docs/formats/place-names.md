@@ -1,9 +1,8 @@
 # Place names
 
 A place name - "Rim Elm", "Sol Tower", "Ancient Wind Cave" - is shown in three
-different places in the game, and **each reads its own copy off the disc**.
-There is no single name table. Editing one carrier changes exactly one display,
-which is why a rename that only rewrites the well-known `SCUS_942.54` table
+different places in the game, and each reads its own copy off the disc. Editing
+one copy changes one display, so a rename that only rewrites the well-known `SCUS_942.54` table
 leaves the world map and the entry banner still saying the old name.
 
 Parsers: `legaia_game_tables::worldmap_menu` (site 1),

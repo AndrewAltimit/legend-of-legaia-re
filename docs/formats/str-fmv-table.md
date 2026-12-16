@@ -2,12 +2,12 @@
 
 Which movie plays, from which frame to which frame, and where on screen - the cutscene / MDEC overlay resolves all of it through a lookup table in its data section.
 
-The catch: there are two tables, and only one of them is the FMV table. They sit near each other and both hold per-file records, so the wrong one is easy to take for the right one.
+The overlay holds two tables of per-file records near each other. Only the second is the FMV table.
 
 1. **libcd directory-record cache** at `0x801CAE08` - the `CdSearchFile` per-directory file cache, an array of PsyQ `CdlFILE`-shape records. This is generic libcd state, *not* an FMV table. See [Directory-record cache](#directory-record-cache-0x801cae08-24-b-cdlfile-records).
-2. **FMV dispatch table** at `0x801D0A6C` - 23 entries, 32 bytes each. This is the actual play-engine source.
+2. **FMV dispatch table** at `0x801D0A6C` - 23 entries, 32 bytes each. The movie player reads this one.
 
-The dispatch table is what you want. Each record is `[path_ptr, color_depth_flag, start_frame, end_frame, fb_x, fb_y, width, height]`: a path-string pointer into the **path string table** at the overlay start (`0x801CE818`), plus the frame range that slot plays. The play loop `FUN_801CF098` receives one entry from the master dispatch's selector.
+Each dispatch record is `[path_ptr, color_depth_flag, start_frame, end_frame, fb_x, fb_y, width, height]`: a path-string pointer into the **path string table** at the overlay start (`0x801CE818`), plus the frame range that slot plays. The play loop `FUN_801CF098` receives one entry from the master dispatch's selector.
 
 Because it is static overlay data, it decodes straight from the disc - no capture needed. Parser: `legaia_game_tables::fmv_dispatch`.
 
