@@ -80,11 +80,12 @@ separate retail chunks.
 
 Field-VM op `0x35` writes a BGM id to `_DAT_8007BAC8`; the asset poller `FUN_800243F0` resolves it to a global-pool track and swaps the bank and score in on a handshake.
 
-- [BGM: the resolver and which track a scene plays](audio/bgm-dispatch.md) - the BGM id resolver's arithmetic, the fallback and park sentinels and the scene's track pick.
-- [BGM: the track-swap handshake, doors and scene changes](audio/bgm-swap.md) - the `FUN_800243F0` swap, its settle and read, the side-band slot, doors and the scene-change close.
-- [BGM: stop, pause, replay, movies and the timed release](audio/bgm-control.md) - the control words, movies under a score, the scheduled pause and sub-op 8.
-- [BGM: entry-script pauses, the cold scene entry and the battle track](audio/bgm-scene-entry.md) - entry-script pauses, the free-roam picker, the cold entry sequence and the battle music timeline.
-- [BGM: the global pool's `music_01` bank](audio/bgm-music-01.md) - the global-pool bank, the ending theme and where the credits bank lands in SPU RAM.
+- [BGM: track ids and the resolver](audio/bgm-dispatch.md) - how an id becomes a disc entry, the ids that load something else or nothing, and which track a scene plays.
+- [BGM: track swaps, doors and scene changes](audio/bgm-swap.md) - the stages of a swap and their timing, the side-band bank loader, and the music across a door.
+- [BGM: stop, pause, replay and timed release](audio/bgm-control.md) - the control words, music under a movie, the timed release and sub-op 8.
+- [BGM: scene entry and battle music](audio/bgm-scene-entry.md) - the steps of a cold scene entry, the track a fight plays, and the music at the start and end of a fight.
+- [BGM: the `music_01` bank](audio/bgm-music-01.md) - the bank's layout, the ending theme's two-entry load and its place in SPU RAM.
+- [Case notes](audio/case-notes.md) - measurements of individual scenes, fights and recordings behind the rules on these pages.
 
 ## SsAPI sequencer (`0x80061-0x80067` cluster)
 

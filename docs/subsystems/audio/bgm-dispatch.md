@@ -1,12 +1,19 @@
-# BGM: the resolver and which track a scene plays
+# BGM: track ids and the resolver
 
-Part of [audio](../audio.md): the BGM id resolver's arithmetic, the fallback and park sentinels and the scene's track pick.
+Part of [audio](../audio.md): how a BGM id becomes a disc entry, the ids that load something else
+or nothing, and which track a scene plays.
 
-The field VM's op `0x35` writes the BGM id to `_DAT_8007BAC8`, and the per-frame asset poller `FUN_800243F0` resolves it to a PROT index by arithmetic - there is no literal BGM table. Resolver code: [`script-vm.md`](../script-vm.md#bgm-lookup-table). Each track's sound-test id, scene and OST title: [`reference/music-tracks.md`](../../reference/music-tracks.md). The swap that loads the resolved index is on [the swap page](bgm-swap.md).
+A field script selects a track with op `0x35`, which writes a BGM id to `_DAT_8007BAC8`. The
+per-frame asset poller `FUN_800243F0` converts the id to a PROT index by arithmetic; retail has no
+table of tracks. The op's decoder is on [`script-vm.md`](../script-vm.md#bgm-lookup-table), each
+track's sound-test id, scene and OST title on
+[`reference/music-tracks.md`](../../reference/music-tracks.md), and the swap that loads the
+resolved index on [the swap page](bgm-swap.md).
 
 ## Resolver arithmetic
 
-`FUN_800243F0` reads the id at `_DAT_8007BAC8` and branches on `slti … 0x7d0`:
+`FUN_800243F0` reads the id at `_DAT_8007BAC8` and branches on `slti … 0x7d0`, so ids below 2000
+are scene-local and the rest index the global pool:
 
 | Branch | Resolved PROT index | Globals |
 |---|---|---|
@@ -14,47 +21,132 @@ The field VM's op `0x35` writes the BGM id to `_DAT_8007BAC8`, and the per-frame
 | `bgm_id >= 2000` (global pool) | `*(0x8007BC64) + (bgm_id - 2000)` | `0x8007BC64` = `music_01` bank base |
 | `bgm_id == 0x1000` | none - the load is suppressed | see below |
 
-The result is stored to `0x8007BAB8` and compared against the loaded index at `0x8007BA9C`, so re-selecting the playing track is a no-op. On a running retail image `0x8007BC64` holds `990`, the **raw** in-RAM TOC pool base; extraction-frame indices run two below raw (the +2 filename skew, [`cdname.md`](../../formats/cdname.md)), so the bank's low range sits at extraction `988`. The engine maps a sound-test index to its extraction entry through the piecewise `legaia_engine_system::music_labels::prot_entry_for_bgm_id` (a 2-entry gap at extraction `1056`/`1057` splits it, [`music_01`](bgm-music-01.md)).
+The result is stored to `0x8007BAB8` and compared with the loaded index at `0x8007BA9C`, so
+selecting the track that is already playing does nothing.
 
-### A scene-local id loads a fallback track, not a scene bank
+On a running retail image `0x8007BC64` holds `990`, the **raw** TOC index of the pool's base.
+Extraction indices run two below raw (the +2 filename skew,
+[`cdname.md`](../../formats/cdname.md)), so the bank's low range starts at extraction `988`. The
+engine maps a sound-test index to its extraction entry with
+`legaia_engine_system::music_labels::prot_entry_for_bgm_id`, which is piecewise because of a
+2-entry gap at extraction `1056`/`1057` ([`music_01`](bgm-music-01.md)).
 
-The scene-local row forms two indexes. The one stored to `_DAT_8007BAB8` (`0x80024458`) is the scene block's `*(0x80084540) + 6 + id`, and it only drives the change test. The one handed to the loader is overwritten: the arm at `0x800245A4..0x800245BC` (`slti v0,v1,0x7d0` / `beq v0,zero,0x800245C0` with `move s1,a0` in the delay slot) sets `s1 = *(0x8007BC64) + 2` for an id below 2000 and parks the id in `gp+0x728`, whose only reader is the `WARNING BGM NO %d` debug print (`0x800164EC`, format string at `0x8001010C`).
-`s1` is what the stage-1 arm loads into category 1 (`move a0,s1` / `li a1,0x1` at `0x80024668`). With `0x8007BC64 = 990` (twelve of twelve catalogued mednafen states sampled), that is raw `992` = extraction `990` = global slot `2`, the track id `2002` plays. The side-band resolver's scene-local arms end the same way (`vab_01 + 2`, [`sfx-table.md`](../../formats/sfx-table.md#the-side-band-bank-a-field-script-selects)).
+<a id="a-scene-local-id-loads-a-fallback-track-not-a-scene-bank"></a>
 
-So retail stages no scene bank: the field initialiser's only bank loads are slot 6 (PROT 0876) and [the ending arm](bgm-music-01.md#the-ending-theme-two-entries-on-sound-slot-10), and the BGM slot changes only when the resolved track does. Only `teien` among the field scenes has a VAB-bearing entry in its block, and the disc-wide op-`0x35` census has no scene-local start.
-Both play hosts match: `SceneHost::route_bgm_events` plays a scene-local id through the owned-VAB path on `SCENE_LOCAL_BGM_FALLBACK_ID`'s entry and keeps the id itself for the directors' same-track test, as retail's change test keeps its own index (`engine-scene-host/tests/global_bgm_owned_vab_disc.rs`).
+### Scene-local ids
 
-### `0x1000` is a park sentinel, not a track
+A scene-local id plays a fixed fallback track, global slot `2` (the track id `2002` plays). It
+does not load a bank of the scene's own. The resolver forms two indexes for it:
 
-`4096` is outside the `2000..=2077` pool, and the resolver never resolves it: at `0x8002454C` it compares `_DAT_8007BAC8` against `li v0, 0x1000` and on equality falls into `0x80024560`, which copies the pending index `_DAT_8007BAB8` onto the loaded-index barrier `_DAT_8007BA9C`; the equality test four instructions later then skips the load. So the id means **leave this slot parked**, for *both* streaming slots: the block at `0x800244C0` applies the same test to the side-band id `_DAT_8007BABC`, copying it onto its barrier `_DAT_8007BAA0`.
+- The index stored to `_DAT_8007BAB8` (`0x80024458`) is the scene block's
+  `*(0x80084540) + 6 + id`. It is used only for the change test.
+- The index handed to the loader is overwritten. The arm at `0x800245A4..0x800245BC`
+  (`slti v0,v1,0x7d0` / `beq v0,zero,0x800245C0` with `move s1,a0` in the delay slot) sets
+  `s1 = *(0x8007BC64) + 2` for an id below 2000, and the stage-1 arm loads `s1` into category 1
+  (`move a0,s1` / `li a1,0x1` at `0x80024668`). The id itself goes to `gp+0x728`, whose only
+  reader is the `WARNING BGM NO %d` debug print (`0x800164EC`, format string at `0x8001010C`).
 
-Across the catalogued mednafen corpus the sentinel appears only in the ending states - three on the BGM slot and three on the side-band slot; every other state carries a `2000..=2068` id. The globals, not a state's scene, decide it.
+With `0x8007BC64 = 990` (twelve of twelve catalogued mednafen states sampled), the fallback is raw
+`992` = extraction `990`. The side-band resolver's scene-local arms end the same way
+(`vab_01 + 2`,
+[`sfx-table.md`](../../formats/sfx-table.md#the-side-band-bank-a-field-script-selects)).
 
-A park still writes an index: the resolver's pool arithmetic runs on the sentinel before the test, so `_DAT_8007BAB8` and `_DAT_8007BA9C` both read `990 + (0x1000 - 2000) = 3086`, the barrier pair the ending states hold. It names no track and loads nothing. The credits' walk-away is one: `map01`'s entry parks behind `town0e` `P2[6]`, the pair settles on `3086` under the black, and the track the epilogue started (`2001`) plays on through the scene change, its sequence offset advancing without a break (PCSX-Redux film `town0e_p2_6`). The port keeps the playing track there too.
+No shipped scene uses this branch: the disc-wide op-`0x35` census has no scene-local start, and
+only `teien` among the field scenes has a VAB-bearing entry in its block. The field initialiser's
+only bank loads are slot 6 (PROT 0876) and [the ending
+arm](bgm-music-01.md#the-ending-theme-two-entries-on-sound-slot-10). Both play hosts still
+implement it. `SceneHost::route_bgm_events` plays a scene-local id through the owned-VAB path on
+`SCENE_LOCAL_BGM_FALLBACK_ID`'s entry and keeps the id itself for the same-track test, as retail
+keeps its own index for the change test (`engine-scene-host/tests/global_bgm_owned_vab_disc.rs`).
 
-The port routes a sentinel start to no director, so the host keeps the word itself: `SceneHost::bgm_track_word` takes every sub-op `1` / `9` id as the start arm stores it, the sentinel included, and the retail comparison corpus compares it against a state's `0x8007BAC8` (`engine-scene-host/tests/bgm_track_word_disc.rs`).
+<a id="0x1000-is-a-park-sentinel-not-a-track"></a>
 
-### A park behind a start in the install slice sounds nothing
+### The park id `0x1000`
 
-The field init calls the swap poller in a loop only after the MAN loader has run the entry's install slice ([`FUN_801D6704`, `0x801D72D4..0x801D7320`](bgm-swap.md#a-door-keeps-its-music-only-behind-sub-op-6)), so the poller reads the track word once, as the slice left it. A slice that starts a track and then parks loads nothing: the park levels the indexes and the start is never heard; behind a plain door the init has closed the slot, and the scene is silent.
-`juui1`'s entry starts `2011` (`+0x0C`) and, arriving through `conc2`'s vortex with `0x445` up, parks (`+0x21`) before its first `0x21`; every `juui1_vortex_*` state holds the word `4096`, the barrier pair on the park's index (`3086`) and the slot silent. The engine routes both words of the slice in one drain, and a park there takes back the start attached in that drain (`SceneHost::route_bgm_events`). A picker entry is the exception below (`FieldVmState::picker_start_kept`). Pinned by `engine-scene-host/tests/door_keep_bgm_disc.rs`.
+The id `0x1000` (`4096`) means "leave this slot as it is": the resolver marks it loaded and loads
+nothing. It lies outside the `2000..=2077` pool. At `0x8002454C` the resolver compares
+`_DAT_8007BAC8` against `li v0, 0x1000`; on equality it falls into `0x80024560`, which copies the
+pending index `_DAT_8007BAB8` onto the loaded index `_DAT_8007BA9C`, and the equality test four
+instructions later skips the load. The side-band slot has the same test: the block at `0x800244C0`
+copies its id `_DAT_8007BABC` onto `_DAT_8007BAA0`. These pages call a start of `0x1000` a park.
 
-### A picked scene that parks inherits its door's track
+A park still writes an index, because the pool arithmetic runs before the test: `_DAT_8007BAB8`
+and `_DAT_8007BA9C` both read `990 + (0x1000 - 2000) = 3086`, which names no track. In the
+catalogued mednafen corpus only the ending states hold it, three on the BGM slot and three on the
+side-band slot; every other state carries a `2000..=2068` id.
 
-Several field entry scripts open with a park start and select their own track only under a story or position test: `bylon` parks, then starts `2019` only inside its monastery box; `retockin` and `station` park on the free-roam story state. A park keeps whatever the slot holds - the door's music behind sub-op 6 (`retock`'s rec-18 door into `retockin` raises it), silence behind a plain door ([a door keeps its music only behind sub-op 6](bgm-swap.md#a-door-keeps-its-music-only-behind-sub-op-6)). A scene-picker entry has no previous scene, so a bare park would be silent on a first pick and keep the previously picked scene's track on a later one.
+The port routes a park to no director, so the host stores the word itself.
+`SceneHost::bgm_track_word` takes every sub-op `1` / `9` id as the start arm stores it, the park
+included, and the retail comparison corpus compares it with a state's `0x8007BAC8`
+(`engine-scene-host/tests/bgm_track_word_disc.rs`).
 
-The port's picker seat is a door of another scene ([`PickerSeat::Arrival`](../../../crates/engine-scene-host/src/scene_host/scene_entry/entry_seat.rs)), and that scene's entry script names the track the door brings (`ArrivalCatalog::home_bgm`: the first pool start of MAN partition-1 record `0`, past any leading park). The seat arms `FieldVmState::picker_bgm_inherit`; the first park start inside the free-roam entry window plays it instead, and any real start before it drops it, so a scene that starts its own track and then parks over it (`son`) keeps its own.
-Door entries, resumes and the opening chain run the park as retail does. Both play hosts get it through the shared scene host; pinned by `engine-scene-host/tests/picker_park_bgm_disc.rs` and, over the whole picker list in sequence, `web-play/tests/play_scene_select_bgm.rs`. A seat out of the scene's own scripts (an `OwnSeat` arrival, [engine.md](../engine/picker-arrivals.md#picker-door-arrivals)) is no door and arms nothing.
+<a id="a-park-behind-a-start-in-the-install-slice-sounds-nothing"></a>
 
-An entry script can start two tracks in one pass, and the second is the scene's. `town0e`'s `P1[0]` starts `2016`, raises a side-band bank request (`36 01 80 ..`, op `0x36` sub `1`), raises a second one, which halts until the poller acknowledges the first ([script-vm.md](../script-vm/opcodes-effects-music.md#the-stream-gates-on-op-0x36)), then starts `2070`, the scene's home track: its cutscene records `P2[7]` and `P2[8]` each switch to their own track and back to `2070`.
-The engine requests both starts on the first frame and sounds `2070`, on a picker visit and on the FMV 8 hand-off alike. `2070` is sound-test track 70, `M122` "Blessed Rim Elm" (extraction `1058`), the ending's arrangement, not the town theme `M14B` (`2016`) that `town01` plays ([music tracks](../../reference/music-tracks.md)).
+### A start followed by a park in an entry script
+
+An entry script that starts a track and then parks before its first yield plays nothing. The field
+init calls the swap poller only after the MAN loader has run the entry's first slice, the install
+slice ([`FUN_801D6704`,
+`0x801D72D4..0x801D7320`](bgm-swap.md#a-door-keeps-its-music-only-behind-sub-op-6)), so the poller
+reads the track word once, as the slice left it. The park makes the indexes equal and the start is
+never loaded. Behind an ordinary door the init has already closed the slot, and the scene is
+silent.
+
+The engine routes both words of the slice in one drain, and a park there takes back the start
+attached in that drain (`SceneHost::route_bgm_events`). A scene-picker entry is an exception,
+described next (`FieldVmState::picker_start_kept`).
+`engine-scene-host/tests/door_keep_bgm_disc.rs` pins the rule on `juui1` ([case
+notes](case-notes.md#start-then-park-in-juui1)).
+
+<a id="a-picked-scene-that-parks-inherits-its-doors-track"></a>
+
+### Scene-picker entries into a scene that parks
+
+A scene whose entry script only parks takes its music from the scene before it: the previous track
+if the door raised sub-op 6, silence otherwise ([music across a
+door](bgm-swap.md#a-door-keeps-its-music-only-behind-sub-op-6)). A scene-picker entry has no
+previous scene, so a bare park would be silent on a first pick and would keep the previously
+picked scene's track on a later one. Several field entry scripts open with a park and select their
+own track only under a story or position test ([case
+notes](case-notes.md#scenes-whose-entry-script-parks)).
+
+The port treats a picker entry as arriving through a door of another scene
+([`PickerSeat::Arrival`](../../../crates/engine-scene-host/src/scene_host/scene_entry/entry_seat.rs)),
+and that scene's entry script names the track. `ArrivalCatalog::home_bgm` is the first pool start
+of its MAN partition-1 record `0`, past any leading park. The entry arms
+`FieldVmState::picker_bgm_inherit`; the first park inside the free-roam entry window plays that
+track instead, and any real start before it clears the flag, so a scene that starts its own track
+and then parks over it (`son`) keeps its own.
+
+Door entries, resumes and the opening chain run the park as retail does. An entry placed from the
+scene's own scripts (an `OwnSeat` arrival,
+[engine.md](../engine/picker-arrivals.md#picker-door-arrivals)) involves no door and arms nothing.
+Both play hosts use the shared scene host. Tests:
+`engine-scene-host/tests/picker_park_bgm_disc.rs` and, over the whole picker list in sequence,
+`web-play/tests/play_scene_select_bgm.rs`.
 
 ## Which track a scene plays
 
-The track is **script-selected, not table-driven**: the scene's own event script picks it with an op-`0x35` operand, so the resolution is recovered by running the scene's prescript and observing the emitted id - `crates/engine-session/tests/bgm_scene_resolution.rs` does this across the CDNAME corpus.
+The scene's own event script selects the track with an op-`0x35` operand, so a scene's track is
+found by running its prescript and reading the id it emits.
+`crates/engine-session/tests/bgm_scene_resolution.rs` does this across the CDNAME corpus.
 
-The law that sweep establishes: **every scene that starts BGM selects a global-pool id.** No field scene takes the resolver's scene-local branch, and a scene's own `scene_vab_stream`-wrapped SEQ (`SceneAssets::seq_in_stream_entries`) is *not* its music source, so fingerprinting a playing track against the scene-local corpus searches the wrong bank. A linear disassembly walk over a scene's event records is no substitute for running the prescript: it decodes data bytes as instructions and yields ids far outside the `2000..=2077` band among the real ones.
+**Every scene that starts BGM selects a global-pool id.** No field scene takes the resolver's
+scene-local branch, and a scene's own `scene_vab_stream`-wrapped SEQ
+(`SceneAssets::seq_in_stream_entries`) is not its music source, so comparing a playing track with
+the scene-local corpus searches the wrong bank. The prescript has to be run: a linear disassembly
+of a scene's event records decodes data bytes as instructions and yields ids far outside the
+`2000..=2077` band among the real ones.
 
-### The sweep sees a scene's entry track and nothing else
+An entry script can start two tracks in one pass, and the last one is the scene's. `town0e` is the
+case on the disc ([case notes](case-notes.md#two-starts-in-town0e)).
 
-A prescript emits op `0x35` sub-op 1; a scene's *cutscenes* change music with sub-op 9, from partition-2 timeline records the sweep never reaches. So a scene can play more than one track, and a defect confined to the sub-op 9 path is invisible here - see [`script-vm/opcodes-effects-music.md`](../script-vm/opcodes-effects-music.md#sub-op-9-selects-its-commit-starts-the-track).
+<a id="the-sweep-sees-a-scenes-entry-track-and-nothing-else"></a>
+
+### Tracks started by cutscenes
+
+The sweep finds only the entry track. A prescript emits op `0x35` sub-op 1, while a scene's
+cutscenes change music with sub-op 9 from partition-2 timeline records the sweep does not reach. A
+scene can therefore play more than one track, and a defect limited to the sub-op 9 path does not
+show in the sweep. See
+[`script-vm/opcodes-effects-music.md`](../script-vm/opcodes-effects-music.md#sub-op-9-selects-its-commit-starts-the-track).
