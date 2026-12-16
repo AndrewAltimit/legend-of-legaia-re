@@ -2,6 +2,8 @@
 
 Part of the [key function directory](../functions.md) - the conventions for reading these tables (bare hex = function entry, `0x`-prefixed = data / instruction, overlay-VA caveats) are on the [index page](../functions.md#how-to-use-this-page).
 
+Functions that play music, sound effects and voice: the game's own sound code and the PsyQ sound library (SsAPI / libspu) under it.
+
 ## Audio
 
 | Address | Role |

@@ -2,6 +2,8 @@
 
 Part of the [key function directory](../functions.md) - the conventions for reading these tables (bare hex = function entry, `0x`-prefixed = data / instruction, overlay-VA caveats) are on the [index page](../functions.md#how-to-use-this-page).
 
+Functions that run a battle: loading, turn order, the action state machine, damage, the HUD, effects and the per-frame draw. Each table covers one code image or subsystem, and the longer notes are under [Function details](#function-details).
+
 ## Battle subsystem
 
 | Address | Role |
@@ -944,7 +946,7 @@ flee  iff   monster_avg + rand()%spread  <  party_avg + rand()%(party_avg + targ
             and rand() & 7 == 0 and !blocked
 ```
 
-Three things pin the direction of the compare, and they agree: a wounded monster
+Three things confirm the direction of the compare: a wounded monster
 flees more easily (its own missing HP is added to the side it has to beat), a
 winning monster flees less (each downed party member doubles the monster side),
 and the blocking ability bit is `record[+0xF8] & 0x400000` = accessory-passive
@@ -979,8 +981,8 @@ request compares as a huge unsigned value and takes the cap arm rather than the
 floor arm.
 
 A clamp whose output is confined to `[3d/4, d]` cannot close the last quarter of
-an approach on its own, which is worth noting alongside the `0x19`
-[approach-park](../../subsystems/battle-action/state-table.md#state-table) thread.
+an approach on its own. This matters for the `0x19`
+[approach softlock](../../subsystems/battle-action/state-table.md#state-table).
 
 Ported as `engine-battle-vm::battle_approach`. Read the mapped image, not a dump: the
 `overlay_0897` slice at this VA reports 94 instructions against the
@@ -997,10 +999,10 @@ natural end, and the knockdown's own commit clears `+0x1DC`. Engine
 [battle.md](../../subsystems/battle.md#the-commits-clip-tag-ladder).
 
 Its monster resolution is **unbounded** - `0x8004AF08` indexes the record's
-spell-entry offsets by the staged clip, with no count test. And two jobs the
-row's "anim commit" name hides, both pinned on instructions.
+spell-entry offsets by the staged clip, with no count test. The routine also does three jobs that
+the name "anim commit" does not suggest, each read from the instructions.
 
-**It holds every writer of the Arts banner selector `ctx[+0x28B]`.** The four
+*Arts banner selector.* It holds every writer of `ctx[+0x28B]`. The four
 `sb ...,0x28b` sites on the disc are `0x8004ADDC` (adds `4` to a live non-zero
 selector for the matching seat) and, in the `actor[+0x1DA] == 0x1A`
 SpecialStarter arm, `0x8004B774` (`3`, when `ctx[+0x28D + slot]` is set),
@@ -1013,17 +1015,17 @@ are `1` NEW (build-starter mark), `2` HYPER (default), `3` MIRACLE and `4` SUPER
 An overlay-only sweep for the raiser finds nothing, which is how it read as
 missing ([falsified](../re-do-not-re-walk.md#battle--arts--level-up)).
 
-**It composes the steal-result captions.** The disc's three `jal FUN_8003CB54`
+*Steal-result captions.* The disc's three `jal FUN_8003CB54`
 sites are all here - `0x8004B2F8`, `0x8004B338`, `0x8004B60C` - each after a
 `FUN_8003CA78` copy of a template formed at `0x80077A38` / `0x80077A4C` /
 `0x80077A64`, with `FUN_8003CB54` appending the `0xC2` escape pair. The caption
 is shown through `FUN_801D8DE8(0x5B)`.
 
-**Its juggle-byte read seeds the sound-cue cursor.** The read of `+0x1F7`
+*Sound-cue cursor.* The read of `+0x1F7`
 at `0x8004AFD4` gates the store to the cue-track cursor `+0x1F6`
 (`0x8004B05C`): a flinch, or a block under the party / first-cue gate,
 re-staged while its window is up restarts at cue `1`, skipping its first
-cue. Nothing there parries or guards. Engine
+cue. It has no part in parrying or guarding. Engine
 `world::battle::clip_ladder::recommit_cue_cursor`
 ([settled](../re-settled-threads/battle.md)).
 
@@ -1059,11 +1061,10 @@ first monster) and `+0x1DE = 0` (Martial Arts), writes each portrait cell as
 | 2 | `0x3F` | `0xA5` |
 | 3 | `0x0C` | `0x72` |
 
-A solo member sits centred and a pair splits outward - the same centring rule
-the field subsystem installer `FUN_801F1278` uses for its three roster cells, arrived at
-independently.
+A solo member sits centred and a pair splits outward, as the
+field subsystem installer `FUN_801F1278` does with its three roster cells.
 
-**The name pointer confirms the save record.** Both arms resolve a member's name
+The name pointer agrees with the save record. Both arms resolve a member's name
 as `0x8008459B + id * 0x414`, which is exactly
 `0x80084708 + (id - 1) * 0x414 + 0x2A7` - the live character record's display
 name at the offset [`save-record.md`](../../formats/save-record.md) documents.

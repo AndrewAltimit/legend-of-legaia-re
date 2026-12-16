@@ -2,6 +2,8 @@
 
 Part of the [key function directory](../functions.md) - the conventions for reading these tables (bare hex = function entry, `0x`-prefixed = data / instruction, overlay-VA caveats) are on the [index page](../functions.md#how-to-use-this-page).
 
+Functions that read entries off the disc, decode them and hand each asset to its consumer, and the per-scene set-up that runs after a load.
+
 ## Asset loading + dispatch
 
 | Address | Role |

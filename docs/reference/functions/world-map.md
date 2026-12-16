@@ -2,6 +2,8 @@
 
 Part of the [key function directory](../functions.md) - the conventions for reading these tables (bare hex = function entry, `0x`-prefixed = data / instruction, overlay-VA caveats) are on the [index page](../functions.md#how-to-use-this-page).
 
+Functions of the overworld: its controller, its terrain and its draw routines.
+
 ## World map
 
 Two overlay variants: normal-walk (`overlay_world_map`) and top-view debug (`overlay_world_map_top`).

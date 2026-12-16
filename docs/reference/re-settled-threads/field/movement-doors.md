@@ -68,7 +68,7 @@ actor's class (`0x801CFB40`), and returns bit `1` when any boxed actor is of the
 (`_DAT_8007C354`) holds the placements first and the placed objects after them, so an object boxed
 with a person takes the post.
 
-A walked capture settles it. From `retock_field_card_boot`, pad only (`autorun_walk_route.lua` with
+A capture of a walked press confirms this. From `retock_field_card_boot`, pad only (`autorun_walk_route.lua` with
 `LEGAIA_PRESS_LOG=1`), the player walks west into the shop counter until its box stops the walk at
 `(15086, 1708)`, facing X-, and presses. The probe point `(15022, 1708)` is inside the shopkeeper
 `P1[26]`'s box (`(14976, 1728)`, `0x48` either side) and the counter's (a placed object of the
@@ -77,8 +77,8 @@ touch class, `0x48008880`, its box `(14944, 1680)` `0x50` either side, the recor
 at `FUN_801D5B5C` (`0x801D5BBC` / `0x801D5BCC`, `ra 0x801D0874`) landing on the counter; on the
 same frame the counter's record raises the shopkeeper's `0x100` through op `0x31`
 (`0x801DEDB0`, `ra 0x801DE8B0`), and the shopkeeper's own tick counts the touch on the next
-(`+0x2A` `0 -> 1` at `0x80039DB4`). A plain run's state read alone shows only the last step, which
-is why a snapshot of the shopkeeper's touch count looked like the person answering.
+(`+0x2A` `0 -> 1` at `0x80039DB4`). A plain run's state read alone shows only the last step, so
+a single snapshot of the shopkeeper's touch count looks as if the person had answered.
 
 The port's `World::field_interact_target` walks the one list the same way; the `retock` press is
 held by `engine-scene-host`'s `retock_counter_press_disc`.
@@ -86,7 +86,7 @@ held by `engine-scene-host`'s `retock_counter_press_disc`.
 Not every reading of the rule is reachable on foot. Where the object is a door that opens on
 contact (`balden` `P0` at `(6336, 4928)` in front of `P1[19]`), walking up to it posts it by
 contact and leaves it exempt (`+0x10 & 1`), so the press passes it over; `taiku` `P1[10]` and the
-`koin3` dancers stand on walled footprints no standing spot reaches.
+`koin3` dancers are on walled footprints that no walkable spot reaches.
 
 ### Clip-end latch for cross-context clip pokes
 

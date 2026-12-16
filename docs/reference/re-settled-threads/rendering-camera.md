@@ -117,8 +117,8 @@ coincident shells to order.
   report zero screen-coincident surface groups above a 16 px^2 area floor, with no undecoded polygon
   link in either state.
 - **Decoder requirement:** `POLY_FT3` carries seven payload words. The two chains hold 46 and 45
-  textured flat triangles - the strand meshes `jouine` is built from - and a walk that skips them is
-  blind to exactly those.
+  textured flat triangles, which are the strand meshes `jouine` is built from, so a walk that skips
+  `POLY_FT3` misses all of them.
 - **The one coincidence:** a single mesh drawn three times in one texture family
   (`clut=0x7F86 tpage=0x001F`). That is the multi-pass semi-transparency idiom, not a mesh stack: its
   members share a material, and two different env TMDs would not.
@@ -152,7 +152,7 @@ non-zero value.
   `0x200` is set. That site is not inside `FUN_80026988`.
 - **Writers:** none of `FUN_801DAB90`, `FUN_801DB8EC` or `FUN_801DBE9C` writes `_DAT_8007B794`; the
   only zeroing is the scene-entry reset `FUN_80025C24` (`sh zero,-0x486c` at `0x80025C5C`).
-- **Beat shape:** every rolling beat carries the full nine-slot mask - pitch, yaw, roll, the eye
+- **Form:** every record that rolls the camera carries the full nine-slot mask - pitch, yaw, roll, the eye
   trio, focus X and Z, `H`, and no focus Y (the `opdeene` reading on
   [`cutscene.md`](../../subsystems/cutscene.md)). Every operand is an in-range 12-bit angle, and the
   beats of one shot repeat the same tilt.
@@ -171,23 +171,22 @@ non-zero value.
 - **`edstati3` is a real scene:** the ending cutscene block, bundle at extraction entry 826. Its
   CDNAME label inherits forward as far as the battle-data packs at 863 / 864.
 - **Frequency:** of the 371 CONFIGUREs a control-flow walk reaches, 123 set the slot and 15 of those
-  write a non-zero value. Roll is a minority term, not an absent one.
+  write a non-zero value. Roll is rare but present.
 - **Port:** `Camera::roll`, the shell's `psx_camera_mvp` / `cutscene_view`, the cutscene interp's
   tenth component, and the browser page's orbit `cam.roll`.
 
-**Method.** A field-VM record's tail is not linearly decodable, so a decode census measures its own
-resynchronisation policy. The authored rolls live in **partition 2** (cutscene-timeline / walk-on
+**Method.** A field-VM record's tail is not linearly decodable, so the result of a decode census depends on how it recovers after an error. The authored rolls live in **partition 2** (cutscene-timeline / walk-on
 beat records), while a linear census walks partition 1:
 
 | Instrument | CONFIGUREs reached | Non-zero rolls | What it measures |
 |---|---|---|---|
-| Strict linear (stop at first decode error) | 21 | 0 | its own blindness - it reaches none of the eight |
+| Strict linear (stop at first decode error) | 21 | 0 | how little it can reach - it finds none of the eight |
 | Resuming linear (advance one byte on error) | 2182 | 637 roll operands, 7 of them outside the 12-bit angle space | its resynchronisation into data |
-| Raw byte scan (decode at every offset) | 4257 | a "2 %" ratio | its own post-hoc credibility filter |
+| Raw byte scan (decode at every offset) | 4257 | a "2 %" ratio | the filter applied to its results afterwards |
 
 - The resuming sweep's shortlist of "coherent" candidates - `deroa`, `chitei2`, `station3`, `town0b`,
   `retona`, `nilboa`, `edstati3` - holds three of the eight and misses five.
-- The decider is control flow. Stepping the ported field VM (`legaia_engine_vm::field::step`) from
+- Following control flow settles it. Stepping the ported field VM (`legaia_engine_vm::field::step`) from
   each record's real entry PC, under a probe host that answers every branch predicate both ways,
   gives the PCs control flow can reach; executing the same records in a real `World` gives the
   subset that runs. Both find the same eight scenes, and neither reaches a roll operand outside the

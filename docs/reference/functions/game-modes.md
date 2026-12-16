@@ -2,6 +2,8 @@
 
 Part of the [key function directory](../functions.md) - the conventions for reading these tables (bare hex = function entry, `0x`-prefixed = data / instruction, overlay-VA caveats) are on the [index page](../functions.md#how-to-use-this-page).
 
+Functions that read the pad, step the game-mode state machine, animate and move actors, and run the title screen.
+
 ## Input + debug subsystem
 
 | Address | Role |

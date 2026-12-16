@@ -219,7 +219,7 @@ Owning pages: [`summon-readef.md`](../../../formats/summon-readef.md),
 
 ### Port coverage of the slot-B modules
 
-*Status:* resolved as a per-address verdict. Evidence: `disassembly`
+*Status:* resolved, with a verdict for each address. Evidence: `disassembly`
 
 Of the 65 catalogued addresses in PROT 0903..0966:
 
@@ -269,7 +269,7 @@ Both PROT 0898 tick dispatchers key the same 64-entry band.
 
 *Status:* resolved (partially). Evidence: `disassembly`
 
-A signature cast's spawn records are data; its lift is code.
+A signature cast's spawn records are data, and the lift of the target is code.
 
 - At all 15 / 41 / 24 `jal FUN_80050ED4` sites in PROT 0958 / 0959 / 0960 the record pointer `a2` is
   a module-resident constant and `a3` a scale literal; the records are the summon part-record shape

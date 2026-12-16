@@ -2,6 +2,8 @@
 
 Part of the [key function directory](../functions.md) - the conventions for reading these tables (bare hex = function entry, `0x`-prefixed = data / instruction, overlay-VA caveats) are on the [index page](../functions.md#how-to-use-this-page).
 
+Functions that interpret the scene scripts (the field VM and its helpers) and the maths behind walking around a field.
+
 ## Script VMs
 
 | Address | Role |
