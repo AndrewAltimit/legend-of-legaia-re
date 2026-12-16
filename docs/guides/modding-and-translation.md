@@ -1,235 +1,268 @@
 # Modding and translation
 
-`legaia-patcher` patches a disc image you supply: randomizer features, code-hook
-extras, and a full community-translation toolchain. Everything is built on
-same-size in-place sector edits with the EDC/ECC re-encoded, so patched images
-stay valid discs. Commands use the bare `./tool` form (source builds live at
-`target/release/`). The randomizer and the language packs also run in the
-browser, on the project site's ROM patcher page - same code, compiled to
-WebAssembly, and nothing is uploaded.
+How to randomize the game, edit a monster, replace a texture or translate the
+text on a copy of your USA disc, and share the result as a small patch file.
+You can use the [ROM patcher
+page](https://andrewaltimit.github.io/legend-of-legaia-re/tooling/rom-patcher.html)
+in your browser, or `legaia-patcher` in a terminal.
 
-![The browser ROM patcher with a disc loaded: option groups such as Items and rewards (monster drops, treasure chests, town shops, each Off, Shuffle or Randomize), Exploration, New game start and Gameplay](../../site/img/guides/rom-patcher.jpg)
+## Overview
 
-*The ROM patcher page with a disc loaded: each part of the game is Off,
-Shuffle or Randomize, and every option has a ? that explains it.*
+| You want to | Command | Section |
+|---|---|---|
+| Randomize the game | `legaia-patcher randomize` | [Randomizing](#randomizing) |
+| Use a patch someone shared | `legaia-patcher verify` | [Sharing and applying patches](#sharing-and-applying-patches) |
+| Change one monster | `legaia-patcher monster-block` | [Editing a monster](#editing-a-monster) |
+| Replace a texture | `legaia-patcher tim-list / tim-export / tim-replace` | [Replacing a texture](#replacing-a-texture) |
+| Translate the game | `legaia-patcher translate ...` | [Translating](#translating) |
+| Add new content to the port | `asset expansion` | [Expansion packs](#expansion-packs) |
+| Read a memory-card save | `save-tool` | [Inspecting saves](#inspecting-saves) |
+| Look up an item or an art | `gamedata-tool` | [Looking up game data](#looking-up-game-data) |
+| Read GameShark codes | `cheat-tool` | [Cheat codes](#cheat-codes) |
 
-> **For emulators and original PlayStation hardware, not the port.** A patched
-> disc is for an emulator or a real PS1. The port boots a patched USA disc and
-> reads its data tables (encounters, drops, shops, text), but options that
-> rewrite the game's own code - the Delilas Challenge, custom items, the enemy
-> HP bar and the other code hooks - do nothing there. To change the port, use
-> its own settings (*Battle tuning*: EXP rate, gold rate, enemy strength) and its
-> mods ([installing-mods.md](installing-mods.md)). Many of the patcher's options
-> already have a port counterpart, and the aim is for the two to offer the same mods.
+To play a mod instead of making one, see [installing
+mods](installing-mods.md). Commands on this page are written as `./tool`, run
+in the release's `command-line-tools` folder; in a source build they are in
+`target/release/`.
 
-```mermaid
-flowchart LR
-    src["Your USA .bin<br/>(read-only)"]
-    tool["legaia-patcher<br/>randomize / translate import / tim-replace / monster-block"]
-    ppf["PPF patch + manifest<br/>(safe to share)"]
-    bin["Patched .bin + .cue<br/>(local play only)"]
-    check["legaia-patcher verify<br/>on the recipient's own dump"]
-    play["An emulator, a console, or the port"]
+### The browser patcher
 
-    src --> tool
-    tool --> ppf
-    tool --> bin
-    ppf --> check --> play
-    bin --> play
-```
+The [ROM patcher
+page](https://andrewaltimit.github.io/legend-of-legaia-re/tooling/rom-patcher.html)
+has the randomizer, the language packs and texture replacement. It runs the
+same code as `legaia-patcher`, and your disc stays on your computer.
 
-| Task | Section |
-|---|---|
-| Randomize a disc and share the seed | [1](#1-randomize-onto-a-scratch-copy), [2](#2-the-region-guard), [3](#3-share-and-verify-a-patch) |
-| Rebalance one monster by hand | [4](#4-hand-edit-one-monster-stats--element--name) |
-| Replace a texture | [4b](#4b-replace-a-texture) |
-| Translate the game | [5](#5-translate-the-game) |
-| Read a memory-card save | [6](#6-inspect-saves) |
-| Look up game data or cheat codes | [7](#7-look-things-up-without-a-disc), [8](#8-cheat-databases) |
-| Make an expansion pack for the port | [9](#9-make-an-expansion-pack) |
+![The browser ROM patcher with a disc loaded, its option groups in two columns: Items and rewards (monster drops, treasure chests, town shops, casino prizes, steal items, each Off, Shuffle or Randomize), Exploration (doors and exits, connectivity, house doors) and New game start (starting items and level) on the left; Gameplay switches such as random encounters, experience on the run, enemy ally, enemy HP bars and Shiny Seru on the right](../../site/img/guides/rom-patcher.jpg)
 
-To play a mod someone shared rather than make one, see
-[installing-mods.md](installing-mods.md): the launcher and the play page take
-a `.ppf` patch or an expansion pack dropped on them. Sharing your own:
-[contributing-mods.md](contributing-mods.md).
+The ROM patcher with a disc loaded. Each part of the game can be *Off*,
+*Shuffle* or *Randomize*, and the **?** beside an option explains it.
 
-A patched USA image also boots in the port (`legaia-engine` accepts it like
-the retail disc). The port reads the disc's data, so data edits - drops,
-steals, encounters, chests, doors, shops, starting items - take effect there; mods that work by injecting
-MIPS code into the game's executable only run where that executable runs, on
-an emulator or a console.
+### Patched discs and the port
 
-Two safety properties to rely on:
+Patched discs are meant for emulators and the original PlayStation. The port
+also plays a patched USA disc, and changes to the disc's data take effect
+there: encounters, drops, steals, chests, doors, shops, starting items and
+text. Options that change the game's code, such as the Delilas Challenge,
+custom items and enemy HP bars, have no effect in the port.
 
-- **The tool never writes to `--input`.** The original image is opened
-  read-only; output goes to the PPF patch and (optionally) a separate patched
-  copy. Keep your original dump pristine anyway - it is your only source.
-- **Nothing shareable contains Sony bytes.** The PPF patch and the manifest
-  are safe to share; a patched `.bin` (`--output`) is for local play only,
-  never redistribute it.
+The port has its own settings for many of the same changes, for example EXP
+rate, gold rate and enemy strength under *Battle tuning*, and its own
+[mods](installing-mods.md).
 
-## 1. Randomize (onto a scratch copy)
+### What you can share
+
+The patcher never writes to your original image (`--input`). It writes a patch
+file and, if you ask, a separate patched copy. The patch file (PPF) lists only
+the bytes that change, so you can share it and the manifest. Do not share the
+patched `.bin`, because it contains the game.
+
+<a id="1-randomize-onto-a-scratch-copy"></a>
+
+## Randomizing
 
 ```bash
-./legaia-patcher randomize \
-    --input "/path/to/Legend of Legaia (USA).bin" \
-    --seed 12345 \
-    --patch legaia-12345.ppf \
-    --output legaia-12345.bin \
-    --manifest legaia-12345.toml
+./legaia-patcher randomize --input "/path/to/Legend of Legaia (USA).bin" --seed 12345 --drops shuffle \
+    --patch legaia-12345.ppf --output legaia-12345.bin --manifest legaia-12345.toml
 ```
 
-A few seconds on a modern machine. The run prints a `disc: <label>` line
-identifying the input build, the resolved numeric seed (so any run can be
-reproduced), and a spoiler-safe change summary. The same seed + options over
-the same disc is byte-deterministic: you and a friend get identical patches.
-`--output` also writes a `.cue` beside the `.bin` so emulators can open it
-directly. `--dry-run` plans without writing.
+Nothing is randomized unless you ask for it. `--drops shuffle`, for example,
+shuffles what monsters drop. Other options cover encounters, chests, steals,
+arts combos, doors, shops, monster stats, spell costs and equipment. Some add
+code to the game, such as `--equipment-drops`, `--flee-exp`, `--enemy-ally`
+and `--shiny-seru`.
 
-Nothing is randomized unless asked: `--drops shuffle` re-rolls monster item
-drops; dozens of flags
-cover encounters, chests, steals, arts combos, doors, shops, monster stats,
-spell costs, equipment, and code-hook extras (`--equipment-drops`,
-`--flee-exp`, `--enemy-ally`, `--shiny-seru`, ...). Read-only preview
-subcommands - `drops`, `chests`, `steals`, `arts`, `doors`, `shops`,
-`monster-stats`, `spell-costs`, and more - list what a feature would touch
-before you commit. Seedless tuning sliders sit beside them: `--exp-scale` and
-`--gold-scale` (`0.1` to `5`) multiply every monster's EXP and gold, and
-`--enemy-stat-scale` its stats; the port's *EXP rate*, *Gold rate* and
-*Enemy strength* rows do the same without a patched disc. Full feature
-reference: [randomizer.md](../tooling/randomizer.md).
+- The same seed and options on the same disc always give the same patch. The
+  run prints the seed, the disc it found (`disc: <label>`) and a summary
+  without spoilers.
+- `--output` also writes a `.cue` beside the `.bin` for emulators.
+- `--dry-run` shows what would happen without writing anything.
+- `--exp-scale` and `--gold-scale` (`0.1` to `5`) multiply every monster's EXP
+  and gold, and `--enemy-stat-scale` its stats. These do not use the seed. In
+  the port, use *EXP rate*, *Gold rate* and *Enemy strength*.
+- The subcommands `drops`, `chests`, `steals`, `arts`, `doors`, `shops`,
+  `monster-stats`, `spell-costs` and others list the data on your disc without
+  changing it.
 
-## 2. The region guard
+<a id="3-share-and-verify-a-patch"></a>
 
-The randomizer's offsets and injected code target the USA build
-(`SCUS-94254`). Running `randomize` or `verify` against any other disc - the
-PAL `SCES` builds included - stops with a region error, because a USA-built
-patch "applies" to a PAL disc yet produces a corrupt hybrid.
-`--allow-region-mismatch` overrides the guard; only pass it when you know the
-patch was built for that exact disc. The PAL discs themselves are documented
-in [pal-localizations.md](../tooling/pal-localizations.md). The French, German,
-Italian and Spanish discs play in the port unpatched, as an experiment
-([PAL builds](../reference/pal-builds.md#what-works)); for a randomized game in
-one of those languages, patch a USA disc with a translation
-([section 5](#5-translate-the-game)).
+## Sharing and applying patches
 
-## 3. Share and verify a patch
-
-Share the `.ppf` (and the manifest). The recipient applies and checks it
-against their own dump in one step:
+Share the `.ppf` file, and the manifest if you want others to see the options.
+To apply a patch to your own disc image:
 
 ```bash
-./legaia-patcher verify \
-    --input "/path/to/their Legend of Legaia (USA).bin" \
-    --patch legaia-12345.ppf \
-    --output legaia-12345.bin
+./legaia-patcher verify --input "/path/to/Legend of Legaia (USA).bin" --patch legaia-12345.ppf --output legaia-12345.bin
 ```
 
-`verify` applies the patch to a copy, confirms every record applied cleanly,
-and re-parses the result. The same region guard applies here - that is what
-catches "this patch was built against a different disc" before anyone plays a
-corrupt hybrid.
+`verify` applies the patch to a copy, checks that every change was applied,
+and reads the result again. You can also drop the `.ppf` on the port's
+launcher or play page ([disc patches](installing-mods.md#disc-patches)).
 
-## 4. Hand-edit one monster (stats / element / name)
+<a id="2-the-region-guard"></a>
 
-The randomizer shuffles monster stats wholesale; for a curated rebalance you
-edit records directly. Every monster lives in the `battle_data` archive (PROT
-entry 867) as an LZS-compressed block - `monster-block` does the slot math and
-the compression for you, so the edit loop is dump → hex-edit → write:
+### Other releases of the disc
+
+Patches are made for the USA release (`SCUS-94254`). On any other disc,
+including the PAL `SCES` releases, `randomize` and `verify` stop with a region
+error, because the patch would be written and the result would not work. Use
+`--allow-region-mismatch` only if you know that the patch was made for that
+disc.
+
+For a randomized game in French, German, Italian or Spanish, use a USA disc
+with a [translation](#translating). Those discs themselves play in the port
+unpatched, as an experiment ([PAL
+builds](../reference/pal-builds.md#what-works)), and [PAL
+localizations](../tooling/pal-localizations.md) documents their text.
+
+<a id="4-hand-edit-one-monster-stats--element--name"></a>
+
+## Editing a monster
+
+`monster-block` writes one monster's data to a file, which you change in a hex
+editor and write back:
+
+1. Find the monster's id with `monster-stats`. Ids start at 1.
+2. Write its data to a file:
+
+   ```bash
+   ./legaia-patcher monster-block --input "/path/to/disc.bin" --id 10 --dump m10.bin
+   ```
+3. Change the values at the start of `m10.bin`, using the table below.
+4. Write it to a copy of the disc, and make a patch:
+
+   ```bash
+   ./legaia-patcher monster-block --input "/path/to/disc.bin" --id 10 --write m10.bin --output edited.bin --patch m10.ppf
+   ```
+
+Values of more than one byte are little-endian. The first value is the
+position of the monster's name in the same file, which ends with a zero byte.
+
+| Offset | Field | Type |
+|---|---|---|
+| `+0x00` | name offset | u32 |
+| `+0x04` | effect + resource pointers | 2 × u32 |
+| `+0x0C` | HP | u16 |
+| `+0x0E` | AGL | u16 |
+| `+0x10` | MP | u16 |
+| `+0x12` | ATK | u16 |
+| `+0x14` | UDF (upper defence) | u16 |
+| `+0x16` | LDF (lower defence) | u16 |
+| `+0x18` | INT | u16 |
+| `+0x1A` | SPD | u16 |
+| `+0x1D` | element | u8 |
+| `+0x3E` | Seru id | u8 |
+| `+0x3F` | catch % | u8 |
+| `+0x44` | gold | u16 |
+| `+0x46` | EXP | u16 |
+| `+0x48` | drop item | u8 |
+| `+0x49` | drop % | u8 |
+
+The monsters are in the `battle_data` archive (PROT entry 867), each
+compressed with LZS in a slot of `0x14000` bytes. The tool compresses your
+version, puts it in the slot and updates the disc's error-correction data.
+With `--output`, it also reads the result again to check it. `asset
+monster-archive --dump-block` and `--write-block` do the same on extracted
+files ([extracting assets](extracting-assets.md#monsters)).
+
+<a id="4b-replace-a-texture"></a>
+
+## Replacing a texture
+
+1. List the textures with their positions, sizes and labels:
+
+   ```bash
+   ./legaia-patcher tim-list --input "/path/to/disc.bin"
+   ```
+2. Export one as a PNG:
+
+   ```bash
+   ./legaia-patcher tim-export --input "/path/to/disc.bin" --entry 890 --offset 0x14228 -o title.png
+   ```
+3. Edit the PNG without changing its size, then put it back:
+
+   ```bash
+   ./legaia-patcher tim-replace --input "/path/to/disc.bin" --entry 890 --offset 0x14228 --png title.png --output edited.bin --patch title.ppf
+   ```
+
+The image may use only the colours of the original palette. Otherwise the tool
+names the pixels that do not match, or with `--quantize` uses the nearest
+colour. Transparent pixels in the PNG become transparent in the game. A
+compressed texture (`lzs` in the list) can be replaced only if your version
+compresses to the size of the original. The [ROM patcher
+page](https://andrewaltimit.github.io/legend-of-legaia-re/tooling/rom-patcher.html)
+does the same with thumbnails and a preview.
+
+<a id="5-translate-the-game"></a>
+
+## Translating
+
+The `translate` commands export the game's text to a YAML file, called a
+language pack, and import your translated pack onto a copy of the disc.
+[Translating the game](translating.md) is the step-by-step guide, for the
+browser and the command line.
+
+You can combine a language pack with any randomizer options in one run of the
+[ROM
+patcher](https://andrewaltimit.github.io/legend-of-legaia-re/tooling/rom-patcher.html).
+If you own an official European disc or a fan-translated one, `translate
+lift-official` can copy its text to the USA disc ([translations from another
+disc](https://andrewaltimit.github.io/legend-of-legaia-re/tooling/translation.html#official-pal)).
+
+<a id="9-make-an-expansion-pack"></a>
+
+## Expansion packs
+
+An expansion pack adds new content to the port: monsters and bosses, quests,
+dialogue, trading cards, game modes and maps. It does not change the disc. The
+[expansion workbench](../tooling/expansion-workbench.md) makes one in the
+browser:
+
+1. Choose your `.bin`. The workbench reads the monsters, items, scenes and
+   music that you can choose from. It uploads nothing and writes no names from
+   the disc into the pack.
+2. Open the **sample pack**, your own `.lxpack` or pack folder, or start a new
+   one.
+3. Edit each section. The checks panel shows errors after every edit; click
+   one to go to its field.
+4. Design maps under **Build**. It opens in **Place objects**, with objects
+   from your disc. **Map settings** opens the tile painter, where you paint
+   tiles and place spawns, exits, trigger and encounter zones and props.
+   **Heights** shows where the floor slopes.
+5. Use **Save .lxpack** to share the pack, or save the TOML files one at a
+   time on the Files tab. **Play pack** opens the play page with it.
+
+On the command line, `asset expansion validate` and `asset expansion bundle`
+check and bundle a pack, and `legaia-engine play-window --expansion <dir>`
+plays it. See [making an expansion pack](making-expansion-packs.md) and the
+[pack format](../formats/expansion-pack.md).
+
+<a id="6-inspect-saves"></a>
+
+## Inspecting saves
+
+`save-tool` reads PlayStation memory-card files such as `.mcr`. To change a
+save, use the [save
+editor](https://andrewaltimit.github.io/legend-of-legaia-re/tooling/save-editor.html).
 
 ```bash
-# 1. Dump the decoded block (monster-stats lists the 1-based ids).
-./legaia-patcher monster-block --input "/path/to/disc.bin" --id 10 --dump m10.bin
-
-# 2. Edit m10.bin in any hex editor. The stat record starts at +0x00:
-#    HP +0x0C, AGL +0x0E, MP +0x10, ATK +0x12, UDF +0x14 (upper defence), LDF +0x16 (lower defence), INT +0x18,
-#    SPD +0x1A (u16 little-endian each), element +0x1D (u8), gold +0x44,
-#    exp +0x46, drop item/chance +0x48/+0x49. The name string is in the same
-#    block at the offset the u32 at +0x00 points to.
-
-# 3. Re-pack onto a copy (and emit a shareable PPF).
-./legaia-patcher monster-block --input "/path/to/disc.bin" --id 10 \
-    --write m10.bin --output edited.bin --patch m10.ppf
-```
-
-The write is the same machinery as the randomizer - the block is recompressed
-(the encoder need not match Sony's bytes; the retail decoder accepts any valid
-stream), padded back into its fixed `0x14000`-byte slot, and the touched
-sectors get their EDC/ECC re-encoded. With `--output` the tool re-parses the
-patched image and confirms the record still decodes before declaring success.
-Full record layout: [battle.md](../subsystems/battle.md); the equivalent flags
-on the extracted tree are `asset monster-archive --dump-block` /
-`--write-block` ([extracting-assets.md](extracting-assets.md)).
-
-## 4b. Replace a texture
-
-Any texture on the disc can be swapped for your own PNG - same loop, three
-subcommands:
-
-```bash
-# 1. Find it (coordinates + dimensions + curated labels; try grepping "title").
-./legaia-patcher tim-list --input "/path/to/disc.bin"
-
-# 2. Export it as an editable PNG.
-./legaia-patcher tim-export --input "/path/to/disc.bin" --entry 890 --offset 0x14228 -o title.png
-
-# 3. Edit it (keep the exact pixel size), then patch it back.
-./legaia-patcher tim-replace --input "/path/to/disc.bin" --entry 890 --offset 0x14228 \
-    --png title.png --output edited.bin --patch title.ppf
-```
-
-The replacement must keep the original's dimensions and fit its palette (the
-error names the offending pixels; `--quantize` folds extras to the nearest
-color), alpha becomes PSX transparency, and compressed (`lzs`-tier) textures
-apply only when the edit recompresses into the retail footprint. The same
-flow runs entirely in the browser on the site's ROM-patcher page (scan /
-thumbnails / preview). Full reference:
-[randomizer.md](../tooling/randomizer/content-art.md#texture-replacement); encoder rules:
-[tim.md](../formats/tim.md#encoding-png---tim-texture-replacement).
-
-## 5. Translate the game
-
-The `translate` family exports the disc's text as an editable YAML **language
-pack** and imports a filled pack back onto a copy of the disc. It has its own
-step-by-step guide, written for translators:
-[translating.md](translating.md) - the browser and command-line paths, how
-much room a line has, and why a line can stay English. The full reference is
-[`tooling/translation/`](../tooling/translation/index.md).
-
-A language pack composes with every randomizer option: on the site's ROM
-patcher page, pick a language and any randomizer options and patch once. The
-dialog is applied before the randomizer passes and the names after them
-([ordering](../tooling/translation/dialog-import.md#ordering-dialog-before-the-randomizer-names-after)).
-
-Owners of an official PAL disc, or of a fan-translated disc, can lift its text
-onto USA coordinates instead of translating from scratch
-(`translate lift-official`); see
-[pal-localizations.md](../tooling/pal-localizations.md).
-
-## 6. Inspect saves
-
-`save-tool` reads PSX memory-card images (`.mcr` and friends, e.g. from an
-emulator's card directory):
-
-```bash
-./save-tool dir   card.mcr                 # directory entries (magic-checked)
-./save-tool saves card.mcr                 # active save blocks + product codes
+./save-tool dir card.mcr                                        # every directory entry
+./save-tool saves card.mcr                                      # saves and their product codes
 ./save-tool character card.mcr --block 1 --offset 0x5C8
-./save-tool party     card.mcr --block 1 --offset 0x5C8 --count 3
+./save-tool party card.mcr --block 1 --offset 0x5C8 --count 3
 ```
 
-In a retail Legaia save block the character-record array starts at block
-offset `0x5C8` with a `0x414`-byte stride: `0x5C8` is the first character,
-`0x9DC` the second, and so on. Each record's display name sits at
-record-relative `+0x2A7`. `--offset` / `--block` accept `0x`-hex or decimal.
-`sc-diff` diffs the save block of two cards to pin what a gameplay change
-wrote. Record layout: [save-record.md](../formats/save-record.md).
+In a save of the game, the character records start at offset `0x5C8` of the
+block and are `0x414` bytes long, so the second character is at `0x9DC`. The
+name is at `+0x2A7` in each record. `--offset` and `--block` take decimal or
+`0x` hexadecimal numbers. `sc-diff` compares the save blocks of two cards, to
+find what a change in the game wrote.
 
-## 7. Look things up without a disc
+<a id="7-look-things-up-without-a-disc"></a>
 
-`gamedata-tool` bakes in the curated game-data tables (arts, magic, items,
-weapons, armor, accessories, enemies, shops, casino, fishing) - handy as
-ground truth beside the randomizer's read-only listings:
+## Looking up game data
+
+`gamedata-tool` contains tables of arts, magic, items, weapons, armor,
+accessories, enemies, shops, the casino and fishing. It needs no disc:
 
 ```bash
 ./gamedata-tool find "Healing Leaf"
@@ -239,54 +272,23 @@ ground truth beside the randomizer's read-only listings:
 ./gamedata-tool dump-json enemies
 ```
 
-Sources and caveats: [gamedata.md](../reference/gamedata.md).
+<a id="8-cheat-databases"></a>
 
-## 8. Cheat databases
+## Cheat codes
 
-`cheat-tool` parses GameShark / Pro-Action-Replay cheat collections and
-classifies each code by the RAM region it targets. The community Legaia
-NTSC-U databases are embedded, so no input file is needed:
+`cheat-tool` reads GameShark and Pro Action Replay codes and sorts them by the
+part of memory they change. It includes the community's code lists for the USA
+release:
 
 ```bash
-./cheat-tool list                    # every entry of the built-in databases
-./cheat-tool classify                # per-category roll-up
-./cheat-tool extract-offsets         # codes that land in the character record
-./cheat-tool parse my-cheats.cht     # or point it at your own file
+./cheat-tool list                   # every code in the built-in lists
+./cheat-tool classify               # totals per category
+./cheat-tool extract-offsets        # codes that change a character record
+./cheat-tool parse my-cheats.cht    # your own file
 ```
 
-A file that parses to zero entries warns on stderr rather than silently
-printing `[]`. Background + pinned offsets: [cheats.md](../reference/cheats.md).
-
-## 9. Make an expansion pack
-
-An expansion pack is not a disc patch: it is new content - monsters and
-bosses, a level curve, quests, dialogue, trading cards, game modes, custom
-maps - that the port loads beside your disc. It names disc content only by
-coordinate, so a pack is yours to share. The site's **expansion workbench**
-page builds one in the browser:
-
-1. Pick your `.bin`. The workbench reads its monsters, items, scenes and music
-   for the pickers; nothing is uploaded, and no name from the disc is written
-   into the pack.
-2. Load the **sample pack** (the project's example pack, written to learn from) to start
-   from, a `.lxpack` or a pack folder of your own, or start fresh.
-3. Edit section by section. The checks panel re-runs the validator after
-   every edit, with your disc resolving every coordinate; click an issue to
-   go to its field.
-4. Lay out a map under **Build**. It opens in **Place objects**, with a palette
-   of real objects off your disc; **Map settings** opens the tile painter: paint
-   tiles from the legend, place spawns, exits, trigger and encounter zones and props, and turn on
-   **Heights** to see which cells the floor slopes across.
-5. **Save .lxpack** to share it, or take the TOML files one at a time on
-   the Files tab for a pack kept as a folder.
-
-The same pack works from the command line (`asset expansion validate`,
-`asset expansion bundle`) and runs in the native port with
-`legaia-engine play-window --expansion <dir>`, or on the browser play page:
-the workbench's **Play pack** button hands the pack straight to it. Step-by-step
-guide: [making-expansion-packs.md](making-expansion-packs.md); page reference:
-[expansion-workbench.md](../tooling/expansion-workbench.md); format:
-[expansion-pack.md](../formats/expansion-pack.md).
+If your file contains no codes it can read, the tool prints a warning on
+stderr and an empty list (`[]`).
 
 ## Related docs
 
