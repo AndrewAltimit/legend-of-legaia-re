@@ -131,6 +131,7 @@ a scratch directory only.
 | `door_beat` | `town01` with flag `0x226` raised and the player seated at Vahn's front door: the door spawns the measuring beat, whose own shot walks Vahn in behind the wall while the see-through-walls fade stands down (`field_occlusion::host_fade_arming`) |
 | `ed_bylon`, `ed_korout` | ending vignettes under their scripted shots; the picker lists no cutscene scene, so the page enters them from town01's |
 | `arts`, `save` | a fight on a cycle of command-ring and direction presses (Arts entry, a kill and its defeat fade); the pause menu's Save on the world map, through its confirm |
+| `overworld_sign`, `overworld_castle` | Karisto's placed actors: the fishing sign, and Zora's Floating Castle drifting over the player |
 | `slots`, `baka`, `dance`, `muscle`, `fishing` | each minigame from its picker entry (native: its key), and out on Start |
 | `late_*`, `late4_*`, `ladder_*` | a retail card save: the page lands it and writes an LGSF, the window resumes that file, so each also carries a save from one host to the other |
 | `slot_save` | a save the window wrote, resumed on both |
@@ -185,7 +186,7 @@ screen primitives read level on both:
 |---|---|---|---|
 | `slots` | `0.18%`, `0.29%` | `0.02%`, `0.26%` | textured tie rows: the dot matrix and the panel edges a row apart |
 | `cast_cannon` | `0.18%`, `0.64%` | `0.19%`, `0.64%` | tick `921` the wash's starfield page, one-texel stars a texel apart on SwiftShader; tick `81` the battle intro's rotated shards on the GPU |
-| `baka`, `dance`, `muscle` | `0.22%`, `0.28%`, `0.01%` | `0.21%`, `0.28%`, `0.01%` | the same tie rows; the dance hall draws record by record under each record's placement, as the window does |
+| `baka`, `muscle` | `0.22%`, `0.01%` | `0.21%`, `0.01%` | the same tie rows |
 | `battle`, `arts`, `results`, `battle_menus` | `0.25%`, `0.28%`, `0.21%`, `0.18%` | `0.25%`, `0.28%`, `0.20%`, `0.18%` | the intro's shards again, in every fight |
 | `lamp_walk`, `town_walk`, `cast_thunder` | `0.34%`, `0.20%`, `0.24%` | `0.34%`, `0.20%`, `0.23%` | level: sloped 3D edges |
 

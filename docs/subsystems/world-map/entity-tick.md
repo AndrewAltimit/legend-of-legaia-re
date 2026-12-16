@@ -221,7 +221,9 @@ spawns: most overworld talk placements spawn in the off-map hide box and are
 seated or left parked by their spawn section, and `map02` `P1[6]` (a
 direction sign) is seated by its own `23 53 49`.
 
-The fishing signboards are records of this shape. `map03` `P1[19]`, from
+The fishing signboards are records of this shape, and stand as placed actors
+beside their pools: drawn while the actor cull `FUN_801D79E8` keeps `+0x10`
+bit 1 down, as the carts and the floating castle are. `map03` `P1[19]`, from
 its interaction cursor:
 
 | Step | Ops | Effect |

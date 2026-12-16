@@ -27,8 +27,6 @@ impl<'m> DrawCtx<'_, 'm> {
             color_clip_marks,
             order_marks,
             color_order_marks,
-            nclip_marks,
-            color_nclip_marks,
             link_rank_marks,
             color_link_rank_marks,
             ..
@@ -548,6 +546,16 @@ impl<'m> DrawCtx<'_, 'm> {
                 }
             }
         }
+        // The placed actors walk with the leader's draws: the fishing signs, a
+        // direction sign, the carts and the floating castle.
+        self.push_placed_actors(out, cues, landmark_cells.as_ref(), &|_| true);
+        let DrawLists {
+            draws,
+            color_draws,
+            nclip_marks,
+            color_nclip_marks,
+            ..
+        } = out;
         // Every draw past the ground goes through the PROT 0901 leaves, which
         // cull by winding (`camera_frame::world_map_object_nclip`).
         let mode = legaia_engine_field::camera_frame::world_map_object_nclip(

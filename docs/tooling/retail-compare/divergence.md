@@ -263,8 +263,9 @@ its per-frame subsets, the bodies stay one draw in raw world space after the
 hall, and the semi-transparent pass keys every primitive at its mean over the
 world-space twin (`singleOrderPositions`). `window.__psxDanceBaked = true`
 keeps the world-space bake as a probe. The host pair's `dance` scene under
-`--mode retail` reads a mean `0.28%` off the window, worst frame `0.57%`
-(SwiftShader); its residual is the texel-tie rows the other venues show.
+`--mode retail` reads a mean `0.00%` off the window on a real GPU, worst frame
+`0.01%`. Both hosts draw a record at `VenuePlacement::psx` under PSX mode; its
+lifted twin `clean` is the clean frame's.
 
 The image child carries the emulator's rule on a PCSX-Redux state, beside the
 texel rule (`PsxTexelRule::PcsxRedux`, `psx_params.w = 2`):

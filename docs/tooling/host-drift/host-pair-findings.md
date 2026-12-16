@@ -14,8 +14,14 @@ the world was right and the picture was not:
 | A page clock over an engine clock | The dance hall's wall panels and stage screens draw the running dance's `step_marker_mesh`, a clock of the hall's game frames, not a page frame's |
 | A step the last frame of a mode never asks | The hall's ambient tree comes off the world outside `danceFrame` too |
 | A composition older than its frame | A pause-menu tick runs no world tick, so its screen layers must be the menu's, or the frame the menu closes loses its wipe |
+| A menu's end read a tick late | A menu that opened straight on a sub-screen (a save point's Save) closes on the tick that sub-screen does, with no frame of the root list between |
+| The last drawn frame's camera | The layers composed in the tick (shadows, light pools, fog sheets) ask `frame_cutscene_view`, the shot that tick draws, so nothing stands a frame behind at a cut |
+| Two depth scales in one frame | A single-mesh frame tells the passes over it which scale it wrote (`lastLogDepth`), or a shadow tested on the other lies over the feet it belongs under |
+| A depth row by subtraction | `reverse_z_by_w`: a clean battle's effect draws take their reversed depth row as a multiple of the `w` row, so billboards on one plane share one depth |
+| A list built for one mode | The window uploads and draws the MAN's placed actors on the overworld too, culled by the ground's window (`ground_view_cells_under`) |
 | A declaration a frame late | The intro readback is declared before the draw, so a fight armed on the runtime's first frame captures the field, not stale VRAM |
 | World state written by one draw half | The battle mesh build's NPC bindings and summon seat are session steps (`battle_stage`) |
+| An f32 pose beside a GTE one | A shattering battle body's shards stand where the object's own registers put them (`shatter_corners_placed`), as a whole body's corners do |
 | An actor watermark set early | The env / actor watermark is set after the stage (`push_actors`), so the ground grid and the slot-1 ribbon take ambient occlusion |
 | A pass the other host never runs | Ambient occlusion in the minigame venues: both ask `ssao_scope::ssao_applies` |
 | A cut on half a buffer | The dance hall's span-rule cut covers the marker block (the animated props) as well as the hall's triangles |

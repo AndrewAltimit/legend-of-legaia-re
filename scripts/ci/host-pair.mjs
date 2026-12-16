@@ -308,6 +308,11 @@ const cardScenes = (key, card, block) => ({
 });
 Object.assign(SCENES, cardScenes('late', CARD.late, 1), cardScenes('late4', CARD.late, 4), cardScenes('ladder', CARD.ladder, 3));
 
+/* The overworld's placed actors: Karisto's fishing sign, and Zora's Floating Castle drifting
+ * over the player on a new game's story word. */
+SCENES.overworld_sign = { scene: 'map03', viaTown: true, seat: [12650, 7350], ticks: 180, every: 30 };
+SCENES.overworld_castle = { scene: 'map03', viaTown: true, seat: [8256, 2900], ticks: 420, every: 30 };
+
 /* A catch: Vahn with Meta (a retail card) against a Nighto of East Voz Forest, the catch tweak
  * at 100%, fought to its results. A level: a New Game's Vahn under the EXP tweak's x5. */
 SCENES.catch = { make: { card: CARD.ladder, block: 1, scene: 'vozz' }, ticks: 3480, every: 30, battle: 30, row: 2, tweaks: { native: ['--seru-catch-rate', '100'], page: [['set_seru_catch_rate', 100]] }, taps: every(300, 3470, 20, 'Cross') };

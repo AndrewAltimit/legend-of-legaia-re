@@ -42,6 +42,7 @@ mod menu_parity;
 mod morph_page_ladder;
 mod new_game_flow_parity;
 mod occlusion_fade_page;
+mod overworld_placed_actors_page;
 mod page_compose_ladder;
 mod passive_badge_page;
 mod pause_blip_timing_page;

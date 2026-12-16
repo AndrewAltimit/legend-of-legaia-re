@@ -484,9 +484,9 @@
        * (`play_world_map_object_nclip`, the native world-map draw marks'
        * `camera_frame::world_map_object_nclip`). The static draws persist
        * across frames, so a word this sets is taken back off them. */
+      const wmNclip = typeof rt.play_world_map_object_nclip === 'function'
+        ? rt.play_world_map_object_nclip() : 0;
       {
-        const wmNclip = typeof rt.play_world_map_object_nclip === 'function'
-          ? rt.play_world_map_object_nclip() : 0;
         for (const d of draws) {
           if (wmNclip) {
             if (d.nclip === undefined || d.wmNclip) { d.nclip = wmNclip; d.wmNclip = true; }
@@ -640,8 +640,10 @@
          * pass's `npc_actor_visible` gate. */
         culled: typeof rt.play_npc_culled === 'function'
           ? rt.play_npc_culled(this.debugCamera) : null,
-        /* Actor draw: exempt from the occlusion fade, like the player. */
-        extra: { noOccl: true },
+        /* Actor draw: exempt from the occlusion fade, like the player. The
+         * overworld's placed actors go through the PROT 0901 leaves as the
+         * leader does. */
+        extra: wmNclip ? { noOccl: true, nclip: wmNclip } : { noOccl: true },
         /* Settled in `_settleDraws`, which a VR session's own draws and PSX
          * mode's vertex stage go without. */
         deferPose: !skipDraw && !this.psxRender,

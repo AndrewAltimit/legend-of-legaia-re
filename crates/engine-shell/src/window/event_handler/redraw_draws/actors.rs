@@ -20,16 +20,10 @@ impl<'m> DrawCtx<'_, 'm> {
             cues.effect_clip(key, model)
         };
         let player_color_posed = &store.posed.player_color_posed;
-        let npc_posed = store.npc_posed;
         let DrawLists {
-            draws,
             color_draws,
-            clip_marks,
             color_clip_marks,
-            nclip_marks,
-            order_marks,
             color_order_marks,
-            link_rank_marks,
             color_link_rank_marks,
             ..
         } = out;
@@ -89,6 +83,72 @@ impl<'m> DrawCtx<'_, 'm> {
                 cue: player_tint_cue,
             });
         }
+        self.push_placed_actors(out, cues, self.view_cells.as_ref(), layer_on);
+        let w = &app.session.host.world;
+        let draws = &mut out.draws;
+        // Tile-board tile actors: one mesh instance per drawable
+        // cell in this frame's deferred draw list (retail
+        // `overlay_0897_801e0f3c` - a cell value's shared actor
+        // draws at EVERY cell holding that value, not just its
+        // own last-repositioned transform). Only slots the spawn
+        // drain above uploaded draw (`drained_spawn_slots`): a
+        // slot still wearing `upload_assets`' naive pre-bind
+        // would render an unrelated scene mesh, and unresolved
+        // templates (no `tmd_ref`) never upload - both degrade
+        // to "no draw".
+        for d in legaia_engine_world_views::tile_board::tile_board_actor_draws(w) {
+            if !app.drained_spawn_slots.contains(&d.slot) {
+                continue;
+            }
+            let Some(tmd_idx) = w.actors.get(d.slot as usize).and_then(|a| a.tmd_binding) else {
+                continue;
+            };
+            if let Some(mesh) = store.meshes.get(tmd_idx) {
+                // Raw retail-convention transform, like the NPC
+                // draws: the field camera's FIELD_WORLD_FLIP
+                // provides the single net Y negation.
+                // The board's fade scales each tile about
+                // its own origin (the tile actor's `+0x72`).
+                let model = Mat4::from_translation(Vec3::new(d.world[0], d.world[1], d.world[2]))
+                    * Mat4::from_scale(Vec3::splat(d.scale));
+                draws.push(SceneDraw {
+                    mesh,
+                    mvp: cam * model,
+                    cue: None,
+                });
+            }
+        }
+    }
+
+    /// The scene's placed actors (the MAN's partition 1): a field's NPCs and
+    /// animated props, and on the overworld the signs, carts and the floating
+    /// castle. `cells` is the window retail's actor cull reads this frame.
+    pub(super) fn push_placed_actors(
+        &self,
+        out: &mut DrawLists<'m>,
+        cues: &FrameCues,
+        cells: Option<&legaia_engine_scene::field_view_window::ViewCells>,
+        layer_on: &dyn Fn(&str) -> bool,
+    ) {
+        let app = self.app;
+        let store = &self.store;
+        let cam = self.cam;
+        let effect_clip = |key: legaia_engine_field::object_tint::ActorTintKey, model: &Mat4| {
+            cues.effect_clip(key, model)
+        };
+        let npc_posed = store.npc_posed;
+        let DrawLists {
+            draws,
+            color_draws,
+            clip_marks,
+            color_clip_marks,
+            nclip_marks,
+            order_marks,
+            color_order_marks,
+            link_rank_marks,
+            color_link_rank_marks,
+            ..
+        } = out;
         // Field NPCs + animated props at their live
         // positions (motion-VM walkers update
         // `field_npc_positions`; everyone else stands at
@@ -129,10 +189,7 @@ impl<'m> DrawCtx<'_, 'm> {
             // Retail's actor cull (`FUN_801D79E8`) under the visible-tile
             // crop, the gate the placed-object pass asks too.
             if !legaia_engine_world_views::field_view_window::npc_actor_visible(
-                w,
-                self.view_cells.as_ref(),
-                d.slot,
-                d.spawn,
+                w, cells, d.slot, d.spawn,
             ) {
                 continue;
             }
@@ -243,38 +300,6 @@ impl<'m> DrawCtx<'_, 'm> {
             }
             if draws.len() > halves_at.0 {
                 link_rank_marks.push((halves_at.0, actor_rank + 2 * body - 1));
-            }
-        }
-        // Tile-board tile actors: one mesh instance per drawable
-        // cell in this frame's deferred draw list (retail
-        // `overlay_0897_801e0f3c` - a cell value's shared actor
-        // draws at EVERY cell holding that value, not just its
-        // own last-repositioned transform). Only slots the spawn
-        // drain above uploaded draw (`drained_spawn_slots`): a
-        // slot still wearing `upload_assets`' naive pre-bind
-        // would render an unrelated scene mesh, and unresolved
-        // templates (no `tmd_ref`) never upload - both degrade
-        // to "no draw".
-        for d in legaia_engine_world_views::tile_board::tile_board_actor_draws(w) {
-            if !app.drained_spawn_slots.contains(&d.slot) {
-                continue;
-            }
-            let Some(tmd_idx) = w.actors.get(d.slot as usize).and_then(|a| a.tmd_binding) else {
-                continue;
-            };
-            if let Some(mesh) = store.meshes.get(tmd_idx) {
-                // Raw retail-convention transform, like the NPC
-                // draws: the field camera's FIELD_WORLD_FLIP
-                // provides the single net Y negation.
-                // The board's fade scales each tile about
-                // its own origin (the tile actor's `+0x72`).
-                let model = Mat4::from_translation(Vec3::new(d.world[0], d.world[1], d.world[2]))
-                    * Mat4::from_scale(Vec3::splat(d.scale));
-                draws.push(SceneDraw {
-                    mesh,
-                    mvp: cam * model,
-                    cue: None,
-                });
             }
         }
     }
