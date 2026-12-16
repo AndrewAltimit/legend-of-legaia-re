@@ -83,8 +83,7 @@ Notes on the rows:
   the replay on a step-`2` one: on the whole age the frame was a pass early (`camera` `.98`, the
   cast channel's voice past its fit window).
 - **Accumulator alignment.** Either `0x33` / `0x34` gate also carries retail's accumulator, to
-  align to and not to wait for (`k<acc>`, [an ease-out camera carries its
-  history](battle-camera-ease.md)).
+  align to and not to wait for (`k<acc>`, [ease-out cameras](battle-camera-ease.md)).
 - **Invoke clip.** `0x33` runs until the clip's first effect record fires. The
   clip's commit zeroes the accumulator, which then gains `8` a vsync. The
   framing prologue adds its `8` on the commit frame itself, so the accumulator

@@ -379,8 +379,8 @@ for a reason that is not a port defect.
 - [Battle states: driving to the phase](retail-compare/battle-drive.md) - the presses that play the engine to the moment of the save.
 - [Battle states: placing a capture inside a state](retail-compare/battle-drive-capture.md) - the clocks that place a capture inside one action state, captures that need special handling, and the open cases.
 - [Battle states: replayed casts and the track word](retail-compare/battle-casts.md) - captures inside a summon, reached by replaying the cast, and the BGM track word in battle.
-- [Battle states: an ease-out camera carries its history](retail-compare/battle-camera-ease.md) - the battle camera's eased tween, its yaw counter and the pins that align a capture's glide.
-- [Battle states: ease-out camera cases](retail-compare/battle-camera-ease-cases.md) - the worked captures behind the ease-out camera rules, each a start no word records.
+- [Battle states: aligning an ease-out camera](retail-compare/battle-camera-ease.md) - how the corpus places the battle camera of a capture taken while the camera was still easing.
+- [Battle states: ease-out camera cases](retail-compare/battle-camera-ease-cases.md) - the captures behind the ease-out camera rules, by the clock or value that places each one.
 
 ## Menu states
 
