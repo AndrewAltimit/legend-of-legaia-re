@@ -3266,3 +3266,15 @@ reason = "A folded quad's fragment now interpolates its own half and its second 
 changes = [
   ["states/map01_tree_revival_cutscene/image", 0.998, 0.997],
 ]
+
+[[loosening]]
+file = "scripts/replays/full_game_baseline.toml"
+reason = "The wave moves the rand() stream of a live run: a battle return allocates the fog pool afresh and its spawns draw (df31e5b75), and the player's offset ease runs through a scripted arc, which moves the fog sheets that draw (aba5e3004). On the new deal seed 3 loses one Delilas duel in nilboa (monster 162, wiped in round 18) and seed 15 its first fight with Gaza's second form in korb3 (monster 166, wiped in round 8 with 4843 of 15000 HP left). Each reloads its own save once and wins the second time, so the shortcuts of the replayed stretch fire again: 13/13/3/13 on seed 3 and 14/14/3/14 on seed 15, against the 12/12/3/12 of the default stream and the twelve other seeds. Both reach 35/35. The same class as the seed-13 and seed-16 entries above, whose rows need no extra on this deal and are tightened in the same commit."
+changes = [
+  ["shortcuts/walked/seed_15/examine_face", 12, 14],
+  ["shortcuts/walked/seed_15/examine_far", 12, 14],
+  ["shortcuts/walked/seed_15/restore_xz", 12, 14],
+  ["shortcuts/walked/seed_3/examine_face", 12, 13],
+  ["shortcuts/walked/seed_3/examine_far", 12, 13],
+  ["shortcuts/walked/seed_3/restore_xz", 12, 13],
+]
