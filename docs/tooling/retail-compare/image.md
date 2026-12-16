@@ -267,7 +267,7 @@ with its draw and primitive index.
 
 The state's two tables are the RAM's frame and the one before it, not the
 frame on screen: a drive's displayed frame is `2 * step` vsyncs older
-([a drive's frame is the one the display showed](displayed-frame.md)), and neither table
+([the displayed frame](displayed-frame.md)), and neither table
 holds it any more. The census is therefore compared with the tables on the engine's
 own copies of those frames: run the kept `cmd.sh` with `LEGAIA_DIAG_CAPTURE_TICK`
 moved `step` and `2 * step` ticks past the capture tick. On those frames the

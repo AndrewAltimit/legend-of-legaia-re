@@ -139,8 +139,7 @@ The yaw differs because the ease starts elsewhere. The step table's increments p
 near `1720`, a shortest arc down through the wrap to `4051`. The drive hands `0x6E` the engine's
 `0x0C` framing at `2620`, a shortest arc up. No word in the state records the camera before the
 cast, so the start is a limit of the seeding. The image child is aligned to the displayed pose,
-two passes short of the RAM's ([a drive's frame is the one the display
-showed](displayed-frame.md)).
+two passes short of the RAM's ([the displayed frame](displayed-frame.md)).
 
 <a id="a-yaw-base-the-settle-arm-zeroes"></a>
 

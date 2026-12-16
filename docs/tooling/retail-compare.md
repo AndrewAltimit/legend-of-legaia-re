@@ -422,8 +422,8 @@ must cover the same rows, follow the same rasteriser rules and show the same
 instant. The pages below describe how each of these is arranged.
 
 - [The image channel](retail-compare/image.md) - how retail's displayed frame and the engine's frame are made comparable, and the pixel scores.
-- [A drive's frame is the one the display showed](retail-compare/displayed-frame.md) - the display-lag retake of a battle drive: which pose, camera and step the image child draws.
-- [The displayed frame: what the RAM proves](retail-compare/displayed-frame-floor.md) - the older table's floor, once-built tables, the striker's heading and stale rings.
+- [The displayed frame of a battle drive](retail-compare/displayed-frame.md) - the display-lag retake of a battle drive: which pose, camera and step the image child draws.
+- [The displayed frame: evidence in the RAM](retail-compare/displayed-frame-floor.md) - the older table's floor, once-built tables, the striker's heading and stale rings.
 - [The displayed frame: casters, strikes and shots](retail-compare/displayed-frame-shots.md) - per-case rules for casters, strikes and camera shots on the displayed frame.
 
 ## Divergence shapes
