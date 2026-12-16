@@ -39,7 +39,7 @@ X!" text is a separate `0xC2` token, so these grants show no message.
 The entry script runs on every scene load, so the block is guarded by a persistent story flag (the
 `0x50` SET / `0x70` TEST bank at `0x80085758`): it tests the flag, skips the block if it is set,
 and otherwise grants the items and sets it. `apply::apply_starting_bag` emits the block
-(`starting_bag::guarded_grant_block`), inserts it at the script's first opcode with
+(`starting_bag::guarded_grant_block`), inserts it after the script's BGM op with
 `man_edit::apply_insertions` (the relocation that the door randomizer uses), recompresses the MAN
 in place and updates the descriptor's size word. `starting_items::overflow_bag` computes the items
 past the limit, so the direct seed and the block together give the full bag without a duplicate or
