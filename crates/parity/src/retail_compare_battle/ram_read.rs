@@ -979,10 +979,13 @@ pub(super) fn displayed_tint_blend(ram: &[u8], slot: u32, lag: u16) -> Option<(u
         return None;
     }
     let blend = game_anchors::u32_at(ram, p + 0x0C);
-    if blend == 0 {
+    let word = game_anchors::u32_at(ram, p + 0x04);
+    // A dim let go eases home with no blend left, its lanes feeding the
+    // distance fade (`zora_glare_petrify_post`: three seats on `280`, the
+    // displayed `248`). Lanes spent to zero are another body's word.
+    if blend == 0 && (word == NEUTRAL || word & 0x3FFF_FFFF == 0) {
         return None;
     }
-    let word = game_anchors::u32_at(ram, p + 0x04);
     if word == NEUTRAL {
         return Some((
             (blend + 0x20 * u32::from(lag)).min(FLASH.max(blend)) as u16,
@@ -2787,6 +2790,11 @@ pub(super) fn displayed_clip_cursor(ram: &[u8], slot: u32) -> Option<(u8, u8, i3
         .all(|k| game_anchors::u32_at(ram, p + RING_RECORD + k * 4) == entry)
         .then(|| i32::from(game_anchors::u16_at(ram, p + RING_CURSOR + back_slots * 2) as i16));
     let shown = match ring_shown {
+        // The frozen arm leaves the tick ahead of the history push
+        // (`j 0x800480B0`), so its ring still holds the passes before the
+        // stone (`zora_glare_petrify_post`'s Vahn: node `0` over ring
+        // `0, 136, 128`).
+        _ if frozen => cursor,
         Some(c) if in_ram(entry) => c,
         _ => cursor - back,
     };
