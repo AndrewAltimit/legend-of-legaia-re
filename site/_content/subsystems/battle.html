@@ -161,7 +161,7 @@
   <p>A monster's record is decoded once per species. The loader keeps a pointer to it in a side table, and the rewards routine reads gold, EXP and the drop chance through that pointer. The monster's mesh is a <a href="../formats/tmd.html">Legaia TMD</a> in the same block. Its textures come from a 15-palette pool that the loader relocates to the monster's VRAM slot; the <a href="../monsters.html">monster viewer</a> does the same relocation.</p>
 </section>
 
-<section class="doc-section" id="round-flow" data-doc="battle-main-dispatcher-fun_801d0748,battle-action-state-machine-fun_801e295c,hottest-battle-utility-fun_801d8de8,per-frame-actor-maintenance-fun_8004ce2c,additional-scus-battle-band-helpers">
+<section class="doc-section" id="round-flow" data-doc="battle-main-dispatcher-fun_801d0748,battle-action-state-machine-fun_801e295c,hud-element-renderer-fun_801d8de8,per-frame-actor-maintenance-fun_8004ce2c,additional-scus-battle-band-helpers">
   <h2>Round structure</h2>
   <p>A round has two halves. In the first, the menu state machine collects a command for each party member. In the second, the action state machine plays every combatant's action in initiative order.</p>
   <p>The menu is a sequence of three small D-pad menus and the windows they open. The menu state machine tracks its position in a flow byte, and every round starts at the Begin / Run prompt:</p>
@@ -331,7 +331,7 @@
   <p>Per-character tables use a third key: the character occupying the slot. The full list of conversions is in <a href="https://github.com/AndrewAltimit/legend-of-legaia-re/blob/main/docs/subsystems/battle.md#slot-numbering-in-the-port" target="_blank" rel="noopener">the reference</a>, and the <a href="battle-internals.html#terra-companion">case notes</a> describe the battle where the difference shows in normal play.</p>
 </section>
 
-<section class="doc-section" id="how-we-know" data-doc="runtime-residency-windows">
+<section class="doc-section" id="how-we-know" data-doc="-">
   <h2>How we know</h2>
   <div class="table-wrap">
   <table class="data-table">
@@ -363,7 +363,7 @@
   <p>Save-state diffs (overlay residency, actor-table window, stat-growth deltas) are on <a href="history-battle.html">capture notes</a>. Interpretations that were tested and rejected are listed on <a href="../reference/re-do-not-re-walk.html">do-not-re-walk</a>.</p>
 </section>
 
-<section class="doc-section" id="full-reference" data-doc="case-notes,see-also,moved-sections">
+<section class="doc-section" id="full-reference" data-doc="see-also,moved-sections">
   <h2>Full reference</h2>
   <p>Source of record: <a href="https://github.com/AndrewAltimit/legend-of-legaia-re/blob/main/docs/subsystems/battle.md" target="_blank" rel="noopener"><code>docs/subsystems/battle.md</code></a>, which covers the loader, context struct, actor record, seats, monster record and archive, heap budget, character record and the per-frame actor passes.</p>
   <p>The other battle topics have their own pages:</p>
