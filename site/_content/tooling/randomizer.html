@@ -19,11 +19,11 @@
 
 <section class="doc-section" id="how">
   <h2>How a patch reaches the disc</h2>
-  <p>A PlayStation disc is not a folder of files. Almost every value the randomizer changes is inside a compressed block, on a disc sector whose checksums must be recomputed, and other files depend on its address staying the same. Every feature on this page uses one of six techniques, from &ldquo;overwrite a byte in a table&rdquo; up to &ldquo;host new machine code in space the game never uses&rdquo;.</p>
+  <p>A PlayStation disc is not a folder of files. Almost every value the randomizer changes is inside a compressed block, on a disc sector whose checksums must be recomputed, and other files depend on its address staying the same. Every feature on this page uses one of seven techniques. The simplest overwrites a byte in a table. The most involved stores a block of new machine code on the disc and loads it into free memory.</p>
   <figure class="diagram">
-    <svg viewBox="0 0 780 360" role="img" aria-label="The six patch tiers, top to bottom: A static tables, B inside LZS slots, C script operands (all same-size in place), D MAN relocation (resizes one record), E rodata-gap code and F overlay dead space (new machine code), each with the features that use it">
+    <svg viewBox="0 0 780 414" role="img" aria-label="The seven patch tiers, top to bottom: A static tables, B inside LZS slots, C script operands (all same-size in place), D MAN relocation (resizes one record), E rodata-gap code, F overlay dead space and G RAM payload (new machine code), each with the features that use it">
       <defs><marker id="tl-arrow" class="dg-arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0,0 L10,5 L0,10 z"/></marker></defs>
-      <path class="dg-edge" d="M24 20 L24 340" marker-end="url(#tl-arrow)"/>
+      <path class="dg-edge" d="M24 20 L24 394" marker-end="url(#tl-arrow)"/>
       <rect class="dg-node" x="44" y="14" width="230" height="42" rx="5"/>
       <text class="dg-label" x="159" y="40">A &middot; static tables</text>
       <path class="dg-edge-dim" d="M274 35 L300 35"/>
@@ -47,20 +47,24 @@
       <rect class="dg-node-accent" x="44" y="284" width="230" height="42" rx="5"/>
       <text class="dg-label" x="159" y="310">F &middot; overlay dead space</text>
       <path class="dg-edge-dim" d="M274 305 L300 305"/>
-      <text class="dg-edge-label" x="308" y="309" style="font-size:12px">Seru trading, Super Arts list</text>
+      <text class="dg-edge-label" x="308" y="309" style="font-size:12px">Seru trading, enemy HP bars</text>
+      <rect class="dg-node-accent" x="44" y="338" width="230" height="42" rx="5"/>
+      <text class="dg-label" x="159" y="364">G &middot; RAM payload</text>
+      <path class="dg-edge-dim" d="M274 359 L300 359"/>
+      <text class="dg-edge-label" x="308" y="363" style="font-size:12px">Super Arts Pack</text>
       <path class="dg-edge-dim" d="M600 18 L612 18 L612 160 L600 160"/>
       <text class="dg-edge-label" x="622" y="93">same-size in place</text>
       <path class="dg-edge-dim" d="M600 180 L612 180 L612 214 L600 214"/>
       <text class="dg-edge-label" x="622" y="201">resizes one record</text>
-      <path class="dg-edge-dim" d="M600 234 L612 234 L612 322 L600 322"/>
-      <text class="dg-edge-label" x="622" y="282">new machine code</text>
+      <path class="dg-edge-dim" d="M600 234 L612 234 L612 376 L600 376"/>
+      <text class="dg-edge-label" x="622" y="309">new machine code</text>
     </svg>
-    <figcaption>Tier A: <a href="../writeups/disc-patching/a-static-tables.html">static tables</a> &middot; B: <a href="../writeups/disc-patching/b-lzs-slots.html">LZS slots</a> &middot; C: <a href="../writeups/disc-patching/c-field-vm-operands.html">field-VM operands</a> &middot; D: <a href="../writeups/disc-patching/d-man-relocation.html">MAN relocation</a> &middot; E: <a href="../writeups/disc-patching/e-rodata-gap-code.html">rodata-gap code</a> &middot; F: <a href="../writeups/disc-patching/f-overlay-dead-region.html">overlay dead region</a>.</figcaption>
+    <figcaption>Tier A: <a href="../writeups/disc-patching/a-static-tables.html">static tables</a> &middot; B: <a href="../writeups/disc-patching/b-lzs-slots.html">LZS slots</a> &middot; C: <a href="../writeups/disc-patching/c-field-vm-operands.html">field-VM operands</a> &middot; D: <a href="../writeups/disc-patching/d-man-relocation.html">MAN relocation</a> &middot; E: <a href="../writeups/disc-patching/e-rodata-gap-code.html">rodata-gap code</a> &middot; F: <a href="../writeups/disc-patching/f-overlay-dead-region.html">overlay dead region</a> &middot; G: <a href="../writeups/disc-patching/g-ram-payload-carrier.html">RAM payload</a>.</figcaption>
   </figure>
   <h3 id="terms">Words the feature blocks use</h3>
   <p>Each feature block below has a folded &ldquo;How it is patched&rdquo; note for readers who want the mechanism. Those notes use these terms.</p>
   <dl class="kv terms">
-    <dt>Tier A &ndash; F</dt><dd>The six techniques in the figure above, from the simplest (A, overwrite bytes in a table) to the most invasive (F, new machine code in an overlay). A note that opens &ldquo;Tier B&rdquo; is saying which technique the feature uses.</dd>
+    <dt>Tier A &ndash; G</dt><dd>The seven techniques in the figure above, from the simplest (A, overwrite bytes in a table) to the most invasive (G, a block of new code stored on the disc and loaded into free memory). A note that opens &ldquo;Tier B&rdquo; is saying which technique the feature uses.</dd>
     <dt><code>SCUS</code></dt><dd>The game's main executable, <code>SCUS_942.54</code>. A &ldquo;SCUS edit&rdquo; changes bytes in that file.</dd>
     <dt>PROT entry</dt><dd>One numbered item of <code>PROT.DAT</code>, the archive that holds almost everything else on the disc.</dd>
     <dt>LZS</dt><dd>The game's compression. Data stored compressed has to be unpacked, changed and packed again, and the result has to fit where the original sat.</dd>
@@ -942,7 +946,7 @@
       <tr><td>New-game init</td><td><code>FUN_80034A6C</code>, seed <code>0x80034B04</code></td><td>The bag is built in code; the starting-item rewrite site.</td></tr>
       <tr><td>Actor loader boost</td><td><code>FUN_80054CB0</code></td><td>The fixed ATK / DEF / INT boost applied on top of scaled records.</td></tr>
       <tr><td>Static tables</td><td><code>DAT_80077828</code> steals, <code>DAT_800754C8</code> spells, <code>DAT_80074F68</code> equipment, <code>DAT_801E4518</code> casino, <code>0x801F4F5C</code> move power</td><td>Tier A targets, each verified against the curated gamedata tables.</td></tr>
-      <tr><td>Rodata gap</td><td><code>0x8007AB38</code> (1028 bytes)</td><td>Tier E host; flanking rodata survives file&rarr;RAM, proving it is not boot-cleared scratch.</td></tr>
+      <tr><td>Rodata gap</td><td><code>0x8007AB38</code> (1024 bytes)</td><td>Tier E host; flanking rodata survives file&rarr;RAM, proving it is not boot-cleared scratch.</td></tr>
     </tbody>
   </table>
 </section>

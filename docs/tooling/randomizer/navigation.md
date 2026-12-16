@@ -207,7 +207,7 @@ old name. The three, their byte layouts and their consumers are on
 | 3 | the banner on entering the scene (and the save-screen location row) | that scene MAN's section-2 display name |
 
 `--rename-location TARGET=NAME` rewrites all three. `TARGET` is either a
-landmark cell index or the place's current name - the latter is how the 13
+landmark cell index or the place's current name - the latter is how the 14
 places with a world-map label but no quick-travel cell (Hunter's Spring,
 Snowdrift Cave, Sol Tower, Mt. Letona, ...) are addressable. Matching is exact,
 so renaming `Conkram` leaves `Conkram (Past)` alone and renaming the `Sol` cell

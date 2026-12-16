@@ -90,7 +90,7 @@ the opening scene.
   `FUN_800421d4(id, 1)` (an unguarded add, like the minigame reward
   `FUN_801D0F60`), replays the two displaced instructions, and `j`s back. The
   join is reached once per battle, so the roll fires once per battle.
-- The routine + id table live in the 1028-byte preserved rodata gap at
+- The routine + id table live in the 1024-byte preserved rodata gap at
   `0x8007AB38` (the same loaded-and-preserved padding [name injection](#name-injection)
   uses, at a non-overlapping offset clear of the Seru-Bell string) - on PSX all
   resident RAM is executable. Every write is a same-size in-place `SCUS_942.54`
@@ -1297,7 +1297,7 @@ Curated "unused content" the opt-in toggles re-introduce (`unused` module).
 "Seru Bell" so `--unused-items` hands out a presentable item.
 
 A same-size SCUS patch - write the string into preserved rodata padding
-(`SERU_BELL_STRING_VA = 0x8007AB40`, pinned for the US build inside a 1028-byte zero
+(`SERU_BELL_STRING_VA = 0x8007AB40`, pinned for the US build inside a 1024-byte zero
 gap flanked by rodata constants proven preserved file→RAM; not the data-segment
 zero-fill tail, which is `.sbss` scratch the game clobbers, nor an arbitrary
 always-zero region, which can be boot-cleared) and repoint only `0xFD`'s

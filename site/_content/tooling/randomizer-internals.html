@@ -11,7 +11,7 @@
     <dt>Crate</dt><dd><code>crates/patcher</code> (<code>legaia_patcher</code>); disc bridge <code>disc::DiscPatcher</code>, orchestration <code>apply</code>, patch output <code>ppf</code></dd>
     <dt>Three capabilities</dt><dd>LZS <em>encoder</em> (<code>psx_lzs::compress</code>), Mode 2/2352 sector write-back with EDC/ECC (<code>psx_iso::write</code>), PROT-entry &rarr; LBA addressing (<code>DiscPatcher</code>)</dd>
     <dt>Editing rule</dt><dd>Same-size in place; only doors and place names resize a record, through <a href="../formats/man-relocation.html">MAN relocation</a></dd>
-    <dt>Code hosts</dt><dd>SCUS rodata gap <code>0x8007AB38</code> (1028 B), the SCUS arena (652 B in four regions), reference-free dead runs inside overlays 0898 / 0899 / 0958, the <code>DMY.DAT</code> annex</dd>
+    <dt>Code hosts</dt><dd>SCUS rodata gap <code>0x8007AB38</code> (1024 B), the SCUS arena (652 B in four regions), reference-free dead runs inside overlays 0898 / 0899 / 0958, the <code>DMY.DAT</code> annex</dd>
     <dt>Detour shape</dt><dd>Two words at the hook site become <code>j routine</code> + <code>nop</code>; the routine replays the two displaced instructions and jumps back</dd>
     <dt>Guards</dt><dd>Every hook word must match the US build; every landing zone must be all-zero, outside every known table, and read-watch-verified unreferenced</dd>
     <dt>Confidence</dt><dd>Confirmed: disc oracles pin every byte; the MIPS hooks are additionally verified by emulator playtest (the from-scratch engine cannot execute them)</dd>
@@ -295,7 +295,7 @@
   <table class="layout">
     <thead><tr><th>Region</th><th>Span</th><th>Size</th><th>Nature</th><th>Tenants</th></tr></thead>
     <tbody>
-      <tr><td>Rodata gap</td><td><code>0x8007AB38..0x8007AF3C</code></td><td>1028 B</td><td>SCUS rodata padding the loader preserves (flanking constants survive file &rarr; RAM)</td><td>Seru Bell string <code>+0x08</code>; equipment-drop routine + table <code>0x8007AB80..0x8007ACA0</code>; enemy-ally <code>0x8007ACA0</code>; flee-EXP <code>0x8007AD00</code>. All coexist</td></tr>
+      <tr><td>Rodata gap</td><td><code>0x8007AB38..0x8007AF38</code></td><td>1024 B</td><td>SCUS rodata padding the loader preserves (flanking constants survive file &rarr; RAM)</td><td>Seru Bell string <code>+0x08</code>; equipment-drop routine + table <code>0x8007AB80..0x8007ACA0</code>; enemy-ally <code>0x8007ACA0</code>; flee-EXP <code>0x8007AD00</code>. All coexist</td></tr>
       <tr><td><code>SCUS_GAP</code></td><td><code>0x80077728..0x80077828</code></td><td>256 B</td><td>Arena; bounded above by the steal table</td><td>Arena claimants (exclusive)</td></tr>
       <tr><td><code>ARENA1</code></td><td><code>0x8007AE00..0x8007AF00</code></td><td>256 B</td><td>Arena; the SsAPI I/O table begins exactly at <code>0x8007AF00</code></td><td>Arena claimants (exclusive)</td></tr>
       <tr><td><code>ARENA2</code></td><td><code>0x8007AFF8..0x8007B040</code></td><td>72 B</td><td>Arena; a pocket between two SsAPI tables</td><td>Arena claimants (exclusive)</td></tr>
@@ -333,7 +333,7 @@
     <tbody>
       <tr><td><code>--shiny-seru</code></td><td>618 B across all four</td><td>Yields to the Delilas Challenge with a note; refused alongside the others</td></tr>
       <tr><td><code>--show-super-arts</code></td><td>613 B across all four</td><td>Refused alongside any other claimant (it also detours the same applier the Pack retargets)</td></tr>
-      <tr><td><code>--super-arts-pack</code></td><td>56 B at the head of <code>ARENA1</code></td><td>Refused alongside any other claimant</td></tr>
+      <tr><td><code>--super-arts-pack</code></td><td>48 B at the head of <code>ARENA1</code></td><td>Refused alongside any other claimant</td></tr>
       <tr><td><code>--arts-ap-grant</code> / <code>--arts-ap-cost</code></td><td>Routines + config table in the arena</td><td>Hard conflict with everything, including the Challenge</td></tr>
       <tr><td><code>--oscillating-ap</code></td><td>All four regions (the AP override's sites plus a roll and a damage routine)</td><td>Refused alongside any other claimant</td></tr>
       <tr><td><code>--delilas-challenge</code></td><td><code>ARENA1</code> (seed routine + relocated hub template)</td><td>Takes precedence over shiny Seru: with both on, the Challenge installs and shiny Seru is skipped with a note (no browser preset enables both)</td></tr>

@@ -16,7 +16,7 @@
     <dt>Lets you change</dt><dd>Behaviour: a new rule that runs at a chosen moment inside an existing routine, such as an extra drop roll at the reward tally or an EXP grant when the party escapes</dd>
     <dt>Costs first</dt><dd>Hand-assembled MIPS, a hook site whose two displaced instructions can be replayed, and a home proven unread at runtime by emulator read-watchpoints. The homes are finite and shared by every feature on this rung</dd>
     <dt>Beyond tier D</dt><dd>Tiers A-D change the data and script operands that existing logic consumes. None of them can add logic the game does not have</dd>
-    <dt>Host</dt><dd>A 1028-byte all-zero run at <code>0x8007AB38</code> in the rodata (read-only data section) of <a href="../../reference/glossary.html#t-scus-942-54"><code>SCUS_942.54</code></a>, the game's always-resident executable; and four read-watch-verified dead regions totalling 652 bytes, of which arena 1 is the top 256 bytes of that run and the other three lie elsewhere in the executable</dd>
+    <dt>Host</dt><dd>A 1024-byte all-zero run at <code>0x8007AB38</code> in the rodata (read-only data section) of <a href="../../reference/glossary.html#t-scus-942-54"><code>SCUS_942.54</code></a>, the game's always-resident executable; and four read-watch-verified dead regions totalling 652 bytes, of which arena 1 is the 256 bytes at <code>0x8007AE00</code> in that run and the other three lie elsewhere in the executable</dd>
     <dt>Detour</dt><dd>Two instructions at the hook site become <code>j routine</code> + <code>nop</code>; the routine replays them and jumps back</dd>
     <dt>Edit class</dt><dd>In place, same size; consumes reclaimed rodata - a finite, shared resource</dd>
     <dt>Mods</dt><dd><code>--equipment-drops</code> &middot; <code>--flee-exp</code> &middot; <code>--enemy-ally</code> &middot; <code>--shiny-seru</code></dd>
@@ -126,7 +126,7 @@
 
 <section class="doc-section" id="gap-map">
   <h2>Space shared between patches</h2>
-  <p>Every code-hook feature and two data blobs share one 1028-byte run, and four small verified-dead regions hold the rest. The first of the four, arena 1, is the top 256 bytes of the run itself; the other three sit elsewhere in the executable. Each tenant guards its slot as all-zero, so they compose - but the space is finite, and that ceiling is why a whole interactive screen goes elsewhere (<a href="f-overlay-dead-region.html">tier F</a>).</p>
+  <p>Every code-hook feature and two data blobs share one 1024-byte run, and four small verified-dead regions hold the rest. The first of the four, arena 1, is the 256 bytes at <code>0x8007AE00</code> in that run; the other three sit elsewhere in the executable. Each tenant guards its slot as all-zero, so they compose - but the space is finite, and that ceiling is why a whole interactive screen goes elsewhere (<a href="f-overlay-dead-region.html">tier F</a>).</p>
   <table class="layout">
     <thead><tr><th>VA</th><th>Tenant</th><th>Size</th><th>Kind</th></tr></thead>
     <tbody>

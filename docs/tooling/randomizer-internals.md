@@ -431,7 +431,7 @@ instructions become the detour. The routine:
 The join is reached once per battle, so the roll fires once per battle. The
 grant is silent (no victory-screen "received" line).
 
-The routine and its id table go in the 1028-byte preserved rodata gap at
+The routine and its id table go in the 1024-byte preserved rodata gap at
 `0x8007AB38` - the loaded-and-preserved padding the [name
 injection](randomizer/content-art.md#unused-content) also uses, at a
 non-overlapping offset clear of the Seru-Bell string. On PSX all resident RAM is
@@ -663,8 +663,10 @@ the frontmost capturable enemy spawns as a rare *shiny* variant
   box.
 
 It mirrors the engine implementation (`legaia_engine_battle::seru_learning`'s
-shiny set + `SHINY_DAMAGE_BONUS_PCT`). On by default in the web Full Chaos /
-Balanced presets. It applies to Seru captured *after* patching: the shiny byte
+shiny set + `SHINY_DAMAGE_BONUS_PCT`). No web preset turns it on: Balanced and
+Full Chaos both enable the [Delilas
+Challenge](randomizer-delilas.md#arena-sharing), which takes the space it needs.
+It applies to Seru captured *after* patching: the shiny byte
 is set at capture, so a Seru already owned is not retroactively shiny.
 
 Whether an enemy is capturable is decided by indexing the first-monster id global

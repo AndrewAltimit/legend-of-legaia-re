@@ -204,7 +204,7 @@
       <a href="../tooling/randomizer-internals.html#hooks">More</a></dd>
     <dt id="t-arena">Arena, rodata gap, annex</dt><dd>The spare space the patcher hosts new code and data in. None of it is read by the retail game.
       <ul>
-        <li id="t-rodata-gap">The <strong>rodata gap</strong> is 1028 bytes of preserved padding in the executable's read-only data, at <code>0x8007AB38</code>.</li>
+        <li id="t-rodata-gap">The <strong>rodata gap</strong> is 1024 bytes of preserved padding in the executable's read-only data, at <code>0x8007AB38</code>.</li>
         <li>The <strong>arena</strong> is four small regions of the executable, 652 bytes together. Each is zero on the disc, stays zero across battle states, lies outside every known table, and was never read under a <a href="#t-read-watchpoint">read-watchpoint</a> on a live battle, which is what <em>verified-dead</em> means. The space is small, so the larger features that need it cannot be combined. <a href="../tooling/randomizer-internals.html#arena">More</a></li>
         <li id="t-annex">The <strong>annex</strong> is <code>DMY.DAT</code>, an 18,000-sector file at the end of the disc that no retail code path loads. The patcher parks data there that does not fit where it belongs. <a href="../formats/battle-data-pack.html#parking-the-records-in-dmydat">More</a></li>
       </ul>

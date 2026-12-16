@@ -284,7 +284,7 @@ runs are live-table padding. See
 
 | Requested with the challenge | Outcome |
 |---|---|
-| `--shiny-seru` | the challenge installs, shiny Seru yields with a note (this is why the Balanced / Full Chaos presets, which enable both, ship the challenge) |
+| `--shiny-seru` | the challenge installs, shiny Seru yields with a note (the Balanced and Full Chaos web presets enable the challenge and leave shiny Seru off) |
 | `--arts-ap-grant` / `--arts-ap-cost`, `--show-super-arts`, `--super-arts-pack`, `--oscillating-ap` | refused up front |
 
 ### Verification

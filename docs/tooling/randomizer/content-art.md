@@ -49,7 +49,7 @@ drop / chest / steal modes:
   runtime is still not automatically safe - it can be boot-cleared scratch,
   which wipes the written string to zero (the name then renders empty). The
   reliable test is the *flanking* bytes: the string goes to
-  `item_name::SERU_BELL_STRING_VA` (`0x8007AB40`), inside a 1028-byte zero gap
+  `item_name::SERU_BELL_STRING_VA` (`0x8007AB40`), inside a 1024-byte zero gap
   at `0x8007AB38` whose adjacent rodata constants are preserved byte-for-byte
   across the file + diverse runtime states - proving it is read-only padding the
   loader keeps, not scratch. The injection guards on the target bytes being
