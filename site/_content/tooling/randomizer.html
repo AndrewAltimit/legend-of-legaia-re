@@ -284,7 +284,7 @@
     </tbody>
   </table>
   <details class="disclosure"><summary>How it is patched</summary><div class="disclosure-body">
-    <p><a href="#how">Tier B</a> (inside an LZS slot), same seven halfwords as the stat shuffle. Integer permille arithmetic (<code>(v * permille + 500) / 1000</code>), zero stays zero, non-zero floors at 1, saturates at <code>u16</code>. Bosses <em>are</em> scaled - a difficulty knob that skipped the set-pieces would miss the hardest fights - except the unwinnable Rim Elm sparring partner, pinned in both directions. AGL is left alone because scaling it would give enemies many more actions per round; EXP, gold and drops never move.</p>
+    <p><a href="#how">Tier B</a> (inside an LZS slot), same seven halfwords as the stat shuffle. Integer permille arithmetic (<code>(v * permille + 500) / 1000</code>), zero stays zero, non-zero floors at 1, saturates at <code>u16</code>. Bosses <em>are</em> scaled, since they are the hardest fights, except the unwinnable Rim Elm sparring partner, pinned in both directions. AGL is left alone because scaling it would give enemies many more actions per round; EXP, gold and drops never move.</p>
     <p>Which enemies are bosses is read off the disc through the encounter randomizer's mask (a monster seen only in script-started formations), unioned with the curated story-boss list for the mid-battle forms no formation names, and with the tutorial enemies forced back to regular. The loader's own fixed ATK / DEF / INT boost applies on top when a record becomes a live actor.</p>
   </div></details>
 </section>
@@ -646,7 +646,7 @@
     <p><a href="#how">Tier F</a> (overlay dead space), with no arena byte claimed. The plate is the roster panel's HP label and the AP meter's gauge primitive, drawn by the game's own icon and gauge routines; the routine calls the primitive with the percentage of the displayed-HP mirror (the value each hit moves) and recolours the gold end of the two strips it just emitted.</p>
     <p>Each plate's X comes from the billboard projector the damage numbers use, so it tracks the monster under any camera; the rows are fixed so plates never pile up when a zoomed camera brings monsters together.</p>
     <p>A two-word detour at the head of the damage-popup renderer runs it once per fighting-phase frame, and the code is laid over four routines nothing on the disc references - three in the battle overlay, one in the executable - each fingerprinted before it is overwritten.</p>
-    <p>The full placement story is in the <a href="../reference/functions.html">function reference</a> and the repo's <code>docs/tooling/randomizer.md</code>.</p>
+    <p>The placement is described in the <a href="../reference/functions.html">function reference</a> and the repo's <code>docs/tooling/randomizer.md</code>.</p>
   </div></details>
 </section>
 
@@ -700,7 +700,7 @@
     <tbody><tr><td>--approach-softlock-fix</td><td>toggle, seedless</td><td>On in the Balanced / Full Chaos presets. Healthy fights are byte-identical.</td></tr></tbody>
   </table>
   <details class="disclosure"><summary>How it is patched</summary><div class="disclosure-body">
-    <p>A monster approaching an out-of-reach target waits in a range poll with no movement code and no timeout while its staged Move clip carries it; when Kemaro's put-back leaves the target's exit-to-idle flag set and its melee follows inside one idle loop, that clip dies and nothing re-stages it. The fix is a nine-word rewrite of the poll's redundant per-frame facing recompute: when the clip reads dead while the poll still fails, the state bounces back to staging and retail's own code resumes the walk. Runtime-verified on both live-caught park states. Full story: <a href="../writeups/gaza-orbit-softlock.html">the endless camera orbit</a>.</p>
+    <p>A monster approaching an out-of-reach target waits in a range poll with no movement code and no timeout while its staged Move clip carries it; when Kemaro's put-back leaves the target's exit-to-idle flag set and its melee follows inside one idle loop, that clip dies and nothing re-stages it. The fix is a nine-word rewrite of the poll's redundant per-frame facing recompute: when the clip reads dead while the poll still fails, the state bounces back to staging and retail's own code resumes the walk. Runtime-verified on both live-caught park states. Details: <a href="../writeups/gaza-orbit-softlock.html">the endless camera orbit</a>.</p>
   </div></details>
 </section>
 
@@ -714,7 +714,7 @@
   <details class="disclosure"><summary>How it is patched</summary><div class="disclosure-body">
     <p>Zora's Floating Castle switches battles off for the last minute of its escape clock by raising system flag <code>0x15</code>, and the record that ends a successful escape never lowers it. Both Fortress scenes (<code>deroa</code>, <code>chitei2</code>) open their encounter condition list with a copy of the castle's flag-gated silent group.</p>
     <p>The fix rewrites that group - 14 decoded bytes of each scene MAN, same size - into a duplicate of the scene's own post-Jette group (flag <code>0x521</code>), so the Fortress never tests flag <code>0x15</code>. The duplicate is checked to read the same as the group retail reaches one record later, so no other story state changes.</p>
-    <p>Full story: <a href="../writeups/glitches/field-oddities.html#fortress-no-encounters">no encounters in Jette's Absolute Fortress</a>.</p>
+    <p>Details: <a href="../writeups/glitches/field-oddities.html#fortress-no-encounters">no encounters in Jette's Absolute Fortress</a>.</p>
   </div></details>
 </section>
 
@@ -729,7 +729,7 @@
     <p>The scene runs with almost no free heap, and a faster emulated CPU keeps more mirror-effect particles alive until their requests for memory fail.</p>
     <p>The move VM's keyframe-pose seat (op <code>0x3C</code>) never tests its request and copies the particle's animation through the NULL pointer onto the CPU's exception vector; the render-node request is tested, but leaves its NULL pointer for later code to write through.</p>
     <p>The fix makes four same-size edits of <code>SCUS_942.54</code>: op <code>0x3C</code> is rearranged so a NULL block ends the particle through the move VM's own halt, a failed render node gets a shared stand-in node in free RAM, and both requests go through a quiet copy of the allocation routine, placed over an unreferenced thunk, so an absorbed failure never reaches the <code>PRG ERR</code> readout.</p>
-    <p>Every allocation that succeeds runs the retail instructions. Full story: <a href="../writeups/glitches/field-oddities.html#conkram-mirror-freeze">Conkram mirror freeze</a>.</p>
+    <p>Every allocation that succeeds runs the retail instructions. Details: <a href="../writeups/glitches/field-oddities.html#conkram-mirror-freeze">Conkram mirror freeze</a>.</p>
   </div></details>
 </section>
 
