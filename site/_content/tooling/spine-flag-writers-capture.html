@@ -89,7 +89,7 @@
     <tbody>
       <tr><td>flag <code>0x142</code> (322)</td><td>rikuroa post-Caruban beat (probe label <code>flag_0x142_dolk_clear</code>)</td><td>exec-bp, <code>a0 == 322</code></td><td><code>0x80085780</code> / <code>0x20</code></td><td>caught, closed statically</td></tr>
       <tr><td>flag <code>0x482</code> (1154)</td><td>Drake mist walls</td><td>exec-bp, <code>a0 == 1154</code></td><td><code>0x800857E8</code> / <code>0x20</code></td><td>standing target</td></tr>
-      <tr><td>flag <code>0x225</code> (549)</td><td>direct code path</td><td>exec-bp, <code>a0 == 549</code></td><td>-</td><td>standing target</td></tr>
+      <tr><td>flag <code>0x225</code> (549)</td><td>the <code>town01</code> opening one-shot</td><td>exec-bp, <code>a0 == 549</code></td><td>-</td><td>closed statically: <code>town01</code> <code>P2[3]</code> sets it</td></tr>
       <tr><td><code>DAT_8007b7fc = 0x4B</code></td><td>Zeto battle-id</td><td>write-watch, width 1 (<code>LEGAIA_ZETO_WIDTH=4</code>)</td><td>-</td><td>falsified - armed, never fires</td></tr>
     </tbody>
   </table>
@@ -159,7 +159,7 @@
       </ul>
     </li>
     <li><strong>Provenance model.</strong> Across every chapter-1 scene traversed, story flags are written exclusively by the field VM's <code>0x5x</code>/<code>0x6x</code> script ops. Every other setter caller is an engine system touching low indices: entity-SM staging, battle-end victory, interaction locks, spawn ops.</li>
-    <li><strong>Standing targets:</strong> flags <code>0x225</code> and <code>0x482</code>, both direct code paths.</li>
+    <li><strong>Standing target:</strong> flag <code>0x482</code>, a direct code path.</li>
   </ul>
   <p class="hint">Readings this runbook once targeted and that turned out wrong (the Zeto battle-id write, the "dolk-dungeon clear" label on <code>0x142</code>, <code>0x1BE</code> as a Zeto gate) are on <a href="../reference/re-do-not-re-walk.html">do-not-re-walk</a>.</p>
 </section>

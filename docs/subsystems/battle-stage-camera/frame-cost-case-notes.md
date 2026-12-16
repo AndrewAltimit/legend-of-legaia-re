@@ -134,10 +134,10 @@ four film sets (image mean, cue mean, step agreement) the enemy casts read `.946
 6 on retail's step `1`. The arts read `.9428` against `.9419` (Tri-Somersault `.787` against
 `.768`), the strikes, the Seru casts and the Seru casts on full-party fights read the same.
 
-The four sets, one default build and the census-priced opt-in (image mean, cue mean, step
-agreement over the game time):
+The four sets on one build, priced from the step tables and from the census, which is the default
+(image mean, cue mean, step agreement over the game time):
 
-| Set | Films | Default | Census priced |
+| Set | Films | Step tables | Census priced |
 |---|---:|---|---|
 | Player arts | 20 | `.9300` / `.9982` / `.837` | `.9295` / `1.0` / `.924` |
 | Monster strikes | 65 | `.9816` / `.9996` / `.954` | `.9803` / `.9996` / `.956` |
@@ -655,10 +655,10 @@ Ghost Knight's film reaches its gate at tick `15705` priced against `1786` on th
 replay's own rounds stand the bystanders elsewhere, and Gala's near ghost leaves the frame (`.938`
 against `.998`); Topaz and Warman part the same way, and Gilium's film records nothing. With the
 lead-in on the table the strike films' census falls are gone (Ghost Knight, Topaz and Warman back
-on their default reading) and the four sets read, one build, the default against the census with
-the seat (image mean, cue mean):
+on their step-table reading) and the four sets read, one build, the step tables against the census
+with the seat (image mean, cue mean):
 
-| Set | Films | Default | Census, lead-in on the table |
+| Set | Films | Step tables | Census, lead-in on the table |
 |---|---:|---|---|
 | Monster strikes | 65 | `.9816` / `.9996` | `.9825` / `.9996` |
 | Player arts | 20 | `.9300` / `.9982` | `.9295` / `1.0` |
@@ -668,15 +668,15 @@ the seat (image mean, cue mean):
 
 Under the span law the lead-in's longer frames re-deal the rounds the replay plays to the gate,
 and under it Gilium's, Warhalf's, Slippery's and Topaz's strike films recorded nothing (Warhalf's
-replay won the fight in round 3). Held to the gate, all four record on their default reading. The
-span law then carries the CD stop watch's wait into the film: Tri-Somersault's `0x1E` runs `736`
-vsyncs for retail's `734` (`589` by default) and Dragon Fangs' `355` for `352`. The vsyncs alone
-move little, since a film pairs on the game clock, and the steps the frames read are the census's
-to fix: the arts agree with retail's step on `.837` of their game time by default, `.846` under
-the law alone and `.947` under the law and the census. One build, both seats held to the gate
-(image mean, cue mean):
+replay won the fight in round 3). Held to the gate, all four record on their step-table reading.
+The span law then carries the CD stop watch's wait into the film: Tri-Somersault's `0x1E` runs
+`736` vsyncs for retail's `734` (`589` on the step tables) and Dragon Fangs' `355` for `352`. The
+vsyncs alone move little, since a film pairs on the game clock, and the steps the frames read are
+the census's to fix: the arts agree with retail's step on `.837` of their game time on the step
+tables, `.846` under the law alone and `.947` under the law and the census. One build, both seats
+held to the gate (image mean, cue mean):
 
-| Set | Films | Default | Span law | Census and span law |
+| Set | Films | Step tables | Span law | Census and span law |
 |---|---:|---|---|---|
 | Player arts | 20 | `.9316` / `.9982` | `.9333` / `.9911` | `.9358` / `1.0` |
 | Monster strikes | 65 | `.9825` / `.9996` | `.9825` / `.9996` | `.9839` / `.9996` |
@@ -710,7 +710,7 @@ priced `217` on the census, `603` under the line's polls, step `3` where every r
 Both Genocidal Cannon films read `.991` / `.992` with it and `.936` without, level with the table.
 
 `battle_doman_freed_strike`, `_jou_aluru_v3_strike`, `_jou_freed_v3_strike` and
-`_nilboa_lava_face_strike`, which drew no frame under the law, read their default. One build
+`_nilboa_lava_face_strike`, which drew no frame under the law, read as on the step tables. One build
 (image mean, cue mean, step agreement):
 
 | Set | Films | Table, one-vsync overrun | Census and span law |
@@ -747,7 +747,7 @@ unpriced clock). The film sets, one binary run three ways (film mean, then cue m
 persisting cast frame reading its page by the frames' starts ([renderer
 port](../renderer-port/overlay.md#a-casts-frames-build-on-earlier-ones)):
 
-| Set | Films | Default | Span law | Law and priced frames |
+| Set | Films | Step tables | Span law | Law and priced frames |
 |---|---:|---:|---:|---:|
 | Enemy casts | 107 | `.9183` / `.9982` | `.9151` / `.9935` | `.9190` / `.9844` |
 | Seru casts | 29 | `.9234` / `1.0` | `.9234` / `1.0` | `.9225` / `.9754` |
@@ -756,19 +756,20 @@ port](../renderer-port/overlay.md#a-casts-frames-build-on-earlier-ones)):
 Priced, the arts gain most: their strike states run retail's slow frames (Tri-Somersault's `0x1E`
 takes `720` ticks for retail's `734` vsyncs, `582` on the table; Vahn's chain `106` for `121`,
 `89`), the chain films rise `.03` to `.09` and Super Ironhead reads `.857` against `.796`. Pricing
-also takes back what the law alone loses on Element Change (`.954` by default, `.807` under the
+also takes back what the law alone loses on Element Change (`.954` on the tables, `.807` under the
 law, `.960` priced) and Death Game (`.933`, `.838`, `.935`), and the three Thunder Storm films sit
-within `.01` of the default once the page two frames back is read by the frames' starts (`.85`
+within `.01` of the tables once the page two frames back is read by the frames' starts (`.85`
 read by their ends). The film means come out level or higher on the enemy casts and the arts, but
-against the default the enemy casts drop six cues and gain two, the Seru casts drop one and the
-arts two, so the pricing stays opt-in.
+against the tables the enemy casts drop six cues and gain two, the Seru casts drop one and the
+arts two, so pricing from the window's count stays an opt-in
+(`LEGAIA_BATTLE_POLY_SOURCE=window`). Pricing from the census is the default.
 
 What still loses, by film (grade `capture`):
 
 - Rolls dealt again. Astral Slash's arm 4 plays a miss's `0x54` and four `0x27F` in retail and a
-  hit's `0x51` and four `0x0C` priced, and Megaton Press's victim reads `880` HP priced, `878` by
-  default and `884` on retail: the longer frames reach the casts' rolls on other words. `0x8E`
-  (`.286` priced, `1.0` by default) is the film its `--rand-track` seat was built for.
+  hit's `0x51` and four `0x0C` priced, and Megaton Press's victim reads `880` HP priced, `878` on
+  the step tables and `884` on retail: the longer frames reach the casts' rolls on other words. `0x8E`
+  (`.286` priced, `1.0` on the step tables) is the film its `--rand-track` seat was built for.
 - Terio Punch's arm 7 (`-.165`, three cues seven ticks late). Its frames cost `3387` hblanks on a
   plain recording as on the `--cd-trace` one, about `1220` of work under the polls, steady through
   the arm; the engine's priced work climbs `450` to `650` through the arm and peaks early in arm
@@ -1183,11 +1184,12 @@ keeps the mesh cost, and these films stay the ones it prices a step high.
 Read against the enemy cast films, the harvest-state table named five of the eighteen casts; every
 other arm ran the ordinary step (`2` under a replay's pin, `3` for a full party in play) where
 retail runs `4` on `.62` of those vsyncs and `3` on `.22`. A row per recorded cast (the step each
-arm spends the most vsyncs on), with `4` for every arm past the setup of a cast no recording
-names, fit on half the films reads the other half's step right on `.71` and `.91` of band vsyncs,
+arm spends the most vsyncs on), tried with `4` for every arm past the setup of a cast no
+recording names, fit on half the films reads the other half's step right on `.71` and `.91` of band vsyncs,
 against `.40` and `.48` for the table without the rows. Steal is the light one: its dash and item
-flash run `3`. A recorded cast's gaps are arms too short to read and keep the ordinary step. A
-still whose gate counts passes lands on another pass at `4` (`gaza2_card_neo_star_slash_mid_cast`
+flash run `3`. A recorded cast's gaps are arms too short to read and keep the ordinary step. The
+port uses the rows and not the `4`: an unrecorded cast keeps the ordinary step, because a still
+whose gate counts passes lands on another pass at `4` (`gaza2_card_neo_star_slash_mid_cast`
 `.739` at `4` against `.999`).
 
 Run over all 36 films the rows read the step right on `.74` against `.40` without them and leave

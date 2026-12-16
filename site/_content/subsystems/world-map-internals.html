@@ -56,7 +56,7 @@ sw   $tmp,         0x10(&lt;actor&gt;)</code></pre>
   <li>an inline <code>0x1F</code> text block or a scripted-battle install (<code>op0 &lt; 100</code>) is an <strong>NPC</strong>;</li>
   <li>anything else is Plain.</li>
   </ul>
-  <p>Eleven genuine portals exist in the whole corpus. <code>map01</code> has none, so its entrances come from walk-on triggers.</p>
+  <p>Twelve placements on the disc are genuine portals: seven in <code>koin1</code> and one each in <code>koin3</code>, <code>balden</code>, <code>balden2</code>, <code>map02</code> and <code>map03</code>. <code>balden2</code>&rsquo;s is in a streamed MAN, so a count over the scene bundles alone finds eleven. <code>map01</code> has none, so its entrances come from walk-on triggers.</p>
   <h3 id="entrance-records">Entrances</h3>
   <p>An entrance is a <code>.MAP</code> tile trigger that names a P2 record whose <code>0x3F</code> op holds the destination and arrival tile. <code>man_field_scripts::overworld_portal_sites</code> joins the three and decodes the op-<code>0x70</code> conditional pair as <code>ConditionalDest</code>. <code>enter_world_map_scene</code> runs each record through <code>partition2_record_gates</code> / <code>World::p2_record_gates_pass</code> (retail <code>FUN_8003BDE0</code>) and installs an <code>OverworldPortal</code> only when the gate passes.</p>
   <p><code>auto_engage_world_map_portals</code> drives a matching Idle portal to its transition state once per visit, and <code>SceneHost::tick</code> drains the <code>WorldMapTransition</code>. An <code>OverworldPortal</code> loads its scene and puts the player on the arrival tile; a door portal resolves through <code>MapIdResolver</code>.</p>
@@ -68,7 +68,8 @@ sw   $tmp,         0x10(&lt;actor&gt;)</code></pre>
   <h3 id="flag-writers">Story-flag writers</h3>
   <ul class="bullets">
   <li><code>0x142</code> is set by plain <code>51 42</code> script bytes in <code>rikuroa</code>'s streaming-carrier MAN, in the post-victory record P2[50], which its own gate lets run once, and set again on entry by <code>dolk2</code> P1[0]. Four further records carry the same op as rows of a <strong>developer flag menu</strong>, so an opcode count credits six writers where two exist. The engine reaches it through the boss-stager record.</li>
-  <li><code>0x482</code> (mist walls) and <code>0x225</code> (the town01 opening one-shot) have <strong>no</strong> script writer in either the field-VM census or the motion-VM census; they are direct code paths in overlays (<a href="../tooling/spine-flag-writers-capture.html">capture runbook</a>).</li>
+  <li><code>0x225</code> (the <code>town01</code> opening one-shot) is set by <code>town01</code> P2[3] itself, with a <code>52 25</code> at body <code>+0x3</code>. The record&rsquo;s own gate lists the flag, so it runs once.</li>
+  <li><code>0x482</code> (mist walls) has <strong>no</strong> script writer in either the field-VM census or the motion-VM census, so it is taken to be a direct code path in an overlay (<a href="../tooling/spine-flag-writers-capture.html">capture runbook</a>).</li>
   </ul>
   <p>Two earlier readings are wrong: "<code>dolk2</code> is reached from a dungeon interior" (it is the same hub entrance selected by <code>0x142</code>), and "<code>0x482</code> is set in the <code>other7</code> block" (a script walk that had lost its place in SJIS text). More on <a href="../reference/re-do-not-re-walk.html">do-not-re-walk</a>.</p>
   <h3 id="sidecar-instruments">Reading the sidecar doors</h3>
@@ -91,7 +92,7 @@ sw   $tmp,         0x10(&lt;actor&gt;)</code></pre>
       <tr><td>set</td><td><code>0x801F8968</code></td><td>1 (the alpha offset is skipped)</td><td>world-map overlay</td></tr>
     </tbody>
   </table></div>
-  <p>Every overlay leaf is the SCUS body plus a per-vertex distance-cue fog block gated on <code>(u8*)(t2-0x2D1) &amp; 0x10</code>: clamp max-Z, shift by <code>(u8*)(t2+0x90)</code>, mix the far-Z reference at <code>t2-0x2E0</code> into the prim cmd, run <code>GTE.dpcs</code> (or <code>dpct + dpcs</code> for textured quads), then index the per-Z RGB LUT at <code>t2-0x2BC</code> three times to add fog tints into packet offsets 8 / 0xC / 0x10. Each leaf ends with <code>j 0x80043580; addiu $a1, $a1, 0xc</code>. Slots 8..11 share the SCUS low-mode dispatchers.</p>
+  <p>Every overlay leaf is the SCUS body plus a distance cue on the packet&rsquo;s colour and a screen-Y shift on each corner. Bit <code>0x10</code> of <code>(u8*)(t2-0x2D1)</code> selects only the ordering-table index: the farthest corner&rsquo;s Z shifted by <code>(u8*)(t2+0x90)</code> when set, the GTE&rsquo;s average when clear. On both paths the leaf ORs the word at <code>t2-0x2E0</code> into the colour word, loads <code>IR0</code> from <code>t2-0x2DC</code> and runs <code>GTE.dpcs</code> (or <code>dpct + dpcs</code>). It then indexes the 2-byte table at <code>t2-0x2BC</code> by each corner&rsquo;s <code>Z &gt;&gt; 5</code> and adds the entry, shifted left by 16, to that corner&rsquo;s <code>SXY</code> word at packet offsets 8 / 0xC / 0x10 (<code>0x801F776C..0x801F77E4</code>). The table is the curvature buffer that <code>FUN_800271A8</code> builds; it holds no colour. Each leaf ends with <code>j 0x80043580; addiu $a1, $a1, 0xc</code>. Slots 8..11 share the SCUS low-mode dispatchers.</p>
   <div class="table-wrap"><table class="data-table">
         <thead><tr><th>Slot</th><th>SCUS sibling</th><th>Overlay leaf</th><th>Extra GTE ops</th></tr></thead>
         <tbody>

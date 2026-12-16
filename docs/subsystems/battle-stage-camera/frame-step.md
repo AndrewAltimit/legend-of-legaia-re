@@ -184,7 +184,7 @@ notes](case-notes.md#poll-ratio-on-module-lines).
 
 The port is `frame_clock::polygon_frame_work` (`POLY_FRAME_BASE`, `POLY_WORK_MILLI`) and
 `xa_polled_work_cost` (`XA_POLL_WORK_RATIO_MILLI`), behind `WorldToggles::battle_poly_frame_cost`
-(`LEGAIA_BATTLE_POLY_COST=1`). The count is the [census](frame-cost-census.md#the-census) of world
+(on by default; `LEGAIA_BATTLE_POLY_COST=0` turns it off). The count is the [census](frame-cost-census.md#the-census) of world
 state every host runs (`World::note_linked_polys`, priced by `linked_frame_work`); the native
 window's own count of its drawn table stays a diagnostic source
 (`LEGAIA_BATTLE_POLY_SOURCE=window`, priced by `polygon_frame_work`, the line above). A priced

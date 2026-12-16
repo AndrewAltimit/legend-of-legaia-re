@@ -123,7 +123,7 @@ the action id because one module's bodies differ, off harvest-state casts: its a
 pass seats half as many at `4` (V-Windhash's blade trail;
 [cast-module](../cast-module/notes-enemy-casts.md#prot-0947-v-windhash-and-neo-windhash)). The
 enemy cast films add the casts the harvest states never reached, and a cast no recording names
-runs its arms past the setup at `4` ([the capture band on the films](frame-cost-gpu.md#the-capture-band-against-the-films)).
+keeps the ordinary step in every arm ([the capture band on the films](frame-cost-gpu.md#the-capture-band-against-the-films)).
 
 A replay that knows retail's step installs it while the action SM sits in one state
 (`World::seed_battle_frame_step`). The pass that leaves that state hands the frame back to the

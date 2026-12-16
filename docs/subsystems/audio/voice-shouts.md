@@ -217,15 +217,18 @@ The cue id decides which bank the sound plays from:
 | Cue id | Ring id | Row |
 |---|---|---|
 | below `0x48` on a party seat, below `0x1B` on any seat | `id - 1` | static [`sfx-table.md`](../../formats/sfx-table.md) |
-| `0x48..0x64` | unchanged | static table |
-| `0x64` and up | `id + 0x19C` | battle runtime bank [`bse.dat`](../../formats/bse-dat.md) |
+| `0x1B..0x47` for a monster | `id + 0x281` | battle runtime bank [`bse.dat`](../../formats/bse-dat.md), row `id + 0x81` |
+| `0x48..0x63` | unchanged | static table |
+| `0x64` and up | `id + 0x19C` | `bse.dat`, row `id - 0x64` |
 
-For the last group the funnel first writes the row's `+4` category, which is a **VAB slot** and
-not an element. It is the firing actor's render-node `+0x80` byte: battle init sets it to `7` on
-every node (`FUN_800513F0`, `0x80051548`), and the battle scene loader sets monsters to `7` / `8`
-by monster id (`FUN_800520F0`, `0x8005225C` / `0x8005234C`), the two `monster.snd` banks. A party
-cue `>= 0xA7` takes the literal `2`, the class-2 battle bank. So a swing's `0xA7` plays from PROT
-0869 and a monster's `0xF8` from its own `monster.snd` bank.
+For the two `bse.dat` groups the funnel (`FUN_8004FE5C`, the monster arm at
+`0x80050040..0x800500B8`; port `sfx_cue::route_sfx_cue`) first writes the row's `+4` category,
+which is a **VAB slot** and not an element. It is the firing actor's render-node `+0x80` byte:
+battle init sets it to `7` on every node (`FUN_800513F0`, `0x80051548`), and the battle scene
+loader sets monsters to `7` / `8` by monster id (`FUN_800520F0`, `0x8005225C` / `0x8005234C`), the
+two `monster.snd` banks. A party cue `0xA7` or above takes the literal `2`, the class-2 battle
+bank. So a swing's `0xA7` plays from PROT 0869 and a monster's `0xF8` from its own `monster.snd`
+bank.
 
 Both hosts receive the routed ids on the field SFX ring (`World::take_sfx_ring_ops`) and resolve
 ring ids `>= 0x200` against `World::runtime_sfx_bundle`: `bse.dat` in battle (installed fresh per

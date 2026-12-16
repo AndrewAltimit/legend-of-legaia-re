@@ -227,7 +227,7 @@
       <tr><td><code>FUN_80061C68</code></td><td><code>_SsSeqGetVar</code></td><td>Varint delta-time decode into the running tick at <code>+0x88</code></td></tr>
       <tr><td><code>FUN_80061EDC</code> / <code>FUN_8006206C</code></td><td><code>SsSeqSetVol</code> / <code>_SsSetSlideVolume</code></td><td>Volume fetch and N-tick ramp</td></tr>
       <tr><td><code>FUN_80067550</code></td><td><code>_SsVoNoteOn</code></td><td>The key-on volume chain</td></tr>
-      <tr><td><code>FUN_80067E9C</code></td><td><code>_SsSeqNoteOn</code></td><td>Sequence-driven key-on; calls the program-change</td></tr>
+      <tr><td><code>FUN_80067E9C</code></td><td>core of <code>SsSeqSetVol</code></td><td>Sequence-volume set: stores the level at <code>+0x58</code> / <code>+0x5A</code>, clamped to <code>0x7F</code>, and recomputes every voice the sequence owns</td></tr>
       <tr><td><code>FUN_80065978</code></td><td><code>_SsVoKeyOnDirect</code></td><td>Voice allocation, region lookup, pitch + base note</td></tr>
       <tr><td><code>FUN_80066E50</code> / <code>FUN_8006C6E4</code></td><td><code>_SsPitchFromKey</code> / <code>_SsKey2Pitch</code></td><td>12-entry key table at <code>_DAT_8007A940</code>; two-octave table</td></tr>
       <tr><td><code>FUN_80068B98</code></td><td>VAB program-change</td><td>Installs the current-bank globals, reads the packed tone-page index</td></tr>
@@ -272,7 +272,7 @@
       <tr><td><code>spu::reverb</code></td><td>Register-driven network (same / different-side IIR, 4-tap comb, 2 all-pass) with the nine standard presets</td></tr>
       <tr><td><code>spu::ram</code></td><td>512 KB model, libspu-shaped transfer engine, block allocator</td></tr>
       <tr><td><code>vab_bind::VabBank</code></td><td>Uploads every VAG into SPU RAM; turns a MIDI key into voice config + key-on. Programs are slot-indexed</td></tr>
-      <tr><td id="engine-sequencer"><code>Sequencer</code></td><td>The <code>SsSeqOpen</code> / <code>Play</code> / <code>Close</code> / <code>SetVol</code> / <code>Rewind</code> surface; round-robin voice allocation tracking <code>(channel, key)</code>; a pitch bend that changes the notes sounding, within per-tone limits, and is not remembered; loop markers from CC99 (20 = start, a data entry = its count, 30 = loop end)</td></tr>
+      <tr><td id="engine-sequencer"><code>Sequencer</code></td><td>The <code>SsSeqOpen</code> / <code>Play</code> / <code>Close</code> / <code>SetVol</code> / <code>Rewind</code> surface; voice allocation by the scan of <code>FUN_80066B00</code> (the first silent voice, else the lowest-priority one, else the note is dropped); a pitch bend that changes the notes sounding, within per-tone limits, and is not remembered; loop markers from CC99 (20 = start, a data entry = its count, 30 = loop end)</td></tr>
       <tr><td><code>sfx</code></td><td>The cue catalog built from the disc's descriptor table, fired against the bank each cue's category names, through a frame-accurate scheduler</td></tr>
       <tr><td><code>AudioOut</code> / <code>WebAudioOut</code></td><td>One output stream draining the SPU at 44.1 kHz; hard-cut track swaps with a few frames of click guard; CD-XA clips mixed outside the 24 voices</td></tr>
     </tbody>
@@ -376,16 +376,17 @@
   <table class="data-table compact narrow">
     <thead><tr><th>Cast</th><th>On the recording's steps</th><th>On the engine's steps</th></tr></thead>
     <tbody>
-      <tr><td>Guilty Cross</td><td><code>0.981</code></td><td><code>0.859</code></td></tr>
-      <tr><td>Zenoir</td><td><code>0.881</code></td><td><code>0.854</code></td></tr>
+      <tr><td>Guilty Cross</td><td><code>0.982</code></td><td><code>0.982</code></td></tr>
+      <tr><td>Zenoir</td><td><code>0.999</code></td><td><code>0.999</code></td></tr>
+      <tr><td>Theeder</td><td><code>0.968</code></td><td><code>0.968</code></td></tr>
     </tbody>
   </table>
-  <p>Guilty Cross&rsquo;s whole loss is therefore the two emulators&rsquo; frame costs.</p>
+  <p>The two columns agree because the engine&rsquo;s own run uses mednafen&rsquo;s timing for these states. Summons use the steps their recordings ran, and Guilty Cross&rsquo;s arms are held to mednafen&rsquo;s cost.</p>
   <p>The replay opens on the state&rsquo;s own instant, which a summon state names by its band timer. On retail&rsquo;s steps each battle cue also keys a frame after the pass that pushed it, where retail&rsquo;s frame driver keys it.</p>
   <p>Part of the gap between the emulators is the GPU: mednafen times the drawing and PCSX-Redux does not, and a model of the GPU's draw time reads mednafen's waits closely. Which emulator's CPU cost a real console matches is still open (<a href="battle-stage-camera.html#the-frame-step">battle stage and camera</a>).</p>
   <h3 id="pcm-cast-core">Casts without the music</h3>
   <p>The <code>cast_core</code> channel removes the score. mednafen records a copy of the state with its sequences stopped and the score's sounding voices silenced, so only the cast plays. The engine's cast is scored against that, over the state's own SPU.</p>
-  <p>Every cast state reads <code>0.99</code> or better at the median there except Mystic Circle (<code>0.977</code>). Window by window the level and pan agree to a tenth of a decibel and the voices' octave bands to a fiftieth, so the port's cast sounds match retail's. The remaining difference is timing.</p>
+  <p>Every summon and boss cast reads <code>0.996</code> or better at the median there. The two Tail Fire states read <code>0.984</code> and <code>0.985</code>, because the second cue of each keys two samples off the first. Window by window the level and pan agree to a tenth of a decibel and the voices' octave bands to a fiftieth, so the port's cast sounds match retail's. The remaining difference is timing.</p>
   <p>Two things are taken from the state for this channel:</p>
   <ul class="bullets">
   <li><strong>Held cues.</strong> A cue the cast keys on a voice the state still holds takes that voice over, because the key-on restarts it on the new note. The engine&rsquo;s recording lists each cue key-on&rsquo;s frame and voice, and the resumed SPU stops each voice it names there.</li>

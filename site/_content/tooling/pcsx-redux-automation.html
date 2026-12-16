@@ -121,7 +121,7 @@
   <dl class="kv terms stack">
     <dt><code>autorun_world_map_probe.lua</code></dt><dd>The world-map sprite emitter's one-shot gate flag and its three-parameter block.</dd>
     <dt><code>autorun_ocean_moveimage.lua</code></dt><dd>Every VRAM transfer with tick + rects; confirms the ocean CLUT-walk cadence on all three kingdoms.</dd>
-    <dt><code>autorun_world_map_fog_probe.lua</code></dt><dd>Dumps the per-depth fog-tint lookup table the overlay consults per vertex.</dd>
+    <dt><code>autorun_world_map_fog_probe.lua</code></dt><dd>Dumps the per-depth curvature table (a screen-Y shift) the overlay reads per vertex.</dd>
     <dt><code>autorun_prim_pool_writers.lua</code></dt><dd>Which renderers write the GPU primitive pool (the eight overlay-resident high-mode routines).</dd>
     <dt><code>autorun_lzs_and_bundle_probe.lua</code></dt><dd>Which PROT entries are LZS-decoded during a world-map load.</dd>
     <dt><code>autorun_slot4_consumer_pcs.lua</code>, <code>_dispatcher_args</code>, <code>_source_map</code></dt><dd>Who reads the slot-4 mesh library: kingdom-agnostic consumer PCs, dispatcher call arguments, and evidence that it is read in place with no transcode.</dd>
