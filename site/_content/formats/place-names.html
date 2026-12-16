@@ -68,7 +68,7 @@
 <section class="doc-section" id="site-2">
   <h2>World-map location table</h2>
   <p>MAN section 5 is the chain terminator (<code>length == 0</code>) in every scene bundle, so its "body" is whatever trails the chain. In the three kingdom MANs that trailing data is the location table, and the pointer <code>DAT_80073EE0</code> that the MAN walker <code>FUN_8003AEB0</code> installs points at its count byte.</p>
-  <p>All three kingdom MANs carry a <strong>byte-identical copy of the whole 29-record table</strong>, filtered by <code>region</code> at draw time , so a rename must edit every kingdom MAN.</p>
+  <p>All three kingdom MANs carry a <strong>byte-identical copy of the whole 29-record table</strong>, filtered by <code>region</code> at draw time, so a rename must edit every kingdom MAN.</p>
   <h3 id="record-layout">Record layout</h3>
   <p>The table is a <code>u8 count</code> (29 in retail) at <code>DAT_80073EE0[0]</code>, followed by <code>count</code> fixed 32-byte records at <code>DAT_80073EE0[1 + i*0x20]</code>:</p>
   <div class="byte-map">

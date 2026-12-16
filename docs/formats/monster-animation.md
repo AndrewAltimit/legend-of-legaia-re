@@ -129,7 +129,7 @@ entries tagged `0x23` (`0x801EA4C8..0x801EA4D0`). The `k`-th such entry is the
 clip, stored at `+0x1E0` behind the spell id (`sb s2,0x1e0(s4)` at
 `0x801EA540`), and the spell is magic slot `count - 1 - k`, so the pairing is in reverse order. The action SM's `0x29` arm stages that byte into `+0x1DA` and runs
 the `0x2A` / `0x2B` animation chain on it. Gimard's lone Tail Fire `0x27`
-therefore, plays entry 8, his only tag-`0x23` entry (the
+therefore plays entry 8, his only tag-`0x23` entry (the
 `battle_gimard_tail_fire_a` capture reads `+0x1E0 = 8`); no entry carries tag
 `0x27`. Engine: `World::monster_cast_clip`.
 

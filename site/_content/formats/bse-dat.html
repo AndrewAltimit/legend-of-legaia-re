@@ -156,7 +156,7 @@
 
 <section class="doc-section" id="rewrite">
   <h2>Category rewrite</h2>
-  <p>The authored category column is a <em>default</em>. Before it enqueues a cue, the battle cue router <code>FUN_8004FE5C</code> writes that row's category, so <strong>a live cue's sound-bank slot is chosen by the actor that fired it</strong> , so one cue can play from a party member's bank or a monster's.</p>
+  <p>The authored category column is a <em>default</em>. Before it enqueues a cue, the battle cue router <code>FUN_8004FE5C</code> writes that row's category, so <strong>a live cue's sound-bank slot is chosen by the actor that fired it</strong>, so one cue can play from a party member's bank or a monster's.</p>
   <p>The value written is a per-actor byte, <code>*(0x801C9370[category] + 0x22C) + 0x80</code>, or the literal <code>2</code>. The router then pushes the cue id into the 4-slot ring <code>DAT_8007B6D8</code>. It has two legs, selected by the incoming id:</p>
   <div class="table-wrap"><table>
     <thead><tr><th>Leg</th><th>Store</th><th>Address written</th><th>Ring id</th><th>Row</th></tr></thead>

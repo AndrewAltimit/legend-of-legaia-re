@@ -46,7 +46,7 @@
 
 <section class="doc-section" id="total-size">
   <h2>Second header word</h2>
-  <p>The word at <code>+0x04</code> is the container's <strong>total decompressed size</strong>: the sum of every descriptor's <code>size</code> field. Across the 105 carriers on the disc the identity holds 105 times out of 105, and in all 105 the sum is <em>larger</em> than the PROT entry that carries it , so it cannot be a file size or a sector count. It is where the last asset ends once the container has been unpacked into the runtime buffer, not a position inside the entry.</p>
+  <p>The word at <code>+0x04</code> is the container's <strong>total decompressed size</strong>: the sum of every descriptor's <code>size</code> field. Across the 105 carriers on the disc the identity holds 105 times out of 105, and in all 105 the sum is <em>larger</em> than the PROT entry that carries it, so it cannot be a file size or a sector count. It is where the last asset ends once the container has been unpacked into the runtime buffer, not a position inside the entry.</p>
   <p>The 105 carriers come from a structural sweep of all 1233 extracted PROT entries for this shape: <code>count</code> in <code>1..=64</code>, descriptor 0's <code>data_offset == 8 + count*8</code>, every type byte <code>&lt;= 0x14</code>, and every offset inside the entry. By count they split as:</p>
   <div class="table-wrap"><table class="narrow">
     <thead><tr><th><code>count</code></th><th>7</th><th>4</th><th>6</th><th>5</th><th>3</th><th>1</th></tr></thead>

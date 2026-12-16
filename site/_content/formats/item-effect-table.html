@@ -109,7 +109,7 @@
   </table>
   <aside class="callout callout-trap">
     <p class="callout-title"><code>slti 0x40</code> in the item-info panel</p>
-    <p>The item-info panel <code>FUN_801D0F1C</code> does not read the bit and contains no <code>andi 0x40</code>. Its <code>slti a0, 0x40</code> at <code>0x801D107C</code> / <code>0x801D1110</code> compares the record's <code>+3</code> <strong>passive index</strong> against the <code>&gt;= 0x40</code> no-passive sentinel (<a href="accessory-passive-table.html">accessory-passive table</a>) , which is a different field.</p>
+    <p>The item-info panel <code>FUN_801D0F1C</code> does not read the bit and contains no <code>andi 0x40</code>. Its <code>slti a0, 0x40</code> at <code>0x801D107C</code> / <code>0x801D1110</code> compares the record's <code>+3</code> <strong>passive index</strong> against the <code>&gt;= 0x40</code> no-passive sentinel (<a href="accessory-passive-table.html">accessory-passive table</a>), which is a different field.</p>
   </aside>
   <details class="disclosure">
     <summary>Instruction chain and reader sweep</summary>

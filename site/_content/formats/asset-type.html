@@ -191,7 +191,7 @@
 8001F0D4  jr    $v0</code></pre>
   <p>That address is the function's return tail, so an unknown type does nothing. The accumulator register <code>$s4</code> is zeroed on entry (at <code>0x8001F084</code>) and nothing on an unrecognised path writes it, so the call <strong>returns 0 having done nothing</strong>: no allocation, no decompression (<code>jal 0x8001A55C</code>), no copy (<code>jal 0x8001A8B0</code>), no registration.</p>
   <p>It also raises no error, unlike the allocation-failure paths, which set the error word and print. It is a silent no-op.</p>
-  <p>The three FLAG arms differ only in writing <code>$s4</code> before falling into the same tail - <code>0xA00</code> at <code>0x8001F574</code>, <code>0xF00</code> at <code>0x8001F60C</code>, <code>0x1400</code> at <code>0x8001F658</code> , so their return values are <code>type &lt;&lt; 8</code>.</p>
+  <p>The three FLAG arms differ only in writing <code>$s4</code> before falling into the same tail - <code>0xA00</code> at <code>0x8001F574</code>, <code>0xF00</code> at <code>0x8001F60C</code>, <code>0x1400</code> at <code>0x8001F658</code>, so their return values are <code>type &lt;&lt; 8</code>.</p>
   <p>The table is never patched. A reference sweep over the jump table's own address range <code>[0x80010638, 0x8001068C)</code> across 84 images finds one hit, the <code>lui</code> at <code>0x8001F0BC</code> that indexes it. There is no store into it and no second index site, so nothing installs a handler into the empty slots at runtime.</p>
 </section>
 

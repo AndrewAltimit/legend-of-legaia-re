@@ -434,7 +434,7 @@
       <p>The site's <code>/characters.html</code> defaults to the same assembly - pick an item per section and the page splices, textures and poses that model, including every Tactical Art from the <code>readef.DAT</code> ME archive (<code>web-viewer::equipment_view</code>) - and offers the 1204 / 1203 pairing as its <em>Baka Fighter</em> form. Its per-item <code>.glb</code> downloads cut the piece out by palette column (<a href="battle-data-pack.html#item-cut-the-item-is-still-separable-by-palette-not-by-geometry">battle data pack</a>).</p>
 
   <h3 id="who-installs">Mesh installation</h3>
-      <p>The generic registrar <code>tmd_register</code> (<code>FUN_80026B4C</code>, store at <code>0x80026BA8</code>) is called from two static SCUS functions, both reached indirectly through battle state dispatch , so a static xref on <code>0x8007C018</code> finds no writer. A write-watchpoint on <code>DAT_8007C018[0..2]</code> across a live field&rarr;battle transition (<code>autorun_battle_party_mesh_install.lua</code>) catches all installs at <code>game_mode 0x15</code>:</p>
+      <p>The generic registrar <code>tmd_register</code> (<code>FUN_80026B4C</code>, store at <code>0x80026BA8</code>) is called from two static SCUS functions, both reached indirectly through battle state dispatch, so a static xref on <code>0x8007C018</code> finds no writer. A write-watchpoint on <code>DAT_8007C018[0..2]</code> across a live field&rarr;battle transition (<code>autorun_battle_party_mesh_install.lua</code>) catches all installs at <code>game_mode 0x15</code>:</p>
       <div class="table-wrap"><table>
         <thead><tr><th>Function</th><th>Loop</th><th>Registers</th><th>Caller <code>ra</code></th></tr></thead>
         <tbody>

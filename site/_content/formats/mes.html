@@ -254,7 +254,7 @@
     <li>All three are idle: the caller stores the next text pointer in <code>_DAT_801F3538</code> and steps the state to <code>2</code> / <code>5</code> / <code>8</code>, whose shared handler <code>0x801D876C</code> loads it - and steps back to the idle state while the pointer is still zero.</li>
     <li>State <code>0xA</code> is a different handler, <code>0x801D92A4</code>: a ramp on <code>_DAT_801F274C</code> of <code>dt &lt;&lt; 9</code> a call toward <code>0x1000</code>, which on completion sets <code>_DAT_801F273C = 0x18</code> and drops into state <code>1</code>.</li>
   </ul>
-  <p>The draw uses that ramp to close the box: it is drawn at <code>y + h*a/0x2000</code> with height <code>h*(0x1000 - a)/0x1000</code> (<code>0x801D9970..0x801D99A0</code>), so it shrinks to its centre line. <code>_DAT_801F273C</code> then makes each call return before the draw (<code>0x801D8630..0x801D864C</code>) until <code>dt</code> steps have counted it down , so no box is shown for that time before the new one opens.</p>
+  <p>The draw uses that ramp to close the box: it is drawn at <code>y + h*a/0x2000</code> with height <code>h*(0x1000 - a)/0x1000</code> (<code>0x801D9970..0x801D99A0</code>), so it shrinks to its centre line. <code>_DAT_801F273C</code> then makes each call return before the draw (<code>0x801D8630..0x801D864C</code>) until <code>dt</code> steps have counted it down, so no box is shown for that time before the new one opens.</p>
   <p>The <code>town01</code> trace <a href="#row-window">below</a> spends five pager calls in state <code>0xA</code> at <code>dt = 2</code>: the four <code>0x400</code> steps plus the call that sees <code>0x1000</code>.</p>
   <p>The picker arms write their box rect literally:</p>
   <div class="table-wrap"><table>
@@ -492,7 +492,7 @@
   <p>Each 2-byte entry is a signed 16-bit little-endian relative jump. The inline-script control handler <code>FUN_80038050</code> (the per-actor <code>actor[+0x90]</code> script stepper, distinct from the pager) applies it on confirm: it reads the cursor at <code>DAT_801C6EA4+0xC</code> and sets the script PC <code>actor[+0x9E]</code> to</p>
 <pre><code>new_pc = (O + 1 + index*2) + i16_LE(entry[index])</code></pre>
   <p>The displacement is therefore relative to the start of that option's own 2-byte entry.</p>
-  <p>The data confirms this. Across the four story-branch re-emissions of the <code>izumi</code> book menu, all four option entries shift by an identical per-emission delta (-518 / -564 / -549) , as relative addressing to a moving site would give, and every decoded option across the field corpus jumps to a byte inside its own script.</p>
+  <p>The data confirms this. Across the four story-branch re-emissions of the <code>izumi</code> book menu, all four option entries shift by an identical per-emission delta (-518 / -564 / -549), as relative addressing to a moving site would give, and every decoded option across the field corpus jumps to a byte inside its own script.</p>
   <p>Parser: <code>legaia_mes::picker</code> (<code>scan_pickers</code> / <code>parse_picker_at</code> + <code>Picker::jump_target</code>); disc-gated regression <code>field_dialog_pickers_disc</code>.</p>
 
   <h3 id="picker-slide">The picker slide (states <code>0x11</code> / <code>0x13</code> / <code>0x15</code> / <code>0x17</code>)</h3>

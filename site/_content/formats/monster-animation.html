@@ -205,13 +205,13 @@ ry = b6 | (b8 &amp; 0x0f) &lt;&lt; 8      rz = b7 | (b8 &amp; 0xf0) &lt;&lt; 4</
   <p>The monster AI picker <code>FUN_801E9FD4</code> chooses a cast's clip and the spell together:</p>
   <ol class="steps steps-vertical">
     <li><b>Roll</b><span>It counts the record's live magic slots (<code>+0x21..+0x23</code> at <code>&gt;= 2</code>) and rolls <code>k = rand() % count</code>.</span></li>
-    <li><b>Walk to the k-th cast entry</b><span>It walks the entry table from index 2 counting the entries tagged <code>0x23</code>. The <code>k</code>-th such entry is the clip, and the spell is magic slot <code>count - 1 - k</code> , so the pairing is in reverse order.</span></li>
+    <li><b>Walk to the k-th cast entry</b><span>It walks the entry table from index 2 counting the entries tagged <code>0x23</code>. The <code>k</code>-th such entry is the clip, and the spell is magic slot <code>count - 1 - k</code>, so the pairing is in reverse order.</span></li>
     <li><b>Store twice</b><span>It writes the clip to <code>+0x1E7</code> and, one instruction later, to <code>+0x1E0</code> behind the spell id; the cast route decides which is played.</span></li>
     <li><b>Keep walking</b><span>A match does not end the walk. With <code>k</code> spent, every later tag-<code>0x23</code> entry matches again and overwrites <code>+0x1E0</code> / <code>+0x1E7</code>, so the clip is the last tag-<code>0x23</code> entry from the <code>k</code>-th on.</span></li>
   </ol>
   <p>Two monsters show the rule:</p>
   <ul class="bullets">
-    <li>Gimard: his only spell, Tail Fire <code>0x27</code> , plays entry 8, his only tag-<code>0x23</code> entry (the <code>battle_gimard_tail_fire_a</code> capture reads <code>+0x1E0 = 8</code>); no entry carries tag <code>0x27</code>.</li>
+    <li>Gimard: his only spell, Tail Fire <code>0x27</code>, plays entry 8, his only tag-<code>0x23</code> entry (the <code>battle_gimard_tail_fire_a</code> capture reads <code>+0x1E0 = 8</code>); no entry carries tag <code>0x27</code>.</li>
     <li>The Tower Guardian (slots <code>0x57</code>, <code>0x34</code>; tag-<code>0x23</code> entries <code>0x0A</code>, <code>0x0B</code>) stages entry <code>0x0B</code> for both Windhash and V-Windhash: <code>battle_tower_guardian_windhash_mid_cast</code> holds <code>34 0B 0E FF</code> and <code>battle_tower_guardian_v_windhash_mid_cast</code> <code>57 0B 07 FF</code>.</li>
   </ul>
   <p>A re-match also re-runs the MP test and the target-class arm: the single-target arm draws its target again, and the heal (class <code>0x00</code>) and <code>0x20</code> arms loop on <code>s1</code>, so the slot the next match reads (<code>+0x21 + s1 - 1</code>) is no longer the <code>k</code>-th one.</p>
@@ -529,7 +529,7 @@ ry = b6 | (b8 &amp; 0x0f) &lt;&lt; 8      rz = b7 | (b8 &amp; 0xf0) &lt;&lt; 4</
   <ul class="bullets">
     <li>A "looping" clip (idle, the walk/Move cycle) loops by re-committing. At every natural end the commit re-installs the still-queued <code>+0x1DA</code> and zeroes the cursor, so the same entry repeats until <code>+0x1DA</code> changes.</li>
     <li>The event-flag byte <code>actor +0x1DC</code> steers the commit (bits in the table below).</li>
-    <li>The tick, not the battle state machine, applies approach motion: while a clip plays (and <code>+0x1DC</code> bit 3 is clear), <code>0x80047D20..0x80047E18</code> advances the actor by <code>facing sin/cos × entry[+0xC] × frame_dt × actor[+0x21D] &gt;&gt; 0xF</code> per tick while out of range, and entry <code>+0xE</code> contributes a phase-proportional displacement at clip end . This moves a monster toward its target during the <code>0x19</code> range poll.</li>
+    <li>The tick, not the battle state machine, applies approach motion: while a clip plays (and <code>+0x1DC</code> bit 3 is clear), <code>0x80047D20..0x80047E18</code> advances the actor by <code>facing sin/cos × entry[+0xC] × frame_dt × actor[+0x21D] &gt;&gt; 0xF</code> per tick while out of range, and entry <code>+0xE</code> contributes a phase-proportional displacement at clip end. This moves a monster toward its target during the <code>0x19</code> range poll.</li>
   </ul>
   <table>
     <thead><tr><th><code>+0x1DC</code> bit</th><th>Meaning</th></tr></thead>

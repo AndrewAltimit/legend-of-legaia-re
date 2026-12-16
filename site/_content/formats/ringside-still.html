@@ -107,7 +107,7 @@
 801f6c3c  addiu a0,s0,0x4c7     ; raw TOC 0x4C7 + s0
 801f6c40  jal  0x8003e8a8       ; the LBA resolver</code></pre>
 </details>
-  <p>Raw TOC <code>0x4C7</code> / <code>0x4C8</code> are extraction <code>1221</code> / <code>1222</code> under the <a href="cdname.html#numbering-space">+2 correction</a>, and the same <code>s0</code> picks between the two dev-path strings on the dev-file branch , which links each index to a filename. <code>1221</code> is <code>int.tim</code>, <code>1222</code> is <code>int2.tim</code>, and <code>int2.tim</code> is the <strong>below-half-HP</strong> variant. The record offsets are the live ones from the <a href="save-record.html">per-character save record</a>.</p>
+  <p>Raw TOC <code>0x4C7</code> / <code>0x4C8</code> are extraction <code>1221</code> / <code>1222</code> under the <a href="cdname.html#numbering-space">+2 correction</a>, and the same <code>s0</code> picks between the two dev-path strings on the dev-file branch, which links each index to a filename. <code>1221</code> is <code>int.tim</code>, <code>1222</code> is <code>int2.tim</code>, and <code>int2.tim</code> is the <strong>below-half-HP</strong> variant. The record offsets are the live ones from the <a href="save-record.html">per-character save record</a>.</p>
   <p>Two details there are the kind a backward-only or literal-only scan loses: the index is formed by <code>addiu</code> <em>in the <code>jal</code>'s delay slot</em>, and the comparison reads the character record through <code>lhu</code> at a <code>gp</code>-free absolute pair rather than through any table.</p>
 </section>
 
@@ -220,7 +220,7 @@
     <li>The variant-2 pass samples an all-white knockout palette (the <code>clut + 1</code> sibling: <code>7</code> under <code>6</code>, <code>9</code> under <code>8</code>, row 503's <code>1</code> under <code>0</code>), and <code>B - white</code> clamps to black under every texel it covers.</li>
     <li>The variant-1 face then adds its own colours over that black.</li>
   </ul>
-  <p>The pair reads as the face drawn opaque , including the plate behind each tally label.</p>
+  <p>The pair reads as the face drawn opaque, including the plate behind each tally label.</p>
   <aside class="callout callout-trap"><p class="callout-title">Taking the file's STP classes for the GPU's</p>
     <p>With the file's STP bits, the knockout draws opaque instead, as solid white plates, and the additive face over white stays white: "white blocks" where the INTERVAL tally labels should be.</p></aside>
   <p><code>legaia_minigame_formats::muscle_dome::hub_page_tims</code> is the one decoder all three hosts use, and it applies the upload STP; <code>ringside_backdrop::HubPaletteStp</code> classifies its palettes and resolves each quad's equation. The browser pages have no subtractive canvas composite, so they draw an ABR 2 hub quad as the sprite's black silhouette - exact for a white knockout palette at full fade. The pin is <code>crates/web-viewer/tests/hub_palette_stp_real.rs</code>.</p>
