@@ -847,7 +847,7 @@ impl World {
     /// a few texels from the port's on every pass of arms 3 to 5 (Meteor
     /// Cluster's starfield).
     pub(in crate::world::battle) fn store_palma_sky_origin(&mut self) {
-        use legaia_engine_cast::cast_module_camera::PALMA_PLANET_RECORD;
+        use legaia_engine_cast::cast_module_camera::PALMA_ROLLED_RECORDS;
         let pose = self.battle_cam_pose();
         let origin = self.casting.module_palma_sky.origin(
             pose.pitch as i32,
@@ -861,7 +861,7 @@ impl World {
             for part in scene
                 .parts
                 .iter_mut()
-                .filter(|p| !p.finished && p.tag == Some(PALMA_PLANET_RECORD))
+                .filter(|p| !p.finished && p.tag.is_some_and(|t| PALMA_ROLLED_RECORDS.contains(&t)))
             {
                 part.state.render_28 = origin.roll as i16;
             }

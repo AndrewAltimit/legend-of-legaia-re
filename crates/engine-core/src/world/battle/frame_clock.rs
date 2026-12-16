@@ -3110,7 +3110,12 @@ impl World {
         if live && self.casting.module_phase == phase_in {
             self.store_mule_backdrop_origin();
         }
-        if std::mem::take(&mut self.casting.module_palma_pass) {
+        // Palma's the same, but for arms 3 and 4: those store the camera
+        // globals themselves, ahead of the epilogue, where the port lands
+        // each store as a one-frame cut.
+        if std::mem::take(&mut self.casting.module_palma_pass)
+            && (self.casting.module_phase == phase_in || matches!(phase_in, 3 | 4))
+        {
             self.store_palma_sky_origin();
         }
         // What the pass's arms placed takes its first step here, inside the

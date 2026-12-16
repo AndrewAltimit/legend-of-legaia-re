@@ -322,8 +322,8 @@ pub struct PalmaSky {
 }
 
 /// What PROT 0928's tick epilogue stores on a pass: the scanline wash's
-/// sample origin `ctx[+0x285]` / `+0x286`, and the roll `+0x28` of arm 2's
-/// planet part while its handle `0x801FA0E0` is held.
+/// sample origin `ctx[+0x285]` / `+0x286`, and the roll `+0x28` of the part
+/// its handle `0x801FA0E0` holds ([`PALMA_ROLLED_RECORDS`]).
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct PalmaSkyOrigin {
     pub u: u8,
@@ -379,7 +379,7 @@ impl PalmaSky {
     ///
     /// - `ctx[+0x285] = (u & 0xFF) + sin(yaw) / 16 + sin(turn) / 64`;
     /// - `ctx[+0x286] = (v & 0xFF) + sin(pitch) / 16 + cos(turn) / 64 - tr_y / 64`;
-    /// - the planet's roll `= (sin(yaw) + sin(pitch)) / 12 + sin(turn) / 16
+    /// - the held part's roll `= (sin(yaw) + sin(pitch)) / 12 + sin(turn) / 16
     ///   - (u & 0xFFFF) - (v & 0xFFFF)`, on 12 bits.
     ///
     /// Each angle is taken on its 12 bits and each divide truncates; both
@@ -425,10 +425,12 @@ pub fn palma_arm_e_wash_alpha(word: i32) -> u8 {
     (-0x80 - word / super::SPEED_SCALAR) as u8
 }
 
-/// PROT 0928's planet: the record arm 2 seats at `(0, 0, 0x2000)`
-/// (`0x801F6E34..0x801F6E5C`), its handle kept in `0x801FA0E0` for the
-/// epilogue's roll until arm 10 or `0x11` drops it.
-pub const PALMA_PLANET_RECORD: u32 = 0x801F_9208;
+/// The records PROT 0928 keeps in the handle `0x801FA0E0` for the epilogue's
+/// roll: arm 2's planet at `(0, 0, 0x2000)` (`0x801F6E34..0x801F6E5C`), which
+/// arm 10 halts as it clears the handle (`0x801F7BD4..0x801F7BD8`), then the
+/// star disc the stager's arm 4 seats (`0x801F8F44..0x801F8F74`), which arm
+/// `0x11` halts (`0x801F8644..0x801F865C`).
+pub const PALMA_ROLLED_RECORDS: [u32; 2] = [0x801F_9208, 0x801F_9C64];
 
 /// The stage byte `ctx[+0x278]` PROT 0928's arm 3 stores once its word `T`
 /// has climbed to `scalar << 7` (`slt` / `bne` at `0x801F6F04..0x801F6F0C`,

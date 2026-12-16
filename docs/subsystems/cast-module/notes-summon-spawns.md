@@ -389,9 +389,12 @@ own: a turn `0x801FA0D4` stepping `p / 4` a pass, and `u` `0x801FA0D8` and
 `v` `0x801FA0DC`, which arm 0 zeroes and arms 3..6, `0x10` and `0x11` slide
 by their own shares of `p`. It stores `(u & 0xFF) + sin(yaw) / 16 +
 sin(turn) / 64` into `ctx[+0x285]`, `(v & 0xFF) + sin(pitch) / 16 +
-cos(turn) / 64 - TR y / 64` into `ctx[+0x286]`, unclamped, and turns arm 2's
-planet record (handle `0x801FA0E0`) by a roll `+0x28` built off the same
-angles (`cast_module_camera::PalmaSky`). The epilogue reads the camera after the
+cos(turn) / 64 - TR y / 64` into `ctx[+0x286]`, unclamped, and turns the part
+in its handle `0x801FA0E0` by a roll `+0x28` built off the same angles
+(`cast_module_camera::PalmaSky`): arm 2's planet `0x801F9208` until arm 10, then
+the star disc `0x801F9C64` the stager's arm 4 seats behind the meteors
+(`0x801F8F74`) until arm `0x11`. A `--retail-parts` recording holds the disc's
+`+0x28` at `3499`, `2097` and `870` in arms 15 to 17. The epilogue reads the camera after the
 pass's whole `k * delta` of moves, so the port stores the origin again once
 `World::module_pass` has run the pass's last tick; six RAM reads of a Meteor
 Cluster recording hold the stored bytes exactly, and the two per-line arrays

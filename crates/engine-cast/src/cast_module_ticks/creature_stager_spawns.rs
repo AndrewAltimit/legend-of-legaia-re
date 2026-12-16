@@ -313,8 +313,11 @@ pub fn gilium_stager_spawns(arm: u8, caller: StagerCaller) -> Vec<StagerSpawn> {
 /// | 4 | `0x801F9CD0`, `0x801F9D20`, `0x801F9C64` on the caller; `0x801F9B9C` and `0x801F9C00` at `(0, 0, 0x7D00)` turned by the caller, scale `0x4000`; one `0x801F9D68` at `(0, 0, 0x7D00)`, then forty-eight more scattered over `rand % 4095` (`x - 0x800`, `y - 0x800`, `0x7D00 - z`) and turned `-trunc(x / 16)` about Y, each scale `0x1800` and stored `+0x3E = trunc(y / 8)` (`0x801F8F0C..0x801F90C8`) |
 /// | 5 | eight `0x801F9F08` on the caller: `+0x54 = k`, `+0x84 = trunc(((rand & 0xFF) - 0x80) / 8)`, `+0xB4 = 0x100`, `+0xB8 = +0xBA = -0x300`, `+0xB6 = 0x1000`, `+0x28 = 0x100 + 0x200 k`; then `0x801F9CD0`, `0x801F9D20`, `0x801F9B9C`, `0x801F9C00` at `(0, 0, 0x80)`, unturned, scale `0x40` (`0x801F90D0..0x801F91C4`) |
 ///
-/// PORT: FUN_801F8E68 (PROT 0928 stager; every arm, arm 4's handle store
-/// `0x801FA0E0` not carried)
+/// Arm 4 parks `0x801F9C64`'s handle in `0x801FA0E0` (`0x801F8F74`), the part
+/// the tick's epilogue rolls
+/// ([`PALMA_ROLLED_RECORDS`](crate::cast_module_camera::PALMA_ROLLED_RECORDS)).
+///
+/// PORT: FUN_801F8E68 (PROT 0928 stager; every arm)
 pub fn palma_stager_spawns(
     arm: u8,
     caller: StagerCaller,
