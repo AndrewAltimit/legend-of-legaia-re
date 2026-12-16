@@ -1,6 +1,6 @@
 # SEQ - PsyQ sequenced-music format
 
-A SEQ is the game's sheet music: a single track of timed note, controller and tempo events, in a format Sony's PsyQ sound library derived from MIDI. It holds no audio. Every piece of in-game music is a SEQ paired with a [VAB](vab.md) sound bank that supplies the instruments. If you know Standard MIDI Files, most of this page is familiar, and the two places Legaia's SEQ differs are the two that break a MIDI-minded parser: the **header's version field is 32 bits wide**, and **meta events carry no length byte**.
+A SEQ is a single track of timed note, controller and tempo events, in a format Sony's PsyQ sound library derived from MIDI. It holds no audio. Every piece of in-game music is a SEQ paired with a [VAB](vab.md) sound bank that supplies the instruments. The format is close to Standard MIDI Files. Legaia's SEQ differs in two places: the header's version field is 32 bits wide, and meta events carry no length byte.
 
 For the map between each track's sound-test id, the scene it plays in and its OST title, see [`reference/music-tracks.md`](../reference/music-tracks.md). Parser: [`crates/seq`](../../crates/seq/README.md). Retail decoder: `FUN_80063CEC`; loader `FUN_80062410` ([`subsystems/audio.md`](../subsystems/audio.md)).
 
@@ -110,7 +110,7 @@ Any other meta type has an undefined fixed length, so the parser cannot
 safely skip it and stops the track there (the reference SsAPI reader behaves
 the same way).
 
-> **The tempo trap.** Retail tracks ship a **240 BPM (250000 µs/qn)
+> Retail tracks ship a **240 BPM (250000 µs/qn)
 > placeholder** header tempo that the *first body* `0xFF 0x51` event overrides
 > to the real musical tempo (e.g. `FF 51 0B 71 B0` = 750000 µs/qn = 80 BPM).
 > Reading a phantom MIDI length byte drops that override and pins playback at

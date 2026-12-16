@@ -68,7 +68,7 @@ byte:  0  1  2  3   4  5  6  7   8  9 10 11  12 13 14 15
 unit: p0 p1 p2 p3  p0 p1 p2 p3  p4 p5 p6 p7  p4 p5 p6 p7
 ```
 
-So unit `u`'s parameter byte is at `u + (if u < 4 { 0 } else { 4 })`. Each byte is `(filter << 4) | range`, filter ∈ 0..=3, range ∈ 0..=12. (Reading bytes 0..8 as eight sequential params - the "appended mirror" reading - mis-assigns the parameters of units 4..7 and is the classic CD-XA decode trap.)
+So unit `u`'s parameter byte is at `u + (if u < 4 { 0 } else { 4 })`. Each byte is `(filter << 4) | range`, filter ∈ 0..=3, range ∈ 0..=12. (Reading bytes 0..8 as eight sequential params - the "appended mirror" reading - gives units 4..7 the wrong parameters, a common error in CD-XA decoders.)
 
 **Sample nibbles (16..128).** 28 lines of 4 bytes. Unit `u` reads byte `u / 2` of each line, taking the **low** nibble when `u` is even and the **high** nibble when `u` is odd:
 
@@ -129,20 +129,20 @@ warning rather than mis-decoded.
 
 ## Form 1 truncation
 
-Legaia's XA files have no bespoke muxing scheme. The appearance of one comes from reading the sectors as Form 1, which keeps 2048 bytes of each and so:
+Legaia's XA files use the standard interleave. They look non-standard when the sectors are read as Form 1, which keeps 2048 bytes of each and:
 
 1. **drops 276 bytes of audio per sector** (Form 2 payload is 2324 bytes), and
 2. **collapses every channel into one shuffled byte sequence**, because the per-sector `(file_no, ch_no)` subheader is discarded.
 
 In that stream only about 10 % of 128-byte sound groups pass the standard XA validation rule `bytes 8..16 == bytes 0..8`, and a stereo track read as mono plays at 2x speed.
 
-The `extracted/XA/*.XA` files copied by the disc-extract step are exactly those Form-1-truncated bytes. They are usable for byte-stable hashing only, not for decoding.
+The `extracted/XA/*.XA` files copied by the disc-extract step are those Form-1-truncated bytes. They can be used for hashing but not for decoding.
 
 <a id="from-decoded-pcm-to-the-mix"></a>
 
 ## Mixing
 
-The decoded 37.8 kHz PCM is not what the SPU hears. The CD decoder converts it
+Before the decoded 37.8 kHz PCM reaches the mix, the CD decoder converts it
 to 44.1 kHz with a fixed 29-tap zig-zag filter, and the SPU scales the result
 by its CD-input volume, which the game sets per use (one level for voice cues,
 another for movies). Both belong to playback, not to the format; see

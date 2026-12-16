@@ -1,6 +1,6 @@
 # PSX TIM (texture)
 
-TIM is the standard PlayStation texture file, and Legaia uses it unmodified. A TIM is not just pixels: it also says **where in video memory (VRAM) the pixels go**. Most Legaia textures are indexed - each pixel is a 4-bit or 8-bit index into a colour look-up table (CLUT, the palette), and the CLUT is a second block in the same file with its own VRAM position. The game uploads both blocks, and a polygon later picks its texture page and its palette by VRAM coordinate. That is why the placement fields matter as much as the pixel data, and why a texture exported through its own palette can look wrong.
+TIM is the standard PlayStation texture file, and Legaia uses it unmodified. A TIM holds pixels and the position in video memory (VRAM) they are uploaded to. Most Legaia textures are indexed - each pixel is a 4-bit or 8-bit index into a colour look-up table (CLUT, the palette), and the CLUT is a second block in the same file with its own VRAM position. The game uploads both blocks, and a polygon later picks its texture page and its palette by VRAM coordinate. A texture exported through its own palette can therefore look different from the game.
 
 Implementation: [`crates/tim`](../../crates/tim/README.md) - `parse` (lenient), `parse_strict` (detection-grade), `decode_rgba8`, `encode`.
 
@@ -273,9 +273,8 @@ indexed PNG - is `psx_tim::multi_palette`; the workflow is in
 
 ## Exported palette colours
 
-A TIM export decodes the image through one of the file's own CLUT rows. That is
-the colour the game shows only when three things hold, and on Legaia they
-often do not:
+A TIM export decodes the image through one of the file's own CLUT rows. The
+result often differs from the screen, for three reasons:
 
 - Each palette recolours the whole image. A multi-palette 4bpp sheet is one
   grid of indices that each sprite / polygon reads through its own palette, so

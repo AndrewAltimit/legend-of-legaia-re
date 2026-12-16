@@ -1,6 +1,6 @@
 # CDNAME.TXT - entry name map
 
-`CDNAME.TXT` is a plain-text file at the disc root that gives developer names to runs of [`PROT.DAT`](prot.md) entries: scene blocks (`town01`, `retock`), sound banks, battle data, code overlays. `PROT.DAT` itself has no names, so this file is where every `NNNN_<name>.BIN` extraction label comes from. Two things about it catch people out. Its numbers are **raw table-of-contents indices, two higher than extraction indices**, so a filename label is a hint rather than a verdict. And the game's own loader stores the names in 16-byte records that corrupt any name longer than 11 bytes.
+`CDNAME.TXT` is a plain-text file at the disc root that gives developer names to runs of [`PROT.DAT`](prot.md) entries: scene blocks (`town01`, `retock`), sound banks, battle data, code overlays. `PROT.DAT` itself has no names, so this file is where every `NNNN_<name>.BIN` extraction label comes from. Its numbers are raw table-of-contents indices, two higher than extraction indices, so a filename label does not always match the entry's content. The game's own loader stores the names in 16-byte records that corrupt any name longer than 11 bytes.
 
 Implementation: [`crates/prot/src/cdname.rs`](../../crates/prot/src/cdname.rs). Retail loader: `FUN_8001D8FC` (see `ghidra/scripts/funcs/8001d8fc.txt`).
 
@@ -139,9 +139,8 @@ truncated to the index offset:
 | 14–15 | As above, plus every byte from `+0xE` on, which is past the index store and survives it. |
 | ≥ 16 | Spills into the next record; see below. |
 
-Clean C-string capacity is 11 bytes, not 12. A 12-byte name is not "just
-fitting" - it loses its terminator to the index's low byte. It comes back clean
-only in the accidental case where that low byte is zero.
+Clean C-string capacity is 11 bytes, not 12. A 12-byte name
+loses its terminator to the index's low byte, unless that byte happens to be zero.
 
 Five shipped names exceed 11 bytes, and none of them round-trips:
 
@@ -175,12 +174,11 @@ routinely not valid UTF-8. The disc-gated `cdname_retail_parse_disc` test pins
 each shipped name against an independent byte-level record model, and
 `prot-extract retail-names` prints the two readings side by side.
 
-Keeping them as bytes matters at the point of *display* too. Rendering a
+Names should be displayed from the bytes as well. Rendering a
 mangled record through a lossy UTF-8 conversion folds every non-ASCII index byte
 to `U+FFFD`, and masking that back to 8 bits prints `fd` for all of them - so a
-`0x03CC` index reads as `fd 03`, a single wrong byte that still looks like a
-plausible little-endian pair and disagrees with the table above without looking
-like a bug.
+`0x03CC` index reads as `fd 03`, which looks like a
+valid little-endian pair but is wrong.
 
 <a id="an-index-can-be-declared-twice"></a>
 
@@ -189,12 +187,10 @@ like a bug.
 The retail table is **record**-indexed and the tolerant map is **index**-keyed,
 so the two do not have the same cardinality. `CDNAME.TXT` declares index `990`
 twice - `music_test` then `music_01` - so the retail loader emits two records
-while `parse_str`'s `BTreeMap<u32, String>` keeps only the later name. Two
-things follow. Comparing the readers *by index* mis-pairs the earlier record and
+while `parse_str`'s `BTreeMap<u32, String>` keeps only the later name. As a result, comparing the readers by index mis-pairs the earlier record and
 reports a sixth divergence that does not exist; compare by declaration order
 instead. And a lookup of "the name at index 990" answers `music_01` while
-retail's own record 117 holds `music_test`, which is worth knowing before
-treating a name as an identity.
+retail's own record 117 holds `music_test`, so a name does not identify a record.
 
 <a id="the-table-is-populated-on-retail-hardware"></a>
 

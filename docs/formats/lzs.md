@@ -4,7 +4,7 @@ LZS is the compression wrapped around most of the disc's bulk assets: meshes, te
 
 Reverse-engineered byte-for-byte from `FUN_8001A55C`. Implementation: [`crates/lzs/src/lib.rs`](../../crates/lzs/src/lib.rs).
 
-> **Before you trust a decode: [a clean decompress is not a validity signal](#decompresses-without-error-is-not-a-validity-signal).** The ring buffer is zero-initialised, so most random inputs decode "successfully" into plausible-looking output. Magic-check the decoded bytes, always.
+A decode that finishes without error does not show that the input was LZS data ([validating decoded output](#validating-decoded-output)). The ring buffer is zero-initialised, so most random inputs decode to plausible output. Check the decoded bytes for a magic number.
 
 ## At a glance
 

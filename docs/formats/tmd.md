@@ -1,6 +1,6 @@
 # Legaia TMD (3D mesh)
 
-A TMD is a 3D model file: one or more **objects**, each with a vertex list, a normal list and a list of polygons (primitives). Legaia's TMD is a custom variant of Sony's format, so stock TMD tools do not read it. The magic is `0x80000002` instead of `0x00000041`, the pointer fields are byte offsets that the runtime patches into addresses on load, and - the part that matters most - primitives are stored in **groups** that share one 8-byte header, instead of carrying a header each. What the bytes of a primitive mean is decided by the group's `flags` word through a six-row descriptor table.
+A TMD is a 3D model file: one or more **objects**, each with a vertex list, a normal list and a list of polygons (primitives). Legaia's TMD is a custom variant of Sony's format, so stock TMD tools do not read it. The magic is `0x80000002` instead of `0x00000041`, the pointer fields are byte offsets that the runtime patches into addresses on load, and primitives are stored in **groups** that share one 8-byte header, instead of carrying a header each. What the bytes of a primitive mean is decided by the group's `flags` word through a six-row descriptor table.
 
 Implementation: [`crates/tmd`](../../crates/tmd/README.md) - `lib.rs` (header, objects), `legaia_prims.rs` (group walker), `descriptor.rs` (the per-mode table), `mesh.rs` (mesh builders). Reverser context: `ghidra/scripts/funcs/{80026B4C, 800268DC, 8001F05C, 8002735C}.txt`.
 

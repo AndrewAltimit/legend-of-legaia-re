@@ -2,7 +2,7 @@
 
 A VAB is Sony's instrument bank: the samples a piece of sequenced music or a sound effect plays, plus the tables that say how to play them. It has **programs** (instruments, up to 128), each with up to 16 **tones** (a key range, volume, pan, envelope and a pointer to one sample), and the samples themselves as SPU-ADPCM bodies called VAGs. A [SEQ](seq.md) names a program number; the bank turns note + program into a sample and a pitch.
 
-The file layout is Sony's standard `VABp` format. What is specific to Legaia is how the bank is **carried** on disc - split across two chunks of a stream, so the sample bodies do not start where a plain parse expects - and a few properties of the retail data.
+The file layout is Sony's standard `VABp` format. What is specific to Legaia is how the bank is stored on disc, split across two chunks of a stream so that the sample bodies do not directly follow the tables, and a few properties of the retail data.
 
 Implementation: [`crates/vab`](../../crates/vab/README.md) (header parser, extractor, ADPCM decoder; shares the filter constants with `crates/xa`).
 
@@ -65,8 +65,7 @@ header_part_len + body_len == VabHdr.fsize
 ```
 
 `header_part_len + body_len == VabHdr.fsize`, which is what identifies the body
-chunk: it is the one whose payload length is `fsize - header_part_len`, a
-length the container states rather than a magic to hunt for.
+chunk: it is the one whose payload length is `fsize - header_part_len`, which the container states.
 
 The law holds on all 424 retail VABs for the leading header, and the two-chunk
 carriage is asserted over every top-level VAB by the disc-gated
@@ -184,7 +183,7 @@ Each 32-byte tone (`VagAtr`) carries the standard Sony fields. A disc-wide censu
 the table they index, is in
 [`subsystems/audio.md`](../subsystems/audio/sequencer-voices.md#the-key-on-pitch-law---note-against-the-tones-center).
 
-The consequence worth stating on this page: **a VAG body's sample rate is
+One consequence for the format: **a VAG body's sample rate is
 encoded in `center`, not anywhere else.** The bank header carries no per-sample
 rate and the 1-indexed size table's leading spacer is not one either (above);
 a body recorded at 22.05 kHz is authored with `center` twelve semitones above
