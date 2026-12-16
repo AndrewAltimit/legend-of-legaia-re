@@ -658,7 +658,7 @@ impl World {
                         player.cursor_sixteenths(),
                     ),
                     last_key: player.last_key(),
-                    window_end: player.window_end(),
+                    ring_cursor: player.ring_cursor(),
                 });
                 actor
                     .battle_pose_history

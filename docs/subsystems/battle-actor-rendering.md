@@ -380,7 +380,7 @@ The per-actor draw tick `FUN_800480D8` runs `FUN_80049348`, which draws **two gh
 
 **Spacing.** `step = 8 / actor[+0x21D]` (monster seats double it), at ring depths `step` and `2*step`. The trail stretches exactly when slow-motion drops the rate (quarter speed → depths 4 and 8).
 
-**A ghost past a loop window reads the live lap count.** The walk decodes the ring's cursor through the ordinary draw, whose blend on the frame before the window's end tests the actor's loop counter `+0x21B` as it stands now (`lbu v0,0x21b(s3)` at `0x80049A44`): back to the window's first frame while laps are left, on to the next frame once they are spent. The port decodes that cursor again on the live player (`MonsterAnimPlayer::window_end_pose`); Dark Typhoon's caster and Hyper Wave's are the cases. Grade `disassembly` + `capture`.
+**A ghost past a loop window reads the live lap count.** The walk decodes the ring's cursor through the ordinary draw, whose blend on the window's last frame (read off the clip record, `0x80049A30`, which a module can move after the ring took the entry) tests the actor's loop counter `+0x21B` as it stands now (`lbu v0,0x21b(s3)` at `0x80049A44`): back to the window's first frame while laps are left, on to the next frame once they are spent. The port decodes that cursor again on the live player (`MonsterAnimPlayer::window_end_pose`); Dark Typhoon's caster and Hyper Wave's are the cases. Grade `disassembly` + `capture`.
 
 **A hidden body has none.** The tick reaches the walk only past its word-zero test (`bne v0,zero,0x80048244` at `0x800481CC`), so a cast module's hide (`+0x04 = 0`, `+0x21C = 0xFF`) takes the ghosts off with the body. PROT 0947 hides its caster on arm 2 and then flies the camera past where it stands.
 

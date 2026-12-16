@@ -834,7 +834,7 @@ fn an_art_install_clears_the_ghost_ring() {
     let mut world = pose_test_world();
     let frame = crate::world::BattleGhostFrame {
         last_key: None,
-        window_end: None,
+        ring_cursor: None,
         morphs: Vec::new(),
         pose: legaia_anm::player::PoseFrame {
             bone_outputs: Vec::new(),
@@ -872,7 +872,7 @@ fn the_commit_pass_stamps_the_ring_with_the_committed_clip() {
     let mut world = pose_test_world();
     let frame = crate::world::BattleGhostFrame {
         last_key: None,
-        window_end: None,
+        ring_cursor: None,
         morphs: Vec::new(),
         pose: legaia_anm::player::PoseFrame {
             bone_outputs: Vec::new(),

@@ -207,10 +207,10 @@ impl LastKey {
     }
 }
 
-/// A cursor past its clip's loop window, as an after-image ring entry keeps it
-/// ([`MonsterAnimPlayer::window_end`]).
+/// A clip and a cursor between two of its frames, as an after-image ring entry
+/// keeps them ([`MonsterAnimPlayer::ring_cursor`]).
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub struct WindowEnd {
+pub struct RingCursor {
     /// The clip's action id and attach key.
     clip: (u8, u8),
     /// The node cursor, in sixteenths of a frame.
@@ -832,24 +832,29 @@ impl MonsterAnimPlayer {
         self.step = step_for_rate(rate);
     }
 
-    /// The clip and cursor, where the cursor stands past its loop window's last
-    /// frame: the decoder's blend target there is the actor's live loop
-    /// counter `+0x21B` (`lbu v0,0x21b(s3)` at `0x80049A44`), the window's
-    /// first frame while laps are left and the next frame once they are not.
-    pub fn window_end(&self) -> Option<WindowEnd> {
+    /// The clip and cursor, where the cursor stands between two frames: what
+    /// an after-image ring entry keeps for [`Self::window_end_pose`].
+    pub fn ring_cursor(&self) -> Option<RingCursor> {
         let cursor = self.cursor_sixteenths();
-        let past = cursor & 0xF != 0 && u32::from(cursor >> 4) + 1 == self.loop_end / PHASE_ONE;
-        past.then_some(WindowEnd {
+        (cursor & 0xF != 0).then_some(RingCursor {
             clip: (self.action_id, self.attach_key),
             cursor,
         })
     }
 
-    /// The pose of an after-image taken at `at`, decoded again on this
-    /// player's loop counter. `None` once the actor plays another clip.
+    /// The pose of an after-image taken at `at`, decoded again where the
+    /// cursor stands past the last frame of the loop window. The decoder
+    /// reads the window's end off the clip record (`lbu v0,0x86(a0)` at
+    /// `0x80049A30`), whose window a module can move after the ring took the
+    /// entry, and then the actor's live loop counter `+0x21B`
+    /// (`0x80049A44`): the window's first frame while laps are left, the next
+    /// frame once they are not. `None` anywhere else and once the actor plays
+    /// another clip.
     // REF: FUN_8004998C (`0x80049A28..0x80049A78`)
-    pub fn window_end_pose(&self, at: WindowEnd) -> Option<PoseFrame> {
-        (at.clip == (self.action_id, self.attach_key)).then(|| self.pose_at_sixteenths(at.cursor))
+    pub fn window_end_pose(&self, at: RingCursor) -> Option<PoseFrame> {
+        (at.clip == (self.action_id, self.attach_key)
+            && u32::from(at.cursor >> 4) + 1 == self.loop_end / PHASE_ONE)
+            .then(|| self.pose_at_sixteenths(at.cursor))
     }
 
     /// The pose at node cursor `sixteenths` (retail's 12.4 `+0x68` unit) of
@@ -944,27 +949,28 @@ mod tests {
         }
     }
 
-    /// An after-image past its loop window's end blends on the laps the actor
-    /// has left now: back to the window's start while some are, on to the
-    /// next frame once they are spent.
+    /// An after-image past the loop window's end is decoded on the window the
+    /// clip has now, which a module may have moved since the ring took it.
     #[test]
-    fn a_window_end_ghost_reads_the_live_loop_counter() {
+    fn a_window_end_ghost_reads_the_live_window() {
         let mut anim = anim_2frame();
         let third = anim.frames[0].clone();
         anim.frames.push(third);
         anim.frame_count = 3;
         let mut p = MonsterAnimPlayer::new(&anim).expect("three frames");
-        p.loop_end = 2 * PHASE_ONE;
         p.phase = PHASE_ONE + PHASE_ONE / 2;
-        let at = p.window_end().expect("past the window's last frame");
+        let at = p.ring_cursor().expect("between two frames");
+        p.set_loop_frames(0, 3);
+        assert!(p.window_end_pose(at).is_none(), "inside the window");
+        p.set_loop_frames(0, 2);
         assert_eq!(
             p.window_end_pose(at).unwrap().bone_outputs,
             p.pose_at_sixteenths(0x18).bone_outputs
         );
-        p.phase = PHASE_ONE / 2;
-        assert!(p.window_end().is_none(), "between the window's own frames");
         p.action_id = 9;
         assert!(p.window_end_pose(at).is_none(), "another clip");
+        p.phase = PHASE_ONE;
+        assert!(p.ring_cursor().is_none(), "on a frame");
     }
 
     #[test]

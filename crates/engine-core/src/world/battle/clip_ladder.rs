@@ -476,7 +476,7 @@ impl World {
             if let Some(front) = a.battle_pose_history.front_mut() {
                 front.pose = pose.clone();
                 front.last_key = None;
-                front.window_end = None;
+                front.ring_cursor = None;
                 front.clip_key = key;
                 front.variant_track = variant;
                 front.frame = 0;
