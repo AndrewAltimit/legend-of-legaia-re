@@ -35,15 +35,15 @@ So the override is `class < 0x14 && id < 0x65`, and `LAB_801E2F24` is the
 *keep-`0x28`* fall-through - the same label the Attack arm drops into, not the
 `0x3C` store. Reading the two `beq`-to-zero senses the other way round gives the opposite routing (`class > 0x13` or `id > 100` to `0x3C`), which is wrong.
 
-Consequences worth holding on to: the player Seru block `0x81..=0x8b` fails
+As a result, the player Seru block `0x81..=0x8b` fails
 the `id < 0x65` test, so player summon magic always takes `0x28`; the low
 elemental tiers `0x00..=0x24` are the band that can take `0x3C`. Either way
 the cast is charged - `0x3C` runs the same ability-bit MP fold for a non-Item
-category - so the discriminator picks the animation/timing band, not the cost.
+category - so the test selects only the animation and timing band.
 
 **Port.** `magic_seed_band` in `legaia_engine_battle_vm::battle_action::dispatch`,
 over `BattleActionHost::spell_class_byte`. A host with no spell table reports
-`None` and keeps `0x28`, which is retail's own non-override branch.
+`None` and keeps `0x28`, as retail does when it does not override the value.
 
 ## The Item arm's summon override
 
@@ -88,8 +88,7 @@ bit-1 body by **falling out** of the `== 3` arm into the `== 2` arm and stores
 same, and `0x801D689C` gives variant `3` its own arm and subtracts `0x100`
 instead - the same value by a different route.
 
-`sp+0x1A` is the **middle component of the translation vector**, not a roll: it
-is the second halfword of the `a1 = sp + 0x18` triple `FUN_801D7130` takes
+`sp+0x1A` is the middle component of the translation vector: it is the second halfword of the `a1 = sp + 0x18` triple `FUN_801D7130` takes
 alongside `a0 = sp + 0x10` (pitch / yaw) and `a2 = sp + 0x20` (the negated
 focus position), and its neighbour `sp+0x1C` carries the depth `ctx[+0x6D0]`.
 It is not a roll angle.
@@ -243,9 +242,11 @@ still downs only a monster seat (`World::resolve_capture`). The magnitude and im
 move-power record's (`World::enemy_move_power`, installed at scene entry).
 Disc-gated oracle: `spell_model_single_source_disc::the_boot_catalog_resolves_every_monster_special_the_archive_casts`.
 
-### The party cast trigger `FUN_801DBF9C`
+### Party cast trigger `FUN_801DBF9C`
 
-The trigger is a **params stager, not an outcome producer**. Read off its
+<a id="the-party-cast-trigger-fun_801dbf9c"></a>
+
+The trigger only prepares parameters. The outcome is produced elsewhere. Read off its
 disassembly (`overlay_battle_action_801dbf9c.txt`):
 
 - `spell_id >= 0x25` (`sltiu v0,a1,0x25; beq v0,zero,0x801dc064`) - every
@@ -265,7 +266,9 @@ the monster's own byte otherwise), and the summon band keeps calling it with
 - it is the cast-**effect** driver, not a clip stage. The clip stage is the
 SM's own `+0x1DA` store at `0x29` / `0x2A`.
 
-### The engine's summon stager
+### Summon stager in the port
+
+<a id="the-engines-summon-stager"></a>
 
 `FUN_801F1ED4` dispatches into the streamed per-summon stager (extraction
 PROT `903..=934` at slot B), overlay code the engine cannot run. The engine's

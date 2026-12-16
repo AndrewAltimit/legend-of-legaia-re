@@ -17,7 +17,7 @@ Two gates guard the submit. The **attacker** must be playing a plain action-tabl
 
 Neither site is what an ordinary swing sounds like. The whoosh, the impact and the target's knockdown ride the committed clips' own cue tracks, walked per animation frame by `FUN_800508DC` ([audio.md](../audio/voice-shouts.md#the-second-shout-trigger---the-animation-cue-track-fun_800508dc)); the port walks them in `World::step_actor_anim_cues`. `World::land_melee_hit` runs the kernel's two sites once per resolved hit event. The engine's compacted monster seating has to be re-based into retail's `0..=2` / `3..=7` index space first, or a monster seated at index 1 takes the party leg.
 
-**Which half that is.** The cue site is one of the kernel's two sound emissions, and
+**Choice of sound.** The cue site is one of the kernel's two sound emissions, and
 `_DAT_8007BD84` picks which. While the word is zero the routine takes the per-character
 **grunt** (`0x801EEAD0..0x801EEB44`), `FUN_8003D53C(0x1D, chan, dur)` - clip slot `0x1D` =
 `XA30.XA`, a ten-channel mono bank; the seat (`s6`, `0x801EEA70` - not the `s4` seat the
@@ -33,7 +33,7 @@ in flight (`FUN_8003DE7C(1) == 0`, `0x8004FE9C`). The word's only dumped stores 
 battle-start sweep `FUN_80055B6C`, the round reset `FUN_8004CE2C`), so the grunt is the
 unflagged leg and the `XA27` channel-4 sting is the flagged case.
 
-**Which arm an ordinary swing takes.** The per-strike equality usually fails. `scripts/pcsx-redux/autorun_w4d_melee_grunt_gate.lua` breakpoints every `s7` definition, the gate, both emission sites and the `+0x1DA` commit. Across `party_basic_attack_vs_gobu_gobu`, `battle_gaza2_prompt` and `arts_bar_astral_sword_vahn`, four party-seat visits to `0x801EEA88` all skipped at the `+0x1F3` compare: `s7` read `0x04` / `0x02` / `0x03` / `0x03` against a defender whose `+0x1F3` read `0x06` three times and `0x00` once. The live reaching definition was `0x801EDE5C` / `0x801EDEA8` / `0x801EDE78` (`+0x1EF` / `+0x1F0`) or `0x801EE374` / `0x801EE3B4` (`+0x1F1`), never `0x801EC884`. Neither `FUN_8003D53C` nor `FUN_8004FE5C` was reached.
+**Ordinary swings.** The per-strike equality usually fails. `scripts/pcsx-redux/autorun_w4d_melee_grunt_gate.lua` breakpoints every `s7` definition, the gate, both emission sites and the `+0x1DA` commit. Across `party_basic_attack_vs_gobu_gobu`, `battle_gaza2_prompt` and `arts_bar_astral_sword_vahn`, four party-seat visits to `0x801EEA88` all skipped at the `+0x1F3` compare: `s7` read `0x04` / `0x02` / `0x03` / `0x03` against a defender whose `+0x1F3` read `0x06` three times and `0x00` once. The live reaching definition was `0x801EDE5C` / `0x801EDEA8` / `0x801EDE78` (`+0x1EF` / `+0x1F0`) or `0x801EE374` / `0x801EE3B4` (`+0x1F1`), never `0x801EC884`. Neither `FUN_8003D53C` nor `FUN_8004FE5C` was reached.
 
 So `+0x1EF`, `+0x1F0`, `+0x1F1` and `+0x1F3` are four reaction-pose ids on the **defender**, and this routine commits one of them to the defender's `+0x1DA`. The `+0x1EF` / `+0x1F0` pair is picked by the mod-10 test at `0x801EDE40` over the queue byte the per-clip hit index `+0x1F4` selects; the `+0x1F3` load at `0x801EC884` sits behind `sltu s0,s1` at `0x801EC878`, with the `+0x16E & 0x400` guard-disable bit forcing `s0 = s1` first. The grunt goes out exactly when a strike commits the `+0x1F3` (block) reaction; an ordinary directional swing is silent. The `s0` / `s1` contest that opens the `+0x1F3` arm is the block roll below.
 

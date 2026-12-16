@@ -4,7 +4,7 @@ When a character picks the Arts command, the battle UI opens an **action gauge**
 
 The cost of the command that swings the **weapon hand** depends on the equipped weapon. A weapon outside the character's favoured class costs more, so fewer commands fit. This is the engine side of the "weapon specialty" mechanic. The game does no class comparison at runtime: the cost is authored per (character, weapon) in the character's player battle file and copied into RAM unchanged at battle load, which makes it plain editable data.
 
-A second, unrelated AP figure lives on this page too: the **Spirit** cost of a named art, which is computed in code and paid from a different gauge.
+This page also covers a second AP figure, the **Spirit** cost of a named art, which is computed in code and paid from a different gauge.
 
 ## At a glance
 
@@ -139,7 +139,9 @@ The pool bounds a turn by cost. The committed command buffer `actor[+0x1DF..+0x1
 
 A plain direction press is one byte. A matched art keeps its leading arrows and replaces its last one with the two-byte `[0x19 starter][art id]` pair, so an N-arrow art occupies N + 1 bytes. A Super / Miracle tail-replaces the buffer with its own finisher bytes ([`super-art-queue-capture.md`](../tooling/super-art-queue-capture.md) shows Vahn's `0F 0E | 19 27 0F | 19 1F 0E | 1A 2B 2B 2B`). At retail costs the pool binds long before sixteen tokens do; a mod that prices commands low enough for `pool / cost` to pass sixteen hits the buffer instead.
 
-### The lowest drawable cost
+### Lowest drawable cost
+
+<a id="the-lowest-drawable-cost"></a>
 
 Each pennant is registered as a text-window actor of width `cost - 6` (`FUN_801D8DE8` → `FUN_8003541C(kind, .., label, x, y - 2, width, height, style)`, four `0x18`-byte window records at `0x80076E98..` in SCUS `.data`). The window renderer condenses the label (`High` / `Arms` / `RaSeru` / `Low`) horizontally to fit rather than clipping it.
 
@@ -153,7 +155,9 @@ Each pennant is registered as a text-window actor of width `cost - 6` (`FUN_801D
 
 Measured by injecting one cost into all four `+0x74` bytes and rebuilding the gauge (`scripts/pcsx-redux/autorun_apcost_visual.lua`). The re-centre term at `0x801D3B64` only moves the pennant; the AP fill bar is unaffected at any value. The patcher's equipment editor refuses costs below 24 for this reason.
 
-### The chip words
+### Chip labels
+
+<a id="the-chip-words"></a>
 
 The two arm chips do not read `Left` / `Right`. Each chip's window record (`0x80076E98 + seat*0x18`, seats Left, High, Low, Right) carries an icon id at `+0x0E` / `+0x0F`, an index into SCUS's 12-byte icon table `0x800732A4` (`(u, v)` at `+4`). Ids `0x0C..=0x11` are the label-strip words `RaSeru`, `Arms`, `Right`, `Left`, `High`, `Low`.
 
@@ -224,27 +228,27 @@ There are three exits, two of them pad-driven. All are in `FUN_801D0748`'s `0x50
 
 With a typed buffer the cancel is a restart, not an exit. Case `0x26` of `FUN_801D388C` wipes all sixteen queue bytes (`801d52d4 sb zero,0x1df(v0)` under `801d52d8 sltiu v0,s3,0x10`), re-seeds the pool from AGL (`801d535c lhu v0,0x154(v0)` -> `801d5364 sh v0,0x6(s6)`) and zeros the count (`801d536c sb zero,0x8(s4)`). Nothing writes `ctx+0x06`, so the flow stays in `0x50`.
 
-**A gliding pennant holds the cancel.** Case `0xB` spawns each committed pennant under the glide flag `ctx[+0x1B] = 0` over `ctx[+0x1C] = 0x18` frames (`801d3d3c`..`801d3d48`), and cases `0x26` / `0xF` re-spawn the committed pennants in mode `1` under the same flag, sliding back off the bar over `0x10` (`801d52e4`..`801d5340`).
+The cancel waits while a pennant is moving. Case `0xB` spawns each committed pennant under the glide flag `ctx[+0x1B] = 0` over `ctx[+0x1C] = 0x18` frames (`801d3d3c`..`801d3d48`), and cases `0x26` / `0xF` re-spawn the committed pennants in mode `1` under the same flag, sliding back off the bar over `0x10` (`801d52e4`..`801d5340`).
 
 A flag-0 record does not gate the pass: the stepper `FUN_801D9BBC` returns the first live record's flag, so the pass runs. But the scan ahead of the dispatch (`801d0c64`..`801d0c80`) finds the record live in the glide table `ctx[+0x11B4]` and leaves `s4 = 0`, and the entry's cancel test sits behind it (`801d20e4 beq s4,zero,0x801d21b4`), as does the review's at `801d2304`. So a Circle pressed while a pennant still slides in, or while a restart's pennants slide out, is not read; the directions and the confirm are. Port: `ArtsCommandInputSession::cancel_held`, against the arts entry's retail differential with the stepper run for real.
 
-**One cancel leaves the target cursor.** The entry ends on `0x5A`, the target cursor itself: Left and Right step the ring there, and its cancel (`801d2304`..`801d23dc`) wipes the string and, with `ctx[+0x266 + seat]` clear and the option word `_DAT_800846C4` not `1`, returns to the entry through case `0xF`. Stepping the target first changes nothing: the same press still goes back.
+A single cancel leaves the target cursor. The entry ends on `0x5A`, the target cursor itself: Left and Right step the ring there, and its cancel (`801d2304`..`801d23dc`) wipes the string and, with `ctx[+0x266 + seat]` clear and the option word `_DAT_800846C4` not `1`, returns to the entry through case `0xF`. Stepping the target first changes nothing: the same press still goes back.
 
 The cursor reads the pad in the attack cursor's order (`801d21d4`..`801d228c`): Right, then Left, each stepping the ring through `FUN_801D8D00` from the member's current target `+0x1DD` and ending the pass when the seat moved; then Up or Down, which commit under the directional entry; then the confirm. There is no separate review: the first press after the entry ends is already the cursor's.
 
-**The cursor is up before the first press.** Every exit into `0x5A` - the auto-end and the confirm (`801d20ac`..`801d20c8`) and the replay (`801d2024`..`801d2040`) - calls `FUN_801D388C(0xC)`, the ring builder `FUN_801D8A88` and the tint `FUN_801DA6B4(0)` on the pass that stores the flow byte. Step `0xC` arms the camera's case `1` on the target ([`battle-stage-camera.md`](battle-stage-camera.md)) and the target plaque, and the ring starts from `+0x1DD`, so the camera swings onto the member's current target and the plaque names it with no press.
+The target cursor appears before the first press. Every exit into `0x5A` - the auto-end and the confirm (`801d20ac`..`801d20c8`) and the replay (`801d2024`..`801d2040`) - calls `FUN_801D388C(0xC)`, the ring builder `FUN_801D8A88` and the tint `FUN_801DA6B4(0)` on the pass that stores the flow byte. Step `0xC` arms the camera's case `1` on the target ([`battle-stage-camera.md`](battle-stage-camera.md)) and the target plaque, and the ring starts from `+0x1DD`, so the camera swings onto the member's current target and the plaque names it with no press.
 
 A PCSX-Redux run from `battle_menu_rugi_barra_retail` (Begin, Attack, Command, then Up until the gauge ran out) read the tint words `5` on the target (`+0x1DD = 3`) and `200` on the other two monsters on the pass the flow read `0x5A`; the frame 30 vsyncs on shows the camera on `Barra A` under its plaque, and a Cross 70 vsyncs in committed it (`0x5A -> 0x28`). Port: `ArtsCommandInputSession::raise_cursor`, run by `World::tick_battle_arts_input` on the pass the entry ends, which also stamps the tint (`World::apply_target_cursor_tint`).
 
 A step that moved calls case `0xD`, which clears the glide flag before its tail re-spawns records `0x29` / `0x2A` over `0x10` frames, so the cancel is held for that long after each step, as after a pennant. The arts entry's retail differential drives the cursor with Left, Right and the cancel after the entry ends. Port: `ArtsCommandInputSession::cancel_to_entry`, taken from the review and from the picker alike.
 
-**The restart's pennants slide off the bottom.** Case `0xF`'s tail, which case `0x26` falls into (`801d52e4`..`801d5334`), rewrites each pennant record `0x20 + k`'s seat A to its own seat B's `x` and `y = 0xE8` (`li s1,0xe8`, `sh s1,0x4(v0)`, `sh v1,0x2(v0)`) and re-spawns it in mode `1`: it starts on its bar seat and glides straight down over `ctx[+0x1C] = 0x10` frames to a seat below the 228-line display, where it stays until the next press retires it.
+On a restart the pennants slide off the bottom. Case `0xF`'s tail, which case `0x26` falls into (`801d52e4`..`801d5334`), rewrites each pennant record `0x20 + k`'s seat A to its own seat B's `x` and `y = 0xE8` (`li s1,0xe8`, `sh s1,0x4(v0)`, `sh v1,0x2(v0)`) and re-spawns it in mode `1`: it starts on its bar seat and glides straight down over `ctx[+0x1C] = 0x10` frames to a seat below the 228-line display, where it stays until the next press retires it.
 
 A PCSX-Redux run from `arts_bar_ideal_noa_fangs` (Up, then Circle once the pennant had landed) logged the pennant handle from `(16, 190)` to `(16, 230)`, `190 + 40 * elapsed / 16` at elapsed 3, 6, 9, 12 and 15, with its glide record `0x10` long under flag `0`; the last frame shot shows the bar empty. Port: `ArtsCommandInputSession::pennant_retreat`, drawn by `legaia_engine_ui::arts_input::PennantRetreatFrame` on both hosts.
 
-**The pad word is packed.** `s2` is built at `801d0b20` as `_DAT_8007B874 | _DAT_8007B938`, the packed layout whose byte halves are swapped against the raw BIOS word. The entry's four direction tests at `801d1e60`..`801d1f38` (`0x8000 / 0x1000 / 0x4000 / 0x2000`) are therefore Left / Up / Down / Right, not Square / Triangle / Cross / Circle.
+The pad word is packed. `s2` is built at `801d0b20` as `_DAT_8007B874 | _DAT_8007B938`, the packed layout whose byte halves are swapped against the raw BIOS word. The entry's four direction tests at `801d1e60`..`801d1f38` (`0x8000 / 0x1000 / 0x4000 / 0x2000`) are therefore Left / Up / Down / Right, not Square / Triangle / Cross / Circle.
 
-**A held direction repeats.** `_DAT_8007B938` is the pad pump's AND over its 32-vsync ring of held words, so a direction held that long is in `s2` on every pass. A PCSX-Redux run from `gaza2_card_first_menu` (Vahn, a 198 pool, 30 a command) held Left from the entry's open: the press recorded one Left, then one Left a pass (every 3 vsyncs) from 33 vsyncs in until the pool stood at 18, and the flow stayed in `0x50` for the 150 vsyncs the button stayed down. The port folds the window into the entry's press on the tick that opens a battle frame (`World::battle_command_held_repeat`), and the session's auto-end waits while the window holds a direction (`ArtsCommandPad::window_dirs`).
+A held direction repeats. `_DAT_8007B938` is the pad pump's AND over its 32-vsync ring of held words, so a direction held that long is in `s2` on every pass. A PCSX-Redux run from `gaza2_card_first_menu` (Vahn, a 198 pool, 30 a command) held Left from the entry's open: the press recorded one Left, then one Left a pass (every 3 vsyncs) from 33 vsyncs in until the pool stood at 18, and the flow stayed in `0x50` for the 150 vsyncs the button stayed down. The port folds the window into the entry's press on the tick that opens a battle frame (`World::battle_command_held_repeat`), and the session's auto-end waits while the window holds a direction (`ArtsCommandPad::window_dirs`).
 
 <a id="the-auto-command-string-preseed-on-open-replay-on-a-bare-confirm"></a>
 
@@ -256,7 +260,7 @@ Retail has no "pick a saved art" list. It remembers one **auto command string** 
 
 **Preseed.** `FUN_801DA34C` copies it back. It has two call sites in `FUN_801D0748`; the second is the arts entry itself. When the attack-mode prompt (`0x78`) takes Command, the jump at `0x801D1734` preseeds the window with the `sb 0x50` phase store in its delay slot, and case `0x2C` of `FUN_801D388C` builds the gauge.
 
-**The gauge build draws the preseed.** With `+0x1DF[0]` non-zero, case `0x2C` (`0x801D4DC8..0x801D5070`) seeds a scratch pool from `+0x154` and walks the window:
+The gauge build draws the saved string. With `+0x1DF[0]` non-zero, case `0x2C` (`0x801D4DC8..0x801D5070`) seeds a scratch pool from `+0x154` and walks the window:
 
 1. Each command's cost (`ctx+0x14 + seat`, the seat from the `0x801F4B84` byte map) is tested against the pool (`slt` at `0x801D4E90`).
 2. A pennant is registered and drawn exactly as for a typed press: window `0x20 + i` through `FUN_801D8DE8`, its chip's word `+ 6`, seated `cost` further right. The cost is debited.
@@ -267,10 +271,10 @@ The entry therefore opens with the string's pennants over a full bar. Captured e
 
 Two things then happen to the preseed, both in the entry arm:
 
-- **The first press wipes it.** Case `0xB` of `FUN_801D388C`, with `ctx+0x19` at `0`, zeroes all sixteen window bytes before it tests the pool or stores the press (`0x801D3BE4..0x801D3C24`), and retires the preseeded pennants - the text windows of kinds `5..=0xD` in the forty-slot window table (`0x801D3C2C..0x801D3C94`). The pad replaces the preseed; it does not edit it.
-- **A bare confirm replays it.** With no direction this frame, the arm at `0x801D1FA0..0x801D2044` checks the staging byte `DAT_8007BD04`, a zero count, a non-zero `+0x1DF[0]` and the confirm mask `0x800846D0`. It then measures the string, stores the length as the count (`0x801D2028`) and enters `0x5A` through case `0xC`, as a typed confirm does.
+- **First press.** It clears the saved string. Case `0xB` of `FUN_801D388C`, with `ctx+0x19` at `0`, zeroes all sixteen window bytes before it tests the pool or stores the press (`0x801D3BE4..0x801D3C24`), and retires the preseeded pennants - the text windows of kinds `5..=0xD` in the forty-slot window table (`0x801D3C2C..0x801D3C94`). The pad replaces the preseed; it does not edit it.
+- **Confirm without input.** It replays the saved string. With no direction this frame, the arm at `0x801D1FA0..0x801D2044` checks the staging byte `DAT_8007BD04`, a zero count, a non-zero `+0x1DF[0]` and the confirm mask `0x800846D0`. It then measures the string, stores the length as the count (`0x801D2028`) and enters `0x5A` through case `0xC`, as a typed confirm does.
 
-**Replayed presses cost no pool AP.** The replay never runs case `0xB`, so `ctx+0x6DC` is not debited; the gauge build only measured the string against one full pool. The band choice keeps a string saved under a raised gauge from replaying under the base one, because the primary band is written and read only while the live gauge exceeds its base. The **Spirit** cost of the arts the string performs is charged again: the builder re-tokenizes the raw arrows at the dispatch and accrues their art bodies into `actor[+0x224]`, as for any typed string.
+Replayed presses cost no pool AP. The replay never runs case `0xB`, so `ctx+0x6DC` is not debited; the gauge build only measured the string against one full pool. The band choice keeps a string saved under a raised gauge from replaying under the base one, because the primary band is written and read only while the live gauge exceeds its base. The **Spirit** cost of the arts the string performs is charged again: the builder re-tokenizes the raw arrows at the dispatch and accrues their art bodies into `actor[+0x224]`, as for any typed string.
 
 **Port.** `ArtsCommandInputSession::preseed` / `replay` / `committed_string`, filled by `World::open_arts_command_input` through `preseed_auto_command_string` (`crates/engine-core/src/world/battle/auto_command.rs`). `with_preseed` runs the gauge build's cut, and `bar_commands` / `bar_spent` hand the preseeded pennants to the shared `engine-ui::arts_input` bar on both hosts. `World::run_battle_art` stages the arrows as swing bytes and runs the write-back at the commit; the Attack dispatch sends a preseeded string through `build_arts_action_queue` and `charge_art_spirit`, as the arts dispatch does.
 
@@ -303,7 +307,9 @@ One bit (`0x20`) greys two arrows; the assignment is not one bit per arrow. Rot 
 
 <a id="who-writes-the-cost"></a>
 
-### The writer
+### Writer of the cost byte
+
+<a id="the-writer"></a>
 
 The cost is written once at battle load (the `game_mode 0x14 → 0x15` transition) as a verbatim copy out of the assembled battle-character buffer.
 
@@ -385,9 +391,11 @@ These descriptions are text only. No code reads them to price a command; the per
 
 ## Execution path
 
-A committed combo is replayed by the **Arms execution resolver `FUN_801EC3E4`** (overlay 0898). It is called from `SCUS_942.54` at `0x800478A0` (`jal 0x801EC3E4`), which is why it has no caller inside the overlay. The resolver advances the input cursor (`actor + 0x1F4`) one step per recorded command and dispatches per-command sub-handlers through the jump table `PTR_801CF4B4[(actor + 0x1D9) - 0xC]`. These read the equipped weapon again to fold it into the damage calculation. That read is distinct from the gauge-build cost.
+A committed combo is replayed by the **Arms execution resolver `FUN_801EC3E4`** (overlay 0898). It is called from `SCUS_942.54` at `0x800478A0` (`jal 0x801EC3E4`), so it has no caller inside the overlay. The resolver advances the input cursor (`actor + 0x1F4`) one step per recorded command and dispatches per-command sub-handlers through the jump table `PTR_801CF4B4[(actor + 0x1D9) - 0xC]`. These read the equipped weapon again to fold it into the damage calculation. That read is distinct from the gauge-build cost.
 
-### The execution-time weapon fold
+### Weapon power at execution
+
+<a id="the-execution-time-weapon-fold"></a>
 
 The dispatch is bounded at six arms (`(command - 0x0C) < 6`, commands `0x0C..=0x11`). The head admission gate is a different band read from a different place: it tests the caller's command-record byte with `(cmd - 0x0C) < 0x14` (`0x0C..=0x1F`). A command in `0x12..=0x1F` is admitted and then folds nothing.
 
@@ -411,7 +419,7 @@ Port: `legaia_engine_battle_vm::battle_formulas::arms_command_equip_slots` / `ar
 
 `FUN_801e93c8` (battle overlay, PROT 0898; see `ghidra/scripts/funcs/overlay_battle_action_801e93c8.txt`) resets the per-actor animation rates. It is not a gauge re-arm: the byte it seeds is the anim-rate scalar, and the gauge builder never touches it.
 
-**When it runs.** Its one `jal` is at `0x801E5F64`, the tail of the Done/cleanup arm (`0x50`) right after the `0x50 -> 0x51` advance. The attack band jumps to that same instruction on every frame of the strike loop (`0x1E`: `0x801E39AC`, `0x801E3A68`, `0x801E3A80`), the recovery (`0x1F`: `0x801E3AF8`, `0x801E3B18`) and the return (`0x20`: through `0x801E5660` and `0x801E55A0..0x801E56C8`). The rate therefore comes back the frame the gate opens, not when the action finishes.
+**Call site.** Its one `jal` is at `0x801E5F64`, the tail of the Done/cleanup arm (`0x50`) right after the `0x50 -> 0x51` advance. The attack band jumps to that same instruction on every frame of the strike loop (`0x1E`: `0x801E39AC`, `0x801E3A68`, `0x801E3A80`), the recovery (`0x1F`: `0x801E3AF8`, `0x801E3B18`) and the return (`0x20`: through `0x801E5660` and `0x801E55A0..0x801E56C8`). The rate therefore comes back the frame the gate opens, not when the action finishes.
 
 **The gate.** It reads the active actor (`_DAT_8007bd24 + 0x13` indexes the actor-pointer table `DAT_801C9370`) and tests what was staged, the last-staged action id `+0x1D9`:
 
@@ -432,7 +440,7 @@ This is a different AP from the command cost. The command byte `+0x74` is spent 
 - Both results arms of `FUN_8004E568` (victory and wipe) store it back beside MP (`0x8004F218..0x8004F220`, `0x8004FC18..0x8004FC20`).
 - Port: seeded at `World::enter_battle_from_formation`, written back in `World::persist_battle_party_hp`.
 
-**Retail stores no per-art AP cost.** The party arts queue builder `FUN_801EED1C` (PROT 0898, file `+0x20504`; see `ghidra/scripts/funcs/overlay_battle_action_801eed1c.txt`) computes it. It picks a multiplier into `t4` from three code immediates, keyed on how many art rows it has already visited for this character (`[sp+0x40]`, zeroed at `0x801EF300`, bumped once per row at `0x801EF844`):
+Retail stores no AP cost per art. The party arts queue builder `FUN_801EED1C` (PROT 0898, file `+0x20504`; see `ghidra/scripts/funcs/overlay_battle_action_801eed1c.txt`) computes it. It picks a multiplier into `t4` from three code immediates, keyed on how many art rows it has already visited for this character (`[sp+0x40]`, zeroed at `0x801EF300`, bumped once per row at `0x801EF844`):
 
 | rows visited | multiplier | site |
 |---|---|---|
@@ -447,7 +455,9 @@ gate = t4 * command_count    mult t4,s1 / mflo t7  (0x801EF40C)  compared agains
 cost = t4 * command_count    mult t4,v0 / mflo a2  (0x801EF474)  the amount charged
 ```
 
-### The `0x800` halving flag
+### `0x800` halving flag
+
+<a id="the-0x800-halving-flag"></a>
 
 <a id="where-the-0x800-halving-flag-comes-from"></a>
 
@@ -506,7 +516,7 @@ The randomizer's **arts AP override** (`--arts-ap-grant` / `--arts-ap-cost`) det
 | C AP debit + accrual | `0x801EF490` | `0x94620170` (`lhu v0,0x170(v1)`) | Grant: adds AP (clamped at 100) and returns past the `+0x224` accrual (`0x801EF4A0..0x801EF4B4`). Cost: debits the gauge, accrues the override into `+0x224` and returns past both stock steps. Native art: falls through to `subu v0,v0,a2` at `0x801EF498`. |
 | D end-of-turn refund | `0x801EF988` | `0x94620170` (`lhu v0,0x170(v1)`) | Replays `Spirit += +0x224` and clamps it at 100 (retail leaves this unclamped, deferring to the `FUN_801E295C` state-`0x50` cap). |
 
-**A configured cost is flat.** It replaces the product outright, so it does not follow retail's `srl t4,t4,0x1` halving. The menu renderer still halves what it draws in that state (its own `sra a0,a0,0x1`), so an odd configured cost reads one lower there.
+A configured cost is a fixed value. It replaces the product outright, so it does not follow retail's `srl t4,t4,0x1` halving. The menu renderer still halves what it draws in that state (its own `sra a0,a0,0x1`), so an odd configured cost reads one lower there.
 
 **Menu byte.** Each targeted art's menu `+2` byte is rewritten to match: a cost writes the cost, a grant writes `0`. `FUN_80034B78` emits digit sprites only (`u = digit*8`, `v = 0xD0`) and has no sign path. `0` is a value no retail art carries (the retail minimum is 18) and the smallest configurable cost (`1`) cannot collide with it, so it is the in-game marker for "this art pays you". A literal `+` / `-` would need an extra sprite draw injected into 0899.
 

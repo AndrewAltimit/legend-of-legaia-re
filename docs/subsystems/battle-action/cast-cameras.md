@@ -30,7 +30,7 @@ and slot 0's position is the point case 8 frames. The engine's own census
 leaves `ctx[+0x24D]` at zero, so the camera takes the larger of the two counts;
 the magic band's exit gates still read the census alone.
 
-**The pass the shot arms on.** `0x29`'s exit pass calls the driver
+**Start of the shot.** `0x29`'s exit pass calls the driver
 (`jal 0x801DC0A0` at `0x801E46B8`) and then falls to the state's shared tail,
 `FUN_801D5854(actor, 6)` at `0x801E474C`, which re-arms case 6 over it. The
 `0x2A` pass that meets the queue's terminator stores `0x2B` and calls neither
@@ -44,7 +44,7 @@ TR z `3353`), and its screen shows the wider case-6 view of the whole party
 case 7's pose, one accumulator step closer). The port arms the shot on the same pass
 (`BattleCamera::spell_shot_armed_at` records it).
 
-**The depth the driver reads.** Arms `7`, `0xA`, `0xC`, `0xE`, `0x11` and `0x13`,
+**Depth.** Arms `7`, `0xA`, `0xC`, `0xE`, `0x11` and `0x13`,
 and arm `4` on a slot target, open on the target-size framing
 (`jal 0x801F0348` at `0x801DC6F0`, `0x801DC898`, `0x801DC99C`, `0x801DCB18`,
 `0x801DCC90`, `0x801DCDA0`, `0x801DC478`), and what they store is still in

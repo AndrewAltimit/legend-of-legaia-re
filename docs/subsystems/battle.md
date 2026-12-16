@@ -275,13 +275,15 @@ Two more `3E FF` rows carry header byte `0`: `town01` row 4 (`0x4F`, the Tetsu s
 
 **Formation recentring.** The flow SM runs `FUN_801DB318` at every round start (`FUN_801D388C(0, 0)` at `0x801D0EE4`, between the initiative seeder and the DoT tick) and when the ring's first member cancels back to the round prompt (case 2, `0x801D11E0`). It takes X / Z extents over pool slots `0..3` unconditionally and `3..7` with live HP, squashes an axis whose span exceeds `0x800` back to `0x800`, then subtracts the centroid `((max + min) as u32) >> 1` from every included actor. Combatants do not return to their seats after an action, so this step is what keeps a scattered formation in view.
 
-It also shifts the focus pair `_DAT_80089118` / `_DAT_80089120` (the negated camera target), which the far framing armed next (`FUN_801D5854(0, 9)`) re-derives. On an authored three-on-one formation the recentre is `-13` in Z (`z = -825 ..= 800`), which is why those captures read the party at `z = -812 / -762` and the monster at `813`; balanced formations read their authored rows unmoved. Port: `World::normalize_battle_formation`, called from `begin_battle_round` and the ring cancel.
+It also shifts the focus pair `_DAT_80089118` / `_DAT_80089120` (the negated camera target), which the far framing armed next (`FUN_801D5854(0, 9)`) re-derives. On an authored three-on-one formation the recentre is `-13` in Z (`z = -825 ..= 800`), so those captures read the party at `z = -812 / -762` and the monster at `813`; balanced formations read their authored rows unmoved. Port: `World::normalize_battle_formation`, called from `begin_battle_round` and the ring cancel.
 
 Every action's seed runs a related routine, `FUN_801EFE44`, whose recentre uses only the target of an Attack, so a melee opens with its target on the stage origin. The action SM also moves bystanders out of the attacker's path. Both are in [`battle-action-helpers.md`](battle-action-helpers.md#fun_801efe44---the-action-seeds-formation-recentre).
 
 Port: [`engine-battle::battle_seats`](../../crates/engine-battle/src/battle_seats.rs), consumed by `World::enter_battle`. Seven battle captures read the count-1 seats byte-exactly at `+0x34` / `+0x38`.
 
-### The Ra-Seru-forbidden bit of the special-battle word
+### Ra-Seru-forbidden bit of the special-battle word
+
+<a id="the-ra-seru-forbidden-bit-of-the-special-battle-word"></a>
 
 Bit `0x200` of `_DAT_8007BAC0` forbids the Ra-Seru (Magic) chip. Two routines write it at setup:
 
@@ -309,7 +311,7 @@ Called from the monster streamer `FUN_800542C8`. It populates the actor at `DAT_
 - The battle-model TMD pointer (record `+0x04`) into `+0x230`.
 - The battle-load stat boost ([below](#battle-load-stat-boost)).
 
-The record itself stays reachable through the pointer table `0x801C9348`, which is why reward, element and size fields are never copied to the actor.
+The record itself stays reachable through the pointer table `0x801C9348`, so reward, element and size fields are not copied to the actor.
 
 ### Monster-record source layout
 
@@ -388,7 +390,9 @@ The monster records' stat and reward columns are byte-identical across the five 
 
 For the JP archive, `MonsterRecord::decode_all` reports zero populated slots because the name field is not ASCII; `--dump-block --id N` decodes the slot and shows the same stat / reward head (only the mesh offset at `+0x04` moves with the name length). The reward side of the regional split is in [`battle-formulas.md`](battle-formulas.md#regional-difference---the-pal-executables-pay-more).
 
-### The instant-death / status-resist gate (record `+0x20`)
+### Instant-death and status-resist test (record `+0x20`)
+
+<a id="the-instant-death--status-resist-gate-record-0x20"></a>
 
 Three slot-B summon ticks share one gate. Nighto and Aluru use it ahead of a roll that can set the target's HP to zero (`sh zero,0x14c` at `0x801F7E58` in PROT 0907 and `0x801F7E14` in PROT 0916); Zenoir uses it for an effect on actors that are already dead:
 
@@ -436,7 +440,9 @@ Two SCUS loaders feed the actor table: `FUN_80052FA0` (party battle files) and `
 
 <a id="the-battle-heap-budget---why-a-formation-of-large-distinct-bosses-cannot-load"></a>
 
-### The battle heap budget
+### Battle heap budget
+
+<a id="the-battle-heap-budget"></a>
 
 Everything the loader places in RAM comes from one heap, and the size of that heap is the limit on a formation. VRAM is not a limit, because each distinct monster id has its own texture slot (page column `(320 + slot*64, 256)`, CLUT row `484 + slot`). The slot is the id's rank among the formation's distinct ids and does not depend on its seat (below). The one upload that does not follow this rule is [the boss effect page](#the-boss-effect-page).
 
@@ -444,7 +450,7 @@ Everything the loader places in RAM comes from one heap, and the size of that he
 
 The wrapper `FUN_80017888(pool, size)` -> `FUN_8002B468` returns NULL on exhaustion (dev-console `malloc err size %d`), and `FUN_800542C8` copies through that pointer **unchecked**. An over-budget formation therefore writes the decoded block over low kernel RAM and the machine locks inside the mode-`0x15` tick. The free side is `FUN_80017B94` -> `FUN_8002B584` (coalescing insert); `FUN_8002A880` drains a whole pool.
 
-**The heap starts empty for every battle.** Stage init runs twice on the way in: once at game mode `8` (the field-to-battle transition, whose overlay takes two `0x32000` buffers and the field's `0x3C000` packet buffer) and again at mode `0x14`, which re-initialises the arena and discards all of it. Nothing allocated in the field survives into the fight, so the battle ledger is independent of the scene the encounter came from, except for the rows that read scene data.
+The heap starts empty for every battle. Stage init runs twice on the way in: once at game mode `8` (the field-to-battle transition, whose overlay takes two `0x32000` buffers and the field's `0x3C000` packet buffer) and again at mode `0x14`, which re-initialises the arena and discards all of it. Nothing allocated in the field survives into the fight, so the battle ledger is independent of the scene the encounter came from, except for the rows that read scene data.
 
 **Per-monster cost** is `block[+0x08]` bytes: stats, name, TMD, every action entry and animation stream. The texture pool never enters the heap; it is decoded into staging at `DAT_8007B728 + 0x12800` (inside the GPU packet buffer) and uploaded from there (`FUN_80055468`). The loader `FUN_800542C8` walks monster ids upward (`0x800543EC..0x800549F0`) and, for each, the four seats of `DAT_8007BD0C`; only the first seat naming an id streams and allocates, the rest copy its pointer, so instanced trios are nearly free and blocks load in ascending id order, not seat order.
 
@@ -487,7 +493,9 @@ Instruments: `scripts/pcsx-redux/autorun_battle_heap_ledger.lua` (the attributed
 
 <a id="the-species-order-rebuild---why-2-distinct-species-is-an-engine-invariant"></a>
 
-### The species-order rebuild
+### Species-order rebuild
+
+<a id="the-species-order-rebuild"></a>
 
 Before any monster streams, `FUN_80055B6C` (loop at `0x80055C80..0x80055D2C`) classifies the cells `DAT_8007BD0C[0..3]` into "the first species" (`cells[0]`, copy count in `s1`) and "the other species" - held in a **single register** `s3`, count in `s0` - then, behind a 50% coin flip (`FUN_80056798() & 1`), rebuilds the array as `[other x s0, first x s1]`. For two species this is an exact multiset-preserving swap: the same formation opens with either species in front.
 
@@ -499,7 +507,9 @@ Because of both limits, the encounter randomizer's unconditional battle-load saf
 
 Engine: `legaia_engine_battle::battle_seats::rebuild_species_order` is the walk, and `World::enter_battle_from_formation` runs it on the formation it is handed, drawing from the world's one `rand()` stream as retail does, then seats and records the rebuilt order. The differential `battle_init` runs `FUN_80055B6C` whole against it.
 
-### The opening clip phase
+### Opening clip phase
+
+<a id="the-opening-clip-phase"></a>
 
 The setup `FUN_800513F0` draws one `rand()` for each body it seats, the party's in seat order and then the monsters', and opens the body's anim cursor at a random frame of its first stream: `(rand() % frames) << 4` into the node's `+0x68`, `frames` being the stream's frame count `*(record[+0x88] + 1)` (`0x80051544..0x80051574` for a party seat, `0x800518D0..0x800518F8` for a monster's). So no two bodies idle in step, and three of the same monster do not breathe together. The draws come ahead of the formation roll `FUN_80051D84`, which the setup calls last.
 
@@ -507,7 +517,7 @@ Engine: `World::enter_battle_from_formation` draws the same count in the same or
 
 The phase lands with the fight, not on the action SM's first idle request. That request answers `FUN_801D5854`, whose stores go to the battle context's framing words and none to the actor's `+0x1D9..+0x1DC` or the node's `+0x68`, so retail's idle runs on through it; a seat installed without the idle marker restarted its loop at the phase on its first action, a snap on every body's first turn. The differential `battle_setup` runs the setup whole against the entry: the seats of both tables with their family addends, the scripted-fight byte, the draws and the loader's fade-in.
 
-### The boss effect page
+### Boss effect page
 
 <a id="the-boss-effect-page"></a>
 
@@ -549,7 +559,9 @@ The persistent party record: stride `0x414` per character at `0x80084708 + n*0x4
 | `+0x2A7..+0x2B0` | NUL-padded ASCII display name, 9 bytes. In the retail SC save block: `game+0x66F + n*0x414`, SC `+0x86F` for slot 0 ([`save-screen.md`](save-screen.md)). `legaia_save::CharacterRecord::name`. |
 | `+0x2B0..+0x313` | Summon stash, five slots of stride `0x14` (the scans pass slot constants `0..4`: `li a2` at `0x80042824..0x80042878` and `0x80042918..`): where `FUN_80042DBC` parks an equipment-granted summon's counter (`+1..+4`) and level (`+5`) when its item comes off, and `FUN_800432BC` reads them back. Slots `0..4` are used; slot 0 is shared by Palma, Meta, Terra and Ozma ([glitch page](../reference/glitches/summons-and-jette.md)). |
 
-### The three parallel spell arrays
+### Parallel spell arrays
+
+<a id="the-three-parallel-spell-arrays"></a>
 
 The spell list is three arrays at one index. `FUN_800432BC` (learn a spell: insert at the head) shifts all three up by one in the loop at `0x80043338..0x80043370`, writes the new entry at index 0, then increments the count at `+0x13C` (`0x80043384` / `0x8004338C`).
 
@@ -563,7 +575,9 @@ The level byte is read from the source slot's `+0x2B5` and floored to 1 (`bne t1
 
 The `+0x08` counter is the spell's experience. The damage finisher's tail accrues into it (`FUN_801DDB30`, `summon_spell_xp_gain`: `12` for a killing single-target hit, which is the capture's `+12`), and `FUN_801E70BC` compares it against the threshold table `0x8007656C` to raise the level byte at `+0x161` (`summon_magic_levels_up`).
 
-### Why the pair order is `(max, cur)`
+### Order of the `(max, cur)` pairs
+
+<a id="why-the-pair-order-is-max-cur"></a>
 
 The clamp triple that closes `FUN_80042558` (`0x80042CE4..0x80042D34`) writes the low halfword into the high slot when the high slot is larger:
 
@@ -671,7 +685,9 @@ The sweep runs once per battle frame and not once per vsync. Noa's tag-`0x29` / 
 
 The clip pass reads the cursor after the frame's node advance, which is the pose the frame then draws. In the port, `World::tick_battle_clip_arms` therefore runs after the pass's walk and before its draw (`World::tick_battle_anim_pass`), and the tag-`0x67` ribbon is handled at the same point. The recording behind this order is in the [case notes](#case-notes).
 
-### The other clip-tag arms
+### Other clip-tag arms
+
+<a id="the-other-clip-tag-arms"></a>
 
 | Who acts | Tag (`+0x77`) | Cursor (`+0x68`) | Writes |
 |---|---|---|---|

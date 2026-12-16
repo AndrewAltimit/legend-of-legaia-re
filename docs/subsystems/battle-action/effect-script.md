@@ -83,8 +83,7 @@ Per-code behaviour of the two arms:
   `0x801F6418` read is gated `code < 0x32` (`sltiu` at `0x801df0d8`) - a code
   at or above `0x32` reads nothing whatever the map holds - and a non-zero map
   byte builds the four-halfword block `[map[code], 0x1DC, 0x10, 1]` handed to
-  `FUN_80058490`. That is a **`RECT`**, not a sound packet: see
-  [what `0x801F6418` really is](#0x801f6418-is-a-clut-row-map-not-an-sfx-map).
+  `FUN_80058490`. That is a `RECT`: see [the CLUT-row map](#0x801f6418-is-a-clut-row-map-not-an-sfx-map).
   The prototype read `0x801F6324 + code*4` is
   **unbounded**: a code past the table's 61 entries reads into the SFX map -
   for the spreadsheet's `0x4C` "hit effect" constant the word at
@@ -116,11 +115,13 @@ Per-code behaviour of the two arms:
   summon creature runs the walk too, on the clip `FUN_801F19EC` hung on its
   node without a commit (PROT 0913's landing ring).
 
-### The CLUT-row map `0x801F6418`
+### CLUT-row map `0x801F6418`
+
+<a id="the-clut-row-map-0x801f6418"></a>
 
 <a id="0x801f6418-is-a-clut-row-map-not-an-sfx-map"></a>
 
-Two consumers read the byte table at `0x801F6418` - the effect-script walker's table arm above and the cue-group expander `FUN_801E22C8` - and both hand it to `FUN_80058490`, which is **`MoveImage`**, not a sound-driver call.
+Two consumers read the byte table at `0x801F6418` - the effect-script walker's table arm above and the cue-group expander `FUN_801E22C8` - and both hand it to `FUN_80058490`, which is `MoveImage`.
 
 The routine names itself: it opens
 `FUN_80058170(0x800156EC, self)`, the debug-name registration every PsyQ
