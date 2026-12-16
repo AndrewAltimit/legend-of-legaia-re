@@ -79,6 +79,9 @@ pub enum LabelPen {
     Centred(i32),
     /// A fixed pen X, whatever the width.
     At(i32),
+    /// Centred on the width of another string: a finisher's label on retail's
+    /// law (`legaia_art::tables::UNLISTED_ART_LABEL_MEASURE`).
+    MeasuredAs(&'static str),
 }
 
 impl Default for LabelPen {

@@ -550,6 +550,7 @@ impl SessionSwitches {
             toggles.smooth_camera = engine.smooth_camera && p.smooth_motion;
             toggles.smooth_actors = engine.smooth_actors && p.smooth_motion;
             toggles.battle_entry_off_axis = engine.battle_entry_off_axis;
+            toggles.centre_finisher_label = engine.centre_finisher_label;
         }
     }
 }
@@ -788,6 +789,7 @@ mod tests {
             t.battle_entry_off_axis,
             WorldToggles::new().battle_entry_off_axis
         );
+        assert!(t.centre_finisher_label);
     }
 
     /// Retail on and off again over the engine's defaults leaves the world

@@ -169,6 +169,76 @@ pub fn battle_ring_ap_plate_value(world: &legaia_engine_core::world::World) -> O
 /// (`FUN_801D8DE8(0x4C, 0)` at `0x801E4458`).
 const MONSTER_CAST_BEGIN_STATE: u8 = 0x28;
 
+/// The art byte whose name a party attacker's label shows, and the character
+/// whose name table it reads.
+fn committed_art_byte(
+    world: &legaia_engine_core::world::World,
+    seat: u8,
+) -> Option<(legaia_art::Character, u8)> {
+    let actor = world.actors.get(usize::from(seat))?;
+    // The label names the art whose clip has **committed**: the strike
+    // loop stages the byte at the cursor and raises the `+0x1DC` bit-1
+    // latch (`0x801E3758`), and only the commit that installs it
+    // (`FUN_8004AD80`'s art-constant arm, `0x8004BB5C..0x8004BC40`) runs
+    // `FUN_8004C650` and opens the label. While that latch stands, the
+    // byte the cursor last passed is still waiting behind the playing
+    // clip - an art behind its starter (`battle_ropeway_party_vahn_slash_kick_mid`:
+    // Slash Kick staged over the `0x19` starter's eight frames, no label
+    // on retail's screen until the art's own commit).
+    let pending = usize::from(
+        actor
+            .battle
+            .flag_bits
+            .has(legaia_engine_battle_vm::battle_action::ActorFlags::ADVANCE_DONE),
+    );
+    let staged = usize::from(actor.battle.strike_index)
+        .saturating_sub(pending)
+        .min(actor.battle.params.len());
+    // The name table is the caster's own, by character: a seat is not a
+    // roster slot when another member leads the party.
+    let character = legaia_engine_battle::battle_arts::character_for_slot(
+        world.party_roster_slot(usize::from(seat)) as u8,
+    );
+    // An expansion pack art's bytes name the pack art.
+    let named = |b: &&u8| {
+        world.expansion_pack_art_name(seat, **b).is_some()
+            || legaia_art::ActionConstant::from_byte(**b)
+                .filter(|c| c.is_art())
+                .is_some_and(|c| legaia_art::tables::is_art(character, c))
+    };
+    let byte = actor.battle.params[..staged].iter().rev().find(named)?;
+    Some((character, *byte))
+}
+
+/// The string an attack label is centred on in place of its own, on retail's
+/// law: an art the arts-name table has no record for keeps the pen of the
+/// fixed string measured ahead of the table walk
+/// (`legaia_art::tables::UNLISTED_ART_LABEL_MEASURE`, `FUN_8004AD80`
+/// `0x8004BBB8..0x8004BC38`). `None` where the label is centred on its own
+/// width, which the port does for every name unless
+/// `WorldToggles::centre_finisher_label` is off.
+pub fn battle_move_name_measured_as(
+    world: &legaia_engine_core::world::World,
+) -> Option<&'static str> {
+    use legaia_engine_battle_vm::battle_action::ActionCategory;
+    let a = world.battle_ctx.active_actor;
+    if world.toggles.centre_finisher_label || usize::from(a) >= party_count(world) {
+        return None;
+    }
+    let cat = world.actors.get(usize::from(a))?.battle.action_category;
+    if world.battle.item_move_label.is_some()
+        || (cat != ActionCategory::Attack.as_byte()
+            && cat != ActionCategory::TacticalArts.as_byte())
+    {
+        return None;
+    }
+    let (character, b) = committed_art_byte(world, a)?;
+    let art = legaia_art::ActionConstant::from_byte(b)?;
+    (world.expansion_pack_art_name(a, b).is_none()
+        && !legaia_art::tables::art_in_name_table(character, art))
+    .then_some(legaia_art::tables::UNLISTED_ART_LABEL_MEASURE)
+}
+
 /// The name label retail draws under the action (placement records 76 /
 /// 77, `Somersault` / `Tail Fire` / `Glare` / `Healing Leaf`), or `None`.
 ///
@@ -231,38 +301,10 @@ pub fn battle_move_name(world: &legaia_engine_core::world::World) -> Option<Stri
         if world.battle.move_label_closed {
             return None;
         }
-        // The label names the art whose clip has **committed**: the strike
-        // loop stages the byte at the cursor and raises the `+0x1DC` bit-1
-        // latch (`0x801E3758`), and only the commit that installs it
-        // (`FUN_8004AD80`'s art-constant arm, `0x8004BB5C..0x8004BC40`) runs
-        // `FUN_8004C650` and opens the label. While that latch stands, the
-        // byte the cursor last passed is still waiting behind the playing
-        // clip - an art behind its starter (`battle_ropeway_party_vahn_slash_kick_mid`:
-        // Slash Kick staged over the `0x19` starter's eight frames, no label
-        // on retail's screen until the art's own commit).
-        let pending = usize::from(
-            actor
-                .battle
-                .flag_bits
-                .has(legaia_engine_battle_vm::battle_action::ActorFlags::ADVANCE_DONE),
-        );
-        let staged = usize::from(actor.battle.strike_index)
-            .saturating_sub(pending)
-            .min(actor.battle.params.len());
-        // The name table is the caster's own, by character: a seat is not a
-        // roster slot when another member leads the party.
-        let character = legaia_engine_battle::battle_arts::character_for_slot(
-            world.party_roster_slot(usize::from(a)) as u8,
-        );
-        // An expansion pack art's bytes name the pack art.
-        actor.battle.params[..staged].iter().rev().find_map(|&b| {
-            if let Some(name) = world.expansion_pack_art_name(a, b) {
-                return Some(name);
-            }
-            legaia_art::ActionConstant::from_byte(b)
-                .filter(|c| c.is_art())
-                .and_then(|c| legaia_art::tables::art_display_name(character, c))
-                .map(str::to_string)
+        let (character, b) = committed_art_byte(world, a)?;
+        world.expansion_pack_art_name(a, b).or_else(|| {
+            let art = legaia_art::ActionConstant::from_byte(b)?;
+            legaia_art::tables::art_display_name(character, art).map(str::to_string)
         })
     } else if runs_a_spell(&actor.battle) {
         // PROT 0954's arm 9 re-opens the label on the landed outcome's name

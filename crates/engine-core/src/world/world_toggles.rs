@@ -1248,6 +1248,13 @@ pub struct WorldToggles {
     /// `cort_evolved_card_battle_init`: yaw `0` under the entry sweep). Off
     /// under [`Self::pin_retail`].
     pub battle_entry_off_axis: bool,
+    /// Centre a Super or Miracle finisher's name label on its own width (port
+    /// judgement, **on** by default). Retail measures one fixed string
+    /// (`0x80076024`, "Vulture Blade") ahead of the arts-table walk
+    /// (`0x8004BBB8..0x8004BBE4`), and the walk (`FUN_8004C650`) re-measures
+    /// only a name the table holds, so a finisher's label keeps that string's
+    /// pen. Off under [`Self::pin_retail`].
+    pub centre_finisher_label: bool,
     /// Action movement (enhancement, **off** by default): the field player
     /// runs on the platformer controller of
     /// [`legaia_engine_field::action_movement`] (momentum, sprint, jump and
@@ -1579,6 +1586,7 @@ impl WorldToggles {
             bonus_drop: false,
             save_anywhere: false,
             battle_entry_off_axis: true,
+            centre_finisher_label: true,
             action_movement: false,
             travel_all_maps: false,
             retail_options: legaia_save::card::RetailOptions::default(),
@@ -1648,6 +1656,7 @@ impl WorldToggles {
         self.bonus_drop = false;
         self.save_anywhere = false;
         self.battle_entry_off_axis = false;
+        self.centre_finisher_label = false;
         self.action_movement = false;
     }
 
@@ -1766,6 +1775,9 @@ impl WorldToggles {
         if self.battle_entry_off_axis {
             out.push("battle_entry_off_axis");
         }
+        if self.centre_finisher_label {
+            out.push("centre_finisher_label");
+        }
         if self.action_movement {
             out.push("action_movement");
         }
@@ -1832,7 +1844,8 @@ mod fidelity_tests {
                 "hp_readout_guard",
                 "stone_scale_fix",
                 "bio_castle_approach",
-                "battle_entry_off_axis"
+                "battle_entry_off_axis",
+                "centre_finisher_label"
             ]
         );
         t.pin_retail();

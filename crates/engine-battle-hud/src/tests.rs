@@ -772,6 +772,24 @@ fn an_art_names_itself_once_the_strike_cursor_passes_its_constant() {
     assert_eq!(battle_move_name(&w).as_deref(), Some(name));
 }
 
+/// `FUN_8004AD80`'s label arm measures "Vulture Blade" first and re-measures
+/// only a name the arts table lists, so on retail's law a finisher's label
+/// keeps that pen; the port's default centres every name on its own width.
+#[test]
+fn a_finishers_label_keeps_the_fixed_measure_on_retails_law() {
+    use legaia_engine_battle_vm::battle_action::ActionCategory;
+    let mut w = battle_world(1);
+    arm_action(&mut w, 0, ActionCategory::Attack.as_byte(), 3);
+    w.actors[0].battle.strike_index = 1;
+    for (byte, measured) in [(0x1C, None), (0x2B, Some("Vulture Blade"))] {
+        w.actors[0].battle.params[0] = byte;
+        w.toggles.centre_finisher_label = true;
+        assert_eq!(battle_move_name_measured_as(&w), None);
+        w.toggles.centre_finisher_label = false;
+        assert_eq!(battle_move_name_measured_as(&w), measured, "{byte:#04x}");
+    }
+}
+
 #[test]
 fn a_monster_cast_on_a_member_shows_that_member_bar_and_damage_style() {
     use legaia_engine_battle_vm::battle_action::ActionCategory;
