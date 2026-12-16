@@ -2360,6 +2360,15 @@ impl RetailBattle {
                 .map(|slot| {
                     let p = game_anchors::u32_at(ram, ACTOR_TABLE + slot * 4);
                     let at = p + POSITION_RING + DISPLAYED_FRAMES_BACK * 8;
+                    // A frozen idle pushes no history: its ring holds where
+                    // it stood before the stone (`battle_korb2_warhalf_strike`'s
+                    // Noa), its live pair where the frame drew it.
+                    if in_ram(p) && frozen_idle(ram, p) {
+                        return Some([
+                            game_anchors::i16_at(ram, p + 0x34),
+                            game_anchors::i16_at(ram, p + 0x38),
+                        ]);
+                    }
                     in_ram(p).then(|| {
                         [
                             game_anchors::u32_at(ram, at) as i32 as i16,
@@ -2716,6 +2725,16 @@ pub(super) fn results_drop(ram: &[u8], ctx: u32) -> Option<u8> {
     None
 }
 
+/// Whether the actor at `p` is a Stone or Numb body on its idle, whose tick
+/// leaves ahead of the advance and of the history push (`andi v0,a0,0x404` on
+/// `+0x16E` at `0x80047640`, `+0x1D9 == 0` at `0x8004764C`, `j 0x800480B0`).
+fn frozen_idle(ram: &[u8], p: u32) -> bool {
+    game_anchors::u16_at(ram, p + 0x16E)
+        & legaia_engine_battle_vm::battle_anim_rate::FROZEN_IDLE_STATUS_BITS
+        != 0
+        && game_anchors::u8_at(ram, p + 0x1D9) == 0
+}
+
 /// The displayed frame's playing clip and node cursor of battle slot `slot`
 /// (`RetailBattle::clip_cursors`): the cursor ring's displayed slot where the
 /// record ring holds the node's own record back to it, else the node cursor
@@ -2748,8 +2767,7 @@ pub(super) fn displayed_clip_cursor(ram: &[u8], slot: u32) -> Option<(u8, u8, i3
     // A Stone or Numb body on its idle takes no advance at
     // all (`andi v0,a0,0x404` at `0x80047640`), so the frame
     // on screen shows the RAM's cursor.
-    let frozen = status & legaia_engine_battle_vm::battle_anim_rate::FROZEN_IDLE_STATUS_BITS != 0
-        && clip == 0;
+    let frozen = frozen_idle(ram, p);
     // Each of the lag's passes on its own step
     // (`display_pass_steps`).
     let back: i32 = display_pass_steps(ram)

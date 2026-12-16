@@ -532,7 +532,7 @@ pub(super) fn strike_heading_back(ram: &[u8], ctx: u32, steps: &[u8]) -> Option<
 
 /// The widest turn [`strike_heading_back`] reads between two passes' headings
 /// as the re-face's own.
-const HEADING_SLACK: i32 = 0x40;
+const HEADING_SLACK: i32 = 0x80;
 
 /// The battle camera's words in a RAM image, in the walker's raw space and
 /// the table's order: pitch, yaw, roll (`0`, the walker never rolls), the eye
