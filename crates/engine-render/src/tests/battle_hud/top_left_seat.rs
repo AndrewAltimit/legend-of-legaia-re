@@ -60,7 +60,7 @@ fn the_message_banner_takes_the_plaques_seat() {
             .any(|s| s.src.1 == 232 && s.dst.1 / STAGE_SCALE == PLAQUE_Y),
         "the plaque drew under the banner"
     );
-    let content = bhc::message_banner_content(&font, "Noa gained a level!");
+    let content = bhc::message_banner_content(&font, "Noa gained a level!", bhc::BANNER_BOX_W);
     let (fx, fy, fw, fh) = bhc::banner_frame(content.0, content.1);
     assert_eq!((fx, fy), (8, 4), "banner frame origin");
     assert_eq!(fh, 28, "single-line banner is 28 tall");

@@ -427,3 +427,14 @@ pub fn battle_banner_message(world: &legaia_engine_core::world::World) -> Option
         .flatten()
         .map(|b| b.text.clone())
 }
+
+/// Whether the line [`battle_banner_message`] shows is the run band's outcome
+/// (element `0x43`, also what the Spikefish flute's flee raises), whose
+/// placement record carries a wider content box than the other lines'.
+pub fn battle_banner_is_run_outcome(world: &legaia_engine_core::world::World) -> bool {
+    world
+        .battle
+        .message_banner
+        .as_ref()
+        .is_some_and(|b| b.element == legaia_engine_battle_vm::battle_action::RUN_MESSAGE_ELEMENT)
+}

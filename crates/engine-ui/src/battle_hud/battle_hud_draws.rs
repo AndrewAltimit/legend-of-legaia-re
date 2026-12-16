@@ -1018,8 +1018,8 @@ pub fn battle_hud_draws_for(
     if let Some(message) = banner {
         let banner_origin = (origin.0, origin.1 + frame.banner_dy * scale);
         // The class-0 nine-slice over its marbled fill, on the record's fixed
-        // 280-wide content box (`battle_hud_chrome::BANNER_BOX_W`).
-        let content = message_banner_content(font, message);
+        // content box (`battle_hud_chrome::BANNER_BOX_W`).
+        let content = message_banner_content(font, message, frame.banner_box_w);
         glides.push(crate::battle_hud_chrome::message_banner_glide(
             content,
             frame.banner_dy,
@@ -1090,6 +1090,14 @@ pub fn battle_hud_draws_for(
         // Card's label is.
         let x = match (frame.move_name_module_line, frame.move_name_pen) {
             (_, crate::battle_name_banner::LabelPen::At(x)) => x,
+            (_, crate::battle_name_banner::LabelPen::MeasuredAs(s)) => {
+                let other = font.layout(&crate::battle_hud_chrome::banner_line_bytes(s));
+                i32::from(crate::battle_name_banner::banner_x(
+                    other.advance_x as i32,
+                    0,
+                    0,
+                ))
+            }
             (false, _) => centred,
             (true, crate::battle_name_banner::LabelPen::Centred(c)) => {
                 centred + c - crate::battle_name_banner::BANNER_CENTER_X

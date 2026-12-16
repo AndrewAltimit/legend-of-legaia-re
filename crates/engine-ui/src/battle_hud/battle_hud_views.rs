@@ -463,6 +463,10 @@ pub struct BattleHudFrame<'a> {
     /// seat A above the top edge, `0` landed. While the frame clears the
     /// plaque's row the plaque still draws under it, as retail's does.
     pub banner_dy: i32,
+    /// The content-box width of the record that raised the line
+    /// (`engine-battle-hud::battle_banner_is_run_outcome`); `0` for the
+    /// common `280`.
+    pub banner_box_w: i32,
     /// The host is already drawing its own box on that seat (the sparring
     /// tutorial prompt). Suppresses the plaque without drawing a banner -
     /// two text runs on one pen is the artifact this exists to stop.

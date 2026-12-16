@@ -50,6 +50,9 @@ pub const BANNER_PEN_INSET: i32 = 4;
 /// `3` on seat `(16, 14)`). The box is fixed, not measured, which is why
 /// every retail message frame spans `(8, 4)..(304, 32)` whatever its text.
 pub const BANNER_BOX_W: i32 = 280;
+/// [`BANNER_BOX_W`] of the run band's outcome line, record `0x43` (`+0x06` =
+/// `0x120`): its frame spans `(8, 4)..(312, 32)`.
+pub const RUN_BANNER_BOX_W: i32 = 288;
 /// Fill-tile edge: `FUN_8002BDC4` steps its columns by the record's `w`
 /// and its bands by the record's `h`, both 32 for widget record `3`.
 pub const CLASS0_FILL_TILE: i32 = 32;
@@ -564,9 +567,6 @@ pub fn message_banner_text_draws_for(font: &legaia_font::Font, text: &str) -> Ve
     out
 }
 
-/// `(w, h)` of a message for [`banner_frame`]: the record's fixed
-/// [`BANNER_BOX_W`] content box (grown only for a line wider than it, which
-/// no retail message is), and the interior height its line count implies.
 /// The message banner as one piece for the widescreen UI layout
 /// ([`crate::ui_layout::Glide`]): its frame where it is drawn this frame
 /// (`dy` stage rows off its seat while it slides in or out) and on its seat.
@@ -586,13 +586,18 @@ pub fn message_banner_glide(content: (i32, i32), dy: i32) -> crate::ui_layout::G
     }
 }
 
-pub fn message_banner_content(font: &legaia_font::Font, text: &str) -> (i32, i32) {
+/// `(w, h)` of a message for [`banner_frame`]: the record's fixed content box
+/// `box_w` ([`BANNER_BOX_W`] at the least; grown only for a line wider than
+/// it, which no retail message is), and the interior height its line count
+/// implies.
+pub fn message_banner_content(font: &legaia_font::Font, text: &str, box_w: i32) -> (i32, i32) {
     let w = text
         .lines()
         .map(|l| font.layout(&banner_line_bytes(l)).advance_x as i32)
         .max()
         .unwrap_or(0)
-        .max(BANNER_BOX_W);
+        .max(BANNER_BOX_W)
+        .max(box_w);
     (w, banner_interior_h(text.lines().count().max(1)))
 }
 
