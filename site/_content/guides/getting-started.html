@@ -94,11 +94,11 @@
   <h3 id="verify-disc">Checking the disc image from a terminal</h3>
   <p>The launcher checks the disc for you. To check it yourself, open a terminal in <code>command-line-tools</code> and run:</p>
   <div class="cli"><code>./disc-extract verify "/path/to/Legend of Legaia (USA).bin"</code></div>
-  <p>A known USA image prints:</p>
+  <p><code>disc-extract verify</code> compares the image's SHA-256 with a short list of known images. (The hash that <code>legaia-extract</code> prints at the start of an extraction is for reference only; that program does not compare it.) A known USA image prints:</p>
 <pre><code>[ok] matches: Legend of Legaia (USA) - SCUS-94254 - Mode2/2352 .bin</code></pre>
   <p>Known French, German, Italian and Spanish images print the same line with their own release and serial, marked <code>(experimental)</code>. Other results:</p>
   <ul class="bullets">
-    <li><code>[unknown]</code> and a SHA-256: the image does not match a known one. It may be another release, a copy made by a different program, or a bad read. The extraction tools still run on it, but their fingerprints and offsets and the randomizer's patches are for the USA disc.</li>
+    <li><code>[unknown]</code>, below the image's SHA-256: the image does not match a known one. It may be another release, a copy made by a different program, or a bad read. The extraction tools still run on it, but their fingerprints and offsets and the randomizer's patches are for the USA disc.</li>
     <li><code>not a Mode2/2352 disc image: &lt;path&gt;</code>: the file does not have whole sectors. <a href="#make-a-disc-image">Make the image again</a>.</li>
   </ul>
 </section>

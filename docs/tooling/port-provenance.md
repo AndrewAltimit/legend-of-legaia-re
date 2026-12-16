@@ -170,9 +170,10 @@ defined.
 
 ## Rejected signals
 
-A fifth signal, `split-table`, reported every pair of PORT-tagged routines that
-shared a rare table across unrelated module names. It produced **328** findings
-and none of the top ones were defects. The premise was wrong: sharing a
+`split-table` is a signal that was written and then removed; it is not one of
+the five above. It reported every pair of PORT-tagged routines that shared a
+rare table across unrelated module names. It produced 328 findings, and none of
+the top ones were defects. The premise was wrong: sharing a
 subsystem's own tables is the normal case, and a host-dispatcher module such as
 `world/frame_tick.rs` pairs with every minigame it dispatches.
 
@@ -182,9 +183,8 @@ did not rescue it. The largest groups are fifteen battle modules where "the odd
 one out by name" is arbitrary. What survived is its use as **corroboration** on
 a `module-orphan` row, where the conjunction is rare enough to act on.
 
-This is recorded rather than quietly dropped because the premise is the
-attractive one, and the next person to build this instrument will reach for it
-first.
+It is recorded here because the idea looks reasonable and someone extending the
+checker is likely to try it again.
 
 <a id="precision-measured"></a>
 
@@ -643,7 +643,7 @@ The section below says an empty corpus is not a clean run. A *third* of a
 corpus is the same failure with a number attached, and the checker read one for
 a long time. `load_corpus` admitted a dump to the evidence map only when its
 header carried an `[image.bin]` tag - and 1180 of 3856 parsed dumps carry none,
-every plain `<addr>.txt` SCUS dump among them. Three of the four signals read
+every plain `<addr>.txt` SCUS dump among them. Three of the signals read
 only that map, so `dual-label` and `doc-citation` were silent over the whole
 SCUS range while the run reported zero findings.
 

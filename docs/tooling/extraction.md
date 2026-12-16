@@ -35,7 +35,7 @@ flowchart LR
 
 | Stage | Writes | Skip flag |
 |---|---|---|
-| Hash the image: print its SHA-256 and region (compared against nothing) | - | `--skip-verify` |
+| Hash the image: print its SHA-256 and region. This stage does not say whether the hash is a known one; [`disc-extract verify`](../guides/getting-started.md#checking-the-disc-image-from-a-terminal) does | - | `--skip-verify` |
 | Walk ISO 9660, copy every file | `PROT.DAT`, `CDNAME.TXT`, `SCUS_942.54`, `XA/`, ... | - |
 | Split `PROT.DAT` into its 1233 entries | `PROT/####_<name>.BIN` | - |
 | Categorize each entry by format | `PROT/categorize.json` | - |

@@ -83,7 +83,7 @@
   <table class="stack">
     <thead><tr><th>Flag</th><th>Skips</th></tr></thead>
     <tbody>
-      <tr><td><code>--skip-verify</code></td><td>Hashing the whole image. The stage prints the image's SHA-256 and the region it reads from the disc; it compares them against nothing.</td></tr>
+      <tr><td><code>--skip-verify</code></td><td>Hashing the whole image. The stage prints the image's SHA-256 and the region it reads from the disc. It does not say whether the hash is a known one; <a href="../guides/getting-started.html#verify-disc"><code>disc-extract verify</code></a> does.</td></tr>
       <tr><td><code>--skip-png</code></td><td>Streaming-container TIM &rarr; PNG (a handful of files; the bulk inventory is the catalogs).</td></tr>
       <tr><td><code>--skip-xa</code></td><td>The CD-XA audio demux (voice lines, streamed audio).</td></tr>
       <tr><td><code>--skip-catalog</code></td><td><code>prot_tim_catalog.tsv</code> + <code>prot_tim_deep_catalog.tsv</code>.</td></tr>

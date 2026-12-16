@@ -148,7 +148,9 @@ The launcher checks the disc for you. To check it yourself, open a terminal in
 ./disc-extract verify "/path/to/Legend of Legaia (USA).bin"
 ```
 
-A known USA image prints:
+`disc-extract verify` compares the image's SHA-256 with a short list of known
+images. (The hash that `legaia-extract` prints at the start of an extraction is
+for reference only; that program does not compare it.) A known USA image prints:
 
 ```
 [ok] matches: Legend of Legaia (USA) - SCUS-94254 - Mode2/2352 .bin
@@ -157,10 +159,10 @@ A known USA image prints:
 Known French, German, Italian and Spanish images print the same line with
 their own release and serial, marked `(experimental)`. Other results:
 
-- `[unknown]` and a SHA-256: the image does not match a known one. It may be
-  another release, a copy made by a different program, or a bad read. The
-  extraction tools still run on it, but their fingerprints and offsets and the
-  randomizer's patches are for the USA disc.
+- `[unknown]`, below the image's SHA-256: the image does not match a known one.
+  It may be another release, a copy made by a different program, or a bad read.
+  The extraction tools still run on it, but their fingerprints and offsets and
+  the randomizer's patches are for the USA disc.
 - `not a Mode2/2352 disc image: <path>`: the file does not have whole sectors.
   [Make the image again](#making-the-disc-image).
 
