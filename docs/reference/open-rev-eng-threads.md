@@ -1,21 +1,23 @@
 # Open reverse-engineering threads
 
-The live reverse-engineering **questions** about Legaia's runtime: what is
-settled, what remains, and what evidence would close each one. It is the short
-page of a three-page register - most questions about the retail game are
-answered, so the bulk of the register is the settled and falsified pages.
+This page lists the open reverse-engineering **questions** about Legaia's
+runtime: what is known about each, what remains, and what evidence would close
+it. It is the shortest page of a three-page register, because most questions
+about the retail game are answered and are on the settled and falsified pages.
 
-## What this page is for
+<a id="what-this-page-is-for"></a>
 
-Before starting a hunt, look for it here. If the question is not on this page,
-it is probably already answered or already disproved - the two companion pages
-below hold those, and checking them first is cheaper than re-deriving them.
+## How the register is organised
+
+Look here before starting work on a question. If it is not on this page, it is
+probably already answered or disproved, and one of the two companion pages
+below holds it.
 
 | Page | Holds | Read it when |
 |---|---|---|
-| This page | Live hunts: `open`, `partial`, `mostly resolved` | You are picking up work, or want to know whether a question is still contested. |
+| This page | Open questions: `open`, `partial`, `mostly resolved` | You are picking up work, or want to know whether a question is still contested. |
 | [`re-settled-threads.md`](re-settled-threads.md) | Answered questions, each carrying an evidence grade | You need the answer to something, or you are about to build on a claim and want to know how firmly it is pinned. |
-| [`re-do-not-re-walk.md`](re-do-not-re-walk.md) | Falsified hypotheses, reasoning intact | A reading of the bytes looks obvious and you want to check nobody has already disproved it. |
+| [`re-do-not-re-walk.md`](re-do-not-re-walk.md) | Falsified hypotheses, with the reasoning | A reading of the bytes looks obvious and you want to check nobody has already disproved it. |
 
 A closed thread leaves this page: its answer moves to the settled register, and
 a reading it disproved moves to the falsified register with its reasoning.
@@ -34,109 +36,103 @@ evidence rests on:
 | `decompiled-C` | Ghidra's C output, a `FUN_x(...)` call signature, a Ghidra label or plate comment, or a claim about store order / store count / a boolean operator with no instruction behind it. |
 | `inference` | Reasoning from surrounding facts, corpus absence, or analogy, with no direct evidence cited. |
 
-`decompiled-C` marks a claim **nobody has confirmed against instructions** - not
-a claim known to be wrong. The C is a rendering: dropped register arguments,
-`||` printed as nested `if`s, reordered or omitted stores, and hand-written
-Ghidra annotations read as fact have each put a wrong statement on these pages.
-The catalogue of those rendering artifacts, which is also the grading rubric, is
-[`ghidra.md` § decompiler artifacts](../tooling/ghidra.md#decompiler-artifacts-that-have-produced-false-claims).
-When a `decompiled-C` row is load-bearing for something you are about to build,
-re-derive it from the disassembly first.
+`decompiled-C` marks a claim **nobody has confirmed against instructions**; it does not mean the
+claim is known to be wrong. The decompiled C is approximate: dropped register arguments, `||`
+printed as nested `if`s, reordered or omitted stores, and hand-written Ghidra annotations read as
+fact have each put a wrong statement on these pages. The catalogue of those rendering artifacts,
+which is also the grading rubric, is [`ghidra.md` § decompiler
+artifacts](../tooling/ghidra.md#decompiler-artifacts-that-have-produced-false-claims). Before
+building on a `decompiled-C` row, derive it again from the disassembly.
 
 ## Status conventions
 
 | Status | Meaning |
 |---|---|
-| **open** | Active hunt. A concrete next step exists; the row names it. |
-| **partial** | The main result is pinned; a residual sub-question remains. |
-| **mostly resolved** | The mechanism is pinned; one leg is unconfirmed. |
+| **open** | Under investigation. A concrete next step exists; the row names it. |
+| **partial** | The main result is known; a smaller question remains. |
+| **mostly resolved** | The mechanism is known; one part is unconfirmed. |
 
 A row may qualify the status in parentheses - `partial (transcode closed)`,
-`open (narrowed)` - naming how far it got.
+`open (narrowed)` - to say how far it got.
 
 ## How a thread is laid out
 
 Each area below holds a table of one-line rows with four cells: the question,
 its status, what is known with its evidence grade, and the concrete next step
-that would close it. An area with no live hunt says so and points at the settled
-and falsified pages for that area. The measurements behind a row live in a `###`
-write-up after the table, which the row's last cell links to; a write-up opens
-on what is **Known** and ends on the **Next step**.
+that would close it. An area with no open question says so and links to the
+settled and falsified pages for that area. The measurements behind a row are in
+a `###` write-up after the table, which the row's last cell links to. A write-up
+starts with what is **Known** and ends with the **Next step**.
 
 ## Recently corrected
 
-Readings a re-audit against the disassembly or a capture recently overturned.
-They are listed here as well as in the registers, because a claim that was wrong
-once is the cheapest place to look for a claim that is still wrong. The list
-stays short: an older correction leaves it and keeps its row in the
-[settled](re-settled-threads.md) or [falsified](re-do-not-re-walk.md) register.
+These readings were recently disproved by a re-audit against the disassembly or
+a capture. They are repeated here because work done on the basis of an old
+reading may need checking. Older corrections leave this list and keep their row
+in the [settled](re-settled-threads.md) or [falsified](re-do-not-re-walk.md)
+register.
 
-- **Theeder's score lost one calc; no note was late on its own.** Three held
-  notes on one tone read `151`, `91` and `69` vsyncs old, and no lost calc shortens
-  a gap between two notes. The ages were read off the voices' places in a looped
-  tone: two of the three were keyed together `813` vsyncs back and had looped. One
-  lost calc between them and the next note puts all nine held voices on the
-  state's samples
+- Theeder's music: the sequencer misses one update, and no individual note is late. Three held
+  notes on one tone had been read as `151`, `91` and `69` vsyncs old, which a missed update cannot
+  explain, because it does not shorten the gap between two notes. Those ages were derived from the
+  voices' positions in a looped tone. Two of the three notes were keyed together `813` vsyncs
+  earlier and had looped. One missed update between them and the next note reproduces the samples
+  of all nine held voices in the save state
   ([settled](re-settled-threads/audio.md#what-keyed-theeders-held-notes-apart)).
-- **A cutscene's cut frame was short on its length, not its price.** `conc2`
-  `P2[12]`'s camera cut read as a view priced ten hblanks low in its decoration
-  and ground passes. Those passes price to retail's; the frame is `522` hblanks
-  from the `VSync` return, past the vblank `526` hblanks into its vsync pair, so
-  it runs three vsyncs. `uru`'s "ten-body actor pass" went the same way: every
-  pass is a little short, under an anchor saved on another emulator core
+- Cutscene camera cut in `conc2` `P2[12]`: the port's cost for the decoration and ground passes
+  had been read as ten hblanks too low. Those passes cost what retail's do. The frame itself is
+  `522` hblanks from the `VSync` return, which passes the vblank `526` hblanks into its vsync
+  pair, so it takes three vsyncs. `uru`'s "ten-body actor pass" had a similar cause: every pass is
+  slightly short, measured against a save state from another emulator core
   ([settled](re-settled-threads/field/camera-render.md#threads)).
-- **A script swaps the party leader with no press.** The swap controller
-  `FUN_801D27E0` read as a Square-edge machine alone; its state-0 arm also fires
-  on the leader's presence flag under a stepping script
-  (`0x801D294C..0x801D2990`), which is how `nilboa`'s tunnel ends and its Delilas
-  intro hand control on
-  ([the leader's flag](../subsystems/cutscene/script-helpers.md#a-script-hands-control-on-by-raising-the-leaders-flag)).
-- **The dance hall's top band was draw order, not beam edges.** The open
-  reading took the beams' error over the stage sign as which pass draws them.
-  Set packet by packet against the displayed pass's table, the engine's beams
-  stand on its corners; the table links them nearer than the sign's letters
-  and draws them over it, where the port's per-pixel depth cut them at the sign.
-  The hall goes through the field's per-prim leaves (`FUN_80043390`), so PSX
-  mode links it per primitive (its floor records at their farthest corner) and
-  `minigame_dance_retail_go_out` reads `1.000`
-  ([settled](re-settled-threads/rendering-camera.md#threads)).
-- **The pad exchange is half a blank's interrupt, not a small part of it.**
-  The interpreter's notes read the SIO exchange it skips as small beside the
-  rest of the vertical blank's interrupt. A PCSX-Redux profile of the handler
-  `FUN_8006D030` (which the kernel runs when the verifier `FUN_8006CFC8`
-  returns `1`) reads `12658` cycles a blank, flat, against the handler's own
-  `12700`: `5.9` hblanks a blank that no interpreter run had carried
-  ([a pass's window](../tooling/retail-frame-cost.md#a-passs-window-and-its-interrupts)).
-- **A semi-transparent quad links at its four corners' mean, not at each
-  triangle's centroid.** The blend pass read the centroid as "the GTE avg-Z the
-  table bins on"; the quad leaf `FUN_80043C6C` runs `AVSZ4` over all four
-  saturated `SZ` (`0x80043D58`), so a split quad's halves share one key. On
-  Mystic Shield's degenerate fan quads the centroid sorted the pit over the smoke
-  ([renderer port](../subsystems/renderer-port/link-order.md#the-battle-sorts-by-each-primitives-link)).
-- **Zenoir's creature cannot step over its victim.** The step-over reading took
-  the range window as the victim's size alone (`14 * 16`, 448 across) against a
-  510-unit stride. `FUN_8004E2F0(7, victim)` also sums the creature's size, read
-  off its cast record through `0x801C9348[4]` (`30` for Zenoir), so the window is
-  `(30 + 14) * 3 / 5 * 16 = 416` either side, and arm 8 exits on every walk
-  ([settled battle](re-settled-threads/battle.md)).
-- **The member who finished the fight strikes the victory pose, not the leader.**
-  The action SM's victory arm writes the acting slot `ctx[+0x13]` last:
-  `FUN_801E295C`'s `s5` is `ctx + 0x11` (`0x801E2994`), so its `sb v1,0x2(s5)`
-  stores (`0x801E66EC`, `0x801E6740`, `0x801E6760`) are `ctx[+0x13]` stores. A
-  search for `0x13(` offsets missed them and read the leader as the poser
+- Party leader swap: a script can swap the leader without a button press. The swap controller
+  `FUN_801D27E0` had been read as reacting only to the Square button. Its state-0 case also
+  responds to the leader's presence flag while a script is running (`0x801D294C..0x801D2990`),
+  which is how `nilboa`'s tunnel ending and its Delilas intro change the leader ([the leader's
+  flag](../subsystems/cutscene/script-helpers.md#a-script-hands-control-on-by-raising-the-leaders-flag)).
+- Light beams in the dance hall: the error over the stage sign came from the draw order. The
+  earlier reading attributed it to the pass that draws the beams. A packet-by-packet comparison
+  shows the engine's beams at retail's corners. Retail's ordering table links them nearer than the
+  sign's letters and draws them over it, while the port's per-pixel depth test cut them off at the
+  sign. The hall goes through the field's per-prim leaves (`FUN_80043390`), so PSX mode links it
+  per primitive (its floor records at their farthest corner) and `minigame_dance_retail_go_out`
+  reads `1.000` ([settled](re-settled-threads/rendering-camera.md#threads)).
+- Cost of the pad read: the controller exchange takes about half of the vertical blank's interrupt
+  time. The notes on the interpreter, which skips the SIO exchange, had described it as small. A
+  PCSX-Redux profile of the handler `FUN_8006D030` (which the kernel runs when the verifier
+  `FUN_8006CFC8` returns `1`) reads `12658` cycles a blank, flat, against the handler's own
+  `12700`: `5.9` hblanks a blank that no interpreter run had carried ([a pass's
+  window](../tooling/retail-frame-cost.md#a-passs-window-and-its-interrupts)).
+- Depth of semi-transparent quads: a quad is linked at the mean of its four corners. The port's
+  blend pass had used each triangle's centroid, read as "the GTE avg-Z the table bins on"; the
+  quad leaf `FUN_80043C6C` runs `AVSZ4` over all four saturated `SZ` (`0x80043D58`), so a split
+  quad's halves share one key. On Mystic Shield's degenerate fan quads, the centroid drew the pit
+  over the smoke ([renderer
+  port](../subsystems/renderer-port/link-order.md#the-battle-sorts-by-each-primitives-link)).
+- Range check in Zenoir's summon: the creature cannot step over its target. The earlier reading
+  computed the range window from the target's size alone (`14 * 16`, 448 across) against a
+  510-unit stride. `FUN_8004E2F0(7, victim)` also sums the creature's size, read off its cast
+  record through `0x801C9348[4]` (`30` for Zenoir), so the window is
+  `(30 + 14) * 3 / 5 * 16 = 416` either side, and arm 8 exits on every walk ([settled
+  battle](re-settled-threads/battle.md)).
+- Victory pose: it is played by the party member who finished the fight. The action state
+  machine's victory case writes the acting slot `ctx[+0x13]` last: `FUN_801E295C`'s `s5` is
+  `ctx + 0x11` (`0x801E2994`), so its `sb v1,0x2(s5)` stores (`0x801E66EC`, `0x801E6740`,
+  `0x801E6760`) are `ctx[+0x13]` stores. A search for `0x13(` offsets missed them, which led to
+  the reading that the leader poses
   ([settled](re-settled-threads/battle/actions.md#battle-end---the-results-sequencers-timeline-and-who-strikes-the-pose)).
 
 ## Field / locomotion
 
 | Thread | Status | What is known | What would close it |
 |---|---|---|---|
-| What parts the long cutscenes from retail's clock? | open (narrowed to a few films' frame cost) | Of `63` filmed beats `62` end within `4` vsyncs of retail and the camera differs on `1.0%` of the set's vsyncs ([cutscene films](../tooling/walk-film.md#cutscene-films)). What is left is frame cost on a rung's edge: `korb3` `P2[2]` runs `8` vsyncs late from its first boxes, and `uru` `P2[32]` / `P2[34]` hold another camera through their emitter beat. Grade `capture`. | `korb3`'s frames from vsync `495` priced against retail's on the film's own anchor, then `uru`'s emitter beat ([write-up](#the-cutscene-films-that-end-off-retail)). |
+| Why do some long cutscenes run at a different speed from retail? | open (narrowed to a few films' frame cost) | Of `63` filmed beats `62` end within `4` vsyncs of retail and the camera differs on `1.0%` of the set's vsyncs ([cutscene films](../tooling/walk-film.md#cutscene-films)). The remaining differences are in frames whose cost is close to a threshold of the frame step: `korb3` `P2[2]` runs `8` vsyncs late from its first boxes, and `uru` `P2[32]` / `P2[34]` hold another camera through their emitter beat. Grade `capture`. | `korb3`'s frames from vsync `495` priced against retail's on the film's own anchor, then `uru`'s emitter beat ([write-up](#the-cutscene-films-that-end-off-retail)). |
 
 ### The cutscene films that end off retail
 
-**Known.** [`cutscene-films.py`](../../scripts/ci/cutscene-films.py) plays a beat on both sides and reads the engine's lag at every stop of the record's program counter ([cutscene films](../tooling/walk-film.md#cutscene-films)). A negative lag is the engine ahead. Over the set the summed last-op lag reads `12` vsyncs, the summed widest `37`, and the camera is off on `1717` of `194607` vsyncs. Every field cost term is on by default ([the terms together](../subsystems/engine/frame-cost-terms.md#the-field-cost-terms-together)). The films that still part:
+**Known.** [`cutscene-films.py`](../../scripts/ci/cutscene-films.py) plays the same scene in the port and in retail, and measures the engine's lag at every stop of the record's program counter ([cutscene films](../tooling/walk-film.md#cutscene-films)). A negative lag is the engine ahead. Over the set the summed last-op lag reads `12` vsyncs, the summed widest `37`, and the camera is off on `1717` of `194607` vsyncs. Every field cost term is on by default ([the terms together](../subsystems/engine/frame-cost-terms.md#the-field-cost-terms-together)). The films that still differ:
 
-| Film | Last op | Widest | Camera off | Where it parts |
+| Film | Last op | Widest | Camera off | Where it differs |
 |---|---|---|---|---|
 | `korb3` `P2[2]` | `+8` | `10` | `481` of `5500` | `+4` at `+0x1CD` (vsync `495`), then by ones to `+10` at `+0xC46`; yaw and pitch from vsync `545` |
 | `uru` `P2[32]` | `-1` | `2` | `592` of `2169` | pitch from vsync `468` (`+0x2E0`), `-2` from `+0x2E3` |
@@ -148,8 +144,8 @@ stays short: an older correction leaves it and keeps its row in the
 
 Grade `capture`.
 
-Two of the set's anchors stand over their films. `uru_field_run` and `korb3_field_walk` were saved on PCSX-Redux's interpreter core, and a profile of the same frames on that core (`autorun_field_frame_profile.lua`) reads `453..455` and `436..438` hblanks where the recompiler's films read `446..448` and `430..432` ([a frame's interrupts](../subsystems/engine/frame-cost-terms.md#a-frames-interrupts)).
-So the model, anchored on the state's ring, starts each of those films about `7` hblanks dear. On the films' own opening level (`cutscene-films.py --film-anchor`) `korb3` `P2[2]`'s camera is off on `302` vsyncs and `uru` `P2[32]`'s on `487`, while `uru` `P2[30]` and `P2[34]` rise ([the film anchor](../tooling/walk-film.md)). Grade `capture`.
+Two of the save states the films start from carry higher frame costs than their films. `uru_field_run` and `korb3_field_walk` were saved on PCSX-Redux's interpreter core, and a profile of the same frames on that core (`autorun_field_frame_profile.lua`) reads `453..455` and `436..438` hblanks where the recompiler's films read `446..448` and `430..432` ([a frame's interrupts](../subsystems/engine/frame-cost-terms.md#a-frames-interrupts)).
+The model takes its starting cost from the state's ring, so it starts each of those films about `7` hblanks too high. On the films' own opening level (`cutscene-films.py --film-anchor`) `korb3` `P2[2]`'s camera is off on `302` vsyncs and `uru` `P2[32]`'s on `487`, while `uru` `P2[30]` and `P2[34]` rise ([the film anchor](../tooling/walk-film.md)). Grade `capture`.
 
 On that level the model prices `uru`'s emitter beat (vsyncs `718..810` of `P2[34]`) `10..13` hblanks under retail, which the anchor's `7` hides. `retail-exec frame-cost` on states of the beat (`captures/film-retail/_w81-s3/uru_p2_34_states`, vsync `790`) puts the shortfall in every pass a little: the tick passes `46` against `51` hblanks (the parts' ticks and an emitter's spawning tick, `3515` cycles against `838` idle), the actor pass `380` against `384`, the decoration `112` against `114`, the ground `162` against `163.5`, the work outside the passes `4` against `6`.
 Against that, a frame across two vblanks reads `19.5..20` hblanks over its interrupt-free work in these films where the model charges `22.6`. Grade `capture`.
@@ -169,9 +165,9 @@ The pre-Songi box frames (`garmel_songi`, states `_w80-s1/songi_box`) read `250.
 
 On `film_117`'s first frame `retail-exec field-units` itemises the decoration pass at `274048` cycles against the port's `272408`: the box cells with a record the gate does not draw take a `139`-cycle path the model prices at `99` (`16` of `17` such cells countable from the table), and the fog walk keeps `48` half-sheets where the model counts the `34` it links (the `14` below row `0xF0` are kept, not drawn). Priced, the record cells add `0.2` hblanks and move neither cue.
 
-One clip law is unread. An `A2` poke runs the clip tick `FUN_800204F8` at the op (`jal` at `0x801DEAB4`) and the actor's own tick `FUN_8003BC08` runs it again (`0x8003BDC4`), so a poked clip takes two steps on its bind frame, which `2740` of `2803` paired binds over the films read. Clips `9` and `16` behind a `B1 <id> 18` (the party-bank bit rising) read one step on `19` of `32` binds. Skipping the actor's own step on every bind is not the law: it moves the films' summed last op several-fold. Grade `disassembly` + `capture`.
+One rule for clip timing is not yet understood. An `A2` poke runs the clip tick `FUN_800204F8` at the op (`jal` at `0x801DEAB4`) and the actor's own tick `FUN_8003BC08` runs it again (`0x8003BDC4`), so a poked clip takes two steps on its bind frame, which `2740` of `2803` paired binds over the films read. Clips `9` and `16` behind a `B1 <id> 18` (the party-bank bit rising) read one step on `19` of `32` binds. Skipping the actor's own step on every bind is not the law: it moves the films' summed last op several-fold. Grade `disassembly` + `capture`.
 
-What the films closed is in the settled register ([scripts](re-settled-threads/field/scripts.md), [camera and drawing](re-settled-threads/field/camera-render.md)), and the readings they overturned in the falsified one ([field scripts](re-do-not-re-walk/field-scripts.md), [measurement](re-do-not-re-walk/measurement.md)).
+Questions the films have answered are in the settled register ([scripts](re-settled-threads/field/scripts.md), [camera and drawing](re-settled-threads/field/camera-render.md)), and the readings they overturned in the falsified one ([field scripts](re-do-not-re-walk/field-scripts.md), [measurement](re-do-not-re-walk/measurement.md)).
 
 **Next step.** `korb3` `P2[2]` first, since it is the one film past `4` vsyncs: price its frames from vsync `495` (`retail-exec frame-cost` on a state inside the first box run) against the model on the film's own anchor, to tell the boxed frames' price from the anchor's `7` hblanks. Then `uru`'s emitter beat: the parts' ticks and the spawning tick, which are the largest of the per-pass shortfalls. Then which `A2` binds skip the actor's own clip step (a list-order or party-bank read of `FUN_8003BC08`'s callers), and what parts `deroa` `P2[9]`'s `rand()` stream from retail's on vsync `2804`.
 
@@ -179,7 +175,7 @@ Answered questions: [settled field / locomotion](re-settled-threads/field.md), [
 
 ## Battle / rendering
 
-Most live hunts in this area are about pacing rather than law: the port's battle frames carry retail's poses, and what parts a film from its recording is which vsync a pass lands on. That is the frame step, the count of vsyncs a battle frame takes, which follows from the frame's own cost. A row's write-up below the table holds the measurements.
+Most open questions in this area are about timing. The port's battle frames show retail's poses, and the remaining differences between a film and its recording are in the vsync on which a frame appears. That depends on the frame step, the number of vsyncs a battle frame takes, which follows from the cost of the frame. A row's write-up below the table holds the measurements.
 
 | Thread | Status | What is known | What would close it |
 |---|---|---|---|
@@ -365,7 +361,8 @@ No draw term stands behind the worst rows: on the recording's steps Dragon Fangs
 
 **The base under a close shot.** `battle_jou_party_gala_super_ironhead_super_open` stands with one Theeder alive and costs `442` hblanks a bare `0x1E` frame, where the action-state table's full-party row is `622`. The census counts what the shot links, so it holds this case: the film's frames are off retail's step on `2` of `223`, both within `25` hblanks of an edge.
 
-**An arts shout's own pass.** The commit that issues the shout costs over `0x2D0` itself (Tri-Somersault's `--cd-trace` recording issues `SeekL` inside frames `1509` and `1539`), and the seek timing loads it ([an arts shout's seek](../subsystems/battle-stage-camera/frame-cost-cd.md#an-arts-shouts-read)). On Slash Kick and Sonic Javelin the shout's first polled frame runs `6` and `7` vsyncs on both sides and the next `8`, but on step `3` where retail's runs `4`: retail's commit frame costs over `0x2D0` (Sonic Javelin's `737` on a `--cd-trace` recording, its `CdlSetloc` / `CdlSeekL` interrupts `8` hblanks of it) and the port's `714`. Adding the three interrupts to the cue pass seats retail's step on Sonic Javelin and the film falls `.9664` to `.9506`, so it is not ported. Grade `capture`.
+**An arts shout's own pass.** The commit that issues the shout costs over `0x2D0` itself (Tri-Somersault's `--cd-trace` recording issues `SeekL` inside frames `1509` and `1539`), and the seek timing loads it ([an arts shout's seek](../subsystems/battle-stage-camera/frame-cost-cd.md#an-arts-shouts-read)). On Slash Kick and Sonic Javelin the shout's first polled frame runs `6` and `7` vsyncs on both sides and the next `8`, but on step `3` where retail's runs `4`: retail's commit frame costs over `0x2D0` (Sonic Javelin's `737` on a `--cd-trace` recording, its `CdlSetloc` / `CdlSeekL` interrupts `8` hblanks of it) and the port's `714`.
+Adding the three interrupts to the cue pass seats retail's step on Sonic Javelin and the film falls `.9664` to `.9506`, so it is not ported. Grade `capture`.
 
 **A polled frame's length.** On retail's trajectory (`--cd-trace` recordings, each engine pass on the recording's step) a fully polled frame that draws the grid costs `3.11` times the leaves' work at the median, `3.08` to `3.16` film by film, and `2.90` times its own cost less the CD interrupt spans on every film. Over those `356` frames the span lands on retail's vsync count for `.86` at a ratio of `3.1` and `.77` at `3.2` (`frame_clock::ARTS_SHOUT_CENSUS_RATIO_MILLI`). A plain run still reads better at `3.2`: with `3.11` the set's mean reads `.9821` (Tornado Flame `-.0196`, Dragon Fangs `-.0104`), so the default stays ([an arts shout's window](../subsystems/battle-stage-camera/frame-cost-cd.md#an-arts-shouts-window)). Grade `capture`.
 
@@ -398,7 +395,8 @@ each frame's image seated in the retail interpreter (`battle-cost --frame-image 
 
 The port's opposite steps were the still harness's, not its price. The retail-compare child seats the capture's step (`LEGAIA_BATTLE_FRAME_STEP='3,51'` on Theeder, `'3,52'` on Nighto) with the party cost step off, which is where `2` and `3` came from. Run plain on Mednafen's drive (`LEGAIA_BATTLE_CD_TIMING=mednafen`, the cast-sequence recorder `LEGAIA_DIAG_CAST_SEQ`), the port prices both close-ups `505` then `460` and both flashes a flat `460..462` (`measured_frame_cost`'s full-party row, read off PCSX-Redux's steps): Theeder's flash runs `3` four passes then `2`, Nighto's `2` throughout. Grade `capture`.
 
-The census links what retail links under the flash. The Mednafen state is saved about `22` vsyncs into `0x34`, not on its first pass: the caster's cast clip loops on cursors `128..136` and leaves the loop `20` vsyncs before `0x35` on Mednafen, the port and PCSX-Redux alike, and `0x34` runs `60` vsyncs on the port and on PCSX-Redux's Nighto film (`_w69-seru/films/s85`). Held at that place, the port's census reads `506`, `505`, `498`, `462`, `449`, `437` and `422` where retail's table links `507`, `471`, `461`, `444`, `428` and `398`; both drop to the backdrop's `40` / `41` on the same pass, when the caster's body leaves the draw tick (`FUN_8001ADA4` stops calling the body draw `FUN_80048A08`; seated in the interpreter, `--mode groups`), and both fall to `24` / `25` by `0x35`.
+The census links what retail links under the flash. The Mednafen state is saved about `22` vsyncs into `0x34`, not on its first pass: the caster's cast clip loops on cursors `128..136` and leaves the loop `20` vsyncs before `0x35` on Mednafen, the port and PCSX-Redux alike, and `0x34` runs `60` vsyncs on the port and on PCSX-Redux's Nighto film (`_w69-seru/films/s85`). Held at that place, the port's census reads `506`, `505`, `498`, `462`, `449`, `437` and `422` where retail's table links `507`, `471`, `461`, `444`, `428` and `398`;
+both drop to the backdrop's `40` / `41` on the same pass, when the caster's body leaves the draw tick (`FUN_8001ADA4` stops calling the body draw `FUN_80048A08`; seated in the interpreter, `--mode groups`), and both fall to `24` / `25` by `0x35`.
 Before that place the port's `1031` packets are three bodies the close-up still frames, which the recording holds no frame of. From it on retail draws the caster's body alone: every other body keeps its lit word (`0x20080200` until `0x35`'s hide), and the draw tick leaves it out, as the port's draw plan does a pass or two later. Grade `capture`.
 
 Priced on the census on the console clock (`WorldToggles::battle_summon_opening_census`, on by default, `LEGAIA_BATTLE_SUMMON_OPENING_CENSUS=0` lowers it), the per-vsync step through `0x33..0x35` against the four Mednafen recordings (`_w73-s21/mednafen-summons`, aligned on `0x35`'s entry) reads `.797` on Nighto against `.464` on the band's row, `.895` on Swordie against `.737`, `.688` on Theeder against `.645`, and `.942` on Orb either way. Nighto's flash runs `3` to `33` vsyncs before `0x35` (retail `34`), then `2`, and enters `0x35` at `1`; Swordie's falls to `1` `13` vsyncs before (retail `16`). Grade `capture`.
@@ -449,18 +447,18 @@ Answered questions: [settled measurement + corpus](re-settled-threads/measuremen
 
 A thread belongs here when:
 
-1. There is something *specific* that would close it - a probe to run, a dump to read, a function to port. "Generally understand X better" is not closable; skip.
+1. There is something *specific* that would close it - a probe to run, a dump to read, a function to port. "Generally understand X better" cannot be closed and does not qualify.
 2. The next step is non-obvious from the code or git log. If `grep` would surface it, no row needed.
-3. The detail lives elsewhere (a docs page, a disassembly dump). The row is the pointer, not the analysis.
+3. The detail lives elsewhere (a docs page, a disassembly dump). The row links to the analysis and does not repeat it.
 
-A row states three things plainly: the question, what is known with the grade of the evidence behind it, and the next step. A row with no next step is not a live hunt; a measurement with no question belongs on the page of the subsystem it measures.
+A row states three things plainly: the question, what is known with the grade of the evidence behind it, and the next step. A question without a next step does not belong here, and a measurement without a question belongs on the page of the subsystem it measures.
 
-When the thread closes, move its answer to the matching area of [`re-settled-threads.md`](re-settled-threads.md) with an evidence grade, move any reading it disproved to [`re-do-not-re-walk.md`](re-do-not-re-walk.md) with its reasoning, and delete the row here. Do not leave a "closed here" note behind: this page lists live hunts only.
+When the thread closes, move its answer to the matching area of [`re-settled-threads.md`](re-settled-threads.md) with an evidence grade, move any reading it disproved to [`re-do-not-re-walk.md`](re-do-not-re-walk.md) with its reasoning, and delete the row here. Do not leave a "closed here" note behind: this page lists only open questions.
 
 ## Related pages
 
-- [`re-settled-threads.md`](re-settled-threads.md) - the answered questions, each with an evidence grade. Check here before opening a hunt.
-- [`re-do-not-re-walk.md`](re-do-not-re-walk.md) - the falsified hypotheses, reasoning intact.
+- [`re-settled-threads.md`](re-settled-threads.md) - the answered questions, each with an evidence grade. Check here before opening a thread.
+- [`re-do-not-re-walk.md`](re-do-not-re-walk.md) - the falsified hypotheses, with their reasoning.
 - [`docs/tooling/port-catalog.md`](../tooling/port-catalog.md) - per-function dumped x documented x ported x ignored axes. `port-catalog.py --missing-ports` is the function-level companion to this page's question-level index.
 - [`docs/reference/functions.md`](functions.md) - canonical function directory; the place to learn what a `FUN_<addr>` mentioned in a row does.
 - [`scripts/ci/port-catalog-ignore.toml`](../../scripts/ci/port-catalog-ignore.toml) - addresses explicitly *not* worth investigating (statically-linked PsyQ infra). Disjoint from this page.

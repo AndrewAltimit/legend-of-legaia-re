@@ -1,30 +1,29 @@
 # Falsified RE readings - do not re-walk
 
-Hypotheses about Legaia's runtime that were disproved, kept with their
-reasoning intact. The reasoning is the deliverable: each of these is a
-*plausible* reading of the bytes, and knowing why it is wrong is worth more
-than the row it occupies. Check here when a reading looks obvious - somebody may
-already have spent a week disproving it.
+This register lists hypotheses about Legaia's runtime that were disproved, with
+the reasoning. Each was a *plausible* reading of the data, so the same idea is
+likely to occur to someone else. Check here before relying on a reading that
+looks obvious.
 
 Every entry has the same three parts: the **tempting reading** and why it is
 tempting, **why it is wrong** (the decisive instruction, capture or count), and
-**what is true instead**, with a link to the page that owns the answer. Each
-area page opens with a table of one-line entries (`Thread | Verdict | Why`, the *Why*
-cell starting "Plausible: ..."); an entry that needs more room is a `###`
-section after the table.
+**what is true instead**, with a link to the page that holds the answer. Each area
+page opens with a table of one-line entries (`Thread | Verdict | Why`, the *Why* cell
+starting "Plausible: ..."); an entry that needs more room is a `###` section after
+the table.
 
-Rows here are terminal. If new evidence reopens one, move it back to
+If new evidence reopens a row, move it back to
 [`open-rev-eng-threads.md`](open-rev-eng-threads.md) rather than editing the
-verdict in place - the falsification trail is what makes the row useful. The
+verdict in place, so that the record of why it was rejected is kept. The
 answered questions are in [`re-settled-threads.md`](re-settled-threads.md).
 
-Two falsification classes recur often enough to name up front. **VA aliasing**:
-a bare virtual address (VA) is not an identity, because the overlay code images
-the game loads at runtime share RAM windows, so slot-A and slot-B overlays host
+Two causes account for many of the entries. **VA aliasing**: a virtual address
+(VA) alone does not identify a function, because the overlay code images the
+game loads at runtime share RAM windows, so slot-A and slot-B overlays host
 different code at the same VA and a dump labelled by address can be a different
 function entirely. **Ghidra's collapsed switch**: a jump table's arms can render
-as bare `break`s or as fake `FUN_x` calls, inventing opcode semantics that the
-raw table does not have. Both have produced multiple entries in the area pages.
+as bare `break`s or as fake `FUN_x` calls, which suggests opcode behaviour that
+the raw table does not have.
 
 This page is the index. The readings themselves live in one page per area under
 [`re-do-not-re-walk/`](re-do-not-re-walk/battle.md):
@@ -35,12 +34,12 @@ This page is the index. The readings themselves live in one page per area under
 | [Battle / arts / level-up](#battle--arts--level-up) | [`battle-casts.md`](re-do-not-re-walk/battle-casts.md), [`battle-presentation.md`](re-do-not-re-walk/battle-presentation.md), [`battle.md`](re-do-not-re-walk/battle.md) | Battle load, the action state machine, damage, the HUD, Muscle Dome, boss softlocks. |
 | [Audio / sound driver](#audio--sound-driver) | [`audio.md`](re-do-not-re-walk/audio.md) | Sound driver, SPU transfers, audio-level globals. |
 | [Title / boot / overlays](#title--boot--overlays) | [`title-boot-overlays.md`](re-do-not-re-walk/title-boot-overlays.md) | Boot order, the title screen and overlay identity. |
-| [Containers / placeholder slots](#containers--placeholder-slots) | [`containers.md`](re-do-not-re-walk/containers.md) | PROT entries, placeholder slots and stream layouts - most born of the over-reading entry size. |
+| [Containers / placeholder slots](#containers--placeholder-slots) | [`containers.md`](re-do-not-re-walk/containers.md) | PROT entries, placeholder slots and stream layouts - most of them caused by an entry size that read past the end. |
 | [Field / locomotion](#field--locomotion) | [`field-scripts.md`](re-do-not-re-walk/field-scripts.md), [`field.md`](re-do-not-re-walk/field.md) | Field overlay: locomotion, move-VM opcodes, the prologue grade, phantom function entries. |
 | [No overlay function lives below `0x801CE818`](#no-overlay-function-lives-below-0x801ce818) | [`overlay-band.md`](re-do-not-re-walk/overlay-band.md) | Slot A begins at `0x801CE818`; a "function" printed below it belongs to no runtime image. |
 | [Menus / UI](#menus--ui) | [`menus-ui.md`](re-do-not-re-walk/menus-ui.md) | The pause menu and the window-widget interpreter. |
-| [Rendering / camera](#rendering--camera) | [`rendering-camera.md`](re-do-not-re-walk/rendering-camera.md) | Readings about the draw path - including one where the instrument measuring a defect was producing it. |
-| [Measurement readings](#measurement-readings) | [`measurement.md`](re-do-not-re-walk/measurement.md) | Claims about the project's own instruments. A count can be right while the story attached to it is wrong. |
+| [Rendering / camera](#rendering--camera) | [`rendering-camera.md`](re-do-not-re-walk/rendering-camera.md) | Readings about the draw path - including a defect that was produced by the tool measuring it. |
+| [Measurement readings](#measurement-readings) | [`measurement.md`](re-do-not-re-walk/measurement.md) | Claims about the project's own instruments. In several, the count was right and the explanation for it was wrong. |
 
 The sections below list each area's detailed write-ups. The anchors on this page are the ones those
 write-ups had when the register was a single page, so an older link to `re-do-not-re-walk.md#<reading>`

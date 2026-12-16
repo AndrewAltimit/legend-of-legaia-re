@@ -3,9 +3,9 @@
 Reverse-engineering questions about Legaia's runtime that have an answer, with
 the evidence that answer rests on. Each thread is a question, its answer, an
 evidence grade, a provenance citation (function or instruction address, PROT
-entry, capture) and a link to the format or subsystem page that owns the
-detail. This is the archive half of the register: the live hunts are on
-[`open-rev-eng-threads.md`](open-rev-eng-threads.md), and the disproved readings
+entry, capture) and a link to the format or subsystem page that holds the
+detail. Questions still open are on
+[`open-rev-eng-threads.md`](open-rev-eng-threads.md), and disproved readings are
 on [`re-do-not-re-walk.md`](re-do-not-re-walk.md).
 
 This page is the index. The threads themselves live in one page per area under
@@ -23,14 +23,14 @@ This page is the index. The threads themselves live in one page per area under
 | [Rendering / camera](#rendering--camera) | [`rendering-camera.md`](re-settled-threads/rendering-camera.md) | Primitive dispatch, lighting, depth cue, ordering table, camera roll |
 | [Measurement + corpus](#measurement--corpus) | [`measurement-corpus.md`](re-settled-threads/measurement-corpus.md) | What the dump corpus, coverage instruments and audits do and do not show |
 
-Read a row before starting work that depends on it. `resolved` is a claim, not
-a warranty - which is what the evidence column is for.
+Read a row before starting work that depends on it. `resolved` answers can
+still be wrong, so check the evidence column before relying on one.
 
 ## The evidence column
 
-Every row is graded by what its own stated evidence actually rests on. Where a
-row cites more than one kind, it is graded by the **weakest load-bearing**
-claim, because that is the one that breaks the conclusion if it is wrong.
+Every row is graded by what its own stated evidence rests on. Where a row
+cites more than one kind, it is graded by the weakest claim its conclusion
+depends on.
 
 | Grade | The row cites |
 |---|---|
@@ -39,29 +39,25 @@ claim, because that is the one that breaks the conclusion if it is wrong.
 | `decompiled-C` | Ghidra's C output, a `FUN_x(...)` call signature, a Ghidra label or plate comment, or a claim about store order / store count / a boolean operator with no instruction behind it. |
 | `inference` | Reasoning from surrounding facts, corpus absence, or analogy, with no direct evidence cited. |
 
-**`decompiled-C` is the re-audit bucket, not a wrong-answer bucket.** It marks
-a claim nobody has confirmed against instructions. Most are probably right;
-the point is that none of them has been checked, and the claims that re-audits
-have falsified were of this grade. Three shapes carry most
-of that risk - evidence citing a `FUN_x(a, b)` call signature or a
-`funcs/<addr>.txt` dump rather than instructions; any claim about store
-*order* or store *count*; and any claim about which boolean operator a
-predicate uses. The artifact catalogue is
-[`ghidra.md` § decompiler artifacts](../tooling/ghidra.md#decompiler-artifacts-that-have-produced-false-claims).
+`decompiled-C` marks a claim that nobody has yet confirmed against the instructions; it does not
+mean the claim is wrong. Most are probably right, but none has been checked, and the claims that
+re-audits have falsified were of this grade. Three kinds of claim carry most of that risk:
+evidence citing a `FUN_x(a, b)` call signature or a `funcs/<addr>.txt` dump rather than
+instructions; any claim about store *order* or store *count*; and any claim about which boolean
+operator a predicate uses. The artifact catalogue is [`ghidra.md` § decompiler
+artifacts](../tooling/ghidra.md#decompiler-artifacts-that-have-produced-false-claims).
 
-**A `disassembly` grade is only as good as the addresses in its cell.** A row
-that names a `FUN_x` and a behaviour but no instruction address reads the same
-as one that was checked, and is the same bucket in practice: re-audits of such
-rows have found a "nothing increments it" beside an `addiu 1`, a "neither
-subtracts HP" beside two `sh 0x14c` stores, and a pad test sitting in a hole in
-a function dump. A row that has been checked carries the addresses that settle
-it; one that has not is a claim to re-read against the listing before work
-depends on it.
+A `disassembly` grade needs the instruction addresses in its cell. A row that
+names a `FUN_x` and a behaviour without an instruction address should be
+treated as unchecked: re-audits of such rows have found a "nothing increments
+it" beside an `addiu 1`, a "neither subtracts HP" beside two `sh 0x14c` stores,
+and a pad test in a gap in a function dump. A checked row gives the addresses
+that prove it; read any other against the listing before work depends on it.
 
-`inference` is not weaker than `decompiled-C` so much as differently exposed:
-an inference row usually says so out loud ("the structural rule supersedes the
-snapshot", "no image claims them as functions"), and its failure mode is a
-missing counter-example rather than a misread instruction.
+`inference` is not necessarily weaker than `decompiled-C`. An inference row
+usually states its reasoning ("the structural rule supersedes the snapshot",
+"no image claims them as functions"), and it fails when a counter-example was
+missed rather than when an instruction was misread.
 
 ## How a thread is laid out
 
