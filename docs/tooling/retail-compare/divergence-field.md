@@ -2,7 +2,9 @@
 
 Part of the [retail comparison corpus](../retail-compare.md): field divergences from script history, entry flags and wall / floor geometry.
 
-## Bystanders the make-way step is still moving
+<a id="bystanders-the-make-way-step-is-still-moving"></a>
+
+## Bystanders during the make-way step
 
 A melee's bystanders step out of the attacker's lane for as long as the countdown
 `ctx[+0x6D6]` lasts: the action SM's shared tail (`0x801E6824..0x801E6934`) moves every
@@ -25,7 +27,9 @@ capture: Vahn clear, Gala `0x83000000`), where on the displayed ground it ghosts
 whom retail draws solid. A film runs on
 from the RAM's ground, so `cast-sequence.py` drops the seat. A harness seat.
 
-## A rung's phase is time since the install
+<a id="a-rungs-phase-is-time-since-the-install"></a>
+
+## Phase of the floor ladder
 
 Op `4C 90` sets a rung of the floor ladder swinging (`FUN_801DA930`), and nothing
 damps it, so where it stands at a capture is how long the scene has run. `concnow`'s
@@ -36,7 +40,9 @@ state's own oscillators are written over the engine's
 `World::seed_floor_ladder`) at the headless sample, and on the capture frame taken
 back by the display lag (`LEGAIA_SEAT_FLOOR_BOBS`).
 
-## A glide's start pose is history
+<a id="a-glides-start-pose-is-history"></a>
+
+## Glide start pose
 
 `concnow_field_door_hop` is caught `9` of `120` frames into the `45 07` glide before
 `P2[13]`'s `WaitFrames`, and that glide sets out from the live globals, so its start
@@ -51,7 +57,9 @@ retail's progress, the headless sample on the RAM's and the child on the display
 pass's. It takes only when the block's ends are the engine's own: a wrong endpoint is a
 wrong shot and goes on reading as one.
 
-## A scripted shot draws the globals
+<a id="a-scripted-shot-draws-the-globals"></a>
+
+## Scripted shots
 
 `taiku2_field_door_hop` opens on a `45 07` snap and a `600`-frame `45 07` glide in one
 slice. The `camera` channel read `1` while the frame sat `25` px off, because the
@@ -67,7 +75,9 @@ now live on an object target, and an object's leg spends the frame step once a g
 frame: at step `1` the `64 * s / 128` step truncates to nothing, at step `2` it moves
 one unit, which is `2135` in the state from the `A3 14 10 0F` seat at `1984`.
 
-## A script-held height is not a footing
+<a id="a-script-held-height-is-not-a-footing"></a>
+
+## Script-held height
 
 Op `0x4C` nibble-4 sub-2 ramps an actor's `+0x8E` and, while the actor's
 `+0x10 & 0x20000000` is up, writes `world_y = -value` over whatever the floor
@@ -80,16 +90,16 @@ and retail's `Y` there is not a floor reading.
 
 ## The region selector band and the entry order
 
-A field entry script typically carries a one-hot **region selector** in
+A field entry script typically carries a one-hot region selector in
 `0x19B..0x1AA`: its init clears the band, and each pass of its per-frame body
 walks op `0x42` mode 0 over the region-type mask `_DAT_8007B8F4` and, on a
 region whose bit is not yet the selected one, clears the band, sets that
-region's bit and re-applies its view window (op `0x46`) and camera region.
-The bit therefore records the mask the system loop last read - a latch of
-where the player last landed, not of the tile underfoot
-([field-locomotion](../../subsystems/field-locomotion/trigger-block.md#the-region-type-mask-is-a-latch)) -
-and the system SM `FUN_801DA51C` runs no pass while a
-record holds the player ([script-vm](../../subsystems/script-vm/engagement.md)).
+region's bit and re-applies its view window (op `0x46`) and camera region. The
+bit therefore records the mask the system loop last read - a latch of where the
+player last landed, not of the tile underfoot
+([field-locomotion](../../subsystems/field-locomotion/trigger-block.md#the-region-type-mask-is-a-latch))
+- and the system SM `FUN_801DA51C` runs no pass while a record holds the player
+([script-vm](../../subsystems/script-vm/engagement.md)).
 
 `cort_evolved_approach_cutscene` holds `0x19F` while `jouind P2[4]` has Vahn
 on region type 3, where the body would select `0x19E`: retail chose `0x19F` at
@@ -178,10 +188,12 @@ that box, because the opening record took the player before the loop ran a
 pass at all. A seed that runs the loop at the seat picks brown, which shows
 through the semi-transparent sea, so the opening states start their record
 at the install pass
-([a record that took the player at the install pass](mid-script.md#a-record-that-took-the-player-at-the-install-pass)), and the
+([records that take the player at the install pass](mid-script.md#a-record-that-took-the-player-at-the-install-pass)), and the
 selector bit and the colour stay down as retail's do.
 
-## A pre-fight flag runs the entry's post-battle branch
+<a id="a-pre-fight-flag-runs-the-entrys-post-battle-branch"></a>
+
+## Pre-fight flags
 
 A scripted fight's pending flag is still up in a capture of the fight. In
 `town01` and `town0b` that flag is what the entry script tests for the
@@ -199,7 +211,7 @@ the field camera the fight inherits its entry yaw from stays where the seat
 left it. Retail's own return agrees: `v0_1_post_battle_tetsu_town` holds
 `0x19D` down.
 
-The seed therefore holds the fight's **entry latches** back from the
+The seed therefore holds the fight's entry latches back from the
 landing and raises them once the field has settled, where retail's record
 raised them (`retail_compare_battle::entry_latches`,
 `RetailBattle::entry_latches`; the image child lands the same save and
@@ -272,13 +284,13 @@ like the others - `terra_party_battle` landed with it up, ran Terra's comment
 inside the settle window and entered the fight with the system loop parked
 behind the box (`0x528` down). Two more rules follow from the same tail:
 
-- **A battle-id fight never ran it.** The boss casts captured in `jou` were
+- A battle-id fight never ran it. The boss casts captured in `jou` were
   entered by a development launcher (battle-id word `0x8007B7FC` non-zero), not
   by the field entity, and hold the victory latch of an earlier fight right
   through theirs. The seed's forced entry is the field's, so on such a capture
   the three flags the tail wrote go back to the capture's own
   (`RetailBattle::battle_id`, `BATTLE_ENTRY_TAIL_FLAGS`).
-- **Nor did a Muscle Dome leg.** The arena's fight start (`FUN_801D1510`,
+- Nor did a Muscle Dome leg. The arena's fight start (`FUN_801D1510`,
   battle-init map id `0x4C6`) enters the leg, so a later leg's capture holds
   the victory latch the leg before it raised, and the tail flags go back to
   the capture's here as well (`RetailBattle::dome_leg`). The leg has no
@@ -289,7 +301,7 @@ behind the box (`0x528` down). Two more rules follow from the same tail:
   `0x509` as the return from the dome (`75 09` · `65 09` at `+0x181`), so a
   landing with it up ran the return and cleared it. The leg captures read
   `flags` `1.0` against `.996`.
-- **The victory latch is read at the phase.** The results sequencer raises
+- The victory latch is read at the phase. The results sequencer raises
   `0x35` on the results frame (`FUN_8004E568`, `0x8004EECC`). Flags are
   otherwise read at the first prompt, before the drive; on a drive that
   reached its phase this one bit is read there, as a victim's HP is
@@ -320,7 +332,9 @@ SET, in a record the scene-entry script does not spawn, is held back with the
 window arms (`man_field_scripts::walk_battle_record_flag_sets`), and the
 `gaza2` battle captures read `flags` `1.0` against `.995`.
 
-## A fight entered without a position snapshot
+<a id="a-fight-entered-without-a-position-snapshot"></a>
+
+## Fights without a position snapshot
 
 The save window's position snapshot (`0x80084568` / `0x8008456C`) is written
 by the mode-change prologue `FUN_80016230` only when the field run is the mode
@@ -346,7 +360,9 @@ tile). That is the region the player last landed in, not the position: nothing i
 the state records the latter, and nothing a battle channel reads depends on
 it.
 
-## A flag the entry raises on every load
+<a id="a-flag-the-entry-raises-on-every-load"></a>
+
+## Flags raised on every load
 
 `rikuroa`'s entry script raises the fog gate and sets flag `0x01F` on every
 load (`4C 30`, `50 1F` at `P1[0]` `+0x47`); the Genesis Tree beat `P2[54]`
@@ -381,7 +397,9 @@ re-entry's `P2[50]` set the flag: the state holds every lane at `0x1000` with `0
 A card load of that save seats the objects with the flag already set, so the
 engine draws the full tree where retail's frame shows the withered one.
 
-## A view-window zone flag the battle seat raises
+<a id="a-view-window-zone-flag-the-battle-seat-raises"></a>
+
+## View-window zone flags
 
 `battle_gimard_tail_fire_a` / `_b` and `battle_melee_hit_spark` read `flags`
 `.963` on one bit, `+sys 0x19D`. It is not story state. Flags `0x19B..0x1AA`
@@ -397,14 +415,16 @@ raises the zone the seat stands in before `--battle` enters the fight.
 `rim_elm_gimard_victory`, a later visit, holds `0x19D` up on both sides. The
 divergence is the path into the fight, not a battle defect.
 
-## A dark wall is a lit row, not a missing one
+<a id="a-dark-wall-is-a-lit-row-not-a-missing-one"></a>
+
+## Dark cave wall
 
 `cave01_attached_light`'s right-hand cave wall is darker in retail, which in a
 side-by-side reads as the wall starting about 60 px further left. It does not:
 read against the retail panel's own origin, both walls start at the same column
 and every wall cell is drawn in both games. The difference is brightness.
 
-The cave's rock columns (packs 29 and 37) are **light-source rows** - group
+The cave's rock columns (packs 29 and 37) are light-source rows - group
 flags `0x11`, dispatch kind 8, `NCCS` - so retail shades each face through the
 GTE light against its normal. Under the scene-load light (back colour
 `0x202020`) the right wall, whose faces turn from the light, falls to an eighth
@@ -412,7 +432,9 @@ of its texel and the left wall rises past neutral. Drawing the lit rows at the
 neutral `0x80` paints both walls at their raw texel
 ([`renderer.md`](../../subsystems/renderer/lighting.md#the-light-source-rows)).
 
-## A floor follower stands on the floor where it stands
+<a id="a-floor-follower-stands-on-the-floor-where-it-stands"></a>
+
+## Floor-following objects
 
 A placed object whose bind raised the floor-follow class bit (`31 11`) takes
 its height from the floor under its actor on every tick it is in view
@@ -431,7 +453,9 @@ The tell is in the per-draw comparison
 view-space height off retail's packets while every other draw of the same
 texture family lands exactly.
 
-## A translucent wall drawn from both sides
+<a id="a-translucent-wall-drawn-from-both-sides"></a>
+
+## Translucent walls blended twice
 
 A frame whose translucent surfaces read uniformly brighter than retail, every
 band by the same margin, is a semi-transparent prim blended twice
@@ -445,7 +469,7 @@ fragment program for both passes.
 
 When comparing such a family draw by draw, mind the packet length. The strand
 mesh carries two groups (32 `FT3`, flags `0x0020`; 100 `FT4`, flags `0x0022`),
-and a `POLY_FT3` packet has **seven** payload words (colour, then three `xy` /
+and a `POLY_FT3` packet has seven payload words (colour, then three `xy` /
 `uv` pairs; the field leaf `FUN_80044C14` tags it `0x07`). A display-list walker
 that accepts it at six drops every `FT3` in the list - this state's own list
 holds 172. Decoded at seven the family matches triangle for triangle: retail

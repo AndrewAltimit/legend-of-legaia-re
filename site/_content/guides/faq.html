@@ -1,37 +1,37 @@
 <header class="page-header">
   <div class="breadcrumb"><a href="../index.html">home</a> &middot; guides &middot; player FAQ</div>
   <h1>Player FAQ</h1>
-  <p class="lede">Short answers to what players ask most about the port: which disc image it needs, where saves go, how to play the original game with no enhancements, controllers, the scene selector, changing your party, expansion packs and other languages, how the port differs from the PlayStation game, what to try when something goes wrong, and what to put in a bug report. Each answer links to the page with the full detail. The same engine runs in two places, the <a href="desktop-apps.html">desktop download</a> and the <a href="../play.html">browser play page</a>, and the answers name both where they differ; "both hosts" below means those two.</p>
+  <p class="lede">Answers to common questions about playing the port. It runs as a <a href="desktop-apps.html">desktop game</a> and on the <a href="../play.html">browser play page</a>, and the answers cover both where they differ.</p>
 </header>
 
 <section class="doc-section" id="disc">
   <h2>The disc image</h2>
 
   <h3 id="which-disc">What do I need to play?</h3>
-  <p>Your own copy of <em>Legend of Legaia</em> for the PlayStation, dumped to a raw <code>.bin</code> file (Mode&nbsp;2/2352, every sector whole). The desktop apps also take the <code>.cue</code> sheet beside it; the browser page takes the <code>.bin</code> itself. Nothing from the game ships with the port: no data, no music, no executable. Every program reads the disc image you supply, on your machine, and uploads nothing.</p>
-  <p>The USA release (<code>SCUS-94254</code>) is the disc the port is built and measured against. The French, German, Italian and Spanish discs also play, as an experiment (<a href="#pal-disc">below</a>). The ROM patcher, the randomizer, translations and mods are made for the USA disc only.</p>
+  <p>You need a disc image of your own copy of <em>Legend of Legaia</em> for the PlayStation: a raw <code>.bin</code> file with every sector whole (Mode&nbsp;2/2352). The desktop apps also accept the matching <code>.cue</code> sheet; the browser page takes the <code>.bin</code>. The port includes no data, music or program code from the game. It reads your disc image on your own machine and uploads nothing.</p>
+  <p>The port is built and measured against the USA release (<code>SCUS-94254</code>). The French, German, Italian and Spanish discs also play, as an experiment (<a href="#pal-disc">details</a>). The ROM patcher, the randomizer, translations and mods need the USA disc.</p>
 
   <h3 id="no-image">I have the CD but no image file. How do I make one?</h3>
-  <p>With a PC and a CD or DVD drive: ImgBurn's <em>Create image file from disc</em> on Windows, or <code>cdrdao read-cd --read-raw</code> on Linux and macOS. The steps are in <a href="desktop-apps.html#disc-image">Before you start: a disc image</a>.</p>
+  <p>With a PC and a CD or DVD drive: ImgBurn's <em>Create image file from disc</em> on Windows, or <code>cdrdao read-cd --read-raw</code> on Linux and macOS. The steps are in <a href="desktop-apps.html#disc-image">Making a disc image</a>.</p>
 
-  <h3 id="refused">My image is refused. Why?</h3>
+  <h3 id="refused">Why is my image refused?</h3>
   <table class="compact">
     <thead><tr><th>You have</th><th>What to do</th></tr></thead>
     <tbody>
-      <tr><td>A 2048-byte <code>.iso</code></td><td>Dump again as a raw <code>.bin</code>: an <code>.iso</code> has no room for the movies and voices.</td></tr>
+      <tr><td>A 2048-byte <code>.iso</code></td><td>Make the image again as a raw <code>.bin</code>. An <code>.iso</code> leaves out the movies and voices.</td></tr>
       <tr><td><code>.chd</code>, <code>.pbp</code>, ECM or a zip</td><td>Unpack it to a <code>.bin</code> first (<code>chdman extractcd</code> for <code>.chd</code>).</td></tr>
-      <tr><td>A French, German, Italian or Spanish disc</td><td>Experimental, on the desktop engine and the browser page: it starts in the disc's own language, pays its own battle spoils, and play past the first town is unverified. See <a href="../reference/pal-builds.html">PAL builds</a>.</td></tr>
-      <tr><td>The English European disc, or a Japanese one</td><td>Not run. Legaia Explorer still opens other releases to browse.</td></tr>
-      <tr><td>A randomized or translated copy of the USA disc</td><td>That works: it still boots the USA executable.</td></tr>
+      <tr><td>A French, German, Italian or Spanish disc</td><td>Accepted, as an <a href="#pal-disc">experiment</a>. See <a href="../reference/pal-builds.html">PAL builds</a> for what has been checked.</td></tr>
+      <tr><td>The English European disc, or a Japanese one</td><td>These do not play. Legaia Explorer can still open other releases for browsing.</td></tr>
+      <tr><td>A randomized or translated copy of the USA disc</td><td>Accepted.</td></tr>
     </tbody>
   </table>
-  <p>The launcher, Legaia Explorer and the play page check the file when you pick it and say which of these it is.</p>
+  <p>The launcher, Legaia Explorer and the play page check the file when you choose it and tell you what is wrong.</p>
 </section>
 
 <section class="doc-section" id="saves">
   <h2>Saves</h2>
 
-  <h3 id="where-saves">Where do my saves live?</h3>
+  <h3 id="where-saves">Where are my saves?</h3>
   <table>
     <thead><tr><th>Where you play</th><th>Saves</th></tr></thead>
     <tbody>
@@ -41,45 +41,45 @@
       <tr><td>Browser play page</td><td>A memory card kept in that browser's storage for the site</td></tr>
     </tbody>
   </table>
-  <p>On the desktop, the launcher's <em>Saves folder</em> button opens the folder; options and key bindings sit beside the saves (<a href="desktop-apps.html#port-saves">where saves and settings live</a>). A <code>play-window</code> started from a terminal keeps them in the current directory instead, unless you pass <code>--save-dir</code>.</p>
-  <p>In the browser, the card stays as long as the browser keeps the site's data: clearing site data, a private window, or another browser or computer starts with an empty card. Use the <em>Saves</em> panel's <em>Export</em> to keep a copy, or to carry a game to another machine.</p>
+  <p>On the desktop, the launcher's <em>Saves folder</em> button opens the folder. Options and key bindings are stored beside the saves (<a href="desktop-apps.html#port-saves">saves and settings files</a>). If you start <code>play-window</code> from a terminal, it uses the current directory unless you pass <code>--save-dir</code>.</p>
+  <p>In the browser, the memory card lasts as long as the browser keeps this site's data. Clearing the data deletes it, and a private window, another browser or another computer starts with an empty card. Use <em>Export</em> on the <em>Saves</em> panel to keep a copy or to move a game to another machine.</p>
 
   <h3 id="emulator-saves">Can I use my saves from an emulator?</h3>
   <p>Yes. The desktop and the browser both read emulator memory cards (<code>.mcr</code>, <code>.mcd</code>, <code>.srm</code>, DexDrive <code>.gme</code>, single-save <code>.mcs</code>).</p>
   <ul class="bullets">
-    <li><strong>On the desktop,</strong> drop the card on the launcher or right-click <em>Saves folder</em>: it becomes card 2 on the game's Load and Save screens, and saving writes back into it (<a href="desktop-apps.html#port-memory-card">saves from another emulator</a>).</li>
-    <li><strong>On the play page,</strong> import it on the <em>Saves</em> panel or put it in a card slot.</li>
+    <li>On the desktop, drop the card on the launcher or right-click <em>Saves folder</em>. It becomes card 2 on the game's Load and Save screens, and saving writes back into it (<a href="desktop-apps.html#port-memory-card">saves from another emulator</a>).</li>
+    <li>On the play page, import it on the <em>Saves</em> panel or put it in a card slot.</li>
   </ul>
-  <p>The other way works too: <code>memcard1.mcr</code> is an ordinary PlayStation card image, and a card exported from the play page loads in an emulator.</p>
+  <p>You can also take saves from the port to an emulator: <code>memcard1.mcr</code> is an ordinary PlayStation card image, and so is a card exported from the play page.</p>
 
   <h3 id="where-save">Where can I save?</h3>
-  <p>Where the original lets you: save points and the world map, through the game's own Save screen. The <em>Save anywhere</em> tweak (off by default) lets the pause menu's Save row work in every scene.</p>
+  <p>At save points and on the world map, as in the original. The <em>Save anywhere</em> setting, off by default, lets you save from the pause menu in every scene.</p>
 </section>
 
 <section class="doc-section" id="settings">
-  <h2>The original game, and the enhancements</h2>
+  <h2>Enhancements and the original look</h2>
 
   <h3 id="retail-mode">How do I play exactly like the original?</h3>
-  <p>The port starts with its enhancements on. One switch turns them all off for a session and leaves your own settings as they were:</p>
+  <p>The port starts with its enhancements on. One setting turns them all off and keeps your own settings for later:</p>
   <table>
     <thead><tr><th>Where</th><th>Switch</th></tr></thead>
     <tbody>
       <tr><td>Desktop launcher</td><td>First row, <em>Look and feel</em>: <em>Original</em> (adds the PlayStation pixel look), or the <em>No enhancements</em> row alone</td></tr>
-      <tr><td>In the desktop game</td><td><kbd>F12</kbd> opens the settings panel on <em>Look and feel</em>; one Right press plays the original, the next gives your mix back</td></tr>
+      <tr><td>In the desktop game</td><td><kbd>F12</kbd> opens the settings panel on <em>Look and feel</em>. Press Right once for the original, and again to return to your settings</td></tr>
       <tr><td>Terminal</td><td><code>legaia-engine play-window --disc &lt;bin&gt; --boot-ui --retail</code></td></tr>
       <tr><td>Browser play page</td><td><em>Visual enhancements</em> panel: <em>Look and feel</em>, or the <em>No enhancements</em> box alone</td></tr>
     </tbody>
   </table>
-  <p>Original mode also brings back the original's short loading pauses, which the default mode skips:</p>
+  <p>Original mode also plays the original's loading pauses, which the port otherwise skips:</p>
   <ul class="bullets">
-    <li>about a second on a held or black screen while the pause menu or a shop loads, and again on the way back to the map;</li>
+    <li>about a second on a still or black screen while the pause menu or a shop loads, and again on the way back to the map;</li>
     <li>three to four seconds of black behind each door while the next scene loads (longer when the music changes);</li>
-    <li>two to three seconds of black on the way into a battle, and five to eight on the way back.</li>
+    <li>two to three seconds of black on the way into a battle, and five to seven on the way back.</li>
   </ul>
-  <p>It also plays the original's timing on the field and the world map: a button press acts two screen refreshes after it lands (a very short tap can go unread), your character moves a whole step once a game frame, and the <kbd>L1</kbd> map draws twelve frames a second. The default reads a press at once and moves both every refresh, at the original's speeds.</p>
+  <p>It also uses the original's timing on the field and the world map. A button press takes effect two screen refreshes later, and a very short tap can be missed. Your character moves once per game frame, and the <kbd>L1</kbd> map draws twelve frames a second. Otherwise the port responds to a press at once and moves both on every screen refresh, at the same speeds.</p>
 
-  <h3 id="enhancements">What does the port change by default, and how do I turn one thing off?</h3>
-  <p>Each enhancement has its own key on both hosts, and its own row on the launcher and on the play page:</p>
+  <h3 id="enhancements">How do I turn one enhancement on or off?</h3>
+  <p>Each enhancement has a setting in the launcher and on the play page, and most have a key that works in both:</p>
   <table class="compact">
     <thead><tr><th>Key</th><th>Enhancement</th><th>Default</th></tr></thead>
     <tbody>
@@ -95,26 +95,26 @@
       <tr><td><kbd>Insert</kbd></td><td>Temporal anti-aliasing (off, TAA, DLSS)</td><td>off</td></tr>
     </tbody>
   </table>
-  <p>The gameplay tweaks (Shiny Seru, the Fortress and Tetsu fixes, the battle freeze guard, heal numbers, EXP rate and the rest) are rows on the launcher and boxes on the play page; each says in its help whether the original has it. Full lists: <a href="playing-and-viewing-options.html#launcher-options">launcher options</a> and <a href="desktop-apps.html#port-toggles">display toggles and the F12 panel</a>.</p>
+  <p>Changes to gameplay, such as Shiny Seru, the Fortress and Tetsu fixes, the battle freeze guard, heal numbers and the EXP rate, are also in the launcher and on the play page. Full lists: <a href="playing-and-viewing-options.html#launcher-options">launcher options</a> and <a href="desktop-apps.html#port-toggles">display toggles and the F12 panel</a>.</p>
 
   <h3 id="psx-look">Can it look like a PlayStation picture?</h3>
-  <p>Yes: <em>PlayStation pixel look</em> on the launcher and in the <kbd>F12</kbd> panel (<code>--psx-render</code>), or <em>PlayStation pixel look</em> on the play page. It draws the console's own 240-line picture (320x240, wider in widescreen), magnified, with its wobbling vertices and colour dithering. It is off by default and changes the picture only; <em>No enhancements</em> is the switch for how the game plays, and <em>Look and feel: Original</em> turns both on.</p>
+  <p>Yes. Turn on <em>PlayStation pixel look</em> in the launcher, the <kbd>F12</kbd> panel or the play page (<code>--psx-render</code> in a terminal). It draws the console's 240-line picture (320x240, wider in widescreen), enlarged, with the original's wobbling vertices and colour dithering. It is off by default and changes only the picture. To play with the original rules as well, set <em>Look and feel</em> to <em>Original</em>.</p>
 
-  <h3 id="title-sides">Widescreen is on, but the title has black sides. Is it broken?</h3>
-  <p>No. The logos, the title, the New Game rules and the movies are 4:3 pictures, so they sit in the middle of the wide frame. The world, battles and menus fill it once you play (<a href="playing-and-viewing-options.html#widescreen">widescreen</a>).</p>
+  <h3 id="title-sides">Why does the title screen have black sides in widescreen?</h3>
+  <p>The logos, the title, the New Game rules and the movies are 4:3 pictures, so they sit in the middle of the wide frame. The world, battles and menus fill it (<a href="playing-and-viewing-options.html#widescreen">widescreen</a>).</p>
 
   <h3 id="skip-casts">Can I skip the long Seru and summon scenes?</h3>
-  <p>Yes, on by default. While one plays, Cross doubles its speed and Triangle skips to just before the hit, so you still see the damage. The result is the same either way. <em>Cast speed controls</em> in the settings turns it off (<a href="playing-and-viewing.html#casts">details</a>).</p>
+  <p>Yes. While one plays, Cross doubles its speed and Triangle skips to just before the hit, so you still see the damage, which is the same either way. The <em>Cast speed controls</em> setting turns this off (<a href="playing-and-viewing.html#casts">details</a>).</p>
 
   <h3 id="rules">Can I make the game easier, harder or random?</h3>
-  <p>Yes. NEW GAME opens a rules screen with difficulty, Seru catching and magic growth, zero to five accessory slots (the original has three), a starting level, New Game+ and a randomizer. It starts on the original game's rules; press confirm to play those. Rules are picked once per run (<a href="playing-and-viewing.html#new-game-rules">every rule</a>).</p>
+  <p>Yes. NEW GAME opens a rules screen with difficulty, Seru catching and magic growth, zero to five accessory slots (the original has three), a starting level, New Game+ and a randomizer. It starts on the original game's rules, so press confirm to play those. You choose the rules once per run (<a href="playing-and-viewing.html#new-game-rules">every rule</a>).</p>
 </section>
 
 <section class="doc-section" id="controls">
   <h2>Controls</h2>
 
   <h3 id="controller">Does a controller work?</h3>
-  <p>Yes, on the desktop game, the launcher, Legaia Explorer, the play page and the minigames page. It plays by button position:</p>
+  <p>Yes, in the desktop game, the launcher, Legaia Explorer, the play page and the minigames page. The buttons work by position:</p>
   <table class="narrow">
     <thead><tr><th>On your controller</th><th>PlayStation button</th></tr></thead>
     <tbody>
@@ -125,10 +125,10 @@
       <tr><td>D-pad and left stick</td><td>Both walk</td></tr>
     </tbody>
   </table>
-  <p>Plug it in at any time; the notice line says <em>Controller connected</em>. A browser sees a controller only after its first button press. One the browser does not map in the standard way still plays, with its buttons guessed; Key Config with that pad fixes the rest. A phone or tablet needs none: the play page draws a <a href="playing-and-viewing.html#touch">touch pad</a>.</p>
+  <p>You can plug it in at any time, and the game shows <em>Controller connected</em>. A browser detects a controller only after you press a button on it. If the browser does not recognise the model, the buttons may be in the wrong places; set them in Key Config. On a phone or tablet, the play page shows a <a href="playing-and-viewing.html#touch">touch pad</a>.</p>
 
   <h3 id="android">Does it run on a phone or a handheld?</h3>
-  <p>Yes: the Android app (<code>android-arm64.apk</code> on the release page) runs the launcher and the game on arm64 phones, tablets and handhelds with Android 14 or later, with touch controls, built-in buttons and Bluetooth controllers. You choose your disc image once with the system file picker. Details are in the <a href="android.html">Android guide</a>.</p>
+  <p>Yes. The Android app (<code>android-arm64.apk</code> on the release page) runs on arm64 phones, tablets and handhelds with Android 14 or later. It supports touch controls, built-in buttons and Bluetooth controllers. See the <a href="android.html">Android guide</a>.</p>
 
   <h3 id="keys">Which key is which button?</h3>
   <table>
@@ -145,132 +145,151 @@
       <tr><td>Select</td><td>Right <kbd>Shift</kbd></td><td>Right <kbd>Shift</kbd></td></tr>
     </tbody>
   </table>
-  <p>Every key and button can be moved with <em>Key Config</em> (Select on the pause menu's Options screen, on both hosts) or the launcher's <em>Controls</em> page. The mouse turns the camera: drag to orbit, wheel to zoom, double-click for the game's own framing.</p>
+  <p>To change the keys and buttons, use <em>Key Config</em> (press Select on the pause menu's Options screen) or the launcher's <em>Controls</em> page. The mouse moves the camera: drag to turn it, use the wheel to zoom, and double-click to reset it.</p>
 
   <h3 id="pause-menu">How do I open the menu?</h3>
-  <p>Triangle, the original game's menu button, or Start. <kbd>F12</kbd> (or <kbd>Select</kbd> + <kbd>Start</kbd> on a controller) is a different thing: the port's own settings panel, with the game held still under it. On the desktop, <kbd>Esc</kbd> pressed twice quits; save in the game first.</p>
+  <p>Press Triangle, as in the original, or Start. On the desktop, <kbd>F12</kbd> (or <kbd>Select</kbd> + <kbd>Start</kbd> on a controller) opens the port's own settings panel and pauses the game. Pressing <kbd>Esc</kbd> twice quits the desktop game, so save first.</p>
 
-  <h3 id="stuck-keys">I rebound a key and now cannot reach the menu.</h3>
-  <p>Put every key and button back: on the desktop, the last row of the launcher's <em>Controls</em> page, or the <kbd>F12</kbd> panel's <em>Keys</em> page (<kbd>Delete</kbd> pressed twice); on the play page, <em>Reset keys and buttons</em> in the <em>Controls</em> card.</p>
+  <h3 id="stuck-keys">How do I reset the keys?</h3>
+  <p>If a change to the keys leaves you unable to open the menu, reset them all. On the desktop, use the last row of the launcher's <em>Controls</em> page, or press <kbd>Delete</kbd> twice on the <em>Keys</em> page of the <kbd>F12</kbd> panel. On the play page, use <em>Reset keys and buttons</em> in the <em>Controls</em> card.</p>
 </section>
 
 <section class="doc-section" id="scenes">
-  <h2>The scene selector</h2>
+  <h2>Scene picker</h2>
 
   <h3 id="jump">Can I jump straight to a town or dungeon?</h3>
   <p>Yes, three ways:</p>
   <ul class="bullets">
-    <li><strong>On the play page,</strong> open <em>Scene picker</em> in the row above the picture and pick it (the box above the list filters it).</li>
-    <li><strong>In the desktop game,</strong> <kbd>F12</kbd> then <kbd>Tab</kbd> (or L1 / R1) to the <em>Scenes</em> page takes you there with your party and bag.</li>
-    <li><strong>From a terminal,</strong> <code>legaia-engine list-scenes --disc &lt;bin&gt;</code> lists the names and <code>play-window --scene &lt;name&gt;</code> starts in one.</li>
+    <li>On the play page, open <em>Scene picker</em> above the picture. Type in the box to filter the list.</li>
+    <li>In the desktop game, press <kbd>F12</kbd>, then <kbd>Tab</kbd> (or L1 / R1) until you reach the <em>Scenes</em> page. You keep your party and items.</li>
+    <li>From a terminal, <code>legaia-engine list-scenes --disc &lt;bin&gt;</code> lists the names and <code>play-window --scene &lt;name&gt;</code> starts in one.</li>
   </ul>
-  <p>You arrive where the game's own doors put you. With no save loaded, a picked scene starts with Vahn, Noa and Gala at level 1, a convenience of the port; a real New Game starts with Vahn alone.</p>
+  <p>You arrive where the game's own doors would put you. If no save is loaded, you start with Vahn, Noa and Gala at level 1; a New Game starts with Vahn alone.</p>
 
   <h3 id="scene-cutscene">Why did a cutscene start when I picked a scene?</h3>
-  <p>Because the story opens that scene on one: a town's welcome, a dungeon's first line, the Uru Mais dreams, frozen and thawed Buma, the Bio Castle's last room and Noa's dream among them. The selector puts the party where that story moment plays and raises the story flags the door in would have raised, so it plays as it does when you walk in. With a save already past that point, nothing fires, as in the original. Some picks are cutscene-only scenes that the game only ever passes through (the second form of Zora's castle is one); they play that passage and move on. More in <a href="playing-and-viewing.html#scenes">Pick a scene</a>.</p>
+  <p>The story opens that scene with a cutscene when you first walk in. Examples are a town's welcome, a dungeon's first line, the Uru Mais dreams, frozen and thawed Buma, the Bio Castle's last room and Noa's dream. The scene picker places the party where the cutscene plays and sets the same story flags as the door would. If your save is already past that point, nothing plays, as in the original.</p>
+  <p>Some scenes exist only for a cutscene, such as the second form of Zora's castle. They play it and move on to the next scene. <a href="playing-and-viewing.html#scenes">Pick a scene</a> has more.</p>
 
-  <h3 id="scene-refused">The selector says no. Why?</h3>
-  <p>It refuses on the title screen, in the pause menu, in a fight, a movie or a minigame, and says which. Go back to the map and pick again.</p>
+  <h3 id="scene-refused">Why is a scene refused?</h3>
+  <p>You cannot change scene from the title screen, the pause menu, a battle, a movie or a minigame. Go back to the map and choose again.</p>
 </section>
 
 <section class="doc-section" id="party">
   <h2>Your party</h2>
 
   <h3 id="pick-party">Can I change who is in my party mid-game?</h3>
-  <p>Yes, as a port tool the original does not have. Up to three fight.</p>
+  <p>Yes. This is an addition of the port, and up to three characters can fight.</p>
   <ul class="bullets">
-    <li><strong>In the desktop game,</strong> <kbd>F12</kbd>, then <kbd>Tab</kbd> (or L1 / R1) to the <em>Tools</em> page: the <em>Party</em> row picks who fights and in which order (Vahn alone, Vahn and Noa, all three in any of a few orders, Noa or Gala alone), Left / Right to choose and Cross to apply it.</li>
-    <li><strong>On the play page,</strong> the <em>Battle tools</em> box takes the names in battle order (<code>noa,vahn,gala</code>) and <em>Apply party</em> makes that the party.</li>
-    <li><strong>From a terminal,</strong> <code>play-window --party noa,gala</code> starts with that party.</li>
+    <li>In the desktop game, press <kbd>F12</kbd>, then <kbd>Tab</kbd> (or L1 / R1) until you reach the <em>Tools</em> page. On the <em>Party</em> row, press Left or Right to choose who fights and in which order, and Cross to apply it. The choices are Vahn alone, Vahn and Noa, all three in a few orders, and Noa or Gala alone.</li>
+    <li>On the play page, type the names in battle order in <em>Battle tools</em> (<code>noa,vahn,gala</code>) and press <em>Apply party</em>.</li>
+    <li>From a terminal, <code>play-window --party noa,gala</code> starts with that party.</li>
   </ul>
-  <p>Terra is not on the desktop list: in the original she is never a party member on the field, only the computer-controlled companion who joins Noa's fights while the story calls for her, and the game adds her that way by itself. Naming her on the play page or with <code>--party</code> (<code>noa,terra</code>) adds her the same way: last, computer-controlled, in battle only, beside one or two others. That raises her companion flag, which stays up until the story lowers it.</p>
-  <p>A character who has not joined yet in your game joins with the stats the game gives them when they first join; one who has keeps their level, equipment and arts. Only the party changes: story flags stay as they are, so the story does not know who joined early.</p>
-  <p>The scene selector is the other way the party changes: a picked scene keeps your party, and with no save loaded it starts Vahn, Noa and Gala at level 1 (<a href="#jump">above</a>). Levels, money and items are on the <a href="playing-and-viewing.html#cheats">cheats</a> pages.</p>
+  <p>A character who has not joined yet gets the stats the game gives them when they join. One who has already joined keeps their level, equipment and arts. The story flags do not change, so the story does not know that someone joined early.</p>
+  <p>Terra is not on the desktop list. In the original she never joins the field party; she is a computer-controlled companion in Noa's battles at certain points in the story, and the game adds her by itself. If you name her on the play page or with <code>--party</code> (<code>noa,terra</code>), she joins in the same way: in battle only, last, computer-controlled, beside one or two others. This sets her companion flag, which stays set until the story clears it.</p>
+  <p>To change levels, money and items, see <a href="playing-and-viewing.html#cheats">cheats</a>.</p>
 </section>
 
 <section class="doc-section" id="packs-languages">
   <h2>Expansion packs and other languages</h2>
 
   <h3 id="expansion">What is an expansion pack, and where do I get one?</h3>
-  <p>New content made for the port - maps, quests, fights, trading cards, game modes - that plays beside your own disc and carries none of its data. Every release includes the sample pack. On the desktop, the launcher's <em>Mods...</em> button opens the page that turns packs on; on the play page, the <em>Mods</em> panel (its button is in the row above the picture) loads an <code>.lxpack</code> once the disc is up. Dropping the file on the launcher or anywhere on the play page works too, and so does a <code>.ppf</code> disc patch (<a href="installing-mods.html">Installing and using mods</a>). With a pack on, Select in the pause menu opens its Journal. The steps are in <a href="playing-expansion-packs.html">Playing an expansion pack</a>; making one is <a href="making-expansion-packs.html">Making expansion packs</a>.</p>
+  <p>An expansion pack adds new content made for the port, such as maps, quests, fights, trading cards and game modes. It plays with your own disc and contains no data from it. Every release includes a sample pack.</p>
+  <ul class="bullets">
+    <li>On the desktop, the launcher's <em>Mods...</em> button opens the page where you turn packs on.</li>
+    <li>On the play page, load the disc, then open the <em>Mods</em> panel above the picture and choose an <code>.lxpack</code> file.</li>
+    <li>You can also drop the file on the launcher or the play page. A <code>.ppf</code> disc patch works the same way (<a href="installing-mods.html">installing mods</a>).</li>
+  </ul>
+  <p>While a pack is on, press Select in the pause menu to open its Journal. See <a href="playing-expansion-packs.html">Playing an expansion pack</a> and <a href="making-expansion-packs.html">Making expansion packs</a>.</p>
 
   <h3 id="pal-disc">Can I play with a European (PAL) disc, in French, German, Italian or Spanish?</h3>
-  <p>Yes, as an experiment. The French, German, Italian and Spanish discs play in the desktop game, Legaia Explorer and the browser play page, in the disc's own language: the title, the opening, dialogue, menus, the name-entry letters and battle commands are the disc's, and battles pay the PAL game's rewards against its unboosted enemies. The opening through the first town has been set beside the original Spanish game; play past the first town is unverified on every disc. The game runs at the USA disc's pace by default; the <em>PAL speed (50 Hz)</em> option, listed in the launcher, the in-game settings and the play page while a PAL disc is in use, plays the PAL game's slower 50&nbsp;Hz pace. The European English and Japanese discs are named and refused, and the randomizer, the ROM patcher, translations and mods take the USA disc only. What is checked on each disc is on the <a href="../reference/pal-builds.html#what-works">PAL builds</a> page.</p>
-  <p>To play in one of those languages with the randomizer or a mod, use a USA disc and a translation, as below.</p>
+  <p>The French, German, Italian and Spanish discs play as an experiment in the desktop game, Legaia Explorer and the browser. All the text, the name-entry letters and the battle commands are in the disc's language, and battles give the PAL game's rewards against its unboosted enemies. The opening, the first town, its pause menu and a battle have been checked on all four discs. Shops, minigames and the rest of the story have not been. <a href="../reference/pal-builds.html#what-works">PAL builds</a> lists what has been checked.</p>
+  <p>The game runs at the USA disc's speed by default. The <em>PAL speed (50 Hz)</em> setting, shown while a PAL disc is in use, plays at the PAL game's slower 50&nbsp;Hz pace.</p>
+  <p>The English European and Japanese discs do not play. The randomizer, the ROM patcher, translations and mods need the USA disc, so to combine one of those languages with them, use a USA disc and a translation.</p>
 
   <h3 id="language">Can I play in another language?</h3>
-  <p>Yes, by translating a copy of your disc: the <a href="../tooling/rom-patcher.html">ROM patcher page</a>'s <em>Language</em> box applies one of the community translations (Spanish, French, German, Italian, Polish, Brazilian Portuguese) or your own pack, in the browser, and gives you a patched image to play. Your own disc is not changed. Writing or improving a translation: <a href="translating.html">Translating the game</a>.</p>
+  <p>Yes. The <em>Language</em> box on the <a href="../tooling/rom-patcher.html">ROM patcher page</a> applies a community translation (Spanish, French, German, Italian, Polish or Brazilian Portuguese) or your own pack, and gives you a patched image to play. Your original file is not changed. To write or improve a translation, see <a href="translating.html">Translating the game</a>.</p>
 </section>
 
 <section class="doc-section" id="differences">
-  <h2>How the port differs from the original</h2>
+  <h2>Differences from the original</h2>
 
   <h3 id="faithful">Is it the same game?</h3>
-  <p>The rules are the original's: damage, drops, encounter rates, AP costs, story flags and saves are ported from the game's own code and checked against recordings of it. The whole game plays, New Game to the credits. The picture is where the distance is, most of all in the middle of a battle: it is close, not frame-identical. <a href="../subsystems/engine.html#status">The engine page</a> has the measured figures.</p>
+  <p>Yes. Damage, drops, encounter rates, AP costs, story flags and saves follow the game's own code and are checked against recordings of it. The whole game plays, from New Game to the credits. The picture is close to the original but does not match it frame for frame, especially during battles. <a href="../subsystems/engine.html#status">The engine page</a> has the measurements.</p>
 
   <h3 id="known-differences">What is different on purpose?</h3>
   <ul class="bullets">
-    <li><strong>The enhancements</strong> above start on. <em>Original</em> mode turns them off.</li>
-    <li><strong>No loading pauses</strong> around the pause menu, shops, doors and battles, except in Original mode.</li>
-    <li><strong>Smoother input and motion:</strong> a press acts the moment it lands, and the cameras, walking, the townsfolk and cutscene walkers (their animations too) and the <kbd>L1</kbd> map move every screen refresh rather than once a game frame, at the same speeds. The picture runs one game frame behind the game to do it; nothing the game reads moves (<a href="../subsystems/field-locomotion.html#smooth-actors">diagram</a>). Original mode plays the original's timing.</li>
-    <li><strong>Start opens the pause menu</strong> as well as Triangle, and leaves any minigame, so no minigame can trap you.</li>
-    <li><strong>A few original softlocks are closed.</strong> The battle freeze guard, a guard on ledge hops that could box you in, and the slot machine, where pressing Cross and Circle together on the rules screen spins the reels forever in the original and does not here.</li>
-    <li><strong>Additions with no original counterpart:</strong> the New Game rules, the cast speed controls, the scene selector, the <kbd>F12</kbd> panel, cheats, the saved-chain Arts list, custom game modes, expansion packs and online play. Each is off or out of the way until you use it.</li>
+    <li>The <a href="#enhancements">enhancements</a> start on.</li>
+    <li>There are no loading pauses around the pause menu, shops, doors and battles.</li>
+    <li>Button presses take effect at once. The cameras, characters, cutscene walkers and the <kbd>L1</kbd> map move on every screen refresh instead of once per game frame, at the same speeds. To do this the picture runs one game frame behind the game's rules, which are not affected (<a href="../subsystems/field-locomotion.html#smooth-actors">diagram</a>).</li>
+    <li>Start opens the pause menu as well as Triangle, and leaves any minigame.</li>
+    <li>Some softlocks in the original are fixed: a battle that waits forever on an HP counter, ledge hops that could box you in, and the slot machine's reels spinning forever after Cross and Circle are pressed together on the rules screen.</li>
+    <li>The port adds the New Game rules, the cast speed controls, the scene picker, the <kbd>F12</kbd> panel, cheats, the saved-chain Arts list, custom game modes, expansion packs and online play. None of them changes the game until you use it.</li>
   </ul>
-  <p>Why each one is the way it is: <a href="../subsystems/engine.html#fidelity">fidelity and enhancements</a> and <a href="../subsystems/gameplay-tweaks.html">gameplay tweaks</a>.</p>
+  <p>Original mode turns off the enhancements and brings back the loading pauses and the original's timing. <a href="../subsystems/engine.html#fidelity">Settings and enhancements</a> and <a href="../subsystems/gameplay-tweaks.html">gameplay tweaks</a> describe each change and the reason for it.</p>
 
-  <h3 id="feels-wrong">Something behaves differently from how I remember it.</h3>
-  <p>Some of what feels off is the original's own behaviour. Two common ones: one Run in battle is one escape roll for the whole party, and when it fails the party's turn is spent and the monsters still act; and a healing spell or item opens its target cursor on the character casting it. Both are as on the PlayStation. If you are not sure, try it with Original mode on; if it still differs from the original, it is worth a report.</p>
+  <h3 id="feels-wrong">Is this a bug or the original's behaviour?</h3>
+  <p>Some behaviour that looks like a bug is in the original too. Two common examples:</p>
+  <ul class="bullets">
+    <li>Run in battle is one escape roll for the whole party. If it fails, the party's turn is spent and the monsters still act.</li>
+    <li>A healing spell or item starts its target cursor on the character casting it.</li>
+  </ul>
+  <p>If you are not sure, try Original mode. If it still differs from the original game there, please report it.</p>
 </section>
 
 <section class="doc-section" id="hosts">
-  <h2>Desktop or browser?</h2>
-  <p>Both run the same engine and the same saves format. The desktop game has every option on the command line, hosts online rooms, and reloads an expansion pack from a folder as you edit it; the browser needs nothing installed, runs on a phone, and does VR. What a tab cannot do: <a href="playing-and-viewing.html#what-a-browser-cannot-do">what a browser cannot do</a>. Downloads for Windows, macOS and Linux (PC and ARM) are on the <a href="https://github.com/AndrewAltimit/legend-of-legaia-re/releases" target="_blank" rel="noopener">Releases page</a>; the first start on each system is in <a href="desktop-apps.html">Desktop apps</a>.</p>
+  <h2>Desktop or browser</h2>
+  <p>Both run the same engine and use the same save format. The browser version needs no installation, runs on a phone and supports VR. The desktop version runs faster on the same machine, can host online rooms, has command-line options, and can reload an expansion pack while you edit it. See <a href="playing-and-viewing.html#what-a-browser-cannot-do">browser limits</a>.</p>
+  <p>Downloads for Windows, macOS and Linux (PC and ARM) are on the <a href="https://github.com/AndrewAltimit/legend-of-legaia-re/releases" target="_blank" rel="noopener">Releases page</a>, and <a href="desktop-apps.html">Desktop apps</a> covers the first start on each system.</p>
 </section>
 
 <section class="doc-section" id="trouble">
-  <h2>When something goes wrong</h2>
+  <h2>Troubleshooting</h2>
 
   <h3 id="version">Which version am I running?</h3>
-  <p>The desktop launcher names it at its top right (<em>engine port</em> and the release number, with <em>up to date</em> after it once its update check finds nothing newer); every program's <code>--version</code> prints it (<code>legaia-engine --version</code> among them), and so does Legaia Explorer's <em>About</em> box. When a newer release is out, the launcher shows an <em>Update to x.y.z</em> button beside <em>Play online</em> and Explorer one beside its <em>Play</em>; one click installs it in place, keeping settings and saves. The play page always runs the site's current build. Both hosts put the version in a copied bug report (<a href="#bug-report">below</a>).</p>
+  <p>The launcher shows it at the top right, as <em>engine port</em> and the release number, followed by <em>up to date</em> when its update check finds nothing newer. Legaia Explorer shows it in its <em>About</em> box, and every command-line program prints it with <code>--version</code> (for example <code>legaia-engine --version</code>). The play page always runs the current version.</p>
+  <p>When a newer release is out, an <em>Update to x.y.z</em> button appears beside <em>Play online</em> in the launcher and beside <em>Play</em> in Explorer. It installs the update in place and keeps your settings and saves.</p>
 
-  <h3 id="wont-start">The desktop programs will not start.</h3>
-  <p>On Windows, unpack the <code>.zip</code> with <em>Extract All...</em> first; a program run from inside the zip window cannot find the engine. A <em>Windows protected your PC</em> or <em>Apple could not verify</em> warning is the first start of a program that is not signed by Microsoft or notarised by Apple; <a href="desktop-apps.html#windows">Windows</a> and <a href="desktop-apps.html#macos">macOS</a> say how to let it run. On Linux the game needs ALSA for sound and udev for controllers (<a href="desktop-apps.html#linux">Linux</a>).</p>
+  <h3 id="wont-start">Why do the desktop programs not start?</h3>
+  <ul class="bullets">
+    <li>On Windows, unpack the <code>.zip</code> with <em>Extract All...</em> first. A program started inside the zip window cannot find the engine.</li>
+    <li><em>Windows protected your PC</em> and <em>Apple could not verify</em> appear because the programs are not signed by Microsoft or notarised by Apple. See <a href="desktop-apps.html#windows">Windows</a> and <a href="desktop-apps.html#macos">macOS</a> for how to allow them.</li>
+    <li>On Linux the game needs ALSA for sound and udev for controllers (<a href="desktop-apps.html#linux">Linux</a>).</li>
+  </ul>
 
-  <h3 id="stopped">The game stopped with an error.</h3>
-  <p>Started from the launcher, the launcher comes back and says how the game ended and why; the whole log is <code>legaia-engine-game.log</code> in the saves folder. Copy the report from there for an issue. A crash keeps your place: the launcher says <em>Play continues from just before it stopped</em>, and <em>Play</em> takes you back there (<a href="desktop-apps.html#port-launcher">the launcher</a>).</p>
+  <h3 id="stopped">What do I do if the game stops with an error?</h3>
+  <p>If you started the game from the launcher, the launcher opens again and shows the reason. Press <em>Play</em> to continue from just before the game stopped. You can copy the report from the launcher for an issue; the full log is <code>legaia-engine-game.log</code> in the saves folder (<a href="desktop-apps.html#port-launcher">the launcher</a>).</p>
 
-  <h3 id="android-closes">The Android app closes every time a game starts.</h3>
-  <p>Some phone GPU drivers crash while preparing the game's graphics. Open the app again: each start that ended that way is remembered and the next one uses a workaround, which draws the same picture. The launcher says in one line while one is in force. If it says none is left, send the report from its message box (<a href="android.html#trouble">if something goes wrong</a>).</p>
+  <h3 id="android-closes">Why does the Android app close when a game starts?</h3>
+  <p>Some phone graphics drivers crash while the game prepares its graphics. Open the app again: it remembers the failed start and tries a workaround, which draws the same picture. The launcher says when one is in use. If it says there are none left, send the report from its message box (<a href="android.html#trouble">Android troubleshooting</a>).</p>
 
-  <h3 id="no-sound">The play page has no sound.</h3>
-  <p>A browser opens no audio until you click or press a key on the page; the sound starts with that press. Check the page's own volume slider and <kbd>F2</kbd> (mute) as well.</p>
+  <h3 id="no-sound">Why does the play page have no sound?</h3>
+  <p>Browsers allow sound only after you click or press a key on the page. Also check the page's volume slider and <kbd>F2</kbd> (mute).</p>
 
-  <h3 id="slow">The play page is slow, or the lighting went off by itself.</h3>
-  <p>The page runs everything on one thread, so on a slow machine it steps its quality down to hold the frame rate: it turns enhancements off and draws a smaller picture for the session, and says so beside the picture, with a <em>Put it back</em> button. It never changes a saved setting. The desktop game has more headroom on the same machine.</p>
+  <h3 id="slow">Why is the play page slow, or why did the lighting turn off?</h3>
+  <p>On a slow machine the page lowers its quality to keep the frame rate: it turns enhancements off and draws a smaller picture for the session. A message beside the picture says so, with a <em>Put it back</em> button. Your saved settings are not changed. The page does all its work on one thread, so the desktop game runs faster on the same machine.</p>
 </section>
 
 <section class="doc-section" id="bug-report">
   <h2>Reporting a bug</h2>
-  <p>Open an issue on the project's <a href="https://github.com/AndrewAltimit/legend-of-legaia-re/issues" target="_blank" rel="noopener">GitHub issues page</a>. Both hosts gather most of what a report needs in one press, with no game data in it:</p>
+  <p>Open an issue on the project's <a href="https://github.com/AndrewAltimit/legend-of-legaia-re/issues" target="_blank" rel="noopener">GitHub issues page</a>. The game can copy most of what a report needs. The report contains no game data:</p>
   <table>
     <thead><tr><th>Where</th><th>Copy the report</th></tr></thead>
     <tbody>
       <tr><td>Desktop game, still running</td><td><kbd>F12</kbd>, <em>Tools</em> page, <em>Copy report</em> (written to <code>legaia-report.txt</code> in the saves folder where there is no clipboard)</td></tr>
-      <tr><td>Desktop game that stopped with an error</td><td>The launcher comes back: <kbd>Ctrl</kbd>+<kbd>C</kbd>, or a click on its help box; the full log is <code>legaia-engine-game.log</code> in the saves folder</td></tr>
+      <tr><td>Desktop game that stopped with an error</td><td>In the launcher, <kbd>Ctrl</kbd>+<kbd>C</kbd>, or a click on its help box; the full log is <code>legaia-engine-game.log</code> in the saves folder</td></tr>
       <tr><td>Legaia Explorer</td><td><em>Copy report</em> on its error banner</td></tr>
       <tr><td>Browser play page</td><td><em>Copy report</em> in the disc panel above the picture</td></tr>
     </tbody>
   </table>
-  <p>The report carries the version, your system (and in the browser, the browser and graphics chip), the scene and the settings. Add to it:</p>
+  <p>The report includes the version, your system, the scene and the settings, and in the browser also the browser and graphics chip. Please add:</p>
   <ol class="steps">
     <li><b>What happened</b><span>What you did, what you expected, and what you saw instead.</span></li>
-    <li><b>Original mode</b><span>Whether it still happens with Original mode on. That tells an enhancement's side effect apart from the game itself.</span></li>
+    <li><b>Original mode</b><span>Whether it still happens with Original mode on. This shows whether an enhancement causes it.</span></li>
     <li><b>Your disc</b><span>The plain USA disc, a randomized or patched copy (and its seed or patch), or the French, German, Italian or Spanish disc you played.</span></li>
-    <li><b>A picture</b><span><kbd>Print Screen</kbd> saves a screenshot on both hosts; a short video is better for anything that moves. For a "looks different" report, footage of the original at the same moment helps most.</span></li>
+    <li><b>A picture</b><span><kbd>Print Screen</kbd> saves a screenshot. Use a short video for anything that moves. If something looks different from the original, footage of the original at the same moment helps most.</span></li>
     <li><b>A save near it</b><span>Desktop: <em>Export session</em> on the <kbd>F12</kbd> <em>Tools</em> page writes an <code>.lgsf</code> into the saves folder. Browser: <em>Export save</em> on the <em>Saves</em> panel.</span></li>
   </ol>
-  <p class="hint">Never attach the disc image or files extracted from it; the project cannot take Sony's data.</p>
+  <p class="hint">Please do not attach the disc image or files extracted from it. The project cannot accept Sony's data.</p>
 </section>
 
 <section class="doc-section" id="see-also">

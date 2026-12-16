@@ -1,28 +1,28 @@
 # Asset extraction
 
-The extraction tools turn a user-supplied disc image into ordinary files:
-textures as PNG, streamed audio as WAV, meshes as OBJ, dialog as JSON, plus the
-raw archive entries every other tool in the repo reads. One command runs the
-whole pipeline; each stage also has its own binary for when only one step is
-wanted. No game data ships in this repository - the tools run against the
-user's own disc, and their output (`extracted/`) is gitignored.
+`legaia-extract` turns your Legend of Legaia disc image into ordinary files:
+textures as PNG, streamed audio as WAV, dialog data and the raw entries of the
+game's archive. Other tools on this page convert models to OBJ and sound banks
+to WAV. The project contains no game data, so the tools always need a disc you
+supply.
 
 ```bash
 cargo build --release
 ./target/release/legaia-extract "/path/to/Legend of Legaia (USA).bin" --out extracted
 ```
 
-The input is a raw Mode 2/2352 `.bin` dump; a `.cue` sheet is also accepted and
-resolved to the BINARY track it references.
+The input is a raw Mode 2/2352 `.bin` dump. A `.cue` sheet also works and is
+resolved to the BINARY track it refers to. The output folder, `extracted/`, is
+ignored by git.
 
 ## Top-level pipeline
 
 `legaia-extract` (in [`crates/extract`](../../crates/extract/README.md)) runs
-these stages in order. Each later stage reads what an earlier one wrote.
+these stages in order. Each one reads what an earlier one wrote.
 
 ```mermaid
 flowchart LR
-    bin["disc .bin"] --> verify["verify SHA-256"]
+    bin["disc .bin"] --> verify["print SHA-256"]
     verify --> disc["ISO 9660 walk"]
     disc --> prot["split PROT.DAT"]
     prot --> cat["categorize entries"]
@@ -35,7 +35,7 @@ flowchart LR
 
 | Stage | Writes | Skip flag |
 |---|---|---|
-| Hash the image: print its SHA-256 and region (compared against nothing) | - | `--skip-verify` |
+| Hash the image: print its SHA-256 and region. This stage does not say whether the hash is a known one; [`disc-extract verify`](../guides/getting-started.md#checking-the-disc-image-from-a-terminal) does | - | `--skip-verify` |
 | Walk ISO 9660, copy every file | `PROT.DAT`, `CDNAME.TXT`, `SCUS_942.54`, `XA/`, ... | - |
 | Split `PROT.DAT` into its 1233 entries | `PROT/####_<name>.BIN` | - |
 | Categorize each entry by format | `PROT/categorize.json` | - |
@@ -75,26 +75,30 @@ extracted/
     └── XAn_fileN_chM.wav
 ```
 
-The PNG step covers only the TIMs the streaming containers themselves carry (a
-handful). The full texture set is inventoried by the TIM catalogs; export it
-with `asset tim-scan extracted/PROT --out extracted/tim_scan` and convert with
-`tim convert-dir extracted/tim_scan` (the final pipeline summary prints exactly
-this). The `font/` step is what `legaia-engine`, `asset-viewer field`/`dialog`
-and the site load text from; `font-extract --disc <bin-or-PROT.DAT>` produces
-the same files standalone.
+The PNG step converts only the few textures that the streaming containers hold.
+For the full set, export every texture and then convert them, with the two
+commands that the summary at the end of a run prints (or use `--all-textures`):
 
-The CD-XA step reads the raw disc directly and demuxes every `*.XA` file
-into one WAV per `(file_no, ch_no)` channel, each decoded at its true
-per-sector rate / stereo mode. This bypasses the `extracted/XA/` Form-1
-dumps from the disc-walk step, which truncate the Form-2 audio sectors
-(2324 → 2048) and collapse a file's multiplexed channels into one shuffled
-stream. The NA corpus is 34 files / 316 channels, all 4-bit 37.8 kHz;
-non-4-bit channels are skipped with a warning (the group decoder is 4-bit
-only). The decoder is bit-exact, so the WAVs are reference-quality.
+```
+asset tim-scan extracted/PROT --out extracted/tim_scan
+tim convert-dir extracted/tim_scan
+```
+
+The `font/` step writes the files that `legaia-engine`, `asset-viewer field` and
+`dialog`, and the site use to draw text. `font-extract --disc <bin-or-PROT.DAT>`
+writes the same files on its own.
+
+The CD-XA step reads the raw 2352-byte sectors of the disc image and writes one
+WAV per `(file_no, ch_no)` channel, at the rate and stereo mode in each sector's
+subheader. The files in `extracted/XA/` are not usable as audio. The disc-walk
+step copies them as Form-1 files, which cuts every Form-2 audio sector from 2324
+to 2048 bytes and mixes a file's channels into one stream. The USA disc has 34
+files with 316 channels, all 4-bit at 37.8 kHz. The decoder is bit-exact. It
+handles 4-bit groups only, and skips other channels with a warning.
 
 ## Per-stage tools
 
-When you want to drive a single stage:
+Each stage is also a separate program:
 
 ### Disc → files (`disc-extract`)
 
@@ -114,25 +118,26 @@ prot-extract retail-names extracted/CDNAME.TXT
 prot-extract build-map --usa extracted --other extracted-fr -o SCES_019.44.map   # a PAL build's relocation map
 ```
 
-Splits PROT.DAT into 1233 numbered entries with CDNAME-derived filenames, plus
-a `manifest.json` and an unpacked `tim/<entry>/` dir per TIM-pack entry. Each
-`.BIN` holds exactly that entry's sectors - `toc[p+3] - toc[p+2]`, the gap to
-the next entry's start LBA, which is what retail's own span routine returns.
-The footprints tile the archive with no gaps and no overlaps, so no file
-carries a neighbour's bytes and none is truncated mid-payload: PROT 899's
-title-screen overlay code is inside its footprint, not past it.
-`--clamp-footprint` is a deprecated no-op, accepted so existing invocations
-keep working.
+`extract` splits PROT.DAT into its 1233 entries, with filenames from CDNAME, a
+`manifest.json`, and an unpacked `tim/<entry>/` folder for each TIM pack. Each
+`.BIN` holds exactly the entry's own sectors: `toc[p+3] - toc[p+2]`, the gap to
+the next entry's start, which is the size the game's own routine returns. The
+files cover the archive with no gaps and no overlaps. For example, the
+title-screen overlay code of PROT 899 is inside its file. `--clamp-footprint` no
+longer does anything and is accepted so that old commands keep working.
 
-`list` prints the entry size next to `decl_span`, the superseded
-`toc[p+5] - toc[p+3] + 4` expression, and flags with `ovr` the entries where
-that expression overshoots into a neighbour (865 / 866 into the monster archive
-867). A coordinate measured under it may name the wrong owning entry. `locate` maps a byte
-offset (absolute, or in-`.BIN` via `--in-entry`) to the entry that really owns
-it and says so when the offset runs past that entry's end. `retail-names`
-shows what the **retail** loader reads back out of a `CDNAME.TXT` next to the
-tolerant parse - the view an edit to that file needs, see
-[CDNAME](../formats/cdname.md). See [PROT TOC](../formats/prot.md).
+`list` prints the entry size beside `decl_span`, the older expression
+`toc[p+5] - toc[p+3] + 4`, and marks with `ovr` the entries where that
+expression reads into a neighbour (865 and 866 into the monster archive 867). An
+offset measured with the older expression may name the wrong entry.
+
+`locate` maps a byte offset (absolute, or inside a `.BIN` with `--in-entry`) to
+the entry that contains it, and reports when the offset is past that entry's
+end.
+
+`retail-names` shows what the original game's loader reads from a `CDNAME.TXT`,
+beside this project's more tolerant parse. Use it when editing that file. See
+[CDNAME](../formats/cdname.md) and [PROT TOC](../formats/prot.md).
 
 ### LZS decode (`lzs-decode`)
 
@@ -168,8 +173,7 @@ vab extract <file> --out <out_dir> [--wav] [--sample-rate 22050]   # VAG bodies 
 
 ### CD-XA demux → WAV (`xa`)
 
-The streamed-audio (`XA*.XA`) decoder. The disc-wide demux is the
-correct-pacing path the top-level pipeline uses:
+The decoder for streamed audio (`XA*.XA`). The pipeline uses `demux-disc-all`:
 
 ```bash
 xa demux-disc-all <disc.bin> --out extracted/XA_WAV   # every .XA → per-channel WAV
@@ -178,14 +182,14 @@ xa info    <file.xa> [--channels stereo] [--sample-rate 37800]
 xa convert <file.xa> [-o out.wav]                       # single Form-1 dump (must guess rate)
 ```
 
-Prefer `demux-disc-all` over `convert`/`convert-dir`: it reads the raw
-2352-byte sectors, splits by `(file_no, ch_no)`, and takes the true rate /
-channel mode from each sector's CD-XA subheader instead of guessing a
-global rate. See [XA audio](../formats/xa.md).
+Use `demux-disc-all` instead of `convert` or `convert-dir`. It reads the raw
+2352-byte sectors, splits them by `(file_no, ch_no)`, and takes the rate and
+channel mode from each sector's CD-XA subheader instead of guessing one rate for
+the file. See [XA audio](../formats/xa.md).
 
 ### Sub-asset extraction (`asset`)
 
-The format-aware extractor:
+This program identifies the format of each entry and extracts what is inside it:
 
 ```bash
 asset categorize     <DIR> [--out categorize.json]    # per-class breakdown
@@ -201,33 +205,32 @@ asset tim-deep-catalog <PROT.DAT> [--out f.tsv|f.json] # TIMs inside LZS-compres
 asset slot-art       <0975_*.BIN> <1200_*.BIN> --out <dir>  # casino slot machine art + manifest
 ```
 
-`tim-catalog` scans the whole `PROT.DAT` image (not per-entry), strict-validates
-each TIM (see [`formats/tim.md`](../formats/tim.md#strict-validation-what-counts-as-a-tim)),
-and maps each hit to its owning PROT entry + offset (or the unindexed system-UI
-gap). It recovers the same set an independent reference decoder reports; the
-committed catalog + a disc-gated regression pin the result. `--rollup` prints
-the count + digest the test pins.
+`tim-catalog` scans the whole `PROT.DAT` image and checks each TIM strictly (see
+[`formats/tim.md`](../formats/tim.md#strict-validation-what-counts-as-a-tim)).
+It maps each one to the PROT entry and offset that contain it, or to the
+system-UI area that no entry covers. It finds the same set as an independent
+reference decoder, and a disc-gated test compares it with the committed catalog.
+`--rollup` prints the count and digest that the test checks.
 
-`tim-deep-catalog` covers what the flat catalog can't see: it LZS-decompresses
-every entry and catalogs the TIMs inside each decoded section (most character /
-scene textures are compressed). Each row is keyed by `(entry, LZS section,
-offset-in-section)`. A hit is admitted only when the decompressed bytes
-strict-parse **and** decode to RGBA - LZS "decodes without error" is never a
-validity signal (the ring buffer inits to zeros). It has its own committed
-reference + disc-gated regression. See
+`tim-deep-catalog` finds the textures that the first catalog cannot: it
+decompresses every entry and lists the TIMs inside each decoded section. Most
+character and scene textures are stored that way. Each row is identified by
+`(entry, LZS section, offset-in-section)`. A row is accepted only when the
+decompressed bytes parse strictly and also decode to RGBA, because LZS decoding
+without an error does not show that the input was valid (the ring buffer starts
+as zeros). It has its own committed catalog and disc-gated test. See
 [`formats/tim.md`](../formats/tim.md#deep-catalog-tims-inside-lzs-compressed-sections).
 
-`slot-art` decodes the casino slot machine's art and scene data out of the slot
-overlay (PROT 0975) + its art pack (PROT 1200): the 10 reel symbols and 10
-bonus numerals (each through its own CLUT column), the payline lamps /
-medallions / reel-stop pedestals / marquee billboards, the 21 dot-matrix
-messages, the paytable board and the digit strip - plus `slot-machine.json`,
-the manifest carrying the payout table, the disc's geometry tables and the
-retail projection constants
-([`minigame-slot-machine.md`](../subsystems/minigame-slot-machine.md)). It is
-the feed for the VRChat world kit's cabinet builder
-([`scripts/vrchat-world/`](../../scripts/vrchat-world/README.md)); the output
-is disc-decoded and stays out of any repo, like `extracted/` itself.
+`slot-art` decodes the casino slot machine's graphics and scene data from the
+slot overlay (PROT 0975) and its art pack (PROT 1200). It writes the 10 reel
+symbols and 10 bonus numerals (each through its own CLUT column), the payline
+lamps, medallions, reel-stop pedestals and marquee billboards, the 21 dot-matrix
+messages, the paytable board and the digit strip. `slot-machine.json` holds the
+payout table, the geometry tables and the original projection constants
+([`minigame-slot-machine.md`](../subsystems/minigame-slot-machine.md)). The
+VRChat world kit's cabinet builder uses these files
+([`scripts/vrchat-world/`](../../scripts/vrchat-world/README.md)). The output is
+game data and is never committed.
 
 ### MES dialog (`mes`)
 
@@ -245,29 +248,32 @@ mdt records  <file> --limit 8
 mdt slots    <file> --limit 8
 ```
 
-Beyond these, `asset` carries the analysis subcommands documented on their own
-pages: `asset account` ([byte accounting](byte-accounting.md)), `asset overlay`
-([static overlay pipeline](static-overlay-pipeline.md)) and
-`asset field-op-census` ([field-op census](field-op-census.md)).
+`asset` also has analysis subcommands with their own pages: `asset account`
+([byte accounting](byte-accounting.md)), `asset overlay` ([static overlay
+pipeline](static-overlay-pipeline.md)) and `asset field-op-census` ([field-op
+census](field-op-census.md)).
 
 ## Disc-gated tests
 
 The extraction layer's integration tests touch a real disc and only run when `LEGAIA_DISC_BIN` points at a valid `.bin`:
 
-- `crates/iso/tests/disc_pipeline.rs` - disc walk, file count, key file SHA-256s.
-- `crates/iso/tests/ecc_real.rs` - sector write-back keeps EDC/ECC valid.
-- `crates/prot/tests/archive_tiling_real.rs` - the entry footprints tile PROT.DAT exactly.
-- `crates/extract/tests/validation_suite.rs` - full pipeline, PROT entry count, sub-asset totals, TIM round-trip.
+- `crates/iso/tests/disc_pipeline.rs`: the disc walk, the file count and the SHA-256 of key files.
+- `crates/iso/tests/ecc_real.rs`: rewritten sectors keep valid EDC/ECC.
+- `crates/prot/tests/archive_tiling_real.rs`: the entries cover PROT.DAT exactly.
+- `crates/extract/tests/validation_suite.rs`: the full pipeline, the PROT entry count, sub-asset totals and a TIM round trip.
 
 ```bash
 LEGAIA_DISC_BIN="/path/to/Legend of Legaia (USA).bin" cargo test --workspace
 ```
 
-Without the env var, every one of them **skips and passes** - that's intentional, so CI works without redistributing Sony data. Don't change that gating. The same pattern covers disc-gated tests across the rest of the workspace; find them with `grep -rl LEGAIA_DISC_BIN crates/*/tests`.
+Without the variable, each of them skips and passes, so that CI works without
+game data. Do not change that. The same pattern covers the rest of the
+workspace's disc tests; list them with
+`grep -rl LEGAIA_DISC_BIN crates/*/tests`.
 
 ## Asset viewer
 
-Once assets are extracted, browse them interactively:
+`asset-viewer` opens the extracted files:
 
 ```bash
 # Single TIM (a `tim-scan` hit, or a PROT entry starting with a TIM)

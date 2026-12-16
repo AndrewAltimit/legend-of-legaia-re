@@ -1,41 +1,29 @@
 # Cast modules: routine catalogue
 
-Part of [cast modules](../cast-module.md): every routine in the band by kind: stagers and the tick bodies with full ports.
+Part of [cast modules](../cast-module.md). This page lists every routine in the 64 module images: the stagers first, then the tick bodies by family. The bodies reached through a trampoline continue on [their own page](routine-catalogue-bodies.md).
 
 <a id="the-band-as-a-port-worklist"></a>
 
-Every routine in the band is one of the two PROT 0898 names per module (tick,
-stager), a body one of those reaches, or an artefact (a null stager, an
-unreferenced routine, inherited residue). "Owner" is the image whose 0898
-table row or own trampoline names the VA, established from the bytes.
+Every routine in the band is one of three things:
+
+- the **tick** or the **stager**, the two routines PROT 0898's tables name for each module;
+- a body that one of those reaches;
+- an artefact: a null stager, an unreferenced routine, or residue inherited from another image.
+
+Every image loads at the same base, so an address names a routine only together with its image. The "Owner" column gives the image whose 0898 table row or own trampoline names the address, established from the bytes.
 
 ## Stagers
 
-The `0x801F6734` rows, plus the bodies the catalog once listed beside them.
-Verdicts:
+A stager is the routine a move script calls through opcode `0x20` to spawn a cast's effect records, and `a1` selects one of its arms. The table lists the rows of the stager table `0x801F6734` and the bodies beside them. The last column says how the port treats the routine:
 
-- **DATA**: an arm switch on `a1` whose arms only call `FUN_80021B04` /
-  `FUN_80050ED4` / `FUN_801DFDF0` / `FUN_80024E80` with a module-resident
-  record pointer and a scale literal. The spawn pool produces its whole
-  output, so the routine is not a port site: a scope row under
-  `[slot_b_spawn_stagers]` in `scripts/ci/port-catalog-ignore.toml`.
-- **PORT (spawn-only)**: the same shape, hand-ported. The engine runs the
-  arms one by one (`cast_module_ticks`' `*_stager_spawns` modules), seating
-  each spawn call on the arm and pass that makes it instead of seating the
-  module's whole record set at once. The routine still writes no simulation
-  state, but a hand port is a port site: each carries a `// PORT:` tag and
-  none is on the ignore list.
-- **PORT**: reads or writes simulation state (a damage roll with the HP
-  clamp, the staged-clip bytes, `ctx+0x279`, `ctx+0x278`, the victim's
-  fields). Ported in `cast_module_ticks`.
-- **SCOPE-IGNORE**: nothing there. Scope rows under `[slot_b_cast_module]`: six
-  null stagers and PROT 0909's three unreferenced routines (the table lists
-  the stager-adjacent one).
+| Verdict | Meaning | Where it is recorded |
+|---|---|---|
+| **DATA** | an arm switch on `a1` whose arms only call `FUN_80021B04` / `FUN_80050ED4` / `FUN_801DFDF0` / `FUN_80024E80` with a module-resident record pointer and a scale literal. The spawn pool produces its whole output, so nothing needs porting | a scope row under `[slot_b_spawn_stagers]` in `scripts/ci/port-catalog-ignore.toml` |
+| **PORT (spawn-only)** | the same shape, ported by hand. The engine runs the arms one by one and seats each spawn call on the arm and pass that makes it, not the whole record set at once. The routine writes no simulation state | `cast_module_ticks`' `*_stager_spawns` modules, each with a `// PORT:` tag and none on the ignore list |
+| **PORT** | reads or writes simulation state: a damage roll with the HP clamp, the staged-clip bytes, `ctx+0x279`, `ctx+0x278`, the victim's fields | `cast_module_ticks` |
+| **SCOPE-IGNORE** | no code to port: six null stagers and PROT 0909's three unreferenced routines (the table lists the one beside the stager) | scope rows under `[slot_b_cast_module]` |
 
-`crates/overlay-images/tests/cast_module_data_rows_real.rs` re-derives the
-spawn-only shape off the disc for every DATA and PORT (spawn-only) row, and
-for PROT 0912's stager `0x801F835C`: the routine frame-matches in its owning
-image, its spawn count is the one below, and it calls no damage wrapper.
+`crates/overlay-images/tests/cast_module_data_rows_real.rs` checks the spawn-only shape against the disc for every DATA and PORT (spawn-only) row, and for PROT 0912's stager `0x801F835C`. Each routine must frame-match in its owning image, have the spawn count given below and call no damage wrapper.
 
 | VA | Owner | Routine | Verdict |
 |---|---|---|---|
@@ -45,7 +33,7 @@ image, its spawn count is the one below, and it calls no damage wrapper.
 | `801F81DC` | 951 (`cast_chaos_flare`) | spawn stager, 4 spawn calls | DATA |
 | `801F81DC` | 910 (`summon_swordie`) | per-slash damage applier, three `jal`s from the tick; rolls `FUN_801DD0AC(0x12, 7)`, run-time cap, writes HP `+0x14C`, `+0x1DA`, `+0x1DC` | PORT |
 | `801F8EAC` | 904 (`summon_theeder`) | spawn stager, 1 spawn call (residue in 908, 910) | DATA |
-| `801F6A0C` | 952 (`cast_bloody_horns`) | cast tick body (`0xB8`, Astral Slash), 5 phase arms; arms 2..4 arm the module camera and hold both pairs; writes `+0x1DA`, `+0x1DC`, anim rate `+0x21D`, `ctx+0x279`, strike cursor `ctx+0x15`; no damage site ([astral Slash rolls no wrapper](damage.md#astral-slash-rolls-no-wrapper)) | PORT |
+| `801F6A0C` | 952 (`cast_bloody_horns`) | cast tick body (`0xB8`, Astral Slash), 5 phase arms; arms 2..4 arm the module camera and hold both pairs; writes `+0x1DA`, `+0x1DC`, anim rate `+0x21D`, `ctx+0x279`, strike cursor `ctx+0x15`; no damage site ([Astral Slash](damage.md#astral-slash-rolls-no-wrapper)) | PORT |
 | `801F6DD8` | 958 (`cast_blazing_slash`) | cast tick body via the trampoline; damage roll (bypass); writes HP `+0x14C`, `+0x1DA`, `+0x1DC`, `ctx+0x278` | PORT |
 | `801F6EDC` | 945 (`cast_water_column`) | cast tick body via the trampoline; damage roll (resist); writes HP `+0x14C`, status `+0x16E`, `+0x1DA`, `+0x1DC` | PORT |
 | `801F7F2C` | 944 (`cast_guilty_cross`) | spawn stager, 3 spawn calls (residue in 945) | PORT (spawn-only) |
@@ -109,24 +97,19 @@ image, its spawn count is the one below, and it calls no damage wrapper.
 | `801F9370` | 955 (`cast_white_shield`) | spawn stager, 1 spawn call | DATA |
 | `801F99F4` | 957 (`summon_effect_table`) | spawn stager, `sltiu a1, 5`, 3 spawn calls | DATA |
 
-A null stager is `jr ra` + `nop`, the whole routine. Of the PORT rows, four
-have a byte-recovered arm map because their head is a word table: PROT 0906,
-0909, 0949 (stagers) and 0952 (the Astral Slash tick).
+A null stager is only `jr ra` + `nop`. Four of the PORT rows have an arm map recovered from the bytes, because their head is a word table: the stagers of PROT 0906, 0909 and 0949, and the Astral Slash tick of PROT 0952.
 
 ## Tick bodies
 
 <a id="tick-bodies"></a>
 
-Sizes are the frame-matched extent in the **owning** image. "Wrapper" counts
-`jal` to `FUN_801DD0AC` / `FUN_801DD4B0` / `FUN_801DD6B4`. Every body here is
-ported unless a row says otherwise; `World::run_cast_module_code` drives them.
+Every body in this section is ported unless its row says otherwise, and `World::run_cast_module_code` runs them. Sizes are the frame-matched extent in the owning image. "Wrapper calls" counts the `jal`s to the damage-roll wrappers `FUN_801DD0AC`, `FUN_801DD4B0` and `FUN_801DD6B4`.
 
 ### Player Seru magic (PROT 0903..0913)
 
 <a id="the-player-seru-bands-tick-bodies-are-code-not-data"></a>
 
-A stager's DATA verdict answers for the stager only. Each of the eleven
-`0x801CF4EC` arms for ids `0x81..=0x8B` is a full tick body:
+Each of the eleven `0x801CF4EC` arms for ids `0x81..=0x8B` calls a full tick body. (A DATA verdict in the table above covers a module's stager only, not its tick.)
 
 | Id | PROT (spell) | Tick | Size | Wrapper calls | HP `+0x14C` stores | Stage `+0x1DA` stores | Phase stores (literal + register) |
 |---|---|---|---|---|---|---|---|
@@ -143,42 +126,29 @@ A stager's DATA verdict answers for the stager only. Each of the eleven
 | `0x8B` | 913 `summon_nova` (Nova) | `0x801F69F0` | 7260 B | 1 | 1 | 4 | 5 (1 + 4) |
 
 `(+n)` on 0910's row is what its callee `0x801F81DC` adds
-([the three clamp shapes](damage.md#the-three-clamp-shapes)). The image labels are the
-`static-overlays.toml` ones, kept for filename stability; `summon_stager_x83`
-is Vera ([spell-table.md](../../formats/spell-table.md)), whose tick restores HP
-and cures status, hence zero wrapper calls. The arm pairing and entry VAs are
-confirmed from live RAM: a probe decoding the `jal` in each 16-byte
-`0x801CF4EC` arm reads the same eleven targets, and PROT 0907 enters at
-`0x801F69E8` with `ra = 0x801F1F84` (stub 4 + 8), 0910 at `0x801F69EC` with
-`ra = 0x801F1FB4`, 0911 at `0x801F69D8` with `ra = 0x801F1FC4`.
+([the three clamp shapes](damage.md#the-three-clamp-shapes)). The image labels are those of `static-overlays.toml`, kept so that filenames stay stable. `summon_stager_x83` is Vera ([spell table](../../formats/spell-table.md)), whose tick restores HP and cures status and so calls no wrapper.
 
-Ports: `seru_magic_ticks` (`gimard_tick`, `theeder_tick`, `vera_tick`,
-`gizam_tick`, `nighto_tick`, `zenoir_tick`) and `seru_magic_ticks`
-(`viguro_tick`, `swordie_tick` with `swordie_slash`, `orb_tick`, `freed_tick`,
-`nova_tick`, plus PROT 0919's `spoon_cure_sweep`); the module heal amounts `vera_heal_amount` /
-`orb_heal_amount` / `spoon_heal_amount` are `battle_formulas`'. The
-damage folds once at `World::cast_spell_on_slots_prepaid` with the module's
-magnitudes routed in (Vera's `level * 0x20 + 0xE0`, Orb's
-`(level << 6) + 0x1C0`), so no body applies HP twice.
+Live RAM confirms the arm pairing and the entry addresses. A probe that decodes the `jal` in each 16-byte `0x801CF4EC` arm reads the same eleven targets. PROT 0907 enters at `0x801F69E8` with `ra = 0x801F1F84` (stub 4 + 8), 0910 at `0x801F69EC` with `ra = 0x801F1FB4`, and 0911 at `0x801F69D8` with `ra = 0x801F1FC4`.
 
-A module restore raises no number over its target. Vera's arm 9 stores
-`+0x14C += heal` and `+0x10 = -heal` (`0x801F7CFC` / `0x801F7D0C`) and the
-readout rolls up on its own; none of the three healing images (PROT 0905, 0911,
-0919) calls the popup push `FUN_801F44A0`, which every damaging module calls
-beside its HP write. The `0x83` and `0x89` recordings show the readout roll and
-no number. The fold drops its heal popup for these casts.
+The ports are in `seru_magic_ticks`: `gimard_tick`, `theeder_tick`, `vera_tick`, `gizam_tick`, `nighto_tick`, `zenoir_tick`, `viguro_tick`, `swordie_tick` with `swordie_slash`, `orb_tick`, `freed_tick` and `nova_tick`, plus PROT 0919's `spoon_cure_sweep`. The module heal amounts `vera_heal_amount`, `orb_heal_amount` and `spoon_heal_amount` are in `battle_formulas`. The damage is applied once, at `World::cast_spell_on_slots_prepaid`, with the module's magnitudes passed in (Vera's `level * 0x20 + 0xE0`, Orb's `(level << 6) + 0x1C0`), so no body applies HP twice.
 
-A sweep arm throws its numbers where it rolls. Each of the three trampoline-arm
-sweeps calls the push per swept seat on the raw wrapper roll, between the roll
-and the clamp: PROT 0941 `0xB9` (`jal 0x801dd4b0` / `jal 0x801f44a0` at
-`0x801F6FAC..0x801F6FC0`), PROT 0950 `0xAB` (`0x801F770C..0x801F7720`) and PROT
-0956 `0x71` (`0x801F78D0..0x801F78E4`, the other leg's at `0x801F7A40`). The
-tick lands the HP and the fold is waived, so the numerals are the tick's to
-raise as well (`World::push_sweep_popups`): Water Hazard's three stand over the
-party through the whole of arm 3 on retail's recording, where the port's sweep
-landed the same HP on the same pass and showed nothing. An audit of the arm in
-which each seat's HP column moves finds no other cast of the enemy set landing
-on another arm than retail's. Grade `disassembly` + `capture`.
+<a id="healing-casts-and-numerals"></a>
+
+#### Numerals on heals
+
+A module that restores HP shows no number over its target. Vera's arm 9 stores `+0x14C += heal` and `+0x10 = -heal` (`0x801F7CFC` / `0x801F7D0C`), and the HP readout then rolls up by itself. None of the three healing images (PROT 0905, 0911, 0919) calls the popup routine `FUN_801F44A0`, which every damaging module calls beside its HP write. The `0x83` and `0x89` recordings show the readout roll and no number. The port omits its heal popup for these casts.
+
+#### Numerals on row sweeps
+
+A row sweep raises each number on the pass that rolls it. The three trampoline-arm sweeps call the popup routine once per swept seat, on the raw wrapper roll, between the roll and the clamp:
+
+| Sweep | Sites |
+|---|---|
+| PROT 0941 `0xB9` | `jal 0x801dd4b0` / `jal 0x801f44a0` at `0x801F6FAC..0x801F6FC0` |
+| PROT 0950 `0xAB` | `0x801F770C..0x801F7720` |
+| PROT 0956 `0x71` | `0x801F78D0..0x801F78E4`, the other leg's at `0x801F7A40` |
+
+The tick applies the HP here and the port's later fold is skipped, so the port raises the numerals from the tick as well (`World::push_sweep_popups`). In retail's recording of Water Hazard the three numbers stay over the party through the whole of arm 3. An audit of the arm in which each seat's HP changes finds every other cast of the enemy set applying its hit on retail's arm. Grade `disassembly` + `capture`.
 
 ### Other directly-called ticks
 
@@ -191,23 +161,15 @@ on another arm than retail's. Grade `disassembly` + `capture`.
 | `0x801F6C70` | 918 (`summon_kemaro`) | row 15 | `beq` / `slti` chain, literals `1 ..= 0x14` + `0xFF` | `FUN_801DD0AC` at `0x801F87A4`, shape A |
 | `0x801F6A10` | 949 (`cast_water_crystals`) | `0x801CF56C` row 14 | `sltiu v1, 6` -> 6 | `FUN_801DD4B0(0xC0)` at `0x801F7318`, shape A |
 
-The summon-branch wrapper `FUN_801DD0AC(0x12, 7)` is not itself a never-kill
-shape: 0922 and 0927's ticks pair it with shape A. PROT 0918's damage arm also
-credits a kill: past the clamp it increments the word at `+0x664` of the
-caster's per-character record in the `0x80084140 + n * 0x414` block
-(`0x801F87D4..0x801F881C`).
+The summon-branch wrapper `FUN_801DD0AC(0x12, 7)` can kill: the ticks of PROT 0922 and 0927 pair it with clamp shape A. PROT 0918's damage arm also credits a kill. Past the clamp it increments the word at `+0x664` of the caster's per-character record in the `0x80084140 + n * 0x414` block (`0x801F87D4..0x801F881C`).
 
-The summon ticks of PROT 0914..0917, 0920, 0921, 0923, 0928..0934 are ported
-as directors, not as tick bodies: a director carries each one's whole phase
-chain ([summon-creature directors](notes-summon-creatures.md)), and the band
-folds the damage on the director's hit arm.
+The summon ticks of PROT 0914..0917, 0920, 0921, 0923 and 0928..0934 are ported as directors, not as tick bodies. A director carries the whole phase chain of its module ([summon-creature directors](notes-summon-creatures.md)), and the band applies the damage on the director's hit arm.
 
 ### Twelve capture-class bodies with full ports
 
 <a id="the-twelve-bodies-the-trampoline-map-names"></a>
 
-Each is a whole choreography behind a trampoline arm, ported in
-`cast_module_ticks`:
+Each of these bodies is a complete cast behind one trampoline arm, ported in `cast_module_ticks`:
 
 | Body | Owner | Action id | Size | Phase bound | Damage |
 |---|---|---|---|---|---|
@@ -220,7 +182,7 @@ Each is a whole choreography behind a trampoline arm, ported in
 | `0x801F8F0C` | 955 | `0x60` White Shield | 920 B | `beq` / `slti` chain | none: a defence buff |
 | `0x801F86A4` | 955 | `0x6E` Kiss of Death | 2152 B | `beq` / `slti` chain | no wrapper; a coin flip, a status mark and a literal `-1` HP |
 | `0x801F7FA4` | 955 | `0x6F` Melt Spray | 1792 B | `beq` / `slti` chain | none: a five-stat debuff |
-| `0x801F767C` | 955 | `0x70` Terror Scream | 2344 B | `beq` / `slti` chain | none: a turn thief |
+| `0x801F767C` | 955 | `0x70` Terror Scream | 2344 B | `beq` / `slti` chain | none: takes the victim's turn |
 | `0x801F7158` | 955 | `0x72` Power Charge | 1316 B | `beq` / `slti` chain | none: an ATK buff |
 | `0x801F6A28` | 955 | `0x73` Void Accessories | 1840 B | `beq` / `slti` chain | none: strips an equipped accessory |
 
@@ -229,38 +191,26 @@ Each is a whole choreography behind a trampoline arm, ported in
 begins. The 0955 bodies' writes are under
 [stat-block writers](damage-draws.md#the-four-prot-0955-bodies-that-write-no-damage).
 
-**Chaos Breath spends the gauge that gated it.** Monster `0x8A`'s pick fires
-the breath once its own `+0x170` gauge passes `0x31` and clamps the gauge to
-`0x32` (`FUN_801E9FD4`, `0x801EB960..0x801EB984`). The breath's arm 3 closes
-the gate: every seat the sweep hits re-arms the module timer `0x801F8040` to
-`0x32` (`0x801F7880`), and arm 3 spends that timer out of the caster's
-`+0x170` a frame step at a time (`0x801F793C..0x801F7978`). A cast leaves the
-gauge at zero, and the breath returns only after the monster takes fresh
-damage. The timer stops on zero:
-a pass with less than its step left spends the rest and stores `0`
-(`0x801F7930..0x801F7944`), so the word the walk below tests never goes negative.
-The drain is visible: Dohati's actor-pass arm writes his node scale `+0x72` and
-radius `+0x58` off the gauge every frame
-([battle](../battle.md)), so he shrinks over arm 3 as the gauge empties. RAM images
-of the arm hold the scale at `3768` and then `2949` twenty vsyncs on. Folded whole
-at the sweep, the port's Dohati dropped to half size on the sweep's pass and stood
-lower and further off than retail's through the arm; spent a step a pass off the
-director's word (`CaptureCamArm::caster_gauge_drain`, the budget armed only by a
-sweep that hit a seat), `dohaty_dohati_chaos_breath`'s arm 3 reads `.950` against
-`.936` on both seats. Grade `disassembly` + `capture`.
+### Chaos Breath
 
-**Chaos Breath's shove is once a pass.** Arm 1 pushes each party seat along its
-bearing from the caster by `(table * 2 * step) >> 12` on each plane lane, once a
-pass (`0x801F74E8..0x801F7554`). Pushed by `2` on each one-vsync tick of a pass,
-the shift truncated every tick's share, and a step-4 pass moved a seat about half
-of retail's distance; the capture-camera differential compares the pair at every
-step.
+Dohati's Chaos Breath draws the party toward him, hits every member and uses up his AP gauge.
 
-**Chaos Breath waits for the party to get up.** Once arm 3's timer reads `0`,
-the body walks every `ctx[+0]` party seat before it stores `0xFF`
-(`0x801F797C..0x801F79F4`): a live seat must be back on idle (`+0x1D9 == 0`),
-a downed one on the down clip `8`. Doomsday's arm `0x0C` and Neo Star Slash's
-arm 6 (PROT 0960, `0x801F7404..0x801F7484`) make the same walk. The port holds
-Chaos Breath's and Neo Star Slash's on the band (`gated_hit_arm`, the chain
-arm's `ChainSettle::PartyRow`) and Doomsday's in its director, all three on
-the same per-seat rule (`World::capture_party_settled`).
+#### Gauge cost
+
+Monster `0x8A` picks the breath once its own `+0x170` gauge passes `0x31`, and the pick clamps the gauge to `0x32` (`FUN_801E9FD4`, `0x801EB960..0x801EB984`). Arm 3 spends it. Every seat the sweep hits re-arms the module timer `0x801F8040` to `0x32` (`0x801F7880`), and arm 3 takes that timer out of the caster's `+0x170` one frame step at a time (`0x801F793C..0x801F7978`). The cast leaves the gauge at zero, and the monster can use the breath again only after it has taken more damage. The timer stops on zero: a pass with less than its step left spends the rest and stores `0` (`0x801F7930..0x801F7944`), so the word never goes negative.
+
+The drain is visible. Dohati's arm of the actor pass writes his node scale `+0x72` and radius `+0x58` from the gauge every frame ([battle](../battle.md)), so he shrinks over arm 3 as the gauge empties. RAM images of the arm hold the scale at `3768` and then, twenty vsyncs later, `2949`.
+
+The port spends the gauge one step a pass off the director's word (`CaptureCamArm::caster_gauge_drain`), and only after a sweep that hit a seat. Spent all at once, the gauge would drop Dohati to half size on the sweep's pass. `dohaty_dohati_chaos_breath`'s arm 3 reads `.950` against `.936` on both seats. Grade `disassembly` + `capture`.
+
+<a id="push"></a>
+
+#### Pull toward the caster
+
+Arm 1 moves each party seat toward the caster by `(table * 2 * step) >> 12` on each plane lane, once a pass (`0x801F74E8..0x801F7554`). The heading is the bearing from the caster to the seat plus a half turn (`jal 0x80019B28` at `0x801F74D4`, `addiu v0,v0,0x800` at `0x801F74DC`). The shift truncates, so moving by `2` on each one-vsync tick would move a seat about half of retail's distance on a step-4 pass. The capture-camera differential compares the pair at every step.
+
+#### Wait for the party
+
+The last arm waits for the party to get up. Once arm 3's timer reads `0`, the body checks every `ctx[+0]` party seat before it stores `0xFF` (`0x801F797C..0x801F79F4`). A live seat must be back on idle (`+0x1D9 == 0`) and a downed one on the down clip `8`. Doomsday's arm `0x0C` and Neo Star Slash's arm 6 (PROT 0960, `0x801F7404..0x801F7484`) make the same check.
+
+The port applies the same per-seat rule to all three (`World::capture_party_settled`). Chaos Breath and Neo Star Slash hold on the band (`gated_hit_arm`, the chain arm's `ChainSettle::PartyRow`), and Doomsday holds in its director.

@@ -2,6 +2,8 @@
 
 Part of the [key function directory](../functions.md) - the conventions for reading these tables (bare hex = function entry, `0x`-prefixed = data / instruction, overlay-VA caveats) are on the [index page](../functions.md#how-to-use-this-page).
 
+Functions that run a battle: loading, turn order, the action state machine, damage, the HUD, effects and the per-frame draw. Each table covers one code image or subsystem, and the longer notes are under [Function details](#function-details).
+
 ## Battle subsystem
 
 | Address | Role |
@@ -106,7 +108,7 @@ not one of this routine's own). The record is a two-seat pair ([`memory-map/cell
 | `801F849C` / `801F88FC` / `801F8E6C` | Image-panel widget (PROT 0900): per-frame handler / spawner / move-scale API. Five tweened channels (x, y, w, h, first-page width `+0x24↔+0x26`); 1–2 textured GP0 `0x2C` quads over **15bpp** texpages (spawn ORs `0x100` into the page selector; a panel wider than 256px splits across two pages, second page in `+0xa2`), OT `+0x10`. `FUN_801F8E6C(x, y, scale, dur)` scales the `+0xb8/ba/bc` base sizes by 4.12 fixed `scale`. Field-VM callers: op `0x43` sub-`0x13` / sub-`0x14` (`jal` at `0x801DFA70` / `0x801DFABC`). Ported as `screen_fx::PanelWidget`. |
 | `801F8A34` / `801F8F28` | Letterbox widget (PROT 0900): per-frame handler / config API. Six i16 config `[x_left][x_right][y0][y1][y2][y3]`; draws two solid black bands (`-y_off..y0`, `y3..H`) + two gradient feather strips (white→black / black→white, GP0 `0x3B` shaded semi-transparent behind a subtractive draw-mode packet `FUN_80059010(…, 0x55, …)`), OT `+0x4`. Field-VM caller: op `0x43` sub-`0x15` (`jal` at `0x801DFACC`). Ported as `screen_fx::Letterbox`. |
 | `80020DE0` | Effect-widget actor allocator (SCUS). `(descriptor, list)`: allocates an actor on `list` (the screen-effect list global `_DAT_8007C34C` for the PROT-0900 widgets) and seeds it from the 0x18-byte handler-binding descriptor - per-frame handler from `descriptor+8` into `actor+0xc`, flags `descriptor+0xc \| 2` into `+0x10`, tween clock/duration `+0x9C/+0x9E` zeroed. `80020de0.txt`. |
-| `8003CF04` | Effect-widget/actor list **finder** (SCUS) - a finder, not a kill function. `(list, handler)`: walks the list for a live actor with `actor[+0xc] == handler && !(actor[+0x10] & 8)` (bit 8 = killed). The find-or-spawn half of every PROT-0900 widget control API; also how the balloon spawner locates a live predecessor (the kill itself lives in the balloon handler `FUN_801DA7F0`'s first lines). `8003cf04.txt`. |
+| `8003CF04` | Effect-widget/actor list **finder** (SCUS) - a finder, not a kill function. `(list, handler)`: walks the list for a live actor with `actor[+0xc] == handler && !(actor[+0x10] & 8)` (bit 8 = killed). The find-or-spawn half of every PROT-0900 widget control API; also how the balloon spawner locates a live predecessor (the kill itself is in the balloon handler `FUN_801DA7F0`'s first lines). `8003cf04.txt`. |
 | `801DE4C8` | **Multi-mode interpolator.** `int(a target, b start, t time, D dur, mode)`. `if (a == b \|\| D <= t) return a;`. Mode 1 = plain linear `(a - b) * t / D + b` (integer truncating div, no rounding); mode 2 = quadratic ease-out `(e + (e/D)*(D-t))/D + b` with `e = (a-b)*t`; mode 3 = quadratic ease-in `((a-b)*t/D)*t/D + b`; mode 4 = two-segment ease-in-out (mode-3 to the midpoint over `D/2`, then mode-2). Overlay-resident at the field-VM RAM band - `overlay_dance_801de4c8.txt`. Ported as `engine-effects::screen_fx::interp` (all four modes; `summon::lerp_axis` delegates the mode-1 arm). |
 | `801DE648` | **Sized store helper.** `void(value, *dst, size)`: `size == 1 → (u8)`, `== 2 → (u16)`, `== 4 → (u32)`. The widget tween handlers store each channel's interp result through it. `overlay_baka_fighter_801de648.txt`. Collapses to a plain field write in the engine. |
 | `801E9FD4` | Monster-AI action picker - [details ↓](#801e9fd4) |
@@ -307,7 +309,7 @@ contiguous phase run the `beq`/`slti` chain or head table names, plus the
 | `801F69D8` | 905 `summon_stager_x83` (`0x83` Vera) | 5792 B | `0..=10`, `0xFF` | none - restores `level * 0x20 + 0xE0` and cures status |
 | `801F69F4` | 906 `summon_gizam` (`0x84`) | 3404 B | `0..=4`, `6..=14`, `0xFF` | `0x801F7370`, baked `0x12` in a delay slot |
 | `801F69E8` | 907 `summon_nighto` (`0x85`) | 5568 B | `0..=15`, `0xFF` | none - a kill / confuse fork |
-| `801F69D8` | 908 `summon_zenoir` (`0x86`) | 6456 B | `0..=12`, `0xFF` | three sites, [below](#prot-0908s-three-damage-sites) |
+| `801F69D8` | 908 `summon_zenoir` (`0x86`) | 6456 B | `0..=12`, `0xFF` | three sites, [below](#damage-sites-of-prot-0908) |
 | `801F69F4` | 909 `summon_viguro` (`0x87`) | 3924 B | `0,1,2,4..7,9,0x0A..0x0E`, `0xFF` | `0x801F75F4`, baked `0x12`, monster-row sweep at phase `0x0D` |
 | `801F69EC` | 910 `summon_swordie` (`0x88`) | 4652 B | `0..=0x0A`, `0xFF` | in its callee `801F81DC` only |
 | `801F69D8` | 911 `summon_orb` (`0x89`) | 5648 B | `0..=5`, `9`, `0x0A`, `0xFF` | none - a party-row heal plus a cleanse |
@@ -341,7 +343,9 @@ seats the blade `0x801F8C7C` instead (`0x801F883C`;
 stager - a different routine, not a copy: the two images' words there differ in
 the first instruction, so `(entry, VA)` is the key here too.
 
-#### PROT 0908's three damage sites
+<a id="prot-0908s-three-damage-sites"></a>
+
+#### Damage sites of PROT 0908
 
 `0x801F69D8` in PROT 0908 is the only routine in the band that scales the
 wrapper's return before clamping it, and the only one that mixes two clamp
@@ -357,7 +361,9 @@ All three call `FUN_801DD0AC` with `a1 = 7`. The third sweeps
 `actor_table[3 ..= 6]` skipping the primary victim. Clamp shapes:
 [`cast-module.md`](../../subsystems/cast-module/damage.md#the-three-clamp-shapes).
 
-#### PROT 0909's rendezvous phases
+<a id="prot-0909s-rendezvous-phases"></a>
+
+#### Rendezvous phases of PROT 0909
 
 PROT 0909's chain does not name phases `3` or `8`: both fall through to the
 epilogue with the busy register still `1`, so the tick parks. What releases
@@ -388,10 +394,10 @@ keys on the pair.
 | Address (entry / id) | Role |
 |---|---|
 | `801F7240` (940 / `0xAC`) | **Glare Divide, blind.** 8 arms, `sltiu 8`, table `0x801F69D8`. Arm 4 blanks the first monster seat's `+0x1EF..+0x1F3` reaction-clip run; arm 7 is terminal. No damage wrapper. The seat comes from `actor_table[3]` through a **reassigned** `s0` (`lui s0, 0x801d; addiu s0, s0, -0x6c90` at `0x801F7648`), not from `caster[+0x0C]`. |
-| `801F78B8` (940 / `0x50`, `0xAE`) | **Divide.** Chain over `{0,1,2,3,0xFF}`. Arm 2 allocates the seat `3 + ctx[+1]`, bumps `ctx[+1]` and `ctx[+0x1A]`, and writes the clone's `+0x16C = 0`, `+0x1DE = 2`, `+0x1DF = 0x50`, `+0x1DD = 9`, `+0x172 = +0x14C = caster[+0x14C]`. On id `0xAE` only, `rand() & 1` pins one of the two halves to HP 1 / ATK 1 / no MP / AGL `0x20`. Details [below](#the-divide-arm-allocates-a-battle-seat). |
-| `801F730C` (941 / `0x51`) | **Enemy Steal.** Chain over `{0,1,2,3,0xFF}`; **no** damage wrapper. Arm 1 resolves the theft: a party victim loses a bag slot through `FUN_80042310`, a monster victim is rolled against the static steal table `0x80077828`. Details [below](#the-steal-arm-reaches-no-damage-wrapper). |
+| `801F78B8` (940 / `0x50`, `0xAE`) | **Divide.** Chain over `{0,1,2,3,0xFF}`. Arm 2 allocates the seat `3 + ctx[+1]`, bumps `ctx[+1]` and `ctx[+0x1A]`, and writes the clone's `+0x16C = 0`, `+0x1DE = 2`, `+0x1DF = 0x50`, `+0x1DD = 9`, `+0x172 = +0x14C = caster[+0x14C]`. On id `0xAE` only, `rand() & 1` pins one of the two halves to HP 1 / ATK 1 / no MP / AGL `0x20`. Details [below](#battle-seat-allocation-in-the-divide-arm). |
+| `801F730C` (941 / `0x51`) | **Enemy Steal.** Chain over `{0,1,2,3,0xFF}`; **no** damage wrapper. Arm 1 resolves the theft: a party victim loses a bag slot through `FUN_80042310`, a monster victim is rolled against the static steal table `0x80077828`. Details [below](#damage-path-of-the-steal-arm). |
 | `801F6A04` (941 / `0xB9`) | **Whole-row sweep**, 5 arms, table `0x801F69D8`. Arm 2 rolls baked `0xC0` through `FUN_801DD4B0` per hittable seat (`0x801F6FA0` / `0x801F6FAC`), clamps unsigned at `0x801F6FD8`, stages `+0x1DA = +0x1F1` with `+0x1DC += 1` and puts every seat on `+0x21D = 2`. |
-| `801F6EF4` (943 / `0x40`) | **Curse, single target.** 5 arms, `sltiu 5`, table **`0x801F69F0`** (the module's other body owns `0x801F69D8`). Arm 3 is the whole point: `victim[+0x16E] \|= 0x1000` at `0x801F7408`. No damage wrapper. |
+| `801F6EF4` (943 / `0x40`) | **Curse, single target.** 5 arms, `sltiu 5`, table **`0x801F69F0`** (the module's other body uses `0x801F69D8`). Arm 3 applies the status: `victim[+0x16E] \|= 0x1000` at `0x801F7408`. No damage wrapper. |
 | `801F6A04` (943 / `0xB5`) | **Field-wide MP drain.** 5 arms, table `0x801F69D8`. Arm 2 walks `0 .. ctx[+0]` with no liveness guard at all: `+0x178 = +0x150`, then `+0x150 = 0` (`0x801F6D08`) and `+0x152 = 0` (`0x801F6D1C`). |
 | `801F6A04` (944 / `0x37`) | **Guilty Cross.** 6 arms, `sltiu 6`, table `0x801F69D8`. Arm 0 takes the roll (`li a0, 0x38e` at `0x801F6AD0`, `jal 0x801DD6B4` - the **bypass** wrapper) and latches it in the image at `0x801F8370`, then picks its sound cue by whether it kills. Arm 3 applies it: unsigned clamp, `+0x10`, `+0x1DC = 1`, `+0x1DA = +0x1F1`, `+0x21D = 2`. |
 | `801F7470` (944 / `0x53`) | **Curse, scoped.** 5 arms, table `0x801F69F0`. Arm 3's `+0x16E \|= 0x1000` covers one seat, `0 .. ctx[+0]` or the monster row `3 .. 3 + ctx[+1]`, by the caster's `+0x1DD` (`< 7` / `== 8` / else). No damage wrapper. |
@@ -407,7 +413,9 @@ rather than incrementing it, then advances again only once
 `FUN_8004E2F0(ctx[+0x13], caster[+0x1DD])` reports the caster has arrived - so
 the approach walk is a phase that re-enters itself.
 
-#### The Divide arm allocates a battle seat
+<a id="the-divide-arm-allocates-a-battle-seat"></a>
+
+#### Battle-seat allocation in the Divide arm
 
 `0x801F78B8` is the only routine in PROT 0903..0966 that adds an actor. The
 seat index is `ctx[+1]` read **before** the increment (`lbu v0, 1(v1);
@@ -440,7 +448,9 @@ Arm 3 does not advance the phase; it stores `0xFF` into `ctx[+0x279]`
 (`0x801F81EC`), and the `0xFF` arm restores the caster's `+0x1DD` from the
 image word `0x801F8658` before clearing the busy register.
 
-#### The Steal arm reaches no damage wrapper
+<a id="the-steal-arm-reaches-no-damage-wrapper"></a>
+
+#### Damage path of the Steal arm
 
 `0x801F730C`'s ten distinct `jal` targets are `0x80019B28`, `0x8003CA78`,
 `0x8003CAC4`, `0x80042310`, `0x8004E2F0`, `0x8004FE5C`, `0x80050E2C`,
@@ -529,7 +539,7 @@ New battle-overlay (`0898`) functions the S5 trace found live (`game_mode 0x15`)
 |---|---|
 | `801E2524` / `801E2650` | **Battle Arts announcement banner** - `NEW` / `HYPER` / `MIRACLE` / `SUPER` `ARTS!!`. `FUN_801E2524` reads the banner selector `ctx[+0x28B]` (`_DAT_8007BD24`) and, while `1..4`, emits four layers via `FUN_801E2650(offset, percent, semi, position)`, then walks the slide clock `ctx[+0x28C]` by `DAT_1F800393*8` (capped `0xF0`). Each layer is a **pair of textured quads** off the value-readout sheet sliding in from opposite sides; the four are the banner at four points of its travel - a ghost trail. The "flash / fade" reading is [falsified](../re-do-not-re-walk/battle-presentation.md#the-flash-ramp-is-the-arts-announcement-banner); geometry and port in [`battle-hud.md`](../../subsystems/battle-hud.md#arts-announcement-banner-fun_801e2524--fun_801e2650). |
 | `801E1AB0` | **Move-FX 2D afterimage / streak draw.** `(trail_id)`. Emits one semi-transparent textured quad (`POLY_FT4`, cmd `0x2e`, colour `0x808080`) per call: a billboard at the move actor's screen point (`+0x120` px down, `0x100` half-size, projected by GTE helper `FUN_800195a8`), jittered per corner via BIOS `rand` (`FUN_80056798`) - X `-2 + r%5`, top corners Y `-8 + r%9`, bottom `-4 + r%9` - with a brightness band `(r&3)<<5` picking a `0x20`-wide texture sub-column (UVs `band\|0x1f`/`band`, V `0..0x3f`), texpage `0x27`, CLUT `0x7700 + trail_id`. Ported as `legaia_render_kernels::afterimage::build_afterimage_quad`; projection + OT link stay caller-side. `see ghidra/scripts/funcs/overlay_battle_action_801e1ab0.txt`. |
-| `801E1D98` | **Move-FX 2D chained streak ribbon.** `(actor_point, trail_id)`. The sibling of `801E1AB0` in the same move-FX draw dispatcher (`0x801E0CA0` calls the single quad, `0x801E0CD0` this) over the same move-power `+0x0b` trail id. Projects one billboard through `FUN_800195A8`, then emits a chain of `POLY_FT4`s whose every segment reuses the previous segment's top edge as its own bottom edge, climbing until the baseline leaves the screen. Draw law, jitter magnitudes and packet fields: [`battle.md` § Move-FX streak ribbon](../../subsystems/battle.md#move-fx-streak-ribbon-fun_801e1d98). Also called per clip by `FUN_8004CE2C`'s tag-`0x67` arm, at the target's seat with trail `0xC`. Ported as `legaia_render_kernels::afterimage::build_streak_ribbon`. |
+| `801E1D98` | **Move-FX 2D chained streak ribbon.** `(actor_point, trail_id)`. The sibling of `801E1AB0` in the same move-FX draw dispatcher (`0x801E0CA0` calls the single quad, `0x801E0CD0` this) over the same move-power `+0x0b` trail id. Projects one billboard through `FUN_800195A8`, then emits a chain of `POLY_FT4`s whose every segment reuses the previous segment's top edge as its own bottom edge, climbing until the baseline leaves the screen. Draw rule, jitter magnitudes and packet fields: [`battle.md` § Move-FX streak ribbon](../../subsystems/battle.md#move-fx-streak-ribbon-fun_801e1d98). Also called per clip by `FUN_8004CE2C`'s tag-`0x67` arm, at the target's seat with trail `0xC`. Ported as `legaia_render_kernels::afterimage::build_streak_ribbon`. |
 | `801DF6B8` | **Per-actor battle draw/position loop** (1848 bytes). Iterates the 8 battle actors via the ctx order/select tables (`ctx+0x318` → `DAT_801C9370` slot, `ctx+idx*4+0x83C` liveness gate), reading each live actor's screen transform (`+0x3C`) and applying a `/10` scale (`0x66666667` magic). The builder that positions the on-screen per-actor elements (HP tags / markers) each frame; the top consumer of the SCUS on-screen-element helpers above. |
 | `801D829C` | **Camera angle-tween builder** (548 bytes / 137 instructions). Stages three `3 x i16` source trios into its own frame and tweens each toward a caller buffer over a frame count: the rotation trio `0x8007B790/92/94`, the translation trio `0x800840B8/BC/C0` and the focus trio `0x80089118/1C/20`. Those three bases are every global the body forms - it does **not** walk the battle actor table, and the earlier `DAT_801C9370` reading appears in no dump of it. Slot 5 (`TR.z`) is rewritten as `(z << 8) / 0xA0`; see [`battle-action-helpers.md`](../../subsystems/battle-action-helpers.md#fun_801d829c---camera-angle-tween-prescale). |
 | `801D71B8` | **Per-art attack-camera framing**. Gated on the active actor (`ctx+0x13`) having a live target (`+0x14C != 0`), category `+0x1DE == 3` (Attack) and `ctx+6 == 0xFF`. Seeds a rotation / distance / look-at halfword triple, then dispatches on the character id `DAT_8007BD10[ctx+0x13]` and on `actor[+0x1DB] - 0x1A` through a **per-character** `jr` table - `0x801CEA88` / `0x801CEAD0` / `0x801CEB20`, bounds `0x11` / `0x14` / `0x11`. Its arms fold `0x801F4E10` tracks under `slti` thresholds on the anim cursor `actor[+0x22C][+0x68]`. Port: `engine-battle-vm::battle_attack_camera`; parser `legaia_game_tables::battle_attack_camera_table`. Live arms per character: [`battle-attack-camera-table.md`](../../formats/battle-attack-camera-table.md#who-reads-it-three-jump-tables-not-one). |
@@ -553,7 +563,7 @@ Identity + base are pinned by a live-battle-RAM (`s5_tetsu_battle`) vs static-bl
 
 | Address | Role |
 |---|---|
-| `801F71E0` | **Not an entry point** - a `bne` target inside the tutorial-message routine, and the second half of a `lui`/`lw` pair split across it. [Details ↓](#801f71e0-is-a-label-not-an-entry). The **pacing tail** that begins here is what the S5 trace hits: it decrements the message timer `ctx[+0x6B4]` (`_DAT_8007BD24`) by `DAT_1F800393 * DAT_1F80037D` (frame-count × rate) each frame; on underflow it advances the tutorial step (`ctx[+0x289]`/step index `ctx[+0x28A]`, loading the next line pointer from `ctx[+0x88C]` into `_DAT_8007B874`) and clears the pad latches (`0x8007B874`/`B938`/`B850`). A confirm-press (`_DAT_8007B874 != 0`, with `ctx[+0x6B2]==0`) skips the current timer. Sets `ctx[+0x6AE]=0` (line counter) / `ctx[+0x6B0]=1` (active). |
+| `801F71E0` | **Not an entry point** - a `bne` target inside the tutorial-message routine, and the second half of a `lui`/`lw` pair split across it. [Details ↓](#801f71e0-label). The **pacing tail** that begins here is what the S5 trace hits: it decrements the message timer `ctx[+0x6B4]` (`_DAT_8007BD24`) by `DAT_1F800393 * DAT_1F80037D` (frame-count × rate) each frame; on underflow it advances the tutorial step (`ctx[+0x289]`/step index `ctx[+0x28A]`, loading the next line pointer from `ctx[+0x88C]` into `_DAT_8007B874`) and clears the pad latches (`0x8007B874`/`B938`/`B850`). A confirm-press (`_DAT_8007B874 != 0`, with `ctx[+0x6B2]==0`) skips the current timer. Sets `ctx[+0x6AE]=0` (line counter) / `ctx[+0x6B0]=1` (active). |
 | `801F6C70` / `801F6D48` | **Tutorial-step text emitters.** Call the box helper `FUN_801F747C(str, mode)` with the step's message and run the same pacing tail as `FUN_801F71E0`. `FUN_801F6D48` dispatches on the step index (`0/1/2/3` → the attack-mode / item / spirit / Hyper-Arts lessons; step 2 also calls `FUN_801F7628`). Host (VA-aliasing): these emitters are the Tetsu-tutorial-battle slot-B overlay at `0x801F69D8` (this section's header), **not** PROT 0900 — at these same VAs PROT 0900's bytes are the field render library (`0x801F6D48` is a ground/tile renderer there). See the 0900 row in `crates/asset/data/static-overlays.toml` for the byte evidence. |
 | `801F747C` | **Tutorial text-box display helper** `(str, style)`. Measures the prompt (`FUN_8003CBA8` lines, `FUN_80035F04` width) and registers it as a sized kind-`0xD` text actor: `FUN_8003541C(1 + waits, 0xD, str, x, y, width, lines*14 - 4, 0x44 - waits)`. Host (VA-aliasing): this is the PROT 0967 tutorial-battle occupant. `0x801F747C` is a genuine function head **only** in the 0967 image; in PROT 0900 the same VA falls *inside* `FUN_801F7088` (the field decoration renderer), not a callable entry, and in PROT 0897 inside the inventory-hub body - three distinct occupants at one VA. Now dumped from the based static image as `overlay_battle_tutorial_0967_801f747c.txt` (428 B, `0x801F747C..0x801F7628`; the end bound is exclusive and is `FUN_801F7628`'s own head). |
 | `801F7628` | **Tutorial-battle state reset** (PROT 0967), a frameless 92-byte leaf at file `0xC50..0xCAC`. Zeroes the globals `0x8007B938`, `0x8007B874` and `0x8007B850`, and seeds four fields of the battle context `*0x8007BD24`: `+0x6B0 = 1`, `+0x6B4 = 360 x *(u8 *)0x1F80037D`, `+0x884 = 0`, `+0x88C = *0x800846D4`. Reached by `jal` from `0x801F7184` and `0x801F7460` inside the image - so a slot-B image can call itself. `see ghidra/scripts/funcs/overlay_battle_tutorial_0967_801f7628.txt`. |
@@ -568,7 +578,9 @@ under the shared base `0x801F69D8`: PROT 0906, 0909 and 0928 through their
 `0x801F80FC`. A dump filed at this VA therefore has to name its image; the four
 in the corpus are 0906 / 0909 / 0928 / 0942, none of them PROT 0968's.
 
-### `801F71E0` is a label, not an entry
+<a id="801f71e0-is-a-label-not-an-entry"></a>
+
+### `801F71E0` (label)
 
 Read straight out of the extracted PROT 0967 image at its own base
 `0x801F69D8`, the word **at** `0x801F71E0` is `lw v1,-0x42dc(v0)` and the word
@@ -934,7 +946,7 @@ flee  iff   monster_avg + rand()%spread  <  party_avg + rand()%(party_avg + targ
             and rand() & 7 == 0 and !blocked
 ```
 
-Three things pin the direction of the compare, and they agree: a wounded monster
+Three things confirm the direction of the compare: a wounded monster
 flees more easily (its own missing HP is added to the side it has to beat), a
 winning monster flees less (each downed party member doubles the monster side),
 and the blocking ability bit is `record[+0xF8] & 0x400000` = accessory-passive
@@ -969,8 +981,8 @@ request compares as a huge unsigned value and takes the cap arm rather than the
 floor arm.
 
 A clamp whose output is confined to `[3d/4, d]` cannot close the last quarter of
-an approach on its own, which is worth noting alongside the `0x19`
-[approach-park](../../subsystems/battle-action/state-table.md#state-table) thread.
+an approach on its own. This matters for the `0x19`
+[approach softlock](../../subsystems/battle-action/state-table.md#state-table).
 
 Ported as `engine-battle-vm::battle_approach`. Read the mapped image, not a dump: the
 `overlay_0897` slice at this VA reports 94 instructions against the
@@ -987,10 +999,10 @@ natural end, and the knockdown's own commit clears `+0x1DC`. Engine
 [battle.md](../../subsystems/battle.md#the-commits-clip-tag-ladder).
 
 Its monster resolution is **unbounded** - `0x8004AF08` indexes the record's
-spell-entry offsets by the staged clip, with no count test. And two jobs the
-row's "anim commit" name hides, both pinned on instructions.
+spell-entry offsets by the staged clip, with no count test. The routine also does three jobs that
+the name "anim commit" does not suggest, each read from the instructions.
 
-**It holds every writer of the Arts banner selector `ctx[+0x28B]`.** The four
+*Arts banner selector.* It holds every writer of `ctx[+0x28B]`. The four
 `sb ...,0x28b` sites on the disc are `0x8004ADDC` (adds `4` to a live non-zero
 selector for the matching seat) and, in the `actor[+0x1DA] == 0x1A`
 SpecialStarter arm, `0x8004B774` (`3`, when `ctx[+0x28D + slot]` is set),
@@ -1003,17 +1015,17 @@ are `1` NEW (build-starter mark), `2` HYPER (default), `3` MIRACLE and `4` SUPER
 An overlay-only sweep for the raiser finds nothing, which is how it read as
 missing ([falsified](../re-do-not-re-walk.md#battle--arts--level-up)).
 
-**It composes the steal-result captions.** The disc's three `jal FUN_8003CB54`
+*Steal-result captions.* The disc's three `jal FUN_8003CB54`
 sites are all here - `0x8004B2F8`, `0x8004B338`, `0x8004B60C` - each after a
 `FUN_8003CA78` copy of a template formed at `0x80077A38` / `0x80077A4C` /
 `0x80077A64`, with `FUN_8003CB54` appending the `0xC2` escape pair. The caption
 is shown through `FUN_801D8DE8(0x5B)`.
 
-**Its juggle-byte read seeds the sound-cue cursor.** The read of `+0x1F7`
+*Sound-cue cursor.* The read of `+0x1F7`
 at `0x8004AFD4` gates the store to the cue-track cursor `+0x1F6`
 (`0x8004B05C`): a flinch, or a block under the party / first-cue gate,
 re-staged while its window is up restarts at cue `1`, skipping its first
-cue. Nothing there parries or guards. Engine
+cue. It has no part in parrying or guarding. Engine
 `world::battle::clip_ladder::recommit_cue_cursor`
 ([settled](../re-settled-threads/battle.md)).
 
@@ -1049,11 +1061,10 @@ first monster) and `+0x1DE = 0` (Martial Arts), writes each portrait cell as
 | 2 | `0x3F` | `0xA5` |
 | 3 | `0x0C` | `0x72` |
 
-A solo member sits centred and a pair splits outward - the same centring rule
-the field subsystem installer `FUN_801F1278` uses for its three roster cells, arrived at
-independently.
+A solo member sits centred and a pair splits outward, as the
+field subsystem installer `FUN_801F1278` does with its three roster cells.
 
-**The name pointer confirms the save record.** Both arms resolve a member's name
+The name pointer agrees with the save record. Both arms resolve a member's name
 as `0x8008459B + id * 0x414`, which is exactly
 `0x80084708 + (id - 1) * 0x414 + 0x2A7` - the live character record's display
 name at the offset [`save-record.md`](../../formats/save-record.md) documents.
@@ -1172,7 +1183,9 @@ signed magic-with-add form (`mfhi`, `addu` the original, `sra 3`) and needs sign
 arithmetic to reproduce; it is `/15`. All are used as `x - (x / d) * d` except the
 three cosine divides.
 
-#### The two records, and how the burst is reached
+<a id="the-two-records-and-how-the-burst-is-reached"></a>
+
+#### Burst records and their caller
 
 `0x801F5DA4` and `0x801F5D0C` are **move-VM stager records**, not tables:
 `[i16 model_sel][u16 reserved][move-VM bytecode]`, the format
@@ -1194,7 +1207,9 @@ to particle spawner `FUN_80050ED4`" - they are neither tables nor direct callers
 of the spawner. They are move programs, and it is the `0x17` inside them that
 reaches it.
 
-#### Which pass the children first tick on
+<a id="which-pass-the-children-first-tick-on"></a>
+
+#### First tick of the children
 
 The trigger and the twelve children are part-list nodes, and the list walk
 `FUN_8002519C` reads a node's `next` before it calls the node's tick
@@ -1333,7 +1348,7 @@ below `DAT_1F800393`. Ported as `engine-vm::effect_vm` (the pool walk in `effect
 
 ### `801F0450`
 
-It lives in overlay `0898`'s render tail, the `0x801F0000..0x801F8000` band -
+It is in overlay `0898`'s render tail, the `0x801F0000..0x801F8000` band -
 a neighbourhood fact, not a property of this routine, which is why the
 directory row above no longer carries those bounds. Two already-documented
 neighbours share the band: `FUN_801EFE44`'s formation-recentre arm at `+0x48C`, and

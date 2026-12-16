@@ -1,7 +1,7 @@
 <header class="page-header">
   <div class="breadcrumb"><a href="../index.html">home</a> &middot; <a href="index.html">formats</a> &middot; asset descriptor format</div>
   <h1>Asset descriptor format <span class="tag tag-done">Confirmed</span></h1>
-  <p class="lede">When a town loads, the game pulls one compressed bundle off the disc and has to find the pieces inside it - the meshes, textures and animations that become the scene. The asset descriptor is that bundle's table of contents: a count, then a list of <code>(type_size, data_offset)</code> pairs, each pointing at one asset in the buffer and saying what kind it is.</p>
+  <p class="lede">The asset descriptor is the table of contents of a compressed scene bundle. It holds a count followed by <code>(type_size, data_offset)</code> pairs, each giving the type, size and position of one asset in the loaded buffer. The game walks this table when it loads a town or dungeon.</p>
 </header>
 
 <section class="doc-section" id="at-a-glance">
@@ -10,7 +10,7 @@
     <dt>In the game</dt><dd>Every field scene load - the town overlay's init walks one of these to install the scene's assets.</dd>
     <dt>Where</dt><dd>In RAM, at the head of a decoded buffer; PROT 0874 (<code>player.lzs</code>, extraction-index space) is the three-descriptor instance the <a href="character-mesh.html">character mesh pack</a> is read through.</dd>
     <dt>Magic</dt><dd>None - a leading <code>u32 count</code> and a header word, then the pairs.</dd>
-    <dt>Retail reader</dt><dd>The descriptor walker, reached from the town overlay's init (<a href="#how-we-know">how we know</a>).</dd>
+    <dt>Retail reader</dt><dd>The descriptor walker, reached from the town overlay's init (<a href="#how-we-know">evidence</a>).</dd>
     <dt>Parser</dt><dd><code>legaia_container_formats::parse_player_lzs</code> (<code>crates/container-formats/src/lib.rs</code>).</dd>
     <dt>Confidence</dt><dd>Confirmed - walker disassembled, overlay caller traced, and the second header word measured across every carrier on the disc.</dd>
   </dl>
@@ -45,8 +45,8 @@
 </section>
 
 <section class="doc-section" id="total-size">
-  <h2>The second header word</h2>
-  <p>The word at <code>+0x04</code> is the container's <strong>total decompressed size</strong>: the sum of every descriptor's <code>size</code> field. Across the 105 carriers on the disc the identity holds 105 times out of 105, and in all 105 the sum is <em>larger</em> than the PROT entry that carries it - which is what rules out reading it as a file size or a sector count. It is where the last asset ends once the container has been unpacked into the runtime buffer, not a position inside the entry.</p>
+  <h2>Second header word</h2>
+  <p>The word at <code>+0x04</code> is the container's <strong>total decompressed size</strong>: the sum of every descriptor's <code>size</code> field. Across the 105 carriers on the disc the identity holds 105 times out of 105, and in all 105 the sum is <em>larger</em> than the PROT entry that carries it, so it cannot be a file size or a sector count. It is where the last asset ends once the container has been unpacked into the runtime buffer, not a position inside the entry.</p>
   <p>The 105 carriers come from a structural sweep of all 1233 extracted PROT entries for this shape: <code>count</code> in <code>1..=64</code>, descriptor 0's <code>data_offset == 8 + count*8</code>, every type byte <code>&lt;= 0x14</code>, and every offset inside the entry. By count they split as:</p>
   <div class="table-wrap"><table class="narrow">
     <thead><tr><th><code>count</code></th><th>7</th><th>4</th><th>6</th><th>5</th><th>3</th><th>1</th></tr></thead>
@@ -60,40 +60,40 @@
     <li>and every other site handing the pointer straight to a callee as a load destination.</li>
   </ul>
   <aside class="callout callout-warn">
-    <p class="callout-title">Inert at runtime is not the same as free to change</p>
+    <p class="callout-title">Changing the second word</p>
     <p>The word is an authoring total, so an editor that rewrites a descriptor's size has to keep it consistent; the Rust side checks it with <code>SceneAssetTable::total_size_is_consistent</code>.</p>
   </aside>
   <p>The same word under its <code>scene_asset_table</code> name, with the per-descriptor semantics, is on <a href="scene-bundles.html#header-total-decompressed-size">scene bundles</a>.</p>
 </section>
 
 <section class="doc-section" id="where-it-appears">
-  <h2>Where it appears</h2>
+  <h2>Uses on the disc</h2>
   <ul class="bullets">
-    <li><strong>On the disc, at the top level.</strong> A structural sweep of all 1233 PROT entries (the numbered slots of <code>PROT.DAT</code>, the disc's main asset archive) finds <strong>105</strong> entries wearing this header at offset 0 - the scene bundles, the <code>player.lzs</code>-style character and effect containers, and the minigame art container. The same corpus is what <a href="scene-bundles.html#scene-asset-table-count-prefixed-asset-bundle">scene bundles</a> classes as <code>scene_asset_table</code> plus the <code>lzs_container</code> shapes.
+    <li>On the disc, at the top level. A structural sweep of all 1233 PROT entries (the numbered slots of <code>PROT.DAT</code>, the disc's main asset archive) finds 105 entries wearing this header at offset 0 - the scene bundles, the <code>player.lzs</code>-style character and effect containers, and the minigame art container. The same corpus is what <a href="scene-bundles.html#scene-asset-table-count-prefixed-asset-bundle">scene bundles</a> classes as <code>scene_asset_table</code> plus the <code>lzs_container</code> shapes.
       <br>An earlier reading of &quot;zero hits&quot; came from a detector that demanded a fixed descriptor count; the count word varies (80 carriers use 7, the rest 1, 3, 4, 5 or 6).</li>
-    <li><strong>Reached only through an overlay.</strong> The executable's static call graph never touches the walker - it looks like dead code until the town overlay's init is followed (<a href="#how-we-know">how we know</a>). This "zero static callers but alive via overlay" pattern recurs across the whole codebase; treat a zero-xref result as "needs an overlay sweep", never as "dead".</li>
-    <li><strong>Installs the party's field meshes.</strong> The same walk registers PROT 0874 &sect;0's five TMDs into the model slots the <a href="character-mesh.html">field-form character meshes</a> draw from.</li>
+    <li>Reached only through an overlay. The executable's static call graph never touches the walker - it looks like dead code until the town overlay's init is followed (<a href="#how-we-know">evidence</a>). This "zero static callers but alive via overlay" pattern recurs across the whole codebase; treat a zero-xref result as "needs an overlay sweep", never as "dead".</li>
+    <li>Installs the party's field meshes. The same walk registers PROT 0874 &sect;0's five TMDs into the model slots the <a href="character-mesh.html">field-form character meshes</a> draw from.</li>
   </ul>
   <p class="hint">The Rust parser is named <code>parse_player_lzs</code> after the container it was first read through; the format itself is not player-specific. <code>walk_descriptor_pairs</code> sits beside it in <code>crates/container-formats/src/lib.rs</code>.</p>
 </section>
 
 <section class="doc-section" id="who-walks-it">
-  <h2>Who walks it</h2>
+  <h2>Code that reads it</h2>
   <p>One retail routine walks the table, and the port runs the same walk at scene load.</p>
   <ul class="bullets">
-    <li><strong>Retail.</strong> <code>FUN_80020224</code> has zero static callers in <code>SCUS_942.54</code>. Its one caller on the disc is in the field overlay: <code>FUN_801D6704</code> (the overlay's <code>MAIN_INIT</code>) calls it at <code>0x801D6B0C</code> with <code>a0 = 0</code> and stores the result at <code>0x80087AF8</code>.</li>
-    <li><strong>Per pair.</strong> For each pair the walker calls the <a href="asset-type.html">asset-type dispatcher</a> as <code>FUN_8001F05C(base + data_offset, type_size, param, 0)</code> and ORs every return into one summary word.</li>
-    <li><strong>The port.</strong> <code>scene_asset_table::mesh_pool</code> walks every scene bundle's table and registers the meshes of the two mesh cases (<code>0x02</code> pack, <code>0x09</code> bare) in walk order.</li>
+    <li>Retail: <code>FUN_80020224</code> has zero static callers in <code>SCUS_942.54</code>. Its one caller on the disc is in the field overlay: <code>FUN_801D6704</code> (the overlay's <code>MAIN_INIT</code>) calls it at <code>0x801D6B0C</code> with <code>a0 = 0</code> and stores the result at <code>0x80087AF8</code>.</li>
+    <li>Per pair: for each pair the walker calls the <a href="asset-type.html">asset-type dispatcher</a> as <code>FUN_8001F05C(base + data_offset, type_size, param, 0)</code> and ORs every return into one summary word.</li>
+    <li>The port: <code>scene_asset_table::mesh_pool</code> walks every scene bundle's table and registers the meshes of the two mesh cases (<code>0x02</code> pack, <code>0x09</code> bare) in walk order.</li>
   </ul>
 </section>
 
 <section class="doc-section" id="how-we-know">
-  <h2>How we know</h2>
+  <h2>Evidence</h2>
   <details class="disclosure">
     <summary>Provenance: the walker, its overlay caller, and the TMD handler chain</summary>
     <div class="disclosure-body">
   <table>
-    <thead><tr><th>Function</th><th>Address</th><th>What it proves</th></tr></thead>
+    <thead><tr><th>Function</th><th>Address</th><th>What it establishes</th></tr></thead>
     <tbody>
       <tr><td>Descriptor walker</td><td><code>FUN_80020224</code></td><td>Reads <code>count</code>, then walks the <code>(type_size, data_offset)</code> pairs and dispatches on the high type byte.</td></tr>
       <tr><td>Town overlay <code>MAIN_INIT</code></td><td><code>FUN_801D6704</code>, call at <code>0x801D6B0C</code></td><td>Calls the walker with <code>a0 = 0</code> on every field scene load; result stored at <code>0x80087AF8</code>. Zero static xrefs exist in <code>SCUS_942.54</code>.</td></tr>

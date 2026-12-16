@@ -1,12 +1,11 @@
 # Tagged-release binary pipeline
 
-Pushing a `v*` tag builds the workspace binaries and attaches them to that
-tag's GitHub release. There is no crates.io publishing step: GitHub release
-artifacts are the only distribution channel.
+Pushing a `v*` tag builds the project's programs for each platform and attaches
+them to that tag's GitHub release. GitHub releases are the only distribution
+channel, and nothing is published to crates.io.
 
-The release archives carry **compiled binaries and our own text files only**.
-No game data is packaged, no step reads a disc image, and nothing in the
-pipeline may change that - the same rule that governs the rest of the repo.
+The archives contain compiled programs and the project's own text files. No step
+reads a disc image, and no game data is ever packaged.
 
 | Piece | Lives in | Role |
 |---|---|---|
@@ -23,44 +22,42 @@ git tag v0.2.0
 git push origin v0.2.0
 ```
 
-That is the whole procedure. The workflow runs the test gate, builds each
-target, and creates the release for the tag if it does not already exist,
-attaching the archives to it.
+The workflow runs the tests, builds each target, creates the release for the tag
+if it does not exist, and attaches the archives to it.
 
-The release's notes are written from its PR bodies, for players rather than
-reviewers: [`release-notes.md`](release-notes.md) is the guideline.
+The release's notes are written for players, from the bodies of its pull requests
+([`release-notes.md`](release-notes.md)).
 
-The workflow has four jobs:
+The workflow has five jobs:
 
 | Job | Runner | Does |
 |---|---|---|
 | `verify` | self-hosted | `cargo fmt --check`, `clippy -D warnings`, `cargo test --workspace` |
 | `build-cross` | self-hosted (arm64 Linux) | the two Linux targets and Windows; uploads the archives as a workflow artifact |
 | `build-macos` | GitHub-hosted `macos-15` | the universal macOS archive; uploads it as a workflow artifact |
-| `publish` | self-hosted | `needs` all three; checks every archive's hash, writes `SHA256SUMS`, makes the one release edit with the runner's `gh` |
+| `build-android` | self-hosted | the Android APK, after `verify` ([android.md](android.md)) |
+| `publish` | self-hosted | `needs` all the others; checks every archive's hash, writes `SHA256SUMS`, makes the one release edit with the runner's `gh` |
 
-The build jobs never touch the release. Only `publish` does, and it waits for
-the test gate and for **both** build jobs, so a release never appears with a
-platform missing and `SHA256SUMS` always covers every archive. `publish` also
-fails if any of the four expected archive names is absent. `build-macos` runs
-in parallel with `verify` rather than after it: the repo is public, so the
-hosted macOS minutes are free, and nothing it builds is published until the
-gate is green. A tag containing `-` (say `v0.2.0-rc1`) is
+Only `publish` edits the release. It waits for the tests and for every build job,
+so a release never has a platform missing, and `SHA256SUMS` covers every archive. `publish` also
+fails if any of the five expected files is absent. `build-macos` runs
+in parallel with `verify`. The repository is public, so the hosted macOS minutes
+are free, and nothing it builds is published until the tests pass. A tag containing `-` (say `v0.2.0-rc1`) is
 marked as a prerelease.
 
 To rehearse without touching a release, use the `workflow_dispatch` trigger
 (Actions tab, or `gh workflow run release.yml -f tag=<ref>`). It runs every job
-- gate, all four builds, checksum aggregation - and leaves the archives as
-workflow artifacts, but **does not publish** unless the `publish` input is
-checked, so the dispatch path is a safe dry run. A dry run takes any ref, a
-branch included (a `/` in it becomes `-` in the archive names); publishing
-takes only an existing tag, and `publish` refuses anything else before the
-release step, since the release action would otherwise mint a new tag.
+(the tests, all four builds and the checksums) and leaves the archives as
+workflow artifacts. It publishes nothing unless the `publish` input is checked.
+A dry run takes any ref, including a branch (a `/` in it becomes `-` in the
+archive names). Publishing takes only an existing tag. `publish` refuses anything
+else before the release step, because the release action would otherwise create a
+new tag.
 
 ## Target matrix
 
-The self-hosted runner is **arm64 Linux**, which makes both other targets
-cross-compiles - including the x86_64 Linux one.
+The self-hosted runner is arm64 Linux, so the Windows and x86_64 Linux builds are
+both cross-compiles.
 
 | Target | Toolchain | Contents |
 |---|---|---|
@@ -71,16 +68,14 @@ cross-compiles - including the x86_64 Linux one.
 | `universal-apple-darwin` | Native on a macOS runner: `aarch64-apple-darwin` + `x86_64-apple-darwin`, fused by `lipo` | `Legend of Legaia.app`, `Legaia Explorer.app`, every command-line binary |
 
 The per-target binary list is declared explicitly in `release-build.sh`, and
-the script fails if an expected binary is missing from the build output, so a
-target can never quietly drop one.
+the script fails if an expected binary is missing from the build output.
 
 ## Archive layout
 
 The top folder of an archive holds only what a user should open: the game and
 Legaia Explorer, `README-PLAY.txt`, the license files and the bundled
 `packs/`. Every command-line
-program sits in `command-line-tools/` below it, so a download makes plain
-what is meant to be double-clicked:
+program is in `command-line-tools/` below it:
 
 ```
 legaia-tools-<version>-<target>/
@@ -120,12 +115,11 @@ reaches the archive folder three levels up. The release smoke-runs the staged
 ### The bundled expansion pack
 
 `packs/sample.lxpack` is [`packs/sample/`](../../packs/sample/README.md)
-bundled by `asset expansion bundle` while the archive is staged. The bundler
-is the format's one deterministic writer, so every archive carries the same
-bytes, and it refuses a pack that fails validation - the
-[no-disc-bytes rule](../formats/expansion-pack.md#the-no-disc-bytes-rule)
-among the checks - so what ships is disc coordinates plus the pack's own art
-and audio. A cross target cannot run its own `asset`, so its row bundles with a
+bundled by `asset expansion bundle` while the archive is staged. The bundler's
+output is deterministic, so every archive has the same bytes. It refuses a pack
+that fails validation, which includes the
+[no-disc-bytes rule](../formats/expansion-pack.md#the-no-disc-bytes-rule), so the
+pack holds only disc coordinates and its own art and audio. A cross target cannot run its own `asset`, so its row bundles with a
 host build; the native and universal macOS rows use the staged binary.
 
 The game finds the folder through
@@ -134,7 +128,7 @@ folder in the four folders above the running program, the same walk as
 `find_engine`, which reaches the archive's top level from
 `command-line-tools/` and from inside a `.app`. A `cargo build` in
 `target/<profile>/` reaches the checkout's `packs/` the same way. The
-launcher's *Expansion pack* button steps through the packs it finds there
+launcher's *Mods...* page lists the packs it finds there
 and in the per-user packs folder (an installed copy of a pack id hides the
 bundled one), `legaia-engine packs` lists both folders, and
 `play-window --expansion sample` resolves the id in the same order.
@@ -145,9 +139,8 @@ The launcher and Explorer look for a newer release when they start
 ([`crates/updater`](../../crates/updater/README.md)): the GitHub API's latest
 release, compared with the version the build was made for. When it is
 newer and carries this platform's archive and `SHA256SUMS`, the launcher shows
-an *Update to x.y.z* button beside *Play online*, which exists only while
-there is an update (Down from *Play online* reaches it, so a controller can),
-and Explorer's
+an *Update to x.y.z* button beside *Play online* (with a controller, press Down
+from *Play online*). Explorer shows one in its
 top bar a button beside *Play*. One click downloads the archive, checks its SHA-256 against `SHA256SUMS`, unpacks
 it beside the release folder and moves each file over its old copy; the
 program then starts again from the same path. A running program's file is
@@ -192,9 +185,8 @@ never runs it.
 | Window icons | The engine (`legaia_engine_render::window::set_app_icon`, from the PNG) and Explorer (`ViewportBuilder::with_icon`) set it at runtime: the title bar and task switcher on Windows and X11. macOS shows the bundle's icon and Wayland the desktop entry's, so neither takes a window icon. |
 
 `release-build.sh` reads the `.rsrc` section of the three Windows executables
-and fails unless each carries an icon group (`RT_GROUP_ICON`), so a build host
-without a resource compiler, which only warns at build time, cannot ship
-iconless programs.
+and fails unless each carries an icon group (`RT_GROUP_ICON`), because a build
+host without a resource compiler only warns at build time.
 
 ### macOS
 
@@ -205,7 +197,7 @@ triple; it is the release's name for "both macOS slices in one file".
 `x86_64-apple-darwin`, then `lipo -create` fuses each binary into
 `target/universal-apple-darwin/release/`, and the rest of the script stages it
 like any other target. The deployment target is macOS 11, the arm64 floor.
-cpal's macOS backend is CoreAudio, so there is no ALSA question here.
+cpal's macOS backend is CoreAudio, so ALSA is not needed.
 
 The archive's top folder carries `Legend of Legaia.app`, a minimal bundle
 (an `Info.plist`, the icon and a copy of `legaia-engine`) so a Finder user
@@ -215,11 +207,12 @@ same way; one `make_app` helper in the script builds, lints and signs both. `CFB
 (macOS wants dot-separated integers there); `CFBundleShortVersionString` keeps
 the full string. The script lints the `Info.plist` with `plutil` and verifies
 the seal with `codesign --verify --deep --strict` after signing, so a malformed
-bundle fails on the runner. The bundle is **ad-hoc signed**
+bundle fails on the runner. The bundle is ad-hoc signed
 (`codesign --sign -`): arm64 macOS
-refuses to run unsigned code at all, and an ad-hoc seal satisfies that. It is
-not notarised - that needs a paid Apple Developer identity - so Gatekeeper
-asks the user to confirm the first launch; `README-PLAY.txt` gives the steps.
+refuses to run unsigned code, and an ad-hoc signature is enough for it. The
+bundle is not notarised, because that needs a paid Apple Developer identity.
+Gatekeeper therefore asks the user to confirm the first launch, and
+`README-PLAY.txt` gives the steps.
 
 The script stays inside bash 3.2 and BSD userland on this path: archives are
 written with plain `tar -czf` when the host tar is not GNU tar (the GNU
@@ -228,7 +221,7 @@ normalising flags do not exist on BSD tar), and checksums fall back to
 
 ### Windows: the console window
 
-`legaia-engine.exe` is a **console** program, and a console program started
+`legaia-engine.exe` is a console program, and a console program started
 from Explorer gets a console window of its own. The Windows archive therefore
 carries `Legend of Legaia.exe` at its top level - the `legaia-launch` binary
 renamed at staging - a `windows`-subsystem stub that starts
@@ -239,38 +232,36 @@ spawns, which inherits the engine's hidden console) never shows one. A failure
 to start the engine, or a non-zero exit, is reported in a message box, since
 the stub has nowhere to print. `README-PLAY.txt` points players at the stub.
 
-The alternative - `#![windows_subsystem = "windows"]` on the engine itself,
-plus `AttachConsole(ATTACH_PARENT_PROCESS)` to reach the terminal for CLI use
-- was rejected because it breaks the terminal contract every subcommand
-relies on: `cmd.exe` does not wait for a GUI-subsystem program, so output lands
-after the next prompt and `%ERRORLEVEL%` is lost, and the engine's trace
-subcommands are pipe-heavy. A second full GUI build of the engine would double
-the archive's largest file. The stub costs a few hundred kilobytes.
+The engine itself is not a GUI program (`#![windows_subsystem = "windows"]` with
+`AttachConsole(ATTACH_PARENT_PROCESS)` for use in a terminal) because its
+subcommands would stop working properly there. `cmd.exe` does not wait for a
+GUI-subsystem program, so the output appears after the next prompt and
+`%ERRORLEVEL%` is lost, and the engine's trace subcommands are often used in
+pipes. A second, GUI build of the engine would double the archive's largest file.
+The stub adds a few hundred kilobytes.
 
-A double-click on `legaia-engine.exe` itself is covered too: with no
+A double-click on `legaia-engine.exe` itself also works: with no
 subcommand, when the engine is its console's only process (Explorer made the
 console for it), it calls `FreeConsole` and starts the game child with
-`CREATE_NO_WINDOW`. That leaves a brief flash, which is why the stub exists;
-`LEGAIA_KEEP_CONSOLE` keeps the console for debugging. Started from a
-terminal, the console is shared and stays.
+`CREATE_NO_WINDOW`. The console still appears for a moment, which the stub avoids.
+`LEGAIA_KEEP_CONSOLE` keeps the console for debugging. When the engine is started
+from a terminal, the console is shared and stays.
 
-`asset-viewer.exe` takes the other route, because its contract is the
-other way round: every subcommand opens a window, nothing pipes its
-output, and a double-click with no extraction beside it shows a dialog
-(`first_run` in `crates/asset-viewer`). It is a `windows`-subsystem program,
-so File Explorer never makes a console for it. At start it calls
+`asset-viewer.exe` is a `windows`-subsystem program, so File Explorer never makes
+a console for it. Every one of its subcommands opens a window, its output is not
+used in pipes, and a double-click with no extraction beside it shows a dialog
+(`first_run` in `crates/asset-viewer`). At start it calls
 `AttachConsole(ATTACH_PARENT_PROCESS)` and opens `CONOUT$` / `CONIN$` for
 any standard handle that is not already a file or a pipe, so `--help`, the
 printed first-run guide, the log and errors still reach the terminal it was
-typed into, and redirection (`> help.txt`, `| more`) keeps working. The cost
-is the one the engine refuses: `cmd.exe` returns its prompt while the viewer
-runs and does not see its exit code; `start /wait asset-viewer ...` gives
-both back, and the tools folder's `README.txt` says so.
+typed into, and redirection (`> help.txt`, `| more`) keeps working. The
+drawback is the one described above: `cmd.exe` returns its prompt while the viewer
+runs and does not see its exit code. `start /wait asset-viewer ...` restores
+both, and the tools folder's `README.txt` says so.
 
 `release-build.sh` reads the PE optional header of the staged files and fails
 unless the stub is subsystem 2 (Windows GUI) and the engine subsystem 3
-(console), so a build change cannot quietly bring the console back or take the
-terminal away. The same check holds `Legaia Explorer.exe` and `asset-viewer.exe` at subsystem 2 (see
+(console). The same check holds `Legaia Explorer.exe` and `asset-viewer.exe` at subsystem 2 (see
 below), and the [icon check](#icons) runs over the same three files.
 
 ### Legaia Explorer
@@ -280,17 +271,17 @@ desktop asset browser and extractor, the archive's entry point for a user who
 does not want a terminal. It ships on every target and differs from the other
 GUI binaries in three ways the pipeline accounts for:
 
-- **No console on Windows.** It has no command-line contract (one optional
-  path to open, plus `--version` / `--help`), so unlike the engine it is a
+- It has no console on Windows. Its command line takes one optional path to
+  open, `--version` and `--help`, so unlike the engine it is a
   `windows`-subsystem program itself (`#![cfg_attr(windows,
   windows_subsystem = "windows")]`) and needs no launcher stub. Its
   `--version` prints only when a console is attached.
-- **OpenGL, not wgpu.** It draws through `eframe` on the glow backend: it
+- It uses OpenGL and not wgpu. It draws through `eframe` on the glow backend: it
   draws only egui's own meshes, so it links no wgpu at all. On Linux it opens
   libGL / libEGL and X11 / Wayland at runtime (dlopen), so the cross builds
   need nothing beyond the ALSA sysroot the engine already uses; on Windows it
   imports only system DLLs (`opengl32.dll` among them).
-- **Its own bundle on macOS.** `Legaia Explorer.app` sits beside `Legend of
+- It has its own bundle on macOS. `Legaia Explorer.app` sits beside `Legend of
   Legaia.app`; Gatekeeper's first-launch confirmation applies to it the same
   way. On Linux and Windows it ships as `Legaia Explorer` / `Legaia
   Explorer.exe`, at the top level rather than in `command-line-tools/`.
@@ -298,7 +289,9 @@ GUI binaries in three ways the pipeline accounts for:
 `README-PLAY.txt` carries a "browse and extract" section that points at it,
 and the release smoke-runs `legaia-explorer --version` next to the engine's.
 
-### Why Windows is `-gnu` rather than `-msvc`
+<a id="why-windows-is--gnu-rather-than--msvc"></a>
+
+### The Windows ABI
 
 `x86_64-pc-windows-gnu` links through mingw-w64, which apt packages as an
 arm64-hosted compiler emitting x86_64 PE objects. The whole workspace crosses
@@ -312,8 +305,7 @@ ABI produces working `.exe`s with a toolchain the runner already has.
 The play window's event loop runs on the main thread, and its first scene
 load needs more than 1 MiB of stack. An MSVC link reserves 1 MiB, mingw
 2 MiB, and Linux and macOS give the main thread 8 MiB, so an MSVC build
-overflowed on the first scene while the shipped mingw build sat one
-doubling above the failure. `crates/engine-shell/build.rs` reserves 8 MiB
+overflowed on the first scene, and the mingw build had twice that. `crates/engine-shell/build.rs` reserves 8 MiB
 for `legaia-engine` on every Windows link (`/STACK` for msvc,
 `-Wl,--stack` for gnu); `objdump -p` on the cross-built exe reads
 `SizeOfStackReserve 0x800000`.
@@ -322,15 +314,15 @@ for `legaia-engine` on every Windows link (`/STACK` for msvc,
 
 An MSVC build on a Windows machine (`cargo build --release -p
 legaia-engine-shell --bin legaia-engine`) is the quickest check of a change
-to the desktop host there. Two traps:
+to the desktop host there. Two things go wrong easily:
 
-- **A program started over SSH runs in session 0**, which has no visible
-  desktop: the window opens but never receives a redraw, so a
-  `--screenshot` run builds its pipelines and then waits for ever. Start it
+- A program started over SSH runs in session 0, which has no visible
+  desktop. The window opens but never receives a redraw, so a
+  `--screenshot` run builds its pipelines and then never finishes. Start it
   in the logged-on user's session instead, through a scheduled task with an
   interactive principal (`New-ScheduledTaskPrincipal -LogonType
   Interactive`).
-- **A DPI-unaware script reads scaled coordinates.** PowerShell's
+- A script that is not DPI-aware reads scaled coordinates. PowerShell's
   `GetWindowRect` on a monitor at 125 % reports 2048 x 1152 where the engine
   (DPI-aware) and `window-placement.toml` hold 2560 x 1440 physical pixels.
 
@@ -345,27 +337,29 @@ at the desk is using. That covers the bound keys, the option hotkeys and a
 whole Key Config rebind (keypad `Enter` onto Cross, written to
 `legaia-input.toml`, then pressed as Cross). It does not cover `Ctrl`
 chords: winit reads modifiers with `GetKeyState`, which a posted message
-never changes, so they need `SendInput` and the keyboard focus - a check
-for a desktop nobody else is using.
+does not change. Those need `SendInput` and the keyboard focus, so test them only
+on a desktop that nobody else is using.
 
 Taking the picture with `PrintWindow` (flag `PW_RENDERFULLCONTENT`)
 rather than a screen copy captures the game window even while another
 window covers it.
 
-**Fullscreen on a second monitor** is checked by a script, not a test: it
+Fullscreen on a second monitor is checked by a script and not by a test, because it
 needs two monitors under a real window manager. With
 `LEGAIA_ENGINE_CONFIG_DIR` pointing at a scratch folder, a
 `window-placement.toml` saved on the second monitor and a non-scripted
 `play-window --fullscreen`, the window must open filling that monitor; moved
 to the other monitor (`SetWindowPos`) and closed with two `WM_CLOSE`s (the
 first only asks), the saved corner must move onto it, and the next start
-must open there. Linux has no automated twin: winit enumerates X11 monitors
+must open there. Linux has no automated version of this check: winit enumerates X11 monitors
 by RandR CRTC, Xvfb has one, and it refuses virtual monitors
-(`xrandr --setmonitor`), so the rule itself is held by unit tests
-(`legaia_app_theme::placement::fullscreen_close_position`) and the window
-plumbing by the Windows script.
+(`xrandr --setmonitor`), so unit tests
+(`legaia_app_theme::placement::fullscreen_close_position`) cover the rule and the
+Windows script covers the window handling.
 
-### Why x86_64 Linux needs an ALSA sysroot
+<a id="why-x86_64-linux-needs-an-alsa-sysroot"></a>
+
+### The ALSA sysroot for x86_64 Linux
 
 `legaia-engine` and `asset-viewer` reach cpal, whose Linux backend binds
 `alsa-sys`. `alsa-sys` resolves `libasound` through `pkg-config` at build
@@ -377,9 +371,9 @@ controller input (gilrs, behind its default `gamepad` feature) binds
 carries both. The rest of the workspace is ALSA- and udev-free and crosses
 without any of this.
 
-**apt cannot supply the x86_64 copy on an arm64 Ubuntu.** Arm64 Ubuntu serves
-from `ports.ubuntu.com`, which publishes no amd64 packages at all, so the
-usual multiarch incantation fails at fetch time:
+apt cannot supply the x86_64 copy on an arm64 Ubuntu. Arm64 Ubuntu uses
+`ports.ubuntu.com`, which publishes no amd64 packages, so the usual multiarch
+commands fail:
 
 ```text
 dpkg --add-architecture amd64 && apt update
@@ -395,38 +389,37 @@ would mean pinning the existing `ports` entries to `arm64` and adding a second
 `archive.ubuntu.com` source restricted to `amd64` - a permanent, root-owned
 rewrite of the runner's apt configuration.
 
-`setup-cross-toolchain.sh` sidesteps that entirely: it fetches the four amd64
+`setup-cross-toolchain.sh` avoids that: it fetches the four amd64
 `.deb`s (`libasound2-dev`, `libasound2t64`, `libudev-dev`, `libudev1`) straight from `archive.ubuntu.com` and unpacks them with `dpkg -x`
-into `$LEGAIA_RELEASE_CACHE/sysroot-amd64`. No root, no apt sources touched,
-nothing installed system-wide. `release-build.sh` then points pkg-config at
+into `$LEGAIA_RELEASE_CACHE/sysroot-amd64`. This needs no root, does not change the
+apt sources and installs nothing system-wide. `release-build.sh` then points pkg-config at
 that sysroot (`PKG_CONFIG_SYSROOT_DIR` + `PKG_CONFIG_LIBDIR`, with
 `PKG_CONFIG_ALLOW_CROSS=1`).
 
-Two details make it work:
+Two details matter:
 
-- **Package versions are resolved from the `noble` suite index**, not
+- Package versions are looked up in the `noble` suite index and are not
   hardcoded. Ubuntu drops superseded `.deb`s from the pool, so a literal
   filename would 404 the first time a security update landed. The suite is
   pinned to `noble` rather than tracking the host: linking against an older
   libasound is the safe direction, since a binary linked against a *newer* one
   can reference a symbol the user's runtime lacks.
-- **`-Wl,--allow-shlib-undefined` is required.** libasound is built against a
+- The link needs `-Wl,--allow-shlib-undefined`. libasound is built against a
   newer glibc than the 2.28 pin, so its own internal references
   (`pow@GLIBC_2.29`, `dlclose@GLIBC_2.34`, ...) cannot resolve in this link.
-  They do not need to: libasound is a *shared* dependency, satisfied at
-  runtime by the user's own copy and their glibc. The flag relaxes the check
-  only for symbols undefined inside shared libraries - undefined references
-  from our own objects still fail the link. The pin survives, and
-  `release-build.sh` asserts it by reading the built symbol table
-  (`objdump -T`) rather than trusting the target suffix.
+  libasound is a shared dependency, so the user's own copy and glibc supply them at
+  runtime. The flag relaxes the check only for symbols undefined inside shared
+  libraries, and undefined references from the project's own objects still fail
+  the link. The glibc pin still holds: `release-build.sh` checks it in the built
+  symbol table (`objdump -T`).
 
 The binaries record `NEEDED libasound.so.2` (and `legaia-engine` also
-`libudev.so.1`) and bind them at runtime, so a user needs ALSA and udev present
-- true of every mainstream desktop Linux. A sysroot built before libudev joined
+`libudev.so.1`) and bind them at runtime, so a user needs ALSA and udev, which
+every mainstream desktop Linux has. A sysroot built before libudev joined
 it is topped up on the next run: the script keys on both `.pc` files.
 
-Adding an x86_64 Linux runner would make all of this moot: the target stops
-being a cross-compile and `setup-cross-toolchain.sh` skips both zig and the
+With an x86_64 Linux runner none of this would be needed: the target would not
+be a cross-compile, and `setup-cross-toolchain.sh` skips both zig and the
 sysroot as soon as it detects the host triple.
 
 ## Artifacts
@@ -451,7 +444,7 @@ itself, and is signed ([below](#the-android-signing-key)).
 `legaia-tools-0.2.0-x86_64-pc-windows-gnu.zip`. Linux and macOS ship
 `.tar.gz`, Windows ships `.zip`.
 
-The same `<version>` is what the programs say they are. `release-build.sh`
+The programs report the same `<version>`. `release-build.sh`
 exports it as `LEGAIA_RELEASE_VERSION` before it builds, and
 `legaia_release_version::VERSION` ([`crates/release-version`](../../crates/release-version/README.md))
 reads that at compile time: every shipped program's `--version` (the game,
@@ -470,12 +463,11 @@ run when main is still the release's commit, which rebuilds the site with the
 tag in place.
 
 Every archive contains a single top-level
-`legaia-tools-<version>-<target>/` directory - extracting one never scatters
-files across the working directory. Inside it, laid out as
+`legaia-tools-<version>-<target>/` directory. Inside it, laid out as
 [above](#archive-layout): the programs, `LICENSE` and `LICENSE-MIT` (the
 project is `MIT OR Unlicense`), and three generated text files:
 
-- `README-PLAY.txt` (top level) - the file a player needs: which two programs
+- `README-PLAY.txt` (top level), for players: which two programs
   to open and that `command-line-tools/` is not needed to play; start
   `Legend of Legaia`, pick your own Legend of Legaia disc image (the USA disc,
   or the French, German, Italian or Spanish one, experimental) once in
@@ -486,9 +478,9 @@ project is `MIT OR Unlicense`), and three generated text files:
   [`playing-and-viewing.md`](../guides/playing-and-viewing.md#0-the-launcher).
   It also points asset users at Legaia Explorer and the extraction guide, and
   says how to play the bundled sample pack.
-- `command-line-tools/README.txt` - the target, every command-line program
+- `command-line-tools/README.txt`: the target, every command-line program
   with a one-line role, and the same bring-your-own-disc rule.
-- `THIRD-PARTY-LICENSES.txt` (top level) - the license texts and notices of every crate
+- `THIRD-PARTY-LICENSES.txt` (top level): the license texts and notices of every crate
   the binaries link (see below).
 
 ### Third-party notices
@@ -499,21 +491,21 @@ require their notice to travel with the binary.
 [`scripts/ci/third-party-licenses.py`](../../scripts/ci/third-party-licenses.py)
 writes the file at staging time from the crates themselves:
 
-- **Which crates.** The closure of every workspace package that builds a
+- Crates: the closure of every workspace package that builds a
   binary over normal dependency edges, from `cargo tree --workspace -e normal
   --target <triple>` (both slices for the universal macOS row), so features
   resolve exactly as in the release build and build-only or dev-only crates
   are left out. `cargo metadata`'s own resolve is not used for the set: it
   lists optional dependencies no feature enables (eframe's unused wgpu
   backend).
-- **Which texts.** The license files each crate ships (`LICENSE*`,
+- Texts: the license files each crate ships (`LICENSE*`,
   `COPYING*`, `NOTICE*`, `COPYRIGHT*`, the manifest's `license-file`, and
   notices below the root such as a font's licence next to the font). An OR
   expression is satisfied by a branch the crate ships text for; when a crate
   ships none, the Apache-2.0 text (no copyright holder in its wording) or a
   canonical template (MIT, BSL-1.0, Zlib) is borrowed rather than another
   crate's copyright line. Public-domain dedications (CC0-1.0) need no text.
-- **Shape.** Each distinct text once, with every crate that carries it listed
+- Layout: each distinct text once, with every crate that carries it listed
   above it, after a crate / version / license / repository table.
 
 The script exits non-zero when a linked crate declares no license or an id
@@ -523,8 +515,7 @@ Python 3 standard library.
 A build smoke-runs `legaia-engine --version`, the game entry's `--version`
 (the stub on Linux, the bundle's binary on macOS) and Explorer's `--version`
 from the staged archive whenever the build host can execute it (the native Linux row and the
-universal macOS row), so a binary that cannot start fails the release rather
-than a user. The same step fails when the `--version` of the engine,
+universal macOS row), so a binary that cannot start fails the release. The same step fails when the `--version` of the engine,
 Explorer, the asset viewer or any command-line tool does not end in the
 release's `<version>`.
 
@@ -581,8 +572,8 @@ then asks you to type `yes`. It then:
    `scripts/ci/android-signing-cert.sha256`.
 
 Then two steps are yours: copy the backup folder somewhere safe (a password
-manager or an offline drive; GitHub never gives a secret back, and a lost key
-means nobody can update the app in place), and commit the pin file.
+manager or an offline drive, because GitHub never gives a secret back and nobody
+can update the app in place if the key is lost), and commit the pin file.
 
 Running it again never overwrites anything. `--reupload` sets the secrets
 again from the backup (a new repository, a deleted secret). `--replace-key`
@@ -607,8 +598,7 @@ no-op once the runner is warm.
 | `libasound2-dev`, `libudev-dev` | Already present; the native build needs them | Yes - one-time |
 
 `mingw-w64` is the only piece the pipeline cannot install for itself. Without
-it the Windows target fails fast with a provisioning hint rather than a linker
-error. `curl`, `gunzip` and `dpkg` are needed to build the ALSA sysroot and are
+it the Windows target fails early with a message that names the package. `curl`, `gunzip` and `dpkg` are needed to build the ALSA sysroot and are
 checked up front for the same reason.
 
 Root-free tooling is cached under `$LEGAIA_RELEASE_CACHE`, defaulting to
@@ -616,9 +606,9 @@ Root-free tooling is cached under `$LEGAIA_RELEASE_CACHE`, defaulting to
 the next run.
 
 zig arrives through the `ziglang` pip wheel rather than apt, installed into a
-venv inside the cache. The venv is what sidesteps PEP 668's
+venv inside the cache. The venv avoids PEP 668's
 "externally managed environment" refusal on Debian and Ubuntu without
-resorting to `--break-system-packages`. zig is used purely as a cross-linker
+`--break-system-packages`. zig is used purely as a cross-linker
 with bundled glibc stubs; no Zig code is involved.
 
 The macOS job is the one piece on a GitHub-hosted image, and it names that
@@ -631,12 +621,11 @@ branch before tagging.
 
 ## Interaction with `main-ci.yml`
 
-`main-ci.yml` does **not** trigger on tags - the `v*` tag event belongs to
-`release.yml` alone. Two workflows firing on one tag would contend for the
-single self-hosted runner and double the wall-clock cost of a release for no
-added signal.
+`main-ci.yml` does not run on tags; only `release.yml` does. Two workflows on one
+tag would compete for the single self-hosted runner and double the time a release
+takes, with the same checks.
 
-The release stays test-gated regardless: `release.yml`'s `verify` job
+The release is still tested: `release.yml`'s `verify` job
 reproduces the same `cargo fmt --check`, `cargo clippy -D warnings` and
 `cargo test --workspace --profile release-test` gates that `main-ci.yml` runs, and the
 `publish` job `needs` it. Disc-gated tests skip in `verify` exactly as they do in
@@ -644,8 +633,8 @@ CI, because `LEGAIA_DISC_BIN` is not set there.
 
 ## Local rehearsal
 
-Both scripts run outside CI, which is the fastest way to check a matrix change
-before tagging:
+Both scripts run outside CI. Use them to check a change to the targets before
+tagging:
 
 ```bash
 scripts/ci/setup-cross-toolchain.sh x86_64-pc-windows-gnu

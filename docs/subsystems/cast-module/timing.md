@@ -4,26 +4,22 @@ Part of [cast modules](../cast-module.md): the port's cast speed controls and th
 
 ## Cast speed controls
 
-A port enhancement with no retail counterpart: during a module cast, `Cross`
-doubles its speed and `Triangle` skips it: to just ahead of its hit, and once
-the result has been read, on to the next turn
+During a module cast, `Cross` doubles its speed and `Triangle` skips it, first to just ahead of its hit and then, once the result has been shown, on to the next turn. This is a port enhancement with no retail counterpart
 (`OptionsState::cast_speed_controls`, default on, off under `pin_retail`).
 
-**Same ticks, shown differently.** A doubled display step runs two sim ticks;
-a skip runs ticks undrawn, under a dip to black, as many a frame as the host's
-clock allows. No tick is left out and no state is jumped, so the `rand()`
-order, damage, MP, spell experience, statuses and falls are the watched
-cast's. The controller (`engine-battle-loop::cast_pace::CastPace`) is session
+### Effect on the simulation
+
+The controls change only what is drawn, and the battle's outcome is the same as for a cast watched in full. A doubled display step runs two sim ticks. A skip runs ticks undrawn, under a dip to black, as many a frame as the host's clock allows. No tick is left out, so the `rand()` order, damage, MP, spell experience, statuses and falls do not change. The controller (`engine-battle-loop::cast_pace::CastPace`) is session
 state that reads the world (`World::cast_pace_view`) and never writes to it.
 A pad recording is keyed on sim ticks, so it replays to the same state at any
 pace. Waits the drive model paces (`battle_cd_drive`) count ticks too, so a
 skip cannot hang on a clip.
 
-**Where a skip lands** is an arm of the module phase `ctx+0x279` and the
-vsyncs run in it (`engine-cast::cast_skip_point`), about 72 vsyncs ahead of
+### Where a skip lands
+
+The landing is an arm of the module phase `ctx+0x279` and the vsyncs run in it (`engine-cast::cast_skip_point`), about 72 vsyncs ahead of
 the hit arm's damage store. The arms that lead into a hit count their own word
-down, so the point holds whoever casts and however long the walk-in ahead of
-it was.
+down, so the point does not depend on the caster or on the length of the walk-in.
 
 | Case | Landing |
 |---|---|
@@ -33,8 +29,9 @@ it was.
 | A seat falls during the skip | at once, on the blow; a capture-class module, which goes on striking, then lands as usual |
 | The point never comes | after `SKIP_MAX_TICKS` undrawn ticks |
 
-**Past the landing** the hit, its numerals and a fall play at their own speed,
-until the last of them has stood for a fixed time. Then the rest of the cast
+### After the landing
+
+The hit, its numerals and a fall play at their own speed, until the last of them has been shown for a fixed time. Then the rest of the cast
 goes undrawn behind a second dip, and the picture comes back on the turn after
 it, or earlier for anything new to see.
 
@@ -49,30 +46,34 @@ it, or earlier for anything new to see.
 A summon stores its HP at the cast's fold, behind the numerals, so the wait
 starts there; a capture-class module stores each hit as it lands. Jedo's
 bodies burst 256 vsyncs ahead of the HP store with only shards and white
-between, so the burst stands for the result. A second `Triangle` once the
+between, so the burst counts as the result. A second `Triangle` once the
 result is up ends the reading at once; pressed ahead of the hit it does
 nothing, so a double tap cannot pass the hit over. A party wipe takes the cast
 off the controls as the fight's end sequence starts, so its defeat line is
 shown in full.
 
-**What is covered.** The player ids `0x81..=0xA0` and the capture-class
+### Casts covered
+
+The controls cover the player ids `0x81..=0xA0` and the capture-class
 specials. A special whose hit follows its opening within about two seconds
 takes the doubling only. Fatal Decision (`0x5F`) and Death Game (`0x76`) read
 the pad and take neither. A monster's magic-band cast, which pages no module,
 is short and is left alone. Retail reads no button in the covered states, but
 the closing states `0x50` / `0x51` cut the message that is up on any press or
 on a button held for 32 vsyncs. A press the controls take is therefore hidden
-from the world until the button is let go (`CastPace::swallowed`), and any
-other press there is the fight's own.
+from the world until the button is let go (`CastPace::swallowed`), and any other press there reaches the fight.
 
-**Sound.** Undrawn ticks start no effect and no voice line
+### Sound
+
+Undrawn ticks start no effect and no voice line
 (`AudioDirector::begin_undrawn`); releases, bank residency and the duck ramp
 run on, and the score's sequencer is clocked by the mix and keeps its tempo. A
 doubled cast's line plays at its own speed and fades once the cast is over.
 
+### Tests
+
 `crates/web-play/tests/cast_pace_page.rs` runs every covered cast watched,
-doubled, skipped and skipped with every further press it would take, off one
-seed, on victims that stand and victims that fall, and compares the fight, the camera, the
+doubled, skipped and skipped with every further press it would take, off one seed, on victims that survive and victims that fall, and compares the fight, the camera, the
 battle VRAM and the audio levels on one tick past its end;
 `crates/engine-shell/tests/cast_pace_native.rs` is the native window's half.
 `LEGAIA_DIAG_CAST_PACE=1` gives a `--screenshot` run the controls, for filming
@@ -83,7 +84,7 @@ them off a `--pad-script`.
 <a id="frame-gating-measured"></a>
 <a id="measured-arm-timing"></a>
 
-How long each arm holds is a live measurement. Its unit is **module ticks**
+How long each arm holds is measured on live casts. The unit is **module ticks**
 (one per entry into the body), not VSyncs: the battle SM does not advance once
 per VSync, so a VSync dwell carries host timing. All figures here are
 `capture`, N = 1 driven cast per row unless stated.

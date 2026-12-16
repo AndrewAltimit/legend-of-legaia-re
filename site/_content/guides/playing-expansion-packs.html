@@ -1,89 +1,89 @@
 <header class="page-header">
   <div class="breadcrumb"><a href="../index.html">home</a> &middot; guides &middot; <a href="expansion-packs.html">expansion packs</a> &middot; playing a pack</div>
   <h1>Playing an expansion pack</h1>
-  <p class="lede">Load a pack, start a game, and the pack's content sits inside the world you know: entrances in retail towns lead to its maps, its quests show up in a Journal on the pause menu, its fights and cards turn up in battle. You need your own Legend of Legaia (NA) disc and the pack; the pack carries no game data of its own.</p>
+  <p class="lede">How to turn on an expansion pack, start a game with it, and find its quests, maps and cards. You need your own USA disc image and the pack file. One pack, the <a href="sample-pack.html">Sample Expansion Pack</a>, is included with every release and on the play page.</p>
 </header>
 
 <section class="doc-section" id="desktop" data-doc="-">
   <h2>On the desktop</h2>
+  <ol>
+    <li>In the launcher, click <em>Mods...</em>. The page lists the packs in the release's <code>packs/</code> folder, which include the sample pack, and in <code>packs/</code> in your saves folder.</li>
+    <li>To add another pack, use <em>Add a pack...</em> or drop it on the window. You can choose an <code>.lxpack</code> file, or the <code>pack.toml</code> inside a pack folder. A downloaded <code>.lxpack</code> is copied into your <code>packs/</code> folder, so you can delete the download.</li>
+    <li>Select the pack and press <kbd>Enter</kbd> to turn it on. If the pack has errors, the launcher refuses it and lists the first few. Otherwise the button shows its name (<em>Pack: Sample</em>).</li>
+    <li>Press <em>Play</em>. New Game and Continue use the pack.</li>
+  </ol>
   <figure class="screenshot">
     <img src="../img/guides/launcher-mods-page.png" width="960" height="720" alt="The launcher with its Mods page open in the right column: under Expansion packs on, Sample Expansion Pack 0.2.0 marked On 1 and Harder Climb 1.0.0 marked On 2; under Installed, off, the Add a pack and Open packs folder rows; under Disc patches, a note to drop a .ppf" loading="lazy">
-    <figcaption>The launcher's Mods page with two packs on, in their load order.</figcaption>
+    <figcaption>The Mods page with two packs on, in load order.</figcaption>
   </figure>
-  <ol class="steps steps-vertical">
-    <li><b>Open the Mods page</b><span>The launcher's <em>Mods...</em> button opens it. It lists the packs the launcher finds - the sample pack, which the release archive carries in its <code>packs/</code> folder, and any you drop in the <code>packs/</code> folder of your saves folder - and <em>Add a pack...</em> opens a file dialog for an <code>.lxpack</code> file or the <code>pack.toml</code> inside a pack folder. Dropping either on the window works too, and an <code>.lxpack</code> from elsewhere (a download) is copied into the <code>packs/</code> folder, so it keeps working once the download is gone.</span></li>
-    <li><b>Turn it on</b><span><kbd>Enter</kbd> on a pack turns it on, after any already on. The launcher runs the same validator the game does: a pack with errors is refused and the help box lists the first few; a good one shows on the button by its short name (<em>Pack: Sample</em>), with its full name, version and authors in the help box.</span></li>
-    <li><b>Play</b><span>New Game and Continue now play with the packs on. The choice is remembered in <code>launcher.toml</code>; <em>Delete</em> or a right-click on the button turns every pack off.</span></li>
-  </ol>
-  <p>The launcher hands the pack to the game as <code>--expansion</code>, which works by hand too:</p>
+  <p>The launcher remembers the choice in <code>launcher.toml</code>. To turn every pack off, press <em>Delete</em> on the button or right-click it.</p>
+  <p>From a terminal, pass the pack with <code>--expansion</code>:</p>
 <pre><code># New Game and Continue play with the pack
 legaia-engine play-window --disc "Legend of Legaia (USA).bin" --boot-ui \
     --expansion packs/sample
 # Straight onto one of its maps (a folder or an .lxpack)
 legaia-engine play-window --disc "Legend of Legaia (USA).bin" \
     --expansion sample.lxpack --map genesis_1f [--spawn dais]</code></pre>
-  <p>With <code>--resume-save</code>, a save made on one of the pack's maps lands back on that map instead of <code>--map</code>.</p>
+  <p>If you also pass <code>--resume-save</code> with a save made on one of the pack's maps, the game starts on that map instead of the one in <code>--map</code>.</p>
 </section>
 
 <section class="doc-section" id="browser" data-doc="-">
   <h2>In the browser</h2>
-  <p>On the <a href="../play.html">play page</a>, load your disc first: a pack activates against it. Every visit starts with no pack - New Game and the Scene picker are the game as it shipped.</p>
-  <p>Packs are experimental and incomplete, so one is turned on only from the <strong>Mods</strong> panel, opened by its button in the row above the picture. The panel lists the sample pack the site serves first and takes any other <code>.lxpack</code> - picked, or dropped anywhere on the page - and a row's <em>Enable</em> loads it. The same panel plays a <code>.ppf</code> disc patch under the pack (<a href="installing-mods.html">installing mods</a>).</p>
+  <ol>
+    <li>Load your disc on the <a href="../play.html">play page</a>.</li>
+    <li>Open the <strong>Mods</strong> panel above the picture. The sample pack is listed first. To add another, choose an <code>.lxpack</code> file or drop it anywhere on the page.</li>
+    <li>Press <em>Enable</em> on the pack.</li>
+    <li>Press <em>Back to title</em> and start a New Game or continue a save. You can also click one of the pack's maps or game modes at the top of the Scenes list.</li>
+  </ol>
   <figure class="screenshot">
     <img src="../img/guides/play-mods-panel.png" width="898" height="618" alt="The play page's Mods panel: the Active line naming two packs and a disc patch, a load-order line, the pack library with each pack's Up, Down and Disable buttons and one pack off with Enable, and the Disc patch section" loading="lazy">
-    <figcaption>The play page's <strong>Mods</strong> panel: the packs on, their order, and the library.</figcaption>
+    <figcaption>The <strong>Mods</strong> panel with the packs that are on, their order, and the library.</figcaption>
   </figure>
-  <p>While a pack is on:</p>
-  <ul class="bullets">
-    <li>the Scenes list opens with a section under the pack's name, marked experimental, listing its maps and custom game modes, and a click walks you straight onto one;</li>
-    <li>New Game plays with the pack: <em>Back to title</em> (in the panel, or in the row under the picture) leaves the running game for the title card, asking first;</li>
-    <li><em>Disable</em> goes back to the game as it shipped.</li>
-  </ul>
-  <p>Installed packs stay in the page's pack library, each with its cover, version and authors; a pack that needs a pack you have not installed, or conflicts with one you have, says so under its row. Several packs can be on at once: each <em>Enable</em> adds one, an enabled row's <em>Up</em> / <em>Down</em> set the order, and a set whose packs define the same thing is refused with each clash named (<a href="installing-mods.html#several">several mods at once</a>).</p>
-  <p>The <a href="../tooling/expansion-workbench.html">expansion workbench</a>'s <em>Play pack</em> button installs the pack it is editing in that library and opens the play page on it; <code>End</code> on the play page reloads the library's copy in place.</p>
-  <p class="callout callout-tip">The browser takes the bundled <code>.lxpack</code> form only. A pack kept as a folder becomes one with <code>asset expansion bundle</code>, or on the workbench (load the folder, <em>Save .lxpack</em>).</p>
+  <p>Packs are experimental, so every visit starts with none turned on. <em>Disable</em> returns to the original game. Packs you install stay in the browser's library, and the panel says when a pack needs or conflicts with another.</p>
+  <p>You can turn on several packs and set their order with <em>Up</em> and <em>Down</em>. If two packs define the same thing, the page refuses the combination and names the clash (<a href="installing-mods.html#several">several mods at once</a>). The panel can also apply a <code>.ppf</code> disc patch at the same time (<a href="installing-mods.html">installing mods</a>).</p>
+  <p>The browser accepts only <code>.lxpack</code> files. To make one from a pack folder, run <code>asset expansion bundle</code>, or load the folder on the <a href="../tooling/expansion-workbench.html">expansion workbench</a> and use <em>Save .lxpack</em>. The workbench's <em>Play pack</em> button installs the pack you are editing and opens the play page with it, and <code>End</code> on the play page reloads it.</p>
 </section>
 
 <section class="doc-section" id="in-game" data-doc="-">
-  <h2>With a pack loaded</h2>
+  <h2>Playing with a pack</h2>
   <table>
     <thead><tr><th>Where</th><th>What the pack adds</th></tr></thead>
     <tbody>
       <tr><td>New Game / Continue</td><td>New Game starts the pack fresh; Continue loads a save with the pack's progress.</td></tr>
-      <tr><td>Entrances</td><td>A tile in a retail scene that enters a pack map when stepped on, often only once a story point, quest or party level is reached.</td></tr>
+      <tr><td>Entrances</td><td>Places in the original's scenes that lead to a pack map. Some open only at a story point, with a quest or at a party level.</td></tr>
       <tr><td>Journal</td><td>Select on the pause menu (the hint under the menu says so): <em>Quests</em>, <em>Challenges</em>, <em>Cards</em>, <em>Travel</em>, <em>Items</em>, <em>Arts</em>.</td></tr>
-      <tr><td>Toasts</td><td>A line at the top of the screen when a quest starts, an objective moves, a quest completes or a card arrives.</td></tr>
-      <tr><td>Battles</td><td>Pack formations and bosses, encounter overrides in retail scenes, the pack's XP curve and rewards.</td></tr>
+      <tr><td>Messages</td><td>A line at the top of the screen when a quest starts, an objective changes, a quest is complete or you get a card.</td></tr>
+      <tr><td>Battles</td><td>The pack's own enemies and bosses, changed encounters in the original's scenes, and the pack's experience curve and rewards.</td></tr>
       <tr><td>Modes</td><td>The pack's poker tables, duels, golf courses, races and prop-hunt arenas, from the mode picker.</td></tr>
     </tbody>
   </table>
   <h3 id="journal">The Journal</h3>
   <ul class="bullets">
-    <li><strong>Quests</strong> lists the started quests, active first, with each objective's progress and the reward.</li>
-    <li><strong>Challenges</strong> lists the challenges with their best scores; Cross arms one for the next battle.</li>
-    <li><strong>Cards</strong> shows the trading-card collection and opens the card menu (binder, boosters, selling, the duel deck).</li>
-    <li><strong>Travel</strong> lists the pack maps you have been to on this save and takes you straight back to one. A map whose entrance is open to your party (the sample pack's tower, from level 30) is listed before your first visit, however you started the game. The <em>Unlock all Travel maps</em> cheat (<code>--cheat-travel</code>, the play page's Cheats panel) lists every map - the way in for testing a map whose entrance is out of reach.</li>
+    <li><em>Quests</em> lists the quests you have started, with progress and rewards.</li>
+    <li><em>Challenges</em> lists the challenges and your best scores. Cross selects one for the next battle.</li>
+    <li><em>Cards</em> shows your trading cards and opens the card menu (binder, boosters, selling and the duel deck).</li>
+    <li><em>Travel</em> takes you to a pack map you have visited on this save, or to one whose entrance is open to your party, such as the sample pack's tower from level 30. The <em>Unlock all Travel maps</em> cheat (<code>--cheat-travel</code>, or the play page's Cheats panel) lists every map.</li>
   </ul>
-  <p>The pack's name and version head the screen, with the count of new cards.</p>
+  <p>Press Select on the pause menu to open the Journal. It shows the pack's name and version at the top, and how many new cards you have.</p>
   <h3 id="modes">Game modes and cards</h3>
   <table>
-    <thead><tr><th></th><th>Native window</th><th>Browser play page</th></tr></thead>
+    <thead><tr><th></th><th>Desktop</th><th>Browser</th></tr></thead>
     <tbody>
       <tr><td>Mode picker</td><td><code>`</code> (backquote) on the field; again to leave. <code>--mode &lt;instance&gt;</code> or <code>--mode picker</code> at launch.</td><td>The <em>Game mode</em> select in the play tools.</td></tr>
       <tr><td>Card menu</td><td><code>\</code> (backslash); <code>--mode cards</code>, <code>cards-binder</code>, <code>cards-dealer[:ID]</code> at launch.</td><td>The Journal's <em>Cards</em> page.</td></tr>
     </tbody>
   </table>
-  <p>Inside every mode, Start raises the quit prompt. Each mode's controls and rules are on <a href="../subsystems/expansion-modes.html#hosts">game modes</a>.</p>
+  <p>Start opens the quit prompt in every mode. The controls and rules are on <a href="../subsystems/expansion-modes.html#hosts">game modes</a>.</p>
 </section>
 
 <section class="doc-section" id="saves" data-doc="-">
   <h2>Saves</h2>
-  <p>A save made with a pack carries that pack's progress - quests, pack flags, challenge records, beaten bosses, the map you stood on, your cards - in a block of its own, and reloads it. A save made without a pack has no such block and is the same bytes it always was.</p>
+  <p>A save made with a pack also stores the pack's progress: quests, flags, challenge records, beaten bosses, your cards and the map you were on. Without a pack, saves are the same as before.</p>
   <ul class="bullets">
-    <li><strong>A save naming a pack that is not loaded</strong> still loads, says so ("Saved with expansion 'sample' - not loaded"), and keeps the pack's progress to write back on the next save, so playing a while without the pack loses nothing.</li>
-    <li><strong>A save made on a pack map</strong> returns to the map with the player where they stood; without the pack it lands in the map's base scene.</li>
+    <li>If you load the save without its pack, the game tells you ("Saved with expansion 'sample' - not loaded") and keeps the pack's progress for the next save. You lose nothing by playing without the pack for a while.</li>
+    <li>If you saved on a pack map, you return to the same place on it. Without the pack, you arrive in the original scene that the map is based on.</li>
   </ul>
-  <p>The block's layout is on <a href="../formats/expansion-pack-quests.html#saves">quests and saves</a>.</p>
+  <p><a href="../formats/expansion-pack-quests.html#saves">Quests and saves</a> describes how the progress is stored.</p>
 </section>
 
 <section class="doc-section" id="next" data-doc="-">

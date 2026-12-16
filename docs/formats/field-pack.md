@@ -1,6 +1,8 @@
-# Field-pack - not a format
+<a id="field-pack---not-a-format"></a>
 
-**"Field-pack" is not a format.** The entries once given that name are ordinary [DATA_FIELD streaming](data-field.md) files whose single chunk is an [`container-formats::pack`](pack.md) of PSX TIMs or Legaia TMDs: one scene's streamed texture or mesh pack. The word `0x01059B84` is not a magic. It is town01's chunk header `(type << 24) | size`, with `type = 0x01` (`TIM_LIST`) and `size = 0x059B84`.
+# Field-pack
+
+"Field-pack" is not a format. The entries once given that name are ordinary [DATA_FIELD streaming](data-field.md) files whose single chunk is an [`container-formats::pack`](pack.md) of PSX TIMs or Legaia TMDs: one scene's streamed texture or mesh pack. The word `0x01059B84` is not a magic. It is town01's chunk header `(type << 24) | size`, with `type = 0x01` (`TIM_LIST`) and `size = 0x059B84`.
 
 This page stays because the slot is real and has a real loader: it records where the carriers sit, which retail routine reads them, and what in a scene's asset table selects that routine. The falsified format reading is recorded in [`re-do-not-re-walk.md`](../reference/re-do-not-re-walk.md).
 
@@ -63,7 +65,7 @@ Two forms, both a pack:
 +0x04   u32  word_offset[count]
 ```
 
-`type` is `0x01` (`TIM_LIST`) in 8 carriers and `0x02` (`TMD`) in 10, and in **every**
+`type` is `0x01` (`TIM_LIST`) in 8 carriers and `0x02` (`TMD`) in 10, and in every
 case it agrees with the members' own magic - all-TIM (`0x00000010`) under type `0x01`,
 all-Legaia-TMD (`0x80000002`) under type `0x02`. `size` is the payload length: `4 + size`
 lands inside the entry, before its sector padding, in all 18.
@@ -75,7 +77,9 @@ The chunk-headered form is the same trick the [scene bundles](scene-bundles.md) 
 - a `(type << 24) | size` word at offset 0 - and the walk that consumes it terminates on
 the zero pad after the single chunk, so these files are one-chunk DATA_FIELD streams.
 
-## What each old claim really was
+<a id="what-each-old-claim-really-was"></a>
+
+## Earlier claims and corrections
 
 | Old claim | What it is |
 |---|---|
@@ -105,11 +109,11 @@ The scene name comes from the name table at `0x80084548`. When the build flag at
 `FUN_8002541C` (`see ghidra/scripts/funcs/8002541c.txt`) calls that loader and then
 dispatches on the same mode:
 
-- **`0x0A`** - treats the buffer as a bare pack: `count = base[0]`, then for `i` in
+- `0x0A` - treats the buffer as a bare pack: `count = base[0]`, then for `i` in
   `0..count` reads `base[1 + i]`, shifts left 2 and calls `FUN_800198E0` (`LoadImage`) at
   `base + word_offset[i] * 4`. This is the reader the **five bare carriers** fit; the
   loop would run 17 million times on a chunk-headered one.
-- **`0x14`** - walks DATA_FIELD chunks: `size = *base & 0xFFFFFF`, dispatch
+- `0x14` - walks DATA_FIELD chunks: `size = *base & 0xFFFFFF`, dispatch
   `FUN_8001F05C(base + 4, *base, 0, 1)`, advance `base += (size & ~3) + 4`, stop when the
   size field is zero. This is the reader the **18 chunk-headered** carriers fit, and the
   type byte it hands the [asset-type dispatcher](asset-type.md) is exactly the `0x01` /
@@ -117,9 +121,11 @@ dispatches on the same mode:
 
 Both paths end in an already-documented reader; neither needs a field-pack parser.
 
-### The bundle's `Flag` descriptor is the mode argument
+<a id="the-bundles-flag-descriptor-is-the-mode-argument"></a>
 
-Nothing else picks the mode: it comes out of the scene's own asset table. The
+### `Flag` descriptor
+
+The mode comes from the scene's own asset table. The
 [asset-type dispatcher](asset-type.md) `FUN_8001F05C` handles type bytes `0x0A` / `0x0F`
 / `0x14` by returning `case << 8` (`andi` of the still-zero accumulator `s4`, plus the case) and nothing else
 (`8001f574`, `8001f60c`, `8001f658`). `FUN_80020224` ORs every descriptor's return into
@@ -227,7 +233,9 @@ that toggles between two MIPS-code overlays - different scenes load different pe
 code into the same slot. Its first 16 bytes match the standard PSX function prologue,
 confirming an overlay rather than a data buffer.
 
-### Town01 vs town0c diff (mc2 ↔ mc0, full main RAM)
+<a id="town01-vs-town0c-diff-mc2--mc0-full-main-ram"></a>
+
+### Town01 and town0c compared (mc2 and mc0, full main RAM)
 
 | Region | Bytes changed | Interpretation |
 |---|---:|---|
@@ -238,7 +246,7 @@ confirming an overlay rather than a data buffer.
 | `0x80084140..0x80084398` | 526 B | Scene-bundle metadata |
 | `0x801F3488..0x801F69D8` | 7.6 KB | Top of slot A below slot B - the resident overlay image's tail ([memory map](../reference/memory-map.md)) |
 
-The 9 KB overlay slot does **not** change between mc2 and mc0 - both are town-resident
+The 9 KB overlay slot does not change between mc2 and mc0 - both are town-resident
 saves sharing a town overlay there.
 
 Disc-gated coverage: `town01_field_pack_save_documents_active_scene_and_ram_base` and

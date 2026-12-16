@@ -1,14 +1,12 @@
 # Soak / softlock harness
 
 [`crates/engine-shell/tests/soak_harness.rs`](../../crates/engine-shell/tests/soak_harness.rs)
-drives the headless engine with seeded, game-shaped pseudo-random pad input
-across every playable scene and every minigame, and watches for the engine
-falling over. It is the bug-finding sibling of the route ladders in
-[`determinism-replay.md`](determinism-replay.md): those walk a path someone
-chose and score how far it gets; this one produces the input a player
-produces by accident - a confirm pressed during a door fade, the pause menu
-opened on the frame a battle starts, a direction held into a picker - and
-reports whatever breaks.
+sends seeded random pad input to the headless engine in every playable scene and
+every minigame, and reports crashes, softlocks and endless loops. The route ladders in
+[`determinism-replay.md`](determinism-replay.md) follow a planned path. The soak
+harness produces input that a player might give by accident: a confirm pressed during
+a door fade, the pause menu opened on the frame a battle starts, or a direction held
+into a picker.
 
 Every finding is saved as a `j-replay-v1` pad script that reproduces it
 deterministically, reduced to the input that matters.
@@ -414,7 +412,7 @@ ahead of its window: the window is evidence as the policy pressed it, and a
 stream cut down to confirming one looping option starves on a healthy
 conversation too.
 
-The neutral-pad control has one blind spot: under it, any screen that waits
+The neutral-pad control has one limit: under it, any screen that waits
 for a press reads as frozen. A softlock on a *stale* screen - one no press can
 move - then reduces to the same screen merely waiting, which keeps the
 signature and still fires once the stale screen is fixed. `edlast`'s credits
@@ -489,7 +487,7 @@ LEGAIA_SOAK_SEEDS=30 LEGAIA_SOAK_FRAMES=18000 LEGAIA_SOAK_JOBS=8 LEGAIA_SOAK_TAG
 | `LEGAIA_SOAK_REDUCE` / `LEGAIA_SOAK_REDUCE_SIG` / `LEGAIA_SOAK_REDUCE_OUT` | `soak_reduce`: reduce a saved replay again, towards that signature (default: its recorded one), into that file |
 | `LEGAIA_SOAK_REDUCE_LIVE` | reduce a softlock with the pad live in its window instead of under the neutral-pad control (below) |
 
-Runs are cheap - the headless engine ticks far faster than real time - so a
+The headless engine ticks far faster than real time, so a
 soak is bounded by the minimiser, not the runs. Chunk long soaks with
 `LEGAIA_SOAK_SHARD` to keep each invocation short.
 
@@ -618,7 +616,9 @@ The field-side fixes are described with their retail evidence in
 the stat-up item's in
 [`item-effect-table.md`](../formats/item-effect-table.md#stat-up--buff-items-class-567).
 
-## What it cannot detect
+<a id="what-it-cannot-detect"></a>
+
+## Limits
 
 - **Visual or audio wrongness.** No frame is rendered and no sample mixed; a
   scene that draws garbage or plays the wrong track while its state advances

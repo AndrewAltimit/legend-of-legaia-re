@@ -1,14 +1,14 @@
 <header class="page-header">
   <div class="breadcrumb"><a href="../index.html">home</a> &middot; <a href="index.html">formats</a> &middot; pochi-filler placeholder slots</div>
   <h1>Pochi-filler placeholder slots <span class="tag tag-done">Confirmed</span></h1>
-  <p class="lede">Nothing a player ever sees - and that is the point. 266 of the 1233 entries in <code>PROT.DAT</code> (the disc's single big asset archive) are unused placeholder slots, padded with the repeating ASCII word <code>pochi</code> - a common Japanese dog name (<code>ポチ</code>), the kind of fill pattern a developer picks so that uninitialised data is instantly recognisable in a debugger. Each is exactly one 2048-byte sector of fill and nothing else. The game never loads them; tools must learn to step over them, and the one rendering bug ever blamed on them turned out to belong to the entry next door.</p>
+  <p class="lede">266 of the 1233 entries in <code>PROT.DAT</code>, the main archive, are unused slots filled with the repeated ASCII word <code>pochi</code> (<code>ポチ</code>, a common Japanese dog name). Each is one 2048-byte sector. The game does not load them, and tools have to skip them.</p>
 </header>
 
 <section class="doc-section" id="at-a-glance">
   <h2>At a glance</h2>
   <dl class="kv">
     <dt>In the game</dt><dd>Never loaded. Reserved slots a scene's asset block set aside and never filled.</dd>
-    <dt>Where</dt><dd>266 <a href="prot.html">PROT.DAT</a> entries, each exactly one 2048-byte sector, clustered at fixed positions inside scene <a href="cdname.html">CDNAME</a> blocks</dd>
+    <dt>Where</dt><dd>266 <a href="prot.html">PROT.DAT</a> entries, each one 2048-byte sector, clustered at fixed positions inside scene <a href="cdname.html">CDNAME</a> blocks</dd>
     <dt>Magic</dt><dd>ASCII <code>pochi</code> at offset 0 and a DOS end-of-file byte <code>0x1A</code> at <code>+0x786</code></dd>
     <dt>Parser</dt><dd>Detection class <code>pochi_filler</code> (<code>legaia_disc_audit::categorize::is_pochi_filler</code>)</dd>
     <dt>Confidence</dt><dd>Confirmed - measured over the whole corpus: every slot is one sector, none carries a parseable TIM.</dd>
@@ -33,10 +33,10 @@
     </tbody>
   </table></div>
   <p>Every row is Confirmed. <code>pochi</code> (ポチ) is a stock Japanese dog name, a common developer fill pattern: uninitialised memory shows up obviously in a debugger this way.</p>
-  <p>The two bytes before the end-of-file marker are the empty line, not a truncated <code>po</code>. Both readings give <code>0x786 = 37 &times; 52 + 2</code>; the bytes say <code>\r\n</code>.</p>
+  <p>The two bytes before the end-of-file marker are an empty line. Both readings give <code>0x786 = 37 &times; 52 + 2</code>; the bytes say <code>\r\n</code>.</p>
   <p>Detection is two checks: <code>buf.starts_with(b"pochi") &amp;&amp; buf[0x786] == 0x1A</code>. The detector is <code>is_pochi_filler</code> in <code>crates/disc-audit/src/categorize.rs</code>, and the file length is the constant <code>POCHI_FILL_LEN</code>.</p>
 
-  <h3 id="the-fill-file-is-also-a-bundle-descriptor">The fill is one file, and it is also a bundle descriptor</h3>
+  <h3 id="the-fill-file-is-also-a-bundle-descriptor">Fill pattern as a file</h3>
   <p>All 266 slots carry byte-identical bytes through <code>+0x786</code>: one 1927-byte text file, written 266 times.</p>
   <p>The same 1927-byte file appears again on the disc, LZS-compressed to 239 bytes, in two places:</p>
   <ul class="bullets">
@@ -45,21 +45,21 @@
   </ul>
   <p>The <a href="asset-type.html">asset dispatcher</a> answers a <code>0x14</code> with <code>type &lt;&lt; 8</code> without reading the payload, so those bytes are never decompressed at runtime. The authoring tool filled a reserved descriptor, where it could have dropped it, with the same file it fills a reserved archive slot with. Pinned by <code>crates/disc-audit/tests/byte_account_entries.rs</code>.</p>
 
-  <h3 id="the-121-byte-tail">The 121-byte tail is another entry's bytes</h3>
+  <h3 id="the-121-byte-tail">121-byte tail</h3>
   <p>The run from <code>+0x787</code> to the end of the sector is <strong>not fill</strong>. In all 266 slots it is byte-identical to what some other, non-filler entry holds at the same file offset <code>0x787</code> - most often the immediately preceding entry in TOC order.</p>
   <p>The mastering buffer is indexed by file offset and is not cleared between writes, so a file shorter than the buffer flushes its own bytes followed by whatever the previous, longer file left there. A 2048-byte sector holding a 1927-byte file leaves exactly 121 bytes of the previous write showing through. <a href="../tooling/disc-coverage.html">Disc coverage</a> measures the same mechanism on the overlay images.</p>
-  <p>Two consequences follow. The tail is not evidence of anything about the slot: it belongs to the donor. And the 109 distinct tails across 266 slots are a property of the packer's write order, not of the slots.</p>
+  <p> The tail is not evidence of anything about the slot: it belongs to the donor. The 109 distinct tails across 266 slots come from the packer's write order.</p>
   <p><code>asset account</code> claims both regions as <code>pad</code> with separate details, so the whole sector accounts structurally and none of it ranks as work.</p>
 </section>
 
 <section class="doc-section" id="why-so-many">
-  <h2>Why 266 of them exist</h2>
+  <h2>Number of slots</h2>
   <p>The archive's entries are grouped into named blocks, one per scene, by <a href="cdname.html"><code>CDNAME.TXT</code></a> (the disc's plain-text map of entry names). Each scene's block reserves a fixed run of 6-8 slots for asset variants, but most scenes only fill some of them; whatever a scene didn't use got pochi-filled. That's why the filler slots cluster at fixed <em>offsets within their CDNAME block</em> - typically positions 2, 4, 5, 6.</p>
   <p>Some scene blocks are almost entirely pochi. The <code>edstati3</code> block (the ending's station-gondola scene in the <a href="../reference/scene-names.html">scene-name table</a>) has 36 of ~38 pochi entries.</p>
 </section>
 
 <section class="doc-section" id="how-to-handle">
-  <h2>What a contributor must do</h2>
+  <h2>Handling in tools</h2>
   <p>Treat these slots as known-empty:</p>
   <ul class="bullets">
     <li>Don't run format detectors against them.</li>
@@ -71,12 +71,12 @@
 </section>
 
 <section class="doc-section" id="scratch-tail">
-  <h2>The ground-atlas hazard belongs to the next entry</h2>
+  <h2>Ground atlas pages</h2>
   <p>A rendering bug is worth keeping on this page precisely because its symptom points at the wrong entry.</p>
   <p>A pochi slot cannot put a texture page anywhere: it has one sector, and its tail is another entry's leftover bytes. The reading "a pochi slot holds stale scratch that parses as a TIM" is falsified; the full account is on <a href="../reference/re-do-not-re-walk.html#w-pochi-fill-slots-as-stale-mastering-scratch">do-not-re-walk</a>. The hazard behind that reading is real, and it belongs to the entry after the slot.</p>
   <p>Two <code>64 x 256</code> texture pages land at framebuffer <code>(768, 0)</code> and <code>(832, 0)</code> - a scene block's battle-side character pages, CLUT rows 473 / 479. But fb <code>(768, 0)</code> is tpage <code>0x0C</code>, where most field scenes put their <strong>ground-tile atlas</strong> (the per-cell page in the <code>.MAP</code> object record's <code>+0x15</code>; see <a href="../subsystems/world-map.html">world-map</a> "Ground texturing").</p>
   <p>Uploaded last, they erase the atlas and the ground quads sample character / backdrop texels: Jeremi's floor becomes a grid of grey "tombstones", Mt. Dhini's a repeating vine/crack pattern.</p>
-  <p>Those pages are the <strong><code>scene_tmd_stream</code> entry that follows the pochi slot</strong> - its <code>FUN_8001FE70</code> type-<code>0x01</code> chunks. A "scan every entry in the CDNAME block for TIMs" sweep reached them by standing on the pochi slot and reading past its end, which the superseded entry-size expression allowed (<a href="prot.html#deep-dive">PROT TOC</a>).</p>
+  <p>Those pages are the <strong><code>scene_tmd_stream</code> entry that follows the pochi slot</strong> - its <code>FUN_8001FE70</code> type-<code>0x01</code> chunks. A "scan every entry in the CDNAME block for TIMs" sweep reached them by reading past the end of the pochi slot, which the earlier entry-size expression allowed (<a href="prot.html#deep-dive">PROT TOC</a>).</p>
   <p>Rim Elm escapes because its sibling slots are all <code>scene_tmd_stream</code> entries, which the field build already excludes - which is the same statement about the neighbour, read as a statement about the slot.</p>
   <p>With an entry sized as the sector gap to its successor, a pochi slot has no reach. The engine's field VRAM pre-pass also skips <code>Class::PochiFiller</code> entries outright. The disc-gated regression <code>field_ground_texture_pages_disc</code> pins both halves: every pochi-filler entry is one sector carrying no TIM, and the built VRAM does not contain the neighbour's page.</p>
 </section>

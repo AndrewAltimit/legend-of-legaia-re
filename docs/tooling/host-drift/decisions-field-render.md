@@ -36,27 +36,26 @@ ticks it headless, and `web-play::field_actors::FieldActors` +
 `site/js/field-actors.js` are the one actor path both pages use. The disc-gated
 `crates/web-viewer/tests/field_scene_anim.rs` runs the viewer and
 `LegaiaRuntime` side by side and requires floor-wave offsets, ground positions,
-prop pose keys, actor transforms and the **written** VRAM texel set to agree
+prop pose keys, actor transforms and the written VRAM texel set to agree
 tick for tick.
 
 <a id="placed-object-live-model"></a>
 
 ### Placed-object live model
 
-Retail's case-5 draw (`FUN_8001ADA4`) reads the
-actor, not the `.MAP` record, so a placed object a script turns (op `0x38`,
-`4C 48`) or moves (`A3`, `4C 42` under the `0x20000000` height law) draws
-turned about its own origin and then displaced. `field_env::live_placed_model`
-is that composition, in the retail Y-down frame, and both hosts hand it the
-same two world tables. The native window passes its baked model. The page
-passes the spawn model it rebuilds from the same inputs
-(`scene_lighting::placement_model` over the coplanar lift and
-`World::placed_floor_offsets`) and flips the **result** into its Y-up frame
-once (`field_placement_live_models`), so `play-view-field-sync.js` adopts a
-finished matrix or returns the draw to the one it baked - it holds no rotation
-or displacement arithmetic. A page that takes the two tables apart instead has
-to conjugate the turn and negate the displacement's Y itself, which is a
-second spelling of the composition in a second frame.
+Retail's case-5 draw (`FUN_8001ADA4`) reads the actor, not the `.MAP` record, so
+a placed object a script turns (op `0x38`, `4C 48`) or moves (`A3`, `4C 42`
+under the `0x20000000` height law) draws turned about its own origin and then
+displaced. `field_env::live_placed_model` is that composition, in the retail
+Y-down frame, and both hosts hand it the same two world tables. The native
+window passes its baked model. The page passes the spawn model it rebuilds from
+the same inputs (`scene_lighting::placement_model` over the coplanar lift and
+`World::placed_floor_offsets`) and flips the result into its Y-up frame once
+(`field_placement_live_models`), so `play-view-field-sync.js` adopts a finished
+matrix or returns the draw to the one it baked - it holds no rotation or
+displacement arithmetic. A page that takes the two tables apart instead has to
+conjugate the turn and negate the displacement's Y itself, which is a second
+spelling of the composition in a second frame.
 
 <a id="light-source-rows-in-a-graded-scene"></a>
 
@@ -76,7 +75,7 @@ five terrain meshes of `opstati` (env slots `1`, `4`, `13`, `14`, `15`);
 What neither host matches is the step after it. In palette-collapse mode the
 shaders run every packet colour but an exact `0x80` through
 `prologue_sepia_word`, the port's stand-in for the two `4C E6` ops rewriting
-the resident TMDs' **baked** colour words. A lit row has no baked word - its
+the resident TMDs' baked colour words. A lit row has no baked word - its
 colour is computed per draw - so retail's lit rows reach the GPU as the light
 kernel left them and the port's take the sepia curve on top. That is a
 difference from retail on both hosts, pending a retail frame of `opstati`
@@ -188,16 +187,18 @@ switched by `OptionsState::volumetric_fog` and read through
 (`FogSpace::shader_constants`). The WGSL (`renderer/fog_volume.rs`) and GLSL
 (`webgl-fog-volume.js`) shader *bodies* are the residue no gate reads.
 
-## The two hosts do not share a shading law
+<a id="the-two-hosts-do-not-share-a-shading-law"></a>
 
-The geometry is shared; the **fragment arithmetic** is WGSL on one side and
+## Shading differences between the hosts
+
+The geometry is shared; the fragment arithmetic is WGSL on one side and
 GLSL on the other, written separately. The law is in
 [`renderer.md`](../../subsystems/renderer.md): a textured prim is
 `texel * packet_colour / 128` through the depth cue, an untextured prim is its
 packet colour, and neither applies a light source. Both hosts implement it; the
 browser has no light uniform left.
 
-**The field mesh law is paired by evaluation, not by text.**
+The field mesh law is paired by evaluation, not by text.
 `crates/engine-render/src/tests/shading_law_parity.rs` parses the native
 VRAM-mesh and colour-mesh WGSL and the page's fragment shader (its JS template
 resolved against the file's own constants) into naga IR and runs both on the
@@ -223,13 +224,13 @@ constant-alpha factor does, so an over-unity graded colour adds at most `0.25`.
 
 Traps in that stream, each of which has fired:
 
-- **The hybrid builder reads two arrays.** An untextured vert's fill is in
+- The hybrid builder reads two arrays. An untextured vert's fill is in
   `VertexShading::colors`; a textured vert's modulation is in
   `VramMesh::colors`. `crates/web-viewer/src/packet_color.rs` is the one join.
-- **The unbound-attribute constant is `0x80`, not white.** White is
+- The unbound-attribute constant is `0x80`, not white. White is
   `texel * 255/128`, about 2x too bright; `_setNeutralPacketColor` is the only
   writer, and tier 7 forbids a white fill (`MODULATION_NEUTRAL`).
-- **A fabricated vertex needs `0x80`.** Zero multiplies a textured floor to
+- A fabricated vertex needs `0x80`. Zero multiplies a textured floor to
   black (Baka Fighter's arena did); white doubles it (Muscle Dome's grid did).
 - **Assert content, not length.** A hand-written white stream satisfies
   `len == n * 4`; the per-body tests are in `muscle_web_real.rs`.

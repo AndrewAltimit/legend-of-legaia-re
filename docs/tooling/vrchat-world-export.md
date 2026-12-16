@@ -7,8 +7,8 @@ consumer (Blender, Godot, three.js). The Unity-side kit and the end-to-end
 guide live in [`scripts/vrchat-world/`](../../scripts/vrchat-world/README.md).
 
 **The output is Sony-derived asset data** decoded from the user's own disc:
-it is local, gitignored (`glb-export/`), and never redistributed - same rule
-as `extracted/`.
+it stays on your computer, is gitignored (`glb-export/`) and is never
+redistributed, like `extracted/`.
 
 ## Invocation
 
@@ -276,7 +276,9 @@ camera never walks around a building, a VR player does, and those back faces are
 what stands between them and an open shell. No `NORMAL` stream ships; a consumer
 that wants one derives it from the winding.
 
-### The landmark test
+<a id="the-landmark-test"></a>
+
+### Landmark test
 
 Handedness questions here are settled by looking, not by counting reflections.
 Counting through a shader chain (`u_pair_front` in `site/js/webgl-shaders.js`)
@@ -314,7 +316,9 @@ the shoreline morph targets + `vdf_pulse` animation, the ground's up-facing
 winding, and every animated prop instance against its world twin node. Skip-passes
 without `LEGAIA_DISC_BIN`.
 
-## Faithful vs. approximated
+<a id="faithful-vs-approximated"></a>
+
+## Accuracy
 
 Geometry, textures, packet-colour shading, placement transforms, floor
 heights, the walk surface, the doorway trigger/landing data, the shoreline

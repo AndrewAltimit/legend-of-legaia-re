@@ -53,28 +53,21 @@ probe.run({
 })
 ```
 
-`probe.ram_offset(addr)` is `bit.band(addr, 0x1FFFFFFF)` - strips
-the KSEG segment selector so KSEG0 (`0x80xxxxxx`) and KSEG1
-(`0xA0xxxxxx`) map to the same physical byte. Always work in
-absolute PSX virtual addresses on input; convert at the boundary.
+`probe.ram_offset(addr)` is `bit.band(addr, 0x1FFFFFFF)`. It removes the KSEG segment bits, so
+KSEG0 (`0x80xxxxxx`) and KSEG1 (`0xA0xxxxxx`) map to the same physical byte. Take absolute PSX
+virtual addresses as input and convert them only when reading.
 
 ## Call-context capture
 
 `probe.capture_call_context(label)` returns a multi-line text snapshot
 of the CPU at the moment of a breakpoint hit:
 
-* All 32 GPRs by MIPS name (`zero`, `at`, `v0`, …, `ra`), four per
-  row.
-* The 8 instruction words straddling PC (`pc-0x20..pc+0x60`), one row
-  per 16 bytes, with a `<- pc` marker on the row containing PC. Lets
-  the reader see the calling instruction context without round-tripping
-  through Ghidra.
-* The 32 stack words at `sp` (`sp..sp+0x80`), 4 per row. The MIPS
-  calling convention saves `ra` into a sp-relative prologue slot for
-  any non-leaf function, so this captures the visible ra-chain
-  without DWARF unwind info. Walking the chain still requires
-  reading the prologue offsets out of the disassembly post-hoc, but
-  the bytes you need to do that are already in the snapshot.
+- All 32 GPRs by MIPS name (`zero`, `at`, `v0`, …, `ra`), four per row.
+- The instruction words around PC (`pc-0x20..pc+0x60`), one row per 16 bytes, with a `<- pc`
+  marker.
+- The 32 stack words at `sp` (`sp..sp+0x80`), four per row. A non-leaf function saves `ra` in its
+  stack frame, so the chain of callers is in these words; reading it needs the prologue offsets
+  from the disassembly.
 
 `probe.append_call_context(path, snap)` is the matching writer; it
 opens the file in append mode so multi-shot probes can stack
@@ -83,10 +76,10 @@ XP-table probe both use this for first-hit detail dumps.
 
 ## Write-watchpoint logging (`probe.watch`)
 
-The recurring "*what writes this address?*" probe arms a Write breakpoint
-and, in the callback, logs `(elapsed, label, addr, pc, ra, prev_value)` - the PRE-store value, since the debug hook runs before the instruction - to a
-CSV plus a first-N call-context dump. `probe.watch` factors that closure out
-(it composes `bp` + `mem` + `snapshot`, adding no new emulator interaction):
+To find what writes an address, a probe arms a Write breakpoint and logs
+`(elapsed, label, addr, pc, ra, prev_value)` to a CSV, with a call-context dump for the first N
+hits. The value is the one before the store, because the debug hook runs before the instruction.
+`probe.watch` does this (it combines `bp`, `mem` and `snapshot`):
 
 ```lua
 local w = probe.watch.new{
@@ -101,11 +94,9 @@ w:arm(player_ptr + 0x14, 2, "playerX")  -- width 1/2/4; kind defaults "Write"
 
 ## Instruction tracing + write attribution (`probe.step`)
 
-PCSX-Redux's Lua FFI exposes **no native single-step** (only `pauseEmulator` /
-`resumeEmulator` and non-pausing breakpoints - the internal `m_debug->stepIn()`
-is not bound). `probe.step` reconstructs the two things single-stepping is used
-for, on top of breakpoints, so fine-grained RE stays scriptable instead of
-needing the GUI debugger:
+PCSX-Redux's Lua interface has no single-step: only `pauseEmulator` / `resumeEmulator` and
+breakpoints that do not pause are available, and the internal `m_debug->stepIn()` is not bound.
+`probe.step` provides the two common uses of single-stepping with breakpoints:
 
 ```lua
 -- Observational single-step over a code region: an Exec BP on every 4-byte
@@ -120,17 +111,15 @@ local fw = probe.step.find_writer(player + 0x10, 0x10, { on_write = log })
 -- ... fw:count() / fw:records() / fw:dump(path)
 ```
 
-Two gotchas these encode:
+Two points about Write breakpoints:
 
-- **Watch *width* matters as much as address.** A `Write` BP only matches
-  accesses overlapping `[addr, addr+width)`, and PCSX supports width 1/2/4 only
-  - a width-2 watch at exactly `+0x14` **misses** a wider/offset store into the
-  same struct. `find_writer` covers a range by arming a unit BP per slot (the
-  Mei's-house door reposition hides behind a 2-byte no-op re-store; its real
-  writer is a field-VM `0x23 MOVE_TO`).
-- **A Write BP fires *at* the store with live registers** (not after the
-  function returns); read `getRegisters()` directly. A register that looks
-  stale there is one the store does not use.
+- The width matters as much as the address. A `Write` breakpoint matches only accesses that
+  overlap `[addr, addr+width)`, with a width of 1, 2 or 4, so a width-2 watch at `+0x14` misses a
+  wider store that starts elsewhere in the struct. `find_writer` covers a range with one
+  breakpoint per slot. (The Mei's-house door move has a 2-byte store that writes the same value;
+  its real writer is a field-VM `0x23 MOVE_TO`.)
+- The breakpoint fires at the store with live registers, not after the function returns, so read
+  `getRegisters()` directly. A register that looks stale there is one that the store does not use.
 
 ## Early-quit signal
 
@@ -152,19 +141,14 @@ The emulator quits `quit_delay` vsyncs (30) after the capture ends, wherever in
 
 ## Symbolic breakpoint addresses
 
-Hard-coded `0x801DA51C`-style breakpoint targets break across overlay
-re-imports that shift function entry points. The symbol resolver
-accepts Ghidra-canonical names from two sources:
+A hard-coded address such as `0x801DA51C` breaks when an overlay is imported again and its
+functions move. The symbol resolver accepts Ghidra names from two sources:
 
-* **Function entry points** (`FUN_801DA51C`, slot-4 `k10_shared` labels,
-  named overlays). Source: per-function dump headers under
-  `ghidra/scripts/funcs/*.txt`.
-* **Global data labels** (`DAT_8007078C` / `_DAT_8007BCD0`, both case
-  forms accepted). Source: the same dump-header walk, plus a regex
-  harvest of `DAT_xxxxxxxx` references from the decomp body content
-  (so DAT names show up even before `dump_globals.py` has been run
-  for a given program), plus a dedicated `dump_globals.py` Jython
-  script for authoritative names + lengths.
+- **Function entry points** (`FUN_801DA51C`, slot-4 `k10_shared` labels, named overlays), from the
+  per-function dump headers under `ghidra/scripts/funcs/*.txt`.
+- **Global data labels** (`DAT_8007078C` / `_DAT_8007BCD0`, in either form), from the same
+  headers, from `DAT_xxxxxxxx` references in the decompiled bodies, and from the `dump_globals.py`
+  Jython script, which gives names and lengths.
 
 Three ways to use it:
 
@@ -198,11 +182,9 @@ docker compose exec ghidra /ghidra/support/analyzeHeadless /projects legaia \
 python3 scripts/pcsx-redux/build-symbols.py
 ```
 
-The resolver fails loudly on a typo'd symbol name - arming a
-breakpoint at `nil` otherwise silently captures zero hits and the probe
-runs to completion with no diagnostic. The hex portion of the name is
-case-insensitive: docs use `FUN_801DD35C`, Ghidra emits
-`FUN_801dd35c`, both resolve identically.
+The resolver stops with an error on an unknown name; a breakpoint at `nil` would record no hits
+without a message. The hex part is case-insensitive, so `FUN_801DD35C` and `FUN_801dd35c` both
+work.
 
 `scripts/pcsx-redux/probes/_check_specs.py` cross-validates every
 `.probe.toml` spec's symbol references against `symbols.json` so a

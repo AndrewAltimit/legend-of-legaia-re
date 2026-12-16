@@ -40,14 +40,16 @@ A survey of the high-reference `0x801F` VA band the field overlay shares with th
 
 `FUN_801F2098` is a byte-for-byte VA-aliased duplicate of the living-slot scanner already documented as `FUN_801DB8B4` in [`battle-formulas.md`](../battle-formulas.md) (Rust `battle_formulas::round::needs_retarget`): starting at `&DAT_801C937C` it returns the lowest actor slot `3..=6` whose HP field `+0x14C` is nonzero, else `7`. It is not re-ported.
 
-## `0x801D9D3C` is two functions, and the battle one is the real entry
+<a id="0x801d9d3c-is-two-functions-and-the-battle-one-is-the-real-entry"></a>
+
+## `0x801D9D3C`
 
 The `0x801D9D3C` row above is the field-overlay (0897) occupant, and it is a fragment. The **battle**-overlay (0898) occupant of the same VA is a 388-instruction function with its own prologue and `jr ra` - the **enemy target-selection-menu builder**, documented in [`functions/battle.md`](../../reference/functions/battle.md#battle-command-block-persistence--target-menu-overlay-0898-trace-surfaced). Four dumps of it agree byte for byte (`overlay_battle_action_801d9d3c.txt`, `overlay_magic_capture_…`, `overlay_magic_level_up_…`, `overlay_muscle_dome_…`), which is what makes it a real entry rather than an alias artifact.
 
 Two structural facts about it are worth stating where the address is first met, because both invite a wrong reading:
 
-- **The dedup is positional, not a set operation.** It walks the four-byte formation-id table `_DAT_8007BD0C` and collapses *consecutive* identical ids into one row, resetting its run counter on any id change. So a formation `A A B A` produces **three** rows, not two.
-- **The row suffix overwrites, it does not append.** The second member of a run replaces the label's **final character** with a one-glyph dedup literal (the store at `0x801d9e54` zeroes that byte before the concat), and the third and later members increment that character in place. Labels therefore stay the same byte length as the plain name - there is no `" x2"`-style growth, and the row rect never has to widen.
+- The dedup is positional, not a set operation. It walks the four-byte formation-id table `_DAT_8007BD0C` and collapses *consecutive* identical ids into one row, resetting its run counter on any id change. So a formation `A A B A` produces **three** rows, not two.
+- The row suffix overwrites, it does not append. The second member of a run replaces the label's **final character** with a one-glyph dedup literal (the store at `0x801d9e54` zeroes that byte before the concat), and the third and later members increment that character in place. Labels therefore stay the same byte length as the plain name - there is no `" x2"`-style growth, and the row rect never has to widen.
 
 Its layout half - average the members' projected screen X, centre, then relax overlaps pairwise and clamp inside `[0x06, 0x13A - width]`, repeating until a pass clamps nothing - shares its inner loop with the `0x801F07AC` de-overlap fragment in the table above. Ported as `legaia_engine_battle::target_picker::enemy_menu_rows` + `layout_enemy_menu_rows`.
 
@@ -58,7 +60,7 @@ Its layout half - average the members' projected screen X, centre, then relax ov
 The STATE_RESUME "Done writer (field-overlay `FUN_801F159C`-class)" named above is the dispatcher of the subsystem actor that op `0x49` and the field menu button both spawn. It is not a party picker: its default handler is slot `7` of the table `PTR_FUN_801F33B4`, the state pick `FUN_801F1F4C`, which moves the actor on to the pause-menu session `0x30`; a sub-op whose `0x801F33A4` byte is not `-1` replaces that `7` with its own screen. Ported as `legaia_engine_field::field_subsystem_enter` (the installer) and `field_state_pick` (slot `7`).
 
 - **Enter** `FUN_801F1278(actor)`: suspends field input (`FUN_801DE190`, sets `_DAT_8007C364+0x10` bit `0x80000`, clears pad latch `_DAT_1F800394` bit `0x8000`), forces the submode context `_DAT_801C6EA4+0x3E = 1`, saves the caller's `+0x50` into `+0x40` and installs handler `7` (the state pick), seeds three roster cells `_DAT_801C6EA4+0x36/+0x38/+0x3A` from the roster `DAT_80084594` (count) / `DAT_80084598..A` (member ids), homes the cursor (`+0x46=0xA0`,`+0x48=0x58`), and if a parked op-`0x49` operand `_DAT_8007B450` is live remaps `+0x50` through the sub-op table `&DAT_801F33A4` (below).
-- **What the enter half changes on screen.** It stands the player: clip base
+- What the enter half changes on screen. It stands the player: clip base
   `_DAT_8007BDD8 = 2`, player `+0x5C = 2 + leader * 7` (the leader's idle clip
   in the locomotion bank) and the party-bank bit `+0x10 |= 0x1000000`
   (`0x801F1318..0x801F1354`). On the park arm it also rewinds `DAT_801F2734`
@@ -72,7 +74,9 @@ The STATE_RESUME "Done writer (field-overlay `FUN_801F159C`-class)" named above 
   entry's code before every call, so the re-resolve is never observed.
 - **Resume / close** `FUN_801F159C(actor)`: active only while submode state `DAT_801F2734 ∈ {1,4,7}`; re-arms via `FUN_801F1278` when a pad flag is set, dispatches the per-frame handler `PTR_FUN_801F33B4[actor+0x50]`, and on confirm (`_DAT_801C6EA4+0x3E == 0`) sets the actor yield bit (`+0x10 |= 8`), releases the pad latch, and drops the field/tile-board busy flag (`_DAT_8007B450` / `_DAT_8007C364+0x10 &= ~0x80000`).
 
-### Which screen a sub-op opens: the table at `0x801F33A4`
+<a id="which-screen-a-sub-op-opens-the-table-at-0x801f33a4"></a>
+
+### Sub-screen table at `0x801F33A4`
 
 `&DAT_801F33A4` is **the sub-op to handler-slot map** - 14 signed bytes, one
 per op-`0x49` sub-op, `-1` where the sub-op opens no screen. The enter half
@@ -155,7 +159,9 @@ and level operands. A confirm closes it. Ten records carry it, in `vozz`,
 Port: `legaia_engine_core::field_submode_screen::genesis_notice`, drawn by both
 hosts through `legaia_engine_screens::field_messages`.
 
-### The panel windows slide
+<a id="the-panel-windows-slide"></a>
+
+### Panel window motion
 
 A panel window does not appear in place. It travels from its record's park
 position to its rest over twelve display frames (`pos = rest + (park - rest) *
@@ -197,7 +203,9 @@ driver, the flag write, the window's lines), drawn on both play hosts through
 `SceneHost::code_lock_lines`; the disc-gated `code_lock_doman_disc` runs
 `doman`'s own bytes through the field VM with the right code and a wrong one.
 
-### The panel-window records and the descriptors that install them
+<a id="the-panel-window-records-and-the-descriptors-that-install-them"></a>
+
+### Panel-window records and descriptors
 
 A state machine draws by installing a **panel descriptor** through
 `FUN_801E9B3C`. The descriptor is a list of 8-byte entries

@@ -1,12 +1,12 @@
 <header class="page-header">
   <div class="breadcrumb"><a href="../index.html">home</a> &middot; <a href="index.html">write-ups</a> &middot; the spirit fish gate</div>
   <h1>The Spirit fish gate</h1>
-  <p class="lede">The Spirit is the rarest catch in the fishing minigame, and players have never caught it as often as the published tables say they should: the accepted model (Normal Lure at Buma, a &ldquo;Good!&rdquo; bait, 1 in 32) predicts one inside a long session, while hundreds of catches without one are routine. This page reads the species-selection code out of the fishing <a href="../reference/glossary.html#t-overlay">overlay</a> (the block of code the game loads into RAM while the minigame runs) and shows why - the rare column is not on the dice at all.</p>
+  <p class="lede">The Spirit is the rarest catch in the fishing minigame, and players catch it far less often than the published tables predict. The accepted model (Normal Lure at Buma, a "Good!" bait, 1 in 32) gives about one per long session, but hundreds of catches without one are common. The species-selection code in the fishing overlay (the block of code the game loads into RAM while the minigame runs) explains the difference: the Spirit is not part of the random roll, and several further conditions decide whether it can appear.</p>
 </header>
 
 <div class="notice">
-  <div class="notice-title">The finding in one box</div>
-  The hooked species is a table lookup: lure row &times; &ldquo;band&rdquo; column. The band roll only ever outputs 0&ndash;3. Band 4 - the Spirit column - is written by one store behind a strike-time gate: <strong>over 50 lifetime casts</strong> (a saved counter), the counter <strong>even</strong> at that instant, <strong>Normal Lure</strong>, the <strong>third rod</strong>, <strong>band 0</strong> active, and then a <strong>1-in-16</strong> roll. The &ldquo;Good!&rdquo; splash fires for any of four reel cadences, and the matched cadence's id <em>becomes</em> the band - so only the one ending in a Square tap selects the rare band, while the natural rhythm selects the most common one.
+  <div class="notice-title">Summary</div>
+  The hooked species is a table lookup: lure row &times; &ldquo;band&rdquo; column. The band roll only ever outputs 0&ndash;3. Band 4 - the Spirit column - is written by one store behind a strike-time gate: <strong>over 50 lifetime casts</strong> (a saved counter), the counter <strong>even</strong> at that instant, <strong>Normal Lure</strong>, the <strong>third rod</strong>, <strong>band 0</strong> active, and then a <strong>1-in-16</strong> roll. The &ldquo;Good!&rdquo; splash fires for any of four reel cadences, and the matched cadence's id is used as the band, so only the one ending in a Square tap selects the rare band, while the natural rhythm selects the most common one.
 </div>
 
 <section class="doc-section" id="at-a-glance">
@@ -14,7 +14,7 @@
   <dl class="kv">
     <dt>Where</dt><dd>Fishing overlay, <a href="../reference/glossary.html#t-prot-dat">PROT</a> entry 0972 (load base <code>0x801CE818</code>)</dd>
     <dt>Species table</dt><dd>Per venue, 3 lure rows &times; 5 band columns; parser <code>legaia_minigame_formats::fishing_species</code></dd>
-    <dt>Saved state</dt><dd>Lifetime cast counter in the <a href="../reference/glossary.html#t-save-block">save block</a> (the game state a memory-card save stores) - the gate's hidden precondition</dd>
+    <dt>Saved state</dt><dd>Lifetime cast counter in the <a href="../reference/glossary.html#t-save-block">save block</a> (the game state a memory-card save stores) - one of the gate's conditions, never shown to the player</dd>
     <dt>Confidence</dt><dd><span class="tag tag-done">Confirmed</span> - MIPS disassembly, checked against a retail USA disc</dd>
     <dt>Used by</dt><dd><a href="../minigames.html">Playable fishing demo</a> &middot; <a href="../reference/gamedata.html">curated fishing tables</a></dd>
   </dl>
@@ -22,7 +22,7 @@
 
 <section class="doc-section" id="lookup">
   <h2>The spawn tables</h2>
-  <p>When a fish strikes, the hooked-fish handler picks the species with <code>species = spawn_table[lure*8 + band]</code>. The equipped lure picks the row; the current cast band (0&ndash;4) picks the column. The species agree cell-for-cell with the community tables - the gap is in how band 4 is reached.</p>
+  <p>When a fish strikes, the hooked-fish handler picks the species with <code>species = spawn_table[lure*8 + band]</code>. The equipped lure picks the row; the current cast band (0&ndash;4) picks the column. The species agree cell for cell with the community tables. The difference is in how band 4 is reached.</p>
 
   <div class="table-wrap"><table>
     <thead><tr><th>Buma / lure</th><th>band 3 (~75.0%)</th><th>band 2 (~15.2%)</th><th>band 1 (~4.9%)</th><th>band 0 (~4.9%)</th><th>band 4 (gated)</th></tr></thead>
@@ -42,7 +42,7 @@
     </tbody>
   </table></div>
 
-  <p>&dagger; Dead cells. Each venue's band-4 gate hardwires the lure it fires on (Normal at Buma, Heavy at Vidna), so band 4 is only ever read on the row carrying the rare fish. The other Spikefish cells are unreachable in retail play - only a developer shortcut (debug flag + R1 at the strike) forces band 4 unconditionally.</p>
+  <p>&dagger; Unreachable cells. Each venue's band-4 gate hardwires the lure it fires on (Normal at Buma, Heavy at Vidna), so band 4 is only ever read on the row carrying the rare fish. The other Spikefish cells are unreachable in retail play - only a developer shortcut (debug flag + R1 at the strike) forces band 4 unconditionally.</p>
 </section>
 
 <section class="doc-section" id="pipeline">
@@ -110,7 +110,7 @@
 
 <section class="doc-section" id="roll">
   <h2>The band roll</h2>
-  <p>While the lure sits deep enough (line record over 500 units) and no fish is hooked, the band re-rolls on every frame no cadence holds it: <code>rand() &amp; 0xfff</code> against three fixed cutoffs. The published 184/48/16/8-out-of-256 estimate has the right shape; the real cutoffs sit slightly lower at the rare end. No outcome maps to band 4 - there is no fifth cutoff.</p>
+  <p>While the lure sits deep enough (line record over 500 units) and no fish is hooked, the band re-rolls on every frame no cadence holds it: <code>rand() &amp; 0xfff</code> against three fixed cutoffs. The published 184/48/16/8-out-of-256 estimate is close; the real cutoffs sit slightly lower at the rare end. No outcome maps to band 4 - there is no fifth cutoff.</p>
 
   <figure class="overlay-strip">
     <svg viewBox="0 0 880 240" width="100%" style="max-width:880px" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="Band roll distribution: actual cutoffs from the disassembly versus the community estimate; no segment exists for band 4">
@@ -158,18 +158,18 @@
   <p>Before each frame's band roll, the game consults a <strong>reel-cadence recogniser</strong>: a 16-slot ring of <code>{button, held-frames}</code> reel history, walked backwards against four templates, each hold matched with &plusmn;10 frames of tolerance. A match does three things:</p>
   <ul>
     <li>fires the &ldquo;Good!&rdquo; splash;</li>
-    <li><strong>stores the matched template's id as the band</strong>;</li>
+    <li>stores the matched template's id as the band;</li>
     <li>arms a ~64-frame countdown during which the band <strong>holds</strong> instead of re-rolling and the bite roll runs at roughly <strong>twenty times</strong> its idle rate.</li>
   </ul>
   <p>A strike can only land on a frame where a reel button is held, so the final press of the cadence doubles as the bite window.</p>
 
   <h3>Performing the band-0 cadence</h3>
-  <p><strong>Setup:</strong> cast deep (the cadence check only runs once the line record exceeds 500), then press either reel button briefly and release so the first rest starts from a measurable point. Then:</p>
+  <p>Setup: cast deep (the cadence check only runs once the line record exceeds 500), then press either reel button briefly and release so the first rest starts from a measurable point. Then:</p>
   <ol class="bullets">
-    <li><strong>Hands off</strong> for about two-thirds of a second (0.52&ndash;0.82&nbsp;s accepted).</li>
-    <li><strong>Hold &#10005;</strong> for about 0.4&nbsp;s (0.27&ndash;0.57&nbsp;s), then release.</li>
-    <li><strong>Hands off</strong> again for about two-thirds of a second.</li>
-    <li><strong>Press and hold &#9633;.</strong> The splash fires about a tenth of a second into the hold: band 0 is set. Keep holding - the boosted bite lands only while a reel button is down. If nothing bites, release and repeat from step 1.</li>
+    <li>Hands off for about two-thirds of a second (0.52&ndash;0.82&nbsp;s accepted).</li>
+    <li>Hold &#10005; for about 0.4&nbsp;s (0.27&ndash;0.57&nbsp;s), then release.</li>
+    <li>Hands off again for about two-thirds of a second.</li>
+    <li>Press and hold &#9633;: the splash fires about a tenth of a second into the hold: band 0 is set. Keep holding - the boosted bite lands only while a reel button is down. If nothing bites, release and repeat from step 1.</li>
   </ol>
 
   <figure class="overlay-strip">
@@ -240,7 +240,7 @@
     <figcaption>The whole cadence spans ~2 seconds; the final &#9633; press is held past the splash so the boosted bite window stays open.</figcaption>
   </figure>
 
-  <p>The hold window is the load-bearing part. A rolled band 0 exists only on the frames the dice produce it; a cadence-set band is pinned for the full window, and the boosted strike usually lands inside it. The four templates:</p>
+  <p>The hold window makes the cadence effective. A randomly rolled band 0 lasts only for the frames on which it is rolled. A band set by a cadence is held for the full window, and the strike usually comes within it because the bite rate is raised. The four templates:</p>
 
   <figure class="overlay-strip">
     <svg viewBox="0 0 880 340" width="100%" style="max-width:880px" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="The four reel-cadence templates as timelines; template 0 ends in a Square tap and selects band 0, template 3 is the natural Cross rhythm and selects the abundant band 3">
@@ -321,7 +321,7 @@
         if ((rand() &amp; 3) == 0)                // 1 in 4, no cast-count threshold
             band = 4;                         // -&gt; Baraba
 }</code></pre>
-      <p>Rendered from the strike branch of <code>FUN_801d26cc</code>; the species lookup follows directly. The cadence hold countdown is armed to <code>0x40</code> and also feeds the strike credit (<code>credit = countdown + 2</code>), which is where the ~20&times; bite boost comes from.</p>
+      <p>Rendered from the strike branch of <code>FUN_801d26cc</code>; the species lookup follows directly. The cadence hold countdown is armed to <code>0x40</code> and also feeds the strike credit (<code>credit = countdown + 2</code>), which gives the ~20× bite boost.</p>
     </div>
   </details>
 </section>
@@ -337,12 +337,12 @@
       <tr><td>Either other rod, or under 51 lifetime casts</td><td><strong>0</strong></td><td>The gate fails before the random roll</td></tr>
     </tbody>
   </table></div>
-  <p>Under a flat 1/32, 250 catches without a Spirit has probability ~0.04%; under the gated model without cadence input the same drought has probability ~68% - long empty sessions are the expected outcome. Baraba at Vidna has no cast-count threshold and a 1-in-4 roll, matching its far higher observed rate.</p>
+  <p>Under a flat 1/32, 250 catches without a Spirit has probability ~0.04%; with the gate and without cadence input, the same run has probability ~68%, so long sessions without a Spirit are the expected outcome. Baraba at Vidna has no cast-count threshold and a 1-in-4 roll, matching its far higher observed rate.</p>
   <p>Passing the gate selects the species; landing it is a separate problem. The Spirit carries the species table's largest pull factor, so a gated strike can still be lost in the reel.</p>
 </section>
 
 <section class="doc-section" id="reports">
-  <h2>Player reports, mapped to mechanisms</h2>
+  <h2>Player reports</h2>
   <div class="table-wrap"><table>
     <thead><tr><th>Reported behaviour</th><th>Mechanism</th></tr></thead>
     <tbody>
@@ -357,7 +357,7 @@
 </section>
 
 <section class="doc-section" id="how-we-know">
-  <h2>How we know</h2>
+  <h2>Evidence</h2>
   <p>Everything above is read from the MIPS disassembly of the fishing overlay (PROT entry 0972) and checked against a retail USA disc. No Sony-owned bytes appear here - only addresses, offsets and decoded parameters. The full subsystem reference is <a href="https://github.com/AndrewAltimit/legend-of-legaia-re/blob/main/docs/subsystems/minigame-fishing.md">minigame-fishing.md</a>.</p>
   <div class="table-wrap"><table>
     <thead><tr><th>Function / data</th><th>Address</th><th>What it proves</th></tr></thead>

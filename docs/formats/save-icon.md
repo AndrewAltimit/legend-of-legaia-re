@@ -36,7 +36,7 @@ scans the entry for a 4bpp TIM with exactly those two rects, so the sheet is
 found from the bytes. The constant is exported for patchers and pinned
 against the scan by test.
 
-**Provenance.** The VA `0x801EE120` has exactly one materialisation anywhere
+Provenance: the VA `0x801EE120` has exactly one materialisation anywhere
 on the disc: the `lui`/`addiu` pair at `0x801DD4D4`, feeding the per-TIM
 uploader `FUN_800198E0`. That call sits in the save-screen driver
 `FUN_801DD35C`, which uploads two TIMs back to back - the load-screen UI
@@ -73,8 +73,7 @@ Every consumer uses the same pair of expressions for an index `i`:
 | Texture u coordinate | `i * 16` |
 | CLUT id | `0x40 + i` |
 
-That is why the sheet cannot go through the generic single-image texture
-replacer: it encodes the whole sheet against one palette, while each tile
+The sheet therefore cannot go through the generic single-image texture replacer, which encodes the whole sheet against one palette, while each tile
 here is drawn through its own - a new colour for one portrait has to land in
 that portrait's palette and no other.
 
@@ -139,10 +138,9 @@ rectangular read is contiguous by construction. Offline the conversion is
 arithmetic (`SaveIconSheet::tile_block_pixels`), gathering run `row` from
 `pixel_data + row*128 + tile*8`.
 
-**A consequence worth knowing:** byte-searching the disc for a real save
+A consequence worth knowing: byte-searching the disc for a real save
 block's icon finds the **palette** verbatim in the overlay and finds the
-**pixels** nowhere, because the on-disc pixel order differs. That asymmetry
-is the layout difference, not a missing asset.
+pixels nowhere, because the on-disc pixel order differs. 
 
 ## The second copy
 
@@ -171,7 +169,7 @@ one that gets an `NNNN_*.BIN`. See [`prot.md`](prot.md). Reading a raw-entry
 number as an extraction number is the trap here, and it is the same +2 skew
 [`cdname.md`](cdname.md) documents for CDNAME labels.
 
-Second, it is **not** a pre-de-interleaved copy of the whole sheet - only
+Second, it is not a pre-de-interleaved copy of the whole sheet - only
 three tiles, at a different VRAM residency (row 256, own CLUT rows), and not
 the source the block-icon writer reads. That writer reads row 224.
 
@@ -213,7 +211,7 @@ Tile 15's bytes are, on the evidence below, unread:
 
 What was checked, and what each check does *not* cover:
 
-- **No reference exists to the sheet's data.** A five-form sweep
+- No reference exists to the sheet's data. A five-form sweep
   (`scripts/ghidra-analysis/find-address-word-refs.py`: literal word,
   `lui`+`addiu`, `jal`, `j`, PC-relative branch) across `SCUS_942.54`, every
   based overlay image and every PROT entry finds no reference to the CLUT
@@ -222,12 +220,12 @@ What was checked, and what each check does *not* cover:
   and therefore alias the VA; a branch cannot leave its own image, so none of
   them reaches this data. The sheet is reachable only through its TIM header,
   which has exactly one materialisation.
-- **No other TIM targets those VRAM cells.** Sweeping every extracted TIM for
+- No other TIM targets those VRAM cells. Sweeping every extracted TIM for
   a rect overlapping the strip's image `(960..1024, 224..240)` or its CLUT row
   finds only this sheet and the load-screen UI sheet it is uploaded over - and
   that sheet's rows 208..255 are entirely zero, so it has no art there to
   lose. Nothing else in the corpus writes the CLUT row at x = 240..255.
-- **Both index rules stop short of 15.** See [Tile 15](#tile-15).
+- Both index rules stop short of 15. See [Tile 15](#tile-15).
 
 The residual risk is a sprite emitter sampling `u = 240..255, v = 224..239`
 without going through either index rule. No such emit was found, but the

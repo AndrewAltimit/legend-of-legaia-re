@@ -2,11 +2,15 @@
 
 Part of the [retail comparison corpus](../retail-compare.md): per-case rules for casters, strikes and camera shots on the displayed frame.
 
-## A caster's heading on a cast on itself
+<a id="a-casters-heading-on-a-cast-on-itself"></a>
+
+## Caster heading on a self-targeted cast
 
 The cast begin skips its facing store for a self target (`beq v0,t2` at `0x801E4350`), so a monster casting on itself keeps the heading its last turn left, and a module frames from it. The seed stands the caster on the capture's (`RetailBattle::seeded_facing`): `battle_nilboa_neo_grude_power_up_mid_cast` holds heading `0` on the Power Up shot's yaw `0x800 - facing`, where the replay stands at `2048` and frames the half-turn.
 
-## A cast's target keeps the heading its last turn left
+<a id="a-casts-target-keeps-the-heading-its-last-turn-left"></a>
+
+## Target heading during a cast
 
 The cast-begin arm turns the acting seat alone (`0x801E4334..0x801E43A4`
 stores `actor[+0x46]` of the caster and nothing of its target), and a replayed
@@ -21,7 +25,9 @@ cast writes, and so does a target already on a reaction clip.
 `.9995` and `.9996` (`.9357` and `.9302` with the monster on `0x800`, its
 whole body a few degrees round).
 
-## A caster held on its ground through the cast
+<a id="a-caster-held-on-its-ground-through-the-cast"></a>
+
+## Caster position during a cast
 
 A monster's magic cast spawns its effects from its clip's effect script at
 the caster's live pair, rotated by its heading, and nothing in the magic band
@@ -37,7 +43,9 @@ held through every monster cast of the replayed fight it moved a strike
 capture's fight off the headless seed's, so the strike never reached its
 phase (`battle_rugi_barra_strike`).
 
-## A monster's strike stands on the walked-back pose
+<a id="a-monsters-strike-stands-on-the-walked-back-pose"></a>
+
+## Camera pose of a monster's strike
 
 The image child's alignment takes retail's live pose only on the components
 whose endpoint the replay's framing agrees with. In a monster's strike loop the
@@ -53,7 +61,9 @@ It is not a general rule: over every other battle state the same stand loses
 `battle_rugi_barra_windcutter_mid_cast`), because a shot armed
 once holds a table that does not describe the passes behind it.
 
-## A party strike stands on the walked-back pose too
+<a id="a-party-strike-stands-on-the-walked-back-pose-too"></a>
+
+## Camera pose of a party strike
 
 `0x1E` arms case 7 on every pass whoever strikes, so a party seat's strike-loop
 capture stands on the walked-back pose as a monster's does. Aligned onto
@@ -85,7 +95,7 @@ both halves of it move (`walker_end_shift`'s party arm, `party_strike_end_shift`
   pairing rebuilds both of those headings. Across a target clip commit inside
   those slots the rebuild is not trusted (a hit reaction re-faces the target, and
   the rings keep no heading): the pass takes the counter's drift alone.
-- **A gap that changes side.** An endpoint that turned past the pose (the
+- A gap that changes side. An endpoint that turned past the pose (the
   attacker crossing the yaw it frames) was chased from the other side; the walk
   back then steps the other way rather than stopping.
 
@@ -119,7 +129,9 @@ commit, and from `battle_garmel_party_noa_lizard_tail_open` the
 floor disagree (`battle_jou_party_vahn_chain_late`: steps read `3, 3`, the film
 ran `4, 3`, yaw `3198` against `3206`).
 
-## A shot whose endpoint walks with the clip
+<a id="a-shot-whose-endpoint-walks-with-the-clip"></a>
+
+## Shot endpoint on the anim cursor
 
 The magic band's case `0xA` re-arms on the anim cursor, so its yaw endpoint moved
 on the passes the table no longer holds. `clip_clock_end_shift` reads that move
@@ -127,7 +139,9 @@ off the cursor ring when the RAM's endpoint fits the case's law, and the walk ba
 runs against it (`displayed_cam_live_steps`'s `end_shift`). This is a read of the
 capture and changes no game state.
 
-## A case-6 framing's yaw walks with the counter
+<a id="a-case-6-framings-yaw-walks-with-the-counter"></a>
+
+## Yaw of a case-6 framing
 
 The states that arm case 6 before anything else on every pass (`0x14..=0x19`, `0x32`, `0x37`, `0x3C..=0x40`, `0x46`, `0x47`; `0x3E` at `0x801E3E14`) aim the yaw at `ctx[+0x6DA] - facing`, half a turn on for an odd style, and the action SM's prologue drifts that counter `step * 4 / 3` (at least `1`) on every pass ahead of the arm (`0x801E29E4..0x801E2A24`, skipped under camera option `2`).
 So each pass back chased an endpoint its successor's drift short of the RAM's, and the walk back runs against those drifts pass by pass (`case6_counter_yaw_drift`), wherever the RAM's yaw endpoint is that law over the seat or its target.
@@ -154,14 +168,24 @@ The tasks name the body's heading too: each endpoint holds the one the pass befo
 ([the striker's heading](displayed-frame-floor.md#the-strikers-heading)).
 The ring laws below stand where a turn is too wide to be the loop's own.
 
-The body's own heading follows the same two laws. A capture on the strike loop's first passes, its stream cursor `ctx[+0x15]` still `0`, shows a frame two passes back whose clip-record slot can still hold the monster's walk entry: that pass ran the approach, which bears off the target's **live** pair, and the RAM's heading is the loop's, off its **body** pair.
-The image child stands the attacker on the approach's bearing over position-ring slot `3` there (`ram_read::displayed_walk_heading`, the displayed seat's facing). `battle_noaru_songi_strike`'s Songi holds `2269` off Gala's body pair `(9, -33)` and drew `2298` off his live pair `(0, 0)`;
-`battle_garmel_vera_v2_strike` `1.000`, `battle_garmel_zeto_strike` and `battle_jou_mad_golem_forced_strike` `1.000`, `battle_map02_death_wings_strike` `1.000`. A later swing's walk entry is the strike's own (Frog's hop, `ctx[+0x15] = 2`) and keeps the RAM's heading. Grade `disassembly` for the laws, `capture` for the slot.
+The body's own heading follows the same two laws. A capture on the strike loop's
+first passes, its stream cursor `ctx[+0x15]` still `0`, shows a frame two passes
+back whose clip-record slot can still hold the monster's walk entry: that pass
+ran the approach, which bears off the target's live pair, and the RAM's heading
+is the loop's, off its body pair. The image child stands the attacker on the
+approach's bearing over position-ring slot `3` there
+(`ram_read::displayed_walk_heading`, the displayed seat's facing).
+`battle_noaru_songi_strike`'s Songi holds `2269` off Gala's body pair `(9, -33)`
+and drew `2298` off his live pair `(0, 0)`; `battle_garmel_vera_v2_strike`
+`1.000`, `battle_garmel_zeto_strike` and `battle_jou_mad_golem_forced_strike`
+`1.000`, `battle_map02_death_wings_strike` `1.000`. A later swing's walk entry
+is the strike's own (Frog's hop, `ctx[+0x15] = 2`) and keeps the RAM's heading.
+Grade `disassembly` for the laws, `capture` for the slot.
 
 A module cast that walks its caster in has the same two laws a pass earlier.
-The cast-begin store faces the caster on its target's **live** pair
+The cast-begin store faces the caster on its target's live pair
 (`0x801E4334..0x801E43A4`), and the walking arms re-face it every pass on the
-target's **body** pair ahead of their step (PROT 0952's arms 0 and 1,
+target's body pair ahead of their step (PROT 0952's arms 0 and 1,
 `0x801F7240..0x801F7260` and `0x801F735C..0x801F7380`). A capture saved
 two passes into the walk shows the frame before arm 0's first pass, the
 caster still on its starting pair: the position ring's displayed slot and the
@@ -176,7 +200,9 @@ the walk. Grade `disassembly` for the laws, `capture` for the order.
 The strike loop re-arms case 7 on the walker's re-arm law every pass, as the magic band re-arms case `0xA`, so its oldest pass carries the second root to the image child too (`displayed_cam_live_alt`), and the child takes it only where its own forward replay lands there (`pick_displayed_roots`). A seated strike replay rarely walks retail's sweep: `battle_vozz_mushrin_strike`'s upper root is yaw `700`, where a sweep reads best, but its replay's gate stands `33` units off the RAM's and names neither root, and `battle_stone_zenoir_v2_strike`'s (`705`) lands three hundred units off both.
 `battle_nilboa_aluru_v2_strike` takes the upper pitch (`24` to `26`, `image` `.991`), and no other state moves. Where the walker tasks chain, they name the root and no second root goes to the child.
 
-## A shot that re-aims every pass
+<a id="a-shot-that-re-aims-every-pass"></a>
+
+## Shots re-armed every pass
 
 The alignment takes only the components whose endpoint the replay's framing agrees
 with, which suits a shot armed once. A shot re-armed every pass reads its inputs on
@@ -204,7 +230,9 @@ the frame stands on the chained pose rather than on the replay's own
 reads `.764` on the replay's pose and `.916` on the chain's (yaw `3100`, TR z
 `5030`), its twin `_2` `.792` and `.914`.
 
-## A capture-band retake counts from the RAM's pass
+<a id="a-capture-band-retake-counts-from-the-rams-pass"></a>
+
+## Capture-band retakes
 
 A monster's capture on the capture band's module tick (`0x70`) gates on the
 module's countdown (`SpanGate::CaptureFade`), which can open a pass after the
@@ -230,7 +258,9 @@ the RAM's wait phase until the child ran retail's `4`. The headless seed keeps t
 seeded; an arm-0 capture keeps it too, where seeded twenty frames parted on
 the camera.
 
-## A shot armed after the displayed frame
+<a id="a-shot-armed-after-the-displayed-frame"></a>
+
+## Shots armed after the displayed frame
 
 The magic band's shot arms on the first `0x2B` pass
 ([battle-action](../../subsystems/battle-action.md#the-cast-effect-drivers-camera-script)),
@@ -278,10 +308,9 @@ stands on the pose walked back along it (`BattleCamera::stand_on_pose`). A
 one-frame shot lands on its arming pass and keeps nothing of the framing before
 it, so the frame on screen is the case-6 walk, stated below.
 
-**The case-6 walk under a one-frame shot.** On the second `0x2B` pass
-(accumulator `2 * 8 * step`) the display shows the `0x2A` terminator pass. Its
-pose is law from what the RAM still holds
-(`RetailBattle::retake_stale_walk_pose`):
+The case-6 walk under a one-frame shot. On the second `0x2B` pass (accumulator
+`2 * 8 * step`) the display shows the `0x2A` terminator pass. Its pose is law
+from what the RAM still holds (`RetailBattle::retake_stale_walk_pose`):
 
 - **The passes** come off the frame history: the seed `0x0C`, `0x28`, then
   `0x29` draining the `0x14` timer that `0x28` stores (`0x801E43C4`) by each
@@ -298,18 +327,17 @@ pose is law from what the RAM still holds
 - **The start** is the earlier actor's framing, or the prompt's far framing on a
   round's first actor (`walk_start`).
 
-**The terminator pass in the RAM.** A capture on `0x2B` at accumulator `0`
-holds the terminator pass itself: it stored `0x2B` and armed nothing, so the
-RAM's tween table is the one the `0x2A` pass before it armed, and both passes of
-the display lag moved `increment * step` on it rather than the widening share a
-re-armed walk takes (`chain_terminator_pass`, walked by
-`displayed_module_cam_live`). The table says so: its largest increment is not
-what a re-arm on the RAM's pass stores and is what one a pass earlier stores.
+The terminator pass in the RAM. A capture on `0x2B` at accumulator `0` holds the
+terminator pass itself: it stored `0x2B` and armed nothing, so the RAM's tween
+table is the one the `0x2A` pass before it armed, and both passes of the display
+lag moved `increment * step` on it rather than the widening share a re-armed
+walk takes (`chain_terminator_pass`, walked by `displayed_module_cam_live`). The
+table says so: its largest increment is not what a re-arm on the RAM's pass
+stores and is what one a pass earlier stores.
 `battle_garmel_zenoir_fire_claw_mid_cast` holds yaw `3311` on increment `12`
 with `70` to go at step `3` (a re-arm there would store `9`); its frame draws at
-yaw `3239`, TR z `5493`, where the re-arm walk had put `3209` / `5448`.
-  The camera channel reads the RAM's pose and was
-`1.000` throughout.
+yaw `3239`, TR z `5493`, where the re-arm walk had put `3209` / `5448`. The
+camera channel reads the RAM's pose and was `1.000` throughout.
 
 One pass into `0x2B` the display is older again: it stands on `0x29`'s exit, an
 armed pass, with the terminator still to come (`case6_walk_passes`'s
@@ -334,16 +362,18 @@ style or the heading matters, the walker tasks carry it: every capture that once
 needed a style or yaw read off its own frame chains them, and stands on the pose
 they name (below), so no capture carries a fitted pin.
 
-**The walker tasks settle the walk.** Where the tasks the pool still holds chain back
-across the display lag ([the walker tasks](displayed-frame.md#the-walker-tasks-name-the-root)), they name
-the displayed pose outright, and the case-6 walk and its start stand aside, as
-they do under a turning shot (`retake_stale_walk_pose` returns the chained pose). The
-inferred walk stood a few units off it: `battle_retona_viguro_lv2_thunder_break_mid_cast`
-at pitch `2`, TR y `1270`, TR z `5226` against the chain's `5`, `1257`, `5187`, and `battle_kor_gaza_166_astral_wave_mid_cast` at pitch `9`, TR z
-`5153`, focus `(48, 686)` against `6`, `5171`, `(43, 696)`. Over the
-two hundred cast stills nine rise and none falls, the others among them Moldy Breath,
-  Windcutter on Barra and
-Boogie Pump (`1.000`) and `battle_vozz_viguro_thunder_break_mid_cast`.
+The walker tasks settle the walk. Where the tasks the pool still holds chain
+back across the display lag ([the walker
+tasks](displayed-frame.md#the-walker-tasks-name-the-root)), they name the
+displayed pose outright, and the case-6 walk and its start stand aside, as they
+do under a turning shot (`retake_stale_walk_pose` returns the chained pose). The
+inferred walk stood a few units off it:
+`battle_retona_viguro_lv2_thunder_break_mid_cast` at pitch `2`, TR y `1270`, TR
+z `5226` against the chain's `5`, `1257`, `5187`, and
+`battle_kor_gaza_166_astral_wave_mid_cast` at pitch `9`, TR z `5153`, focus
+`(48, 686)` against `6`, `5171`, `(43, 696)`. Over the two hundred cast stills
+nine rise and none falls, the others among them Moldy Breath, Windcutter on
+Barra and Boogie Pump (`1.000`) and `battle_vozz_viguro_thunder_break_mid_cast`.
 
 A turning case `0xE` shot leaves the framing it replaced in its own yaw: the
 case aims the live yaw `step * 4` on every pass (`0x801DCB18`), and the

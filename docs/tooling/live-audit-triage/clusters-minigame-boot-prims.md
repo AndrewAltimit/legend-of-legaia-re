@@ -23,7 +23,9 @@ packet - as three different missing artefacts:
 | `dance_face_rig` (`801d03c4`) | face pages and a blit pass | `legaia_minigame_formats::dance_art` has both |
 | the `muscle_dome_hud` emitters | an engine-side dome HUD renderer | descriptor geometry parsed on both hosts |
 
-### Where the sink stands
+<a id="where-the-sink-stands"></a>
+
+### State of the sink
 
 Each emitter has a Rust caller, and both play hosts draw the result as screen-space PSX primitives through one projection in `engine-screens::minigame_hud`:
 
@@ -36,13 +38,13 @@ Each emitter has a Rust caller, and both play hosts draw the result as screen-sp
 
 The fishing HUD takes the same route (`engine-ui::fishing::sprite`); its gauge fills are sprite-pass primitives, and `FishingHudAtlas::solid_src` only serves a host without the sprite table.
 
-`dance_face_rig`: the browser resolves the rig from the disc **cast table**'s
+`dance_face_rig`: the browser resolves the rig from the disc cast table's
 per-dancer kind, which on the qualifier floor is already `0/2/3` - the output of
 the overlay's hard-coded slot -> rig remap - so the per-frame draw does not need
 the selector. The selector is live all the same: the dance entry's five
-face-stamp calls address dancers by **slot**, and
-`dance_venue::entry_face_stamps` resolves them through it before
-`DanceVenue::build` blits them into the venue VRAM.
+face-stamp calls address dancers by slot, and `dance_venue::entry_face_stamps`
+resolves them through it before `DanceVenue::build` blits them into the venue
+VRAM.
 
 ### Arithmetic an unwired kernel got wrong
 
@@ -64,23 +66,27 @@ An unwired kernel's reading is never exercised, so a misreading survives:
   disc-gated `minigame_polar_trig_tables_disc` oracle checks the reproduction
   entry for entry.
 
-### One gap behind three rows, and one unwireable row
+<a id="one-gap-behind-three-rows-and-one-unwireable-row"></a>
 
-- **`polar_offset` / `walk_grid_overhead` / `water_tile_class`.** The two
+### Three rows with one cause
+
+- `polar_offset` / `walk_grid_overhead` / `water_tile_class`. The two
   quadrature tables are static SCUS rodata that `FUN_80026be0` publishes at
   boot; `legaia_minigame_formats::minigame_slot_scene` names and synthesises
   them and the play window materialises one. The slot machine's reel renderer
   reads the tables inline and never calls the polar helper; every real caller
   is a facing-relative offset in the fishing overlay, including the cast that
   creates the lure point the other two rows wait on.
-- **`marker_template`.** `FUN_801D3EC0(1, x, z)` asks for sub-table kind **1**
+- **`marker_template`.** `FUN_801D3EC0(1, x, z)` asks for sub-table kind 1
   of the `.MAP` region block - the tile-trigger records
   `engine-field::field_regions` decodes - so only the tile-actor sink is missing.
 - **`project_segment` (`801d5c2c`)** has zero references in a five-form sweep
   and its band holds no pointer table, so retail never executes it. Its 2-D
   sibling `clip_segment_2d` is live retail code with one caller.
 
-### Two rows that close on a shared kernel
+<a id="two-rows-that-close-on-a-shared-kernel"></a>
+
+### Rows closed by a shared kernel
 
 - **`dance_hit_sting_voices`.** The browser dance page takes the whole
   `(level, program, tone)` triple from the kernel. `FUN_801D1AF4` reaches the
@@ -103,7 +109,9 @@ An unwired kernel's reading is never exercised, so a misreading survives:
 shape, where the first bare call would turn a correct disclosure into a false
 accusation.
 
-### Two rows with no `jal` that are not dead code
+<a id="two-rows-with-no-jal-that-are-not-dead-code"></a>
+
+### Live rows without a `jal`
 
 `afterimage_pass` (`801d49e8`) and `editor_tick` (`801d4fc8`) have no `jal`
 anywhere, but each address is the callback word of a `0x18`-byte actor
@@ -126,11 +134,11 @@ host makes), and the native window's existing mid-battle battle-VRAM re-upload
 path carries the CLUT rows. A disclosure listing three blockers is three
 claims, each to be re-read on its own.
 
-- The **Rot** arm of the same pass (status bits `0x08`/`0x10`/`0x20`, latches
+- The Rot arm of the same pass (status bits `0x08`/`0x10`/`0x20`, latches
   `+0x221..=+0x223`) rides the same wire through its window table
   (`DAT_80078630`): `RotClutWindows`, seated per seat by
   `step_battle_vram_edits`.
-- The pass **does not fire in ordinary play**: the port has no monster-side
+- The pass does not fire in ordinary play: the port has no monster-side
   `enemy_effect` source. The only production art-record lookup for a status
   effect is the hit-event driver's party arm (`World::apply_art_hit_side_data`,
   keyed on the latched art constant of a party slot), so status flows party ->
@@ -145,7 +153,9 @@ The disclosed-inert rows of `cd_dma`, `stream_file`, `overlay_loader`,
 and `save_subscreen`. Most name their blocker precisely; the question is what
 *kind* of thing it is.
 
-### The verdict is per item, not per file
+<a id="the-verdict-is-per-item-not-per-file"></a>
+
+### Verdicts per item
 
 - `engine-vm::actor_node_pool`, `block_copy_32` and `u16_list_append` are all
   `REPLACE`: the actor node pool (`Vec`-backed generational pool),
@@ -191,7 +201,9 @@ long as its row stays inert.
 The `engine-vm` battle and field leaves, the `engine-core` leaf kernels and the
 `engine-ui` GTE / window painters.
 
-### A module tag with no disclosure marker is a live tag
+<a id="a-module-tag-with-no-disclosure-marker-is-a-live-tag"></a>
+
+### Module tags without a disclosure marker
 
 `ambient_motion.rs`'s module line is `//! PORT: FUN_80038158, FUN_80036d80,
 FUN_8003c5f0`, with neither `NOT WIRED` nor `REPLACED-BY`, and all three are
@@ -224,8 +236,8 @@ base (`spu_base_for_slot` is referenced only by the guard test
 
 ### Rows settled by a reference sweep
 
-- `queue_applier::learned_seru_position` (`801E91E8`) is **not
-  dead-in-retail**, and it is not a Miracle routine either. A five-form sweep
+- `queue_applier::learned_seru_position` (`801E91E8`) is not
+  dead-in-retail, and it is not a Miracle routine either. A five-form sweep
   finds exactly one reference corpus-wide: a single `jal` from battle overlay
   0898 at `0x801EE2C0`, inside the arms resolver `FUN_801EC3E4`, on the
   killing-blow Seru absorb leg; zero data words, so it is in no dispatch
@@ -258,9 +270,11 @@ engine analogue. `normalize_formation_span` (`801DB318`) and
 `clear_pool_flag_words` (`801DB9C4`) are wired
 ([the formation squash and the scrub](clusters-structures-remainder.md#the-formation-squash-and-the-pool-flag-word-scrub)).
 
-### The field rows are chained, and one is unwireable on purpose
+<a id="the-field-rows-are-chained-and-one-is-unwireable-on-purpose"></a>
 
-`spawn_arc_helper` (`801D5780`) has **zero** references in retail - no `jal`,
+### Field rows
+
+`spawn_arc_helper` (`801D5780`) has zero references in retail - no `jal`,
 no `j`, no address word - and one in-tree production caller,
 `spawn_arc_with_emitter`. It therefore goes live transitively the moment that
 row is wired and must never be given a direct call site of its own. Its parent

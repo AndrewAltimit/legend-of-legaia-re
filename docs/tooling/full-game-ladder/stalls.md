@@ -1,9 +1,12 @@
 # Full-game ladder: how to read a stall
 
-Part of [the full-game ladder](../full-game-ladder.md): reading a stall: unresolved battles, pad wipes, bosses the anchor cannot outlast, lifts.
+Part of [the full-game ladder](../full-game-ladder.md): what a stall line means, how to tell a
+defect from bad luck, and the bosses and lifts that stall most often.
 
-Part B prints one table row per segment and a stall list. Each stall line is
-one level down from the tier that failed:
+## Stall lines
+
+Part B prints one table row per segment and a stall list. Each stall line explains the tier that
+failed:
 
 | Line shape | Meaning |
 |---|---|
@@ -15,195 +18,197 @@ one level down from the tier that failed:
 | `N door(s) to B, none fired: ...; sites: P2[r] gates FAIL: 0x.. clear` | The door record's C1 / C2 story gates (retail `FUN_8003BDE0`) refuse it; the failing flags are named. |
 | `B is reached by an FMV hand-off from record(s) {(p, r)}` | The hop is a movie whose trigger record is not on a walk-on band. |
 | `reach flag(s) 0x.. never set` | The target scene was reached but the beat that separates the milestones did not play. |
-| `battle unresolved ...: action SM ctx[7]=0x.. <state> actor N` | The battle action state machine (retail `FUN_801E295C`) sat in that state for the whole budget. |
-| `party wiped: ...` | The fighter lost. It heals, casts, enters arts and guards a two-round cadence's heavy round. Equipment changes only on a boss retry (`pad (attempt N, element-E guards)`, see [the boss section](#a-boss-the-anchors-party-cannot-outlast)). |
+| `battle unresolved ...: action SM ctx[7]=0x.. <state> actor N` | The battle action state machine (retail `FUN_801E295C`) was in that state when the budget ended ([below](#an-unresolved-battle-parked-or-outlasted)). |
+| `party wiped: ...` | The fighter lost. Equipment changes only on a boss retry (`pad (attempt N, element-E guards)`, see [the boss section](#a-boss-the-anchors-party-cannot-outlast)). |
 | `no walkable path: the start's walk component ends N tiles short` | The lattice cannot reach the door from where the player stands, through the scene's teleports and object doors; a pad hop then tries a crossing scene. |
 | `pad walk stalled at tile ..` | A path existed and the follower stopped making progress on it. |
 | `PANIC: ...` | An engine panic, caught per segment. |
 
-Under each failed seated segment, the ladder lists the flags the next anchor
-has that the engine never set, each with the disc sites that SET it
-(scene, partition, record) from the system-flag census. That is the "which
-flag was never set" answer, and usually names the record to look at next.
+Under each failed seated segment, the ladder lists the flags that the next anchor has and the
+engine never set, each with the disc sites that SET it (scene, partition, record) from the
+system-flag census. This usually names the record to look at next.
 
-## An unresolved battle: parked or outlasted
+<a id="an-unresolved-battle-parked-or-outlasted"></a>
 
-A `battle unresolved` line prints the action state the fight was in on the
-tick the budget ran out, which is not evidence the state machine sat there.
-A stall whose line reads `ctx[7]=0x70 ... no command session` with the round
-phase at `Execute` and nothing pending is what any enemy cast looks like
-mid-action. The budget ends a fight 36 000 ticks after a foe last lost HP
-([Tick caps](fights.md#tick-caps)), so the two HP totals in the line are current, and
-a fight that is still trading blows reaches it as readily as one that froze.
+## Unresolved battles
 
-`LEGAIA_FGL_TRACE=1 LEGAIA_FGL_TRACE_HITS=1` settles which: it prints every
-commit, every HP change and each round's party loss. A parked engine shows
-no `[commit]` and no `[hit]` after some tick; a hand that is outlasted shows
-commits to the end, nearly all of them `Item` and `Spirit`. The second is
-the fighter's policy, and the fix belongs in what it chooses.
+A `battle unresolved` line does not show that the engine froze. It prints the action state of the
+tick on which the budget ran out, and the budget ends a fight 36 000 ticks after a foe last lost
+HP ([Tick caps](fights.md#tick-caps)). The two HP totals in the line are current, and a fight that
+is still trading blows can reach the cap too. A line that reads
+`ctx[7]=0x70 ... no command session`, with the round phase at `Execute` and nothing pending, is
+how any enemy cast looks in mid-action.
 
-## A pad wipe that moves with an unrelated change
+`LEGAIA_FGL_TRACE=1 LEGAIA_FGL_TRACE_HITS=1` separates the two cases, because it prints every
+commit, every HP change and each round's party loss:
 
-The pad tier is deterministic, but every random draw it meets - the
-encounter step, the formation roll, the escape roll, enemy targeting - comes
-off the one world rand stream, and so does any field system that draws per
-frame (the fog spawner `FUN_801D629C` draws only once its region gate
-passes). A change that alters how many draws happen before a fight -
-gating a fog region off, say - deals every later fight a different hand.
-Where a segment is seeded with a lone member near death and an empty bag,
-that hand decides the tier: a back attack plus one caught Run is a wipe.
+| Trace | Cause |
+|---|---|
+| no `[commit]` and no `[hit]` after some tick | the engine is parked |
+| commits to the end, nearly all of them `Item` and `Spirit` | the hand cannot win; the fix belongs in what the fighter chooses |
 
-So a `party wiped` stall that appears or disappears with a change that does
-not touch battle is first a rand-stream question. Trace it with
-`LEGAIA_FGL_TRACE=1 LEGAIA_FGL_TRACE_HITS=1` (each HP change with its actor
-and action state): a back attack shows as an enemy hit before the party's
-first command, and the fight's opening formation and HP read off the
-`[battle] start` line. If the draws are retail's, the move is the route's
-fragility, not a regression.
+<a id="a-pad-wipe-that-moves-with-an-unrelated-change"></a>
 
-`LEGAIA_FGL_RNG_SEED` measures that fragility directly: run the segment
-under a spread of seeds and count the wipes. `rim_elm_restored` shows
-what such a fragility usually is: a property of the anchor rather than of
-the hand. The segment seeds from `player_steal_skeleton_banner`: Vahn alone
-at 17 of 219 HP, mid-battle in a mist-era `dolk` whose every region rolls
-(`0x142` clear), on the frame after his killing blow stole an **Incense**
-from the skeleton. Its sibling `player_steal_skeleton_pre`, the frame
-before the steal resolves, holds the same SC block without the Incense, and
-seeded from it the pad tier is a draw: a pair of `map01` monsters
-out-speeds a 17-HP fleer and deals more than 17 in one round whether the
-Run is caught or not. From the post-steal frame the hand burns the Incense
-before it sets out, no region rolls between `dolk` and Rim Elm, and the
-pad tier clears on the default stream and on seeds 1..40.
+## Wipes that change with the random numbers
 
-## A boss the anchor's party cannot outlast
+The pad tier is deterministic, but every random draw (the encounter step, the formation roll, the
+escape roll, enemy targeting) comes from the one world rand stream, and so does any field system
+that draws per frame. The fog spawner `FUN_801D629C`, for example, draws only once its region gate
+passes. A change that alters how many draws happen before a fight therefore changes every later
+fight. If a segment is seeded with a lone member near death and an empty bag, luck decides the
+tier: a back attack plus one failed Run is a wipe.
 
-`noaru_valley -> bio_castle` meets the third Songi fight (48000 HP, UDF
-`402`, INT `324`) on the walk out of `noaru`. The hand's damage is not the
-gap: Gala casts Gilium for about 3000 and drinks a Magic Fruit when it
-cannot afford the next, and Vahn and Noa, Fury-boosted, type their Miracle
-Arts for about 2400 a round. Every term of those rolls, and of Songi's, reads
-off the disassembly (the summon branch of `FUN_801DD0AC`, the INT wrapper
-`FUN_801DD4B0`, the melee kernel `FUN_801EC3E4`).
+So when a `party wiped` stall appears or disappears with a change that does not touch battle,
+check the rand stream first:
 
-The `PRO-04` party is level 31 with 1683..1956 HP. Songi's turn is a
-3..6-strike combo of about 700 a strike (ATK 477 with `x5/4` boss boost,
-power-28 swings, plus `HP/256` = 187 off its own pool) or a single
-928-power special of about 1300..1550, so most of its turns drop one member,
-and a Phoenix brings that member back at a quarter of its HP for the next
-turn to drop again. Below half HP, on a turn its core picked a strike, it
-arms Genocidal Cannon half the time, and from then on every turn is the
-cannon - about 1800 to each member, more than Vahn or Noa holds - for as
-long as its 3000 MP lasts. The next anchor's save (`PRO-10`) holds the same
-party at 3090..3583 HP; the playthrough's play-time counter advances about
-five hours between the two. Unequipped, the hand beats Songi on about one
-dealt stream in five.
+1. Trace it with `LEGAIA_FGL_TRACE=1 LEGAIA_FGL_TRACE_HITS=1`. A back attack shows as an enemy hit
+   before the party's first command, and the `[battle] start` line has the fight's opening
+   formation and HP.
+2. Run the segment under a spread of `LEGAIA_FGL_RNG_SEED` values and count the wipes. If the
+   draws are retail's, the stall shows how fragile the route is and is not a regression.
 
-What a player does after that game over is equip for the fight. Songi's
-element is Dark, the cannon goes through the resist-respecting wrapper, and
-the anchor's bag holds 99 Ebony Jewels (Dark Guard, passive `0x23`: the
-finisher halves a Dark hit on its wearer). So a pad segment that ends in a
-party wiped by a boss (a fight that forbids running) is played once more
-from the same seed, and before it sets out the hand equips the bag's guard
-against that boss's element (passive `0x1D + element`, record `+0x1D`) on
-every present member without one: Start, Equip, the member, the third Goods
-row, the guard, Yes. The third row is the slot a player keeps the least for:
-against Songi the Defender Chain's evasion, which Vahn and Noa carry second,
-is worth more than their third-slot Wonder Amulet and Spirit Talisman.
-The strike combo still drops a full member, so the heal arm ignores a
-biggest-hit-seen larger than a member's whole HP when it sizes "in danger":
-no heal outlasts that hit, and holding everyone near full against it spends
-the turns on items.
+### Example: `rim_elm_restored`
 
-A boss that **Stoned** a member is guarded against the stone instead of its
-element. Zora (`taiku`, monster 169) alternates Darkness Typhoon with Glare,
-whose opposed INT roll petrifies one member a cast
-([battle-formulas.md](../../subsystems/battle-formulas.md#selector-9---opposed-int-roll-stone)),
-and the `0x5A` wipe scan counts a Stoned member as down: the party wipes
-with HP to spare once the last member standing is turned (Noa at 661 beside
-two statues). The reload wears Stone Guard (passive `0x1A`, Stone Amulet;
-Master Guard, the Wonder Amulet, counts too) in the third Goods slot. The
-fighter also treats a member that cannot take its turn (Numb, Sleep, Stone,
-Faint) as out of the round: it is neither the "weaker healer" a group heal
-is left to nor a heal target.
+The fragility is usually a property of the anchor and not of the hand. This segment is seeded from
+`player_steal_skeleton_banner`: Vahn alone at 17 of 219 HP, in mid-battle in a mist-era `dolk`
+whose every region rolls (`0x142` clear), on the frame after his killing blow stole an **Incense**
+from the skeleton. From that frame the hand burns the Incense before it sets out, no region rolls
+between `dolk` and Rim Elm, and the pad tier clears on the default stream and on seeds 1..40.
 
-Part C does not wait to lose to her: the stretch to `conkram_past` wears the
-Stone guard from its first attempt (`ZORA_STRETCH`), as a player who has met
-her does, and a reload there deals a new hand as any other.
+`player_steal_skeleton_pre`, the frame before the steal resolves, holds the same SC block without
+the Incense. Seeded from it the pad tier depends on luck: a pair of `map01` monsters out-speeds a
+17-HP fleer and deals more than 17 in one round, whether or not the Run fails.
 
-Guarded, the hand still beats Songi only about half the time. The losses
-are the cannon phase: below half HP Songi arms its party-wide cast
-(`monster_ai`'s `0xB3` arm, on a physical-strike turn) and every turn after
-is that cast, about 1300 a member unguarded; Songi (SPD 196) usually acts
-ahead of the party (about 161), so a heal committed in a round lands after
-that round's cannon. Raising the heal line to four fifths of max HP, or
-handing out the Wonder Elixir (whose SPD share moves a member ahead of
-Songi) in place of the Power Elixir, each win on some streams and lose
-others, so neither is the rule. A wipe after the guard retry, or a wipe with no boss element to
-guard, is reloaded again with a fresh hand - the rand stream advanced by an
-amount keyed on the attempt, standing in for the time a player spends on the
-game-over and card screens - up to `PAD_WIPE_ATTEMPTS` (six) attempts in all, twice that in the continuous run.
+<a id="a-boss-the-anchors-party-cannot-outlast"></a>
 
-Three reads keep the cannon phase from being lost on the turn order. Once
-the party-wide hit has landed two rounds running, the hit is the foe's every
-turn, and one group heal is queued each round while some member could not
-take two more of it, full HP or not. The second group
-heal a round (the backup against a caster drawn behind the foe) is cast only
-with three members standing, or two healers deal nothing until the battle
-stalls out unresolved, which ends an attempt without the reload a wipe gets. And in
-a fight down to one foe, a member whose next attack takes off at least what
-the foe still holds swings ahead of every heal, revive, item and stance,
-reckoned from the least each of its attack kinds (a spell it can still pay
-for, or an Arts entry its gauge pays for now) dealt this battle. An Arts entry is
-counted only while the gauge pays for it (`ART_DEALT`), since the entry a member
-types is the longest its gauge pays for: Gala's eight-press entry takes
-1000..2000 off Che Delilas at a full gauge and his five-press string at a gauge
-of 58 about 135. With these reads the guarded hand beats Songi about three
-times in five.
+## Bosses that the anchor's party cannot beat
 
-Which hand the default stream deals moves with any change to how long a cast
-runs: seating Gilium's creature on the pass that drains PROT 0923's arm-3
-countdown (`bgtz` at `0x801F6D9C` ahead of `jal 0x801F19EC`) lands its
-damage `0x200 / 8` = 64 ticks later and shifts every later draw, with each
-cast's damage unchanged. A Songi stall that comes and goes with such a change
-is the hand, not the port: measure it across `LEGAIA_FGL_RNG_SEED` streams
-before reading it as a regression.
+When the next boss is too strong for the anchor's party, a pad segment that ends in a wipe is
+played again from the same seed with better equipment. The main case is
+`noaru_valley -> bio_castle`, which meets the third Songi fight on the walk out of `noaru`.
 
-The pad heal outside battle re-enters the Items screen while the party is
-still below its line: a use's result closes the screen back to the root
-menu.
+### Guard retry
 
-A retry is reported as `pad (attempt N, element-E guards)`, or `pad (attempt N)`
-when there was no element to guard. The Jette
-fight on `jette_fortress_late -> noaru_valley` is the same shape: a Dark
-50000 HP boss the unguarded hand loses at about half its HP, and wins once
-guarded. It is met in the **seated** pass too, so the seated pass takes the
-same guard retry - once, from the same seed - and reports it as `seated
-(element-E guards)`.
+A fight that forbids running counts as a boss fight. After the party is wiped in one, and before
+it sets out again, the hand equips the bag's guard against that boss's element (passive
+`0x1D + element`, record `+0x1D`) on every present member without one: Start, Equip, the member,
+the third Goods row, the guard, Yes. The third row is the slot that a player needs least: against
+Songi the Defender Chain's evasion, which Vahn and Noa carry second, is worth more than their
+third-slot Wonder Amulet and Spirit Talisman.
 
-## Lifts that ask first
+| Retry | Rule |
+|---|---|
+| pad tier | reported as `pad (attempt N, element-E guards)`, or `pad (attempt N)` when there was no element to guard |
+| seated tier | takes the same guard retry once, from the same seed, reported as `seated (element-E guards)` |
+| after a wipe with the guard on, or with no boss element to guard | reloaded with a new random stream, advanced by an amount keyed on the attempt. This stands in for the time that a player spends on the game-over and card screens. Up to `PAD_WIPE_ATTEMPTS` (six) attempts in all, twice that in the continuous run |
+| a boss that Stoned a member | Stone Guard instead of the element (below) |
 
-Past Songi the same segment crosses `jouinb`, whose floors join through
-three lifts: P2[6], P2[7] and P2[8], each one partition-2 record laid on
-bands more than sixteen tiles apart. Stepped on, a lift asks "ride?" (a
-two-way picker); Yes walks the party into the car and rides it to the
-landing the car flags `0x450` / `0x461` pick, and No walks the party a tile
-or three back off the band. The planner does not route through a lift,
-since where the car stands is story state the walk cannot read ahead, so
-the hand rides one only when a beat or a walk steps on its band.
+The Jette fight on `jette_fortress_late -> noaru_valley` also needs it: a Dark 50000 HP boss that
+the unguarded hand loses to at about half its HP, and beats once guarded. The seated pass meets it
+too.
 
-A walk-beat onto P2[8]'s west band at (46, 99) can ride the party to the
-east pocket around (108..113, 110..114). The pocket's only way out is the
-same lift's band at (108, 111), so every later plan from there fails with
-`no walkable path`. When a hop fails that way and the scene's crossings
-and beats have not opened it, the hand rides out (`crossings::ride_out`):
-it walks to the nearest reachable lift band's side, presses onto it once,
-and answers the picker with the option that does not just step it back
-(`script_runner::ride_option`, live only during that ride). It then tries
-the hop again, up to `MAX_CROSS_OVERS` times per scene. Pressing once and
-no further matters: a walk that keeps its goal after the car sets the party
-down walks straight onto the far landing's band and rides back.
+The pad heal outside battle enters the Items screen again while the party is below its line,
+because a use's result closes the screen back to the root menu.
 
-Whether a beat reaches the pocket at all depends on the dealt stream (the
-walks and fights before it), so this stall comes and goes with any change
-to battle timing; riding out keeps the segment's `pad` tier on every
-stream of `LEGAIA_FGL_RNG_SEED` 1..32.
+### Songi
+
+Songi has 48000 HP, UDF `402` and INT `324`. The `PRO-04` party is level 31 with 1683..1956 HP;
+the next anchor's save (`PRO-10`) holds the same party at 3090..3583 HP, and the play-time counter
+advances about five hours between the two.
+
+| Side | Damage |
+|---|---|
+| Gala | Gilium for about 3000, with a Magic Fruit when he cannot afford the next |
+| Vahn and Noa, Fury-boosted | Miracle Arts for about 2400 a round |
+| Songi's combo | 3..6 strikes of about 700 (ATK 477 with `x5/4` boss boost, power-28 swings, plus `HP/256` = 187 from its own pool) |
+| Songi's special | a single 928-power hit of about 1300..1550 |
+| Genocidal Cannon | about 1800 to each member, more than Vahn or Noa holds |
+
+The terms of these rolls are read from the disassembly (the summon branch of `FUN_801DD0AC`, the
+INT wrapper `FUN_801DD4B0`, the melee kernel `FUN_801EC3E4`). Most of Songi's turns drop one
+member, and a Phoenix brings that member back at a quarter of its HP for the next turn to drop
+again. Below half HP, on a turn for which its core picked a strike, Songi arms the cannon half the
+time (`monster_ai`'s `0xB3` arm), and every turn from then on is the cannon for as long as its
+3000 MP lasts.
+
+Songi's element is Dark, the cannon goes through the resist-respecting wrapper, and the anchor's
+bag holds 99 Ebony Jewels (Dark Guard, passive `0x23`: the finisher halves a Dark hit on its
+wearer).
+
+| Hand | Wins |
+|---|---|
+| without the guard | about one stream in five |
+| guarded | about half |
+| guarded, with the rules below | about three in five |
+
+The remaining losses are in the cannon phase, where it costs about 1300 a member unguarded. Songi
+(SPD 196) usually acts ahead of the party (about 161), so a heal committed in a round lands after
+that round's cannon. These rules follow:
+
+- The heal arm ignores a biggest-hit-seen larger than a member's whole HP when it sizes "in
+  danger". The combo still drops a full member, no heal outlasts that hit, and holding everyone
+  near full spends the turns on items.
+- Once the party-wide hit has landed two rounds running, it is the foe's every turn. One group
+  heal is then queued each round while some member could not take two more of it, full HP or not.
+- The second group heal of a round (the backup against a caster drawn behind the foe) is cast only
+  with three members standing. Otherwise two healers deal nothing until the battle ends
+  unresolved, which ends an attempt without the reload that a wipe gets.
+- In a fight down to one foe, a member whose next attack takes off at least what the foe still
+  holds attacks ahead of every heal, revive, item and stance. The attack is reckoned from the
+  least that each of its attack kinds (a spell that it can still pay for, or an Arts entry that
+  its gauge pays for now) dealt this battle.
+- An Arts entry is counted only while the gauge pays for it (`ART_DEALT`), since the entry that a
+  member types is the longest that its gauge pays for. Gala's eight-press entry takes 1000..2000
+  off Che Delilas at a full gauge, and his five-press string at a gauge of 58 about 135.
+
+Raising the heal line to four fifths of max HP, or handing out the Wonder Elixir (whose SPD share
+moves a member ahead of Songi) in place of the Power Elixir, each wins on some streams and loses
+others, so neither is a rule.
+
+Any change to how long a cast runs also changes which streams win. Seating Gilium's creature on
+the pass that drains PROT 0923's arm-3 countdown (`bgtz` at `0x801F6D9C` ahead of
+`jal 0x801F19EC`) lands its damage `0x200 / 8` = 64 ticks later and shifts every later draw, with
+each cast's damage unchanged. Measure a Songi stall across `LEGAIA_FGL_RNG_SEED` streams before
+treating it as a regression.
+
+### Zora and Stone
+
+Zora (`taiku`, monster 169) alternates Darkness Typhoon with Glare, whose opposed INT roll
+petrifies one member a cast
+([battle-formulas.md](../../subsystems/battle-formulas.md#selector-9---opposed-int-roll-stone)).
+The `0x5A` wipe scan counts a Stoned member as down, so the party is wiped with HP to spare once
+the last member standing is turned (Noa at 661 beside two statues).
+
+- The retry wears Stone Guard (passive `0x1A`, Stone Amulet; Master Guard, the Wonder Amulet,
+  counts too) in the third Goods slot.
+- Part C wears it from the first attempt on the stretch to `conkram_past` (`ZORA_STRETCH`), as a
+  player who has met Zora does. A reload there takes a new random stream as any other.
+- The fighter treats a member that cannot take its turn (Numb, Sleep, Stone, Faint) as out of the
+  round: it is neither the "weaker healer" to whom a group heal is left nor a heal target.
+
+<a id="lifts-that-ask-first"></a>
+
+## Lifts with a question
+
+`jouinb`, which the same segment crosses after Songi, joins its floors through three lifts: P2[6],
+P2[7] and P2[8], each one partition-2 record laid on bands more than sixteen tiles apart. Stepped
+on, a lift asks "ride?" (a two-way picker). Yes walks the party into the car and rides it to the
+landing that the car flags `0x450` / `0x461` pick, and No walks the party a tile or three back off
+the band. The planner does not route through a lift, since the car's position is story state that
+the walk cannot read ahead, so the hand rides one only when a beat or a walk steps on its band.
+
+A walk-beat onto P2[8]'s west band at (46, 99) can ride the party to the east pocket around
+(108..113, 110..114). The pocket's only way out is the same lift's band at (108, 111), so every
+later plan from there fails with `no walkable path`. When a hop fails that way, and the scene's
+crossings and beats have not opened it, the hand rides out (`crossings::ride_out`):
+
+1. It walks to the side of the nearest reachable lift band and presses onto it once. It must not
+   press further: a walk that keeps its goal after the car sets the party down walks straight onto
+   the far landing's band and rides back.
+2. It answers the picker with the option that does not just step it back
+   (`script_runner::ride_option`, live only during that ride).
+3. It tries the hop again, up to `MAX_CROSS_OVERS` times per scene.
+
+Whether a beat reaches the pocket at all depends on the random stream (the walks and fights before
+it), so without this the stall would come and go with any change to battle timing. With it, the
+segment keeps its `pad` tier on every stream of `LEGAIA_FGL_RNG_SEED` 1..32.

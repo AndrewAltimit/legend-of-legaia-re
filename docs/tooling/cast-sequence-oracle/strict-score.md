@@ -4,68 +4,70 @@ Part of [the cast-sequence oracle](../cast-sequence-oracle.md): the strict film 
 
 ## The strict film score
 
-`within` ranks what a player would notice in a still, and a film's mean of it hides anything
-short (Kemaro's spear missing for two passes leaves the film at `.9997`). The strict score asks
-two harder questions of the same pairs, and leaves `within` and its baselines alone.
+The image score `within` measures what a player would notice in a still. A film's mean of it
+hides short faults: Kemaro's spear missing for two passes leaves the film at `.9997`. The
+strict score compares the same pairs pixel by pixel and lists the worst moments. It does not
+change `within` or its baselines.
 
 ### Pixels
 
 Each pair carries `exact` (pixels identical to retail's as 15-bit words) and `step` (every
 channel within one 5-bit step), the
 [stills' pixel scores](../retail-compare/image.md#the-pixel-scores), and `moved`: the pixels past
-one step whose retail colour stands on a neighbouring engine pixel, an edge or a texel out of
-place. Loss then splits three ways: `step - exact` is colour arithmetic, `moved` is placement,
-and the rest is a colour the engine does not draw there.
+one step whose retail colour is on a neighbouring engine pixel, which means an edge or a texel out
+of place. The loss is therefore split into colour arithmetic (`step - exact`), placement (`moved`)
+and colours that the engine does not draw there (the rest).
 
 ### Moments
 
 Consecutive passes under one state or arm with `step` below `.98` (two steps off on more than
 `1433` pixels) group into one entry: the vsyncs and ticks it spans, its weakest pass and that
-pass's scores. Its `rank` is `(1 - worst step) * sqrt(vsyncs)`: depth counts in full and length
-with diminishing return, so a short hole in the picture is not buried under a long faint run.
+pass's scores. Its `rank` is `(1 - worst step) * sqrt(vsyncs)`, so a short, large fault ranks above a long,
+faint one.
 `moments.png` holds the weakest pass of each.
 
 ### Blank frames
 
-White and dark pairs stay out of the means, as they do for `within`. They do enter the moments,
-where a flash only one side shows is a fault, so a blank pair can add an entry and never hide
-one. Frames of a CD-seek wait the engine's drive answered sooner (`DriveHold`) enter neither. A
-pair inside a screen fade is a scene pair.
+White and dark pairs stay out of the means, as they do for `within`. They do count in the moments,
+because a flash that only one side shows is a fault. Frames of a CD-seek wait that the engine's
+drive answered sooner (`DriveHold`) count in neither. A pair inside a screen fade is a scene pair.
 
-### Is it the same pass?
+### Pass check
 
-A pair one pass off looks like an engine fault, so each pair is checked two ways.
+A pair that is one pass off looks like an engine fault, so each pair is checked in two ways.
 
-- The battle frame driver draws `rand()` at the head of every pass, so two passes that closed on
-  one seed word are the same pass of the same fight (`same_word`). On a free run that is proof; on
-  a forced one the opening words agree by construction and only the pass's own draws are tested.
+- The battle frame driver draws `rand()` at the head of every pass, so two passes that ended on
+  one seed word are the same pass of the same fight (`same_word`). On a forced run the opening
+  words agree by construction, and the check covers only the pass's own draws.
 - The engine's two passes either side are scored too (`near`). Where one beats the pair by `.02`
-  of `exact`, the pair is marked `shift`: a clock offset, not a wrong drawing.
+  of `exact`, the pair is marked `shift`, which means a clock offset.
 
 ### The rand ledger
 
-The generator is an LCG, so the steps between two words are the draws made between them. The
-ledger aligns the two sides' passes as the frames are aligned and names each **split**: a pass
-that opened on one word and closed on two, with both draw counts, or a key the sides ran for
-different pass counts. Retail's word for a pass is the one on the row its `VSync` wait ended on,
-not the last row of a frame-counter value (a pass longer than a vsync has drawn by then). On a
-free run the first split is the one that matters, since every later pass stands on another word.
-Each split is a fault to rank beside the moments, whatever the picture looks like.
+The generator is an LCG, so the number of steps between two words is the number of draws
+made between them. The ledger aligns the two sides' passes as the frames are aligned
+and lists each split: a pass that opened on one word and closed on two, with
+both draw counts, or a key the sides ran for different pass counts. Retail's
+word for a pass is the one on the row its `VSync` wait ended on, not the last
+row of a frame-counter value (a pass longer than a vsync has drawn by then). On
+a free run, look at the first split, because every later pass starts from another word. Each split
+is a fault, even if the picture matches.
 
 `--rand-force` opens every pass of a film on retail's word, in every state and not the module
-bands alone (`--rand-track`). What is left in the picture is drawing and timing; free less forced
-is what the stream costs. It does not replace the free run: forcing hides a wrong draw count from
-every later pass.
+bands alone (`--rand-track`). The differences that remain come from drawing and timing, and the free score less the
+forced one is the effect of the random stream. Make the free run as well, because forcing hides a
+wrong draw count from every later pass.
 
 A `--physical` film starts between two passes, and its recording's first row can already read the
 phase that pass moves to, so the state's own word stands on an `opening` line, which the first
-pass takes under any key. A forced score under the free one is a fault of the track, not of the
-engine.
+pass takes under any key. If the forced score is below the free one, the fault is in the track.
 
-### The one configuration
+<a id="the-one-configuration"></a>
 
-The score holds only where both sides drew under these settings. The recorder writes what the
-child really runs with (`engine/config.txt`, off the live renderer, options and world, not its
+### Configuration
+
+The score is valid only if both sides drew under these settings. The recorder writes the settings
+that the child runs with (`engine/config.txt`, off the live renderer, options and world, not its
 arguments), the recording's own logs name the emulator, and `StrictConfig` compares them. Any
 other score is printed as `NOT STRICT` with the reason, and `film-strict.py` leaves the film out.
 
@@ -77,9 +79,9 @@ other score is printed as `NOT STRICT` with the reason, and `film-strict.py` lea
 | CD timing | PCSX-Redux's |
 | Environment | no `LEGAIA_*` variable inherited from the shell, no `--engine-env` |
 
-The caller's environment reaches the child unfiltered, which is why it is listed. The recordings
-do not name the emulator's build, and the child draws on whichever GPU adapter the host offers
-(`adapter`); neither is pinned.
+The environment is listed because the child inherits it unfiltered. Two things are not fixed: the
+emulator's build, which the recordings do not name, and the GPU adapter that the child draws on
+(`adapter`).
 
 ### Ranking a set
 
@@ -91,9 +93,8 @@ scripts/ci/film-strict.py captures/films/enemy-forced --check baseline.json
 The tool prints each set's scores, one list of the worst moments over every film, and the splits.
 `--check` holds films to a baseline `--bless` wrote: a film may lose `.002` of `exact` or `step`,
 its worst moment may not rank `.05` higher, and it may not hold fewer frames identical to
-retail's. One binary scores a film the same to the last digit on every run, so the margin buys no
-noise; it lets a change that moves one polygon's rounding through. A film run on other words or
-steps than its baseline's fails rather than compares.
+retail's. One binary gives a film the same score on every run. The margin allows a change that moves one
+polygon's rounding. A film run on other words or steps than its baseline's fails.
 
 `film-strict.py --gate --out DIR` is the full gate's step. It films the Seru and enemy sets forced,
 on retail's steps, from the recordings on the machine, and holds them to
@@ -106,13 +107,12 @@ to their own rows; `--engine-env K=V` films them with a setting, the correction 
 
 ## The step agreement table
 
-The image and cue channels say what a film looks and sounds like; neither says which frame step
-each side ran. [`film-step-agreement.py`](../../../scripts/ci/film-step-agreement.py) does, for
-every film of a run:
+[`film-step-agreement.py`](../../../scripts/ci/film-step-agreement.py) compares the frame steps
+that each side ran, for every film of a run:
 
 ```bash
 scripts/ci/film-step-agreement.py captures/films/arts captures/films/strike captures/films/seru captures/films/enemy
-scripts/ci/film-step-agreement.py captures/films/enemy --films     # the bands that part, largest loss first
+scripts/ci/film-step-agreement.py captures/films/enemy --films     # the bands that differ, largest loss first
 scripts/ci/film-step-agreement.py captures/films/strike --costs /tmp/costs.tsv
 ```
 
@@ -122,57 +122,68 @@ action state or a group of them: the strike states, the cast states, the capture
 Done band. Per film and band the two sides' game time is spread over the steps, the agreement is
 the overlap of the two spreads, and a set's figure weights each band by retail's game time in it.
 `--costs` writes every unloaded retail frame's ring entry with the fight's living party and
-monsters, the rows a cost term is fitted on. Report-only. The bands that part furthest are the
-enemy set's: state `0x71`, the cast states `0x2B` to `0x2E` and the capture band `0x70`; on the
+monsters, the rows a cost term is fitted on. The table does not fail a
+commit. The bands that differ most are the enemy set's: state `0x71`, the cast states `0x2B` to `0x2E` and the capture band `0x70`; on the
 party's side, the arts' strike state `0x20`.
 
-What the table and the recordings behind it say about the frame-cost model (grade `capture`):
+### Findings on the frame-cost model
 
-- **A voice line that has ended does not load the Done band.** The port's frames under a line run
-  their step where retail's run six to nine vsyncs, so a line timed on vsyncs alone outlasts the
-  cast and loads the HP-bar settle. Retail's settle is not loaded (a handful of full-party `0x51`
-  frames read the clamp, in films whose line starts late in the action). The port counts the line a
-  second time on retail's frames and loads the Done band only with what that count has left
-  ([the frame step](../../subsystems/battle-stage-camera/frame-cost-gpu.md#a-voice-line-loads-no-done-band-frame)).
-- **A frame's cost follows the polygons it links, shot by shot.** Against the polygons the engine's
-  window links on the paired tick (`LEGAIA_DIAG_GPU_COST`), retail's unloaded frames on the arts
-  and strike films read `35 + .181` hblanks a polygon with rms `39` hblanks, held out by film; the
-  action-state table reads rms `84`. Eleven enemy films' Done-band settles cost `300` to `688` on a
-  full party and track the linked count (`1481` to `3424`) at `.19` a polygon, where the table says
-  `595` for all of them. No table row can stand for both stages of one cast:
-  `bylon_gimard_v2_tail_fire`, Tail Flare's cast with the same party on another stage, costs `440`
-  to `464` on frames the table prices `605`, where `jou_gimard_v3_tail_flare` runs every `0x2B`
-  frame on step `4`.
-- **No proxy stands in for the linked count; a census of world state does.**
-  `LEGAIA_DIAG_CAST_BODIES=1` writes `bodies.csv` beside the engine recording (every body a tick:
-  drawn, triangles, position), and world-side terms fitted to the window's linked count (the drawn
-  bodies' triangles, those weighted by how much of each body the camera holds, the ground grid's
-  drawn cells) explain none of it held out by film. The stage is the part they miss (its meshes link
-  `900` to `2600` polygons from shot to shot). What holds is counting the primitives themselves from
-  world state through the dispatcher's rules, which `legaia_engine_scene_host::battle_link_census`
-  does on every host ([the census](../../subsystems/battle-stage-camera/frame-cost-census.md#the-census));
-  with `LEGAIA_DIAG_GPU_COST=<path>` the window logs it by class beside its own count.
+The table and its recordings show the following (grade `capture`):
 
-### How much of the image gap is the step
+- **Voice lines.** A voice line that has ended does not load the Done band. The port's frames
+  under a line run their step where retail's run six to nine vsyncs, so a line
+  timed on vsyncs alone outlasts the cast and loads the HP-bar settle. Retail's
+  settle is not loaded (a handful of full-party `0x51` frames read the clamp, in
+  films whose line starts late in the action). The port counts the line a second
+  time on retail's frames and loads the Done band only with what that count has
+  left ([the frame
+  step](../../subsystems/battle-stage-camera/frame-cost-gpu.md#a-voice-line-loads-no-done-band-frame)).
+- **Polygons.** A frame's cost follows the number of polygons it links, shot by shot. Against the
+  polygons the engine's window links on the paired tick
+  (`LEGAIA_DIAG_GPU_COST`), retail's unloaded frames on the arts and strike
+  films read `35 + .181` hblanks a polygon with rms `39` hblanks, held out by
+  film; the action-state table reads rms `84`. Eleven enemy films' Done-band
+  settles cost `300` to `688` on a full party and track the linked count (`1481`
+  to `3424`) at `.19` a polygon, where the table says `595` for all of them. One
+  table row cannot represent both stages of a cast: `bylon_gimard_v2_tail_fire`,
+  Tail Flare's cast with the same party on another stage, costs `440` to `464`
+  on frames the table prices `605`, where `jou_gimard_v3_tail_flare` runs every
+  `0x2B` frame on step `4`.
+- **The linked count** has to be counted from world state, because no simpler quantity
+  predicts it. `LEGAIA_DIAG_CAST_BODIES=1` writes `bodies.csv` beside the engine recording
+  (every body a tick: drawn, triangles, position), and world-side terms fitted
+  to the window's linked count (the drawn bodies' triangles, those weighted by
+  how much of each body the camera holds, the ground grid's drawn cells) explain
+  none of it held out by film. They miss the stage, whose meshes link
+  `900` to `2600` polygons from shot to shot. The
+  primitives are therefore counted from world state through the dispatcher's rules, which
+  `legaia_engine_scene_host::battle_link_census` does on every host ([the
+  census](../../subsystems/battle-stage-camera/frame-cost-census.md#the-census));
+  with `LEGAIA_DIAG_GPU_COST=<path>` the window logs it by class beside its own
+  count.
+
+<a id="how-much-of-the-image-gap-is-the-step"></a>
+
+### Share of the frame step in the image gap
 
 Filming the enemy set with `--retail-steps` (each engine frame on the recording's own step, a
-harness seat) closes the bottom rows almost entirely (Zeto's Poisonous Bubbles, Ironman's Jagged
-Earth, Orb's Jewel Beam, Kemaro's strike). Each loses on one slipped frame: retail runs a `0x2B` (or
+harness seat) removes almost all of the loss in the lowest rows (Zeto's Poisonous Bubbles, Ironman's Jagged
+Earth, Orb's Jewel Beam, Kemaro's strike). Each of these loses its score to one frame: retail runs a `0x2B` (or
 `0x20`) frame one vsync longer than the engine (Ironman's `730` and `766`-hblank frames take four
 vsyncs where the engine prices `722` and `720`; Zeto's takes three at `535` where the engine's reads
-`508`), and every later frame boundary then sits a vsync off retail's. On a close-up shot that one
-vsync is the whole loss: the camera, the bodies and the module's parts agree on the game clock, and
-the low pairs are the ones where the engine has flipped and retail has not. The rows that stay low
-under the seat are where to look for drawn content (grade `capture`).
+`508`), and every later frame boundary is then a vsync off retail's. On a close-up shot that one
+vsync accounts for the whole loss: the camera, the bodies and the module's parts agree on the game
+clock, and the low pairs are the ones where the engine has flipped and retail has not. Look for a
+difference in the drawing only in the rows that stay low with `--retail-steps` (grade `capture`).
 
 ### The cost model on retail's trajectory
 
-The table above reads two runs that part on their first differing step, so it cannot say whether a
-part is the cost model's or the trajectory's.
+In the table above, the two runs differ from their first differing step on, so it does not show
+whether a later difference comes from the cost model or from the changed trajectory.
 [`film-step-model.py`](../../../scripts/ci/film-step-model.py) reads `--retail-steps` films instead:
 the engine runs every pass on the recording's step and still prices each pass under both pricings
-(`p_leaf`, `p_derived`, the raw push `p_raw` and what priced it, `p_kind`), so the step law can be
-replayed over the engine's prices on the one trajectory both sides ran. Only census-priced passes
+(`p_leaf`, `p_derived`, the raw push `p_raw` and what priced it, `p_kind`), so the step rule can be
+replayed over the engine's prices on the trajectory that both sides ran. Only census-priced passes
 take the engine's price; a pass a clip's polls load, an arm table or a state table prices, and a
 frame retail's ring clamped keep retail's own entry. Only an entry of exactly `0x2BC` is the clamp's:
 one of `701..0x2CF` is a raw frame cost and is scored, and those are the frames on the `0x2D1` rung.
@@ -196,20 +207,24 @@ scripts/ci/film-step-model.py captures/films-rs/enemy --edges   # each pass off 
 scripts/ci/film-step-model.py captures/films/enemy --plain      # a plain run, frame by frame
 ```
 
-Three pairing facts the tool holds to. A push row (where `pushes` changes) is the push of the pass
-that opened on the push row before it: the scene host closes a pass at the head of the next tick
+#### Pairing of passes
+
+The tool pairs by three rules. A push row (where `pushes` changes) is the push of the pass
+that opened on the push row before it, because the scene host closes a pass at the head of the next tick
 ([the census](../../subsystems/battle-stage-camera/frame-cost-census.md#the-census)). The step on the
 push row (`cam.csv`) is already the next pass's, the one the push decided, so a pass's own step is
 the one on the row it opened on. And a pass pairs with the retail frame that ran its step and left
 its state (a frame's last row): engine pass `arm + i` runs the track's frame `i`, `arm` the offset
-where both keys meet. Matched on the step alone, a run of equal steps leaves the offset free and it
-can settle a pass off, so each frame's cost stands against the price of the pass before. The same
-law replayed over retail's own entries (`retail_ring`) reads retail's step on `.999` of passes: the
-ceiling the pairing allows.
+where both keys meet. If frames were matched on the step alone, a run of equal steps would leave the offset undetermined, and
+each frame's cost could be compared with the price of the pass before. The same
+rule replayed over retail's own entries (`retail_ring`) gives retail's step on `.999` of passes, which is
+the highest agreement that the pairing allows.
+
+#### Precision
 
 Two PCSX-Redux recordings of the same arts films agree on `.9993` of steps and their frame costs on
-`1.3` hblanks rms, so a frame within a few hblanks of an edge is the cost model's to read, but only
-to the interpreter's precision (`4.6` hblanks rms with the interrupts,
+`1.3` hblanks rms, so the cost model can in principle place a frame within a few hblanks of an edge. Its limit is
+the interpreter's precision (`4.6` hblanks rms with the interrupts,
 [the derived pricing](../../subsystems/battle-stage-camera/frame-cost-census.md#the-derived-pricing)).
 Most passes off retail's step have retail's own deciding entry within `20` hblanks of the edge. The
 larger misses are level offsets: Zenoir's Fire Claw prices its first nineteen `0x2B` frames `15` to
@@ -217,15 +232,19 @@ larger misses are level offsets: Zenoir's Fire Claw prices its first nineteen `0
 opening (`+13` to `+26`) and runs `15` to `58` under through the flame; Doomsday's Done band holds
 nine `0x51` frames at `531..538` where the engine prices `484..493`.
 
-A plain run pairs by key instead, the `n`-th engine pass under an action state and arm with
-retail's `n`-th frame under it, and the key is the state each side's **own pass left**. A
-recording's row is sampled at the vblank, so a frame's first row holds the state from before its
-SM ran: a `--cd-trace` recording places the SM's state store some `15` hblanks after the frame's
-`VSync` return (`garmel_zeto_pre_call_wave__55`'s `0x0C` to `0x28`), behind the row. A frame is
-therefore keyed on its last row. On capture-band casts with `--cd-trace` recordings the module's
-`CdlReadS` goes out `22` to `43` hblanks into the frame that runs the cueing arm, which the polls
-load (`300` to `926` `GetlocL` / `GetStat` pairs), and the engine loads the same pass, the one its
-cue is raised on.
+#### Plain runs
+
+A plain run pairs by key instead, the `n`-th engine pass under an action state
+and arm with retail's `n`-th frame under it, and the key is the state each
+side's own pass left. A recording's row is sampled at the vblank, so a frame's
+first row holds the state from before its SM ran: a `--cd-trace` recording
+places the SM's state store some `15` hblanks after the frame's `VSync` return
+(`garmel_zeto_pre_call_wave__55`'s `0x0C` to `0x28`), behind the row. A frame is
+therefore keyed on its last row. On capture-band casts with `--cd-trace`
+recordings the module's `CdlReadS` goes out `22` to `43` hblanks into the frame
+that runs the cueing arm, which the polls load (`300` to `926` `GetlocL` /
+`GetStat` pairs), and the engine loads the same pass, the one its cue is raised
+on.
 
 Keyed that way, the first pass off retail's step on an enemy cast is most often an arm table's,
 then a loaded frame's price, then the census's. The arm tables' misses are of two kinds:
@@ -236,16 +255,16 @@ then a loaded frame's price, then the census's. The arm tables' misses are of tw
   it.
 - An arm on the `0x2D1` edge splits by fight: Big Wave's arm 8 costs `670..693` on Zeto's recording,
   step `3`, and the clamp on Slippery's, step `4`; the census prices it near `900` on both, so neither
-  a table step nor the census reads it. No arm the recordings run off its table runs one step on
-  every fight that casts it (Scythe Wind's arm 5, Cross Beam's arm 5), and the single-fight arms
+  a table step nor the census gives the right step. No arm that the recordings run off its table has
+  the same step in every fight that casts it (Scythe Wind's arm 5, Cross Beam's arm 5), and the single-fight arms
   (Element Change's arm 1, Megaton Press's arm 15, Void Accessories' arm 4) change step inside the
-  arm, so no table entry moves.
+  arm, so the table entries are unchanged.
 
 The battle frames do not carry the score's note-on bursts the field's do: on a `--calc-clock`
 recording of Caruban's Fire Breath, `38` of `379` vsyncs key notes, and the frames whose work spans
 a vblank keying two to eight cost `-5` to `+20` hblanks against their neighbours, `+1` on the mean.
 
-So the census pricing is not where a plain film's step parts from retail's: the losses sit in what
+The differences of a plain film therefore do not come from the census pricing. They come from what
 the census does not price (an arts shout's polled frames, the capture band's and the summons' arm
 tables) and in the passes after one differing step, which the sixteen-entry ring carries for sixteen
 frames and the trajectory carries after.

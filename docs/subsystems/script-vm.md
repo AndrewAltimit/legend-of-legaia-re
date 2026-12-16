@@ -1,22 +1,18 @@
 # Field / event script VM
 
-The field VM is the bytecode interpreter behind everything scripted outside battle: NPC movement, cutscene sequencing, doors and warps, story-flag logic, music cues, shops, minigame entry. Every actor in a field scene (the player, each NPC, each door, the scene's own "system" channel) owns a script context, and the VM runs each context's script a slice per frame. If a scene does something, one of these scripts told it to.
+The field VM is the bytecode interpreter for everything scripted outside battle: NPC movement, cutscene sequencing, doors and warps, story-flag logic, music cues, shops and minigame entry. Every actor in a field scene (the player, each NPC, each door, the scene's own "system" channel) has a script context, and each frame the VM runs a portion (a *slice*) of the script of every active context.
 
 In retail it is one function, `FUN_801DE840`, in the town/field code overlay (PROT entry **`0897_xxx_dat`**; an *overlay* is code the game loads into RAM at `0x801C0000+` rather than keeping in the main executable `SCUS_942.54`). It decodes **43 opcodes** (`0x21..0x4F`, with a gap at `0x27..0x2A`) plus a `0x5x` / `0x6x` / `0x7x` route for the story-flag bank. The function is 19 992 bytes / 4998 instructions / 334 `jal` sites over 93 distinct targets - one of the largest in the corpus (the dance overlay's `FUN_801F90DC` is larger, at 22 288 bytes).
 
 The Rust port is [`legaia_engine_vm::field`](../../crates/engine-vm/src/field.rs): `step` executes one instruction per call and returns a `StepResult`, with every side effect routed through the `FieldHost` trait that `engine-core` implements. Every opcode has an executing arm, and both play hosts (native and browser) run scenes, cutscenes and conversations through it. The side-effect-free static decoder is `legaia_scene_formats::field_disasm` ([tool](#disassembler-tool-asset-field-disasm)).
 
-Three things catch people out:
+Scripts are stored in the **scene MAN** (the per-scene script / actor-placement asset). The `scene_event_scripts` entries hold move-VM records despite their name ([on-disc form](#on-disc-form)). Dialogue has no opcode of its own: text is stored between instructions and a separate state machine shows it ([field dialogue](#field-dialogue)). The dispatcher is documented from its disassembly, because the decompiled C shows jump labels inside the function as calls ([label catalogue](script-vm/quirks-tooling.md#intra-function-label-catalogue)).
 
-- The scripts live in the **scene MAN** (the per-scene script / actor-placement asset), not in the `scene_event_scripts` entries - see [on-disc form](#on-disc-form-the-scene-man---not-scene_event_scripts).
-- **Field dialogue has no opcode.** Text sits between instructions and a separate state machine shows it - see [field dialogue](#field-dialogue-has-no-opcode).
-- The dispatcher is documented from its **disassembly**: the decompiled C turns intra-function jump labels into fake calls - see the [label catalogue](script-vm/quirks-tooling.md#intra-function-label-catalogue).
-
-This is the biggest of Legaia's five runtime VMs ([the runtime VM family](move-vm.md#the-runtime-vm-family)). It *invokes* the [move VM](move-vm.md) through op `0x22` `EXEC_MOVE`; do not confuse the two. Its longest opcode, `0x4C` `MENU_CTRL`, has its own page: [`script-vm-menuctrl.md`](script-vm-menuctrl.md).
+This is the largest of Legaia's five runtime VMs ([the runtime VM family](move-vm.md#the-runtime-vm-family)). It starts animation clips on the separate [move VM](move-vm.md) through op `0x22` `EXEC_MOVE`. Its longest opcode, `0x4C` `MENU_CTRL`, has its own page: [`script-vm-menuctrl.md`](script-vm-menuctrl.md).
 
 Provenance: `ghidra/scripts/funcs/overlay_0897_801de840.txt`. In that dump `func_0x80xxxxxx` are calls into `SCUS_942.54` and `FUN_801xxxxx` are sister functions inside the 0897 overlay.
 
-This page is the map: dispatch, the opcode table, the context struct and the host surface. The rest has its own page under `docs/subsystems/script-vm/`:
+This page covers dispatch, the opcode table, the context struct and the host interface. The rest is on separate pages under `docs/subsystems/script-vm/`:
 
 | Page | Covers |
 |---|---|
@@ -35,7 +31,9 @@ This page is the map: dispatch, the opcode table, the context struct and the hos
 | [Field dialogue](script-vm/dialogue.md) | How text between instructions is shown and the interaction cursor. |
 | [Decompile quirks and tooling](script-vm/quirks-tooling.md) | The intra-function label catalogue, `asset field-disasm` and the FMV-trigger sweep. |
 
-## Dispatch at a glance
+<a id="dispatch-at-a-glance"></a>
+
+## Dispatch
 
 One call to `FUN_801DE840` executes one instruction and returns the new program counter (PC). The loop is in the caller: a runner re-enters the dispatcher until the script yields for the frame.
 
@@ -109,7 +107,9 @@ One row per opcode byte. "Enc" is the non-extended encoding (the cross-context f
 
 Two stream elements are not opcodes but sit between them: a `0x1F` text segment and a `0x27..0x2A` picker - see [text segments and pickers](script-vm/man-format.md#text-segments-and-pickers-are-strides-of-the-stream).
 
-## On-disc form: the scene MAN - NOT `scene_event_scripts`
+<a id="on-disc-form-the-scene-man---not-scene_event_scripts"></a>
+
+## On-disc form
 
 The scripts live in the scene MAN (per-scene script and actor-placement asset), not in the `scene_event_scripts` entries.
 
@@ -247,7 +247,9 @@ A second group never jumps but **waits** on a condition, restoring the entry PC 
 
 The disc-gated test `crates/engine-core/tests/field_vm_branch_targets_disc.rs` holds the port to this table: it walks every shipped script record, runs the port's `step` on each decoded instruction under a host answering every condition yes and then no, and fails on any PC that lands inside a record's decoded prefix but off an instruction boundary. A skip read as absolute, or measured from the wrong base, lands mid-instruction on some shipped record; so does a port arm whose width disagrees with the decoder's.
 
-## Default-case "extension" opcodes - the fourth flag bank
+<a id="default-case-extension-opcodes---the-fourth-flag-bank"></a>
+
+## Story-flag opcodes
 
 Bytes `0x5x` / `0x6x` / `0x7x` fall through the opcode switch into the story-flag bank's set / clear / test route.
 
@@ -255,9 +257,11 @@ Bytes `0x5x` / `0x6x` / `0x7x` fall through the opcode switch into the story-fla
 - [Field script VM: flag-bank writers and door records](script-vm/flag-writers.md) - battle-entry flags, native writers and the door-choreography record families.
 - [Field script VM: actor-list leaves and per-scene flag bands](script-vm/flag-actor-lists.md) - the two `+0x0C` actor-list leaves, the scene-transition scratch band and mid-visit re-arrangement beats.
 
-## BGM lookup table
+<a id="bgm-lookup-table"></a>
 
-There isn't really a "BGM → file" lookup table - a global BGM id is an offset into one bank. `FUN_800243F0` (the per-frame BGM/asset poller) reads the id at `_DAT_8007BAC8` (set by op `0x35` sub-1) and branches on `slti ... 0x7d0`:
+## BGM ids
+
+The game has no table that maps BGM ids to files. A global BGM id is an offset into one bank. `FUN_800243F0` (the per-frame BGM/asset poller) reads the id at `_DAT_8007BAC8` (set by op `0x35` sub-1) and branches on `slti ... 0x7d0`:
 
 | Id | Index stored to `_DAT_8007BAB8` (the change test) | Index the loader reads |
 |---|---|---|
@@ -289,7 +293,7 @@ The small leaf helpers in the dispatcher's call graph are pure arithmetic - no g
 | `load_u32_le`           | `FUN_8003CED8`    | `ghidra/scripts/funcs/8003ced8.txt`      | 32-bit immediate decoding                  |
 | `tile_center`           | inline (multi-arm) | dispatcher lines 6534, 7202, 7790, …    | `0x4C nE sub-3/4`, MOVE_TO, dialog spawn   |
 
-Behaviour worth knowing beyond the signatures:
+Behaviour beyond the signatures:
 
 - **`packet_length(buf)`** measures one variable-length packet of the in-game text encoding. It walks `buf` until any byte `<= 0x1E` (terminator); bytes `>= 0x1F` count as 1; bytes whose top nibble is `0xC` consume the next byte unconditionally and count as 2 (escape sequence). The count excludes the terminator; the dispatcher adds the opcode-prefix bytes and terminator itself when computing the PC delta.
 - **`party_flag_test(idx, flags)`** reads bit `idx` of a packed bit array, MSB-first per byte (bit 7 of `flags[0]` is index 0), returning `0xFF` when set and `0` otherwise. Out-of-range indices return `0` (the original would read past the array). `0x4C nC sub-5/6` reach the trigger-flag bank through the `op4c_nc_sub56_flag_test(flag_idx)` host hook, with the index read via `load_u16_le`.
@@ -306,21 +310,25 @@ The functions in PROT 0897 beside the dispatcher that the command and submenu op
 - [Field script VM: overlay 0897 command support](script-vm/overlay-0897.md) - the support functions beside the dispatcher and the op-`0x49` subsystem actor.
 - [Field script VM: overlay 0897 command loops and HUD renderers](script-vm/overlay-0897-loops-hud.md) - the actor-band command loops, the decimal-string tail, the chimera dump and the roster / passive HUD.
 
-## Field dialogue has no opcode
+<a id="field-dialogue-has-no-opcode"></a>
+
+## Field dialogue
 
 Text sits between instructions; a separate state machine shows it.
 
 - [Field script VM: field dialogue](script-vm/dialogue.md) - how text between instructions is shown and the interaction cursor.
 
-## Host surface
+<a id="host-surface"></a>
+
+## Host interface
 
 `step` is generic over one bound, [`FieldHost`](../../crates/engine-vm/src/field/host.rs). It declares
-no method of its own: it is the sum of the supertraits below, each in its own file under
-`crates/engine-vm/src/field/host/`, and it is implemented for every type that implements all of
-them. A supertrait groups the methods one owner of host state answers for, not the methods of one
-opcode, so op `0x4C` `MENU_CTRL` and op `0x43` each spread over several.
+no methods; it combines the supertraits below, each in its own file under
+`crates/engine-vm/src/field/host/`, and is implemented for every type that implements all of
+them. Methods are grouped by the part of the engine state they use rather than by opcode, so op
+`0x4C` `MENU_CTRL` and op `0x43` each use several supertraits.
 
-| Supertrait | File | Host state it speaks for |
+| Supertrait | File | Engine state |
 |---|---|---|
 | `FieldFlagsHost` | `flags.rs` | Global, region and system flag banks, the scene slot table, the frame delta, `rand`, the timed-flag schedule. |
 | `FieldSceneHost` | `scene.rs` | Scene changes, the minigame door-warp, scripted battles and encounters, the FMV and game-over handoffs. |
@@ -346,7 +354,9 @@ the default `camera_offset_mode`, which reads the global flag word.
 holds its impl of one supertrait, and the sibling files hold the `World` bodies those impls route
 into.
 
-## Connection to other crates
+<a id="connection-to-other-crates"></a>
+
+## Related crates
 
 - [`crates/engine-vm`](../../crates/engine-vm/src/field.rs) - the port. `legaia_engine_vm::field::step` executes one instruction per call and returns a `StepResult` (`Advance` / `Yield` / `Halt`); side effects go through the `FieldHost` trait, implemented in `engine-core` (`world/vm_hosts/field_host.rs`) - see [§ Host surface](#host-surface). The per-frame runners, the dialogue SM and the cutscene timeline that drive it live in `engine-core`, `engine-field` and `engine-dialog`.
 - [`crates/asset`](../../crates/asset/README.md) - `legaia_scene_formats::field_disasm`, the static decoder ([below](#disassembler-tool-asset-field-disasm)), and `man_section` / `man_edit`, the MAN parser and relocator.
@@ -354,7 +364,9 @@ into.
 - [`crates/mes`](../formats/mes.md) - parses the inline `0x1F` / glyph text stream that field dialogue shows (see [§ Field dialogue](#field-dialogue-has-no-opcode)).
 - [`crates/anm`](../formats/anm.md) - opcode `0x34` sub-op 3 spawns an effect record through `func_0x800252EC`; the buffer's offset-table layout matches the ANM container shape.
 
-## Decompile quirks worth knowing
+<a id="decompile-quirks-worth-knowing"></a>
+
+## Reading the decompiled C
 
 The C decompile of the dispatcher turns intra-function jump labels into fake calls.
 
@@ -366,7 +378,9 @@ The C decompile of the dispatcher turns intra-function jump labels into fake cal
 
 - [Field script VM: decompile quirks and tooling](script-vm/quirks-tooling.md) - the intra-function label catalogue, `asset field-disasm` and the FMV-trigger sweep.
 
-## FMV-trigger sites - exhaustive backward sweep
+<a id="fmv-trigger-sites---exhaustive-backward-sweep"></a>
+
+## FMV-trigger sites
 
 Every site that starts an FMV, found by a backward sweep.
 

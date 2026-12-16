@@ -195,7 +195,7 @@ canvas.npc-canvas:active { cursor: grabbing; }
   <div class="breadcrumb"><a href="index.html">home</a> &middot; npcs</div>
   <h1>NPCs</h1>
   <p class="lede">
-    Every town and dungeon in Legaia is populated by people you can walk up to and talk to - shopkeepers, guards, children, the odd cat. This page lifts all of them out of your own disc image: pick a location, click anyone in its cast to spin the field model and play its real idle animation. Nothing is uploaded; the disc never leaves your machine.
+    The people you can talk to in Legaia's towns and dungeons, read from your own disc image. Pick a location and click a character to see the model, play its idle animation and read everything it can say. Nothing is uploaded.
   </p>
 </header>
 
@@ -206,7 +206,7 @@ canvas.npc-canvas:active { cursor: grabbing; }
 </div>
 
 <div class="hint">
-  <strong>How to use it.</strong> Load a disc, choose a location, then click a card in the cast grid. Each card is labelled with the first line that character says to you - the game has no other name for most of them. The model panel spins the model, plays or pauses its idle clip, snaps back to the rest pose, and downloads the posed model as a textured <code>.glb</code>. Beside it (below it on a phone), the <strong>Conversation</strong> panel lays out everything the character can say: each story stage's lines, the choices you can pick and where each one leads, and what talking to them again does.
+  Load a disc, choose a location, then click a card. Each card is labelled with the first line the character says, because most characters have no name in the game. The model panel turns the model, plays its idle clip and downloads it as a textured <code>.glb</code>. The <em>Conversation</em> panel shows all of the character's lines: those for each stage of the story, the choices you can pick and where they lead, and what happens when you talk again.
 </div>
 
 <section class="doc-section">
@@ -272,33 +272,33 @@ canvas.npc-canvas:active { cursor: grabbing; }
 </section>
 
 <details class="about-data">
-  <summary>About this data - how an NPC is put together, naming, what is held back</summary>
+  <summary>About this data: models, conversations and missing characters</summary>
   <div class="about-body">
-  <h3>How an NPC is put together</h3>
-  <p>There is no "NPC file" on the disc. An NPC is one entry in a scene's placement list, which points at four things:</p>
-  <ul>
-    <li>a <strong>model</strong> in the scene's own mesh pool, shipped as joint-local pieces;</li>
-    <li>an <strong>animation clip</strong> from the scene's own bundle - frame 0 is the resting stance, and the clip is what assembles the pieces into a body;</li>
-    <li>a <strong>tile</strong> the character stands on;</li>
-    <li>the <strong>script</strong> it runs when you talk to it, in the field script VM.</li>
-  </ul>
-  <p>Its only real "name" is the first line it says to you, which is what this page labels the cards with. The models draw with the disc's baked colours and no light source, as on the console; NPC palettes share one row of video memory across a scene, which is why several townsfolk in one place look like recolours of each other.</p>
+  <h3>How an NPC is stored</h3>
+    <p>The disc has no file per character. An NPC is an entry in a scene's placement list, which refers to four things:</p>
+    <ul class="bullets">
+      <li>a model in the scene's own mesh pool, stored as separate body parts</li>
+      <li>an animation clip from the scene's own bundle, which puts the parts together into a body; frame 0 is the resting pose</li>
+      <li>the tile the character stands on</li>
+      <li>the script that runs when you talk to it, in the game's field script language</li>
+    </ul>
+    <p>The models are drawn with the colours on the disc and no light source, as on the console. All NPCs in a scene share one row of palettes in video memory, which is why several people in one town can look like recolours of each other.</p>
 
-  <h3>How a conversation is put together</h3>
-  <p>A character's lines are not a list. They sit inside its script as a pool of text, and the script picks which part to show: it tests story flags (so the same villager says something new after each chapter's events), checks your gold, items or position, and opens <strong>Yes / No</strong> style menus whose options jump to different replies. The Conversation panel follows every one of those paths instead of the one the game would take today:</p>
-  <ul>
-    <li>a <strong>page</strong> is the text that shows in one dialogue box before you press a button;</li>
-    <li><strong>If / Else if / Otherwise</strong> are the script's own tests, named for exactly what they read - a story flag by number, the party's gold, an item, a tile area. Story flags have no names on the disc, so they appear as numbers;</li>
-    <li><strong>Choose</strong> lists a menu's options and the reply each leads to;</li>
-    <li><strong>Talk again</strong> is what happens on your next talk. After some pages the game stops the conversation and leaves the script waiting at that spot, so the next talk carries on from there - often back to the top, sometimes on to a follow-up line;</li>
-    <li>a <strong>&#8618;</strong> link means the path joins one already shown; follow it to jump there;</li>
-    <li>lines marked with <strong>&#9656;</strong> are what the conversation does - hands you an item, takes gold, starts a battle, opens a shop or sets a story flag. An <strong>Event</strong> is a scene the conversation starts, with its own lines.</li>
-  </ul>
-  <p>The game stores no speaker for a line: everything in a character's own script is that character speaking, and the panel only labels the exceptions (a speech balloon, a line from a scene the talk starts). Character names in the text are the default ones, since a disc carries no save.</p>
+    <h3>How a conversation is stored</h3>
+    <p>A character's text is inside its script, and the script chooses which part to show. It tests story flags, so the same person says something new after each chapter's events. It checks your gold, items or position, and it opens menus such as <em>Yes / No</em> whose options lead to different replies. The Conversation panel shows every path:</p>
+    <ul class="bullets">
+      <li>A page is the text in one dialogue box before you press a button.</li>
+      <li><em>If</em>, <em>Else if</em> and <em>Otherwise</em> are the script's tests, named after what they read: a story flag, the party's gold, an item or an area of tiles. Story flags have no names on the disc, so they appear as numbers.</li>
+      <li><em>Choose</em> lists a menu's options and the reply to each.</li>
+      <li><em>Talk again</em> is what happens the next time you talk. After some pages the conversation stops and the script waits at that point, so the next talk continues from there. It often starts again from the top, and sometimes gives a follow-up line.</li>
+      <li>A <em>&#8618;</em> link means that the path joins one already shown. Click it to go there.</li>
+      <li>Lines marked <em>&#9656;</em> are actions: giving you an item, taking gold, starting a battle, opening a shop or setting a story flag. An <em>Event</em> is a scene that the conversation starts, with its own lines.</li>
+    </ul>
+    <p>The game does not store who says a line. Text in a character's script is spoken by that character, and the panel labels the exceptions, such as a speech balloon or a line from a scene. Character names in the text are the default ones.</p>
 
-  <h3>Who is held back</h3>
-  <p>Two casts are not in the grid. Party members and the save crystal come from a global pool rather than the scene (see the <a href="characters.html">characters page</a>), and a handful of story actors ship no clip to pose them with, so they are counted in the status line rather than shown as a pile of parts.</p>
-  <div class="see-also">
+    <h3>Characters that are not shown</h3>
+    <p>Party members and the save crystal come from a pool shared by all scenes (see the <a href="characters.html">characters page</a>). A few story characters have no clip to pose them with, so the page counts them in the status line and does not draw them.</p>
+    <div class="see-also">
     <span class="see-also-label">Reference</span>
     <a href="subsystems/script-vm.html">Field script VM</a>
     <a href="formats/anm.html">ANM animation format (per-scene NPC bundle)</a>

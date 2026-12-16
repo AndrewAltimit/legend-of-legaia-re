@@ -4,67 +4,62 @@ Part of [the randomizer / disc patcher](../randomizer.md): unused content, textu
 
 ## Unused content
 
-The game ships fully-formed content it never surfaces in normal play; two opt-in
-toggles bring it back. They are *additive* - a normal run never places them, so
-the disc stays vanilla unless you ask. Both are pinned by the disc-gated
-`unused_content_real` test.
+The disc holds finished content that does not appear in normal play. Two toggles add it to a run,
+and the randomizer never places it without them. The disc-gated `unused_content_real` test covers
+both.
 
-**`--unused-enemies`** re-introduces two cut enemies that no scene's encounter
-formation references: **"Comm"** (id 78, a complete standalone record - HP 2520,
-casts magic, exp 945) and the **Evil Bat** (monster ids 176/177/178, byte-identical
-clones of each other and of the in-use Evil Bat at id 140). The battle loader
-streams a monster's
-`0x14000` archive slot on demand keyed by its id - there is **no per-scene
-monster preload list** - so injecting one of these ids into a formation byte is
-sufficient to make it spawn and render; nothing else needs patching. The toggle
-adds the curated ids ([`unused::UNUSED_ENEMY_IDS`]) to each scene's encounter
-candidate pool. It only takes effect with `--encounters random`: a
-multiset-preserving `shuffle` can't introduce a new monster, by construction.
+### Unused enemies
 
-Monster ids 183..=186 (`0xB7..=0xBA`) are unused as well - byte-identical copies
-of Cort's first form, id 180 (`0xB4`), that no formation seats - and the toggle
-leaves them out on purpose ([`unused::UNSAFE_UNUSED_ENEMY_IDS`]). Cort's record
-carries no physical swing candidate, and the monster action picker `FUN_801E9FD4`
-takes `rand()` modulo the swing count on its physical arm (`div` at
-`0x801EA30C`), so an empty list reaches the divide-by-zero `break` at
-`0x801EA318`. Only id `0xB4` forces the magic arm (`0x801EA18C..0x801EA198`), so a
-copy would trap on about half its turns.
+`--unused-enemies` adds two cut enemies that no formation uses to each scene's encounter pool
+([`unused::UNUSED_ENEMY_IDS`]):
 
-**`--unused-items`** adds two items to the random-fill pool used by the `random`
-drop / chest / steal modes:
+| Enemy | Ids | Record |
+|---|---|---|
+| "Comm" | 78 | a complete record of its own: HP 2520, casts magic, exp 945 |
+| Evil Bat | 176/177/178 | byte-identical copies of each other and of the Evil Bat in use at id 140 |
 
-- **"Something Good" (`0x6B`)** - a 50,000 G sell item the shipped game never
-  hands out. It is *named* in the item table, so the valid pool already accepts
-  it; the toggle includes it explicitly for clarity.
-- **the unnamed accessory (`0xFD`)** - an accessory-class slot whose name string
-  is *empty*, so the valid pool excludes it. The toggle is what makes it
-  obtainable. Because a blank name would read as an empty line in chests / menus,
-  the toggle also **names it "Seru Bell"**: it writes the string into a reserved,
-  runtime-**constant** region of `SCUS_942.54` and repoints *only* `0xFD`'s name
-  pointer at it (a same-size patch, like the starting-item seed; the other ids
-  that share the empty-string slot - `0x12`/`0x1A`/`0x52`/`0xB9` - are left
-  blank). Picking the target is the subtle part: the data segment's *trailing*
-  zero-fill is **not** usable - it is zero in the file but is `.sbss`/`.bss`-class
-  scratch the game overwrites with variables at runtime (a string there renders
-  as a glyph that changes every frame). Worse, a region that is zero in the file
-  *and* zero at runtime is still not automatically safe - it can be boot-cleared
-  scratch, which wipes the written string to zero (the name then renders empty).
-  The reliable test is the *flanking* bytes: the string goes to
-  `item_name::SERU_BELL_STRING_VA` (`0x8007AB40`), inside a 1028-byte zero gap at
-  `0x8007AB38` whose adjacent rodata constants are preserved byte-for-byte across
-  the file + diverse runtime states - proving it is read-only padding the loader
-  keeps, not scratch. The injection guards on the target bytes being zero, so a
-  differently-laid-out image is skipped rather than corrupted.
+The battle loader streams a monster's `0x14000` archive slot on demand by id, with no preload list
+per scene, so writing one of these ids into a formation is enough to make it appear. The toggle
+only works with `--encounters random`, because `shuffle` cannot introduce a new monster.
 
-  The accessory's documented effect is to make only Seru-class enemies appear in
-  random encounters. Because it is unobtainable in retail that effect is never
-  exercised by the shipped game, so treat it as experimental.
+Monster ids 183..=186 (`0xB7..=0xBA`) are also unused, but the toggle leaves them out
+([`unused::UNSAFE_UNUSED_ENEMY_IDS`]) because they can crash the game. They are byte-identical
+copies of Cort's first form, id 180 (`0xB4`), whose record has no physical swing candidate. On its
+physical branch the monster action picker `FUN_801E9FD4` takes `rand()` modulo the swing count
+(`div` at `0x801EA30C`), so an empty list reaches the divide-by-zero `break` at `0x801EA318`. Only
+id `0xB4` is forced onto the magic branch (`0x801EA18C..0x801EA198`), so a copy would trap on
+about half its turns.
+
+### Unused items
+
+`--unused-items` adds two items to the pool that the `random` drop, chest and steal modes draw
+from:
+
+- "Something Good" (`0x6B`), an item that sells for 50,000 G and that the game never hands out. It
+  has a name, so the valid pool already accepts it; the toggle lists it explicitly.
+- The accessory `0xFD`, whose name is empty, so the valid pool excludes it. The toggle also names
+  it "Seru Bell", since a blank name would show as an empty line in chests and menus. Its
+  documented effect is that only Seru-class enemies appear in random encounters. The shipped game
+  never uses it, so treat it as experimental.
+
+The name is written into a reserved region of `SCUS_942.54`, and only `0xFD`'s name pointer is
+changed to it; the other ids that share the empty string (`0x12`/`0x1A`/`0x52`/`0xB9`) stay blank.
+The string is at `item_name::SERU_BELL_STRING_VA` (`0x8007AB40`), in a 1024-byte zero gap at
+`0x8007AB38`. A region that is zero in the file is not safe by itself:
+
+- The data segment's trailing zero-fill is `.sbss`/`.bss`-class memory that the game overwrites
+  with variables, so a string there would change every frame.
+- Other zero regions are cleared at boot, which would leave the name empty.
+
+This gap is read-only padding, because the rodata constants on both sides of it are the same in
+the file and in several different runtime states. The write first checks that the target bytes are
+zero, so an image with a different layout is skipped.
 
 ## Texture replacement
 
-Swap any texture (TIM) on the disc for a user-authored image. Three
-subcommands (`crates/patcher` `texture` module + the `psx_tim::encode`
-encoder; format rules in [`formats/tim.md`](../../formats/tim.md#encoding-png---tim-texture-replacement)):
+Any texture (TIM) on the disc can be replaced with an edited PNG. The commands are in the
+`crates/patcher` `texture` module and use the `psx_tim::encode` encoder; the format rules are in
+[`formats/tim.md`](../../formats/tim.md#encoding-png---tim-texture-replacement):
 
 ```bash
 legaia-patcher tim-list    --input DISC.bin [--entry N] [--tier raw|lzs|battle|all]
@@ -75,52 +70,58 @@ legaia-patcher tim-replace --input DISC.bin --entry N --offset 0xHEX [--lzs-sect
     --png edited.png [--quantize] [--dry-run] [--output patched.bin] [--patch out.ppf]
 ```
 
-`tim-list` prints both TIM catalogs with the coordinates the other two take:
-the **raw** tier (the flat-scan `tim_catalog` population - standalone
-entries, `timpack` members, and the unindexed system-UI gap before entry 0,
-addressed by omitting `--entry` and passing the flat `PROT.DAT` offset) and
-the **lzs** tier (`tim_deep_catalog` - TIMs inside LZS-compressed sections,
-addressed as `(entry, section, offset in the decoded section)`). Curated
-labels from `tim_labels` ride along, so `tim-list --input DISC.bin | grep
-title` finds the main-title sheet.
+The steps are export, edit, replace. `tim-list` prints the textures with the coordinates that the
+other commands take, and labels from `tim_labels`, so `tim-list --input DISC.bin | grep title`
+finds the main-title sheet. There are four families of texture:
 
-The loop is export -> edit -> replace. The replacement must keep the
-original's exact pixel dimensions, and its colors must fit the texture's
-palette (a hard error listing the offending pixel coordinates, or `--quantize`
-to fold the least-frequent extras to their nearest palette color). The
-encoder copies the original's pixel mode, CLUT layout, and every VRAM
-placement field, so the write is same-size in place through
-`DiscPatcher::patch_prot_entry` (or `patch_named_file` for gap TIMs) with
-each touched sector's EDC/ECC re-encoded - the standard
-[patch chain](../randomizer-internals.md#the-patch-chain). Alpha maps to the PSX STP bit
-([the exact rule](../../formats/tim.md#alpha---stp-mapping)).
+| Family | What it holds | Address |
+|---|---|---|
+| raw | the flat-scan `tim_catalog`: standalone entries, `timpack` members and the system-UI gap before entry 0 | `(entry, offset)`; for the gap, omit `--entry` and pass the flat `PROT.DAT` offset |
+| lzs | `tim_deep_catalog`: TIMs inside LZS-compressed sections | `(entry, section, offset in the decoded section)` |
+| battle | the party's character art in battle | `--tier battle --battle-slot` ([below](#party-battle-art)) |
+| monster | enemy and boss pages | the browser grid ([below](#monster-pages)) |
 
-**Multi-palette textures.** A 4bpp TIM with several palettes is several
-colourings of one set of indices - the game picks a palette per sprite. A
-replacement rewrites only the palettes it changes. `tim-export --format
-composite|strip|indexed` (and `--clut K` / `--in-game` for the view) adds
-downloads that carry every palette; `tim-replace` recognises each shape, and
-`tim-palette-map` prints which palette the game draws each region of the
-menu / battle UI sheet through (from the SCUS widget table). Workflow and the
-map's rules: [`textures-and-fonts.md`](../translation/textures-and-fonts.md#multi-palette-textures).
+The replacement must have the original's pixel dimensions. Its colors must fit the texture's
+palette; otherwise the command stops and lists the offending pixels, or with `--quantize` changes
+the rarest extra colors to their nearest palette color. The encoder keeps the original's pixel
+mode, CLUT layout and VRAM placement, so the write is same-size in place through
+`DiscPatcher::patch_prot_entry` (or `patch_named_file` for textures in the gap), with the EDC/ECC
+of each touched sector re-encoded ([patch chain](../randomizer-internals.md#the-patch-chain)).
+Alpha maps to the PSX STP bit ([the rule](../../formats/tim.md#alpha---stp-mapping)).
 
-**LZS-tier fits.** A compressed texture is replaced by splicing the encoded
-TIM into the decoded section and recompressing the whole section with
-`psx_lzs::compress_optimal`. The write happens only when the new stream
-fits the retail stream's byte footprint; otherwise the command fails with the
-exact byte counts and writes nothing. In practice there is headroom - the
-optimal re-packer beats the retail compressor on every section measured - but
-a low-redundancy replacement image can still exceed it.
+After a replacement the command re-reads the patched texture and checks that it decodes
+pixel-exactly to the input (skipped when `--quantize` changed pixels). The site's [ROM-patcher
+page](../randomizer.md#in-the-browser) runs the same code in the browser: it scans the disc for
+every texture with thumbnails, previews the original and the replacement as the game will show
+them, and queues the swaps beside the randomizer options.
 
-**The battle tier is not TIMs.** The party's in-battle character art lives
-in the player battle files (PROT 863..866) as headerless 4bpp blocks - no
-magic word, geometry supplied by the loader - so no offset addresses it and
-neither TIM catalog finds it. It shares the three subcommands under
-`--tier battle` / `--battle-slot <record | header0 | header1>`, with two
-rules of its own: the recompression budget is the record's **slot
-allocation** (the descriptor chain pins every later record, so nothing may
-grow), and a block carries several 16-colour palettes, of which a
-replacement rewrites only the one it was exported through. Details:
+### Textures with several palettes
+
+A 4bpp TIM with several palettes holds several colourings of one set of indices, and the game
+picks a palette per sprite. A replacement rewrites only the palettes it changes.
+`tim-export --format composite|strip|indexed` writes files that hold every palette (`--clut K` /
+`--in-game` select the view), and `tim-replace` recognises each shape. `tim-palette-map` prints
+which palette the game draws each region of the menu and battle UI sheet with, from the SCUS
+widget table. Workflow and rules:
+[`textures-and-fonts.md`](../translation/textures-and-fonts.md#multi-palette-textures).
+
+### Compressed textures
+
+A compressed texture is replaced by putting the encoded TIM into the decoded section and
+recompressing the whole section with `psx_lzs::compress_optimal`. The write happens only when the
+new stream fits the retail stream's bytes; otherwise the command fails with the byte counts and
+writes nothing. The optimal re-packer beats the retail compressor on every section measured, so
+there is usually room, but an image with little repetition can still exceed it.
+
+### Party battle art
+
+The party's character art in battle is in the player battle files (PROT 863..866) as headerless
+4bpp blocks. It has no magic word and the loader supplies its geometry, so neither TIM catalog
+finds it. The three commands reach it with `--tier battle` /
+`--battle-slot <record | header0 | header1>`. Two rules differ: the recompressed record must fit
+its slot allocation, because the descriptor chain fixes the position of every later record; and a
+block has several 16-colour palettes, of which a replacement rewrites only the one it was exported
+through. Details:
 [`formats/battle-data-pack.md`](../../formats/battle-data-pack.md#the-upload-block-is-not-a-tim).
 
 ```bash
@@ -129,66 +130,49 @@ legaia-patcher tim-export  --input DISC.bin --entry 864 --battle-slot 14 -o armb
 legaia-patcher tim-replace --input DISC.bin --entry 864 --battle-slot 14 --png armband.png --patch out.ppf
 ```
 
-After a non-dry-run replacement the command re-reads the patched texture and
-verifies it decodes pixel-exactly to the input (skipped when `--quantize`
-folded pixels). The same pipeline runs client-side on the site's
-[ROM-patcher page](../randomizer.md#in-the-browser): scan the disc for every texture (with
-thumbnails), preview original vs replacement as the game will display it, and
-queue swaps alongside the randomizer options - nothing is uploaded.
+The browser grid lists this family as `battle-equip`, with the slot in its
+`(entry, section, offset)` coordinate: a descriptor index in `section`, and `record[0]` block `n`
+as `-1 - n`. Rows are labelled from the disc's item-name table, so typing `terra` in the search
+box finds Noa's Ra-Seru armband.
 
-The browser grid lists this tier under the family id `battle-equip`, with the
-same slot addressing folded into its `(entry, section, offset)` coordinate: a
-descriptor index in `section`, and `record[0]` block `n` as `-1 - n`. Its rows
-are labelled from the disc's own item-name table, so the search box reaches
-them by the equipment's name rather than by coordinate - typing `terra` finds
-Noa's Ra-Seru armband.
+### Monster pages
 
-**The monster tier is not TIMs either.** Every enemy and boss wears one 4bpp
-page inside its own LZS-compressed slot of the monster archive (PROT 867), as a
-bare `[15 x 16 BGR555][w*h/2 bytes]` pool - no magic word, and the page rect
-comes from the loader's `StoreImage` call. The TIM catalogs report a handful of
-rows in that entry and every one of them sits in the unused tail slots past the
-last monster, so before this family the whole bestiary was unreachable from any
-texture tool. 186 pages enumerate: 149 are 128x256 and 37 are 256x256. The
-browser grid lists them under the family id `monster`, addressed
-`(entry 867, section = 1-based monster id, offset = pool offset)`, and labels
-each row `"<name> #<id>"` - the id belongs in the label because retail reuses
-names freely (three monsters are called Songi, six are called Cort), so
-`songi` reaches all three fights and `songi #179` reaches the transformed form.
+Every enemy and boss has one 4bpp page inside its own LZS-compressed slot of the monster archive
+(PROT 867), as a bare `[15 x 16 BGR555][w*h/2 bytes]` pool. It has no magic word, and the page
+rect comes from the loader's `StoreImage` call. (The few rows that the TIM catalogs report in that
+entry are in unused tail slots past the last monster.) There are 186 pages, 149 of 128x256 and 37
+of 256x256. The browser grid lists them as the family `monster`, addressed `(entry 867, section =
+1-based monster id, offset = pool offset)` and labelled `"<name> #<id>"`, because retail reuses
+names: three monsters are called Songi and six Cort.
 
-Two rules of its own, both consequences of the format:
+The format has two rules of its own:
 
-- **No page has one colouring.** A primitive picks a palette with its CBA
-  column, so a texel's colour is a property of the polygon that samples it.
-  The grid decodes through a per-texel ownership map built by walking the
-  embedded TMD: a texel goes to the polygon whose UV *polygon* contains it
-  (lowest palette id wins a contested texel, one texel of dilation covers
-  nearest-texel sampling at an island's edge), and a texel no polygon claims
-  decodes transparent. Containment rather than the UV bounding box, because a
-  page is art islands with filler between them and a box around a diagonal
-  face swallows the filler beside it. Decoding a whole page through palette 0
-  instead - the obvious convention - paints the 44% of Songi #179's page that
-  lives on indices 14 and 15 pure red and pure green: that green/red
-  checkerboard is retail's own filler seen through a palette nothing reads it
-  with, not a decode fault and not a marker the exporter adds. (Songi #76's
-  filler is neutral, which is why it never showed one.) The composite leaves
-  ~2.8% of #179's page reading lurid where a box-based cover left ~6.8%.
-- **The palettes are never rewritten.** A monster's CLUT region uploads to
-  VRAM verbatim, so the `0x8000` bit in an entry is live semi-transparency
-  state the GPU samples - and an RGBA image cannot express it. (Measured
-  across the retail archive: 996 of 27,097 non-zero entries carry bit 15, 151
-  of them exactly `0x8000`, opaque black.) A replacement therefore re-indexes
-  each texel within the colours its own region already holds, exactly or -
-  with `--quantize` - through the nearest one. The fit budget is the fixed
-  `0x14000` archive slot; an overage is reported with its byte count and
-  nothing is written. Port `legaia_texture_replace::monster_texture`; page decode
-  `legaia_actor_formats::monster_archive::MonsterPage`.
+- **A page uses several palettes.** Each polygon picks a palette with its CBA column, so the grid
+  decodes through a map of which polygon uses each texel, built from the embedded TMD. A texel
+  belongs to the polygon whose UV outline contains it; the lowest palette id takes a shared texel,
+  one texel of dilation covers nearest-texel sampling at the edges, and a texel that no polygon
+  uses decodes as transparent.
+- **The palettes are not rewritten.** A monster's CLUT region uploads to VRAM unchanged, and the
+  `0x8000` bit of an entry is semi-transparency state that an RGBA image cannot express. (In the
+  retail archive, 996 of 27,097 non-zero entries have bit 15, 151 of them exactly `0x8000`, opaque
+  black.) A replacement therefore maps each texel to the colours its own region already holds,
+  exactly, or with `--quantize` to the nearest one.
+
+The recompressed page must fit the fixed `0x14000` archive slot; if it does not, the command
+reports the byte count and writes nothing. Port `legaia_texture_replace::monster_texture`; page
+decode `legaia_actor_formats::monster_archive::MonsterPage`.
+
+As an example of the first rule, 44% of Songi #179's page uses indices 14 and 15, and decoding the
+whole page through palette 0 paints that part pure red and pure green. It is retail's own filler
+seen through a palette that nothing draws it with. (Songi #76's filler is neutral and does not
+show this.) A cover built from UV bounding boxes also includes the filler beside diagonal faces:
+it left about 6.8% of #179's page in those colours, against about 2.8% for the polygon outlines.
 
 ## Custom monster models
 
-Replace a monster's whole 3D model - mesh, texture page, and baked
-vertex shading - with a user-authored one (`monster_model` codec in
-`crates/asset`, `monster-model` subcommand in `crates/patcher`):
+A monster's whole 3D model (mesh, texture page and baked vertex shading) can be replaced with an
+edited one. This is available in the CLI only (`monster_model` codec in `crates/asset`,
+`monster-model` subcommand in `crates/patcher`):
 
 ```bash
 legaia-patcher monster-model --input DISC.bin --id 164 --export lu    # -> lu.obj / lu.mtl / lu.png
@@ -198,54 +182,56 @@ legaia-patcher monster-model --input DISC.bin --id 164 \
     [--output patched.bin] [--patch out.ppf]
 ```
 
-The export is a Wavefront OBJ (one `o part_NN` group per TMD object, raw
-GTE units y-down, per-vertex baked colours as OBJ extended `v x y z r g b`,
-UVs in the 256-texel tpage space) plus the 4bpp texture page rendered to
-RGBA through each texel's owning palette. Material names carry the render
-state - `skin_pNN` (opaque, reading CLUT `NN`), `skin_semi_abrN_pNN`
-(semi-transparent with GPU blend rate `N`), `flat` (untextured) - so a
-round trip reproduces the retail palette partition exactly, and a modder
-can steer faces onto specific palettes; faces without a `_pNN` hint are
-palletized automatically (greedy, seam-aware, at most 15 sixteen-colour
-CLUTs).
+### The exported files
 
-The ids `0xB3..=0xBA` (Songi's third form, the Cort forms, Koru) also have
-faces that sample the shared boss effect page rather than their own pool
-([`battle.md`](../../subsystems/battle.md#the-boss-effect-page)). Those export
-as `boss_pNN` / `boss_semi_abrN_pNN` (`NN` = one of the boss page's 16
-palettes) and re-import onto the boss page's CLUT row and texture-page
-column with their UVs verbatim; they claim no texel of the editable page.
-The export writes `<stem>_boss.png`, a render of that page for the editor
-to display. It is reference only: other ids and the Mystic Shield share the
-page, so `--obj` never writes it back.
+The export is a Wavefront OBJ plus the 4bpp texture page rendered to RGBA through each texel's
+owning palette. The OBJ has one `o part_NN` group per TMD object, raw GTE units with y down,
+per-vertex baked colours as extended `v x y z r g b` lines, and UVs in the 256-texel tpage space.
+Material names carry the render state, so a round trip reproduces the retail palettes and a modder
+can put faces on chosen palettes:
 
-**The part-count law.** Battle animations pose TMD objects rigidly **by
-index** - there is no skeleton hierarchy, each part gets an absolute
-translation + rotation per frame ([`formats/monster-animation.md`](../../formats/monster-animation.md)).
-A replacement that keeps the retail object count therefore performs every
-retail move - idle, flinches, knockdown, victory, and the streamed
-special-move choreography - with zero animation work, which is what makes
-model replacement a data-only edit. The importer rejects a wrong part
-count; each part should also keep roughly the retail origin-to-extremity
-extents (exported geometry shows them) or joints visibly gap mid-pose.
+| Material | Meaning |
+|---|---|
+| `skin_pNN` | opaque, reading CLUT `NN` |
+| `skin_semi_abrN_pNN` | semi-transparent with GPU blend rate `N` |
+| `flat` | untextured |
+| `boss_pNN` / `boss_semi_abrN_pNN` | reads the shared boss effect page, palette `NN` of 16 |
 
-**Size guards.** The rebuilt block (mesh + entries + pool, every offset
-fixed up by `monster_archive::replace_mesh_and_pool`) may not grow past
-the retail decoded size without `--allow-grow` - the battle heap budget is
-tuned to retail data and the loader's allocation is unchecked (the OOM
-freeze in [`subsystems/battle.md`](../../subsystems/battle.md)). The re-packed
-LZS stream must fit the fixed `0x14000` archive slot either way; the write
-is the same in-place `patch_monster_slot` edit `monster-block` uses, and
-the command verifies the patched image re-decodes (part count + every
-animation) before reporting success.
+Faces without a `_pNN` suffix get palettes automatically (greedy, seam-aware, at most 15
+sixteen-colour CLUTs).
 
-Two worked examples ship in the repo. The **Twintail Duelist**
-(`data/models/twintail_duelist/`, generator
-`scripts/models/generate_twintail_duelist.py`) is an original character
-rigged to Lu Delilas's 15-part skeleton, used by the
-`monster_model_real` disc oracle. `scripts/models/lu_twintails_mod.py`
-is the surgical variant: it appends twintails to the *retail* Lu's
-exported OBJ, harvesting UVs from her own hair faces so the texture page
-and palettes stay untouched (the output is disc-derived and stays
-local). Model replacement is CLI-only (the browser ROM-patcher page does
-not expose it).
+The `boss_` materials appear on the ids `0xB3..=0xBA` (Songi's third form, the Cort forms, Koru),
+some of whose faces sample the shared [boss effect
+page](../../subsystems/battle.md#the-boss-effect-page) instead of their own pool. They re-import
+onto that page's CLUT row and texture-page column with their UVs unchanged and use no texel of the
+editable page. The export writes `<stem>_boss.png`, a render of the shared page for the editor to
+display. It is reference only: other ids and the Mystic Shield use the page too, so `--obj` never
+writes it back.
+
+### Parts and animation
+
+Battle animations pose TMD objects rigidly by index. There is no skeleton hierarchy; each part
+gets an absolute translation and rotation per frame
+([`formats/monster-animation.md`](../../formats/monster-animation.md)). A replacement with the
+retail number of parts therefore performs every retail move without any animation work, and the
+importer rejects a different count. Each part should also keep roughly the retail extents from its
+origin, which the exported geometry shows; otherwise joints open gaps during a pose.
+
+### Size limits
+
+The rebuilt block (mesh, entries and pool, with every offset corrected by
+`monster_archive::replace_mesh_and_pool`) may not exceed the retail decoded size without
+`--allow-grow`. The battle heap is sized for retail data and its allocation is unchecked, so a
+larger block can freeze the game ([`subsystems/battle.md`](../../subsystems/battle.md)). The
+recompressed stream must also fit the fixed `0x14000` archive slot. The write is the in-place
+`patch_monster_slot` edit that `monster-block` uses, and the command checks that the patched image
+decodes again (part count and every animation) before it reports success.
+
+### Examples
+
+- The Twintail Duelist (`data/models/twintail_duelist/`, generator
+  `scripts/models/generate_twintail_duelist.py`) is an original character rigged to Lu Delilas's
+  15-part skeleton. The `monster_model_real` disc oracle uses it.
+- `scripts/models/lu_twintails_mod.py` adds twintails to the retail Lu's exported OBJ, with UVs
+  taken from her own hair faces, so the texture page and palettes do not change. Its output is
+  derived from the disc and stays local.

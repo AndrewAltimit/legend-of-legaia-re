@@ -1,7 +1,7 @@
 <header class="page-header">
   <div class="breadcrumb"><a href="../index.html">home</a> &middot; <a href="index.html">formats</a> &middot; STR FMV table</div>
   <h1>In-RAM STR FMV file tables <span class="tag tag-done">Confirmed</span></h1>
-  <p class="lede">When the game plays a movie - the intro, the Mist rolling over Rim Elm, the Genesis Tree reviving - which file does it open, which stretch of it plays, and where does the player land afterwards? A single 23-slot <em>FMV dispatch table</em> inside the cutscene overlay answers all three. Each numbered cutscene maps to a movie file path, a <strong>frame range</strong> - one <code>.STR</code> file (the PlayStation's streaming-movie format) can carry several cutscenes back-to-back - and a return scene. Nine slots cover every movie on the retail disc; the rest are leftover developer test slots.</p>
+  <p class="lede">The game selects a movie through a table of 23 slots in the cutscene overlay. Each slot gives the path of a movie file, a frame range and the scene to return to. One <code>.STR</code> file, the PlayStation's streaming-movie format, can hold several movies one after another. Nine slots cover every movie on the retail disc, and the others are developer test slots.</p>
 </header>
 
 <section class="doc-section" id="at-a-glance">
@@ -10,7 +10,7 @@
     <dt>In the game</dt><dd>Every full-motion video: the attract intro and the eight story movies, plus which field scene the game returns to when each ends.</dd>
     <dt>Where</dt><dd>PROT 0970 (the STR / MDEC overlay) at link base <code>0x801CE818</code>: path strings at <code>0x801CE810</code>, return-scene labels at <code>0x801CE8AC</code>, the dispatch table at <code>0x801D0A6C</code> (23 &times; 32 B)</dd>
     <dt>Magic</dt><dd>None - static initialised data in the cutscene overlay's data section (an overlay is a chunk of code + data loaded into RAM on demand)</dd>
-    <dt>Retail reader</dt><dd>Selector in the master dispatch + the play loop (<a href="#how-we-know">how we know</a>)</dd>
+    <dt>Retail reader</dt><dd>Selector in the master dispatch + the play loop (<a href="#how-we-know">evidence</a>)</dd>
     <dt>In the port</dt><dd><code>legaia_game_tables::fmv_dispatch</code></dd>
     <dt>Confidence</dt><dd>Confirmed - stride and layout pinned from the PROT 0970 disc bytes, byte-identical in the resident RAM capture; every field cross-validated against the play loop's reads; the retail <code>fmv_id 0..=8</code> range pinned by nine trigger save states.</dd>
   </dl>
@@ -76,7 +76,7 @@
   </table>
   <p>Because the table is static initialised data in PROT 0970, not a structure built at runtime, it decodes straight from the disc with no capture needed. <code>path_ptr</code> resolves into the path-string table at the overlay start (<code>0x801CE818</code>).</p>
   <p>The <code>+0x18</code>/<code>+0x1C</code> pair is the one place the record can be <strong>overruled</strong>: it sizes the decode rects once, then from the first demuxed frame onward the play loop overwrites the rects' width and height from the STR sector header's own <code>+0x10</code> / <code>+0x12</code> fields. A slot whose dimensions disagree with the movie loses (<a href="../subsystems/cutscene-internals.html#engine-port---psx_mdecstr_player">cutscene subsystem</a>).</p>
-  <aside class="callout callout-trap"><p class="callout-title">Trap: the stride is 32 bytes, not 64</p><p>The disc bytes and the resident RAM capture both encode <code>sll v0,v0,0x5</code>, and under that stride every movie on the disc is dispatched. A 64-byte reading pairs wrong slot halves and leaves <code>MV2</code> / <code>MV5</code> unreferenced.</p></aside>
+  <aside class="callout callout-trap"><p class="callout-title">The stride is 32 bytes, not 64</p><p>The disc bytes and the resident RAM capture both encode <code>sll v0,v0,0x5</code>, and under that stride every movie on the disc is dispatched. A 64-byte reading pairs wrong slot halves and leaves <code>MV2</code> / <code>MV5</code> unreferenced.</p></aside>
   <details class="disclosure">
     <summary>Every word of the record is a play-loop input</summary>
     <div class="disclosure-body">
@@ -101,7 +101,7 @@
 </section>
 
 <section class="doc-section" id="mapping" data-doc-sub="authoritative-runtime-mapping">
-  <h2>The nine retail movies (and the dev slots)</h2>
+  <h2>Movie slots</h2>
   <table class="param-table">
     <thead><tr><th><code>fmv_id</code></th><th>Movie</th><th>Frames</th><th>Post-play hand-off</th></tr></thead>
     <tbody>
@@ -151,7 +151,7 @@
 </section>
 
 <section class="doc-section" id="per-scene-triggers" data-doc-sub="per-scene-trigger-assignment-disc-sourced">
-  <h2>Which scene fires which movie</h2>
+  <h2>Movies by scene</h2>
   <p>The <code>fmv_id</code> each scene fires is <strong>inline script data</strong>, not a runtime value: the trigger op carries its id as a literal <code>i16</code> operand, so walking every scene MAN's scripts with the field-VM disassembler recovers the full assignment straight from the disc. (A MAN is a scene's script-and-tables asset.)</p>
   <table class="param-table">
     <thead><tr><th>Scene (extraction entry)</th><th><code>fmv_id</code></th><th>Movie segment</th><th>Returns to</th></tr></thead>
@@ -168,16 +168,16 @@
   </table>
   <p>One trigger op per scene; no other scene MAN carries one. <code>fmv_id 0</code> (the <code>MV1.STR</code> intro) fires from the title/new-game path, not from a scene script.</p>
   <ul class="bullets">
-    <li><strong>Where the ops sit.</strong> <code>asset field-op-census extracted/PROT --only '4C E2' --context</code> lists each op in its record, and every one sits in a partition-2 record, the kind op <code>0x44</code> spawns (<code>town01</code> <code>P2[25]</code>, <code>uru</code> <code>P2[37]</code>).</li>
-    <li><strong>The port's walk.</strong> <code>legaia_engine_field::man_field_scripts::scene_fmv_triggers</code>, the sibling of the <code>0x3F</code>-destination walk, reaches the bundle MANs' ops by walking on from the partition-1 starts. The disc-gated <code>scene_fmv_triggers_disc</code> test pins it over all 88 bundle MANs.</li>
-    <li><strong><code>0373_taiku</code> is the one carrier outside a bundle.</strong> It is a DATA_FIELD stream whose first chunk is an uncompressed type-3 MAN, which is why a raw byte sweep sees this op and no other. It is ordinary script, <code>P2[28]</code> at <code>+0x20</code>: set BGM, raise system flag <code>0x55A</code>, <code>4C E2 05 00 00 00</code>, then park.</li>
-    <li><strong>Captured firings.</strong> A playthrough capture observes <code>taiku</code> entering StrInit (game mode <code>0x1A</code>) with <code>_DAT_8007BA78 = 5</code> and, exactly per the slot-5 hand-off, returning to mode 2 with no scene-name write, so play resumes in <code>taiku</code> itself. The same captures observe the <code>garmel</code> &rarr; 2 and <code>dohaty</code> &rarr; 4 firings at mode <code>0x1A</code> with their documented <code>map01</code> / <code>map02</code> returns.</li>
-    <li><strong>None is vestigial.</strong> The <code>town0d</code> / <code>uru</code> / <code>jouine</code> triggers play <code>MV4</code> / <code>MV5</code> / <code>MV6</code>; they are not leftover pointers at cut movies.</li>
+    <li>Where the ops sit: <code>asset field-op-census extracted/PROT --only '4C E2' --context</code> lists each op in its record, and every one sits in a partition-2 record, the kind op <code>0x44</code> spawns (<code>town01</code> <code>P2[25]</code>, <code>uru</code> <code>P2[37]</code>).</li>
+    <li>The port's walk: <code>legaia_engine_field::man_field_scripts::scene_fmv_triggers</code>, the sibling of the <code>0x3F</code>-destination walk, reaches the bundle MANs' ops by walking on from the partition-1 starts. The disc-gated <code>scene_fmv_triggers_disc</code> test pins it over all 88 bundle MANs.</li>
+    <li><code>0373_taiku</code> is the one carrier outside a bundle. It is a DATA_FIELD stream whose first chunk is an uncompressed type-3 MAN, which is why a raw byte sweep sees this op and no other. It is ordinary script, <code>P2[28]</code> at <code>+0x20</code>: set BGM, raise system flag <code>0x55A</code>, <code>4C E2 05 00 00 00</code>, then park.</li>
+    <li>Captured firings: a playthrough capture observes <code>taiku</code> entering StrInit (game mode <code>0x1A</code>) with <code>_DAT_8007BA78 = 5</code> and, exactly per the slot-5 hand-off, returning to mode 2 with no scene-name write, so play resumes in <code>taiku</code> itself. The same captures observe the <code>garmel</code> &rarr; 2 and <code>dohaty</code> &rarr; 4 firings at mode <code>0x1A</code> with their documented <code>map01</code> / <code>map02</code> returns.</li>
+    <li>None is vestigial: the <code>town0d</code> / <code>uru</code> / <code>jouine</code> triggers play <code>MV4</code> / <code>MV5</code> / <code>MV6</code>; they are not leftover pointers at cut movies.</li>
   </ul>
 </section>
 
 <section class="doc-section" id="per-str-fmv-trigger-corpus">
-  <h2>The trigger corpus: nine save states, one per movie</h2>
+  <h2>Trigger save states</h2>
   <p>Nine save states, each captured right before an FMV begins playing, pin the trigger-side state for every <code>fmv_id</code> in <code>0..=8</code> - exactly the retail slot range. Each save holds:</p>
   <div class="table-wrap"><table>
     <thead><tr><th>Global / state</th><th>Value</th><th>Meaning</th></tr></thead>
@@ -195,9 +195,9 @@
 </section>
 
 <section class="doc-section" id="dir-cache">
-  <h2>The look-alike table: libcd's directory cache</h2>
+  <h2>libcd directory cache</h2>
   <aside class="callout callout-trap">
-    <p class="callout-title">Trap: the neighbouring table is libcd's file cache</p>
+    <p class="callout-title">Neighbouring table</p>
     <p>A second, unrelated table shares the overlay's data section and has been mistaken for the FMV table: libcd's <code>CdSearchFile</code> per-directory file cache (libcd is the CD-ROM library of PsyQ, the PlayStation SDK) at <code>0x801CAE08</code>. It holds one 24-byte <code>CdlFILE</code> record per file of the last-searched directory: 4-byte BCD location, 4-byte size, 16-byte name.</p>
     <p>It starts with the <code>.</code> / <code>..</code> entries; the contents change with whatever directory was searched last (the <code>XA</code> directory at the title screen, <code>MOV</code> during a movie). It describes the disc filesystem, not the cutscenes.</p>
   </aside>
@@ -217,7 +217,7 @@
     </tbody>
   </table></div>
   <p>The <code>.</code> / <code>..</code> entries sit at <code>0x801CAE08</code> / <code>0x801CAE20</code>, and the first named file record at <code>0x801CAE38</code>. Convert <code>CdlLOC</code> to an LBA with the standard identity <code>LBA = ((M*60)+S)*75 + F - 150</code>.</p>
-  <aside class="callout callout-trap"><p class="callout-title">Trap: a name-first parse is phase-shifted 8 bytes</p><p>Reading 24-byte records with the name at <code>+0x00</code> and the location at <code>+0x10</code> pairs each name with the <em>next</em> record's location. That manufactures an apparent one-entry shift ("<code>MV1</code> points at disc <code>MV2</code>", "<code>MV6</code> points at <code>XA15.XA</code>"). At the <code>CdlFILE</code> phase every record is self-consistent: <code>MV1.STR;1</code> carries MV1's own LBA and size.</p></aside>
+  <aside class="callout callout-trap"><p class="callout-title">A name-first parse is phase-shifted 8 bytes</p><p>Reading 24-byte records with the name at <code>+0x00</code> and the location at <code>+0x10</code> pairs each name with the <em>next</em> record's location. That manufactures an apparent one-entry shift ("<code>MV1</code> points at disc <code>MV2</code>", "<code>MV6</code> points at <code>XA15.XA</code>"). At the <code>CdlFILE</code> phase every record is self-consistent: <code>MV1.STR;1</code> carries MV1's own LBA and size.</p></aside>
   <p>The <code>legaia_game_tables::str_fmv_table</code> parser reads that name-first window (its <code>bcd_msf</code> is the <em>following</em> record's location). Treat it as a capture-forensics helper, not a format decoder.</p>
   <p>A third copy of the six MV files appears nearby in full ISO9660 directory-record form (<code>0x801CCA80</code>, 56-byte stride): the raw sectors backing the parsed cache.</p>
 </section>
@@ -242,7 +242,7 @@ assert_eq!(table.engine_path(10), None); // MOV15.STR, not on the retail disc</c
 </section>
 
 <section class="doc-section" id="how-we-know">
-  <h2>How we know</h2>
+  <h2>Evidence</h2>
   <details class="disclosure"><summary>Evidence by claim</summary>
   <div class="table-wrap"><table>
     <thead><tr><th>Subject</th><th>Evidence</th></tr></thead>

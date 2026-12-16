@@ -1,31 +1,30 @@
 <header class="page-header">
   <div class="breadcrumb"><a href="../index.html">home</a> &middot; <a href="index.html">subsystems</a> &middot; a cast, end to end</div>
   <h1>A cast, end to end</h1>
-  <p class="lede">One Seru spell crosses four pieces of the battle code before its damage lands: the command flow that asks what to do, the action queue that records the answer, the action state machine that plays it out, and a small cast module paged off the disc for the summon itself. Each has its own page. This one follows a single cast through all four, so the hand-offs between them are in one place.</p>
+    <p class="lede">This page follows one Seru spell through the battle code, from the menu to the end of the action. Four parts of the code are involved: the command flow takes the player's choice, the action queue stores it, the action state machine plays it, and a cast module loaded from the disc runs the summon. Each part has its own page; this one shows how they connect.</p>
 </header>
 
 <section class="doc-section" id="at-a-glance">
   <h2>At a glance</h2>
   <dl class="kv">
-    <dt>Asks</dt><dd>Command flow <code>FUN_801D0748</code>, state byte <code>ctx[+0x06]</code> (<a href="battle-command-flow.html">command flow</a>)</dd>
-    <dt>Records</dt><dd>The acting seat's action bytes: category <code>+0x1DE</code>, spell id <code>+0x1DF</code>, target <code>+0x1DD</code> (<a href="battle-action-queue.html">action queue</a>)</dd>
-    <dt>Plays out</dt><dd>Action state machine <code>FUN_801E295C</code>, state byte <code>ctx[+0x07]</code> (<a href="battle-action.html">action state machine</a>)</dd>
-    <dt>Choreographs</dt><dd>One of 64 cast modules, PROT <code>0903..=0966</code>, paged into slot B at <code>0x801F69D8</code>, phase byte <code>ctx[+0x279]</code> (<a href="cast-module.html">cast modules</a>)</dd>
-    <dt>Ends</dt><dd>The Done band: the HP-bar settle gate in <code>0x51</code>, then the end-of-action gate <code>0x5A</code> (<a href="battle-action-exit-gates.html">exit gates</a>)</dd>
+    <dt>Command</dt><dd>Command flow <code>FUN_801D0748</code>, state byte <code>ctx[+0x06]</code> (<a href="battle-command-flow.html">command flow</a>)</dd>
+    <dt>Queue</dt><dd>The acting seat's action bytes: category <code>+0x1DE</code>, spell id <code>+0x1DF</code>, target <code>+0x1DD</code> (<a href="battle-action-queue.html">action queue</a>)</dd>
+    <dt>Action</dt><dd>Action state machine <code>FUN_801E295C</code>, state byte <code>ctx[+0x07]</code> (<a href="battle-action.html">action state machine</a>)</dd>
+    <dt>Module</dt><dd>One of 64 cast modules, PROT <code>0903..=0966</code>, paged into slot B at <code>0x801F69D8</code>, phase byte <code>ctx[+0x279]</code> (<a href="cast-module.html">cast modules</a>)</dd>
+    <dt>End</dt><dd>The Done band: the HP-bar settle gate in <code>0x51</code>, then the end-of-action gate <code>0x5A</code> (<a href="battle-action-exit-gates.html">exit gates</a>)</dd>
     <dt>Port</dt><dd><code>engine-battle-menus</code> (command flow), <code>engine-battle-vm::battle_action</code> (one enum value per retail state byte), <code>engine-cast</code> (module ticks, cameras, the cast-arm kernels)</dd>
   </dl>
-  <p>Three words recur. <code>ctx[+N]</code> is byte <code>N</code> of the <a href="../reference/glossary.html#t-battle-context-ctx">battle context</a>, the block of memory a battle allocates for itself. A <strong>seat</strong> is one combatant&rsquo;s slot, and a bare <code>+N</code> is a byte of that combatant&rsquo;s record. A <strong>band</strong> is a contiguous range of values of the action state byte that one kind of action walks through.</p>
+    <p>Terms: <code>ctx[+N]</code> is byte <code>N</code> of the <a href="../reference/glossary.html#t-battle-context-ctx">battle context</a>, the block of memory a battle allocates for itself. A <strong>seat</strong> is one combatant&rsquo;s slot, and a bare <code>+N</code> is a byte of that combatant&rsquo;s record. A <strong>band</strong> is a contiguous range of values of the action state byte that one kind of action walks through.</p>
 </section>
 
 <section class="doc-section" id="the-path">
-  <h2>The path: one opening, three bands, one ending</h2>
-  <p>Three bands leave the cast's opening states. Which one a cast takes is decided by the spell, not by who casts it:</p>
+    <h2>Overview</h2>
+  <p>Every cast begins with the same three states and ends with the same three. Between them it goes through one of three bands, depending on the spell:</p>
   <ul class="bullets">
     <li>a party Seru spell carries the summon flag and enters the <strong>summon band</strong>;</li>
-    <li>a capture-class spell (its record's first byte is <code>'c'</code>) enters the <strong>capture band</strong>;</li>
-    <li>every other cast - most monster spells - runs the plain <strong>effect-driver band</strong>.</li>
-  </ul>
-  <p>The two module bands are the only states that hand control to code outside the battle overlay.</p>
+    <li>a capture-class spell (its record's first byte is <code>'c'</code>)  enters the <strong>capture band</strong>;</li>
+      <li>every other cast, including most monster spells, uses the <strong>effect-driver band</strong>.</li>
+    </ul>
   <figure class="diagram">
     <svg viewBox="0 0 880 520" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="A cast's path. The command flow's ring, magic window, target cursor and commit log write the action bytes. The action state machine's seed state 0x0C dispatches to cast begin 0x28, which debits MP, and pre-cast 0x29, which runs the party cast trigger. From there the cast takes one of three bands: the effect-driver cast 0x2A to 0x2E, the summon band 0x32 to 0x38, or the capture band 0x6E to 0x71. The summon and capture bands tick a cast module paged into slot B every frame until it returns zero. All three bands meet at the Done band: cleanup 0x50, the fade-down and HP-bar settle gate 0x51, and the end-of-action gate 0x5A, which hands over to the next actor or ends the round.">
       <defs><marker id="cp-arrow" class="dg-arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0,0 L10,5 L0,10 z"/></marker></defs>
@@ -89,14 +88,14 @@
       <path class="dg-edge" d="M260 478 L298 478" marker-end="url(#cp-arrow)"/>
       <path class="dg-edge" d="M570 478 L608 478" marker-end="url(#cp-arrow)"/>
     </svg>
-    <figcaption>Only the summon and capture bands leave the battle overlay: the module ticks every frame and the band moves on when it returns zero. A Seru absorbed by the killing blow detours <code>0x51</code> through the <code>0x52</code> banner hold. Not drawn: the applier band <code>0x3C..0x40</code>, which items and the low elemental spell records take from the seed, and Spirit (<code>0x46..0x48</code>).</figcaption>
+    <figcaption>Only the summon and capture bands leave the battle overlay: the module ticks every frame and the band moves on when it returns zero. If the killing blow absorbed a Seru, <code>0x51</code> is followed by the banner state <code>0x52</code>. Not drawn: the applier band <code>0x3C..0x40</code>, which items and the low elemental spell records take from the seed, and Spirit (<code>0x46..0x48</code>).</figcaption>
   </figure>
 </section>
 
 <section class="doc-section" id="asking">
-  <h2>1. Asking: the command flow</h2>
-  <p>The round prompt and the D-pad command ring are one state byte, <code>ctx[+0x06]</code>. Right on the ring is the Ra-Seru magic arm, which opens the magic window; the window commits through its own target sub-cursor, and the commit log at the screen's edge records the choice until the last party member has one and the player confirms.</p>
-  <p>Nothing has been cast at this point. What the flow leaves behind is three bytes on the acting seat:</p>
+    <h2>1. Command flow</h2>
+  <p>The round prompt and the D-pad command ring are one state byte, <code>ctx[+0x06]</code>. Right on the ring is the Ra-Seru magic arm, which opens the magic window; the window commits through its own target sub-cursor, and the commit log at the screen's edge records the choice  until every party member has one and the player confirms.</p>
+  <p>The result of the command flow is three bytes in the acting seat's record:</p>
   <div class="table-wrap">
   <table class="data-table">
     <thead><tr><th>Byte</th><th>Holds</th><th>For a cast</th></tr></thead>
@@ -107,36 +106,33 @@
     </tbody>
   </table>
   </div>
-  <p>A monster reaches the same three bytes from its AI pick instead of a menu, which is why everything below is shared: the action state machine never asks who filled the bytes in.</p>
+    <p>For a monster, the AI writes the same three bytes. The rest of the process is the same for both sides.</p>
 </section>
 
 <section class="doc-section" id="opening">
-  <h2>2. Opening the cast: <code>0x0C</code>, <code>0x28</code>, <code>0x29</code></h2>
-  <p>Every cast runs the same three states before the bands part.</p>
-
-  <h3><code>0x0C</code>, the seed, picks the band</h3>
-  <p>The seed dispatches on the category. A magic action goes to <code>0x28</code>, with one exception: a low-class, low-id spell record (class byte below <code>0x14</code> and id below <code>0x65</code>) takes the applier band <code>0x3C</code> and is charged there just the same. The player Seru block <code>0x81..=0x8B</code> always fails the id test.</p>
+    <h2>2. Start of the cast: <code>0x0C</code>, <code>0x28</code>, <code>0x29</code></h2>
+  <h3><code>0x0C</code>: seed</h3>
+  <p>The seed dispatches on the category. A magic action goes to <code>0x28</code>, with one exception: a low-class, low-id spell record (class byte below <code>0x14</code> and id below <code>0x65</code>)  goes to the applier band <code>0x3C</code>, where its MP is also charged. The player Seru block <code>0x81..=0x8B</code> always fails the id test.</p>
   <p>The other categories leave here too: an attack goes to the strike band, an item to the applier band, Spirit and Run to their own.</p>
 
-  <h3><code>0x28</code>, cast begin, faces the target and takes the MP</h3>
+    <h3><code>0x28</code>: cast begin</h3>
   <ul class="bullets">
     <li>It turns the caster to face its target and sets a <code>0x14</code>-frame timer.</li>
-    <li>A group target degenerates onto the last one standing (the census's sole-survivor latches).</li>
-    <li>A monster caster raises its spell-name label.</li>
-    <li>MP comes off here, from the spell record's <code>+3</code> byte, halved or quartered by the MP-saving passives.</li>
+          <li>If only one target is left, a group target is replaced by that target (the census's sole-survivor latches).</li>
+      <li>For a monster, the name of the spell is shown.</li>
+      <li>The MP cost is subtracted, from the spell record's <code>+3</code> byte, halved or reduced by a quarter by the MP-saving passives.</li>
     <li>A capture-class spell leaves for <code>0x6E</code> at once and queues its module's load.</li>
   </ul>
 
-  <h3><code>0x29</code>, pre-cast, starts the animation and pages a summon</h3>
-  <p>Pre-cast counts the timer down, then runs the party cast trigger, which stages the caster's animation stream (not the outcome).</p>
-  <p>A summon flag (<code>+0x1E0 == 9</code>) sends it to <code>0x32</code>, and this is where a party summon's module is paged: loader argument <code>id - 0x79</code>, so Gimard (<code>0x81</code>) is PROT 0903.</p>
+    <h3><code>0x29</code>: pre-cast</h3>
+  <p>Pre-cast counts the timer down, then runs the party cast trigger, which starts the caster's animation.</p>
+  <p>A summon flag (<code>+0x1E0 == 9</code>)  leads to <code>0x32</code>. The module of a party summon is loaded at this point, with loader argument <code>id - 0x79</code>, so Gimard (<code>0x81</code>) is PROT 0903.</p>
 </section>
 
 <section class="doc-section" id="bands">
-  <h2>3. The three bands</h2>
-  <p>From here the cast runs one of three state ranges; all three end in the Done band.</p>
+    <h2>3. Cast bands</h2>
   <h3 id="effect-driver">Effect-driver cast, <code>0x2A..0x2E</code></h3>
-  <p>The ordinary monster spell. The action machine:</p>
+    <p>This band is used by ordinary monster spells. The action machine:</p>
   <ol class="seq">
     <li>walks <code>(clip, shot)</code> pairs off the queue;</li>
     <li>runs the cast-effect driver until the clip latch counts down;</li>
@@ -149,7 +145,7 @@
     <li><strong><code>0x32</code> invoke.</strong> Waits for the drive while the framing keeps walking, then stages clip <code>9</code> on the caster.</li>
     <li><strong><code>0x33</code> fade in.</strong> The summon close-up camera; on the clip's first effect record, the white flash-in and cue <code>0x63</code>.</li>
     <li><strong><code>0x34</code> freeze.</strong> Hides the party and the living monsters and calls the summon dispatch <code>FUN_801F1ED4</code>, whose phase 0 seats the creature in seat 7.</li>
-    <li><strong><code>0x35</code> sustain.</strong> Drains a band word, ducks the music to 75% (50% for the high spells), and calls the module every frame. It re-reads the word after the call, so a module that keeps re-seeding it holds the band: Theeder, Nighto, Zenoir and Aluru leave on an arm of their own, not after the word's <code>0x78</code> frames.</li>
+    <li><strong><code>0x35</code> sustain.</strong> Drains a band word, ducks the music to 75% (50% for the high spells), and calls the module every frame. It re-reads the word after the call, so a module can extend the band by writing a new value. Theeder, Nighto, Zenoir and Aluru do this and decide themselves when to leave; otherwise the band lasts <code>0x78</code> frames.</li>
     <li><strong><code>0x36</code> return.</strong> Holds while the module returns busy, un-hides the actors, and runs the Seru-magic level check.</li>
     <li><strong><code>0x37</code>, <code>0x38</code></strong>: wait for every actor to settle, write the fade sentinel, kill the fade primitive.</li>
   </ol>
@@ -165,37 +161,36 @@
 </section>
 
 <section class="doc-section" id="module">
-  <h2>4. Inside the module</h2>
-  <p>A cast module is a library with two entry points, a tick and a stager, both named by tables in the battle overlay. The tick is a dispatcher over the phase byte <code>ctx[+0x279]</code>: its arms (one case of the dispatch per phase) stage clips, spawn effect parts through the stager (move-VM opcode <code>0x20</code>), move the camera, roll damage and write stats, and it returns busy until a terminal arm clears the result.</p>
+    <h2>4. Cast module</h2>
+  <p>A cast module has two entry points, a tick and a stager, both named by tables in the battle overlay. The tick is a dispatcher over the phase byte <code>ctx[+0x279]</code>: its arms (one case of the dispatch per phase) stage clips, spawn effect parts through the stager (move-VM opcode <code>0x20</code>), move the camera, roll damage and write stats, and it returns busy until a terminal arm clears the result.</p>
   <aside class="callout callout-trap">
-    <p class="callout-title">Porting trap</p>
-    <p>A phase past the last arm returns busy forever, which is why a port that steps one arm too far parks the battle.</p>
+        <p class="callout-title">Phases past the last arm</p>
+    <p>If the phase byte goes past the last arm, the module returns busy forever and the battle hangs. A port has to avoid stepping too far.</p>
   </aside>
   <ul class="bullets">
-    <li><strong>The camera is the module's.</strong> No framing case of the action machine runs inside the bands; the module builds shots and drifts on the battle camera's own pose globals.</li>
-    <li><strong>The voice waits on the drive.</strong> A spoken line is CD-XA streamed off the disc, so a seek arm points the drive at it and a poll arm waits for the seek before the head cue starts the line - after the seek the battle had already queued for the caster's fanfare.</li>
-    <li><strong>Damage is baked in.</strong> Each hit calls a roll wrapper with a power constant from the module image, then clamps against the victim's HP and accumulates into the damage-popup word as it writes HP. A cast never reads the move-power table.</li>
+    <li><strong>Camera.</strong> The module controls the camera during its band, by writing the battle camera's pose globals. The action machine does not change the camera there.</li>
+      <li><strong>Voice.</strong> A spoken line is CD-XA streamed off the disc, so a seek arm points the drive at it and a poll arm waits for the seek  before the first cue starts the line. The battle has already queued a seek for the caster's fanfare, and that one is done first.</li>
+      <li><strong>Damage.</strong> Each hit calls a roll wrapper with a power constant from the module image, then clamps against the victim's HP and accumulates into the damage-popup word as it writes HP. A cast never reads the move-power table.</li>
   </ul>
   <p>The phase table, the clamp shapes, the seat-0 hardcode in the boss cinematics and the colour wash are on <a href="cast-module.html">cast modules</a>.</p>
 </section>
 
 <section class="doc-section" id="done">
-  <h2>5. Done: <code>0x50</code>, <code>0x51</code>, <code>0x5A</code></h2>
-  <p>Every band ends in the same three states.</p>
+    <h2>5. End of the cast: <code>0x50</code>, <code>0x51</code>, <code>0x5A</code></h2>
   <ol class="seq">
-    <li><strong><code>0x50</code> cleanup.</strong> Runs the final Heal revive, re-orders the round and stands the caster in its end pose.</li>
-    <li><strong><code>0x51</code> fade-down.</strong> Restores the audio level and waits for every HP readout to reach the HP it shows, with no timeout.</li>
+    <li><strong><code>0x50</code> cleanup.</strong> Runs the final Heal revive, re-orders the round and sets the caster's end pose.</li>
+    <li><strong><code>0x51</code> fade-down.</strong> Restores the audio level and waits, with no timeout, until every displayed HP figure has reached the actual HP.</li>
     <li><strong><code>0x5A</code> end-of-action gate.</strong> Clears the per-actor flags, tests for a wipe, and moves the turn cursor to the next actor or to the round boundary <code>0xFF</code>, which hands the battle back to the command flow.</li>
   </ol>
-  <p><strong>Why <code>0x51</code> can hang.</strong> The module's paired write of HP and the popup word is what lets the readout close, and a write that skips the pair is one of the two retail softlock classes (<a href="battle-action-exit-gates.html">exit gates</a>).</p>
-  <p><strong>The one detour.</strong> A killing blow that absorbed a Seru holds the &ldquo;acquired the power of&rdquo; banner in <code>0x52</code>.</p>
+    <p>The displayed figure can reach the actual HP only if the module wrote both HP and the popup word. A write that omits one of them leaves the battle waiting in <code>0x51</code>. This is one of the two kinds of softlock in retail (<a href="battle-action-exit-gates.html">exit gates</a>).</p>
+  <p>If the killing blow absorbed a Seru, state <code>0x52</code> shows the &ldquo;acquired the power of&rdquo; banner.</p>
 </section>
 
 <section class="doc-section" id="measured">
-  <h2>How the port is held to it</h2>
-  <p>A cast lasts hundreds of vsyncs and a save state holds one, so a cast is measured as a <a href="../reference/glossary.html#t-still-film">film</a>, a frame-by-frame comparison against an emulator recording. Three instruments cover it:</p>
+    <h2>Verification in the port</h2>
+  <p>A cast lasts hundreds of vsyncs and a save state captures only one of them, so a cast is compared as a <a href="../reference/glossary.html#t-still-film">film</a>, a frame-by-frame comparison against an emulator recording. Three instruments cover it:</p>
   <ul class="bullets">
-    <li><strong>The sequence.</strong> The <a href="../tooling/cast-sequence-oracle.html">cast-sequence oracle</a> records one cast on both sides and pairs frames on the action state, switching to the module phase <code>ctx[+0x279]</code> inside the module bands - the same two clocks this page follows.</li>
+    <li><strong>The sequence.</strong> The <a href="../tooling/cast-sequence-oracle.html">cast-sequence oracle</a> records one cast on both sides and pairs frames on the action state, switching to the module phase <code>ctx[+0x279]</code>  inside the module bands.</li>
     <li><strong>The sound.</strong> It is scored against the emulator's own output by the <a href="audio-internals.html#real-pcm">real-PCM cast channel</a>.</li>
     <li><strong>The routines it calls without a module</strong> - the item applier, the MP-cost leaf, the melee resolver - are checked by the <a href="../tooling/retail-kernel-differential.html">retail kernel differential</a>.</li>
   </ul>

@@ -1,23 +1,25 @@
 # Execution census
 
-Which retail routines play actually runs, how often, and from how many save states, joined against what the project has cited, ported and compared.
+The execution census lists which of the original game's routines run in play, how often, and from how many save states. It compares that with what the project has cited, ported and tested.
 
-The [port catalog](port-catalog.md) is a census of addresses someone has cited: dumped, documented, ported, live, compared. [`differential-coverage.py`](retail-kernel-differential.md) says which ported routines a differential runs. Neither says what retail executes. A routine nobody has cited is absent from every list, and a routine that runs every frame ranks with one that runs once at boot. The execution census closes that: it runs retail from the save-state corpus and records every routine entry with a hit count, so the coverage rounds can aim at what play runs.
+The [port catalog](port-catalog.md) is a census of addresses someone has cited: dumped, documented, ported, live, compared. [`differential-coverage.py`](retail-kernel-differential.md) says which ported routines a differential runs. Neither says what retail executes. A routine nobody has cited is absent from every list, and a routine that runs every frame ranks with one that runs once at boot. The execution census runs retail from the save-state corpus and records every routine entry with a hit count, so the coverage rounds can aim at what play runs.
 
 ## Contents
 
-- [The question](#the-question)
+- [Purpose](#purpose)
 - [Method](#method)
 - [Why the interpreter](#why-the-interpreter)
 - [The CD-ROM stand-in](#the-cd-rom-stand-in)
 - [The memory-card stand-in](#the-memory-card-stand-in)
-- [The corpus and its denominator](#the-corpus-and-its-denominator)
+- [The corpus](#the-corpus)
 - [The three lists](#the-three-lists)
 - [Dispatch arms and pointer callers](#dispatch-arms-and-pointer-callers)
 - [Running it](#running-it)
 - [Limits](#limits)
 
-## The question
+<a id="the-question"></a>
+
+## Purpose
 
 For each routine retail enters during play, the census answers four things:
 
@@ -82,7 +84,9 @@ An event is delivered as `DeliverEvent` marks it: the enabled control block of t
 
 What it leaves out: the card's own timing (every call completes at once), a card pulled or swapped mid-run, and the BIOS card driver's internal state, which never runs.
 
-## The corpus and its denominator
+<a id="the-corpus-and-its-denominator"></a>
+
+## The corpus
 
 `--record` takes every scenario in `scripts/scenarios.toml` whose PCSX-Redux state is on disk, less every state that is not retail ground truth: a `resident_patch` or `resident_disc` row, a `ram_poked` row (unless `--include-poked`), the `delilas_` and `shiny_refactor_` families and `cort_evolved_pre_battle`. The runs table (`scripts/ci/execution-census-runs.tsv`) states each run's state fingerprint, phase, pad script, vsyncs asked for and run, game frames and instructions, and how the run ended, so every figure the report prints has its denominator beside it. A run tells the corpus's saturation too: tripling the field, menu and minigame runs adds few routines and few branch directions, so a hole in list (c) wants a new state, not a longer run.
 

@@ -13,61 +13,43 @@ The expected on-disk layout (matches the run-script defaults):
 ~/Downloads/Legend of Legaia (USA)/            # disc image
 ```
 
-The `<TITLE_ID>` is the PSX disc's product code (e.g. `SCUS94254` for the USA
-release of Legaia); PCSX-Redux writes one file per quicksave slot when you
-press the assigned F-key in the running emulator. Each probe's documentation
-calls out which game state the save needs to be in - pick a save you've
-prepared locally that matches.
+The `<TITLE_ID>` is the disc's product code (`SCUS94254` for the USA release). PCSX-Redux writes
+one file per quicksave slot when the assigned F-key is pressed. Each probe's documentation says
+which game state its save has to be in.
 
-Override any of these via env vars (`PCSX_REDUX`, `LEGAIA_BIOS`,
-`LEGAIA_SSTATE`, `LEGAIA_ISO`). The repo doesn't ship the binary or
-BIOS or disc; those stay local.
+The environment variables `PCSX_REDUX`, `LEGAIA_BIOS`, `LEGAIA_SSTATE` and `LEGAIA_ISO` override
+these paths. The repository does not contain the emulator, the BIOS or the disc.
 
 ### Two `.sstate` shapes - gzipped and bare
 
-A `.sstate` holds PCSX-Redux's protobuf state **either gzipped or bare**, and
-which one depends on how it was written. Quicksave slots (the F-key saves above)
-are gzipped. States a Lua probe writes from a snapshot call are not - they open
-with the bare protobuf `0a 1b 0a 17 "PCSX"` and run ~19 MB, and that is what
-every `captures/**/snap_*.sstate` and `autosave_*.sstate` in this repo is.
+A `.sstate` holds PCSX-Redux's protobuf state either gzipped or bare. Quicksave slots are gzipped.
+States that a Lua probe writes are not: they start with the bare protobuf `0a 1b 0a 17 "PCSX"` and
+are about 19 MB, like every `captures/**/snap_*.sstate` and `autosave_*.sstate` in this
+repository.
 
-Any reader that assumes gzip therefore rejects most of the capture corpus with
-`invalid gzip header` while working fine on the handful of quicksaves - a
-failure shaped like "that state is corrupt" rather than "my reader handles one
-of two formats". `psx_pcsx_redux::SaveState` dispatches on the `1f 8b` magic and
-opens both.
-
-The corpus-wide consequence is worth stating plainly: a gzip-only reader indexes
-only the quicksave minority, so the scene index it produces silently under-reports
-the corpus by more than half.
+A reader that assumes gzip fails on the second kind with `invalid gzip header`, which looks like a
+corrupt state; more than half of the corpus is of that kind. `psx_pcsx_redux::SaveState` checks
+for the `1f 8b` magic and opens both.
 
 ### A `.sstate` carries the scratchpad too
 
-"Mednafen states carry `ScratchRAM.data8`, a PCSX-Redux `.sstate` carries main
-RAM only" is a statement about **our reader**, not about the format, and it has
-been used to route work to the wrong emulator. The state's `Memory` message
-carries a fourth field beside RAM / ROM / EXP1 - a 64 KiB `hardware` blob bound
-to the same buffer `PCSX.getScratchPtr()` hands a probe - so the scratchpad is
-in the file, at offset `0x000..0x3FF` of that blob.
+A `.sstate` also holds the scratchpad, as a Mednafen state does in `ScratchRAM.data8`. The state's
+`Memory` message has a fourth field beside RAM / ROM / EXP1: a 64 KiB `hardware` blob bound to the
+buffer that `PCSX.getScratchPtr()` gives a probe. The scratchpad is at offset `0x000..0x3FF` of
+it.
 
-It is easy to confirm on any capture without a decoder: take a scratchpad word
-whose value you know (say the field-env pointer a probe read at `0x1F8003EC`),
-search the raw state for it, and check whether `hit - 0x3EC` starts a 64 KiB
-run whose first `0x400` bytes are dense and whose remaining `0xFC00` are almost
-all zero - the scratchpad-plus-I/O-map shape. On a `teien` field-run state that
-lands one blob, and reading `+0x3E8` out of it returns the same visible-tile
-window the live probe logged. What is missing is only a reader:
-`psx_pcsx_redux::SaveState` exposes `main_ram()` and nothing else, so a
-scratchpad-dependent question still needs either a live probe (which reads it
-directly) or a new accessor.
+`psx_pcsx_redux::SaveState` exposes only `main_ram()`, so reading the scratchpad needs a live
+probe or a new accessor. The layout can be confirmed without a decoder. Take a scratchpad word
+with a known value (for example the field-env pointer that a probe read at `0x1F8003EC`), search
+the raw state for it, and check that `hit - 0x3EC` starts a 64 KiB run whose first `0x400` bytes
+are dense and whose other `0xFC00` are almost all zero. On a `teien` field-run state this finds
+one blob, and `+0x3E8` in it holds the visible-tile window that the live probe logged.
 
 ### Save-state library (immutable backups)
 
-PCSX-Redux quicksave slots (`<TITLE_ID>.sstate<N>`) and mednafen `mc{N}`
-cards are **ephemeral** - the next time you save in that slot, the bytes
-are gone, and a save you reverse-engineered against has to be recaptured
-from scratch. To stop that, back interesting states up into a
-fingerprint-named library:
+PCSX-Redux quicksave slots (`<TITLE_ID>.sstate<N>`) and mednafen `mc{N}` cards are overwritten by
+the next save. Back up a state that findings depend on into a library where the file name is its
+fingerprint:
 
 ```
 scripts/manage-states.py backup pcsx-redux ~/Tools/pcsx-redux/SCUS94254.sstate6 \
@@ -77,31 +59,28 @@ scripts/manage-states.py library --audit  # scenario-centric: emulator-aware cat
                                           # status + PCSX-probe-usability + orphan/missing gaps
 ```
 
-`library --audit` is the inverse view: it walks every manifest scenario and
-classifies it as CATALOGED (for which emulator), EPHEMERAL-ONLY (a live-slot
-pointer never backed up), BACKUP-MISSING (fingerprint recorded but the file is
-gone), or NO-SAVE (a pure phase marker). It flags which scenarios are usable
-for a PCSX-Redux breakpoint probe - a **mednafen-only** backup is catalogued
-but **cannot** be loaded by `run_probe.sh` (PCSX-Redux needs a `pcsx-redux`
-`.sstate`), which is the most common "but it IS backed up" surprise.
+`library --audit` goes through every manifest scenario and reports whether its state is kept:
+CATALOGED (and for which emulator), EPHEMERAL-ONLY (a live slot that was never backed up),
+BACKUP-MISSING (a recorded fingerprint without its file) or NO-SAVE (a phase marker only). It also
+shows which scenarios a PCSX-Redux probe can use. A state with only a mednafen backup is
+catalogued but cannot be loaded by `run_probe.sh`.
 
 `backup` copies the file to `saves/library/<emulator>/<sha256>.<ext>`
 (immutable; the sha256 is the filename, so it never collides or gets
 overwritten) and records the fingerprint on the named `scripts/scenarios.toml`
-scenario as `backup_fingerprint`. The library directory is **gitignored**
-(it holds Sony game RAM); the committed pointer is the manifest's
-`backup_fingerprint` field. When a scenario has one, both
-`scripts/manage-states.py` and `run_probe.sh --scenario` resolve the
-**library copy in preference** to the live slot - so probes keep working
-after you've saved over the original slot. From a git worktree, which has no
-library of its own, `run_probe.sh` looks in the main checkout's next. See the field schema +
-workflow at the top of [`scripts/scenarios.toml`](../../../scripts/scenarios.toml).
+scenario as `backup_fingerprint`. The library directory is gitignored (it holds
+Sony game RAM); the committed pointer is the manifest's `backup_fingerprint`
+field. When a scenario has one, both `scripts/manage-states.py` and
+`run_probe.sh --scenario` resolve the library copy in preference to the live
+slot - so probes keep working after you've saved over the original slot. From a
+git worktree, which has no library of its own, `run_probe.sh` looks in the main
+checkout's next. See the field schema + workflow at the top of
+[`scripts/scenarios.toml`](../../../scripts/scenarios.toml).
 
 ## The harness
 
-[`scripts/pcsx-redux/run_probe.sh`](../../../scripts/pcsx-redux/run_probe.sh)
-is the canonical wrapper. Despite the name, every other Lua autorun
-re-uses it via the `LEGAIA_LUA` override:
+[`scripts/pcsx-redux/run_probe.sh`](../../../scripts/pcsx-redux/run_probe.sh) starts every probe.
+The Lua script to run is given with `LEGAIA_LUA`:
 
 ```bash
 LEGAIA_SSTATE=$HOME/Tools/pcsx-redux/<your-saved-state>.sstate \
@@ -113,26 +92,20 @@ LEGAIA_FRAMES=600 \
 
 The wrapper:
 
-1. Verifies the binary / BIOS / save state / Lua file all exist
-   (fails early with a clear error if any one is missing).
-2. Stages the disc: it symlinks the `--iso` image as `disc.bin` into a
-   private temporary directory and hands the emulator that path, never the
-   one you named. PCSX-Redux's `PPF::load` (`src/cdrom/ppf.cc`) replaces the
-   image path's extension with `.ppf` and applies that file whenever it
-   exists, logging only `[+ppf]`; the randomizer CLI writes its `.ppf`
-   beside its input disc by default, so without staging, a patch file sitting beside the
-   retail `.bin` patches every probe that names the retail path. A patch reaches a
-   run only through `--ppf PATH` (staged as `disc.ppf`). The banner names
-   the source image and any sibling `.ppf` it bypassed, and the runner warns
-   if the log still shows `[+ppf]` without `--ppf`.
-3. Launches PCSX-Redux with `-interpreter -debugger -run -bios
-   <SCPH> -iso <bin> -dofile <lua> -stdout` and pipes the emulator
-   log to `pcsx.log` inside the run's output directory - or to
-   `logs/pcsx_<probe-stem>.log` when `LEGAIA_OUT` pins a single output
-   file instead (`--log PATH` overrides either).
-4. On exit, prints the CSV row count and greps the log for the probe's
-   own `=== probe hits ===`-style banner, echoing it back as a
-   `=== probe summary ===` block.
+1. Checks that the emulator, BIOS, save state and Lua file exist.
+2. Stages the disc. It links the `--iso` image as `disc.bin` in a private temporary directory and
+   gives the emulator that path. PCSX-Redux's `PPF::load` (`src/cdrom/ppf.cc`) applies any `.ppf`
+   with the image's name beside it and logs only `[+ppf]`, and the randomizer CLI writes its
+   `.ppf` beside its input disc by default, so without staging a probe that names the retail path
+   could run a patched game. A patch is applied only through `--ppf PATH` (staged as `disc.ppf`).
+   The banner names the source image and any `.ppf` that was left out, and the runner warns if the
+   log still shows `[+ppf]` without `--ppf`.
+3. Starts PCSX-Redux with `-interpreter -debugger -run -bios <SCPH> -iso <bin> -dofile <lua>
+   -stdout` and writes the emulator log to `pcsx.log` in the run's output directory, or to
+   `logs/pcsx_<probe-stem>.log` when `LEGAIA_OUT` names a single output file. `--log PATH`
+   overrides both.
+4. On exit, prints the CSV row count and the probe's own `=== probe hits ===` banner from the log,
+   as a `=== probe summary ===` block.
 
 The `-stdout` flag is what makes the autorun's `PCSX.log(...)`
 calls visible to the parent shell.
@@ -164,48 +137,47 @@ Where a windowed run's time goes:
 The probe's own work (RAM reads, CSV writes, the raw frame dumps) does not show up:
 a recording with its frame dumps off takes as long as one with them on.
 
-### A recording is not byte-repeatable, at any speed
+<a id="a-recording-is-not-byte-repeatable-at-any-speed"></a>
 
-PCSX-Redux's SPU runs on its own thread, paced by wall-clock time against the audio
-output (`SPU::impl::MainThread`, `src/spu/spu.cc`), not by the emulated clock. The
-voice table at `0x801CDB4C` differs between two runs at the same vsync. The likely
-reading, not yet traced instruction by instruction, is that the game's sound driver
-reads SPU state, and its per-frame cost moves with what it finds. When a frame
-crosses a vsync the adaptive frame step `*(0x1F800393)` moves a vsync early, and the
-frames after it shift.
+### Repeatability of a recording
 
-Two windowed runs of one cast at 1x can therefore differ in half their frames, and
-two headless runs by the same amount. What holds across runs of either kind: the
-action-state and module-phase path, the HP columns, the sound cue ids, the number of
-game frames to within one, and most frames compared at the same game frame (the
-`frame` column). So compare recordings on those, and show that a difference is more
-than the noise of two runs of the same kind before believing it.
+Two recordings of the same run are not byte-identical at any speed. PCSX-Redux's SPU runs on its
+own thread, paced by wall-clock time against the audio output (`SPU::impl::MainThread`,
+`src/spu/spu.cc`), so the voice table at `0x801CDB4C` differs between two runs at the same vsync.
+The likely cause of the rest, not yet traced instruction by instruction, is that the game's sound
+driver reads SPU state and its cost per frame depends on what it finds. When a frame crosses a
+vsync, the adaptive frame step `*(0x1F800393)` moves a vsync early and the later frames shift.
 
-The shift grows with the speed. `Scaler` above 100 is not a free fast-forward: at 2x
-to 4x a cast that holds byte-identical at 1x shifts in about one run out of three.
-Making the process's whole monotonic clock run fast with an `LD_PRELOAD` shim, which
-keeps the SPU's ratio to the emulated clock at 1, lowers that and does not remove it.
-A recording that would not differ needs the SPU stepped from the emulated clock,
-which is a change to the emulator.
+Two windowed runs of one cast at 1x can therefore differ in half their frames, and so can two
+headless runs. These stay the same across runs: the path of action states and module phases, the
+HP columns, the sound cue ids, the number of game frames to within one, and most frames when
+compared at the same game frame (the `frame` column). Compare recordings on those, and check that
+a difference is larger than the one between two runs of the same kind.
 
-A headless **cold boot** (`LEGAIA_NO_SSTATE=1`) runs windowed on a private X
-server (`xvfb-run -a`) instead of under `-no-ui`. With no GL context, the
-software GPU's vblank (`SoftGPU::updateDisplay`, `src/gpu/soft/gpu.cc`) calls
-`glClearColor` through a null pointer whenever the guest has the display
-disabled, which the game does during its init; the emulator segfaults a few
-frames into the boot. A save state resumes with the display on and never takes
-that branch, so state-loading runs keep `-no-ui`.
+The shift grows with speed. At a `Scaler` of 2x to 4x, a cast that is byte-identical at 1x shifts
+in about one run out of three. Speeding up the process's whole monotonic clock with an
+`LD_PRELOAD` shim, which keeps the SPU's ratio to the emulated clock at 1, reduces this and does
+not remove it. Removing it would need an SPU that is stepped from the emulated clock, which is a
+change to the emulator.
 
-`--turbo` is `--headless` with the disc in memory and the scaler at
-`LEGAIA_SCALER` (default `2000`). It is for **making states**, where any valid run of
-the game is as good as another: a door hop or a harvest. Never for a recording that
-gets compared.
+### Cold boots and fast runs
 
-### The debugger core pauses itself
+A headless cold boot (`LEGAIA_NO_SSTATE=1`) runs windowed on a private X server (`xvfb-run -a`)
+instead of under `-no-ui`. Without a GL context, the software GPU's vblank
+(`SoftGPU::updateDisplay`, `src/gpu/soft/gpu.cc`) calls `glClearColor` through a null pointer
+whenever the display is disabled, which the game does during its init, and the emulator crashes a
+few frames into the boot. A save state resumes with the display on and is not affected.
 
-Under `-debugger`, a read of unmapped memory pauses the emulator
-(`Memory::read8`, `src/core/psxmem.cc`) after returning the same `0xFF` the
-recompiler returns, and nothing resumes it. A probe that writes a game's action
-queue can send it there. [`autorun_cast_sequence.lua`](../../../scripts/pcsx-redux/autorun_cast_sequence.lua)
-resumes on `ExecutionFlow::Pause` and logs it; another breakpoint probe doing the
-same hangs at 0% CPU until its timeout.
+`--turbo` is `--headless` with the disc in memory and the scaler at `LEGAIA_SCALER` (default
+`2000`). Use it only to make states, where any valid run of the game will do (a door hop or a
+harvest), and never for a recording that is compared.
+
+<a id="the-debugger-core-pauses-itself"></a>
+
+### Pauses under the debugger
+
+Under `-debugger`, a read of unmapped memory pauses the emulator (`Memory::read8`,
+`src/core/psxmem.cc`) after returning the same `0xFF` as the recompiler, and nothing resumes it. A
+probe that writes a game's action queue can cause this, and then hangs at 0% CPU until its
+timeout. [`autorun_cast_sequence.lua`](../../../scripts/pcsx-redux/autorun_cast_sequence.lua)
+resumes on `ExecutionFlow::Pause` and logs it.

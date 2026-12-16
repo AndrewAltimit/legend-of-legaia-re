@@ -125,7 +125,7 @@
 <header class="page-header">
   <div class="breadcrumb"><a href="index.html">home</a> · asset viewer</div>
   <h1>Asset viewer</h1>
-  <p class="lede">Open up <em>Legend of Legaia</em> and look at every 3D model and every texture on the disc, without installing a thing.</p>
+  <p class="lede">Browse the 3D models and textures on your own <em>Legend of Legaia</em> disc, in the browser. Load your disc image to start.</p>
 </header>
 
 <div class="disc-bar">
@@ -136,7 +136,7 @@
 
 <section class="doc-section" id="model-browser">
   <h2>3D model browser</h2>
-  <p>Every 3D model in the game's archive, textured the way the console draws it. Pick an entry from the list, spin it, and if it belongs to a town or dungeon press <em>full map</em> to see the whole scene assembled. The <em>.glb</em> button exports what is on screen for Blender.</p>
+  <p>Every 3D model in the game's archive, with its textures. Pick an entry from the list and drag to turn it. If the entry belongs to a town or dungeon, <em>full map</em> shows the whole scene. <em>Download .glb</em> saves what is on screen for Blender or another 3D program.</p>
 
   <div class="viewer-shell">
     <div class="viewer-layout">
@@ -158,10 +158,10 @@
       <!-- Render target -->
       <div class="viewer-host" id="viewer-host">
         <div class="viewer-prompt">
-          <h3>Bring your own disc</h3>
-          <p>This viewer doesn't ship any Sony bytes. Provide a <code>.bin</code> Mode2/2352 image of <em>Legend of Legaia</em>: the USA release (SCUS-94254) it is built against; the French, German, Italian and Spanish discs carry the same archive. A single <code>.tim</code> file also works for one-off image previews.</p>
+          <h3>Load your disc</h3>
+          <p>The site contains no data from the game. Choose a <code>.bin</code> Mode2/2352 image of <em>Legend of Legaia</em>. The viewer is built for the USA release (SCUS-94254); the French, German, Italian and Spanish discs also work, because they carry the same archive. A single <code>.tim</code> file opens as an image preview.</p>
           <p style="margin-top: 0.75rem; color: var(--text-dim); font-size: 0.85rem;">
-            Files are read locally; nothing is uploaded. The disc is cached in the browser (IndexedDB) and shared across pages, so it auto-loads on reload - hit <em>Forget</em> on the chip to clear it.
+            The file is read in your browser and nothing is uploaded. The browser keeps a copy of the disc for the other pages on this site. <em>Forget</em> on the disc chip removes it.
           </p>
         </div>
       </div>
@@ -232,9 +232,10 @@
       text-align: center;
     }
   </style>
-  <h2>PROT.DAT TIM catalog</h2>
-  <p class="lede">Every texture the archive stores as plain bytes - menus, fonts, portraits, many environment sheets - each with a stable id you can link back to.</p>
-  <p class="hint">Click any thumbnail to load it full-size; the <strong>Palette</strong> dropdown switches between an image's palette (<abbr title="Colour Look-Up Table">CLUT</abbr>) variants. A texture with several palettes is one grid of colour indices that each sprite or polygon recolours with its <em>own</em> palette, so most of it looks wrong in any single one - that is how the game stores it, not an export bug. For the menu / battle UI sheet the list adds <strong>As the game draws it</strong> (every sprite through the palette the game uses for it) and the palettes VRAM really holds, and the note under the picture says when a texture's own palette is never used. How the game colours a pixel: <a href="subsystems/shading.html">shading and palettes</a>.</p>
+  <h2>Texture catalog</h2>
+  <p class="lede">Textures that the main archive, <code>PROT.DAT</code>, stores uncompressed: menus, fonts, portraits and many environment sheets. Each has a fixed id that you can link to.</p>
+  <p class="hint">Click a thumbnail to load it full size. The <em>Palette</em> list switches between the image's palettes (<abbr title="Colour Look-Up Table">CLUT</abbr>s).</p>
+  <p class="hint">The game stores a texture as a grid of colour numbers, and each sprite or polygon draws its part with its own palette. A sheet with several palettes therefore looks wrong in most places under any single one. For the menu and battle UI sheet, the list also has <em>As the game draws it</em>, which gives every sprite the palette the game uses for it, and the palettes that are in video memory during play. The note under the picture says when a texture's own palette is never used. See <a href="subsystems/shading.html">shading and palettes</a>.</p>
   <div id="catalog-pane" style="display: none;">
     <div id="catalog-grid"></div>
     <div id="catalog-detail" style="display: none; margin-top: 0.75rem;">
@@ -258,9 +259,9 @@
 </section>
 
 <section class="doc-section" id="compressed-textures">
-  <h2>Compressed textures (LZS-embedded)</h2>
-  <p class="lede">The character and scene textures the catalog above cannot see, because they sit inside compressed sections of the archive. The page decompresses every entry to find them; each is keyed by the entry, section and offset it came from.</p>
-  <p class="hint">Click any thumbnail to load it full-size and switch palette variants, as in the catalog above. Scene textures often carry palettes that are all zeros on disc (shown fully transparent): the colours those VRAM cells show in game come from another texture of the same scene.</p>
+  <h2>Compressed textures</h2>
+  <p class="lede">Character and scene textures stored in compressed (LZS) sections of the archive. The page decompresses every entry to find them, and identifies each by its entry, section and offset.</p>
+  <p class="hint">Click a thumbnail to load it full size and switch palettes, as above. Many scene textures have a palette of zeros on the disc and appear transparent here. In the game, their colours come from another texture of the same scene.</p>
   <div id="deep-catalog-pane" style="display: none;">
     <div id="deep-catalog-grid"></div>
     <div id="deep-catalog-detail" style="display: none; margin-top: 0.75rem;">
@@ -284,81 +285,67 @@
 </section>
 
 <details class="about-data">
-  <summary>About this viewer - what it shows, how to drive it, how it is checked</summary>
+  <summary>Controls, contents and checks</summary>
   <div class="about-body">
     <p>
-      <strong>You supply the game.</strong> This site ships no game data. Point it at a
-      <code>.bin</code> disc image of your own copy and the project's parsers, compiled to
-      WebAssembly, take it apart in your browser - nothing is uploaded.
-    </p>
-    <p>
-      Nearly everything in the game lives in one archive on the disc,
+      Most of the game is in one archive on the disc,
       <a href="formats/prot.html"><code>PROT.DAT</code></a>: a numbered list of <em>entries</em>
-      holding every town, monster, menu and tune. This page opens it three ways:
+      with the towns, monsters, menus and music. This page shows three parts of it:
     </p>
     <ul class="bullets">
-      <li><strong>3D browser</strong> - every entry that holds a model: buildings, props, monsters,
-        battle stages, party members. Models are Legaia's house variant of the PlayStation
-        <a href="formats/tmd.html">TMD</a> format, textured with standard
-        <a href="formats/tim.html">TIM</a> images through the same paletted shader the native engine
-        uses (switch <em>textured</em> off to see the bare geometry).</li>
-      <li><a href="#tim-catalog"><strong>Texture catalog</strong></a> - the images stored as plain
-        bytes, each with a stable id you can link back to.</li>
-      <li><a href="#compressed-textures"><strong>Compressed textures</strong></a> - the character
-        and scene textures the catalog cannot see, because they sit inside
-        <a href="formats/lzs.html">LZS-compressed</a> sections; the page decompresses every entry to
-        find them.</li>
+      <li>3D models: buildings, props, monsters, battle stages and party members, in Legaia's own
+      version of the PlayStation <a href="formats/tmd.html">TMD</a> format. Their textures are
+      <a href="formats/tim.html">TIM</a> images, drawn with the same shader as the native port.
+      Turn <em>textured</em> off to see the bare geometry.</li>
+      <li>The <a href="#tim-catalog">texture catalog</a>: images stored uncompressed.</li>
+      <li><a href="#compressed-textures">Compressed textures</a>: images inside
+      <a href="formats/lzs.html">LZS-compressed</a> sections.</li>
     </ul>
     <div id="using-the-viewer">
-      <h3>Using the viewer</h3>
-      <ul class="bullets">
-        <li><strong>Pick a model</strong> from the sidebar, jump to an entry by number, or use the
-          arrow keys / <kbd>N</kbd> and <kbd>P</kbd> to step through. Entries that belong to a
-          known scene show the scene's name.</li>
-        <li><strong>Drive the camera</strong> - drag to orbit, wheel to zoom, <kbd>WASD</kbd> to pan,
-          <kbd>Space</kbd> to pause the spin, <kbd>R</kbd> or double-click to reset. Zooming past
-          the model's surface flies you inside it, which is how to look around a sky dome.</li>
-        <li><strong>Full map</strong> appears for any entry that belongs to a town or dungeon: it
-          assembles every environment mesh at its authored position with the ground underneath -
-          the same assembly the <a href="world.html">game world</a> page and the
-          <a href="play.html">play page</a> use. In full-map mode a <strong>VR</strong> button
-          presents the town over WebXR (<a href="subsystems/vr-mode.html">VR mode</a>; Chrome or
-          Edge with SteamVR and a secure context).</li>
-        <li><strong>Export.</strong> <strong>Download .glb</strong> downloads the current 3D view -
-          one mesh, or the whole assembled town - as a binary
-          <a href="https://www.khronos.org/gltf/">glTF</a> with textures baked in, ready for
-          Blender or any glTF viewer. <strong>Download PNG</strong> downloads the selected texture
-          in its current palette.</li>
-      </ul>
-      <p><strong>Why a battle stage looks like half a bowl.</strong> A stage entry holds half a
-        backdrop shell; the game draws that mesh <em>twice</em>, the second copy either half-turned
-        or mirrored, and lays a tiled floor underneath. The viewer places them the same way and the
-        status line names which transform the game picked for that stage. Two stages can be the
-        same mesh byte for byte and still be placed differently, because the choice is a per-stage
-        table in the game, not something the mesh implies
-        (<a href="subsystems/battle.html#battle-background">battle backgrounds</a>).</p>
-      <p class="hint">Sound and cutscene video are on the <a href="media.html">media browser</a>.
-        The native desktop viewer adds stage geometry and cross-entry palette chains:</p>
+      <h3>Controls</h3>
+      <div class="table-wrap">
+      <table class="compact">
+        <thead><tr><th>To</th><th>Do this</th></tr></thead>
+        <tbody>
+          <tr><td>Pick a model</td><td>Click it in the list, type an entry number, or step through with the arrow keys or <kbd>N</kbd> and <kbd>P</kbd>. An entry from a known scene shows the scene's name.</td></tr>
+          <tr><td>Move the camera</td><td>Drag to orbit, wheel to zoom, <kbd>WASD</kbd> to pan. Zoom past a model's surface to go inside it, for example to look around a sky dome.</td></tr>
+          <tr><td>Pause the spin</td><td><kbd>Space</kbd></td></tr>
+          <tr><td>Reset the camera</td><td><kbd>R</kbd> or double-click</td></tr>
+          <tr><td>See the whole town or dungeon</td><td><em>full map</em>, which places every mesh and the ground as the <a href="world.html">game world</a> and <a href="play.html">play</a> pages do</td></tr>
+          <tr><td>Look at the map in VR</td><td><em>VR</em>, shown on a full map (<a href="subsystems/vr-mode.html">VR mode</a>; needs Chrome or Edge with SteamVR and a secure context)</td></tr>
+          <tr><td>Save a model or map</td><td><em>Download .glb</em>, a binary <a href="https://www.khronos.org/gltf/">glTF</a> with its textures</td></tr>
+          <tr><td>Save a texture</td><td><em>Download PNG</em>, in the palette shown</td></tr>
+        </tbody>
+      </table>
+      </div>
+      <h3 id="battle-stages">Battle stages</h3>
+      <p>A battle stage's entry holds half of its backdrop. The game draws that mesh twice, with the
+      second copy either turned half way round or mirrored, over a tiled floor. The viewer does the same, and the
+      status line says which of the two the stage uses. The choice comes from a table in the
+      game, so two stages with identical meshes can be placed differently
+      (<a href="subsystems/battle.html#battle-background">battle backgrounds</a>).</p>
+      <h3 id="desktop-viewer">Desktop viewer</h3>
+      <p>The desktop asset viewer also shows stage geometry and follows palettes across entries:</p>
       <div class="cli"><code>./target/release/asset-viewer prot extracted/PROT.DAT</code></div>
+      <p>Sound and movies are in the <a href="media.html">media browser</a>.</p>
     </div>
+
     <h3>How the catalogs are checked</h3>
     <p>
-      The texture catalog is checked against an independent tool,
-      <a href="https://github.com/m35/jpsxdec" target="_blank" rel="noopener">jPSXdec</a>: same
-      offsets, dimensions and palette counts, entry for entry. It also reaches images jPSXdec's
-      index does not, such as the menu-glyph sheet in the archive's unindexed system-UI gap.
+      The texture catalog matches the list made by an independent tool,
+      <a href="https://github.com/m35/jpsxdec">jPSXdec</a>, entry for entry: the same
+      offsets, dimensions and palette counts. It also has images that jPSXdec's
+      index does not, such as the menu-glyph sheet in a part of the archive with no index entry.
     </p>
     <p>
-      In the compressed-textures grid every hit is validated on the <em>output</em>: the decoded
-      bytes must strictly parse as a texture and decode to real pixels. "It decompressed without
-      error" proves nothing on its own, because Legaia's decompressor turns most random input into
-      plausible-looking bytes (<a href="formats/lzs.html">Legaia LZS</a>).
+      For the compressed textures, the page checks the decoded bytes: they must parse as a texture and
+      decode to pixels. Decompression without an error is not enough, because the decompressor turns most
+      random input into bytes that look plausible (<a href="formats/lzs.html">Legaia LZS</a>).
     </p>
+
     <div id="related">
       <h3>Related</h3>
-      <p>Loaded disc data never leaves your browser: the file is read straight into WebAssembly
-        memory, with no network calls for the disc bytes. The disc is cached locally and shared
-        across pages so it auto-loads on return; <em>Forget</em> on the disc chip clears it.</p>
+      <p>The disc file is read into memory in your browser, with no network calls for its contents.</p>
       <div class="see-also">
         <span class="see-also-label">Reference</span>
         <a href="formats/prot.html">PROT.DAT</a>
@@ -375,11 +362,8 @@
 </details>
 
 <section class="doc-section">
-  <h2>Run the engine on this scene</h2>
-  <p>Everything above is the disc at rest. To see the engine <em>run</em> - the field VM stepping,
-    NPCs moving, dialogue playing out - head to <a href="play.html">Play the port</a>; it boots the
-    same disc (already cached in your browser) into any town or field map and hands you the
-    controls.</p>
+  <h2>Play the game</h2>
+  <p>To see these towns with their scripts running, open <a href="play.html">Play the port</a>. It uses the disc you loaded here and can start in any town or field map.</p>
   <div class="see-also">
     <span class="see-also-label">Go to</span>
     <a href="play.html">Play the port</a>

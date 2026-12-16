@@ -1,14 +1,10 @@
 # Battle action: the turn cursor, the facing store and the per-actor sub-state
 
-Part of [the battle action state machine](../battle-action.md): the turn cursor, the cast-begin facing store, the per-actor sub-state surface, port notes and decompile quirks.
+Part of [the battle action state machine](../battle-action.md): how the round counts its turns, how a cast faces its target, the per-actor bytes the state machine reads and writes, and notes for the port.
 
 ## The turn cursor `ctx[+0x1A]`
 
-`+0x1A` is a **context** field, not a per-actor one. Every access in
-`FUN_801E295C` reaches it through `s5`, the register the prologue sets to
-`ctx + 0x11` (`0x801E2994`), as `0x9(s5)`; the dispatcher's 4099 instructions
-hold no read or write of `+0x1A` through an actor pointer at all. It counts how
-many entries of this round's battle order have been consumed.
+The turn cursor counts how many entries of this round's battle order have been used. It is a **context** field, not a per-actor one. Every access in `FUN_801E295C` reaches it as `0x9(s5)`, through the register the prologue sets to `ctx + 0x11` (`0x801E2994`). None of the dispatcher's 4099 instructions reads or writes `+0x1A` through an actor pointer.
 
 Four sites touch it:
 
@@ -19,113 +15,53 @@ Four sites touch it:
 | `0x801E5870` | The run arm advances it once per combatant it removes from the round. |
 | `0x801E679C` | The end-of-action gate advances it and tests the round bound. |
 
-The seed is a four-arm switch on `ctx[+0x290]`, and only three arms store:
-`0` puts the cursor at the head of the order, `1` at `ctx[+0x00]` (the party
-count) and `2` at `ctx[+0x01]` (the monster count), so an ambushed side starts
-its round partway down. Any other byte value jumps clear of all three stores
-and leaves the cursor where it was.
+The seed is a four-arm switch on `ctx[+0x290]`, and only three arms store. `0` puts the cursor at the head of the order, `1` at `ctx[+0x00]` (the party count) and `2` at `ctx[+0x01]` (the monster count), so an ambushed side starts its round partway down. Any other byte value jumps past all three stores and leaves the cursor where it was.
 
-The end-of-action bound confirms it. `0x801E67B4..0x801E67C8`
-loads `ctx[+0x00]` and `ctx[+0x01]`, adds them, subtracts `ctx[+0x25]` and
-compares the freshly bumped `+0x1A` against the result - a seated-combatant
-count less a skipped tail. The quantity being compared is a position in an
-ordering, which no per-actor counter could be.
+The end-of-action bound confirms the reading. `0x801E67B4..0x801E67C8` adds `ctx[+0x00]` and `ctx[+0x01]`, subtracts `ctx[+0x25]` and compares the newly incremented `+0x1A` against the result, which is a seated-combatant count less a skipped tail. A value compared against that is a position in an ordering, not a per-actor counter.
 
-### The three bytes the bound is built from
+### Bytes that set the cursor bound
 
-`ctx[+0x00]` is the **seated party count**: the `0x00` seed arm reads it for a
-back attack (`0x801E2B0C`), and the settle gate `FUN_801E7250`'s all-target arm
-scans slots `0 .. ctx[+0x00]` and nothing above, which is why an all-target
-cast inspects the party side only. `ctx[+0x01]` is its monster-side twin, read
-by the seed arm's pre-emptive-strike branch (`0x801E2B18`).
+<a id="the-three-bytes-the-bound-is-built-from"></a>
 
-`ctx[+0x25]` is the **round-skip count** - combatants dropped out of this
-round's order *without acting*. It has one writer of each kind (every other
-`sb ...,0x25(...)` in PROT 0898 stores a `u`/`v` byte of a GPU packet, not
-this context byte):
+`ctx[+0x00]` is the **seated party count**. The `0x00` seed arm reads it for a back attack (`0x801E2B0C`). The settle gate `FUN_801E7250`'s all-target arm scans slots `0 .. ctx[+0x00]` and nothing above, so an all-target cast inspects the party side only. `ctx[+0x01]` is the monster count, read by the seed arm's pre-emptive-strike branch (`0x801E2B18`).
 
-- **reset**, `0x801DAB84` - `sb zero,0x25(v0)`, in the delay slot of the
-  `jal 0x801DABA4` that ends the initiative seeder `FUN_801DA780`. So it clears
-  once per round, immediately before the order is recomputed.
-- **bump**, `0x801DAC2C..0x801DAC38`, inside `FUN_801DABA4`'s per-slot loop over
-  the seven actor-table entries. The loop reaches the bump only through two
-  guards: `lhu v0,0x14c(v1); bne v0,zero,<next>` (`0x801DABD8`) skips a **living**
-  actor, and `lhu v0,0x16c(v1); beq v0,zero,<next>` (`0x801DABE8`) skips one
-  whose initiative key is already spent. What is left is exactly a combatant
-  that **died while still holding an unspent turn**; the loop clears its key
-  (`0x801DABF8`) and bumps the byte.
+`ctx[+0x25]` is the **round-skip count**: the number of combatants dropped from this round's order without acting. The bound shortens the round by one entry for each of them. An actor that died after its turn has already used a cursor position and does not count. The byte has two writers (every other `sb ...,0x25(...)` in PROT 0898 stores a `u`/`v` byte of a GPU packet):
 
-So the bound shortens the round by one entry per pre-emptively removed
-combatant, and by nothing at all for an actor that died *after* its turn - that
-one already consumed a cursor position.
+- **Reset**, `0x801DAB84`: `sb zero,0x25(v0)`, in the delay slot of the `jal 0x801DABA4` that ends the initiative seeder `FUN_801DA780`. It runs once per round, immediately before the order is recomputed.
+- **Increment**, `0x801DAC2C..0x801DAC38`, inside `FUN_801DABA4`'s per-slot loop over the seven actor-table entries. Two guards come first: `lhu v0,0x14c(v1); bne v0,zero,<next>` (`0x801DABD8`) skips a living actor, and `lhu v0,0x16c(v1); beq v0,zero,<next>` (`0x801DABE8`) skips one whose initiative key is already spent. The loop reaches the increment only for a combatant that died while still holding an unspent turn. It clears that key (`0x801DABF8`) and increments the byte.
 
-**Port.** The engine's round end is keyed on the initiative keys rather than
-on a cursor: `World::next_combatant_by_initiative` returns `None` once no
-living actor holds an unspent key, and that is the round end
-(`World::end_battle_round`). It agrees with retail's bound in both
-directions: an actor that dies **after** acting had its key consumed at its
-dispatch (retail: its cursor position was consumed), and one that dies
-**before** acting has its key zeroed by the pick's first loop (retail: the
-`0x801DABF8` clear plus the `+0x25` skip bump). The action SM's own bound is
-modelled too: `BattleActionCtx::round_skip` is `ctx[+0x25]`, cleared by
-`World::begin_battle_round` every round and bumped by the dead-slot sweep in
-`World::next_combatant_by_initiative`, and `end_of_action` compares the turn cursor against the seated party plus the seated monsters (a monster seat the battle loaded, `max_hp != 0`) less that skip.
+**Port.** The engine ends a round when the initiative keys run out, rather than on a cursor: `World::next_combatant_by_initiative` returns `None` once no living actor holds an unspent key (`World::end_battle_round`). This agrees with retail's bound in both cases. An actor that dies after acting had its key consumed at its dispatch, as retail consumed its cursor position. One that dies before acting has its key zeroed by the pick's first loop, as retail's `0x801DABF8` clear and `+0x25` increment do.
 
-The cursor itself is `legaia_engine_battle_vm::battle_action::BattleActionCtx::turn_cursor`. `ctx[+0x00]` / `ctx[+0x01]` are not modelled on the port's context; the host's party count and the slots above it stand in.
+The action SM's own bound is modelled too. `BattleActionCtx::round_skip` is `ctx[+0x25]`, cleared by `World::begin_battle_round` every round and incremented by the dead-slot sweep in `World::next_combatant_by_initiative`. `end_of_action` compares the turn cursor against the seated party plus the seated monsters (a monster seat the battle loaded, `max_hp != 0`) less that skip.
 
-### A dead actor never dispatches - and where each side enforces it
+The cursor is `legaia_engine_battle_vm::battle_action::BattleActionCtx::turn_cursor`. `ctx[+0x00]` / `ctx[+0x01]` are not modelled on the port's context; the host's party count and the slots above it are used in their place.
 
-The same `FUN_801DABA4` sweep is retail's whole guarantee that a **dead actor
-never runs a staged action**. The dispatcher's own state `0x0C` has no
-liveness test - it copies `ctx[+0x274]` into the acting slot (`0x801E2C50`)
-and dispatches on the category byte - because nothing dead can reach
-`+0x274`: the sweep zeroes a dead slot's unspent key (`0x801DABF8`), accounts
-for it in the round bound (`+0x25`), and for a staged **Item** action refunds
-the item and clears the category byte to `0`
-(`jal 0x800421D4` / `sb zero,0x1de(v0)` at `0x801DAC54..0x801DAC68`) - and a
-category of `0` dispatches straight to the Done band
-(`li v0,0x50` at `0x801E2E24`), not into an attack.
+### Dead actors
 
-**Port.** The engine's hosts *can* kill an actor between arming and seed - an
-external HP write, a harness force-kill - a window retail's single-threaded
-arm-then-run flow does not have. `action_seed` therefore gates on the acting
-actor's liveness and routes a dead actor to `DoneCleanup` (`0x50`), the exact
-state retail's cleared-action arm seeds; the turn is spent, no strike can
-originate from a corpse, and a *living* actor's dispatch is untouched. Killed
-**mid**-action still finishes the action - that is retail's behaviour too
-(the end-of-action victory fix-up is what handles a dead acting actor after
-the fact).
+<a id="a-dead-actor-never-dispatches---and-where-each-side-enforces-it"></a>
+
+A dead actor never runs a staged action, because the turn pick removes it before dispatch. State `0x0C` has no liveness test: it copies `ctx[+0x274]` into the acting slot (`0x801E2C50`) and dispatches on the category byte. The `FUN_801DABA4` sweep keeps dead slots out of `+0x274`. It zeroes a dead slot's unspent key (`0x801DABF8`) and counts it in the round bound (`+0x25`). For a staged **Item** action it refunds the item and clears the category byte to `0` (`jal 0x800421D4` / `sb zero,0x1de(v0)` at `0x801DAC54..0x801DAC68`). Category `0` dispatches straight to the Done band (`li v0,0x50` at `0x801E2E24`), not into an attack.
+
+**Port.** The engine's hosts can kill an actor between the pick and the seed (an external HP write, a harness force-kill), which cannot happen in retail's single-threaded flow. `action_seed` therefore tests the acting actor's liveness and routes a dead actor to `DoneCleanup` (`0x50`), the state retail's cleared-action arm uses. The turn is spent, a dead actor never strikes, and a living actor's dispatch is unchanged. An actor killed in the middle of its action still finishes it, as in retail, where the end-of-action victory fix-up handles a dead acting actor afterwards.
 
 ## The cast-begin facing store
 
-The tail of the cast-begin arm (`0x801E4334..0x801E43A4`) turns the acting
-actor to face whatever its target byte `+0x1DD` names, and it is the only
-consumer of `FUN_801DCEAC` in this dispatcher. Two arms:
+A cast turns the acting actor to face whatever its target byte `+0x1DD` names. The code is the tail of the cast-begin arm (`0x801E4334..0x801E43A4`), which is the only caller of `FUN_801DCEAC` in this dispatcher. It has two arms:
 
-- **`+0x1DD < 8`** - a slot. The bearing is taken from the target actor's own
+- **`+0x1DD < 8`**, a slot. The bearing is taken from the target actor's own
   seat, and the whole store is skipped when the actor is its own target
   (`0x801E4350`).
-- **`+0x1DD >= 8`** - a target-group code. `FUN_801DCEAC` folds the group's
-  live seats into a centroid, and the two components are negated
-  (`0x801E438C`) back into a world position first.
+- **`+0x1DD >= 8`**, a target-group code. `FUN_801DCEAC` averages the positions of
+  the group's live seats, and the two components are negated (`0x801E438C`) back into
+  a world position first.
 
-Both arms end at `FUN_80019B28(p1z, p1x, p2z, p2x)`, which differences
-`p2 - p1`: the target goes in as `p1`, so the raw bearing measures target →
-actor and the `+ 0x800` half-turn at `0x801E439C` is what turns it back around.
-The result is masked to 12 bits and stored at `actor[+0x46]`.
+Both arms end at `FUN_80019B28(p1z, p1x, p2z, p2x)`, which computes `p2 - p1`. The target is passed as `p1`, so the raw bearing points from target to actor, and the `+ 0x800` half-turn at `0x801E439C` reverses it. The result is masked to 12 bits and stored at `actor[+0x46]`.
 
-A monster seat is in the group while its colour word `+0x04` is non-zero (`0x801DCF54`), so a
-monster the defeat fade has walked to black is out of it though its struct still stands on
-the stage. Noa's Spikefish Flute over two living monsters and one faded corpse faces `3237`,
-the bearing to the living pair's midpoint; with the corpse counted it is `3298`, and the
-summon's opening glide runs `61` units of yaw off through state `0x33`
-(`item_spikefish_flute`: `exact` `.930` counted, `.960` not). Port:
-`battle_action::magic::face_cast_target`, on the same reading of the word the camera's group
-aim and the separation pass take (`World::battle_body_drawn`).
+The group codes come from the monster-AI target resolver `FUN_801E7320`, whose class-`8` arm writes `9` (the enemy row) and class-`7` arm writes `8` (the party). The group arm is therefore the ordinary all-target cast.
 
-The group codes come from the monster-AI target resolver `FUN_801E7320`, whose
-class-`8` arm writes `9` (the enemy row) and class-`7` arm writes `8` (the
-party) - so the group arm is the ordinary all-target cast, not an edge case.
+A monster seat is in the group while its colour word `+0x04` is non-zero (`0x801DCF54`), so a monster whose defeat fade has reached black is left out although its struct is still on the stage. Port: `battle_action::magic::face_cast_target`, on the same reading of the word that the camera's group aim and the separation pass use (`World::battle_body_drawn`).
+
+For example, Noa's Spikefish Flute over two living monsters and one faded corpse faces `3237`, the bearing to the living pair's midpoint. With the corpse counted it would be `3298`, and the summon's opening glide would run `61` units of yaw off through state `0x33` (`item_spikefish_flute`: `exact` `.930` counted, `.960` not).
 
 **Port.** `magic_cast_begin` in `legaia_engine_battle_vm::battle_action`, over the
 `BattleActionHost::actor_position` accessor (`+0x34` / `+0x38`);
@@ -166,95 +102,65 @@ Beyond `actor[+0x1DE]` (category), these per-actor bytes are read or written by 
 | `+0x6D6` (ctx) | u16 | The state machine's "PC offset" cursor - `_DAT_8007BD24 + 0x6D6` is the per-action ramp target. |
 | `+0x6D8`/`+0x6D9` (ctx) | i16 | Frame countdown timer. Decremented by `DAT_1F800393` (frame dt) every state that needs to wait. |
 | `+0x6DA`/`+0x6DB` (ctx) | i16 | Combo / sub-timer (separate from `+0x6D8`). |
-| `+0x6DC`/`+0x6DE` (ctx) | i16 × 2 | Damage-target / HP-bar target values for the spirit-arts ramp (`0x47`/`0x40`). |
+| `+0x6DC`/`+0x6DE` (ctx) | i16 × 2 | Targets of the arts bar (`+0x6DC`) and of the AP gauge (`+0x6DE`) for the ramps in `0x47` and `0x40`. |
 | `+0x6E6 + i*2` (ctx) | u16 × 8 | Per-actor facing offsets (one per slot 0..7). Written by `0x14` for AI bookkeeping. |
 | `+0x890..+0x893` (ctx) | u8 × 4 | 4-byte fade-back sentinel `84 10 42 08`. Written by the summon `0x37` and capture `0x71` paths. |
 | `+0x102C`/`+0x1080`/`+0x1074` (ctx) | int* | Scratch pointers to live UI widgets (fade primitive, HP-bar, damage-popup). |
 
-### `+0x4` is a tint, not a flag - and it has a per-frame driver
+### Tint word `+0x4`
 
-`+0x4` reads like a visibility bit everywhere it is tested, and five separate
-routines do test it that way, but the value itself is a **packed RGB tint**:
-`FUN_8004A908` loads it (`0x8004A998`), strips the mesh colour and bails when it
-is zero (`0x8004A9A0`), and otherwise OR-s it under `+0x8`'s top byte into the
-render node's `+0x74` (`0x8004ABA0`). `0x20080200` is neutral grey; `0` draws
-black.
+<a id="0x4-is-a-tint-not-a-flag---and-it-has-a-per-frame-driver"></a>
 
-Two routines keep it meaningful, and the summon fade only makes sense read
-against them:
+`+0x4` is a **packed RGB tint**, although five separate routines test it as a visibility bit. `FUN_8004A908` loads it (`0x8004A998`), strips the mesh colour and returns when it is zero (`0x8004A9A0`), and otherwise ORs it under `+0x8`'s top byte into the render node's `+0x74` (`0x8004ABA0`). `0x20080200` is neutral grey; `0` draws black.
 
-- **Seating.** `FUN_800513F0` stamps `0x20080200` on each occupied party slot
+Two routines maintain it:
+
+- **Seating.** `FUN_800513F0` writes `0x20080200` on each occupied party slot
   (`0x800515F4`) and `0x10040100` on each occupied monster slot (`0x80051874`).
-  An unoccupied monster seat is never written, so it keeps the allocator's zero
-  - that is how `+0x4 == 0` also means "no monster here".
-- **A per-frame tint tween.** `FUN_80050120` walks all eight slots each frame,
-  skips any with no model (`+0x22C == 0`), holds `+0x4` frozen while
-  `+0x21C >= 0x0B` (`0x8005017C`) and otherwise lerps it back toward neutral
+  An unoccupied monster seat is never written and keeps the allocator's zero, so
+  `+0x4 == 0` also means that the seat has no monster.
+- **Per-frame tint tween.** `FUN_80050120` walks all eight slots each frame and
+  skips any with no model (`+0x22C == 0`). It holds `+0x4` frozen while
+  `+0x21C >= 0x0B` (`0x8005017C`), and otherwise moves it back toward neutral
   through `FUN_80050F30`, storing at `0x8005059C`.
 
-So the summon sweep's `+0x4 = 0` / `+0x21C = 0xFF` pair at `0x801E4B50` is a
-*hold*: the `0xFF` freezes the tween, and state `0x36`'s `+0x21C = 0`
-(`0x801E4CFC`) releases it, after which the tint walks back to neutral in about
-32 frames. The `+0x8 = 0x81000000` write beside it fires precisely because
-`+0x4` is still black at that moment.
+The summon sweep's `+0x4 = 0` / `+0x21C = 0xFF` pair at `0x801E4B50` is therefore a hold. The `0xFF` freezes the tween until state `0x36`'s `+0x21C = 0` (`0x801E4CFC`) releases it, and the tint then returns to neutral in about 32 frames. The `+0x8 = 0x81000000` write beside it runs because `+0x4` is still black at that moment.
 
-**Port.** The engine carries `+0x21C` and clears its `render_color` with it,
-but reads a zero word as neutral once the flag is down, so the hide releases
-at once rather than tweening back; the draw gate is the pair
-(`World::battle_body_hidden`), since a module that raises `0xFF` over a lit
-word keeps the body drawn (PROT 0912's re-forming creature and frozen
-monsters). The target-group walk reads the `+0x21C` twin. The two are **not** interchangeable - an empty seat
-reads `+0x21C == 0` where retail rejects it on `+0x4`, and a monster that dies
-mid-fade keeps `0xFF` forever because the `0x36` clear is gated on liveness.
-The cast's re-face therefore rejects an empty seat on its own test (a monster
-seat with no max HP was never stood on); counted, it would sit at the origin
-and pull a three-monster centroid a quarter of the way there.
-`gizam_summon_mid_cast` and `terra_summon_mid_cast` hold Noa's group cast at
-`3859`, the bearing to the three seated monsters.
-`engine-vm`'s `battle_target_group` module doc carries the full comparison and
-why seeding `+0x4` without also porting the tween would be worse than the twin.
+**Port.** The engine carries `+0x21C` and clears its `render_color` with it, but it reads a zero word as neutral once the flag is down, so the hide releases at once rather than tweening back. The draw gate tests both (`World::battle_body_hidden`), because a module that raises `0xFF` over a lit word keeps the body drawn (PROT 0912's re-forming creature and frozen monsters).
 
-**The defeat fade is the one zero the port does model.** The monster-death arm
-of the commit (`0x8004B66C`, `sb v1,0x21c(s1)` with `v1 = 2`) puts a fallen
-monster into arm 2 of `FUN_80050120`, which steps each lane `8` per frame to
-black while the body holds its knockdown (after the get-up, when a Seru is
-staged) and ORs `0x81000000` into `+0x8`. A body whose word reaches zero is
-not drawn, and its zero is what case 8's node test `actor_table[t][+4] &
-0xFFFFFF` reads: `rim_elm_gimard_seru_capture_after` frames Vahn on the
-stand-off arm at `0x52` because the absorbed Gimard has faded out. The port
-arms `render_flag = 2` from the neutral word in the same arm
-(`World::finish_battle_reaction`), and `battle_post_action_target` reports
-`node_gone` for a body in that state whose lanes have reached zero.
+The target-group walk reads the `+0x21C` field instead of `+0x4`. The two are not interchangeable. An empty seat reads `+0x21C == 0` where retail rejects it on `+0x4`, and a monster that dies mid-fade keeps `0xFF` forever because the `0x36` clear is gated on liveness. The cast's facing therefore rejects an empty seat on its own test, a monster seat with no max HP. If an empty seat were counted, it would sit at the origin and pull a three-monster centroid a quarter of the way there. `gizam_summon_mid_cast` and `terra_summon_mid_cast` hold Noa's group cast at `3859`, the bearing to the three seated monsters.
+
+`engine-vm`'s `battle_target_group` module doc carries the full comparison, and explains why seeding `+0x4` without also porting the tween would be worse than reading `+0x21C`.
+
+**Defeat fade.** The port does model the zero that a defeat leaves. The monster-death arm of the commit (`0x8004B66C`, `sb v1,0x21c(s1)` with `v1 = 2`) puts a fallen monster into arm 2 of `FUN_80050120`. That arm steps each lane `8` per frame to black while the body holds its knockdown (after the get-up, when a Seru is staged) and ORs `0x81000000` into `+0x8`. A body whose word reaches zero is not drawn, and case 8's node test `actor_table[t][+4] & 0xFFFFFF` reads that zero. In `rim_elm_gimard_seru_capture_after`, Vahn is framed on the stand-off arm at `0x52` because the absorbed Gimard has faded out.
+
+The port sets `render_flag = 2` from the neutral word in the same arm (`World::finish_battle_reaction`), and `battle_post_action_target` reports `node_gone` for a body in that state whose lanes have reached zero.
 
 ## Notes for the engine port
 
-- The state graph is **flat** within each band: `0x14 → 0x15 → 0x16 → 0x17 → 0x18 → 0x1E` is the attack-strike chain. There are no jumps backward except from `0x5A` (which restarts at `0x0A` for the next actor).
-- `ctx[+0x6D8]` is a 16-bit signed countdown. Most states that wait do `*(short*)(ctx + 0x6D8) -= DAT_1F800393` and check sign-flip. Engine port: model as `i16` ticks-per-frame counter.
-- The state machine does **not** own the animation. It writes `actor[+0x1DA]` (queued anim) and waits on `actor[+0x1D9]` (current anim) to converge. The convergence is performed by the SCUS anim trio - the per-frame anim-node tick `FUN_80047430` (cursor advance + end-of-clip detect) calls the commit `FUN_8004AD80` (id → action-record install, `+0x1D9 = +0x1DA` snap, reaction/end chains), and the decoder `FUN_8004998C` cross-blends the last frame toward the queued clip's frame 0. `FUN_801D5854` never touches the anim fields (see [pose driver](../battle-action-helpers.md#fun_801d5854---per-actor-pose-driver)).
-- Actions are **interruptible** only at `0x1E` (counter-attack steal). Every other transition is unconditional once the precondition fires.
-- Battle-end (`DAT_8007BD71 = 0xFE`) is set from `0x5A` (post-cleanup count of survivors, with `_DAT_8007BD2C` carrying the wipe cause) or `0x66` (the successful-escape teardown - no wipe cause byte). The mode-state-machine then unloads the battle overlay.
-- The `0x5A` **monster-wipe victory arm** stages the win pose off the acting actor's party slot, re-picking a living party member only when the acting actor is dead (the alive-skip at `0x801E6690`).
-  Retail is safe because the wipe scan and the scheduler share the `+0x14C != 0 && !(+0x16E & 0x4)` predicate
-  (`0x4` is Stone's own bit, so a petrified side is down; the port reads the whole word through `BattleActionHost::status_word`, because its Stone lives in the typed status tracker and not in the actor view's `field_flags`),
-  so an alive acting actor is always a party member -
-  but the randomizer's enemy-ally charm widens that mask to `0x384` and breaks the invariant.
-  Full chain + the randomizer's disc-side fix (`legaia_patcher::charm_fix`, a single-word `0x801E6690` detour widening the keep-condition to a living party slot): [battle.md](../battle-round-loop.md#enemy-ally-charm-at-the-end-of-action-gate-the-charm-battle-softlock).
+- The state graph is flat within each band: `0x14 → 0x15 → 0x16 → 0x17 → 0x18 → 0x1E` is the attack-strike chain. The only backward jump is from `0x5A`, which restarts at `0x0A` for the next actor.
+- `ctx[+0x6D8]` is a 16-bit signed countdown. Most states that wait do `*(short*)(ctx + 0x6D8) -= DAT_1F800393` and check for a sign flip. In the port it is an `i16` ticks-per-frame counter.
+- The state machine does not play animations itself. It writes `actor[+0x1DA]` (queued anim) and waits for `actor[+0x1D9]` (current anim) to match. Three SCUS routines do the work. The per-frame anim-node tick `FUN_80047430` (cursor advance + end-of-clip detect) calls the commit `FUN_8004AD80` (id → action-record install, `+0x1D9 = +0x1DA` snap, reaction/end chains), and the decoder `FUN_8004998C` cross-blends the last frame toward the queued clip's frame 0. `FUN_801D5854` never touches the anim fields (see [pose driver](../battle-action-helpers.md#fun_801d5854---per-actor-pose-driver)).
+- Actions are interruptible only at `0x1E` (counterattack). Every other transition is unconditional once its condition is met.
+- Battle end (`DAT_8007BD71 = 0xFE`) is set from `0x5A` (post-cleanup count of survivors, with `_DAT_8007BD2C` carrying the wipe cause) or `0x66` (the successful-escape teardown, with no wipe cause byte). The mode state machine then unloads the battle overlay.
+- The `0x5A` monster-wipe victory arm stages the win pose off the acting actor's party slot, and picks another living party member only when the acting actor is dead (the alive-skip at `0x801E6690`). This is safe in retail because the wipe scan and the scheduler share the `+0x14C != 0 && !(+0x16E & 0x4)` predicate, so an acting actor that is alive is always a party member. `0x4` is Stone's own bit, so a petrified side is down. The port reads the whole word through `BattleActionHost::status_word`, because its Stone is held in the typed status tracker and not in the actor view's `field_flags`.
+- The randomizer's enemy-ally charm breaks that assumption by widening the mask to `0x384`. The full chain and the disc-side fix (`legaia_patcher::charm_fix`, a single-word `0x801E6690` detour widening the keep-condition to a living party slot) are in [battle.md](../battle-round-loop.md#enemy-ally-charm-at-the-end-of-action-gate-the-charm-battle-softlock).
 
-## Decompile quirks worth knowing
+## Decompiler artifacts
 
-- The decompile shows `_DAT_8007BD24` typed as `int*`. `_DAT_8007BD24[N]` is therefore byte N of the **pointed-to** struct (Ghidra resolves the pointer dereference as part of the indexing) - not byte N of the pointer itself. See [battle.md](../battle.md#battle-context-struct).
-- `ctx[+0x6DA]` and `ctx[+0x6DB]` look like u8 fields but are read as a u16 pair (the `0x6DA` access at line 4147 of the dump uses `*(short *)(_DAT_8007bd24 + 0x6da)`). Treat as packed `(timer_lo, timer_hi)` or `i16`.
-- Several states share an exit edge into `0x5A` via fall-through (e.g. `0x6B` → `0x5A`). The C decompile materialises this as explicit assignment; the MIPS source sometimes uses `j 0x801E6814` (function epilogue) directly without a state write.
-- `func_0x80056798()` returns the PSX `rand` BIOS call. Its veneer reads `li t2,0xA0; jr t2; li t1,0x2F`, so the vector is **A0 `0x2F`** - not `0x2E`, which is `memchr` and belongs to the separate veneer at `FUN_80057014`. It's used for combat RNG (combo timing, capture chance, run angle).
-- Signed-vs-unsigned comparisons appear pervasively (`(int)((uVar10 - uVar16) * 0x10000) < 0` is the idiom for "i16 went negative this frame"). The compiler emitted these as explicit casts to satisfy Ghidra; the underlying MIPS is a `bgez`/`bltz` on a sign-extended halfword.
+<a id="decompile-quirks-worth-knowing"></a>
 
-### Interior addresses cited as if they were entries
+- The decompile shows `_DAT_8007BD24` typed as `int*`. `_DAT_8007BD24[N]` is therefore byte N of the pointed-to struct, because Ghidra resolves the pointer dereference as part of the indexing. It is not byte N of the pointer itself. See [battle.md](../battle.md#battle-context-struct).
+- `ctx[+0x6DA]` and `ctx[+0x6DB]` look like u8 fields but are read as a u16 pair (the `0x6DA` access at line 4147 of the dump uses `*(short *)(_DAT_8007bd24 + 0x6da)`). Treat them as packed `(timer_lo, timer_hi)` or `i16`.
+- Several states share an exit edge into `0x5A` via fall-through (e.g. `0x6B` → `0x5A`). The C decompile shows this as an explicit assignment; the MIPS source sometimes uses `j 0x801E6814` (function epilogue) directly without a state write.
+- `func_0x80056798()` returns the PSX `rand` BIOS call, used for combat RNG (combo timing, capture chance, run angle). Its veneer reads `li t2,0xA0; jr t2; li t1,0x2F`, so the vector is A0 `0x2F`. Vector `0x2E` is `memchr` and belongs to the separate veneer at `FUN_80057014`.
+- Signed-vs-unsigned comparisons appear throughout (`(int)((uVar10 - uVar16) * 0x10000) < 0` is the idiom for "i16 went negative this frame"). The casts come from the decompiler; the underlying MIPS is a `bgez`/`bltz` on a sign-extended halfword.
 
-The corpus stores mid-function citations as their own `<addr>.txt` files whose
-whole body is a pointer at the enclosing dump. Three land in this overlay's
-documented functions, and none of the three is a basic-block head - each
-is a single instruction in the middle of an expression, which is why no
-prologue and no `jr ra` appears anywhere near it.
+### Interior addresses
+
+<a id="interior-addresses-cited-as-if-they-were-entries"></a>
+
+The corpus stores mid-function citations as their own `<addr>.txt` files, whose whole body is a pointer at the enclosing dump. Three of them fall in this overlay's documented functions. None is a basic-block head: each is a single instruction in the middle of an expression, so no prologue or `jr ra` appears near it.
 
 | Address | Inside | The instruction |
 |---|---|---|
@@ -262,6 +168,4 @@ prologue and no `jr ra` appears anywhere near it.
 | `0x801EC784` | `FUN_801EC3E4` (the [physical-attack damage kernel](../battle-formulas.md#physical-attack-damage---overlay_battle_action_801ec3e4)) | `addiu a0,a0,0x4140` - the low half of the `lui/addiu` pair forming the character-record base `0x80084140`, immediately before the `slot * 0x414` stride multiply. |
 | `0x801EF228` | `FUN_801EED1C` (the [arts queue-builder](../battle-action-queue.md#the-retail-queue-builder-fun_801eed1c-and-super-applier-fun_801ef9e4)) | `addu v0,v0,v1` - the second step of that same `x*0x414` stride idiom (`((x<<6)+x)<<2 + x)<<2`), here indexing `+0x6BC` of the resolved record. |
 
-The stride idiom: any dump opening inside
-`sll/addu/sll/addu` over a small integer, followed by an add of `0x80084140`,
-is in the middle of a character-record lookup and is not a function.
+A dump that opens inside `sll/addu/sll/addu` over a small integer, followed by an add of `0x80084140`, is in the middle of a character-record lookup and is not a function.

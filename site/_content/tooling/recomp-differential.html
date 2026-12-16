@@ -1,12 +1,12 @@
 <header class="page-header">
   <div class="breadcrumb"><a href="../index.html">home</a> &middot; <a href="index.html">tooling</a> &middot; recomp differential</div>
   <h1>Recomp differential oracle</h1>
-  <p class="lede">When the engine's camera swings a moment late or an NPC turns the wrong way, "it looks off" is not a bug report. This harness turns it into one. The retail game and the from-scratch engine both write the same per-frame state trace in retail units, and a diff names the <em>first frame</em> on which any channel (camera pose, player position, an NPC's heading) departs from retail.</p>
+  <p class="lede">The recomp differential finds the first frame on which the engine differs from the original game. The retail game and the engine both write the same per-frame state trace in retail units, and a diff names the <em>first frame</em> on which any channel (camera pose, player position, an NPC's heading) departs from retail.</p>
   <p class="lede">Retail here runs as a <a href="../reference/glossary.html#t-static-recomp"><strong>static recomp</strong></a>: the game's own machine code translated ahead of time into a native program, built by a separate project (<a href="decomp-recomp-reimplementation.html">the three routes compared</a>). It is the original game's logic at native speed, with a debug server that can read its memory every frame. A note-level variant of the harness does the same comparison for music.</p>
 </header>
 
 <section class="doc-section" id="when">
-  <h2>What this solves</h2>
+  <h2>Uses</h2>
   <p>The emulator harnesses (<a href="pcsx-redux-automation.html">PCSX-Redux</a>, <a href="mednafen-automation.html">mednafen</a>) observe retail through breakpoints and save-state diffs: precise, but slow and one address at a time.</p>
   <p>The recomp path reads a dozen retail globals (fixed memory addresses the game keeps its state in) every frame at full speed, so hundreds of aligned frames from both sides cost seconds.</p>
   <p>Reach for it when a scene <em>plays</em> differently in the engine and you need the first diverging quantity and frame.</p>
@@ -53,7 +53,7 @@
 </section>
 
 <section class="doc-section" id="terms">
-  <h2>Words this page uses</h2>
+  <h2>Terms</h2>
   <dl class="kv terms">
     <dt>Trace</dt><dd>A text file with one JSON object per frame (JSONL), holding the values read that frame.</dd>
     <dt>Channel</dt><dd>One quantity followed through a trace, such as <code>cam.yaw</code> or <code>player.x</code>. The diff reports each channel separately.</dd>
@@ -66,7 +66,7 @@
 </section>
 
 <section class="doc-section" id="quick-start">
-  <h2>Quick start: one camera comparison</h2>
+  <h2>Quick start</h2>
   <p>Five commands take a scene from "looks off" to a first divergent frame. The first three talk to the recomp; the fourth runs the engine; the fifth compares.</p>
   <ol class="steps steps-vertical">
     <li><b>Launch the recomp</b><span>Start a headless instance and wait for its debug server to answer.
@@ -84,7 +84,7 @@
 </section>
 
 <section class="doc-section" id="moving-parts">
-  <h2>The tools and what each one does</h2>
+  <h2>Tools</h2>
   <table>
   <thead><tr><th>Tool</th><th>Lives in</th><th>Role</th></tr></thead>
   <tbody>
@@ -135,7 +135,7 @@
 
 <section class="doc-section" id="capture">
   <h2>Capturing and diffing</h2>
-  <h3 id="capture-engines">Two ways to capture: frame-exact ring or best-effort poll</h3>
+  <h3 id="capture-engines">Capture modes</h3>
   <p><code>trace_capture.py --engine</code> picks how retail's memory is sampled. The ring is exact but small; the poll is unbounded but can miss frames.</p>
   <table>
     <thead><tr><th><code>--engine</code></th><th>Property</th><th>Use when</th></tr></thead>
@@ -144,7 +144,7 @@
       <tr><td><strong>poll</strong></td><td>Best-effort live loop tagged with the frame counter; skipped frames are absent lines, a sample can straddle a frame.</td><td>Actor sweeps (pointer chases) and maps past the budget - <code>camera</code>+<code>player</code> together fall back here.</td></tr>
     </tbody>
   </table>
-  <h3 id="alignment">Alignment: which frame of one trace is which frame of the other</h3>
+  <h3 id="alignment">Alignment</h3>
   <p>The two sides count frames from unrelated starting points, so the diff first has to line them up.</p>
   <ul class="bullets">
     <li>Default: the <strong>first camera change</strong> on each side - the two sides boot from unrelated frame counters, but the first scripted cut is the same event. <code>--offset N</code> overrides; first frames are the fallback when neither side has a cut.</li>
@@ -262,7 +262,7 @@
 </section>
 
 <section class="doc-section" id="how-we-know">
-  <h2>How we know</h2>
+  <h2>Evidence</h2>
   <table>
     <thead><tr><th>Item</th><th>Address / function</th><th>What it proves</th><th>Source</th></tr></thead>
     <tbody>

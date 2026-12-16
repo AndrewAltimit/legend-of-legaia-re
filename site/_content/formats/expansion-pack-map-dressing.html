@@ -5,7 +5,7 @@
 </header>
 
 <section class="doc-section" id="pages">
-  <h2>Where this page sits</h2>
+  <h2>Related map pages</h2>
   <p>A pack map is one file, <code>maps/&lt;id&gt;.toml</code>, documented on three pages. The first is the one to write a map from; the other two cover optional tables of the same file, and every key they describe has its row in the first page&rsquo;s <a href="expansion-pack-maps.html#file-layout">file layout</a> table.</p>
   <table class="compact">
     <thead><tr><th>Page</th><th>What it holds</th></tr></thead>
@@ -27,9 +27,9 @@
   </ol>
   <p>Free VRAM is what the base scene's build leaves unwritten, less two reserved areas:</p>
   <ul class="bullets">
-    <li><strong>Counted as written:</strong> every TIM the scene uploads, the system UI, the effect-texture pool and the field character atlas the hosts layer with it.</li>
-    <li><strong>Reserved:</strong> the battle transition's capture pages (<code>320 &lt;= x &lt; 640</code>) and the dialog font's page (<code>(896, 0)</code>, <code>64 x 256</code>).</li>
-    <li><strong>Free:</strong> retail's display buffers (<code>x &lt; 320</code>), because the port presents from its own render target.</li>
+    <li>Counted as written: every TIM the scene uploads, the system UI, the effect-texture pool and the field character atlas the hosts layer with it.</li>
+    <li>Reserved: the battle transition's capture pages (<code>320 &lt;= x &lt; 640</code>) and the dialog font's page (<code>(896, 0)</code>, <code>64 x 256</code>).</li>
+    <li>Free: retail's display buffers (<code>x &lt; 320</code>), because the port presents from its own render target.</li>
   </ul>
   <p>A texture rectangle stays inside one texture page and a palette starts on a 16-halfword boundary, which is all a primitive's words can address. All the meshes of one source scene relocate together, so a page they share is copied once.</p>
   <p>The copies are written by the scene's resource build after its own uploads (<code>SceneResources::build_targeted_with_options</code>), so both hosts, and every rebuild of the map's VRAM - the return from a battle included - carry them. The base scene's own words are never written.</p>
@@ -125,7 +125,7 @@ y = 120
 yaw = 0.0                                   # added to facing into the room
 hangs = true                                # mounted on the wall: not on anything</code></pre>
 
-  <h3 id="decor-keys"><code>[[decor]]</code>: one mesh at a time</h3>
+  <h3 id="decor-keys"><code>[[decor]]</code></h3>
   <table class="keys">
     <thead><tr><th>Key</th><th>Type</th><th>Default</th><th>Meaning</th></tr></thead>
     <tbody>
@@ -141,7 +141,7 @@ hangs = true                                # mounted on the wall: not on anythi
     </tbody>
   </table>
 
-  <h3 id="scatter-keys"><code>[[scatter]]</code>: a seeded brush</h3>
+  <h3 id="scatter-keys"><code>[[scatter]]</code></h3>
   <table class="keys">
     <thead><tr><th>Key</th><th>Type</th><th>Default</th><th>Meaning</th></tr></thead>
     <tbody>
@@ -174,7 +174,7 @@ hangs = true                                # mounted on the wall: not on anythi
   </table>
   <p>A brush's draw for a tile is a pure function of its <code>seed</code>, its index and the tile, so editing one brush never reshuffles another. A brush paints floor tiles; it paints a walled tile only when its <code>on</code> names that tile's character, which is how a forest stands its trees on the thicket that walls a path in.</p>
 
-  <h3 id="edges-keys"><code>[[edges]]</code>: along wall edges</h3>
+  <h3 id="edges-keys"><code>[[edges]]</code></h3>
   <table class="keys">
     <thead><tr><th>Key</th><th>Type</th><th>Default</th><th>Meaning</th></tr></thead>
     <tbody>
@@ -335,8 +335,8 @@ semi = false                                       # blend with the floor</code>
   <p>A prop's mesh is a placed object and plays no clip. A disc-animated object - a flickering brazier, a turning wheel, a waving banner - is a scene <strong>actor</strong> in retail: a MAN placement whose clip the scene's ANM bundle holds.</p>
   <p>A pack map gets one two ways, both through the field NPC draw both hosts run (the base scene's ANM bundle, the hosts' clip players):</p>
   <ul class="bullets">
-    <li><strong><code>[[npcs]]</code> with <code>scenery = true</code>.</strong> The placement draws and plays its clip (or <code>clip</code>) on its tile, takes no anchor in the NPC position table - so nothing collides with it and the talk probe never finds it - and needs no line (<code>World::install_expansion_npcs</code>). Its model is the base scene's, as any pack NPC's.</li>
-    <li><strong><code>base = { ..., scenery = true }</code>.</strong> Every placement of the base scene's MAN that neither talks nor leads anywhere and carries a clip is seated as scenery where its MAN header places it (<code>expansion_map::base_scenery</code>), in placement slots after the map's own NPCs.</li>
+    <li><code>[[npcs]]</code> with <code>scenery = true</code>. The placement draws and plays its clip (or <code>clip</code>) on its tile, takes no anchor in the NPC position table - so nothing collides with it and the talk probe never finds it - and needs no line (<code>World::install_expansion_npcs</code>). Its model is the base scene's, as any pack NPC's.</li>
+    <li><code>base = { ..., scenery = true }</code>. Every placement of the base scene's MAN that neither talks nor leads anywhere and carries a clip is seated as scenery where its MAN header places it (<code>expansion_map::base_scenery</code>), in placement slots after the map's own NPCs.</li>
   </ul>
   <p>A kept retail room otherwise stands still, since a pack map runs no MAN. Spawn scripts do not run, so a prop a retail script moves stands at its header position, facing sector 0.</p>
 </section>
@@ -374,9 +374,9 @@ light = { color = [255, 150, 70], radius = 560, height = 0, flicker = 0.25, peri
     </tbody>
   </table>
   <ul class="bullets">
-    <li><strong><code>mood</code></strong> stands in for the base scene's mood while the time of day is <code>Auto</code>; a time the player picks (<code>F8</code>) still wins.</li>
-    <li><strong><code>flicker</code></strong> is deterministic per lamp (<code>map_detail::flicker_gain</code>).</li>
-    <li><strong><code>breathe</code></strong> is a living glow, not a flame (<code>map_detail::breathe_gain</code>). Each light starts at its own place in the breath, so a row of them ripples instead of pulsing together.</li>
+    <li><code>mood</code> stands in for the base scene's mood while the time of day is <code>Auto</code>; a time the player picks (<code>F8</code>) still wins.</li>
+    <li><code>flicker</code> is deterministic per lamp (<code>map_detail::flicker_gain</code>).</li>
+    <li><code>breathe</code> is a living glow, not a flame (<code>map_detail::breathe_gain</code>). Each light starts at its own place in the breath, so a row of them ripples instead of pulsing together.</li>
     <li>A light may carry both <code>flicker</code> and <code>breathe</code>; the two strengths multiply.</li>
   </ul>
 <pre><code># Rootlight: a shrub over a Genesis root, breathing green.
@@ -469,7 +469,7 @@ period = 6</code></pre>
     <li>A palette or page the base scene already held is not copied and keeps its address.</li>
   </ul>
   <aside class="callout callout-trap">
-    <p class="callout-title">Trap: a <code>from</code> that resolves to nothing animates nothing</p>
+    <p class="callout-title">A <code>from</code> that resolves to nothing animates nothing</p>
     <p>A scene none of the map's meshes came from, or a cell outside every copy, logs a warning and animates nothing.</p>
   </aside>
 </section>
@@ -511,9 +511,9 @@ angle = 0.0             # the way a swell's crests travel, 0 = +Z, 90 = +X
   <p>A step lags the one before it by <code>period / phases</code> frames.</p>
   <p>The ground moves as retail's does, which fixes three things:</p>
   <ul class="bullets">
-    <li><strong>Walk height moves with it.</strong> The party stands on the drawn surface and rides it; a walkable floor wants a small swing (the validator warns past 24 units).</li>
-    <li><strong>The edge tilts.</strong> A ground vertex takes its corner tile's rung, so a still tile beside a moving one leans toward it over its own width and does not tear from it.</li>
-    <li><strong>Placed props stand still.</strong> A prop's height is set once at spawn, as a retail placed object's is; decorations on a moving tile ride it.</li>
+    <li>Walk height moves with it. The party stands on the drawn surface and rides it; a walkable floor wants a small swing (the validator warns past 24 units).</li>
+    <li>The edge tilts: a ground vertex takes its corner tile's rung, so a still tile beside a moving one leans toward it over its own width and does not tear from it.</li>
+    <li>Placed props stand still: a prop's height is set once at spawn, as a retail placed object's is; decorations on a moving tile ride it.</li>
   </ul>
   <aside class="callout callout-warn">
     <p class="callout-title">Where a ground motion cannot go</p>
@@ -522,7 +522,7 @@ angle = 0.0             # the way a swell's crests travel, 0 = +Z, 90 = +X
   <p>In the sample pack, Genesis Tower's Atrium dais pulses out from the Warden's Stone (<code>ripple</code>), and the Ember Stair's lava moats, runs and slag trough heave (<code>swell</code>).</p>
   <p>A <code>scroll</code> material stays the tool for texture that flows over still geometry - the terrain's water, a waterfall sheet - which is what retail's own water does (the CLUT-walk table and the render-mode-4 rect scroller, <a href="../subsystems/field-ambient-fx.html">field ambient effects</a>).</p>
   <details class="disclosure">
-    <summary>How it works: the floor-height ladder and its free rungs</summary>
+    <summary>Details: floor-height table and its free entries</summary>
     <div class="disclosure-body">
       <p>This is how the retail field animates its own floors. <code>jou</code>'s organic floor, <code>jouina</code>'s pulsing path and <code>concnow</code>'s flesh pits ride the scene's floor-height ladder, which field-VM op <code>4C 90</code> sets oscillating one rung at a time (<a href="../subsystems/script-vm-menuctrl.html#nibble-9">menu-control nibble 9</a>).</p>
       <p>The ground pass takes each ground vertex's corner tile through the live ladder every frame, the decoration sweep lifts each decoration cell by it, and the floor sampler reads it - so what moves is drawn and walked as one shape.</p>

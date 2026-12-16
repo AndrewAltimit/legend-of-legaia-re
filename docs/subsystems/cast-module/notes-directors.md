@@ -1,48 +1,25 @@
 # Module notes: body-paced directors, the shatter and instant kills
 
-Part of [cast modules](../cast-module.md): directors paced on a body's clip, the shatter effect on monsters and instant-kill records.
+Part of [cast modules](../cast-module.md): directors paced on a body's clip (PROT 0910..0913), the shatter effect on monsters, and instant-kill records.
+
+A module runs as a chain of numbered **arms**, each a gate on a countdown word plus the writes it makes. A **pass** is one call of the module, covering a frame step of one to four vsyncs. The port splits a pass into one-vsync **ticks**. A **director** is the port's version of an arm chain, here the camera half of one. Film scores such as `.988` compare the port with a retail recording of the cast.
 
 ## Body-paced directors
 
 <a id="body-paced-directors"></a>
 
-PROT 0910..0913's tick bodies are ported and hold their own arms, so their
-directors (`cast_module_camera::{swordie,orb,freed,nova}_direct`) run before
-the body, never hold, and see only the phase the body is about to run. What a
-retail arm does on **every** pass (drifts into the camera globals ahead of the
-gate, a shot re-armed before the gate) runs on every tick the body spends in
-the arm. What it does on its **pass** - the `FUN_801D829C` call after the gate,
-a caption, its spawn calls - comes on that same pass, and the walker steps the
-new shot on it: the host calls the director a second time behind a body that
-has just let its arm through (`ModuleCamState::body_pass_now`,
-`World::body_paced_pass_now`), for the passed arm's pass alone. The clock lives
-in the director's countdown word: `(phase + 1) << 16 | ticks in the arm`, its
-low half `0xFFFF` while the new arm's first own tick is still to come. A drift
-`P` below is the frame product `scalar * delta`, per engine tick the scalar
-alone.
+PROT 0910..0913's tick bodies are ported and hold their own arms. Their directors (`cast_module_camera::{swordie,orb,freed,nova}_direct`) run before the body, never hold, and see only the phase the body is about to run. A drift `P` below is the frame product `scalar * delta`, per engine tick the scalar alone.
 
-The arm's drift ahead of its gate is in the globals before the pass builds its
-shot, so the host drifts first on that tick, and a yaw the pass stores straight
-(Nova's arms 3 and 4) replaces the drift's yaw. A pass that seats the creature
-(Orb's arm 3, behind the installer `FUN_801F19EC` at `0x801F70B0`) frames it
-where the installer and the seat arm stand it, before the host has seated it
-(`World::predicted_summon_seat`, the seat `World::seat_summon_actor` then
-makes): retail's installer runs inside the module call, ahead of the pass's
-shot, and the `0x89` recording's camera leaves pitch `3776` on arm 4's first
-row. Left to the next arm's first tick, Orb's arm-3 pull ran a pass behind
-retail's for the whole of arm 4 (`.943`, `.986` on the pass). A pass the
-second call does not make (no victim latched yet, or a seat owed to a later
-arm) falls to the next arm's first tick, which carries both the passed arm's
-shot and the new arm's first drift,
-armed shot first (`ArmDirection::drift_after_shot`). Drifted first there, Freed's arm-16 yaw drift
-(`+2P` a pass) enters the arm-15 shot's start (yaw `0x810` onto `0x800`): the
-shot walks the yaw back and then holds it on its endpoint until it lands.
+### When a shot is made
 
-Made on the next arm's first tick, every pass shot of the four casts steps a
-pass behind retail's for its whole length: on the `0x88` film's camera channel
-Swordie's arm-6 and arm-8 pulls read retail's previous row on every pass of
-arms 7 and 9, Nova's arm-4 and arm-5 pulls on `0x8B` the same. On
-`party_basic_attack_vs_gobu_gobu` (plain seat):
+A retail arm makes two kinds of camera write:
+
+- **On every pass**: drifts into the camera globals ahead of the gate, or a shot re-armed before the gate. The port makes these on every tick the body spends in the arm.
+- **On its leaving pass**: the `FUN_801D829C` call after the gate, a caption, its spawn calls. The walker steps the new shot on that same pass.
+
+For the second kind the host calls the director again behind a body that has just left its arm (`ModuleCamState::body_pass_now`, `World::body_paced_pass_now`), for the passed arm's pass alone. The clock is in the director's countdown word: `(phase + 1) << 16 | ticks in the arm`, its low half `0xFFFF` while the new arm's first own tick is still to come.
+
+Made on the next arm's first tick instead, every such shot of the four casts would step a pass behind retail's for its whole length. On the camera channels of `0x88` (Swordie's arm-6 and arm-8 pulls) and `0x8B` (Nova's arm-4 and arm-5 pulls) it would read retail's previous row on every pass. On `party_basic_attack_vs_gobu_gobu` (plain seat):
 
 | Film | On the next arm's first tick | On the pass |
 |---|---|---|
@@ -51,19 +28,17 @@ arms 7 and 9, Nova's arm-4 and arm-5 pulls on `0x8B` the same. On
 | `0x8A` Freed | `.946` | `.988` |
 | `0x8B` Nova | `.925` | `.962` |
 
-Orb's arm-5 pass steps and lifts the creature in the pass that cuts to it
-(`0x801F75E4..0x801F7634`); the seat lands before the second call, so the cut
-frames the lifted creature (arm 9 `.943`, against `.893` without the lift in the cut's pass). Grade `disassembly` +
-`capture`.
+**Drift first.** The arm's drift ahead of its gate is in the globals before the pass builds its shot, so the host drifts first on that tick. A yaw the pass stores straight (Nova's arms 3 and 4) replaces the drift's yaw.
 
-Three inputs come from the host beside the seats
-(`World::feed_seru_cam`): the live yaw `0x8007B792`, for an arm that re-arms
-a shot on the yaw it drifts or stores a yaw straight into the global;
-`FUN_801DCEAC(caster[+0x1DD])` over the cast's own target code; and PROT
-0910's module words (hit counter `0x801F8DAC`, fourth-slash progress
-`0x801F8DA8`).
+**A seat made on the same pass.** A pass that seats the creature frames it where the installer and the seat arm place it, before the host has seated it (`World::predicted_summon_seat`, the seat `World::seat_summon_actor` then makes). Retail's installer runs inside the module call, ahead of the pass's shot. In Orb's arm 3 (installer `FUN_801F19EC` at `0x801F70B0`) the `0x89` recording's camera leaves pitch `3776` on arm 4's first row, and arm 4 reads `.986` against `.943` with the shot a pass late. Orb's arm-5 pass steps and lifts the creature in the pass that cuts to it (`0x801F75E4..0x801F7634`); the seat lands before the second call, so the cut frames the lifted creature (arm 9 `.943` against `.893`).
 
-**PROT 0911 (Orb)**, `f` the creature's heading:
+**A pass the second call does not make** (no victim latched yet, or a seat owed to a later arm) falls to the next arm's first tick. That tick carries both the passed arm's shot and the new arm's first drift, armed shot first (`ArmDirection::drift_after_shot`). If the drift came first, Freed's arm-16 yaw drift (`+2P` a pass) would enter the arm-15 shot's start (yaw `0x810` onto `0x800`), and the shot would walk the yaw back and hold it on its endpoint until it landed. Grade `disassembly` + `capture`.
+
+**Host inputs.** Three come from the host beside the seats (`World::feed_seru_cam`): the live yaw `0x8007B792`, for an arm that re-arms a shot on the yaw it drifts or stores a yaw straight into the global; `FUN_801DCEAC(caster[+0x1DD])` over the cast's own target code; and PROT 0910's module words (hit counter `0x801F8DAC`, fourth-slash progress `0x801F8DA8`).
+
+### Camera tables
+
+**PROT 0911 (Orb)**, with `f` the creature's heading:
 
 | Arm | When | Camera |
 |---|---|---|
@@ -91,7 +66,7 @@ Arm `0x0B` (the creature's clip cursor) and arm `0x13` (the enemy row idle)
 are the body's waits, not camera waits: their length follows the creature's
 and the monsters' animation rates.
 
-**PROT 0913 (Nova)**, `f` the creature's heading, `v` the victim, `d` the
+**PROT 0913 (Nova)**, with `f` the creature's heading, `v` the victim and `d` the
 depth `ctx[+0x6D0]`:
 
 | Arm | When | Camera |
@@ -110,73 +85,45 @@ depth `ctx[+0x6D0]`:
 | 17, 18 | pass | on the victim: cut pitch `-0x300`, yaw `-v[+0x46]`, TR `(0, 4d, 0)`; pitch `0x40`, yaw `0x800 - v[+0x46]`, TR `(0, 0x600, d)` over `0x80` |
 | 20 | every pass | `FUN_801D5854(caster, 8)` |
 
-Arm `0x13`'s landing pass takes the victim off arm `0x0F`'s red: `sb zero,0x21c(s2)`
-at `0x801F83B8`, ahead of the `+0x16E & 4` guard and the roll. The tint then eases
-home through the knockdown, and the body lies in its own colours when the defeat
-fade takes it. With the arm left raised the victim lay solid red, the dead-idle
-fallback (which wants arm `0`) never put it into the fade, and arm `0x14`'s poll of a
-dead victim's colour held `56` ticks past retail's (`0x8B`'s arm `0x14` ran `194` ticks to retail's `138`). Grade `disassembly` + `capture`.
+### Nova's victim
 
-Arm 16 turns the victim by `sin(W) / 2` a pass and lifts it `-sin(W) * d >> 14`
-(`nova_motion`), so the shots of arms 14..18 and the lift all scale with the
-`d` arm 13 framed: Gobu Gobu frames at the `0x0C00` floor. Left on the summon
-route's `0x600`, the victim climbed half as high under a camera at half the
-distance, and the shot filled with it. Arm 13's hide is the colour word as
-well as the byte ([renderer](../battle-actor-rendering.md)): with the byte alone
-the creature stood in front of arm 15's pulled-back camera.
+Arm 16 turns the victim by `sin(W) / 2` a pass and lifts it `-sin(W) * d >> 14` (`nova_motion`). The shots of arms 14..18 and the lift all scale with the `d` arm 13 framed; Gobu Gobu frames at the `0x0C00` floor. On the summon route's `0x600` the victim would climb half as high under a camera at half the distance and fill the shot. Arm 13's hide is the colour word as well as the byte ([renderer](../battle-actor-rendering.md)); with the byte alone the creature would be in front of arm 15's pulled-back camera.
 
-The turn and arm 16's camera yaw `+= sin(W / 2) / 2` are each a fixed step a
-**pass** (`0x801F8000..0x801F8038`, `0x801F8068..0x801F80A4`), taken at the
-countdown the pass climbs to, and so is arm `0x13`'s `0x600` landing spin:
-none scales with the frame step. Both sit ahead of the arm's gate (`slti 0x401` at
-`0x801F80A8`), so the pass that leaves arm 16 turns the victim too, by close to
-half a turn at the top of the climb; skipped there, the victim stands a half turn
-off retail's from arm 17 on, and the framings of arms 18..20 that read its heading
-look at its back (arm `0x14` `.966` against `.899` skipped). The yaw add is a step a pass as well, so the rest of the
-passing pass repeats none of it (`ArmDirection::rest_drift`); repeated over that pass's
-second tick it lands twice, and arm 17 opens `1457` yaw units past the recording's.
-Arm 13's straight stores (`0x801F7B10..0x801F7B5C`, TR z `0x200` into `0x800840C0`) meet
-the arm's every-pass pull (pitch `-0x200`, TR `(0, 0x1000, 0x200)` over `0x10` frames)
-still walking, and the walker `FUN_8002149C` steps the stored globals on the same frame.
-A translation lane lands on its endpoint once at or past it, so TR z goes back to the
-pull's `819`, which the recording reads from arm 14's first row (a stored `0x200` read
-`512` and opened arm 15's pull `287` short). An angle lane counts down its own arc
-instead (`0x800214C0..0x80021534`): re-armed `8` short of `-0x200`, the pitch steps one
-more increment past the store, and arm 14's shot opens from `3580`. Its ceiling increment
-over `0x40` frames is `10` a vsync from there. Cut onto `3584`, the port's came out `9`
-and arm 15 trailed the recording's pitch by up to `44` units (`.960` on retail's steps;
-stored under the running pull, `ArmDirection::globals_store`, `1.000`). With both, the
-`0x8B` film's camera matches the recording's from arm 13 through arm 20. Retail's arm 16 runs 85 passes over its 260
-game ticks on Gobu Gobu (steps `4`, `3`, then `2`), so the port lands each on
-the tick that opens a battle frame (`ModuleCamState::opens_pass`, the body's
-countdown fed through `module_words`) rather than spreading a step-`2`
-pass's turn over every tick. On retail's frame steps the camera's 83 yaw adds
-match the recording's one for one and end on its `2587` (`1506` spread per tick). Grade `disassembly` + `capture`.
+**Steps per pass.** Three moves are a fixed step a pass and do not scale with the frame step:
 
-The sixteen whirlwind rings draw on the game's one `rand()` stream. Arm 13's pass
-gives each its yaw `rand() % 0xFFF` as it seats it (`0x801F7BBC..0x801F7C5C`), and
-arms 14, 15 and 16 each run the same loop over the sixteen handles at `0x801F9134`
-on every pass, ahead of the arm's countdown: `x = v.x + rand() % 63 - 0x20`, then
-`z` the same, ring by ring (`0x801F7C80`, `0x801F7D8C`, `0x801F7F48`). That is
-`32` words a pass, which the recording's per-frame seed words hold and which the port
-drew in arm 16 only, off a private seed. On the world stream
-(`World::nova_victim_motion`, the stores held until the director seats the rings)
-every pass of arms 13..17 draws retail's count on the rand track, and arm 16 reads
-`.785` against `.729`. Grade `disassembly` + `capture`.
+- arm 16's turn and its camera yaw `+= sin(W / 2) / 2` (`0x801F8000..0x801F8038`, `0x801F8068..0x801F80A4`), taken at the countdown the pass climbs to;
+- arm `0x13`'s `0x600` landing spin.
 
-Each yaw lands before the ring's program has turned it, and the program's spin
-(`+0x26` by `128` a vsync) adds to it from the ring's first tick. The port seats the
-ring after the pass, so its program has turned it once from `0` when the held store
-lands: a plain store drops that first pass's turn and stands every ring `512` behind
-retail's through arms 14..16 (a `--retail-parts` recording of `s8B` against
-`LEGAIA_DIAG_CAST_PARTS`, every `0x801F8DC0` ring). The held store adds. `s8B` reads
-`.992` (`.969` on a plain store), arm 16 `.995` (`.836`). Grade `capture`.
+Retail's arm 16 runs 85 passes over its 260 game ticks on Gobu Gobu (steps `4`, `3`, then `2`). The port therefore makes each step on the tick that opens a battle frame (`ModuleCamState::opens_pass`, the body's countdown fed through `module_words`). On retail's frame steps the camera's 83 yaw adds match the recording's one for one and end on its `2587` (`1506` if spread per tick).
+
+**Leaving pass of arm 16.** The turn and the yaw add sit ahead of the arm's gate (`slti 0x401` at `0x801F80A8`), so the pass that leaves the arm turns the victim too, by close to half a turn at the top of the climb. Without it the victim would be a half turn off from arm 17 on, and the framings of arms 18..20 that read its heading would look at its back (arm `0x14` `.966` against `.899`). The rest of that pass repeats none of the yaw add (`ArmDirection::rest_drift`). Repeated on the pass's second tick, it would open arm 17 `1457` yaw units past the recording's.
+
+**Red tint.** Arm `0x13`'s landing pass clears arm `0x0F`'s red: `sb zero,0x21c(s2)` at `0x801F83B8`, ahead of the `+0x16E & 4` guard and the roll. The tint then eases back through the knockdown, and the body lies in its own colours when the defeat fade takes it. If the arm stayed raised, the dead-idle fallback (which wants arm `0`) would never put the victim into the fade, and arm `0x14`'s poll of a dead victim's colour would hold `56` ticks past retail's (`194` on `0x8B` against `138`). Grade `disassembly` + `capture`.
+
+### Nova's arm 13 stores
+
+Arm 13 stores the camera globals straight (`0x801F7B10..0x801F7B5C`, TR z `0x200` into `0x800840C0`) while its every-pass pull (pitch `-0x200`, TR `(0, 0x1000, 0x200)` over `0x10` frames) is still walking, and the walker `FUN_8002149C` steps the stored globals on the same frame.
+
+- **Translation.** A lane lands on its endpoint once at or past it, so TR z goes back to the pull's `819`, which the recording reads from arm 14's first row. A stored `0x200` would read `512` and open arm 15's pull `287` short.
+- **Pitch.** An angle lane counts down its own arc (`0x800214C0..0x80021534`). Re-armed `8` short of `-0x200`, the pitch steps one more increment past the store, and arm 14's shot opens from `3580`. Its ceiling increment over `0x40` frames is `10` a vsync from there; cut onto `3584` it would be `9`, and arm 15 would trail the recording's pitch by up to `44` units.
+
+The port stores under the running pull (`ArmDirection::globals_store`), and arm 15 reads `1.000` against `.960` on retail's steps. With the step-per-pass rule above, the `0x8B` film's camera matches the recording's from arm 13 through arm 20. Grade `disassembly` + `capture`.
+
+### Nova's whirlwind rings
+
+**Random words.** The sixteen rings draw on the game's one `rand()` stream. Arm 13's pass gives each its yaw `rand() % 0xFFF` as it seats it (`0x801F7BBC..0x801F7C5C`). Arms 14, 15 and 16 each run the same loop over the sixteen handles at `0x801F9134` on every pass, ahead of the arm's countdown: `x = v.x + rand() % 63 - 0x20`, then `z` the same, ring by ring (`0x801F7C80`, `0x801F7D8C`, `0x801F7F48`). That is `32` words a pass, which the recording's per-frame seed words hold.
+
+The port draws them on the world stream (`World::nova_victim_motion`, the stores held until the director seats the rings), and every pass of arms 13..17 draws retail's count on the rand track. Arm 16 reads `.785` against `.729` on a private seed. Grade `disassembly` + `capture`.
+
+**First turn.** Each yaw lands before the ring's program has turned it, and the program's spin (`+0x26` by `128` a vsync) adds to it from the ring's first tick. The port seats the ring after the pass, so its program has turned it once from `0` when the held store lands, and the store has to add. A plain store would drop that first pass's turn and leave every ring `512` behind retail's through arms 14..16 (a `--retail-parts` recording of `s8B` against `LEGAIA_DIAG_CAST_PARTS`, every `0x801F8DC0` ring). `s8B` reads `.992` against `.969`, arm 16 `.995` against `.836`. Grade `capture`.
 
 ## The shatter effect on monsters
 
+A monster killed by Zenoir or Jedo breaks into flying triangles, and several summons assemble or dissolve the same way.
+
 The actor word `+0x1BA` reaches the draw as the node's `+0x7A`, where a
-non-zero value breaks the body into flying triangles
-([`renderer.md`](../renderer.md#the-shatter-renderer-fun_80029888--fun_80029dd8)).
+non-zero value sends the body to the shatter renderer (`FUN_80029888` / `FUN_80029DD8`,
+[renderer](../renderer.md#the-shatter-renderer-fun_80029888--fun_80029dd8)).
 Eight cast modules write it. Six (Gimard `0x801F76C4`, Aluru `0x801F7138`,
 Gola Gola `0x801F792C`, Spikefish `0x801F7358`, Swordie `0x801F6E28`, Freed
 `0x801F74EC`) write their own creature in seat 7 (`0x801C9370 + 0x1C`). Two
@@ -211,8 +158,10 @@ The summon writers, on seat 7:
 | 0916 Aluru | arm 4 `0x801F7138` `= 0x800`; drains `0x801F727C` (to `0x400`) and `0x801F7338` (to `0`) | assembles the creature white on deformation row 1 ([PROT 0916 (Aluru)](notes-summon-holds.md#prot-0916-aluru)); the kill path's `0x801F81AC` writes the **victim** (`s3`), not seat 7 |
 | 0925 Spikefish | arm 8, `0x801F7348..0x801F7358` | `+= frame << 3` a pass |
 
-The **Jette hook** at the tail of `FUN_8004CE2C`'s pass 2
-(`0x8004D330..0x8004D438`) is the one writer outside the cast band. When the
+### Jette's dodge
+
+One writer is outside the cast band, at the tail of `FUN_8004CE2C`'s pass 2
+(`0x8004D330..0x8004D438`). When the
 first formation cell is Jette (`0xAA`), the acting actor targets a monster
 seat and the action SM sits in `0x1E..0x20`, a target playing clip `2` takes
 row `2` of `0x8007BE60` (offset zero, flags `6`: shrink, no push) and
@@ -221,7 +170,9 @@ after; any other clip clears `+0x6D` and `+0x1BA`. Outside those states the
 pair is cleared once the target's clip is back to `0`, unless the SM sits in
 `0x32..0x3B`. Jette's dodge shrinks to nothing and grows back.
 
-**Why scripted bosses are left out.** A monster killed in a random fight fades
+### Scripted bosses
+
+Zenoir and Jedo do not shatter scripted bosses, because the pieces would stay on stage. A monster killed in a random fight fades
 to black and stops being drawn (the tint SM's arm 2, `+0x21C = 2`), so its
 shatter plays out during the fade. A lone monster in a scripted fight does not
 fade away: the draw tick `FUN_800480D8` stamps its colour word to `0x808080`

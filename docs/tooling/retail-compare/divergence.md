@@ -6,7 +6,7 @@ Shapes the corpus separates, each with what it indicates:
 
 | Shape | Indicates |
 |---|---|
-| engine frame far closer to the state's **other** framebuffer than to the displayed one (`koru_pre_*`, `cort_evolved_card_pre_doomsday`) | the capture instant: the engine drew retail's next pass and the RAM does not say what the screen's pass was ([below](#the-other-framebuffer)) |
+| engine frame far closer to the state's other framebuffer than to the displayed one (`koru_pre_*`, `cort_evolved_card_pre_doomsday`) | the capture instant: the engine drew retail's next pass and the RAM does not say what the screen's pass was ([below](#the-other-framebuffer)) |
 | retail `3` to `6` luma brighter on a PCSX-Redux state, evenly over the frame and with a stronger `4 x 4` pattern (`gimard_burning_attack`) | that emulator's dither on Gouraud polygons, which the image child reproduces; a residual of this shape is a polygon the child reads as the wrong kind ([below](#a-pcsx-redux-frame-keeps-what-the-console-floors)) |
 | camera exact, frame smeared by stretched texture planes or one flat colour | a mesh retail does not draw there: a sky dome's back faces ([NCLIP](../../subsystems/renderer/culling.md#the-field-pass-culls-back-faces)), a never-spawned actor slot at the origin, a prop at the wrong [render scale](../../subsystems/renderer/vram.md#field-static-object-placement-town01), or a window-owned prop outside the region box |
 | engine frame black where retail shows a floor or backdrop, every other channel exact (`noaru_field_card_walk`) | a mesh-bearing ambient part seated off its anchor: noaru's ice floor rides the camera focus through move-VM ext `0x24` ([move-vm-overlay-ext](../../subsystems/move-vm-overlay-ext.md#world-position-lerp-0x24--0x2a-and-box-gates-0x06--0x07)) |
@@ -17,12 +17,12 @@ Shapes the corpus separates, each with what it indicates:
 | flags `+sys` bits only the engine has, on a gated state | a placement the record poked ran its talk body in the engine ([mid-script states](mid-script.md)) |
 | flags `+sys` / `-sys` one bit apart inside `0x19B..0x1AA` | the entry script's one-hot region selector, re-evaluated at the seat ([the region selector band and the entry order](divergence-field.md#the-region-selector-band-and-the-entry-order)) |
 | `view_window` at `0` beside that selector pair | the same pass: each selector arm applies its own op `0x46` window, which the band hold lands with the bit ([the region selector band and the entry order](divergence-field.md#the-region-selector-band-and-the-entry-order)) |
-| a room or selector bit down in the engine only, the system script's PC never moving off its loop head | the system context halted, or a record holding the player from the landing: a pre-fight flag ([a pre-fight flag runs the entry's post-battle branch](divergence-field.md#a-pre-fight-flag-runs-the-entrys-post-battle-branch)), or a halt nothing clears |
-| `fog_gate` and flag `0x01F` up in the engine only (`rikuroa_post_genesis_tree`) | script progress a card load undoes; the seed lowers what the entry head raised and retail holds down ([a flag the entry raises on every load](divergence-field.md#a-flag-the-entry-raises-on-every-load)) |
-| retail's camera focus thousands of units off its player (`kor5_post_43a_checkpoint`: player Z `5312`, focus Z `11840`) | a focus left behind - a probe poke, or a script carrying a movement-locked player; the seed lands retail's focus ([a poked player keeps the arrival focus](divergence-arrival.md#a-poked-player-keeps-the-arrival-focus)) |
-| a town label over the overworld's `H`, word `2000` and fog gate | a door caught before the town's field init ran; scored as the overworld `0x80084540` names ([arrival states are captured before the town runs](divergence-arrival.md#arrival-states-are-captured-before-the-town-runs)) |
+| a room or selector bit down in the engine only, the system script's PC never moving off its loop head | the system context halted, or a record holding the player from the landing: a pre-fight flag ([pre-fight flags](divergence-field.md#a-pre-fight-flag-runs-the-entrys-post-battle-branch)), or a halt nothing clears |
+| `fog_gate` and flag `0x01F` up in the engine only (`rikuroa_post_genesis_tree`) | script progress a card load undoes; the seed lowers what the entry head raised and retail holds down ([flags raised on every load](divergence-field.md#a-flag-the-entry-raises-on-every-load)) |
+| retail's camera focus thousands of units off its player (`kor5_post_43a_checkpoint`: player Z `5312`, focus Z `11840`) | a focus left behind - a probe poke, or a script carrying a movement-locked player; the seed lands retail's focus ([focus after a position poke](divergence-arrival.md#a-poked-player-keeps-the-arrival-focus)) |
+| a town label over the overworld's `H`, word `2000` and fog gate | a door caught before the town's field init ran; scored as the overworld `0x80084540` names ([town arrival states](divergence-arrival.md#arrival-states-are-captured-before-the-town-runs)) |
 | retail word held by a flag the entry script already consumed (`garmel`'s `0x196`) | script progress: the track was started by a beat that has since cleared its trigger flag, so a card load would not restart it |
-| camera depth and position off on an ending vignette (`ending_vignette_rimelm_walkaway`) | the credits walk against the camera glide: a frame of residue left ([ending vignettes are mid-script](divergence-arrival.md#ending-vignettes-are-mid-script)) |
+| camera depth and position off on an ending vignette (`ending_vignette_rimelm_walkaway`) | the credits walk against the camera glide: a frame of residue left ([ending vignettes](divergence-arrival.md#ending-vignettes-are-mid-script)) |
 | camera eye X / Y a few units off retail's on a scripted glide whose law lands every other axis exactly (`urudre2_dark_floor` `(0, -5)`, `conc3_ceremony_mist_monsters` `(12, -13)`) | the screen shake (`_DAT_8007B630 != 0`): the RAM eye carries that frame's jitter pair (scene control block `*(0x801C6EA4)` `+0x18` / `+0x1C`, two `rand()` draws), and the displayed frame is the pass before, whose pair the RAM no longer holds |
 | camera eye X / Y a few units off retail's on a settled scripted shot, the shake at rest (`conc3_ceremony_noa_box` `(2, -4)`) | the pair live when the shot snapped: the player tick's `FUN_801D9D30` takes it back out of eye X / Y on its next frame, so the shot stands that far off the script's eye for as long as it holds. It is `rand()` history; the image child stands a scripted shot with no glide in flight on the RAM's eye X / Y and pair (`LEGAIA_SEAT_SHAKE`) |
 | a translucent near-camera body brighter or wider in the engine frame (`theeder_summon_mid_cast`, `nivora_duel_pre_megaton_press`) | the near-camera ghost (`0x8300_0000`, bank 2, `B + F/4`) a frame or two off the displayed one, not a blend defect ([below](#a-near-camera-ghost-is-checked-against-retails-own-packets)) |
@@ -110,12 +110,14 @@ is the `DrawOTag`, and the next table poses the RAM's `96`); the other
 buffer holds the bind pass's table and the screen the pass before it, both
 bodies still on their previous clips. The gate meets the record's PC on the
 bind pass, a pass after the displayed one. Gated on Noa's latch cursor
-([a capture parked on an end latch gates on the clip cursor](divergence-arrival.md#a-capture-parked-on-an-end-latch-gates-on-the-clip-cursor)), the
+([captures waiting on an end latch](divergence-arrival.md#a-capture-parked-on-an-end-latch-gates-on-the-clip-cursor)), the
 engine meets it a pass after the bind and the frame is taken the lag back,
 on the displayed pass: `.999`, the score `LEGAIA_DIAG_CAPTURE_TICK` reads four
 ticks before the PC gate's tick.
 
-## A PCSX-Redux frame keeps what the console floors
+<a id="a-pcsx-redux-frame-keeps-what-the-console-floors"></a>
+
+## Colour rounding in PCSX-Redux
 
 The console adds a `-4..3` offset to a Gouraud polygon's 8-bit channel and floors
 it to 5 bits, losing half a step on the mean. PCSX-Redux's software GPU rounds
@@ -320,7 +322,9 @@ mean absolute error from `5.7` to `4.2`; the block score moves on a few dozen
 states, `jagaroom_field_door_hop` `1.000` the largest field gain, none
 lower by more than `.004`.
 
-## A near-camera ghost is checked against retail's own packets
+<a id="a-near-camera-ghost-is-checked-against-retails-own-packets"></a>
+
+## Near-camera ghosts
 
 A body the near-camera ghost pass `FUN_8004DC68` flags draws its whole mesh
 `B + F/4` through the dispatcher's bank 2
@@ -346,30 +350,32 @@ measured as its frame less the same frame with the ghost's colours zeroed.
   `y = 4`), and the displayed frame two passes older (`y = 244`) does not
   have it in view yet. A sweep of a leg past the frame edge in two passes
   is the residual, not the ghost's colour.
-- `battle_map01_lippian_kiss_of_death_mid_cast`: the near Lippian ghosts
-  whole on retail too. A PCSX-Redux film of the state shows the frame one
-  pass newer than the displayed one, and that frame is the state's older
-  ordering table rasterised (mean error `4.3`): every packet of the body is
-  there, its green stem included. The stem is faint on the film where the
-  raster draws it: over the stem the film adds `(2, 3.5)` to red / green
-  where the raster adds `(4, 8)`, and over the lips `(12, 0)` against
-  `(18, 6)`. That emulator's software GPU quarters the 5-bit texel before
-  modulating it on its `B + F/4` path (`((t >> 2) * m) >> 7`,
-  `getTextureTransColShade` in `gpu/soft/soft.cc`), so a texel channel
-  under `4` adds nothing whatever its colour. The dark stem drops out and
-  the red lips keep a trace, which is the open faintness above: the ghost's
-  faintness is the blend's arithmetic, not its pose or facing. That arithmetic
-  is the emulator's, not the console's: the GPU blends the **modulated**
-  texel, `min(B + (F >> 2), 31)` with `F = (t5 * c8) >> 7` (nocash PSX-SPX,
-  "GPU - Texture Color / Blending"; [the 5-bit table](../../subsystems/renderer.md)),
-  so the port's game path keeps the console's rule and the PCSX-Redux texel
-  rule stays an instrument of the image child alone
-  (`PsxTexelRule::PcsxRedux`, already on for a PCSX-Redux state). Most of the
-  still's frame-wide residue was the camera instead: arm 0 built its `0xC`-frame
-  shot on the RAM's own pass, at step `2`, and the frame on screen stood a pass
-  earlier on the fade's framing ([the module shot's walk back](battle-drive-capture.md#the-module-shots-walk-back)).
+- `battle_map01_lippian_kiss_of_death_mid_cast`: the near Lippian ghosts whole
+  on retail too. A PCSX-Redux film of the state shows the frame one pass newer
+  than the displayed one, and that frame is the state's older ordering table
+  rasterised (mean error `4.3`): every packet of the body is there, its green
+  stem included. The stem is faint on the film where the raster draws it: over
+  the stem the film adds `(2, 3.5)` to red / green where the raster adds
+  `(4, 8)`, and over the lips `(12, 0)` against `(18, 6)`. That emulator's
+  software GPU quarters the 5-bit texel before modulating it on its `B + F/4`
+  path (`((t >> 2) * m) >> 7`, `getTextureTransColShade` in `gpu/soft/soft.cc`),
+  so a texel channel under `4` adds nothing whatever its colour. The dark stem
+  drops out and the red lips keep a trace, which is the open faintness above:
+  the ghost's faintness is the blend's arithmetic, not its pose or facing. That
+  arithmetic is the emulator's, not the console's: the GPU blends the modulated
+  texel, `min(B + (F >> 2), 31)` with `F = (t5 * c8) >> 7` (nocash PSX-SPX, "GPU
+  - Texture Color / Blending"; [the 5-bit table](../../subsystems/renderer.md)),
+  so the port's game path keeps the console's rule and the PCSX-Redux texel rule
+  stays an instrument of the image child alone (`PsxTexelRule::PcsxRedux`,
+  already on for a PCSX-Redux state). Most of the still's frame-wide residue was
+  the camera instead: arm 0 built its `0xC`-frame shot on the RAM's own pass, at
+  step `2`, and the frame on screen stood a pass earlier on the fade's framing
+  ([the module shot's walk
+  back](battle-drive-capture.md#the-module-shots-walk-back)).
 
-## Which pose names a strike capture's ghost bits
+<a id="which-pose-names-a-strike-captures-ghost-bits"></a>
+
+## Ghost bits of a strike capture
 
 The ghost bits are a function of the camera pose, so the image child
 re-derives them on retail's pose rather than keeping the ones its own glide

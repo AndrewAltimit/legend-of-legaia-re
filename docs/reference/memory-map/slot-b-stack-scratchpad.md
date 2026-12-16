@@ -104,7 +104,7 @@ The memory-mapped hardware registers (GPU `0x1F801810` / `0x1F801814`, SPU `0x1F
 
 ## Struct fields
 
-Per-actor fields cited elsewhere in this map. Battle actors live in the pool at `0x800EC9E8`; field actors are allocated from the actor pool behind `0x8007C348`.
+Per-actor fields cited elsewhere in this map. Battle actors are in the pool at `0x800EC9E8`; field actors are allocated from the actor pool behind `0x8007C348`.
 
 | Address | Type | Purpose |
 |---|---|---|

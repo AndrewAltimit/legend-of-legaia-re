@@ -1,9 +1,10 @@
 # Disc coverage
 
-How much of the game's own bytes the project can account for, measured against
-the disc rather than against the project's own notes.
+Disc coverage measures how many of the game's bytes the project can account for. It
+counts against the disc, and not against the project's own notes.
 
-Three instruments share the work, each with its own denominator:
+Three measurements cover different parts of the disc, and each one has its own
+total:
 
 ```mermaid
 flowchart TD
@@ -23,7 +24,7 @@ the disc.
 ## Why this exists alongside the port catalog
 
 [`port-catalog.py`](port-catalog.md) tracks three status columns - `dumped`,
-`documented`, `ported` - over the set of addresses this project **cites**. That
+`documented`, `ported` - over the set of addresses this project cites. That
 is the right instrument for steering work, and it answers "what is left on the
 list". It cannot answer "how much of the game is left", because its denominator
 is the citation graph: an entire subsystem that nothing cites is invisible to
@@ -39,7 +40,9 @@ because a newly dumped function that gets documented becomes a row on the port
 worklist. A rising port worklist after a dump pass is the measurement getting
 wider, not the work going backwards.
 
-## The two halves measure different things
+<a id="the-two-halves-measure-different-things"></a>
+
+## Code and data coverage
 
 This is the one thing to carry away before quoting a figure.
 
@@ -60,7 +63,9 @@ two together: an entry can be recognised here and ratcheted there at a
 structural share far below 100%, and the second number is the one that says how
 much of it anything has walked.
 
-### The data denominator counts some disc bytes more than once
+<a id="the-data-denominator-counts-some-disc-bytes-more-than-once"></a>
+
+### Bytes counted more than once
 
 The data half weights each entry by the size of its extracted `.BIN`, and that
 size is `max(indexed_size_sectors, footprint_sectors)`. Only the second of those
@@ -75,11 +80,11 @@ extracted file runs past the entry into the following ones, and the same disc
 bytes are weighed again under each entry that overlaps them. The archive is
 roughly 121 MB; the totals this page reports are roughly 2.5x that.
 
-**This does not distort the percentages nearly as much as it distorts the
-totals** - a duplicated run is counted under whichever class claimed the
-over-long buffer, and the buffer usually still opens with the entry's real
-header, so it usually lands in the right class. The figure to distrust is the
-byte *count*; the figure to distrust *slightly* is the share.
+This changes the totals much more than the percentages: a duplicated run is
+counted under whichever class claimed the over-long buffer, and the buffer
+usually still opens with the entry's real header, so it usually lands in the
+right class. The figure to distrust is the byte *count*; the figure to distrust
+*slightly* is the share.
 
 Two habits follow. Quote the shares, not the totals, unless you have checked
 which view the total came from. And when a single entry's byte weight is what
@@ -87,12 +92,14 @@ makes some residue look significant, check its footprint first - a large
 "unexplained" entry is quite often a small entry with a long tail of somebody
 else's data.
 
-### A statistical class is not a verdict
+<a id="a-statistical-class-is-not-a-verdict"></a>
+
+### Statistical classes
 
 `asset categorize` ends in a statistical fallback: entries no structural
 detector claimed are bucketed by zero fraction and entropy into `mostly_zeros`,
 `unknown_low_entropy`, `unknown_high_entropy`, `unknown_other`. Those names
-describe **byte statistics**, and the report then reads a *judgement* into one of
+describe byte statistics, and the report then reads a *judgement* into one of
 them: `mostly_zeros` is counted under "documented placeholder / padding", on the
 theory that a `>= 75 %`-zero entry is a reserved-but-unpopulated PROT slot.
 
@@ -109,7 +116,7 @@ So when reading the per-class table:
 
 - A **statistical** class name is the absence of a finding, never a finding.
   `mostly_zeros` means "sparse and unclaimed", not "empty".
-- The **placeholder** column is only as trustworthy as the detectors that ran
+- The placeholder column is only as trustworthy as the detectors that ran
   before the fallback. A format with no detector is invisible to it in exactly
   the way an uncited subsystem is invisible to `port-catalog.py`.
 - Entries of an **identical, exact size** are the cheapest lead in the table: a
@@ -129,25 +136,27 @@ So when reading the per-class table:
   on-disc form across three names is a classifier keying on detectors rather
   than on formats. All three now classify by form: `data_field_streaming` for
   the chunk-headered carriers, `pack` for the bare ones.
-- A statistical class can also swallow content by **dilution**. The
+- A statistical class can also swallow content by dilution. The
   printable-ASCII test that recognises an overlay's string table is a ratio over
   the whole buffer, so an overlay *data* image - mostly bss, with its literals
   in the first sector - falls under the threshold and lands in `mostly_zeros`
   instead. Structure at a known offset beats a whole-buffer ratio whenever one
   is available.
 
-### The content figure drops confirmed filler, and only that
+<a id="the-content-figure-drops-confirmed-filler-and-only-that"></a>
+
+### Filler
 
 The data half reports two parsed shares over the same numerator. `pct_parsed`
 divides by every PROT byte. `pct_content_parsed` divides by the disc's
-**content**: every byte except those in `FILLER_CLASSES`, the placeholder
+content: every byte except those in `FILLER_CLASSES`, the placeholder
 classes a structural detector confirms carry nothing to parse. Today that set is
 `pochi_filler` alone ([`pochi.md`](../formats/pochi.md): one sector of fill per
 entry, no parseable asset). The landing-page tile quotes the content figure, and
 its text names the excluded entries and bytes.
 
 The statistical placeholder classes (`mostly_zeros`,
-`zero_sector_high_entropy`) are deliberately **not** in `FILLER_CLASSES`. They
+`zero_sector_high_entropy`) are deliberately not in `FILLER_CLASSES`. They
 stay in the denominator and count against the figure, because a statistical
 class is not a verdict: a real format misfiled there must still read as a gap,
 not vanish from both sides of the ratio. A class joins `FILLER_CLASSES` only
@@ -175,7 +184,9 @@ attribution sweep. That sharing is not tidiness - it is the fix for a defect tha
 had made this page's own numbers wrong. See
 [an instrument's private header regex](#an-instruments-private-header-regex-is-a-claim-about-the-corpus).
 
-#### A stated extent can be wrong, and then the gap is the dumper's
+<a id="a-stated-extent-can-be-wrong-and-then-the-gap-is-the-dumpers"></a>
+
+#### Wrong extents in dumps
 
 The interval is only as good as the `size=` line, and Ghidra's body walk stops
 at an indirect jump it cannot resolve. `FUN_801DD9D4` is the worked case: every
@@ -196,12 +207,12 @@ terminating `jr ra`. `stale_fixups()` names rows that matched nothing, for the
 same reason the provenance waiver file lists its unused entries.
 
 The correction reaches the attribution CSV too, because the CSV is keyed on the
-same `(entry, bytes)` pair - so **regenerate
-`dump-extent-attribution.csv` after adding a fixup**. Correcting one without the
-other is worse than neither: the corrected extent has no attribution row, falls
-back to residue, and the whole body reads as VA-ambiguous.
+same `(entry, bytes)` pair - so regenerate `dump-extent-attribution.csv` after
+adding a fixup. Correcting one without the other is worse than neither: the
+corrected extent has no attribution row, falls back to residue, and the whole
+body reads as VA-ambiguous.
 
-That remainder is then split into **code** and **data**, because a PS-X EXE's
+That remainder is then split into code and data, because a PS-X EXE's
 text segment carries its rodata inside the same span, and counting string tables
 and jump tables as "un-decompiled code" would understate coverage badly. Each
 gap is classified statistically over its whole length - the share of words
@@ -214,7 +225,9 @@ at ~94% plausible opcodes and ~0% pointer density, and the large gaps reported
 as code match that signature while the head of the segment (87% printable ASCII,
 48% plausible) does not.
 
-### Where an image's span comes from
+<a id="where-an-images-span-comes-from"></a>
+
+### Span of an image
 
 A coverage figure is a fraction, and the denominator has to be the image's own
 length. For `SCUS_942.54` that is the PS-X EXE header's `t_size`. For an overlay
@@ -227,19 +240,19 @@ no capture, and it agrees byte-for-byte with the extracted
 `overlay_<label>_<entry>.bin`, because the extraction reader computes the same
 span.
 
-`content_bytes` is deliberately **not** `clean_copy_bytes`. The two answer
+`content_bytes` is deliberately not `clean_copy_bytes`. The two answer
 different questions and conflating them produces a wrong number rather than an
 imprecise one:
 
 | Field | Answers | Present on |
 |---|---|---|
-| `content_bytes` | how long the image **is** | every row |
-| `clean_copy_bytes` | how much of it a resident RAM capture has **byte-verified** | the two `verified` rows |
+| `content_bytes` | how long the image is | every row |
+| `clean_copy_bytes` | how much of it a resident RAM capture has byte-verified | the two `verified` rows |
 
 On PROT 0899 they differ by `0x_f174` bytes. Measuring the menu overlay against
 the shorter figure reported a coverage number for its RAM-verified prefix while
 calling it the overlay, and it also hid every un-dumped run above that offset
-from the worklist - the failure is silent in both directions, because a shorter
+from the worklist. Neither error is reported, because a shorter
 denominator makes the percentage *better*.
 
 The same cut governs [byte attribution](#byte-level-attribution): with
@@ -250,7 +263,9 @@ a large part of that overlay.
 An overlay row without a cited own-content length is skipped rather than guessed
 at, so a new row is unmeasured until someone states its length.
 
-### `content_bytes` is longer than the image's own code: the inherited tail
+<a id="content_bytes-is-longer-than-the-images-own-code-the-inherited-tail"></a>
+
+### The inherited tail
 
 `content_bytes` is a **sector** extent, and the packer that laid the disc wrote
 each overlay into a buffer it did not clear first. A module shorter than that
@@ -260,12 +275,12 @@ occupies. Counting the residue puts one module's code in another module's
 denominator, and no dump of the shorter module can ever close it.
 
 The run is found by byte equality rather than inferred. Images are compared at
-the **same file offset**: where another image reproduces this image's bytes from
+the same file offset: where another image reproduces this image's bytes from
 some offset through the end of its content, everything from that offset is this
-image's **inherited tail**. Both the coverage denominator and the
-[attribution sweep](#byte-level-attribution) take the cut, so a row is measured
-against its own code and the sweep asks its at-VA question of its own code.
-The rule lives in
+image's inherited tail. Both the coverage denominator and the [attribution
+sweep](#byte-level-attribution) take the cut, so a row is measured against its
+own code and the sweep asks its at-VA question of its own code. The rule lives
+in
 [`scripts/ghidra-analysis/inherited_tail.py`](../../scripts/ghidra-analysis/inherited_tail.py).
 
 Three guards, the last of them in place of two restrictions that would lose
@@ -274,7 +289,7 @@ real residue:
 - **A minimum length.** At `MIN_TAIL_BYTES` the match is sixteen instructions
   long *and* runs to the end of the file, which no shared library routine does
   unless it is the last thing linked.
-- **A donor long enough to have written those offsets.** A *strictly longer*
+- A donor long enough to have written those offsets. A *strictly longer*
   image is one unconditionally. An **equal-extent** image can be one too -
   `content_bytes` is the PROT entry's sector extent, so two modules that round
   to the same number of sectors read as equal length while one really does hold
@@ -296,12 +311,14 @@ can sit in the tail and frame-match there: PROT 0949's code partition reaches
 file `0x1B8C` while its own content stops at `0x1828`, and the body at
 `0x801F8504` in between is PROT 0948's stager.
 
-#### The measurement and the cut are mutually recursive
+<a id="the-measurement-and-the-cut-are-mutually-recursive"></a>
+
+#### Order of the measurement and the cut
 
 That own-content end has to be measured over *something*, and measuring it over
 the whole image is measuring it over the residue as well: a record chain walks
 straight on into the donor's bytes and reports an end above the tail. Handing
-`content_end` the uncut image moves the figure on **10 of the 83** mapped images
+`content_end` the uncut image moves the figure on 10 of the 83 mapped images
 (PROT 0908 / 0910 / 0919 / 0920 / 0932 / 0943 / 0960 / 0961, plus the slot-A
 pair 0974 / 0980 whose figure is the frame partition rather than a record
 chain). On five of those - 0908 / 0910 / 0920 / 0943 / 0961 - the overshoot also
@@ -309,14 +326,12 @@ credits a spawn pointer that belongs to the donor.
 
 So the pair is iterated rather than estimated once:
 `inherited_tail.tail_starts_fixpoint` re-measures every image's own-content end
-over the image **cut at the previous round's tail**, until the cuts stop moving.
-The band settles in two rounds, and the result is worth stating exactly because
-it is a negative: **no tail cut moves** - 83 of the 87 mapped images and 94,647
-bytes either way.
-What changes is the standing of the claim. The asymmetry this used to rest on
-(an overshoot can only make an image look less like a recipient, never invent a
-tail) was an argument; it is now a measurement, and the residue paragraph it
-justified is gone.
+over the image cut at the previous round's tail, until the cuts stop moving. The
+band settles in two rounds, and no tail cut moves - 83 of the 87 mapped images
+and 94,647 bytes either way. What changes is the standing of the claim. The
+asymmetry this used to rest on (an overshoot can only make an image look less
+like a recipient, never invent a tail) was an argument; it is now a measurement,
+and the residue paragraph it justified is gone.
 
 The iteration is bounded at eight rounds rather than trusted to converge: the
 two legs pull in opposite directions - cutting a recipient makes it more
@@ -341,8 +356,8 @@ into its donor, which kept PROT 0944's cut 1412 bytes too high on the Rust side.
 
 The sibling comparison has a second leg that needs no own-content measurement
 at all: the packer wrote every entry from one buffer in TOC order, so the byte
-at offset `k` of a tail is the byte of the **nearest earlier entry reaching
-`k`** - overlay or not. `inherited_tail.tail_cuts` runs the sibling fixpoint and
+at offset `k` of a tail is the byte of the nearest earlier entry reaching
+`k` - overlay or not. `inherited_tail.tail_cuts` runs the sibling fixpoint and
 then takes that prediction's suffix wherever it cuts lower or the sibling cuts
 nothing; the byte account (`legaia_disc_audit::inherited_tail::tails_in`), this gate
 and the [attribution sweep](#byte-level-attribution) all use it, and
@@ -372,10 +387,11 @@ stub ([`static-overlays.toml`](../../crates/asset/data/static-overlays.toml)
 already says so in prose), everything above is PROT 0925's, and its floor was
 being carried entirely by its sibling's dumps.
 
-### What the `SCUS_942.54` gap turned out to be
+<a id="what-the-scus_94254-gap-turned-out-to-be"></a>
 
-Worth stating as a result rather than as method, because it is the clearest
-demonstration of what this measurement is *for*.
+### The `SCUS_942.54` gap
+
+This result shows why the measurement is made.
 
 Working the gap list until it stopped yielding produced ~95 function entries. A
 five-form reference sweep
@@ -389,11 +405,10 @@ three ways:
 | referenced from `SCUS_942.54` | about a fifth | mostly reached through the entry-stub / init path, or from a body whose own analysis was incomplete. |
 | referenced only from an overlay | three | the routine is live, and the call comes from an image the SCUS-only analysis never sees - the standing "zero static callers is not dead" trap, showing up here as a coverage gap. |
 
-The first row is the point. **The bytes find the class the citation graph
-structurally cannot**, and they find it as a *majority* of what was left. A
-worklist built from what the project has cited can never list a routine nobody
-has cited; a worklist built from an image's own bytes lists it whether anyone
-has heard of it or not.
+The first row is the point. The bytes find the class the citation graph
+structurally cannot, and they find it as a *majority* of what was left. A
+worklist built from the project's citations cannot list a routine that is not
+cited. A worklist built from an image's own bytes can.
 
 Two cautions on quoting the first row. "No reference exists" is much stronger
 than "no SCUS caller" - the sweep covers the overlays and the PROT archive - but
@@ -403,7 +418,9 @@ extracted, would not appear. And an unreferenced routine is not automatically
 dead code in the interesting sense: much of this band is linked-in library
 material the game does not call.
 
-### A code gap is not automatically un-analysed code
+<a id="a-code-gap-is-not-automatically-un-analysed-code"></a>
+
+### Contents of a code gap
 
 Subtracting the dumps leaves a remainder, and the obvious reading - "these are
 the routines nobody has looked at" - is right for most of the bytes and wrong for
@@ -426,11 +443,13 @@ shape is work:
 | `constant_table` | every word one repeated non-`nop` constant: a data table resident in the text segment | no |
 | `inherited_tail` | from the offset at which another image reproduces this one's bytes through the end of its content | no (and out of the span) |
 
-The census covers **every** gap, so the table is a breakdown of the image's
+The census covers every gap, so the table is a breakdown of the image's
 un-dumped bytes and not of the `code gap` column. The third column says which
 rows the denominator counts.
 
-#### One classification, two cuts of it
+<a id="one-classification-two-cuts-of-it"></a>
+
+#### Uses of the classification
 
 `code gap` counts a gap only where the shape census *also* calls it `code`.
 That sounds obvious and was not true for a long time: the column summed every
@@ -447,7 +466,7 @@ The two numbers still differ, for two stated reasons rather than none:
 
 | | `code gap` (table) | `dump-worklist.md` |
 |---|---|---|
-| gap set | the image's **upper bound** - gaps of every extent credited to it, ambiguous ones included | the byte-attributed **floor** - a wider gap set, so its runs are a superset |
+| gap set | the image's upper bound - gaps of every extent credited to it, ambiguous ones included | the byte-attributed floor - a wider gap set, so its runs are a superset |
 | granularity | whole gap | 256-byte windows, re-shaped per window |
 | length filter | none | runs under 64 bytes dropped (they are in `undumped-runs.csv`) |
 
@@ -455,36 +474,35 @@ So the worklist total is neither an upper nor a lower bound on the column.
 Read `code gap` as a denominator term - what an image's coverage percentage is
 measured against - and the worklist as the work.
 
-One consequence worth stating before it is discovered by surprise. On a row
-whose `code gap` is zero, the denominator *is* the numerator and the percentage
-is 100% however many dumps the row has - so the figure cannot fall by losing a
-dump of something that is not code. It can still fall by losing a dump of
-something that **is**: a real body carries a prologue and a `jr ra`, so the gap
-it leaves behind is shaped `code`, re-enters the denominator, and drops the row.
-The ratchet guards the question it is for, and is silent about the other one.
+This has one consequence. On a row whose `code gap` is zero, the denominator
+*is* the numerator and the percentage is 100% however many dumps the row has -
+so the figure cannot fall by losing a dump of something that is not code. It can
+still fall by losing a dump of something that is: a real body carries a prologue
+and a `jr ra`, so the gap it leaves behind is shaped `code`, re-enters the
+denominator, and drops the row. The ratchet guards the question it is for, and
+is silent about the other one.
 
-The first three non-`code` shapes are properties of **where a function body
-ends**, not of what has been analysed, so they persist however much is dumped.
+The first three non-`code` shapes are properties of where a function body
+ends, not of what has been analysed, so they persist however much is dumped.
 `bios_thunk_slot` is the clearest case: a BIOS-call thunk is `addiu $t2, $zero,
 0xA0; jr $t2; addiu $t1, $zero, N`, and because the jump target is a register
 the analysed body ends at the `jr` with the delay slot outside it. The thunk is
 fully understood and its last instruction still shows up as a gap.
 
-The last two shapes are **data the linker left inside the text segment**, riding
-the tiny-gap fiat: a gap under eight words counts as code without a statistical
+The last two shapes are data the linker left inside the text segment, riding the
+tiny-gap fiat: a gap under eight words counts as code without a statistical
 test, so an 8-byte stamp or a four-word table reads as a 2-4 instruction
 "routine" no dump can ever cover. Creating a Ghidra function over one would
-assert an entry point the bytes do not support - a `zero_insns` defect
-manufactured to move a number - so the honest closure is recognising the bytes.
-`SCUS_942.54` carries exactly these instances: three `Ps` stamps in the code
-band (ten exist image-wide; the other seven sit in the data segment) and one
-`constant_table`, `crt0`'s stack-pointer table at `0x80026CD4`. Both are
-documented per-window in
-[`runtime-libs.md`](../reference/functions/runtime-libs.md#what-is-left-of-the-scus_94254-code-gap-is-not-code).
+assert an entry point the bytes do not support and would add a `zero_insns`
+defect, so the correct step is to recognise the bytes. `SCUS_942.54` carries
+exactly these instances: three `Ps` stamps in the code band (ten exist
+image-wide; the other seven sit in the data segment) and one `constant_table`,
+`crt0`'s stack-pointer table at `0x80026CD4`. Both are documented per-window in
+[`runtime-libs.md`](../reference/functions/runtime-libs.md#data-in-the-scus_94254-code-gap).
 
 Together they are why an image's un-dumped remainder does not asymptote to
 zero, and saying so on the report is what stops the last fraction of a percent
-reading as a worklist. Every one of these shapes is **reported and subtracted**:
+reading as a worklist. Every one of these shapes is reported and subtracted:
 the census keeps its bytes visible, and the denominator does not count them,
 because each names a fact about MIPS or a region a parser claims rather than a
 verdict about what has been analysed. A row reading `100.0%` therefore means
@@ -492,7 +510,9 @@ verdict about what has been analysed. A row reading `100.0%` therefore means
 code", not "every byte is dumped" - the `data gap` column beside it is where
 those bytes went.
 
-#### The two shapes that exist because the opcode statistic is blind to them
+<a id="the-two-shapes-that-exist-because-the-opcode-statistic-is-blind-to-them"></a>
+
+#### Shapes that the opcode statistic misses
 
 `mostly_padding` and `no_exit` are not refinements of taste. Each names a case
 the statistical test scores as code with room to spare, and each is a structural
@@ -527,12 +547,14 @@ holding the *interior* of one long body is not demoted by it, and a demoted run
 is not hidden: it stays in `undumped-runs.csv` under its shape, and only leaves
 the ranked worklist.
 
-#### `no_boundary`: neither word a body is delimited by
+<a id="no_boundary-neither-word-a-body-is-delimited-by"></a>
+
+#### `no_boundary`
 
 `no_exit` tests one word, which is why it needs a length floor. A MIPS I body is
-bounded by **two**: it opens with `addiu $sp, $sp, -F` (or is a frameless leaf)
+bounded by two: it opens with `addiu $sp, $sp, -F` (or is a frameless leaf)
 and every one of them closes with `jr ra`. A run holding neither carries no
-function **entry** - the only thing a dump can be keyed on - and no **exit** for
+function entry - the only thing a dump can be keyed on - and no exit for
 a dump's `size=` to be measured to, so dumping cannot close it: a dumper is
 driven from an address list and this run supplies no address.
 
@@ -544,7 +566,7 @@ length. The same two words are what
 of, so this shape and that partition draw the code/data boundary with the same
 test.
 
-The residual case is stated rather than papered over: the **interior** of one
+The residual case is stated rather than papered over: the interior of one
 long body carries neither word either, so a gap falling wholly inside an
 un-dumped routine lands here. That is not a lost worklist row - the routine's
 own prologue sits in some adjacent run, which keeps its `code` shape and names
@@ -552,23 +574,25 @@ the entry, and the entry rather than its interior is the address a dump is asked
 for. As with `no_exit`, a demoted run stays in `undumped-runs.csv` under its
 shape and only leaves the ranked worklist.
 
-The shape is deliberately confined to the **census and the worklist**: it does
+The shape is deliberately confined to the census and the worklist: it does
 not enter `classify_gap`, so the code denominator and the ratcheted percentages
 are byte-identical across the change. That is the same seam `no_exit` sits on,
 and for the same reason - the denominator's calibration is controlled and moving
 it is a separate claim about each image's rodata.
 
-#### `data_segment`: the bytes past an image's last `jr ra`
+<a id="data_segment-the-bytes-past-an-images-last-jr-ra"></a>
+
+#### `data_segment`
 
 `no_exit` asks whether one *run* holds a return. The stronger question is where
 the image stops holding them at all. Every MIPS body ends in `jr ra`, so the
-word after an image's **last** `jr ra` and its delay slot is the floor of that
+word after an image's last `jr ra` and its delay slot is the floor of that
 image's data segment: below it a body may sit un-dumped, at or above it none can
 end. That floor is a decode of the bytes, not a threshold - `data_floor` in
 `scripts/ci/disc_coverage/gaps.py`.
 
 The floor alone is not enough, because one case it cannot exclude is a body the
-**entry boundary cut short**. Two measured images end exactly that way: PROT
+entry boundary cut short. Two measured images end exactly that way: PROT
 0902 (`gameover`) and PROT 0977 (`arena_init`) each stop mid-routine at the last
 word of their sector extent, with no `jr ra` left to close the body. So the shape
 takes a second leg: the run must also hold no `lui $rt, 0x8001..0x801F`. That is
@@ -604,7 +628,9 @@ overlay above `0x801E43E8` opens on the casino prize table at `0x801E4518`; and
 bytes are the memory-card filename string and whose four publisher-logo TIMs sit
 at file `+0x21C4` / `+0xD3E4` / `+0x18E04` / `+0x1CE44`.
 
-#### `spawn_record_band`: a shape a parser names
+<a id="spawn_record_band-a-shape-a-parser-names"></a>
+
+#### `spawn_record_band`
 
 Every shape above is a property of MIPS - where a body can end, which words
 delimit one, what a `nop` decodes to. This one is not: it is a range a parser
@@ -614,16 +640,16 @@ bytes' distribution. The full layout is
 [`slot-b-module-layout.md`](../formats/slot-b-module-layout.md); what matters
 here is the evidence and the seam.
 
-**The evidence.** A slot-B module (PROT `0903..=0966`, all at base
-`0x801F69D8`) materialises each of its spawn records' addresses with a
-`lui` / `addiu` pair and hands it to `FUN_80021B04` or `FUN_80050ED4` in `$a2`.
-The next record's pointer is the current one's end, so both ends of a claim are
-addresses the module's own code computes. The image's **highest** record has no
-pointer above it and is bounded by its own move-VM program's terminator instead
+**The evidence.** A slot-B module (PROT `0903..=0966`, all at base `0x801F69D8`)
+materialises each of its spawn records' addresses with a `lui` / `addiu` pair
+and hands it to `FUN_80021B04` or `FUN_80050ED4` in `$a2`. The next record's
+pointer is the current one's end, so both ends of a claim are addresses the
+module's own code computes. The image's highest record has no pointer above it
+and is bounded by its own move-VM program's terminator instead
 (`slot_b_band.move_program_end`, mirroring
-`legaia_overlay_images::slot_b_module::move_program_end`); where that walk does not
-terminate the record is left unclaimed. Four filters keep a spurious pointer
-out, and the load-bearing one is that the **call site** must lie inside a framed
+`legaia_overlay_images::slot_b_module::move_program_end`); where that walk does
+not terminate the record is left unclaimed. Four filters keep a spurious pointer
+out, and the load-bearing one is that the call site must lie inside a framed
 body of this image: a band image's tail is a byte-identical, same-offset copy of
 another image's bytes, so an inherited fragment's own spawn calls name the
 sibling's records (PROT 0909's three inherited calls name 484 bytes of PROT
@@ -633,7 +659,7 @@ four, and with each claim cut at the next framed function's prologue, no claim
 in the band overlaps a dump extent the byte attribution places in the same
 image.
 
-**Why the statistical shapes could not reach it.** `data_segment`'s second leg
+Why the statistical shapes could not reach it. `data_segment`'s second leg
 rejects any run holding a `lui $rt, 0x8001..0x801F`. A record's body is move-VM
 bytecode, i.e. arbitrary bytes, so a long enough band contains that word by
 accident - 33 of them in PROT 0923's, 38 in PROT 0917's. The shape therefore
@@ -651,17 +677,19 @@ reading moved two images the *wrong* way while the band was being credited.
 The worklist runs are labelled the same way: `split_gap` classifies, then the
 run is cut at the record edges purely to name the pieces.
 
-#### Why the worklist classifies at a finer grain than the denominator
+<a id="why-the-worklist-classifies-at-a-finer-grain-than-the-denominator"></a>
+
+#### Grain of the worklist
 
 The statistical test answers for whatever span it is given. Over a
 function-sized gap that is the right question; over a 62 KB gap spanning a code
 tail, a data region and a padding region it answers for the mixture, and the
-mixture is decided by whichever component is largest. So the **worklist** splits
+mixture is decided by whichever component is largest. So the worklist splits
 each gap into 256-byte windows, classifies each, and merges adjacent windows of
 the same class - which turns "one 62 KB un-dumped run" into the function-sized
 runs a dumping session can actually consume.
 
-The **denominator** deliberately does not do this. Re-classifying `SCUS_942.54`
+The denominator deliberately does not do this. Re-classifying `SCUS_942.54`
 in windows moves its code denominator by ~28 KB in the *other* direction - the
 windowed test scores several of its rodata tables as code - and which of the two
 readings of that image's rodata is right is a separate claim this instrument
@@ -669,7 +697,9 @@ cannot settle. The ratchet is written against the whole-gap classification, and
 a granularity change to it would be a silent re-baselining of every figure on
 the page.
 
-### An instrument's private header regex is a claim about the corpus
+<a id="an-instruments-private-header-regex-is-a-claim-about-the-corpus"></a>
+
+### Dump header parsing
 
 Reading the header looks like the trivial part of this measurement. It was the
 part that was wrong, and the shape of the error generalises to any instrument
@@ -681,7 +711,7 @@ dozen dump scripts over a long period. The printed VA appears bare and
 label=…)`, `(entry …)` after a `--` header, and not at all. The size line appears
 with an instruction count, without one, with a trailing parenthetical, and as a
 `min=`/`max=` pair instead. Each instrument grew its own regex for one subset of
-that, so each silently rejected a different set of **real dumps** as
+that, so each silently rejected a different set of real dumps as
 unparseable - and reported the rejects as a corpus deficiency.
 
 Two things went wrong at once, and the second is the instructive one:
@@ -689,7 +719,7 @@ Two things went wrong at once, and the second is the instructive one:
 - Real dumps were dropped. Accepting only the bare-VA spelling lost 54 function
   dumps; `(entry=…, label=…)` lost 20 more; a size line with no instruction count
   lost 6. None of those files was defective in any way.
-- The count was **explained wrongly**, and the explanation was plausible enough
+- The count was explained wrongly, and the explanation was plausible enough
   to survive review. The report described its rejects as "typically the ones that
   report `0 instructions` and hold only decompiled C". Not one of them reported
   `0 instructions` - the files that do report it were passing the regex and being
@@ -715,27 +745,31 @@ bytes, 0 instructions` is Ghidra's "bad instruction data": it decoded nothing, s
 the window is data being asked for as code. Those were being credited as covered
 bytes and are now excluded, which lowers coverage very slightly and is correct.
 
-## The overlay caveat, and why rows can read "not meaningful"
+<a id="the-overlay-caveat-and-why-rows-can-read-not-meaningful"></a>
+
+## Overlay rows marked "not meaningful"
 
 `SCUS_942.54` is the only image with an unambiguous answer: one load image, one
 fixed base, no aliasing.
 
 Overlays are different. Several are loaded at the same base (`0x801CE818`), so a
-dump whose entry lands in that band **cannot be attributed to one image by
-address alone** - the same address belongs to the battle overlay, the menu
+dump whose entry lands in that band cannot be attributed to one image by
+address alone - the same address belongs to the battle overlay, the menu
 overlay and the field overlay at different moments. Attributing by address alone
 counts a dump for every image whose span contains it.
 
 Rather than publish a number that quietly double-counts, each overlay row
 carries the share of its coverage that could not be placed. Above 50% the *upper
-bound* is replaced by **not meaningful**, and such rows are excluded from the
+bound* is replaced by not meaningful, and such rows are excluded from the
 `code` ratchet - a figure that moves with attribution rather than with real
 coverage would produce failures nobody can act on.
 
-### The discount has to be in the unit the figure is stated in
+<a id="the-discount-has-to-be-in-the-unit-the-figure-is-stated-in"></a>
 
-That share was counted in **extents** while the figure it discounts is counted
-in **bytes**, and the two answers differ by two orders of magnitude. The corpus
+### Units of the discount
+
+That share was counted in extents while the figure it discounts is counted
+in bytes, and the two answers differ by two orders of magnitude. The corpus
 carries a long tail of 4-to-36-byte dumps - a `halt_baddata` stub Ghidra minted
 over a data word, a function tail the dumper resolved as a body of its own - and
 an extent count weighs each of those exactly as much as a 6 KB module. On the
@@ -744,7 +778,7 @@ the upper bound from most of the band on that basis.
 
 The byte share is `covered - at least` over `covered`: precisely the span the
 upper bound credits and the floor does not. It is not a looser test - it is the
-same test in the right unit, and it still reads **100%** for the two images
+same test in the right unit, and it still reads 100% for the two images
 (`summon_mushura`, `cast_earthquake`) that genuinely have no attributed byte, so
 it separates the real cases from the artefacts rather than passing everything.
 The extent count stays on the table as its own column, because the divergence
@@ -758,7 +792,9 @@ VA-alias siblings was therefore counted against the image that unambiguously
 owns it. `battle_action`'s floor was 93.0% for that reason and is 99.7% once
 those extents count.
 
-### Two bounds, because one of them is defined for every row
+<a id="two-bounds-because-one-of-them-is-defined-for-every-row"></a>
+
+### Upper and lower bounds
 
 Withholding the upper bound leaves nothing on the row, and "no defensible upper
 bound" and "unmeasured" are different states that a blank cell would conflate.
@@ -819,7 +855,7 @@ is. Read as residue it withheld `battle_action`'s largest un-credited run,
 `0x801DABA4..0x801DB124`, from that overlay's own floor and kept 1408 bytes it
 has a dump of on the worklist.
 
-The key is `(entry, bytes)` - the **extent**, not the dump filename - so the file
+The key is `(entry, bytes)` - the extent, not the dump filename - so the file
 does not rot when a dump lands, is renamed, or is re-dumped at the same address.
 
 Two consequences worth stating plainly, the second of which never goes away:
@@ -827,24 +863,26 @@ Two consequences worth stating plainly, the second of which never goes away:
 - Most of what was being counted against a given overlay belongs to one of its
   VA-alias siblings. Those extents leave the row entirely rather than inflating
   it, which is what makes the outer of two nested spans reportable.
-- The inner of two nested spans **starts** at total ambiguity. The menu overlay's
+- The inner of two nested spans starts at total ambiguity. The menu overlay's
   span lies wholly inside the battle overlay's, so every extent in it falls in
   both by construction and no address arithmetic will ever separate them. That
   much is structural, and it is the reason this row is the harder one.
 
 The second point does not mean the inner span can never be measured, or that no
-amount of dumping moves it. That conclusion is **falsified**, and the reasoning
+amount of dumping moves it. That conclusion is falsified, and the reasoning
 behind it is seductive and general: *the starting point of a measurement taken
 for its limit*. Address ambiguity is total for the inner span; byte
 attribution then places most of those extents in one image or the other, and the
 row reports. What is structural is that the row can never be resolved *by
 address*, which is a statement about one method rather than about the image.
 
-### What the residue is decides what closes it
+<a id="what-the-residue-is-decides-what-closes-it"></a>
 
-The residue is not one thing, and it is mostly **not** repaired by re-dumping:
-the numbers do not support that.
-Three shapes remain, and each needs a different move:
+### Kinds of residue
+
+The residue is not one thing, and it is mostly not repaired by re-dumping: the
+numbers do not support that. Three shapes remain, and each needs a different
+move:
 
 | Shape | What would close it |
 |---|---|
@@ -857,7 +895,9 @@ The middle row is the one with a route forward, and it is the
 page's. Neither of the first two rows is *residue* any more in the gate's
 sense - see the next section.
 
-#### A mismatch needs no length
+<a id="a-mismatch-needs-no-length"></a>
+
+#### Mismatches
 
 The window floors guard a **match** against coincidence. A **mismatch** at a
 fixed VA is not a coincidence of anything: "these words are not those words"
@@ -870,7 +910,7 @@ does not answer.
 
 Counting those extents as residue was not merely loose. Residue joins the upper
 bound of every span containing it, and the code denominator is
-`covered + code_gap`, so each such extent inflated the **denominator** of every
+`covered + code_gap`, so each such extent inflated the denominator of every
 sibling with bytes that sibling's own content says are something else. One
 batch of mis-based field-overlay prints (`overlay_0897_xxx_dat_*`, 4-to-36-byte
 windows) lands across the data and zero fill above the FMV player's,
@@ -881,7 +921,7 @@ cannot fall, because the floor never counted residue.
 
 Below the floor the same logic splits by holder count. The control
 (`--validate-short-floor`, which reports every length down to one instruction)
-finds **no wrong answer** at one or two instructions either - the short test
+finds no wrong answer at one or two instructions either - the short test
 never names a different single image than the full window does; it only names
 several where the full window names one. So a below-floor window with a **sole**
 holder is named `unique`, and one with several keeps the holders in the CSV's
@@ -892,12 +932,14 @@ The extraction case below is what `unresolved` used to cost, and it still
 describes how an extraction resolves it; the difference is that the siblings no
 longer carry the bytes in the meantime.
 
-#### An un-imaged overlay is charged to every sibling that maps its bytes
+<a id="an-un-imaged-overlay-is-charged-to-every-sibling-that-maps-its-bytes"></a>
+
+#### Overlays without an image
 
 That middle row is worth more than one image's coverage, and the arithmetic is
 why. An overlay with no extracted image is outside this measurement entirely -
 it has no row, so nothing here is short on its account. Its bytes are not
-outside it: a dump of them prints a VA that lands inside **every** sibling span
+outside it: a dump of them prints a VA that lands inside every sibling span
 mapping the same address, and with no image to reproduce the window the extent
 resolves to nobody. Read as residue, it was ambiguous for all of them at once:
 every image `static-overlays.toml` maps onto `0x801CE818` carried such an extent
@@ -913,7 +955,7 @@ or anywhere" - until PROT 0981 (`monster_test`) has an image, and `unique` to
 that image afterwards, which lifts the slot-A band from the field and menu
 overlays down to the minigame images, several of them by more than a point.
 
-The **upper** bound moves the other way, and that is not a loss:
+The upper bound moves the other way, and that is not a loss:
 
 - an extent the bytes assign to another image leaves this row's numerator
   *and* its denominator - it was never this image's, so it is neither covered
@@ -939,7 +981,7 @@ in that middle row no matter which image it came from. The canonicaliser both
 sides share (`canon` in `check-dump-base-integrity.py`) reads the dump's
 *printed* disassembly on one side and re-decodes the image's bytes with capstone
 on the other, and the two spell COP2 differently. The move/control half of the
-family was folded first; the **load/store** half (`lwc2` / `swc2`) survived that
+family was folded first; the load/store half (`lwc2` / `swc2`) survived that
 fold because its primary opcode is `0x32`/`0x3A` rather than `0x12` and its
 mnemonic is not in the folded set. There Ghidra spells the COP2 data register
 with a GPR ABI name (`lwc2 v0,0x0(s5)`) and capstone prints its number
@@ -950,12 +992,14 @@ anywhere" - about bytes that demonstrably do.
 
 The world-map render image (PROT 0901) was the visible casualty: its draw-leaf
 family is dumped, from that image, at that base, and scored as residue, which
-dragged the row's `code` floor **down** when the dump landed. Folding `rt` out
+dragged the row's `code` floor down when the dump landed. Folding `rt` out
 of `lwc2`/`swc2` on both sides places all five of those leaves plus one
 `summon_render` body, and the row goes from a withheld upper bound to
 `100.0%`. The remaining residue is the three shapes in the table above.
 
-### The signature floor guards one question, not both
+<a id="the-signature-floor-guards-one-question-not-both"></a>
+
+### The signature floor
 
 The sweep asks two questions of a dump's opening window and they have opposite
 sensitivities to its length:
@@ -972,7 +1016,7 @@ instructions while leaving the search at eight resolves most of the `short`
 residue, and the relaxation is set from its own control rather than from
 judgement: `--validate-short-floor` truncates every extent the full window
 already resolves and re-runs the at-VA test at each short length. Over ~3000
-trials it produces **no wrong answer at any length down to one instruction**, and
+trials it produces no wrong answer at any length down to one instruction, and
 loses precision only in the honest direction - naming several images instead of
 one, which returns `identical` and credits all of them. Three instructions is
 where that curve flattens. Below it a window with exactly one holder is still
@@ -985,19 +1029,21 @@ three-word leaf, not two instructions padded with fill - the
 [zero-window guard](#a-nop-is-not-evidence-so-a-window-of-them-is-not-a-signature)
 counts only a plain `nop` as fill.
 
-The generalisable point: **a confidence floor belongs to a question, not to an
-instrument.** Sharing one across two questions makes it simultaneously too loose
+The generalisable point: a confidence floor belongs to a question, not to an
+instrument. Sharing one across two questions makes it simultaneously too loose
 for the sensitive one and too strict for the robust one, and only the second
 failure is invisible, because it shows up as missing data rather than as a wrong
 answer.
 
-### A `nop` is not evidence, so a window of them is not a signature
+<a id="a-nop-is-not-evidence-so-a-window-of-them-is-not-a-signature"></a>
+
+### Windows of `nop`
 
 The floor above counts *instructions*, and one instruction encoding defeats
 that count: `nop` is `0x00000000`. A window of `nop`s therefore reproduces
-inside **any** image's zero fill, at any base, at any VA - the at-VA test
+inside any image's zero fill, at any base, at any VA - the at-VA test
 returns true and has learned nothing. The window's real length is its
-**non-`nop`** instruction count, and the same three-instruction floor applies
+non-`nop` instruction count, and the same three-instruction floor applies
 to that instead (`zero_padded` in the sweep; class `zero_window`, which
 `disc-coverage.py` credits to nobody).
 
@@ -1032,7 +1078,7 @@ One dump sits between them: the longest extent at the corpus's zero-hole VA has
 a single non-`nop` word inside its head, so it clears this test and the
 attribution sweep is what strips its credit.
 
-Removing the false credit moves floors in **both** directions, which is the tell
+Removing the false credit moves floors in both directions, which is the tell
 that it was an attribution error rather than lost coverage: most images gain,
 because extents the zero windows had made ambiguous for several images stop
 being ambiguous at all; the images the zero fill was being credited to lose.
@@ -1040,7 +1086,7 @@ being ambiguous at all; the images the zero fill was being credited to lose.
 See [`dump-corpus-integrity.md`](dump-corpus-integrity.md) and
 [`phantom-print-index.md`](phantom-print-index.md).
 
-Attribution is **optional**. Without the CSV (`--attribution` pointing nowhere)
+Attribution is optional. Without the CSV (`--attribution` pointing nowhere)
 every overlay extent stays ambiguous by address, which is the pre-attribution
 behaviour: an honest upper bound, just a much looser one.
 
@@ -1051,7 +1097,7 @@ says which is which on the page rather than leaving a reader to reconcile them:
 
 - **dumps** is per dump *file*. With attribution present it counts only the dump
   files whose bytes the CSV places in this image, or that it left as residue.
-- **VA-ambiguous** is per **distinct extent**. One extent can back dozens of dump
+- **VA-ambiguous** is per distinct extent. One extent can back dozens of dump
   files - the mis-based print batches are the extreme case - and weighting the
   ambiguity by how often the same bytes happened to be dumped measures the
   corpus rather than the image.
@@ -1094,7 +1140,7 @@ majority-zero rule above exists: with that rule the entry's zero hole leaves the
 denominator and the row reads a floor of 63.1% instead of 9.7%. The entry is
 `0x24800` bytes; the last `code`-shaped run in it ends
 at `0x801D1878`, and the span from there to `0x801F1A00` - 131 464 bytes, 88% of
-the image - is **32 793 zero words out of 32 866**, a reserved `.bss`-shaped
+the image - is 32 793 zero words out of 32 866, a reserved `.bss`-shaped
 hole the loader never fills from disc. `undumped-runs.csv` accounts for it
 honestly (123 796 B `padding`, 3 492 B `mostly_padding`, 5 156 B `data`,
 1 872 B `no_exit`, against 1 336 B of `code`), which is why the ranked worklist
@@ -1105,7 +1151,9 @@ the real code and rodata), and a second small block at
 `mostly_padding`, not as instructions. Quote 0970's *shape* breakdown, never its
 gap size.
 
-### A short `code` run with no `jr ra` in it is usually data
+<a id="a-short-code-run-with-no-jr-ra-in-it-is-usually-data"></a>
+
+### Short `code` runs without `jr ra`
 
 The `no_exit` demotion needs 1024 bytes, so a 512-to-800-byte data table still
 ranks as `code` wherever `data_segment` does not reach it. Reading each such run
@@ -1123,24 +1171,26 @@ by rule rather than by footnote.
 Two runs that look like that verdict do not belong to it, and the difference
 matters because each would be an instruction to skip real work.
 
-- **PROT 0977 `0x801D1EF0` is code.** It is the arena overlay's contest-settlement
+- PROT 0977 `0x801D1EF0` is code. It is the arena overlay's contest-settlement
   entry, and it opens `lui s0, 0x8008; lhu v1, -0x46F0(s0)` before calling
   `0x8006BCB4`, `0x80026018` and `0x80024EE4`. It has no `jr ra` because the
   2048-byte-granular PROT extent cuts the body at the image's last word, which is
   the same shape `gameover` shows and the reason `data_segment` needs its second
   leg. See `ghidra/scripts/funcs/overlay_arena_init_0977_801d1ef0.txt`.
-- **`0x80045CB4` is interior to a routine that starts 256 bytes earlier, not
-  11 KB.** `FUN_80045BB4` is a 1272-byte frameless GTE primitive emitter that
-  ends in `j 0x80045E54` rather than `jr ra`, which is why the gap classifier
-  reported its middle as two runs with a hole between them. It is also
-  **referenced**: its address is the twelfth word of the function-pointer table
-  at `0x8007668C` (`0x800766B8`), whose other eleven slots are the already-dumped
+- `0x80045CB4` is interior to a routine that starts 256 bytes earlier, not 11
+  KB. `FUN_80045BB4` is a 1272-byte frameless GTE primitive emitter that ends in
+  `j 0x80045E54` rather than `jr ra`, which is why the gap classifier reported
+  its middle as two runs with a hole between them. It is also **referenced**:
+  its address is the twelfth word of the function-pointer table at `0x8007668C`
+  (`0x800766B8`), whose other eleven slots are the already-dumped
   `0x8004409C`..`0x800453BC` emitters. Dumped as
   `ghidra/scripts/funcs/80045bb4.txt`; the interior address `0x80045CB4` stays a
   non-target, but for the ordinary `INTERIOR` reason of
   [`worklist-classification.md`](worklist-classification.md).
 
-### The two regions the shape rules used to miss
+<a id="the-two-regions-the-shape-rules-used-to-miss"></a>
+
+### Regions with their own shape rules
 
 Two regions classified as `code` and are not. Both sit *below* their image's data
 floor, so `data_segment` cannot claim them, and both are broken into runs shorter
@@ -1172,7 +1222,7 @@ band's parameter tails: a cast module's spawn records sit above its last
 function and hold neither delimiter word, and they were ranked as work across
 27 of the band's images.
 
-**Do not sum the worklist across images.** Both overlay slots are shared by
+Do not sum the worklist across images. Both overlay slots are shared by
 many images - `0x801CE818` by the slot-A band, `0x801F69D8` by the whole slot-B
 cast band - so the same VA appears under several headings holding *different*
 bytes each time. Each is real work; the total is not a total. The per-base
@@ -1206,8 +1256,8 @@ and before taking a baseline:
 ## Gate behaviour
 
 Both inputs - the dump corpus and the `extracted/` tree - are gitignored, so a
-clone without disc data has nothing to measure. The script **exits 0 and reports
-SKIPPED** in that case, following the same skip-and-pass convention as the
+clone without disc data has nothing to measure. The script exits 0 and reports
+SKIPPED in that case, following the same skip-and-pass convention as the
 `LEGAIA_DISC_BIN` tests. CI therefore passes without disc data, and the ratchet
 only has teeth on a machine that has the disc.
 
@@ -1225,15 +1275,17 @@ image's span to its whole PROT entry lowers its percentage while measuring more
 of it - so a `--update-baseline` for that reason has to say which method changed,
 not just that the number moved.
 
-A useful side effect: the run emits a dump worklist for **every** measured image
+A useful side effect: the run emits a dump worklist for every measured image
 (see [the per-overlay dump worklist](#the-per-overlay-dump-worklist)), derived
 from the bytes rather than from what anyone happened to cite - the one worklist
 the citation graph structurally cannot produce.
 
-### A new dump can look exactly like lost coverage
+<a id="a-new-dump-can-look-exactly-like-lost-coverage"></a>
+
+### Apparent loss after a new dump
 
 `code_floor` is `floor_bytes / (covered_bytes + code_gap_bytes)`. The floor
-counts only the extents the byte attribution **names** for this image, while the
+counts only the extents the byte attribution names for this image, while the
 denominator counts everything the image's span credits. A dump that lands with
 no row in `dump-extent-attribution.csv` is *residue*: it joins the upper bound,
 and so the denominator, while the floor does not move. The ratio falls, and a
@@ -1265,15 +1317,17 @@ The fix it names is one command - re-run
 baseline needs no change, which is the point: the coverage did not move.
 
 What still fails, unchanged: a `code` (upper-bound) regression, a `data`
-regression, and a floor drop that **survives** the removal. The last one is the
+regression, and a floor drop that survives the removal. The last one is the
 discriminating case - an image whose floor is still short after every
 unattributed extent is taken out has lost attributed coverage, and no amount of
 CSV lag explains it.
 
-#### Replacing a dump moves every image that aliases its VA
+<a id="replacing-a-dump-moves-every-image-that-aliases-its-va"></a>
+
+#### Replacing a dump
 
 The lag is stated above as a property of a dump that *lands*, and it is equally
-a property of one that is **replaced**. Superseding an interior-label dump with
+a property of one that is replaced. Superseding an interior-label dump with
 the frame-matched function that encloses it changes the extent set at that VA
 twice over: an extent leaves the corpus and a longer one arrives with no CSV
 row. The image the work was done on gains, and the images that merely *alias*
@@ -1291,7 +1345,7 @@ coverage.
 ## Refreshing the landing-page tiles
 
 The site's homepage tiles are rendered from `scripts/ci/progress-metrics.json`,
-which is a committed **build input** rather than a measurement. The site builds
+which is a committed build input rather than a measurement. The site builds
 where the disc is not: `extracted/` and the dump corpus are both gitignored, so
 `site/_gen.py` cannot compute a byte-denominated figure at deploy time and
 renders whatever was last committed.
@@ -1310,16 +1364,15 @@ The refresh rule:
   corpus-denominated ones out of `port-catalog.py --live-audit`.
 - **Refresh whenever a wave lands ports**, not only when the site changes. The
   tiles move with `crates/`, and nothing in a site diff reveals that.
-- **Never let a hook rewrite it.** The number goes on a public page, so it is
+- Never let a hook rewrite it. The number goes on a public page, so it is
   committed deliberately; a hook that regenerated it would publish an unreviewed
   figure from whatever local corpus happened to be present.
 - **`--funcs` / `--extracted` read another checkout's copies**, for the case
   where the tree to refresh and the tree holding the corpora are not the same
   one. One warning that is specific to this script: its disc-coverage half pairs
-  the live corpus with **this tree's** committed
-  `dump-extent-attribution.csv`, so pointing at a corpus while the tree's CSV is
-  a different vintage publishes numbers that describe neither tree. Prefer the
-  checkout that holds both.
+  the live corpus with this tree's committed `dump-extent-attribution.csv`, so
+  pointing at a corpus while the tree's CSV is a different vintage publishes
+  numbers that describe neither tree. Prefer the checkout that holds both.
 
 `python3 scripts/ci/update-progress-metrics.py --check` is the gate. It
 computes what a refresh would write, writes nothing, and exits 1 when either
@@ -1352,7 +1405,7 @@ stale against the tree:
   segment count, the contiguous segmented counts at tier `progresses` and tier
   `pad` are drawn beside it; once one New Game reaches every milestone they are
   the weaker claim and are left out;
-- the [retail compare](retail-compare.md) `image` channel's **mean** over the
+- the [retail compare](retail-compare.md) `image` channel's mean over the
   baselined states that carry a scored frame, with that N printed beside it -
   the mean rather than the median, so a few badly drawn states move the figure.
 
@@ -1385,7 +1438,7 @@ how much of *that image's* code is ported. It is rendered from
 
 What one row counts:
 
-- **Denominator** - the function entries this script's own **floor** places in
+- **Denominator** - the function entries this script's own floor places in
   the image: extents the byte attribution names for it, plus extents no other
   image's span reaches. The inherited tail is cut first, so a sibling's code
   never lands in a row. The cover result carries these as `floor_extents`, so
@@ -1432,7 +1485,7 @@ What one row counts:
   code bytes inside a placed dump. A function list cannot see a routine nobody
   dumped, so the table prints this beside every percentage.
 
-A row is **fully ported** when nothing is open, no code byte is un-dumped, and
+A row is fully ported when nothing is open, no code byte is un-dumped, and
 at least 99% of the code bytes sit in a placed dump. The 1% admits the
 4-to-36-byte Ghidra fragments every overlay carries; it is not room for a real
 routine. The 64 slot-B modules (PROT 0903..0966) render as one band with a

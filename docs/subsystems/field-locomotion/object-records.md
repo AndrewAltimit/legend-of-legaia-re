@@ -24,7 +24,9 @@ Part of [field locomotion](../field-locomotion.md): the object-record format, wh
 
 **This table is the static environment placement** - the visible terrain segments, buildings and props. Each placed tile allocates a static-object actor (shared tick `0x8003BC08`) that draws its mesh from the [`scene_asset_table`](../../formats/scene-bundles.md) TMD pack through its `+0x44` mesh chain. Validated against a live `town01` save: object id `137` = Vahn's house, anchor tile `(col 38, row 25)` -> `world (4864, _, 3208)`.
 
-### A placed record without the mesh bit `0x2` is an actor that never draws
+<a id="a-placed-record-without-the-mesh-bit-0x2-is-an-actor-that-never-draws"></a>
+
+### Records without the mesh bit `0x2`
 
 Both sweeps put draw kind `5` or `0` in the spawn template's `+0x14` on that bit (`FUN_8003A55C` at `0x8003A66C..0x8003A698`), `FUN_80020DE0` copies it to the actor's `+0x56`, and the render dispatcher `FUN_8001ADA4` sends kind `0` to its no-draw exit. The actor still runs its bind record: `jiji`'s five counter records (descriptor `0x101`, flags `0x15`) are such actors. The placed draw layer drops them (`EnvDrawDrop::NotDrawn`) and the bind carries the kind onto the context (`ObjectScriptBind::draw_kind`); the `object_spawn` differential holds the kind against the template. Grade `disassembly`.
 
@@ -32,7 +34,9 @@ The anchor actor is created by `FUN_80024c88(pos, ...)` (writes `actor+0x14/16/1
 
 That builder reads three angles at `a0+0x00` / `+0x02` / `+0x04` (`lhu` at `0x80026998`, `0x800269A4`, `0x800269F8`, each `& 0xFFF`, `<< 1`, indexed into the cos / sin LUTs at `DAT_8007b7f8` / `_DAT_8007b81c`) and writes exactly `Rx(a0+0x00) * Ry(a0+0x02) * Rz(a0+0x04)` - `m[0][2] = LUT_B[a0+0x02]` alone at `0x80026AC0`, which only the Y slot of that product can be. So `+0x26` is the yaw by construction. For a pure-Y angle the matrix is the row-major `[c 0 s; 0 1 0; -s 0 c]`, mapping local `+Z` to `(sin, 0, cos)` - the forward vector the locomotion walks along.
 
-### The mesh is the record's `+0x10`, for every object id
+<a id="the-mesh-is-the-records-0x10-for-every-object-id"></a>
+
+### Mesh index
 
 The id selects the record, never the mesh - records `1` / `2` / `3` included (no id test in `FUN_80020f88` or `FUN_8003a55c`; `conc2`'s archway double door is record `1`, drawn from its `+0x10 = 61`) - and the bind's anim id poses geometry without picking it. Not a positional band rule (`pack_index = obj_idx - 5` for ids `93..=118`): Rim Elm cell `(30, 17)` carries object id `99` whose record `+0x10 = 2`, and the retail GPU prim pool draws that cell from env-pack mesh 2 (`cba = 0x7D00` / `tsb = 0x000C` and the UV set match byte-for-byte).
 
@@ -40,7 +44,9 @@ NPCs and event triggers ride a sibling path (`FUN_8003a1e4`, partition-1 records
 
 Parser: [`legaia_scene_formats::field_objects`](../../../crates/scene-formats/src/field_objects.rs) (`parse_placements` + `pack_mesh_index`); the engine reads it via `Scene::field_object_placements`.
 
-## The object bind: which sweep owns the object, and its rest pose
+<a id="the-object-bind-which-sweep-owns-the-object-and-its-rest-pose"></a>
+
+## The object bind
 
 A placed record becomes an actor through **one of two sweeps**, never both.
 
@@ -53,7 +59,9 @@ A placed record becomes an actor through **one of two sweeps**, never both.
 
 A bound record's header is `[u8 n][n*2 name bytes][u8 anim_id]`.
 
-### The record byte is a flat index
+<a id="the-record-byte-is-a-flat-index"></a>
+
+### Record index
 
 The sweep sums the three partition counts (`0x8003A800..0x8003A848`) and indexes one table of 24-bit record offsets with the trigger's byte (`0x8003A854..0x8003A878`), so a trigger past partition 0 binds a partition-1 or -2 record. Most scenes bind only partition 0, but `urudre3`'s partition 0 holds `28` records and the trigger on tile `(86, 106)` names record `28`, the first of partition 1: the wardrobe in Songi's room, which the `urudre3_songi_room` capture holds as an actor with `+0x50 = 28`, `+0x9E = 8` and draw kind `5`. `edbalden`'s triggers name partition-1 records too. Port: `legaia_engine_scene::field_env::object_binds`; pinned by `engine-scene/tests/field_object_flat_record_binds_disc.rs`.
 
@@ -61,10 +69,12 @@ The window sweep differs in four more ways, all mirrored by the port `legaia_eng
 
 - **It is bounded.** Both loops run over the scratchpad region box `0x1F800384..0x1F800387` (`[x0, z0, x1, z1]`, latched by `FUN_800180EC`), half-open (`while t < limit`), so an empty or inverted box spawns nothing.
 - **It frees first.** It walks the whole `+0x24` list and releases each entry, including the mesh buffer of any actor whose `+0x10` carries bit `0x800`.
-- **Y comes from the walk grid.** It reads the collision byte at `.MAP +0x4000 + tile_x + tile_z * 0x80`, takes its low nibble through the LUT at `0x1F80035C`, then adds the descriptor's `+0x2`.
+- Y comes from the walk grid. It reads the collision byte at `.MAP +0x4000 + tile_x + tile_z * 0x80`, takes its low nibble through the LUT at `0x1F80035C`, then adds the descriptor's `+0x2`.
 - **Two enable gates.** `_DAT_8007b868 & 2` and `_DAT_8007b8b8 != 0` each skip the whole sweep, and it resets the spawn counter `_DAT_8007b924` either way. Both are unreachable in retail: `_DAT_8007b8b8` is cleared by the initializer's epilogue before any mid-scene re-centre, and `_DAT_8007b868` is the dev menu's `CLOSED` word, held at `0` ([`world-map.md`](../world-map.md)).
 
-### When the window sweep runs
+<a id="when-the-window-sweep-runs"></a>
+
+### Window sweep
 
 It has two callers, the camera re-centre routines `FUN_80017DD4` (`jal` at `0x80017E14`) and `FUN_80017EC8` (`0x80017F08`). Both store the scroll-origin pair `0x1F8003F8` / `FA`, call `FUN_800180EC(tile_x, tile_z)` to re-latch the region box, run the sweep, then poll the empty stub `FUN_8002B96C` once per cell of a `32 x 32` window. `FUN_80017DD4` is the field initializer's window install (`0x801D6ECC`, on the seat tile).
 
@@ -74,11 +84,13 @@ A house door is usually not a warp but a door object whose record teleports the 
 
 Without that re-centre, leaving a house keeps the interior's box and every window-owned placement outside it stays hidden under retail windowing - Jeremi's street slabs outside the inn, Rim Elm's riverside cliff piece and cavern shell - until something else re-centres (a kind-0 warp such as Rim Elm's cave, or a scene change). Pinned by `crates/engine-scene-host/tests/field_door_recentre_disc.rs`.
 
-### The two sets partition every placed record
+<a id="the-two-sets-partition-every-placed-record"></a>
+
+### Coverage of the two sweeps
 
 Across `town01` / `town0c` / `koin3` / `map01`, every placement whose anchor tile carries a bind trigger also carries `0x400` (37 / 58 / 6 of them), and every placement without one has the bit clear (9 / 5 / 0). Rim Elm's cavern shell (record `168` at cell `(32, 93)`, env mesh `72`, a ~3100 x 4000-unit chamber) is the window sweep's; reading the bind as a spawn gate deletes the cave interior. The init sweep's half is live-verified against a Rim Elm capture: its 37 static-object actors are exactly `town01`'s 37 bound placements, each with `+0x5C` equal to the anim id its bind resolves.
 
-**The anim id decides how the mesh is drawn.**
+The anim id decides how the mesh is drawn.
 
 - `+0x5C == 0`: draw kind `5`, the single-transform arm `0x8001B1A8` of `FUN_8001ada4` - every TMD object of the mesh with the actor's one transform. Right for a single-object prop.
 - `+0x5C != 0`: the anim tick `FUN_800204f8` binds scene-ANM record `anim_id - 1` (bundle base `DAT_8007b75c`) into `actor+0x4C` and flips the actor to draw kind `1`, whose walker `FUN_8001b964` applies the clip's per-bone rigid transform to each TMD object and refuses to draw unless bone count equals object count.
@@ -86,7 +98,9 @@ Across `town01` / `town0c` / `koin3` / `map01`, every placement whose anchor til
 
 So a **multi-object placed prop is posed, not stamped**: its TMD objects are the clip's bones, and the clip's frame 0 is the rest state. Rim Elm's searchable cupboard (object id `230`, env mesh `15`) is three objects driven by a 3-bone, 30-frame clip whose frame 0 closes the doors flush. Drawn unposed, the doors hang at the cabinet's mid-depth and sink through the floor.
 
-### The other descriptor bits do not change on-screen pixels
+<a id="the-other-descriptor-bits-do-not-change-on-screen-pixels"></a>
+
+### Other descriptor bits
 
 Flags `0x1000` is read after the on-screen probe `FUN_8001B73C`: a miss with the bit set skips the draw. The two `+0x74` bits make the colour word's high byte non-zero, which the prim dispatcher `FUN_80043390` reads as a blend argument (`0x800433C0..0x800433CC`): far colour from the low 24 bits, `IR0` cleared (`0x800434D4`), the depth-cue handler bank, ABR `0`, no semi-transparency - a depth cue at `IR0 = 0`, the identity. Across the disc's window placements two have kind `0` (`ropeway` descriptor `122`, `suimon` descriptor `233`); none carries flags `0x1000`.
 
@@ -100,7 +114,9 @@ That option **defaults on** in both hosts, because window-owned props are other 
 
 The per-cell ground and decoration passes read a second window, the camera's visible tile window at `0x1F8003E8..EB` ([`encounter.md`](../../formats/encounter.md#the-scratchpad-window-0x1f8003e8eb)), which the port tracks (`Camera::zone.view_window`) and crops by at retail framing (`engine-scene::field_view_window`, `World::toggles.view_window_crop`); see [engine.md](../engine/fidelity.md#the-visible-tile-crop-follows-the-framing).
 
-## The door swing: how a bind script drives the clip
+<a id="the-door-swing-how-a-bind-script-drives-the-clip"></a>
+
+## The door swing
 
 The bind record **is** the prop's field-VM script, and running it is what opens a door. Its passes are delimited by the `0x21` park opcode, and it drives the clip through the anim control word `actor+0x62` plus the rate `actor+0x6A`.
 
@@ -177,7 +193,9 @@ The bank also holds the **unposed** interact-gated binds. `FUN_8003A55C` copies 
 
 An unposed entry gets a one-frame stand-in clip that never draws. An unposed touch-class object (a door marker) is banked the same way, so its contact resumes its record. Disc-gated: `crates/engine-scene-host/tests/field_prop_anim_disc.rs`. Raw record evidence: `cargo run -p legaia-engine-core --example dump_prop_scripts -- town01`.
 
-### NPC clips use the same cursor
+<a id="npc-clips-use-the-same-cursor"></a>
+
+### NPC clips
 
 Each bound NPC clip has a cursor in `World::npcs.clip_cursors` (a `PropAnim`), stepped by `World::tick_npc_clips` once per field frame under the actor's own `+0x62` word (the spawned channel's `ctx.local_flags`), with the end latch written back; the world's `FieldClipPlayer` for the slot (`World::npc_clip_players`, which both hosts draw from) is posed from it (`World::sync_npc_clip`) and rotate the model to the live heading `World::npcs.headings`.
 

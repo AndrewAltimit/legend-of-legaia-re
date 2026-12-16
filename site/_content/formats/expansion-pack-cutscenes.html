@@ -16,14 +16,14 @@
   </dl>
 </section>
 
-<section class="doc-section" id="why" data-doc="why-a-step-list-not-field-vm-bytecode">
-  <h2>Why a step list, not field-VM bytecode</h2>
+<section class="doc-section" id="why" data-doc="step-lists-and-field-vm-bytecode">
+  <h2>Step lists and field-VM bytecode</h2>
   <p>Retail's own cutscenes are field-VM records (MAN partition 2, <a href="../subsystems/cutscene.html#opdeene">cutscenes</a>): camera beats through op <code>0x45</code>, actor moves through op <code>0x23</code>, inline dialogue, flag ops.</p>
   <p>A pack could in principle carry such bytecode and run it on the ported VM, but a pack cutscene is a list of named steps run by a small sequencer of its own, for three reasons:</p>
   <ul class="bullets">
-    <li><strong>A pack never writes a retail story flag.</strong> Field-VM bytecode reaches the flag bank, the scene control block and every placement's script state directly. A step list has no op for any of them; its flags are pack flags (<a href="expansion-pack-quests.html#ids-and-namespaces">ids and namespaces</a>), exactly as a pack dialogue line's are.</li>
-    <li><strong>It can be checked as a whole.</strong> Every actor, line, label, track, flag, fight and tile a cutscene names is known before it runs, so the validator refuses a broken one (<a href="#validation">validation</a>). Field-VM records reference placements by slot and branch by byte offset; a mistake shows up only when the record runs.</li>
-    <li><strong>It is written by hand and edited in the workbench.</strong> A step reads as what it does (<code>move</code>, <code>say</code>, <code>camera</code>); the workbench's step-list editor is a form over the same shape.</li>
+    <li>A pack never writes a retail story flag. Field-VM bytecode reaches the flag bank, the scene control block and every placement's script state directly. A step list has no op for any of them; its flags are pack flags (<a href="expansion-pack-quests.html#ids-and-namespaces">ids and namespaces</a>), exactly as a pack dialogue line's are.</li>
+    <li>It can be checked as a whole. Every actor, line, label, track, flag, fight and tile a cutscene names is known before it runs, so the validator refuses a broken one (<a href="#validation">validation</a>). Field-VM records reference placements by slot and branch by byte offset; a mistake shows up only when the record runs.</li>
+    <li>It is written by hand and edited in the workbench. A step reads as what it does (<code>move</code>, <code>say</code>, <code>camera</code>); the workbench's step-list editor is a form over the same shape.</li>
   </ul>
   <p>Retail bytecode stays the faithful path for retail's own scenes; nothing here runs on it.</p>
 </section>
@@ -117,12 +117,12 @@ frames = 300</code></pre>
   <h3 id="actors-and-walks">Actors and walks</h3>
   <p>An actor is <code>"player"</code> (the party leader the field draws), a pack NPC id of the cutscene's <code>map</code>, or <code>"retail:&lt;slot&gt;"</code> for a retail scene's placement.</p>
   <ul class="bullets">
-    <li><strong>Pace.</strong> The player walks at the pad walk's pace (8 world units a frame, 12 with <code>run</code>) and plays its walk clip; an NPC walks each leg on the motion VM at its own glide speed.</li>
-    <li><strong>Straight where it can.</strong> A walk goes straight from stop to stop where that line keeps to open ground.</li>
-    <li><strong>Round a wall where it must.</strong> Where the line would cross a wall, the leg goes round on the collision grid instead: an A* search over the grid's open 64-unit sub-cells, pulled taut into the fewest straight legs (<code>World::field_walk_path</code>). So naming a tile across the room walks the actor round the table.</li>
-    <li><strong>No way round.</strong> A leg with no way round - its end on a wall, or a region the grid does not join - walks straight as before, so a <code>path</code> still steers a walk exactly where the author wants it.</li>
-    <li><strong>Presence.</strong> A pack NPC's <code>present</code> gate (<a href="expansion-pack-maps.html#npcs">map NPCs</a>) keeps it off the map until it holds; a <code>show</code> step brings it on for the visit.</li>
-    <li><strong>Hiding.</strong> <code>hide</code> parks it on retail's own off-map hide box (<code>FIELD_OFFMAP_HIDE_XZ</code>), which keeps it out of every draw, the talk probe and the collision boxes on both hosts.</li>
+    <li>Pace: the player walks at the pad walk's pace (8 world units a frame, 12 with <code>run</code>) and plays its walk clip; an NPC walks each leg on the motion VM at its own glide speed.</li>
+    <li>Straight where it can: a walk goes straight from stop to stop where that line keeps to open ground.</li>
+    <li>Round a wall where it must. Where the line would cross a wall, the leg goes round on the collision grid instead: an A* search over the grid's open 64-unit sub-cells, pulled taut into the fewest straight legs (<code>World::field_walk_path</code>). So naming a tile across the room walks the actor round the table.</li>
+    <li>No way round: a leg with no way round - its end on a wall, or a region the grid does not join - walks straight as before, so a <code>path</code> still steers a walk exactly where the author wants it.</li>
+    <li>Presence: a pack NPC's <code>present</code> gate (<a href="expansion-pack-maps.html#npcs">map NPCs</a>) keeps it off the map until it holds; a <code>show</code> step brings it on for the visit.</li>
+    <li>Hiding: <code>hide</code> parks it on retail's own off-map hide box (<code>FIELD_OFFMAP_HIDE_XZ</code>), which keeps it out of every draw, the talk probe and the collision boxes on both hosts.</li>
   </ul>
 
   <h3 id="camera">Camera</h3>
@@ -170,7 +170,7 @@ frames = 300</code></pre>
   </ol>
   <p>It reads the world only through <code>CutsceneEnv</code> (is this actor walking, is the box closed, which option was picked, does this gate hold) and writes it only through <code>Command</code>s, so the same answers give the same commands frame for frame.</p>
   <p>A track that runs <code>STEP_BUDGET</code> steps in one frame without waiting ends the cutscene rather than hang the frame.</p>
-  <h3 id="commands">What a command does to the world</h3>
+  <h3 id="commands">Effect of a command</h3>
   <p>Each command uses a path the world already has:</p>
   <table>
     <thead><tr><th>Command</th><th>Path it uses</th></tr></thead>
@@ -182,17 +182,17 @@ frames = 300</code></pre>
     </tbody>
   </table>
   <ul class="bullets">
-    <li><strong>The player hold.</strong> While a cutscene holds the player, <code>World::script_context_engages_player</code> answers <code>true</code>: the walk, the talk probe, the menu button and the encounter roll all already read it.</li>
-    <li><strong>The map under it.</strong> The pack map's zones and exits fire nothing under a cutscene (<code>ActiveMap::observe</code>), its NPC patrols pause, and the tile a cutscene leaves the player on counts as already seen.</li>
-    <li><strong>The shot.</strong> The camera pose, shake, fades, flash, tint and letterbox are the sequencer's own state. Both hosts read them through the shared frame resolver and screen-layer builder; nothing of the shot is host-side.</li>
+    <li>The player hold: while a cutscene holds the player, <code>World::script_context_engages_player</code> answers <code>true</code>: the walk, the talk probe, the menu button and the encounter roll all already read it.</li>
+    <li>The map under it: the pack map's zones and exits fire nothing under a cutscene (<code>ActiveMap::observe</code>), its NPC patrols pause, and the tile a cutscene leaves the player on counts as already seen.</li>
+    <li>The shot: the camera pose, shake, fades, flash, tint and letterbox are the sequencer's own state. Both hosts read them through the shared frame resolver and screen-layer builder; nothing of the shot is host-side.</li>
   </ul>
 
   <h3 id="skipping">Skipping</h3>
   <p>A cutscene seen to the end (or skipped) once raises the pack flag <code>cutscene.&lt;id&gt;</code> (<code>seen_flag</code>), saved with the pack's progress. From then on Start skips it, if <code>skippable</code>.</p>
   <ul class="bullets">
-    <li><strong>What a skip does.</strong> Every track runs to its end at once: a walk lands where it was going, a glide arrives, a line not yet shown is not shown, and every flag, item and quest step still happens.</li>
-    <li><strong>A menu stops it.</strong> A line that ends on a menu stops the skip there, since its choice is the player's; the cutscene plays on from it.</li>
-    <li><strong>The press is consumed.</strong> The skipped run holds until Start is let go, so the same press does not open the pause menu.</li>
+    <li>What a skip does: every track runs to its end at once: a walk lands where it was going, a glide arrives, a line not yet shown is not shown, and every flag, item and quest step still happens.</li>
+    <li>A menu stops it: a line that ends on a menu stops the skip there, since its choice is the player's; the cutscene plays on from it.</li>
+    <li>The press is consumed: the skipped run holds until Start is let go, so the same press does not open the pause menu.</li>
   </ul>
 
   <h3 id="saves">Saves</h3>

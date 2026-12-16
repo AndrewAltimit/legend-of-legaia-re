@@ -658,13 +658,11 @@ div.play-vis-head { cursor: default; }
   <div class="breadcrumb"><a href="index.html">home</a> &middot; play</div>
   <h1>Play the port</h1>
   <p class="lede">
-    Walk around inside <em>Legend of Legaia</em>, in this browser, on your own copy of the game.
-    This is the project's from-scratch rewrite of the game engine compiled to WebAssembly - not a
-    video and not an emulator. Pick your disc image and the game boots to its title card; take the controls from there.
-    The whole game plays, New Game to the credits - towns, battles, menus, minigames, saves - with the
-    occasional bug; the <a href="#what-works">list below</a> says what works and what is still rough. To play the original
-    with mods instead, patch your disc with the <a href="tooling/rom-patcher.html">ROM patcher</a>
-    and run it in your usual emulator.
+    Play <em>Legend of Legaia</em> in this browser with a disc image of your own copy. Choose the image below
+    and the game starts at its title screen. The whole game plays, from New Game to the credits, on a new engine
+    written for this project; you may meet an occasional bug, and <a href="#what-works">what works</a> lists the
+    known gaps. To play the original game with mods in an emulator instead, use the
+    <a href="tooling/rom-patcher.html">ROM patcher</a>.
   </p>
 </header>
 
@@ -674,11 +672,10 @@ div.play-vis-head { cursor: default; }
       <label for="play-file">Disc:</label>
       <input type="file" id="play-file" accept=".bin">
       <span class="play-status" id="play-status">
-        No disc loaded - pick a <code>.bin</code> Mode2/2352 image of your own copy: the USA
-        release, or the French, German, Italian or Spanish one
-        (<a href="guides/faq.html#pal-disc">an experiment</a>;
-        <a href="guides/desktop-apps.html#disc-image">how to make an image</a>). It is read
-        locally, nothing is uploaded; a disc loaded on another page here is picked up automatically.
+        No disc loaded. Choose a <code>.bin</code> image of your own copy: the USA release, or the French,
+        German, Italian or Spanish one (<a href="guides/faq.html#pal-disc">experimental</a>).
+        <a href="guides/desktop-apps.html#disc-image">How to make an image</a>. The file is read in your
+        browser and never uploaded. If you already loaded a disc on another page here, this page uses it.
       </span>
       <button type="button" id="play-copy-report" class="btn btn-ghost play-report-btn"
               title="Copy what a bug report needs: the page's version, your browser and graphics chip, what the engine was doing, recent errors. No game data. Nothing is sent anywhere.">Copy report</button>
@@ -905,14 +902,13 @@ div.play-vis-head { cursor: default; }
         </div>
         <details class="play-visuals" id="play-visuals" open>
           <summary>Visual enhancements</summary>
-          <p class="play-vis-intro">Everything here changes how the game looks, never how it plays.
-            <span class="play-vis-tag is-enh">Enhancement</span> rows are the port&rsquo;s additions;
-            untick them for the PS1 picture. <span class="play-vis-tag is-retail">Retail</span> rows
-            switch a piece of the PS1&rsquo;s own drawing, and
-            <span class="play-vis-tag is-retail">Retail look</span> is the PS1&rsquo;s whole
-            320&times;240 picture in one switch. <span class="play-vis-tag is-enh">Display</span> rows
-            set how the picture is sized and framed on your screen. The key beside a row toggles it
-            from the game window, here and in the desktop build.</p>
+          <p class="play-vis-intro">These settings change how the game looks and do not affect how it plays.
+        <span class="play-vis-tag is-enh">Enhancement</span> rows are additions made by the port.
+        <span class="play-vis-tag is-retail">Retail</span> rows control parts of the original PS1 drawing, and
+        <span class="play-vis-tag is-retail">Retail look</span> switches to the PS1&rsquo;s
+        320&times;240 picture. <span class="play-vis-tag is-enh">Display</span> rows set how the picture is
+        sized and framed on your screen. The key shown beside a setting toggles it during play, here and in the
+        desktop game.</p>
           <div class="play-vis-actions">
             <label class="play-dev-menu">
               Look and feel
@@ -938,12 +934,12 @@ div.play-vis-head { cursor: default; }
             </label>
             <button id="play-visuals-reset" type="button">Reset to defaults</button>
           </div>
-          <details class="play-vis-more play-vis-more-actions"><summary>What these four controls do</summary>
+          <details class="play-vis-more play-vis-more-actions"><summary>About these controls</summary>
             <ul>
-              <li><strong>Look and feel.</strong> The desktop launcher's and the game window's F12 first row, over the same preset (legaia_engine_session::look_and_feel). Enhanced: every setting on this page that changes how the game looks or plays back on the port's choices (the sound levels stay yours). Original: as on a PlayStation - No enhancements and PlayStation pixel look, both on. Custom: any other mix; picking it from Original goes back to the mix you left.</li>
-              <li><strong>Picture.</strong> The desktop launcher's and the game window's F12 second row, over the same preset (legaia_engine_session::picture_preset): the picture filters below at once. Crisp: every filter off, the sharp point-sampled picture (the default). Smooth: Temporal AA, xBR textures and light sharpening. Scanlines, CRT (the CRT filter with CRT gamma) and LCD: the display filter over the crisp picture. Custom: any other mix of the filter rows; picking it changes nothing.</li>
-              <li><strong>No enhancements.</strong> Half of Original, without the PlayStation pixel look (the native --retail): every enhancement off - the scene-entry pulse, smart monsters, overworld markers, the saved-chain Arts list and the ledge-hop landing guard off, the battle kernels on retail's own, and every engine-only option pinned to retail (enhanced lighting and its shadows, ground fog, see-through walls, bloom, camera distance, 4/8-way movement, no flash slew, retail tile windows). Your own settings are not overwritten, and the box is remembered for your next visit, as the launcher remembers its Retail row; untick to get your settings back.</li>
-              <li><strong>Reset to defaults.</strong> Put every setting in this panel back to the port's shipped defaults (stored like your other options).</li>
+              <li><strong>Look and feel:</strong> Enhanced puts every setting on this page that changes how the game looks or plays back on the port's default; your sound levels are kept. Original plays as on a PlayStation, with No enhancements and PlayStation pixel look both on. Custom is any other combination; choosing it after Original returns to the settings you had. This is the first row of the desktop launcher and of the in-game <kbd>F12</kbd> panel.</li>
+              <li><strong>Picture:</strong> Sets the picture filters below together. Crisp, the default, turns every filter off. Smooth uses Temporal AA, xBR textures and light sharpening. Scanlines, CRT (with CRT gamma) and LCD apply that display filter to the crisp picture. Custom is any other combination, and choosing it changes nothing. This is the second row of the desktop launcher and of the <kbd>F12</kbd> panel.</li>
+              <li><strong>No enhancements:</strong> Turns every enhancement off and keeps the sharp picture, like <code>--retail</code> on the desktop. It covers the living ground pulse, Smarter monsters, overworld markers, the saved-chain Arts list, the ledge-hop landing guard, the changes to battle rules, enhanced lighting and its shadows, ground fog, see-through walls, bloom, camera distance, free-angle movement (back to 4 or 8 directions) and Reduce flashing, and it turns the original ground and prop culling on. Your own settings are kept, and come back when you untick the box. The box is remembered for your next visit.</li>
+              <li><strong>Reset to defaults:</strong> Puts every setting in this panel back to its default.</li>
             </ul>
           </details>
           <ul class="play-vis-list">
@@ -951,7 +947,7 @@ div.play-vis-head { cursor: default; }
               <label class="play-vis-head"><input type="checkbox" id="play-dyn-light"> <span class="play-vis-name">Enhanced lighting</span> <kbd>I</kbd>
                 <span class="play-vis-tag is-enh">Enhancement</span></label>
               <p class="play-vis-desc">A time-of-day mood, real lamp lights, glowing props and soft halos over the game&rsquo;s baked shading.</p>
-              <details class="play-vis-more"><summary>More about this setting</summary><p>Enhanced lighting: a time-of-day mood over the baked shading, real point lights at the scene's lamps and glowing props, emissive surfaces (the Genesis Tree) and soft halos (the native window's I toggle, persisted). Not retail - the game's own render has no light source; untick for the faithful shading. Presentation only.</p></details>
+              <details class="play-vis-more"><summary>More about this setting</summary><p>Adds a time-of-day mood over the game's own shading, light from lamps and glowing props, surfaces that glow (such as the Genesis Tree) and soft halos. The original has no light source, so turn this off for its shading.</p></details>
             </li>
             <li class="play-vis-row">
               <label class="play-vis-head"><select id="play-time-of-day">
@@ -961,26 +957,26 @@ div.play-vis-head { cursor: default; }
                 <option value="night">Night</option>
               </select> <span class="play-vis-name">Time of day</span> <kbd>F8</kbd>
                 <span class="play-vis-tag is-enh">Enhancement</span></label>
-              <p class="play-vis-desc">Which mood enhanced lighting uses: Auto follows the scene, or force day, dusk or night.</p>
-              <details class="play-vis-more"><summary>More about this setting</summary><p>Time of day for enhanced lighting (the native window's F8): Auto follows the scene - daylight outdoors, dim caves and dungeons; Day, Dusk and Night force one mood everywhere. Persisted.</p></details>
+              <p class="play-vis-desc">Sets the mood that enhanced lighting uses.</p>
+              <details class="play-vis-more"><summary>More about this setting</summary><p>Auto follows the scene: daylight outdoors, dim in caves and dungeons. Day, Dusk and Night use one mood everywhere.</p></details>
             </li>
             <li class="play-vis-row">
               <label class="play-vis-head"><input type="checkbox" id="play-dyn-shadows" checked> <span class="play-vis-name">Lamp shadows</span> <kbd>Y</kbd>
                 <span class="play-vis-tag is-enh">Enhancement</span></label>
               <p class="play-vis-desc">The enhanced lamps cast soft shadows from the walls and props around them.</p>
-              <details class="play-vis-more"><summary>More about this setting</summary><p>Lamp shadows: each of enhanced lighting's point lights casts soft shadows from the geometry around it (the native window's Y toggle, persisted). Inert while enhanced lighting is off. Presentation only.</p></details>
+              <details class="play-vis-more"><summary>More about this setting</summary><p>Each lamp that enhanced lighting adds casts soft shadows from the geometry around it. This has no effect while enhanced lighting is off.</p></details>
             </li>
             <li class="play-vis-row">
               <label class="play-vis-head"><input type="checkbox" id="play-bloom"> <span class="play-vis-name">Bloom</span> <kbd>F10</kbd>
                 <span class="play-vis-tag is-enh">Enhancement</span></label>
               <p class="play-vis-desc">Bright lamps, lit windows and sunlit sky bleed a soft glow into their surroundings.</p>
-              <details class="play-vis-more"><summary>More about this setting</summary><p>Bloom: the bright parts of the 3D scene - lamp halos, glowing props, lit windows, sunlit sky - bleed a soft glow into their surroundings, stronger at night (the native window's F10, persisted). Not retail; the HUD never blooms. Presentation only.</p></details>
+              <details class="play-vis-more"><summary>More about this setting</summary><p>The bright parts of the 3D scene (lamp halos, glowing props, lit windows, sunlit sky) spread a soft glow into their surroundings, more strongly at night. It does not affect the HUD. The original has no bloom.</p></details>
             </li>
             <li class="play-vis-row">
               <label class="play-vis-head"><input type="checkbox" id="play-ssao" checked> <span class="play-vis-name">Ambient occlusion</span> <kbd>Home</kbd>
                 <span class="play-vis-tag is-enh">Enhancement</span></label>
               <p class="play-vis-desc">Soft contact shadows where walls meet floors and under characters and props.</p>
-              <details class="play-vis-more"><summary>More about this setting</summary><p>Ambient occlusion: soft contact shadows where walls meet floors, under tables and eaves and at characters' feet, plus - with enhanced lighting on - a short shadow each character and prop casts from the mood's sun or moon right where it meets the ground (the native window's Home, persisted). Not retail - the game has no light source to occlude. Presentation only.</p></details>
+              <details class="play-vis-more"><summary>More about this setting</summary><p>Draws soft contact shadows where walls meet floors, under tables and eaves, and at characters' feet. With enhanced lighting on, each character and prop also casts a short shadow from the sun or moon where it touches the ground. The original has none of these.</p></details>
             </li>
             <li class="play-vis-row">
               <label class="play-vis-head"><select id="play-temporal-aa">
@@ -989,7 +985,7 @@ div.play-vis-head { cursor: default; }
               </select> <span class="play-vis-name">Temporal AA</span> <kbd>Ins</kbd>
                 <span class="play-vis-tag is-enh">Enhancement</span></label>
               <p class="play-vis-desc">Smooths jagged edges, fences and shimmering foliage by blending several slightly shifted frames.</p>
-              <details class="play-vis-more"><summary>More about this setting</summary><p>Temporal anti-aliasing (OptionsState::temporal_aa, the native window's Insert, persisted): every frame the 3D picture is drawn shifted by a fraction of a pixel and blended with the frames before it, re-projected through the camera's motion, so edges settle into smooth lines. The HUD and text draw after it and never smear. The desktop build can also use NVIDIA DLSS on an RTX card; a browser cannot, so this page offers TAA alone and runs it in place of a stored DLSS. Off under the PlayStation pixel look and No enhancements. Presentation only.</p></details>
+              <details class="play-vis-more"><summary>More about this setting</summary><p>Draws each frame shifted by a fraction of a pixel and blends it with the frames before it, following the camera's motion, so that edges settle into smooth lines. The HUD and text are drawn afterwards and stay sharp. The desktop version can also use NVIDIA DLSS on an RTX card; a browser cannot, so this page uses TAA in its place. It is off under PlayStation pixel look and No enhancements.</p></details>
             </li>
             <li class="play-vis-row">
               <label class="play-vis-head"><select id="play-spatial-aa">
@@ -999,13 +995,13 @@ div.play-vis-head { cursor: default; }
               </select> <span class="play-vis-name">Anti-aliasing</span>
                 <span class="play-vis-tag is-enh">Enhancement</span></label>
               <p class="play-vis-desc">Smooths the jagged edges of the 3D picture: FXAA is light, SMAA keeps more detail. Off by default.</p>
-              <details class="play-vis-more"><summary>More about this setting</summary><p>Spatial anti-aliasing (OptionsState::spatial_aa, the native window's Anti-aliasing row and --spatial-aa, persisted): FXAA (after the 3.11 quality variant) finds each luma edge's run and blends across it in one pass; SMAA 1x detects edges, measures each line's shape against two lookup tables and blends only along it, so texture detail stays sharper. Off by default, and never under the PlayStation pixel look or Original game. Not retail; the HUD and text are never filtered. Presentation only.</p></details>
+              <details class="play-vis-more"><summary>More about this setting</summary><p>FXAA (based on the 3.11 quality variant) finds the run of each brightness edge and blends across it in one pass. SMAA 1x detects edges, measures the shape of each line and blends only along it, which keeps more texture detail. The HUD and text are not filtered. It is off under PlayStation pixel look and No enhancements. On the desktop the option is <code>--spatial-aa</code>.</p></details>
             </li>
             <li class="play-vis-row">
               <label class="play-vis-head"><input type="range" id="play-sharpen" min="0" max="100" step="10" value="0"> <span class="play-vis-name">Sharpening</span> <output id="play-sharpen-value" for="play-sharpen">Off</output>
                 <span class="play-vis-tag is-enh">Enhancement</span></label>
               <p class="play-vis-desc">Crisper 3D detail, strongest at 100%. Most useful at a lower resolution or with anti-aliasing on. Off by default.</p>
-              <details class="play-vis-more"><summary>More about this setting</summary><p>Contrast-adaptive sharpening (OptionsState::sharpen, the native window's Sharpening row and --sharpen, persisted): AMD FidelityFX's RCAS, which sharpens each pixel against its four neighbours only as far as it can without overshooting them, and less where the neighbourhood reads as noise. Runs after anti-aliasing. Not retail; the HUD is never sharpened. Presentation only.</p></details>
+              <details class="play-vis-more"><summary>More about this setting</summary><p>Uses AMD FidelityFX's RCAS, which sharpens each pixel against its four neighbours as far as it can without overshooting them, and less where the area looks like noise. It runs after anti-aliasing, and the HUD is not sharpened. On the desktop the option is <code>--sharpen</code>.</p></details>
             </li>
             <li class="play-vis-row">
               <label class="play-vis-head"><select id="play-color-grade">
@@ -1016,8 +1012,8 @@ div.play-vis-head { cursor: default; }
                 <option value="crt">CRT gamma</option>
               </select> <span class="play-vis-name">Colour grade</span>
                 <span class="play-vis-tag is-enh">Enhancement</span></label>
-              <p class="play-vis-desc">A colour look for the 3D picture: Vivid, Warm, Cool, or CRT gamma - the darker midtones of a TV of the day. Off by default.</p>
-              <details class="play-vis-more"><summary>More about this setting</summary><p>Colour grade (OptionsState::color_grade, the native window's Colour grade row and --color-grade, persisted): Vivid lifts muted colours more than saturated ones and adds a gentle contrast curve; Warm and Cool shift the white balance at the same brightness; CRT gamma shows the picture through a 2.5 television response on a 2.2 monitor, as the game was graded for. Runs last, after anti-aliasing and sharpening. Not retail; the HUD keeps its colours. Presentation only.</p></details>
+              <p class="play-vis-desc">Changes the colours of the 3D picture. CRT gamma gives the darker midtones of an old television. Off by default.</p>
+              <details class="play-vis-more"><summary>More about this setting</summary><p>Vivid lifts muted colours more than saturated ones and adds a gentle contrast curve. Warm and Cool shift the white balance at the same brightness. CRT gamma shows the picture through a 2.5 television response on a 2.2 monitor, the kind of screen the game was made for. It runs after anti-aliasing and sharpening, and the HUD keeps its colours. On the desktop the option is <code>--color-grade</code>.</p></details>
             </li>
             <li class="play-vis-row">
               <label class="play-vis-head"><select id="play-texture-filter">
@@ -1027,44 +1023,44 @@ div.play-vis-head { cursor: default; }
               </select> <span class="play-vis-name">Texture filter</span>
                 <span class="play-vis-tag is-enh">Enhancement</span></label>
               <p class="play-vis-desc">Smooths the 3D scene's blocky textures: Bilinear blends them softly, xBR keeps them crisp and smooths only their staircase edges. Text and menus stay sharp.</p>
-              <details class="play-vis-more"><summary>More about this setting</summary><p>Texture filter (OptionsState::texture_filter, the native window's row of the same name and its --texture-filter, persisted): the game reads one texel per pixel from its palette-indexed textures. Bilinear resolves the four nearest texels through their palette and blends them; xBR finds staircase edges and redraws them as clean diagonals while flat areas stay crisp. Both stay inside each polygon's own patch of the texture page, leave transparent texels out of the blend so cutout leaves, fences and hair keep clean edges, and split semi-transparent texels the same way the game does. Text, menus and the HUD are never filtered; the PlayStation pixel look and Original game sample nearest. A filter over your own disc's textures at draw time - nothing is redrawn or stored.</p></details>
+              <details class="play-vis-more"><summary>More about this setting</summary><p>The original shows one texture pixel per screen pixel. Bilinear blends the four nearest texture pixels. xBR finds staircase edges and redraws them as clean diagonals, and leaves flat areas crisp. Both stay inside each polygon's own part of the texture, keep clean edges on cut-out leaves, fences and hair, and treat semi-transparent pixels as the game does. Text, menus and the HUD are not filtered. PlayStation pixel look and No enhancements use Nearest. The filter is applied as the picture is drawn, so no textures are changed or stored. On the desktop the option is <code>--texture-filter</code>.</p></details>
             </li>
             <li class="play-vis-row">
               <label class="play-vis-head"><input type="checkbox" id="play-ground-fog"> <span class="play-vis-name">Ground fog</span> <kbd>F9</kbd>
                 <span class="play-vis-tag is-enh">Enhancement</span></label>
               <p class="play-vis-desc">A low drifting mist over misty and night scenes that parts as characters walk through it.</p>
-              <details class="play-vis-more"><summary>More about this setting</summary><p>Ground fog: a low drifting mist bank over the scenes that read as misty or night (Rim Elm under the Mist, Drake Castle, the Voz forests, the Ravine, and any scene whose own fog puffs are live), parted by every character walking through it; a battle inherits its scene's bank (the native window's F9, persisted like its other options). Not retail - the game draws only its fog puffs. Presentation only.</p></details>
+              <details class="play-vis-more"><summary>More about this setting</summary><p>Adds a low bank of mist to scenes that look misty or dark: Rim Elm under the Mist, Drake Castle, the Voz forests, the Ravine, and any scene with its own fog puffs. Characters part it as they walk, and a battle uses its scene's mist. The original draws only its fog puffs.</p></details>
             </li>
             <li class="play-vis-row">
               <label class="play-vis-head"><input type="checkbox" id="play-see-through" checked> <span class="play-vis-name">See-through walls</span> <kbd>F4</kbd>
                 <span class="play-vis-tag is-enh">Enhancement</span></label>
               <p class="play-vis-desc">Walls and roofs between the camera and your character dissolve so you can always see yourself.</p>
-              <details class="play-vis-more"><summary>More about this setting</summary><p>Dissolve walls and roofs between the camera and your character to a see-through dither so you can always spot yourself (the native window's default-on occlusion-fade enhancement, F4 on both, persisted; retail relies on authored camera framing instead). Presentation only - the simulation never changes.</p></details>
+              <details class="play-vis-more"><summary>More about this setting</summary><p>Walls and roofs between the camera and your character become a see-through pattern. The original relies on its camera placement instead.</p></details>
             </li>
             <li class="play-vis-row">
               <label class="play-vis-head"><input type="checkbox" id="play-entry-pulse" checked> <span class="play-vis-name">Living ground pulse</span>
                 <span class="play-vis-tag is-enh">Enhancement</span></label>
-              <p class="play-vis-desc">Keeps a few scenes&rsquo; living-flesh ground rolling, which retail leaves still. Applies at the next scene entry.</p>
-              <details class="play-vis-more"><summary>More about this setting</summary><p>Scene-entry pulse: the rolling vertex-morph envelope over the morph packs retail never arms at entry (the Juggernaut's flesh ground in Rim Elm). On by default, as on the native window; untick for the native --no-entry-pulse (the desktop launcher's Living ground pulse row), which draws those scenes static as retail does. Takes effect at the next scene entry; No enhancements holds it off.</p></details>
+              <p class="play-vis-desc">Animates the living-flesh ground in a few scenes, which the original leaves still.</p>
+              <details class="play-vis-more"><summary>More about this setting</summary><p>Some scenes contain ground that can roll like living flesh, such as the Juggernaut's in Rim Elm, but the original never starts the movement when you enter. On, the ground moves; off, it stays still as in the original. The change applies the next time you enter a scene, and No enhancements turns it off. On the desktop the option is <code>--no-entry-pulse</code>.</p></details>
             </li>
             <li class="play-vis-row">
               <div class="play-vis-head"><span class="play-vis-name">Camera distance</span> <kbd>T</kbd>
                 <span class="play-vis-tag is-enh">Enhancement</span></div>
               <p class="play-vis-desc"><button id="play-camera-distance" type="button">Camera: far</button>
                 How far back the follow camera sits: retail, far or farther.</p>
-              <details class="play-vis-more"><summary>More about this setting</summary><p>Cycle the follow camera's distance preset (retail, far, farther) - the native window's T key, persisted with the other options. Framing only - the simulation never changes.</p></details>
+              <details class="play-vis-more"><summary>More about this setting</summary><p>Cycles between retail, far and farther.</p></details>
             </li>
             <li class="play-vis-row">
               <label class="play-vis-head"><input type="checkbox" id="play-psx-render"> <span class="play-vis-name">PlayStation pixel look</span>
                 <span class="play-vis-tag is-retail">Retail look</span></label>
               <p class="play-vis-desc">The PS1&rsquo;s own 240-line picture (320&times;240, wider in widescreen): chunky pixels, wobbling vertices and 15-bit colour dither. Off draws a clean image.</p>
-              <details class="play-vis-more"><summary>More about this setting</summary><p>PlayStation pixel look: draw the whole frame on the PS1's own 240 lines (320x240 at 4:3, 426x240 at 16:9) and magnify it with square pixels, snap every vertex to that pixel grid (the PS1's integer screen coordinates - the vertex jitter) and dither each shaded pixel down to 15-bit colour with the PSX 4x4 matrix (the native window's --psx-render). Off draws the clean render at the canvas resolution; presentation only.</p></details>
+              <details class="play-vis-more"><summary>More about this setting</summary><p>Draws the whole frame at the PS1's 240 lines (320x240 at 4:3, 426x240 at 16:9) and enlarges it with square pixels. Every vertex snaps to that pixel grid, which causes the wobble, and shading is dithered to 15-bit colour with the PS1's 4x4 pattern. On the desktop the option is <code>--psx-render</code>.</p></details>
             </li>
             <li class="play-vis-row">
               <label class="play-vis-head"><input type="checkbox" id="play-integer-scale"> <span class="play-vis-name">Pixel-exact scaling</span>
                 <span class="play-vis-tag is-enh">Display</span></label>
               <p class="play-vis-desc">Keeps the picture at a whole multiple of 320&times;240, so every pixel is one size. PlayStation pixel look always does.</p>
-              <details class="play-vis-more"><summary>More about this setting</summary><p>Pixel-exact scaling: show the clean picture only at the largest whole multiple of 320x240 device pixels the page offers, the rest left as letterbox, so every stage pixel of the menus and text is one size (OptionsState::integer_scale, the native window's launcher row of the same name, persisted with the other options). PlayStation pixel look is whole-step either way; off, a clean picture stretches to the layout.</p></details>
+              <details class="play-vis-more"><summary>More about this setting</summary><p>Shows the clean picture only at the largest whole multiple of 320x240 that fits, with black around it, so that every pixel of the menus and text is the same size. PlayStation pixel look always works this way. Off, a clean picture stretches to fill the layout.</p></details>
             </li>
             <li class="play-vis-row">
               <label class="play-vis-head"><select id="play-view-aspect">
@@ -1075,8 +1071,8 @@ div.play-vis-head { cursor: default; }
                 <option value="21:9">21:9</option>
               </select> <span class="play-vis-name">Aspect</span>
                 <span class="play-vis-tag is-enh">Enhancement</span></label>
-              <p class="play-vis-desc">Widescreen: more of the world shows at the sides; the UI layout row below says where menus, the HUD and text sit. 4:3 is the original picture. The title screen and movies change shape too, with black at the sides.</p>
-              <details class="play-vis-more"><summary>More about this setting</summary><p>Widescreen (OptionsState::view_aspect, the native window's Aspect row, persisted with the other options): the 3D view widens at the sides, horizontal-plus, and the UI layout setting places the HUD, dialogue boxes and menus in the wider picture. Match window takes the browser window's own shape. No enhancements pins 4:3.</p></details>
+              <p class="play-vis-desc">Widescreen shows more of the world at the sides, and the UI layout setting below places the menus, HUD and text. 4:3 is the original picture. The title screen and movies stay 4:3, with black at the sides.</p>
+              <details class="play-vis-more"><summary>More about this setting</summary><p>The 3D view widens at the sides, and the UI layout setting places the HUD, dialogue boxes and menus in the wider picture. Match window uses the shape of the browser window. No enhancements uses 4:3.</p></details>
             </li>
             <li class="play-vis-row">
               <label class="play-vis-head"><select id="play-render-scale">
@@ -1088,13 +1084,13 @@ div.play-vis-head { cursor: default; }
               </select> <span class="play-vis-name">Resolution</span>
                 <span class="play-vis-tag is-enh">Display</span></label>
               <p class="play-vis-desc">How many pixels the picture is drawn with: the page&rsquo;s own size, or the PS1&rsquo;s 240 lines and whole steps of it.</p>
-              <details class="play-vis-more"><summary>More about this setting</summary><p>The internal render resolution (OptionsState::render_scale, the native window's Resolution row): Window draws at the page's own size; Native is the PlayStation's 240 lines at the chosen aspect (426x240 at 16:9), and 2x / 3x / 4x whole steps of it. PlayStation pixel look always draws its native 240 lines.</p></details>
+              <details class="play-vis-more"><summary>More about this setting</summary><p>Window draws at the page's own size. Native is the PS1's 240 lines at the chosen aspect (426x240 at 16:9), and 2x, 3x and 4x are whole multiples of it. PlayStation pixel look always draws its native 240 lines.</p></details>
             </li>
             <li class="play-vis-row">
               <label class="play-vis-head"><input type="checkbox" id="play-pillarbox-cutscenes"> <span class="play-vis-name">Pillarbox cutscenes</span>
                 <span class="play-vis-tag is-enh">Display</span></label>
               <p class="play-vis-desc">Plays scripted scenes at 4:3 with black bars while the rest of the game stays widened. Off by default.</p>
-              <details class="play-vis-more"><summary>More about this setting</summary><p>Pillarbox cutscenes (OptionsState::pillarbox_cutscenes, the native window's row of the same name): while a script owns the field shot, black bars ease in over the widened sides so the scene plays at 4:3, and ease out when it lets go. Off, the default, keeps cutscenes widened.</p></details>
+              <details class="play-vis-more"><summary>More about this setting</summary><p>While a script controls the camera in a town or dungeon, black bars ease in over the widened sides so that the scene plays at 4:3, and ease out when it ends. Off, the default, keeps cutscenes widescreen.</p></details>
             </li>
             <li class="play-vis-row">
               <label class="play-vis-head"><select id="play-ui-layout">
@@ -1105,9 +1101,9 @@ div.play-vis-head { cursor: default; }
                 <span class="play-vis-tag is-enh">Enhancement</span></label>
               <p class="play-vis-desc">Where the HUD, dialogue boxes, menus and shops sit in widescreen: Wide moves them to the screen&rsquo;s edges, Wide Large also draws them an eighth larger, Original keeps the 4:3 layout. On a 4:3 picture every choice is the original. On a touch screen, Auto is Wide Large with the original layout while the on-screen controls are up.</p>
               <div class="play-ui-layout-picker" id="play-ui-layout-picker" role="radiogroup" aria-label="UI layout presets"></div>
-              <details class="play-vis-more"><summary>More about this setting</summary><p>UI layout (OptionsState::ui_layout, the native window's row of the same name, persisted with the other options): each preset is a set of placement rules - an anchor, a pull toward the frame's edge and a scale per screen element - over the battle HUD, the field party readout, the dialogue windows, the post-battle report, the pause menu and the shops. The battle roster panels spread to the corners, the breadcrumb and plaques take the top corners, and Wide Large draws an eighth larger (by whole pixels where that is close, so text stays crisp) and keeps every window a safe margin in from the edges. Dialogue boxes snap to the top or bottom edge; the pause menu's and the shops' columns part toward the edges, and under Wide Large draw an eighth larger where the screen is tall enough. No enhancements pins Original. The pictures are drawn from the presets' own rules.</p>
+              <details class="play-vis-more"><summary>More about this setting</summary><p>Each layout sets the position and size of the battle HUD, the party readout, the dialogue boxes, the post-battle report, the pause menu and the shops. In the wide layouts the battle panels spread to the corners, the plaques take the top corners, dialogue boxes sit at the top or bottom edge, and the columns of the pause menu and shops move apart. Wide Large also draws them an eighth larger, rounded to whole pixels where that is close so that text stays crisp, and keeps every window a safe margin in from the edges; menus and shops are enlarged only where the screen is tall enough. No enhancements uses Original. The small pictures are drawn from the layouts themselves.</p>
               <p><label>Layout file (TOML): <input type="file" id="play-ui-layout-file" accept=".toml"></label> <button type="button" id="play-ui-layout-file-clear" hidden>Stop using it</button></p>
-              <p>Your own rules in place of Wide's and Wide Large's until the page closes, as the desktop's <code>--ui-layout-file</code> takes them. <a href="guides/making-expansion-packs.html#ui-layout">What goes in the file</a></p>
+              <p>Uses your own layout in place of Wide and Wide Large until the page closes, like <code>--ui-layout-file</code> on the desktop. <a href="guides/making-expansion-packs.html#ui-layout">What goes in the file</a></p>
               <p id="play-ui-layout-file-status" role="status"></p></details>
             </li>
             <li class="play-vis-row">
@@ -1119,26 +1115,26 @@ div.play-vis-head { cursor: default; }
                 <option value="lcd">LCD</option>
               </select> <span class="play-vis-name">Display filter</span>
                 <span class="play-vis-tag is-enh">Enhancement</span></label>
-              <p class="play-vis-desc">How the finished picture meets your screen: crisp pixels at any size (Sharp bilinear), TV scanlines, a CRT television or a handheld LCD grid. Off by default.</p>
-              <details class="play-vis-more"><summary>More about this setting</summary><p>Display filter (OptionsState::display_filter, the native window's row of the same name, persisted with the other options): the last pass over the whole picture, the HUD and text included. Every filter keys to the PlayStation's 240 lines: under PlayStation pixel look each line is one of the frame's own; a sharper picture keeps its resolution under a 240-line grid. Sharp bilinear magnifies each pixel as a crisp block with a one-screen-pixel blend at its edge, so a picture stretched to any size neither shimmers nor shows uneven pixels. Scanlines draws a beam across each line, wider on bright lines, with the brightness kept. CRT adds an aperture-grille mask, a slight curve with rounded corners, a vignette and a soft glow. LCD draws the pixel grid as thin gaps. On a small picture the lines and the mask fade out rather than shimmer. Screenshots stay unfiltered. No enhancements turns it off.</p></details>
+              <p class="play-vis-desc">Applies a filter to the finished picture: crisp pixels at any size (Sharp bilinear), TV scanlines, a CRT television or a handheld LCD grid. Off by default.</p>
+              <details class="play-vis-more"><summary>More about this setting</summary><p>The filter runs last, over the whole picture including the HUD and text. Every filter follows the PS1's 240 lines: under PlayStation pixel look each line is one of the picture's own, and a sharper picture keeps its resolution under a 240-line grid. Sharp bilinear enlarges each pixel as a crisp block with a one-pixel blend at its edge, so the picture can be any size without shimmer or uneven pixels. Scanlines draws a beam across each line, wider on bright lines, and keeps the brightness. CRT adds an aperture-grille mask, a slight curve with rounded corners, a vignette and a soft glow. LCD draws the pixel grid as thin gaps. On a small picture the lines and mask fade out. Screenshots are not filtered, and No enhancements turns the filter off.</p></details>
             </li>
             <li class="play-vis-row">
               <label class="play-vis-head"><input type="checkbox" id="play-retail-view-window" checked> <span class="play-vis-name">Original ground culling</span>
                 <span class="play-vis-tag is-retail">Retail</span></label>
               <p class="play-vis-desc">Draws only the ground tiles the PS1 camera would see, so scenery behind the camera stays out of shot. Off draws the whole map.</p>
-              <details class="play-vis-more"><summary>More about this setting</summary><p>Retail's visible-tile crop: draw only the terrain tiles the PS1's camera window covers, the window widened to match when the camera sits further back (far / farther); a dragged, tilted or zoomed camera draws the whole walk area the player stands in, never another area of the map (the retail_view_window option, persisted like the native config). Off draws the whole scene.</p></details>
+              <details class="play-vis-more"><summary>More about this setting</summary><p>Draws only the ground tiles the PS1's camera window covers. The window widens to match when the camera sits further back (far or farther). If you drag, tilt or zoom the camera, the page draws the whole area you are standing in. Off draws the whole scene.</p></details>
             </li>
             <li class="play-vis-row">
               <label class="play-vis-head"><input type="checkbox" id="play-retail-static-window" checked> <span class="play-vis-name">Original prop culling</span>
                 <span class="play-vis-tag is-retail">Retail</span></label>
               <p class="play-vis-desc">Hides props outside the camera&rsquo;s area as the PS1 does. Off draws every prop in the map.</p>
-              <details class="play-vis-more"><summary>More about this setting</summary><p>Retail static-object windowing: placed objects outside the camera's tile window are not drawn (the retail_static_window option, persisted like the native config). Off draws every placement.</p></details>
+              <details class="play-vis-more"><summary>More about this setting</summary><p>Objects outside the camera's window of tiles are not drawn. Off draws every object.</p></details>
             </li>
             <li class="play-vis-row" id="play-pal-clock-row" hidden>
               <label class="play-vis-head"><input type="checkbox" id="play-pal-clock"> <span class="play-vis-name">PAL speed (50 Hz)</span>
                 <span class="play-vis-tag is-retail">Retail</span></label>
               <p class="play-vis-desc">Runs at the European PlayStation&rsquo;s pace, as this disc plays there: 50 frames a second, everything a sixth slower, music at its own tempo. Off plays at the USA disc&rsquo;s speed. Listed for a French, German, Italian or Spanish disc.</p>
-              <details class="play-vis-more"><summary>More about this setting</summary><p>A PAL program switches the console to 50 Hz at boot and keeps the USA per-frame steps, so it plays at five sixths of the USA pace; its music driver ticks at 50 Hz with the same tempo. On, the engine's frame clock and music sequencer run at 50 Hz (the pal_clock option, persisted like the native config; the desktop's --pal-50hz). Off by default.</p></details>
+              <details class="play-vis-more"><summary>More about this setting</summary><p>A PAL game switches the console to 50 Hz when it starts but keeps the USA game's steps per frame, so it plays at five sixths of the USA speed; its music is timed at 50 Hz and keeps the same tempo. On, the engine's clock and music run at 50 Hz. It is off by default. On the desktop the option is <code>--pal-50hz</code>.</p></details>
             </li>
           </ul>
         </details>
@@ -1483,201 +1479,162 @@ div.play-vis-head { cursor: default; }
 </section>
 
 <details class="about-data">
-  <summary>About this page - what runs here, what is still rough, VR, and how it is wired</summary>
+  <summary>About this page: what works, VR, and how it is built</summary>
   <div class="about-body">
 
   <p>
-    <strong>What you are looking at.</strong> The project's from-scratch
-    <a href="subsystems/engine.html">engine reimplementation</a>, compiled to WebAssembly and
-    actually running: the same <a href="subsystems/script-vm.html">field script engine</a>,
-    <a href="subsystems/field-locomotion.html">movement controller</a> and NPC
-    <a href="subsystems/motion-vm.html">motion engines</a> the native build uses, with WebGL
-    drawing what they simulate. Nothing is pre-rendered; every frame is computed from your disc.
-  </p>
-  <p>
-    <strong>You supply the game.</strong> The site ships no game data. Pick a <code>.bin</code>
-    disc image of your own copy above; it is read locally in your browser, cached for the other
-    pages here, and never uploaded.
-  </p>
-  <p><strong>Three ways in.</strong></p>
-  <ul>
-    <li><strong>The title card and New Game</strong> start on their own once the disc is read
-      (<em>Back to title</em>, under the picture or in the Mods panel, returns there).</li>
-    <li><strong><em>Scene picker</em></strong>, in the row above the picture, opens the Scenes list and
-      drops you straight into any town, field or dungeon.
-      <ul>
-        <li>You arrive where the game's own doors land you: a town's gate from the world map, a
-          dungeon's door from the room before it.</li>
-        <li>The few scenes no door leads into (Rim Elm, which the game itself starts in Vahn's
-          yard, and some cutscene-only maps) start at a standable spot inside the map instead.</li>
-        <li>Where the story opens a scene on a cutscene - a town's welcome, a dungeon's first
-          line, one of the Uru Mais dreams - the picker seats you where it plays, and it plays.</li>
-        <li>A pick past Rim Elm counts the village as left behind, so walking back in finds the
-          Genesis Tree revived, as the story has it by then.</li>
-      </ul></li>
-    <li><strong>The <em>save bar</em></strong> resumes a session you exported earlier, or a real
-      memory-card image from your emulator.</li>
-  </ul>
-  <p>
-    <strong>VR.</strong> Have a headset? The <strong>VR</strong> button under the canvas presents
-    the running scene over WebXR - a diorama you look into, or first-person from Vahn's own eyes
-    (<a href="subsystems/vr-mode.html">VR mode</a>). It needs Chrome or Edge with SteamVR as the
-    active OpenXR runtime and a secure context (https or <code>localhost</code>); if it cannot
-    start, the button says what is missing.
+    This page runs the project's <a href="subsystems/engine.html">own game engine</a>, compiled to
+    WebAssembly, with the data on your disc. It is not an emulator. The disc image is read in your browser,
+    cached for the other pages here, and never uploaded.
   </p>
 
-<section class="doc-section" id="what-works">
-  <h3>What works here</h3>
-  <p>
-    The whole game runs on the port, New Game to the credits. This is what plays, and where the
-    known gaps are.
-  </p>
-  <h4>On a phone</h4>
-  <ul>
-    <li><strong>The touch pad</strong> sits under the picture on a phone held upright and beside it on
-      one turned sideways. If it is not there, touch the picture once; the <em>Touch pad</em> button
-      under the picture shows or hides it
-      (<a href="guides/playing-and-viewing.html#touch">a touch screen</a>).</li>
-  </ul>
-  <h4>Walking around</h4>
-  <ul>
-    <li><strong>Towns, fields and dungeons.</strong> The map assembles from the same pieces the
-      game uses - environment models, tile grid, floor heights, walkable ground - textured from the
-      PSX video memory the engine builds up (<a href="subsystems/renderer.html">renderer</a>).
-      Movement is the ported controller with retail's stepping and collision
-      (<a href="subsystems/field-locomotion.html">field locomotion</a>).</li>
-    <li><strong>Your character and the townsfolk.</strong> The lead's field model re-posed every
-      frame from the real animation clips; every NPC the scene's placement script puts down,
-      walking its routes. Press <kbd>Z</kbd> at one and the script engine plays out their dialogue,
-      branches and all.</li>
-    <li><strong>Doors.</strong> Walk into one and the destination scene loads under you.</li>
-    <li><strong>The overworld.</strong> Picking a kingdom map walks it with the world-map
-      controller: step-driven encounters, ports and town doors
-      (<a href="subsystems/world-map.html">world map</a>).</li>
-    <li><strong>Shops.</strong> Walk into a shopkeeper and the retail gold shop opens, priced from
-      your disc's own item table (<a href="subsystems/shop.html">shop</a>).</li>
-    <li><strong>Inns.</strong> Each inn is the innkeeper's own script, run by the field VM: the
-      offer, the gold check, the rest fade and the restore are the retail record
-      (<a href="subsystems/inn.html">inn</a>).</li>
-  </ul>
-  <h4>Widescreen</h4>
-  <ul>
-    <li><strong>On by default.</strong> The <em>Aspect</em> option starts on <em>Match window</em>: the
-      3D view widens to the browser window's shape (or a fixed 16:9, 16:10 or 21:9), showing more of the
-      world at the sides; <em>UI layout</em> places the HUD, dialogue boxes and menus in the wider picture
-      (<em>Original</em> keeps them in the 4:3 middle). Fades and
-      tints cover the whole picture. The frame has the chosen shape from the first logo on, but the
-      logos, the title, the New Game rules and the movies are 4:3 pictures and sit in the middle with black beside them.
-      <em>Resolution</em> picks how many pixels it is drawn with, and <em>Pillarbox cutscenes</em>
-      plays scripted scenes at 4:3. No enhancements draws 4:3.</li>
-    <li><strong>Where it shows its 4:3 roots.</strong> The battle-entry shatter breaks up the whole
-      widened picture and fog sheets drift on past the old screen edge, but some rooms end just past
-      the 4:3 edge and show the darkness beyond them at the sides, and the battle entries a few fights
-      take instead of the shatter play in the middle with black beside them. A fixed shape wider than
-      the browser window is letterboxed.</li>
-  </ul>
-  <h4>Starting, menus and saving</h4>
-  <ul>
-    <li><strong>The New Game rules.</strong> NEW GAME first opens a screen of rules for the run:
-      difficulty, Seru catching and magic growth, zero to five accessory slots, a starting level,
-      New Game+, a randomizer. It stands on the original game's rules, so one confirm plays those.
-      <a href="guides/playing-and-viewing.html#new-game-rules">Every rule and its range</a>.</li>
-    <li><strong>The New Game flow.</strong> Title card, prologue, Rim Elm's opening sweep and the
-      <em>"Select your name."</em> grid - the real screen, opened by the scene's own script. The
-      name you commit is written into the party record, so the status panel and your saves carry
-      it (<a href="subsystems/boot.html">boot chain</a>).</li>
-    <li><strong>The pause menu and every screen behind it.</strong> Press <kbd>C</kbd> (Triangle,
-      the original game's menu button) or <kbd>Enter</kbd> (Start) for the retail menu - chrome and glyphs off your disc, every window placed by the ported
-      descriptor table (<a href="subsystems/field-menu.html">field menu</a>). Items, Magic,
-      Equip, Status, Options, Load and Save each run their live engine session.</li>
-    <li><strong>Saving to a real memory card.</strong> Insert a card image from your emulator and
-      the in-game Load and Save screens read and write <em>that</em> card through retail's own
-      save-select flow (<a href="subsystems/save-screen.html">save screen</a>). Saving edits the
-      block in place, so <em>Export</em> hands back a card your emulator still loads.</li>
-  </ul>
-  <h4>Battles</h4>
-  <ul>
-    <li><strong>Encounters.</strong> Walking a wilderness scene rolls the disc's own
-      step-driven encounters. Towns have no encounter table and stay peaceful.</li>
-    <li><strong>The stage.</strong> The fight that opens is the ported
-      <a href="subsystems/battle.html">battle engine</a> on its own 3D stage: the monster meshes,
-      the party's dressed battle forms and the arena dome, posed by the same battle state machine
-      the native window runs (<a href="subsystems/battle-actor-rendering.html">battle rendering</a>).</li>
-    <li><strong>Your turn.</strong> Real formations, real
-      <a href="subsystems/battle-formulas.html">damage formulas</a>, player-driven turns: pick a
-      command, a target, an art, a spell or an item from the same menus the native window draws,
-      over the battle HUD with damage numerals.</li>
-    <li><strong>Long casts.</strong> While a Seru spell, a summon or a long enemy special plays,
-      <kbd>Z</kbd> (Cross) doubles its speed and <kbd>C</kbd> (Triangle) skips to just before the
-      hit; the damage is shown and comes out the same. The touch pad's two buttons read <em>2x</em>
-      and <em>SKIP</em>. <em>Cast speed controls</em>, under the picture, turns it off
-      (<a href="guides/playing-and-viewing.html#casts">long casts</a>).</li>
-    <li><strong>Winning.</strong> Win and you are back on the field with XP, gold and drops.</li>
-  </ul>
-  <h4>Sound and movies</h4>
-  <ul>
-    <li><strong>Music and sound effects.</strong> The scene's BGM plays through the from-scratch
-      <a href="subsystems/audio.html">sound chip and sequencer</a>, off your disc's own instrument
-      bank and score. Browsers require a click first; picking a scene or clicking the canvas
-      enables it.</li>
-    <li><strong>Movies.</strong> The FMVs play in the tab off your disc, with their XA
-      soundtrack on the engine's mixer, wherever the game's script arms one
-      (<a href="subsystems/cutscene.html">cutscenes</a>).</li>
-  </ul>
-  <h4>Minigames and the port's own modes</h4>
-  <ul>
-    <li><strong>Fishing.</strong> The minigame starts where the game starts it - a fishing
-      spot's own script hands over to it, as on the console - and runs the same loop the
-      <a href="minigames.html">minigames page</a> runs, with your points, casts and lure carried
-      between sessions. <kbd>Z</kbd> or <kbd>V</kbd> (Cross or Square) casts and locks the power
-      meter, holding <kbd>Z</kbd> reels and holding <kbd>V</kbd> reels harder, and <kbd>X</kbd>
-      (Circle) goes back to the shore (<a href="subsystems/minigame-fishing.html">fishing</a>).</li>
-    <li><strong>Minigames.</strong> The slot machine, Baka Fighter, the Muscle Dome and the dance
-      floor open from their own doors and cabinets, run by the engine and drawn from your disc;
-      each Muscle Dome round is an ordinary battle against the ladder's monster on the arena's
-      own backdrop, with the theme starting when the fight does. Start leaves any minigame
-      (a dome round is left the battle's way, by Run).</li>
-    <li><strong>The port's custom game modes.</strong> Hold'em, Grid Duel, golf, racing and prop
-      hunt - the port's own, experimental and not part of the original game - open from the
-      <em>Custom game mode</em> control, from the loaded pack or the built-in practice set.
-      The sample pack lays some of them out on its maps (enable it in the Mods panel, under Expansion pack). The
-      <a href="modes.html">custom game modes page</a> plays the ones laid out in the world on their own, in 3D.</li>
-  </ul>
-  <h3>Still rough</h3>
-  <ul>
-    <li><strong>It is not frame-identical to the original.</strong> Game state matches almost
-      everywhere; the picture is where the distance is, most of all mid-battle. The
-      <a href="subsystems/engine.html#status">engine page</a> says what is measured.</li>
-    <li><strong>Overworld debug.</strong> The world map draws its ground, landmarks and actors as
-      the game does. Retail's top-view debug camera, which the shipped game keeps behind a debug
-      flag, is armed only on an overworld picked from the Scenes list, behind its own button chord
-      (<a href="subsystems/world-map.html">world map</a>); a Load or a New Game leaves it off, as
-      retail does. The <em>Overworld markers</em>
-      box adds a coloured post for each town, port and encounter zone, an aid of the port's own.
-      The <a href="world-overview.html">world overview</a> shows the continents.</li>
-  </ul>
-  <p class="hint">
-    The camera is retail's follow camera, framed per scene from the scene's own camera-region
-    records, with see-through walls for whatever blocks the view.
-  </p>
-</section>
+  <section class="doc-section" id="ways-in">
+    <h3>Starting a game</h3>
+    <ul>
+      <li>When the disc has loaded, the title screen appears with New Game and Continue. <em>Back to title</em>,
+        under the picture or in the Mods panel, returns to it.</li>
+      <li><em>Scene picker</em>, above the picture, starts you in any town, field or dungeon.</li>
+      <li>The save bar resumes a session you exported earlier, or a memory-card image from your emulator.</li>
+    </ul>
+    <p>
+      In the scene picker you arrive where the game's own doors would put you, such as a town's gate. Scenes that
+      no door leads to, such as Rim Elm and some cutscene-only maps, start you at a standable spot. If the story
+      opens the scene with a cutscene, it plays. Choosing any scene after Rim Elm counts the village as left
+      behind, so the Genesis Tree is already revived when you walk back in.
+    </p>
+  </section>
 
-<section class="doc-section" id="how">
-  <h3>How this page is wired</h3>
-  <p>
-    The WebAssembly bundle is the engine crates themselves. The page only turns key state into a
-    PSX controller word, ticks the engine once per animation frame, and draws what it reports -
-    the engine decides where you are. Characters are assembled per frame from their animation
-    records' bone transforms, because the meshes ship as object-local pieces
-    (<a href="formats/character-mesh.html">character meshes</a>, <a href="formats/anm.html">ANM</a>).
-  </p>
-  <p>
-    The menus are the same menus as the native window. Every screen's geometry - pause menu, save
-    flow, dialog box, shop panel - is built by one renderer-agnostic crate both hosts call; the
-    page supplies a different framebuffer, not a different UI. A repository check derives the
-    shared surface from the source and fails the build when a screen reaches one host and not
-    the other, so the lists above cannot quietly go out of date.
-  </p>
+  <section class="doc-section" id="vr">
+    <h3>VR</h3>
+    <p>
+      The <strong>VR</strong> button under the picture shows the running scene in a headset, either as a diorama
+      or in first person from Vahn's eyes (<a href="subsystems/vr-mode.html">VR mode</a>). It needs Chrome or Edge,
+      SteamVR as the active OpenXR runtime, and an https or <code>localhost</code> address. If it cannot start, the
+      button says what is missing.
+    </p>
+  </section>
+
+  <section class="doc-section" id="what-works">
+    <h3>What works here</h3>
+    <p>The whole game runs, from New Game to the credits.</p>
+
+    <h4>On a phone</h4>
+    <p>
+      The touch pad is below the picture when the phone is upright and beside it when the phone is sideways. If you
+      do not see it, touch the picture once. The <em>Touch pad</em> button under the picture shows or hides it
+      (<a href="guides/playing-and-viewing.html#touch">touch screens</a>).
+    </p>
+
+    <h4>Towns, dungeons and the world map</h4>
+    <ul>
+      <li>Each map is built from the disc's own models, tiles and collision data
+        (<a href="subsystems/renderer.html">renderer</a>), and you walk it with the original's movement rules
+        (<a href="subsystems/field-locomotion.html">field locomotion</a>).</li>
+      <li>Townsfolk follow their routes. Press <kbd>Z</kbd> beside one to talk.</li>
+      <li>Walk into a door to load the next scene.</li>
+      <li>The world map has its random encounters, ports and town entrances
+        (<a href="subsystems/world-map.html">world map</a>).</li>
+      <li>Shops use the prices on your disc (<a href="subsystems/shop.html">shop</a>), and inns run the
+        innkeeper's own script (<a href="subsystems/inn.html">inn</a>).</li>
+    </ul>
+
+    <h4>Widescreen</h4>
+    <p>
+      The <em>Aspect</em> setting starts on <em>Match window</em>, which widens the 3D view to the shape of the
+      browser window. You can also choose 16:9, 16:10, 21:9 or the original 4:3. <em>UI layout</em> places the HUD,
+      dialogue boxes and menus in the wider picture, and <em>Original</em> keeps them in the 4:3 middle.
+      <em>Resolution</em> sets how many pixels the picture is drawn with, and <em>Pillarbox cutscenes</em> plays
+      scripted scenes at 4:3. <em>No enhancements</em> uses 4:3.
+    </p>
+    <p>
+      The logos, the title, the New Game rules and the movies are 4:3 pictures, so they have black at the sides.
+      Some rooms end just past the old screen edge and show darkness beyond it, and the special battle openings of
+      a few fights play in the middle with black beside them. A fixed shape wider than the browser window has black
+      bars above and below.
+    </p>
+
+    <h4>New Game, menus and saving</h4>
+    <ul>
+      <li>New Game first shows a screen of rules for the run: difficulty, Seru catching and magic growth, zero to
+        five accessory slots, a starting level, New Game+ and a randomizer. It starts on the original game's
+        rules, so you can confirm once to play those
+        (<a href="guides/playing-and-viewing.html#new-game-rules">every rule</a>).</li>
+      <li>The prologue, Rim Elm's opening and the <em>"Select your name."</em> screen follow. Your name appears in
+        the menus and saves (<a href="subsystems/boot.html">boot chain</a>).</li>
+      <li>Press <kbd>C</kbd> (Triangle) or <kbd>Enter</kbd> (Start) for the pause menu, with Items, Magic, Equip,
+        Status, Options, Load and Save (<a href="subsystems/field-menu.html">field menu</a>).</li>
+      <li>If you insert a memory-card image from your emulator, the in-game Load and Save screens read and write
+        that card (<a href="subsystems/save-screen.html">save screen</a>). <em>Export</em> gives you the card back,
+        and your emulator can still load it.</li>
+    </ul>
+
+    <h4>Battles</h4>
+    <ul>
+      <li>Walking in wilderness scenes triggers the disc's random encounters. Towns have none.</li>
+      <li>Battles run on the <a href="subsystems/battle.html">ported battle engine</a> with the original's
+        <a href="subsystems/battle-formulas.html">damage formulas</a>, models and arenas
+        (<a href="subsystems/battle-actor-rendering.html">battle rendering</a>). You choose commands, targets,
+        arts, spells and items from the original menus, and a win gives XP, gold and drops.</li>
+      <li>During a Seru spell, a summon or a long enemy special, <kbd>Z</kbd> (Cross) doubles the speed and
+        <kbd>C</kbd> (Triangle) skips to just before the hit. On the touch pad these buttons read <em>2x</em> and
+        <em>SKIP</em>. The damage is the same. <em>Cast speed controls</em>, under the picture, turns this off
+        (<a href="guides/playing-and-viewing.html#casts">long casts</a>).</li>
+    </ul>
+
+    <h4>Sound and movies</h4>
+    <ul>
+      <li>Music plays through the engine's own <a href="subsystems/audio.html">sound chip and sequencer</a> with
+        the instruments on your disc. Browsers keep the sound off until you click, so choose a scene or click the
+        picture to turn it on.</li>
+      <li>The movies play with their soundtrack where the game's script starts them
+        (<a href="subsystems/cutscene.html">cutscenes</a>).</li>
+    </ul>
+
+    <h4>Minigames and custom modes</h4>
+    <ul>
+      <li>Fishing starts at a fishing spot, as in the original, and keeps your points, casts and lure between
+        sessions. <kbd>Z</kbd> or <kbd>V</kbd> (Cross or Square) casts and sets the power, holding <kbd>Z</kbd>
+        reels, holding <kbd>V</kbd> reels harder, and <kbd>X</kbd> (Circle) returns to the shore
+        (<a href="subsystems/minigame-fishing.html">fishing</a>).</li>
+      <li>The slot machine, Baka Fighter, the Muscle Dome and Noa's dance open from their own doors and cabinets.
+        Start leaves any of them, except a Muscle Dome round, which you leave with Run. You can also play them on
+        the <a href="minigames.html">minigames page</a>.</li>
+      <li>The port's own modes (Hold'em, Grid Duel, golf, racing and prop hunt) are experimental and not part of
+        the original game. They open from the <em>Custom game mode</em> control, using the loaded expansion pack
+        or the built-in practice set. The sample pack places some of them on its maps; enable it in the Mods
+        panel, under Expansion pack. You can also play them on the <a href="modes.html">custom game modes
+        page</a>.</li>
+    </ul>
+
+    <h3>Known gaps</h3>
+    <ul>
+      <li>The picture does not match the original frame for frame, especially in battle. The game's state matches
+        much more closely. The <a href="subsystems/engine.html#status">engine page</a> has the measurements.</li>
+      <li>The original's top-view debug camera works only on a world map chosen from the scene picker, with its own
+        button combination (<a href="subsystems/world-map.html">world map</a>). Loading a save or starting a New
+        Game turns it off, as in the original.</li>
+    </ul>
+    <p>
+      The <em>Overworld markers</em> box, an addition of the port, marks each town, port and encounter zone on the
+      world map with a coloured post. The <a href="world-overview.html">world overview</a> shows the continents.
+    </p>
+  </section>
+
+  <section class="doc-section" id="how">
+    <h3>How this page is built</h3>
+    <p>
+      The WebAssembly bundle contains the same engine crates as the desktop game. The page turns key presses into
+      PlayStation controller input, runs the engine once per animation frame, and draws the result. The
+      <a href="subsystems/script-vm.html">script engine</a> and the
+      <a href="subsystems/motion-vm.html">motion engines</a> for townsfolk are shared, and the camera is the
+      original's follow camera, using each scene's camera data. Characters are assembled every frame from separate
+      body parts and their animation data (<a href="formats/character-mesh.html">character meshes</a>,
+      <a href="formats/anm.html">ANM</a>).
+    </p>
+    <p>
+      The layout of every menu, dialogue box and shop panel also comes from one crate that both versions use. An
+      automated check fails the build if a screen is added to one version and not the other.
+    </p>
   <div class="see-also">
     <span class="see-also-label">Reference</span>
     <a href="subsystems/engine.html">Engine reimplementation</a>

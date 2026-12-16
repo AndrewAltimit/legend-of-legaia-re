@@ -1,25 +1,25 @@
 # Scene names
 
-Every scene on the disc is addressed by a `CDNAME.TXT` label - `town01`,
-`balden`, `vozz` - and nothing about the label says where the player is. This
-page covers the one table that names them: what each column means, where the
-names come from, and the scenes whose identity is not obvious from the label.
+Every scene on the disc is identified by a `CDNAME.TXT` label such as
+`town01`, `balden` or `vozz`, which often does not say where the scene takes
+place. This page describes the table that names them: what each column means,
+where the names come from, and the scenes whose identity is not obvious from
+the label.
 
-The table is [`data/gamedata/scenes.toml`](../../data/gamedata/scenes.toml),
-one row per CDNAME block in disc order. It is compiled into
-`legaia_gamedata::Database::scene_names` / `scene_by_id`, and `site/_gen.py`
-reads the same file to emit `scenes.json`, which the play page's scene picker,
-the asset viewer's scene filter, the world and NPC pages and the
-[scene-names site page](https://andrewaltimit.github.io/legend-of-legaia-re/reference/scene-names.html)
-consume. There is no second copy of the names anywhere.
+The table is [`data/gamedata/scenes.toml`](../../data/gamedata/scenes.toml), one row per CDNAME
+block in disc order. It is compiled into `legaia_gamedata::Database::scene_names` / `scene_by_id`,
+and `site/_gen.py` reads the same file to emit `scenes.json`, which the play page's scene picker,
+the asset viewer's scene filter, the world and NPC pages and the [scene-names site
+page](https://andrewaltimit.github.io/legend-of-legaia-re/reference/scene-names.html) consume. The
+names are stored nowhere else.
 
 ## Contents
 
 - [Columns](#columns)
 - [Where a name comes from](#where-a-name-comes-from)
-- [Scenes the label misleads about](#scenes-the-label-misleads-about)
+- [Labels that suggest a different place](#labels-that-suggest-a-different-place)
 - [Where the contributor's reading and the disc differ](#where-the-contributors-reading-and-the-disc-differ)
-- [The slots that crash when loaded](#the-slots-that-crash-when-loaded)
+- [Blocks that cannot be loaded as scenes](#blocks-that-cannot-be-loaded-as-scenes)
 - [Tools](#tools)
 - [Provenance](#provenance)
 
@@ -37,12 +37,11 @@ consume. There is no second copy of the names anywhere.
 
 ## Where a name comes from
 
-The ground truth is the scene's own **banner**: MAN section 2, the name the
-loader puts on screen when the player walks in and the one the save screen
-writes into a slot ([`place-names.md`](../formats/place-names.md#site-3---the-scene-display-name)).
-`crates/patcher/tests/place_names_real.rs`
-(`scene_name_table_banners_match_the_disc`) holds every `banner` in the table to
-the disc and fails on any scene whose disc banner the table leaves out.
+The name comes from the scene's own **banner**: MAN section 2, the name the loader puts on screen
+when the player walks in and the one the save screen writes into a slot
+([`place-names.md`](../formats/place-names.md#site-3---the-scene-display-name)).
+`crates/patcher/tests/place_names_real.rs` (`scene_name_table_banners_match_the_disc`) holds every
+`banner` in the table to the disc and fails on any scene whose disc banner the table leaves out.
 
 `name` keeps the banner's spelling. Where several scenes share one banner - the
 Sol Tower floors, the Bio Castle interiors, Rim Elm's story-state variants -
@@ -55,7 +54,9 @@ it. The other two place-name carriers, the quick-travel cells and the world-map
 labels, supply the spelling for those (`Usha Research Center`,
 `Hunter's Spring`).
 
-## Scenes the label misleads about
+<a id="scenes-the-label-misleads-about"></a>
+
+## Labels that suggest a different place
 
 The label is a developer abbreviation, often of the Japanese name, and several
 read as a different place:
@@ -85,8 +86,8 @@ read as a different place:
 
 ## Where the contributor's reading and the disc differ
 
-Both are kept, the disc wins the `name` column. They differ only in spelling
-or in which of two in-game names is used:
+Both are kept, and the `name` column follows the disc. They differ only in
+spelling or in which of two in-game names is used:
 
 - `bylon`: *Byron* in the reading, **Biron Monastery** everywhere on the disc.
 - `stone`: *Gate of Shadow(s)* in dialogue, **Shadow Gate** in the banner and
@@ -107,7 +108,9 @@ or in which of two in-game names is used:
 - `conc2`: the reading guessed the opening; the banner is **Conkram (Past)**
   and the scene is past Conkram with the underground-lab stairs guarded.
 
-## The slots that crash when loaded
+<a id="the-slots-that-crash-when-loaded"></a>
+
+## Blocks that cannot be loaded as scenes
 
 Six blocks cannot be entered as field scenes, for three different reasons:
 
@@ -119,9 +122,10 @@ Six blocks cannot be entered as field scenes, for three different reasons:
   pack and atlases, the Muscle Dome's ringside stills
   ([`ringside-still.md`](../formats/ringside-still.md)). None carries a
   walkability map, so none is a scene.
-- **`other7`** - scene-shaped (map, trigger sidecar, bundle), but a developer
-  leftover: an earlier revision of `koin3`'s MAN that nothing in the retail
-  game loads ([`cdname.md`](../formats/cdname.md)).
+- **`other7`** - the dance hall of Noa's dance contest (map, trigger
+  sidecar, bundle), which the dance minigame loads. Its MAN is a leftover: an
+  earlier revision of `koin3`'s that the retail game never runs as a field
+  ([`cdname.md`](../formats/cdname.md)).
 
 `other1` is the fishing pond's field and does load.
 

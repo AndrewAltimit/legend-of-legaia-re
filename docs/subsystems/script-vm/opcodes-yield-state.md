@@ -299,7 +299,9 @@ Sub-id → overlay dispatch (init VAs are entries in the loaded overlay at slot-
 | 5 | `0x801CEA6C` | 0977 | Muscle Dome contest hub (dev `other6`; course ladder, monster roster and settlement - [`minigame-muscle-dome.md`](../minigame-muscle-dome.md); the dome's command-screen SM `FUN_801D0748` is not in this image) |
 | 6 | `0x801CEF54` | 0980 | Noa dance rhythm minigame (Disco King) |
 
-### These VAs alias
+<a id="these-vas-alias"></a>
+
+### Aliased addresses
 
 Every sub-id loads into the *same* slot-A base
 `0x801CE818`, so a single init VA names a different function in each

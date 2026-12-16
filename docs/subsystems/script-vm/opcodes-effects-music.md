@@ -44,7 +44,9 @@ The three banks line up with conventional event-script roles:
 - **`_DAT_1F800394`** - global story flags (persistent across script runs; PSX scratchpad means cheap to access).
 - **`ctx[+0x10]`** - script context flags (halt state, move-chain state, render-gate state).
 
-### `0x2D` is a spin, not an end
+<a id="0x2d-is-a-spin-not-an-end"></a>
+
+### `0x2D` as a wait
 
 `ctx[+0x62]` is also the **clip-control
 word** the actor tick `FUN_800204F8` reads (hold / clamp / reverse / end /
@@ -86,7 +88,9 @@ These are sub-dispatchers - the operand byte selects a sub-command.
 | 3 | 4 bytes | Play 3D animation via `func_0x800252EC(operand1+1, ctx+0x14, ctx+0x24)`. Looks up an offset in the buffer at `_DAT_8007B8D0` (in the field that is the scene's `efect.dat` prescript window, `*(0x1F8003EC) + 0x12800`; the `bse.dat` battle bank is the *other* occupant of the same pointer - see [`bse-dat.md`](../../formats/bse-dat.md)) using `*(u16*)(buf + 2 + idx*2)`, then spawns an actor via `FUN_80021B04(pos, ?, buf+ofs, 0x1000)`. Buffer layout matches the [ANM container shape](../../formats/anm.md). |
 | 4..=15 | - | No `case` arm in `FUN_801de840`; falls through `if (bVar35 != 2) { if (bVar35 != 3) { return param_2; } }` - halts at PC. |
 
-#### 0x34 sub-1 is an attached light
+<a id="0x34-sub-1-is-an-attached-light"></a>
+
+#### 0x34 sub-1: attached light
 
 The sub-1 arm (`0x801DFEFC..0x801E0018`) walks the actor list at
 `_DAT_8007C354` for an actor ticked by `FUN_801E4470` whose `+0x90` is
@@ -137,7 +141,9 @@ through `legaia_render_kernels::screen_prim::light_pool_prims`. The ports:
 `legaia_engine_vm::field_actor_billboard`. `34 10` has 415 clean sites in 43
 scenes (`asset field-op-census`).
 
-#### The extents are view-space units (retail capture)
+<a id="the-extents-are-view-space-units-retail-capture"></a>
+
+#### Units of the extents
 
 `FUN_800195A8` adds the two extents to the parent point **after**
 `FUN_8003D344` has MVMVA'd it through the field view matrix, then projects
@@ -203,7 +209,9 @@ poke), and no `FUN_801E4470` actor sat in the lists.
 
 PC += 4.
 
-#### Sub-op 9 selects, its commit starts the track
+<a id="sub-op-9-selects-its-commit-starts-the-track"></a>
+
+#### Sub-op 9: track selection
 
 Sub-op 9 is the op a **cutscene** changes music with part-way through a
 scene - the scene's *entry* track is sub-op 1. Its arm at `0x801E0224` is two
@@ -250,7 +258,9 @@ script keeps for the outgoing one: two retail states sit inside such a window
 (`chapter2_garmel_pre_songi`, `chapter2_garmel_pre_zeto`, sound flags `0x9`,
 the slot holding `2043` stopped and `2033` / `2052` pending).
 
-#### Sub-op 0xA is the swap-commit
+<a id="sub-op-0xa-is-the-swap-commit"></a>
+
+#### Sub-op 0xA: swap-commit
 
 Sub-op 9 selects; sub-op `0xA` commits. Its arm at `0x801E0264`:
 
@@ -309,7 +319,9 @@ at PC). Otherwise bit 15 of `sel` picks the arm:
 | bit 15 set, sub `3` | `FUN_801D8450()` - the side-band stream **teardown**: `FUN_800653C8(0x17)` then `(0x16)`, `FUN_8001FF58(6)` (close VAB slot 6 - the field bank, or a side-band bank streamed over it), then `_DAT_8007BA88 = 0` and the field-bank latch `_DAT_8007BAFC = 0`, so the next field init reloads PROT 0876 ([`sfx-table.md`](../../formats/sfx-table.md#one-region-per-mode-slot-2-and-slot-6)). Ungated, and it *yields the frame* rather than falling through. |
 | bit 15 set, sub `4` | `func_0x80035BAC(arg)` - store `arg` as the parked slot's delay, scheduling the cue instead of firing it. Ungated. Port: `engine-system::scus_leaf_kernels::SfxCueDelays`. |
 
-### The seek-ahead holds the script
+<a id="the-seek-ahead-holds-the-script"></a>
+
+### Seek-ahead wait
 
 `FUN_80019794` is a five-stage starter on the state word `0x8007B9C8`, stepped
 once per call through the jump table at `0x800103E4`. Stage `0` arms the busy
@@ -356,7 +368,9 @@ stage until a clip start or a field entry (`World::field_xa_busy`), so a
 `36 FF FF` between a seek and its line waits as retail's does; no poll runs
 behind it.
 
-### The stream gates on op 0x36
+<a id="the-stream-gates-on-op-0x36"></a>
+
+### Waiting on the stream
 
 Two globals ride on top of that sub-switch, and both the bit-15-set and the
 bit-15-clear arms consult them (disassembly `0x801E030C..0x801E0444`): the

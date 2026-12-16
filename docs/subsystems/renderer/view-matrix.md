@@ -60,7 +60,7 @@ op-`0x45` beat's offset trio goes through ([`cutscene.md`](../cutscene.md)).
 
 Details that matter to a port:
 
-- **The focus is X and Z only.** It is read as the low signed halfwords of
+- The focus is X and Z only. It is read as the low signed halfwords of
   `_DAT_80089118/1C/20` (three `lhu` at `0x80017358..0x80017360` into a stack
   `SVECTOR`), and those globals already hold the **negated** anchor. In the
   field only X and Z are written (`FUN_801DBE9C`'s retail leg and the focus
@@ -70,7 +70,7 @@ Details that matter to a port:
   camera is active (`engine-world-views::camera_view`) and falls back to the
   player's sampled floor only in a world with no terrain to compose an eye
   trio from.
-- **The roll is the third camera angle, whoever framed the shot.** Step 2
+- The roll is the third camera angle, whoever framed the shot. Step 2
   reads `0x8007B794` beside pitch and yaw. The field-entry reset
   `FUN_80025C24` zeroes it and the follow ease has no roll entry, so a plain
   follow frame stands level; an op-`0x45` beat's slot `2` writes it, and the
@@ -79,15 +79,15 @@ Details that matter to a port:
   vignette stages roll `10`: about `0.9` degrees, `3` px across the frame,
   which a follow arm standing at roll `0` drew level
   (`credits_edstati3_fullscreen_pcsx`).
-- **The staging descriptor at `0x801F3580` is not in this chain.** The
+- The staging descriptor at `0x801F3580` is not in this chain. The
   composer's staging focus at `+0x1A/+0x1E/+0x22` does carry the footing, but
   the view build reads the live globals only.
-- **The d-pad ring goes with the framing.** Retail rings the pad heading at
+- The d-pad ring goes with the framing. Retail rings the pad heading at
   45 degrees (`func_0x800467E8`); the port's is `World::remap_pad_direction`,
   driven by `World::field_pad_ring_rotation`. With a four-cardinal heading
   the measured framing tilts the screen path of a held `Up` past the
   `|dx| < 0.5 * |dy|` threshold of the compass law.
-- **`FUN_80026F50` is a different mode's build.** The sibling (one caller,
+- `FUN_80026F50` is a different mode's build. The sibling (one caller,
   `0x80026DE0`) builds the same shape from the ROM-constant base matrix at
   `0x80010B84` (`16384 * I`, 4x) and copies the trio's low halfwords
   sign-extended, with no focus `MVMVA`. It never fires in a field run.
@@ -103,7 +103,9 @@ including frames where the staging trio differs from the live one;
 `ghidra/scripts/funcs/800172c0.txt`, `80026988.txt`, `8005b3a8.txt`,
 `8005b4b8.txt`, `8005b6a8.txt`, `8003d344.txt`, `8003d1a4.txt`.
 
-## The rotation's precision: q3.12 against the port's `f32`
+<a id="the-rotations-precision-q312-against-the-ports-f32"></a>
+
+## Rotation precision
 
 `FUN_80026988` forms the camera rotation in q3.12 from the truncating sin
 LUT, with every product shifted down on its own. Both play hosts build the camera
@@ -159,7 +161,9 @@ disassembly (`FUN_8005B3A8` is `MulMatrix2`, writing `a0 * a1` back into
 `4x` in battle - so a camera-relative part in battle draws at one and a half
 times a plain part's size.
 
-### The node matrix lives on halfword lanes
+<a id="the-node-matrix-lives-on-halfword-lanes"></a>
+
+### Halfword overflow in the node matrix
 
 Every stage that builds it keeps
 `4096 = 1.0` in a signed halfword. `ScaleMatrix` (`FUN_8005B4E8`) shifts each
@@ -179,7 +183,9 @@ through into `case 5`), so a ring-builder node takes the same lanes. Port:
 every other node draws as it would without it. Grade `disassembly` + `capture`
 (`s9B` arm 18, the sphere at retail's size).
 
-### Who carries the flags
+<a id="who-carries-the-flags"></a>
+
+### Nodes that carry the flags
 
 Across the 98 mednafen states, 334 of the 3956
 nodes on the actor lists carry one, nearly all move-VM parts (`FUN_80021DF4`,
@@ -200,7 +206,9 @@ at Uru Mais, its walk-on band at tile `(97, 10)` starts cutscene record
 record 14 as a run of `0x4000` sprite-arm quads
 (`crates/web-play/tests/dream_yaw_part_page_ladder.rs` plays it).
 
-### A `0x400` node's `+0x14` is an eye-space offset
+<a id="a-0x400-nodes-0x14-is-an-eye-space-offset"></a>
+
+### Position of a `0x400` node
 
 It comes from the part's
 own op `0x07` WORLD_SET, moved on by the part tick's motion block
@@ -222,7 +230,9 @@ About a third of the field maps carry such cells: `rugi`'s candle glows
 (`0x80`, a vertical quad that stays square to the lens), the `vell` / `vozz`
 forest trees (`0x180`), the `0x380` billboards of `deene` and `retona`.
 
-### A cell's own tilt is authored, and it rests on the floor
+<a id="a-cells-own-tilt-is-authored-and-it-rests-on-the-floor"></a>
+
+### Rotation of decoration cells
 
 The record
 rotations are applied whatever the flags (`0x801F779C..0x801F77E4`:

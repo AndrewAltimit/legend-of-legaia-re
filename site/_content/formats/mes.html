@@ -1,10 +1,7 @@
 <header class="page-header">
   <div class="breadcrumb"><a href="../index.html">home</a> &middot; <a href="index.html">formats</a> &middot; mes dialog format</div>
   <h1>MES dialog format <span class="tag tag-done">Confirmed</span></h1>
-  <p class="lede">MES is the container for Legaia's dialog text - every line an NPC speaks lives in one. The text is not
-  ASCII: each byte names a tile in the dialog font, and a few prefix bytes splice in live data - the hero's name, an
-  item, an art - at display time. Two on-disc variants share an offset table + bytecode tail, and unusually the
-  interpreter is in the main executable rather than an overlay.</p>
+  <p class="lede">MES is the container for dialogue text. Each byte of text selects a tile of the dialogue font, and a few prefix bytes insert data such as the hero's name, an item or an art when the text is shown. There are two variants on the disc, which share an offset table followed by bytecode. The interpreter is in the main executable. This page covers the container, the text encoding, and the window code that pages the text.</p>
 </header>
 
 <section class="doc-section" id="at-a-glance">
@@ -22,7 +19,7 @@
 </section>
 
 <section class="doc-section" id="anatomy">
-  <h2>Anatomy of a line</h2>
+  <h2>Structure of a line</h2>
   <p>A line is glyph indices with 2-byte escapes. Consecutive lines fill a three-row box; the control byte after the page says what the button press does - next page, close, or open a choice menu.</p>
   <div class="byte-map" role="img" aria-label="One dialog line: lead byte 0x1F, glyph bytes, a 2-byte substitution escape, more glyphs, the 0x00 terminator, then the control byte that ends the page">
     <div class="bm-cell bm-dim" style="--w:1"><span class="bm-off">lead</span><span class="bm-name">0x1F</span><span class="bm-size">u8</span></div>
@@ -62,13 +59,13 @@
       <text class="dg-label" x="265" y="225">dialog box</text>
       <text class="dg-sub" x="265" y="241">three rows of proportional text</text>
     </svg>
-    <figcaption>Nothing in a line is ASCII. Glyph bytes are positions in the <a href="dialog-font.html">dialog font</a>; a substitution escape is resolved when the line is drawn, which is why renaming the hero changes every line that mentions him.</figcaption>
+    <figcaption>Glyph bytes are positions in the <a href="dialog-font.html">dialog font</a>, not ASCII codes. A substitution escape is resolved when the line is drawn, so renaming the hero changes every line that mentions him.</figcaption>
   </figure>
 </section>
 
 <section class="doc-section" id="variants">
-  <h2>Container variants: Compact and Records</h2>
-  <p>Two on-disc variants wrap the same bytecode, told apart by their first bytes.</p>
+  <h2>Container variants</h2>
+  <p>Two on-disc variants hold the same bytecode. Their first bytes identify them.</p>
   <table>
     <thead><tr><th>Variant</th><th>Discriminator</th><th>Where</th></tr></thead>
     <tbody>
@@ -116,7 +113,7 @@
 </section>
 
 <section class="doc-section" id="bytecode-encoding">
-  <h2>Bytecode encoding: glyphs, escapes and substitutions</h2>
+  <h2>Text encoding</h2>
   <p>Most bytes are glyphs. Prefix bytes <code>0xC0..0xCF</code> (plus two aliases) take a data byte and either name a wide glyph, insert spacing, or <em>substitute</em> a string from one of the game's name tables. All four interpreter functions share this classification; only the action per byte differs.</p>
   <table>
     <thead><tr><th>Byte</th><th>Stride</th><th>Meaning</th></tr></thead>
@@ -137,7 +134,7 @@
   </table>
   <p>The substitution gate in <code>FUN_80036044</code> is the integer test <code>(byte + 0x40) &lt; 8</code>, catching <code>0xC0..0xC7</code>. Within that range the cases <code>0xC1..0xC5</code> and <code>0xC7</code> are explicit; <code>0xC0</code> and <code>0xC6</code> fall through to "no substitution" at 2-byte stride.</p>
   <h3 id="colour-pairs-and-the-speaker-tag">Colour pairs and the speaker tag</h3>
-  <p><strong>Speaker tags are coloured.</strong> When a Ra-Seru speaks, the line opens on its name wrapped in two colour pairs: <code>CF 04 C7 01 CF 07</code> prints <em>Terra</em> in green and switches back to the dialogue white for the colon and the line.</p>
+  <p>Speaker tags are coloured: when a Ra-Seru speaks, the line opens on its name wrapped in two colour pairs: <code>CF 04 C7 01 CF 07</code> prints <em>Terra</em> in green and switches back to the dialogue white for the colon and the line.</p>
   <div class="table-wrap"><table class="narrow">
     <thead><tr><th>Bytes</th><th>Draws</th></tr></thead>
     <tbody>
@@ -148,13 +145,13 @@
     </tbody>
   </table></div>
   <ul class="bullets">
-    <li><strong>The renderer</strong> <code>FUN_80036888</code> reads a <code>0xCF</code> pair as an ink change: <code>lbu v1,0x1(s3)</code> / <code>addiu s3,s3,0x2</code> / <code>sw v1,-0x4bac(v0)</code> at <code>0x80036944..0x8003695C</code>. It emits no glyph, no advance and no typewriter unit.</li>
-    <li><strong>The expander</strong> <code>FUN_80036514</code> copies the pair on the draw path (third argument <code>1</code>) and drops it on the measurer's.</li>
-    <li><strong>The field pager</strong> stages ink <code>7</code> (white) once a frame before its row loop (<code>0x801D9654..0x801D965C</code>), so an ink a row leaves standing carries into the rows drawn after it.</li>
+    <li>The renderer <code>FUN_80036888</code> reads a <code>0xCF</code> pair as an ink change: <code>lbu v1,0x1(s3)</code> / <code>addiu s3,s3,0x2</code> / <code>sw v1,-0x4bac(v0)</code> at <code>0x80036944..0x8003695C</code>. It emits no glyph, no advance and no typewriter unit.</li>
+    <li>The expander <code>FUN_80036514</code> copies the pair on the draw path (third argument <code>1</code>) and drops it on the measurer's.</li>
+    <li>The field pager stages ink <code>7</code> (white) once a frame before its row loop (<code>0x801D9654..0x801D965C</code>), so an ink set in one row also applies to the rows drawn after it.</li>
   </ul>
   <p>Port: <code>OwnedDialogPanel</code> keeps each pair in its page, and the reading box draws every glyph in the ink standing at it (<code>legaia_font::Font::layout_padded_inked</code>, <code>engine-ui::dialog_reading_box</code>).</p>
-  <h3 id="japanese-build">Japanese build: count-led Shift-JIS lines</h3>
-  <p>The table above is the Latin builds' encoding (USA and PAL). The Japanese disc (<code>SCPS_100.59</code>) frames the same script positions differently. This is measured from its scene MANs, not from its executable:</p>
+  <h3 id="japanese-build">Japanese build</h3>
+  <p>The table above is the Latin builds' encoding (USA and PAL). The Japanese disc (<code>SCPS_100.59</code>) frames the same script positions differently. This is measured from its scene MANs:</p>
   <table>
     <thead><tr><th></th><th>Latin builds</th><th>Japanese build</th></tr></thead>
     <tbody>
@@ -177,7 +174,7 @@
   </table></div>
   <p>The field-VM opcodes and the record headers (whose names are count-led Shift-JIS on every build) are otherwise the same, so a clean script walk that sizes these shapes the Japanese way reaches every record's end (<code>legaia_translate::sjis</code>).</p>
   <p>Three Latin-build scene MANs still carry Japanese-framed lines that no Latin script reaches: <code>other7</code>, <code>edbylon</code> and <code>edretoin</code> (<code>translate coverage</code> counts them). The Latin text engine reads their count byte as a terminator.</p>
-  <h3 id="interpreter-functions">The four interpreters</h3>
+  <h3 id="interpreter-functions">Interpreters</h3>
   <p>Four routines in the main executable walk this bytecode, each for a different purpose. All four use the same byte classification.</p>
   <h4 id="fun-8003ca38">Stride walker, <code>FUN_8003CA38</code></h4>
   <p>A 16-instruction primitive that returns the count of bytes (= glyphs) until the next terminator. The pager uses it to compute line lengths cheaply.</p>
@@ -191,22 +188,22 @@
 }</code></pre>
   <h4 id="fun-80036044">Glyph counter, <code>FUN_80036044</code></h4>
   <p>The same walk plus substitution dispatch. For each <code>0xC1..0xC5</code> or <code>0xC7</code> byte it follows the substitution pointer into the name table and counts that string's glyphs too (a nested <code>0xC1</code> inside it is expanded once more).</p>
-  <p>It returns a <strong>glyph count</strong>, not a pixel width: every plain byte and every <code>0xCE</code> escape adds one, and it never reads the width table at <code>0x80073F1C</code>. The count paces the typewriter reveal. The pixel measurer is <code>FUN_80035F04</code>, and nothing wraps text at run time - line breaks are authored (<a href="dialog-font.html#line-width-and-wrapping">dialog font</a>).</p>
+  <p>It returns a glyph count: every plain byte and every <code>0xCE</code> escape adds one, and it never reads the width table at <code>0x80073F1C</code>. The count paces the typewriter reveal. The pixel measurer is <code>FUN_80035F04</code>, and nothing wraps text at run time - line breaks are authored (<a href="dialog-font.html#line-width-and-wrapping">dialog font</a>).</p>
   <p>The evidence is the <code>move v0,a3</code> return at <code>0x80036504</code> over a counter only ever advanced by <code>addiu ...,0x1</code> or an expanded-substitution count. Port: <code>legaia_font::typewriter_glyph_count</code>.</p>
   <aside class="callout callout-trap">
-    <p class="callout-title">Trap: the count runs past the terminator on two-byte units</p>
-    <p>The loop is sized by a pre-walk that returns the string's <strong>byte</strong> length to its <code>NUL</code>, and it decrements that size once per iteration however many bytes the iteration consumed. So each two-byte unit (<code>0xCE</code>, <code>0xCF</code>, a substitution) runs the loop one byte past the <code>NUL</code>, counting whatever follows.</p>
+    <p class="callout-title">Over-count on two-byte units</p>
+    <p>The count can run past the terminator. The loop is sized by a pre-walk that returns the string's <strong>byte</strong> length to its <code>NUL</code>, and it decrements that size once per iteration however many bytes the iteration consumed. So each two-byte unit (<code>0xCE</code>, <code>0xCF</code>, a substitution) runs the loop one byte past the <code>NUL</code>, counting whatever follows.</p>
     <p><code>0xC0</code> and <code>0xC6</code> count nothing: <code>0xC0</code> fails the jump-table bound and <code>0xC6</code>'s table word is the no-string exit. The field pager calls the routine at <code>0x801D8A6C</code> on the row it is typing, lead byte included, to decide when the row is finished.</p>
   </aside>
   <h4 id="fun-80036514">Substitution expander, <code>FUN_80036514</code></h4>
   <p>It reads source bytecode from <code>param_2</code> and writes expanded bytecode to <code>param_1</code>, in two passes.</p>
   <ol class="bullets">
-    <li><strong>Alias pass</strong> (<code>0x80036550..0x800365AC</code>). It normalises the two input-time aliases, <code>0x5E XX</code> &rarr; <code>0xCE (XX - 0x2D)</code> and <code>0xFF</code> &rarr; <code>0xCF</code>, and counts the output length as it goes, with any byte in <code>0xC0..0xCF</code> taking one operand byte.</li>
-    <li><strong>Copy pass.</strong> It walks the input and replaces each <code>0xC1..0xC5</code> / <code>0xC7</code> opcode with the bytes of the substituted name, copied character by character. It stops at the source's <code>NUL</code> (<code>0x800365FC</code>) and terminates the output (<code>0x80036870</code>), so one call expands one string.</li>
+    <li>Alias pass (<code>0x80036550..0x800365AC</code>). It normalises the two input-time aliases, <code>0x5E XX</code> &rarr; <code>0xCE (XX - 0x2D)</code> and <code>0xFF</code> &rarr; <code>0xCF</code>, and counts the output length as it goes, with any byte in <code>0xC0..0xCF</code> taking one operand byte.</li>
+    <li>Copy pass: it walks the input and replaces each <code>0xC1..0xC5</code> / <code>0xC7</code> opcode with the bytes of the substituted name, copied character by character. It stops at the source's <code>NUL</code> (<code>0x800365FC</code>) and terminates the output (<code>0x80036870</code>), so one call expands one string.</li>
   </ol>
   <ul class="bullets">
-    <li><strong>The alias rewrite lands in the source string, not the output.</strong> The first pass stores <code>0xCE</code> and the rebased operand over the <code>0x5E XX</code> pair (<code>0x80036560</code> / <code>0x80036568</code>) and <code>0xCF</code> over an <code>0xFF</code> (<code>0x8003657C</code>). A string drawn once therefore holds the runtime form afterwards; drawing it again is the same.</li>
-    <li><strong>The third argument decides the colour escape.</strong> Non-zero copies the <code>0xCF</code> pair (<code>0x80036610..0x8003662C</code>), zero drops it. The renderer passes <code>1</code> into its buffer at <code>0x800740EC</code>; the width measurer <code>FUN_80035F04</code> passes <code>0</code> into a stack buffer.</li>
+    <li>The alias rewrite changes the source string. The first pass stores <code>0xCE</code> and the rebased operand over the <code>0x5E XX</code> pair (<code>0x80036560</code> / <code>0x80036568</code>) and <code>0xCF</code> over an <code>0xFF</code> (<code>0x8003657C</code>). A string drawn once therefore holds the runtime form afterwards; drawing it again is the same.</li>
+    <li>The third argument decides the colour escape. Non-zero copies the <code>0xCF</code> pair (<code>0x80036610..0x8003662C</code>), zero drops it. The renderer passes <code>1</code> into its buffer at <code>0x800740EC</code>; the width measurer <code>FUN_80035F04</code> passes <code>0</code> into a stack buffer.</li>
   </ul>
   <p>How much of <code>0x800740EC</code> a shipped string fills is on <a href="dialog-font.html#the-expansion-buffer">dialog font &sect; the expansion buffer</a>.</p>
   <h4 id="fun-80036888">Renderer, <code>FUN_80036888</code></h4>
@@ -214,15 +211,15 @@
 </section>
 
 <section class="doc-section" id="dialog-window-pager-fun-801d84d0">
-  <h2 id="dialog-window-pager---fun_801d84d0">The dialog window pager: rows, pages and menus</h2>
-  <p>Above the byte-level interpreter sits the per-frame state machine that opens the speech box, scrolls lines in, waits for a button press, and turns the page. It is <code>FUN_801D84D0</code>, in the dialog overlay, and the control bytes that follow a page of text only mean something to it.</p>
+  <h2 id="dialog-window-pager---fun_801d84d0">Dialog window pager</h2>
+  <p>The pager is the per-frame state machine that opens the speech box, scrolls lines in, waits for a button press, and turns the page. It is <code>FUN_801D84D0</code>, in the dialog overlay, and it is the only reader of the control bytes that follow a page of text.</p>
   <ul class="bullets">
-    <li><strong>States.</strong> 26 outer states (<code>_DAT_801F2734</code>, range <code>0..0x19</code>) covering load / scroll / drain / wait-for-input / done.</li>
-    <li><strong>Rows.</strong> Per-line bytecode pointers live in <code>_DAT_801F3540[line]</code> (a 16-line buffer at <code>0x801F3580</code>).</li>
-    <li><strong>Line test.</strong> <code>(byte &amp; 0x7F) &lt; 0x20</code> detects a line boundary; it catches both <code>0x00..0x1F</code> and <code>0x80..0x9F</code>.</li>
+    <li>States: 26 outer states (<code>_DAT_801F2734</code>, range <code>0..0x19</code>) covering load / scroll / drain / wait-for-input / done.</li>
+    <li>Rows: per-line bytecode pointers live in <code>_DAT_801F3540[line]</code> (a 16-line buffer at <code>0x801F3580</code>).</li>
+    <li>Line test: <code>(byte &amp; 0x7F) &lt; 0x20</code> detects a line boundary; it catches both <code>0x00..0x1F</code> and <code>0x80..0x9F</code>.</li>
   </ul>
   <p>In the port this is <code>crates/engine-dialog</code>: <code>dialog_window</code> (the row window, the scroll and the confirm arms), <code>dialog_pacing</code> (the typing row's reveal counter and hold) and <code>dialog::OwnedDialogPanel</code>, which drives both over the page's decoded rows on the path both play hosts share.</p>
-  <h3 id="pager-states">The states by role</h3>
+  <h3 id="pager-states">States</h3>
   <p>The table groups the states by role and gives the main edges only; per-state handlers and addresses are in the sections below.</p>
   <div class="table-wrap"><table>
     <thead><tr><th>States</th><th>Role</th><th>Goes to</th></tr></thead>
@@ -243,21 +240,21 @@
     </tbody>
   </table></div>
 
-  <h3 id="box-geometry">Box geometry: three init arms and their successors</h3>
-  <p>The maximum lines per box is stored at <code>_DAT_801F2740</code>. Three init arms pin it to 3: states <code>0</code> (<code>0x801D90BC</code>), <code>6</code> (<code>0x801D9174</code>) and <code>9</code> (<code>0x801D920C</code>) each carry their own <code>li v0,0x3; sw v0,0x2740(v1)</code>. That is the height of a scrolling <strong>row window</strong>, not a page length. Other consumers (status / quantity panels) reach the pager with different values written in by their own setup.</p>
+  <h3 id="box-geometry">Box geometry</h3>
+  <p>The maximum lines per box is stored at <code>_DAT_801F2740</code>. Three init arms pin it to 3: states <code>0</code> (<code>0x801D90BC</code>), <code>6</code> (<code>0x801D9174</code>) and <code>9</code> (<code>0x801D920C</code>) each carry their own <code>li v0,0x3; sw v0,0x2740(v1)</code>. This is the height of a scrolling row window; a page can be longer. Other consumers (status / quantity panels) reach the pager with different values written in by their own setup.</p>
   <aside class="callout callout-trap">
-    <p class="callout-title">Trap: three arms, not two, and state 3 is not one of them</p>
-    <p>State <code>3</code> (<code>0x801D9154</code>) runs a four-store prologue and jumps away at <code>0x801D916C</code> before reaching the tail. The three real arms are near-copies but not byte-identical: over their <code>0x98</code>-byte extent they differ in exactly one word, the successor state each writes to <code>_DAT_801F2734</code> - state <code>0</code> hands off to <code>1</code>, state <code>6</code> to <code>7</code>, state <code>9</code> to <code>0xA</code>. That one word is the whole behavioural difference between the box-open control bytes.</p>
+    <p class="callout-title">Init arms</p>
+    <p>State <code>3</code> (<code>0x801D9154</code>) runs a four-store prologue and jumps away at <code>0x801D916C</code> before reaching the tail. The three real arms are near-copies but not byte-identical: over their <code>0x98</code>-byte extent they differ in exactly one word, the successor state each writes to <code>_DAT_801F2734</code> - state <code>0</code> hands off to <code>1</code>, state <code>6</code> to <code>7</code>, state <code>9</code> to <code>0xA</code>. The box-open control bytes differ in nothing else.</p>
   </aside>
   <p>Where those successors go is what separates teardown from a fresh box:</p>
   <ul class="bullets">
-    <li><strong>States <code>1</code>, <code>4</code> and <code>7</code></strong> share handler <code>0x801D8708</code>. It zeroes the scroll <code>_DAT_801F2738</code>, the pending text pointer <code>_DAT_801F3538</code> and the typewriter words, then tests <code>_DAT_801F2734 == 4</code> and returns when true.</li>
-    <li><strong>State <code>4</code></strong> (reached from <code>0x24</code>) therefore <strong>preserves</strong> the row array, which is what makes "next line, same box" work.</li>
-    <li><strong>States <code>1</code> and <code>7</code></strong> fall through and <strong>clear</strong> the 16-entry row buffer at <code>_DAT_801F3540</code> (the init arms have already cleared it once).</li>
-    <li><strong>All three are idle.</strong> The caller stores the next text pointer in <code>_DAT_801F3538</code> and steps the state to <code>2</code> / <code>5</code> / <code>8</code>, whose shared handler <code>0x801D876C</code> loads it - and steps back to the idle state while the pointer is still zero.</li>
-    <li><strong>State <code>0xA</code></strong> is a different handler, <code>0x801D92A4</code>: a ramp on <code>_DAT_801F274C</code> of <code>dt &lt;&lt; 9</code> a call toward <code>0x1000</code>, which on completion sets <code>_DAT_801F273C = 0x18</code> and drops into state <code>1</code>.</li>
+    <li>States <code>1</code>, <code>4</code> and <code>7</code> share handler <code>0x801D8708</code>. It zeroes the scroll <code>_DAT_801F2738</code>, the pending text pointer <code>_DAT_801F3538</code> and the typewriter words, then tests <code>_DAT_801F2734 == 4</code> and returns when true.</li>
+    <li>State <code>4</code> (reached from <code>0x24</code>) therefore <strong>preserves</strong> the row array, so the next line appears in the same box.</li>
+    <li>States <code>1</code> and <code>7</code> fall through and <strong>clear</strong> the 16-entry row buffer at <code>_DAT_801F3540</code> (the init arms have already cleared it once).</li>
+    <li>All three are idle: the caller stores the next text pointer in <code>_DAT_801F3538</code> and steps the state to <code>2</code> / <code>5</code> / <code>8</code>, whose shared handler <code>0x801D876C</code> loads it - and steps back to the idle state while the pointer is still zero.</li>
+    <li>State <code>0xA</code> is a different handler, <code>0x801D92A4</code>: a ramp on <code>_DAT_801F274C</code> of <code>dt &lt;&lt; 9</code> a call toward <code>0x1000</code>, which on completion sets <code>_DAT_801F273C = 0x18</code> and drops into state <code>1</code>.</li>
   </ul>
-  <p>The draw reads that ramp as a <strong>collapse</strong>, not an open: the box goes out at <code>y + h*a/0x2000</code> with height <code>h*(0x1000 - a)/0x1000</code> (<code>0x801D9970..0x801D99A0</code>), so it shrinks to its centre line. <code>_DAT_801F273C</code> then makes each call return before the draw (<code>0x801D8630..0x801D864C</code>) until <code>dt</code> steps have counted it down - the box is gone for that long before the fresh one opens.</p>
+  <p>The draw uses that ramp to close the box: it is drawn at <code>y + h*a/0x2000</code> with height <code>h*(0x1000 - a)/0x1000</code> (<code>0x801D9970..0x801D99A0</code>), so it shrinks to its centre line. <code>_DAT_801F273C</code> then makes each call return before the draw (<code>0x801D8630..0x801D864C</code>) until <code>dt</code> steps have counted it down, so no box is shown for that time before the new one opens.</p>
   <p>The <code>town01</code> trace <a href="#row-window">below</a> spends five pager calls in state <code>0xA</code> at <code>dt = 2</code>: the four <code>0x400</code> steps plus the call that sees <code>0x1000</code>.</p>
   <p>The picker arms write their box rect literally:</p>
   <div class="table-wrap"><table>
@@ -269,18 +266,18 @@
   </table></div>
   <p>Fields <code>+0x3C</code> / <code>+0x3E</code> are the slide's start position for both (<a href="#picker-slide">the picker slide</a>).</p>
 
-  <h3 id="box-render">Box render: frame, fill, clip and hands</h3>
+  <h3 id="box-render">Box drawing</h3>
   <p>The pager draws the window each frame through the shared SCUS box emitter. <code>FUN_80034B6C(skin)</code> stages the window-skin index: the standard reading box is skin <code>0x61</code>, and a box whose <code>ctx+0x10</code> class byte is <code>2</code> resets to skin <code>0</code>. Then <code>FUN_8002C69C(x, y, w, h)</code> emits the box.</p>
-  <p>For the main reading box the call is <code>FUN_8002C69C(ctx+0x12, ctx+0x14 + d, 0xF4, h - 8)</code> with <code>h = lines*0xF + 5</code>, so the emitted rect is <code>(ctx+0x12, ctx+0x14 + d, 0xF4, lines*0xF - 3)</code>. <code>d</code> and <code>h</code> move only with the <code>0x48</code> collapse - the frame never scrolls, the rows do. The picker box passes its own rect.</p>
+  <p>For the main reading box the call is <code>FUN_8002C69C(ctx+0x12, ctx+0x14 + d, 0xF4, h - 8)</code> with <code>h = lines*0xF + 5</code>, so the emitted rect is <code>(ctx+0x12, ctx+0x14 + d, 0xF4, lines*0xF - 3)</code>. <code>d</code> and <code>h</code> change only during the <code>0x48</code> collapse. The frame stays in place while the rows scroll. The picker box passes its own rect.</p>
   <ul class="bullets">
-    <li><strong>Draw order is text first, box last.</strong> Every packet goes on the same ordering-table entry (<code>[0x1F8003F4] + 4</code>) through <code>FUN_8003D2C4</code>, which links at the head. So the GPU meets the last-added packet first and the box renders behind its glyphs.</li>
-    <li><strong>The rows are clipped.</strong> Two draw-area packets bracket them on that entry (<code>0x801D95A8..0x801D964C</code> before the rows, <code>0x801D9860..0x801D9934</code> after). The one added after, which the GPU meets first, narrows the drawing area to <code>y = box_y - 1 ..= box_y + lines*0xF - 1</code>; the one added before restores the full screen, so the frame is not clipped.</li>
-    <li><strong>What the clip shows.</strong> A row scrolling out of the top loses its top edge, and the row scrolling in below the third slot stays hidden until it rises into the band.</li>
+    <li>Draw order is text first, box last. Every packet goes on the same ordering-table entry (<code>[0x1F8003F4] + 4</code>) through <code>FUN_8003D2C4</code>, which links at the head. So the GPU meets the last-added packet first and the box renders behind its glyphs.</li>
+    <li>The rows are clipped: two draw-area packets bracket them on that entry (<code>0x801D95A8..0x801D964C</code> before the rows, <code>0x801D9860..0x801D9934</code> after). The one added after, which the GPU meets first, narrows the drawing area to <code>y = box_y - 1 ..= box_y + lines*0xF - 1</code>; the one added before restores the full screen, so the frame is not clipped.</li>
+    <li>What the clip shows: a row scrolling out of the top loses its top edge, and the row scrolling in below the third slot stays hidden until it rises into the band.</li>
   </ul>
   <p><code>FUN_8002C69C</code> composes two layers (<code>ghidra/scripts/funcs/8002c69c.txt</code>):</p>
   <ul class="bullets">
-    <li><strong>Frame.</strong> 4 corner + 4 tiled edge sprites from the skin's records in the corner / edge table <code>DAT_80073A00</code> (32-byte stride, indexed via the class table <code>DAT_800732A4</code>, 12-byte stride): the gold 9-slice family of the system-UI sheet, shared with every menu window.</li>
-    <li><strong>Interior fill</strong> (hardcoded in the function body, not skin data). <strong>Two identical semi-transparent gouraud <code>POLY_G4</code> quads</strong> (prim code <code>0x3B</code>, blend mode 0 = <code>B/2 + F/2</code>) spanning the box rect, top vertices RGB <code>(0x18,0x18,0x28)</code>, bottom vertices RGB <code>(0x40,0x40,0xA0)</code>. Applying mode 0 twice composes to <code>0.25*back + 0.75*gradient</code> - the translucent deep-blue panel.</li>
+    <li>Frame: 4 corner + 4 tiled edge sprites from the skin's records in the corner / edge table <code>DAT_80073A00</code> (32-byte stride, indexed via the class table <code>DAT_800732A4</code>, 12-byte stride): the gold 9-slice family of the system-UI sheet, shared with every menu window.</li>
+    <li>Interior fill (hardcoded in the function body, not skin data). <strong>Two identical semi-transparent gouraud <code>POLY_G4</code> quads</strong> (prim code <code>0x3B</code>, blend mode 0 = <code>B/2 + F/2</code>) spanning the box rect, top vertices RGB <code>(0x18,0x18,0x28)</code>, bottom vertices RGB <code>(0x40,0x40,0xA0)</code>. Applying mode 0 twice composes to <code>0.25*back + 0.75*gradient</code> - the translucent deep-blue panel.</li>
   </ul>
   <p>The engine bakes the gradient at alpha <code>191/255</code> (<code>engine-menus::save_menu_atlas::ATLAS_RECT_DIALOG_FILL</code>) and draws it as one source-over sprite (<code>engine-ui::dialog_window_chrome_draws_for</code>).</p>
   <p>Hand sprites come from the cursor family <code>FUN_8002B994</code>:</p>
@@ -292,21 +289,21 @@
 </section>
 
 <section class="doc-section" id="box-packing" data-doc-sub="multi-segment-box-packing">
-  <h2>How lines become rows and pages</h2>
+  <h2>Rows and pages</h2>
   <p>A field NPC's interaction text is a flat pool of <code>0x1F</code>-lead lines, each <code>0x1F &lt;glyphs&gt; 0x00</code>. The pager types consecutive lines as one <strong>page</strong>.</p>
   <ul class="bullets">
-    <li><strong>Same page, next row.</strong> The byte after a line's <code>0x00</code> terminator being another line (<code>(b &amp; 0x7F) &lt; 0x20</code>, <code>0x801D8AB4</code>) means "same page, next row".</li>
-    <li><strong>A page ends only at a control byte</strong> - the post-page control byte the pager reads in state <code>0x19</code> - however many lines precede it. A fourth line scrolls the three-row window up a row with no button press rather than waiting.</li>
-    <li><strong>Three is a window height.</strong> The window shows <strong>3 rows</strong>. Nothing in the pager stops a page at three rows; three is the window height and an authoring convention.</li>
-    <li><strong>Chaining.</strong> A three-line speech box is three back-to-back <code>0x1F</code> lines followed by a single <code>0x24</code> (next page); multi-page speech is several such pages chained by <code>0x24</code>.</li>
+    <li>Same page, next row: the byte after a line's <code>0x00</code> terminator being another line (<code>(b &amp; 0x7F) &lt; 0x20</code>, <code>0x801D8AB4</code>) means "same page, next row".</li>
+    <li>A page ends only at a control byte - the post-page control byte the pager reads in state <code>0x19</code> - however many lines precede it. A fourth line scrolls the three-row window up a row with no button press rather than waiting.</li>
+    <li>Three is a window height. The window shows <strong>3 rows</strong>. Nothing in the pager stops a page at three rows; three is the window height and an authoring convention.</li>
+    <li>Chaining: a three-line speech box is three back-to-back <code>0x1F</code> lines followed by a single <code>0x24</code> (next page); multi-page speech is several such pages chained by <code>0x24</code>.</li>
   </ul>
   <aside class="callout callout-trap">
-    <p class="callout-title">Trap: a <code>0x00</code> escape argument does not end the line</p>
+    <p class="callout-title"><code>0x00</code> as an escape argument</p>
     <p>The advance loop in <code>FUN_80039B7C</code> (state <code>0x2</code>, the walk that skips a line the state machine has shown) masks <code>(*p &amp; 0xF0) == 0xC0</code> and consumes the following data byte as part of the same token. So a <code>0xC0..=0xCF</code> escape whose argument falls in <code>0x00..=0x1E</code> - a <code>0xC1 0x00</code> character-name substitution, say - does not terminate the line.</p>
     <p>It matters most at a line's <strong>head</strong>. 113 of the 1586 talkable partition-1 records open their first line on an escape (<code>1F C1 00 ...</code>, the lead character's name, is the common case - <code>town01</code> <code>P1[16]</code> at record <code>+0x4C</code>). A scanner that ends a line at its first <code>0x00</code> reads such a line as one byte long, rejects it as a stray marker and resumes inside its text, so every consumer starts one line late.</p>
   </aside>
   <p>The engine's segment finder (<code>man_field_scripts::first_inline_dialog_offset</code>) walks lines with <code>legaia_mes::dialog_box::line_end</code> for that reason. The same walk also stops at the other terminators (<code>0x01..=0x1E</code>), so a stray <code>0x1F</code> byte in an opcode operand is not accepted as a line lead. Disc-gated pin: <code>engine-scene-host/tests/dialog_escape_led_line_disc.rs</code>.</p>
-  <h3 id="packing-api">The packers in <code>legaia_mes::dialog_box</code></h3>
+  <h3 id="packing-api">Packers in <code>legaia_mes::dialog_box</code></h3>
   <div class="table-wrap"><table>
     <thead><tr><th>Function</th><th>What it packs</th></tr></thead>
     <tbody>
@@ -319,7 +316,7 @@
   <p>The pool also holds the NPC's other story-branch lines. The contiguous box run stops where the pager hands control back to the field VM (a non-pager control byte), which <code>Dispatch::Unknown</code> marks.</p>
 
   <h3 id="row-window">Row window and scrolling</h3>
-  <p>The row table <code>_DAT_801F3540[]</code> is a scrolling window over the conversation, not a page buffer, and the pager draws every non-null entry of it. Each state moves it one way (jump table <code>0x801CEBC0</code>):</p>
+  <p>The row table <code>_DAT_801F3540[]</code> is a scrolling window over the conversation, and the pager draws every non-null entry of it. Each state moves it one way (jump table <code>0x801CEBC0</code>):</p>
   <div class="table-wrap"><table>
     <thead><tr><th>State</th><th>Handler</th><th>What it does</th></tr></thead>
     <tbody>
@@ -332,13 +329,13 @@
     </tbody>
   </table></div>
   <ul class="bullets">
-    <li><strong><code>0x0B</code>, next line.</strong> A finished row followed by another line takes the next slot, or - with all three slots full - hands over to <code>0x0C</code>.</li>
-    <li><strong><code>0x0B</code>, page end.</strong> Any other byte ends the page: <code>_DAT_801F3534 = rows_on_page - 1 + (3 - last_index)</code>, then <code>0x19</code>, or <code>0x0F</code> while that is below three.</li>
-    <li><strong><code>0x0C</code>.</strong> <code>speed</code> is <code>_DAT_801F2750</code>, <code>0x24</code>. Past <code>-0xEF</code> the table shifts up a slot, the next line enters the last slot and the scroll resets; then back to <code>0x0B</code>, or to <code>0x0D</code> if a press raised the speed.</li>
-    <li><strong><code>0x0D</code>.</strong> With a fourth row in the table it goes to <code>0x0E</code>, which ends in <code>0x0F</code> or <code>0x19</code> as <code>0x0B</code> does.</li>
-    <li><strong><code>0x0F</code>.</strong> It runs until <code>_DAT_801F3534</code> reaches three; then <code>0x19</code>.</li>
-    <li><strong>Units.</strong> The draw adds <code>scroll &gt;&gt; 4</code> to every row's <code>y</code> (<code>0x801D9790</code>), so a row is <code>0xF0</code> scroll units - 15 px - tall; the typing state draws without it. The text is clipped to the box's rows band; the frame does not scroll.</li>
-    <li><strong>A <code>0x24</code> page turn keeps the table.</strong> State <code>5</code> puts the next page's first line in the slot below the last row (<code>0x801D88C8..0x801D89B4</code>), or goes to <code>0x0C</code> first when the table is full. So the previous page stays on screen above the new one until <code>0x0F</code> scrolls it away at the new page's end. At <code>0x19</code> the window shows exactly that page's rows.</li>
+    <li><code>0x0B</code>, next line: a finished row followed by another line takes the next slot, or - with all three slots full - hands over to <code>0x0C</code>.</li>
+    <li><code>0x0B</code>, page end: any other byte ends the page: <code>_DAT_801F3534 = rows_on_page - 1 + (3 - last_index)</code>, then <code>0x19</code>, or <code>0x0F</code> while that is below three.</li>
+    <li><code>0x0C</code>: <code>speed</code> is <code>_DAT_801F2750</code>, <code>0x24</code>. Past <code>-0xEF</code> the table shifts up a slot, the next line enters the last slot and the scroll resets; then back to <code>0x0B</code>, or to <code>0x0D</code> if a press raised the speed.</li>
+    <li><code>0x0D</code>: with a fourth row in the table it goes to <code>0x0E</code>, which ends in <code>0x0F</code> or <code>0x19</code> as <code>0x0B</code> does.</li>
+    <li><code>0x0F</code>: it runs until <code>_DAT_801F3534</code> reaches three; then <code>0x19</code>.</li>
+    <li>Units: the draw adds <code>scroll &gt;&gt; 4</code> to every row's <code>y</code> (<code>0x801D9790</code>), so a row is <code>0xF0</code> scroll units - 15 px - tall; the typing state draws without it. The text is clipped to the box's rows band; the frame does not scroll.</li>
+    <li>A <code>0x24</code> page turn keeps the table. State <code>5</code> puts the next page's first line in the slot below the last row (<code>0x801D88C8..0x801D89B4</code>), or goes to <code>0x0C</code> first when the table is full. So the previous page stays on screen above the new one until <code>0x0F</code> scrolls it away at the new page's end. At <code>0x19</code> the window shows exactly that page's rows.</li>
   </ul>
   <h4 id="confirm-while-typing">Confirm while a page types</h4>
   <p>Every arm that moves reads the new-press word masked by the confirm buttons (<code>_DAT_800846D0 | _DAT_800846D4</code>).</p>
@@ -348,8 +345,8 @@
     <li>In <code>0x0C</code> and <code>0x0F</code> it only raises the speed, and <code>0x0C</code> then hands over to <code>0x0D</code>.</li>
     <li>State <code>5</code> puts the speed back to <code>0x24</code> for the next page.</li>
   </ul>
-  <h4 id="row-window-trace">The trace that pins every arm</h4>
-  <p>A PCSX-Redux trace of <code>town01</code> placement <code>P1[16]</code> (<code>scripts/pcsx-redux/autorun_dialog_typewriter_trace.lua</code>, the scroll word and the row table as record offsets per vsync) shows every arm at <code>dt = 2</code>:</p>
+  <h4 id="row-window-trace">Trace</h4>
+  <p>A PCSX-Redux trace of <code>town01</code> placement <code>P1[16]</code> (<code>scripts/pcsx-redux/autorun_dialog_typewriter_trace.lua</code>, the scroll word and the row table as record offsets per vsync) shows each case at <code>dt = 2</code>:</p>
   <ul class="bullets">
     <li>a two-row first page;</li>
     <li>a second page whose first row types beneath the two carried rows and whose next line scrolls in on its own (four calls at <code>72</code>), then one carried row scrolled away (<code>54</code> a call) before the wait;</li>
@@ -376,8 +373,8 @@
   </table></div>
   <p>The state numbers are read straight off the dispatch chain at <code>0x801D8FDC</code> and the jump table at <code>0x801CEBC0</code>, and the teardown-versus-fresh-box split is settled by the successor handlers.</p>
   <aside class="callout callout-warn">
-    <p class="callout-title">The pager decides the box, not the conversation</p>
-    <p><code>0x25</code> and <code>0x4C 0xFF</code> clear the row buffer and stop there: the pager neither returns a status nor signals its caller. Whether the dialogue session ends is decided caller-side, in the actor dialog state machine <code>FUN_80039B7C</code> and the field VM. Treat "end conversation" / "close the dialog" as a reading of the box teardown, not as a property the pager byte carries; the session-level semantics are open.</p>
+    <p class="callout-title">Box selection</p>
+    <p><code>0x25</code> and <code>0x4C 0xFF</code> clear the row buffer and stop there: the pager neither returns a status nor signals its caller. Whether the dialogue session ends is decided caller-side, in the actor dialog state machine <code>FUN_80039B7C</code> and the field VM. The pager byte itself only removes the box; its meaning for the session is open.</p>
   </aside>
 
   <h3 id="box-after-the-press">The box after the press</h3>
@@ -390,17 +387,17 @@
   </ul>
   <p>So a box outlives the press that dismisses it. A press that dispatches a box draws it once more, without the mark, in the state it stores. The dialog state machine then steps that state on by one (<code>0x80039C5C..0x80039C74</code>: <code>0</code> / <code>3</code> / <code>6</code> / <code>9</code> to <code>1</code> / <code>4</code> / <code>7</code> / <code>0xA</code>) before running the record past the box. How long the box then stays depends on the byte:</p>
   <ul class="bullets">
-    <li><strong>After <code>0x25</code></strong> the idle state <code>1</code> draws nothing, so the box lasts the press's own frame.</li>
-    <li><strong>After <code>0x24</code></strong> the idle state <code>4</code> keeps the rows (<code>0x801D8708</code>) and goes on drawing them while the record runs its opcodes, until the state machine loads the next line (<code>4</code> to <code>5</code>, <code>0x80039FD0..0x8003A000</code>).</li>
-    <li><strong>A byte outside the table</strong> stores <code>9</code> like <code>0x48</code> (<code>li a2,0x9</code> at <code>0x801D8FE0</code>, stored before the byte is tested), so the box collapses.</li>
-    <li><strong>After <code>0x4C FF</code></strong> the idle <code>7</code> clears the rows and still takes the box branch, so it leaves an empty frame up until the next line.</li>
-    <li><strong>A picker's commit</strong> dispatches the same way on its continuation byte (<code>0x801D9530..0x801D95A4</code>): it stores <code>0</code>, then <code>3</code> for a raw <code>0x24</code>, <code>9</code> for <code>0x48</code> or <code>6</code> for <code>0x4C FF</code>.</li>
+    <li>After <code>0x25</code> the idle state <code>1</code> draws nothing, so the box lasts the press's own frame.</li>
+    <li>After <code>0x24</code> the idle state <code>4</code> keeps the rows (<code>0x801D8708</code>) and goes on drawing them while the record runs its opcodes, until the state machine loads the next line (<code>4</code> to <code>5</code>, <code>0x80039FD0..0x8003A000</code>).</li>
+    <li>A byte outside the table stores <code>9</code> like <code>0x48</code> (<code>li a2,0x9</code> at <code>0x801D8FE0</code>, stored before the byte is tested), so the box collapses.</li>
+    <li>After <code>0x4C FF</code> the idle <code>7</code> clears the rows and still takes the box branch, so it leaves an empty frame up until the next line.</li>
+    <li>A picker's commit dispatches the same way on its continuation byte (<code>0x801D9530..0x801D95A4</code>): it stores <code>0</code>, then <code>3</code> for a raw <code>0x24</code>, <code>9</code> for <code>0x48</code> or <code>6</code> for <code>0x4C FF</code>.</li>
   </ul>
-  <p>An inn shows the last case. <code>retock</code>'s innkeeper ends its stay offer on <code>2A .. 24</code>, so "Do you want to stay the night?" stays up, with no picker, through Vahn's nod on "Yes" (<code>A2 F8 04</code>, <code>AD F8 08</code>) until "Thank you!" loads beneath it.</p>
+  <p>An inn is an example of the last case. <code>retock</code>'s innkeeper ends its stay offer on <code>2A .. 24</code>, so "Do you want to stay the night?" stays up, with no picker, through Vahn's nod on "Yes" (<code>A2 F8 04</code>, <code>AD F8 08</code>) until "Thank you!" loads beneath it.</p>
   <p>In the port, the dismissed panel's rows are kept as <code>InlineDialogue::held_box</code> / <code>CutsceneTimeline::held_box</code> (<code>OwnedDialogPanel::held_after_press</code>): until the next line for a <code>0x24</code>, for one tick otherwise. Both hosts draw the held panel when no box is typing.</p>
   <p>The next line goes on in the same window (<code>OwnedDialogPanel::resumed_at_segment</code>): the dialog state machine adds one to the idle <code>4</code> as it stores the line (<code>0x80039FDC..0x80039FF0</code>), and state <code>5</code> types beneath the held rows or scrolls first when they fill the window. The <code>0xA</code> collapse and the empty <code>7</code> frame are drawn for that one tick as the plain box.</p>
 
-  <h3 id="picker-opens-on-the-press">A menu opens on the press, not before it</h3>
+  <h3 id="picker-opens-on-the-press">Opening a menu</h3>
   <p>The picker states are reached only through this press. A prompt that ends on a picker open byte waits in <code>0x19</code> with the advance hand like any other page, and the menu opens on the confirm.</p>
   <p>The stores of <code>0x11</code> / <code>0x13</code> / <code>0x15</code> / <code>0x17</code> at <code>0x801D9058..0x801D909C</code> are the only writers of those four states in the pager, and they sit behind <code>0x19</code>'s press test (<code>0x801D8FCC..0x801D8FD0</code>).</p>
   <p>The engine does the same: <code>OwnedDialogPanel</code> leaves a picker prompt waiting, <code>advance_page</code> (the press) opens the menu and the next confirm commits the choice. The <code>--simple-dialogue</code> fallback panel keeps an immediate open (<code>opening_menu_at_wait</code>), because its host has no page-turn press.</p>
@@ -417,10 +414,10 @@
   <p>The engine runs it as <code>OwnedDialogPanel::tick_at_auto</code> over <code>World::dialog.auto_press</code>, which the op writes; every World dialog path treats the fired press as the player's confirm.</p>
 </section>
 
-<section class="doc-section" id="between-two-boxes" data-doc-sub="between-two-boxes-the-collapse-and-the-rest">
-  <h2>Between two boxes</h2>
-  <p>A press that ends a box does not make it vanish. State <code>0xA</code> ramps the box shut by <code>step &lt;&lt; 9</code> a call up to <code>0x1000</code>; the call that finds it there stores the idle state and a rest word of <code>0x18</code>. At the head of every call the pager counts that word down by the frame step and leaves before doing anything else until it reads zero (<code>0x801D8630..0x801D864C</code>, <code>0x801D92A4..0x801D92F0</code>).</p>
-  <p>So the pager rests after every closed box, and a box a script opens inside the rest sits in its load state and types nothing. At frame step 2 the first live call is the eighteenth after the press, 36 vsyncs on; at step 3 the thirteenth.</p>
+<section class="doc-section" id="between-two-boxes" data-doc-sub="delay-between-boxes">
+  <h2>Delay between boxes</h2>
+  <p>A box closes over several frames. State <code>0xA</code> ramps the box shut by <code>step &lt;&lt; 9</code> a call up to <code>0x1000</code>; the call that finds it there stores the idle state and a rest word of <code>0x18</code>. At the head of every call the pager counts that word down by the frame step and returns before doing anything else until it reads zero (<code>0x801D8630..0x801D864C</code>, <code>0x801D92A4..0x801D92F0</code>).</p>
+  <p>The pager therefore pauses (a rest) after every closed box, and a box that a script opens during the rest stays in its load state and types nothing. At frame step 2 the first live call is the eighteenth after the press, 36 vsyncs on; at step 3 the thirteenth.</p>
   <div class="table-wrap"><table class="compact">
     <thead><tr><th><code>garmel</code> before the Zeto fight, step 2</th><th>Vsync</th></tr></thead>
     <tbody>
@@ -431,16 +428,16 @@
     </tbody>
   </table></div>
   <p>A <code>0x24</code> continuation, a <code>0x25</code> teardown and a <code>4C FF</code> (state <code>6</code>) neither collapse nor rest, so the line behind a <code>4C FF</code> types on the second call in the box still up. A page turn is dispatched in the call that reads the press: the next call loads the line. A picker's commit stores the idle state before it tests its continuation byte (<code>0x801D9548</code>), so it collapses and rests on a <code>0x48</code> continuation only: the box after a <em>Yes</em> that continues on a label loads at once. The port keeps the clock as <code>dialog_window::PagerRest</code>, one call a game frame.</p>
-  <p>A rested call is a return at the pager's head (<code>0x801D8630..0x801D864C</code>), not a missing call, so a box the record opens inside the rest keeps the game frame's call grid and takes its first live call on the frame the rest runs out on. The port keeps that grid by running every pager call on a game frame (below): <code>jouind</code> <code>P2[4]</code>'s second box waits from vsync 1756, as on retail. A separate count of the rested calls (<code>pager_rest_cadence</code>, retired) moved no cutscene film once the calls sat on the frames.</p>
-  <h3 id="the-pager-on-the-game-frames" data-doc-sub="the-pager-on-the-game-frames">The pager on the game frames</h3>
-  <p>The pager is a list-0 actor, so every call it makes is a game frame's. The panel counts vsyncs since its last call, and that count leaves the frame grid whenever the step changes inside a box or a rest holds it: <code>teien</code> <code>P2[1]</code>'s second box reads <code>0x19</code> on vsync <code>230</code>, between the frames that open on <code>228</code> and <code>231</code>, against retail's <code>228</code>, and the page behind it lands a frame late. <code>WorldToggles::pager_frame_phase</code> (on; <code>LEGAIA_PAGER_FRAME_PHASE=0</code> lowers it) seats the call on the vsync a game frame opens.</p>
+  <p>During the rest the pager is still called and returns at its head (<code>0x801D8630..0x801D864C</code>), so a box the record opens inside the rest keeps the game frame's call grid and takes its first live call on the frame the rest runs out on. The port keeps that grid by running every pager call on a game frame (below): <code>jouind</code> <code>P2[4]</code>'s second box waits from vsync 1756, as on retail. </p>
+  <h3 id="the-pager-on-the-game-frames" data-doc-sub="pager-timing-in-game-frames">Pager timing in game frames</h3>
+  <p>The pager is a list-0 actor, so it is called once per game frame. The panel counts vsyncs since its last call, and that count leaves the frame grid whenever the step changes inside a box or a rest holds it: <code>teien</code> <code>P2[1]</code>'s second box reads <code>0x19</code> on vsync <code>230</code>, between the frames that open on <code>228</code> and <code>231</code>, against retail's <code>228</code>, and the page behind it lands a frame late. <code>WorldToggles::pager_frame_phase</code> (on; <code>LEGAIA_PAGER_FRAME_PHASE=0</code> lowers it) seats the call on the vsync a game frame opens.</p>
   <p>Over the cutscene films the boxes then wait and page on retail's vsyncs, and the summed last-op lag falls from <code>155</code> to <code>148</code> vsyncs (<code>teien</code> <code>P2[1]</code> <code>6</code> to <code>0</code>, <code>noaru</code> <code>P2[31]</code> <code>20</code> to <code>14</code>). Films the field frame cost already runs early lose the late page that hid it (<code>korb3</code> <code>P2[2]</code> <code>-3</code> to <code>-6</code>, <code>conc2</code> <code>P2[12]</code> <code>2</code> to <code>-5</code>).</p>
-  <h3 id="where-the-press-is-read" data-doc-sub="where-the-press-is-read">Where the press is read</h3>
+  <h3 id="where-the-press-is-read" data-doc-sub="input-read">Input read</h3>
   <p>The pager reads the frame's newly pressed bits once, at its head, and dispatches on the state it entered with.</p>
   <ul class="bullets">
-    <li><strong>A press is the entering state's.</strong> Every arm that stores the page wait leaves for the common tail, so the wait's press test first runs on the next call. A press on the frame that types or scrolls the last row in only raises the skip speed; under a held mash a page waits for the press after that one.</li>
-    <li><strong>A skip acts in the call that reads it,</strong> two vsyncs after the frame whose pad builder latched it at step 2.</li>
-    <li><strong>Which call reads a press depends on the frame before's cost.</strong> The pad builder samples the pad as the frame body ends, so a press that starts on a frame's opening vsync reaches the next frame when the frame costs a vsync or more (<code>263</code> hblanks) and the frame after when it costs less. Nilboa's box at vsync <code>1612</code> in the Nivora cutscene opens on a press: retail's frames cost <code>271</code> to <code>277</code> hblanks, the box's opening call spends the press and the page types on to the next one. A frame priced under <code>263</code> reads it a frame later, over the typing page, which skips it, and the record runs on a mash period early.</li>
+    <li>A press is the entering state's. Every arm that stores the page wait leaves for the common tail, so the wait's press test first runs on the next call. A press on the frame that types or scrolls the last row in only raises the skip speed; under a held mash a page waits for the press after that one.</li>
+    <li>A skip acts in the call that reads it, two vsyncs after the frame whose pad builder latched it at step 2.</li>
+    <li>Which call reads a press depends on the frame before's cost. The pad builder samples the pad as the frame body ends, so a press that starts on a frame's opening vsync reaches the next frame when the frame costs a vsync or more (<code>263</code> hblanks) and the frame after when it costs less. Nilboa's box at vsync <code>1612</code> in the Nivora cutscene opens on a press: retail's frames cost <code>271</code> to <code>277</code> hblanks, the box's opening call spends the press and the page types on to the next one. A frame priced under <code>263</code> reads it a frame later, over the typing page, which skips it, and the record runs on a mash period early.</li>
   </ul>
   <p>The port keeps both on retail's pad pipeline; with the immediate pad a press is delivered on its own vsync and read by the call after. A three-page town talk filmed under a Cross mash reaches every page wait within a vsync of retail's.</p>
 </section>
@@ -449,20 +446,20 @@
   <h2>Choice menus (pickers)</h2>
   <p>Four open bytes - <code>0x27</code>, <code>0x28</code>, <code>0x29</code> and <code>0x2A</code> - open a menu of 2, 3, 4 and 2 options.</p>
   <ul class="bullets">
-    <li><strong>The open byte is matched as <code>byte &amp; 0x7F</code>,</strong> so both the bare <code>0x27..0x2A</code> form and the high-bit <code>0xA7..0xAA</code> form are accepted; the field corpus stores the bare form.</li>
-    <li><strong>Each picker arm computes the box rect from N</strong> with immediates (<a href="#box-geometry">above</a>; there is no per-N table) and clamps the choice cursor at <code>*(DAT_801c6ea4 + 0xc)</code>.</li>
-    <li><strong>On confirm</strong> in the picker (<code>case 0x12</code> / <code>0x14</code> / <code>0x16</code> / <code>0x18</code>) the pager reads the continuation byte at <code>pbVar14[N*2 + 1]</code>, past the N-option jump table, through the same <code>0x24</code> / <code>0x48</code> / <code>0x4C 0xFF</code> dispatch as a page, and advances. The chosen index lives in <code>*(DAT_801c6ea4 + 0xc)</code>.</li>
+    <li>The open byte is matched as <code>byte &amp; 0x7F</code>, so both the bare <code>0x27..0x2A</code> form and the high-bit <code>0xA7..0xAA</code> form are accepted; the field corpus stores the bare form.</li>
+    <li>Each picker arm computes the box rect from N with immediates (<a href="#box-geometry">above</a>; there is no per-N table) and clamps the choice cursor at <code>*(DAT_801c6ea4 + 0xc)</code>.</li>
+    <li>On confirm in the picker (<code>case 0x12</code> / <code>0x14</code> / <code>0x16</code> / <code>0x18</code>) the pager reads the continuation byte at <code>pbVar14[N*2 + 1]</code>, past the N-option jump table, through the same <code>0x24</code> / <code>0x48</code> / <code>0x4C 0xFF</code> dispatch as a page, and advances. The chosen index lives in <code>*(DAT_801c6ea4 + 0xc)</code>.</li>
   </ul>
   <aside class="callout callout-trap">
-    <p class="callout-title">Trap: a decoder that stops at <code>0x29</code> finds no inn menus</p>
-    <p>Every inn's Yes / No offer is a <code>0x2A</code> picker (<a href="../subsystems/inn.html#trigger">inn</a>), so the open-byte range is <code>0x27..0x2A</code>, not <code>0x27..0x29</code>. <code>0x2A</code> is a fourth open byte, a real 2-option picker whose cursor clamps instead of wrapping - not a bare resize.</p>
+    <p class="callout-title">Open byte <code>0x2A</code></p>
+    <p>Every inn's Yes / No offer is a <code>0x2A</code> picker (<a href="../subsystems/inn.html#trigger">inn</a>), so the open-byte range is <code>0x27..0x2A</code>. <code>0x2A</code> opens a 2-option picker whose cursor stops at the ends and does not wrap.</p>
   </aside>
   <details class="disclosure"><summary>Evidence that <code>0x2A</code> is a live 2-option picker</summary><div class="disclosure-body">
     <ul class="bullets">
-      <li><strong>Arity.</strong> It is not in the dispatch chain, which only names the entry state. It is in the shared picker-cursor handler at <code>0x801D941C</code>, which reads the option count off the <em>active</em> state: <code>li t1,0x2</code> as the fall-through, <code>0x16</code> &rarr; 3, <code>0x18</code> &rarr; 4. State <code>0x12</code> therefore takes the 2 arm, the same count <code>0x27</code>'s <code>0x14</code> takes.</li>
-      <li><strong>Clamp.</strong> The same handler's <code>bne v1,0x12</code> carve-outs at <code>0x801D9474</code> and <code>0x801D94D0</code> make its cursor clamp at both ends where every other picker wraps.</li>
-      <li><strong>Jump table.</strong> The inline-script control handler <code>FUN_80038050</code> lists <code>case 0x2a</code> alongside <code>0x27</code> / <code>0x28</code> / <code>0x29</code> in the arm that applies the chosen option's relative jump, so a <code>0x2A</code> region is read as a jump table by the code that branches on it.</li>
-      <li><strong>Corpus.</strong> Retail <code>0x2A</code> sites carry exactly two jump entries, a valid continuation byte at <code>O+5</code>, and two label segments after it.</li>
+      <li>Arity: it is not in the dispatch chain, which only names the entry state. It is in the shared picker-cursor handler at <code>0x801D941C</code>, which reads the option count off the <em>active</em> state: <code>li t1,0x2</code> as the fall-through, <code>0x16</code> &rarr; 3, <code>0x18</code> &rarr; 4. State <code>0x12</code> therefore takes the 2 arm, the same count <code>0x27</code>'s <code>0x14</code> takes.</li>
+      <li>Clamp: the same handler's <code>bne v1,0x12</code> carve-outs at <code>0x801D9474</code> and <code>0x801D94D0</code> make its cursor clamp at both ends where every other picker wraps.</li>
+      <li>Jump table: the inline-script control handler <code>FUN_80038050</code> lists <code>case 0x2a</code> alongside <code>0x27</code> / <code>0x28</code> / <code>0x29</code> in the arm that applies the chosen option's relative jump, so a <code>0x2A</code> region is read as a jump table by the code that branches on it.</li>
+      <li>Corpus: retail <code>0x2A</code> sites carry exactly two jump entries, a valid continuation byte at <code>O+5</code>, and two label segments after it.</li>
     </ul>
   </div></details>
 
@@ -486,26 +483,26 @@
     </tbody>
   </table></div>
   <ul class="bullets">
-    <li><strong>Labels are ordinary segments.</strong> They are standard <code>0x1F</code>-lead glyph segments located <em>after</em> the continuation byte; the pager render loop measures each with <code>FUN_8003CA38</code> and draws it with <code>FUN_80036888</code>, under the prompt at a 15-px row pitch.</li>
-    <li><strong>Two continuation forms.</strong> The byte at <code>O+N*2+1</code> is either a post-page dispatch byte before the labels, or the first label's <code>0x1F</code> lead directly - an <em>immediate-labels</em> menu with no post-page continuation.</li>
-    <li><strong>Examples.</strong> The <code>izumi</code> book menu uses the dispatch-byte form. Rim Elm's Tetsu spar menu (and <code>town01</code>'s other pickers) use the immediate-labels form: open <code>0x29</code>, 4 jump entries, then the labels - option 2, "I want to practice with you.", is the training fight.</li>
-    <li><strong>The parser accepts both.</strong> <code>parse_picker_at</code> is pinned live by <code>scripts/pcsx-redux/autorun_tetsu_picker_data.lua</code> (the spar dialogue buffer) and by the disc-gated <code>tetsu_spar_picker_disc</code>.</li>
+    <li>Labels are ordinary segments: they are standard <code>0x1F</code>-lead glyph segments located <em>after</em> the continuation byte; the pager render loop measures each with <code>FUN_8003CA38</code> and draws it with <code>FUN_80036888</code>, under the prompt at a 15-px row pitch.</li>
+    <li>Two continuation forms: the byte at <code>O+N*2+1</code> is either a post-page dispatch byte before the labels, or the first label's <code>0x1F</code> lead directly - an <em>immediate-labels</em> menu with no post-page continuation.</li>
+    <li>Examples: the <code>izumi</code> book menu uses the dispatch-byte form. Rim Elm's Tetsu spar menu (and <code>town01</code>'s other pickers) use the immediate-labels form: open <code>0x29</code>, 4 jump entries, then the labels - option 2, "I want to practice with you.", is the training fight.</li>
+    <li>The parser accepts both: <code>parse_picker_at</code> is pinned live by <code>scripts/pcsx-redux/autorun_tetsu_picker_data.lua</code> (the spar dialogue buffer) and by the disc-gated <code>tetsu_spar_picker_disc</code>.</li>
   </ul>
-  <h4 id="picker-jumps">The jump entries are relative to their own position</h4>
+  <h4 id="picker-jumps">Jump entries</h4>
   <p>Each 2-byte entry is a signed 16-bit little-endian relative jump. The inline-script control handler <code>FUN_80038050</code> (the per-actor <code>actor[+0x90]</code> script stepper, distinct from the pager) applies it on confirm: it reads the cursor at <code>DAT_801C6EA4+0xC</code> and sets the script PC <code>actor[+0x9E]</code> to</p>
 <pre><code>new_pc = (O + 1 + index*2) + i16_LE(entry[index])</code></pre>
-  <p>So the displacement is relative to the start of that option's own 2-byte entry.</p>
-  <p>This is pinned empirically. Across the four story-branch re-emissions of the <code>izumi</code> book menu, all four option entries shift by an identical per-emission delta (-518 / -564 / -549) - the signature of relative addressing to a moving site - and every decoded option across the field corpus jumps to a byte inside its own script.</p>
+  <p>The displacement is therefore relative to the start of that option's own 2-byte entry.</p>
+  <p>The data confirms this. Across the four story-branch re-emissions of the <code>izumi</code> book menu, all four option entries shift by an identical per-emission delta (-518 / -564 / -549), as relative addressing to a moving site would give, and every decoded option across the field corpus jumps to a byte inside its own script.</p>
   <p>Parser: <code>legaia_mes::picker</code> (<code>scan_pickers</code> / <code>parse_picker_at</code> + <code>Picker::jump_target</code>); disc-gated regression <code>field_dialog_pickers_disc</code>.</p>
 
   <h3 id="picker-slide">The picker slide (states <code>0x11</code> / <code>0x13</code> / <code>0x15</code> / <code>0x17</code>)</h3>
-  <p>No menu takes input on the press that opens it. The odd picker states are a <strong>slide</strong>: the box moves from off screen to its rect over a span of 24 frame-step units, and only the even state after it takes input. Nothing resizes - width and height are constant from the first drawn frame.</p>
+  <p>The odd picker states are a slide, and a menu takes no input until it ends: the box moves from off screen to its rect over a span of 24 frame-step units, and only the even state after it takes input. The box does not change size.</p>
   <p>The jump table at <code>0x801CEBC0</code> sends <code>0x11</code> to <code>0x801D92F4</code>, and <code>0x13</code> / <code>0x15</code> / <code>0x17</code> to one shared handler at <code>0x801D9350</code>; the input states <code>0x12</code> / <code>0x14</code> / <code>0x16</code> / <code>0x18</code> all go to <code>0x801D941C</code>.</p>
   <ol class="bullets">
-    <li><strong>The press.</strong> Every confirm in <code>0x19</code> stores the sentinel <code>+0x54 = 0x309</code> and zeroes <code>+0x14</code> / <code>+0x16</code> / <code>+0x18</code> on the pager actor (<code>0x801D90A0..0x801D90B8</code>), whatever state it picked. The stores follow the dispatch, so a page turn leaves the sentinel behind as well.</li>
-    <li><strong>The first call</strong> in the odd state sees <code>+0x54 == 0x309</code> and initialises the slide: span <code>+0x50 = 0x18</code>, count <code>+0x54 = 0x18</code>, start <code>(+0x3C, +0x3E)</code>, target <code>(+0x14, +0x16)</code>, size <code>(+0x24, +0x26)</code>.</li>
-    <li><strong>Every later call</strong> subtracts the frame step from the count; the call that takes it to zero or below stores 0 and steps to the even state (<code>0x801D93F4..0x801D9418</code>).</li>
-    <li><strong>The zeroing call does not read input.</strong> It branches straight to the draw (<code>j 0x801D95AC</code> at <code>0x801D9414</code>), past the cursor handler, so the first call that can read Up / Down or confirm is the one after it. The option hand is already up on the zeroing call.</li>
+    <li>The press: every confirm in <code>0x19</code> stores the sentinel <code>+0x54 = 0x309</code> and zeroes <code>+0x14</code> / <code>+0x16</code> / <code>+0x18</code> on the pager actor (<code>0x801D90A0..0x801D90B8</code>), whatever state it picked. The stores follow the dispatch, so a page turn leaves the sentinel behind as well.</li>
+    <li>The first call in the odd state sees <code>+0x54 == 0x309</code> and initialises the slide: span <code>+0x50 = 0x18</code>, count <code>+0x54 = 0x18</code>, start <code>(+0x3C, +0x3E)</code>, target <code>(+0x14, +0x16)</code>, size <code>(+0x24, +0x26)</code>.</li>
+    <li>Every later call subtracts the frame step from the count; the call that takes it to zero or below stores 0 and steps to the even state (<code>0x801D93F4..0x801D9418</code>).</li>
+    <li>The zeroing call does not read input. It branches straight to the draw (<code>j 0x801D95AC</code> at <code>0x801D9414</code>), past the cursor handler, so the first call that can read Up / Down or confirm is the one after it. The option hand is already up on the zeroing call.</li>
   </ol>
   <div class="table-wrap"><table>
     <thead><tr><th>Open byte</th><th>Start</th><th>Target and size</th><th>Enters from</th></tr></thead>
@@ -515,7 +512,7 @@
     </tbody>
   </table></div>
   <p>The draw (<code>0x801D9A08..0x801D9ADC</code>) skips the picker box while the count is the sentinel. Otherwise it places the box at <code>target + (start - target) * count / span</code> per axis (signed division, truncating), with the labels at <code>x + 0x10</code> and a 15-px pitch, so the labels travel with the box. The option hand (<code>FUN_8002B994</code> kind 0) is drawn only once the count is 0 (<code>0x801D9BB4..0x801D9BE4</code>).</p>
-  <h4 id="slide-captures">Two captures of the slide</h4>
+  <h4 id="slide-captures">Captures of the slide</h4>
   <p>A PCSX-Redux capture from <code>retock_inn_stay_prompt</code> - the retock innkeeper's stay offer, parked on the <code>0x19</code> entry of the page that ends on <code>0x2A</code> - runs it at frame step 2, twelve pager calls at the field's 30 fps (<code>autorun_dialog_picker_open.lua</code>, which logs the pager actor's slide fields and the box origin the draw formula gives them):</p>
   <div class="table-wrap"><table>
     <thead><tr><th>Pager call</th><th>State</th><th>Count</th><th>Box origin</th></tr></thead>
@@ -554,27 +551,27 @@
   <p>The reset is the script runner's: each time <code>FUN_80039B7C</code> hands a line to the pager it copies the preset word <code>+0xE</code> into the cursor and zeroes the preset (<code>lhu v1,0xe(v0)</code> / <code>sh zero,0xe(v0)</code> / <code>sh v1,0xc(v0)</code> at <code>0x80039F90..0x80039F98</code>). Two consequences:</p>
   <ul class="bullets">
     <li>Every picker therefore opens on row 0, unless op <code>4C E0 &lt;n&gt;</code> with <code>n &gt;= 100</code> set the preset to <code>n - 100</code> ahead of it (<a href="../subsystems/script-vm-menuctrl.html">op 0x4C</a>). <code>izumi</code>'s statue pages do (<code>4C E0 65</code> .. <code>67</code>), the only carriers on the disc.</li>
-    <li>A box carried on over a <code>0x24</code> continuation keeps its rows but not its cursor: <code>teien</code>'s Mist question ("You're the ones who got rid of the Mist, right?") loops back to itself on No, and the second ask opens on Yes.</li>
+    <li>A box continued over a <code>0x24</code> keeps its rows, and the cursor is set again: <code>teien</code>'s Mist question ("You're the ones who got rid of the Mist, right?") loops back to itself on No, and the second ask opens on Yes.</li>
   </ul>
   <p>Port: <code>OwnedDialogPanel::seat_picker_cursor</code>, called with the spent preset from <code>World::apply_dialog_window_format</code> on every line load.</p>
 
   <h3 id="pickers-in-the-port">Pickers in the port</h3>
   <ul class="bullets">
-    <li><strong>Attach.</strong> <code>engine_dialog::dialog::OwnedDialogPanel::from_inline_dialog</code> attaches the picker when it immediately follows the box's prompt segment (<code>legaia_mes::picker</code> decodes it).</li>
-    <li><strong>Draw and confirm.</strong> <code>legaia-engine play-window</code> draws the option labels under the prompt with an Up / Down cursor. A confirm press runs <code>OwnedDialogPanel::confirm_menu</code>, the engine port of <code>FUN_80038050</code>: it applies the chosen option's relative jump, resumes typing at that branch's reply segment, and re-attaches a nested menu if one follows.</li>
-    <li><strong>The faithful path.</strong> <code>engine_field::inline_dialogue</code> (<code>World::step_inline_dialogue</code>, the port of the dialog state machine <code>FUN_80039B7C</code>; crate <code>engine-field</code>) drives the whole inline interaction script through the real field VM. It executes the control bytecode between text segments (story-flag tests, <code>SET</code> / <code>CLEAR</code> flag ops, scene changes) and only pauses at each <code>0x1F</code> segment to show a box, so a chosen option's branch handler runs its side effects before the reply.</li>
-    <li><strong>The toggle.</strong> That path is gated by <code>World::toggles.use_vm_dialogue</code>: default <code>false</code> at the engine-core level, enabled by default in <code>legaia-engine play-window</code>, with <code>--simple-dialogue</code> opting back into the simplified typewriter.</li>
+    <li>Attach: <code>engine_dialog::dialog::OwnedDialogPanel::from_inline_dialog</code> attaches the picker when it immediately follows the box's prompt segment (<code>legaia_mes::picker</code> decodes it).</li>
+    <li>Draw and confirm: <code>legaia-engine play-window</code> draws the option labels under the prompt with an Up / Down cursor. A confirm press runs <code>OwnedDialogPanel::confirm_menu</code>, the engine port of <code>FUN_80038050</code>: it applies the chosen option's relative jump, resumes typing at that branch's reply segment, and re-attaches a nested menu if one follows.</li>
+    <li>Script path: <code>engine_field::inline_dialogue</code> (<code>World::step_inline_dialogue</code>, the port of the dialog state machine <code>FUN_80039B7C</code>; crate <code>engine-field</code>) drives the whole inline interaction script through the real field VM. It executes the control bytecode between text segments (story-flag tests, <code>SET</code> / <code>CLEAR</code> flag ops, scene changes) and only pauses at each <code>0x1F</code> segment to show a box, so a chosen option's branch handler runs its side effects before the reply.</li>
+    <li>The toggle: that path is gated by <code>World::toggles.use_vm_dialogue</code>: default <code>false</code> at the engine-core level, enabled by default in <code>legaia-engine play-window</code>, with <code>--simple-dialogue</code> opting back into the simplified typewriter.</li>
   </ul>
 </section>
 
 <section class="doc-section" id="how-we-know">
-  <h2>How we know</h2>
+  <h2>Evidence</h2>
   <p>The four interpreter functions are statically linked in <code>SCUS_942.54</code>; the pager and pickers are traced in the dialog overlay and pinned on disc bytes.</p>
   <details class="disclosure">
     <summary>Provenance: the four interpreters, the pager, the picker handlers and the box emitter</summary>
     <div class="disclosure-body">
   <table>
-    <thead><tr><th>Function</th><th>Address</th><th>What it proves</th><th>Dump</th></tr></thead>
+    <thead><tr><th>Function</th><th>Address</th><th>What it establishes</th><th>Dump</th></tr></thead>
     <tbody>
       <tr><td>Stride walker</td><td><code>FUN_8003CA38</code></td><td>Byte classification: terminator <code>&lt;= 0x1E</code>, <code>(b &amp; 0xF0) == 0xC0</code> is 2-byte</td><td><code>funcs/8003ca38.txt</code></td></tr>
       <tr><td>Glyph counter</td><td><code>FUN_80036044</code></td><td>Returns a glyph count over a counter advanced only by 1 or an expanded-substitution count; substitution gate <code>(b + 0x40) &lt; 8</code>; name-table pointers <code>0x80084708 + XX*0x414</code>, <code>PTR_DAT_8007436C</code>, <code>PTR_s_Magic_800754D0</code>, <code>DAT_80075EC4</code>, <code>DAT_80073F24</code></td><td><code>funcs/80036044.txt</code></td></tr>
@@ -591,9 +588,9 @@
     </div>
   </details>
   <aside class="callout callout-trap">
-    <p class="callout-title">Trap: field dialogue has no dedicated opcode</p>
-    <p>It is the actor's inline interaction-script MES text, shown by the actor-dialog state machine <code>FUN_80039b7c</code> and the pager <code>FUN_801D84D0</code>, and triggered by the touch / button-press interaction rather than an opcode (op <code>0x3E</code> with <code>op0 &lt; 100</code> is the scripted-battle install; <a href="../subsystems/script-vm.html#dialogue">field script VM &sect; dialogue</a>).</p>
-    <p>Op <code>0x3F</code> is the named scene change, not a dialog op, and <code>FUN_8001FD44</code> is the scene-change packet - not one of the four MES interpreter functions (<a href="../reference/functions.html">function directory</a>).</p>
+    <p class="callout-title">Opening a dialogue</p>
+    <p>Field dialogue has no dedicated opcode. It is the actor's inline interaction-script MES text, shown by the actor-dialog state machine <code>FUN_80039b7c</code> and the pager <code>FUN_801D84D0</code>, and triggered by the touch / button-press interaction (op <code>0x3E</code> with <code>op0 &lt; 100</code> is the scripted-battle install; <a href="../subsystems/script-vm.html#dialogue">field script VM &sect; dialogue</a>).</p>
+    <p>Op <code>0x3F</code> is the named scene change, and <code>FUN_8001FD44</code> is the scene-change packet (<a href="../reference/functions.html">function directory</a>).</p>
   </aside>
 </section>
 

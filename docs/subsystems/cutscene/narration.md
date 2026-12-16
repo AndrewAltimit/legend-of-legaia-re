@@ -63,7 +63,7 @@ The card's rows are placed as a box's are. Retail recordings of `map01`'s card o
 Spanish disc put the ink of its three lines at `y = 92`, `107` and `122` (the pager's 15-line row
 pitch) from one shared left edge at `x = 56`, and the lines measure with the pager's glyph padding
 of `1`; on a PAL disc that padding selects the dialog face
-([`pal-builds.md`](../../reference/pal-builds.md#two-faces)). The engine's overlay draws them so
+([`pal-builds.md`](../../reference/pal-builds.md#two-glyph-pages)). The engine's overlay draws them so
 (`cutscene_text_stage_draws`). Grade `capture`.
 
 Five rules follow from the card being the pager's box:

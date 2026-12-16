@@ -5,7 +5,7 @@ Twenty rows of two signed halfwords in the battle-action overlay's data tail
 party member's swing animation plays. Each row is a camera offset the arm adds
 into the pose it hands the tween builder.
 
-The second halfword is **not** a later phase of the same swing. `ctx[+0x26D]`,
+The second halfword is not a later phase of the same swing. `ctx[+0x26D]`,
 the byte that selects the column, has exactly one writer in the corpus -
 `FUN_8004E13C` in `SCUS_942.54` (`0x8004E2DC`), which stores `rand() % 2`
 on every call. It is called from the anim commit `FUN_8004AD80` (`0x8004BE28`)
@@ -14,8 +14,8 @@ byte is non-zero; its other store - `ctx[+0x6DA] = (rand() % 2) * 0x800 +
 0x280` with `ctx[+0xD] = 0` - is gated harder (`0x8004E25C..0x8004E280`: the
 byte is `2`, the previous commit's `ctx[+0x243]` was not, and `ctx[+0x13] <
 3`), which is the party attacker's first swing-clip commit. So a row holds
-**two alternative offsets and retail coin-flips between them at each such
-commit**, which is why the same swing frames from two visibly different
+two alternative offsets and retail coin-flips between them at each such
+commit, which is why the same swing frames from two visibly different
 angles on successive turns. `FUN_801D5854` forces the column to `0` when the
 acting character id is `3` (`0x801D6A5C`).
 
@@ -53,8 +53,7 @@ One read escapes the cursor entirely: `0x801D7F94` reads `0x801F4E58`
 directly - row 18, column 0 - so Gala's `0x1D` arm folds a fixed column in its
 `cursor == 0` branch rather than the one the coin flip picked.
 
-Retail indexes with a **fixed** displacement off a cursor-shifted base, so an
-out-of-range cursor would silently read the next row's first halfword. That
+Retail indexes with a **fixed** displacement off a cursor-shifted base, so an out-of-range cursor would read the next row's first halfword. That
 cannot happen in the dumped arms; the parser refuses it rather than reproducing
 the over-read.
 
@@ -63,11 +62,11 @@ the over-read.
 Two independent measurements agree on twenty rows, and neither is a guess about
 where the data "looks like it stops":
 
-- **Which rows the code reads.** Sweeping every `0x801F4E10` base computation
+- Which rows the code reads. Sweeping every `0x801F4E10` base computation
   in `overlay_battle_action_801d71b8.txt` and collecting the `lhu`
   displacements off the pointer each one forms yields `0x00, 0x04, …, 0x4C` -
   dense, twenty rows, nothing above `0x4C`.
-- **Where the values stop.** `0x801F4E10..0x801F4E5F` reads as camera offsets;
+- Where the values stop: `0x801F4E10..0x801F4E5F` reads as camera offsets;
   the halfword pair at `0x801F4E60` is `(0, 0)` and no arm addresses it.
 
 The neighbours pin it from both sides: the per-character camera-height table is
@@ -113,7 +112,9 @@ accumulator are summed first and the **sum** is subtracted from the yaw
 `0x801D81FC` - read no row at all and are built from literals and multiples of
 the `ctx[+0x26E]` ramp.
 
-## Who reads it: three jump tables, not one
+<a id="who-reads-it-three-jump-tables-not-one"></a>
+
+## Readers: three jump tables
 
 `FUN_801D71B8` dispatches on the character id `DAT_8007BD10[ctx[+0x13]]` and
 then on `actor[+0x1DB] - 0x1A`, through a table that is **per character**.
@@ -141,7 +142,9 @@ arm bodies exist. "Seventeen per-art arms" is character `1`'s table bound, not
 a property of all three: the bounds are `sltiu v0,v1,0x11` / `0x14` / `0x11` at
 `0x801D72E0` / `0x801D76C4` / `0x801D7B24`.
 
-### There is no spare arm
+<a id="there-is-no-spare-arm"></a>
+
+### Arm usage
 
 The thirteen arm bodies and the seventeen live slots cover each other exactly:
 every arm is some slot's target, and **no arm is reached from two different
@@ -157,7 +160,9 @@ to that arm - a moved `slti` threshold, a changed row fold - follows the alias
 into that other art. **Exchanging** two slots' targets keeps the live set and
 every arm's slot count unchanged; retargeting one does not.
 
-## The cursor cascade: each arm's thresholds are clip-sized literals
+<a id="the-cursor-cascade-each-arms-thresholds-are-clip-sized-literals"></a>
+
+## Cursor thresholds
 
 Nine of the thirteen arms load the animation cursor `actor[+0x22C][+0x68]`
 and run a cascade of `slti` tests on it - the arm's first act in eight of
@@ -198,8 +203,8 @@ is Noa's Vulture Blade and `0x801D74A8` Vahn's Tornado Flame, both switching
 once at keyframe 14; `0x801D7650` is Vahn's Burning Flare, one of the four
 arms that never reads the cursor at all.
 
-**A threshold is sized for the clip the art plays in retail, and nothing
-rescales it.** An arm reads no frame count and has no other notion of where it
+A threshold is sized for the clip the art plays in retail, and nothing
+rescales it. An arm reads no frame count and has no other notion of where it
 is in the swing, so against a longer clip the whole cascade completes inside
 the opening and the last framing then holds for the remainder; against a
 shorter one the later bands are never reached. The highest threshold in the
@@ -217,21 +222,23 @@ own bounds checks are `sltiu`, a different opcode, and the arms are branch
 cascades, so a straight-line liveness read of the cursor register calls it
 dead on the very paths that jump over its reuse.
 
-## The two ramp counters the arms fold beside the rows
+<a id="the-two-ramp-counters-the-arms-fold-beside-the-rows"></a>
+
+## Ramp counters
 
 Each arm also adds its own literals and multiples of two battle-context
 counters, per band of the [cursor cascade](#the-cursor-cascade-each-arms-thresholds-are-clip-sized-literals)
 above:
 
 - `ctx[+0x26E]` - a `0..=0xC8` ramp advanced by `8 * frame_step` and clamped in
-  `FUN_801D5854`'s prologue (`0x801D58F8..0x801D5960`), which runs on **every**
+  `FUN_801D5854`'s prologue (`0x801D58F8..0x801D5960`), which runs on every
   call to that function.
 - `ctx[+0x87C]` - a 32-bit accumulator taking the same increment, read either
   whole (`lw` + shift) or truncated (`lhu`). It does not saturate.
 
 Seven arms re-zero one or both through the latch `ctx[+0x26F]` when the swing
 crosses an animation-frame threshold, so the reset fires once per crossing. In
-every such arm the ramp is read **after** the reset, so the crossing frame
+every such arm the ramp is read after the reset, so the crossing frame
 contributes nothing.
 
 Both counters and the latch are ported
@@ -242,12 +249,13 @@ their literals and ramps rather than only their table folds.
 `FUN_80047430` clamps it against `clip[+0x85] << 4` and `clip[+0x86] << 4`
 (`0x800477D4` / `0x8004781C`), so a threshold of `0xB0` is keyframe 11.
 
-## What has to be true for an arm to run at all
+<a id="what-has-to-be-true-for-an-arm-to-run-at-all"></a>
+
+## Conditions for an arm to run
 
 The arms are keyed on `actor[+0x1DB]`, the **latched** staged anim id, and that
 byte only enters the `0x1A..=0x2D` band when the action-parameter stream the
-attack band walks carries an art action constant. The chain is short and every
-link is load-bearing:
+attack band walks carries an art action constant. The chain is:
 
 1. the queue builder inserts `art_id + 0x1B` into `actor[+0x1DF..]`
    (`FUN_801EED1C` at `0x801EF7A0`);
@@ -263,8 +271,8 @@ Steps 1-3 are documented in
 [battle-action.md § A Tactical Art is an ordinary attack-band
 action](../subsystems/battle-action-queue.md#a-tactical-art-is-an-ordinary-attack-band-action).
 
-**An action whose stream holds only direction swings `0x0C..0x0F` therefore
-reaches no arm, and that is retail behaviour, not a defect.** A plain physical
+An action whose stream holds only direction swings `0x0C..0x0F` therefore
+reaches no arm, and that is retail behaviour, not a defect. A plain physical
 Attack is exactly that action: the port's `basic_attack_queue`
 (`FUN_801EED1C`'s no-directional-input arm) writes two `0x0C`/`0x0D` swings and
 nothing else, so `art_arm` answering `None` for it is correct. The band the

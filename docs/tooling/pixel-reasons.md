@@ -1,8 +1,8 @@
 # The register of pixel reasons
 
 A still or a film frame matches retail when every pixel is the same 15-bit colour.
-Below that, the question is why each differing pixel differs. This register answers it
-pixel by pixel, and reports the share that has an answer.
+This register records why each remaining pixel differs, and reports the share of them
+that is explained.
 
 | Piece | Holds |
 |---|---|
@@ -20,9 +20,9 @@ nothing itself and changes no score.
 - [The split of a loss](#the-split-of-a-loss)
 - [Adding a reason](#adding-a-reason)
 - [Drawing a state's own table](#drawing-a-states-own-table)
-- [When a claim goes stale](#when-a-claim-goes-stale)
-- [What is checked](#what-is-checked)
-- [What it cannot see](#what-it-cannot-see)
+- [Outdated claims](#outdated-claims)
+- [Checks](#checks)
+- [Limits](#limits)
 
 ## A cause and its claims
 
@@ -245,7 +245,9 @@ earlier-linked paints over the other. That is how the field's class order was re
 a differing row along the seam of two primitives that share an entry is a link order,
 not a vertex.
 
-## When a claim goes stale
+<a id="when-a-claim-goes-stale"></a>
+
+## Outdated claims
 
 Each check compares a claim's digest with the fresh frame:
 
@@ -261,7 +263,9 @@ difference in the still makes stale. A stale claim is measured again with `--cla
 dropped with `--bless`, which puts its pixels back among the unexplained. A cause whose
 last claim goes leaves the register with it.
 
-## What is checked
+<a id="what-is-checked"></a>
+
+## Checks
 
 **Full gate** (`pixel-reasons` in [`full-gate.py`](../../scripts/ci/full-gate.py)), after
 the stills and the strict films, from the output they leave. It fails on a stale claim, and
@@ -283,7 +287,9 @@ The [loosening gate](ratchet-integrity.md#a-baseline-may-not-loosen-silently) ho
 set's `unexplained` count. A bless keeps a set's old floor where the check passed it, so
 only a rise the check failed moves the count, and that needs its ledger entry.
 
-## What it cannot see
+<a id="what-it-cannot-see"></a>
+
+## Limits
 
 - **Whether the reason is right.** The tool proves that a correction makes pixels retail's,
   not that the sentence beside it is true. That is what `evidence` is for.

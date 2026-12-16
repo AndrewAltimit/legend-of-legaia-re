@@ -83,7 +83,9 @@ Disc-gated oracle:
 ICO `0x3f` is the same `(208,86,16,10)` sheet rect as status code `0x07`. HP /
 MP values take the [health-tier ink](windows.md#health-tier-ink-fun_800349ec--fun_80035ea8).
 
-### The party readout under the pause wipe
+<a id="the-party-readout-under-the-pause-wipe"></a>
+
+### Party readout during the pause fade
 
 The field party readout (`FUN_801D0D38`) is gone before the field starts to
 darken. A capture pressing the menu button in a retail field state with the
@@ -96,7 +98,9 @@ None of the suppress words (`_DAT_8007B868`, the D-pad, the menu lock) is
 raised. Both hosts (the play page's overlay included) draw no readout from the
 press on.
 
-### The menu does not open at all while a dialogue is up
+<a id="the-menu-does-not-open-at-all-while-a-dialogue-is-up"></a>
+
+### Opening during dialogue
 
 Retail has no separate Start handler: the menu-open accept sits in the
 pre-movement header of the locomotion controller `FUN_801D01B0`

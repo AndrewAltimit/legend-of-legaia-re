@@ -2,12 +2,11 @@
 
 Part of [host drift](../host-drift.md): the world-state trace both hosts write, launch switches against page settings and the presets.
 
-Every tier reads source. What a source scan cannot see is the same calls
-producing different world state: a step one host runs per redraw and the other
-per tick, a loop that ends early on one side, a screen stepped once per display
-frame on one side and once per tick on the other. The disc-gated
+A source scan cannot see that the same calls produce a different world: a step that one host runs
+per redraw and the other per tick, a loop that ends early on one side, or a screen stepped per
+display frame on one side and per tick on the other. The disc-gated
 [`engine-shell/tests/host_frame_parity.rs`](../../../crates/engine-shell/tests/host_frame_parity.rs)
-runs both hosts and compares what they leave.
+runs both hosts and compares the resulting worlds.
 
 | Piece | What it is |
 |---|---|
@@ -16,26 +15,32 @@ runs both hosts and compares what they leave.
 | sample | `engine-session::host_trace`: scene, mode, seat word and edges, `World::frame`, the world `rand()` state, field-VM pc, actor slots, field NPC positions, the retail camera globals, flag / roster / bag digests, dialogue, battle and field-VM contexts, the pause menu and its wipe, the merchant gate, the naming prompt, the host-held overlay screen (`sample_with_overlay`), and the five channels below |
 | verdict | per channel, the first display frame the two traces part on |
 
-Each scenario runs at three cadences - one tick per display frame, two (a
-30 Hz display) and one every other frame (120 Hz) - because a clock split
-between the redraw and the tick is invisible at 60 Hz. The world map, the
-party readout's panel, the fogged field and the encounter scenarios also run
-the page on a 21:9 canvas against the same native run: the page's camera read
-and readout projection take the canvas shape, and the world is the 4:3 game
-at any shape. Each also asserts what
-it exercised (the lead moved, a menu opened and closed, a battle opened, a
-fight was won through to the overworld, the naming prompt came up, a dialogue
-opened, each of the five minigames was entered from its launcher and left on
-Start, the game-mode seat was opened and left, the pause menu closed on Start
-and stayed closed, the readout's panel built, fog sheets drew, an overworld
-frame was priced), so agreement on a world that never moved fails. A
-minigame launch is the window's own key natively (`Ctrl+O`, `Ctrl+B`, `Ctrl+K`, `Ctrl+L`,
-`Ctrl+M`, backquote for the mode picker) and the picker's export on the page
-(`play_mg_debug_warp`, `play_fishing_start`, `play_pack_mode_picker`). A pad that steers off
-the world comes from the native run and is replayed to the page; the fight is
-driven off the native world's own command phase and pulsed, because a held
-word is one press to the command screens and a held drive parks on the round
-prompt for good.
+### Scenarios
+
+Each scenario runs at three cadences: one tick per display frame, two (a 30 Hz display), and one
+every other frame (120 Hz). At 60 Hz alone, a clock split between the redraw and the tick would
+not show. The world map, the party readout's panel, the fogged field and the encounter scenarios
+also run the page on a 21:9 canvas against the same native run, because the page's camera and
+readout projection take the canvas shape while the world must not change.
+
+Each scenario also checks that something happened, so that two worlds that never moved do not
+count as agreement. The checks are that:
+
+- the lead moved, a dialogue opened, and the naming prompt appeared;
+- a menu opened and closed, and the pause menu closed on Start and stayed closed;
+- a battle opened, and a fight was won through to the overworld;
+- each of the five minigames was entered from its launcher and left on Start;
+- the game-mode seat was opened and left;
+- the readout's panel was built, fog sheets were drawn, and an overworld frame was priced.
+
+A minigame is started with the window's own key natively (`Ctrl+O`, `Ctrl+B`, `Ctrl+K`, `Ctrl+L`,
+`Ctrl+M`, backquote for the mode picker) and with the picker's export on the page
+(`play_mg_debug_warp`, `play_fishing_start`, `play_pack_mode_picker`). Where the pad depends on
+the world, the native run steers and its words are replayed to the page. The fight is driven from
+the native world's command phase with pulsed presses, because the command screens read a held
+button as one press.
+
+### Channels
 
 | Channel | What it holds | What parted it before the shared step |
 |---|---|---|
@@ -49,37 +54,40 @@ prompt for good.
 | `cost` | every term the frame-cost model prices the next field frame from (`World::field_frame_features`), with the readout decision and drawn-table time hosts report | - |
 | `fog` | the field fog pool, folded: its render step runs in each host's draw path and the price reads its quads | - |
 
-World state does not hang off the renderer. The steps that bind it are
-session steps both hosts call before building any mesh:
-`engine-session::scene_actors::bind_scene_actors` at scene entry (the lead's
-clips, the NPC clip cursors, the floor snap; `bind_lead_rig` again on a rig
-change), `battle_stage::stage_battle_world` on the battle edge and
-`battle_stage::seat_summon_creature` on a summon cast. A host's draw half may
-re-point a bound slot at its own mesh handle; it does not bind, unbind or
-seat. With no renderer the window's `upload_assets` still sets the CPU VRAM
-base and the scene box, which the scripted VRAM effects step against. The
-headless window's audio director runs over `AudioOut::detached`, an output
-with no device.
+### Rules the trace depends on
 
-What it does not see: anything a renderer owns, what an audio output
-sounds, and the page's JavaScript beyond `_frameTicks`' bookkeeping (the
-tap set, the menu's card-load take), which is all its driver replays.
-A summon cast and a native-only launch switch are not in any scenario. The
-host hotkeys are: `option_hotkey_frames_match_across_hosts` presses them
-between walk steps through `HeadlessPlayWindow::press_key` (the window's own
-keyboard handler, persistence off) and the page's `play_host_hotkey` plus the
-page action the key runs.
+World state must not depend on the renderer. The steps that bind it are session steps that both
+hosts call before building any mesh:
+
+- `engine-session::scene_actors::bind_scene_actors` at scene entry (the lead's clips, the NPC clip
+  cursors, the floor snap), and `bind_lead_rig` on a rig change.
+- `battle_stage::stage_battle_world` when a battle starts.
+- `battle_stage::seat_summon_creature` on a summon cast.
+
+A host's draw code may point a bound slot at its own mesh handle, but it does not bind, unbind or
+seat. Without a renderer the window's `upload_assets` still sets the CPU VRAM base and the scene
+box, which the scripted VRAM effects need, and its audio director runs over `AudioOut::detached`,
+an output with no device.
+
+### Limits
+
+The trace does not cover anything that a renderer holds, what an audio output plays, or the page's
+JavaScript beyond `_frameTicks`' bookkeeping (the tap set, the menu's card-load take). No scenario
+includes a summon cast or a native-only launch switch. The host hotkeys are covered:
+`option_hotkey_frames_match_across_hosts` presses them between walk steps through
+`HeadlessPlayWindow::press_key` (the window's own keyboard handler, without saving settings) and
+the page's `play_host_hotkey` plus the page action that the key runs.
 
 ## Launch switches against page settings
 
-The `switches` channel checks that both hosts start from the same world at
-their defaults. Which `play-window` switches a page setting can reach is this
-table; a switch with no page twin is a host difference, not a world default.
+The `switches` channel checks that both hosts start from the same world at their defaults. This
+table lists the page setting for each `play-window` switch. A switch without one is a difference
+between the hosts:
 
 | Native switch | Page twin |
 |---|---|
 | `--retail`, `--psx-render`, `--dynamic-lighting`, `--no-dynamic-lighting`, `--no-dyn-shadows`, `--no-occlusion-fade`, `--no-volumetric-fog`, `--no-ssao` | the retail box (`set_retail_mode`) and the render checkboxes. `--retail` and `--psx-render` are also live rows of the window's `F12` panel (*No enhancements*, *PlayStation pixel look*), which write `launcher.toml` as the boxes write `legaia.switches`; so are the entry pulse, smarter monsters, the saved-chain Arts list and every gameplay tweak and battle-tuning switch below |
-| `--pal-50hz` | the page's *PAL speed (50 Hz)* box (`set_pal_clock`, listed while `play_pal_disc`), persisted with the other options as `pal_clock`; both hosts re-rate the shared `SimStepper` and the process-wide sequencer rate ([pal-builds](../../reference/pal-builds.md#what-a-50-hz-clock-changes)) |
+| `--pal-50hz` | the page's *PAL speed (50 Hz)* box (`set_pal_clock`, listed while `play_pal_disc`), persisted with the other options as `pal_clock`; both hosts re-rate the shared `SimStepper` and the process-wide sequencer rate ([pal-builds](../../reference/pal-builds.md#effects-of-the-50-hz-clock)) |
 | `--learn-spell`, `--set-flag` | `learn_spell`, `set_system_flag` at runtime; both also Tools rows of the window's `F12` panel (the spell for the lead only) |
 | `--cheat-*`, `--cheat-file`, `--cheat-strict` | `cheat_*`, `cheat_apply_codes` (its `strict` argument is the Strict box); the window's Tools page re-reads `--cheat-file` or `legaia-codes.txt`, since a window has no text field |
 | `--battle-bgm` | `set_battle_bgm`, `clear_battle_bgm` (blank); both also a Tools row of the window's `F12` panel |
@@ -113,21 +121,19 @@ table; a switch with no page twin is a host difference, not a world default.
 | `--play-record` | `debug_play_record(P, R)` from the console (`window.__playRuntime`); both call `BootSession::play_scene_record` |
 | `--fullscreen`, `--windowed`, `--window-scale` | the page's fullscreen button (`requestFullscreen`); the browser sizes the canvas |
 
-Every `play-window` switch has a row: the binary's
-`launch_switch_table_names_every_play_window_flag` test reads the table and
-fails on a switch it does not name or a name the window no longer takes, so a
-new switch lands with its answer for the page (a name ending in `*` covers a
-family).
+The binary's `launch_switch_table_names_every_play_window_flag` test reads the table and fails on
+a switch that it does not name, or on a name that the window no longer takes. A name ending in `*`
+covers a family.
 
-## Remembered between runs
+<a id="remembered-between-runs"></a>
 
-A launch switch with no `OptionsState` row behind it is remembered by the
-native **launcher**, not by `play-window` itself: the launcher's settings file
-stores it and turns it into the flag on the next Play. The page is both
-launcher and game, so it remembers the same set itself. Both store one type,
-`legaia_engine_session::session_switches::PersistedSwitches` - flattened into
-the launcher's TOML, JSON under `localStorage["legaia.switches"]` on the page -
-so a switch added there is remembered on both hosts or on neither:
+## Settings kept between runs
+
+A launch switch with no `OptionsState` row is remembered by the native launcher, not by
+`play-window`: the launcher's settings file stores it and passes it as a flag on the next Play.
+The page is both launcher and game, so it stores the same set itself. Both store one type,
+`legaia_engine_session::session_switches::PersistedSwitches`, in the launcher's TOML or as JSON
+under `localStorage["legaia.switches"]`, so a switch added there is remembered on both hosts:
 
 | Remembered | Where each host keeps it |
 |---|---|
@@ -136,45 +142,38 @@ so a switch added there is remembered on both hosts or on neither:
 | key bindings | `legaia-input.toml`; the page's pad-bindings store |
 | nothing (session only) | the world-map markers and the battle cadence (diagnostic environment switches natively), the cheats, the dev menu |
 
-A fresh page runtime seats the stored set before its boxes sync
-(`LegaiaRuntime::restore_persisted_switches`; a remembered retail-faithful goes
-through `set_retail_mode`, which pins the options as the box does), and the
-boxes read it back once before any box writes its own state
-(`syncPersistedSwitches`). Before the page stored the set, every gameplay tweak,
-PSX rasterisation and retail-faithful came back at the default on a reload
-while the window's launcher kept them. Pinned by
-`play_toggles::tests::launch_switches_are_remembered_in_the_launcher_layout`
-and `launcher::tests::stored_switches_are_the_shared_layout`;
-`launcher::tests::every_launcher_row_has_a_play_page_twin` maps every launcher
-row to its page control through an exhaustive match, so a new row cannot land
-without an answer for the page, and fails a launch-switch row that leaves the
-shared set untouched.
+When the page loads, it applies the stored set before its boxes are drawn
+(`LegaiaRuntime::restore_persisted_switches`; a stored retail-faithful setting goes through
+`set_retail_mode`, which pins the options as the box does), and the boxes read it once before any
+of them writes (`syncPersistedSwitches`). Three tests cover this:
+`play_toggles::tests::launch_switches_are_remembered_in_the_launcher_layout`,
+`launcher::tests::stored_switches_are_the_shared_layout`, and
+`launcher::tests::every_launcher_row_has_a_play_page_twin`, which maps every launcher row to its
+page control through an exhaustive match.
 
 ## The Look and feel preset
 
-The launcher's first row, the window's `F12` panel's first row and the page's
-*Look and feel* selector are one switch over the rows above, read back as
-Enhanced, Original or Custom. All three answer through
-`legaia_engine_session::look_and_feel`: which rows the preset speaks for
-(every stored switch but `retail`, and the options `OptionsState::pin_retail`
-pins plus the time of day; never the window, the sound levels or the menu
-colours), what Original raises (*No enhancements* and *PlayStation pixel
-look* together, the rows under them untouched; either alone reads Custom)
-and what Enhanced resets. The page's selector reads the stored options, not
-the ones *No enhancements* pins. The page's *Reset to defaults* button stays narrower: it resets
-the Visual enhancements panel alone. Pinned by
-`launcher::tests::preset_is_the_shared_look_and_feel` (the kernel's rows are
-exactly `OptionRow::in_preset`) and
-`play_toggles::tests::look_and_feel_steps_as_the_native_row`.
+The launcher's first row, the `F12` panel's first row and the page's *Look and feel* selector are
+one setting over the rows above, shown as Enhanced, Original or Custom. All three use
+`legaia_engine_session::look_and_feel`:
+
+- It covers every stored switch except `retail`, and the options that `OptionsState::pin_retail`
+  pins plus the time of day. It never changes the window, the sound levels or the menu colours.
+- Original turns on *No enhancements* and *PlayStation pixel look* together and leaves the rows
+  under them as they are. Either one alone reads as Custom.
+- Enhanced resets the rows it covers.
+
+The page's selector reads the stored options and not the ones that *No enhancements* pins. The
+page's *Reset to defaults* button resets only the Visual enhancements panel. Tests:
+`launcher::tests::preset_is_the_shared_look_and_feel` (the covered rows are those of
+`OptionRow::in_preset`) and `play_toggles::tests::look_and_feel_steps_as_the_native_row`.
 
 ## The Picture preset
 
-The second row on the launcher and the `F12` panel and the page's *Picture*
-selector are one switch over the picture filters (texture filter, temporal AA,
-anti-aliasing, sharpening, colour grade, display filter), read back as Crisp,
-Smooth, Scanlines, CRT, LCD or Custom. All three answer through
-`legaia_engine_session::picture_preset`. Temporal AA is read as on or off, so
-a stored DLSS reads as Smooth and a Smooth step keeps it; the upscale quality
-is the player's machine and stays out. Every row it sets is one the Look and
-feel preset speaks for, and Crisp is the look Enhanced resets to. Pinned by
-the kernel's tests and `play_post_fx::picture_tests`.
+The second row on the launcher and the `F12` panel, and the page's *Picture* selector, set the
+picture filters together (texture filter, temporal AA, anti-aliasing, sharpening, colour grade,
+display filter). They read as Crisp, Smooth, Scanlines, CRT, LCD or Custom, and all use
+`legaia_engine_session::picture_preset`. Temporal AA is read as on or off, so a stored DLSS
+setting reads as Smooth and choosing Smooth keeps it. The upscale quality depends on the player's
+machine and is not included. Every row that the preset sets is also covered by the Look and feel
+preset, and Enhanced resets to Crisp. Tested in the module and by `play_post_fx::picture_tests`.

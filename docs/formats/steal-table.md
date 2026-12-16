@@ -6,13 +6,15 @@ at most once per attacking action, from the first monster that action fells
 from a static per-monster table inside `SCUS_942.54`: two bytes per monster,
 chance then item.
 
-The table is **not** part of the PROT 867 monster record, which is where the
+The table is not part of the PROT 867 monster record, which is where the
 drop item lives. An exhaustive offset scan of the decoded record, correlated
 against ground-truth steal data, finds no steal field there: the reward block at
 `+0x44..+0x49` holds only gold / exp / drop. A search confined to the monster
 record therefore finds nothing.
 
-## Table base + record layout
+<a id="table-base--record-layout"></a>
+
+## Table base and record layout
 
 | | |
 |---|---|
@@ -31,7 +33,7 @@ monster record's `drop_item` indexes, so a raw steal id becomes a readable name
 the same way (`0x8a` → `Incense`). A `steal_chance_pct` of `0` (or a `0` item)
 means the enemy can't be stolen from.
 
-**Field order is chance-then-item** - the reverse of the drop fields in the
+The order is chance, then item, the reverse of the drop fields in the
 monster record (`+0x48 item / +0x49 chance`). Reading the table with the
 record's item-first order shifts every chance by one monster, so the order
 matters.
@@ -42,7 +44,7 @@ Pinned from a live player-steal RAM capture (Evil God Icon equipped; the
 `player_steal_skeleton_pre` / `_banner` save pair): the Skeleton (monster id
 `13`) entry at `0x80077842` is `1e 8a` = **30% Incense**, exactly the steal the
 banner shows. The base, stride, and `[chance, item]` order are confirmed
-byte-exact against the complete published steal table (item **and** chance
+byte-exact against the complete published steal table (item and chance
 columns) across every resolvable monster id - zero mismatches. The table is
 static rodata in the executable's data segment, resident in RAM and identical to
 the file bytes, so it resolves the same way as the
@@ -50,14 +52,14 @@ the file bytes, so it resolves the same way as the
 
 ## Who reads it
 
-Two routines on the disc read the table, and nothing else does: the
-`lui`/`addiu` pair forming `0x80077828` occurs exactly twice across
+Two routines on the disc read the table: the
+`lui`/`addiu` pair forming `0x80077828` occurs twice across
 `SCUS_942.54` and every PROT entry (`find-gp-relative-refs.py --va 0x80077828
 --prot`), at `0x8004B53C` in `SCUS_942.54` and at `0x801F79F0` in PROT 0941.
 
 ### The steal attack
 
-The player's steal is **not** a command and does not happen on the hit. It
+The player's steal is not a command and does not happen on the hit. It
 lives in one arm of the battle anim commit `FUN_8004AD80`
 (`0x8004B29C..0x8004B65C`, see `ghidra/scripts/funcs/8004ad80.txt`; the
 routine's whole row is in [`functions/battle.md`](../reference/functions/battle.md)), which
@@ -81,13 +83,12 @@ The arm first checks the monster's cell of the stolen band `0x801C8FE0`
 | 8 | the bag holds fewer than `99` of the item (`FUN_80042F4C`) | `0x8004B5BC..0x8004B5D0` |
 
 Three consequences follow from the order. The latch is set at step 2,
-**before** the killer is checked at all, so a kill by a member without the
+before the killer is checked at all, so a kill by a member without the
 passive spends it. It is not a once-per-battle latch: the battle-action state
 machine clears it (`sb zero,0x16(s5)` at `0x801E3A84`, `s5 = ctx + 0x11`) at
 the end of every strike chain - see
 [the retail capture](#retail-steal-capture) - so each attacking action gets
-one attempt, on the first monster it fells. A byte scan for a store to `+0x27`
-finds only the set, because the clear's displacement is `0x16` off a base
+one attempt, on the first monster it fells. Finding the store that clears the latch, because the clear's displacement is `0x16` off a base
 that already carries `+0x11`. Items Up doubles the chance for the whole party,
 not only for its wearer. And a stack already at `99` drops the steal
 silently: no caption, no item.
@@ -99,11 +100,13 @@ appended by `FUN_8003CB54`, the two-byte tail `0x8007B698` appended by
 payload pointer of screen-element record 91 (`0x80077498`) - raises HUD
 element `0x5B` (`FUN_801D8DE8(0x5B, 0)`), writes `ctx[+0x18] = 0x5B`, and adds
 the item with `FUN_800421D4(id, 1)`. Record 91 is the full-width bar that
-slides from `(16, 236)` up to the active-actor bar's seat `(16, 194)`, width
+slides from `(16, 236)` up to the active-actor bar's position `(16, 194)`, width
 288 - the bottom bar the `player_steal_skeleton_banner` capture shows the line
 in.
 
-### The stolen band - PROT 0941 and the thief's return
+<a id="the-stolen-band---prot-0941-and-the-thiefs-return"></a>
+
+### Stolen-item display (PROT 0941)
 
 PROT 0941's enemy Steal (`0x51`, `FUN_801F730C`) is the band's writer: the
 item a thief took lands at `0x801C8FE0 + (seat - 3) * 4` (`0x801F7960` for a
@@ -169,30 +172,30 @@ vsync the Begin press lands on.
 
 What the rows pin, field by field:
 
-- **Where.** The branch is entered at `0x8004B2AC` on the vsync the enemy's
+- Where: the branch is entered at `0x8004B2AC` on the vsync the enemy's
   HP reads `0`, first from `ra 0x8004AE70` and then from `ra 0x80047B5C`
   every other vsync for the rest of the death fall (33 entries in `steal_a`).
   Only the first entry rolls; the others stop at the latch.
-- **Who.** The acting seat `ctx[+0x13]` is `0` (Vahn), `ctx` being
+- Who: the acting seat `ctx[+0x13]` is `0` (Vahn), `ctx` being
   `*(gp + 0xA0C)` = `*(0x8007BD24)`; the killer's `+0x1DE` reads `3`.
-- **The roll.** One BIOS `rand()` (`A0:2F`), reduced `% 100` through the
+- The roll: one BIOS `rand()` (`A0:2F`), reduced `% 100` through the
   `0x51EB851F` reciprocal, compared **strictly** (`sltu`) against
   `chance * mult`: `29 < 30` steals, `30 < 30` does not. `mult` is `2` with
   record `+0xF8` bit `0x20000` (passive `0x31`, Items Up) on a living member,
   and the threshold doubles to `60` exactly (`steal_d` / `steal_e`). The
   table is read twice per roll - chance at `0x8004B54C`, item at
   `0x8004B5B8` - and a third time at `0x8004B608` for the caption's item
-  token; nothing else reads it during the battle.
-- **The bag.** `FUN_80042F4C` receives the item id and answers `0` for an
+  tokenonly reads it during the battle.
+- The bag: `FUN_80042F4C` receives the item id and answers `0` for an
   item the bag does not hold (not `99`, so the steal proceeds).
   `FUN_800421D4(0x78, 1)` then writes the first empty slot's id byte and
   count byte (`0x800422BC`, `0x80042300`) - slot 1 here, since slot 0 was the
   only occupied one. The battle's ordinary drop lands in the next slot
   later, from `ra 0x8004F610`.
-- **The caption.** HUD element `0x5B` is raised (`FUN_801D8DE8(0x5B, 0)`)
+- The caption: HUD element `0x5B` is raised (`FUN_801D8DE8(0x5B, 0)`)
   with its payload pointer `0x800774AC` aimed at the composed buffer
   `0x80077A08`.
-- **The latch re-arms per strike chain, not per battle.** `ctx[+0x27]` is
+- The latch re-arms per strike chain, not per battle. `ctx[+0x27]` is
   set to `1` at `0x8004B3E4` before any other gate - so a kill by a killer
   without the passive also spends it (`steal_nobit`) - but it is also
   **cleared**, which the disassembly-only reading of this arm had missed:
@@ -200,7 +203,7 @@ What the rows pin, field by field:
   `0x801E3A84` in the battle-action state machine `FUN_801E295C` (PROT 0898,
   `s5 = ctx + 0x11` from `0x801E2994`), the delay slot of the arm at
   `0x801E3A70` that moves an actor's strike loop (`0x1E`) on to its recovery
-  wait (`0x1F`). It fires at the end of **every** strike chain, the
+  wait (`0x1F`). It fires at the end of every strike chain, the
   monster's included (twice in each run above before Vahn's kill). In a
   second retail state (`arts_input_start_gala_nail`, two Gobu Gobus at HP
   `1`, capture `steal_multi`) Gala's kill sets the latch at vsync 1037 and

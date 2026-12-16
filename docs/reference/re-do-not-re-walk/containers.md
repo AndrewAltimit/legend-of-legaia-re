@@ -6,16 +6,16 @@ PROT entries, placeholder slots and stream layouts - most born of the over-readi
 
 ## Detailed write-ups
 
-Readings whose story needs more than a table cell. Every other reading is a row under [Threads](#threads).
+Readings that need more room than a table cell. Every other reading is a row under [Threads](#threads).
 
 - [Assets named by the entry the over-read window started in](#assets-named-by-the-entry-the-over-read-window-started-in)
-- [Pochi-fill slots as stale mastering scratch](#pochi-fill-slots-as-stale-mastering-scratch)
+- [Pochi-fill slots](#pochi-fill-slots)
 - [Concatenated sub-streams in a `scene_tmd_stream` entry](#concatenated-sub-streams-in-a-scene_tmd_stream-entry)
-- ["The backdrop shell is drawn once, so no completion exists"](#the-backdrop-shell-is-drawn-once-so-no-completion-exists)
-- ["Field-pack" was never a format](#field-pack-was-never-a-format)
-- [The prescript's "per-scene secondary header" is the next entry](#the-prescripts-per-scene-secondary-header-is-the-next-entry)
-- [PROT 0892: a 12 MB LZS container, or a truncated DATA_FIELD stream](#prot-0892-a-12-mb-lzs-container-or-a-truncated-data_field-stream)
-- [PROT 1221 / 1222 have no loader, because no image names raw TOC `0x4C7` / `0x4C8`](#prot-1221--1222-have-no-loader-because-no-image-names-raw-toc-0x4c7--0x4c8)
+- [Completion of the backdrop shell](#completion-of-the-backdrop-shell)
+- ["Field-pack"](#field-pack)
+- [The prescript's "per-scene secondary header"](#the-prescripts-per-scene-secondary-header)
+- [PROT 0892](#prot-0892)
+- [Loader of PROT 1221 / 1222](#loader-of-prot-1221--1222)
 
 ## Threads
 
@@ -36,7 +36,7 @@ Readings whose story needs more than a table cell. Every other reading is a row 
 | PROT 0874's `meta[1]` (`0x2CBA0`) is a VDF tail offset past the LZS payload inside the entry | falsified (the entry is `0x19800` bytes; `0x2CBA0` is 78 KB past its end) | Plausible: the battle loader walks a flat `[count][offsets]` pack through `FUN_8001FBCC`, and the character pack carries a second meta word shaped like an offset. The loader's constants `0x368..0x36B` are raw TOC `872..875` = extraction `870..873`, so the pack it walks is `vdf` (extraction 872), while the character pack is extraction 874 = raw `0x36C`. And `0x2CBA0` is the **sum of the descriptors' decompressed sizes** (`0xB49C + 0x41E0 + 0x1D524`). See [`character-mesh.md`](../../formats/character-mesh.md). |
 | The dome panel still is uploaded as 320x64 rows stepped down in `y` | falsified (four 64x256 columns) | Plausible: a 320-wide destination and a y-stepped upload is how the neighbouring `int.tim` family (`0x4C7` / `0x4C8`) loads. The measured upload is **four** `LoadImage` calls of 64x256 at `x = 384 / 448 / 512 / 576` - texture pages 6..9 - keyed on raw TOC `0x36C`. |
 | The `scene_v12_table` load path reads the `.MAP`, the `.PCH` and `efect.dat` | falsified (that is the **dev** branch) | Plausible: the three-file read is in the routine, and nothing in it is marked dev. The fork is on `_DAT_8007B8C2` at `0x8001F87C`, and retail takes the other leg: one `FUN_8003E800` read of `0x28` sectors from `0x8001F9A4`. `FUN_800608F0`, reached from the dev leg, is the `break 0x103` host trap. |
-| Both `record[0] + 0x5C` accesses live in PROT 0900 | falsified (one is PROT 0901) | Plausible: the two hits sit close together in a window read as one entry. One is past 0900's real end, in 0901 - the entry-size over-read. A sweep of 518,656 words across 84 images finds no reader of that displacement on a `record[0]` at all. |
+| Both `record[0] + 0x5C` accesses are in PROT 0900 | falsified (one is PROT 0901) | Plausible: the two hits sit close together in a window read as one entry. One is past 0900's real end, in 0901 - the entry-size over-read. A sweep of 518,656 words across 84 images finds no reader of that displacement on a `record[0]` at all. |
 | There is no `jal` at `0x801F78D0` in the world-map overlay | falsified (the test read the delay slot) | Plausible: the address holds no call, a clean negative. The call is at `0x801F78CC` and `0x801F78D0` is its delay slot; three slot-B images hold one. The conclusion the negative supported survives anyway. |
 | Pochi-fill slots are stale mastering scratch, and some parse as valid TIMs | falsified (every slot is one 2048-byte sector; 0 of 266 carry a TIM) | [details ↓](#pochi-fill-slots-as-stale-mastering-scratch) |
 | The world-map kingdom bundle is PROT `0085` / `0244` / `0391` | falsified (it is `0086` / `0245` / `0392`) | [details ↓](#assets-named-by-the-entry-the-over-read-window-started-in) |
@@ -70,7 +70,7 @@ Readings whose story needs more than a table cell. Every other reading is a row 
 *Status:* falsified - each asset is where it always was; only the `(entry,
 offset)` name for it was wrong
 
-**Tempting reading.** An asset is "PROT `N` offset `K`" because a scan
+**The reading.** An asset is "PROT `N` offset `K`" because a scan
 positioned on entry `N` finds it there, and each name has corroboration:
 
 - The kingdom bundle "at `0x1800` of entry 85" has a table there, with the
@@ -97,12 +97,14 @@ chunk chain, a descriptor count), not of where a buffer ends. Corrected
 coordinates and the two invariants that hold them:
 [`prot.md`](../../formats/prot.md#a-entry-offset-pair-is-only-a-coordinate-if-the-offset-is-inside-the-entry).
 
-### Pochi-fill slots as stale mastering scratch
+<a id="pochi-fill-slots-as-stale-mastering-scratch"></a>
+
+### Pochi-fill slots
 
 *Status:* falsified - the corrupting pages came from the **next** entry, reached
 through an over-reading size expression
 
-**Tempting reading.** Reserved filler holding leftover bytes from an earlier
+**The reading.** Reserved filler holding leftover bytes from an earlier
 master is ordinary on a PSX disc, and the hazard reproduces: with the sweep on
 a pochi slot, two `64x256` pages uploading to framebuffer `(768,0)` and
 `(832,0)` erase a ground atlas on every run.
@@ -121,7 +123,7 @@ confirms that something is wrong at that step, not which entry owns the bytes. S
 *Status:* falsified - one entry holds one stream; the "second sub-stream" is the
 next PROT entry
 
-**Tempting reading.** `0006_town01` is two concatenated
+**The reading.** `0006_town01` is two concatenated
 `[chunk0 TMD][type-0x01 TIM chunks][terminator]` sub-streams, the second at
 `0x14000` with its own leading TMD `0x2c20` and TIM chunks at `0x16c24` /
 `0x1ee48`. The second block opens on a `0x800` boundary after zero padding and
@@ -149,12 +151,14 @@ regression detectors, with disc-gated coverage in
 `crates/disc-audit/tests/scene_tmd_stream_real.rs`. Corrected layout:
 [`scene-bundles.md`](../../formats/scene-bundles.md#one-entry-one-stream-the-falsified-two-list-shape).
 
-### "The backdrop shell is drawn once, so no completion exists"
+<a id="the-backdrop-shell-is-drawn-once-so-no-completion-exists"></a>
+
+### Completion of the backdrop shell
 
 *Status:* falsified - retail draws the shell **twice**. The authored half is
 real; "therefore nothing completes it" does not follow
 
-**Tempting reading.** Every `scene_tmd_stream` entry opens in a mesh viewer as
+**The reading.** Every `scene_tmd_stream` entry opens in a mesh viewer as
 half a bowl - sky dome, distant mountain ring and far ground ring, sheared off
 along a plane through the origin. Two readings follow:
 
@@ -212,11 +216,13 @@ and check that the samples can tell the two readings apart: a file sweep is
 silent about the runtime, and a statistic pooled over angles hides that only
 one angle carries information.
 
-### "Field-pack" was never a format
+<a id="field-pack-was-never-a-format"></a>
+
+### "Field-pack"
 
 *Falsified by disc bytes.*
 
-**Tempting reading.** Magic `0x01059B84` opens a Legaia-specific bundle - a
+**The reading.** Magic `0x01059B84` opens a Legaia-specific bundle - a
 97-entry strict schema, a byte-identical ~91 KB template block shared by every
 carrier, and the per-scene payload in a preamble ahead of packed TIMs/TMDs. The
 word occurs once on the disc, the table after it is regular, and two carriers
@@ -235,11 +241,13 @@ block's prescript and asset table ahead of the real entry.
 sits at raw-TOC `+4` of its CDNAME block, loaded by `FUN_800255B8` /
 `FUN_8002541C`. See [`field-pack.md`](../../formats/field-pack.md).
 
-### The prescript's "per-scene secondary header" is the next entry
+<a id="the-prescripts-per-scene-secondary-header-is-the-next-entry"></a>
+
+### The prescript's "per-scene secondary header"
 
 *Falsified by disc bytes.*
 
-**Tempting reading.** After a `scene_event_scripts` prescript, a small
+**The reading.** After a `scene_event_scripts` prescript, a small
 `(count, descriptor[count])` table sits at the next `0x800` boundary,
 alternating `(type, size)` and runtime-buffer offset pairs - a per-scene
 secondary header.
@@ -254,11 +262,13 @@ exactly that table at its own offset 0 (87 `scene_asset_table`, 14 the count-4
 form). See
 [`scene-bundles.md`](../../formats/scene-bundles.md#scene_event_scripts---prescript-only).
 
-### PROT 0892: a 12 MB LZS container, or a truncated DATA_FIELD stream
+<a id="prot-0892-a-12-mb-lzs-container-or-a-truncated-data_field-stream"></a>
+
+### PROT 0892
 
 *Falsified by disassembly and disc bytes.*
 
-**Tempting reading.** A 12 MB container with unpinned content, or a truncated
+**The reading.** A 12 MB container with unpinned content, or a truncated
 DATA_FIELD stream whose final chunk the runtime continues by DMA - the second
 matches the stream detector's own criteria.
 
@@ -271,11 +281,13 @@ the "over-large fourth header" is a word inside member 0's pixels.
 a pack (`FUN_8002574C`, `0x8002581C..`). See
 [`re-settled-threads.md`](../re-settled-threads/text-dialog.md).
 
-### PROT 1221 / 1222 have no loader, because no image names raw TOC `0x4C7` / `0x4C8`
+<a id="prot-1221--1222-have-no-loader-because-no-image-names-raw-toc-0x4c7--0x4c8"></a>
+
+### Loader of PROT 1221 / 1222
 
 *Falsified by disassembly.*
 
-**Tempting reading.** A sweep of every image for the literals `0x4C7` / `0x4C8`
+**The reading.** A sweep of every image for the literals `0x4C7` / `0x4C8`
 as a load index finds no loader, so the entries are unloaded.
 
 **Why it is wrong.** `0x4C8` is never a literal anywhere; the index is

@@ -1,20 +1,20 @@
-# Shading and palettes - how Legaia colours a pixel
+# Shading and palettes
 
-Every textured pixel Legaia puts on screen is the product of a short, fixed
-chain: a 4-bit or 8-bit **index** in a texture, a 16-bit **palette entry** that
+<a id="shading-and-palettes---how-legaia-colours-a-pixel"></a>
+
+Every textured pixel in Legaia is produced by a fixed sequence of steps: a 4-bit or 8-bit **index** in a texture, a 16-bit **palette entry** that
 index selects out of video memory (VRAM), a per-primitive **colour word** the
 GPU multiplies the entry by, an optional **depth cue** that pulls that colour
 word toward a far colour, an optional **blend** with what is already on
 screen, and a **dither + 15-bit write** into the framebuffer. There is no
-light source in the chain: the colour word is baked into the mesh for nearly
-every primitive. The one exception, the light-source rows, gets it from the
+light source in the sequence for most primitives, because the colour word is
+stored in the mesh. The light-source rows are the exception and get it from the
 GTE light ([step 4](#step-4-the-colour-word---why-raw-textures-look-darker-or-brighter)).
 
-This matters to anyone exporting or editing textures: a texture file shows
-only the first three steps, so it rarely matches the screen. This page walks
-the chain in order, with the retail routine behind each step, and ends with
-what it means for a modder. The per-routine detail lives on the pages it
-links: [`renderer.md`](renderer.md) (geometry, dispatch and the port's render
+A texture file shows only the first three steps, so an exported texture rarely
+matches the screen. This page covers the steps in order, with the retail routine
+behind each one, and ends with advice for editing textures. The per-routine
+detail is on the linked pages: [`renderer.md`](renderer.md) (geometry, dispatch and the port's render
 passes), [`battle.md`](battle.md) (the battle ambient and actor tint),
 [`field-ambient-fx.md`](field-ambient-fx.md) (animated palettes),
 [`tim.md`](../formats/tim.md) and
@@ -26,7 +26,9 @@ rows shade through the same GTE light formula. Only step 7 differs by
 default - the port renders without the 15-bit dither unless
 `Renderer::set_psx_mode` is turned on ([Port](#port)).
 
-## The chain at a glance
+<a id="the-chain-at-a-glance"></a>
+
+## Steps for one pixel
 
 ```mermaid
 flowchart TD
@@ -75,7 +77,9 @@ A 5-bit channel shows as `(c << 3) | (c >> 2)` in an 8-bit export (0 -> 0,
 texel on every textured draw, opaque or not - and `0x8000` (STP set, all
 channels zero) is how the game spells opaque black.
 
-### The palette comes from VRAM, not from the file
+<a id="the-palette-comes-from-vram-not-from-the-file"></a>
+
+### Palettes in VRAM
 
 A primitive does not name a palette inside its texture file. Its packet
 carries a **CLUT address** (`CBA`): VRAM `x = (CBA & 0x3F) * 16`,
@@ -101,7 +105,9 @@ things decide whether the palette you see in the file is the one a draw uses:
   TIM uploaded just before it, and the element badges read a 4x4 block at
   `(896.., 498..501)`.
 
-### One texture, many palettes
+<a id="one-texture-many-palettes"></a>
+
+### Several palettes for one texture
 
 A multi-palette TIM is **one grid of indices** that several sprites or
 polygons read, each through its own palette. Each palette recolours the
@@ -111,7 +117,9 @@ purple, brown and red in the game, each through its own palette, and any one
 palette paints all nine in a single colour scheme. That is not a decode bug; it is how
 4bpp sheets are stored.
 
-### Which palette draws which region
+<a id="which-palette-draws-which-region"></a>
+
+### Palettes by region
 
 For the system-UI page (VRAM `(896, 256)`: the menu / battle sheet at
 `PROT.DAT` `0x18E0` and the smaller TIMs uploaded beside it) the mapping is
@@ -160,7 +168,9 @@ palette is overwritten at boot or is all zeros on disc. The editing side of
 the same map - download shapes, what an edit rewrites - is in
 [`textures-and-fonts.md`](../tooling/translation/textures-and-fonts.md#multi-palette-textures).
 
-## Step 4: the colour word - why raw textures look darker or brighter
+<a id="step-4-the-colour-word---why-raw-textures-look-darker-or-brighter"></a>
+
+## Step 4: the colour word
 
 Every TMD primitive carries a colour word `[R][G][B][GP0 code]` - one per
 primitive for flat (`F`) primitives, one per corner for gouraud (`G`) ones -
@@ -353,7 +363,9 @@ The port renders clean by default and reproduces the retail
 dither with `set_psx_mode`
 ([`renderer.md`](renderer/knobs-faithful.md#retails-dither-law-stated-separately-from-the-ports-default)).
 
-### A battle frame can lose its dither
+<a id="a-battle-frame-can-lose-its-dither"></a>
+
+### Battle frames without dither
 
 The dither enable is a bit of the GPU's draw mode, so any draw-mode packet in
 the ordering table moves it for everything drawn after. Two battle draws link
@@ -422,18 +434,20 @@ and the letterbox set it. A film reads the result directly: the mean of each pix
 5-bit value less its 4x4 cell's mean, per cell position, follows the dither
 table on a dithered frame and is flat on one that is not.
 
-## For modders: editing a texture
+<a id="for-modders-editing-a-texture"></a>
 
-- **Edit indices, not a single palette's colours.** On a multi-palette sheet
+## Editing a texture
+
+- Edit indices, not a single palette's colours. On a multi-palette sheet
   the same index means a different colour in each palette. Repainting a
   region in the colours of palette 0 changes every other palette's reading
   of it too. Check the region in the viewer's **As the game draws it** view
   (UI sheets) or in the palette its model uses before you edit.
-- **Keep the palette count and the transparency key.** Colour `0x0000` is
+- Keep the palette count and the transparency key. Colour `0x0000` is
   "not drawn" everywhere; use `0x8000` for black
   ([`tim.md`](../formats/tim.md#alpha---stp-mapping) has the encoder's alpha
   rules).
-- **Don't pre-brighten a texture that looks dark on screen.** The darkness
+- Don't pre-brighten a texture that looks dark on screen. The darkness
   is the colour word (`< 0x80`) or the depth cue, applied on top of the file.
   A brighter texture brightens every primitive that uses it.
 - **All-zero palettes are placeholders.** Their VRAM cells are filled by

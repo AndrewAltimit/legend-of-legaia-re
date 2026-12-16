@@ -1,7 +1,7 @@
 <header class="page-header">
   <div class="breadcrumb"><a href="../index.html">home</a> &middot; <a href="index.html">subsystems</a> &middot; slot machine</div>
   <h1>Casino slot machine</h1>
-  <p class="lede">Three reels of ten pictographic symbols. Every spin costs a flat three coins and plays all <strong>five</strong> paylines; a matched line pays a per-symbol amount, and a line of either jackpot symbol opens a bonus round on the same reels, where the three numbers you stop on are multiplied together. Behind the face sits a feature roll that pays back what the machine has taken, a stop that nudges a reel only a few rows, and a press latch that punishes mashing. It is a <strong>3D scene</strong>, not a sprite collage: the reels are textured cylinders, the paylines are 3D line segments and the cabinet is a mesh.</p>
+  <p class="lede">The slot machine has three reels with ten picture symbols. Each spin costs three coins and plays all five paylines. A matching line pays an amount set by its symbol. A line of either jackpot symbol also starts a bonus round on the same reels, which pays the product of the three numbers you stop on. This page describes how a spin runs, how the odds are set, what a stop press does, and how the machine is drawn as a 3D scene.</p>
 </header>
 
 <section class="doc-section" id="at-a-glance" data-doc="at-a-glance">
@@ -9,35 +9,35 @@
   <dl class="kv">
     <dt>Where</dt><dd>Three interchangeable cabinets in the Sol casino, one in Vidna</dd>
     <dt>Cost</dt><dd>3 coins a spin (1 during a feature spin); you need 3 on the machine to spin at all</dd>
-    <dt>Lines</dt><dd>All five every spin: three rows and two diagonals; no line selection</dd>
+    <dt>Lines</dt><dd>All five on every spin: three rows and two diagonals</dd>
     <dt>Jackpots</dt><dd>Three blue <em>kick</em> (symbol 8) = 1 bonus round; three red <em>punch</em> (symbol 9) = 3 bonus rounds</dd>
-    <dt>Bonus round</dt><dd>Pays the product of the three centre numerals, <code>1</code> to <code>1000</code>; the machine does not steer it</dd>
+    <dt>Bonus round</dt><dd>Pays the product of the three centre numerals, <code>1</code> to <code>1000</code>; only the player&rsquo;s timing decides it</dd>
     <dt>Coins</dt><dd>Copied from the casino coin bank on entry, assigned back on exit</dd>
   </dl>
   <p class="dg-note">Provenance: the machine&rsquo;s code is an <a href="../reference/glossary.html#t-overlay">overlay</a> (a chunk the game streams into RAM on demand), extraction PROT 975 at base <code>0x801CE818</code> (init <code>FUN_801CEC94</code>, reel state machine <code>FUN_801CF0D8</code>, win evaluation <code>FUN_801D13E8</code>). The reel layout, RNG, bet charge, feature odds, payout lookup, entry seed and coin commit are confirmed from the disassembly. The payout <em>values</em> decode from your own disc and are not reproduced here.</p>
   <div class="callout callout-tip">
-    <p class="callout-title">Not the prize counter</p>
-    <p>Trading coins for items is a separate static table and a separate screen at the koin1 / balden prize counters. Buying coins with gold is a third screen, in the field overlay. The slot machine only pays <em>into</em> the coin balance; the exchange spends it.</p>
+    <p class="callout-title">Related counters</p>
+    <p>Coins are traded for items at the koin1 / balden prize counters, which use their own static table and screen, and are bought with gold on a third screen in the field overlay. The slot machine itself only adds to and takes from the coin balance.</p>
   </div>
 </section>
 
 <section class="doc-section" id="entry" data-doc="entry-from-the-field">
-  <h2>Getting there</h2>
-  <p>A disc-wide walk of every scene finds five slot doors: three in the Sol casino (<code>koin1</code>) and the Vidna cabinet, present in both variants of that scene. The three Sol cabinets are interchangeable doors to one machine; the script byte that names the cabinet is never read.</p>
+  <h2>Entering and leaving</h2>
+  <p>A disc-wide walk of every scene finds five slot doors: three in the Sol casino (<code>koin1</code>) and the Vidna cabinet, present in both variants of that scene. The three Sol cabinets start the same machine. Their scripts carry a byte that names the cabinet, but nothing reads it.</p>
   <ol class="steps steps-vertical">
     <li><b>Door gate</b><span>The cabinet record compares the casino coin bank against <code>1</code>. With no coins the script jumps to the refusal line and the machine never loads.</span></li>
     <li><b>Fee</b><span>A casino-coin debit runs next. At a slot cabinet it is <strong>zero</strong> (a Baka Fighter cabinet takes one coin), because the machine charges its own bets from the balance it copies in.</span></li>
     <li><b>Seat</b><span>The player walks onto the stool, turns to the machine, plays the sit clip, and the screen washes white.</span></li>
-    <li><b>Warp</b><span>Field-VM op <code>0x3E</code> with <code>op0 = 103</code> (minigame sub-id 3) switches to game mode 24 and loads the overlay. It is the ordinary scene-backup / overlay-load / return sequence, so you come back to the exact field state you left.</span></li>
+    <li><b>Warp</b><span>Field-VM op <code>0x3E</code> with <code>op0 = 103</code> (minigame sub-id 3) switches to game mode 24 and loads the overlay. This is the usual minigame sequence: the scene is backed up, the overlay is loaded, and the same field state is restored on return.</span></li>
     <li><b>Entry seed</b><span>The slot generator is seeded with the literal <code>0x6C0A2AF0</code>, the machine&rsquo;s balance is set equal to the coin bank, and the state word is cleared. A launch outside the casino door path falls back to a 70-coin dev balance.</span></li>
-    <li><b>Return pass</b><span>Every exit - the quit row, an empty machine, the port&rsquo;s Start escape - lands in a second pass (a second run of the cabinet&rsquo;s script, after the field is back) that clears the wash and stands the player up, as at the <a href="minigame-baka-fighter.html#the-seat-and-the-return-pass">Baka Fighter</a> cabinets.</span></li>
+    <li><b>Return pass</b><span>After every exit (the quit row, an empty machine, or Start in the port) the cabinet&rsquo;s script runs a second time once the field is back. It clears the white screen and makes the player stand up, as at the <a href="minigame-baka-fighter.html#the-seat-and-the-return-pass">Baka Fighter</a> cabinets.</span></li>
   </ol>
   <p>The mechanism behind the warp is on the <a href="script-vm-opcodes.html#0x3e-warp-mode-24-minigame-door-warp">field / event VM</a> page.</p>
 </section>
 
 <section class="doc-section" id="states" data-doc="reel-state-machine">
-  <h2>How a spin flows</h2>
-  <p>The machine is one state machine. A spin runs from the bet, through the spin-up and the three stops, to the evaluation and the payout tally, and back to Idle.</p>
+  <h2>Spin sequence</h2>
+  <p>The overlay is a single state machine. A spin runs from the bet, through the spin-up and the three stops, to the evaluation and the payout tally, and back to Idle.</p>
   <figure class="diagram">
     <svg viewBox="0 0 880 250" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="Reel state machine. State 0 Init builds the strips and fades in. State 1 Idle charges the bet on a face button and runs the feature roll, then state 2 Spin-up turns the reels until the spin timer expires, state 3 Stopping takes one stop press per reel and evaluates the win when all three are in, and state 4 Payout tallies the win into the balance and returns to Idle. From Idle, Triangle or Select opens the 0x32 cash-out picker, whose rows return to play, quit or open the rules pages 0x33 to 0x39. A balance under three leads to the 0x5A no-coins prompt, which can only leave. State 100 Exit writes the balance into the coin bank and runs the return warp.">
       <defs><marker id="slt-st-arrow" class="dg-arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0,0 L10,5 L0,10 z"/></marker></defs>
@@ -83,7 +83,7 @@
       <path class="dg-edge-dim" d="M230 160 L250 160 L250 120 L560 120 L560 150 L598 150" marker-end="url(#slt-st-arrow)"/>
       <text class="dg-edge-label" x="420" y="116">row 1: quit</text>
     </svg>
-    <figcaption>Idle reads the pad in a fixed order: the picker edge first (so the submenu opens even on an empty balance), then the coin gate, then the bet. The picker&rsquo;s row 0 and its cancel return to Idle; the rules pages fade back to Idle once both are read.</figcaption>
+    <figcaption>Idle checks for the picker button first, then for enough coins, then for the bet, so the menu also opens on an empty balance. The picker&rsquo;s row 0 and its cancel return to Idle; the rules pages fade back to Idle once both are read.</figcaption>
   </figure>
   <h3>Controls</h3>
   <div class="table-wrap">
@@ -98,24 +98,24 @@
     </tbody>
   </table>
   </div>
-  <p>The picker cursor wraps with an <em>unsigned</em> remainder: Up on row 0 stays on row 0, Down on row 2 wraps to row 0. Pressing cancel and confirm on the same frame on the rules row lands in a spin-up with no bet charged - a retail collision the port does not reproduce.</p>
-  <p>The picker and both rules pages sit in the game&rsquo;s blue marble frame, the same box the fishing counter and the save screens use. The port draws it from the resident system sheet, and retail captures of the picker and both rules pages score the port&rsquo;s frames at 0.997 to 1.000.</p>
+  <p>The picker cursor wraps with an <em>unsigned</em> remainder: Up on row 0 stays on row 0, Down on row 2 wraps to row 0. In retail, pressing cancel and confirm on the same frame on the rules row starts a spin-up without charging a bet. The port does not reproduce this.</p>
+  <p>The picker and both rules pages sit in the game&rsquo;s blue marble frame, the same box the fishing counter and the save screens use. The port draws it from the resident system sheet.</p>
 
   <h3>The reel strips</h3>
-  <p>Each reel is a 20-slot strip. Init builds two source strips per reel in one interleaved pass: for each slot it draws a random position mod 20 and probes forward to a free one (step 13 for symbols, step 1 for numerals). So <strong>every symbol appears exactly twice on every reel</strong>, at scattered positions, and so does every bonus numeral. A third strip, the <strong>display strip</strong>, is the only one the win evaluator and the renderer read.</p>
-  <p>The display strip is refilled one row per reel per frame, <strong>nine rows ahead of the payline</strong>, from whichever source the feature mode names. That is how a bonus round swaps numerals onto the reels: they rotate in from off-screen as the reels turn, and rotate back out when the round ends. Because a reel has to travel about nine rows before the swap reaches the payline, the spin-up is forced 24 frames longer on the first spin of a bonus round and on the first spin after one.</p>
+  <p>Each reel is a 20-slot strip. Init builds two source strips per reel in one interleaved pass: for each slot it draws a random position mod 20 and probes forward to a free one (step 13 for symbols, step 1 for numerals). Every symbol therefore appears twice on every reel, at scattered positions, and so does every bonus numeral. The win evaluator and the renderer read a third strip, the <strong>display strip</strong>.</p>
+  <p>The display strip is refilled one row per reel per frame, nine rows ahead of the payline, from the source strip that the feature mode selects. In a bonus round the numerals therefore turn into view from off-screen, and turn out again when the round ends. Because a reel has to travel about nine rows before the swap reaches the payline, the spin-up is forced 24 frames longer on the first spin of a bonus round and on the first spin after one.</p>
 </section>
 
 <section class="doc-section" id="odds" data-doc="rng">
-  <h2>The two generators and the feature roll</h2>
-  <p>Two independent generators feed the machine:</p>
+  <h2>Random numbers and the feature roll</h2>
+  <p>The machine uses two independent random number generators:</p>
   <ul class="bullets">
-    <li><strong>The slot generator</strong> builds the strips, picks reel landings and rolls whether a feature stays on. It is one self-contained word, so reel outcomes are reproducible from the seed state:
+    <li><strong>The slot generator</strong> builds the strips, picks reel landings and rolls whether a feature stays on. Its state is a single word, so reel outcomes can be reproduced from the seed:
 <pre><code>x = x * 5 + 1
 x = (x &lt;&lt; 16) + (x &gt;&gt; 16)        fold the 16-bit halves</code></pre></li>
-    <li><strong>The BIOS <code>rand</code></strong> drives the per-spin feature roll and the landing-line pick - the parts that should not be replayable from the visible reels alone.</li>
+    <li><strong>The BIOS <code>rand</code></strong> drives the per-spin feature roll and the choice of landing line.</li>
   </ul>
-  <p>The <strong>feature mode</strong> is a number the machine keeps, 0 for normal play up to 6 for the bonus round, and it decides what a stop steers toward (the modes are listed under <a href="#stops">what a stop press does</a>). At every spin start, in this draw order, the roll:</p>
+  <p>The <strong>feature mode</strong> is a number from 0 (normal play) to 6 (bonus round) that decides which symbol a stop searches for. The modes are listed under <a href="#stops">reel stops</a>. At every spin start, in this draw order, the roll:</p>
   <ol class="bullets">
     <li>picks the payline a forced stop will land on (<code>rand % 5</code>);</li>
     <li>picks the normal-mode target symbol (<code>rand % 6 + 2</code>, so symbols 2 to 7);</li>
@@ -125,7 +125,7 @@ x = (x &lt;&lt; 16) + (x &gt;&gt; 16)        fold the 16-bit halves</code></pre>
 mode 1 if rand % (widen + N1)  == 0
 mode 2 if rand % (widen + N2)  == 0
 mode 3 if rand % (widen + 600) == 0</code></pre>
-  <p><code>N1</code> and <code>N2</code> are bracketed on the machine&rsquo;s <strong>net-take counter</strong>, not on your balance. The counter gains 6 per normal spin and 1 per feature spin, and every bonus payout is subtracted from it: the machine pays back what it has taken.</p>
+  <p><code>N1</code> and <code>N2</code> depend on the machine&rsquo;s <strong>net-take counter</strong>, which is separate from your balance. The counter rises by 6 per normal spin and 1 per feature spin, and every bonus payout is subtracted from it, so the odds improve after the machine has taken more coins than it has paid.</p>
   <figure class="diagram">
     <svg viewBox="0 0 880 270" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="Feature-entry chances per thousand spins in each net-take bracket. Below 1000: mode 1 one in 700, mode 2 one in 500, mode 3 one in 600. From 1001 to 1999: mode 1 one in 350, mode 2 one in 250, mode 3 one in 600. Above 2000: mode 1 one in 175, mode 2 one in 125, mode 3 one in 600. The mode 3 chance never changes.">
       <text class="dg-sub dg-start" x="200" y="16">chance per 1000 spins (no press latch)</text>
@@ -152,10 +152,10 @@ mode 3 if rand % (widen + 600) == 0</code></pre>
       <rect class="dg-node" x="200" y="224" width="83" height="14"/>
       <text class="dg-sub dg-start" x="290" y="236">mode 3: 1 in 600</text>
     </svg>
-    <figcaption>Bar length is proportional to the per-roll chance. Once the machine is more than 2000 ahead, the reach modes become four times likelier than at the start. A net take of exactly 1000 or 2000 falls in <strong>no</strong> bracket: only the mode-3 roll runs on that spin.</figcaption>
+    <figcaption>Bar length is proportional to the per-roll chance. Above a net take of 2000 the reach modes (1 and 2) are four times as likely as at the start. A net take of exactly 1000 or 2000 falls in no bracket, and only the mode-3 roll runs on that spin.</figcaption>
   </figure>
-  <h3>The spin-up press latch</h3>
-  <p>Pressing any face button while the reels are still spinning up raises a latch, and the next spin&rsquo;s roll reads it and clears it. A raised latch adds <code>rand % 100 + 200</code> to <strong>every</strong> feature denominator: in the lowest bracket, mode 1 goes from 1 in 700 to between 1 in 900 and 1 in 999. Mashing through the spin-up makes the reach and hot modes rarer.</p>
+  <h3>Spin-up press latch</h3>
+  <p>Pressing any face button while the reels are spinning up sets a flag, which the next spin&rsquo;s roll reads and clears. When it is set, the roll adds <code>rand % 100 + 200</code> to every feature denominator: in the lowest bracket, mode 1 goes from 1 in 700 to between 1 in 900 and 1 in 999.</p>
   <div class="table-wrap">
   <table class="compact">
     <thead><tr><th>Net take</th><th class="num">Mode 1</th><th class="num">Mode 2</th><th class="num">Mode 3</th><th class="num">Mode 1, latch raised</th></tr></thead>
@@ -170,8 +170,8 @@ mode 3 if rand % (widen + 600) == 0</code></pre>
 </section>
 
 <section class="doc-section" id="stops" data-doc="-">
-  <h2>What a stop press does</h2>
-  <p>A stop never yanks a reel to a result. It searches a short window of rows past where the reel is when you press, for one <em>target</em> symbol; if the target is in the window the reel lands it on the spin&rsquo;s chosen payline, and otherwise the reel simply stops on its next natural row.</p>
+  <h2>Reel stops</h2>
+  <p>When you press stop, the machine searches a few rows past the reel&rsquo;s current position for one <em>target</em> symbol. If the target is in that window, the reel stops with it on the payline chosen for the spin. Otherwise the reel stops on the next row.</p>
   <figure class="diagram">
     <svg viewBox="0 0 880 200" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="The landing search. The reel strip is drawn as a row of cells. The cell where the reel is when the stop is pressed is marked cur. The next depth cells are the search window. If one of them holds the target symbol, the reel lands it on the payline the spin picked; if none does, the reel stops on cur plus one.">
       <defs><marker id="slt-ls-arrow" class="dg-arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0,0 L10,5 L0,10 z"/></marker></defs>
@@ -198,7 +198,7 @@ mode 3 if rand % (widen + 600) == 0</code></pre>
       <rect class="dg-node" x="562" y="158" width="300" height="36" rx="4"/>
       <text class="dg-label" x="712" y="181">not found: stop on cur + 1</text>
     </svg>
-    <figcaption>The payline a forced stop lands on is the spin&rsquo;s <code>rand % 5</code> pick, one of the five lines, so a steered spin lines the target up along a random line rather than always the middle row. The search depth and the target depend on the feature mode.</figcaption>
+    <figcaption>The payline a forced stop lands on is the spin&rsquo;s <code>rand % 5</code> pick, so a successful search can place the target on any of the five lines. The search depth and the target depend on the feature mode.</figcaption>
   </figure>
   <div class="table-wrap">
   <table class="compact">
@@ -210,11 +210,11 @@ mode 3 if rand % (widen + 600) == 0</code></pre>
       <tr><td><code>3</code> hot</td><td><code>rand % 7 + 10</code> rows</td><td>the spin&rsquo;s target <code>% 3</code>; a <code>rand % 150 == 0</code> roll can end the mode</td></tr>
       <tr><td><code>4</code></td><td><code>rand % 10 + 6</code> rows</td><td>symbol 7 (a first landing on the spin&rsquo;s target is always replaced)</td></tr>
       <tr><td><code>5</code></td><td><code>rand % 10 + 8</code> rows</td><td>symbol 7</td></tr>
-      <tr><td><code>6</code> bonus round</td><td><strong>0</strong></td><td>none: a free stop</td></tr>
+      <tr><td><code>6</code> bonus round</td><td>0</td><td>none: the reel stops on the next row</td></tr>
     </tbody>
   </table>
   </div>
-  <p>Each stop also gives the reel a roll-in budget (19 to 30 frames by mode). The reel creeps two-fifths of a row a frame toward its landing row and snaps there, or wherever it stands when the budget runs out, so a far target can be missed.</p>
+  <p>Each stop also gives the reel a roll-in budget (19 to 30 frames by mode). The reel moves two-fifths of a row per frame toward its landing row. When the budget runs out it stops at its current row, so a distant target can be missed.</p>
   <p class="dg-note">Provenance: per-reel stop <code>FUN_801D2114</code>, roll-in <code>FUN_801D0554</code>, landing search <code>FUN_801D2440</code> over the five-row landing-line table at <code>0x801D3630</code>. Confirmed from the disassembly.</p>
 </section>
 
@@ -258,7 +258,7 @@ mode 3 if rand % (widen + 600) == 0</code></pre>
       <text class="dg-sub dg-start" x="680" y="52">line 3 diagonal, rising</text>
       <text class="dg-sub dg-start" x="680" y="318">line 4 diagonal, falling</text>
     </svg>
-    <figcaption>Every spin plays all five lines for one flat charge. A line pays when its three cells hold the same symbol; the evaluator keeps the <strong>highest-value</strong> matching line, and that line&rsquo;s index doubles as the medallion (left) and lamp (right) that light. The centre cell sits on three lines.</figcaption>
+    <figcaption>Every spin plays all five lines for one flat charge. A line pays when its three cells hold the same symbol; if several match, only the highest-value line pays. The index of that line also selects the medallion (left) and lamp (right) that light. The centre cell is on three lines.</figcaption>
   </figure>
   <div class="table-wrap">
   <table>
@@ -272,21 +272,21 @@ mode 3 if rand % (widen + 600) == 0</code></pre>
     </tbody>
   </table>
   </div>
-  <p>The payout table is exactly ten bytes, one per symbol, and the byte scales with the symbol&rsquo;s rarity. The values come off your disc: the machine&rsquo;s own rules screen shows them as its second page (each symbol&rsquo;s three faces beside its line payout).</p>
-  <p>Symbols 0, 1 and 2 are one piece of artwork recoloured three ways, as are 4 and 5; the palette is what tells them apart on the reel.</p>
+  <p>The payout table has ten bytes, one per symbol. The values are read from your disc, and the machine&rsquo;s own rules screen shows them as its second page (each symbol&rsquo;s three faces beside its line payout).</p>
+  <p>Symbols 0, 1 and 2 are one piece of artwork recoloured three ways, as are 4 and 5; only the palette differs.</p>
 
   <h3>The bonus round</h3>
   <ol class="steps steps-vertical">
     <li><b>Swap</b><span>The reels rotate onto the numeral strip: the values 1 to 10, each in its own colour, each twice per reel.</span></li>
-    <li><b>Stop</b><span>You stop each reel with <strong>no help from the machine</strong>: mode 6 searches zero rows, so the reel lands on its next natural row. The three numbers are your timing and nothing else.</span></li>
+    <li><b>Stop</b><span>Mode 6 searches zero rows, so each reel stops on the next row and the result depends only on your timing.</span></li>
     <li><b>Pay</b><span>The spin pays the product of the three numbers on the centre line, from <code>1</code> (1&times;1&times;1) to <code>1000</code> (10&times;10&times;10). No match is checked and no payout byte is read; the middle lamp lights.</span></li>
     <li><b>Count down</b><span>Each bonus spin still costs 1 coin. When the earned rounds run out the feature ends and the next spin runs long enough to rotate the symbols back on.</span></li>
   </ol>
-  <p>The marquee strip across the top reads <code>0 x 0 x 0</code> at the start of a round and fills in each column&rsquo;s number as its reel is stopped; between spins it shows the rounds still owed as three pips. The number drawn on the reel, the number in the tally and the factor in the product are one byte read through one bias, so the three can never disagree.</p>
-  <p>The marquee is composed at the head of each frame, before the machine's state runs, so it shows what the frame before left: a payout's caption starts to drop a frame after its clock starts.</p>
+  <p>The marquee strip across the top reads <code>0 x 0 x 0</code> at the start of a round and fills in each column&rsquo;s number as its reel is stopped; between spins it shows the rounds still owed as three pips. The reel, the marquee and the product all read the same strip byte.</p>
+  <p>The marquee is composed at the start of each frame, before the state machine runs, so it shows the state of the previous frame. A payout caption therefore starts to move one frame after its timer starts.</p>
 
-  <h3>The reach tease</h3>
-  <p>While exactly two reels are stopped, a scanner checks every line for an equal pair of punches or kicks among the landed reels. A pair scrolls the reach legend across the marquee and plays the reach sting once per spin. It is presentation only: it sets no payout and changes no odds.</p>
+  <h3>Reach announcement</h3>
+  <p>While two reels are stopped, a scanner checks every line for an equal pair of punches or kicks among the landed reels. A pair scrolls the reach legend across the marquee and plays the reach sting once per spin. It has no effect on the payout or the odds.</p>
   <p class="dg-note">Provenance: win evaluation <code>FUN_801D13E8</code>, payout bytes <code>DAT_801D3598</code> (PROT 0975 file <code>0x4D80</code>), reach scanner <code>FUN_801D1AF4</code>, tally composer <code>FUN_801CFFF0</code>. Confirmed structure; the payout values are disc data.</p>
 </section>
 
@@ -304,38 +304,37 @@ mode 3 if rand % (widen + 600) == 0</code></pre>
   </table>
   </div>
   <ul class="bullets">
-    <li><strong>Two words hold coins.</strong> The machine plays from its own balance; the casino coin bank is touched exactly twice, both by assignment: bank &rarr; balance on entry, balance &rarr; bank once the exit fade completes. It is never debited or credited per spin.</li>
-    <li>The not-enough gate tests for <strong>3 coins</strong> before it looks at the mode, so even a 1-coin feature spin needs 3 on the machine. An empty machine shows its prompt and can only leave.</li>
+    <li>The machine plays from its own balance. The casino coin bank is copied to the balance on entry and overwritten with it once the exit fade completes. Individual spins do not change the bank.</li>
+    <li>The not-enough gate tests for 3 coins before it looks at the mode, so even a 1-coin feature spin needs 3 on the machine. An empty machine shows its prompt and can only leave.</li>
     <li>The balance is capped at <code>9999999</code> in the tally path; the HUD displays at most <code>99999</code>.</li>
-    <li>A win is <strong>tallied over time</strong>: 11 coins per odd frame while more than 20 are owed, then 1 at a time, with a tick sound per move.</li>
-    <li>The well-known infinite-coins code pins the bank at the casino, but does not make spins free: betting decrements the overlay-local balance.</li>
+    <li>A win is added to the balance over several frames: 11 coins per odd frame while more than 20 are owed, then 1 at a time, with a tick sound per move.</li>
+    <li>The well-known infinite-coins code pins the bank at the casino, but does not make spins free, because bets are taken from the machine&rsquo;s own balance.</li>
   </ul>
   <details class="disclosure">
     <summary>The coin-exchange counter (buying coins with gold)</summary>
     <div class="disclosure-body">
-      <p>Coins are bought at a counter, not inside the slot overlay. The counter is a field-overlay screen: field-VM op <code>0x49</code> sub-op 6 at the koin1 / balden counters. Its entry panel shows the coin bank, a six-digit entry field, party gold and the total cost; the cost is <code>entry &times; 100</code> gold, drawn in the warning pen when party gold is below it or the entry exceeds <code>min(gold / 100, 9999999 &minus; bank)</code>. A Yes / No confirm opens over the entry panel, which stays drawn underneath it.</p>
+      <p>Coins are bought at a counter, not inside the slot overlay. The counter is a field-overlay screen: field-VM op <code>0x49</code> sub-op 6 at the koin1 / balden counters. Its entry panel shows the coin bank, a six-digit entry field, party gold and the total cost; the cost is <code>entry &times; 100</code> gold, drawn in the warning colour when party gold is below it or the entry exceeds <code>min(gold / 100, 9999999 &minus; bank)</code>. A Yes / No confirm opens over the entry panel, which stays drawn underneath it.</p>
       <p class="dg-note">Provenance: submode handler <code>FUN_801F0ADC</code> and entry panel <code>FUN_801E6F70</code> in PROT 0897. Port <code>engine-field::submode_hub_actors::coin_exchange</code>, drawn on <a href="../reference/glossary.html#t-host">both hosts</a> through one builder.</p>
     </div>
   </details>
 </section>
 
 <section class="doc-section" id="tips" data-doc="-">
-  <h2>Tips that follow from the rules</h2>
+  <h2>Playing tips</h2>
   <div class="callout callout-tip">
     <p class="callout-title">Following from the traced rules</p>
-    <ul class="bullets">
-      <li><strong>Don&rsquo;t press during the spin-up.</strong> Any face button there raises the latch that widens every feature denominator by 200 to 299 on the next spin.</li>
-      <li><strong>Bonus rounds are pure timing.</strong> The machine searches zero rows in mode 6, so where you press is where the reel lands. Watch for the 10s: three of them pay 1000.</li>
-      <li><strong>Normal stops are nudges, not results.</strong> A normal stop searches only 2 to 4 rows for one of symbols 2 to 7 and never steers toward the jackpot symbols; only the reach modes target the kick and the punch, over 6 to 9 rows.</li>
-      <li><strong>The machine gets looser the more it has taken.</strong> The reach modes are four times likelier once the net-take counter is above 2000, and a big bonus payout pulls the counter back down.</li>
-      <li><strong>Cash out to keep it.</strong> Winnings live on the machine until the exit fade writes them back to the coin bank.</li>
+<li>Do not press a face button during the spin-up. It widens every feature denominator by 200 to 299 on the next spin.</li>
+      <li>In a bonus round the machine does not adjust your stops, so watch for the 10s: three of them pay 1000.</li>
+      <li>A normal stop searches only 2 to 4 rows for one of symbols 2 to 7. Only the reach modes search for the kick and the punch, over 6 to 9 rows.</li>
+      <li>The reach modes are four times as likely once the net-take counter is above 2000, and a large bonus payout lowers the counter again.</li>
+      <li>Winnings stay on the machine until you cash out, when the exit fade writes them to the coin bank.</li>
     </ul>
   </div>
 </section>
 
-<section class="doc-section" id="render" data-doc="rendering---a-3d-scene">
-  <h2>How the machine is drawn: a 3D scene</h2>
-  <p>Every element on the machine&rsquo;s face is a quad in a 3D scene, projected through the geometry coprocessor and depth-sorted. The overlay carries no coprocessor instruction of its own - it reaches it through shared executable wrappers - which is why a scan for one inside the overlay wrongly calls the machine 2D.</p>
+<section class="doc-section" id="render" data-doc="rendering">
+  <h2>Rendering</h2>
+  <p>Every element on the machine&rsquo;s face is a quad in a 3D scene, projected through the geometry coprocessor and depth-sorted. The overlay contains no coprocessor instruction of its own because it calls shared wrappers in the executable.</p>
   <div class="table-wrap">
   <table class="compact">
     <thead><tr><th>Element</th><th>Kind</th><th>Notes</th></tr></thead>
@@ -349,28 +348,28 @@ mode 3 if rand % (widen + 600) == 0</code></pre>
     </tbody>
   </table>
   </div>
-  <p>The reel faces are depth-cued off their distance: the shade peaks (a 1.41&times; brighten) exactly on the payline face and falls to black within about 48 degrees either side, which caps each reel window top and bottom. The camera faces the machine head-on with a 2:1 horizontal scale, the pixel aspect of the 640-wide video mode the machine runs in.</p>
+  <p>The reel faces are depth-cued off their distance: the shade peaks (a 1.41&times; brighten) on the payline face and falls to black within about 48 degrees either side, which caps each reel window top and bottom. The camera faces the machine head-on with a 2:1 horizontal scale, the pixel aspect of the 640-wide video mode the machine runs in.</p>
   <details class="disclosure">
-    <summary>Projection, reel geometry and the marquee in detail</summary>
+    <summary>Projection, reel geometry and the marquee</summary>
     <div class="disclosure-body">
-      <p>The captured camera state while the machine draws reduces every path to one mapping on the 640&times;240 framebuffer:</p>
+      <p>From the captured camera state, every element uses one mapping onto the 640&times;240 framebuffer:</p>
 <pre><code>view   = (6x - 1440, 3y + 20, 3z + 24480)
 screen = (320 + 1024 * vx / vz, 114 + 1024 * vy / vz)</code></pre>
       <p><code>-z</code> is toward the viewer: the glass (paylines, medallions, lamps, pedestals, marquee) sits at <code>z = -768</code> / <code>-800</code>, the reel cylinders are centred on <code>z = 0</code> with the payline symbol at <code>z = -512</code>, behind the glass.</p>
-      <p>The payline face is the <strong>fifth</strong> of a reel&rsquo;s eight faces, not the first; a renderer that indexes the strip straight off the face index draws a payline whose three symbols are not the three that paid. Symbol art is arithmetic: a strip value of <code>0x10</code> or more switches that row to the numeral page, which is why one strip can carry both kinds mid-rotation.</p>
-      <p>The marquee is rebuilt from scratch each frame from a 21-record message bank. One occupant wins each frame, in priority order: the payout caption (sliding down into place over 13 frames, leading zeros suppressed against the whole figure), then the bonus tally or round pips, then the attract legend.</p>
+      <p>The payline face is the fifth of a reel&rsquo;s eight faces. A renderer that takes the strip row directly from the face index shows the wrong three symbols on the payline. A strip value of <code>0x10</code> or more selects the numeral page for that row, so one strip can hold both kinds while it turns.</p>
+      <p>The marquee is rebuilt each frame from a 21-record message bank. It shows one item at a time, in priority order: the payout caption (sliding down into place over 13 frames, leading zeros suppressed against the whole figure), then the bonus tally or round pips, then the attract legend.</p>
       <p class="dg-note">Provenance: reel renderer <code>FUN_801D0FA8</code>, paylines <code>FUN_801D3380</code>, billboards <code>FUN_801D08E4</code>, marquee <code>FUN_801D0E1C</code>, HUD widgets <code>FUN_801D2CC0</code>; camera matrix and offsets read from the <code>minigame_slot_machine</code> capture&rsquo;s coprocessor registers. That the cabinet&rsquo;s per-frame draw is the shared mesh renderer is inferred, not traced to a GPU word.</p>
     </div>
   </details>
-  <h3 id="the-display-is-640-wide">The display is 640 wide</h3>
-  <p>The machine&rsquo;s init sets the display to 640 wide (<code>FUN_8001DAF8(0x280)</code>), the rules pages switch it back to 320, and their fade out restores 640; each switch runs ahead of the frame&rsquo;s draws, so the 320-wide frames are exactly the two rules pages. In PSX mode both hosts draw that display: the native window&rsquo;s frame becomes <code>640 &times; 240</code>, shown at 4:3 with its pixels half as wide, and the play page&rsquo;s canvas takes the same backing store. The machine is emitted in the framebuffer&rsquo;s own pixels and every other layer of the frame is carried across to it. The default clean picture keeps the 320-wide stage. Retail&rsquo;s only other displays not 320 wide are the boot logos&rsquo; and the game-over screen&rsquo;s 640&times;480 interlaced mode.</p>
-  <p>The dot matrix&rsquo;s draw-mode packet (<code>FUN_80059010(p, 0, 0, 0x1D, 0)</code> in bucket 10) lowers the dither bit for every bucket under it, so the paytable board and the &ldquo;COIN&rdquo; label draw undithered; the port links both in one of the chrome&rsquo;s buckets, where a screen primitive draws with the dither down.</p>
-  <p>On that display the port places every corner where the GTE does: <code>H / SZ</code> through the hardware reciprocal and the screen word&rsquo;s fraction dropped, each billboard corner its own projection. The float form rounded put most reel-face corners a pixel off the packets of retail&rsquo;s own ordering table, and floored it still missed a medallion&rsquo;s edge where the reciprocal sits a hair under <code>H / SZ</code>. The five paylines are the GPU&rsquo;s line walk between their truncated endpoints (<a href="renderer-port.html#the-native-target">the renderer</a>), linked by their depth behind the glass, so a line&rsquo;s ends run under the medallion and the lamp it meets. The marquee&rsquo;s dot palette follows the overlay&rsquo;s frame counter&rsquo;s low bit, which a retail-compare still seats from the capture. Against the PCSX-Redux captures the three machine stills then differ at 15 pixels each, beside the split diagonal of the cabinet&rsquo;s two side-strip Gouraud quads, which that emulator walks half by half.</p>
+  <h3 id="the-display-is-640-wide">Display mode</h3>
+  <p>The machine&rsquo;s init sets the display to 640 wide (<code>FUN_8001DAF8(0x280)</code>), the rules pages switch it back to 320, and their fade out restores 640; each switch runs before the frame&rsquo;s draws, so only the two rules pages are 320 wide. In PSX mode both hosts of the port use the same display: the native window&rsquo;s frame becomes <code>640 &times; 240</code>, shown at 4:3 with its pixels half as wide, and the play page&rsquo;s canvas takes the same backing store. The machine is drawn in the framebuffer&rsquo;s own pixels, and every other layer is scaled to it. The default clean picture keeps the 320-wide stage. Retail&rsquo;s only other displays not 320 wide are the boot logos&rsquo; and the game-over screen&rsquo;s 640&times;480 interlaced mode.</p>
+  <p>The dot matrix&rsquo;s draw-mode packet (<code>FUN_80059010(p, 0, 0, 0x1D, 0)</code> in bucket 10) turns dithering off for every bucket drawn after it, so the paytable board and the &ldquo;COIN&rdquo; label draw undithered; the port links both into one of the HUD buckets, where screen primitives are drawn without dither.</p>
+  <p>The port places every corner with the same integer projection as the hardware. The details and the comparison with captures are under <a href="#case-notes">case notes</a>.</p>
 </section>
 
 <section class="doc-section" id="art" data-doc="art-pack-prot-1200">
-  <h2>The art pack the scene samples</h2>
-  <p>The init loads extraction PROT 1200: a container of five textures, the cabinet mesh and a two-record animation bundle. Each texture&rsquo;s framebuffer destination <em>is</em> the texture page the renderers sample, and every image block is byte-identical to a retail VRAM dump at the machine.</p>
+  <h2>Art pack</h2>
+  <p>The init loads extraction PROT 1200: a container of five textures, the cabinet mesh and a two-record animation bundle. Each texture is uploaded to the texture page that the renderers sample, and every image block is byte-identical to a retail VRAM dump at the machine.</p>
   <div class="table-wrap">
   <table class="compact">
     <thead><tr><th class="num">Texture</th><th>Framebuffer</th><th>Holds</th></tr></thead>
@@ -383,7 +382,7 @@ screen = (320 + 1024 * vx / vz, 114 + 1024 * vy / vz)</code></pre>
     </tbody>
   </table>
   </div>
-  <p>The two jackpot symbols are told apart by their art cell: blue-dominant for the kick (8), red-dominant for the punch (9). The neighbouring PROT 1198 / 1199 entries are the machine&rsquo;s sound bank, not backdrop art.</p>
+  <p>The two jackpot symbols differ in their artwork: mostly blue for the kick (8), mostly red for the punch (9). The neighbouring PROT 1198 / 1199 entries are the machine&rsquo;s sound bank.</p>
 </section>
 
 <section class="doc-section" id="sound" data-doc="sound">
@@ -400,32 +399,31 @@ screen = (320 + 1024 * vx / vz, 114 + 1024 * vy / vz)</code></pre>
     </tbody>
   </table>
   </div>
-  <p>The reel motor is not a cue: the bet keys a voice directly, the reach scanner re-keys it on a second tone for the reach loop, and the evaluation releases it. The machine&rsquo;s cues resolve through its own effect bank (PROT 1199) against its VAB (PROT 1198).</p>
-  <p><strong>The machine starts no music.</strong> It inherits the host scene&rsquo;s track: in Sol, the casino floor&rsquo;s <em>Sub-game</em> theme (sound-test slot 18, the same track the Baka Fighter cabinet and the Muscle Dome inherit); in Vidna, the town theme, or the mist theme during the mist story state. See <a href="../reference/music-tracks.html">music tracks</a>.</p>
+  <p>The reel motor sound does not use a cue. The bet starts a voice directly, the reach scanner restarts it with a second tone for the reach loop, and the evaluation releases it. The machine&rsquo;s cues resolve through its own effect bank (PROT 1199) against its VAB (PROT 1198).</p>
+  <p>The machine starts no music of its own, so the scene&rsquo;s track keeps playing: in Sol, the casino floor&rsquo;s <em>Sub-game</em> theme (sound-test slot 18, the same track the Baka Fighter cabinet and the Muscle Dome inherit); in Vidna, the town theme, or the mist theme during the mist story state. See <a href="../reference/music-tracks.html">music tracks</a>.</p>
 </section>
 
 <section class="doc-section" id="port" data-doc="engine-port">
-  <h2>Where this is in the port</h2>
-  <p>The rules engine (<code>engine-minigames::slot_machine</code>) runs on all three hosts: the native play window, the browser play page and the standalone <a href="../minigames.html#play">minigames page</a>, where you can play it now with your own disc. Walking up to a cabinet in either play host (the native window or the browser play page) runs the record&rsquo;s script through the field VM, including the coin-bank compare that refuses an empty bank. The standalone page racks its own 60 coins.</p>
+  <h2>In the port</h2>
+  <p>The rules engine (<code>engine-minigames::slot_machine</code>) runs on all three hosts: the native play window, the browser play page and the standalone <a href="../minigames.html#play">minigames page</a>, where you can play it with your own disc. Walking up to a cabinet in either play host (the native window or the browser play page) runs the record&rsquo;s script through the field VM, including the coin-bank compare that refuses an empty bank. The standalone page starts with 60 coins of its own.</p>
   <ul class="bullets">
-    <li><strong>Faithful:</strong> strip construction in retail&rsquo;s draw order, the feature roll with its exact draw order and bracket edges, the bet charge and net-take accrual, the spin-up&rsquo;s one-reel-at-a-time ramp to its top speed, each stopped reel&rsquo;s roll-in to its landing row (which can stop it short), the stop plan and landing search including the bonus round&rsquo;s free stop, the five-line evaluation and bonus product, the claimed-column tally and marquee, the cash-out picker and the bank commit on exit.</li>
-    <li><strong>Checked against a retail spin:</strong> started from a retail state at rest with that state&rsquo;s two generator words, and fed the presses the recording made, the engine decides the spin on the same frame with the same three reels, the same claims, the same net take and balance, and both generators on retail&rsquo;s next words.</li>
-    <li><strong>Drawn as retail draws it:</strong> both play hosts build the whole frame through one primitive builder sampling the art pack from VRAM; the standalone page rasterises the same primitive list on the CPU.</li>
+    <li>These follow retail: strip construction in retail&rsquo;s draw order, the feature roll with its draw order and bracket edges, the bet charge and net-take accrual, the spin-up&rsquo;s one-reel-at-a-time ramp to its top speed, each stopped reel&rsquo;s roll-in to its landing row (which can stop it short), the stop plan and landing search including the bonus round&rsquo;s free stop, the five-line evaluation and bonus product, the claimed-column tally and marquee, the cash-out picker and the bank commit on exit.</li>
+    <li>Both play hosts build the frame with one primitive builder that samples the art pack from VRAM. The standalone page rasterises the same primitive list on the CPU.</li>
   </ul>
   <div class="callout callout-warn">
     <p class="callout-title">Where the port differs</p>
     <ul class="bullets">
       <li>The BIOS <code>rand</code> stream is a deterministic generator, so replays stay bit-identical.</li>
-      <li>A Cross press collects the rest of a payout tally at once. Retail reads no pad while it counts a win in; the retail-faithful mode (<code>--retail</code>) does the same.</li>
+      <li>A Cross press collects the rest of a payout tally at once. Retail reads no input while it counts a win, and neither does the port&rsquo;s retail-faithful mode (<code>--retail</code>).</li>
       <li>The picker&rsquo;s cancel + confirm collision and a press latched on the spin-up&rsquo;s last frame are not reproduced.</li>
     </ul>
   </div>
-  <p>For testing, <code>play-window</code>&rsquo;s <kbd>Ctrl</kbd>+<kbd>O</kbd> chord arms the same door warp without the door gate, and <code>--cheat-coins N</code> (or the play page&rsquo;s Cheats panel) sets the bank.</p>
+  <p>For testing, <code>play-window</code>&rsquo;s <kbd>Ctrl</kbd>+<kbd>O</kbd> chord starts the same door warp without the door gate, and <code>--cheat-coins N</code> (or the play page&rsquo;s Cheats panel) sets the bank.</p>
 </section>
 
-<section class="doc-section" id="internals" data-doc="ram-state,key-functions,open">
+<section class="doc-section" id="internals" data-doc="ram-state,key-functions,open-questions">
   <h2>Internals</h2>
-  <p>For modders and anyone reading the dumps: the machine&rsquo;s RAM words, its key functions and what is still open.</p>
+  <p>This section lists the machine&rsquo;s RAM words, its key functions and the open questions.</p>
   <details class="disclosure">
     <summary>Key RAM words</summary>
     <div class="disclosure-body">
@@ -473,7 +471,20 @@ screen = (320 + 1024 * vx / vz, 114 + 1024 * vy / vz)</code></pre>
       </div>
     </div>
   </details>
-  <p><strong>Still open:</strong> the cabinet&rsquo;s per-frame draw path is inferred rather than traced; the semantics of a cheat-database pointer that lands in this state block; and retail&rsquo;s spin-up timer and velocity magnitudes.</p>
+  <p>Open questions: the cabinet&rsquo;s per-frame draw path, which is inferred and has not been traced; the meaning of a cheat-database pointer into this state block; and retail&rsquo;s spin-up timer and velocity values.</p>
+</section>
+
+<section class="doc-section" id="case-notes" data-doc="case-notes">
+  <h2>Case notes</h2>
+  <p>These are measurements of the port against captures of the original.</p>
+  <h3>Corner placement</h3>
+  <p>In the 640-wide display the port computes each corner as the GTE (the geometry coprocessor) does: <code>H / SZ</code> through the hardware reciprocal, with the fraction of the screen coordinate dropped, and each billboard corner projected separately. Rounding a floating-point result instead puts most reel-face corners one pixel away from the packets in retail&rsquo;s ordering table. Taking its floor still misses a medallion&rsquo;s edge, where the reciprocal is slightly below <code>H / SZ</code>.</p>
+  <p>The five paylines are drawn with the GPU&rsquo;s line algorithm between their truncated endpoints (<a href="renderer-port.html#the-native-target">the renderer</a>). They are linked by their depth behind the glass, so their ends are drawn under the medallion and the lamp.</p>
+  <h3>Still comparisons</h3>
+  <p>The three machine stills differ from the PCSX-Redux captures at 15 pixels each. The pixels lie along the split diagonal of the cabinet&rsquo;s two side-strip Gouraud quads, which that emulator draws one half at a time. The marquee&rsquo;s dot palette follows the low bit of the overlay&rsquo;s frame counter, which the comparison still takes from the capture.</p>
+  <p>Retail captures of the picker and both rules pages score the port&rsquo;s frames at 0.997 to 1.000.</p>
+  <h3>Comparison with a recorded spin</h3>
+  <p>The engine was started from a retail state at rest with that state&rsquo;s two generator words and given the recorded presses. It decides the spin on the same frame, with the same three reels, claims, net take and balance, and both generators hold retail&rsquo;s next words.</p>
 </section>
 
 <section class="doc-section" id="see-also" data-doc="see-also">

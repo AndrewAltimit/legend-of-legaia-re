@@ -1,11 +1,11 @@
 <header class="page-header">
   <div class="breadcrumb"><a href="../index.html">home</a> &middot; reference</div>
   <h1>Reference</h1>
-  <p class="lede">Lookup tables, not reading. Where a fact about the game is filed: which function does what, what sits at an address, what a track is called, and which questions are still open. Every row carries the function, capture or cheat code behind it, so if a claim elsewhere on the site looks surprising, the evidence is here.</p>
+  <p class="lede">This section holds the project's lookup tables: what each function does, what is stored at each address, what each track is called, and which questions are still open. Every row cites the function, capture or cheat code it rests on.</p>
 </header>
 
 <section class="doc-section" id="orientation">
-  <h2>Which table do you want?</h2>
+  <h2>Where to look</h2>
   <table>
     <thead><tr><th>You have&hellip;</th><th>Go to</th></tr></thead>
     <tbody>
@@ -15,20 +15,20 @@
       <tr><td>An extracted track and want its name</td><td><a href="music-tracks.html">Music tracks</a></td></tr>
       <tr><td>A scene id (<code>balden</code>, <code>vozz</code>) and want to know where it is</td><td><a href="scene-names.html">Scene names</a></td></tr>
       <tr><td>A disc ID, or want the debug menu</td><td><a href="builds.html">Builds and debug features</a></td></tr>
-      <tr><td>A question and want to know if it is still contested</td><td><a href="open-rev-eng-threads.html">Open RE threads</a> - check before starting a hunt</td></tr>
-      <tr><td>A question and want the answer plus how firmly it is pinned</td><td><a href="re-settled-threads.html">Settled threads</a></td></tr>
-      <tr><td>An "obvious" reading of some bytes</td><td><a href="re-do-not-re-walk.html">Do not re-walk</a> - it may already be disproved</td></tr>
+      <tr><td>A question that may still be open</td><td><a href="open-rev-eng-threads.html">Open RE threads</a></td></tr>
+      <tr><td>A question that may be answered, and want the strength of the evidence</td><td><a href="re-settled-threads.html">Settled threads</a></td></tr>
+      <tr><td>A reading of some bytes that looks obvious</td><td><a href="re-do-not-re-walk.html">Do not re-walk</a>, the list of disproved readings</td></tr>
     </tbody>
   </table>
 </section>
 
 <section class="doc-section" id="code-and-memory">
   <h2>Code and memory</h2>
-  <p>Where a routine or a variable lives in the running game.</p>
+  <p>Where routines and variables are located in the running game.</p>
   <div class="card-grid">
     <a class="card" href="functions.html">
       <div class="card-title">Key functions</div>
-      <div class="card-body">The traced routines that matter, grouped by subsystem, with the <code>FUN_80xxxxxx</code> naming and the overlay-window trap explained.</div>
+      <div class="card-body">The main traced routines, grouped by subsystem, with an explanation of the <code>FUN_80xxxxxx</code> naming and of addresses shared between overlays.</div>
     </a>
     <a class="card" href="memory-map.html">
       <div class="card-title">PSX RAM map</div>
@@ -36,7 +36,7 @@
     </a>
     <a class="card" href="https://github.com/AndrewAltimit/legend-of-legaia-re/blob/main/docs/reference/overlay-va-aliases.md" target="_blank" rel="noopener">
       <div class="card-title">Overlay address aliases</div>
-      <div class="card-body">Addresses in the disassembly dumps that belong to no runtime image, and the image each one really sits in.</div>
+      <div class="card-body">Addresses printed in the disassembly dumps that belong to no runtime image, and the image and address each one corresponds to.</div>
     </a>
     <a class="card" href="builds.html">
       <div class="card-title">Builds + region differences</div>
@@ -63,22 +63,22 @@
     </a>
     <a class="card" href="music-tracks.html">
       <div class="card-title">Music tracks</div>
-      <div class="card-body">Every BGM cue across its four naming spaces - sound-test id, in-game context, OST title, relocalization - joined to the disc.</div>
+      <div class="card-body">Every BGM cue across its four naming spaces - sound-test id, in-game context, OST title, relocalization - matched to the files on the disc.</div>
     </a>
     <a class="card" href="scene-names.html">
       <div class="card-title">Scene names</div>
-      <div class="card-body">Every scene id with its display name, the banner the game draws on entering it, and where the labels mislead.</div>
+      <div class="card-body">Every scene id with its display name, the banner the game draws on entering it, and the labels that point at the wrong place.</div>
     </a>
   </div>
 </section>
 
 <section class="doc-section" id="research-state">
   <h2>State of the research</h2>
-  <p>What is still being worked out, what is answered, and what has been ruled out.</p>
+  <p>Which questions are open, which are answered, and which readings have been ruled out.</p>
   <div class="card-grid">
     <a class="card" href="open-rev-eng-threads.html">
       <div class="card-title">Open RE threads</div>
-      <div class="card-body">The unsolved questions, each with the next step that would close it. Start here to contribute.</div>
+      <div class="card-body">The unsolved questions, each with the next step towards an answer. New contributors should start here.</div>
     </a>
     <a class="card" href="re-settled-threads.html">
       <div class="card-title">Settled RE threads</div>
@@ -86,14 +86,14 @@
     </a>
     <a class="card" href="re-do-not-re-walk.html">
       <div class="card-title">Do not re-walk</div>
-      <div class="card-body">Readings of the bytes that looked right and were disproved, with the reasoning kept so nobody repeats the walk.</div>
+      <div class="card-body">Plausible readings of the data that were disproved, with the reasoning that disproved them.</div>
     </a>
   </div>
 </section>
 
 <section class="doc-section" id="acknowledgments">
   <h2>Acknowledgments</h2>
-  <p>Reverse engineering stands on prior work. The findings on this site lean on:</p>
+  <p>The findings on this site build on the following earlier work:</p>
   <table>
     <thead><tr><th>Source</th><th>Contribution</th></tr></thead>
     <tbody>

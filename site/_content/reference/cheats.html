@@ -1,7 +1,7 @@
 <header class="page-header">
   <div class="breadcrumb"><a href="../index.html">home</a> &middot; <a href="index.html">reference</a> &middot; cheat databases</div>
   <h1>Cheat databases</h1>
-  <p class="lede">A GameShark is a 90s cheat cartridge: every code it applies is a RAM address plus a value to write there each frame. "Infinite HP (Vahn)" only works if its target really is where Vahn's HP lives, so twenty-year-old community cheat lists are a stack of memory-layout facts verified on real hardware. This page covers the two lists the project ingests, how a code is encoded, what the codes pin, and how the engine replays them to check its own memory map.</p>
+  <p class="lede">A GameShark is a 1990s cheat cartridge. Each of its codes is a RAM address and a value to write there every frame, so a working code named "Infinite HP (Vahn)" gives the address of Vahn's HP. Community cheat lists are therefore labelled RAM addresses that were tested on real hardware. This page covers the two lists the project reads, how a code is encoded, which memory cells the codes identify, and how the engine applies them to check its own memory map.</p>
 </header>
 
 <section class="doc-section" id="at-a-glance">
@@ -30,14 +30,14 @@
 
 <section class="doc-section" id="format">
   <h2>How a code is encoded</h2>
-  <p>A code is eight hex digits of address and four of value. The high byte of the "address" is not an address at all - it is the <strong>operation prefix</strong> that says what kind of write (or condition) the cartridge performs.</p>
+  <p>A code is eight hex digits of address and four of value. The high byte of the address field is an operation prefix, which selects the kind of write or condition the cartridge performs.</p>
   <figure class="diagram">
     <div class="byte-map" role="img" aria-label="The code 80084816 0064 split into a one-byte prefix 80, a 24-bit RAM offset 084816 and a 16-bit value 0064">
       <div class="bm-cell bm-accent" style="--w:1"><span class="bm-off">prefix</span><span class="bm-name">80</span><span class="bm-size">u8 op</span></div>
       <div class="bm-cell" style="--w:3"><span class="bm-off">RAM offset</span><span class="bm-name">084816</span><span class="bm-size">24 bits - address 0x80084816</span></div>
       <div class="bm-cell" style="--w:2"><span class="bm-off">value</span><span class="bm-name">0064</span><span class="bm-size">u16</span></div>
     </div>
-    <figcaption>The code <code>80084816 0064</code>: write the 16-bit value <code>0x0064</code> (100) to <code>0x80084816</code>. Conditional prefixes (<code>D0</code>, <code>E0</code>) gate the <em>next</em> line - that is how "press Select to activate" cheats work.</figcaption>
+    <figcaption>The code <code>80084816 0064</code>: write the 16-bit value <code>0x0064</code> (100) to <code>0x80084816</code>. Conditional prefixes (<code>D0</code>, <code>E0</code>) decide whether the next line runs. Cheats activated by a button press use them.</figcaption>
   </figure>
   <table class="layout">
     <thead><tr><th>Prefix</th><th>Operation</th><th>Example</th></tr></thead>
@@ -64,7 +64,7 @@
           <tr><td>rest of line</td><td>description</td></tr>
         </tbody>
       </table>
-      <p>For prefix <code>0x80</code> the parser trusts the width column (1 / 2 / 4) over the prefix and rewrites the prefix to match - hand-edited dumps occasionally disagree with themselves.</p>
+      <p>For prefix <code>0x80</code> the parser uses the width column (1 / 2 / 4) and rewrites the prefix to match, because the two sometimes disagree in hand-edited dumps.</p>
     </div>
   </details>
 </section>
@@ -76,7 +76,7 @@
     <thead><tr><th>Item</th><th>Purpose</th></tr></thead>
     <tbody>
       <tr><td><code>parse_gs_text</code> / <code>parse_mednafen_cht</code></td><td>Either file &rarr; <code>Database</code></td></tr>
-      <tr><td><code>Database::dedupe_identical</code></td><td>Drop the "Have 99 Items &times; 70" duplicate sprawl</td></tr>
+      <tr><td><code>Database::dedupe_identical</code></td><td>Remove exact duplicates, such as the 70 repeats of "Have 99 Items"</td></tr>
       <tr><td><code>classify_address</code></td><td>One address &rarr; <code>Category</code> + detail label</td></tr>
       <tr><td><code>Category</code></td><td>CharacterRecord / PartyMoney / Inventory / BattleActor / ScriptVmGlobal / PadInput / CameraGlobal / WorldStoryFlag / Minigame / FieldVmCollision / ScratchActiveActor / CodePatch / Unknown</td></tr>
       <tr><td><code>taxonomy::classify_writes</code></td><td>Roll a set of <em>changed</em> RAM addresses into per-region buckets; the classification half of a write tracer (<code>mednafen-state write-taxonomy LEFT RIGHT</code>)</td></tr>
@@ -88,16 +88,16 @@
   <div class="cli"><code>cheat-tool offset-table data/cheats/legaia-ntsc-u.cht</code></div>
   <p class="hint"><code>parse</code> and <code>extract-offsets</code> are the other subcommands. In the release archive the databases are embedded, so no path is needed (<a href="../guides/modding-and-translation.html#cheats">modding guide</a>).</p>
   <details class="disclosure">
-    <summary>What the write taxonomy is for</summary>
+    <summary>Write taxonomy</summary>
     <div class="disclosure-body">
-      <p>Diffing two save states yields a set of changed addresses. <code>classify_writes</code> flags the two interesting kinds: writes outside every known data region (<code>Unknown</code>) and writes into the <code>0x8007Bxxx</code> script-VM / build-flag scratch (<code>ScriptVmGlobal</code>, the band holding the <code>0x8007B8C2</code> build-mode selector and the debug-menu enable). It is pure - input is a list of <code>u32</code> - so it is unit-tested on synthetic deltas.</p>
+      <p>Diffing two save states yields a set of changed addresses. <code>classify_writes</code> marks two kinds for attention: writes outside every known data region (<code>Unknown</code>) and writes into the <code>0x8007Bxxx</code> script-VM / build-flag scratch (<code>ScriptVmGlobal</code>, the band holding the <code>0x8007B8C2</code> build-mode selector and the debug-menu enable). Its input is a plain list of <code>u32</code>, so it is unit-tested on synthetic deltas.</p>
     </div>
   </details>
 </section>
 
 <section class="doc-section" id="citations">
-  <h2>What the corpus pins, per region</h2>
-  <p>Each row is one RAM region the classifier knows and what the cheats in it establish about the game's memory layout.</p>
+  <h2>Addresses by region</h2>
+  <p>Each row is one RAM region known to the classifier, with what its cheats show about the game's memory layout.</p>
   <table class="layout">
     <thead><tr><th>Region (Category)</th><th>Addresses</th><th>What the cheats establish</th></tr></thead>
     <tbody>
@@ -107,7 +107,7 @@
       <tr><td>BattleActor</td><td><code>0x800EC9E8 + n * 0x2D4</code></td><td>Per-actor battle record; HP / MP offsets in the table below</td></tr>
       <tr><td>ScriptVmGlobal</td><td><code>0x8007B450..0x8007B83C</code></td><td>Menu-request, encounter counter, save-anywhere, pad and next-game-mode registers (table below)</td></tr>
       <tr><td>CameraGlobal</td><td><code>0x8007B6F4</code></td><td>Camera mode word ("Control Camera", "Small Maps")</td></tr>
-      <tr><td>WorldStoryFlag</td><td><code>0x80085600..0x80085800</code></td><td>Story-flag block. No shipped cheat lands here; the Door-of-Wind bitmask at <code>0x8008575C / 5E</code> is claimed first by the script-VM arm (classifier ordering, not a fact about the cheat)</td></tr>
+      <tr><td>WorldStoryFlag</td><td><code>0x80085600..0x80085800</code></td><td>Story-flag block. No cheat in the two files targets it; the Door-of-Wind bitmask at <code>0x8008575C / 5E</code> is claimed first by the script-VM arm (classifier ordering, not a fact about the cheat)</td></tr>
       <tr><td>Minigame</td><td><code>0x801D3CAC..0x801DC06C</code></td><td>Minigame scratch - fishing tension / cast power / life / fish id at <code>0x801D9168 / 9274 / 9298 / 91CC</code>, Baka Fighter <code>0x801DBFC4 / BFF0 / C06C</code>, dance points <code>0x801D53CC</code>, slot machine <code>0x801D3CAC</code>. These sit inside the mini-game overlay images, so they are citations only and not in the applier's <code>ram_map</code>; the one mini-game cell it maps is the fishing point pool <code>0x8008444C</code></td></tr>
       <tr><td>FieldVmCollision</td><td><code>0x801D065C / 06BC / 071C / 078C</code></td><td>"Walk Thru Walls": four 1-byte gates in the field overlay; <code>0x06</code> in all four disables the collision check</td></tr>
       <tr><td>ScratchActiveActor</td><td><code>0x8007A6BC</code></td><td>Scratch for the currently-acting character; every "Infinite HP / MP" hits it first, then the per-record copy</td></tr>
@@ -127,7 +127,7 @@
       <tr><td>+0x174</td><td><code>mp_max_settled</code></td><td>"Infinite MP" second site</td></tr>
     </tbody>
   </table>
-  <p>The second-site pair is the copy that survives the per-frame stat-aggregation clamp (<a href="#how-we-know">how we know</a>); cheats write both so the value stays pinned through clamping.</p>
+  <p>The second-site pair is the copy that survives the per-frame stat-aggregation clamp (<a href="#how-we-know">evidence</a>); cheats write both so the value stays pinned through clamping.</p>
 
   <h3>Script-VM globals</h3>
   <table class="layout">
@@ -142,7 +142,7 @@
   </table>
 
   <h3 id="codepatch">Code patches</h3>
-  <p>Three cheats write <code>0x2400</code> to an instruction's upper halfword (<code>addr % 4 == 2</code>), turning it into <code>addiu $zero, $zero, imm</code> - the GameShark <code>nop</code> idiom. The fourth shortens a branch. All four are callsite anchors a static address scan would not find.</p>
+  <p>Three cheats write <code>0x2400</code> to an instruction's upper halfword (<code>addr % 4 == 2</code>), turning it into <code>addiu $zero, $zero, imm</code> - the GameShark <code>nop</code> idiom. The fourth shortens a branch. All four mark instructions that a search for address references would not find.</p>
   <table class="layout">
     <thead><tr><th>Address</th><th>Cheat</th><th>Effect</th></tr></thead>
     <tbody>
@@ -166,11 +166,11 @@
     <li><code>skip</code> - every write landed in a region <code>ram_map</code> does not map (Walk Thru Walls: <code>FieldVmCollision</code>).</li>
     <li><code>part</code> - a mixed entry.</li>
   </ul>
-  <p>The report is a memory-map regression check: a cheat that stops applying means the engine field was renamed (update <code>ram_map</code>), is no longer exposed (update <code>WorldField</code>), or the database row is stale.</p>
+  <p>The report also serves as a regression check on the memory map. A cheat that stops applying means the engine field was renamed (update <code>ram_map</code>), is no longer exposed (update <code>WorldField</code>), or the database row is stale.</p>
 </section>
 
 <section class="doc-section" id="how-we-know">
-  <h2>How we know</h2>
+  <h2>Evidence</h2>
   <table>
     <thead><tr><th>Evidence</th><th>Address</th><th>What it proves</th></tr></thead>
     <tbody>

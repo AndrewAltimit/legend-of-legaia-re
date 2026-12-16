@@ -2,15 +2,19 @@
 
 Part of [live-audit triage](../live-audit-triage.md): the camera-ease and world-map gate block, rows with named mechanisms, the blocker index and the late rows.
 
-## The camera-ease / world-map-gate block: two wires, and a channel that is not a yaw
+<a id="the-camera-ease--world-map-gate-block-two-wires-and-a-channel-that-is-not-a-yaw"></a>
+
+## Camera ease and world-map gate
 
 Three anchors on `FUN_801DA390` plus the world-map horizon gate, both `WIRE`.
 
-### `FUN_801DA390` eases a height, not a camera yaw
+<a id="fun_801da390-eases-a-height-not-a-camera-yaw"></a>
+
+### `FUN_801DA390`
 
 The routine walks `_DAT_8007BCAC` toward `scene_ctrl[+0x4A] - player[+0x16]`
 (`0x801DA3A8..0x801DA3C0`, `lhu` both, `subu`). `+0x16` is the actor's
-**footing** - the height of the floor it stands on. Three independent readings
+footing - the height of the floor it stands on. Three independent readings
 agree and none of them is a facing: `FUN_801D1BA0` glides `+0x16` toward the
 floor sample at a clamped rate before the ledge classifier reads it back
 (`0x801D1C30..0x801D1C68`), the heading is `+0x26`, the move-VM actor struct
@@ -24,7 +28,9 @@ on - Y and Z only, never X - so what it asks is whether the actor has stopped
 moving. `World` answers from the previous tick's `(world_y, world_z)`, which
 reproduces that outcome without asserting what retail keeps at `+0x1E`/`+0x20`.
 
-### Op `0x4C` n4 sub-9 writes both globals on two of its three arms
+<a id="op-0x4c-n4-sub-9-writes-both-globals-on-two-of-its-three-arms"></a>
+
+### Op `0x4C` n4 sub-9
 
 The writer has three arms are at `0x801E1480..0x801E162C` in `overlay_world_map_801de840.txt`:
 
@@ -49,7 +55,9 @@ frame from `World::tick`. The accumulator is observable state, not yet a camera
 input: `crate::camera` keeps its float controller, and choosing between them
 stays a fidelity-mode decision rather than a wiring one.
 
-### The world-map horizon gate's source is the same opcode
+<a id="the-world-map-horizon-gates-source-is-the-same-opcode"></a>
+
+### World-map horizon gate
 
 `world_map::WorldMapController::horizon_params` reads three scene globals set
 by op `0x4C`
@@ -98,7 +106,7 @@ point) outlives the missing input - a permanent structural gap.
 ## The disclosed set, indexed by blocker rather than by anchor
 
 The `NOT WIRED:` text of each remaining anchor names its prerequisite; this
-index groups the anchors by **which prerequisite**, so the set can be worked in
+index groups the anchors by which prerequisite, so the set can be worked in
 the order that closes the most rows per unit of work.
 
 Six classes cover the anchors not otherwise named on this page. A class is not
@@ -114,16 +122,19 @@ for it would have to build first.
 | **A geometry kind the port has no sink for** | the sink is built - and the sink is usually not the obvious one. | `slot_machine::payline_prims` needed a *projection pass*, not a `ScreenPrim::Line` - the endpoints are model-space; `projected_paylines` is that pass, and the row is live. |
 | **Host drift is the blocker, not the caller** | the *other* host gets the missing half; wiring one alone is the drift `host-drift.md` exists to catch. | `field_passive_hud` x2 - the native side could take it today and the browser has no projector at that seam at all. |
 
-Inside the retail-unreachable class, the **dev-only** members need calling out,
+Inside the retail-unreachable class, the dev-only members need calling out,
 because they fail the test a reader applies to the rest of it: a dev screen is
 *spawnable* and its gate is what never fires, so a reference sweep finds a
-reference and the row reads as wireable. `baka_fighter_chrome::editor_tick` is the worked example - nothing
-`jal`s `0x801D4FC8`, but its address is the callback word of the `0x18`-byte
-actor prototype at `0x801D766C` (callback word `0x801D7674`).
+reference and the row reads as wireable. `baka_fighter_chrome::editor_tick` is
+the worked example - nothing `jal`s `0x801D4FC8`, but its address is the
+callback word of the `0x18`-byte actor prototype at `0x801D766C` (callback word
+`0x801D7674`).
 
 ## A debug-only flag, the intro mode edge and an effect palette copy
 
-### `World::clock.frame_begin_skip` has no producer because **retail** has none
+<a id="worldclockframe_begin_skip-has-no-producer-because-retail-has-none"></a>
+
+### `World::clock.frame_begin_skip`
 
 `take_frame_begin_skip` (`FUN_8001698C`) reads a request flag that nothing in
 the engine sets, and no host frame-time sampler is owed. The flag is `gp+0x3D8` = `0x8007B6F0`, and a
@@ -134,7 +145,7 @@ every based overlay image finds exactly three sites that touch it:
 |---|---|
 | `0x800161E8` | `sh zero,0x3d8(gp)` - the mode-change edge's clear, which `ModeSeat::take_edge` already performs. |
 | `0x8001E100` | `sh zero,-0x4910(at)` - a reset path's clear, beside the sibling clear of `_DAT_8007B6E8`. |
-| `0x80018850` | `sh v0,-0x4910(at)` after `nor v0,zero,v0` - the **only setter**, and it is a toggle, not a set. |
+| `0x80018850` | `sh v0,-0x4910(at)` after `nor v0,zero,v0` - the only setter, and it is a toggle, not a set. |
 
 The setter's gate settles it. It sits in `FUN_8001822C`'s tail, which the
 whole function skips with `beq v0,zero,0x800188B4` at `0x800185FC` when
@@ -161,9 +172,11 @@ trigger, so `World::mode` reaches `Battle` a whole transition early; the mode
 the hold and `ModeSeat::adopt_world_mode` consults it, so the word moves on
 the retail edge; the rule lives in `engine-core` so both hosts share the edge.
 
-### The effect-script `0x801F6418` arm is a palette copy
+<a id="the-effect-script-0x801f6418-arm-is-a-palette-copy"></a>
 
-The table-form spawn's `0x801F6418` byte is a VRAM **x**, not a sound cue, and
+### Effect-script arm `0x801F6418`
+
+The table-form spawn's `0x801F6418` byte is a VRAM x, not a sound cue, and
 `FUN_80058490` is `MoveImage`. The arm is
 `engine-battle::battle_effect_clut::stage_effect_clut` - a 16x1 copy from
 `(map[code], 476)` onto `(224, 476)` - drained on both play hosts by
@@ -177,16 +190,15 @@ accurate as they stand (listed below); the others take three shapes, and only
 one of them is a wiring gap:
 
 * **Misclassified.** The reason argues replacement - "the port does this
-  differently, and correctly" - while wearing a `NOT WIRED:` marker, which
-  leaves the row on the wiring worklist forever.
-* **Stale.** The reason states something about the tree that is no longer true,
-  or was never true: a caller that does not exist, a table that is a different
-  table, a blocker that has since been built, a host that does stage the thing
-  the tag says nothing stages. Several of these defects span more than one
-  anchor, because a module blanket is read by every anchor under it.
-* **Genuinely open with a sharper reason.** The row is inert for the reason
-  given, but the reason names the weakest of several blockers and reads as a
-  closed door.
+differently, and correctly" - while wearing a `NOT WIRED:` marker, which leaves
+the row on the wiring worklist forever. * **Stale.** The reason states something
+about the tree that is no longer true, or was never true: a caller that does not
+exist, a table that is a different table, a blocker that has since been built, a
+host that does stage the thing the tag says nothing stages. Several of these
+defects span more than one anchor, because a module blanket is read by every
+anchor under it. * Genuinely open with a sharper reason. The row is inert for
+the reason given, but the reason names the weakest of several blockers and reads
+as a closed door.
 
 No row in the set is a `WIRE`: the tail of the wiring worklist is a backlog of
 classification - ports the engine has already replaced, and disclosures that
@@ -200,8 +212,8 @@ bytes or the tree say.
 | Anchor | The claim that does not hold |
 |---|---|
 | `801de2b0` | Named a host hook for field-VM op `0x34` sub-0 as missing. The hook exists and is live (`World::set_effect_colour`), and both retail call sites are in that op's sub-0 arm - `jal 0x801DE2B0` at `0x801DFD68` and `0x801DFEE8`, on the `_DAT_1F800394 & 0x800000` default side of the fork. The op seats its tweens through `World::spawn_colour_tween`. |
-| `801cee80` | Named `FUN_80025980` at `0x80025AA0` as the retail caller, ported in `engine-core::world::mode_world`. That `jal` is one arm of a seven-way jump table (`sltiu v0,v1,0x7`, base `lui v0,0x8001; addiu v0,v0,0xae4`) dispatching per minigame sub-id into the **slot-A overlay's own** routine at this VA, which has a real prologue. The body ported here is different bytes - its dump opens `sh a1,0x16(v0)`, mid-function code storing through a register nothing in the window sets. So the port has no identified caller, and whether the VA is a function entry wants a re-dump. |
-| `8004c650` | Called the walked table a runtime table and made staging it the prerequisite. The walk is over the **static** SCUS arts-name table `DAT_80075EC4` (`lbu v1,0x5ec4(a2)` at `0x8004C664`, 20-byte stride, `0x63` sentinel); `0x80076C10` is only the placement block the X is written into. `legaia_art::arts_table::parse_from_scus` already decodes that table and is live. |
+| `801cee80` | Named `FUN_80025980` at `0x80025AA0` as the retail caller, ported in `engine-core::world::mode_world`. That `jal` is one arm of a seven-way jump table (`sltiu v0,v1,0x7`, base `lui v0,0x8001; addiu v0,v0,0xae4`) dispatching per minigame sub-id into the slot-A overlay's own routine at this VA, which has a real prologue. The body ported here is different bytes - its dump opens `sh a1,0x16(v0)`, mid-function code storing through a register nothing in the window sets. So the port has no identified caller, and whether the VA is a function entry wants a re-dump. |
+| `8004c650` | Called the walked table a runtime table and made staging it the prerequisite. The walk is over the static SCUS arts-name table `DAT_80075EC4` (`lbu v1,0x5ec4(a2)` at `0x8004C664`, 20-byte stride, `0x63` sentinel); `0x80076C10` is only the placement block the X is written into. `legaia_art::arts_table::parse_from_scus` already decodes that table and is live. |
 | `801d4c50` | Made "the duel host must stage art at all" the prerequisite. The browser minigames host stages the duel's art in full - both fighters' meshes, both anim banks, the stage set and the duel VRAM - and still does not call this walk, because `legaia_minigame_formats::baka_opponents::parse_fighter_pack` walks the same chunk chain into typed sub-assets. |
 | `801d57bc` / `801d58e0` | Asserted the keyframe-editor phase is one no shipping path enters. The Baka overlay's own dispatcher writes `400` into `DAT_801DBF44` at `0x801D19DC` (`li v0,0x190; sw v0,-0x40bc(v1)`) on the arm taken when the selection word `0x801DBF90` holds `4` under the pad test at `0x801D194C`, and the dispatcher carries explicit `0x190` / `0x191` / `0x1F4` arms at `0x801CF654..0x801CF684`. |
 | `801d6e5c` | Said the duel draws no fighter clip. The browser host plays both sides' clips; the native window stages none. That is an undisclosed per-host split, and neither host is the blocker - the action record's per-sub-keyframe `+0x26` column is undecoded, so the `frame_indices` slice cannot be built at all. |
@@ -224,7 +236,9 @@ replacement case in its own prose.
 | `801d4c50` | `legaia_minigame_formats::baka_opponents::parse_fighter_pack`, which walks the same `[u32 (type<<24)|size][payload]` chain into typed sub-asset bytes. Retail's transient `0x46000` buffer and its dev-vs-CD load fork have no analogue to host. |
 | `801da6b4` | `World::apply_target_cursor_tint`, which stamps the same render-flag / colour / blend triple over the engine's *compacted* monster window. Retail's fixed actor-table slots `3..=6` are a property of retail's seating; run against the port's seating this kernel can only tint empty slots. |
 
-### Disclosures that hold as written
+<a id="disclosures-that-hold-as-written"></a>
+
+### Correct disclosures
 
 Confirmed against the source, the crate graph and, where the tag makes a retail
 claim, the disassembly:
@@ -239,11 +253,13 @@ anchors), `801d65f8`, `801d820c`, `801d9ae8` (module), `801dcc20`,
 (`engine-battle::battle_sideband`, run by `World::tick_battle_sideband`);
 `801cf754` is `REPLACED-BY` the contact probes.
 
-`8005126c` is a documented **negative**: the five-form reference sweep finds no
+`8005126c` is a documented negative: the five-form reference sweep finds no
 reference to the on-screen test anywhere. `80029724` declines a `REPLACE` on
 purpose - hardware clipping is not retail's affine clip arithmetic.
 
-### Rows whose blocker is one of several
+<a id="rows-whose-blocker-is-one-of-several"></a>
+
+### Rows with several blockers
 
 Inert for real; each reason leads with the blocker that can move.
 
@@ -254,7 +270,9 @@ Inert for real; each reason leads with the blocker that can move.
 | `80020118` | The prerequisite is a staged-bundle mode the scene loader does not have; every scene here is handed resources that already own their bytes, so no caller forms the question. |
 | `801f3c34` | Nothing produces the outcome value it tests, and the banner emit it gates has no live caller either - both ends of the chain are open. |
 
-## Two list gates whose tables are already installed
+<a id="two-list-gates-whose-tables-are-already-installed"></a>
+
+## List gates with installed tables
 
 Two list gates read tables that are parsed and installed at boot; ask what the
 gate's value is, not where the screen would naturally look for it.

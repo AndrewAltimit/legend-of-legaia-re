@@ -4,7 +4,7 @@ Part of [field locomotion](../field-locomotion.md): the walk-touch teleport fami
 
 Walking into a town house is **not** a scene change. The scene name buffers (`0x8007050C` / `0x80084548`) are unchanged across the warp: the interior is a sub-area of the *same* 128x128 collision grid, parked in an otherwise unused corner of it, and the door repositions the player.
 
-**There are two door mechanisms, and one house can use one of each.**
+There are two door mechanisms, and one house can use one of each.
 
 | | Script door | Map door |
 |---|---|---|
@@ -33,7 +33,9 @@ C7 F8 <xb> <zb> <mode>          ; op 0x47 | 0x80  walk-to-tile - animated glide
 
 Census tool: `cargo run -p legaia-engine-core --example scan_door_triggers` (no args = every CDNAME scene, with a per-class count).
 
-## The record is a branch, not a constant
+<a id="the-record-is-a-branch-not-a-constant"></a>
+
+## Conditional door records
 
 A door record is a **script**: the same key tile runs different arms depending on story flags. `town01`'s 主人公の家の中 ("inside the protagonist's house") is three arms deep - a `0x7x` TEST chain over flags `0x226` / `0x227` selecting between a plain teleport and a `0x44` SPAWN_RECORD of the in-house dinner beat. Taking a record's first teleport unconditionally fires the wrong arm for every story-gated door.
 
@@ -43,7 +45,7 @@ The engine resolves the arm at **contact time**, against live flags, by walking 
 - A `0x44` SPAWN_RECORD it reaches instead makes the touch spawn that record (`WalkTouchEvent::SpawnRecord`) - a door that leads into a cutscene.
 - A walk that reaches the idle park with neither moves nobody; the contact only runs the record. `tower`'s rapid lift (P0[4] / P0[5]) needs this: its first op tests the switch flag `0x1C6`; clear, the arm types "Out of service" and loops; set, it parks the player on tile (0, 0) for the ride (`A3 F8 00 00`) before the arrival `MoveTo`.
 - The record's *structural* decode (its first teleport regardless of branch) stands in only when the record cannot be walked at all (`man_field_scripts::resolve_walk_touch_arm` tells the two apart).
-- **A move the record takes back is not a landing.** `chitei2`'s Rapid Transport switches (P0[32..34]) store the player's spot in actor `0x39` (`CC 39 37`), move the player to (44, 47) to watch the car (`A3 F8 2C 2F`), and end with `CC F8 E3 39`, the [`4C E3` position copy](../script-vm-menuctrl.md#4c-e3-position-copy-teleport) run in the player's context. Both decodes skip a player move that such a copy follows.
+- A move the record takes back is not a landing. `chitei2`'s Rapid Transport switches (P0[32..34]) store the player's spot in actor `0x39` (`CC 39 37`), move the player to (44, 47) to watch the car (`A3 F8 2C 2F`), and end with `CC F8 E3 39`, the [`4C E3` position copy](../script-vm-menuctrl.md#4c-e3-position-copy-teleport) run in the player's context. Both decodes skip a player move that such a copy follows.
 
 ## The arrival bracket
 

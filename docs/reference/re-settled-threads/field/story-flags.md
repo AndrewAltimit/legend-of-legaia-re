@@ -12,15 +12,15 @@ Threads whose answer needs more than a table cell. Every other thread is a row o
 
 - [Region story-flag gate families](#region-story-flag-gate-families)
 - [Spine flag `0x482` (Drake mist-wall) writer](#spine-flag-0x482-drake-mist-wall-writer)
-- [Flag `0x63A` - the vell/vozz `P2[7]` gate with NO script writer](#flag-0x63a---the-vellvozz-p27-gate-with-no-script-writer)
-- [cave01 P2[16] spawner - the slot-counted interact chain](#cave01-p216-spawner---the-slot-counted-interact-chain)
-- [0x4C 0x51 byte +3 reconcile - facing wins; no motion-bytecode synthesis](#0x4c-0x51-byte-3-reconcile---facing-wins-no-motion-bytecode-synthesis)
+- [Flag `0x63A`, the `vell` / `vozz` `P2[7]` gate](#flag-0x63a-the-vell--vozz-p27-gate)
+- [The `cave01` `P2[16]` spawner](#the-cave01-p216-spawner)
+- [Byte `+3` of op `4C 51`](#byte-3-of-op-4c-51)
 
 ## Threads
 
 | Thread | Status | Evidence | Answer |
 |---|---|---|---|
-| What starts the hunters' return in Rim Elm, and why does stepping out after the measuring not? | resolved (Tetsu's talk after the spar) | `disassembly` + `capture` | `town01` `P2[6]` runs only once `0x227` (the measuring, `P2[5]`) and `0x20B` (the spar) are up; its one spawner is Tetsu's talk (`P1[10]` `44 5F`), and only with `0x20C`, which the spar's return raises when `0x227` was already set. `v0_1_pre_battle_tetsu` stands outside the house with `0x227` set and `0x22E` clear. Page: [`cutscene.md`](../../../subsystems/cutscene/case-notes.md#rim-elm-event-order). |
+| What starts the hunters' return in Rim Elm, and why does stepping out after the measuring not? | resolved (Tetsu's talk after the spar) | `disassembly` + `capture` | `town01` `P2[6]` runs only once `0x227` (the measuring, `P2[5]`) and `0x20B` (the spar) are up; its one spawner is Tetsu's talk (`P1[10]` `44 5F`), and only with `0x20C`, which the spar's return raises when `0x227` was already set. `v0_1_pre_battle_tetsu` is outside the house with `0x227` set and `0x22E` clear. Page: [`cutscene.md`](../../../subsystems/cutscene/case-notes.md#rim-elm-event-order). |
 | Does a Tetsu spar fought before the measuring stop the hunters' return in retail? | resolved (yes, for good) | `disassembly` + `capture` | The spar's return raises `0x20C` only with `0x227` up, `0x20C` has no other writer on the disc, and the return's one spawner waits on it. From `s5_tetsu_battle` (a human route, `0x227` clear) the fight's end leaves `0x20C` clear. Page: [`field-sequence-breaks.md`](../../glitches/field-sequence-breaks.md#sparring-with-tetsu-before-the-measuring). |
 | Does a later keikoku variant MAN replace `P2[7]`'s pushback? | resolved (no - the inner doorway is a story wall on every visit) | `capture` (disc census) | The Ravine ships one MAN carrier, its bundle MAN (no streaming variant). `P2[7]` has no header gate and dispatches on its own flags: `0x142` (Mt. Rikuroa post-Caruban) splits it into before / after halves, each counting visits on a one-shot trio (`0x2BB..=0x2BD`, `0x2BE..=0x2C0`, set nowhere else on the disc). Every arm's dialogue names another goal and ends in the player's compass walk back, and the `map01` portals close on `0x193`, so no enterable flag state passes the band. Disc-derived: the test `keikoku_inner_doorway_record_has_no_variant_and_no_foreign_writer` decodes every carrier and runs green against the disc. |
 | Why does `kor5`'s `0x619` read set on entry and clear after the chain? | resolved (a spawn-section write) | `disassembly` + `capture` | `P1[2]`'s `SET 0x619` sits between its leading `0x25` and first `0x21`, so `FUN_8003A1E4` runs it at every MAN-loading entry; `FUN_801D6704` passes `loader mask & 4` to `FUN_8003AEB0`, which skips the spawn loop (`0x8003B8A0`) on a same-scene reload, so the post-battle reloads never re-set it after `P2[4]` clears it ([`script-vm.md`](../../../subsystems/script-vm.md)). |
@@ -33,7 +33,7 @@ Threads whose answer needs more than a table cell. Every other thread is a row o
 | Mid-visit NPC re-arrangement beats (dolk2 market crowd; garmel pre-Zeto staging) | resolved | `disassembly` + `capture` | dolk2: the swap is `P2[11]`, spawned by the `.MAP` fallback walk-on-trigger rows (C1=[`0x27C`], C2=[`0x142`]) - eight `CC <crowd> E3 <day>` seats (op `4C` nE sub-3, `0x801E3108`) put P1[53..60] on the day cohort's tiles and `A3` parks the day cohort at `(127,127)`. garmel: the Zeto stager `P2[12]` materializes P1[3]/P1[4] beside the player (n3 sub-7 player-coord copy `0x801E0FB0`); post-battle re-entries run `P1[0]`'s flag-consume arms. See [script-vm.md](../../../subsystems/script-vm/flag-actor-lists.md#mid-visit-npc-re-arrangement-beats-dolk2-market-swap--garmel-boss-staging); pinned by `engine-scene/tests/man_midvisit_rearrangement_disc.rs`. |
 | Region story-flag gate families (record-header C1/C2 gates) | resolved (structure, play order by milestone brackets, the two undecided orders unobservable) | `capture` + `disassembly` | [details ↓](#region-story-flag-gate-families) |
 | Who reads `0455_urudre1`'s descriptor 0? | resolved (nobody - it is a switched-off duplicate) | `disassembly` | The descriptor's type byte is `0x0A`, a pure-flag arm the walk never dereferences (`FUN_8001F05C`'s table `0x80010638` entry `0x0A` is `0x8001F574`: it ORs `0xA00` into the return word and leaves), and its payload is SHA-256-identical to the first 343,480 bytes of the live copy the scene actually loads. It is an authoring leftover holding a valid pack, not a slot with an unfound consumer. The three towns' reserved descriptor-0 payloads hash alike for the same reason. |
-| Does retail's cold entry into `conc` clear flag `0x6DE`? | resolved (yes, twice - and the flag is a live **position predicate**) | `capture` | A single-flag write watch from the memory-card load screen sees the scene load clear it from `P1[1]`'s spawn prologue (`+0x10`) and the `P1[0]` entry script (`+0x18`) - `ra 0x801E35C0`, the field overlay's CLEAR site - and then `P1[0]`'s per-frame body SET it every other frame from `+0x10B` (`ra 0x801E3598`) behind `CD F8 0A 0E 33 48` at `+0x100`, for as long as the player stands outside tiles `10..=51` x `14..=72`. Poking the player inside stops it (60 SETs before, 0 in 280 ticks after). The card-boot save stands at `(17, 97)`. [Flag bank](../../../subsystems/script-vm/flag-bank.md#a-system-flag-can-be-a-live-position-test-not-progress) |
+| Does retail's cold entry into `conc` clear flag `0x6DE`? | resolved (yes, twice - and the flag is a live **position predicate**) | `capture` | A single-flag write watch from the memory-card load screen sees the scene load clear it from `P1[1]`'s spawn prologue (`+0x10`) and the `P1[0]` entry script (`+0x18`) - `ra 0x801E35C0`, the field overlay's CLEAR site - and then `P1[0]`'s per-frame body SET it every other frame from `+0x10B` (`ra 0x801E3598`) behind `CD F8 0A 0E 33 48` at `+0x100`, for as long as the player is outside tiles `10..=51` x `14..=72`. Poking the player inside stops it (60 SETs before, 0 in 280 ticks after). The card-boot save is at `(17, 97)`. [Flag bank](../../../subsystems/script-vm/flag-bank.md#a-system-flag-can-be-a-live-position-test-not-progress) |
 | Does any beat take op `0x34` sub-0's forked arm? | resolved (**no** writer of the gate bit executes) | `disassembly` + `capture` | The arm forks on `_DAT_1F800394 & 0x800000` (`lui v1, 0x80` at `0x801DFD1C` and `0x801DFEB0` in PROT 0897; set -> `FUN_80024E80`, clear -> `FUN_801DE2B0`). A writer census of bit 23 over SCUS, every mapped overlay and every scene carrier finds no store the disc executes (`scratch_global_bit_writers_real`, and the field-op census), so the forked arm is never taken on retail. A block copy into the scratchpad is not excluded by a store census. |
 | Who places the pair `concnow` and `concend` hold on arrival? | resolved (the arrival record, not a spawn prologue) | `disassembly` | `concnow` `P2[13]` seats flats `0x32` / `0x33` with `CC 32 51 1E 1C 84 0A` / `CC 33 51 1E 1C 84 11` (`+0x7A`, `+0x81`) and walks them with `C7 32 1F 1D 33` / `C7 33 1D 1D 33` to tiles `(31, 29)` and `(29, 29)`; `concend`'s record does the same with `CC 07 51 2E 27` / `CC 08 51 2E 27` and `C7 07 2F 28 33` / `C7 08 2D 28 33`. A cold entry parks them because retail's own entry does. |
 | Spine flag `0x482` (Drake mist-wall) writer | resolved (writer-less; "direct code path" presumption falsified) | `capture` | [details ↓](#spine-flag-0x482-drake-mist-wall-writer) |
@@ -246,7 +246,7 @@ cross-scene successor gated on `0x370`; `nilboa2` is the `0xF`-gated variant car
 - `0x7` latches inside the opening-commit beat (the `opdeene` -> `town01` handoff of a fresh new game,
   alongside `549` / `0x226`; `captures/state_poll/2026-07-29T20-20-05Z`), so the rendition selection
   is armed from the start of play.
-- Region hubs hold little or no gate state; the progression logic lives in the spoke dungeons.
+- Region hubs hold little or no gate state; the progression logic is in the spoke dungeons.
 - The story-numbered band `0x522..0x531` is engine scratch: a one-hot exit selector + fade handshake
   repeated in nearly every scene's entry script ([script-vm.md](../../../subsystems/script-vm.md) § the
   `0x527..0x531` scene-transition scratch band).
@@ -392,7 +392,9 @@ flag-driven.
   and all 37 census sites stay `DESYNCED`.
 - Only an engine-side C1-latch-on-fire (pad-walk into a wall) could give the flag a role.
 
-### Flag `0x63A` - the vell/vozz `P2[7]` gate with NO script writer
+<a id="flag-0x63a---the-vellvozz-p27-gate-with-no-script-writer"></a>
+
+### Flag `0x63A`, the `vell` / `vozz` `P2[7]` gate
 
 *Status:* resolved - script writers exist. Evidence: `capture`.
 
@@ -405,7 +407,9 @@ flag-driven.
   holds `0x0C` (`0x63C`/`0x63D` set).
 - The byte for `0x63A` is `0x80085758 + (0x63A >> 3) = 0x8008581F` (not `0x800858C7`).
 
-### cave01 P2[16] spawner - the slot-counted interact chain
+<a id="cave01-p216-spawner---the-slot-counted-interact-chain"></a>
+
+### The `cave01` `P2[16]` spawner
 
 *Status:* resolved. Evidence: `capture`.
 
@@ -428,7 +432,9 @@ creature interaction bumps the counter. PROT cites are the extraction frame (cav
 - Every op-`0x4E` sub-op `0..9` is a compare:
   [the 0x4E details](../../re-do-not-re-walk/battle.md#op-0x4e-sub-op-family---every-sub-op-09-is-a-compare).
 
-### 0x4C 0x51 byte +3 reconcile - facing wins; no motion-bytecode synthesis
+<a id="0x4c-0x51-byte-3-reconcile---facing-wins-no-motion-bytecode-synthesis"></a>
+
+### Byte `+3` of op `4C 51`
 
 *Status:* resolved. Evidence: `disassembly`.
 

@@ -244,7 +244,9 @@ GPU-cost frame steps in place of DuckStation's, and `WorldToggles::field_gpu_cos
 (`LEGAIA_FIELD_GPU_COST=1`) gives the field the same `max(cpu, gpu of the previous table)`
 the battle step has. All three are off by default and touch nothing while off.
 
-## Where the two CPUs part
+<a id="where-the-two-cpus-part"></a>
+
+## Differences between the two CPUs
 
 The Mednafen / PCSX-Redux ratio on the same frame is content-dependent, `1.0` on light
 field frames and `0.86..0.90` on heavy ones ([the field model](../subsystems/engine/field-frame-cost.md#the-field-frame-cost-model)),

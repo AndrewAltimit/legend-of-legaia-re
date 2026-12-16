@@ -1,8 +1,8 @@
 # Port catalog
 
-`scripts/ci/port-catalog.py` answers "what is left to do?" for one function or for the whole project. It **derives** each function's status from the tree on every run - is there a disassembly dump, does a doc cite it, does Rust code claim to port it, can a host reach that Rust code - so it cannot go stale the way a hand-kept status table does. Port a function, tag it, and the next run knows.
+`scripts/ci/port-catalog.py` lists the status of every known function of the original game: whether there is a disassembly dump, whether a doc cites it, whether Rust code ports it, and whether a host can reach that Rust code. It works this out from the source tree on every run, so it does not go out of date.
 
-Reach for it when you want a real worklist: which functions are understood but not ported, which are ported but undocumented, which ports nothing calls.
+Use it as a worklist: functions that are understood but not ported, ports without documentation, and ports that nothing calls.
 
 ```bash
 python3 scripts/ci/port-catalog.py --dashboard     # the open work, on one page
@@ -47,7 +47,9 @@ One row per function address in the code ranges (SCUS `0x80010000-0x8006FFFF`, o
 
 **`ported` and `live` are different axes.** A `// PORT:` tag is a provenance marker: it records that a Rust function implements a retail function. It says nothing about whether anything calls that Rust function. A port can be faithful, tested and documented - and never execute. The `live` axis is what lets "how much of the game is covered" be answered from the tree.
 
-### What the columns surface
+<a id="what-the-columns-surface"></a>
+
+### Reading the columns
 
 | Combination | Meaning | What to do |
 |---|---|---|
@@ -103,7 +105,9 @@ Sibling of `// PORT:`. It marks an address as a **cross-reference citation**: th
 
 The catalog ignores `REF:` tags - they don't set "ported" - but the [drift checker](#tag-drift-checker) treats them as equivalent to `PORT:` for warning suppression. A `REF:` is needed only for a routine that nothing ports and nothing ignores; a mention of a ported or ignored routine is settled without one.
 
-### A module-scope tag inherits its neighbour's verdict
+<a id="a-module-scope-tag-inherits-its-neighbours-verdict"></a>
+
+### Module-scope tags
 
 The scraper binds a tag's addresses to whatever item follows it. A tag written at **module** scope - above the `use` block, or between two items rather than on one - attaches to the next item the file happens to define, and the address then carries that item's reachability verdict instead of its own. Nothing flags this: the tag is well-formed, the address is real, and the row reports a live port. Keep the tag in the doc block of the item it describes. The general check is [`port-provenance.md`](port-provenance.md), which asks whether a tagged address names the routine the Rust item implements; a `grep` for the address will not find this shape.
 
@@ -160,7 +164,9 @@ The attributable-reference rule (`item_reference_patterns` / `item_reference_hit
 
 `port-catalog.py --selftest` runs the anchor-kind and disclosure-precedence cases on a synthetic in-memory corpus and exits non-zero if the resolver stops distinguishing them.
 
-#### Per-item `WIRED:` against a module blanket
+<a id="per-item-wired-against-a-module-blanket"></a>
+
+#### Per-item and module tags
 
 Disclosure is resolved per anchor, in this order:
 
@@ -168,7 +174,7 @@ Disclosure is resolved per anchor, in this order:
 2. Otherwise a `//! NOT WIRED` opening the module doc discloses every anchor in the file (one blanket, many tagged addresses).
 3. An anchor whose own doc block opens a line with `WIRED:` (caps, colon, same leading-`#`/`*` allowance as the blanket marker) opts that one item out of the module blanket - the shape for a mostly-inert module with one wired item.
 
-An own-block `NOT WIRED` wins over an own-block `WIRED:`: same-granularity disclosure beats same-granularity claim.
+An own-block `NOT WIRED` takes precedence over an own-block `WIRED:`.
 
 **Read a `NOT WIRED:` note to its end before acting on it.** The lead sentence often states the symptom; the rest says what wiring would take.
 
@@ -183,7 +189,9 @@ Two strictnesses keep the class from becoming an escape hatch:
 - the marker must **open** the comment line, so prose that mentions one thing being replaced by another is not a class change;
 - the mechanism text must be **non-empty**, and `--live-audit` prints it beside the row. A bare `REPLACED-BY:` does not count, and the anchor stays in whatever class it was in.
 
-##### What may carry it
+<a id="what-may-carry-it"></a>
+
+##### Allowed uses
 
 The test is not "no caller exists" - that is what `NOT WIRED:` says. It is that the *behaviour* is either already produced by a named live Rust mechanism, or unobservable in the port's output because the port has no such layer. Wiring such a port would re-host retail plumbing without adding anything a player or a test could see. Four shapes qualify:
 
@@ -196,7 +204,9 @@ The test is not "no caller exists" - that is what `NOT WIRED:` says. It is that 
 
 The fourth shape is the one exception to "not `no caller exists`", and it is narrow. It may only be claimed on the evidence of a [five-form reference scan](address-reference-scan.md) reported in the tag, and the mechanism text must say so. "I grepped for `jal`" is not that scan - it is blind to a table-driven caller. A branch retail ships behind a debug flag that is never set (`fishing::DEV_ENTRY_POINT_BONUS`) is the same shape reached from the other side.
 
-##### What may *not*
+<a id="what-may-not"></a>
+
+##### Excluded uses
 
 Anything whose retail behaviour is still missing from the port stays `NOT WIRED:`, even when another engine mechanism covers most of it:
 
@@ -251,7 +261,9 @@ Cause 5 is a diagnostic, not a classification. When **every** `NOT WIRED` in an 
 
 Comparison is per **anchor**, not per address. A formula ported into two crates has two anchors and can legitimately be wired in one and not the other.
 
-### Where the reachability pass over-reports
+<a id="where-the-reachability-pass-over-reports"></a>
+
+### False reachability
 
 Resolving by name costs precision in the audit's first section, in three shapes:
 
@@ -357,7 +369,9 @@ The catalog's figures reach the site's landing page through `scripts/ci/progress
 
 Nothing read off the receiver-gated graph is baselined: its numbers move with graph resolution rather than with the work. Everything ratcheted is a property of the tags, the docs and the dump corpus. `live/disclosure_gap` is the one entry taken from the permissive graph, and it is sound in that direction because that graph *over*-reports reachability - a port it still calls inert really is inert.
 
-### A figure the default path never computes is not ratcheted
+<a id="a-figure-the-default-path-never-computes-is-not-ratcheted"></a>
+
+### Figures without a ratchet
 
 `live/disclosure_gap` needs `--live`. A gate that prints "not compared this run" and exits 0 is not comparing it, so three rules hold:
 
@@ -425,13 +439,17 @@ One family of sections is not PsyQ infrastructure and asserts something else. `u
 
 **Unreferenced is not by itself a reason to exclude.** Being unreachable says the port cannot be *wired*; it says nothing about whether the routine is worth reproducing. `unreferenced_transport_and_runtime` excludes routines on what they *are* - drive transport and PsyQ runtime-lib tiers the port replaces wholesale - while game-mode handlers and a camera preset that are equally unreferenced stay on the worklist. A row moves to the ignore list on its subject matter, never on its reference count.
 
-### Why the port worklist is not held at zero
+<a id="why-the-port-worklist-is-not-held-at-zero"></a>
+
+### Size of the port worklist
 
 The port worklist is denominated in addresses this project cites, so it can only see code something already pointed at. [`disc-coverage.md`](disc-coverage.md)'s denominator is the game's own bytes, and it surfaces routines **no reference of any form reaches on the disc** - Ghidra built no function record for them and nothing cites them, so no citation-denominated worklist can list them.
 
 Documenting one moves it into `dumped + documented, not ported` and the worklist rises. That is the two measurements composing correctly: the byte denominator finds the work, the citation denominator tracks it. Never hold the number down by declining to document a function, and never park one in the ignore list to hide it.
 
-### Settling a row whose blocker is "no caller"
+<a id="settling-a-row-whose-blocker-is-no-caller"></a>
+
+### Rows without a caller
 
 A worklist row often stalls on "what consumes this?". Two of the ways this game reaches code are invisible to a call-graph sweep - a function-pointer table or actor-template word, and a `lui`+`addiu` pair Ghidra's reference manager does not resolve - so "no `jal` targets it" is not yet a finding. Run the address through [`address-reference-scan.md`](address-reference-scan.md) before porting or shelving it:
 
@@ -453,7 +471,9 @@ A worklist row often stalls on "what consumes this?". Two of the ways this game 
 
 The question-level companion - open *hunts* rather than per-function status - is [`docs/reference/open-rev-eng-threads.md`](../reference/open-rev-eng-threads.md).
 
-### Port % is over what will be ported, not over what was reached
+<a id="port--is-over-what-will-be-ported-not-over-what-was-reached"></a>
+
+### The port percentage
 
 The denominator is **in scope** = reachable minus ignored, and the numerator counts in-scope ported rows only. An ignore-list row is an address the project will never port, so dividing by a set that includes them would cap a finished feature far below 100% and make the headline *fall* when the ignore list grows. The `cd-io` feature is the extreme case: nearly all of its reachable addresses are ignored libcd / libapi. The numerator takes the same cut because a few ignore-list rows do carry a `// PORT:` tag, which would otherwise let the ratio pass 100%.
 
@@ -483,7 +503,9 @@ Everything above is a static graph answering *could this be reached*. It cannot 
 | **not observable (const)** | Item anchors with no executed attributable reference. Neither entered nor never-entered: only executing a function that references the item can convert the row. |
 | **not observable in any of these binaries** | No binary in the union carries the anchor's file. Neither entered nor never-entered - and easy to mistake for progress, because such an address is simply *absent* from the never-entered set. Named per address for that reason. |
 
-### The denominator is a union of ladders, not one binary
+<a id="the-denominator-is-a-union-of-ladders-not-one-binary"></a>
+
+### Ladders in the denominator
 
 `--json` is repeatable, and joining only one test binary is the trap. The repo drives a set of pad-only ladders, each its own test target: the world spine, the pause menu and save UI, the minigame doors, the cold-boot field anchor, the browser draw-composition ladder, and per-area ladders. The canonical membership is `CANONICAL_LADDERS` in `scripts/ci/replay_port_coverage/ladders.py`, printed by `--list-ladders` as `<test> <package>` pairs; read it there, because a ladder absent from that constant is a ladder nobody exports.
 
@@ -515,14 +537,18 @@ Each step of that recipe is load-bearing:
 
 The script **names any canonical ladder whose export is absent**, on stdout and in a `Partial union` note in the report. A partial union is not a conservative version of the number; it is a number about fewer ladders.
 
-### Two ladders are rendering hosts
+<a id="two-ladders-are-rendering-hosts"></a>
+
+### Ladders that render
 
 The `engine-shell` ladders drive the headless `BootSession`, which constructs no renderer and no draw list, so they cannot execute the draw-list builders in `engine-ui` however far they walk. Two ladders cover that, from opposite sides:
 
 - **`crates/web-play/tests/play_compose_ladder.rs`** drives `LegaiaRuntime` - the object `site/js/play-app.js` constructs - with pad words per tick and calls the browser play page's per-frame read surface (`play_overlay_draws_json`, the menu / battle / fishing / dev-menu / name-entry overlays, the screen-prim route, the battle 3D + FX exports) across a ratchet in `scripts/replays/play_compose_baseline.toml`. Still pad-only, but every frame is composed. It cannot carry a wgpu link, so `engine-render` stays outside it.
 - **`crates/engine-shell/tests/native_minigame_ladder.rs`** spawns `legaia-engine play-window` per rung. `cargo llvm-cov --test` links only the crate's *library*, which bounds what a test can **call** but not what it can **measure**: `LLVM_PROFILE_FILE` is inherited, so the spawned binary's profile merges into the export. The native window's composition layer - the `engine-shell` `bin/` tree and the `engine-render` link under it - executes here and nowhere else in the union. It needs a display as well as a disc, and it asserts on the captured frame rather than the child's exit status, because an empty draw list would pass "did it run". Almost all of its yield lands in crates other than the one `-p` names, which is what the build/report split above is for.
 
-### Why this stays a manual step
+<a id="why-this-stays-a-manual-step"></a>
+
+### Running it by hand
 
 Each export is an instrumented (not optimised) build plus a full disc-gated ladder run. Most ladders finish in minutes; the long story ladders take an hour or more each on an unoptimised build, so the complete union is hours of wall clock and needs the disc. It cannot be a pre-commit gate, and a gate that silently degraded to a partial union would understate the denominator.
 

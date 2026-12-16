@@ -1,7 +1,7 @@
 # Dialog import
 
-Names are overwritten in place or moved between table slots; dialog is harder.
-A scene's dialog lives inside its scene MAN, which is LZS-compressed into a
+Names are overwritten in place or moved between table slots. Dialog takes more
+work, because a scene's dialog is inside its scene MAN, which is LZS-compressed into a
 fixed footprint, and the script around each line addresses it by byte offset.
 This page describes how import rewrites a scene, what it does when the result
 no longer fits, and how the dialog phase is ordered around the randomizer.
@@ -66,7 +66,9 @@ and re-run, or use the whole-sector relayout below, which the
 [PAL fit report](../pal-localizations.md#fit-rate-against-the-usa-target)
 motivates.
 
-## Moved scenes are skipped whole
+<a id="moved-scenes-are-skipped-whole"></a>
+
+## Moved scenes
 
 A translation-only pack has no source text to prove a line is the one it was
 written for. So once any keyed line of a scene no longer sits where the pack
@@ -104,7 +106,9 @@ a typed-chunk stream. They take the same growth path as a scene MAN
 - the entry grows into its own sector slack, or, with relayout, by whole
   sectors.
 
-## The dialog-carrier gate (`raw:` writes)
+<a id="the-dialog-carrier-gate-raw-writes"></a>
+
+## Dialog carriers (`raw:` writes)
 
 The `0x1F <text> 0x00` dialog framing is short enough to occur **by
 coincidence** all over the disc's binary asset banks: sequenced music
@@ -137,7 +141,9 @@ freshly generated packs are clean. SCUS name-table (`scus:`) and scene-MAN
 (`man:`) writes are unaffected - those targets are structurally addressed,
 not scanned.
 
-## Ordering: dialog before the randomizer, names after
+<a id="ordering-dialog-before-the-randomizer-names-after"></a>
+
+## Order of the import phases
 
 Combined with the randomizer, a pack is applied in two phases
 (`translation::import_pack_phase`, `ImportPhase::DialogOnly` /

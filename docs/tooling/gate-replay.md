@@ -1,10 +1,11 @@
 # Gate replay
 
-A pad schedule recorded on the engine cannot run blind on retail for long: the two
-sides reach a door or close a dialogue page a few vsyncs apart, every later press
-lands somewhere else, and the runs split. The gate replay plays the engine's pad
-on retail beat by beat instead, and resynchronises at each state gate, so a
-disagreement stays in the beat that caused it and can be measured there.
+The gate replay plays button presses recorded on the engine in the original game. A
+recording cannot simply be played from start to end: the two sides reach a door or
+close a dialogue page a few vsyncs apart, and every later press then arrives at the
+wrong moment. The gate replay therefore works in *beats* and synchronises the two
+sides again at each *gate* (a change of state such as a new scene). A difference stays
+in the beat that caused it and can be measured there.
 
 ```bash
 LEGAIA_FGL_ONLY=tetsu_spar LEGAIA_FGL_TRACE=1 LEGAIA_FGL_PIN_RETAIL=1 \
@@ -134,7 +135,9 @@ A second table, `page waits`, has one row per page gate: the tick the engine's `
 carries the drift of the beats before it) and the part this page added (`step`, the beat's
 own `gap`).
 
-## What the town01 run shows
+<a id="what-the-town01-run-shows"></a>
+
+## The town01 run
 
 - A door's trigger-to-landing run holds the player's engaged bit on retail
   (`s3_rimelm_freeroam`, the door at vsync 169 onwards).

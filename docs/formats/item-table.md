@@ -11,7 +11,9 @@ The same id space is what a monster record's `drop_item` byte indexes (see
 [`+0x48`](../subsystems/battle.md) drop field), which is how a raw drop id
 becomes a readable name (`0x79` → `Healing Berry`).
 
-## Table base + record layout
+<a id="table-base--record-layout"></a>
+
+## Table base and record layout
 
 | | |
 |---|---|
@@ -57,8 +59,7 @@ parser strips control bytes (keeping printable ASCII) and trims surrounding
 whitespace. A handful of ids (`0x00`, `0x12`, `0x52`, `0xB9`, `0xFD`) share one empty string
 and decode to `None`. Id `0x1A` is not one of them: its string is
 `C1 00 " Fist"`, the MES party-name substitution then the word, so it reads as
-the first hero's name ("Vahn Fist"). Its `00` is the substitution's argument,
-not a terminator. Ids `0x1C` (`C1 01 " Feral"`) and `0x20` (`C1 02 " Mace"`) take
+the first hero's name ("Vahn Fist"). Its `00` is the argument of the substitution. The string does not end there. Ids `0x1C` (`C1 01 " Feral"`) and `0x20` (`C1 02 " Mace"`) take
 the same form for the second and third heroes.
 
 `ItemNameTable::name` prints what retail prints, the template hero name before a

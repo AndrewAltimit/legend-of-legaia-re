@@ -5,7 +5,7 @@
 </header>
 
 <section class="doc-section" id="pages">
-  <h2>Where this page sits</h2>
+  <h2>About this page</h2>
   <p>The retail comparison corpus is documented on six pages. The first is the tour and stands alone; the other five are reference, in the order the tour introduces their subjects.</p>
   <div class="table-wrap">
   <table class="compact">
@@ -29,7 +29,7 @@
 scripts/ci/retail-compare.py --smoke enhanced   # --retail --dynamic-lighting</code></pre>
   <p>The driver runs the image corpus in accuracy mode, or takes a finished run with <code>--smoke-reference</code>. It then runs the corpus again with <code>legaia-engine retail-compare --render &lt;mode&gt; --smoke-check &lt;baseline&gt; --smoke-reference &lt;accuracy run&gt;</code> and writes its report to <code>captures/retail-compare-smoke-&lt;mode&gt;/</code>.</p>
 
-  <h3 id="img-smoke-reference">The reference is the engine&rsquo;s own accuracy frame</h3>
+  <h3 id="img-smoke-reference">Reference frame</h3>
   <p>The frames are measured against the <strong>same engine&rsquo;s accuracy frame</strong>, not retail&rsquo;s. These modes are meant to differ from retail, and closeness to retail is the wrong question: an even brightness grade fails nearly every pixel of the image channel while the frame looks fine, and a state&rsquo;s own accuracy gap has nothing to do with the mode.</p>
   <p>A frame reads as broken when any of these holds (<code>SmokeFrame::broken</code>):</p>
   <ul class="bullets">
@@ -40,7 +40,7 @@ scripts/ci/retail-compare.py --smoke enhanced   # --retail --dynamic-lighting</c
   <p>The same run fails a state it seeded that scored no frame.</p>
   <p>A white-pixel share is deliberately not one of the measures: a summon&rsquo;s flash is white in every mode, and a hair of grade tips it over a threshold.</p>
 
-  <h3 id="img-smoke-thresholds">Where the thresholds sit</h3>
+  <h3 id="img-smoke-thresholds">Thresholds</h3>
   <p>The thresholds sit between the frames reviewed by eye as fine and enhanced lighting&rsquo;s emitter-brightness defect, in which normalised emitter colour lit the whole scene. The check catches that defect on the worst of its scenes:</p>
   <ul class="bullets">
     <li><code>rugi</code> and <code>conc</code> on big change;</li>
@@ -49,14 +49,14 @@ scripts/ci/retail-compare.py --smoke enhanced   # --retail --dynamic-lighting</c
   </ul>
   <p>Scenes that defect touched more mildly (<code>koin4</code>, <code>korb2</code>, <code>keikoku</code>) stay under the thresholds, so the tier catches a flood and not a mild over-brightness.</p>
 
-  <h3 id="img-smoke-limits">What the smoke frames do not run</h3>
+  <h3 id="img-smoke-limits">Limits of the smoke frames</h3>
   <p>The clean and enhanced frames do not run the console&rsquo;s polygon-size limit. They skip an oversize primitive only when the projection garbles one of its corners or PCSX-Redux&rsquo;s limit rejects it (<a href="../subsystems/renderer.html#gpu-span-limit">renderer</a>). A primitive the console skips and a PCSX-Redux capture draws, such as the Genesis Tree burst&rsquo;s long rays in <code>vozz_tree_burst</code>, is drawn by both the smoke frame and that state&rsquo;s accuracy frame.</p>
   <p>The tier never writes or checks the ratchet: <code>--render</code> with <code>--bless</code> / <code>--check</code> is refused. Patched-disc states are left out, as they are of the ratchet.</p>
 
 </section>
 
 <section class="doc-section" id="a-box-on-screen-while-the-record-runs-on">
-  <h2>A box on screen while the record runs on</h2>
+  <h2>Text box during a running record</h2>
   <p><code>retock_innkeeper_talk_open</code> shows the innkeeper&rsquo;s question box with no picker, while the talk (<code>retock</code> <code>P1[26]</code>) is parked on <code>AD F8 08</code> at <code>+0xAC</code>, past the Yes branch&rsquo;s player ops, and the pager word <code>_DAT_801F2734</code> reads <code>4</code>.</p>
   <p>State <code>4</code> is not a free box. It is the idle state a <code>0x24</code> dispatch leaves, which keeps the rows and goes on drawing them, and the stay offer&rsquo;s picker continues on <code>0x24</code> (<a href="../formats/mes.html#post-page-dispatch">MES</a>).</p>
   <p>The engine keeps the dismissed box up until the next line loads, as retail does, and the frame reads <code>0.994</code>. Dropped on the commit, the panel would leave the frame at the same PC with no box at all.</p>
@@ -64,10 +64,10 @@ scripts/ci/retail-compare.py --smoke enhanced   # --retail --dynamic-lighting</c
 </section>
 
 <section class="doc-section" id="native-frames-show-what-the-box-filter-hid">
-  <h2>Native frames show what the box filter hid</h2>
+  <h2>Native size and the box filter</h2>
   <p>At the native size a one-pixel feature counts at full strength in its block, where a <code>3x</code> capture box-filtered down spread it over a third of one. A residual the clean child scored as a match can therefore fail a block. Two such cases are timing and effect content, not rasterisation.</p>
 
-  <h3 id="img-native-guilty-cross"><code>cort_guilty_cross_mid_cast</code>: a sphere three ticks late</h3>
+  <h3 id="img-native-guilty-cross"><code>cort_guilty_cross_mid_cast</code></h3>
   <p>Guilty Cross&rsquo;s sphere draws three pixels narrow on its right edge, which is the sphere and camera three ticks after the frame retail shows. Taken at <code>LEGAIA_DIAG_CAPTURE_TICK</code> three ticks before the drive&rsquo;s frame, the edge matches retail&rsquo;s to the pixel and the frame scores <code>0.988</code>.</p>
   <div class="table-wrap">
   <table class="compact narrow">
@@ -95,13 +95,13 @@ scripts/ci/retail-compare.py --smoke enhanced   # --retail --dynamic-lighting</c
   </ol>
   <p>So the whole residual is the <code>0x6F</code> pose arm 0 starts from, not arm 1&rsquo;s own clocks.</p>
 
-  <h3 id="img-native-call-wave"><code>zeto_call_wave_mid_cast</code>: one ray retail does not draw</h3>
+  <h3 id="img-native-call-wave"><code>zeto_call_wave_mid_cast</code></h3>
   <p>The engine draws one Call Wave ray horizontal across the left of the frame where retail has none; the failing blocks are that ray&rsquo;s.</p>
 
 </section>
 
 <section class="doc-section" id="a-black-band-across-the-top-is-a-readback-race">
-  <h2>A black band across the top is a readback race</h2>
+  <h2>Black band from a readback race</h2>
   <p>An engine frame whose top rows came back pure black is a GPU readback race, not a frame the scene drew. The band has a recognisable shape: up to fifteen rows, the lower edge stepping every 32 columns, every other pixel byte-identical to a clean run of the same state. The step is the GPU&rsquo;s tile width, and the same child re-run never reproduces it.</p>
   <p>It showed on a few runs in ten under heavy machine load. Two consecutive readbacks can carry the same band, so agreement alone does not catch it: <code>palma_summon_mid_cast</code> and <code>jedo_summon_mid_cast</code>, both white flash frames, swung <code>0.036</code> between runs on one black stage row across the forty top blocks.</p>
   <p>What does catch it is alpha. The band&rsquo;s texels are <code>(0, 0, 0, 0)</code>, and every pass a frame encodes writes alpha <code>1</code>, so a texel with alpha below <code>0xFF</code> is one the frame never wrote. Two routines use that:</p>
@@ -114,7 +114,7 @@ scripts/ci/retail-compare.py --smoke enhanced   # --retail --dynamic-lighting</c
 </section>
 
 <section class="doc-section" id="one-binary-one-frame">
-  <h2>One binary, one frame</h2>
+  <h2>Repeatability of a frame</h2>
   <p>A gated child is tick-locked and every seed is an environment variable, so two runs of one binary on one state produce the same PNG byte for byte. When they do not, the split is found in three reads, cheapest first:</p>
   <ol class="seq">
     <li>The child&rsquo;s <code>capture at tick</code> line. The same tick rules out the gate.</li>
@@ -163,7 +163,7 @@ scripts/ci/battle-prim-diff.py STATE.sstate /tmp/f.jsonl --list</code></pre>
   <p>The script walks both double-buffer records of the state&rsquo;s RAM (<code>0x8007BF30</code>, the walk <code>ot-raster.py</code> draws) and keeps the one more of whose packets pair. Packets pair inside a family by nearest corners after the frame&rsquo;s median offset; per family it reports both counts, the pairs&rsquo; offset and bucket difference, and the packets missing (retail only), extra (engine only) or moved, each with its draw and primitive index.</p>
   <p>The state&rsquo;s two tables are the RAM&rsquo;s frame and the one before it, not the frame on screen: a drive&rsquo;s displayed frame is <code>2 * step</code> vsyncs older, and neither table holds it any more. So the census is read against the tables on the engine&rsquo;s own copies of those frames: the kept <code>cmd.sh</code> with <code>LEGAIA_DIAG_CAPTURE_TICK</code> moved <code>step</code> and <code>2 * step</code> ticks past the capture tick. On those frames the census&rsquo;s bucket is retail&rsquo;s to the entry. On <code>battle_rugi_rogue_element_change_mid_cast</code> the two frames match the two tables cone for cone, which is what put the still&rsquo;s residual in the cones&rsquo; yaw clock (<a href="../subsystems/cast-module-enemy-casts.html#prot-0964-element-change-rogue-wind--thunder--flame">Element Change</a>).</p>
 
-  <h3 id="img-battle-diag">A battle frame is read against the state the child captured</h3>
+  <h3 id="img-battle-diag">Comparing a battle frame</h3>
   <p>A battle frame&rsquo;s residual is read against the state the child captured, not the one the headless seed scored. Three switches in a kept <code>cmd.sh</code> show it:</p>
   <div class="table-wrap">
   <table class="compact">
@@ -180,7 +180,7 @@ scripts/ci/battle-prim-diff.py STATE.sstate /tmp/f.jsonl --list</code></pre>
 </section>
 
 <section class="doc-section" id="the-frames-either-side-of-a-gated-capture">
-  <h2>The frames either side of a gated capture</h2>
+  <h2>Frames around a gated capture</h2>
   <p>A gated child captures one frame, and a draw the retail frame shows may be missing from it or only early or late. Two things tell those apart:</p>
   <ul class="bullets">
     <li>the child logs the tick it captured on (<code>capture at tick N</code>);</li>
@@ -191,12 +191,12 @@ scripts/ci/battle-prim-diff.py STATE.sstate /tmp/f.jsonl --list</code></pre>
 </section>
 
 <section class="doc-section" id="a-drives-frame-is-the-one-the-display-showed">
-  <h2>A drive&rsquo;s frame is the one the display showed</h2>
+  <h2>Frame of a drive</h2>
   <p>A battle drive stops on the first engine tick that holds the RAM&rsquo;s phase, but the frame on retail&rsquo;s screen is two game frames older than the RAM (<a href="retail-compare-battle-drive.html#replayed-casts">replayed casts</a>). That <em>display lag</em> is the sum of those two passes&rsquo; steps in vsyncs (<code>display_lag_vsyncs</code>). The bodies&rsquo; own cursor rings name the steps where they can (<a href="#the-bodies-name-the-passes">below</a>); elsewhere it is <code>2 * step</code>, with the step rebuilt from the frame-duration history.</p>
   <p>Two things are taken back by that lag, each where the corpus measures it better: the frame the child captures, and the camera pose it draws (<code>RetailBattle::display_retake</code>, <code>RetailBattle::displayed_camera</code>). The first half of this section covers those two and how each pass&rsquo;s step is known; the second half is the cases where a shot&rsquo;s own behaviour changes the rule.</p>
   <p>The section uses the battle camera&rsquo;s vocabulary. A <em>framing</em> or <em>shot</em> is a pose the camera is sent to; "case 6", "case 7" and the like are the framing routine&rsquo;s cases. The <em>tween table</em> holds, per camera component (pitch, yaw, the translation words TR y and TR z, the focus), the endpoint and the per-pass increment of the ease toward it; to <em>arm</em> a shot is to write that table. The <em>walk back</em> runs the ease in reverse from the RAM&rsquo;s pose to recover the pose an earlier pass drew. <a href="../subsystems/battle-stage-camera.html#the-battle-entry-sweep">Battle stage and camera</a> owns the mechanism.</p>
 
-  <h3 id="img-drive-frame">The frame: a retake <code>lag</code> ticks before the gate</h3>
+  <h3 id="img-drive-frame">Retake before the gate</h3>
   <p>The frame is retaken in two runs of the child:</p>
   <ol class="seq">
     <li>The parent hands the child the lag (<code>LEGAIA_CAPTURE_DISPLAY_LAG</code>).</li>
@@ -206,7 +206,7 @@ scripts/ci/battle-prim-diff.py STATE.sstate /tmp/f.jsonl --list</code></pre>
   <p>Three kinds of gate take the retake:</p>
   <ul class="bullets">
     <li>a party seat&rsquo;s clip-age gate, and every capture-band hold;</li>
-    <li>a monster&rsquo;s magic-band clip age, where the gate shows another shot (<a href="#a-shot-armed-after-the-displayed-frame">a shot armed after the displayed frame</a>);</li>
+    <li>a monster&rsquo;s magic-band clip age, where the gate shows another shot (<a href="#a-shot-armed-after-the-displayed-frame">shots armed after the displayed frame</a>);</li>
     <li>a results frame opened inside the lag (<code>SpanGate::Results</code> with its hold <code>gp+0xA54</code> under the lag, <code>RetailBattle::results_opened_inside_lag</code>), which takes it across the entry.</li>
   </ul>
   <p>In the results case the RAM has opened the report or loss window and dismissed the HUD, while the screen still shows the frame before: the party HUD up and the target plaque over it. <code>battle_jou_party_wipe_results_retail</code> (hold <code>3</code>, lag <code>6</code>) reads <code>1.000</code> on that retake alone.</p>
@@ -218,7 +218,7 @@ scripts/ci/battle-prim-diff.py STATE.sstate /tmp/f.jsonl --list</code></pre>
   </ul>
   <p>With the label the Done band&rsquo;s list wipe removes (<a href="../reference/re-settled-threads.html">settled threads</a>), the wipe reads <code>1.000</code> and the Gala finisher rises with it, its <code>camera</code> too: the engine&rsquo;s opening tick has already stepped the results table once.</p>
 
-  <h3 id="img-drive-keeps-ram">Gates that keep the RAM&rsquo;s frame</h3>
+  <h3 id="img-drive-keeps-ram">Gates that keep the frame of the RAM</h3>
   <p>The rest keep the gate&rsquo;s own frame:</p>
   <div class="table-wrap">
   <table>
@@ -240,12 +240,12 @@ scripts/ci/battle-prim-diff.py STATE.sstate /tmp/f.jsonl --list</code></pre>
   </ul>
   <p>A retake that lands on the state&rsquo;s first pass is taken: the frame driver flips the state byte ahead of the node ticks, so that pass draws the state&rsquo;s own clip, on its keyframe 0 where the pass committed it. The rule that kept the gate&rsquo;s frame there came off a replay whose idle commit drew the walk&rsquo;s advanced pose (<code>battle_garmel_party_noa_lizard_tail_open</code> read <code>.615</code> retaken against <code>.940</code> at the gate). With the idle commit drawing keyframe 0 the same retake reads <code>1.000</code>, <code>battle_jou_party_noa_dragon_fangs_super_open</code> reads <code>.999</code>, and no battle state reads lower.</p>
 
-  <h3 id="img-drive-ticks">The retake is counted in the seed&rsquo;s ticks</h3>
-  <p>The retake is counted in the child&rsquo;s ticks, and with the child in step with the seed (<a href="retail-compare-battle-seed.html#the-image-child-plays-the-same-fight">the image child plays the same fight</a>) those are the seed&rsquo;s ticks: the gate tick is the one the seed sampled, and the retake is <code>lag</code> ticks before it.</p>
+  <h3 id="img-drive-ticks">Counting the retake</h3>
+  <p>The retake is counted in the child&rsquo;s ticks, and with the child in step with the seed (<a href="retail-compare-battle-seed.html#the-image-child-plays-the-same-fight">the image child</a>) those are the seed&rsquo;s ticks: the gate tick is the one the seed sampled, and the retake is <code>lag</code> ticks before it.</p>
   <p><code>battle_melee_hit_spark</code> (frame step <code>3</code>, lag <code>6</code>) gates on child tick <code>536</code>, the seed&rsquo;s last, and retakes at <code>530</code>. A sweep of the capture tick over <code>526..536</code> draws one frame per three-tick pass, and the pass at <code>530..532</code> scores best: <code>0.893</code>, against <code>0.812</code> a pass earlier and <code>0.768</code> a pass later.</p>
   <p>The <code>0.908</code> this state read before the halves were in step was the frame of another fight. The child pressed one tick late from its first press, its world left the seed&rsquo;s within thirty ticks, and it gated two ticks later on a different realisation.</p>
 
-  <h3 id="img-drive-camera">The camera: the pose two passes back along the ease</h3>
+  <h3 id="img-drive-camera">Camera pose two passes back</h3>
   <p>A camera still closing on its framing draws the displayed frame well short of the RAM&rsquo;s pose, and the ease is fastest at its start.</p>
   <p>The walker <code>FUN_8002149C</code> steps each component by <code>increment * frame_step</code> a pass, and the re-arm sets <code>ceil((gap + frame_step * increment) / 0xC)</code> (<a href="../subsystems/battle-stage-camera.html">battle stage and camera</a>). So the pass before stood one step back, and each earlier one <code>gap / (0xC - frame_step)</code> further again (<code>displayed_cam_live</code>, the divisor read off the table&rsquo;s largest increment). That read is held to the divisors whose <code>ceil(before / d)</code> is the increment the table holds, since a rounded quotient can name one the walker could not have used: <code>battle_map03_speed_wolf_terror_scream_mid_cast</code>&rsquo;s yaw stood <code>217</code> off on increment <code>19</code> at step <code>3</code>, only <code>0xC</code> stores <code>19</code> there, and the rounded <code>11</code> walked the oldest pass back <code>3 * 28</code> where retail&rsquo;s frame stands <code>3 * 25</code> back (<code>image</code> <code>1.000</code>). <code>battle_map02_wolf_terror_scream_mid_cast</code>, the same move, stands past that walk back: its frame reads best <code>6</code> yaw units further round. The walker tasks name it (<a href="#img-drive-walker-tasks">the walker tasks</a>). The child aligns its glide to that pose rather than the RAM&rsquo;s.</p>
   <p>On <code>nivora_duel_mid_blazing_slash</code> the case-6 yaw still has <code>589</code> to go. Two passes back the camera stands some <code>250</code> units round, the far ice crystals swing across the screen while the two duellists hold still, and the frame read <code>0.611</code> against retail&rsquo;s with the crystals <code>70</code> to <code>90</code> px off.</p>
@@ -265,13 +265,13 @@ scripts/ci/battle-prim-diff.py STATE.sstate /tmp/f.jsonl --list</code></pre>
     <li>While the last action&rsquo;s framing still walks the yaw, its tween record owns it, and the frame stood where the table walks back to (<code>RetailBattle::open_yaw_walk</code>). That is a unit or two off the arm&rsquo;s own turn: <code>teien_berserker_pre_spore_gas</code> goes from <code>.804</code> of its pixels identical to <code>.997</code>.</li>
   </ul>
 
-  <h3 id="img-drive-landed-first-pass">A component that landed on the RAM&rsquo;s pass</h3>
+  <h3 id="img-drive-landed-first-pass">Components on their endpoint</h3>
   <p>The magic band&rsquo;s framings (<code>0x29..0x2E</code>, <code>FUN_801DC0A0</code> case <code>0xA</code> and its group shot) re-arm the table every pass, so a component already on its endpoint is armed increment <code>0</code>. A component whose increment is still set on a zero gap therefore reached its endpoint on the RAM&rsquo;s own pass, and stood short of it on the displayed frame.</p>
   <p>Its gap before that pass lay in <code>(inc - 1) * d + 1 ..= min(step * inc, inc * d)</code>. The walk back takes the middle of that range, then the re-arm&rsquo;s share as usual (<code>landed_first_pass</code>). Over the retail films&rsquo; magic and strike bands no set increment on a zero gap had landed earlier than that pass, and the middle lands within a unit or two of the recording.</p>
   <p>On <code>battle_balden_devil_pump_multi_cutter_mid_cast</code> the pitch reads <code>64</code> on increment <code>1</code>. Its recording stood at <code>59</code> two passes back, which is where the walk lands, and the frame rises (<code>battle_noaru_barra_v2_multi_cutter_mid_cast</code> <code>1.000</code>; no battle state falls).</p>
   <p>The rule is held to the magic band, and to a table some other component still walks, for two reasons: a turning shot lands its yaw inside every pass with the rest idle, and the module states keep a once-built table&rsquo;s increments after landing. The strike band read mixed (<code>battle_cave01_theeder_strike</code> up, <code>battle_noa_miracle_art_combo</code> and <code>battle_melee_hit_spark</code> down), so it stays out.</p>
 
-  <h3 id="img-drive-two-roots">The oldest pass&rsquo;s two roots</h3>
+  <h3 id="img-drive-two-roots">Roots of the oldest pass</h3>
   <p>Undoing a re-armed pass undoes <code>inc = ceil(g / d)</code>, and the gap the pass left often admits two increments on the oldest pass of a two-pass walk, each an exact predecessor. Nothing in the table parts them: the older ordering table fits the pose one pass back and the tween table holds only the RAM&rsquo;s pass. The actor pool does (<a href="#img-drive-walker-tasks">below</a>), and the pick here stands only where its tasks do not chain. <code>battle_rugi_caruban_2_fire_breath_mid_cast</code>&rsquo;s yaw admits <code>3562</code> or <code>3565</code>.</p>
   <p>The image child replays the cast forward, so it picks. The parent hands it the upper root and the RAM&rsquo;s pose (<code>LEGAIA_BATTLE_CAM_ALIGN_ALT</code>); the child carries its own pose of two passes before the gate by the gap between the RAM&rsquo;s pose and its own at the gate, and the pitch and the yaw take the root that lands on (<code>pick_displayed_roots</code>), within tolerances. The eye and the focus keep the walk&rsquo;s own root. Both Caruban stills rise; no other magic-band still moves.</p>
   <p>No guard on the replay&rsquo;s landing parts the eye&rsquo;s and the focus&rsquo;s roots: they part by two or three units, inside what a replay lands on. Where the gate gap is zero the carried pose names the upper root on <code>battle_jou_orb_v3_grand_beam_mid_cast</code>&rsquo;s TR z and <code>battle_rikuroa_caruban_fire_breath_mid_cast</code>&rsquo;s TR y, and both read lower on it. The one still that reads higher on its upper roots, <code>battle_nilboa_aluru_v2_aluru_cannon_mid_cast</code>, has its replay land on the lower focus x exactly.</p>
@@ -302,13 +302,13 @@ scripts/ci/battle-prim-diff.py STATE.sstate /tmp/f.jsonl --list</code></pre>
 
   <p><strong>A wipe&rsquo;s hold turns with the sequencer&rsquo;s counter.</strong> From the end signal on, the sequencer steps the yaw counter <code>ctx[+0x6DA]</code> itself, <code>max(1, step &gt;&gt; 1)</code> a pass (<code>0x8004E728..0x8004E758</code>), and the results frame&rsquo;s tail re-arms case 6 on its pose seat every pass (<code>0x8004FC80..0x8004FC90</code>). A wipe&rsquo;s pose seat is the killing monster, which takes the in-fight arm, yaw <code>counter - heading</code>. Once the results table&rsquo;s own sweep has landed, each pass arms a table one counter step wide and the walker closes it inside the pass, so the RAM reads a live yaw on its endpoint with the increment still set. Such a table holds no gap to walk back, but the frame a pass older stood one counter step short of it (<code>camera_align::results_counter_yaw_drift</code>). <code>battle_jou_party_wipe_hold_retail</code> holds yaw <code>544</code> on the table <code>(1, 544)</code> under counter <code>2044</code> at step <code>2</code>, and its frame stands on <code>542</code>: a sweep of the seated yaw reads <code>.676</code> / <code>.788</code> / <code>.922</code> / <code>.9999</code> / <code>.774</code> at <code>539</code> to <code>543</code>, against <code>.683</code> on the RAM&rsquo;s <code>544</code>.</p>
 
-  <h3 id="img-drive-pass-steps">Each pass on its own step</h3>
+  <h3 id="img-drive-pass-steps">Frame step of each pass</h3>
   <p>The two passes the walk back undoes need not share a step. The frame driver stores a duration of <code>0x2D0</code> hsyncs or more in the history as the <code>0x2BC</code> clamp, but takes the step off the raw duration (<code>0x800170A8</code>, <code>0x800170F8..0x80017104</code>). So a pass whose own entry reads the clamp stepped <code>4</code> while the history&rsquo;s largest entry names <code>3</code> (<code>pass_steps</code>; the history&rsquo;s write cursor is <code>gp+0x440</code>).</p>
   <p><strong>The floor confirms it.</strong> The battle grid&rsquo;s <code>POLY_GT4</code> corners sit on a fixed <code>0x100</code>-unit lattice, so a pose is scored by how far each drawn corner lies from the lattice projected under it (<code>camera_pool::older_table_step</code>). The table being built fits the RAM&rsquo;s pose to under a pixel, and on <code>delilas_gi_spirit_artifact</code>, <code>gimard_burning_attack</code> and <code>nivora_duel_pre_megaton_press</code> the older table fits the one-pass walk back at step <code>4</code> and not at <code>3</code>.</p>
   <p>Where the history&rsquo;s per-pass steps differ from the largest entry&rsquo;s and the older table confirms the newest, the child walks each pass back on its own step. The re-arm divisor is taken as the shots&rsquo; <code>0xC</code> wherever every moving component admits it (a small increment pins it loosely off its own gap). Otherwise the walk back keeps the single step.</p>
   <p>The three Delilas Spirit captures rose with it, their backdrop four to five pixels closer.</p>
 
-  <h3 id="img-drive-step-bytes">The step bytes confirm a clamp too</h3>
+  <h3 id="img-drive-step-bytes">Step bytes and the clamp</h3>
   <p>The frame driver stores the step it read off the newest entry in <code>0x1F800393</code> and copies it to <code>0x1F800392</code> only after the frame&rsquo;s <code>VSync</code> (<code>0x80017170..0x800171D8</code>). What the two bytes say depends on whether they agree:</p>
   <ul class="bullets">
     <li><strong>Both read the <code>4</code> a clamp names.</strong> Where the state holds the scratchpad and both bytes read <code>4</code>, the newest entry was a long frame, not a raw <code>700</code>, and the passes take their own steps whatever the floor says (<code>frame_step::with_step_bytes</code>, read around the battle observables in <code>read_retail</code>). The floor is the weaker witness on such histories: on the library&rsquo;s clamped battle states under bytes <code>4</code> / <code>4</code> it fits <code>1</code>, <code>2</code> or <code>3</code> about as often as <code>4</code>.</li>
@@ -335,7 +335,7 @@ scripts/ci/battle-prim-diff.py STATE.sstate /tmp/f.jsonl --list</code></pre>
   </ul>
   <p>The rule that once parted <code>nivora_duel_pre_megaton_press</code> (<code>1.000</code> to <code>.958</code>) moved no pass step: its passes are step <code>4</code> both ways. The walk back takes the shots&rsquo; divisor <code>0xC</code> only for steps that differ from <code>frame_step</code>&rsquo;s rung. With the rung at <code>4</code> it fell back on the largest increment&rsquo;s estimate, <code>7</code> for a yaw increment of <code>2</code> with <code>5</code> to go, walking the yaw back <code>28</code> where retail&rsquo;s frame stands <code>16</code> back.</p>
 
-  <h3 id="img-drive-confirmed-steps">What the confirmed steps drive, and what they do not</h3>
+  <h3 id="img-drive-confirmed-steps">Use of the confirmed steps</h3>
   <p>The confirmed steps (<code>display_pass_steps</code>) also take back the idle clip cursors pass by pass and seat the retired glides.</p>
   <p>The glides still in flight and the slot-B part seeds take the history&rsquo;s per-pass steps unconfirmed (<code>pass_steps</code>), because a glide record steps by its pass&rsquo;s own step. <code>zeto_call_wave_mid_cast</code>&rsquo;s message bar shows it: elapsed <code>11</code> in the RAM, <code>7</code> in the older table (the bar&rsquo;s frame top at <code>y = 208</code>), <code>3</code> on screen (<code>y = 219</code>), where twice the history&rsquo;s step-<code>3</code> word would seat <code>5</code>.</p>
   <p id="the-bodies-name-the-passes"><strong>The bodies name the passes.</strong> The animation tick keeps each body&rsquo;s clip cursor in a ring of one slot a pass, and a pass moves the cursor by its step, so two neighbouring slots give that pass&rsquo;s step whatever the history says. The display lag is the sum of the two newest (<code>body_ring_steps</code>). A slot that changed clip, wrapped or stood still says nothing, and bodies that disagree leave the lag to the history. <code>battle_menu_rugi_barra_retail</code> reads <code>3</code> off the history and <code>4</code>, <code>4</code> off all six bodies, and its heal pillars stand on the screen&rsquo;s at eight vsyncs.</p>
@@ -361,12 +361,12 @@ scripts/ci/battle-prim-diff.py STATE.sstate /tmp/f.jsonl --list</code></pre>
     <li><code>noa_levelup_fight_pre</code>&rsquo;s case 8 frames a target the replay pushed elsewhere and keeps the RAM&rsquo;s pose.</li>
   </ul>
 
-  <h3 id="img-drive-walk-stop">The walk back stops at the pass that armed the table</h3>
+  <h3 id="img-drive-walk-stop">Limit of the walk-back</h3>
   <p>Before the pass that armed the table, the camera walked the previous framing&rsquo;s table, which the RAM no longer holds (<code>tween_passes_back</code>).</p>
   <p>The action seed <code>0x0C</code> arms case 6 on the yaw counter&rsquo;s <code>0x800</code> rung (<code>jal 0x801D5854</code> at <code>0x801E2D50</code>), then stores state <code>0x14</code> and the <code>0x200</code> rung (<code>0x801E2F20</code>). Every later pass drifts the counter in the prologue before <code>0x14</code> re-arms, so a capture reading <code>0x14</code> with the counter still on <code>0x200</code> is the walker pass right after the seed&rsquo;s arm.</p>
   <p>The <code>super_queue_replace_*</code> captures are that pass: yaw <code>3205</code> walking to <code>4062</code>, the <code>0x800</code> rung&rsquo;s endpoint. Walked back both passes along the seed&rsquo;s table the eye stood at depth <code>1965</code>, closer than any pose the seed&rsquo;s ease passed through; one pass back it stands at <code>2457</code>, and the frames rise.</p>
 
-  <h3 id="img-drive-walk-entry">A walk that began inside the lag</h3>
+  <h3 id="img-drive-walk-entry">Walks that began inside the display lag</h3>
   <p>The walk-in bodies store the yaw counter&rsquo;s <code>0x200</code> rung on arm 0 and frame case 6 there on a style arm 0 rolls (<code>ctx[+0xD] = rand() % 4</code>); every later <code>0x70</code> pass stores <code>1</code> and frames half a turn round. A capture whose counter stands within a rung of <code>0x200</code> is one pass past arm 0, so its frame on screen was drawn on the band entry&rsquo;s table. The walk back undoes the RAM&rsquo;s pass exactly, then runs on along the half-turned table where arm 0&rsquo;s may have framed the other side.</p>
   <p><code>tunnelc_xain_pre_bloody_horns</code>&rsquo;s film shows it: its twin still&rsquo;s pass (yaw <code>2991</code>, counter <code>514</code>) heads for <code>3661</code>, arm 0&rsquo;s (counter <code>512</code>) for <code>1612</code>, and the frame on screen stood at <code>3105</code> on the <code>0x6F</code> table, where the module&rsquo;s once-built walk back read <code>2719</code>.</p>
   <p>That frame is the re-arm law&rsquo;s across arm 0. Arm 0 turns the caster onto the victim&rsquo;s body pair and arms case 6 on the caster&rsquo;s pair before the pass&rsquo;s root motion moves it, so its endpoint is the caster&rsquo;s ring slot <code>2</code>, the yaw <code>0x200</code> less the heading off that slot, and the style&rsquo;s pitch and TR y. Undoing the RAM&rsquo;s pass on its own increments and arm 0&rsquo;s on <code>ceil(gap / 0xC)</code> lands on the film&rsquo;s <code>3105</code> exactly, once per style arm 0 may have rolled (<code>camera_align::walk_entry_poses</code>). The RAM does not say which style, so the child, which keeps its own replay set out from retail&rsquo;s cast start, stands on the candidate nearest its own pose and reads the ghost bits on it (<code>LEGAIA_BATTLE_CAM_WALK_ENTRY</code>).</p>
@@ -376,21 +376,21 @@ scripts/ci/battle-prim-diff.py STATE.sstate /tmp/f.jsonl --list</code></pre>
   <p>From <code>tunnelc_xain_pre_bloody_horns</code> the engine&rsquo;s cast film holds retail&rsquo;s camera to the unit through the band entry, and <code>battle_tunnelc_xain_bloody_horns_2_mid_cast</code> reads <code>1.000</code>. The other paired stills stand on the walk back&rsquo;s pose at the gate, so the seat moves none of them. The same harvest&rsquo;s Bull Charge pair films to the unit through the band entry and names its source; its Terio Punch pair&rsquo;s film parts at <code>0x6E</code> on the frame step, so that still names none. </p>
   <p><strong>A near twin can stand in.</strong> A recording is not byte-repeatable, so a still with no pre-cast state of its own run cannot be given its own. <code>battle_tunnelc_xain_bloody_horns_mid_cast</code> is an earlier harvest of the same fight whose RAM stands where the twin&rsquo;s does: every combatant within <code>10</code> units of <code>battle_tunnelc_xain_bloody_horns_2_mid_cast</code>&rsquo;s ground and the camera within <code>5</code> yaw units (<code>2986</code> against <code>2991</code>), so it names <code>tunnelc_xain_pre_bloody_horns</code> as its <code>cast_start_source</code> too. Set out from the seed&rsquo;s camera its band entry eased onto yaw <code>3056</code> against retail&rsquo;s about <code>3100</code> and the still kept the walk back (<code>.854</code>); set out from the twin&rsquo;s cast start it kept its own replay&rsquo;s pose and read <code>.913</code>, Noa solid there: she stood <code>4</code> units outside the pass&rsquo;s radius on the replay&rsquo;s focus and <code>69</code> inside it on the walk back&rsquo;s, where retail&rsquo;s frame ghosts her. On the walk back across arm 0 both stills read <code>1.000</code>. The twin&rsquo;s cast start is a stand-in for the earlier still&rsquo;s own history, a harness seat; the pose is the RAM&rsquo;s.</p>
 
-  <h3 id="a-casters-heading-on-a-cast-on-itself">A caster&rsquo;s heading on a cast on itself</h3>
+  <h3 id="a-casters-heading-on-a-cast-on-itself">Caster heading on a self-targeted cast</h3>
   <p>The cast begin skips its facing store for a self target (<code>beq v0,t2</code> at <code>0x801E4350</code>), so a monster casting on itself keeps the heading its last turn left, and a module frames from it. The seed stands the caster on the capture&rsquo;s (<code>RetailBattle::seeded_facing</code>).</p>
   <p><code>battle_nilboa_neo_grude_power_up_mid_cast</code> holds heading <code>0</code> on the Power Up shot&rsquo;s yaw <code>0x800 - facing</code>, where the replay stands at <code>2048</code> and frames the half-turn.</p>
 
-  <h3 id="a-caster-held-on-its-ground-through-the-cast">A caster held on its ground through the cast</h3>
+  <h3 id="a-caster-held-on-its-ground-through-the-cast">Caster position during a cast</h3>
   <p>A monster&rsquo;s magic cast spawns its effects from its clip&rsquo;s effect script at the caster&rsquo;s live pair, rotated by its heading, and nothing in the magic band moves a monster caster. The image child therefore stands the acting monster on the capture&rsquo;s ground from cast begin <code>0x28</code> through the pre-cast wait <code>0x29</code> (<code>ground_snap::hold_cast_caster</code>), not only at the captured phase.</p>
   <p>Without the hold, the replay&rsquo;s earlier rounds can leave the caster elsewhere, and its effects then spawn off retail&rsquo;s: <code>battle_retona_viguro_lv2_thunder_break_mid_cast</code> seeded Thunder Break&rsquo;s two masters from <code>(-509, 1099)</code> against retail&rsquo;s caster at <code>(-434, 874)</code>.</p>
   <p>Only the capture&rsquo;s own caster is held, and only on a capture of a monster&rsquo;s magic cast. The snap is that capture&rsquo;s ground, and held through every monster cast of the replayed fight it moved a strike capture&rsquo;s fight off the headless seed&rsquo;s, so the strike never reached its phase (<code>battle_rugi_barra_strike</code>). <code>battle_rugi_slippery_poisonous_breath_mid_cast</code> read <code>1.000</code>.</p>
 
-  <h3 id="a-monsters-strike-stands-on-the-walked-back-pose">A monster&rsquo;s strike stands on the walked-back pose</h3>
+  <h3 id="a-monsters-strike-stands-on-the-walked-back-pose">Camera pose of a monster's strike</h3>
   <p>The image child&rsquo;s alignment takes retail&rsquo;s live pose only on the components whose endpoint the replay&rsquo;s framing agrees with. In a monster&rsquo;s strike loop the replay&rsquo;s case 7 reads the body pairs a pass newer than the arm that built retail&rsquo;s table, so the focus disagrees by a few steps and stays the engine&rsquo;s. <code>battle_korb2_aluru_strike</code>&rsquo;s endpoint <code>(54, 60)</code> is the midpoint on the attacker&rsquo;s body at <code>(131, 146)</code>, and the RAM&rsquo;s body reads <code>(176, 173)</code>.</p>
   <p><code>0x1E</code> arms case 7 on every pass, so the walk back along the table is retail&rsquo;s own pose, and the child stands on it (<code>RetailBattle::stand_on_displayed_pose</code>, <code>LEGAIA_BATTLE_CAM_STAND_DISPLAYED</code>). The camera channel still reads the law.</p>
   <p>It is not a general rule. Over every other battle state the same stand loses (<code>cort_evolved_final_crisis_mid_cast</code> <code>1.000</code> to <code>.344</code>, <code>battle_rugi_barra_windcutter_mid_cast</code> <code>.861</code> to <code>.543</code>), because a shot armed once holds a table that does not describe the passes behind it.</p>
 
-  <h3 id="a-party-strike-stands-on-the-walked-back-pose-too">A party strike stands on the walked-back pose too</h3>
+  <h3 id="a-party-strike-stands-on-the-walked-back-pose-too">Camera pose of a party strike</h3>
   <p><code>0x1E</code> arms case 7 on every pass whoever strikes, so a party seat&rsquo;s strike-loop capture stands on the walked-back pose as a monster&rsquo;s does.</p>
   <p>Aligned onto agreeing endpoints instead, the image measured the seat. A party strike&rsquo;s attacker turns onto the target as the swing carries it round, and the replay&rsquo;s glide set out from its own history, so <code>battle_jou_party_gala_chain_mid</code> drew its frame at yaw <code>2897</code> where retail&rsquo;s frame stood at <code>2972</code>.</p>
   <p>Retail films of the strike put the displayed frame two passes back. The films are made with <code>cast-sequence.py --physical --retail-only</code> from the matching <code>_open</code> or <code>_mid</code> state, which replays to the later capture exactly.</p>
@@ -419,10 +419,10 @@ scripts/ci/battle-prim-diff.py STATE.sstate /tmp/f.jsonl --list</code></pre>
     </ul>
   </div>
 
-  <h3 id="a-shot-whose-endpoint-walks-with-the-clip">A shot whose endpoint walks with the clip</h3>
+  <h3 id="a-shot-whose-endpoint-walks-with-the-clip">Shot endpoint on the anim cursor</h3>
   <p>The magic band&rsquo;s case <code>0xA</code> re-arms on the anim cursor, so its yaw endpoint moved on the passes the table no longer holds. <code>clip_clock_end_shift</code> reads that move off the cursor ring when the RAM&rsquo;s endpoint fits the case&rsquo;s law, and the walk back runs against it (<code>displayed_cam_live_steps</code>&rsquo;s <code>end_shift</code>). This is a read of the capture and changes no game state.</p>
 
-  <h3 id="a-case-6-framings-yaw-walks-with-the-counter">A case-6 framing&rsquo;s yaw walks with the counter</h3>
+  <h3 id="a-case-6-framings-yaw-walks-with-the-counter">Yaw of a case-6 framing</h3>
   <p>The states that arm case 6 on every pass aim the yaw at <code>ctx[+0x6DA] - facing</code>, half a turn on for an odd style, and the action SM&rsquo;s prologue drifts that counter <code>step * 4 / 3</code> (at least <code>1</code>) on every pass ahead of the arm. Each pass back chased an endpoint its successor&rsquo;s drift short of the RAM&rsquo;s, and the walk back runs against those drifts pass by pass (<code>case6_counter_yaw_drift</code>).</p>
   <p><code>battle_taiku_topaz_hyper_heal_mid_cast</code> is the knife edge it settles: its ghost pose lands on yaw <code>3878</code> where the RAM&rsquo;s endpoint alone gave <code>3869</code>, and the near-camera test puts Vahn <code>1293</code> from the test point against a radius of <code>1299</code>, inside it as retail&rsquo;s ghost draws him (<code>1.000</code>).</p>
   <p>The strike loop <code>0x1E</code> re-arms case 7 every pass on the same counter, yaw <code>ctx[+0x6DA] + 0x900 - heading</code>, so a monster&rsquo;s strike walks back against the drift as well; the RAM&rsquo;s heading may stand a few units off the one the arm subtracted, since the pass re-faces the attacker after it. On a first swing the drift decides which of the oldest pass&rsquo;s two exact roots the frame stood on: <code>battle_dohaty_dohati_strike</code> walks back to yaw <code>2620</code> where the RAM&rsquo;s endpoint alone gave <code>2617</code> (<code>1.000</code>). A party seat&rsquo;s strike carries the drift in its own shift.</p>
@@ -432,13 +432,13 @@ scripts/ci/battle-prim-diff.py STATE.sstate /tmp/f.jsonl --list</code></pre>
   <p>A module cast that walks its caster in has the same two laws a pass earlier. The cast-begin store faces the caster on its target&rsquo;s live pair (<code>0x801E4334..0x801E43A4</code>); the walking arms re-face it on the body pair ahead of each step (PROT 0952, <code>0x801F7260</code> and <code>0x801F7380</code>). A capture two passes into the walk shows the frame before the first arm pass, the caster still on its starting pair, so the image child stands it on the cast-begin bearing there (<code>ram_read::displayed_cast_begin_heading</code>). A write watch from <code>tunnelc_xain_pre_bloody_horns</code> reads <code>3010</code> stored at <code>0x801E43A4</code> and <code>2996</code> by arm 0 twenty vsyncs later.</p>
   <p>The strike loop re-arms on the same law as the magic band, so its oldest pass carries the second root to the image child too, which takes it only where its own forward replay lands there. A seated strike replay rarely walks retail&rsquo;s sweep, so most keep the lower root; <code>battle_nilboa_aluru_v2_strike</code> takes the upper pitch. Where the walker tasks chain, they name the root and no second root goes to the child.</p>
 
-  <h3 id="a-shot-that-re-aims-every-pass">A shot that re-aims every pass</h3>
+  <h3 id="a-shot-that-re-aims-every-pass">Shots re-armed every pass</h3>
   <p>The alignment takes only the components whose endpoint the replay&rsquo;s framing agrees with, which suits a shot armed once. A shot re-armed every pass reads its inputs on its own clock, so it agrees on nothing and the child would keep the replay&rsquo;s pose.</p>
   <p>The strike loop (a monster&rsquo;s or a party seat&rsquo;s) and Scythe Wind&rsquo;s arms <code>3..=5</code> stand on the walked-back pose outright instead (<code>RetailBattle::stand_on_displayed_pose</code>, <code>LEGAIA_BATTLE_CAM_STAND_DISPLAYED</code>).</p>
   <p>Terror Scream&rsquo;s arms <code>1..=4</code> stand there too. Each drifts the live camera every pass, straight into the eye words and past the table&rsquo;s endpoint, so no endpoint the replay&rsquo;s framing agrees on names them: arm 1 drifts pitch, TR y and TR z for Terror Face (<code>0x7F</code>) and pitch, yaw and TR y for the other casters, and arms 2 to 4 drift TR z (<code>+= 2 * step * scalar</code> into <code>0x800840C0</code>, <code>0x801F7C0C..0x801F7C4C</code>, PROT 0955). <code>battle_taiku_terror_face_terror_scream_mid_cast</code> reads <code>.609</code> on the agreeing components and <code>.9999</code> on the displayed pose.</p>
-  <p>So does a walk-in body&rsquo;s capture whose displayed pass the walker tasks still name (<code>RetailBattle::walk_entry_chained</code>; <a href="#img-drive-walk-entry">a walk that began inside the lag</a>). The chain walks back across the table the band entry left, which the RAM&rsquo;s own table no longer holds, so the frame stands on the chained pose rather than on the replay&rsquo;s own. <code>battle_tunnelc_xain_bloody_horns_mid_cast</code> reads <code>.764</code> on the replay&rsquo;s pose and <code>.916</code> on the chain&rsquo;s, its twin <code>_2</code> <code>.792</code> and <code>.914</code>.</p>
+  <p>So does a walk-in body&rsquo;s capture whose displayed pass the walker tasks still name (<code>RetailBattle::walk_entry_chained</code>; <a href="#img-drive-walk-entry">walks that began inside the display lag</a>). The chain walks back across the table the band entry left, which the RAM&rsquo;s own table no longer holds, so the frame stands on the chained pose rather than on the replay&rsquo;s own. <code>battle_tunnelc_xain_bloody_horns_mid_cast</code> reads <code>.764</code> on the replay&rsquo;s pose and <code>.916</code> on the chain&rsquo;s, its twin <code>_2</code> <code>.792</code> and <code>.914</code>.</p>
 
-  <h3 id="a-capture-band-retake-counts-from-the-rams-pass">A capture-band retake counts from the RAM&rsquo;s pass</h3>
+  <h3 id="a-capture-band-retake-counts-from-the-rams-pass">Capture-band retakes</h3>
   <p>A monster&rsquo;s capture on the capture band&rsquo;s module tick (<code>0x70</code>) gates on the module&rsquo;s countdown (<code>SpanGate::CaptureFade</code>), which can open a pass after the replay pass whose parts are the RAM&rsquo;s. Counted back from the gate, the retake then lands a pass too new.</p>
   <p><code>battle_nilboa_neo_grude_power_up_mid_cast</code> shows it. Its emitter <code>0x801F81B8</code> and its three rings <code>0x801F81D0</code> read waits <code>88</code> / <code>24</code>, <code>120</code>, <code>216</code> in the RAM and on child ticks <code>989..992</code>, and the countdown&rsquo;s gate opens on <code>992</code>, where the next pass has run.</p>
   <p>The retake is counted from the parts instead:</p>
@@ -451,7 +451,7 @@ scripts/ci/battle-prim-diff.py STATE.sstate /tmp/f.jsonl --list</code></pre>
   <p><strong>The same captures&rsquo; image step.</strong> A monster&rsquo;s <code>0x70</code> capture past arm 0, with the module&rsquo;s parts live and fifteen or sixteen newest passes on one other step, runs the image child on that step (<code>RetailBattle::image_frame_step_seed</code>). With the <a href="../subsystems/move-vm.html#seated-mid-walk">mid-walk seat</a> a part takes its first tick on its seat&rsquo;s own pass, and on the child&rsquo;s default step <code>2</code> that pass is half of retail&rsquo;s: Ultra Charge&rsquo;s rings stood <code>16</code> off the RAM&rsquo;s wait phase until the child ran retail&rsquo;s <code>4</code>.</p>
   <p>The headless seed keeps the default, since its camera read <code>.998</code> seeded. An arm-0 capture keeps it too, where seeded twenty frames parted on the camera.</p>
 
-  <h3 id="a-shot-armed-after-the-displayed-frame">A shot armed after the displayed frame</h3>
+  <h3 id="a-shot-armed-after-the-displayed-frame">Shots armed after the displayed frame</h3>
   <p>The magic band&rsquo;s shot arms on the first <code>0x2B</code> pass (<a href="../subsystems/battle-action.html">battle action</a>). A monster&rsquo;s cast captured two passes into <code>0x2B</code> therefore displays the case-6 framing the shot replaced, and the gate&rsquo;s case 7 or <code>0xE</code> is a different framing, not a later reading of the same one.</p>
   <p>The child&rsquo;s first run checks when its camera armed the shot it stands on (<code>BattleCamera::spell_shot_armed_at</code>). On a monster&rsquo;s magic-band clip age (<code>RetailBattle::retake_on_shot_only</code>, <code>LEGAIA_CAPTURE_RETAKE_SHOT</code>) it retakes when that shot was armed after the retake&rsquo;s tick, and the state rule does not refuse the tick: two passes back from a step-<code>4</code> capture is the commit pass itself, which reads <code>0x2A</code>.</p>
   <p><strong>The drive runs the capture&rsquo;s own step through <code>0x2A</code> and <code>0x2B</code></strong> (<code>RetailBattle::frame_step_seed</code>), since the gate is an accumulator. On the engine&rsquo;s default step, accumulator <code>48</code> lands a pass later than retail&rsquo;s three step-<code>3</code> passes, the clip&rsquo;s cursor reads <code>32</code> for retail&rsquo;s <code>36</code>, and two passes back is already on the shot.</p>
@@ -488,7 +488,7 @@ scripts/ci/battle-prim-diff.py STATE.sstate /tmp/f.jsonl --list</code></pre>
   <p>Its earlier actor is party seat <code>1</code>&rsquo;s Spirit on style <code>2</code> (pitch <code>0x80</code>, TR y <code>0x400</code>). The plain start leaves the walk at pitch <code>0</code>, and the frame reads the whole 3D layer a pixel left and two up of the engine&rsquo;s with the HUD in place (<code>.937</code>). Off the style-<code>2</code> start the walk lands on pitch <code>9</code>, TR y <code>1262</code>, and the frame reads <code>.985</code> at yaw <code>438</code>.</p>
   <p>The shift is not the screen offset: the state&rsquo;s GTE holds <code>OFX = 160</code>, <code>OFY = 114</code>, and nothing but <code>SetGeomOffset</code> writes them (no <code>ctc2</code> to registers <code>24</code> / <code>25</code> in any overlay or PROT entry).</p>
 
-  <h3 id="img-drive-pins">Three inputs are not in the RAM</h3>
+  <h3 id="img-drive-pins">Inputs that are not in the RAM</h3>
   <p>The case-6 walk needs three inputs the RAM no longer holds:</p>
   <ul class="bullets">
     <li><strong>The battle order.</strong> <code>FUN_801DABA4</code> picks the highest key among ties by <code>rand()</code> and zeroes spent keys, so it leaves no battle order behind.</li>
@@ -499,7 +499,7 @@ scripts/ci/battle-prim-diff.py STATE.sstate /tmp/f.jsonl --list</code></pre>
   <p>A turning shot&rsquo;s yaw stays law (<code>retake_turning_yaw</code>).</p>
   <p><strong>The walker tasks settle the walk.</strong> Where the tasks the pool still holds chain back across the display lag, they name the displayed pose outright, and the case-6 walk and its start stand aside, as they do under a turning shot (<code>retake_stale_walk_pose</code> returns the chained pose). The inferred walk stood a few units off it: <code>battle_retona_viguro_lv2_thunder_break_mid_cast</code> at pitch <code>2</code>, TR y <code>1270</code>, TR z <code>5226</code> against the chain&rsquo;s <code>5</code>, <code>1257</code>, <code>5187</code> (<code>image</code> <code>1.0000</code>), and <code>battle_kor_gaza_166_astral_wave_mid_cast</code> at pitch <code>9</code>, TR z <code>5153</code>, focus <code>(48, 686)</code> against <code>6</code>, <code>5171</code>, <code>(43, 696)</code> (<code>.9997</code>). Over the two hundred cast stills nine rise and none falls, the others among them Moldy Breath (<code>battle_jou_slippery_v3_moldy_breath_mid_cast</code>), Windcutter on Barra and Boogie Pump and <code>battle_vozz_viguro_thunder_break_mid_cast</code> (<code>.9992</code>).</p>
 
-  <h3 id="img-drive-turning-shot">A turning shot leaves the framing it replaced in its own yaw</h3>
+  <h3 id="img-drive-turning-shot">Yaw of a turning shot</h3>
   <p>A turning case <code>0xE</code> shot aims the live yaw <code>step * 4</code> on every pass (<code>0x801DCB18</code>), and the accumulator counts its passes, so the RAM&rsquo;s yaw walks back onto the case-6 yaw (<code>RetailBattle::retake_turning_yaw</code>, <code>LEGAIA_CAPTURE_RETAKE_YAW</code>). Retail&rsquo;s own recording of Aluru Cannon reads <code>629</code> on the pass before the shot and <code>645</code> on its first. On a step-<code>4</code> capture the display is one pass older again, a case-6 step off that yaw.</p>
   <p>Such a capture is also one the RAM can walk the whole way back (<code>RetailBattle::retake_turning_pose</code>, <code>LEGAIA_CAPTURE_RETAKE_POSE</code>). The argument has three steps:</p>
   <ol class="seq">
@@ -519,7 +519,7 @@ scripts/ci/battle-prim-diff.py STATE.sstate /tmp/f.jsonl --list</code></pre>
   <p>The two Aluru Cannon captures part on the TR z sign. <code>battle_korb2_aluru_cannon_mid_cast</code>&rsquo;s walk comes up from a party Spirit&rsquo;s depth, its older floor at TR z <code>4836</code> under the shot&rsquo;s <code>4915</code>. <code>battle_jou_aluru_v3_aluru_cannon_mid_cast</code>&rsquo;s comes down from a far framing: TR z <code>5036</code>, focus <code>(-578, 793)</code>, every corner of that floor within a pixel. Walked back from below, its frame stood about <code>450</code> units of eye depth too near the caster and read <code>.948</code>; from above it reads <code>.993</code>.</p>
   <p>The walker tasks settle both captures (<a href="#img-drive-walker-tasks">the walker tasks</a>): the case-6 task walked the pass that armed it and the stale terminator pass after it, seven vsyncs, and its endpoint&rsquo;s drift puts the terminator on step <code>4</code>, korb2&rsquo;s yaw on <code>3753</code> and focus x on <code>496</code>; jou&rsquo;s yaw lands on <code>15</code>. Both read <code>1.000</code>.</p>
 
-  <h3 id="img-drive-band-entry">A capture-band gate within the lag of the band&rsquo;s entry</h3>
+  <h3 id="img-drive-band-entry">Capture-band gates near the band's entry</h3>
   <p>A monster&rsquo;s capture-band gate within the lag of the band&rsquo;s entry retakes the same way (<code>RetailBattle::retake_across_band_entry</code>, <code>LEGAIA_CAPTURE_RETAKE_ENTRY</code>): its displayed frame is the pass before the first arm spawned its parts. <code>battle_map01_lippian_kiss_of_death_mid_cast</code>&rsquo;s gate frame draws PROT 0955&rsquo;s shell parts around the caster, and retail&rsquo;s screen holds none of them.</p>
 </section>
 

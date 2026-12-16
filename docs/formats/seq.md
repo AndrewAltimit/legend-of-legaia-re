@@ -1,6 +1,6 @@
 # SEQ - PsyQ sequenced-music format
 
-A SEQ is the game's sheet music: a single track of timed note, controller and tempo events, in a format Sony's PsyQ sound library derived from MIDI. It holds no audio. Every piece of in-game music is a SEQ paired with a [VAB](vab.md) sound bank that supplies the instruments. If you know Standard MIDI Files, most of this page is familiar, and the two places Legaia's SEQ differs are the two that break a MIDI-minded parser: the **header's version field is 32 bits wide**, and **meta events carry no length byte**.
+A SEQ is a single track of timed note, controller and tempo events, in a format Sony's PsyQ sound library derived from MIDI. It holds no audio. Every piece of in-game music is a SEQ paired with a [VAB](vab.md) sound bank that supplies the instruments. The format is close to Standard MIDI Files. Legaia's SEQ differs in two places: the header's version field is 32 bits wide, and meta events carry no length byte.
 
 For the map between each track's sound-test id, the scene it plays in and its OST title, see [`reference/music-tracks.md`](../reference/music-tracks.md). Parser: [`crates/seq`](../../crates/seq/README.md). Retail decoder: `FUN_80063CEC`; loader `FUN_80062410` ([`subsystems/audio.md`](../subsystems/audio.md)).
 
@@ -48,7 +48,9 @@ For the map between each track's sound-test id, the scene it plays in and its OS
 
 The SsAPI loader (`FUN_80062410`) verifies `version`; a file with `version != 1` emits `s_This_is_an_old_SEQ_Data_Format_*`.
 
-## SEQ meta events against Standard MIDI
+<a id="seq-meta-events-against-standard-midi"></a>
+
+## Differences from Standard MIDI
 
 ```
                  Standard MIDI File              Legaia SEQ
@@ -95,7 +97,7 @@ carry **no** length field (see below). See `psx_seq::read_vlq`.
 
 ### Meta events
 
-**PSX SEQ meta events have no MIDI variable-length `length` field.** The
+PSX SEQ meta events have no MIDI variable-length `length` field. The
 SsAPI sequencer reads a meta-type byte and then a *fixed* number of payload
 bytes determined by the type. The two meta types that appear in retail data:
 
@@ -108,7 +110,7 @@ Any other meta type has an undefined fixed length, so the parser cannot
 safely skip it and stops the track there (the reference SsAPI reader behaves
 the same way).
 
-> **The tempo trap.** Retail tracks ship a **240 BPM (250000 µs/qn)
+> Retail tracks ship a **240 BPM (250000 µs/qn)
 > placeholder** header tempo that the *first body* `0xFF 0x51` event overrides
 > to the real musical tempo (e.g. `FF 51 0B 71 B0` = 750000 µs/qn = 80 BPM).
 > Reading a phantom MIDI length byte drops that override and pins playback at
@@ -220,7 +222,9 @@ Every stream in the disc's SEQ-bearing PROT entries is clean.
 `engine-audio/tests/real_seq_stream_integrity.rs` pins the count of non-clean
 streams at zero, so a parser change that starts truncating tracks fails loudly.
 
-### A meta is a running status
+<a id="a-meta-is-a-running-status"></a>
+
+### Running status after a meta event
 
 The retail decoder `FUN_80063CEC` latches `0xFF` into the channel's
 running-status byte when it reads a meta (`sb v0,0x16(s3)` at `0x80063EE4`),

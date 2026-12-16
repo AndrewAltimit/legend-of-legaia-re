@@ -53,7 +53,9 @@ below; the overlay talks to it through globals:
 | `_DAT_8007BB90` / `_DAT_8007BB98` / `_DAT_8007BBA0` | scroll top / selected row / row count |
 | `_DAT_8007BB80` | window-slide latch; every phase step waits for `== 0` ([below](#the-window-slide-input-lock)) |
 
-## The window-slide input lock
+<a id="the-window-slide-input-lock"></a>
+
+## Input lock while windows slide
 
 No menu screen reads the pad while a window is moving. The latch is
 `_DAT_8007BB80` (`gp+0x868`), and one routine writes it: the window walker's
@@ -69,8 +71,8 @@ still window copies its live position into the slide source; a finished close
 (`-2`) sits on its park and the draw walker destroys it in the same frame
 (`0x80031E04..0x80031E20`).
 
-The sub-screens all take the same shape (`FUN_801D6B20`, the root picker, is
-the clearest):
+All sub-screens follow the same sequence (`FUN_801D6B20`, the root picker, is
+the simplest example):
 
 - The master tick `FUN_801DC6B4` dispatches a requested screen on the frame
   **after** the request: it compares the request word `DAT_801E46A4` with the
@@ -117,15 +119,17 @@ materialises ahead of its `jal 0x801D6628`:
 | `0x0C` | `0x801E4CC4` | `0x18` / `0x19` | `0x801E4E28` / `0x801E4E30` |
 | `0x0D` | `0x801E4CE4` | `0x20` | `0x801E4F18` |
 
-**Port.** `MenuWidgetState::step_motion` is the motion pass and keeps the
+### In the port
+
+`MenuWidgetState::step_motion` is the motion pass and keeps the
 latch; the [kernel differential](../../tooling/retail-kernel-differential.md)
 runs it against `FUN_80031AE4` pass by pass. `engine-menus::menu_slide_lock`
 holds the program table, and its `MenuSlideLock` runs a screen's programs
-against the window list when the menu changes screen and answers whether the
-pad reaches the screen. The pause menu asks
-`field_menu_dispatch::pause_slide_gate` once per menu frame, ahead of every
-pre-empt and blip, on all three of its paths (`BootSession`, the play window's
-boot-UI arm, the play page's `play_menu_input`); the prize counter asks it
+against the window list when the menu changes screen and reports whether the
+pad may be read. The pause menu calls
+`field_menu_dispatch::pause_slide_gate` once per menu frame, before any other
+input handling or cue, on all three of its paths (`BootSession`, the play window's
+boot-UI arm, the play page's `play_menu_input`); the prize counter calls it
 inside `MenuRuntime::step_field_session`. The walker's delta is the menu
 family's frame floor, `1`. A session installs the overlay's programs at boot
 (`BootSession::from_host`), so headless drivers run the lock the hosts run;
@@ -135,9 +139,8 @@ page's `play_menu_press`) rather than on a frame count. Not keyed: the
 Options value popup (`[01 47]`), the shop's sub-screens (their own slide model,
 [shop.md](../shop.md)) and the save screen's inner card steps.
 
-**The draw follows the window list.** Retail draws each window where the walker
-left it, so every screen change slides its windows in from their parks over
-twelve frames. Both hosts hand the composition the list's live origins
+Retail draws each window at its current position in the list, so every screen
+change slides its windows in over twelve frames. Both hosts pass the composition the list's live origins
 (`field_menu_dispatch::pause_window_origins` into
 `MenuRects::with_live_origins`), and every rect, pen and painter rect follows
 them, as does what a renderer paints outside its window (window 17's widget
@@ -145,7 +148,7 @@ box at `WY + 0x38`). A window the list closes, or one no lock program creates
 (a list window the list kernel opens, the Options popup), keeps its
 descriptor rect.
 
-**The screen a press leaves stays up.** The master tick dispatches a requested
+The old screen is still drawn on the press frame. The master tick dispatches a requested
 screen the frame after the press, so retail draws the old screen whole on the
 press frame; the new screen's phase 0 then closes the old set and the walker
 carries each closing window to its park while the draw walker keeps painting
@@ -160,8 +163,7 @@ after every sprite, so each draw keeps only what no lower-id window's frame
 covers, a carried draw counting as its closing window's and a new draw as the
 lowest open window its corner stands in. Filmed against retail
 (`autorun_film.lua`, one shot a vsync), the slide frames of the Items screen's
-open and close agree at about `0.99` of pixels. It is a draw rule only: the
-pad still reaches each screen on retail's frames. Both hosts
+open and close agree at about `0.99` of pixels. This affects drawing only, not input. Both hosts
 clip the menu's quads to the 320x240 stage (`pause_menu::clip_to_stage`), so
 a parked or sliding window never shows in a wide surface's margins. Under a
 widescreen UI layout the clip and the overlap order follow the placed windows
@@ -170,7 +172,9 @@ menu-overlay loads either side of the menu, about `50` and `65` black vsyncs
 on retail, are not modelled
 ([save-screen.md](../save-screen.md#outer-dispatcher-fun_801dc6b4)).
 
-## Which cue a confirm sounds
+<a id="which-cue-a-confirm-sounds"></a>
+
+## Confirm cues
 
 Two pickers page the menu's rows, with different cues. The command windows run the
 overlay's `FUN_801D688C` (21 callers): Cross pushes `0x36`, Circle `0x37`, a step
@@ -179,10 +183,12 @@ overlay's `FUN_801D688C` (21 callers): Cross pushes `0x36`, Circle `0x37`, a ste
 only for Load and Save, so its first five rows sound the bare `0x36`. The content
 lists run the kernel below, whose confirm is `0x20`.
 
-**When a blip sounds.** Filmed on both sides (retail: the walk film's cue-ring column; engine: a
+### Cue timing
+
+The delay from each press to its cue, in vsyncs, filmed on both sides (retail: the walk film's cue-ring column; engine: a
 `play-window` child of the comparison corpus with `LEGAIA_DIAG_SFX_LOG`, its drive's presses taken
 at once up to the state, `LEGAIA_DIAG_IMMEDIATE_PAD_UNTIL`, and the film's on the retail pipeline
-after), each press's cue lands this many vsyncs after it:
+after):
 
 | Press | Retail | Engine, retail-faithful mode | Engine, default |
 |---|---|---|---|
@@ -200,8 +206,7 @@ calls the picker before the kernel (`0x801D6BA8`, then `0x801D6D1C`, in `0x801D6
 reads the frame before's word, a vsync later than a confirm. The Save grid steps on the frame's
 own word. Port: `World::screen_edge` (`InputState::retail_screen_edge`) in the retail-faithful
 mode, for the pause menu, its sub-screens and the menu-overlay screens on both hosts
-(`BootSession::pause_menu_edge`, `MenuRuntime::step_field_session`); the default takes the press
-on its tick, the better experience.
+(`BootSession::pause_menu_edge`, `MenuRuntime::step_field_session`); by default a press takes effect on its own tick.
 
 The open is the field's accept (`0x801D0250`), which pushes `0x20` on the frame that tests the edge
 word, so its delay is the field's pad pipeline and moves with the frame's cost
@@ -212,7 +217,7 @@ than under one that runs past it. The table's films (`town01_field_card_boot`,
 `kor_field_route_walk` (about `350`) the open lands two vsyncs after a press. The engine follows
 both through the field frame-cost model (`World::retail_frame_pad`). With no frame cost to read
 (the comparison corpus's image child runs `LEGAIA_FIELD_FRAME_COST=0`) it assumes a body past one
-vblank, so the open lands two vsyncs on there; that is the harness, not play.
+vblank, so the open lands two vsyncs after the press. This applies to the harness only.
 
 The four apply screens sound their own cue. As an item lands or a spell is cast,
 each overwrites the pick with `0` and pushes `0x25`: the single-target apply at
@@ -226,7 +231,7 @@ item's cue keys a vsync after the confirm's (`PauseItemsSession::use_cue_pending
 (`FieldMenuSubsession::confirm_blip`, a step on a copy of the session) before
 `field_menu::pause_edge_blip`.
 
-The rest of the Items and Equip screens answer the same call:
+The other Items and Equip confirms go through the same call:
 
 | Screen | Confirm | Site |
 |---|---|---|

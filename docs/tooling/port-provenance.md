@@ -1,17 +1,17 @@
-# Port provenance: does the address name the right routine?
+# Port provenance
 
-[`port-catalog.py`](port-catalog.md) answers two questions about a
-`// PORT: FUN_<addr>` tag. Does the tag **exist**, and is the Rust symbol
-carrying it **reachable** from a host root. Neither question is *does that
-address name the routine this Rust code implements*.
+`scripts/ci/check-port-provenance.py` checks whether the address in a
+`// PORT: FUN_<addr>` tag names the routine that the Rust code implements.
 
-Nothing gated that. A live, tested, shipped port could wear a wrong address
-with every gate green - `check-port-tags.py`, the live audit and the
-[disc-coverage](disc-coverage.md) ratchet all pass, and the ratchet then counts
-the wrong retail bytes as covered. The gate that asks the third question is
-`scripts/ci/check-port-provenance.py`.
+The other checks do not cover this. [`port-catalog.py`](port-catalog.md) tests whether
+the tag exists and whether a host can reach its Rust symbol. A port with a wrong
+address passes that, `check-port-tags.py`, the live audit and the
+[disc-coverage](disc-coverage.md) ratchet, which then counts the wrong retail bytes
+as covered.
 
-## The defect this exists for
+<a id="the-defect-this-exists-for"></a>
+
+## Example of a wrong address
 
 The prize list's ink kernel (`engine-ui::prize_exchange::prize_row_ink`, filed
 then as `engine-menus::shop::shop_stock_row_ink`) carried `PORT: FUN_801D5DE0`
@@ -34,7 +34,9 @@ two crates' module docs, **and** as the world-map tile cursor state machine in
 `docs/subsystems/world-map.md`. Three subsystems, one routine, no page aware of
 the others.
 
-### Why nothing noticed
+<a id="why-nothing-noticed"></a>
+
+### Why other checks missed it
 
 Every text agreed with the disassembly about the *operands*. `world-map.md`
 correctly listed `DAT_801EF0D0`, `_DAT_8007BB98`, `FUN_8002B994`,
@@ -73,7 +75,9 @@ sibling set and the parent file's finding keys - otherwise each child file
 would be judged against a fraction of its siblings, and every waiver keyed on
 the old path would stop matching.
 
-### `dual-label` compares defining pages, and a pointer is not a claim
+<a id="dual-label-compares-defining-pages-and-a-pointer-is-not-a-claim"></a>
+
+### `dual-label`
 
 Page relatedness starts from filename tokens, and that alone over-fires by a
 wide margin. The function directory is named for coarse topics (`menus`,
@@ -101,7 +105,9 @@ through any test of whether it was ever a conflict. That is what a waiver
 records, and it is why the pointer rule is validated against the doc state the
 conflicts were found in rather than the state after they were fixed.
 
-### Distinctiveness is the whole trick
+<a id="distinctiveness-is-the-whole-trick"></a>
+
+### Distinctive evidence
 
 Without a corpus denominator every routine looks related to every other one.
 The text writer `0x80036888` is called from 82 dumps and the string blitter
@@ -117,7 +123,9 @@ sits at a VA and an equally good one to how common that address is. A third of
 the corpus carries no image tag, so restricting the count to the tagged part
 measured half the corpus and called the result distinctive.
 
-### The cut has to follow the module
+<a id="the-cut-has-to-follow-the-module"></a>
+
+### Threshold per module
 
 One fixed cut cannot read every module, and the modules it fails on are a kind,
 not a sample. A window-descriptor **painter** has exactly one datum of its own -
@@ -158,11 +166,14 @@ by sweeping it against the hand-reviewed verdicts under the constraint that
 every known-real defect keeps firing, and the script says so where it is
 defined.
 
-## What was tried and deleted
+<a id="what-was-tried-and-deleted"></a>
 
-A fifth signal, `split-table`, reported every pair of PORT-tagged routines that
-shared a rare table across unrelated module names. It produced **328** findings
-and none of the top ones were defects. The premise was wrong: sharing a
+## Rejected signals
+
+`split-table` is a signal that was written and then removed; it is not one of
+the five above. It reported every pair of PORT-tagged routines that shared a
+rare table across unrelated module names. It produced 328 findings, and none of
+the top ones were defects. The premise was wrong: sharing a
 subsystem's own tables is the normal case, and a host-dispatcher module such as
 `world/frame_tick.rs` pairs with every minigame it dispatches.
 
@@ -172,11 +183,12 @@ did not rescue it. The largest groups are fifteen battle modules where "the odd
 one out by name" is arbitrary. What survived is its use as **corroboration** on
 a `module-orphan` row, where the conjunction is rare enough to act on.
 
-This is recorded rather than quietly dropped because the premise is the
-attractive one, and the next person to build this instrument will reach for it
-first.
+It is recorded here because the idea looks reasonable and someone extending the
+checker is likely to try it again.
 
-## Precision, measured
+<a id="precision-measured"></a>
+
+## Precision
 
 The first run raised 7 `absent-citation` findings. Triaging them by hand against
 the disassembly found **six checker defects and one real finding** - a precision
@@ -228,7 +240,9 @@ The lesson generalises past this script: when a new measurement's first output
 is a pile of findings, the first hypothesis to test is that the measurement is
 wrong, and hand-triage of the top rows is how you test it.
 
-### The tracker synthesised addresses that exist in no dump
+<a id="the-tracker-synthesised-addresses-that-exist-in-no-dump"></a>
+
+### Addresses that exist in no dump
 
 `FUN_801DB8B4`'s reported distinctive data included `0x801C94BC`, which appears
 in none of its dumps. Its sixteen instructions form `0x801C9370` with a
@@ -275,7 +289,9 @@ reading as evidence:
 | [`differential.py`](../../scripts/ci/port_provenance/differential.py) | the [differential declarations](#a-differential-is-evidence) as evidence, read through `scripts/ci/differential_map.py` |
 | [`waivers.py`](../../scripts/ci/port_provenance/waivers.py), [`cli.py`](../../scripts/ci/port_provenance/cli.py) | the waiver file and the live set; the command line, report and `--check` ratchet |
 
-### A split-module row that names nothing regroups its tags silently
+<a id="a-split-module-row-that-names-nothing-regroups-its-tags-silently"></a>
+
+### Split-module rows
 
 `module_of` folds a file into its split module by string prefix. A
 `SPLIT_MODULES` row whose directory was renamed, or moved to another crate,
@@ -347,7 +363,9 @@ finding key, each with a `reason` that says what was read and what it showed.
 "Probably fine" is not a reason - it would be equally true of a real defect, and
 an unreviewed row belongs in the report where it can still be seen.
 
-### Which class is ready to gate
+<a id="which-class-is-ready-to-gate"></a>
+
+### Classes used as a gate
 
 The list has been worked to zero unwaived findings, so `--strict` passes and the
 question stops being hypothetical. The three classes do not deserve the same
@@ -403,7 +421,9 @@ a misreading: a Bezier evaluated as its control point, a skip branch ported as
 a halt, a compass walk ported as a one-axis chase, a volume slide that clamped
 where retail wraps.
 
-### What the wrong addresses have in common
+<a id="what-the-wrong-addresses-have-in-common"></a>
+
+### Common causes of wrong addresses
 
 Every wrong-address row, plus two misnamed rows that turned out to name no
 routine at all, fell into one of these:
@@ -444,7 +464,9 @@ ported - and two were the benign alias shape, now waived by name. It does not
 see the other shapes: a prologue word Ghidra promoted to a function, a label
 with no ignore row, a module tag, a composite. Those still need a reader.
 
-### An image-qualified tag is checkable from the bytes
+<a id="an-image-qualified-tag-is-checkable-from-the-bytes"></a>
+
+### Image-qualified tags
 
 Every verdict the three questions read is about a **bare** VA, and the
 slot-B band (and the slot-A siblings) puts different code at one VA in
@@ -464,7 +486,9 @@ finding for a reader. Two ignore rows this surfaced were filed as phantoms off
 an unbased dump at `0x801F7624` / `0x801F76F4` while the capture trampolines
 of PROT `0943` and `0945` open there; both are VA-aliased rows now.
 
-### An address named on a tag line is not a port of it
+<a id="an-address-named-on-a-tag-line-is-not-a-port-of-it"></a>
+
+### Other addresses on a tag line
 
 The reader takes every `FUN_<addr>` on a `PORT:` line as a claim, so a tag
 that mentions a second routine in its prose ports that routine too, as far
@@ -526,7 +550,9 @@ whose states already match retail's key-on census exactly.
 | `8004CE2C` module-orphan (two modules) | waived, partial | the party walk `0x8004CE6C..0x8004D018`: Maximum AP's `+0x6C0 & 0x400` pin and the seven guard masks at `0x8004CEF4..0x8004CFFC`, matching `GUARD_SWEEP_MASKS` in order |
 | `801DDB30` module-orphan | waived, partial | the finisher's spirit stage `0x801DE1C4..0x801DE2D8`: the percent with its floor, the `0x200` / `0x100` bonuses (`multu 0xCCCCCCCD` is the `/ 10`), the clamp to `0x64` |
 
-### A waiver can check the operands and miss the owner
+<a id="a-waiver-can-check-the-operands-and-miss-the-owner"></a>
+
+### Waivers that name the wrong routine
 
 `0x801F90DC` had a `module-orphan` finding, and the signal was right: the code
 is the menu overlay's, not the Baka hub's. It had been waived with "the
@@ -535,7 +561,9 @@ correct, because the misbased print is byte-for-byte the real routine. A
 waiver that reviews what a routine does without asking which image holds it
 answers the question `module-orphan` did not ask.
 
-## A caller-site citation is checkable from the bytes
+<a id="a-caller-site-citation-is-checkable-from-the-bytes"></a>
+
+## Caller-site citations
 
 `absent-citation` and `doc-citation` ask whether a row cites an address its
 routine does not touch, and they ask the dump corpus. The corpus can only ever
@@ -595,7 +623,9 @@ Do not re-add a waiver of this shape. If the citation really is a caller site
 the test says so and names the image; if it does not, the citation is worth
 looking at.
 
-### A waiver that matches nothing is a claim nobody can check
+<a id="a-waiver-that-matches-nothing-is-a-claim-nobody-can-check"></a>
+
+### Waivers that match nothing
 
 Retiring nineteen waivers exposed the sibling problem: a waiver whose finding no
 longer fires is invisible, and it stays in the file forever excusing something
@@ -605,13 +635,15 @@ intended, find out why. A key can also drift without anything being fixed: the
 key carries the citation list, so rescuing two of a row's three citations
 renames the finding and orphans its waiver.
 
-### A partial corpus is a quieter kind of empty one
+<a id="a-partial-corpus-is-a-quieter-kind-of-empty-one"></a>
+
+### Partial corpora
 
 The section below says an empty corpus is not a clean run. A *third* of a
 corpus is the same failure with a number attached, and the checker read one for
 a long time. `load_corpus` admitted a dump to the evidence map only when its
 header carried an `[image.bin]` tag - and 1180 of 3856 parsed dumps carry none,
-every plain `<addr>.txt` SCUS dump among them. Three of the four signals read
+every plain `<addr>.txt` SCUS dump among them. Three of the signals read
 only that map, so `dual-label` and `doc-citation` were silent over the whole
 SCUS range while the run reported zero findings.
 
@@ -622,7 +654,9 @@ already drew the line there. Drawing the same one in `load_corpus` is what
 un-blinded the rest of the corpus, and it is why two waivers that had looked
 settled turned out to have been silenced rather than answered.
 
-### Plurality is a property of the corpus, not of the disc
+<a id="plurality-is-a-property-of-the-corpus-not-of-the-disc"></a>
+
+### Several dumps of one address
 
 `consensus` groups an address's dumps by body fingerprint and keeps the
 plurality, which is right when the dumps disagree and wrong about *why* they
@@ -642,7 +676,9 @@ address whose owning image has no dump keeps the unfiltered vote, because
 taking the empty set would silence a row on the strength of a CSV line that
 says nothing about the dumps we hold.
 
-### Why a waiver goes stale, in four shapes
+<a id="why-a-waiver-goes-stale-in-four-shapes"></a>
+
+### Outdated waivers
 
 The unmatched-waiver list says a key matches nothing; it does not say why, and
 the four reasons want different actions:
@@ -659,7 +695,9 @@ means the question is settled and the other means nobody is asking it. The
 distinguishing evidence is whether the address appears among its module's
 corroborating siblings in a `--show-waived --signal module-orphan` run.
 
-## Known-good shapes, excluded by construction
+<a id="known-good-shapes-excluded-by-construction"></a>
+
+## Excluded cases
 
 - **One routine linked into two overlays.** `FUN_801D14B0` and `FUN_801D6710`
   are the same 24 instructions at two VAs. The signals are per-address, so
@@ -682,7 +720,9 @@ corroborating siblings in a `--show-waived --signal module-orphan` run.
   defect - the defect was the claim that the routine was the shop's. A finding
   names both sides and a human decides which it is.
 
-## A differential is evidence
+<a id="a-differential-is-evidence"></a>
+
+## Evidence from a differential
 
 Every signal above ranks how unlikely a pairing looks. A
 [retail kernel differential](retail-kernel-differential.md#declaring-what-a-test-runs)
@@ -708,7 +748,9 @@ This is why the two checks are rungs of one ladder rather than alternatives:
 provenance ranks every tag cheaply and gates on the delta, and the
 differential proves the ones it runs ([the verification ladder](verification-ladder.md)).
 
-## An empty corpus is not a clean run
+<a id="an-empty-corpus-is-not-a-clean-run"></a>
+
+## Empty corpora
 
 `ghidra/scripts/funcs/` is gitignored, so a fresh clone or a worktree has no
 dumps and every port looks unimpeachable. The checker says so explicitly rather
@@ -731,7 +773,9 @@ the other direction: it reports too much rather than nothing, and the excess
 looks like work. It exits **2** too, after printing its report, and
 `--allow-vacuous` accepts it the same way.
 
-## The sibling question for the register: does a `disassembly` row cite an address
+<a id="the-sibling-question-for-the-register-does-a-disassembly-row-cite-an-address"></a>
+
+## Addresses in the settled register
 
 The same gap exists one level up, in prose. A row of
 [`re-settled-threads/`](../reference/re-settled-threads.md) graded `disassembly`

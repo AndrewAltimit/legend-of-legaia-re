@@ -4,10 +4,7 @@ Part of [the battle HUD and screen chrome](../battle-hud.md): the battle item wi
 
 ## The battle item window (`0x3C`)
 
-What state `0x3C` puts on screen, read out of its own display list. The
-`battle_item_window` / `battle_item_window_cursor1` captures
-(`scripts/pcsx-redux/autorun_battle_item_window_capture.lua`, pad-walked from
-`cort_evolved_battle_first_menu`) hold the window open one Down press apart:
+Choosing Item in the command ring opens a list of the bag (state `0x3C`) with a description box for the highlighted item. The seats below are read from the window's display list in the `battle_item_window` / `battle_item_window_cursor1` captures, one Down press apart (`scripts/pcsx-redux/autorun_battle_item_window_capture.lua`, pad-walked from `cort_evolved_battle_first_menu`):
 
 | Piece | Pin |
 |---|---|
@@ -18,15 +15,18 @@ What state `0x3C` puts on screen, read out of its own display list. The
 | header | the kernel's `PAGE` tag and digits at `WY - 2`, as on a shop list (`battle_item_window_gaza2_retail`: tag at `(249, 34)`, digits at x `279`, `293`, `299`); the page triangles at `(WX + w + 4, WY + h/2 - 3)` = `(309, 93)` and `(WX - 0xC, ..)` = `(162, 93)` blink on the frame word |
 | breadcrumbs | the HUD's [trail](chrome.md#the-actor-name-plaque): `Begin` tab (record 1), the plaque behind it (record `0x1A`), the `Item` tab (record `0x0C`) |
 
-**Row enable.** Which rows are selectable is the SCUS list builder's call
-(`FUN_80030628`), and it branches on the menu context word `gp+0x85C`. The field
+### Selectable rows
+
+The SCUS list builder `FUN_80030628` decides which rows are selectable, and it branches on the menu context word `gp+0x85C`. The field
 list (`0`) enables a field-usable row only when the relevance check
 `FUN_8003043C` finds a member it would help (`0x800309A4`). The battle list
 (`1`) enables a row on the descriptor's battle-usable bit alone
 (`0x800309C8..0x800309E4`). A Healing Leaf with the whole party at full HP is
 therefore pickable in a fight and greyed in the pause menu.
 
-**Rows are bag slots.** The list is the builder's content id 3 in the battle
+### Rows and bag slots
+
+The list is the builder's content id 3 in the battle
 context: one row per occupied slot of the active window, never one per id.
 Battle-usable rows keep slot order; the rest (equipment, battle-unusable items,
 then the effect-flag-`0x8` group) follow, greyed. An id held in two slots is
@@ -40,19 +40,22 @@ once both are in the party. Retail closes that case at the join itself, which
 [normalizes the bag](../inventory.md#a-list-rows-payload-is-a-slot-and-the-bag-is-not-compacted-first),
 so the pair's Caruban fight lists one Healing Leaf stack.
 
-**Cursor.** The window is a kind-4 list, so the
-[list kernel](../field-menu/submenus.md#the-kind-4-list-kernel-scus-fun_80032a44) drives
-it: the hand rests on greyed rows too (a Confirm there buzzes), Up / Down wrap
-inside the eight-row page, and Left / Right flip pages. Down on a page's last
+### Cursor
+
+The window is a kind-4 list, driven by the [list kernel](../field-menu/submenus.md#the-kind-4-list-kernel-scus-fun_80032a44). The hand can rest on greyed rows (a Confirm there buzzes), Up / Down wrap inside the eight-row page, and Left / Right flip pages. Down on a page's last
 row returns to that page's top; it never scrolls onto the next page.
 
-**Description lines.** The disc description breaks its lines with the MES
+### Description lines
+
+The disc description breaks its lines with the MES
 `0x7C` token, and the string primitive `FUN_80036888` takes it as "x back to
 the pen, y down `0xE`" (`0x80036924..0x80036934`). Nothing else wraps or clips:
 every named item's description fits the box by the measurer's advance, with
 one retail exception, item `0xAB`, whose line runs two pixels into the frame.
 
-**Row names.** Every held id gets a row, unusable ones included, and its name
+### Row names
+
+Every held id gets a row, unusable ones included, and its name
 is the static [item-name table](../../formats/item-table.md)'s, which names all
 256 ids. The port's item catalog carries only the usable items, so the battle
 builder (`World::build_battle_item_session`) installs the table's names on the
@@ -63,12 +66,7 @@ line resolve through the same lookup.
 
 ### Target confirm (`0x64`)
 
-State `0x64` is packet-pinned the same way (`battle_item_target` /
-`battle_item_target_cursor1`,
-`scripts/pcsx-redux/autorun_battle_item_target_capture.lua`, one RIGHT press
-apart). The item windows **close**, the third breadcrumb becomes the selected
-item's name (`Begin | Vahn | Healing Leaf`), and the surface is a single
-full-width **target strip** at the screen's foot:
+After an item is chosen, state `0x64` asks for its target. The item windows close, the third breadcrumb becomes the selected item's name (`Begin | Vahn | Healing Leaf`), and one full-width **target strip** appears at the bottom of the screen. The seats are read the same way, from `battle_item_target` / `battle_item_target_cursor1`, one RIGHT press apart (`scripts/pcsx-redux/autorun_battle_item_target_capture.lua`):
 
 | Piece | Pin |
 |---|---|
@@ -120,8 +118,7 @@ Known divergences, disclosed in the module doc:
 
 ## The battle magic window (`0x46`)
 
-The magic window is the item window's frame with spell content. A PCSX-Redux
-film of `cort_evolved_battle_first_menu` walked one RIGHT press into the ring
+The magic window uses the item window's frame and lists the member's spells. A PCSX-Redux film of `cort_evolved_battle_first_menu` walked one RIGHT press into the ring
 (`scripts/pcsx-redux/autorun_film.lua`, pad `60:LEFT,150:RIGHT`) shows:
 
 | Piece | Pin (screenshot-read) |

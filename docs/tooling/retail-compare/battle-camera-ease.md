@@ -9,7 +9,9 @@ depends on where the camera stood before and how long it has been easing.
 The capture's step table (`ctx[+0x118C]`) records the endpoint, so the target
 is checkable even where the pose is not.
 
-## The glide's origin is aligned, the endpoint is not
+<a id="the-glides-origin-is-aligned-the-endpoint-is-not"></a>
+
+## Glide origin and endpoint
 
 On a capture the pad
 drive reached, both sides start the in-flight glide from retail's
@@ -29,7 +31,7 @@ units off. Its endpoint carries a heading, which a replay lands within a band
 of and not on, so an endpoint up to `64` units from the step table's - with
 the two focus endpoints within `256` world units, X and Z summed - is still
 the same framing. When the two eases then close on their endpoints from
-**opposite** sides, the live yaws differ by where each glide set out from:
+opposite sides, the live yaws differ by where each glide set out from:
 the engine's is put as far short of its own endpoint as retail's live yaw
 stood from its, and the channel reads the endpoints' difference. Eases on the
 same side, and an engine glide that has landed, keep the engine's own yaw.
@@ -189,7 +191,9 @@ for the film's `4058`, depth `5998` for `5995`; TR x on the film's own `-113`).
 Seated on the film's pose the frame reads `.988`; the ice crystals and mist band
 that stood a few rows high in the engine were the held pitch.
 
-## Casts, and the pins and stamps on a roll
+<a id="casts-and-the-pins-and-stamps-on-a-roll"></a>
+
+## Casts, pins and roll stamps
 
 Replayed
 casts are left out but for the summon invoke `0x32`: their close-ups and
@@ -301,7 +305,7 @@ strike in the library they read the arrival's idle, committed one pass before
 the strike: entry `0` at cursor `0` on the displayed slot, `24` on the next,
 the strike entry at `0` on the live one (`battle_noaru_gilium_lv2_strike`'s
 Gilium `0`, `0` / `0`, `24` / `8`, `0`). The cursor walk back
-([the keyframe each body stands on](battle-history.md#the-keyframe-each-body-stands-on)) cannot see across a commit, so
+([the keyframe of each body](battle-history.md#the-keyframe-each-body-stands-on)) cannot see across a commit, so
 the image child poses the attacker on the ring's entry and cursor, resolved
 through the record's entry array `*(0x801C9348 + (slot - 3) * 4) + 0x4C`, and
 stands it on the position ring's displayed pair

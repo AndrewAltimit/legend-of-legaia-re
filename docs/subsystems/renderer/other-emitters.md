@@ -74,7 +74,9 @@ Port: [`legaia_render_kernels::billboard`](../../../crates/render-kernels/src/bi
 on the same `gte_divide` / `saturate_sxy` kernels the `Camera::transform`
 COP2 oracle is pinned against.
 
-## On-screen probes: two tests that are not the same test
+<a id="on-screen-probes-two-tests-that-are-not-the-same-test"></a>
+
+## Visibility tests
 
 Retail has two GTE-backed "is this thing visible" probes. Both project a box
 about an actor and return a boolean, and they are not interchangeable:
@@ -188,7 +190,9 @@ Its retail consumers are four functions, all setup rather than render:
 The per-actor `OBJECT[i]` is a 28-byte struct copied into
 `actor[0x44][i+1]` from `tmd + 12 + i*28` (`sizeof(OBJECT) = 28`).
 
-### `FUN_8001E890` does not load the player meshes
+<a id="fun_8001e890-does-not-load-the-player-meshes"></a>
+
+### `FUN_8001E890`
 
 Its name is inherited
 from the dev string `data\field\player.lzs`, which maps to PROT 876

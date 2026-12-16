@@ -1,12 +1,13 @@
 # WORK ERR, missing encounters and script slips
 
-Five community-reported oddities that live in the field and battle runtime rather than in one
-attack or item: a debug counter that reaches the screen on Mt. Rikuroa, the random battles that
-stop in Jette's Absolute Fortress, the freeze after a Spikefish Flute escape, the camera orbit
-that ends the Gaza rematch, and three small slips in the English script. One section is a mechanic rather than a fault: the two springs in
-Rogue's Tower that change the encounter rate. One is a freeze that needs an emulator to trigger it:
-the heap running out in Conkram's mirror scene when the emulated CPU is too fast. A closing section records the identity of
-the two summon flutes, as support for the flute pages.
+Community-reported oddities in the field and battle code that do not belong to one attack or item: a
+debug counter that reaches the screen on Mt. Rikuroa, the random battles that stop in Jette's
+Absolute Fortress, the freeze after a Spikefish Flute escape, the camera orbit that ends the Gaza
+rematch, and three small slips in the English script. One section is a mechanic rather than a fault:
+the two springs in Rogue's Tower that change the encounter rate. One is a freeze that needs an
+emulator to trigger it: the heap running out in Conkram's mirror scene when the emulated CPU is too
+fast. A closing section records the identity of the two summon flutes, as support for the flute
+pages.
 
 The base of every section is static analysis of the USA disc: disassembly of `SCUS_942.54` and its
 overlays, and decoded disc data. Several sections also rest on emulator captures, and each says which
@@ -37,10 +38,10 @@ one fixed pool of 143 slots. When something asks for a slot and the pool is empt
 fails, an error counter goes up by one, and from then on the frame loop prints `WORK ERR` followed
 by that counter every frame.
 
-So "WORK ERR2" is not error number two. It says that two actor requests have failed since the
-current stage was set up. There is no separate "WORK ERR1" message: the digit is a `%d`.
+The 2 in "WORK ERR2" is a count. It says that two actor requests have failed since the current stage
+was set up. There is no separate "WORK ERR1" message: the digit is a `%d`.
 
-Mt. Rikuroa uses 97 of the 143 slots just standing still. When the Golem is beaten the game does
+Mt. Rikuroa uses 97 of the 143 slots before anything happens. When the Golem is beaten the game does
 not rebuild the scene: it restores the mountain exactly as it was before the fight, every actor
 included, and at once plays the cave collapse, which throws up to 40 rocks and dust puffs at the
 same moment a dialogue box opens. Replayed from a memory-card save, that moment leaves between
@@ -360,11 +361,11 @@ six minutes to get out, and it switches random battles off for the last minute b
 flag. The record that ends a successful escape stops the clock but never lowers the flag, so a
 file that reached the exit with less than a minute showing keeps it for good.
 
-In the castle that no longer matters. But the Fortress's two encounter tables were built from the
-castle's and still begin with the same "this flag means no battles" group. In that file the whole
-Fortress is silent, and the Door of Light is greyed out there as well. No item, accessory or reset
-changes it, because the flag is saved with the file. A file that escaped with more than a minute
-to spare is unaffected.
+The flag has no further effect in the castle. The Fortress's two encounter tables were built from
+the castle's, however, and still begin with the same "this flag means no battles" group. In that
+file the whole Fortress has no random battles, and the Door of Light is greyed out there as well. No
+item, accessory or reset changes it, because the flag is saved with the file. A file that escaped
+with more than a minute to spare is unaffected.
 
 The flag is one bit in the save and can be cleared; the check and the save-side fix are in a table
 below. On the disc side the patcher's `--fortress-encounter-fix` makes the Fortress ignore the
@@ -747,11 +748,10 @@ battle is over**:
 | blue | `0x1E` | rate halved: the next battle takes twice the steps | 49 to 146, 98 on average |
 | both | both | doubled, then halved: exactly the written rate | as with neither |
 
-When the field comes back after a battle, the game clears both water flags. The drink is a
-one-battle charm: green pulls the next fight closer, blue pushes it away, and from the fight after
-that on the rate is back to normal. Drinking again re-arms it for one more battle, and the springs
-work on every visit. That is why an old save shows no difference: whatever was drunk wore off at
-its next battle.
+When the field comes back after a battle, the game clears both water flags. The drink lasts for one
+battle: green brings the next fight closer, blue delays it, and after that fight the rate is back to
+normal. Drinking again re-arms it for one more battle, and the springs work on every visit. That is
+why an old save shows no difference: whatever was drunk wore off at its next battle.
 
 Both springs also set a third flag, `0x1C`, which nothing ever clears. It is the switch for the
 clean-up: the battle-return code clears the two water flags only when `0x1C` is set, and `0x1C` is
@@ -923,7 +923,7 @@ Spikefish Flute, traced in
 
 ### What the port does
 
-The port reproduces the charm. Each roll scales the rate with the same four shifts in retail order
+The port reproduces this. Each roll scales the rate with the same four shifts in retail order
 (`EncounterRateModifiers::apply`), reading flags `0x1D` and `0x1E` through
 `World::encounter_rate_modifiers`. Every battle end the teardown passes through runs
 `apply_battle_return_flags` (`engine-battle` `battle_return_flags`), which clears both when `0x1C`
@@ -1403,7 +1403,7 @@ is "He's too shy". The first-person "I" is wrong, and so is the "You" in the que
 Reading the subjectless Japanese sentence as third person is inference, but it is forced by the
 question it answers and by Noa's reply.
 
-The tempting reading from the English alone is that the choice box speaks for the researcher. It
+From the English alone, the choice box appears to speak for the researcher. It
 does not: the picker is in the same place and belongs to the player on both discs. Only the
 pronouns are wrong.
 

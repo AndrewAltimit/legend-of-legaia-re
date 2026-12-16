@@ -3,11 +3,10 @@
 `port-catalog.py --live-audit` lists every Rust port (a symbol carrying a
 `// PORT: FUN_<addr>` tag) that no host entry point reaches. Each such row is
 one of three things: a wiring gap, a missing disclosure, or a mistake in the
-audit's own call graph. This page is how a row gets settled: the verdict
-vocabulary, the checks that decide a verdict, the audit defects that produce
-false rows, and the recurring ways a `NOT WIRED:` reason turns out wrong.
-Reach for it when the audit shows a row you did not expect, or before writing a
-`NOT WIRED:` / `REPLACED-BY:` tag.
+audit's own call graph. This page describes how to decide which it is: the
+verdicts, the checks behind them, the audit defects that produce false rows, and
+the common errors in a `NOT WIRED:` reason. Read it when the audit shows an
+unexpected row, or before writing a `NOT WIRED:` / `REPLACED-BY:` tag.
 
 ## At a glance
 
@@ -16,8 +15,8 @@ Reach for it when the audit shows a row you did not expect, or before writing a
 | Command | `python3 scripts/ci/port-catalog.py --live-audit` |
 | Output | `target/port-catalog/live-audit.md` |
 | How the audit works | [`port-catalog.md`](port-catalog.md#the-audit) |
-| Sections | stale tags (tagged `NOT WIRED` / `REPLACED-BY` but analysed live), **undisclosed inert**, disclosed inert, infra-replaced |
-| This page | the **undisclosed inert** rows; the stale-tag section is [`stale-not-wired-triage.md`](stale-not-wired-triage.md) |
+| Sections | stale tags (tagged `NOT WIRED` / `REPLACED-BY` but analysed live), undisclosed inert, disclosed inert, infra-replaced |
+| This page | the undisclosed inert rows; the stale-tag section is [`stale-not-wired-triage.md`](stale-not-wired-triage.md) |
 | Marker definitions | `NOT WIRED:` and [`REPLACED-BY:`](port-catalog.md#replaced-by) in `port-catalog.md` |
 
 The row tables and cluster notes below are an **archive of settled rows**, kept
@@ -42,7 +41,7 @@ flowchart TD
 
 | Verdict | Meaning |
 |---|---|
-| `FALSE INERT` | The port **is** on a production path and the audit could not see the edge. No source change; the audit is what gets fixed. |
+| `FALSE INERT` | The port is on a production path and the audit could not see the edge. No source change; the audit is what gets fixed. |
 | `WIRE` | Genuinely unreached, and a host call site should exist. The row names that call site. |
 | `DISCLOSE` | Genuinely unreached for a structural reason. The row supplies the `// NOT WIRED:` text. |
 | `DELETE` | Redundant with an existing symbol that already covers the same retail routine. |
@@ -53,7 +52,7 @@ A `DISCLOSE` reason must say *why* there is no caller. "No caller" restates the
 audit. The useful form names what must exist first: a host screen, a state
 shape, an id space the engine does not carry.
 
-A `REPLACE` reason must name the **mechanism**, not the absence. It is the
+A `REPLACE` reason must name the mechanism, not the absence. It is the
 stronger claim: not "nothing calls this" but "nothing will, because the port
 does this differently". [`port-catalog.md`](port-catalog.md#replaced-by) defines
 the marker and carries two worked near-misses that stayed `DISCLOSE`. The bar: a
@@ -64,7 +63,7 @@ with a floor of 4; `equip_compare_panel_fields` (`801D1290`) stays `DISCLOSE`
 because the live panel prints a fixed ATK/UDF/LDF triple where retail selects
 fields by category.
 
-**A verdict is a hypothesis with evidence attached.** A wrong verdict becomes a
+A verdict is a hypothesis with evidence attached. A wrong verdict becomes a
 `NOT WIRED:` tag in source, and a wrong disclosure looks exactly like a correct
 one: the next audit agrees with it. Re-check a row against the disassembly
 before acting on it.
@@ -85,7 +84,9 @@ Three independent checks, because the audit's own graph is one of the suspects:
 A correction to the pass should only ever move anchors from inert to live.
 Then nothing becomes a newly claimed wiring gap and `--not-live` stays a floor.
 
-### Which crate an anchor sits in decides whether it can be wired at all
+<a id="which-crate-an-anchor-sits-in-decides-whether-it-can-be-wired-at-all"></a>
+
+### Crate of the anchor
 
 `engine-core` has no `[[bin]]` and no `#[wasm_bindgen]` entry point, and neither
 do the other library crates. Reachability is measured from *host* roots
@@ -94,7 +95,7 @@ becomes live only through an edit in a crate that has a root.
 
 Two consequences for scoping work. A pass limited to library files can produce
 `DELETE` verdicts but structurally cannot produce a `WIRE`; if it reports one,
-check what it edited. And wiring work partitions by the **host** whose flow is
+check what it edited. And wiring work partitions by the host whose flow is
 missing, not by the crate the port lives in. The exception is a port whose
 natural home is a rooted crate: the SC block checksum lives in `legaia-save`,
 which `save-tool` roots, so it is live as soon as it exists.
@@ -111,7 +112,9 @@ which `save-tool` roots, so it is live as soon as it exists.
 
 - [Live-audit triage: analysis defects and wrong disclosures](live-audit-triage/analysis-defects.md#analysis-defects-this-triage-found) - the call-graph defects that produce false rows and the ways a disclosure goes wrong.
 
-## How a disclosure goes wrong
+<a id="how-a-disclosure-goes-wrong"></a>
+
+## Errors in disclosures
 
 See [Live-audit triage: analysis defects and wrong disclosures](live-audit-triage/analysis-defects.md#how-a-disclosure-goes-wrong).
 

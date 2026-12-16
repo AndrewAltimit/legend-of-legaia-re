@@ -1,60 +1,44 @@
 <header class="page-header">
   <div class="breadcrumb"><a href="../index.html">home</a> &middot; <a href="index.html">tooling</a> &middot; asset extraction</div>
   <h1>Asset extraction</h1>
-  <p class="lede">Point one command at your own Legend of Legaia disc image and get back every texture as a PNG, every 3D model as an OBJ, every sound bank and voice line as a WAV - the game's whole asset library as ordinary files. The project ships no game data, so the tools always run against a disc you supply.</p>
+  <p class="lede"><code>legaia-extract</code> turns your Legend of Legaia disc image into ordinary files: textures as PNG, streamed audio as WAV, dialog data and the raw entries of the game's archive. Other tools on this page convert models to OBJ and sound banks to WAV. The project contains no game data, so the tools always need a disc you supply.</p>
 </header>
 
 <section class="doc-section" id="when">
-  <h2>What this solves</h2>
-  <p>Almost everything on the disc lives inside <code>PROT.DAT</code>, one archive of 1233 numbered entries, and most entries are containers within containers: compressed streams, texture packs, mesh bundles, sound banks. Nothing on the disc is a file you can open directly. The extraction tools walk that whole chain so you never have to.</p>
-  <p>People use them for three things:</p>
-  <ul class="bullets">
-    <li>to browse the art, models and audio;</li>
-    <li>to feed the engine, the asset viewer and the site's 3D pages, which all read the <code>extracted/</code> tree;</li>
-    <li>to drive one stage on its own while reverse-engineering.</li>
-  </ul>
-  <h3 id="routes">Three ways to get at the assets</h3>
-  <p>This page is the command-line reference. If you only want to look at the game's art or save a few files, one of the first two routes is quicker.</p>
+  <h2>Ways to get the assets</h2>
+  <p>This page is the command-line reference. To look at the game's art or save a few files, one of the first two routes is quicker.</p>
   <div class="table-wrap">
   <table class="stack">
     <thead><tr><th>Route</th><th>Needs</th><th>Good for</th></tr></thead>
     <tbody>
-      <tr><td><a href="../viewer.html">Web asset viewer</a></td><td>A browser and your disc image; nothing to install, nothing uploaded</td><td>Browsing textures, meshes, dialog and sound banks</td></tr>
+      <tr><td><a href="../viewer.html">Web asset viewer</a></td><td>A browser and your disc image</td><td>Browsing textures, meshes, dialog and sound banks</td></tr>
       <tr><td>Legaia Explorer, the desktop app in the release archive (<a href="../guides/extracting-assets.html">guide</a>)</td><td>The release download and your disc image; no terminal</td><td>Browsing, exporting single files, or extracting the whole disc with buttons</td></tr>
       <tr><td><code>legaia-extract</code> and the per-stage tools (this page)</td><td>A terminal, and the tools from a release archive's <code>command-line-tools/</code> folder or a source build</td><td>The full <code>extracted/</code> tree, scripting, single stages</td></tr>
     </tbody>
   </table>
   </div>
+  <p>Almost everything on the disc is inside <code>PROT.DAT</code>, an archive of 1233 numbered entries, and most entries are containers of other files. The extraction tools unpack all of it into a folder, <code>extracted/</code>. The engine, the asset viewer, the site's 3D pages and Ghidra can all read that folder.</p>
+  <a id="routes"></a>
 </section>
 
-<section class="doc-section" id="at-a-glance">
-  <h2>At a glance</h2>
-  <dl class="kv">
-    <dt>Input</dt><dd>A raw Mode2/2352 <code>.bin</code> dump, or a <code>.cue</code> resolved to its BINARY track.</dd>
-    <dt>Output</dt><dd><code>./extracted/</code> (gitignored): PROT entries, streaming sub-assets, PNG / OBJ / WAV exports, TIM catalogs, dialog font.</dd>
-    <dt>Driver</dt><dd><code>legaia-extract</code> (<code>crates/extract</code>) runs every stage; each stage is also its own binary.</dd>
-    <dt>Stages</dt><dd>verify &rarr; disc &rarr; PROT &rarr; categorize &rarr; streaming extract &rarr; PNG &rarr; CD-XA demux &rarr; TIM catalogs &rarr; dialog font.</dd>
-    <dt>Consumers</dt><dd><code>legaia-engine</code>, <code>asset-viewer</code>, the <a href="../viewer.html">web viewer</a>, Ghidra (mounts <code>extracted/</code> read-only).</dd>
-  </dl>
-</section>
-
+<a id="at-a-glance"></a>
 <section class="doc-section" id="top-level-pipeline">
-  <h2>Quick start: the one-command pipeline</h2>
-  <p>Run this from the folder that holds <code>legaia-extract</code>, with the path to your own disc image in the quotes. The folder named after <code>--out</code> is created and filled.</p>
+  <h2>Extract everything</h2>
+  <p>Run this from the folder that has <code>legaia-extract</code> in it, with the path to your own disc image. The input is a raw Mode2/2352 <code>.bin</code>, or its <code>.cue</code>. The command creates the folder after <code>--out</code> and fills it.</p>
   <div class="cli"><code>./legaia-extract "/path/to/Legend of Legaia (USA).bin" --out extracted</code></div>
-  <p>The command prints a line per stage, each prefixed <code>[legaia-extract]</code>, and runs these six steps in order:</p>
+  <p>Each line of output starts with <code>[legaia-extract]</code>. The run has these parts, in order:</p>
   <ol class="steps">
-    <li><b>Disc image</b><span>ISO9660 walk, fingerprint check. <code>disc-extract</code></span></li>
+    <li><b>Disc image</b><span>ISO9660 walk; prints the SHA-256 and region. <code>disc-extract</code></span></li>
     <li><b>PROT.DAT</b><span>1233 entries, named via <code>CDNAME.TXT</code>. <code>prot-extract</code></span></li>
-    <li><b>Classify</b><span>Each entry's format class, by magic bytes. <code>asset categorize</code></span></li>
-    <li><b>Decompress</b><span>LZS sections, output magic-checked. <code>lzs-decode</code></span></li>
+    <li><b>Classify</b><span>The format of each entry, from its first bytes. <code>asset categorize</code></span></li>
+    <li><b>Decompress</b><span>LZS sections. The output is checked. <code>lzs-decode</code></span></li>
     <li><b>Sub-assets</b><span>DATA_FIELD chunks split out. <code>asset extract</code></span></li>
     <li><b>Exports</b><span>PNG, OBJ, WAV, TIM catalogs, dialog font. <code>tim tmd vab xa</code></span></li>
   </ol>
   <figure class="diagram dg-has-alt">
     <svg viewBox="0 0 966 212" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="The extraction pipeline. The disc image is verified, walked as ISO 9660, PROT.DAT is split into its 1233 entries, each entry is categorized, DATA_FIELD streaming sub-assets are extracted and their TIMs converted to PNG. Two branches leave the main line: CD-XA audio is demuxed from the raw disc sectors into per-channel WAVs, and the split PROT entries feed the two TIM catalogs and the dialog-font artifacts.">
       <defs><marker id="ex-ah" class="dg-arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0,0 L10,5 L0,10 z"/></marker></defs>
-      <rect x="10" y="20" width="146" height="44" rx="4" class="dg-node-accent"/><text x="83" y="39" class="dg-label">disc .bin</text><text x="83" y="55" class="dg-sub">verify SHA-256</text>
+      <rect x="10" y="20" width="146" height="44" rx="4" class="dg-node-accent"/><text x="83" y="39" class="dg-label">disc .bin</text><text x="83" y="55" class="dg-sub">print SHA-256</text>
       <rect x="170" y="20" width="146" height="44" rx="4" class="dg-node"/><text x="243" y="39" class="dg-label">ISO 9660 walk</text><text x="243" y="55" class="dg-sub">copy every file</text>
       <rect x="330" y="20" width="146" height="44" rx="4" class="dg-node"/><text x="403" y="39" class="dg-label">split PROT.DAT</text><text x="403" y="55" class="dg-sub">1233 entries</text>
       <rect x="490" y="20" width="146" height="44" rx="4" class="dg-node"/><text x="563" y="39" class="dg-label">categorize</text><text x="563" y="55" class="dg-sub">class per entry</text>
@@ -74,12 +58,12 @@
       <path d="M393 64 L393 178 L488 178" class="dg-edge" marker-end="url(#ex-ah)"/>
       <rect x="490" y="156" width="146" height="44" rx="4" class="dg-node-ok"/><text x="563" y="175" class="dg-label">dialog font</text><text x="563" y="191" class="dg-sub">atlas + width table</text>
     </svg>
-    <figcaption>What <code>legaia-extract</code> runs. Each later stage reads what an earlier one wrote; the CD-XA branch reads the raw image, because the ISO walk's Form-1 copy truncates every audio sector. Green nodes are outputs, each behind its own <code>--skip-*</code> flag.</figcaption>
+    <figcaption>The stages of <code>legaia-extract</code>. Each one reads what an earlier one wrote, except the CD-XA step, which reads the disc image directly. Green nodes are outputs, and each has its own <code>--skip-*</code> flag.</figcaption>
   </figure>
   <div class="dg-alt-narrow">
-    <p>The main line, each stage reading what the one before wrote:</p>
+    <p>The main sequence. Each stage reads what the one before wrote:</p>
     <ol class="seq">
-      <li><strong>The disc <code>.bin</code></strong>: verify its SHA-256.</li>
+      <li><strong>The disc <code>.bin</code></strong>: print its SHA-256.</li>
       <li><strong>ISO 9660 walk</strong>: copy every file.</li>
       <li><strong>Split <code>PROT.DAT</code></strong> into its 1233 entries.</li>
       <li><strong>Categorize</strong>: a class per entry.</li>
@@ -93,13 +77,13 @@
     </ul>
     <p class="caption">What <code>legaia-extract</code> runs. The CD-XA branch reads the raw image, because the ISO walk's Form-1 copy truncates every audio sector. Each output sits behind its own <code>--skip-*</code> flag.</p>
   </div>
-  <p class="hint">Each stage is a standalone binary; <code>legaia-extract</code> chains them. CD-XA audio skips the walk entirely and is demuxed straight from the raw disc (see below).</p>
-  <h3 id="skip-flags">Skipping the slow stages</h3>
-  <p>Every optional stage has a flag that leaves it out.</p>
+  <p class="hint">Each stage is also a <a href="#per-stage-tools">separate program</a>.</p>
+  <h3 id="skip-flags">Options</h3>
+  <p>These flags leave out the optional stages:</p>
   <table class="stack">
     <thead><tr><th>Flag</th><th>Skips</th></tr></thead>
     <tbody>
-      <tr><td><code>--skip-verify</code></td><td>Hashing the whole image. The stage prints the image's SHA-256 and the region it reads from the disc; it compares them against nothing.</td></tr>
+      <tr><td><code>--skip-verify</code></td><td>Hashing the whole image. The stage prints the image's SHA-256 and the region it reads from the disc. It does not say whether the hash is a known one; <a href="../guides/getting-started.html#verify-disc"><code>disc-extract verify</code></a> does.</td></tr>
       <tr><td><code>--skip-png</code></td><td>Streaming-container TIM &rarr; PNG (a handful of files; the bulk inventory is the catalogs).</td></tr>
       <tr><td><code>--skip-xa</code></td><td>The CD-XA audio demux (voice lines, streamed audio).</td></tr>
       <tr><td><code>--skip-catalog</code></td><td><code>prot_tim_catalog.tsv</code> + <code>prot_tim_deep_catalog.tsv</code>.</td></tr>
@@ -107,34 +91,34 @@
     </tbody>
   </table>
   <p><code>--verbose</code> prints one line per file written. <code>--all-textures</code> adds one stage: every TIM in every PROT entry, raw or LZS-compressed, written as <code>.tim</code> + <code>.png</code> under <code>tim_scan/</code> (<code>asset tim-scan</code> and <code>tim convert-dir</code> in one step).</p>
-  <h3 id="if-it-fails">If it stops early</h3>
+  <h3 id="if-it-fails">Error messages</h3>
   <ul class="bullets">
-    <li><code>disc image not found: &lt;path&gt;</code> - the path in the quotes does not point at a file. Check the spelling, and quote a path that contains spaces.</li>
-    <li><code>not a Mode2/2352 disc image: &lt;path&gt;</code> - the file exists but is not a raw disc dump: it is a 2048-byte <code>.iso</code>, a compressed image, or another kind of file. This is checked before any work starts. Pass the raw <code>.bin</code>, or its <code>.cue</code>.</li>
-    <li><code>PROT.DAT not found at &lt;path&gt;</code> - step 2 (<code>PROT.DAT</code> &rarr; named entries) looked for <code>PROT.DAT</code> in the output folder, and step 1, which writes every file of the disc's filesystem there, had not written one. The image is a readable raw disc with no <code>PROT.DAT</code> at its root, so it is not a Legend of Legaia disc.</li>
-    <li>A <code>[warn] dialog-font build failed</code> line is a warning, not a failure: the rest of the extraction is complete, and the engine's text falls back to a placeholder font.</li>
+    <li><code>disc image not found: &lt;path&gt;</code>: the path in the quotes does not point at a file. Check the spelling, and quote a path that contains spaces.</li>
+    <li><code>not a Mode2/2352 disc image: &lt;path&gt;</code>: the file exists but is not a raw disc dump. It may be a 2048-byte <code>.iso</code>, a compressed image, or another kind of file. This is checked before any work starts. Pass the raw <code>.bin</code>, or its <code>.cue</code>.</li>
+    <li><code>PROT.DAT not found at &lt;path&gt;</code>: step 2 (<code>PROT.DAT</code> &rarr; named entries) looked for <code>PROT.DAT</code> in the output folder, and step 1, which writes every file of the disc's filesystem there, had not written one. The image is a readable raw disc with no <code>PROT.DAT</code> at its root, so it is not a Legend of Legaia disc.</li>
+    <li>A <code>[warn] dialog-font build failed</code> line is a warning. The rest of the extraction is complete, and the engine uses a placeholder font.</li>
   </ul>
-  <h3 id="what-lands">What lands in <code>extracted/</code></h3>
+  <h3 id="what-lands">Output files</h3>
   <table class="layout">
     <thead><tr><th>Path</th><th>Contents</th></tr></thead>
     <tbody>
       <tr><td><code>PROT.DAT</code> <code>CDNAME.TXT</code> <code>SCUS_942.54</code></td><td>raw archive, entry name map, executable</td></tr>
-      <tr><td><code>PROT/####_&lt;name&gt;.BIN</code></td><td>one file per entry - its whole sector footprint - plus <code>categorize.json</code></td></tr>
+      <tr><td><code>PROT/####_&lt;name&gt;.BIN</code></td><td>one file per entry, with all of its sectors, and <code>categorize.json</code></td></tr>
       <tr><td><code>streaming/####_&lt;name&gt;/chunk##_&lt;TYPE&gt;/</code></td><td>TMD chunks split into numbered meshes, TIM lists (+ PNG), opaque blobs (MAN, MES, MOVE, VDF)</td></tr>
       <tr><td><code>prot_tim_catalog.tsv</code> <code>prot_tim_deep_catalog.tsv</code></td><td>flat TIM inventory; TIMs inside LZS-compressed sections</td></tr>
       <tr><td><code>font/</code></td><td>dialog-font atlas, width table, metadata</td></tr>
-      <tr><td><code>XA/</code></td><td>raw Form-1 dumps - truncated, not listenable</td></tr>
+      <tr><td><code>XA/</code></td><td>raw Form-1 dumps. Their audio is cut short, so use <code>XA_WAV/</code></td></tr>
       <tr><td><code>XA_WAV/XAn_fileN_chM.wav</code></td><td>correctly paced per-channel voice / streamed audio</td></tr>
     </tbody>
   </table>
-  <h3>Getting <em>all</em> the textures</h3>
-  <p>The PNG step covers only the few TIMs the streaming containers carry. For the full set, export the catalogued hits and convert them - the two commands the pipeline's summary prints:</p>
-  <div class="cli"><code>asset tim-scan extracted/PROT --out extracted/tim_scan</code></div>
+  <h3 id="all-textures">All textures</h3>
+    <p>The PNG step converts only the few textures that the streaming containers hold. For the full set, export every texture and then convert them, with the two commands that the summary at the end of a run prints (or use <code>--all-textures</code>):</p>
+<div class="cli"><code>asset tim-scan extracted/PROT --out extracted/tim_scan</code></div>
   <div class="cli"><code>tim convert-dir extracted/tim_scan</code></div>
-  <details class="disclosure">
-    <summary>Details: why voice audio is demuxed from the raw disc</summary>
+<details class="disclosure">
+    <summary>Streamed audio</summary>
     <div class="disclosure-body">
-      <p>The ISO walk writes <code>*.XA</code> as Form-1 files, which truncates every Form-2 audio sector (2324 &rarr; 2048 bytes) and collapses a file's multiplexed channels into one shuffled stream. The CD-XA step instead reads raw 2352-byte sectors and writes one WAV per <code>(file_no, ch_no)</code>, at the rate and stereo mode each sector's subheader declares. The NA corpus is 34 files / 316 channels, all 4-bit 37.8 kHz; the decoder is bit-exact.</p>
+      <p>The CD-XA step reads the raw 2352-byte sectors of the disc image and writes one WAV per <code>(file_no, ch_no)</code> channel, at the rate and stereo mode in each sector's subheader. The files in <code>extracted/XA/</code> are not usable as audio. The disc-walk step copies them as Form-1 files, which cuts every Form-2 audio sector from 2324 to 2048 bytes and mixes a file's channels into one stream. The USA disc has 34 files with 316 channels, all 4-bit at 37.8 kHz. The decoder is bit-exact. It handles 4-bit groups only, and skips other channels with a warning.</p>
     </div>
   </details>
 </section>
@@ -158,13 +142,13 @@
     </tbody>
   </table>
   <ul class="bullets">
-    <li><strong>Entry size is the sector gap.</strong> Each <code>PROT/*.BIN</code> holds exactly its entry's sectors, so the files tile the archive with no gaps or overlaps. <code>prot-extract locate</code> maps any offset to the entry that owns it.</li>
-    <li><strong>LZS "decodes without error" proves nothing.</strong> The ring buffer starts zeroed, so random input decodes to plausible bytes. Magic-check the output.</li>
-    <li><strong>Prefer <code>xa demux-disc-all</code></strong> over <code>convert</code>: it takes rate and channel mode from each sector instead of guessing.</li>
-    <li><strong>Legaia TMDs are a custom variant</strong> (magic <code>0x80000002</code>); a stock PSX TMD tool will not read them.</li>
+    <li>Each <code>PROT/*.BIN</code> holds exactly its entry's sectors, so the files cover the archive with no gaps or overlaps. <code>prot-extract locate</code> maps any offset to the entry that contains it.</li>
+    <li>LZS decoding without an error does not show that the input was LZS data. The ring buffer starts as zeros, so random input decodes to bytes that look plausible. Check the first bytes of the output.</li>
+    <li>Use <code>xa demux-disc-all</code> instead of <code>convert</code>, because it reads the rate and channel mode from each sector instead of guessing.</li>
+    <li>Legaia's TMD models are a custom variant (magic <code>0x80000002</code>), and ordinary PlayStation TMD tools cannot read them.</li>
   </ul>
   <details class="disclosure">
-    <summary>Details: <code>prot-extract</code> subcommands and the two TIM catalogs</summary>
+    <summary><code>prot-extract</code> subcommands and the two TIM catalogs</summary>
     <div class="disclosure-body">
       <div class="cli"><code>prot-extract extract extracted/PROT.DAT extracted/PROT/ --cdname extracted/CDNAME.TXT</code></div>
       <div class="cli"><code>prot-extract list extracted/PROT.DAT --cdname extracted/CDNAME.TXT</code></div>
@@ -172,15 +156,15 @@
       <div class="cli"><code>prot-extract retail-names extracted/CDNAME.TXT</code></div>
       <ul class="bullets">
         <li><code>extract</code> also writes <code>manifest.json</code> and an unpacked <code>tim/&lt;entry&gt;/</code> dir per TIM-pack entry.</li>
-        <li><code>list</code> prints each size next to <code>decl_span</code>, the superseded over-reading expression, flagging <code>ovr</code> where it overshoots; <code>locate</code> re-keys coordinates measured under it - such a coordinate may name the wrong owning entry.</li>
+        <li><code>list</code> prints each size beside <code>decl_span</code>, an older expression that reads into the next entry, and marks the affected entries with <code>ovr</code>. An offset measured with the older expression may name the wrong entry; <code>locate</code> finds the right one.</li>
         <li><code>retail-names</code> shows what the retail loader reads out of <code>CDNAME.TXT</code>. Its <code>#define</code> numbers are raw TOC indices, shifted +2 from the extraction filenames.</li>
         <li><code>--clamp-footprint</code> is a deprecated no-op.</li>
       </ul>
-      <p><code>asset tim-catalog</code> scans the whole <code>PROT.DAT</code> image, strict-validates each TIM and maps it to its owning entry + offset (or the unindexed system-UI gap); it recovers the same set an independent reference decoder reports, and <code>--rollup</code> prints the count + digest a disc-gated test pins. <code>asset tim-deep-catalog</code> decompresses every entry and catalogs the TIMs inside each section, keyed <code>(entry, section, offset)</code>; a hit is admitted only when it strict-parses <strong>and</strong> decodes to RGBA.</p>
+      <p><code>asset tim-catalog</code> scans the whole <code>PROT.DAT</code> image, checks each TIM strictly and maps it to the entry and offset that contain it, or to the system-UI area that no entry covers. It finds the same set as an independent reference decoder, and <code>--rollup</code> prints the count and digest that a disc-gated test checks. <code>asset tim-deep-catalog</code> decompresses every entry and lists the TIMs inside each section by <code>(entry, section, offset)</code>. A texture is listed only when it parses strictly and also decodes to RGBA.</p>
     </div>
   </details>
   <details class="disclosure">
-    <summary>Details: full <code>asset</code> and <code>xa</code> command lists</summary>
+    <summary>All <code>asset</code> and <code>xa</code> commands</summary>
     <div class="disclosure-body">
 <pre><code>asset categorize     &lt;DIR&gt; [--out categorize.json]    # per-class breakdown
 asset extract        &lt;file&gt; --out &lt;out_dir&gt;           # streaming chunks -&gt; files
@@ -196,14 +180,14 @@ xa demux-disc-all &lt;disc.bin&gt; --out extracted/XA_WAV   # every .XA -&gt; pe
 xa demux-disc &lt;disc.bin&gt; --lba L --size S --out &lt;dir&gt;  # one .XA by LBA/size
 xa info    &lt;file.xa&gt; [--channels stereo] [--sample-rate 37800]
 xa convert &lt;file.xa&gt; [-o out.wav]                       # single Form-1 dump (guesses rate)</code></pre>
-      <p>Beyond these, <code>asset</code> carries the analysis subcommands documented on their own pages: <code>asset account</code> (<a href="byte-accounting.html">byte accounting</a>), <code>asset overlay</code> (<a href="static-overlay-pipeline.html">static overlay pipeline</a>) and <code>asset field-op-census</code> (<a href="field-op-census.html">field-op census, GitHub</a>).</p>
+      <p><code>asset</code> also has analysis subcommands with their own pages: <code>asset account</code> (<a href="byte-accounting.html">byte accounting</a>), <code>asset overlay</code> (<a href="static-overlay-pipeline.html">static overlay pipeline</a>) and <code>asset field-op-census</code> (<a href="field-op-census.html">field-op census, GitHub</a>).</p>
     </div>
   </details>
 </section>
 
 <section class="doc-section" id="asset-viewer">
-  <h2>Browsing the result</h2>
-  <p>Once extracted, browse interactively with the native <code>asset-viewer</code> (the browser equivalent is the <a href="../viewer.html">web viewer</a>).</p>
+  <h2>Asset viewer</h2>
+  <p><code>asset-viewer</code> opens the extracted files in a window. The <a href="../viewer.html">web viewer</a> does the same in a browser.</p>
   <table>
     <thead><tr><th>Command</th><th>Shows</th></tr></thead>
     <tbody>
@@ -216,14 +200,14 @@ xa convert &lt;file.xa&gt; [-o out.wav]                       # single Form-1 du
 </section>
 
 <section class="doc-section" id="disc-gated-tests">
-  <h2>How we know</h2>
-  <p>The pipeline is pinned by tests that run only when <code>LEGAIA_DISC_BIN</code> points at a valid <code>.bin</code>; without it every one skips and passes, so CI needs no Sony data. Do not change that gating.</p>
+  <h2>Tests</h2>
+  <p>The pipeline has tests that run only when <code>LEGAIA_DISC_BIN</code> is the path of a valid <code>.bin</code>. Without it they skip and pass, so CI needs no game data. Do not change that.</p>
   <div class="cli"><code>LEGAIA_DISC_BIN="/path/to/Legend of Legaia (USA).bin" cargo test --workspace</code></div>
   <ul class="bullets">
-    <li><strong>The disc walk</strong> - file count and the key files' SHA-256s.</li>
-    <li><strong>Sector write-back</strong> - re-encoded sectors keep valid EDC/ECC.</li>
-    <li><strong>Archive tiling</strong> - entry footprints tile <code>PROT.DAT</code> exactly, and the sector-gap size matches retail's own span routine (<code>FUN_8003E68C</code>).</li>
-    <li><strong>The full pipeline</strong> - entry count, sub-asset totals, TIM round-trip, catalog digests.</li>
+    <li>The disc walk: the file count and the SHA-256 of key files.</li>
+    <li>Sector write-back: rewritten sectors keep valid EDC/ECC.</li>
+    <li>The archive: the entries cover <code>PROT.DAT</code> exactly, and the entry size matches the game's own routine (<code>FUN_8003E68C</code>).</li>
+    <li>The full pipeline: the entry count, sub-asset totals, a TIM round trip and the catalog digests.</li>
   </ul>
   <p>Find every disc-gated test with <code>grep -rl LEGAIA_DISC_BIN crates/*/tests</code>.</p>
 </section>

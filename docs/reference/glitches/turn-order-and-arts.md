@@ -22,33 +22,32 @@ Shared vocabulary: `ctx` is the battle context block, reached through the pointe
 **Status:** explained
 **Reported as:** used in a boss fight, the flute skips the party's remaining turns, and for every party member who already acted it also cancels an enemy turn, slowest enemy first; against Koru this can stop Dead End Crisis for good and leave him using attacks that deal no damage (community report).
 
-A battle round is not a list of turns. It is a count. One byte counts how many turns have been
-taken this round, and the round ends when that count reaches the number of fighters. Who goes
-next is decided fresh after every action: the fighter holding the highest unspent initiative
-key.
+The flute ends the round before the slowest enemies have acted. The game does not keep a list of
+turns for a round. One byte counts how many turns have been taken, and the round ends when that
+count reaches the number of fighters. After every action the game picks the next fighter: the one
+with the highest unspent initiative key.
 
-The flute is an escape item. In a fight flagged as scripted it cannot flee, so only the tail of
-its code runs, and that tail is meant to throw away the party's remaining turns. It does so by
-adding one to the turn count for **every living party member** rather than for every member
-still waiting, then zeroing the party's keys. With `p` party members already done, the count
-runs `p` too far and the round ends `p` turns early. The only fighters still holding keys are
-monsters, and the picker always takes the highest key first, so the turns that fall off the end
-are the lowest keys: the slowest enemies.
+The flute is an escape item. In a fight flagged as scripted it cannot flee, so only the tail of its
+code runs, and that tail is meant to throw away the party's remaining turns. It does so by adding
+one to the turn count for **every living party member** rather than for every member still waiting,
+then zeroing the party's keys. With `p` party members already done, the count runs `p` too far and
+the round ends `p` turns early. Only monsters still have keys at that point, and the picker always
+takes the highest key first, so the turns that are lost belong to the slowest enemies.
 
-Koru has no timer. His script picks a move from the battle's round number, and only round
-number 4 means Dead End Crisis. The round number goes up at the end of every round whoever
-acted. End that round before Koru moves and the number becomes 5, his script has no entry for
-it, and the counter does not come back to 4 until the byte wraps. The on-screen countdown is
+Koru's countdown is the battle's round number. His script picks a move from that number, and only
+round number 4 means Dead End Crisis. The round number goes up at the end of every round whoever
+acted. End that round before Koru moves and the number becomes 5, his script has no entry for it,
+and the counter does not come back to 4 until the byte wraps. The on-screen countdown is
 `4 - round number` stored in one byte, which is why it reads 255. What is left is the generic
-monster picker, which builds a plain attack out of two of his body animations whose hit frame
-lies past the end of the clip, so they never land.
+monster picker, which builds a plain attack out of two of his body animations whose hit frame lies
+past the end of the clip, so they never land.
 
-The boss also "decides" its move one step before the game notices the round is over, and that
-decision is thrown away. For most bosses this costs a turn and nothing else. For a boss whose
-script remembers something at the moment it decides, the memory still changes: evolved Cort can
-lose a charged Final Crisis this way, which was watched happening in his fight.
+The boss also picks its move one step before the game notices the round is over, and that choice is
+thrown away. Most bosses only lose a turn. If a boss's script stores something when it picks, the
+stored value still changes: evolved Cort can lose a charged Final Crisis this way, which was watched
+happening in his fight.
 
-In an ordinary fight the same item simply ends the battle: the party walks off and the escape
+In an ordinary fight the same item ends the battle: the party walks off and the escape
 teardown runs.
 
 The Japanese release has the same code, link for link, so the trick is not particular to the
@@ -343,11 +342,11 @@ generic pick takes over as it does in retail.
 ### Scope
 
 Any fight with `ctx[+0x287]` set. On the disc that is every fight launched from a formation row
-whose first byte is non-zero: the two Piura in `cave01`, Caruban and the Golem in Rikuroa, the Viguro pair, Zeto,
-all three Songi, all three Berserkers, Van Saryu, Dohati, Xain, the Kemaro pair, the Puera fights
-and Zora in the Floating Castle, late Tetsu, both Gaza, Lu / Che / Gi, Koru, Rogue, Jette,
-Caruban $2 / $3 and both Cort forms. Lapis, the opening Tetsu, Queen Bee and Gold Face are not
-flagged, so there the flute simply flees.
+whose first byte is non-zero: the two Piura in `cave01`, Caruban and the Golem in Rikuroa, the
+Viguro pair, Zeto, all three Songi, all three Berserkers, Van Saryu, Dohati, Xain, the Kemaro pair,
+the Puera fights and Zora in the Floating Castle, late Tetsu, both Gaza, Lu / Che / Gi, Koru, Rogue,
+Jette, Caruban $2 / $3 and both Cort forms. Lapis, the opening Tetsu, Queen Bee and Gold Face are
+not flagged, so there the flute flees as intended.
 
 Decoded row by row (`asset formation-census extracted/PROT --flagged-rows`), the Rikuroa scenes
 `rikuroa` and `rikuroa2` each carry two flagged rows: row 16 is the Golem (id 128) and row 17
@@ -394,16 +393,16 @@ Related: [battle action state machine](../../subsystems/battle-action.md#the-tur
 **Status:** explained
 **Reported as:** the accessory should make the wearer attack twice in a row, but it randomly fails to; players describe it in solo Muscle Dome Master Course fights ([community report](https://gamefaqs.gamespot.com/boards/197766-legend-of-legaia/75401453)).
 
-There is no dice roll. The second pass of the attack string is granted at the end of the first
-pass only if a one-byte pass counter reads zero.
+The failure depends on how the round was entered and where the fighters stand. It is not random. The
+second pass of the attack string is granted at the end of the first pass only if a one-byte pass
+counter reads zero.
 
 The counter shares its byte with something unrelated: the AP cost of the Low command on the
 arts-entry screen. Every time a fighter's command gauge is built for manual entry the byte is
 set to that cost, 30 for a single-width command. A doubled attack also leaves it at 2 or more.
-The game clears it in exactly one place: at the end of the short "step up to the target" phase
-of an attack.
+The game clears it in one place, at the end of the short "step up to the target" phase of an attack.
 
-So the marker reads "second pass already used" at the start of every round whose commands were
+The byte therefore reads "second pass already used" at the start of every round whose commands were
 typed by hand, and it stays that way until some attacker, party or monster, has to close the
 distance to a target. If the wearer swings before anyone has done that, and is **already within
 reach** of the target, the step-up phase is skipped, nothing has cleared the byte, and the
@@ -670,13 +669,11 @@ Whether a hit can reach a floating enemy is decided by the hit's own **power byt
 anything on the attacker. Low-type hits come in two encodings: one that cannot reach a floater
 and one that always connects.
 
-The boots do not grant an ability. Every pair of shoes ships its own Low and High kick, and the
-War God Boots' Low kick simply carries the always-connects byte where Gala's other shoes carry
-the restricted one.
+Every pair of shoes has its own Low and High kick. The War God Boots' Low kick has the
+always-connects byte, and Gala's other shoes have the restricted one.
 
-Side Kick is not a shoe's kick. It is an art, stored in Gala's art bank with its own fixed
-bytes, and its first hit is the restricted kind. Changing boots never touches it. It is also the
-only art hit in the game encoded that way.
+Side Kick is an art, stored in Gala's art bank with its own fixed bytes, so changing boots does not
+affect it. Its first hit is the restricted kind, the only art hit in the game encoded that way.
 
 ### Mechanism
 
@@ -794,10 +791,10 @@ Related: [damage formulas](../../subsystems/battle-formulas.md#the-limb-vs-heigh
 **Reported as:** in the dance minigame, the level-3 special animation "eats" the next special if two level-3 specials are done in a row (community report). The special is the Triangle move, the in-game lesson's "groovy move". An early fan guide gives the same warning from the other side: a Triangle move used at level 3 lasts so long that the player misses the next move.
 
 A dancer's button presses are only judged while its body is playing the idle or the basic dance
-loop. Every triggered move, whether a combo finisher, the Triangle "groovy move" or the flinch
-after a wrong press, is a one-shot animation, and until it has played to its last frame the
-judge is not called at all. A press made during it is not stored, not counted as a miss, and
-for Triangle does not use up one of the three per song. It vanishes.
+loop. Every triggered move, whether a combo finisher, the Triangle "groovy move" or the flinch after
+a wrong press, is a one-shot animation, and until it has played to its last frame the judge is not
+called at all. A press made during it is ignored. It is not stored or counted as a miss, and a
+Triangle press does not use up one of the three per song.
 
 The level-3 animations are the longest. The level-3 Triangle move lasts 6.83 beats. The next
 scoring slot closes at most 4.75 beats after the press, so a second Triangle there is always

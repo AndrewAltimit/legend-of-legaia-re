@@ -10,13 +10,13 @@ The battle HUD and its chrome, banners, badges and captions, the Muscle Dome and
 
 Threads whose answer needs more than a table cell. Every other thread is a row of the table under [Threads](#threads).
 
-- [The battle HUD's per-phase surfaces are the sub-draw script table](#the-battle-huds-per-phase-surfaces-are-the-sub-draw-script-table)
-- [The combo counter's glide is placement record 80's](#the-combo-counters-glide-is-placement-record-80s)
-- [The chrome `kind` byte is an index into the widget-class table](#the-chrome-kind-byte-is-an-index-into-the-widget-class-table)
+- [Battle HUD surfaces by phase](#battle-hud-surfaces-by-phase)
+- [Movement of the combo counter](#movement-of-the-combo-counter)
+- [The `kind` byte of a HUD widget](#the-kind-byte-of-a-hud-widget)
 - [The element-badge palette selector](#the-element-badge-palette-selector)
 - [The status-element badge sheet (`0x18..=0x20`)](#the-status-element-badge-sheet-0x180x20)
 - [Battle face-stamp issuing site](#battle-face-stamp-issuing-site)
-- [Battle party meshes = **assembled from the player battle files** (PROT 1204 = Baka Fighter / default-equipment sibling)](#battle-party-meshes--assembled-from-the-player-battle-files-prot-1204--baka-fighter--default-equipment-sibling)
+- [Source of the battle party meshes](#source-of-the-battle-party-meshes)
 - [The battle-intro enemy-name banner](#the-battle-intro-enemy-name-banner)
 - [The dome panel-still arming](#the-dome-panel-still-arming)
 
@@ -61,7 +61,9 @@ Threads whose answer needs more than a table cell. Every other thread is a row o
 | Do the dome's hub screens run on frame counts? | resolved (no - they are fade / hold / fade envelopes) | `disassembly` | `DAT_801D1A80` and its siblings are `0..0x80` **brightness** levels, not durations (`slti 0x81` / `li 0x80` at `0x801CF944..0x801CF958`), and the two card holds end on `pad & 0xF4` (`0x801CFBE0`, `0x801CFFE4`) rather than on a timer. The tally arm tests the same mask a third time (`0x801CFD60..0x801CFD7C`) to latch the fast roll `DAT_801D1AB4`. Frame counts end the screens at the wrong instants and lose the button skip. See [`minigame-muscle-dome.md`](../../../subsystems/minigame-muscle-dome.md#the-hub-screens-are-envelopes-not-frame-counts). |
 | Which dome chip seats does the AP-cost re-centring apply to? | resolved (both `x` seats, `+0x2` and `+0xA`) | `disassembly` | The term is `(cost - 30) * K[slot] / 2` with `K = DAT_8007B650 = [2, 1, 1, 0]` and truncate-toward-zero halving, applied to each of the record's two seat-x halfwords; anchors are `176 / 216 / 216 / 256` from `0x80076BBC`. `K` grows the arm chip away from the D-pad glyph between the pair. |
 
-### The battle HUD's per-phase surfaces are the sub-draw script table
+<a id="the-battle-huds-per-phase-surfaces-are-the-sub-draw-script-table"></a>
+
+### Battle HUD surfaces by phase
 
 *Status:* resolved. Evidence: `disassembly`, corroborated by the handle lists of sixteen states.
 
@@ -90,7 +92,9 @@ move name) is a table of per-step element lists, not computed.
 The resulting per-phase rule is on the owning page:
 [`battle.md`](../../../subsystems/battle.md#the-per-phase-rule---what-the-sub-draw-script-builds).
 
-### The combo counter's glide is placement record 80's
+<a id="the-combo-counters-glide-is-placement-record-80s"></a>
+
+### Movement of the combo counter
 
 *Status:* resolved. Evidence: `capture` (the live glide record); the stepper by `disassembly`.
 
@@ -105,7 +109,9 @@ The resulting per-phase rule is on the owning page:
 
 Port: `engine-battle-vm::battle_value_readout::combo_slide`.
 
-### The chrome `kind` byte is an index into the widget-class table
+<a id="the-chrome-kind-byte-is-an-index-into-the-widget-class-table"></a>
+
+### The `kind` byte of a HUD widget
 
 *Status:* resolved. Evidence: `disassembly` + `capture`.
 
@@ -210,7 +216,9 @@ render-node update with the clip's frame cursor (Terra skipped).
 
 Owning page: `battle-data-pack.md` § Facial animation tracks + § Equipment-variant track.
 
-### Battle party meshes = **assembled from the player battle files** (PROT 1204 = Baka Fighter / default-equipment sibling)
+<a id="battle-party-meshes--assembled-from-the-player-battle-files-prot-1204--baka-fighter--default-equipment-sibling"></a>
+
+### Source of the battle party meshes
 
 *Status:* resolved (static chain + byte-verified)
 
@@ -378,7 +386,7 @@ Owning pages: [`battle-data-pack.md`](../../../formats/battle-data-pack.md),
 
 *Status:* resolved - the question had a false premise.
 
-No placement record raises it: the flow-`0x0A` composer `FUN_801D9D3C` (sole reference in the corpus:
+No placement record raises the banner. The flow-`0x0A` composer `FUN_801D9D3C` (sole reference in the corpus:
 the `jal` at `0x801D0DFC`) lays the labels out itself and hands each to the text-actor spawner
 `FUN_8003541C` with immediate geometry.
 
@@ -396,7 +404,7 @@ the `jal` at `0x801D0DFC`) lays the labels out itself and hands each to the text
   `FUN_801D8DE8` nor the glide `FUN_801DB7B0`.
 - One monster suppresses the banner: monster-slot-0 id `0xB5` (evolved Cort) skips the composer and
   parks `ctx[+0x06] = 0x0C`, which the flow ladder at `0x801D0C84` has no arm for; the boss stage
-  module moves it on (see [The evolved-Cort flow park](casts-films-arts.md#the-evolved-cort-flow-park)).
+  module moves it on (see [Evolved Cort's battle intro](casts-films-arts.md#the-evolved-cort-flow-park)).
 
 Owning page: [`battle.md`](../../../subsystems/battle.md#the-battle-intro-enemy-name-banner).
 

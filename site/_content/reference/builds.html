@@ -1,7 +1,7 @@
 <header class="page-header">
   <div class="breadcrumb"><a href="../index.html">home</a> &middot; <a href="index.html">reference</a> &middot; builds</div>
   <h1>Builds and debug features</h1>
-  <p class="lede">Which <em>Legend of Legaia</em> discs exist and how their executables differ, and the build-level facts that matter when testing against a running game: the debug flags and their pad chords, the developer menus behind them and how to reach them in the port, and the RAM cells that published cheat codes poke. The anchor build is the North American retail disc, <code>SCUS-94254</code>; every address on this page is that build's unless a column says otherwise.</p>
+  <p class="lede">This page lists the known <em>Legend of Legaia</em> discs and how their executables differ. It also covers the facts about a build that matter when testing against a running game: the debug flags and their button chords, the developer menus and how to reach them in the port, and the RAM cells that published cheat codes write. The anchor build is the North American retail disc, <code>SCUS-94254</code>; every address on this page is from that build unless a column says otherwise.</p>
 </header>
 
 <section class="doc-section" id="at-a-glance" data-doc="-">
@@ -47,11 +47,11 @@
     </tbody>
   </table>
   </div>
-  <h3 id="regional-differences">What differs between the retail executables</h3>
-  <p>The French, German, Italian and Spanish discs are container-identical to the USA disc - same <code>PROT</code> layout, same monster records - but their executables are <strong>not</strong> the NTSC-U engine with swapped text. Two gameplay differences:</p>
+  <h3 id="regional-differences">Regional differences</h3>
+  <p>The French, German, Italian and Spanish discs have the same <code>PROT</code> layout and the same monster records as the USA disc. Their executables contain different game code as well as different text, with two effects on play:</p>
   <ul class="bullets">
-    <li><strong>No battle-load stat boost.</strong> NTSC-U boosts stats at battle load; the PAL executables do not.</li>
-    <li><strong>Different battle spoils.</strong> PAL pays half the record's gold and the whole record's EXP; NTSC-U pays a quarter of the gold and three quarters of the EXP.</li>
+    <li>NTSC-U boosts stats at battle load; the PAL executables do not.</li>
+    <li>PAL pays half the record's gold and the whole record's EXP; NTSC-U pays a quarter of the gold and three quarters of the EXP.</li>
   </ul>
   <p>The JP original (<code>SCPS-10059</code>) matches the PAL behaviour on both counts, so both are NTSC-U additions. The EU English disc is unmeasured. Details: <a href="../tooling/pal-localizations.html#executables">PAL localizations</a>; the measured layout of the four PAL discs, and what runs on them (the engine plays all four as an experiment), is on <a href="pal-builds.html">PAL builds</a>.</p>
   <p class="hint">Cross-region testing priority: <code>SCPS-10059</code> (original JP), then <code>SCUS-94254</code> (anchor), then <code>SCES-01752</code> (EU English).</p>
@@ -59,7 +59,7 @@
 
 <section class="doc-section" id="region-enum" data-doc="region-enum">
   <h2>Region enum</h2>
-  <p><code>legaia_prot::Region</code> captures the three retail regions. <code>ProtIndex</code> carries it as metadata only - the TOC formula and the CDNAME layout are the same in every region.</p>
+  <p><code>legaia_prot::Region</code> captures the three retail regions. <code>ProtIndex</code> carries it as metadata only, because the TOC formula and the CDNAME layout are the same in every region.</p>
   <div class="table-wrap">
   <table class="data-table">
     <thead><tr><th>Variant</th><th>Product codes</th><th>Notes</th></tr></thead>
@@ -85,7 +85,7 @@
 
 <section class="doc-section" id="debug-flags" data-doc="debug-flags">
   <h2>Debug flags</h2>
-  <p>Three flags in the same RAM page decide how much of the developer build the retail disc exposes.</p>
+  <p>Three flags in the same RAM page control the developer features left in the retail executable.</p>
   <div class="table-wrap">
   <table class="data-table">
     <thead><tr><th>Flag</th><th>JP address</th><th>Effect</th></tr></thead>
@@ -96,7 +96,7 @@
     </tbody>
   </table>
   </div>
-  <p>All three have static writers in <code>SCUS_942.54</code>, reached <code>$gp</code>-relative (<code>$gp = 0x8007B318</code>) - which is why a cross-reference sweep that only looks for <code>lui</code> pairs reports none. Published GameShark codes also prove all three are writable at runtime.</p>
+  <p>All three have static writers in <code>SCUS_942.54</code>. They are reached <code>$gp</code>-relative (<code>$gp = 0x8007B318</code>), so a cross-reference sweep that looks only for <code>lui</code> pairs reports none. Published GameShark codes also prove all three are writable at runtime.</p>
   <div class="table-wrap">
   <table class="data-table">
     <thead><tr><th>Cell</th><th>Writer(s)</th></tr></thead>
@@ -108,7 +108,7 @@
   </table>
   </div>
   <p>Only the byte <code>0x8007B98F</code> has no accessor of its own; it is reached as the top byte of the word at <code>0x8007B98C</code>.</p>
-  <h3 id="jp-addresses">JP addresses are not one shift away</h3>
+  <h3 id="jp-addresses">JP addresses</h3>
   <p>The <code>0x1B90</code>-byte shift between the JP and NA debug-menu byte is what <code>Region::translate_addr</code> applies, and it holds for the cells it was derived from (the published cheat pair), not for the build as a whole. <code>SCPS_100.59</code> is a separate compile, and no single shift maps NA addresses onto it:</p>
   <div class="table-wrap">
   <table class="data-table">
@@ -125,7 +125,7 @@
     </tbody>
   </table>
   </div>
-  <p>The battle-context fields sit <code>0xA0</code> lower in JP. The French <code>SCES_019.44</code>, by contrast, is the NA code relocated, with slot A at <code>0x801CF0A8</code> and slot B at <code>0x801F7400</code>.</p>
+  <p>The battle-context fields sit <code>0xA0</code> lower in JP. The French <code>SCES_019.44</code> is the NA code relocated, with slot A at <code>0x801CF0A8</code> and slot B at <code>0x801F7400</code>.</p>
 </section>
 
 <section class="doc-section" id="debug-input-bindings" data-doc="debug-input-bindings">
@@ -143,7 +143,7 @@
     </tbody>
   </table>
   </div>
-  <p>Each frame <code>FUN_8001822C</code> reads the BIOS pad data at <code>0x800840F8</code> and builds a 32-bit button mask, <code>_DAT_8007B850</code>. If the debug word <code>_DAT_8007B98C</code> is zero it strips the upper 16 bits - the controller-2 / debug half - and that is <strong>the master gate</strong>. A large block guarded by <code>_DAT_8007B98C != 0</code> then handles the chords.</p>
+  <p>Each frame <code>FUN_8001822C</code> reads the BIOS pad data at <code>0x800840F8</code> and builds a 32-bit button mask, <code>_DAT_8007B850</code>. If the debug word <code>_DAT_8007B98C</code> is zero it strips the upper 16 bits, which hold controller 2 and therefore the debug chords. A large block guarded by <code>_DAT_8007B98C != 0</code> then handles the chords.</p>
   <figure class="diagram">
     <svg viewBox="0 0 760 200" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="The 32-bit button mask: the low 16 bits come from controller port 1 and always pass; the high 16 bits are controller port 2 and the debug chords, and are masked off when the debug word is zero.">
       <text class="dg-sub" x="380" y="20">button mask <tspan font-family="monospace">_DAT_8007B850</tspan> (32 bits)</text>
@@ -158,10 +158,10 @@
     </svg>
     <figcaption>The debug block reads the upper half of the mask, so a chord must arrive on the second controller port; the same buttons on port 1 land in the lower half and do nothing.</figcaption>
   </figure>
-  <p>Two consequences matter when driving the menu externally:</p>
+  <p>This has two consequences when driving the menu externally:</p>
   <ul class="bullets">
-    <li><strong>The chords are port-2 bindings.</strong> The same chord on port 1 is ignored.</li>
-    <li><strong>The gate does not latch for the session.</strong> The debug word's only <code>sw</code> writer is the shared menu / title / save-init routine, which scene transitions run, so entering a scene can clear <code>_DAT_8007B98C</code> mid-session. Re-assert it rather than setting it once.</li>
+    <li>The chords are read from port 2. The same chord on port 1 is ignored.</li>
+    <li>The gate can be cleared during a session. The debug word's only <code>sw</code> writer is the shared menu / title / save-init routine, which scene transitions run, so entering a scene can clear <code>_DAT_8007B98C</code> mid-session. Write it again after each scene change.</li>
   </ul>
   <h3 id="d-code-globals">Globals behind GameShark D-codes</h3>
   <dl class="kv">
@@ -173,10 +173,10 @@
 
 <section class="doc-section" id="developer-menus" data-doc="developer-menus">
   <h2>Developer menus</h2>
-  <p>SELECT + &#9651; opens the in-game debug menu, but it is not one screen: it is four tools, each resident in a different overlay, that the retail debug branches reach.</p>
+  <p>SELECT + △ opens the in-game debug menu. The debug branches reach four separate tools, held in two overlays.</p>
   <div class="table-wrap">
   <table class="data-table">
-    <thead><tr><th>Tool</th><th>Retail entry</th><th>Lives in</th></tr></thead>
+    <thead><tr><th>Tool</th><th>Retail entry</th><th>Image</th></tr></thead>
     <tbody>
       <tr><td>Row list (<code>MAP CHANGE</code>, <code>CAMERA</code>, <code>ENCOUNT</code>, &hellip; 24 rows)</td><td><code>FUN_801EAD98</code> draws it; <code>FUN_801E9F64</code> applies each row's pad edits</td><td>Field overlay (PROT 0897) - the world map is a 0897-hosted mode, not an overlay of its own</td></tr>
       <tr><td>EVENT FLAG editor</td><td>value step at <code>0x801EA51C</code>; list cursor at <code>0x801EA10C</code> / <code>0x801EA0CC</code> (arms of the dev-menu dispatcher <code>FUN_801E9F64</code>)</td><td>Field overlay (0897)</td></tr>
@@ -185,23 +185,23 @@
     </tbody>
   </table>
   </div>
-  <p><strong>Controls.</strong> In the row list, Right steps the hovered row's value up and Left steps it down (the cursor lives at <code>ctx + 0x9E</code>; <code>FUN_801E9F64</code> dispatches on <code>cursor - 3</code>). The two editors take the whole pad: Up / Down walk their own cursor and Left / Right edit the hovered value, read from the packed words <code>_DAT_8007BB84</code> (newly pressed) and <code>_DAT_8007B850</code> (held).</p>
-  <p>The character editor is worth knowing about even outside a debug build: at the end of <strong>every</strong> tick it runs a two-stage clamp over all four party records, whichever row is hovered. That clamp is the game's own statement of its stat caps; the records themselves are described on the <a href="../subsystems/save-screen.html">save screen</a> page.</p>
+  <p>In the row list, Right steps the hovered row's value up and Left steps it down (the cursor lives at <code>ctx + 0x9E</code>; <code>FUN_801E9F64</code> dispatches on <code>cursor - 3</code>). The two editors take the whole pad: Up / Down move their own cursor and Left / Right edit the selected value, read from the packed words <code>_DAT_8007BB84</code> (newly pressed) and <code>_DAT_8007B850</code> (held).</p>
+  <p>At the end of every tick the character editor runs a two-stage clamp over all four party records, whichever row is selected. The clamp limits are the stat caps of the game; the records themselves are described on the <a href="../subsystems/save-screen.html">save screen</a> page.</p>
 
   <h3 id="reaching-the-menus-in-the-engine" data-doc="reaching-the-menus-in-the-engine">Reaching the menus in the port</h3>
-  <p>The Rust port carries all four tool families, and both play hosts mount them only behind an explicit opt-in:</p>
+  <p>The Rust port carries all four tool families, and the native and browser hosts enable them only when asked:</p>
   <dl class="kv">
     <dt>Native <code>play-window</code></dt><dd>Set <code>LEGAIA_DEV_MENU=1</code> in the environment.</dd>
-    <dt>Browser play page</dt><dd>Tick the Dev-menu checkbox. It starts unchecked on every load and is neither persisted nor readable from the URL, so a shared link can never switch it on.</dd>
+    <dt>Browser play page</dt><dd>Tick the Dev-menu checkbox. It starts unchecked on every load and is neither persisted nor readable from the URL, so a shared link cannot switch it on.</dd>
     <dt>Square</dt><dd>Swaps the row list for the battle-records page, on both hosts.</dd>
   </dl>
-  <p>With the opt-in taken, the row list is drawn and driven once a frame off the same packed pad words retail's developer code reads. Without it nothing runs and nothing is drawn, so a default build or page is unchanged.</p>
-  <p>The port's list carries the subset of retail's rows whose backing state the engine owns - <code>MAP_CHANGE</code>, <code>ENCOUNT</code>, <code>EVENT_FLAG</code>, <code>PLAYER_PARAM</code>, <code>EQUIP</code> - so that no row steps a value nothing reads. The missing rows need overlay-resident state the engine never loads. The clearest case is the flag-list table (<code>DAT_801F2E94</code>, stride <code>0xA</code> with an <code>'X'</code> sentinel): without it, the EVENT FLAG page edits a raw index only.</p>
+  <p>With the menu enabled, the row list is updated and drawn once a frame from the same packed pad words retail's developer code reads. Without it nothing runs and nothing is drawn, so a default build or page is unchanged.</p>
+  <p>The port's list carries the subset of retail's rows whose backing state exists in the engine (<code>MAP_CHANGE</code>, <code>ENCOUNT</code>, <code>EVENT_FLAG</code>, <code>PLAYER_PARAM</code>, <code>EQUIP</code>). The missing rows need overlay data the engine does not load, for example the flag-list table (<code>DAT_801F2E94</code>, stride <code>0xA</code> with an <code>'X'</code> sentinel); without it, the EVENT FLAG page edits a raw index only.</p>
 </section>
 
 <section class="doc-section" id="camera-control-axes" data-doc="camera-control-axes">
   <h2>Camera control axes</h2>
-  <p>The coordinates debug overlay names its camera axes in film-crew terms - a handy string-search anchor for finding the camera-debug renderer.</p>
+  <p>The coordinates debug overlay names its camera axes in film terms. The strings help locate the camera-debug renderer in a dump.</p>
   <div class="table-wrap">
   <table class="data-table">
     <thead><tr><th>Label</th><th>Axis</th><th>Label</th><th>Axis</th><th>Label</th><th>Axis</th></tr></thead>
@@ -213,12 +213,12 @@
     </tbody>
   </table>
   </div>
-  <p>The labels live in the <strong>field overlay</strong> (PROT 0897), not in <code>SCUS_942.54</code>. The block starts at <code>0x801CF1E4</code> and runs <code>VX VY VZ AX AY AZ WX WZ SC WY</code>, then <code>DCX</code> / <code>DCY</code> / <code>DCZ</code>, <code>MX0</code> / <code>MY0</code> / <code>MX1</code> / <code>MY1</code>, and <code>PLAYER_STAT</code> / <code>HEIGHT_STAT</code> / <code>FREEZE_STAT</code> / <code>ANM_FREEZE_FLAG</code>. Search the extracted PROT entry, not the executable.</p>
+  <p>The labels are stored in the field overlay (PROT 0897), not in <code>SCUS_942.54</code>. The block starts at <code>0x801CF1E4</code> and runs <code>VX VY VZ AX AY AZ WX WZ SC WY</code>, then <code>DCX</code> / <code>DCY</code> / <code>DCZ</code>, <code>MX0</code> / <code>MY0</code> / <code>MX1</code> / <code>MY1</code>, and <code>PLAYER_STAT</code> / <code>HEIGHT_STAT</code> / <code>FREEZE_STAT</code> / <code>ANM_FREEZE_FLAG</code>. Search the extracted PROT entry, not the executable.</p>
 </section>
 
 <section class="doc-section" id="cdname-subsystem-semantics" data-doc="cdname-subsystem-semantics">
   <h2>CDNAME subsystem semantics</h2>
-  <p>The block labels of <code>CDNAME.TXT</code> past the per-scene blocks. The numbers are the file's own <code>#define</code> values, which are raw in-RAM TOC indices: the extraction entry (the <code>NNNN</code> in a "PROT entry NNNN" citation) is the define <strong>minus 2</strong> (see <a href="../formats/cdname.html#numbering-space">CDNAME</a>). A label is a hint, not a verdict - several blocks hold something other than their name suggests.</p>
+  <p>The block labels of <code>CDNAME.TXT</code> past the per-scene blocks. The numbers are the file's own <code>#define</code> values, which are raw in-RAM TOC indices: the extraction entry (the <code>NNNN</code> in a "PROT entry NNNN" citation) is the define <strong>minus 2</strong> (see <a href="../formats/cdname.html#numbering-space">CDNAME</a>). Labels are only hints: several blocks hold something other than their name suggests.</p>
   <div class="table-wrap">
   <table class="data-table">
     <thead><tr><th><code>#define</code></th><th>Label</th><th>Extraction</th><th>What the entries hold</th></tr></thead>
@@ -248,7 +248,7 @@
 
 <section class="doc-section" id="dispatch-ram-addresses" data-doc="dispatch-ram-addresses-gamehackingorg">
   <h2>Dispatch RAM addresses (GameHacking.org)</h2>
-  <p>PSX RAM cells (KSEG0, <code>0x80000000</code> base) that published cheats use - useful anchors for runtime tracing.</p>
+  <p>PSX RAM cells (KSEG0, <code>0x80000000</code> base) that published cheats use, which are also useful starting points for runtime tracing.</p>
   <div class="table-wrap">
   <table class="data-table">
     <thead><tr><th>Address</th><th>Purpose</th></tr></thead>
@@ -322,7 +322,7 @@
   <h2>Money and inventory</h2>
   <dl class="kv">
     <dt>Money</dt><dd>24-bit (three consecutive <code>u8</code> bytes, little-endian). Cap <code>0x00FFFFFF</code> = 16,777,215 G.</dd>
-    <dt>Inventory</dt><dd>One shared list, 2 bytes per entry <code>[item_id, quantity]</code>. Weapons, armor, items and Ra-Seru levels all live in it.</dd>
+    <dt>Inventory</dt><dd>One shared list, 2 bytes per entry <code>[item_id, quantity]</code>. It holds weapons, armor, items and Ra-Seru levels.</dd>
   </dl>
 </section>
 
@@ -347,7 +347,7 @@
 
 <section class="doc-section" id="move-tables" data-doc="move-tables-tactical-arts">
   <h2>Move tables (Tactical Arts)</h2>
-  <p>Slot <code>0x00</code> is the Miracle Art starter on every character (action constant <code>0x1B</code> = Vahn's Craze / Noa's Ark / Biron Rage, gated by a story flag). Vahn and Gala carry their 14 regular arts at slots <code>0x01..0x0E</code>. Noa's table runs to slot <code>0x10</code> with holes at <code>0x02</code> / <code>0x03</code> - her Hurricane Kick covers three on-disc levels through one slot - so her slot <code>0x0F</code> is the ordinary art Acrobatic Blitz, not a Miracle Art. Mirror: <code>legaia_art::tables</code>.</p>
+  <p>Slot <code>0x00</code> is the Miracle Art starter on every character (action constant <code>0x1B</code> = Vahn's Craze / Noa's Ark / Biron Rage, gated by a story flag). Vahn and Gala carry their 14 regular arts at slots <code>0x01..0x0E</code>. Noa's table runs to slot <code>0x10</code> with holes at <code>0x02</code> / <code>0x03</code>, because her Hurricane Kick covers three on-disc levels through one slot, so her slot <code>0x0F</code> is the ordinary art Acrobatic Blitz, not a Miracle Art. Mirror: <code>legaia_art::tables</code>.</p>
   <div class="table-wrap">
   <table class="data-table">
     <thead><tr><th>Character</th><th>Arts</th></tr></thead>
@@ -363,7 +363,7 @@
 
 <section class="doc-section" id="translation-notes" data-doc="translation-notes">
   <h2>Translation notes</h2>
-  <p>Character names that differ between the JP and NA scripts - they matter when comparing MES text across regions:</p>
+  <p>Character names that differ between the JP and NA scripts, needed when comparing MES text across regions:</p>
   <div class="table-wrap">
   <table class="data-table">
     <thead><tr><th>NA</th><th>JP</th></tr></thead>

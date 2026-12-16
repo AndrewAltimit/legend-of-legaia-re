@@ -1,4 +1,6 @@
-# Field Menu - Windows + Status Panel Renderer
+<a id="field-menu---windows--status-panel-renderer"></a>
+
+# Pause menu
 
 The pause menu is the screen the menu button (Triangle; the port adds Start) opens in the field: Items,
 Magic, Equip, Status, Options, Load and Save. Retail builds every one of its
@@ -33,9 +35,9 @@ draw builders; the remaining differences from retail are listed under
 the screen models are `engine-menus::pause_screens`. Dumps cited as `overlay_menu_<addr>.txt` live in
 `ghidra/scripts/funcs/`.
 
-Every content renderer draws **content only**: the window frame is drawn by
-the caller. A renderer receives the live window struct in `a0` and hangs every
-position off the content origin `WX = *(i16*)(a0+0xa)`, `WY = *(i16*)(a0+0xc)`;
+A content renderer draws the contents only; the frame is drawn by the caller.
+It receives the live window struct in `a0` and places everything relative to
+the content origin `WX = *(i16*)(a0+0xa)`, `WY = *(i16*)(a0+0xc)`;
 `a0+0xe` / `a0+0x10` are the content width / height. Offsets on this page are
 relative to `(WX, WY)` unless stated.
 
@@ -98,7 +100,9 @@ Every sub-screen returns to its parent on cancel; the root picker's routes are
 `[5, 0x0E, 0x12, 0x15, 0x17, 0x18, 0x19]` in row order (see the
 [root command picker](save-screen.md#root-command-picker-fun_801d6b20)).
 
-### How a window gets on screen
+<a id="how-a-window-gets-on-screen"></a>
+
+### Creating a window
 
 ```mermaid
 flowchart LR
@@ -114,7 +118,7 @@ calls its renderer or runs the list kernel.
 
 ## Contents
 
-- Window system: [descriptor table](#window-descriptor-table) · [live structs](#live-window-structs) · [renderer dispatch](field-menu/windows.md#which-painter-draws-a-descriptor-renderer_va-dispatch) · [which screen opens a window](field-menu/windows.md#which-screen-opens-a-window) · [ported painters](field-menu/windows.md#ported-painters)
+- Window system: [descriptor table](#window-descriptor-table) · [live structs](#live-window-structs) · [renderer dispatch](field-menu/windows.md#which-painter-draws-a-descriptor-renderer_va-dispatch) · [screens and their windows](field-menu/windows.md#which-screen-opens-a-window) · [ported painters](field-menu/windows.md#ported-painters)
 - Drawing: [primitives + CLUT staging](#draw-primitives--clut-staging) · [health-tier ink](field-menu/windows.md#health-tier-ink-fun_800349ec--fun_80035ea8)
 - [Top-level pause menu](#top-level-pause-menu)
 - Status: [tab banner](#tab-banner) · [satellites](#status-satellite-windows) · [main panel](#status-main-panel-fun_801d33d8) · [status page](field-menu/pause-and-status.md#status-page-submenu-0-or-5) · [magic](field-menu/pause-and-status.md#magic-list-submenu-2) · [moves](field-menu/pause-and-status.md#moves-list-submenu-3) · [skills](field-menu/pause-and-status.md#skills-page-submenu-1)
@@ -180,7 +184,9 @@ See [Field menu: the Equip screen](field-menu/equip.md#equip-stat-compare-panels
 
 See [Field menu: Options, prize exchange and the remaining windows](field-menu/other-windows.md#prize-exchange-ticket-counter-windows).
 
-## Two more descriptor-table renderers (windows 34 and 46)
+<a id="two-more-descriptor-table-renderers-windows-34-and-46"></a>
+
+## Windows 34 and 46
 
 See [Field menu: Options, prize exchange and the remaining windows](field-menu/other-windows.md#two-more-descriptor-table-renderers-windows-34-and-46).
 
@@ -192,15 +198,21 @@ See [Field menu: Options, prize exchange and the remaining windows](field-menu/o
 
 See [Field menu: Options, prize exchange and the remaining windows](field-menu/other-windows.md#dialog-reading-box-fun_801d84d0).
 
-## Inn stay (there is no inn screen)
+<a id="inn-stay-there-is-no-inn-screen"></a>
+
+## Inn stay
 
 See [Field menu: Options, prize exchange and the remaining windows](field-menu/other-windows.md#inn-stay-there-is-no-inn-screen).
 
-## Battle readout tint law (the panel's sibling)
+<a id="battle-readout-tint-law-the-panels-sibling"></a>
+
+## Battle readout tint
 
 See [Field menu: Options, prize exchange and the remaining windows](field-menu/other-windows.md#battle-readout-tint-law-the-panels-sibling).
 
-## Overlay identity + VA-aliasing
+<a id="overlay-identity--va-aliasing"></a>
+
+## Overlay identity and address aliasing
 
 Every menu function here is a body in PROT 0899 (base `0x801CE818`), code
 `0x801CF5D0..0x801E435C`; the data segment above carries the equip tables
@@ -218,7 +230,7 @@ itself. The slot is shared at different times by the field (0897), battle
 overlay; `0x801D84C0` is a menu body here and a battle-action body in 0898.
 
 <a id="the-0896-dump-band-yields-no-menu-function"></a>
-**`overlay_0896_*` dumps are never menu code.** PROT 0896 is `bat_back_dat`;
+`overlay_0896_*` dumps are never menu code. PROT 0896 is `bat_back_dat`;
 its file over-reads the field overlay's bytes from `+0x9000`, so a dump above
 `0x801CE818` is field-overlay code, and below it the call targets are
 untrustworthy ([`call-target-integrity.md`](../tooling/call-target-integrity.md),
@@ -336,7 +348,9 @@ item screen (its Gear tab for a worn item) on the first free field tick, where
 consumables are used and gear is worn with a stat compare
 ([`expansion-pack-items.md`](../formats/expansion-pack-items.md#the-item-screen)).
 
-## Cursor auto-repeat
+<a id="cursor-auto-repeat"></a>
+
+## Cursor repeat
 
 The window kernel reads a cursor word of its own, not the plain edge word: `FUN_80035C24` (inlined at the top of `FUN_80031D00`) folds a chord held unchanged back in after `0x14` vsyncs and then every `3`, the chord being the D-pad and the four shoulder buttons (`0xF00F`), or the D-pad alone in battle (`gp+0x854` the chord, `gp+0x864` the count, `gp+0x86C` the word). A list opening zeroes the chord (`FUN_80030628`), so a direction held across its opening waits the whole delay. The kind-4 list kernel `FUN_80032A44` and the shop's quantity steppers read this word. Port: `retail_pad::MenuRepeat`, folded in where the pause menu, the shop session and the battle spell and item lists take their edges.
 

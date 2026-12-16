@@ -31,8 +31,8 @@ There is no "field-pack" in this buffer: the scene's texture pack lives in its o
 ```
 
 - **High nibble - walls.** The quadrant expression is a **shift amount**; the sampled bit is `1 << quad`, so the masks are `1`, `2`, `4`, `8` in the order above (`overlay_0897_801cfe4c.txt`, `0x801CFF80..0x801CFFB8`, whose four arms load `v1` with `1`, `2`, `4`, `8` off the two parity tests). The cell derivation carries the [`+2` / `ceil-1` bias](collision.md#wall-probes).
-- **Both `& 0x7F` index masks are load-bearing.** The 47-instruction probe `FUN_801D56C4` computes `(x_cell/2 & 0x7F) + (z_cell/2 & 0x7F) * 0x80`. Retail spells the row term `((z_cell + sign) << 6) & 0x3f80` (`0x801D5710..0x801D571C`), so the index never leaves the `0x4000`-byte grid and a Z past the last row **wraps** onto a real row. Dropping the row mask runs off the buffer from `z >= 0x3F80`, and a port that answers "no wall" there opens a corridor along the far edge of every scene. Port: [`World::field_tile_is_wall`](../../../crates/engine-core/src/world/field_movement/collision_grid.rs).
-- **Low nibble - floor tier.** A 4-bit index into the 16-entry `s16` height LUT at scratchpad `0x1f80035c` (`= 0x1f800314 + 0x48`), filled at scene entry by `FUN_8003aeb0` from the MAN asset header (`_DAT_8007b898 + 2`, 16 negated `short`s). The spawn iterator `FUN_8003a55c` adds `LUT[byte & 0xf]` to each placed object's Y. It is indexed with **plain floor** cells (no bias): `FUN_80019278` forms `s0 = *(0x1f8003ec) + (row>>1)*0x80 + 0x4000 + (col>>1)` at `0x80019354..0x8001938c`, then `andi v0, v0, 0xf` before the `sll 1` LUT index at `0x800193dc..0x800193f4`.
+- Both `& 0x7F` index masks are load-bearing. The 47-instruction probe `FUN_801D56C4` computes `(x_cell/2 & 0x7F) + (z_cell/2 & 0x7F) * 0x80`. Retail spells the row term `((z_cell + sign) << 6) & 0x3f80` (`0x801D5710..0x801D571C`), so the index never leaves the `0x4000`-byte grid and a Z past the last row **wraps** onto a real row. Dropping the row mask runs off the buffer from `z >= 0x3F80`, and a port that answers "no wall" there opens a corridor along the far edge of every scene. Port: [`World::field_tile_is_wall`](../../../crates/engine-core/src/world/field_movement/collision_grid.rs).
+- Low nibble - floor tier. A 4-bit index into the 16-entry `s16` height LUT at scratchpad `0x1f80035c` (`= 0x1f800314 + 0x48`), filled at scene entry by `FUN_8003aeb0` from the MAN asset header (`_DAT_8007b898 + 2`, 16 negated `short`s). The spawn iterator `FUN_8003a55c` adds `LUT[byte & 0xf]` to each placed object's Y. It is indexed with **plain floor** cells (no bias): `FUN_80019278` forms `s0 = *(0x1f8003ec) + (row>>1)*0x80 + 0x4000 + (col>>1)` at `0x80019354..0x8001938c`, then `andi v0, v0, 0xf` before the `sll 1` LUT index at `0x800193dc..0x800193f4`.
 
 A sweep that reads the whole byte as a wall mask calls every raised tile a wall.
 
@@ -63,7 +63,9 @@ The grid-prep refresh **`FUN_80017bec`** (called from `FUN_801D6704`) is the one
 
 The `0x8000` bit belongs to the renderer: PROT 0900's ground pass buckets the tile by its own farthest projected Z when the bit is set and drops it into a fixed far bucket when clear (`0x801F6F94` / `0x801F6FEC`). In `teien` 297 of 451 non-zero cells carry it. No draw channel reads cell bit `0x0800`. See [`renderer.md`](../renderer.md#the-field-ground-pass-two-emitters-one-gate).
 
-## Floor height: two models
+<a id="floor-height-two-models"></a>
+
+## Floor height
 
 `FUN_80019278` is the runtime floor sampler: given `(x, z)` it returns the ground height. It picks between **two** models per tile on cell bit `0x800`:
 
@@ -72,7 +74,9 @@ The `0x8000` bit belongs to the renderer: PROT 0900's ground pass buckets the ti
 | clear | **Bilinear nibble surface.** The four corner tiles' tiers (`grid[0], [1], [0x80], [0x81]`) through the LUT, weighted by the sub-tile position (`x & 0x7F`, `z & 0x7F`) and `>> 14`. All four corners equal short-circuits to the LUT value. Flat ground and gentle terrain; this is what makes the world-map continent a heightfield ([`world-map.md`](../world-map.md)). |
 | set | **Elevation override.** The **flat mean** of the four corner tiers (`sum >> 2`) plus the delta from the tile's kind-2 trigger record: `rec[2] * -0x20` (whole-tile step) + `((rec[3] >> shift) & 3) * -0x10` (per-sub-cell step, `shift = ((x>>6) & 1) * 2 + ((z>>6) & 1) * 4`). No interpolation. A flagged tile with no record keeps just the mean. |
 
-### Ramps and staircases are the second model only
+<a id="ramps-and-staircases-are-the-second-model-only"></a>
+
+### Ramps and staircases
 
 A ramp tile's nibble carries no useful elevation - Rim Elm's two shore ramps sit on nibble-`0` tiles and hold their whole elevation in kind-2 records, whose two step fields (`-32` per whole-tile count, `-16` per 64-unit sub-cell) make a 128-unit tile a staircase. Interpolating a ramp's nibbles reads it as sea level: an actor walking off the plateau drops the full tier at the lip and travels under the stair mesh. The kind-2 record replaces the bilinear branch; it is not a fast path over it.
 

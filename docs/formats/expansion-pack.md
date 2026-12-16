@@ -42,13 +42,13 @@ assets/...         the modder's own files (art, models, sound, text)
 README.md, LICENSE, LICENSE.md, LICENSE.txt, CHANGELOG.md
 ```
 
-The loader reads the files above and ignores anything else; the validator reports an ignored file as a warning so a misspelt section name does not vanish silently. A section file that is absent is the section's default (empty). `maps/` is flat: `maps/a/b.toml` is not a map.
+The loader reads the files above and ignores anything else; the validator reports an ignored file as a warning, so a misspelt section name is noticed. A section file that is absent is the section's default (empty). `maps/` is flat: `maps/a/b.toml` is not a map.
 
 The whole tree is one `PackFiles` value (`BTreeMap<path, bytes>`). The directory walker, the bundle reader and the browser workbench each produce one, so a pack parses the same way whichever form it arrived in.
 
 ## The manifest
 
-`pack.toml` is `manifest::PackManifest`. Unknown keys are an error, so a typo fails loudly.
+`pack.toml` is `manifest::PackManifest`. Unknown keys are an error, so a typo is reported.
 
 | Key | Type | Required | Meaning |
 |---|---|---|---|
@@ -85,7 +85,7 @@ Three versions meet when a pack loads: the pack's own `version`, the **pack form
 | Pack format | `schema` is in `MIN_SCHEMA_VERSION..=SCHEMA_VERSION` (`1..=3`) | "written in pack format N, newer than this engine reads ... update the engine" |
 | Engine | `min_engine` is absent, or not newer than `ENGINE_VERSION` | "needs engine X or newer; this engine is Y" |
 
-`ExpansionPack::from_files` runs both gates first, on a lenient read of `pack.toml` (`manifest::ManifestPeek`), before the strict parse. A pack from a newer format may carry keys this build has never heard of, and `deny_unknown_fields` would otherwise report the first of them as a typo; the gate reports the real reason instead. Since every reader parses through `from_files` - the native `--expansion`, the launcher, the play page, the workbench - every host refuses the same way. Old packs keep loading: schemas 2 (`cover`, `min_engine`) and 3 (`short_name`) only added optional keys, so an older pack is a valid newer one with them absent. The validator warns when a manifest uses a key newer than its `schema`, since an older engine would trip on it.
+`ExpansionPack::from_files` runs both gates first, on a lenient read of `pack.toml` (`manifest::ManifestPeek`), before the strict parse. A pack from a newer format may carry keys this build does not know, and `deny_unknown_fields` would otherwise report the first of them as a typo. The version check reports the real reason. Since every reader parses through `from_files` - the native `--expansion`, the launcher, the play page, the workbench - every host refuses the same way. Old packs keep loading: schemas 2 (`cover`, `min_engine`) and 3 (`short_name`) only added optional keys, so an older pack is a valid newer one with them absent. The validator warns when a manifest uses a key newer than its `schema`, since an older engine would trip on it.
 
 ### Dependencies
 
@@ -105,9 +105,9 @@ The play page's pack library runs that check on every installed pack against the
 
 ### One active pack
 
-The runtime activates **one pack**: `World::activate_expansion` replaces the active one, and every runtime seat (the compiled battle tables, the formation and item seats, the arts bank, the audio track table, the map seat, the save block) holds that one pack. Several packs play at once by being composed into one pack **before** activation: `stack::compose` takes the members' file trees, orders them, merges them into one tree, and the parser, validator and activation read that tree like any pack. One pack is passed through unchanged. Every host composes the same way: `play-window` with `--expansion` given more than once, the launcher's Mods page (which passes the set that way), and the play page's library (`LegaiaRuntime::expansion_set_check` / `expansion_set_bundle`).
+The runtime activates **one pack**: `World::activate_expansion` replaces the active one, and every runtime seat (the compiled battle tables, the formation and item seats, the arts bank, the audio track table, the map seat, the save block) holds that one pack. Several packs play at once by being composed into one pack before activation: `stack::compose` takes the members' file trees, orders them, merges them into one tree, and the parser, validator and activation read that tree like any pack. One pack is passed through unchanged. Every host composes the same way: `play-window` with `--expansion` given more than once, the launcher's Mods page (which passes the set that way), and the play page's library (`LegaiaRuntime::expansion_set_check` / `expansion_set_bundle`).
 
-**Load order** is the `requires` graph's topological order, ties broken by the order the player lists the packs. A requirement missing from the set or at the wrong version, a cycle, or a `conflicts` entry naming another member refuses the set before anything activates, each reason named.
+Load order is the `requires` graph's topological order, ties broken by the order the player lists the packs. A requirement missing from the set or at the wrong version, a cycle, or a `conflicts` entry naming another member refuses the set before anything activates, each reason named.
 
 | What two packs both carry | Result |
 |---|---|
@@ -136,9 +136,9 @@ What a pack adds beside retail data rather than over it stays side by side: ques
 
 A set saves as one pack: its progress is the first member's `LXP1` block, and its allocated ids are numbered over the merged tree. So a save made with `base + addon` loaded with `base` alone adopts the add-on's flags and quests as `base`'s, a reorder that changes the first member parks the whole block dormant, and adding a member can renumber another's formations. The rest of the layering design closes that in three steps, each usable alone:
 
-1. **Ownership.** `compose` already knows which member set each merged path (its `owners` map). It writes that into the merged tree as a reserved `stack.toml`: the members in load order (`id`, `version`) and, per content kind, the owning member of each id. A pack that carries `stack.toml` itself is refused by the validator; only a composed tree has one. The xref model (`xref`) gives pack flags and counters, which have no definition, an owner too: the first member in load order that writes them.
-2. **Per-pack progress.** `quest_save` writes one `LXP1` block per member instead of one per set, each holding the quests, flags, counters, challenge records and tail records its member owns, under that member's id and version. The save layer's `LGXD` holds the list. On load each member adopts its own block by id whatever the order; a member not in the set keeps its block dormant exactly as a single pack's is today, and a new member starts fresh. A set save read by a build without per-member blocks sees the first block as today's single block.
-3. **Per-pack id spaces.** The numeric spaces (formations and pack tracks from `0xE000`, queue bytes from `0x33`) are allocated member by member in load order, each member's run starting where the previous one ended rounded up to a fixed stride, so adding a member at the end never renumbers the ones before it. Saves keep string keys, so the numbering is a runtime matter (logs, replays, netplay rooms that must agree), and both peers of a room compose the same set in the same order.
+1. Ownership: `compose` already knows which member set each merged path (its `owners` map). It writes that into the merged tree as a reserved `stack.toml`: the members in load order (`id`, `version`) and, per content kind, the owning member of each id. A pack that carries `stack.toml` itself is refused by the validator; only a composed tree has one. The xref model (`xref`) gives pack flags and counters, which have no definition, an owner too: the first member in load order that writes them.
+2. Per-pack progress: `quest_save` writes one `LXP1` block per member instead of one per set, each holding the quests, flags, counters, challenge records and tail records its member owns, under that member's id and version. The save layer's `LGXD` holds the list. On load each member adopts its own block by id whatever the order; a member not in the set keeps its block dormant exactly as a single pack's is today, and a new member starts fresh. A set save read by a build without per-member blocks sees the first block as today's single block.
+3. Per-pack id spaces: the numeric spaces (formations and pack tracks from `0xE000`, queue bytes from `0x33`) are allocated member by member in load order, each member's run starting where the previous one ended rounded up to a fixed stride, so adding a member at the end never renumbers the ones before it. Saves keep string keys, so the numbering is a runtime matter (logs, replays, netplay rooms that must agree), and both peers of a room compose the same set in the same order.
 
 The smallest useful slice is step 1 with the member list written into the save block as a tail record (`6 = set members`, `u16` count then `str` id and `str` version each), so a loaded save can name the set it was made with and say which member is missing, before any progress is split.
 
@@ -366,9 +366,9 @@ The transform behind it is the play-as-Delilas swap ([`randomizer-delilas.md`](.
 
 The section works at **boot**, through `legaia_engine_session::party_override`, and nothing is written to the player's disc:
 
-- **Native** (`NativeSession::open_disc_with_party`): the swap runs over the whole disc image in memory, every pass included, so the result is the patcher's `--delilas-party` down to the XA voice banks: the XA files the pass rewrote (the grunt, bark and fanfare banks the sibling voices fill) come back as an overlay the audio staging reads in place of the disc's. The pass is cached under the data directory (`party-cache/`, keyed by a hash of the whole disc image, the section and the engine version, the two newest kept), so only the first boot with a disc and party pays for it.
+- Native (`NativeSession::open_disc_with_party`): the swap runs over the whole disc image in memory, every pass included, so the result is the patcher's `--delilas-party` down to the XA voice banks: the XA files the pass rewrote (the grunt, bark and fanfare banks the sibling voices fill) come back as an overlay the audio staging reads in place of the disc's. The pass is cached under the data directory (`party-cache/`, keyed by a hash of the whole disc image, the section and the engine version, the two newest kept), so only the first boot with a disc and party pays for it.
   A cached boot is found without reading the image: a fast key over the image's path, size and modification time maps to the full key (`PartyCache::get_or_apply_path`), and one boot in `FULL_CHECK_EVERY` (16), as well as any boot whose image the fast key does not know, reads and hashes the image again.
-- **Browser** (the play page): the swap runs over a disc assembled from the three files the page holds (`PROT.DAT`, `SCUS_942.54`, `CDNAME.TXT`) and skips the XA passes. Every PROT edit lands; the XA banks stay as on the disc. The swap is a module of its own (`legaia-web-party`, `site/wasm/party/`) that the play bundle does not link: the pack's first load answers `party_needed`, the page fetches the module, runs the swap over the runtime's boot files and hands them back (`install_party_files`), and loads the pack again. The session re-installs over the rewritten files, the game in progress ends as with a new disc, and the load's warnings say so.
+- Browser (the play page): the swap runs over a disc assembled from the three files the page holds (`PROT.DAT`, `SCUS_942.54`, `CDNAME.TXT`) and skips the XA passes. Every PROT edit lands; the XA banks stay as on the disc. The swap is a module of its own (`legaia-web-party`, `site/wasm/party/`) that the play bundle does not link: the pack's first load answers `party_needed`, the page fetches the module, runs the swap over the runtime's boot files and hands them back (`install_party_files`), and loads the pack again. The session re-installs over the rewritten files, the game in progress ends as with a new disc, and the load's warnings say so.
 
 Every PROT edit of the swap lands on both: battle and field models, the duel monsters wearing the heroes, victory poses and clips, the SPU grunts, the signature art and its cast route, the save portraits, the sibling-name dialogue, the new-game names. A loaded save keeps the names stored in it.
 
@@ -466,7 +466,7 @@ Every file under `assets/` must pass all of these:
 
 Anywhere in the pack, a file named like a disc file is refused: `PROT.DAT`, `DMY.DAT`, `SCUS_942.54`, `SYSTEM.CNF`, `CDNAME.TXT`, a disc image (`.bin`, `.iso`, `.cue`, `.img`, `.ccd`, `.sub`, `.mdf`, `.mds`, `.chd`, `.ecm`, `.pbp`), streamed media (`.str`, `.xa`), or a retail format's extension (`.dat`, `.exe`, `.tim`, `.tmd`, `.vab`, `.vag`, `.seq`, `.lzs`, `.man`, `.mes`, `.anm`, `.mdt`, `.dpk`, `.spk`, `.pch`).
 
-The rule exists because packs are made to be shared, and the disc's bytes are not the project's to share. A coordinate costs the modder nothing - the engine reads the mesh, texture or cue from the player's own disc - and it keeps every pack legal to post. The type allowlist does most of the work: an LZS stream, a DATA_FIELD chunk or a headerless table has no PNG or Ogg signature, so it fails rule 2 even though it has no magic of its own for rule 3 to catch. The checks are a guard against accidents, not a proof; text a modder pastes in from the game is still the modder's responsibility.
+The rule exists because packs are made to be shared, and the game's data may not be. With a coordinate, the engine reads the mesh, texture or cue from the player's own disc, and the pack can be posted publicly. The type allowlist does most of the work: an LZS stream, a DATA_FIELD chunk or a headerless table has no PNG or Ogg signature, so it fails rule 2 even though it has no magic of its own for rule 3 to catch. The checks are a guard against accidents, not a proof; text a modder pastes in from the game is still the modder's responsibility.
 
 ## Sharing and trust
 
@@ -483,7 +483,7 @@ A pack is downloaded from strangers and opened in a browser tab or beside a game
 
 A pack that passes them is opened; ordinary validation errors (a dangling reference, a value out of range) are left for the workbench to show and keep the engine from activating the pack. The play page never trusts its own stored copy either: every activation re-reads the bytes through the gates and the validator.
 
-What the checks do not promise: they guard against accidents and obvious lures, not against every way to hide data in a valid PNG or Ogg file, and they cannot tell whether text a modder pasted in came from the game. A pack's author answers for its content; the engine's part is that opening one can do nothing but add content to the game. The browser pages store packs only in the viewer's own IndexedDB and upload nothing.
+The checks catch accidents and obvious attempts to disguise a file. They do not detect data hidden in a valid PNG or Ogg file, and they cannot tell whether pasted text came from the game. The author is responsible for a pack's content. The engine ensures that opening a pack only adds content to the game. The browser pages store packs only in the viewer's own IndexedDB and upload nothing.
 
 ## Save compatibility
 
@@ -497,11 +497,11 @@ The save's expansion block ([`expansion-pack-quests.md`](expansion-pack-quests.m
 | Pack item held or worn, art, spell | Dropped; a worn slot falls empty (the retail record's byte under pack gear is already `0`). |
 | Pack flags and counters | Kept: free-form names, not definitions. |
 
-Nothing fails and nothing is invented. The report (`CompatReport`) is logged line by line and shown as one toast on both hosts (`Saved with sample 0.1.0: 3 saved entries are gone from the pack and were dropped`), and the play page's expansion status repeats it (`World::expansion_compat_report`). The next save writes the reconciled progress under the new version.
+The load always succeeds, and no progress is made up for missing entries. The report (`CompatReport`) is logged line by line and shown as one toast on both hosts (`Saved with sample 0.1.0: 3 saved entries are gone from the pack and were dropped`), and the play page's expansion status repeats it (`World::expansion_compat_report`). The next save writes the reconciled progress under the new version.
 
 ## Diff and changelog
 
-`diff::diff_packs(old, new)` compares two versions of a pack through each file's TOML value, so it is blind to comments, key order and layout. Within a file every top-level key that holds a table of entries (`monsters`) or an array of tables with an `id` (`quests`, `cards`) is a collection, its entries matched by key or id and reported added, removed or changed; a change lists each differing field as a dotted path with its old and new value. Other top-level keys are entries of the file's `settings`; each map file is an entry of `maps`, each asset of `assets` (by content), and the manifest one entry of its own.
+`diff::diff_packs(old, new)` compares two versions of a pack through each file's TOML value, so it ignores comments, key order and layout. Within a file every top-level key that holds a table of entries (`monsters`) or an array of tables with an `id` (`quests`, `cards`) is a collection, its entries matched by key or id and reported added, removed or changed; a change lists each differing field as a dotted path with its old and new value. Other top-level keys are entries of the file's `settings`; each map file is an entry of `maps`, each asset of `assets` (by content), and the manifest one entry of its own.
 
 `PackDiff::bump` reads the change as semver: a removal is major (it can break saves and dependent packs; below `1.0.0` it bumps the minor), an addition minor, a change alone a patch, and the manifest's own fields do not count. `suggested_version` applies it to the old version, and `changelog` drafts a Markdown section (`## 0.2.0`, then Added / Changed / Removed lines naming each entry and its file) for the top of `CHANGELOG.md`. The workbench's Share panel and `asset expansion diff` both run it.
 

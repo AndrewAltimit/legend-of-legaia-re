@@ -1,32 +1,33 @@
 <header class="page-header">
   <div class="breadcrumb"><a href="../index.html">home</a> &middot; <a href="index.html">tooling</a> &middot; decomp, recomp, reimplementation</div>
-  <h1>Decomp, recomp, reimplementation: one game as a case study</h1>
-  <p class="lede">Legend of Legaia has been ported twice over the same months, by two separate efforts taking different routes: a <a href="../reference/glossary.html#t-static-recomp">static recompilation</a> and this from-scratch engine. That makes it a rare side-by-side. This page sets out what each route gets up front, what it has to earn, and why building a new engine is a far more practical option than it used to be.</p>
+  <h1>Decompilation, recompilation and reimplementation: a case study</h1>
+  <p class="lede">Two unrelated projects ported Legend of Legaia in the same year. One is a <a href="../reference/glossary.html#t-static-recomp">static recompilation</a>, the Legaia fork of PSXRecomp. The other is this project, which wrote a new engine. This page compares what each route provides from the start, what takes extra work, and how mistakes are found. It also explains why writing a new engine is more practical than it used to be. <a href="porting-by-reimplementation.html">Porting by reimplementation</a> describes the method itself.</p>
 </header>
 
 <section class="doc-section" id="routes" data-doc="three-established-routes">
   <h2>Three established routes</h2>
-  <p>There are three established ways to carry a console game's logic onto new machines, and each makes something different. Matthew Stanley, whose PSXRecomp is the recompiler in this case study, <a href="https://1379.tech/recomp-vs-decomp-wrong-question/" target="_blank" rel="noopener">writes</a> of decompilation and recompilation that "They produce different things &mdash; infrastructure and understanding". Reimplementation produces a third thing: an engine of its own, running the original's data.</p>
+  <p>There are three established ways to bring a console game's logic to new machines, and each produces something different.</p>
   <figure class="cs-spectrum" aria-label="The three routes and what each produces. Decompilation produces source that rebuilds the game. Static recompilation produces the original game running natively. Reimplementation produces a new engine that runs the original's data.">
     <div><strong>Decompilation</strong><span>Source code that rebuilds the game, and an understanding of what it does.</span><em>The Super Mario 64 and Ocarina of Time decompilations</em></div>
     <div><strong>Static recompilation</strong><span>The original game running natively, over a model of its hardware.</span><em><a href="https://github.com/N64Recomp/N64Recomp" target="_blank" rel="noopener">N64Recomp</a>, <a href="https://github.com/hedge-dev/XenonRecomp" target="_blank" rel="noopener">XenonRecomp</a>, PSXRecomp</em></div>
     <div><strong>Reimplementation</strong><span>A new engine that loads the original's data and behaves like the original.</span><em><a href="https://openmw.org/faq/" target="_blank" rel="noopener">OpenMW</a>, <a href="https://github.com/OpenLoco/OpenLoco" target="_blank" rel="noopener">OpenLoco</a>, <a href="https://github.com/OpenRCT2/OpenRCT2" target="_blank" rel="noopener">OpenRCT2</a>, ScummVM</em></div>
   </figure>
-  <p>Reimplementation has a long record. OpenMW is "an entirely different game engine that does not use the original executable file in any way". OpenLoco finished reimplementing its game in C++ in December 2025. On PlayStation, <a href="https://github.com/Legend-of-Dragoon-Modding/Severed-Chains" target="_blank" rel="noopener">Severed Chains</a> is The Legend of Dragoon "disassembled and rewritten in Java". Legaia now lets the route be compared directly with a recompilation of the same game.</p>
+  <p><a href="https://1379.tech/recomp-vs-decomp-wrong-question/" target="_blank" rel="noopener">Matthew Stanley</a>, who wrote PSXRecomp, says of the first two that "They produce different things — infrastructure and understanding".</p>
+  <p>Engines have been reimplemented for a long time. Examples are <a href="https://openmw.org/faq/" target="_blank" rel="noopener">OpenMW</a>, <a href="https://github.com/OpenLoco/OpenLoco" target="_blank" rel="noopener">OpenLoco</a>, <a href="https://github.com/OpenRCT2/OpenRCT2" target="_blank" rel="noopener">OpenRCT2</a>, ScummVM and, on PlayStation, <a href="https://github.com/Legend-of-Dragoon-Modding/Severed-Chains" target="_blank" rel="noopener">Severed Chains</a>. Legaia is a case where the route can be compared directly with a recompilation of the same game.</p>
   <div class="callout">
     <div class="callout-title">Terms on this page</div>
-    <ul>
-      <li><strong>A port is a result, not a method.</strong> A PC port can be built on a decompilation, a recompilation or a new engine.</li>
-      <li><strong>"Reimplementation"</strong> here means the whole game's engine. A recomp's runtime also reimplements libraries and hardware, which is a narrower thing.</li>
-      <li><strong>Top-down and bottom-up.</strong> Engine recreations are often divided into <a href="https://en.wikipedia.org/wiki/Game_engine_recreation" target="_blank" rel="noopener"><em>top-down</em> and <em>bottom-up</em></a>: built from specifications and then tuned, or rebuilt from the disassembly. This project is bottom-up in what it reads and new in what it writes.</li>
-      <li><strong>Retail</strong> is the original game as it shipped, and its measured behaviour.</li>
-    </ul>
+  <ul class="bullets">
+    <li>A <strong>port</strong> is a result and can be reached by any of the three routes.</li>
+    <li>Engine recreations are often divided into <a href="https://en.wikipedia.org/wiki/Game_engine_recreation" target="_blank" rel="noopener">top-down and bottom-up</a>: built from specifications and then tuned, or rebuilt from the disassembly. This project works bottom-up when it reads the original, but the code it writes is new.</li>
+    <li><strong>Retail</strong> is the original game as it was sold, and its measured behaviour.</li>
+  </ul>
+    <p>Here "reimplementation" means the whole game's engine. A recomp's runtime also reimplements libraries and hardware, which is a narrower thing.</p>
   </div>
 </section>
 
-<section class="doc-section" id="what-runs" data-doc="what-actually-runs">
-  <h2>What actually runs</h2>
-  <p>The names blur, but the question that separates them is concrete: when you press Start, whose code is executing?</p>
+<section class="doc-section" id="what-runs" data-doc="what-runs-at-play-time">
+  <h2>What runs at play time</h2>
+  <p>The routes differ in whose code is executing while you play.</p>
   <figure class="diagram dg-has-alt">
     <svg viewBox="0 0 1000 420" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="What executes at play time under each route. Decompilation runs the game's logic as rewritten C on a new platform layer. Static recompilation runs the game's machine code translated to C on a runtime that models the PlayStation hardware. Reimplementation runs new code that follows the original's rules, with any scripts the game ships running as data on new interpreters. Only the reimplementation has no original code executing.">
       <g><text class="dg-label" x="170" y="28" style="font-size:18px;font-weight:700">Decompilation</text>
@@ -50,7 +51,7 @@
       <rect class="dg-node-accent" x="400" y="392" width="16" height="16" rx="3"/><text class="dg-sub dg-start" x="422" y="405" style="font-size:13px">new code</text>
       <rect class="dg-node-ok" x="530" y="392" width="16" height="16" rx="3"/><text class="dg-sub dg-start" x="552" y="405" style="font-size:13px">the game's data</text>
     </svg>
-    <figcaption>Amber is the original's code in the running program. Decompilation and recompilation keep it in different forms. A reimplementation has none, which is its whole bargain: everything that amber box would have given for free has to be found and rebuilt.</figcaption>
+    <figcaption>The original's code is drawn in amber. Decompilation and recompilation both keep it in the running program, in different forms. A reimplementation has none of it, so everything that code does has to be found and rebuilt.</figcaption>
   </figure>
   <div class="dg-alt-narrow">
     <p>What executes at play time, from the game's own material down to the host (GPU, audio, OS):</p>
@@ -73,15 +74,15 @@
         <li><strong>A new engine</strong> (new code): interpreters for the game's scripts, rules taken from the original, a renderer, audio and saves of its own, and a structure it chose for itself. This project uses Rust.</li>
       </ol></dd>
     </dl>
-    <p class="caption">Decompilation and recompilation keep the original's code in the running program, in different forms. A reimplementation has none, which is its whole bargain: everything that code would have given for free has to be found and rebuilt.</p>
+    <p class="caption">The original's code is marked above. Decompilation and recompilation both keep it in the running program, in different forms. A reimplementation has none of it, so everything that code does has to be found and rebuilt.</p>
   </div>
-  <p>Legaia suits the third column unusually well. Field scripts, effects and moves are bytecode on the disc, so porting a <a href="../subsystems/vm-inventory.html">VM</a> carries every script written for it. The same fact is why the disc has so much for a new engine to read.</p>
+  <p>Reimplementation suits Legaia because much of the game is data. Field scripts, effects and moves are bytecode on the disc, so once the engine has an interpreter for one of those <a href="../subsystems/vm-inventory.html">virtual machines</a>, it can run every script written for it.</p>
 </section>
 
-<section class="doc-section" id="timeline" data-doc="one-game-two-ports-the-same-months">
-  <h2>One game, two ports, the same months</h2>
-  <p>PSXRecomp and this project both started in spring 2026, within weeks of each other, and the Legaia recomp builds on PSXRecomp. All three are still going.</p>
-  <p>Three threads run through them: getting the game playable from start to finish, matching the original, and letting people change it. The figure puts each project's milestones on those threads, and the numbered list under it says what each point is. Dates come from each project's commit log.</p>
+<section class="doc-section" id="timeline" data-doc="timeline-of-the-two-ports">
+  <h2>Timeline of the two ports</h2>
+  <p>PSXRecomp and this project both started in spring 2026, and the Legaia recomp builds on PSXRecomp. All three are still active. The dates come from each project's commit log.</p>
+  <p>The figure follows three areas of work: getting the game playable from start to finish, matching the original, and letting people change it. The numbered list under it says what each point is.</p>
   <figure class="diagram">
     <svg viewBox="0 0 1000 376" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="Timeline from April to November 2026 with three shared threads: playing the game, fidelity and modding. The PSXRecomp framework starts in April, the Legaia engine in May and the Legaia recomp, which builds on PSXRecomp, in July. Each has a line through all three threads. Numbered points are listed below the figure.">
       <path d="M150 15 H178" style="stroke:var(--prov);stroke-width:6;stroke-linecap:round"/><text class="dg-sub dg-start" x="188" y="19" style="font-size:12.5px">PSXRecomp (framework)</text>
@@ -95,7 +96,7 @@
       <g class="cs-dot cs-dot-r"><g class="cs-pt" data-n="2" data-url="https://github.com/SamSteProjects/legend-of-legaia-recomp/releases" data-who="Legaia recomp" data-date="Jul 17" data-title="Legaia runs field, battles and summons" data-detail="The overlay cache fix landed on Jul 16, and battle items, Spirit actions, Hyper Arts and summons were verified in-game on Jul 17. Public playtest builds followed, from v0.1.0 on Jul 18 to v0.1.7 on Aug 27." data-src="Fork commits bb2ec29, c4b5bd3; playtest releases" tabindex="0" role="link" aria-label="Legaia recomp, Jul 17: Legaia runs field, battles and summons"><circle cx="540" cy="108" r="11"/><text x="540" y="112">2</text></g><g class="cs-pt" data-n="6" data-url="https://github.com/SamSteProjects/psxrecomp/commit/c4b5bd3fa54938c15a5df98ef974287e534845cc" data-who="Legaia recomp" data-date="Jul 17" data-title="Legaia&#x27;s CD and XA sequencing in battle" data-detail="Interrupt timing during CD callbacks, XA audio in step with animation, and seeks for back-to-back clips." data-src="Fork commit c4b5bd3" tabindex="0" role="link" aria-label="Legaia recomp, Jul 17: Legaia&#x27;s CD and XA sequencing in battle"><circle cx="540" cy="212" r="11"/><text x="540" y="216">6</text></g><g class="cs-pt" data-n="10" data-url="https://github.com/SamSteProjects/psxrecomp/tree/legaia-sdk-integration" data-who="Legaia recomp" data-date="Oct 2" data-title="A modding SDK" data-detail="In active development on a public branch, not yet merged or released." data-src="Branch legaia-sdk-integration" tabindex="0" role="link" aria-label="Legaia recomp, Oct 2: A modding SDK"><circle cx="820" cy="316" r="11"/><text x="820" y="320">10</text></g></g>
       <g class="cs-dot"><g class="cs-pt" data-n="3" data-url="https://github.com/AndrewAltimit/legend-of-legaia-re/pull/142" data-who="Legaia engine" data-date="May 23" data-title="A walkable overworld" data-detail="Walking, collision, encounters and portals." data-src="PR #142" tabindex="0" role="link" aria-label="Legaia engine, May 23: A walkable overworld"><circle cx="339" cy="136" r="11"/><text x="339" y="140">3</text></g><g class="cs-pt" data-n="4" data-url="https://github.com/AndrewAltimit/legend-of-legaia-re/pull/529" data-who="Legaia engine" data-date="Oct 17" data-title="A pad-only run reaches the credits" data-detail="One New Game played to the credits on pad input alone, never re-seeded from a retail save." data-src="PR #529" tabindex="0" role="link" aria-label="Legaia engine, Oct 17: A pad-only run reaches the credits"><circle cx="874" cy="136" r="11"/><text x="874" y="140">4</text></g><g class="cs-pt" data-n="7" data-url="https://github.com/AndrewAltimit/legend-of-legaia-re/pull/107" data-who="Legaia engine" data-date="May 19-25" data-title="Audio oracles" data-detail="PCM-window parity on May 19, then bit-exact XA across the whole corpus on May 25." data-src="PRs #107, #151" tabindex="0" role="link" aria-label="Legaia engine, May 19-25: Audio oracles"><circle cx="325" cy="240" r="11"/><text x="325" y="244">7</text></g><g class="cs-pt" data-n="8" data-url="https://github.com/AndrewAltimit/legend-of-legaia-re/pull/486" data-who="Legaia engine" data-date="Sep 29" data-title="Full-game ladder, retail corpus, soak harness" data-detail="Instruments that measure New Game to credits, retail save states and seeded random play." data-src="PR #486" tabindex="0" role="link" aria-label="Legaia engine, Sep 29: Full-game ladder, retail corpus, soak harness"><circle cx="809" cy="240" r="11"/><text x="809" y="244">8</text></g><g class="cs-pt" data-n="11" data-url="https://github.com/AndrewAltimit/legend-of-legaia-re/pull/188" data-who="Legaia engine" data-date="May 31" data-title="Disc patcher and randomizer" data-detail="Patches the retail disc, starting with monster drops. More randomizers followed through June." data-src="PR #188" tabindex="0" role="link" aria-label="Legaia engine, May 31: Disc patcher and randomizer"><circle cx="368" cy="344" r="11"/><text x="368" y="348">11</text></g><g class="cs-pt" data-n="12" data-url="https://github.com/AndrewAltimit/legend-of-legaia-re/pull/331" data-who="Legaia engine" data-date="Jul 15" data-title="Language packs" data-detail="Translation tooling on the same patcher, including German dialog fitting and the PAL localization toolchain." data-src="PRs #331, #333" tabindex="0" role="link" aria-label="Legaia engine, Jul 15: Language packs"><circle cx="532" cy="344" r="11"/><text x="532" y="348">12</text></g><g class="cs-pt" data-n="13" data-url="https://github.com/AndrewAltimit/legend-of-legaia-re/pull/544" data-who="Legaia engine" data-date="Oct 30" data-title="Expansion packs, game modes and netplay" data-detail="Packs that name monsters, maps and quests, with their own game modes and multiplayer." data-src="PR #544" tabindex="0" role="link" aria-label="Legaia engine, Oct 30: Expansion packs, game modes and netplay"><circle cx="922" cy="344" r="11"/><text x="922" y="348">13</text></g></g>
     </svg>
-    <figcaption>Hover or tap a point for details, and click it to open its commit or pull request. Dates come from each project's commit history and are approximate. All three are still active. PSXRecomp's prototype dates from March, the Legaia recomp's line starts at its first published commits, and this repository opens with a first release, so its work starts somewhat before May.</figcaption>
+    <figcaption>Hover over or tap a point for details, and click it to open its commit or pull request. Dates are approximate. PSXRecomp's prototype dates from March. The Legaia recomp's line starts at its first published commits. This repository's first commit was already a working release, so its work began somewhat before May.</figcaption>
   </figure>
   <div class="cs-legend">
     <div><h3>Playing the game</h3><ol start="1">
@@ -118,12 +119,11 @@
       <li data-n="13"><span class="cs-who">Legaia engine &middot; Oct 30</span> Expansion packs, game modes and netplay.</li>
     </ol></div>
   </div>
-  <h3 id="different-orders">The same goals, in different orders</h3>
-  <p>A recomp starts with the original's own code, so retail behaviour is there from the first frame and the work goes into making the hardware model right. That is the quickest way to play a game as it was, and the framework behind it already carries <em>Tomba!</em> and <em>Mega Man X6</em> as well.</p>
-  <p>The engine started with nothing running, and built up both the playthrough and its fidelity one mechanism at a time against retail captures.</p>
-  <p>Modding has been a thread of its own on both sides, and the kinds of mod differ. Disc patches like the randomizer change the retail game's own bytes, so they arrived early, before the engine could play the story. Language packs followed on the same tooling. Expansion packs came later because they need the engine: they name monsters, maps and quests rather than addresses.</p>
-  <p>The two have also helped each other throughout. The recomp's README credits this project's docs, saying they "materially shortened the investigation and guided the runtime's overlay-cache fixes", and <a href="recomp-differential.html">the recomp is one of this project's best references</a> for what retail actually does.</p>
-
+  <h3 id="different-orders">Order of work</h3>
+  <p>The projects work towards similar goals in a different order.</p>
+  <p>A recomp starts with the original's code, so it has retail behaviour from the first frame, and the work goes into the hardware model. It is the quickest way to play a game as it was, and the framework already runs <em>Tomba!</em> and <em>Mega Man X6</em> as well. The engine started with nothing running, and gained both the playthrough and its fidelity one routine at a time.</p>
+  <p>The kinds of mod differ too. A disc patch changes the retail game's bytes and needs no engine, so the randomizer came early, and language packs followed on the same tooling. Expansion packs need the engine, because they name monsters, maps and quests instead of addresses.</p>
+  <p>The projects have helped each other. The recomp's README says this project's docs "materially shortened the investigation and guided the runtime's overlay-cache fixes", and this project uses the recomp as a reference for what retail does (<a href="recomp-differential.html">recomp differential</a>).</p>
   <script>
   (function () {
     var pts = document.querySelectorAll('.cs-pt');
@@ -190,9 +190,9 @@
   </script>
 </section>
 
-<section class="doc-section" id="ledger" data-doc="what-each-route-gives-you-and-what-takes-extra-work">
-  <h2>What each route gives you, and what takes extra work</h2>
-  <p>Each route gives you some things simply by taking it. Most of the rest can be had with extra work, and a few things go against how the route works.</p>
+<section class="doc-section" id="ledger" data-doc="what-each-route-provides">
+  <h2>What each route provides</h2>
+  <p>Each route provides some things without further work. Most others can be reached at a cost, and a few go against how the route works.</p>
   <div class="cs-key"><div><span class="cs-p cs-come">&#9679; Built in</span> part of taking the route</div><div><span class="cs-p cs-earn">&#9680; Extra work</span> reachable, at a cost</div><div><span class="cs-p cs-against">&#9675; Poor fit</span> works against the route</div></div>
   <div class="table-wrap cs-ledger">
     <table>
@@ -227,9 +227,9 @@
           <td data-r="Static recompilation"><span class="cs-p cs-earn">&#9680; Extra work</span>Hooks that change or replace the game's functions. Finding what to hook generally requires a decompilation or disassembly.</td>
           <td data-r="Reimplementation"><span class="cs-p cs-come">&#9679; Built in</span>Mods can name monsters, maps and quests rather than addresses (this project uses <a href="../formats/expansion-pack.html">TOML expansion packs</a>).</td></tr>
         <tr><th>Targeting another game on the same console</th>
-          <td data-r="Decompilation"><span class="cs-p cs-earn">&#9680; Extra work</span>The tools carry. The work does not.</td>
-          <td data-r="Static recompilation"><span class="cs-p cs-come">&#9679; Built in</span>The framework carries. A game adds config and fixes.</td>
-          <td data-r="Reimplementation"><span class="cs-p cs-against">&#9675; Poor fit</span>The <a href="reusing-for-other-ps1-games.html">low layers and the method</a> carry. The engine does not.</td></tr>
+          <td data-r="Decompilation"><span class="cs-p cs-earn">&#9680; Extra work</span>The tools can be reused. The work cannot.</td>
+          <td data-r="Static recompilation"><span class="cs-p cs-come">&#9679; Built in</span>The framework can be reused. A game adds config and fixes.</td>
+          <td data-r="Reimplementation"><span class="cs-p cs-against">&#9675; Poor fit</span>The <a href="reusing-for-other-ps1-games.html">low layers and the method</a> can be reused. The engine cannot.</td></tr>
         <tr><th>No original code executing</th>
           <td data-r="Decompilation"><span class="cs-p cs-against">&#9675; Poor fit</span>The source is derived from it.</td>
           <td data-r="Static recompilation"><span class="cs-p cs-against">&#9675; Poor fit</span>It is the original, translated.</td>
@@ -243,90 +243,70 @@
   </div>
 </section>
 
-<section class="doc-section" id="exhibits" data-doc="the-same-problems-paid-for-differently">
-  <h2>The same problems, paid for differently</h2>
-  <p>These come from the two Legaia ports. Each cost something on both sides, in a different place.</p>
-  <div class="cs-exhibits">
-    <article>
-      <h3>Battle items and CD audio</h3>
-      <div class="cs-side cs-recomp"><span>Recomp</span><p>Legaia's CD callback can wait for a vblank from inside an exception handler, an unusual pattern that showed up on battle items. Handling it in the hardware model fixed items, Spirit actions, Hyper Arts and summons together.</p></div>
-      <div class="cs-side cs-reimpl"><span>Reimplementation</span><p>No libcd runs here, so that pattern never arises. The timing that comes with it was missing too: retail battle frames <a href="../subsystems/battle-stage-camera.html">run long during a CD-XA clip</a>, five to seven vsyncs. The engine played them at the normal rate until that was measured and modelled.</p></div>
-      <p class="cs-moral">A fix in a recomp's hardware model reaches the whole game at once. A reimplementation's fixes are local and found one at a time.</p>
-    </article>
-    <article>
-      <h3>Code that is not in the executable</h3>
-      <div class="cs-side cs-recomp"><span>Recomp</span><p>The translator sees the boot executable. Overlays load at runtime into a reused window, so they are captured as they load and then compiled, or interpreted until they are. Jump tables need help too: the renderer's computed <code>jr</code> does not resolve statically.</p></div>
-      <div class="cs-side cs-reimpl"><span>Reimplementation</span><p>Overlays are <a href="static-overlay-pipeline.html">extracted from the disc</a> and read once, with no need to reach them in play. The price is bookkeeping: overlays share addresses, so <a href="../reference/re-do-not-re-walk.html">an address alone names nothing</a>, and these docs have been wrong about that.</p></div>
-      <p class="cs-moral">The recomp's problem is finding the code. The reimplementation's is knowing whose code it is reading.</p>
-    </article>
-    <article>
-      <h3>A bug no local test could see</h3>
-      <div class="cs-side cs-reimpl"><span>Reimplementation</span><p>The GTE model passed its own sweep, because the sweep agreed with the model. The screen-coordinate FIFO saturates at signed 11 bits, and nothing here knew that.</p></div>
-      <div class="cs-side cs-recomp"><span>Recomp</span><p>Running retail's code, it produced real input and output pairs from the GTE, which exposed the difference at once. Its value here was as <a href="recomp-differential.html">a second, independent execution</a>.</p></div>
-      <p class="cs-moral">Each route makes the others better. Here, each has been the other's best instrument. The engine's tooling keeps the lesson: the interpreter that runs retail routines beside their ports carries a GTE written from the hardware documentation, not from the port, because a reference copied from the code under test shares its defects.</p>
-    </article>
-  </div>
+<section class="doc-section" id="exhibits" data-doc="problems-that-both-ports-had-to-solve">
+  <h2>Problems that both ports had to solve</h2>
+  <h3 id="battle-items-and-cd-audio">Battle items and CD audio</h3>
+  <p>Legaia's CD callback can wait for a vblank inside an exception handler. Handling that in the recomp's hardware model fixed battle items, Spirit actions, Hyper Arts and summons together. The engine does not run libcd, so it never had this problem, but it also lacked the timing that comes with it. Retail's battle frames <a href="../subsystems/battle-stage-camera.html">run long during a CD-XA clip</a>, by five to seven vsyncs, and that had to be measured and modelled.</p>
+  <h3 id="code-that-is-not-in-the-executable">Code that is not in the executable</h3>
+  <p>Much of the game's code is in <em>overlays</em>, which the game loads from the disc into shared memory as it runs. The recomp's translator sees only the boot executable, so overlays are captured as they load and then compiled, or interpreted until they are. The renderer's computed <code>jr</code> jump tables do not resolve statically and need extra handling. This project <a href="static-overlay-pipeline.html">extracts them from the disc</a> and reads them once. Because overlays share addresses, it has to keep track of <a href="../reference/re-do-not-re-walk.html">which overlay an address belongs to</a>.</p>
+  <h3 id="a-defect-in-the-gte-model">A defect in the GTE model</h3>
+  <p>The GTE is the PlayStation's 3D coprocessor. The engine's model of it passed its own test sweep, because the sweep made the same mistake as the model: the screen-coordinate FIFO saturates at signed 11 bits, and neither had that. The recomp's recorded input and output pairs showed the difference, through the <a href="recomp-differential.html">recomp differential</a>. For this reason the interpreter that runs retail routines beside their ports has a GTE written from the hardware documentation and not from the port.</p>
 </section>
 
-<section class="doc-section" id="mistakes" data-doc="how-a-mistake-shows-up">
-  <h2>How a mistake shows up</h2>
-  <p>The biggest practical difference between the routes may be when you find out that somebody misread the original.</p>
+<section class="doc-section" id="mistakes" data-doc="how-mistakes-are-found">
+  <h2>How mistakes are found</h2>
   <figure class="cs-errs" aria-label="When a mistake is found under each route. In a matching decompilation, at build time. In a static recompilation, usually while playing. In a reimplementation, only by comparing with the original.">
     <div><strong>Decompilation</strong><span class="cs-when">At build time</span><span>A matching build reports that the function differs. Non-matching work gives this up.</span></div>
     <div><strong>Static recompilation</strong><span class="cs-when">Usually while playing</span><span>A crash, a freeze or a visible glitch, though timing problems can be subtle.</span></div>
     <div><strong>Reimplementation</strong><span class="cs-when">Only by comparing</span><span>The game runs and is slightly different, so the mistake appears only when measured against the original.</span></div>
   </figure>
-  <p>That third row is the real historic objection to reimplementation. Without something to compare against, you can only say it feels right.</p>
-  <p>It is also why this project spends so much on measurement: <a href="retail-oracle-method.html">the retail-oracle method</a> exists to turn that difference into a number. Even so, a score only speaks for what it sampled. A matching decompilation's proof is stronger, and nothing here replaces it.</p>
-  <h3 id="what-is-measured">What the measurement consists of</h3>
-  <p>This matters to the comparison, because one part of the measurement borrows the other routes' strength. The <a href="retail-kernel-differential.html">retail kernel differential</a> runs the original's routines off your disc in an interpreter of the PlayStation's R3000 CPU (<code>crates/retail-exec</code>), beside the Rust that ports them, on generated inputs.</p>
-  <p>That is the original's code executing, as in a recompilation, but only inside a test and one routine at a time. It asks the question a matching decompilation answers by construction, whether this function computes what the original computes, and answers it per sampled input instead of by proof, including inputs no capture ever held.</p>
-  <p>The project measures at three grains, and each is blind to something:</p>
+  <p>The third row is the usual objection to reimplementation, and the reason for <a href="retail-oracle-method.html">the retail-oracle method</a>, which measures the difference. A measurement covers only what it sampled, so a matching decompilation's proof is stronger.</p>
+  <h3 id="what-is-measured">How this project measures</h3>
+  <p>The closest this project comes to that proof is the <a href="retail-kernel-differential.html">retail kernel differential</a>. It runs the original's routines from the user's disc in an R3000 interpreter (<code>crates/retail-exec</code>), beside the Rust that ports them, on generated inputs, and compares the results. The original's code does execute there, but only inside a test and one routine at a time. A byte match proves that a function computes what the original computes; the differential tests it on sampled inputs, including ones that appear in no recording.</p>
+  <p>The project measures at three scales:</p>
   <figure class="cs-errs" aria-label="What this project measures at each grain. One routine: the original's routine run in an R3000 interpreter beside its port. One instant: a retail save state's memory and frame. A stretch of time: an emulator recording of a cast or a walk, paired frame by frame, with its sound scored beside it.">
-    <div><strong>One routine</strong><span class="cs-when">Retail's own code</span><span>Every byte the routine wrote, against the Rust kernel. Blind to when the engine calls it.</span></div>
-    <div><strong>One instant</strong><span class="cs-when">A retail save state</span><span>The frame, camera, placements and flags the state holds. Blind to time.</span></div>
+    <div><strong>One routine</strong><span class="cs-when">Retail's own code</span><span>Every byte the routine wrote, against the Rust kernel. Does not show when the engine calls it.</span></div>
+    <div><strong>One instant</strong><span class="cs-when">A retail save state</span><span>The frame, camera, placements and flags the state holds. Does not show order or timing.</span></div>
     <div><strong>A stretch of time</strong><span class="cs-when">An emulator recording</span><span>A cast or a walk, paired frame by frame on the game's clock, with sound cues and the emulator's audio output scored beside it.</span></div>
   </figure>
-  <p>Between the first two grains sit the shadow walks: a whole cast module of the original runs in the interpreter beside the engine's own state, from the cast's first pass to its end, and every pass is compared, which sees the order in which the engine calls its kernels inside that module (<a href="porting-by-reimplementation.html#step-6">step 6</a>).</p>
-  <p>Above those, a pad-only run plays New Game to the credits, which proves the game can be finished and compares nothing with retail. <a href="porting-by-reimplementation.html#coverage">The coverage map</a> lists every instrument with the gap it closes and what it stays blind to.</p>
+  <p>Testing one routine does not show when the engine calls it, or with what. The differential's shadow walks cover part of that: they run a whole cast module beside the engine's own state and compare every pass, including the order in which the engine calls its functions inside that module (<a href="porting-by-reimplementation.html#step-6">step 6</a>). Other checks compare what a player would notice:</p>
+  <ul class="bullets">
+    <li>still frames seeded from retail save states</li>
+    <li>films of a cast or a walk, paired frame by frame</li>
+    <li>sound, scored against the emulator's recorded output</li>
+    <li>a pad-only run from New Game to the credits, which shows that the game can be finished and compares nothing with retail</li>
+  </ul>
+  <p><a href="porting-by-reimplementation.html#coverage">The coverage map</a> lists every check with what it covers and what it does not.</p>
 </section>
 
-<section class="doc-section" id="quiet-defects" data-doc="three-quiet-defects-and-what-found-them">
-  <h2>Three quiet defects, and what found them</h2>
-  <p>Each of these left the game running and playable, which is the failure described above, and each was found a different way. <a href="porting-by-reimplementation.html#one-routine">One routine, end to end</a> adds a fourth, which the routine differential found on its own. Addresses are from the disassembly; the visible effects are from captures and play.</p>
-  <div class="cs-exhibits">
-    <article>
-      <h3>A caster facing the wrong way</h3>
-      <div class="cs-side"><span>Retail</span><p>Water Hazard's cast module (PROT 0956) turns the caster onto its target in arm 0, the first branch of its state machine, before the first cut. For a group target it measures the group's centroid (<code>jal 0x801DCEAC</code> at <code>0x801F73A0</code>) and takes the bearing to it plus a half turn (<code>0x801F73D4..0x801F73E4</code>). Every later shot is framed from that facing.</p></div>
-      <div class="cs-side cs-reimpl"><span>The port</span><p>The centroid went to four other modules but not to this one, so the caster turned onto the victim's seat: facing <code>2533</code> against retail's <code>2364</code>, 169 units of a 4096-unit turn (about fifteen degrees), and every shot of the cast framed off by that much.</p></div>
-      <p class="cs-moral cs-found"><strong>Found by a film, explained by the disassembly.</strong> The <a href="cast-sequence-oracle.html">cast-sequence oracle</a> showed the offset on every paired frame, and for a while these docs blamed the instrument. Reading arm 0 found the cause; two residuals written up separately, a brighter water column and a ring two frames early, were the same camera. Checking every other module that calls <code>FUN_801DCEAC</code> found the same missing turn in five more casts, and a disc-gated test now derives that list from the module bytes.</p>
-    </article>
-    <article>
-      <h3>A villager drawn as a prop</h3>
-      <div class="cs-side"><span>Retail</span><p>A field script can swap the model a placement draws (<code>CC &lt;id&gt; 50</code>). Retail allocates every placement's actor fresh on each map install from the placement header (<code>FUN_8003A1E4</code>: the header's model byte plus the bank base, stored at <code>0x8003A324</code>, then <code>jal 0x80024C88</code> at <code>0x8003A398</code>), so a swap ends with its scene.</p></div>
-      <div class="cs-side cs-reimpl"><span>The port</span><p>One long-lived table of live models by placement slot, never cleared. After a beat in <code>uru</code> that swaps slots 7 to 14, the next scene's villagers in those slots resolved the old id through the new scene's bank, and in <code>bubu1</code> one walked its loop drawn as a one-object prop.</p></div>
-      <p class="cs-moral cs-found"><strong>Found by a player, and no oracle could have.</strong> It showed only after that route, and the project owner saw it playing. The stills seed each scene fresh from a retail state, and no captured state stands in <code>bubu1</code> after that beat. Scene entry now clears the table, and a disc-gated test drives the route (<a href="../subsystems/script-vm-menuctrl.html">menu-control ops</a>).</p>
-    </article>
-    <article>
-      <h3>A second fight that remembers the first</h3>
-      <div class="cs-side"><span>Retail</span><p>Battle init allocates the battle block per fight and zeroes all of it (<code>FUN_80055B6C</code>: a <code>sw zero</code> loop at <code>0x80055F14..0x80055F24</code> bounded by <code>sltiu a1,0x1E8D</code>; the context, block base plus <code>0x37B4</code>, is stored to <code>0x8007BD24</code> at <code>0x80055EC8</code>).</p></div>
-      <div class="cs-side cs-reimpl"><span>The port</span><p>The context's mirrors live on a structure that outlives a fight, so a second fight opened on the first one's values: its first hit priced with the last strike's guard ramp, its first prompt held one pass on the last glide gate, and its frame-cost history begun where the last fight ended.</p></div>
-      <p class="cs-moral cs-found"><strong>Found by an audit against retail's allocations.</strong> A still seeds one fight from a state and cannot see it; the full-game ladder plays many fights and compares nothing with retail. Listing what retail re-allocates or zeroes at each scene and mode entry, and checking the engine field by field, did. A test now ends a fight by a flee and by a win, enters a second, and holds every field of the battle state to a fresh first entry's, each allowed difference named.</p>
-    </article>
-  </div>
-  <h3 id="what-the-three-show">What the three show</h3>
-  <p><strong>The last two are one defect class, and it belongs to this route.</strong> A decompilation or a recompilation runs retail's own allocations and zeroing loops, so it inherits every lifetime they imply. An engine that keeps one long-lived game state has to reset each field where retail re-creates it, and nothing fails when it does not. The countermeasure is an audit run against retail's allocation and clear sites.</p>
-  <p><strong>The first case shows the other half of the method.</strong> An oracle can point at a difference for a long time before anyone reads the right instructions, and the reading, not the score, settles it.</p>
+<section class="doc-section" id="quiet-defects" data-doc="three-defects-in-the-engine">
+  <h2>Three defects in the engine</h2>
+  <p>Each of these defects left the game playable, and each was found in a different way. <a href="porting-by-reimplementation.html#one-routine">One routine, end to end</a> describes a fourth, found by the kernel differential. Addresses are from the disassembly; the visible effects are from captures and play.</p>
+  <h3 id="a-caster-facing-the-wrong-way">A caster facing the wrong way</h3>
+  <p>Water Hazard is a monster spell whose presentation is the cast module in PROT 0956. Arm 0, the first branch of the module's state machine, turns the caster onto its target before the first cut. For a group target it measures the group's centroid (<code>jal 0x801DCEAC</code> at <code>0x801F73A0</code>) and takes the bearing to it plus a half turn (<code>0x801F73D4..0x801F73E4</code>). Every later shot is framed from that facing.</p>
+  <p>The port passed the centroid to four other modules but not to this one, so the caster turned towards the victim's seat. It faced <code>2533</code> against retail's <code>2364</code>, which is 169 units of a 4096-unit turn (about fifteen degrees), and every shot of the cast was framed off by that much.</p>
+  <p>The <a href="cast-sequence-oracle.html">cast-sequence oracle</a> showed the offset on every paired frame, but these docs at first attributed it to the instrument. Reading arm 0 gave the cause. Two other differences that had been written up separately, a brighter water column and a ring two frames early, came from the same camera error. Five more casts whose modules call <code>FUN_801DCEAC</code> had the same missing turn. A disc-gated test now derives that list from the module bytes (<a href="../subsystems/cast-module.html">cast modules</a>).</p>
+  <h3 id="a-villager-drawn-as-a-prop">A villager drawn as a prop</h3>
+  <p>A field script can swap the model that a placement draws (<code>CC &lt;id&gt; 50</code>). Retail allocates every placement's actor again on each map install, from the placement header (<code>FUN_8003A1E4</code>: the header's model byte plus the bank base, stored at <code>0x8003A324</code>, then <code>jal 0x80024C88</code> at <code>0x8003A398</code>). A swap therefore ends with its scene.</p>
+  <p>The port keeps one table of live models by placement slot and never cleared it. A beat in <code>uru</code> swaps the models of slots 7 to 14. Afterwards, the next scene's villagers in those slots looked up the old id in the new scene's bank, and in <code>bubu1</code> one of them walked its loop drawn as a one-object prop.</p>
+  <p>The project owner found this while playing. It appears only after that route. The stills seed each scene from a retail state, and no captured state stands in <code>bubu1</code> after that beat, so no check could have shown it. Scene entry now clears the table, and a disc-gated test drives the route (<a href="../subsystems/script-vm-menuctrl.html">menu-control ops</a>).</p>
+  <h3 id="battle-state-kept-between-fights">Battle state kept between fights</h3>
+  <p>Retail's battle init allocates the battle block for each fight and zeroes all of it (<code>FUN_80055B6C</code>: a <code>sw zero</code> loop at <code>0x80055F14..0x80055F24</code> bounded by <code>sltiu a1,0x1E8D</code>; the context, block base plus <code>0x37B4</code>, is stored to <code>0x8007BD24</code> at <code>0x80055EC8</code>). The engine keeps its copies of that context on a structure that outlives a fight, so a second fight started with values from the first:</p>
+  <ul class="bullets">
+    <li>its first hit was priced with the last strike's guard ramp</li>
+    <li>its first prompt waited one pass on the last fight's camera glide</li>
+    <li>its frame-cost history began where the last fight had ended</li>
+  </ul>
+  <p>A still seeds one fight from a state, so it cannot show this. The full-game ladder plays many fights but compares nothing with retail. The defect was found by listing what retail allocates or zeroes at each scene and mode entry, and checking the engine field by field (<a href="https://github.com/AndrewAltimit/legend-of-legaia-re/blob/main/docs/tooling/live-audit-triage/unset-state.md#state-a-scene-change-carries" target="_blank" rel="noopener">state a scene change carries</a>). A test now ends one fight by fleeing and one by winning, enters another, and compares every field of the battle state with a fresh first entry. Each allowed difference is named.</p>
+  <h3 id="what-the-three-show">What the defects have in common</h3>
+  <p>The last two have the same cause, which is specific to reimplementation. A decompilation or a recompilation runs retail's own allocations and zeroing loops, so its state is reset where retail's is. An engine with one long-lived game state has to reset each field itself, and nothing fails when it does not. The audit against retail's allocation and clear sites checks for that.</p>
+  <p>The first defect shows that a score can point at a difference without giving its cause. Only reading the instructions settled it.</p>
 </section>
 
 <section class="doc-section" id="ai" data-doc="why-reimplementation-is-more-viable-now">
   <h2>Why reimplementation is more viable now</h2>
-  <p>Reimplementation has had two standing problems: years of labour before the first reward, and differences from the original that go unnoticed. Both have become more tractable, for connected reasons.</p>
-  <ul class="bullets">
-    <li><strong>The labour is the kind coding agents can do at volume, provided each result is checked against something outside the agent.</strong> Reading a routine, writing the equivalent function, wiring it up, and repeating that across a whole game was the cost. By hand, that work is measured in years: OpenLoco finished reimplementing its game in C++ only in December 2025.</li>
-    <li><strong>The instruments have got cheap to build.</strong> Scriptable emulators, readable save states and headless Ghidra existed already. What a small project could not afford was the software on top: state readers, scoring channels, ratchets and replay. An agent can write those too.</li>
-    <li><strong>Those two fit together.</strong> An agent is a fast and confident writer, and unnoticed differences are what a fast, confident writer produces. A reimplementation with measurement gives that writer something external to answer to.</li>
-  </ul>
+  <p>Reimplementation has had two main problems: years of work before the game is playable, and differences from the original that nobody notices. By hand the work takes many years: OpenLoco finished reimplementing its game in C++ only in December 2025.</p>
+  <p>Coding agents help with both. The work consists of reading a routine, writing the equivalent, connecting it and repeating, and an agent can do that at volume if each result is checked against something outside the agent. The checking tools (state readers, scoring channels, ratchets, replay) are software that an agent can also write. Scriptable emulators, readable save states and headless Ghidra existed already. The checks are necessary because an agent works fast and can be confidently wrong. People still capture the original running, decide what counts as right, and judge whether a passing test measures anything.</p>
   <figure class="diagram dg-has-alt">
     <svg viewBox="0 0 1000 256" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="The working loop. An agent reads the original's code and writes an equivalent routine. Build, test and layering gates check it. Retail oracles score it against the original. A ratchet accepts a rise or requires a recorded reason for a fall. Divergences go back to the agent as the next job. Beneath the loop, a human sets goals, captures retail states, plays the game and reviews, and disproved readings go into a register that every later run reads.">
       <defs><marker id="cs-a" class="dg-arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0,0 L10,5 L0,10 z"/></marker></defs>
@@ -341,7 +321,7 @@
       <rect class="dg-group" x="10" y="160" width="980" height="38" rx="5"/><text class="dg-sub" x="500" y="184" style="font-size:13px">a register of disproved readings and an evidence grade on every claim, read by each later run</text>
       <rect class="dg-node-warn" x="10" y="206" width="980" height="40" rx="5"/><text class="dg-label" x="500" y="232" style="font-size:14px">A person: sets the goal, captures the original running, plays the game, decides what counts</text>
     </svg>
-    <figcaption>The agent is inside the loop. The ground truth is not. This project's version is <a href="retail-oracle-method.html">the retail-oracle method</a>.</figcaption>
+    <figcaption>The agent works inside the loop, and the original it is compared with stays outside. This project's version is <a href="retail-oracle-method.html">the retail-oracle method</a>.</figcaption>
   </figure>
   <div class="dg-alt-narrow">
     <p>The loop the agent runs:</p>
@@ -357,66 +337,56 @@
       <li>a register of disproved readings and an evidence grade on every claim, read by each later run;</li>
       <li>a person, who sets the goal, captures the original running, plays the game and decides what counts.</li>
     </ul>
-    <p class="caption">The agent is inside the loop. The ground truth is not. This project's version is <a href="retail-oracle-method.html">the retail-oracle method</a>.</p>
+    <p class="caption">The agent works inside the loop, and the original it is compared with stays outside. This project's version is <a href="retail-oracle-method.html">the retail-oracle method</a>.</p>
   </div>
   <div class="cs-two">
     <div>
       <h3>What got cheaper</h3>
       <ul class="bullets">
         <li>Reading a routine and writing its equivalent.</li>
-        <li>Wiring, and the sweeps nobody wants to do by hand.</li>
+        <li>Connecting it to the engine, and repeating one check across the whole game.</li>
         <li>Single-purpose tools, written for one question.</li>
         <li>Docs that stay current because they are written with the change.</li>
       </ul>
     </div>
     <div>
-      <h3>What did not</h3>
+      <h3>What did not get cheaper</h3>
       <ul class="bullets">
         <li>Retail captures, many of which need someone on the pad.</li>
         <li>Deciding what counts as right, and which scores to trust.</li>
-        <li>Noticing that a green test measures nothing.</li>
-        <li>Standing in a community that may not want this.</li>
+        <li>Noticing that a passing test measures nothing.</li>
+        <li>Acceptance in a community that may not want this.</li>
       </ul>
     </div>
   </div>
-  <p><strong>This is not an argument that AI favours reimplementation alone.</strong> This project is written with Claude Code. So was the <a href="https://1379.tech/i-built-a-ps1-static-recompiler-with-no-prior-experience-and-claude-code/" target="_blank" rel="noopener">prototype of PSXRecomp</a>, by an author with no compiler background, who adds that "the process still requires significant human oversight".</p>
-  <p>Matching decompilation may have the best signal of the three, since a byte match is an unambiguous score: <a href="https://blog.chrislewis.au/decompiling-a-nintendo-64-game-in-84-days/" target="_blank" rel="noopener">Chris Lewis</a> matched one N64 game in 84 days against 596 for its sequel, with a different compiler and prior experience in the mix, and estimates it would have stalled around 89-90% without human experts. His 2025 view was that "We're a long way from 'vibe coding' being viable for matching decompilation."</p>
-  <p>The narrower claim is the one this case supports: all three routes got cheaper, and reimplementation had the most to gain, because labour was the thing that ruled it out for small teams. It need no longer be a commitment of many years.</p>
-  <p>It is still a lot of careful work. Human judgment remains in the loop, and a project that skipped the measurement half would be producing exactly what its critics expect. The <a href="../reference/re-do-not-re-walk.html">register of disproved readings</a> is a public record of how plausibly wrong a reading can be.</p>
+  <p>The other routes benefit from AI as well. This project is written with Claude Code, and so was the <a href="https://1379.tech/i-built-a-ps1-static-recompiler-with-no-prior-experience-and-claude-code/" target="_blank" rel="noopener">PSXRecomp prototype</a>, by an author with no compiler background, who adds that "the process still requires significant human oversight". Matching decompilation gives an agent an unambiguous score: <a href="https://blog.chrislewis.au/decompiling-a-nintendo-64-game-in-84-days/" target="_blank" rel="noopener">Chris Lewis</a> matched one N64 game in 84 days against 596 for its sequel, with a different compiler and prior experience in the mix. He estimates that it would have stalled around 89-90% without human experts, and his 2025 view was that "We're a long way from 'vibe coding' being viable for matching decompilation." All three routes became cheaper. Reimplementation gained the most, because the amount of work was what ruled it out for small teams.</p>
+  <p>It is still a lot of careful work, and it depends on the measurements. The <a href="../reference/re-do-not-re-walk.html">register of disproved readings</a> records how often a plausible reading of the code was wrong.</p>
   <div class="callout callout-warn">
-    <div class="callout-title">The community cost is real</div>
-    <p><a href="https://decomp.dev/" target="_blank" rel="noopener">decomp.dev</a> is sunsetting its main index, writing that AI "can expedite the decompilation process in a significant way" with the right guidance and that "the community aspect of decompilation has been broken". DarioSamo, who led Banjo: Recompiled, <a href="https://www.videogameschronicle.com/news/banjo-kazooie-pc-port-decomp-developer-says-ai-generated-pc-ports-are-a-race-to-the-bottom-and-disrespectful/" target="_blank" rel="noopener">declined</a> "a race to the bottom" with AI-generated ports. Severed Chains states "AI was not used to create this project", which is a useful reminder that a reimplementation has never needed it. Work built on other people's research owes those people credit, and this one tries to pay it in its <a href="../reference/index.html#acknowledgments">acknowledgments</a>.</p>
+    <div class="callout-title">The cost to the community</div>
+    <p><a href="https://decomp.dev/" target="_blank" rel="noopener">decomp.dev</a> is sunsetting its main index, writing that AI "can expedite the decompilation process in a significant way" with the right guidance and that "the community aspect of decompilation has been broken". DarioSamo, who led Banjo: Recompiled, <a href="https://www.videogameschronicle.com/news/banjo-kazooie-pc-port-decomp-developer-says-ai-generated-pc-ports-are-a-race-to-the-bottom-and-disrespectful/" target="_blank" rel="noopener">declined</a> "a race to the bottom" with AI-generated ports. Severed Chains states "AI was not used to create this project", and earlier reimplementations did not use it either. The people whose research this project builds on are credited in its <a href="../reference/index.html#acknowledgments">acknowledgments</a>.</p>
   </div>
 </section>
 
 <section class="doc-section" id="choosing" data-doc="choosing-a-route">
   <h2>Choosing a route</h2>
-  <p>The right route depends on what you want from the game:</p>
   <div class="cs-choose">
-    <div><strong>You want the game on modern machines, as it was</strong><span>Static recompilation, if a framework for the console exists. Nothing here competes with it on speed.</span></div>
-    <div><strong>You want to know exactly what the code says</strong><span>Matching decompilation, if the compiler can be pinned down.</span></div>
-    <div class="cs-this"><strong>You want the game to become more than it was</strong><span>Reimplementation, especially if much of the game is data, the target cannot carry its code, and you can measure against the original.</span></div>
-    <div><strong>You want to play it tonight</strong><span>An emulator, or an official release if there is one.</span></div>
+    <div><strong>You want the game on modern machines, as it was</strong><span>Static recompilation, if a framework for the console exists. It gets there fastest.</span></div>
+    <div><strong>You want to know exactly what the code says</strong><span>Matching decompilation, if the compiler can be identified.</span></div>
+    <div class="cs-this"><strong>You want to extend the game</strong><span>Reimplementation, especially if much of the game is data, the target cannot carry its code, and you can measure against the original.</span></div>
+    <div><strong>You want to play it today</strong><span>An emulator, or an official release if there is one.</span></div>
   </div>
-  <p>The routes also combine. This project uses:</p>
-  <ul class="bullets">
-    <li>a <a href="recomp-differential.html">recomp as an oracle</a>;</li>
-    <li>Ghidra's output as a pointer;</li>
-    <li>an emulator as the judge;</li>
-    <li>the original's own routines, run in an interpreter, as the check on each port.</li>
-  </ul>
-  <p>A matching decompilation of Legaia would be a better reference than any of them.</p>
+  <p>The routes can be combined. This project compares its output with the recomp and with an emulator, uses Ghidra's decompiled C to find its way around the code, and checks ports against the original's own routines in an interpreter. A matching decompilation of Legaia would be a better reference than any of these.</p>
 </section>
 
-<section class="doc-section" id="limits" data-doc="what-this-case-cannot-show">
-  <h2>What this case cannot show</h2>
+<section class="doc-section" id="limits" data-doc="limits-of-this-comparison">
+  <h2>Limits of this comparison</h2>
   <ul class="bullets">
-    <li><strong>It is one game</strong>, and a heavily data-driven one, which flatters this route.</li>
-    <li><strong>The two efforts are shaped differently.</strong> PSXRecomp is a general framework serving several games, and this repository is about one. Neither side has logged hours, so no labour comparison is possible.</li>
-    <li><strong>There is no third column.</strong> As far as this project knows there is no public decompilation of Legaia, so that route is argued from other games.</li>
-    <li><strong>"Reaches the credits" is not "identical to retail".</strong> Parity is measured over what the corpus has sampled, and it <a href="retail-compare.html">is still being worked on</a>.</li>
-    <li><strong>Both projects are moving.</strong> This is a snapshot, and the modding comparison in particular will change as the recomp's work ships.</li>
-    <li><strong>The author has a side.</strong> This page is written by the project it argues for. The links are there so that you can check.</li>
+    <li>It covers one game. That game is heavily data-driven, which favours reimplementation.</li>
+    <li>The two projects differ in scope. PSXRecomp is a general framework, and this repository covers one game. Neither logged hours, so the amount of work cannot be compared.</li>
+    <li>As far as this project knows, there is no public decompilation of Legaia, so that route is described from other games.</li>
+    <li>An engine that reaches the credits can still differ from retail. Parity is measured over what has been sampled, and <a href="retail-compare.html">that work continues</a>.</li>
+    <li>Both projects are still changing.</li>
+    <li>This page is written by one of the two projects it compares. The links are there so that you can check.</li>
   </ul>
 </section>
 

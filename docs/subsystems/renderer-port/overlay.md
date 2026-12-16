@@ -2,7 +2,7 @@
 
 Part of [the port's wgpu renderer](../renderer-port.md): how the composited screen primitives, text and sprites draw over the scene.
 
-**One stage for every window size.** Every 2D draw and the 3D pass's
+One stage for every window size. Every 2D draw and the 3D pass's
 viewport (`scene_viewport_for`) sit on the 320x240 stage
 `pause_menu::stage_transform` centres at the largest integer scale the
 surface holds, up to `BOOT_UI_STAGE_MAX_SCALE` (16x). The frame around it is
@@ -10,7 +10,7 @@ therefore under one stage step on each axis: a 960x720 window on a 2x HiDPI
 desktop (1920x1440) is the stage at 6x with no border, and a 1.5x one
 (1440x1080) is 4x inside an 80 / 60 px frame.
 
-**The tint is retail's, 5-bit.** The text / sprite shader tints every quad
+The tint is retail's, 5-bit. The text / sprite shader tints every quad
 through `ui_tint` - WGSL generated from `legaia_render_kernels::ui_tint`, the
 same kernel the browser page tints its atlas copies with: the texel truncated
 to 5 bits, times the colour, truncated again (`(T5 * C) >> 7`), and a font
@@ -84,7 +84,7 @@ this variant is where the halves meet.
 
 <a id="a-casts-frames-build-on-earlier-ones"></a>
 
-**A cast's frames build on earlier ones.** A retail battle frame's farthest bucket
+A cast's frames build on earlier ones. A retail battle frame's farthest bucket
 holds an opaque black rect, and an arm that arms the wash has it hold the subtractive
 quad instead, so that frame's additive layers sum over the frames before
 ([cast modules](../cast-module/port-presentation.md)). The quad's colour is the armed
@@ -128,7 +128,7 @@ retail's other page still held the dark frame before the arm (luma `231` against
 
 <a id="a-super-arts-frames-build-on-earlier-ones"></a>
 
-**A Super Art's frames do too.** The cast modules are not the only arm. The tint
+A Super Art's frames do too. The cast modules are not the only arm. The tint
 pass `FUN_80050120` ends on its own one (`0x80050840..0x800508B4`): when the
 backdrop pair's weight `+0x78` reads the full `0x1000`, the pass has just skipped
 its colour stores (bit 3 of `0x1F800394` clear, the ambient on its floor) and

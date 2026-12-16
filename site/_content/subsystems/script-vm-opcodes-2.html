@@ -1,11 +1,11 @@
 <header class="page-header">
   <div class="breadcrumb"><a href="../index.html">home</a> &middot; <a href="index.html">subsystems</a> &middot; <a href="script-vm.html">field / event VM</a> &middot; <a href="script-vm-opcodes.html">opcode reference</a> &middot; opcodes 0x43 to 0x4F</div>
   <h1>Field VM opcode reference: <code>0x43</code> to <code>0x4F</code>, and the branch encodings</h1>
-  <p class="lede">The second half of the <a href="script-vm-opcodes.html">field VM opcode reference</a>: the actor-control sub-dispatcher <code>0x43</code>, the record-spawn, camera, sub-screen, wait and compare opcodes <code>0x44</code> to <code>0x4F</code>, and every arm that moves the script&rsquo;s program counter. Read the <a href="script-vm.html">tour</a> first; the notation these entries use is defined under <a href="script-vm-opcodes.html#reading">how to read an entry</a> on the first half, which also carries opcodes <code>0x21</code> to <code>0x42</code>.</p>
+  <p class="lede">The second half of the <a href="script-vm-opcodes.html">field VM opcode reference</a>: the actor-control sub-dispatcher <code>0x43</code>, the record-spawn, camera, sub-screen, wait and compare opcodes <code>0x44</code> to <code>0x4F</code>, and every arm that moves the script&rsquo;s program counter. Read the <a href="script-vm.html">overview</a> first; the notation these entries use is defined under <a href="script-vm-opcodes.html#reading">how to read an entry</a> on the first half, which also carries opcodes <code>0x21</code> to <code>0x42</code>.</p>
 </header>
 
 <section class="doc-section" id="0x43-actor_ctrl---sub-dispatcher">
-  <h2><span id="op-0x43"></span><code>0x43</code> ACTOR_CTRL: a sub-dispatcher of 22 sub-ops</h2>
+  <h2><span id="op-0x43"></span><code>0x43</code> ACTOR_CTRL</h2>
   <p>Op <code>0x43</code> is keyed on its first operand byte. Its sub-ops are the things a cutscene does to an actor or to the screen that no simpler op covers: throwing an actor through the air, bending the camera as the player crosses a zone, breaking a model into triangles, and the picture-and-credits widgets of the ending.</p>
   <p>The arm (<code>0x801DF354</code>, reached through the main jump-table slot for opcode <code>0x43</code> at <code>0x801CECC0</code>) bounds-checks the sub-op (<code>&lt; 0x16</code>) and jumps through the 22-entry jump table at <code>0x801CEDA8</code> (PROT 0897 file offset <code>0x590</code>, base <code>0x801CE818</code>).</p>
   <div class="table-wrap">
@@ -26,7 +26,7 @@
   </table>
   </div>
 
-  <h3 id="0x43-sub-01ab---scripted-arc-jump"><code>0x43</code> sub-0 / 1 / A / B: the scripted arc jump</h3>
+  <h3 id="0x43-sub-01ab---scripted-arc-jump"><code>0x43</code> sub-0 / 1 / A / B: scripted arc jump</h3>
   <p>These four sub-ops send an actor along an arc to a landing point, on the same curve as the player&rsquo;s ledge hop. The op halts the actor, spawns a helper that moves it along the curve every frame, and a second helper releases the halt when it lands.</p>
   <div class="byte-map">
     <div class="bm-cell bm-accent" style="--w:1"><span class="bm-off">+0</span><span class="bm-name">43</span><span class="bm-size">op</span></div>
@@ -39,7 +39,7 @@
   </div>
   <p class="dg-note">Offsets from the opcode byte. The text below counts from the sub-op byte, so <code>apex</code> is operand <code>+3</code>, <code>frames</code> is <code>+5</code> and <code>y</code> is <code>+7</code>.</p>
 
-  <h4 id="arc-acquire">Step one: acquire the halt</h4>
+  <h4 id="arc-acquire">Acquiring the halt</h4>
 <pre><code>// Acquire halt if not already halted (or if system channel can override):
 if (((ctx[+0x94] != 0) || ctx == _DAT_8007C364) &amp;&amp;
     (((ctx[+0x10] &amp; 0x400) == 0) || (_DAT_801C6EA4[+8] != 0))) {
@@ -53,16 +53,16 @@ if (((ctx[+0x94] != 0) || ctx == _DAT_8007C364) &amp;&amp;
     }
 }</code></pre>
   <p>If the halt was <em>not</em> acquired the arm takes <code>j 0x801DEE4C</code>, which restores <code>s8</code> from the invocation&rsquo;s entry PC (<code>s4</code>) instead of advancing.</p>
-  <p><strong>The halt bits do not stop the context that issued the op.</strong> The arm exits past the op (<code>0x801DF5B8</code>) and the record keeps stepping. Only an <strong>extended</strong> op naming the halted actor waits, through the dispatcher prelude (<code>0x801DE90C..0x801DE944</code>), and <code>B2 F8 0A</code> clears the bit itself.</p>
+  <p>The halt bits do not stop the context that issued the op. The arm exits past the op (<code>0x801DF5B8</code>) and the record keeps stepping. Only an <strong>extended</strong> op naming the halted actor waits, through the dispatcher prelude (<code>0x801DE90C..0x801DE944</code>), and <code>B2 F8 0A</code> clears the bit itself.</p>
   <p class="provenance">Capture, a breakpoint on the VM slice entry: <code>town01</code> <code>P2[12]</code> runs <code>C3 F8 01 ..</code> and then <code>4A 18 00</code> the same game frame, its wait counting while the player flies.</p>
 
-  <h4 id="arc-landing">Step two: decode the landing point</h4>
+  <h4 id="arc-landing">Decoding the landing point</h4>
   <ul class="bullets">
     <li>If <code>pbVar47[1] == 0 &amp;&amp; pbVar47[2] == 0</code> (both tile bytes zero): use the context&rsquo;s current position (read <code>+0x14/+0x16/+0x18</code>), and store the negated Y at <code>ctx[+0x8E]</code>.</li>
     <li>Otherwise: decode the target X and Z from the operand bytes via <code>(b &amp; 0x7F) * 0x80 + 0x40</code> (or <code>+0x80</code> if the high bit is set), and call <code>func_0x80019278(ctx)</code> for the collision lookup of Y.</li>
   </ul>
 
-  <h4 id="arc-operands">The halfwords are arc parameters, and none is a resume PC</h4>
+  <h4 id="arc-operands">Arc parameters</h4>
   <p>All three halfwords go through the unaligned signed-16 reader <code>FUN_8003CE9C</code> and end up as arguments to the arc-hop spawner <code>FUN_801D25EC</code>:</p>
   <ul class="bullets">
     <li><code>+3</code> and <code>+5</code> are its <code>a2</code> / <code>a3</code>. They are read at <code>0x801DF54C</code> / <code>0x801DF558</code> on the non-player arm and at <code>0x801DF57C</code> / <code>0x801DF588</code> on the player one.</li>
@@ -72,7 +72,7 @@ if (((ctx[+0x94] != 0) || ctx == _DAT_8007C364) &amp;&amp;
   <p><code>urudre2</code> <code>P2[9]</code>&rsquo;s <code>C3 2B 0A 76 70 50 00 32 00 A0</code> therefore names <code>Y = -160</code>, not <code>PC = 160</code>.</p>
   <p class="provenance">See <code>ghidra/scripts/funcs/overlay_0897_801de840.txt</code>.</p>
 
-  <h4 id="arc-is-jump">The op is a scripted jump</h4>
+  <h4 id="arc-is-jump">Arc motion</h4>
 <pre class="formula">FUN_801D25EC(actor, &amp;landing, apex = +3, frames = +5, release_ctx, 0x400, follow)</pre>
   <p>The call (<code>jal</code> at <code>0x801DF5AC</code>) builds the same quadratic-Bezier clip as the player&rsquo;s ledge hop: a peak <code>apex</code> units above the higher endpoint, and a cursor step of <code>0x1000 / frames</code>. Two helpers carry it:</p>
   <ul class="bullets">
@@ -109,12 +109,12 @@ if (((ctx[+0x94] != 0) || ctx == _DAT_8007C364) &amp;&amp;
   <p>The watcher calling it every frame therefore hands the camera back to the follow step for the length of a sub-<code>1</code> / <code>0xB</code> player arc, cutscene or not.</p>
   <p class="provenance">Port: <code>World::script_arc_follow_camera</code> is true while such an arc flies, and the camera&rsquo;s tick runs its follow writeback and zone step through a cutscene for those frames, without the snap a cutscene hand-back takes (the watcher never calls <code>FUN_801DB8EC</code>). A glide in flight keeps the frame.</p>
 
-  <h4 id="arc-refuse">The acquire refuses an actor already mid-arc</h4>
+  <h4 id="arc-refuse">An actor already in an arc</h4>
   <p>The arm&rsquo;s acquire (<code>0x801DF384..0x801DF40C</code>) fails when the target carries the halt bit <code>0x400</code> and the scene word <code>*(_DAT_801C6EA4) + 8</code> is zero. A failed acquire leaves the PC on the instruction (<code>beqz v0, 0x801DEE4C</code>; <code>0x801DEE4C</code> is <code>move s8, s4</code>). The op waits and retries; it is never skipped.</p>
   <p>The scene word is non-zero only while a placement&rsquo;s spawn section is being pre-run. It is set and cleared around the spawn loop at SCUS <code>0x8003B73C</code> / <code>0x8003B928</code>, and around the two field-VM re-runs at <code>0x801E2820</code> / <code>0x801E2BBC</code>.</p>
   <p class="provenance">Port: the engine reads the halt it can see, an arc still in flight on that actor (<code>World::script_arc_target_halted</code>, the <code>FieldHaltHost::arc_target_halted</code> hook), and the VM returns <code>Halt</code> at the op on any refusal. The acquire&rsquo;s other clause (an NPC target with no <code>+0x94</code> owner) is not modelled.</p>
 
-  <h4 id="arc-second">A second arc flies beside the first</h4>
+  <h4 id="arc-second">Two arcs at once</h4>
   <p><code>FUN_801D25EC</code> allocates a fresh helper and watcher pair (<code>0x801D2634</code>, <code>0x801D2760</code>) and looks for no helper already on the parent. Each helper writes its parent&rsquo;s position every frame until it retires.</p>
   <p>The acquire refuses only a target that still carries <code>0x400</code>. So a record that drops the bit with <code>32 &lt;id&gt; 0A</code> can arc the actor again mid-flight.</p>
   <p><code>edson</code> <code>P2[0]</code> does exactly that to flat <code>12</code>:</p>
@@ -131,7 +131,7 @@ if (((ctx[+0x94] != 0) || ctx == _DAT_8007C364) &amp;&amp;
     <p>The engine keeps every arc it starts (<code>World::start_field_script_arc</code>) and steps them in start order, so during an overlap the later arc writes last. Which helper retail ticks last there is not measured.</p>
   </aside>
 
-  <h4 id="arc-walk-order">The pair is first visited a frame late, and outlives its landing</h4>
+  <h4 id="arc-walk-order">First and last frame of a pair</h4>
   <p><code>FUN_801D25EC</code> links the helper and the watcher on list <code>0</code> (<code>FUN_80020DE0</code> with <code>_DAT_8007C34C</code>), at its tail (<code>FUN_80020454</code>). The walk <code>FUN_8002519C</code> reads a node&rsquo;s next pointer before it runs the node (<code>0x800251D8</code>), so a pair a record context links while nothing stands behind it is past the walk&rsquo;s end: its first step is on the next game frame. A placement&rsquo;s or a talk&rsquo;s record runs on list <code>2</code>, after list <code>0</code>, and its pair waits the same way.</p>
   <p>On the landing frame the helper and the watcher both set their dead bit <code>8</code>. The next walk marks each freed (<code>0x2000000</code>) and the one after unlinks it (<code>0x800251E8..0x800252A8</code>). For those two frames, as for the whole flight, the pair is a node behind the records, so a node a record links then (a camera mover, <code>FUN_801DD310</code>) is reached on the frame that links it. A node the same slice linked ahead of it does not count: the walk read the record&rsquo;s next pointer before the record ran.</p>
   <p>A pool actor a record spawned retires the same way: an op-<code>0x34</code> colour tween (<code>FUN_801DDC20</code>) that sets its dead bit stays linked behind the records for the two walks that free it, and a pair a record links then is reached on its arming frame. <code>nivora_cutscene_delilas_intro</code>&rsquo;s flat-<code>85</code> record arcs flat <code>32</code> at vsync <code>1886</code> with its tween still linked dead (<code>+0x10 = 0x02000008</code> on the state at <code>1885</code>, <code>retail-exec actor-ticks</code>), and the one-step arc lands on the arming frame; the record moves on at <code>1888</code> (<code>FieldVmState::dead_pool_slices</code>).</p>
@@ -222,7 +222,7 @@ if (((ctx[+0x94] != 0) || ctx == _DAT_8007C364) &amp;&amp;
   </ol>
   <p><code>43 08</code> (<code>0x801DF7AC</code>) zeroes <code>+0x6D</code> and <code>+0x7A</code>.</p>
 
-  <h4 id="shatter-draw">What the ramp does to the draw</h4>
+  <h4 id="shatter-draw">Effect on the draw</h4>
   <p>While <code>+0x7A</code> is non-zero, the object draw (<code>FUN_8001B964</code> on the field, <code>FUN_80048A08</code> in battle) hands each object to the shatter renderer <code>FUN_80029888</code> with <code>+0x7A | row[+8] &lt;&lt; 16</code>, instead of to the plain dispatcher. The shatter renderer breaks the model into its triangles, and each triangle:</p>
   <ul class="bullets">
     <li>spins about its own centroid (<code>RotMatrix(a, 0, a)</code>, <code>a = +0x7A &lt;&lt; 4</code>), or does not spin under flag <code>0x10000</code>;</li>
@@ -240,7 +240,7 @@ if (((ctx[+0x94] != 0) || ctx == _DAT_8007C364) &amp;&amp;
     <dd>The battle reads the same row table: the Jette hook stages its row <code>2</code> there.</dd>
   </dl>
 
-  <h3 id="0x43-sub-36---the-camera-register-zone-ramp"><code>0x43</code> sub-3..6: the camera-register zone ramp</h3>
+  <h3 id="0x43-sub-36---the-camera-register-zone-ramp"><code>0x43</code> sub-3..6: camera-register ramp</h3>
   <p>These sub-ops tie one camera parameter to the player&rsquo;s position. While the player stands inside a rectangle of tiles, the parameter slides between two values as he walks through it.</p>
   <div class="byte-map">
     <div class="bm-cell bm-accent" style="--w:1"><span class="bm-off">+0</span><span class="bm-name">43</span><span class="bm-size">op</span></div>
@@ -259,7 +259,7 @@ if (((ctx[+0x94] != 0) || ctx == _DAT_8007C364) &amp;&amp;
     <li>Both halfwords come through <code>FUN_8003CE9C</code> and are sign-extended, so a ramp may run downward.</li>
   </ul>
 
-  <h4 id="ramp-registers">The four destinations are camera-configuration registers</h4>
+  <h4 id="ramp-registers">Destination registers</h4>
   <p>All four are <strong>field camera-configuration registers</strong>. The field-overlay camera composer (<code>0x801DABA4</code> in PROT 0897) reads them into the same camera descriptor whose ten fields are the retail camera globals.</p>
   <div class="table-wrap">
   <table class="compact">
@@ -276,7 +276,7 @@ if (((ctx[+0x94] != 0) || ctx == _DAT_8007C364) &amp;&amp;
   <p>Every decoded on-disc site is sub-3, a <strong>projection ramp</strong>: the field of view opens or closes as the player crosses the zone. The two decoded sites are <code>retockin</code> (Ratayu) <code>P1[0]</code> and its ending twin <code>edretoin</code> <code>P1[0]</code>, the same <code>43 03 0E 5A 13 5F 58 01 A0 00</code>.</p>
   <p class="provenance">Ports: <code>engine-field::register_ramp</code> (spawn + record), <code>World::tick_register_ramps</code> (the handler), <code>Camera::tick_globals</code> (the consumer).</p>
 
-  <h4 id="ramp-lifetime">A ramp lives until the scene does</h4>
+  <h4 id="ramp-lifetime">Lifetime of a ramp</h4>
   <p>Nothing counts down. Two things end a ramp, and both belong to a scene load:</p>
   <ul class="bullets">
     <li>The MAN loader&rsquo;s second retire sweep (<code>0x8003B414..0x8003B43C</code> in <code>FUN_8003AEB0</code>) ORs the kill bit into every node whose <code>+0x0C</code> is <code>0x80037018</code>.</li>
@@ -288,7 +288,7 @@ if (((ctx[+0x94] != 0) || ctx == _DAT_8007C364) &amp;&amp;
     <p>These sub-ops are not a &ldquo;sound register ramp&rdquo; that writes four target values over a <code>ticks</code> duration with a <code>curve</code>. That reading is retired; see <a href="../reference/re-do-not-re-walk.html">the falsified-claims register</a>.</p>
   </aside>
 
-  <h3 id="0x43-sub-0x100x15---screen-widget-family--vram-blit"><code>0x43</code> sub-0x10..0x15: the ending&rsquo;s screen widgets and a VRAM copy</h3>
+  <h3 id="0x43-sub-0x100x15---screen-widget-family--vram-blit"><code>0x43</code> sub-<code>0x10..0x15</code>: screen widgets and VRAM copy</h3>
   <p>These sub-ops are the script-side drivers of the <strong>screen-effect widget family</strong> in PROT 0900 (the consumers are listed on the <a href="move-vm.html">move VM</a> page; engine port <code>engine-effects::screen_fx</code>), plus one op that copies a rectangle of video memory. Entries <code>0x10..0x15</code> of the jump table land on the arms below.</p>
   <div class="table-wrap">
   <table class="stack">
@@ -309,11 +309,11 @@ if (((ctx[+0x94] != 0) || ctx == _DAT_8007C364) &amp;&amp;
     <li><strong><code>0x11</code>, screen-mask (iris) rectangle tween.</strong></li>
     <li><strong><code>0x12</code>, a GP0 <code>0x80</code> VRAM-to-VRAM rectangle copy</strong> into ordering-table slot 6. <a href="#vram-copy">Detail below</a>.</li>
     <li><strong><code>0x13</code>, image-panel spawn.</strong> The record is read from operand+1.</li>
-    <li><strong><code>0x14</code>, panel move / scale.</strong> <code>scale</code> is 4.12 fixed point.</li>
+    <li><code>0x14</code>, panel move / scale. <code>scale</code> is 4.12 fixed point.</li>
     <li><strong><code>0x15</code>, letterbox configuration.</strong></li>
   </ul>
 
-  <h4 id="widgets-on-disc">Where the family occurs</h4>
+  <h4 id="widgets-on-disc">Occurrences</h4>
   <p>On disc the family is exclusive to the <strong>ten</strong> ending-sequence scenes: <code>edteien</code>, <code>edbylon</code>, <code>edbalden</code>, <code>edlast</code>, <code>edretoin</code>, <code>edkorout</code>, <code>edson</code>, <code>edstati3</code>, <code>edbubu</code> and <code>eddoman</code>. All but one site is in a partition-2 (cutscene-timeline) record.</p>
   <p>Decoding every partition record of every MAN carrier of every CDNAME scene (124 scene blocks, 101 of them with a MAN, 103 carriers: 90 bundle MANs and 13 streaming variants) finds 311 <strong>widget</strong> sub-op sites among 1081 decoded op-<code>0x43</code> sites.</p>
   <aside class="callout callout-limit">
@@ -330,7 +330,7 @@ if (((ctx[+0x94] != 0) || ctx == _DAT_8007C364) &amp;&amp;
   </ol>
   <p><code>edlast</code> is the credits crawl and the only letterbox consumer.</p>
 
-  <h4 id="widgets-scene-content">The widgets are scene content</h4>
+  <h4 id="widgets-scene-content">Widgets as scene content</h4>
   <p>Each spawn is a node on actor list 0 (<code>FUN_80020DE0(descriptor, _DAT_8007C34C)</code>, at <code>0x801F891C</code> for the panel), and a scene load frees every scene node on that list. Walking the list in the mednafen ending states shows it:</p>
   <ul class="bullets">
     <li><code>ending_panel_corner</code> (<code>edteien</code>) holds the mask, the panel and two credit sprites;</li>
@@ -383,7 +383,7 @@ func_0x800468a4(6, signed16(operand[1..3]), signed16(operand[3..5]),
   </ul>
   <p class="provenance">Port: <code>legaia_engine_vm::vram_rect_copy</code> (<code>build_packet</code> / <code>enqueue</code> / <code>op43_sub12_calls</code>). The VM arm resolves the split and hands the host the one or two calls in emission order.</p>
 
-  <h4 id="vram-copy-grab">What the copy is for: grabbing the drawn frame</h4>
+  <h4 id="vram-copy-grab">Use of the copy</h4>
   <p>Nine of the ten ending-vignette scenes (<code>edteien</code>, <code>edbylon</code>, <code>edbalden</code>, <code>edretoin</code>, <code>edkorout</code>, <code>edbubu</code>, ...; all but the <code>edlast</code> credits crawl) issue it, once before each <code>0x13</code> panel. Each issues</p>
 <pre><code>43 12 00 00 00 00 40 01 E0 00 00 02 00 00</code></pre>
   <p>immediately before the image panel <code>43 13</code> with the same payload. It copies the frame the GPU has drawn (<code>(0, 0)</code>, <code>320 x 224</code>) to <code>(512, 0)</code>. The panel then shows that copy as the vignette&rsquo;s photo, shrinking it into a corner beside the credit names.</p>
@@ -399,7 +399,7 @@ func_0x800468a4(6, signed16(operand[1..3]), signed16(operand[3..5]),
 </section>
 
 <section class="doc-section" id="0x44-0x4f-record-spawn--camera--render--state--move-block">
-  <h2><code>0x44</code>-<code>0x4F</code>: record spawn, camera, sub-screens, waits and compares</h2>
+  <h2><code>0x44</code>-<code>0x4F</code>: spawn, camera, sub-screens, waits and compares</h2>
   <p>The top of the opcode range. Three of these have a heading of their own under this group, <code>0x45</code> and <code>0x4C</code> have sections of their own after it, and the rest are documented in the entries that follow the table. (<code>0x47</code> is a <a href="script-vm-opcodes.html#0x37--0x41--0x47-yield-family-motion-ops">motion op</a> and <code>0x48</code> a <a href="script-vm-opcodes.html#shared-nop-cluster">marker</a>.)</p>
   <div class="table-wrap">
   <table class="compact">
@@ -419,7 +419,7 @@ func_0x800468a4(6, signed16(operand[1..3]), signed16(operand[3..5]),
   </table>
   </div>
 
-  <h3 id="0x44-spawn_record"><span id="op-0x44"></span><code>0x44</code> SPAWN_RECORD: start a cutscene record as a new context</h3>
+  <h3 id="0x44-spawn_record"><span id="op-0x44"></span><code>0x44</code> SPAWN_RECORD</h3>
   <p><code>[44, global_index]</code> spawns a MAN partition-2 record as a new field-VM context. It unpacks a packed triple via <code>func_0x8003D064</code>, then calls <code>func_0x8003BDE0</code> (return address <code>0x801DF098</code>) with the gate forced to 1.</p>
   <ul class="bullets">
     <li>The operand is a <strong>GLOBAL</strong> record index. The dispatcher itself re-bases it into partition 2 (<code>- N0 - N1</code>, the record counts of partitions 0 and 1).</li>
@@ -429,7 +429,7 @@ func_0x800468a4(6, signed16(operand[1..3]), signed16(operand[3..5]),
   <p>The new record takes its first slice in the game frame that spawned it. <code>FUN_80020DE0</code> appends its context to the actor list, and the walk <code>FUN_8002519C</code> reads each node&rsquo;s link before it ticks the node (<code>0x800251D8</code>), so it reaches the record behind its spawner. A spawner that stands last on the list is the exception: the record waits for the next frame (<code>uru</code> <code>P2[30]</code>, <code>[32]</code> and <code>[34]</code>, against <code>conc2</code> <code>P2[11]</code> and the credits&rsquo; <code>edkorout</code>). The port keeps no list order and always takes the first case.</p>
   <p>Pinned by live probe: the opening chain&rsquo;s <code>opdeene</code> / <code>opstati</code> / <code>opurud</code> entry scripts launch their prologue timelines this way (<code>44 23</code> / <code>44 21</code> / <code>44 32</code>). See record-spawn mechanisms on the <a href="cutscene.html">cutscene</a> page.</p>
 
-  <h3 id="op-0x46"><code>0x46</code> VIEW_WINDOW: the camera&rsquo;s visible-tile window</h3>
+  <h3 id="op-0x46"><code>0x46</code> VIEW_WINDOW</h3>
   <p>The op sets the four scratchpad bytes <code>0x1F8003E8..EB</code>: signed <code>[nearX, nearZ, farX, farZ]</code> tile offsets from the camera tile, which bound the tiles the field draws (<a href="../formats/encounter.html#view-window">the scratchpad window</a> on the encounter page). It is not fog.</p>
   <div class="table-wrap">
   <table class="compact">
@@ -441,7 +441,7 @@ func_0x800468a4(6, signed16(operand[1..3]), signed16(operand[3..5]),
   </table>
   </div>
 
-  <h3 id="0x49-state_resume"><span id="op-0x49"></span><code>0x49</code> STATE_RESUME: open a sub-screen and wait for it</h3>
+  <h3 id="0x49-state_resume"><span id="op-0x49"></span><code>0x49</code> STATE_RESUME</h3>
   <p>Op <code>0x49</code> is how a script opens a screen that takes over from it for a while (a shop, the name-entry grid, a code lock) and resumes when the screen closes. It is a tristate state machine on one global, <code>_DAT_8007B450</code>, with sub-cases 0..0xD:</p>
   <div class="table-wrap">
   <table class="compact">
@@ -457,7 +457,7 @@ func_0x800468a4(6, signed16(operand[1..3]), signed16(operand[3..5]),
   <p>A talk that reaches the op parks on it like any other context, and runs on from the Done edge when the screen closes. <code>doman</code> <code>P1[18]</code> acts on its <code>49 02</code> code lock in the same pass: it raises <code>0x36E</code> and <code>0x371</code> and sends Dr. Usha&rsquo;s assistants off.</p>
   <p>The Armed park is the <code>town01</code> name-entry hand-off (<code>P2[3]</code> <code>+0x02C6</code>); see the <a href="../tooling/playthrough-coverage.html#s3-captured-the-town01-opening-is-the-name-entry-screen">playthrough coverage</a> page, where the <code>town01</code> opening is identified as the name-entry screen.</p>
 
-  <h4 id="op-49-screens">Which screen a sub-op opens</h4>
+  <h4 id="op-49-screens">Sub-screens</h4>
   <div class="table-wrap">
   <table class="compact">
     <thead><tr><th>Sub-op</th><th>Screen</th></tr></thead>
@@ -477,13 +477,13 @@ func_0x800468a4(6, signed16(operand[1..3]), signed16(operand[3..5]),
   <p>The art-learned notice follows every scripted Hyper Art grant (<code>4C C7</code>: the masters, and Drake Castle&rsquo;s book). It is window 9, painted by <code>FUN_801E733C</code>.</p>
   <p>Before any screen runs, the subsystem actor&rsquo;s installer (<code>FUN_801F1278</code>) does two things. It stands the player on the party leader&rsquo;s idle clip. And it takes down a dialogue box that a <code>0x24</code> continuation left on screen: it rewinds the pager&rsquo;s state word <code>DAT_801F2734</code> from its row-keeping idle <code>4</code> to <code>1</code>, which draws nothing.</p>
 
-  <h4 id="op-49-done">How far the Done edge advances</h4>
+  <h4 id="op-49-done">Width of the Done advance</h4>
   <ul class="bullets">
     <li><strong>Done sub-6 / 8 / 9 / C / D</strong> jump through <code>LAB_801df898</code>: PC += 5.</li>
     <li><strong>Done sub-0</strong> (<code>0x801E08DC..0x801E0910</code>) reads its length from the <strong>third</strong> operand byte. With <code>s6</code> the operand pointer (<code>s6 = op + 1</code>, the sub-op at <code>s6[0]</code>), it loads <code>length = s6[2]</code>, walks an inline MES-shape payload from <code>s6 + length + 3</code> with <code>FUN_8003CA38</code> (bytes above <code>0x1E</code>, a <code>0xCx</code> prefix taking its pair byte), and advances the PC by <code>5 + length + walked</code>. <code>s6[1]</code> is not read.</li>
   </ul>
 
-  <h4 id="op-49-shop">Sub-0 carries the town-shop stock record</h4>
+  <h4 id="op-49-shop">Sub-0: town-shop stock record</h4>
   <div class="byte-map">
     <div class="bm-cell bm-accent" style="--w:1"><span class="bm-off">+0</span><span class="bm-name">49</span><span class="bm-size">op</span></div>
     <div class="bm-cell bm-accent" style="--w:1"><span class="bm-off">+1</span><span class="bm-name">00</span><span class="bm-size">sub</span></div>
@@ -539,7 +539,7 @@ func_0x800468a4(6, signed16(operand[1..3]), signed16(operand[3..5]),
     <li><strong>Cursor anchors</strong> are cells 102 / 108 / 114. The state machine opens on Select (initial cell <code>0x74</code>).</li>
   </ul>
 
-  <h4 id="name-entry-after">After the name: the lead&rsquo;s two gesture clips</h4>
+  <h4 id="name-entry-after">After the name is entered</h4>
   <p>After the Done resume, the timeline&rsquo;s post-naming beats animate the lead. <code>A2 F8 30</code> then <code>A2 F8 31</code> (op-<code>0x22</code> ExecMove, <code>P2[3]</code> <code>+0x030B</code> / <code>+0x0352</code>) land the player&rsquo;s <code>+0x4C</code> animation pointer on the scene ANM bundle&rsquo;s records 47 / 48. The rule is <code>record = move_id - 1</code>, the same record space as op-<code>0x4B</code> NPC cues.</p>
   <ul class="bullets">
     <li>The first runs clamped: <code>AB F8 03</code> comes before it, and <code>AD F8 08</code> waits on its end latch.</li>
@@ -554,13 +554,13 @@ func_0x800468a4(6, signed16(operand[1..3]), signed16(operand[3..5]),
   <p>How the player&rsquo;s <code>+0x62</code> steers these clips is on the <a href="field-locomotion.html">field locomotion</a> page, under the player&rsquo;s clip-control word.</p>
   <p class="provenance">Port: <code>engine-menus::name_entry</code> (the state machine), <code>engine-ui::menu::screens::name_entry</code> (draw builders + traced constants), and the scripted-clip cue <code>World::locomotion.player_move_cues</code>.</p>
 
-  <h3 id="op-0x4a"><span id="op-0x4A"></span><code>0x4A</code> WAIT_FRAMES: the frame timer</h3>
+  <h3 id="op-0x4a"><span id="op-0x4A"></span><code>0x4A</code> WAIT_FRAMES</h3>
 <pre class="formula">ctx[+0x54] += scratch_delta; if (sum &lt; operand) return; else PC += default</pre>
   <p>Each time it runs, the op adds the frame&rsquo;s scratch delta (the frame-skip factor) to the accumulator <code>ctx[+0x54]</code>, and halts at PC until the sum reaches the operand.</p>
   <p>The operand is a signed halfword and the sum wraps at 16 bits (<code>sh</code>, re-read signed, <code>0x801E09D4..0x801E09F0</code>), so a negative operand passes at once.</p>
   <p>The accumulator is shared: the motion ops clear it, and a player walk landing <a href="script-vm-opcodes.html#yield-landing">resets the caller&rsquo;s count</a>.</p>
 
-  <h3 id="op-0x4b"><span id="op-0x4B"></span><code>0x4B</code> ANIMATE: arm vertex-morph lanes</h3>
+  <h3 id="op-0x4b"><span id="op-0x4B"></span><code>0x4B</code> ANIMATE</h3>
   <p>This is the <strong>VDF morph-lane arm</strong>, the field sibling of move-VM op <code>0x0A</code>. It is not a clip select. For each of <code>count</code> lanes <code>N</code> it writes:</p>
   <ul class="bullets">
     <li>sub-entry <code>base + N</code> to <code>ctx[+0xB0+N]</code>;</li>
@@ -570,10 +570,10 @@ func_0x800468a4(6, signed16(operand[1..3]), signed16(operand[3..5]),
   <p>It then sets <code>+0x10</code> bit <code>0x1000</code>, <code>+0x62 = (+0x62 | 0x1000) &amp; 0xD3FF</code>, and <code>+0x6C = count</code>. PC += 3 + count*4.</p>
   <p>See the VDF vertex-morph chain on the <a href="field-ambient-fx.html#morphs">field ambient effects</a> page.</p>
 
-  <h3 id="op-0x4d"><span id="op-0x4D"></span><code>0x4D</code> BBOX_TEST: skip unless inside a tile box</h3>
+  <h3 id="op-0x4d"><span id="op-0x4D"></span><code>0x4D</code> BBOX_TEST</h3>
   <p><code>4D x0 z0 x1 z1 lo hi</code>. Inside the box, the PC advances by 7. Outside it, the op jumps to <code>pc + header_size + 4 + LE_u16(operand[4..6])</code> via <code>FUN_801E3614</code>, which is the shared skip exit: the trailing halfword less two, counted from the end of the instruction (<a href="#branch-encodings">branch encodings</a>).</p>
 
-  <h3 id="0x4e-inventory_cmp"><span id="op-0x4e"></span><span id="op-0x4E"></span><code>0x4E</code> INVENTORY_CMP: compare party state and skip</h3>
+  <h3 id="0x4e-inventory_cmp"><span id="op-0x4e"></span><span id="op-0x4E"></span><code>0x4E</code> INVENTORY_CMP</h3>
   <p>The op loads one value describing the party, compares it with an operand, and either falls through or skips ahead. <strong>Every sub-op 0..9 is the 7-byte compare-and-skip</strong>: a raw jump table at <code>0x801CEE30</code> whose value loaders all join a shared compare. The encoding and the skip target are in the <a href="#branch-encodings">branch table</a>.</p>
   <div class="table-wrap">
   <table class="compact">
@@ -597,12 +597,12 @@ func_0x800468a4(6, signed16(operand[1..3]), signed16(operand[3..5]),
   <p class="provenance">Port: <code>field_disasm::decode_subops</code> + <code>engine-vm</code> <code>flow::op_4e</code>. The world host answers every loader: HP / MP and level off the roster records, <code>rand()</code> off the world&rsquo;s one stream, the slot table, gold and coins.</p>
   <p>The shipped forms lean on the slot table (loader 7 with compare 1 is the commonest), on gold (loader 3) and on the random-chance branch (loader 4).</p>
 
-  <h3 id="op-0x4f"><span id="op-0x4F"></span><code>0x4F</code> SCENE_REGISTER_WRITE: three scene-record halfwords</h3>
+  <h3 id="op-0x4f"><span id="op-0x4F"></span><code>0x4F</code> SCENE_REGISTER_WRITE</h3>
   <p><code>4F b0 b1 b2</code> writes three <code>u16</code> values to <code>_DAT_801C6EA4 + 0x10/+0x12/+0x14</code>, the scene record. In the port each value is one operand byte, zero-extended, and the instruction is four bytes (<code>legaia_engine_vm::field</code>, host hook <code>scene_register_write</code>).</p>
 </section>
 
 <section class="doc-section" id="0x45-camera-arm-widths">
-  <h2><span id="op-0x45"></span><code>0x45</code> CAMERA: four arms, their widths, and how a shot is released</h2>
+  <h2><span id="op-0x45"></span><code>0x45</code> CAMERA</h2>
   <p>A script does not move the camera directly. It writes a shot into a <em>staging block</em>, and an apply trigger then either cuts to the staged shot or glides to it. Op <code>0x45</code> has four arms for that, selected by the top two bits of its first operand. Every arm falls through to the next instruction; none jumps.</p>
   <p>The four <code>op0 &amp; 0xC0</code> arms are dispatched at <code>0x801DF0A4</code>, and each exits by adding its own width to the PC cursor <code>s8</code>.</p>
   <div class="table-wrap">
@@ -618,11 +618,11 @@ func_0x800468a4(6, signed16(operand[1..3]), signed16(operand[3..5]),
   </div>
   <p class="provenance"><code>ghidra/scripts/funcs/overlay_0897_801de840.txt</code>.</p>
 
-  <h3 id="apply-not-jump">APPLY is not a jump</h3>
+  <h3 id="apply-not-jump">APPLY</h3>
   <p>Its <code>s16</code> at <code>operand + 1</code> is read through <code>FUN_8003CE9C</code> at <code>0x801DF26C</code> and handed to <code>FUN_801DE084(0x801C6EA8, s16, mode)</code>. That is the identical call the CONFIGURE arm makes with its own <code>s16</code> at <code>operand + 2</code>: the apply trigger. <code>mode</code> is <code>(op0 &gt;&gt; 2) &amp; 0xF</code> on both arms.</p>
   <p>The APPLY <code>s16</code> is a glide trigger, never a jump target. <code>urudre2</code>&rsquo;s only door record carries <code>45 C0 00 00</code> about <code>0x670</code> bytes before its <code>0x3F</code> -&gt; <code>map01</code> tail. Read as a jump, a target of zero would restart the record.</p>
 
-  <h3 id="apply-follow-shot">What APPLY commits is the follow shot</h3>
+  <h3 id="apply-follow-shot">Committed shot</h3>
   <p>The follow shot is the camera the field uses when no script is steering it: the zone camera composed for wherever the player stands. APPLY re-composes it and commits it, in this order:</p>
   <ol class="seq">
     <li>It composes the zone camera for the player into the staging block (<code>jal 0x801DAB90</code> at <code>0x801DF228</code>, player <code>*0x8007C364</code>, staging <code>0x801C6EA8</code>).</li>
@@ -645,16 +645,16 @@ func_0x800468a4(6, signed16(operand[1..3]), signed16(operand[3..5]),
     <p>Reading APPLY as &ldquo;commit the staged shot and go cinematic&rdquo; freezes such a scene&rsquo;s camera on the terrain-less fallback pose (<code>H = 512</code>, the zone-miss depth) instead of the region&rsquo;s own shot.</p>
   </aside>
 
-  <h3 id="apply-zero-trigger">A zero trigger cuts on the frame the record runs it</h3>
+  <h3 id="apply-zero-trigger">Zero trigger</h3>
   <p>A zero trigger copies inside the op, so the cut lands on the frame the record runs it, whoever holds the shot. The engine composes and copies there too.</p>
   <p>Leaving the copy to the follow camera&rsquo;s snap waited for a tick that does not run while a record holds the camera. With that, <code>bylon</code> <code>P2[6]</code>&rsquo;s <code>45 C0 00 00</code> opened &ldquo;Noa: Vahn!&rdquo; over the previous stair shot, where a retail recording has cut to the follow pose (pitch <code>215</code>, yaw <code>-80</code>, <code>H</code> <code>768</code>) twenty frames earlier.</p>
 
-  <h3 id="no-camera-op">A record with no <code>0x45</code> is framed by the follow shot</h3>
+  <h3 id="no-camera-op">Records without <code>0x45</code></h3>
   <p>A record that issues <strong>no</strong> <code>0x45</code> leaves the camera globals where the field camera put them, so its frame is the follow shot.</p>
   <p>The engine&rsquo;s scripted camera (<code>camera_view::cutscene_view</code>) therefore owns a frame only once some beat has staged a slot (<code>camera_view::cutscene_owns_camera</code>, the gate both hosts use). A running timeline alone is not enough.</p>
   <p><code>garmel</code>&rsquo;s Songi taunt (<code>P2[62]</code>: three BGM ops and the text) is captured on the walk framing. A host that switched to the per-slot fallbacks with nothing staged framed an invented low shot across the room.</p>
 
-  <h3 id="unreleased-shot">A shot no record releases is released by the follow ease</h3>
+  <h3 id="unreleased-shot">Shots left unreleased</h3>
   <p>Retail keeps no &ldquo;a script owns the camera&rdquo; state. <code>FUN_801DB510</code> runs at the head of the player&rsquo;s handler (<code>jal</code> at <code>0x801D22B8</code> in <code>FUN_801D2298</code>) and tests only three things (<code>0x801DB550..0x801DB5A4</code>):</p>
   <ul class="bullets">
     <li>the camera switch <code>0x8007B606</code>;</li>
@@ -678,7 +678,7 @@ func_0x800468a4(6, signed16(operand[1..3]), signed16(operand[3..5]),
 </section>
 
 <section class="doc-section" id="0x4c-menu_ctrl---outer-nibble-dispatch">
-  <h2><span id="op-0x4c"></span><span id="op-0x4C"></span><code>0x4C</code> MENU_CTRL: sixteen dispatchers in one opcode</h2>
+  <h2><span id="op-0x4c"></span><span id="op-0x4C"></span><code>0x4C</code> MENU_CTRL</h2>
   <p>Despite the name, <code>0x4C</code> is not a menu op. The <strong>outer high nibble</strong> of <code>op0</code> indexes a 16-entry jump table, most arms index a second table on the low nibble, and every sub-op has its own width, which is why a linear disassembler has to know all of them. Sub-ops are written as the two hex digits of <code>op0</code>: <code>4C 52</code> is nibble 5, sub-op 2.</p>
   <p>The sixteen sub-dispatchers cover party-leader change, a menu sub-dispatch, party-view swap, immediate-or-ramp slot writes, the collision-grid wall paint at nibble 7, the large multi-purpose nibble-8 cluster, the inverted-Y / actor-spawn nibble-D cluster, the FMV-trigger and emitter nibble-E cluster, and more.</p>
   <div class="table-wrap">
@@ -719,12 +719,12 @@ func_0x800468a4(6, signed16(operand[1..3]), signed16(operand[3..5]),
   <h3 id="op-4c-d4"><code>4C D4</code> / <code>D5</code>: VRAM transparency bits</h3>
   <p><code>4C D4 / D5 x:u16 y:u16</code> (6 bytes) read a 16&times;1 strip of video memory, set (<code>D4</code>, on non-zero pixels) or clear (<code>D5</code>) the STP transparency bit, and write the strip back. That decides whether a CLUT entry a colour cycler later takes to black reads as opaque black or as transparent. <code>teien</code> marks its hedge CLUTs this way before installing the dusk cycler.</p>
 
-  <h3 id="op-4c-more">Where the rest is</h3>
+  <h3 id="op-4c-more">Other nibbles</h3>
   <p>The <strong>full</strong> per-outer-nibble table, the 16&times;16 sub-dispatch coverage matrix, the actor-allocator + materializer wiring (<code>0x4C nibble-8 sub-0</code>), the immediate-or-ramp nibble-4 cluster, and the VRAM STP-bit nibble-D sub-4 / sub-5 ops are on the <strong><a href="script-vm-menuctrl.html">op <code>0x4C</code> page</a></strong>.</p>
 </section>
 
 <section class="doc-section" id="branch-encodings">
-  <h2>Branch encodings: every arm that moves the PC, and every arm that waits</h2>
+  <h2>Branch encodings</h2>
   <p>A script branches by adding an operand to the PC. No instruction carries an absolute address. This section lists every arm that does it, with the base each one measures from, because a base that is off by a byte lands the script in the middle of an instruction.</p>
   <p>Every conditional arm of <code>FUN_801DE840</code> that moves the PC anywhere but past its own bytes leaves through one of four places:</p>
   <ul class="bullets">
@@ -761,7 +761,7 @@ func_0x800468a4(6, signed16(operand[1..3]), signed16(operand[3..5]),
   </ul>
   <p>Read by base, the same table says: <code>26</code> measures from after the opcode; <code>42</code> from three bytes in; the flag test from after its index byte; <code>4E</code> from five bytes in at both its widths; and <code>4D</code> and the <code>4C</code> skip arms go through the one shared exit.</p>
 
-  <h3 id="waits">The arms that wait instead of jumping</h3>
+  <h3 id="waits">Waiting arms</h3>
   <p>A second group never jumps but <strong>waits</strong> on a condition, restoring the entry PC until it holds.</p>
   <div class="table-wrap">
   <table class="compact">
@@ -778,7 +778,7 @@ func_0x800468a4(6, signed16(operand[1..3]), signed16(operand[3..5]),
   </div>
   <p>The flag <code>4C C5</code> / <code>4C C6</code> wait on is flipped by a move-VM part the record spawned; see the system-flag waits on the <a href="script-vm-menuctrl.html#the-system-flag-waits">op <code>0x4C</code> page</a>.</p>
 
-  <h3 id="branch-test">The test that holds the port to this table</h3>
+  <h3 id="branch-test">Table test</h3>
   <p>The disc-gated test <code>crates/engine-core/tests/field_vm_branch_targets_disc.rs</code> walks every shipped script record. It runs the port&rsquo;s <code>step</code> on each decoded instruction under a host answering every condition yes and then no, and fails on any PC that lands inside a record&rsquo;s decoded prefix but off an instruction boundary.</p>
   <p>A skip read as absolute, or measured from the wrong base, lands mid-instruction on some shipped record. So does a port arm whose width disagrees with the decoder&rsquo;s.</p>
 </section>

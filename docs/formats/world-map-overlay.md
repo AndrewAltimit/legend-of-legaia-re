@@ -1,4 +1,6 @@
-# Slot-4 records (the world-map scene's animation bank)
+<a id="slot-4-records-the-world-map-scenes-animation-bank"></a>
+
+# World-map animation bank (slot 4)
 
 Slot 4 of each kingdom (world-map) bundle is the world-map scene's **actor
 animation bank**. It is an ordinary asset-type-`0x05` ("MOVE")
@@ -16,9 +18,9 @@ table at `0x801F8968`
 This page also documents that pool and the prim dispatcher, because the
 animated draw passes through both.
 
-**Not a coastline wireframe and not a vertex pool.** Both readings treated
-the entries as geometry and are falsified; see
-[Falsified readings](#falsified-hypotheses).
+Two earlier readings, a coastline wireframe and a vertex pool, took the
+entries for geometry. Both are disproved; see [Superseded
+readings](#superseded-readings).
 
 ## At a glance
 
@@ -133,13 +135,15 @@ use the names on this page.
 +...    trailer (8 bytes)                 ; always 8 zero bytes
 ```
 
-Body size is always `8 + part_count * frame_count * 8 + 8`. The law fits
-every body in all three kingdoms, and every trailer is eight zero bytes
+Body size is always `8 + part_count * frame_count * 8 + 8`. This size holds
+for every body in all three kingdoms, and every trailer is eight zero bytes
 (47 of 47 bodies). The pose reader computes the frame-major index at
 `0x8001BAC0..0x8001BAEC`: `frame = (i16)actor[+0x68] >> 4`,
 `entry0 = rec + 8 + frame*part_count*8`, then `+8` per part.
 
-### Per-entry semantic - one rigid transform (decoded)
+<a id="per-entry-semantic---one-rigid-transform-decoded"></a>
+
+### Pose entries
 
 Each entry is the pose of **one mesh object in one frame**, decoded by
 `FUN_8001BE80` (`0x8001BE80..0x8001C200`), which the animated-actor
@@ -192,14 +196,14 @@ Across all three kingdoms the real translation range is `-541..384` units.
 
 <a id="the-one-genuinely-unread-field---byte-4s-high-nibble"></a>
 
-**The one unread field** is the high nibble of byte 4. It is zero in every
+The one unread field is the high nibble of byte 4. It is zero in every
 entry of all three kingdom payloads and of `town01`'s type-`0x05` bundle
 (22 228 entries checked), so it is structural padding. `Slot4Transform`
 exposes it as `reserved` so a non-zero value is visible.
 
 ## Playback
 
-**Clip cursor.** `FUN_800204F8` advances `actor[+0x68]`, a 1/16-frame
+Clip cursor: `FUN_800204F8` advances `actor[+0x68]`, a 1/16-frame
 fixed-point cursor, by `_DAT_1F800393` (the per-tick frame delta) times a
 step. The step is `actor[+0x6A]` normally, or
 `ceil(actor[+0x6A] * 2 / rate)` when `flags & 1`
@@ -215,7 +219,7 @@ wrap sets `actor[+0x62] |= 0x100`.
 | `0x100` | Set on each wrap |
 | `0x200` | Request a restart |
 
-**Sub-frame interpolation.** When `flags & 1` is set the decoder also
+Sub-frame interpolation: when `flags & 1` is set the decoder also
 decodes the next frame's entry for the same part and lerps. The next-entry
 pointer is `entry + part_count*8` for any frame but the last
 (`0x8001BEF4`); on the last frame it wraps to frame 0's entry
@@ -227,12 +231,12 @@ accumulates a total-delta guard in `_DAT_8007BD28`.
 
 <a id="rate-124---the-sub-frame-divisor-decoded"></a>
 
-**`rate`.** The header's `+0x06` low byte is the divisor in the step
+`rate`: the header's `+0x06` low byte is the divisor in the step
 formula above and is only consulted when `flags & 1` is set. On the disc
 `rate` is `1`, `2` or `4`; every `rate = 4` body carries `flags = 1`.
 `rate` has no link to the prim dispatcher's bank selector.
 
-**Structural invariant.** The renderer refuses to draw when the clip's
+Structural invariant: the renderer refuses to draw when the clip's
 `part_count` differs from the mesh's object count: `0x8001BAF0`
 (`bne v1,a0,0x8001BDCC`) compares `chain[0]` - the `nobj` of the actor's
 `DAT_8007C018` pool TMD - against `part_count` and skips the whole draw.
@@ -358,7 +362,7 @@ flowchart LR
     R -->|"TMD group pointer"| X["FUN_80043390<br/>prim dispatcher"]
 ```
 
-**Clip selection** (`0x80020534..0x80020598`). `FUN_800204F8` picks one of
+Clip selection (`0x80020534..0x80020598`). `FUN_800204F8` picks one of
 three banks and indexes it 1-based:
 
 ```text
@@ -372,12 +376,12 @@ actor[+0x4C] = rec;  actor[+0x68] = 0;  actor[+0x56] = 1;
 The missing `+4` in `bank + id*4` makes the id 1-based: id `1` reads
 `offsets[0]`.
 
-`_DAT_8007B888` has exactly **six** references across SCUS and every
-extracted overlay (`scripts/ghidra-analysis/find-gp-relative-refs.py --va
-0x8007b888`): the case-5 store `0x8001F3A8`, a reset in `FUN_8002541C`
-(`0x800254E8`), the `FUN_800204F8` read (`0x8002055C`), and three reads in
-the Baka Fighter overlay (PROT 0976). No world-map overlay reads it, and
-`FUN_80043390` never receives it.
+`_DAT_8007B888` has **six** references across SCUS and every extracted overlay
+(`scripts/ghidra-analysis/find-gp-relative-refs.py --va 0x8007b888`): the
+case-5 store `0x8001F3A8`, a reset in `FUN_8002541C` (`0x800254E8`), the
+`FUN_800204F8` read (`0x8002055C`), and three reads in the Baka Fighter
+overlay (PROT 0976). No world-map overlay reads it, and `FUN_80043390` never
+receives it.
 
 ### Live `map01` actor list (slot 4 in use)
 
@@ -400,7 +404,9 @@ placed landmarks (render mode `+0x56 == 5`), which carry no clip
 
 <a id="slot-4-is-read-in-place---there-is-no-transcode-drake-capture"></a>
 
-### Read in place - capture evidence
+<a id="read-in-place---capture-evidence"></a>
+
+### Direct reads
 
 `scripts/pcsx-redux/autorun_slot4_source_map.lua` arms read breakpoints
 tiled across the slot-4 window (`base + k*0x800`) plus an exec breakpoint
@@ -426,7 +432,7 @@ that range during the warp, not slot-4 reads.
 
 <a id="which-slot-b-image-returns-to-0x801f78d4"></a>
 
-**The `ra = 0x801F78D4` hits.** A MIPS return address is the call site
+The `ra = 0x801F78D4` hits. A MIPS return address is the call site
 plus 8, so the `jal` is at `0x801F78CC`. Of the 68 images the static
 overlay map bases at `0x801F69D8`, three hold a call there:
 
@@ -501,7 +507,7 @@ if (fade_flags != 0) {
 }
 ```
 
-The two inner `if`s are sequential, so `0x20000000` wins when both are set.
+The two inner `if`s are sequential, so `0x20000000` takes precedence when both are set.
 
 | `fade_flags` | `cmd_flags` bits | Bank offset | Effect |
 |---|---|---:|---|
@@ -513,7 +519,7 @@ The two inner `if`s are sequential, so `0x20000000` wins when both are set.
 Kinds `0..7` and `>= 20` are NULL slots in every bank and end the
 primitive stream. Kinds `8..11` are shared across banks.
 
-The bank is **not** the blend equation. With a fade argument the
+The bank is not the blend equation. With a fade argument the
 dispatcher loads the GTE far colour and depth-cue interpolant
 (`0x800434C8..0x800434D4`) and picks the depth-cue handler set; the blend
 mode is a separate field, `((cmd_flags >> 24) & 3) << 21`, stored at
@@ -565,7 +571,7 @@ divisor and an 8-byte vertex stride off the pool base).
 
 <a id="sweeping-the-render-path---what-the-range-must-cover"></a>
 
-**Sweep range.** The four banks of `0x8007657C` hold 23 distinct handler
+Sweep range: the four banks of `0x8007657C` hold 23 distinct handler
 entries. A sweep of the contiguous span `0x80043658..0x80045988` misses
 two pieces:
 
@@ -587,10 +593,10 @@ before reading it as data.
 
 Two paths hand `FUN_80043390` a pool TMD:
 
-1. **Top-view dispatcher `FUN_801F69D8`** reads
+1. Top-view dispatcher `FUN_801F69D8` reads
    `DAT_8007C018[(visible_object_kind8 + DAT_8007B6F8) * 4]` per tile and
    passes `entry + 0xC` (the TMD's group-descriptor array).
-2. **Per-actor renderer `FUN_8001ADA4`** walks
+2. Per-actor renderer `FUN_8001ADA4` walks
    `actor+0x44 = [u32 count, u32 mesh_ptr[count]]`, filled by
    `FUN_80021B04` / `FUN_80024D78` from
    `DAT_8007C018[actor[+0x64].i16]`.
@@ -626,7 +632,7 @@ The static draw's call site:
 
 <a id="working-buffer-writers-transcoder-hunt-probe"></a>
 
-**The `0x801BA000` working buffer.** Register snapshots at the cluster-A
+The `0x801BA000` working buffer: Register snapshots at the cluster-A
 PCs show `a1 = 0x801BA8E4` and `a2 = 0x801BA7F8`, both in a working buffer
 that is separate from the type-5 buffer. Its writers are:
 
@@ -677,7 +683,7 @@ kingdom. Hit count tracks scene render volume, not slot-4 size: Sebucus
 has the highest total and a smaller slot 4 than Drake. The probe has no
 PCs inside bank 0 or bank 2.
 
-**Cluster B is not a slot-4 reader.** `0x80059DE4` lies inside
+Cluster B is not a slot-4 reader. `0x80059DE4` lies inside
 `FUN_80059BD4`, a generic VRAM `LoadImage` DMA routine (the dump file
 `ghidra/scripts/funcs/80059de4.txt` is named for the hit PC, not the
 entry).
@@ -707,7 +713,9 @@ own within a practical wall-clock window, so keep the `timeout` wrapper.
 The per-PC labels in the probe (`A_lw_count_word`, `A_lw_body0_offset`,
 ...) name the RAM region first touched, not a slot-4 field.
 
-## DAT_8007C018 - global TMD pointer table (the *actual* cluster-A source)
+<a id="dat_8007c018---global-tmd-pointer-table-the-actual-cluster-a-source"></a>
+
+## Global TMD table (`DAT_8007C018`)
 
 `FUN_80043390`'s `display_state` argument points at a TMD's
 group-descriptor array (`+0xC` into a TMD whose `+0x00` is the Legaia
@@ -847,11 +855,11 @@ Byte-equality against the settled field-scene snapshot above, after
 un-fixing the runtime's absolute group-descriptor pointers
 (`disc_off = abs_ptr - (tmd_base + 0xC)`):
 
-- **Slot 3** vs `DAT_8007C018[3]`: all 6488 bytes match.
-- **Slot 4** vs `DAT_8007C018[4]`: the first 1048 bytes match. The runtime
+- Slot 3 vs `DAT_8007C018[3]`: all 6488 bytes match.
+- Slot 4 vs `DAT_8007C018[4]`: the first 1048 bytes match. The runtime
   allocates only the in-use prefix; the trailing disc padding is not
   copied.
-- **Slots 0 / 1 / 2** vs `DAT_8007C018[0..2]`: the first three group
+- Slots 0 / 1 / 2 vs `DAT_8007C018[0..2]`: the first three group
   descriptors and groups 4..9 match. RAM's `nobj = 10` against disc's
   `nobj = 12`, and the live slot-3 descriptor sourced from disc group 11,
   are the runtime patches below.
@@ -864,7 +872,7 @@ The parser `legaia_actor_formats::character_pack` pins the same `nobj` values
 
 The three active-party TMDs ship with `nobj = 12`. `FUN_8001E890`
 overwrites `entry[+0x08]` (`group_count`) of
-`DAT_8007C018[DAT_8007B824 + 0..2]` to **10**. The last two disc groups
+`DAT_8007C018[DAT_8007B824 + 0..2]` to 10. The last two disc groups
 (10 and 11) are equipment-conditional templates: `FUN_8001EBEC` reads two
 per-character bytes from the `0x80084xxx` character records and, for each
 of the three party slots, copies the pre-built `0x1C`-byte descriptor at
@@ -906,23 +914,25 @@ loader `FUN_800520F0` issues disc indices `0x369` / `0x36A`, which are
 extraction 871 / 872 (`etmd` / `vdf`), and installs the latter through
 `FUN_8001FBCC`; it does not load the character pack.
 
-## Falsified hypotheses
+<a id="falsified-hypotheses"></a>
+
+## Superseded readings
 
 Both readings treat the 8 bytes as geometry. They are a transform, so no
 projection of them matches anything. Full reasoning:
 [`reference/re-do-not-re-walk.md`](../reference/re-do-not-re-walk.md).
 
-- **Not a coastline / top-view wireframe** (nor a `part x frame`
+- Not a coastline / top-view wireframe (nor a `part x frame`
   heightfield): projecting the bodies onto any axis pair gives no map
   silhouette in any kingdom.
-- **Not a GTE vertex pool `(i16 x, y, z, attr)` indexed by a cluster-A
-  command stream**: `_DAT_8007B888` reaches no renderer, the real field
+- Not a GTE vertex pool `(i16 x, y, z, attr)` indexed by a cluster-A
+  command stream: `_DAT_8007B888` reaches no renderer, the real field
   boundaries fall on nibbles, and `attr` is the Y / Z rotation pair, read
   every frame.
 
 Any `i16`-pair view of an entry (the old "span" columns, the `attr`
-statistics, the "vertical pillars" in an `xy` plot) straddles the packed
-fields and measures nothing.
+statistics, the "vertical pillars" in an `xy` plot) crosses the packed fields'
+boundaries, so its numbers have no meaning.
 
 ## Tooling
 
@@ -931,13 +941,13 @@ fields and measures nothing.
 | `asset kingdom-slot <PROT>.BIN --slot 4` | Per-body inventory (parts / frames / rate / flags). `--out` writes the decoded payload. |
 | `asset player-anm <PROT>.BIN --desc-count 7` | The generic ANM detector; reports a kingdom bundle like any scene's type-`0x05` section. |
 | `legaia_scene_formats::world_map_overlay::{parse, Slot4Body, Slot4Transform, translation_path_segments}` | Rust API. `Slot4Record::transform()` decodes one entry; `translation_path_segments` emits each part's translation path across the clip. |
-| `legaia_scene_formats::world_map_overlay::{top_down_lines, wireframe_segments_3d, record_points, body_axis_range}` | Raw `i16`-pair byte views. Byte-inspection aids only, never geometry. |
+| `legaia_scene_formats::world_map_overlay::{top_down_lines, wireframe_segments_3d, record_points, body_axis_range}` | Raw `i16`-pair byte views. For inspecting bytes; they do not show geometry. |
 | `asset slot4-png --input <PROT>.BIN --out <png>` | PNG renderer over those byte views. `--style row\|col\|pairs\|grid\|points`, `--axes xz\|xy\|zy`, `--only-body N`, `--from-raw <bin>`. |
 | `scripts/pcsx-redux/autorun_dump_slot4.lua` (via `run_probe.sh`) | Loads a save state, dumps the live slot-4 RAM region, quits. |
 | `scripts/pcsx-redux/autorun_dump_full_ram.lua` / `autorun_dump_full_ram_hold.lua` | Full 2 MiB main-RAM dump; the `_hold` variant drives the warp first. |
 | `scripts/pcsx-redux/locate_slot4_base.py`, `diff_slot4_ram_vs_disc.py` | Find the resident base by body vote; byte-compare a RAM dump against the disc payload. |
 
-**In the port.** The engine decodes slot 4 for every world-map scene onto
+In the port: the engine decodes slot 4 for every world-map scene onto
 `SceneResources::world_map_slot4` (`SceneLoadKind::WorldMap` only) and
 plays the three walk clips through the field clip path described under
 [Per-kingdom clip inventory](#per-kingdom-clip-inventory). Setting
@@ -950,15 +960,15 @@ draws them.
 
 ## Open work
 
-1. **Which actor plays which clip.** The format is fully decoded; clip
+1. Which actor plays which clip. The format is fully decoded; clip
    ids come from the scene's MAN script (`actor[+0x5C]`), so naming a clip
    ("the windmill's spin" rather than "the clip actor `+0x64 = 39` plays")
    needs a scene-script pass. Only bodies 0-2 (the party walk) are named.
-2. **Dispatcher banks 2 (`0xA0`) and 3 (`0xF0`).** Real handlers that the
+2. Dispatcher banks 2 (`0xA0`) and 3 (`0xF0`). Real handlers that the
    world-map capture never selects. A `cmd_flags` capture across other game
    modes would pin which caller, if any, passes `0x04000000` /
    `0x20000000`.
-3. **`_DAT_8007B824` freeze path.** `FUN_8001F05C` case 2 with
+3. `_DAT_8007B824` freeze path: `FUN_8001F05C` case 2 with
    `param_3 == 1` sets `_DAT_8007B704 = size; _DAT_8007B824 = pack_count`
    (the sole SCUS store of `_DAT_8007B824`, at `0x8001F2F8`), and
    `FUN_8001E1B4` later resets the install cursor from it

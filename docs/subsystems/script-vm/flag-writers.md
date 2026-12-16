@@ -32,7 +32,7 @@ Port: `World::apply_battle_entry_flag_tail` beside the tutorial arm in
 `BATTLE_ENTRY_CLEARED_FLAG`.
 
 The executed script bytes at the Mt. Rikuroa post-Caruban beat live in a heap-resident carrier that is **not** the scene's asset-table bundle MAN: it is a second, plain MAN shipped as the type-3 chunk of a standalone `data_field_streaming` PROT entry (the chunk header is the ordinary sub-asset descriptor `[u24 size][u8 type=0x03]`; the payload parses with `legaia_scene_formats::man_section` like any MAN).
-The resident copy byte-matches PROT `0157_rikuroa`'s chunk, and the story-flag `0x142` SET (`51 42`) it carries as a *beat* is the post-victory cutscene record `P2[50]`, whose C1 gate is `0x142` itself (the self-latching one-shot). The carrier's `P1[10..12]` hold the same `51 42`, but each is one arm of a `Clear`-labelled developer flag menu ([shipped scene scripts carry developer flag-setting menus](flag-bank.md#shipped-scene-scripts-carry-developer-flag-setting-menus)) - a nine-flag Set ladder and its mirrored Clear ladder, not the beat.
+The resident copy byte-matches PROT `0157_rikuroa`'s chunk, and the story-flag `0x142` SET (`51 42`) it carries as a *beat* is the post-victory cutscene record `P2[50]`, whose C1 gate is `0x142` itself (the self-latching one-shot). The carrier's `P1[10..12]` hold the same `51 42`, but each is one arm of a `Clear`-labelled developer flag menu ([developer flag menus](flag-bank.md#shipped-scene-scripts-carry-developer-flag-setting-menus)) - a nine-flag Set ladder and its mirrored Clear ladder, not the beat.
 The carrier's records also pin **how** `P2[50]` runs: the boss stager `P1[3]` SETs the transient marker `0x289` (`52 89`) right before its battle-entry op (`3E FF 11`),
 and the scene-entry system script `P1[0]` tests that marker on the post-battle scene re-entry (`72 89` at `+0x13A`) - its taken arm (`+0x7E6`: fade, BGM, `44 5C`) issues the op-`0x44` spawn of global record `0x5C` = `P2[50]`, C1-gate-checked by the dispatcher.
 The same shape sits one branch level up: `P1[0]`'s first-arrival arm spawns `P2[43]` (`44 55`) while flag `0x2FB` is clear, and that record's own `52 FB` latches it.
@@ -41,7 +41,7 @@ Thirteen retail blocks ship such a **streaming variant MAN** (extraction indices
 
 `system_flag_census` (and the motion / op-`0x49` censuses) walk **every** carrier per scene - the bundle MAN plus the streaming variants, enumerated by `legaia_engine_scene::man_census::scene_man_carriers` - so the variant-resident writers surface: the `0x142` setters above, the `0x63A` beat writers. Disc-gated pins: `crates/engine-scene/tests/man_variant_carrier_census_disc.rs`. CLI: `legaia-engine man-scripts --scene <name> --variant <entry_idx>` targets a variant carrier directly (census rows tag them `VARIANT-MAN`); `--p2-gates` prints every partition-2 record's C1/C2 header gate lists + name (the `FUN_8003BDE0` spawn-condition surface the inline-op censuses cannot see).
 
-**Carriers are byte-unique, and every per-scene count depends on it.**
+Carriers are byte-unique, and every per-scene count depends on it.
 No two MAN carriers on the disc share bytes, so walking every carrier of every
 scene visits each MAN exactly once and a per-scene census is a partition of the
 corpus. When that does not hold, one MAN reached through two scenes' windows
@@ -64,13 +64,17 @@ Every census site therefore carries `GFlagSite::clean`: `true` only when at leas
 The CLI prints `DESYNCED?` on non-clean rows - treat those as byte noise until verified by hand disasm or a live capture.
 `0x482` is the worked case: all 37 of its census sites are non-clean text aliases (it is neither set by the `other7` pool nor cleared by the `edbalden`/`eddoman` epilogue variants), while the live-confirmed `0x142` writer arms decode clean.
 
-## Native flag-bank writers: the minigame result toggle `0x50A` + the `0x5D6` negative
+<a id="native-flag-bank-writers-the-minigame-result-toggle-0x50a--the-0x5d6-negative"></a>
+
+## Minigame result flags `0x50A` and `0x5D6`
 
 The script censuses cover script-op operand spaces only. The bank's helpers are also called from **native overlay code**, and that space is statically enumerable: a decoded `jal`/`j` word is a property of the bytes, not of the load base (see [call-target-integrity.md](../../tooling/call-target-integrity.md)), so a disc-wide sweep of every call word targeting `FUN_8003CE08`/`_CE34`/`_CE64` across `SCUS_942.54` + every PROT entry, with the `a0` operand classified at each site (constant `li` vs computed), enumerates every native caller. Constant-operand story-flag writers exist in exactly one family: the mode-24 minigame overlays.
 
 One computed-operand writer sets script-chosen story flags: the `4C D3` clock actor `FUN_801D2EBC` in PROT entry 0897 calls `FUN_8003CE08` with the expiry flag at `0x801D2F60` and with the below-threshold flag at `0x801D2F84`, both loaded from the save block (`+0x482`, `+0x480`). That is flags `0x396` and `0x15` in the Floating Castle and `0x4C7` in the Fortress collapse, and it is why flag `0x396` has a script test and clear but no script setter.
 
-### `0x50A` is the "won the last minigame session" result toggle of the Sol game-hall venues
+<a id="0x50a-is-the-won-the-last-minigame-session-result-toggle-of-the-sol-game-hall-venues"></a>
+
+### `0x50A`: last minigame won
 
 Its writers:
 
@@ -95,7 +99,9 @@ named *Sol casino*: they are two doors off the same room.
 
 On return from mode 24 the venue scene re-enters and its gates re-evaluate: `koin1 P2[9]` (C2=`[0x50A]`, spawns while set) is the returned-victorious beat, `P2[10]` (C1=`[0x50A]`) the default arrangement, and `koin3`'s `P2[9]`/`P2[10]` clean TESTs branch the same way. This is why the script census correctly reports no script writer: the writers are native code, resident only while the minigame overlay occupies slot A. Anchor test: `man_variant_carrier_census_disc.rs::koin_gates_0x50a_writer_less_0x5d6_self_latched` (`0x50A` stays *script*-writer-less).
 
-### `0x5D6` (the `koin4` C1 gate + `P1[15]` dialog/position variant) is a script self-latch
+<a id="0x5d6-the-koin4-c1-gate--p115-dialogposition-variant-is-a-script-self-latch"></a>
+
+### `0x5D6`: script self-latch
 
 `koin4` P1[15] sets the flag it gates on: behind the "If you have money, go inside / and buy something." line sit `48` (a one-byte no-op) and `55 D6`, followed by a coherent cross-context actor run - the same shape as the town01 P2[3] latch and flag 549. Its P2[3] twin carries the same block. A walk that stops at the record's first text segment never reaches it. The sweep of the other spaces is a negative for native writers:
 
@@ -110,7 +116,9 @@ On return from mode 24 the venue scene re-enters and its gates re-evaluate: `koi
 
 Verdict: `0x5D6` is a `koin4`-local self-latch, not the `0x482` class. The gated content (the `P2[3]` beat; the `P1[15]` `MoveTo`/camera/dialog variant) is reached by talking to the record that raises it - no debug editor required. The editor can still write it, as it can write any index.
 
-## Door-choreography record families: the `0x00F` busy-mutex + the jouind per-visit band
+<a id="door-choreography-record-families-the-0x00f-busy-mutex--the-jouind-per-visit-band"></a>
+
+## Door flags
 
 Two partition-2 record shapes in the Drake-castle cluster (`jouinc` `[43,18,60]`, `jouind` `[.,.,17]`) look
 like story-gate families in the `--p2-gates` output but are **mechanism state, not story state**. Both rest
@@ -184,11 +192,11 @@ What each width protects, as worked cases:
   for the preceding `4C ED`, the walk reads `ED 01 52` as a phantom Clear and
   swallows the SET. Live confirmation: SET at `ra 0x801E3598`, VM offset
   `+0xF`. Anchor test `flag_549_writer_is_the_rim_elm_p2_3_self_latch`.
-- **Nibble `A` and the castle doors.** The `CC 06 A1 ..` extended nibble-A
+- Nibble `A` and the castle doors. The `CC 06 A1 ..` extended nibble-A
   conditional jumps pepper the jou-castle door records; a walk with no nibble-A
   decoder desyncs on every one, hides clean flag sites and mints phantom ones
   from the resync garbage.
-- **`4C 81` and `vozz` `P1[7]`.** Each `CC 0B 81 ..` is the op's 10-byte
+- `4C 81` and `vozz` `P1[7]`. Each `CC 0B 81 ..` is the op's 10-byte
   extended form followed by `35 64 00 05` (a BGM op) / `4A 1E 00`
   (WaitFrames). A width one byte over swallows the follower's lead byte and
   mints a phantom `Clear 0x400`.
@@ -202,7 +210,9 @@ Under the pinned widths the spine verdicts hold: `0x482` stays all-alias,
 `0x5D6` is the `koin4` self-latch
 ([above](#native-flag-bank-writers-the-minigame-result-toggle-0x50a--the-0x5d6-negative)).
 
-### Rim Elm's gate paints are carried by an *object* record, not an entry script
+<a id="rim-elms-gate-paints-are-carried-by-an-object-record-not-an-entry-script"></a>
+
+### Rim Elm's gate paints
 
 The Rim Elm gate is not carried the same way in every rendition. `town0c`
 holds it twice - once in its scene-entry `P1[0]` and again in `P0[20]` - but
@@ -220,7 +230,9 @@ their `327`/`321` branch and the resulting grid are in
 [`world-map.md`](../world-map/scenes.md#the-drake-round-trip-rim-elm---map01---cave01);
 `engine-scene-host/tests/south_gate_disc.rs` pins all three states off the disc.
 
-#### None of the four paints ends the dispatch slice
+<a id="none-of-the-four-paints-ends-the-dispatch-slice"></a>
+
+#### Paints and the dispatch slice
 
 There is no label-call
 idiom in the nibble-7 arms: all four subs perform an ordinary `return`, with

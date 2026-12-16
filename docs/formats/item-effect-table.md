@@ -7,9 +7,11 @@ plus its target shape (single ally vs. whole party) and where it can be used
 (`DAT_80074368`) and the [spell table](spell-table.md): the three are contiguous
 static data, and this table ends exactly where the spell table begins.
 
-## What it is and is NOT
+<a id="what-it-is-and-is-not"></a>
 
-This table holds the effect **class + tier + flags**, **not** the literal
+## Scope
+
+This table holds the effect **class + tier + flags**, not the literal
 restore amounts. "Healing Leaf restores 200 HP" is split in two: this table
 records `(class = heal-HP, tier = 0)`, and the `(class, tier) -> 200` mapping is
 a separate, **also static** [heal-amount table](#heal-amount-table-0x8007655c).
@@ -24,11 +26,13 @@ the first. It handles both the field item menu and the battle
 item path in one function (it branches on `game_mode == 0x15`, walking either the
 char records or the battle-actor table `0x801C9370`). The HP / MP heal arms size
 the restore by reading a tier-indexed `u16` table at `0x8007655C` (HP) /
-`0x80076564` (MP) - so the numbers **are** on the disc, decoded by
+`0x80076564` (MP) - so the numbers are on the disc, decoded by
 `legaia_game_tables::item_effect` (`ItemEffectTable::heal_amounts` / `restore_amount`).
 The amounts are not a switch of immediates inside an overlay handler.
 
-## Table base + record layout
+<a id="table-base--record-layout"></a>
+
+## Table base and record layout
 
 | | |
 |---|---|
@@ -50,10 +54,12 @@ The amounts are not a switch of immediates inside an overlay handler.
 | `0x80` | base / "has an effect" - set on every populated descriptor |
 | `0x40` | target **side** is the enemy party (clear = the ally party) |
 | `0x20` | **all** targets on the selected side (clear = one) |
-| `0x04` | usable from the **battle** item menu |
+| `0x04` | usable from the battle item menu |
 | `0x02` | usable from the **field** item menu |
 
-### `0x40` is the target side, and it has exactly one reader
+<a id="0x40-is-the-target-side-and-it-has-exactly-one-reader"></a>
+
+### Target bit `0x40`
 
 The battle Item command forks on `0x40` and `0x20` together, at
 `0x801D18E0..0x801D18EC` inside the battle dispatcher `FUN_801D0748`
@@ -89,7 +95,7 @@ and two pairs for the summon flutes, whose class-`126` member carries
 An opcode-decoding sweep of `SCUS_942.54` plus 80 based overlay images for a
 `+2` byte load followed within five instructions by `andi ..., 0x40` finds
 `0x801D18E0` and `0x801D1C50` and nothing else. In particular the item-info
-panel `FUN_801D0F1C` does **not** read the bit - it contains no `andi 0x40` at
+panel `FUN_801D0F1C` does not read the bit - it contains no `andi 0x40` at
 all. Its `slti a0, 0x40` at `0x801D107C` / `0x801D1110` is not a flag test: that
 instruction compares the record's `+3` **passive index** against the `>= 0x40`
 no-passive sentinel ([accessory-passive-table.md](accessory-passive-table.md)), a
@@ -132,9 +138,11 @@ Note that the class byte is meaningful **only together with the usability
 flags**: many key items funnel to class `0` with no usability bit set, so
 "class 0" is not by itself "an HP potion" - gate on the field/battle bits.
 
-### Arts books (class `11`/`12`/`13`): the tier is an art id
+<a id="arts-books-class-111213-the-tier-is-an-art-id"></a>
 
-The arts-book tier is **not** a book level. The apply handler takes the class as
+### Arts books (class `11`/`12`/`13`)
+
+The arts-book tier is not a book level. The apply handler takes the class as
 argument 0 and the tier as argument 1 (`move $t4, $a0` at `0x800402F4 + 4`,
 `move $s6, $a1` at `0x80040300`), and the `0x0B`..`0x0D` arm writes the **tier
 byte verbatim** into a per-character displayed-skill list - `sb $s6, 0x74e($a0)`
@@ -152,7 +160,7 @@ The field VM confirms the encoding from the other side. Its own grant arm
 `[4C C7]` (`0x801E28D4`) reads two operand bytes and calls the same applier
 with `addiu $a0, $a0, 0xb` in the `jal` delay slot at `0x801E28E8` - a script
 names the roster **slot** and the arm adds the `0xb` the applier subtracts
-back. The `-0xb` is a class-to-slot rebase, not an offset into anything. The insert itself is ordered, not a head insert: the loop at
+back. The `-0xb` converts the class to the slot. The insert itself is ordered, not a head insert: the loop at
 `0x80041FFC`..`0x8004202C` walks down from the count shifting entries up only
 while the new id compares smaller (`sltu $v0, $a3, $v1`), so the list stays
 sorted ascending by id.
@@ -161,12 +169,11 @@ On disc the nine rows are `(class, tier)` = Fire `3/2/1`, Wind `5/4/1`, Thunder
 `3/2/1` for books I/II/III, all with flag byte `0x83` (base + field-use only,
 no battle bit). Books III all share tier `1`.
 
-**Class 14 has no descriptor row, and is live all the same.** Arm `14` (`0x8004209C`)
+No descriptor row has class 14, but the game still uses it. Arm `14` (`0x8004209C`)
 takes `min(_DAT_800845B4, 9999)` off the Point Card bank and applies it as
 battle damage - a Point Card strike scaling with how much the player has shopped.
 Decoding all 256 item records against this table finds no item carrying class
-14: the Point Card's own descriptor (subtype `0x7E`) is `01 00 C4 41`. The arm is
-reached by item id instead. State `0x3E` of the battle action SM `FUN_801E295C`
+14: the Point Card's own descriptor (subtype `0x7E`) is `01 00 C4 41`. The arm is selected by item id instead. State `0x3E` of the battle action SM `FUN_801E295C`
 tests `actor[+0x1DF] == 0xFE` at `0x801E4080..0x801E4088` and overwrites the
 seeded selector `actor[+0x1E8]` with `0x0E` at `0x801E40C0`, so a Point Card used
 in battle with a non-zero bank runs the strike. See
@@ -188,7 +195,7 @@ tier*2`); only tiers `0..=2` are read flat.
 | `0x80076564` | MP restore cap | `50` | `200` | `20` | class `2` (MP) |
 
 Each restore is **deficit-clamped**: `applied = min(max - current, table[tier])`,
-so tier `2`'s `9999` is an effective full HP restore. Tier `3+` does **not** read
+so tier `2`'s `9999` is an effective full HP restore. Tier `3+` does not read
 this table - those higher HP heals are **character-relative** (they scale off the
 per-character `0x80084140` Seru-heal tables). **Revive** (class `4`) is also not a
 flat amount: tier `0` restores `max_hp*0.4 + rand()%(max_hp/8)`, tier `>0` is a
@@ -202,14 +209,16 @@ Parser: `ItemEffectTable::heal_amounts()` (the two `u16` arrays) and
 the engine's curated figures (Leaf `200`, Flower `800`, Berry `9999` full, Magic
 Leaf `50` MP, Magic Fruit `200` MP, Healing Shroom `200`).
 
-## Stat-up / buff items (class 5/6/7)
+<a id="stat-up--buff-items-class-567"></a>
 
-The stat-affecting classes do **not** read a data table - their magnitudes are
+## Stat-up and buff items (class 5/6/7)
+
+The stat-affecting classes do not read a data table - their magnitudes are
 inline immediates in the apply handler's switch (`FUN_800402F4` `case 5/6/7`).
 The `(class, tier)` → effect mapping is therefore pinned to the disassembly,
 while each item's `(class, tier)` is parsed from the descriptor table above.
 
-**Class 6 - permanent stat-up** (field-use, flag byte `0x82`). Adds a flat
+Class 6 - permanent stat-up (field-use, flag byte `0x82`). Adds a flat
 increment to the **character record** (`0x80084708 + slot*0x414`, the same
 record window the [save schema](../../crates/save/src/character.rs) maps), `tier`
 selecting which stat. The amounts and caps:
@@ -224,7 +233,7 @@ selecting which stat. The amounts and caps:
 | 5 | Max MP | `+0x11E` | `+8` | `999` | Magic Water (`0x87`) |
 | 6 | **all** (AGL/HP/ATK/SPD/INT/MP/DEF) | - | `+4` each | AGL `280`, HP `9999`, else `999` | Honey (`0x65`), Miracle Water (`0x6D`) |
 
-The handler writes the **base** window (`+0x11C..+0x12C`) and nothing else:
+The handler writes the **base** window (`+0x11C..+0x12C`) only:
 Life Water is `lhu / addiu 0x10 / sh` on `+0x11C` and the `9999` clamp
 (`0x8004119C..0x800411C0`), and every other arm has that shape on its own
 halfword. The live window follows because the menu's use routine calls the
@@ -243,18 +252,16 @@ Port: `World::apply_stat_up_item` raises the base window and
 same rebuild `World::refresh_party_ability_bits` runs for every party
 member, since the aggregator is one pass: an equipment change (the equip
 screen, a shop's equip-now, the field VM's `0x3B`) moves the live stats with
-the accessory. A library save shows the rebuild
-on its own: a record with base Max HP `521` under a +10% accessory carries
+the accessory. A captured save shows the rebuild: a record with base Max HP `521` under a +10% accessory carries
 a live maximum of `573`.
 
-**Class 7 - one-battle buff** (battle-use, flag byte `0x84`). Multiplies the
-**battle-actor** stat halfwords by `6/5` (+20%, the handler's `uVar + uVar/5`),
+Class 7 - one-battle buff (battle-use, flag byte `0x84`). Multiplies the
+battle-actor stat halfwords by `6/5` (+20%, the handler's `uVar + uVar/5`),
 clamped to `0xFFFF`, for the rest of the battle. Each arm is an unconditional
 `lhu` / multiply / `sh` on both halves of each pair, gated on nothing but the
 target's HP (`lhu v0,0(v0)` / `beq v0,zero` ahead of the arm; Power Elixir at
 `0x8004175C..0x800417EC`): no record of an earlier Elixir is kept, so a repeat
-compounds (two Power Elixirs are `x36/25`). The clamp is unsigned (`sltu`
-against `0xFFFF`), not a signed wrap. `param_2` = `tier`:
+compounds (two Power Elixirs are `x36/25`). The clamp is unsigned (`sltu` against `0xFFFF`). `param_2` = `tier`:
 
 | `param_2` | Stat(s) buffed | Item |
 |---|---|---|
@@ -263,7 +270,7 @@ against `0xFFFF`), not a signed wrap. `param_2` = `tier`:
 | 3 | ATK (`+0x158/+0x15A`) | Power Elixir (`0x8B`) |
 | 4 | **all** - SPD + DEF + ATK + INT (`+0x168/+0x16A`) | Wonder Elixir (`0x8E`) |
 
-**Class 5 - Fury Boost** (`0x81`): extends the action gauge for one battle
+Class 5 - Fury Boost (`0x81`): extends the action gauge for one battle
 (sets the actor `+0x1F9` gauge flag); no stat target. See the buff-selector
 table in [`battle-formulas.md`](../subsystems/battle-formulas.md#stat-buff-selectors-17).
 
@@ -327,7 +334,7 @@ pins the all-party flag for `0x7A`/`0x7B` (and its absence on the single-target
 heals) against the real executable.
 
 Beyond the static field/battle bits, the session also models the retail
-**menu-usability gate** that `FUN_8003043c` performs: an item is only offered
+menu-usability gate that `FUN_8003043c` performs: an item is only offered
 (not greyed) when at least one currently-eligible target would actually benefit
 from it. An unflagged item's `FUN_8003043C` walks the party list - count
 `0x80084594`, member ids from `0x80084598` (`0x800304B0..0x80030518`), skipping
@@ -363,10 +370,9 @@ end (the next battle's setup reseeds the actor, as retail's does). Power / Shiel
 / Speed Elixir ramp ATK / DEF / SPD, Wonder Elixir all four. The disc-gated
 `elixir_battle_buffs_seed_and_ramp_from_disc` test pins a Power Elixir ramping a
 100 ATK to 120, a second one compounding to 144, the Speed Elixir moving the SPD
-the initiative roll reads, and a target at 0 HP taking no ramp. Buff *spells*
-keep their own path (`apply_battle_buff`: a turn timer, revert on expiry).
+the initiative roll reads, and a target at 0 HP taking no ramp. Buff spells use a separate path (`apply_battle_buff`: a turn timer, revert on expiry).
 
-**Fury Boost** (class 5) is seeded by `ItemCatalog::apply_action_gauge_items`
+Fury Boost (class 5) is seeded by `ItemCatalog::apply_action_gauge_items`
 (battle-only) and extends the target's action gauge for the battle. Retail sets
 the actor `+0x1F9` flag, after which the action-SM gauge-build phase (`case 4`,
 `overlay_0898_801e295c.txt` line ~4294) sizes the gauge as `gauge_stat * 7 / 5 + 8`

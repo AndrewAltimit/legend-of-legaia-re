@@ -1,161 +1,188 @@
-# Getting started with the release tools
+# Getting started
 
-This guide is for someone who downloaded a release archive from the project's
-GitHub Releases page. No Rust toolchain, no source checkout. The archive's
-folder holds only what you double-click, plus the text files:
+How to download the desktop release, prepare a disc image and start the game,
+and how to extract the textures, music and models from your disc. You do not
+need to build anything from source.
 
-| In the archive folder | What it is |
-|---|---|
-| `Legend of Legaia` (`.exe` on Windows, `.app` on macOS) | The game |
-| `Legaia Explorer` (`.exe` on Windows, `.app` on macOS) | The asset browser and extractor |
-| `README-PLAY.txt` | How to start both, the controls |
-| `LICENSE`, `LICENSE-MIT`, `THIRD-PARTY-LICENSES.txt` | The licenses |
-| `packs/sample.lxpack` | *Sample Expansion Pack*, the project's expansion pack: new maps, quests and fights made for the port, no game data |
-| `command-line-tools/` | Every command-line program - the engine `legaia-engine`, `legaia-extract`, `legaia-patcher`, the format tools - and a `README.txt` listing them |
-
-The two programs at the top start the game from `command-line-tools/`, so
-keep the folder beside them.
-
-Pick your path:
+## Choose a starting point
 
 | You want to | Do this |
 |---|---|
-| **Play the game** | Double-click `Legend of Legaia` (`Legend of Legaia.exe` on Windows, `Legend of Legaia.app` on macOS); it starts `command-line-tools/legaia-engine` with no arguments. It asks for your disc image once and remembers it; the launcher also sets the display options, then *Play* opens the title screen. [Playing and viewing](playing-and-viewing.md#0-the-launcher) has the controls; its [options table](playing-and-viewing.md#options) lists the enhancements, and *Look and feel* set to *Original* plays the game as it shipped. |
-| **Play the Sample Expansion Pack** | In the launcher, click *Mods...* and press `Enter` on the bundled sample pack under *Installed, off* (the button then reads *Pack: Sample*); *Play* starts the game with it on the title screen. *Continue* a late save, or play a New Game: the sample pack's entrance in Rim Elm opens at party level 30, and the Journal (Select on the pause menu) tracks its quests and takes you back to its maps. *Delete* on the *Mods* button goes back to the original game. [Playing an expansion pack](playing-and-viewing.md#11-playing-an-expansion-pack) has the rest. |
-| **Play on a phone or handheld** | Install `legend-of-legaia-<version>-android-arm64.apk` from the same release page; it chooses your disc with the system file picker and has touch controls. [Playing on Android](android.md) has the rest. |
-| **Play without installing anything** | Open the project site's [play page](https://andrewaltimit.github.io/legend-of-legaia-re/play.html) and pick your disc image there; it runs the same engine in the browser, with the sample pack one click away. The image is read in the tab and never uploaded; saves stay in the browser. |
-| **Get the assets out** | Without a terminal: open `Legaia Explorer`, open your disc image, and its *Extract* view runs the whole extraction into a folder you pick, with progress and *Cancel*. From a terminal: sections 1-3 below, then [extracting-assets.md](extracting-assets.md). |
-| **Play with mods** | [installing-mods.md](installing-mods.md): drop an expansion pack or a `.ppf` patch on the launcher or the play page. |
-| **Randomize, mod or translate** | Sections 1-2 below, then [modding-and-translation.md](modding-and-translation.md) or [translating.md](translating.md). |
+| Play without installing anything | Open the [play page](https://andrewaltimit.github.io/legend-of-legaia-re/play.html) and choose your disc image. It runs the same engine in your browser. |
+| Play on a computer | [Download the release](#download-and-unpack), then [start the game](#start-the-game). |
+| Play on a phone, tablet or handheld | Install the Android app: [Playing on Android](android.md). |
+| Play with mods | [Installing and using mods](installing-mods.md). |
+| Browse or extract the game's assets | Use [Legaia Explorer](https://andrewaltimit.github.io/legend-of-legaia-re/guides/desktop-apps.html#explorer), which needs no terminal, or [the command-line extractor](#extract-the-assets). |
+| Randomize, mod or translate your disc | [Modding and translation](modding-and-translation.md), or [Translating the game](translating.md). |
 
-Playing needs only the disc image: neither the game nor the play page reads
-an extracted folder, so a player can stop here. The rest of this guide covers
-the archive, the disc check and the one-shot extraction for the asset side,
-and ends with a table of every tool.
+Everything on this list needs a [disc image](#your-disc-image) of the game,
+which you supply.
 
-One rule shapes everything here: **the project ships no Sony-owned bytes.**
-The archive contains only the project's own compiled tools and the project's
-own expansion pack, which points at your disc rather than carrying any of it. Every tool operates
-on a disc image *you* supply - a raw Mode 2/2352 `.bin` dump of your own
-*Legend of Legaia* disc: the USA release, `SCUS-94254`, or (as an experiment)
-the French, German, Italian or Spanish one ([section 2](#2-check-your-disc-image)
-says what each covers). A `.cue` sheet is accepted
-anywhere a disc image is: the referenced `BINARY` track is resolved
-automatically. To make one from the game disc, read it with a tool that keeps
-whole 2352-byte sectors: ImgBurn's *Create image file from disc* on Windows,
-`cdrdao read-cd --read-raw` then `toc2cue` on Linux and macOS. A 2048-byte
-`.iso` leaves out the movie and voice sectors and is refused. The site's
-[desktop apps guide](https://andrewaltimit.github.io/legend-of-legaia-re/guides/desktop-apps.html#disc-image)
-has the full table of what each kind of file does.
+<a id="1-download-and-verify-the-archive"></a>
 
-Commands below use the bare `./tool` form, as run from a terminal inside the
-archive's `command-line-tools` folder. If you build from source instead, the
-same binaries land in `target/release/` (`cargo build --release`), so
-substitute `./target/release/tool`.
+## Download and unpack
 
-## 1. Download and verify the archive
+Open the [Releases
+page](https://github.com/AndrewAltimit/legend-of-legaia-re/releases) and
+download the archive for your system:
 
-Each tagged release publishes one archive per platform plus a `SHA256SUMS`
-manifest (see [releases.md](../tooling/releases.md) for how they are built):
-
-- `legaia-tools-<version>-x86_64-unknown-linux-gnu.tar.gz` (Linux, glibc 2.28+)
-- `legaia-tools-<version>-aarch64-unknown-linux-gnu.tar.gz` (Linux on ARM)
-- `legaia-tools-<version>-x86_64-pc-windows-gnu.zip` (Windows)
-- `legaia-tools-<version>-universal-apple-darwin.tar.gz` (macOS 11+, Apple
-  silicon and Intel in one binary; on a Mac verify with
-  `shasum -a 256 -c SHA256SUMS --ignore-missing`)
+- Windows: `legaia-tools-<version>-x86_64-pc-windows-gnu.zip`
+- macOS 11 or later, Apple silicon and Intel:
+  `legaia-tools-<version>-universal-apple-darwin.tar.gz`
+- Linux (glibc 2.28 or later):
+  `legaia-tools-<version>-x86_64-unknown-linux-gnu.tar.gz`
+- Linux on ARM: `legaia-tools-<version>-aarch64-unknown-linux-gnu.tar.gz`
 
 ![The Assets list of the latest release on GitHub: the Linux ARM, macOS, Windows and Linux archives, the Android APK, SHA256SUMS and the source code, each with its size](../../site/img/guides/release-assets.jpg)
 
-*The release page's Assets list. Take the one archive for your system (and
-`SHA256SUMS`); the `.apk` is the [Android](android.md) app.*
+The *Assets* list on the release page. Take the archive for your system; the
+`.apk` is the [Android](android.md) app, and `SHA256SUMS` is for checking the
+download.
 
-Verify and unpack:
+Unpack the archive. It contains one folder:
+
+| In the folder | What it is |
+|---|---|
+| `Legend of Legaia` (`.exe` on Windows, `.app` on macOS) | The game |
+| `Legaia Explorer` (`.exe` on Windows, `.app` on macOS) | The asset browser and extractor |
+| `README-PLAY.txt` | How to start both programs, and the controls |
+| `LICENSE`, `LICENSE-MIT`, `THIRD-PARTY-LICENSES.txt` | The licenses |
+| `packs/sample.lxpack` | The [Sample Expansion Pack](https://andrewaltimit.github.io/legend-of-legaia-re/guides/sample-pack.html): new maps, quests and fights made for the port |
+| `command-line-tools/` | The command-line programs, including the engine, `legaia-engine`, and a `README.txt` that lists them |
+
+Keep `command-line-tools` beside the two programs, because they start the game
+from it.
+
+### Checking the download (optional)
+
+Each release includes a `SHA256SUMS` file. Download it into the same folder as
+the archive and run:
 
 ```bash
 sha256sum -c SHA256SUMS --ignore-missing
-tar -xzf legaia-tools-<version>-x86_64-unknown-linux-gnu.tar.gz
-cd legaia-tools-<version>-x86_64-unknown-linux-gnu/command-line-tools
-./legaia-extract --version
 ```
 
-Every binary answers `--version` and `--help`; subcommand help
-(`./asset monster-archive --help`) states where each input comes from.
-`--version` names the release you downloaded (the launcher shows the same
-number at its top right).
+On a Mac the command is `shasum -a 256 -c SHA256SUMS --ignore-missing`.
+[Tagged releases](../tooling/releases.md) describes how the archives are
+built.
 
-You download by hand only once: when a newer release is out, the launcher
-shows an *Update to x.y.z* button beside *Play online*, and Legaia Explorer one
-beside its *Play*. One click fetches this platform's archive, checks it against
-`SHA256SUMS` and installs it over the unpacked folder, keeping settings and
-saves ([updating in place](../tooling/releases.md#updating-in-place)).
+## Start the game
 
-![The launcher with the disc ready: Play, then Play online beside a gold Update 1.53.0 button, Change disc, Mods, Controls, Recent, Saves folder and Quit, and the option list on the right](../../site/img/guides/launcher-update.png)
+1. Double-click `Legend of Legaia` (`Legend of Legaia.exe` on Windows, `Legend of
+   Legaia.app` on macOS). If your system warns about an unknown program, see
+   [the first start on each
+   system](https://andrewaltimit.github.io/legend-of-legaia-re/guides/desktop-apps.html#unpack).
+2. Choose your disc image. The launcher checks it and remembers it.
+3. Press *Play*. The game opens on its title screen.
 
-*A newer release is out: the gold Update button beside Play online.*
+The game starts with the port's enhancements on. To play it as it shipped, set
+the launcher's first row, *Look and feel*, to *Original*. [Playing and
+viewing](playing-and-viewing.md) covers the controls, and the [options
+page](playing-and-viewing.md#options) covers each setting.
 
-## 2. Check your disc image
+### Playing the Sample Expansion Pack
+
+In the launcher, click *Mods...*, select the sample pack under *Installed,
+off* and press `Enter`. The button then reads *Pack: Sample*, and *Play*
+starts the game with the pack. Its entrance is in Rim Elm and opens when the
+party reaches level 30, so a save from late in the game is the quickest way
+in. The Journal (Select on the pause menu) tracks its quests. To go back to
+the original game, press `Delete` on the button. [Playing an expansion
+pack](playing-and-viewing.md#11-playing-an-expansion-pack) has more.
+
+### Updates
+
+When a newer release is out, the launcher shows an *Update to x.y.z* button
+beside *Play online*, and Legaia Explorer shows one beside its *Play*.
+Clicking it downloads the archive for your system, checks it against
+`SHA256SUMS` and installs it over the unpacked folder. Your settings and saves
+are kept ([details](../tooling/releases.md#updating-in-place)).
+
+![The launcher with the disc ready: Play, then Play online beside a gold Update 1.53.0 button, Change disc, Mods, Controls, Recent, Saves folder and Quit, the help box, and the option list on the right; the header reads engine port 1.51.0](../../site/img/guides/launcher-update.png)
+
+The launcher with an update available: the gold button beside *Play online*.
+
+<a id="2-check-your-disc-image"></a>
+
+## Your disc image
+
+The project includes no data from the original game. Every program reads a
+disc image that you make from your own copy of *Legend of Legaia*: a raw
+`.bin` file with all 2352 bytes of each sector (Mode 2/2352). The desktop
+programs also accept the matching `.cue` sheet; the website takes the `.bin`.
+
+### Making the disc image
+
+- Windows: in ImgBurn, choose *Create image file from disc*.
+- Linux and macOS: run `cdrdao read-cd --read-raw`, then `toc2cue`.
+
+An ordinary `.iso` file has 2048-byte sectors, which leave out the movies and
+voices, so the programs refuse it. [Desktop
+apps](https://andrewaltimit.github.io/legend-of-legaia-re/guides/desktop-apps.html#disc-image)
+has the full commands and a table of file types.
+
+### Supported discs
+
+| Disc | What works |
+|---|---|
+| USA, `SCUS-94254` | Everything. The project is built and measured against this disc. |
+| A randomized or translated copy of the USA disc | Plays like the USA disc. |
+| French, German, Italian or Spanish, `SCES-01944` to `SCES-01947` | Extracts and views like the USA disc. Plays experimentally in the desktop game, Legaia Explorer and the browser. |
+| English European or Japanese | Recognised by name, but does not play. |
+
+The French, German, Italian and Spanish discs play in their own language with
+the PAL battle rewards. They run at the USA disc's pace unless you turn on
+*PAL speed (50 Hz)*, an option that appears with a PAL disc. [PAL
+builds](../reference/pal-builds.md#supported-features) lists what has been checked on
+each.
+
+The patcher, the randomizer, disc patches, translation packs and expansion
+packs are made for the USA disc.
+
+### Checking the disc image from a terminal
+
+The launcher checks the disc for you. To check it yourself, open a terminal in
+`command-line-tools` and run:
 
 ```bash
 ./disc-extract verify "/path/to/Legend of Legaia (USA).bin"
 ```
 
-A good USA dump prints:
+`disc-extract verify` compares the image's SHA-256 with a short list of known
+images. (The hash that `legaia-extract` prints at the start of an extraction is
+for reference only; that program does not compare it.) A known USA image prints:
 
 ```
 [ok] matches: Legend of Legaia (USA) - SCUS-94254 - Mode2/2352 .bin
 ```
 
-The French, German, Italian and Spanish dumps the project measured print the
-same line with their own release and serial, marked `(experimental)`. Any
-other dump (another release, a re-track, a bad rip) prints an `[unknown]` line
-with the computed SHA-256 instead of failing - the extraction tools still run
-on it, but the fingerprints, offsets, and the randomizer's patches all target
-the USA build. A file that is not a Mode 2/2352 image at all is rejected up
-front with `not a Mode2/2352 disc image: <path>`.
+Known French, German, Italian and Spanish images print the same line with
+their own release and serial, marked `(experimental)`. Other results:
 
-Which disc does what:
+- `[unknown]`, below the image's SHA-256: the image does not match a known one.
+  It may be another release, a copy made by a different program, or a bad read.
+  The extraction tools still run on it, but their fingerprints and offsets and
+  the randomizer's patches are for the USA disc.
+- `not a Mode2/2352 disc image: <path>`: the file does not have whole sectors.
+  [Make the image again](#making-the-disc-image).
 
-- **The USA disc** (`SCUS-94254`) is the one the project is built and
-  measured against: everything works on it.
-- **The French, German, Italian and Spanish discs** (`SCES-01944` to
-  `SCES-01947`) extract and view like the USA one, and play as an experiment
-  on the desktop game, Legaia Explorer and the browser play page: in the
-  disc's own language, with the PAL battle rewards, at the USA disc's pace
-  (the *PAL speed (50 Hz)* option, listed with a PAL disc, for the PAL
-  game's).
-- **The English European and Japanese discs** are recognised by name and do
-  not play.
-- **The patcher, the randomizer, disc patches, translation packs and
-  expansion packs** are made for the USA disc. A randomized or translated
-  copy of the USA disc still plays.
+<a id="3-extract-everything-in-one-shot"></a>
 
-What each PAL disc is checked for is on
-[`pal-builds.md`](../reference/pal-builds.md#what-works).
+## Extract the assets
 
-## 3. Extract everything in one shot
+You do not need this step to play. It writes the disc's textures, audio,
+scripts and data tables to ordinary files.
+
+Without a terminal, open your disc in **Legaia Explorer** and use its
+*Extract* view
+([how](https://andrewaltimit.github.io/legend-of-legaia-re/guides/desktop-apps.html#explorer-extract)).
+From a terminal in `command-line-tools`, run:
 
 ```bash
 ./legaia-extract "/path/to/Legend of Legaia (USA).bin" --out extracted
 ```
 
-On a modern machine this takes about five seconds and writes roughly 900 MB.
-A disc-fingerprint check runs first, then eight numbered steps, each logged
-as `step N/8`:
-
-1. ISO9660 walk - the disc's 45 files.
-2. `PROT.DAT` split - 1233 entries, named via `CDNAME.TXT`.
-3. Per-entry format categorization.
-4. Streaming sub-asset extraction.
-5. Streaming-container TIMs → PNG.
-6. CD-XA demux → per-channel WAVs (316 of them).
-7. The TIM-catalog TSVs.
-8. The dialog-font artifacts.
-
-Skip flags exist for the verify pass and for each slow or optional step:
-`--skip-verify`, `--skip-png`, `--skip-xa`, `--skip-catalog`, `--skip-font`.
-
-What lands where:
+This takes about five seconds on a modern machine and writes roughly 900 MB:
 
 ```
 extracted/
@@ -173,27 +200,49 @@ extracted/
 └── prot_tim_deep_catalog.tsv - texture inventory (TIMs inside LZS)
 ```
 
-Bulk texture export is not one of the eight steps: `--all-textures` adds it
-as a ninth (every TIM, raw and LZS-compressed, as `.tim` + `.png` under
-`tim_scan/`), and without it the final summary points at the equivalent
-two-command step (`asset tim-scan` + `tim convert-dir`) covered in
-[extracting-assets.md](extracting-assets.md).
+[Extracting assets](extracting-assets.md) shows how to get textures, models,
+music and other files out of this folder. The [asset
+viewer](playing-and-viewing.md) and the [modding
+tools](modding-and-translation.md) read either this folder or the disc image.
 
-Everything downstream - the [asset scenarios](extracting-assets.md), the
-[engine and viewers](playing-and-viewing.md), the
-[modding tools](modding-and-translation.md) - reads either this `extracted/`
-tree or the disc image directly.
+### Extraction steps and options
 
-## 4. The tools at a glance
+The program prints the disc image's SHA-256 and region, then runs eight steps,
+each logged as `step N/8`:
 
-Every program below sits in the archive's `command-line-tools` folder except
-Legaia Explorer, which is the archive's `Legaia Explorer` program.
+1. List and copy the disc's 45 files (an ISO9660 file system).
+2. Split `PROT.DAT`, the game's main archive, into its 1233 entries, named from
+   `CDNAME.TXT`.
+3. Identify the format of each entry.
+4. Unpack the sub-assets of the streaming entries.
+5. Convert the streaming entries' textures (TIM files) to PNG.
+6. Convert the streamed CD-XA audio to one WAV per channel (316 files).
+7. Write the two texture catalogs (TSV files).
+8. Write the dialog font.
 
-Pipeline and per-format extractors:
+To skip the SHA-256 or an optional step, pass `--skip-verify`,
+`--skip-png`, `--skip-xa`, `--skip-catalog` or `--skip-font`.
 
-| Binary | What it's for |
+The eight steps do not export every texture. `--all-textures` adds a ninth
+step that writes each TIM, raw or LZS-compressed, as `.tim` and `.png` under
+`tim_scan/`. You can also do this afterwards with `asset tim-scan` and `tim
+convert-dir`, as [Extracting assets](extracting-assets.md) describes.
+
+<a id="4-the-tools-at-a-glance"></a>
+
+## Programs in the archive
+
+Except for Legaia Explorer, these are in the `command-line-tools` folder. Each
+one answers `--help` and `--version`, and each subcommand has its own help
+(for example `./asset monster-archive --help`). In a source build the same
+programs are in `target/release/` after `cargo build --release`, so replace
+`./tool` with `./target/release/tool`.
+
+### Extraction
+
+| Program | Purpose |
 |---|---|
-| `legaia-extract` | The one-shot pipeline: disc image → the whole `extracted/` tree. Start here. |
+| `legaia-extract` | Extracts the whole disc image into the `extracted/` folder. |
 | `disc-extract` | Verify a dump's fingerprint; list / extract the raw ISO9660 files. |
 | `prot-extract` | Split `PROT.DAT` into its numbered entries with CDNAME-derived names. |
 | `lzs-decode` | Decompress Legaia's LZS streams and `.lzs` containers. |
@@ -206,30 +255,30 @@ Pipeline and per-format extractors:
 | `mdec` | FMV decoder: STR movie data → per-frame PNGs. |
 | `font-extract` | Dialog-font atlas + width table, straight from the disc. |
 
-Game-data, playing, and modding:
+### Playing, modding and game data
 
-| Binary | What it's for |
+| Program | Purpose |
 |---|---|
-| `legaia-engine` | The from-scratch engine: play scenes, FMVs, record/replay, export scenes to `.glb` - straight from your disc. |
-| `Legaia Explorer` (`legaia-explorer` in a source build) | Desktop app (no terminal): open the disc, browse it by scene, preview and export textures, models, audio, dialog and movies, run the full extraction. |
+| `legaia-engine` | The game engine. Plays scenes and FMVs from your disc, records and replays input, and exports scenes to `.glb`. |
+| `legaia-explorer` | Desktop app for browsing, previewing, exporting and extracting the disc ([guide](https://andrewaltimit.github.io/legend-of-legaia-re/guides/desktop-apps.html#explorer)). It is `Legaia Explorer` in the archive's top folder and `legaia-explorer` in a source build. |
 | `asset-viewer` | Windowed browser for textures, meshes, audio banks, and scene demos. |
 | `legaia-patcher` | Disc patcher: randomizer, translation toolchain, and manual record edits; emits shareable PPF patches. |
-| `legaia-mod` | Modding SDK: builds an expansion pack from a directory of text files, validates it with `file:line` diagnostics, and runs it headless against your disc ([modding-sdk.md](modding-sdk.md)). |
+| `legaia-mod` | Modding SDK: builds an expansion pack from a directory of text files, validates it with `file:line` diagnostics, and runs it headless against your disc ([guide](modding-sdk.md)). |
 | `save-tool` | PSX memory-card / save inspector: character records, save-block diffs. |
-| `gamedata-tool` | Curated game-data lookups (arts, items, shops, enemies, ...); needs no disc at all. |
+| `gamedata-tool` | Look up arts, items, shops, enemies and other game data. Needs no disc. |
 | `cheat-tool` | GameShark cheat-database parser with the Legaia NTSC-U databases built in. |
 
-Reverse-engineering aids (useful once you go deeper):
+### Reverse engineering
 
-| Binary | What it's for |
+| Program | Purpose |
 |---|---|
 | `asset field-disasm` | Field/event-VM script disassembler over `PROT.DAT` (a subcommand of `asset`). |
 | `mes` | MES dialog-container inspector (for readable game text, use `legaia-patcher translate export` instead). |
 | `anm` | ANM animation-container inspector. |
-| `mdt` | Layout classifier for retail's "MOVE" buffer (the scene's animation clip bank). |
+| `mdt` | Layout classifier for retail’s “MOVE” buffer (the scene’s animation clip bank). |
 | `art` | Tactical Arts tables: action constants, arts names, Super/Miracle Art triggers. |
 | `mednafen-state` | Mednafen save-state inspector: RAM diffs, VRAM dumps, SPU snapshots. |
-| `pcsxr-state` | PCSX-Redux save-state reader: scene, game mode and player position; RAM windows; VRAM. Source build only - not in the release archive. |
+| `pcsxr-state` | PCSX-Redux save-state reader: scene, game mode and player position; RAM windows; VRAM. Source build only. |
 
 ## Related docs
 

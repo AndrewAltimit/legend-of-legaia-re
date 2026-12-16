@@ -27,7 +27,7 @@ The seed replays the fight from its entry on its own history, so on most cast st
 
 ## The stream at the gate is the state's
 
-The seed replays the fight from its entry on a fixed stream, so every `rand()` the cast draws past the gate is the replay's draw, not retail's ([the stream at the entry](../../tooling/retail-compare/battle-seeding.md#the-stream-at-the-entry)).
+The seed replays the fight from its entry on a fixed stream, so every `rand()` the cast draws past the gate is the replay's draw, not retail's ([the random stream at the entry](../../tooling/retail-compare/battle-seeding.md#the-stream-at-the-entry)).
 On `player_steal_skeleton_pre` that draw is the arts shout's clip pick (`arts_voice_cue::select_arts_voice`) on strikes `3` and `6` of Vahn's string, and a replay whose draw count moves by one picks another pair of clips.
 The state holds the stream at its own instant, the BIOS seed word `0x80009010`, so the child seats it on the tick after its recording's gate (`LEGAIA_SEAT_GATE_RAND`, read off the state by `audio-pcm.py`). The rest of the steal's gap is the [frame step](pcm-cast.md#the-casts-step-is-pcsx-reduxs) and the push-to-key lead ([Rage's string](pcm-drive.md#rages-string-sounds-retails-cues)). Harness-only.
 

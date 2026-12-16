@@ -1,4 +1,6 @@
-# Art Data - Tactical Arts records
+<a id="art-data---tactical-arts-records"></a>
+
+# Tactical Arts records
 
 A Tactical Art is a d-pad combo the player enters in battle. Each playable
 character (Vahn, Noa, Gala) has a table of fixed-size *art records* holding the
@@ -51,13 +53,15 @@ flowchart TD
 | Arts-name table `DAT_80075EC4` | Confirmed | reader-traced, byte-exact against curated gamedata |
 | Remaining variable fields (timing, cues, identifier, speed, status, repeat, background) | Inferred | external RE work cross-referenced with Meth962's observations; exact per-art offsets not pinned |
 
-### The combo has two copies
+<a id="the-combo-has-two-copies"></a>
+
+### Combo storage
 
 The directional command of each art is stored twice, for two consumers:
 
-1. **The matcher** (what fires the art) reads the art record's `+0` run:
+1. The matcher (what fires the art) reads the art record's `+0` run:
    `1=L, 2=R, 3=D, 4=U`, 0-terminated.
-2. **The display** is the SCUS arts-name table's `+8` glyph string
+2. The display is the SCUS arts-name table's `+8` glyph string
    ([below](#arts-name-table-dat_80075ec4)): only the arrows shown in the menu.
 
 Editing the SCUS glyph copy changes the menu arrows but the art still triggers
@@ -136,7 +140,7 @@ terminator as `action constant (0x1B..=0x32)`, `anim_index`, then five
 `anim_extra` bytes (usually 0; some Hyper Arts chain multiple records).
 [`legaia_art::parse_record`] decodes that prefix - combo, action constant,
 `anim_index` - and returns the rest as an unparsed tail. Its position for the
-action constant and `anim_index` is **not** pinned against disc records: its
+action constant and `anim_index` is not pinned against disc records: its
 test feeds it synthesised bytes, and the confirmed layout above places the name
 field at a fixed `+0x10`.
 
@@ -176,7 +180,9 @@ The kernel decodes the byte as `mult = MULT[(v - 0xC) % 5]` with
 VA `0x801F64EC` (`[0c 12 14 16 1c]`); the sibling def-side table is at
 `0x801F64E4` (`[06 04 04 04 02]`).
 
-### Damage power byte - pinned to `record0 +0x24`
+<a id="damage-power-byte---pinned-to-record0-0x24"></a>
+
+### Damage power byte (`record0 +0x24`)
 
 Each art record carries its 1-4 per-strike power bytes as a contiguous run at
 the fixed offset `+0x24`, directly after the name slot. The read chain, from
@@ -201,7 +207,9 @@ There is no display copy of the power. Editor:
 `legaia_arts_patch::arts_power` (CLI `legaia-patcher arts`,
 `--arts-power COMBO=VALUE`; see [randomizer.md](../tooling/randomizer.md)).
 
-### Art records are indexed by action constant
+<a id="art-records-are-indexed-by-action-constant"></a>
+
+### Record index
 
 The `0xD0`-stride array is indexed by **action constant**, not packed by
 inputtable art:
@@ -218,15 +226,15 @@ row `+ 0x18` (`addiu v1,t3,0x18` then `sb v1,0x1df(v0)` at
 `0x801EF6F0` / `0x801EF6F8`); the array's first parseable record sits eight
 records ahead of row 0.
 
-- **Super Art finishers have records here**, at `0x2B..0x2F` (Vahn, Gala) and
+- Super Art finishers have records here, at `0x2B..0x2F` (Vahn, Gala) and
   `0x2E..0x32` (Noa) - the constants `super_art.rs` carries as each Super's
   `finisher`. The `+0x10` name is the Super Art's English name
   (*Tri-Somersault*, *Neo Static Raising*, …) and `+0x24` holds real power
   tiers, so a Super Art's damage is ordinary art-record data.
-- **A Super Art record has no combo.** Its `+0` is a one-byte stub, shorter
+- A Super Art record has no combo. Its `+0` is a one-byte stub, shorter
   than any real three-direction input, so a combo-keyed lookup never lands on
   one.
-- **Some records are reachable by neither route.** Vahn's and Gala's `0x2A` and
+- Some records are reachable by neither route. Vahn's and Gala's `0x2A` and
   Noa's `0x2C` / `0x2D` carry named records with power bytes but have no
   arts-name-table row and no combo.
 
@@ -250,7 +258,7 @@ frame reached. All readers are in the battle overlay (PROT 0898).
 Dumps: `ghidra/scripts/funcs/overlay_battle_action_801dea50.txt`,
 `…_801e09f8.txt`, `…_801e22c8.txt`, `…_801e6d84.txt`.
 
-**`FUN_801dea50`** reads the hit run at `art_record + cursor*8 + 0x14`
+`FUN_801dea50` reads the hit run at `art_record + cursor*8 + 0x14`
 (`art_record` = `actor[+0x4C]`, the embedded entry at record `+0x24`):
 
 | Entry offset | Field |
@@ -270,12 +278,12 @@ materializes the move-power record for move id `actor[+0x1DF]` (`0x801F4F5C`,
 per-hit cue list plus the multi-target markers. It advances `actor[+0x1F5]` and
 loops while the cursor is `< 8`.
 
-**`FUN_801e22c8`** indexes a per-art cue table at `0x801F6470` (5-byte stride:
+`FUN_801e22c8` indexes a per-art cue table at `0x801F6470` (5-byte stride:
 `+0` entry count, then cue codes). For each entry it spawns either a number
 (`FUN_801dfdf0`) or an effect sprite, decorating the sprite with the caller's
 texture word (`+0x74`) unless that is the `0x808080` sentinel.
 
-**`FUN_801e6d84`** keys on the active actor's staged fields: target `+0x1DD`,
+`FUN_801e6d84` keys on the active actor's staged fields: target `+0x1DD`,
 action-constant category `+0x1DE`, move / spell id `+0x1DF`. It returns without
 raising anything for Run / Defend (`+0x1DE == 5`), enumerates live enemies
 (slots 3..6, alive flag `+0x14C`) for an all-target action, and otherwise
@@ -294,7 +302,7 @@ the tail of its `ActionSeed` state - see
 | `0x801F6324` | cue code (`code*4`), 61 entries | pointer to the effect-sprite descriptor spawned via `FUN_80050ed4` |
 | `0x801F6470` | art / anim id (5-byte stride) | per-art cue list (`+0` count, then codes), read by `FUN_801e22c8` |
 
-**No battle effect id plays a sound.** `0x801F6418` is not an SFX id table. Its
+No battle effect id plays a sound. `0x801F6418` is not an SFX id table. Its
 six readers end in `FUN_80058490`, whose string at `0x800156EC` is `MoveImage`,
 and the 8 bytes they build are a PsyQ `RECT`: `x = 0x801F6418[code]`,
 `y = 0x1DC`, `w = 0x10`, `h = 1`, copied to `(0xE0, 0x1DC)`. That is a
@@ -345,7 +353,9 @@ Vulture Blade and Gala's Explosive Fist are `0`, and Gala's Thunder Punch is
 shows the host character's sparks and ghost trail
 ([randomizer.md](../tooling/randomizer.md)).
 
-#### The afterimage table's channel order - **R is byte 0**
+<a id="the-afterimage-tables-channel-order---r-is-byte-0"></a>
+
+#### Afterimage table channel order
 
 `0x80076908` is four 4-byte rows: three party rows and a monster row at
 `0x80076914`.
@@ -489,9 +499,9 @@ runtime ANDs with `0x7F` when copying into the queue
 
 ## Super Arts
 
-A Super Art is not a direct command match. After each art finishes, the runtime
+The player does not enter a Super Art directly. After each art finishes, the runtime
 walks the action queue for a registered *Find* pattern. If one matches the
-**tail** of the queue and every participating art paid AP, the matched bytes
+tail of the queue and every participating art paid AP, the matched bytes
 are replaced by a *Replace* tail ending in the Super Art's finisher constant.
 
 Example - Vahn's Tri-Somersault (`0x2B`):
@@ -520,13 +530,15 @@ Each Super Art has its own art record, addressed by its finisher constant
 and no menu command string. Patcher knob: `--super-art-power`
 ([randomizer.md](../tooling/randomizer/equipment-arts.md#super-art-damage-power)).
 
-### The connectors come from the tokenizer
+<a id="the-connectors-come-from-the-tokenizer"></a>
+
+### Super Art connectors
 
 The direction bytes between arts in a Find pattern (`0F` / `0E` above) are not
 typed between the arts. They are what the retail tokenizer leaves behind:
 
 - `FUN_801EED1C`'s normalisation loop (`0x801EF2EC..0x801EF858`) writes `0x19`
-  over the **last** arrow of a matched art, inserts the art constant after it,
+  over the last arrow of a matched art, inserts the art constant after it,
   and keeps the leading arrows. It walks tail-first (`s8` counts down from 15)
   and restarts at `s8 + 1` after every match, so one arrow can belong to two
   arts. `↑↓↑` alone becomes `0F 0E 19 27`. Port:
@@ -597,7 +609,9 @@ The AP bytes agree with the curated [`gamedata`](../reference/gamedata.md) arts
 table for every matched art, making this table the on-disc provenance for that
 table's `ap` column and the canonical art display order.
 
-### `+4` is authored data with no runtime reader
+<a id="4-is-authored-data-with-no-runtime-reader"></a>
+
+### Tier halfword (`+4`)
 
 The `+4` halfword has zero readers across `SCUS_942.54` and all 80 based
 overlay images. Eight sites materialise the table base (`addiu rX, rY, 0x5ec4`
@@ -628,7 +642,9 @@ It is not an AP mirror: Noa's 70-AP and Vahn's 50-AP index-1 arts both carry
 the six-input band. It is not damage power either; that is the art record's
 `+0x24` run.
 
-### The AP byte is a display mirror
+<a id="the-ap-byte-is-a-display-mirror"></a>
+
+### AP byte
 
 The `+2` byte is not what the battle engine spends. Its single reader in the
 whole image is `lbu a0,0x2(s2)` at `0x801D4524`, inside the menu overlay's
@@ -668,14 +684,13 @@ CLI `art arts-table`.
 The glyph string is byte-exact ground truth, so it validates the two derived
 command sources:
 
-- **[`legaia_art::parse_record`].**
+- [`legaia_art::parse_record`]:
   `legaia_art::ArtsOracle::by_command(character, &commands)` resolves a decoded
   command sequence to a named art. The disc-gated test
   `crates/art/tests/arts_table_real.rs` synthesises each art's record-opening
   bytes from its ground-truth command sequence, runs them through
-  `parse_record`, and asserts the decode round-trips through the oracle. That
-  pins the `1=L,2=R,3=D,4=U` command decode, not the rest of the prefix.
-- **The curated `legaia-gamedata` `arts.toml` `ap` + `directions` columns.**
+  `parse_record`, and asserts the decode round-trips through the oracle. This confirms the `1=L,2=R,3=D,4=U` command decode. The rest of the prefix is not covered.
+- The curated `legaia-gamedata` `arts.toml` `ap` + `directions` columns.
   `crates/gamedata/tests/arts_scus_oracle.rs` joins each regular, hyper and
   miracle art to its SCUS row by action constant (`index = constant - 0x1B`)
   and asserts name, AP, directions and the miracle flag, with every SCUS row

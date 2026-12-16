@@ -10,9 +10,9 @@ The battle camera's framings and orbits, the stage and intro, hit tints and ghos
 
 Threads whose answer needs more than a table cell. Every other thread is a row of the table under [Threads](#threads).
 
-- [A Spirit's framing style is a coin no word keeps](#a-spirits-framing-style-is-a-coin-no-word-keeps)
-- [The battle hit tint - what a landing hit writes and how it reaches the pixel](#the-battle-hit-tint---what-a-landing-hit-writes-and-how-it-reaches-the-pixel)
-- [What a normal party attack sounds like](#what-a-normal-party-attack-sounds-like)
+- [Random framing style of a Spirit](#random-framing-style-of-a-spirit)
+- [Battle hit tint](#battle-hit-tint)
+- [Sound of a normal party attack](#sound-of-a-normal-party-attack)
 - [Battle-intro tile shatter - the side-face shade page](#battle-intro-tile-shatter---the-side-face-shade-page)
 - [Battle-intro transition length - `DAT_801D2458`](#battle-intro-transition-length---dat_801d2458)
 - [Battle ground grid depth cue - the far colour](#battle-ground-grid-depth-cue---the-far-colour)
@@ -21,17 +21,17 @@ Threads whose answer needs more than a table cell. Every other thread is a row o
 - [Tutorial prompt machine exclusivity](#tutorial-prompt-machine-exclusivity)
 - [The display object's sound-bank category](#the-display-objects-sound-bank-category)
 - [The case `0xA` yaw clock](#the-case-0xa-yaw-clock)
-- [What a hidden seat draws](#what-a-hidden-seat-draws)
-- [A walked-back pose about twenty units of yaw off](#a-walked-back-pose-about-twenty-units-of-yaw-off)
+- [Drawing of a hidden seat](#drawing-of-a-hidden-seat)
+- [Yaw offset of a walked-back pose](#yaw-offset-of-a-walked-back-pose)
 
 ## Threads
 
 | Thread | Status | Evidence | Answer |
 |---|---|---|---|
 | What holds the screen black between a battle's intro and its first picture? | resolved (two stretches of reads, about `160` vsyncs) | `disassembly` + `capture` | Mode `0x14`'s init reads the first species (`37` vsyncs to the sweep's first pass), and the stage loader `FUN_800513F0` holds its own pass `95` to `125`: the party's assembly, each further species, two sectors of the sound index and the region's stage stream. Nothing draws `rand()` or drains a cue through them; the retail-faithful mode holds both within `5` vsyncs of six filmed entries ([the battle load](../../../subsystems/battle-stage-camera/intro.md#the-battle-load)). |
-| Which framing style did the earlier actor's Spirit leave? | resolved (the Spirit arm's coin; no word keeps it past the next seed) | `capture` + `disassembly` | A write watch on `ctx[+0xD]` through two Spirits and two strikes reads two writers in a running fight: the seed's roll (`0x801E2D30`) and the Spirit arm's `(rand() % 2) * 2` (`0x801E3024`), on the same pass. The byte stands through the Spirit's Done band until the next seed's roll. [Write-up](#a-spirits-framing-style-is-a-coin-no-word-keeps). |
+| Which framing style did the earlier actor's Spirit leave? | resolved (the Spirit arm's coin; no word keeps it past the next seed) | `capture` + `disassembly` | A write watch on `ctx[+0xD]` through two Spirits and two strikes reads two writers in a running fight: the seed's roll (`0x801E2D30`) and the Spirit arm's `(rand() % 2) * 2` (`0x801E3024`), on the same pass. The byte stands through the Spirit's Done band until the next seed's roll. [Write-up](#random-framing-style-of-a-spirit). |
 | Why does a party seat the camera does not draw push a monster in the Done band? | resolved (an undrawn body keeps its last pair) | `disassembly` + `capture` | Only the pose decode `FUN_8004998C` stores `+0x3C` / `+0x40`, inside the draw `FUN_80048A08` (`0x80048A84`), which the draw tick reaches for a lit colour word (`0x800481CC`) and the dispatcher at view depth `0xA1` or more (`0x8001AEE8`). Noa, behind the lens after Doomsday's line-up, keeps that spot (a `--watch` shows no store after arm 12), and the separation pass pushes Cort until his drawn pair clears it. Port `World::refresh_drawn_battle_body_pairs` ([body pair](../../../subsystems/battle-action/port.md#where-an-action-leaves-its-combatants)). |
-| Where do the near-camera ghosts of two overworld strikes stand? | resolved (on the walk back's focus, the walker's ring slots the earlier passes chased) | `disassembly` + `capture` | Lip Kid's and Death Wings' strikes sit on the arrival pass, whose case 6 arms on the walker's live pair before the pass moves it; walked back on those slots the ghosts stand where retail's do (`.999`, `.994`). [Write-up](#a-walked-back-pose-about-twenty-units-of-yaw-off) |
+| Where do the near-camera ghosts of two overworld strikes stand? | resolved (on the walk back's focus, the walker's ring slots the earlier passes chased) | `disassembly` + `capture` | Lip Kid's and Death Wings' strikes sit on the arrival pass, whose case 6 arms on the walker's live pair before the pass moves it; walked back on those slots the ghosts are where retail's do (`.999`, `.994`). [Write-up](#a-walked-back-pose-about-twenty-units-of-yaw-off) |
 | Which battle limbs draw dark, and how? | resolved (a party seat's Rot limbs, per mesh object) | `disassembly` | `FUN_80048A08` reloads the colour word `+0x74` and blend `+0x78` for each object (`0x80048BEC..0x80048C00`) and, for a party seat (`+0x5A < 3`), overrides both when the seated actor's `+0x16E` carries a Rot bit and the object falls in that bit's range from the five-byte row at `0x80077998 + (0x8007BD10[seat] - 1) * 5`: bit `0x08` objects `row[0]..=row[1]`, `0x10` `row[2]..=row[3]`, `0x20` from `row[4]` up ([`renderer.md`](../../../subsystems/renderer/battle-actor.md#rotted-limbs-draw-dark)). |
 | Does the arts-shout selector remember a last pick per character? | resolved (no - one byte party-wide) | `disassembly` | `FUN_8004C140` re-rolls while the draw equals `gp+0xA4A` = `0x8007BD62` (`beq` back to the `rand` call at `0x8004C3F8`), stores the pick there, then forces channel `0xC` when formation id `gp+0x9F4` is `0x4F` (`0x8004C400..0x8004C414`). A one-entry pool whose channel is the last pick would spin. |
 | Does the port draw retail's Rot / Curse marks over refused arms? | resolved (yes, on both hosts) | `disassembly` | The ring stamps Rot on the Attack chip under `+0x16E & 0x38 == 0x38` (`FUN_801DBD04(0xA0, 0x42)`) and lays the Curse plate on the Magic chip under `+0x16E & 0x1000` (`FUN_801DBEC4(0xF8, 0x42)`), `0x801D1314..0x801D1360`; the arts entry stamps each rotted direction with `FUN_801DBDDC(x, y, cost)` (`0x801D1DA8..0x801D1E54`). The texels are the `etim` page's blue "Rot" and "Curse"; both hosts draw them from `engine-battle-vm::battle_party_panel`. No library state carries a Rot or Curse party member, so no retail frame pins the draw. See [`arts-command-gauge.md`](../../../subsystems/arts-command-gauge.md#status-limb-gating). |
@@ -53,7 +53,9 @@ Threads whose answer needs more than a table cell. Every other thread is a row o
 | Do the renderer's light-capable prim kinds 8..11 ever execute? | resolved-negative (no live light path) | `capture` | Zero hits on `0x8004409C` / `0x8004423C` / `0x80044434` / `0x800445B0` over 1111 `map03` overworld frames, 347 + 470 field frames (`map02`, `ropeway`) and ~1160 battle frames. The control depends on the scene: a kingdom overworld never enters the SCUS prim-dispatch family at all (13 handlers armed, zero hits) - it renders through PROT 0901's eight replacements, all of which fired in the same run. Probe `autorun_w4d_light_kind_hits.lua`; [`renderer.md`](../../../subsystems/renderer.md). |
 | Does the battle tutorial's wait state draw anything? | resolved-negative (kind `0xD` draws nothing) | `disassembly` | The tutorial's wait record is widget kind `0xD` at `0x801F75F0`, and `FUN_80031D00`, which dispatches on the kind alone, has no draw arm for it: the pause between beats is a timer with no picture. |
 
-### A Spirit's framing style is a coin no word keeps
+<a id="a-spirits-framing-style-is-a-coin-no-word-keeps"></a>
+
+### Random framing style of a Spirit
 
 Grade: `capture` + `disassembly`. A write watch on `ctx[+0xD]` (`autorun_battle_end_film.lua` with `LEGAIA_WATCH_CTX=0xD`, from `battle_jou_party_gala_chain_mid`, two Spirits and an Attack a round) names every store over `2600` vsyncs. In a running fight there are two: the action seed's roll (`sb v0,0xd(a0)` at `0x801E2D30`, `rand() % 4`) and, on the same pass, the Spirit arm's `(rand() % 2) * 2` (`0x801E3024`). The results sequencer's three sites (`0x8004E628`, `0x8004EE24` / `0x8004EF40` storing `1`, `0x8004FC8C` storing `0`) are the only others.
 
@@ -61,9 +63,11 @@ One Spirit drew `0` and framed at pitch `0`, TR y `1280`; the next drew `2` and 
 
 A capture inside that walk shows a frame two passes older than its RAM, and the walker tasks the actor pool still holds name that frame's pose, pitch and TR y included ([the walker tasks](../../../tooling/retail-compare/displayed-frame.md#the-walker-tasks-name-the-root)), so the style needs no word of its own.
 
-### The battle hit tint - what a landing hit writes and how it reaches the pixel
+<a id="the-battle-hit-tint---what-a-landing-hit-writes-and-how-it-reaches-the-pixel"></a>
 
-*Status:* resolved. Evidence: `capture` (the triple, its ease rate and the pixel law read off two
+### Battle hit tint
+
+*Status:* resolved. Evidence: `capture` (the triple, its ease rate and the pixel rule read off two
 consecutive save states; every write and gate also in disassembly).
 
 A landing hit stamps a three-word tint triple on the struck actor, selected by the acting record's
@@ -98,7 +102,9 @@ toward the unpacked lanes (`battle_impact_fx::tint_ir0`).
 
 Owning page: [battle.md](../../../subsystems/battle.md#how-the-tint-words-reach-the-pixel).
 
-### What a normal party attack sounds like
+<a id="what-a-normal-party-attack-sounds-like"></a>
+
+### Sound of a normal party attack
 
 *Status:* resolved. Evidence: `disassembly` throughout; the live gate by `capture` (N = 4, probe
 `autorun_w4d_melee_grunt_gate.lua`).
@@ -190,7 +196,7 @@ The grid's far colour is the backdrop's staged far colour; there is no separate 
   `(4096, 4096, 4096)` depending on what ran last).
 - **The probe.** `scripts/pcsx-redux/autorun_grid_far_colour.lua` breaks on the emitter entry and its
   first `DPCS` site (`0x801d061c`) and dumps control regs 21-23 at the draw.
-- **The law.** Every battle hit shows `FC` = the backdrop far-colour staging word at `0x8007BB48`,
+- **The rule.** Every battle hit shows `FC` = the backdrop far-colour staging word at `0x8007BB48`,
   times 16 into the 28.4 control registers.
 - **Values.** `(0x40, 0x40, 0x40)` on ordinary stages (two town01 battles, stage ids `0x15` / `0x0C`)
   and `(0xFE, 0xFE, 0xFE)` on an overworld battle (stage id `0x55`, on the 13-id `DAT_80078C1C`
@@ -201,7 +207,7 @@ The grid's far colour is the backdrop's staged far colour; there is no separate 
 - **Other constants.** `DQA = -64` / `DQB = 320 << 16` at every hit. A field state never enters the
   emitter: the aliased field-overlay code at the same VA idles at the white `(4096)^3` field FC.
 
-Port: `legaia_engine_battle_vm::battle_ground_grid` carries the laws (`grid_ir0`, `grid_far_colour`,
+Port: `legaia_engine_battle_vm::battle_ground_grid` carries the rules (`grid_ir0`, `grid_far_colour`,
 `OutdoorCueTable`, the ramp constants), the SCUS table pinned by
 `crates/engine-battle-vm/tests/battle_grid_cue_scus_real.rs`. `engine-render` stages a per-draw `DrawCue`
 (retail sets the DPCS inputs per drawn object); the browser play page takes the same far colour from
@@ -320,50 +326,75 @@ Grade: disassembly and capture. The word `0x801DC8B8` reads is the anim node's `
 
 Owning page: [`battle-stage-camera.md`](../../../subsystems/battle-stage-camera/camera-action-shots.md#the-cast-drivers-clip-clock).
 
-### What a hidden seat draws
+<a id="what-a-hidden-seat-draws"></a>
+
+### Drawing of a hidden seat
 
 Grade `disassembly`. The draw tick `FUN_800480D8` reaches the after-image walk only past its word-zero test (`0x800481CC`), so a hide takes the ghosts too. A body hidden with its ghosts left walking reads as a pink double of the caster on V-Windhash's far shot and, as the camera passes it, an olive wash over the frame.
 
 Owning pages: [`cast-sequence-oracle.md`](../../../tooling/cast-sequence-oracle/clock-and-waits.md#the-capture-bands-reads), [`battle-actor-rendering.md`](../../../subsystems/battle-actor-rendering.md#the-after-image-ghost-walk-fun_80049348).
 
-### A walked-back pose about twenty units of yaw off
+<a id="a-walked-back-pose-about-twenty-units-of-yaw-off"></a>
 
-Grade `capture`. `battle_map01_gomboo_steal_mid_cast` (action state `0x6F`) holds yaw `3757` on increment `21` toward `3940`, and its frame peaks two passes back at `3610`, where a walk back on a fixed endpoint lands at `3631`. A PCSX-Redux film from the state (`autorun_cast_sequence.lua`, `LEGAIA_PHYSICAL=1`, recompiler) shows the next pass re-arm case 6 before it steps, on an endpoint four units on (`3944`, increment `ceil(187 / 12) = 16`, the yaw `3805`), and the endpoint stays the yaw counter `ctx[+0x6DA]` plus `1864` on every pass, the counter climbing `4` a pass at step `3`.
-So the pass before the RAM's chased `3936` and stood at `3694`, and the pass before that at `3610` (increment `ceil(326 / 12) = 28`). The capture channel's walk back lands there (`image` `1.000`); a fixed-endpoint walk does not.
+### Yaw offset of a walked-back pose
 
-The focus follows the same law with an endpoint the bodies move. A film of `battle_ropeway_party_gala_flying_knee_mid` from the strike loop to the fade-down holds `focus = previous + step * ceil((endpoint - previous) / 12)` on `42` of `48` pass edges through `0x1E`, `0x1F` and the return `0x20` (the rest land within a unit of the endpoint, or split a pass across two rows). Walked back two passes on each pass's own endpoint, the focus lands within `8` units of the frame's; on the RAM's endpoint alone, up to `36` units off during the return.
+Grade `capture` unless a paragraph says otherwise.
 
-**Captures the law seats.** On `battle_ropeway_party_gala_flying_knee_late` the ghost's placement follows the displayed camera, not the body or a near-lens draw rule ([battle-actor-rendering](../../../subsystems/battle-actor-rendering.md#the-near-camera-ghost-pass-fun_8004dc68)): it reads `.985` on the walk back with the arm before's heading a retail film shows (yaw `2152`).
+The frame on screen in a capture is two passes older than the camera in its RAM. To compare a still, the tooling walks the camera back those two passes. The yaw moves by `ceil(gap / 12)` a vsync toward an endpoint, and the endpoint moves as well: each pass chases the endpoint of that pass. A walk back that uses the RAM's endpoint for both passes is therefore wrong by some units. With each pass's own endpoint it lands on the displayed frame.
 
-No RAM image of the capture holds that heading, since a hit's re-face overwrites the target's and the rings keep no older one, but the same run's `_mid` state does: decoded on it, the target's older slot stands on the film's `(28, -21)` and the walk back lands on `2149` ([retail-compare](../../../tooling/retail-compare.md#battle-states)), the attacker's slot taken by the ring pairing that rebuilds the arm's heading exactly: yaw `2152`, the film's. Grade `capture`. `battle_rikuroa_party_vahn_chain_open` is the body instead: the make-way step is still moving its ghosted monster inside the display lag ([retail-compare](../../../tooling/retail-compare/divergence-field.md#bystanders-the-make-way-step-is-still-moving)).
+#### Yaw
 
-`battle_geremi_ogre_strike` (`190` against `168`) is a locked walker nearest on ring slot `3`, whose displayed pass is the walk's last and whose table chased the walk's bearing ([retail-compare](../../../tooling/retail-compare.md#battle-states)); its walk back lands on `189`. `battle_jou_cort_181_strike`'s peak about `10` units past its walk back is Cort's body, drawn on the displayed frame's ring pair once seated there ([retail-compare](../../../tooling/retail-compare.md#battle-states), `.957` on that seat); on that seat its yaw sweep reads `.963` at `826`.
+`battle_map01_gomboo_steal_mid_cast` (action state `0x6F`) holds yaw `3757` on increment `21` toward `3940`. Its frame matches best at yaw `3610`, and a walk back on a fixed endpoint gives `3631`. A PCSX-Redux film from the state (`autorun_cast_sequence.lua`, `LEGAIA_PHYSICAL=1`, recompiler) shows why. The next pass re-arms case 6 before it steps, on an endpoint four units on (`3944`, increment `ceil(187 / 12) = 16`, the yaw `3805`). The endpoint is the yaw counter `ctx[+0x6DA]` plus `1864` on every pass, and the counter climbs `4` a pass at step `3`.
+The pass before the RAM's therefore chased `3936` from `3694`, and the pass before that was at `3610` (increment `ceil(326 / 12) = 28`). The capture channel's walk back lands there (`image` `1.000`).
 
-The frame step does not hold these strikes low: lowering it (`LEGAIA_BATTLE_PARTY_STEP=0`) leaves Aluru, Cort 181, Poisonous Worm, Gilium Lv2, `battle_melee_hit_spark` and Moldy Worm unchanged (Moldy Worm's residue is the walk back's endpoint, [retail-compare](../../../tooling/retail-compare.md#battle-states)).
+A case-6 framing that is re-armed on every pass also chases an endpoint that moves with the counter's prologue drift, a pass's own drift less on each pass back. Walked back against it, the ghost pose of `battle_taiku_topaz_hyper_heal_mid_cast` matches retail's ghost bits, with a one-unit edge on Vahn ([retail-compare](../../../tooling/retail-compare/displayed-frame-shots.md#a-case-6-framings-yaw-walks-with-the-counter), `1.000`). Grade `disassembly`.
 
-The return's held passes arm case 8 on the knocked-back target: each pass's focus endpoint is the target's body pair as that pass read it, so the endpoint moves the whole of the target's slide.
+#### Focus
 
-`walker_end_shift` reads the return state too, taking case 8's whole target step there and case 7's half step as on the strike loop ([retail-compare](../../../tooling/retail-compare.md#battle-states)); of the corpus's four `0x20` captures it moves two, `battle_melee_hit_spark` to `image` `.954` and `rim_elm_gimard_seru_capture_before` to `.984`. Grade `capture`.
+The focus follows the same rule, with an endpoint that the bodies move. A film of `battle_ropeway_party_gala_flying_knee_mid` from the strike loop to the fade-down holds `focus = previous + step * ceil((endpoint - previous) / 12)` on `42` of `48` pass edges through `0x1E`, `0x1F` and the return `0x20`. The rest land within a unit of the endpoint, or split a pass across two rows. Walked back two passes on each pass's own endpoint, the focus lands within `8` units of the frame's. On the RAM's endpoint alone it is up to `36` units off during the return.
 
-A case-6 framing re-armed every pass chases a yaw endpoint that walks with the counter's prologue drift too, a pass's own drift short on each pass back; walked back against it, `battle_taiku_topaz_hyper_heal_mid_cast`'s ghost pose lands on retail's ghost bits, a one-unit edge on Vahn ([retail-compare](../../../tooling/retail-compare/displayed-frame-shots.md#a-case-6-framings-yaw-walks-with-the-counter), `1.000`). Grade `disassembly`.
+The return's held passes arm case 8 on the knocked-back target. Each pass's focus endpoint is the target's body pair as that pass read it, so the endpoint moves the whole of the target's slide. `walker_end_shift` reads the return state too, taking case 8's whole target step there and case 7's half step as on the strike loop ([retail-compare](../../../tooling/retail-compare.md#battle-states)). Of the corpus's four `0x20` captures it moves two: `battle_melee_hit_spark` to `image` `.954` and `rim_elm_gimard_seru_capture_before` to `.984`.
 
-**The near-camera ghosts of two overworld strikes.** On `battle_map02_lip_kid_strike` and `battle_map02_death_wings_strike` the near body sits about `500` world units from the eye, so the eye's position, not its yaw, places the ghost, and the term that decides it is the focus endpoint of the two passes the walk back undoes. Both captures sit on the arrival pass, where the poll's case 6 arms ahead of the pass's anim tick and re-face, so each earlier pass framed the walker's live pair one position-ring slot further back (`arrival_end_shift`). A walk back that holds the RAM's endpoint stands short of a camera that was chasing the walk: Lip Kid draws focus `(255, 687)` on it, `(243, 657)` on the walker's slots.
-On the walker's slots the near ghost sits on retail's: `image` `.999` on Lip Kid and `.994` on Death Wings, `camera` `1.000` on both ([retail-compare](../../../tooling/retail-compare/battle-walks.md#the-walk-phase)). Grade `disassembly` for the arm order, `capture` for the stills.
+#### Near-camera ghosts
 
-**The sky and the dimmed floor.** The overworld stills' other residues:
+A body near the lens is drawn as a ghost, and which body that is depends on where the camera stands on the displayed frame ([battle-actor-rendering](../../../subsystems/battle-actor-rendering.md#the-near-camera-ghost-pass-fun_8004dc68)).
 
-Three strike children peak on their walk back already: `battle_map02_poisonous_worm_strike` (`3328`; focus `+-20` reads no better), `battle_noaru_gilium_lv2_strike` (`652`, on the idle's cursor `0`, which a sweep of `0..40` confirms) and `battle_korb2_medusa_strike`.
-Poisonous Worm's residue is a translucent body where retail has none: monster seat `4`, ghosted (`+0x08 = 0x83000000`), which the `3328` camera seats at the frame's centre (root `SX` about `182`, `SZ` about `1939`, far from every GTE limit) and the older of retail's two ordering tables (OT `0x800F4B08`, CLUT row `485`) holds at the right edge, `x = 262..339`.
-That table is the frame between the displayed one and the RAM's: its ground-grid packets (`POLY_GT4`, CLUT `0x77C0`) fit a camera between yaw `2880` and `3050` (the lattice fit has more than one minimum), the newer table's (`0x800F099C`) the RAM's own `2551` to under a pixel, and the VRAM buffer at `y = 4` shows that framing while the displayed one at `y = 244` shows the walk back's `3328`. The displayed frame's packets are gone from RAM, so the ghost's screen position has to be read off the image, and there the walk back holds: a focus sweep of `+-120` round `(-298, 331)` at yaw `3328` peaks on it (`.867`, the next best `.863`), and the yaw is the chase law's (`2551` back two passes of `ceil(gap / 12)` a vsync at step `3`, `2882` then `3323`; the older table's grid fits `2883`).
-What the three map02 strikes share is the sky. Without the backdrop's cue, every `map01` / `map02` / `map03` battle state's top rows read about `+7` per channel over retail's (an offset, not a gain: `e = 0.99 r + 7.3` on red), where every other stage reads within `2`, bright ones included (`town01`, `noaru`, `stone`); alone that sits under the block tolerance, and under the near-camera ghosts it pushes the sky past it.
-The offset is the backdrop's depth cue: the dispatcher cues a backdrop at `IR0 = weight | 1` and the `DPCS` floors, so its `0x80` words reach the GPU as `0x7F`, a 5-bit step under the texel ([cue depth](../../../subsystems/battle-stage-camera/background.md#the-grids-near-colour-and-cue-depth)). Cued that way the sky offset is gone. Grade `disassembly` + `capture`.
-The same cue darkens a block a unit on non-overworld captures (`battle_jou_vera_v3_heal_mid_cast` the most), blocks that already read `10` to `20` darker than retail's, and that darkness is not one draw. On `jou_vera_v3_heal` it is the floor grid: retail's newer table's `POLY_GT4` packets predict the buffer at `y = 4` to under half a 5-bit step, and the displayed buffer at `y = 244` reads `1.6` steps brighter, so the frame on screen was drawn on a higher ambient base than the RAM's floor `0x20`.
-`displayed_ambient_base` keeps a floored base as read, and the backdrop weight (`576`, three step-`3` passes of the latch) bounds the base's start from above only. On the `bylon` / `kor` / `taiku` captures the blocks sit on the slot-1 horizon mist band's edges. Grade `capture`.
+On `battle_map02_lip_kid_strike` and `battle_map02_death_wings_strike` the near body is about `500` world units from the eye, so the eye's position decides the ghost and its yaw does not. Both captures are on the arrival pass, where the poll's case 6 arms ahead of the pass's anim tick and re-face. Each earlier pass framed the walker's live pair one position-ring slot further back (`arrival_end_shift`). Lip Kid draws focus `(255, 687)` on the RAM's endpoint and `(243, 657)` on the walker's slots. On the walker's slots the near ghost is on retail's: `image` `.999` on Lip Kid and `.994` on Death Wings, `camera` `1.000` on both ([retail-compare](../../../tooling/retail-compare/battle-walks.md#the-walk-phase)). Grade `disassembly` for the arm order, `capture` for the stills.
 
-The dimmed floor: `battle_jou_vera_v3_heal_mid_cast` draws on the Spirit / Item band's displayed base (`56`, the RAM's word `96`; the [seat](../../../tooling/retail-compare/battle-drive-capture.md#placing-a-capture-inside-a-state) runs the dim from the latch on the replay's own band), every 16-row band of the frame reads within `1` luma of retail's, the floor's within `.5`, and the still reads `.997`. Grade `capture`.
+On `battle_ropeway_party_gala_flying_knee_late` the ghost reads `.985` on the walk back with the arm before's heading, which a retail film shows (yaw `2152`). No RAM image of the capture holds that heading, since a hit's re-face overwrites the target's and the rings keep no older one. The same run's `_mid` state does: decoded on it, the target's older slot is on the film's `(28, -21)` and the walk back lands on `2149` ([retail-compare](../../../tooling/retail-compare.md#battle-states)). With the attacker's slot taken by the ring pairing that rebuilds the arm's heading it lands on the film's `2152`.
 
-A walk-in body's capture one pass past arm 0 walks back across arm 0 on the same law, once per style arm 0 may have rolled, and the replay names the style: both Bloody Horns stills read `1.000` there ([retail-compare](../../../tooling/retail-compare/displayed-frame.md)). Grade `capture`.
+#### Strikes whose difference is elsewhere
 
-`battle_map02_poisonous_worm_strike` and `battle_nilboa_aluru_v2_strike` peak on the law's yaw, so their residue is not the camera; Aluru's is the readout bar and actor plaque one pass short of landing on screen ([retail-compare](../../../tooling/retail-compare/battle-standing.md#hud-glides-the-capture-had-landed), `0.988`). Grade `capture`.
+| Capture | Cause | Reads |
+|---|---|---|
+| `battle_rikuroa_party_vahn_chain_open` | The make-way step is still moving its ghosted monster inside the display lag ([retail-compare](../../../tooling/retail-compare/divergence-field.md#bystanders-the-make-way-step-is-still-moving)). | - |
+| `battle_geremi_ogre_strike` (`190` against `168`) | A locked walker nearest on ring slot `3`, whose displayed pass is the walk's last and whose table chased the walk's bearing ([retail-compare](../../../tooling/retail-compare.md#battle-states)). | walk back on `189` |
+| `battle_jou_cort_181_strike` | Cort's body, drawn on the displayed frame's ring pair once placed there ([retail-compare](../../../tooling/retail-compare.md#battle-states)). The peak is about `10` units past the walk back. | `.957`; a yaw sweep `.963` at `826` |
+| `battle_nilboa_aluru_v2_strike` | The readout bar and actor plaque are one pass short of landing on screen ([retail-compare](../../../tooling/retail-compare/battle-standing.md#hud-glides-the-capture-had-landed)). | `0.988` |
+| Both Bloody Horns stills | A walk-in body's capture one pass past arm 0 walks back across arm 0, once per style arm 0 may have rolled, and the replay names the style ([retail-compare](../../../tooling/retail-compare/displayed-frame.md)). | `1.000` |
+| `battle_noaru_gilium_lv2_strike` | The peak is already on the walk back (`652`, on the idle's cursor `0`, which a sweep of `0..40` confirms). | - |
+| `battle_korb2_medusa_strike` | The peak is already on the walk back. | - |
+
+The frame step does not hold these strikes low. Lowering it (`LEGAIA_BATTLE_PARTY_STEP=0`) leaves Aluru, Cort 181, Poisonous Worm, Gilium Lv2, `battle_melee_hit_spark` and Moldy Worm unchanged (Moldy Worm's difference is the walk back's endpoint, [retail-compare](../../../tooling/retail-compare.md#battle-states)).
+
+#### `battle_map02_poisonous_worm_strike`
+
+The camera is right here too: the still peaks on its walk back (`3328`; focus `+-20` reads no better). The difference is a translucent body where retail has none, monster seat `4`, ghosted (`+0x08 = 0x83000000`). The `3328` camera puts it at the frame's centre (root `SX` about `182`, `SZ` about `1939`, far from every GTE limit), and the older of retail's two ordering tables (OT `0x800F4B08`, CLUT row `485`) holds it at the right edge, `x = 262..339`.
+
+That table belongs to the frame between the displayed one and the RAM's. Its ground-grid packets (`POLY_GT4`, CLUT `0x77C0`) fit a camera between yaw `2880` and `3050` (the lattice fit has more than one minimum), and the newer table's (`0x800F099C`) fit the RAM's own `2551` to under a pixel. The VRAM buffer at `y = 4` shows that framing, while the displayed one at `y = 244` shows the walk back's `3328`.
+The displayed frame's packets are gone from RAM, so the ghost's screen position has to be read off the image. There the walk back holds: a focus sweep of `+-120` round `(-298, 331)` at yaw `3328` peaks on it (`.867`, the next best `.863`), and the yaw follows the chase rule (`2551` back two passes of `ceil(gap / 12)` a vsync at step `3`, `2882` then `3323`; the older table's grid fits `2883`).
+
+#### The overworld sky
+
+The three `map02` strikes share a sky that was too bright. Without the backdrop's depth cue, the top rows of every `map01` / `map02` / `map03` battle state read about `+7` per channel over retail's (an offset, not a gain: `e = 0.99 r + 7.3` on red), where every other stage reads within `2`, bright ones included (`town01`, `noaru`, `stone`). That is under the block tolerance on its own, and under the near-camera ghosts it goes past it.
+
+The dispatcher cues a backdrop at `IR0 = weight | 1` and the `DPCS` floors, so its `0x80` words reach the GPU as `0x7F`, a 5-bit step under the texel ([cue depth](../../../subsystems/battle-stage-camera/background.md#the-grids-near-colour-and-cue-depth)). With the cue applied the offset is gone. Grade `disassembly` + `capture`.
+
+#### Floor brightness
+
+The same cue darkens a block by a unit on captures that are not on the overworld (`battle_jou_vera_v3_heal_mid_cast` the most), in blocks that already read `10` to `20` darker than retail's. That darkness has more than one source. On `jou_vera_v3_heal` it is the floor grid. Retail's newer table's `POLY_GT4` packets predict the buffer at `y = 4` to under half a 5-bit step, and the displayed buffer at `y = 244` reads `1.6` steps brighter, so the frame on screen was drawn on a higher ambient base than the RAM's floor `0x20`.
+`displayed_ambient_base` keeps a floored base as read, and the backdrop weight (`576`, three step-`3` passes of the latch) bounds the base's start from above only. On the `bylon` / `kor` / `taiku` captures the blocks are on the edges of the slot-1 horizon mist band.
+
+Drawn on the Spirit / Item band's displayed base (`56`, the RAM's word `96`; the [seat](../../../tooling/retail-compare/battle-drive-capture.md#placing-a-capture-inside-a-state) runs the dim from the latch on the replay's own band), `battle_jou_vera_v3_heal_mid_cast` reads `.997`. Every 16-row band of the frame is within `1` luma of retail's, and the floor's within `.5`.
 
 Owning page: [`retail-compare.md`](../../../tooling/retail-compare.md#battle-states).

@@ -3,40 +3,40 @@
 Part of [the retail kernel differential](../retail-kernel-differential.md): the drive poll, the summon arms the host owns and the images the walk does not run.
 
 <a id="the-drive-poll"></a>
-**The drive poll.** Each image's poll arm (`FUN_8003F2B8(1)` behind its seek
-`FUN_8003EAE4(0, slot)`, read off the bytes by `battle_cast_cue::module_drive_arms`)
-answers busy for its first three passes, and the shadow world stands its drive in
-flight for them, so the host's hold (`World::module_drive_holds`) runs against
-retail's busy return. Every module holds as retail does. Arm 2 of PROT 0920
-to 0924 drains its own countdown ahead of the poll (PROT 0923's `bgtz a1` at
-`0x801F6CAC`), so the poll's first call comes once that countdown is out, and
-its busy return needs a seek that outlasts the countdown. The walk answers the
-poll busy on its first calls, not its first passes, so those arms are held past
-their countdown too. Held there, the host had kept the drain the director's
-would-pass reports, which includes the exit's re-arm, and held the arm for a
-second countdown once the poll let go; it now keeps the gate's drain alone
-(`cast_module_camera::polled_countdown`). Arms 1 and 2 of PROT 0919 to 0924 make
-their TR z push behind a `blez` on the module word that branches straight to the poll,
-so a held pass whose word is spent pushes nothing (`polled_hold`'s table). A scan of
-every summon image's poll sites, each `jal 0x8003F2B8` and each `lbu 0x276`, for a
-branch that lands on the poll finds no other camera store a gate skips. The walk raises
-the side-band stage again for the first passes the wait arm opens on its word spent, so
-the held spent pass runs on every wait arm. The same scan found PROT 0924's arm 1
-waiting on the side-band stage (`0x801F6C6C..0x801F6C74`), which the port had left
-out.
-PROT 0927's arm 2
-branches busy to the arm's tail (`0x801F6D8C` to `0x801F6F74`), where the
-passing pass falls too, so every pass of the arm hides the party and shows the
-live row; the port had stored both on the passing pass only, which left the
-monsters hidden for as long as the drive sought.
+The drive poll. Each image's poll arm (`FUN_8003F2B8(1)` behind its seek
+`FUN_8003EAE4(0, slot)`, read off the bytes by
+`battle_cast_cue::module_drive_arms`) answers busy for its first three passes,
+and the shadow world stands its drive in flight for them, so the host's hold
+(`World::module_drive_holds`) runs against retail's busy return. Every module
+holds as retail does. Arm 2 of PROT 0920 to 0924 drains its own countdown ahead
+of the poll (PROT 0923's `bgtz a1` at `0x801F6CAC`), so the poll's first call
+comes once that countdown is out, and its busy return needs a seek that outlasts
+the countdown. The walk answers the poll busy on its first calls, not its first
+passes, so those arms are held past their countdown too. Held there, the host
+had kept the drain the director's would-pass reports, which includes the exit's
+re-arm, and held the arm for a second countdown once the poll let go; it now
+keeps the gate's drain alone (`cast_module_camera::polled_countdown`). Arms 1
+and 2 of PROT 0919 to 0924 make their TR z push behind a `blez` on the module
+word that branches straight to the poll, so a held pass whose word is spent
+pushes nothing (`polled_hold`'s table). A scan of every summon image's poll
+sites, each `jal 0x8003F2B8` and each `lbu 0x276`, for a branch that lands on
+the poll finds no other camera store a gate skips. The walk raises the side-band
+stage again for the first passes the wait arm opens on its word spent, so the
+held spent pass runs on every wait arm. The same scan found PROT 0924's arm 1
+waiting on the side-band stage (`0x801F6C6C..0x801F6C74`), which the port had
+left out. PROT 0927's arm 2 branches busy to the arm's tail (`0x801F6D8C` to
+`0x801F6F74`), where the passing pass falls too, so every pass of the arm hides
+the party and shows the live row; the port had stored both on the passing pass
+only, which left the monsters hidden for as long as the drive sought.
 
 <a id="host-owned-summon-arms"></a>
-**What the host owns, and what the shadow checks of it.** A summon image's arms
+What the host owns, and what the shadow checks of it. A summon image's arms
 split between its director (`cast_module_camera`, compared pass by pass in the
-[cast walks](cast-walks.md)) and the host: the band's stores the director hands over. Branch
-coverage of an image credits only the arms the walk drives retail down, so an
-arm whose effect is the host's shows as covered on retail's side whether or not
-the port's half agrees. The shadow is where the host's half is checked.
+[cast walks](cast-walks.md)) and the host: the band's stores the director hands
+over. Branch coverage of an image credits only the arms the walk drives retail
+down, so an arm whose effect is the host's shows as covered on retail's side
+whether or not the port's half agrees. The shadow is where the host's half is
+checked.
 
 | The host's half | Where it runs | What the shadow compares |
 |---|---|---|
@@ -79,18 +79,23 @@ tick bodies that roll inside their tick (Theeder, Zenoir, Swordie, Juggernaut's 
 back whole over the live seats, undoing each roll's spirit fill and status strip; the row now folds back only what
 the tick changed (`World::fold_cast_seat_row`).
 
-**Empty seats and the wider seeds.** A monster seat the formation leaves empty holds a null record pointer
-`0x801C9348[seat - 3]` and a body pair of `(0, 0)`, so a read off its record lands in the kernel's low RAM
-(byte `0x1F` reads `0x81` in a cast's RAM image). The walk once seeded a record and a ground pair on every seat,
-and copied the scatter PROT 0915's arm 0 puts on an empty seat's ground pair into its body pair. Mushura's chase
-then traded its target onto such a seat and aimed by a reach and a bearing retail never sees; with the seats as
-retail leaves them its creature's bank `+0x48` is compared on every pass. The scripted rolls add `2`, which
-PROT 0915 quarters to its floor of `1`, and `0x500`, past the walk's HP when quartered or taken by two thirds.
-The cycle turns with the frame step. The fallen runs hold the side band until PROT 0921's and 0923's arm 1 has
-spent its word. They start PROT 0908's and 0928's creature clips two passes late and reach a park a pass late.
-PROT 0930's fallen runs seed an unhurt Venomed member and a Stoned one. These found two defects: Mushura's arm
-`0xD` levelled the bank one tick's share on the tick that hands over, and Horn's heal arm cleared no status
-(`sh zero,0x16e` at `0x801F7ACC`), so a Venomed or Stoned member kept the ailment through the summon.
+Empty seats and the wider seeds. A monster seat the formation leaves empty holds
+a null record pointer `0x801C9348[seat - 3]` and a body pair of `(0, 0)`, so a
+read off its record lands in the kernel's low RAM (byte `0x1F` reads `0x81` in a
+cast's RAM image). The walk once seeded a record and a ground pair on every
+seat, and copied the scatter PROT 0915's arm 0 puts on an empty seat's ground
+pair into its body pair. Mushura's chase then traded its target onto such a seat
+and aimed by a reach and a bearing retail never sees; with the seats as retail
+leaves them its creature's bank `+0x48` is compared on every pass. The scripted
+rolls add `2`, which PROT 0915 quarters to its floor of `1`, and `0x500`, past
+the walk's HP when quartered or taken by two thirds. The cycle turns with the
+frame step. The fallen runs hold the side band until PROT 0921's and 0923's arm
+1 has spent its word. They start PROT 0908's and 0928's creature clips two
+passes late and reach a park a pass late. PROT 0930's fallen runs seed an unhurt
+Venomed member and a Stoned one. These found two defects: Mushura's arm `0xD`
+levelled the bank one tick's share on the tick that hands over, and Horn's heal
+arm cleared no status (`sh zero,0x16e` at `0x801F7ACC`), so a Venomed or Stoned
+member kept the ailment through the summon.
 
 The capture-camera walk takes the phase-chain bodies that carry a director
 too (PROT 0935..0937, 0947, 0948 among them). It found V-Windhash's and Cross

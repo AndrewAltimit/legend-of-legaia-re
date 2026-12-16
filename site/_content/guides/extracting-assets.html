@@ -1,46 +1,40 @@
 <header class="page-header">
   <div class="breadcrumb"><a href="../index.html">home</a> &middot; guides &middot; extracting assets</div>
-  <h1>Extracting assets: step-by-step scenarios</h1>
-  <p class="lede">The disc is a sealed box of textures, meshes, music, voice lines and movies, each in a PlayStation-era format no modern program opens. This page turns each of them into something you can look at or listen to - PNG, OBJ, Blender-ready glTF, WAV, frame sequences - one scenario at a time, with the exact commands. Everything runs against your own disc image or the <code>extracted/</code> tree it produces.</p>
+  <h1>Extracting assets</h1>
+  <p class="lede">How to export the game's textures, models, music, voices, movies and data tables from your own disc to formats that current programs open: PNG, OBJ, glTF and WAV. You can use Legaia Explorer, or the command-line tools described from the second section on.</p>
 </header>
 
 <section class="doc-section" id="explorer">
-  <h2>Without a terminal: Legaia Explorer</h2>
-  <p>The release archive's <code>Legaia Explorer</code> (<code>Legaia Explorer.exe</code> on Windows, <code>Legaia Explorer.app</code> on macOS, <code>legaia-explorer</code> in a source build) does the common cases of this page with buttons:</p>
-  <ul class="bullets">
-    <li>open your disc image (the USA disc, or the French, German, Italian or Spanish one: they extract and view alike), then browse and search the archive by place name;</li>
-    <li>preview textures, 3D models, audio and dialog, and read a scene&rsquo;s field scripts disassembled;</li>
-    <li>export PNG, OBJ, textured <code>.glb</code> or WAV;</li>
-    <li>view the party and every monster with their animations, and play the songs, movies and voice audio;</li>
-    <li>run the whole-disc extraction from its <em>Extract</em> tab, which writes exactly what the <code>legaia-extract</code> command below produces.</li>
-  </ul>
-  <p>Its <em>Play</em> button starts the game on the disc it has open.</p>
+  <h2>Legaia Explorer</h2>
+  <p>Legaia Explorer is a desktop program that covers the common cases without a terminal. It is <code>Legaia Explorer</code> in the release archive (<code>Legaia Explorer.exe</code> on Windows, <code>Legaia Explorer.app</code> on macOS) and <code>legaia-explorer</code> in a source build.</p>
+  <ol>
+    <li>Open your disc image. The USA, French, German, Italian and Spanish discs all work.</li>
+    <li>Search for a place, character or monster, and select an entry to preview its textures, models, sounds, text or scripts.</li>
+    <li>Press the export button, or <code>Ctrl+E</code>. Explorer writes PNG, OBJ, textured <code>.glb</code>, WAV or text.</li>
+    <li>To extract everything, use the <em>Extract</em> tab. Keep <em>Every texture as PNG</em> selected to write all the textures to <code>tim_scan/</code>. The result is the same as <code>legaia-extract --all-textures</code>.</li>
+  </ol>
   <div class="shot-pair">
     <figure class="screenshot">
       <img src="../img/desktop/explorer-browse.jpg" width="1280" height="800" alt="The Browse view filtered by the search rim elm: the archive tree lists the Rim Elm scene blocks with their entries, categories and sizes, and the selected entry's Overview on the right" loading="lazy">
-      <figcaption><em>Browse</em>: search by place name, then preview and export the entry.</figcaption>
+      <figcaption><em>Browse</em>: search by place name, then preview and export.</figcaption>
     </figure>
     <figure class="screenshot">
       <img src="../img/desktop/explorer-extract.jpg" width="1280" height="800" alt="The Extract tab after a finished run: output folder, the folded Options row, a full progress bar, the step-by-step log and an Open output folder button" loading="lazy">
-      <figcaption><em>Extract</em>: the whole disc into a folder, the same output as <code>legaia-extract</code>.</figcaption>
+      <figcaption><em>Extract</em>: write the whole disc to a folder.</figcaption>
     </figure>
   </div>
-  <ul class="bullets">
-    <li><strong>Opening.</strong> On a first run the start page offers a dump named for the game that it finds in Downloads, the Desktop, Documents or the home folder. With a controller, the open buttons bring up Explorer&rsquo;s own file browser: the D-pad moves, Cross opens a folder or takes the file, Left goes up, Circle closes.</li>
-    <li><strong>Previewing.</strong> <em>Overview</em> says what an entry is in plain words and the place it belongs to; <em>Show technical details</em> adds the PROT index, CDNAME block, disc position and chunk table. Textures have <em>Fit</em>, Ctrl + scroll zoom and drag-to-move; audio has <em>Stop</em> and a progress readout; the text view&rsquo;s <em>Find</em> keeps the lines holding every word you type; the hex view&rsquo;s <em>Go to</em> jumps to an offset. Each movie names where in the game it plays.</li>
-    <li><strong>Exporting.</strong> <code>Ctrl+E</code> saves what the view shows (on <em>3D model</em>, the textured <code>.glb</code>). An export made with a controller skips the save window and lands in the export folder - at first <code>Legaia Explorer</code> in Pictures - which the View menu&rsquo;s <em>Export folder</em> row changes.</li>
-    <li><strong>Extracting.</strong> The skip options sit under <em>Options</em>. <em>Every texture as PNG</em> is ticked unless you clear it, and it is what puts the disc&rsquo;s textures under <code>tim_scan/</code> - the same files as <code>legaia-extract --all-textures</code>; left out, a run writes only a few images.</li>
-  </ul>
-  <p><a href="desktop-apps.html#explorer">Desktop apps: Legaia Explorer</a> walks through it with screenshots, including the download and the first start on each system. Explorer ships no game data and uploads nothing: it reads the disc you choose and writes only where you tell it. The rest of this page is the command-line route, one scenario per asset type.</p>
+  <p><a href="desktop-apps.html#explorer">Desktop apps</a> describes every view, the keyboard and controller controls, and the first start on each system. Explorer writes only to folders you choose and uploads nothing.</p>
 </section>
 
 <section class="doc-section" id="at-a-glance">
-  <h2>At a glance</h2>
-  <p>Pick the scenario that matches what you want out of the disc. Each is two or three commands.</p>
+  <h2>On the command line</h2>
+  <p>First extract the disc (<a href="getting-started.html#one-shot-extract">getting started</a>):</p>
+  <div class="cli"><code>./legaia-extract "/path/to/Legend of Legaia (USA).bin" --out extracted</code></div>
+  <p>The commands on this page are written as <code>./tool</code>, run in the release's <code>command-line-tools</code> folder. In a source build the tools are in <code>target/release/</code>. Paths such as <code>extracted/...</code> start from the current directory, so run every command from the same place.</p>
   <table>
-    <thead><tr><th>I want...</th><th>Tool</th><th>Scenario</th></tr></thead>
+    <thead><tr><th>Asset</th><th>Tool</th><th>Section</th></tr></thead>
     <tbody>
-      <tr><td>Browse, preview and export with buttons</td><td><code>Legaia Explorer</code></td><td><a href="#explorer">Legaia Explorer</a></td></tr>
+      <tr><td>Anything, without a terminal</td><td><code>Legaia Explorer</code></td><td><a href="#explorer">Legaia Explorer</a></td></tr>
       <tr><td>Textures as PNG</td><td><code>asset tim-scan</code> + <code>tim convert-dir</code></td><td><a href="#textures">Textures</a></td></tr>
       <tr><td>Field / battle meshes as OBJ</td><td><code>asset tmd-scan</code> + <code>tmd dump-obj</code></td><td><a href="#models">3D models</a></td></tr>
       <tr><td>A monster with its animations, in Blender</td><td><code>asset monster-archive --glb</code></td><td><a href="#monsters-gltf">Monsters</a></td></tr>
@@ -52,26 +46,24 @@
       <tr><td>Item / spell / steal / new-game tables as text</td><td><code>asset item-tables</code> and siblings</td><td><a href="#scus-tables">Game-data tables</a></td></tr>
       <tr><td>What every shop sells, with prices</td><td><code>asset shop-stock</code></td><td><a href="#shop-stock">Shop inventories</a></td></tr>
       <tr><td>The dialog font</td><td><code>font-extract</code></td><td><a href="#dialog-font">Dialog font</a></td></tr>
-      <tr><td>One pipeline stage at a time</td><td><code>lzs-decode</code>, <code>asset decode/stream/extract</code></td><td><a href="#manual-chain">Manual chain</a></td></tr>
+      <tr><td>One entry or one step at a time</td><td><code>lzs-decode</code>, <code>asset decode/stream/extract</code></td><td><a href="#manual-chain">Single steps</a></td></tr>
     </tbody>
   </table>
-  <h3>Prerequisite</h3>
-  <p>Every scenario below assumes the one-shot pipeline has run (<a href="getting-started.html">getting started</a>):</p>
-  <div class="cli"><code>./legaia-extract "/path/to/Legend of Legaia (USA).bin" --out extracted</code></div>
-  <p class="hint">Commands use the bare <code>./tool</code> form, run from a terminal in the release archive's <code>command-line-tools</code> folder; source builds live at <code>target/release/</code>. Paths like <code>extracted/...</code> resolve against the current directory - run from the same place each time.</p>
 </section>
 
 <section class="doc-section" id="textures">
-  <h2>Textures &rarr; PNG</h2>
-  <p>Every texture on the disc is a PSX TIM image, and most of them are buried inside compressed containers. The bulk texture path is a two-command chain: sweep every PROT entry for TIM images (raw and inside LZS compression), then convert the hits. <code>legaia-extract --all-textures</code> (or Explorer&rsquo;s <em>Every texture as PNG</em> box) runs both as one step and writes the same tree.</p>
-  <div class="cli"><code>./asset tim-scan extracted/PROT --out extracted/tim_scan</code></div>
-  <div class="cli"><code>./tim convert-dir extracted/tim_scan</code></div>
-  <p><code>tim_scan/</code> gets one directory per PROT entry, holding files named <code>&lt;source&gt;_off&lt;OFFSET&gt;_&lt;W&gt;x&lt;H&gt;_&lt;BPP&gt;bpp.tim</code>. <code>&lt;source&gt;</code> is <code>raw</code> (found in the entry's raw bytes) or <code>lzs&lt;i&gt;</code> (found inside LZS section <code>i</code>), and <code>&lt;OFFSET&gt;</code> is the byte offset in that source, upper-case hex zero-padded to six digits. <code>convert-dir</code> writes a <code>.png</code> next to each. For a single texture:</p>
-  <div class="cli"><code>./tim convert extracted/tim_scan/&lt;entry&gt;/&lt;tim-file&gt; -o out.png</code></div>
-  <div class="cli"><code>./tim convert &lt;file&gt;.tim --all-cluts</code></div>
-  <p>The filename is how a texture-catalog label maps to a file on disk. Take the label <code>PROT 46 &middot; LZS sec 0 +0x13368 &middot; 128&times;128 4bpp &middot; foliage</code>. It reads as: PROT entry 46 (<code>0046_vell</code>), inside LZS section 0, at offset <code>0x13368</code>. Every one of those fields is in the name, so after the sweep it lands at <code>extracted/tim_scan/0046_vell/lzs0_off013368_128x128_4bpp.tim</code> - convert that one file.</p>
-  <p><code>tim-scan</code> does the LZS decompression itself, so this is the whole texture path; you never need to decompress sections by hand (the <a href="#manual-chain">manual chain</a> below is for the rarer non-texture cases).</p>
-  <p>Many TIMs carry several palettes (CLUTs) - a character atlas decoded with the wrong row looks like static, so try <code>--all-cluts</code> (one PNG per palette row) before assuming a texture is broken. The strict per-texture inventories the pipeline already wrote (<code>prot_tim_catalog.tsv</code>, <code>prot_tim_deep_catalog.tsv</code>) map every TIM to its owning entry and offset.</p>
+  <h2>Textures</h2>
+  <p>The game's textures are TIM images, the PlayStation's texture format, and most are inside compressed containers. Find them all, then convert them to PNG:</p>
+  <div class="cli"><code>./asset tim-scan extracted/PROT --out extracted/tim_scan
+./tim convert-dir extracted/tim_scan</code></div>
+  <p><code>legaia-extract --all-textures</code> does both in one step. To convert a single texture:</p>
+  <div class="cli"><code>./tim convert extracted/tim_scan/&lt;entry&gt;/&lt;tim-file&gt; -o out.png
+./tim convert &lt;file&gt;.tim --all-cluts      # one PNG per palette</code></div>
+  <p>Many textures have several palettes (CLUTs). If an image looks like static, it was probably decoded with the wrong one, so try <code>--all-cluts</code>.</p>
+  <h3 id="texture-names">Texture file names</h3>
+  <p><code>tim_scan/</code> has one folder for each PROT entry. The files are named <code>&lt;source&gt;_off&lt;OFFSET&gt;_&lt;W&gt;x&lt;H&gt;_&lt;BPP&gt;bpp.tim</code>. <code>&lt;source&gt;</code> is <code>raw</code> for a texture in the entry itself, or <code>lzs&lt;i&gt;</code> for one inside LZS section <code>i</code>. <code>&lt;OFFSET&gt;</code> is its position there, as six upper-case hexadecimal digits.</p>
+  <p>For example, the catalog label <code>PROT 46 &middot; LZS sec 0 +0x13368 &middot; 128&times;128 4bpp &middot; foliage</code> means PROT entry 46 (<code>0046_vell</code>), LZS section 0, offset <code>0x13368</code>. The file is <code>extracted/tim_scan/0046_vell/lzs0_off013368_128x128_4bpp.tim</code>.</p>
+  <p>The extraction also writes two lists of every texture with its entry and offset: <code>prot_tim_catalog.tsv</code> and <code>prot_tim_deep_catalog.tsv</code>.</p>
   <div class="see-also">
     <span class="see-also-label">Reference</span>
     <a href="../formats/tim.html">TIM</a>
@@ -81,12 +73,12 @@
 </section>
 
 <section class="doc-section" id="models">
-  <h2>3D models &rarr; OBJ</h2>
-  <p>Legaia's meshes are a custom TMD variant - close enough to Sony's PsyQ format to look familiar, different enough that a stock TMD tool mis-walks them. Sweep and export:</p>
-  <div class="cli"><code>./asset tmd-scan extracted/PROT --out extracted/tmd_scan</code></div>
-  <div class="cli"><code>./tmd dump-obj extracted/tmd_scan/&lt;entry&gt;/raw_off&lt;HEX&gt;.tmd --out mesh.obj</code></div>
-  <p><code>dump-obj</code> writes exactly one file, at the path you give it - no extension is appended, so name it <code>.obj</code> yourself. Every object in the TMD becomes an <code>o object_NNN_...</code> group inside that one file, carrying vertices <em>and</em> faces decoded through the Legaia-specific primitive walker.</p>
-  <p class="hint"><code>tmd info</code> prints <code>psx-walk: n/a</code> on every valid Legaia TMD: the stock PsyQ walk is expected to fail on the Legaia variant, and it is not an error (<code>tmd probe</code> shows the detail).</p>
+  <h2>3D models</h2>
+  <p>The game's models use its own variant of Sony's TMD format, which ordinary TMD tools do not read correctly. Find them, then export one to OBJ:</p>
+  <div class="cli"><code>./asset tmd-scan extracted/PROT --out extracted/tmd_scan
+./tmd dump-obj extracted/tmd_scan/&lt;entry&gt;/raw_off&lt;HEX&gt;.tmd --out mesh.obj</code></div>
+  <p><code>dump-obj</code> writes one file with the name you give, so include the <code>.obj</code> extension. Each object in the TMD becomes a group named <code>o object_NNN_...</code>, with its vertices and faces.</p>
+  <p><code>tmd info</code> prints <code>psx-walk: n/a</code> for every valid model of the game. This is not an error; it means that the standard format does not apply. <code>tmd probe</code> shows the details.</p>
   <div class="see-also">
     <span class="see-also-label">Reference</span>
     <a href="../formats/tmd.html">Legaia TMD</a>
@@ -96,16 +88,13 @@
 </section>
 
 <section class="doc-section" id="monsters-gltf">
-  <h2>Monsters &rarr; glTF (opens in Blender)</h2>
-  <p>Every enemy you fight lives in one archive - PROT entry <code>0867_battle_data</code> - which carries its mesh, texture page, stat record and battle animations. One command bundles all of that into a <code>.glb</code>:</p>
-  <div class="cli"><code>./asset monster-archive extracted/PROT/0867_battle_data.BIN</code></div>
-  <div class="cli"><code>./asset monster-archive extracted/PROT/0867_battle_data.BIN --id 1 --glb monster1.glb</code></div>
-  <p>The bare listing prints every one of the 186 monsters' names and battle stats; the <code>.glb</code> drags straight into Blender (or any glTF viewer) with geometry, material, and animation tracks intact. <code>--obj</code> / <code>--texture-png</code> export the pieces separately; <code>--anim</code> lists the decoded actions.</p>
-  <p>To <em>edit</em> a monster, <code>--dump-block</code> writes one monster's whole decoded block (stat record + name + mesh + animations) to a file and <code>--write-block</code> re-packs your edited copy into the archive in place - no slot-offset or LZS math. To do the same directly against a disc image (with a shareable PPF out the other end), use <code>legaia-patcher monster-block</code> instead (<a href="modding-and-translation.html">modding + translation</a>).</p>
-  <div class="notice warn">
-    <div class="notice-title">Enemy stats live in 0867, not in the player-battle files</div>
-    <p>Enemy stats are <strong>not</strong> text you can spot in a hex editor, and they are <strong>not</strong> in the player-battle files <code>0865</code>/<code>0866</code>. Always read enemy data through <code>asset monster-archive</code> on entry <code>0867</code>, which starts each monster's LZS stream at the right slot base; a raw <code>lzs-decode</code> of the whole file only expands the first stream it meets. If a <code>.BIN</code> for <code>0865</code> or <code>0866</code> ends in enemy names, it was extracted by a tool that over-read into <code>0867</code> - see <a href="#over-read">the over-read trap</a>.</p>
-  </div>
+  <h2>Monsters</h2>
+  <p>PROT entry <code>0867_battle_data</code> contains every enemy's model, textures, stats and battle animations. The first command lists the 186 monsters with their stats, and the second exports one to <code>.glb</code>, which opens in Blender with its materials and animations:</p>
+  <div class="cli"><code>./asset monster-archive extracted/PROT/0867_battle_data.BIN
+./asset monster-archive extracted/PROT/0867_battle_data.BIN --id 1 --glb monster1.glb</code></div>
+  <p><code>--obj</code> and <code>--texture-png</code> export the model and the texture separately, and <code>--anim</code> lists the animations.</p>
+  <p>To edit a monster, <code>--dump-block</code> writes its whole record (stats, name, model and animations) to a file, and <code>--write-block</code> puts your edited copy back into the archive. To change a disc image directly and get a PPF you can share, use <code>legaia-patcher monster-block</code> (<a href="modding-and-translation.html">modding and translation</a>).</p>
+  <p>Enemy stats are only in entry <code>0867</code>, and not in the player files <code>0865</code> and <code>0866</code>. Read them with <code>asset monster-archive</code>, which finds the start of each monster's LZS data. <code>lzs-decode</code> on the whole file expands only the first one. If your <code>0865</code> or <code>0866</code> file ends in enemy names such as <code>Evil Fly</code>, an old tool wrote it with data from <code>0867</code> at the end (<a href="#over-read">entry sizes</a>).</p>
   <div class="see-also">
     <span class="see-also-label">Reference</span>
     <a href="../formats/battle-data-pack.html">Battle-data pack</a>
@@ -115,15 +104,18 @@
 </section>
 
 <section class="doc-section" id="scenes-gltf">
-  <h2>Whole scenes &rarr; glTF (Unity / VRChat / Blender)</h2>
-  <p>One command bakes an entire town or field map into portable glTF: the assembled world (ground, terrain, buildings - textured from the scene's real VRAM, placed exactly as the game places them), one animated <code>.glb</code> per NPC with its clips, the animated props (Rim Elm's windmills, doors), and a <code>manifest.json</code> that records where everything stands:</p>
-  <div class="cli"><code>./legaia-engine export-glb --scene town01 --out glb-export</code></div>
-  <div class="cli"><code>./legaia-engine export-glb --all-scenes --out glb-export</code></div>
-  <div class="cli"><code>./legaia-engine export-glb --items --out glb-export</code></div>
-  <p><code>--items</code> adds every equipment item - all four characters' weapons, Ra-Seru, armour, headgear and footwear - as animated <code>.glb</code>s: an item-alone cut with its grip repaired (a grabbable prop) and the exact palette cut with its host limb, the same two files the <a href="../characters.html">characters page</a> offers per download.</p>
-  <div class="cli"><code>./legaia-engine export-glb --party --out glb-export</code></div>
-  <p><code>--party</code> exports Vahn, Noa and Gala as they walk the towns - field mesh, field textures and their locomotion clips - as animated <code>.glb</code>s under <code>party/</code>, with a manifest shaped like a scene's. It works on its own, without <code>--scene</code>.</p>
-  <p>The world <code>.glb</code> drags into Blender like the monster export above. For building the scene as a <em>private</em> VRChat world - colliders on the retail walk surface, villagers looping their idle clips, doors that teleport you inside, a spawn in the village centre - the <a href="vrchat-world.html">VRChat world guide</a> walks the whole chain with the repo's Unity kit. As with everything on this page, the output is decoded from your own disc: keep it local, keep uploads private.</p>
+  <h2>Whole scenes</h2>
+  <p><code>export-glb</code> writes glTF files for Blender, Unity or VRChat:</p>
+  <div class="cli"><code>./legaia-engine export-glb --scene town01 --out glb-export      # one town or field
+./legaia-engine export-glb --all-scenes --out glb-export
+./legaia-engine export-glb --items --out glb-export             # every equipment item
+./legaia-engine export-glb --party --out glb-export             # Vahn, Noa and Gala in their field forms</code></div>
+  <ul class="bullets">
+    <li>A scene export has the world (ground, terrain and buildings, with their textures, where the game places them), an animated <code>.glb</code> for each NPC, the animated props such as Rim Elm's windmills and doors, and a <code>manifest.json</code> with every position.</li>
+    <li><code>--items</code> writes the weapons, Ra-Seru, armour, headgear and footwear of all four characters. Each has two files, as on the <a href="../characters.html">characters page</a>: the item alone with a repaired grip, and the original cut with the arm or leg it is attached to.</li>
+    <li><code>--party</code> writes the field models, textures and walking animations to <code>party/</code>, with a manifest like a scene's. It does not need <code>--scene</code>.</li>
+  </ul>
+  <p>The <a href="vrchat-world.html">VRChat world guide</a> explains how to make a private VRChat world from a scene. The output contains data from your disc, so do not publish it.</p>
   <div class="see-also">
     <span class="see-also-label">Reference</span>
     <a href="vrchat-world.html">Importing a world into VRChat</a>
@@ -133,10 +125,10 @@
 </section>
 
 <section class="doc-section" id="xa-audio">
-  <h2>Streamed audio (voice + ambience) &rarr; WAV</h2>
-  <p>The battle shouts, the cutscene voices and the ambient loops are not in the sound banks - they stream straight off the disc as CD-XA audio. The pipeline already demuxes this into <code>extracted/XA_WAV/</code>. To run just that step - it reads the raw disc, not the extracted tree:</p>
+  <h2>Voices and ambience</h2>
+  <p>Battle shouts, cutscene voices and ambient sounds are streamed from the disc as CD-XA audio. The extraction already writes them to <code>extracted/XA_WAV/</code>. To run only that step, which reads the disc image:</p>
   <div class="cli"><code>./xa demux-disc-all "/path/to/Legend of Legaia (USA).bin" --out extracted/XA_WAV</code></div>
-  <p>About three seconds on a modern machine for the disc's 34 <code>.XA</code> files &rarr; 316 per-channel WAVs, each decoded at the true sample rate and stereo mode read from its CD-XA subheaders. Prefer this over <code>xa convert</code>, which operates on Form-1 dumps and has to guess the rate.</p>
+  <p>This takes about three seconds and turns the disc's 34 <code>.XA</code> files into 316 WAV files, one per channel, with the sample rate and the stereo or mono mode stored on the disc. Use it instead of <code>xa convert</code>, which works on Form-1 dumps and has to guess the rate.</p>
   <div class="see-also">
     <span class="see-also-label">Reference</span>
     <a href="../formats/xa.html">CD-XA audio</a>
@@ -145,11 +137,11 @@
 </section>
 
 <section class="doc-section" id="vab-banks">
-  <h2>Sound banks (instruments + SFX) &rarr; WAV</h2>
-  <p>VAB banks hold the sampled instruments the music is played on and the sound effects the game triggers:</p>
-  <div class="cli"><code>./vab list extracted/PROT/&lt;entry&gt;.BIN</code></div>
-  <div class="cli"><code>./vab extract extracted/PROT/&lt;entry&gt;.BIN --out vab_out --wav</code></div>
-  <p class="hint">On the wrapped BGM entries (the <code>music_01</code> block) the scan warns about a truncated trailing header after the real banks extract - that is expected on those entries, and the exit code stays 0.</p>
+  <h2>Instruments and sound effects</h2>
+  <p>VAB sound banks contain the instrument samples for the music, and the sound effects:</p>
+  <div class="cli"><code>./vab list extracted/PROT/&lt;entry&gt;.BIN
+./vab extract extracted/PROT/&lt;entry&gt;.BIN --out vab_out --wav</code></div>
+  <p>For the music entries (the <code>music_01</code> block), the tool warns about a truncated header after it has extracted the real banks. This is expected, and the exit code is still 0.</p>
   <div class="see-also">
     <span class="see-also-label">Reference</span>
     <a href="../formats/vab.html">VAB</a>
@@ -159,13 +151,15 @@
 </section>
 
 <section class="doc-section" id="seq-bgm">
-  <h2>Background music (SEQ) - the wrapped-BGM story</h2>
-  <p>Retail BGM is not a bare SEQ file: each music PROT entry wraps it as <code>[chunk header][VAB][chunk header][SEQ]</code>, so the SEQ sits at a non-zero offset. <code>seq find</code> locates it:</p>
-  <div class="cli"><code>./seq find extracted/PROT/0990_music_01.BIN</code></div>
-  <div class="cli"><code>./seq info extracted/PROT/0990_music_01.BIN --offset 0x&lt;from-find&gt;</code></div>
-  <div class="cli"><code>./seq events &lt;file&gt; --offset 0x&lt;N&gt;</code></div>
-  <div class="cli"><code>./seq json &lt;file&gt; --offset 0x&lt;N&gt;</code></div>
-  <p><code>find</code> scans for <code>pQES</code> magics and reports each candidate offset with whether the full event stream parses. Without <code>--offset</code>, <code>info</code>/<code>events</code>/<code>json</code> try offset 0 and then fall back to the first parseable magic automatically - so <code>./seq info extracted/PROT/0990_music_01.BIN</code> alone also works; the explicit offset just makes the choice visible.</p>
+  <h2>Background music</h2>
+  <p>The music is stored as SEQ sequences, which play the instruments of a sound bank. To inspect one:</p>
+  <div class="cli"><code>./seq info extracted/PROT/0990_music_01.BIN
+./seq events &lt;file&gt; --offset 0x&lt;N&gt;
+./seq json &lt;file&gt; --offset 0x&lt;N&gt;</code></div>
+  <p>Each music entry contains a sound bank and then the sequence (<code>[chunk header][VAB][chunk header][SEQ]</code>), so the sequence does not start at offset 0. Without <code>--offset</code>, the commands find the first valid one themselves. To list every candidate and choose one:</p>
+  <div class="cli"><code>./seq find extracted/PROT/0990_music_01.BIN
+./seq info extracted/PROT/0990_music_01.BIN --offset 0x&lt;from-find&gt;</code></div>
+  <p><code>find</code> looks for the <code>pQES</code> marker and says for each one whether the whole sequence can be read. To save a song as WAV, use <em>Music &amp; movies</em> in <a href="desktop-apps.html#explorer-media">Legaia Explorer</a>.</p>
   <div class="see-also">
     <span class="see-also-label">Reference</span>
     <a href="../formats/seq.html">PsyQ SEQ</a>
@@ -174,11 +168,11 @@
 </section>
 
 <section class="doc-section" id="movies">
-  <h2>Movies &rarr; PNG frames</h2>
-  <p>The disc's FMVs land in <code>extracted/MOV/</code>. Decode them frame-by-frame:</p>
-  <div class="cli"><code>./mdec scan-str extracted/MOV/MV1.STR</code></div>
-  <div class="cli"><code>./mdec decode-str extracted/MOV/MV1.STR -o frames/</code></div>
-  <p><code>scan-str</code> lists frames and dimensions; <code>decode-str</code> writes <code>frame_0001.png</code> onwards. PNG is the default output (<code>--format ppm</code> for the raw variant); <code>--max-frames N</code> stops early. To <em>watch</em> a movie with its audio instead, use <code>legaia-engine play-str</code> (<a href="playing-and-viewing.html">playing + viewing</a>).</p>
+  <h2>Movies</h2>
+  <p>The extraction copies the movies to <code>extracted/MOV/</code>. To write their frames as images:</p>
+  <div class="cli"><code>./mdec scan-str extracted/MOV/MV1.STR
+./mdec decode-str extracted/MOV/MV1.STR -o frames/</code></div>
+  <p><code>scan-str</code> lists the frames and their sizes. <code>decode-str</code> writes <code>frame_0001.png</code> and so on, or raw images with <code>--format ppm</code>, and <code>--max-frames N</code> stops early. To watch a movie with its sound, use <code>legaia-engine play-str</code> (<a href="playing-and-viewing.html#fmv">playing the movies</a>).</p>
   <div class="see-also">
     <span class="see-also-label">Reference</span>
     <a href="../subsystems/cutscene.html">Cutscene subsystem</a>
@@ -187,13 +181,13 @@
 </section>
 
 <section class="doc-section" id="scus-tables">
-  <h2>Game-data tables from the executable</h2>
-  <p>Item names, spell costs, what each monster lets you steal, what a new game starts you with - these are static tables inside the game executable <code>extracted/SCUS_942.54</code>. The <code>asset</code> binary prints them as readable, joined listings:</p>
-  <div class="cli"><code>./asset item-tables extracted/SCUS_942.54</code></div>
-  <div class="cli"><code>./asset spell-names extracted/SCUS_942.54</code></div>
-  <div class="cli"><code>./asset steal-table extracted/SCUS_942.54</code></div>
-  <div class="cli"><code>./asset new-game extracted/SCUS_942.54</code></div>
-  <p>Siblings: <code>accessory-passive</code>, <code>sfx-table</code>, <code>level-up</code>, <code>worldmap-menu</code>.</p>
+  <h2>Data tables</h2>
+  <p>The game's executable, <code>extracted/SCUS_942.54</code>, contains tables of items, spells, what you can steal from each monster, and the starting party. <code>asset</code> prints them as text:</p>
+  <div class="cli"><code>./asset item-tables extracted/SCUS_942.54      # item names, effects and stat bonuses
+./asset spell-names extracted/SCUS_942.54      # spells and arts, MP cost, target
+./asset steal-table extracted/SCUS_942.54      # what you can steal from each monster
+./asset new-game extracted/SCUS_942.54         # starting party and items</code></div>
+  <p>Other tables are <code>accessory-passive</code>, <code>sfx-table</code>, <code>level-up</code> and <code>worldmap-menu</code>.</p>
   <div class="see-also">
     <span class="see-also-label">Reference</span>
     <a href="../formats/item-table.html">Item table</a>
@@ -205,23 +199,24 @@
 </section>
 
 <section class="doc-section" id="shop-stock">
-  <h2>Shop inventories - a table joined from two files</h2>
-  <p>A town's stock is <strong>not</strong> in a shop table. It is inline in that scene's MAN field-VM script (op <code>0x49</code>, sub-op <code>0</code>), in the same place the scene's chests and doors live. The item <em>names and prices</em> come from somewhere else entirely - the static item record table in <code>SCUS_942.54</code> (<code>DAT_80074368</code>, <code>0xC</code> stride, file offset <code>0x64B68</code>; the price is the <code>u16</code> at <code>+2</code>). <code>shop-stock</code> opens both and joins them:</p>
-  <div class="cli"><code>./asset shop-stock --prot extracted/PROT.DAT --scus extracted/SCUS_942.54 --cdname extracted/CDNAME.TXT</code></div>
-  <div class="cli"><code>./asset shop-stock --prot extracted/PROT.DAT --scus extracted/SCUS_942.54 --cdname extracted/CDNAME.TXT --scene bylon</code></div>
-  <p><code>--scene</code> matches the CDNAME block name; <code>--entry N</code> takes a single extraction index instead; <code>--json</code> emits the same data for scripting. Output:</p>
+  <h2>Shop inventories</h2>
+  <p><code>shop-stock</code> lists what every shop sells, with prices. <code>--scene</code> shows one scene, <code>--entry N</code> one PROT entry, and <code>--json</code> writes JSON:</p>
+  <div class="cli"><code>./asset shop-stock --prot extracted/PROT.DAT --scus extracted/SCUS_942.54 --cdname extracted/CDNAME.TXT
+./asset shop-stock --prot extracted/PROT.DAT --scus extracted/SCUS_942.54 --cdname extracted/CDNAME.TXT --scene bylon</code></div>
 <pre><code>== bylon (entry 0053, MAN +0x406a) - "Morlang"  decodes 10 ids, sells 7
     0. 0x22  Survival Knife            180
     ...
     6. 0x60  Electric Shoes            560
     7. 0x01  Ra-Seru Meta $1             0   &lt;- unsellable tail (record padding, not stock)</code></pre>
-  <h3>Three things to read carefully</h3>
+  <p>The site's <a href="../shops.html">shop tables</a> show the same stock in a readable form.</p>
+  <h3 id="shop-sources">Where the data comes from</h3>
+  <p>The stock is in the script of each scene (operation <code>0x49</code>, sub-operation <code>0</code>, in the scene's MAN file), beside its chests and doors. The names and prices are in the item table in <code>SCUS_942.54</code> (<code>DAT_80074368</code>, <code>0xC</code> bytes per item, file offset <code>0x64B68</code>; the price is the <code>u16</code> at <code>+2</code>). The tool joins the two.</p>
+  <h3 id="shop-reading">Reading the output</h3>
   <ul>
-    <li><strong>"decodes 10 ids, sells 7" is two different numbers on purpose.</strong> The record's <code>count</code> byte over-counts: it includes a trailing run of price-<code>0</code> <em>template</em> ids - usually the "Ra-Seru Meta $N" placeholders <code>0x01/0x02/0x03</code>. The shop UI stops at the priced run, so that tail is structural padding, not stock. The listing flags it instead of truncating, because a reader shown only one of the two numbers will assume the other.</li>
-    <li><strong>Sites are found by scanning, not by walking the script.</strong> A shop's <code>0x49</code> is often gated behind a dialogue confirm-picker whose option-jump table desyncs a linear disassembler before it ever reaches the op - a walk silently misses such a shop (Biron Monastery's vendor is one) and reports one too few, with no error. The scan is deliberate.</li>
-    <li><strong>The entry column is in extraction-index space; the scene column is not.</strong> CDNAME <code>#define &lt;name&gt; N</code> names the content at extraction entry <code>N - 2</code>, so the scene label is resolved through that shift and can disagree with the extraction <em>filename</em> near a block boundary.</li>
+    <li>"Decodes 10 ids, sells 7" means that the record lists ten items and the shop shows seven. The rest have a price of <code>0</code> and are usually the "Ra-Seru Meta $N" placeholders <code>0x01/0x02/0x03</code>. The shop screen stops before them, and the list marks them.</li>
+    <li>The tool searches the script for shops instead of reading it from start to end. Many shops come after a choice in the dialogue, whose jump table makes a linear reader lose its place and miss the shop without an error. The vendor at Biron Monastery is an example.</li>
+    <li>The entry number is an extraction index, and the scene name comes from <code>CDNAME.TXT</code>, where <code>#define &lt;name&gt; N</code> refers to extraction entry <code>N - 2</code>. Near the edge of a block, the scene name can therefore differ from the extracted file's name.</li>
   </ul>
-  <p>The <a href="../shops.html">curated shop tables</a> are the other half of this - when the decoded record and the human-readable table agree, both are confirmed.</p>
   <div class="see-also">
     <span class="see-also-label">Reference</span>
     <a href="../subsystems/shop.html">Shop subsystem</a>
@@ -231,10 +226,10 @@
 </section>
 
 <section class="doc-section" id="dialog-font">
-  <h2>The dialog font</h2>
-  <p>The text you read in dialog boxes is drawn from a proportional bitmap font. The pipeline's final step writes <code>extracted/font/</code> (atlas PNG, tile-page sheet, widths CSV, metadata) - the engine and asset-viewer load text from it. To rebuild it alone, no emulator needed:</p>
+  <h2>Dialog font</h2>
+  <p>The extraction writes the dialog font to <code>extracted/font/</code> as an atlas PNG, a tile-page sheet, a CSV file of widths and metadata. The engine and <code>asset-viewer</code> use these files. To make them again:</p>
   <div class="cli"><code>./font-extract --disc "/path/to/Legend of Legaia (USA).bin" --out extracted/font</code></div>
-  <p><code>--disc</code> also accepts an already-extracted <code>PROT.DAT</code>. The alternative <code>--save</code> mode reads a mednafen save state's live VRAM instead - exactly one of the two is required. Either way the <em>glyph bitmaps</em> are all that mode supplies: the width and escape tables come from the executable, read before the mode even branches, so <code>--scus</code> (default <code>extracted/SCUS_942.54</code>) has to resolve or the run fails on that file rather than on the disc.</p>
+  <p><code>--disc</code> also takes an extracted <code>PROT.DAT</code>. Instead of <code>--disc</code>, <code>--save</code> reads the characters from the video memory of a mednafen save state. In both cases the widths come from the executable, so <code>--scus</code> (<code>extracted/SCUS_942.54</code> by default) must exist.</p>
   <div class="see-also">
     <span class="see-also-label">Reference</span>
     <a href="../formats/dialog-font.html">Dialog font</a>
@@ -242,41 +237,32 @@
 </section>
 
 <section class="doc-section" id="manual-chain">
-  <h2>The manual chain (when you want one stage at a time)</h2>
-  <p><code>legaia-extract</code> is these stages composed; each also runs standalone. The first two build the <code>extracted/</code> tree; the rest operate on one PROT entry at a time:</p>
-  <ol class="steps">
-    <li><b>Disc &rarr; files</b><span><code>./disc-extract extract "/path/to/disc.bin" extracted/</code></span></li>
-    <li><b>PROT.DAT &rarr; entries</b><span><code>./prot-extract extract extracted/PROT.DAT extracted/PROT --cdname extracted/CDNAME.TXT</code></span></li>
-    <li><b>Classify every entry</b><span><code>./asset categorize extracted/PROT</code> - run this before picking a decoder.</span></li>
-    <li><b>Decode one entry</b><span>LZS: <code>lzs-decode probe</code> / <code>container</code>, or <code>asset decode</code> for one section. Streaming: <code>asset stream</code> / <code>asset extract</code>.</span></li>
-  </ol>
-  <p>The per-entry commands, with the arguments each takes:</p>
-  <div class="cli"><code>./lzs-decode probe extracted/PROT/&lt;entry&gt;.BIN</code></div>
-  <div class="cli"><code>./lzs-decode container extracted/PROT/&lt;entry&gt;.BIN out_dir/</code></div>
-  <div class="cli"><code>./asset decode extracted/PROT/&lt;entry&gt;.BIN --type-size 0x.. --offset 0x.. --mode lzs</code></div>
-  <div class="cli"><code>./asset stream extracted/PROT/&lt;entry&gt;.BIN</code></div>
-  <div class="cli"><code>./asset extract extracted/PROT/&lt;entry&gt;.BIN --out out_dir/</code></div>
-
-  <h3>Which <code>&lt;entry&gt;</code> do I pass?</h3>
-  <p><code>&lt;entry&gt;</code> is a filename from <code>extracted/PROT/</code>, and every file there is named <code>NNNN_&lt;name&gt;.BIN</code> where <code>NNNN</code> is the zero-padded PROT index. A catalog or site label that reads <code>PROT 46</code> means entry <strong>46</strong>, i.e. <code>0046_vell.BIN</code> - not <code>0446</code>. The four-digit prefix <em>is</em> the index; don't add or drop digits. When a label and a filename disagree on the <code>&lt;name&gt;</code> half, trust the number: CDNAME names are shifted +2 against the <code>#define</code> numbers (<a href="../formats/cdname.html#numbering-space">CDNAME</a>).</p>
-
-  <h3>Which command for which entry?</h3>
-  <p>Run <code>asset categorize</code> first - it prints each entry's format class, so you know whether an entry is an LZS container, a streaming/pack bundle, a raw scene bundle, or overlay code before you pick a decoder. Then:</p>
+  <h2>Running single steps</h2>
+  <p>You can run each step of <code>legaia-extract</code> separately. These three build the <code>extracted/</code> folder:</p>
+  <div class="cli"><code>./disc-extract extract "/path/to/disc.bin" extracted/
+./prot-extract extract extracted/PROT.DAT extracted/PROT --cdname extracted/CDNAME.TXT
+./asset categorize extracted/PROT</code></div>
+  <p><code>asset categorize</code> prints the format of each entry. Use it to choose the command for an entry:</p>
   <ul>
-    <li><strong>LZS container</strong> - <code>lzs-decode container</code> dumps <em>every</em> section to <code>out_dir/</code>. <code>asset decode</code> pulls a <em>single</em> section instead: take the <code>--type-size</code> and <code>--offset</code> from an <code>asset describe</code> row of the same file, and pass <code>--mode raw</code> for the small uncompressed control sections (<code>--mode lzs</code> for the compressed ones). Reach for <code>decode</code> when you want one section, or when the container header table doesn't auto-walk cleanly.</li>
-    <li><strong>Streaming/pack bundle</strong> - <code>asset stream</code> lists its chunks and <code>asset extract</code> unpacks the TIM/TMD sub-assets. Both expect the DATA_FIELD chunk format; pointed at a flat blob (e.g. a decompressed LZS section) they misread the leading bytes as a chunk header and print <code>magic MISMATCH</code> on every "chunk" - that means it is the wrong tool for that input, not a corrupt file.</li>
-    <li><strong>Textures, in any container</strong> - skip the section plumbing and use <code>asset tim-scan</code> (<a href="#textures">Textures &rarr; PNG</a>); it decompresses LZS sections itself and names each hit for the section it came out of.</li>
+    <li>LZS container: <code>lzs-decode container</code> writes every section to a folder, and <code>lzs-decode probe</code> checks whether the file is a container. <code>asset decode</code> writes a single section. Take its <code>--type-size</code> and <code>--offset</code> from an <code>asset describe</code> row of the same file, and use <code>--mode lzs</code> for a compressed section or <code>--mode raw</code> for the small uncompressed ones.</li>
+    <li>Streaming or pack bundle: <code>asset stream</code> lists its chunks, and <code>asset extract</code> unpacks the textures and models. If these print <code>magic MISMATCH</code> on every chunk, the file is not a streaming bundle.</li>
+    <li>Textures in any container: use <code>asset tim-scan</code>, which decompresses LZS sections itself (<a href="#textures">textures</a>).</li>
   </ul>
-  <div class="notice warn">
-    <div class="notice-title">"Decompresses without error" is not a validity signal</div>
-    <p>The LZS decoder's ring buffer initialises to zeros, so most random input decodes to plausible-looking bytes. Always check the <em>decoded</em> output for the expected magic (<a href="../formats/lzs.html">LZS</a>). This is why <code>lzs-decode probe</code> reports <code>no plausible sections</code> on a non-container entry rather than emitting garbage - a clean "this isn't LZS" is the useful answer.</p>
-  </div>
+  <div class="cli"><code>./lzs-decode probe extracted/PROT/&lt;entry&gt;.BIN
+./lzs-decode container extracted/PROT/&lt;entry&gt;.BIN out_dir/
+./asset decode extracted/PROT/&lt;entry&gt;.BIN --type-size 0x.. --offset 0x.. --mode lzs
+./asset stream extracted/PROT/&lt;entry&gt;.BIN
+./asset extract extracted/PROT/&lt;entry&gt;.BIN --out out_dir/</code></div>
+  <p>The LZS decoder produces output for almost any input, so a run without errors does not mean that the file was LZS. Check that the <em>decoded</em> data starts with the marker you expect (<a href="../formats/lzs.html">LZS</a>). <code>lzs-decode probe</code> reports <code>no plausible sections</code> when a file is not a container.</p>
 
-  <h3 id="over-read">The over-read trap: which file owns a byte offset?</h3>
-  <p>An entry's real size is the sector gap to the next entry, but some entries <em>declare</em> a far larger window in the TOC, and reading the declared window walks straight into the following entry's bytes. Clearest case: battle-data entries <code>0865</code> / <code>0866</code> each declare ~16&nbsp;MB but really own <code>0x6F000</code> / <code>0x17800</code>, and both declared windows run into the monster archive <code>0867</code>.</p>
-  <p><code>prot-extract extract</code> writes each <code>.BIN</code> as the entry's own sectors, so a freshly extracted tree does not carry the trap. It bites through a <code>.BIN</code> extracted under the declared window, or a note of the form "entry N, offset K" measured against one - the bytes are on the disc where the note says, but the named entry is the wrong owner. <code>prot-extract list</code> prints <code>size</code> beside <code>decl_span</code> and flags every disagreeing row <code>OVR</code>; <code>locate</code> resolves a specific offset to its true owner:</p>
+  <h3 id="entry-names">Entry numbers and names</h3>
+  <p>Files in <code>extracted/PROT/</code> are named <code>NNNN_&lt;name&gt;.BIN</code>, where <code>NNNN</code> is the PROT index with leading zeros. <code>PROT 46</code> is <code>0046_vell.BIN</code>, not <code>0446</code>. If a label and a file name have different names, use the number, because the names in <code>CDNAME.TXT</code> are shifted by 2 from its <code>#define</code> numbers (<a href="../formats/cdname.html#numbering-space">CDNAME</a>).</p>
+
+  <h3 id="over-read">Entry sizes</h3>
+  <p>An entry ends where the next one starts. Some entries declare a much larger size in the archive's index, and reading that size returns data from the following entries. For example, the battle files <code>0865</code> and <code>0866</code> declare about 16&nbsp;MB each, but contain <code>0x6F000</code> and <code>0x17800</code> bytes. The rest belongs to other entries, including the monster archive <code>0867</code>.</p>
+  <p><code>prot-extract extract</code> writes only the data that belongs to each entry. A file from an older tool, or a note of the form "entry N, offset K" that was made with one, can name the wrong entry. <code>prot-extract list</code> prints the real <code>size</code> beside the declared <code>decl_span</code>, and marks the rows that differ with <code>OVR</code>. To find the entry that an offset belongs to, use <code>locate</code>:</p>
   <div class="cli"><code>./prot-extract locate extracted/PROT.DAT 0x17855 --in-entry 866 --cdname extracted/CDNAME.TXT</code></div>
-  <p>It translates the in-file offset to an absolute <code>PROT.DAT</code> offset, names the <strong>true owning entry</strong> (here <code>0867</code>), and says plainly when the offset runs past the entry you asked about. Drop <code>--in-entry</code> to pass an absolute offset directly.</p>
+  <p>This prints the real entry, here <code>0867</code>, and says when the offset is past the end of the entry you named. Without <code>--in-entry</code>, the offset is from the start of <code>PROT.DAT</code>. The old option <code>--clamp-footprint</code> of <code>prot-extract extract</code> is still accepted but does nothing.</p>
   <div class="see-also">
     <span class="see-also-label">Reference</span>
     <a href="../formats/prot.html">PROT.DAT</a>

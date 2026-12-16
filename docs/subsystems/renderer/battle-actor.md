@@ -21,7 +21,9 @@ ordering-table buckets deeper. The function row is
 [`80048A08` in the battle function table](../../reference/functions/battle.md#80048a08);
 see `ghidra/scripts/funcs/80048a08.txt`.
 
-### Which bodies reach it, and with what colour
+<a id="which-bodies-reach-it-and-with-what-colour"></a>
+
+### Bodies and colours
 
 The draw is reached through the draw tick `FUN_800480D8`, which the render
 dispatcher's mode-2 arm calls only for a body at view depth `>= 0xA1` - a
@@ -41,7 +43,9 @@ Both play hosts run the pair per body per frame through
 `World::battle_actor_draw_plan`; the decode and the capture match are in
 [`battle.md`](../battle.md#the-distance-fade).
 
-### Rotted limbs draw dark
+<a id="rotted-limbs-draw-dark"></a>
+
+### Rotted limbs
 
 The colour word `actor+0x74` and blend `actor+0x78` are reloaded for **each
 object** (`0x80048BEC..0x80048C00`), because a party seat (`actor+0x5A < 3`)
@@ -252,7 +256,7 @@ PCSX-Redux software GPU the dance states were captured on does the same on a
 `(B >> 1) + (F >> 1)`, which would take the floor at `3` to `2`, reaches only
 a span's last odd pixel. On the hall's dark floor the blob is all but
 invisible on both. PSX mode blends by the capture's rule
-([PSX mode blends at the GPU's 5-bit precision](knobs-faithful.md#psx-mode-blends-at-the-gpus-5-bit-precision)).
+([Blending at 5-bit precision](knobs-faithful.md#psx-mode-blends-at-the-gpus-5-bit-precision)).
 
 The blob and the body share one camera: the matrix `FUN_800460AC` projects
 through is the frame's, the one the actor's mesh just drew with, scripted

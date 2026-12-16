@@ -1,7 +1,7 @@
 <header class="page-header">
   <div class="breadcrumb"><a href="../index.html">home</a> &middot; <a href="index.html">formats</a> &middot; dialog font (proportional latin)</div>
   <h1>Dialog font (proportional Latin) <span class="tag tag-done">Confirmed</span></h1>
-  <p class="lede">Every line an NPC speaks, every menu label and every "learned a new Art" banner is drawn one letter at a time from a single 256-cell glyph sheet. It is a proportional sans-serif - an "i" is 3 pixels wide, a "W" is 9 - and its pixel widths - not byte counts - decide whether a translated line fits its box. The sheet lives in video memory at runtime; the widths and escape codes live in the executable.</p>
+  <p class="lede">Dialogue, menu labels and battle messages are drawn one character at a time from a single sheet of 256 glyph cells. The font is proportional: an "i" is 3 pixels wide and a "W" is 9. Whether a translated line fits its box therefore depends on its width in pixels, not on its length in bytes. The sheet is held in video memory at run time, and the widths and escape codes are in the executable.</p>
 </header>
 
 <section class="doc-section" id="at-a-glance" data-doc="at-a-glance">
@@ -13,17 +13,17 @@
     <dt>In RAM</dt><dd>Glyph page in VRAM at <code>(896, 0)..(960, 256)</code> for the whole game; sixteen 16-colour text palettes at VRAM <code>(96 + 16*i, 510)</code></dd>
     <dt>Retail reader</dt><dd><code>FUN_80036888</code> (draw), <code>FUN_80036514</code> (expand), <code>FUN_80035F04</code> (pixel measure), <code>FUN_80036044</code> (glyph count)</dd>
     <dt>Parser</dt><dd><code>crates/font</code> (<code>legaia_font</code>) - <code>Font::from_disc_tim_and_scus</code>, layout API, CLI <code>font-extract</code></dd>
-    <dt>Confidence</dt><dd>Confirmed - tables and packet shape traced in the single-line renderer; the disc TIM byte-matches the save-state VRAM extraction (<a href="#how-we-know">how we know</a>)</dd>
+    <dt>Confidence</dt><dd>Confirmed - tables and packet shape traced in the single-line renderer; the disc TIM byte-matches the save-state VRAM extraction (<a href="#how-we-know">evidence</a>)</dd>
     <dt>Used by</dt><dd><a href="mes.html">MES dialog</a>, <a href="../subsystems/field-menu.html">field menu</a>, <a href="../subsystems/save-screen.html">save screen</a>, <a href="../tooling/translation.html">translation packs</a></dd>
   </dl>
 </section>
 
 <section class="doc-section" id="overview" data-doc="-">
-  <h2>Three pieces of data</h2>
+  <h2>Parts of the font</h2>
   <ul class="bullets">
-    <li><strong>The glyph sheet</strong> - 4bpp tiles in VRAM at <code>(896, 0)..(960, 256)</code>, one 16&times;16 cell per character byte.</li>
-    <li><strong>The width table</strong> - 256 bytes in the executable, one advance per character byte.</li>
-    <li><strong>The escape table</strong> - 38 four-byte entries in the executable, selected by the byte after a <code>0xCE</code> escape; they draw controller-button and UI icons, or print a script counter.</li>
+    <li>The glyph sheet - 4bpp tiles in VRAM at <code>(896, 0)..(960, 256)</code>, one 16&times;16 cell per character byte.</li>
+    <li>The width table - 256 bytes in the executable, one advance per character byte.</li>
+    <li>The escape table - 38 four-byte entries in the executable, selected by the byte after a <code>0xCE</code> escape; they draw controller-button and UI icons, or print a script counter.</li>
   </ul>
   <figure class="overlay-strip">
     <svg viewBox="0 0 900 200" width="100%" style="max-width:900px" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="How one character byte becomes a glyph on screen: the byte picks a 16 by 16 cell in the VRAM sheet, the width table gives the advance, and the CLUT index picks the colour">
@@ -49,7 +49,7 @@
       <rect x="20" y="140" width="860" height="40" class="df-dim"/>
       <text x="450" y="160" class="df-lab">escapes: 0x7C newline (+14 px), 0xCE + index = escape table, 0xCF + n = palette n, 0x00 = end</text>
     </svg>
-    <figcaption>One sprite per glyph; the texture page is set once per string by a separate draw-mode primitive, not per glyph.</figcaption>
+    <figcaption>One sprite per glyph; the texture page is set once per string by a separate draw-mode primitive.</figcaption>
   </figure>
 </section>
 
@@ -59,14 +59,14 @@
 <pre><code>U = (c &amp; 0x0F) * 16
 V = (c &amp; 0xF0) - 0x20</code></pre>
   <p>The drawn region in each cell is 14 &times; 15 pixels; the remaining 2 &times; 1 pixels are guard space. Bytes <code>0x00..=0x1F</code> are control codes and have no glyph. </p>
-  <h3 id="on-disc-carrier">The carrier on the disc</h3>
+  <h3 id="on-disc-carrier">Location on the disc</h3>
   <p>The TIM carries a 16-entry CLUT block declaring destination <code>(0, 510)</code>, and its pixels use three palette indices: <code>0</code> transparent, <code>14</code> the <code>(32,32,32)</code> drop shadow, <code>15</code> the glyph fill.</p>
-  <p>It sits in the unindexed head gap of <code>PROT.DAT</code> - after the table of contents, before the first numbered entry - which is why a per-entry walk never sees it. The font is therefore decodable straight from the disc, no save state required.</p>
+  <p>It sits in the unindexed head gap of <code>PROT.DAT</code> - after the table of contents, before the first numbered entry, so a per-entry walk does not find it. The font can be decoded from the disc without a save state.</p>
   <p><code>legaia_font::Font::from_disc_tim_and_scus</code> reads this TIM plus the SCUS width table and produces the same whitewashed atlas the save-state extraction (<code>font-extract</code>) yields. The offset is the constant <code>legaia_font::FONT_TIM_PROT_DAT_OFFSET</code>, pinned by a <code>PROT.DAT</code>-wide TIM scan for that framebuffer and byte-verified against <code>extracted/font/dialog_font_atlas.png</code> (<code>font::disc_font_matches_extracted_artifacts</code>).</p>
   <h3 id="clut">Palettes</h3>
   <p>Sixteen 16-colour palettes (CLUTs) sit end-to-end on VRAM row 510 from x = 96, one every 16 pixels. The runtime's palette index is the word <code>DAT_8007B454</code>, which the colour-change escape <code>0xCF n</code> sets inline.</p>
   <p>The CLUT word in each glyph packet is <code>DAT_8007B454 + 0x7F86</code>. The constant <code>0x7F86</code> decodes as VRAM CLUT coordinates <code>(96, 510)</code>, so the word is an additive index 0..15.</p>
-  <p>A text <strong>ink</strong> is therefore a CLUT pick, CLUT <code>(96 + 16 * ink, 510)</code>. Each ink&rsquo;s CLUT carries its own shadow in entry 14 beside the fill in entry 15, so the drop shadow changes with the ink. Read off a retail frame&rsquo;s VRAM:</p>
+  <p>A text ink is therefore a choice of CLUT, <code>(96 + 16 * ink, 510)</code>. Each ink&rsquo;s CLUT carries its own shadow in entry 14 beside the fill in entry 15, so the drop shadow changes with the ink. Read off a retail frame&rsquo;s VRAM:</p>
   <div class="table-wrap">
   <table class="compact">
     <thead><tr><th>Ink</th><th>Fill (entry 15, 5-bit RGB)</th><th>Shadow (entry 14)</th><th>Where it is used</th></tr></thead>
@@ -84,7 +84,7 @@ V = (c &amp; 0xF0) - 0x20</code></pre>
     </tbody>
   </table>
   </div>
-  <p>The engine&rsquo;s stencil atlas whitewashes the fill and marks each shadow texel with alpha <code>legaia_font::FONT_SHADOW_ALPHA</code>. The overlay tint (<code>legaia_render_kernels::ui_tint</code>) draws a marked texel under a known ink as that ink&rsquo;s own entry 14, and under any other tint as the opaque grey <code>FONT_SHADOW_TEXEL</code>.</p>
+  <p>The engine’s stencil atlas stores the fill in white and marks each shadow texel with alpha <code>legaia_font::FONT_SHADOW_ALPHA</code>. The overlay tint (<code>legaia_render_kernels::ui_tint</code>) draws a marked texel under a known ink as that ink&rsquo;s own entry 14, and under any other tint as the opaque grey <code>FONT_SHADOW_TEXEL</code>.</p>
   <p>Ink 8 shares ink 7&rsquo;s fill and is not in the engine&rsquo;s table: an engine ink of that grey is ink 7.</p>
 </section>
 
@@ -93,21 +93,21 @@ V = (c &amp; 0xF0) - 0x20</code></pre>
   <p>The width table is 256 bytes at <code>0x80073F1C</code>, indexed by character byte. The pen advance for character <code>c</code> is:</p>
 <pre><code>advance = widths[c] + DAT_800740E8 + 1</code></pre>
   <ul class="bullets">
-    <li><strong>The trailing <code>+1</code></strong> is a fixed inter-character gap.</li>
-    <li><strong><code>DAT_800740E8</code></strong> is a per-call padding override (<code>pad</code> on the rest of this page), reset to zero at the end of each render call.</li>
-    <li><strong>Menus and battle</strong> draw with the pad at zero.</li>
-    <li><strong>The field dialog pager</strong> <code>FUN_801D84D0</code> stores <code>1</code> before every row it draws (<code>0x801D97D8</code>) and before every option-picker label (<code>0x801D9B78</code>). So <strong>dialogue runs one pixel wider per glyph</strong> than the same text in a menu (<a href="#line-width-and-wrapping">line width</a>).</li>
+    <li>The trailing <code>+1</code> is a fixed inter-character gap.</li>
+    <li><code>DAT_800740E8</code> is a per-call padding override (<code>pad</code> on the rest of this page), reset to zero at the end of each render call.</li>
+    <li>Menus and battle draw with the pad at zero.</li>
+    <li>The field dialog pager <code>FUN_801D84D0</code> stores <code>1</code> before every row it draws (<code>0x801D97D8</code>) and before every option-picker label (<code>0x801D9B78</code>). So <strong>dialogue runs one pixel wider per glyph</strong> than the same text in a menu (<a href="#line-width-and-wrapping">line width</a>).</li>
   </ul>
   <p>The port lays a dialogue row out through <code>Font::layout_padded</code> at <code>measure::DIALOG_GLYPH_PAD</code>, in the builders both play hosts draw with (<code>engine_ui::dialog_reading_box_text_draws_for</code>, <code>dialog_picker_label_draws_for</code>).</p>
 
-  <h3 id="advance-tail">Which bytes take the advance</h3>
+  <h3 id="advance-tail">Bytes with an advance</h3>
   <p>The advance is applied by the common tail of <code>FUN_80036888</code>'s per-byte loop (body <code>0x80036B9C</code>). Every byte reaches it except the four control bytes <code>0x00</code> / <code>0x7C</code> / <code>0xCE</code> / <code>0xCF</code>.</p>
-  <p>The space byte <code>0x20</code> branches around the sprite emit only. It still takes the advance, so a run of spaces measures <code>n * (widths[0x20] + 1)</code>.</p>
+  <p>The space byte <code>0x20</code> draws no sprite but still takes the advance, so a run of spaces measures <code>n * (widths[0x20] + 1)</code>.</p>
   <p>The code addresses the table in biased form: base <code>0x80073F3C</code> indexed by <code>c</code>, loaded at <code>-0x20</code>. That is the same <code>0x80073F1C + c</code>.</p>
   <p>The consequence for measurement: a whole line's pixel width is exactly the sum of its per-byte advances, with no per-line term. <code>"Do not remove MEMORY CARD"</code>, the save screen's memory-card warning, measures <strong>164 px</strong>; the engine asserts that number against a disc-decoded font in <code>engine-session/tests/dialog_font_metrics.rs</code>.</p>
   <aside class="callout callout-trap">
-    <p class="callout-title">Trap: a string that opens below <code>0x20</code> draws nothing</p>
-    <p><code>FUN_80036888</code> tests the first byte before the expander runs (<code>sltiu v0,v0,0x20</code> at <code>0x800368C4</code>) and returns <code>0</code>. That is what a <code>0x1F</code> dialogue lead hits, and why the segment drawer <code>FUN_8003CD00</code> steps past the lead before drawing a segment.</p>
+    <p class="callout-title">A string that opens below <code>0x20</code> draws nothing</p>
+    <p><code>FUN_80036888</code> tests the first byte before the expander runs (<code>sltiu v0,v0,0x20</code> at <code>0x800368C4</code>) and returns <code>0</code>. Such a string draws nothing. A dialogue line starts with <code>0x1F</code>, so the segment drawer <code>FUN_8003CD00</code> skips that byte before drawing a segment.</p>
   </aside>
 
   <h3 id="sample-widths">Sample widths</h3>
@@ -160,7 +160,7 @@ V = (c &amp; 0xF0) - 0x20</code></pre>
   <p>The first field picks between two behaviours.</p>
 
   <h4 id="sprite-escapes">Sprite escapes (<code>string_id != 0</code>)</h4>
-  <p><code>FUN_80036888</code> calls <code>FUN_8002C488(x, y + y_offset, string_id)</code>. Despite its name the <code>string_id</code> is <strong>not a string</strong>: it is a UI-icon sprite id into the 12-byte records at <code>0x800732A4</code> (U/V/W/H and a CLUT byte; the record layout and the CLUT-byte encoding are on the <a href="../subsystems/field-menu.html">field menu</a> page). None of the ids in this table takes that routine's special <code>0x86..=0x88</code> / <code>0x8A</code> path.</p>
+  <p><code>FUN_80036888</code> calls <code>FUN_8002C488(x, y + y_offset, string_id)</code>. Despite its name, <code>string_id</code> is a UI-icon sprite id into the 12-byte records at <code>0x800732A4</code> (U/V/W/H and a CLUT byte; the record layout and the CLUT-byte encoding are on the <a href="../subsystems/field-menu.html">field menu</a> page). None of the ids in this table takes that routine's special <code>0x86..=0x88</code> / <code>0x8A</code> path.</p>
   <p>The sprites decode against the <strong>system-UI sheet</strong> at VRAM <code>(896, 256)</code>: their UVs land on the icons there and on accent-glyph cells in the font page.</p>
   <details class="disclosure"><summary>Why the sprite reads the right texture page, and where its texels are on the disc</summary><div class="disclosure-body">
     <p>The sprite carries no texture page of its own. The <code>DR_MODE</code> for the font page (tpage <code>0xE</code>) that <code>FUN_80036888</code> links at <code>0x800369B8</code> goes into the same ordering-table slot <em>before</em> the sprite, and the slot's head insertion makes it execute after the sprite.</p>
@@ -178,11 +178,11 @@ V = (c &amp; 0xF0) - 0x20</code></pre>
 
   <h4 id="number-escapes">Number escapes (<code>string_id == 0</code>)</h4>
   <ul class="bullets">
-    <li><strong>What prints.</strong> The signed halfword at <code>0x801C6460 + y_offset * 2</code>, through <code>FUN_80034B78</code> (<code>0x80036A54..0x80036A94</code>). That array is the field VM's script-counter slot table, written by <code>4C CA/CB/CC</code> (<a href="../subsystems/script-vm-menuctrl.html">menu-control ops</a>).</li>
-    <li><strong>The operand bound.</strong> Only <code>y_offset &lt; 4</code> draws (<code>slti v0,v1,0x4</code> at <code>0x80036A6C</code>); a larger operand draws nothing and advances nothing.</li>
-    <li><strong>The advance.</strong> The pen moves <code>8</code> px per digit, the digit count taken from a threshold ladder on the value (<code>0x80036A9C..0x80036B0C</code>).</li>
-    <li><strong>The formatting.</strong> The writer is called with a minimum width of <code>0</code>, suppresses leading zeros and always draws the units digit, so any value <code>&lt;= 0</code> prints a single <code>0</code>.</li>
-    <li><strong>Where it occurs.</strong> On the disc only <code>0x0B</code> and <code>0x0E</code> occur, in the <code>koin1</code> and <code>koin3</code> scene dialogue.</li>
+    <li>What prints: the signed halfword at <code>0x801C6460 + y_offset * 2</code>, through <code>FUN_80034B78</code> (<code>0x80036A54..0x80036A94</code>). That array is the field VM's script-counter slot table, written by <code>4C CA/CB/CC</code> (<a href="../subsystems/script-vm-menuctrl.html">menu-control ops</a>).</li>
+    <li>The operand bound: only <code>y_offset &lt; 4</code> draws (<code>slti v0,v1,0x4</code> at <code>0x80036A6C</code>); a larger operand draws nothing and advances nothing.</li>
+    <li>The advance: the pen moves <code>8</code> px per digit, the digit count taken from a threshold ladder on the value (<code>0x80036A9C..0x80036B0C</code>).</li>
+    <li>The formatting: the writer is called with a minimum width of <code>0</code>, suppresses leading zeros and always draws the units digit, so any value <code>&lt;= 0</code> prints a single <code>0</code>.</li>
+    <li>Where it occurs: on the disc only <code>0x0B</code> and <code>0x0E</code> occur, in the <code>koin1</code> and <code>koin3</code> scene dialogue.</li>
   </ul>
 
   <h4 id="escape-entries">The 38 entries</h4>
@@ -205,36 +205,36 @@ V = (c &amp; 0xF0) - 0x20</code></pre>
     </tbody>
   </table>
   </div>
-  <p>The advance column is the retail table's, and the measurer (<code>legaia_font::measure</code>) reads it from the same table. The numeric escapes advance <code>8</code> px per digit when drawn (<a href="#what-a-line-measures">what a line measures</a>).</p>
+  <p>The advance column is the retail table's, and the measurer (<code>legaia_font::measure</code>) reads it from the same table. The numeric escapes advance <code>8</code> px per digit when drawn (<a href="#what-a-line-measures">measuring a line</a>).</p>
 
-  <h4 id="escapes-in-the-port">How the port draws escapes</h4>
+  <h4 id="escapes-in-the-port">Escapes in the port</h4>
   <ul class="bullets">
-    <li><strong>Sprites.</strong> <code>Font::with_escape_icons</code> appends the decoded sprites below the glyph cells. <code>Font::layout</code> places a sprite escape at the pen, <code>y_offset</code> down, and advances by the table's width with no inter-glyph spacing (<code>0x80036A10</code>).</li>
-    <li><strong>Tint.</strong> <code>text_draws_for</code> draws a sprite untinted, since <code>FUN_8002C488</code> emits it at <code>0x808080</code> whatever the pen.</li>
-    <li><strong>Hosts.</strong> Every host font attaches the icons (the native boot font, the play page, the minigames page). The dialog panel keeps the escape pair in its page as one typewriter unit, so the reading box draws it too.</li>
-    <li><strong>Numbers.</strong> The port resolves a counter when a box opens (<code>World::dialog_substitutions</code> &rarr; <code>dialog::script_counter_digits</code>) and keeps the number in the page as one <code>0xCE, 0xF0 + digit</code> pair per digit (<code>legaia_font::numeral_escape_run</code>, still one reveal unit).</li>
-    <li><strong>Number draw.</strong> The pager row draw <code>dialog_row_draws_into</code> puts a menu-numeral cell at the pen for each digit and steps 8 px, as the retail writer does. <code>crates/retail-exec/tests/text_writer.rs</code> holds the draws to retail's.</li>
+    <li>Sprites: <code>Font::with_escape_icons</code> appends the decoded sprites below the glyph cells. <code>Font::layout</code> places a sprite escape at the pen, <code>y_offset</code> down, and advances by the table's width with no inter-glyph spacing (<code>0x80036A10</code>).</li>
+    <li>Tint: <code>text_draws_for</code> draws a sprite untinted, since <code>FUN_8002C488</code> emits it at <code>0x808080</code> whatever the pen.</li>
+    <li>Hosts: every host font attaches the icons (the native boot font, the play page, the minigames page). The dialog panel keeps the escape pair in its page as one typewriter unit, so the reading box draws it too.</li>
+    <li>Numbers: the port resolves a counter when a box opens (<code>World::dialog_substitutions</code> &rarr; <code>dialog::script_counter_digits</code>) and keeps the number in the page as one <code>0xCE, 0xF0 + digit</code> pair per digit (<code>legaia_font::numeral_escape_run</code>, still one reveal unit).</li>
+    <li>Number draw: the pager row draw <code>dialog_row_draws_into</code> puts a menu-numeral cell at the pen for each digit and steps 8 px, as the retail writer does. <code>crates/retail-exec/tests/text_writer.rs</code> holds the draws to retail's.</li>
   </ul>
 
   <h3 id="symbol-names-and-aliases">Symbol names and aliases</h3>
   <p>The translation pipeline names every entry once, in <code>legaia_translate::symbols::SYMBOLS</code>: a human name for the translation workbench's symbol palette, and a readable alias a pack may type in place of the hex token.</p>
   <p>For example <code>{btn:x}</code> = <code>{ce:00}</code>, <code>{icon:fire}</code> = <code>{ce:14}</code> and <code>{num:0}</code> = <code>{ce:0b}</code>. The alias encodes to the same two bytes, and export always writes <code>{ce:NN}</code>. The alias list is on the <a href="../tooling/translation.html#markup-encoding">translation pack</a> page.</p>
-  <p>The first list of these symbols was contributed by <strong>Henrique Stanke Scandelari (Stann0x, <a href="https://github.com/Stann0xus" target="_blank" rel="noopener">github.com/Stann0xus</a>)</strong> while working on a Brazilian Portuguese translation. Checked sprite by sprite against the disc, it agrees on every icon it names. The disc adds three things it does not say:</p>
+  <p>The first list of these symbols was contributed by <strong>Henrique Stanke Scandelari (Stann0x, <a href="https://github.com/Stann0xus" target="_blank" rel="noopener">github.com/Stann0xus</a>)</strong> while working on a Brazilian Portuguese translation. Checked sprite by sprite against the disc, it agrees on every icon it names. The disc gives three more details:</p>
   <ul class="bullets">
     <li><code>0x0B..=0x0E</code> are not empty: they print a number (a script counter), which reads as nothing in a text dump because the entry has no sprite.</li>
-    <li><code>0x1C</code> is not a broken icon of its own: its record reads 12 px of the element-plate row from U 0, which catches the fire plate's left edge.</li>
-    <li><code>0x24</code> and <code>0x25</code> exist (the table has 38 entries, not 36): wider reads of the monster and fire plates.</li>
+    <li><code>0x1C</code> looks broken because its record reads 12 px of the element-plate row from U 0, which catches the fire plate's left edge.</li>
+    <li><code>0x24</code> and <code>0x25</code> exist (the table has 38 entries): wider reads of the monster and fire plates.</li>
   </ul>
 </section>
 
 <section class="doc-section" id="line-width-and-wrapping" data-doc="line-width-and-wrapping">
-  <h2>Line width: nothing wraps</h2>
-  <p>Byte room is not screen room. A translated line can fit its byte slot and still run past the box it is drawn in, because <strong>no retail text surface wraps</strong>. Every line break is an authored <code>0x7C</code> or a new <code>0x1F</code> dialog line; an over-long line is drawn in full, over the box frame and off it.</p>
-  <p><code>FUN_80036888</code> has no clip and no width test, and none of its callers measure a line before drawing it. That is why a translation has to fit the box <em>by pixels</em>, not only its byte slot.</p>
+  <h2>Line width</h2>
+  <p>A translated line can fit its byte slot and still run past the box it is drawn in, because no retail text surface wraps. Every line break is a <code>0x7C</code> in the text or a new <code>0x1F</code> dialog line. A line that is too long is drawn in full, across the box frame and beyond it.</p>
+  <p><code>FUN_80036888</code> has no clip and no width test, and none of its callers measure a line before drawing it. A translation therefore has to fit the box in pixels as well as its byte slot.</p>
   <ul class="bullets">
-    <li><strong>The only bound is a unit cap.</strong> Argument <code>a2</code> optionally caps the <em>units drawn</em>. The counter steps once per glyph (<code>0x80036B9C</code>), per numeric escape (<code>0x80036B20</code>) and per <code>0x7C</code> break (<code>0x80036938</code>), and the loop leaves when it reaches <code>a2</code> (<code>0x80036908..0x80036910</code>).</li>
-    <li><strong>That cap is the typewriter.</strong> The pager passes its reveal counter <code>_DAT_801F2748</code> for the row being typed (<code>lw a2</code> at <code>0x801D9720</code>) and <code>0</code> - no cap - for finished rows and every other surface.</li>
-    <li><strong>A string that opens below <code>0x20</code> draws nothing.</strong> The renderer tests the first byte (<code>sltiu v0,v0,0x20</code> at <code>0x800368C4</code>) and returns <code>0</code> before its walk. It skips the glyph-pad clear on the way out, so <code>DAT_800740E8</code> keeps its value. Only the first byte counts; a control byte further in is stepped over. <code>Font::layout</code> refuses the same strings.</li>
+    <li>The only bound is a unit cap. Argument <code>a2</code> optionally caps the <em>units drawn</em>. The counter steps once per glyph (<code>0x80036B9C</code>), per numeric escape (<code>0x80036B20</code>) and per <code>0x7C</code> break (<code>0x80036938</code>), and the loop leaves when it reaches <code>a2</code> (<code>0x80036908..0x80036910</code>).</li>
+    <li>That cap is the typewriter. The pager passes its reveal counter <code>_DAT_801F2748</code> for the row being typed (<code>lw a2</code> at <code>0x801D9720</code>) and <code>0</code> - no cap - for finished rows and every other surface.</li>
+    <li>A string that opens below <code>0x20</code> draws nothing. The renderer tests the first byte (<code>sltiu v0,v0,0x20</code> at <code>0x800368C4</code>) and returns <code>0</code> before its walk. It skips the glyph-pad clear on the way out, so <code>DAT_800740E8</code> keeps its value. Only the first byte counts; a control byte further in is stepped over. <code>Font::layout</code> refuses the same strings.</li>
   </ul>
   <h3 id="text-budgets">Pixel room per surface</h3>
   <div class="table-wrap">
@@ -254,14 +254,14 @@ V = (c &amp; 0xF0) - 0x20</code></pre>
   </div>
   <p>The pinned budgets are the table <code>legaia_font::limits::TEXT_LIMITS</code>, one <code>TextLimit</code> per context with its pad and provenance. The sections below derive each row.</p>
 
-  <h3 id="what-a-line-measures">What a line measures</h3>
+  <h3 id="what-a-line-measures">Measuring a line</h3>
   <p>A line's width is its pen advance, computed on the <strong>expanded</strong> string. <code>FUN_80036888</code> first runs the source through <code>FUN_80036514</code> into the buffer at <code>0x800740EC</code>, and the walk then sees:</p>
   <ul class="bullets">
-    <li><strong>Glyph bytes</strong> advance <code>widths[c] + DAT_800740E8 + 1</code>, spaces included.</li>
-    <li><strong>Substitution tokens</strong> <code>0xC1..=0xC5</code> and <code>0xC7</code> are replaced by their text before the walk, so they count at the full width of what they splice in. A <code>0xC1</code> inside a spliced string is expanded once more; no other nested token is.</li>
-    <li><strong><code>0xC0</code> and <code>0xC6</code></strong> have no arm in the expander's jump table (<code>0x80036694</code> branches them to the copy loop at <code>0x800367D0</code>), so they splice in whatever the previous token pointed at. Treat them as undefined.</li>
-    <li><strong><code>0xCE</code> escapes</strong> advance the table's <code>+2</code> byte for a sprite escape. A numeric escape (<code>string_id == 0</code>) draws through <code>FUN_80034B78</code> and advances <code>8</code> px per digit - not the table's <code>32</code>, which only the measurer <code>FUN_80035F04</code> uses.</li>
-    <li><strong><code>0xCF</code></strong> (and its author alias <code>0xFF</code>) changes ink and adds nothing.</li>
+    <li>Glyph bytes advance <code>widths[c] + DAT_800740E8 + 1</code>, spaces included.</li>
+    <li>Substitution tokens <code>0xC1..=0xC5</code> and <code>0xC7</code> are replaced by their text before the walk, so they count at the full width of what they splice in. A <code>0xC1</code> inside a spliced string is expanded once more; no other nested token is.</li>
+    <li><code>0xC0</code> and <code>0xC6</code> have no arm in the expander's jump table (<code>0x80036694</code> branches them to the copy loop at <code>0x800367D0</code>), so they splice in whatever the previous token pointed at. Treat them as undefined.</li>
+    <li><code>0xCE</code> escapes advance the table's <code>+2</code> byte for a sprite escape. A numeric escape (<code>string_id == 0</code>) draws through <code>FUN_80034B78</code> and advances <code>8</code> px per digit - not the table's <code>32</code>, which only the measurer <code>FUN_80035F04</code> uses.</li>
+    <li><code>0xCF</code> (and its author alias <code>0xFF</code>) changes ink and adds nothing.</li>
   </ul>
   <div class="table-wrap"><table>
     <thead><tr><th>Token</th><th>Splices in</th><th>Source</th></tr></thead>
@@ -273,17 +273,17 @@ V = (c &amp; 0xF0) - 0x20</code></pre>
       <tr><td><code>0xC7</code></td><td>one of the 8-byte SCUS names</td><td><code>0x80073F24</code></td></tr>
     </tbody>
   </table></div>
-  <h4 id="count-vs-measure">A glyph count is not a width</h4>
+  <h4 id="count-vs-measure">Glyph count and width</h4>
   <p><code>FUN_80036044</code> returns the string's <strong>glyph count</strong>: one per glyph, <code>0x7C</code> or <code>0xCE</code>, zero per <code>0xCF</code>, the spliced length per substitution. That is what a typewriter reveal steps through. It is ported as <code>legaia_font::typewriter_glyph_count</code>.</p>
   <p>Its consumer is the pager's row gate at <code>0x801D8A6C</code>, which compares the count against the reveal counter <code>_DAT_801F2748</code> and holds a short row for <code>(0x22 - count) * 4</code> units of <code>_DAT_801F275C</code> (<a href="#typewriter-pacing">typewriter pacing</a>).</p>
   <p>Retail's pixel measurer is <code>FUN_80035F04</code>: the same expansion into a 256-byte stack buffer, then the widest <code>0x7C</code>-separated line.</p>
-  <h4 id="measure-vs-layout">The port: a width is the measure's, not the draw layout's</h4>
-  <p>The port's measurer is <code>legaia_font::Font::measure</code> (<code>crates/font/src/measure.rs</code>). It takes the surface's <code>DAT_800740E8</code> and a resolver for the runtime substitutions, and reports any token it could not resolve, so a width is never silently a lower bound.</p>
+  <h4 id="measure-vs-layout">Width measurement in the port</h4>
+  <p>The port's measurer is <code>legaia_font::Font::measure</code> (<code>crates/font/src/measure.rs</code>). It takes the surface's <code>DAT_800740E8</code> and a resolver for the runtime substitutions, and reports any token it could not resolve, so a caller knows when a width is only a lower bound.</p>
   <p><code>Font::layout</code> places glyphs for drawing. It draws an author escape (<code>0x5E X</code>, <code>0xFF X</code>) as glyphs and gives a <code>0xCE</code> escape its sprite's advance or none, so on most strings carrying an escape the two disagree.</p>
   <p>Run off the disc in the R3000 interpreter (<code>retail-exec</code> <code>text_width</code>), <code>FUN_80035F04</code> with its expander matches <code>Font::measure</code> at both glyph pads. The text balloon spawner and the world-map place-name labels size themselves through the measure (<a href="../tooling/retail-kernel-differential.html">retail-kernel differential</a>).</p>
 
   <h3 id="typewriter-pacing">Typewriter pacing</h3>
-  <p>Dialogue types in. The pager keeps a reveal counter per row, and the draw shows only that many units. A unit is a glyph, a <code>0x7C</code> or a whole <code>0xCE</code> escape; a colour change costs nothing, and a substitution costs the length of what it splices in.</p>
+  <p>Dialogue text appears one unit at a time. The pager keeps a reveal counter per row, and the draw shows only that many units. A unit is a glyph, a <code>0x7C</code> or a whole <code>0xCE</code> escape; a colour change does not count, and a substitution counts as the length of the inserted text.</p>
   <p>The counter gains one unit per vsync. A row shorter than <code>0x22</code> units then holds for a moment before the next starts, so short lines do not flash past; the last row of a page never holds. Confirm while a row types completes the page.</p>
   <p>The pager <code>FUN_801D84D0</code> runs once per game tick, every <code>DAT_1F800393</code> vsyncs (<code>2</code> in field and town scenes). It keeps three words for the row it is typing:</p>
   <div class="table-wrap"><table class="narrow">
@@ -296,22 +296,22 @@ V = (c &amp; 0xF0) - 0x20</code></pre>
   </table></div>
   <p>Each call is one of four kinds:</p>
   <ol class="bullets">
-    <li><strong>Opening call.</strong> The call that opens a box, or re-opens one after a page turn, stores counter <code>1</code> and accumulator <code>0</code> (<code>0x801D8980..0x801D8990</code>): one glyph shows at once.</li>
-    <li><strong>Typing call.</strong> It adds <code>min(DAT_1F800393, 4)</code> to the accumulator and moves the counter by as many whole speed units as it holds, capped at three when it reaches four (<code>0x801D8A08..0x801D8A70</code>). The speed word <code>_DAT_801F2754</code> is <code>1</code> on every pager open (<code>0x801D9118</code>, <code>0x801D91D0</code>, <code>0x801D9268</code>, <code>0x801D9CA4</code>), so the counter gains one unit per vsync - at the field's step, two every other vsync.</li>
-    <li><strong>Row gate.</strong> The same call counts the row with <code>FUN_80036044</code> and finishes it once the count is <strong>below</strong> the counter (<code>slt v1,s0,v1</code> at <code>0x801D8A7C</code>) - one call after the counter reaches the count, not on reaching it. The finish zeroes counter and accumulator, and a row under <code>0x22</code> units stores the hold <code>(0x22 - count) * 4</code> (<code>0x801D8A88..0x801D8AA8</code>).</li>
-    <li><strong>Hold.</strong> A call that finds the hold non-zero runs dispatch case <code>0x10</code> instead of typing and drains it by <code>32 * min(DAT_1F800393, 4)</code>, clamping at zero (<code>0x801D866C..0x801D8690</code>). That is <code>ceil((0x22 - count) / (8 * step))</code> calls, at most three at the field's step.</li>
+    <li>Opening call: the call that opens a box, or re-opens one after a page turn, stores counter <code>1</code> and accumulator <code>0</code> (<code>0x801D8980..0x801D8990</code>): one glyph shows at once.</li>
+    <li>Typing call: it adds <code>min(DAT_1F800393, 4)</code> to the accumulator and moves the counter by as many whole speed units as it holds, capped at three when it reaches four (<code>0x801D8A08..0x801D8A70</code>). The speed word <code>_DAT_801F2754</code> is <code>1</code> on every pager open (<code>0x801D9118</code>, <code>0x801D91D0</code>, <code>0x801D9268</code>, <code>0x801D9CA4</code>), so the counter gains one unit per vsync - at the field's step, two every other vsync.</li>
+    <li>Row gate: the same call counts the row with <code>FUN_80036044</code> and finishes it once the count is <strong>below</strong> the counter (<code>slt v1,s0,v1</code> at <code>0x801D8A7C</code>), which is one call after the counter reaches the count. The finish zeroes counter and accumulator, and a row under <code>0x22</code> units stores the hold <code>(0x22 - count) * 4</code> (<code>0x801D8A88..0x801D8AA8</code>).</li>
+    <li>Hold: a call that finds the hold non-zero runs dispatch case <code>0x10</code> instead of typing and drains it by <code>32 * min(DAT_1F800393, 4)</code>, clamping at zero (<code>0x801D866C..0x801D8690</code>). That is <code>ceil((0x22 - count) / (8 * step))</code> calls, at most three at the field's step.</li>
   </ol>
   <ul class="bullets">
     <li>In the row gate's count, a colour escape costs no unit and each two-byte unit's post-<code>NUL</code> overrun costs one.</li>
     <li>A row that ends its page clears the hold on the next call (state <code>0x19</code>, <code>0x801D865C</code>), so the last row of a page never holds.</li>
   </ul>
   <aside class="callout callout-warn">
-    <p class="callout-title">A confirm on the frame a box opens is spent</p>
+    <p class="callout-title">Confirm on the opening frame</p>
     <p>The pager is a list-0 actor, ticked ahead of the actor tick that runs the dialog state machine <code>FUN_80039B7C</code>. So the frame whose state machine reaches a <code>0x1F</code> line leaves the pager in state <code>2</code> with no box drawn, and the opening call is the next frame's.</p>
     <p>That call reads no press, and the call after it sees no fresh edge, so the page types on at the typing pace. A per-vsync capture of <code>chapter2_garmel_pre_zeto</code> reads state <code>2</code> on the record's text frame and counter <code>1</code> one frame later at every box.</p>
   </aside>
-  <h4 id="typewriter-trace">The trace that pins it</h4>
-  <p>A PCSX-Redux trace of <code>town01</code> placement <code>P1[16]</code>'s conversation (<code>scripts/pcsx-redux/autorun_dialog_typewriter_trace.lua</code>, one CSV row per vsync of those words) shows exactly this:</p>
+  <h4 id="typewriter-trace">Trace</h4>
+  <p>A PCSX-Redux trace of <code>town01</code> placement <code>P1[16]</code>'s conversation (<code>scripts/pcsx-redux/autorun_dialog_typewriter_trace.lua</code>, one CSV row per vsync of those words) shows this:</p>
   <ul class="bullets">
     <li>The counter runs <code>1, 3, 5, ...</code> on a box's first row and <code>2, 4, 6, ...</code> after a finish.</li>
     <li>A count-25 row finishes on the call whose counter would be 27 and holds <code>36</code> for one call.</li>
@@ -320,8 +320,8 @@ V = (c &amp; 0xF0) - 0x20</code></pre>
   <h4 id="typewriter-port">In the port</h4>
   <p>The engine types every pager page this way (<code>crates/engine-dialog</code>). <code>legaia_engine_dialog::dialog::OwnedDialogPanel</code> counts each row with <code>legaia_font::typewriter_glyph_count</code>, and <code>legaia_engine_dialog::dialog_pacing</code> runs the gate, one pager call every <code>frame_step</code> ticks, on the path both play hosts drive.</p>
   <p><code>crates/engine-scene-host/tests/dialog_typewriter_pacing_disc.rs</code> pins the traced row counts and the first box's per-vsync counter and hold against the engine.</p>
-  <h4 id="scrolling-window">Rows belong to a scrolling window</h4>
-  <p>The rows the counter types into belong to a scrolling window, not a page buffer:</p>
+  <h4 id="scrolling-window">Row window</h4>
+  <p>The rows belong to a scrolling window:</p>
   <ul class="bullets">
     <li>A page turn keeps the previous page's rows and types beneath them.</li>
     <li>A line after a full window scrolls it a row with no button press.</li>
@@ -331,14 +331,14 @@ V = (c &amp; 0xF0) - 0x20</code></pre>
 
   <h3 id="the-field-dialog-box">The field dialog box</h3>
   <ul class="bullets">
-    <li><strong>Pad 1.</strong> The pager draws each row with <code>FUN_80036888</code> at the box's own <code>x</code> (<code>ctx+0x12</code>) and stores <code>DAT_800740E8 = 1</code> before every row (<code>0x801D96F0</code>, <code>0x801D9750</code>, <code>0x801D97D8</code>). A dialogue glyph therefore advances <code>widths[c] + 2</code>. The <code>v0_1_tetsu_dialogue_accept</code> save state's display list confirms it: the CLUT-7 glyph sprites of the box's first row step exactly <code>widths[c] + 2</code> apart.</li>
-    <li><strong>244 px.</strong> The box's centre rect is <code>0xF4</code> = 244 px wide (<code>li a2,0xf4</code> at <code>0x801D99CC</code> into <code>FUN_8002C69C</code>), and rows start at its left edge, so a row fits when it measures at most 244 px at pad <code>1</code>.</li>
-    <li><strong>The skin is wider.</strong> The fill runs 4 px further and the border 4 px beyond that, so a row of up to 248 px still lands on the fill, but not on clear panel.</li>
-    <li><strong>Three rows.</strong> A page shows three rows (<code>_DAT_801F2740 = 3</code>, stored at <code>0x801D90F0</code>). Rows are separate <code>0x1F</code> lines, pitch <code>0xF</code>. A <code>0x7C</code> inside a row steps down <code>0xE</code> and overlaps the next row, so it is not a way to add one.</li>
-    <li><strong>The page-advance hand.</strong> While a full page waits for confirm, the hand sits at absolute <code>x = 0x10A</code> (<code>0x801D9834</code>), <code>y = box_y + rows*0xF - 0x13</code>, 16 px square. In the standard box at <code>x = 0x26</code> it covers the right end of the page's last two rows from 228 px in.</li>
-    <li><strong>Picker labels.</strong> Option labels in a picker box draw at <code>box_x + 0x10</code> (<code>0x801D9B6C</code>), also at pad <code>1</code>, so they have 228 px.</li>
+    <li>Pad 1: the pager draws each row with <code>FUN_80036888</code> at the box's own <code>x</code> (<code>ctx+0x12</code>) and stores <code>DAT_800740E8 = 1</code> before every row (<code>0x801D96F0</code>, <code>0x801D9750</code>, <code>0x801D97D8</code>). A dialogue glyph therefore advances <code>widths[c] + 2</code>. The <code>v0_1_tetsu_dialogue_accept</code> save state's display list confirms it: the CLUT-7 glyph sprites of the box's first row step exactly <code>widths[c] + 2</code> apart.</li>
+    <li>244 px: the box's centre rect is <code>0xF4</code> = 244 px wide (<code>li a2,0xf4</code> at <code>0x801D99CC</code> into <code>FUN_8002C69C</code>), and rows start at its left edge, so a row fits when it measures at most 244 px at pad <code>1</code>.</li>
+    <li>The skin is wider: the fill runs 4 px further and the border 4 px beyond that, so a row of up to 248 px still lands on the fill, but not on clear panel.</li>
+    <li>Three rows: a page shows three rows (<code>_DAT_801F2740 = 3</code>, stored at <code>0x801D90F0</code>). Rows are separate <code>0x1F</code> lines, pitch <code>0xF</code>. A <code>0x7C</code> inside a row steps down <code>0xE</code> and overlaps the next row, so it cannot be used to add a row.</li>
+    <li>The page-advance hand: while a full page waits for confirm, the hand sits at absolute <code>x = 0x10A</code> (<code>0x801D9834</code>), <code>y = box_y + rows*0xF - 0x13</code>, 16 px square. In the standard box at <code>x = 0x26</code> it covers the right end of the page's last two rows from 228 px in.</li>
+    <li>Picker labels: Option labels in a picker box draw at <code>box_x + 0x10</code> (<code>0x801D9B6C</code>), also at pad <code>1</code>, so they have 228 px.</li>
   </ul>
-  <h4 id="player-names">A spliced party name is bounded at entry</h4>
+  <h4 id="player-names">Party name length</h4>
   <p>The name-entry screen <code>FUN_801F03F0</code> keeps a typed glyph only while two tests hold: the name before it holds fewer than nine glyphs (<code>slti v0,s1,0x9</code> at <code>0x801F05F8</code>), and <code>FUN_80035F04</code> of the name with it stays below <code>0x39</code> (<code>0x801F064C..0x801F0654</code>).</p>
   <p>So a player-chosen name is at most <strong>nine glyphs</strong> and measures at most <strong>56 px</strong> at pad <code>0</code> - up to one more pixel per glyph inside dialogue. The pad is <code>0</code> there because <code>FUN_80036888</code> clears <code>DAT_800740E8</code> on every exit (<code>0x80036C18</code>).</p>
   <p>The narrowest grid glyphs (<code>I</code>, <code>i</code>, <code>l</code>, <code>.</code>, <code>,</code>, <code>'</code>) advance 4 px, so nine of them fit in 36 px and the glyph bound decides. The widest (<code>W</code>, <code>~</code>) advance 10 px, so five of them are the most that fit.</p>
@@ -359,45 +359,45 @@ V = (c &amp; 0xF0) - 0x20</code></pre>
   <p>The derivations are on the <a href="../subsystems/field-menu.html">field menu</a> page.</p>
   <p>In battle:</p>
   <ul class="bullets">
-    <li><strong>Message banner and formation line.</strong> They draw from pen <code>(16, 12)</code> in a box <strong>288 px</strong> wide (the <code>FUN_801D9D3C</code> immediates that reproduce placement record 67).</li>
-    <li><strong>Actor-name plaque.</strong> It draws at <code>(8, 8)</code> and sizes itself to the measured name, so neither it nor the banner clips; 288 px is the width that keeps a line inside the frame.</li>
-    <li><strong>Battle-intro enemy labels.</strong> They are clamped to <code>6 &lt;= x &lt;= 0x13A - width</code>, so one label can reach 308 px, but they share a row and push apart (<a href="../subsystems/battle-hud.html#banners">battle HUD banners</a>).</li>
-    <li><strong>Pad.</strong> Battle text draws at pad <code>0</code>: the plaque's measured interior is exactly <code>widths[c] + 1</code> per glyph, 27 px for a four-letter party name in the captured states.</li>
+    <li>Message banner and formation line. They draw from pen <code>(16, 12)</code> in a box <strong>288 px</strong> wide (the <code>FUN_801D9D3C</code> immediates that reproduce placement record 67).</li>
+    <li>Actor-name plaque: it draws at <code>(8, 8)</code> and sizes itself to the measured name, so neither it nor the banner clips; 288 px is the width that keeps a line inside the frame.</li>
+    <li>Battle-intro enemy labels: they are clamped to <code>6 &lt;= x &lt;= 0x13A - width</code>, so one label can reach 308 px, but they share a row and push apart (<a href="../subsystems/battle-hud.html#banners">battle HUD banners</a>).</li>
+    <li>Pad: Battle text draws at pad <code>0</code>: the plaque's measured interior is exactly <code>widths[c] + 1</code> per glyph, 27 px for a four-letter party name in the captured states.</li>
   </ul>
 
   <h3 id="item-and-spell-descriptions">Item and spell descriptions</h3>
   <p>A description line is drawn in full from the info window's left edge, like every other surface: no routine on its path tests a width.</p>
   <ul class="bullets">
-    <li><strong>Item info</strong> (window 17). <code>FUN_801D0F1C</code> hands the item-table <code>+8</code> string to <code>FUN_800337B0</code> at <code>(WX, WY+0x10)</code> (<code>0x801D0F94..0x801D0FB8</code>). <code>FUN_800337B0</code> draws a non-empty description through <code>FUN_8003CD00</code> (<code>0x80033818</code>, and <code>0x8003388C</code> on the equipment arm, which then prints its stat block).</li>
-    <li><strong>Spell info</strong> (window 20). <code>FUN_801D2E74</code> draws the <code>0x80075DB0</code> description through <code>FUN_8003CD00</code> at <code>(WX, WY+0xE)</code> (<code>0x801D3004..0x801D3018</code>), then "MP Used" at <code>WY+0x2A</code> (<code>0x801D3020</code>), so two rows fit above it.</li>
-    <li><strong>Shop.</strong> The shop's description box <code>FUN_801D4A80</code> reaches the same <code>FUN_800337B0</code> / <code>FUN_8003CD00</code> pair.</li>
+    <li>Item info (window 17). <code>FUN_801D0F1C</code> hands the item-table <code>+8</code> string to <code>FUN_800337B0</code> at <code>(WX, WY+0x10)</code> (<code>0x801D0F94..0x801D0FB8</code>). <code>FUN_800337B0</code> draws a non-empty description through <code>FUN_8003CD00</code> (<code>0x80033818</code>, and <code>0x8003388C</code> on the equipment arm, which then prints its stat block).</li>
+    <li>Spell info (window 20). <code>FUN_801D2E74</code> draws the <code>0x80075DB0</code> description through <code>FUN_8003CD00</code> at <code>(WX, WY+0xE)</code> (<code>0x801D3004..0x801D3018</code>), then "MP Used" at <code>WY+0x2A</code> (<code>0x801D3020</code>), so two rows fit above it.</li>
+    <li>Shop: the shop's description box <code>FUN_801D4A80</code> reaches the same <code>FUN_800337B0</code> / <code>FUN_8003CD00</code> pair.</li>
   </ul>
   <p>Both windows' content rects are <strong>144 px</strong> (<code>0x90</code>) wide from <code>WX</code>: the descriptor rects <code>(14,108,144,40)</code> and <code>(14,152,144,52)</code> on the <a href="../subsystems/field-menu.html#window-table">field menu</a> page, and the same <code>0x90</code> as the box <code>FUN_801D0F1C</code> frames at <code>(WX, WY+0x38)</code>. So a description line fits when it measures at most 144 px at pad <code>0</code>.</p>
   <aside class="callout callout-trap">
-    <p class="callout-title">Trap: <code>FUN_8003CD00</code> is not a wrapper</p>
-    <p>Its only comparisons are <code>slt v0,s2,v1</code> at <code>0x8003CD50</code>, which keeps the widest <code>FUN_80036888</code> result, and <code>sltiu v0,v0,0x20</code> at <code>0x8003CD68</code>. When the string's first byte is below <code>0x20</code> it steps the pointer by the <code>FUN_80036044</code> unit count (<code>0x8003CD74..0x8003CD7C</code>) and draws again <code>0xD</code> lower (<code>0x8003CD84</code>); any other string is drawn once.</p>
+    <p class="callout-title"><code>FUN_8003CD00</code></p>
+    <p>This routine does not wrap text. Its only comparisons are <code>slt v0,s2,v1</code> at <code>0x8003CD50</code>, which keeps the widest <code>FUN_80036888</code> result, and <code>sltiu v0,v0,0x20</code> at <code>0x8003CD68</code>. When the string's first byte is below <code>0x20</code> it steps the pointer by the <code>FUN_80036044</code> unit count (<code>0x8003CD74..0x8003CD7C</code>) and draws again <code>0xD</code> lower (<code>0x8003CD84</code>); any other string is drawn once.</p>
     <p>The loop never draws a <code>0x1F</code>-lead string, though. <code>FUN_80036888</code> refuses a first byte below <code>0x20</code> (<code>0x800368C4</code>), and the unit count of a <code>0x1F</code> segment counts the lead, so the step lands on the segment's own terminator and the next count is <code>0</code>.</p>
     <p>No retail item or spell description starts below <code>0x20</code>, so every description is one draw. Breaks inside it are the author's <code>0x7C</code> (<code>0xE</code> lower, in <code>FUN_80036888</code>).</p>
   </aside>
 
-  <h3 id="limits-of-the-measurement">What this page does not measure</h3>
+  <h3 id="limits-of-the-measurement">Scope</h3>
   <p>Speaker names, the world-map place-name labels, the title and save screens and the minigame HUDs are outside what this page measures.</p>
 
   <h3 id="the-expansion-buffer">The expansion buffer</h3>
   <p><code>FUN_80036888</code> expands every string it draws into the buffer at <code>0x800740EC</code> before walking it, and the expander <code>FUN_80036514</code> carries no destination bound. Its only compares are the token-class tests, the <code>0x40</code> arts-index divide at <code>0x80036734..0x80036748</code> and the arts-table walk at <code>0x8003675C..0x80036798</code>.</p>
-  <p>The zero-initialised run after the buffer reaches the next initialised data at <code>0x800742F2</code>, <code>0x206</code> bytes on. So the question is how much of that run a shipped string fills, and the answer is <code>0xB3</code> bytes.</p>
+  <p>The zero-initialised run after the buffer reaches the next initialised data at <code>0x800742F2</code>, <code>0x206</code> bytes on. The retail strings fill at most <code>0xB3</code> bytes of that run.</p>
   <ul class="bullets">
-    <li><strong>One call expands one string.</strong> The first pass walks the source to its <code>NUL</code>, counting units; the second copies until it reads the <code>NUL</code> (<code>beq v1,zero</code> at <code>0x800365FC</code>) and terminates the output (<code>0x80036870</code>). A dialog row is <code>1F &lt;glyphs&gt; 00</code>, so a row expands alone, never its page.</li>
-    <li><strong>Only the renderer writes it.</strong> Across all 88 code images the address is formed once, by the <code>lui</code> / <code>addiu</code> at <code>0x800368D8</code> in <code>FUN_80036888</code>. The expander has two <code>jal</code> sites: that one, and <code>FUN_80035F04</code>, which expands into a 256-byte stack buffer instead.</li>
-    <li><strong>Colour pairs.</strong> The renderer passes <code>a2 = 1</code> (<code>0x800368EC</code>), so <code>0xCF</code> colour pairs are copied (<code>0x80036610..0x8003662C</code>); the measurer passes <code>0</code> and drops them.</li>
-    <li><strong>The longest string is a tutorial line, not dialogue.</strong> Expanding each of the 31333 strings a <code>translate export</code> carries, each with its own substitution operand and a party name at its nine-glyph maximum, the longest is the sparring tutorial's lesson line at PROT 0967 <code>0x801F7CA8</code>: 178 bytes with no substitutions. It fills <code>0xB3</code> bytes, <code>NUL</code> included, to <code>0x8007419E</code>. The next four are lines of the same overlay (155, 114, 112, 100).</li>
-    <li><strong>Dialogue stays short.</strong> The longest scene-dialog row expands to 43 bytes with its own operands, and to 103 with every substitution at its table's longest entry.</li>
+    <li>One call expands one string. The first pass walks the source to its <code>NUL</code>, counting units; the second copies until it reads the <code>NUL</code> (<code>beq v1,zero</code> at <code>0x800365FC</code>) and terminates the output (<code>0x80036870</code>). A dialog row is <code>1F &lt;glyphs&gt; 00</code>, so a row expands alone, never its page.</li>
+    <li>Only the renderer writes it. Across all 88 code images the address is formed once, by the <code>lui</code> / <code>addiu</code> at <code>0x800368D8</code> in <code>FUN_80036888</code>. The expander has two <code>jal</code> sites: that one, and <code>FUN_80035F04</code>, which expands into a 256-byte stack buffer instead.</li>
+    <li>Colour pairs: the renderer passes <code>a2 = 1</code> (<code>0x800368EC</code>), so <code>0xCF</code> colour pairs are copied (<code>0x80036610..0x8003662C</code>); the measurer passes <code>0</code> and drops them.</li>
+    <li>The longest string is a tutorial line. Expanding each of the 31333 strings a <code>translate export</code> carries, each with its own substitution operand and a party name at its nine-glyph maximum, the longest is the sparring tutorial's lesson line at PROT 0967 <code>0x801F7CA8</code>: 178 bytes with no substitutions. It fills <code>0xB3</code> bytes, <code>NUL</code> included, to <code>0x8007419E</code>. The next four are lines of the same overlay (155, 114, 112, 100).</li>
+    <li>Dialogue is shorter: the longest scene-dialog row expands to 43 bytes with its own operands, and to 103 with every substitution at its table's longest entry.</li>
   </ul>
   <details class="disclosure"><summary>How the tutorial line reaches the renderer, and the run-time concatenations</summary><div class="disclosure-body">
     <p><code>FUN_801F747C</code> seats the lesson line as a text widget through <code>FUN_8003541C</code>, which stores the string at widget <code>+0x18</code> (<code>0x80035590</code>). The widget list <code>FUN_80031D00</code> draws that pointer with <code>FUN_80036888</code> (<code>0x800321E0</code>).</p>
-    <p>Strings the game joins at run time go through the <code>FUN_8003CAC4</code> concatenation sites: 14 in PROT 0898, 8 across the steal, Fatal Decision, Nighto and Aluru modules and 2 in SCUS. They are concatenations of census strings and names, so they are bounded by their parts rather than measured.</p>
+    <p>Strings the game joins at run time go through the <code>FUN_8003CAC4</code> concatenation sites: 14 in PROT 0898, 8 across the steal, Fatal Decision, Nighto and Aluru modules and 2 in SCUS. They are concatenations of census strings and names, so their parts give an upper bound; they are not measured.</p>
   </div></details>
-  <p>The shipped game never needs more than <code>0xB3</code> of the run. The buffer overrun in the Spikefish Flute escape freeze (<a href="../writeups/glitches/field-oddities.html#spikefish-flute-freeze">field oddities</a>) comes from a source string with no terminator, not from a long one.</p>
+  <p>The shipped game never needs more than <code>0xB3</code> of the run. The buffer overrun in the Spikefish Flute escape freeze (<a href="../writeups/glitches/field-oddities.html#spikefish-flute-freeze">field oddities</a>) comes from a source string with no terminator.</p>
   <p>The text-actor walker <code>FUN_80031D00</code> has no escape ops of its own: it walks the drawable list and reads no glyph stream (<a href="../reference/re-do-not-re-walk.html#menus-ui">falsified readings</a>).</p>
 </section>
 
@@ -406,7 +406,7 @@ V = (c &amp; 0xF0) - 0x20</code></pre>
   <p>One string passes through four routines on its way to the screen.</p>
   <ol class="steps">
     <li><b>Expand</b><span>Preprocessor: <code>^X</code> &rarr; <code>0xCE</code> escapes, substitution tokens &rarr; their text.</span></li>
-    <li><b>Count</b><span>Glyph count for the typewriter reveal - a unit count, not a pixel width.</span></li>
+    <li><b>Count</b><span>Glyph count for the typewriter reveal (in units).</span></li>
     <li><b>Draw line</b><span>Walk bytes, dispatch escapes, emit one GP0 <code>0x64</code> sprite per glyph, apply the advance.</span></li>
     <li><b>Pager</b><span>The field dialog pager draws each row at the box's x with pad 1, capped at the reveal counter.</span></li>
   </ol>
@@ -445,7 +445,7 @@ V = (c &amp; 0xF0) - 0x20</code></pre>
       <path class="dg-edge-dim" d="M680 236 L660 260 L310 260 L310 78" marker-end="url(#df-arrow)"/>
       <text class="dg-edge-label" x="300" y="200" text-anchor="end">loop until 0x00</text>
     </svg>
-    <figcaption>Every byte but the four control bytes reaches the common advance tail; a space (<code>0x20</code>) takes the advance without emitting a sprite. The optional unit cap - the typewriter&rsquo;s reveal counter - counts glyphs, line breaks and whole escapes; an ink change costs nothing.</figcaption>
+    <figcaption>Every byte but the four control bytes reaches the common advance tail; a space (<code>0x20</code>) takes the advance without emitting a sprite. The optional unit cap - the typewriter&rsquo;s reveal counter - counts glyphs, line breaks and whole escapes; an ink change does not count.</figcaption>
   </figure>
   <div class="table-wrap"><table>
     <thead><tr><th>Step</th><th>Function</th><th>What it does</th></tr></thead>
@@ -457,7 +457,7 @@ V = (c &amp; 0xF0) - 0x20</code></pre>
       <tr><td>Text-actor tick</td><td><code>FUN_80031D00</code></td><td>Per-actor text rendering; uses an alternate width-bucketed glyph layout for HUD / status numbers (see <code>DAT_80073DCC</code>)</td></tr>
     </tbody>
   </table></div>
-  <p>A separate pixel measurer (the same expansion, then the widest <code>0x7C</code>-separated line) exists for the few surfaces that size themselves to their text, such as the battle name plaque. The port&rsquo;s measurer is <code>Font::measure</code>, which matches <code>FUN_80035F04</code> run off the disc at both glyph pads; the draw layout (<code>Font::layout</code>) gives escapes their drawn advance instead, so a text balloon or a world-map label sizes itself through the measure, never the layout.</p>
+  <p>A separate pixel measurer (the same expansion, then the widest <code>0x7C</code>-separated line) exists for the few surfaces that size themselves to their text, such as the battle name plaque. The port&rsquo;s measurer is <code>Font::measure</code>, which matches <code>FUN_80035F04</code> run off the disc at both glyph pads; the draw layout (<code>Font::layout</code>) gives escapes their drawn advance instead, so a text balloon or a world-map label takes its size from the measurer.</p>
   <details class="disclosure">
     <summary>Per-glyph GPU packet</summary>
     <div class="disclosure-body">
@@ -469,7 +469,7 @@ V = (c &amp; 0xF0) - 0x20</code></pre>
         <div class="bm-cell" style="--w:4"><span class="bm-off">+0x10</span><span class="bm-name">W = 14, H = 15</span><span class="bm-size">u16 &times; 2</span></div>
       </div>
       <p>The packet is a variable-size textured rectangle, opaque, with raw-texture colour. Its first word, <code>04 00 00 00</code>, is the ordering-table (OT) list terminator.</p>
-      <p>The texture page is set earlier by a separate GP0 <code>0xE1</code> (DRAWMODE) primitive; it is <strong>not</strong> embedded in the per-glyph packet.</p>
+      <p>The texture page is set earlier by a separate GP0 <code>0xE1</code> (DRAWMODE) primitive; it is not embedded in the per-glyph packet.</p>
       <p>A second, HUD-only text path (the text-actor tick <code>FUN_80031D00</code>) uses a width-bucketed layout for status numbers (column-0 stride 8 px, height 12 px). It reads no glyph stream and has no escape ops of its own; it is outside this page's scope.</p>
     </div>
   </details>
@@ -477,7 +477,7 @@ V = (c &amp; 0xF0) - 0x20</code></pre>
 
 <section class="doc-section" id="font-patch-feasibility" data-doc="accented-latin-cells,the-accent-font">
   <h2>Accented Latin cells</h2>
-  <p>The sheet indexes every byte <code>0x20..=0xFF</code>, so the cells above <code>0x7E</code> are ordinary glyph cells. What they hold differs per build, and whether a cell <em>draws</em> needs two things at once: ink in the cell, and a non-zero entry in the width table.</p>
+  <p>The sheet indexes every byte <code>0x20..=0xFF</code>, so the cells above <code>0x7E</code> are ordinary glyph cells. Their contents differ per build. A cell is usable only if it has ink and a non-zero entry in the width table.</p>
 
   <h3 id="the-retail-usa-page">The retail USA page</h3>
   <p>The USA font TIM (<code>PROT.DAT</code> <code>0x7F40</code>) has ink in 32 of the 128 high cells.</p>
@@ -491,33 +491,33 @@ V = (c &amp; 0xF0) - 0x20</code></pre>
     </tbody>
   </table></div>
   <aside class="callout callout-trap">
-    <p class="callout-title">Trap: most of the inked cells have a zero advance</p>
+    <p class="callout-title">Cells with a zero advance</p>
     <p>The width table gives 26 of the 32 a zero advance, so such a glyph draws and the next letter lands one pixel to its right, on top of it. Conversely the width table's <code>0xC0..=0xFF</code> entries follow an ISO 8859-1 shape (<code>&Agrave;..&Aring;</code> 8, <code>&AElig;</code> 13, <code>&Igrave;..&Iuml;</code> 4, <code>&agrave;..&aring;</code> 7) over cells that carry no ink at all.</p>
   </aside>
   <p>Retail text hardly reaches either half. In the USA text export, high cell bytes occur only in spell-table entries past the named spells (<code>0x81</code>, <code>0xA8..=0xAB</code>) and in three scene-dialog lines. And <code>0xC0..=0xCF</code> are two-byte dialog opcodes, never glyphs, so those cells are unreachable from text.</p>
-  <p>The page is the same byte-for-byte in VRAM <code>(896, 0)</code> across five captured mednafen states from different phases, and the in-RAM width table matches <code>SCUS_942.54</code>, so what the disc carries is what draws. The counts are pinned by <code>crates/patcher/tests/translation_accent_font_real.rs</code>.</p>
+  <p>The page is the same byte-for-byte in VRAM <code>(896, 0)</code> across five captured mednafen states from different phases, and the in-RAM width table matches <code>SCUS_942.54</code>, so the game draws the glyphs stored on the disc. The counts are pinned by <code>crates/patcher/tests/translation_accent_font_real.rs</code>.</p>
 
   <h3 id="the-pal-page">The PAL page</h3>
   <p>The official French, German and Italian discs carry the font TIM at the same <code>PROT.DAT</code> offset (member 3 of the same boot pack). It is a different, smaller drawing of every glyph, ASCII included.</p>
   <ul class="bullets">
-    <li><strong>One cell differs between them.</strong> The three PAL pages differ from each other only in <code>0x24</code>. That cell is the level mark the monster archive's <code>$N</code> variant suffix draws (<code>Gimard $2</code>): &ldquo;Lv&rdquo; on the USA, German and Italian pages, &ldquo;Nv&rdquo; on the French one.</li>
-    <li><strong>High cells.</strong> They follow CP437 for <code>0x80..=0xA5</code>, add <code>&ordf; &ordm; &iquest; &iexcl;</code> at <code>0xA6 0xA7 0xA8 0xAD</code>, and draw accented capitals and <code>&szlig;</code> at <code>0xB5..=0xB7</code> (<code>&Aacute; &Acirc; &Agrave;</code>) and in <code>0xD3..=0xEB</code>, mostly at their CP850 positions (<code>&Euml; &Egrave; &Iacute; &Igrave; &Oacute; &szlig; &Ocirc; &Ograve; &Uacute; &Ucirc; &Ugrave;</code>).</li>
-    <li><strong>Three capitals are off CP850.</strong> <code>&Ecirc;</code>, <code>&Icirc;</code> and <code>&Iuml;</code> sit at <code>0xD5</code>, <code>0xDD</code> and <code>0xDF</code> instead.</li>
-    <li><strong>Ligatures.</strong> The page draws <code>&oelig;</code> at <code>0x9C</code> and <code>&OElig;</code> at <code>0x9D</code>.</li>
+    <li>One cell differs between them. The three PAL pages differ from each other only in <code>0x24</code>. That cell is the level mark the monster archive's <code>$N</code> variant suffix draws (<code>Gimard $2</code>): &ldquo;Lv&rdquo; on the USA, German and Italian pages, &ldquo;Nv&rdquo; on the French one.</li>
+    <li>High cells: they follow CP437 for <code>0x80..=0xA5</code>, add <code>&ordf; &ordm; &iquest; &iexcl;</code> at <code>0xA6 0xA7 0xA8 0xAD</code>, and draw accented capitals and <code>&szlig;</code> at <code>0xB5..=0xB7</code> (<code>&Aacute; &Acirc; &Agrave;</code>) and in <code>0xD3..=0xEB</code>, mostly at their CP850 positions (<code>&Euml; &Egrave; &Iacute; &Igrave; &Oacute; &szlig; &Ocirc; &Ograve; &Uacute; &Ucirc; &Ugrave;</code>).</li>
+    <li>Three capitals differ from CP850. <code>&Ecirc;</code>, <code>&Icirc;</code> and <code>&Iuml;</code> sit at <code>0xD5</code>, <code>0xDD</code> and <code>0xDF</code> instead.</li>
+    <li>Ligatures: the page draws <code>&oelig;</code> at <code>0x9C</code> and <code>&OElig;</code> at <code>0x9D</code>.</li>
   </ul>
   <aside class="callout callout-warn">
-    <p class="callout-title">Retail PAL draws two placeholder boxes</p>
+    <p class="callout-title">PAL placeholder boxes</p>
     <p>PAL text writes <code>&Icirc;</code> as <code>0xD7</code> and <code>&deg;</code> as <code>0xF8</code>. Both are cells the PAL page leaves as a placeholder box labelled with the cell's own hex, and retail PAL draws that box: no PAL executable remaps either byte.</p>
   </aside>
 
   <h3 id="the-pal-renderer">The PAL renderer</h3>
-  <p>The four PAL executables (<code>SCES_019.44</code> French, <code>.45</code> German, <code>.46</code> Italian, <code>.47</code> Spanish) share one text renderer, the sibling of <code>FUN_80036888</code>. It is the same body in each, differing only in the data addresses it forms (French entry <code>0x80037088</code>; German / Italian / Spanish glyph emits at <code>0x80037688</code> / <code>0x800378BC</code> / <code>0x800378EC</code>).</p>
+  <p>The four PAL executables (<code>SCES_019.44</code> French, <code>.45</code> German, <code>.46</code> Italian, <code>.47</code> Spanish) share one text renderer, the sibling of <code>FUN_80036888</code>. The code is the same in each and differs only in data addresses (French entry <code>0x80037088</code>; German / Italian / Spanish glyph emits at <code>0x80037688</code> / <code>0x800378BC</code> / <code>0x800378EC</code>).</p>
   <p>Every dialog, menu and crawl string reaches it: the French field overlay (PROT 0897) calls it from 41 sites, the menu overlay (0899) from 151.</p>
   <p>It addresses each glyph cell straight from the byte, <code>u = (b &amp; 0xF) &lt;&lt; 4</code>, <code>v = (b &amp; 0xF0) - 0x20</code> (French <code>0x800373B4..0x800373E0</code>), after one pass through the string preprocessor (French <code>0x80036BB4</code>, the <code>FUN_80036514</code> sibling) into the line buffer <code>0x800749CC</code>.</p>
   <p>Two differences from the USA path live in the same code:</p>
   <ul class="bullets">
-    <li><strong>The French ligature fold.</strong> Only the French preprocessor folds the two-letter sequences <code>oe</code> to <code>0x9C</code> (<code>&oelig;</code>) and <code>OE</code> to <code>0x9D</code> (<code>&OElig;</code>) before drawing (<code>0x80036D14..0x80036D5C</code>, and again inside substituted names). The French script spells <code>coeur</code> with both letters (no lifted French line carries <code>0x9C</code> or <code>0x9D</code>), so the ligature exists only on screen. The fold is unconditional, so it fires inside any word with that letter pair.</li>
-    <li><strong>An x-tab escape.</strong> In all four PAL renderers <code>0xC1 n</code> with <code>n &gt;= 8</code> sets the pen to the line's start x plus <code>n</code> (French <code>0x80037138..0x8003714C</code>). The French and Italian preprocessors pass such a pair through unexpanded (French <code>0x80036DD0..0x80036DF8</code>, Italian <code>0x80037374..0x8003739C</code>), where <code>n &lt; 8</code> and <code>n = 0x63</code> still select a name.</li>
+    <li>The French ligature fold: only the French preprocessor folds the two-letter sequences <code>oe</code> to <code>0x9C</code> (<code>&oelig;</code>) and <code>OE</code> to <code>0x9D</code> (<code>&OElig;</code>) before drawing (<code>0x80036D14..0x80036D5C</code>, and again inside substituted names). The French script spells <code>coeur</code> with both letters (no lifted French line carries <code>0x9C</code> or <code>0x9D</code>), so the ligature exists only on screen. The fold is unconditional, so it fires inside any word with that letter pair.</li>
+    <li>An x-tab escape: in all four PAL renderers <code>0xC1 n</code> with <code>n &gt;= 8</code> sets the pen to the line's start x plus <code>n</code> (French <code>0x80037138..0x8003714C</code>). The French and Italian preprocessors pass such a pair through unexpanded (French <code>0x80036DD0..0x80036DF8</code>, Italian <code>0x80037374..0x8003739C</code>), where <code>n &lt; 8</code> and <code>n = 0x63</code> still select a name.</li>
   </ul>
   <details class="disclosure"><summary>Evidence that nothing remaps <code>0xD7</code> or <code>0xF8</code></summary><div class="disclosure-body">
     <ul class="bullets">
@@ -530,12 +530,12 @@ V = (c &amp; 0xF0) - 0x20</code></pre>
     </ul>
   </div></details>
 
-  <h3 id="the-layout">The layout the tools share</h3>
+  <h3 id="the-layout">Shared tool layout</h3>
   <p><code>legaia_font::latin::LATIN_CELLS</code> is the one byte-to-character table the <a href="../tooling/translation.html">translation tools</a> share: the importer's accent fold, the lift's <code>--fold-accents</code>, the accent font below, and the translation workbench's palette and fixes all read it.</p>
   <p>It follows the byte values the PAL discs write - CP437 for the lowercase block and the capitals CP437 has, CP850 for the rest - so text lifted from a <a href="../tooling/pal-localizations.html">PAL disc</a> and text typed by hand land on the same cells.</p>
-  <p>Three cells are the tools&rsquo; own choice, because CP850&rsquo;s cell for <code>&atilde;</code> / <code>&Atilde;</code> sits in the opcode window and CP850 has no <code>&OElig;</code>:
+  <p>Three cells are chosen by the tools, because CP850&rsquo;s cell for <code>&atilde;</code> / <code>&Atilde;</code> sits in the opcode window and CP850 has no <code>&OElig;</code>:
   <code>&atilde;</code> is <code>0x9B</code>, <code>&Atilde;</code> is <code>0xD0</code>, <code>&OElig;</code> is <code>0x9E</code>.</p>
-  <p><code>&oelig;</code> and <code>&Yuml;</code> stay where the USA page already draws them. The PAL page's own <code>&OElig;</code> is at <code>0x9D</code>, but no PAL text writes that byte - only the French ligature fold produces it, at draw time. So the layout's <code>0x9E</code> loses nothing a lift carries; a lifted French line keeps <code>oe</code> as two letters.</p>
+  <p><code>&oelig;</code> and <code>&Yuml;</code> stay where the USA page already draws them. The PAL page's own <code>&OElig;</code> is at <code>0x9D</code>, but no PAL text writes that byte - only the French ligature fold produces it, at draw time. The layout's <code>0x9E</code> therefore conflicts with no lifted text; a lifted French line keeps <code>oe</code> as two letters.</p>
 
   <h3 id="the-accent-font">The accent font</h3>
   <p>The <strong>accent font</strong> is a patch-time rebuild of every layout cell on the user's own disc, so accented text draws. For each cell with a recipe it does three things:</p>
@@ -555,12 +555,12 @@ V = (c &amp; 0xF0) - 0x20</code></pre>
   <p>The result is a function of the input page alone, so no glyph bytes are committed: the patch ships recipes and masks, and the pixels come from the disc being patched.</p>
   <p>It is written as two same-size in-place edits: the rebuilt image rows of the font TIM in <code>PROT.DAT</code>, and the 256-byte width table in <code>SCUS_942.54</code>. ASCII cells and every other width entry are untouched.</p>
   <p>A disc carries the font when rebuilding it from the disc's own page reproduces every layout cell and width, which is how an import finds it already present (<code>legaia_font::accent_font::accent_font_state</code>).</p>
-  <p>What it does not reach: Latin letters with no cell in the layout (Polish <code>&#322; &#261; &#281;</code>, Czech <code>&#269; &#345;</code>) fold to ASCII, and Cyrillic, Greek and CJK need more cells than the 224-cell sheet has - a second glyph bank and a multi-byte encoding in the renderer.</p>
+  <p>Not covered: Latin letters with no cell in the layout (Polish <code>&#322; &#261; &#281;</code>, Czech <code>&#269; &#345;</code>) fold to ASCII, and Cyrillic, Greek and CJK need more cells than the 224-cell sheet has - a second glyph bank and a multi-byte encoding in the renderer.</p>
   <p>How a pack asks for the accent font, and how the tools report characters that will not draw, is on the <a href="../tooling/translation.html">translation pack</a> page.</p>
 </section>
 
 <section class="doc-section" id="how-we-know" data-doc="provenance">
-  <h2>How we know</h2>
+  <h2>Evidence</h2>
   <p>The tables, packet shape and escape handling are read off the single-line renderer's disassembly; the disc TIM byte-matches the font page in live save-state VRAM, and line widths decoded from it match the drawn display lists.</p>
   <details class="disclosure">
     <summary>Provenance: instruction ranges by subject</summary>
@@ -583,7 +583,7 @@ V = (c &amp; 0xF0) - 0x20</code></pre>
   </div>
   <div class="table-wrap">
   <table>
-    <thead><tr><th>Function</th><th>Address</th><th>What it proves</th><th>Dump</th></tr></thead>
+    <thead><tr><th>Function</th><th>Address</th><th>What it establishes</th><th>Dump</th></tr></thead>
     <tbody>
       <tr><td>Single-line renderer</td><td><code>FUN_80036888</code></td><td>Width table at <code>DAT_80073F1C + c</code>; U/V formula; escape-table layout at <code>0x80074050</code>; sprite call and counter read; CLUT base <code>0x7F86</code>; <code>0xCF</code> palette case; advance tail at <code>0x80036B9C</code></td><td><code>funcs/80036888.txt</code></td></tr>
       <tr><td>Text-actor renderer</td><td><code>FUN_8003C11C</code></td><td>Same GP0 <code>0x64</code> packet shape</td><td><code>funcs/8003c11c.txt</code></td></tr>
@@ -598,16 +598,16 @@ V = (c &amp; 0xF0) - 0x20</code></pre>
   </div>
     </div>
   </details>
-  <h3 id="field-dialogue-path">Which text this chain draws</h3>
-  <p>This renderer chain draws <strong>field dialogue</strong>, which has no dedicated opcode. A field NPC's text is its inline interaction-script MES (retail <code>actor[+0x90]</code>), shown by the per-frame actor-dialog state machine <code>FUN_80039b7c</code> and the dialog pager <code>FUN_801D84D0</code>. The trigger is the touch / button-press interaction, not an opcode: op <code>0x3E</code> with <code>op0 &lt; 100</code> is the scripted-battle install, not a talk (<a href="../subsystems/script-vm.html#dialogue">field script VM &sect; dialogue</a>).</p>
+  <h3 id="field-dialogue-path">Text drawn by this chain</h3>
+  <p>This renderer chain draws <strong>field dialogue</strong>, which has no dedicated opcode. A field NPC's text is its inline interaction-script MES (retail <code>actor[+0x90]</code>), shown by the per-frame actor-dialog state machine <code>FUN_80039b7c</code> and the dialog pager <code>FUN_801D84D0</code>. The trigger is the touch / button-press interaction (op <code>0x3E</code> with <code>op0 &lt; 100</code> is the scripted-battle install; <a href="../subsystems/script-vm.html#dialogue">field script VM &sect; dialogue</a>).</p>
   <aside class="callout callout-trap">
-    <p class="callout-title">Trap: <code>FUN_8001FD44</code> is not the dialog opener</p>
-    <p>It is the scene-change packet, reached by the <code>0x3F</code> named scene-change. The <code>_DAT_1F800394 |= 0x40</code> it sets is a scene-transition-pending flag, not a "dialog active" lock.</p>
+    <p class="callout-title"><code>FUN_8001FD44</code></p>
+    <p>This routine does not open dialogue. It is the scene-change packet, reached by the <code>0x3F</code> named scene-change, and the <code>_DAT_1F800394 |= 0x40</code> it sets means that a scene transition is pending.</p>
   </aside>
 </section>
 
 <section class="doc-section" id="deep-dive" data-doc="extraction-tools">
-  <h2>Deep dive</h2>
+  <h2>Reference detail</h2>
   <details class="disclosure" id="extraction-tools">
     <summary>Extraction tools and outputs</summary>
     <div class="disclosure-body">
@@ -634,9 +634,9 @@ V = (c &amp; 0xF0) - 0x20</code></pre>
     <summary>Open questions</summary>
     <div class="disclosure-body">
       <ul class="bullets">
-        <li><strong>The upload routine.</strong> The font TIM sits in the unindexed gap of <code>PROT.DAT</code> ahead of the first entry, with the other boot-resident UI pages; the routine that uploads that gap to VRAM is not named.</li>
+        <li>The upload routine: the font TIM sits in the unindexed gap of <code>PROT.DAT</code> ahead of the first entry, with the other boot-resident UI pages; the routine that uploads that gap to VRAM is not named.</li>
       </ul>
-      <p>The expansion buffer's end is settled: the expander <code>FUN_80036514</code> writes to <code>0x800740EC</code> with no length test and expands one string per call, and of every string the game ships the longest is a 178-byte line of the sparring tutorial, which fills <code>0xB3</code> bytes of the <code>0x206</code>-byte zero run. Dialogue rows stay under 110 bytes even with every name at its longest.</p>
+      <p>The expander <code>FUN_80036514</code> writes to <code>0x800740EC</code> with no length test and expands one string per call, and of every string the game ships the longest is a 178-byte line of the sparring tutorial, which fills <code>0xB3</code> bytes of the <code>0x206</code>-byte zero run. Dialogue rows stay under 110 bytes even with every name at its longest.</p>
       <p>Live questions are tracked on <a href="../reference/open-rev-eng-threads.html">open RE threads</a>. The text-actor walker <code>FUN_80031D00</code> has no escape ops of its own - it walks the drawable list and reads no glyph stream.</p>
     </div>
   </details>

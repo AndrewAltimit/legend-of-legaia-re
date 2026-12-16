@@ -6,24 +6,20 @@ Sound driver, SPU transfers, audio-level globals.
 
 ## Detailed write-ups
 
-Readings whose story needs more than a table cell. Every other reading is a row under [Threads](#threads).
+Readings that need more room than a table cell. Every other reading is a row under [Threads](#threads).
 
-- [`FUN_8003DE7C(1)` waits out the last voice clip's span](#fun_8003de7c1-waits-out-the-last-voice-clips-span)
-- [`zeto_call_wave_mid_cast`'s `+5` dB is not a volume path](#zeto_call_wave_mid_casts-5-db-is-not-a-volume-path)
-- [Retail does not park a key-on behind an SPU transfer](#retail-does-not-park-a-key-on-behind-an-spu-transfer)
-- [The cue funnels' de-dup word is not dead](#the-cue-funnels-de-dup-word-is-not-dead)
-- [A flee's silent steps are not the `0x800478C0` gate](#a-flees-silent-steps-are-not-the-0x800478c0-gate)
-- [The battle track does not start during the spin](#the-battle-track-does-not-start-during-the-spin)
-- [Op-`0x35` sub-op 9 was never a queue](#op-0x35-sub-op-9-was-never-a-queue)
-- [The 256-slot SPU-address run that was really a CLUT](#the-256-slot-spu-address-run-that-was-really-a-clut)
-- [bse.dat: three readings the gp+0x678 trace overturned](#bsedat-three-readings-the-gp0x678-trace-overturned)
+- [`FUN_8003DE7C(1)` and the last voice clip](#fun_8003de7c1-and-the-last-voice-clip)
+- [Level of `zeto_call_wave_mid_cast`](#level-of-zeto_call_wave_mid_cast)
+- [Key-on during an SPU transfer](#key-on-during-an-spu-transfer)
+- [The cue funnels' repeat word](#the-cue-funnels-repeat-word)
+- [Silent steps during a flee](#silent-steps-during-a-flee)
+- [Start of the battle track](#start-of-the-battle-track)
+- [Op-`0x35` sub-op 9](#op-0x35-sub-op-9)
+- [A CLUT read as a 256-slot SPU-address run](#a-clut-read-as-a-256-slot-spu-address-run)
+- [Three `bse.dat` readings disproved by the gp+0x678 trace](#three-bsedat-readings-disproved-by-the-gp0x678-trace)
 - [`bse.dat` carries a second record family with a resident consumer](#bsedat-carries-a-second-record-family-with-a-resident-consumer)
 
 ## Threads
-
-The `bse.dat` consumer looks untraced because every reader forms `0x8007B990`
-with `lui` + `lw`, a pair the five-form address scan does not accept. Details:
-[`re-settled-threads.md`](../re-settled-threads/audio.md#bsedat-record-columns-and-the-gp0x678-consumers).
 
 | Thread | Verdict | Why |
 |---|---|---|
@@ -46,7 +42,7 @@ with `lui` + `lw`, a pair the five-form address scan does not accept. Details:
 | The sequencer's pause freezes sounding notes | falsified (it keys them off) | Plausible: a pause is a freeze in most sequencers, and the play cursor is preserved. The script's pause is sub-op 3 (`FUN_8006275C` raising slot flag `0x2`); the per-tick `FUN_80062F98` sees the flag and calls `FUN_800638D8`, which releases every voice the channel owns through `FUN_800684CC`. No script word resumes from the kept cursor: sub-op 4's `FUN_800628F0` resets it to the start for every mode, and sub-op 2 is a stop and rewind (`FUN_800641EC`). |
 | `FUN_80058490` is a sound-driver lane, so the table feeding it is a cue list | falsified (it is `MoveImage`) | Plausible: it takes a small id from a compact table in a battle context, the shape of a sound-cue dispatch, with values in a plausible cue range. It moves a VRAM rect to `(0xE0, 0x1DC)` - CLUT row `y = 476` - so `0x801F6418` holds VRAM **x** coordinates, a palette column. |
 | `FUN_80068D94` as "`SsSepOpen` / SEP loader" (with `FUN_80068B98` as "`SsSeqOpen`") | falsified (it is the VAB-open head) | Plausible: it validates a magic (read as 'VAP'), reads a count at `+0x12`, `SsSpuMalloc`s and patches a pointer table - a SEP/track loader's shape. The compare is `0x564142` against `word >> 8` plus low byte `0x70` - `pBAV`, the **VAB** magic - and `+0x12` is `ps`. The "per-track pointer table" is the ProgAtr table receiving the program -> packed-tone-page rank map ([`vab.md`](../../formats/vab.md#program-slots-vs-packed-tone-pages)). Correct roles: [`audio/libspu.md`](../../subsystems/audio/libspu.md#ssapi-seq-management-layer-above-libspu). |
-| The entry that matches "`[u32 format == 2][u16 spu_addr[256]]`, every address `>= 0x8000`" is `monster.snd` | falsified (it is `summon.dat`; `monster.snd` is a multi-bank VAB two entries away) | [details ↓](#the-256-slot-spu-address-run-that-was-really-a-clut) |
+| The entry that matches "`[u32 format == 2][u16 spu_addr[256]]`, every address `>= 0x8000`" is `monster.snd` | falsified (it is `summon.dat`; `monster.snd` is a multi-bank VAB two entries away) | [details ↓](#a-clut-read-as-a-256-slot-spu-address-run) |
 | Op-`0x35` sub-op 9 is a **queue**, triggered by the next scene entry | falsified (it is a start behind an asset-load barrier) | [details ↓](#op-0x35-sub-op-9-was-never-a-queue) |
 | `_DAT_8007B910` is the live screen brightness | falsified (it is the live **audio level**) | Plausible: the cell ramps down during a summon and back up after, and a summon visibly dims the screen. All 26 dumped read sites end in a volume setter, none in a draw primitive. The dim rides the separate accumulator `_DAT_8007B440` (`FUN_801ED308` -> the wipe emitter `FUN_8003479C`); the two ramp together. Answer: [`re-settled-threads.md`](../re-settled-threads/audio.md#_dat_8007b910-is-the-live-audio-level-not-screen-brightness). |
 | `FUN_800684CC` keys a voice off by VAB id | falsified (it keys off by owner halfword) | Plausible: a routine that takes an id and stops voices reads as a bank teardown, the shape of `SsVabClose`. The argument is the owner halfword `seq \| track << 8` that key-on stamps at `0x8006661C`, so it stops the voices one sequence's track owns. Passing a VAB id stops whatever shares the number. |
@@ -67,13 +63,9 @@ with `lui` + `lw`, a pair the five-form address scan does not accept. Details:
 | The field init's slot-10 load is a bank of ending-scene sound effects | falsified (it is the credits theme) | Plausible: slot 10 sits among the SFX slots and the load runs only in two ending scenes. The arm starts a sequence from the loaded score itself and latches the BGM loader off; see [settled](../re-settled-threads/audio.md). |
 | `.MAP` and `.PCH` in the sound-driver string cluster are PsyQ SoundArtist intermediates | falsified (they are the field map and the walk-on trigger sidecar) | Plausible: the strings sit between `.dpk` and `.pac` beside `bse.dat`, so the run reads as one sound driver's extensions. Each is referenced once, by the field-file loader `FUN_8001F7C0` (`0x8001F834`, `0x8001F8CC`), whose retail branch reads the scene block's map, `.PCH` and prescript in one `0x28`-sector call ([`sound-driver.md`](../../formats/sound-driver.md#map-and-pch-are-field-files)). |
 
-| Reading | Why it looked right | What is true |
-|---|---|---|
-| `bse.dat` record `+4` is a `u32 v` taking only 0 and 2 | Reading `+4..+7` as one word; `+5..+7` are zero in every retail row | `+4` is a `u8` category (the VAB-slot selector) plus three bytes no reader touches; "0 and 2" describes the authored defaults, and the cue router rewrites the byte per cue |
-| `bse.dat` is loaded once at sound-init and held for the session | `FUN_8001FA88` has the shape of a sound-init routine and also loads the per-set `.dpk` | Its one caller on the whole disc is battle init `FUN_800513F0`; the bank reloads per battle, and the buffer slot `0x8007B8D0` is repointed at every field load |
-| The `bse_bank` detector's "`u32` at `+4` under `0x100`" gate is a value bound | It reads as a range check on the trailing field | A category byte can never exceed `0xFF`, so the bound can only fail on a non-zero trailer - it is a zero-trailer test |
+<a id="fun_8003de7c1-waits-out-the-last-voice-clips-span"></a>
 
-### `FUN_8003DE7C(1)` waits out the last voice clip's span
+### `FUN_8003DE7C(1)` and the last voice clip
 
 The poll drains `gp+0x91C` by the frame step and answers busy while it is positive
 (`0x8003DF24..0x8003DF34`), which reads as "the drive is still reading the last clip" and
@@ -87,7 +79,9 @@ stream load's timeout, through clips that play. A voice inside a sounding clip
 replaces it. What the clip does hold is the drive word `0x8007BC20`
 ([memory map](../memory-map.md)), which the shout fallback and the block grunt read.
 
-### `zeto_call_wave_mid_cast`'s `+5` dB is not a volume path
+<a id="zeto_call_wave_mid_casts-5-db-is-not-a-volume-path"></a>
+
+### Level of `zeto_call_wave_mid_cast`
 
 The real-PCM `track` channel reads the state `+5.09` dB louder in retail with
 correlation `0.9995`, which looks like a level fault in the score's volume chain
@@ -99,7 +93,9 @@ state has no cue voice sounding at its first sample (no voice record owned `0x21
 whole-window energy ratio, and the [`cast` channel](../../subsystems/audio/pcm.md#the-cast-channel),
 which renders it, reads `+0.01` dB.
 
-### One note of Theeder's score was not keyed late on its own
+<a id="one-note-of-theeders-score-was-not-keyed-late-on-its-own"></a>
+
+### Theeder's late notes
 
 Three held notes of one pad tone in `theeder_summon_mid_cast` read `151`, `91` and `69` vsyncs
 old, with the middle one a vsync behind the other two. A lost calc delays every later note alike,
@@ -118,7 +114,9 @@ release `FUN_800653C8` takes it at `0x800653D4..0x800653F0`, and the sequencer's
 (`FUN_80061D18`) and the all-voice reset `FUN_80064BD0` take no lock and run on no such cast. Retail
 playing `2013` outside a fight keys every flush of its first `42` s on the render's vsync.
 
-### Retail does not park a key-on behind an SPU transfer
+<a id="retail-does-not-park-a-key-on-behind-an-spu-transfer"></a>
+
+### Key-on during an SPU transfer
 
 `FUN_8006B854` forks on `_DAT_8007AF38 & 1` into shadow accumulators instead of the KON
 register, and the word reads like a transfer-busy flag, so a retail key-on trailing the
@@ -129,7 +127,9 @@ and a PCSX-Redux watch of the calc and every KON write finds each KON inside the
 staged it ([a key-on is never deferred](../../subsystems/audio/trace-oracle.md#a-key-on-is-never-deferred)).
 Modelling SPU transfer timing would move no key-on.
 
-### The cue funnels' de-dup word is not dead
+<a id="the-cue-funnels-de-dup-word-is-not-dead"></a>
+
+### The cue funnels' repeat word
 
 `0x8007B724` read as `-1` for the whole of a mode, because the search for its writers
 looked for the absolute address: the mode init's `sw v0,-0x48dc(at)` turned up and the
@@ -139,7 +139,9 @@ with the ring id still in `s0`. So the word holds the sustained cue the drainer 
 ([the repeat rule](../../formats/sfx-table.md#a-held-sustained-cue-drops-its-repeat)). A
 global a gp-relative store can reach needs both forms searched.
 
-### A flee's silent steps are not the `0x800478C0` gate
+<a id="a-flees-silent-steps-are-not-the-0x800478c0-gate"></a>
+
+### Silent steps during a flee
 
 The cue walk's gate in `FUN_80047430` reads `0x8007BD71`, and a flee is close to the
 battle's end, so the silence read as that byte falling below `0x11`. A breakpoint on
@@ -147,9 +149,11 @@ battle's end, so the silence read as that byte falling below `0x11`. A breakpoin
 clip `1`, against a track of zeros: the flee staging cleared the record
 ([settled](../re-settled-threads/audio.md)).
 
-### The battle track does not start during the spin
+<a id="the-battle-track-does-not-start-during-the-spin"></a>
 
-**Reading.** The intro tick's phase 2 is "load and start battle BGM": its
+### Start of the battle track
+
+**The reading.** The intro tick's phase 2 is "load and start battle BGM": its
 `FUN_800567A8` call and `battle bgm %d` string name the track, so the theme starts
 there, two frames into the transition.
 
@@ -161,9 +165,11 @@ fight reads the battle sequence open and playing on the mode-`0x14` vsync, `139`
 the mode-`8` store, with only cue voices between
 ([timeline](../../subsystems/audio/bgm-scene-entry.md#the-battle-music-timeline)).
 
-### Op-`0x35` sub-op 9 was never a queue
+<a id="op-0x35-sub-op-9-was-never-a-queue"></a>
 
-**Tempting reading.** Field-VM op `0x35` sub-op 9 stashes a BGM track for the
+### Op-`0x35` sub-op 9
+
+**The reading.** Field-VM op `0x35` sub-op 9 stashes a BGM track for the
 next scene entry. The op sits beside the pause / resume / stop control words, no
 scene *entry* script uses it, and its arm opens by comparing two globals - "is a
 slot free yet?".
@@ -185,9 +191,11 @@ until the record's own `0xA` commit, so starting at the select plays it over the
 outgoing score's fade. Full arm and the port's routing:
 [`script-vm/opcodes-effects-music.md`](../../subsystems/script-vm/opcodes-effects-music.md#sub-op-9-selects-its-commit-starts-the-track).
 
-### The 256-slot SPU-address run that was really a CLUT
+<a id="the-256-slot-spu-address-run-that-was-really-a-clut"></a>
 
-**Tempting reading.** A `[u32 mode == 2]` header followed by 256 `u16`s all
+### A CLUT read as a 256-slot SPU-address run
+
+**The reading.** A `[u32 mode == 2]` header followed by 256 `u16`s all
 `>= 0x8000` is a packed monster sound bank, `h:\mpack\monster.snd`. `0x8000` is
 where SPU sample addresses start past the reserved low region, the leading `2`
 reads as a format word, and the matching entry's CDNAME label names the sound cluster.
@@ -212,15 +220,27 @@ stays named. A threshold predicate over a fixed-size run identifies a shape,
 not a format; where the shape encodes an ordering (addresses, offsets, LBAs),
 assert the ordering.
 
-### bse.dat: three readings the gp+0x678 trace overturned
+<a id="bsedat-three-readings-the-gp0x678-trace-overturned"></a>
+
+### Three `bse.dat` readings disproved by the gp+0x678 trace
 
 *Falsified by disassembly.*
+
+The `bse.dat` consumer looks untraced because every reader forms `0x8007B990`
+with `lui` + `lw`, a pair the five-form address scan does not accept. Details:
+[`re-settled-threads.md`](../re-settled-threads/audio.md#bsedat-record-columns-and-the-gp0x678-consumers).
+
+| Reading | Why it looked right | What is true |
+|---|---|---|
+| `bse.dat` record `+4` is a `u32 v` taking only 0 and 2 | Reading `+4..+7` as one word; `+5..+7` are zero in every retail row | `+4` is a `u8` category (the VAB-slot selector) plus three bytes no reader touches; "0 and 2" describes the authored defaults, and the cue router rewrites the byte per cue |
+| `bse.dat` is loaded once at sound-init and held for the session | `FUN_8001FA88` has the shape of a sound-init routine and also loads the per-set `.dpk` | Its one caller on the whole disc is battle init `FUN_800513F0`; the bank reloads per battle, and the buffer slot `0x8007B8D0` is repointed at every field load |
+| The `bse_bank` detector's "`u32` at `+4` under `0x100`" gate is a value bound | It reads as a range check on the trailing field | A category byte can never exceed `0xFF`, so the bound can only fail on a non-zero trailer - it is a zero-trailer test |
 
 ### `bse.dat` carries a second record family with a resident consumer
 
 *Falsified by disc bytes.*
 
-**Tempting reading.** Bytes repeat on a fixed stride inside the loaded buffer,
+**The reading.** Bytes repeat on a fixed stride inside the loaded buffer,
 and a matching run in a second entry looks like a shared footer: a second
 record family with an unfound consumer.
 

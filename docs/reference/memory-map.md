@@ -1,13 +1,13 @@
 # RAM map + key globals
 
-What lives where in the PlayStation's memory while Legend of Legaia (USA, `SCUS_942.54`) runs. Every address is a **VA** - a virtual address as the CPU sees it, written `0x8xxxxxxx` - and the page is ordered by address: the [region map](#region-map) says which region a VA falls in, and each region's section lists its globals lowest address first, so **grep it for your address**.
+This page lists what each part of the PlayStation's memory holds while *Legend of Legaia* (USA, `SCUS_942.54`) runs. Every address is a **VA**, a virtual address as the CPU sees it, written `0x8xxxxxxx`. The page is ordered by address: the [region map](#region-map) gives the region a VA falls in, and each region's section lists its globals from the lowest address up.
 
 Four terms recur:
 
 - **`gp`** is the MIPS global-pointer register, set once by the entry stub to `0x8007B318`. Most of the executable's globals are reached as `imm(gp)`, which an absolute-address search never sees; a row's `gp+0xNNN` is that form.
 - **PROT** is `PROT.DAT`, the disc archive that holds the game's assets and its runtime code images, addressed by entry number (`PROT 0897`).
 - **Overlay slot A / slot B** are two RAM windows, `0x801CE818+` and `0x801F69D8+`, that code images from PROT are loaded into at runtime. Every slot-A image links at the first base and every slot-B module at the second, and one of each is resident at a time, so an address in either window means different things in field, battle and menu mode. The overlay sections are split per image; see [Overlay slot A](#overlay-slot-a-0x801ce818).
-- **The scratchpad** is 1 KB of separate on-chip RAM at `0x1F800000`, outside the 2 MB of main RAM. Legaia keeps the field-VM's transient flag word and several per-frame cells there, so a flag a script tests may not be in the 2 MB map at all. See [PSX scratchpad](#psx-scratchpad-0x1f800000-0x1f8003ff).
+- **The scratchpad** is 1 KB of separate on-chip RAM at `0x1F800000`, outside the 2 MB of main RAM. Legaia keeps the field-VM's transient flag word and several per-frame cells there, so a flag a script tests may be stored there rather than in main RAM. See [PSX scratchpad](#psx-scratchpad-0x1f800000-0x1f8003ff).
 
 Rows carry their provenance: a `FUN_` address, a `ghidra/scripts/funcs/` dump path, or the cheat code that pinned them. Where a global's semantics are only partly understood the row says so.
 
@@ -34,7 +34,7 @@ The PlayStation has 2 MB of main RAM, which the game addresses through the cache
 | `0x1F800000..0x1F8003FF` | 1 KB | [Scratchpad](#psx-scratchpad-0x1f800000-0x1f8003ff): separate on-chip RAM, not part of the 2 MB. |
 | `0x1F801000+` | - | [Hardware I/O registers](#hardware-io-registers-0x1f801000): DMA, MDEC, GPU, SPU. |
 
-Two adjacencies are real rather than errors in the table. Slot B begins `0x640` bytes below the top of PROT 0898's extent, so the battle image and a slot-B module share `0x801F69D8..0x801F7017` and whichever loaded last owns it. And the heap's top end and the resident buffers are adjacent, with nothing between them.
+Slot A and slot B overlap in the table because the images overlap in memory. Slot B begins `0x640` bytes below the top of PROT 0898's extent, so the battle image and a slot-B module share `0x801F69D8..0x801F7017`, and those bytes hold whichever was loaded last. The heap's top end and the resident buffers are adjacent, with nothing between them.
 
 The two overlay windows are filled independently. The slot-B modules pair with the slot-A image whose mode pages them:
 
@@ -57,7 +57,7 @@ flowchart LR
 
 ## Kernel RAM (`0x80000000-0x8000FFFF`)
 
-The first 64 KB belong to the BIOS: the exception vectors (`0x80000080` general exception), the kernel's process / event tables and its own work area. The game reaches the kernel only through the BIOS call vectors (`A0` / `B0` / `C0`), via the PsyQ wrappers linked into `SCUS_942.54`, and no game global lives here.
+The first 64 KB belong to the BIOS: the exception vectors (`0x80000080` general exception), the kernel's process / event tables and its own work area. The game reaches the kernel only through the BIOS call vectors (`A0` / `B0` / `C0`), via the PsyQ wrappers linked into `SCUS_942.54`, and no game global is stored here.
 
 One kernel word is game-visible state: `0x80009010` is the BIOS `rand()` seed. `A(2Fh)` (`0xBFC02200` in the SCPH-5501 ROM) loads it, multiplies by `0x41C64E6D`, adds `0x3039`, stores it back and returns `(seed >> 16) & 0x7FFF`; `A(30h)` `srand` (`0xBFC02230`) only stores it. Every `jal 0x80056798` in the game draws through it, so a save state's word there is the position of the game's one random stream. Engine `legaia_engine_system::rand::BIOS_RAND_SEED_ADDR`.
 
@@ -74,7 +74,7 @@ The executable loads at `0x80010000`, and its first 24 KB carry no code - the fi
 
 ## `SCUS_942.54` code (`0x80015E90-0x8006F17F`)
 
-Game code from `main()` up, the entry stub `FUN_80026C28` (the header's initial PC) in the middle, and the statically linked PsyQ libraries (libsnd, libspu, libcd, libgpu, libapi) towards the top; the last `jr ra` is at `0x8006F178`. Function entry points are catalogued in [`functions.md`](functions.md), not here. What this section lists is the instruction words third-party cheat codes patch, which make useful Ghidra anchors.
+Game code from `main()` up, the entry stub `FUN_80026C28` (the header's initial PC) in the middle, and the statically linked PsyQ libraries (libsnd, libspu, libcd, libgpu, libapi) towards the top; the last `jr ra` is at `0x8006F178`. Function entry points are catalogued in [`functions.md`](functions.md), not here. This section lists the instruction words that third-party cheat codes patch, which are useful starting points in Ghidra.
 
 A GameShark code that writes `0x2400` to an instruction's **upper** halfword (`addr % 4 == 2`) turns it into `addiu $zero, $zero, imm` - the device's `nop` idiom ([`cheats.md`](cheats.md#codepatch)).
 
@@ -97,7 +97,7 @@ The fourth `CodePatch`-class code, `Maxed HP for All Characters`, writes `0x2400
 
 ## Heap (`0x80091800-0x801C5FFF`)
 
-`main()` hands everything from `DAT_8007B414 = 0x80091800` to `InitHeap` through `FUN_8002B3D4(2, 0x80091800, 0x134800)` - `0x200000` instead on the 8 MB development console ([`boot.md`](../subsystems/boot.md)) - and the allocator `FUN_80017888` serves the scene bundles, model packs, sound banks and the battle structures out of it. A heap address is therefore a property of the allocation order, not of the program; the rows below are the ones that are stable across the captured states.
+`main()` hands everything from `DAT_8007B414 = 0x80091800` to `InitHeap` through `FUN_8002B3D4(2, 0x80091800, 0x134800)` - `0x200000` instead on the 8 MB development console ([`boot.md`](../subsystems/boot.md)) - and the allocator `FUN_80017888` serves the scene bundles, model packs, sound banks and the battle structures out of it. A heap address therefore depends on the allocation order. The rows below are the ones that are the same in every captured state.
 
 | Address | Type | Purpose |
 |---|---|---|
@@ -106,7 +106,7 @@ The fourth `CodePatch`-class code, `Maxed HP for All Characters`, writes `0x2400
 
 ## Resident buffers (`0x801C6000-0x801CE817`)
 
-The `0x8818` bytes between the heap's end and the overlay load base are fixed buffers that stay put across every mode change: the in-RAM PROT TOC the loader resolves entries through, the XA clip table, the libcd directory cache, the SsAPI sequencer slots, the battle actor table and some battle scratch. Nothing loads over them, which is why an overlay can hand data to its successor here.
+The `0x8818` bytes between the heap's end and the overlay load base are fixed buffers that no mode change overwrites: the in-RAM PROT TOC the loader resolves entries through, the XA clip table, the libcd directory cache, the SsAPI sequencer slots, the battle actor table and some battle scratch. One overlay can therefore leave data here for the next.
 
 | Address | Type | Purpose |
 |---|---|---|

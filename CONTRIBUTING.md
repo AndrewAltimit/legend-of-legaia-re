@@ -138,4 +138,4 @@ The docs under `docs/` are a **technical reference**, not a changelog. They desc
 
 ## Licensing
 
-Contributions are accepted under the repository's dual [Unlicense](LICENSE) / [MIT](LICENSE-MIT) terms. Apache-2.0 is intentionally not offered; see the root [`README.md`](README.md#status-and-license) for the reasoning.
+Contributions are accepted under the repository's dual [Unlicense](LICENSE) / [MIT](LICENSE-MIT) terms. Apache-2.0 is intentionally not offered; see the root [`README.md`](README.md#license) for the reasoning.

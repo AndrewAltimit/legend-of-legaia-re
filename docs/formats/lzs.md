@@ -4,7 +4,7 @@ LZS is the compression wrapped around most of the disc's bulk assets: meshes, te
 
 Reverse-engineered byte-for-byte from `FUN_8001A55C`. Implementation: [`crates/lzs/src/lib.rs`](../../crates/lzs/src/lib.rs).
 
-> **Before you trust a decode: [a clean decompress is not a validity signal](#decompresses-without-error-is-not-a-validity-signal).** The ring buffer is zero-initialised, so most random inputs decode "successfully" into plausible-looking output. Magic-check the decoded bytes, always.
+A decode that finishes without error does not show that the input was LZS data ([validating decoded output](#validating-decoded-output)). The ring buffer is zero-initialised, so most random inputs decode to plausible output. Check the decoded bytes for a magic number.
 
 ## At a glance
 
@@ -126,7 +126,9 @@ A linear-history match at distance `d` maps onto the ring-buffer back-reference 
 
 It does real compression rather than emitting literals only, so re-packed streams fit the slack in fixed-size slots like the monster archive's `0x14000`-byte records.
 
-## "Decompresses without error" is not a validity signal
+<a id="decompresses-without-error-is-not-a-validity-signal"></a>
+
+## Validating decoded output
 
 The ring buffer initialises to zeros, so most random inputs decode without error to a zero-padded output of plausible length. Always magic-check the *decoded* output before treating an LZS decode as a hit. For containers, `decompress_container_strict` adds the consumed-bytes gate described above.
 

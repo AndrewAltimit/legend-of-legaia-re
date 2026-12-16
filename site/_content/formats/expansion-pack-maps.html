@@ -19,7 +19,7 @@
 </section>
 
 <section class="doc-section" id="page-map" data-doc="-">
-  <h2>How the map pages are laid out</h2>
+  <h2>Map pages</h2>
   <p>The map format is documented on three pages, in the order a map is built: the file and its floor plan first, then the ways in and out, then what stands on the floor, then atmosphere, then what lies past the floor, and last how to check and run the result. This page holds everything a first map needs. Every key of the file has a row in the <a href="#file-layout">file layout</a> table that links to its section, on whichever page holds it.</p>
   <table>
     <thead><tr><th>Part</th><th>What it covers</th><th>Sections</th><th>Page</th></tr></thead>
@@ -38,13 +38,13 @@
 </section>
 
 <section class="doc-section" id="part-file" data-doc="-">
-  <h2>Part 1: the file and its floor</h2>
+  <h2>File and floor</h2>
   <p>A map file names a retail scene to borrow from and paints a grid of tiles over it. This part covers the file's keys, what the base scene supplies, and how the tile grid becomes walls and floor heights.</p>
 
 <section class="doc-section" data-doc="file-layout">
   <h3 id="file-layout">File layout</h3>
   <p>A map file is a set of top-level keys. The parser fills in the default shown for any key left out; the <a href="#validation">validator</a> then requires a base scene and at least one spawn.</p>
-  <h4 id="core-keys">Keys that make a map a place</h4>
+  <h4 id="core-keys">Keys for play</h4>
   <table class="keys">
     <thead><tr><th>Key</th><th>Type</th><th>Default</th><th>Meaning</th></tr></thead>
     <tbody>
@@ -66,7 +66,7 @@
       <tr><td><code>camera</code></td><td data-label="type">string</td><td data-label="default"><code>"default"</code></td><td>The follow camera's distance preset: <code>"default"</code> (the player's own setting), <code>"retail"</code>, <code>"far"</code> or <code>"farther"</code>.</td></tr>
     </tbody>
   </table>
-  <h4 id="dressing-keys">Keys that dress it</h4>
+  <h4 id="dressing-keys">Keys for appearance</h4>
   <table class="keys">
     <thead><tr><th>Key</th><th>Type</th><th>Default</th><th>Meaning</th></tr></thead>
     <tbody>
@@ -257,7 +257,7 @@ table = "room_1"</code></pre>
     </tbody>
   </table>
 
-  <h4 id="tiers-are-corner-heights">Tiers are corner heights</h4>
+  <h4 id="tiers-are-corner-heights">Tiers and corner heights</h4>
   <p>The retail floor is a vertex grid, not a set of flat tiles. The sampler <code>FUN_80019278</code> reads a tile's tier as the height at its <strong>low-X / low-Z corner</strong> and interpolates across the cell from the four corner tiles' tiers (<a href="../subsystems/field-locomotion.html#floor-two-models">field locomotion: two floor models</a>); the ground mesh is built the same way.</p>
   <p>A cell is flat only where its four corners agree, so a raised block of <code>N x N</code> tiles is flat over its first <code>(N-1) x (N-1)</code> cells and slopes down along its high-X and high-Z edges. The player walks the same surface the ground draws.</p>
   <p>Void tiles take the tier of a floor neighbour above or to the left, so the map's own edges stay level.</p>
@@ -344,12 +344,12 @@ table = "room_1"</code></pre>
 </section>
 
 <section class="doc-section" id="part-zones" data-doc="-">
-  <h2>Part 2: ways in, ways out and zones</h2>
+  <h2>Entrances, exits and zones</h2>
   <p>A map is reached and left through tile rectangles. This part covers where the player arrives, the rectangles on the map that lead out or raise events, the gates that open and shut them, and the rectangles in retail scenes that lead in.</p>
 
 <section class="doc-section" data-doc="exits-triggers-and-encounter-zones">
   <h3 id="exits-triggers-and-encounter-zones">Exits, triggers and encounter zones</h3>
-  <p>Exits, triggers and encounter zones are all tile rectangles on the map. Zones fire on <strong>entry</strong> - stepping onto a tile of the rectangle from outside it - the way a retail walk-on trigger fires on a tile crossing. Standing still fires nothing, and the spawn tile does not fire on arrival.</p>
+  <p>Exits, triggers and encounter zones are all tile rectangles on the map. Zones fire on entry - stepping onto a tile of the rectangle from outside it - the way a retail walk-on trigger fires on a tile crossing. Standing still fires nothing, and the spawn tile does not fire on arrival.</p>
 
   <h4 id="spawns">Spawns</h4>
   <p>A spawn is a named arrival point. The first in the file is the default; exits, entrances and the <code>--spawn</code> flag name the others by id.</p>
@@ -418,9 +418,9 @@ table = "room_1"</code></pre>
   </table>
   <p>Three keys change when a trigger fires:</p>
   <ul class="bullets">
-    <li><strong><code>once = true</code></strong> fires a trigger once <strong>ever</strong>. Firing raises the pack flag <code>map.&lt;map id&gt;.&lt;trigger id&gt;</code> (<code>map.&lt;map id&gt;.&lt;index&gt;</code> for a trigger with no id), which saves with the pack's progress, and a trigger whose flag is up stays quiet on every later visit. Quests can read the flag like any other.</li>
-    <li><strong><code>press = true</code></strong> makes a trigger something the player examines: walking onto it fires nothing, and the action button fires it while the player stands on it or faces it from the next tile. The field interaction probe asks it once no NPC or prop answers the press (<code>ActiveMap::press_gated</code>, <code>World::expansion_press_triggers</code>).</li>
-    <li><strong><code>requires</code></strong> lets it fire only while the gate holds. A shut trigger fires nothing and spends no <code>once</code>, so it fires on the first entry after it opens.</li>
+    <li><code>once = true</code> fires a trigger once <strong>ever</strong>. Firing raises the pack flag <code>map.&lt;map id&gt;.&lt;trigger id&gt;</code> (<code>map.&lt;map id&gt;.&lt;index&gt;</code> for a trigger with no id), which saves with the pack's progress, and a trigger whose flag is up stays quiet on every later visit. Quests can read the flag like any other.</li>
+    <li><code>press = true</code> makes a trigger something the player examines: walking onto it fires nothing, and the action button fires it while the player stands on it or faces it from the next tile. The field interaction probe asks it once no NPC or prop answers the press (<code>ActiveMap::press_gated</code>, <code>World::expansion_press_triggers</code>).</li>
+    <li><code>requires</code> lets it fire only while the gate holds. A shut trigger fires nothing and spends no <code>once</code>, so it fires on the first entry after it opens.</li>
   </ul>
   <div class="callout callout-tip">
     <p class="callout-title">Walk-on or press</p>
@@ -482,7 +482,7 @@ formations = [{ formation = "ogre_pack", weight = 2 }, { formation = "forge_guar
 
 <section class="doc-section" data-doc="entrances">
   <h3 id="entrances">Entrances</h3>
-  <p>An entrance is the way into a map from the retail game: a rectangle of field-grid tiles in a retail scene that enters the map when the player steps onto it. It lives on the map it leads into.</p>
+  <p>An entrance is the way into a map from the retail game: a rectangle of field-grid tiles in a retail scene that enters the map when the player steps onto it. It is declared on the map it leads into.</p>
 <pre><code>[[entrances]]
 id = "rim_elm_mist_stair"
 scene = { kind = "scene", name = "town01" }
@@ -500,7 +500,7 @@ requires = { min_level = 30 }</code></pre>
     </tbody>
   </table>
   <aside class="callout callout-trap">
-    <p class="callout-title">Trap: a different coordinate space</p>
+    <p class="callout-title">A different coordinate space</p>
     <p>Coordinates here are <strong>retail field-grid tiles</strong>, not map-local ones: tile <code>x</code> covers world <code>x * 128 .. x * 128 + 127</code>, the <code>world &gt;&gt; 7</code> quantisation the retail walk-on trigger dispatcher uses (<a href="../subsystems/field-locomotion.html">field locomotion</a>). An exit's arrival <code>tile</code> is in the same space, so a map's exit can land beside its own entrance.</p>
   </aside>
   <figure class="diagram">
@@ -551,7 +551,7 @@ requires = { min_level = 30 }</code></pre>
 </section>
 
 <section class="doc-section" id="part-objects" data-doc="-">
-  <h2>Part 3: people and objects</h2>
+  <h2>NPCs and props</h2>
   <p>What stands on the floor is borrowed by coordinate or carried in the pack. This part covers NPCs, props, the meshes both can name, and the decoration brushes that fill a map with detail.</p>
 
 <section class="doc-section" data-doc="npcs">
@@ -591,7 +591,7 @@ present = { flags = ["cutscene.tower_intro"] }  # optional: off the map until it
       <tr><td><code>after</code></td><td data-label="type">gate</td><td data-label="default">empty (never)</td><td>When <code>line_after</code> replaces <code>line</code>.</td></tr>
       <tr><td><code>shop</code></td><td data-label="type">string</td><td data-label="default">unset</td><td>An <code>items.toml</code> <code>[[shops]]</code> id or a <code>cards.toml</code> <code>[[dealers]]</code> id the NPC runs.</td></tr>
       <tr><td><code>cutscene</code></td><td data-label="type">string</td><td data-label="default">unset</td><td>A <code>cutscenes.toml</code> cutscene played in place of the line.</td></tr>
-      <tr><td><code>present</code></td><td data-label="type">gate</td><td data-label="default">empty (present)</td><td>What must hold for the NPC to stand on the map at all.</td></tr>
+      <tr><td><code>present</code></td><td data-label="type">gate</td><td data-label="default">empty (present)</td><td>The condition for the NPC to be on the map.</td></tr>
       <tr><td><code>scenery</code></td><td data-label="type">bool</td><td data-label="default"><code>false</code></td><td>Draw and play the clip only: nothing collides with it or talks to it (<a href="expansion-pack-map-dressing.html#disc-animation-clips">disc animation clips</a>).</td></tr>
     </tbody>
   </table>
@@ -601,15 +601,15 @@ present = { flags = ["cutscene.tower_intro"] }  # optional: off the map until it
   <p>A pack NPC borrows one by coordinate, <code>DiscRef::Npc { scene, index }</code>, the placement's partition-1 index - the slot the site's <a href="../npcs.html">NPC page</a> lists; <code>0</code> is the scene controller. Its model comes from that record; <code>clip</code> names its idle clip, another record of the same bundle (id = record + 1).</p>
   <p>Left out, the clips come from the placement's own motion stream where it installs a default-move record (op <code>0x17</code> <code>[move, anim]</code>, <code>legaia_scene_formats::man_motion::placement_default_move</code>). The actor rests in <code>move</code> and walks in <code>anim</code>, so <code>clip</code> takes the first and a patrolling NPC's <code>walk_clip</code> the second (<code>expansion_map::fill_borrowed_npc_clips</code>, at entry).</p>
   <aside class="callout callout-trap">
-    <p class="callout-title">Trap: the placement's clip byte is not always its rest clip</p>
+    <p class="callout-title">The placement's clip byte is not always its rest clip</p>
     <p>Rim Elm's old man (<code>town01</code> placement 37) is placed on his walk cycle, which his stream replaces on its first tick. A pack map runs no stream, so a borrowed NPC without the default-move fill marks time in place and a patrol glides in its idle pose. A placement whose stream installs nothing keeps its clip byte.</p>
   </aside>
   <h4 id="npcs-from-another-scene">NPCs from another scene</h4>
   <p>A placement's mesh is its model byte's entry of its scene's model pool and its clips are records of that scene's ANM bundle. Where the model comes from decides what the map has to carry:</p>
   <ul class="bullets">
-    <li><strong>The base scene.</strong> The mesh is already in the map's model pool.</li>
-    <li><strong>A party member or save point</strong> (model byte <code>0xF0</code> and up) draws from the resident global pool in any scene.</li>
-    <li><strong>Townsfolk of another scene</strong> are carried in (<code>expansion_map::detail::NpcBank</code>): each model joins the map's pool right after the base scene's own models, its textures copied into free VRAM the way a <a href="expansion-pack-map-dressing.html#meshes-from-other-scenes">foreign mesh's</a> are.</li>
+    <li>The base scene: the mesh is already in the map's model pool.</li>
+    <li>A party member or save point (model byte <code>0xF0</code> and up) draws from the resident global pool in any scene.</li>
+    <li>Townsfolk of another scene are carried in (<code>expansion_map::detail::NpcBank</code>): each model joins the map's pool right after the base scene's own models, its textures copied into free VRAM the way a <a href="expansion-pack-map-dressing.html#meshes-from-other-scenes">foreign mesh's</a> are.</li>
   </ul>
   <p>For carried-in townsfolk the borrowed scene's ANM bundle stands in for the base scene's (<code>npc_catalog::scene_anm_bundle</code>), so the clip ids a pack writes for them are that scene's own.</p>
   <aside class="callout callout-warn">
@@ -617,19 +617,19 @@ present = { flags = ["cutscene.tower_intro"] }  # optional: off the map until it
     <p>One bundle poses a map's townsfolk, so they come from one scene - the base, or one other. A map borrowing from another scene cannot also keep the base scene's animated props (<code>base.scenery</code>); entry refuses either mix. The sample pack's Thornwood hermit is Rim Elm's old man over the West Voz Forest, which has no townsfolk of its own.</p>
   </aside>
 
-  <h4 id="talking-to-an-npc">What a talk does</h4>
+  <h4 id="talking-to-an-npc">Talking to an NPC</h4>
   <p>Talking to an NPC raises the quest event <code>Talked(id)</code> (<code>World::expansion_talked</code>), so a quest naming the NPC as <code>giver</code> or in a <code>talk</code> objective advances (<a href="expansion-pack-quests.html">quests</a>), and runs its <code>line</code> through the pack dialogue runner (<code>World::expansion_say</code>).</p>
   <p>When the talk starts, completes or reminds a quest that has a line of its own, that line is the answer and the NPC's <code>line</code> is not said before it: one box per talk.</p>
   <p>Five keys change what the NPC does:</p>
   <ul class="bullets">
-    <li><strong><code>shop</code></strong> opens that counter instead of the line. An <code>items.toml</code> <code>[[shops]]</code> id opens the <a href="expansion-pack-items.html#the-item-screen">pack item shop</a> (<code>World::open_item_shop</code>, the <code>shop</code> trigger's path); a <code>cards.toml</code> <code>[[dealers]]</code> id the dealer's counter (<code>World::open_card_dealer</code>, the <code>card_dealer</code> trigger's path); an id that is both opens the item shop. The NPC says its <code>line</code> only when the counter cannot open.</li>
-    <li><strong><code>requires</code></strong> is a gate: while it is shut the NPC says nothing and opens no shop. The talk still counts as <code>Talked(id)</code>.</li>
-    <li><strong><code>line_after</code></strong> is said in place of <code>line</code> once the <code>after</code> gate holds (<code>ActiveMap::talk_gated</code>).</li>
-    <li><strong><code>cutscene</code></strong> plays that <code>cutscenes.toml</code> cutscene in place of the NPC's line (<a href="expansion-pack-cutscenes.html">cutscenes</a>).</li>
-    <li><strong><code>present</code></strong> is a gate: an NPC whose gate is shut is off the map for the visit - parked on retail's off-map hide box (<code>World::expansion_hide_absent_npcs</code>) - until a cutscene's <code>show</code> step brings it on.</li>
+    <li><code>shop</code> opens that counter instead of the line. An <code>items.toml</code> <code>[[shops]]</code> id opens the <a href="expansion-pack-items.html#the-item-screen">pack item shop</a> (<code>World::open_item_shop</code>, the <code>shop</code> trigger's path); a <code>cards.toml</code> <code>[[dealers]]</code> id the dealer's counter (<code>World::open_card_dealer</code>, the <code>card_dealer</code> trigger's path); an id that is both opens the item shop. The NPC says its <code>line</code> only when the counter cannot open.</li>
+    <li><code>requires</code> is a gate: while it is shut the NPC says nothing and opens no shop. The talk still counts as <code>Talked(id)</code>.</li>
+    <li><code>line_after</code> is said in place of <code>line</code> once the <code>after</code> gate holds (<code>ActiveMap::talk_gated</code>).</li>
+    <li><code>cutscene</code> plays that <code>cutscenes.toml</code> cutscene in place of the NPC's line (<a href="expansion-pack-cutscenes.html">cutscenes</a>).</li>
+    <li><code>present</code> is a gate: an NPC whose gate is shut is off the map for the visit - parked on retail's off-map hide box (<code>World::expansion_hide_absent_npcs</code>) - until a cutscene's <code>show</code> step brings it on.</li>
   </ul>
 
-  <h4 id="how-an-npc-runs">How the engine runs a pack NPC</h4>
+  <h4 id="how-an-npc-runs">Pack NPCs in the engine</h4>
   <p>At entry the engine reads each NPC's placement off the disc (<code>legaia_engine_scene::expansion_map::resolve_map_npcs</code>) and seats it as an actor placement of its own, slot <code>1 + n</code> for the map's <code>n</code>th NPC (<code>map::npc_slot</code>): the pack map runs no MAN, so nothing else holds those slots.</p>
   <p>From there the NPC is a field NPC on every path a retail one takes:</p>
   <table>
@@ -661,9 +661,9 @@ present = { flags = ["cutscene.tower_intro"] }  # optional: off the map until it
     </tbody>
   </table>
   <p>The validator reads the table (<a href="#validation">validation</a>), and the workbench's NPC form lists the borrowed placement's clips by pose, measured live off the loaded disc.</p>
-  <p>A pose the table names is the vertices' shape, not the animator's intent: a placement that is not a figure (<code>town01</code>'s windmill sails) is classed all the same, which is why the validator skips <code>scenery</code> NPCs. A screenshot of the NPC is the final word.</p>
+  <p>The table classifies a pose by the shape of the vertices. A placement that is not a figure (<code>town01</code>'s windmill sails) is classed all the same, which is why the validator skips <code>scenery</code> NPCs. A screenshot of the NPC is the final word.</p>
   <details class="disclosure">
-    <summary>How the postures are measured, and which clips are left out</summary>
+    <summary>Details: measuring postures</summary>
     <div class="disclosure-body">
       <p>The measurement (<a href="https://github.com/AndrewAltimit/legend-of-legaia-re/blob/main/crates/web-expansion/src/npc_posture.rs" target="_blank" rel="noopener"><code>legaia_web_expansion::npc_posture</code></a>) poses each clip frame by frame through the placement's mesh the way both hosts draw it and reads three numbers off the posed vertices:</p>
       <ul class="bullets">
@@ -729,14 +729,14 @@ hangs = false                               # hung or wall-mounted: not on anyth
   <p><code>solid</code> closes the ground the mesh stands on. The footprint is the convex hull, in the floor plane, of the mesh's vertices in the lower half of its height once rotated and scaled (<a href="https://github.com/AndrewAltimit/legend-of-legaia-re/blob/main/crates/engine-scene/src/expansion_map/footprint.rs" target="_blank" rel="noopener"><code>footprint</code></a>): a cottage's walls and not its overhanging eaves, a tree's trunk and lower boughs and not its whole canopy.</p>
   <p>Every <code>64 x 64</code> wall sub-cell whose centre lies inside the hull is closed, and so is the prop's own tile, so a house turned to any angle blocks where it draws without the tile layer having to trace it. The player's wall probe leads it by 47 units, so it stops just short of the walls.</p>
   <aside class="callout callout-warn">
-    <p class="callout-title">A large prop nobody closed is logged</p>
+    <p class="callout-title">Open large props are logged</p>
     <p>A prop that stands in the player's way - more than a tile and a half across on an axis, taller than a step, and reaching down to body height - but is neither <code>solid</code> nor standable is logged at entry (<code>FieldImage::open_large_props</code>): drawn buildings nobody closed. The disc-gated <code>expansion_solid_props_disc</code> test holds the sample pack to it, and walks the player at each solid prop from every side.</p>
   </aside>
 
   <h4 id="standable-props">Standable props</h4>
   <p>A prop with a <code>top</code> is a floor box: a flat surface <code>top</code> world units up (the <code>floor_heights</code> convention) over its <code>footprint</code>, centred on the tile centre plus <code>offset</code>, the whole tile when the footprint is left out. It does not close its tile, so <code>solid</code> is unread.</p>
   <p>The floor sampler (<code>World::sample_field_floor_height</code>, the <code>FUN_80019278</code> port, and its camera-ladder sibling) answers the higher of the grid floor and the top inside the box.</p>
-  <p>The tier grid is untouched: a top is not a corner height, so it neither slopes into its neighbours nor bends the ground mesh around it, which is why it is a separate surface and not a raised tier (<a href="#tiers-are-corner-heights">tiers are corner heights</a>). The prop's mesh draws on the tile's floor as before; matching <code>top</code> to the mesh's visible height is the modder's call.</p>
+  <p>The tier grid is untouched: a top is not a corner height, so it neither slopes into its neighbours nor bends the ground mesh around it, which is why it is a separate surface and not a raised tier (<a href="#tiers-are-corner-heights">tiers and corner heights</a>). The prop's mesh draws on the tile's floor as before; matching <code>top</code> to the mesh's visible height is the modder's call.</p>
   <p>Each kind of mover treats a top differently:</p>
   <table>
     <thead><tr><th>Mover</th><th>On a standable prop</th></tr></thead>
@@ -766,9 +766,9 @@ hangs = false                               # hung or wall-mounted: not on anyth
   </table>
   <p>Three rules decide what is measured:</p>
   <ul class="bullets">
-    <li><strong>The base is the mesh's lowest point</strong>, not <code>offset[1]</code>. A retail mesh can be built standing well above its origin (a plant pot whose lowest vertex is <code>91</code> units up), so the check measures the vertices.</li>
-    <li><strong>A flat card is read from its origin.</strong> A card is a picture drawn on one upright plane (a flame, a sprite tree) whose floor-plane hull has no area. Its lowest vertex says little about where the picture stands: <code>rugi</code>'s torch card, object 15, reaches 64 units below its origin, under the floor of any tile it is set on. A card is read from its origin when it spans the origin, else from its nearer end (<code>map_rest::visual_base</code>).</li>
-    <li><strong>Brush placements are judged, never supports.</strong> Every placement of a <code>[[scatter]]</code> mesh and of an <code>[[edges]]</code> run is judged the same way, and each brush mesh or run is reported once, at its worst placement, with how many placements rest badly (<code>scatter[2].meshes[0] ("grass"), 14 placements, the worst floats ...</code>). A brush has no <code>on</code>; its fix is its <code>y</code>, or <code>hangs = true</code> on the brush or the run (a run of sconces mounted on the walls it follows).</li>
+    <li>The base is the mesh's lowest point, not <code>offset[1]</code>. A retail mesh can be built standing well above its origin (a plant pot whose lowest vertex is <code>91</code> units up), so the check measures the vertices.</li>
+    <li>A flat card is read from its origin. A card is a picture drawn on one upright plane (a flame, a sprite tree) whose floor-plane hull has no area. Its lowest vertex says little about where the picture stands: <code>rugi</code>'s torch card, object 15, reaches 64 units below its origin, under the floor of any tile it is set on. A card is read from its origin when it spans the origin, else from its nearer end (<code>map_rest::visual_base</code>).</li>
+    <li>Brush placements are judged, never supports. Every placement of a <code>[[scatter]]</code> mesh and of an <code>[[edges]]</code> run is judged the same way, and each brush mesh or run is reported once, at its worst placement, with how many placements rest badly (<code>scatter[2].meshes[0] ("grass"), 14 placements, the worst floats ...</code>). A brush has no <code>on</code>; its fix is its <code>y</code>, or <code>hangs = true</code> on the brush or the run (a run of sconces mounted on the walls it follows).</li>
   </ul>
   <p>The check needs the meshes, so it runs where they are:</p>
   <ul class="bullets">
@@ -779,7 +779,7 @@ hangs = false                               # hung or wall-mounted: not on anyth
   </ul>
   <p><code>map_rest::rest_report</code> is the editor's side of the same reading: each prop's and decoration's resolved height, base and top, and the surfaces under its footprint, most held first, with the <code>offset[1]</code> that rests it on each.</p>
 
-  <h4 id="where-a-props-record-goes">Where a prop's record goes</h4>
+  <h4 id="where-a-props-record-goes">Prop records</h4>
   <p>A map cell names one object record, which is why a tile holds at most one prop. A prop whose tile's cell already draws a mesh - a kept retail cell, a wall, a mesh ground - anchors its record on the nearest tile within three whose cell draws none, its offset carrying the draw back to where it was placed (<code>FieldImage::prop_anchors</code>); the mesh keeps drawing.</p>
   <p>Only with no free tile in reach does the prop replace the mesh, and the entry logs the tiles that happened to. The prop's solid tile is always its own.</p>
   <p>The prop's record carries its anchor tile's ground texture: the tile style's, or, on a kept map whose style names none, the texture the cell's retail record already drew, so a prop on a kept floor leaves no hole.</p>
@@ -799,7 +799,7 @@ hangs = false                               # hung or wall-mounted: not on anyth
 </section>
 
 <section class="doc-section" id="part-atmosphere" data-doc="lights,animated-materials,living-ground,fog,particles,light-beams">
-  <h2>Part 4: light, motion and atmosphere</h2>
+  <h2>Light, motion and atmosphere</h2>
   <p>These tables change how a finished layout looks and moves: lamps, animated textures, floors that heave, fog, particles and shafts of light. Each says whether it is part of the retail-faithful frame or of the enhanced-lighting layer, which a player can switch off.</p>
   <p>None of them is needed for a first map. All six are on <a href="expansion-pack-map-dressing.html">Expansion packs: map dressing</a>:</p>
   <ul class="bullets">
@@ -813,7 +813,7 @@ hangs = false                               # hung or wall-mounted: not on anyth
 </section>
 
 <section class="doc-section" id="part-surroundings" data-doc="surround,pits-and-water,ceiling,terrain">
-  <h2>Part 5: around, under and over the floor</h2>
+  <h2>Surround, pits, water and ceiling</h2>
   <p>A map built from scratch ends at its last tile. This part covers what fills the space past it: the drop round the floor, pits and water inside it, a ceiling over it, and a sculpted terrain that replaces the flat tier floor altogether.</p>
   <p>All four are optional, and they are on <a href="expansion-pack-map-terrain.html">Expansion packs: map terrain and surroundings</a>:</p>
   <ul class="bullets">
@@ -825,7 +825,7 @@ hangs = false                               # hung or wall-mounted: not on anyth
 </section>
 
 <section class="doc-section" id="part-run" data-doc="-">
-  <h2>Part 6: checking, running and limits</h2>
+  <h2>Validation, running and limits</h2>
   <p>With the file written, this part covers what the validator reports about it, how large it can grow, how to enter it, what entering costs, how a save on it works, and the behaviours the format does not cover yet.</p>
 
 <section class="doc-section" data-doc="validation">
@@ -881,13 +881,13 @@ hangs = false                               # hung or wall-mounted: not on anyth
   <p>The <a href="expansion-pack-map-terrain.html#surround">surround</a>, <a href="expansion-pack-map-terrain.html#ceiling">ceiling</a>, <a href="expansion-pack-map-dressing.html#light-beams">light beam</a> and <a href="#entrances">entrance</a> rules are stated in their own sections.</p>
 </section>
 
-<section class="doc-section" data-doc="how-large-a-map-can-be">
-  <h3 id="how-large-a-map-can-be">How large a map can be</h3>
+<section class="doc-section" data-doc="map-size">
+  <h3 id="how-large-a-map-can-be">Map size</h3>
   <p>One map is one field grid: at most <code>120 x 120</code> tiles of <code>128</code> world units (<code>MAX_MAP_TILES</code>; the grid is <code>128</code> a side and the map keeps a margin row below it), about 15,000 units a side - larger than any retail room.</p>
   <p>Two budgets bound how much it can hold:</p>
   <ul class="bullets">
-    <li><strong><code>508</code> object records</strong> (<code>4..=511</code>). Ground textures, walls, props and decorated cells share them; decorations fall back to baked cells when they run out.</li>
-    <li><strong>Free VRAM:</strong> what the base scene leaves free for foreign meshes and model textures.</li>
+    <li><code>508</code> object records (<code>4..=511</code>). Ground textures, walls, props and decorated cells share them; decorations fall back to baked cells when they run out.</li>
+    <li>Free VRAM: what the base scene leaves free for foreign meshes and model textures.</li>
   </ul>
   <p>A world larger than one grid is several maps joined by <code>exits</code> with <code>to = { kind = "map" }</code>; a map exit enters at once, with no streaming.</p>
 </section>
@@ -926,7 +926,7 @@ hangs = false                               # hung or wall-mounted: not on anyth
   <p>An exit taken while its map is still preparing waits for that preparation and does not start another.</p>
   <p>A modder editing a pack sees one consequence: a hot reload re-prepares the edited map and nothing else.</p>
   <details class="disclosure">
-    <summary>Why a cached entry plays the same, and what else is kept</summary>
+    <summary>Details: caching</summary>
     <div class="disclosure-body">
       <p>The preparation reads only the <code>ProtIndex</code> and the pack - no <code>World</code> state, no RNG - and its product is what the entry would build itself, so an entry from the cache plays bit-identically to a cold one (<code>crates/engine-scene-host/tests/expansion_map_preload_disc.rs</code>).</p>
       <p>Since a prepared map is a function of the disc, the map's definition and the pack's assets alone, a new version of the pack - a hot reload - keeps every prepared map whose definition it leaves equal, when its assets are equal too. The rest of the cache goes, as does every preparation under way. Retail scene entry is untouched.</p>
@@ -946,7 +946,7 @@ hangs = false                               # hung or wall-mounted: not on anyth
 
 <section class="doc-section" data-doc="saving-on-a-map">
   <h3 id="saving-on-a-map">Saving on a map</h3>
-  <p>A save made on a map remembers the map and where the player stood. It writes the map id, the player's world position and facing as tail record 2 of the pack's expansion block (<code>LXP1</code>, <a href="expansion-pack-quests.html#saves">saves</a>); a save made off every map writes no such record, so its block is the one it was before.</p>
+  <p>A save made on a map remembers the map and where the player stood. It writes the map id, the player's world position and facing as tail record 2 of the pack's expansion block (<code>LXP1</code>, <a href="expansion-pack-quests.html#saves">saves</a>); a save made outside the pack's maps writes no such record.</p>
   <p>The save's resume scene is the base scene, so a Load lands there first; <code>BootSession::resume_save</code> - the native window's resume and the browser page's <code>play_resume_save</code> alike - then re-enters the map with the player seated where the save was made.</p>
   <p>Without the pack active the save lands in the base scene.</p>
 </section>
@@ -955,15 +955,15 @@ hangs = false                               # hung or wall-mounted: not on anyth
   <h3 id="gaps">Gaps</h3>
   <p>Three behaviours a map author can run into that the format does not yet cover:</p>
   <ul class="bullets">
-    <li><strong>Terrain.</strong> The water surface is flat (its waves are texture and foam animation, not vertex motion): the terrain draws through baked decoration cells, which neither host deforms per frame, so a <a href="expansion-pack-map-dressing.html#living-ground">ground motion</a> cannot reach it.</li>
-    <li><strong>Camera preset on an in-world entry.</strong> A map entered through an entrance or a Travel pick keeps the follow camera's distance; the map's <code>camera</code> preset applies on a host's direct entry (<code>--map</code>, a pack map row in the play page's scene list).</li>
-    <li><strong>NPC clips.</strong> A patrolling NPC with no <code>pause</code> keeps <code>walk_clip</code> at the ends of its legs: it sets out again on the next tick.</li>
+    <li>Terrain: the water surface is flat (its waves are texture and foam animation, not vertex motion): the terrain draws through baked decoration cells, which neither host deforms per frame, so a <a href="expansion-pack-map-dressing.html#living-ground">ground motion</a> cannot reach it.</li>
+    <li>Camera preset on an in-world entry. A map entered through an entrance or a Travel pick keeps the follow camera's distance; the map's <code>camera</code> preset applies on a host's direct entry (<code>--map</code>, a pack map row in the play page's scene list).</li>
+    <li>NPC clips: a patrolling NPC with no <code>pause</code> keeps <code>walk_clip</code> at the ends of its legs: it sets out again on the next tick.</li>
   </ul>
 </section>
 </section>
 
 <section class="doc-section" id="part-engine" data-doc="-">
-  <h2>Part 7: what the engine builds</h2>
+  <h2>Engine internals</h2>
   <p>Nothing in this part is written by the modder. It records what the engine makes of the file at entry, for a reader who wants to know why a map behaves like a retail scene.</p>
 
 <section class="doc-section" data-doc="the-synthetic-field-image">

@@ -1,7 +1,7 @@
 <header class="page-header">
   <div class="breadcrumb"><a href="../index.html">home</a> &middot; <a href="index.html">subsystems</a> &middot; <a href="script-vm.html">field / event VM</a> &middot; op 0x4C</div>
-  <h1>Field VM op <code>0x4C</code>: sixteen dispatchers in one opcode</h1>
-  <p class="lede"><code>0x4C</code> is the field script's grab-bag opcode. It carries the name MENU_CTRL and is not a menu: the byte after it picks one of sixteen small sub-dispatchers, and between them they paint walls into the walkability grid, steer the camera, tint and clone actors, wobble the floor, take items from the bag, spend casino coins, start movies and schedule escape timers. This is the reference for all sixteen; the rest of the VM is on the <a href="script-vm.html">field / event VM</a> page.</p>
+  <h1>Field VM op <code>0x4C</code></h1>
+  <p class="lede"><code>0x4C</code> is a field script opcode with many unrelated functions. Its recorded name is MENU_CTRL, but it does not control menus. The byte after it selects one of sixteen sub-dispatchers, which paint walls into the walkability grid, control the camera, tint and clone actors, move the floor, take items from the bag, spend casino coins, start movies and schedule escape timers. This page covers all sixteen; the rest of the VM is on the <a href="script-vm.html">field / event VM</a> page.</p>
 </header>
 
 <section class="doc-section" id="at-a-glance" data-doc="-">
@@ -97,7 +97,7 @@
     </tbody>
   </table>
   </div>
-  <p><strong>The row bounds carry an extra <code>+1</code> the column bounds do not.</strong> The painted rectangle is columns <code>[col0, col1 + 1)</code> and rows <code>[row0 + 1, row1 + 2)</code>. These edits layer over the disc-streamed base grid and are commonly gated behind story-flag tests: story-conditional terrain, such as a gate that opens after a boss.</p>
+  <p>The row bounds carry an extra <code>+1</code> the column bounds do not. The painted rectangle is columns <code>[col0, col1 + 1)</code> and rows <code>[row0 + 1, row1 + 2)</code>. These edits layer over the disc-streamed base grid and are commonly gated behind story-flag tests: story-conditional terrain, such as a gate that opens after a boss.</p>
 </section>
 
 <section class="doc-section" id="nibble-8" data-doc="-">
@@ -118,15 +118,15 @@
     </tbody>
   </table>
   </div>
-  <p><strong>A letter is a crawl in a talk.</strong> The plain <code>4C 80</code> rolls its pages on the context running it, and only the three read-a-letter talks use it: Maya's unfinished letter in Biron, Drake III's in the castle chest and Bon Saryu's on the desk in Ratayu. Each dims the screen, rolls the letter, waits for the last line to leave, lifts the dim and closes with one more line.</p>
-  <p><strong>There is no inn opcode.</strong> <code>4C 82</code> takes a literal slot, not &ldquo;every active member&rdquo;, and it is the primitive every <a href="inn.html">inn</a>, rest and infirmary script is built on; the charge is a separate gold gate and debit, so the price is per-scene script data.</p>
-  <p><strong>The halt-acquire is not a freeze.</strong> The bytes it hands the target are a face-target leg of the <a href="motion-vm.html">walk kernel</a>: the target turns toward a named actor over a frame budget, and the leg's last frame releases it. Cutscene records issue over a thousand of these - &ldquo;one character turns to another&rdquo; is exactly this op. Aimed at the player, the arm also holds the caller, so a cutscene waits on the player's turn. A placement's own spawn section can aim it at itself through the cross-context form - two of Sol Broadway's townspeople turn to the neighbour beside them this way as the scene loads.</p>
-  <p><strong>A turn toward someone walking reads them where they last stood.</strong> Each actor's leg runs on its own turn through the actor list, so if the one being faced walks later in the same frame, the turner aims at the spot it left. A seat op moves its actor to the back of the list, so in the lava tunnel's beat the character who walks up is always read one step behind by the one turning to watch, and the turn stops a few degrees short of where the newest position would have taken it.</p>
-  <p><strong>A turn toward someone a scripted arc carries reads this frame's flight.</strong> The arc's helper sits on the first actor list, ahead of every placement, so it has already written the frame's position when the turner's leg runs. In the credits' Soren camp a villager turns over 150 frames toward a Ra-Seru dropping in on a 162-frame arc, and the turn's last frame lands on the bearing of the arc 75 steps in (<code>0x4FD</code>); read a step behind, it would stop four units short.</p>
+  <p>A letter is a crawl in a talk. The plain <code>4C 80</code> rolls its pages on the context running it, and only the three read-a-letter talks use it: Maya's unfinished letter in Biron, Drake III's in the castle chest and Bon Saryu's on the desk in Ratayu. Each dims the screen, rolls the letter, waits for the last line to leave, lifts the dim and closes with one more line.</p>
+  <p>There is no inn opcode. <code>4C 82</code> takes a literal slot, not &ldquo;every active member&rdquo;, and it is the primitive every <a href="inn.html">inn</a>, rest and infirmary script is built on; the charge is a separate gold gate and debit, so the price is per-scene script data.</p>
+  <p>The halt-acquire is not a freeze. The bytes it hands the target are a face-target leg of the <a href="motion-vm.html">walk kernel</a>: the target turns toward a named actor over a frame budget, and the leg's last frame releases it. Cutscene records issue over a thousand of these - &ldquo;one character turns to another&rdquo; is exactly this op. Aimed at the player, the arm also holds the caller, so a cutscene waits on the player's turn. A placement's own spawn section can aim it at itself through the cross-context form - two of Sol Broadway's townspeople turn to the neighbour beside them this way as the scene loads.</p>
+  <p>A turn toward someone walking reads them where they last stood. Each actor's leg runs on its own turn through the actor list, so if the one being faced walks later in the same frame, the turner aims at the spot it left. A seat op moves its actor to the back of the list, so in the lava tunnel's beat the character who walks up is always read one step behind by the one turning to watch, and the turn stops a few degrees short of where the newest position would have taken it.</p>
+  <p>A turn toward someone a scripted arc carries reads this frame's flight. The arc's helper sits on the first actor list, ahead of every placement, so it has already written the frame's position when the turner's leg runs. In the credits' Soren camp a villager turns over 150 frames toward a Ra-Seru dropping in on a 162-frame arc, and the turn's last frame lands on the bearing of the arc 75 steps in (<code>0x4FD</code>); read a step behind, it would stop four units short.</p>
 </section>
 
 <section class="doc-section" id="nibble-9" data-doc="nibble-9-is-the-floor-height-ladder-not-a-fade">
-  <h2>Nibble 9: the floor-height ladder, not a fade</h2>
+  <h2>Nibble 9: floor-height ladder</h2>
   <p>The scene keeps a 16-entry ladder of floor elevations: the one ground height is interpolated from, and the one added to every placed object's height. Nibble 9 writes it.</p>
   <ul>
     <li><code>4C 9E</code> installs all sixteen rungs, and also the copy the follow camera samples - so an installed ladder moves the camera.</li>
@@ -134,7 +134,7 @@
     <li><code>4C 9F</code> retires every oscillator.</li>
   </ul>
   <p>The organic Seru interior's undulating floor is the clean example: its entry script installs a linear ramp, then issues <code>4C 90</code> over consecutive rungs with a rising phase - a travelling wave across the ladder. Two of the three oscillator sub-ops are dead code: <code>4C 91</code> and <code>4C 92</code> land on phases whose loop never terminates, and no shipped scene uses them.</p>
-  <h3>What a moving ladder moves</h3>
+  <h3>Effects of a moving ladder</h3>
   <p>Three readers see the live rungs, and placed objects are not among them:</p>
   <ul>
     <li><strong>The ground pass</strong> takes each ground cell&rsquo;s four corner tiers through the ladder every frame, so the ground deforms per vertex - the pulsing path and the flesh floors.</li>
@@ -172,7 +172,7 @@
   <p>Sub 0, <code>[4C, 50, model:u16]</code>, re-stages the actor on another mesh. An id below <code>0xF0</code> names the scene&rsquo;s model bank; one at or above it names the player bank.</p>
   <p>A swap lasts as long as the actor it re-staged, which is one map install. Every placement&rsquo;s actor is allocated fresh on each scene load from its placement header&rsquo;s model, so no swap reaches the next scene, a return from battle included.</p>
   <p>The port keeps live models per placement slot rather than per actor and clears them on every scene entry. Kept, a slot would name the previous scene&rsquo;s model in the new scene&rsquo;s bank - after a beat in Uru Mais, the Buma villagers in the same slots would draw a floor pelt from Buma&rsquo;s bank, and one of them would walk its loop as it.</p>
-  <h3>Sub 1 of nibble 5: the seat binds its move clip</h3>
+  <h3>Nibble 5, sub 1: placement and clip</h3>
   <p><code>[4C, 51, x, z, depth, move_id]</code> is a seat, not a walk: no walk kernel is armed. On the actor the op resolves (the executing context, or a cross-context target), the arm writes four things in order:</p>
   <figure class="diagram">
     <svg viewBox="0 0 880 200" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="The four writes of op 4C 51. One: the depth byte's bit 7 sets or clears the party-bank bit, which routes clip ids through the party locomotion bank. Two: the anim control drops hold, clamp and reverse so the new clip loops forward. Three: the actor is teleported to the tile centre, its heading taken from the compass table, with a floor re-sample when its flags ask for one. Four: the move id binds as a clip; on the player it becomes the clip base, on anyone else the clip is re-bound and restarted whatever was playing.">
@@ -203,7 +203,7 @@
     <li>party members seated at a bridge get their walk clips before the compass legs walk them up it.</li>
   </ul>
   <p>The port writes the bit, the mask and the clip slot on every NPC arm (<code>FieldHostImpl::run_to_tile</code>) and binds the clip at the op itself, so a script line that waits for the seated clip to finish waits for the right one. It also raises the clip cue on the cross-context arm. One difference remains: the port&rsquo;s cue skips a re-request of the clip already playing, where retail&rsquo;s restarts it.</p>
-  <p><strong>The player takes the bit too.</strong> Rugi&rsquo;s portal beat flies the party into Rogue&rsquo;s Tower with three seats at depth <code>04</code>: Vahn on scene clip 7, Noa on 33, Gala on 16, each a flight pose from the tower&rsquo;s own clip bank. The record raises the hero&rsquo;s bit again before it lands him on idle; left on, the bit would stride clip 7 into his locomotion bank and fly him in on a landing pose.</p>
+  <p>The player takes the bit too. Rugi&rsquo;s portal beat flies the party into Rogue&rsquo;s Tower with three seats at depth <code>04</code>: Vahn on scene clip 7, Noa on 33, Gala on 16, each a flight pose from the tower&rsquo;s own clip bank. The record raises the hero&rsquo;s bit again before it lands him on idle; left on, the bit would stride clip 7 into his locomotion bank and fly him in on a landing pose.</p>
   <p>The port writes the bit on the player arm, which some two dozen other cutscenes of the same shape also rely on. It treats a player whose height a script holds as carried rather than walked, so the landing drift plays the idle the script names instead of a walk.</p>
 </section>
 
@@ -237,7 +237,7 @@
 </section>
 
 <section class="doc-section" id="others" data-doc="-">
-  <h2>The rest, briefly</h2>
+  <h2>Remaining nibbles</h2>
   <ul>
     <li id="0x4c-nibble-1-sub-3---the-field-clear-colour"><strong>Nibble 1</strong> - global write, screen tint, the field clear colour, and an actor clone.</li>
     <li><strong>Nibble 2</strong> - one arm: the camera-octant setter that rotates what the D-pad means.</li>
@@ -256,13 +256,13 @@
 </section>
 
 <section class="doc-section" id="resolved-actor" data-doc="which-sub-ops-act-on-the-resolved-actor">
-  <h2>Aimed at someone else, it acts on them</h2>
+  <h2>Cross-context use</h2>
   <p>Any <code>4C</code> op can carry a target id (<code>CC &lt;id&gt; ..</code>). The dispatcher looks the id up before the sub-op runs and swaps that actor in as the one the arm works on, so the sub-ops that touch an actor&rsquo;s own words land on the <em>named</em> actor: its scale, speed, height, tilt and head turn, heading, model, seat, tint, clip words, the copy of the player&rsquo;s spot, and the box test of where it stands. Sub-ops that work on the camera, the screen, the bag or the script&rsquo;s own flow ignore the target.</p>
   <p>Door and switch records use this to stage the NPCs around them. At the Shadow Gate the gate&rsquo;s records hide Gi Delilas and grow him back in, tint him, and set Noa and Gala down on Vahn&rsquo;s spot; the inn counter in the Ancient Wind Cave turns its keeper&rsquo;s head. Talks do it too, in Rim Elm, the Fire Path and the Usha Research Center. The port&rsquo;s cutscene runner always ran such ops on the named actor; the door and talk runners ran them on their own record, so the NPC never hid, moved, tilted or looked anywhere. Both now hand them to the NPC.</p>
 </section>
 
 <section class="doc-section" id="port" data-doc="port-notes,evidence">
-  <h2>In the port, and how it is known</h2>
+  <h2>Port and evidence</h2>
   <p>The dispatcher lives in <code>legaia_engine_vm::field</code> (<code>step/menu_ctrl/</code>), with one <code>FieldHost</code> hook per sub-cluster implemented over the world by <code>FieldHostImpl</code>. Feature homes include the reflection controller, the actor clone, the morph-weight apply, the casino coin bank, the escape timer, the step-counter reroll and the camera-zone requests.</p>
   <p>Every arm address and width on this page comes from the disassembly of the field VM, not the decompiled C - which rendered several arms wrongly: absolute jumps that are relative skips, halts that advance from a branch delay slot, and <code>TAKE_ITEM</code> as a menu poll. Disc usage comes from the <a href="../tooling/field-op-census.html">field-op census</a>, taken at decoded instruction boundaries. Live captures confirm the reflection controllers and the clear colour.</p>
 </section>

@@ -20,7 +20,7 @@ field's [draw order](link-order.md#the-field-sorts-by-each-primitives-link). The
   (`gte_place_prim`, from `camera_frame::gte_saturation`'s `H` and `sz_per_w`,
   on the field, the overworld and in battle)
   ([renderer](../renderer/limits.md#whole-units-inside-the-limits)).
-- **Sub-pixel vertex snap ("vertex jitter").** Clip-space `x`/`y` are
+- Sub-pixel vertex snap ("vertex jitter"). Clip-space `x`/`y` are
   truncated onto the 320 x 240 stage's pixel grid (rows top-down), whatever
   scale the host draws the stage at - the GTE's `SX` / `SY` are an
   arithmetic-shift floor ([renderer](../renderer.md)). That gives the
@@ -56,10 +56,10 @@ field's [draw order](link-order.md#the-field-sorts-by-each-primitives-link). The
   Under the PCSX-Redux texel rule the dither and the Gouraud blend foreground
   take that emulator's table instead, an instrument for its captures
   ([retail-compare](../../tooling/retail-compare/divergence.md#a-pcsx-redux-frame-keeps-what-the-console-floors)).
-- **TSB / CBA flat shading per primitive.** Texture page and CLUT base
+- TSB / CBA flat shading per primitive. Texture page and CLUT base
   remain `@interpolate(flat)` so each triangle samples from the same
   page and palette, matching `GP0(0x24)` semantics.
-- **PSX texture blending - the lighting.** Retail runs *no light source* on
+- PSX texture blending - the lighting. Retail runs *no light source* on
   the field path: its two TMD renderers issue exactly one GTE colour op
   between them (`DPCS`, the depth cue) and never an `NC*` op, so the
   shading is baked into each prim's colour word and applied by the GPU as
@@ -97,7 +97,7 @@ that lands the GPU's truncating 5-bit result
 depth, and run after all opaque scene draws. `blend_apply` is the CPU
 mirror the blend-state mapping is unit-tested against.
 
-**Untextured prims are the exception.** Untextured (`F*`/`G*`) ABE prims
+Untextured prims are the exception. Untextured (`F*`/`G*`) ABE prims
 have no per-texel STP gate - they blend *all* their pixels.
 `upload_color_mesh_blended` carries that state in a per-vertex blend
 word (same ABE/ABR bit positions, `psx_blend::pack_blend_word`); with
@@ -109,7 +109,9 @@ texpage register holds when it reaches them ([below](#the-gpu-carries-its-draw-m
 which is mode 0 for every untextured semi prim the port draws, so the caller
 packs `0`; plain `upload_color_mesh` keeps every prim opaque.
 
-### The GPU carries its draw mode
+<a id="the-gpu-carries-its-draw-mode"></a>
+
+### Carried draw mode
 
 The GPU keeps one draw mode across the packet stream, and a packet that does not
 set a field draws with what the stream left in it. The texpage register (page,
@@ -133,7 +135,7 @@ untextured semi prim follows an `E1` or a textured prim at ABR `0`: the
 overworld pointer (`world_map_display_map01_retail`), the screen washes and
 fades.
 
-**A battle body's untextured half.** The body draw `FUN_80048A08` hands every
+A battle body's untextured half. The body draw `FUN_80048A08` hands every
 group of the body's TMD to the prim dispatcher, the `F*` / `G*` ones to its
 untextured leaves, while the textured builders (`tmd_to_vram_mesh_posed_rot`,
 the rest mesh) skip a prim with no UVs. So both hosts draw the untextured groups
@@ -187,7 +189,7 @@ vsyncs; the arm prices its own work once the line's read ends, and the step
 falls within four vsyncs of retail's (the film `.970`, `.941` held at the table,
 [where a line's clamp ends](../battle-stage-camera/frame-cost-cd.md#where-a-lines-clamp-ends)).
 
-**A draw can force semi-transparency on every prim.** Retail's prim
+A draw can force semi-transparency on every prim. Retail's prim
 dispatcher `FUN_80043390` reads the actor's colour word (`+0x74`) top byte as
 primitive flags and ORs them into every packet it builds: bit 31 into the
 command's semi-transparency bit (`0x80043510..0x8004351C`), bits 24..=25 into
@@ -205,8 +207,8 @@ non-zero ABR blends in the forced mode rather than the OR of the two (the one
 forced mode on the disc, `3`, absorbs any OR). The browser page does the same
 with `u_force_semi` and a placement's `forceSemi`.
 
-**Ordering mirrors the retail ordering table, at per-primitive
-granularity.** Every semi prim of every semi-carrying draw (textured and
+Ordering mirrors the retail ordering table, at per-primitive
+granularity. Every semi prim of every semi-carrying draw (textured and
 untextured in one shared sequence) is keyed by its model-space
 centroid's clip-space `w` under the draw's MVP
 (`psx_blend::prim_depth_key`). By linearity of the MVP that equals the
@@ -264,7 +266,7 @@ one-colour trousers truncated where the window dithers them, one 5-bit level on 
 pixel of a posed party body. With the tag the two walks read `0.00%` of pixels apart at a zero
 threshold (`lamp_walk`'s worst frame `0.02%`, `cave_walk`'s `0.01%`).
 
-**The screen-space pass dithers its polygons too.** The GPU dithers a
+The screen-space pass dithers its polygons too. The GPU dithers a
 `POLY_G4` and a `POLY_GT4` as it writes them, opaque or not. The console dithers a
 `POLY_FT4` as well, so a flat textured quad linked behind the 2D chrome (a fog
 sheet) carries `screen_prim::FLAG_BLENDED_POLY`, which only the console's table
@@ -284,7 +286,7 @@ for `FS_SCREEN_PRIM`'s `opaqueOut`, the console's table under the game's dither
 word. A test evaluates both shaders over every cell of the matrix
 (`both_hosts_dither_a_gouraud_screen_quads_opaque_write_alike`).
 
-**A blended Gouraud polygon under a lowered dither bit has its own routine.** Every
+A blended Gouraud polygon under a lowered dither bit has its own routine. Every
 pixel goes through `getTextureTransColShadeX`, which works on the packed 15-bit word:
 green and blue keep the fractions red drops, so a mode-2 subtrahend rounds up on those
 two channels, and mode 0 halves the texel ahead of the modulate. A flat polygon takes
@@ -297,7 +299,7 @@ dither bit, so it carries `screen_prim::FLAG_CHROME` and neither table reaches i
 The slot machine's rules page is the case: its window is `POLY_GT4` marble tiles in
 bucket `1` behind `0xE100001E`.
 
-**The dialogue window's fill raises the bit again.** `FUN_8002C69C` links its own
+The dialogue window's fill raises the bit again. `FUN_8002C69C` links its own
 draw mode with dither on (`SetDrawMode(p, 0, 1, 0x1E)`, the `jal` at `0x8002FEE4`)
 ahead of two identical mode-0 `POLY_G4`s, then lowers it for the border
 (`0x8002FF44`). Two dithered halvings on 5-bit channels come to `(B + 3F) >> 2`.

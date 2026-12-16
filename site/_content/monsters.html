@@ -247,7 +247,7 @@ canvas.mesh-viewer-canvas:active { cursor: grabbing; }
 <header class="page-header">
   <div class="breadcrumb"><a href="index.html">home</a> · enemy table</div>
   <h1>Enemy table</h1>
-  <p class="lede">Every monster you can fight in Legend of Legaia - its stats, the item it drops, what you can steal from it, and its 3D battle model - decoded from your own disc image in the browser. Click any row to spin its model. No game data ships with this site; your <code>.bin</code> never leaves your machine.</p>
+  <p class="lede">Every monster in Legend of Legaia, with its stats, the items it drops, what you can steal from it and its 3D battle model. The page reads them from your own disc image in the browser, and nothing is uploaded. Click a row to see the model.</p>
 </header>
 
 <div class="disc-bar">
@@ -338,71 +338,104 @@ canvas.mesh-viewer-canvas:active { cursor: grabbing; }
 
 <section class="doc-section" id="how-to-read">
   <h2>How to read the table</h2>
-  <p>Click a column header to sort (on a phone, use the <strong>Sort</strong> control), type in the filter box to narrow by name, id, drop / steal item or spell, and narrow further by how the enemy is met or by element. Each row keeps to the numbers you compare; click it to open its battle model and the long-tail facts - magic attacks with their MP cost, the Seru side-effects that can land, and what the victory banner actually pays. The stat columns show what you actually fight - see the note on the international release below.</p>
+  <p>Click a column header to sort (on a phone, use the <em>Sort</em> control). Type in the filter box to search by name, id, item or spell, or filter by the kind of fight or by element. Click a row to open the battle model, the magic attacks with their MP cost, the Seru side effects that work on the enemy, and the EXP and gold you receive. The stat columns show the values used in battle, which differ from the values on the disc (<a href="#fight-stats">why</a>).</p>
   <dl class="kv">
     <dt><strong>ATK</strong></dt>
     <dd>Physical offense.</dd>
     <dt><strong>UDF / LDF</strong></dt>
-    <dd>Upper and lower defense - a high attack meets UDF, a low attack meets LDF.</dd>
+    <dd>Upper and lower defense, against high and low attacks.</dd>
     <dt><strong>INT</strong></dt>
-    <dd>Magical damage and magic defense; also seeds the hit / evade roll.</dd>
+    <dd>Magical damage and magic defense. It is also used in the hit and evade roll.</dd>
     <dt><strong>SPD</strong></dt>
     <dd>Battle turn order.</dd>
     <dt><strong>AGL</strong></dt>
     <dd>The action gauge the enemy spends to act each round (the in-game "Power Up" buff raises it).</dd>
     <dt><strong>Elem</strong></dt>
-    <dd>The monster's element. Its effect on damage is small: same element 96%, opposed element 104%, anything else 100% - and an Art applies it twice.</dd>
+    <dd>The monster's element. Its effect on damage is small: 96% for the same element, 104% for the opposed element and 100% otherwise. An Art applies it twice.</dd>
     <dt><strong>Boss / story / both tag</strong></dt>
-    <dd>The game keeps <strong>one switch per fight</strong>, read off the formation row on the disc (or set outright when the story starts the fight from its own script). When it is on, three things follow: <strong>you cannot run away</strong>, the enemies get the stronger stat boost, and the side-effect checks below apply. Every boss and story fight captured so far has it on (Gaza, Cort), every random encounter has it off - so the quick test in play is whether the game lets you escape. This page calls fights with the switch on <em>boss</em> fights. <em>boss</em>: met only in rows with the switch on, or started from script. <em>random</em>: in rows a region can roll. <em>story</em>: started by the story, but on a row whose switch is off - a handful of fights sit there and run under the random-encounter rules (not yet confirmed in play). <em>both</em>: appearances of each kind. A random-only enemy is the common case and carries no tag; the <strong>Met</strong> filter in the toolbar picks out any one kind. There is no per-monster boss byte; the switch belongs to the fight.</dd>
+    <dd>Each fight has a no-escape switch, which the game reads from the fight's row on the disc or sets from a story script. When it is on, you cannot run away, the enemies get the stronger stat boost, and the side-effect checks below apply. The boss fights captured so far (Gaza, Cort) have it on, and every captured random encounter has it off, so in play you can tell by whether the game lets you escape. The switch belongs to the fight, and no byte in a monster's record marks it as a boss. The tags are:
+      <ul class="bullets">
+        <li><em>boss</em>: met only with the switch on, or in a fight started from a script</li>
+        <li><em>story</em>: started by the story, with the switch off. A few fights are like this, and they use the random-encounter rules (not yet confirmed in play)</li>
+        <li><em>both</em>: met both ways</li>
+        <li>no tag: met only in random encounters</li>
+      </ul>
+      The <em>Met</em> filter above the table selects one kind.</dd>
     <dt><strong>Seru side-effects</strong> (row panel)</dt>
-    <dd>Which of the six stat debuffs your Seru magic can put on this enemy, in the fight it is met in. Every random-encounter enemy shows the same set (all stack, AGL lands once), so the chips live in the row panel rather than on every row. A <strong>solid</strong> chip: every cast lands and the drops stack. A <strong>dashed</strong> chip: the first cast lands, and every later cast of that element prints "No effect." for the rest of the battle. A <strong>struck-through</strong> chip never lands. Hover a chip for the reason; the panel also sets both fight classes side by side. The rules are in the section below.</dd>
+    <dd>Which of the six stat reductions your Seru magic can put on this enemy, in the kind of fight it is met in. A solid chip lands on every cast, and repeated casts add up. A dashed chip lands once, and later casts of that element print "No effect." for the rest of the battle. A struck-through chip never lands. Hover over a chip for the reason. The panel also lists both kinds of fight side by side. Every random-encounter enemy has the same set: all of them add up except AGL, which lands once. <a href="#side-effects">Seru side effects</a>, below, has the rules.</dd>
     <dt><strong>EXP / Gold</strong></dt>
-    <dd>Base rewards as stored on the disc record - the same bytes on the USA and PAL discs. What the victory banner pays is smaller, and by how much depends on the executable, not the disc data. <strong>NTSC-U</strong>: EXP is summed over the dead enemies, cut to 3/4, then split evenly among the living party (rounded up); gold is summed as half of each record value, +25% if a living member carries the Golden Book, then halved again - so a lone enemy pays a quarter of its record gold (5/16 with the book). <strong>JP and PAL</strong> (the Japanese original and the FR/DE/IT executables): the EXP cut and the second gold halving are absent - the party splits the whole EXP and receives half the record gold (5/8 with the book). Zeto (8000 G, 9000 EXP): NTSC-U banner 2000 G and 2250 EXP each for three, JP and PAL 4000 G and 3000 EXP each. Open a row for its paid numbers; formulas in <a href="subsystems/battle-formulas.html#victory-spoils">battle formulas</a>.</dd>
+    <dd>The base rewards on the disc, which are the same on the USA and PAL discs. The amount you receive is smaller, and depends on the version of the game:
+      <div class="table-wrap">
+      <table class="compact">
+        <thead><tr><th>Version</th><th>EXP</th><th>Gold</th><th>Zeto (9000 EXP, 8000 G), three living members</th></tr></thead>
+        <tbody>
+          <tr><td>USA (NTSC-U)</td><td>3/4 of the sum over the defeated enemies, split evenly among the living party, rounded up</td><td>Half of each record value, +25% if a living member has the Golden Book, then halved again: a quarter for a single enemy (5/16 with the book)</td><td>2250 EXP each, 2000 G</td></tr>
+          <tr><td>Japanese and PAL (FR/DE/IT)</td><td>The whole sum, split the same way</td><td>Half of the record value (5/8 with the book)</td><td>3000 EXP each, 4000 G</td></tr>
+        </tbody>
+      </table>
+      </div>
+      A row's panel shows the amounts paid. The formulas are in <a href="subsystems/battle-formulas.html#victory-spoils">battle formulas</a>.</dd>
     <dt><strong>Drop</strong></dt>
     <dd>The item the enemy can leave behind, and the chance.</dd>
     <dt><strong>Steal</strong></dt>
-    <dd>What the Evil God Icon takes (item + chance). Steals come from a separate table in the game executable, not from the monster's record - which is why a monster's steal and drop usually differ.</dd>
+    <dd>The item the Evil God Icon takes, and the chance. Steals come from a separate table in the game's executable, so they usually differ from the drop in the monster's record.</dd>
     <dt><strong>Magic</strong></dt>
-    <dd>The enemy's named spells; their MP costs are in the row panel. On narrower screens the column gives way and the spells are listed in the panel only.</dd>
+    <dd>The enemy's named spells. Their MP costs are in the row panel. On narrow screens the spells are listed only in the panel.</dd>
   </dl>
-  <p class="hint">Names for spells, drops and steals resolve from a full disc image; a raw <code>PROT.DAT</code> shows raw ids instead, and no steal column - that table lives in the executable, not in PROT.DAT.</p>
+  <p class="hint">Names need a full disc image. A raw <code>PROT.DAT</code> shows ids instead of names and has no steal column, because those tables are in the executable.</p>
 
   <div class="notice">
-    <div class="notice-title">The stats you fight depend on the kind of fight</div>
-    <p>The <strong>ATK / UDF / LDF / INT</strong> columns default to <em>in-battle</em> values, because the raw record on the disc is not what you fight: the battle loader boosts those four stats as it installs each enemy, and it has two profiles. A <strong>boss fight</strong> (the no-escape switch on, see the <strong>boss / story / both tag</strong> above) installs ATK ×5/4, UDF ×2, LDF ×2, INT ×9/8; a <strong>random encounter</strong> installs ATK ×1, UDF ×7/4, LDF ×7/4, INT ×5/4 (HP, MP, AGL and SPD are never changed). Both are pinned from save states - Gaza and Cort carry the switch and the first profile, every random-encounter capture the second. The table shows each enemy the way it is met (its tag beside the name, or none for a random encounter); the <strong>Stats</strong> selector switches to the raw record. Only one enemy on the disc is met both ways (Kemaro, in four boss rows and eight random rows): its row shows the random-encounter values, and its expanded panel shows both. Walkthrough bestiaries list the boss-fight numbers for every enemy, which overstates a random native's defence by 8/7. The boost is an <strong>NTSC-U</strong> addition: the Japanese original and the three PAL executables (FR/DE/IT) copy the record into the fight untouched - no boss switch, no profile - so a JP or PAL Zeto fights at the raw 108 / 95 / 76 / 117 while the USA disc's Zeto fights at 135 / 190 / 152 / 131. The cross-region difficulty difference itself (NTSC-U retail hitting harder than the raw record) was first surfaced by <strong>Zetopheonix</strong>.</p>
-  </div>
+    <div class="notice-title" id="fight-stats">Stats on the disc and in battle</div>
+    <p>The USA game raises four stats when it loads an enemy into a battle. HP, MP, AGL and SPD do not change.</p>
+      <div class="table-wrap">
+      <table class="compact">
+        <thead><tr><th>Fight</th><th>ATK</th><th>UDF</th><th>LDF</th><th>INT</th></tr></thead>
+        <tbody>
+          <tr><td>Boss fight (no-escape switch on)</td><td>×5/4</td><td>×2</td><td>×2</td><td>×9/8</td></tr>
+          <tr><td>Random encounter</td><td>×1</td><td>×7/4</td><td>×7/4</td><td>×5/4</td></tr>
+        </tbody>
+      </table>
+      </div>
+      <p>The table shows each enemy as it is met, and the <em>Stats</em> selector switches to the values on the disc. Both rows were confirmed from save states: Gaza and Cort have the switch and the first set, and every random-encounter capture has the second. Only Kemaro is met both ways, in four boss rows and eight random rows. Its row shows the random-encounter values, and its panel shows both.</p>
+      <p>Published walkthroughs list the boss-fight numbers for every enemy, which overstates the defence of a random-encounter enemy by 8/7.</p>
+      <p>The Japanese version and the three PAL executables (FR/DE/IT) have no boost, so their enemies use the values on the disc. Zeto's ATK / UDF / LDF / INT there are 108 / 95 / 76 / 117, and 135 / 190 / 152 / 131 in the USA version. Zetopheonix was the first to report this regional difference.</p>
+    </div>
 </section>
 
 <section class="doc-section" id="side-effects">
-  <h2>Seru-magic side-effects: what a boss is really "immune" to</h2>
-  <p>Every Seru spell at magic level 3 or more does something besides damage: it shaves a percentage off one of the target's stats, chosen by the summoned creature's element. The size is the same for every element and depends only on the spell's magic level: <strong>5%</strong> at level 3-4, <strong>10%</strong> at 5-6, <strong>15%</strong> at 7-8, <strong>20%</strong> at 9. The light spells cure the party instead, on the same ladder (cure class 1 to 4).</p>
+  <h2>Seru side effects</h2>
+  <p>From magic level 3, every Seru spell also lowers one of the target's stats by a percentage. The summoned creature's element sets which stat. The percentage depends only on the magic level: 5% at level 3-4, 10% at 5-6, 15% at 7-8 and 20% at 9. The light spells cure the party instead, on the same scale (cure class 1 to 4).</p>
   <table class="layout narrow">
     <thead><tr><th>Element</th><th>Spells</th><th>Effect on the target</th></tr></thead>
     <tbody>
-      <tr><td>earth</td><td>Mushura, Kemaro, Iota</td><td><strong>DEF down</strong> (UDF and LDF)</td></tr>
-      <tr><td>water</td><td>Gizam, Freed, Slippery</td><td><strong>AGL down</strong> (the action gauge)</td></tr>
-      <tr><td>fire</td><td>Gimard, Zenoir, Gola Gola</td><td><strong>ATK down</strong></td></tr>
-      <tr><td>wind</td><td>Swordie, Nova, Barra</td><td><strong>SPD down</strong></td></tr>
-      <tr><td>thunder</td><td>Theeder, Viguro, Gilium</td><td><strong>INT down</strong></td></tr>
+      <tr><td>earth</td><td>Mushura, Kemaro, Iota</td><td>DEF down (UDF and LDF)</td></tr>
+      <tr><td>water</td><td>Gizam, Freed, Slippery</td><td>AGL down (the action gauge)</td></tr>
+      <tr><td>fire</td><td>Gimard, Zenoir, Gola Gola</td><td>ATK down</td></tr>
+      <tr><td>wind</td><td>Swordie, Nova, Barra</td><td>SPD down</td></tr>
+      <tr><td>thunder</td><td>Theeder, Viguro, Gilium</td><td>INT down</td></tr>
       <tr><td>light</td><td>Vera, Orb, Spoon</td><td>a cure on the party, not a debuff</td></tr>
-      <tr><td>dark</td><td>Puera</td><td><strong>MP down</strong> (current MP)</td></tr>
+      <tr><td>dark</td><td>Puera</td><td>MP down (current MP)</td></tr>
     </tbody>
   </table>
-  <p class="hint">Nighto, Aluru and the Ra-Seru spells have no side-effect at all. A level-1 or level-2 spell has none either, and shows no banner.</p>
-  <p>There is <strong>no per-enemy immunity table for these stat debuffs</strong>: the monster record has no such field, and no battle code reads one. What plays as immunity comes from one check the game makes before applying the effect, and from the kind of fight you are in. (One byte in the record <em>is</em> read as a resist gate, but by three summons rather than by the debuff path &mdash; Nighto and Aluru abandon their instant-death / status outcome against any enemy whose model uses a double-width texture page, and Zenoir uses the same test for an effect on enemies that are already down. That covers most large boss models and a few ordinary families, but not the three Berserkers, which <a href="writeups/glitches/status-and-damage.html#berserker-instant-death">can be killed outright</a>. That byte records the texture width, not an immunity.)</p>
-  <dl class="kv">
-    <dt><strong>The check</strong></dt>
-    <dd>Before applying a debuff, the game compares the target's current base stat with the value on its disc record. Equal: the effect goes through. Different: it prints <strong>"No effect."</strong> A debuff that lands changes that base stat, so the same debuff cannot pass the check a second time. That is what <em>once</em> means in the table: the first cast works, and every later cast of that element says "No effect." for the rest of the battle.</dd>
-    <dt><strong>Random encounters</strong></dt>
-    <dd>The check is skipped for everything except AGL, so every cast lands and the drops <em>stack</em>: two level-5 Gimard casts leave ATK at 81% of where it started, a third at 73%. AGL-down is checked in every kind of fight and so lands once.</dd>
-    <dt><strong>Boss fights</strong> (the no-escape switch on)</dt>
-    <dd>Two things change. First a roll: four casts in five are thrown away before the check, unless the spell is light or the enemy is <em>weak</em> to it (thunder against earth / water / fire / wind enemies, or the opposite element: earth&harr;wind, water&harr;fire, light&harr;dark). Then the check runs for every element - and the battle loader already raised a boss's ATK, DEF and INT when it set the fight up (the boost profile in the notice above), so for those three stats the base and the record differ before you cast anything. <strong>ATK-down, DEF-down and INT-down never land on a boss.</strong> SPD and AGL are not boosted, so they land once. MP-down is checked against a value the effect never changes, so it lands on every cast that survives the roll. That is the pattern players notice as "SPD-down works but ATK-down never does".</dd>
-    <dt><strong>Worked example</strong></dt>
-    <dd>Against Gaza with Swordie at magic level 5: the first cast that gets past the roll lowers SPD by 10%. Cast Swordie again and the game says "No effect.", because SPD no longer matches the record. Gimard at any level says "No effect." from the first cast, because Gaza's ATK was boosted ×5/4 at load. Puera keeps taking 10% of Gaza's current MP on every cast that survives the roll. Against a random Gobu Gobu, every Swordie and every Gimard cast lands, and each one lowers the stat again.</dd>
-  </dl>
+  <p class="hint">Nighto, Aluru and the Ra-Seru spells have no side effect. A level-1 or level-2 spell has none either, and shows no banner.</p>
+  <p>Whether the reduction lands depends on the kind of fight and on one check. Before it applies the effect, the game compares the target's current base stat with the value on its disc record. If they are equal, the effect goes through. If they differ, the game prints "No effect.". A reduction that lands changes the base stat, so the same effect cannot pass the check a second time.</p>
+
+  <h3 id="side-effects-random">Random encounters</h3>
+  <p>The check is skipped for everything except AGL. Every cast lands, and repeated casts add up: two level-5 Gimard casts leave ATK at 81% of its starting value, and a third leaves 73%. AGL is checked in every kind of fight, so it can be lowered once.</p>
+
+  <h3 id="side-effects-boss">Boss fights</h3>
+  <p>In a fight you cannot run from, two rules change:</p>
+  <ol>
+    <li>Four casts in five have no side effect, decided by a random roll before the check. The roll is skipped for light spells and when the enemy is weak to the spell: thunder against earth, water, fire or wind, or the opposite element (earth&harr;wind, water&harr;fire, light&harr;dark).</li>
+    <li>The check then runs for every element. Loading the fight has already raised the boss's ATK, DEF and INT, so they differ from the record before the first cast, and lowering them never works. SPD and AGL are not raised, so each can be lowered once. MP is checked against a value that the effect does not change, so it can be lowered on every cast that passes the roll.</li>
+  </ol>
+  <p>For example, against Gaza with Swordie at magic level 5, the first cast that passes the roll lowers SPD by 10%. Later casts print "No effect.", because SPD no longer matches the record. Gimard prints "No effect." from the first cast at any level, because Gaza's ATK was raised ×5/4. Puera takes 10% of Gaza's current MP on every cast that passes the roll. Against a Gobu Gobu in a random encounter, every Swordie and Gimard cast lands and lowers the stat again.</p>
+
+  <h3 id="side-effects-immunity">Immunity</h3>
+  <p>The monster record has no immunity field for these effects, and no battle code reads one. One byte of the record does act as a resistance, for three summons and not for the stat reductions: Nighto and Aluru give up their instant-death or status effect against an enemy whose model uses a double-width texture page, and Zenoir uses the same test for an effect on enemies that are already down. The byte records the texture width. It covers most large boss models and a few ordinary families, but not the three Berserkers, which <a href="writeups/glitches/status-and-damage.html#berserker-instant-death">can be killed outright</a>.</p>
   <div class="see-also">
     <span class="see-also-label">Reference</span>
-    <a href="subsystems/battle-formulas.html#seru-side-effects">Battle formulas - Seru-magic side-effects</a>
+    <a href="subsystems/battle-formulas.html#seru-side-effects">Battle formulas - Seru magic side effects</a>
     <a href="formats/encounter.html#flags-byte">Encounter rows and the no-escape switch</a>
     <a href="magic.html#side-effects">Seru magic - side-effects by spell</a>
   </div>
@@ -417,12 +450,12 @@ canvas.mesh-viewer-canvas:active { cursor: grabbing; }
 </section>
 
 <details class="about-data">
-  <summary>About this data &mdash; the monster archive, the 3D models, animations, downloads</summary>
+  <summary>About this data: the monster archive, models, animations and downloads</summary>
   <div class="about-body">
   <h3>Where it comes from</h3>
-  <p>The whole roster lives in one LZS-compressed archive on the disc - the game's <code>monster_data</code> file. Each enemy id maps to a fixed slot holding a stat record, the 3D model and its animations; this page decodes it with the same parser the native tools use, compiled to WebAssembly. Your disc is cached locally and shared across pages, so it auto-loads on reload - use <em>Forget</em> to clear.</p>
+  <p>The monsters are in one LZS-compressed archive on the disc, the game's <code>monster_data</code> file. Each enemy id has a fixed slot with a stat record, the 3D model and its animations. This page reads it with the same parser as the native tools, compiled to WebAssembly. The browser keeps a copy of the disc for the other pages on this site; <em>Forget</em> removes it.</p>
   <div class="cli"><code>asset monster-archive extracted/PROT/0867_battle_data.BIN</code></div>
-  <p class="hint">The player characters' battle data is a <em>different</em> set of files (one per character) - see <a href="characters.html">characters</a>.</p>
+  <p class="hint">The player characters' battle data is in other files, one per character. See <a href="characters.html">characters</a>.</p>
   <div class="see-also">
     <span class="see-also-label">Reference</span>
     <a href="formats/monster-animation.html">Monster archive &amp; animation</a>
@@ -432,15 +465,15 @@ canvas.mesh-viewer-canvas:active { cursor: grabbing; }
   </div>
 
   <h3>The 3D model</h3>
-  <p>Click any row to spin its <strong>battle model</strong> - textured and shaded straight from your disc, the model the battle camera shows. 186 of the 194 ids carry one (the rest are filler slots).</p>
+  <p>Click a row to see the enemy's battle model, textured and shaded from your disc. 186 of the 194 ids have a model. The rest are filler slots.</p>
   <div class="cli"><code>asset monster-archive … --id N --obj enemy.obj --texture-png enemy.png</code></div>
 
   <h3>Animations</h3>
-  <p>Every action an enemy can play - idle, move cycle, and each spell or special - ships as its own keyframe stream in the same archive. When a monster carries more than one, toggle buttons appear beside the model.</p>
+  <p>Each action of an enemy (idle, movement, and each spell or special attack) is a separate keyframe stream in the same archive. When there is more than one, buttons beside the model switch between them.</p>
   <div class="cli"><code>asset monster-archive … --id N --anim</code></div>
 
   <h3>Download</h3>
-  <p>The <strong>Download .glb</strong> button packs the selected enemy - mesh, baked texture and all of its animations - into a single binary <a href="https://www.khronos.org/gltf/">glTF</a> file that drops straight into Blender, three.js or any glTF tool. The same export is available offline from the CLI.</p>
+  <p><em>Download .glb</em> saves the selected enemy, with its mesh, texture and animations, as one binary <a href="https://www.khronos.org/gltf/">glTF</a> file for Blender, three.js or any glTF tool. The command line has the same export:</p>
   <div class="cli"><code>asset monster-archive … --id N --glb enemy.glb</code></div>
   <div class="see-also">
     <span class="see-also-label">Reference</span>

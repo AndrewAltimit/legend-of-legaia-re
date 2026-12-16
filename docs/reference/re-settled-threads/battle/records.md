@@ -81,7 +81,7 @@ Owning page: [`level-up.md`](../../../subsystems/level-up.md#stat-gains).
 *Status:* resolved
 
 The monster archive is **PROT entry `0867_battle_data`** (extended footprint; the 15.9 MB archive
-lives in the entry's trailing-gap sectors). Retail-semantically it is the `monster_data` block: the
+is in the entry's trailing-gap sectors). Retail-semantically it is the `monster_data` block: the
 define `monster_data 869` names extraction entry 867 under the raw-TOC -2 correction
 ([`cdname.md`](../../../formats/cdname.md#numbering-space)).
 

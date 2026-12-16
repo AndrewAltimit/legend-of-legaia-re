@@ -1,12 +1,12 @@
 <header class="page-header">
   <div class="breadcrumb"><a href="../index.html">home</a> &middot; <a href="index.html">tooling</a> &middot; port catalog</div>
   <h1>Port catalog</h1>
-  <p class="lede">Which of the game's functions are understood, which are reimplemented, and which does the engine actually run? The port catalog is the project's progress ledger, kept at function granularity.</p>
+  <p class="lede">The port catalog lists which of the original game's functions are understood, which are reimplemented, and which the engine can run.</p>
   <p class="lede">Reverse-engineering the game means walking each <a href="../reference/glossary.html#t-retail">retail</a> function from disassembly to documentation to a from-scratch Rust reimplementation. The catalog measures where every function stands, derived from the tree itself rather than from a hand-maintained checklist. You only need this page if you are contributing to the reverse-engineering or engine tracks.</p>
 </header>
 
 <section class="doc-section" id="when">
-  <h2>What this solves</h2>
+  <h2>Uses</h2>
   <p>Reach for it when you are picking up work and want a real worklist:</p>
   <ul class="bullets">
     <li>which retail functions are understood but not yet ported;</li>
@@ -64,7 +64,7 @@
 </section>
 
 <section class="doc-section" id="terms">
-  <h2>Words this page uses</h2>
+  <h2>Terms</h2>
   <dl class="kv terms">
     <dt>Retail function, address</dt><dd>A routine in the original game's code. It is named by the address of its first instruction, written <a href="../reference/glossary.html#t-fun-80xxxxxx"><code>FUN_&lt;addr&gt;</code></a>.</dd>
     <dt>Dump</dt><dd>A text file holding one retail function's disassembly and decompiled C, written by <a href="ghidra.html#adding-a-new-function-dump">Ghidra</a>.</dd>
@@ -76,7 +76,7 @@
 </section>
 
 <section class="doc-section" id="columns">
-  <h2>The status matrix: six signals per function</h2>
+  <h2>Status of a function</h2>
   <p>Each row is one retail function address. The columns are independent signals, plus an axis for addresses that are out of scope: statically-linked PsyQ SDK code (Sony's standard PlayStation library), which the from-scratch port maps to native equivalents rather than porting line by line.</p>
   <table>
     <thead><tr><th>Column</th><th>Source of truth</th></tr></thead>
@@ -161,7 +161,7 @@
 </section>
 
 <section class="doc-section" id="usage">
-  <h2>Usage: one command per question</h2>
+  <h2>Usage</h2>
 <div class="table-wrap">
   <table>
     <thead><tr><th>Command</th><th>Does</th></tr></thead>
@@ -244,7 +244,7 @@
     <dt>Infra-replaced ports</dt><dd>Unreachable, <code>REPLACED-BY:</code> present: ports the engine replaces by construction (below). Not a worklist; each row prints the mechanism it names, so the exemption can be argued with.</dd>
     <dt>Tagged, live only on the permissive graph</dt><dd>A <code>NOT WIRED:</code> or <code>REPLACED-BY:</code> port that the permissive call graph reaches and the stricter, receiver-gated one does not. The graphs disagree, so the tag is neither confirmed nor stale; the permissive edge is usually a name collision.</dd>
   </dl>
-  <h3 id="replaced-by">Ports no host will ever call: <code>REPLACED-BY</code></h3>
+  <h3 id="replaced-by">Ports that no host calls: <code>REPLACED-BY</code></h3>
   <p>A ported routine is not always either wired or waiting. Some of them the engine <strong>replaces by construction</strong>:</p>
   <ul class="bullets">
     <li>the libcd sector DMA;</li>
@@ -285,7 +285,7 @@
 </section>
 
 <section class="doc-section" id="ratchet">
-  <h2>The ratchet: six figures that may not get worse</h2>
+  <h2>The ratchet</h2>
   <p>The catalog's figures reach this site's landing page through <code>scripts/ci/progress-metrics.json</code>, so a run that could silently move a published number needed a failure mode.</p>
   <p><code>--check</code> compares against the committed baseline and is a hard pre-commit gate. CI reports <code>SKIPPED</code> there, because the <code>dumped</code> column reads the gitignored Ghidra corpus, so the hook is the only place these figures are compared.</p>
   <table>
@@ -312,7 +312,7 @@
 </section>
 
 <section class="doc-section" id="ignore-list">
-  <h2>The ignore list: addresses the port will never implement</h2>
+  <h2>The ignore list</h2>
   <p><code>scripts/ci/port-catalog-ignore.toml</code> lists addresses out of scope for engine porting: statically-linked PsyQ kernel / runtime / SDK code the from-scratch port maps to native equivalents (Rust stdlib, wgpu, cpal).</p>
   <p>Categories are organisational, one TOML table per cluster (<code>bios</code>, <code>libgte</code>, <code>libsnd</code>, ...). Each entry is an address plus a one-line factual reason naming the PsyQ function:</p>
 <pre><code>[libgte]
@@ -345,7 +345,7 @@
 </section>
 
 <section class="doc-section" id="runtime-denominator">
-  <h2>The runtime denominator: what a run actually entered</h2>
+  <h2>The runtime denominator</h2>
   <p>Everything above is a static graph answering <em>could this be reached</em>. It cannot answer <em>was it reached</em>.</p>
   <p><code>scripts/ci/replay-port-coverage.py</code> supplies the missing denominator. It takes code-coverage output (<code>cargo llvm-cov</code>) from the pad-only replay ladders, the automated runs that play the game on controller input alone, and joins it against the catalog's address &rarr; <code>(file, line)</code> anchors. Each port lands in one of four sets:</p>
   <table>
@@ -377,7 +377,7 @@ scripts/ci/replay-port-coverage.py</code></pre>
 </section>
 
 <section class="doc-section" id="caveats">
-  <h2>What the catalog does not prove</h2>
+  <h2>Limits</h2>
   <aside class="callout callout-limit">
   <p class="callout-title">Limits of the measurement</p>
   <ul>

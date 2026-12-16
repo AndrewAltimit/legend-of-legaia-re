@@ -136,7 +136,9 @@ prologue at `0x801DE948` has already added to `s8`). See
 If halt was *not* acquired: `j 0x801DEE4C`, which restores `s8` from the
 invocation's entry PC (`s4`) instead of advancing.
 
-#### The op is a scripted jump
+<a id="the-op-is-a-scripted-jump"></a>
+
+#### Arc motion
 
 `FUN_801D25EC(actor, &landing, apex = +3,
 frames = +5, release_ctx, 0x400, follow)` (`jal` at `0x801DF5AC`) builds the
@@ -176,7 +178,9 @@ camera's tick runs its follow writeback and zone step through a cutscene for
 those frames, without the snap a cutscene hand-back takes (the watcher never
 calls `FUN_801DB8EC`). A glide in flight keeps the frame.
 
-#### The acquire refuses an actor already mid arc
+<a id="the-acquire-refuses-an-actor-already-mid-arc"></a>
+
+#### An actor already in an arc
 
 The arm's acquire
 (`0x801DF384..0x801DF40C`) fails when the target carries the halt bit `0x400`
@@ -191,7 +195,9 @@ halt it can see - an arc still in flight on that actor
 hook) - and the VM returns `Halt` at the op on any refusal. The acquire's
 other clause (an NPC target with no `+0x94` owner) is not modelled.
 
-#### A second arc flies beside the first
+<a id="a-second-arc-flies-beside-the-first"></a>
+
+#### Two arcs at once
 
 `FUN_801D25EC` allocates a fresh
 helper and watcher pair (`0x801D2634`, `0x801D2760`) and looks for no helper
@@ -210,7 +216,7 @@ the drop's `C3 0C 0A`; a later one (`credits_edson_panel_pcsx`) has it on
 an overlap the later arc writes last; which helper retail ticks last there is
 not measured.
 
-**The pair is first visited a frame late, and outlives its landing.**
+The pair is first visited a frame late, and outlives its landing.
 `FUN_801D25EC` links the helper and the watcher on list `0`
 (`FUN_80020DE0` with `_DAT_8007C34C`), at its tail (`FUN_80020454`). The
 walk `FUN_8002519C` reads a node's next pointer before it runs the node

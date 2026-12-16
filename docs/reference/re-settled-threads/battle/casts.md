@@ -10,15 +10,15 @@ How a cast or summon reaches its slot-B module, the band's identity, entry table
 
 Threads whose answer needs more than a table cell. Every other thread is a row of the table under [Threads](#threads).
 
-- [The earlier actor of a monster's walk is `DAT_8007BD00`](#the-earlier-actor-of-a-monsters-walk-is-dat_8007bd00)
-- [The ring's element chip reads `-` or the Ra-Seru, and the gate is the equipment byte](#the-rings-element-chip-reads---or-the-ra-seru-and-the-gate-is-the-equipment-byte)
-- [The summon-then-melee park trigger - the stale field is `+0x1DC` bit 2](#the-summon-then-melee-park-trigger---the-stale-field-is-0x1dc-bit-2)
-- [The party cast trigger is a params stager](#the-party-cast-trigger-is-a-params-stager)
+- [`DAT_8007BD00` in a monster's walk](#dat_8007bd00-in-a-monsters-walk)
+- [Element chip of the command ring](#element-chip-of-the-command-ring)
+- [Trigger of the summon-then-melee softlock](#trigger-of-the-summon-then-melee-softlock)
+- [The party cast trigger](#the-party-cast-trigger)
 - [Player-summon presentation](#player-summon-presentation)
 - [`summon.dat` / `readef.DAT` side-band streaming](#summondat--readefdat-side-band-streaming)
-- [What a port owes the slot-B module band](#what-a-port-owes-the-slot-b-module-band)
-- [How a cast reaches its slot-B module](#how-a-cast-reaches-its-slot-b-module)
-- [What of a signature cast is data](#what-of-a-signature-cast-is-data)
+- [Port coverage of the slot-B modules](#port-coverage-of-the-slot-b-modules)
+- [From a cast to its slot-B module](#from-a-cast-to-its-slot-b-module)
+- [Data and code in a signature cast](#data-and-code-in-a-signature-cast)
 
 ## Threads
 
@@ -36,7 +36,7 @@ Threads whose answer needs more than a table cell. Every other thread is a row o
 | Which of the capture bodies sharing a module image seat records nobody has placed? | resolved (each body names its own; PROT 0955's stager seats the two that draw) | `disassembly` + `capture` | Kiss of Death seats its lips and burst per arm; White Shield's arm 0 seats `0x801F93D4` and Power Charge's `0x801F972C`, each a twenty-byte record whose op `0x20` calls the cell's stager `FUN_801F9370` (arm 0 `0x801F93EC`, the shield; arm 1 `0x801F9744`, the aura); Melt Spray makes no spawn call. PROT 0951's Chaos Flare seats two runs of seven per arm. [details](../../../subsystems/cast-module/notes-enemy-casts-late.md#prot-0955-white-shield-power-charge-melt-spray) |
 | Which slot-B images write the actor stat block? | resolved (**eight**, not 0955's four) | `disassembly` | Eight of the 64 images write `+0x150..+0x16D`: 0940 (`0x801F78B8`), 0942 (`0x801F7D34`), 0943 (`0x801F6A04` - `0x801F69D8` there is the `0xB5` body's head table, not the writer), 0945 (`0x801F69F8`), 0954 (`0x801F6A58`), 0955's own cells, and 0925 / 0956 which touch `+0x16C` only. See [`cast-module.md`](../../../subsystems/cast-module/damage-draws.md#the-band-has-eight-stat-block-writers-not-one). |
 | How many capture trampolines are there, and what keys a tick body? | resolved (21 trampolines / 48 arms; the key is a **pair**) | `disassembly` | The band holds 21 trampolines carrying 48 `(action id -> body)` arms over 32 distinct bodies. A body VA is **not** a key: `0x801F69D8` is a tick body in six different modules, so the seam is keyed `(entry, body)`. See [`cast-module.md`](../../../subsystems/cast-module.md#the-trampolines-are-their-own-port-and-one-cell-holds-six-spells). |
-| Which routine applies a player-Seru module's magnitude? | resolved (the tick body, not the stager) | `disassembly` | The `0x801CF4EC` arms are `ctx+0x279` phase machines of 3396..7260 bytes, and the `actor+0x14C` write lives in them - in PROT 0910's case one call deeper still, in the applier `FUN_801F81DC` its tick reaches three times. The per-entry "data stager" is a different routine in the same image and carries no magnitude. Bodies in [`cast-module.md`](../../../subsystems/cast-module/routine-catalogue.md#the-player-seru-bands-tick-bodies-are-code-not-data). |
+| Which routine applies a player-Seru module's magnitude? | resolved (the tick body, not the stager) | `disassembly` | The `0x801CF4EC` arms are `ctx+0x279` phase machines of 3396..7260 bytes, and the `actor+0x14C` write is in them - in PROT 0910's case one call deeper still, in the applier `FUN_801F81DC` its tick reaches three times. The per-entry "data stager" is a different routine in the same image and carries no magnitude. Bodies in [`cast-module.md`](../../../subsystems/cast-module/routine-catalogue.md#the-player-seru-bands-tick-bodies-are-code-not-data). |
 | Which player-Seru modules heal, and by what formula? | resolved (**three**: Vera and Orb in the base band, Spoon in the evolved one) | `disassembly` | PROT 0905 (Vera) restores `record[+0x729 + slot] * 0x20 + 0xE0`, clamped to the `+0x14C`/`+0x14E` pair, skipped at `HP == 0` or `+0x16E & 4`, and pushed to the popup accumulator as a **negated** value at `0x801F7D0C`. PROT 0911 (Orb) restores `(magic_level << 6) + 0x1C0` over the party row `actor_table[0..ctx[+0]]`. Both unlock a status cleanse at level `>= 3` (tier chosen through `0x801F6960`). The input is the per-magic **level** byte (ids `+0x705`, levels `+0x729` off `0x80084140`, matched on `actor[+0x1DF]`). PROT 0919 (Spoon) restores `(level << 7) + 0x380` over party seats `0..3`. Everything else in the base band subtracts. |
 | How many phase stores does a player-Seru body make? | resolved (3..10, counting both store forms) | `disassembly` | Per module: 0903 4, 0904 6, 0905 4, 0906 8, 0907 10, 0908 6, 0909 6, 0910 5, 0911 3, 0912 6, 0913 5; eight of the eleven write the terminal `0xFF` through a pre-formed pointer. `0x801F69D8` is the tick arm for **six** of the eleven (0903 / 0904 / 0905 / 0908 / 0911 / 0912). A census keyed on the literal `0x279` displacement misses every store through a saved register and reads PROT 0908 as zero ([falsified](../../re-do-not-re-walk.md#battle--arts--level-up)). |
 | What is actor `+0x1DC` at the cast band's reaction sites? | resolved (flag bits on the victim, a restage bump on the caster) | `disassembly` | On the **victim** it is a bitfield: PROT 0903 and 0904 `ori` bits `4` and `1` into it (`0x801F7548` / `0x801F755C`, `0x801F7E38` / `0x801F7E50`), and PROT 0906 and 0908 store `5` and `1` (`0x801F7438`; `0x801F7D28`, `0x801F7D54`, `0x801F7F58`). On the **caster** the same modules bump it (`addiu 1`, the restage trigger) at `0x801F7364..0x801F7374` (0903), `0x801F71AC..0x801F71C0` (0904), `0x801F6F50..0x801F6F60` (0906) and `0x801F77D8..0x801F77F4`, `0x801F79EC..0x801F7A04` (0908). "Nothing increments it" is [falsified](../../re-do-not-re-walk.md#battle--arts--level-up). |
@@ -69,13 +69,17 @@ Threads whose answer needs more than a table cell. Every other thread is a row o
 | How do the `0x801CF56C` capture-class arms reach a spell body? | resolved (through a per-image trampoline in six of them) | `disassembly` | In six images arm `i`'s landing site in PROT `935 + i` is a **trampoline** of 88..204 bytes that re-reads `caster[+0x1DF]` and dispatches one body per spell id - PROT 0955 is the extreme case, a 20-word jump table serving six spells from one cell. Two power constants that looked missing are register reuse: PROT 0918 carries `0x12` at `0x801F8798` and PROT 0949 carries `0xC0` at `0x801F72F8`. See [`cast-module.md`](../../../subsystems/cast-module.md#the-trampolines-are-their-own-port-and-one-cell-holds-six-spells). |
 | Which display trio does a stager call seat its records on? | resolved (the one the pass before drew with) | `disassembly` + `capture` | Only the draw's pose decode `FUN_8004998C` (from `FUN_80048A08`) stores a body's `+0x3C..+0x40`, and a stager call (move-VM op `0x20`) runs in a part's tick, ahead of that pass's draw. A RAM image inside PROT 0908's arm 7 holds its ray groups at `(278, -334, -2540)` and `(278, -338, -2546)`, the creature's centroid on clip cursors `544` and `624`, one pass behind the cursors they were seated on. Port `World::stager_creature_body`; PROT 0906's arms 4 and 5 read the same point ([notes](../../../subsystems/cast-module/notes-seru-late.md#prot-0908-zenoir)). |
 
-### The earlier actor of a monster's walk is `DAT_8007BD00`
+<a id="the-earlier-actor-of-a-monsters-walk-is-dat_8007bd00"></a>
+
+### `DAT_8007BD00` in a monster's walk
 
 Grade: `disassembly` + `capture`. `FUN_801D8DE8`'s case `0x52` (the spirit-gauge panel, entry `0x48` of the jump table at `0x801CEB68`) stores `DAT_8007BD10[ctx[+0x13]] - 1` to `DAT_8007BD00` (`sb v0,-0x4300(v1)` at `0x801D9094`), the acting member's character index. The action seed's Spirit arm raises the panel (`li a0,0x52; jal 0x801D8DE8` at `0x801E2FDC`), so the byte names the last party member to act on a Spirit, the framing a monster's case-6 walk sets out from.
 
 Of ten captures with a frame-fitted walk start, the byte names the fitted seat on all nine that walk from an earlier actor; the tenth, `battle_rugi_barra_windcutter_mid_cast`, walks off the prompt. No other RAM byte (as a seat, seat plus one, bit or actor pointer) agrees on more than eight. The harness reads it as `RetailBattle::gauge_actor`.
 
-### The ring's element chip reads `-` or the Ra-Seru, and the gate is the equipment byte
+<a id="the-rings-element-chip-reads---or-the-ra-seru-and-the-gate-is-the-equipment-byte"></a>
+
+### Element chip of the command ring
 
 *Status:* resolved. Evidence: `disassembly`, corroborated across twenty-nine states.
 
@@ -92,7 +96,9 @@ Of ten captures with a frame-fitted walk start, the byte names the fitted seat o
 
 Port: `engine-battle-hud::battle_magic_chip`.
 
-### The summon-then-melee park trigger - the stale field is `+0x1DC` bit 2
+<a id="the-summon-then-melee-park-trigger---the-stale-field-is-0x1dc-bit-2"></a>
+
+### Trigger of the summon-then-melee softlock
 
 *Status:* resolved. Evidence: `disassembly` (the driver pair `FUN_80047430` / `FUN_8004AD80` in
 `ghidra/scripts/funcs/80047430.txt` / `8004ad80.txt`; the flinch staging at `0x80042124..0x80042170`
@@ -126,7 +132,9 @@ Owning pages:
 [battle-action-exit-gates.md](../../../subsystems/battle-action-exit-gates.md#the-stale-field-0x1dc-bit-2-the-exit-to-idle-anim-event-flag)
 (mechanism); [monster-animation.md](../../../formats/monster-animation.md#playback) (driver + flag byte).
 
-### The party cast trigger is a params stager
+<a id="the-party-cast-trigger-is-a-params-stager"></a>
+
+### The party cast trigger
 
 *Status:* resolved
 
@@ -207,9 +215,11 @@ Owning pages: [`summon-readef.md`](../../../formats/summon-readef.md),
 [`battle-data-pack.md` § "ME" stream archives](../../../formats/battle-data-pack.md#me-stream-archives-readefdat),
 [`cdname.md` § numbering space](../../../formats/cdname.md#numbering-space).
 
-### What a port owes the slot-B module band
+<a id="what-a-port-owes-the-slot-b-module-band"></a>
 
-*Status:* resolved as a per-address verdict. Evidence: `disassembly`
+### Port coverage of the slot-B modules
+
+*Status:* resolved, with a verdict for each address. Evidence: `disassembly`
 
 Of the 65 catalogued addresses in PROT 0903..0966:
 
@@ -232,7 +242,9 @@ By content:
 Owning page: [`cast-module.md`](../../../subsystems/cast-module/routine-catalogue.md#the-band-as-a-port-worklist)
 (per-address table).
 
-### How a cast reaches its slot-B module
+<a id="how-a-cast-reaches-its-slot-b-module"></a>
+
+### From a cast to its slot-B module
 
 *Status:* resolved. Evidence: `disassembly`
 
@@ -251,11 +263,13 @@ Both PROT 0898 tick dispatchers key the same 64-entry band.
   `seru_magic_ticks`, `cast_module_camera`); which modules' bodies and camera arms remain is
   listed per module on [`cast-module.md`](../../../subsystems/cast-module.md).
 
-### What of a signature cast is data
+<a id="what-of-a-signature-cast-is-data"></a>
+
+### Data and code in a signature cast
 
 *Status:* resolved (partially). Evidence: `disassembly`
 
-A signature cast's spawn records are data; its lift is code.
+A signature cast's spawn records are data, and the lift of the target is code.
 
 - At all 15 / 41 / 24 `jal FUN_80050ED4` sites in PROT 0958 / 0959 / 0960 the record pointer `a2` is
   a module-resident constant and `a3` a scale literal; the records are the summon part-record shape

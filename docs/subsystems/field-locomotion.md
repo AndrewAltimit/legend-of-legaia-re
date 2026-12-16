@@ -1,14 +1,16 @@
 # Field free-movement locomotion
 
-Walking around a town, dungeon or the overworld is one routine: **`FUN_801d01b0`** in the field overlay (PROT 0897, loaded at `0x801CE818`). Each frame it reads the held pad, rotates it into a camera-relative direction, moves the player a fixed distance in 2-unit sub-steps with a collision test per axis, and sets the facing angle. A second routine, `FUN_801d1ba0`, then settles the player's height and starts ledge hops, and a third, `FUN_801D1EC4`, fires whatever the tile underfoot is wired to.
+Walking around a town, dungeon or the overworld is one routine: **`FUN_801d01b0`** in the field overlay (PROT 0897, loaded at `0x801CE818`). Each frame it reads the held pad, rotates it into a camera-relative direction, moves the player a fixed distance in 2-unit sub-steps with a collision test per axis, and sets the facing angle. A second routine, `FUN_801d1ba0`, then settles the player's height and starts ledge hops, and a third, `FUN_801D1EC4`, starts the trigger attached to the tile the player stands on.
 
-This page covers that controller, the collision grid and the rest of the per-scene `.MAP` data it reads (walls, floor heights, tile triggers, placed objects), the door mechanisms built on those triggers, and how NPCs face and glide. It is **not** the [tile-board grid mode](tile-board.md), a puzzle / board minigame that lives in the same overlay. The file layout of the `.MAP` itself is on [`field-map.md`](../formats/field-map.md).
+This page covers that controller, the collision grid and the rest of the per-scene `.MAP` data it reads (walls, floor heights, tile triggers, placed objects), the door mechanisms built on those triggers, and how NPCs face and glide. The [tile-board grid mode](tile-board.md), a puzzle / board minigame in the same overlay, has its own page. The file layout of the `.MAP` itself is on [`field-map.md`](../formats/field-map.md).
 
 The port runs all of it: `World::step_field_locomotion` in `engine-core` against the same per-scene grid, shared by the native window and the browser play page. Where the port differs from retail on purpose, the section says so.
 
 Static analysis does not find the controller: the field overlay only exists in RAM, so there is no static call site. It is pinned by a runtime write-watchpoint on the player position (`scripts/pcsx-redux/autorun_player_pos_watch.lua`), which fires at the four `sh` stores `0x801D0684 / 06E4 / 0744 / 07B4` (player Z+- / X+-), all inside the 1964-byte `FUN_801d01b0`.
 
-## At a glance
+<a id="at-a-glance"></a>
+
+## Summary
 
 | Routine | Image | Job |
 |---|---|---|
@@ -67,7 +69,9 @@ The topic pages under `docs/subsystems/field-locomotion/`:
 | [NPC facing and glide speed](field-locomotion/npcs.md) | How NPCs face on spawn and while live, and how fast they glide. |
 | [The engine port](field-locomotion/engine-port.md) | The port's grid, shared controller, geometry, entry script, encounters, input locks and the movement compass. |
 
-## The frame denomination law
+<a id="the-frame-denomination-law"></a>
+
+## Speed and frame rate
 
 Retail runs the player tick on game frames and prices distance in vsyncs; the port runs one tick per vsync.
 
@@ -93,7 +97,7 @@ The player actor pointer is the global `_DAT_8007c364` (the field-scene control 
 
 World coordinates are plain `s16` at 1-unit resolution; one collision tile is `0x80` (128) units. Runtime heading values: `0` = Z-, `0x400` = X-, `0x800` = Z+, `0xC00` = X+ (from the pad-to-facing writes at `0x801d04b8..0x801d0548`). The engine's `render_26` convention stores `0` = Z+, so `engine = (retail + 0x800) & 0xFFF`, with no axis mirror.
 
-**Probe trap - read position as 16-bit.** `+0x14`, `+0x16` and `+0x18` are adjacent `s16` fields. A 32-bit read of `+0x14` folds the footing into the X high half and reads height changes as position drift. See the [S4 grid-BFS capture](../tooling/playthrough-coverage.md#s4-captured-the-grid-bfs-door-nav-walks-out-of-vahns-house).
+Probe trap - read position as 16-bit. `+0x14`, `+0x16` and `+0x18` are adjacent `s16` fields. A 32-bit read of `+0x14` folds the footing into the X high half and reads height changes as position drift. See the [S4 grid-BFS capture](../tooling/playthrough-coverage.md#s4-captured-the-grid-bfs-door-nav-walks-out-of-vahns-house).
 
 ## Per-frame flow
 
@@ -127,7 +131,9 @@ A port enhancement: analogue free movement with its own kernel.
 
 - [Field locomotion: smooth field actors and action movement](field-locomotion/enhancements.md) - the two port enhancements to field movement.
 
-## Where the collision grid comes from
+<a id="where-the-collision-grid-comes-from"></a>
+
+## Source of the collision grid
 
 The grid is the scene `.MAP`: a collision byte per cell, an object-grid word, a trigger block at `+0x10000` and the object records.
 
@@ -142,7 +148,9 @@ Where the player stands when a scene loads.
 
 - [Field locomotion: spawn position on scene entry](field-locomotion/spawn.md) - who writes the spawn word, what the initializer does with it and the port's cold seat.
 
-## Intra-scene doorways - the walk-touch teleport family
+<a id="intra-scene-doorways---the-walk-touch-teleport-family"></a>
+
+## Doorways
 
 Doorways inside one scene are walk-touch records that teleport the player.
 
@@ -160,7 +168,9 @@ The field-VM ops that place and move actors.
 
 - [Field locomotion: placement opcodes and the scripted-scene actor](field-locomotion/scripted-actor.md) - the field-VM placement and motion ops, `FUN_801d4a60`'s programs and the travel arts.
 
-## The submode return state - a parked word nothing reads
+<a id="the-submode-return-state---a-parked-word-nothing-reads"></a>
+
+## The submode return state
 
 Opening a field sub-screen parks a state. The op-`0x49` enter does it twice, in two copies of one idiom in the field overlay, both reaching the scene struct through the pointer at `0x801C6EA4`:
 
@@ -205,12 +215,14 @@ How the port runs locomotion on both hosts.
 
 - [Field locomotion: the engine port](field-locomotion/engine-port.md) - the port's grid, shared controller, geometry, entry script, encounters, input locks and the movement compass.
 
-## Open
+<a id="open"></a>
+
+## Parts the port does not model yet
 
 - **Touch counters.** The `FUN_801d5b5c` post kernel's `+0x2A` / `_DAT_801c6ea4+0xA` counters, which let overlapping touches keep the engaged flag raised until every one is dismissed, are not modelled. The engaged flag, the parked-script resume and the facing save / restore (`World::npcs.facing_save` / `World::release_talk_facing`; [`motion-vm.md`](motion-vm.md#talk-time-facing-is-not-this-vm)) are.
 - **NPC walk clips.** A script-walked scene NPC glides in its current pose; see [motion-derived animation](field-locomotion/per-frame-flow.md#motion-derived-locomotion-animation).
 - **Static facing fallback.** A placement whose prologue the entry pre-run does not execute takes the fall-through leg's facing, so a later-chapter branch's facing is not selected for it.
-- **A prop that seats itself still draws where it stood.** The hosts hide a placed object by its bind record ([`World::hidden_object_records`](../../crates/engine-core/src/world/narration/field_channels.rs)), and one record binds many placements; the per-placement seat moves the collider only. `vozz`'s cut thickets are walkable and still drawn.
+- A prop that seats itself still draws where it stood. The hosts hide a placed object by its bind record ([`World::hidden_object_records`](../../crates/engine-core/src/world/narration/field_channels.rs)), and one record binds many placements; the per-placement seat moves the collider only. `vozz`'s cut thickets are walkable and still drawn.
 - **Travel-art part stages** are counted, not drawn ([the travel arts in the engine](field-locomotion/scripted-actor.md#the-travel-arts-in-the-engine)).
 - More open questions: [`open-rev-eng-threads.md`](../reference/open-rev-eng-threads.md).
 

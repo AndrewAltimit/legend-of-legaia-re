@@ -42,7 +42,9 @@ offset[1]:       8b 20 00 00    word offset 0x208B → byte 0x822C (= start of T
 [then 2 PSX TIMs back-to-back]
 ```
 
-## One format, two readers
+<a id="one-format-two-readers"></a>
+
+## Readers
 
 The [standalone TIM-pack](tim-pack.md) reader is not a second format. Its 8-byte "header" (a `byte[3] == 0x01` / `byte[2] < 0x10` discriminator pair, then a `u32` count at `+4`) and its constant `+4` on each word offset are a DATA_FIELD `TIM_LIST` chunk header `(0x01 << 24) | payload_len` followed by this pack, read with the chunk header still attached. Member `i` lands on the same byte either way (`4 + word_offset[i] * 4`).
 
@@ -54,5 +56,5 @@ The [standalone TIM-pack](tim-pack.md) reader is not a second format. Its 8-byte
 ## See also
 
 - [prot::timpack](tim-pack.md) - the reader for this pack behind a `TIM_LIST` chunk header.
-- [field-pack](field-pack.md) - **not** a third pack: the `0x01059B84` word is a DATA_FIELD chunk header wrapping a `container-formats::pack` of scene TIMs (this page's format).
+- [field-pack](field-pack.md) - not a third pack: the `0x01059B84` word is a DATA_FIELD chunk header wrapping a `container-formats::pack` of scene TIMs (this page's format).
 - [DATA_FIELD streaming](data-field.md) - the streaming container these packs live inside.

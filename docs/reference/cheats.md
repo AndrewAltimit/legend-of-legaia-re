@@ -1,11 +1,11 @@
 # Cheat databases
 
 Published GameShark / Pro-Action-Replay cheat codes for *Legend of Legaia*
-(NTSC-U) are labelled `(address, value)` writes into the running game, which
-makes them ground-truth RAM addresses: "Infinite HP (Vahn)" names the cell that
-holds Vahn's HP. The project parses two public cheat databases, classifies every
-code by the RAM region it targets, and can apply them to the Rust engine to
-check that the engine's state lives where retail's does.
+(NTSC-U) are labelled `(address, value)` writes into the running game. A code
+named "Infinite HP (Vahn)" therefore gives the address of Vahn's HP. The project
+parses two public cheat databases, classifies every code by the RAM region it
+targets, and can apply the codes to the Rust engine to check the engine's memory
+map against retail's.
 
 | Section | Covers |
 |---|---|
@@ -14,10 +14,10 @@ check that the engine's state lives where retail's does.
 | [Citation table](#citation-table-per-category) | What the codes pin, per RAM region |
 | [Runtime applier](#runtime-applier) | `legaia-engine play-window --cheat-file` |
 
-The data files live under [`data/cheats/`](../../data/cheats/) and
-are committed to the repo. They contain no Sony-owned bytes - just
-labelled `(addr, value)` pairs published in public cheat databases
-since the late 1990s.
+The data files live under [`data/cheats/`](../../data/cheats/) and are
+committed to the repo. They contain no Sony-owned bytes, only labelled
+`(addr, value)` pairs published in public cheat databases since the late
+1990s.
 
 ## Format 1 - GameShark text dump
 
@@ -46,10 +46,9 @@ The high byte of the address is the GameShark **prefix**:
 | `0xD0` | conditional: if `mem16 == value`, execute next | `D007B7C0 0100` (Select pressed) |
 | `0xE0` | conditional: if `mem16 != value`, execute next | `E007B83C 0003` |
 
-When the prefix is `0x80` the parser uses the field-width column as
-ground truth (1 / 2 / 4) and rewrites the prefix accordingly - this
-matters because user-edited dumps occasionally desync the prefix
-from the column value.
+When the prefix is `0x80` the parser uses the field-width column (1 / 2 / 4)
+and rewrites the prefix to match, because the two sometimes disagree in
+hand-edited dumps.
 
 ## Format 2 - Mednafen `.cht`
 
@@ -81,16 +80,16 @@ encoding as Format 1.
 
 ### Write taxonomy
 
-`taxonomy::classify_writes(addrs)` buckets a set of changed RAM addresses by
-the [`Category`] region they fall in (via [`classify_address`]), de-duped and
-with per-bucket sample classifications. It flags writes that land **outside**
-every known data region (`Category::Unknown`) or in the `0x8007Bxxx` script-VM /
+`taxonomy::classify_writes(addrs)` buckets a set of changed RAM addresses by the
+[`Category`] region they fall in (via [`classify_address`]), de-duped and with
+per-bucket sample classifications. It flags writes that land **outside** every
+known data region (`Category::Unknown`) or in the `0x8007Bxxx` script-VM /
 build-flag scratch (`Category::ScriptVmGlobal` - the band holding the
-`0x8007B8C2` build-mode selector and the debug-menu enable) - the anomalies a
-write tracer exists to surface. Pure and capture-free (input is a list of
-`u32`), so it is unit-tested with synthetic deltas. Wired end-to-end as
-`mednafen-state write-taxonomy LEFT RIGHT`, which diffs two save states at byte
-granularity and prints the per-region roll-up + attack-surface candidates.
+`0x8007B8C2` build-mode selector and the debug-menu enable), which are the
+writes a write tracer is used to find. Its input is a plain list of `u32`, so it
+is unit-tested with synthetic deltas. `mednafen-state write-taxonomy LEFT RIGHT`
+uses it: the command diffs two save states at byte granularity and prints the
+per-region roll-up + attack-surface candidates.
 
 The companion `cheat-tool` CLI:
 
@@ -112,9 +111,9 @@ cargo run -p legaia-cheats --bin cheat-tool -- offset-table data/cheats/legaia-n
 
 ## Citation table (per category)
 
-What the cheat database pins in each category. The `Detail`
-column is the [`ClassifiedAddress::detail`] string the classifier
-emits.
+This section lists the addresses the cheat database identifies in each
+category. The `Detail` column is the [`ClassifiedAddress::detail`] string the
+classifier emits.
 
 ### CharacterRecord
 
@@ -175,13 +174,13 @@ casino coins, `0x800845DC` scene-name mirror.
 ### WorldStoryFlag
 
 A region bucket for the story-flag block at `0x80085600..0x80085800` - outside
-the per-character records and outside the inventory window. **No cheat in the
-shipped corpus lands in it.** The one candidate, "Access All Towns When You Use
-Door of Wind" at `0x8008575C` / `0x8008575E` (a 32-bit visited-towns bitmask),
-is claimed first by `classify_script_vm_global`, which names those two cells
+the per-character records and outside the inventory window. No cheat in the two
+files targets it. The one candidate, "Access All Towns When You Use Door of
+Wind" at `0x8008575C` / `0x8008575E` (a 32-bit visited-towns bitmask), is
+claimed first by `classify_script_vm_global`, which names those two cells
 `story_flag_door_of_wind_lo` / `_hi`, so `cheat-tool list` reports it as
-`ScriptVmGlobal`. That is arm ordering inside `classify_address`, not a
-statement about the cheat.
+`ScriptVmGlobal`. The result comes from the order of the cases inside
+`classify_address`.
 
 ### Minigame
 
@@ -207,18 +206,17 @@ bypassed. It is a code patch, not a RAM cell - see
 
 ### ScratchActiveActor
 
-`0x8007A6BC` is shared scratch for the currently-acting character.
-Every "Infinite HP / MP" cheat hits this cell first - the runtime
-reads it during the per-actor frame tick before applying back to
-the per-record copy. Useful to know when chasing post-battle
-stat-leak issues.
+`0x8007A6BC` is shared scratch for the currently-acting character. Every
+"Infinite HP / MP" cheat hits this cell first - the runtime reads it during
+the per-actor frame tick before applying back to the per-record copy. Check
+this cell when investigating stats that carry over after a battle.
 
 ### CodePatch
 
-A handful of cheats patch running code rather than a RAM cell. The classifier
-flags these so they can be told apart. Three write `0x2400` to an instruction's
-**upper** halfword (`addr % 4 == 2`), rendering it `addiu $zero, $zero, imm` -
-the GameShark `nop` idiom:
+A few cheats patch running code rather than a RAM cell, and the classifier puts
+them in their own category. Three write `0x2400` to an instruction's **upper**
+halfword (`addr % 4 == 2`), rendering it `addiu $zero, $zero, imm` - the
+GameShark `nop` idiom:
 
 - `0x8004309E` – "Infinite Items All Slots" nops the
   count-decrement instruction.
@@ -227,15 +225,15 @@ the GameShark `nop` idiom:
   of the `SCUS_942.54` image** - text spans `0x80010000..0x8007B800` - so
   whatever it patches is not SCUS code, even though the bucket is `CodePatch`.
 
-One is a different shape and does not write `0x2400` at all:
+The fourth writes `0001` and shortens a branch:
 
-- `0x800422F4` – "Bought Any Item / Find Items You Will Get 99 Quantity" writes
-  `0001`. The word there is `bne r2, r0, +2` inside the inventory-add clamp
+- `0x800422F4` – "Bought Any Item / Find Items You Will Get 99 Quantity" The
+  word there is `bne r2, r0, +2` inside the inventory-add clamp
   (`slti r2,r2,100` / `addiu r3,99` / `sb`); shortening the displacement makes
   the clamp always run.
 
-These are useful Ghidra anchors: a patched instruction address is a
-call-site hint that an address-reference query does not surface.
+A patched instruction address also marks code that an address-reference query
+in Ghidra does not find.
 
 ## Runtime applier
 
@@ -262,9 +260,8 @@ A `skip` line means every write in the entry landed in a RAM region
 the `ram_map` registry does not map onto engine state (for Walk Thru
 Walls that region is `FieldVmCollision`); `part` marks a mixed entry.
 
-Use this to validate that a code change keeps the same set of
-cheats applying. If a previously-applying cheat starts failing,
-either:
+The report can be used to check that a code change keeps the same set of
+cheats applying. If a cheat stops applying, then either:
 
 - the engine field it targets was renamed (update `ram_map`), or
 - the engine no longer exposes the field (update `WorldField`), or
