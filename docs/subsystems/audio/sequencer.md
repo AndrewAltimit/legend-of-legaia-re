@@ -1,8 +1,12 @@
-# SsAPI sequencer: globals, the SEQ API and the calc tier
+# SsAPI sequencer: API, tempo and events
 
-Part of [audio](../audio.md): libsnd's globals, the public SEQ API, the calc tier, tempo and the event decoder.
+Part of [audio](../audio.md): the globals and functions of Sony's sequencer, how tempo becomes
+ticks per vsync, and how the event decoder and its handlers split the work.
 
-Legaia statically links PsyQ **libsnd / SsAPI** for `.SEQ` music: SCUS `0x80061B18..0x800681D8`, standard SsAPI globals. The port's replacement is [`Sequencer`](port-sequencer.md).
+Legaia plays `.SEQ` music through Sony's PsyQ sequencer library, **libsnd / SsAPI**, statically
+linked at SCUS `0x80061B18..0x800681D8` with the standard SsAPI globals. Its update routine
+`SsSeqCalc` (`FUN_80062F98`) runs once a vsync; these pages call one run a **calc**. The port's
+replacement is [`Sequencer`](port-sequencer.md).
 
 ## Globals
 
@@ -30,7 +34,9 @@ Legaia statically links PsyQ **libsnd / SsAPI** for `.SEQ` music: SCUS `0x80061B
 | `s_Can_t_Open_Sequence_data_any_mor_80015D34` | Error string emitted by `FUN_80062340` when the slot bitmap is full. |
 | `s_This_is_not_SEQ_Data_*` / `s_This_is_an_old_SEQ_Data_Format_*` | Header-validation strings emitted by `FUN_80062410`. |
 
-## Public SEQ API
+<a id="public-seq-api"></a>
+
+## Public API
 
 | Function | Role |
 |---|---|
@@ -43,7 +49,9 @@ Legaia statically links PsyQ **libsnd / SsAPI** for `.SEQ` music: SCUS `0x80061B
 | `FUN_800628F0(slot,_,mode,_)` | Play core - resets the read cursor (`+0x0` / `+0x8` / `+0xC`) to the sequence start `+0x4` for **every** mode, then `mode==1` sets flag `0x1` and calls `FUN_80067E9C`, `mode==0` sets flag `0x2`. BGM sub-op `4` reaches it in mode `1` - a replay from the top. |
 | `FUN_800641EC(slot, channel)` | Stop - clears flags `0x1/0x2/0x8/0x400`, sets `0x4`, kills the channel's notes (`FUN_800684CC`), full slot reset to start. BGM sub-op `2`'s primitive, under `FUN_800266E0` -> `FUN_80064370`. |
 
-## SEQ internals
+<a id="seq-internals"></a>
+
+## Internal functions
 
 | Function | Role |
 |---|---|
@@ -53,39 +61,105 @@ Legaia statically links PsyQ **libsnd / SsAPI** for `.SEQ` music: SCUS `0x80061B
 | `FUN_8006206C(...)` | `_SsSetSlideVolume` - ramp from→to over N ticks. Touches `+0x48/0x4A/0x9C/0xA0/0x4C`, signed-divide per-tick delta. Gated by flags `4 & 0x100` in `+0x98`. |
 | `FUN_8006171C(vab, prog, ev)` | Per-program SEQ controller/meta dispatch - post-increments the program's stream cursor (`_DAT_801CD2C0[vab] + prog*0xB0`, deref `+0`), switches on the event byte `ev`, routes through the installed handler vector `_DAT_801CD238..248`, and falls to the varint decoder `FUN_80061C68` for value events, storing the result at `+0x90`. |
 
-### The calc's lock
+<a id="the-calcs-lock"></a>
 
-`FUN_80062F98` opens on the word `0x801CD2B4`: set, the call returns at its first branch (`0x80062FCC`), and that vsync's flush and score events are not run, nor made up later. The one-shot cue key-on `FUN_80065034` holds the word while it allocates and stages (`0x800650A4` to `0x80065288` / `0x80065388`), so a vblank that lands inside the ring drainer's key-on costs the score a vsync ([settled](../../reference/re-settled-threads/audio.md#does-the-scores-calc-run-once-a-vsync-across-a-summon)).
-Which drains do so depends on the frame's CPU time to a few hblanks: mednafen loses two calcs over a Theeder cast, PCSX-Redux none from the same pre-cast state. The port's calc never skips, matching PCSX-Redux, the scale the frame-cost model takes.
+### Calc lock
 
-### Per-frame tick call graph
+A calc that starts while a sound effect is being keyed is skipped, and that vsync's flush and
+score events are not made up later. `FUN_80062F98` first tests the word `0x801CD2B4` and returns
+at its first branch (`0x80062FCC`) when it is set. The one-shot cue key-on `FUN_80065034` holds
+the word while it allocates and stages (`0x800650A4` to `0x80065288` / `0x80065388`), so a vblank
+that lands inside the ring drainer's key-on costs the score a vsync
+([settled](../../reference/re-settled-threads/audio.md#does-the-scores-calc-run-once-a-vsync-across-a-summon)).
+
+Which drains do so depends on the frame's CPU time to a few hblanks. Mednafen loses two calcs over
+a Theeder cast, PCSX-Redux none from the same pre-cast state. The port's calc never skips, which
+matches PCSX-Redux, the scale the frame-cost model uses.
+
+<a id="per-frame-tick-call-graph"></a>
+
+### Call graph of a calc
 
 `FUN_80062F98` (per-slot fan-out) → `FUN_8006320C` / `FUN_8006352C` ([the volume-slide ticks](#the-volume-slide-pair)) → `FUN_80067E9C` ([the sequence-volume set](port-sequencer.md#a-sequence-volume-change-re-volumes-the-held-notes)) → `FUN_80066308` (note-trigger dispatch; `×0x81` velocity scale, per-slot status `_DAT_801CE34x`) → `FUN_80066B00` (voice-allocation scan) → `FUN_80065978` (`_SsVoKeyOnDirect`), with `FUN_80065BAC` / `FUN_800675C8` ([the voice flush and release sweep](sequencer-voices.md#voice-allocator--key-onoff-flush-the-middle-tier)) carrying the result to the SPU. The SEQ-stream cursor advances through `FUN_80063CEC` (calls the varint decoder `FUN_80061C68`, steps `_DAT_801CD220..230`).
 The per-`+0x98`-flag-bit map of everything `FUN_80062F98` fans out to is tabulated in [`reference/functions/audio.md`](../../reference/functions/audio.md); this page carries the handlers that need more than a table row.
 
-### The volume-slide pair
+<a id="the-volume-slide-pair"></a>
 
-`FUN_8006320C` and `FUN_8006352C` are the **ascending** and **descending** halves of one slide, not note or expression handlers: they read exactly the fields their installer `FUN_8006206C` writes (`+0x48` / `+0x4A` / `+0x4C` / `+0x9C` / `+0xA0`), fetch `(vol_l, vol_r)` through `SsSeqSetVol`'s helper `FUN_800683D8`, and mirror each other: `FUN_8006320C` adds the step and bumps both sides (`addu` at `0x8006331C`, `addiu …,1` at `0x8006332C` / `0x80063340`), `FUN_8006352C` subtracts it and lowers both (`subu` at `0x8006363C`, `addiu …,-1` at `0x8006368C` / `0x80063698`).
+### Volume slides
 
-## The calc tier's two shared conventions
+`FUN_8006320C` and `FUN_8006352C` are the **ascending** and **descending** halves of one volume
+slide. They are not note or expression handlers, and neither computes a pitch. Both read exactly
+the fields their installer `FUN_8006206C` writes (`+0x48` / `+0x4A` / `+0x4C` / `+0x9C` / `+0xA0`)
+and fetch `(vol_l, vol_r)` through `SsSeqSetVol`'s helper `FUN_800683D8`:
+
+- `FUN_8006320C` adds the step and raises both sides (`addu` at `0x8006331C`, `addiu …,1` at
+  `0x8006332C` / `0x80063340`);
+- `FUN_8006352C` subtracts it and lowers both (`subu` at `0x8006363C`, `addiu …,-1` at
+  `0x8006368C` / `0x80063698`).
+
+<a id="the-slide-pair-is-not-a-pitch-kernel"></a>
+
+The one `div` in each is the step-rate modulo of [the positive-step
+mode](#the-sign-of-a-step-field-selects-the-rate-mode-not-the-direction): `FUN_8006320C` at
+`0x8006329C..0x800632C4` and `FUN_8006352C` at `0x800635BC..0x800635E4` divide the
+just-decremented remaining-tick counter `+0xA0` by the step `+0x4C` and read the **remainder**
+with `mfhi`. The fixed-point note→pitch math is confined to `FUN_80066E50` (`_SsPitchFromKey`) and
+`FUN_8006C6E4` (`_SsKey2Pitch`).
+
+<a id="the-calc-tiers-two-shared-conventions"></a>
+
+## Conventions of the calc
 
 Everything `SsSeqCalc` fans out to is ported as reference kernels for [`Sequencer`](port-sequencer.md): the envelope kernels in `legaia_engine_audio::seq_calc`, the stream readers (start / stop arms, delta-time pump, event decoder) in `seq_events`. `note-trace --seq-calc` runs them over a real `music_01` SEQ body.
 
-### The flag word is re-read from memory before every test
+<a id="the-flag-word-is-re-read-from-memory-before-every-test"></a>
 
-`FUN_80062F98` reloads `+0x98` ahead of each `andi`, so a handler that clears its own bit is seen by the next test: the dispatch is a sequence of decisions, not one decoded mask. The bit-`0x4` arm runs `SsSeqRewind` and then **zeroes the whole word**, so the `0x200` "finished" flag `FUN_80063AA8` sets (with `0x4`) on a track's last repeat never survives into the next frame. Because `0x40` and `0x80` both dispatch to the tempo slide, a tempo tick that does *not* settle is called **twice** in one frame; one that settles clears both bits and is called once.
+### Flag word
 
-### Nothing in retail arms the tempo slide
+`FUN_80062F98` reloads the flag word `+0x98` from memory ahead of each `andi`, so a handler that
+clears its own bit affects the next test in the same calc. Two results of this order matter to a
+port:
 
-In `SCUS_942.54` the bits `0x40` / `0x80` are only ever cleared (`0x80064A18`, `0x80064BA8`, `0x80064BC4`, the slide's own settle), and the slide's step `+0x4E`, target `+0xAC` and count `+0xA8` are only zeroed by the two open inits (`0x80061E1C..0x80061E4C`, `0x800645F0..0x80064620`) and decremented by the tick (`0x800649FC`). libsnd's accelerando / ritardando setters are not linked; the disc's ritardandos are tempo metas ([`seq.md`](../../formats/seq.md)). The ported tick `seq_calc::tempo_slide_tick` runs only under `note-trace` and the tests.
+- The bit-`0x4` arm runs `SsSeqRewind` and then **zeroes the whole word**, so the `0x200`
+  "finished" flag that `FUN_80063AA8` sets (with `0x4`) on a track's last repeat never survives
+  into the next frame.
+- `0x40` and `0x80` both dispatch to the tempo slide, so a tempo tick that does *not* settle is
+  called **twice** in one frame. One that settles clears both bits and is called once.
 
-### The sign of a step field selects the rate mode, not the direction
+<a id="nothing-in-retail-arms-the-tempo-slide"></a>
 
-Both the volume slide (`+0x4C`) and the tempo slide (`+0x4E`) read a signed step and branch on `blez`. A **positive** step moves one unit every `step` ticks (only when `remaining % step == 0`); a **non-positive** step moves `|step|` units every tick, clamped at the target, so `0` moves nothing. Direction comes from the function (`FUN_8006320C` up toward `(0x7F, 0x7F)`, `FUN_8006352C` down toward `(0, 0)`) or the target (`+0xAC` for tempo), never the step's sign.
+### Tempo slide
 
-## Where wall-clock tempo becomes an integer tick step
+libsnd has a tempo slide, and nothing in the shipped game starts it. In `SCUS_942.54` the bits
+`0x40` / `0x80` are only ever cleared (`0x80064A18`, `0x80064BA8`, `0x80064BC4`, the slide's own
+settle). The slide's step `+0x4E`, target `+0xAC` and count `+0xA8` are only zeroed by the two
+open inits (`0x80061E1C..0x80061E4C`, `0x800645F0..0x80064620`) and decremented by the tick
+(`0x800649FC`). libsnd's accelerando / ritardando setters are not linked; the disc's ritardandos
+are tempo metas ([`seq.md`](../../formats/seq.md)). The ported tick `seq_calc::tempo_slide_tick`
+runs only under `note-trace` and the tests.
 
-A tempo set stores an integer BPM at `+0x94` and installs the per-vsync budget `+0x54` the delta-time pump spends, in tenths of a tick:
+<a id="the-sign-of-a-step-field-selects-the-rate-mode-not-the-direction"></a>
+
+### Step fields
+
+The sign of a slide's step selects its rate mode and not its direction. Both the volume slide
+(`+0x4C`) and the tempo slide (`+0x4E`) read a signed step and branch on `blez`:
+
+| Step | Movement |
+|---|---|
+| positive | one unit every `step` ticks (only when `remaining % step == 0`) |
+| zero or negative | `\|step\|` units every tick, clamped at the target, so `0` moves nothing |
+
+The direction comes from the function (`FUN_8006320C` up toward `(0x7F, 0x7F)`, `FUN_8006352C`
+down toward `(0, 0)`) or, for tempo, from the target `+0xAC`.
+
+<a id="where-wall-clock-tempo-becomes-an-integer-tick-step"></a>
+
+## Tempo
+
+A track plays at a whole number of tenths of a tick per vsync, so its speed differs slightly from
+the written tempo. A tempo set stores an integer BPM at `+0x94` and installs the per-vsync budget
+`+0x54` that the delta-time pump spends, in tenths of a tick:
 
 ```text
 +0x54 = (+0x50 * +0x94 * 10) / (*0x801CD2BC * 60)
@@ -93,14 +167,33 @@ A tempo set stores an integer BPM at `+0x94` and installs the per-vsync budget `
 
 `+0x50` is the resolution (ticks per quarter); the divisor `0x801CD2BC` reads `60` in every catalogued save state (`seq_calc::RETAIL_TICK_DIVISOR`), libsnd's per-vsync tick mode. `FUN_80061C68` multiplies every decoded delta by `10` before returning and accumulating it into `+0x88`, so the pump's `+0x90 >= +0x54` comparison is tenths against tenths. The pump spends the budget once per `SsSeqCalc` and carries the overshoot, so only the budget's rounding is lost.
 
-- **The SEQ open `FUN_80062410` and the tempo meta `FUN_80061954`** share one tail (`0x8006265C..0x80062738`, `0x800619D4..0x80061AF4`) that rounds the budget to nearest (remainder against `(divisor * 15) << 1`; a half rounds down). The meta's BPM truncates `60000000 / us_per_qn` (`div` / `mflo` at `0x800619D4`); the open rounds the **header** tempo to nearest (`0x800625CC..0x800625E4`). Battle theme `2026` (PROT `1014`, 421052 us/qn, 142.5 BPM), whose header tempo is its only one, opens at `143` and a budget of `191`, not `142` and `189`.
+- **The SEQ open `FUN_80062410` and the tempo meta `FUN_80061954`** share one tail
+  (`0x8006265C..0x80062738`, `0x800619D4..0x80061AF4`) that rounds the budget to nearest
+  (remainder against `(divisor * 15) << 1`; a half rounds down). They differ in the BPM: the meta
+  truncates `60000000 / us_per_qn` (`div` / `mflo` at `0x800619D4`), and the open rounds the
+  **header** tempo to nearest (`0x800625CC..0x800625E4`). Battle theme `2026` (PROT `1014`, 421052
+  us/qn, 142.5 BPM), whose header tempo is its only one, opens at `143` and a budget of `191`, not
+  `142` and `189`.
 - **The tempo slide `FUN_800649B0`** floors instead (`if ((s16) +0x54 <= 0) +0x54 = 1`), so a very slow tempo cannot stall the pump. The multiply is signed on `+0x50` but the divide is `divu`, so a negative tempo yields a huge quotient that the `i16` truncation and the floor catch. A positive `+0x4E` off its boundary returns before the tail.
 
-So a track runs at `budget * 6` ticks a second. Over the disc's `music_01` scores that differs from the written tempo by `0.44 %` on average (weighted by occurrence): `120` BPM and every tempo whose budget divides evenly are exact, `80` BPM plays at `80.25`, and `24.83` BPM, the slowest ending, truncates to `24` and plays `3.4 %` slow. An event fires at the first `SsSeqCalc` after it falls due and keys at that call's flush, so every onset lands on a vsync. Port: [the tempo a track actually plays at](port-sequencer.md#the-tempo-a-track-actually-plays-at).
+A track therefore runs at `budget * 6` ticks a second. Over the disc's `music_01` scores that
+differs from the written tempo by `0.44 %` on average (weighted by occurrence). `120` BPM and
+every tempo whose budget divides evenly are exact, `80` BPM plays at `80.25`, and `24.83` BPM, the
+slowest ending, truncates to `24` and plays `3.4 %` slow.
 
-## The decoder does not consume a whole event
+An event fires at the first `SsSeqCalc` after it falls due and keys at that call's flush, so every
+onset falls on a vsync. Port: [the tempo a track plays
+at](port-sequencer.md#the-tempo-a-track-actually-plays-at).
 
-`FUN_80063CEC` reads a status byte, latches running status at `+0x16` and the channel nibble at `+0x17`, and reads only *some* of the operands: two plus the delta-time for `0x9n`, one for `0xBn` / `0xCn`, one skipped unread for `0xEn`, and the kind byte for a meta. The rest of each event belongs to the **installed handler** it tail-calls through the 17-entry vector `FUN_80026234` writes at `0x801CD220`:
+<a id="the-decoder-does-not-consume-a-whole-event"></a>
+
+## Event decoding
+
+The event decoder reads only part of each event, and an installed handler reads the rest.
+`FUN_80063CEC` reads a status byte, latches running status at `+0x16` and the channel nibble at
+`+0x17`. It then reads two operands plus the delta-time for `0x9n`, one operand for `0xBn` /
+`0xCn`, skips one unread for `0xEn`, and reads the kind byte for a meta. It tail-calls the handler
+through the 17-entry vector `FUN_80026234` writes at `0x801CD220`:
 
 | class | vector slot | handler | further operands | reads the delta |
 |---|---|---|---|---|
@@ -110,17 +203,25 @@ So a track runs at `budget * 6` ticks a second. Over the disc's `music_01` score
 | `0xFF` meta | `+0x0C` | `FUN_80061954` | 3 | yes |
 | `0xBn` control | `+0x10` | `FUN_8006171C` | 1 | yes |
 
-So the stream is the conventional `[status][operands][delta]`, and a walker needs both halves: the decoder alone re-decodes each trailing delta as a status, pairing every program change with a phantom running-status one of operand `0`. The SEQ open `FUN_80062410` reads the body's **leading** delta before the first frame; a host seeding a channel by hand must too. `FUN_80061954` reads its three bytes big-endian and computes `60000000 / v` into `+0x94`, confirming the tempo meta's no-length-byte layout ([`seq.md`](../../formats/seq.md)).
+The stream is the conventional `[status][operands][delta]`, and a walker has to implement both
+halves. The decoder alone would decode each trailing delta as a status, pairing every program
+change with a phantom running-status one of operand `0`. The SEQ open `FUN_80062410` reads the
+body's **leading** delta before the first frame, so a host that seeds a channel by hand has to do
+the same. `FUN_80061954` reads its three bytes big-endian and computes `60000000 / v` into
+`+0x94`, which confirms that the tempo meta has no length byte ([`seq.md`](../../formats/seq.md)).
 
-### The slide pair is not a pitch kernel
+<a id="track-end-is-a-loop-repeat-chain-not-a-vab-release"></a>
 
-The one `div` in each of [the slide pair](#the-volume-slide-pair) is the step-rate modulo of [the positive-step mode](#the-sign-of-a-step-field-selects-the-rate-mode-not-the-direction): `FUN_8006320C` at `0x8006329C..0x800632C4` and `FUN_8006352C` at `0x800635BC..0x800635E4` divide the just-decremented remaining-tick counter `+0xA0` by the step `+0x4C` and read the **remainder** with `mfhi`. The fixed-point note→pitch math is confined to `FUN_80066E50` (`_SsPitchFromKey`) and `FUN_8006C6E4` (`_SsKey2Pitch`).
+### End of a track
 
-### Track end is a loop-repeat chain, not a vab release
+On the last repeat of a track `FUN_80063AA8` can **chain to another `(slot, channel)`**, named by
+its own `+0x22` / `+0x23` bytes. `beq +0x22, 0xFF` at `0x80063C84` skips the chain; otherwise
+`FUN_80064090(+0x22, +0x23)` starts the successor and `+0x14` is zeroed. Both arms then kill the
+finished track's notes through `FUN_800684CC`. Nothing in the body releases a VAB.
 
-`FUN_80063AA8` handles the last repeat of a track by **chaining to another `(slot, channel)`** named by its own `+0x22` / `+0x23` bytes: `beq +0x22, 0xFF` at `0x80063C84` skips the chain, otherwise `FUN_80064090(+0x22, +0x23)` starts the successor and `+0x14` is zeroed. Both arms then kill the finished track's notes through `FUN_800684CC`. Nothing in the body releases a VAB.
+<a id="voice--mixer-audible-output-critical-path"></a>
 
-## Voice / mixer (audible-output critical path)
+## Volume and key-on functions
 
 | Function | Role |
 |---|---|
@@ -130,7 +231,9 @@ The one `div` in each of [the slide pair](#the-volume-slide-pair) is the step-ra
 | `FUN_80066E50(key, fine)` | `_SsPitchFromKey` - indexes the pitch table `&DAT_8007A940`, octave-shift by `(oct-5)`. Returns 16-bit SPU PITCH register value. |
 | `FUN_80065B88` | `SsResetTranspose` - single-store stub: zeros `_DAT_801CE2E8` (a base-note offset shifted in by `FUN_80065978`). |
 
-## VAB attribute accessors + utility note triggers
+<a id="vab-attribute-accessors--utility-note-triggers"></a>
+
+## VAB attributes and utility triggers
 
 SsAPI utility accessors (`SsUt*` shape) copy VAB metadata in and out of the open-bank tables, gated on the open-state byte `_DAT_801CE368[vab] == 1` (`-1` when closed): the retail source of the attributes `engine-audio`'s `VabBank` reads.
 

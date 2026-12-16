@@ -379,3 +379,32 @@ sound as a horn over the scene, so the port moves such voices
 emitters](loading.md#ending-a-scripted-loop): the rumble, cue `0x3E` on voices 16..17, and a
 runtime cue on voice 19. They loop while the record's flags are up (`0x5A0` / `0x5A1` for the
 rumble) and halt once it clears them.
+
+## Sequencer, reverb and voice
+
+### Voice numbers and the silent history
+
+On `2013` from `theeder_summon_mid_cast` retail keys voices `6, 8, 9`, and a run whose [silent
+history](sequencer-voices.md#silent-history) starts from index `0` keys `6, 9, 10`: voice `8` is
+silent since index `0` on retail's side, `9` on the port's.
+
+### Dropped note in track `2064`
+
+The retail interpreter shows the [stray store of a dropped
+note](sequencer-voices.md#dropped-notes) on `s2_rimelm_town01`'s `2064`. At calc `12651` the
+note-on's `0x80065B50` writes `5FC8`, and `0x80066D74` writes `0` over it. With the port's
+`Sequencer::note_dropped`, `2064` reads alike in every channel but `level`.
+
+### Reverb tail in the Muscle Dome hub
+
+`minigame_muscle_dome` holds every voice silent and a reverb tank of residues (`3010` halfwords at
+`-1`, `1074` at `+1`, none past `7`). Mednafen's recording of it reads exactly `0` from `0.5` s
+on. With mednafen's [product decomposition](libspu.md#reverb-arithmetic) the resumed SPU matches
+the recording sample for sample through the decay and the silence after it, up to the hub's first
+key-on.
+
+### Voice level under a duck
+
+A frame-stepped `orb_summon_mid_cast` has the audio level stepping from `180` to `161` across the
+first `21` vsyncs of Orb's voice, and the recording plays the voice `0.74` dB over the cue gain
+from its second second on. The rule is in [playback level](voice-shouts.md#playback-level).
