@@ -4,9 +4,7 @@ Part of [the battle HUD and screen chrome](../battle-hud.md): the full-width mes
 
 ## The full-width message banner
 
-The top-of-screen banner every battle message uses is a class-0 window,
-packet-pinned mid-fight (`rim_elm_gimard_seru_capture_after`,
-`noa_levelup_banner`).
+Every battle message at the top of the screen is drawn in one framed banner, a class-0 window, packet-pinned mid-fight (`rim_elm_gimard_seru_capture_after`, `noa_levelup_banner`).
 
 | Property | Value |
 |---|---|
@@ -20,54 +18,21 @@ The class-0 law is the content box grown by 4 on each side for the interior
 (`w + 8`) and by 4 more for the border, so the right column starts at
 `pen.x + w + 4`.
 
-**The frame is filled.** Ahead of the border sprites the display list carries a
-run of opaque gouraud textured quads (`POLY_GT4`, code `0x3C`) covering the
-whole frame rect: the 32x32 blue-marbled patch widget record `3` carries as its
-own rect, texels `(128, 0)` on CLUT `(32, 511)`, tiled in 32-pixel columns from
-the frame origin with the last one clipped (eight full columns and an 8-wide
-one for the 296-wide frame), texels 1:1 with pixels, vertex grey `0x40` along
-the top edge and `0x88` along the bottom. The emitter is `FUN_8002BDC4`, which
-the layout dispatcher calls for every class-0 node (`jal` at `0x8002D7E8`). It
-steps columns by the record's `w` and bands by its `h`, restarts the texture at
-each band, and ramps the grey `0x900 / height` per band, so a taller frame -
-the 58-tall window under the same `noa_levelup_banner` frame - is two bands,
-`0x40 -> 0x67` and `0x67 -> 0x88`.
+**Fill.** The frame has a blue marbled fill. Ahead of the border sprites the display list carries a run of opaque gouraud textured quads (`POLY_GT4`, code `0x3C`) covering the whole frame rect. The texture is the 32x32 patch widget record `3` carries as its own rect, texels `(128, 0)` on CLUT `(32, 511)`, tiled in 32-pixel columns from the frame origin with the last one clipped (eight full columns and an 8-wide one for the 296-wide frame). Texels are 1:1 with pixels, and the vertex grey is `0x40` along the top edge and `0x88` along the bottom.
 
-The same frames catch the actor-name plaque parked: a gold plate run at
-`(8, -30)` with a 27-pixel interior (cap, one 16-wide body tile, one clipped to
-11) and `Vahn` on the pen at `(16, -26)` - record 68's parked seat `(16, -24)`
-through the pen and bias law.
+The emitter is `FUN_8002BDC4`, which the layout dispatcher calls for every class-0 node (`jal` at `0x8002D7E8`). It steps columns by the record's `w` and bands by its `h`, restarts the texture at each band, and ramps the grey `0x900 / height` per band. A taller frame, such as the 58-tall window under the same `noa_levelup_banner` frame, is therefore two bands, `0x40 -> 0x67` and `0x67 -> 0x88`.
 
-**Port.** [`engine-ui::battle_hud_chrome`](../../../crates/engine-ui/src/battle_hud_chrome.rs)
-carries the geometry: `banner_frame` / `banner_interior`, the fixed
-`BANNER_BOX_W`, the tiled-edge emit, and the fill `class0_fill_draws_at`, which
-draws a one-band frame from the gradient-baked interior tile and a taller one
-as tinted rows of the raw tile. The HUD builder draws it in place of the
-plaque. It carries the port's two battle messages, level-up and Seru-capture.
-The port raises both a mode-tick **after** the fight has handed the frame back
-to the field, where retail raises them on the battle result screen, so the
-widget is not gated on battle mode. A multi-line message grows the interior by
-the 14-px text pitch per extra row and nothing else moves.
+**Plaque under the banner.** The same frames hold the actor-name plaque off screen: a gold plate run at `(8, -30)` with a 27-pixel interior (cap, one 16-wide body tile, one clipped to 11) and `Vahn` on the pen at `(16, -26)`, which is record 68's off-screen seat `(16, -24)` through the pen and bias law.
 
-**The banner glides.** Records `0x59`, `0x65` and `0x66` are raised and unloaded
-through the spawner `FUN_801D8DE8` like every other element, so each raise and
-unload is a tracked glide (`FUN_801DB7B0`, stepped by `FUN_801D9BBC`): the raise
-spawns the line at seat A `(16, -24)` and walks it down onto seat B `(16, 14)`
-over sixteen frames, the unload walks it back up and the line goes when it
-lands. The plaque stays drawn under the frame until the frame reaches its row;
-a recording of Viguro's magic-level line holds `Vahn` below the half-lowered
-frame. The port keeps the glide on `BattleMessageBanner::glide` and steps it
-with the other plates, so it holds the menu SM's pass gate as they do.
+**Port.** [`engine-ui::battle_hud_chrome`](../../../crates/engine-ui/src/battle_hud_chrome.rs) carries the geometry: `banner_frame` / `banner_interior`, the fixed `BANNER_BOX_W`, the tiled-edge emit, and the fill `class0_fill_draws_at`, which draws a one-band frame from the gradient-baked interior tile and a taller one as tinted rows of the raw tile. The HUD builder draws it in place of the plaque. A multi-line message grows the interior by the 14-px text pitch per extra row, and nothing else moves.
+
+It carries the port's two battle messages, level-up and Seru-capture. The port raises both a mode-tick after the fight has returned to the field, where retail raises them on the battle result screen, so the widget is not gated on battle mode.
+
+**Glide.** Records `0x59`, `0x65` and `0x66` are raised and unloaded through the spawner `FUN_801D8DE8` like every other element, so each raise and unload is a tracked glide (`FUN_801DB7B0`, stepped by `FUN_801D9BBC`). The raise spawns the line at seat A `(16, -24)` and moves it down to seat B `(16, 14)` over sixteen frames. The unload moves it back up, and the line is removed when it arrives. The plaque stays drawn under the frame until the frame reaches its row; a recording of Viguro's magic-level line holds `Vahn` below the half-lowered frame. The port keeps the glide on `BattleMessageBanner::glide` and steps it with the other plates, so it holds the menu SM's pass gate as they do.
 
 ## The bottom message bar (record `0x5B`)
 
-The steal captions ("Stole the ...", a thief's loot handed back) rise on the
-active-actor bar's seat, and they are a framed window like the banner above,
-not a plate run like the bar. Placement record 91 ships seats `(16, 236)` /
-`(16, 194)` and content box `288 x 12` - the bar's (record 7) - but node kind
-`13` against the bar's `0`, and frame style `0x44` against the bar's `0x2B`.
-Style `0x44` is widget record `0x44`, byte-identical to the banner's record
-`3`.
+The steal captions ("Stole the ...", a thief's loot handed back) appear at the bottom of the screen, in the active-actor bar's place. They are a framed window like the banner above, not a plate run like the bar. Placement record 91 ships seats `(16, 236)` / `(16, 194)` and content box `288 x 12`, as the bar's record 7 does, but node kind `13` against the bar's `0`, and frame style `0x44` against the bar's `0x2B`. Style `0x44` is widget record `0x44`, byte-identical to the banner's record `3`.
 
 `player_steal_skeleton_banner` shows the result: the blue marble fill inside
 the gold border over `(8, 184)..(312, 212)`, the pen `(16, 192)` inflated by
@@ -75,71 +40,21 @@ the class-0 frame's 8 pixels, with the caption on the pen. Port:
 `BattleHudFrame::message_bar` draws `class0_frame_draws_at` on the bar's name
 pen; while it is up the readout bar does not draw.
 
-**It rises on a glide.** `FUN_801D8DE8(0x5B, 0)` spawns the bar at seat A and
-registers a glide record to seat B like any mode-`0` raise. The record
-`zeto_call_wave_mid_cast` holds reads start `(16, 234)`, target `(16, 192)`,
-total `16`, elapsed `11`; the older ordering table draws the frame's top edge at
-`y = 208` (elapsed `7`, a step-`4` pass) and the displayed frame at `y = 219`
-(elapsed `3`). Port: `BattleState::message_bar_glide`, stepped with the action
-plates' glides, read by `battle_hud::battle_message_bar_dy` into
-`BattleHudFrame::message_bar_dy`; started by a cast module's raise
-(`World::raise_module_message_bar`). Glare's raise is a mode-`0` call like the
-rest (`clear a1` at `0x801F7160` / `0x801F7178`, `jal 0x801D8DE8` at
-`0x801F7188`) and glides the same way. So are the melee steal's two raises
-(`jal 0x801D8DE8` / `move a1,zero` at `0x8004B37C` and `0x8004B628`) and
-Fatal Decision's prompt and outcome lines.
+**Raise.** `FUN_801D8DE8(0x5B, 0)` spawns the bar at seat A and registers a glide record to seat B like any mode-`0` raise. The record `zeto_call_wave_mid_cast` holds reads start `(16, 234)`, target `(16, 192)`, total `16`, elapsed `11`. Its older ordering table draws the frame's top edge at `y = 208` (elapsed `7`, a step-`4` pass) and the displayed frame at `y = 219` (elapsed `3`). Glare's raise is a mode-`0` call like the rest (`clear a1` at `0x801F7160` / `0x801F7178`, `jal 0x801D8DE8` at `0x801F7188`), and so are the melee steal's two raises (`jal 0x801D8DE8` / `move a1,zero` at `0x8004B37C` and `0x8004B628`) and Fatal Decision's prompt and outcome lines.
 
-The frame covers the plates on its row from below, row by row: the readout bar and the target plaque keep the rows above its top edge until it has climbed past them. The hosts draw every glyph over every sprite, so the builder cuts the hidden rows out of both (`cut_draws_under`).
+Port: `BattleState::message_bar_glide`, stepped with the action plates' glides, read by `battle_hud::battle_message_bar_dy` into `BattleHudFrame::message_bar_dy`, and started by a cast module's raise (`World::raise_module_message_bar`).
 
-**A mode-`1` call sends it back down.** Fatal Decision's arm 6 calls the
-spawner with `a1 = 1` as the wheel is stopped (`0x801F7708`): mode bit 0 set
-spawns the element at seat B and glides it to seat A (`0x801D935C..0x801D93D8`),
-so the bar sinks with its line still on it and the readout shows again as the
-frame clears the plate. Seat A's row `234` puts the frame's top edge at `226`,
-under the battle display's last row (`224`), so a landed bar is out of view;
-the port retires it there. A recording of Shade's cast holds the bar eight
-rows down two vsyncs after the stop and gone by the twelfth. Port:
-`LogLaunch::inbound` on `BattleState::message_bar_glide`, read by
-`battle_message_bar_dy`. Grade `disassembly` + `capture`.
+**Removal.** A mode-`1` call sends the bar back down. Fatal Decision's arm 6 calls the spawner with `a1 = 1` as the wheel is stopped (`0x801F7708`): mode bit 0 set spawns the element at seat B and glides it to seat A (`0x801D935C..0x801D93D8`), so the bar sinks with its line still on it and the readout shows again as the frame clears the plate. Seat A's row `234` puts the frame's top edge at `226`, under the battle display's last row (`224`), so a landed bar is out of view and the port retires it there. A recording of Shade's cast holds the bar eight rows down two vsyncs after the stop and gone by the twelfth. Port: `LogLaunch::inbound` on `BattleState::message_bar_glide`, read by `battle_message_bar_dy`. Grade `disassembly` + `capture`.
 
-**The readout bar stays under it until it is covered.** The bar is queued behind
-the readout on the same seat, so a bar still rising from below leaves the plate
-in view and a risen one hides it: films of Glare and Melt Spray hold the
-victim's readout through the first half of the glide, the frame's top edge
-climbing under it. The readout's numbers ride the text layer, so the builder
-drops the readout once the frame's top reaches the plate's bottom row
-(`battle_hud_draws_for`). Grade `capture`.
+**Overlap with the plates.** The frame covers the readout bar and the target plaque row by row as it rises: each keeps the rows above the frame's top edge until the frame has passed them. The bar is queued behind the readout on the same seat, and films of Glare and Melt Spray hold the victim's readout through the first half of the glide, the frame's top edge rising under it. The hosts draw every glyph over every sprite, so the builder cuts the hidden rows out of both (`cut_draws_under`). The readout's numbers are on the text layer, so the builder drops the readout once the frame's top reaches the plate's bottom row (`battle_hud_draws_for`). Grade `capture`.
 
-**It is queued after the target plaque.** The same capture's ordering table
-links the target plaque's sprites ahead of the bar's, so a bar risen over the
-plaque hides it and a bar still gliding up from below leaves it in view. The
-port's plaque name rides the text layer, which draws over every sprite, so the
-builder drops the plaque once the bar's frame top reaches the plaque's top.
+The target plaque's sprites are linked ahead of the bar's in the same capture's ordering table, so a bar risen over the plaque hides it and a bar still rising from below leaves it in view. The port's plaque name is on the text layer, which draws over every sprite, so the builder drops the plaque once the bar's frame top reaches the plaque's top.
 
-**Cast modules raise it with their own lines.** Sites across the band
-store a pointer into the module image at `0x800774AC` and call
-`FUN_801D8DE8(0x5B, 0)`: Call Wave's "Expect a powerful attack on the next
-turn!" (`0x801F7EF4`, PROT 0946 arm 0, `0x801F6CAC..0x801F6CE0`), Power Up's
-"Agility increased!", 0945's "All status increased.", Xain's "Xain is saving up
-his strength." and the PROT 0955 cell's outcome lines among them. The
-[presentation decode](../cast-module/port-presentation.md) reads each as a
-`HudElement` site with the line's VA and the phase the code after the call
-stores, and the engine raises the bar on the pass that leaves the arm that way
-(Big Wave leaves Call Wave's arm 0 for arm 4 without the raise). A site whose
-exit does not fold (PROT 0953's charge branch, the 0955 cell's conditional
-outcomes), and a line empty in the image (a buffer the module composes at run
-time), are not raised by the decode.
+**Cast modules' lines.** Cast modules raise the bar with text of their own. Sites across the band store a pointer into the module image at `0x800774AC` and call `FUN_801D8DE8(0x5B, 0)`. Among them are Call Wave's "Expect a powerful attack on the next turn!" (`0x801F7EF4`, PROT 0946 arm 0, `0x801F6CAC..0x801F6CE0`), Power Up's "Agility increased!", 0945's "All status increased.", Xain's "Xain is saving up his strength." and the PROT 0955 cell's outcome lines.
 
-Two of those buffers are composed by hand: Nighto's and Aluru's result lines,
-the victim's name followed by the module's tail ("... has been annihilated.",
-"... is confused.", or Nighto's "No effect." alone). Aluru's goes up only on
-a kill, on its last arm, and is the window a retail Done band shows under the
-magic-level banner; Nighto's goes up on its arm 13 for every outcome. Where
-each is composed and raised: [cast-module.md](../cast-module/notes-directors.md#instant-kills-records-and-result-lines).
-The caption carries its subject's slot rather than the name
-(`StealCaption::subject`), and `battle_message_bar` prints the name the
-plaques print, twin letter included, ahead of the tail. Both hosts draw it
-through `engine-screens`, like every other bar line.
+The [presentation decode](../cast-module/port-presentation.md) reads each as a `HudElement` site with the line's VA and the phase the code after the call stores, and the engine raises the bar on the pass that leaves the arm that way (Big Wave leaves Call Wave's arm 0 for arm 4 without the raise). The decode does not raise a site whose exit does not fold (PROT 0953's charge branch, the 0955 cell's conditional outcomes), or a line empty in the image (a buffer the module composes at run time).
+
+Two of those buffers are composed by hand in the port, Nighto's and Aluru's result lines: the victim's name followed by the module's tail ("... has been annihilated.", "... is confused.", or Nighto's "No effect." alone). Aluru's appears only on a kill, on its last arm, and is the window a retail Done band shows under the magic-level banner. Nighto's appears on its arm 13 for every outcome. Where each is composed and raised: [cast-module.md](../cast-module/notes-directors.md#instant-kills-records-and-result-lines). The caption carries its subject's slot rather than the name (`StealCaption::subject`), and `battle_message_bar` prints the name the plaques print, twin letter included, ahead of the tail. Both hosts draw it through `engine-screens`, like every other bar line.
 
 Glare (PROT 0940, body `0x801F69F8`) raises the same element with its own
 line: the module image's `0xC1 k` " has turned to stone." for the petrified
@@ -152,12 +67,7 @@ caption's seat (`zora_glare_petrify_post`).
 
 ## The battle-intro enemy-name banner
 
-The banner that names the enemies while a battle opens is **not** a placement
-record. `FUN_801D9D3C` - the flow-`0x0A` composer, referenced by a single `jal`
-at `0x801D0DFC` (sweep `scripts/ghidra-analysis/find-address-word-refs.py`) -
-lays its labels out itself and hands each to `FUN_8003541C` with **immediate**
-geometry. It reads no field of the placement table, and writes only record 67's
-`+0x14` string pointer.
+The banner that names the enemies while a battle opens is drawn by its own routine and is not a placement record. `FUN_801D9D3C`, the flow-`0x0A` composer, is referenced by a single `jal` at `0x801D0DFC` (sweep `scripts/ghidra-analysis/find-address-word-refs.py`). It lays its labels out itself and passes each to `FUN_8003541C` with **immediate** geometry. It reads no field of the placement table, and writes only record 67's `+0x14` string pointer.
 
 | `FUN_8003541C` argument | Intro name label | Formation line |
 |---|---|---|
@@ -182,20 +92,9 @@ pixels at `154`. The labels are white glyphs on that fill. None of the border
 tiles matches a widget record's own rect, because a class-0 frame's eight quads
 come from the tile-set pool at `0x80073A00`.
 
-**One label per monster group.** The composer walks the four monster-slot ids
-at `0x8007BD0C` and runs consecutive equal ids together. The first member of a
-run copies the actor's display name (`actor+0x1BC`); the second drops that
-name's trailing per-instance letter and appends the rodata string `* 2`
-(`strlen` / `sb zero` / `strcat` at `0x801D9E34..0x801D9E60`); each further
-member increments the appended digit. Three `Killer Bee` actors - the plaque in
-the same capture reads `Killer Bee B` - reach the banner as `Killer Bee * 3`.
+**Labels.** There is one label per monster group. The composer walks the four monster-slot ids at `0x8007BD0C` and runs consecutive equal ids together. The first member of a run copies the actor's display name (`actor+0x1BC`). The second drops that name's trailing per-instance letter and appends the rodata string `* 2` (`strlen` / `sb zero` / `strcat` at `0x801D9E34..0x801D9E60`), and each further member increments the appended digit. Three `Killer Bee` actors therefore read `Killer Bee * 3`, where the plaque in the same capture reads `Killer Bee B`.
 
-**The seat is over the enemy.** A group's label is centred on its members'
-average battle world X, `actor+0x34` (`lhu a0,0x34(v0)` at `0x801D9E00` /
-`0x801D9ED4`): `x = 0xA0 + (avg >> 3) - width / 2`. A relaxation pass then walks
-every pair, splits an overlap evenly once the gap between two labels falls
-under 20 pixels, clamps each label to `6 <= x <= 0x13A - width`, and repeats
-until a whole pass moves nothing.
+**Position.** A group's label is centred on its members' average battle world X, `actor+0x34` (`lhu a0,0x34(v0)` at `0x801D9E00` / `0x801D9ED4`): `x = 0xA0 + (avg >> 3) - width / 2`. A relaxation pass then walks every pair, splits an overlap evenly once the gap between two labels falls under 20 pixels, clamps each label to `6 <= x <= 0x13A - width`, and repeats until a whole pass moves nothing.
 
 **A badged name wears its badge.** The label is the group's display name
 `+0x1BC` copied into the composer's buffer at `ctx + 0x29 + group * 0x20`
