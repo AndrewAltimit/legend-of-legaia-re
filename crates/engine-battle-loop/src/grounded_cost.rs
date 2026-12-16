@@ -647,7 +647,7 @@ pub struct GroundedTerms {
     pub grid: u64,
     /// The weapon trails' sweeps and bands, the other swept bands' packets.
     pub trails: u64,
-    /// A sinking body's floor-clipped walk.
+    /// A sinking body's floor-clipped walk and a shattering body's shards.
     pub floor: u64,
     /// The tick pass and the battle frame driver.
     pub ticks: u64,
@@ -774,7 +774,7 @@ pub fn frame_terms(u: &DerivedUnits, w: &GroundedWorld) -> GroundedTerms {
             + c(u.ribbon_calls, RIBBON_CYCLES.0)
             + c(u.ribbon_packets, RIBBON_CYCLES.1)
             + c(other_bands, dc::TRI_LINKED_CYCLES),
-        floor: dc::floor_walk_cycles(u),
+        floor: dc::floor_walk_cycles(u) + dc::shatter_walk_cycles(u),
         ticks: {
             let (tick, driver) = state_fixed_cycles(w.action_state);
             u64::from(tick + driver)

@@ -253,6 +253,27 @@ pub const fn floor_walk_cycles(u: &DerivedUnits) -> u64 {
         + u.floor_clip_cut as u64 * FLOOR_WALK_CUT_CYCLES as u64
 }
 
+/// The shatter renderer on the retail interpreter, in cycles: an object
+/// (`FUN_80029888` outside its vertex loop: the spin matrix, the translation
+/// and the group walk), a vertex its offset loop moves, and `FUN_80029DD8` a
+/// triangle and a quad (two shards), whether the shards link or not. Read on
+/// a field state (Songi's tree body, `325200` cycles); Gimard breaking up at
+/// the end of his summon (`11` objects, `182` triangles, `87` quads) reads
+/// `388051` in battle, `298307` of it in `FUN_80029DD8`, where this gives
+/// `297k`.
+pub const SHATTER_CYCLES: [u32; 4] = [4774, 50, 855, 1625];
+
+/// The cycles of [`DerivedUnits`]'s shattering bodies
+/// ([`DerivedUnits::shatter_objects`]) through the shatter renderer
+/// `FUN_80029888` / `FUN_80029DD8`: the field's own law
+/// ([`SHATTER_CYCLES`]).
+pub const fn shatter_walk_cycles(u: &DerivedUnits) -> u64 {
+    u.shatter_objects as u64 * SHATTER_CYCLES[0] as u64
+        + u.shatter_verts as u64 * SHATTER_CYCLES[1] as u64
+        + u.shatter_tris as u64 * SHATTER_CYCLES[2] as u64
+        + u.shatter_quads as u64 * SHATTER_CYCLES[3] as u64
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -583,6 +604,17 @@ pub struct DerivedUnits {
     /// kept side of the floor, and those the floor cuts.
     pub floor_clip_kept: u32,
     pub floor_clip_cut: u32,
+    /// The drawn objects of the bodies whose `+0x7A` is up, their vertices,
+    /// triangles and quads: `FUN_80048A08` hands each object to the shatter
+    /// renderer (`0x80048EE0..0x80048FC4`), not the dispatcher, so none of
+    /// them is in [`Self::prims`] or [`Self::objects`].
+    pub shatter_objects: u32,
+    /// See [`Self::shatter_objects`].
+    pub shatter_verts: u32,
+    /// See [`Self::shatter_objects`].
+    pub shatter_tris: u32,
+    /// See [`Self::shatter_objects`].
+    pub shatter_quads: u32,
     /// What the grounded table reads beside these
     /// ([`crate::grounded_cost::GroundedCounts`]).
     pub grounded: crate::grounded_cost::GroundedCounts,
@@ -657,6 +689,7 @@ pub fn units_cycles(u: &DerivedUnits) -> u64 {
         + c(u.sprite_builds, SPRITE_ARM_CYCLES)
         + c(u.trail_packets, TRI_LINKED_CYCLES)
         + floor_walk_cycles(u)
+        + shatter_walk_cycles(u)
         + u64::from(FRAME_BASE_CYCLES)
         + c(ACTOR_LISTS, ACTOR_DRAW_CYCLES)
         + u64::from(TEMPLATE_TICK_CYCLES);

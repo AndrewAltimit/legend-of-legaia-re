@@ -149,6 +149,7 @@ use super::field_frame_cost::{
     COST_PER_CYCLER_CALL, COST_PER_CYCLER_TEXEL, COST_PER_CYCLER_ZERO_TEXEL, FIELD_FRAME_COST_MAX,
     FieldFrameFeatures,
 };
+use legaia_engine_battle_loop::derived_cost::SHATTER_CYCLES;
 
 /// PCSX-Redux cycles a scanline, x 100 (`33868800 / 60 / 263`).
 pub(crate) const CYCLES_PER_HBLANK_X100: i64 = 214_631;
@@ -290,10 +291,10 @@ const CLIP_KEPT_PRIM_CYCLES: i64 = 236;
 /// `noaru` `P2[31]` film state (vsync `3900`): Songi's tree body, `10`
 /// objects of `686` vertices and `197` primitives, `325200` cycles in the
 /// renderer, `243157` of them in `FUN_80029DD8`.
-const SHATTER_OBJECT_CYCLES: i64 = 919 + 132 + 4774;
-const SHATTER_VERTEX_CYCLES: i64 = 50;
-const SHATTER_TRI_CYCLES: i64 = 855;
-const SHATTER_QUAD_CYCLES: i64 = 1625;
+const SHATTER_OBJECT_CYCLES: i64 = 919 + 132 + SHATTER_CYCLES[0] as i64;
+const SHATTER_VERTEX_CYCLES: i64 = SHATTER_CYCLES[1] as i64;
+const SHATTER_TRI_CYCLES: i64 = SHATTER_CYCLES[2] as i64;
+const SHATTER_QUAD_CYCLES: i64 = SHATTER_CYCLES[3] as i64;
 /// A placed actor (`1202`), and each of its meshes (`75` and a dispatcher
 /// draw, `200`).
 const PLACED_CYCLES: i64 = 1202;

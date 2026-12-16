@@ -227,12 +227,18 @@ impl World {
         let opening = state == ActionState::SummonFadeIn.as_byte()
             || state == ActionState::SummonActorFreeze.as_byte();
         let opening_priced = opening && console_clock && self.toggles.battle_summon_opening_census;
-        let table_kept = (arm_step.is_some()
-            && (!window_source
-                || state == ActionState::SummonSustain.as_byte()
-                || state == ActionState::SummonReturn.as_byte()))
-            || (!window_source && (summon_band || summon_tail) && !opening_priced)
-            || (opening && !opening_priced);
+        // The band's arms priced by their own frames (`Self::summon_band_priced`).
+        let band_priced = matches!(
+            ActionState::from_byte(state),
+            Some(ActionState::SummonSustain | ActionState::SummonReturn)
+        ) && self.summon_band_priced();
+        let table_kept = !band_priced
+            && ((arm_step.is_some()
+                && (!window_source
+                    || state == ActionState::SummonSustain.as_byte()
+                    || state == ActionState::SummonReturn.as_byte()))
+                || (!window_source && (summon_band || summon_tail) && !opening_priced)
+                || (opening && !opening_priced));
         // The census of world state (`World::note_linked_polys`), or the
         // window's own drawn table under the diagnostic source.
         let mut diag = None;
@@ -277,6 +283,19 @@ impl World {
                 // they were fitted over it.
                 let line = linked_frame_work(n, backdrop)
                     .saturating_add(floor.saturating_add(self.battle_frame_tick_cost()));
+                // A body breaking up runs the shatter renderer
+                // (`derived_cost::shatter_walk_cycles`), which the leaves
+                // count nothing of and the line counts by its shards.
+                let (shatter, shards) = self.battle.derived_units.map_or((0, 0), |u| {
+                    let c = legaia_engine_battle_loop::derived_cost::shatter_walk_cycles(&u);
+                    (
+                        legaia_engine_battle_loop::derived_cost::hblanks(c).min(0xFFFF) as u16,
+                        u.shatter_tris + 2 * u.shatter_quads,
+                    )
+                });
+                let line = line.saturating_add(shatter.saturating_sub(
+                    linked_frame_work(shards, false).saturating_sub(linked_frame_work(0, false)),
+                ));
                 let w = match (
                     self.toggles.battle_census_retail_culls,
                     self.battle.derived_units,
@@ -296,6 +315,7 @@ impl World {
                         } else {
                             floor
                         };
+                        let walk = walk.saturating_add(shatter);
                         let short = if self.toggles.battle_leaf_party {
                             legaia_engine_battle_loop::frame_clock::leaf_party_shortfall(
                                 self.party.party_count,
@@ -1216,6 +1236,22 @@ impl World {
         self.audio.battle_xa_cue_frame = Some(self.battle_frame_id().saturating_sub(2));
     }
 
+    /// Whether a summon band's arms run on their own frames' cost, the census's
+    /// work and the stop watch's polls while the module's line plays, in place
+    /// of the arm table a recording of one fight holds
+    /// ([`crate::world::WorldToggles::battle_summon_own_cost`]). On PCSX-Redux's
+    /// timing alone: a console's and Mednafen's arms keep their own tables.
+    pub(in crate::world) fn summon_band_priced(&self) -> bool {
+        self.toggles.battle_summon_own_cost
+            && self.toggles.battle_cd_timing
+                == legaia_engine_battle_loop::frame_clock::CdTiming::PcsxRedux
+            && self.toggles.battle_census_retail_culls
+            && self.toggles.battle_poly_frame_cost
+            && self.toggles.battle_frame_span_law
+            && self.battle.linked_polys.is_some()
+            && self.battle.derived_units.is_some()
+    }
+
     /// Whether a capture-band module's own CD-XA line loads the frame now:
     /// a clip the module started with no seek arm
     /// ([`crate::world::AudioState::battle_xa_frame_load`] without
@@ -1749,11 +1785,12 @@ impl World {
         // from the `CdlReadS` to the `Pause` past the clip's end sector
         // (`FUN_8003D764`, `slt` at `0x8003D9E0`, the `Pause` at `0x8003DA6C`).
         let line_now = self.module_line_loading();
+        let own_cost = self.summon_band_priced();
         let measured = self
             .casting
             .summon_stager
             .as_ref()
-            .filter(|_| band)
+            .filter(|_| band && !own_cost)
             .and_then(|st| self.cast_module_for(st.spell_id))
             .and_then(|entry| {
                 legaia_engine_cast::cast_module_frame_step::cast_arm_frame_step_on_pass(

@@ -194,6 +194,31 @@ impl World {
         }
     }
 
+    /// Time a summon module's line on PCSX-Redux's drive: the player
+    /// `FUN_8003D53C` sends `CdlSetloc`, `CdlSetmode` and the seek from the
+    /// cue's pass and its `CdlReadS` once the seek answers
+    /// ([`ARTS_SHOUT_SEEK_POLL_HBLANKS`](legaia_engine_battle_loop::frame_clock::ARTS_SHOUT_SEEK_POLL_HBLANKS)),
+    /// and the stop watch `FUN_8003D764` polls from there to the `Pause` past
+    /// the clip's end sector, as it does for an arts shout. Two fights'
+    /// `--cd-trace` recordings of Gimard's `686`-vsync line read `186211` to
+    /// `186311` hblanks from `CdlReadS` to `Pause`; the sector law gives
+    /// `186394`.
+    ///
+    /// REF: FUN_8003D53C, FUN_8003D764
+    pub(in crate::world) fn time_summon_line(&mut self, span: u16) {
+        use legaia_engine_battle_loop::frame_clock as fc;
+        let wait = fc::ARTS_SHOUT_SEEK_POLL_HBLANKS;
+        let h = fc::arts_shout_sector_window_hblanks(wait, span);
+        let vsyncs = h.div_ceil(fc::HBLANKS_PER_VSYNC);
+        self.audio.battle_xa_frame_load = true;
+        self.audio.battle_xa_poll_wait = Some(wait);
+        self.audio.battle_xa_load_short = (vsyncs * fc::HBLANKS_PER_VSYNC - h) as u16;
+        let window = vsyncs.min(u32::from(u16::MAX)) as u16;
+        self.audio.battle_xa_load_frames = window;
+        self.audio.battle_xa_retail_left = window;
+        self.audio.battle_xa_busy_frames = self.audio.battle_xa_busy_frames.max(window);
+    }
+
     /// [`Self::time_arts_voice_seek`] on Mednafen's drive: the commands that
     /// load the frame open inside the cue's own pass, where the clip's
     /// `CdlSeekL` from the parked bank completes, and end at the `Pause` past

@@ -420,6 +420,12 @@ pub struct WorldToggles {
     /// sinks `4` to `37` hblanks under retail. On by default; the session
     /// lowers it from `LEGAIA_BATTLE_FLOOR_WALK=0`.
     pub battle_floor_walk_whole: bool,
+    /// A body, ghost or effect part breaking up (`+0x7A` up) priced through
+    /// the shatter renderer `FUN_80029888` / `FUN_80029DD8`, where it counted
+    /// as a dispatcher draw (`derived_cost::shatter_walk_cycles`): about `160`
+    /// hblanks a frame on Gimard's body. On by default; the session lowers it
+    /// from `LEGAIA_BATTLE_LEAF_SHATTER=0`.
+    pub battle_leaf_shatter: bool,
     /// Under [`Self::battle_census_retail_culls`], the seats a short party
     /// leaves empty taken off the leaves' full-party intercept
     /// (`frame_clock::leaf_party_shortfall`). On by default; the session
@@ -471,6 +477,12 @@ pub struct WorldToggles {
     /// the fitted prices hold (`frame_clock::leaf_bank2_work`). Opt-in: the
     /// session raises it from `LEGAIA_BATTLE_LEAF_BANK2=1`.
     pub battle_leaf_bank2: bool,
+    /// A summon band's arms priced by their own frames on PCSX-Redux's timing:
+    /// the census's work, under the stop watch's polls while the module's line
+    /// plays (`World::summon_band_priced`), in place of the per-arm steps read
+    /// off one recording in one fight. The session raises it from
+    /// `LEGAIA_BATTLE_SUMMON_OWN_COST=1`.
+    pub battle_summon_own_cost: bool,
     /// [`Self::battle_leaf_bank2`] for every leaf of the dispatcher: each
     /// primitive at its own leaf and path, past what the fitted prices hold
     /// (`frame_clock::leaf_path_work`), in place of the bank-2 term alone.
@@ -1470,6 +1482,7 @@ impl WorldToggles {
             battle_selector_seek_cost: true,
             battle_census_retail_culls: true,
             battle_floor_walk_whole: true,
+            battle_leaf_shatter: true,
             battle_leaf_party: true,
             battle_leaf_grid_walk: true,
             battle_leaf_trail_sweep: true,
@@ -1479,6 +1492,7 @@ impl WorldToggles {
             battle_leaf_walker: true,
             battle_leaf_bank2: false,
             battle_leaf_paths: false,
+            battle_summon_own_cost: false,
             battle_leaf_hud: false,
             battle_leaf_part_walk: false,
             battle_leaf_builds: true,

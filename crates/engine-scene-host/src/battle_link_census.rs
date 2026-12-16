@@ -808,6 +808,28 @@ fn count_body(
     (tally.linked(), objects, tally)
 }
 
+/// Count `mesh`'s drawn objects as the shatter renderer walks them
+/// (`FUN_80048A08` hands it each object of a body whose `+0x7A` is up,
+/// `0x80048EAC..0x80048FC4`; `FUN_8001B964` the same of an effect node).
+/// Returns the shards: one a triangle, two a quad.
+///
+/// REF: FUN_80029888, FUN_80029DD8
+fn count_shatter(mesh: &LinkMesh, drawn: Option<&[bool]>, units: &mut DerivedUnits) -> u32 {
+    let mut shards = 0;
+    for (oi, o) in mesh.objects.iter().enumerate() {
+        if drawn.is_some_and(|d| !d.get(oi).copied().unwrap_or(false)) {
+            continue;
+        }
+        let quads = o.prims.iter().filter(|p| p.quad).count() as u32;
+        units.shatter_objects += 1;
+        units.shatter_verts += o.verts.len() as u32;
+        units.shatter_quads += quads;
+        units.shatter_tris += o.prims.len() as u32 - quads;
+        shards += o.prims.len() as u32 + quads;
+    }
+    shards
+}
+
 /// A floor-clipped body's drawn primitives by their posed corners against
 /// `clip` (mesh space, [`legaia_engine_world_views::battle_draws::battle_actor_floor_clip`]):
 /// `[all kept, some kept, none kept]`.
@@ -1047,7 +1069,16 @@ pub fn battle_link_count(
         );
         scratch.bank2 = false;
         scratch.collect = None;
-        out.bodies += nb;
+        // The floor clip's test (`+0x42`) stands ahead of the shatter's
+        // (`0x80048E9C`, then `0x80048EAC`).
+        let shatters = !a.battle.floor_clip
+            && world.toggles.battle_leaf_shatter
+            && world.battle_actor_shatter(i).is_some();
+        if shatters {
+            out.bodies += count_shatter(mesh, drawn.as_deref(), &mut units);
+        } else {
+            out.bodies += nb;
+        }
         units.bodies += 1;
         units.body_objects += objects;
         // The draw's own work (`grounded_cost::body_draw_cycles`): the
@@ -1078,7 +1109,7 @@ pub fn battle_link_count(
         // not the dispatcher.
         out.body_tally.add(&tally);
         scratch.bodies.push((i, tally));
-        if !a.battle.floor_clip {
+        if !a.battle.floor_clip && !shatters {
             units.prims.add(&tally);
             units.objects += objects;
         }
@@ -1140,7 +1171,14 @@ pub fn battle_link_count(
             scratch,
         );
         scratch.bank2 = false;
-        out.ghosts += n;
+        // The ghost walk re-draws through the body's node, whose `+0x7A` it
+        // leaves alone.
+        let shatters = world.toggles.battle_leaf_shatter && world.battle_actor_shatter(i).is_some();
+        if shatters {
+            out.ghosts += count_shatter(mesh, drawn.as_deref(), &mut units);
+        } else {
+            out.ghosts += n;
+        }
         units.ghosts += 1;
         units.ghost_objects += objects;
         {
@@ -1161,8 +1199,10 @@ pub fn battle_link_count(
             units.grounded.decode_cycles += gc::decode_cycles(stream, nibble);
             units.grounded.ghost_draws += 1;
         }
-        units.objects += objects;
-        units.prims.add(&tally);
+        if !shatters {
+            units.objects += objects;
+            units.prims.add(&tally);
+        }
     }
     out.effects = count_effects(
         world,
@@ -1269,6 +1309,10 @@ fn count_effects(
             *table_walk += prims;
             units.floor_clip_objects += mesh.objects.len() as u32;
             units.floor_clip_kept += prims;
+            continue;
+        }
+        if p.draw.shatter != 0 && world.toggles.battle_leaf_shatter {
+            n += count_shatter(mesh, None, units);
             continue;
         }
         let m = *fx_cam * Mat4::from_cols_array(&p.model);
