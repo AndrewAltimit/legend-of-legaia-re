@@ -162,7 +162,11 @@ impl World {
     /// clock left it rather than retail's. `cursor` may sit below zero (the
     /// displayed frame from before the loop's last wrap).
     pub fn seat_battle_clip_cursor(&mut self, slot: usize, clip: u8, cursor: i32) -> bool {
-        self.seat_clip_cursor(slot, clip, cursor, false)
+        // A win pose is a one-shot no seed placed: it starts on the victory
+        // sequence's own commit and plays through the results hold, so its
+        // cursor is time like an idle's.
+        let posing = self.battle.victory.is_some();
+        self.seat_clip_cursor(slot, clip, cursor, posing)
     }
 
     /// [`Self::seat_battle_clip_cursor`] that lands a one-shot clip too: a
@@ -241,6 +245,7 @@ impl World {
         // behind the body retail's recording shows, the cast `9` ticks long.
         if !player.is_looping()
             && one_shots
+            && self.battle.victory.is_none()
             && !downed
             && !reacting
             && (i32::from(player.cursor_sixteenths()) - cursor).abs() > ONE_SHOT_SEAT_REACH
