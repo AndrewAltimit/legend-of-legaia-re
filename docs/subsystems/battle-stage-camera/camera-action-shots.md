@@ -148,6 +148,11 @@ heading as `BattleActor::strike_arm_facing` and the camera inputs read it for
 the acting seat while the camera frames `0x1E` / `0x1F`
 (`ropeway_party_gala_flying_knee_mid`: `camera` `.985`, `image` `.952`;
 without the kept heading, `.981` and `.910`).
+The pair they frame is the pass's opening one too: the strike loop's drift
+(`0x801E37C0..0x801E3994`) and the separation both follow the arm, so the port takes the
+pass's drift steps back off the live pair the camera reads (`BattleState::drift_nudges`,
+`World::battle_pre_separation_live`). The last swing of `battle_jou_party_noa_ark_open` cuts
+to a shot aimed at `z` `822`, where Noa stood, not `819`, where the drift left her.
 The approach poll `0x19` has the same order: its case 6 (`jal 0x801D5854` at
 `0x801E3560`) precedes the re-face (`sh v0,0x46(s3)` at `0x801E3588`) and the
 range poll that stores `0x1E`. On the arrival pass the camera therefore frames

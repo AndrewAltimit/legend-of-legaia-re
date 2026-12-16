@@ -202,6 +202,14 @@ linked paints over it. A battle frame draws that order (`Renderer::set_link_entr
   carried above the `DRAW_ORDER_*` bits of the draw's order word, plus the primitive's
   ordinal in its mesh, the fraction of the corner record's count lane
   (`prim_ref_count_lane`).
+- Two draws key one depth off one law. The places of one entry stand a few thousandths of an
+  `SZ` apart, and the mesh shader reads the projection's `z = a * w + b` back out of each
+  draw's own matrix: folded through a camera and a model in `f32`, the forward depth row stands
+  within rounding of the `w` row, and two matrices read `a` apart by several units of `SZ`. A
+  draw of an entry-linked frame takes the row from the projection's constants
+  (`reverse_z_exact`); the page's depth is a log of `w` and needs none. In `kor_shade_strike`
+  the mist and the wall behind it tie on entry `843` (the RAM's table holds both there), and
+  the rounding let the wall through on that pass alone.
 - The opaque pass writes that depth and the blend pass tests it, so a semi-transparent
   primitive linked after an opaque one of the same entry loses to it. The blend list keys
   on the same entry and place (`psx_blend::push_linked_draw_prims`).
@@ -224,10 +232,15 @@ linked paints over it. A battle frame draws that order (`Renderer::set_link_entr
   share an entry.
 - The backdrop links a copy at a time: each copy's node walks its object slots in ascending
   order (`0x8001AFC4..0x8001B044` in `FUN_8001ADA4`), so the spun slot `1` links inside its own
-  copy's walk, ahead of the second copy's walls. Not modelled: both hosts draw the fixed slots
-  of both copies as one mesh and link the spun slot after it, so a horizon mist quad on one
-  entry with a second-copy wall loses to it. `kor_shade_strike` shows a triangle of wall
-  retail's mist covers (its RAM tables hold every mist packet ahead of the shell's).
+  copy's walk, behind slot `0` and ahead of slot `2` and the second copy's walls. Both hosts
+  bake the fixed slots of both copies into one mesh and draw the spun slot on its own, once a
+  copy, and every primitive carries its place in retail's walk
+  (`scene_host::BackdropLinkWalk`; `LinkWalk::placed` on the window, the page's `linkPlaces`),
+  so the draws count from one base and neither host draws more. Inside a slot the textured
+  and untextured packets interleave as the model's walk emits them, and a both-sided copy's
+  reversed twin shares its primitive's place. In `kor_shade_strike` the first copy's horizon
+  mist covers a second-copy wall it shares an entry with (its RAM tables hold the mist's
+  packets ahead of that wall's). Grade `disassembly` + `capture`.
 
 The overworld draws that order too (`camera_frame::prim_link_entries` takes
 `SceneMode::WorldMap`). Its PROT 0901 leaves link as the field's do (`AVSZ3` /

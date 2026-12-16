@@ -597,9 +597,15 @@ impl Renderer {
                 // Reversed-Z applied centrally (see `reverse_z`).
                 // The model rows above were recovered from the unbiased
                 // matrix; only the staged clip matrix carries the offset.
-                mvp: self
-                    .temporal_jitter(reverse_z(fold_screen_rows(mvp, curve_bias)))
-                    .to_cols_array_2d(),
+                mvp: {
+                    let m = fold_screen_rows(mvp, curve_bias);
+                    self.temporal_jitter(if link_base.is_some() {
+                        reverse_z_exact(m)
+                    } else {
+                        reverse_z(m)
+                    })
+                    .to_cols_array_2d()
+                },
                 depth_cue,
                 psx_params,
                 tex_window,

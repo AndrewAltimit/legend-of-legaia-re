@@ -830,7 +830,7 @@ def state_opening_cursor(out: Path) -> str | None:
 
 
 def state_body_cursors(out: Path) -> str | None:
-    """Every other body's `slot:clip:cursor:rate` in the state's own RAM, on engine
+    """Every other body's `slot:clip:cursor:rate:effect:cue` in the state's own RAM, on engine
     slots (the party packed ahead of the monsters), for a `--physical` film's
     `LEGAIA_DIAG_CAST_SEQ_SEAT_CLIPS`. The capture's clip seeds are the
     displayed frame's and land on the still's capture frame, which a film never
@@ -840,7 +840,11 @@ def state_body_cursors(out: Path) -> str | None:
     a close camera shows the near bodies' sway. The engine lands loops only. The
     rate `+0x21D` rides along: Scythe Wind's arm 2 slows the victim to `1` and
     arm 4 restores it, and a film opened on arm 4 idled Vahn on the replay's `4`.
-    A harness seat."""
+    So do the walk cursors over the clip's effect script and cue track (`+0x1F5` /
+    `+0x1F6`), as the acting body's do: seated back on its clip cursor alone,
+    `battle_map03_scale_lizard_strike`'s second Lizard shed a puff (effect `6`) on the
+    film's first pass that the state's had shed already, three `rand()` words retail
+    never draws. A harness seat."""
     manifest = read_kv(out / "retail" / "manifest.txt")
     try:
         with open(out / "retail" / "body.csv") as f:
@@ -861,9 +865,10 @@ def state_body_cursors(out: Path) -> str | None:
         node = ram_u32(ram, a + 0x22C)
         if not RAM_BASE <= node < RAM_TOP - 0x80:
             continue
-        bodies[seat] = (ram[a - RAM_BASE + 0x1D9], state_live_cursor(ram, a, node), ram[a - RAM_BASE + 0x21D])
+        o = a - RAM_BASE
+        bodies[seat] = (ram[o + 0x1D9], state_live_cursor(ram, a, node), ram[o + 0x21D], ram[o + 0x1F5], ram[o + 0x1F6])
     pc = max(1, sum(1 for s in bodies if s < 3))
-    seeds = [f"{s if s < 3 else pc + s - 3}:{c}:{k}:{r}" for s, (c, k, r) in sorted(bodies.items()) if s != acting]
+    seeds = [f"{s if s < 3 else pc + s - 3}:{c}:{k}:{r}:{e}:{q}" for s, (c, k, r, e, q) in sorted(bodies.items()) if s != acting]
     return ",".join(seeds) or None
 
 

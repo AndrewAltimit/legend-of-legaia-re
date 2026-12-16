@@ -328,11 +328,17 @@ second pass's puffs took other words and shed from other limbs of the burning
 Zenoir. Seated ahead of the walker, `garmel_vahn_tornado_flame_open` reads `.968`
 to `.983`. Grade `capture`.
 
-The burst-trigger ids `4` / `0x13` keep the frame-tail route: their spawn seats a
-move-VM trigger whose burst (`FUN_801F30C4`) the frame tail runs right behind it
-(`World::seat_run_hit_bursts`), and seated ahead of the walker apart from its
-burst, `jou_noa_chain_mid`'s hit sparks drew other words (`.997` to `.968`,
-`jou_vahn_chain_open` `.987` to `.980`). Grade `capture`.
+The burst-trigger ids `4` / `0x13` are seated there too, and their burst runs behind every
+spawn of the pass and ahead of the walker. The spawn seats a move-VM trigger whose program
+opens on `WAIT_SET 0`, so the seat's own run stops there and the burst op `0x17`
+(`FUN_801F30C4`) comes on the trigger's tick, after the bodies' anim ticks have walked their
+scripts out. A `--fx-spawns` recording of `battle_map03_scale_lizard_strike` seats the trigger
+and then effect `1` on one seed word, deals effect `1`'s `32` leg words, and only then the
+burst's `36` (`ra` `0x801F3154..0x801F34F0`); the walker's mirrors follow. Run inside its own
+spawn, the burst took the legs' words, so every spark and every dust puff of a hit that spawns
+both flew another way (that film reads `.9991`). Port:
+`World::seat_queued_pool_spawns_ahead_of_walker`. Grade `disassembly` (the trigger's program) +
+`capture`.
 
 `jou_viguro_v3_thunder_burst` reads `.989` to `.944` under the seat, and not
 through the draw: the census counts are the same pass for pass, but the walker's

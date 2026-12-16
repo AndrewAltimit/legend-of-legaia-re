@@ -1627,6 +1627,26 @@ mod tests {
         w
     }
 
+    /// The camera arms run ahead of the strike loop's drift (`0x801E36E8`
+    /// before `0x801E37C0`) and of the separation behind it, so the pair they
+    /// read is the live one less both; a step of an older frame is already in
+    /// the pair they read.
+    #[test]
+    fn the_camera_reads_the_pair_ahead_of_the_drift_and_the_separation() {
+        let mut w = battle_world();
+        let frame = w.battle_frame_id();
+        let ms = &mut w.actors[0].move_state;
+        (ms.world_x, ms.world_z) = (-483, 816);
+        w.battle.drift_nudges = vec![(0, -1, -3), (1, 5, 5)];
+        w.battle.drift_frame = Some(frame);
+        assert_eq!(w.battle_pre_separation_live(0), Some((-482, 819)));
+        w.battle.separation_nudges = vec![(0, -1, -3)];
+        w.battle.separation_frame = Some(frame);
+        assert_eq!(w.battle_pre_separation_live(0), Some((-481, 822)));
+        w.battle.drift_frame = Some(frame + 1);
+        assert_eq!(w.battle_pre_separation_live(0), Some((-482, 819)));
+    }
+
     /// The draw stores a body pair only for a body it draws
     /// (`FUN_8004998C` runs inside `FUN_80048A08`, which the near reject at
     /// `0x8001AEE8` and the draw tick's colour gate stand ahead of): a body

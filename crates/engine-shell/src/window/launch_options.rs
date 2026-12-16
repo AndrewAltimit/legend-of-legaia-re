@@ -1012,7 +1012,7 @@ pub struct ScreenshotConfig {
     /// (`clip,cursor,effect,cue`), seated with the clip cursor
     /// (`World::seat_battle_walk_cursors`).
     pub cast_seq_seat_cursor: std::cell::Cell<Option<SeatCursor>>,
-    /// `LEGAIA_DIAG_CAST_SEQ_SEAT_CLIPS=slot:clip:cursor[:rate],..`: every other
+    /// `LEGAIA_DIAG_CAST_SEQ_SEAT_CLIPS=slot:clip:cursor[:rate[:effect:cue]],..`: every other
     /// body's clip and cursor, on engine slots, seated with the acting body's
     /// ([`Self::cast_seq_seat_cursor`]): a gate film's from the state's own
     /// RAM on the gate (the capture's clip seeds land on the still's capture
@@ -1030,6 +1030,10 @@ pub struct ScreenshotConfig {
     /// The animation rates a gate film's [`Self::cast_seq_seat_clips`] value
     /// carries behind the cursors, seated with them. Taken once.
     pub cast_seq_seat_rates: std::cell::Cell<Option<Vec<(u8, u8)>>>,
+    /// The effect-script and cue walk cursors a gate film's
+    /// [`Self::cast_seq_seat_clips`] value carries behind the rate, as
+    /// `(slot, effect, cue)`.
+    pub cast_seq_seat_walks: std::cell::Cell<Option<Vec<(u8, u8, u8)>>>,
     /// `LEGAIA_CAPTURE_RETAKE_ENTRY=1`: a monster's capture-band gate under
     /// the lag into its state may still retake: the displayed frame is the
     /// pass before the band's first arm spawned its parts, and it stands on
@@ -2254,6 +2258,11 @@ impl ScreenshotConfig {
                 std::env::var("LEGAIA_DIAG_CAST_SEQ_SEAT_CLIPS")
                     .ok()
                     .map(|v| legaia_engine_capture::clip_cursors::clip_rates_from_env(&v)),
+            ),
+            cast_seq_seat_walks: std::cell::Cell::new(
+                std::env::var("LEGAIA_DIAG_CAST_SEQ_SEAT_CLIPS")
+                    .ok()
+                    .map(|v| legaia_engine_capture::clip_cursors::clip_walks_from_env(&v)),
             ),
             seat_module_shot: std::cell::Cell::new(
                 std::env::var("LEGAIA_SEAT_MODULE_SHOT").ok().and_then(|v| {

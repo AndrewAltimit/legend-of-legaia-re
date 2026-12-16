@@ -40,6 +40,43 @@ pub(super) fn reverse_z(mvp: glam::Mat4) -> glam::Mat4 {
     ) * mvp
 }
 
+/// [`reverse_z`] with the depth row written from the projection itself.
+///
+/// A frame drawn by ordering-table entry keys its primitives on depths a
+/// fraction of an entry apart, whatever draw they belong to, and the shader
+/// reads the projection's `z = a * w + b` back out of each draw's own matrix.
+/// Folded through a camera and a model in `f32`, the forward row stands within
+/// rounding of the `w` row (`a = 1 + 4e-6`), so `w - z` keeps hardly a digit of
+/// `a` and two draws under one camera read it apart by several units of view
+/// depth: the horizon mist of `kor_shade_strike` and the wall behind it, two
+/// matrices over one entry, sorted by that noise. `a` and `b` are the scene
+/// projection's constants (near [`PSX_NEAR`], far
+/// [`SCENE_FAR`]), so every draw that carries them
+/// takes them exactly; a matrix whose row is another's (a pinned bucket, an
+/// orthographic view) keeps the plain fold.
+///
+/// [`PSX_NEAR`]: legaia_engine_camera::projection::PSX_NEAR
+/// [`SCENE_FAR`]: legaia_engine_camera::projection::SCENE_FAR
+pub(super) fn reverse_z_exact(mvp: glam::Mat4) -> glam::Mat4 {
+    use legaia_engine_camera::projection::{PSX_NEAR, SCENE_FAR};
+    let mut out = reverse_z(mvp);
+    let slope = -PSX_NEAR / (SCENE_FAR - PSX_NEAR);
+    let offset = PSX_NEAR * (1.0 - slope);
+    let reach = mvp.w_axis.w.abs().max(1.0);
+    let carries = (0..3).all(|c| {
+        let col = out.col(c);
+        (col.z - slope * col.w).abs() <= 1.0e-5 * mvp.col(c).w.abs().max(1.0)
+    }) && (out.w_axis.z - slope * out.w_axis.w - offset).abs()
+        <= 1.0e-5 * reach + 1.0e-2;
+    if carries {
+        for c in 0..4 {
+            let col = out.col_mut(c);
+            col.z = slope * col.w + if c == 3 { offset } else { 0.0 };
+        }
+    }
+    out
+}
+
 /// The depth [`pin_to_far_bucket`] seats a draw on, after the central
 /// [`reverse_z`] fold: above the reversed-Z clear `0.0` the `Greater`
 /// compares reject, and under the depth `PSX_NEAR / w` of anything the
@@ -150,6 +187,52 @@ mod reverse_z_tests {
         let near_pt = rz * glam::Vec4::new(0.0, 0.0, -10.0, 1.0);
         let far_pt = rz * glam::Vec4::new(0.0, 0.0, -1000.0, 1.0);
         assert!(near_pt.z / near_pt.w > far_pt.z / far_pt.w);
+    }
+
+    /// Two models under one battle camera key one view depth on one value:
+    /// the slope and offset the mesh shader reads out of each matrix are the
+    /// projection's own. The plain fold reads them apart by more than a link
+    /// place. A pinned draw's row is left alone.
+    #[test]
+    fn the_exact_fold_reads_one_depth_law_out_of_every_model() {
+        use legaia_engine_camera::projection::{BattleCamPose, battle_vp};
+        let pose = BattleCamPose {
+            pitch: 37.0,
+            yaw: 2963.0,
+            tr: [344.0, 1140.0, 2140.0],
+            focus: [-482.0, 0.0, 819.0],
+            roll: 0.0,
+        };
+        let cam = glam::Mat4::from_cols_array(&battle_vp(&pose, 4.0, 4.0 / 3.0));
+        // The shader's `clip_depth_affine`, then the depth of a key.
+        let key = |m: glam::Mat4, w: f32| {
+            let j = (0..3)
+                .max_by(|&x, &y| m.col(x).w.abs().total_cmp(&m.col(y).w.abs()))
+                .unwrap();
+            let a = m.col(j).z / m.col(j).w;
+            a + (m.w_axis.z - a * m.w_axis.w) / w
+        };
+        let models: Vec<glam::Mat4> = (0..32)
+            .map(|i| {
+                glam::Mat4::from_rotation_y(i as f32 * 0.2)
+                    * glam::Mat4::from_scale(glam::Vec3::new(-4.0, 4.0, 4.0))
+            })
+            .collect();
+        let spread = |fold: fn(glam::Mat4) -> glam::Mat4| {
+            let d = models.iter().map(|m| key(fold(cam * *m), 13_488.0));
+            let (lo, hi) = d.fold((f32::MAX, f32::MIN), |(l, h), v| (l.min(v), h.max(v)));
+            hi - lo
+        };
+        // One place among 4096 links of an entry sixteen units deep.
+        let place = 4.0 / 13_488.0 - 4.0 / (13_488.0 + 16.0 / 4096.0 * 8.0);
+        assert!(
+            spread(reverse_z_exact) < place,
+            "{}",
+            spread(reverse_z_exact)
+        );
+        assert!(spread(reverse_z) > place, "{}", spread(reverse_z));
+        let pinned = pin_to_far_bucket(cam);
+        assert_eq!(reverse_z_exact(pinned), reverse_z(pinned));
     }
 
     /// A far-bucket draw sits on [`FAR_BUCKET_DEPTH`] at every view depth -

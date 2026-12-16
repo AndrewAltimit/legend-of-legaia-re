@@ -131,6 +131,25 @@ pub(super) fn upload_stage_shell(
     }
 }
 
+/// Upload the ground grid. Pinned to its far bucket it keys on no entry, so
+/// it takes no place in the frame's link order: counted in, its three
+/// thousand quads would more than halve the depth between two links.
+pub(super) fn upload_ground_grid(
+    r: &legaia_engine_render::Renderer,
+    grid: &legaia_tmd::mesh::VramMesh,
+) -> anyhow::Result<legaia_engine_render::UploadedVramMesh> {
+    r.upload_vram_mesh_linked(
+        &grid.positions,
+        &grid.uvs,
+        &grid.cba_tsb,
+        &grid.normals,
+        &grid.colors,
+        &grid.indices,
+        Some(legaia_engine_render::LinkWalk::placed(Vec::new(), 0)),
+        &[],
+    )
+}
+
 use legaia_engine_session::battle_stage::BattleStage;
 
 impl PlayWindowApp {
@@ -269,14 +288,7 @@ impl PlayWindowApp {
                 let grid = build_battle_ground_grid(
                     legaia_engine_battle_vm::battle_ground_grid::GRID_RGBC_SETTLED,
                 );
-                match r.upload_vram_mesh(
-                    &grid.positions,
-                    &grid.uvs,
-                    &grid.cba_tsb,
-                    &grid.normals,
-                    &grid.colors,
-                    &grid.indices,
-                ) {
+                match upload_ground_grid(r, &grid) {
                     Ok(gm) => {
                         self.battle_ground_mesh = Some(self.meshes.len());
                         self.battle_ground_rgbc =

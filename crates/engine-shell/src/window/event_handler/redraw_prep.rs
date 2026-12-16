@@ -1416,8 +1416,14 @@ impl PlayWindowApp {
                 }
             }
             if seat_now && let Some(seeds) = sc.cast_seq_seat_clips.take() {
+                let walks = sc.cast_seq_seat_walks.take().unwrap_or_default();
                 for s in seeds {
-                    world.seat_battle_clip_cursor(usize::from(s.slot), s.clip, s.cursor);
+                    let seated =
+                        world.seat_battle_clip_cursor(usize::from(s.slot), s.clip, s.cursor);
+                    if seated && let Some(&(_, effect, cue)) = walks.iter().find(|w| w.0 == s.slot)
+                    {
+                        world.seat_battle_walk_cursors(usize::from(s.slot), effect, cue);
+                    }
                 }
                 // The body pairs `+0x3C` / `+0x40` the state's RAM holds are
                 // its own poses' (`FUN_8004998C`), not the replay's: a strike's

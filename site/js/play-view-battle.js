@@ -282,6 +282,7 @@
           draws.push({
             meshId: b.ground, x: shift ? shift[0] : 0, y: lift, z: shift ? shift[1] : 0,
             rotY: 0, scale: 1.0, cue: b.groundCue, farBucket: true,
+            linkSpan: 0, /* keyed on no entry, so it takes no link place */
           });
         }
       }

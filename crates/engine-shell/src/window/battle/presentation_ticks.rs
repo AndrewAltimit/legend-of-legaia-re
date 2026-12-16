@@ -194,14 +194,7 @@ impl PlayWindowApp {
         // owns its four vertices, which is what `reindex_vram_mesh` needs.
         if near != self.battle_ground_rgbc || self.battle_ground_built.is_none() {
             let g = build_battle_ground_grid(near);
-            match r.upload_vram_mesh(
-                &g.positions,
-                &g.uvs,
-                &g.cba_tsb,
-                &g.normals,
-                &g.colors,
-                &g.indices,
-            ) {
+            match upload_ground_grid(r, &g) {
                 Ok(m) => {
                     self.meshes[gi] = m;
                     self.battle_ground_rgbc = near;

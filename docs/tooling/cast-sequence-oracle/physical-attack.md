@@ -56,6 +56,13 @@ a rule.
   timers (`LEGAIA_FILM_POPUPS`, `BattleHud::seat_popup_ring`) at the gate. A state with none
   retires the replay's, and the gate's own pass steps neither again: the RAM's have had that
   pass.
+- **The after-image ring.** A film that opens inside a swing draws its first ghosts off the
+  passes behind the gate, which the replay's ring holds from its lead-in. The gate seats the
+  history the state's RAM holds, a slot a pass (`LEGAIA_DIAG_FILM_GHOST_RING`,
+  `state_ghost_ring` in `cast-sequence.py`): the cursor `+0x17A`, the live pair `+0x4C` and
+  the ring id `+0x1FB`, for the slots of the clip the body still plays. The still's own seat
+  (`LEGAIA_SEAT_GHOST_RING`) holds the displayed frame's two depths only
+  (`nilboa_gi_delilas_strike` reads `.9996`).
 - **The stage cue and the near-camera ghosts.** The still's seats for both wait for the captured
   tick, which a film never takes. The gate stands the backdrop pair on the RAM's own weight
   (`LEGAIA_FILM_BACKDROP_CUE`; otherwise `uru2_nurga_heal`'s sky opens half again as bright),
