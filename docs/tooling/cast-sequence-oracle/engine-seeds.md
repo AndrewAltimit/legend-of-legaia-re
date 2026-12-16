@@ -94,6 +94,12 @@ passes ahead of the seed, and each of those would measure the bodies on a ground
 reach on the seed's pass: `spirit_gala`'s caster was pushed `(1, 3)` there and her close-up
 opened three units of focus off (`exact` `.953`; `.999` held). A harness seat.
 
+**The camera a first ghost tests.** Retail's near-camera ghost pass tests a body against the
+camera of the pass before. An injected film has no such pass, so the driver hands the engine
+the recording's own (`LEGAIA_DIAG_FILM_GHOST_POSE`, `retail_ghost_pose` in `cast-sequence.py`),
+its focus moved by the action seed's recentre `FUN_801EFE44`. Without it a member beside the
+camera drew solid on the film's first frames. A harness seat.
+
 **Ailments at the gate.** A `--physical` film reaches its gate through a fight the replay
 plays itself, and a hit that lands on the way strips Sleep or Numb as it does in play. The
 state's status word is the gate's, so the gate stands each seeded seat's ailments back on the

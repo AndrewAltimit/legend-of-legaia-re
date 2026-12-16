@@ -49,6 +49,15 @@ teardown stores `0xFE` there, a spawn takes no slot and the walker runs
 neither pass, so no child moves or draws again (`World::tick_effects`,
 `World::active_effect_sprites` and the spawn seat test `battle.end`).
 
+**Spawns take their slots in node order.** The effect-script walk runs inside each actor's anim
+tick, and a commit in that tick walks the new clip's first frame at once
+(`0x80047BC4..0x80047C38`), before the next seat's tick. A struck member's dust (effect `7`,
+seat `0`) therefore spawns ahead of its attacker's (`5`) on the same pass, and the walker deals
+the first mirror `rand()` to it. The port re-walks commits after the whole anim pass, then
+orders the pass's spawns by seat (`World::tick_battle_anim_pass`); in queue order the two puffs
+wore each other's mirror. Grade `disassembly` + `capture` (`map03_heavy_grude_strike`'s
+`--rand-callers` recording with `LEGAIA_FX_SPAWNS=1`).
+
 **The randomized offsets live in the script, not the slot.** For an effect
 whose pack1 flags carry bit 0, the spawn draws two `rand()` per record and
 writes `rand % (2 * spread) - spread` back into each record's `+2` / `+6`

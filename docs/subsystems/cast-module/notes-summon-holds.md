@@ -246,7 +246,9 @@ that stands), the escape line and the plaque's exit (`FUN_801D8DE8(0x43, 0)` /
 `(0x44, 1)`, `0x801F7900..0x801F7910`), live HP floored at `1`, and stores `ctx[7] = 0x65` with
 `ctx[+0x6D8] = 0x3C` and the escape outcome, so the action SM leaves the
 summon band for the run band's wait and then the escape teardown. It also halts
-the creature's node, its shards with it (`0x801F799C..0x801F79B0`). On a
+the creature's node, its shards with it (`0x801F799C..0x801F79B0`). The
+flee also writes the eye trio after its camera call (`0x801F7924..0x801F7950`), so the shot
+opens from that eye (`BattleCamera::pull_flute_flee_eye`). On a
 scripted fight none of that runs, except the arm's **round tail**, which runs
 on every fight (`0x801F79B4..0x801F7A88`):
 

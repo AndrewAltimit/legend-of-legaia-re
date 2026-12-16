@@ -272,6 +272,10 @@
   <p>A fight's far framing orbits from the field camera's azimuth, moved out of the window where the two seat rows overlap on screen. The entry sweep and the name hold keep retail's yaw <code>0</code>, the view down the seat axis, which frames the enemy party; the round prompt swings out (<a href="battle-stage-camera.html#idle-orbit-and-resting-yaw">battle stage and camera: idle orbit and resting yaw</a>). Framing only.</p>
   <p class="provenance"><code>World::toggles.battle_entry_off_axis</code>. <strong>On</strong>; off under <code>pin_retail</code> / <code>--retail</code>. No row and no flag of its own.</p>
 
+  <h4 id="knob-centre-finisher-label">Centred finisher name</h4>
+  <p>The name of a Super or Miracle Art&rsquo;s finishing move is centred under the action. Retail measures one fixed name (&ldquo;Vulture Blade&rdquo;) first and re-measures only names its arts table holds, so a finisher&rsquo;s name starts where that name would and stands off centre.</p>
+  <p class="provenance"><code>World::toggles.centre_finisher_label</code>. <strong>On</strong>; off under <code>pin_retail</code> / <code>--retail</code>. No row and no flag of its own.</p>
+
   <h4 id="knob-static-window">Original prop culling: the retail static-object window</h4>
   <p>Retail's windowed static-object list (<code>FUN_801D7B50</code>): a <code>.MAP</code> placement the sub-area window sweep owns draws only while the camera's latched region box holds it. On because it is retail, and because the props it leaves out are other rooms' scenery. Off draws every placement for the whole map (<a href="field-locomotion.html">field locomotion</a>).</p>
   <p class="provenance"><code>OptionsState::retail_static_window</code> &rarr; <code>StaticObjectWindow::retail_windowing</code>. <strong>On</strong>. The launcher's and the page's "Original prop culling" row.</p>

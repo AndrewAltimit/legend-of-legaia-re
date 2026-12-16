@@ -76,6 +76,12 @@ axes over random focus words. The page places its grid draw at the shift
 (`play_battle_ground_shift_x` / `_y` / `_z`), so a shift re-sends no
 vertices.
 
+That translation is whole units. The `MVMVA` that rotates the masked words floors its sum
+(`FUN_8003D344`), and the result is the grid's own `TR`, not the bodies': the port floors the
+shift onto the word the grid's matrix then holds (`psx_camera::shift_onto_own_word`, the whole
+rows of `gte_whole_row` on both hosts). Carried as a fraction under the bodies' `TR`, the floor
+stood a texel off over part of most battle frames. Grade `disassembly`.
+
 The cells the grid's walk prices are the shifted ones too. `FUN_801D02C0`
 loads no matrix of its own (no `ctc2` in its body): pass 1's `MVMVA` on each
 cell's probe point (`cop2 0x480012`, `0x801D0430`) and pass 2's `RTPT` on the

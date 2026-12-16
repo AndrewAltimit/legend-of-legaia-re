@@ -397,6 +397,11 @@ animation player's cursor in retail's own sixteenths, sub-keyframe bits included
 (`cursor_sixteenths`). The cast driver's case `0xA` reads the same word
 ([below](#the-cast-drivers-clip-clock)).
 
+A pass that frames nothing still walks the table. The exit from `0x20` to `0x50` builds no pose,
+but the walker runs every pass, so an attack shot short of its endpoint takes another step
+there. The port's `step_toward_attack_pose` leaves its glide standing for that pass
+(`garmel_noa_frost_breath_open`). Grade `disassembly` + `capture`.
+
 ## The cast driver's clip clock
 
 `FUN_801DC0A0`'s case `0xA` aims its yaw at `node[+0x68] * 2 + 0x700 - facing`

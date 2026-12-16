@@ -222,6 +222,12 @@ linked paints over it. A battle frame draws that order (`Renderer::set_link_entr
   list `0` (the state's list reads Vahn, the monster, Gimard), and the table draws it
   ahead of the monster and of the semi-transparent `GT4`s of page `0x5F` wherever they
   share an entry.
+- The backdrop links a copy at a time: each copy's node walks its object slots in ascending
+  order (`0x8001AFC4..0x8001B044` in `FUN_8001ADA4`), so the spun slot `1` links inside its own
+  copy's walk, ahead of the second copy's walls. Not modelled: both hosts draw the fixed slots
+  of both copies as one mesh and link the spun slot after it, so a horizon mist quad on one
+  entry with a second-copy wall loses to it. `kor_shade_strike` shows a triangle of wall
+  retail's mist covers (its RAM tables hold every mist packet ahead of the shell's).
 
 The overworld draws that order too (`camera_frame::prim_link_entries` takes
 `SceneMode::WorldMap`). Its PROT 0901 leaves link as the field's do (`AVSZ3` /

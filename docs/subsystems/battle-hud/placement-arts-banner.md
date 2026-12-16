@@ -53,6 +53,21 @@ rows lower, top row `152` (`gimard_burning_attack`'s `Burning Attack`,
 Gilium's `Space Cannon`); the port draws that line two rows under the label
 (`BattleHudFrame::move_name_module_line`).
 
+**A finisher's label keeps a fixed string's pen.** The commit measures `0x80076024`
+(`Vulture Blade`) first and stores that width (`0x8004BBB8..0x8004BC38` in `FUN_8004AD80`); the
+arts-table walk `FUN_8004C650` re-measures only a name the table holds. A Super or Miracle
+finisher's is not in it, so its label starts where a centred `Vulture Blade` would and stands
+off centre. The port centres it on its own width (`WorldToggles::centre_finisher_label`), and
+takes retail's pen under `pin_retail` / `--retail` (`battle_move_name_measured_as`). Grade
+`disassembly` + `capture`.
+
+**The run outcome's box is `288` wide.** Element `0x43` draws the escape and no-escape lines in
+a box of its record's fixed width, not one fitted to the text (`RUN_BANNER_BOX_W`).
+
+**A multi-part art shows no number.** The table names an art's parts apart (`Hurricane Kick 2`,
+`Jurassic Blow 1`); retail's label prints the plain name for each, and so does the port
+(`art_display_name`). Grade `capture`.
+
 **Which seat is the parked one is per record.** Record 68, the actor-name
 plaque, ships `(16, -24)` at A against `(16, 14)` at B, and record 8, a command
 chip, ships `372` against `204`. Record 42 ships the mirror (`200` at A, `328`

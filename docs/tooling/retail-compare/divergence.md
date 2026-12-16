@@ -307,6 +307,12 @@ texel rule (`PsxTexelRule::PcsxRedux`, `psx_params.w = 2`):
   the wall, and `ot-soft` over the state's table, with the card's colours set
   to the frame's `(20, 51)`, reproduces the capture to the pixel. The still
   reads `1.0`.
+- the same routine draws every pixel of a Gouraud polygon once dithering is off,
+  not only a sprite's: a battle frame whose draw mode cuts the dither blends its
+  drop shadow's green and blue with the same round-up
+  (`pcsx_odd_pixel_foreground`, the 3D and overlay passes). Under Love You's
+  additive hearts, whose pages persist, the missing step grew to seven across the
+  film (`jou_noa_love_you_open`, `.9938` to `.9986` strict).
 
 Over the field states the PCSX-Redux bias moved from `-2.3` to `-0.3` and the
 mean absolute error from `5.7` to `4.2`; the block score moves on a few dozen

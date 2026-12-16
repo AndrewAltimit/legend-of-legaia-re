@@ -421,6 +421,15 @@ The same recording reads it: the Somersault's install pass is frame `1547`, the 
 The node tick shifts the ring after the pass's root motion (the shift at `0x80047E58`, the root-motion product at `0x80047D20..0x80047E18`), so slot 0 pairs the position the body draws at this pass with the cursor it was posed at. The engine pushes its history inside the anim walk, ahead of the pass's root motion (`World::tick_battle_anim_pass`), and re-seats each pushed slot's position once that motion has run (`BattleState::ring_pushed`).
 Pushed with the position the pass started from, every ghost stood a pass further back along the walk than its pose: `battle_korb2_kemaro_strike`'s walk back read `.973` and reads `.993` on `--retail-steps`, King Frog's and Flip Frog's `.982` / `.980` read `.994` / `.993`.
 
+**A cursor past its clip's end decodes off the live clip.** The ring holds a cursor, not a pose,
+and the walk decodes it at draw time (`FUN_80049348` through `FUN_8004998C`). A cursor on its
+clip's last key tweens toward the first key of the clip the actor has queued *now*, so a ghost
+of an ended swing leans into whatever its body is about to play, where the pose stored at push
+time leaned into the older choice. The ring entry a commit stamps also takes the new clip's morph
+weights at cursor `0`. Port: `World::battle_ghost_pose` over `BattleGhostFrame::last_key`.
+Grade `disassembly` + `capture` (a `--ghost-trace` of `battle_jou_kemaro_v3_strike`, `.9885` to
+`.9991` strict).
+
 The same capture's red figures are those ghosts, not a hit tint: its ordering table carries Vahn's two ghosts as `POLY_FT4` packets of code `0x2E` (semi-transparent, modulated) on texpages `0x38` / `0x39` (ABR `1`), coloured `(0x60, 0x30, 0x30)` and `(0x50, 0x20, 0x20)` after the DPCS rounding, while the struck Gimard's tint words read neutral (`+0x04 = 0x20080200`, `+0x0C = 0`, `+0x21C = +0x21F = 0`, node `+0x74 = 0x808080` with the distance fade's `+0x78 = 0x350`). Because a replay's ring runs on its own frame step, the depth a ghost is read at names another keyframe than the capture's (the capture's passes ran step `3`); the retail comparison seats the displayed frame's ghosts from the capture's ring ([retail-compare](../tooling/retail-compare.md#battle-states)).
 
 The port's ring takes a slot each anim pass - a vsync on the per-vsync cadence, a battle frame on retail's - so the plan reads slot `depth * frame_step` on the first and `depth` on the second (`World::ghost_ring_slots_per_frame`), slot 0 the live frame, and a ghost stands `depth` battle frames back on either. The ring keeps 32 battle frames at up to four vsyncs each. `cort_guilty_cross_mid_cast` shows the depth: Cort's ring holds cursors `142, 136, 130, ..` six apart a frame, his two ghosts sit `4` and `8` frames back, and read a vsync a slot the ghosts' claws swept out past the body where retail's sit inside it. The weapon trail does not read the ring: its sweep re-decodes the clip at rewound cursors ([below](#weapon-trail-builder-fun_8005112c--fun_80048310--fun_800485bc)).
