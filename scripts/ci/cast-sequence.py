@@ -455,6 +455,38 @@ def retail_opening_pose(out: Path, first_row: bool = False) -> str | None:
         pitch, cam["yaw"], cam["trx"], cam["try"], cam["trz"], body["fx"], 0, body["fz"]))
 
 
+def retail_ghost_pose(out: Path) -> str | None:
+    """The camera the near-camera ghost pass `FUN_8004DC68` tested on the cast
+    begin, for `LEGAIA_DIAG_FILM_GHOST_POSE`: the pose the walker left on the
+    pass before (the closing command shot's), the pass sitting ahead of the
+    walker in the node list, with its focus moved by the action seed's recentre
+    `FUN_801EFE44`, which shifts every body and the focus pair together earlier
+    in the same pass. The shift is read off the seat that acted last: its pair on
+    the row before against the begin's `ground`. `None` when the recording opens
+    on the begin. A harness seat."""
+    try:
+        with open(out / "retail" / "cam.csv") as f:
+            cam = list(csv.DictReader(f))
+        with open(out / "retail" / "body.csv") as f:
+            body = {r["vsync"]: r for r in csv.DictReader(f)}
+    except OSError:
+        return None
+    n = next((i for i, r in enumerate(cam) if int(r["st7"]) in CAST_BEGIN), 0)
+    if n == 0 or (b := body.get(cam[n - 1]["vsync"])) is None:
+        return None
+    ground = read_kv(out / "retail" / "done.txt").get("ground", "").split(",")
+    seat = int(b["acting"])
+    now = ground[seat].split(":") if seat < len(ground) else []
+    if len(now) < 2:
+        return None
+    fx = int(b["fx"]) + int(now[0]) - int(b["lx"])
+    fz = int(b["fz"]) + int(now[1]) - int(b["lz"])
+    c = cam[n - 1]
+    pitch = int(c["pitch"])
+    pitch = pitch - 4096 if pitch >= 2048 else pitch
+    return ",".join(str(v) for v in (pitch, c["yaw"], c["trx"], c["try"], c["trz"], fx, 0, fz))
+
+
 def state_file(out: Path) -> str | None:
     """The PCSX-Redux state a film's recording played on from, or `None`
     when the manifest names none this tree can read."""
@@ -2247,6 +2279,8 @@ def record_engine(a, out: Path, keep_pin: bool) -> tuple[bool, int, bool]:
         env["LEGAIA_BATTLE_MONSTER_CAST"] = f"{pc + caster - 3},{a.spell},p,t{target}" + (f";{ground}" if ground else "")
     if (pose := retail_opening_pose(out, first_row=a.physical)):
         env["LEGAIA_DIAG_CAST_SEQ_SEAT_POSE"] = pose
+        if not a.physical and (before := retail_ghost_pose(out)):
+            env["LEGAIA_DIAG_FILM_GHOST_POSE"] = before
     if (cursor := (state_opening_cursor(out) or retail_opening_cursor(out, first_row=True)) if a.physical else retail_opening_cursor(out)):
         env["LEGAIA_DIAG_CAST_SEQ_SEAT_CURSOR"] = cursor
     if a.physical and (bodies := state_body_cursors(out)):

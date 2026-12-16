@@ -975,6 +975,10 @@ pub struct ScreenshotConfig {
     /// `scripts/ci/cast-sequence.py`; taken once.
     pub cast_seq_seat_pose:
         std::cell::Cell<Option<legaia_engine_camera::projection::BattleCamPose>>,
+    /// `LEGAIA_DIAG_FILM_GHOST_POSE`, in [`Self::cast_seq_seat_pose`]'s
+    /// format: the pose of the pass before an injected film's begin, which the
+    /// near-camera ghost pass of the film's first pass reads.
+    pub film_ghost_pose: std::cell::Cell<Option<legaia_engine_camera::projection::BattleCamPose>>,
     /// `LEGAIA_FILM_GHOSTS=slot,..`: the bodies a gate film's state holds as
     /// near-camera ghosts (`+0x08 & 0x83000000`), by engine slot; empty for
     /// none. Seated once on the gate.
@@ -2247,6 +2251,11 @@ impl ScreenshotConfig {
                         left.trim().parse().ok()?,
                     ))
                 }),
+            ),
+            film_ghost_pose: std::cell::Cell::new(
+                std::env::var("LEGAIA_DIAG_FILM_GHOST_POSE")
+                    .ok()
+                    .and_then(|v| legaia_engine_capture::camera_align::cam_pose_from_env(&v)),
             ),
             film_ghosts: std::cell::Cell::new(
                 std::env::var("LEGAIA_FILM_GHOSTS")

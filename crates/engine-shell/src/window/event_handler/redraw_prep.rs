@@ -1412,6 +1412,16 @@ impl PlayWindowApp {
             {
                 world.seat_battle_ghosts(&slots);
             }
+            // An injected film's first pass tested retail's camera of the
+            // pass before, where the child's stood on its own command shot: a
+            // body beside the closing command close-up drew solid for a pass.
+            // A harness seat.
+            if !on_gate
+                && seat_now
+                && let Some(pose) = sc.film_ghost_pose.take()
+            {
+                world.refresh_battle_camera_ghost_on(pose);
+            }
         }
         // Colour the ground grid from this frame's battle ambient (a summon
         // close-up dims it); re-uploads the grid only when it moved.
