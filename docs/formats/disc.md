@@ -72,29 +72,29 @@ The XA files need the raw 2352-byte sectors: an extraction that keeps only the 2
 
 ## Full-ISO relayout
 
-Growing a file (specifically `PROT.DAT`) by whole sectors - what the official PAL
-discs do to fit longer localized dialog - requires
-shifting every file after it and rewriting each on-disc LBA reference. Implemented
+Growing a file (in practice `PROT.DAT`) by whole sectors requires shifting every
+file after it and rewriting each on-disc LBA reference. The official PAL discs do
+this to fit longer localized dialog. Implemented
 in [`psx_iso::relayout`](../../crates/iso/src/relayout.rs) (generic ISO9660 +
 ECMA-130; embeds no game bytes).
 
-### The LBA reference graph
+<a id="the-lba-reference-graph"></a>
 
-Two facts make the relayout safe (proven by diffing USA against all three PAL
+### LBA references
+
+The relayout depends on two facts (established by diffing USA against all three PAL
 discs, which are themselves a per-entry +1-sector relayout of the same structure):
 
-1. **`PROT.DAT`'s internal TOC is PROT.DAT-relative, not absolute disc LBAs.**
-   Entry-0's TOC start LBA is identical on every disc even though `PROT.DAT` sits
+1. The LBAs in `PROT.DAT`'s internal TOC are relative to `PROT.DAT`. Entry-0's TOC start LBA is identical on every disc even though `PROT.DAT` sits
    at a different disc LBA per region. So growing an interior entry needs only an
    internal-TOC start-LBA shift (see [prot.md](prot.md)), not a disc-wide cascade.
-2. **No file is located by a hardcoded absolute LBA in the executable.** Every file
+2. The executable contains no hardcoded absolute LBA for any file. Every file
    is found by ISO9660 name/directory lookup (`PROT.DAT` via `FUN_8003E4E8`,
    STR/XA via the path opener) - no post-`PROT.DAT` file's disc LBA appears as a
    little-endian literal in any USA or PAL executable.
 
-When `PROT.DAT` grows by `G` sectors, the full cascade reduces to one rule:
-**every ISO9660 LBA value `> prot_lba` gains `+G`; `PROT.DAT`'s directory-record
-size gains `+G*2048`; the PVD volume-space size gains `+G`.** The structures:
+When `PROT.DAT` grows by `G` sectors, every ISO9660 LBA value `> prot_lba` gains `+G`, `PROT.DAT`'s directory-record
+size gains `+G*2048`, and the PVD volume-space size gains `+G`:
 
 | Structure | Location | Edit |
 |---|---|---|
@@ -103,17 +103,18 @@ size gains `+G*2048`; the PVD volume-space size gains `+G`.** The structures:
 | Directory records (root + every subdirectory extent) | rec off `+2` LBA / `+10` size | LBA `> prot_lba` `+= G`; `PROT.DAT` size `+= G*2048` |
 | PROT internal TOC | `PROT.DAT` byte `8+(j+2)*4` | entries after a grown one `+= cumulative G` (PROT-relative); every non-zero word past the last entry's start (its end bound + the monotone tail) `+= total G`, since the reader sizes an entry by the gap to the next word and an unshifted bound drops the last entry |
 
-Subdirectory extents that live **after** `PROT.DAT` (on the retail disc `MOV` and
+Subdirectory extents that come after `PROT.DAT` (on the retail disc `MOV` and
 `XA`) relocate too, so their self `.` record and file records are patched at the
 extent's new position.
 
-### Per-sector mechanics
+<a id="per-sector-mechanics"></a>
+
+### Per-sector changes
 
 Every sector after `PROT.DAT` is relocated `+G`: its 12-byte sync + 4-byte header
 are rewritten so the stored MSF address is `BCD(lba+150)` for the new position.
 Form 1 EDC/ECC are computed with the header treated as zero (see
-[`write`](../../crates/iso/src/write.rs)), so a **pure relocation needs no EDC/ECC
-recompute** - only the MSF header changes. Form 2 (XA) sectors carry no ECC.
+[`write`](../../crates/iso/src/write.rs)), so a pure relocation needs no EDC/ECC recompute; only the MSF header changes. Form 2 (XA) sectors carry no ECC.
 EDC/ECC are recomputed only for sectors whose 2048-byte user data changes (the
 rebuilt `PROT.DAT` payload, the PVD, path tables, and the directory extents).
 

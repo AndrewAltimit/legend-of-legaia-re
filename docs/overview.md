@@ -1,8 +1,8 @@
 # Overview
 
-Legend of Legaia is a 1998 PlayStation RPG by Contrail / Prokion / SCEI. This repository holds a playable from-scratch Rust port of it (native and in the browser), the tools that extract and patch the retail disc, and the reverse-engineering record all of that stands on. Everything runs from a disc image the user supplies; no Sony-owned bytes are committed or shipped (the root [`README.md`](../README.md#you-bring-the-disc) has the full position).
+Legend of Legaia is a 1998 PlayStation RPG by Contrail / Prokion / SCEI. This repository holds a playable from-scratch Rust port of it (native and in the browser), the tools that extract and patch the retail disc, and the reverse-engineering documentation both are based on. Everything runs from a disc image the user supplies; no Sony-owned bytes are committed or shipped (the root [`README.md`](../README.md#you-bring-the-disc) has the full position).
 
-This page is the map of the docs: what the project consists of, how the disc's layers stack, and where to read next.
+This page describes what the project consists of, how the disc's data is layered, and where to read next.
 
 ## The project in four parts
 
@@ -13,7 +13,7 @@ This page is the map of the docs: what the project consists of, how the disc's l
 | **The disc patcher** | Randomizer, translation packs, content mods and MIPS code hooks, applied to a user-supplied `.bin` or emitted as a PPF. | [`guides/modding-and-translation.md`](guides/modding-and-translation.md), [`tooling/randomizer.md`](tooling/randomizer.md) |
 | **The reference** | Byte-level format specs, subsystem documentation, traced functions and the RAM map, each claim carrying its provenance. | [`formats/overview.md`](formats/overview.md), [`reference/functions.md`](reference/functions.md) |
 
-The port is **fresh Rust written from the format docs and the Ghidra-traced disassembly** - not a decompilation, and not a static recompilation of `SCUS_942.54` ([how the three methods compare, and the method this one follows](porting-by-reimplementation.md)). Retail behaviour is the measured ground truth and a retail-faithful mode stays testable, but the port is not bound by it: enhanced lighting, volumetric fog, the camera-occlusion fade, precise movement and VR ship as toggles, several on by default ([`subsystems/engine.md`](subsystems/engine.md#fidelity-and-enhancements)).
+The port is written in Rust from the format docs and the Ghidra-traced disassembly. It is not a decompilation or a static recompilation of `SCUS_942.54` ([how the three methods compare, and the method this one follows](porting-by-reimplementation.md)). Retail behaviour is the measured ground truth and a retail-faithful mode stays testable, but the port is not bound by it: enhanced lighting, volumetric fog, the camera-occlusion fade, precise movement and VR ship as toggles, several on by default ([`subsystems/engine.md`](subsystems/engine.md#fidelity-and-enhancements)).
 
 ## How the layers stack
 
@@ -135,7 +135,7 @@ Over them sit the format-family crates: `container-formats` (asset dispatch, chu
 Directly below `engine-core`, `engine-scene` is the disc-facing half: it resolves a scene to its PROT entries and loads what the scene is built from, without naming `World`.
 
 Below that sit the kernels that never touch `World` - `engine-battle`, `engine-field`, `engine-menus` with its siblings `engine-battle-menus` (the battle command picker) and `engine-title` (the title front end), `engine-dialog`, `engine-effects`, `engine-system`, `engine-mode`, `engine-camera` (the shared GTE camera), `engine-dev-menu` (the developer-menu bodies), `engine-minigames` and `engine-fishing`, and `engine-minigame-scenes` over both, `engine-battle-loop` (the battle loop's state below `World`), `engine-run-rules` (difficulty presets, New Game+, the randomizer seed), `engine-modes` (the port's own game modes) and `engine-expansion` (an expansion pack's runtime) -
-and the ported VMs in `engine-vm`, `engine-battle-vm` (the battle side, with the slot-B cast / summon modules one rank above it in `engine-cast`) and `engine-motion-vm`. No crate re-exports another, so a path's first segment is the crate that owns the code.
+and the ported VMs in `engine-vm`, `engine-battle-vm` (the battle side, with the slot-B cast / summon modules one rank above it in `engine-cast`) and `engine-motion-vm`. No crate re-exports another, so a path's first segment is the crate that contains the code.
 
 On the presentation side, `engine-ui` builds renderer-agnostic draw lists over the shared `render-kernels`; `engine-screens` composes the screens both hosts draw (shop family, battle HUD, pause menu) once; `engine-session` is the `BootSession` and BGM director every play host ticks. `engine-render` (winit + wgpu) is the native renderer and `engine-audio` (SPU + sequencer; cpal natively, WebAudio in the browser) the audio stack both hosts link, `engine-shell` is the `legaia-engine` binary, `engine-export` the `.glb` exporter behind `export-glb`, and `parity` holds the retail oracles over the capture seeds in `engine-capture`.
 
@@ -143,7 +143,7 @@ On the presentation side, `engine-ui` builds renderer-agnostic draw lists over t
 
 **Mods and the desktop programs.** `expansion-format` is the expansion-pack format and `mod-sdk` (the `legaia-mod` binary) builds packs from text; `randomizer` holds the seeded planning both the patcher and the run rules use. `explorer` (Legaia Explorer) and the game launcher share `app-theme` and `updater`, and `release-version` is the number every shipped program reports.
 
-The port ships three hosts on that one engine: the native `play-window`, the browser play page, and the browser minigames page. `engine-session`, `engine-screens` and `engine-ui` carry no wgpu or winit dependency (and reach cpal only through `engine-audio` on native targets), which is what lets the same session code run natively and in `wasm32`. The gates that keep the hosts in step are in [`tooling/host-drift.md`](tooling/host-drift.md).
+The port ships three hosts on that one engine: the native `play-window`, the browser play page, and the browser minigames page. `engine-session`, `engine-screens` and `engine-ui` carry no wgpu or winit dependency (and reach cpal only through `engine-audio` on native targets), so the same session code runs natively and in `wasm32`. The gates that keep the hosts in step are in [`tooling/host-drift.md`](tooling/host-drift.md).
 
 **The disc patcher.** `patcher` (the `legaia-patcher` binary) sits over `disc-patch` (sector write-back, PPF output, the free-space ledger) with `translate` (language packs), `party-swap` (the battle-model swap kernels), `texture-replace` (texture, battle-art and save-icon replacement), `code-hooks` (MIPS code injection), `arts-patch` (the Tactical Arts mods), `delilas-party` (the play-as-Delilas mod) and `delilas-challenge` (the Delilas Challenge dome course) as separate crates under it.
 
@@ -159,4 +159,4 @@ Each crate's `tests/*.rs` build as one `integration` binary, which is why a sing
 
 ## Public docs vs operational state
 
-The documents under `docs/` and the pages under `site/` are **technical reference**. They describe what the formats and subsystems *are*, not what work has happened recently - no roadmaps, no status tables, no session notes. Operational state (work-in-progress, "what to do next") lives in git log and PR descriptions.
+The documents under `docs/` and the pages under `site/` are technical reference. They describe the formats and subsystems as they are, and contain no roadmaps, status tables or session notes. Operational state (work-in-progress, "what to do next") lives in git log and PR descriptions.
