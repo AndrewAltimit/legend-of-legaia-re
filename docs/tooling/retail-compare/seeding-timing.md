@@ -175,8 +175,7 @@ cell `(16, 507)`) follow a triangle wave two ticks a side
 ([field-ambient-fx](../../subsystems/field-ambient-fx.md#the-clut-cell-hsv-cycler-the-pulsating-flesh)).
 The newest upload is `v = -12`, the older buffer's `-18`, and the displayed framebuffer, two ticks
 back, is at `-12` again: the walk undoes tick `N` (`+6`), the `+2` velocity run, and tick `N - 1`
-(`-6`). Using VRAM's newest cells for every cycler raised the casino but lowered
-`minigame_dance_pcsx` (by `0.020`), whose strobes and fades are on other phases.
+(`-6`). Using VRAM's newest cells for every cycler raised the casino but lowered `minigame_dance_pcsx` (by `0.020`, `0.834` to `0.814`), whose strobes and fades are on other phases.
 
 | State, phase derived per cycler | Image |
 |---|---|
@@ -589,8 +588,9 @@ spawned stays missing.
 If the lag ends on the keyframe's first frame, or on the snap the frame before it, the light takes
 its from-values, because that frame captured them and drew the light unchanged.
 `juui1_vortex_tunnel`'s glow over Noa fades from green `0x49` to nothing over `67` frames, clock
-`9` at step `3`, so the RAM's `0x43` is two passes past the displayed frame, which still draws
-`0x49`.
+`9` at step `3`, so the RAM's `0x43` is two passes past the displayed frame, which
+still draws `0x49`. With the seat `dream_noa_lights`, `dream_noa_name_dialog` and
+`dream_noa_desperate_dialog` read `1.000`.
 
 ### Mesh parts placed by a roll
 
@@ -600,7 +600,7 @@ as many shards in other places and hues. Every live part whose stager record nam
 (`retail_mesh_parts`: `record[+0]` in `5..0x4000`) is passed with position and banks taken back by
 the lag (`LEGAIA_SEAT_MESH_PARTS`). The engine's parts of the same record are set on them record
 by record (position, banks, colour word and level), with a live part cloned where retail holds
-more and the surplus removed (`World::install_mesh_part_snapshot`).
+more and the surplus removed (`World::install_mesh_part_snapshot`). The six `juui1_vortex_*` rows read `.995` and up.
 
 - A record that the engine already holds in retail's number and colour words is left as the
   engine's. `eddoman`'s rising record `0x3A0` is two passes ahead in the RAM, and a seat cost
