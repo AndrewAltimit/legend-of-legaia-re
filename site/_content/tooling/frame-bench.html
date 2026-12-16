@@ -1,7 +1,7 @@
 <header class="page-header">
   <div class="breadcrumb"><a href="../index.html">home</a> &middot; <a href="index.html">tooling</a> &middot; frame benchmark</div>
   <h1>Frame benchmark: what the engine costs a player</h1>
-  <p class="lede">Two drivers measure the engine on a fixed set of scenes and on the way into them: <code>scripts/ci/frame-bench.py</code> on the native window and <code>scripts/ci/frame-bench-web.mjs</code> on the browser play page. They print tables and assert nothing. A frame-time gate on a shared machine can only flake, so the numbers belong in a before / after comparison on one machine, and not in the repo. What does gate is <a href="#cost-ratchet">the cost ratchet</a>, on counts rather than times; the proof that a browser change drew the same picture is the <a href="frame-hash.html">frame hash</a>.</p>
+  <p class="lede">Two drivers measure the engine on a fixed set of scenes and on the way into them: <code>scripts/ci/frame-bench.py</code> on the native window and <code>scripts/ci/frame-bench-web.mjs</code> on the browser play page. They print tables and fail nothing. A frame-time gate on a shared machine would fail at random, so timings are only compared before and after a change on one machine, and are not kept in the repo. A change can fail <a href="#cost-ratchet">the cost ratchet</a>, which uses counts instead of times. The check that a browser change drew the same picture is the <a href="frame-hash.html">frame hash</a>.</p>
 </header>
 
 <section class="doc-section" id="at-a-glance" data-doc="-">
@@ -70,7 +70,7 @@ scripts/ci/frame-bench.py --exe new --base-exe old --repeat 5   # the two builds
     </tbody>
   </table>
   </div>
-  <p>The stages are the <a href="../subsystems/renderer-port.html#profiler">frame profiler&rsquo;s</a>. The worst frame&rsquo;s own stage breakdown goes to stderr beside each row, which is how a hitch gets a name. <code>LEGAIA_PROFILE_ALLOC_SITES=1</code> on a <code>bench-alloc</code> binary samples allocation call stacks and prints the heaviest at the end, as <code>[alloc-site]</code> lines.</p>
+  <p>The stages are the <a href="../subsystems/renderer-port.html#profiler">frame profiler&rsquo;s</a>. The worst frame&rsquo;s own stage breakdown goes to stderr beside each row, which shows the cause of a hitch. <code>LEGAIA_PROFILE_ALLOC_SITES=1</code> on a <code>bench-alloc</code> binary samples allocation call stacks and prints the heaviest at the end, as <code>[alloc-site]</code> lines.</p>
   <h3 id="entry">Scene entry</h3>
   <div class="cli"><code>scripts/ci/frame-bench.py --entry --base-exe old --repeat 7   # paired against another build
 scripts/ci/frame-bench.py --entry --entry-scenes town01,koin1</code></div>
@@ -108,7 +108,7 @@ scripts/ci/frame-bench-web.mjs --cpu-throttle 6               # a proxy, labelle
 </section>
 
 <section class="doc-section" id="left-out" data-doc="-">
-  <h2>What the frame function leaves out</h2>
+  <h2>Cost outside the frame function</h2>
   <p>Each browser scene row carries these beside it, so one run answers where a weak device pays.</p>
   <div class="table-wrap">
   <table>
@@ -179,7 +179,7 @@ scripts/ci/cost-ratchet.py --write-baseline       # after a real change, with it
   <h2>What the numbers have shown</h2>
   <p>These are shapes that recur, not measurements.</p>
   <ul class="bullets">
-    <li><strong>A posed body re-parses its TMD every frame.</strong> Both hosts&rsquo; posed builders walk every primitive, which is why a primitive&rsquo;s corner streams are held inline rather than as four heap lists each.</li>
+    <li><strong>Posed bodies.</strong> A posed body re-parses its TMD every frame. Both hosts&rsquo; posed builders walk every primitive, which is why a primitive&rsquo;s corner streams are held inline rather than as four heap lists each.</li>
     <li><strong>A per-tick copy can live in one host only.</strong> An owned read of a whole PROT entry in a browser export&rsquo;s tick path is invisible on the native window, which holds its own copy. The per-export table is what shows the difference.</li>
     <li><strong>Shadow layers multiply the draw count.</strong> A draw wholly outside a lamp&rsquo;s frustum writes no depth to that layer, so both hosts test each mesh&rsquo;s box per light.</li>
     <li><strong>A first entry pays for what a scene never reads.</strong> The 64 cast modules parse on a module&rsquo;s first read, the fog ground on the first tick with the toggle up, and a scene load asks for an entry&rsquo;s class without the byte statistics a report carries. Each deferred value is a pure function of what the load captured, so its reader gets what it would have had.</li>

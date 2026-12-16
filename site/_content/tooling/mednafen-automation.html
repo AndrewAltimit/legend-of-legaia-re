@@ -1,12 +1,12 @@
 <header class="page-header">
   <div class="breadcrumb"><a href="../index.html">home</a> &middot; <a href="index.html">tooling</a> &middot; mednafen automation</div>
   <h1>Mednafen automation</h1>
-  <p class="lede">A recurring reverse-engineering question is "what code writes to this memory address?", normally answered with a debugger <em>watchpoint</em>. Mednafen (a PlayStation emulator) has such a debugger, but it is keyboard-only and cannot be scripted.</p>
-  <p class="lede">This toolkit gets the same answers offline. Each mednafen <a href="../reference/glossary.html#t-save-state">save state</a> is a frozen snapshot of the console's 2 MB RAM, so diffing two states lists every byte the game wrote between them. The same states double as rendering and audio ground truth for the engine port.</p>
+  <p class="lede">To find the code that writes a memory address, one normally uses a debugger <em>watchpoint</em>. The PlayStation emulator mednafen has such a debugger, but it works only from the keyboard and cannot be scripted.</p>
+  <p class="lede">This toolkit finds the same information offline. Each mednafen <a href="../reference/glossary.html#t-save-state">save state</a> is a frozen snapshot of the console's 2 MB RAM, so diffing two states lists every byte the game wrote between them. The same states also serve as the rendering and audio reference for the engine.</p>
 </header>
 
 <section class="doc-section" id="overview">
-  <h2>What this solves</h2>
+  <h2>Uses</h2>
   <p>You have played to a moment (an item pickup, a level-up, the step before an encounter) and want to know which bytes of RAM that moment changed.</p>
   <ol class="steps">
     <li><b>Bracket</b><span>Save a state before the moment and a state after it.</span></li>
@@ -63,7 +63,7 @@
 </section>
 
 <section class="doc-section" id="limits">
-  <h2>What a diff cannot tell you</h2>
+  <h2>Limits of a diff</h2>
   <aside class="callout callout-limit">
     <p class="callout-title">What it cannot see</p>
     <p>A diff shows <em>that</em> a byte changed between two states, not which instruction changed it: it cannot name a writer's return address. For that, use the live <a href="pcsx-redux-automation.html">PCSX-Redux probes</a>.</p>
@@ -181,7 +181,7 @@
 </section>
 
 <section class="doc-section" id="workflow-patterns">
-  <h2>Workflow patterns: three questions and how to answer each</h2>
+  <h2>Workflow patterns</h2>
   <table>
     <thead><tr><th>Question</th><th>Steps</th></tr></thead>
     <tbody>
@@ -245,7 +245,7 @@ end = 0x801F3818</code></pre>
 </section>
 
 <section class="doc-section" id="how-we-know">
-  <h2>How we know</h2>
+  <h2>Evidence</h2>
   <dl class="kv terms stack">
     <dt>Game anchors</dt>
     <dd><p>A state can be identified from its bytes alone.</p>

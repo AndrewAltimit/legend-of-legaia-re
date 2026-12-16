@@ -4,12 +4,11 @@ Two drivers measure what the engine costs a player, on a fixed set of scenes and
 on the way into them:
 [`scripts/ci/frame-bench.py`](../../scripts/ci/frame-bench.py) on the native
 window and [`scripts/ci/frame-bench-web.mjs`](../../scripts/ci/frame-bench-web.mjs)
-on the browser play page. They print tables and assert nothing: a frame-time gate
-on a shared machine can only flake, so the numbers belong in a before / after
-comparison on one machine, and not in the repo. What does gate is
-[the cost ratchet](#cost-ratchet), on counts rather than times. The frame-hash oracle
-that proves a browser change drew the same picture is
-[its own page](frame-hash.md).
+on the browser play page. They print tables and fail nothing. A frame-time gate on a shared machine would fail
+at random, so timings are only compared before and after a change on one machine,
+and are not kept in the repo. [The cost ratchet](#cost-ratchet) does fail a change,
+and it uses counts instead of times. The [frame hash](frame-hash.md) checks that a
+browser change drew the same picture.
 
 ## Native
 
@@ -36,8 +35,7 @@ allocations read zero.
 | Startup by step | process up to first frame: renderer and pipelines, VRAM, each mesh family, actors |
 
 The stages are the [frame profiler's](../subsystems/renderer-port.md#frame-profiler).
-The worst frame's own stage breakdown goes to stderr beside each row, which is
-how a hitch gets a name.
+The worst frame's own stage breakdown goes to stderr beside each row, which shows the cause of a hitch.
 
 `LEGAIA_PROFILE_ALLOC_SITES=1` on a `bench-alloc` binary samples allocation call
 stacks past the skip and prints the heaviest at the end, as `[alloc-site]` lines.
@@ -81,7 +79,9 @@ The frame function is main-thread time only. The default `--gl egl` asks for a r
 GPU, and the output names the renderer it got; `--gl swiftshader` measures a software
 rasteriser, where the page's cost is swamped by the fragment work.
 
-### What the frame function leaves out
+<a id="what-the-frame-function-leaves-out"></a>
+
+### Cost outside the frame function
 
 Each scene row carries these beside it, so one run answers where a weak device pays:
 
@@ -130,7 +130,9 @@ on objects of known size. It is not the driver's account, and the canvas's own b
 not in it, so the row gives the canvas's size and whether it has MSAA. Renderer RSS holds
 the wasm memory, the disc bytes and the JS heap; GL memory shows in the GPU process's.
 
-### The player's ways in
+<a id="the-players-ways-in"></a>
+
+### Scene entry as a player
 
 `--paths` adds a New Game and a card load, each on a fresh page, beside the scene list's
 entry. A New Game runs the title, its New Game row and the rules screen by the keyboard.
@@ -149,7 +151,7 @@ A battle row waits for the page's battle scene (`view._battle`), not a frame cou
 intro runs on sim ticks, so on a page drawing faster than the sim ticks a frame count ends
 inside it, and the battle edge would land in the timed window or nowhere.
 
-**`(program)` is not one thing.** A CPU profile's largest line outside the frame function is
+**`(program)`.** A CPU profile's largest line outside the frame function is
 `(program)`, native code it cannot see into. `--trace` names it: a browser trace over six
 seconds, read as self time per trace event on the page's main thread, split by whether a
 requestAnimationFrame callback holds the event, in milliseconds per frame. Style, layout, paint
@@ -166,7 +168,7 @@ print as call trees (`--trees n`). Read it with `--vsync`.
 
 `--cpu-throttle n` slows the renderer's main thread through
 `Emulation.setCPUThrottlingRate`, and the output calls it a proxy. It shows which costs
-scale with the CPU. It says nothing of what a device does: it leaves the GPU process, the
+scale with the CPU. It does not show what a device does: it leaves the GPU process, the
 compositor and the worklet as they were. With `--gl swiftshader` it is the pessimistic end
 of what a desktop can stand in for. Read it with `--vsync`: uncapped, the page queues GPU
 work until a backpressure block of over a second, and frame-function p99 and dry audio read
@@ -334,7 +336,7 @@ is not a pass. Browser allocations are not ratcheted, since they would need a se
 
 These are shapes that recur, not measurements:
 
-- **A posed body re-parses its TMD every frame.** Both hosts' posed builders walk
+- **Posed bodies.** A posed body re-parses its TMD every frame. Both hosts' posed builders walk
   every primitive, which is why a primitive's corner streams are held inline
   (`legaia_prims::Corners`) rather than as four heap lists each.
 - **A per-tick copy can live in one host only.** An owned read of a whole PROT

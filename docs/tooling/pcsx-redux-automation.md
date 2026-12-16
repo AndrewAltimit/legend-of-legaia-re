@@ -1,12 +1,11 @@
 # PCSX-Redux automation
 
-PCSX-Redux ships a Lua scripting API + a breakpoint debugger over the live
-PSX CPU. The `scripts/pcsx-redux/` directory contains closed-loop probes
-that use this combination to answer questions static analysis can't:
-*"what code reads this address?"*, *"when does this RAM region get
-populated?"*, *"what's the dispatch path between two functions?"*.
+PCSX-Redux is a PlayStation emulator with a Lua scripting API and a breakpoint
+debugger. The probes in `scripts/pcsx-redux/` use both to find what static
+analysis cannot: which code reads an address, when a region of RAM is filled, or
+how one function reaches another.
 
-The same shape applies across the catalogue: a Lua autorun script
+All probes work the same way. A Lua autorun script
 loads a save state, arms a set of breakpoints, captures N VSyncs of
 data, and writes a CSV / snapshot file. A wrapper shell script
 launches the emulator headless with the right flags.
@@ -22,8 +21,7 @@ flowchart LR
     done --> an["probe.py / offline analysis"]
 ```
 
-This page documents the pattern, the harness, and the catalogue. Three traps
-apply to every probe and are worth knowing before reading a result:
+This page documents the pattern, the harness, and the catalogue. Three problems affect every probe, so check for them before trusting a result:
 
 - **A save state replays the RAM of the disc that booted it.** Disc edits are
   masked until the game re-loads them; verify from a cold boot or a memory-card
@@ -91,7 +89,7 @@ probes run.
 ## The probe pattern
 
 - [PCSX-Redux automation: the probe pattern](pcsx-redux-automation/probe-pattern.md) - the probe skeleton, call-context capture, write watches, instruction tracing and symbolic addresses.
-- [PCSX-Redux automation: probe traps and the forced-formation probe](pcsx-redux-automation/probe-traps.md) - the things that catch a probe author out and the forced-formation battle probe.
+- [PCSX-Redux automation: probe traps and the forced-formation probe](pcsx-redux-automation/probe-traps.md) - common errors in probes, and the forced-formation battle probe.
 
 ## Fast whole-playthrough capture (two-tier model)
 
@@ -130,7 +128,7 @@ battle under test, dump the full 2 MiB of RAM
   Any content the loader builds at load time (battle meshes, staged
   record rows, rebased modules) arrives from whatever disc the *state*
   was made against; only a cold path through the loader observes the
-  patched image. This is the savestate RAM-cache trap in probe form.
+  patched image. The cause is the same as for save states: the RAM comes from the disc that booted it.
 - **PCSX-Redux auto-applies a sibling `.ppf`** sitting next to the image
   it is handed (`cdrom/ppf.cc`: the image path with its extension replaced
   by `.ppf`), silently bar a `[+ppf]` log token - an unstaged disc

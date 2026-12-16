@@ -1,8 +1,8 @@
 # Ghidra setup
 
-The static-analysis path: how this project disassembles `SCUS_942.54` (the game's main executable) and the code overlays, and how the per-function dumps the rest of the docs cite are produced.
+This page describes how the project disassembles `SCUS_942.54` (the game's main executable) and the code overlays, and how it makes the per-function dumps that the other docs cite.
 
-Ghidra runs headlessly in Docker and is driven by scripts, not by a GUI. You ask a question by running a Jython script inside the container; the answer lands as a text file on the host. Reach for it when you want to know what a function *is* - its disassembly, its decompiled C, who calls it.
+Ghidra runs headlessly in Docker and is driven by Jython scripts. A script runs inside the container and writes a text file on the host. Use it to get a function's disassembly, its decompiled C and its callers.
 
 ```mermaid
 flowchart LR
@@ -16,7 +16,7 @@ flowchart LR
 
 | If you want to... | Go to |
 |---|---|
-| Run your first query | [The short version](#the-short-version) |
+| Run your first query | [Quick start](#quick-start) |
 | Build the container and import the executable | [Bringing the service up](#bringing-the-service-up), [Importing](#importing-scus_94254) |
 | Find who reads, writes or calls something | [Investigation patterns](#investigation-patterns) |
 | Dump a function | [Adding a new function dump](#adding-a-new-function-dump) |
@@ -26,10 +26,12 @@ flowchart LR
 **Three things to know before you start.**
 
 - *You need extracted disc files first.* The container mounts `./extracted` read-only, so run the [extraction pipeline](extraction.md) before importing anything.
-- *Static analysis of the executable alone hits a wall.* Most of Legaia's game logic - the field/event VM, the dialog renderer, the actor / battle / menu VMs - is not in `SCUS_942.54`. It lives in **overlays**: code images loaded from `PROT.DAT` into RAM at `0x801C0000+`. A function can be heavily used at runtime and have **zero static callers** in the executable. The overlay side is covered by [overlay capture](overlay-capture.md) and the [static overlay pipeline](static-overlay-pipeline.md).
+- *Static analysis of the executable alone is not enough.* Most of Legaia's game logic - the field/event VM, the dialog renderer, the actor / battle / menu VMs - is not in `SCUS_942.54`. It lives in **overlays**: code images loaded from `PROT.DAT` into RAM at `0x801C0000+`. A function can be heavily used at runtime and have **zero static callers** in the executable. The overlay side is covered by [overlay capture](overlay-capture.md) and the [static overlay pipeline](static-overlay-pipeline.md).
 - *Dumps are Sony-derived and gitignored.* `ghidra/scripts/funcs/` and `ghidra/projects/` never get committed; docs cite a dump by path (`ghidra/scripts/funcs/<addr>.txt`).
 
-## The short version
+<a id="the-short-version"></a>
+
+## Quick start
 
 ```bash
 docker compose up -d ghidra          # once - leave it running
@@ -97,7 +99,9 @@ docker compose exec ghidra /ghidra/support/analyzeHeadless \
 
 This takes a few minutes and populates the database with functions, references, and decompilation results.
 
-## The LUI+ADDIU gotcha
+<a id="the-luiaddiu-gotcha"></a>
+
+## LUI+ADDIU pairs
 
 MIPS forms 32-bit constants from two 16-bit immediates:
 
@@ -134,7 +138,9 @@ Computed addresses are still missed - `lw r4, 0x18(r3)` where `r3 = 0x80080000 +
 
 **Zero hits is a bounded negative, not "dead code".** If both caller checks come back empty, the function has no static caller *in the program currently loaded into Ghidra*. Most game logic lives in the overlays, which are separate programs. The negative bounds where the caller can live; it does not prove the function unreachable.
 
-### "Ghidra says nothing writes / reads this global, but I know something does"
+<a id="ghidra-says-nothing-writes--reads-this-global-but-i-know-something-does"></a>
+
+### Finding readers and writers of a global
 
 Common when the address is materialized by `lui+addiu` and then *passed* to a helper (so the actual `sw`/`lw` is in the helper, against `$a0`/`$a1`), OR when it's stored as a function-argument base that an `addu` reroutes (so the constant tracker bails and the final `sw` doesn't appear in the xref database).
 
@@ -163,7 +169,9 @@ sw    a0, 0(v1)           ; store to table    <-- the missed writer
 
 The reference manager tracks `lui+addiu` pairs but bails when `addu` mixes the propagated constant with a value loaded from memory. So `sw a0, 0(v1)` is invisible to it - but the `addiu v0, v0, -0x3fe8` site IS visible to a manual scanner that knows the combination forms the target address. Once you see the materializer, the surrounding 6 instructions usually make the role obvious.
 
-### "What format does this PROT entry use?"
+<a id="what-format-does-this-prot-entry-use"></a>
+
+### Finding the format of a PROT entry
 
 Empirical workflow:
 1. `xxd extracted/PROT/<entry>.BIN | head -5` - eyeball the header.
@@ -450,7 +458,9 @@ Known instances of the wrong name, for anyone who meets them in old notes: `_DAT
 - **What counts as evidence:** resolve the pair - `(lui_imm << 16) + sign_extend(displacement)` - rather than reading either half alone.
 - **Why it survives:** the wrong name is plausible. `0x8008xxxx` is a real RAM region, so nothing downstream trips.
 
-### Two rules for any negative, code or data
+<a id="two-rules-for-any-negative-code-or-data"></a>
+
+### Rules for negative results
 
 The artifacts above are about misreading what a sweep *found*. These two are about misreading what a sweep *didn't* find. They are not specific to dumps - they apply equally to negatives over disc bytes, where the range is bounded and the sweep really can be exhaustive.
 

@@ -1,12 +1,12 @@
 <header class="page-header">
   <div class="breadcrumb"><a href="../index.html">home</a> &middot; <a href="index.html">tooling</a> &middot; pcsx-redux automation</div>
   <h1>PCSX-Redux automation</h1>
-  <p class="lede">Reading the game's code tells you what it <em>could</em> do; watching it run tells you what it <em>does</em>. PCSX-Redux is an open-source PlayStation emulator with a Lua scripting API and a breakpoint debugger over the live emulated CPU.</p>
-  <p class="lede">A <a href="../reference/glossary.html#t-probe">probe</a> is a Lua script that runs inside it. The probe boots Legaia, jumps to a saved moment, plants breakpoints on the addresses in question and logs what the running game actually does: which routine writes a memory cell, which caller reaches an overlay function, what a patched disc really loads.</p>
+  <p class="lede">PCSX-Redux is an open-source PlayStation emulator with a Lua scripting API and a breakpoint debugger. The project uses it to observe the running game.</p>
+  <p class="lede">A <a href="../reference/glossary.html#t-probe">probe</a> is a Lua script that runs inside it. The probe boots Legaia, loads a saved moment, sets breakpoints on the addresses in question and logs what the game does: which routine writes a memory cell, which caller reaches an overlay function, what a patched disc loads.</p>
 </header>
 
 <section class="doc-section" id="overview">
-  <h2>What this solves</h2>
+  <h2>Uses</h2>
   <p>Most of Legaia's logic lives in <a href="../reference/glossary.html#t-overlay">overlays</a>, code the game streams into RAM on demand, so a static search of the executable often finds no caller at all.</p>
   <p>A live probe sidesteps that. It lets the game run and records the program counter (the instruction executing) and the return address (who called it) at the moment of interest.</p>
   <p>Every probe has the same short lifecycle, factored into a shared library so a new one is a few dozen lines. It counts in <em>vsyncs</em>, the emulated screen refreshes:</p>
@@ -92,7 +92,7 @@
 </section>
 
 <section class="doc-section" id="cores">
-  <h2>Which CPU core fires breakpoints</h2>
+  <h2>CPU core and breakpoints</h2>
   <p>The emulator has more than one CPU core: a slow <em>interpreter</em> that executes one instruction at a time, and a fast <em>recompiler</em> (dynarec) that translates blocks of code. Lua breakpoints reach the CPU only through the interpreter's debug hook, so a probe on the wrong core runs and logs nothing.</p>
   <p>The wrapper forces the core explicitly in every mode and exports <code>LEGAIA_CORE</code>. Breakpoint probes refuse to arm on the wrong core, and the provenance probe adds a liveness canary for hand launches.</p>
   <table>
@@ -263,11 +263,11 @@
     <p>When a frame crosses a vsync the adaptive frame step moves early and the frames after it shift.</p>
     <p>Compare recordings on what holds: the action-state and module-phase path, the HP columns, the cue ids, the game-frame count within one. A speed above 1x widens the shift.</p>
   </aside>
-  <h3 id="headless-cold-boot">A headless cold boot runs on a private X server</h3>
+  <h3 id="headless-cold-boot">Headless cold boots</h3>
   <p>Under <code>-no-ui</code> there is no GL context, and the software GPU clears the screen through a null pointer whenever the game has its display switched off, which it does during its init: a headless cold boot crashes a few frames in. The runner starts a <code>--headless</code> cold boot (<code>LEGAIA_NO_SSTATE=1</code>) windowed under <code>xvfb-run</code> instead. A save state resumes with the display on, so state-loading runs keep <code>-no-ui</code>.</p>
-  <h3 id="turbo"><code>--turbo</code> is for making states, never for comparing</h3>
+  <h3 id="turbo"><code>--turbo</code></h3>
   <p><code>--turbo</code> is <code>--headless</code> with the disc in memory and the scaler at <code>LEGAIA_SCALER</code>. It is for <strong>making states</strong>, such as a door hop or a harvest, and never for a recording that gets compared.</p>
-  <h3 id="debugger-pauses">The debugger core pauses itself</h3>
+  <h3 id="debugger-pauses">Debugger pauses</h3>
   <ul class="bullets">
     <li>Under <code>-debugger</code> a read of unmapped memory pauses the emulator and nothing resumes it. So a breakpoint probe that writes a game&rsquo;s action queue can hang at 0% CPU until its timeout. The cast-sequence probe resumes on the pause and logs it.</li>
     <li>The runner compiles a probe with <code>luajit -bl</code> first when <code>luajit</code> is installed, and stops the emulator if the log shows it dying at load. Lua&rsquo;s cap of 60 upvalues per function is the usual cause.</li>
@@ -276,7 +276,7 @@
 </section>
 
 <section class="doc-section" id="two-tier-capture" data-doc-sub="fast-whole-playthrough-capture-two-tier-model">
-  <h2>Whole-playthrough capture: two tiers</h2>
+  <h2>Whole-playthrough capture</h2>
   <p>"Which <a href="../reference/glossary.html#t-story-flag">story flag</a>, item or party change happens where" over a long play session needs a human at the pad, and nobody plays for hours at the interpreter's 10 fps. Two probes split the cost: a full-speed poll that says <em>what</em> changed and <em>where</em>, then a slow breakpoint run aimed only at the flags the poll fingered.</p>
   <table>
     <thead><tr><th>Tier</th><th>Probe</th><th>Core</th><th>Captures</th><th>Analyse with</th></tr></thead>
@@ -327,7 +327,7 @@
 </section>
 
 <section class="doc-section" id="memory-card-tier">
-  <h2>Patched discs: the memory-card tier</h2>
+  <h2>Patched discs and memory cards</h2>
   <p>A save state replays the RAM of the disc that produced it. So anything the loader builds at load time (battle meshes, staged records, rebased modules) comes from the <em>old</em> disc until the game reloads it. To observe what a patched disc really loads, start from the disc and a memory-card save instead:</p>
   <ol class="steps">
     <li><b>Cold-boot</b><span>Boot the patched disc from power-on.</span></li>
@@ -359,7 +359,7 @@
 </section>
 
 <section class="doc-section" id="gdb-bridge">
-  <h2>One-shot queries: the GDB bridge</h2>
+  <h2>GDB bridge</h2>
   <p>PCSX-Redux also exposes a GDB remote stub on TCP 3333. <code>gdb_probe.py</code> speaks it directly for ad-hoc reads, register dumps and single "break here, read there" questions, with no scenario and no state machine. Use a <code>.probe.toml</code> instead when the capture must be repeatable and gated.</p>
   <p>For example, break when the title tick runs and read 16 bytes at a global:</p>
   <div class="cli"><code>scripts/pcsx-redux/gdb_probe.py when-pc-hits FUN_801DD35C --read-mem _DAT_801EF16C,16</code></div>
@@ -446,7 +446,7 @@ name_fmt = "xp+0x%03X"</code></pre>
 </section>
 
 <section class="doc-section" id="gotchas">
-  <h2>Things that catch people out</h2>
+  <h2>Common errors</h2>
   <p>Each row is a way a probe fails without an error message, and what to do instead.</p>
   <table>
     <thead><tr><th>Trap</th><th>Symptom</th><th>Do this</th></tr></thead>
@@ -476,7 +476,7 @@ name_fmt = "xp+0x%03X"</code></pre>
 </section>
 
 <section class="doc-section" id="how-we-know">
-  <h2>How we know</h2>
+  <h2>Evidence</h2>
   <p>Each row is one claim on this page and the emulator source file or game address that shows it.</p>
   <table>
     <thead><tr><th>Item</th><th>Address / source</th><th>What it proves</th></tr></thead>

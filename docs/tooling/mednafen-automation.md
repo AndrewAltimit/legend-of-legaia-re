@@ -1,16 +1,17 @@
 # Mednafen automation
 
-A scriptable substitute for mednafen's interactive memory-watchpoint
-debugger. The toolkit treats each `.mc{0..9}` save state as a frozen RAM
-snapshot, and uses pairwise diffs + targeted bisection to surface where
-the runtime wrote between snapshots - the watchpoint-equivalent answer
-without needing a live emulator session.
+This toolkit finds which memory the game wrote between two moments, without a live
+emulator session. It reads each `.mc{0..9}` save state as a snapshot of RAM and
+compares pairs of them, with bisection where needed. It replaces mednafen's
+interactive memory watchpoints, which cannot be scripted.
 
 `crates/mednafen` provides the parser library + the `mednafen-state`
 CLI; `scripts/mednafen/` contains the orchestrator scripts and the
 declarative scenario manifest.
 
-## Why scripted snapshots, not real breakpoints?
+<a id="why-scripted-snapshots-not-real-breakpoints"></a>
+
+## Snapshots and breakpoints
 
 Mednafen's PSX module ships with a TUI debugger that supports memory
 breakpoints, register stepping, and code tracing. None of those have a
@@ -461,7 +462,9 @@ Layout reference: [`docs/subsystems/save-screen.md#retail-sc-block-layout`](../s
 
 ## Workflow patterns
 
-### "Find what writes to X" between two known points
+<a id="find-what-writes-to-x-between-two-known-points"></a>
+
+### Finding what writes an address
 
 1. Pick a `(before, after)` save-state pair that brackets the
    suspected write (e.g. a battle-intro state and a mid-animation
@@ -474,7 +477,9 @@ Layout reference: [`docs/subsystems/save-screen.md#retail-sc-block-layout`](../s
    LUI+ADDIU pairs).
 5. The writer function is what to dump and document.
 
-### "When did X become populated?" with progressive states
+<a id="when-did-x-become-populated-with-progressive-states"></a>
+
+### Finding when an address is filled
 
 1. Take save states at progressive points during a sequence.
 2. `watchpoint-bisect.py --addr X save0 save1 save2 ...`
@@ -483,7 +488,9 @@ Layout reference: [`docs/subsystems/save-screen.md#retail-sc-block-layout`](../s
    needed (record an .mcm movie that replays the same scripted action
    to add intermediate frames).
 
-### "Diff the same scene at two camera angles"
+<a id="diff-the-same-scene-at-two-camera-angles"></a>
+
+### Comparing two camera angles
 
 When the user has two saves that differ only in camera or cursor state,
 the diff naturally surfaces the camera/cursor-state addresses. Useful

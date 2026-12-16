@@ -1,10 +1,10 @@
-# Host drift: keeping three hosts running one engine
+# Host drift
 
-The port ships one engine behind three framebuffers. A feature wired into one
-host and not another is invisible in a diff, because no file holds two of the
-columns. This page is the reference for the gates that catch that class of
-defect, for what each gate cannot see, and for where each shared decision lives
-so a host does not re-spell it.
+The engine runs in three hosts: the native window, the browser play page and the
+browser minigames page. If a feature is connected in one host and not in another, a
+diff does not show it, because the hosts are in different files. This page describes
+the gates that find such differences, the limits of each gate, and where the code
+for each shared decision is.
 
 | Host | Crate | Driven by |
 |---|---|---|
@@ -25,8 +25,7 @@ flowchart TD
     Q1 -.->|"absent on BOTH hosts"| R["no drift gate fails: reach export"]
 ```
 
-Every tier is a source scan. Each answers exactly one question and is silent
-about the rest, so a green suite is a floor, not host parity. Three checks run
+Every tier is a source scan. Each tier answers one question, so a passing suite does not prove that the hosts match. Three checks run
 both hosts: the [frame-body trace](#output-level-the-frame-body-trace) and the
 [field image](#output-level-the-field-image), each in one process and without
 a renderer, and the [host pair](#the-host-pair-run), which
@@ -95,15 +94,21 @@ The topic pages under `docs/tooling/host-drift/`:
 
 - [Host drift: where the rows live and where the gates run](host-drift/gates.md) - the row files each tier reads and the hooks and CI jobs that run them.
 
-## Tier 1 - reachability: does a screen reach both hosts?
+<a id="tier-1---reachability-does-a-screen-reach-both-hosts"></a>
+
+## Tier 1 - reachability
 
 - [Host drift: tiers 1 to 6](host-drift/tiers-1-6.md) - reachability, paired constants, simulation pairs, trait overrides, input tables and diagnostics.
 
-## Tier 2 - paired constants: do paired values agree?
+<a id="tier-2---paired-constants-do-paired-values-agree"></a>
+
+## Tier 2 - paired constants
 
 - [Host drift: tiers 1 to 6](host-drift/tiers-1-6.md) - reachability, paired constants, simulation pairs, trait overrides, input tables and diagnostics.
 
-## Tier 3 - simulation: do both hosts feed the same kernel?
+<a id="tier-3---simulation-do-both-hosts-feed-the-same-kernel"></a>
+
+## Tier 3 - simulation
 
 - [Host drift: tiers 1 to 6](host-drift/tiers-1-6.md) - reachability, paired constants, simulation pairs, trait overrides, input tables and diagnostics.
 
@@ -111,43 +116,63 @@ The topic pages under `docs/tooling/host-drift/`:
 
 - [Host drift: tiers 1 to 6](host-drift/tiers-1-6.md) - reachability, paired constants, simulation pairs, trait overrides, input tables and diagnostics.
 
-## Tier 5 - input: does any page carry its own keyboard table?
+<a id="tier-5---input-does-any-page-carry-its-own-keyboard-table"></a>
+
+## Tier 5 - input
 
 - [Host drift: tiers 1 to 6](host-drift/tiers-1-6.md) - reachability, paired constants, simulation pairs, trait overrides, input tables and diagnostics.
 
-## Tier 6 - diagnostics: is a debug draw off on BOTH hosts?
+<a id="tier-6---diagnostics-is-a-debug-draw-off-on-both-hosts"></a>
+
+## Tier 6 - diagnostics
 
 - [Host drift: tiers 1 to 6](host-drift/tiers-1-6.md) - reachability, paired constants, simulation pairs, trait overrides, input tables and diagnostics.
 
-## Tier 7 - render kernels: same draw list, same kernel, every surface
+<a id="tier-7---render-kernels-same-draw-list-same-kernel-every-surface"></a>
+
+## Tier 7 - render kernels
 
 - [Host drift: tier 7, render kernels](host-drift/tier-7.md) - the render-kernel rules, their kinds, `blocked_on` and `exempt`.
 
-## Tier 8 - ownership: does the host hold the engine type, or only read it?
+<a id="tier-8---ownership-does-the-host-hold-the-engine-type-or-only-read-it"></a>
+
+## Tier 8 - ownership
 
 - [Host drift: tiers 8 to 17](host-drift/tiers-8-17.md) - ownership, variant coverage, entry symmetry, the frame path, content, boot installs, save routing, environment reads, minigame cues and page state.
 
-## Tier 9 - variant coverage: does each host answer every variant?
+<a id="tier-9---variant-coverage-does-each-host-answer-every-variant"></a>
+
+## Tier 9 - variant coverage
 
 - [Host drift: tiers 8 to 17](host-drift/tiers-8-17.md) - ownership, variant coverage, entry symmetry, the frame path, content, boot installs, save routing, environment reads, minigame cues and page state.
 
-## Tier 10 - entry symmetry: is the phase armed only from a debug key?
+<a id="tier-10---entry-symmetry-is-the-phase-armed-only-from-a-debug-key"></a>
+
+## Tier 10 - entry symmetry
 
 - [Host drift: tiers 8 to 17](host-drift/tiers-8-17.md) - ownership, variant coverage, entry symmetry, the frame path, content, boot installs, save routing, environment reads, minigame cues and page state.
 
-## Tier 11 - frame path: does an early exit skip a kernel the frame still draws?
+<a id="tier-11---frame-path-does-an-early-exit-skip-a-kernel-the-frame-still-draws"></a>
+
+## Tier 11 - frame path
 
 - [Host drift: tiers 8 to 17](host-drift/tiers-8-17.md) - ownership, variant coverage, entry symmetry, the frame path, content, boot installs, save routing, environment reads, minigame cues and page state.
 
-## Tier 12 - content: do two paired kernels call the same engine?
+<a id="tier-12---content-do-two-paired-kernels-call-the-same-engine"></a>
+
+## Tier 12 - content
 
 - [Host drift: tiers 8 to 17](host-drift/tiers-8-17.md) - ownership, variant coverage, entry symmetry, the frame path, content, boot installs, save routing, environment reads, minigame cues and page state.
 
-## Tier 13 - boot installs: does the page's boot install what the native boot installs?
+<a id="tier-13---boot-installs-does-the-pages-boot-install-what-the-native-boot-installs"></a>
+
+## Tier 13 - boot installs
 
 - [Host drift: tiers 8 to 17](host-drift/tiers-8-17.md) - ownership, variant coverage, entry symmetry, the frame path, content, boot installs, save routing, environment reads, minigame cues and page state.
 
-## Tier 14 - save routing: does every save go through the retail screen?
+<a id="tier-14---save-routing-does-every-save-go-through-the-retail-screen"></a>
+
+## Tier 14 - save routing
 
 - [Host drift: tiers 8 to 17](host-drift/tiers-8-17.md) - ownership, variant coverage, entry symmetry, the frame path, content, boot installs, save routing, environment reads, minigame cues and page state.
 
@@ -155,11 +180,15 @@ The topic pages under `docs/tooling/host-drift/`:
 
 - [Host drift: tiers 8 to 17](host-drift/tiers-8-17.md) - ownership, variant coverage, entry symmetry, the frame path, content, boot installs, save routing, environment reads, minigame cues and page state.
 
-## Tier 16 - minigame cues key the live SPU
+<a id="tier-16---minigame-cues-key-the-live-spu"></a>
+
+## Tier 16 - minigame cues
 
 - [Host drift: tiers 8 to 17](host-drift/tiers-8-17.md) - ownership, variant coverage, entry symmetry, the frame path, content, boot installs, save routing, environment reads, minigame cues and page state.
 
-## Tier 17 - page state: the GL state and frame order the page owes
+<a id="tier-17---page-state-the-gl-state-and-frame-order-the-page-owes"></a>
+
+## Tier 17 - page state
 
 - [Host drift: tiers 8 to 17](host-drift/tiers-8-17.md) - ownership, variant coverage, entry symmetry, the frame path, content, boot installs, save routing, environment reads, minigame cues and page state.
 
@@ -171,7 +200,9 @@ The topic pages under `docs/tooling/host-drift/`:
 
 - [Host drift: JavaScript gates, export reach and waivers](host-drift/js-gates.md) - the two JavaScript-side gates, page export reach and what a waiver may say.
 
-## What a waiver may say
+<a id="what-a-waiver-may-say"></a>
+
+## Waivers
 
 - [Host drift: JavaScript gates, export reach and waivers](host-drift/js-gates.md) - the two JavaScript-side gates, page export reach and what a waiver may say.
 
@@ -188,11 +219,15 @@ The topic pages under `docs/tooling/host-drift/`:
 - [Host drift: the field image and the host pair run](host-drift/host-pair.md) - the field image check and the host pair run on the built page.
 - [Host drift: what the host pair run has found](host-drift/host-pair-findings.md) - the differences the host pair run has found and the cross-mesh blend merge.
 
-## Pairing frames: what a screenshot adds
+<a id="pairing-frames-what-a-screenshot-adds"></a>
+
+## Pairing frames
 
 - [Host drift: pairing frames](host-drift/pairing-frames.md) - what a screenshot adds, native children that die or hang, and frames paired against retail.
 
-## Shapes no tier fails on
+<a id="shapes-no-tier-fails-on"></a>
+
+## Differences that no tier finds
 
 - [Host drift: shapes no tier fails on](host-drift/shapes.md) - different inputs, clocks, missing draws, paper sharing and backwards readings.
 
@@ -209,7 +244,9 @@ Each shared decision lives in one kernel both hosts call; the pages below list w
 - [Host drift: field scene, screen-space primitives and shading](host-drift/decisions-field-render.md) - where the field scene and actor decisions live, the screen-space PSX primitives and the hosts' shading laws.
 - [Host drift: battle, audio and minigames](host-drift/decisions-battle-audio.md) - where battle, audio and minigame decisions live, and the minigame side-channel step.
 
-## Gaps absent from both hosts: overworld curvature, ground shadow
+<a id="gaps-absent-from-both-hosts-overworld-curvature-ground-shadow"></a>
+
+## Features missing from both hosts
 
 Retail draws missing from **both** hosts fail no tier, because a drift gate
 compares two hosts and a symmetric absence is parity. The reach export finds
