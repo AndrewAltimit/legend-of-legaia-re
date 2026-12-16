@@ -27,23 +27,18 @@ Part of [PCSX-Redux automation](../pcsx-redux-automation.md): save-state to Pyth
 
 ### The audibility predicate is the envelope, not the key state
 
-"Which voices is retail sounding right now" has four candidate answers in a
-PCSX-Redux SPU snapshot, and three of them over-count. `Chan::Data.stop` is
-set at key-off and stays set once the release tail has drained, so it
-counts finished voices; `Chan::Data.on` is the keyed flag, which a voice can
-hold while its envelope is already at zero; `ADSRInfoEx.state` sits at a
-configured value for voices nothing is driving. Only `ADSRInfoEx.EnvelopeVol`
-(the varint field whose values span `0..0x7FFF` and move on nearly every
-voice) goes to zero when the voice does. Over a town-scene capture the four
-give, per frame: `on || stop` 18-23 of 24 voices, `state != Stopped` 13-24,
-`on` alone 7-22, and the envelope 3-19.
+To find which voices retail is sounding in a PCSX-Redux SPU snapshot, use the envelope,
+`ADSRInfoEx.EnvelopeVol` (the varint field with values `0..0x7FFF`). It is the only field that
+reaches zero when the voice does. `Chan::Data.stop` is set at key-off and stays set after the
+release has ended; `Chan::Data.on` can stay set while the envelope is at zero; and
+`ADSRInfoEx.state` keeps a configured value for voices that nothing drives. Over a town-scene
+capture they count, per frame: `on || stop` 18-23 of 24 voices, `state != Stopped` 13-24, `on`
+alone 7-22, and the envelope 3-19.
 
-The mednafen side answers it the same way. `ADSR.Phase` in a mednafen PSX
-state is `0 = Attack` .. `3 = Release` with no `Off` member, so a
-`phase != 0` test would call every drained voice audible; both readers key on
-the envelope, which is also where the engine mixer's own trace draws the line
-(`Phase::Off`), so all three sides of the audio-trace oracle mean the same
-thing by "active".
+The mednafen reader uses the envelope too. `ADSR.Phase` in a mednafen state is `0 = Attack` ..
+`3 = Release` with no `Off` member, so a `phase != 0` test would count every finished voice. The
+engine mixer's own trace uses the same rule (`Phase::Off`), so all three sides of the audio-trace
+oracle mean the same by "active".
 
 ## One-shot wrappers
 
@@ -92,12 +87,9 @@ bash scripts/pcsx-redux/run_probe.sh --fast \
 
 ## GDB-stub bridge (`gdb_probe.py`)
 
-[`gdb_probe.py`](../../../scripts/pcsx-redux/gdb_probe.py) is the
-one-shot escape hatch. PCSX-Redux exposes a GDB Remote Serial Protocol
-stub on TCP port 3333 (settings: *Emulator → GDB server port*); this
-script speaks the protocol directly. Use it when the `.probe.toml`
-state machine is overkill - ad-hoc reads, single-shot
-"break-here-read-there" investigations, register dumps.
+[`gdb_probe.py`](../../../scripts/pcsx-redux/gdb_probe.py) is for single questions: a read, one
+"break here, read there", or a register dump. It speaks the GDB Remote Serial Protocol to
+PCSX-Redux's stub on TCP port 3333 (settings: *Emulator → GDB server port*).
 
 | Subcommand | Use |
 |---|---|
@@ -108,9 +100,8 @@ state machine is overkill - ad-hoc reads, single-shot
 | `watch ADDR LEN --kind {read,write,access}` | Insert a watchpoint, print the stop reply when it fires. |
 | `selftest` | Run protocol-codec + client self-tests against an in-process mock server (no live emulator needed). |
 
-When to use this vs `.probe.toml`: * `.probe.toml` for repeatable captures that
-produce a CSV which `probe.py regress` can gate on. * `gdb_probe.py` for
-one-shot ad-hoc queries - no schema, no scenario, no state machine to author.
+Use `.probe.toml` for a repeatable capture whose CSV `probe.py regress` can check, and
+`gdb_probe.py` for a one-off query.
 
 ```bash
 # Read 512 bytes of the kingdom slot-4 region in-flight:
@@ -131,10 +122,7 @@ probe layer uses; misses raise with the regenerate-via hint. Hex
 
 ## Analysing probe outputs (`probe.py`)
 
-[`probe.py`](../../../scripts/pcsx-redux/probe.py) is the Python-side
-companion to a `.probe.toml` run. It operates on the CSV outputs and
-provides four operations the Lua side intentionally doesn't try to do
-in-emulator:
+[`probe.py`](../../../scripts/pcsx-redux/probe.py) works on the CSV output of a `.probe.toml` run:
 
 | Subcommand | Use |
 |---|---|

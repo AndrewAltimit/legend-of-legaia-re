@@ -5,10 +5,9 @@ debugger. The probes in `scripts/pcsx-redux/` use both to find what static
 analysis cannot: which code reads an address, when a region of RAM is filled, or
 how one function reaches another.
 
-All probes work the same way. A Lua autorun script
-loads a save state, arms a set of breakpoints, captures N VSyncs of
-data, and writes a CSV / snapshot file. A wrapper shell script
-launches the emulator headless with the right flags.
+All probes work the same way. A Lua autorun script loads a save state, arms a set of breakpoints,
+captures N VSyncs of data, and writes a CSV or snapshot file. A shell script starts the emulator
+headless with the right flags.
 
 ```mermaid
 flowchart LR
@@ -21,7 +20,7 @@ flowchart LR
     done --> an["probe.py / offline analysis"]
 ```
 
-This page documents the pattern, the harness, and the catalogue. Three problems affect every probe, so check for them before trusting a result:
+Three problems affect every probe, so check for them before trusting a result:
 
 - **A save state replays the RAM of the disc that booted it.** Disc edits are
   masked until the game re-loads them; verify from a cold boot or a memory-card
@@ -100,25 +99,17 @@ is the high-level index.
 
 ### Memory-card capture tier
 
-[`capture_battle_mesh.sh`](../../scripts/pcsx-redux/capture_battle_mesh.sh)
-is the chain for observing what a **patched disc** actually loads: cold
-boot the patched image, load a save from a **memory card**, force the
-battle under test, dump the full 2 MiB of RAM
-(`autorun_battle_mesh_dump.lua`), then decode offline
-(`decode_battle_mesh.py`). Three rules make the tier what it is:
+[`capture_battle_mesh.sh`](../../scripts/pcsx-redux/capture_battle_mesh.sh) shows what a patched
+disc actually loads. It cold-boots the patched image, loads a save from a memory card, forces the
+battle under test, dumps the full 2 MiB of RAM (`autorun_battle_mesh_dump.lua`), and decodes it
+offline (`decode_battle_mesh.py`). It works this way for three reasons:
 
-- **A save state replays stale RAM and masks the disc bytes under test.**
-  Any content the loader builds at load time (battle meshes, staged
-  record rows, rebased modules) arrives from whatever disc the *state*
-  was made against; only a cold path through the loader observes the
-  patched image. The cause is the same as for save states: the RAM comes from the disc that booted it.
-- **PCSX-Redux auto-applies a sibling `.ppf`** sitting next to the image it is
-  handed (`cdrom/ppf.cc`: the image path with its extension replaced by `.ppf`),
-  silently bar a `[+ppf]` log token - an unstaged disc directory can test a
-  different image than the one named on the command line. `run_probe.sh` stages
-  every image itself (see [The harness](pcsx-redux-automation/setup.md)); a
-  script that launches the emulator directly must stage too, as
-  `capture_battle_mesh.sh` does.
+- **A save state hides the disc bytes under test.** Anything that the loader builds (battle
+  meshes, staged record rows, rebased modules) comes from the disc that the state was made on.
+  Only a load from the disc shows the patched image.
+- **PCSX-Redux applies a `.ppf` beside the image** (`cdrom/ppf.cc`) and logs only `[+ppf]`.
+  `run_probe.sh` stages every image itself (see [The harness](pcsx-redux-automation/setup.md)); a
+  script that starts the emulator directly must do the same, as `capture_battle_mesh.sh` does.
 - **Card selection is env-only** (`LEGAIA_MCD1`/`LEGAIA_MCD2` - see
   [the one-shot wrappers](pcsx-redux-automation/offline-tools.md#one-shot-wrappers) for why `-memcard2` cannot be used).
 

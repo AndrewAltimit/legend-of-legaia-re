@@ -6,132 +6,103 @@ Part of [PCSX-Redux automation](../pcsx-redux-automation.md): the things that ca
 
 ## Common errors
 
-- A vsync is shorter than a game frame, so a one-vsync sample can be empty. The
-  `GPU::Vsync` event a probe's state machine ticks on fires several times per
-  rendered frame under the interpreter, and a per-frame render pass therefore
-  runs on only some of them. A census that opens a window on one `on_capture`
-  and closes it on the next records zero hits most of the time - and zero hits
-  reads exactly like "the code never ran", which is the wrong conclusion to draw
-  about a routine that is in fact running every frame. Bracket the window on the
-  routine's own caller instead: arm a breakpoint on the call site, count
-  entries, and record between entry *n* and entry *n+1*. That is one complete
-  pass by construction, whatever the vsync cadence is doing.
-  (`autorun_field_ground_cells.lua` reads 1536 cells per pass this way; the
-  vsync-bracketed version of the same probe read 0, then 784, then 0 again.)
-- **A framebuffer capture shows the *displayed* buffer, which lags the draw.**
-  `PCSX.GPU.takeScreenShot()` returns what is on screen, and a game tick spans
-  several vsyncs at 30fps, so grabbing on the first vsync after the frame you
-  want yields an *earlier* frame. During an animation the capture then looks
-  correct but gives wrong measurements (the confirm-dialog panels came out one
-  16px slide step low per frame of lag). Capture something static, or let the
-  state settle for a dozen vsyncs and confirm it stopped moving.
-- **An uninitialised global is not a state flag.** Overlay-resident animation
-  timers and their kin hold stale bytes from whatever last used that address
-  until their screen first runs, so polling one as "is this UI up?" compares
-  against stale data and captures the wrong screen (`DAT_801ef1a4` reads
-  `0x8e45b450` on the field). Trigger on an exec breakpoint at the code that
-  draws the thing instead - it cannot fire unless the thing is really being
-  drawn, and it hands you the live arguments too.
-- **Verify a save state's identity before blaming the probe.** Slots get
-  overwritten, so a filename or an old comment ("sstate9 = the load screen")
-  can be out of date; the symptom is a breakpoint that never fires.
-  `autorun_identify_state.lua` answers it in one run. Prefer the fingerprinted
-  [library](setup.md#save-state-library-immutable-backups) over live slots.
-- **Breakpoint width matters.** `lbu` from a watched word triggers
-  only when the width-1 byte falls inside the breakpoint's range.
-  Arming a width-4 probe at an LW target works; arming a width-1
-  probe at an LBU target works; mismatches silently miss hits.
-- **GP-relative addresses are decided at runtime.** A naive
-  hard-coded address can be wrong across overlay swaps. Read `gp`
-  from `PCSX.getRegisters()` after the save-state load, then
-  compute breakpoint addresses from there.
-- **Sign-extended u64s in Lua.** PCSX-Redux returns CPU register
-  values as signed Lua numbers (64-bit doubles). `gp = 0xFFFFFFFF8007B318`
-  is the sign-extended display of `0x8007B318`. Use `bit.band(v,
-  0xFFFFFFFF)` to normalise before formatting.
-- **In-RAM guard predicates.** Pure bitwise comparisons against
-  literals like `0x80000000` interact with Lua's 32-bit signed
-  return shape from `bit.band` - the literal is the
-  unsigned 2147483648 while the bit-result is the signed
-  -2147483648, so `~=` returns true even when the addresses match.
-  Use the explicit `bit.band(addr, 0x1FFFFFFF) < RAM_SIZE` form
-  from the existing helpers; don't reinvent it.
-- **`GPU::Vsync` events fire on game-driven `VSync(0)` calls, not 60 Hz hardware.** PCSX-Redux delivers `GPU::Vsync` when the game calls libcd's `VSync(0)` syscall, which is sparse during boot init / CD-DMA phases. A probe waiting on `vsync_count >= 600` to fire during boot can sit for minutes of wall time even when emulator-time has advanced past the target. For boot-phase timing use a memory watchpoint at a known transition register (e.g. `_DAT_801EF16C` title countdown) instead of a vsync-count target - the watchpoint fires precisely when the game writes the state transition.
-- Keep the return value of `createEventListener`; the listener stops when it is
-  garbage-collected. `PCSX.Events.createEventListener` returns a proxy object
-  whose `__gc` deletes the underlying C++ listener (see
-  `src/core/eventslua.cc`). If it is discarded, the listener stops at the next
-  Lua GC cycle and the probe records nothing more, without an error, exactly
-  when allocation churn triggers a collect. A forced-`collectgarbage` A/B test
-  kills an unanchored listener on the first pass while an anchored one survives
-  indefinitely. GC of the proxy from inside an event dispatch can also corrupt
-  the event bus and segfault the emulator (the `eventslua.cc` nested-GC
-  comment). The shared probes anchor every handle in the global
-  `PROBE_LISTENER_ANCHORS` table - follow that pattern in new probes.
-- **Unpatched PCSX-Redux caps every Lua listener session at ~32.7k vsync events.** The event dispatch in `src/core/eventslua.cc` pushes the `EVENT_LISTENERS` table + the listener-info table per event and never pops them - 2 leaked Lua stack slots per dispatch, hitting LuaJIT's ~65500-slot ceiling at almost exactly tick 32716 (the error dump is a wall of `N: (Table)` lines, then a fatal escaped exception; on a live display it takes the whole app down). Deterministic and content-independent - any long-running probe dies there.
-  The local build carries a rebalance patch (`int base = L.gettop()` before dispatch, pop back to `base` after; verified alive past tick 33500 by a forced counter probe). Rebuilding PCSX-Redux from clean upstream REINTRODUCES the cap until the patch is upstreamed - re-apply it after any emulator update.
-- **Don't `readAt(2 MiB, 0)` inside a vsync callback.** A single 2 MiB
-  `PCSX.getMemoryAsFile():readAt(...)` call permanently degrades subsequent
-  `GPU::Vsync` event delivery in the same emulator launch - subsequent callbacks
-  fire rarely or not at all. The cause is the garbage collection described
-  above: the multi-MiB allocation triggers the collect that kills an unanchored
-  listener. With the handle anchored, prefer small reads anyway (64 KiB at a
-  time is safe) - full-RAM materialisation per vsync still stalls the frame.
-- **`Support.File.open(path, "CREATE")` does not truncate.** `CREATE` opens
-  `O_RDWR | O_CREAT` and only `TRUNCATE` adds `O_TRUNC` (`src/support/uvfile.cc`
-  in the PCSX-Redux tree), so a checkpoint written over a longer earlier one
-  keeps that state's tail. The file still parses on the host (`pcsxr-state
-  info` reads its RAM), but PCSX-Redux loads it as a zeroed machine. Every
-  checkpoint writer here opens `"TRUNCATE"`, as `probe.sstate.save` always
-  did.
-- **A movie frame is a 24-bit screenshot.** Under the MDEC display mode
-  `takeScreenShot` returns `width * height * 3` bytes while its `bpp` field
-  still reads `16`; size the decode off the byte count, not the field.
-- **PCSX.quit(0) doesn't always exit the process.** Wrap every probe invocation with `timeout --kill-after=10s <budget>` so a hung emulator gets reliably killed. The captured data is already on disk by the time PCSX.quit fires - the timeout-kill is purely cleanup.
-- `--fast` has to pass `-dynarec`; leaving out `-interpreter` is not enough.
-  PCSX-Redux persists CPU + debugger choice in `pcsx.json` (`"Dynarec": false`,
-  `"Debug": true` once the debugger has ever been used). With no CPU flag on the
-  command line those saved values win, so a run launched `--fast` still comes up
-  on the interpreter with the debugger enabled - the top bar reads
-  `CPU: Interpreted` and fps stays at the slow-core rate. `run_probe.sh --fast`
-  therefore passes `-dynarec` explicitly to override the persisted setting
-  per-run (the interpreter path still forces `-interpreter -debugger` its own
-  way). Always confirm the top bar reads `CPU: Dynarec`. The dynarec runs
-  happily with the debugger window still open (no BPs = nothing to single-step);
-  leaving the debugger unchecked is cleaner and drops it out of the sporadic
-  scene-transition crash surface, and is safe because the exec-bp probes
-  re-enable it per-run.
-- The community kit uses its own configuration. The `-dynarec` override
-  ([one-shot wrappers](offline-tools.md#one-shot-wrappers)) pins the *CPU*, but
-  a volunteer's saved `pcsx.json` still applies to everything else: a broken
-  hardware-GPU pick, a low frame limit, leftover debugger windows - because
-  PCSX-Redux reads its whole profile (settings + memcards + imgui layout) from
-  `getPersistentDir()` (`src/core/system.cc`): `$HOME/.config/pcsx-redux` on
-  Linux, `%APPDATA%\pcsx-redux` on Windows. It does not honour
-  `XDG_CONFIG_HOME`. The override hook is the `-portable <PATH>` flag, which
-  repoints `getPersistentDir()` at any dir (`src/core/arguments.cc`: the flag's
-  value sets both `m_portable` and `m_portablePath`). So `run_probe.sh --fast`
-  (and `run_probe.ps1 -Fast`) now default to isolation: they write a minimal
-  fast profile - `Dynarec` on, `Debug` off, ship-default renderer, `Scaler` 100
-  (`LEGAIA_SCALER=N` overrides the speed-scaler percent - 300 = 3x for a
-  human-navigated poll-tier cruise; BP-tier probes should stay at 100),
-  auto-update off; every unset key falls back to the emulator's compile-time
-  ship default (`src/core/psxemulator.h`), so nothing drifts from a volunteer's
-  oddities - into `LEGAIA_PCSX_PROFILE_DIR` (default `captures/.pcsx-profile`)
-  and launch `-portable` at it. Memory cards are pointed at the real config dir
-  via **absolute** `Mcd1`/`Mcd2` paths (`memorycard.cc` only prepends the
-  persistent dir to *relative* names), so card saves still load and save. Opt
-  out with `--no-isolate-config` / `-NoIsolateConfig` (or `LEGAIA_NO_ISOLATE=1`)
-  to use your own saved layout; force the OpenGL renderer with
-  `LEGAIA_PCSX_HARDWARE_GPU=1`. The isolated profile is rewritten fresh every
-  run, so the pins can't drift even after PCSX rewrites `pcsx.json` on exit.
+- **A vsync is shorter than a game frame.** The `GPU::Vsync` event fires several times per
+  rendered frame under the interpreter, and a per-frame render pass runs on only some of them. A
+  census that opens a window on one vsync and closes it on the next usually records zero hits,
+  which looks as if the code never ran. Put a breakpoint on the routine's caller instead, count
+  entries, and record between entry *n* and entry *n+1*, which is one complete pass.
+  `autorun_field_ground_cells.lua` reads 1536 cells per pass this way; bracketed by vsyncs it read
+  0, 784 and 0.
+- **A framebuffer capture shows the displayed buffer, which is older than the draw.**
+  `PCSX.GPU.takeScreenShot()` returns what is on screen, and a game tick spans several vsyncs at
+  30fps, so a capture on the first vsync after a frame shows an earlier one. During an animation
+  the measurements are then wrong (the confirm-dialog panels came out one 16px slide step low per
+  frame). Capture something static, or wait a dozen vsyncs until it has stopped.
+- **An uninitialised global is not a state flag.** Overlay animation timers hold whatever last
+  used their address until their screen first runs (`DAT_801ef1a4` reads `0x8e45b450` on the
+  field), so polling one to see whether a screen is up captures the wrong screen. Use an exec
+  breakpoint on the code that draws it, which also gives the live arguments.
+- **Check which save state was loaded.** Slots get overwritten, so a filename or an old comment
+  can be out of date, and the symptom is a breakpoint that never fires.
+  `autorun_identify_state.lua` tells in one run. Prefer the fingerprinted
+  [library](setup.md#save-state-library-immutable-backups) to live slots.
+- **The breakpoint width must match the access.** An `lbu` from a watched word triggers only when
+  its byte is inside the breakpoint's range. A width-4 probe works on an `lw` target and a width-1
+  probe on an `lbu` target; a mismatch misses hits without a message.
+- **GP-relative addresses are known only at runtime.** A hard-coded address can be wrong after an
+  overlay swap. Read `gp` from `PCSX.getRegisters()` after the state load and compute the address
+  from it.
+- **Register values are sign-extended.** PCSX-Redux returns them as signed Lua numbers, so
+  `gp = 0xFFFFFFFF8007B318` is `0x8007B318`. Use `bit.band(v, 0xFFFFFFFF)` before formatting.
+- **`bit.band` returns a signed value.** The literal `0x80000000` is 2147483648 and the result of
+  `bit.band` is -2147483648, so `~=` is true even when the addresses match. Use the helpers'
+  `bit.band(addr, 0x1FFFFFFF) < RAM_SIZE` to test whether an address is in RAM.
+- **`GPU::Vsync` follows the game's `VSync(0)` calls, not the 60 Hz hardware.** These are rare
+  during boot and CD DMA, so a probe that waits for `vsync_count >= 600` during boot can sit for
+  minutes. For timing in the boot phase, watch a cell that the game writes at a known transition
+  (for example the title countdown `_DAT_801EF16C`).
+- **Keep the return value of `createEventListener`.** The proxy object's `__gc` deletes the C++
+  listener (`src/core/eventslua.cc`), so a discarded one stops at the next Lua garbage collection,
+  and the probe records nothing more without an error. Collecting the proxy inside an event can
+  also corrupt the event bus and crash the emulator. The shared probes keep every handle in the
+  global `PROBE_LISTENER_ANCHORS` table.
+- **Unpatched PCSX-Redux stops every Lua listener after about 32.7k vsync events.** The dispatch
+  in `src/core/eventslua.cc` leaves two values on the Lua stack per event and reaches LuaJIT's
+  limit of about 65500 slots near tick 32716. The log then shows many `N: (Table)` lines and a
+  fatal exception that can close the whole application. The local build has a patch
+  (`int base = L.gettop()` before the dispatch, pop back to `base` after; verified past tick
+  33500). Apply it again after any emulator update until it is upstream.
+- **Do not call `readAt(2 MiB, 0)` inside a vsync callback.** The allocation triggers the garbage
+  collection described above, and later `GPU::Vsync` callbacks fire rarely or not at all. Even
+  with the handle kept, a full-RAM read per vsync stalls the frame; 64 KiB at a time is safe.
+- **`Support.File.open(path, "CREATE")` does not truncate.** Only `TRUNCATE` adds `O_TRUNC`
+  (`src/support/uvfile.cc`), so a state written over a longer one keeps the old tail. The file
+  still parses on the host (`pcsxr-state info` reads its RAM), but PCSX-Redux loads it as a zeroed
+  machine. Every state writer here opens `"TRUNCATE"`.
+- **A movie frame is a 24-bit screenshot.** Under the MDEC display mode `takeScreenShot` returns
+  `width * height * 3` bytes while its `bpp` field still reads `16`, so take the size from the
+  byte count.
+- **`PCSX.quit(0)` does not always end the process.** Wrap every run with
+  `timeout --kill-after=10s <budget>`. The data is already on disk when the quit is called.
+- **`--fast` has to pass `-dynarec`.** PCSX-Redux saves the CPU and debugger choice in `pcsx.json`
+  (`"Dynarec": false`, `"Debug": true` once the debugger has been used), and those values apply
+  when no CPU flag is given. `run_probe.sh --fast` therefore passes `-dynarec`. Check that the top
+  bar reads `CPU: Dynarec` and not `CPU: Interpreted`. The debugger window may stay open, but
+  turning the debugger off avoids some crashes at scene transitions, and the breakpoint probes
+  turn it on again for their own runs.
+- **A volunteer's saved configuration applies to everything else**, such as a broken hardware-GPU
+  choice, a low frame limit or leftover debugger windows. `run_probe.sh --fast` and
+  `run_probe.ps1 -Fast` therefore use a separate profile by default; see
+  [below](#isolated-profile).
+
+### Isolated profile
+
+PCSX-Redux reads its whole profile (settings, memory cards, imgui layout) from
+`getPersistentDir()` (`src/core/system.cc`): `$HOME/.config/pcsx-redux` on Linux and
+`%APPDATA%\pcsx-redux` on Windows. It ignores `XDG_CONFIG_HOME`. The `-portable <PATH>` flag
+points it at another directory (`src/core/arguments.cc`: the value sets `m_portable` and
+`m_portablePath`).
+
+The fast runners write a minimal profile into `LEGAIA_PCSX_PROFILE_DIR` (default
+`captures/.pcsx-profile`) on every run and start the emulator with `-portable` there:
+
+- `Dynarec` on, `Debug` off, auto-update off, the default renderer (`LEGAIA_PCSX_HARDWARE_GPU=1`
+  forces OpenGL). Every other key takes the emulator's built-in default
+  (`src/core/psxemulator.h`).
+- `Scaler` 100. `LEGAIA_SCALER=N` changes the speed (300 is 3x, for a person playing through with
+  the poll); keep breakpoint probes at 100.
+- Memory cards point at the real configuration directory with absolute `Mcd1`/`Mcd2` paths, so
+  card saves still work (`memorycard.cc` prepends the profile directory only to relative names).
+
+`--no-isolate-config` / `-NoIsolateConfig` (or `LEGAIA_NO_ISOLATE=1`) uses the saved profile
+instead.
 
 ## The forced-formation battle probe
 
 [`autorun_forced_battle.lua`](../../../scripts/pcsx-redux/autorun_forced_battle.lua), driven by
-[`forced_battle.py`](../../../scripts/pcsx-redux/forced_battle.py), answers "what does retail do if
-this fight, this party action and this RAM value meet" from a catalogued retail battle state,
-with no new human-made state. One run can:
+[`forced_battle.py`](../../../scripts/pcsx-redux/forced_battle.py), shows what retail does when a
+given fight, party action and RAM value meet. It starts from a catalogued retail battle state, so
+no new state has to be made by hand. One run can:
 
 - **force the formation**: `--row 01,00,00,01,9C,00,00,00` overwrites the formation row at
   `0x801DA600`, the scripted-fight read of row byte 0, where `v0` is the row. Byte 0 is the
@@ -177,13 +148,13 @@ scripts/pcsx-redux/forced_battle.py --state rim_elm_queen_bee_battle \
 
 Two rules for using it:
 
-- **Hold a party member's HP with `--tough`, not `--hold`.** State `0x51` waits for each party
-  seat's displayed HP `+0x172` to meet its live HP `+0x14C` with the pending delta `+0x10` at zero;
-  a held `+0x14C` leaves the readout chasing it and the battle parks there. `--tough` writes all
-  three, and skips a seat at 0 HP.
+- Hold a party member's HP with `--tough` and not with `--hold`. State `0x51` waits until each
+  party seat's displayed HP `+0x172` equals its live HP `+0x14C` with the pending delta `+0x10` at
+  zero, and with a held `+0x14C` the battle waits there forever. `--tough` writes all three, and
+  skips a seat at 0 HP.
 - A breakpoint in the module window fires for any module that is loaded there.
   `hits.csv` carries the loader byte; filter on it, or gate a `--setreg` with
   `@loader`.
 
-Each run is a capture on a poked state when it forces a row, injects an action or writes RAM;
-a write-up citing one says which.
+A run that forces a row, injects an action or writes RAM is a capture of a modified state, and
+text that cites it must say so.
