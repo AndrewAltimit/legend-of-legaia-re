@@ -619,7 +619,9 @@ fn pcsx_span_odd_pixel(s: vec2<i32>, x: i32) -> bool {
 }
 
 // The foreground, in 5-bit steps, that single pixel blends
-// (`getTextureTransColShade`): `t5` its texel, `k` the packet colour over `128`.
+// (`getTextureTransColShade`), as does every pixel of an undithered Gouraud
+// polygon (`getTextureTransColShadeX`, the same arithmetic): `t5` its texel,
+// `k` the packet colour over `128`.
 // The routine leaves green and blue in their places in the word, so its mode-3
 // shift and its mode-2 subtraction keep fractions the red channel, at bit 0, and
 // the pair routine drop; its mode 0 halves the texel ahead of the modulate.

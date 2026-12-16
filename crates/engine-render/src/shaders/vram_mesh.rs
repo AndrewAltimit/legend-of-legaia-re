@@ -1748,7 +1748,11 @@ fn blend_pass_color(in: VsOut, front_facing: bool, mode: u32) -> vec4<f32> {
     // The texel's share of the modulate, `cued` over the texel.
     let t5 = round(clamp(color.rgb, vec3<f32>(0.0), vec3<f32>(1.0)) * 31.0);
     let gain = select(vec3<f32>(0.0), cued * raw_gain * 31.0 / max(t5, vec3<f32>(1.0)), t5 > vec3<f32>(0.0));
-    if pcsx_odd_pixel(in) {
+    // A Gouraud polygon behind the frame's dither cut walks a pixel at a time
+    // (`getTextureTransColShadeX`), on the odd pixel's own arithmetic: its
+    // mode-2 green and blue round the subtrahend up, so a drop shadow under an
+    // armed wash takes a step more blue than red.
+    if !flat || pcsx_odd_pixel(in) {
         let f = min(pcsx_odd_pixel_foreground(t5, gain, mode), vec3<f32>(31.0));
         return vec4<f32>(f * (8.0 / 255.0), 1.0);
     }
