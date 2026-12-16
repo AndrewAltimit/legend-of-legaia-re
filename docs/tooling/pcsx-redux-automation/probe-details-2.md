@@ -249,11 +249,12 @@ scripted shot the ease never runs, while the view builder runs every frame.
   entry, and the scene then replaces it: `map03` runs at `(-18, -12, 18, 32)`, `uru` at
   `(-21, -6, 19, 31)`.
 - **View builds per vsync:** on a settled field state (`LEGAIA_VIEW_BUDGET=400`, no pad) the view
-  builder is entered three times per vsync, from three return addresses: `0x801D0F98` and
-  `0x801D185C` in the field overlay and `0x80016678` in `SCUS_942.54`. Of the 134 vsyncs that the
-  budget covered, 133 carry three and the 134th is cut short. On a scene-entry frame the live
-  camera words can differ *between* two of those builds. `cutscene.md` calls `FUN_800172c0` the
-  "once-per-frame view builder"; the composition that it describes is unaffected.
+  builder is entered three times on each vsync that has any, from three return addresses:
+  `0x801D0F98` and `0x801D185C` in the field overlay and `0x80016678` in `SCUS_942.54`. Of the 134
+  vsyncs that the budget covered, 133 carry three and the 134th is cut short. On a scene-entry
+  frame the live camera words can differ *between* two of those builds. The count belongs to the
+  field frame and not to the vsync, and the first site does not run on every frame; see
+  [view builds per frame](../../subsystems/cutscene/timeline-model.md#view-builds-per-frame).
 - **Reading notes:** the visible-tile window is in the scratchpad, where the main-RAM reader
   returns zeros, so use `probe.read_scratch_u32`. A breakpoint on a `jr ra` fires before the delay
   slot, which for this routine is the fourth window store, so that byte still has its previous

@@ -107,7 +107,7 @@ A party member that is made to cast a boss special hangs at entry `0x0B`. These 
 
 | Probe | Captures | Run | Output / answer |
 |---|---|---|---|
-| [`autorun_frame_span.lua`](../../../scripts/pcsx-redux/autorun_frame_span.lua) | Cycle of each frame end's `VSync(n)` return, each CPU-done and each vsync | interp | A field frame's span against its CPU time ([a loaded frame's span](../../subsystems/cutscene/record-pacing.md#a-loaded-frames-span)) |
+| [`autorun_frame_span.lua`](../../../scripts/pcsx-redux/autorun_frame_span.lua) | Cycle of each frame end's `VSync(n)` return, each CPU-done and each vsync | interp | A field frame's span against its CPU time ([span of a loaded frame](../../subsystems/cutscene/record-pacing.md#a-loaded-frames-span)) |
 | [`autorun_vblank_chain.lua`](../../../scripts/pcsx-redux/autorun_vblank_chain.lua) | Cycle stamps of the vblank chain (exception vector, libetc dispatcher, the libsnd chain, calc, flush, KON) and the CD / DMA callbacks | interp | Where in its vsync the calc runs ([the calc's place in the vblank](../../subsystems/audio/pcm-cast-core.md#the-calcs-place-in-the-vblank)) |
 | [`autorun_seq_calc_clock.lua`](../../../scripts/pcsx-redux/autorun_seq_calc_clock.lua) | Cycle and vsync of each libsnd calc `FUN_80062F98` and each KON write | interp | A skipped or doubled calc, or a KON outside its calc ([key-on timing](../../subsystems/audio/trace-oracle.md#a-key-on-is-never-deferred)) |
 | [`autorun_kon_cycle_watch.lua`](../../../scripts/pcsx-redux/autorun_kon_cycle_watch.lua) | CPU cycle of each per-frame flush and each KON write | interp | Where inside a vsync a sequence's key-ons reach the SPU |
