@@ -1,4 +1,6 @@
-# MDT - the "MOVE" buffer (the scene's animation clip bank)
+<a id="mdt---the-move-buffer-the-scenes-animation-clip-bank"></a>
+
+# MDT: the MOVE buffer
 
 The buffer retail labels **MOVE** (`_DAT_8007B888`, asset type `0x05`, allocated with the `move_malloc_err` string) is the scene's **ANM clip bank**: the container is the [ANM](anm.md) container and each record is one keyframe clip, addressed by a clip id. The label is the only "move" about it - it is not move-VM bytecode and not a Tactical Arts table. A capture byte-match of the live buffer against the scene bundle's type-`0x05` payload pins this ([anm.md](anm.md#disc-source---per-scene-anm-bundle)).
 
@@ -33,7 +35,9 @@ Routing: if actor flag bit `0x01000000` is set, the base is `_DAT_8007B75C`. Oth
 
 Per frame, `FUN_800204F8` clamps `actor[0x68]` (the playhead) to `[0, max_position_x16 * 16)`, advances it by `actor[0x6A]` (frame delta), optionally divided by `record[6]`, and the actor's pose is built from the clip's bone entries at `frame = cursor >> 4`.
 
-## The `move_program_no` name is not this format
+<a id="the-move_program_no-name-is-not-this-format"></a>
+
+## The `move_program_no` name
 
 The CDNAME define `move_program_no` covers **extraction 0970..0971**: a `\DATA\MOV*.STR` FMV program/path table plus debug strings. It names **MOV**ie program numbers ([str-fmv-table.md](str-fmv-table.md)), not this buffer.
 
@@ -41,7 +45,9 @@ The extraction files *labelled* `0972` / `0973` `move_program_no.BIN` are not mo
 
 `crates/mdt` parses both layouts and reports a verdict (`OffsetTableLayout` / `FlatRecordTable` / `Unknown`); `mdt classify` reports that neither file matches the runtime buffer layout above.
 
-### Caveat: `MoveBuffer::parse` over-reads past the real table boundary
+<a id="caveat-movebufferparse-over-reads-past-the-real-table-boundary"></a>
+
+### Table length in `MoveBuffer::parse`
 
 Real per-scene Move buffers have offset tables shorter than the consumer-facing 1024-entry mask (most use 8-30 ids) and pack record data densely past the real table end.
 
@@ -51,7 +57,9 @@ Real per-scene Move buffers have offset tables shorter than the consumer-facing 
 
 `classify()`'s `OffsetTableLayout` verdict also routes through `looks_like_move_buffer`, so the CLI reports the same shape the engine accepts.
 
-## On-disc source - per-scene `scene_asset_table` slot 4
+<a id="on-disc-source---per-scene-scene_asset_table-slot-4"></a>
+
+## Source on the disc
 
 The MOVE base pointer (`_DAT_8007B888`) is **populated per scene** during area transitions, not from a single boot-time PROT entry. Each scene's `scene_asset_table` entry carries an `Asset(0x05) = Move` descriptor, and that descriptor's payload is the runtime MOVE table for the scene. The table is extraction entry `define + 1` - the entry whose filename label is the block's second, and retail slot 3 of the block under the [+2 numbering shift](cdname.md#numbering-space).
 

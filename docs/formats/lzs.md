@@ -126,7 +126,9 @@ A linear-history match at distance `d` maps onto the ring-buffer back-reference 
 
 It does real compression rather than emitting literals only, so re-packed streams fit the slack in fixed-size slots like the monster archive's `0x14000`-byte records.
 
-## "Decompresses without error" is not a validity signal
+<a id="decompresses-without-error-is-not-a-validity-signal"></a>
+
+## Validating decoded output
 
 The ring buffer initialises to zeros, so most random inputs decode without error to a zero-padded output of plausible length. Always magic-check the *decoded* output before treating an LZS decode as a hit. For containers, `decompress_container_strict` adds the consumed-bytes gate described above.
 

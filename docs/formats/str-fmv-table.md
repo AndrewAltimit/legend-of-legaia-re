@@ -2,7 +2,7 @@
 
 Which movie plays, from which frame to which frame, and where on screen - the cutscene / MDEC overlay resolves all of it through a lookup table in its data section.
 
-**The catch: there are two tables, and only one of them is the FMV table.** They sit near each other and both hold per-file records, so the wrong one is easy to take for the right one.
+The catch: there are two tables, and only one of them is the FMV table. They sit near each other and both hold per-file records, so the wrong one is easy to take for the right one.
 
 1. **libcd directory-record cache** at `0x801CAE08` - the `CdSearchFile` per-directory file cache, an array of PsyQ `CdlFILE`-shape records. This is generic libcd state, *not* an FMV table. See [Directory-record cache](#directory-record-cache-0x801cae08-24-b-cdlfile-records).
 2. **FMV dispatch table** at `0x801D0A6C` - 23 entries, 32 bytes each. This is the actual play-engine source.
@@ -85,7 +85,9 @@ Each 32-byte record:
 
 The play loop opens the file at `path_ptr`, seeks `(start_frame - 1) * 10` sectors in (the 15 fps cadence), and streams until the demuxed frame number reaches `end_frame` - which is how one `MVn.STR` carries several cutscenes by frame range. `path_ptr` resolves into the path-string table at the **overlay start** (`0x801CE818`).
 
-### Every word of the record is a play-loop input
+<a id="every-word-of-the-record-is-a-play-loop-input"></a>
+
+### Record words used by the play loop
 
 The record has no field reserved for another subsystem and no undecoded margin: `FUN_801CF098`
 reads all eight words itself, and each one is traceable to the instruction that consumes it.

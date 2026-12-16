@@ -49,7 +49,9 @@ with every scene's site-3 banner beside its CDNAME id. The scene-name table
 ([`scene-names.md`](../reference/scene-names.md)) records each banner and is
 held to the disc by `scene_name_table_banners_match_the_disc`.
 
-## Site 2 - the world-map location table
+<a id="site-2---the-world-map-location-table"></a>
+
+## World-map location table
 
 MAN section 5 is the chain terminator (`length == 0`) in every scene bundle, so
 its "body" is whatever trails the chain. In the three kingdom MANs that trailing
@@ -101,7 +103,9 @@ ghidra/scripts/funcs/overlay_monster_test_0981_801ce850.txt`. The screen
 around the loop, and the port, are on
 [`world-map.md`](../subsystems/world-map/map-display.md#the-map-display---prot-0981).
 
-## Site 3 - the scene display name
+<a id="site-3---the-scene-display-name"></a>
+
+## Scene display name
 
 MAN section 2's body is the scene's display name. `FUN_8003AEB0` installs the
 body pointer into `_DAT_801C6EA0` and, as the last act of the same load, puts
@@ -169,7 +173,9 @@ frame about the screen centre up to 304 pixels with the pen unchanged, and a
 line too wide for that is condensed into it. Pinned over both name sets by
 `crates/engine-screens/tests/balloon_fit.rs`.
 
-### The latch is the save screen's, not the banner's
+<a id="the-latch-is-the-save-screens-not-the-banners"></a>
+
+### Latch
 
 The field overlay's fill-fade actor `FUN_801EE5D4` - and the two sibling
 state machines whose latching stores sit at `0x801EAC7C` / `0x801EEAE4` - also

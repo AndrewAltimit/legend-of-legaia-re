@@ -48,7 +48,9 @@ The three accessory slots (`+0x19B..+0x19D`) are not summed here: a
 | `+6` | u8 | **equip character mask**: bit `1` Vahn/Meta, `2` Noa/Terra, `4` Gala/Ozma; `7` = any |
 | `+7` | u8 | **slot type** (`& 0x60`: `0x00` body, `0x20` head, `0x40` weapon, `0x60` footwear) + bit `0x01` = Ra-Seru |
 
-### Which stat each `+0..+4` byte targets
+<a id="which-stat-each-04-byte-targets"></a>
+
+### Bonus byte targets
 
 The five accumulators the aggregator sums into are pre-loaded from the active
 character record by `FUN_801CF5D0`
@@ -72,7 +74,9 @@ accumulator `DAT_801EF088` takes no equipment add). `+0`/`+4` are not an
 "agility / speed pair": `+0` is the INT bonus (head gear), `+4` is the SPD
 bonus (footwear).
 
-### The five adds, in instruction order
+<a id="the-five-adds-in-instruction-order"></a>
+
+### Stat sums in instruction order
 
 `FUN_801CF650` walks five equipment slots (`a2 = 0..4`, bounded by
 `slti v0,a2,0x5`), gates each on the item-table kind byte being `1`, and then
@@ -99,7 +103,9 @@ There is **no** store to `0x8(a1)` anywhere in the function's 68 instructions,
 which is the positive form of the "never AGL" claim above rather than an
 absence-of-evidence argument.
 
-### What is pinned vs. best-effort
+<a id="what-is-pinned-vs-best-effort"></a>
+
+### Confidence by field
 
 All five `+0..+4` stat *targets* are **pinned** from the accumulator ->
 record-offset mapping above. The curated gamedata carries every record's five
@@ -167,7 +173,9 @@ accessories are `kind == 2` items whose descriptor `+3` byte indexes the
 64-slot passive-effect space. Pinned by the disc-gated `legaia-gamedata`
 test `equip_slots_vs_disc`.
 
-## The `+5` byte has two readers, and both find the sentinel
+<a id="the-5-byte-has-two-readers-and-both-find-the-sentinel"></a>
+
+## The `+5` byte
 
 Besides the passive aggregator, the menu overlay's item-detail renderer
 `FUN_801D5AE8` (shop window 39, the sell list's panel) reads the byte directly:

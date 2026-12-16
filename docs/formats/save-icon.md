@@ -213,7 +213,7 @@ Tile 15's bytes are, on the evidence below, unread:
 
 What was checked, and what each check does *not* cover:
 
-- **No reference exists to the sheet's data.** A five-form sweep
+- No reference exists to the sheet's data. A five-form sweep
   (`scripts/ghidra-analysis/find-address-word-refs.py`: literal word,
   `lui`+`addiu`, `jal`, `j`, PC-relative branch) across `SCUS_942.54`, every
   based overlay image and every PROT entry finds no reference to the CLUT
@@ -222,12 +222,12 @@ What was checked, and what each check does *not* cover:
   and therefore alias the VA; a branch cannot leave its own image, so none of
   them reaches this data. The sheet is reachable only through its TIM header,
   which has exactly one materialisation.
-- **No other TIM targets those VRAM cells.** Sweeping every extracted TIM for
+- No other TIM targets those VRAM cells. Sweeping every extracted TIM for
   a rect overlapping the strip's image `(960..1024, 224..240)` or its CLUT row
   finds only this sheet and the load-screen UI sheet it is uploaded over - and
   that sheet's rows 208..255 are entirely zero, so it has no art there to
   lose. Nothing else in the corpus writes the CLUT row at x = 240..255.
-- **Both index rules stop short of 15.** See [Tile 15](#tile-15).
+- Both index rules stop short of 15. See [Tile 15](#tile-15).
 
 The residual risk is a sprite emitter sampling `u = 240..255, v = 224..239`
 without going through either index rule. No such emit was found, but the

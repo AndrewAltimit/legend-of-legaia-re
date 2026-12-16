@@ -21,7 +21,9 @@ MES is the container and text encoding for Legaia's dialog. A message is a strea
 
 Both share a header → offset table → bytecode body shape.
 
-### Compact variant - fixed header layout
+<a id="compact-variant---fixed-header-layout"></a>
+
+### Compact variant: header layout
 
 ```
 +0x00   u32 LE = 0x00000404       ; magic
@@ -96,7 +98,9 @@ reading box draws every glyph in the ink standing at it
 
 The "is this a substitution opcode?" gate in `FUN_80036044` is the integer test `(byte + 0x40) < 8`, which catches `0xC0..0xC7`. Within that range the cases `0xC1..0xC5` and `0xC7` are explicit; `0xC0` and `0xC6` fall through to "no substitution" (still 2-byte stride).
 
-## Japanese build: count-led Shift-JIS lines
+<a id="japanese-build-count-led-shift-jis-lines"></a>
+
+## Japanese build
 
 The table above is the Latin builds' encoding (USA and PAL). The Japanese disc (`SCPS_100.59`) frames the same script positions differently, and this is measured from its scene MANs, not from its executable:
 
@@ -115,7 +119,9 @@ Three Latin-build scene MANs still carry Japanese-framed lines no Latin script r
 
 ## Interpreter functions
 
-### `FUN_8003CA38` - glyph stride walker
+<a id="fun_8003ca38---glyph-stride-walker"></a>
+
+### Stride walker (`FUN_8003CA38`)
 
 16-instruction primitive that returns the count of bytes (= glyphs) until the next terminator. The classification logic is just:
 
@@ -132,17 +138,23 @@ int FUN_8003CA38(byte *p) {
 
 Used by the dialog window pager to compute line lengths cheaply.
 
-### `FUN_80036044` - glyph count
+<a id="fun_80036044---glyph-count"></a>
+
+### Glyph counter (`FUN_80036044`)
 
 Walks the bytecode and returns a **glyph count**, not a pixel width: every plain byte and every `0xCE` escape adds one, and it never reads the width table at `0x80073F1C`. Adds the substitution dispatch on top of the stride walker - for each `0xC1..0xC5` or `0xC7` byte, it follows the substitution pointer into the corresponding name table and counts that string's glyphs too (a nested `0xC1` inside it is expanded once more). The count paces the dialog typewriter reveal; the pixel measurer is `FUN_80035F04`, and nothing wraps text at run time - see [`dialog-font.md`](dialog-font.md#line-width-and-wrapping). Evidence: the `move v0,a3` return at `0x80036504` over a counter only ever advanced by `addiu ...,0x1` / an expanded-substitution count.
 
 Two properties of the loop are easy to miss. It is sized by a pre-walk that returns the string's **byte** length to its `NUL`, and it decrements that size once per iteration however many bytes the iteration consumed - so each two-byte unit (`0xCE`, `0xCF`, a substitution) runs the loop one byte past the `NUL`, counting whatever follows. And `0xC0` / `0xC6` count nothing: `0xC0` fails the jump-table bound and `0xC6`'s table word is the no-string exit. The field pager calls it at `0x801D8A6C` on the row it is typing, lead byte included, to decide when the row is finished. Port: `legaia_font::typewriter_glyph_count`.
 
-### `FUN_80036888` - text renderer
+<a id="fun_80036888---text-renderer"></a>
+
+### Text renderer (`FUN_80036888`)
 
 The actual draw loop. Same byte classification, but emits glyphs into the text-actor buffer and forwards spacing ops to the cursor advancer. Calls [`FUN_80036514`](#fun_80036514---substitution-expander) at the start to expand substitutions into a working buffer.
 
-### `FUN_80036514` - substitution expander
+<a id="fun_80036514---substitution-expander"></a>
+
+### Substitution expander (`FUN_80036514`)
 
 Reads source bytecode from `param_2` and writes expanded bytecode to `param_1`. Two input-time aliases are normalised:
 
@@ -162,7 +174,9 @@ Then it walks the input and inlines `0xC1..0xC5` / `0xC7` substitutions: each su
 
 The second pass stops at the source's `NUL` (`0x800365FC`) and terminates the output (`0x80036870`), so one call expands one string. Its third argument decides the colour escape: non-zero copies the `0xCF` pair (`0x80036610..0x8003662C`), zero drops it. The renderer `FUN_80036888` passes `1` into its buffer at `0x800740EC`; the width measurer `FUN_80035F04` passes `0` into a stack buffer. How much of `0x800740EC` a shipped string fills is in [`dialog-font.md`](dialog-font.md#the-expansion-buffer).
 
-## Dialog window pager - `FUN_801D84D0`
+<a id="dialog-window-pager---fun_801d84d0"></a>
+
+## Dialog window pager (`FUN_801D84D0`)
 
 Lives in the dialog overlay. Distinct from the byte-level interpreter - this is the per-frame state machine that pages text on input. 26 outer states (`_DAT_801F2734`, range `0..0x19`) covering load / scroll / drain / wait-for-input / done. Stores per-line bytecode pointers in `_DAT_801F3540[line]` (16-line buffer at `0x801F3580`). Test `(byte & 0x7F) < 0x20` is used to detect line terminators (catches both `0x00..0x1F` and `0x80..0x9F`).
 
@@ -274,7 +288,7 @@ The row table `_DAT_801F3540[]` is a scrolling window over the conversation, not
 
 The draw adds `scroll >> 4` to every row's `y` (`0x801D9790`), so a row is `0xF0` scroll units - 15 px - tall; the typing state draws without it. A page turn on `0x24` keeps the table: state `5` puts the next page's first line in the slot below the last row (`0x801D88C8..0x801D89B4`), or goes to `0x0C` first when the table is full, so the previous page stays on screen above the new one until `0x0F` scrolls it away at the new page's end. At `0x19` the window shows exactly that page's rows.
 
-**Confirm while a page types.** Every arm that moves reads the new-press word masked by the confirm buttons (`_DAT_800846D0 | _DAT_800846D4`). In `0x0B` a press stores `speed = 0x25` and jumps to `0x0D` (`0x801D89B8..0x801D8A04`); during a short-row hold (dispatch case `0x10`, `0x801D86BC`) it does the same when `speed` is still `0x24`, and clears the hold; in `0x0C` and `0x0F` it only raises the speed, and `0x0C` then hands over to `0x0D`. State `5` puts the speed back to `0x24` for the next page.
+Confirm while a page types. Every arm that moves reads the new-press word masked by the confirm buttons (`_DAT_800846D0 | _DAT_800846D4`). In `0x0B` a press stores `speed = 0x25` and jumps to `0x0D` (`0x801D89B8..0x801D8A04`); during a short-row hold (dispatch case `0x10`, `0x801D86BC`) it does the same when `speed` is still `0x24`, and clears the hold; in `0x0C` and `0x0F` it only raises the speed, and `0x0C` then hands over to `0x0D`. State `5` puts the speed back to `0x24` for the next page.
 
 A PCSX-Redux trace of `town01` placement `P1[16]` (`scripts/pcsx-redux/autorun_dialog_typewriter_trace.lua`, the scroll word and the row table as record offsets per vsync) shows every arm at `dt = 2`: a two-row first page; a second page whose first row types beneath the two carried rows and whose next line scrolls in on its own (four calls at `72`), then one carried row scrolled away (`54` a call) before the wait; and, with confirm taps injected, the latch going to `0x25`, state `0x0D` completing the page in two calls, and the scrolls running at `74` and `56`. The engine (`engine-dialog::dialog_window`) reproduces both traces vsync for vsync - `crates/engine-scene-host/tests/dialog_window_disc.rs`.
 
@@ -293,9 +307,9 @@ When the page is full and the user presses confirm (`_DAT_800846D0` / `_DAT_8008
 | `0x28` | `0x15` -> `0x16` (slide up from the bottom -> 3-option picker) | 3-option menu |
 | `0x29` | `0x17` -> `0x18` (slide up from the bottom -> 4-option picker) | 4-option menu |
 
-**What the pager does and does not decide.** The state numbers above are read straight off the dispatch chain at `0x801D8FDC` and the jump table at `0x801CEBC0`, and the teardown-vs-fresh-box split is settled by the successor handlers. What is *not* in these instructions is the end of the **conversation**: `0x25` and `0x4C 0xFF` clear the row buffer and stop there - the pager neither returns a status nor signals its caller. Whether the dialogue session ends is decided caller-side, in the actor dialog SM `FUN_80039B7C` and the field VM. Treat "end conversation" / "close the dialog" as a reading of the box teardown, not as a property the pager byte carries; the session-level semantics are open.
+What the pager does and does not decide. The state numbers above are read straight off the dispatch chain at `0x801D8FDC` and the jump table at `0x801CEBC0`, and the teardown-vs-fresh-box split is settled by the successor handlers. What is *not* in these instructions is the end of the **conversation**: `0x25` and `0x4C 0xFF` clear the row buffer and stop there - the pager neither returns a status nor signals its caller. Whether the dialogue session ends is decided caller-side, in the actor dialog SM `FUN_80039B7C` and the field VM. Treat "end conversation" / "close the dialog" as a reading of the box teardown, not as a property the pager byte carries; the session-level semantics are open.
 
-**The box after the press.** The pager is a list-0 actor tick, so it runs and draws every game tick whether or not a box is being typed, and its draw is gated on the state alone (`0x801D9660..0x801D9774`): states `1` and `2` skip the window (`j 0x801D9868` at `0x801D968C`), `0x0B` draws its typing row, and every other state takes the row loop at `0x801D9770` with the box flag up (`li s6,0x1`), which frames the box (`FUN_8002C69C` at `0x801D99E0`, behind `beq s6,zero` at `0x801D9938`) and draws each non-null row of `_DAT_801F3540`.
+The box after the press. The pager is a list-0 actor tick, so it runs and draws every game tick whether or not a box is being typed, and its draw is gated on the state alone (`0x801D9660..0x801D9774`): states `1` and `2` skip the window (`j 0x801D9868` at `0x801D968C`), `0x0B` draws its typing row, and every other state takes the row loop at `0x801D9770` with the box flag up (`li s6,0x1`), which frames the box (`FUN_8002C69C` at `0x801D99E0`, behind `beq s6,zero` at `0x801D9938`) and draws each non-null row of `_DAT_801F3540`.
 The page mark is drawn only in `0x19` (`0x801D9804..0x801D9858`) and the picker box only in the picker states. A press that dispatches a box therefore draws it once more, without the mark, in the state it stores; the dialog SM then steps that state on by one (`0x80039C5C..0x80039C74`, `0` / `3` / `6` / `9` to `1` / `4` / `7` / `0xA`) before running the record past the box.
 After `0x25` the idle state `1` draws nothing, so the box lasts the press's own frame. After `0x24` the idle state `4` keeps the rows (`0x801D8708`) and goes on drawing them while the record runs its opcodes, until the SM loads the next line (`4` to `5`, `0x80039FD0..0x8003A000`).
 A post-page byte outside the table stores `9` like `0x48` (`li a2,0x9` at `0x801D8FE0`, stored before the byte is tested), so the box collapses; `0x4C FF`'s idle `7` clears the rows and still takes the box branch, so it leaves an empty frame up until the next line.
@@ -315,13 +329,15 @@ So the picker controls are MES `0x27` / `0x28` / `0x29` **and `0x2A`**:
 - Each picker arm computes the box rect from N with immediates (above; there is no per-N table) and clamps the choice cursor at `*(DAT_801c6ea4 + 0xc)`.
 - On confirm in the picker (`case 0x12` / `0x14` / `0x16` / `0x18`), the pager reads the **continuation byte at `pbVar14[N*2 + 1]`** (past the N-option jump table) - same `0x24` / `0x48` / `0x4C 0xFF` jump table as the post-page dispatch - and advances. The chosen index lives in `*(DAT_801c6ea4 + 0xc)`.
 
-**`0x2A` is a fourth open byte, not a bare resize.** Its arity is not in the dispatch chain above, which only names the entry state; it is in the shared picker-cursor handler at `0x801D941C`, which reads the option count off the *active* state - `li t1,0x2` as the fall-through, `0x16` -> 3, `0x18` -> 4. State `0x12` therefore takes the 2 arm, the same count `0x27`'s `0x14` takes.
+`0x2A` is a fourth open byte, not a bare resize. Its arity is not in the dispatch chain above, which only names the entry state; it is in the shared picker-cursor handler at `0x801D941C`, which reads the option count off the *active* state - `li t1,0x2` as the fall-through, `0x16` -> 3, `0x18` -> 4. State `0x12` therefore takes the 2 arm, the same count `0x27`'s `0x14` takes.
 
 Two further instructions settle that `0x12` is a live picker state and not a resize that falls through to something else. The same handler's `bne v1,0x12` carve-outs at `0x801D9474` and `0x801D94D0` make its cursor *clamp* at both ends where every other picker wraps. And the inline-script control handler `FUN_80038050` lists `case 0x2a` alongside `0x27`/`0x28`/`0x29` in the arm that applies the chosen option's relative jump - so a `0x2A` region is read as a jump table by the code that branches on it.
 
 The corpus agrees structurally: retail `0x2A` sites carry exactly two jump entries, a valid continuation byte at `O+5`, and two label segments after it. Every inn's `Yes`/`No` offer is one of these (see [`subsystems/inn.md`](../subsystems/inn.md#the-trigger-the-pickers-own-jump-table)), which is why a decoder that stops at `0x29` finds no inn menu at all.
 
-### Between two boxes: the collapse and the rest
+<a id="between-two-boxes-the-collapse-and-the-rest"></a>
+
+### Delay between boxes
 
 A press that ends a box stores state `9`, and the box does not simply vanish. State `0xA` ramps `_DAT_801F274C` by `step << 9` a call up to `0x1000`, and the call that finds it there stores the idle state `1` and `_DAT_801F273C = 0x18` (`0x801D92A4..0x801D92F0`). At the head of every call the pager counts that word down by the frame step and leaves before its dispatch until it reads zero (`0x801D8630..0x801D864C`).
 
@@ -340,19 +356,23 @@ Engine side: `legaia_engine_dialog::dialog_window::PagerRest`, held at `World::d
 
 A rested call is a return at the pager's head (`0x801D8630..0x801D864C`, to the epilogue `0x801D9C0C`), not a missing call, so a box the record opens inside the rest keeps the game frame's call grid through it and takes its first live call on the frame the rest runs out on. The port keeps that grid by running every pager call on a game frame ([below](#the-pager-on-the-game-frames)): `jouind` `P2[4]`'s second box opens in state `2` on vsync 1704, types from 1722 and waits from 1756 on retail and in the port. A separate count of the rested calls (`pager_rest_cadence`, retired) moved no cutscene film once the calls sat on the frames.
 
-### The pager on the game frames
+<a id="the-pager-on-the-game-frames"></a>
+
+### Pager timing in game frames
 
 The pager is a list-0 actor, so every call it makes is a game frame's. The panel counts vsyncs since its last call, and that count leaves the frame grid whenever the step changes inside a box or a rest holds it: `teien` `P2[1]`'s second box reads `0x19` on vsync `230`, between the frames that open on `228` and `231`, against retail's `228`, and the page behind it lands a frame late. `WorldToggles::pager_frame_phase` (on; `LEGAIA_PAGER_FRAME_PHASE=0` lowers it) seats the call on the vsync a game frame opens (`pager_call_on_game_frame`).
 Over the cutscene films the boxes then wait and page on retail's vsyncs (`teien` `P2[1]`'s four boxes settle on retail's `147`, `228`, `351` and `522`), and the summed last-op lag falls from `155` to `148` vsyncs: `teien` `P2[1]` `6` to `0`, `noaru` `P2[31]` `20` to `14`, `jouind` `P2[4]` `4` to `0`. Films the field frame cost already runs early lose the late page that hid it (`korb3` `P2[2]` `-3` to `-6`, `conc2` `P2[12]` `2` to `-5`).
 
-### Where the press is read
+<a id="where-the-press-is-read"></a>
+
+### Input read
 
 The pager reads the frame's newly pressed bits once, at its head (`lw s1,-0x478c(a0)` at `0x801D85B4`, the edge word `_DAT_8007B874` the pad builder latched as the frame before ended), and dispatches on the state it entered with. Two things follow.
 
-- **A press is the entering state's.** Every arm that stores the wait `0x19` leaves for the common tail (`0x801D8AD0`, `0x801D8CF4`, `0x801D8F40`), so the wait's press test (`0x801D8FB4..0x801D8FD4`) first runs on the next call. A press on the frame whose call types or scrolls the last row in is that arm's: it raises the skip speed and turns nothing. A page under a held mash therefore waits for the press after the one its scroll read (`kor5` `P2[5]`: `0x0E` to `0x19` on vsync 870, state `4` on 879, nine vsyncs under a press every eight).
-- **A page turn is dispatched in the call that reads it.** The wait's call stores the next state and the dialog SM behind it in the walk steps that on, so the next call loads the line: `town01` `P1[16]` leaves the wait on vsync `23` and types from `25`. The port turns the page inside the call (`OwnedDialogPanel::advance_page_in_call`); left to the next one, each page cost a game frame.
-- **A skip acts in the call that reads it.** A press over a typing page stores `0x0D` in that call, two vsyncs after the frame whose builder latched it at step 2.
-- **Which call reads a press depends on the frame before's cost.** The pad builder samples the pad as the frame body ends ([`pad_latency`](../../crates/engine-core/src/world/pad_latency.rs)), so a press that starts on a frame's opening vsync is in the next frame's edge word when the frame costs a vsync or more (`263` hblanks) and one frame later when it costs less. Under a mash that decides which arm spends the press.
+- A press is the entering state's. Every arm that stores the wait `0x19` leaves for the common tail (`0x801D8AD0`, `0x801D8CF4`, `0x801D8F40`), so the wait's press test (`0x801D8FB4..0x801D8FD4`) first runs on the next call. A press on the frame whose call types or scrolls the last row in is that arm's: it raises the skip speed and turns nothing. A page under a held mash therefore waits for the press after the one its scroll read (`kor5` `P2[5]`: `0x0E` to `0x19` on vsync 870, state `4` on 879, nine vsyncs under a press every eight).
+- A page turn is dispatched in the call that reads it. The wait's call stores the next state and the dialog SM behind it in the walk steps that on, so the next call loads the line: `town01` `P1[16]` leaves the wait on vsync `23` and types from `25`. The port turns the page inside the call (`OwnedDialogPanel::advance_page_in_call`); left to the next one, each page cost a game frame.
+- A skip acts in the call that reads it. A press over a typing page stores `0x0D` in that call, two vsyncs after the frame whose builder latched it at step 2.
+- Which call reads a press depends on the frame before's cost. The pad builder samples the pad as the frame body ends ([`pad_latency`](../../crates/engine-core/src/world/pad_latency.rs)), so a press that starts on a frame's opening vsync is in the next frame's edge word when the frame costs a vsync or more (`263` hblanks) and one frame later when it costs less. Under a mash that decides which arm spends the press.
 
   `nilboa` `P2[85]`'s box at vsync `1612` opens on a press: retail's frames there cost `271` to `277` hblanks, the opening call (state `2`) reads the press and spends it, and the page types on to the next press (`0x0D` on `1622`, `0x19` on `1628`). A frame priced under `263` reads it a frame later, over the typing page, which skips (`0x0D` on `1616`), and the record runs on a mash period early. The close law is the same on both sides, so the port turns this box on retail's vsyncs only with those frames [priced by path](../subsystems/engine/derived-frame-cost.md).
 
@@ -360,7 +380,9 @@ The port keeps both on retail's pad pipeline (`WorldToggles::immediate_pad` off)
 
 Films under a Cross mash ([walk film](../tooling/walk-film.md#the-musics-columns), the `pager` column on both sides): a three-page town talk (`town01_npc16_dialogue_first_page`) reaches every page wait within a vsync of retail's over three talks, and `garmel`'s pre-Zeto beat rings its cue on retail's vsync.
 
-### The picker slide (states `0x11` / `0x13` / `0x15` / `0x17`)
+<a id="the-picker-slide-states-0x11--0x13--0x15--0x17"></a>
+
+### Picker slide
 
 No picker is usable on the press that opens it. The odd picker states are a **slide**: the box moves from off screen to its rect over a fixed span, and only the even state after it takes input. Nothing resizes - width and height are constant from the first drawn frame. The jump table at `0x801CEBC0` sends `0x11` to `0x801D92F4`, and `0x13` / `0x15` / `0x17` to one shared handler at `0x801D9350`; the input states `0x12` / `0x14` / `0x16` / `0x18` all go to `0x801D941C`.
 

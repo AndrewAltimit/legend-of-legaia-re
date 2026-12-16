@@ -13,7 +13,9 @@ global reset/init `FUN_8001D424` reads an optional dev `initmap.txt` override
 when the debug flag `_DAT_8007B8C2` is clear. Retail boots with that flag set to
 `1`, so the override never fires and a retail New Game always enters `town01`.
 
-## Table base + record layout
+<a id="table-base--record-layout"></a>
+
+## Table base and record layout
 
 | | |
 |---|---|
@@ -66,7 +68,9 @@ also `100`, so a Vahn-only save-state cross-validation cannot separate the
 literal from the template field - Noa and Gala can, and they seed `100` while
 their agility differs.
 
-## Starting inventory (code-built, not a table)
+<a id="starting-inventory-code-built-not-a-table"></a>
+
+## Starting inventory
 
 The opening inventory is **not** a static table like the party stats - the
 new-game data-init `FUN_80034A6C` (`docs/subsystems/boot.md`) builds it in code,
@@ -112,7 +116,9 @@ instruction). The relevant LE-instruction-word top-16 signatures are:
 | `sb $v0, off($s0)` | `0xA202` | byte store at `SC + off` |
 | `sh $v0, off($s0)` | `0xA602` | halfword store at `SC + off` |
 
-## Starting level / XP seed
+<a id="starting-level--xp-seed"></a>
+
+## Starting level and XP
 
 The same routine (`FUN_800560B4`) also seeds each live record's progression
 fields. The relevant live-record cells (boot-confirmed via the starting-level
@@ -130,7 +136,9 @@ randomizer):
 re-derived from experience at a New Game - confirmed live: a record with level-10
 experience + stats but `+0x130 == 1` still shows LV 1.
 
-### `+0x131` is seeded and never read
+<a id="0x131-is-seeded-and-never-read"></a>
+
+### Field `+0x131`
 
 The seed's `li $v0, 0x1` at `0x800561C4` feeds two byte stores in the same
 four-record loop - `sb $v0, 0x6f9($s0)` (`+0x131`) at `0x800561C8` and
@@ -186,7 +194,9 @@ See [`subsystems/level-up.md`](../subsystems/level-up.md) for the XP thresholds 
 growth curves and [`tooling/randomizer.md`](../tooling/randomizer.md) for the
 feature.
 
-## World-state seed (code literals, not a table)
+<a id="world-state-seed-code-literals-not-a-table"></a>
+
+## World-state seed
 
 Before `FUN_80034A6C` calls the template expander it writes a fixed set of `SC`
 cells from immediates in its own instruction stream. It holds the save-context
@@ -232,7 +242,7 @@ story flags, walked downward by `sb $zero, 0x1618($v1)` with `$v1` starting at
 `$s0 + 0x1FF`. The Door-of-Wind warp bitmask at `SC + 0x161C` is inside that
 range, which is why any warp preset has to be applied *after* the clear.
 
-**Widths come from the opcodes, not from Ghidra's naming.** The decompiled body
+Widths come from the opcodes, not from Ghidra's naming. The decompiled body
 renders these as `DAT_` / `_DAT_` globals, and that prefix is a Ghidra heuristic
 with no width meaning - it also hides that the two starting-item stores are
 `$s0`-relative rather than absolute. `legaia_game_tables::new_game::new_game_seed_words`

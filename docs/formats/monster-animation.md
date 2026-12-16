@@ -49,7 +49,9 @@ Each monster's decoded archive block is `[stat record + +0x4C action-offset arra
 
 Action **index 0** is the neutral **idle** the engine loops. Index 1 is the **move** cycle played while the monster advances on a target (a walk, or a flight cycle for fliers). The rest are reactions, attacks and special actions.
 
-### The slot is transferred whole; the block only fills part of it
+<a id="the-slot-is-transferred-whole-the-block-only-fills-part-of-it"></a>
+
+### Slot transfer size
 
 The archive is a flat array of fixed `0x14000`-byte slots, `slot = (id-1) * 0x14000`. The loader `FUN_800542C8` (`ghidra/scripts/funcs/800542c8.txt`):
 
@@ -61,7 +63,9 @@ So the bytes between a block's compressed stream and the end of its slot are tra
 
 Slots whose head word is `0x10` are not blocks: they carry a raw PSX TIM at the slot head, zero-filled to the same stride. The loader reads one eight slots past any formation id above `0xB2` and uploads it at fixed coordinates ([battle.md](../subsystems/battle.md#the-boss-effect-page)).
 
-## Action tags and the `+0x1EF` reaction map
+<a id="action-tags-and-the-0x1ef-reaction-map"></a>
+
+## Action tags and the reaction map
 
 The entry's first byte (`+0x00`) is a semantic **tag**, not just an index:
 
@@ -83,7 +87,7 @@ At battle init the monster installer `FUN_80054CB0` scans the entry table and ca
 Two properties of the scan matter to a port:
 
 - **Last match wins.** It is a single forward pass with no `break`: one loop over the entry array (`0x80055338`..`0x80055408`), five independent tag compares per entry, every match stored unconditionally. Do not build it out of the first-match search `FUN_80050E2C`; the `0xFF` sentinel belongs only to that search.
-- **"Absent" is zero, not `0xFF`.** Nothing pre-initialises `+0x1EF..+0x1F3` (the actor block arrives zeroed), and the knockdown fallback at `0x80055428` tests `+0x1F1` against zero before copying `+0x1EF` over it. A monster with no knockdown entry reuses its light flinch. A knockdown entry at index `0` would be indistinguishable from absent, but entry `0` is the idle loop for every monster in the archive.
+- "Absent" is zero, not `0xFF`. Nothing pre-initialises `+0x1EF..+0x1F3` (the actor block arrives zeroed), and the knockdown fallback at `0x80055428` tests `+0x1F1` against zero before copying `+0x1EF` over it. A monster with no knockdown entry reuses its light flinch. A knockdown entry at index `0` would be indistinguishable from absent, but entry `0` is the idle loop for every monster in the archive.
 
 Consumers:
 
@@ -113,7 +117,9 @@ Consumers:
   **first-byte search** over the entry table (`FUN_80050E2C` with tags
   `0x20`/`1`/`0x21`/`0x22`), staging the returned *index*.
 
-### A magic pick's cast clip
+<a id="a-magic-picks-cast-clip"></a>
+
+### Spell clips
 
 The monster AI picker `FUN_801E9FD4` does not look a cast's clip up by the
 spell id. Its generic magic pick counts the record's live magic slots
@@ -143,7 +149,9 @@ slot the next match reads (`+0x21 + s1 - 1`) is no longer the `k`-th one. The
 port walks it as the picker does (`legaia_engine_battle::monster_ai::generic_core`)
 and stages the clip the last match stored.
 
-### Which byte a cast actually plays
+<a id="which-byte-a-cast-actually-plays"></a>
+
+### Cast clip byte
 
 The picker writes the clip twice - `+0x1E7` one instruction ahead of
 `+0x1E0` (`sb s2,0x1e7(s4)` at `0x801EA53C`) - and the action seed then
@@ -168,7 +176,9 @@ Engine side: the per-body table with the stage sites is `legaia_engine_cast::cas
 
 The disc-gated sweep `crates/engine-core/tests/monster_special_anim_sweep_disc.rs` casts every monster's every magic-slot spell plus the scripted per-monster AI's casts, and asserts the caster plays a moving special clip unless its body is one of the non-staging ones. It arms its seeded cast and the record's clips before the fight, so the monster's first pick is the cast and no world-stream draw (a strike, another spell, the flee checkpoint `FUN_801EC0DC`) sits in front of it.
 
-## Anim selection (`actor +0x1D9/+0x1DA` → entry)
+<a id="anim-selection-actor-0x1d90x1da--entry"></a>
+
+## Animation selection (`actor +0x1D9/+0x1DA`)
 
 The per-actor anim state is a pair of bytes: `+0x1DA` = queued anim id, `+0x1D9` = current. The id **is the entry index**. The commit function `FUN_8004AD80` installs the entry and then snaps `+0x1D9 = +0x1DA`:
 
@@ -181,7 +191,9 @@ There is no remap table and no special case for id 6: retail's idle id is **0**.
 
 Party ids `>= 0x10` trigger the dynamic-slot path instead. Basic swings staged as direction bytes `0x0C..0x0F` are still table-direct; art starters `0x19`/`0x1A` and art constants `0x1B+` are not. The party's entries use the same head layout with the packed stream at entry `+0xAC` instead of `+0x8C`, and `parts` = the character's skeleton bone count. See [`battle-data-pack.md` § Battle animations](battle-data-pack.md#battle-animations-record0).
 
-### A monster clip names its move
+<a id="a-monster-clip-names-its-move"></a>
+
+### Clip names
 
 The anim commit `FUN_8004AD80` gives a monster seat a move-name label off the clip entries
 themselves (`sltiu v0,s3,0x3` at `0x8004AEBC` skips the block for a party seat). It reads the
@@ -204,7 +216,9 @@ committed (`battle_map02_hell_s_trigger_strike`, cursor `0`) holds the label in 
 not on its frame, which lags two passes; the retail comparison seats the label closed there
 (`RetailBattle::move_label_unseen`, from the clip the history ring shows displayed).
 
-### A special attack can be a chain of entries
+<a id="a-special-attack-can-be-a-chain-of-entries"></a>
+
+### Chained entries
 
 An action id is one entry, but a **move** need not be. The per-spell cast
 modules paged into the slot-B overlay window for a capture-class cast
@@ -533,7 +547,9 @@ centroid rotated by the facing `+0x46` and scaled by the render scale `+0x72`
 where the body is, not a seat; the range law and the separation pass measure
 actors by it ([battle-action.md](../subsystems/battle-action/port.md#where-an-action-leaves-its-combatants)).
 
-### The blend: short arcs, a per-part step sum, and the Euler-flip retry
+<a id="the-blend-short-arcs-a-per-part-step-sum-and-the-euler-flip-retry"></a>
+
+### Blending
 
 A zero fraction skips the blend and decodes the cursor's frame alone
 (`beq v0,zero,0x8004A284` at `0x80049A1C`), so whole-frame samples are the
@@ -614,7 +630,9 @@ phase += (frame_dt * actor[+0x21D] * entry[+0x78]) >> 1
 - When the cursor passes the stream's frame count, or the `+0x1DC` event flags fire mid-clip, the tick calls the commit `FUN_8004AD80`. The natural end is `(+0x68 << 16 >> 20) < stream[1]` on the cursor the pass's advance stored (`0x80047764`, then `0x80047A48..0x80047A60`, `stream` = `entry[+0x88]`): byte `1` of the packed stream, the frame count itself, not count minus one. The [differential](../tooling/retail-kernel-differential.md) pins it at advances `2`, `3`, `4`, `8` and `16` over counts to `40`. A clip that ends a pass earlier is cut by a stage, as Evil Seru Magic's arms 12..15 cut the party's get-ups ([PROT 0966](../subsystems/cast-module/notes-enemy-casts-late.md#prot-0966-evil-seru-magic)). The commit swaps the entry, zeroes the cursor and converges `+0x1D9 = +0x1DA`.
 - On the last frame the decoder cross-blends toward frame 0 of the queued entry's stream (looked up by `+0x1DA`), so transitions tween rather than snap.
 
-#### Head bytes the tick and the commit read
+<a id="head-bytes-the-tick-and-the-commit-read"></a>
+
+#### Header bytes read at run time
 
 **Loop window (`+0x84..+0x86`).** `+0x84` seeds a loop-hold counter (`actor +0x176`) and `+0x85` / `+0x86` bound the window; the player defeat entries hold a 2-frame loop. The window test runs **before** the natural-end test, so a windowed clip parks or replays inside its window instead of reaching the re-commit. The Delilas cast clips lean on this through their long module stage dwells. Reader: `legaia_actor_formats::monster_archive::animation_loop_windows`.
 
@@ -622,7 +640,7 @@ The seed is a **finite hold budget**, and a module can end a park early by clear
 
 **Solo / freeze (`+0x87`).** Not a sound cue. A non-zero value is passed to `FUN_8004E13C`, the solo / freeze dispatcher: it writes battle ctx `+0x243` and raises the other actors' pause flag `+0x21C` (the "everyone freezes during a special" spotlight). Value 2 additionally re-rolls a coin into ctx `+0x6DA` when a party member is acting. The anim tick reads the byte again when it stamps the after-image history ring: a monster record with `+0x87 == 1` gets ring id `0x11` (otherwise `+0x77 + 0x10`), which lets the ghost walk `FUN_80049348` trail that clip - see [battle-actor-rendering.md](../subsystems/battle-actor-rendering.md#the-after-image-ghost-walk-fun_80049348). Parser field `MonsterAnimation::solo_flag`.
 
-**Status / impact selector (`+0x7A`).** The same enum space as a move-power record's `+0x0A`. When the action lands, the melee / arts routine `FUN_801EC3E4` acts on it:
+Status / impact selector (`+0x7A`). The same enum space as a move-power record's `+0x0A`. When the action lands, the melee / arts routine `FUN_801EC3E4` acts on it:
 
 | `sel` | Effect on the struck actor |
 |---|---|
@@ -637,11 +655,11 @@ Six archive entries carry `6` (two three-member families, all on attack tag `0x1
 
 Three consequences of that commit shape:
 
-- **A "looping" clip (idle, the walk/Move cycle) loops by re-committing.**
+- A "looping" clip (idle, the walk/Move cycle) loops by re-committing.
   Nothing counts loops: at every natural end the commit re-installs the
   still-queued `+0x1DA` and zeroes the cursor, so the same entry replays
   seamlessly until something re-stages `+0x1DA`.
-- **The event-flag byte `actor +0x1DC` steers the commit.** Bit 0 = commit
+- The event-flag byte `actor +0x1DC` steers the commit. Bit 0 = commit
   now; bit 1 = commit when the cursor passes the entry's event frame
   (list at entry `+0x10`, gated on `entry[+0x76] == 0`); bit 2 = **stage
   idle at the natural end** (the tick clobbers `+0x1DA` to `0` at
@@ -667,7 +685,9 @@ Three consequences of that commit shape:
   phase-proportional displacement at clip end - which is how a monster
   slides toward its target during the `0x19` range poll.
 
-### Clip morphs (`FUN_800495C8` / `FUN_80049858`)
+<a id="clip-morphs-fun_800495c8--fun_80049858"></a>
+
+### Clip morphs
 
 An action entry's `+0x04` and `+0x08` are two **morph lanes**: per-vertex deltas the battle draw blends onto the monster's own mesh while the clip plays. On disc each is a 1-based index (`0` = none) into the offsets that follow the `+0x4C` entry array; `FUN_800542C8` turns it into a pointer (`0x80054750..0x800547D8`). Every resolved target on the disc is one, 313 lanes in all. A party entry's two lanes are `0` on disc and linked at load out of the equipment sections ([player battle files](battle-data-pack.md#clip-morphs-equipment-sections--entry-0x04--0x08)); the draw treats them the same.
 

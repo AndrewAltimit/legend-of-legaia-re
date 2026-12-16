@@ -1,7 +1,7 @@
 <header class="page-header">
   <div class="breadcrumb"><a href="../index.html">home</a> &middot; <a href="index.html">formats</a> &middot; legaia lzs compression</div>
   <h1>Legaia LZS compression <span class="tag tag-done">Confirmed</span></h1>
-  <p class="lede">Every time the game loads a town, a battle arena, a monster or a menu texture, the first thing it does is unpack it. Almost everything on the disc - meshes, textures, scene scripts, the whole monster archive - is squeezed with one small compressor so that more of the game fits on a single CD and streams off it faster. That compressor is a Legaia-flavoured LZSS: the classic scheme that replaces repeated byte runs with short back-references into a sliding window of recent output. It is reverse-engineered byte-for-byte from the executable's decompressor (<a href="#how-we-know">how we know</a>); the from-scratch implementation also carries the encoder the disc patcher needs to put edited assets back.</p>
+  <p class="lede">Every time the game loads a town, a battle arena, a monster or a menu texture, the first thing it does is unpack it. Almost everything on the disc - meshes, textures, scene scripts, the whole monster archive - is squeezed with one small compressor so that more of the game fits on a single CD and streams off it faster. That compressor is a Legaia-flavoured LZSS: the classic scheme that replaces repeated byte runs with short back-references into a sliding window of recent output. It is reverse-engineered byte-for-byte from the executable's decompressor (<a href="#how-we-know">evidence</a>); the from-scratch implementation also carries the encoder the disc patcher needs to put edited assets back.</p>
 </header>
 
 <section class="doc-section" id="at-a-glance">
@@ -17,7 +17,7 @@
 </section>
 
 <aside class="callout callout-trap">
-  <p class="callout-title">Trap: "decompresses without error" is not a validity signal</p>
+  <p class="callout-title">"decompresses without error" is not a validity signal</p>
   <p>The decoder's 4096-byte ring buffer initialises to zeros, so most <em>random</em> inputs also decode without error - to plausible-looking zero-padded output. Feeding arbitrary bytes through the decoder proves nothing.</p>
   <p>Always magic-check the <em>decoded</em> bytes before treating an LZS-decode result as a hit. For multi-section containers, <code>decompress_container_strict</code> adds a consumed-bytes gate (see <a href="#container-format">container format</a>).</p>
 </aside>
@@ -135,7 +135,7 @@ while out.len() &lt; expected_output_size {
 }</code></pre>
   <p>The <code>0xFF00</code> mask is how the control register knows when to refill. Each shift right moves one of the eight set high bits down; after eight shifts bit 8 is clear, and the test at the top of the loop reads the next flag byte.</p>
   <p>A back-reference copies byte by byte and writes each byte to the ring as it goes, so a reference may overlap its own output (the run-length case). The copy stops early if it reaches the expected output size.</p>
-  <h3 id="the-ports-decoder">The port's decoder keeps no ring</h3>
+  <h3 id="the-ports-decoder">Decoder in the port</h3>
   <p><code>decompress_tracked</code> produces what the loop above produces without keeping the ring: the output is the ring. With <code>i</code> bytes out, the write cursor is <code>(0xFEE + i) &amp; 0xFFF</code>, and ring cell <code>r</code> holds the newest output byte whose position has that residue, or zero if no byte has it yet.</p>
   <p>So a reference at position <code>p</code> reads one fixed distance <code>d</code> behind the cursor for its whole length:</p>
 <pre><code>d = ((0xFEE + i - p - 1) &amp; 0xFFF) + 1        1..=4096
@@ -176,18 +176,18 @@ byte at output position k = k &gt;= d ? output[k - d] : 0</code></pre>
 </section>
 
 <section class="doc-section" id="where-lzs-is-consumed">
-  <h2>Where LZS is consumed</h2>
+  <h2>Uses</h2>
   <p>The asset-type dispatcher <code>FUN_8001F05C</code> - the routine that routes each loaded asset to its format handler - calls the LZS path when its <code>copy_only</code> flag is zero. See <a href="asset-type.html">asset type dispatcher</a>. The descriptor-pair containers above are walked by <code>FUN_80020224</code> (<a href="asset-descriptor.html">asset descriptor</a>).</p>
 </section>
 
 <section class="doc-section" id="how-we-know">
-  <h2>How we know</h2>
+  <h2>Evidence</h2>
   <p>The algorithm is read straight off the retail decoder's disassembly, and the from-scratch decoder and encoder round-trip every LZS entry on the disc.</p>
   <details class="disclosure">
     <summary>Provenance: functions and dumps</summary>
     <div class="disclosure-body">
   <table>
-    <thead><tr><th>Function</th><th>Address</th><th>What it proves</th><th>Dump</th></tr></thead>
+    <thead><tr><th>Function</th><th>Address</th><th>What it establishes</th><th>Dump</th></tr></thead>
     <tbody>
       <tr><td>Retail decoder</td><td><code>FUN_8001A55C</code></td><td>The complete algorithm above - ring size, <code>0xFEE</code> start, control-byte order, token encoding</td><td><code>funcs/8001a55c.txt</code></td></tr>
       <tr><td>Asset-type dispatcher</td><td><code>FUN_8001F05C</code></td><td>When the LZS path is taken (<code>copy_only == 0</code>)</td><td><code>funcs/8001f05c.txt</code></td></tr>

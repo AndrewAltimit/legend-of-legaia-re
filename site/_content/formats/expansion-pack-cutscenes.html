@@ -21,9 +21,9 @@
   <p>Retail's own cutscenes are field-VM records (MAN partition 2, <a href="../subsystems/cutscene.html#opdeene">cutscenes</a>): camera beats through op <code>0x45</code>, actor moves through op <code>0x23</code>, inline dialogue, flag ops.</p>
   <p>A pack could in principle carry such bytecode and run it on the ported VM, but a pack cutscene is a list of named steps run by a small sequencer of its own, for three reasons:</p>
   <ul class="bullets">
-    <li><strong>A pack never writes a retail story flag.</strong> Field-VM bytecode reaches the flag bank, the scene control block and every placement's script state directly. A step list has no op for any of them; its flags are pack flags (<a href="expansion-pack-quests.html#ids-and-namespaces">ids and namespaces</a>), exactly as a pack dialogue line's are.</li>
-    <li><strong>It can be checked as a whole.</strong> Every actor, line, label, track, flag, fight and tile a cutscene names is known before it runs, so the validator refuses a broken one (<a href="#validation">validation</a>). Field-VM records reference placements by slot and branch by byte offset; a mistake shows up only when the record runs.</li>
-    <li><strong>It is written by hand and edited in the workbench.</strong> A step reads as what it does (<code>move</code>, <code>say</code>, <code>camera</code>); the workbench's step-list editor is a form over the same shape.</li>
+    <li>A pack never writes a retail story flag. Field-VM bytecode reaches the flag bank, the scene control block and every placement's script state directly. A step list has no op for any of them; its flags are pack flags (<a href="expansion-pack-quests.html#ids-and-namespaces">ids and namespaces</a>), exactly as a pack dialogue line's are.</li>
+    <li>It can be checked as a whole. Every actor, line, label, track, flag, fight and tile a cutscene names is known before it runs, so the validator refuses a broken one (<a href="#validation">validation</a>). Field-VM records reference placements by slot and branch by byte offset; a mistake shows up only when the record runs.</li>
+    <li>It is written by hand and edited in the workbench. A step reads as what it does (<code>move</code>, <code>say</code>, <code>camera</code>); the workbench's step-list editor is a form over the same shape.</li>
   </ul>
   <p>Retail bytecode stays the faithful path for retail's own scenes; nothing here runs on it.</p>
 </section>
@@ -119,7 +119,7 @@ frames = 300</code></pre>
   <ul class="bullets">
     <li><strong>Pace.</strong> The player walks at the pad walk's pace (8 world units a frame, 12 with <code>run</code>) and plays its walk clip; an NPC walks each leg on the motion VM at its own glide speed.</li>
     <li><strong>Straight where it can.</strong> A walk goes straight from stop to stop where that line keeps to open ground.</li>
-    <li><strong>Round a wall where it must.</strong> Where the line would cross a wall, the leg goes round on the collision grid instead: an A* search over the grid's open 64-unit sub-cells, pulled taut into the fewest straight legs (<code>World::field_walk_path</code>). So naming a tile across the room walks the actor round the table.</li>
+    <li>Round a wall where it must. Where the line would cross a wall, the leg goes round on the collision grid instead: an A* search over the grid's open 64-unit sub-cells, pulled taut into the fewest straight legs (<code>World::field_walk_path</code>). So naming a tile across the room walks the actor round the table.</li>
     <li><strong>No way round.</strong> A leg with no way round - its end on a wall, or a region the grid does not join - walks straight as before, so a <code>path</code> still steers a walk exactly where the author wants it.</li>
     <li><strong>Presence.</strong> A pack NPC's <code>present</code> gate (<a href="expansion-pack-maps.html#npcs">map NPCs</a>) keeps it off the map until it holds; a <code>show</code> step brings it on for the visit.</li>
     <li><strong>Hiding.</strong> <code>hide</code> parks it on retail's own off-map hide box (<code>FIELD_OFFMAP_HIDE_XZ</code>), which keeps it out of every draw, the talk probe and the collision boxes on both hosts.</li>

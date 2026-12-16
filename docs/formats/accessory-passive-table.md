@@ -209,7 +209,9 @@ the cards are special-cased by item id (the menu's Goods panel branches on
 `id == 0xFE` to render the points balance; see
 `overlay_menu_801d0f1c.txt`), so these two indices are display-text-only.
 
-## Stat-boost magnitudes (pinned from `FUN_80042558`)
+<a id="stat-boost-magnitudes-pinned-from-fun_80042558"></a>
+
+## Stat-boost magnitudes (`FUN_80042558`)
 
 The percent stat boosts (`0x00..=0x0C`) are applied **inline** by the
 aggregator when it rebuilds the effective stat block from the base stats;

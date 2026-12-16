@@ -83,9 +83,9 @@ Six separate observations support the size formula. None of them assumes that an
 Data read past the end of an entry belongs to the next entries. These four readings came from that and do not hold on an entry's own sectors:
 
 - **The prescript-prefixed asset table.** <a id="the-prescript-prefixed-asset-table-was-an-over-read"></a>A `scene_scripted_asset_table` was a descriptor table at a `0x800`-aligned offset inside an entry that led with an event prescript. Each such offset is a sector boundary that is the next entry's start LBA, so the table is the neighbour's ordinary offset-0 table. On their own sectors there are 88 bare tables and zero scripted ones; the carriers classify as event-script prescripts. The `0x1000` variant aliases the entry two rows later ([scene-v12-table.md](scene-v12-table.md#the-embedded-man-at-0x1000-is-an-extended-footprint-over-read)).
-- **Overlay identity by pointer resolution.** The static-overlay map cross-checks a base by how many of an image's own LUI+ADDIU self-pointers resolve inside it. A longer window widens the acceptance range and adds a neighbour's code. On its own sectors PROT 0901 carries three such pairs, not nine.
-- **"Shifted copy" between adjacent entries.** `0900[0x2800:0x5000] == 0901[0x0:0x2800]` does not make PROT 0900 and 0901 shifted images of one library. PROT 0900 is `0x2800` bytes and 0901 begins exactly `0x2800` past its start, so the equality compares entry 0901 with itself.
-- **A length floor calibrated on the window.** PROT 0895 (`init.pak`) is 75 sectors (`0x25800`), not `0x30000`; all four publisher-logo TIMs sit inside it.
+- Overlay identity by pointer resolution. The static-overlay map cross-checks a base by how many of an image's own LUI+ADDIU self-pointers resolve inside it. A longer window widens the acceptance range and adds a neighbour's code. On its own sectors PROT 0901 carries three such pairs, not nine.
+- "Shifted copy" between adjacent entries. `0900[0x2800:0x5000] == 0901[0x0:0x2800]` does not make PROT 0900 and 0901 shifted images of one library. PROT 0900 is `0x2800` bytes and 0901 begins exactly `0x2800` past its start, so the equality compares entry 0901 with itself.
+- A length floor calibrated on the window. PROT 0895 (`init.pak`) is 75 sectors (`0x25800`), not `0x30000`; all four publisher-logo TIMs sit inside it.
 
 <a id="a-entry-offset-pair-is-only-a-coordinate-if-the-offset-is-inside-the-entry"></a>
 

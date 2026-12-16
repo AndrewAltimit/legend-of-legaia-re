@@ -23,7 +23,7 @@
 </section>
 
 <section class="doc-section" id="bases">
-  <h2>The record and where it lives</h2>
+  <h2>Location</h2>
   <p>The game keeps one record per roster slot, back to back in RAM, and every record has the same regions:</p>
   <figure class="overlay-strip">
     <svg viewBox="0 0 880 120" width="100%" style="max-width:880px" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="Byte layout of the 0x414-byte character record">
@@ -75,10 +75,10 @@
   </table>
   <p>Slot 3 is the <a href="new-game-table.html">New Game template</a>'s 4th roster entry, never a savable battle-party member.</p>
   <p>Which records form the party is not a property of the records: all four are populated from the New Game template on. The present party is the member count at <code>0x80084594</code> and the roster-id list at <code>0x80084598</code> (save block <code>+0x454</code> / <code>+0x458</code>); see the <a href="../subsystems/save-screen.html#what-a-card-load-restores">save screen</a> page for what a card load restores.</p>
-  <h3 id="slot3-footprint">What sits after the fourth record</h3>
+  <h3 id="slot3-footprint">Data after the fourth record</h3>
   <p>Slot 3's <code>0x414</code> footprint ends exactly where the fourth flag bank (the story-flag bitfield) begins: <code>0x80085344 + 0x414 = 0x80085758</code>. The item bag starts further up, at <code>0x80085958</code>. Neither overlaps the record.</p>
   <aside class="callout callout-trap">
-    <p class="callout-title">Trap: the cheat database's "story-flag" window starts inside Terra's record</p>
+    <p class="callout-title">The cheat database's "story-flag" window starts inside Terra's record</p>
     <p>That window starts at <code>0x80085600</code>, which is slot 3 <code>+0x2BC</code> - inside the record, not inside the flag bank (<a href="../reference/memory-map.html">RAM map</a>).</p>
   </aside>
   <h3 id="display-name">The display name</h3>
@@ -87,7 +87,7 @@
   <h3 id="save-block">On the memory card</h3>
   <p>The save block dumps this region verbatim: record <code>n</code> sits at <code>block + 0x5C8 + n&times;0x414</code> (<code>game_data + 0x3C8</code>), so the <code>+0x2A7</code> display name surfaces at <code>block + 0x86F + n&times;0x414</code>.</p>
   <aside class="callout callout-trap">
-    <p class="callout-title">Editing a saved record breaks the block's checksum</p>
+    <p class="callout-title">Block checksum</p>
     <p>"Verbatim" is true of the bytes, not the whole block: editing a record also invalidates the additive checksum at
     <code>block + 0x1FFC</code>, which retail compares before accepting the save - a stale word captions the slot
     "Damaged data." and the record never reaches RAM.</p>
@@ -171,7 +171,7 @@
 <section class="doc-section" id="contradictions">
   <h2>Field notes</h2>
   <p>The fields whose meaning is not what their offset, their cheat label or an older reading suggests. The layout table's <em>note</em> links land here.</p>
-  <h3 id="status-word"><code>+0x12E</code> is the battle status word</h3>
+  <h3 id="status-word"><code>+0x12E</code>: battle status word</h3>
   <p>The halfword mirrors the battle actor's packed ailment flags, copied verbatim every frame a party actor
   ticks - the record carries the live in-battle condition.</p>
   <p>The battle HUD reads the same halfword through a
@@ -179,35 +179,35 @@
   <a href="accessory-passive-table.html#status-guards">accessory-passive page</a>, engine mirror
   <code>engine-battle-vm::status_effects::display_flags</code>.</p>
 
-  <h3 id="level-byte"><code>+0x130</code> is the displayed character level</h3>
+  <h3 id="level-byte"><code>+0x130</code>: displayed level</h3>
   <p>The status screen reads it as "LV" directly; the shown level is <em>not</em> re-derived from XP. The
   level-up applier bumps it once per level-up <em>event</em>, so it can momentarily lag after a rare
   multi-level jump.</p>
   <aside class="callout callout-trap">
-    <p class="callout-title">The accessor names mislead</p>
+    <p class="callout-title">Accessor names</p>
     <p>The accessor <code>legaia_save::CharacterRecord::magic_rank()</code> / <code>set_magic_rank()</code> reads and writes this byte - the level byte
     under a legacy name. <code>level()</code> / <code>set_level()</code> read and write the same byte.</p>
   </aside>
   <p>Three neighbouring cells are easy to take for a level or a magic rank, and none of them is:</p>
   <ul class="bullets">
-    <li><strong><code>+0x131</code> is not a magic-rank byte.</strong> It is written once on the whole disc - the new-game seed's <code>sb $v0, 0x6f9($s0)</code> at <code>0x800561C8</code>, sharing its <code>li $v0, 0x1</code> with the <code>+0x130</code> store two instructions later - and read nowhere.</li>
-    <li><strong><code>+0x9C</code> is not a rank counter.</strong> It is the Monsters Defeated word (<a href="#battle-records">below</a>).</li>
-    <li><strong><code>+0x100</code> is not a level cell.</strong> It is word 3 of the ability bitfield <code>+0xF4..+0x103</code>, which the stat aggregator zeroes and rebuilds from equipment (<a href="accessory-passive-table.html">accessory passives</a>), so a level kept there reads back as <code>0</code> after the next stat refresh.</li>
+    <li><code>+0x131</code> is not a magic-rank byte. It is written once on the whole disc - the new-game seed's <code>sb $v0, 0x6f9($s0)</code> at <code>0x800561C8</code>, sharing its <code>li $v0, 0x1</code> with the <code>+0x130</code> store two instructions later - and read nowhere.</li>
+    <li><code>+0x9C</code> is not a rank counter. It is the Monsters Defeated word (<a href="#battle-records">below</a>).</li>
+    <li><code>+0x100</code> is not a level cell. It is word 3 of the ability bitfield <code>+0xF4..+0x103</code>, which the stat aggregator zeroes and rebuilds from equipment (<a href="accessory-passive-table.html">accessory passives</a>), so a level kept there reads back as <code>0</code> after the next stat refresh.</li>
   </ul>
 
-  <h3 id="xp-fields"><code>+0x000</code> is cumulative XP; <code>+0x004</code> is the next-level threshold</h3>
+  <h3 id="xp-fields"><code>+0x000</code> and <code>+0x004</code>: experience</h3>
   <p><code>+0x000</code> is the "Experience" readout and the value the applier compares; <code>+0x004</code> is
   the "next" readout, rewritten on every level change. The starting-level randomizer seeds <code>+0x000</code>,
   not <code>+0x004</code>.</p>
   <p>The displayed level is read from <code>+0x130</code>, not derived from either word. There is one XP total (<code>+0x000</code>, <code>u32</code>) and one threshold (<code>+0x004</code>, <code>u32</code>): <code>CharacterRecord::cumulative_xp</code> reads the <code>u32</code> at <code>+0x000</code>, and no <code>xp_low_word_alt</code> field exists.</p>
 
-  <h3 id="spell-count"><code>+0x13C</code> is the learned-spell count - which is why the cheat works</h3>
+  <h3 id="spell-count"><code>+0x13C</code>: learned-spell count</h3>
   <p>The database calls it "Magic Slot Activator", but two menu-overlay readers treat it as a plain length byte
   for the id list at <code>+0x13D</code>. "Activating" the list is just declaring it 36 entries long.</p>
   <p>Treat it as
   a count when writing: a value past the real id run displays uninitialised slots rather than granting spells.</p>
 
-  <h3 id="summon-levels"><code>+0x161..</code> is the per-spell level array, parallel to the ids at <code>+0x13D..</code></h3>
+  <h3 id="summon-levels"><code>+0x161..</code>: spell levels</h3>
   <p>A learned spell at list position <code>i</code> is spread over three parallel arrays:</p>
   <table class="narrow">
     <thead><tr><th>Array</th><th>Entry <code>i</code></th></tr></thead>
@@ -223,7 +223,7 @@
   <code>+0x161..</code>, raises them: it raises every listed spell. There is no separate per-summon-id level array (<a href="../subsystems/battle-internals.html#character-record">battle internals &sect; the character record</a>).
   The <code>legaia_save</code> accessor <code>summon_levels()</code> reads the first 16 bytes of this array.</p>
 
-  <h3 id="summon-stash"><code>+0x2B0</code> is the summon stash: five parked level-and-counter pairs</h3>
+  <h3 id="summon-stash"><code>+0x2B0</code>: summon stash</h3>
   <p>Five summons are granted by wearing a Talisman and leave the spell list when it comes off. The stash is where such a summon's level and counter wait in the meantime, so that re-equipping the item brings the summon back at the level it had.</p>
   <p>Retail addresses the stash as <code>record + 0x2B0 + slot &times; 0x14</code> and uses five slots, 0..4. Of each slot's <code>0x14</code> bytes it reads and writes only five:</p>
   <div class="byte-map">
@@ -249,29 +249,29 @@
   </ul>
   <p>The final-form Ra-Seru items <code>0x09</code>, <code>0x11</code> and <code>0x19</code> grant spells <code>0x9E</code>, <code>0x9F</code> and <code>0xA0</code> through the same insert, and all three pass stash slot 0. The revoke scan stops at <code>0x9D</code>, so those three are never parked.</p>
   <aside class="callout callout-warn">
-    <p class="callout-title">The slot count is what the code uses, not a size the record declares</p>
+    <p class="callout-title">Slot count</p>
     <p>Both routines take the slot as an unchecked byte, and the only callers found are the aggregator's two scans, which pass the constants 0..4. So five slots (<code>+0x2B0..+0x313</code>) is the extent retail touches, and the crate accessor <code>summon_stash_slot()</code> takes the same five.</p>
   </aside>
 
-  <h3 id="cap-constant"><code>+0x120</code> is the record-stat cap constant</h3>
+  <h3 id="cap-constant"><code>+0x120</code>: stat cap</h3>
   <p>Always <code>100</code>: the hard ceiling record-side stats clamp against, rewritten by the level-up
   overlay on every level-up. The live copies then clamp at <code>0x3E7</code>, so equipment and buffs can push
   past it up to 999 in battle. Accessors <code>stat_cap()</code> / <code>set_stat_cap()</code>.</p>
 
-  <h3 id="art-list"><code>+0x186</code> is the learned-art list, kept sorted</h3>
+  <h3 id="art-list"><code>+0x186</code>: learned-art list</h3>
   <p>Item-use learn does an <strong>ordered</strong> insert, keeping the list sorted ascending by id (the applier arm at <code>0x80041FB4</code>, not a head insert).</p>
   <p>Fifteen arts per character, so the 16th slot <code>+0x195</code> is never reached - the patcher's <code>--show-super-arts</code> keeps its performed-Super mask there.</p>
 
-  <h3 id="ra-seru-byte"><code>+0x199</code> is the Ra-Seru equipment byte, except for Noa</h3>
+  <h3 id="ra-seru-byte"><code>+0x199</code>: Ra-Seru equipment</h3>
   <p><code>+0x199</code> is the Ra-Seru equipment byte for Vahn and Gala; Noa's is one byte lower, at <code>+0x198</code> (equipment index 2).</p>
   <p>"Activate Meta at Lv9" writes item <code>0x09</code> (final-form Ra-Seru Meta) here; the grant scan in <code>FUN_80042558</code> then inserts spell <code>0x9E</code>.</p>
 
-  <h3 id="auto-command"><code>+0x1A7</code> / <code>+0x1B7</code> are the Auto command strings</h3>
+  <h3 id="auto-command"><code>+0x1A7</code> / <code>+0x1B7</code>: Auto command strings</h3>
   <p>The battle command menu's <strong>Auto</strong> replays the 16-byte action queue the player last confirmed, parked here between turns so the next attack can replay it without re-entering arrows.</p>
   <p>Two battle-overlay routines move the strings: <code>FUN_801DA34C</code> loads one band into battle-actor <code>+0x1DF..+0x1EF</code>, and <code>FUN_801DA59C</code> writes the live window back (see <code>ghidra/scripts/funcs/overlay_battle_action_801da34c.txt</code>, <code>overlay_battle_action_801da59c.txt</code>).</p>
   <p>Which band is read or written is decided by the acting actor's action gauge, not by a slot index: <code>sltu(+0x156, +0x154)</code> - base gauge strictly below live gauge takes the primary band <code>+0x1A7</code>, everything else the secondary one. So a combo recorded while the gauge was topped up is not replayed into a turn that cannot pay for it.</p>
   <aside class="callout callout-trap">
-    <p class="callout-title">Trap: the two legs are asymmetric</p>
+    <p class="callout-title">The two legs are asymmetric</p>
     <p>A port that symmetrises them replays the wrong string.</p>
     <ul class="bullets">
       <li>The primary read copies <code>+0x1A7</code> when its head byte is non-zero and falls back to <code>+0x1B7</code> otherwise.</li>
@@ -282,7 +282,7 @@
   <p>Both routines address the strings off the live-state window rather than the record: <code>0x80084140 + slot &times; 0x414 + 0x76F</code> and <code>+0x77F</code>. The record base sits <code>0x5C8</code> bytes into that window, which is what makes them record-relative <code>+0x1A7</code> and <code>+0x1B7</code>. The same delta puts the performed-Super mask's <code>+0x75D</code> at record <code>+0x195</code>, the sixteenth displayed-skill slot.</p>
   <p><code>legaia_save</code> exposes them as <code>CharacterRecord::auto_command_string</code> / <code>set_auto_command_string</code> over an <code>AutoCommandBand</code> that <code>for_gauge</code> selects, and <code>engine-core</code> runs both leaves from the live battle flow (<a href="../subsystems/battle-action.html">battle action</a>).</p>
 
-  <h3 id="battle-records" data-doc-sub="the-battle-records-words"><code>+0x98</code> / <code>+0x9C</code> / <code>+0xE8</code> / <code>+0xEC</code> are the battle records</h3>
+  <h3 id="battle-records" data-doc-sub="the-battle-records-words"><code>+0x98</code> / <code>+0x9C</code> / <code>+0xE8</code> / <code>+0xEC</code>: battle records</h3>
   <p>The records page <code>FUN_801ED710</code> prints four per-character <code>u32</code> words, capped at 999 on screen only. Each has its writers in battle code, and the port (<code>legaia_save::BattleRecords</code>) writes them where they do.</p>
   <table>
     <thead><tr><th>Offset</th><th>Record</th><th>Counts</th><th>Writer</th></tr></thead>
@@ -302,7 +302,7 @@
     <li><strong>Max Hits</strong> keeps the larger of the word and the hit count <code>ctx[+0x273]</code>, on a party seat's Attack only. The count's pushes are the melee body's, the effect children's and the cast modules' popups (<code>FUN_801F44A0</code>).</li>
   </ul>
   <aside class="callout callout-trap">
-    <p class="callout-title">Not a magic-rank counter</p>
+    <p class="callout-title">Magic rank</p>
     <p><code>+0x9C</code> was once
     read as a magic-rank counter off a save pair whose rank-up cast had also felled a monster.</p>
   </aside>
@@ -313,8 +313,8 @@
       <ul class="bullets">
         <li><strong>Status word.</strong> <code>FUN_80047430</code> copies battle actor <code>+0x16E</code> verbatim (<code>lhu 0x16e(actor)</code> then <code>sh</code> at <code>0x80047680</code> and <code>0x80048040</code>). The HUD's status element selector <code>FUN_8002C2E4</code> indexes <code>0x80084140 + slot &times; 0x414</code>; since <code>0x80084140 + 0x5C8 == 0x80084708</code>, its <code>+0x6F6</code> is this <code>+0x12E</code>, its <code>+0x6CE</code> is <code>+0x106</code>, its <code>+0x6F8</code> is <code>+0x130</code>.</li>
         <li><strong>Level byte.</strong> Boot-confirmed via the starting-level randomizer: a New Game record with level-10 XP, stats and threshold but <code>+0x130 == 1</code> displays LV 1; setting <code>+0x130 = 10</code> displays LV 10. The captured Noa / Gala four-level jumps (<code>engine_battle::levelup::observations::{noa,gala}_4_level_jump</code>) bumped the byte once. The "Level 99" cheat sets it to <code>0x63</code>.</li>
-        <li><strong><code>+0x131</code> is read by nothing.</strong> A displacement sweep over <code>SCUS_942.54</code> and 80 based overlay images for any <code>lb</code> / <code>lbu</code> / <code>sb</code> at <code>0x131</code> (record-relative) or at <code>0x6f9</code> / <code>0xb0d</code> / <code>0xf21</code> / <code>0x1335</code> (the four slots' displacements off the <code>0x80084140</code> block the menu overlay addresses records through) returns the single new-game store. No halfword or word access spans <code>+0x130..+0x131</code> either: every level reader in the corpus is a <code>lbu</code> at <code>+0x130</code> / <code>0x6f8</code>.</li>
-        <li><strong><code>+0x100</code> is zeroed by the aggregator.</strong> <code>FUN_80042558</code> clears the ability bitfield with four <code>sw zero</code> at <code>0x800425EC..0x800425F8</code>, the last one <code>sw zero,0x100(s0)</code>.</li>
+        <li><code>+0x131</code> is read by nothing. A displacement sweep over <code>SCUS_942.54</code> and 80 based overlay images for any <code>lb</code> / <code>lbu</code> / <code>sb</code> at <code>0x131</code> (record-relative) or at <code>0x6f9</code> / <code>0xb0d</code> / <code>0xf21</code> / <code>0x1335</code> (the four slots' displacements off the <code>0x80084140</code> block the menu overlay addresses records through) returns the single new-game store. No halfword or word access spans <code>+0x130..+0x131</code> either: every level reader in the corpus is a <code>lbu</code> at <code>+0x130</code> / <code>0x6f8</code>.</li>
+        <li><code>+0x100</code> is zeroed by the aggregator. <code>FUN_80042558</code> clears the ability bitfield with four <code>sw zero</code> at <code>0x800425EC..0x800425F8</code>, the last one <code>sw zero,0x100(s0)</code>.</li>
         <li><strong>Summon stash.</strong> <code>FUN_800432BC</code> computes <code>record + slot &times; 0x14</code> and loads <code>0x2b1..0x2b5</code> (<code>0x800432F4..0x80043304</code>); <code>FUN_80042DBC</code> stores the same five bytes (<code>0x80042E34..0x80042E6C</code>). Their only callers are the aggregator's grant scan (<code>0x80042714..0x80042890</code>) and revoke scan (<code>0x80042894..0x80042990</code>), which pass slot constants 0..4 (see <code>ghidra/scripts/funcs/80042558.txt</code>, <code>800432bc.txt</code>, <code>80042dbc.txt</code>).</li>
         <li><strong>XP vs threshold.</strong> A randomized ROM that wrote a level-10 XP value into <code>+0x004</code> showed "next level: 11195" while experience stayed 0. The u16 that appeared to move by an XP-shaped delta at <code>+0x004</code> in the level-up triplets is the low half of the threshold word, which the applier rewrites on every level change.</li>
         <li><strong>Spell count.</strong> The per-character list screen <code>FUN_801DA2A0</code> reads <code>+0x13C</code> as the Ra-Seru-gated learned-spell count before walking the ids; the window-7 character prompt substitutes <code>record[+0x13D + sel]</code> (<a href="../subsystems/field-menu.html">field menu</a>).</li>
@@ -324,10 +324,10 @@
 </section>
 
 <section class="doc-section" id="how-we-know">
-  <h2>How we know</h2>
+  <h2>Evidence</h2>
   <p>Each offset is cross-referenced against at least two of three independent sources:</p>
   <table>
-    <thead><tr><th>Source</th><th>Anchor</th><th>What it proves</th></tr></thead>
+    <thead><tr><th>Source</th><th>Anchor</th><th>What it establishes</th></tr></thead>
     <tbody>
       <tr><td>Stat aggregator (event-driven)</td><td><code>FUN_80042558</code></td><td>live-stat block layout, the <code>0x3E7</code> live clamp</td></tr>
       <tr><td>Ability-bitmap reader</td><td><code>FUN_800431D0</code></td><td><code>+0x0F4</code> ability bits OR'd into <code>0x80074358</code></td></tr>

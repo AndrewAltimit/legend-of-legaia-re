@@ -281,11 +281,15 @@ The mapping from cheat description to record offset is:
 The Noa (`+0x414`) and Gala (`+0x828`) bases shift every address by
 one record stride; same offsets, same fields.
 
-## Fields that are easy to misread
+<a id="fields-that-are-easy-to-misread"></a>
+
+## Field notes
 
 <a id="notes-on-contradictions-reconciled-by-this-document"></a>Each of these fields has a plausible wrong reading. The sections state what the field is and what rules the other reading out.
 
-### `+0x12E` is the battle status word.
+<a id="0x12e-is-the-battle-status-word"></a>
+
+### `+0x12E`: battle status word
 
 The halfword is the mirror of battle actor `+0x16E`, the packed ailment
 flags. `FUN_80047430` copies it verbatim every frame a party actor ticks
@@ -300,7 +304,9 @@ per-bit map, and the accessory-guard clear masks that pin it, are in
 [`accessory-passive-table.md`](accessory-passive-table.md#status-guard-clear-masks)
 and mirrored at `engine-battle-vm::status_effects::display_flags`.
 
-### `+0x130` is the displayed character level.
+<a id="0x130-is-the-displayed-character-level"></a>
+
+### `+0x130`: displayed level
 
 The status screen reads `+0x130` as "LV" and the `Level 99` GameShark cheat sets it
 to `0x63` (99). **Boot-confirmed via the starting-level randomizer**: a New Game
@@ -332,7 +338,9 @@ same byte. `+0x100` is not a level cell: it is word 3 of the ability bitfield
 from equipment ([`accessory-passive-table.md`](accessory-passive-table.md)), so a
 level kept there reads back as `0` after the next stat refresh.
 
-### `+0x4` is the *next-level threshold*, not cumulative XP.
+<a id="0x4-is-the-next-level-threshold-not-cumulative-xp"></a>
+
+### `+0x4`: next-level threshold
 
 `+0x0` is the cumulative experience (the "Max Exp" cheat target and the "Experience"
 readout, and the value the level-up applier compares against the threshold); `+0x4`
@@ -351,7 +359,9 @@ The runtime accessor in [`legaia_save::CharacterRecord`] is
 live INT stat (`int_live`, typed as `LiveStats::int`), which the
 engine clamps at `0x3E7` and the cheat database calls `Max INT`.
 
-### `+0x13C` is the learned-spell **count**, and that is why the cheat works.
+<a id="0x13c-is-the-learned-spell-count-and-that-is-why-the-cheat-works"></a>
+
+### `+0x13C`: learned-spell count
 
 The cheat database names it `Magic Slot Activator` and prescribes writing `0x24`,
 which reads as a magic enable byte. Two menu-overlay readers say it is a plain
@@ -365,7 +375,9 @@ whatever `+0x13D..` already held. Treat `+0x13C` as a count when writing it: a
 value past the real id run displays uninitialised slots rather than granting
 spells.
 
-### `+0x161..` is the per-spell level array, parallel to the ids at `+0x13D..`.
+<a id="0x161-is-the-per-spell-level-array-parallel-to-the-ids-at-0x13d"></a>
+
+### `+0x161..`: spell levels
 
 `+0x161 + i` is the level of the spell whose id is at `+0x13D + i`, with the u32 counter at
 `+0x08 + i * 4` as the third parallel array. The insert routine `FUN_800432BC` writes all three at
@@ -377,7 +389,9 @@ spell. There is no separate per-summon-id level array
 ([battle.md](../subsystems/battle.md#the-three-parallel-spell-arrays)). The `legaia_save`
 accessor `summon_levels()` reads the first 16 bytes of this array.
 
-### Why a u16 XP field appeared to sit at `+0x004`.
+<a id="why-a-u16-xp-field-appeared-to-sit-at-0x004"></a>
+
+### The u16 read at `+0x004`
 
 The captured Noa + Gala level-up triplets show a u16 at `+0x004`
 moving by an XP-shaped delta on every level-up event, which read as

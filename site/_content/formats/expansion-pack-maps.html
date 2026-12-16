@@ -500,7 +500,7 @@ requires = { min_level = 30 }</code></pre>
     </tbody>
   </table>
   <aside class="callout callout-trap">
-    <p class="callout-title">Trap: a different coordinate space</p>
+    <p class="callout-title">A different coordinate space</p>
     <p>Coordinates here are <strong>retail field-grid tiles</strong>, not map-local ones: tile <code>x</code> covers world <code>x * 128 .. x * 128 + 127</code>, the <code>world &gt;&gt; 7</code> quantisation the retail walk-on trigger dispatcher uses (<a href="../subsystems/field-locomotion.html">field locomotion</a>). An exit's arrival <code>tile</code> is in the same space, so a map's exit can land beside its own entrance.</p>
   </aside>
   <figure class="diagram">
@@ -601,7 +601,7 @@ present = { flags = ["cutscene.tower_intro"] }  # optional: off the map until it
   <p>A pack NPC borrows one by coordinate, <code>DiscRef::Npc { scene, index }</code>, the placement's partition-1 index - the slot the site's <a href="../npcs.html">NPC page</a> lists; <code>0</code> is the scene controller. Its model comes from that record; <code>clip</code> names its idle clip, another record of the same bundle (id = record + 1).</p>
   <p>Left out, the clips come from the placement's own motion stream where it installs a default-move record (op <code>0x17</code> <code>[move, anim]</code>, <code>legaia_scene_formats::man_motion::placement_default_move</code>). The actor rests in <code>move</code> and walks in <code>anim</code>, so <code>clip</code> takes the first and a patrolling NPC's <code>walk_clip</code> the second (<code>expansion_map::fill_borrowed_npc_clips</code>, at entry).</p>
   <aside class="callout callout-trap">
-    <p class="callout-title">Trap: the placement's clip byte is not always its rest clip</p>
+    <p class="callout-title">The placement's clip byte is not always its rest clip</p>
     <p>Rim Elm's old man (<code>town01</code> placement 37) is placed on his walk cycle, which his stream replaces on its first tick. A pack map runs no stream, so a borrowed NPC without the default-move fill marks time in place and a patrol glides in its idle pose. A placement whose stream installs nothing keeps its clip byte.</p>
   </aside>
   <h4 id="npcs-from-another-scene">NPCs from another scene</h4>
@@ -767,8 +767,8 @@ hangs = false                               # hung or wall-mounted: not on anyth
   <p>Three rules decide what is measured:</p>
   <ul class="bullets">
     <li><strong>The base is the mesh's lowest point</strong>, not <code>offset[1]</code>. A retail mesh can be built standing well above its origin (a plant pot whose lowest vertex is <code>91</code> units up), so the check measures the vertices.</li>
-    <li><strong>A flat card is read from its origin.</strong> A card is a picture drawn on one upright plane (a flame, a sprite tree) whose floor-plane hull has no area. Its lowest vertex says little about where the picture stands: <code>rugi</code>'s torch card, object 15, reaches 64 units below its origin, under the floor of any tile it is set on. A card is read from its origin when it spans the origin, else from its nearer end (<code>map_rest::visual_base</code>).</li>
-    <li><strong>Brush placements are judged, never supports.</strong> Every placement of a <code>[[scatter]]</code> mesh and of an <code>[[edges]]</code> run is judged the same way, and each brush mesh or run is reported once, at its worst placement, with how many placements rest badly (<code>scatter[2].meshes[0] ("grass"), 14 placements, the worst floats ...</code>). A brush has no <code>on</code>; its fix is its <code>y</code>, or <code>hangs = true</code> on the brush or the run (a run of sconces mounted on the walls it follows).</li>
+    <li>A flat card is read from its origin. A card is a picture drawn on one upright plane (a flame, a sprite tree) whose floor-plane hull has no area. Its lowest vertex says little about where the picture stands: <code>rugi</code>'s torch card, object 15, reaches 64 units below its origin, under the floor of any tile it is set on. A card is read from its origin when it spans the origin, else from its nearer end (<code>map_rest::visual_base</code>).</li>
+    <li>Brush placements are judged, never supports. Every placement of a <code>[[scatter]]</code> mesh and of an <code>[[edges]]</code> run is judged the same way, and each brush mesh or run is reported once, at its worst placement, with how many placements rest badly (<code>scatter[2].meshes[0] ("grass"), 14 placements, the worst floats ...</code>). A brush has no <code>on</code>; its fix is its <code>y</code>, or <code>hangs = true</code> on the brush or the run (a run of sconces mounted on the walls it follows).</li>
   </ul>
   <p>The check needs the meshes, so it runs where they are:</p>
   <ul class="bullets">
@@ -956,7 +956,7 @@ hangs = false                               # hung or wall-mounted: not on anyth
   <p>Three behaviours a map author can run into that the format does not yet cover:</p>
   <ul class="bullets">
     <li><strong>Terrain.</strong> The water surface is flat (its waves are texture and foam animation, not vertex motion): the terrain draws through baked decoration cells, which neither host deforms per frame, so a <a href="expansion-pack-map-dressing.html#living-ground">ground motion</a> cannot reach it.</li>
-    <li><strong>Camera preset on an in-world entry.</strong> A map entered through an entrance or a Travel pick keeps the follow camera's distance; the map's <code>camera</code> preset applies on a host's direct entry (<code>--map</code>, a pack map row in the play page's scene list).</li>
+    <li>Camera preset on an in-world entry. A map entered through an entrance or a Travel pick keeps the follow camera's distance; the map's <code>camera</code> preset applies on a host's direct entry (<code>--map</code>, a pack map row in the play page's scene list).</li>
     <li><strong>NPC clips.</strong> A patrolling NPC with no <code>pause</code> keeps <code>walk_clip</code> at the ends of its legs: it sets out again on the next tick.</li>
   </ul>
 </section>

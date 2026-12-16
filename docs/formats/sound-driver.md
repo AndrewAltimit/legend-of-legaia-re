@@ -50,7 +50,9 @@ gp[0x678] = bse_base + (count & ~1)        ; (count/2)*2 -- an even byte offset
 
 So `bse.dat` leads with `[u16 tag @0][u16 @2 = even byte-offset of the record table][records …]`, and the `>>1 … *2` is a round-to-even of that offset, not a division of the data. `+2` is not a record-count divisor, and the file is not **two sections**: `@2` is `4` in both retail carriers, so the "second section" is simply the record table and there is nothing before it but the header. What follows the table in entry 888 belongs to a different file - see [`bse-dat.md`](bse-dat.md#the-bytes-past-the-table-are-not-this-banks). The pointer indexes the battle-loaded bank, **not** the per-scene `.dpk`.
 
-## `.dpk` is a streaming-chunk container
+<a id="dpk-is-a-streaming-chunk-container"></a>
+
+## `.dpk` container
 
 `FUN_8001FA88` loads the per-scene `.dpk` into the caller's buffer (`param_3`) and does **not** read it; the **consumer** is `FUN_8001FE70`, which `FUN_800513F0` calls on that same buffer right after the load (`ghidra/scripts/funcs/800513f0.txt:405-413` passes `gp[0xA8C]` to both). `FUN_8001FE70` (`ghidra/scripts/funcs/8001fe70.txt`) is the generic **streaming-chunk walker** the asset dispatcher already models (`legaia_container_formats` lib docs; `[u32 (type << 24) | (size & 0xFFFFFF)][size bytes, 4-padded]` chunks, advance by `(size & ~3) + 4`, type `1` → `FUN_800198E0`, type `2` = terminator). So the `.dpk` / `sound_data2` per-scene sound pack **is that container**, not a novel layout.
 
@@ -60,7 +62,9 @@ Empirically confirmed against the disc: PROT `0877` (`sound_data2`) walks cleanl
 
 The difference from the DATA_FIELD walker is **only the terminator**: `FUN_8001FE70` ends on a type-`0x02` chunk (whose `size` is non-zero), whereas `FUN_8002541C` ends on a zero-`size` header - so the DATA_FIELD parser mis-reads a `.dpk`. The walker is `legaia_container_formats::parse_streaming_with(buf, max, StreamTerminator::TypeTwo)`; the disc-gated `sound_pack_stream_real` test pins the clean type-2 walk of PROT `0877`.
 
-## The `.dpk` / `sound_data2` payload is a VAB + SEQ bundle
+<a id="the-dpk--sound_data2-payload-is-a-vab--seq-bundle"></a>
+
+## `.dpk` contents
 
 The pack is a **VAB followed by a SEQ**, not a novel `.MAP`/`.PCH`/`.spk`
 layout. The chunk payloads, pinned from the disc:
@@ -88,7 +92,9 @@ form). Decoder: [`legaia_container_formats::sound_pack`](../../crates/container-
 container: the VAG samples are the type-1 section *of a VAB*, indexed by the
 type-0 header, not a header-less stream.
 
-## `.MAP` and `.PCH` are field files
+<a id="map-and-pch-are-field-files"></a>
+
+## `.MAP` and `.PCH`
 
 The cluster is not a sound table: it is a run of short path strings several
 SCUS loaders share. Its only references (`lui`+`addiu` pairs; there is no

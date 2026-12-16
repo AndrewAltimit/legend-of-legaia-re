@@ -45,7 +45,7 @@ The registration function `FUN_80026B4C` bails with the dev string `"Model Versi
 
 After `FUN_800268DC` runs at load time, `vert_top` / `normal_top` / `prim_top` are patched in place to absolute RAM addresses. Static tools do not apply that patch: they use `ptr_base + offset` with `ptr_base = 12` (`HEADER_SIZE`).
 
-**The `flags` word is the relocation sentinel, and it makes the fixup idempotent.** `FUN_800268DC` early-returns when `flags == 1`, and sets `flags = 1` *before* walking the object table, so re-registering an already-relocated TMD is a no-op rather than a double-relocation. Retail depends on this: an actor's per-object render table can be rebuilt from a TMD that may or may not have been relocated yet (`FUN_80024D78`), and the guard is what makes that safe.
+The `flags` word is the relocation sentinel, and it makes the fixup idempotent. `FUN_800268DC` early-returns when `flags == 1`, and sets `flags = 1` *before* walking the object table, so re-registering an already-relocated TMD is a no-op rather than a double-relocation. Retail depends on this: an actor's per-object render table can be rebuilt from a TMD that may or may not have been relocated yet (`FUN_80024D78`), and the guard is what makes that safe.
 
 Two implications. A static tool must never write `flags`, since a `1` on disc would make the runtime skip a relocation the mesh still needs. And a port that parses to typed offsets instead of patching pointers in place has no relocation to get wrong, so it does not reimplement one.
 
@@ -229,7 +229,7 @@ slot 36 object 0: `8 + 44*3 + 100*4 = 540`, its declared normal count). The
 normal *before* the vertices - `[12-byte texture block][n0][v0 v1 v2]` - which is
 what row 0's `byte4` (7 → byte 14) encodes.
 
-**Neither renderer lights from the normal array.** `FUN_8002735c` reads only the
+Neither renderer lights from the normal array. `FUN_8002735c` reads only the
 prim pointer (`param_1[4]`), the vertex base (`param_1[0]`) and the loop count
 (`param_1[5]`) - never the object header's normal table (`param_1[2]` /
 `param_1[3]`). `FUN_80029888`, the sibling that handles the lit rows (the only

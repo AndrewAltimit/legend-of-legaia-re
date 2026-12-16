@@ -11,7 +11,9 @@ The same id space is what a monster record's `drop_item` byte indexes (see
 [`+0x48`](../subsystems/battle.md) drop field), which is how a raw drop id
 becomes a readable name (`0x79` → `Healing Berry`).
 
-## Table base + record layout
+<a id="table-base--record-layout"></a>
+
+## Table base and record layout
 
 | | |
 |---|---|

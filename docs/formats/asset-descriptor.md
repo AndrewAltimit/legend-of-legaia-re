@@ -24,7 +24,9 @@ Retail walks the table with `FUN_80020224`, which feeds every pair to the [asset
 
 Nothing bounds the count, so a detector anchors on descriptor 0 instead: its `data_offset` equals `8 + count*8`.
 
-## The second header word is the bundle's total decompressed size
+<a id="the-second-header-word-is-the-bundles-total-decompressed-size"></a>
+
+## Second header word
 
 `+0x04` is `sum(descriptor[i].size)` exactly - how many bytes the container unpacks
 to in total. A structural sweep of all 1233 extracted PROT entries for this shape
@@ -59,7 +61,9 @@ semantics, is on
 
 The port runs the same walk at scene load: `scene_asset_table::mesh_pool` walks every scene bundle's table and registers the meshes of the two mesh cases (`0x02` pack, `0x09` bare) in walk order.
 
-## Where it sits on disc
+<a id="where-it-sits-on-disc"></a>
+
+## Location on the disc
 
 The 105 carriers above are top-level PROT entries, the same corpus
 [`scene-bundles.md`](scene-bundles.md#scene_asset_table---count-prefixed-asset-bundle)

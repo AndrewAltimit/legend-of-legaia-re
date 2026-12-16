@@ -463,7 +463,7 @@ line    = text 0x21                  no menu: the talk ends
     </tbody>
   </table>
   <div class="callout callout-trap">
-    <p class="callout-title">Trap: an unknown tag rejects the whole block</p>
+    <p class="callout-title">An unknown tag rejects the whole block</p>
     <p>The reader takes records until the block ends; a tag it does not know, or a block with bytes left over, decodes to nothing (<code>ExpansionProgress::decode</code> answers <code>None</code>), so a new record kind needs a tag the reader learns at the same time.</p>
   </div>
   <h3 id="where-the-block-lives">Where the block lives</h3>
@@ -480,7 +480,7 @@ line    = text 0x21                  no menu: the talk ends
     <li><strong>Save and load.</strong> <code>WorldSaveState::save_full</code> writes the active pack's progress; <code>load_full</code> restores it when the block's pack id is the active pack's. A save without a block loads under a pack as fresh progress.</li>
     <li><strong>Another pack's block.</strong> A block for any other pack, or one loaded with no pack active, is kept <strong>dormant</strong> and written back verbatim on the next save, so playing a session without the pack does not erase its progress; activating that pack later adopts the dormant block.</li>
     <li><strong>A renamed pack.</strong> A renamed committed pack keeps its old saves: decoding maps a block's pack id through <code>quest_save::RENAMED_PACK_IDS</code> (the sample pack was <code>rebirth</code>), so the block matches the pack under its current id.</li>
-    <li><strong>Another version of the pack.</strong> A block adopted under a different version of its pack - or one naming content the pack no longer defines - is reconciled as it is adopted (<code>legaia_engine_expansion::save_compat</code>): vanished quests, challenges, bosses, cards, boosters, items, arts and spells are dropped, kept quests' objective progress is resized, and one toast says what went (<a href="expansion-pack.html#save-compatibility">save compatibility</a>).</li>
+    <li>Another version of the pack. A block adopted under a different version of its pack - or one naming content the pack no longer defines - is reconciled as it is adopted (<code>legaia_engine_expansion::save_compat</code>): vanished quests, challenges, bosses, cards, boosters, items, arts and spells are dropped, kept quests' objective progress is resized, and one toast says what went (<a href="expansion-pack.html#save-compatibility">save compatibility</a>).</li>
   </ul>
 </section>
 

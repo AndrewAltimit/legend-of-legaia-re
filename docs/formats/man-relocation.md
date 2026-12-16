@@ -1,11 +1,15 @@
-# MAN relocation (variable-length destination editing)
+<a id="man-relocation-variable-length-destination-editing"></a>
+
+# MAN relocation
 
 How to **resize** a field-VM `0x3F` named-scene-change ("door / exit")
 destination in a decompressed scene **MAN** and rebuild the buffer so every
 internal offset stays valid. This is what lets the [randomizer](../tooling/randomizer.md)
 re-point a door at a scene with a differently-sized name. Engine: `legaia_scene_formats::man_edit`.
 
-## The destination table is the partition-2 record-offset table
+<a id="the-destination-table-is-the-partition-2-record-offset-table"></a>
+
+## Destination table
 
 A `0x3F` op carries its destination inline:
 
@@ -90,7 +94,7 @@ fixups (all offsets per [`man_section`](../../crates/scene-formats/src/man_secti
   footprint (the gap to the next descriptor). A scene that can't grow in place -
   the big overworld hubs, whose next asset is flush after the MAN - is skipped
   and reported rather than relocating the whole bundle.
-- **Identify the carrier, not the scene name.** An edit is keyed to the PROT
+- Identify the carrier, not the scene name. An edit is keyed to the PROT
   entry the MAN actually lives in. A scene may have no MAN of its own, one
   bundle MAN, or a bundle MAN plus a streaming variant carrier
   (`legaia_scene_formats::man_section` parses all of them identically); the enumerator
@@ -147,7 +151,7 @@ Three invariants keep this safe:
    refuses to *shift* an `Unreached` one; the importer skips the former on
    every path and writes the latter same-size only.
 
-**Budget = the MAN's on-disc footprint.** The recompressed grown MAN must still
+Budget = the MAN's on-disc footprint. The recompressed grown MAN must still
 fit the gap from its compressed stream to the next asset descriptor (same LBA, no
 disc relayout). Across the retail USA disc the scene-bundle PROT entries are
 **sector-aligned with zero padding**, and each compressed MAN already fills its
@@ -157,7 +161,9 @@ rest are residual sector-crossers whose deficit is under one 2048-byte sector;
 supplying that sector is a disc-level relayout (what the PAL discs did at
 mastering - see [pal-localizations.md](../tooling/pal-localizations.md)).
 
-## The same question for a `container-formats::pack`: growing a mesh member
+<a id="the-same-question-for-a-container-formatspack-growing-a-mesh-member"></a>
+
+## Growing a mesh pack
 
 A scene's TMD [pack](pack.md) poses the relocation question in its simplest
 form, and the answer is the opposite of the MAN's: **nothing outside the pack
@@ -175,7 +181,7 @@ zero-sized and no slack between any pair. Members `106` / `107` / `108` are the
 Delilas siblings' field rigs (Gi / Che / Lu; byte offsets `0x49690`, `0x4B880`,
 `0x4E8B4`, sizes `8688` / `12340` / `9248`).
 
-**The external references are all by index, never by offset.** Each is a
+The external references are all by index, never by offset. Each is a
 different structure and each was checked:
 
 | Structure | What it names | Byte offset into the pack? |

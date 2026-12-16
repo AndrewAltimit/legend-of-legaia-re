@@ -46,7 +46,9 @@ stride is `0x80` (1 byte per tile) and the object map's is `0x100` (one `u16`
 per tile), which is why the two regions differ in size despite covering the
 same tiles.
 
-### The whole image stays resident
+<a id="the-whole-image-stays-resident"></a>
+
+### Residency
 
 Retail reads every region for as long as the scene runs, not only at load. The
 descriptor table is the one that is easy to assume dead after the init sweep
@@ -111,7 +113,9 @@ false positives, and **no** entry outside the `0x12000` size class satisfies it
 at `+0x10000`. The chain is a five-way agreement over nine header words, so it
 is not a shape random data falls into.
 
-### The footprint is necessary, not sufficient
+<a id="the-footprint-is-necessary-not-sufficient"></a>
+
+### File size as a test
 
 `0x12000` is 36 sectors - a size, not a signature. **111** PROT entries carry
 it and only **101** are field maps. The other ten are ordinary members of their
@@ -146,7 +150,9 @@ entries with a fully populated collision grid - satisfy it by accident. Pairing
 the zeroed header with an empty field is what makes the escape hatch a
 statement about the file.
 
-### Byte statistics do not identify it
+<a id="byte-statistics-do-not-identify-it"></a>
+
+### Byte statistics
 
 Nothing about the byte statistics of a field map says "content". The four
 regions are sparse by construction - a small map leaves most of two `128 x 128`
@@ -172,7 +178,9 @@ mirrors it in `Scene::field_map_index`. Two blocks outside the named-scene range
 (`other1`, `other7`) also carry a `0x12000` slot 0, so the size class is not
 exactly "one per named scene".
 
-## The map alone does not draw a floor
+<a id="the-map-alone-does-not-draw-a-floor"></a>
+
+## Floor geometry
 
 The `+0x04000` grid holds only a 4-bit **tier** per tile. The elevation it
 stands for lives in the 16-entry `s16` floor-height LUT that `FUN_8003AEB0`

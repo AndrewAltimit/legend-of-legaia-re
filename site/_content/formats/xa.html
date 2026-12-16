@@ -18,7 +18,7 @@
 </section>
 
 <section class="doc-section" id="sector-layout">
-  <h2>Sector layout: a raw Form 2 sector and its subheader</h2>
+  <h2>Sector layout</h2>
   <p>A CD stores 2352 bytes per sector. Data files use 2048 of them and spend the rest on error correction; streaming audio (Mode 2 Form 2) trades most of that correction away for 276 more bytes of payload per sector, because a click in an audio stream matters less than a corrupted byte in a program.</p>
   <p>Each on-disc XA sector is the standard PSX raw layout:</p>
   <div class="byte-map">
@@ -102,7 +102,7 @@
 </section>
 
 <section class="doc-section" id="demux">
-  <h2>Demuxing: getting the tracks out</h2>
+  <h2>Demultiplexing</h2>
   <p>Each <code>.XA</code> file is really <em>many</em> audio channels multiplexed together, one channel per sector, tagged by the per-sector <code>(file_no, ch_no)</code> subheader. <a href="https://github.com/AndrewAltimit/legend-of-legaia-re/blob/main/crates/xa/src/demux.rs"><code>crates/xa/src/demux.rs</code></a> (<code>demux_disc_range</code>) separates them in four steps:</p>
   <ol class="bullets">
     <li>read raw 2352-byte sectors,</li>
@@ -120,15 +120,15 @@
   </ul>
   <p>Pacing is <strong>data-driven per track</strong> - the whole point. A track that varies channel mode (the NA disc has 16-channel mono voice files like <code>XA4</code>/<code>XA6</code> alongside 8-channel stereo music like <code>XA5</code>/<code>XA7</code>/<code>XA8</code>/<code>XA9</code>) decodes each channel at its real width.</p>
   <p>Channels report their width via <code>coding_info</code>; the decoder handles both 4-bit and 8-bit, and any other (unexpected) width is skipped with a warning rather than mis-decoded.</p>
-  <aside class="callout callout-trap" id="form-1-truncation" data-doc-sub="non-standard-interleave---what-it-is-and-isnt">
-    <p class="callout-title">Trap: a 2048-byte file copy is not decodable audio</p>
+  <aside class="callout callout-trap" id="form-1-truncation" data-doc-sub="form-1-truncation">
+    <p class="callout-title">A 2048-byte file copy is not decodable audio</p>
     <p>Legaia's XA files have no bespoke muxing scheme. The appearance of one comes from reading the sectors as Form 1, which keeps 2048 bytes of each. That drops 276 bytes of audio per sector (the Form 2 payload is 2324 bytes) and collapses every channel into one shuffled byte sequence, because the per-sector <code>(file_no, ch_no)</code> subheader is discarded.</p>
     <p>In that stream only about 10 % of 128-byte sound groups pass the standard XA validation rule <code>bytes 8..16 == bytes 0..8</code>, and a stereo track read as mono plays at 2x speed. The <code>extracted/XA/*.XA</code> files copied by the disc-extract step are exactly those Form-1-truncated bytes: usable for byte-stable hashing only, not for decoding.</p>
   </aside>
 </section>
 
 <section class="doc-section" id="sound-group-decode">
-  <h2>Sound-group decode (4-bit): parameters, nibbles, predictor</h2>
+  <h2>4-bit sound groups</h2>
   <p>Each 128-byte sound group holds 8 sound units of 28 samples. The decode is <strong>bit-exact</strong> against an external lossless reference decode of a real cutscene track (every interleaved sample matches), so the layout below is confirmed, not inferred.</p>
   <table class="layout">
     <thead><tr><th>Offset</th><th>Size</th><th>Field</th><th>Meaning</th></tr></thead>
@@ -144,7 +144,7 @@
   </table></div>
   <p>So unit <code>u</code>'s parameter byte is at <code>u + (if u &lt; 4 { 0 } else { 4 })</code>.</p>
   <aside class="callout callout-trap">
-    <p class="callout-title">Trap: the "appended mirror" reading</p>
+    <p class="callout-title">The "appended mirror" reading</p>
     <p>Reading bytes 0..8 as eight sequential params mis-assigns the parameters of units 4..7 and is the classic CD-XA decode trap.</p>
   </aside>
   <p><strong>Sample nibbles (16..128).</strong> 28 lines of 4 bytes:</p>
@@ -161,14 +161,14 @@ value   = shifted + k0 * prev1 + k1 * prev2
 output  = clip16(round_half_away_from_zero(value))
 prev2   = prev1;  prev1 = value     // history is the UNCLAMPED, UNROUNDED value</code></pre>
   <aside class="callout callout-trap">
-    <p class="callout-title">Trap: the predictor history is not the output sample</p>
+    <p class="callout-title">The predictor history is not the output sample</p>
     <p>The predictor history is the full-precision reconstructed <code>value</code>, <strong>not</strong> the rounded+clamped 16-bit output. Re-feeding the clamped output instead is audible only at high volume - the prediction drifts on loud sound-units and rails to the opposite extreme - which is exactly the symptom that bit-exact history feedback removes.</p>
   </aside>
   <p><strong>Stereo de-interleave.</strong> The LEFT channel is the even units (0,2,4,6) and the RIGHT channel is the odd units (1,3,5,7); output is L,R interleaved, pairing <code>(0,1),(2,3),(4,5),(6,7)</code>. Each channel keeps its own <code>(prev1, prev2)</code> history.</p>
 </section>
 
 <section class="doc-section" id="sound-group-decode-8-bit">
-  <h2>Sound-group decode (8-bit): four full-byte units</h2>
+  <h2>8-bit sound groups</h2>
   <p>The 8-bit mode (subheader <code>coding_info</code> bits 4..5 = <code>01</code>) uses the <strong>same 128-byte group</strong> but packs <strong>4 sound units of 28 full-byte samples</strong> instead of 8 nibble units:</p>
   <ul class="bullets">
     <li><strong>Parameter bytes (0..16).</strong> The 4 unit params live at bytes 0..4, mirrored three more times at 4..8 / 8..12 / 12..16; the live copy is bytes 0..4. Same <code>(filter &lt;&lt; 4) | range</code> encoding.</li>
@@ -181,7 +181,7 @@ prev2   = prev1;  prev1 = value     // history is the UNCLAMPED, UNROUNDED value
 </section>
 
 <section class="doc-section" id="from-decoded-pcm-to-the-mix">
-  <h2>From decoded PCM to the mix</h2>
+  <h2>Mixing</h2>
   <p>The decoded 37.8 kHz PCM is not what the sound chip (SPU) hears. Two more stages sit between the decoder and the mix, and both belong to playback, not to the format:</p>
   <ul class="bullets">
     <li><strong>Rate conversion.</strong> The CD decoder converts the PCM to 44.1 kHz with a fixed 29-tap zig-zag filter.</li>
@@ -191,15 +191,15 @@ prev2   = prev1;  prev1 = value     // history is the UNCLAMPED, UNROUNDED value
 </section>
 
 <section class="doc-section" id="scope-limits">
-  <h2>Scope limits: what is untested and what is not this format</h2>
+  <h2>Scope</h2>
   <ul class="bullets">
-    <li><strong>8-bit ADPCM has no disc to test against.</strong> Every channel of every <code>*.XA</code> file on the NA disc is 4-bit at 37.8 kHz (<code>demux-disc-all</code> reports <code>bits_per_sample = 4</code> throughout), so the 8-bit path is covered by synthetic unit tests only and is not verified bit-exact against a real 8-bit reference (<a href="../reference/re-settled-threads.html">settled threads</a>). It is wired through the demux, CLI and cutscene consumers, which map each channel's reported width, so a disc that uses 8-bit would decode without code changes.</li>
-    <li><strong>Which event plays which channel is not part of this format.</strong> <code>demux-disc</code> emits one WAV per channel keyed by <code>(file_no, ch_no)</code>. The routing is game logic: the voice-cue dispatchers and cue tables on the <a href="../subsystems/audio.html#the-cd-decoders-rate-converter">audio page</a> and the movie channel selection on the <a href="../subsystems/cutscene.html#xa">cutscene page</a>. The Art-shout side is in <code>crates/art</code>'s <code>arts_voice</code> tables. The extracted WAV filenames carry no scene labels.</li>
+    <li>8-bit ADPCM has no disc to test against. Every channel of every <code>*.XA</code> file on the NA disc is 4-bit at 37.8 kHz (<code>demux-disc-all</code> reports <code>bits_per_sample = 4</code> throughout), so the 8-bit path is covered by synthetic unit tests only and is not verified bit-exact against a real 8-bit reference (<a href="../reference/re-settled-threads.html">settled threads</a>). It is wired through the demux, CLI and cutscene consumers, which map each channel's reported width, so a disc that uses 8-bit would decode without code changes.</li>
+    <li>Which event plays which channel is not part of this format. <code>demux-disc</code> emits one WAV per channel keyed by <code>(file_no, ch_no)</code>. The routing is game logic: the voice-cue dispatchers and cue tables on the <a href="../subsystems/audio.html#the-cd-decoders-rate-converter">audio page</a> and the movie channel selection on the <a href="../subsystems/cutscene.html#xa">cutscene page</a>. The Art-shout side is in <code>crates/art</code>'s <code>arts_voice</code> tables. The extracted WAV filenames carry no scene labels.</li>
   </ul>
 </section>
 
 <section class="doc-section" id="how-we-know">
-  <h2>How we know</h2>
+  <h2>Evidence</h2>
   <p>The decoder is bit-exact, sample for sample, against an external lossless reference decode of a real cutscene track; the sector layout is the standard one.</p>
 <details class="disclosure"><summary>Sources</summary><div class="disclosure-body">
 <div class="table-wrap"><table>

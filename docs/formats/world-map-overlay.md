@@ -1,4 +1,6 @@
-# Slot-4 records (the world-map scene's animation bank)
+<a id="slot-4-records-the-world-map-scenes-animation-bank"></a>
+
+# World-map animation bank (slot 4)
 
 Slot 4 of each kingdom (world-map) bundle is the world-map scene's **actor
 animation bank**. It is an ordinary asset-type-`0x05` ("MOVE")
@@ -16,7 +18,7 @@ table at `0x801F8968`
 This page also documents that pool and the prim dispatcher, because the
 animated draw passes through both.
 
-**Not a coastline wireframe and not a vertex pool.** Both readings treated
+Not a coastline wireframe and not a vertex pool. Both readings treated
 the entries as geometry and are falsified; see
 [Falsified readings](#falsified-hypotheses).
 
@@ -139,7 +141,9 @@ every body in all three kingdoms, and every trailer is eight zero bytes
 `0x8001BAC0..0x8001BAEC`: `frame = (i16)actor[+0x68] >> 4`,
 `entry0 = rec + 8 + frame*part_count*8`, then `+8` per part.
 
-### Per-entry semantic - one rigid transform (decoded)
+<a id="per-entry-semantic---one-rigid-transform-decoded"></a>
+
+### Pose entries
 
 Each entry is the pose of **one mesh object in one frame**, decoded by
 `FUN_8001BE80` (`0x8001BE80..0x8001C200`), which the animated-actor
@@ -400,7 +404,9 @@ placed landmarks (render mode `+0x56 == 5`), which carry no clip
 
 <a id="slot-4-is-read-in-place---there-is-no-transcode-drake-capture"></a>
 
-### Read in place - capture evidence
+<a id="read-in-place---capture-evidence"></a>
+
+### Direct reads
 
 `scripts/pcsx-redux/autorun_slot4_source_map.lua` arms read breakpoints
 tiled across the slot-4 window (`base + k*0x800`) plus an exec breakpoint
@@ -426,7 +432,7 @@ that range during the warp, not slot-4 reads.
 
 <a id="which-slot-b-image-returns-to-0x801f78d4"></a>
 
-**The `ra = 0x801F78D4` hits.** A MIPS return address is the call site
+The `ra = 0x801F78D4` hits. A MIPS return address is the call site
 plus 8, so the `jal` is at `0x801F78CC`. Of the 68 images the static
 overlay map bases at `0x801F69D8`, three hold a call there:
 
@@ -677,7 +683,7 @@ kingdom. Hit count tracks scene render volume, not slot-4 size: Sebucus
 has the highest total and a smaller slot 4 than Drake. The probe has no
 PCs inside bank 0 or bank 2.
 
-**Cluster B is not a slot-4 reader.** `0x80059DE4` lies inside
+Cluster B is not a slot-4 reader. `0x80059DE4` lies inside
 `FUN_80059BD4`, a generic VRAM `LoadImage` DMA routine (the dump file
 `ghidra/scripts/funcs/80059de4.txt` is named for the hit PC, not the
 entry).
@@ -707,7 +713,9 @@ own within a practical wall-clock window, so keep the `timeout` wrapper.
 The per-PC labels in the probe (`A_lw_count_word`, `A_lw_body0_offset`,
 ...) name the RAM region first touched, not a slot-4 field.
 
-## DAT_8007C018 - global TMD pointer table (the *actual* cluster-A source)
+<a id="dat_8007c018---global-tmd-pointer-table-the-actual-cluster-a-source"></a>
+
+## Global TMD table (`DAT_8007C018`)
 
 `FUN_80043390`'s `display_state` argument points at a TMD's
 group-descriptor array (`+0xC` into a TMD whose `+0x00` is the Legaia
@@ -950,11 +958,11 @@ draws them.
 
 ## Open work
 
-1. **Which actor plays which clip.** The format is fully decoded; clip
+1. Which actor plays which clip. The format is fully decoded; clip
    ids come from the scene's MAN script (`actor[+0x5C]`), so naming a clip
    ("the windmill's spin" rather than "the clip actor `+0x64 = 39` plays")
    needs a scene-script pass. Only bodies 0-2 (the party walk) are named.
-2. **Dispatcher banks 2 (`0xA0`) and 3 (`0xF0`).** Real handlers that the
+2. Dispatcher banks 2 (`0xA0`) and 3 (`0xF0`). Real handlers that the
    world-map capture never selects. A `cmd_flags` capture across other game
    modes would pin which caller, if any, passes `0x04000000` /
    `0x20000000`.

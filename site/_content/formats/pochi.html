@@ -36,7 +36,7 @@
   <p>The two bytes before the end-of-file marker are the empty line, not a truncated <code>po</code>. Both readings give <code>0x786 = 37 &times; 52 + 2</code>; the bytes say <code>\r\n</code>.</p>
   <p>Detection is two checks: <code>buf.starts_with(b"pochi") &amp;&amp; buf[0x786] == 0x1A</code>. The detector is <code>is_pochi_filler</code> in <code>crates/disc-audit/src/categorize.rs</code>, and the file length is the constant <code>POCHI_FILL_LEN</code>.</p>
 
-  <h3 id="the-fill-file-is-also-a-bundle-descriptor">The fill is one file, and it is also a bundle descriptor</h3>
+  <h3 id="the-fill-file-is-also-a-bundle-descriptor">Fill pattern as a file</h3>
   <p>All 266 slots carry byte-identical bytes through <code>+0x786</code>: one 1927-byte text file, written 266 times.</p>
   <p>The same 1927-byte file appears again on the disc, LZS-compressed to 239 bytes, in two places:</p>
   <ul class="bullets">
@@ -45,7 +45,7 @@
   </ul>
   <p>The <a href="asset-type.html">asset dispatcher</a> answers a <code>0x14</code> with <code>type &lt;&lt; 8</code> without reading the payload, so those bytes are never decompressed at runtime. The authoring tool filled a reserved descriptor, where it could have dropped it, with the same file it fills a reserved archive slot with. Pinned by <code>crates/disc-audit/tests/byte_account_entries.rs</code>.</p>
 
-  <h3 id="the-121-byte-tail">The 121-byte tail is another entry's bytes</h3>
+  <h3 id="the-121-byte-tail">121-byte tail</h3>
   <p>The run from <code>+0x787</code> to the end of the sector is <strong>not fill</strong>. In all 266 slots it is byte-identical to what some other, non-filler entry holds at the same file offset <code>0x787</code> - most often the immediately preceding entry in TOC order.</p>
   <p>The mastering buffer is indexed by file offset and is not cleared between writes, so a file shorter than the buffer flushes its own bytes followed by whatever the previous, longer file left there. A 2048-byte sector holding a 1927-byte file leaves exactly 121 bytes of the previous write showing through. <a href="../tooling/disc-coverage.html">Disc coverage</a> measures the same mechanism on the overlay images.</p>
   <p>Two consequences follow. The tail is not evidence of anything about the slot: it belongs to the donor. And the 109 distinct tails across 266 slots are a property of the packer's write order, not of the slots.</p>
@@ -53,13 +53,13 @@
 </section>
 
 <section class="doc-section" id="why-so-many">
-  <h2>Why 266 of them exist</h2>
+  <h2>Number of slots</h2>
   <p>The archive's entries are grouped into named blocks, one per scene, by <a href="cdname.html"><code>CDNAME.TXT</code></a> (the disc's plain-text map of entry names). Each scene's block reserves a fixed run of 6-8 slots for asset variants, but most scenes only fill some of them; whatever a scene didn't use got pochi-filled. That's why the filler slots cluster at fixed <em>offsets within their CDNAME block</em> - typically positions 2, 4, 5, 6.</p>
   <p>Some scene blocks are almost entirely pochi. The <code>edstati3</code> block (the ending's station-gondola scene in the <a href="../reference/scene-names.html">scene-name table</a>) has 36 of ~38 pochi entries.</p>
 </section>
 
 <section class="doc-section" id="how-to-handle">
-  <h2>What a contributor must do</h2>
+  <h2>Handling in tools</h2>
   <p>Treat these slots as known-empty:</p>
   <ul class="bullets">
     <li>Don't run format detectors against them.</li>
@@ -71,7 +71,7 @@
 </section>
 
 <section class="doc-section" id="scratch-tail">
-  <h2>The ground-atlas hazard belongs to the next entry</h2>
+  <h2>Ground atlas pages</h2>
   <p>A rendering bug is worth keeping on this page precisely because its symptom points at the wrong entry.</p>
   <p>A pochi slot cannot put a texture page anywhere: it has one sector, and its tail is another entry's leftover bytes. The reading "a pochi slot holds stale scratch that parses as a TIM" is falsified; the full account is on <a href="../reference/re-do-not-re-walk.html#w-pochi-fill-slots-as-stale-mastering-scratch">do-not-re-walk</a>. The hazard behind that reading is real, and it belongs to the entry after the slot.</p>
   <p>Two <code>64 x 256</code> texture pages land at framebuffer <code>(768, 0)</code> and <code>(832, 0)</code> - a scene block's battle-side character pages, CLUT rows 473 / 479. But fb <code>(768, 0)</code> is tpage <code>0x0C</code>, where most field scenes put their <strong>ground-tile atlas</strong> (the per-cell page in the <code>.MAP</code> object record's <code>+0x15</code>; see <a href="../subsystems/world-map.html">world-map</a> "Ground texturing").</p>

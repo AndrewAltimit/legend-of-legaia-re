@@ -14,7 +14,9 @@ whatever loaded last owns; `gp+0x678` is the session handle to *this* bank's
 record table, and it is the one the battle cue router writes through - see
 [below](#the-two-pointers).
 
-## Which entry it is, and when it loads
+<a id="which-entry-it-is-and-when-it-loads"></a>
+
+## Entry and load time
 
 `FUN_8001FA88` allocates a `0x1800`-byte buffer into `_DAT_8007B8D0`
 (`jal 0x80017888`, `a1 = 0x1800`) and then fills it down one of two branches
@@ -36,7 +38,9 @@ sector count is the entry's size - 2 sectors for entry 888, which fits the
 gives 88 sectors there, which would not fit; see
 [`prot.md`](prot.md#tocp5---tocp3--4-is-not-an-entrys-size).)
 
-### It is a battle load, not a boot load
+<a id="it-is-a-battle-load-not-a-boot-load"></a>
+
+### Battle load
 
 `FUN_8001FA88` has exactly **one** caller anywhere on the disc: `jal 0x8001fa88`
 at `0x80051A3C`, inside `FUN_800513F0` - **battle init**, the routine that also
@@ -88,7 +92,9 @@ the writer only ever runs while `gp[0x5B8]` still holds this bank, so the write
 and the read land on the same row. The debug sound test in overlay 0971 writes
 the same column through the same pointer without that guarantee.
 
-### How the consumer was found
+<a id="how-the-consumer-was-found"></a>
+
+### Consumer
 
 `gp+0x678` hides its writer from an absolute-address sweep: a `disp(gp)`
 access carries no address at all. The seven readers are `lui rX, hi` + `lw rY,
@@ -150,7 +156,9 @@ carried while the consumer was untraced. The names were descriptions of column
 followed by three unused bytes, not a `u32`. "Only 0 and 2 occur" was a real
 observation about the authored defaults, not about the field's range.
 
-### Row index = cue id − `0x200`, and `+4` is rewritten per cue
+<a id="row-index--cue-id--0x200-and-4-is-rewritten-per-cue"></a>
+
+### Row index
 
 The battle cue router `FUN_8004FE5C` writes the category column of the row it
 is about to enqueue, from a per-actor byte
@@ -215,7 +223,9 @@ The detector keeps matching 1195, and should: it is genuinely this record
 format. What the class name `bse_bank` means is *the format*, not *the file* -
 `bse.dat` is the carrier that named it.
 
-## The bytes past the table are not this bank's
+<a id="the-bytes-past-the-table-are-not-this-banks"></a>
+
+## Bytes after the table
 
 Entry 888's table ends at `0x94C` (`4 + 297*8`) and the remaining 1,716 bytes
 are neither padding nor a second record family. They are **PsyQ `VagAtr` tone
@@ -249,7 +259,9 @@ padding clipped that row's `b1 b2`. This is the same shape already recorded for
 PROT 0968 over 0967 in
 [`re-do-not-re-walk.md`](../reference/re-do-not-re-walk.md).
 
-### Entry 888 has no authored terminator
+<a id="entry-888-has-no-authored-terminator"></a>
+
+### Terminator in entry 888
 
 `detect` stops at 297 records because the four bytes at `0x94C` are zero - and
 those four bytes are the residue row's `vibW vibT porW porT`, which is zero on

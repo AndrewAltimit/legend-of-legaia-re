@@ -7,7 +7,9 @@ plus its target shape (single ally vs. whole party) and where it can be used
 (`DAT_80074368`) and the [spell table](spell-table.md): the three are contiguous
 static data, and this table ends exactly where the spell table begins.
 
-## What it is and is NOT
+<a id="what-it-is-and-is-not"></a>
+
+## Scope
 
 This table holds the effect **class + tier + flags**, **not** the literal
 restore amounts. "Healing Leaf restores 200 HP" is split in two: this table
@@ -28,7 +30,9 @@ the restore by reading a tier-indexed `u16` table at `0x8007655C` (HP) /
 `legaia_game_tables::item_effect` (`ItemEffectTable::heal_amounts` / `restore_amount`).
 The amounts are not a switch of immediates inside an overlay handler.
 
-## Table base + record layout
+<a id="table-base--record-layout"></a>
+
+## Table base and record layout
 
 | | |
 |---|---|
@@ -53,7 +57,9 @@ The amounts are not a switch of immediates inside an overlay handler.
 | `0x04` | usable from the **battle** item menu |
 | `0x02` | usable from the **field** item menu |
 
-### `0x40` is the target side, and it has exactly one reader
+<a id="0x40-is-the-target-side-and-it-has-exactly-one-reader"></a>
+
+### Target bit `0x40`
 
 The battle Item command forks on `0x40` and `0x20` together, at
 `0x801D18E0..0x801D18EC` inside the battle dispatcher `FUN_801D0748`
@@ -132,7 +138,9 @@ Note that the class byte is meaningful **only together with the usability
 flags**: many key items funnel to class `0` with no usability bit set, so
 "class 0" is not by itself "an HP potion" - gate on the field/battle bits.
 
-### Arts books (class `11`/`12`/`13`): the tier is an art id
+<a id="arts-books-class-111213-the-tier-is-an-art-id"></a>
+
+### Arts books (class `11`/`12`/`13`)
 
 The arts-book tier is **not** a book level. The apply handler takes the class as
 argument 0 and the tier as argument 1 (`move $t4, $a0` at `0x800402F4 + 4`,
@@ -161,7 +169,7 @@ On disc the nine rows are `(class, tier)` = Fire `3/2/1`, Wind `5/4/1`, Thunder
 `3/2/1` for books I/II/III, all with flag byte `0x83` (base + field-use only,
 no battle bit). Books III all share tier `1`.
 
-**Class 14 has no descriptor row, and is live all the same.** Arm `14` (`0x8004209C`)
+Class 14 has no descriptor row, and is live all the same. Arm `14` (`0x8004209C`)
 takes `min(_DAT_800845B4, 9999)` off the Point Card bank and applies it as
 battle damage - a Point Card strike scaling with how much the player has shopped.
 Decoding all 256 item records against this table finds no item carrying class
@@ -202,7 +210,9 @@ Parser: `ItemEffectTable::heal_amounts()` (the two `u16` arrays) and
 the engine's curated figures (Leaf `200`, Flower `800`, Berry `9999` full, Magic
 Leaf `50` MP, Magic Fruit `200` MP, Healing Shroom `200`).
 
-## Stat-up / buff items (class 5/6/7)
+<a id="stat-up--buff-items-class-567"></a>
+
+## Stat-up and buff items (class 5/6/7)
 
 The stat-affecting classes do **not** read a data table - their magnitudes are
 inline immediates in the apply handler's switch (`FUN_800402F4` `case 5/6/7`).

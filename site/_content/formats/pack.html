@@ -54,7 +54,7 @@
 </section>
 
 <section class="doc-section" id="distinction-from-the-standalone-tim-pack">
-  <h2>One format, two readers</h2>
+  <h2>Readers</h2>
   <p>A hex dump of a scene's texture entry looks like a second pack format: an 8-byte "header" with a discriminator pair (<code>byte[3] == 0x01</code>, <code>byte[2] &lt; 0x10</code>) and a <code>u32</code> count at <code>+4</code>, and member offsets that need an extra <code>+4</code>. It is not a second format.</p>
   <p>Those first four bytes are a DATA_FIELD chunk header, <code>(TIM_LIST &lt;&lt; 24) | payload_len</code>, and what follows is an ordinary pack. The older <code>prot::timpack</code> reader simply reads the pack with the header still attached, which is where both its marker test and its <code>+4</code> come from.</p>
   <p>The "field-pack" word <code>0x01059B84</code> is the same chunk header on town01's texture pack.</p>
@@ -102,13 +102,13 @@
 </section>
 
 <section class="doc-section" id="how-we-know">
-  <h2>How we know</h2>
+  <h2>Evidence</h2>
   <p>The chunk dispatcher's type-0x02 arm walks the count and word-offset table and hands each member to the TMD handler, which consumes it at <code>word_offset[i] &times; 4</code> with no added constant.</p>
   <details class="disclosure">
     <summary>Provenance: the two routines</summary>
     <div class="disclosure-body">
   <table>
-    <thead><tr><th>Function</th><th>Address</th><th>What it proves</th><th>Dump</th></tr></thead>
+    <thead><tr><th>Function</th><th>Address</th><th>What it establishes</th><th>Dump</th></tr></thead>
     <tbody>
       <tr><td>Chunk dispatcher</td><td><code>FUN_8001F05C</code> (type-<code>0x02</code> arm)</td><td>Walks the count + word-offset table and hands each member to the TMD handler</td><td><code>funcs/8001f05c.txt</code></td></tr>
       <tr><td>Per-member handler</td><td><code>FUN_80026B4C</code></td><td>Consumes one member at <code>word_offset[i] * 4</code>, no <code>+4</code> constant</td><td><code>funcs/80026b4c.txt</code></td></tr>

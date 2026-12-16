@@ -335,8 +335,8 @@ semi = false                                       # blend with the floor</code>
   <p>A prop's mesh is a placed object and plays no clip. A disc-animated object - a flickering brazier, a turning wheel, a waving banner - is a scene <strong>actor</strong> in retail: a MAN placement whose clip the scene's ANM bundle holds.</p>
   <p>A pack map gets one two ways, both through the field NPC draw both hosts run (the base scene's ANM bundle, the hosts' clip players):</p>
   <ul class="bullets">
-    <li><strong><code>[[npcs]]</code> with <code>scenery = true</code>.</strong> The placement draws and plays its clip (or <code>clip</code>) on its tile, takes no anchor in the NPC position table - so nothing collides with it and the talk probe never finds it - and needs no line (<code>World::install_expansion_npcs</code>). Its model is the base scene's, as any pack NPC's.</li>
-    <li><strong><code>base = { ..., scenery = true }</code>.</strong> Every placement of the base scene's MAN that neither talks nor leads anywhere and carries a clip is seated as scenery where its MAN header places it (<code>expansion_map::base_scenery</code>), in placement slots after the map's own NPCs.</li>
+    <li><code>[[npcs]]</code> with <code>scenery = true</code>. The placement draws and plays its clip (or <code>clip</code>) on its tile, takes no anchor in the NPC position table - so nothing collides with it and the talk probe never finds it - and needs no line (<code>World::install_expansion_npcs</code>). Its model is the base scene's, as any pack NPC's.</li>
+    <li><code>base = { ..., scenery = true }</code>. Every placement of the base scene's MAN that neither talks nor leads anywhere and carries a clip is seated as scenery where its MAN header places it (<code>expansion_map::base_scenery</code>), in placement slots after the map's own NPCs.</li>
   </ul>
   <p>A kept retail room otherwise stands still, since a pack map runs no MAN. Spawn scripts do not run, so a prop a retail script moves stands at its header position, facing sector 0.</p>
 </section>
@@ -469,7 +469,7 @@ period = 6</code></pre>
     <li>A palette or page the base scene already held is not copied and keeps its address.</li>
   </ul>
   <aside class="callout callout-trap">
-    <p class="callout-title">Trap: a <code>from</code> that resolves to nothing animates nothing</p>
+    <p class="callout-title">A <code>from</code> that resolves to nothing animates nothing</p>
     <p>A scene none of the map's meshes came from, or a cell outside every copy, logs a warning and animates nothing.</p>
   </aside>
 </section>
@@ -511,7 +511,7 @@ angle = 0.0             # the way a swell's crests travel, 0 = +Z, 90 = +X
   <p>A step lags the one before it by <code>period / phases</code> frames.</p>
   <p>The ground moves as retail's does, which fixes three things:</p>
   <ul class="bullets">
-    <li><strong>Walk height moves with it.</strong> The party stands on the drawn surface and rides it; a walkable floor wants a small swing (the validator warns past 24 units).</li>
+    <li>Walk height moves with it. The party stands on the drawn surface and rides it; a walkable floor wants a small swing (the validator warns past 24 units).</li>
     <li><strong>The edge tilts.</strong> A ground vertex takes its corner tile's rung, so a still tile beside a moving one leans toward it over its own width and does not tear from it.</li>
     <li><strong>Placed props stand still.</strong> A prop's height is set once at spawn, as a retail placed object's is; decorations on a moving tile ride it.</li>
   </ul>

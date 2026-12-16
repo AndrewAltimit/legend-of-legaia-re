@@ -1,6 +1,6 @@
 # Per-scene primitive scratch buffer at `0x80108EA4`
 
-**Negative finding: this is not a format.** The 1700-byte cluster at `0x80108EA4..0x80109550` that differs between area-load saves is not a 24-byte-stride navmesh. It is a per-scene scratch buffer the renderer refills with assembled GPU primitive data on scene entry. The page exists so the reading is not re-derived; the game's real collision and region data is listed [below](#what-the-actual-navmesh--pathing-data-is).
+Negative finding: this is not a format. The 1700-byte cluster at `0x80108EA4..0x80109550` that differs between area-load saves is not a 24-byte-stride navmesh. It is a per-scene scratch buffer the renderer refills with assembled GPU primitive data on scene entry. The page exists so the reading is not re-derived; the game's real collision and region data is listed [below](#what-the-actual-navmesh--pathing-data-is).
 
 ## Evidence
 
@@ -30,7 +30,9 @@ python3 scripts/mednafen/pointer-hunt.py into-window /tmp/ram_mc3.bin \
 
 Both invocations return zero hits. Widen the bounds to `0x80108000..0x8010A000` to surface the adjacent sprite-batcher pointers.
 
-## What the actual navmesh / pathing data is
+<a id="what-the-actual-navmesh--pathing-data-is"></a>
+
+## Pathing data
 
 Per-scene collision, region and trigger data is not in this RAM window. The systems that carry it:
 

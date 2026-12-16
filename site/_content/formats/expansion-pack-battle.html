@@ -61,7 +61,7 @@ spells = [0x81]</code></pre>
     </tbody>
   </table>
   <aside class="callout callout-trap">
-    <p class="callout-title">Trap: the stats you write are not the stats that fight</p>
+    <p class="callout-title">The stats you write are not the stats that fight</p>
     <p>The battle stats are <strong>record</strong> values, not what the fight installs. The battle loader boosts the record by the fight's class exactly as it does a retail one (<code>MonsterDef::installed_stats</code>, <a href="../subsystems/battle.html">battle</a>):</p>
     <ul class="bullets">
       <li>a scripted fight installs ATK &times;5/4 and both defences &times;2;</li>
@@ -252,7 +252,7 @@ outro = "ash_king_fallen"           # cutscenes.toml: played on the field after 
   <p><code>intro</code> and <code>outro</code> stage the fight on the field. Each names a <a href="expansion-pack-cutscenes.html">cutscene</a>, and neither cutscene may hold a <code>battle</code> or <code>boss</code> step.</p>
   <ul class="bullets">
     <li><strong>An intro</strong> plays when anything calls the fight - a dialogue choice, a quest start, a trigger, a cutscene's <code>boss</code> step - and the fight starts when it ends or is skipped. <code>World::start_expansion_boss</code> starts the cutscene and keeps the boss; the cutscene's end queues the fight.</li>
-    <li><strong>An intro that cannot play gives way.</strong> An intro bound to another map, or one that cannot start, is passed over: the fight starts at once.</li>
+    <li>An intro that cannot play gives way. An intro bound to another map, or one that cannot start, is passed over: the fight starts at once.</li>
     <li><strong>An outro</strong> is queued as the won fight pays out and plays back on the field once the results and the quest's own lines are done.</li>
   </ul>
   <p>The fight's own moments - a phase's banner, music and sound - belong to the <a href="#boss-phases">boss script's phases</a>.</p>

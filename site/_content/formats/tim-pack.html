@@ -46,7 +46,7 @@
 </section>
 
 <section class="doc-section" id="boot-resident-system-ui-instance-raw-toc-entries-0-and-1">
-  <h2>Raw TOC entries 0 and 1: the boot system UI and the GAME OVER page</h2>
+  <h2>Raw TOC entries 0 and 1</h2>
   <p>The two entries at the head of <code>PROT.DAT</code>'s TOC are both TIM-packs. They sit in the region the extraction index space skips - the game's own TOC counts entries 2 higher than this project's extraction, so raw entry <code>p + 2</code> = extraction entry <code>p</code> (see <a href="prot.html#in-ram-toc">PROT TOC</a>).</p>
   <p>They are CDNAME's two head names, and they have different loaders:</p>
   <ul class="bullets">
@@ -85,7 +85,7 @@
 </section>
 
 <section class="doc-section" id="how-we-know">
-  <h2>How we know</h2>
+  <h2>Evidence</h2>
   <details class="disclosure"><summary>Provenance</summary>
     <div class="disclosure-body">
       <p>The retail per-TIM uploader <code>FUN_800198E0</code> (<code>ghidra/scripts/funcs/800198e0.txt</code>) walks the pack with the <code>word_index * 4 + 4</code> arithmetic and uploads each member's CLUT as a flat strip. Member offsets, VRAM placements and the six row-patch shapes are pinned on the real disc, and the engine's boot upload matches retail VRAM captures byte for byte.</p>

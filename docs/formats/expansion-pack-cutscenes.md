@@ -8,9 +8,9 @@ Every hook is the identity with no pack active: no cutscene can start, nothing l
 
 Retail's own cutscenes are field-VM records (MAN partition 2, [`cutscene.md`](../subsystems/cutscene.md#in-engine-3d-opening-the-five-scene-new-game-chain)): camera beats through op `0x45`, actor moves through op `0x23`, inline dialogue, flag ops. A pack could in principle carry such bytecode and run it on the ported VM, but a pack cutscene is a list of named steps run by a small sequencer of its own, for three reasons:
 
-- **A pack never writes a retail story flag.** Field-VM bytecode reaches the flag bank, the scene control block and every placement's script state directly. A step list has no op for any of them; its flags are pack flags ([`expansion-pack-quests.md`](expansion-pack-quests.md#ids-and-namespaces)), exactly as a pack dialogue line's are.
-- **It can be checked as a whole.** Every actor, line, label, track, flag, fight and tile a cutscene names is known before it runs, so the validator refuses a broken one ([Validation](#validation)). Field-VM records reference placements by slot and branch by byte offset; a mistake shows up only when the record runs.
-- **It is written by hand and edited in the workbench.** A step reads as what it does (`move`, `say`, `camera`); the workbench's step-list editor is a form over the same shape.
+- A pack never writes a retail story flag. Field-VM bytecode reaches the flag bank, the scene control block and every placement's script state directly. A step list has no op for any of them; its flags are pack flags ([`expansion-pack-quests.md`](expansion-pack-quests.md#ids-and-namespaces)), exactly as a pack dialogue line's are.
+- It can be checked as a whole. Every actor, line, label, track, flag, fight and tile a cutscene names is known before it runs, so the validator refuses a broken one ([Validation](#validation)). Field-VM records reference placements by slot and branch by byte offset; a mistake shows up only when the record runs.
+- It is written by hand and edited in the workbench. A step reads as what it does (`move`, `say`, `camera`); the workbench's step-list editor is a form over the same shape.
 
 Retail bytecode stays the faithful path for retail's own scenes; nothing here runs on it.
 

@@ -48,7 +48,9 @@ For the map between each track's sound-test id, the scene it plays in and its OS
 
 The SsAPI loader (`FUN_80062410`) verifies `version`; a file with `version != 1` emits `s_This_is_an_old_SEQ_Data_Format_*`.
 
-## SEQ meta events against Standard MIDI
+<a id="seq-meta-events-against-standard-midi"></a>
+
+## Differences from Standard MIDI
 
 ```
                  Standard MIDI File              Legaia SEQ
@@ -95,7 +97,7 @@ carry **no** length field (see below). See `psx_seq::read_vlq`.
 
 ### Meta events
 
-**PSX SEQ meta events have no MIDI variable-length `length` field.** The
+PSX SEQ meta events have no MIDI variable-length `length` field. The
 SsAPI sequencer reads a meta-type byte and then a *fixed* number of payload
 bytes determined by the type. The two meta types that appear in retail data:
 
@@ -220,7 +222,9 @@ Every stream in the disc's SEQ-bearing PROT entries is clean.
 `engine-audio/tests/real_seq_stream_integrity.rs` pins the count of non-clean
 streams at zero, so a parser change that starts truncating tracks fails loudly.
 
-### A meta is a running status
+<a id="a-meta-is-a-running-status"></a>
+
+### Running status after a meta event
 
 The retail decoder `FUN_80063CEC` latches `0xFF` into the channel's
 running-status byte when it reads a meta (`sb v0,0x16(s3)` at `0x80063EE4`),

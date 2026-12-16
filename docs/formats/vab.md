@@ -29,7 +29,9 @@ The header part is therefore `0x20 + 0x800 + 0x200 * ps + 0x200` bytes (`psx_vab
 
 The size table's leading spacer is `0` in all 424 retail VABs (asserted by the disc-gated `corpus_vag_spacer` test). It is **not** a master pitch or sample-rate shift; `VabReport::vag_table_spacer` surfaces the raw value only.
 
-## Where VABs sit on disc
+<a id="where-vabs-sit-on-disc"></a>
+
+## Location on the disc
 
 - The dominant carrier is the [scene-VAB-prefixed streaming](scene-bundles.md) shape: a 4-byte chunk header, then the VAB, split across two chunks ([below](#a-vab-is-carried-as-two-chunks-and-the-bodies-are-the-second)).
 - A scan of each entry's own sectors finds 424 `VABp` headers across 219 PROT entries. Exactly **one** entry is a multi-bank archive - extraction `0891` (`monster.snd`), holding 206 banks. Every other carrier holds exactly one.
@@ -37,7 +39,9 @@ The size table's leading spacer is `0` in all 424 retail VABs (asserted by the d
 - Extraction `0889` and `0890` hold 1 and 0 banks. Counts of 207 and 203 for them, and whole-corpus figures of 1191 headers / 239 entries, come from the `toc[p+5] - toc[p+3] + 4` window running on into `0891` ([`prot.md`](prot.md#tocp5---tocp3--4-is-not-an-entrys-size)).
 - CDNAME block names can mislead; trust the `VABp` magic over the surrounding block name.
 
-## A VAB is carried as two chunks, and the bodies are the second
+<a id="a-vab-is-carried-as-two-chunks-and-the-bodies-are-the-second"></a>
+
+## Header and body chunks
 
 The 4-byte word in front of `pBAV` is a [DATA_FIELD](data-field.md) chunk header
 `(type << 24) | payload_len` with type `0x00`, and its payload length is the
@@ -69,7 +73,7 @@ carriage is asserted over every top-level VAB by the disc-gated
 `crates/vab/tests/corpus_chunk_carriage.rs`. The body chunk's type byte is
 `0x01` in almost every case and `0x03` in ten.
 
-**Why this matters to a reader.** `psx_vab::parse` walks straight on from the
+Why this matters to a reader. `psx_vab::parse` walks straight on from the
 size table, so the `byte_offset` it reports for each VAG body is that chunk
 header's address, not the body's - four bytes early wherever the body chunk
 comes next. The data shows it directly: an SPU-ADPCM block's high nibble is a
@@ -84,7 +88,9 @@ Six entries - `0886`, `1058`, `1059`, `1063`, `1064`, `1065` - put the SEQ chunk
 small-alignment probe recovers it. Anything that indexes a VAG body out of a
 stream entry has to walk the chunks.
 
-### Two wrongs that cancel, and the six entries where they do not
+<a id="two-wrongs-that-cancel-and-the-six-entries-where-they-do-not"></a>
+
+### Six entries with matching offsets
 
 The skew has a twin on the consumer side, and the pair is why neither was
 visible. A caller that parses at the VAB (`parse(entry, 4)`) gets spans that are
@@ -143,7 +149,9 @@ the boot image stages it: PROT `0895` reads one sector of raw TOC `0x37D`
 `legaia_container_formats::vab_multi_bank`; the whole entry accounts structurally in
 [`byte-accounting.md`](../tooling/byte-accounting.md).
 
-## Program slots vs packed tone pages
+<a id="program-slots-vs-packed-tone-pages"></a>
+
+## Program slots and tone pages
 
 The 128-slot `ProgAtr` table is indexed by **program number** - the value a SEQ ProgramChange or an SFX descriptor names. The tone-attribute region that follows is **packed**: one 16-tone page per *used* program (`ProgAtr.tones != 0`), `ps` pages total, in slot order. A program number therefore resolves to its page by **rank among the used slots**, not by its own value.
 
@@ -157,14 +165,18 @@ The alias is **silent for the score**, though. A note-on searches the page for c
 Real BGM selects gap slots (PROT 868 program 5, PROT 996 program 19; `engine-audio/tests/real_seq_program_change_coverage.rs` pins the census), and a breakpoint census of PROT 996 (`uru`, BGM `2008`) sees the program-19 note reach no voice allocation between its neighbours'.
 The engine keys from `VabProgram::key_range_tones`, the first `key_tones` rows. A program-change past the last used slot, where retail's index runs beyond the tone region, is left an empty page.
 
-## Tone attributes the engine uses (and the ones it can ignore)
+<a id="tone-attributes-the-engine-uses-and-the-ones-it-can-ignore"></a>
+
+## Tone attributes
 
 Each 32-byte tone (`VagAtr`) carries the standard Sony fields. A disc-wide census of every tone (424 banks, ~23k tones; `engine-audio/tests/real_vab_tone_attributes.rs`) fixes which the retail data actually populates:
 
 - **Used by playback:** `vol`/`pan` (mix), `center`/`shift` (key → pitch), `min`/`max` (note range → tone select), `adsr1`/`adsr2` (envelope), and **`pbmin`/`pbmax`** - the per-tone pitch-bend range in semitones (`pbmin` down, `pbmax` up). Only some tones carry a non-zero range; the common value is 2 (the GM-default ±2 semitones), with a few at 4/12/24/40. The sequencer scales a `0xEn` wheel event by the **sounding tone's** range (`VabBank::bent_pitch`), so a `(0, 0)` tone does not bend above centre - see [`subsystems/audio.md`](../subsystems/audio.md).
-- **Always zero in retail (no consumer needed):** `vibw`/`vibt` (vibrato) and `porw`/`port` (portamento) are zero on every tone, so the from-scratch voice model needs no LFO.
+- Always zero in retail (no consumer needed): `vibw`/`vibt` (vibrato) and `porw`/`port` (portamento) are zero on every tone, so the from-scratch voice model needs no LFO.
 
-### `center` / `shift` are the whole of the pitch, rate included
+<a id="center--shift-are-the-whole-of-the-pitch-rate-included"></a>
+
+### Sample rate in `center` / `shift`
 
 `center` is the key at which the tone plays back at **unity** - SPU pitch
 `0x1000`, 44.1 kHz - and `shift` raises that by `shift/128` of a semitone

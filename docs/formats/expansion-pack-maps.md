@@ -1257,7 +1257,7 @@ floor on the same frame.
 
 The ground moves as retail's does, which fixes three things:
 
-- **Walk height moves with it.** The party stands on the drawn surface and
+- Walk height moves with it. The party stands on the drawn surface and
   rides it; a walkable floor wants a small swing (the validator warns past
   24 units).
 - **The edge tilts.** A ground vertex takes its corner tile's rung, so a
@@ -1743,7 +1743,7 @@ once, with no streaming.
   animation, not vertex motion): the terrain draws through baked
   decoration cells, which neither host deforms per frame, so a
   [ground motion](#living-ground) cannot reach it.
-- **Camera preset on an in-world entry.** A map entered through an entrance
+- Camera preset on an in-world entry. A map entered through an entrance
   or a Travel pick keeps the follow camera's distance; the map's `camera`
   preset applies on a host's direct entry (`--map`, a pack map row in the
   play page's scene list).

@@ -42,7 +42,9 @@ the first word that is not an in-image VA, so in the six heads whose stacked
 tables are one zero word apart (0917, 0930, 0941, 0943, 0952, 0966) it bounds
 only the first table.
 
-### The regions are not laid out head-to-tail
+<a id="the-regions-are-not-laid-out-head-to-tail"></a>
+
+### Region order
 
 "Head table, then code, then everything above the last function is data" does
 not hold for at least two images. PROT 0943 (`cast_curse`)
@@ -76,7 +78,9 @@ slot is `addiu sp, sp, +F` for the same `F`. This is the partition
 rule: a frameless leaf, an early `jr ra` inside a body, and a `jr ra` word that
 is data in the image's tail.
 
-### It does not find a frameless arm, and the head table does
+<a id="it-does-not-find-a-frameless-arm-and-the-head-table-does"></a>
+
+### Frameless functions
 
 Frame matching answers "where does this body end", not "where do bodies
 start": a **frameless leaf** has no prologue, so nothing in the scan names it.
@@ -123,7 +127,9 @@ addresses the module's own code computes. That is the whole of the evidence,
 and it is why the band needs no length field, no terminator scan and no
 entropy test.
 
-### `+0x02` is reserved, not a flags word
+<a id="0x02-is-reserved-not-a-flags-word"></a>
+
+### Reserved halfword `+0x02`
 
 A record header of the shape `[i16 model_sel][u16 ?]` reads as a flags word by
 default, and that default is not a measurement. Nothing reads `+0x02`:
@@ -144,7 +150,9 @@ records. The four Rust structs that carry the halfword
 `legaia_engine_core::world::ambient::AmbientPart`,
 `legaia_engine_vm::battle_burst::BurstRecord`) name it `reserved` too.
 
-### Resolving the pointer a spawn call is handed
+<a id="resolving-the-pointer-a-spawn-call-is-handed"></a>
+
+### Spawn-call pointers
 
 Retail does not always form the pointer as a `lui`/`addiu` pair in `$a2` just
 above the call. The walk
@@ -161,7 +169,7 @@ three further shapes:
   while it follows `s0`-`s8` it reaches up to 256 words back, because no call
   can clobber a saved register. PROT 0912 forms `0x801F852C` with a `lui s4`
   at `0x801F6C38` and completes it fifty-nine words down.
-- **`switch` arms into one call.** PROT 0957's arms each load `$a2` in the
+- `switch` arms into one call. PROT 0957's arms each load `$a2` in the
   delay slot of a `j` to the shared `jal FUN_80050ED4` at `0x801F7F08`. Every
   `j` inside the image's own code that lands on the call, or up to three words
   above it with nothing between writing `$a2` or transferring control,
@@ -186,7 +194,9 @@ resolve to 14, 44 and 23 records, and five records whose only call sits outside
 every framed body of the image are not named (three in PROT 0909, one each in
 0939 and 0964 - an inherited fragment's calls).
 
-### The filters, and which of them retail exercises
+<a id="the-filters-and-which-of-them-retail-exercises"></a>
+
+### Filters
 
 | Filter | What it excludes | Resolved values it drops across the band |
 |---|---|---|
@@ -248,7 +258,9 @@ and the third is a fallback the first two outrank:
 | an armed `0x19` / `0x1B` | its paired `0x18` / `0x1A` loaded a counter carrying bit `0x4000`, which makes the branch back to the saved PC unconditional |
 | `0x09` WAIT with operand `0x0FFF` | 4095 frames is over a minute, which no cast or summon part is on screen for - the actor is gone before the counter runs out |
 
-### The maximal WAIT is a fallback, not a terminator
+<a id="the-maximal-wait-is-a-fallback-not-a-terminator"></a>
+
+### Maximal WAIT
 
 The third row is weaker than the other two and is treated as such. `WAIT`
 retires like any other instruction once its counter expires, so nothing in the
@@ -272,21 +284,21 @@ bytes and not a donor's.
 Five details decide whether this reproduces the measured extents or misses
 them:
 
-1. **Round the end up to 4.** The records are word-aligned, so a program whose
+1. Round the end up to 4. The records are word-aligned, so a program whose
    last halfword lands mid-word is followed by one halfword of padding. Without
    this step the walk misses by exactly 4 bytes on a large minority of records.
-2. **HALT outranks the idle loop.** Most records that idle-loop still emit the
+2. HALT outranks the idle loop. Most records that idle-loop still emit the
    record's `HALT` in the very next halfword, and the record ends after the
    `HALT`. So an armed loop ends the program only when a `HALT` does not follow
    it immediately.
-3. **Chain, don't assume one record per pointer.** Above the highest credited
+3. Chain, don't assume one record per pointer. Above the highest credited
    record the bytes often keep reading as `[header][program]`, and those are
    records the consumer reaches by some other route. The parser keeps them in
    `chained_records`, apart from the pointer-credited ones.
-4. **Fall back to the last maximal WAIT.** The section above: where the walk
+4. Fall back to the last maximal WAIT. The section above: where the walk
    dies with no terminator, the last `0x09 0x0FFF` it stepped over bounds the
    record.
-5. **A `HALT` a forward branch jumps is not the end.** Ten `0x2F` sub-ops are
+5. A `HALT` a forward branch jumps is not the end. Ten `0x2F` sub-ops are
    conditional branches whose taken side adds a displacement
    ([`move-vm-overlay-ext.md`](../subsystems/move-vm-overlay-ext.md#the-ten-conditional-branch-arms)),
    and the pool-headroom guard `2F 37 <n> 0001` exists to skip the `HALT`
@@ -321,7 +333,9 @@ That asymmetry is what makes the figure usable by the two consumers below. An
 over-claim would retire real code from the dump worklist; a stall only leaves
 an extent for the pointer bound that already exists.
 
-### The chain stops at zero padding
+<a id="the-chain-stops-at-zero-padding"></a>
+
+### Zero padding
 
 A chained record needs no pointer, so the only thing that stops the chain is
 bytes that no longer read as `[header][program]` - and zero bytes do read that

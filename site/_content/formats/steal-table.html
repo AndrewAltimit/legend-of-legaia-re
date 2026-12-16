@@ -17,9 +17,9 @@
     <dt>Used by</dt><dd><a href="../monsters.html">Enemy table</a> (steal column), <a href="../tooling/randomizer.html">Randomizer</a>, <a href="../tooling/rom-patcher.html">ROM patcher</a></dd>
   </dl>
   <aside class="callout callout-trap">
-    <p class="callout-title">Two traps</p>
-    <p><strong>The table is not in the monster record.</strong> The monster record's reward block carries only gold / exp / drop, so every attempt to find the steal item by scanning monster records was structurally doomed.</p>
-    <p><strong>Field order is <code>[chance, item]</code>.</strong> The two bytes are stored chance-first, the <em>reverse</em> of the drop pair in the monster record. Read it item-first and every chance shifts by one monster.</p>
+    <p class="callout-title">Reading the table</p>
+    <p>The table is not in the monster record. The monster record's reward block carries only gold / exp / drop, so every attempt to find the steal item by scanning monster records was structurally doomed.</p>
+    <p>Field order is <code>[chance, item]</code>. The two bytes are stored chance-first, the <em>reverse</em> of the drop pair in the monster record. Read it item-first and every chance shifts by one monster.</p>
   </aside>
 </section>
 
@@ -58,12 +58,12 @@
 </section>
 
 <section class="doc-section" id="when-a-steal-happens">
-  <h2>When a steal happens</h2>
+  <h2>Steal conditions</h2>
   <p>Two routines on the disc read the table, and nothing else does. The <code>lui</code> / <code>addiu</code> pair forming <code>0x80077828</code> occurs exactly twice across <code>SCUS_942.54</code> and every PROT entry (<code>find-gp-relative-refs.py --va 0x80077828 --prot</code>): at <code>0x8004B53C</code> in <code>SCUS_942.54</code> and at <code>0x801F79F0</code> in PROT 0941.</p>
-  <h3 id="the-steal-attack">The steal attack</h3>
+  <h3 id="the-steal-attack">Steal attack</h3>
   <p>The steal is not a command and does not happen on the hit. The battle animation commit <code>FUN_8004AD80</code> rolls it as a slain monster finishes its knockdown fall, under these rules:</p>
   <ul class="bullets">
-    <li><strong>One attempt per attacking action.</strong> Only the <strong>first</strong> monster each attacking action fells gets a roll: a one-shot latch is set before the killer is even looked at, so a kill by someone without the Evil God Icon spends that action's attempt. The battle state machine re-arms the latch at the end of every attack chain.</li>
+    <li>One attempt per attacking action. Only the <strong>first</strong> monster each attacking action fells gets a roll: a one-shot latch is set before the killer is even looked at, so a kill by someone without the Evil God Icon spends that action's attempt. The battle state machine re-arms the latch at the end of every attack chain.</li>
     <li><strong>Who can steal.</strong> The killer must have used Attack and wear the icon.</li>
     <li><strong>The roll.</strong> <code>rand() % 100 &lt; chance</code>, with the chance doubled when any living party member has the Bronze Book's <em>Items Up</em>.</li>
     <li><strong>A full stack.</strong> A stack already at 99 drops the steal silently.</li>
@@ -91,10 +91,10 @@
     <li>A stack already at <code>99</code> drops the steal silently: no caption, no item.</li>
   </ul>
   <aside class="callout callout-trap">
-    <p class="callout-title">Trap: a byte scan for a store to <code>+0x27</code> finds only the set</p>
+    <p class="callout-title">A byte scan for a store to <code>+0x27</code> finds only the set</p>
     <p>The clear's displacement is <code>0x16</code>, off a base register that already carries <code>+0x11</code>, so a search for the latch's own offset misses the writer that re-arms it.</p>
   </aside>
-  <h4 id="steal-caption">The caption</h4>
+  <h4 id="steal-caption">Caption</h4>
   <p>On success the caption is composed into <code>0x80077A08</code>:</p>
   <ol class="bullets">
     <li>template <code>0x80077A64</code> copied by <code>FUN_8003CA78</code>;</li>
@@ -103,7 +103,7 @@
   </ol>
   <p>The arm stores the buffer into <code>0x800774AC</code> - the <code>+0x14</code> payload pointer of screen-element record 91 (<code>0x80077498</code>) - raises HUD element <code>0x5B</code> (<code>FUN_801D8DE8(0x5B, 0)</code>), writes <code>ctx[+0x18] = 0x5B</code>, and adds the item with <code>FUN_800421D4(id, 1)</code>.</p>
   <p>Record 91 is the full-width bar that slides from <code>(16, 236)</code> up to the active-actor bar's seat <code>(16, 194)</code>, width 288 - the bottom bar the <code>player_steal_skeleton_banner</code> capture shows the line in.</p>
-  <h3 id="stolen-band">The stolen band: PROT 0941 and the thief's return</h3>
+  <h3 id="stolen-band">Stolen-item display (PROT 0941)</h3>
   <p>The same arm also returns loot. PROT 0941's enemy Steal (<code>0x51</code>, <code>FUN_801F730C</code>) is the band's writer: the item a thief took lands at <code>0x801C8FE0 + (seat - 3) * 4</code>.</p>
   <table>
     <thead><tr><th>What the thief stole from</th><th>Store site</th><th>Return caption</th></tr></thead>
@@ -116,7 +116,7 @@
 </section>
 
 <section class="doc-section" id="how-we-know">
-  <h2>How we know</h2>
+  <h2>Evidence</h2>
   <p>Two independent checks pin the table:</p>
   <ul class="bullets">
     <li><strong>A live capture.</strong> Pinned from a live player-steal RAM capture (Evil God Icon equipped; the <code>player_steal_skeleton_pre</code> / <code>_banner</code> save pair): the Skeleton (monster id <code>13</code>) entry at <code>0x80077842</code> is <code>1e 8a</code> = <strong>30% Incense</strong>, exactly the steal the in-battle banner shows.</li>
@@ -129,11 +129,11 @@
 </section>
 
 <section class="doc-section" id="retail-steal-capture">
-  <h2>Watching it in the retail game</h2>
+  <h2>Observing it in the retail game</h2>
   <p>An emulator probe confirms the roll and the doubling as read from the disassembly, and adds the latch's clear, which the disassembly-only reading of the arm had missed.</p>
   <p>The PCSX-Redux probe (<a href="https://github.com/AndrewAltimit/legend-of-legaia-re/blob/main/scripts/pcsx-redux/autorun_w7c_steal_oracle.lua" target="_blank" rel="noopener"><code>autorun_w7c_steal_oracle.lua</code></a>) exec-breaks every step of the branch in the retail <code>party_basic_attack_vs_gobu_gobu</code> battle - Vahn alone against one Gobu Gobu, monster id <code>4</code>, steal row <code>[30, 0x78]</code> - with read-watches on the table and write-watches on the bag and on the latch.</p>
   <aside class="callout callout-warn">
-    <p class="callout-title">Every run writes two synthetic gates</p>
+    <p class="callout-title">Synthetic gates</p>
     <p>The enemy's HP is set to <code>1</code> so Vahn's queued Attack kills it, and Vahn's record word <code>+0xF4</code> gets bit <code>0x10000</code> (passive <code>0x10</code>, Steal Attack - the bit an equipped Evil God Icon provides) because the state's party carries no steal accessory. Every result rests on them.</p>
     <p>Where a row says <em>forced</em>, the probe overwrites the <code>rand() % 100</code> value in <code>v0</code> at the compare (<code>0x8004B580</code>) to probe the boundary. <em>Natural</em> rows leave the BIOS <code>rand()</code> alone and vary only the vsync the Begin press lands on.</p>
   </aside>
@@ -159,9 +159,9 @@
       <li><strong>Table reads.</strong> The table is read twice per roll - chance at <code>0x8004B54C</code>, item at <code>0x8004B5B8</code> - and a third time at <code>0x8004B608</code> for the caption's item token; nothing else reads it during the battle.</li>
       <li><strong>The bag.</strong> <code>FUN_80042F4C</code> receives the item id and answers <code>0</code> for an item the bag does not hold (not <code>99</code>, so the steal proceeds). <code>FUN_800421D4(0x78, 1)</code> then writes the first empty slot's id byte and count byte (<code>0x800422BC</code>, <code>0x80042300</code>) - slot 1 here, since slot 0 was the only occupied one. The battle's ordinary drop lands in the next slot later, from <code>ra 0x8004F610</code>.</li>
       <li><strong>The caption.</strong> HUD element <code>0x5B</code> is raised (<code>FUN_801D8DE8(0x5B, 0)</code>) with its payload pointer <code>0x800774AC</code> aimed at the composed buffer <code>0x80077A08</code>.</li>
-      <li><strong>The latch is set first.</strong> <code>ctx[+0x27]</code> is set to <code>1</code> at <code>0x8004B3E4</code> before any other gate, so a kill by a killer without the passive also spends it (<code>steal_nobit</code>).</li>
-      <li><strong>The latch is cleared per strike chain.</strong> A write-watch on the byte catches <code>sb zero,0x16(s5)</code> at <code>0x801E3A84</code> in the battle-action state machine <code>FUN_801E295C</code> (PROT 0898, <code>s5 = ctx + 0x11</code> from <code>0x801E2994</code>). It is the delay slot of the arm at <code>0x801E3A70</code> that moves an actor's strike loop (<code>0x1E</code>) on to its recovery wait (<code>0x1F</code>), and it fires at the end of <strong>every</strong> strike chain, the monster's included (twice in each run above before Vahn's kill).</li>
-      <li><strong>A second state shows the re-arm.</strong> In <code>arts_input_start_gala_nail</code> (two Gobu Gobus at HP <code>1</code>, capture <code>steal_multi</code>) Gala's kill sets the latch at vsync 1037 and the same store clears it - old value <code>1</code>, new <code>0</code> - at vsync 2363, when the next strike chain ends.</li>
+      <li>The latch is set first. <code>ctx[+0x27]</code> is set to <code>1</code> at <code>0x8004B3E4</code> before any other gate, so a kill by a killer without the passive also spends it (<code>steal_nobit</code>).</li>
+      <li>The latch is cleared per strike chain. A write-watch on the byte catches <code>sb zero,0x16(s5)</code> at <code>0x801E3A84</code> in the battle-action state machine <code>FUN_801E295C</code> (PROT 0898, <code>s5 = ctx + 0x11</code> from <code>0x801E2994</code>). It is the delay slot of the arm at <code>0x801E3A70</code> that moves an actor's strike loop (<code>0x1E</code>) on to its recovery wait (<code>0x1F</code>), and it fires at the end of <strong>every</strong> strike chain, the monster's included (twice in each run above before Vahn's kill).</li>
+      <li>A second state shows the re-arm. In <code>arts_input_start_gala_nail</code> (two Gobu Gobus at HP <code>1</code>, capture <code>steal_multi</code>) Gala's kill sets the latch at vsync 1037 and the same store clears it - old value <code>1</code>, new <code>0</code> - at vsync 2363, when the next strike chain ends.</li>
     </ul>
   </div></details>
   <details class="disclosure"><summary>The capture in brief</summary><div class="disclosure-body">

@@ -35,7 +35,7 @@
 </section>
 
 <section class="doc-section" id="contents">
-  <h2>What is inside</h2>
+  <h2>Contents</h2>
   <p>Behind the TOC, two discernable patterns:</p>
   <ol class="bullets">
     <li>A memory-bus test pattern (alternating bit-walk values used to validate RAM during development).</li>
@@ -45,12 +45,12 @@
 </section>
 
 <section class="doc-section" id="treatment">
-  <h2>How the tools treat it</h2>
+  <h2>Use by the tools</h2>
   <p>Skipped by the categorize pipeline (the sweep that classifies every archive entry by format). Not interesting for either preservation or the engine port - but knowing it is inert saves anyone else from digging through it, and it keeps the <a href="pochi.html">pochi-fill slots</a> company as the disc's other developer-placeholder pattern.</p>
 </section>
 
 <section class="doc-section" id="annex">
-  <h2>The DMY.DAT annex - spare room for patched discs</h2>
+  <h2>Patcher annex</h2>
   <p>Because nothing reads it, <code>DMY.DAT</code> is the largest stretch of the disc a patch can overwrite without breaking anything. The <a href="../tooling/randomizer.html">patcher</a>'s equipment editor uses it when a rebuilt <a href="battle-data-pack.html#parking-the-records-in-dmydat">player battle file</a> outgrows its <code>PROT.DAT</code> slot - a weapon model transplanted into another character's file, or the Super Arts Pack's animation block.</p>
   <p>The file's first <code>0x8000</code> bytes (header, <code>record[0]</code>, descriptor table) stay in the PROT entry; the grown slot region is parked here, with the descriptor offsets pointing into <code>DMY.DAT</code>. The retail loader streams by offset from the entry's start LBA and never bounds a file by its TOC span, so it follows the offsets across without modification.</p>
   <ul class="bullets">

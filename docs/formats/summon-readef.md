@@ -1,4 +1,6 @@
-# summon.dat / readef.DAT - battle side-band streaming slots
+<a id="summondat--readefdat---battle-side-band-streaming-slots"></a>
+
+# summon.dat / readef.DAT streaming slots
 
 `\data\battle\summon.dat` and `\data\battle\readef.DAT` are the two files the battle streams from disc *while a fight is running* (CDNAME block `bat_back_dat`). Each is a flat array of fixed `0x10800`-byte (33-sector) slots. A slot holds one of four things: a texture page with its palette rows, a summon creature's actor record, a big summon's raw palette + page + part pool, or a party member's art-animation `"ME"` archive. The action id of the cast or turn picks a group of three or four consecutive slots.
 
@@ -32,7 +34,9 @@ flowchart TD
     buf --> me["ME archive -> art entry +0x88 stream"]
 ```
 
-## PROT entries and how the dev paths resolve
+<a id="prot-entries-and-how-the-dev-paths-resolve"></a>
+
+## PROT entries and paths
 
 The battle overlay's streaming handler `FUN_801F17F8` opens both files via the
 file-open shim `FUN_800558FC(path, 0, 0, prot_index)`:
@@ -232,7 +236,9 @@ above. `FUN_801F17F8` has two call sites, both SCUS (`0x8004E62C` inside
 `FUN_8004E568`, and `0x80052750` inside the battle scene loader
 `FUN_800520F0`).
 
-### The consumer, and why the set is closed
+<a id="the-consumer-and-why-the-set-is-closed"></a>
+
+### Consumer
 
 `*0x8007BD74` has **twelve** references disc-wide (`find-gp-relative-refs.py
 --va 0x8007bd74 --prot`, 1234 images: SCUS and the 1233 PROT entries): the writer + its sibling derivation in
@@ -264,7 +270,9 @@ as a texture, because bases `0x00/0x03/0x06/0x09` (groups 0..3) fail both of
 its range tests (`sltiu v0,v1,0x42` at `0x801F1500`, `addiu v0,v1,-0xc` /
 `sltiu v0,v0,0x2b` at `0x801F1508`).
 
-### The cast band requests no slot
+<a id="the-cast-band-requests-no-slot"></a>
+
+### Cast modules
 
 The slot-B modules `0903..0966` originate no request: zero `jal 0x80055b4c`,
 zero references to `*0x8007BD74`, and zero stores with immediate `0x26B`,
@@ -276,7 +284,9 @@ actor record. (Positive control for that negative: the same sweep finds 34
 byte is written only by `FUN_801E295C` case `0x32` (`0x801E49E4`) and by
 `FUN_801DABA4`.
 
-### Group 3 is decoded, and the seat gate is what decides it
+<a id="group-3-is-decoded-and-the-seat-gate-is-what-decides-it"></a>
+
+### Group 3
 
 The ME read is gated to party seats `0..2`: `sltiu v0,s3,0x3` /
 `beq v0,zero` at `0x8004B6F0`/`0x8004B6F4` skips the whole block for seat
@@ -289,7 +299,9 @@ finds char 4 at seat 1 in one state (a Terra-in-party battle), so readef group
 
 ## Slot formats
 
-### Every slot is transferred whole, and most end in fill
+<a id="every-slot-is-transferred-whole-and-most-end-in-fill"></a>
+
+### Slot size and fill
 
 The stream SM reads a slot as a fixed `0x10800`-byte span, never as "the content
 length". `FUN_801F17F8` stage 1 turns the slot index into a byte seek with
@@ -420,7 +432,9 @@ every creature's palette lands on CLUT row `486` and its page at `(448, 256)`,
 over whatever monster species held slot 2; a cast's own CLUT cyclers address
 that row by value (`engine-session::battle_stage::SUMMON_CREATURE_TEX_SLOT`).
 
-#### The stat head is the summon body
+<a id="the-stat-head-is-the-summon-body"></a>
+
+#### Stat head
 
 Between the two it calls `FUN_80054CB0(record, 4)` (`0x801F1D1C`): the monster
 record -> actor copy, with seat `4`, which is actor slot `3 + 4` = 7. The
@@ -573,7 +587,7 @@ no word / `j` / branch / materialisation), and slot B is loaded for the
 `summon.dat` bands. So on a readef-band cast the `base+1` actor record
 arrives in `*0x8007BD74` and nothing reads it.
 
-**No record on the disc names those three groups, and Element Change writes them.**
+No record on the disc names those three groups, and Element Change writes them.
 The census below sweeps every LZS-decoded record in the PROT 0867 archive: `+0x1C` never
 takes the values 19, 20 or 21. PROT 0964's `0xAF` body stores it at runtime:
 `record[+0x1C] = roll + 0x13` on the first monster's record
@@ -584,7 +598,9 @@ Rogue's seat through Rogue Flame (`ram` of a `rugi_rogue_pre_rogue_flame` run re
 `ctx[+0x277] = 63`, enemy record `+0x1C = 21`, and `0x801C9358` equal to the stream
 buffer). Parser: `summon_readef::parse_readef_creature`.
 
-### Which monsters name which readef group
+<a id="which-monsters-name-which-readef-group"></a>
+
+### Monsters and readef groups
 
 `readef.DAT`'s 78 slots are 26 three-slot groups, and a monster record's
 `+0x1C` is the group index (`legaia_actor_formats::monster_archive::MonsterRecord::readef_group`;

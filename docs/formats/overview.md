@@ -87,7 +87,9 @@ A page may mix levels, and the better ones rate per field rather than per page: 
 | [Standalone TIM-pack](tim-pack.md) | Confirmed | A second reader for the same pack, entered four bytes early at the `TIM_LIST` chunk header. |
 | [Field-pack](field-pack.md) | Confirmed | **Not a format.** `0x01059B84` is a `TIM_LIST` chunk header wrapping a pack of one scene's TIMs. |
 
-### One pack, two readers
+<a id="one-pack-two-readers"></a>
+
+### Pack format readers
 
 There is one pack format. [`pack.md`](pack.md) reads it at offset 0 (the bare form). [`tim-pack.md`](tim-pack.md) reads it four bytes in, past a `(TIM_LIST << 24) | size` chunk header - which is what its `word_index * 4 + 4` member offset and its `marker == 0x01` test both encode. The "field-pack" is that same chunk header on a scene's texture pack. `categorize` classifies an entry by which form it is (`data_field_streaming` for chunk-headered carriers, `pack` for bare ones), so the `field_pack` and `tim_pack` classes are empty against the retail disc. The former effect bundle (`0x02018B0C`, [`effect.md`](effect.md)) is the same misreading on a type-`0x02` chunk: a pack of 29 TMDs.
 

@@ -15,7 +15,9 @@ NPC TMDs sample these slots via CBA cells `0x77C0..0x77CF`.
 The actual contents are **scene-specific**: each town/area embeds its
 own row-479 TIMs with the NPC palettes for that scene.
 
-## How the TIMs sit on disc
+<a id="how-the-tims-sit-on-disc"></a>
+
+## Layout on the disc
 
 Within a scene's [`scene_tmd_stream`](scene-bundles.md) PROT entries
 (e.g. `0006_town01.BIN`), each row-479 TIM lives inside a type-`0x01`
@@ -94,7 +96,9 @@ full TIMs' slots 8..14 and the town01 prim keep-ratio collapses from
 99.3% to 78.6% (the four "field intersection" NPC TMDs lose their
 palette anchor).
 
-## What retail's dispatcher does instead
+<a id="what-retails-dispatcher-does-instead"></a>
+
+## Retail dispatch
 
 The retail engine uploads these TIMs only during **battle init**, via
 the `FUN_800520F0` → `FUN_8001FA88` → `FUN_8001FE70` chain. The
@@ -120,7 +124,9 @@ over-reading entry size, and `FUN_8001FE70` reaches it when it walks
 entry 0007. See
 [`scene-bundles.md`](scene-bundles.md#one-entry-one-stream-the-falsified-two-list-shape).
 
-## Engine port: field-mode vs battle-mode dispatch
+<a id="engine-port-field-mode-vs-battle-mode-dispatch"></a>
+
+## Field and battle dispatch in the port
 
 `SceneResources::build_targeted_with_options(..., kind:
 SceneLoadKind::Field)` mimics retail's lazy upload by excluding
@@ -150,7 +156,9 @@ Row 479 starts at byte offset `0xEF800` (= `479 * 2048`). Slicing 32
 bytes at `0xEF800 + slot * 32` gives one CLUT slot. See
 [`docs/tooling/mednafen-automation.md`](../tooling/mednafen-automation.md).
 
-## Boot-resident strip band (rows 510/511)
+<a id="boot-resident-strip-band-rows-510511"></a>
+
+## Boot palettes (rows 510/511)
 
 Rows **510 and 511** look superficially like another NPC-palette band
 but are a **different mechanism entirely**: they hold the flat-strip

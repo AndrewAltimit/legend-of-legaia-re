@@ -32,7 +32,9 @@ flowchart LR
 
 Each of `.PCH`, prescript and bundle starts at offset 0 of its own entry. Readings that place one of them "at `+0x800`" or "at `+0x1000`" of a neighbour come from the superseded over-reading entry size ([`prot.md`](prot.md)); the `.MAP` slot is in [`field-map.md`](field-map.md).
 
-## scene_tmd_stream - bare-TMD prefix
+<a id="scene_tmd_stream---bare-tmd-prefix"></a>
+
+## scene_tmd_stream: battle backdrop
 
 The battle-stage backdrop entry: 182 of the disc's 1233 PROT entries. Walked by `FUN_8001FE70` (the battle-init custom walker), **not** by `FUN_8002541C` / `FUN_8001F05C`, even though the chunk-header packing matches the standard format.
 
@@ -53,7 +55,9 @@ Detection (`scene_tmd_stream::detect`):
 6. `size` is 4-aligned and at least `12 + nobj * 28`; `4 + size <= buf.len()`.
 7. The tail at `4 + size` yields at least one chunk with a known type byte, or a terminator.
 
-### Streaming tail - `FUN_8001FE70` walker
+<a id="streaming-tail---fun_8001fe70-walker"></a>
+
+### Tail walker (`FUN_8001FE70`)
 
 Each tail chunk header packs `(type << 24) | (size & 0x00FFFFFF)`. The walker (`FUN_8001FE70`, called from battle init `FUN_800513F0`) dispatches:
 
@@ -70,7 +74,9 @@ The type bytes mean something different from the standard dispatcher: in `FUN_80
 
 <a id="one-entry-one-stream-the-falsified-two-list-shape"></a>
 
-### One entry, one stream
+<a id="one-entry-one-stream"></a>
+
+### Streams per entry
 
 An entry holds **exactly one** `[chunk0 TMD][type-0x01 TIM chunks][terminator]` stream, then zero padding. `0006_town01.BIN`:
 
@@ -90,7 +96,9 @@ Not a "two-list" / concatenated-sub-streams shape: the "second sub-stream at `0x
 
 The engine's field-mode loader uses `battle_tim_chunks` to **skip** these battle-only TIMs. The row-479 NPC palettes are not field-resident, matching retail.
 
-### The leading TMD is a half shell, and retail draws it twice
+<a id="the-leading-tmd-is-a-half-shell-and-retail-draws-it-twice"></a>
+
+### Leading mesh
 
 Rendered alone, the TMD is half a bowl: a sky dome, a distant mountain ring and a far ground ring, cut along a plane through the origin. That is what the entry authors, not a truncated parse. `FUN_800513F0` registers the TMD once and links **two** background actors to it, the second under a per-stage transform that closes the circle.
 
@@ -122,7 +130,9 @@ for c in scene_tmd_stream::battle_tim_chunks(&buf) {
 }
 ```
 
-## scene_vab_stream - VAB-prefix
+<a id="scene_vab_stream---vab-prefix"></a>
+
+## scene_vab_stream: music track with a VAB prefix
 
 The same outer wrapper as `scene_tmd_stream`, with a Sony VAB sound bank in the leading chunk. It is the largest distributed-VAB carrier: 218 of the 1233 PROT entries.
 
@@ -152,7 +162,9 @@ if let Some(s) = scene_vab_stream::detect(buf) {
 }
 ```
 
-## scene_v12_table - the per-scene `.PCH` walk-on trigger sidecar
+<a id="scene_v12_table---the-per-scene-pch-walk-on-trigger-sidecar"></a>
+
+## scene_v12_table: walk-on triggers (`.PCH`)
 
 A four-kind sub-table directory carrying the scene's walk-on tile-trigger records; dev filename `DATA\FIELD\<scene>.PCH`. 97 PROT entries match, one per scene, with zero false positives across the corpus. Full reference: [`scene-v12-table.md`](scene-v12-table.md).
 
@@ -176,7 +188,9 @@ Records are grouped by their third byte (`b2`) into scene regions, and the last 
 
 The entry is exactly one `0x800`-byte sector in all 97 cases, so `0x800` is one past its end. The prescript that appears "at `+0x800`" is the next PROT entry ([scene_event_scripts](#scene_event_scripts---prescript-only)); parse it with `scene_v12_table::parse_prescript_entry` against the successor's own bytes.
 
-## scene_asset_table - count-prefixed asset bundle
+<a id="scene_asset_table---count-prefixed-asset-bundle"></a>
+
+## scene_asset_table: town and dungeon bundle
 
 The scene bundle the field loader reads on entering a town or dungeon. Each descriptor names one asset type and points at that asset's own LZS stream inside the entry.
 
@@ -191,12 +205,14 @@ The scene bundle the field loader reads on entering a town or dungeon. Each desc
 
 Facts that hold across the corpus:
 
-- **A bundle is one entry, not a span of them.** 90 CDNAME blocks each carry exactly one MAN-bearing table, always at offset 0 of its entry (the other 11 of the 101 scenes with a field MAN take it from a streaming variant instead), and no descriptor payload reaches past the entry's end. `0588_juui1`'s `desc[4].data_offset` is 177413, inside the 186368-byte entry.
-- **The anchor is descriptor 0.** Its `data_offset` equals `8 + count * 8`. That, not a count window, is the strong detection signal.
+- A bundle is one entry, not a span of them. 90 CDNAME blocks each carry exactly one MAN-bearing table, always at offset 0 of its entry (the other 11 of the 101 scenes with a field MAN take it from a streaming variant instead), and no descriptor payload reaches past the entry's end. `0588_juui1`'s `desc[4].data_offset` is 177413, inside the 186368-byte entry.
+- The anchor is descriptor 0. Its `data_offset` equals `8 + count * 8`. That, not a count window, is the strong detection signal.
 - Entry sizes run from about 60 KB to about 452 KB.
 - `Scene::load` fetches every entry as the entry (`ProtIndex::entry_bytes`); detection and extraction must share that one buffer.
 
-### The `count` word is not always 6 or 7
+<a id="the-count-word-is-not-always-6-or-7"></a>
+
+### `count` word
 
 `FUN_80020224` reads `count` from `+0x00` and loops that many descriptors with no bound, so any bound in a reader is a detector heuristic.
 
@@ -229,13 +245,17 @@ The `count = 6` tables are pinned by a runtime write-watchpoint on the MAN buffe
 | `(10, 2, 3, 5, 6, 7)` | count-6 (`town0c`): leading `Flag(0x0A)`, MAN at index 2. |
 | `(1, 3, 5, 6, 0x14)` | count-5 (`bubu1`, `edbubu`): `(TimList, Man, Move, Anm, Flag)`. MAN at index 1. |
 
-### `+0x04` is the bundle's total decompressed size
+<a id="0x04-is-the-bundles-total-decompressed-size"></a>
+
+### `+0x04`: total decompressed size
 
 The header's second word equals `sum(descriptor[i].size)` exactly. The identity holds in every table of this family on the disc: the 88 entries classed `scene_asset_table` plus the 17 classed `lzs_container` (the MAN-less `count`-4/5 form and the character / effect containers `legaia_container_formats::parse_player_lzs` reads), 105 of 105. It exceeds the carrying entry's byte length in all 105, which rules out "file size" and "sector count".
 
 Retail never reads it. `FUN_80020224` takes `count` from `+0x00` (`80020288` `lw s3,0x0(s4)`) and steps descriptors from `+0x08` (`8002029c` `lw a0,0xc(s0)` / `lw a1,0x8(s0)`, `s0 += 8` per iteration). A sweep of every dumped function for a load off `*(0x8007b85c)` finds reads at offset `0x0` only. The field is an authoring total, inert at runtime, and therefore a **consistency check** an editor must maintain: `SceneAssetTable::total_size_is_consistent`.
 
-### Slot→asset mapping (the runtime walk)
+<a id="slotasset-mapping-the-runtime-walk"></a>
+
+### Descriptor walk
 
 The mapping is positional and offset-based; the descriptor's own `data_offset` is the only indirection.
 
@@ -268,7 +288,9 @@ if let Some(r) = scene_asset_table::resolve(buf) {
 
 The disc-gated `scene_asset_table_walk_real` verifies the walk against every classified entry: table at offset 0, first slot at `header_end`, every type a legal dispatcher type, every payload inside the entry. The relocation of the loaded file into the asset buffer (`_DAT_8007b85c`) is a runtime value; `resolve` reconstructs the base structurally.
 
-### The mesh pool is the descriptor walk
+<a id="the-mesh-pool-is-the-descriptor-walk"></a>
+
+### Mesh pool
 
 The `Tmd` descriptor (type 2) carries the scene's **environment geometry**: an [`container-formats::pack`](pack.md) of Legaia TMDs (terrain, buildings, props) inside that descriptor's LZS stream. `town01` has 114.
 
@@ -283,18 +305,20 @@ A scene's pack starts past the resident head: the five party / savepoint meshes 
 
 Rules that follow:
 
-- **A byte sweep for TMD magic is not a substitute.** A block's bytes carry meshes the walk never registers (`town01`'s `field_pack` sibling, the boot `init_data` stream), so a sweep over-collects by an amount that depends on how far each entry is read. The engine walks the descriptors (`legaia-engine-scene::scene_resources`, disc-gated `scene_mesh_pool_walk_disc`) and keeps the sweep (`tmd_scan::scan_entry`, over LZS-decompressed sections) only for blocks with no walkable table.
-- **The walk takes any count.** The MAN-less count-4 tables (`dolk2`, `rikuroa`, `rikuroa2`, `rayman`, `station`, `balden2`, `ropeway2`, `taiku`, `doman`, `nilboa2`, `eddoman`) register their packs like a count-6 bundle, so `mesh_pool` falls back to `descriptor_bundle_walk` when `detect` declines. `taiku` shows why the sweep fails: its pack opens with three 100-byte one-triangle placeholder meshes a magic scan skips, shifting every later placement three slots.
-- **A `Flag(0x14)` table's meshes include its streamed `.pac`.** `FUN_8002541C`'s mode-`0x14` arm walks the block's `+4` entry as DATA_FIELD chunks through the same dispatcher, so a type-`0x02` chunk registers its (uncompressed) pack members behind the table's own. Ten scene tables carry no mesh slot and get their whole environment pack this way (`balden`, `ropeway`, `retockin`, `tunnelc`, `concnow`, `bubu1`, `nilboa`, `chitei2`, `edretoin`, `edbubu`); no table carries both. A magic sweep of `chitei2`'s `.pac` recovers 101 of 102 members. Parser: `scene_asset_table::streams_scene_pac` + `pac_mesh_pool`.
-- **The geometry pack is not always in the entry `find_bundle` returns.** A single-entry town keeps MAN and geometry together (`town01` = entry 4). The cutscene scene `opdeene` keeps its prescript in entry 748 and its MAN + 72-TMD vignette pack in the table at entry 749. The placement `pack_index` indexes the scene-owned entry that produced the most environment TMDs (`opdeene` 749, `town01` 4, `map01` 85), and the renderer selects the env pool by that criterion.
-- **The v12-family dungeons have no MAN-bearing bundle.** Their base+3 table is the MAN-less count-4 form, and the scene MAN is the type-3 chunk of the block's standalone `data_field_streaming` entry (`rikuroa` extraction 157, partitions `[13, 29, 64]`; `dolk2` extraction 70, `[29, 73, 17]`), resolved by the engine's `field_man_payload` streaming fallback. A v12-family dungeon's standalone LZS environment container also lives in its own entry (`rikuroa` = extraction 156, 77 TMDs). Coverage: `crates/engine-scene/tests/v12_bundle_man_disc.rs`.
-- **No dungeon embeds an asset table inside its `scene_v12_table` entry.** A "table at `0x1000`" is the entry's second successor at offset 0. The engine keeps a `BundleSource::V12Embedded` arm that never fires on retail; see [`scene-v12-table.md`](scene-v12-table.md#the-embedded-man-at-0x1000-is-an-extended-footprint-over-read).
+- A byte sweep for TMD magic is not a substitute. A block's bytes carry meshes the walk never registers (`town01`'s `field_pack` sibling, the boot `init_data` stream), so a sweep over-collects by an amount that depends on how far each entry is read. The engine walks the descriptors (`legaia-engine-scene::scene_resources`, disc-gated `scene_mesh_pool_walk_disc`) and keeps the sweep (`tmd_scan::scan_entry`, over LZS-decompressed sections) only for blocks with no walkable table.
+- The walk takes any count. The MAN-less count-4 tables (`dolk2`, `rikuroa`, `rikuroa2`, `rayman`, `station`, `balden2`, `ropeway2`, `taiku`, `doman`, `nilboa2`, `eddoman`) register their packs like a count-6 bundle, so `mesh_pool` falls back to `descriptor_bundle_walk` when `detect` declines. `taiku` shows why the sweep fails: its pack opens with three 100-byte one-triangle placeholder meshes a magic scan skips, shifting every later placement three slots.
+- A `Flag(0x14)` table's meshes include its streamed `.pac`. `FUN_8002541C`'s mode-`0x14` arm walks the block's `+4` entry as DATA_FIELD chunks through the same dispatcher, so a type-`0x02` chunk registers its (uncompressed) pack members behind the table's own. Ten scene tables carry no mesh slot and get their whole environment pack this way (`balden`, `ropeway`, `retockin`, `tunnelc`, `concnow`, `bubu1`, `nilboa`, `chitei2`, `edretoin`, `edbubu`); no table carries both. A magic sweep of `chitei2`'s `.pac` recovers 101 of 102 members. Parser: `scene_asset_table::streams_scene_pac` + `pac_mesh_pool`.
+- The geometry pack is not always in the entry `find_bundle` returns. A single-entry town keeps MAN and geometry together (`town01` = entry 4). The cutscene scene `opdeene` keeps its prescript in entry 748 and its MAN + 72-TMD vignette pack in the table at entry 749. The placement `pack_index` indexes the scene-owned entry that produced the most environment TMDs (`opdeene` 749, `town01` 4, `map01` 85), and the renderer selects the env pool by that criterion.
+- The v12-family dungeons have no MAN-bearing bundle. Their base+3 table is the MAN-less count-4 form, and the scene MAN is the type-3 chunk of the block's standalone `data_field_streaming` entry (`rikuroa` extraction 157, partitions `[13, 29, 64]`; `dolk2` extraction 70, `[29, 73, 17]`), resolved by the engine's `field_man_payload` streaming fallback. A v12-family dungeon's standalone LZS environment container also lives in its own entry (`rikuroa` = extraction 156, 77 TMDs). Coverage: `crates/engine-scene/tests/v12_bundle_man_disc.rs`.
+- No dungeon embeds an asset table inside its `scene_v12_table` entry. A "table at `0x1000`" is the entry's second successor at offset 0. The engine keeps a `BundleSource::V12Embedded` arm that never fires on retail; see [`scene-v12-table.md`](scene-v12-table.md#the-embedded-man-at-0x1000-is-an-extended-footprint-over-read).
 
 Per-mesh world placement and mesh selection come from the field map's object table (`FUN_8003a55c`; parser `legaia_scene_formats::field_objects`, which resolves each object's `pack_index` into this pack) - see [`field-locomotion/object-records.md`](../subsystems/field-locomotion/object-records.md#object-record-format-0x0000-0x20-byte-stride). Field rendering uploads every TIM (`upload_all_tims`, matching the retail field loader).
 
 `opdeene`'s entry 0749 holds 72 TMDs + 51 TIMs. One of the TIMs is the baked **112×32 caption strip *"It was the Seru."*** (LZS offset `0x01EC30`, two CLUT palettes for the fade), drawn between the two narration crawls: the reveal is a scene texture, not a font string ([`cutscene/narration.md`](../subsystems/cutscene/narration.md#narration-playback---the-crawl-roller-fun_80037174)).
 
-### A `Flag` descriptor streams an extra file
+<a id="a-flag-descriptor-streams-an-extra-file"></a>
+
+### `Flag` descriptor and the extra file
 
 Types `0x0A` / `0x0F` / `0x14` allocate nothing and parse nothing. The [dispatcher](asset-type.md) returns `case << 8` (the accumulator `s4` is still zero) and exits (`FUN_8001F05C` at `8001f574` / `8001f60c` / `8001f658`). `FUN_80020224` ORs every descriptor's return into its status word; the field init shifts that right by 8 and calls `FUN_8002541C` with it (`801d6bf8` `sra s1, s4, 0x8`). `FUN_8002541C` then loads one more file through `FUN_800255B8`, chosen by mode:
 
@@ -306,7 +330,9 @@ Types `0x0A` / `0x0F` / `0x14` allocate nothing and parse nothing. The [dispatch
 
 So a `Flag` in the descriptor list is a *request to stream the scene's `+4` block entry*. Of the 100 blocks whose `+3` entry parses as a table, 28 carry `Flag(0x14)` and hold a DATA_FIELD stream at `+4`, 4 carry `Flag(0x0A)` and hold a bare [`container-formats::pack`](pack.md) there, and 64 carry no `Flag` and reserve `+4` with a one-sector [pochi filler](pochi.md). Details and the two exceptions: [`field-pack.md`](field-pack.md#the-bundles-flag-descriptor-is-the-mode-argument).
 
-### The `FLAG` slot is the pochi fill file
+<a id="the-flag-slot-is-the-pochi-fill-file"></a>
+
+### `FLAG` slot
 
 <a id="a-type-0x0a-descriptor-is-a-reserved-slot-and-one-of-them-still-has-content"></a>
 
@@ -325,7 +351,9 @@ A `Flag` descriptor's *payload* is never read: the dispatcher arm returns before
 
 A `1927`-byte payload in a bundle is fill, and a walker that decodes it is decoding filler. `crates/disc-audit/tests/byte_account_entries.rs` pins both halves.
 
-### The bytes after the last stream are not the bundle's
+<a id="the-bytes-after-the-last-stream-are-not-the-bundles"></a>
+
+### Bytes after the last stream
 
 A bundle's content ends where its last descriptor's LZS stream stops being consumed, inside the entry's last sector in every bundle. Nothing reads above it, yet the bytes there are non-zero in 87 of the 90 bundles and look like data (runs of up to about 2 KB).
 
@@ -333,18 +361,22 @@ They are an earlier PROT entry's bytes at the same file offsets. The packer wrot
 
 An editor that rebuilds a bundle can write zeros there, and a parser should never read it. Measured by [`inherited_tail::buffer_run`](../../crates/disc-audit/src/inherited_tail.rs); the disc-wide rule is in [`byte-accounting.md`](../tooling/byte-accounting.md#a-bundles-last-sector-is-the-packers-buffer).
 
-### The world-map kingdom bundles differ in two slots
+<a id="the-world-map-kingdom-bundles-differ-in-two-slots"></a>
+
+### World-map kingdom bundles
 
 In PROT 0086 / 0245 / 0392:
 
 - The type-6 slot (**slot 5**) is not a field-actor ANM pack. It is the **CLUT-walk animation table**: an LZS-compressed 516-byte table, byte-identical across the three kingdoms, of eight `16x1` `MoveImage` walker entries (ocean head + shoreline / terrain shimmer cells). `FUN_8001F05C` case 6 installs it at `DAT_8007B7C8` and the SCUS actor walker `FUN_8001ADA4` case `0xB` steps it per game tick. Parser `legaia_scene_formats::clut_walk`; semantics in [`world-map.md`](../subsystems/world-map.md) "Ocean / water animation".
 - The slot-0 TIM_LIST interleaves **non-TIM raw CLUT-block records** (`[u32, u32]` prefix + a bare TIM CLUT block, no `0x10` magic). These are the walk's parked source strips at VRAM rows 498/499/502..505, which plain TIM walkers skip (`clut_walk::park_strips` locates them).
 
-## scene_scripted_asset_table - a shape retail does not have
+<a id="scene_scripted_asset_table---a-shape-retail-does-not-have"></a>
+
+## scene_scripted_asset_table (no retail entries)
 
 A composite: a `[u16 count][u16 offsets[count]]` prescript at offset 0, then a canonical 7-descriptor scene table at the next `0x800` boundary.
 
-**It matches no retail entry.** The "table at the next `0x800` boundary" is the next PROT entry's ordinary offset-0 table ([`prot.md`](prot.md#the-prescript-prefixed-asset-table-was-an-over-read)). The detector and the class stay, pinned at zero by `crates/extract/tests/validation_suite.rs`, so a reader regression that resurrects the phantom fails a test. The prescript carriers classify as [scene_event_scripts](#scene_event_scripts---prescript-only).
+It matches no retail entry. The "table at the next `0x800` boundary" is the next PROT entry's ordinary offset-0 table ([`prot.md`](prot.md#the-prescript-prefixed-asset-table-was-an-over-read)). The detector and the class stay, pinned at zero by `crates/extract/tests/validation_suite.rs`, so a reader regression that resurrects the phantom fails a test. The prescript carriers classify as [scene_event_scripts](#scene_event_scripts---prescript-only).
 
 The detector gates on both halves:
 
@@ -353,7 +385,9 @@ The detector gates on both halves:
 3. All offsets monotonic and in bounds.
 4. The next `0x800`-aligned position past the last record offset carries `u32 count = 7` and a valid table header (first descriptor at `+0x40`, all type bytes `<= 0x14`).
 
-## tmd_size_prefix - truncated TMD-prefix
+<a id="tmd_size_prefix---truncated-tmd-prefix"></a>
+
+## tmd_size_prefix
 
 Sister to `scene_tmd_stream` for the truncated case: the leading word claims more bytes than the entry holds. **It matches no retail entry.** Every entry that opens with a type-`0` chunk header and the TMD magic at `+4` - the 182 [`scene_tmd_stream`](#scene_tmd_stream---bare-tmd-prefix) entries - holds its whole TMD chunk inside its own sectors (`(header & 0xFFFFFF) + 4 <= len` in all 182), and no 12 KB entry carries the magic at all. There is no truncated mesh for a runtime consumer to complete, so no loader zero-fills or streams a tail. The 34-entry figure this class once carried does not reproduce on the corrected extraction ([`prot.md`](prot.md)).
 
@@ -369,7 +403,9 @@ The shape it tests for:
 
 The detector and the class stay, pinned at zero by `crates/extract/tests/validation_suite.rs`, so an extraction or reader regression that cuts a `scene_tmd_stream` entry short fails a test instead of reading as a new format.
 
-## scene_event_scripts - prescript-only
+<a id="scene_event_scripts---prescript-only"></a>
+
+## scene_event_scripts: prescript
 
 The "prescript" entry a scene block seats between its `.PCH` and its bundle. Despite the class name, the records are **move-VM stager records**, not field-VM scripts: each one stages an ambient effect or cutscene effect part, and the scene's field-VM scripts install them by id.
 

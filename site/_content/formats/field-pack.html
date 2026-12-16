@@ -16,7 +16,7 @@
     <dt>The "magic"</dt><dd><code>0x01059B84</code> = <code>(TIM_LIST &lt;&lt; 24) | 0x059B84</code>. The low 24 bits are that carrier's payload length, so the word differs per file - it occurs exactly once in the whole archive</dd>
     <dt>Two forms</dt><dd>18 carriers lead with the chunk header; 5 carry the bare pack at offset 0. The bundle's <code>Flag</code> descriptor picks which</dd>
     <dt>Parser</dt><dd><code>legaia_scene_formats::field_pack::scene_pack</code> (corrected reader); <code>detect</code> / <code>CANONICAL_SCHEMA</code> kept for the classifier and the <code>asset field-pack</code> CLI</dd>
-    <dt>Confidence</dt><dd>Confirmed - loader disassembly plus a whole-archive byte sweep (<a href="#how-we-know">how we know</a>)</dd>
+    <dt>Confidence</dt><dd>Confirmed - loader disassembly plus a whole-archive byte sweep (<a href="#how-we-know">evidence</a>)</dd>
     <dt>Used by</dt><dd><a href="scene-bundles.html">scene bundles</a>, <a href="../subsystems/asset-loader.html">asset loader</a></dd>
   </dl>
 </section>
@@ -56,7 +56,7 @@
 </section>
 
 <section class="doc-section" id="corrected">
-  <h2>What each old claim really was</h2>
+  <h2>Earlier claims and corrections</h2>
   <table>
     <thead><tr><th>Old claim</th><th>What it is</th></tr></thead>
     <tbody>
@@ -81,7 +81,7 @@
 </section>
 
 <section class="doc-section" id="block-layout">
-  <h2>Where a carrier sits</h2>
+  <h2>Location on the disc</h2>
   <p>Every scene's <a href="cdname.html">CDNAME</a> block seats the same slots at the same offsets from its <code>#define</code>, in raw-TOC space (extraction index = raw &minus; 2):</p>
   <table>
     <thead><tr><th>Block offset</th><th>Content</th></tr></thead>
@@ -99,7 +99,7 @@
 </section>
 
 <section class="doc-section" id="loader-chain">
-  <h2>How it reaches RAM</h2>
+  <h2>Loading</h2>
   <p><code>FUN_800255B8</code> loads one streamed file into the scene asset buffer <code>*(0x8007B85C)</code> and returns its sector count,
   choosing the path by a mode argument; <code>FUN_8002541C</code> calls that loader and then reads the buffer with the reader the same mode
   selects.</p>
@@ -125,7 +125,7 @@
   </ul>
   <p>Both paths end in an already-documented reader; neither needs a field-pack parser.</p>
 
-  <h3 id="flag-descriptor-is-the-mode">The bundle's Flag descriptor is the mode argument</h3>
+  <h3 id="flag-descriptor-is-the-mode">Flag descriptor</h3>
   <p>Nothing else picks the mode: it comes out of the scene's own asset table. The dispatcher <code>FUN_8001F05C</code> handles type bytes
   <code>0x0A</code> / <code>0x0F</code> / <code>0x14</code> by returning <code>(case &lt;&lt; 8)</code> and nothing else (an <code>andi</code> of the still-zero accumulator <code>s4</code>, plus the case).</p>
   <p>The descriptor walker <code>FUN_80020224</code> ORs every descriptor's return into one status word. The field init shifts that right by 8 and hands it
@@ -149,12 +149,12 @@
 </section>
 
 <section class="doc-section" id="how-we-know">
-  <h2>How we know</h2>
+  <h2>Evidence</h2>
   <details class="disclosure">
     <summary>Provenance: the loader chain, function by function</summary>
     <div class="disclosure-body">
   <table>
-    <thead><tr><th>Function / evidence</th><th>Address</th><th>What it proves</th><th>Dump</th></tr></thead>
+    <thead><tr><th>Function / evidence</th><th>Address</th><th>What it establishes</th><th>Dump</th></tr></thead>
     <tbody>
       <tr><td>Streamed-file loader</td><td><code>FUN_800255B8</code></td><td>Builds <code>tim.dat</code> / <code>move.mdt</code> / <code>.pac</code> per mode; loads into the scene asset buffer; by-index branch resolves <code>scene_index + 4</code></td><td><code>funcs/800255b8.txt</code></td></tr>
       <tr><td>Streamed-file reader</td><td><code>FUN_8002541C</code></td><td>Mode <code>0x0A</code> walks a bare pack into <code>LoadImage</code>; mode <code>0x14</code> walks DATA_FIELD chunks into the dispatcher</td><td><code>funcs/8002541c.txt</code></td></tr>
@@ -169,7 +169,7 @@
 </section>
 
 <section class="doc-section" id="deep-dive">
-  <h2>Deep dive</h2>
+  <h2>Case notes</h2>
   <details class="disclosure" id="tooling">
     <summary>CLI and Rust API</summary>
     <div class="disclosure-body">
@@ -242,7 +242,7 @@ if let Some((label, stale_base)) =
     <summary>What differs in RAM between two town saves</summary>
     <div class="disclosure-body">
       <p>A Mednafen save-state diff over <code>0x801C0000..0x80200000</code> lights up a 9 KB region at <code>0x801F69D8..0x801F8F02</code> that toggles between two MIPS-code overlays: different scenes load different per-area code into the same slot. Its first 16 bytes match the standard PSX function prologue, confirming an overlay and not a data buffer.</p>
-      <h4 id="town01-vs-town0c-diff">town01 vs town0c (<code>mc2</code> against <code>mc0</code>, full main RAM)</h4>
+      <h4 id="town01-vs-town0c-diff"><code>town01</code> and <code>town0c</code></h4>
       <div class="table-wrap"><table>
         <thead><tr><th>Region</th><th>Bytes changed</th><th>Interpretation</th></tr></thead>
         <tbody>

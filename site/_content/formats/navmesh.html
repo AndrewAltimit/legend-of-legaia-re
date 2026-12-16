@@ -1,6 +1,6 @@
 <header class="page-header">
   <div class="breadcrumb"><a href="../index.html">home</a> &middot; <a href="index.html">formats</a> &middot; per-scene primitive scratch buffer</div>
-  <h1>The navmesh that wasn't <span class="tag tag-partial">Inferred</span></h1>
+  <h1>Per-scene primitive buffer (former "navmesh") <span class="tag tag-partial">Inferred</span></h1>
   <p class="lede">Does Legend of Legaia keep a navmesh - a table of walkable-area records - in RAM? No. The 1700-byte cluster that changes on every area load, which reads plausibly as a table of 24-byte records, is a per-scene scratch buffer the renderer fills with assembled GPU primitive data on scene entry. This page records the falsification, and where the game's real pathing data lives, so nobody re-derives the navmesh reading from the same evidence.</p>
 </header>
 
@@ -17,7 +17,7 @@
 </section>
 
 <section class="doc-section" id="why-no-consumer">
-  <h2>The decisive test: nothing points at it</h2>
+  <h2>References to the buffer</h2>
   <p>A real navmesh table would be consulted through a stable base-pointer cell somewhere in RAM. A pointer-hunt over the full 2 MiB of main RAM, for any u32 pointing into the window, returns <strong>zero</strong> hits in all three save states: <code>mc1</code> (field, <code>map01</code>), <code>mc2</code> (in battle) and <code>mc3</code> (field, <code>suimon</code>).</p>
   <p>No overlay slot, SCUS data segment, kernel stack or runtime heap holds the table base. So no base-pointer cell exists, and the consumer must know the address as a compiled-in constant (a MIPS <code>lui</code> / <code>addiu</code> immediate pair), not via indirection. That consumer has not been disassembled, which is why the page's confidence is Inferred.</p>
   <p>Widening the hunt to <code>0x80108000..0x8010A000</code> finds 6 external pointers in <code>mc1</code>. They target the window's neighbours (<code>0x80108398</code>, <code>0x80108BC8</code>, <code>0x80108C2C</code>, <code>0x80108C38</code>): adjacent sprite-batcher structures, not this region.</p>
@@ -57,7 +57,7 @@
 </section>
 
 <section class="doc-section" id="what-the-data-actually-looks-like">
-  <h2>What the bytes actually are</h2>
+  <h2>Contents</h2>
   <p>Three shapes appear across the captures, none matching a record table:</p>
   <ul class="bullets">
     <li><strong>Repeating constant runs.</strong> In <code>mc1</code> (the <code>map01</code> field state), the window holds a uniform u16 run, <code>0c 00 0c 00 ... 0d 00 ... 0e 00</code>, with no record structure.</li>
@@ -65,12 +65,12 @@
     <li>Those runs carry <code>80 80 80 7E</code> / <code>80 80 80 76</code> flag-mode-code-ilen quartets (the <a href="tmd.html#primitive-section">TMD primitive</a> header bytes), RGB triplets (<code>c1 c1 c1</code>, <code>cc cc cc</code>, <code>f7 f7 f7</code>), and signed <code>0xff</code> deltas at the <code>i16</code> positions.</li>
     <li><strong>Overwritten wholesale.</strong> All three states show <em>different</em> shapes at the same offset. Stable per-scene records would persist; a working buffer is refilled on scene entry.</li>
   </ul>
-  <aside class="callout callout-trap"><p class="callout-title">Trap: a save-state diff finds buffers, not only scene data</p>
+  <aside class="callout callout-trap"><p class="callout-title">A save-state diff finds buffers, not only scene data</p>
     <p>Diffing two area-load saves surfaces any buffer repopulated on scene entry, not only scene data. The record-id reading fits <code>mc3</code> alone, where some bytes look like <code>0x00</code> / <code>0x01</code> ids; it breaks on <code>mc1</code> and on <code>mc2</code>, where no field rendering is active.</p></aside>
 </section>
 
 <section class="doc-section" id="actual-pathing">
-  <h2 id="what-the-actual-navmesh--pathing-data-is">Where the pathing data really lives</h2>
+  <h2 id="what-the-actual-navmesh--pathing-data-is">Pathing data</h2>
   <p>Per-scene collision, region and trigger data is not in this RAM window. Four systems carry it.</p>
   <table>
     <thead><tr><th>System</th><th>Data</th><th>Details</th></tr></thead>
@@ -90,7 +90,7 @@
 </section>
 
 <section class="doc-section" id="how-we-know">
-  <h2>How we know</h2>
+  <h2>Evidence</h2>
   <table>
     <thead><tr><th>Evidence</th><th>Instrument</th><th>What it shows</th></tr></thead>
     <tbody>

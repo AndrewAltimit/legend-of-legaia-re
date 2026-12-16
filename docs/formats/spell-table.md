@@ -51,7 +51,9 @@ absorb line (`0x59`). The parser keeps the operand as `SpellEntry::icon` and
 drops the escape from `name`; the port's banner composer puts it back as `^X`
 (`World::spell_banner_name`), which `engine-ui::battle_hud_chrome` expands.
 
-### The `+1` byte has two readers, and one of them is not the pager
+<a id="the-1-byte-has-two-readers-and-one-of-them-is-not-the-pager"></a>
+
+### Module byte (`+1`)
 
 The battle-action commit also copies the `+0` / `+1` pair into `actor[+0x1E8]` / `[+0x1E9]` for every non-Item category (`0x801E3B70..0x801E3CB0`), where it selects the cue group an executing cast expands to ([battle-action.md](../subsystems/battle-action.md)). The two readers below are the ones that dispatch a module on `+1`.
 
@@ -149,7 +151,9 @@ not an animation id: the summon effect / animation is dispatched by
 `spell_id - 0x81` (see the summon section below).
 Parser: `legaia_game_tables::spell_names` (`SpellEntry::desc`).
 
-### Name field (record `+8`) - a pointer into NUL-padded slack
+<a id="name-field-record-8---a-pointer-into-nul-padded-slack"></a>
+
+### Name field (`+8`)
 
 The `+8` word is a pointer, and the string it names is followed by a run of
 NUL bytes before the next pointed-at object begins. That run is the record's
@@ -289,7 +293,9 @@ prints `&DAT_800754D0 + id*0xC` (`0x27` → `Tail Fire`). The enemy spell name
 is in this shared table, keyed by the record's global id, not the local entry id. Decoder: [`legaia_game_tables::spell_names`](../../crates/asset/README.md);
 CLI `asset spell-names <SCUS> [--json]`.
 
-### The hardcoded special-cast switch (the second selection mechanism)
+<a id="the-hardcoded-special-cast-switch-the-second-selection-mechanism"></a>
+
+### Special-cast switch
 
 The `+0x21` array is **not** the only cast source: the picker's tail runs a
 hardcoded `switch` on the **formation monster id** (`DAT_8007BD0C[slot]`,
@@ -333,7 +339,9 @@ Dead Bone's `+0x1DF = 0x53` with PROT 0944 loaded. The disc-gated
 `crates/engine-cast/tests/cast_arm_retail_gating.rs` reads the two cases off
 the PROT 0898 image.
 
-#### The Delilas arm: three ids, one body, an arithmetic cast id
+<a id="the-delilas-arm-three-ids-one-body-an-arithmetic-cast-id"></a>
+
+#### Delilas casts
 
 `0xA2`, `0xA3` and `0xA4` are three consecutive jump-table slots pointing at
 the **same** arm, `0x801EB7C0`, and that arm names no spell of its own - it
@@ -398,7 +406,9 @@ the save-state pin recorded in `legaia_parity::capture_observations::seru_captur
 | `0x8a` | Freed | water | 40 | all enemies |
 | `0x8b` | Nova | wind | 48 | one enemy |
 
-### Per-spell damage power is not static data - it is caster-state-derived
+<a id="per-spell-damage-power-is-not-static-data---it-is-caster-state-derived"></a>
+
+### Spell damage power
 
 There is **no per-spell power or multiplier field in this table**, and no separate static per-spell array either. A summon's magnitude comes from the caster's and the summon body's battle stats.
 
@@ -421,7 +431,9 @@ The magnitude is applied by each summon module's **tick body** - the routine PRO
 
 `level` is the caster's per-magic level byte: a 32-slot search of the `0x80084140` character record matches the cast spell id (`actor+0x1df`) against the id list at `+0x705` and reads the parallel byte at `+0x729`.
 
-#### The full damage-roll chain (three stages)
+<a id="the-full-damage-roll-chain-three-stages"></a>
+
+#### Damage-roll chain
 
 The damage a summon deals is the `attacker_roll - defender_roll` margin after three stages. Stat names follow the port's kernels; the actor field behind "AGL" is `+0x168` and "HP" is `+0x14c`.
 
@@ -431,7 +443,9 @@ The damage a summon deals is the `attacker_roll - defender_roll` margin after th
 
 Stages 1 and 2 are pure kernels in [`legaia_engine_battle_vm::battle_formulas`](../subsystems/battle-formulas.md) (`summon_attacker_roll` / `summon_defender_roll` / `summon_predamage` / `apply_element_affinity` / `apply_status_weaken` / `apply_magic_power` / `heal_summon_amount`). Stage 3 reads about twenty battle globals and mutates live battle state, so it lives in the battle context. The summon roll runs in the live battle (`World::player_summon_predamage`), so the `base_power` figures in `legaia_engine_battle::retail_magic` are not what a cast deals. `FUN_801dd0ac` is dumped at `ghidra/scripts/funcs/overlay_battle_action_801dd0ac.txt`; see also the `FUN_801dd0ac` / `FUN_801dd864` / `FUN_801ddb30` rows in [`reference/functions.md`](../reference/functions.md).
 
-#### Where a per-move power scalar does exist
+<a id="where-a-per-move-power-scalar-does-exist"></a>
+
+#### Per-move power
 
 `FUN_801dd0ac`'s **non-summon** branch (`param_2 != 7`, the arts / physical path) reads the 26-byte-stride [move-power table](move-power.md) at `0x801F4F5C` (PROT 0898 file offset `0x26744`), through the 128-byte id → index map at `0x801F4E63` (file `0x2664B`): `power_table[map[actor[+0x1df]]]`. That page owns the record layout and the map.
 

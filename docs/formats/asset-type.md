@@ -107,7 +107,9 @@ pub enum AssetType {
 }
 ```
 
-## What an `Unknown` type byte does
+<a id="what-an-unknown-type-byte-does"></a>
+
+## Unknown type bytes
 
 `AssetType::Unknown(u8)` covers **242 of the 256** values: the seven in-range
 gaps `0x0C`, `0x0D`, `0x0E`, `0x10`, `0x11`, `0x12`, `0x13`, and everything
@@ -123,7 +125,7 @@ from `0x15` upward. Both routes end at the same address:
 and the jump table's entries for the seven in-range gaps are all
 `0x8001F660` as well.
 
-**`0x8001F660` is not a default handler - it is the function's return tail.**
+`0x8001F660` is not a default handler - it is the function's return tail.
 `$s4` is zeroed at `0x8001F084` and nothing on an unknown path writes it, so an
 unknown type byte **returns 0** having done nothing: no allocation, no
 `jal 0x8001A55C` (LZS), no `jal 0x8001A8B0` (copy), no registration. It also
@@ -138,7 +140,9 @@ across 84 images returns one hit, the `lui` at `0x8001F0BC` that indexes it.
 There is no store into it and no second index site, so no handler is installed
 into the empty slots at runtime.
 
-## Where the dispatcher is called from
+<a id="where-the-dispatcher-is-called-from"></a>
+
+## Callers
 
 **Three** `jal 0x8001F05C` sites exist on the disc (1234 images: SCUS and the 1233 PROT entries, 121.4 MB).
 Two are in SCUS: `FUN_8002541C` at `0x80025564`, reached only from its `0x14`

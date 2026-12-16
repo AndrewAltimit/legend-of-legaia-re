@@ -1,4 +1,6 @@
-# scene_v12_table - the per-scene `.PCH` walk-on trigger sidecar
+<a id="scene_v12_table---the-per-scene-pch-walk-on-trigger-sidecar"></a>
+
+# scene_v12_table: walk-on trigger sidecar (`.PCH`)
 
 Each field scene ships a small **walk-on tile-trigger file**, dev filename `DATA\FIELD\<scene>.PCH`. It lists tiles that fire a scripted event when the player steps on them, and it extends the trigger block inside the scene's `.MAP` file: same header shape, same record forms, consulted second. Every one of the 97 retail files is exactly one `0x800`-byte sector and populates a single record kind.
 
@@ -111,7 +113,9 @@ The strict gate combines six checks:
 
 Across the 1233-entry PROT corpus this matches **97** entries with zero false positives. Steps 1-5 alone match the same set; step 6 is kept as a contract for consumers that rely on `end_records = N - 2`.
 
-## Event-script prescript - the next PROT entry
+<a id="event-script-prescript---the-next-prot-entry"></a>
+
+## Event-script prescript
 
 The prescript is the next TOC row: extraction `define` (the `.PCH` is `define - 1`, the `.LZS` `scene_asset_table` bundle `define + 1`). `0x800` is one past the `.PCH`'s end, not an offset inside it. Parser: `legaia_scene_formats::scene_v12_table::parse_prescript_entry`, which takes the **next entry's** bytes.
 
@@ -136,13 +140,15 @@ The 22 entries below a 50 % frame-opener rate open with "init"-style first recor
 
 <a id="sister-formats"></a>
 
-**There is one prescript per scene.** `FUN_800252EC` takes its `[count][offsets]` table from `_DAT_8007B8D0` (`lw a3, -0x4730(a3)` at `0x800252F4`, then `lhu v0, 0x2(a0)` for `offsets[id]` and `addu a2, a3, v1` for the record pointer). The field asset loader sets that global to `*(0x1F8003EC) + 0x12800` with `sw v0, -0x4730(at)` at `0x8001F864` - one sector past the `.PCH`. Offsets are non-negative, so the `.PCH` window at `+0x12000` can never be the source. `_DAT_8007B8D0` has one other SCUS writer, `0x8001FAC8`, which points it at the `0x1800`-byte `bse.dat` bank buffer ([`bse-dat.md`](bse-dat.md)): the battle occupant of the same slot.
+There is one prescript per scene. `FUN_800252EC` takes its `[count][offsets]` table from `_DAT_8007B8D0` (`lw a3, -0x4730(a3)` at `0x800252F4`, then `lhu v0, 0x2(a0)` for `offsets[id]` and `addu a2, a3, v1` for the record pointer). The field asset loader sets that global to `*(0x1F8003EC) + 0x12800` with `sw v0, -0x4730(at)` at `0x8001F864` - one sector past the `.PCH`. Offsets are non-negative, so the `.PCH` window at `+0x12000` can never be the source. `_DAT_8007B8D0` has one other SCUS writer, `0x8001FAC8`, which points it at the `0x1800`-byte `bse.dat` bank buffer ([`bse-dat.md`](bse-dat.md)): the battle occupant of the same slot.
 
 For Drake `map01` (`n = 85`) the pair is extraction `0084` (`.PCH`) + `0085` (prescript); pairing `0085` with `0093` crosses a block boundary.
 
 Not a field of this entry: the "prescript at `+0x800`" and the "embedded MAN at `0x1000`" readings both came from the superseded over-reading PROT entry size ([`prot.md`](prot.md)); see [below](#the-embedded-man-at-0x1000-is-an-extended-footprint-over-read).
 
-## Runtime staging - the `.PCH` sidecar
+<a id="runtime-staging---the-pch-sidecar"></a>
+
+## Runtime staging
 
 The field-asset loader `FUN_8001F7C0` (called per scene entry from the mode-2 initializer `FUN_801D6704`) stages the file (`see ghidra/scripts/funcs/8001f7c0.txt`). It forks on the dev / retail selector `_DAT_8007B8C2` ([`cdname.md`](cdname.md#the-table-is-populated-on-retail-hardware)), and the two arms reach the same window by different means.
 
@@ -166,7 +172,9 @@ Consumers of the staged window:
 - **Scene init** - `FUN_8003AEB0` (the field / town map-init, body `0x8003AFA8..0x8003B018`) walks the kind-1 records (`count` at `+0x12008`, cursor from `+0x12006`) and ORs the footprint bit `0x400` into the u16 event-cell word at `*(0x1F8003EC) + 0x8000 + (tile_z << 8) + (tile_x << 1)`.
 - **Per step** - the tile lookup `FUN_801D5630` (overlay 0897) scans the `.MAP`'s `+0x10000` block first and **falls back to the `+0x12000` `.PCH` window** (helper `FUN_801D5AE0`, same directory shape). A kind-1 hit reaches `FUN_8003BDE0(x, z, rec[2], rec[3])` and spawns the partition-2 record. Full runtime contract: [`field-locomotion.md` § trigger block](../subsystems/field-locomotion/trigger-block.md).
 
-### Who writes the staged window
+<a id="who-writes-the-staged-window"></a>
+
+### Runtime writer
 
 The write surface is three routines wide. A byte-level sweep of `SCUS_942.54` plus 83 mapped overlay images bounds it:
 
@@ -174,7 +182,9 @@ The write surface is three routines wide. A byte-level sweep of `SCUS_942.54` pl
 - **`FUN_801D5AE0` is reached only from `FUN_801D5630`'s two arms** (`0x801D567C`, `0x801D56A0`), so the returned record pointer is the only other handle on the window.
 - **`FUN_801D5630` has seven callers**, and exactly one writes through the pointer it returns.
 
-### The one runtime writer - field-VM `0x4C 0x83`
+<a id="the-one-runtime-writer---field-vm-0x4c-0x83"></a>
+
+### Field-VM op `0x4C 0x83`
 
 `0x801E20A8` in the field overlay is a field-VM arm, reached as main opcode `0x4C` (`MENU_CTRL`; main JT `0x801CECC0` indexed `opcode - 0x21`, slot at `0x801CED6C`) → operand high nibble `8` (JT `0x801CEE60`) → low nibble `3` (JT `0x801CEF48`). It walks a tile rectangle, `x` from `op[1]` to `op[3]` and `z` from `op[2]` to `op[4]` inclusive, calls `FUN_801D5630(2, x, z)` for every tile, and on a hit writes
 
@@ -187,10 +197,12 @@ into the matched **kind-2 elevation-override** record, then advances the VM PC b
 
 Two consequences:
 
-- **The `+N` / `+N+2` / `+N+4` words are never filled at runtime.** The writer rewrites the body of a record the directory already counts; it cannot append one. Nothing stores a count or an offset into the directory. The words stay zero, as on disc in all 97 entries.
-- **The empty kinds split two ways.** Kind 2 has an engine-side writer (the arm above, how a script re-floors a ramp or a bridge mid-scene), but on retail it can only land in the `.MAP` `+0x10000` block, because every retail `.PCH` ships `kind-2 count = 0`. Kinds 0 and 3 have no writer in any image.
+- The `+N` / `+N+2` / `+N+4` words are never filled at runtime. The writer rewrites the body of a record the directory already counts; it cannot append one. Nothing stores a count or an offset into the directory. The words stay zero, as on disc in all 97 entries.
+- The empty kinds split two ways. Kind 2 has an engine-side writer (the arm above, how a script re-floors a ramp or a bridge mid-scene), but on retail it can only land in the `.MAP` `+0x10000` block, because every retail `.PCH` ships `kind-2 count = 0`. Kinds 0 and 3 have no writer in any image.
 
-## `FUN_80021934` stages the `.LZS`, not the `.PCH`
+<a id="fun_80021934-stages-the-lzs-not-the-pch"></a>
+
+## `FUN_80021934`
 
 <a id="the-0x800219xx-lead-resolved---fun_80021934-stages-the-lzs-not-the-pch"></a>
 
@@ -223,7 +235,9 @@ println!("{} prescript records, {frame_openers} frame openers", scripts.len());
 
 `SceneV12Table::scripts` is populated only for a buffer that concatenates the header and the prescript, which no retail entry does.
 
-## The "embedded MAN at `0x1000`" is an extended-footprint over-read
+<a id="the-embedded-man-at-0x1000-is-an-extended-footprint-over-read"></a>
+
+## Superseded reading: embedded MAN at `0x1000`
 
 A `.PCH` embeds nothing. Read with the superseded entry size, extraction entries `0076` and `0164` show a canonical 7-asset [`scene_asset_table`](scene-bundles.md#scene_asset_table---count-prefixed-asset-bundle) at file offset `0x1000`; `0076 + 0x1000` onward is **byte-identical to extraction `0078`** (suimon's ordinary base+3 bundle) and `0164 + 0x1000` to extraction `0166` (geremi's). Under the position law those two `.PCH` files are suimon's and geremi's, not dolk2's / rikuroa's.
 

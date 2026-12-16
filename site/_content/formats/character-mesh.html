@@ -12,13 +12,13 @@
     <dt>Magic</dt><dd><code>0x80000002</code> - every piece is a <a href="tmd.html">Legaia TMD</a>; the battle pack's chunks carry asset type <code>0x09</code> (TMD2), the same body shape.</dd>
     <dt>In RAM</dt><dd>Global TMD pointer table <code>DAT_8007C018</code>: field slots <code>[0..=4]</code>, battle party <code>[0..=2]</code>.</dd>
     <dt>Parser</dt><dd><code>legaia_actor_formats::character_pack</code>, <code>::field_char_textures</code>, <code>::battle_char_assembly</code>, <code>::battle_char_pack</code> (1204).</dd>
-    <dt>Confidence</dt><dd>Confirmed - loader disassembly plus byte-exact runtime captures (<a href="#how-we-know">how we know</a>).</dd>
+    <dt>Confidence</dt><dd>Confirmed - loader disassembly plus byte-exact runtime captures (<a href="#how-we-know">evidence</a>).</dd>
     <dt>Used by</dt><dd><a href="../subsystems/renderer.html">Renderer</a>, <a href="../subsystems/battle.html">Battle scene</a>, <a href="../characters.html">Characters page</a>, <a href="../tooling/randomizer.html">Equipment editor</a></dd>
   </dl>
 </section>
 
 <section class="doc-section" id="two-forms">
-  <h2>Two forms, two sources</h2>
+  <h2>Field and battle forms</h2>
   <p>The field mesh and the battle mesh are <strong>different data from different places</strong>, and only the field one is a file you can extract whole.</p>
   <figure class="overlay-strip">
     <svg viewBox="0 0 900 250" width="100%" style="max-width: 900px" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="Field form: five whole TMDs from PROT 0874 are capped to ten groups, posed from the locomotion idle and installed in pool slots 0 to 4. Battle form: the player file's sections are picked by equipped item id, spliced, retagged and sorted, relocated, then installed in pool slots 0 to 2.">
@@ -142,7 +142,7 @@
   </table>
       <p>"Body bytes (runtime)" is what the engine allocates. The descriptor size bounds the LZS decode at 46 236 bytes total, so slot 4 receives only its 1 048-byte TMD prefix even though its compressed stream would expand to ~65 KB of zero padding. The five bodies are byte-equal to a settled field-scene RAM snapshot of <code>DAT_8007C018[0..=4]</code> (<a href="world-map-overlay.html#disc-side-source-of-04">world map overlay &sect; Disc-side source of <code>[0..4]</code></a>).</p>
       <p>The pack is <strong>shared across every field scene</strong>; only the trailing <code>[5..]</code> window of the pool changes per scene.</p>
-  <h3 id="slot-to-party">Pack slot <em>i</em> is party slot <em>i</em></h3>
+  <h3 id="slot-to-party">Pack slot order</h3>
       <p>"Pack slot <code>i</code> is party slot <code>i</code>" is a byte fact: <code>FUN_8001E890</code>'s epilogue walks exactly the first three entries from the player-bank base (<code>slti v0,s0,0x3</code> at <code>0x8001EBA8</code>), and <code>FUN_8001EBEC</code> forms <code>pool[*(0x8007B824) + i]</code> with the same <code>i</code> that indexes the per-character equipment bytes in the live save window (<code>0x8001EC50..0x8001EC74</code>).</p>
       <p><em>Which</em> character party slot 0 holds is party order, not something the loader encodes; it is what makes render id <code>0xF0</code> "Vahn" (<a href="../subsystems/motion-vm.html#op-0x0e---the-model-swap">motion vm</a>). Slots 0..=2 are also the only ones with <code>nobj = 12</code> and the two equipment templates.</p>
   <h3 id="tmd-shape">TMD shape (per slot)</h3>
@@ -218,12 +218,12 @@
     <li>Their CLUTs sit on VRAM <strong>row 478</strong> at exactly the per-primitive CBA columns the meshes carry (Vahn 0/16/32/48, Noa 64/80, Gala 128/144).</li>
     <li>The textures are byte-identical across field scenes and stay resident through the <a href="../subsystems/asset-loader.html#shared-blocks"><code>FIELD_SHARED_BLOCKS</code></a> rule rather than being re-uploaded per scene.</li>
   </ul>
-  <h4 id="clut-upload">CLUT upload: a flat strip, not the declared rectangle (<code>FUN_800198E0</code>)</h4>
+  <h4 id="clut-upload">CLUT upload (<code>FUN_800198E0</code>)</h4>
   <p>Each entry is a standard 4bpp PSX TIM with a CLUT (<code>magic 0x10</code>, <code>flags &amp; 8</code>). The image uploads verbatim at its declared rect. The CLUT is written as a <a href="tim.html#flat-strip-cluts"><strong>flat horizontal strip</strong></a> - <code>LoadImage(x = clut_x, y = clut_y, w = clut_w * clut_h, h = 1)</code>, not the declared <code>clut_w × clut_h</code> rectangle.</p>
   <p>A header of <code>(0, 478, 16, 4)</code> therefore lands as 64 colours on row 478, columns 0..63: four 16-colour palettes side by side, which is why one character spans several CBA columns of one row.</p>
       <p>The STP bit (<code>| 0x8000</code> on non-zero colours) is applied only when <code>_DAT_8007b998 != 0</code>. The field upload runs with it <code>0</code>, so field CLUTs are bit-15-clear; the row-479 NPC CLUTs are STP-set by a separate upload (<a href="npc-palette.html">npc palette</a>).</p>
       <p><code>field_char_textures::parse</code> + <code>upload_to_vram(stp = false)</code> reproduces live field VRAM at every uploaded rect (disc-gated <code>field_char_textures_real</code>). CLI: <code>asset field-char-tex extracted/PROT/0874_befect_data.BIN</code>.</p>
-  <h4 id="hybrid-render" data-doc-sub="hybrid-render-textured--untextured-prims">Hybrid render: a third of the prims are textured, the rest carry vertex colour</h4>
+  <h4 id="hybrid-render" data-doc-sub="textured-and-untextured-primitives">Textured and vertex-coloured primitives</h4>
       <p>Only about a third of a field character's primitives are textured (<code>FT*</code> / <code>GT*</code>: face, eyes, skin, parts of the clothing). The rest are untextured flat or gouraud prims (<code>F*</code> / <code>G*</code>: hair, vest, boots) carrying <strong>RGB in the TMD</strong> instead of UVs. Their <code>(cba, tsb)</code> is <code>(0, 0)</code>, so a texture-only renderer samples empty VRAM and leaves holes.</p>
       <p>The colour block sits at the start of the prim, before the vertex indices (the slot a textured prim's texture block uses); its length is the descriptor's <code>vertex_offset</code> (<a href="tmd.html">tmd</a>, <code>legaia_tmd::descriptor</code>):</p>
       <ul class="bullets">
@@ -232,9 +232,9 @@
       </ul>
       <p><code>legaia_tmd::mesh::tmd_to_vram_mesh_field_hybrid</code> returns per-vertex <code>VertexShading</code> (RGB + a textured flag) parallel to the mesh. The site's <code>/characters.html</code> field form renders through it (a <code>u_use_flat_colors</code> branch in the shared <code>TmdRenderer</code> shader).</p>
 
-  <h3 id="scroll-residue">Why a live VRAM dump can differ from the TIM</h3>
+  <h3 id="scroll-residue">Differences from a live VRAM dump</h3>
       <p>Resident is not immutable. Two runtime mechanisms write into the atlas band.</p>
-      <p><strong>Face-frame stamps (field-VM op <code>4C 60</code>).</strong> Below the live texel rows each strip carries authored alternate-face frames (blink / mouth variants). Cutscene scripts stamp them over the live cell with a literal-operand <code>MoveImage</code>:</p>
+      <p>Face-frame stamps (field-VM op <code>4C 60</code>). Below the live texel rows each strip carries authored alternate-face frames (blink / mouth variants). Cutscene scripts stamp them over the live cell with a literal-operand <code>MoveImage</code>:</p>
       <div class="table-wrap"><table>
         <thead><tr><th>Bytes</th><th>Field</th></tr></thead>
         <tbody>
@@ -257,7 +257,7 @@
     </div>
   </details>
       <p>Port: <code>asset field-disasm</code> decodes the op as <code>MenuCtrl op0=0x60</code>; the world host's <code>FieldScreenHost::vram_move_image</code> hook queues the six words (<code>World::queue_script_vram_move</code>) and the windowed host drains them into its software VRAM (<code>World::apply_script_vram_moves</code>, the <code>Vram::move_image</code> primitive the battle facial animator also uses).</p>
-      <p><strong>Wrap-scroll cells (actor dispatch 4).</strong> The per-actor anim tick <code>FUN_80021DF4</code> (dispatch byte <code>+0x5A == 4</code>, block <code>0x80022CB8..0x80022EE4</code>, <code>ghidra/scripts/funcs/80021df4.txt</code>) scrolls a VRAM rect:</p>
+      <p>Wrap-scroll cells (actor dispatch 4). The per-actor anim tick <code>FUN_80021DF4</code> (dispatch byte <code>+0x5A == 4</code>, block <code>0x80022CB8..0x80022EE4</code>, <code>ghidra/scripts/funcs/80021df4.txt</code>) scrolls a VRAM rect:</p>
       <div class="table-wrap"><table>
         <thead><tr><th>Actor field</th><th>Meaning</th></tr></thead>
         <tbody>
@@ -274,27 +274,27 @@
   </ul>
       <p>A despawned scroll actor parks its rect mid-phase - real for water / ambient cells, but <strong>not</strong> the cause of the 0874 atlas residue above.</p>
 
-  <h3 id="dual-consumer" data-doc-sub="not-a-dual-consumer---the-battle-vdf-pack-is-a-different-entry">The header word is a size sum, and the battle VDF pack is a different entry</h3>
+  <h3 id="dual-consumer" data-doc-sub="battle-vdf-pack">Header word and the battle VDF pack</h3>
   <aside class="callout callout-trap">
-    <p class="callout-title">Trap: <code>meta[1]</code> is not an offset into this entry</p>
+    <p class="callout-title"><code>meta[1]</code> is not an offset into this entry</p>
       <p><code>meta[1] = 0x2CBA0</code> is <code>0xB49C + 0x41E0 + 0x1D524</code>, the ordinary scene-bundle <code>+0x04</code> sum. It is <strong>not</strong> a byte offset to a "VDF data tail": the entry is <code>0x19800</code> bytes, so <code>0x2CBA0</code> lies 78 KB past its end.</p>
   </aside>
   <p>The flat <code>[u32 count][u32 byte_offsets[count]]</code> pack that <code>FUN_800520F0</code> walks (<code>0x8005257C..0x8005259C</code>, <code>jal FUN_8001FBCC</code> at <code>0x80052584</code>) is a different entry. <code>FUN_8001FBCC</code> is the append for the VDF pointer table at <code>0x80083E58</code>.</p>
   <p>Its four loads are <code>li a0, 0x368 / 0x369 / 0x36A / 0x36B</code> (<code>0x80052490</code>, <code>0x80052518</code>, <code>0x80052540</code>, <code>0x8005263C</code>) - raw TOC 872..875 = extraction 870..873, the <code>etim</code> / <code>etmd</code> / <code>vdf</code> / <code>efect</code> members (<a href="effect.html">effect</a>). The walked pack is <code>vdf</code> (extraction 872): count <code>0x20</code>, then 32 ascending offsets <code>0x84, 0xE4, 0x274, …</code> inside <code>0x4800</code> bytes.</p>
   <p>The character pack is extraction 874 = <strong>raw 876</strong>. The number 874 means one entry in each index space, so a reader who mixes the two spaces fuses the two entries.</p>
 
-  <h3 id="editing-contract">The editing contract for a rebuilt PROT 0874</h3>
+  <h3 id="editing-contract">Editing a rebuilt PROT 0874</h3>
   <aside class="callout callout-warn">
-    <p class="callout-title">Keep the first four words and &sect;0's decoded size</p>
+    <p class="callout-title">Constraints on the header and &sect;0</p>
     <p>A rebuilt PROT 0874 must keep its first four words (<code>meta[0]</code>, <code>meta[1]</code>, <code>type&lt;&lt;24|size0</code>, <code>offset0</code>) byte-exact <em>and</em> keep &sect;0 decoding to retail's 46 236 bytes - pad the pack tail; retail itself pads ~19 KB in slot 4. <code>legaia_party_swap::fieldize</code> does this.</p>
     <p>A rebuild that changes &sect;0's decoded size hangs the next battle load with a wild read at <code>0x808425F8</code> under PCSX-Redux.</p>
   </aside>
   <p>The mechanism has two halves:</p>
   <ul class="bullets">
-    <li><strong>Boot sizes the buffers from the disc header.</strong> <code>FUN_8001ED60</code> runs once at boot: it loads raw <code>0x36C</code>, takes descriptors 0 and 1's size fields (<code>+0x08</code> / <code>+0x10</code>, <code>&amp; 0x00FFFFFF</code>), rounds each up to a word and stores them to <code>gp+0x69C</code> and <code>gp+0x6C8</code> (<code>0x8001EE2C</code> / <code>0x8001EE30</code>).</li>
-    <li><strong>The allocations are exactly those sizes.</strong> <code>FUN_8001E1B4</code> mallocs them (<code>lw a1,0x6c8(gp)</code> at <code>0x8001E2C8</code> for &sect;1 into <code>0x8007B75C</code>; <code>lw a1,0x69c(gp)</code> at <code>0x8001E2D4</code> for &sect;0 into <code>gp+0x6BC</code>), and <code>FUN_8001E890</code> decompresses into them (<code>0x8001EA64</code> / <code>0x8001EA80</code>).</li>
-    <li><strong>The pack walk trusts the offset table.</strong> <code>0x8001EB4C</code> in <code>FUN_8001E890</code> calls <code>tmd_register(*(gp+0x6BC) + word*4)</code> over &sect;0's decoded pack. A stream that decodes to a different length than the header word gets a pack truncated at <code>gp+0x69C</code> bytes, and a truncated pack's offset table reads mesh payload as offsets.</li>
-    <li><strong>The address is a whole word offset.</strong> With the measured buffer base, <code>0x808425F8 - base = 0x006F50BC = 4 * 0x1BD42F</code>.</li>
+    <li>Boot sizes the buffers from the disc header. <code>FUN_8001ED60</code> runs once at boot: it loads raw <code>0x36C</code>, takes descriptors 0 and 1's size fields (<code>+0x08</code> / <code>+0x10</code>, <code>&amp; 0x00FFFFFF</code>), rounds each up to a word and stores them to <code>gp+0x69C</code> and <code>gp+0x6C8</code> (<code>0x8001EE2C</code> / <code>0x8001EE30</code>).</li>
+    <li>The allocations are exactly those sizes. <code>FUN_8001E1B4</code> mallocs them (<code>lw a1,0x6c8(gp)</code> at <code>0x8001E2C8</code> for &sect;1 into <code>0x8007B75C</code>; <code>lw a1,0x69c(gp)</code> at <code>0x8001E2D4</code> for &sect;0 into <code>gp+0x6BC</code>), and <code>FUN_8001E890</code> decompresses into them (<code>0x8001EA64</code> / <code>0x8001EA80</code>).</li>
+    <li>The pack walk trusts the offset table. <code>0x8001EB4C</code> in <code>FUN_8001E890</code> calls <code>tmd_register(*(gp+0x6BC) + word*4)</code> over &sect;0's decoded pack. A stream that decodes to a different length than the header word gets a pack truncated at <code>gp+0x69C</code> bytes, and a truncated pack's offset table reads mesh payload as offsets.</li>
+    <li>The address is a whole word offset. With the measured buffer base, <code>0x808425F8 - base = 0x006F50BC = 4 * 0x1BD42F</code>.</li>
     <li>A rebuild that grows &sect;0 <strong>and</strong> its header size word gets a matching buffer. No shipped patcher path produces the mismatched case.</li>
   </ul>
   <details class="disclosure" id="unreachable-address-detail">
@@ -335,7 +335,7 @@
         <li>one reader, the phase-<code>0x0C</code> walk.</li>
       </ul>
       <p><code>0x8007B8CC</code> has exactly one reference (the <code>lw</code> at <code>0x8001F258</code>), nothing writes it, and it sits in <code>.bss</code> above SCUS's loaded extent (<code>0x8007B800</code>). Field save states read <code>*0x8007B824 = 0</code>, the word that arm alone writes, so the <code>s7 != 0</code> path does not run in retail.</p>
-      <p><strong>The registrar never walks a stale buffer.</strong> <code>FUN_8001E890</code> has one load-state word, <code>gp+0x6AC</code> (<code>0x8007B9C4</code>):</p>
+      <p>The registrar never walks a stale buffer. <code>FUN_8001E890</code> has one load-state word, <code>gp+0x6AC</code> (<code>0x8007B9C4</code>):</p>
       <div class="table-wrap"><table>
         <thead><tr><th>Value</th><th>Behaviour</th></tr></thead>
         <tbody>
@@ -363,7 +363,7 @@
 </section>
 
 <section class="doc-section" id="battle-form">
-  <h2>Battle form - assembled from the player files</h2>
+  <h2>Battle form</h2>
   <p>A main-game battle renders no disc TMD directly. At battle setup the engine <strong>builds</strong> each active party member's mesh from that character's player battle file (<code>data\battle\PLAYER&lt;n&gt;</code>, PROT 0863..0866; container format, descriptor table and slot layout in <a href="battle-data-pack.html">player battle file</a>), picking one section per equipment slot by the character's <strong>equipped item ids</strong>, and installs the merged TMD into pool slots <code>[0..=2]</code>.</p>
   <p>A section is not an accessory bolted on: it carries whole re-sculpted bone objects (a fist with the sword modelled into it), so equipping something swaps limbs, not attachments.</p>
 
@@ -373,22 +373,22 @@
     <li><strong>Stream - <code>FUN_80052770</code>.</strong> A streaming state machine. Case 1 opens <code>PLAYER&lt;n&gt;</code> by raw TOC <code>member_id + 0x360</code>. <strong>Case 4 selects five sections</strong> by matching descriptor ids against the record's equipped-item bytes <code>+0x196..+0x19A</code> (<code>id = 0</code> is the default - see <a href="battle-data-pack.html#descriptor-table">descriptor table</a>). Later cases stream them into RAM; per-slot context <code>0x801C92F0 + slot*0x1C</code>.</li>
     <li><strong>Decode - <code>FUN_80052FA0</code>.</strong> The per-character assembler LZS-decodes <code>record[0]</code> (palette + battle animations) and the five sections, then builds the merged TMD at <code>ctx + 0x50</code> (<code>ctx = *(0x801C9360 + slot*4)</code>): magic at <code>blob+0x18</code>, <code>nobj = 0</code> at <code>blob+0x20</code>.</li>
     <li><strong>Splice &times;5 - <code>FUN_800536BC</code>.</strong> The object splice is <strong>the thing that grows <code>nobj</code></strong>. It appends the section's 7-word object entries with relocated vertex / normal / primitive offsets, and writes one bone-id byte per object at <code>blob+0</code> from the section's attach list (<a href="battle-data-pack.html#slot-region">slot layout</a>). Objects past the attach list get tag <code>0xFF</code> / <code>0xFE</code>: the equipment visual meshes (weapon, Ra-Seru).</li>
-    <li><strong>Retag + sort - <code>FUN_80053898</code>.</strong> The post-pass retags <code>0xFF</code> &rarr; 200/201 and <code>0xFE</code> &rarr; 100+, records each extra's attach bone at <code>blob + nobj</code>, and selection-sorts the object table by tag so the extras land at <code>nobj-2</code>, <code>nobj-1</code> and object index == bone tag.</li>
+    <li>Retag + sort - <code>FUN_80053898</code>. The post-pass retags <code>0xFF</code> &rarr; 200/201 and <code>0xFE</code> &rarr; 100+, records each extra's attach bone at <code>blob + nobj</code>, and selection-sorts the object table by tag so the extras land at <code>nobj-2</code>, <code>nobj-1</code> and object index == bone tag.</li>
     <li><strong>Install - <code>FUN_800513F0</code>.</strong> Battle init registers <code>blob + 0x18</code> into <code>DAT_8007C018[slot]</code>, runs the TSB/CBA rewrite <code>FUN_80053A28</code> (<a href="#battle-render">below</a>), and caches the extras' vertex-pool pointers (battle ctx <code>+0x1030..0x103C</code>) and attach bones (<code>+0x23A/0x23B</code>).</li>
   </ol>
       <p>So runtime <code>nobj</code> = skeleton bones + equipment extras: Vahn's 15 + weapon + Ra-Seru = 17.</p>
   <p class="hint">In the port: <code>legaia_actor_formats::battle_char_assembly</code> (<code>assemble</code>, <code>splice</code>, <code>relocate_tsb_cba</code>).</p>
 
-  <h3 id="provenance">Byte verification on a full-party battle save</h3>
+  <h3 id="provenance">Check against a full-party battle save</h3>
       <p><code>DAT_8007C018[0] = 0x80165E38</code> is the assembler's <code>ctx+0x50</code> blob + <code>0x18</code>. The TMD reads <code>nobj = 17</code>, bone-id bytes <code>[0..14, 200, 201]</code>, attach array <code>[5, 8]</code> at <code>blob+17</code>.</p>
       <p>With Vahn wearing <code>[0x43 Hunter Clothes, -, 0x22 Survival Knife, 0x01 Ra-Seru Meta, -]</code>, every one of the 17 vertex pools byte-matches a PLAYER1 section, selectively: body objects only the <code>id = 0x43</code> section, weapon objects (bone 5 + extra 200) only <code>id = 0x22</code>, the Ra-Seru extra the Meta-tier sections, unequipped slots their <code>id = 0</code> defaults.</p>
   <aside class="callout callout-trap">
-    <p class="callout-title">Trap: PROT 1204 is the Baka Fighter pack, not the battle source</p>
+    <p class="callout-title">PROT 1204 is the Baka Fighter pack, not the battle source</p>
     <p>The five equipped-variant objects above appear nowhere in 1204; the other 12 default-section objects are byte-shared, which explains any 12/17 partial match. Baka Fighter loads it explicitly (<code>overlay_baka_fighter</code> loads <code>data\field\other5.lzs</code> + PROT 1205/1206, debug string <code>"OTHER5 %d %d"</code>).</p>
     <p>Battle geometry is also absent from the field pack (disc-gated <code>battle_char_pack_real::battle_pack_is_distinct_from_field_pack</code>).</p>
   </aside>
 
-  <h3 id="player-file-source">Where the player files load from</h3>
+  <h3 id="player-file-source">Load addresses of the player files</h3>
       <p><code>FUN_80052770</code> opens each file through the dual-mode wrapper <code>FUN_800558FC(path, …, char+0x360)</code>. The ISO9660 branch <code>FUN_800608F0</code> is a <code>trap</code> stub on this build, so the load always goes through <code>FUN_8003E8A8(char+0x360)</code>, which reads <code>toc[idx+2]</code> from the in-RAM PROT TOC (<code>0x801C70F0</code>) as a sector offset into <code>PROT.DAT</code>. There is no <code>DATA\</code> tree on the disc.</p>
       <div class="table-wrap"><table>
         <thead><tr><th>Player</th><th>Raw TOC <code>char+0x360</code></th><th>Extraction</th><th><code>PROT.DAT</code> offset</th><th>Size</th></tr></thead>
@@ -401,7 +401,7 @@
       </table></div>
       <p>(The stub entries 0859..0862 are one sector each; an old <code>0861</code> attribution for Vahn was that entry's over-read window, not the file's own slot.)</p>
 
-  <h3 id="battle-pose-source">Where each rest pose comes from</h3>
+  <h3 id="battle-pose-source">Rest pose sources</h3>
   <p>Each battle TMD is a set of <strong>object-local</strong> pieces (head, torso, limbs). The engine places each with a flat per-object transform - no skeleton hierarchy, and <strong>no pivot or centroid subtraction</strong>:</p>
 <pre><code>v_world = R_bone · v_local + T_bone        (rotation about the object's local origin)</code></pre>
       <p><strong>Pose source.</strong> <code>(T, R)</code> come from the action-animation streams in <code>record[0]</code> of the same player file: the monster-format packed stream <code>[u8 parts][u8 frames][9-byte TRS records]</code> (<a href="monster-animation.html">monster animation</a>, shared decoder). They are reached through the u32 action-offset table at the head of decoded <code>record[0]</code>, with the stream at <strong>entry <code>+0xAC</code></strong> (the monster archive keeps its own at <code>+0x8C</code>).</p>
@@ -413,7 +413,7 @@
       </ul>
       <p>Live-pinned against a full-party capture: each party render node's anim context (<code>node +0x4C</code>, consumed by <code>FUN_80047430</code> &rarr; <code>FUN_8004AD80</code>) points its <code>+0x88</code> stream pointer at <code>record0_image + action_table[0] + 0xAC</code>, and the stream byte-matches the disc decode (<code>crates/parity/tests/battle_party_pose_live.rs</code>). No PROT 1203 record is resident in battle RAM.</p>
   <p>The inline <code>record[0]</code> streams are raw packed (<code>2 + parts * frames * 9</code> bytes). The character's <strong>art</strong> clips hold the same pose format inside channel-delta-coded <code>"ME"</code> archives in <code>readef.DAT</code> - see <a href="battle-data-pack-animations.html#battle-animations">two container encodings, one pose format</a>.</p>
-  <h4 id="rig-1203">PROT 1203 poses the 1204 pack, not the assembled mesh</h4>
+  <h4 id="rig-1203">PROT 1203 and the 1204 pack</h4>
       <p>The 1203 ANM bundle (<a href="anm.html#bone-entry">anm</a>) is the rig for 1204's own object order, drawn by <code>FUN_8001B964</code> &rarr; <code>FUN_8001BE80</code> &rarr; <code>FUN_8002735C</code> (<code>Rz·Ry·Rx · v + T</code>, ANM bone <code>i</code> &rarr; object <code>i</code>, gated on <code>bone_count == nobj</code>). Its 30 records are per-character banks:</p>
       <div class="table-wrap"><table>
         <thead><tr><th>Records</th><th>Rig</th></tr></thead>
@@ -426,14 +426,14 @@
       </table></div>
   <p>The first record of each bank is that character's idle; its frame 0 agrees with the player-file idle up to rotation quantisation (1203 stores <code>u8 &lt;&lt; 4</code> angles, the player streams full 12-bit).</p>
   <aside class="callout callout-trap">
-    <p class="callout-title">Trap: the two battle rigs are not interchangeable</p>
+    <p class="callout-title">The two battle rigs are not interchangeable</p>
     <p>1204's object order <strong>differs</strong> from the assembled blob's sorted bone-tag order (Vahn and Gala permute their head/torso and limb-chain triples; Noa coincides), so cross-posing either mesh from the other rig mis-sockets it. 1203 must never pose the assembled mesh and a player-file stream must never pose 1204.</p>
   </aside>
   <h4 id="battle-form-port">In the port</h4>
       <p><code>legaia-engine play-window</code> runs the real assembly per party member: <code>battle_char_assembly</code> (equipped ids from the roster record) &rarr; <code>relocate_tsb_cba</code> &rarr; <code>idle_battle_animation</code> &rarr; <code>expand_animation_for_objects</code> over the assembler's <code>anm_bones</code> map &rarr; <code>tmd_to_vram_mesh_posed_rot</code>, looped through the same <code>MonsterAnimPlayer</code> the enemy meshes use. The 1204 mesh, posed from its 1203 idle, is the per-member fallback (<a href="../subsystems/battle.html">battle &sect; Battle party meshes</a>).</p>
       <p>The site's <code>/characters.html</code> defaults to the same assembly - pick an item per section and the page splices, textures and poses that model, including every Tactical Art from the <code>readef.DAT</code> ME archive (<code>web-viewer::equipment_view</code>) - and offers the 1204 / 1203 pairing as its <em>Baka Fighter</em> form. Its per-item <code>.glb</code> downloads cut the piece out by palette column (<a href="battle-data-pack.html#item-cut-the-item-is-still-separable-by-palette-not-by-geometry">battle data pack</a>).</p>
 
-  <h3 id="who-installs">Who installs the meshes</h3>
+  <h3 id="who-installs">Mesh installation</h3>
       <p>The generic registrar <code>tmd_register</code> (<code>FUN_80026B4C</code>, store at <code>0x80026BA8</code>) is called from two static SCUS functions, both reached indirectly through battle state dispatch - which is why a static xref on <code>0x8007C018</code> finds no writer. A write-watchpoint on <code>DAT_8007C018[0..2]</code> across a live field&rarr;battle transition (<code>autorun_battle_party_mesh_install.lua</code>) catches all installs at <code>game_mode 0x15</code>:</p>
       <div class="table-wrap"><table>
         <thead><tr><th>Function</th><th>Loop</th><th>Registers</th><th>Caller <code>ra</code></th></tr></thead>
@@ -446,7 +446,7 @@
       <p>Dumps: <code>ghidra/scripts/funcs/800513f0.txt</code>, <code>800542c8.txt</code>.</p>
       <p>Separately, <code>FUN_800520F0</code> registers the <code>etmd</code> pack into the <strong>effect window</strong> <code>DAT_8007C018[3..]</code>, not the party slots. Sibling battle files, raw &rarr; extraction: <code>etim.dat</code> <code>0x368</code> &rarr; 0870, <code>efect.dat</code> <code>0x36B</code> &rarr; 0873, and the battle-type-conditional pair <code>0x367</code> / <code>0x36D</code> &rarr; 0869 / 0875 (<a href="effect.html#battle-effect-cluster-befect_data">effect &sect; Battle effect cluster</a>).</p>
 
-  <h3 id="pose-shape">Rest-pose orientation: what a correct assembly looks like</h3>
+  <h3 id="pose-shape">Rest-pose orientation</h3>
       <p>Posing the assembled TMD at frame 0 of its own idle gives a measurable shape - the cheapest check that splice + <code>anm_bones</code> + <code>R*v + T</code> came out right. PSX battle-world units, Y pointing <strong>down</strong>:</p>
       <div class="table-wrap"><table>
         <thead><tr><th>Character</th><th>Player file</th><th>Posed AABB (x, y, z)</th><th>Head (min y)</th><th>Feet (max y)</th></tr></thead>
@@ -458,7 +458,7 @@
       </table></div>
       <p>Vertical extent dominates, the head sits 400-500 units above the stage plane, and the feet land within a few units of <code>y = 0</code> (the seat plane). All three face <strong>+Z</strong>, toward the monster seats, which is why the party half of <code>PlayWindowApp::actor_model</code> composes no rotation while the enemy half takes a half turn. The fourth file (0866) is a quadruped - 332, 223, 594, long in Z by design - and has no runtime texture band, so it is not drawn as a party member.</p>
       <p>The knockdown clip (action tag 4) ends at ~275-325 x, ~120-175 y, ~515-580 z: flat on the ground. That is correct for a hit reaction and wrong for an attack turn, so "is the party member upright" has a testable answer. Oracle: <code>crates/actor-formats/tests/battle_pose_orientation_real.rs</code> (disc-gated; <code>LEGAIA_POSE_DUMP_DIR</code> writes orthographic PNGs). The rule deciding which family plays is in <a href="../subsystems/battle.html">battle &sect; One staged-anim channel</a>.</p>
-  <h4 id="aabb-on-screen">What that bounding box is worth on screen</h4>
+  <h4 id="aabb-on-screen">Size on screen</h4>
       <p>The mesh carries no scale and nothing on the load path applies one:</p>
 <pre><code>apparent_height_px = H * world_scale * mesh_height / Ez</code></pre>
       <ul class="bullets">
@@ -469,7 +469,7 @@
       </ul>
       <p>Worked example, battle command-menu state (<code>TR = (0, 1280, 7680)</code>, pitch <code>32</code>, yaw <code>3372</code>, base matrix <code>16384 * I</code>, party seat <code>(0, 0, -800)</code>): <code>Ez = 6260</code>, so Vahn's 425 units project to 70 px. The framebuffer agrees - soles on row 169, hair near 106, and 169 is where the seat projects under the retail screen centre <code>OFY = 114</code> (<a href="../subsystems/renderer.html#frame-setup">renderer</a>). A party member is just under a third of the frame in the resting menu framing.</p>
 
-  <h3 id="battle-render" data-doc-sub="battle-render-load-time-tsbcba-relocation">Load-time texpage / CLUT relocation</h3>
+  <h3 id="battle-render" data-doc-sub="load-time-tsbcba-relocation">Load-time texpage / CLUT relocation</h3>
   <p>Every textured primitive carries a TSB word (texture page) and a CBA word (CLUT address). The values stored in the player files and in PROT 1204 are an <strong>authoring layout</strong> (the one Baka Fighter renders directly). At battle entry, after registering the assembled mesh (<code>flags</code> 0&rarr;1, object pointers made absolute), the loader rewrites both fields to a packed per-party-slot VRAM band. The remap is fixed and scene-independent:</p>
       <div class="table-wrap"><table>
         <thead><tr><th>Slot</th><th>Char</th><th>1204 authoring texpages</th><th>Runtime texpages</th><th>1204 CBA rows</th><th>Runtime CBA row</th></tr></thead>
@@ -480,7 +480,7 @@
         </tbody>
       </table></div>
   <p>The CBA <strong>column</strong> is preserved (<code>(cba &amp; 0x3F) * 16</code>); only page and row change, so each character ends with one 256-colour palette on its runtime row. The party textures pack into <code>x ∈ [512, 896), y = 256</code>, one 128-px two-page slot each: texpages <code>(512 + 128*slot, 256)</code> and the page beside it.</p>
-  <h4 id="tsb-cba-rewrite">The rewrite: <code>FUN_80053A28</code></h4>
+  <h4 id="tsb-cba-rewrite">Rewrite routine (<code>FUN_80053A28</code>)</h4>
       <p><strong>The rewrite is <code>FUN_80053A28</code></strong> (dump <code>ghidra/scripts/funcs/80053a28.txt</code>), called by <code>FUN_800513F0</code> per party slot. It walks each object's primitive groups, gated on the group mode byte's TME (textured) bit:</p>
       <div class="table-wrap"><table>
         <thead><tr><th>Word</th><th>Operation</th><th>Preserved</th></tr></thead>
@@ -491,7 +491,7 @@
       </table></div>
       <p>The texture block (<code>[u0 v0 CBA][u1 v1 TSB]...</code>) is found at a word offset read from the static byte table <code>DAT_80078C38</code>, indexed by the group header's <code>flags &gt;&gt; 1</code>: word <code>0</code> for the light-source rows (flags <code>0x10..=0x17</code>, whose block leads the packet, normals trailing the vertices), word <code>1</code> for a baked-colour flat <code>Ft3</code> / <code>Ft4</code>, words <code>3</code> / <code>4</code> for a gouraud <code>Gt3</code> / <code>Gt4</code>.</p>
   <aside class="callout callout-trap">
-    <p class="callout-title">Trap: the texture block is not at <code>vertex_offset - block_len</code></p>
+    <p class="callout-title">The texture block is not at <code>vertex_offset - block_len</code></p>
     <p>That holds for the baked rows only. On a lit row it rewrites the TSB as a CBA and the pad as a TSB, leaving the primitive on the authoring page and row 480 where nothing is uploaded. The only lit rows across the four player files are Gala's Ra-Seru Ozma <code>$7</code> (<code>0x19</code>): 72 primitives in its two <code>100+</code> extras.</p>
   </aside>
       <p>The assembled player-file meshes all author at texpages <code>0x15</code> / <code>0x16</code> = <code>(320, 256)</code> / <code>(384, 256)</code> and CLUT row 480, so on them the pass is a uniform <code>+3</code> texpage / <code>+0x40</code> CLUT-id rewrite. Port: <code>battle_char_assembly::relocate_tsb_cba</code> (disc-gated <code>battle_char_assembly_real::relocates_each_character_into_its_runtime_band</code>).</p>
@@ -555,7 +555,7 @@
         <li>Set <code>cur = clut_a_off</code>. For each of the five selected sections (<code>[u32 budget][LZS stream]</code>; decode callsite <code>ra = 0x80053130</code>): decode at <code>cur</code>, read <code>adv = u32[cur + 0x0C]</code> and <code>flag = u16[cur + 0x12]</code>; if <code>flag != 0</code> its trailing CLUT is at <code>cur + adv</code>; then <code>cur += adv</code>.</li>
       </ol>
       <p><code>FUN_8001A55C</code>'s first argument is an <strong>output-byte budget</strong> (decremented per literal and per match-copied byte). A decoder that ignores it runs into the next record; <code>psx_lzs::decompress(stream, budget)</code> honours it. At load time <code>FUN_80052770</code> stages the five sections in RAM at a <code>0x2000</code> stride.</p>
-  <h4 id="palette-parsers">Parsers: there is no single palette</h4>
+  <h4 id="palette-parsers">Parser palette choice</h4>
   <p>Each section ships one CLUT per equipment id plus an <code>id == 0</code> default, so the result depends on what is equipped. Port crate: <code>legaia_actor_formats::battle_char_palette</code>.</p>
       <div class="table-wrap"><table>
         <thead><tr><th>Entry point</th><th>Follows equipment?</th><th>Use</th></tr></thead>
@@ -579,7 +579,7 @@
       <p>A live battle character carries +2 <code>nobj</code> over the 1204 form (Vahn 15 &rarr; 17). That geometry is not in the 1204 TMD: it is the per-equipment-id section of the player file, spliced in by <code>FUN_800536BC</code> (&sect; Battle form). Baka Fighter, a fist fight, keeps the unarmed mesh.</p>
       <p><code>FUN_8001EBEC</code> is <strong>not</strong> that mechanism: it is the field-form binary swap (&sect; 10-group cap), writes seven words into an existing group descriptor, and never touches an object count.</p>
 
-  <h3 id="baka-fighter-pack">PROT 1204 + 1205 - the default-equipment sibling pack</h3>
+  <h3 id="baka-fighter-pack">PROT 1204 and 1205</h3>
   <p>The <strong>Baka Fighter</strong> minigame lets you play <em>as</em> Vahn / Noa / Gala, so it loads pre-assembled copies of the same characters with default equipment.</p>
       <p>The Baka Fighter pack is <strong>two entries</strong>. PROT 1204 is a flat streaming container (no LZS) of five chunks of asset type <code>0x09</code> (TMD2) plus a terminator, <code>0x25800</code> bytes = its own 75 sectors. PROT 1205 holds eight character atlases as type-<code>0x00</code> (TIM) chunks at a <code>0x8224</code> stride (131 sectors; <code>4 + 8*0x8224 = 0x41124</code> of <code>0x41800</code>).</p>
   <h4 id="pack-1204-layout">Chunk layout</h4>
@@ -607,13 +607,13 @@
 </section>
 
 <section class="doc-section" id="how-we-know">
-  <h2>How we know</h2>
+  <h2>Evidence</h2>
   <p>Both forms are Confirmed from the loader disassembly and from byte-exact runtime captures: the assembled battle mesh, the field textures and the palettes are each compared against live RAM or VRAM.</p>
   <details class="disclosure" id="readers">
     <summary>Provenance: the retail readers - loaders, assembler and battle install, function by function</summary>
     <div class="disclosure-body">
   <table>
-    <thead><tr><th>Function</th><th>Address</th><th>What it proves</th><th>Dump</th></tr></thead>
+    <thead><tr><th>Function</th><th>Address</th><th>What it establishes</th><th>Dump</th></tr></thead>
     <tbody>
       <tr><td>Field install chain</td><td><code>FUN_80020224</code> &rarr; <code>FUN_8001F05C</code> case 2 &rarr; <code>FUN_80026B4C</code></td><td>Descriptor walk installing PROT 0874 &sect;0's five field TMDs into <code>DAT_8007C018[0..=4]</code>. Field caller: <code>FUN_801D6704</code> &rarr; <code>FUN_80020118</code> &rarr; <code>FUN_8001E890</code>. Port: <code>seed_global_tmd_pool_from_befect_data</code>.</td><td>-</td></tr>
       <tr><td>Boot sizing</td><td><code>FUN_8001ED60</code> / <code>FUN_8001E1B4</code></td><td>Size and allocate the &sect;0 / &sect;1 buffers from the container header.</td><td>-</td></tr>

@@ -37,7 +37,9 @@ flowchart TD
     EM --> POOL["TMD pool DAT_8007C018"]
 ```
 
-## Runtime effect format - 2-pack wrapper
+<a id="runtime-effect-format---2-pack-wrapper"></a>
+
+## Runtime 2-pack
 
 `efect.dat` is byte-identical between the disc (PROT.DAT sector `0x9086`) and
 the live post-init buffer at RAM `_DAT_8007BD5C = 0x800E425C` in a battle save
@@ -73,7 +75,7 @@ which reads the entry byte-wise to build each child's GPU sprite primitive.
 | `+7` | u8 | - | padding: no reader ([below](#the-atlas-entrys-last-byte-has-no-reader)) |
 
 <a id="the-atlas-entrys-last-byte-has-no-reader"></a>
-**The last byte has no reader.** The init `FUN_801DE914` hands the atlas to the effect
+The last byte has no reader. The init `FUN_801DE914` hands the atlas to the effect
 context as `ctx+4 = efect.dat + 8` (`0x801DEA28`), and a sweep of every image for the
 context pointer `0x8007BD30` and for the buffer pointer `0x8007BD5C` finds one reader of
 `ctx+4`: the walker `FUN_801E0088` (`lw t4,0x4(v0)` at `0x801E00E0`). It forms an entry
@@ -89,7 +91,9 @@ effect-CLUT row. The tpage is the byte at `+6` (e.g. `0x25` = page `(320,0)`,
 4bpp). Not "billboards sample page `(0,0)` at 8bpp": that reading swaps the
 two fields. Engine: `engine-vm` `SpriteAtlasEntry`.
 
-### pack0 entry - animation batch
+<a id="pack0-entry---animation-batch"></a>
+
+### pack0: animation batch
 
 Field roles come from the walker's spawn and frame-advance code
 (`overlay_battle_801e0088.txt`).
@@ -107,7 +111,9 @@ Field roles come from the walker's spawn and frame-advance code
 | `+2` | u8 | speed | per-frame motion scalar; multiplies the child velocity |
 | `+3..+5` | 3 | - | not read by the walker |
 
-### pack1 entry - effect script
+<a id="pack1-entry---effect-script"></a>
+
+### pack1: effect script
 
 | Offset | Size | Field | Meaning |
 |---|---|---|---|
@@ -179,7 +185,9 @@ and classifies the parts. It converts the CDNAME `befect_data` symbol into the
 extraction frame (`cdname::block_range_for_name_extraction`), so its window is
 exactly 0870..0873.
 
-#### The battle value readout's glyph sheet lives here too
+<a id="the-battle-value-readouts-glyph-sheet-lives-here-too"></a>
+
+#### Battle numerals
 
 The **third** TIM of `etim.dat` - page `(448, 0)`, CLUT row 476 - holds the
 battle screen's value-readout sheet in its lower half: the numeral a landed
@@ -203,7 +211,9 @@ a different sheet from the HUD's `cur / max` numerals, which are 8x12 cells
 off the menu-glyph atlas through CLUT row 510
 ([`battle.md` § screen chrome](../subsystems/battle.md#battle-screen-chrome-packet-pinned)).
 
-##### The four Arts banners are composed, not stored
+<a id="the-four-arts-banners-are-composed-not-stored"></a>
+
+##### Arts banners
 
 Only one `ARTS!!` exists on the sheet. The banner emitter `FUN_801E2650` draws
 a pair of quads per call: the first takes the position-selected word row, the
@@ -218,7 +228,9 @@ A host with the battle effect atlas resident already has the digits. The
 per-hit numeral's geometry and pop / rise envelope are pinned in
 [`engine-battle-vm::battle_value_readout`](../../crates/engine-battle-vm/src/battle_value_readout.rs).
 
-### Effect texels in VRAM - pixel-verified
+<a id="effect-texels-in-vram---pixel-verified"></a>
+
+### Effect texels in VRAM
 
 `FUN_800198e0` is the general packed-image → VRAM uploader (loader state `9`
 walks a pack and calls it per entry). It reads a per-chunk tag / flag word,
@@ -267,7 +279,9 @@ command-menu frame of the same fight (party and monster meshes sit at pages
 `(0,0)`, and the battle has no 8bpp textured primitives.
 `World::active_effect_sprites` yields the effect page + CLUT from the atlas.
 
-#### The 3D effect-model library is `etmd.dat`
+<a id="the-3d-effect-model-library-is-etmddat"></a>
+
+#### 3D effect models (`etmd.dat`)
 
 The 30-TMD pack of extraction 0871 loads verbatim at `0x800CA25C` in a live
 cast capture, and all 30 register into the TMD pool `DAT_8007C018` via
@@ -291,7 +305,9 @@ solo-party capture they occupy `DAT_8007C018[3..32]`; the library base is
   engine keeps it only as a preview fallback
   (`engine-scene-host::scene_host::ETMD_TAIL_FIRE_MODEL_INDEX`).
 
-#### How the Gimard flame renders
+<a id="how-the-gimard-flame-renders"></a>
+
+#### Example: Gimard flame
 
 A player Seru-magic cast pages in a per-summon code overlay
 (`FUN_8003EC70(id - 0x79)` → extraction PROT 903..913; Gimard `0x81`, whose
@@ -304,7 +320,7 @@ logic.
   `(832,256)` at 4bpp with CLUT **row 478**, across columns 0 / 16 / 32 at
   once - the `player_data` §2 band, not the 0870 pages. The `cba` / `tsb` are
   applied at render time; none of the ~33 registered TMDs bakes that CBA.
-- **Animation is geometric, not CLUT cycling.** Two animation-distinct capture
+- Animation is geometric, not CLUT cycling. Two animation-distinct capture
   frames (`battle_gimard_tail_fire_a` / `_b`) have a byte-identical CLUT band
   (VRAM rows 470..499) while their framebuffers differ by about 21%.
 - **Render path.** A PCSX-Redux trace of a player Gimard cast shows the battle
@@ -397,7 +413,9 @@ age envelope, submitted through `func_0x8003D2C4`). Per-slot algebra:
 5008 bytes (`sltiu v0,a0,0x4e4` at `0x801DE938`). 32 simultaneous effects at
 about 4 sprites each fill the 128-child pool.
 
-### How a move reaches this 2D pool - the bit-7 multiplex
+<a id="how-a-move-reaches-this-2d-pool---the-bit-7-multiplex"></a>
+
+### Moves and the 2D pool
 
 Two producers call the spawn wrapper `FUN_801DFDF0`, and both split an
 effect-id byte on bit 7:
@@ -431,7 +449,9 @@ Engine: `game-tables::move_power::EffectListEntry` (`Spawn` vs `AltEffect`).
 
 <a id="effect-id--triggering-move---the-join-run-against-the-disc"></a>
 
-### Effect id → triggering move - the join
+<a id="effect-id--triggering-move---the-join"></a>
+
+### Effect id to triggering move
 
 There is no string table naming effects; an effect's identity is its
 `(space, id)` key plus the moves that cite it. The join derives from the disc:
@@ -475,16 +495,16 @@ some move):
 
 What the table shows:
 
-- **Each space uses one small band.** The move-power lists cite only
+- Each space uses one small band. The move-power lists cite only
   `efect2d 0x0B..=0x1E` (12 ids) and `proto3d 0x12..=0x2C` (15 ids). Other ids
   reach the pool through the cue-group table or the ambient / cast paths.
-- **Two keys are the generic hit sprites.** `efect2d 0x0D` (13 moves) and
+- Two keys are the generic hit sprites. `efect2d 0x0D` (13 moves) and
   `efect2d 0x0E` (10). The remaining 26 keys average two moves each, and 13
   are cited by exactly one move.
-- **The contact / launch split is real.** 14 keys are cited from both lists,
+- The contact / launch split is real. 14 keys are cited from both lists,
   6 from `+0x12` only, 8 from `+0x16` only.
 - **The screen flash has one citer** (move `0x06`, launch).
-- **Six of the fifteen `proto3d` keys swap a palette.** Nine carry CLUT
+- Six of the fifteen `proto3d` keys swap a palette. Nine carry CLUT
   source-x `0x00`; `0x1F` is `0xB0`; `0x1E`, `0x27`, `0x28`, `0x2A`, `0x2B`,
   `0x2C` are `0xD0`. Accessor
   `legaia_game_tables::move_power::EffectAuxTables::effect_clut_x`; the CLI prints
@@ -514,7 +534,7 @@ slot-0 CLUT + texture page ↔ VRAM `(0,488)` / `(512,0)`). Format and parser
 
 ## On-disc effect bundle (magic `0x02018B0C`)
 
-**`0x02018B0C` is not a magic and this is not an effect bundle.** It is a
+`0x02018B0C` is not a magic and this is not an effect bundle. It is a
 [DATA_FIELD](data-field.md) chunk header, `(0x02 << 24) | payload_len`: asset
 type `0x02` ([TMD pack](asset-type.md)) with a `0x018B0C`-byte payload, and the
 payload is an ordinary [`container-formats::pack`](pack.md) of 29 Legaia TMDs.
@@ -559,7 +579,9 @@ if let Some(eb) = effect_bundle::detect(&buf) {
 
 Implementation: `crates/container-formats/src/effect_bundle.rs`.
 
-### The `0x01059B84` word is not this bundle's sibling magic
+<a id="the-0x01059b84-word-is-not-this-bundles-sibling-magic"></a>
+
+### Relation to `0x01059B84`
 
 <a id="the-0x01059b84-word-is-not-this-bundles-sibling-magic"></a>
 

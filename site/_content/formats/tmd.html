@@ -14,13 +14,13 @@
     <dt>In RAM</dt><dd>registered into the pointer table at <code>0x8007C018</code>; the object table's offsets are patched to addresses on load</dd>
     <dt>Retail reader</dt><dd><code>FUN_80026B4C</code> (register), <code>FUN_800268DC</code> (pointer fixup), renderers <code>FUN_8002735C</code> / <code>FUN_80029888</code>, field dispatcher <code>FUN_80043390</code></dd>
     <dt>Parser</dt><dd><code>crates/tmd</code> (<code>legaia_prims</code> walker, <code>descriptor</code> shape table, <code>mesh</code> builders); OBJ export; CLI <code>tmd</code></dd>
-    <dt>Confidence</dt><dd>Confirmed - traced from the two retail renderers and pinned against every field / town mesh pack on the disc (<a href="#how-we-know">how we know</a>)</dd>
+    <dt>Confidence</dt><dd>Confirmed - traced from the two retail renderers and pinned against every field / town mesh pack on the disc (<a href="#how-we-know">evidence</a>)</dd>
     <dt>Used by</dt><dd><a href="../subsystems/renderer.html">renderer</a>, <a href="character-mesh.html">character mesh assembly</a>, <a href="monster-animation.html">monster animation</a>, <a href="../viewer.html">asset viewer</a></dd>
   </dl>
 </section>
 
 <section class="doc-section" id="not-stock-tmd">
-  <h2>How it differs from stock TMD</h2>
+  <h2>Differences from stock TMD</h2>
   <ul class="bullets">
     <li><strong>Custom primitive grouping</strong> - primitives are batched behind an 8-byte group header with a uniform stride, not the stock per-primitive packet stream.</li>
     <li><strong>Different magic</strong> - <code>0x80000002</code> where stock TMD has <code>0x00000041</code>.</li>
@@ -104,10 +104,10 @@
   </div>
 <pre><code>pub struct Vector { pub x: i16, pub y: i16, pub z: i16, pub _pad: i16 }</code></pre>
 
-  <h3 id="relocation-sentinel">The <code>flags</code> word is the relocation sentinel</h3>
+  <h3 id="relocation-sentinel">Flags word</h3>
   <p>The header's <code>flags</code> word makes the pointer fixup idempotent. <code>FUN_800268DC</code> early-returns when <code>flags == 1</code>, and sets <code>flags = 1</code> <em>before</em> walking the object table, so re-registering an already-relocated TMD is a no-op rather than a double relocation.</p>
   <p>Retail depends on this: an actor's per-object render table can be rebuilt from a TMD that may or may not have been relocated yet (<code>FUN_80024D78</code>), and the guard is what makes that safe.</p>
-  <aside class="callout callout-trap"><p class="callout-title">Trap: a tool must never write <code>flags</code></p>
+  <aside class="callout callout-trap"><p class="callout-title">A tool must never write <code>flags</code></p>
     <p>A <code>1</code> on disc would make the runtime skip a relocation the mesh still needs, and the game would then follow file offsets as if they were RAM addresses.</p></aside>
   <p>A port that parses to typed offsets instead of patching pointers in place (as <code>crates/tmd</code> does) has no relocation to get wrong, so it does not reimplement one.</p>
 </section>
@@ -162,7 +162,7 @@
   <p>Examples: flags <code>0x1B</code> is row 2, byte3 <code>0x00</code>, an <strong>F4</strong> (flat quad); <code>0x1D</code> is row 3, byte3 <code>0x02</code>, a <strong>G3</strong> (gouraud tri); <code>0x1F</code> is row 3, a <strong>G4</strong>.</p>
   <p>"Lit" rows (0 / 1) carry normal indices beside the vertex indices; "baked" rows (4 / 5) carry per-vertex colour words before the texture block.</p>
 
-  <h3 id="vertex-index-offset">Vertex-index offset: where the two retail renderers disagree</h3>
+  <h3 id="vertex-index-offset">Vertex-index offset</h3>
   <p>The per-record byte stride is <code>ilen * 4</code>; where the vertex indices sit inside the record comes from <code>byte4</code> plus a per-<code>byte3</code> quad adjustment. <strong>Triangles</strong> read <code>byte4</code> (in u16 units) directly. <strong>Quads</strong> take a per-<code>byte3</code> chain, and the two renderers that walk this table do not agree on it:</p>
   <table>
     <thead><tr><th>byte3</th><th>rows</th><th><code>FUN_80029888</code> (lit renderer)</th><th><code>FUN_8002735c</code> (general renderer)</th></tr></thead>
@@ -177,7 +177,7 @@
   <p>They agree everywhere except the <strong>lit textured rows 0 / 1</strong>, where <code>FUN_8002735c</code>'s <code>byte4 + 2</code> fallback reads past the vertex indices and into the normal-index block that trails them.</p>
   <p>The on-disc packets put the four vertex indices of a lit textured quad at <strong>byte 12</strong> for both rows (layouts <a href="#lit-textured-records">below</a>), so <code>legaia_tmd::descriptor</code> resolves <code>6</code> (u16 units) for both. That is what <code>FUN_80029888</code> computes for row 1; row 0 is the one place its arithmetic (<code>byte4</code> = 7 &rarr; byte 14) parts company with the data.</p>
   <p>The choice is pinned across every field / town env pack (10229 lit quads, 107 scenes): offset 12 is the only candidate with zero out-of-range indices, and it leaves the quads planar (0.78 units mean out-of-plane, vs 65-166 for 14 / 16 / 18). It is guarded by <code>crates/engine-scene/tests/env_mesh_prims_disc.rs</code>.</p>
-  <aside class="callout callout-trap"><p class="callout-title">Trap: the general renderer's offset shreds lit quads</p>
+  <aside class="callout callout-trap"><p class="callout-title">The general renderer's offset shreds lit quads</p>
     <p>Reading rows 0 / 1 quads at the <code>FUN_8002735c</code> offset makes their indices exceed the object's vertex count, so every mesh builder drops those prims. The visible symptom is a town house rendering as a shredded pile: Rim Elm object 137 kept 58 of its 163 prims.</p></aside>
 </section>
 
@@ -252,7 +252,7 @@
     </svg>
     <figcaption>Records in a group share one stride and one layout, so the group header is the only place shape is stated. A record never stores coordinates: it points at shared vertices and normals by byte offset, and at a palette and texture page in video memory by the <code>cba</code> / <code>tsb</code> words.</figcaption>
   </figure>
-  <h3 id="per-prim-color--texture-block">What sits before the vertex indices</h3>
+  <h3 id="per-prim-color--texture-block">Record prefix</h3>
   <p>The bytes from the record's start up to the vertex-index offset hold either a <strong>texture block</strong> (<code>FT*</code> / <code>GT*</code> textured prims) or a <strong>colour block</strong> (<code>F*</code> / <code>G*</code> untextured prims). The packet shape selects which: byte-3 low 2 bits <code>1</code> / <code>3</code> are textured, <code>0</code> / <code>2</code> are flat / gouraud. <code>legaia_tmd::descriptor</code> resolves the shape and the <code>vertex_offset</code> per group.</p>
   <p>A <strong>colour word</strong> is the PSX <code>[R, G, B, code]</code> word. The fourth byte is the SDK GP0 command code, not part of the colour: <code>0x20</code> / <code>0x24</code> / <code>0x28</code> / <code>0x2C</code> / <code>0x30</code> / <code>0x34</code> / <code>0x38</code> / <code>0x3C</code>, optionally <code>| 2</code> for the semi-transparent variant, and only on the <em>leading</em> word of a gouraud packet.</p>
   <ul class="bullets">
@@ -280,7 +280,7 @@
     <li><strong>byte1 = 0</strong> (rows 0 / 1, flags <code>0x10</code>-<code>0x17</code>): the light-source-lit variant. The texture block is at <strong>offset 0</strong>, ahead of the vertices, and per-vertex data trails the vertex indices. For example, Rim Elm env-mesh pack 36 <code>FT4</code> / <code>GT3</code> / <code>GT4</code> prims carry <code>cba = 0x7ac?</code> (CLUT row 491) at record byte 2.</li>
     <li><strong>byte1 = 3</strong> (rows 4 / 5, flags <code>0x20</code>-<code>0x27</code>): baked per-vertex colours precede the block - <strong>one</strong> colour word for flat <code>FT*</code> (block at byte 4), <code>n_vertices</code> words for gouraud <code>GT*</code> (block at byte 12 for <code>GT3</code>, byte 16 for <code>GT4</code>). Here the block does end at the vertex-index offset.</li>
   </ul>
-  <aside class="callout callout-trap"><p class="callout-title">Trap: the texture block does not always end at the vertex indices</p>
+  <aside class="callout callout-trap"><p class="callout-title">The texture block does not always end at the vertex indices</p>
     <p><code>block_start = vertex_offset - block_len</code> holds only for the byte1 = 3 rows. Applied to the byte1 = 0 rows it reads <code>(cba, tsb)</code> from geometry bytes and the prims render as rainbow garbage (the Rim Elm decorative-plant props are the visible case).</p></aside>
   <table class="layout">
     <thead><tr><th>Shape</th><th>flags</th><th>ilen</th><th>Record</th></tr></thead>
@@ -310,8 +310,8 @@
   <p>The object header's <code>n_normal</code> confirms the normal block: it is exactly <code>1&times;FT4 + 3&times;GT3 + 4&times;GT4</code> summed over the object's lit groups. Rim Elm env pack slot 36 object 0 gives <code>8 + 44*3 + 100*4 = 540</code>, its declared normal count.</p>
   <p>The <strong>tri</strong> of row 0 (<code>FT3</code>, flags <code>0x10</code> / <code>0x11</code>) is the one shape that puts its single normal <em>before</em> the vertices - <code>[12-byte texture block][n0][v0 v1 v2]</code> - which is what row 0's <code>byte4</code> (7 &rarr; byte 14) encodes.</p>
 
-  <h3 id="no-lighting">Where the light comes from</h3>
-  <p><strong>Neither table-walking renderer lights from the normal array.</strong> <code>FUN_8002735c</code> reads only the prim pointer (<code>param_1[4]</code>), the vertex base (<code>param_1[0]</code>) and the loop count (<code>param_1[5]</code>) - never the object header's normal table (<code>param_1[2]</code> / <code>param_1[3]</code>).</p>
+  <h3 id="no-lighting">Light source</h3>
+  <p>Neither table-walking renderer lights from the normal array. <code>FUN_8002735c</code> reads only the prim pointer (<code>param_1[4]</code>), the vertex base (<code>param_1[0]</code>) and the loop count (<code>param_1[5]</code>) - never the object header's normal table (<code>param_1[2]</code> / <code>param_1[3]</code>).</p>
   <p><code>FUN_80029888</code>, the sibling that handles the lit rows and the only other function in <code>SCUS_942.54</code> that reads the descriptor table, issues no <code>NC*</code> op either. Between them the two renderers run exactly one GTE colour op, <code>DPCS</code> (<code>cop2 0x780010</code>), and shading is the stored colour word modulating the texel on the GPU.</p>
   <p>The lit rows' normals are read by a different path: the per-primitive dispatcher <code>FUN_80043390</code>, which every measured field frame's polygons come from. Flags <code>0x10..=0x17</code> select its <code>NCCS</code> / <code>NCCT</code> handlers, which shade each corner through the GTE light from the normal index in the packet:</p>
   <ul class="bullets">
@@ -320,15 +320,15 @@
     <li>gouraud row 1: one normal per corner, trailing the vertices.</li>
   </ul>
   <p>Every other row is unlit. The engine's mesh builder keeps each lit corner's normal (<code>legaia_tmd::mesh::LitVertex</code>) for that shading. See <a href="../subsystems/shading.html">shading</a>, <a href="../subsystems/shading.html#light-rows">the light-source rows</a> and <a href="../subsystems/renderer.html#lighting">renderer &sect; Lighting</a>.</p>
-  <aside class="callout callout-trap"><p class="callout-title">Trap: a colour block read as a texture block</p>
+  <aside class="callout callout-trap"><p class="callout-title">A colour block read as a texture block</p>
     <p>Mis-reading an untextured colour block as a texture block yields bogus <code>(cba, tsb)</code> and samples a random VRAM page, which shows as a flat green tint or a transparent hole. <code>legaia_tmd::mesh::tmd_to_vram_mesh_field_hybrid</code> surfaces both textured UVs and untextured colours for a hybrid render (<a href="character-mesh.html#hybrid-render">character-mesh: hybrid render</a>).</p></aside>
 </section>
 
 <section class="doc-section" id="how-we-know">
-  <h2>How we know</h2>
+  <h2>Evidence</h2>
   <details class="disclosure"><summary>Routines and disc sweep</summary>
   <div class="table-wrap"><table>
-    <thead><tr><th>Function</th><th>Address</th><th>What it proves</th><th>Dump</th></tr></thead>
+    <thead><tr><th>Function</th><th>Address</th><th>What it establishes</th><th>Dump</th></tr></thead>
     <tbody>
       <tr><td>Model register</td><td><code>FUN_80026B4C</code></td><td>Rejects any file whose first word is not <code>0x80000002</code>; writes the model into the pointer table at <code>0x8007C018</code></td><td><code>funcs/80026B4C.txt</code></td></tr>
       <tr><td>Pointer fixup</td><td><code>FUN_800268DC</code></td><td>Offsets &rarr; RAM addresses; <code>flags</code> sentinel</td><td><code>funcs/800268DC.txt</code></td></tr>
@@ -342,7 +342,7 @@
 </section>
 
 <section class="doc-section" id="deep-dive">
-  <h2>Deep dive</h2>
+  <h2>Reference detail</h2>
   <details class="disclosure" id="worked-example">
     <summary>Worked example: two primitive sections</summary>
     <div class="disclosure-body">
@@ -388,7 +388,7 @@
       </table>
       <p><code>FUN_8001E890</code> loads through <code>FUN_8003eb98(0x36C, &hellip;)</code> in retail, with the dev paths <code>data\field\player.lzs</code> / <code>h:\prot\all\data\field\player.lz</code> on the other branch (the dev file is absent from the ISO9660 walk).</p>
       <p><code>0x36C</code> (876) is a raw-TOC index, so the entry is <strong>extraction 0874</strong>: the <code>player_data</code> block under the <a href="cdname.html#numbering-space">+2 numbering shift</a>, whose section 0 holds the <code>[0..4]</code> character TMDs (<a href="character-mesh.html">character mesh</a>, <a href="world-map-overlay.html#disc-side-source-of-04">world-map overlay: disc-side source of <code>[0..4]</code></a>).</p>
-      <aside class="callout callout-trap"><p class="callout-title">Trap: 876 is not extraction entry 0876</p>
+      <aside class="callout callout-trap"><p class="callout-title">876 is not extraction entry 0876</p>
         <p>Extraction 0876 is a streaming VAB + TIM_LIST + SEQ entry and carries no character mesh. The loader's <code>0x36C</code> counts in the game's TOC space, two higher than the extraction number.</p></aside>
       <p>After the install the function caps the group count of the first three entries (<code>entry[+0x08] = 10</code>, slots 0..2 from the pool base) and dispatches the equipment-conditional patch into <code>FUN_8001EBEC</code> (<a href="character-mesh.html#10-group-cap--equipment-conditional-swap">character-mesh: the 10-group cap</a>).</p>
       <p>The per-actor <code>OBJECT[i]</code> is a 28-byte struct copied into <code>actor[0x44][i+1]</code> from <code>tmd + 12 + i*28</code>, so <code>sizeof(OBJECT) = 28</code>. The renderer itself is documented under <a href="../subsystems/renderer.html">renderer</a>.</p>

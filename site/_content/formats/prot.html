@@ -143,7 +143,7 @@ size_sectors = end_lba - start_lba</code></pre>
       <tr><td><code>p + 4</code></td><td><code>p + 2</code></td><td><code>p</code></td><td>start LBA of extraction entry <code>p</code></td></tr>
     </tbody>
   </table>
-  <p class="hint"><strong>Raw TOC index = extraction index + 2.</strong> Any PROT index recovered from a resolver argument must subtract 2 to land in extraction space (the battle side-band files byte-verify it: raw <code>0x37F</code> / <code>0x380</code> = extraction 893 / 894, see <a href="summon-readef.html">summon / readef</a>).</p>
+  <p class="hint">Raw TOC index = extraction index + 2. Any PROT index recovered from a resolver argument must subtract 2 to land in extraction space (the battle side-band files byte-verify it: raw <code>0x37F</code> / <code>0x380</code> = extraction 893 / 894, see <a href="summon-readef.html">summon / readef</a>).</p>
   <p><code>CDNAME.TXT</code> is authored in raw-TOC space, so the extractor's filename labels are shifted +2 relative to the content the defines name. <a href="cdname.html#numbering-space">CDNAME &sect; numbering space</a> has the evidence and the relabelings that follow.</p>
   <p>Raw entries 0 and 1 cover the boot-UI region (LBA 3..120) that extraction indexing leaves unindexed. They are two TIM packs holding the boot-resident system-UI bundle: the menu-glyph atlas, sprite sheets and cursor parts. <code>FUN_800198E0</code> uploads them once at boot with flat-strip CLUT semantics; the parser is <code>legaia_ui_formats::system_ui_bundle</code>, and the layout is on <a href="tim-pack.html#boot-resident-system-ui-instance-raw-toc-entries-0-and-1">tim-pack</a>.</p>
 </section>
@@ -174,7 +174,7 @@ size_sectors = end_lba - start_lba</code></pre>
   <h2>Evidence</h2>
   <p>The game's own size routine does the same subtraction, and the resulting sizes cover the archive with no gaps or overlaps.</p>
   <div class="table-wrap"><table>
-    <thead><tr><th>Function</th><th>Address</th><th>What it proves</th><th>Dump</th></tr></thead>
+    <thead><tr><th>Function</th><th>Address</th><th>What it establishes</th><th>Dump</th></tr></thead>
     <tbody>
       <tr><td>Entry size</td><td><code>FUN_8003E68C</code></td><td>Twelve instructions returning <code>TABLE[i+3] - TABLE[i+2]</code>; result goes straight to the sector read</td><td><code>funcs/8003e68c.txt</code></td></tr>
       <tr><td>TOC resolver</td><td><code>FUN_8003E8A8</code></td><td>Indexes <code>0x801C70F0 + (idx+2)*4</code>; stores <code>start_lba</code> at <code>gp+0x8f0</code>, returns the span in <code>v0</code></td><td><code>funcs/8003e8a8.txt</code></td></tr>
@@ -210,9 +210,9 @@ size_sectors = end_lba - start_lba</code></pre>
 <p>Data read past the end of an entry belongs to the next entries. The following four readings came from that and do not hold on an entry's own sectors.</p>
       <ul class="bullets">
         <li id="the-prescript-prefixed-asset-table-was-an-over-read"><strong>The prescript-prefixed asset table.</strong> A <code>scene_scripted_asset_table</code> was a descriptor table at a <code>0x800</code>-aligned offset inside an entry that led with an event prescript. Each such offset is a sector boundary that is the next entry's start LBA, so the table is the neighbour's ordinary offset-0 table. On their own sectors there are 88 bare tables and zero scripted ones; the carriers classify as event-script prescripts. The <code>0x1000</code> variant aliases the entry two rows later (<a href="scene-v12-table.html#embedded-man-over-read">scene v12 table</a>).</li>
-        <li><strong>Overlay identity by pointer resolution.</strong> The static-overlay map cross-checks a base by how many of an image's own LUI+ADDIU self-pointers resolve inside it. A longer window widens the acceptance range and adds a neighbour's code. On its own sectors PROT 0901 carries three such pairs, not nine.</li>
-        <li><strong>"Shifted copy" between adjacent entries.</strong> <code>0900[0x2800:0x5000] == 0901[0x0:0x2800]</code> does not make PROT 0900 and 0901 shifted images of one library. PROT 0900 is <code>0x2800</code> bytes and 0901 begins exactly <code>0x2800</code> past its start, so the equality compares entry 0901 with itself.</li>
-        <li><strong>A length floor calibrated on the window.</strong> PROT 0895 (<code>init.pak</code>) is 75 sectors (<code>0x25800</code>), not <code>0x30000</code>; all four publisher-logo TIMs sit inside it.</li>
+        <li>Overlay identity by pointer resolution. The static-overlay map cross-checks a base by how many of an image's own LUI+ADDIU self-pointers resolve inside it. A longer window widens the acceptance range and adds a neighbour's code. On its own sectors PROT 0901 carries three such pairs, not nine.</li>
+        <li>"Shifted copy" between adjacent entries. <code>0900[0x2800:0x5000] == 0901[0x0:0x2800]</code> does not make PROT 0900 and 0901 shifted images of one library. PROT 0900 is <code>0x2800</code> bytes and 0901 begins exactly <code>0x2800</code> past its start, so the equality compares entry 0901 with itself.</li>
+        <li>A length floor calibrated on the window. PROT 0895 (<code>init.pak</code>) is 75 sectors (<code>0x25800</code>), not <code>0x30000</code>; all four publisher-logo TIMs sit inside it.</li>
       </ul>
 
       <span id="a-entry-offset-pair-is-only-a-coordinate-if-the-offset-is-inside-the-entry"></span>

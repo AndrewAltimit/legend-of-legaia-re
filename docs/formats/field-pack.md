@@ -1,6 +1,8 @@
-# Field-pack - not a format
+<a id="field-pack---not-a-format"></a>
 
-**"Field-pack" is not a format.** The entries once given that name are ordinary [DATA_FIELD streaming](data-field.md) files whose single chunk is an [`container-formats::pack`](pack.md) of PSX TIMs or Legaia TMDs: one scene's streamed texture or mesh pack. The word `0x01059B84` is not a magic. It is town01's chunk header `(type << 24) | size`, with `type = 0x01` (`TIM_LIST`) and `size = 0x059B84`.
+# Field-pack
+
+"Field-pack" is not a format. The entries once given that name are ordinary [DATA_FIELD streaming](data-field.md) files whose single chunk is an [`container-formats::pack`](pack.md) of PSX TIMs or Legaia TMDs: one scene's streamed texture or mesh pack. The word `0x01059B84` is not a magic. It is town01's chunk header `(type << 24) | size`, with `type = 0x01` (`TIM_LIST`) and `size = 0x059B84`.
 
 This page stays because the slot is real and has a real loader: it records where the carriers sit, which retail routine reads them, and what in a scene's asset table selects that routine. The falsified format reading is recorded in [`re-do-not-re-walk.md`](../reference/re-do-not-re-walk.md).
 
@@ -75,7 +77,9 @@ The chunk-headered form is the same trick the [scene bundles](scene-bundles.md) 
 - a `(type << 24) | size` word at offset 0 - and the walk that consumes it terminates on
 the zero pad after the single chunk, so these files are one-chunk DATA_FIELD streams.
 
-## What each old claim really was
+<a id="what-each-old-claim-really-was"></a>
+
+## Earlier claims and corrections
 
 | Old claim | What it is |
 |---|---|
@@ -117,7 +121,9 @@ dispatches on the same mode:
 
 Both paths end in an already-documented reader; neither needs a field-pack parser.
 
-### The bundle's `Flag` descriptor is the mode argument
+<a id="the-bundles-flag-descriptor-is-the-mode-argument"></a>
+
+### `Flag` descriptor
 
 Nothing else picks the mode: it comes out of the scene's own asset table. The
 [asset-type dispatcher](asset-type.md) `FUN_8001F05C` handles type bytes `0x0A` / `0x0F`
@@ -227,7 +233,9 @@ that toggles between two MIPS-code overlays - different scenes load different pe
 code into the same slot. Its first 16 bytes match the standard PSX function prologue,
 confirming an overlay rather than a data buffer.
 
-### Town01 vs town0c diff (mc2 ↔ mc0, full main RAM)
+<a id="town01-vs-town0c-diff-mc2--mc0-full-main-ram"></a>
+
+### Town01 and town0c compared (mc2 and mc0, full main RAM)
 
 | Region | Bytes changed | Interpretation |
 |---|---:|---|

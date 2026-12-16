@@ -12,7 +12,9 @@ against ground-truth steal data, finds no steal field there: the reward block at
 `+0x44..+0x49` holds only gold / exp / drop. A search confined to the monster
 record therefore finds nothing.
 
-## Table base + record layout
+<a id="table-base--record-layout"></a>
+
+## Table base and record layout
 
 | | |
 |---|---|
@@ -103,7 +105,9 @@ slides from `(16, 236)` up to the active-actor bar's seat `(16, 194)`, width
 288 - the bottom bar the `player_steal_skeleton_banner` capture shows the line
 in.
 
-### The stolen band - PROT 0941 and the thief's return
+<a id="the-stolen-band---prot-0941-and-the-thiefs-return"></a>
+
+### Stolen-item display (PROT 0941)
 
 PROT 0941's enemy Steal (`0x51`, `FUN_801F730C`) is the band's writer: the
 item a thief took lands at `0x801C8FE0 + (seat - 3) * 4` (`0x801F7960` for a
@@ -192,7 +196,7 @@ What the rows pin, field by field:
 - **The caption.** HUD element `0x5B` is raised (`FUN_801D8DE8(0x5B, 0)`)
   with its payload pointer `0x800774AC` aimed at the composed buffer
   `0x80077A08`.
-- **The latch re-arms per strike chain, not per battle.** `ctx[+0x27]` is
+- The latch re-arms per strike chain, not per battle. `ctx[+0x27]` is
   set to `1` at `0x8004B3E4` before any other gate - so a kill by a killer
   without the passive also spends it (`steal_nobit`) - but it is also
   **cleared**, which the disassembly-only reading of this arm had missed:

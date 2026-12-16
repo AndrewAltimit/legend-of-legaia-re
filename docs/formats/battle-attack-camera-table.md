@@ -63,7 +63,7 @@ the over-read.
 Two independent measurements agree on twenty rows, and neither is a guess about
 where the data "looks like it stops":
 
-- **Which rows the code reads.** Sweeping every `0x801F4E10` base computation
+- Which rows the code reads. Sweeping every `0x801F4E10` base computation
   in `overlay_battle_action_801d71b8.txt` and collecting the `lhu`
   displacements off the pointer each one forms yields `0x00, 0x04, …, 0x4C` -
   dense, twenty rows, nothing above `0x4C`.
@@ -113,7 +113,9 @@ accumulator are summed first and the **sum** is subtracted from the yaw
 `0x801D81FC` - read no row at all and are built from literals and multiples of
 the `ctx[+0x26E]` ramp.
 
-## Who reads it: three jump tables, not one
+<a id="who-reads-it-three-jump-tables-not-one"></a>
+
+## Readers: three jump tables
 
 `FUN_801D71B8` dispatches on the character id `DAT_8007BD10[ctx[+0x13]]` and
 then on `actor[+0x1DB] - 0x1A`, through a table that is **per character**.
@@ -141,7 +143,9 @@ arm bodies exist. "Seventeen per-art arms" is character `1`'s table bound, not
 a property of all three: the bounds are `sltiu v0,v1,0x11` / `0x14` / `0x11` at
 `0x801D72E0` / `0x801D76C4` / `0x801D7B24`.
 
-### There is no spare arm
+<a id="there-is-no-spare-arm"></a>
+
+### Arm usage
 
 The thirteen arm bodies and the seventeen live slots cover each other exactly:
 every arm is some slot's target, and **no arm is reached from two different
@@ -157,7 +161,9 @@ to that arm - a moved `slti` threshold, a changed row fold - follows the alias
 into that other art. **Exchanging** two slots' targets keeps the live set and
 every arm's slot count unchanged; retargeting one does not.
 
-## The cursor cascade: each arm's thresholds are clip-sized literals
+<a id="the-cursor-cascade-each-arms-thresholds-are-clip-sized-literals"></a>
+
+## Cursor thresholds
 
 Nine of the thirteen arms load the animation cursor `actor[+0x22C][+0x68]`
 and run a cascade of `slti` tests on it - the arm's first act in eight of
@@ -198,8 +204,8 @@ is Noa's Vulture Blade and `0x801D74A8` Vahn's Tornado Flame, both switching
 once at keyframe 14; `0x801D7650` is Vahn's Burning Flare, one of the four
 arms that never reads the cursor at all.
 
-**A threshold is sized for the clip the art plays in retail, and nothing
-rescales it.** An arm reads no frame count and has no other notion of where it
+A threshold is sized for the clip the art plays in retail, and nothing
+rescales it. An arm reads no frame count and has no other notion of where it
 is in the swing, so against a longer clip the whole cascade completes inside
 the opening and the last framing then holds for the remainder; against a
 shorter one the later bands are never reached. The highest threshold in the
@@ -217,7 +223,9 @@ own bounds checks are `sltiu`, a different opcode, and the arms are branch
 cascades, so a straight-line liveness read of the cursor register calls it
 dead on the very paths that jump over its reuse.
 
-## The two ramp counters the arms fold beside the rows
+<a id="the-two-ramp-counters-the-arms-fold-beside-the-rows"></a>
+
+## Ramp counters
 
 Each arm also adds its own literals and multiples of two battle-context
 counters, per band of the [cursor cascade](#the-cursor-cascade-each-arms-thresholds-are-clip-sized-literals)
@@ -242,7 +250,9 @@ their literals and ramps rather than only their table folds.
 `FUN_80047430` clamps it against `clip[+0x85] << 4` and `clip[+0x86] << 4`
 (`0x800477D4` / `0x8004781C`), so a threshold of `0xB0` is keyframe 11.
 
-## What has to be true for an arm to run at all
+<a id="what-has-to-be-true-for-an-arm-to-run-at-all"></a>
+
+## Conditions for an arm to run
 
 The arms are keyed on `actor[+0x1DB]`, the **latched** staged anim id, and that
 byte only enters the `0x1A..=0x2D` band when the action-parameter stream the
@@ -263,8 +273,8 @@ Steps 1-3 are documented in
 [battle-action.md § A Tactical Art is an ordinary attack-band
 action](../subsystems/battle-action-queue.md#a-tactical-art-is-an-ordinary-attack-band-action).
 
-**An action whose stream holds only direction swings `0x0C..0x0F` therefore
-reaches no arm, and that is retail behaviour, not a defect.** A plain physical
+An action whose stream holds only direction swings `0x0C..0x0F` therefore
+reaches no arm, and that is retail behaviour, not a defect. A plain physical
 Attack is exactly that action: the port's `basic_attack_queue`
 (`FUN_801EED1C`'s no-directional-input arm) writes two `0x0C`/`0x0D` swings and
 nothing else, so `art_arm` answering `None` for it is correct. The band the

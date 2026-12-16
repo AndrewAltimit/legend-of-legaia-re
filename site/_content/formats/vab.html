@@ -11,20 +11,20 @@
     <dt>Magic</dt><dd><code>0x56414270</code> - the bytes <code>pBAV</code> on disc, Sony's <code>VABp</code> read little-endian - at the bank's own offset 0, which is usually <em>not</em> the PROT entry's offset 0 (see the wrapper figure)</dd>
     <dt>Size / stride</dt><dd>32-byte header, 16-byte program slots, 32-byte tones, 8-byte-unit sample sizes</dd>
     <dt>Parser</dt><dd><code>crates/vab</code> (<code>psx_vab</code>: header parser, extractor, SPU-ADPCM decoder; shares the filter constants with <code>crates/xa</code>); playback side <code>engine-audio::VabBank</code></dd>
-    <dt>Confidence</dt><dd>Confirmed - standard Sony layout; the Legaia-specific rules are pinned by the bank-open and program-change routines (<a href="#how-we-know">how we know</a>) and disc-wide corpus tests</dd>
+    <dt>Confidence</dt><dd>Confirmed - standard Sony layout; the Legaia-specific rules are pinned by the bank-open and program-change routines (<a href="#how-we-know">evidence</a>) and disc-wide corpus tests</dd>
     <dt>Used by</dt><dd><a href="../subsystems/audio.html">Audio stack</a>, <a href="../media.html">Media player</a>, <a href="../viewer.html">Asset viewer</a></dd>
   </dl>
 </section>
 
 <section class="doc-section" id="overview">
-  <h2>What trips up a stock VAB reader</h2>
+  <h2>Differences from a stock VAB</h2>
   <p>The format itself is documented in the PsyQ SDK, so this page covers only the parts that are Legaia-specific - the things that make a generic VAB extractor return nonsense on this disc.</p>
   <ul class="bullets">
-    <li><strong>The bank is wrapped <em>and split</em>.</strong> The dominant carrier is the <a href="scene-bundles.html">scene streaming</a> shape, and the bank is two chunks of it: the header tables are chunk 0's payload and the sample bodies are a later chunk's, so a chunk header sits <em>inside</em> the bank. <code>crates/vab::parse_header(buf, offset)</code> takes a starting offset for the first part; <code>vag_body_origin</code> finds the second.</li>
+    <li>The bank is wrapped <em>and split</em>. The dominant carrier is the <a href="scene-bundles.html">scene streaming</a> shape, and the bank is two chunks of it: the header tables are chunk 0's payload and the sample bodies are a later chunk's, so a chunk header sits <em>inside</em> the bank. <code>crates/vab::parse_header(buf, offset)</code> takes a starting offset for the first part; <code>vag_body_origin</code> finds the second.</li>
     <li><strong>Don't trust the filename.</strong> Extraction labels carry the <a href="cdname.html#numbering-space">+2 CDNAME numbering shift</a>; a block name is a hint. Trust the <code>pBAV</code> magic and the loader constant.</li>
-    <li><strong>Program numbers are not tone-page indices.</strong> Tone pages are packed by <em>used</em> program, so a program finds its page by rank. This is the single most consequential fact on this page.</li>
-    <li><strong>The VAG size table is 1-indexed.</strong> Slot 0 is a spacer, <code>0</code> in every retail bank; it is not a pitch or sample-rate field.</li>
-    <li><strong>Sample rate lives in <code>center</code>.</strong> A 22.05 kHz body is authored with its <code>center</code> key an octave high. A port that also scales by 22050/44100 plays everything an octave low.</li>
+    <li>Program numbers are not tone-page indices. Tone pages are packed by <em>used</em> program, so a program finds its page by rank. This is the single most consequential fact on this page.</li>
+    <li>The VAG size table is 1-indexed. Slot 0 is a spacer, <code>0</code> in every retail bank; it is not a pitch or sample-rate field.</li>
+    <li>Sample rate lives in <code>center</code>. A 22.05 kHz body is authored with its <code>center</code> key an octave high. A port that also scales by 22050/44100 plays everything an octave low.</li>
   </ul>
 
   <figure class="overlay-strip">
@@ -121,7 +121,7 @@
     </tbody>
   </table></div>
 
-  <h3 id="where-vabs-sit">Where banks sit on the disc</h3>
+  <h3 id="where-vabs-sit">Location on the disc</h3>
   <ul class="bullets">
     <li><strong>The dominant carrier</strong> is the <a href="scene-bundles.html">scene streaming</a> shape: a 4-byte chunk header, then the bank, split across two chunks.</li>
     <li><strong>The census.</strong> A scan of each entry's own sectors finds 424 <code>pBAV</code> headers across 219 PROT entries. Exactly one entry is a multi-bank archive - extraction <code>0891</code> (<code>monster.snd</code>), holding 206 banks. Every other carrier holds exactly one.</li>
@@ -129,26 +129,26 @@
     <li><strong>Extraction <code>0889</code> and <code>0890</code></strong> hold 1 and 0 banks.</li>
   </ul>
   <aside class="callout callout-trap">
-    <p class="callout-title">Trap: bank counts taken over an over-read window</p>
+    <p class="callout-title">Bank counts taken over an over-read window</p>
     <p>Counts of 207 and 203 banks for extraction <code>0889</code> and <code>0890</code>, and whole-corpus figures of 1191 headers across 239 entries, come from the expression <code>toc[p+5] - toc[p+3] + 4</code> running on into <code>0891</code>. That expression <a href="prot.html#deep-dive">is not an entry's size</a>.</p>
   </aside>
 
 </section>
 
 <section class="doc-section" id="reading-a-stream-bank">
-  <h2>Finding the sample bodies</h2>
+  <h2>Sample bodies</h2>
   <p>The 4-byte word in front of <code>pBAV</code> is a <a href="data-field.html">DATA_FIELD</a> chunk header <code>(type &lt;&lt; 24) | payload_len</code> with type <code>0x00</code>, and its payload length is the bank's header part only: <code>VabHdr</code>, the 128-slot program table, <code>ps</code> tone pages and the 256-slot size table.</p>
   <p>The body chunk carries no magic. It is identified by length: <code>header_part_len + body_len == VabHdr.fsize</code>, so the body chunk is the one whose payload length is <code>fsize - header_part_len</code> - a length the container states rather than a magic to hunt for. Its type byte is <code>0x01</code> in almost every bank and <code>0x03</code> in ten.</p>
   <p>The law holds on all 424 retail banks for the leading header, and the two-chunk carriage is asserted over every top-level bank by the disc-gated <code>crates/vab/tests/corpus_chunk_carriage.rs</code>.</p>
   <aside class="callout callout-trap">
-    <p class="callout-title">Trap: the bodies do not start where the size table ends</p>
+    <p class="callout-title">The bodies do not start where the size table ends</p>
   <ul class="bullets">
     <li>A reader that walks straight on from the size table lands on the body chunk's <em>header</em>, four bytes early. <code>psx_vab::parse</code> does exactly that, so the <code>byte_offset</code> it reports for each body is that chunk header's address. The SPU-ADPCM grid shows it: a block's high nibble is a filter index and only <code>0..=4</code> is legal, and the grid four bytes on is 100% legal where the naive origin scores about chance.</li>
     <li>Six entries (<code>0886</code>, <code>1058</code>, <code>1059</code>, <code>1063</code>, <code>1064</code>, <code>1065</code>) put the SEQ chunk <em>before</em> the body chunk, so the naive origin is thousands of bytes off and no small alignment probe recovers it. Anything that indexes a body out of a stream entry has to walk the chunks.</li>
   </ul>
   </aside>
   <p><code>psx_vab::vag_body_origin</code> reads the real origin off the stream, and <code>decode_vag_aligned</code>'s <code>{0, 4}</code> probe is the fallback for callers that hold only the body.</p>
-  <h3 id="two-wrongs">Two wrongs that cancel, and the six entries where they do not</h3>
+  <h3 id="two-wrongs">Six entries with matching offsets</h3>
   <p>The skew has a twin on the consumer side, and the pair is why neither was visible.</p>
   <ol class="bullets">
     <li>A caller that parses at the bank (<code>parse(entry, 4)</code>) gets spans that are absolute in <code>entry</code>.</li>
@@ -169,7 +169,7 @@
 </section>
 
 <section class="doc-section" id="multi-bank">
-  <h2>The one multi-bank archive</h2>
+  <h2>Multi-bank archive</h2>
   <p>PROT extraction <code>0891</code> (<code>monster.snd</code>) holds 206 independent banks - one per monster sound-effect set - in a single 5.7 MB entry that the game never loads whole: it streams one bank at a time. Its first sector is the index:</p>
   <div class="byte-map">
     <div class="bm-cell bm-pad" style="--w:4"><span class="bm-off">+0x00</span><span class="bm-name">reserved = 0</span><span class="bm-size">u32</span></div>
@@ -192,14 +192,14 @@
 </section>
 
 <section class="doc-section" id="program-slots-vs-tone-pages">
-  <h2>Program slots vs packed tone pages</h2>
+  <h2>Program slots and tone pages</h2>
   <p>A SEQ ProgramChange (or an SFX descriptor) names a <strong>program number</strong>, which indexes the 128-slot <code>ProgAtr</code> table directly. The tone pages that follow are <em>packed</em>: one 16-tone page per program whose <code>tones</code> byte is non-zero, <code>ps</code> pages in total, in slot order.</p>
   <aside class="callout callout-trap">
-    <p class="callout-title">Trap: a program number is not a tone-page index</p>
+    <p class="callout-title">A program number is not a tone-page index</p>
     <p>A program finds its page by its <strong>rank among the used slots</strong>, not by its own number. 66 of the 218 wrapped banks - 43 of the 77 <code>music_01</code> banks - use <em>sparse</em> program sets, so indexing pages by the raw program number mis-tones or silently drops most of their instruments.</p>
   </aside>
   <ul class="bullets">
-    <li>Retail builds the rank map once, at bank open: <code>FUN_80068D94</code> (<code>SsVabOpenHead</code>) walks the full <code>ProgAtr</code> table writing the running used-program count into each slot's <code>+8</code> reserved word, and the program-change handler <code>FUN_80068B98</code> reads that byte back as the page index (<a href="#how-we-know">how we know</a>).</li>
+    <li>Retail builds the rank map once, at bank open: <code>FUN_80068D94</code> (<code>SsVabOpenHead</code>) walks the full <code>ProgAtr</code> table writing the running used-program count into each slot's <code>+8</code> reserved word, and the program-change handler <code>FUN_80068B98</code> reads that byte back as the page index (<a href="#how-we-know">evidence</a>).</li>
     <li>The open also stashes each VAG's SPU address <code>&gt;&gt; 3</code> into the <code>+0xC</code> / <code>+0xE</code> reserved slots.</li>
     <li>In the port, <code>engine-audio::VabBank::upload</code> expands pages into slot space. The law is asserted corpus-wide by the disc-gated <code>engine-audio/tests/real_vab_program_mapping.rs</code>.</li>
   </ul>
@@ -215,7 +215,7 @@
 </section>
 
 <section class="doc-section" id="tone-attributes">
-  <h2>Tone attributes: which fields retail uses</h2>
+  <h2>Tone attributes</h2>
   <p>Each 32-byte tone (<code>VagAtr</code>) carries the standard Sony fields. A disc-wide census of every tone (424 banks, about 23k tones; <code>engine-audio/tests/real_vab_tone_attributes.rs</code>) fixes which of them the retail data populates:</p>
   <table>
     <thead><tr><th>Field</th><th>Role in playback</th><th>Retail data</th></tr></thead>
@@ -229,27 +229,27 @@
       <tr><td><code>porw</code> / <code>port</code></td><td>Portamento</td><td>Always zero</td></tr>
     </tbody>
   </table>
-  <h3 id="center-shift-is-the-whole-pitch"><code>center</code> / <code>shift</code> carry the sample rate</h3>
+  <h3 id="center-shift-is-the-whole-pitch">Sample rate in <code>center</code> / <code>shift</code></h3>
   <p><code>center</code> is the key at which the tone plays at <strong>unity</strong> - SPU pitch <code>0x1000</code>, 44.1 kHz - and <code>shift</code> raises it by <code>shift/128</code> of a semitone (positive, quantised to 1/16 by the driver).</p>
-  <p><strong>A VAG body's sample rate is encoded in <code>center</code>, not anywhere else.</strong> The bank header carries no per-sample rate, and the size table's leading spacer is not one either. So a 22.05 kHz body is authored with <code>center</code> twelve semitones above the key it should sound at.</p>
+  <p>A VAG body's sample rate is encoded in <code>center</code>, not anywhere else. The bank header carries no per-sample rate, and the size table's leading spacer is not one either. So a 22.05 kHz body is authored with <code>center</code> twelve semitones above the key it should sound at.</p>
   <aside class="callout callout-trap">
-    <p class="callout-title">Trap: scaling by the sample rate double-counts</p>
+    <p class="callout-title">Scaling by the sample rate double-counts</p>
     <p>A port that multiplies the key-on pitch by a nominal <code>22050/44100</code> on top of <code>note - center</code> double-counts the resampling and plays every voice an octave low.</p>
   </aside>
   <p>The full key-on law, both key-on paths and the table they index: <a href="../subsystems/audio.html#pitch-law">audio &sect; key-on pitch law</a>. <code>crates/vab</code>'s WAV writer hard-codes 22050 for standalone extraction, a separate question from playback.</p>
 </section>
 
 <section class="doc-section" id="vag-size-table">
-  <h2>The VAG size table is 1-indexed</h2>
+  <h2>VAG size table index</h2>
   <p>The trailing table is 256 &times; <code>u16</code>; <code>vag_table[1..=vs]</code> hold each sample's size in 8-byte units, so <code>vag_table[0]</code> is a leading spacer. It is <code>0</code> in all 424 retail banks (asserted by the disc-gated <code>corpus_vag_spacer</code> test). It is not a master pitch or sample-rate shift, and no pitch offset is derived from it - <code>VabReport::vag_table_spacer</code> surfaces the raw value only.</p>
 </section>
 
 <section class="doc-section" id="how-we-know">
-  <h2>How we know</h2>
+  <h2>Evidence</h2>
   <p>The layout is the standard Sony one; the Legaia-specific rules are pinned by the bank-open and program-change routines and by disc-wide corpus tests.</p>
   <details class="disclosure"><summary>Routines and corpus checks</summary><div class="disclosure-body">
   <div class="table-wrap"><table>
-    <thead><tr><th>Evidence</th><th>What it proves</th></tr></thead>
+    <thead><tr><th>Evidence</th><th>What it establishes</th></tr></thead>
     <tbody>
       <tr><td><code>SsVabOpenHead</code>, <code>FUN_80068D94</code> (<code>ghidra/scripts/funcs/80068d94.txt</code>)</td><td>Rank map built at open into <code>ProgAtr+8</code>; VAG SPU address into <code>+0xC</code>/<code>+0xE</code></td></tr>
       <tr><td>Program change, <code>FUN_80068B98</code> (<code>ghidra/scripts/funcs/80068b98.txt</code>)</td><td>Reads the rank byte back as the tone-page index; the unused-slot alias</td></tr>

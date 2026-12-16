@@ -16,7 +16,7 @@
     <dt>Magic</dt><dd>none - static data in <code>SCUS_942.54</code></dd>
     <dt>Size / stride</dt><dd>8 bytes per record</dd>
     <dt>Parser</dt><dd><code>legaia_game_tables::equip_stats</code>; engine <code>engine-menus::equipment::DiscEquipInfo</code>; patcher <code>legaia_patcher</code> equipment feature</dd>
-    <dt>Confidence</dt><dd>Confirmed - stat targets pinned from the aggregator's five accumulators (<a href="#how-we-know">how we know</a>); all five magnitudes, the wearer mask and the slot byte-exact against the curated gamedata for every weapon and armour piece</dd>
+    <dt>Confidence</dt><dd>Confirmed - stat targets pinned from the aggregator's five accumulators (<a href="#how-we-know">evidence</a>); all five magnitudes, the wearer mask and the slot byte-exact against the curated gamedata for every weapon and armour piece</dd>
     <dt>Used by</dt><dd><a href="../subsystems/battle-formulas.html">Battle formulas</a> (half of one slot folds into ATK at swing time), <a href="../shops.html">Shops page</a>, <a href="../characters.html">Characters page</a>, <a href="../tooling/rom-patcher.html">ROM patcher</a></dd>
   </dl>
 </section>
@@ -56,13 +56,13 @@ record      = (&amp;DAT_80074F68)[bonus_index * 8]   ; stride-8 record</code></p
     <li>UDF and LDF are the two defence stats the melee damage kernel chooses between by where the blow lands (<a href="../subsystems/battle-formulas.html">battle formulas</a>); they are not a raise / lower pair.</li>
     <li>The <code>+7</code> slot byte cleanly partitions weapons / body / head / footwear, with the Ra-Seru upgrade flag in bit <code>0x01</code>.</li>
   </ul>
-  <h3 id="walkthrough-numbers">What the walkthroughs' "two defense numbers" are</h3>
+  <h3 id="walkthrough-numbers">UDF and LDF</h3>
   <p>Boots and shoes spread bonuses across <code>+1</code> (ATK), <code>+3</code> (LDF) and <code>+4</code> (SPD), and helmets across <code>+0</code> (INT) and <code>+2</code> (UDF). The walkthroughs list "two defense numbers" for each piece, which for a boot are <code>+1</code> and <code>+3</code> and for a helmet <code>+2</code> and <code>+0</code>. The byte positions here are the ground truth, and the curated table follows them.</p>
   <p>All five stat targets are pinned from the accumulator &rarr; record-offset mapping below. The curated gamedata carries every record's five magnitudes (<code>int</code>, <code>atk</code>, <code>udf</code>, <code>ldf</code>, <code>spd</code> on armour; <code>attack</code> on weapons), its <code>+6</code> wearer mask and its <code>+7</code> slot, and <code>crates/gamedata/tests/equip_slots_vs_disc.rs</code> pins all of them byte-exact for every weapon and armour piece.</p>
 </section>
 
 <section class="doc-section" id="stat-targets">
-  <h2>Which stat each bonus byte targets</h2>
+  <h2>Bonus byte targets</h2>
   <p>The equip screen's preview is built by an aggregator in the menu overlay, <code>FUN_801CF650</code> (PROT 0899). It walks a character's first five equipment slots and adds each equipped record's five bonus bytes into five accumulators; which stat an accumulator holds fixes which stat a byte raises.</p>
   <table>
     <thead><tr><th>Equip byte</th><th>Accumulator</th><th>Pre-loaded from (aggregator base)</th><th>Character record</th><th>Stat</th></tr></thead>
@@ -77,7 +77,7 @@ record      = (&amp;DAT_80074F68)[bonus_index * 8]   ; stride-8 record</code></p
   <p>The accumulators are pre-loaded from the active character record by <code>FUN_801CF5D0</code> (<code>ghidra/scripts/funcs/overlay_shop_save_801cf5d0.txt</code>) before the equipment bytes are added. The aggregator's record base is <code>0x80084140 + idx*0x414</code>; the live <a href="save-record.html">character record</a> is <code>0x80084708 + idx*0x414</code>, <code>0x5C8</code> further, and its live-stat block is (AGL, ATK, UDF, LDF, SPD, INT) at <code>+0x110..+0x11B</code>, pinned in <code>legaia_save</code> by the "Max AGL / Max ATK / ..." GameShark cheats.</p>
   <p>So equipment modifies ATK / UDF / LDF / SPD / INT and <strong>never</strong> AGL: the AGL accumulator <code>DAT_801EF088</code> takes no equipment add. <code>+0</code> / <code>+4</code> are not an "agility / speed pair": <code>+0</code> is the INT bonus (head gear), <code>+4</code> is the SPD bonus (footwear).</p>
   <aside class="callout callout-trap">
-    <p class="callout-title">Trap: <code>equip +0</code> lands on the last accumulator</p>
+    <p class="callout-title"><code>equip +0</code> lands on the last accumulator</p>
     <p>The <code>+0</code> add is out of sequence with <code>+1..+4</code>, which march in step. That asymmetry is in the instructions and does not survive a reading lifted from linearised decompiled C, where the five adds render as a uniform run. Anyone who assumes the five bytes map to the five accumulators in order gets every stat wrong by one.</p>
   </aside>
   <details class="disclosure">
@@ -150,7 +150,7 @@ record      = (&amp;DAT_80074F68)[bonus_index * 8]   ; stride-8 record</code></p
 </section>
 
 <section class="doc-section" id="plus5-two-readers">
-  <h2>The <code>+5</code> byte: a passive slot nothing uses</h2>
+  <h2>The <code>+5</code> byte</h2>
   <p>Two retail readers reach the byte, and both find the sentinel: the <code>kind == 1</code> arm of the passive aggregator <code>FUN_80042558</code> (<a href="accessory-passive-table.html">accessory passives</a>), and the menu overlay's item-detail renderer <code>FUN_801D5AE8</code> (shop window 39, the sell list's panel), which reads the byte directly.</p>
   <ol class="bullets">
     <li>At <code>0x801D5C90..0x801D5CA0</code> the renderer takes the item property record's <code>+0</code> class byte.</li>
@@ -159,7 +159,7 @@ record      = (&amp;DAT_80074F68)[bonus_index * 8]   ; stride-8 record</code></p
     <li>Class <code>2</code> takes the item-effect record's <code>+3</code> instead.</li>
   </ol>
   <aside class="callout callout-trap">
-    <p class="callout-title">Trap: the chain exists, the data does not</p>
+    <p class="callout-title">The chain exists, the data does not</p>
     <p>Because every retail row carries the <code>0x40</code> sentinel, the class-<code>1</code> arm never produces a passive on an unmodified disc: every passive line window 39 prints comes from the class-<code>2</code> arm. A reader who finds the chain and not the data will go looking for equipment passives that are not missing.</p>
   </aside>
   <p>The byte is <strong>row</strong>-keyed, not item-id-keyed: several item ids resolve to one bonus row, so a per-id view of this column is a coarser map than the renderer's.</p>
@@ -167,12 +167,12 @@ record      = (&amp;DAT_80074F68)[bonus_index * 8]   ; stride-8 record</code></p
 </section>
 
 <section class="doc-section" id="how-we-know">
-  <h2>How we know</h2>
+  <h2>Evidence</h2>
   <details class="disclosure">
     <summary>Provenance: the aggregator's five adds and the two <code>+5</code> readers</summary>
     <div class="disclosure-body">
   <table>
-    <thead><tr><th>Function</th><th>Address</th><th>What it proves</th><th>Dump</th></tr></thead>
+    <thead><tr><th>Function</th><th>Address</th><th>What it establishes</th><th>Dump</th></tr></thead>
     <tbody>
       <tr><td>Equip-effect aggregator</td><td><code>FUN_801CF650</code> (menu overlay)</td><td>The index chain (item <code>+1</code> byte &rarr; stride-8 record, gated on <code>kind == 1</code>) and the five add-backs. The <code>+0</code> add lands on the <em>last</em> accumulator, out of sequence with <code>+1..+4</code> - the detail that pins INT and rules out an in-order guess. No store to the AGL accumulator exists in the function.</td><td><code>funcs/overlay_menu_801cf650.txt</code></td></tr>
       <tr><td>Accumulator pre-loader</td><td><code>FUN_801CF5D0</code></td><td>Loads the five accumulators from the character record's live-stat block (<code>+0x110..+0x11B</code>: AGL, ATK, UDF, LDF, SPD, INT), fixing each equip byte's stat target.</td><td><code>funcs/overlay_shop_save_801cf5d0.txt</code></td></tr>

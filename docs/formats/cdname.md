@@ -57,7 +57,7 @@ The default `NNNN_<name>.BIN` naming is kept for stability; `legaia_prot::cdname
 | `bat_back_dat 895..896` | `0x37F`/`0x380` = 895/896, `summon.dat`/`readef.DAT` | `FUN_801F17F8`; byte-verified RAM↔disc at extraction 893/894 ([`summon-readef.md`](summon-readef.md)) |
 | `xxx_dat 897..` | `0x381+`, overlay slots | `FUN_8003EBE4`/`FUN_8003EC70` call `FUN_8003E8A8(param + 0x381)`; param 2 = field overlay = extraction 0897 |
 
-**Structural (scene region, defines 3..864):** the per-scene [v12 fixup table](scene-v12-table.md) recurs once per scene block, and scene block *lengths vary* (7..11 slots), so its slot position is shift-sensitive. At shift 0 the 96 scene-region v12 tables scatter across slots 4..10 (modal slot holds only 41); at −2 **all 96 sit at slot 1**. Slot constancy alone admits any shift ≤ −1; the identity anchors pin −2 exactly (the same resolver serves every block). The universal field-`.MAP`-at-`define − 2` rule is this same fact: each scene's `.MAP` is retail **slot 0** of its block, the v12 table slot 1, the event prescript slot 2, the 7-asset table slot 3.
+Structural (scene region, defines 3..864): the per-scene [v12 fixup table](scene-v12-table.md) recurs once per scene block, and scene block *lengths vary* (7..11 slots), so its slot position is shift-sensitive. At shift 0 the 96 scene-region v12 tables scatter across slots 4..10 (modal slot holds only 41); at −2 **all 96 sit at slot 1**. Slot constancy alone admits any shift ≤ −1; the identity anchors pin −2 exactly (the same resolver serves every block). The universal field-`.MAP`-at-`define − 2` rule is this same fact: each scene's `.MAP` is retail **slot 0** of its block, the v12 table slot 1, the event prescript slot 2, the 7-asset table slot 3.
 
 **Semantic scoring:** over the name blocks with checkable expectations (`sound_data`/`sound_data2`/`level_up`/`monster_se`/`music_01`/`vab_01` → VAB/SEQ shapes; `move_program_no` → `\DATA\MOV*.STR` program table; `other_game` → `OTHER<n>` overlay banners), shift −2 matches 217/225 decidable entries vs 209/225 at shift 0 - e.g. `vab_01` → extraction 1070..1192 carries a VAB in 121 of its 123 entries (the last two are 2048-byte stubs).
 
@@ -96,7 +96,9 @@ What the quantitative pass leaves over (none of it contradicts the uniform −2)
 - Opaque names (`other1`/`other4`/`other5`/`other6`/`other7`, `card_data`) are unscoreable; nothing about them conflicts with −2.
 - `other7` (extraction 1226+, define 1228) is a dev-leftover **earlier revision of `koin3`'s field MAN**: its 8 partition-2 records are a name-exact prefix subset of `koin3`'s 12 (koin3 appends four later records), and its partition-1 pool shares koin3's gate flags (`0x431`/`0x4CA`/`0x3DA` at matching record shapes). No captured code loads it (no path string, no raw-index loader) - orphaned content, consistent with its leftover-JP text.
 
-### Engine consequence: scene windows are the retail block
+<a id="engine-consequence-scene-windows-are-the-retail-block"></a>
+
+### Scene windows in the engine
 
 `Scene::load` (engine-core) converts the raw-TOC block range to the
 extraction frame (`raw - 2`) so a scene's entries are its **retail** block:
@@ -110,18 +112,20 @@ defines (`init_data 0`, `gameover_data 1`) sit inside the TOC header rows
 where the conversion has no content to land on; those blocks keep their
 unshifted legacy windows.
 
-## The loader mangles long names
+<a id="the-loader-mangles-long-names"></a>
+
+## Long names in RAM
 
 `FUN_8001D8FC` reads `CDNAME.TXT` into a 4 KB stack buffer and fills a table of
 16-byte records at `0x80088758`. The table is BSS, so it starts zeroed. Per
 `#define` line the loader touches it exactly twice, and the order matters:
 
-1. **Copy the name - unbounded, unterminated.** The loop at `0x8001D980` stores
+1. Copy the name - unbounded, unterminated. The loop at `0x8001D980` stores
    `sb v1,0x0(v0)` with `v0 = 0x80088758 + count*0x10 + i`, advancing while the
    source byte is not `' '`. There is no length check anywhere in the function
    and **no NUL is ever written**. A name is terminated only by table bytes the
    copy did not reach.
-2. **Store the index over `+0xC`/`+0xD`.** `sb a0,0xc(v0)` and `sb v1,0xd(v0)`
+2. Store the index over `+0xC`/`+0xD`. `sb a0,0xc(v0)` and `sb v1,0xd(v0)`
    at `0x8001DA78`/`0x8001DA90` run *after* the copy, so they land on top of
    name bytes 12 and 13 whenever the name is that long.
 
@@ -135,7 +139,7 @@ truncated to the index offset:
 | 14–15 | As above, plus every byte from `+0xE` on, which is past the index store and survives it. |
 | ≥ 16 | Spills into the next record; see below. |
 
-**Clean C-string capacity is 11 bytes, not 12.** A 12-byte name is not "just
+Clean C-string capacity is 11 bytes, not 12. A 12-byte name is not "just
 fitting" - it loses its terminator to the index's low byte. It comes back clean
 only in the accidental case where that low byte is zero.
 
@@ -178,7 +182,9 @@ to `U+FFFD`, and masking that back to 8 bits prints `fd` for all of them - so a
 plausible little-endian pair and disagrees with the table above without looking
 like a bug.
 
-### An index can be declared twice
+<a id="an-index-can-be-declared-twice"></a>
+
+### Duplicate indices
 
 The retail table is **record**-indexed and the tolerant map is **index**-keyed,
 so the two do not have the same cardinality. `CDNAME.TXT` declares index `990`
@@ -190,7 +196,9 @@ instead. And a lookup of "the name at index 990" answers `music_01` while
 retail's own record 117 holds `music_test`, which is worth knowing before
 treating a name as an identity.
 
-### The table is populated on retail hardware
+<a id="the-table-is-populated-on-retail-hardware"></a>
+
+### Population on retail hardware
 
 The mangled names above are what retail RAM holds. `FUN_8001D8FC` has exactly one caller (`0x8001D6FC`) and picks its source on `_DAT_8007B8C2`:
 
@@ -203,7 +211,9 @@ The mangled names above are what retail RAM holds. `FUN_8001D8FC` has exactly on
 
 An absolute-form sweep alone finds no writer, because a `disp(gp)` store carries no address; the flag is not writer-less ([`tooling/ghidra.md`](../tooling/ghidra.md#decompiler-artifacts-that-have-produced-false-claims)).
 
-## Block names can be misleading
+<a id="block-names-can-be-misleading"></a>
+
+## Reliability of block names
 
 A block name describes the developer's organisation, not the runtime semantics of every entry inside the block - and any name read off an extraction *filename* must first be corrected by the +2 numbering shift above (`vab_01` "without VAB headers", the `move_program_no` layout mismatch and `0895_bat_back_dat` = init.pak are all the filename shift, not dev mislabeling). When the block name conflicts with what the bytes actually look like, trust the bytes: re-derive structure from the leading magic + the loader-call constant in SCUS, not from the CDNAME label.
 

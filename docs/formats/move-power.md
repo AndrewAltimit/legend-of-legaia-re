@@ -48,7 +48,9 @@ the same bytes at wrong printed addresses (wrong load base); take addresses
 from the extracted overlay image
 ([dump-corpus-integrity.md](../tooling/dump-corpus-integrity.md)).
 
-## Indexing - `power_table[map[move_id]]`
+<a id="indexing---power_tablemapmove_id"></a>
+
+## Index: `power_table[map[move_id]]`
 
 The record index is not the move id. The setup site reads the actor's move id
 at `actor[+0x1df]`, looks it up in the map, and indexes the table with the
@@ -68,7 +70,9 @@ slot. The move id is the same id space as the SCUS spell-name table
 | `0x01..=0x0f` | `0x04..=0x1f` | the spell table's unnamed internal enemy-attack tiers (escalating-power triplets) |
 | `0x10..=0x2b` | `0x25..=0x74` | named monster special attacks (Fire Breath `0x25`, Tail Fire `0x27`, … late-game `0x61..=0x74`) |
 
-### Indexing and power read in instructions
+<a id="indexing-and-power-read-in-instructions"></a>
+
+### Indexing code
 
 The map lookup, at the call site in `FUN_801e09f8`
 (`overlay_battle_801e09f8.txt`):
@@ -131,7 +135,9 @@ through the arts / physical kernel
 ([battle-formulas.md](../subsystems/battle-formulas.md#arts--physical-branch-attacker_slot--7)).
 `move_power_map_is_special_attack_only` pins the coverage on disc.
 
-### Cross-check against the monster archive
+<a id="cross-check-against-the-monster-archive"></a>
+
+### Cross-check with the monster archive
 
 The monster records (PROT 867 `+0x21..=+0x23`) list each enemy's magic-attack
 ids. Across 186 monsters, 46 distinct ids appear, all `>= 0x25`; 95 monsters
@@ -346,7 +352,9 @@ of the key space. There is no symbolic effect-name table, so an effect is
 named only by its key. `legaia_game_tables::move_power::effect_trigger_index` builds
 the map; `asset move-power --effect-index` prints it.
 
-## Effect-prototype records - the spawn path
+<a id="effect-prototype-records---the-spawn-path"></a>
+
+## Effect-prototype records
 
 A `0x01..=0x63` list byte spawns the move-VM record `0x801f6324[id]` points
 at. `FUN_801e09f8` calls
@@ -494,7 +502,7 @@ nothing straddles the byte.
 
 Supporting checks:
 
-- **The held pointer stays in PROT 0898.** Over 1317 images (SCUS, the 1233 PROT entries and 83 mapped overlay
+- The held pointer stays in PROT 0898. Over 1317 images (SCUS, the 1233 PROT entries and 83 mapped overlay
   images), displacement
   `0x1014` appears in code 27 times, all in `0898/battle_action` (one writer
   at `0x801DF284`, 26 readers), none in SCUS. The split form (`addiu rD,rS,A`
@@ -511,7 +519,9 @@ Supporting checks:
 - **Table extent.** `0x801F4F5C + 44*26 = 0x801F53D4`, where the impact-config
   table begins, so the record count is pinned by the next referenced address.
 
-### The split lui addiu site
+<a id="the-split-lui-addiu-site"></a>
+
+### Address construction
 
 `0x801dd36c` is a base materialisation a linear pair matcher misses. Its
 `lui a0,0x801f` sits in the branch delay slot at `0x801dd2f8`, belonging to
@@ -522,7 +532,9 @@ halves are `0x74` bytes apart, `a0` is clobbered in between (`0x801dd304`,
 targets, not adjacency. This site indexes the same base with the same `×26`
 chain and reads only `+0x00`.
 
-### `0x801F3990` is a real function, and not a consumer of this table
+<a id="0x801f3990-is-a-real-function-and-not-a-consumer-of-this-table"></a>
+
+### Function `0x801F3990`
 
 `0x801F3990` is a distinct battle-overlay function (file `0x25178`): a clean
 prologue (`addiu sp,sp,-0x20`), reached by one `jal` at `0x801E3E04` inside
