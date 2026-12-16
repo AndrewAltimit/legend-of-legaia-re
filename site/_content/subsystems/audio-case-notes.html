@@ -1,0 +1,132 @@
+<header class="page-header">
+  <div class="breadcrumb"><a href="../index.html">home</a> &middot; <a href="index.html">subsystems</a> &middot; <a href="audio.html">audio</a> &middot; case notes</div>
+  <h1>Audio case notes</h1>
+  <p class="lede">Measurements of individual scenes, fights and recordings that support the rules on <a href="audio.html">audio</a>, with the timings the port reproduces. The overview page can be read without them, and it defines the terms used here.</p>
+</header>
+
+<section class="doc-section" id="track-cases">
+  <h2>Track changes</h2>
+  <h3 id="replay">Replay in an inn stay</h3>
+  <p>When an inn stay replays its track with sub-op 4, the first chord starts sixteen vsyncs later, the same delay as a new start.</p>
+  <h3 id="release-after-swap">Slow release across a swap</h3>
+  <p>Closing a sequence leaves the owner of its voice records unchanged, and the new score opens on the same slot. When it attaches, its sequence-volume walk rebuilds every record that owner holds through the new bank, so a slow release that is still running becomes audible again. A retail test that changes track <code>2020</code> to <code>2001</code> brings two of <code>2020</code>'s notes back for about <code>80</code> vsyncs. The port passes the closed sequence's records to the next one.</p>
+  <h3 id="door-fade">Doors</h3>
+  <p>When a door restarts the music, retail&rsquo;s field init fades the old track over about 107 vsyncs while the map is read. It closes the track after its minimum load time and then reads the new one. A film of <code>korout</code> into <code>kor</code> has the same volume steps in retail and in the port's retail-faithful mode. In both, the new track opens one bank read ahead of the first frame.</p>
+  <p>The first door after a pause menu or a shop takes 45 vsyncs longer, because the field init first reads the player pack again. The old track stays at full volume for that read.</p>
+  <h3 id="silent-opening">Rim Elm's opening</h3>
+  <p><code>town01</code> starts its theme and, while a <a href="../reference/glossary.html#t-story-flag">story flag</a> is clear, stops it at once with sub-op 2. The opening cutscene's own sub-op 9 starts it later.</p>
+</section>
+
+<section class="doc-section" id="picker-entries">
+  <h2>Scene-picker entries</h2>
+  <p>Rim Elm's script starts its theme and pauses it for the opening. Without the cutscene that later restarts it, the pause would never end, so the scene picker's setup ignores it.</p>
+  <p>Rim Elm under attack starts with the town theme and then, if one pair of flags is set, changes to the attack theme with a night colour grade. A picker entry with neither flag set would play the wrong track, so the setup sets the flag.</p>
+</section>
+
+<section class="doc-section" id="battle-cases">
+  <h2>Battle music</h2>
+  <h3 id="battle-music">Start of a fight</h3>
+  <p>During the transition into a fight only the battle-start cue plays, for over two seconds. The theme starts with the fight. The timeline was logged per <a href="../reference/glossary.html#t-vsync-pass-frame-step">vsync</a> from a retail fight met while walking (<code>teien_field_run</code>, a set-0 fight), counted from the mode-8 store:</p>
+  <figure class="diagram">
+    <svg viewBox="0 0 880 170" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="A timeline of 139 vsyncs from the mode-8 store. At 3 vsyncs the field sequence stops and its notes cut. At 7 the battle-start cue sounds on three voices. At 80 the field track's last envelopes reach zero. At 139 the mode changes and the battle theme attaches on source 5.">
+      <path class="dg-edge" d="M60 90 L800 90"/>
+      <path class="dg-edge" d="M60 80 L60 100"/><text class="dg-label" x="60" y="122" text-anchor="middle">T</text><text class="dg-sub" x="60" y="140" text-anchor="middle">mode 8</text>
+      <path class="dg-edge" d="M75 90 L75 62"/><text class="dg-label" x="66" y="34" style="text-anchor:start">T + 3</text><text class="dg-sub" x="66" y="52" style="text-anchor:start">field track stops, notes cut</text>
+      <path class="dg-edge" d="M95 100 L95 118"/><text class="dg-label" x="95" y="134" style="text-anchor:start">T + 7</text><text class="dg-sub" x="95" y="152" style="text-anchor:start">battle-start cue, three voices</text>
+      <path class="dg-edge" d="M460 90 L460 62"/><text class="dg-label" x="460" y="34">T + 80</text><text class="dg-sub" x="460" y="52">last field envelopes reach 0</text>
+      <path class="dg-edge" d="M755 80 L755 100"/><text class="dg-label" x="755" y="122">T + 139</text><text class="dg-sub" x="755" y="140">mode 0x14, battle theme attaches</text>
+    </svg>
+    <figcaption>Start of a fight, drawn to scale. The intro init stops the field track, so only the cue plays during the transition.</figcaption>
+  </figure>
+  <p>The init runs inside the mode-8 window and keys the field track off before its display capture. The port does this on the window&rsquo;s third tick, four ticks ahead of the cue, as retail does. An encounter roll stores mode 8 one game frame after it rolls, and so does a scripted fight&rsquo;s op <code>3E</code>, so the window opens one frame step after the roll or the op. A sound set above 0 leaves the field track playing until the theme attaches, and -1 keeps it playing throughout.</p>
+  <p>The port implements this in <code>World::silence_field_audio_for_intro</code> and <code>World::enter_battle_from_formation</code>, and both hosts use <code>route_bgm_events</code>. With instant loads, the 250 vsyncs of battle theme over retail&rsquo;s loading screen are omitted.</p>
+  <h3 id="battle-return">End of a fight</h3>
+  <p>In retail the battle track plays on after the fight, fades over 129 vsyncs while the map is read, and the field track restarts from the beginning before the first field frame. On the battle-return word, the field init fades the battle source to silence (<code>FUN_80062004(.., 0xB4)</code> at <code>0x801D6B7C</code>) and loads the field track before the first field frame, including any starts from the re-run entry script.</p>
+  <p>By default the port fades the battle score over 30&nbsp;ms, cuts it before the field track starts (<code>World::restore_field_bgm</code>), and opens the init&rsquo;s window for the re-run (<code>World::open_battle_return_field_init</code>). The field&rsquo;s music is then at its beginning as the field appears. An ordinary swap would start it 66 frames later.</p>
+  <p>In the retail-faithful mode the score continues under the black screen, fades once the scene&rsquo;s main entry is read, and closes as the field&rsquo;s track attaches, 55 vsyncs ahead of the first field frame (<code>SceneHost::step_battle_return_bgm</code>).</p>
+  <h3 id="park-word">Track word <code>0x1000</code></h3>
+  <p>A fight whose stored track word is <code>0x1000</code> ends the music, because the return loads nothing. The resolver's arithmetic still runs on that value, so the request and loaded words both read <code>990 + (0x1000 - 2000) = 3086</code>, which names no track. The end of the credits sets it on <code>map01</code>, and the epilogue's track (<code>2001</code>) plays on through the scene change, in retail and in the port.</p>
+  <h3 id="party-wipe">Lost fight</h3>
+  <p>After a lost fight the battle track plays for longer. From a retail party wipe, counted in vsyncs from the battle's exit store:</p>
+  <table class="data-table compact narrow">
+    <thead><tr><th>Vsyncs after the exit</th><th>Event</th></tr></thead>
+    <tbody>
+      <tr><td>0</td><td>the score plays on through the field init</td></tr>
+      <tr><td>167</td><td>the same fade starts, one unit a vsync</td></tr>
+      <tr><td>244</td><td>the score is cut at volume 31, when the game-over hand-off closes both sources</td></tr>
+      <tr><td>245 to 372</td><td>silence, for 128 vsyncs</td></tr>
+      <tr><td>373</td><td>the title theme starts from the beginning</td></tr>
+    </tbody>
+  </table>
+  <p>In the retail-faithful mode the port runs the same sequence inside its own hold (<code>mode_entry_init::party_wipe_audio_step</code>). With instant loads it holds one frame, stops the score and starts the title theme.</p>
+</section>
+
+<section class="doc-section" id="title-cases">
+  <h2>Title theme</h2>
+  <h3 id="load-fade">Continue</h3>
+  <p>The &ldquo;Load successful.&rdquo; line is the card manager's launch arm. While the title's entry word is set, that arm writes the game's live audio level every frame: 254 for its 90-frame hold, then down sixteen units a frame to 0 over the ramp that ends in the load. Every reader halves the level, so the title theme rises from sequence volume 107 to 127 under the line and then fades out before the field loads. A button press during the hold starts the ramp early and does not skip it.</p>
+  <p>A write watch from the Continue grid names the store (<code>0x801DFA58</code>) and finds no other until the scene load returns the level to the configured 215. The port runs the hold and the ramp on both hosts and applies the level one frame later, as the frame driver does. The pause menu's Load runs the same arm with the word clear and does not change the level.</p>
+  <h3 id="new-game-fade">New Game</h3>
+  <p>New Game uses the same arm. The title theme rises and fades in the same way and is stopped on the launch frame, and the port holds the opening scene's music for that frame. The load after the launch is also silent. A log of key-ons in a retail New Game reads:</p>
+  <table class="data-table compact narrow">
+    <thead><tr><th>Vsync</th><th>Event</th></tr></thead>
+    <tbody>
+      <tr><td>202</td><td>the field's load mode begins</td></tr>
+      <tr><td>418</td><td>the scene load resets the audio level</td></tr>
+      <tr><td>582</td><td>the field is running</td></tr>
+      <tr><td>595</td><td>the opening's first note</td></tr>
+    </tbody>
+  </table>
+  <p>The opening's music therefore starts on the field's own frames. The port holds the opening's commands until its own load hold ends. In the retail-faithful mode the title theme's release and reverb continue under the black screen and the first note sounds 15 frames after the load. With the load skipped it follows the launch frame.</p>
+</section>
+
+<section class="doc-section" id="effect-cases">
+  <h2>Sound effects and banks</h2>
+  <h3 id="bank-request">Duration of a bank request</h3>
+  <p>A side-band bank request is acknowledged after three game frames to the start of the read, a 56-vsync read, and three more game frames. At a steady frame step of two that is 66 vsyncs, and it is 70 where the request's own frames run long. The first two frames wait for the drive, so a battle pre-stage read already in progress delays the start: <code>uru</code>&rsquo;s request waits for an 18-vsync read and completes in 84.</p>
+  <h3 id="cutscene-bank">Cutscene bank at the Genesis Tree</h3>
+  <p>The Genesis Tree's revival in East Voz Forest plays its chimes from a side-band bank in slot 6. Without the latch the port played the scene without them.</p>
+  <h3 id="halted-emitter">Emitter freed by its script</h3>
+  <p>Octam's collapse rumble is a scripted loop that ends when its part's script halts and the actor walk frees the part.</p>
+  <h3 id="chest">Opening a chest</h3>
+  <p>A chest plays two ring cues. In a key-on log of a retail chest opening, the button press queues the lid cue, which starts on one voice a vsync later, and the confirm's cue then starts on two voices in the same way. The field track and the master audio level do not change.</p>
+  <h3 id="side-band-overrun">Looping horn after Caruban</h3>
+  <p>Before the port moved side-band voices with their bank, a voice left on the old range read the new track&rsquo;s instruments, and a looped one never ended. After the Caruban fight on Mt. Rikuroa players heard a horn loop over the scene.</p>
+</section>
+
+<section class="doc-section" id="voice-timing">
+  <h2>Voice timing</h2>
+  <p>Theeder's line starts about two seconds after the cast begins and Juggernaut's almost at once. With the port's drive model, Orb's and Swordie's lines start within a few frames of retail's.</p>
+  <p>Under Mednafen a seek takes about 77&nbsp;ms with the head already in the clip's file and 371&nbsp;ms from the next file along, plus one sector for each channel the clip sits into the file. No console has been timed.</p>
+  <p>The clip player has a special case for Plasma Strike: it starts the read sixteen sectors into the file, so Lu Delilas's line omits its first tenth of a second. Every other line plays from the start. The port reads the clip from the same sector.</p>
+  <p>The sounds of enemy swings were compared with recordings of the original using the same swings and the same random numbers. In nearly every fight measured, each swing, block or flinch voice and impact sound is in the same place. Two fights sound different because they deal different hands. Glare's landing sound and its Stone come when the stare lands, about two seconds before the cast ends. A heal's voice waits for the monster's idle animation to finish, so its delay depends on the position in that loop.</p>
+</section>
+
+<section class="doc-section" id="sweep-cases">
+  <h2>State sweep</h2>
+  <ul class="bullets">
+    <li><strong>Cutscene track changes.</strong> Sub-op 9 holds the new track until the script's <code>0xA</code> commit, as in retail. 91 of the disc's cutscene track changes use that form.</li>
+    <li><strong>States reached through a door.</strong> These carry history that a card load does not reproduce. A scenario that names its door is seeded through it, and the track then comes from the engine's own door logic. The credits vignettes do the same over a chain of scenes: their own entries start no music, so the track is the one an earlier scene of the chain started.</li>
+    <li><strong>Remaining difference.</strong> One ambient row differs, <code>tower</code>'s lift cue. It was triggered by a contact before the capture, which seeding does not replay.</li>
+  </ul>
+</section>
+
+<section class="doc-section" id="history">
+  <h2>Superseded readings</h2>
+  <ul class="bullets">
+    <li><strong>Cues playing from the scene's music VAB.</strong> The current-bank globals are shared with the sequencer, so a <a href="../reference/glossary.html#t-save-state">save state</a> sampled after a BGM note holds the music bank, which led to this reading. The program-change call inside the voice programmer selects the bank per cue.</li>
+    <li><strong>Non-standard XA interleave.</strong> An earlier reading had most XA sound groups failing validation and inferred a custom interleave. The cause was Form-1 truncation in the old extractor. See <a href="../reference/re-do-not-re-walk.html">do-not-re-walk</a>.</li>
+  </ul>
+</section>
+
+<section class="doc-section" id="see-also">
+  <h2>See also</h2>
+  <div class="see-also">
+    <span class="see-also-label">Reference</span>
+    <a href="audio.html">Audio</a>
+    <a href="audio-internals.html">Audio internals</a>
+    <a href="cutscene-case-notes.html">Cutscene case notes</a>
+    <a href="cast-module.html">Cast modules</a>
+    <a href="https://github.com/AndrewAltimit/legend-of-legaia-re/blob/main/docs/subsystems/audio.md" target="_blank" rel="noopener">docs/subsystems/audio.md</a>
+  </div>
+</section>

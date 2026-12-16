@@ -230,6 +230,7 @@ const NAV = [
       { href: 'subsystems/shading.html', text: 'Shading and palettes', key: 'subsystems/shading' },
       { href: 'subsystems/audio.html', text: 'Audio', key: 'subsystems/audio' },
       { href: 'subsystems/audio-internals.html', text: 'Audio: internals', key: 'subsystems/audio-internals', indent: true },
+      { href: 'subsystems/audio-case-notes.html', text: 'Audio: case notes', key: 'subsystems/audio-case-notes', indent: true },
       { heading: 'The port' },
       { href: 'subsystems/engine.html', text: 'Engine reimplementation', key: 'subsystems/engine' },
       { href: 'subsystems/engine-knobs.html', text: 'Engine: every knob', key: 'subsystems/engine-knobs', indent: true },

@@ -1020,6 +1020,7 @@ PAGES: list[tuple[str, str, str, str]] = [
     ("subsystems/inventory.html",  "Inventory",                     "subsystems/inventory",       "subsystems/inventory.html"),
     ("subsystems/audio.html",      "Audio",                         "subsystems/audio",           "subsystems/audio.html"),
     ("subsystems/audio-internals.html","Audio: internals",          "subsystems/audio-internals", "subsystems/audio-internals.html"),
+    ("subsystems/audio-case-notes.html", "Audio: case notes", "subsystems/audio-case-notes", "subsystems/audio-case-notes.html"),
     ("subsystems/renderer.html",   "Renderer",                      "subsystems/renderer",        "subsystems/renderer.html"),
     ("subsystems/renderer-internals.html","Renderer: internals",     "subsystems/renderer-internals","subsystems/renderer-internals.html"),
     ("subsystems/shading.html",    "Shading and palettes",          "subsystems/shading",         "subsystems/shading.html"),
