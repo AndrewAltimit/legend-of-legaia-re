@@ -10,7 +10,7 @@ band, monster turn picker, victory and teardown) own the composition and call
 down into this crate. Consumers name the kernels here directly
 (`legaia_engine_battle::monster_ai`).
 
-## What belongs here
+## Scope
 
 A module moves here when its whole dependency closure inside the engine is
 itself in this crate - it may use `legaia-engine-battle-vm`,

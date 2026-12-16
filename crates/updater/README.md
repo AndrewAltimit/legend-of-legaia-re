@@ -12,7 +12,7 @@ An update is the release folder's files replaced by the new archive's:
 copy, renaming the old one aside first (`.update-old`), since a running
 program cannot be overwritten on Windows; the next start removes those
 (`cleanup`). Settings, saves and logs live in the per-user folders, so
-nothing of the player's is touched, and a file the player added to the
+none of the player's files are touched, and a file the player added to the
 release folder stays.
 
 Nothing installs without the click: `Checker` only finds out whether there is
@@ -39,9 +39,9 @@ release build looks (`host_enabled`). `LEGAIA_DIAG_UPDATE_SERVER=<base>`
 points the check at a server with GitHub's URL shapes instead of GitHub (the
 Android update test's fake release).
 
-## What decides that a module sits here
+## Scope
 
-The release-facing half of updating: the version comparison, which asset a
+This crate covers the release-facing half of updating: the version comparison, which asset a
 platform takes, the checksum check, the in-place install and the background
-state a program polls. The buttons themselves are each program's own
+state a program polls. Each program draws its own buttons
 (`engine-shell`'s launcher, `explorer`'s top bar).

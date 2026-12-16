@@ -13,7 +13,7 @@ native and `wasm32` alike.
 `FieldHost` the field VM runs against and the camera resolver. Consumers
 name the modules here directly (`legaia_engine_field::camera_zone`).
 
-## What belongs here
+## Scope
 
 A module moves here when its whole dependency closure inside the engine is in
 this crate, `legaia-engine-system` (pad input, fades, mode-entry

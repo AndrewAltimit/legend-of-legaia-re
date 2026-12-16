@@ -38,28 +38,28 @@ The algorithm is a sliding-window LZSS variant:
   in-place same-size edit possible. See the
   [randomizer / disc patcher](../../docs/tooling/randomizer.md).
 
-### Against other games' LZSS
+### Comparison with other games' LZSS
 
 The parameters are the common LZSS family's (4096-byte ring, 18-byte maximum
 match, threshold 2, cursor at `0xFEE`), so many PSX titles' compressors are
-close relatives. Three things are Legaia's: the ring starts **zero-filled**
+close relatives. Three details differ in Legaia: the ring starts **zero-filled**
 (the textbook decoder pre-fills spaces, `0x20`), there is no size header or end
 marker, and the `.lzs` container layout is this game's. Check a target's
 decompressor against all three before reusing the crate
 ([reusing for other PS1 games](../../docs/tooling/reusing-for-other-ps1-games.md#psx-lzs)).
 
-### The decoder holds no ring
+### Decoder window
 
 `decompress_tracked` uses its output as the ring, with a read from before the
 start of the output reading zero; the page on the format gives the mapping
 ([`lzs.md`](../../docs/formats/lzs.md#the-ports-decoder)). `src/reference_decoder.rs`
 is the plain ring decoder it is compared against, and is test code only.
 
-### Why "decompresses without error" is not a validity signal
+### Checking decoded output
 
 The 4096-byte ring buffer initialises to zeros, so most random byte streams
 decode to plausibly-sized zero-padded output. Always magic-check the
-*decoded output* before claiming you've found an LZS container.
+*decoded output* before concluding that a file is an LZS container.
 
 ## CLI
 

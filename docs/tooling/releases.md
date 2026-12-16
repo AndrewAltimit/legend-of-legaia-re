@@ -173,7 +173,7 @@ so the disc card shows no real home folder or user name.
 ## Icons
 
 The game and Legaia Explorer carry their own icons, original artwork in
-[`crates/app-theme/icons/`](../../crates/app-theme/README.md#icons-and-where-the-release-puts-the-programs)
+[`crates/app-theme/icons/`](../../crates/app-theme/README.md#icons-and-program-locations)
 (no game asset is drawn from). `make_icons.py` there draws them and writes the
 SVG, PNG, `.ico` and `.icns`; the outputs are committed, so a release build
 never runs it.

@@ -29,16 +29,15 @@ the story-flag writes, the bit ops, the teleport, the model swap and the three
 scalar tweens. The op bodies split across two files for length only - the
 walks, waits, ramps and the ramp scheduler here, the rest in
 `ambient_motion_ops` as further `impl AmbientMotion` blocks - and nothing is
-stepped over by width. Its two rotate ops both aim at the same eight-point
-compass LUT the walk ops snap to, so every ambient turn ends on a compass
-point. Without it an engine NPC holds one heading forever where a retail one
-slowly looks around.
+stepped over by width. Its two rotate ops aim at the same eight-point
+compass table that the walk ops snap to, so every ambient turn ends on a compass
+point. This is the VM that makes a standing NPC slowly look around.
 
 `motion_pause`, the sibling kick (`FUN_8003C9AC`) that rewrites every
 moving-class actor's requested move to its standing move, is in
 `legaia-engine-field`: it writes the field VM context's requested move.
 
-## What belongs here
+## Scope
 
 | Module | Covers |
 |---|---|

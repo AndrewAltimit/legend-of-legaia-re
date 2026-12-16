@@ -13,10 +13,10 @@ kernel whose `// PORT:` tag names it.
 
 The method and how to add a routine: [`docs/tooling/retail-kernel-differential.md`](../../docs/tooling/retail-kernel-differential.md).
 
-No Sony bytes live here. Without `LEGAIA_DISC_BIN` the disc-gated tests skip.
+The crate contains no Sony bytes. Without `LEGAIA_DISC_BIN` the disc-gated tests skip.
 
-Every `Cpu::call` notes its entry in a thread-local ledger (`ledger`), which is
-how a test proves it ran the routine it claims: each test opens with
+Every `Cpu::call` notes its entry in a thread-local ledger (`ledger`), which
+shows that a test ran the routine it claims: each test opens with
 `differential!(..)` (in `tests/common.rs`), and `scripts/ci/differential-coverage.py`
 counts those declarations against the `// PORT:` tags.
 
@@ -63,8 +63,8 @@ by kind and outcome), each priced from its own instructions
 draws, groups, primitives, cycles, morph vertices and colour word;
 `actor-ticks` lists each tick-pass entry's handler and cycles.
 
-Held against the emulator's own profile in
-[`docs/tooling/retail-frame-cost.md`](../../docs/tooling/retail-frame-cost.md).
+[`docs/tooling/retail-frame-cost.md`](../../docs/tooling/retail-frame-cost.md)
+compares these prices with PCSX-Redux's own profile of the same code.
 
 `census::run` resumes a state for a stretch of vsyncs with the vblank
 interrupt taken and a pad script, and counts every `jal` / `jalr` target by

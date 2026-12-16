@@ -18,7 +18,7 @@ the battle camera script builds its poses over). Consumers name the modules here
 directly (`legaia_engine_battle_vm::battle_action`). Free of wgpu, winit and
 cpal, so it builds for native and `wasm32` alike.
 
-## What belongs here
+## Scope
 
 A battle-side module moves here when nothing in its closure reaches back into
 `legaia-engine-vm`. `battle_burst` (named by `move_vm`'s host) stays in
@@ -85,20 +85,19 @@ halfword boundaries rather than claiming in prose.
 
 ### The host's spell contract
 
-`BattleActionHost` asks the engine two questions about a spell, and both are
-deliberately narrow so a host cannot answer them from a second model.
-`spell_class_byte` returns the record's `+0` byte and *everything* class-shaped
-falls out of it - the capture route (`is_capture_spell`'s default) and the
+`BattleActionHost` asks the engine for two values about a spell.
+`spell_class_byte` returns the record's `+0` byte, and everything that depends on
+the spell's class is derived from it: the capture route (`is_capture_spell`'s default) and the
 action-seed band pick (`dispatch::magic_seed_band`). `spell_mp_cost` returns
 the price, and it must be the same number the host's own cast path charges: the
 SM debits MP itself at `MagicCastBegin` / `SpiritPreArm`, so a host that prices
-a cast differently elsewhere is charging twice or charging nothing. See
+a cast differently elsewhere charges twice or not at all. See
 [`docs/subsystems/battle-action.md`](../../docs/subsystems/battle-action.md)
-§ Magic in the port for which half of a cast each side owns.
+§ Magic in the port for which side handles each half of a cast.
 
 ## `battle_cam_script` - `FUN_801D5854`
 
-The phase-scripted battle camera, held once for every host. The module owns
+The phase-scripted battle camera, shared by every host. The module holds
 retail's framing cases and the phase that selects each: the arts / spell / item
 **input** close-up (case `0`), the per-action framing and its two arms (case
 `6`), the post-strike **two-shot** on the attacker-target midpoint (case `7`),

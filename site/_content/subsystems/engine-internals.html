@@ -13,7 +13,7 @@
     <tbody>
       <tr><td><a href="engine.html">Engine reimplementation</a></td><td>The overview: what the port is, its hosts, what works, a summary of the crate stack and of the runtime, the <a href="engine.html#fidelity">fidelity and enhancement knobs</a>, the ported VMs and gameplay systems, and how the port is checked against the original.</td></tr>
       <tr><td><a href="engine-knobs.html">Settings reference</a></td><td>The full entry for each fidelity and enhancement switch, the crop and cull rules under a scripted shot, and the scene picker.</td></tr>
-      <tr><td><strong>Crates and layering</strong> (this page)</td><td>The crate layers, the dependency table, the layering gate and the split lines.</td></tr>
+      <tr><td><strong>Crates and layering</strong> (this page)</td><td>The crate layers, the dependency table, the layering gate and the crate boundaries.</td></tr>
       <tr><td><a href="engine-runtime.html">Runtime architecture</a></td><td><code>World</code>, the mode seat, the frame model, the field frame-cost models and the architectural principles.</td></tr>
     </tbody>
   </table>
@@ -304,7 +304,7 @@
   <p><code>engine-ui</code> does not link <code>engine-core</code>, so a separate layer projects engine state into its builders.</p>
   <p><code>engine-screens</code> is that layer for the shop-family screens (<code>shop_overlay_frame</code>), the battle HUD and its chrome (<code>battle_screens</code>) and the pause menu&rsquo;s sub-screens (<code>pause_screens</code>): both play hosts call the same entries and keep only input assembly, stage scale and upload.</p>
   <h4 id="battle-splits-four-ways">Battle crates</h4>
-  <p>The action state machine and the arithmetic kernels it calls are in <code>engine-battle-vm</code> (<a href="https://github.com/AndrewAltimit/legend-of-legaia-re/blob/main/crates/engine-battle-vm/README.md">README</a> has the split line), and the slot-B cast module bodies it pages in are in <a href="https://github.com/AndrewAltimit/legend-of-legaia-re/blob/main/crates/engine-cast/README.md"><code>engine-cast</code></a>.</p>
+  <p>The action state machine and the arithmetic kernels it calls are in <code>engine-battle-vm</code> (<a href="https://github.com/AndrewAltimit/legend-of-legaia-re/blob/main/crates/engine-battle-vm/README.md">README</a> gives the boundary), and the slot-B cast module bodies it pages in are in <a href="https://github.com/AndrewAltimit/legend-of-legaia-re/blob/main/crates/engine-cast/README.md"><code>engine-cast</code></a>.</p>
   <p>The <code>World</code>-free kernels (monster AI script, catalogs, encounters, level-up, per-frame passes) are in <code>engine-battle</code>.</p>
   <p>The battle state and its own steps are in <a href="https://github.com/AndrewAltimit/legend-of-legaia-re/blob/main/crates/engine-battle-loop/README.md"><code>engine-battle-loop</code></a>; the steps that reach the rest of <code>World</code> (round loop, command flow, cast band, monster turn picker) are in <code>engine-core</code>.</p>
   <h4 id="minigames-split-the-same-way">Minigame crates</h4>

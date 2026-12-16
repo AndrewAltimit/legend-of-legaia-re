@@ -4,8 +4,8 @@ The game-mode seat of the engine, as a `World`-free crate.
 
 Retail drives the whole game off one master mode word (`_DAT_8007B83C`): 28
 modes, each an `(init, frame)` handler pair in the mode table
-(`legaia_game_tables::mode_table`). This crate holds the port of that seat and the
-pieces that only make sense next to it.
+(`legaia_game_tables::mode_table`). This crate holds the port of that table's driver and
+the modules that depend on it.
 
 | Module | Scope |
 |---|---|

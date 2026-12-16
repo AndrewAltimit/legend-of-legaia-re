@@ -73,16 +73,15 @@ note-trace --extracted extracted --track 2 --frames 3600 --seq-calc
 `--seq-calc` is the host for [`seq_calc`](src/seq_calc.rs) +
 [`seq_events`](src/seq_events.rs): it seeds one retail channel record off the
 track's SEQ header and runs `SsSeqCalc`'s own dispatch frame by frame, printing
-the decoded events. Nothing plays - the point is to see what retail's transport
-makes of a real body, and a trace reporting an unknown status or an overrun is
-reporting that the port disagrees with the disc.
+the decoded events. It plays no sound. A trace that reports an unknown status or an
+overrun means that the port's decoding disagrees with the disc's data.
 
 Anything driving the SPU for a trace must call `Spu::tick` per sample even
 when the rendered audio is discarded: `tick` is what advances the ADSR, and
 a voice only becomes reusable once its envelope reaches `Phase::Off`.
 Ticking the sequencer alone leaves every voice permanently busy, which both
 drops notes the allocator can no longer place and flattens the voice
-distribution - an artifact that reads exactly like a voice-allocation bug.
+distribution, which looks like a voice-allocation bug.
 
 Capture, diff and the retail side are documented in
 [`docs/tooling/recomp-differential.md`](../../docs/tooling/recomp-differential.md).
@@ -123,10 +122,10 @@ device - so a headless test could not tick the mixer at all, which is what
 left the SFX enqueue, the VAB upload and the sequencer's voice allocator
 without a test-side host.
 
-[`test_sink::TestAudioSink`](src/test_sink.rs) closes that. It owns the
-**same** `StreamResampler` the cpal callback owns and drives it by pulling
+[`test_sink::TestAudioSink`](src/test_sink.rs) covers that case. It holds the
+same `StreamResampler` as the cpal callback and drives it by pulling
 frames, so every kernel on the output path runs exactly as under a device.
-Two rules keep it honest:
+Two rules apply:
 
 - **No second copy of the mixing math.** Every method delegates to the same
   private `StreamResampler` method `AudioOut` delegates to, so the sink cannot

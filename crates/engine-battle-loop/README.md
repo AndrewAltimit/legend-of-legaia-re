@@ -14,7 +14,7 @@ tests name the types here directly
 on the field (`world.battle.set_battle_flow(..)`); `engine-core` does not
 re-export them.
 
-## What lives here
+## Contents
 
 | Module | Covers |
 |---|---|
@@ -42,9 +42,9 @@ re-export them.
 | `orb_stager` | PROT 0911 (Orb)'s star-swarm kernels and the arms its writes key on. |
 | `nova_motion`, `barra_flight` | Nova's lift / landing heights; Barra's circle, arc and dive. |
 
-## The split line
+## Crate boundary
 
-A step lives here when it reads or writes `BattleState` or `CastFxState` and
+A step belongs here when it reads or writes `BattleState` or `CastFxState` and
 nothing else. A step that also needs the actor table, the party, the disc
 tables, the RNG, the audio queues or the action SM's context stays an
 `impl World` in `engine-core`: an inherent `impl` has to sit beside its type,

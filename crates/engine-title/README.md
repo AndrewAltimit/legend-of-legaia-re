@@ -6,7 +6,7 @@ per-frame tick and the title-art atlas. Free of wgpu, winit and cpal, so it
 builds for native and `wasm32` alike. Hosts and tests name its modules
 directly (`legaia_engine_title::title::TitleSession`).
 
-## What lives here
+## Contents
 
 | Module | Covers |
 |---|---|
@@ -18,7 +18,7 @@ directly (`legaia_engine_title::title::TitleSession`).
 
 Layout, sub-mode table and provenance: [`docs/subsystems/boot.md`](../../docs/subsystems/boot.md).
 
-## The split line
+## Crate boundary
 
 These modules name each other, `legaia-engine-system` (the mode-entry
 words and the cutscene-trigger constants), `psx-tim` and `legaia-ui-formats` -

@@ -7,7 +7,7 @@ nothing else.
 No Sony bytes: every routine is assembled from the encoders here, and nothing
 in this crate embeds game data.
 
-## What lives here
+## Contents
 
 | Module | Covers |
 |---|---|
@@ -27,18 +27,18 @@ in this crate embeds game data.
 The techniques are described in
 [`docs/tooling/randomizer-internals.md`](../../docs/tooling/randomizer-internals.md).
 
-## What decides that a module sits here
+## Scope
 
-Two things live in this crate:
+This crate holds two kinds of module:
 
-- **The toolkit** (`mips`, `mips_sim`, `arenas`) - what any crate that
-  injects code needs. A feature finds free space by naming `arenas`; it never
-  imports another feature to do so.
-- **A hook mod that is only a plan.** Its builder takes image bytes as slices
+- The toolkit (`mips`, `mips_sim`, `arenas`), which any crate that injects
+  code needs. A feature finds free space through `arenas` and never imports
+  another feature to do so.
+- Hook mods that only plan an edit. The builder takes image bytes as slices
   and returns `arenas::Edit`s, using the encoders, the arena map and table
-  addresses from `legaia-game-tables`. It belongs to no larger feature family.
+  addresses from `legaia-game-tables`. Such a mod belongs to no larger feature family.
 
-A hook that is part of a feature family lives with that family instead:
+A hook that is part of a feature family is in that family's crate instead:
 the Tactical Arts hooks in [`legaia-arts-patch`](../arts-patch/README.md), the
 swapped hero's cast route in
 [`legaia-delilas-party`](../delilas-party/README.md), the dome course in
@@ -48,8 +48,8 @@ builder reaches into the randomizer's own modules (`enemy_ally`, `charm_fix`,
 
 This crate must not depend on any other patcher crate - it opens no disc, so
 it does not even need [`legaia-disc-patch`](../disc-patch/README.md). Which
-flag owns which arena region is recorded there, in `space_ledger`; a test in
-`legaia-patcher` holds the ledger rows and the constants here in step. The
+flag uses which arena region is recorded there, in `space_ledger`; a test in
+`legaia-patcher` checks that the ledger rows and the constants here agree. The
 `apply` layer in `legaia-patcher` writes each plan onto a disc, and the
 disc-gated oracles (`crates/patcher/tests`) stay there because they drive the
 hooks through it.

@@ -41,14 +41,12 @@ every scene at once.
 
 ## The window-widget VM - `FUN_801D6628`
 
-The first script VM identified in retail Legaia, and the crate's namesake -
-it lives at the **crate root** (`run` + the `Host` trait), not in a submodule.
-Historically called the "actor / sprite VM"; it is really the **menu
-overlay's window-widget script interpreter** (PROT 0899, slot-A base
+This VM is at the crate root (`run` + the `Host` trait), not in a submodule.
+Older notes call it the "actor / sprite VM"; it is the menu
+overlay's window-widget script interpreter (PROT 0899, slot-A base
 `0x801CE818`, dispatch jump table at `0x801CED70`), and `operand_b` is a
 window id into the menu window-descriptor table (`legaia_game_tables::menu_windows`)
-rather than a field actor. Small (612 bytes, 13 opcodes) and well-bounded -
-the smallest target we have for a runtime-faithful port. Its programs are data
+rather than a field actor. The routine is 612 bytes and has 13 opcodes. Its programs are data
 resident in the menu overlay itself; see
 [`docs/formats/window-script.md`](../../docs/formats/window-script.md).
 

@@ -9,7 +9,7 @@ and view structs these fill in live in the kernel crates; this crate is the
 one read of live state that produces them, so the native window, the browser
 play page and `engine-screens` all draw from the same answer.
 
-## What lives here
+## Contents
 
 Each module is named for the kernel module whose types it fills in.
 
@@ -82,7 +82,7 @@ Each module is named for the kernel module whose types it fills in.
   `WorldMinigameCaption` extension trait
   (`engine-minigame-scenes::minigame_status`).
 
-## Place in the layering
+## Layering
 
 ```text
 engine-shell / web-play / web-viewer            hosts

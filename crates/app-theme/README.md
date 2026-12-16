@@ -3,7 +3,7 @@
 The look the desktop programs share: one palette, in a dark and a light
 variant, and the spacing values; and the words both programs that start the
 game use when it fails (`game_exit`); the two programs' icons and where the
-release archive puts them ([below](#icons-and-where-the-release-puts-the-programs)).
+release archive puts them ([below](#icons-and-program-locations)).
 No toolkit types and no dependency but `libc` (the start-up guard, on X11
 desktops), so every consumer converts a token into
 its own colour type.
@@ -14,7 +14,9 @@ its own colour type.
 | The game launcher (`legaia-engine` with no subcommand, `launcher_window.rs`) | Both palettes by `Role` for its software canvas (`resolve_dark` over the *Menu colours* row); `game_exit` for its help box after a failed game. |
 | The play window's chrome (`window/hud/text_list.rs`) | `chrome::inks(dark)` for the key hint, the toggle notices, the quit prompt and the `F12` panel's settings and key pages, `chrome::option_value` for a settings row's value (the launcher's list draws its values by the same rule, so a row reads alike in both), and the chrome inset and line gap. |
 
-## Icons, and where the release puts the programs
+<a id="icons-and-where-the-release-puts-the-programs"></a>
+
+## Icons and program locations
 
 `icons/` holds the two programs' icons - the game (a green tree under a
 night sky, mist across its roots) and Legaia Explorer (a disc under a
@@ -73,7 +75,7 @@ The launcher and the play window's chrome draw in either palette by role (`Palet
 
 A notice line or the key hint sits over the game itself, on a plate of the palette's `ground` whose opacity is `chrome::notice_scrim_alpha`: a light plate is the more opaque of the two, because over a black screen (the title, a fade) it greys until the light inks no longer read.
 
-## How a failed game is reported
+## Crash reports
 
 `game_exit` is the wording the launcher and Explorer share when the game they
 started stops with an error: `exit_headline` says how the process ended
@@ -82,14 +84,14 @@ Windows crash leaves), and `failure_detail` gives the reason the game's log
 holds - a panic's message, the root cause of the `Error:` chain the engine
 exits with, or its last `ERROR` record - with paths cut to their file name
 and the line capped at `DETAIL_MAX`. A log with no failure in it gives no
-reason: what a crash leaves is the chatter before it. `report_text` is what the
+reason, because its last lines only precede the crash. `report_text` is what the
 launcher's Ctrl+C and Explorer's *Copy report* put on the clipboard: program,
 version and system, how the game ended, the reason, and the end of the log with
 the home folder cut out. The play page's *Copy report* button is its twin
 (`site/js/play-report.js`). The module needs `std` (an exit status, owned
 strings); the palette does not.
 
-## What the tests hold
+## Tests
 
 - Text contrast on every surface it is drawn over, by the WCAG ratio:
   `ink` at least 7:1; `ink_dim`, `ink_faint`, `accent`, `good`, `warn`,

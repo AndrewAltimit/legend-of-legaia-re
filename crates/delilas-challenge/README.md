@@ -13,7 +13,7 @@ and share no code, so each has its own crate.
 No Sony bytes: the script bytes and the routines are the patcher's own, and
 nothing in this crate embeds game data.
 
-## What lives here
+## Contents
 
 | Module | Covers |
 |---|---|

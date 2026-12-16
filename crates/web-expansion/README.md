@@ -7,7 +7,7 @@ memory for the pickers and the disc half of validation; nothing is uploaded,
 and nothing read from it is written into a pack. Page and exports:
 [`docs/tooling/expansion-workbench.md`](../../docs/tooling/expansion-workbench.md).
 
-## What lives here
+## Contents
 
 | Module | What it does |
 |---|---|

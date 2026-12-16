@@ -7,7 +7,7 @@ Free of wgpu, winit and cpal, so it builds for native and `wasm32` alike.
 Hosts and tests name its modules directly
 (`legaia_engine_battle_menus::battle_input::BattleCommandSession`).
 
-## What lives here
+## Contents
 
 | Module | Covers |
 |---|---|
@@ -20,7 +20,7 @@ Hosts and tests name its modules directly
 The state machines behind them: [`battle-command-flow.md`](../../docs/subsystems/battle-command-flow.md)
 and [`minigame-muscle-dome.md`](../../docs/subsystems/minigame-muscle-dome.md).
 
-## The split line
+## Crate boundary
 
 These modules name each other, the battle kernels below them
 (`legaia-engine-battle`, `legaia-engine-battle-vm`), the Muscle Dome tables

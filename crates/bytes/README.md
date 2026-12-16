@@ -3,19 +3,15 @@
 Checked little-endian byte readers shared across the Legaia parser crates.
 
 Every format parser in the workspace reads unaligned little-endian scalars out
-of raw disc buffers. Historically each crate — and often each module — carried
-its own private `read_u32_le` / `read_u16_le` helper of the shape
-`buf.get(at..at + N)?.try_into().unwrap()`. This crate hoists that single idiom
-into one leaf dependency (no dependencies of its own) so the bounds check
-travels with the read and the `.try_into().unwrap()` array copy lives in exactly
-one place.
+of raw disc buffers. This crate holds the bounds-checked form of that read
+(`buf.get(at..at + N)?.try_into().unwrap()`) in one place, so that each parser
+does not need its own `read_u32_le` / `read_u16_le` helper.
 
 ## Scope
 
-Free functions returning `Option<T>` — [`None`] when the requested window falls
-outside the buffer, matching the dominant `.get(range)?` convention callers
-already relied on. Safe to point at untrusted disc bytes; nothing panics on a
-short or malformed buffer.
+Free functions returning `Option<T>`: `None` when the requested window falls
+outside the buffer, as with `.get(range)?`. They are safe on untrusted disc
+bytes and do not panic on a short or malformed buffer.
 
 | Function | Reads |
 |---|---|

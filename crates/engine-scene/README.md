@@ -7,7 +7,7 @@ the `World` and the scene *host* that ticks a loaded scene; this crate never
 depends on it. Hosts, tools and tests name its modules directly
 (`legaia_engine_scene::scene::Scene`).
 
-## What lives here
+## Contents
 
 | Module | Covers |
 |---|---|
@@ -35,7 +35,7 @@ depends on it. Hosts, tools and tests name its modules directly
 | `cd_dma` / `overlay_loader` / `stream_file` | The CD streaming reader host traits, the `ProtIndex`-backed host, the overlay loaders and the dual-mode stream-file API. |
 | `battle_overlay_readers` | The battle overlay's disc readers: the battle screen's labels (both halves, one merge order for every host) and the cast trigger's per-spell anim-pair lists, read off PROT 0898 through `ProtIndex`. |
 
-## The split line
+## Crate boundary
 
 A module is here when its dependency closure inside the engine stops at the
 `World`-free kernel crates: `engine-field` (field regions, MAN script

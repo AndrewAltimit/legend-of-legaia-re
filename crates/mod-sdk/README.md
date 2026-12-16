@@ -13,7 +13,7 @@ carries: event scripts (`events/*.event`), the readable form of
 disc patch a character mod needs). No Sony bytes: a pack names disc content
 by coordinate, and the SDK writes nothing it reads from a disc.
 
-## What lives here
+## Contents
 
 | Module | Covers |
 |---|---|
@@ -29,9 +29,9 @@ by coordinate, and the SDK writes nothing it reads from a disc.
 | `unpack` | A built pack back into a project, cutscenes as script. |
 | `run` | (`cli` feature) The disc resolver and the headless engine run. |
 
-## Why a binary of its own
+## Why it is a separate binary
 
-`legaia-mod` spans crates no existing binary holds together: the format
+`legaia-mod` needs crates that no existing binary links together: the format
 and validator (`legaia-expansion-format`), the workbench's disc resolver
 (`legaia-web-expansion`), the native engine session for `run`
 (`legaia-engine-session`), and the patcher CLI it drives for

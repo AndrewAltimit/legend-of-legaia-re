@@ -8,7 +8,7 @@ the other way round. Hosts and tests name the modules directly
 (`legaia_engine_minigame_scenes::baka_duel_scene`,
 `legaia_engine_minigame_scenes::fishing_scene`, ...).
 
-## What lives here
+## Contents
 
 | Module | Covers |
 |---|---|
@@ -25,7 +25,7 @@ the other way round. Hosts and tests name the modules directly
 | `minigame_state` | `MinigameState` (every minigame session plus the casino coin / point-card wallet), `FishingCaptionText` and the pond's `PondCueClock`. |
 | `minigame_status` | The status caption both hosts show outside the game picture: per-game rows as data (`StatusRow`), `caption` over the seat, and the host's answers (`StatusHost`). The hosts call it through `WorldMinigameCaption::minigame_caption`. |
 
-## The split line
+## Crate boundary
 
 Nothing here names a `World` or a `SceneHost`. The duel and arena surfaces
 read the disc through a `read_prot` closure; the dance and fishing venues

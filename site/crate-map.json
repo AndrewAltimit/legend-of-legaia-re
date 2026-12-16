@@ -588,7 +588,7 @@
    "modules": [],
    "band": "leaves",
    "track": "preservation",
-   "scope": "Checked little-endian byte readers. The leaf under the format stack, but <strong>not</strong> yet universal: the format-family, engine and patcher crates depend on it, while the older per-format crates hand-roll their reads.",
+   "scope": "Checked little-endian byte readers. The leaf under the format stack. The format-family, engine and patcher crates depend on it; the older per-format crates still have their own readers.",
    "dependents": [
     "actor-formats",
     "asset",
@@ -1381,7 +1381,7 @@
    ],
    "band": "top",
    "track": "tooling",
-   "scope": "Standing the engine where a retail capture stood: the seed records, phase gates and pad drives, with their environment form in both directions. <code>parity</code> derives them from retail RAM, the <code>play-window</code> capture child reads them back; no RAM or save-state reader.",
+   "scope": "Places the engine in the state of a retail capture: the seed records, phase gates and pad drives, with their environment form in both directions. <code>parity</code> derives them from retail RAM, the <code>play-window</code> capture child reads them back; no RAM or save-state reader.",
    "dependents": [
     "engine-shell",
     "parity"
@@ -1925,7 +1925,7 @@
    "track": "engine",
    "rank": 4,
    "role": "fishing rules engine",
-   "scope": "The fishing rules engine, a sibling of <code>engine-minigames</code>: <code>PondSession</code>, the rod / lure / line actors, venue chrome and hub screen. The minigame floor it stands on is <code>engine-field</code>'s.",
+   "scope": "The fishing rules engine, a sibling of <code>engine-minigames</code>: <code>PondSession</code>, the rod / lure / line actors, venue chrome and hub screen. It uses the minigame floor in <code>engine-field</code>.",
    "dependents": [
     "engine-core",
     "engine-minigame-scenes",
@@ -3555,7 +3555,7 @@
    ],
    "band": "leaves",
    "track": "tooling",
-   "scope": "Curated game-data tables (arts, magic, items, weapons, armor, accessories, enemies, shops, casino, fishing, music tracks, scene names) mined from public walkthroughs; the music and scene-name tables contributed by Stann0x. These are <strong>ground-truth labels</strong> for the binary records under RE, not disc data. See <code>docs/reference/gamedata.md</code>.",
+   "scope": "Curated game-data tables (arts, magic, items, weapons, armor, accessories, enemies, shops, casino, fishing, music tracks, scene names) mined from public walkthroughs; the music and scene-name tables contributed by Stann0x. They supply labels and expected values for the binary records and are not disc data. See <code>docs/reference/gamedata.md</code>.",
    "dependents": [
     "engine-core",
     "engine-shell",
@@ -3673,7 +3673,7 @@
    ],
    "band": "leaves",
    "track": "preservation",
-   "scope": "PSX MDEC from-scratch decoder. Legaia movies are the <strong>Iki</strong> bitstream, <strong>not STRv2</strong> - that's the thing to know before debugging a garbled frame. Frame → RGBA8 via the PSX AC VLC table, 8-point IDCT, YCbCr→RGB; <code>StrFrameAssembler</code> handles multi-sector STR video frames.",
+   "scope": "PSX MDEC from-scratch decoder. Legaia movies use the Iki bitstream, not STRv2. Frame → RGBA8 via the PSX AC VLC table, 8-point IDCT, YCbCr→RGB; <code>StrFrameAssembler</code> handles multi-sector STR video frames.",
    "dependents": [
     "disc-audit",
     "engine-shell",
@@ -4033,7 +4033,7 @@
    ],
    "band": "top",
    "track": "tooling",
-   "scope": "The engine measured against retail: the VRAM / mode / audio / PCM oracles, the recomp differential's <code>sim_trace</code>, and the retail comparison corpus (<code>retail_compare*</code>). Drives the native session (<code>engine-session::native</code>); tool code no play host links.",
+   "scope": "Compares the engine with retail: the VRAM / mode / audio / PCM oracles, the recomp differential's <code>sim_trace</code>, and the retail comparison corpus (<code>retail_compare*</code>). Drives the native session (<code>engine-session::native</code>); tool code no play host links.",
    "dependents": [
     "engine-shell"
    ],
@@ -4957,7 +4957,7 @@
    "modules": [],
    "band": "leaves",
    "track": "preservation",
-   "scope": "VAB sound bank extractor + SPU-ADPCM decoder. Three entry points, and picking the wrong one is a silent defect: <code>parse</code> for a bank at a known offset, <code>parse_in_stream</code> for one inside a DATA_FIELD stream, <code>vag_body_origin_at</code> for the body chunk.",
+   "scope": "VAB sound bank extractor + SPU-ADPCM decoder. Three entry points, each for its own case (the wrong one gives wrong samples without an error): <code>parse</code> for a bank at a known offset, <code>parse_in_stream</code> for one inside a DATA_FIELD stream, <code>vag_body_origin_at</code> for the body chunk.",
    "dependents": [
     "asset-viewer",
     "delilas-party",

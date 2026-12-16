@@ -107,11 +107,11 @@ Names from `CDNAME.TXT` propagate to the extracted filenames
 Every `.BIN` is the entry's own sectors, so `--clamp-footprint` is a
 deprecated no-op (there is no larger window left to trim).
 
-`list` shows each entry's `size` next to `decl_span`, the historical
+`list` shows each entry's `size` next to `decl_span`, the superseded
 `toc[p+5] - toc[p+3] + 4` value, and flags `OVR` where that value overshoots
 the entry - the rows whose pre-correction `.BIN` carried a neighbour's bytes.
 `locate` is the reverse lookup: given a PROT.DAT byte offset (or an in-`.BIN`
-offset via `--in-entry`), it names the owning entry and says plainly when the
+offset via `--in-entry`), it names the owning entry and reports when the
 offset runs past that entry, which an offset taken from a stale `.BIN` does.
 The owner logic is `legaia_prot::locate` (unit-tested); it shares the
 `next_start - start` span arithmetic with `runtime_toc`.

@@ -8,7 +8,7 @@ The game's loader (`FUN_8001F05C` in `SCUS_942.54`) takes a buffer plus one
 type-specific handler; the payload is LZS-compressed (`FUN_8001A55C`, via
 [`psx-lzs`](../lzs/README.md)) or stored raw (`FUN_8001A8B0`).
 
-## What lives here
+## Contents
 
 | Item | Covers |
 |---|---|

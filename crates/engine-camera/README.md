@@ -15,7 +15,7 @@ stream the shake draws from. Consumers name the modules here directly
 (`legaia_engine_camera::psx_camera`). Free of wgpu, winit and cpal, so it
 builds for native and `wasm32` alike.
 
-## What belongs here
+## Scope
 
 | Module | Covers |
 |---|---|
@@ -46,8 +46,7 @@ world-space lens. `projection::battle_vp` is this kernel with the battle pose's
 constants, so the field camera and the battle camera cannot diverge in their
 arithmetic.
 
-The frame convention is the part worth reading before using it: **every matrix
-this module returns is for the Y-up render frame** - the caller's model
+Every matrix this module returns is for the Y-up render frame: the caller's model
 matrices carry the PSX `scale(1,-1,1)` and the projection's trailing flip
 cancels it. A host that instead keeps raw retail Y-down world state (the
 native window's field frame) post-multiplies one more `scale(1,-1,1)` and

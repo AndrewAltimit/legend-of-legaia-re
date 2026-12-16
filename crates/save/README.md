@@ -43,9 +43,8 @@ The retail save block stores party records, the story-flag window
 (`+0x14C0..+0x1818`, which carries the whole `0x200`-byte system-flag bank at
 its `+0x158`), the present party (count `+0x454`, leader `+0x457`, member list
 `+0x458`), the field position snapshot (`+0x428` / `+0x42C`) and the whole
-256-slot item array (`+0x1818`, `0x200` bytes) at fixed offsets. 72 is the size of the consumable **display page** a cheat device
-targets, not a bound - a played-through bag runs past it, and lifting only the
-page dropped every item above slot 71. The character-record
+256-slot item array (`+0x1818`, `0x200` bytes) at fixed offsets. The 72 slots that cheat devices target are only the consumable display page; a
+late-game bag uses slots past it, so the whole array is read. The character-record
 array anchors at **SC block offset `0x5C8`** with the `0x414` stride
 (record `n` at `block + 0x5C8 + n*0x414`); the display name sits at
 record offset `+0x2A7`, so slot 0's name surfaces at SC `+0x86F` -
@@ -210,7 +209,7 @@ save-tool sc-diff <a.mcr> <b.mcr>        # byte diff of two saves' SC blocks
 without writing anything back, so a dry-run consume shows which slot it
 empties and whether it leaves a hole.
 
-## What this is NOT
+## Out of scope
 
 - A drop-in replacement for the retail save format. The LGSF v2 / v3 / v4
   extension blocks (party metadata, learned arts, saved chains) are the

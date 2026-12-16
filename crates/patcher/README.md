@@ -22,9 +22,9 @@ This crate is the top of the family; the rule for what lives where:
 | `legaia-patcher` (this crate) | The `apply` layer that sequences every edit onto a disc, the CLI, the randomizer's own data shuffles, and the hook mods whose builders reach into those. |
 
 Every consumer - the family itself, the browser patcher, the engine's
-runtime oracles - names the owning crate. This page is the reference for
-the whole family: a module named in the rest of it is a module of the crate
-the table above assigns it to.
+runtime oracles - depends on the crate that holds the module it needs.
+This page covers the whole family: each module named below is in the crate that
+the table above gives for it.
 
 Four patching families share the machinery:
 
@@ -43,7 +43,7 @@ Four patching families share the machinery:
 - **Manual edits** - targeted single-record patching: monster blocks and
   models, texture replacement, per-art power and AP, place names, prices.
 
-## What this crate holds
+## Contents
 
 - `apply` - the orchestration layer: a module per feature family that
   sequences its edits onto a `DiscPatcher` and returns a report. The CLI and
@@ -53,7 +53,7 @@ Four patching families share the machinery:
 - `bin/legaia-patcher` - the CLI: `randomize`, `translate`, the read-only
   listing subcommands, the manual-edit subcommands, `scus-pokes`.
 
-## What it must not depend on
+## Dependency limits
 
 No engine crate. The patcher reads and writes a disc through the format
 crates and `legaia-disc-patch`; the engine's runtime oracles depend on the

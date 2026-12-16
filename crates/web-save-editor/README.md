@@ -6,7 +6,7 @@ single save; it is read and edited in WASM memory and downloaded back, and
 nothing is uploaded. The page is `site/_content/tooling/save-editor.html`; the
 player's guide is [installing mods](../../docs/guides/installing-mods.md#the-save-editor).
 
-## What lives here
+## Contents
 
 | Module | What it does |
 |---|---|
@@ -20,13 +20,13 @@ and `save_editor_item_names` (the disc executable's item names, as JSON; an
 inventory row in `save_editor_open` and `save_editor_diff` carries its `item`
 id for them).
 
-## The rules it keeps
+## Edit rules
 
 - An edit writes its own field and the block's additive checksum, and
   nothing else - except a party member's level, HP and MP, whose copy in the
   load screen's save summary follows when that copy agreed with the record.
   `save_editor_diff` counts every changed byte outside those; the page shows
-  it so a bug cannot hide.
+  the count.
 - An edit outside the game's range is refused. Out-of-range values already in
   a save are warnings, each with the value its fix writes. The casino coin
   bank uses `legaia_save::coin_repair::plan_coin_fix`, which undoes the
@@ -36,7 +36,7 @@ id for them).
   are read and edited in memory but only written out as another format
   (`legaia_save::emu::convert`).
 
-## What it must not depend on
+## Dependency limits
 
 **No engine crate.** It is a tool crate beside `web-patcher`, so
 `scripts/ci/check-crate-layering.py` fails if it ever names one.

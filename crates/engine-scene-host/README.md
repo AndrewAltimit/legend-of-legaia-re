@@ -5,7 +5,7 @@ loads from. `engine-core` holds the `World` and everything that reads or
 writes it; this crate is what a host drives that world through - enter a
 scene, tick it, drain what the tick queued.
 
-## What lives here
+## Contents
 
 - **`scene_host`** - `SceneHost`, which owns the `World`, the `ProtIndex`,
   the loaded scene and its model bank, and:
@@ -51,7 +51,7 @@ scene, tick it, drain what the tick queued.
   a scene-entry record makes. Its only callers are this crate's scene load
   and entry tick.
 
-## The split line
+## Crate boundary
 
 A rule that reads or writes `World` without the loaded scene or the disc
 index stays in `engine-core`: the tick, New Game seeding (`engine-core::new_game`), the
@@ -60,7 +60,7 @@ this crate adds is the part only the scene's owner can do - reading the disc
 at entry, swapping scenes, handing events to the host's audio. The `World`
 fields it seeds at entry are public for that reason.
 
-## Place in the layering
+## Layering
 
 ```text
 engine-shell / web-play / web-viewer          hosts

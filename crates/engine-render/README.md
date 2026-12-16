@@ -84,13 +84,13 @@ Beyond `window`, `screen_overlay` and `psx_blend` above:
   kernels.
 - `shaders` (private) - the WGSL sources for every pipeline.
 
-## What it must not depend on
+## Dependency limits
 
 `engine-core`, the session and the hosts. The renderer sits on `engine-ui`
 and `render-kernels` (and reads the battle camera from `engine-battle-vm`);
 it draws what a host hands it and never reaches into the simulation.
 
-## How it draws
+## Drawing
 
 The passes themselves - PSX-mode rasterisation, the enhancement passes, the
 screen-space overlay, landing a drawn frame back in VRAM, the battle HUD and

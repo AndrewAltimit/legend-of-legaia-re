@@ -7,7 +7,7 @@ in `legaia-engine-field`. `engine-menus` depends on this crate, never the other 
 round. Hosts and tests name its modules directly
 (`legaia_engine_dialog::dialog`).
 
-## What lives here
+## Contents
 
 | Module | Covers |
 |---|---|
@@ -18,7 +18,7 @@ round. Hosts and tests name its modules directly
 | `text_balloon` | The `4C E1` one-line balloon. |
 | `cursor_sprite` | The animation half of the cursor sprite primitive `FUN_8002B994`: the frame and idle bob of each hand, pager triangle and page mark (`CursorSprites`). |
 
-## The split line
+## Crate boundary
 
 These modules name each other, the MES interpreter (`legaia-mes`) and the
 dialog font's layout (`legaia-font`) - no other engine crate, and nothing in
