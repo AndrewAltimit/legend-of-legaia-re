@@ -167,7 +167,7 @@ Two timing rules follow retail's CD sequencing:
 
 <a id="the-second-shout-trigger---the-animation-cue-track-fun_800508dc"></a>
 
-## Animation cue track
+## Animation cue track (`FUN_800508DC`)
 
 Most of the sounds in a fight come from the animations. Each battle action entry carries a **cue
 track** at `entry + 0x54`: eight `(u16 frame, u16 cue)` pairs, terminated by `cue == 0`.

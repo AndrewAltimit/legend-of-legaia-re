@@ -197,7 +197,7 @@ handler seeds both words from a run of story flags named by the operand (`FUN_80
 (handler), hosted on the field path by `engine-field::field_submode_flag_window` and drawn on both
 hosts.
 
-### Name entry `FUN_801E6B34`
+### Name entry
 
 `FUN_801E6B34` (1084 bytes) is the **name-entry renderer**: the `6 x 17` glyph grid from the
 string at `0x801F29F0` (cells laid out with `idx % 0x66`), the cursor (when `_DAT_8007BB94 != 4`)
@@ -293,7 +293,7 @@ These actors are state machines like the [panel actors](panel-actors.md) (`ctx[+
 
 <a id="the-sparkle-burst-has-no-spawner"></a>
 
-### Sparkle burst `FUN_801E5338`
+### Sparkle burst
 
 Retail never runs the sparkle burst, because nothing calls the routine that spawns it.
 `FUN_801E5338` is reached only as the tick word of the static template `0x801F2978` (the word is
