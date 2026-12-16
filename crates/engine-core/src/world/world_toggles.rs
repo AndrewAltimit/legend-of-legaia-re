@@ -466,10 +466,13 @@ pub struct WorldToggles {
     /// with the move-VM parts. On by default; the session lowers it from
     /// `LEGAIA_BATTLE_LEAF_WALKER=0`.
     pub battle_leaf_walker: bool,
-    /// Under [`Self::battle_census_retail_culls`], a frame's handler-bank-2
-    /// primitives of kinds `18` and `19` priced at what their leaves save
-    /// over bank 1's (`frame_clock::leaf_bank2_work`), over the share the
-    /// leaves' fit holds. The session sets it from `LEGAIA_BATTLE_LEAF_BANK2`.
+    /// Under [`Self::battle_census_retail_culls`], half of what a frame's
+    /// handler-bank-2 bodies save over bank 1's leaves taken off its price
+    /// (`frame_clock::leaf_bank2_work`). Off by default: it brings
+    /// Garmel's and the ropeway's battle-end pictures to retail's, but
+    /// Garmel's `rand()` stream parts from retail's and five other films fall
+    /// past `.01`. The session raises it from
+    /// `LEGAIA_BATTLE_LEAF_BANK2=1`.
     pub battle_leaf_bank2: bool,
     /// Under [`Self::battle_census_retail_culls`], the HUD a frame shows
     /// priced through the battle template tick's packets

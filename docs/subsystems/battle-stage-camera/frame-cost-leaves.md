@@ -353,9 +353,8 @@ leaves a frame) and price `7` to `20` hblanks over retail's `711..719`, across `
 Mush Mush's are quad-heavy (`1871` quads against `992` triangles) and price about five
 under, where retail's ring clamps.
 
-The same trade shows inside one fight when a body turns toward the camera. In Vahn's Tornado Flame on Garmel (`battle_garmel_party_vahn_tornado_flame_open`), the struck monster tumbles into the shot over about `60` vsyncs, and its primitives move from off screen and culled to linked.
-
-A `--gpu-cost` recording reads retail's table climbing from `2537` to `3468` polygons while its CPU stays at `689..719` hblanks, step `3` throughout (the GPU draws `480..600`, so the frame is the CPU's). The census links the same rise (`2534` to `3493`): the draw set is retail's. But the leaves' line charges each primitive that leaves the culled or off-screen count about `.05` hblanks where retail's frame takes about `.02`, so it reads `723..730` from the creature's sixth pass and runs those frames at step `4`, forty vsyncs before retail does.
+The same trade shows inside one fight when a body changes handler bank
+([below](#a-body-on-bank-2)).
 
 Neither grounded price is a correction on its own. Each primitive priced at the
 interpreter's class mean in place of the fitted one, the mean shift taken out, reads the
@@ -368,3 +367,45 @@ The table that takes every term from the interpreter is the
 [derived pricing](frame-cost-census.md#the-derived-pricing), which reads those four frames `+7`, `+9`, `+10`
 and `0` over retail's. Grade `capture` (runner) for the parts, `capture` (films) for the
 offsets.
+
+## A body on bank 2
+
+In short: a struck monster can be drawn by a shorter set of routines, the fitted prices do
+not know it, and on Garmel that is enough to lose four battle passes. The term that fixes it
+is opt-in, because it moves other films both ways.
+
+In Vahn's Tornado Flame on Garmel (`battle_garmel_party_vahn_tornado_flame_open`) the struck
+monster tumbles into the shot over about `60` vsyncs. A `--gpu-cost` recording reads retail's
+table climbing from `2537` to `3468` polygons at `689..719` hblanks, step `3`; the census links
+the same rise, but the leaves' line prices `723..730` from the creature's sixth pass and runs
+step `4` some forty vsyncs early. The `0x20` band then holds `67` passes against retail's `71`,
+and the arena's scrolling wall stands off retail's through the whole battle end.
+
+A primitive that goes from culled to linked is not what is overpriced. Run from states inside
+the film (`captures/film-retail/_w83-s2/garmel_tornado_flame_states`, `battle-cost --mode
+parts`), the interpreter's own primitives rise `27.7` hblanks over the tumble and the fitted
+prices rise `33.8` on the same counts; the frame stays flat because the effect walker empties
+(about ten hblanks) as the body arrives. The gap that opens is the bank: the body's kind-`18` /
+kind-`19` primitives move to bank 2, whose leaves run shorter (a culled triangle `68` cycles
+against `92`, a linked quad `208` against `236`), and the census counts them there as the
+interpreter does.
+
+`WorldToggles::battle_leaf_bank2` (`LEGAIA_BATTLE_LEAF_BANK2=1`, off by default) takes half of
+that saving off (`frame_clock::leaf_bank2_work`). After-image ghosts are left out, since the
+fitted ghost unit already stands on bank 2, and a shout's polled frames keep the work their
+ratio was fitted over. With it Garmel's and the ropeway's stream and load holds read `1.000`.
+It stays off for two reasons. Garmel's `rand()` word then differs from retail's at the end gate
+and the stream hold, where it agrees with the term off, so the pictures match on passes that
+drew other words. And five other films fall by more than `.01`:
+Maximum Blow `.043`, Gizam's strike `.025`, Zeto's Poisonous Bubbles `.019`, Kemaro's Lava
+Breath `.015` and Devil Pump's Multi Cutter `.010`. Maximum Blow, Gizam and Caruban sit on the
+step-`4` rung with or without it. The full saving in place of half trades a different set (Neo Grude's strike falls
+`.059`, Ironman's Jagged Earth `.043`). The half is a choice between variants scored on these
+same films, not a measured weight. Those scores are from the `80` films an earlier form of the
+term moved, not from whole sets.
+
+Gaza's kill by Gimard (`gaza2_s81_kill`) does not move under any form of the term: its summon
+frames are priced by the arm tables, so its stream and load holds are another cause, still open.
+
+Grade `disassembly` for the bank pick, `capture` (runner) for the cycles and counts, `capture`
+(films) for the scores.

@@ -1041,7 +1041,9 @@ pub fn leaf_bank2_cycles(p: &crate::derived_cost::PrimTally) -> i64 {
 }
 
 /// Thousandths of [`leaf_bank2_cycles`]' saving a leaf-priced frame takes
-/// off.
+/// off. Half is the variant that scored best on the films, not a measured
+/// weight (`docs/subsystems/battle-stage-camera/frame-cost-leaves.md`, "A
+/// body on bank 2").
 pub const LEAF_BANK2_WEIGHT_MILLI: u64 = 500;
 
 /// What a leaf-priced frame's bank-2 bodies take off its work, in hblanks:
