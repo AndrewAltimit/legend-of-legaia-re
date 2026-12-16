@@ -17,7 +17,8 @@ scripts/ci/widescreen-sweep.py --out /scratch/ws --report           # rank what 
 ```
 
 It needs a display, a disc and a `release-test` build of `legaia-engine`. One window runs at
-a time. A case with a result is skipped, so a stopped sweep goes on where it was; `--again`
+a time; `--shard 1/3` and its siblings split a sweep over runs that share an `--out`. Every
+group together is over a thousand cases, a few hours on one run. A case with a result is skipped, so a stopped sweep goes on where it was; `--again`
 runs it anyway. It is not a gate: it ranks suspects for a person to look at. Everything in
 `--out` is Sony-derived: scratch only, never committed.
 
@@ -55,9 +56,13 @@ and `result.json`. These readings are not defects:
 
 - A `column` difference where the 4:3 frame is the one missing something. Retail's tile
   window, object culls and fog retire drop things just inside a 4:3 edge, and the wide view
-  keeps them.
+  keeps them. Scenery the 4:3 frame lacks *away* from its edges is worth a look: the script
+  may have ended its window to hide it
+  ([the window grows across the line of sight](../subsystems/renderer-port/widescreen.md#the-window-grows-across-the-line-of-sight)).
 - A soft glow in `column`. A lamp past the 4:3 edge lights the ground inside it only where the
   lamp is in view.
 - `void` in a room or cave that ends past the 4:3 edge, the authored margins
   [listed there](../subsystems/renderer-port/widescreen.md), and beside the 2D-only screens.
+- A thin `cull-edge` outline round everything at the default 480 lines: a 16:9 frame is
+  853⅓ pixels wide there, so it stands a fraction of a pixel off. `--lines 720` has none.
 - `streak` under a fade over a dark room: one flat colour over black is one colour.
