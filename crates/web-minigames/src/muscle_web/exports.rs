@@ -98,7 +98,7 @@ impl LegaiaMinigames {
             WEB_CAPTION_SERU,
         );
         // The special-battle word retail's arena entry seeds from the three
-        // course-unlock story flags. This page has no save bank, so the word
+        // course-choice story flags. This page has no save bank, so the word
         // is whatever `muscle_contest_start` latched from its `unlock` mask
         // (`0` - forbidding nothing - for a standalone leg opened without a
         // contest). Same kernel, same bits as the native host's
@@ -394,7 +394,7 @@ impl LegaiaMinigames {
     }
 
     /// Open a **contest** on the arena's course ladder - the ladder run a leg
-    /// belongs to. `unlock` is the three course-unlock story flags
+    /// belongs to. `unlock` is the three course-choice story flags
     /// (`0x536` / `0x537` / `0x538`) as a bitmask, `gates` the three Master
     /// course-length flags (`0x378` / `0x382` / `0x471`); a page with no save
     /// to read them from passes `0b111` for both to mean "everything open".

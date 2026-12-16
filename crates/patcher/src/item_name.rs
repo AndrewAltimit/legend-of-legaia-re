@@ -27,7 +27,7 @@
 //! preceded and followed by bytes that are **non-zero in the file and identical
 //! in RAM** (i.e. demonstrably loaded-and-preserved rodata) is genuine alignment
 //! padding inside the read-only section, which the loader keeps. The pinned VA
-//! sits inside a 1028-byte zero gap at `0x8007AB38` whose preceding rodata
+//! sits inside a 1024-byte zero gap at `0x8007AB38` whose preceding rodata
 //! constants (`… 00 C0 00 C0`) are preserved byte-for-byte across seventeen
 //! diverse savestates, so the gap is preserved too. The injection guards on the
 //! target file bytes being zero, so a differently-laid-out image is skipped
@@ -47,7 +47,7 @@ pub const SERU_BELL_NAME: &str = "Seru Bell";
 
 /// Virtual address the injected name string is written to - preserved rodata
 /// padding in the US-build data segment (see the module docs: inside the
-/// 1028-byte zero gap at `0x8007AB38`, flanked by rodata constants proven
+/// 1024-byte zero gap at `0x8007AB38`, flanked by rodata constants proven
 /// loaded-and-preserved across the file + every sampled runtime state). Sixteen
 /// bytes into the gap, leaving ample room and clear of the flanking data.
 pub const SERU_BELL_STRING_VA: u32 = 0x8007_AB40;

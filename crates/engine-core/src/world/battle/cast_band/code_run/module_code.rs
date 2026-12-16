@@ -2875,12 +2875,13 @@ impl World {
                     }
                 }
             }
-            // PROT 0938's breath pushes the whole party row back, a seat at a
-            // time along its bearing from the caster, on every pass of arm 1:
-            // once a pass, `(table * 2 * step) >> 12` on each lane
-            // (`0x801F74E8..0x801F7554`). Pushed `2` on each one-vsync tick,
-            // the shift truncated every tick's share and a step-4 pass moved
-            // a seat about half retail's distance.
+            // PROT 0938's breath pulls the whole party row toward the caster,
+            // a seat at a time along its bearing from the caster plus
+            // `0x800`, on every pass of arm 1: once a pass,
+            // `(table * 2 * step) >> 12` on each lane
+            // (`0x801F74E8..0x801F7554`). The whole step is applied at once
+            // because the shift truncates: `2` on each one-vsync tick moves
+            // a seat about half retail's distance over a step-4 pass.
             let shove_step = if self.toggles.battle_sm_frame_cadence {
                 i16::from(self.module_frame_step())
             } else {

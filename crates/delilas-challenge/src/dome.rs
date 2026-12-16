@@ -482,7 +482,7 @@ pub const PRGERR_PRINT_GATE_NEW: u32 = beq(ZERO, ZERO, 4);
 /// Round global (`DAT_801D1A94`), sibling of [`COURSE_GLOBAL_VA`].
 pub const ROUND_GLOBAL_VA: u32 = 0x801D_1A94;
 
-// --- SCUS routine cave (the preserved rodata gap 0x8007AB38..0x8007AF40) -----
+// --- SCUS routine cave (the preserved rodata gap 0x8007AB38..0x8007AF38) -----
 // Placed in the free tail after the flee-EXP routine (0x8007AD00..0x8007AE00),
 // so this composes with every other gap feature.
 
@@ -502,10 +502,10 @@ pub const STREAM_ROUTINE_VA: u32 = 0x8007_AEB0;
 pub const STREAM2_ROUTINE_VA: u32 = 0x8007_AED8;
 /// One past the last cave byte used; must stay within the gap end.
 pub const CAVE_END_VA: u32 = 0x8007_AF00;
-/// End of the usable zero window (exclusive): the SsAPI sound I/O register
-/// table begins exactly at `0x8007AF00` and is read every frame (the
-/// shiny-seru read-watch pinned it - see `legaia_code_hooks::arenas`), so the cave
-/// must end below it even though the bytes scan as zero.
+/// End of the cave's share of the gap (exclusive). The gap itself runs to the
+/// first live libspu word at `0x8007AF38`
+/// (`legaia_code_hooks::arenas::RODATA_GAP_END_VA`); the seru-trade config
+/// blob starts at `0x8007AF00`, so the cave ends below it.
 pub const GAP_END_VA: u32 = 0x8007_AF00;
 
 #[cfg(test)]

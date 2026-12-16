@@ -121,9 +121,10 @@ pub enum BattleCommand {
     /// Use an item - hands off to the host inventory submenu (see
     /// `legaia_engine_menus::inventory_use`).
     Item,
-    /// Spirit: guard for the turn (+5 AP via
-    /// `legaia_engine_battle::ap_gauge::ApGauge::charge_spirit`, guard-halved damage until
-    /// the next turn). Resolves immediately - no target.
+    /// Spirit: guard-halved damage until the next turn, `+32` on the Spirit
+    /// gauge at the turn's end, and the port's own `+5` command units
+    /// (`legaia_engine_battle::ap_gauge::ApGauge::charge_spirit`). Resolves
+    /// immediately - no target.
     Spirit,
     /// Run: attempt to flee through the action SM's run band
     /// (`RunBegin`/`RunWait`/`RunEscape`, retail states `0x64..0x66`).

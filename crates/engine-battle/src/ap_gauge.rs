@@ -1,13 +1,16 @@
-//! Action-Point ("AP") gauge for Tactical Arts command input.
+//! The port's per-turn Action-Point ("AP") command budget, and the Spirit
+//! price of a named art.
 //!
-//! Each character has a per-turn AP budget that limits how many art
-//! commands they can chain. When the player is in command-input mode,
-//! every art slot dropped into the queue spends the slotted art's AP
-//! cost; the queue stops accepting input once the remaining budget would
-//! go below zero. Pressing the Spirit button during the command window
-//! adds a `+5` bonus exactly once per turn.
+//! [`ApGauge`] is a small per-character counter: a base of `4 + level/10`,
+//! plus `5` once per turn when the Spirit command is committed. The battle
+//! HUD shows it and the Spirit command charges it. It does not limit live
+//! Arts input: that spends the command pool in
+//! `engine-core`'s arts command session, where each direction costs the
+//! equipped weapon's command byte. [`art_ap_cost`], [`queue_ap_cost`] and
+//! [`ApGauge::try_push`] belong to this counter and have no caller outside
+//! the crate's tests.
 //!
-//! # This is an approximation, and it counts the wrong units
+//! # Differences from retail
 //!
 //! Retail has no gauge shaped like this one. Its command gauge is a pool
 //! at `ctx + 0x6DC` seeded from the acting actor's **AGL** (`actor +
@@ -17,35 +20,27 @@
 //! *art* is not paid from that pool at all: it is charged to the Spirit
 //! gauge `actor + 0x170`.
 //!
-//! This module inverts both halves - directions are free here and art
-//! units cost `1` - and its `4 + level/10` base is a fitted constant
-//! that approximates `AGL / 30`, the command count a favored weapon
-//! buys. Because it cannot vary with the equipped weapon, the whole
-//! weapon-specialty mechanic is invisible to it.
+//! In this counter directions are free and art units cost `1`, which is
+//! neither retail's rule nor the port's live input. The `4 + level/10` base
+//! is a fitted constant that approximates `AGL / 30`, the command count a
+//! favored weapon buys, and it does not vary with the equipped weapon.
 //!
-//! The full comparison, the disassembly that pins the pool source, and
-//! what a faithful port needs (a reader for the `+0x74` byte in the
-//! player battle files, which `legaia_actor_formats::battle_data_pack`
-//! documents but does not parse) are in
+//! Retail's Spirit command adds no command units either. It ends the turn
+//! with `+32` on the Spirit gauge `actor + 0x170` (`0x801E5D60..0x801E5E8C`
+//! in `FUN_801E295C` state `0x50`). The `+5` is a port constant.
+//!
+//! The full comparison and the disassembly that pins the pool source are in
 //! `docs/subsystems/arts-command-gauge.md`.
 //!
 //! REF: FUN_801D388C (gauge build: pool <- actor `+0x154`, cost <- `+0x74`)
 //!
 //! ## What lives where
 //!
-//! - This module owns the per-character AP state.
-//! - The action-cost lookup ([`art_ap_cost`]) is a pure function - no
-//!   shared state. It mirrors the per-action-byte AP table the retail
-//!   engine reads from.
-//! - [`ApGauge::can_afford`] is the gate the action-validator should
-//!   call before committing a queued art.
-//!
-//! ## What it does NOT model
-//!
-//! - The mid-turn refund quirk (cancel-then-redo eats 1 AP in retail
-//!   even though no commit fired) - engines that want this can wrap.
-//! - Equipment that grants extra AP (e.g. some accessories give +1 base
-//!   AP). Engines fold those into [`ApGauge::set_base_ap`].
+//! - [`ApGauge`] is the per-character counter.
+//! - [`art_ap_cost`] is the counter's per-action cost, a pure function.
+//!   Retail has no table of this shape.
+//! - [`art_spirit_cost`] is retail's price of a named art, paid from the
+//!   Spirit gauge. The live arts walk uses it.
 
 use legaia_art::queue::{ActionConstant, ActionQueue};
 
@@ -54,9 +49,9 @@ use legaia_art::queue::{ActionConstant, ActionQueue};
 /// note on units. Engines targeting non-vanilla balance can override.
 pub const DEFAULT_BASE_AP: u8 = 4;
 
-/// AP added when the player presses the Spirit button during command
-/// input. Engine constant in this module's command units, not a pinned
-/// retail value.
+/// Command units the Spirit command adds to [`ApGauge`], once per turn. A
+/// port constant with no retail counterpart: retail's Spirit command adds
+/// `32` to the Spirit gauge `actor + 0x170` instead.
 pub const SPIRIT_AP_BONUS: u8 = 5;
 
 /// The three code immediates the party arts queue-builder picks its Spirit
@@ -184,8 +179,9 @@ pub fn arts_turn_spirit_cost(
 /// | `0x1B..=0x32`    | 1    | per-character art body (each art unit costs 1 AP) |
 /// | direction bytes  | 0    | Left / Right / Down / Up are free in the queue |
 ///
-/// Direction bytes (`0x0C..=0x0F`) cost zero - they are routed through
-/// the queue but only the surrounding starter+art pair pays.
+/// Direction bytes (`0x0C..=0x0F`) cost zero in this counter. Live Arts
+/// input does not read this table: there each direction costs the weapon's
+/// command byte (`docs/subsystems/arts-command-gauge.md`).
 pub fn art_ap_cost(action: ActionConstant) -> u8 {
     let b = action.as_byte();
     match b {
@@ -258,10 +254,10 @@ impl ApGauge {
         self.spirit_charged = false;
     }
 
-    /// Apply the Spirit-button charge. Idempotent within a turn - the
-    /// retail engine refuses to add the bonus twice. Returns `true` if
-    /// the bonus was applied this call, `false` if it was already
-    /// charged.
+    /// Apply the Spirit command's [`SPIRIT_AP_BONUS`], at most once per
+    /// turn. Returns `true` if the bonus was applied this call, `false` if
+    /// it was already charged. The bonus is the port's own; retail's charge
+    /// is `+32` on the Spirit gauge, applied by the action SM's Done band.
     pub fn charge_spirit(&mut self) -> bool {
         if self.spirit_charged {
             return false;

@@ -263,7 +263,7 @@ pub struct LegaiaMinigames {
     /// here - each leg opens over them and banks its review confirms back.
     muscle_auto_strings: ([u8; 16], [u8; 16]),
     /// The **special-battle word** `0x8007BAC0` the next leg opens on - the
-    /// value retail's arena entry seeds from the three course-unlock story
+    /// value retail's arena entry seeds from the three course-choice story
     /// flags (`legaia_engine_minigames::muscle_dome::contest_entry_word`). The
     /// native host reads the flags out of `World`; this page has no save, so
     /// the word is latched from the `unlock` mask the page hands

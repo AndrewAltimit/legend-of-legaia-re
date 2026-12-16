@@ -1915,8 +1915,9 @@ fn the_capture_cameras_frame_and_gate_as_retail_does() {
                     // `0x801F7AA8..0x801F7B94`), at every step: the pull loop
                     // runs once on the pass's opening tick at the pass's step,
                     // as retail's one call grows it once by `2 * step`.
-                    // Chaos Breath's arm-1 shove (`0x801F74B4..0x801F7568`):
-                    // each party seat's plane pair, pushed once a pass by
+                    // Chaos Breath's arm-1 pull (`0x801F74B4..0x801F7568`):
+                    // each party seat's plane pair, moved toward the caster
+                    // once a pass by
                     // `(table * 2 * step) >> 12`, at every step.
                     if (body.entry, body.va) == (938, CHAOS_BREATH) && phase == 1 {
                         for s in 0..3u32 {

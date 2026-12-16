@@ -381,7 +381,8 @@ pub struct BattleState {
     /// `enemy_effect` is non-`None`; ticked per turn by engines that
     /// drive a battle round. See [`legaia_engine_battle_vm::status_effects`].
     pub status_effects: legaia_engine_battle_vm::status_effects::StatusEffectTracker,
-    /// Per-character AP gauge - drives Tactical-Arts command input.
+    /// Per-character command-budget counter, the port's own (live Arts
+    /// input spends the AGL-based command pool, not this).
     /// Index 0..=2 maps to party slots; engines call
     /// [`legaia_engine_battle::ap_gauge::ApGauge::reset_for_turn`] at turn start and
     /// [`legaia_engine_battle::ap_gauge::ApGauge::charge_spirit`] when the player
