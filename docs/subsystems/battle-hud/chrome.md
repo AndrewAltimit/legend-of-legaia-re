@@ -42,10 +42,7 @@ with the **final tile clipped** to the remainder, cap at `x + 8 + interior`. A
 
 <a id="one-placement-record-derives-every-plate"></a>
 
-The plate is not stored anywhere. It is derived from a **content box**, and the
-box is a record of the
-[placement table](placement-arts-banner.md#screen-element-placement-table-0x80076c10-and-its-copy-helpers).
-One arithmetic fits every plate surface:
+A plate's position and size are derived from a **content box**, which is a record of the [placement table](placement-arts-banner.md#screen-element-placement-table-0x80076c10-and-its-copy-helpers). The plate itself is not stored anywhere. One calculation fits every plate surface:
 
 ```text
 glyph pen = (rec.x, rec.y - 2)
@@ -75,10 +72,7 @@ and the live seat while an element slides. The disc-gated oracle
 
 ## The actor-name plaque
 
-Fixed seat `(8, 8)`, 20 px tall, in every battle. It names whichever actor is
-currently acting - the party member on their turn, the monster through its
-attack. Retail draws no monster gauge, so the plaque name is the whole of what
-a monster contributes to the HUD.
+The plaque names whichever actor is currently acting: the party member on their turn, the monster through its attack. It sits at `(8, 8)`, 20 px tall, in every battle. Retail draws no monster gauge, so a monster's name here is the only thing the HUD shows for it.
 
 The plaque is record **68** (`0x80077270`, element id pair `0x2323`, style pair
 `0x0202`). Its `w` tracks the measured name exactly, its live seat is
@@ -97,16 +91,9 @@ Captured widths: `Noa` 20 (right cap at x=36), `Carl` 23, `Zeto` 24, `Vahn` 27
 plate width is `interior + 16`. The badge itself is covered in
 [the element-badge section](widget-table.md#the-element-badges-and-their-per-badge-palette).
 
-**Slide.** An action's plaque and its target plaque (record 81) are both opened
-by the action seed: every category arm of state `0x0C` ends at
-`jal 0x801E6D84` (`0x801E3028`), which measures the acting actor's name and
-raises `FUN_801D8DE8(0x44, 0)` - plus `(0x51, 0)` for a single monster target.
-Mode `0` spawns each at seat A and `FUN_801D9BBC` glides it to seat B over
-`ctx[+0x1C] = 0x10` frames. A frame taken on the step the seed ran therefore
-shows neither plate: the `super_queue_replace_*` captures, saved with
-`ctx[+0x07]` already `0x14`, hold record 68 at `(16, -24)` and record 81 at
-`y = 236`. Both hosts draw the two plates on that glide
-(`battle_hud::battle_action_plaque_dy` / `battle_target_plaque_dy`).
+**Slide.** The plaque slides in when the action starts, together with the target plaque (record 81) for a single monster target. Every category arm of state `0x0C` ends at `jal 0x801E6D84` (`0x801E3028`), which measures the acting actor's name and raises `FUN_801D8DE8(0x44, 0)`, plus `(0x51, 0)` for the target. Mode `0` spawns each at seat A, and `FUN_801D9BBC` glides it to seat B over `ctx[+0x1C] = 0x10` frames.
+
+A frame taken on the step the seed ran therefore shows neither plate. The `super_queue_replace_*` captures, saved with `ctx[+0x07]` already `0x14`, hold record 68 at `(16, -24)` and record 81 at `y = 236`. Both hosts draw the two plates on that glide (`battle_hud::battle_action_plaque_dy` / `battle_target_plaque_dy`).
 
 **One seat, two surfaces.** The plaque and the
 [message banner](banners.md#the-full-width-message-banner) share content pen `(16, 12)`.
@@ -114,14 +101,7 @@ They are alternatives, not layers. In the port `BattleHudFrame::banner` wins
 when a message is up, and `plaque_seat_taken` lets a host claim the seat for a
 box it draws itself (the sparring-tutorial prompt).
 
-**The breadcrumb trail.** From the command ring on, the plaque sits behind the
-round prompt's `Begin` chip, which has glided to `(16, 14)` as a gold tab
-(record 1); the plaque (record `0x1A`) rests at `(68, 14)`. The commit-confirm
-screen `0x6E` keeps the tab and sends the plaque back up
-(`party_basic_attack_vs_gobu_gobu`: record `0x1A` at `(68, -24)`, the `Begin`
-tab alone at the top left; port `battle_begin_tab_alone`). Choosing a ring arm
-glides that arm's chip onto the trail as a third tab abutting the plaque, at
-`x = width(name) + 0x54`:
+**Breadcrumb trail.** While a member's command is being chosen, the top of the screen shows the choices so far as tabs. From the command ring on, the plaque sits behind the round prompt's `Begin` chip, which has glided to `(16, 14)` as a gold tab (record 1), and the plaque (record `0x1A`) rests at `(68, 14)`. The commit-confirm screen `0x6E` keeps the tab and sends the plaque back up (`party_basic_attack_vs_gobu_gobu`: record `0x1A` at `(68, -24)`, the `Begin` tab alone at the top left; port `battle_begin_tab_alone`). Choosing a ring arm glides that arm's chip onto the trail as a third tab next to the plaque, at `x = width(name) + 0x54`:
 
 | Third tab | Record | Shown through | Seat stores |
 |---|---|---|---|
@@ -140,9 +120,7 @@ over the direction chips, and `battle_item_window_gaza2_retail` reads
 <a id="the-party-status-readout---and-it-has-no-gauge"></a>
 ## The party status readout
 
-Two mutually exclusive surfaces, and **neither draws a gauge**. There is no HP
-or MP meter primitive in either packet run, for party or for monsters: a label
-sprite, numerals and a separator, nothing else.
+The party's HP and MP are shown as numbers on one of two surfaces, which never appear together. Neither draws a gauge: the packet runs contain a label sprite, numerals and a separator, and no HP or MP meter for party or monsters.
 
 **The roster panels** are the resting surface: one 102x48 marbled plate per live
 member, texels `(0, 0)` of the system-UI sheet through sub-palette 0, at
@@ -163,9 +141,7 @@ anchors (solo `0x72`; pair `0x3F` / `0xA5`; trio `0x0C` / `0x72`, port
 [`battle_party_panel::panel_anchors`](../../../crates/engine-battle-vm/src/battle_party_panel.rs))
 are the **name pen**, five pixels inside the panel plate.
 
-**The active-actor bar** is one full-width blue run at `(8, 188)`, interior 288,
-spanning `8..=312`. It appears while one actor holds the screen - entering a
-command or playing an action out - and shows that actor only:
+**The active-actor bar** is one full-width blue run at `(8, 188)`, interior 288, spanning `8..=312`. It appears while one actor is entering a command or playing an action, and shows that actor only:
 
 | Piece | Seat |
 |---|---|
@@ -179,63 +155,21 @@ command or playing an action out - and shows that actor only:
 
 <a id="a-figure-field"></a>
 
-**A figure field has a cell count, and a longer figure overruns it.** The readout
-spawner `FUN_801D8DE8` registers each figure through `FUN_8003563C` with its field's
-left edge and a cell count: `4` for both HP figures and `3` for both MP figures, on the
-panel (`li s0,0x4` at `0x801D958C`, `li s3,0x3` at `0x801D9604`) and on the bar
-(`0x801D982C`, `0x801D9888`). The record's draw `FUN_80031D00` walks nine places from
-that left edge (`0x80032064..0x80032148`): a leading zero at a place inside the field
-leaves a blank cell, one past it takes no cell, and the first non-zero digit and every
-digit after it draws. So a figure that fits is right-aligned, and one with more digits
-than its field starts on the field's left edge and runs on past the right one. The case
-that shows it is a wrapped MP: the cast's debit is a halfword `subu` (`0x801E458C`) with
-no floor, so a Seru cast past the caster's MP reads `65518`, five cells from the MP
-field's left edge, over the `/`. The `/` is a sprite of the panel's chain and the
-figures are number records drawn after it, so an overrunning figure covers the slash,
-which shows only through the digits' transparent texels: Horn's film reads
-`65363 27` with no slash on top. Port: the HUD's `numerals` takes the field's
-`(right edge, cells)` pair (`HP_FIELD_CELLS`, `MP_FIELD_CELLS`), and each row lays
-its separator down ahead of its figures.
+**Field widths.** Each figure has a fixed number of cells, and a longer figure runs past the right edge of its field. The readout spawner `FUN_801D8DE8` registers each figure through `FUN_8003563C` with its field's left edge and a cell count: `4` for both HP figures and `3` for both MP figures, on the panel (`li s0,0x4` at `0x801D958C`, `li s3,0x3` at `0x801D9604`) and on the bar (`0x801D982C`, `0x801D9888`). The record's draw `FUN_80031D00` walks nine places from that left edge (`0x80032064..0x80032148`). A leading zero at a place inside the field leaves a blank cell, one past it takes no cell, and the first non-zero digit and every digit after it draws. A figure that fits is therefore right-aligned, and one with more digits than its field starts on the field's left edge.
 
-The current values are the displayed words, not the live ones: HP `+0x172` and
-MP `+0x174`. The battle frame's bar step `FUN_80047430` moves a quarter of a
-signed accumulator onto each a frame - `+0x10` for HP, `+0x178` for MP (the MP
-block at `0x800475A4..0x80047620`, on a party seat) - so a cast's MP counts down
-over a few frames rather than dropping, and the gauge colour (`0x80046B78`)
-reads the same `+0x174`.
+This is visible on a wrapped MP. The cast's debit is a halfword `subu` (`0x801E458C`) with no floor, so a Seru cast past the caster's MP reads `65518`, five cells from the MP field's left edge, over the `/`. The `/` is a sprite of the panel's chain and the figures are number records drawn after it, so an overrunning figure covers the slash, which shows only through the digits' transparent texels: Horn's film reads `65363 27` with no slash on top. Port: the HUD's `numerals` takes the field's `(right edge, cells)` pair (`HP_FIELD_CELLS`, `MP_FIELD_CELLS`), and each row lays its separator down ahead of its figures.
 
-The step is the head of the actor node tick (`0x800474E8..0x80047638`, ahead of
-the cursor advance), which runs once a main-loop **pass**, and nothing in it reads
-the frame step `DAT_1F800393`: a quarter a pass, not a quarter a vsync. At step
-`3` a hit's readout therefore takes three times as many vsyncs to count down as
-at step `1`, and the action SM's `0x51` settle check, which the frame driver runs
-earlier in the pass, reads the bar the previous pass left. A Blade Breath film
-reads `9582` on Vahn's bar 42 vsyncs into the damage (`17` of `434` to go); on
-the per-pass ramp and the recording's own frame steps the engine reads `15` of
-`404` to go at the same pair. Port: `World::tick_battle_anim_pass` runs
-`tick_battle_hp_bars` once a pass on retail's cadence (the per-vsync cadence
-keeps it ahead of the SM); `BattleActor::mp_display` carries `+0x174`,
-`tick_mp_bar` runs `party_mp_step` beside the HP ramp, and the HUD rows draw it.
+**Counting.** The figures count toward the live value over a few frames. They show the displayed words, HP `+0x172` and MP `+0x174`. The battle frame's bar step `FUN_80047430` moves a quarter of a signed accumulator onto each a frame, `+0x10` for HP and `+0x178` for MP (the MP block at `0x800475A4..0x80047620`, on a party seat). The gauge colour (`0x80046B78`) reads the same `+0x174`.
 
-**Terra's readout is `?` cells.** The readout spawner `FUN_801D8DE8` tests the
-member's present-party id on both arms - the roster panel's
-(`lbu v1,0(DAT_8007BD10 + member)` / `li v0,4` / `beq` at
-`0x801D949C..0x801D94A4`) and the bar's (`0x801D9734..0x801D973C`) - and for id
-`4`, Terra, registers the four number records through `FUN_8003563C` with type
-`5` where every other member gets type `2`. The per-frame draw `FUN_80031D00`
-(`0x80031FAC..0x80032008`) draws a type-`5` record as `FUN_8003C1F8(0xC, x + 8i,
-y)` once per cell, never reading the value: glyph `0xC` is the 8x12 `?` at
-`uv = (0xB0, 0xD0)` on the menu-glyph page. Her HP fields take three cells
-and her MP fields two, seated to keep the usual right edges (bar `x = 0x5E` /
-`0x8A` / `0xCE` / `0xF2` off the pen, panel `0x1C` / `0x44` / `0x24` / `0x4C`),
-so she reads `??? / ???` and `?? / ??`. Her panel also carries no level or
-status element: its frame style is her id plus `0x32` (`FUN_801D84C0`),
-`0x36`, and the frame emitter `FUN_8002C69C` calls the element
-`FUN_8002C2E4` only for styles `0x33..=0x35` (`0x8002C70C..0x8002C764`). The
-retail frame of `terra_party_battle` shows both. The test is identity, not a
-flag: a scripted fight that seats her anywhere draws her this way. Port:
-`BattleSlotHud::hidden_readout`, drawn by `engine-ui::battle_hud` on both
-hosts.
+The count moves once a main-loop **pass**, not once a vsync. The step is the head of the actor node tick (`0x800474E8..0x80047638`, ahead of the cursor advance), and nothing in it reads the frame step `DAT_1F800393`, so at step `3` a hit's readout takes three times as many vsyncs to count down as at step `1`. The action SM's `0x51` settle check runs earlier in the pass and reads the bar the previous pass left. A Blade Breath film reads `9582` on Vahn's bar 42 vsyncs into the damage (`17` of `434` to go); on the per-pass ramp and the recording's own frame steps the engine reads `15` of `404` to go at the same pair.
+
+Port: `World::tick_battle_anim_pass` runs `tick_battle_hp_bars` once a pass on retail's cadence (the per-vsync cadence keeps it ahead of the SM). `BattleActor::mp_display` carries `+0x174`, `tick_mp_bar` runs `party_mp_step` beside the HP ramp, and the HUD rows draw it.
+
+**Terra's readout.** Terra's figures are always drawn as question marks, `??? / ???` and `?? / ??`. The readout spawner `FUN_801D8DE8` tests the member's present-party id on both arms, the roster panel's (`lbu v1,0(DAT_8007BD10 + member)` / `li v0,4` / `beq` at `0x801D949C..0x801D94A4`) and the bar's (`0x801D9734..0x801D973C`).
+
+For id `4`, Terra, it registers the four number records through `FUN_8003563C` with type `5` where every other member gets type `2`. The per-frame draw `FUN_80031D00` (`0x80031FAC..0x80032008`) draws a type-`5` record as `FUN_8003C1F8(0xC, x + 8i, y)` once per cell, never reading the value; glyph `0xC` is the 8x12 `?` at `uv = (0xB0, 0xD0)` on the menu-glyph page. Her HP fields take three cells and her MP fields two, placed to keep the usual right edges (bar `x = 0x5E` / `0x8A` / `0xCE` / `0xF2` off the pen, panel `0x1C` / `0x44` / `0x24` / `0x4C`).
+
+Her panel also carries no level or status element. Its frame style is her id plus `0x32` (`FUN_801D84C0`), `0x36`, and the frame emitter `FUN_8002C69C` calls the element `FUN_8002C2E4` only for styles `0x33..=0x35` (`0x8002C70C..0x8002C764`). The retail frame of `terra_party_battle` shows both. The test is on the character id, so a scripted fight that seats her anywhere draws her this way. Port: `BattleSlotHud::hidden_readout`, drawn by `engine-ui::battle_hud` on both hosts.
 
 When the bar takes over, the panels do not stop drawing. Retail moves the whole
 cluster to `y = 230`, below the 228-line display window - the same park row the
@@ -259,15 +193,7 @@ survivor's slot, so a party-wide cast on a solo Vahn keeps the panels up through
 the whole action, as `battle_rikuroa_caruban_fire_breath_mid_cast` shows
 (`+0x1DD = 0`, panel up). Its recording raises no `DAMAGE` readout either.
 
-Each opener calls `FUN_801D8DE8` with mode `0` (`a1 = 0` in the delay slot of
-each `jal`), so the panels rise from seat A on the tracked glide's sixteen
-vsyncs rather than standing at rest from the opener's pass. A monster's
-party-wide special shows them still rising through the capture band's reads:
-the Dead End Crisis recording draws the panel's top edge at row `173`, nine
-rows short of its seat, on the vsync the action reaches `0x6F`, and the
-seed-to-`0x6F` span (two vsyncs to `0x28`, fourteen in `0x6E`) is shorter than
-the glide. Port: the seed's and the item band's raise start
-`BattleState::action_panels_glide` (`World::note_action_plate_raise`).
+The panels rise on a glide rather than appearing at rest. Each opener calls `FUN_801D8DE8` with mode `0` (`a1 = 0` in the delay slot of each `jal`), so they rise from seat A over sixteen vsyncs. A monster's party-wide special shows them still rising through the capture band's reads, because the seed-to-`0x6F` span (two vsyncs to `0x28`, fourteen in `0x6E`) is shorter than the glide. The Dead End Crisis recording draws the panel's top edge at row `173`, nine rows short of its seat, on the vsync the action reaches `0x6F`. Port: the seed's and the item band's raise start `BattleState::action_panels_glide` (`World::note_action_plate_raise`).
 
 The close is the Done band's, so the panels hold through every band the action
 runs before it - including the capture band `0x6E..=0x71`, whose state bytes
@@ -277,26 +203,13 @@ sit above `0x51` but which exits into `0x50`. A boss special is such an action:
 at `8` and all three panels up. Port: `battle_panels_visible` keeps them open
 below `0x52` and across `0x68..=0x71`.
 
-So a party member's magic cast on the whole party keeps them parked at the
-seed: `orb_summon_mid_cast` holds `ctx[+0x18] = 0` with Orb's `+0x1DD` at
-`8`. A cast module can raise them itself. PROT 0911 (Orb) arm 9's pass calls
-`FUN_801D8DE8(6, 0)`, then `(0x4E + i, 0)` for each further member, and
-stores `ctx[+0x18] = 6` (`0x801F7E64..0x801F7ED4`): the panels glide up under
-the heal, in place of the readout bar, and the HP readout counts up in them;
-the Done hold closes them like the openers' ([cast-module.md](../cast-module/port-spawns.md#module-stagers-and-spawn-reports)).
-PROT 0919 (Spoon) and PROT 0930 (Horn) make the same calls on their heal arms
-(`0x801F83E4..0x801F8450`, Horn's arm `0xA` at `0x801F7BF0..0x801F7C5C`): Horn's film
-holds the panel through arm `0xB`, its HP tally counting up.
-The
-same routine opens the target plaque (record 81) for a monster target, except
-for Theeder, Zenoir and Mushura (`0x82` / `0x86` / `0x8D`), which it sends down
-its row arm whatever their target byte (`0x801E6E4C..0x801E6E68`). An
-every-enemy code `9` opens it on the census's lone survivor `ctx[+0x24B]`, the
-record's name pointer that seat's `+0x1BC` (`0x801E6FC8..0x801E7008`), and the
-record keeps that name whatever the target byte reads later: Viguro's arm 10
-writes the code back, and retail's film holds `Gobu Gobu` to the Done band. Port:
-`battle_hud::battle_panels_visible` / `battle_target_plaque`; the module raise
-is `BattleState::action_panels_glide`.
+A party member's magic cast on the whole party therefore keeps the panels hidden at the seed: `orb_summon_mid_cast` holds `ctx[+0x18] = 0` with Orb's `+0x1DD` at `8`.
+
+**Panels raised by a cast module.** The healing summons raise the panels themselves, so the HP can be seen counting up. PROT 0911 (Orb) arm 9's pass calls `FUN_801D8DE8(6, 0)`, then `(0x4E + i, 0)` for each further member, and stores `ctx[+0x18] = 6` (`0x801F7E64..0x801F7ED4`). The panels glide up under the heal in place of the readout bar, and the Done hold closes them like the openers' ([cast-module.md](../cast-module/port-spawns.md#module-stagers-and-spawn-reports)). PROT 0919 (Spoon) and PROT 0930 (Horn) make the same calls on their heal arms (`0x801F83E4..0x801F8450`, Horn's arm `0xA` at `0x801F7BF0..0x801F7C5C`). Horn's film holds the panel through arm `0xB`, its HP tally counting up.
+
+**Target plaque.** The same routine opens the target plaque (record 81) for a monster target, except for Theeder, Zenoir and Mushura (`0x82` / `0x86` / `0x8D`), which it sends down its row arm whatever their target byte (`0x801E6E4C..0x801E6E68`). An every-enemy code `9` opens it on the census's lone survivor `ctx[+0x24B]`, the record's name pointer that seat's `+0x1BC` (`0x801E6FC8..0x801E7008`). The record keeps that name whatever the target byte reads later: Viguro's arm 10 writes the code back, and retail's film holds `Gobu Gobu` to the Done band.
+
+Port: `battle_hud::battle_panels_visible` / `battle_target_plaque`; the module raise is `BattleState::action_panels_glide`.
 
 ## Numbers and names
 
@@ -330,10 +243,7 @@ the texels, so they draw untinted.
 
 ## The status element
 
-Retail draws **one** status marker per party slot, chosen by a fixed priority
-ladder in `FUN_8002C2E4` (`ghidra/scripts/funcs/8002c2e4.txt`). Its inputs come
-from the display record at `0x80084140 + slot * 0x414`, which is the live
-character record read `0x5C8` bytes early (`0x80084140 + 0x5C8 == 0x80084708`):
+Each party slot shows one status marker at a time, chosen by a fixed priority ladder in `FUN_8002C2E4` (`ghidra/scripts/funcs/8002c2e4.txt`). Its inputs come from the display record at `0x80084140 + slot * 0x414`, which is the live character record read `0x5C8` bytes early (`0x80084140 + 0x5C8 == 0x80084708`):
 
 | Display offset | Character-record offset | Field |
 |---|---|---|
@@ -341,14 +251,7 @@ character record read `0x5C8` bytes early (`0x80084140 + 0x5C8 == 0x80084708`):
 | `+0x6CE` | `+0x106` | current HP |
 | `+0x6F8` | `+0x130` | displayed level |
 
-The status word is battle actor `+0x16E` verbatim: `FUN_80047430` mirrors it
-with a paired `lhu` / `sh` on both its arms (`0x80047680`, `0x80048040`).
-The port seats that word on each HUD row from `World::raw_status_word` (the
-raw half a cast or a hit's status arm writes, OR the tracker,
-`BattleHud::sync_status_word`), for this element and for the gauge colours
-below. Reading the tracker alone left a Curse a cast wrote, an enemy special's
-Venom or a rotted limb with no element and no tier `3`; the retail
-differential `battle_gauge` holds the colours to `FUN_80046A20`.
+The status word is battle actor `+0x16E` verbatim: `FUN_80047430` copies it with a paired `lhu` / `sh` on both its arms (`0x80047680`, `0x80048040`). The port fills each HUD row's word from `World::raw_status_word` (the raw half a cast or a hit's status arm writes, OR the tracker, `BattleHud::sync_status_word`), for this element and for the gauge colours below. The tracker alone would miss a Curse a cast wrote, an enemy special's Venom or a rotted limb. The retail differential `battle_gauge` compares the colours with `FUN_80046A20`.
 
 | Condition | Draw |
 |---|---|
@@ -381,25 +284,9 @@ falls back to a labelled tag for that badge only.
 
 ## The command chips
 
-Chips are blue plate runs around a D-pad glyph - texels `(0, 112)` 16x16,
-sub-palette 7, drawn 15x15 as a textured quad centred on the cluster. The quad
-is `FUN_801DB8F4`'s (`battle_party_panel::dpad_glyph`), whose UVs run `0..16`
-over those fifteen pixels, and the two emulators sample it differently. The
-mednafen command-menu frames (`v0_1_battle_command_menu`, `_submenu`) hold the
-whole cell squeezed into the seat. PCSX-Redux holds the cell's top-left 15x15
-texels one to one, on the ring, the attack-mode prompt and the arts entry
-alike. One emulator's rasteriser is not the console's, but the draw is one
-leaf at one anchor in every state, so the port draws one glyph: the arts
-entry's is the clusters' squeeze at the clusters' seat
-(`arts_input::DPAD_SEAT`). Drawn as a crop beside the clusters' squeeze, it
-changed size the frame the arts entry opened. The two readings are the two
-rasterisers' texel rules, not two draws: the console takes a quad's UV at the
-pixel plus half a texel, PCSX-Redux walks a flat quad from its corner UV a
-whole step a pixel. The glyph's sprite says it stands for such a quad
-(`ui_tint::ALPHA_WALKED_QUAD`), and under the PCSX-Redux instrument the sprite
-shader samples it the walk's way (`sprite_uv`), so the same squeezed sprite reads
-as the crop there. A window's sprites and tiles are other packets, which that
-emulator samples at the pixel, so the rule is the marked draw's alone.
+Chips are blue plate runs around a D-pad glyph. The glyph is texels `(0, 112)` 16x16, sub-palette 7, drawn 15x15 as a textured quad centred on the cluster. The quad is `FUN_801DB8F4`'s (`battle_party_panel::dpad_glyph`), whose UVs run `0..16` over those fifteen pixels. The port draws one glyph for the ring, the attack-mode prompt and the arts entry, since retail's draw is one leaf at one anchor in every state: the arts entry's is at the clusters' seat (`arts_input::DPAD_SEAT`).
+
+The two emulators sample that quad differently. The mednafen command-menu frames (`v0_1_battle_command_menu`, `_submenu`) show the whole cell squeezed into the 15 pixels. PCSX-Redux shows the cell's top-left 15x15 texels one to one. These are the two rasterisers' texel rules, not two draws: the console takes a quad's UV at the pixel plus half a texel, and PCSX-Redux walks a flat quad from its corner UV a whole step a pixel. The port marks the glyph's sprite as such a quad (`ui_tint::ALPHA_WALKED_QUAD`), and under the PCSX-Redux comparison the sprite shader samples it that way (`sprite_uv`). A window's sprites and tiles are other packets, which that emulator samples at the pixel, so the rule applies to the marked draw alone.
 
 An arts-entry chip wider than its 24-wide body cell (an off-class or weapon-arm
 command, width `cost - 6`) tiles the cell from the body's left edge and clips
@@ -413,45 +300,18 @@ left-aligned at the interior's left edge, four rows down.
 | `Begin` / `Run` | `(160, 92)` | 36 | horizontal pair, plates at x=96 and x=172, y=82 |
 | per-actor commands | `(228, 70)` | 48 | four-way diamond, `dx = 44`, `dy = 32` |
 
-The command diamond seats `Item` up `(196, 28)`, `Attack` left `(152, 60)`, the
-element command right `(240, 60)` and `Spirit` down `(196, 92)`. The
-`Begin` / `Run` cluster is seat- and size-identical in a solo tutorial fight
-and in a three-member battle. The Muscle Dome's element table names the same
-four seats (`(204, 34)` / `(160, 66)` / `(248, 66)` / `(204, 98)` through the
-plate law), so this is the one battle command cluster, not a per-mode variant -
-see [`minigame-muscle-dome.md`](../minigame-muscle-dome.md#the-command-cluster-is-the-battle-cluster).
+The command diamond places `Item` up `(196, 28)`, `Attack` left `(152, 60)`, the element command right `(240, 60)` and `Spirit` down `(196, 92)`. The `Begin` / `Run` cluster has the same position and size in a solo tutorial fight and in a three-member battle. The Muscle Dome's element table names the same four positions (`(204, 34)` / `(160, 66)` / `(248, 66)` / `(204, 98)` through the plate law), so it uses the same cluster; see [`minigame-muscle-dome.md`](../minigame-muscle-dome.md#the-command-cluster-is-the-battle-cluster).
 
-**The ring's right arm** is record 10, and `FUN_801D8DE8`'s own case
-(`0x801D8EC8`) picks its string: `0x801F4B9E + char_id * 10` - the character's
-Ra-Seru, `Meta` / `Terra` / `Ozma` for `char_id` `1..=3` - when the member's
-gate `ctx[+0x25F + member]` is set, and index 4 of the run, a lone `-`, when it
-is clear. The gate has one writer, the party battle-actor init `FUN_80053CB8`
-(`0x800541D0..0x80054270`). It reads the record's Ra-Seru equipment byte -
-`+0x199`, through the `0x80084140` display alias as `+0x761`, for every
-character but Noa, whose `char_id == 2` arm reads `+0x198` - and stores `1`
-when it is non-zero. A fourth character (Terra is `char_id` 4) lands on the `-`
-entry.
+**Right arm of the ring.** The right arm (record 10) shows the name of the character's Ra-Seru, or `-` when the character has none. `FUN_801D8DE8`'s own case (`0x801D8EC8`) picks the string: `0x801F4B9E + char_id * 10` (`Meta` / `Terra` / `Ozma` for `char_id` `1..=3`) when the member's gate `ctx[+0x25F + member]` is set, and index 4 of the run, a lone `-`, when it is clear. The gate has one writer, the party battle-actor init `FUN_80053CB8` (`0x800541D0..0x80054270`), which stores `1` when the record's Ra-Seru equipment byte is non-zero. That byte is `+0x199` (through the `0x80084140` display alias, `+0x761`) for every character but Noa, whose `char_id == 2` arm reads `+0x198`. A fourth character (Terra is `char_id` 4) lands on the `-` entry.
 
 Two "cannot pick this" marks are different widgets: the `-` glyph is an
 unavailable command, which still gets its chip, while a *forbidden* command
 wears the red cross-out X (`FUN_801DBC30`, port
 `battle_party_panel::cross_out_mark`).
 
-**The selection cue is the plate, not a tint.** Every chip packet carries the
-neutral colour `0x808080` and every label the same glyph palette, the `-` of an
-unavailable command included: the `koru_strip_forced` and
-`v0_1_battle_command_submenu` display lists hold both round-prompt chips and
-all four ring arms on CLUT `0x7FC4` at `0x808080`. A highlight exists only
-under the Battle Command option's cross-button value (`_DAT_800846C8 != 0`):
-the menu SM's pre-dispatch block stamps the highlighted arm's text actor
-`+0x1D = 2` and every other arm `1` (`0x801D0850..0x801D089C` for the Left arm,
-one such block per direction). That byte is the frame style, so the highlighted
-chip draws widget record `2`, the carved-gold plate run the actor plaque wears
-(tile-set 4, sub-palette 12), and the rest record `1`, the blue run. On the
-option's default, the directional buttons, the block is skipped and all chips
-are blue. Port: `battle_hud::battle_chip_highlight` gates the highlight on
-`WorldToggles::battle_command`, and `battle_command_ui` draws the gold run for
-the chip it names.
+**Selection highlight.** On the default settings no chip is highlighted. A highlight exists only under the Battle Command option's cross-button value (`_DAT_800846C8 != 0`), and it changes the chip's plate, not its tint. The menu SM's pre-dispatch block stamps the highlighted arm's text actor `+0x1D = 2` and every other arm `1` (`0x801D0850..0x801D089C` for the Left arm, one such block per direction). That byte is the frame style, so the highlighted chip draws widget record `2`, the carved-gold plate run the actor plaque uses (tile-set 4, sub-palette 12), and the rest record `1`, the blue run. With the directional buttons the block is skipped and all chips are blue.
+
+Every chip packet carries the neutral colour `0x808080` and every label the same glyph palette, the `-` of an unavailable command included: the `koru_strip_forced` and `v0_1_battle_command_submenu` display lists hold both round-prompt chips and all four ring arms on CLUT `0x7FC4` at `0x808080`. Port: `battle_hud::battle_chip_highlight` gates the highlight on `WorldToggles::battle_command`, and `battle_command_ui` draws the gold run for the chip it names.
 
 **Port.** [`engine-ui::battle_command_ui`](../../../crates/engine-ui/src/battle_command_ui.rs)
 draws the plate run, both clusters, the shared D-pad glyph cell and the `-`
@@ -481,16 +341,7 @@ escape wears its [element badge](widget-table.md#the-element-badges-and-their-pe
 on the picker too, and the measured width grows by `20 + 5`. "Gobu Gobu" is one
 of the names with no escape; `Vera` (`^F`) shows the light badge.
 
-**Slide.** Each cursor step re-seats the pair (records `0x29` / `0x2A`,
-[the shift](placement-arts-banner.md#the-record-4142-shift-inside-fun_801d5854)) and opens both on mode
-`0`: the `0x5A` arm's left / right presses run `FUN_801D388C(0xD)`
-(`0x801D2218` / `0x801D2264`), whose step is `01/3 0D/3 1A/3 29/0 2A/0`, and
-the item and spell target steps carry the same pair (`0x14`, `0x18`). The new
-name walks from `max(rest + 0x80, 0x148)` to its rest seat while the name the
-cursor left walks from its rest seat out to record `0x2A`'s disc seat B,
-`x = 328`, on one sixteen-vsync linear glide (`FUN_801D9BBC`). The steps that
-open the cursor (`0x2D`, `0x30`) carry `29/0` alone, so the first name slides
-in with nothing going out.
+**Slide.** On each cursor step the new name slides in from the right while the old one slides out. The step places the pair (records `0x29` / `0x2A`, [the shift](placement-arts-banner.md#the-record-4142-shift-inside-fun_801d5854)) and opens both on mode `0`. The `0x5A` arm's left / right presses run `FUN_801D388C(0xD)` (`0x801D2218` / `0x801D2264`), whose step is `01/3 0D/3 1A/3 29/0 2A/0`, and the item and spell target steps carry the same pair (`0x14`, `0x18`). The new name moves from `max(rest + 0x80, 0x148)` to its rest seat, and the old name from its rest seat out to record `0x2A`'s disc seat B, `x = 328`, on one sixteen-vsync linear glide (`FUN_801D9BBC`). The steps that open the cursor (`0x2D`, `0x30`) carry `29/0` alone, so the first name slides in with nothing going out.
 
 Both hosts draw it from the shared builder (`BattleHudFrame::target_select`,
 model `battle_hud::battle_target_select_plate`, seat law
