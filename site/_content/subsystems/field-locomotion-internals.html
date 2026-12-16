@@ -5,8 +5,8 @@
 </header>
 
 <section class="doc-section" id="player-tick">
-  <h2>Order of the player's tick</h2>
-  <p>The whole field frame lives inside one pass of the frame driver <code>FUN_80016444</code>. It runs the actor-pool sweeps <code>FUN_8002519C</code>, which call each actor's handler; the player's handler is <code>FUN_801D1344</code>, and the walk controller is one leg of it (<code>jal 0x801D01B0</code> at <code>0x801D16F4</code>). The legs run in this order, and the port's field frame follows it:</p>
+  <h2>Player tick order</h2>
+  <p>The whole field frame runs inside one pass of the frame driver <code>FUN_80016444</code>. It runs the actor-pool sweeps <code>FUN_8002519C</code>, which call each actor's handler. The player's handler is <code>FUN_801D1344</code>, and the walk controller is one leg of it (<code>jal 0x801D01B0</code> at <code>0x801D16F4</code>). The legs run in this order, and the port's field frame follows it:</p>
   <figure class="diagram">
     <svg viewBox="0 0 880 528" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="The player tick FUN_801D1344, top to bottom, each leg with the condition it runs under. Halt, FUN_800196A4, only while the overworld map display fades up, after which the tick returns. Horizon arm, FUN_801D8258, when either scene word is non-zero. Party sync and party HUD, always. Walk regen then the pad controller FUN_801D01B0, only through the walk gate: player lock clear, system lock clear, warp timer not positive, pad hold zero. Settle, FUN_801D1BA0, always. Clip change, when the wanted clip differs from the latch. Zone re-query, on the follow arm with scratchpad bit 22 raised. Camera: the follow pair when the player is free or scratchpad bit 16 is raised, otherwise the held camera. Frame end, FUN_800172C0, always.">
       <defs><marker id="fl-pt-arrow" class="dg-arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0,0 L10,5 L0,10 z"/></marker></defs>
@@ -40,9 +40,10 @@
     </svg>
     <figcaption>One call of the player's handler. The highlighted leg is the subject of this page; <code>FUN_800172C0</code>, the frame end, is the routine that turns the camera into the GTE's registers (<a href="renderer.html#view-matrix">renderer</a>).</figcaption>
   </figure>
-  <p>Between the HUD and the gate the tick drains the pad hold <code>_DAT_8007B6B4</code> by the frame step, clamped at zero. The walk-regen tick sits <strong>inside</strong> the gate and <strong>ahead of</strong> the controller, so it waits out every frame the player is held. The gates ahead of the controller are locks and timers, not a cadence gate.</p>
+  <p>Between the HUD and the gate the tick drains the pad hold <code>_DAT_8007B6B4</code> by the frame step, clamped at zero. The walk-regen tick is inside the gate and ahead of the controller, so it does not run on any frame in which the player is held. The gates ahead of the controller are locks and timers; none of them sets a cadence.</p>
   <h3 id="shake-step">Screen-shake step</h3>
-  <p>Whichever camera leg runs, the frame takes one shake step (<code>FUN_801D9D30</code>, or its copy at the ease's tail): the last jitter pair comes back out of eye X and Y and, with the amplitude <code>_DAT_8007B630</code> up, two <code>rand()</code> draws put the next one in. The step runs under a scripted shot too, so a shot snapped while the screen shook loses the pair live at the snap on its next frame, and stands that far off the script's eye until the next shot (<code>conc3_ceremony_noa_box</code>: <code>(2, -4)</code>).</p>
+  <p>Whichever camera leg runs, the frame takes one shake step (<code>FUN_801D9D30</code>, or its copy at the ease's tail). The step takes the last jitter pair back out of eye X and Y. With the amplitude <code>_DAT_8007B630</code> up, two <code>rand()</code> draws then add the next pair.</p>
+  <p>The step also runs under a scripted shot. A shot snapped while the screen is shaking therefore loses the current pair on its next frame, and stays that far off the script's eye until the next shot (<code>conc3_ceremony_noa_box</code>: <code>(2, -4)</code>).</p>
   <figure class="diagram">
     <svg viewBox="0 0 880 300" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="Two field game frames of two vsyncs each, under a screen shake. Frame N opens on its first vsync with a camera glide running: the player tick's camera leg takes the shake step, taking the last pair out of eye X and Y and drawing two rand() values for the next pair; then the actor walk reaches the glide mover, whose tail draws two more. Four draws. The vsync inside the frame runs no pass and draws nothing. Frame N plus one opens after the glide has landed: the camera leg's shake step draws two, the mover has no tail, two draws. Its second vsync again draws nothing. In the port, the follow ease takes the step on a pass it runs, Camera::held_shake takes it under a scripted shot, and the mover stores only on the vsync that opens a frame.">
       <defs><marker id="fl-sh-arrow" class="dg-arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0,0 L10,5 L0,10 z"/></marker></defs>
@@ -95,15 +96,16 @@
       <text class="dg-sub dg-start" x="8" y="268">port: the follow ease takes the step on a pass it runs; Camera::held_shake takes it under a scripted shot;</text>
       <text class="dg-sub dg-start" x="8" y="286">the mover stores only on the vsync that opens a frame</text>
     </svg>
-    <figcaption>The <code>rand()</code> draws of a shaken field camera, as <code>jouind</code> <code>P2[4]</code>'s retail film reads them. The step is counted in game frames, not vsyncs, so a draw taken on the vsync inside a frame re-deals every later shake pair.</figcaption>
+    <figcaption>The <code>rand()</code> draws of a shaken field camera, as measured on <code>jouind</code> <code>P2[4]</code>'s retail film. The step is counted in game frames, not vsyncs, so a draw taken on the vsync inside a frame would change every later shake pair.</figcaption>
   </figure>
   <p>The player is the first live node of the actor walk, so its step comes ahead of every record slice and every other draw of the frame. A record's <code>4C 84</code> that raises the amplitude draws nothing from the player's step on its own pass (<code>jouind</code> <code>P2[4]</code>: raised on vsync <code>806</code>, <code>rand()</code> first moves on <code>808</code>), and the pair leads the frame's other draws (<code>deroa</code> <code>P2[9]</code>: the pair, then eighty-nine more).</p>
-  <p>A record that snaps a shot after the step overwrites eye X and Y, so the snap's eye stands and only the drawn pair is kept, to come back out on the next frame; a glide armed after it starts from the eye the step left (<code>FUN_801DD310</code> copies the live globals), which on <code>jouind</code>'s five-frame glide at vsync <code>1110</code> is <code>(-9, -2)</code> off an arm taken before the step. The port's camera runs after the world tick, so the world latches the amplitude and draws the pair at the head of the frame (<code>FieldLocomotion::player_shake_draws</code>) and lends it to the camera, which keeps a snapped axis and arms a glide through the step it is about to take.</p>
+  <p>A record that snaps a shot after the step overwrites eye X and Y. The snap's eye is used, and only the drawn pair is kept, to be taken out on the next frame. A glide armed after it starts from the eye the step left (<code>FUN_801DD310</code> copies the live globals), which on <code>jouind</code>'s five-frame glide at vsync <code>1110</code> is <code>(-9, -2)</code> away from one armed before the step.</p>
+  <p>The port's camera runs after the world tick, so the world latches the amplitude and draws the pair at the head of the frame (<code>FieldLocomotion::player_shake_draws</code>) and lends it to the camera, which keeps a snapped axis and arms a glide through the step it is about to take.</p>
 </section>
 
 <section class="doc-section" id="touch-probe-order">
   <h2>Touch order within a step</h2>
-  <p>A walking frame moves the player in two-unit sub-steps, and each sub-step runs its probes <em>before</em> it moves, from where it starts. So the frame on which the probe point would first cross into a door&rsquo;s box does not touch the door: its last sub-step probed from outside and then moved in. The next frame&rsquo;s first sub-step probes from inside, posts the touch, and is refused.</p>
+  <p>A door is touched one frame after the player's probe point first crosses into its box. A walking frame moves the player in two-unit sub-steps, and each sub-step runs its probes <em>before</em> it moves. On the frame that first crosses into the box, the last sub-step probes from outside and then moves in. The next frame's first sub-step probes from inside, posts the touch, and is refused.</p>
   <figure class="diagram">
     <svg viewBox="0 0 860 230" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="The probe point walking toward a door box in two-unit sub-steps. Frame N: each sub-step probes where it starts; the last one starts one unit outside the box, probes outside, and moves in. Frame N plus one: its first sub-step probes from inside the box, the touch is posted and the move refused. Probing from where the frame's step ends instead, which is inside the box on frame N, touches a frame early.">
       <defs><marker id="fl-tp-arrow" class="dg-arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0,0 L10,5 L0,10 z"/></marker></defs>
@@ -123,15 +125,15 @@
       <text class="dg-sub dg-start" x="672" y="148">touch posted, move refused</text>
       <text class="dg-edge-label" x="16" y="214">the port before: probed from where the whole step ended (inside on frame N), so it touched a frame early</text>
     </svg>
-    <figcaption>Not to scale: two units a sub-step against a box tens of units wide. The touch test sits at <code>0x801d0800</code>, the post (<code>FUN_801d5b5c</code>) at <code>0x801d0750</code>.</figcaption>
+    <figcaption>Not to scale: two units a sub-step against a box tens of units wide. The touch test is at <code>0x801d0800</code>, the post (<code>FUN_801d5b5c</code>) at <code>0x801d0750</code>.</figcaption>
   </figure>
-  <p>A PCSX-Redux film walking into Mei&rsquo;s house in Rim Elm steps into the doorway on vsync <code>12</code> and the door engages on <code>14</code>. Probed after the step from where it ends, a box edge that falls on a frame boundary touches one frame early and leaves the player a step short of retail&rsquo;s. The port takes its leading points from the step&rsquo;s last probe (<code>FieldLocomotion::walk_probe_from</code>), and the walk film of that door agrees with retail&rsquo;s on every row.</p>
+  <p>A PCSX-Redux film walking into Mei's house in Rim Elm steps into the doorway on vsync <code>12</code> and the door engages on <code>14</code>. Probing after the step, from where it ends, would touch a box edge on a frame boundary one frame early and leave the player a step short of retail's. The port takes its leading points from the step's last probe (<code>FieldLocomotion::walk_probe_from</code>), and the walk film of that door agrees with retail's on every row.</p>
 </section>
 
 <section class="doc-section" id="room-mask" data-doc-sub="region-type-mask">
   <h2>Current room</h2>
-  <p>A scene&rsquo;s system script often picks the current room from the <strong>region-type mask</strong> (<code>_DAT_8007B8F4</code>, one bit per kind-3 region box over the player): each pass it installs the first room whose bit is set - that room&rsquo;s floor-height ladder, view window and floor oscillators. Retail writes the mask only when the player <em>lands</em> somewhere: a re-centre (scene entry, a door warp, a scripted player move, the leader swap), a camera-zone query, <code>[4C 3D]</code>, or every frame while a script holds scratchpad bit 22. A walk never rewrites it.</p>
-  <p>That is what keeps overlapping rooms apart. <code>conc</code>&rsquo;s southern hall shares one open column with the room on each side; a mask rebuilt per tile would hold both rooms&rsquo; bits there and the selector would install the two ladders on alternate passes - every floor tier jumping hundreds of units a frame, the whole town shaking while the player stands by the wall. The port latches the mask where retail does.</p>
+  <p>A scene's system script often picks the current room from the <strong>region-type mask</strong> (<code>_DAT_8007B8F4</code>, one bit per kind-3 region box over the player). On each pass it installs the first room whose bit is set, with that room's floor-height ladder, view window and floor oscillators. Retail writes the mask only when the player <em>lands</em> somewhere: a re-centre (scene entry, a door warp, a scripted player move, the leader swap), a camera-zone query, <code>[4C 3D]</code>, or every frame while a script holds scratchpad bit 22. Walking does not rewrite it.</p>
+  <p>Writing the mask only on a landing keeps overlapping rooms apart. <code>conc</code>'s southern hall shares one open column with the room on each side. A mask rebuilt per tile would hold both rooms' bits there, and the selector would install the two ladders on alternate passes. Every floor tier would then jump hundreds of units a frame while the player stands by the wall. The port latches the mask where retail does.</p>
   <figure class="diagram">
     <svg viewBox="0 0 860 360" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="Top: conc's southern hall, a type-2 region box, overlaps a type-3 room box on each side by one open column. The player lands in the hall through a door, which writes the mask with the hall's bit only, then walks west onto the shared column. Bottom left, a mask rebuilt on every tile: on the shared column it holds both bits, so the room selector installs the hall's floor ladder and the neighbour's on alternate passes and the floor tiers jump. Bottom right, retail's latch: the walk writes nothing, the mask keeps the hall's bit from the landing, and the hall's ladder stays installed.">
       <defs><marker id="flw-latch-ah" class="dg-arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0,0 L10,5 L0,10 z"/></marker></defs>
@@ -174,13 +176,14 @@
       <text class="dg-sub" x="640" y="280">every pass: hall ladder stays installed</text><text class="dg-sub" x="640" y="296">the west room's bit waits for the next landing</text>
       <text class="dg-sub dg-start" x="454" y="336">writers: re-centres, MAN load, zone queries, [4C 3D]</text>
     </svg>
-    <figcaption>Why <code>conc</code> held still in retail and shook in the port. The selector installs the first room whose bit is set and whose band flag is clear, so a mask holding two rooms&rsquo; bits flips between their floor ladders; a latch only ever holds the room of the last landing.</figcaption>
+    <figcaption>The shared column in <code>conc</code> with a rebuilt mask and with retail's latch. The selector installs the first room whose bit is set and whose band flag is clear, so a mask holding two rooms' bits alternates between their floor ladders. A latch holds only the room of the last landing.</figcaption>
   </figure>
 </section>
 
 <section class="doc-section" id="prop-door-rides">
   <h2>Lifts and swinging doors</h2>
-  <p>Every door bound to an object rides on its own record: retail&rsquo;s touch post only marks the touched actor (<code>+0x10 |= 0x100</code>), and that mark is what lets the context runner step the actor&rsquo;s script, so contact hands the touch to the prop runner, which executes the whole record - both doors, both walks and the jump between them. Sol Tower&rsquo;s floor lifts show the shape; every pair is the same record with the partner id, the walk tiles and the landing changed.</p>
+  <p>Every door bound to an object is driven by its own record. Retail's touch post only marks the touched actor (<code>+0x10 |= 0x100</code>), and the context runner steps a marked actor's script. Contact therefore hands the touch to the prop runner, which executes the whole record: both doors, both walks and the jump between them.</p>
+  <p>Sol Tower's floor lifts are an example. Every pair is the same record with the partner id, the walk tiles and the landing changed.</p>
   <figure class="diagram">
     <svg viewBox="0 0 880 210" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="A prop-door ride in six steps. One: the near door opens on its own clip and drops its collision. Two: the player walks in, and the record parks until the player lands. Three: the near door shuts, the player is hidden, and the screen fades and glides. Four: the player jumps to a tile beside the partner door. Five: the partner door opens, through ops aimed at the partner object's id. Six: the player walks out and the partner door shuts.">
       <defs><marker id="fl-ride-arrow" class="dg-arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0,0 L10,5 L0,10 z"/></marker></defs>
@@ -208,40 +211,41 @@
     </svg>
     <figcaption>Each cross-object op names its target by id, and a bound object&rsquo;s id is its flat record index, so step 5 lands on the partner door. The prop runner steps those ops on a context seeded from the target prop and writes the words back.</figcaption>
   </figure>
-  <p>Two shortcuts would hide both doors: applying the record&rsquo;s decoded teleport on the first contact frame puts the player on the far floor before the near door moves, and stepping the partner ops on the record&rsquo;s own context swings the near door twice and the partner never. The port takes neither and leaves every object door&rsquo;s record to the runner; an interact-gated object, such as a lever, waits for the confirm press instead.</p>
-  <p>A town door is shut by another record. A house door&rsquo;s own record opens it - <code>31 00</code> drops its collision as the swing starts - and never closes it. The record that does is another one, writing the same words through the door&rsquo;s id: in Rim Elm, <code>P2[15]</code> runs behind every house exit and <code>P2[6]</code> as the hunters&rsquo; return ends, each playing the clip back (<code>AB 00 07</code>) and making the door solid again (<code>B2 00 00</code>). Retail has one flag word per actor, so the shutting write always finds the door&rsquo;s own bit. A port that keeps the door&rsquo;s own writes on its prop alone leaves the shutting write, which carries only the bits it changes on the object&rsquo;s channel, moving nothing: Vahn&rsquo;s front door draws shut the night the hunters come home and stands walk-through, its touch skipped. The door&rsquo;s writes reach the channel too, and every other route to an object&rsquo;s words - a write from another record, the system script or a placement&rsquo;s opening slice - carries the bits it moved onto the prop, so the two copies never drift apart.</p>
-  <p>A door record that animates someone else writes that actor&rsquo;s words. Some door records move an NPC standing beside them: the clip ops in the record name the NPC by id, so they set the NPC&rsquo;s clip and its clip-control bits, and a wait on the clip&rsquo;s end waits on the NPC&rsquo;s clip.</p>
-  <p>The dance-hall door in Sol Tower (<code>koin3</code>) is the clearest case:</p>
+  <p>The port leaves every object door's record to the runner, because two shortcuts would go wrong. Applying the record's decoded teleport on the first contact frame puts the player on the far floor before the near door moves. Stepping the partner ops on the record's own context swings the near door twice and never moves the partner. An interact-gated object, such as a lever, waits for the confirm press.</p>
+  <p>A town door is shut by a different record from the one that opens it. A house door's own record opens it (<code>31 00</code> drops its collision as the swing starts) and never closes it. The closing record writes the same words through the door's id. In Rim Elm, <code>P2[15]</code> runs behind every house exit and <code>P2[6]</code> as the hunters' return ends. Each plays the clip back (<code>AB 00 07</code>) and makes the door solid again (<code>B2 00 00</code>).</p>
+  <p>Retail has one flag word per actor, so the closing write always finds the door's own bit. The port has two copies, one on the prop and one on the object's channel, and must keep them equal. The door's own writes go to both, and every other write to an object's words (from another record, the system script or a placement's opening slice) is carried to the prop as well. If the door's writes stayed on the prop alone, the closing write would change nothing, and Vahn's front door would be drawn shut but could be walked through on the night the hunters come home.</p>
+  <p>A door record that animates another actor writes that actor's words. Some door records move an NPC standing beside them. Their clip ops name the NPC by id, so they set the NPC's clip and its clip-control bits, and a wait on the clip's end waits on the NPC's clip.</p>
+  <p>The dance-hall door in Sol Tower (<code>koin3</code>) is an example:</p>
   <ul class="bullets">
     <li><strong>With the Gold Card shown,</strong> the door swings open and its doorman steps aside.</li>
     <li><strong>Without it,</strong> the doorman steps into the doorway, the player is pushed back a step, and the door stays shut.</li>
   </ul>
-  <p>The block carries no text - the Gold Card exchange is the doorman&rsquo;s own conversation, which checks the bag for the card and, on Yes, raises the flag the door tests. The port runs the doorman&rsquo;s clip ops on the doorman, not on the door, so without the card the door stays shut rather than looping its swing beside a still doorman.</p>
-  <p>Door and counter records walk, turn and face NPCs the same way: the walk or turn plays on the NPC, the record runs on, and its next command to that NPC waits until the NPC has arrived. The Ancient Wind Cave&rsquo;s inn counter walks its keeper to the counter before he greets you.</p>
+  <p>The block carries no text. The Gold Card exchange is the doorman's own conversation, which checks the bag for the card and, on Yes, raises the flag the door tests. The port runs the doorman's clip ops on the doorman, not on the door, so without the card the door stays shut.</p>
+  <p>Door and counter records walk, turn and face NPCs the same way. The walk or turn plays on the NPC and the record continues, but its next command to that NPC waits until the NPC has arrived. The Ancient Wind Cave's inn counter walks its keeper to the counter before he greets you.</p>
   <p>Object records drive an NPC&rsquo;s clip or legs in Drake Castle, the Ancient Wind Cave, Nivora Ravine, the Shadow Gate, Zora Castle, West Voz Forest and Rim Elm.</p>
-  <p>A doorway with no animated prop is a door too. Rim Elm&rsquo;s house doors wash the screen white, wait out the wash, jump, and fade back in under a time-of-day tint, all from the door object&rsquo;s record, and the port plays the whole sequence rather than skipping to the jump. The same cross-object ops drive lifts, gondolas and gates in several other dungeons.</p>
-  <p>Every placed object takes its mesh from its map record, whatever the record&rsquo;s number. Records 1 to 3 are not the party&rsquo;s own models: retail draws them like any other, the port does too, and five placements on the disc sit on them. The double door in the archway off Conkram&rsquo;s past plaza is one.</p>
+  <p>Some doorways have no animated prop. Rim Elm's house doors wash the screen white, wait for the wash to finish, jump, and fade back in under a time-of-day tint, all from the door object's record, and the port plays the whole sequence. The same cross-object ops drive lifts, gondolas and gates in several other dungeons.</p>
+  <p>Every placed object takes its mesh from its map record, whatever the record's number. Records 1 to 3 are not the party's own models. Retail and the port draw them like any other, and five placements on the disc use them. The double door in the archway off Conkram's past plaza is one.</p>
 </section>
 
 <section class="doc-section" id="one-actor-per-object">
   <h2>Objects that share a record</h2>
-  <p>The scene-init sweep spawns an actor for every bound object, so two objects whose key tiles name the same record are two actors running one script under one id. Almost two objects in five on the disc share a record this way: Mt. Rikuroa&rsquo;s summit binds 46 props to one record, one Sol Tower stairway 31.</p>
-  <p>An op aimed at that id reaches only the first of them the sweep spawned, and a retired actor leaves the list, so the next op reaches the next one. A summit beat takes six of them away one at a time with six identical retire ops, eight frames apart.</p>
-  <p>The port runs one script context per object, not per record (one per record would take all 46 props at the first retire op), each seated at its own position and angle. Both play hosts read each placed object&rsquo;s live position, turn, tint and visibility from its own actor.</p>
+  <p>The scene-init sweep spawns an actor for every bound object. Two objects whose key tiles name the same record are therefore two actors running one script under one id. Almost two objects in five on the disc share a record this way: Mt. Rikuroa's summit binds 46 props to one record, and one Sol Tower stairway 31.</p>
+  <p>An op aimed at that id reaches only the first of them the sweep spawned. A retired actor leaves the list, so the next op reaches the next one. One event on the summit removes six of them one at a time with six identical retire ops, eight frames apart.</p>
+  <p>The port therefore runs one script context per object, not per record; one per record would remove all 46 props at the first retire op. Each is placed at its own position and angle. Both play hosts read each placed object's live position, turn, tint and visibility from its own actor.</p>
 </section>
 
 <section class="doc-section" id="talk-proxies">
   <h2>Talking across a counter</h2>
-  <p>Pressing the action button probes a point ahead of the player against every actor's box, and the hit is a conversation when the actor carries the talk flag. An undrawn placement can stand in for a speaker the probe cannot reach: its record only marks another actor as touched, and the context runner then plays that actor's conversation. Conkram's gate guards (<code>concnow</code>) are spoken to this way. The port reads such stand-ins at scene entry and answers a hit on one with its target.</p>
-  <p>A shop counter is a stand-in too. Market keepers stand a tile behind their counters, out of the probe's reach from the front. The counter is a placed object of the interact class whose record marks the keeper as touched, so a press at the counter runs the keeper's conversation and the shop opens from in front of it. Drake Castle's market (<code>dolk2</code>: arms, items, inn) is built this way, as are the counters in <code>geremi</code>, <code>retock</code>, <code>ropeway</code> and <code>station</code>.</p>
+  <p>Pressing the action button probes a point ahead of the player against every actor's box. A hit starts a conversation when the actor carries the talk flag. An undrawn placement can stand in for a speaker the probe cannot reach: its record only marks another actor as touched, and the context runner then plays that actor's conversation. Conkram's gate guards (<code>concnow</code>) are spoken to this way. The port reads such stand-ins at scene entry and answers a hit on one with its target.</p>
+  <p>Shop counters work this way. Market keepers stand a tile behind their counters, out of the probe's reach from the front. The counter is a placed object of the interact class whose record marks the keeper as touched, so a press at the counter runs the keeper's conversation and the shop opens from in front of it. Drake Castle's market (<code>dolk2</code>: arms, items, inn) is built this way, as are the counters in <code>geremi</code>, <code>retock</code>, <code>ropeway</code> and <code>station</code>.</p>
 </section>
 
 <section class="doc-section" id="post-load-hold">
   <h2>Pad holds and fades</h2>
   <p>Retail has one pad-hold word, <code>_DAT_8007B6B4</code>, which the player&rsquo;s tick drains by the frame step and tests before it reads the pad (<a href="field-locomotion.html#post-load-hold">outline on the overview</a>). Several routines write it. These are the writes on every route through the field, and what waits on them:</p>
   <ul class="bullets">
-    <li><strong>The post-load hold.</strong> The MAN installer <code>FUN_8003AEB0</code> ends with a tail call to <code>FUN_8003ADAC</code>, which stores <code>0x28</code> and clears the movement lock. Every map install passes there - a door, a save load and a return from battle alike - so every scene opens with the pad off for <code>0x28</code> vsyncs. After a fight a held direction walks on the fortieth field vsync, not before; time spent in the field menu first comes off the hold.</li>
-    <li><strong>The entry fade.</strong> The same routine spawns two fade actors in subtract mode: an eight-frame held white and a <code>0x1E</code>-frame ramp from white down to nothing. Subtracting white is black, so the scene appears out of black. System flag <code>0x1B</code> turns both to add mode for one install, which opens out of white instead.</li>
+    <li><strong>The post-load hold.</strong> The MAN installer <code>FUN_8003AEB0</code> ends with a tail call to <code>FUN_8003ADAC</code>, which stores <code>0x28</code> and clears the movement lock. Every map install goes through it, whether from a door, a save load or a return from battle, so every scene opens with the pad off for <code>0x28</code> vsyncs. After a fight a held direction starts walking on the fortieth field vsync. Time spent in the field menu first comes off the hold.</li>
+    <li><strong>The entry fade.</strong> The same routine spawns two fade actors in subtract mode: an eight-frame held white and a <code>0x1E</code>-frame ramp from white down to nothing. Subtracting white gives black, so the scene fades in from black. System flag <code>0x1B</code> turns both to add mode for one install, which fades in from white instead.</li>
     <li><strong>The party readout.</strong> The field HP panel waits for the player to stand still, but its countdown cannot start while the hold is up. After a door or a load it comes up <code>0x28</code> frames after the pad does. After a fight it comes up at once: the encounter hand-off raised a short-idle marker that survives the battle, and the entry arm shortens the countdown to zero.</li>
   </ul>
   <figure class="diagram">
@@ -283,10 +287,11 @@
       <text class="dg-sub" x="740" y="286">80</text>
       <text class="dg-sub dg-start" x="16" y="286">vsyncs</text>
     </svg>
-    <figcaption>One map install, read off a retail capture of a <code>vell</code> random encounter left by Run: the hold reads <code>0x28</code> from the field-back load and drains by <code>2</code> a tick, the screen is black for the first <code>12</code> field vsyncs and back at the scene's level by vsync <code>33</code>, and the short-idle marker clears on the frame the hold reaches zero. The readout times assume the Immediate HP-display option and a player who stands still.</figcaption>
+    <figcaption>One map install, read from a retail capture of a <code>vell</code> random encounter left by Run: the hold reads <code>0x28</code> from the field-back load and drains by <code>2</code> a tick, the screen is black for the first <code>12</code> field vsyncs and back at the scene's level by vsync <code>33</code>, and the short-idle marker clears on the frame the hold reaches zero. The readout times assume the Immediate HP-display option and a player who stands still.</figcaption>
   </figure>
   <h3 id="release-hold">Conversation release hold</h3>
-  <p>Closing a dialogue does not hand the pad straight back either. The script runner raises a yielded latch when a context parks on a text segment; when the last context ends and the modal depth falls to zero, it clears the player's engaged bit and, with the latch up, stores <code>0x10</code> into the same hold word. A capture of a town NPC paged with Cross reads <code>16</code> on the release frame, draining by <code>2</code> a tick; the next talk opens only once it reaches zero.</p>
+  <p>Closing a dialogue does not return the pad at once. The script runner raises a yielded latch when a context parks on a text segment. When the last context ends and the modal depth falls to zero, it clears the player's engaged bit and, with the latch up, stores <code>0x10</code> into the same hold word.</p>
+  <p>A capture of a town NPC paged with Cross reads <code>16</code> on the release frame, draining by <code>2</code> a tick. The next talk opens only once it reaches zero.</p>
   <figure class="diagram">
     <svg viewBox="0 0 860 120" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="Three stages of ending a conversation. While the box is open the hold word is zero and a Square press is seen as an edge. On the release frame the hold is set to 0x10 vsyncs: the pad is off, no new talk opens, the leader swap and the escape-timer scheduler sit out. On the tick the hold reaches zero the pad is back.">
       <defs><marker id="flr-ah" class="dg-arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0,0 L10,5 L0,10 z"/></marker></defs>
@@ -305,12 +310,12 @@
       <text class="dg-sub" x="743" y="66">on the tick the word</text>
       <text class="dg-sub" x="743" y="80">reaches 0 (drain, then test)</text>
     </svg>
-    <figcaption>The pad comes back here; the touch probes wait longer (below). The leader swap's suppressor holds only through this window, not under the open box.</figcaption>
+    <figcaption>The pad comes back here; the touch probes wait longer (below). The leader swap's suppressor is active only during this window, and not while the box is open.</figcaption>
   </figure>
   <h3 id="touch-hold">Touch hold</h3>
-  <p>The release hold is the shorter of two. Each time the dialog SM <code>FUN_80039B7C</code> walks a talker past text a box has shown, on every page and on the last, it stores <code>0x20</code> into the scene control block&rsquo;s <code>+0x62</code> (<code>0x80039C78..0x80039C88</code>). The player tick takes the frame step off it before its walk gate, engaged or not (<code>0x801D1668..0x801D1690</code>), and the pad controller skips its walk-touch post and its interact probe while it is up (<code>0x801D07EC..0x801D07FC</code>). The scene reset zeroes it. So the touch probes stay off for <code>32</code> vsyncs after a talk&rsquo;s last page, against the pad&rsquo;s <code>16</code>, and that is why mashing Cross through the last page does not reopen the talk.</p>
-  <p>A retail film of <code>town01_npc16_dialogue_first_page</code> with Cross every <code>8</code> vsyncs reads the byte at <code>32</code> on each page walk and on the close at vsync <code>111</code>, draining by <code>2</code> a pass; the talk reopens on <code>143</code>, the pass it reaches zero, though Crosses land at <code>124</code> and <code>132</code>. The talker has turned back off the player meanwhile and starts its next leg first. The port keeps the byte as <code>DialogState::touch_hold</code>.</p>
-  <p><strong>In the port.</strong> <code>World::seat_map_install_tail</code> seats the post-load hold on every field scene entry and on the way back from a battle, and the overworld's pad step drains and tests it as the field's does. The two entry-fade actors run among the screen effects both hosts composite; before they were seated a scene cut straight in. <code>World::tick_script_release_hold</code> stores the release hold on the frame the engine's dialogue engagement falls; script contexts with no box (cutscene timelines, helper records) do not count, since their release has not been captured.</p>
+  <p>A second, longer hold blocks the touch probes after a talk. Each time the dialog SM <code>FUN_80039B7C</code> walks a talker past text a box has shown, on every page and on the last, it stores <code>0x20</code> into the scene control block's <code>+0x62</code> (<code>0x80039C78..0x80039C88</code>). The player tick takes the frame step off it before its walk gate, engaged or not (<code>0x801D1668..0x801D1690</code>), and the pad controller skips its walk-touch post and its interact probe while it is up (<code>0x801D07EC..0x801D07FC</code>). The scene reset zeroes it. The touch probes therefore stay off for <code>32</code> vsyncs after a talk's last page, against the pad's <code>16</code>. Pressing Cross repeatedly through the last page does not reopen the talk for this reason.</p>
+  <p>A retail film of <code>town01_npc16_dialogue_first_page</code> with Cross every <code>8</code> vsyncs reads the byte at <code>32</code> on each page walk and on the close at vsync <code>111</code>, draining by <code>2</code> a pass. The talk reopens on <code>143</code>, the pass it reaches zero, although Crosses land at <code>124</code> and <code>132</code>. Meanwhile the talker has turned away from the player and starts its next leg first. The port keeps the byte as <code>DialogState::touch_hold</code>.</p>
+  <p>In the port, <code>World::seat_map_install_tail</code> seats the post-load hold on every field scene entry and on the way back from a battle, and the overworld's pad step drains and tests it as the field's does. The two entry-fade actors run among the screen effects both hosts composite. <code>World::tick_script_release_hold</code> stores the release hold on the frame the engine's dialogue engagement falls; script contexts with no box (cutscene timelines, helper records) do not count, since their release has not been captured.</p>
 </section>
 
 <section class="doc-section" id="case-notes">
@@ -318,44 +323,45 @@
   <p>Scenes and recordings behind the rules on the <a href="field-locomotion.html">overview page</a>.</p>
   <h3 id="press-films">Input latency recordings</h3>
   <ul class="bullets">
-    <li>In Koru a press at vsync 20 moves Vahn at 22. A one-vsync tap at 61 is never seen, and one at 140 is.</li>
+    <li>In Koru a press at vsync 20 moves Vahn at 22. A one-vsync tap at 61 is not detected, and one at 140 is.</li>
     <li>On the Sebucus overworld a press at 10 moves him at 14.</li>
     <li>A Triangle tap at 30 opens the menu at 32.</li>
   </ul>
   <p>The time of the read depends on the length of the frame. A frame that starts late, because the music keyed notes on its opening vblank, can end past the next vblank and read a press one frame sooner. The yes-or-no choice in Rim Elm after Vahn&rsquo;s return commits a frame early in the original for this reason.</p>
   <h3 id="collision-cases">Walls and passable objects</h3>
   <ul class="bullets">
-    <li>Octam station's lift: octam station's lift rides on two walk-on records with no flag test of their own. What holds it shut is the grid: both doorways are walled in the map file, and the scene's entry script opens them only once the attendant has raised <code>0x1D7</code>. The platform above has no other way out on foot, so an early ride would strand the party. The three-point edge stops a player short of the band from every side; a test of the player's centre alone would let one line through. The play window's <code>--no-edge-collision</code> is that centre test: with it a player can ride up early, and then walks out of the room beyond the platform through a seam in its walls that the three-point edge closes.</li>
+    <li>In Octam station, the lift could strand the party if it were reached early. It runs on two walk-on records with no flag test of their own, and the grid keeps it closed: both doorways are walled in the map file, and the scene's entry script opens them only once the attendant has raised <code>0x1D7</code>. The platform above has no other way out on foot.</li>
+    <li>The three-point edge test stops a player short of the band from every side, while a test of the player's centre alone would let one line through. The play window's <code>--no-edge-collision</code> is that centre test. With it a player can use the lift early, and then walks out of the room beyond the platform through a seam in its walls that the three-point edge closes.</li>
     <li>Underground Octam's bridge planks have the pass-through bit (<code>31 00</code>) while the bridge stands and lose it once it has fallen, so the fallen planks block the row.</li>
-    <li>A switch's body runs <code>B1 &lt;object&gt; 00</code>, the pass-through bit aimed at another object's channel: <code>bylon</code>'s wing switches open the south doors the north entrance shut, <code>cave01</code>'s band opens the rock over the cave mouth. The port carries that write to the placement's prop, so the opened object stops blocking at once.</li>
+    <li>A switch can open another object. Its body runs <code>B1 &lt;object&gt; 00</code>, the pass-through bit aimed at another object's channel: <code>bylon</code>'s wing switches open the south doors that the north entrance shut, <code>cave01</code>'s band opens the rock over the cave mouth. The port carries that write to the placement's prop, so the opened object stops blocking at once.</li>
   </ul>
   <h3 id="touch-cases">Touches and talks</h3>
   <ul class="bullets">
     <li>Sliding along a door the player brushes, such as Rim Elm's at tile <code>(22, 18)</code>, keeps full walking speed.</li>
     <li>The touch turns Vahn toward the actor the probe landed in, which for a stand-in is the stand-in&rsquo;s own spot. The speaker turns toward Vahn only when its record reaches a line, after any ops it runs first: at the casino ticket counter the clerk beside the speaker turns for 21 vsyncs before the speaker snaps round with the box.</li>
     <li>Biron Monastery&rsquo;s airtight-chamber door raises the pass-through bit and drops it again until its lever is pulled. The wing beyond the hall is an airlock: the hall door shuts the wing&rsquo;s south door as the party walks in, and the wing&rsquo;s switch opens it and shuts the hall door behind.</li>
-    <li>The sub-step of a walking frame that touches a door is pinned by a film of Mei&rsquo;s house (<a href="#touch-probe-order">touch order</a>).</li>
+    <li>The sub-step of a walking frame that touches a door is pinned by a film of Mei's house (<a href="#touch-probe-order">touch order</a>).</li>
   </ul>
   <h3 id="door-cases">Crossings, warps and door cameras</h3>
   <ul class="bullets">
     <li>If a crossing made under a script were deferred, the landing pad of <code>rugi</code>'s warp pair would fire on the first free frame and move the player between the two pads indefinitely.</li>
-    <li>Biron's hall door back from West Voz places the player on the tile of the event it spawns (Gala running ahead to the Mist). Counted from the record's first step instead, the crossing spawned the event a second time and both copies played at once.</li>
+    <li>Biron's hall door back from West Voz places the player on the tile of the event it spawns (Gala running ahead to the Mist). If the crossing were counted from the record's first step, it would spawn the event a second time and both copies would play at once.</li>
     <li>On the Sol Tower stairs (<code>kor3</code>) retail lands on the upper flight&rsquo;s fixed shot on the frame the player is placed. The port runs the same load and snap on the landing.</li>
     <li>Drake Castle's door out of the hall lands on the walk-on row of Noa's market event. Composed from the hall's camera block, the event's shot would glide to the hall's. The port runs the queued zone load under the event's scripted shot as well.</li>
     <li>A picked Zeto&rsquo;s Dungeon (<code>garmel</code>) starts one tile inside the hall rather than on the path behind its exit. The ending&rsquo;s Rim Elm, <code>town0e</code>, starts where its epilogue places the player.</li>
   </ul>
   <h3 id="smooth-actor-notes">Smooth actors</h3>
   <ul class="bullets">
-    <li>In Hunter&rsquo;s Spring an emulator film of the original shows each hunter moving 4 units every second vsync and turning a quarter turn in one frame. The port&rsquo;s first-visit choreography, running at three and four vsyncs a frame, moved them 12 to 16 units at a time.</li>
+    <li>In Hunter's Spring an emulator film of the original shows each hunter moving 4 units every second vsync and turning a quarter turn in one frame. Without smoothing, the port's first-visit choreography runs at three and four vsyncs a frame and moves them 12 to 16 units at a time.</li>
     <li>Each interpolated pose is one more mesh, which the window builds once and keeps. The cache records which clip a mesh belongs to, so a villager switching between standing and walking keeps its meshes for both. Rim Elm&rsquo;s cache levels off near 2,400 meshes; past 4,096 the window drops clips that are not playing. The browser page keeps each actor&rsquo;s bones per pose the same way.</li>
   </ul>
   <h3 id="precise-movement-probe">Precise movement and the action button</h3>
-  <p>The button probe rounds a free heading to the nearest compass point. Truncated as in retail, a heading a few degrees east of an axis probes the diagonal beside it and misses the person ahead.</p>
+  <p>The button probe rounds a free heading to the nearest compass point. With retail's truncation, a heading a few degrees east of an axis probes the diagonal beside it and misses the person ahead.</p>
 </section>
 
 <section class="doc-section" id="provenance-table">
   <h2>Evidence: routines and captures</h2>
-  <p>Each row is a routine, a table or a set of captures the overview&rsquo;s claims rest on, with the dump it is read from.</p>
+  <p>Each row is a routine, a table or a set of captures that the overview's statements are based on, with the dump it is read from.</p>
   <table class="data-table">
     <thead><tr><th>Function / data</th><th>Address</th><th>What it shows</th><th>Dump</th></tr></thead>
     <tbody>
@@ -408,36 +414,36 @@
           <tr><td><code>+0x12</code></td><td>u16</td><td>flags; <code>0x4</code> = placed</td></tr>
         </tbody>
       </table>
-      <p id="the-object-bind-which-sweep-owns-the-object-and-its-rest-pose">A placed record becomes an actor through exactly one of two sweeps. The scene-init sweep resolves the record's <strong>bind</strong> (the gate-0 trigger on its footprint anchor) and skips unbound records; the sub-area window rebuild spawns from the tile words with no bind lookup. The sets are complementary (Rim Elm: 37 bound + 9 unbound = 46), so every placed record draws. A bound record with a clip id is posed by that clip's frame 0 - the cupboard's hinge doors hang through the floor without it. Parser <code>legaia_scene_formats::field_objects</code>.</p>
+      <p id="the-object-bind-which-sweep-owns-the-object-and-its-rest-pose">A placed record becomes an actor through one of two sweeps. The scene-init sweep resolves the record's <strong>bind</strong> (the gate-0 trigger on its footprint anchor) and skips unbound records; the sub-area window rebuild spawns from the tile words with no bind lookup. The sets are complementary (Rim Elm: 37 bound + 9 unbound = 46), so every placed record draws. A bound record with a clip id is posed by that clip's frame 0. Without it the cupboard's hinge doors would hang through the floor. Parser <code>legaia_scene_formats::field_objects</code>.</p>
     </div>
 
   <h3 id="ref-scene-entry-which-map-which-script-which">Scene entry files</h3>
     <div class="disclosure-body">
       <ul>
         <li>The <code>.MAP</code> is the PROT slot at <code>define &minus; 2</code> from the scene's CDNAME block; its <code>0x12000</code> footprint identifies it.</li>
-        <li>The entry script is MAN partition-1 record 0 on channel <code>0xFB</code>. Its wall paints sit behind story-flag tests: map03 paints tile (66, 102) solid behind flag <code>0x6C2</code> and clears three rects behind <code>0x378</code>.</li>
+        <li>The entry script is MAN partition-1 record 0 on channel <code>0xFB</code>. Its wall paints depend on story-flag tests. For example, map03 paints tile (66, 102) solid behind flag <code>0x6C2</code> and clears three rects behind <code>0x378</code>.</li>
         <li>The same MAN carries the random-encounter table; towns have real tables too - Rim Elm declares 7 formations, gated by its region records.</li>
         <li>On entry the player is seated from the destination-entry pair <code>_DAT_80073EF4 / EF8</code>: the door's operand on a scene change, the saved coordinates on a return from battle, a minigame or an FMV. <code>(0xA40, 0, 0xA40)</code> is where the ambient particle emitter spawns, not Vahn's seat.</li>
       </ul>
     </div>
 
-  <h3 id="ref-the-scripted-scene-actor">The scripted-scene actor</h3>
+  <h3 id="ref-the-scripted-scene-actor">Scripted-scene actor</h3>
     <div class="disclosure-body">
-      <p>Some field actors are small programs rather than NPCs - the hop-arc controller, door swings, one-shot props. <code>FUN_801D4A60</code> is a 38-state jump table on the actor's <code>+0x54</code> whose entry state computes <code>+0x54 = +0x54 + 1 + (+0x50 &times; 10)</code>: <code>+0x50</code> is a program selector, and the table is four short programs of 5, 5, 6 and 7 states entered at 1 / 11 / 21 / 31. Spawner <code>FUN_801D5A24(program)</code>.</p>
+      <p>Some field actors are small programs and not NPCs: the hop-arc controller, door swings, one-shot props. <code>FUN_801D4A60</code> is a 38-state jump table on the actor's <code>+0x54</code> whose entry state computes <code>+0x54 = +0x54 + 1 + (+0x50 × 10)</code>: <code>+0x50</code> is a program selector, and the table is four short programs of 5, 5, 6 and 7 states entered at 1 / 11 / 21 / 31. Spawner <code>FUN_801D5A24(program)</code>.</p>
     </div>
 
-  <h3 id="ref-the-submode-return-state-a-parked-word-n">The submode return state</h3>
+  <h3 id="ref-the-submode-return-state-a-parked-word-n">Submode return state</h3>
     <div class="disclosure-body">
       <p>Opening a field sub-screen (op <code>0x49</code>) parks a state in the scene struct: the pre-enter handler slot, then the submode return constant <code>7</code>, into <code>scene[+0x40]</code>. Nothing reads it. A disassembly sweep of the executable and every overlay image finds no load of <code>+0x40</code> through the scene pointer, and a read watch across a field-to-minigame transition sees neither word read while the pointer still names the scene. The return is carried by the driver&rsquo;s own handler slot, so the port collapses enter and return into one step and keeps no copy of the parked word.</p>
     </div>
 
-  <h3 id="ref-open-what-the-port-does-not-model-yet">Parts the port does not model yet</h3>
+  <h3 id="ref-open-what-the-port-does-not-model-yet">Parts not modelled in the port</h3>
     <div class="disclosure-body">
       <ul>
         <li><strong>Touch counters</strong> that keep the engaged flag raised until every overlapping touch is dismissed; the engaged flag, the parked-script resume and the facing save / restore are modelled.</li>
-        <li><strong>NPC walk clips</strong> - a script-walked scene NPC glides in its current pose.</li>
-        <li><strong>Static facing fallback</strong> - a placement whose prologue the entry pre-run does not execute takes the fall-through leg&rsquo;s facing.</li>
-        <li><strong>A prop that seats itself still draws where it stood</strong>: the hosts hide placed objects by bind record, and one record binds many placements, so the per-placement seat moves only the collider.</li>
+        <li><strong>NPC walk clips</strong>: a script-walked scene NPC glides in its current pose.</li>
+        <li><strong>Static facing fallback</strong>: a placement whose prologue the entry pre-run does not execute takes the fall-through leg's facing.</li>
+        <li><strong>Props that move themselves</strong>: a prop that places itself elsewhere is still drawn at its first position. The hosts hide placed objects by bind record, and one record binds many placements, so the per-placement seat moves only the collider.</li>
         <li><strong>Travel-art part stages</strong> are counted, not drawn.</li>
       </ul>
     </div>

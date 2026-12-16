@@ -23,7 +23,7 @@
 <section class="doc-section" id="card-io">
   <h2>Card access</h2>
   <p>The <a href="save-screen.html#card-io">overview</a> has a diagram of the card machine.</p>
-  <p>The PlayStation BIOS does memory-card work asynchronously: a call starts an operation and returns at once, and the result arrives later as an <em>event</em> that the game tests for. Sony's card library, libcard, wraps those BIOS calls. So the game cannot read a card in one step. It runs a small state machine once a frame that starts an operation, polls for its event, starts the next, and polls again.</p>
+  <p>The PlayStation BIOS does memory-card work asynchronously: a call starts an operation and returns at once, and the result arrives later as an <em>event</em> that the game tests for. Sony's card library, libcard, wraps those BIOS calls. The game therefore cannot read a card in one step. It runs a small state machine once a frame that starts an operation, polls for its event, starts the next, and polls again.</p>
   <p>That machine is <code>FUN_801E3294</code>, five states on <code>DAT_801EF188</code>. Each pass through it is one <strong>cycle</strong> of two operations, libcard's <code>_card_info</code> and then its <code>_card_load</code>. Both take a channel argument, <code>chan = port * 16 + sub_op</code>.</p>
   <div class="dg-alt-narrow">
     <ol class="seq">
@@ -67,19 +67,19 @@
     <dd>A shared counter, <code>DAT_801E4FC4</code>. A failing phase adds one to it, sets the pending result to <code>0</code> and goes to state 4, so the whole two-operation cycle runs again. When the counter has reached 5 the machine commits a negative result instead and zeroes the counter.</dd>
     <dt>The result codes</dt>
     <dd><code>1</code> ok; <code>-1</code> no card; <code>-2</code> a stray complete event in phase two; <code>-3</code> abort or timeout. A <code>0</code> means "not finished: call again".</dd>
-    <dt>The latch</dt>
-    <dd><code>DAT_801EED20</code> records that phase two acknowledged. It lets the <em>next</em> cycle return success <code>1</code> off the first acknowledgement alone, without a second <code>_card_load</code>.</dd>
+    <dt>Acknowledgement latch</dt>
+    <dd><code>DAT_801EED20</code> records that phase two acknowledged. It lets the <em>next</em> cycle return success <code>1</code> from the first acknowledgement alone, without a second <code>_card_load</code>.</dd>
     <dt>The clear pair</dt>
     <dd>
       <p>Status 4 in state 1 drains the second event array (<code>FUN_801E3A98</code>), calls <code>FUN_8006EE34(chan)</code> and blocks in <code>FUN_801E3A00</code> until it answers. <code>FUN_8006EE34</code> calls BIOS <code>B(0x50)</code> through <code>FUN_8006EE7C</code> (libcard's <code>_new_card</code>), then BIOS <code>B(0x4E)</code> through <code>FUN_8006EE6C</code> with <code>(chan, 0x3F, 0)</code> (libcard's <code>_card_write</code>).</p>
-      <p>When the blocking wait reports <code>-1</code> (<code>_DAT_801F3808</code>), the machine clears the latch, sets the pending result to <code>2</code> and goes on to state 2. Otherwise it sets the pending result to <code>0</code>, zeroes the live pad words <code>_DAT_8007B850</code> / <code>_DAT_8007B874</code> (a real swallow of that frame's input) and goes to state 4.</p>
+      <p>When the blocking wait reports <code>-1</code> (<code>_DAT_801F3808</code>), the machine clears the latch, sets the pending result to <code>2</code> and goes on to state 2. Otherwise it sets the pending result to <code>0</code>, zeroes the live pad words <code>_DAT_8007B850</code> / <code>_DAT_8007B874</code> (so that frame's input is lost) and goes to state 4.</p>
     </dd>
   </dl>
   <p>The loop prints <code>"NOT_CARD"</code>, <code>"card_sts:%d old:%d"</code> and <code>"not card count:%d"</code> as it runs.</p>
   <p class="provenance"><code>ghidra/scripts/funcs/overlay_menu_801e3294.txt</code>. Port: <code>save_select::CardIoMachine</code> (states, retry law, latch, result codes); the BIOS thunk calls surface as <code>CardIoEffect</code> values.</p>
 
   <h3 id="status-poll">Status poll</h3>
-  <p><code>FUN_801E3900</code> calls the <code>TestEvent</code> thunk <code>FUN_80056658</code> on four card event handles in turn (<code>0x8007B9F0</code>, <code>..F4</code>, <code>..F8</code>, <code>..FC</code>) and overwrites its status with <code>1</code>, <code>2</code>, <code>3</code>, <code>4</code> whenever a handle reports <code>1</code>. The overwrites are unconditional, so the <strong>last handle to fire wins</strong>. It then applies a backstop on the frame counter <code>DAT_801EF17C</code>:</p>
+  <p><code>FUN_801E3900</code> calls the <code>TestEvent</code> thunk <code>FUN_80056658</code> on four card event handles in turn (<code>0x8007B9F0</code>, <code>..F4</code>, <code>..F8</code>, <code>..FC</code>) and overwrites its status with <code>1</code>, <code>2</code>, <code>3</code>, <code>4</code> whenever a handle reports <code>1</code>. The overwrites are unconditional, so when several handles have fired the last one sets the status. It then applies a backstop on the frame counter <code>DAT_801EF17C</code>:</p>
   <pre><code>lw   v1, counter        ; v1 = value on ENTRY
 addiu v1, v1, 1
 slti a0, &lt;entry&gt;, 0x78  ; entry &lt; 120 ?
@@ -88,7 +88,7 @@ bne  a0, zero, skip
 li   s0, 0x2            ; else force status 2</code></pre>
   <ul class="bullets">
     <li>The first forced timeout is the 121st poll. The compare is against the value on entry, and the counter advances on both paths.</li>
-    <li>Status <code>2</code> has two origins, the second handle or the timeout, and they are treated identically: result <code>-3</code>.</li>
+    <li>Status <code>2</code> can come from the second handle or from the timeout, and both give result <code>-3</code>.</li>
     <li>Status <code>3</code> is "NOT CARD" (<code>-1</code>); status <code>4</code> completes the read.</li>
   </ul>
   <p><code>FUN_801E39A8</code> is the sibling drain: the same four <code>TestEvent</code> calls with the results discarded. That clears all four flags, because <code>TestEvent</code> consumes a pending event.</p>
@@ -113,9 +113,9 @@ li   s0, 0x2            ; else force status 2</code></pre>
     </tbody>
   </table>
   </div>
-  <p>The message strings sit contiguously from <code>0x801CF3B4</code>. The ticker has two more duties:</p>
+  <p>The message strings are stored contiguously from <code>0x801CF3B4</code>. The ticker does two more things:</p>
   <ul class="bullets">
-    <li>It calls the card machine, <code>FUN_801E3294(DAT_801EF18C, 0)</code>, every frame while <code>_DAT_801F329C &lt; 3</code>, latching any non-zero result into <code>0x801F3800</code> / <code>0x801F3804</code>. That is the "next call" which restarts a cycle in the figure above.</li>
+    <li>It calls the card machine, <code>FUN_801E3294(DAT_801EF18C, 0)</code>, every frame while <code>_DAT_801F329C &lt; 3</code>, latching any non-zero result into <code>0x801F3800</code> / <code>0x801F3804</code>. This is the "next call" that restarts a cycle in the figure above.</li>
     <li>When <code>_DAT_801F021C == 3</code> (save commit) with the rebuild request <code>_DAT_801F0224</code> up, it runs <code>FUN_801E3AF0</code> &rarr; <code>FUN_801E3BA0</code> &rarr; <code>FUN_801E1208</code> (the directory walk, below) and clears the request.</li>
   </ul>
   <p class="provenance"><code>ghidra/scripts/funcs/overlay_menu_801e13b8.txt</code>.</p>
@@ -124,13 +124,13 @@ li   s0, 0x2            ; else force status 2</code></pre>
     <dd>The BIOS card calls are asynchronous, so a write or a read spans many frames and needs the sequencer and its completion step.</dd>
     <dt class="rpe-port">Port</dt>
     <dd>
-      <p>The sequencer is ported state for state as <code>engine-menus::card_flow::CardWriteMachine</code>, and the completion step as <code>card_bu_io::CardIoState::step</code>. Both are tagged <code>REPLACED-BY:</code> <code>legaia_save</code>'s synchronous card layer, and no host drives them, by design. Both card backends are synchronous - the browser's card rack patches the container bytes, and the native window mounts a real <code>.mcr</code> with <code>play-window --card</code> and writes the image file back - so there is no asynchronous BIOS beat to sequence.</p>
+      <p>The sequencer is ported state for state as <code>engine-menus::card_flow::CardWriteMachine</code>, and the completion step as <code>card_bu_io::CardIoState::step</code>. Both are tagged <code>REPLACED-BY:</code> <code>legaia_save</code>'s synchronous card layer. No host drives them, by design, because both card backends are synchronous and there is no asynchronous BIOS step to sequence. The browser's card rack patches the container bytes, and the native window mounts a real <code>.mcr</code> with <code>play-window --card</code> and writes the image file back.</p>
       <p>Both writes go through one routine, <code>engine-menu-runtime::card_write::write_save_into_card</code>. The ticker <code>FUN_801E1114</code> is ported as <code>save_select::card_frame_tick</code>, which <code>SaveScreenFlow</code> runs every frame. Its rebuild arm is never taken, because the port commits a save in one call and raises no commit phase.</p>
     </dd>
   </dl>
 
   <h3 id="bu-layer"><code>bu</code> file calls</h3>
-  <p>The BIOS exposes a memory card as a file device named <code>bu</code>. Each wrapper below formats its target the same way - two single-digit fields (controller port, card unit), a colon, the filename - and makes one BIOS call.</p>
+  <p>The BIOS exposes a memory card as a file device named <code>bu</code>. Each wrapper below formats its target the same way (two single-digit fields for controller port and card unit, a colon, the filename) and makes one BIOS call.</p>
   <div class="table-wrap">
   <table class="data-table">
     <thead><tr><th>Routine</th><th>BIOS call</th><th>Notes</th></tr></thead>
@@ -146,7 +146,7 @@ li   s0, 0x2            ; else force status 2</code></pre>
   </div>
   <p><code>FUN_801E0598</code>'s clear loop steps <code>0x28</code> down from <code>0x801F32A8 + 0x4D8</code>, so it empties <strong>32</strong> records where the enumerator walks 15; the extra records are never filled.</p>
   <h4 id="two-event-arrays-two-probes-two-result-mappings">Event arrays and probes</h4>
-  <p>Retail keeps <strong>two</strong> four-handle <code>TestEvent</code> arrays:</p>
+  <p>Retail keeps two four-handle <code>TestEvent</code> arrays:</p>
   <table class="data-table">
     <thead><tr><th>Array</th><th>Handles</th><th>Use</th></tr></thead>
     <tbody>
@@ -155,18 +155,18 @@ li   s0, 0x2            ; else force status 2</code></pre>
     </tbody>
   </table>
   <ul class="bullets">
-    <li>Two probes over array A. <code>FUN_801E3900</code> lets the last handle win and has the 120-frame backstop. <code>FUN_801E435C</code> returns on the <strong>first</strong> handle and has no timeout.</li>
+    <li>Two probes read array A. In <code>FUN_801E3900</code> the last handle to fire sets the result, and there is a 120-frame backstop. <code>FUN_801E435C</code> returns on the first handle that has fired and has no timeout.</li>
     <li>The result mappings differ. <code>FUN_801E3E7C</code> treats handle <code>1</code> as success, <code>3</code> as "no card" (<code>-1</code>), and both <code>2</code> and <code>4</code> as the generic error (<code>-3</code>). Handle 4 is therefore completion in the asynchronous poll and failure in the format path.</li>
   </ul>
 
   <h3 id="directory-walk">Directory</h3>
   <p>The grid's fifteen cells are filled from the card's directory in three routines, run in this order:</p>
   <ol class="seq">
-    <li><p>Fill the table (<code>FUN_801E3AF0</code>). This is a directory enumeration, not a channel open. It formats <code>"bu%1d%1d:*"</code> (the wildcard selects a device, so every file matches), zeroes all fifteen slots (name bytes <code>0x13..=0x0</code> and the size word at <code>+0x18</code>), and walks the BIOS-B <code>firstfile</code> / <code>nextfile</code> thunks (<code>FUN_800566F8</code> / <code>FUN_80056708</code>). It returns the file count.</p>
+    <li><p><strong>Fill the table</strong> (<code>FUN_801E3AF0</code>). This enumerates the directory. It formats <code>"bu%1d%1d:*"</code> (the wildcard selects a device, so every file matches), zeroes all fifteen slots (name bytes <code>0x13..=0x0</code> and the size word at <code>+0x18</code>), and walks the BIOS-B <code>firstfile</code> / <code>nextfile</code> thunks (<code>FUN_800566F8</code> / <code>FUN_80056708</code>). It returns the file count.</p>
       <p>Its count loop increments in the <code>beq</code>'s delay slot and subtracts one before returning; the net result is a plain count.</p></li>
-    <li><p>Cost it (<code>FUN_801E3BA0</code>). Arithmetic over that table: it sums each entry's <code>size</code> word over the first <code>count</code> entries, applies the signed-division bias (<code>if (sum &lt; 0) sum += 0x1fff</code>), shifts <code>&gt;&gt; 13</code> and returns <code>0xf - blocks</code> into <code>_DAT_801F01F0</code>, the free-block count.</p>
-      <p>The result is <strong>not clamped</strong> (an over-full card returns a negative count), and the routine's first argument is dead.</p></li>
-    <li><p>Classify (<code>FUN_801E1208</code>). It walks the 15-entry directory table at <code>0x801F32A8</code> (stride <code>0x28</code>), matching each filename against the two regional prefixes with BIOS-A <code>strncmp</code> (<code>FUN_80056748</code>), length 16. For each match it writes a per-slot record at <code>slot_idx * 0x40 + 0x801F2A88</code> and the class byte at <code>0x801F2A48 + slot_idx</code>.</p></li>
+    <li><p><strong>Count the free blocks</strong> (<code>FUN_801E3BA0</code>). It sums each entry's <code>size</code> word over the first <code>count</code> entries, applies the signed-division bias (<code>if (sum &lt; 0) sum += 0x1fff</code>), shifts <code>&gt;&gt; 13</code> and returns <code>0xf - blocks</code> into <code>_DAT_801F01F0</code>, the free-block count.</p>
+      <p>The result is not clamped, so an over-full card returns a negative count. The routine's first argument is unused.</p></li>
+    <li><p><strong>Classify the slots</strong> (<code>FUN_801E1208</code>). It walks the 15-entry directory table at <code>0x801F32A8</code> (stride <code>0x28</code>), matching each filename against the two regional prefixes with BIOS-A <code>strncmp</code> (<code>FUN_80056748</code>), length 16. For each match it writes a per-slot record at <code>slot_idx * 0x40 + 0x801F2A88</code> and the class byte at <code>0x801F2A48 + slot_idx</code>.</p></li>
   </ol>
   <table class="data-table">
     <thead><tr><th>Prefix</th><th>Region</th><th>Literal</th></tr></thead>
@@ -175,19 +175,19 @@ li   s0, 0x2            ; else force status 2</code></pre>
       <tr><td><code>BISCPS-10059PRO-</code></td><td>Japan (SCPS-10059)</td><td><code>0x801EF054</code> (file <code>0x2083C</code>)</td></tr>
     </tbody>
   </table>
-  <p>The sixteenth character is a <strong>hyphen</strong> (not <code>PRO_</code>), and the two save-number digits follow it.</p>
+  <p>The sixteenth character is a hyphen (not <code>PRO_</code>), and the two save-number digits follow it.</p>
   <h4 id="the-classification-order-is-what-keeps-a-foreign-save-from-reading-as-free">Classification order</h4>
   <ol class="seq">
     <li>Clear both per-slot arrays. Class <code>0</code> means "occupied by something unreadable".</li>
     <li>Walk the directory. Every filename matching a regional prefix stamps class <code>1</code> on the slot its two digits name.</li>
-    <li>Only then spend the free-block count marking still-unclassified slots class <code>2</code>. This is a budget (a decrementing counter), not a sweep, so a slot that the walk neither matched nor could afford keeps class <code>0</code>.</li>
+    <li>The free-block count is then used to mark still-unclassified slots class <code>2</code>. The count goes down by one for each slot marked, so a slot that the walk did not match and the count did not cover keeps class <code>0</code>.</li>
   </ol>
-  <p>The port holds to the same rule from both of its scanners: <strong>only positive evidence of absence yields <code>SlotContent::Free</code></strong>. That evidence is either a directory frame no save claims that the free count can pay for (the card path, <code>web-play::cards</code>), or a <code>NotFound</code> on the slot file (the disk path, <code>scan_save_dir</code>). Every other failure to read builds <code>SlotSnapshot::foreign</code>.</p>
+  <p>Both of the port's scanners follow the same rule: a slot becomes <code>SlotContent::Free</code> only on positive evidence that it is empty. That evidence is either a directory frame no save claims that the free count can pay for (the card path, <code>web-play::cards</code>), or a <code>NotFound</code> on the slot file (the disk path, <code>scan_save_dir</code>). Every other failure to read builds <code>SlotSnapshot::foreign</code>.</p>
   <p class="provenance">Ports: <code>card_directory_scan</code>, <code>card_free_blocks</code>, <code>classify_card_directory</code> (returning per-slot <code>SlotContent</code>); <code>SaveSelectSession::from_card_directory</code> chains them, and <code>card_directory_slots</code> builds a session's slot list from a directory.</p>
 
   <h3 id="checksum-buffers" data-doc-sub="save-block-checksum-fun_801e38d8">Checksum and buffers</h3>
   <p>A save block is one card block: <code>0x2000</code> bytes, which is <code>0x800</code> 32-bit words. <code>FUN_801E38D8</code> sums the first <code>0x7FF</code> little-endian words with a wrapping (<code>addu</code>) accumulator. The write path stores the sum in the final word at <code>0x1FFC</code>; the load direction reloads it (<code>0x801DF888</code>: <code>lw v1,0x1ffc(s1); beq v1,v0</code>) and routes the slot to valid or corrupt. Every retail-written card satisfies it.</p>
-  <p id="which-buffer-the-sum-runs-over">The sum never runs over the live game state. It runs over one of two block buffers:</p>
+  <p id="which-buffer-the-sum-runs-over">The sum is taken over one of two block buffers:</p>
   <table class="data-table">
     <thead><tr><th>Buffer</th><th>Role</th><th>Installed by</th></tr></thead>
     <tbody>
@@ -204,12 +204,12 @@ li   s0, 0x2            ; else force status 2</code></pre>
   </ol>
   <ul class="bullets">
     <li>Compose (<code>0x801E1BC0..0x801E1BF0</code>): clear the whole buffer, copy <code>0x1A18</code> bytes from <code>0x80084140</code> over the front, sum, store at <code>+0x1FFC</code>. All <code>0x2000</code> bytes go to <code>FUN_801E3D68</code>.</li>
-    <li>Read: fill <code>0x801E5120</code> from byte 0 of the block, sum that buffer in sub-mode <code>0x05</code>, compare, then <code>FUN_8001A8B0(0x80084140, 0x801E5120, 0x1A18)</code> at <code>0x801DFA98</code>. So the sum covers the block as stored on the card, from the <code>SC</code> magic.</li>
+    <li>Read: fill <code>0x801E5120</code> from byte 0 of the block, sum that buffer in sub-mode <code>0x05</code>, compare, then <code>FUN_8001A8B0(0x80084140, 0x801E5120, 0x1A18)</code> at <code>0x801DFA98</code>. The sum therefore covers the block as stored on the card, from the <code>SC</code> magic.</li>
   </ul>
   <aside class="callout callout-trap">
-    <p class="callout-title">Memory shared by the buffers</p>
+    <p class="callout-title">Memory shared with the atlas</p>
     <p>Both reuse the save-menu atlas TIM that the overlay carries at <code>0x801E5120</code> (header, palette, then 256x256 4-bit pixels to <code>0x801ED340</code>). <code>FUN_801DD35C</code> uploads that image to VRAM <code>(960, 0)</code> with <code>FUN_800198E0(0x801E5120)</code> at <code>0x801DD4BC</code> before the first card read, so by the time the card overwrites it the pixels are already on the GPU. The save-slot icon sheet at <code>0x801EE120</code> follows, landing on <code>(960, 224)</code>. Only atlas rows 0..160 are drawn from (rows 162 and up are blank in the file); the card buffers end at <code>0x801E9120</code>, near row 124.</p>
-    <p>The buffers are live from the pause menu too: the Save and Load rows run the same drivers and return to the root picker with the overlay resident. Anything else placed in <code>0x801E5120..0x801E9120</code> is therefore save data by the menu's next screen. The patcher's space ledger lists both spans as off limits.</p>
+    <p>The buffers are live from the pause menu too: the Save and Load rows run the same drivers and return to the root picker with the overlay resident. Anything else placed in <code>0x801E5120..0x801E9120</code> is therefore overwritten with save data by the menu's next screen. The patcher's space ledger lists both spans as off limits.</p>
   </aside>
   <p class="provenance">Ports: <code>save_select::save_block_checksum</code> / <code>save_block_checksum_valid</code>, and <code>legaia_save::card::sc_block_checksum_valid</code>. <code>legaia-save</code>'s <code>write_retail_*</code> writers restamp the word, which keeps an in-place field edit loadable instead of "Damaged data."</p>
 </section>
@@ -217,25 +217,25 @@ li   s0, 0x2            ; else force status 2</code></pre>
 <section class="doc-section" id="load-details">
   <h2>Data restored by a load</h2>
   <h3 id="what-a-card-load-restores">Restored fields</h3>
-  <p>The load arm copies the whole window back in one call (<code>FUN_8001A8B0(0x80084140, 0x801E5120, 0x1A18)</code>, <code>0x801DFA98..0x801DFAAC</code>), so everything the composer saved returns. Four parts decide what the resumed game looks like beyond records, flags page and bag:</p>
+  <p>The load arm copies the whole window back in one call (<code>FUN_8001A8B0(0x80084140, 0x801E5120, 0x1A18)</code>, <code>0x801DFA98..0x801DFAAC</code>), so everything the composer saved returns. Four parts matter besides records, flags page and bag:</p>
   <ul class="bullets">
-    <li>The whole system-flag bank. The bank at <code>0x80085758</code> is <code>0x200</code> bytes (flags <code>0x000..=0xFFF</code>) and ends at the item array. The story-flag window a lift reads (<code>RETAIL_STORY_FLAGS_SIZE</code>) runs SC <code>0x14C0..0x1818</code>; a <code>0x200</code>-byte window would stop at <code>0x80085800</code> and drop every flag from <code>0x540</code> up. The engine's save writes the live bank over that span instead of OR-ing it in, so a flag cleared after the load stays cleared.</li>
-    <li>The present party. Count (<code>lbu</code> by every roster walk), leader (which the MAN loader copies to <code>_DAT_8007B8F8</code> at <code>0x8003B724..0x8003B72C</code>) and member list. The New Game template populates all four records, so the number of non-empty records is not the party. The lift reads the list into <code>SaveExtV2::active_party</code>; the engine seats it as the battle composition and the field party list, and the composer writes it back.</li>
-    <li>Where the player stood. <code>FUN_80016230</code> snapshots the player actor's <code>+0x14</code> / <code>+0x18</code> into <code>0x80084568</code> / <code>0x8008456C</code> (<code>0x80016400..0x8001641C</code>) as the field run hands over to the menu and battle modes. After its copy the load arm raises <code>_DAT_8007B8C0 = 1</code> (<code>0x801DFB04</code>); on that flag the MAN loader <code>FUN_8003AEB0</code> zeroes <code>_DAT_80073EFC</code> and copies the snapshot into the destination-entry operand <code>_DAT_80073EF4</code> / <code>_DAT_80073EF8</code> (<code>0x8003B764..0x8003B798</code>), which the field initialiser seats the player from; the flag drops at the initialiser's epilogue. No facing is stored. The port arms the same operand before the saved scene's entry (<code>SceneHost::arm_resume_seat</code>) and never for a fallback landing; a <code>(0, 0)</code> snapshot reads as no position. The browser page's free-roam seat heuristic sits out a resume entry.</li>
-    <li>The audio levels. Configured level (cold reset <code>0xD7</code>) and voice / SFX volume (cold reset <code>200</code>). The next MAN load rests the live level on the configured one (<code>_DAT_8007B910 = _DAT_8008457C</code> in <code>FUN_8003AEB0</code>'s non-skip arm), the battle duck takes its percentage of it, and every voice-attr key-on halves the volume word into <code>vol_l</code> / <code>vol_r</code>. The US build has no screen that edits either word. The lift reads them into <code>SaveExtV2::audio_levels</code>, the engine holds them on <code>AudioState::levels</code>, and the composer writes them back - a block composed from scratch must not load the all-zero pair, which is silence.</li>
+    <li><strong>The whole system-flag bank.</strong> The bank at <code>0x80085758</code> is <code>0x200</code> bytes (flags <code>0x000..=0xFFF</code>) and ends at the item array. The story-flag window a lift reads (<code>RETAIL_STORY_FLAGS_SIZE</code>) runs SC <code>0x14C0..0x1818</code>; a <code>0x200</code>-byte window would stop at <code>0x80085800</code> and drop every flag from <code>0x540</code> up. The engine's save writes the live bank over that span instead of OR-ing it in, so a flag cleared after the load stays cleared.</li>
+    <li><strong>The present party.</strong> It is stored as a count (<code>lbu</code> by every roster walk), leader (which the MAN loader copies to <code>_DAT_8007B8F8</code> at <code>0x8003B724..0x8003B72C</code>) and member list. The New Game template populates all four records, so the number of non-empty records is not the party. The lift reads the list into <code>SaveExtV2::active_party</code>; the engine seats it as the battle composition and the field party list, and the composer writes it back.</li>
+    <li><strong>The player's position.</strong> <code>FUN_80016230</code> snapshots the player actor's <code>+0x14</code> / <code>+0x18</code> into <code>0x80084568</code> / <code>0x8008456C</code> (<code>0x80016400..0x8001641C</code>) as the field run hands over to the menu and battle modes. After its copy the load arm raises <code>_DAT_8007B8C0 = 1</code> (<code>0x801DFB04</code>); on that flag the MAN loader <code>FUN_8003AEB0</code> zeroes <code>_DAT_80073EFC</code> and copies the snapshot into the destination-entry operand <code>_DAT_80073EF4</code> / <code>_DAT_80073EF8</code> (<code>0x8003B764..0x8003B798</code>), from which the field initialiser places the player. The flag drops at the initialiser's epilogue. No facing is stored. The port arms the same operand before the saved scene's entry (<code>SceneHost::arm_resume_seat</code>) and never for a fallback landing; a <code>(0, 0)</code> snapshot reads as no position. The browser page's free-roam seat heuristic is not used for a resume entry.</li>
+    <li><strong>The audio levels.</strong> These are the configured level (cold reset <code>0xD7</code>) and voice / SFX volume (cold reset <code>200</code>). The next MAN load rests the live level on the configured one (<code>_DAT_8007B910 = _DAT_8008457C</code> in <code>FUN_8003AEB0</code>'s non-skip arm), the battle duck takes its percentage of it, and every voice-attr key-on halves the volume word into <code>vol_l</code> / <code>vol_r</code>. The US build has no screen that edits either word. The lift reads them into <code>SaveExtV2::audio_levels</code>, the engine holds them on <code>AudioState::levels</code>, and the composer writes them back. A block composed from scratch must not leave the pair at zero, which would be silence.</li>
   </ul>
 
-  <h3 id="the-records-tallies">Records counts</h3>
-  <p><code>0x800846A4</code> (SC <code>0x564</code>) counts battles and <code>0x800846A8</code> (SC <code>0x568</code>) counts escapes; the records screen <code>FUN_801ED710</code> prints them as &ldquo;No. of Battles&rdquo; / &ldquo;No. of Escapes&rdquo;. The battle-scene setup <code>FUN_80055B6C</code> adds one to the first per battle (<code>lw</code> / <code>addiu 1</code> / <code>sw</code> off the <code>0x80084140</code> base at <code>0x80055BAC..0x80055BDC</code>). The Run roll <code>FUN_801E791C</code> adds one to the second on a successful flee, after testing bit <code>0x100</code> of the special-battle word <code>_DAT_8007BAC0</code> and branching past the store when it is up (<code>0x801E7B40..0x801E7B68</code>), so a forced flee is no escape on the records. The New Game slate zeroes both with the rest of the window. The library cards carry both words growing with the play clock.</p>
+  <h3 id="the-records-tallies">Battle and escape counts</h3>
+  <p><code>0x800846A4</code> (SC <code>0x564</code>) counts battles and <code>0x800846A8</code> (SC <code>0x568</code>) counts escapes; the records screen <code>FUN_801ED710</code> prints them as "No. of Battles" / "No. of Escapes". The battle-scene setup <code>FUN_80055B6C</code> adds one to the first per battle (<code>lw</code> / <code>addiu 1</code> / <code>sw</code> off the <code>0x80084140</code> base at <code>0x80055BAC..0x80055BDC</code>). The Run roll <code>FUN_801E791C</code> adds one to the second on a successful flee, after testing bit <code>0x100</code> of the special-battle word <code>_DAT_8007BAC0</code> and branching past the store when it is up (<code>0x801E7B40..0x801E7B68</code>), so a forced flee is not counted as an escape. The New Game slate zeroes both with the rest of the window. On the library's cards both words increase with the play clock.</p>
   <p>The port counts them on <code>PartyState::record_tally</code>: <code>World::enter_battle</code> is the setup's half, <code>World::count_battle_escape</code> the roll's. A lift reads them off the block, an <code>LGSF</code> file carries them in the optional <code>LGXG</code> block, and an <code>LGSF</code> written before that block takes them from the window it carries. The composer writes them when the save names them, and writes zero for a save with neither a tally nor a window, which is a New Game's.</p>
-  <p>The options screen's words: the options screen's nine words travel the same way: the lift reads them, a load applies them to the world and then to the host's own options (a session-pinned row keeps its override), and every save writes the live ones back.</p>
+  <p>The options screen's nine words are saved the same way. The lift reads them, a load applies them to the world and then to the host's own options (a session-pinned row keeps its override), and every save writes the live ones back.</p>
   <p>The compose path zeroes a <code>0x2000</code> buffer, copies <code>0x1A18</code> bytes of live state over the front, sums the first <code>0x7FF</code> words and stores the sum at <code>+0x1FFC</code>.</p>
 </section>
 
 <section class="doc-section" id="panel-geometry">
   <h2>Drawing data</h2>
-      <p>Messagebox drawer <code>FUN_801E36C4</code>. Its <code>x</code> is a centre, and the box emitter inflates the rect by 8 px on every side: <code>footprint = (cx &minus; w/2 &minus; 10, y &minus; 2, w + 16, h + 16)</code>. The header tab <code>(48, 6, 65, 13)</code> predicts <code>(6, 4, 81, 29)</code>, the Load panel's pinned rect; the confirm prompt is two panels, a bar at <code>(8, 86, 300, 29)</code> and a Yes/No box at <code>(129, 118, 58, 42)</code>.</p>
-      <p>Slide-in primitive <code>FUN_801E1C1C</code>. 12-bit fixed-point lerp, timer ramps <code>+0x100</code> per frame to <code>0x1000</code> - a 16-frame slide.</p>
+      <p>The message-box drawer is <code>FUN_801E36C4</code>. Its <code>x</code> is a centre, and the box emitter inflates the rect by 8 px on every side: <code>footprint = (cx − w/2 − 10, y − 2, w + 16, h + 16)</code>. The header tab <code>(48, 6, 65, 13)</code> predicts <code>(6, 4, 81, 29)</code>, the Load panel's pinned rect; the confirm prompt is two panels, a bar at <code>(8, 86, 300, 29)</code> and a Yes/No box at <code>(129, 118, 58, 42)</code>.</p>
+      <p>The slide-in primitive is <code>FUN_801E1C1C</code>, a 12-bit fixed-point lerp. Its timer rises by <code>+0x100</code> per frame to <code>0x1000</code>, which gives a 16-frame slide.</p>
       <table class="data-table">
         <thead><tr><th>Mode</th><th>Element</th><th>Start &rarr; target</th></tr></thead>
         <tbody>
@@ -245,28 +245,28 @@ li   s0, 0x2            ; else force status 2</code></pre>
           <tr><td>4</td><td>Card-format dialog</td><td><code>(576, 112)</code> &rarr; <code>(160, 112)</code></td></tr>
         </tbody>
       </table>
-      <p>The committed pill rides SLOT 1's track. Mode 2 draws one quad at the slid point whichever card was picked, so the SLOT 2 pill leaves from the SLOT 1 row and parks under the Load panel in the same place. While browsing, each pill is drawn twice: an additive pass, then a subtractive one on a second palette.</p>
-      <p>The slot grid slides in from the right and lands as 32x32 cells, row 0 at <code>(98, 28)</code>, pitch <code>(40, 20)</code>. Each cell's slide start is formed from the <em>previous</em> cell's slot, because the renderer reassigns its slot register only after forming the base - so the parked cells 0 and 1 start one column apart and the last cell's right edge lands where the capture puts it.</p>
-      <p>Bottom info panel <code>FUN_801E08D8</code>. The panel under the grid describes the block the cursor is on.</p>
+      <p>The selected pill always uses SLOT 1's slide. Mode 2 draws one quad at the slid point whichever card was picked, so the SLOT 2 pill also leaves from the SLOT 1 row and stops under the Load panel in the same place. While browsing, each pill is drawn twice: an additive pass, then a subtractive one on a second palette.</p>
+      <p>The slot grid slides in from the right and lands as 32x32 cells, row 0 at <code>(98, 28)</code>, pitch <code>(40, 20)</code>. Each cell's slide start is formed from the <em>previous</em> cell's slot, because the renderer reassigns its slot register only after forming the base. The parked cells 0 and 1 therefore start one column apart, and the last cell's right edge matches the capture.</p>
+      <p>The panel under the grid, <code>FUN_801E08D8</code>, describes the block the cursor is on.</p>
       <ul class="bullets">
-        <li>Slide. It slides vertically from 394 to 138 on the card-text fade <code>0x801EF1A0</code>, which starts when the card answers &mdash; under the "Now checking" dialog, beside the grid fanning in from the right.</li>
-        <li id="the-card-check-under-now-checking">Block scan. Every cell is lettered <code>USED</code> until the block scan stamps it. A first check holds a <code>0x10E</code>-frame grace from card-op staging, then scans one save about every eight frames.</li>
-        <li>Contents. It draws the slot's location, play time and up to three party columns 96 px apart: face, name, LV, HP, MP as 8x12 numeral cells. A stat pair goes gold at half and orange at a quarter, with no K.O. tint.</li>
-        <li>View mode. The view mode per cell comes from <code>FUN_801E3F74</code>: readable save, foreign block, or free block. Its fourth arm, a &quot;Return&quot; caption for cell <code>0xF</code>, is dead code &mdash; the grid cursor is clamped to <code>col 0..4</code> / <code>row 0..2</code>, so the cell index tops out at 14 and nothing ever asks for 15.</li>
-        <li>Data source. Slot data is read from <code>0x801EF1B8 + N &times; 0x100</code>, a verbatim copy of the block's <code>0x200..0x300</code> save summary, never the character records. The summary holds the location at <code>+0</code>, the play clock in 60 Hz frames at <code>+0x24</code>, the party count at <code>+0x28</code> and the names at <code>+0x54 + i &times; 0xC</code>.</li>
-        <li>Window sides. The side cell of the gold frame is <code>4 x 24</code>, stacked down each side at a 24-row stride with the last tile cut short; the info panel&rsquo;s 72-row interior is three whole tiles, and every pause-menu and shop window side is drawn the same way.</li>
-        <li>The <code>/</code> glyphs. The two separators are <code>FUN_8003C1F8</code> glyph 6, the glyph page&rsquo;s 8x12 cell at <code>(0x80, 0xD0)</code>, not the battle strip&rsquo;s 8x16 sheet slash, whose outline carries a texel right of each step of the stroke.</li>
-        <li>Cell identity. A grid cell is the save number the filename carries, not the card block, and each cell shows that number's own save-icon face.</li>
+        <li><strong>Slide.</strong> It slides vertically from 394 to 138 on the card-text fade <code>0x801EF1A0</code>, which starts when the card answers. It moves under the "Now checking" dialog while the grid slides in from the right.</li>
+        <li id="the-card-check-under-now-checking"><strong>Block scan.</strong> Every cell is lettered <code>USED</code> until the block scan stamps it. A first check holds a <code>0x10E</code>-frame grace from card-op staging, then scans one save about every eight frames.</li>
+        <li><strong>Contents.</strong> It draws the slot's location, play time and up to three party columns 96 px apart: face, name, LV, HP, MP as 8x12 numeral cells. A stat pair goes gold at half and orange at a quarter, with no K.O. tint.</li>
+        <li><strong>View mode.</strong> The view mode per cell comes from <code>FUN_801E3F74</code>: readable save, foreign block, or free block. Its fourth arm, a "Return" caption for cell <code>0xF</code>, is unused: the grid cursor is clamped to <code>col 0..4</code> / <code>row 0..2</code>, so the cell index never exceeds 14.</li>
+        <li><strong>Data source.</strong> Slot data is read from <code>0x801EF1B8 + N × 0x100</code>, a verbatim copy of the block's <code>0x200..0x300</code> save summary, not from the character records. The summary holds the location at <code>+0</code>, the play clock in 60 Hz frames at <code>+0x24</code>, the party count at <code>+0x28</code> and the names at <code>+0x54 + i × 0xC</code>.</li>
+        <li><strong>Window sides.</strong> The side cell of the gold frame is <code>4 x 24</code>, stacked down each side at a 24-row stride with the last tile cut short. The info panel's 72-row interior is three whole tiles. Every pause-menu and shop window side is drawn the same way.</li>
+        <li><strong>The <code>/</code> glyphs.</strong> The two separators are <code>FUN_8003C1F8</code> glyph 6, the glyph page's 8x12 cell at <code>(0x80, 0xD0)</code>, not the battle strip's 8x16 sheet slash, whose outline extends one texel to the right at each step of the stroke.</li>
+        <li><strong>Cell identity.</strong> A grid cell is the save number the filename carries, not the card block, and each cell shows that number's own save-icon face.</li>
       </ul>
-      <p>Text slots, two live and four dead. Six <code>0x80</code>-byte text slots sit at <code>0x801EED24</code>. Slot 0 is the play-time line, its digits poked in place by <code>FUN_801DD35C</code>, and slot 3 a two-digit counter <code>FUN_801DE234</code> pokes the same way. The other four - a load-failure line, a wrong-game line, a not-available line and a not-used line - are named by nothing on the disc, in any address form, so they are dead text: the failure messages the screen really shows come from the overlay's message pool.</p>
+      <p>Six <code>0x80</code>-byte text slots are stored at <code>0x801EED24</code>, and only two are used. Slot 0 is the play-time line, whose digits <code>FUN_801DD35C</code> writes in place, and slot 3 a two-digit counter that <code>FUN_801DE234</code> writes the same way. The other four are a load-failure line, a wrong-game line, a not-available line and a not-used line. Nothing on the disc refers to them, in any address form. The failure messages the screen does show come from the overlay's message pool.</p>
 </section>
 
 <section class="doc-section" id="port-flow">
   <h2>Host interface in the port</h2>
-  <p>The host decides what a &ldquo;port&rdquo; is.</p>
+  <p>The host decides what each of the two card ports is connected to.</p>
   <ul class="bullets">
-    <li>Browser. The page mounts the player's own card images. The saves on its own card show in the save bar, so a save made at a save point is there to resume after a reload.</li>
-    <li>Native window. The window mounts its own card, a raw 128 KiB <code>memcard1.mcr</code> in the save directory, read and written through the same kernels. Port 2 is a card image given on the command line.</li>
+    <li><strong>Browser.</strong> The page mounts the player's own card images. The saves on its own card show in the save bar, so a save made at a save point is there to resume after a reload.</li>
+    <li><strong>Native window.</strong> The window mounts its own card, a raw 128 KiB <code>memcard1.mcr</code> in the save directory, read and written through the same kernels. Port 2 is a card image given on the command line.</li>
   </ul>
   <h3 id="the-ports-host-savescreenflow"><code>SaveScreenFlow</code></h3>
   <p><code>engine-menus::save_screen::SaveScreenFlow</code> is the kernel both hosts share. It owns the <code>SaveScreenMachine</code>, a <code>CardIoMachine</code> and the <code>SaveSelectSession</code>, and holds what the session cannot:</p>
@@ -274,10 +274,10 @@ li   s0, 0x2            ; else force status 2</code></pre>
     <li>the 5&times;3 <strong>grid cursor</strong> (<code>SlotPreview</code> ignores directions);</li>
     <li>the <strong>card read</strong>, asked for once per port, not once per frame;</li>
     <li>the confirm guards, and the <code>SaveCommit</code> that pairs the outcome's <strong>port</strong> with the grid's <strong>cell</strong>;</li>
-    <li>the join between the two models, which is the <strong>card op</strong>. <code>card_frame_tick</code> polls the host's backend: blocks installed for a mounted port poll <code>Ready</code> whether or not any holds a save (a blank formatted card is a card, and is where a first save goes), an empty port polls <code>NoCard</code> and spends the retry budget, an unanswered read polls <code>Pending</code>. The card driver's step 1 waits on &ldquo;nothing published yet&rdquo; and step 2 on &ldquo;published success&rdquo;, so the return to the root picker is caused by the backend. A confirm in either direction is refused until the I/O machine publishes success;</li>
-    <li>the outer fade, which gates <strong>one</strong> edge: the grid confirm into the write (<code>fade_gates_write</code>). The port's session starts at the pill row and the flow is constructed with it, so a blanket input gate would swallow the port confirm. <code>SaveScreenFlow::retail_fade</code> exposes the level.</li>
+    <li>the <strong>card op</strong>, which connects the two models. <code>card_frame_tick</code> polls the host's backend: blocks installed for a mounted port poll <code>Ready</code> whether or not any holds a save (a first save can go onto a blank formatted card), an empty port polls <code>NoCard</code> and spends the retry budget, an unanswered read polls <code>Pending</code>. The card driver's step 1 waits on "nothing published yet" and step 2 on "published success", so the return to the root picker is caused by the backend. A confirm in either direction is refused until the I/O machine publishes success;</li>
+    <li>the outer fade, which gates one edge only, the grid confirm into the write (<code>fade_gates_write</code>). The port's session starts at the pill row and the flow is constructed with it, so gating all input would lose the port confirm. <code>SaveScreenFlow::retail_fade</code> exposes the level.</li>
   </ul>
-  <p><code>SaveSelectSession</code> is renderer-agnostic and derives the two-stage flag from the <code>SaveRack</code> the host constructs (<code>SaveSelectSession::for_rack</code>), so the two hosts cannot disagree:</p>
+  <p><code>SaveSelectSession</code> is renderer-agnostic and derives the two-stage flag from the <code>SaveRack</code> the host constructs (<code>SaveSelectSession::for_rack</code>), so both hosts derive it the same way:</p>
   <div class="table-wrap">
   <table class="data-table">
     <thead><tr><th>Rack</th><th>Pill row</th><th>Grid</th><th>Who builds it</th></tr></thead>
@@ -289,9 +289,9 @@ li   s0, 0x2            ; else force status 2</code></pre>
   </div>
   <p>Under <code>CardPorts</code>, <code>present</code> on a pill means &ldquo;something is mounted here&rdquo;. <code>scripts/ci/check-ui-host-drift.py</code> pins the rack kind each host declares. A host supplies only the bytes:</p>
   <ul class="bullets">
-    <li>Browser play page (<code>legaia_web_play::cards</code> + <code>play_menu</code>): port 1 is the <strong>browser card</strong>, a formatted card image (<code>legaia_save::card::formatted_card_image</code>) kept in page storage and written back on every in-game save. Either port also takes the player's own card images (<code>.mcr</code> / <code>.mcd</code> / <code>.gme</code> / <code>.mcs</code>). Grid cell <code>i</code> is card block <code>i + 1</code> (block 0 is the directory). The page's save bar lists the browser card's saves ahead of its stored sessions, each resumable and downloadable as the card image, so a save made at a save point is visible after a reload without opening the title's Continue. Engine-format <code>.lgsf</code> sessions live in the page's save bar and reach the world through an import, not a rack port.</li>
-    <li>Native shell: port 1 is the window's own card, <code>memcard1.mcr</code> in the save directory (<code>open_port_one_card</code>), the twin of the browser card - the same raw 128 KiB image, read and written through the same kernels. Port 2 is the card image <code>--card</code> mounted, or empty. When the directory holds no card yet, the window formats one and writes every LGSF <code>slot_NN</code> file an older build left there into it, slot <code>N</code> into cell <code>N</code>, once; the slot files stay, and <code>--resume-save</code> / <code>load --save-dir</code> still read them. Every Save writes the image back (<code>MountedCard::persist</code>): it creates the save directory when nothing has yet - the default <code>saves/</code> resolves against the working directory, the launcher's per-user data directory in a release, and does not exist before the first save - and writes beside the file and renames over it, so a write cut short keeps the previous card. A <code>memcard1.mcr</code> that does not mount is renamed to <code>memcard1.unreadable.mcr</code> and a fresh card takes its name; a card with no file to write back to raises the write-failed notice instead of reporting a save that is gone on the next launch.</li>
+    <li><strong>Browser play page</strong> (<code>legaia_web_play::cards</code> + <code>play_menu</code>): port 1 is the <strong>browser card</strong>, a formatted card image (<code>legaia_save::card::formatted_card_image</code>) kept in page storage and written back on every in-game save. Either port also takes the player's own card images (<code>.mcr</code> / <code>.mcd</code> / <code>.gme</code> / <code>.mcs</code>). Grid cell <code>i</code> is card block <code>i + 1</code> (block 0 is the directory). The page's save bar lists the browser card's saves ahead of its stored sessions, each resumable and downloadable as the card image, so a save made at a save point is visible after a reload without opening the title's Continue. Engine-format <code>.lgsf</code> sessions live in the page's save bar and reach the world through an import, not a rack port.</li>
+    <li><strong>Native shell:</strong> port 1 is the window's own card, <code>memcard1.mcr</code> in the save directory (<code>open_port_one_card</code>), equivalent to the browser card: the same raw 128 KiB image, read and written through the same kernels. Port 2 is the card image <code>--card</code> mounted, or empty. When the directory holds no card yet, the window formats one and writes every LGSF <code>slot_NN</code> file an older build left there into it, slot <code>N</code> into cell <code>N</code>, once. The slot files stay, and <code>--resume-save</code> / <code>load --save-dir</code> still read them. Every Save writes the image back (<code>MountedCard::persist</code>): it creates the save directory if it does not exist and writes beside the file and renames over it, so an interrupted write keeps the previous card. (The default <code>saves/</code> resolves against the working directory, which is the launcher's per-user data directory in a release.) A <code>memcard1.mcr</code> that does not mount is renamed to <code>memcard1.unreadable.mcr</code> and a fresh card takes its name; a card with no file to write back to raises the write-failed notice instead of reporting a save that would be missing on the next launch.</li>
   </ul>
   <p>Both read a card block through <code>MountedCard::save_at</code>, which refuses a block that does not open a save chain.</p>
-  <p>Tick rate is load-bearing. Every timer here counts 60 Hz frames (retail scales each increment by the frame-skip factor <code>DAT_1f800393</code> to the same end), so a host must tick the session on a real 60 Hz clock, not once per rendered frame or once per input. The browser page clocks the menu independently for this reason.</p>
+  <p>Every timer here counts 60 Hz frames (retail scales each increment by the frame-skip factor <code>DAT_1f800393</code> for the same result). A host must therefore tick the session on a real 60 Hz clock, not once per rendered frame or once per input. The browser page clocks the menu independently for this reason.</p>
 </section>

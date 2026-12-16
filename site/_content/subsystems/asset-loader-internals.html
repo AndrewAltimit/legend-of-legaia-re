@@ -7,17 +7,17 @@
 <section class="doc-section" id="transition-actor">
   <h2>Scene-change actor</h2>
 
-      <h4 id="the-packet-fun_8001fd44">The packet: <code>FUN_8001FD44</code></h4>
+      <h4 id="the-packet-fun_8001fd44">Scene-change packet: <code>FUN_8001FD44</code></h4>
       <ul class="bullets">
         <li>It copies the target CDNAME string into <code>0x8007050C</code> and syncs it to the active buffer <code>0x80084548</code> (<code>FUN_8001D7F8</code>).</li>
-        <li>It stages the destination index from the resolved halfword at <code>0x80084540</code>. Which word receives it depends on the flag <code>_DAT_8007B8C2</code>: set, which is what retail boots with, it goes directly into <code>DAT_8007B768</code>; clear, the development arm, it goes into <code>_DAT_8007B9A0</code> (<code>gp+0x688</code>).</li>
+        <li>It stages the destination index from the resolved halfword at <code>0x80084540</code>. Which word receives it depends on the flag <code>_DAT_8007B8C2</code>. When it is set, as in retail, the index goes directly into <code>DAT_8007B768</code>. When it is clear (the development arm), it goes into <code>_DAT_8007B9A0</code> (<code>gp+0x688</code>).</li>
         <li><code>s_ERR_CHANGE_PACKET</code> guards re-entry while a packet is pending (<code>_DAT_8007BA3C</code>).</li>
         <li>It spawns the actor into the system pool through <code>FUN_80020DE0(&amp;DAT_80070734, _DAT_8007C34C)</code>.</li>
       </ul>
       <p>This is also the path the opening's intro-skip packet uses (<a href="boot.html#new-game-chain">boot</a>); the skip's <code>"town01"</code> is the overlay literal at <code>0x801CE82C</code>.</p>
-      <h4 id="the-spawn-descriptor">The spawn descriptor</h4>
-      <p>Descriptor <code>0x80070734</code> is one of the 24-byte spawn-descriptor family at <code>0x800705FC..0x80070763</code>, which sits just below the mode table at <code>0x8007078C</code> and is phase-misaligned with it. Its layout is <code>[+4 0xFFFF0000][+8 handler][+0xC flags]</code>; the spawner copies <code>+8</code> into <code>actor+0x0C</code> and zeroes the state counter <code>actor+0x1A</code>. Sibling descriptors in the same family are <code>0x800705FC</code> (handler <code>FUN_801D1344</code>, the intro-skip dialog actor) and <code>0x8007065C</code> (the op-<code>0x49</code> name-entry setup record), both on the <a href="boot.html#new-game-chain">boot page</a>.</p>
-      <h4 id="the-actor-fun_80021934">The actor: <code>FUN_80021934</code></h4>
+      <h4 id="the-spawn-descriptor">Spawn descriptor</h4>
+      <p>Descriptor <code>0x80070734</code> is one of the 24-byte spawn-descriptor family at <code>0x800705FC..0x80070763</code>, which is stored just below the mode table at <code>0x8007078C</code> and is phase-misaligned with it. Its layout is <code>[+4 0xFFFF0000][+8 handler][+0xC flags]</code>; the spawner copies <code>+8</code> into <code>actor+0x0C</code> and zeroes the state counter <code>actor+0x1A</code>. Sibling descriptors in the same family are <code>0x800705FC</code> (handler <code>FUN_801D1344</code>, the intro-skip dialog actor) and <code>0x8007065C</code> (the op-<code>0x49</code> name-entry setup record), both on the <a href="boot.html#new-game-chain">boot page</a>.</p>
+      <h4 id="the-actor-fun_80021934">Actor handler: <code>FUN_80021934</code></h4>
       <p>The handler's real entry is three instructions before the <code>0x80021940</code> prologue. It is a five-state machine over <code>actor+0x1A</code> (jump table <code>0x80010760</code>):</p>
       <table class="data-table">
         <thead><tr><th>State</th><th>Does</th></tr></thead>
@@ -47,7 +47,7 @@
   </table>
   </div>
   <p>A seek-ahead that was never followed by a clip would hold a departure indefinitely. No shipped script does this: every field seek-ahead (op <code>36</code> with a zero selector, about forty sites) reaches its one-shot before any <code>0x3F</code> or warp in its record.</p>
-  <p class="provenance">State 0's test at <code>0x80021990</code>, <code>beq</code> at <code>0x800219AC</code>; the word is <code>gp+0x908</code>. The script census is <code>engine-core/tests/seek_ahead_departure_disc.rs</code>, a linear walk, so a branch between the seek and the departure is not followed.</p>
+  <p class="provenance">State 0's test at <code>0x80021990</code>, <code>beq</code> at <code>0x800219AC</code>; the word is <code>gp+0x908</code>. The script census is <code>engine-core/tests/seek_ahead_departure_disc.rs</code>. It is a linear walk, so a branch between the seek and the departure is not followed.</p>
 
   </section>
 
@@ -76,7 +76,7 @@
           <tr><td><code>DAT_8007BA34</code></td><td>Pending warp sub_id (0..6); read by <code>FUN_80025980</code></td></tr>
         </tbody>
       </table>
-      <p>The overlay loader values <code>0x4D..0x55</code> (<code>FUN_8003EBE4(sub_id + 0x4D)</code>; <code>sub_id &ge; 6</code> adds 2 first) are raw loader parameters, not extraction indices - they resolve to extraction entries 0972..0980 (<code>prot_index = param + 0x37F</code>; fishing = 0972, slot machine = 0975, Baka Fighter = 0976, dance = 0980). A genuine warp's <code>op0</code> is always <code>100..=106</code>; the placement classifier uses that range (plus the absence of the <code>0x80</code> cross-context prefix) to reject text-desync phantom warps.</p>
+      <p>The overlay loader values <code>0x4D..0x55</code> (<code>FUN_8003EBE4(sub_id + 0x4D)</code>; <code>sub_id ≥ 6</code> adds 2 first) are raw loader parameters, not extraction indices. They resolve to extraction entries 0972..0980 (<code>prot_index = param + 0x37F</code>; fishing = 0972, slot machine = 0975, Baka Fighter = 0976, dance = 0980). A genuine warp's <code>op0</code> is always <code>100..=106</code>; the placement classifier uses that range (plus the absence of the <code>0x80</code> cross-context prefix) to reject false warps found by walking out of step through text.</p>
       <p>Each overlay's init entry sits at an overlay-resident address (<code>0x801CF070</code>, <code>0x801CE8A0</code> and so on). The scene name is set before <code>FUN_80025980</code> runs, by the <code>0x3F</code> named change; the overlay's entry function reads the name buffer and passes it to <code>FUN_8001F7C0</code> and <code>FUN_80020118</code>.</p>
       <p>In the port, <code>DefaultMapIdResolver</code> in <code>engine-scene::scene</code> uses the CDNAME blocks in ascending PROT-index order as a positional approximation. The retail warp itself supports only the seven destinations, not the full CDNAME scene list.</p>
     </section>
@@ -87,12 +87,12 @@
       <p>One battle-scene state (in <code>FUN_800513F0</code>, around <code>0x80051a50</code>) calls <code>FUN_8001FA88(scene_base + slot, 0, dst_buf)</code> to load a per-scene PROT entry into the working buffer, then <code>FUN_8001FE70(dst_buf)</code> to walk its chunk list. The entry is a <a href="../formats/scene-bundles.html">scene_tmd_stream</a>: a leading TMD body followed by streaming chunks. This walker is different from the standard streaming walker <code>FUN_8002541C</code>:</p>
       <ol class="seq">
         <li>It reads <code>chunk0_header</code>, a little-endian <code>u32</code> at offset 0, whose low 24 bits are the TMD body size. It rounds that up to 32-byte alignment, allocates a buffer of that size at <code>_DAT_8007B864</code> and copies the TMD body in through <code>FUN_8003D26C</code>, a copier that works in 32-byte blocks (port: <code>engine-vm::block_copy_32::copy_blocks_32</code>).</li>
-        <li>It advances by <code>(prev_size &amp; ~3) + 4</code> to the next chunk header and reads it. A header whose low 24 bits are zero is the terminator. Otherwise the top byte decides: <code>0x01</code> calls <code>FUN_800198E0(payload_ptr)</code> (LoadImage, a VRAM upload); <code>0x02</code> is an explicit terminator; any other type is skipped silently, the loop advancing without an upload.</li>
+        <li>It advances by <code>(prev_size &amp; ~3) + 4</code> to the next chunk header and reads it. A header whose low 24 bits are zero is the terminator. Otherwise the top byte decides: <code>0x01</code> calls <code>FUN_800198E0(payload_ptr)</code> (LoadImage, a VRAM upload); <code>0x02</code> is an explicit terminator; any other type is skipped, and the loop advances without an upload.</li>
         <li>It returns <code>param_1 + 1</code>: a pointer to the word just past the terminating header, the start of the next region. The <code>FUN_80026B4C</code> register call that follows hooks the parsed TMD into the per-scene mesh pointer table at <code>0x8007C018 + idx*4</code>.</li>
       </ol>
       <p>This is the path that uploads the field NPC palettes to VRAM row 479. They are plain PlayStation TIMs wrapped in type-<code>0x01</code> chunks, dispatched only during battle init (<a href="../formats/npc-palette.html">npc-palette</a>, which has the cross-save corroboration; the type-byte table is on <a href="../formats/scene-bundles.html#streaming-tail-walker">scene bundles</a>).</p>
       <h3 id="one-entry-one-sub-stream">Sub-streams per entry</h3>
-<p>A <code>scene_tmd_stream</code> entry holds one complete <code>[chunk0 TMD][type-0x01 TIM chunks][terminator]</code> sub-stream, then zero padding to its sector-aligned end. <code>FUN_8001FE70</code> walks that one sub-stream, and its single static caller <code>FUN_800513F0</code> (battle init) calls it once; the <code>s3 &lt; 4</code> loop above the call is the setup for the four party members, not a loop over sub-streams.</p>
+<p>A <code>scene_tmd_stream</code> entry holds one complete <code>[chunk0 TMD][type-0x01 TIM chunks][terminator]</code> sub-stream, then zero padding to its sector-aligned end. <code>FUN_8001FE70</code> walks that one sub-stream, and its single static caller <code>FUN_800513F0</code> (battle init) calls it once. The <code>s3 &lt; 4</code> loop above the call is the setup for the four party members, not a loop over sub-streams.</p>
       <p>In the port, <code>legaia_scene_formats::scene_tmd_stream::sub_streams</code> returns one block per entry and <code>battle_tim_chunks</code> reports every chunk as <code>Tail</code>. Both keep their post-terminator scan as a regression detector for a buffer that spans more than one entry. The engine's field-mode loader uses <code>battle_tim_chunks</code> to skip these battle-only TIMs: row-479 palettes are not resident in the field, which matches retail.</p>
     </section>
 
@@ -160,7 +160,7 @@
 <section class="doc-section" id="case-notes">
   <h2>Case notes</h2>
   <h3>Drake Castle gate</h3>
-  <p>The gate record <code>dolk</code> <code>P2[0]</code> opens with its scene change to <code>map01</code>, which is parked on the tick of the crossing. The castle keeps running during the countdown: retail stays in mode 3 until vsync <code>76</code>, and the engine enters <code>map01</code> at tick <code>75</code>.</p>
+  <p>The gate record <code>dolk</code> <code>P2[0]</code> opens with its scene change to <code>map01</code>, which is started on the tick of the crossing. The castle keeps running during the countdown. Retail stays in mode 3 until vsync <code>76</code>, and the engine enters <code>map01</code> at tick <code>75</code>.</p>
   <h3>Number of sub-streams per entry</h3>
 
       <p>Some entries were once described as holding a second concatenated sub-stream. That reading is falsified. It came from a superseded PROT entry-size expression that read past each entry into the next one. The apparent second sub-stream "with its own leading TMD at <code>0x14000</code>" in <code>0006_town01</code> is PROT entry 0007: entry 0006 is exactly <code>0x14000</code> bytes, and entry 0007's own leading TMD is <code>0x2c20</code> bytes with its tail TIMs at <code>0x2c24</code> / <code>0xae48</code> (<a href="../formats/prot.html">PROT</a>). See <a href="../reference/re-do-not-re-walk.html">do-not-re-walk</a>.</p>
