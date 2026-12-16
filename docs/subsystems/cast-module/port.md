@@ -4,8 +4,9 @@ Part of [cast modules](../cast-module.md): how both hosts run the band, and the 
 
 <a id="what-the-port-runs"></a>
 
-Both hosts (native `play-window` and the browser play page) run the band
-through one `World` seam, so a live cast reaches every routine below.
+Both hosts (native `play-window` and the browser play page) run the cast band through one `World` interface, so a live cast reaches every routine below. A module runs as a chain of numbered **arms**; a **pass** is one call of the module, covering a frame step of one to four vsyncs; and the **fold** is where the band applies a cast's damage.
+
+## Parts of the port
 
 | Piece | Where | What it does |
 |---|---|---|
@@ -14,18 +15,19 @@ through one `World` seam, so a live cast reaches every routine below.
 | Staging | `World::spawn_cast_module_fx` | seats the module's records as a move-VM scene (`SummonScene`) where each band's module first runs: the capture band's first `0x70` tick (noted by the pager `load_capture_archive`, the `0x6E` arm) and the summon stager's first tick (`0x801E4B1C`) |
 | Code | `cast_module_ticks`, `cast_arm_ticks`, `seru_magic_ticks`, `cast_fatal_decision` | one function per VA: dispatch bound, simulation-state writes, damage step (baked power, wrapper, clamp shape, `+0x10` accumulate, HP write, reaction stage, anim-rate write) and phase advance. `World::run_cast_module_code` drives them from the stager tick the action SM calls at states `0x34` / `0x35` / `0x36`, and from the capture band's `0x70` |
 | Camera and gates | `cast_module_camera` | [directors](camera.md) and countdown tables |
-| Damage | `World::cast_spell_on_slots_prepaid`, `World::run_cast_module_aoe` | the [one-owner rule](damage-draws.md#one-owner-per-hit) |
+| Damage | `World::cast_spell_on_slots_prepaid`, `World::run_cast_module_aoe` | [each hit is applied in one place](damage-draws.md#one-owner-per-hit) |
 | Caster clips | `CAPTURE_CASTER_STAGES`, `World::capture_stager_tick` | below |
 | Presentation calls | `cast_presentation`, `World::fire_cast_presentation` | fades, the colour and armed washes and CLUT copies, decoded per arm off the image and fired after the tick ([presentation calls](port-presentation.md)) |
 
 Left out, per function: the GPU-packet arms (except Theeder's, Swordie's,
 Slippery's rain and Cross Beam's, which are drawn), the camera arms of
 modules with no director (`capture_camera_director` names the ported ones), and the per-arm frame gating of bodies with no
-director or countdown table. PROT 0957's roulette sprites are the packet
-arm still owed. PROT 0916's light bands are drawn
+director or countdown table. PROT 0957's roulette sprites are the one packet arm not ported. PROT 0916's light bands are drawn
 ([its notes](notes-summon-holds.md#prot-0916-aluru)).
 
-**The shatter writers.** The `+0x1BA` word is `BattleActor::shatter`, carried
+## Shatter writers
+
+The `+0x1BA` word is `BattleActor::shatter`, carried
 to both hosts' draw by `BattleActorDrawPlan::shatter`
 ([`renderer.md`](../renderer.md#the-shatter-renderer-fun_80029888--fun_80029dd8)).
 Ported writers, one engine tick standing for one vsync of the frame product:
@@ -42,46 +44,49 @@ Ported writers, one engine tick standing for one vsync of the frame product:
 | Jedo arm 30 | `World::apply_summon_body_writes` (`JEDO_SHATTER_STEP_PER_TICK`) | every living monster, on a fight that is not scripted; the arm's exit kills them |
 | Spikefish arm 8 | `World::run_cast_module_code` (`SPIKEFISH_SHATTER_STEP_PER_TICK`) on the creature seat | on every pass, held or not, while the arm's countdown holds it |
 
-**Caster clips.** Most capture-class body ports carry the phase walk, the
+## Caster clips
+
+Most capture-class body ports carry the phase walk, the
 damage and the victim's reaction but not the body's
 `sb <literal>,0x1DA(<caster>)` sites. `CAPTURE_CASTER_STAGES` lists, per such
 body, the literals the caster is staged with and their sites;
 `World::capture_stager_tick` replays them at the head of phase `0x70`, each to
 its clip's end, before the module's arms run. A row that places its stores in
 their arms (`CasterStageRow::arms`) is staged instead on the tick that arm
-passes, and the arms run on while the clip plays - no module waits on the
-caster there. PROT 0938's Mystic Circle (`0x801F6CCC`) and PROT 0961
+passes, and the arms run on while the clip plays. These rows do so:
+
+- PROT 0938's Mystic Circle (`0x801F6CCC`) and PROT 0961
 (`0x801F6D58` / `0x801F6DE8`) store theirs in arm 1, behind its countdown
 gate, so Cort holds his idle through arm 1: the
 `cort_mystic_circle_mid_cast` and `cort_evolved_final_crisis_mid_cast`
 captures both read `+0x1D9 = 0` in arm 1, and the engine's caster body pair
-lands on retail's (`(11, 1040)` and `(23, 953)`). PROT 0960's Neo Star
-Slash (`0x801F6B98`) is the same shape: its clip `0x0A` sits behind arm 1's
+lands on retail's (`(11, 1040)` and `(23, 953)`). - PROT 0960's Neo Star Slash (`0x801F6B98`) is the same: its clip `0x0A` sits behind arm 1's
 gate (`bgtz v1,0x801F74B0` at `0x801F6B8C`), and
 `gaza2_card_neo_star_slash_mid_cast` reads Gaza on clip `0` with the word at
 `96`; staged at the head of the band, Gaza would crouch a whole arm early
-(`image` `.800` against `.996` staged on arm 1). PROT 0965's Doomsday
-stages clip `7` in arm 0 (`0x801F6B30`, with the `+0x1DC` bump), which has no
+(`image` `.800` against `.996` staged on arm 1). - PROT 0965's Doomsday stages clip `7` in arm 0 (`0x801F6B30`, with the `+0x1DC` bump), which has no
 gate, and runs on to arm 1 on the next pass while the clip plays: a retail
 film holds arm 1 from the pass after the commit with the clip at cursor `0`,
-and the clip ends as arm 3 begins. Staged at the head of the band, the module
-waited the whole clip (about `100` ticks) on arm 0, so every later arm ran
-that late and the clip was over by the time `cort_evolved_card_doomsday_mid_cast`
-(arm 1, clip `7` in its RAM) is filmed; arm 1's bare `sb zero,0x1da`
-(`0x801F6B94`) waits on the clip's end in both. Bodies whose ports stage the
+and the clip ends as arm 3 begins. Staged at the head of the band, the module would wait the whole clip (about `100` ticks) on arm 0, and the clip would be over by the time of `cort_evolved_card_doomsday_mid_cast` (arm 1, clip `7` in its RAM). Arm 1's `sb zero,0x1da` (`0x801F6B94`), stored without the bump, waits on the clip's end in both.
+
+Bodies whose ports stage the
 caster are not in it, nor are bodies that stage nothing on the caster in
 retail (`CAPTURE_BODIES_WITHOUT_CASTER_STAGE`). The table and the three clip
 routes a monster cast can take are on
 [`monster-animation.md`](../../formats/monster-animation.md#which-byte-a-cast-actually-plays).
 
-**When the fold lands.** A capture-class record is not in the spell catalog,
+## When the fold lands
+
+A capture-class record is not in the spell catalog,
 so the fold resolves the cast the way the arm did and seeds the roll with the
 module's baked `a0`. A body with no damage site (Glare, Fatal Decision) folds
 no damage. A phase-chain body folds on the tick its hit arm first runs, so the
 victim reacts where retail's does. Every other body folds at the band's exit
 into `0x50`, after the caster's stages and the module's arms.
 
-**PROT 0957's two bodies.** Its trampoline `0x801F9BA8` picks on the queued
+### PROT 0957's two bodies
+
+Its trampoline `0x801F9BA8` picks on the queued
 id: `0x76` to `0x801F798C`, `0x77` to `0x801F6A14`, anything else to the
 epilogue. The port routes on the same two ids.
 
@@ -111,12 +116,13 @@ seated monsters (`World::apply_glare_divide_split`), bounded by the same five
 monster seats; at the raw retail index a lone member's clone would land past
 the enemy row the target picker walks.
 
-## The seat walks
+<a id="the-seat-walks"></a>
 
-A module's hide and show loops are not one walk. Most run seats `0..7`
+## Hide and show loops
+
+Modules hide and show the seats with loops of different lengths. Most run seats `0..7`
 behind `sltiu 7` and an HP test (PROT 0955's `0x801F7114`, PROT 0956's
-`0x801F74A0`), so they never reach seat `7`, the fifth monster's: it keeps
-whatever it had through the cast. Others walk the party by `ctx[+0x00]` and the
+`0x801F74A0`), so they never reach seat `7`, the fifth monster's, which keeps its state through the cast. Others walk the party by `ctx[+0x00]` and the
 monster row by count, `3 .. 3 + ctx[+0x01]`, and those reach a fifth monster
 (Guilty Cross arm 0 at `0x801F6C44`, Curse All arms 0 and 4, Glare arm 1). Some
 party walks test the roster byte `0x8007BD10 + seat` instead of HP, so a fallen
@@ -128,7 +134,9 @@ the seven-seat walk.
 
 Guilty Cross's arm 5 show is a seven-seat walk while its arm 0 hide is a count
 walk, so a fifth monster stays hidden from arm 0 to the band's finalize
-(state `0x71`'s seat sweep). That is retail's, and the port keeps it.
+(state `0x71`'s seat sweep). That is retail behaviour, and the port keeps it.
+
+### Tints and turns on struck seats
 
 The party sweeps that tint each struck seat store the word after the hit, past
 an HP and Stone skip that runs ahead of it, so a seat the hit fells is still
@@ -151,26 +159,21 @@ turn, and only out of Stone (`0x801F8644..0x801F867C`). The fold-hit shadow
 checks every one ([retail-kernel
 differential](../../tooling/retail-kernel-differential/cast-walks.md#the-fold-on-the-hit-arm)).
 
-The capture-camera differential checks all of it: each cast runs on an engine
+The capture-camera differential checks all of these: each cast runs on an engine
 `World` beside the module image, and every seat's word and flag must agree on
 every pass while the two walk one phase
 ([retail-kernel differential](../../tooling/retail-kernel-differential/cast-walks.md#the-band-shadow)).
 
-## A fade takes its spawning frame's step
+<a id="a-fade-takes-its-spawning-frames-step"></a>
 
-A recording holds a fade spawned on a pass one frame step along its ramp by the time that
-frame is drawn, which is what `FUN_80024E80` handing a new actor to a list the frame is
-still walking would do (`capture`; the walk order is an inference). On a step-`4` arm that is
-four vsyncs: without it Slippery's arm-7 wash reads a step behind through arm 8. The
+## First step of a fade
+
+A fade that a pass spawns is already one frame step along its ramp when that frame is drawn. Recordings show it, and it is what `FUN_80024E80` handing a new actor to a list the frame is
+still walking would do (`capture`; the walk order is an inference). On a step-`4` arm that is four vsyncs; without it Slippery's arm-7 wash would read a step behind through arm 8. The
 presentation hook's exit-pass sites step at once, and so do the fades PROT 0966's tick body
-spawns on its passes (arms 2, 4, 10, 26 and 27, its arm-26 side fades included): unstepped,
-arm 2's `0x10`-frame red flash opens arm 3 on the template's own `(0xFF, 0x40, 0x40)`, a
-level retail never displays, and the cast's film reads arm 3 `.857` (`.960` stepped; arm 27
-`.837` against `.831`). Fades a part's stager calls do not:
-Juggernaut's read right unstepped, and a part tick can fall after the fade's in the walk.
-Theeder's arm 11 flash read a step ahead under the rule while the film's pairing counted
-counter runs; counted in wait ends it does not
-([cast-sequence oracle](../../tooling/cast-sequence-oracle/pairing.md#the-flip-on-a-wait-end)).
+spawns on its passes (arms 2, 4, 10, 26 and 27, its arm-26 side fades included): unstepped, arm 2's `0x10`-frame red flash would open arm 3 on the template's own `(0xFF, 0x40, 0x40)`, a level retail never displays. The cast's film reads arm 3 `.960` stepped against `.857`, and arm 27 `.837` against `.831`.
+
+Fades that a part's stager calls spawn do not step at once: Juggernaut's match unstepped, and a part tick can fall after the fade's in the walk. Theeder's arm 11 flash follows the rule when the film's pairs are counted in wait ends ([cast-sequence oracle](../../tooling/cast-sequence-oracle/pairing.md#the-flip-on-a-wait-end)).
 
 ## The creature seat
 
@@ -184,24 +187,20 @@ and exits (PROT 0905 polls in arm 3 and seats in arm 5).
 `zenoir_summon_mid_cast` holds phase 3 with slot 7 still empty (`+0x14C` zero,
 the seat at the origin), one arm short of its seat in arm 4. The arms are
 `cast_module_camera::module_seat_arm`. Viguro's seat sits in its stager
-(`FUN_801F7AF4`), which no `jal` in its image reaches: its part calls it
-through op `0x20` ([PROT 0909](notes-seru-late.md#prot-0909-viguro)), so it has no seat arm. The engine's
-stream is resident at once, so a module with a seat arm has its creature
+(`FUN_801F7AF4`), which no `jal` in its image reaches: its part calls it through op `0x20` ([PROT 0909](notes-seru-late.md#prot-0909-viguro)), so it has no seat arm.
+
+### When the creature is seated
+
+The engine's stream is resident at once, so a module with a seat arm has its creature
 requested as its phase reaches the arm, or as it leaves it where the arm drains its
 countdown ahead of the `jal` (`module_seat_arm::SEATS_ON_PASS`): each cast's
-`creature.csv` reads the seat's node first on the arm after. Seated on entry, those
-creatures stood up to a whole arm early with their clip already running. PROT
-0905's arm 5 is one (`bgez` at `0x801F7198`, the `jal` at `0x801F7284`): seated on
-entry, Vera hung in the white rise through the arm's 180-frame countdown that retail
-holds empty: the `0x83` film reads arm 5 at `.741` seated on entry and `.888` seated
-on the pass.
+`creature.csv` reads the seat's node first on the arm after. Seated on entry, those creatures would appear up to a whole arm early with their clip already running. PROT 0905's arm 5 is one (`bgez` at `0x801F7198`, the `jal` at `0x801F7284`): retail holds the arm's 180-frame countdown empty, and the `0x83` film reads arm 5 at `.888` seated on the pass and `.741` on entry.
+
 PROT 0912's arm 2 polls the stream ahead of its installer too (`0x801F6C24`), but seats
-its crystal records on the creature in the same pass, so the host stands the creature on
-entry and holds it behind the poll instead (`module_seat_arm::seat_behind_poll`): until
+its crystal records on the creature in the same pass, so the host seats the creature on entry and holds it behind the poll (`module_seat_arm::seat_behind_poll`): until
 the arm lets through it neither ticks nor draws, and no draw latches its node word. The
 `0x8A` recording's first creature row reads cursor `1` on the pass that leaves arm 2,
-four passes after the arm is entered; ticked from entry, Freed's clip ran four sixteenths
-ahead through arms 8 to 10, and arm 10 reads `.9999` for `.9927`. Grade `disassembly` +
+four passes after the arm is entered. Ticked from entry, Freed's clip would run four sixteenths ahead through arms 8 to 10 (arm 10 `.9927` against `.9999`). Grade `disassembly` +
 `capture`.
 The engine seats the creature in a high slot, and
 `World::battle_actor_draw_plan` hands that slot seat 7 so the tint pass
@@ -209,7 +208,9 @@ reaches it on both hosts.
 
 <a id="the-seat-pass-ticks-the-new-node"></a>
 
-**The seat pass ticks the new node.** The installer builds the creature's node inside the
+### First tick of the new node
+
+The creature takes its first animation step on the pass that seats it. The installer builds the creature's node inside the
 module's call on the frame driver's pass (`jal 0x80024C88` at `0x801F1D4C`), and the actor
 list's tick walk `FUN_8002519C` reaches it later in that pass, so the seat arm's own stores
 and the creature's first advance land on the seat pass. PROT 0934's arm 5 seats Ozma, sets
@@ -227,6 +228,8 @@ stagerless creature does: Cort's Mystic Circle recording (`chitei2_cort_pre_myst
 holds its creature at cursor `0` for 256 vsyncs from the seat, where a seat-pass tick
 advances it to `8` (strict film `.977` to `.976`); what holds it there is not traced.
 
+### First tint step
+
 The seat pass also eases the new node's colour word before its first draw.
 The frame driver `FUN_80046A20` calls the presentation tint SM `FUN_80050120`
 (`0x8004712C`) after the action SM (`0x80047048`) whose module call ran the
@@ -234,10 +237,11 @@ installer, and the actor list draws later still, so the installer's `+0x04 =
 -1` takes one ease step before the draw tick reads it. Un-eased, its three
 equal lanes pack to white, the outdoor-stage arm of the tint pass inverts that
 to a zero word, and the draw tick skips a zero word (`0x800481BC..0x800481CC`):
-on the grass stage Mule's creature drew a pass after retail's, which shows it on
-its seat pass (the `0x9B` recording's frame shown at vsync `651`). The engine
+on the grass stage Mule's creature would draw a pass after retail's, which shows it on its seat pass (the `0x9B` recording's frame shown at vsync `651`). The engine
 runs the creature's SM step behind the seat (`World::tick_battle_tint_sm`).
 Grade `disassembly` + `capture`.
+
+### What the installer writes
 
 The installer is one battle-overlay routine, shared by every module that
 seats a creature, and what it writes holds band-wide
@@ -252,11 +256,12 @@ seats a creature, and what it writes holds band-wide
 | playing clip `+0x1D9` | `0x801F1DD8` | `0` |
 | loop counter `+0x21B` / budget `+0x176` | - | not written: the clip is hung on the node without the commit, so no window is seeded ([the loop counter](#the-creatures-loop-counter-0x21b)) |
 
-So a creature first stands on its caster, wearing the caster's facing. The
-library states agree: `vera_summon_mid_cast` still holds the previous cast's
+A creature therefore first appears on its caster, with the caster's facing. The library states agree: `vera_summon_mid_cast` still holds the previous cast's
 Gizam on that cast's caster seat and facing (`(600, -775)`, `0xF13`), and
 `gimard_summon_visible` reads `+0x21D = 2` before the first commit and
 `gimard_burning_attack` `4` after it (the commit's decay, `0x8004B080`).
+
+### Stores by the seat arm
 
 Most seat arms then overwrite the seat on the same pass, straight after the
 `jal`. Where the stores are literals (a ground pair on the battle's own axes,
@@ -265,23 +270,20 @@ a facing, a height, a rate) the port carries them in
 seat from a heading (PROT 0903, 0904, 0905, 0907, 0908, 0910, 0916) the
 director carries it. Several arms also set their own rate: PROT 0922, 0927 and
 0966 freeze the creature (`0`), 0931, 0933 and 0934 seat it at `4`, 0924 and
-0925 at `8`, 0932 at `0x10`. PROT 0929 stores `-(0x80089120)`, the world
-anchor's Z, which the port keeps no twin of. Where the arm drains a countdown
+0925 at `8`, 0932 at `0x10`. PROT 0929 stores `-(0x80089120)`, the world anchor's Z, which the port does not keep.
+
+Where the arm drains a countdown
 ahead of the call (PROT 0905, 0907, 0911, 0915, 0923, 0929, 0932, 0934), or holds until a
 sweep word reaches its end (PROT 0928, `bne t0,v0` at `0x801F73B0`), the
 creature is seated on the arm's pass rather than as it is entered, and the
-port does so for all of them. So it does where a stream poll (`FUN_8003F2B8(1)`)
-gates the call on the module's CD poll arm (PROT 0910, 0913, 0914, 0933): seated on entry,
-Nova stood in the open through the drive's whole modelled wait, and Terra ran its clip
-through it, opening arm 6 four keyframes ahead of retail's (the `0x9F` film `.917`;
-seated on the pass with its hide, `sw zero,0x4` / `sb 0xFF,0x21C` at
-`0x801F6DAC` / `0x801F6DB0`, `.952`). PROT 0913's
-arm then seats its two vortex records and builds its shot on that seat, raises
+port does so for all of them. It does the same where a stream poll (`FUN_8003F2B8(1)`) gates the call on the module's CD poll arm (PROT 0910, 0913, 0914, 0933). Seated on entry, Nova would be visible through the drive's whole modelled wait, and Terra would run its clip through it and open arm 6 four keyframes ahead of retail's (the `0x9F` film `.917`; seated on the pass with its hide, `sw zero,0x4` / `sb 0xFF,0x21C` at `0x801F6DAC` / `0x801F6DB0`, `.952`).
+
+**PROT 0913.** The arm then seats its two vortex records and builds its shot on that seat, raises
 the floor clip `+0x42` to the busy word `1` (`0x801F6D70`), and only then steps
 the creature `sin / 24`, `cos / 24` along its facing (`0x801F6DC0..0x801F6E5C`,
-a signed divide by `24` through `0x2AAAAAAB`), so the camera stays on the caster
-until arm 4's pass reframes on the stepped seat. PROT 0928's arm seats its five parts on the
-creature at height `0` and `-0x40`, then stands it at `+0x36 = 0x300`,
+a signed divide by `24` through `0x2AAAAAAB`), so the camera stays on the caster until arm 4's pass reframes on the stepped seat.
+
+**PROT 0928.** The arm seats its five parts on the creature at height `0` and `-0x40`, then places it at `+0x36 = 0x300`,
 under the floor inside the planet those parts draw, and holds the red word
 `+0x04 = 0x3FF` under tint state `0xFF` at blend `0x1000`
 (`0x801F74F0..0x801F750C`); arm 5's pass lowers the state
@@ -289,11 +291,11 @@ under the floor inside the planet those parts draw, and holds the red word
 own colour. The arm also sets rate `8` and bumps the restage byte
 `+0x1DC`, which recommits clip 0 and seeds its window; arm 5's pass sets
 rate `4` and releases that window (`sb zero,0x21B` / `sh zero,0x176` at
-`0x801F75E0..0x801F75E4`), so clip 0 runs on to its natural end and arm 7's
-wait for clip 2 lands. Without the release the window rewound clip 0 on
-frames 0..1 for some two thousand vsyncs.
+`0x801F75E0..0x801F75E4`), so clip 0 runs on to its natural end and arm 7's wait for clip 2 completes. Without the release the window would rewind clip 0 on frames 0..1 for some two thousand vsyncs.
 
-A module that lets its creature go stores `+0x21C = 2` with `+0x225 = 2`
+### Fading the creature out
+
+A module that dismisses its creature stores `+0x21C = 2` with `+0x225 = 2`
 beside it on seat 7 (Gimard `0x801F75E4`, Vera `0x801F7BD8`, Nighto `0x801F7E5C`,
 Zenoir `0x801F7D94`, Viguro `0x801F78F8`, Mushura `0x801F7D98`, Barra `0x801F7FE4`,
 Palma `0x801F7CA8`, Ozma `0x801F9184`). The `+0x225` store opens arm 2's fade gate
@@ -305,8 +307,9 @@ drained defeat fade as well as the hide. The creature halts where its colour end
 pass as the seat (`0x801F6EB8..0x801F6EC0`), behind its CD poll, so Horn's creature
 holds its first frames until arm 4's way out shows it.
 
-The creature's clips are the cast record's own, not its archive twin's: the
-installer hands the record's part table to the node (`0x801F1DCC`) and scans
+### The creature's clips
+
+The creature's clips come from the cast's own record and not from the matching monster archive entry. The installer hands the record's part table to the node (`0x801F1DCC`) and scans
 its tags (`FUN_80054CB0(record, 4)`, `0x801F1D1C`). Only the TMD and texture
 pool match the archive; the clip sets differ in count, length, rate byte and
 root speed (Gimard's walk carries `56` in its record and `28` in the
@@ -372,12 +375,11 @@ A previous creature can leave the seat in the defeat fade (`+0x21C = 2`), and
 the tint pass `FUN_80050120` keeps running on seat 7 like any other. Its
 party fade-done reset (`+0x21C = 0`, `+0x1DA = 0`, `+0x1DC = 1`) is gated on
 the seat index (`sltiu v0,s2,0x3` at `0x80050330`), so it never touches the
-creature. Both matter to a clip-gated module: an engine seat that kept the
-stale fade and took the party reset lost the clip PROT 0907's arm 7 staged,
-arm 8 bumped `0` to `1` instead of `1` to `2`, and arm 10 held the band's
-`0x36` for good. Port: `World::seat_summon_actor`, `World::tick_battle_impact_fx`.
+creature. Both matter to a clip-gated module. A seat that kept the stale fade and took the party reset would lose the clip PROT 0907's arm 7 staged, arm 8 would bump `0` to `1` instead of `1` to `2`, and arm 10 would hold the band's `0x36` for good. Port: `World::seat_summon_actor`, `World::tick_battle_impact_fx`.
 
-Module stores in the Seru band (PROT 0903..0913):
+### Modules that use the counter
+
+In the Seru band (PROT 0903..0913):
 
 | Module | Address | Arm | Store |
 |---|---|---|---|
@@ -416,8 +418,7 @@ readers above are not ported.
 
 <a id="a-modules-fades-run-beside-the-bands"></a>
 
-The fade spawner `FUN_80024E80` takes a fresh pool actor per call, so a
-module's ramps run beside the summon band's flash. PROT 0905 (Vera) spawns a
+The fade spawner `FUN_80024E80` takes a fresh pool actor per call, so a module's fades run at the same time as the summon band's flash. PROT 0905 (Vera) spawns a
 white rise in arm 2 (`0x20` vsyncs, additive, held) and in arm 4 kills it and
 spawns a warm `(0xFF, 0xE0, 0x80)` and a blue `(0, 0x1F, 0x7F)` flash decaying
 to black. `vera_summon_mid_cast` holds the rise eight vsyncs in beside the
