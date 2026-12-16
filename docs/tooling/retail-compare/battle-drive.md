@@ -95,7 +95,7 @@ same state byte. Three refinements:
   a scan of the frame's depth peaks at `2150`, where the speed lines land too.
   Where the walker tasks chain across the lag they name it outright: the
   capture's three tasks end on `2150`, `2048` and `1945`
-  ([a shot that turns nothing](displayed-frame.md#a-shot-that-turns-nothing)),
+  ([shots without rotation](displayed-frame.md#a-shot-that-turns-nothing)),
   and the seat stands on `2150`.
 - **Label.** That pass is also the one the art-constant arm of the anim
   commit places and opens the art's name label on (`FUN_8004C650`, then

@@ -19,7 +19,7 @@ the parent runs the child again with `LEGAIA_DIAG_CAPTURE_TICK` set to it.
 The child is tick-locked, so the re-run walks the same frames. A party seat's
 clip-age gate and every capture-band hold take it, and a monster's
 magic-band clip age takes it where the gate shows another shot
-([a shot armed after the displayed frame](displayed-frame-shots.md#a-shot-armed-after-the-displayed-frame)). A load-window capture takes
+([shots armed after the displayed frame](displayed-frame-shots.md#a-shot-armed-after-the-displayed-frame)). A load-window capture takes
 it too (`SpanGate::Loading`, [the victory camera](../../subsystems/battle-round-loop.md#the-victory-camera)). A results frame opened
 inside the lag (`SpanGate::Results` with its hold `gp+0xA54` under the lag,
 `RetailBattle::results_opened_inside_lag`) takes it across the entry: the RAM
@@ -45,7 +45,7 @@ that retake alone. Three more pieces hold these frames:
   still. The win's RAM still holds the load window's stand-off, the wipe's one
   pass along the results table, each read off its one capture. Behind that
   origin the walker tasks name the wipe's frame
-  ([an arm halted inside its pass](#an-arm-halted-inside-its-pass)).
+  ([arm replaced within its pass](#an-arm-halted-inside-its-pass)).
 
 With the label the Done band's list wipe removes
 ([settled](../../reference/re-settled-threads/battle.md)), the wipe and the Gala finisher
@@ -55,14 +55,14 @@ rest keep the gate's own frame:
 | Gate | Why it keeps the RAM's frame |
 |---|---|
 | under `lag` ticks into its state | the displayed frame belongs to the state before, which the drive reaches on its own clock; taken back across the entry the `super_queue_*` captures read `0.327` against `0.654` at the gate |
-| a monster's clip age, the same shot | Tail Fire's hit rays run on the engine's own clock ([the frames either side of a gated capture](image.md#the-frames-either-side-of-a-gated-capture)); retaken, both `battle_gimard_tail_fire_*` frames read lower, and the monster strikes split both ways (`battle_jouind_gilium_lv3_strike` `.953` retaken against `.850`, `battle_vozz_gizam_strike` `.921` against `.964`) |
+| a monster's clip age, the same shot | Tail Fire's hit rays run on the engine's own clock ([the frames around a gated capture](image.md#the-frames-either-side-of-a-gated-capture)); retaken, both `battle_gimard_tail_fire_*` frames read lower, and the monster strikes split both ways (`battle_jouind_gilium_lv3_strike` `.953` retaken against `.850`, `battle_vozz_gizam_strike` `.921` against `.964`) |
 | `Landed` | retail sat on the CD wait with its glide long landed, and the engine's gate is the tick its own glide lands: the frames before it are mid-glide (`evil_medallion_rage_battle` `0.395` retaken against `0.913`) |
 | `DoneHold` | the Done band's captures part on where the replay left the bodies (`noa_levelup_fight_pre` reads lower retaken) |
 
 A retake that lands on the state's first pass is taken. The frame driver flips the state byte ahead of the node ticks in the same pass, so that pass draws the state's own clip, its keyframe 0 where the pass committed it ([battle-actor-rendering](../../subsystems/battle-actor-rendering.md#the-commits-clip-tag-ladder)). The rule that kept the gate's frame there was read off a replay whose idle commit drew the walk's advanced pose: a party seat's first strike-loop pass (`battle_garmel_party_noa_lizard_tail_open`) read `.615` retaken against `.940` at the gate. With the idle commit drawing keyframe 0 the same retake reads `1.000`, `battle_jou_party_noa_dragon_fangs_super_open` `.999`, and no battle state reads lower.
 
 The retake is counted in the child's ticks, and with the child in step with
-the seed ([the image child plays the same fight](battle-seeding.md#the-image-child-plays-the-same-fight)) those are the
+the seed ([the image child](battle-seeding.md#the-image-child-plays-the-same-fight)) those are the
 seed's ticks: the gate tick is the one the seed sampled, and the retake is
 `lag` ticks before it. `battle_melee_hit_spark` (frame step `3`, lag `6`)
 gates on child tick `536`, the seed's last, and retakes at `530`; a sweep of

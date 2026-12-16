@@ -188,7 +188,7 @@ that box, because the opening record took the player before the loop ran a
 pass at all. A seed that runs the loop at the seat picks brown, which shows
 through the semi-transparent sea, so the opening states start their record
 at the install pass
-([a record that took the player at the install pass](mid-script.md#a-record-that-took-the-player-at-the-install-pass)), and the
+([records that take the player at the install pass](mid-script.md#a-record-that-took-the-player-at-the-install-pass)), and the
 selector bit and the colour stay down as retail's do.
 
 <a id="a-pre-fight-flag-runs-the-entrys-post-battle-branch"></a>

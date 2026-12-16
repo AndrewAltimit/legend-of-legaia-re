@@ -399,4 +399,4 @@ bar is orange, not red.
 
 Port: `engine-ui::{menu_hp_ink, menu_hp_ink_with_status, menu_mp_ink}`; the
 party view structs carry `+0x12E` as `status`. The battle HUD's resolution of
-the same tiers is [battle readout tint law (the panel's sibling)](other-windows.md#battle-readout-tint-law-the-panels-sibling).
+the same tiers is [battle readout tint](other-windows.md#battle-readout-tint-law-the-panels-sibling).

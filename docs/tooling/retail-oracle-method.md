@@ -263,13 +263,13 @@ every baseline at the base revision and in the working tree, and fails on any
 value that moved the wrong way unless a ledger records that exact step with a
 reason. Ledger entries match one transition and are never removed, so the
 ledger is the history of what the ratchets gave back
-([a baseline may not loosen silently](ratchet-integrity.md#a-baseline-may-not-loosen-silently)).
+([edited baselines](ratchet-integrity.md#a-baseline-may-not-loosen-silently)).
 
 **The measurement never runs.** Oracles need data a continuous-integration
 runner does not have, so they skip when it is missing, and a skip reports as
 a pass. Count skips by reason on the machine that has the data, and fail a run
 in which a test skipped for want of an input that machine is supposed to hold
-([a skipped test is not a passed test](ratchet-integrity.md#a-skipped-test-is-not-a-passed-test)).
+([skipped tests](ratchet-integrity.md#a-skipped-test-is-not-a-passed-test)).
 
 A third thing defeats a test rather than a ratchet: **the test cannot fail, or
 fails for the wrong side.** Show that a passing test catches the defect it
@@ -324,7 +324,7 @@ Three rules make it a gate rather than a test suite:
 
 The differential is also the strongest provenance evidence this method has: a
 tag claiming a routine is checked by running that routine
-([a differential is evidence](port-provenance.md#a-differential-is-evidence)).
+([evidence from a differential](port-provenance.md#a-differential-is-evidence)).
 [One routine, end to end](../porting-by-reimplementation.md#one-routine-end-to-end)
 walks a small one, the bearing `FUN_80019B28`, from its instructions to its
 Rust and its test, with the defect the test found.

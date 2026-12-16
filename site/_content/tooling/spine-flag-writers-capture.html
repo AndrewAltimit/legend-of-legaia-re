@@ -141,7 +141,7 @@
   </table>
   <aside class="notice warn">
     <span class="notice-title">Attribute from resident bytes, not static dumps</span>
-    The static field-overlay image is wrong at the writer addresses (previous-occupant strata and aliasing - <a href="static-overlay-pipeline.html#a-small-overlay-does-not-clear-the-slot">a small overlay does not clear the slot</a>). Disassemble the bytes resident in a same-mode save state.
+    The static field-overlay image is wrong at the writer addresses (previous-occupant strata and aliasing - <a href="static-overlay-pipeline.html#a-small-overlay-does-not-clear-the-slot">leftover code after a small overlay</a>). Disassemble the bytes resident in a same-mode save state.
   </aside>
   <h3 id="bank-states">Bank a save state at each beat boundary</h3>
   <p>Each beat boundary is also a chance to close a gap in the state library. Save a PCSX-Redux state at pre-Zeto and pre/post-mist, then run <code>scripts/manage-states.py fingerprint</code> and <code>library</code> so the bracket is catalogued. Load states by fingerprint, not slot.</p>

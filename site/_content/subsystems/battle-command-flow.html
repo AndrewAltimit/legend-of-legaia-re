@@ -244,7 +244,7 @@
 
 <section class="doc-section" id="tutorial">
   <h2>The sparring tutorial (overlay 967)</h2>
-  <p>The &ldquo;how to fight&rdquo; boxes of the Tetsu sparring fight come from one stage overlay: per-stage battle code that the battle loader pages in only when the battle-stage id is non-zero (<a href="battle.html#scene-loader">loading the fight</a>).</p>
+  <p>The &ldquo;how to fight&rdquo; boxes of the Tetsu sparring fight come from one stage overlay: per-stage battle code that the battle loader pages in only when the battle-stage id is non-zero (<a href="battle.html#scene-loader">loading</a>).</p>
     <p>Its hook <code>FUN_801F6B70</code> is indexed by <code>ctx[+0x06]</code>. Nine slots of its table are used, for the command-flow states above except the magic window. The tutorial covers attacks, items, Spirit and Hyper Arts, but not magic.</p>
   <p>The hook table and all the prompt strings are in this overlay. The battle script, the MES text and the battle overlay contain none of them.</p>
   <h3>Party</h3>

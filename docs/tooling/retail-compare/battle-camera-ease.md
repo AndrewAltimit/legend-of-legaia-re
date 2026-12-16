@@ -305,7 +305,7 @@ strike in the library they read the arrival's idle, committed one pass before
 the strike: entry `0` at cursor `0` on the displayed slot, `24` on the next,
 the strike entry at `0` on the live one (`battle_noaru_gilium_lv2_strike`'s
 Gilium `0`, `0` / `0`, `24` / `8`, `0`). The cursor walk back
-([the keyframe each body stands on](battle-history.md#the-keyframe-each-body-stands-on)) cannot see across a commit, so
+([the keyframe of each body](battle-history.md#the-keyframe-each-body-stands-on)) cannot see across a commit, so
 the image child poses the attacker on the ring's entry and cursor, resolved
 through the record's entry array `*(0x801C9348 + (slot - 3) * 4) + 0x4C`, and
 stands it on the position ring's displayed pair

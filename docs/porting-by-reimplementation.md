@@ -15,8 +15,7 @@ recompilation of the same game. *Retail* on this page means the original game as
 it was sold.
 
 The user supplies the disc, no Sony-owned bytes are committed or shipped, and
-the engine extracts what it needs at runtime ([legal
-posture](subsystems/engine.md#legal-posture)).
+the engine extracts what it needs at runtime ([legal boundary](subsystems/engine.md#legal-posture)).
 
 ## Contents
 
@@ -225,8 +224,7 @@ The project does not call this "clean-room". That term means two separate teams,
 and here the same people read the Ghidra output and write the Rust. The rules it
 does enforce can be checked: the dumps in `ghidra/scripts/funcs/` stay reference
 material and are never committed, no Sony-derived bytes are committed, and no
-code is mechanically translated ([legal
-posture](subsystems/engine.md#legal-posture)).
+code is mechanically translated ([legal boundary](subsystems/engine.md#legal-posture)).
 
 <a id="the-methods-complement-each-other"></a>
 
@@ -1005,9 +1003,7 @@ audits easier, because most claims that turn out to be false are graded
 A test can only fail on what its author thought to check. Three other cases also
 pass without showing that the port matches retail:
 
-- A disc-gated test that does not find its input reports `ok` ([a skipped test
-  is not a passed
-  test](tooling/ratchet-integrity.md#a-skipped-test-is-not-a-passed-test)).
+- A disc-gated test that does not find its input reports `ok` ([skipped tests](tooling/ratchet-integrity.md#a-skipped-test-is-not-a-passed-test)).
 - A comparison may be unable to disagree. `pcm_oracle`'s "retail" window is the
   engine's own mixer, set up from a snapshot. [Real retail
   PCM](subsystems/audio/pcm.md) records the emulator's actual output instead.

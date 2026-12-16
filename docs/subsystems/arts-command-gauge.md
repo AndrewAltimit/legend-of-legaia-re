@@ -32,7 +32,7 @@ Every address is for the USA release. All of them are collected in the [address 
 - [Leaving state `0x50`](#leaving-state-0x50)
 - [The auto command string](#the-auto-command-string)
 - [Status limb gating](#status-limb-gating)
-- [Where the cost comes from](#where-the-cost-comes-from)
+- [Writer of the cost byte](#where-the-cost-comes-from)
 - [Execution path](#execution-path)
 - [Restoring the animation rate after an action](#restoring-the-animation-rate-after-an-action)
 - [What an art costs in AP](#what-an-art-costs-in-ap)

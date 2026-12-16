@@ -112,7 +112,7 @@
   <details class="disclosure">
     <summary>Hub states</summary>
     <div class="disclosure-body">
-      <p>The hub&rsquo;s state byte indexes a jump table; an <strong>arm</strong> is one case of it. Fourteen of the 51 jump-table entries are real; the other 37 go to the default arm. Holds are counted in ticks, frames at the normal cadence (<a href="#hub-screens">the hub screens and their timing</a>). Every state but <code>0x32</code> ends by re-packing <code>(course, round)</code> into the word.</p>
+      <p>The hub&rsquo;s state byte indexes a jump table; an <strong>arm</strong> is one case of it. Fourteen of the 51 jump-table entries are real; the other 37 go to the default arm. Holds are counted in ticks, frames at the normal cadence (<a href="#hub-screens">the hub screens and timing</a>). Every state but <code>0x32</code> ends by re-packing <code>(course, round)</code> into the word.</p>
       <div class="table-wrap">
       <table class="compact">
         <thead><tr><th>State</th><th>Screen</th><th>What it does</th><th>Next</th></tr></thead>

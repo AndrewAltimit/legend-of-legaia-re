@@ -119,7 +119,7 @@
       <tr><td><code>+7</code></td><td>u8</td><td>-</td><td>padding: the walker <code>FUN_801E0088</code>, the atlas's one reader, loads <code>+0..+4</code> and <code>+6</code> and never <code>+7</code></td></tr>
     </tbody>
   </table></div>
-  <p>The texel rectangle is <code>(u, v)..(u+w-1, v+h-1)</code> inside the page. The atlas carries only VRAM coordinates; the pixels are blitted at battle load (<a href="#effect-texels">where the pixels come from</a>).</p>
+  <p>The texel rectangle is <code>(u, v)..(u+w-1, v+h-1)</code> inside the page. The atlas carries only VRAM coordinates; the pixels are blitted at battle load (<a href="#effect-texels">pixel sources</a>).</p>
   <aside class="callout callout-trap"><p class="callout-title"><code>0x7680</code></p>
     <p>The u16 at <code>+4</code> is the <strong>CLUT</strong> and the byte at <code>+6</code> is the <strong>tpage</strong> (emit at about <code>0x801E0980</code>). The common value <code>0x7680</code>, read as a CBA, decodes to framebuffer <code>(0, 474)</code>, an effect-CLUT row. The real page byte is e.g. <code>0x25</code> = page <code>(320, 0)</code>, 4bpp.</p>
     <p>Swapping the two fields gives the reading "billboards sample page <code>(0,0)</code> at 8bpp", which is wrong. Engine type: <code>engine-vm</code> <code>SpriteAtlasEntry</code>.</p></aside>

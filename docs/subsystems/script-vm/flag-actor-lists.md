@@ -49,7 +49,7 @@ over the handler identity `engine-field::actor_handler::ActorHandler`.
 
 A
 `0x1F <text> 0x00` dialogue line is one decoded stride to the walk
-([text segments and pickers are strides of the stream](man-format.md#text-segments-and-pickers-are-strides-of-the-stream)), so its
+([text segments and pickers](man-format.md#text-segments-and-pickers-are-strides-of-the-stream)), so its
 letters mint nothing. The problem is text the walk *lands in*: unframed prose,
 a data table, a record entered mid-op. The US build's text is plain ASCII and
 the wide flag ops land exactly on the letter ranges - `Set` leads

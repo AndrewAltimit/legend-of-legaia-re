@@ -280,8 +280,7 @@ implements. Levels 4 to 6 look at behaviour as a player sees it, in the
 situations that were recorded. The differential is the first level that runs the
 original's own code, and the only one that can test inputs that appear in no
 recording. It also confirms level 2: the provenance checker reports an address
-as verified when a differential has run it ([a differential is
-evidence](port-provenance.md#a-differential-is-evidence)).
+as verified when a differential has run it ([evidence from a differential](port-provenance.md#a-differential-is-evidence)).
 
 It has found errors that the other checks missed. These ports matched their
 dumps when read, had the right tag and passed their own unit tests, and still

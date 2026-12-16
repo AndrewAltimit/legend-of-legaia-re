@@ -162,7 +162,7 @@ LEGAIA_SAVES_LIBRARY=... LEGAIA_EXTRACTED_DIR=... \
     <dt><code>LEGAIA_RC_CHILD_CMD=1</code></dt><dd>Prints the whole command line, enough to re-run the child by hand from its work directory.</dd>
     <dt><code>LEGAIA_RC_ENV_OVERRIDE="K=V;K=V"</code></dt><dd>Replaces seat variables after the seat is computed, an empty value removing one. Entries split on newlines, and on a <code>;</code> only where an assignment (<code>NAME=</code>) follows it, so a seat value that is itself a <code>;</code>-joined list (<code>LEGAIA_SEAT_DANCE_PROPS</code>) passes whole.</dd>
   </dl>
-  <p>A sweep of one value under <code>--fresh --filter =&lt;label&gt;</code> says which seat moves a frame before any seat code changes; the Done-arm camera walk back (<a href="retail-compare-divergence.html#an-ease-out-camera-carries-its-history">an ease-out camera carries its history</a>) was found by sweeping the displayed yaw this way. The override is a probe only: the cache keys on every <code>LEGAIA_*</code> variable, so an override run never feeds a normal one.</p>
+  <p>A sweep of one value under <code>--fresh --filter =&lt;label&gt;</code> says which seat moves a frame before any seat code changes; the Done-arm camera walk back (<a href="retail-compare-divergence.html#an-ease-out-camera-carries-its-history">ease-out cameras</a>) was found by sweeping the displayed yaw this way. The override is a probe only: the cache keys on every <code>LEGAIA_*</code> variable, so an override run never feeds a normal one.</p>
   <h4 id="run-gate-late">Frame phase and missing draws</h4>
   <p><code>LEGAIA_CAPTURE_GATE_LATE=&lt;ticks&gt;</code>, through the override, takes a gated frame that many world ticks after its gate first opens, every seed and drive still running (a display-lag retake counts back from the later tick). It asks whether a residual is the frame&rsquo;s phase or a draw the engine lacks. The Flying Knee stills answer it both ways:</p>
   <div class="table-wrap">
@@ -205,7 +205,7 @@ LEGAIA_SAVES_LIBRARY=... LEGAIA_EXTRACTED_DIR=... \
     <dt><code>LEGAIA_RC_NO_PINS=1</code></dt><dd>Drops <code>BATTLE_RNG_PINS</code>: each state scores its first reaching list stream.</dd>
   </dl>
   <p>The camera trace says which component of a framing misses its endpoint and which input put it there: a heading, a body pair, a yaw counter. The position trace replays how the combatants got where they stand.</p>
-  <p>A run seeded from an undrifted capture (one whose push the seed took back, under <a href="retail-compare-battle-seed.html#a-push-the-capture-already-holds">a push the capture already holds</a>) names the ground it was seeded on in its drift, and the capture&rsquo;s own pairs in the trace.</p>
+  <p>A run seeded from an undrifted capture (one whose push the seed took back, under <a href="retail-compare-battle-seed.html#a-push-the-capture-already-holds">pushes already applied</a>) names the ground it was seeded on in its drift, and the capture&rsquo;s own pairs in the trace.</p>
 </section>
 
 <section class="doc-section" id="ratchet" data-doc="the-ratchet">
@@ -379,11 +379,11 @@ LEGAIA_SAVES_LIBRARY=... LEGAIA_EXTRACTED_DIR=... \
 
   <p>That page&rsquo;s seeding section has five parts:</p>
   <ul class="bullets">
-    <li><a href="retail-compare-seeding.html#seed-state-channels">How the state channels are seeded</a>: the headless half, which measures every channel but the frame - the card-load resume, the camera snap, the standing seat, the frame-step hand-over and a <code>--flags-first</code> diagnostic arm.</li>
-    <li><a href="retail-compare-seeding.html#seed-image-child">How the image channel is seeded</a>: the <code>play-window</code> child that renders the frame, seeded the same way as the headless side.</li>
-    <li><a href="retail-compare-seeding.html#what-seeding-does-not-carry">What seeding does not carry</a>: script progress outside a running record, actor state and timing, each an instrument limit rather than an engine verdict, with the harness seats that cover part of each.</li>
-    <li><a href="retail-compare-seeding.html#seed-histories">Histories the seed holds or copies from the capture</a>: the catalogue of clocks and random histories that ran in retail between the scene entry and the capture, from script counters and the <code>rand()</code> seed to palette cyclers, fog sheets, clip cursors and attached lights.</li>
-    <li><a href="retail-compare-seeding.html#both-halves-run-retail-faithful">Both halves run retail-faithful</a>: the image child and the headless seeds stand on one retail pin, so the frame and the scored channels come from one realisation of the game.</li>
+    <li><a href="retail-compare-seeding.html#seed-state-channels">State channels</a>: the headless half, which measures every channel but the frame - the card-load resume, the camera snap, the standing seat, the frame-step hand-over and a <code>--flags-first</code> diagnostic arm.</li>
+    <li><a href="retail-compare-seeding.html#seed-image-child">Image channel</a>: the <code>play-window</code> child that renders the frame, seeded the same way as the headless side.</li>
+    <li><a href="retail-compare-seeding.html#what-seeding-does-not-carry">Limits of seeding</a>: script progress outside a running record, actor state and timing, each an instrument limit rather than an engine verdict, with the harness seats that cover part of each.</li>
+    <li><a href="retail-compare-seeding.html#seed-histories">Values held or copied from the capture</a>: the catalogue of clocks and random histories that ran in retail between the scene entry and the capture, from script counters and the <code>rand()</code> seed to palette cyclers, fog sheets, clip cursors and attached lights.</li>
+    <li><a href="retail-compare-seeding.html#both-halves-run-retail-faithful">Retail-faithful mode</a>: the image child and the headless seeds stand on one retail pin, so the frame and the scored channels come from one realisation of the game.</li>
   </ul>
 </section>
 
@@ -392,11 +392,11 @@ LEGAIA_SAVES_LIBRARY=... LEGAIA_EXTRACTED_DIR=... \
   <p>A field capture taken while a spawned script record runs is not sampled a fixed window after the entry. The seed reads where that record stood off the state and runs the engine until its own copy of the record stands in the same place. The <a href="retail-compare-seeding.html#mid-script">mid-script section of Seeding and state kinds</a> covers what is read, the rule for &ldquo;the same place&rdquo; and its special cases, which frame the image child takes, and the three drives that get the engine there.</p>
 
   <ul class="bullets">
-    <li><a href="retail-compare-seeding.html#ms-what-the-state-holds">What a mid-script state holds</a>: the fields of the record&rsquo;s context that the seed reads off the actor lists.</li>
-    <li><a href="retail-compare-seeding.html#ms-the-gate">The gate: when the engine stands where retail stood</a>: the rule, and its special cases for a one-frame PC, a dialogue box, a picker, a glide, a walk&rsquo;s wait, a timed BGM release and a capture parked right after a scene change.</li>
-    <li><a href="retail-compare-seeding.html#ms-displayed-frame">The frame is gated two game frames earlier than the RAM</a>: which instant the image child takes.</li>
-    <li><a href="retail-compare-seeding.html#ms-drives">Three drives get the engine to the gate</a>: resuming a record the card load does not start, engaging a placement or an object, and paging dialogue.</li>
-    <li><a href="retail-compare-seeding.html#a-record-that-took-the-player-at-the-install-pass">A record that took the player at the install pass</a>: a cutscene that starts before the scene&rsquo;s per-frame script loop has run once.</li>
+    <li><a href="retail-compare-seeding.html#ms-what-the-state-holds">Mid-script states</a>: the fields of the record&rsquo;s context that the seed reads off the actor lists.</li>
+    <li><a href="retail-compare-seeding.html#ms-the-gate">The gate</a>: the rule, and its special cases for a one-frame PC, a dialogue box, a picker, a glide, a walk&rsquo;s wait, a timed BGM release and a capture parked right after a scene change.</li>
+    <li><a href="retail-compare-seeding.html#ms-displayed-frame">Frame gate</a>: which instant the image child takes.</li>
+    <li><a href="retail-compare-seeding.html#ms-drives">Reaching the gate</a>: resuming a record the card load does not start, engaging a placement or an object, and paging dialogue.</li>
+    <li><a href="retail-compare-seeding.html#a-record-that-took-the-player-at-the-install-pass">Records that take the player at the install pass</a>: a cutscene that starts before the scene&rsquo;s per-frame script loop has run once.</li>
   </ul>
 </section>
 
@@ -458,22 +458,22 @@ LEGAIA_SAVES_LIBRARY=... LEGAIA_EXTRACTED_DIR=... \
   <p>The catalogue is split where the work splits. <a href="retail-compare-battle-seed.html">What a battle capture holds</a> is the history the seed copies or takes back, one entry per piece:</p>
   <ul class="bullets cols-2">
     <li><a href="retail-compare-battle-seed.html#seeding-the-fight">Seeding the fight</a></li>
-    <li><a href="retail-compare-battle-seed.html#the-seat-order-is-the-captures">The seat order is the capture&rsquo;s</a></li>
+    <li><a href="retail-compare-battle-seed.html#the-seat-order-is-the-captures">Seat order</a></li>
     <li><a href="retail-compare-battle-seed.html#the-stream-at-the-entry">The stream at the entry</a></li>
-    <li><a href="retail-compare-battle-seed.html#the-image-child-plays-the-same-fight">The image child plays the same fight</a></li>
-    <li><a href="retail-compare-battle-seed.html#where-the-combatants-stand">Where the combatants stand</a></li>
-    <li><a href="retail-compare-battle-seed.html#hud-glides-the-capture-had-landed">HUD glides the capture had landed</a></li>
+    <li><a href="retail-compare-battle-seed.html#the-image-child-plays-the-same-fight">Image child</a></li>
+    <li><a href="retail-compare-battle-seed.html#where-the-combatants-stand">Positions of the combatants</a></li>
+    <li><a href="retail-compare-battle-seed.html#hud-glides-the-capture-had-landed">Landed HUD glides</a></li>
     <li><a href="retail-compare-battle-seed.html#an-open-arts-list">An open arts list</a></li>
-    <li><a href="retail-compare-battle-seed.html#a-push-the-capture-already-holds">A push the capture already holds</a></li>
-    <li><a href="retail-compare-battle-seed.html#a-recentre-the-capture-already-holds">A recentre the capture already holds</a></li>
+    <li><a href="retail-compare-battle-seed.html#a-push-the-capture-already-holds">Pushes already applied</a></li>
+    <li><a href="retail-compare-battle-seed.html#a-recentre-the-capture-already-holds">Recentring already applied</a></li>
     <li><a href="retail-compare-battle-seed.html#the-ground-at-the-phase">The ground at the phase</a></li>
-    <li><a href="retail-compare-battle-seed.html#combatants-that-had-already-acted">Combatants that had already acted</a></li>
-    <li><a href="retail-compare-battle-seed.html#the-mystic-shield-a-capture-already-holds">The Mystic Shield a capture already holds</a></li>
-    <li><a href="retail-compare-battle-seed.html#parts-a-module-seats-on-every-pass">Parts a module seats on every pass</a></li>
-    <li><a href="retail-compare-battle-seed.html#a-turning-effect-parts-banks-are-a-clock">A turning effect part&rsquo;s banks are a clock</a></li>
-    <li><a href="retail-compare-battle-seed.html#the-effect-pools-billboards-are-stream-history">The effect pool&rsquo;s billboards are stream history</a></li>
-    <li><a href="retail-compare-battle-seed.html#the-double-buffers-phase-is-a-draw-tick-phase">The double buffer&rsquo;s phase is a draw-tick phase</a></li>
-    <li><a href="retail-compare-battle-seed.html#the-keyframe-each-body-stands-on">The keyframe each body stands on</a></li>
+    <li><a href="retail-compare-battle-seed.html#combatants-that-had-already-acted">Combatants with a finished turn</a></li>
+    <li><a href="retail-compare-battle-seed.html#the-mystic-shield-a-capture-already-holds">Mystic Shield</a></li>
+    <li><a href="retail-compare-battle-seed.html#parts-a-module-seats-on-every-pass">Parts seated on every pass</a></li>
+    <li><a href="retail-compare-battle-seed.html#a-turning-effect-parts-banks-are-a-clock">Rotation of turning effect parts</a></li>
+    <li><a href="retail-compare-battle-seed.html#the-effect-pools-billboards-are-stream-history">Effect pool billboards</a></li>
+    <li><a href="retail-compare-battle-seed.html#the-double-buffers-phase-is-a-draw-tick-phase">Double buffer phase</a></li>
+    <li><a href="retail-compare-battle-seed.html#the-keyframe-each-body-stands-on">Keyframe of each body</a></li>
     <li><a href="retail-compare-battle-seed.html#hits-already-landed">Hits already landed</a></li>
     <li><a href="retail-compare-battle-seed.html#the-shot-an-earlier-actor-left">The shot an earlier actor left</a></li>
     <li><a href="retail-compare-battle-seed.html#rewards-already-granted">Rewards already granted</a></li>
@@ -494,11 +494,11 @@ LEGAIA_SAVES_LIBRARY=... LEGAIA_EXTRACTED_DIR=... \
   <p>A menu-class capture (mode <code>0x17</code>) names the screen it is on in the menu overlay&rsquo;s sub-screen word <code>DAT_801E46A4</code> (<a href="../subsystems/save-screen-internals.html#sub-screen-function-pointer-table">save screen</a>). What the corpus does with the capture follows from that word: a pause-menu screen is reached by pressing the pad, a script-entered screen is armed the way its script arms it, and a capture with the word clear belongs to the title screen.</p>
   <p>The cases are worked through in the <a href="retail-compare-seeding.html#menu">menu section of Seeding and state kinds</a>:</p>
   <ul class="bullets">
-    <li><a href="retail-compare-seeding.html#menu-pause-screens">The pause menu&rsquo;s screens are driven through the pad</a>, and <a href="retail-compare-seeding.html#menu-past-confirm">past a row&rsquo;s confirm, the press path reads the state</a>;</li>
-    <li><a href="retail-compare-seeding.html#menu-script-entered">script-entered screens are armed, not driven</a> (the casino prize exchange and the gold shops);</li>
-    <li><a href="retail-compare-seeding.html#menu-map-display">the map display classes as a menu</a>;</li>
-    <li><a href="retail-compare-seeding.html#menu-title">a capture with the word clear is the title screen&rsquo;s</a>, and its <a href="retail-compare-seeding.html#card-screens">card screens</a> have a pixel-test channel of their own;</li>
-    <li><a href="retail-compare-seeding.html#menu-staging-source">a pause menu&rsquo;s camera target comes from the capture it was opened from</a>.</li>
+    <li><a href="retail-compare-seeding.html#menu-pause-screens">Pause menu screens</a>, and <a href="retail-compare-seeding.html#menu-past-confirm">after a row's confirm</a>;</li>
+    <li><a href="retail-compare-seeding.html#menu-script-entered">screens opened by a script</a> (the casino prize exchange and the gold shops);</li>
+    <li><a href="retail-compare-seeding.html#menu-map-display">the map display</a>;</li>
+    <li><a href="retail-compare-seeding.html#menu-title">captures of the title screen</a>, and its <a href="retail-compare-seeding.html#card-screens">card screens</a> have a pixel-test channel of their own;</li>
+    <li><a href="retail-compare-seeding.html#menu-staging-source">camera target of a pause menu</a>.</li>
   </ul>
 </section>
 
@@ -521,7 +521,7 @@ LEGAIA_SAVES_LIBRARY=... LEGAIA_EXTRACTED_DIR=... \
   <ul class="bullets">
     <li><a href="retail-compare-seeding.html#mg-slot-machine">the slot machine</a>, <a href="retail-compare-seeding.html#mg-fishing">fishing</a>, <a href="retail-compare-seeding.html#mg-baka-fighter">the Baka Fighter</a> and <a href="retail-compare-seeding.html#mg-dance">the dance</a>, each with the state words that name a seedable phase;</li>
     <li><a href="retail-compare-seeding.html#mg-dance-hall-seats">the harness seats the dance hall&rsquo;s light show takes</a>;</li>
-    <li><a href="retail-compare-seeding.html#mg-unseeded">what stays unseeded, and what each needs</a>.</li>
+    <li><a href="retail-compare-seeding.html#mg-unseeded">values that are not seeded</a>.</li>
   </ul>
 </section>
 
@@ -554,7 +554,7 @@ LEGAIA_SAVES_LIBRARY=... LEGAIA_EXTRACTED_DIR=... \
   </table>
   </div>
   <ul class="bullets">
-    <li><strong><code>footing</code></strong> is not scored while a script holds retail&rsquo;s player height (<a href="retail-compare-divergence.html#a-script-held-height-is-not-a-footing">a script-held height is not a footing</a>).</li>
+    <li><strong><code>footing</code></strong> is not scored while a script holds retail&rsquo;s player height (<a href="retail-compare-divergence.html#a-script-held-height-is-not-a-footing">script-held height</a>).</li>
     <li><strong><code>camera</code></strong> tolerances: pitch and yaw 1 within 16, 0 at 256, wrapped; <code>H</code> 1 within 4, 0 at 128; each eye word and each focus word 1 within 16, 0 at 1024. The parts are scored against the live pose or, on a field state, the <a href="retail-compare-divergence.html#a-poked-player-keeps-the-arrival-focus">staging descriptor</a>, whichever the engine stands nearer.</li>
     <li><strong><code>npcs</code></strong> per placement: 0 when one side parks it on the off-map seat and the other draws it; exact coordinates when both park it; otherwise its <code>(X, Z)</code> distance, 1 within 8, 0 at 128.</li>
     <li><strong><code>bgm</code></strong> reads the engine&rsquo;s word through <code>SceneHost::bgm_track_word</code>, the park sentinel <code>0x1000</code> included. The detail marks a held track on either side (<a href="retail-compare-divergence.html#a-held-track">a held track</a>).</li>
@@ -657,7 +657,7 @@ LEGAIA_SAVES_LIBRARY=... LEGAIA_EXTRACTED_DIR=... \
 
   <h4 id="img-accuracy-mode">Drawing for the comparison</h4>
   <p>Because the channel is the accuracy metric, the child runs with <code>--retail --psx-render</code>: PSX mode on the <a href="../subsystems/renderer-port.html#the-native-target">native target</a>. Every pass is drawn at the display&rsquo;s own <code>320 &times; 240</code>, with retail&rsquo;s vertex snap, fill rule, texel rounding and dither. Its capture is the native frame, compared pixel for pixel with the crop.</p>
-  <p>A state made in PCSX-Redux is the one exception to the console&rsquo;s rules. That emulator&rsquo;s software GPU differs from the console in four ways (<a href="retail-compare-divergence.html#a-pcsx-redux-frame-keeps-what-the-console-floors">a PCSX-Redux frame keeps what the console floors</a>):</p>
+  <p>A state made in PCSX-Redux is the one exception to the console&rsquo;s rules. That emulator&rsquo;s software GPU differs from the console in four ways (<a href="retail-compare-divergence.html#a-pcsx-redux-frame-keeps-what-the-console-floors">colour rounding in PCSX-Redux</a>):</p>
   <ul class="bullets">
     <li>it takes the texel without the console&rsquo;s half-texel bias;</li>
     <li>it <a href="../subsystems/renderer-port.html">walks a flat-shaded quad along its outline</a> instead of splitting it;</li>
@@ -724,13 +724,13 @@ LEGAIA_SAVES_LIBRARY=... LEGAIA_EXTRACTED_DIR=... \
   <p><a href="retail-compare-image.html">Image channel instruments</a> holds the rest of the channel: the smoke tier that guards the render modes the score never uses, the tools for telling one frame&rsquo;s differences apart, and the catalogue of what a battle drive takes back so that its frame is the one the display showed.</p>
   <ul class="bullets cols-2">
     <li><a href="retail-compare-image.html#the-smoke-tier">The smoke tier</a></li>
-    <li><a href="retail-compare-image.html#a-box-on-screen-while-the-record-runs-on">A box on screen while the record runs on</a></li>
-    <li><a href="retail-compare-image.html#native-frames-show-what-the-box-filter-hid">Native frames show what the box filter hid</a></li>
-    <li><a href="retail-compare-image.html#a-black-band-across-the-top-is-a-readback-race">A black band across the top is a readback race</a></li>
-    <li><a href="retail-compare-image.html#one-binary-one-frame">One binary, one frame</a></li>
+    <li><a href="retail-compare-image.html#a-box-on-screen-while-the-record-runs-on">Text box during a running record</a></li>
+    <li><a href="retail-compare-image.html#native-frames-show-what-the-box-filter-hid">Native size and the box filter</a></li>
+    <li><a href="retail-compare-image.html#a-black-band-across-the-top-is-a-readback-race">Black band from a readback race</a></li>
+    <li><a href="retail-compare-image.html#one-binary-one-frame">Repeatability of a frame</a></li>
     <li><a href="retail-compare-image.html#comparing-a-frame-draw-by-draw">Comparing a frame draw by draw</a></li>
-    <li><a href="retail-compare-image.html#the-frames-either-side-of-a-gated-capture">The frames either side of a gated capture</a></li>
-    <li><a href="retail-compare-image.html#a-drives-frame-is-the-one-the-display-showed">A drive&rsquo;s frame is the one the display showed</a></li>
+    <li><a href="retail-compare-image.html#the-frames-either-side-of-a-gated-capture">Frames around a gated capture</a></li>
+    <li><a href="retail-compare-image.html#a-drives-frame-is-the-one-the-display-showed">Frame of a drive</a></li>
   </ul>
 </section>
 
@@ -753,7 +753,7 @@ LEGAIA_SAVES_LIBRARY=... LEGAIA_EXTRACTED_DIR=... \
       <tr><td>flags <code>+sys</code> / <code>-sys</code> one bit apart inside <code>0x19B..0x1AA</code></td><td>the entry script&rsquo;s one-hot region selector, re-evaluated at the seat</td><td><a href="retail-compare-divergence.html#the-region-selector-band-and-the-entry-order">The region selector band</a></td></tr>
       <tr><td><code>view_window</code> at <code>0</code> beside that selector pair</td><td>the same pass: each selector arm applies its own op <code>0x46</code> window, which the band hold lands with the bit</td><td><a href="retail-compare-divergence.html#the-region-selector-band-and-the-entry-order">The region selector band</a></td></tr>
       <tr><td>a room or selector bit down in the engine only, the system script&rsquo;s PC never moving off its loop head</td><td>the system context halted, or a record holding the player from the landing: a pre-fight flag, or a halt nothing clears</td><td><a href="retail-compare-divergence.html#a-pre-fight-flag-runs-the-entrys-post-battle-branch">A pre-fight flag</a></td></tr>
-      <tr><td><code>fog_gate</code> and flag <code>0x01F</code> up in the engine only (<code>rikuroa_post_genesis_tree</code>)</td><td>script progress a card load undoes; the seed lowers what the entry head raised and retail holds down</td><td><a href="retail-compare-divergence.html#a-flag-the-entry-raises-on-every-load">A flag the entry raises on every load</a></td></tr>
+      <tr><td><code>fog_gate</code> and flag <code>0x01F</code> up in the engine only (<code>rikuroa_post_genesis_tree</code>)</td><td>script progress a card load undoes; the seed lowers what the entry head raised and retail holds down</td><td><a href="retail-compare-divergence.html#a-flag-the-entry-raises-on-every-load">Flags raised on every load</a></td></tr>
       <tr><td>retail&rsquo;s camera focus thousands of units off its player (<code>kor5_post_43a_checkpoint</code>: player Z <code>5312</code>, focus Z <code>11840</code>)</td><td>a focus left behind - a probe poke, or a script carrying a movement-locked player; the seed lands retail&rsquo;s focus</td><td><a href="retail-compare-divergence.html#a-poked-player-keeps-the-arrival-focus">A poked player</a></td></tr>
       <tr><td>a town label over the overworld&rsquo;s <code>H</code>, word <code>2000</code> and fog gate</td><td>a door caught before the town&rsquo;s field init ran; scored as the overworld <code>0x80084540</code> names</td><td><a href="retail-compare-divergence.html#arrival-states-are-captured-before-the-town-runs">Arrival states</a></td></tr>
       <tr><td>retail word held by a flag the entry script already consumed (<code>garmel</code>&rsquo;s <code>0x196</code>)</td><td>script progress: the track was started by a beat that has since cleared its trigger flag, so a card load would not restart it</td><td>-</td></tr>
@@ -777,33 +777,33 @@ LEGAIA_SAVES_LIBRARY=... LEGAIA_EXTRACTED_DIR=... \
   <p>The table names the common shapes. The reference page works these through, each with the states that show it, what was measured and what the harness or the engine does about it:</p>
   <ul class="bullets cols-2">
     <li><a href="retail-compare-divergence.html#the-other-framebuffer">The other framebuffer</a></li>
-    <li><a href="retail-compare-divergence.html#a-pcsx-redux-frame-keeps-what-the-console-floors">A PCSX-Redux frame keeps what the console floors</a></li>
-    <li><a href="retail-compare-divergence.html#a-near-camera-ghost-is-checked-against-retails-own-packets">A near-camera ghost is checked against retail&rsquo;s own packets</a></li>
-    <li><a href="retail-compare-divergence.html#which-pose-names-a-strike-captures-ghost-bits">Which pose names a strike capture&rsquo;s ghost bits</a></li>
-    <li><a href="retail-compare-divergence.html#bystanders-the-make-way-step-is-still-moving">Bystanders the make-way step is still moving</a></li>
-    <li><a href="retail-compare-divergence.html#a-rungs-phase-is-time-since-the-install">A rung&rsquo;s phase is time since the install</a></li>
-    <li><a href="retail-compare-divergence.html#a-glides-start-pose-is-history">A glide&rsquo;s start pose is history</a></li>
-    <li><a href="retail-compare-divergence.html#a-scripted-shot-draws-the-globals">A scripted shot draws the globals</a></li>
-    <li><a href="retail-compare-divergence.html#a-script-held-height-is-not-a-footing">A script-held height is not a footing</a></li>
+    <li><a href="retail-compare-divergence.html#a-pcsx-redux-frame-keeps-what-the-console-floors">Colour rounding in PCSX-Redux</a></li>
+    <li><a href="retail-compare-divergence.html#a-near-camera-ghost-is-checked-against-retails-own-packets">Near-camera ghosts</a></li>
+    <li><a href="retail-compare-divergence.html#which-pose-names-a-strike-captures-ghost-bits">Ghost bits of a strike capture</a></li>
+    <li><a href="retail-compare-divergence.html#bystanders-the-make-way-step-is-still-moving">Bystanders during the make-way step</a></li>
+    <li><a href="retail-compare-divergence.html#a-rungs-phase-is-time-since-the-install">Phase of the floor ladder</a></li>
+    <li><a href="retail-compare-divergence.html#a-glides-start-pose-is-history">Glide start pose</a></li>
+    <li><a href="retail-compare-divergence.html#a-scripted-shot-draws-the-globals">Scripted shots</a></li>
+    <li><a href="retail-compare-divergence.html#a-script-held-height-is-not-a-footing">Script-held height</a></li>
     <li><a href="retail-compare-divergence.html#the-region-selector-band-and-the-entry-order">The region selector band and the entry order</a></li>
-    <li><a href="retail-compare-divergence.html#a-pre-fight-flag-runs-the-entrys-post-battle-branch">A pre-fight flag runs the entry&rsquo;s post-battle branch</a></li>
-    <li><a href="retail-compare-divergence.html#a-fight-entered-without-a-position-snapshot">A fight entered without a position snapshot</a></li>
-    <li><a href="retail-compare-divergence.html#a-flag-the-entry-raises-on-every-load">A flag the entry raises on every load</a></li>
-    <li><a href="retail-compare-divergence.html#a-view-window-zone-flag-the-battle-seat-raises">A view-window zone flag the battle seat raises</a></li>
-    <li><a href="retail-compare-divergence.html#a-dark-wall-is-a-lit-row-not-a-missing-one">A dark wall is a lit row, not a missing one</a></li>
-    <li><a href="retail-compare-divergence.html#a-floor-follower-stands-on-the-floor-where-it-stands">A floor follower stands on the floor where it stands</a></li>
-    <li><a href="retail-compare-divergence.html#a-translucent-wall-drawn-from-both-sides">A translucent wall drawn from both sides</a></li>
+    <li><a href="retail-compare-divergence.html#a-pre-fight-flag-runs-the-entrys-post-battle-branch">Pre-fight flags</a></li>
+    <li><a href="retail-compare-divergence.html#a-fight-entered-without-a-position-snapshot">Fights without a position snapshot</a></li>
+    <li><a href="retail-compare-divergence.html#a-flag-the-entry-raises-on-every-load">Flags raised on every load</a></li>
+    <li><a href="retail-compare-divergence.html#a-view-window-zone-flag-the-battle-seat-raises">View-window zone flags</a></li>
+    <li><a href="retail-compare-divergence.html#a-dark-wall-is-a-lit-row-not-a-missing-one">Dark cave wall</a></li>
+    <li><a href="retail-compare-divergence.html#a-floor-follower-stands-on-the-floor-where-it-stands">Floor-following objects</a></li>
+    <li><a href="retail-compare-divergence.html#a-translucent-wall-drawn-from-both-sides">Translucent walls blended twice</a></li>
     <li><a href="retail-compare-divergence.html#stacked-shells-the-coplanar-pass-lifts">Stacked shells the coplanar pass lifts</a></li>
-    <li><a href="retail-compare-divergence.html#one-glide-frame-ahead-or-a-few-frames-into-an-arrival">One glide frame ahead, or a few frames into an arrival</a></li>
-    <li><a href="retail-compare-divergence.html#a-poked-player-keeps-the-arrival-focus">A poked player keeps the arrival focus</a></li>
-    <li><a href="retail-compare-divergence.html#arrival-states-are-captured-before-the-town-runs">Arrival states are captured before the town runs</a></li>
+    <li><a href="retail-compare-divergence.html#one-glide-frame-ahead-or-a-few-frames-into-an-arrival">Timing of glides and arrivals</a></li>
+    <li><a href="retail-compare-divergence.html#a-poked-player-keeps-the-arrival-focus">Focus after a position poke</a></li>
+    <li><a href="retail-compare-divergence.html#arrival-states-are-captured-before-the-town-runs">Town arrival states</a></li>
     <li><a href="retail-compare-divergence.html#a-held-track">A held track</a></li>
-    <li><a href="retail-compare-divergence.html#ending-vignettes-are-mid-script">Ending vignettes are mid-script</a></li>
-    <li><a href="retail-compare-divergence.html#the-dance-hall-state-is-inside-the-contest-entry-cutscene">The dance-hall state is inside the contest-entry cutscene</a></li>
-    <li><a href="retail-compare-divergence.html#a-capture-parked-on-an-end-latch-gates-on-the-clip-cursor">A capture parked on an end latch gates on the clip cursor</a></li>
-    <li><a href="retail-compare-divergence.html#a-capture-held-behind-a-walking-placement-gates-on-the-leg">A capture held behind a walking placement gates on the leg</a></li>
-    <li><a href="retail-compare-divergence.html#an-attack-face-capture-frames-the-shot-the-state-before-it-armed">An attack-face capture frames the shot the state before it armed</a></li>
-    <li><a href="retail-compare-divergence.html#an-ease-out-camera-carries-its-history">An ease-out camera carries its history</a></li>
+    <li><a href="retail-compare-divergence.html#ending-vignettes-are-mid-script">Ending vignettes</a></li>
+    <li><a href="retail-compare-divergence.html#the-dance-hall-state-is-inside-the-contest-entry-cutscene">Dance-hall state</a></li>
+    <li><a href="retail-compare-divergence.html#a-capture-parked-on-an-end-latch-gates-on-the-clip-cursor">Captures waiting on an end latch</a></li>
+    <li><a href="retail-compare-divergence.html#a-capture-held-behind-a-walking-placement-gates-on-the-leg">Captures waiting on a walking placement</a></li>
+    <li><a href="retail-compare-divergence.html#an-attack-face-capture-frames-the-shot-the-state-before-it-armed">Attack-face captures</a></li>
+    <li><a href="retail-compare-divergence.html#an-ease-out-camera-carries-its-history">Ease-out cameras</a></li>
   </ul>
 </section>
 

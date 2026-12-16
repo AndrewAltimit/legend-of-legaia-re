@@ -58,13 +58,13 @@ flowchart TD
 - [Layout](#layout)
 - [Reader](#reader)
 - [Writer (record-pointer install)](#writer-record-pointer-install)
-- [Formation cell + battle-data variant selector](#formation-cell--battle-data-variant-selector)
+- [Formation cell and battle-data variant selector](#formation-cell--battle-data-variant-selector)
 - [Scripted-battle id path (`FUN_8005567c`)](#scripted-battle-id-path-fun_8005567c)
 - [Random-encounter trigger path](#random-encounter-trigger-path)
 - [The MAN header and section chain](#the-man-header-and-section-chain)
-- [MAN section 3: the camera-region table](#man-section-3-the-camera-region-table)
-- [What this doesn't tell us](#what-this-doesnt-tell-us)
-- [Random vs scripted formations (the MAN encounter section)](#random-vs-scripted-formations-the-man-encounter-section)
+- [MAN section 3: camera regions](#man-section-3-the-camera-region-table)
+- [Open points](#what-this-doesnt-tell-us)
+- [Random and scripted formations](#random-vs-scripted-formations-the-man-encounter-section)
 - [Files referencing this format](#files-referencing-this-format)
 
 ## Confidence

@@ -182,11 +182,11 @@
   <p>A module image is a few kilobytes of MIPS code and data with no header and no symbol table, so its layout is recovered from the bytes. A function in these images starts at <code>addiu sp, sp, -F</code> and ends at the first <code>jr ra</code> whose delay slot restores the <strong>same</strong> <code>F</code>.</p>
   <p>The section in full is on <a href="cast-module-internals.html#anatomy">Cast modules: image, tick ABI, voice and the port in brief</a>, entry by entry:</p>
   <ul class="bullets cols-2">
-    <li id="s-the-three-exemplar-images" data-doc-sub="the-three-exemplar-images"><a href="cast-module-internals.html#the-three-exemplar-images">The three exemplar images</a></li>
+    <li id="s-the-three-exemplar-images" data-doc-sub="the-three-exemplar-images"><a href="cast-module-internals.html#the-three-exemplar-images">Exemplar images</a></li>
     <li id="s-inherited-tails" data-doc-sub="inherited-tails"><a href="cast-module-internals.html#inherited-tails"><span id="a-module-image-ends-in-another-images-bytes"></span>Inherited tails</a></li>
-    <li id="s-the-slot-b-base-cross-check" data-doc-sub="the-slot-b-base-cross-check"><a href="cast-module-internals.html#the-slot-b-base-cross-check"><span id="the-three-entries-that-nearly-lost-their-base-row"></span>The slot-B base cross-check</a></li>
+    <li id="s-the-slot-b-base-cross-check" data-doc-sub="the-slot-b-base-cross-check"><a href="cast-module-internals.html#the-slot-b-base-cross-check"><span id="the-three-entries-that-nearly-lost-their-base-row"></span>Slot-B base cross-check</a></li>
     <li id="s-null-stagers-and-unreferenced-routines" data-doc-sub="null-stagers-and-unreferenced-routines"><a href="cast-module-internals.html#null-stagers-and-unreferenced-routines"><span id="six-of-the-64-stagers-are-a-null-routine"></span>Null stagers and unreferenced routines</a></li>
-    <li id="s-scus-calls-into-slot-b-at-one-va-prot-0920" data-doc-sub="scus-calls-into-slot-b-at-one-va-prot-0920"><a href="cast-module-internals.html#scus-calls-into-slot-b-at-one-va-prot-0920"><span id="the-arm-is-an-in-battle-frame-path-not-a-teardown"></span><span id="scus-calls-into-slot-b-at-one-fixed-va---and-only-prot-0920-arms-it"></span>SCUS calls into slot B at one VA (PROT 0920)</a></li>
+    <li id="s-scus-calls-into-slot-b-at-one-va-prot-0920" data-doc-sub="scus-calls-into-slot-b-at-one-va-prot-0920"><a href="cast-module-internals.html#scus-calls-into-slot-b-at-one-va-prot-0920"><span id="the-arm-is-an-in-battle-frame-path-not-a-teardown"></span><span id="scus-calls-into-slot-b-at-one-fixed-va---and-only-prot-0920-arms-it"></span>SCUS call into slot B (PROT 0920)</a></li>
   </ul>
 </section>
 
@@ -301,8 +301,8 @@
   <p>A tick takes no useful arguments: it finds everything through the battle context and the actor table, at fixed offsets. These are the ones every body uses.</p>
   <p>The section in full is on <a href="cast-module-internals.html#abi">Cast modules: image, tick ABI, voice and the port in brief</a>, entry by entry:</p>
   <ul class="bullets cols-2">
-    <li id="s-ctx0-is-the-party-count-not-the-actor-count" data-doc-sub="ctx0-is-the-party-count-not-the-actor-count"><a href="cast-module-internals.html#ctx0-is-the-party-count-not-the-actor-count"><code>ctx[+0]</code> is the party count, not the actor count</a></li>
-    <li id="s-the-seat-0-hardcode" data-doc-sub="the-seat-0-hardcode"><a href="cast-module-internals.html#the-seat-0-hardcode"><span id="the-seat-0-hardcode-and-where-it-does-not-hold"></span>The seat-0 hardcode</a></li>
+    <li id="s-ctx0-is-the-party-count-not-the-actor-count" data-doc-sub="ctx0-is-the-party-count-not-the-actor-count"><a href="cast-module-internals.html#ctx0-is-the-party-count-not-the-actor-count"><code>ctx[+0]</code> and <code>ctx[+1]</code></a></li>
+    <li id="s-the-seat-0-hardcode" data-doc-sub="the-seat-0-hardcode"><a href="cast-module-internals.html#the-seat-0-hardcode"><span id="the-seat-0-hardcode-and-where-it-does-not-hold"></span>Hardcoded seat 0</a></li>
   </ul>
 </section>
 
@@ -467,10 +467,10 @@
   <p>A cast&rsquo;s spoken line is its module&rsquo;s too. This section covers how the drive is pointed at the line, which line a module speaks, how a cue id becomes a file, a channel and a length, and the per-module census.</p>
   <p>The section in full is on <a href="cast-module-internals.html#voice">Cast modules: image, tick ABI, voice and the port in brief</a>, entry by entry:</p>
   <ul class="bullets cols-2">
-    <li id="s-voice-and-the-drive" data-doc-sub="voice-and-the-drive"><a href="cast-module-internals.html#voice-and-the-drive">The line waits on the CD drive</a></li>
-    <li id="s-the-head-cue" data-doc-sub="the-head-cue"><a href="cast-module-internals.html#the-head-cue"><span id="the-casts-own-cd-xa-voice"></span>Which line a module speaks, and when</a></li>
+    <li id="s-voice-and-the-drive" data-doc-sub="voice-and-the-drive"><a href="cast-module-internals.html#voice-and-the-drive">Waiting on the CD drive</a></li>
+    <li id="s-the-head-cue" data-doc-sub="the-head-cue"><a href="cast-module-internals.html#the-head-cue"><span id="the-casts-own-cd-xa-voice"></span>Head cue and its timing</a></li>
     <li id="s-cue-id-to-file-channel-and-span" data-doc-sub="cue-id-to-file-channel-and-span"><a href="cast-module-internals.html#cue-id-to-file-channel-and-span">Cue id to file, channel and span</a></li>
-    <li id="s-the-side-band-token" data-doc-sub="the-side-band-token"><a href="cast-module-internals.html#the-side-band-token">The side-band token</a></li>
+    <li id="s-the-side-band-token" data-doc-sub="the-side-band-token"><a href="cast-module-internals.html#the-side-band-token">Side-band token</a></li>
     <li id="s-per-module-cue-census" data-doc-sub="per-module-cue-census"><a href="cast-module-internals.html#per-module-cue-census">Per-module cue census</a></li>
   </ul>
 </section>
@@ -546,10 +546,10 @@
   <p>The section in full is on <a href="cast-module-internals.html#port">Cast modules: image, tick ABI, voice and the port in brief</a>, entry by entry:</p>
   <ul class="bullets cols-2">
     <li id="s-directors" data-doc-sub="directors"><a href="cast-module-internals.html#directors">Directors</a></li>
-    <li id="s-seating" data-doc-sub="seating"><a href="cast-module-internals.html#seating">Seating per arm</a></li>
+    <li id="s-seating" data-doc-sub="seating"><a href="cast-module-internals.html#seating">Record seating per arm</a></li>
     <li id="s-stagers" data-doc-sub="stagers"><a href="cast-module-internals.html#stagers">Stagers</a></li>
-    <li id="s-waits" data-doc-sub="waits"><a href="cast-module-internals.html#waits">Clocks the band waits on</a></li>
-    <li id="s-once-a-pass" data-doc-sub="once-a-pass"><a href="cast-module-internals.html#once-a-pass">Once a pass, not once a vsync</a></li>
+    <li id="s-waits" data-doc-sub="waits"><a href="cast-module-internals.html#waits">Side-band wait and VRAM recolours</a></li>
+    <li id="s-once-a-pass" data-doc-sub="once-a-pass"><a href="cast-module-internals.html#once-a-pass">Per-pass rates</a></li>
   </ul>
 </section>
 

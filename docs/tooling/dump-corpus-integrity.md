@@ -32,9 +32,9 @@ flowchart LR
 | Mis-based | Every address off by a constant, text plausible | [The shift clusters](#the-shift-clusters) |
 | An interior slice | A file named for an address inside another function | [Printed VAs resolved](#printed-vas-resolved-against-the-extracted-images), [three tells](#three-cheap-tells-that-a-dump-is-not-a-function) |
 | Data decoded as code | Opcodes the CPU lacks, 4-byte-spaced "entries" | [PROT 0900's head window](#prot-0900s-head-window-0x801f69d80x801f6a84), [region windows](#region-window-dumps-are-not-addresses) |
-| Gapped or truncated | Correct base, missing instructions | [Tagged is necessary, not sufficient](#tagged-is-necessary-not-sufficient), [the remedy](#the-remedy) |
+| Gapped or truncated | Correct base, missing instructions | [Limits of the image tag](#tagged-is-necessary-not-sufficient), [the remedy](#the-remedy) |
 | Unreadable to tools | Whole and correct, but no address column or a non-standard marker | [A complete dump can still read as no evidence](#a-complete-dump-can-still-read-as-no-evidence-at-all) |
-| Not a dump at all | A citation pointer or recorded negative | [Not every file in `funcs/` is a dump](#not-every-file-in-funcs-is-a-dump) |
+| Not a dump at all | A citation pointer or recorded negative | [Files in `funcs/` that are not dumps](#not-every-file-in-funcs-is-a-dump) |
 | Better than the prose about it | A caveat quoting an old `size=` | [A caveat outlives the dump](#a-caveat-outlives-the-dump-it-was-written-against) |
 
 <a id="why-the-filename-cannot-be-trusted"></a>

@@ -60,7 +60,7 @@ decidable per instance, not from a source pattern.
 | **A host-side handle the world does not hold.** | The browser's summon actor seat survived `World::finish_battle` and was handed out twice. | - |
 | **A write durable on one host only.** | A native Save persists in the commit (`card.persist()`); the page stored the card only on Export. | The runtime raises `card_take_written` and the page stores on it. |
 | **A refusal the player cannot see.** | A save commit a host could not honour only logged. | `SaveScreenFlow::refuse` raises a shared notice. |
-| **A wasm export outside the `#[wasm_bindgen]` block.** | See [a wasm export is a property of its impl block, and no compiler reads that](gates.md#a-wasm-export-is-a-property-of-its-impl-block-and-no-compiler-reads-that). | A headless run of the built bundle. |
+| **A wasm export outside the `#[wasm_bindgen]` block.** | See [methods exported to JavaScript](gates.md#a-wasm-export-is-a-property-of-its-impl-block-and-no-compiler-reads-that). | A headless run of the built bundle. |
 
 <a id="shared-on-paper-only"></a>
 

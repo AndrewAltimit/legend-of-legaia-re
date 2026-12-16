@@ -119,7 +119,7 @@ Scene-specific facts the route and the pad hand depend on. Each is a property of
   (formation 15, monster 166). Its hand-off P2[3] raises `0x511`, on which
   `map03`'s entry script plays P2[11] (the Genesis Tree, `0x403`).
   The hand plays the maze from where the party stands
-  ([a maze of stones and closers](story-gates.md#a-maze-of-stones-and-closers)); with `0x403` up every stone's
+  ([the `korb3` maze](story-gates.md#a-maze-of-stones-and-closers)); with `0x403` up every stone's
   spawn pass raises its flag at once, the arrival burst the retail captures
   show.
 
@@ -137,7 +137,7 @@ Scene-specific facts the route and the pad hand depend on. Each is a property of
   Ravine (`0x011`) parks them at (127, 127), Thunder Ravine (`0x012`) leaves
   them. So member 1 walks into the box, control passes on to member 0
   (through member 2), and the Fire Ravine leader pushes while member 1's
-  actor holds the flag up ([a maze of stones and closers](story-gates.md#a-maze-of-stones-and-closers)).
+  actor holds the flag up ([the `korb3` maze](story-gates.md#a-maze-of-stones-and-closers)).
 - `P2[32]`'s C2 gate is `0x370`, which Dr. Usha (`doman` P1[15]; P1[2]
   is a developer flag menu) raises in the lab, a walk component below the
   street the `map03` door lands on. The `usha_research` and `nivora`
@@ -173,7 +173,7 @@ Scene-specific facts the route and the pad hand depend on. Each is a property of
   boxed in at the landing, every beat stalled one step south of (10, 25),
   and `0x456` was never raised. Gaza's second
   fight is the stretch's risk: it is won out of what the Sol errand leaves
-  in the bag ([an errand the story waits on](story-waits.md#an-errand-the-story-waits-on)), and a party that
+  in the bag ([required errands](story-waits.md#an-errand-the-story-waits-on)), and a party that
   meets it with one Healing Flower loses it.
 - Past the tunnels, the Delilas duels (P2[3]'s branch once all three tunnel
   ends are reached: Che against Gala, Lu against Noa, Gi against Vahn) are

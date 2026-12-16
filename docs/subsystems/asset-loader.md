@@ -13,7 +13,7 @@ indices; the retail branch resolves the same dev path strings through
 the descriptor walker they both feed (`FUN_80020224` → `FUN_8001F05C`).
 
 In the port, the loader is `engine-core`'s `SceneResources::build_targeted` (see
-[CLUT-data scattering](#clut-data-scattering)) plus the format parsers -
+[Texture upload](#clut-data-scattering)) plus the format parsers -
 `legaia_scene_formats::{scene_asset_table, scene_tmd_stream}` and
 `legaia_actor_formats::battle_data_pack`.
 
@@ -57,7 +57,7 @@ flowchart TD
 | Descriptor walk + dispatch | `FUN_80020224` -> `FUN_8001F05C` | [walker](#asset-descriptor-walker-fun_80020224---the-slotasset-mapping) |
 | Battle bundle | `FUN_800520F0`, per-PROT walker `FUN_8001FE70` | [battle bundle](#battle-bundle-fun_800520f0) |
 | Sound bank / streaming audio | `FUN_8001FA88`, `FUN_8001FC00` | [sound](#sound-bank-loader-fun_8001fa88) |
-| Port | `SceneResources::build_targeted` | [CLUT-data scattering](#clut-data-scattering) |
+| Port | `SceneResources::build_targeted` | [Texture upload](#clut-data-scattering) |
 
 Format detail lives on the format pages: [PROT](../formats/prot.md),
 [CDNAME](../formats/cdname.md), [LZS](../formats/lzs.md),

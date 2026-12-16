@@ -118,7 +118,7 @@ calls its renderer or runs the list kernel.
 
 ## Contents
 
-- Window system: [descriptor table](#window-descriptor-table) · [live structs](#live-window-structs) · [renderer dispatch](field-menu/windows.md#which-painter-draws-a-descriptor-renderer_va-dispatch) · [which screen opens a window](field-menu/windows.md#which-screen-opens-a-window) · [ported painters](field-menu/windows.md#ported-painters)
+- Window system: [descriptor table](#window-descriptor-table) · [live structs](#live-window-structs) · [renderer dispatch](field-menu/windows.md#which-painter-draws-a-descriptor-renderer_va-dispatch) · [screens and their windows](field-menu/windows.md#which-screen-opens-a-window) · [ported painters](field-menu/windows.md#ported-painters)
 - Drawing: [primitives + CLUT staging](#draw-primitives--clut-staging) · [health-tier ink](field-menu/windows.md#health-tier-ink-fun_800349ec--fun_80035ea8)
 - [Top-level pause menu](#top-level-pause-menu)
 - Status: [tab banner](#tab-banner) · [satellites](#status-satellite-windows) · [main panel](#status-main-panel-fun_801d33d8) · [status page](field-menu/pause-and-status.md#status-page-submenu-0-or-5) · [magic](field-menu/pause-and-status.md#magic-list-submenu-2) · [moves](field-menu/pause-and-status.md#moves-list-submenu-3) · [skills](field-menu/pause-and-status.md#skills-page-submenu-1)

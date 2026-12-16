@@ -585,7 +585,7 @@ runs it as `walk-film-rand`.
 
 A film that parts early is not by itself a defect: an engage, a touch or a CD load
 the engine answers at once separates the two runs for good, and the count stops
-there ([where a film parts](#where-a-film-parts) names the cause film by film). The ratchet holds what agrees, so a consumer moved onto the wrong clock shows
+there ([finding the cause of a difference](#where-a-film-parts) names the cause film by film). The ratchet holds what agrees, so a consumer moved onto the wrong clock shows
 as a fall on every film that draws through it.
 
 ## The frame-cost gates

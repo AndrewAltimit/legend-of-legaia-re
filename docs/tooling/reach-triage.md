@@ -1007,7 +1007,7 @@ The `disclosed` rows carry a `NOT WIRED` disclosure at their own tag, so they
 are inert by the source's own account; they appear here only because the
 permissive graph also calls them live. The `lib.rs` row was measured before
 the widget-script resolver landed and is superseded - written up under
-[The actor VM: a resolved bytecode source](#the-actor-vm-a-resolved-bytecode-source).
+[Actor VM bytecode source](#the-actor-vm-a-resolved-bytecode-source).
 
 Four former "spirit-cast" / "summon-cast" rows left the table when the wiring
 landed: the live loop's battle Item command now arms the action SM's

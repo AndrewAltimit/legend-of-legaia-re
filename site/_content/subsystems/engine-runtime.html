@@ -1,7 +1,7 @@
 <header class="page-header">
   <div class="breadcrumb"><a href="../index.html">home</a> &middot; <a href="index.html">subsystems</a> &middot; <a href="engine.html">engine reimplementation</a> &middot; runtime architecture</div>
   <h1>Engine runtime architecture</h1>
-  <p class="lede">This page is the reference for how the port runs a frame: which struct holds what, what a tick does, how <code>World</code> is laid out, the frame model, and the field frame-cost model that decides how many display refreshes a game frame spans. The <a href="engine.html">engine overview</a> explains the frame model in plain words and has the <a href="engine.html#fidelity-and-enhancements">fidelity and enhancements</a> table, so read it first. The crates and their layering are on <a href="engine-internals.html">engine internals</a>.</p>
+  <p class="lede">This page is the reference for how the port runs a frame: which struct holds what, what a tick does, how <code>World</code> is laid out, the frame model, and the field frame-cost model that decides how many display refreshes a game frame spans. The <a href="engine.html">engine overview</a> explains the frame model in plain words and has the <a href="engine.html#fidelity-and-enhancements">settings and enhancements</a> table, so read it first. The crates and their layering are on <a href="engine-internals.html">engine internals</a>.</p>
 </header>
 
 <section class="doc-section" id="runtime-architecture">
@@ -579,7 +579,7 @@
   </table>
   </div>
   <p>The film frame price error is each retail film frame&rsquo;s measured time against the engine&rsquo;s price at that vsync, the price held to the ring&rsquo;s <code>0x2BC</code> clamp as the pacer stores it.</p>
-  <p>The fitted model does better on one gate only, the walk-film <code>rand()</code> row. The derived model's step over <code>doman_field_card_boot</code> crosses the <code>0x1FE</code> rung before retail's (<code>118</code> of its <code>139</code> entries agree on the ring-median anchor, as the fitted model's do), and <code>field_walled_collision_pin</code>'s spills past <code>0x2D0</code> land on other frames than retail's (<code>41</code> of <code>96</code>, the fitted model's <code>46</code>); both cross on a score's note burst on retail (<a href="#a-frames-interrupts">a frame's interrupts</a>).</p>
+  <p>The fitted model does better on one gate only, the walk-film <code>rand()</code> row. The derived model's step over <code>doman_field_card_boot</code> crosses the <code>0x1FE</code> rung before retail's (<code>118</code> of its <code>139</code> entries agree on the ring-median anchor, as the fitted model's do), and <code>field_walled_collision_pin</code>'s spills past <code>0x2D0</code> land on other frames than retail's (<code>41</code> of <code>96</code>, the fitted model's <code>46</code>); both cross on a score's note burst on retail (<a href="#a-frames-interrupts">frame interrupts</a>).</p>
   <h4 id="films-the-derived-model-still-loses-frames-on">Errors of the derived model</h4>
   <p>The derived model still loses frames on these films:</p>
   <ul class="bullets">

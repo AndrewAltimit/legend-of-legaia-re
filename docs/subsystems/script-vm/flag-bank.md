@@ -68,7 +68,7 @@ state through the Karisto era. Such gates simply pass forever; see the
 `koin` gate is that class: `0x5D6` (the `koin4` gate) is a script self-latch
 whose SET sits behind the record's text, and `0x50A`'s writer is native
 minigame-overlay code the script census cannot see
-([native flag-bank writers: the minigame result toggle `0x50A` + the `0x5D6` negative](flag-writers.md#native-flag-bank-writers-the-minigame-result-toggle-0x50a--the-0x5d6-negative)).
+([minigame result flags `0x50A` and `0x5D6`](flag-writers.md#native-flag-bank-writers-the-minigame-result-toggle-0x50a--the-0x5d6-negative)).
 
 <a id="a-system-flag-can-be-a-live-position-test-not-progress"></a>
 
@@ -204,7 +204,7 @@ CLI: `legaia-engine man-scripts --scene <name> --gflag-partition <N>` lists both
 Not every clean SET in a scene's MAN is a story writer. Several shipped
 records hold a **debug picker whose options write that scene's own story
 flags**, and once the walk crosses text
-([text segments and pickers are strides of the stream](man-format.md#text-segments-and-pickers-are-strides-of-the-stream)) the census
+([text segments and pickers](man-format.md#text-segments-and-pickers-are-strides-of-the-stream)) the census
 surfaces them alongside the beats. They are genuine instructions - they
 decode at real boundaries and their operands are the scene's real flags - so
 neither the decode-coherence bit nor the text-alias marker separates them.
@@ -249,7 +249,7 @@ in 74 scenes - many of them `P1[0]` entry records whose labels nobody has read.
 
 This is the second debug affordance in the flag bank - the first is the
 pad-driven flag editor resident in the field overlay
-([native flag-bank writers: the minigame result toggle `0x50A` + the `0x5D6` negative](flag-writers.md#native-flag-bank-writers-the-minigame-result-toggle-0x50a--the-0x5d6-negative)),
+([minigame result flags `0x50A` and `0x5D6`](flag-writers.md#native-flag-bank-writers-the-minigame-result-toggle-0x50a--the-0x5d6-negative)),
 which can write any index. These menus are per-scene and write named flags.
 
 <a id="a-second-script-byte-carrier-the-streaming-variant-man"></a>
@@ -257,4 +257,4 @@ which can write any index. These menus are per-scene and write named flags.
 ## Variant MANs
 
 A live whole-playthrough capture (PCSX-Redux exec-bps on `0x8003CE08`/`0x8003CE34`, probe `autorun_flag_firehose.lua`) shows every story-flag write across the chapter-1 scenes returning to the dispatcher's own `0x5x`/`0x6x` arms (`ra 0x801E3598` / `0x801E35C0`, field overlay resident) - the ops above are the **only** story-flag writers observed. The remaining callers touch only low system indices: `0`/`3` staged by the world-map entity SM (`FUN_801DA51C`), `0x35` set at battle-end victory (`FUN_8004E568`) and cleared by the entity SM, `0xB`/`0xC`/`0x18` interaction/engagement locks, `0xE` by two dispatcher spawn ops.
-That result is chapter-1-scoped: the mode-24 minigame overlays add native story-flag writers that are simply not resident in chapter 1 ([native flag-bank writers: the minigame result toggle `0x50A` + the `0x5D6` negative](flag-writers.md#native-flag-bank-writers-the-minigame-result-toggle-0x50a--the-0x5d6-negative)).
+That result is chapter-1-scoped: the mode-24 minigame overlays add native story-flag writers that are simply not resident in chapter 1 ([minigame result flags `0x50A` and `0x5D6`](flag-writers.md#native-flag-bank-writers-the-minigame-result-toggle-0x50a--the-0x5d6-negative)).

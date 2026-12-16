@@ -373,7 +373,7 @@
     <dt>Moves</dt><dd>Goes between two on-screen seats.</dd>
     <dt>Snap</dt><dd>Raised with no glide  (mode bit 1): it stays where the last step left it.</dd>
   </dl>
-  <p>Step 1, which the round prompt's confirm runs to open the ring, has all but the last: the four ring chips come <em>in</em> from 168 pixels right of their seats, the active-actor bar rises from <code>y = 236</code>, the plaque drops from <code>y = -24</code> and the AP plate slides from <code>x = 328</code>; <code>Run</code> goes <em>out</em> off the right edge and the roster panels sink; and <code>Begin</code> <em>moves</em> from its prompt seat <code>(104, 88)</code> to <code>(16, 14)</code>, where it becomes the first tab of the breadcrumb trail. The table of all fifty steps, each edge with its In, Out, Moves and Snap records, is <a href="battle-hud-chrome.html#every-steps-glide">every step's glide</a> on the chrome page.</p>
+  <p>Step 1, which the round prompt's confirm runs to open the ring, has all but the last: the four ring chips come <em>in</em> from 168 pixels right of their seats, the active-actor bar rises from <code>y = 236</code>, the plaque drops from <code>y = -24</code> and the AP plate slides from <code>x = 328</code>; <code>Run</code> goes <em>out</em> off the right edge and the roster panels sink; and <code>Begin</code> <em>moves</em> from its prompt seat <code>(104, 88)</code> to <code>(16, 14)</code>, where it becomes the first tab of the breadcrumb trail. The table of all fifty steps, each edge with its In, Out, Moves and Snap records, is <a href="battle-hud-chrome.html#every-steps-glide">table of steps</a> on the chrome page.</p>
     <p>The table does not show two things. A step's case code can re-seat a record before it is spawned (the breadcrumb chips, the arts chips, the commit log's rows and the target steps' name plates are seated at run time), and step <code>0x0B</code>, the arts entry's own presses, is empty and holds nothing.</p>
 
     <h3 id="glide-entries">Glide entries on the chrome page</h3>
@@ -387,7 +387,7 @@
     <li><a href="battle-hud-chrome.html#every-steps-glide">Every step's glide (the fifty-step table)</a></li>
     <li id="g-the-leaving-arm-stores-the-flow-byte-on-its-own-pass" data-doc-sub="the-leaving-arm-stores-the-flow-byte-on-its-own-pass"><a href="battle-hud-chrome.html#the-leaving-arm-stores-the-flow-byte-on-its-own-pass">Flow byte on leaving a step</a></li>
     <li id="g-a-film-against-retail" data-doc-sub="a-film-against-retail"><a href="battle-hud-chrome.html#a-film-against-retail">Comparison with a retail recording</a></li>
-    <li id="g-the-closing-glides-and-the-round-boundary" data-doc-sub="the-closing-glides-and-the-round-boundary"><a href="battle-hud-chrome.html#the-closing-glides-and-the-round-boundary">The closing glides and the round boundary</a></li>
+    <li id="g-the-closing-glides-and-the-round-boundary" data-doc-sub="the-closing-glides-and-the-round-boundary"><a href="battle-hud-chrome.html#the-closing-glides-and-the-round-boundary">Closing glides at the round boundary</a></li>
   </ul>
 
     <h3 id="glide-port">Port behaviour</h3>
@@ -471,16 +471,16 @@
   <ul class="bullets cols-2">
     <li id="c-one-sheet-one-3-slice-two-palettes" data-doc-sub="one-sheet-one-3-slice-two-palettes"><a href="battle-hud-chrome.html#one-sheet-one-3-slice-two-palettes">Sprite sheet and palettes</a></li>
     <li id="c-one-placement-record-derives-every-plate" data-doc-sub="one-placement-record-derives-every-plate"><a href="battle-hud-chrome.html#one-placement-record-derives-every-plate">Plate placement</a></li>
-    <li id="c-the-actor-name-plaque" data-doc-sub="the-actor-name-plaque"><a href="battle-hud-chrome.html#the-actor-name-plaque">The actor-name plaque</a></li>
-    <li id="c-the-party-status-readout" data-doc-sub="the-party-status-readout"><a href="battle-hud-chrome.html#the-party-status-readout">The party status readout</a></li>
+    <li id="c-the-actor-name-plaque" data-doc-sub="the-actor-name-plaque"><a href="battle-hud-chrome.html#the-actor-name-plaque">Actor-name plaque</a></li>
+    <li id="c-the-party-status-readout" data-doc-sub="the-party-status-readout"><a href="battle-hud-chrome.html#the-party-status-readout">Party status readout</a></li>
     <li id="c-numbers-are-cells-names-are-glyphs" data-doc-sub="numbers-are-cells-names-are-glyphs"><a href="battle-hud-chrome.html#numbers-are-cells-names-are-glyphs">Numbers and names</a></li>
-    <li id="c-the-status-element" data-doc-sub="the-status-element"><a href="battle-hud-chrome.html#the-status-element">The status element</a></li>
-    <li id="c-the-command-chips" data-doc-sub="the-command-chips"><a href="battle-hud-chrome.html#the-command-chips">The command chips</a></li>
-    <li><a href="battle-hud-chrome.html#the-per-phase-rule---what-the-sub-draw-script-builds">The per-phase rule: what the sub-draw script builds</a></li>
+    <li id="c-the-status-element" data-doc-sub="the-status-element"><a href="battle-hud-chrome.html#the-status-element">Status element</a></li>
+    <li id="c-the-command-chips" data-doc-sub="the-command-chips"><a href="battle-hud-chrome.html#the-command-chips">Command chips</a></li>
+    <li><a href="battle-hud-chrome.html#the-per-phase-rule---what-the-sub-draw-script-builds">Elements by phase</a></li>
     <li id="c-action-phase-openers" data-doc-sub="action-phase-openers"><a href="battle-hud-chrome.html#action-phase-openers">Action-phase openers</a></li>
     <li id="c-action-phase-records" data-doc-sub="action-phase-records"><a href="battle-hud-chrome.html#action-phase-records">Action-phase records</a></li>
     <li id="c-party-hp--mp-seed" data-doc-sub="party-hp--mp-seed"><a href="battle-hud-chrome.html#party-hp--mp-seed">Party HP / MP seed</a></li>
-    <li id="c-the-target-select-plaque-record-0x29" data-doc-sub="the-target-select-plaque-record-0x29"><a href="battle-hud-chrome.html#the-target-select-plaque-record-0x29">The target-select plaque (record <code>0x29</code>)</a></li>
+    <li id="c-the-target-select-plaque-record-0x29" data-doc-sub="the-target-select-plaque-record-0x29"><a href="battle-hud-chrome.html#the-target-select-plaque-record-0x29">Target-select plaque</a></li>
     <li id="c-enemy-target-strip" data-doc-sub="enemy-target-strip"><a href="battle-hud-chrome.html#enemy-target-strip">Enemy target strip</a></li>
   </ul>
 </section>
@@ -590,9 +590,9 @@
     <p>Three elements show a line of text in a framed window: the message banner at the top, the message bar at the bottom, and the labels with the enemies' names at the start of a battle. All three use the same frame, the class-0 window of <a href="battle-hud-tables.html#classes-and-the-frame-pool">the widget-class table</a>: a gold border around a blue-marbled fill.</p>
   <p>The section in full is on <a href="battle-hud-tables.html#banners">Battle HUD: tables, banners and windows</a>, entry by entry:</p>
   <ul class="bullets cols-2">
-    <li id="s-the-full-width-message-banner" data-doc-sub="the-full-width-message-banner"><a href="battle-hud-tables.html#the-full-width-message-banner">The full-width message banner</a></li>
-    <li id="s-the-bottom-message-bar-record-0x5b" data-doc-sub="the-bottom-message-bar-record-0x5b"><a href="battle-hud-tables.html#the-bottom-message-bar-record-0x5b">The bottom message bar (record <code>0x5B</code>)</a></li>
-    <li id="s-the-battle-intro-enemy-name-banner" data-doc-sub="the-battle-intro-enemy-name-banner"><a href="battle-hud-tables.html#the-battle-intro-enemy-name-banner">The battle-intro enemy-name banner</a></li>
+    <li id="s-the-full-width-message-banner" data-doc-sub="the-full-width-message-banner"><a href="battle-hud-tables.html#the-full-width-message-banner">Full-width message banner</a></li>
+    <li id="s-the-bottom-message-bar-record-0x5b" data-doc-sub="the-bottom-message-bar-record-0x5b"><a href="battle-hud-tables.html#the-bottom-message-bar-record-0x5b">Bottom message bar</a></li>
+    <li id="s-the-battle-intro-enemy-name-banner" data-doc-sub="the-battle-intro-enemy-name-banner"><a href="battle-hud-tables.html#the-battle-intro-enemy-name-banner">Intro enemy names</a></li>
   </ul>
 </section>
 
@@ -603,7 +603,7 @@
   <ul class="bullets cols-2">
     <li id="s-item-rows" data-doc-sub="item-rows"><a href="battle-hud-tables.html#item-rows">List rows</a></li>
     <li id="s-item-cursor" data-doc-sub="item-cursor"><a href="battle-hud-tables.html#item-cursor">Cursor and description</a></li>
-    <li id="s-target-confirm-0x64" data-doc-sub="target-confirm-0x64"><a href="battle-hud-tables.html#target-confirm-0x64">Target confirm (state <code>0x64</code>)</a></li>
+    <li id="s-target-confirm-0x64" data-doc-sub="target-confirm-0x64"><a href="battle-hud-tables.html#target-confirm-0x64">Target confirm</a></li>
     <li id="s-item-port" data-doc-sub="item-port"><a href="battle-hud-tables.html#item-port">In the port</a></li>
   </ul>
 </section>

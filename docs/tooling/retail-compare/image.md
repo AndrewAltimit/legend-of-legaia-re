@@ -21,7 +21,7 @@ the console's rules: that emulator's software GPU takes the texel without the
 console's half-texel bias, [walks a flat-shaded quad along its outline](../../subsystems/renderer-port/native-target.md)
 instead of splitting it, starts and ends a row's span on a slanted edge a
 pixel further left, and dithers on its own table
-([a PCSX-Redux frame keeps what the console floors](divergence.md#a-pcsx-redux-frame-keeps-what-the-console-floors)), so its child runs with
+([colour rounding in PCSX-Redux](divergence.md#a-pcsx-redux-frame-keeps-what-the-console-floors)), so its child runs with
 `LEGAIA_PSX_CAPTURE_RASTER=pcsx-redux` (`PsxTexelRule::PcsxRedux`) and the
 score measures the engine, not the capture's rasteriser. A Mednafen capture
 matches the console's rule. Any other render mode is a capture at an integer

@@ -70,7 +70,7 @@ Part of [the full-game ladder](../full-game-ladder.md): the overworld and dungeo
   every route onto them crosses the band to `map03` at (27..34, 15), and a
   walk from inside stops against the town wall at (15, 42) and (35, 104).
   The hop reads a door band that way before it walks
-  ([a door past an exit](pad-tier.md#a-door-past-an-exit)). The gate
+  ([doors behind an exit](pad-tier.md#a-door-past-an-exit)). The gate
   guards P1[12] / P1[13] stand at `(11520, 15232)`, inside the gate's wall
   line (collision rows 118..121, cols 88..91), which their talk paints
   open (`4C 70`, cols 89..90) once `0x3EF` is up, raising `0x5F8`. The

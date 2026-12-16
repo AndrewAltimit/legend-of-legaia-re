@@ -13,10 +13,10 @@ edits all three together. Disc pins in `crates/patcher/tests/place_names_real.rs
 ## Contents
 
 - [The three carriers](#the-three-carriers)
-- [Site 2 - the world-map location table](#site-2---the-world-map-location-table)
+- [World-map location table](#site-2---the-world-map-location-table)
   - [Record layout](#record-layout) · [The label pass](#the-label-pass)
-- [Site 3 - the scene display name](#site-3---the-scene-display-name)
-  - [The latch is the save screen's, not the banner's](#the-latch-is-the-save-screens-not-the-banners) · [How it was pinned](#how-it-was-pinned) · [What else reads it](#what-else-reads-it)
+- [Scene display name](#site-3---the-scene-display-name)
+  - [Latch](#the-latch-is-the-save-screens-not-the-banners) · [How it was pinned](#how-it-was-pinned) · [What else reads it](#what-else-reads-it)
 - [Editing notes](#editing-notes)
 - [Confidence](#confidence)
 

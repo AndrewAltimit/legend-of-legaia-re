@@ -195,7 +195,7 @@ oracle.
 Three helpers hang off the table-driven renderer `FUN_8002735C`. None is
 ported as a routine: the port projects and rasterises through wgpu, and the
 one visible effect of the clip - the object-effect slab - is reproduced on the
-CPU for a raised battle body in PSX mode and as a fragment discard elsewhere ([what a raised `+0x42` draws](mesh-leaf.md#what-a-raised-0x42-draws)).
+CPU for a raised battle body in PSX mode and as a fragment discard elsewhere ([effect of `+0x42`](mesh-leaf.md#what-a-raised-0x42-draws)).
 
 - **`FUN_80027C6C`** - the per-primitive GTE emitter. Loads a group's
   vertices (`lwc2`), runs `RTPT` (`cop2 0x280030`), and dispatches on the low

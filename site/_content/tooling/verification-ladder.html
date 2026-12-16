@@ -351,8 +351,8 @@
 
 <section class="doc-section" id="hinge" data-doc="why-level-3-matters">
   <h2>Why level 3 matters</h2>
-  <p>Levels 1 and 2 establish what the bytes are and which routine a Rust function implements. Levels 4 to 6 look at behaviour as a player sees it, in the situations that were recorded. The differential is the first level that runs the original's own code, and the only one that can test inputs that appear in no recording. It also confirms level 2: the provenance checker reports an address as verified when a differential has run it (<a href="port-provenance.html#differential">a differential is evidence</a>).</p>
-  <p>It has found errors that the other checks missed. These ports matched their dumps when read, had the right tag and passed their own unit tests, and still computed something else (<a href="retail-kernel-differential.html#what-it-has-found">what it has found</a>):</p>
+  <p>Levels 1 and 2 establish what the bytes are and which routine a Rust function implements. Levels 4 to 6 look at behaviour as a player sees it, in the situations that were recorded. The differential is the first level that runs the original's own code, and the only one that can test inputs that appear in no recording. It also confirms level 2: the provenance checker reports an address as verified when a differential has run it (<a href="port-provenance.html#differential">evidence from a differential</a>).</p>
+  <p>It has found errors that the other checks missed. These ports matched their dumps when read, had the right tag and passed their own unit tests, and still computed something else (<a href="retail-kernel-differential.html#what-it-has-found">findings</a>):</p>
   <ul class="bullets">
     <li>a level-up routine that made none of retail's <code>rand()</code> calls</li>
     <li>an arctan table that rounded where retail truncates</li>

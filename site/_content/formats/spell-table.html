@@ -46,7 +46,7 @@
   <p>Every field is Confirmed. One spell id flows through the record like this: the queued id on the acting actor (<code>+0x1DF</code>) selects the record; <code>+0</code> picks the cast band, <code>+1</code> the module within it, <code>+2</code> the target shape, <code>+3</code> the MP cost, <code>+4</code> the description and <code>+8</code> the name.</p>
   <aside class="callout callout-trap">
     <p class="callout-title">Table length</p>
-    <p>The last record is <code>0xBD</code>, and the table has no end marker. A tool that goes through ids up to 255 reads into the neighbouring tables, and a write there corrupts the description pointers and the arts-name table on a patched disc. <code>SPELL_COUNT</code> is 190 (<a href="#past-the-extent">reading past the extent</a>).</p>
+    <p>The last record is <code>0xBD</code>, and the table has no end marker. A tool that goes through ids up to 255 reads into the neighbouring tables, and a write there corrupts the description pointers and the arts-name table on a patched disc. <code>SPELL_COUNT</code> is 190 (<a href="#past-the-extent">ids past the end of the table</a>).</p>
   </aside>
 </section>
 

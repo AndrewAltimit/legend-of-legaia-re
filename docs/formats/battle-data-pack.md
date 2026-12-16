@@ -83,15 +83,15 @@ battle-init consumer chain). See [Parser status](#parser-status).
 
 ## Contents
 
-- [Load chain + index space](#load-chain--index-space)
+- [Load chain and index space](#load-chain--index-space)
 - [What this file is not](#not-the-monster-archive)
 - [File layout](#file-layout)
 - [Descriptor table](#descriptor-table)
-- [Carrying a weapon into another character's file](#carrying-a-weapon-into-another-characters-file)
+- [Moving a weapon to another character's file](#carrying-a-weapon-into-another-characters-file)
 - [Slot region](#slot-region)
 - [Decompressed slot layout](#decompressed-slot-layout)
 - [Battle animations (record[0])](#battle-animations-record0)
-  - [Two container encodings, one pose format](#two-container-encodings-one-pose-format)
+  - [Container encodings](#two-container-encodings-one-pose-format)
   - [Swing records](#swing-records-equipment-sections--slots-0xc0xf)
   - [Art-animation bank](#art-animation-bank-record0-0x58)
   - ["ME" stream archives](#me-stream-archives-readefdat)

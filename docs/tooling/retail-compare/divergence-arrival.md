@@ -15,7 +15,7 @@ a compose the port gets wrong:
   eye Z `2740 -> 8320`, `H` `448 -> 400`. Retail reads `590 / -108 / 407`,
   eye Z `7552` - exactly the pairs at `69 / 80`. The frame-skip history that
   put retail's counter on `69` does not replay, so both sides stand the glide
-  on retail's progress ([a glide's start pose is history](divergence-field.md#a-glides-start-pose-is-history)).
+  on retail's progress ([glide start pose](divergence-field.md#a-glides-start-pose-is-history)).
 - `retona_field_card_boot` was caught a few frames into the card load's
   arrival: the op `4C 12` word `0x8007BCB8..BA` reads `27` (mid-ramp), and
   the fog pool holds 27 particles whose ages are all under half of the
@@ -299,7 +299,7 @@ the player stands in the map). Its install slice clears the band
 body runs once - the system context is parked on `+0x13F` - so the band stays
 down for the whole walk to the door. The seed starts that record at the
 install pass for the same reason
-([a record that took the player at the install pass](mid-script.md#a-record-that-took-the-player-at-the-install-pass)).
+([records that take the player at the install pass](mid-script.md#a-record-that-took-the-player-at-the-install-pass)).
 
 ## A held track
 
@@ -572,7 +572,7 @@ Three things put the engine on the same pass:
   both initiative keys `+0x16C` spent, so Gobu Gobu had already dispatched.
   A replayed swing walks Gobu Gobu about `250` units on and pushes Vahn `164`
   back, so the spent key is seeded
-  ([combatants that had already acted](battle-walks.md#combatants-that-had-already-acted)): the monster sits the round
+  ([combatants with a finished turn](battle-walks.md#combatants-that-had-already-acted)): the monster sits the round
   out and both stand on retail's ground.
 
 With all three the endpoints agree (`4063` against `4062`), the glide origin

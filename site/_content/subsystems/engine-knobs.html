@@ -1,7 +1,7 @@
 <header class="page-header">
   <div class="breadcrumb"><a href="../index.html">home</a> &middot; <a href="index.html">subsystems</a> &middot; <a href="engine.html">engine reimplementation</a> &middot; settings reference</div>
   <h1>Engine settings reference</h1>
-  <p class="lede">This page is the reference for the <a href="engine.html#fidelity-and-enhancements">fidelity and enhancements</a> section of the <a href="engine.html">engine overview</a>. The overview defines retail-faithful mode and lists every knob in short tables with its default, key and flag. This page has the full entry for each knob: what it changes, what retail does, and where it is in the code. It also covers how the crop and cull behave under a scripted shot, and the scene picker, which enters a scene without a door.</p>
+  <p class="lede">This page is the reference for the <a href="engine.html#fidelity-and-enhancements">settings and enhancements</a> section of the <a href="engine.html">engine overview</a>. The overview defines retail-faithful mode and lists every knob in short tables with its default, key and flag. This page has the full entry for each knob: what it changes, what retail does, and where it is in the code. It also covers how the crop and cull behave under a scripted shot, and the scene picker, which enters a scene without a door.</p>
 </header>
 
 <section class="doc-section" id="fidelity-entries">
@@ -287,7 +287,7 @@
 
   <h4 id="knob-view-window">Original ground culling (visible-tile crop)</h4>
   <p>This is retail's visible-tile crop. The field ground and decoration cells are drawn only inside the camera's tile window clipped to the walk region (<code>crates/engine-scene/src/field_view_window.rs</code>, <a href="../formats/encounter.html#view-window">encounter format: the scratchpad window <code>0x1F8003E8..EB</code></a>).</p>
-  <p>The window is retail's at retail framing (so the comparison corpus's frames are cropped), a widened one under a distance preset alone, and the walk region alone under a re-aimed view or <code>F3</code>. <a href="#the-visible-tile-crop-follows-the-framing">The visible-tile crop follows the framing</a> describes the policy.</p>
+  <p>The window is retail's at retail framing (so the comparison corpus's frames are cropped), a widened one under a distance preset alone, and the walk region alone under a re-aimed view or <code>F3</code>. <a href="#the-visible-tile-crop-follows-the-framing">Visible-tile crop and framing</a> describes the policy.</p>
   <p class="provenance"><code>OptionsState::retail_view_window</code> &rarr; <code>World::toggles.view_window_crop</code>. <strong>On</strong>. The launcher's and the page's "Original ground culling" row.</p>
 
   <h4 id="knob-ground-drop">Field ground drop</h4>

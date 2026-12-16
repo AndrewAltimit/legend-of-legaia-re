@@ -138,7 +138,7 @@ and the Spirit band's `+0x1E7` on it until the clip stages
 ## Waits the engine does not run
 
 The capture band's two CD polls are the exception: the engine holds them
-([the capture band's reads](#the-capture-bands-reads)). Three waits in a summon band are CD reads,
+([CD reads in the capture band](#the-capture-bands-reads)). Three waits in a summon band are CD reads,
 which the engine's resident streams answer at once, so their segments part on length without any
 engine error. The pairing keys each segment on its own, so they do not shift the rest of the cast's
 pairs; they do move the band's flash against the module's arms. Measured on the

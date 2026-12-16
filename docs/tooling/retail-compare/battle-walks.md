@@ -340,8 +340,7 @@ reads yaw `2175`, against the `2288` of an unturned member.
   `(244, 1110)` against retail's `(230, 1053)`), so it is moved until its body
   pair is the captured one. So is the acting seat in the strike band
   `0x1E..=0x20`, whose framing (case 7) reads body pairs. A party member's
-  reaction is seated on its displayed keyframe ([the keyframe each body stands
-  on](battle-history.md#the-keyframe-each-body-stands-on)), which the RAM's body
+  reaction is seated on its displayed keyframe ([the keyframe of each body](battle-history.md#the-keyframe-each-body-stands-on)), which the RAM's body
   pair does not describe, and an actor with no pose has no centroid to move.
 - The framing is the law's on that ground. The glide in flight was armed
   on the replay's ground. A probe step of a copy of the camera

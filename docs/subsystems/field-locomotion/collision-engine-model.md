@@ -13,7 +13,7 @@ The port's collision is the same per-axis stepper over the same tables. What eac
 | `flags & 3` skip | `FieldPropCollider::solid = false` once the prop's script runs `31 00` | Modelled. |
 | Bit-4 auto-post | `World::props.pending_touch` on the refused step | Modelled. |
 | Facing interact probe | `World::field_interact_probe_slot` (radius-64 compass point, +-72 box), driven by `World::tick_field_interaction_probe`, which opens the dialogue through `World::trigger_field_interact` | Modelled. The sector index adds a half-turn for the engine's heading convention. The face-the-NPC turn (`World::face_field_npc`) uses float `atan2` where retail uses its arctan LUT. A `World::dialog.input_consumed` per-tick guard keeps the dismissing press from racing the field VM's `0x4C` dialog poll. |
-| Touch post `FUN_801d5b5c` | engaged flag, parked-script resume (`world/prop_interact.rs`), facing save / restore | Modelled except the touch counters (see [Open](../field-locomotion.md#open)). |
+| Touch post `FUN_801d5b5c` | engaged flag, parked-script resume (`world/prop_interact.rs`), facing save / restore | Modelled except the touch counters (see [Parts the port does not model yet](../field-locomotion.md#open)). |
 | `FUN_801cfc40`'s `+0x98` link bookkeeping and the table-full delegation | - | Not modelled; no return value depends on them. |
 
 <a id="captures-the-wall-model-rests-on"></a>

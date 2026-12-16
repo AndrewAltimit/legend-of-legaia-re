@@ -58,7 +58,7 @@ and `result.json`. These readings are not defects:
   window, object culls and fog retire drop things just inside a 4:3 edge, and the wide view
   keeps them. Scenery the 4:3 frame lacks *away* from its edges is worth a look: the script
   may have ended its window to hide it
-  ([the window grows across the line of sight](../subsystems/renderer-port/widescreen.md#the-window-grows-across-the-line-of-sight)).
+  ([the visible-tile window in widescreen](../subsystems/renderer-port/widescreen.md#the-window-grows-across-the-line-of-sight)).
 - A soft glow in `column`. A lamp past the 4:3 edge lights the ground inside it only where the
   lamp is in view.
 - `void` in a room or cave that ends past the 4:3 edge, the authored margins

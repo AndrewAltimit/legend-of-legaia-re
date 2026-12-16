@@ -217,7 +217,7 @@ None of the original code runs in the port, so its fidelity has to be measured (
 | Full-game ladder | New Game to credits, per story segment. | [full-game-ladder](../tooling/full-game-ladder.md) |
 | Soak harness | Seeded random pad input over every scene and minigame, with softlock / stall detectors. | [soak-harness](../tooling/soak-harness.md) |
 | Host drift | A feature wired into only one host. | [host-drift](../tooling/host-drift.md) |
-| Engine scenarios | Save-byte hash after a fixed headless run. | [engine integration scenarios](engine/verification.md#engine-integration-scenarios) |
+| Engine scenarios | Save-byte hash after a fixed headless run. | [engine scenarios](engine/verification.md#engine-integration-scenarios) |
 | VRAM diff harness | Engine VRAM uploads against a captured VRAM blob. | [VRAM diff harness](engine/verification.md#vram-diff-harness) |
 
 - [Engine: integration scenarios and VRAM diffs](engine/verification.md) - the engine integration scenarios and the VRAM diff harness.

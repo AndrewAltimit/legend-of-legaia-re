@@ -121,7 +121,7 @@ case aims at those positions - case 6 on a caster, case 0 on a member, case
   member who struck last stands facing its target, and case 6's battle-over yaw
   is `0x800 - actor[+0x46]`. A capture of a running fight keeps the engine's
   own headings, which its replayed rounds set - except for a combatant whose
-  turn the capture holds spent ([combatants that had already acted](battle-walks.md#combatants-that-had-already-acted)).
+  turn the capture holds spent ([combatants with a finished turn](battle-walks.md#combatants-that-had-already-acted)).
   It sits the replayed round out, so nothing restores the heading its earlier
   turn left, and it takes the captured one. The action's target does so only
   until the first strike lands, since the hit turns it onto the attacker

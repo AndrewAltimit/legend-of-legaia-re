@@ -241,7 +241,7 @@
   <p>The project has two parts: preserving and documenting every asset, and a port that users run with their own disc. Three things favour reimplementation:</p>
   <ul class="bullets">
     <li>Format documentation is a goal in itself, and the disc patcher and language packs are built on it.</li>
-    <li>The port is meant to go beyond the original, with retail behaviour one toggle away (<a href="../subsystems/engine.html#fidelity">fidelity and enhancements</a>).</li>
+    <li>The port is meant to go beyond the original, with retail behaviour one toggle away (<a href="../subsystems/engine.html#fidelity">settings and enhancements</a>).</li>
     <li>Much of Legaia is data. Field scripts, effects and moves are bytecode on the disc, so porting one <a href="../subsystems/vm-inventory.html">VM</a> (the interpreter for one kind of script) makes every script of that kind work.</li>
   </ul>
   <h3 id="costs">Costs</h3>
@@ -483,7 +483,7 @@
   <p>The ladder shows that the game can be finished and compares nothing with retail. The soak harness checks only for internal consistency. <a href="gate-replay.html">Gate replay</a> connects a ladder run to retail: it plays the engine's button presses on retail beat by beat, synchronised again at each state gate, and reports the gaps, positions and random draws for each beat.</p>
   <p>The ladder can also miss a softlock if its scripted player writes something that the pad could not (<a href="#a-test-player-can-do-what-a-person-cannot">common mistakes</a>). Its button presses therefore go through the hosts' own pad handling, and every other write of that kind is a named, counted <a href="full-game-ladder.html#shortcuts">shortcut</a>.</p>
   <h3>Example</h3>
-  <p>When a run stalls, the report names the script instruction that is waiting, the door that refused, the story flag that was never set, and the disc records that set it (<a href="full-game-ladder.html#stall">how to read a stall</a>). The ladder's page also lists what it does not test. For example, the tier that places the player on doors tests doors and scripts but not walking (<a href="full-game-ladder.html#limits">what it cannot measure</a>).</p>
+  <p>When a run stalls, the report names the script instruction that is waiting, the door that refused, the story flag that was never set, and the disc records that set it (<a href="full-game-ladder.html#stall">reading a stall</a>). The ladder's page also lists what it does not test. For example, the tier that places the player on doors tests doors and scripts but not walking (<a href="full-game-ladder.html#limits">limits</a>).</p>
 </section>
 
 <section class="doc-section" id="step-6" data-doc="step-6-measure-against-a-retail-corpus">
@@ -855,7 +855,7 @@ pub fn bearing12(dz: i32, dx: i32) -&gt; u16 {
   <h3 id="green-tests">Passing tests and parity</h3>
   <p>A test can only fail on what its author thought to check. Three other cases also pass without showing that the port matches retail:</p>
   <ul class="bullets">
-    <li>A disc-gated test that does not find its input reports <code>ok</code> (<a href="ratchet-integrity.html#skips">a skipped test is not a passed test</a>).</li>
+    <li>A disc-gated test that does not find its input reports <code>ok</code> (<a href="ratchet-integrity.html#skips">skipped tests</a>).</li>
     <li>A comparison may be unable to disagree. <code>pcm_oracle</code>'s "retail" window is the engine's own mixer, set up from a snapshot. <a href="../subsystems/audio-internals.html#real-pcm">Real retail PCM</a> records the emulator's actual output instead.</li>
     <li>A channel may measure less than its name suggests. <code>party</code> and <code>inventory</code> are set from the retail window, so on their own they only check that setup (<a href="retail-compare.html#channels">channels</a>).</li>
   </ul>

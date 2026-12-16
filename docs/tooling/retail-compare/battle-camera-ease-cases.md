@@ -92,7 +92,7 @@ the table's walk put it at `126`, the backdrop eight pixels across
 (`image` `1.000`, as `battle_bubu2_wailing_bird_power_up_mid_cast` and
 `zora_glare_petrify_pre`).
 The yaw endpoint walks with the counter's drift as well
-([a case-6 framing's yaw walks with the counter](displayed-frame-shots.md#a-case-6-framings-yaw-walks-with-the-counter)). And a capture
+([yaw of a case-6 framing](displayed-frame-shots.md#a-case-6-framings-yaw-walks-with-the-counter)). And a capture
 that reads `0x70` may be this pass still: once the load is done `0x6F`
 stores `0x70` and module arm `0` in the pass that ramped and re-armed
 (`0x801E5024..0x801E5048`), and every `0x70` pass pins the style
@@ -306,7 +306,7 @@ arena drew is matched to its ring slot (a live slot by its value, a slot
 the newest draw retired by the leftover run), its timer stood the two
 newest passes' steps back, and its anchor taken as the struck body's
 display trio off the actor's ring slot behind the displayed pass (the
-framing's slot, [a shot armed after the displayed frame](displayed-frame-shots.md#a-shot-armed-after-the-displayed-frame)); the
+framing's slot, [shots armed after the displayed frame](displayed-frame-shots.md#a-shot-armed-after-the-displayed-frame)); the
 image child projects it under its own camera, which stands on the
 displayed pass's walked-back pose. `battle_jou_party_vahn_chain_late` reads `1.000`,
 `battle_garmel_party_vahn_hyper_elbow_mid` `.999`, `rim_elm_gimard_victory` `.996`;
@@ -481,7 +481,7 @@ sooner than it did while the engine's fade ran a pass late. One state
 reads that pass against it: `zenoir_summon_mid_cast`'s camera (the
 module's dolly `178` short, one step-`2` pass). `mule_summon_mid_cast`
 showed the invoke's ray fan still up for a reason of its own: its fan
-was halted a pass before the RAM's ([a turning effect part's banks are a clock](battle-effects.md#a-turning-effect-parts-banks-are-a-clock)). On the `battle_kor_spoon_strike`
+was halted a pass before the RAM's ([rotation of turning effect parts](battle-effects.md#a-turning-effect-parts-banks-are-a-clock)). On the `battle_kor_spoon_strike`
 Zenoir film the dolly against the flash-out's age matches retail exactly
 (TR z `11238` at age `24`, `10704` at `30`, `8034` at `60` on both sides),
 so the dolly keeps the fade's clock; what one instant cannot say is how

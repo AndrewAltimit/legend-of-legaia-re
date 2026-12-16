@@ -144,7 +144,7 @@ download is then the larger `.bin`.
 The skipped-lines CSV has three columns: `key`, `reason` and `message`. A
 translator editing the YAML in their own tools can find each line by its key.
 The `reason` column is the grouped reason the coverage report counts (see
-[Why did my line stay English?](../../guides/translating.md#why-did-my-line-stay-english)).
+[Lines that stay in English](../../guides/translating.md#why-did-my-line-stay-english)).
 
 The page applies the language pack in two phases, before and after the randomizer
 passes ([ordering](dialog-import.md#ordering-dialog-before-the-randomizer-names-after))
@@ -193,7 +193,7 @@ A pack does not cover:
 - raw lines the segment scanner declines. Outside a walked MAN the scanner is
   conservative: a raw line that fails its quality gate is simply
   not exported and stays English
-  ([which segments count as dialog](pack-format.md#which-segments-count-as-dialog)).
+  ([dialog segments](pack-format.md#which-segments-count-as-dialog)).
   Junk entries the scanner does export (dev-debug strings, menu-chrome labels
   such as `=Next=`) are harmless: leave them untranslated;
 - a shop's vendor name (the plate over the shop window), which an op-`0x49`
@@ -313,7 +313,7 @@ uses, and - with `--pack` - how much the pack uses and what `import` does with
 each line (a dry run; nothing is written). Keys and numbers only, plus - with
 `--pack` - every character of the pack's own text that will not draw as typed
 (`characters` in the JSON). See
-[seeing your space](space-and-budgets.md#seeing-your-space).
+[space report](space-and-budgets.md#seeing-your-space).
 
 | Flag | Meaning |
 |---|---|

@@ -254,7 +254,7 @@ PCSX-Redux software GPU the dance states were captured on does the same on a
 `(B >> 1) + (F >> 1)`, which would take the floor at `3` to `2`, reaches only
 a span's last odd pixel. On the hall's dark floor the blob is all but
 invisible on both. PSX mode blends by the capture's rule
-([PSX mode blends at the GPU's 5-bit precision](knobs-faithful.md#psx-mode-blends-at-the-gpus-5-bit-precision)).
+([Blending at 5-bit precision](knobs-faithful.md#psx-mode-blends-at-the-gpus-5-bit-precision)).
 
 The blob and the body share one camera: the matrix `FUN_800460AC` projects
 through is the frame's, the one the actor's mesh just drew with, scripted

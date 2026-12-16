@@ -181,7 +181,7 @@ Differences from retail:
 - the `ctx[+0x26A]` term of the exit is not modelled;
 - `Run` sliding off the right edge as the ring opens is not drawn;
 - the steps past the ring glide off the step table
-  ([every step's glide](step-glides.md#every-steps-glide)), on the hold they cost: every
+  ([glides per step](step-glides.md#every-steps-glide)), on the hold they cost: every
   `ctx[+0x06]` edge runs a sub-draw step whose records glide sixteen vsyncs
   (every step the menu SM runs has at least one pair with mode bit 1 clear;
   the `0x50` screen's own presses use the empty step `0x0B` and hold

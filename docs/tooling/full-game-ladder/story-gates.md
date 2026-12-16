@@ -36,8 +36,7 @@ Part of [the full-game ladder](../full-game-ladder.md): talks the story reaches 
 
 - A story talk in another room is crossed to. At a waypoint, a story talk
   outside the player's walk component is reached by a round trip through a
-  neighbouring scene that lands on its side, errand talks first ([an errand the
-  story waits on](story-waits.md#an-errand-the-story-waits-on)): `koin2` P1[19],
+  neighbouring scene that lands on its side, errand talks first ([required errands](story-waits.md#an-errand-the-story-waits-on)): `koin2` P1[19],
   Emperor Etora, gives the password from the throne room at (20, 9), off another
   `kor` door.
 

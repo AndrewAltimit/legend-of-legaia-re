@@ -29,7 +29,7 @@ one upkeep pass, in this order:
    sells no healing item, a bag short of its three keeps 300 gold back for
    the counter that does. A merchant is visited again only with a
    different purse or bag, or once a counter the story had closed has
-   opened ([a counter the story has closed](story-waits.md#a-counter-the-story-has-closed)). A counter the visit could not walk to is asked again at the start of
+   opened ([closed shops](story-waits.md#a-counter-the-story-has-closed)). A counter the visit could not walk to is asked again at the start of
    each round of the scene's beats: `doman`'s (P1[6]) stands in Dr.
    Usha's laboratory, a walk component the street does not join, which
    the intercom's cutscene (P1[18]) carries the party into and a later
@@ -87,7 +87,7 @@ one upkeep pass, in this order:
    training, not the stretch, and an outing leg that does not arrive sends
    the next one somewhere else.
    A bed that stops working leaves the bag in its place
-   ([a rest that stops resting](story-waits.md#a-rest-that-stops-resting)): a party short of the levels the
+   ([inns and beds that stop working](story-waits.md#a-rest-that-stops-resting)): a party short of the levels the
    next boss is beaten with does better with them than with the
    restoratives it would otherwise carry in.
 

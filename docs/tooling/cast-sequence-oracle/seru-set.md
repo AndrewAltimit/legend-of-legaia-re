@@ -28,7 +28,7 @@ lines of the director:
 The step track has a trap of its own: a pass that applies the recording's step after the SM
 step that runs the module has the module pass and the director read, on every step change,
 the step the last frame ran. The track hands each step on as the step the next frame claims
-([a frame's step belongs to its own pass](camera.md#a-frames-step-belongs-to-its-own-pass)),
+([frame step of a track line](camera.md#a-frames-step-belongs-to-its-own-pass)),
 so the module reads the frame's own step (`World::module_frame_step`); without it Nova's arm
 16 drifts a tick a change and misses a pass. The rest of a handing-over pass's camera drift
 is not re-applied after the passing arm's cut, which retail builds from the drifted globals
