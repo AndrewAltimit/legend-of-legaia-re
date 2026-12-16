@@ -272,7 +272,7 @@ for entry in db.shop_inventory("Rim Elm", "Variety Shop").unwrap() {
     <thead><tr><th>Function / table</th><th>Address</th><th>What it proves</th></tr></thead>
     <tbody>
       <tr><td>Battle-load stat boost</td><td><code>FUN_80054CB0</code></td><td>The two boost profiles between the disc record and the in-battle stats; the scripted-fight one reproduces the curated table</td></tr>
-      <tr><td>Victory-spoils scaling</td><td><code>FUN_8004E568</code></td><td>EXP &times;3/4, gold &times;5/16</td></tr>
+      <tr><td>Victory-spoils scaling</td><td><code>FUN_8004E568</code></td><td>EXP &times;3/4; gold &times;1/4 for one enemy, &times;5/16 with the Golden Book</td></tr>
       <tr><td>Ability bitfield writer</td><td><code>FUN_80042558</code></td><td>Accessory passive index &rarr; bit in <code>char+0xF4</code></td></tr>
       <tr><td>Steal table</td><td><code>DAT_80077828</code></td><td><code>steal_chance</code> column is byte-exact</td></tr>
       <tr><td>Art records</td><td>PROT <code>0x05C4</code>; runtime tables <code>0x80160EFC / 0x80176998 / 0x8018BA54</code></td><td>Direction-byte prefix the <code>directions</code> array mirrors</td></tr>

@@ -60,9 +60,10 @@ Field offsets are pinned by a fusion of three sources:
 
 ```text
 +0x000  u32 LE   xp_cumulative            ; cumulative EXPERIENCE ("Max Exp" cheat
-                                           ; target). The displayed combat level
-                                           ; derives from this (vanilla New Game
-                                           ; leaves it 0 -> level 1). See note.
+                                           ; target). The displayed level is not
+                                           ; derived from this; it is read from
+                                           ; +0x130. A New Game starts it at 0.
+                                           ; See note.
 +0x004  u32 LE   xp_next_threshold        ; next-level XP threshold - the status
                                            ; screen's "next" readout; the level-up
                                            ; applier compares +0x0 against it. NOT
@@ -348,8 +349,8 @@ readout, and the value the level-up applier compares against the threshold); `+0
 is the **next-level XP threshold** - the "next" readout on the status screen. (The
 displayed level itself is read from `+0x130`, above, not derived from `+0x0`.)
 Confirmed live: a randomized ROM that wrote a level-10 XP value into `+0x4` showed
-it as "next level: 11195" while *experience* stayed `0`, leaving the derived level
-at 1 (`+0x4` is the threshold the applier reads, `+0x0` the cumulative XP it
+it as "next level: 11195" while *experience* stayed `0` and the character
+stayed at level 1 (`+0x4` is the threshold the applier reads, `+0x0` the cumulative XP it
 compares against it). The
 starting-level randomizer therefore seeds `+0x0`, not `+0x4`.
 
