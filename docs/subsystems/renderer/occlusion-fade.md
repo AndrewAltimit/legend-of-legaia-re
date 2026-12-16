@@ -91,7 +91,7 @@ runtime) walks into the door and pins it.
 mirror and tunables in `crates/engine-render/src/occlusion_fade.rs`). A
 fragment fades only when all four hold:
 
-- **Its draw is in the mesh set.** The host stages a per-frame draw
+- Its draw is in the mesh set. The host stages a per-frame draw
   watermark (`Renderer::set_occlusion_env_draws` to `MeshUniforms.flags[2]`)
   splitting the scene lists into environment (terrain, placements, posed
   props) and actors (the player, NPCs - never faded), and of the
@@ -158,8 +158,9 @@ terms above (`field_occlusion::host_fade_arming`; a VR first-person eye also
 disarms it). A scripted shot or a script holding the player answers
 `ScriptHeld`, which skips the visibility gate and eases the ramp out.
 
-## The browser play page ships the same fade
+<a id="the-browser-play-page-ships-the-same-fade"></a>
 
+## Browser play page
 `occl_keep` / `occl_bayer`
 have GLSL twins in `site/js/webgl-shaders.js` (tunables mirrored at the top
 of that file, in lockstep with `occlusion_fade.rs`), staged through

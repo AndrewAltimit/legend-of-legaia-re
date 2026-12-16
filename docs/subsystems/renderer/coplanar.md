@@ -95,8 +95,9 @@ placement / posed-prop resolvers, the browser play page and the field-scene
 viewer in their placement / terrain position exporters (the drift gate's
 sim-pair rows pin all three call sites).
 
-## The lift is taken in depth
+<a id="the-lift-is-taken-in-depth"></a>
 
+## Depth lift
 A lift moves the draw's whole surface, and
 most lifted ground tiles also meet a neighbour they do not overlap. There the
 lift opens a step, and from the angles that look into it the step is a crack
@@ -147,7 +148,7 @@ Five properties of the kernel, each closing a view-angle-dependent fight:
 - **Rank capacity is 16**, above the largest mutual-overlap clique in the
   corpus (`taiku`'s plaza stacks six-plus instances of one slab on a single
   plane); a low clamp parks the overflow on one shared lift.
-- **Plane distance is measured point-through-plane, never `d - d`.** Two
+- Plane distance is measured point-through-plane, never `d - d`. Two
   matching sloped clusters carry representative normals that differ by float
   noise, and at world coordinates that scales into tens of units of spurious
   `d` difference (the bucket walk computes its distance key against the
@@ -193,7 +194,7 @@ two residuals:
 
 - **Same-position stacks of curved shells** (`jouine`'s flesh walls), which
   no translation can separate everywhere.
-- **Slivers the lift itself makes.** `koin4`'s one survivor is two
+- Slivers the lift itself makes. `koin4`'s one survivor is two
   decoration meshes from its env pack (extraction PROT entry 571, offsets
   `0x5770` and `0x9AC8`, both placed unrotated) sharing two planes:
   `z = 12288`, where their wall faces coincide, and `x = 13056`, where they

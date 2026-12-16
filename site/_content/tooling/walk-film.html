@@ -564,7 +564,7 @@ scripts/ci/field-cost-films.py score --only 'doman*' -v</code></pre>
   <p>The <code>rng</code> column, read as draws per vsync (step the LCG from one row&rsquo;s word to the next), names a consumer on the wrong clock. Every retail draw lands on a pass vsync, so an engine draw on a vsync between passes is a defect. Two were:</p>
   <ul class="bullets">
     <li>the ambient move-VM parts ticking on a counter of their own (<a href="../subsystems/field-ambient-fx.html#the-part-pool-and-the-halted-part-free">field ambient effects</a>);</li>
-    <li>the fog pool walked every vsync with <code>dt = 1</code>, freeing an aged-out record a vsync early so the next pass&rsquo;s spawner drew a burst retail had not (<a href="../subsystems/renderer.html#field-fog-sheets-fun_8003f348">renderer</a>).</li>
+    <li>the fog pool walked every vsync with <code>dt = 1</code>, freeing an aged-out record a vsync early so the next pass&rsquo;s spawner drew a burst retail had not (<a href="../subsystems/renderer-internals.html#field-fog-sheets-fun_8003f348">renderer</a>).</li>
   </ul>
   <p>An idle film of <code>deroa_field_door_hop</code> then agrees draw for draw over its whole 300 vsyncs.</p>
 

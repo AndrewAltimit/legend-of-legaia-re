@@ -2,8 +2,9 @@
 
 Part of [the renderer](../renderer.md): what issues a colour op, the light-source rows, the baked colour word and depth cue, and the same shading in a `.glb`.
 
-## Retail has no general light source
+<a id="retail-has-no-general-light-source"></a>
 
+## Light sources in retail
 Nearly every primitive is shaded by a
 colour word baked into its TMD, run through the GTE depth cue and multiplied
 into the texel by the GPU (`out = texel * colour / 128`). The one exception is
@@ -22,14 +23,15 @@ The bestiary itself defaults to the retail path: each face's baked colour word
 (`monster_mesh_colors`) multiplies its texel, and the view keeps the lit look
 only when the wasm bundle carries no colour stream, for exactly this trap.
 
-## What issues a colour op
+<a id="what-issues-a-colour-op"></a>
 
-- **The two table-driven renderers issue one.** `FUN_8002735C` and its
+## Colour operations
+- The two table-driven renderers issue one. `FUN_8002735C` and its
   light-source sibling `FUN_80029888` between them issue exactly one GTE
   colour op: `DPCS` (`cop2 0x780010`; command `0x10`, `sf = 1`), the depth
   cue. Neither issues `NCDS` / `NCDT` / `NCS` / `NCT` / `NCCS` / `NCCT` /
   `CDP` / `CC`.
-- **The light matrices are populated anyway.** `FUN_8005B648`
+- The light matrices are populated anyway. `FUN_8005B648`
   (`SetLightMatrix`) fills `L` (cr8-12) and `FUN_8005B678` (`SetColorMatrix`)
   fills `LC` (cr16-20).
 - **Four handlers consume them.** A disc-wide `cop2` census
@@ -39,7 +41,7 @@ only when the wasm bundle carries no colour stream, for exactly this trap.
   `FUN_8004423C` / `FUN_80044434` / `FUN_800445B0`): `NCCS` at `0x800441C8`,
   `0x800443C8` and `0x80044750`, `NCCT` at `0x80044540` and `0x80044724`. No
   overlay contains one, and `NCS` / `NCT` / `NCDS` / `NCDT` occur nowhere.
-- **Nothing else can reach `L`.** `MVMVA` can select the light matrix through
+- Nothing else can reach `L`. `MVMVA` can select the light matrix through
   its `mx` field, and disc-wide none does: 29 select the rotation matrix, one
   the colour matrix. The sweep covers 238 GTE command words over roughly two
   megabytes of code.
@@ -169,8 +171,9 @@ prologue's per-node pull is a view-depth `IR0` ramp
 (`Renderer::set_depth_cue_ramp`, see
 [the grade section](vram-passes.md#full-scene-colour-grade)).
 
-## The same shading in an exported `.glb`
+<a id="the-same-shading-in-an-exported-glb"></a>
 
+## Vertex colours in `.glb` files
 An export is one more surface the packet colour has to survive. The three
 exporters (`legaia_actor_formats::monster_gltf` / `scene_gltf` / `character_gltf`)
 carry it as a **`COLOR_0` vertex attribute** under the one convention in
@@ -181,9 +184,9 @@ carry it as a **`COLOR_0` vertex attribute** under the one convention in
 | textured | `srgb_to_linear(colour / 128)` | `baseColorTexture` (the atlas) |
 | untextured | `srgb_to_linear(colour / 255)` | a white base (the fill) |
 
-- **The divisor differs between the halves.** Reading one array for both
+- The divisor differs between the halves. Reading one array for both
   halves a textured model or doubles an untextured one.
-- **The ratio goes through the sRGB EOTF.** Retail (and the site's WebGL
+- The ratio goes through the sRGB EOTF. Retail (and the site's WebGL
   canvas) multiplies in display space; a glTF viewer multiplies in linear
   light after sRGB-decoding the texture. The raw ratio would render
   `texel * (colour/128)^(1/2.2)`, washing dark packet words toward gray (dark
@@ -202,8 +205,9 @@ carry it as a **`COLOR_0` vertex attribute** under the one convention in
 `crates/web-viewer/tests/glb_packet_colour_real.rs` re-reads a summon `.glb`
 and compares its `COLOR_0` accessors against the stream the canvas uploads.
 
-## No handler in the lit set executes on a kingdom overworld
+<a id="no-handler-in-the-lit-set-executes-on-a-kingdom-overworld"></a>
 
+## Lit handlers and the overworld
 The lit kinds 8..11 run for field light-source rows and, as far as capture
 shows, for nothing else. Battle, summon and `map01` samples never catch them,
 and the `map01`-class world map dispatches through its own jump table

@@ -31,8 +31,9 @@ operations and `sqrt`, so it is deterministic across hosts and tied to the
 tick, never the frame rate. Unit tests pin the determinism, the wake, the
 refill, the teleport rule and the recentre.
 
-## Which scenes
+<a id="which-scenes"></a>
 
+## Scenes with fog
 A tuned style per CDNAME label for the scenes whose own art
 reads as mist or night - `town0b` (Rim Elm under the Mist), `dolk`, `vell`,
 `vozz`, `keikoku` - and a default style for any other field scene whose
@@ -46,8 +47,9 @@ A battle keeps the style of the field scene it was entered from and runs its
 own grid in raw battle-stage units, centred on the arena. A new scene label
 starts a new bank; a style eases in and out over about a second and a half.
 
-## Where in a scene: outdoors only
+<a id="where-in-a-scene-outdoors-only"></a>
 
+## Placement within a scene
 A town's house rooms and a castle's
 halls are walk areas of the same scene map, and a door is an intra-scene
 warp to one
@@ -108,8 +110,9 @@ vertex carries a floor weight that falls to zero when it steps more than
 `FLOOR_STEP_HI` to any neighbour (`FogVolume::ground_weight`). The world map,
 the boot UI, the minigame venues and a VR session draw no bank.
 
-## On the drawn ground, spilling off its rims
+<a id="on-the-drawn-ground-spilling-off-its-rims"></a>
 
+## Fog height and ground edges
 The walk grid covers the
 whole `0x80 x 0x80` tile map, so on its own it cannot say where the floor
 ends: `teien` (the Sky Gardens, a tower top ringed by open sky) reads as one
@@ -121,13 +124,13 @@ built at scene load by
 which both play hosts call over the same static draw lists their occluder
 set uses):
 
-- **Rasterised from what is drawn.** Every static terrain and placement
+- Rasterised from what is drawn. Every static terrain and placement
   triangle - blended and cutout prims included, which the occluder set drops
   - and every walk-heightfield triangle facing within about 50 degrees of
   level writes its height at each 64-unit cell centre it covers. A surface
   more than `ROOF_CLEARANCE` above the walk floor under it is a roof, hedge
   top or canopy: solid, but not floor. Of the rest the highest wins.
-- **Open air is what reaches the border.** The solid cells are closed by
+- Open air is what reaches the border. The solid cells are closed by
   one cell (a seam is not a crack), then the empty cells are flood-filled
   from the field's border. Enclosed pockets - a hedge maze's tops, a roof, a
   pit - stay covered at the nearest floor's height, so the bank runs on
@@ -162,7 +165,7 @@ spill they draw falling fog rather than a sheet, from
   slowly, thresholded higher the further it has fallen so the tendrils part
   and thin; a high-frequency erosion term near the threshold rags their
   edges, and a second noise breaks them into falling puffs.
-- **Even along a diagonal rim.** The flow direction is the gradient of the
+- Even along a diagonal rim. The flow direction is the gradient of the
   field's edge distance, which comes from cell centres and so steps once
   per cell along a rim diagonal to the grid; the field smooths that
   distance about the rim (three box passes) before the shaders or the
@@ -171,7 +174,7 @@ spill they draw falling fog rather than a sheet, from
 - **Unhurried.** The fall coordinate scrolls one noise cell per
   `SPILL_FLOW_TICKS`; the second octave and the puffs move at their own
   rates, so the pattern changes as it falls.
-- **A slab, not a plane.** The vertex stage spreads the sheets outward down
+- A slab, not a plane. The vertex stage spreads the sheets outward down
   the curtain (`FOG_SPILL_CONSTANTS[3]` world units) instead of stacking
   them upward, and a sheet seen edge-on fades by its facing to the eye (the
   eye recovered from the matrix), so a curtain seen from the side is not a
@@ -183,8 +186,9 @@ at a faint gain. A frame without a field (battle, or a host that built none)
 binds one full-coverage texel, carries no haze vertex, and draws the bank as
 before.
 
-## Reading scene depth differs per host
+<a id="reading-scene-depth-differs-per-host"></a>
 
+## Reading scene depth
 The native renderer splits its
 scene pass around a fog pass that attaches the depth target read-only and
 samples it as a texture (the target carries `TEXTURE_BINDING` and is stored
@@ -207,8 +211,9 @@ change of space restarts the bank from zero strength, so the field-to-battle
 cut (and the way back) eases the new profile in over the style fade instead
 of popping from one density to the other.
 
-## Brightness follows the scene
+<a id="brightness-follows-the-scene"></a>
 
+## Brightness
 The style's colour keeps its hue but is
 dimmed until its luma sits at most `FOG_LUMA_FLOOR + FOG_LUMA_OVER_SCENE *
 L`, with `L` the scene's measured luminance (`fog_volume::scene_luminance`):

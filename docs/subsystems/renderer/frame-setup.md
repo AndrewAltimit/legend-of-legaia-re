@@ -36,8 +36,9 @@ No TMD in the three kingdom bundles' scene entries or in the party pack PROT
 lit kinds and every overworld mesh the disc ships bends. See
 `ghidra/scripts/funcs/800271a8.txt`.
 
-### The table carries the `OFY` of the frame that built it
+<a id="the-table-carries-the-ofy-of-the-frame-that-built-it"></a>
 
+### `OFY` in the table
 The builder sets
 `H` and the matrix but not the screen offset, and stores `SY - 0x78`, so
 every entry is offset by whatever `OFY` the GTE held at the call, less `120`.
@@ -77,8 +78,9 @@ the native renderer as a constant row offset folded into each scene draw's
 clip matrix (`Renderer::set_overworld_curve_bias`), the play page as the
 GLSL `u_curve_bias`.
 
-## `FUN_8003DAA8` is a CD driver, not a present driver
+<a id="fun_8003daa8-is-a-cd-driver-not-a-present-driver"></a>
 
+## `FUN_8003DAA8`
 Despite the counters it advances, `FUN_8003DAA8` is the CD load-kick /
 completion driver the asset queue drains through. The four routines it calls
 are **libcd**, not libgpu: `FUN_8005C42C` is the LBA to BCD-MSF conversion,
@@ -90,8 +92,9 @@ the read-in-progress flag, not a display mode. Full contract in
 [`re-settled-threads.md`](../../reference/re-settled-threads/audio.md#fun_80018db0-is-a-rumble-cadence-not-an-audio-one).
 See `ghidra/scripts/funcs/8003daa8.txt`.
 
-## The battle backdrop is built by a different mesh builder on each host
+<a id="the-battle-backdrop-is-built-by-a-different-mesh-builder-on-each-host"></a>
 
+## Battle backdrop mesh builders
 One TMD and one second-copy transform go through two builders:
 
 | | native `play-window` | browser play page |
@@ -121,8 +124,9 @@ Reproducing a backdrop on the browser host needs no encounter roll:
 `--battle <ROW>`. Town stages roll no encounters and are otherwise
 unreachable in the browser.
 
-## The screen the GTE projects onto is 320x224, not 320x240
+<a id="the-screen-the-gte-projects-onto-is-320x224-not-320x240"></a>
 
+## Screen dimensions
 | Quantity | Retail value | Where it is read |
 |---|---|---|
 | `OFX` | `160` (`160 << 16` in the control word) | GTE control file, save state |

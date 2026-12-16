@@ -117,7 +117,7 @@ Structural facts, read from the raw table:
   tunnel (`0xE9`) carries the double-sided bit `0x08`; PROT 0922's card
   (`0x60000000`) does not. The differential `quad_split` runs the leaf through the
   dispatcher against the port with the GTE seeded.
-  **The leaf rejects whole quads before it splits.** `RTPT` over corners
+  The leaf rejects whole quads before it splits. `RTPT` over corners
   `0..=2` and `NCLIP`, masked by the dispatcher's word (`0x7FFFFFFF` for a word
   carrying `0x08`, so a double-sided word never culls), drops a back-facing
   quad (`0x80045C30..0x80045C54`); `RTPS` over corner `3` and `FUN_80044798`
@@ -154,7 +154,7 @@ Structural facts, read from the raw table:
   `LEGAIA_DIAG_CAST_HIDE` is what showed the sheet whole. An offset along the
   view axis large enough to clear the rounding moves a far sheet across the
   screen, which the Juggernaut film reads.
-- **`0x80044798` is not a table entry.** It sits between the lit set and the
+- `0x80044798` is not a table entry. It sits between the lit set and the
   cued banks and is the leaves' off-screen reject: a transform-free read of
   the four projected corners (`SXY0..2` plus the first corner saved in
   `s3`) that returns `1` only when all four sit past one screen edge - every
@@ -164,8 +164,8 @@ Structural facts, read from the raw table:
   word's top byte carries `0x40` (`lbu -0x2D1(t2)` / `andi 0x40`, kind 19
   bank 1 at `0x800456EC..0x80045704`). The cued bodies for kinds 12..19 are
   full per-kind handlers past it, running to about `0x80045BB4`.
-- **A double-sided word culls nothing by winding, not even a degenerate
-  quad.** The quad leaves `and` the `NCLIP` area with the dispatcher's mask
+- A double-sided word culls nothing by winding, not even a degenerate
+  quad. The quad leaves `and` the `NCLIP` area with the dispatcher's mask
   and branch on its sign (kind 19 bank 1: `bltz` at `0x80045634` for the
   first triangle, `bgtz` at `0x80045668` for the second, run only when the
   first is negative). With the double-sided bit `0x08000000` the mask is
@@ -175,7 +175,7 @@ Structural facts, read from the raw table:
   off-screen test: of a crown's thirty-two extrapolated sliver quads retail
   links the few that reach the screen, and the port, which draws all of
   them, shows the same pixels.
-- **The world map swaps the handlers.** The bulk-terrain path uses eight
+- The world map swaps the handlers. The bulk-terrain path uses eight
   overlay-resident replacements for kinds 12..19 (`0x801F7644..0x801F8690`,
   PROT 0901), so a sweep bounded to the SCUS span misses them, and on a
   kingdom overworld the SCUS family is not entered at all.

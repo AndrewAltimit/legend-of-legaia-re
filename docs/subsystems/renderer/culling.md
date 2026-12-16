@@ -17,8 +17,9 @@ triangles. What removes geometry is retail's own rules:
 | Per-primitive near reject | Every per-prim handler | [below](#the-per-primitive-near-reject) |
 | GPU polygon-size limit | The GPU itself | [the GPU polygon-size limit](limits.md#the-gpu-polygon-size-limit) |
 
-## The crop follows the framing
+<a id="the-crop-follows-the-framing"></a>
 
+## Visible-tile crop and framing
 The tile window is sized for retail's
 frustum. Under the play-window's default `CameraDistance::Far` (a preset
 alone) the crop and the actor cull walk the window widened to the preset's
@@ -26,8 +27,9 @@ scale; under the drag / tilt / zoom knobs or `F3` the map is drawn whole and
 the actor cull goes off with the crop
 ([engine.md](../engine/fidelity.md#the-visible-tile-crop-follows-the-framing)).
 
-## The clip volume holds the whole scene
+<a id="the-clip-volume-holds-the-whole-scene"></a>
 
+## Clip volume
 Its planes are sized to contain
 an entire scene from any vantage, not to frame the current view:
 
@@ -47,7 +49,7 @@ Both are pinned by `camera_tests` in `window.rs`: a full-size field map's
 corners must project inside the depth range, and the near plane must stay
 within a few units of the lens at every framing distance.
 
-**An actor slot is not a body until something spawns it.**
+An actor slot is not a body until something spawns it.
 `World::init_scene_animations` binds every actor slot `K` to scene TMD `K`
 ahead of time so a field-VM spawn finds its mesh; slots nothing spawns stay
 bound, inactive and at the origin. Retail's scene load (`FUN_8001E890`)
@@ -75,8 +77,9 @@ neighbour's box and blinks it out. Both hosts solve "wall between lens and
 player" per fragment with the
 [camera-occlusion fade](enhanced-lighting.md#camera-occlusion-fade-see-through-walls-opt-in-enhancement).
 
-## A cutscene scene's stub meshes
+<a id="a-cutscene-scenes-stub-meshes"></a>
 
+## Stub meshes in cutscene scenes
 A scene that only ever plays a cutscene can ship a map whose rooms have nothing to draw.
 `taiku2` reuses `taiku`'s whole `.MAP` (the same object grid, terrain cells and teleports, the save statue at tile `(76, 12)` included), but its own pack (PROT 426) replaces 78 of the 123 room meshes `taiku`'s pack carries with a three-vertex, `32`-unit stub - the rooms its arrival beat never frames. The tower round the save room is pack slots `48..=51` in `taiku` and stubs in `taiku2`; the throne room the beat plays in keeps its meshes.
 
@@ -87,8 +90,9 @@ The arrival beat's first dialogue line pans the camera low past the throne-room 
 The block is pack slot 63 (PROT 426 `+0xC0B0`), one object of two groups: four textured treads (mode `0x3D`) and six untextured flat quads (group mode `0x29`, every colour word `0x28000000`, flat black) for the block's inner risers and walls. They face the eye on that pan, sit well clear of the near cut, and are not stubs, so nothing rejects them.
 `taiku2_field_door_hop` run on PCSX-Redux with no pad input, sampled every 50 frames, shows the slabs at the same places on the same shots as the port at a 301-tick offset: the black share of the lower three quarters of the frame runs `0.21 -> 0.84 -> 0.20` in both, within five points, clean and PSX framing alike.
 
-## The field pass culls back faces
+<a id="the-field-pass-culls-back-faces"></a>
 
+## Back-face culling
 Retail rejects the back faces of every field mesh. Each per-prim handler
 behind `FUN_80043390` runs `NCLIP` after the `RTPT` and ANDs the signed area
 with a mask before the sign test - in the quad handler `FUN_80043768`,

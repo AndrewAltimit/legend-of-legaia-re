@@ -2,8 +2,8 @@
 
 Part of [the renderer](../renderer.md): `set_psx_mode`, affine UV interpolation and `set_semi_blend`.
 
-**Simulation is faithful, with no opt-out. Shading defaults to retail;
-rasterisation defaults to clean.** "Faithful" and "default" are different
+Simulation is faithful, with no opt-out. Shading defaults to retail;
+rasterisation defaults to clean. "Faithful" and "default" are different
 axes, so each knob states both:
 
 | Knob | Renderer default | Play hosts | Which side is retail | Gates |
@@ -20,8 +20,8 @@ sessions and the parity oracles stay on the faithful render.
 
 Two clarifications about this table:
 
-- **Lighting is not a `psx_mode` knob, and the default is already
-  faithful.** The game's meshes go through the VRAM-mesh and vertex-colour
+- Lighting is not a `psx_mode` knob, and the default is already
+  faithful. The game's meshes go through the VRAM-mesh and vertex-colour
   pipelines, which draw the TMD's baked colour words, and the light-source
   rows through retail's own GTE light ([Lighting](lighting.md)). The only
   non-retail light on a game path is
@@ -37,7 +37,7 @@ Two clarifications about this table:
 artefacts that are off by default: the GTE's register limits
 ([the GTE's register limits](limits.md#the-gtes-register-limits)) and the two below.
 
-- **Sub-pixel vertex snap ("vertex jitter").** Clip-space `x` / `y` are
+- Sub-pixel vertex snap ("vertex jitter"). Clip-space `x` / `y` are
   snapped to integer pixel positions in the vertex shader (NDC to pixel grid
   and back), reproducing the GTE's per-vertex truncation shimmer on slowly
   moving geometry.
@@ -48,10 +48,12 @@ artefacts that are off by default: the GTE's register limits
   reproduces it and mirrors the unit-tested CPU `psx_dither` module; the
   composed shader sources are naga-validated in the engine-render test suite.
 
-### Retail's dither law, stated separately from the port's default
+<a id="retails-dither-law-stated-separately-from-the-ports-default"></a>
 
-#### Retail: dither is on at boot and script-controlled
+### Dithering
+<a id="retail-dither-is-on-at-boot-and-script-controlled"></a>
 
+#### Dithering in retail
 The GPU's `dtd` bit
 lives in the DRAWENV byte at `+0x2A` of each of the two draw environments the
 frame-begin driver swaps. Four sites, read off the disassembly:
@@ -68,8 +70,9 @@ overwrites it from the global, the global boots at `1`, and a scene script
 can flip it. `FUN_80026CE4` reads the same global as an `lh` and passes it to
 the mode-`0x15` STR packet submit, so the FMV blit path honours the same bit.
 
-#### Port: off by default, by choice
+<a id="port-off-by-default-by-choice"></a>
 
+#### Dithering in the port
 That is a project decision about the
 default look; turning `set_psx_mode` on reproduces the retail bit.
 
@@ -105,7 +108,7 @@ rasteriser does not divide by `1/w`.
   smeared along rows is the widened stage's, not the driver's
   ([renderer-port.md](../renderer-port.md#widescreen-enhancement-not-retail)).
   Whether the Adreno 830 still needs the emulation is unmeasured.
-- **Android, the Adreno vertex-stage miscompile:** on the same GPU the
+- Android, the Adreno vertex-stage miscompile: on the same GPU the
   VRAM-mesh vertex stage puts out the battle ground's packet colour wrong
   per vertex (dark wedges fanning to the vanishing point), though the
   attribute's bytes arrive intact and the stage's arithmetic is the identity
@@ -113,7 +116,7 @@ rasteriser does not divide by `1/w`.
   miscompiles the stage. As the workaround `vs_main` reads each stage's
   colour back into a local and writes the varying from uniform-gated
   branches on every build; the desktop compiles the same values either way.
-- **Android, the Adreno 730 compiler crash:** on an Adreno 730 (driver
+- Android, the Adreno 730 compiler crash: on an Adreno 730 (driver
   `0615.98`) creating the VRAM-mesh pipeline kills the process inside the
   driver's compiler (`SIGSEGV` under `CreateQGLCShader`, in
   `vkCreateGraphicsPipelines`), before the first frame; the textured-mesh
@@ -161,7 +164,7 @@ rasteriser does not divide by `1/w`.
   record is line-based, so an unfolded key would never match the adapter
   again. A record without the `format 2` line names the same driver when its
   key is a whole-word prefix of the folded one.
-- **How the guard climbs, by GPU family:** most GPUs go up one level per
+- How the guard climbs, by GPU family: most GPUs go up one level per
   launch that died. An Adreno 7xx goes from level 0 straight to level 2,
   since the Adreno 730 crashes at level 1 at the same fault address as at
   level 0. An
@@ -224,8 +227,9 @@ constant; `0.25` for mode 3), mode 2 via reverse-subtract. Blend draws
 depth-test `LessEqual` without writing depth and run after all opaque scene
 draws.
 
-### PSX mode blends at the GPU's 5-bit precision
+<a id="psx-mode-blends-at-the-gpus-5-bit-precision"></a>
 
+### Blending at 5-bit precision
 The GPU blends on 5-bit channels and truncates
 ([shading](../shading.md#step-6-semi-transparency)); a float blend over the same
 two pixels keeps the half step mode 0 drops and the fraction mode 3's `F / 4`
@@ -279,8 +283,9 @@ has laid a smooth term over it. The play page's blend passes write the console's
 (`semi_out` in `webgl-shaders.js`, the screen-primitive pass in `play-app.js`,
 `TmdRenderer._setSemiBlend`); it presents its blended bins as they are.
 
-#### Ordering is per primitive, mirroring the ordering table
+<a id="ordering-is-per-primitive-mirroring-the-ordering-table"></a>
 
+#### Ordering per primitive
 Each semi
 prim's depth key is its model-space centroid's clip-space `w` under the draw
 MVP (`psx_blend::prim_depth_key`) - equal, by MVP linearity, to the average

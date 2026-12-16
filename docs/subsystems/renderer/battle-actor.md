@@ -21,8 +21,9 @@ ordering-table buckets deeper. The function row is
 [`80048A08` in the battle function table](../../reference/functions/battle.md#80048a08);
 see `ghidra/scripts/funcs/80048a08.txt`.
 
-### Which bodies reach it, and with what colour
+<a id="which-bodies-reach-it-and-with-what-colour"></a>
 
+### Bodies and colours
 The draw is reached through the draw tick `FUN_800480D8`, which the render
 dispatcher's mode-2 arm calls only for a body at view depth `>= 0xA1` - a
 near-plane reject on the `MVMVA`'d `+0x34`, not an id window. The tick first
@@ -41,8 +42,9 @@ Both play hosts run the pair per body per frame through
 `World::battle_actor_draw_plan`; the decode and the capture match are in
 [`battle.md`](../battle.md#the-distance-fade).
 
-### Rotted limbs draw dark
+<a id="rotted-limbs-draw-dark"></a>
 
+### Rotted limbs
 The colour word `actor+0x74` and blend `actor+0x78` are reloaded for **each
 object** (`0x80048BEC..0x80048C00`), because a party seat (`actor+0x5A < 3`)
 may override them per object. The seated battle actor's status word `+0x16E`

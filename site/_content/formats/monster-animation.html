@@ -689,7 +689,7 @@ ry = b6 | (b8 &amp; 0x0f) &lt;&lt; 8      rz = b7 | (b8 &amp; 0xf0) &lt;&lt; 4</
     <li><strong>Nodes.</strong> The rigid-per-object model maps directly onto glTF node animation: each TMD object becomes a node, and the keyframe stream drives its <code>translation</code> / <code>rotation</code> channels (the <code>Rz·Ry·Rx</code> order recomposed as a quaternion).</li>
     <li><strong>Axes.</strong> A root node rotates the rig 180° about X to convert the PSX <code>+Y</code>-down space to glTF's <code>+Y</code>-up.</li>
     <li><strong>Palettes.</strong> The per-prim CLUTs (<code>cba &amp; 0x3F</code>) that one glTF material cannot index are baked into a vertical palette atlas, with each vertex's <code>V</code> remapped into its palette band.</li>
-    <li><strong>Shading.</strong> A <code>COLOR_0</code> attribute carries the prim's packet word as the <code>texel * colour / 128</code> blend factor, over a material marked <code>KHR_materials_unlit</code>. Retail applies no light source, so a lit material would invent one; see <a href="../subsystems/renderer.html#the-same-shading-in-an-exported-glb">the renderer page</a>.</li>
+    <li><strong>Shading.</strong> A <code>COLOR_0</code> attribute carries the prim's packet word as the <code>texel * colour / 128</code> blend factor, over a material marked <code>KHR_materials_unlit</code>. Retail applies no light source, so a lit material would invent one; see <a href="../subsystems/renderer-internals.html#the-same-shading-in-an-exported-glb">the renderer page</a>.</li>
   </ul>
 </section>
 
