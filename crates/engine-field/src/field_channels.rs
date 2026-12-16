@@ -14,9 +14,9 @@
 //! (`World::install_cutscene_timeline_record`) and steps each
 //! channel run-until-yield per frame - the mechanism behind the opening
 //! prologue's vignettes: the `opdeene` timeline pokes actor channels
-//! (`0x05..0x0F`) with cross-context flag writes, and each poked channel's own
-//! placement script responds by playing an animation (op `0x4B`) / moving
-//! (op `0x23`).
+//! (`0x05..0x0F`) with cross-context ops, and those ops play the animation
+//! (op `0x4B`) or move the actor (op `0x23`). The poked channel's own placement
+//! script stays parked.
 //!
 //! ## Port boundary
 //!
