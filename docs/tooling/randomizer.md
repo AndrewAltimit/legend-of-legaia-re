@@ -1,15 +1,12 @@
 # Randomizer / disc patcher
 
 `legaia-patcher` turns a **user-supplied** retail disc image into a modified
-one. Give it a `.bin` and a seed and it rewrites gameplay data - what monsters
-drop, what the chests hold, which door goes where, how hard enemies hit - and
-hands back a small **PPF patch** that is safe to share. The retail game runs the
-result on an emulator or a console; so does the project's own engine, which reads
-the same disc.
+one. Given a `.bin` and a seed, it changes gameplay data such as monster drops, chest
+contents, where doors lead and how hard enemies hit. It writes a small **PPF
+patch** that contains no game data and can be shared. The patched disc runs on an emulator or a console, and in the project's own engine.
 
-It is a shipped part of the project, used by real players, and it is also the
-strictest test of the format documentation: the retail game only boots a
-re-packed record when the format is understood down to the byte.
+The patcher also tests the format documentation, since the retail game only loads
+a re-packed record if every byte of its format is right.
 
 ```bash
 # Shuffle drops, chests and encounters; write run.ppf plus a playable image.
@@ -21,7 +18,7 @@ legaia-patcher randomize --input "Legend of Legaia (USA).bin" --seed myrun \
 legaia-patcher verify --input "Legend of Legaia (USA).bin" --patch run.ppf
 ```
 
-There is also a [browser build](#in-the-browser) that never uploads the disc.
+There is also a [browser build](#in-the-browser), which does not upload the disc.
 
 ## At a glance
 
@@ -100,7 +97,7 @@ the manual per-record edits of the
 - **New content** - the [Delilas Challenge](randomizer/added-mechanics.md#delilas-challenge) dome course,
   three custom items, the [Delilas party swap](randomizer/added-mechanics.md#delilas-party-swap), ZetaPhoenix's
   [Super Arts Pack](randomizer/equipment-arts.md#super-arts-pack-by-zetaphoenix), and the unused enemies and
-  items the disc ships but never surfaces.
+  items that are on the disc but do not appear in the game.
 - **Art** - replace any TIM texture with a user-authored PNG
   ([texture replacement](randomizer/content-art.md#texture-replacement)) or a monster's model
   ([custom monster models](randomizer/content-art.md#custom-monster-models)).
@@ -177,9 +174,8 @@ catalogue - is documented on
 [`randomizer-internals.md`](randomizer-internals.md).
 
 The crate never embeds, commits or redistributes game bytes. A patched `.bin`
-contains Sony data and is never committed; what is meant to be shared is the
-tool plus a seed, or the PPF, which is meaningless without the original image the
-user already owns.
+contains Sony data and is never committed; share the seed and options instead, or the PPF, which is useless without the
+original image.
 
 ## See also
 

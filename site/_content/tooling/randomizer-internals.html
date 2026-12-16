@@ -1,8 +1,8 @@
 <header class="page-header">
   <div class="breadcrumb"><a href="../index.html">home</a> &middot; <a href="index.html">tooling</a> &middot; randomizer internals</div>
   <h1>Randomizer internals</h1>
-  <p class="lede">How does a tool change a pressed PlayStation disc that was never meant to be edited, and add behaviour the game never had? This page is the engineering companion to the <a href="randomizer.html">randomizer</a>. It follows one edit from the place a feature names it to the rewritten disc sector, lists the seven techniques every feature is built from, and then covers the features that inject hand-assembled machine code: where that code is allowed to live, why the room is so scarce, and the traps that bite anyone who adds a hook.</p>
-  <p class="lede">The <a href="randomizer.html">main page</a> says what each option does for a player. This one says how the bytes get there.</p>
+  <p class="lede">This page describes how the <a href="randomizer.html">randomizer</a> changes a disc, for people who want to add a feature to it. It follows one edit from the feature to the rewritten disc sector and lists the seven techniques that the features use. It then covers the features that inject machine code: where that code can be placed, why there is little room for it, and the common errors.</p>
+  <p class="lede">The <a href="randomizer.html">main page</a> describes what each option does for a player.</p>
 </header>
 
 <section class="doc-section" id="at-a-glance">
@@ -19,7 +19,7 @@
 </section>
 
 <section class="doc-section" id="terms">
-  <h2>Words this page uses</h2>
+  <h2>Terms</h2>
   <p>Each term keeps one meaning for the whole page. The <a href="../reference/glossary.html">glossary</a> carries the rest of the site's vocabulary.</p>
   <dl class="kv terms">
     <dt>PROT entry</dt><dd>One numbered item of <a href="../reference/glossary.html#t-prot-dat"><code>PROT.DAT</code></a>, the game's main archive. Pages cite one as PROT 0898. Almost every asset and every code overlay is an entry.</dd>
@@ -48,7 +48,7 @@
     </tbody>
   </table>
   </div>
-  <h3 id="hops">The four hops of one edit</h3>
+  <h3 id="hops">Stages of an edit</h3>
   <p>An edit starts as a coordinate inside an archive entry and ends as a rewritten sector. Each hop belongs to one crate.</p>
   <ol class="steps">
     <li><b>Edit</b><span>Addressed as (PROT entry <code>N</code>, offset <code>K</code>). <code>legaia_patcher</code></span></li>
@@ -112,7 +112,7 @@
     <div class="bm-cell" style="--w:2"><span class="bm-off">0x81C</span><span class="bm-name">ECC P + Q</span><span class="bm-size">276</span></div>
   </div>
   <p class="dg-note">Not to scale. Mode 2 Form 1; the EDC covers the subheader and the payload, and the ECC treats the header as zero so parity does not depend on where the sector sits.</p>
-  <h3 id="editing-rule">The editing rule: same size, in place</h3>
+  <h3 id="editing-rule">Edits of the same size</h3>
   <p>The patcher changes bytes where they already are. Four consequences follow from that rule:</p>
   <ul class="bullets">
     <li><strong>Same size, in place.</strong> By default no sector address, PROT entry or ISO directory record moves, so a patch is a pure byte overwrite plus checksum recompute and the disc image's size never changes.</li>
@@ -127,7 +127,7 @@
     <li><strong>The <code>DMY.DAT</code> annex.</strong> <code>DMY.DAT</code> is developer fixture data no retail code path loads, which makes it the disc's spare room. New data is parked there in whole sectors behind a bump allocator, and the table or loader that needs it is pointed at the new sector (<code>DiscPatcher::annex_blob</code>).</li>
     <li><strong>Whole-disc relayout.</strong> With <code>--allow-relayout</code> an entry grows by whole sectors and everything after it shifts, with the PROT table and the ISO directory rewritten to match (<code>DiscPatcher::grow_prot_entries</code>). The image changes size, so this path writes a full image and no PPF. <a href="translation.html">Translation imports</a> use it to give long dialog room; the randomizer falls back to it only when the annex is missing or full.</li>
   </ul>
-  <h3 id="edc-ecc">The checksum math is not game-specific</h3>
+  <h3 id="edc-ecc">EDC/ECC</h3>
   <p>The error-correction math is the generic CD-ROM scheme (ECMA-130):</p>
   <ul class="bullets">
     <li>EDC is a CRC over reversed polynomial <code>0xD8018001</code>.</li>
@@ -138,7 +138,7 @@
 </section>
 
 <section class="doc-section" id="ladder">
-  <h2>The technique ladder: seven ways to change the disc</h2>
+  <h2>Seven techniques</h2>
   <p>Every feature uses one of seven techniques, called <em>tiers</em> and lettered A to G. They run from "overwrite a byte in a table" up to "park a block of new code on the disc and load it into free memory", and each tier is what the one before it could not do. The <a href="../writeups/disc-patching/index.html">disc-patching write-ups</a> give each tier a page with a worked example.</p>
   <dl class="kv terms">
     <dt>A &middot; Static table</dt><dd><p>Bytes in a <code>SCUS_942.54</code> data table, same size.</p><p><strong>Features:</strong> Steals, spell costs, equip bonuses and masks, casino prizes, item prices, Seru Bell name.</p></dd>
@@ -162,7 +162,7 @@
 </section>
 
 <section class="doc-section" id="hooks">
-  <h2>Code hooks: where injected code lives</h2>
+  <h2>Code hooks</h2>
   <p>Tiers E to G add behaviour, and behaviour needs code. The game has no spare code space, so each routine is written into bytes the game provably never touches and reached by a detour.</p>
   <ol class="steps">
     <li><b>Overwrite</b><span>Two instructions at the hook site become <code>j routine</code> + <code>nop</code>.</span></li>
@@ -282,7 +282,7 @@
         <li><strong>Code lives at:</strong> None (same-size word rewrites).</li>
       </ul></dd>
   </dl>
-  <h3 id="dead-space">The dead-space map: where a routine may be written</h3>
+  <h3 id="dead-space">Unused space for code</h3>
   <p>"Dead" is a property of the running game, not of the file's bytes. A region qualifies only when all four of these hold:</p>
   <ul class="bullets">
     <li>it is all-zero in the clean image;</li>
@@ -309,7 +309,7 @@
 </section>
 
 <section class="doc-section" id="arena">
-  <h2>The arena budget: 652 bytes for every executable-resident feature</h2>
+  <h2>The arena budget</h2>
   <p>Every hand-assembled feature that lives in the executable and needs more than the rodata gap offers lands in the same four verified-dead regions, and they add up to <strong>652 bytes</strong>.</p>
   <p>The limit is arithmetic, not policy: a sweep of every zero run in the executable outside the known live tables finds only 53 further candidate bytes.</p>
   <p>Two features show how completely one claimant fills the space:</p>
@@ -325,7 +325,7 @@
     </tbody>
   </table>
   </div>
-  <h3 id="arena-claimants">Arena features are mutually exclusive</h3>
+  <h3 id="arena-claimants">Features that exclude each other</h3>
   <p>Shiny Seru leaves 34 bytes in fragments of 4, 5, 8 and 12; nothing else fits beside it. So the arena claimants are <strong>mutually exclusive</strong>, enforced by the CLI and the browser patcher:</p>
   <div class="table-wrap">
   <table>
@@ -341,7 +341,7 @@
     </tbody>
   </table>
   </div>
-  <h3 id="arena-alternatives">Why the code cannot move somewhere roomier</h3>
+  <h3 id="arena-alternatives">Alternatives to the arena</h3>
   <ul class="bullets">
     <li><strong>The Super Arts list payload cannot move into the battle overlay.</strong> The arts list is a shared window widget whose renderer has one reference on the disc, from a dispatcher the field and menu overlays call 64 times between them. So it runs when PROT 0898 is not resident, and code hosted in PROT 0898 would not be there for it.</li>
     <li><strong>A Super Art <em>damage</em> row needs none of this.</strong> It claims no arena and composes with everything.</li>
@@ -350,20 +350,20 @@
 </section>
 
 <section class="doc-section" id="traps">
-  <h2>Three traps in the MIPS injection features</h2>
-  <p>Each has bitten a shipped hook at least once; each is guarded now.</p>
+  <h2>Common errors in code injection</h2>
+  <p>Each of these has broken a released hook at least once, and each now has a check.</p>
   <div class="table-wrap">
   <table>
-    <thead><tr><th>Trap</th><th>What goes wrong</th><th>The rule</th></tr></thead>
+    <thead><tr><th>Error</th><th>What goes wrong</th><th>Rule</th></tr></thead>
     <tbody>
       <tr><td>R3000 load-delay slot</td><td>A just-loaded register is not ready for the very next instruction. A routine that reads one in the instruction after its load reads the stale value; the shiny-Seru boost loop cascades into garbage without it</td><td>A filler instruction (or a reorder) between every load and its first use; never split a <code>mult</code>/<code>mflo</code>. The in-crate <code>mips_sim</code> interpreter is load-delay-accurate and runs the stubs in unit tests</td></tr>
-      <tr><td>"Zero is not dead"</td><td>A run of zero bytes is reusable only if no code reads it. Live indexed tables are full of zero padding the game still indexes</td><td>Regions must be all-zero in the clean image, constant across states, outside <code>SCUS_TABLE_RANGES</code> / <code>OVERLAY_TABLE_RANGES</code> (the structural <code>assert_not_in_tables</code> guard), and read-watched on a live battle that uses an item, plays a victory pose and casts a summon</td></tr>
+      <tr><td>Zero bytes that are in use</td><td>A run of zero bytes is reusable only if no code reads it. Live indexed tables are full of zero padding the game still indexes</td><td>Regions must be all-zero in the clean image, constant across states, outside <code>SCUS_TABLE_RANGES</code> / <code>OVERLAY_TABLE_RANGES</code> (the structural <code>assert_not_in_tables</code> guard), and read-watched on a live battle that uses an item, plays a victory pose and casts a summon</td></tr>
       <tr><td>Unaligned entry</td><td>The <code>j</code> encoding drops the target's low two bits, and zero-run scans return run <em>starts</em> that are frequently unaligned - so a routine placed at one jumps 2-3 bytes into garbage</td><td>Every routine VA is rounded up to a word boundary; <code>place</code> refuses an unaligned routine. Only byte-addressed data may sit unaligned</td></tr>
     </tbody>
   </table>
   </div>
   <details class="disclosure">
-    <summary>The three times "zero is not dead" bit</summary>
+    <summary>Three cases of zero bytes that were in use</summary>
     <div class="disclosure-body">
       <table>
         <thead><tr><th>Region that looked dead</th><th>Reader</th><th>Symptom</th></tr></thead>
@@ -373,7 +373,7 @@
           <tr><td>SsAPI sound tables <code>0x800794F0</code> (and the former arenas at <code>0x8007075C</code> / <code>0x80079340</code>)</td><td><code>FUN_8005D0B8</code>, the item-use sound engine</td><td>Using a Healing Leaf indexed straight into the bitmap; the sound-synced item banner never dismissed - the Tetsu-tutorial freeze</td></tr>
         </tbody>
       </table>
-      <p>The same lesson shaped two data choices:</p>
+      <p>Two data locations were chosen for the same reason:</p>
       <ul class="bullets">
         <li>The shiny flag lives in a parallel per-slot byte array at record <code>+0x1C0</code> rather than the spell-level byte's free <code>0x80</code> bit, because a shared level-up/display function reads that byte unmasked and indexed a table out of bounds.</li>
         <li>The Seru Bell string sits in rodata padding rather than the data segment's trailing zero-fill, because that fill is <code>.sbss</code> scratch the game overwrites every frame.</li>
@@ -385,7 +385,7 @@
 <section class="doc-section" id="signed-tail">
   <h2>The signed accrual tail</h2>
   <p>AP is the per-turn pool of points the Arts command spends (<a href="../reference/glossary.html#t-ap-gauge">AP gauge</a>), and two randomizer sliders set how much of it the Spirit command and taking damage add. Both sliders accept negative values, which invert the knob: Spirit then spends AP, or being hit drains it.</p>
-  <p>A negative constant is not enough on its own. The gauge is a <code>u16</code> and every retail site that grows it clamps only against the 100 ceiling, so a negative constant alone would read back as +200-odd and pin the gauge at 100. The code that consumes the constant has to honour the sign as well:</p>
+  <p>A negative constant is not enough on its own. The gauge is a <code>u16</code> and every retail site that grows it clamps only against the 100 ceiling, so a negative constant alone would read back as +200-odd and pin the gauge at 100. The code that uses the constant has to handle the sign as well:</p>
   <ul class="bullets">
     <li><strong>Damage site:</strong> the ceiling words are dead once the site only subtracts, so a <code>bgez</code> floor fits in them.</li>
     <li><strong>Spirit site:</strong> its add/clamp tail is shared with the +8 every non-Spirit action grants, so the ceiling must survive beside the new floor. They fit because a negative setting makes the AP-Boost-1 accessory arm dead, and the head of that arm hosts the relocated over-100 clamp. Consequence: while a slider is negative, the "spirit gain up" accessory is inert.</li>
@@ -441,7 +441,7 @@
 <section class="doc-section" id="tests">
   <h2>How a patch is verified</h2>
   <p>A patch is checked in three layers, each catching what the one before cannot. The layers that need a real disc skip and pass when <code>LEGAIA_DISC_BIN</code> is unset (<a href="../reference/glossary.html#t-disc-gated-test">disc-gated tests</a>), so CI runs without game data.</p>
-  <h3 id="tests-unit">1. Disc-free unit checks: is the machinery right?</h3>
+  <h3 id="tests-unit">1. Unit tests without a disc</h3>
   <ul class="bullets">
     <li>The encoder round-trips.</li>
     <li>Sector encoding is idempotent and address-independent.</li>
@@ -449,7 +449,7 @@
     <li>Hook stubs behave under the in-crate MIPS interpreter (<code>mips_sim</code>).</li>
     <li>A synthetic disc round-trips through the disc &rarr; ISO &rarr; PROT chain.</li>
   </ul>
-  <h3 id="tests-disc">2. Disc round-trip oracles: did the right bytes land?</h3>
+  <h3 id="tests-disc">2. Disc round-trip tests</h3>
   <p>Each oracle patches a feature onto a scratch copy of a real disc, re-decodes off the patched image, and asserts that:</p>
   <ul class="bullets">
     <li>the multiset or invariant is preserved;</li>
@@ -460,16 +460,16 @@
   </ul>
   <p>For code hooks it also asserts that the stock words match, the detour and routine decode as the hand-assembled bytes, every landing region is dead and outside every live table, and the build guard refuses an unknown layout.</p>
   <p>Each oracle keeps a baseline pass so it cannot pass vacuously.</p>
-  <h3 id="tests-runtime">3. Runtime oracles: does the game honour the bytes?</h3>
+  <h3 id="tests-runtime">3. Runtime tests</h3>
   <p>These drive the from-scratch engine's own grant / spawn / warp kernel over the patched bytes (chest, drop, encounter, steal, door). A patch that a save state would mask, because the scene or archive is already resident in RAM, is observed this way.</p>
   <aside class="callout callout-limit">
-    <p class="callout-title">What the runtime oracles cannot see</p>
+    <p class="callout-title">Limits of the runtime tests</p>
     <p>The engine cannot execute injected MIPS, so hook features are covered by the disc oracle plus an emulator playtest instead.</p>
   </aside>
 </section>
 
 <section class="doc-section" id="hygiene">
-  <h2>No game bytes leave the user's machine</h2>
+  <h2>Game data</h2>
   <ul class="bullets">
     <li>The crate never embeds, commits or redistributes game bytes. Injected routines are the project's own code; item and equipment ids come from the user's disc at patch time.</li>
     <li>A patched <code>.bin</code> contains Sony data and is never committed. The distribution form is a patcher plus seed, or the PPF the CLI emits - a PPF carries only the deltas between the user's original disc and the patched one and is meaningless without the original.</li>
@@ -477,7 +477,7 @@
 </section>
 
 <section class="doc-section" id="how-we-know">
-  <h2>How we know</h2>
+  <h2>Evidence</h2>
   <p>Each row is one retail routine the patcher depends on, what reading it established, and the disassembly dump that shows it.</p>
   <div class="table-wrap">
   <table>

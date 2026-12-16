@@ -42,7 +42,9 @@ flowchart TD
 ## The write path
 
 <a id="why-this-needs-three-new-capabilities"></a>
-### The three capabilities an edit needs
+<a id="the-three-capabilities-an-edit-needs"></a>
+
+### Requirements for an edit
 
 Most editable values live *inside* a Legaia LZS stream that the asset
 dispatcher decompresses at load. Changing one is therefore
@@ -59,7 +61,9 @@ extraction side (which only reads the disc) does not need:
 3. **A disc bridge** - `legaia_disc_patch::disc::DiscPatcher`, which ties the editing
    primitives to the sector write-back through the PROT.DAT TOC.
 
-### Editing model: same-size in place, except doors
+<a id="editing-model-same-size-in-place-except-doors"></a>
+
+### Edits of the same size
 
 Every same-size edit overwrites bytes **in place** and never changes a byte
 count, so no LBA, PROT TOC row or ISO 9660 directory record moves. The patch is
@@ -101,7 +105,9 @@ so a PROT-entry-relative offset becomes the PROT.DAT-logical offset
 EDC/ECC re-encode. `DiscPatcher::patch_prot_entry` is the generic entry point;
 `patch_monster_slot` / `monster_slot` are the `battle_data` helpers.
 
-### EDC/ECC: not game-specific
+<a id="edcecc-not-game-specific"></a>
+
+### EDC/ECC
 
 The error-correction math is the generic CD-ROM scheme from ECMA-130 / the
 Yellow Book - the same EDC (CRC, reversed polynomial `0xD8018001`) and
@@ -224,8 +230,8 @@ lands at `0x8007AFF4`). A zero-run scan returns run *starts*, which are often
 unaligned, so each routine VA is rounded up to a word boundary; only
 byte-addressed data may sit unaligned. `place` refuses an unaligned routine VA.
 
-**Every injected routine honours the R3000 load-delay slot**: a just-loaded
-register is never used by the next instruction.
+**Every injected routine allows for the R3000 load-delay slot**: a register that was
+just loaded is never used by the next instruction.
 
 ```mermaid
 flowchart LR
@@ -269,7 +275,9 @@ is reverb preset `0` of libspu's preset table, and `SLOT6` a
 read-watch-verified padding gap between the `0x80078xxx` tables. What the first
 two are, and the watch that backs them, is [below](#the-rodata-gap-is-libspus-zero-buffer).
 
-### The rodata gap is libspu's zero buffer
+<a id="the-rodata-gap-is-libspus-zero-buffer"></a>
+
+### The rodata gap
 
 The shared gap `0x8007AB38..0x8007AF38` is the 1 KB zero buffer libspu's
 `SpuClearReverbWorkArea` (`FUN_8006B6A8`) DMAs into SPU RAM to clear the reverb
@@ -337,7 +345,7 @@ bytes** in total. Larger pools exist, each with a cost:
 | Format strings read only by BIOS `printf` (`FUN_800567A8`) | ~1.8 KB | every call to it must be stubbed out, along with the libgpu hook word at `0x80078D50` |
 | RAM above slot B, from `0x801FA9D8` | large | loadable only by growing PROT 0900 / 0901, a PROT relayout rather than a same-size patch ([memory map](../reference/memory-map.md#free-ram-and-stack-0x801fa9d8-0x801fffff)) |
 
-**The battle overlay is not a host for list code.** The arts-list renderer
+**The battle overlay cannot hold list code.** The arts-list renderer
 `FUN_80034358` has exactly one reference of any form anywhere on the disc - a
 `jal` at `0x8003238C`, inside the SCUS window-content dispatcher `FUN_80031D00`
 - and that dispatcher has **64** `jal` references, from SCUS, the **field**
@@ -612,8 +620,7 @@ slots (`FUN_800513F0`; party meshes / CLUTs / HUD exist only for slots 0..2).
 Setting an actor's `+0x16E |= 0x380` makes the action state machine
 `FUN_801E295C` call the retarget helper `FUN_801E7320` at ActionSeed, which
 flips that actor's target to the opposite side; for a monster, that means it
-attacks the other monsters. The monster AI picker `FUN_801E9FD4` already honours
-`0x380` (plain attacks, no scripted specials).
+attacks the other monsters. The monster AI picker `FUN_801E9FD4` already follows `0x380` (plain attacks, no scripted specials).
 
 **Multi-enemy fights only.** The routine reads `DAT_8007BD0C[1]` (the 2nd
 formation slot) and skips charm when it is zero. Charming the lone enemy of an
@@ -1045,7 +1052,9 @@ type**. Seedless toggle, off by default; no Sony bytes (chain membership, AP
 costs, thresholds and inputs come out of the user's own `SCUS_942.54`, the
 trigger table from `legaia_art::SUPER_ARTS`).
 
-#### What "performed" means, and where it lives
+<a id="what-performed-means-and-where-it-lives"></a>
+
+#### The performed flag
 
 Retail records nothing: the learned list at record `+0x74E..` holds regular-art
 ids only, and the Super applier `FUN_801EF9E4` is a find/replace over the
@@ -1232,7 +1241,7 @@ own arts chain exactly the way a retail Super Art is:
 
 Seedless toggle, off by default, in no preset.
 
-**What happens to the retail five.** They keep their triggers and queue
+**The five retail Super Arts.** They keep their triggers and queue
 results: the pack carries them verbatim as the first five rows of its own
 trigger table, and the patcher checks those rows against the disc's table before
 it writes anything. Their **animations** do pass through the pack: the animation
@@ -1267,7 +1276,9 @@ referencing it.
 | `0x801FD510` / `0x801FD538` | routines C and D - keep an installed banner name, and install one + apply the art's animation edits |
 | `0x801FD71C` / `0x801FD760` | two 17-entry pointer tables into 34 animation edit-lists at `0x801FD7A4` |
 
-#### Getting the bytes there
+<a id="getting-the-bytes-there"></a>
+
+#### Loading the block
 
 - **The destination is free RAM.** `0x801FD000..0x801FE000` is all-zero in every
   state of this project's save library, battles included. After boot the
@@ -1324,7 +1335,9 @@ Fourteen edited words across ten sites, every one same-size and PPF-safe.
   roughly a third more instructions per match), but the exit is the retail
   semantics and part of ZetaPhoenix's hook set.
 
-#### What is ZetaPhoenix's and what is this project's
+<a id="what-is-zetaphoenixs-and-what-is-this-projects"></a>
+
+#### Authorship
 
 The block and every hook in the table above except the battle-load detour are
 his, **supplied by him and installed verbatim**. The loader stub and its
@@ -1378,7 +1391,9 @@ disc oracle `crates/patcher/tests/arts_name_fix_real.rs`, plus an in-crate
 interpreter test that runs the hook + routine over a fake banner block and
 checks the four X halfwords come out `160 - width/2` for the installed name.
 
-#### Where it lives, and what it excludes
+<a id="where-it-lives-and-what-it-excludes"></a>
+
+#### Placement and exclusions
 
 The battle-load stub is 48 bytes at `0x8007AE00`, the head of the verified-dead
 SCUS arena 1, so the pack is **mutually exclusive with `--shiny-seru`,
@@ -1777,10 +1792,9 @@ observes the patch a savestate would mask.
 
 The crate never embeds, commits, or redistributes game bytes. A patched `.bin`
 contains Sony data and is never committed; the intended distribution form is a
-patcher tool + seed, and/or the **PPF patch** the CLI emits. A PPF carries only
-the deltas between the user's original disc and the patched one - it is
-meaningless without the original image the user already owns, so it is safe to
-share where a patched `.bin` is not.
+patcher tool + seed, and/or the **PPF patch** the CLI emits. A PPF holds only the differences between the user's original disc and the patched
+one. It is useless without the original image, so it can be shared, and a patched
+`.bin` cannot.
 
 ## See also
 

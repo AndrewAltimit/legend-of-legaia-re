@@ -2,9 +2,8 @@
 
 The site page `tooling/expansion-workbench.html` builds, checks, previews and
 exports an [expansion pack](../formats/expansion-pack.md) in the browser,
-against the visitor's own disc. It is the expansion-pack sibling of the
-[translation workbench](translation/index.md): the disc is read once, in the
-tab, and nothing is uploaded.
+against the visitor's own disc. The disc is read once, in the tab, and nothing is uploaded, as in the
+[translation workbench](translation/index.md).
 
 | Part | Where |
 |---|---|
@@ -36,10 +35,10 @@ tab, and nothing is uploaded.
 
 `ExpansionWorkbench` (`legaia_web_expansion::wasm`, over the native-testable
 `session::Core`) keeps three things: the disc catalog, the files the pack was
-loaded from, and the pack's `assets/` and documentation files. The page holds
-the pack itself, as the JSON form of `ExpansionPack` - serde's, with the same
-keys as the TOML - and every export runs JSON -> `ExpansionPack` ->
-`ExpansionPack::to_files`, so what is checked is what is written.
+loaded from, and the pack's `assets/` and documentation files. The page holds the pack itself, as serde's JSON form of `ExpansionPack`, with the
+same keys as the TOML. Every export converts the JSON to `ExpansionPack` and then
+calls `ExpansionPack::to_files`, so the files that are checked are the files that
+are written.
 
 | Export | Returns |
 |---|---|
@@ -86,7 +85,9 @@ The crate sits in the engine layer: it reads scene geometry through
 through `legaia-engine-expansion::progression::xp_table`, so the previews are
 the engine's own kernels. It names no crate above the kernels.
 
-## The disc, and what a pack never holds
+<a id="the-disc-and-what-a-pack-never-holds"></a>
+
+## Disc data in a pack
 
 The disc gives the pickers their names and the validator its
 [`DiscResolver`](../formats/expansion-pack.md#disc-references): a monster id is
@@ -156,8 +157,7 @@ scroll (`body.xw-studio`, while the preview is open in the 3D or Split view): th
 site's sidebar and the page header stand back, and the rows are the area
 navigation, the Build head (a map picker, **+ New map**, the mode toolbar,
 **Map settings** and **Fullscreen**), the picture, and the catalog docked along
-the bottom, which **Hide catalog** folds away. A warning leaves the checks button
-quiet; an error still colours it. **Map settings** opens the drawer: the tile
+the bottom, which **Hide catalog** folds away. Only errors colour the checks button; warnings do not. **Map settings** opens the drawer: the tile
 painter and every form of the map, in a column beside the picture (the Split
 view; the 3D view puts it away). The 2D view is the older page: the painter and
 the forms first, the picture a dock above them. Below 44rem the page scrolls
@@ -218,8 +218,7 @@ itself through `window.xwBuild` (`expansion-workbench-gizmos.js`):
 
 ### The object palette
 
-The catalog of **Place objects** is a palette of real pictures: every object
-in it is drawn from the visitor's own disc by the renderer the 3D preview uses
+The catalog of **Place objects** shows a picture of each object, drawn from the visitor's own disc by the renderer the 3D preview uses
 (`TmdRenderer`, `site/js/webgl-tmd.js`). The names and categories are the
 [mesh catalog](../formats/expansion-pack-maps.md#the-mesh-catalog)'s kinds
 (Buildings, Plants & trees, Rocks, Furniture, Walls & structures, Lights,
@@ -658,8 +657,7 @@ cell's four corner heights.
 
 **Open 3D preview** on the Maps tab (and the Cutscenes, Battle, Cards and Modes tabs) frames the play
 page itself, as `play.html?xwpreview=1`, above the editor, on its own module: the
-play bundle, beside the tool bundle the workbench holds. It is not a second
-renderer: the framed page runs its own `LegaiaRuntime`, reads the disc from
+play bundle, beside the tool bundle the workbench holds. The framed page runs its own `LegaiaRuntime`, reads the disc from
 the site's shared disc cache, loads the working pack's `.lxpack` and enters
 the map through the play page's own entry
 (`LegaiaRuntime::enter_expansion_map`, the scene build of
@@ -680,12 +678,11 @@ enhancements.
 | 3D / Split / 2D | The layout on the Maps tab (kept per browser): the [Build area](#layout) with the picture filling the page; the same with the painter and the forms in a drawer beside it; or the painter first with the picture a dock above it. 3D and Split open the preview, in the editor's **Select** mode. |
 | View | A menu holding the layout switch, **Top view**, **Fit map**, **Auto**, **Match painter**, **Arrival**, **Reload**, **Build timings** and the layers: the tile grid, walls, encounter zones, triggers and exits, NPCs (with their patrol loops), spawns (with their facing), props, collision, translucent volumes over the picture. All layers start off; each box turns one on. |
 
-**No player while editing.** Under the editor camera the frame is the
-editor's alone (`PlayView.editorNoPlayer`): the lead is not drawn, the pad
+**No player while editing.** Under the editor camera (`PlayView.editorNoPlayer`) the
+lead is not drawn, the pad
 word the engine ticks with is zero, and every key but the function keys is
 taken by the editor before the page's pad and hotkeys see it, so nothing an
-editor presses walks anyone. The preview is also silent until its first
-Test play: the BGM mixer runs on the page's main
+editor presses walks anyone. The preview also plays no sound until its first Test play: the BGM mixer runs on the page's main
 thread, which the framed page shares with the workbench.
 
 **Orientation.** The game draws the world with screen X mirrored (the
@@ -792,7 +789,7 @@ under it. Ticking the box opens the preview when no build has reported.
 (disc-gated) checks that every tile wall is in the layer, that a solid prop
 closes its tile, and that a prop moved in place closes its new one.
 
-**Selection runs both ways.** A click in the picture ray-casts the frame's
+**Selection is shared.** A click in the picture ray-casts the frame's
 own view-projection against the tile floors and selects that tile in the
 painter (the first object on it, as the Select tool picks, else the tile);
 selecting in the painter outlines the object's tile or zone in 3D.
@@ -824,16 +821,14 @@ a course): the preview builds the instance's map and enters it through the
 play page's own mode entry (`play_pack_mode_enter`), so the table, its
 seats, the opponents and the seat camera are the engine's, with the editor's
 volumes off until the mode ends. Start leaves it; the next rebuild leaves a
-mode the preview started by itself. The frame's world is the workbench's own, never a
-player's save. With no map open on the Maps tab, the pack's first map stands
+mode the preview started by itself. The frame's world belongs to the workbench and is never a player's save. With no map open on the Maps tab, the pack's first map stands
 in under the fight or the binder.
 
 The frame reports its cost once a second (`frameMs`, the CPU time of one
 page frame, its worst, and the display rate) beside the last build's time.
 Closing the preview removes the frame, and with it the second engine and its
 copy of the disc. The frame runs on the workbench's own main thread (a
-same-origin frame shares its parent's), so it keeps out of the editor's way:
-its loop stops on a tab without the preview, while the dock is scrolled out
+same-origin frame shares its parent's), so it limits its own work: its loop stops on a tab without the preview, while the dock is scrolled out
 of view and through a painter stroke; it draws at most every other display
 frame, and one that cost more than a display frame is followed by up to
 three idle ones (the sim clock is wall time, so the world keeps its speed);
@@ -948,7 +943,7 @@ its top half - 1152 draws. The sample pack's atrium (29 x 13) is the small case.
 | One preview frame under SwiftShader, `gl.finish` included | - | 46 - 244 ms |
 | Editor overlay | - | 15 357 vertices |
 
-The ranges are the same steps on a quiet and a busy machine. Every
+The ranges are the same steps on an idle and a busy machine. Every
 workbench-side step stays a few frames long, so painting a big map stays
 live. The **rebuild** of a big decorated map blocks the page while it runs -
 hence the delay that grows with the last rebuild and the **Auto** switch. The
