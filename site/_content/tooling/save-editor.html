@@ -1,17 +1,17 @@
 <header class="page-header">
   <div class="breadcrumb"><a href="../index.html">home</a> &middot; <a href="index.html">tooling</a> &middot; Save editor</div>
   <h1>Save editor (in browser)</h1>
-  <p class="lede">Open a Legend of Legaia memory card or save file from your emulator, check and fix its values, and download it again in the same format or another one. Everything runs in this tab as WebAssembly - the file never leaves your machine and nothing is uploaded.</p>
+  <p class="lede">Open a Legend of Legaia memory card or save file from your emulator, check and change its values, and download it in the same format or another one. The work is done in this browser tab, and nothing is uploaded.</p>
 </header>
 
 <section class="doc-section" id="how">
   <h2>How to use this page</h2>
   <ol class="steps steps-vertical">
     <li><b>Copy your card first.</b><span>Close the emulator (or eject the card) so it is not writing to the file, and keep a copy of the original somewhere safe.</span></li>
-    <li><b>Open the card or save.</b><span>Pick the file in the first field. The page lists every save on it; Legend of Legaia saves (the USA release, <code>SCUS-94254</code>, patched discs included) can be opened, others are shown and left alone.</span></li>
-    <li><b>Name the items (optional).</b><span>The page shows items by number unless it can read their names from your own disc: pick your Legend of Legaia <code>.bin</code> under <em>Item names</em>, or let it use the disc you already gave the <a href="rom-patcher.html">ROM patcher</a> or another page here. Only the game's executable is read out of the image.</span></li>
-    <li><b>Fix the warnings, then edit.</b><span>A value outside what the game allows is flagged at the top, with a <em>Fix</em> button where the right value is known. Every editable value is held to the game's own range.</span></li>
-    <li><b>Check the changes and download.</b><span>The list under the editor shows every value you changed, before and after. The download keeps the format you opened unless you pick another one. Put the file back where your emulator keeps its cards and start the game from the title screen's Continue, not from an emulator save state.</span></li>
+    <li><b>Open the card or save.</b><span>Pick the file in the first field. The page lists every save on it. You can open Legend of Legaia saves from the USA release (<code>SCUS-94254</code>), including patched discs. Other saves are listed and are not changed.</span></li>
+    <li><b>Show the item names (optional).</b><span>Items are listed by number until the page can read their names from your disc. Pick your Legend of Legaia <code>.bin</code> under <em>Item names</em>, or use the disc you already loaded in the <a href="rom-patcher.html">ROM patcher</a> or another page here.</span></li>
+    <li><b>Fix the warnings, then edit.</b><span>A value outside what the game allows is flagged at the top, with a <em>Fix</em> button where the right value is known. You cannot enter a value outside the game's own range.</span></li>
+    <li><b>Check the changes and download.</b><span>The list under the editor shows every value you changed, before and after. The download keeps the format you opened unless you pick another one. Put the file back where your emulator keeps its cards, and load it with <em>Continue</em> on the title screen. An emulator save state would still hold the old values.</span></li>
   </ol>
 </section>
 
@@ -56,7 +56,7 @@
 
 <section class="doc-section" id="formats">
   <h2>Supported files</h2>
-  <p>The page recognises a file by what is in it, not by its extension, so a renamed file still opens.</p>
+  <p>The page recognises a file by its contents, so a renamed file still opens.</p>
   <table>
     <thead><tr><th>Kind</th><th>Extensions</th><th>Written by</th><th>Download</th></tr></thead>
     <tbody>
@@ -70,22 +70,23 @@
       <tr><td>Raw single save</td><td>any (no header)</td><td>card tools' "raw save" export</td><td>yes</td></tr>
     </tbody>
   </table>
-  <p><code>.vmp</code> and <code>.psv</code> files are signed by the console with a key this page does not hold, so an edited copy would be refused there. They open and can be edited here, and the download is offered as a raw card (<code>.mcr</code>) or a single save (<code>.mcs</code>) for an emulator instead. Any card can also be downloaded as a single save of the selected save, and any single save as a card holding it.</p>
+  <p><code>.vmp</code> and <code>.psv</code> files are signed by the console with a key that this page does not have, so the console would refuse an edited copy. You can open and edit them here, and download the result as a raw card (<code>.mcr</code>) or a single save (<code>.mcs</code>) for an emulator. You can also download one save from a card as a single save, and a single save as a card.</p>
 </section>
 
 <section class="doc-section" id="fields">
-  <h2>What it edits</h2>
+  <h2>Values you can edit</h2>
   <ul>
-    <li><strong>Money</strong> - casino coins (up to 9,999,999) and gold (up to 99,999,999).</li>
-    <li><strong>Each party member</strong> - level (1-99), EXP (up to 9,999,999), current HP and MP, and the base stats the game builds the rest from: max HP, max MP, AGL (up to 280), ATK, UDF, LDF, SPD and INT (up to 999). The maximums with equipment and the next-level EXP are shown and recalculated by the game itself.</li>
-    <li><strong>Items</strong> - the count of each stack in the bag (1-99), shown by slot and item number, and by name once the page has read your disc.</li>
+    <li>Money: casino coins (up to 9,999,999) and gold (up to 99,999,999).</li>
+    <li>Each party member: level (1-99), EXP (up to 9,999,999), current HP and MP, and the base stats the game builds the rest from: max HP, max MP, AGL (up to 280), ATK, UDF, LDF, SPD and INT (up to 999). The page also shows the maximums with equipment and the EXP for the next level, which the game recalculates.</li>
+    <li>Items: the count of each stack in the bag (1-99), shown by slot and item number, and by name once the page has read your disc.</li>
   </ul>
-  <h3 id="item-names">Item names come from your disc</h3>
-  <p>The item names are the game's own text, so this site does not carry them. The page reads them out of the disc image you pick - its boot executable only, a few hundred kilobytes, read straight out of the file without loading the rest - or out of the disc this browser already holds from the <a href="rom-patcher.html">ROM patcher</a>, the play page or another page that asked for it. A patched or translated disc gives the names that disc uses. A hero's renamed weapon (Vahn's, Noa's and Gala's starting ones) takes the name in the save.</p>
-  <p>The names are kept in this browser's local storage, so the next visit shows them at once; <em>Forget names</em> deletes them (the cached disc itself is the site's, cleared from the disc chip in the top bar). Nothing is uploaded. The editor opens saves of the USA release. Names read from the French, German, Italian or Spanish disc are shown with a note that they come from that disc; any other build (the English European and the Japanese discs) is refused, because where its item table sits is not known.</p>
-  <p>Each edit changes that value and the save's checksum, so the game accepts the save. A party member's level, HP and MP also appear on the load screen's preview, and that copy is updated with them. The <em>Changes</em> list reports any other byte that changed; it should always read none.</p>
-  <h3 id="delilas-coins">Coins broken by an older Delilas Challenge</h3>
-  <p>An older build of the <a href="randomizer-delilas.html">Delilas Challenge</a> broke the casino coin count when the course was cleared: instead of gaining 5000 coins, the bank went past the game's limit, read as 0 or negative, and never came back. Patch your disc again with the current <a href="rom-patcher.html">ROM patcher</a>, then open the save here: the coin count is flagged, and <em>Fix</em> takes off exactly what the broken clear added, leaving the coins you had plus the 5000 the clear was meant to pay. A count that this does not explain is set to the 9,999,999 maximum instead.</p>
+  <p>An edit also updates the save's checksum, so the game accepts the save. A party member's level, HP and MP are also stored for the preview on the load screen, and the editor updates that copy. The <em>Changes</em> list reports any other byte that changed, and should always say none.</p>
+  <h3 id="item-names">Item names</h3>
+  <p>The item names are the game's own text, so this site does not include them. The page reads them from your disc image's main executable, or from the disc that this browser already holds for the ROM patcher, the play page or another page. A patched or translated disc gives its own names. The starting weapons of Vahn, Noa and Gala, which the player can rename, take their names from the save.</p>
+  <p>The browser keeps the names for your next visit. <em>Forget names</em> deletes them. The disc itself is removed with the disc chip in the top bar.</p>
+  <p>Names from the French, German, Italian or Spanish disc are shown with a note that says so. The English European and Japanese discs are refused, because the position of their item table is not known.</p>
+  <h3 id="delilas-coins">Coin count after an older Delilas Challenge</h3>
+  <p>An older build of the <a href="randomizer-delilas.html">Delilas Challenge</a> had a fault in its reward. Clearing the course should add 5000 casino coins. Instead the count went past the game's limit, and from then on it read as 0 or negative. To repair a save, patch your disc again with the current <a href="rom-patcher.html">ROM patcher</a>, then open the save here. The coin count is marked, and <em>Fix</em> removes what the fault added, which leaves the coins you had plus the 5000. If the count does not match that fault, <em>Fix</em> sets it to the maximum of 9,999,999.</p>
 </section>
 
 <style>
