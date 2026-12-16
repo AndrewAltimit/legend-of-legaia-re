@@ -182,19 +182,45 @@ pub fn overworld_view_cells(view: &FieldCullView) -> ViewCells {
 /// on it. Grown the other way it would let in what the script shut out: that
 /// shot's camera stands in a tree.
 pub fn widened_window(window: [i8; 4], scale: f32) -> [i8; 4] {
-    if scale.is_nan() || scale <= 1.0 {
-        return window;
-    }
-    let near = |v: i8| match v {
+    widened_window_by(window, [scale; 2])
+}
+
+/// [`widened_window`] with a scale of its own for each axis (X, Z); an axis
+/// at `1` keeps its edges.
+pub fn widened_window_by(window: [i8; 4], scale: [f32; 2]) -> [i8; 4] {
+    let near = |v: i8, s: f32| match v {
+        _ if s.is_nan() || s <= 1.0 => v,
         0.. => v,
-        _ => ((f32::from(v) * scale).floor() - 1.0).max(-127.0) as i8,
+        _ => ((f32::from(v) * s).floor() - 1.0).max(-127.0) as i8,
     };
-    let far = |v: i8| match v {
-        0.. => ((f32::from(v) * scale).ceil() + 1.0).min(127.0) as i8,
+    let far = |v: i8, s: f32| match v {
+        _ if s.is_nan() || s <= 1.0 => v,
+        0.. => ((f32::from(v) * s).ceil() + 1.0).min(127.0) as i8,
         _ => v,
     };
-    let [x0, z0, x1, z1] = window;
-    [near(x0), near(z0), far(x1), far(z1)]
+    let ([x0, z0, x1, z1], [sx, sz]) = (window, scale);
+    [near(x0, sx), near(z0, sz), far(x1, sx), far(z1, sz)]
+}
+
+/// The scale each axis of a scripted shot's window grows by in a view
+/// `widen` times wider, for a camera at `yaw` radians.
+///
+/// A wider view shows more at the sides and nothing more up or down, so the
+/// window need only grow across the line of sight. Grown along it as well,
+/// it let in what a script's window shuts out ahead of the camera:
+/// `urudre1` `P2[2]`, Vahn alone among the stars, had a piece of the room
+/// he left hanging at the top of the frame, and `dolk` `P2[9]`'s dark a
+/// strip of grass. The follow camera keeps the even growth: its windows
+/// only end the scenery, and more of it in the distance is the better view.
+///
+/// Up to twenty degrees off an axis only the other one grows; by forty-five
+/// the sides reach along both, and both grow whole.
+pub fn shot_window_scale(widen: f32, yaw: f32) -> [f32; 2] {
+    let grow = |across: f32| {
+        let share = ((across.abs() - 0.35) / 0.35).clamp(0.0, 1.0);
+        1.0 + (widen - 1.0) * share
+    };
+    [grow(yaw.cos()), grow(yaw.sin())]
 }
 
 /// [`widened_window`] for the **ground** emitter: an edge that window holds
@@ -203,13 +229,18 @@ pub fn widened_window(window: [i8; 4], scale: f32) -> [i8; 4] {
 /// (a black corner in `town01` `P2[20]`'s shot at a phone's 2.2:1), and the
 /// floor, unlike the scenery standing on it, cannot hide the shot.
 pub fn widened_ground_window(window: [i8; 4], scale: f32) -> [i8; 4] {
-    let grown = widened_window(window, scale);
-    if grown == window {
-        return window;
-    }
-    let margin = |lo: i8, hi: i8| {
+    widened_ground_window_by(window, [scale; 2])
+}
+
+/// [`widened_ground_window`] with a scale of its own for each axis.
+pub fn widened_ground_window_by(window: [i8; 4], scale: [f32; 2]) -> [i8; 4] {
+    let grown = widened_window_by(window, scale);
+    let margin = |lo: i8, hi: i8, s: f32| {
+        if s.is_nan() || s <= 1.0 {
+            return 0.0;
+        }
         let extent = f32::from(hi) - f32::from(lo);
-        (extent * (scale - 1.0) / 2.0).ceil() + 1.0
+        (extent * (s - 1.0) / 2.0).ceil() + 1.0
     };
     let [x0, z0, x1, z1] = window;
     let near = |v: i8, g: i8, m: f32| match v {
@@ -220,7 +251,7 @@ pub fn widened_ground_window(window: [i8; 4], scale: f32) -> [i8; 4] {
         0.. => g,
         _ => (f32::from(v) + m).min(127.0) as i8,
     };
-    let (mx, mz) = (margin(x0, x1), margin(z0, z1));
+    let (mx, mz) = (margin(x0, x1, scale[0]), margin(z0, z1, scale[1]));
     [
         near(x0, grown[0], mx),
         near(z0, grown[1], mz),
@@ -520,6 +551,23 @@ mod tests {
         assert!(!c.ground_visible(25 + 16, 90));
         assert!(!c.ground_visible(30, 85));
         assert!(!c.ground_visible(30, 86 + 18));
+    }
+
+    /// A scripted shot's window grows across the line of sight alone, and
+    /// along both axes once the camera stands between them.
+    #[test]
+    fn a_shot_window_grows_across_the_line_of_sight() {
+        let deg = |d: f32| shot_window_scale(1.66, d.to_radians());
+        assert_eq!(deg(0.0), [1.66, 1.0]);
+        assert_eq!(deg(180.0), [1.66, 1.0]);
+        assert_eq!(deg(-90.0), [1.0, 1.66]);
+        assert_eq!(deg(45.0), [1.66; 2]);
+        let [x, z] = deg(30.0);
+        assert!(x == 1.66 && z > 1.0 && z < 1.66);
+        let w = [-8, -6, 8, 12];
+        assert_eq!(widened_window_by(w, deg(0.0)), [-15, -6, 15, 12]);
+        assert_eq!(widened_window_by(w, [1.66; 2]), widened_window(w, 1.66));
+        assert_eq!(widened_ground_window_by(w, [1.0; 2]), w);
     }
 
     /// A widened view only ever adds: whatever window a script sets, every

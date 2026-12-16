@@ -11,8 +11,8 @@ use legaia_engine_core::world::World;
 use legaia_engine_field::camera::Camera;
 use legaia_engine_mode::mode::SceneMode;
 use legaia_engine_scene::field_view_window::{
-    ViewCells, framing_is_retail, overworld_view_cells, preset_only_scale, view_cells,
-    widened_ground_window, widened_window,
+    ViewCells, framing_is_retail, overworld_view_cells, preset_only_scale, shot_window_scale,
+    view_cells, widened_ground_window_by, widened_window, widened_window_by,
 };
 
 /// How this frame's camera stands against retail's, for the visible-tile
@@ -26,6 +26,10 @@ pub enum CropFraming {
     /// preset with the drag / tilt / zoom knobs at identity. The crop walks
     /// the window grown by this scale (`widened_window`).
     Widened(f32),
+    /// A scripted shot in a widescreen view: retail's camera, and its window
+    /// grown by a scale for each axis, across the line of sight alone
+    /// ([`shot_window_scale`]).
+    Shot([f32; 2]),
     /// A view retail's window says nothing about (a swung, tilted or
     /// wheeled follow camera, a host's debug vantage): the window is lifted
     /// ([`REGION_ONLY_WINDOW`]) and the crop keeps only the latched walk
@@ -89,7 +93,17 @@ pub fn crop_framing_at(
     debug_camera: bool,
     widen: f32,
 ) -> CropFraming {
-    widen_framing(crop_framing(world, camera, debug_camera), widen)
+    let framing = widen_framing(crop_framing(world, camera, debug_camera), widen);
+    // A shot that staged no yaw of its own (slot `1`) draws at the follow
+    // camera's, and keeps its even growth.
+    let staged_yaw = world.camera.state.params.iter().any(|p| p.slot == 1);
+    match framing {
+        CropFraming::Widened(scale) if staged_yaw && scripted_shot(world) => {
+            let yaw = crate::camera_view::cutscene_view(world, [0.0; 2]).yaw;
+            CropFraming::Shot(shot_window_scale(scale, yaw))
+        }
+        _ => framing,
+    }
 }
 
 /// Grow a [`CropFraming`] for a view `widen` times the stage's width.
@@ -102,6 +116,7 @@ pub fn widen_framing(framing: CropFraming, widen: f32) -> CropFraming {
     match framing {
         CropFraming::Retail => CropFraming::Widened(widen),
         CropFraming::Widened(s) => CropFraming::Widened(s * widen),
+        CropFraming::Shot(s) => CropFraming::Shot(s),
         CropFraming::Free => CropFraming::Free,
     }
 }
@@ -293,7 +308,7 @@ pub fn field_view_cells_under(
     draw_mode: SceneMode,
     framing: CropFraming,
 ) -> Option<ViewCells> {
-    field_cells_grown_by(world, draw_mode, framing, widened_window)
+    field_cells_grown_by(world, draw_mode, framing, widened_window_by)
 }
 
 /// [`field_view_cells_under`] with the rule a [`CropFraming::Widened`] view
@@ -302,7 +317,7 @@ fn field_cells_grown_by(
     world: &World,
     draw_mode: SceneMode,
     framing: CropFraming,
-    grow: fn([i8; 4], f32) -> [i8; 4],
+    grow: fn([i8; 4], [f32; 2]) -> [i8; 4],
 ) -> Option<ViewCells> {
     if !world.toggles.view_window_crop || draw_mode != SceneMode::Field {
         return None;
@@ -324,7 +339,8 @@ fn field_cells_grown_by(
     }
     let window = match framing {
         CropFraming::Retail => view.window,
-        CropFraming::Widened(scale) => grow(view.window, scale),
+        CropFraming::Widened(scale) => grow(view.window, [scale; 2]),
+        CropFraming::Shot(scale) => grow(view.window, scale),
         CropFraming::Free => REGION_ONLY_WINDOW,
     };
     Some(view_cells(&legaia_engine_field::camera::FieldCullView {
@@ -382,6 +398,10 @@ pub fn ground_view_cells_under(
             let [e8, e9, ea, _] = widened_window(view.window, scale);
             [e8, e9, ea, view.window[3]]
         }
+        CropFraming::Shot(scale) => {
+            let [e8, e9, ea, _] = widened_window_by(view.window, scale);
+            [e8, e9, ea, view.window[3]]
+        }
         CropFraming::Free => return None,
     };
     let [r0, r1, r2, r3] = view.attr_box.map(i32::from);
@@ -409,7 +429,7 @@ pub fn floor_view_cells_under(
     framing: CropFraming,
 ) -> Option<ViewCells> {
     if draw_mode == SceneMode::Field {
-        return field_cells_grown_by(world, draw_mode, framing, widened_ground_window);
+        return field_cells_grown_by(world, draw_mode, framing, widened_ground_window_by);
     }
     ground_view_cells_under(world, draw_mode, framing)
 }
