@@ -922,7 +922,7 @@ PAGES: list[tuple[str, str, str, str]] = [
     ("guides/getting-started.html", "Getting started (release tools)", "guides/getting-started",     "guides/getting-started.html"),
     ("guides/extracting-assets.html","Extracting assets",             "guides/extracting-assets",   "guides/extracting-assets.html"),
     ("guides/playing-and-viewing.html","Playing and viewing",         "guides/playing-and-viewing", "guides/playing-and-viewing.html"),
-    ("guides/playing-and-viewing-options.html","Playing and viewing: options and the in-game panel", "guides/playing-and-viewing-options", "guides/playing-and-viewing-options.html"),
+    ("guides/playing-and-viewing-options.html","Options and the F12 panel", "guides/playing-and-viewing-options", "guides/playing-and-viewing-options.html"),
     ("guides/desktop-apps.html",   "Desktop apps: Legaia Explorer and the native port", "guides/desktop-apps", "guides/desktop-apps.html"),
     ("guides/android.html",        "Playing on Android",             "guides/android",             "guides/android.html"),
     ("guides/faq.html",            "Player FAQ",                     "guides/faq",                 "guides/faq.html"),

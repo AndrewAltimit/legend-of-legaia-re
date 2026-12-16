@@ -816,7 +816,7 @@ It also brings back the original's pacing:
 | Opening the pause menu or a shop, and going back to the map | About a second on the last picture, then on black, while it loads | Opens and closes at once |
 | A door | Holds black for three to four seconds while the next scene loads, longer when the music changes | Enters the next scene at once |
 | The way into a battle | Holds black for two to three seconds after the screen breaks up, with the battle music playing | At once |
-| The way back from a battle | Holds black for five to eight seconds | At once |
+| The way back from a battle | Holds black for five to seven seconds | At once |
 | The L1 overworld map | Runs at twelve frames a second, panning a tile at a time | Moves every frame at the same speed and reads every button tap |
 | Reading the controller on the field and the world map | Once a game frame, acting on a press two screen refreshes late, so a very short tap can be missed | Reads a press at the next refresh |
 | Walking | A whole step once a game frame: every two refreshes in a town, every three on the world map | Each step spread over the refreshes, at the same walking speed |
