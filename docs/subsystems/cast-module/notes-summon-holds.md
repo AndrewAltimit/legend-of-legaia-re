@@ -299,7 +299,7 @@ On the Gobu Gobu films the engine's camera holds retail's pitch and TR y pass fo
 
 Without the cursor store the appear clip would run out two frames later and clip `1` would cut in under arm 10's shot (`.943` on the film against `.999`, on its own steps and on retail's). Port: `kemaro_direct` (`ModuleCamState::creature_seek`). Grade `disassembly` + `capture`.
 
-**Spear.** It draws through object-effect row 1. Arm 9's pass stores `[-0x400, 0, 0, -0x8000, 0x320]` and arm 13 moves the row with the spear; on the boot row the spear would be clipped away. Arm `0x13`'s pass halts the seven parts it holds handles on, the cliff slab among them (`World::apply_kemaro_writes`).
+**Spear.** It draws through object-effect row 1. Arm 9's pass stores `[-0x400, 0, 0, -0x8000, 0x320]` and arm 13 moves the row's far bound with the creature, `0xE0` behind its `z` (`0x801F7D60..0x801F7D78`), on the passes that also step the spear's three parts. On the boot row the spear would be clipped away. Arm 13 also seats the bite's ring and cross ([ported stagers](notes-summon-spawns.md#ported-stagers)). Arm `0x13`'s pass halts the seven parts it holds handles on, the cliff slab among them (`World::apply_kemaro_writes`).
 
 ### Puera
 

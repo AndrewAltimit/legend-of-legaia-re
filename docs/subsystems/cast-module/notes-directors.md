@@ -122,8 +122,8 @@ The port draws them on the world stream (`World::nova_victim_motion`, the stores
 A monster killed by Zenoir or Jedo breaks into flying triangles, and several summons assemble or dissolve the same way.
 
 The actor word `+0x1BA` reaches the draw as the node's `+0x7A`, where a
-non-zero value breaks the body into flying triangles
-([`renderer.md`](../renderer.md#the-shatter-renderer-fun_80029888--fun_80029dd8)).
+non-zero value sends the body to the shatter renderer (`FUN_80029888` / `FUN_80029DD8`,
+[renderer](../renderer.md#the-shatter-renderer-fun_80029888--fun_80029dd8)).
 Eight cast modules write it. Six (Gimard `0x801F76C4`, Aluru `0x801F7138`,
 Gola Gola `0x801F792C`, Spikefish `0x801F7358`, Swordie `0x801F6E28`, Freed
 `0x801F74EC`) write their own creature in seat 7 (`0x801C9370 + 0x1C`). Two

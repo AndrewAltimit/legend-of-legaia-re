@@ -207,7 +207,7 @@ Turned that way each disc is `0x8000` units out along the view axis, four times 
 
 **Spear.** The streak that crosses the screen is the spear arm 9 places on the creature (`0x801F8ED8`, `0x801F8F48`, `0x801F8FB8`, handles at `0x801F92CC..0x801F92D4`). Arms 13 to 17 move it by handle (`World::kemaro_spear_writes`):
 
-- Arm 13 lowers its `z` by `(scalar * step) << 5` a pass while the word, read ahead of the pass's drain (`0x801F7C2C`, the drain from `0x801F7D40`), is at or under `scalar << 5` and the first record is at or past `-0x7FF`. Its pass sets `z = 0x1400`.
+- Arm 13 lowers its `z` by `(scalar * step) << 5` a pass while the word, read ahead of the pass's drain (`0x801F7C2C`, the drain at `0x801F7D98..0x801F7DA8`), is at or under `scalar << 5` and the first record is at or past `-0x7FF`. Its pass sets `z = 0x1400`.
 - Arm `0xE` sets `z = word * 32 - 0xA00` each pass, and on its pass `z = ctx[+0x6D0] / 8 + 0x800` at four thirds of the victim's height.
 - Arms 15 and 16 lower it again. Arm 16's pass sets `z = -0xB00` and arm 7's record at `y = 0x200`.
 - Arm 17 sets its height off the victim's `+0x3E` by monster id (`5 h / 4`, or `7 h / 8`, `h`, `9 h / 4`, `3 h / 4` for the ids the jump table at the slot-B base names, `0x801F8408..0x801F8524`).
