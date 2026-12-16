@@ -118,6 +118,7 @@ a scratch directory only.
 | `menu_hold`, `shop_hold` | Down held on the pause menu's root list and on a shop's stock list: the cursor auto-repeat under a screen that owns its ticks |
 | `equip` | the pause menu's Equip row down a level at a time: the character picker, the slot browse with the worn item's panel beside each row, a slot's candidate list, and back out |
 | `fold_retock`, `fold_ropeway` | walk ground whose cells fold over themselves on screen, where each half interpolates its own corners: read under `--mode retail --threshold 4`, since a wrong half is one 5-bit step off |
+| `far_ground` | `rikuroa`'s slopes: folded far-bucket cells, whose halves and whose order are the emitter's, not the depth's |
 | `psx_switch`, `psx_switch_fight` | the PlayStation pixel look switched on the field and inside a fight (`LEGAIA_DIAG_PSX_LOOK` / the page's box), `--mode retail_only`: the scene's meshes are built for one of the two looks |
 | `cave_walk`, `dolk_walk` | dungeon walks: Snowdrift Cave, Drake Castle's mist entrance |
 | `lamp_walk` | `rugi`'s torches on their posts: MAN props whose enhanced-lighting set is read from their clip's first-frame pose |

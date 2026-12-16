@@ -75,6 +75,14 @@ shaders - `field_far_bucket_depth` in `engine-render`, `fieldFarBucket` in
 - **Sloped far-bucket cells** (`x0` / `x1` pair swapped) and **flat** ones
   (`z0` / `z1` pair swapped) have their depth scaled into the thin slice at
   the far end of the range, keeping their own per-pixel order inside it.
+- **In a PSX-mode frame, drawn by ordering-table entry,** the marked cells share one
+  depth in that slice, and the first one drawn keeps the pixel. `FUN_801F6D48` walks the
+  rows upward and the columns upward in each (`0x801F6DE4..0x801F704C`), linking every
+  packet ahead of the last, so the GPU paints the first cell on top even where a later
+  one is nearer the eye. The grid's mesh is built in that order. `concnow`'s rubble
+  shows it: its cells are behind the red floor's and paint over it. Natively each cell's
+  depth steps with its place in that walk, since `z / w` of one depth rounds apart at two
+  corners; the page writes one depth a fragment and leaves the order to the mesh.
 
 The flat cells need the slice as much as the sloped ones. The subtractive
 wall-base shadow strips (CLUT `0x7F84`, tpage `0x5F`, ABR 2) are decals, and

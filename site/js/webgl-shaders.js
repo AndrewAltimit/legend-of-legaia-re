@@ -1043,7 +1043,7 @@ out float v_fog_t;     /* distance-haze IR0 / 0x1000 (0..1) */
 out float v_view_z;    /* perspective view depth (clip w) for the depth cue */
 out float v_depth_w;   /* the w the log-depth write keys on */
 /* 1 on a sloped far-bucket field ground cell (fieldFarBucket), 2 on a flat
- * one (fieldFlatFarBucket), else 0. */
+ * one (fieldFlatFarBucket), 3 on either in a frame drawn by entry, else 0. */
 flat out float v_far_bucket;
 out vec3 v_normal;     /* object-space smoothed normal (dynamic light only) */
 out vec3 v_obj_pos;    /* object-space position: the facet-normal fallback */
@@ -1177,6 +1177,13 @@ void primCornerStage(mat4 m, bool ground) {
  * engine-render's prim_corner_weight. A vertex with no single owner (or an
  * unbound record) weighs all ones, which no texel-row clamp moves. */
 vec4 primCornerWeight() {
+  /* The walk ground binds no corner record; its flat reference holds the
+   * cell's corners, which tell a folded cell's halves apart (fragmentTri). */
+  if (a_prim_c0.w < 2.5 && a_ground_ref_xz.xyz != vec3(0.0)) {
+    bool hx = a_position.x > 0.5 * (a_ground_ref_xz.x + a_ground_ref_xz.z);
+    bool hz = a_position.z > 0.5 * (a_ground_ref_xz.y + a_ground_ref_xz.w);
+    return vec4(!hx && !hz, hx && !hz, !hx && hz, hx && hz);
+  }
   if (a_prim_c0.w < 2.5) return vec4(1.0);
   if (a_position == a_prim_c0.xyz) return vec4(1.0, 0.0, 0.0, 0.0);
   if (a_position == a_prim_c1) return vec4(0.0, 1.0, 0.0, 0.0);
@@ -1364,6 +1371,7 @@ void main() {
   }
   v_far_bucket = fieldFarBucket(a_ground_ref_xz) ? 1.0
     : (fieldFlatFarBucket(a_ground_ref_xz) ? 2.0 : 0.0);
+  if (v_far_bucket > 0.5 && u_gte_sat.z > 0.0) v_far_bucket = 3.0;
   v_normal = a_normal;
   v_obj_pos = a_position;
 }
@@ -2311,7 +2319,12 @@ void main() {
    * the clear value, keeping its own per-pixel order inside the slice
    * (FIELD_FAR_BUCKET_DEPTH_SCALE in engine-render - same scale, mirrored for
    * this page's forward depth). */
-  if (v_far_bucket > 0.5) far_bucket_depth = 1.0 - (1.0 - far_bucket_depth) * 0.001;
+  if (v_far_bucket > 2.5) {
+    /* A frame drawn by entry: the bucket's cells share one depth, and the
+     * grid's mesh runs in the emitter's order, whose first cell is the one on
+     * top (engine-render's field_far_bucket_depth). */
+    far_bucket_depth = 1.0 - 2.0e-6;
+  } else if (v_far_bucket > 0.5) far_bucket_depth = 1.0 - (1.0 - far_bucket_depth) * 0.001;
   /* A whole draw the page marks far-bucket (u_far_slice: the battle ground
    * grid, which retail links into one far ordering-table entry) sits on one
    * depth just in front of the clear, behind everything else on the frame

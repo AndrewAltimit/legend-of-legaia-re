@@ -186,6 +186,13 @@ fn overworld_flat_depth(clip: vec4<f32>, fa: vec4<f32>, fb: vec4<f32>, sz_scale:
 // flat or sloped, takes the dropped floor instead
 // (`field_dropped_floor_depth`): a sloped one left in the slice behind flat
 // cells that have left it would let them paint over it from behind.
+// A frame drawn by entry (`gte_sat_params().z`) gives every cell of the
+// bucket one depth, by its place in the emitter's walk: the rows and, in each,
+// the columns upward, each packet linked ahead of the last (`FUN_801F6D48`, the
+// loop at `0x801F6DE4..0x801F704C`), so the GPU paints the first cell on top,
+// whether or not a later one is nearer. The depths are nearer than the clear
+// and farther than any entry's, a sky at bucket 2001 included.
+const FIELD_FAR_BUCKET_ENTRY_DEPTH: f32 = 1.0e-7;
 const FIELD_FAR_BUCKET_DEPTH_SCALE: f32 = 0.001;
 fn field_far_bucket_depth(clip: vec4<f32>, fa: vec4<f32>, fb: vec4<f32>, sz_scale: f32, py: f32) -> vec4<f32> {
     if (sz_scale > 0.0 || clip.w <= 0.0) {
@@ -195,7 +202,14 @@ fn field_far_bucket_depth(clip: vec4<f32>, fa: vec4<f32>, fb: vec4<f32>, sz_scal
         if (ground_drop_param() > 0.0) {
             return field_dropped_floor_depth(clip, fb, py);
         }
-        return vec4<f32>(clip.x, clip.y, clip.z * FIELD_FAR_BUCKET_DEPTH_SCALE, clip.w);
+        let cell = min(fa.xy, fa.zw) / 128.0;
+        let rank = clamp(cell.y * 128.0 + cell.x, 0.0, 16383.0) / 16384.0;
+        let z = select(
+            clip.z * FIELD_FAR_BUCKET_DEPTH_SCALE,
+            (2.0 - rank) * FIELD_FAR_BUCKET_ENTRY_DEPTH * clip.w,
+            gte_sat_params().z > 0.0,
+        );
+        return vec4<f32>(clip.x, clip.y, z, clip.w);
     }
     return clip;
 }
@@ -1177,10 +1191,17 @@ fn fragment_tri(in: VsOut, host: vec2<f32>, own: bool) -> PrimTri {
 // the depth test keeps the first of two equal links. The test leaves out the
 // second half's own edges, which the host's fill rule decides. A cell's texels
 // are opaque, so nothing of the first shows through; another mesh's folded quad
-// can hold clear ones and keeps the depth test's order.
+// can hold clear ones and keeps the depth test's order. PCSX-Redux walks the
+// cell whole, and its walk leaves pixels of a folded one the halves cover.
 fn folded_cell_covered(in: VsOut) -> bool {
-    if u.psx_params.z < 1.5 || u.psx_params.z > 2.5 || in.prim_n != PRIM_GROUND_CELL
-        || in.prim_bary.w != 0.0 || !quad_folded(in.quad_x, in.quad_y, in.prim_n) {
+    if u.psx_params.z < 1.5 || in.prim_n != PRIM_GROUND_CELL
+        || !quad_folded(in.quad_x, in.quad_y, in.prim_n) {
+        return false;
+    }
+    if u.psx_params.z > 2.5 {
+        return !quad_walk_covers(floor(in.clip_pos.xy), in.quad_x, in.quad_y);
+    }
+    if in.prim_bary.w != 0.0 {
         return false;
     }
     let p = prim_host_point(in.clip_pos.xy, u.psx_params.z);

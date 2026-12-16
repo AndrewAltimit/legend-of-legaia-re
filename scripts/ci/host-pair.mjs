@@ -92,6 +92,8 @@ export const SCENES = {
    * a fold's second half read off the wrong plane is one 5-bit step off. */
   fold_retock: { scene: 'retock', ticks: 300, every: 30, hold: walk },
   fold_ropeway: { scene: 'ropeway', ticks: 300, every: 30, hold: walk },
+  /* Far-bucket ground where a farther cell paints over a nearer one (the emitter's walk order). */
+  far_ground: { scene: 'rikuroa', ticks: 300, every: 30, hold: walk },
   /* The PlayStation pixel look switched on the field, and through a fight: the scene's meshes
    * are built for one of the two looks, and a switch in a fight waits for the field. */
   psx_switch: { scene: 'keikoku', ticks: 85, every: 10, hold: walk, psxAt: [[25, true], [45, false], [65, true]] },
