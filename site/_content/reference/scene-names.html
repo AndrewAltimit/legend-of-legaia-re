@@ -94,7 +94,7 @@
   <ul>
     <li><strong><code>opkorout</code>, <code>opmap01</code></strong> - every entry of both blocks is a single 2048-byte <a href="../formats/pochi.html">pochi</a> placeholder sector. There is no map, no asset bundle and no scene script, so a loader pointed at them decompresses filler.</li>
     <li><strong><code>other4</code>, <code>other5</code>, <code>other6</code></strong> - minigame data (the slot machine, Baka Fighter, the Muscle Dome's ringside stills) that the minigame overlays load by path. They carry no walkability map, so they are not scenes at all.</li>
-    <li><strong><code>other7</code></strong> - scene-shaped, but a developer leftover: an earlier revision of <code>koin3</code>'s scene script that nothing in the retail game loads.</li>
+    <li><strong><code>other7</code></strong> - the dance hall of Noa's dance contest, which the dance minigame loads. Its scene script is a leftover: an earlier revision of <code>koin3</code>'s that the retail game never runs.</li>
   </ul>
 </section>
 

@@ -180,13 +180,9 @@ handler =  table[type_size &gt;&gt; 24]</pre>
   </ul>
   <p><code>FUN_80026B4C</code> stores at <code>DAT_8007C018 + DAT_8007B774 * 4</code> and post-increments, so the pool is those registrations in walk order, past the resident five-mesh head (the party). Scanning a scene block for mesh magic numbers does not give the same list; the reason and the byte-level detail are on <a href="../formats/scene-bundles.html#mesh-pool-descriptor-walk">scene bundles</a>. Port: <code>legaia_scene_formats::scene_asset_table::mesh_pool</code>, feeding <code>legaia-engine-scene::scene_resources</code>.</p>
 
-  <h3 id="walker-port">Table variants</h3>
-  <p><code>legaia_scene_formats::scene_asset_table::resolve</code> returns the table plus the base its offsets are relative to, for both variants a scene can carry:</p>
-  <ul class="bullets">
-    <li><strong>Bare:</strong> the count word is at offset 0.</li>
-    <li><strong>Prescript-prefixed</strong> (<code>SceneScriptedAssetTable</code>): the count word is at a <code>0x800</code>-aligned offset past the event prescript, which the static resolver reconstructs structurally.</li>
-  </ul>
-  <p><code>SceneAssetTable::slots</code> reproduces the positional walk and <code>SceneAssetTable::payload_range(slot, base)</code> resolves one slot's payload span. A <a href="../reference/glossary.html#t-disc-gated-test">disc-gated</a> corpus test (<code>scene_asset_table_walk_real</code>) checks the walk against every classified entry, 88 bare and 79 scripted: the first slot anchors at <code>base + header_end</code>, and every slot's type is a legal dispatcher type.</p>
+  <h3 id="walker-port">Table resolver</h3>
+  <p><code>legaia_scene_formats::scene_asset_table::resolve</code> returns the table plus the base its offsets are relative to. <code>SceneAssetTable::slots</code> reproduces the positional walk and <code>SceneAssetTable::payload_range(slot, base)</code> resolves one slot's payload span. A <a href="../reference/glossary.html#t-disc-gated-test">disc-gated</a> corpus test (<code>scene_asset_table_walk_real</code>) checks the walk against every classified entry: the table is at offset 0, the first slot anchors at <code>base + header_end</code>, and every slot's type is a legal dispatcher type.</p>
+  <p>88 entries carry a table of six or seven descriptors, and all of them have the count word at offset 0. The resolver also accepts a prescript-prefixed variant (<code>SceneScriptedAssetTable</code>), with the count word at a <code>0x800</code>-aligned offset past an event prescript. No retail entry has that shape: the 79 entries once counted as scripted were an over-read into the next PROT entry (<a href="../formats/prot.html">PROT TOC</a>), and the same test pins the count at zero.</p>
 
   </section>
 

@@ -154,7 +154,7 @@
     <li><strong>Exact block lengths.</strong> Each block's <code>size</code> field must equal <code>12 + w*h*2</code> precisely - no trailing padding.</li>
     <li><strong>Nonzero dimensions</strong> and an <strong>in-VRAM-bounds image rectangle</strong>: the image must fit inside the 1024&times;512 16-bit framebuffer at its load position.</li>
   </ul>
-  <p>The CLUT rectangle is not bounds-checked. Legaia stores many NPC palettes at <code>fb_y</code> 510..511 (the <a href="npc-palette.html">row-479 CLUT band</a>) with heights up to 16, so a legitimate CLUT block extends a few rows past the framebuffer's bottom edge.</p>
+  <p>The CLUT rectangle is not bounds-checked. Several boot UI TIMs declare their palettes at <code>fb_y</code> 510 or 511 with heights up to 16 (<a href="npc-palette.html">boot palettes</a>), so a legitimate CLUT block extends past the framebuffer's bottom edge. NPC palettes are one row high, at row 479, and fit.</p>
   <p>Under this rule a flat scan of the retail NA <code>PROT.DAT</code> recovers the same TIM set an independent reference decoder reports, cross-checked item for item (identical offsets, dimensions, bit depths and palette counts).</p>
   <p>The lenient <code>psx_tim::parse</code> is retained for callers decoding bytes already known to be a TIM (web-viewer thumbnails, sub-asset extraction), where the extra checks are not needed.</p>
   <p>The committed reference catalog (<code>crates/disc-audit/tests/data/prot_tim_catalog.tsv</code>) holds derived metadata only (offsets, dimensions, CLUT counts, byte lengths, FNV-1a fingerprints) and no pixel data. A disc-gated regression rebuilds it from the disc and pins the count plus a rollup digest.</p>

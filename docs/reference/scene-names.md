@@ -119,9 +119,10 @@ Six blocks cannot be entered as field scenes, for three different reasons:
   pack and atlases, the Muscle Dome's ringside stills
   ([`ringside-still.md`](../formats/ringside-still.md)). None carries a
   walkability map, so none is a scene.
-- **`other7`** - scene-shaped (map, trigger sidecar, bundle), but a developer
-  leftover: an earlier revision of `koin3`'s MAN that nothing in the retail
-  game loads ([`cdname.md`](../formats/cdname.md)).
+- **`other7`** - the dance hall of Noa's dance contest (map, trigger
+  sidecar, bundle), which the dance minigame loads. Its MAN is a leftover: an
+  earlier revision of `koin3`'s that the retail game never runs as a field
+  ([`cdname.md`](../formats/cdname.md)).
 
 `other1` is the fishing pond's field and does load.
 

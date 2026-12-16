@@ -346,13 +346,13 @@
         <thead><tr><th>Section offset</th><th>Bytes</th><th>Meaning</th></tr></thead>
         <tbody>
           <tr><td>0</td><td><code>04 00 20 00 07 05 01 27</code></td><td>Group 1 header: count=4, flags=0x20, olen=7, ilen=5, flag=0x01, mode=0x27</td></tr>
-          <tr><td>8</td><td>(20 bytes)</td><td>Prim 0 (5 words = 20 bytes; FT3-style)</td></tr>
+          <tr><td>8</td><td>(20 bytes)</td><td>Prim 0: baked <code>FT3</code> (row 4), 5 words = 20 bytes: colour word, texture block, 3 vertex offsets</td></tr>
           <tr><td>28</td><td>(20 bytes)</td><td>Prim 1</td></tr>
           <tr><td>48</td><td>(20 bytes)</td><td>Prim 2</td></tr>
           <tr><td>68</td><td>(20 bytes)</td><td>Prim 3</td></tr>
           <tr><td>88</td><td>zeros</td><td>Padding</td></tr>
           <tr><td>108</td><td><code>01 00 22 00 09 06 01 2f</code></td><td>Group 2 header: count=1, flags=0x22, olen=9, ilen=6, flag=0x01, mode=0x2F</td></tr>
-          <tr><td>116</td><td>(24 bytes)</td><td>Prim 4 (6 words = 24 bytes; FT4-style)</td></tr>
+          <tr><td>116</td><td>(24 bytes)</td><td>Prim 4: baked <code>FT4</code> (row 4), 6 words = 24 bytes</td></tr>
           <tr><td>140</td><td>zeros</td><td>Trailing padding</td></tr>
         </tbody>
       </table>
@@ -361,11 +361,11 @@
         <thead><tr><th>Section offset</th><th>Bytes</th><th>Meaning</th></tr></thead>
         <tbody>
           <tr><td>0</td><td><code>f8 02 10 00 07 05 00 26</code></td><td>Group header: count=0x02F8=760, flags=0x0010, olen=7, ilen=5, flag=0x00, mode=0x26</td></tr>
-          <tr><td>8</td><td>(20 bytes per prim)</td><td>Prim 0 - start of the uniform 20-byte stride</td></tr>
+          <tr><td>8</td><td>(20 bytes per prim)</td><td>Prim 0: lit <code>FT3</code> (row 0), start of the uniform 20-byte stride</td></tr>
           <tr><td>8 + 760&times;20 = 15208</td><td>(24 bytes)</td><td>Trailing padding</td></tr>
         </tbody>
       </table>
-      <p>The per-prim data is a uniform 20 bytes (= <code>ilen*4</code>); there are no per-prim sub-headers. Walker: <code>legaia_tmd::legaia_prims::iter_groups</code>.</p>
+      <p>The primitives of a group follow each other at <code>ilen*4</code> bytes with no per-primitive sub-headers. The group's <code>flags</code> select the shape: <code>0x20</code> and <code>0x22</code> are the baked-colour <code>FT3</code> and <code>FT4</code>, <code>0x10</code> is the <a href="#lit-textured-records">lit <code>FT3</code></a>. Walker: <code>legaia_tmd::legaia_prims::iter_groups</code>.</p>
     </div>
   </details>
   <details class="disclosure" id="tmd-pointer-table">

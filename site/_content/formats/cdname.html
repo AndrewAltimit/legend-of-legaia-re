@@ -255,10 +255,10 @@
         <li>Each of those two entries also ends in a foreign <code>VagAtr</code> tone-table tail copied from a neighbour, which is what a bare-magic sweep sees (<a href="bse-dat.html#residue">bse.dat &sect; the bytes past the table</a>).</li>
         <li>Only 2 of the 6 <code>other_game</code> entries carry an <code>OTHER&lt;n&gt;</code> banner; the rest are banner-less minigame data, undecidable by name.</li>
         <li>Entry 0893 (<code>summon.dat</code>) opens with a <code>[u32 2][u16 table&hellip;]</code> shape that mimics a sound-address bank, so at shift 0 it falsely appears to match <code>monster_se</code>. Byte comparison shows that it holds texture streaming slots.</li>
-        <li>One v12-shaped header sits at extraction 1227 (the <code>other7</code> region), outside the scene region.</li>
+        <li>Of the 97 <code>.PCH</code> tables on the disc (<a href="scene-v12-table.html">walk-on triggers</a>), 96 belong to blocks in the scene region. The last is extraction 1227, in the <code>other7</code> block.</li>
         <li>Opaque names (<code>other1</code> / <code>other4</code> / <code>other5</code> / <code>other6</code> / <code>other7</code>, <code>card_data</code>) cannot be scored; nothing about them conflicts with &minus;2.</li>
-        <li><code>other7</code> (extraction 1226+, define 1228) is a dev-leftover earlier revision of <code>koin3</code>'s field MAN. Its 8 partition-2 records are a name-exact prefix subset of <code>koin3</code>'s 12 (<code>koin3</code> appends four later records), and its partition-1 pool shares <code>koin3</code>'s gate flags (<code>0x431</code> / <code>0x4CA</code> / <code>0x3DA</code> at matching record shapes).</li>
-        <li>No captured code loads <code>other7</code>: there is no path string and no raw-index loader. It is orphaned content, consistent with its leftover Japanese text.</li>
+        <li><code>other7</code> (extraction 1226+, define 1228) is the scene block of Noa's dance hall; the dance overlay's entry <code>FUN_801CEF54</code> loads it by index (<a href="../subsystems/minigame-dance.html">dance minigame</a>). Its field MAN is a leftover earlier revision of <code>koin3</code>'s field MAN. Its 8 partition-2 records are a name-exact prefix subset of <code>koin3</code>'s 12 (<code>koin3</code> appends four later records), and its partition-1 pool shares <code>koin3</code>'s gate flags (<code>0x431</code> / <code>0x4CA</code> / <code>0x3DA</code> at matching record shapes).</li>
+        <li>No captured code runs that MAN as a field scene, which is consistent with its leftover Japanese text.</li>
       </ul>
     
   <h3 id="engine-windows">Scene windows in the engine</h3>

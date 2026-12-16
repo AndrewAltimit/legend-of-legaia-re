@@ -258,13 +258,13 @@ Small TMD `0001.tmd` (5 prims, 168-byte section):
 | Section offset | Bytes | Meaning |
 |---|---|---|
 | 0   | `04 00 20 00 07 05 01 27` | Group 1 header: count=4, flags=0x20, olen=7, ilen=5, flag=0x01, mode=0x27 |
-| 8   | (20 bytes) | Prim 0 (5 words = 20 bytes; FT3-style) |
+| 8   | (20 bytes) | Prim 0: baked `FT3` (row 4), 5 words = 20 bytes: colour word, texture block, 3 vertex offsets |
 | 28  | (20 bytes) | Prim 1 |
 | 48  | (20 bytes) | Prim 2 |
 | 68  | (20 bytes) | Prim 3 |
 | 88  | (zeros)    | Padding |
 | 108 | `01 00 22 00 09 06 01 2f` | Group 2 header: count=1, flags=0x22, olen=9, ilen=6, flag=0x01, mode=0x2F |
-| 116 | (24 bytes) | Prim 4 (6 words = 24 bytes; FT4-style) |
+| 116 | (24 bytes) | Prim 4: baked `FT4` (row 4), 6 words = 24 bytes |
 | 140 | (zeros)    | Trailing padding |
 
 Big TMD `0000.tmd` (760 prims, 15232-byte section):
@@ -272,10 +272,10 @@ Big TMD `0000.tmd` (760 prims, 15232-byte section):
 | Section offset | Bytes | Meaning |
 |---|---|---|
 | 0   | `f8 02 10 00 07 05 00 26` | Group header: count=0x02F8=760, flags=0x0010, olen=7, ilen=5, flag=0x00, mode=0x26 |
-| 8   | (20 bytes per prim) | Prim 0 - start of uniform 20-byte stride |
+| 8   | (20 bytes per prim) | Prim 0: lit `FT3` (row 0), start of the uniform 20-byte stride |
 | 8 + 760×20 = 15208 | Trailing 24 bytes of padding | |
 
-The per-prim data IS uniform 20 bytes (= `ilen*4`) - there are no per-prim sub-headers. Walker: `legaia_tmd::legaia_prims::iter_groups`.
+The primitives of a group follow each other at `ilen*4` bytes with no per-primitive sub-headers. The group's `flags` select the shape: `0x20` and `0x22` are the baked-colour `FT3` and `FT4`, `0x10` is the [lit `FT3`](#lit-textured-records-rows-01). Walker: `legaia_tmd::legaia_prims::iter_groups`.
 
 ## TMD pointer table
 

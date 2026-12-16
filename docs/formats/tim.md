@@ -96,10 +96,7 @@ applies the extra checks that separate real, VRAM-ready TIMs from noise:
 - **Nonzero dimensions** and an **in-VRAM-bounds image rectangle** (the image
   must fit inside the 1024×512 16-bit framebuffer at its load position).
 
-The **CLUT** rectangle is deliberately *not* bounds-checked: Legaia stores many
-NPC palettes at `fb_y` 510..511 (the [row-479 CLUT band](npc-palette.md)) with
-heights up to 16, so a legitimate CLUT block extends a few rows past the
-framebuffer's bottom edge.
+The **CLUT** rectangle is deliberately *not* bounds-checked: several boot UI TIMs declare their palettes at `fb_y` 510 or 511 with heights up to 16 ([boot palettes](npc-palette.md#boot-palettes-rows-510511)), so a legitimate CLUT block extends past the framebuffer's bottom edge. NPC palettes are one row high, at row 479, and fit.
 
 ### Flat-strip CLUT uploads
 

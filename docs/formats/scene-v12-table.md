@@ -10,7 +10,7 @@ Parser: [`crates/scene-formats/src/scene_v12_table.rs`](../../crates/scene-forma
 
 | Fact | Value |
 |---|---|
-| Entries | 97 of 1233 PROT entries, one per scene; zero false positives |
+| Entries | 97 of 1233 PROT entries: one per block in the scene region (96), plus the dance hall `other7` (extraction 1227); zero false positives |
 | Size | `0x800` bytes (one sector) in all 97 |
 | Position | CDNAME `#define <scene> n` → raw TOC index `n + 1` = extraction entry `n - 1` |
 | Content | four-kind sub-table directory + kind-1 trigger records `[tile_x][tile_z][p2_record][gate]` |
