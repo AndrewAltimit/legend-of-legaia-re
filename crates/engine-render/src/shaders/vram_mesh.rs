@@ -1171,6 +1171,25 @@ fn fragment_tri(in: VsOut, host: vec2<f32>, own: bool) -> PrimTri {
     return first;
 }
 
+// Whether a folded walk-ground cell's second half covers this fragment of its
+// first. The console draws the halves in turn, so the second is on top, where
+// the depth test keeps the first of two equal links. The test leaves out the
+// second half's own edges, which the host's fill rule decides. A cell's texels
+// are opaque, so nothing of the first shows through; another mesh's folded quad
+// can hold clear ones and keeps the depth test's order.
+fn folded_cell_covered(in: VsOut) -> bool {
+    if u.psx_params.z < 1.5 || u.psx_params.z > 2.5 || in.prim_n != PRIM_GROUND_CELL
+        || in.prim_bary.w != 0.0 || !quad_folded(in.quad_x, in.quad_y, in.prim_n) {
+        return false;
+    }
+    let p = prim_host_point(in.clip_pos.xy, u.psx_params.z);
+    let a = vec2<f32>(in.quad_x.y, in.quad_y.y);
+    let b = vec2<f32>(in.quad_x.w, in.quad_y.w);
+    let c = vec2<f32>(in.quad_x.z, in.quad_y.z);
+    let e = vec3<f32>(quad_turn(a, b, p), quad_turn(b, c, p), quad_turn(c, a, p));
+    return all(e > vec3<f32>(0.0)) || all(e < vec3<f32>(0.0));
+}
+
 // The packet colour of a split quad's fragment that the walk handed from the
 // other half's host triangle (`quad_split_known`): the walked half's corners
 // read from the packet, as `fragment_sample_uv` reads its UVs, where the
@@ -1345,7 +1364,7 @@ fn fs_main(in: VsOut, @builtin(front_facing) front_facing: bool) -> @location(0)
         discard;
     }
     // Retail GTE NCLIP winding rejection (see MeshUniforms.flags).
-    if winding_dropped(in, front_facing) {
+    if winding_dropped(in, front_facing) || folded_cell_covered(in) {
         discard;
     }
     // Double-sided prim pairs (CBA bit 15, set by
