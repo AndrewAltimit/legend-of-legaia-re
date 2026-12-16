@@ -1,11 +1,10 @@
 # Battle formulas
 
-The arithmetic behind Legaia's battles: how much a hit does, how a Tactical Art
-scales it, what the defender subtracts, and the smaller rolls around them (turn
-order, fleeing, poison ticks, MP costs, spoils, the RNG). Every kernel on this
-page is read from the game's own code - mostly the battle overlay (PROT `0898`,
-link base `0x801CE818`) and `SCUS_942.54` - and mirrored as a pure Rust function
-in `crates/engine-battle-vm/src/battle_formulas/`
+The formulas the game uses in battle: physical damage, Tactical Arts, Seru
+magic, and the smaller rolls for turn order, escape, poison, MP costs, rewards
+and the RNG. Each kernel on this page was read from the game's code, mostly the
+battle overlay (PROT `0898`, link base `0x801CE818`) and `SCUS_942.54`, and has a
+pure Rust equivalent in `crates/engine-battle-vm/src/battle_formulas/`
 (`legaia_engine_battle_vm::battle_formulas`).
 
 Each kernel is presented the same way: a formula block with explicit integer
@@ -15,29 +14,29 @@ follows ZetaPhoenix's community analysis; see [Credits and sources](#credits-and
 
 ## Summary
 
-> **A normal hit or an Art, in one paragraph.** Your attack starts from your
-> **base ATK** (the number with everything unequipped) plus **half** the ATK of
-> the one piece of gear the command uses - footwear for High/Low, the
-> weapon-hand item for the arm command, the other hand's item for the other
-> arm, and half of *all* your gear for an Art. That number is nudged up by a
-> random 0-12.5%, multiplied by the move's **power** (20/16 for a normal hit;
-> Arts carry 12, 18, 20, 22 or 28), and gets small extras for your current HP
-> (1 per 256), for **juggling** (each consecutive hit while the enemy is still
-> reeling adds ATK/64) and for the strike angle. An Art multiplies the total by
-> **1.3** (1.4 with War Soul) and the element matchup applies (x1.04 for
-> fire-vs-water and the other opposed pairs, x0.96 same-element; an Art takes
-> the element factor twice). The defender's **UDF or LDF** - upper body for
-> high strikes, lower for low ones - gets the same random 0-12.5% nudge plus a
-> small approach-distance term on the first hit only. **Damage = Offense -
-> Defense**, capped at 9999. When the defense would win outright the game does
-> not floor the hit at 1: it rebuilds your attack on top of the defense so a
-> weak attacker still lands a hit that scales with ATK.
+A normal hit or an Art is computed as follows:
 
-Also true, and covered below: Venom / Toxic scale both sides by 9/10 and 7/10; a
+- **Base offense** is the character's ATK with no equipment plus half the ATK of
+  the gear the command uses: footwear for High / Low, the item in the matching
+  hand for an arm command, and all gear for an Art.
+- **Offense** adds a random 0-12.5% to that, multiplies it by the move's power
+  (20/16 for a normal hit; Arts carry 12, 18, 20, 22 or 28), and adds small terms
+  for current HP (1 per 256), for juggling (ATK/64 for each consecutive hit that
+  lands while the enemy is still flinching) and for the strike angle. An Art
+  multiplies the total by 1.3 (1.4 with War Soul).
+- **Element** multiplies by 1.04 for opposed pairs such as fire and water, and by
+  0.96 for the same element. An Art applies the factor twice.
+- **Defense** is the defender's UDF for high strikes or LDF for low ones, with the
+  same random 0-12.5% and a small approach-distance term on the first hit.
+- **Damage = Offense - Defense**, capped at 9999. When the defense is the higher
+  value, the attack is computed again on top of the defense, so a weak attacker
+  still does damage that scales with ATK.
+
+Other rules, covered below: Venom / Toxic scale both sides by 9/10 and 7/10; a
 defender in the **Spirit** stance triples its Defense Value; a petrified
 defender takes nothing from a physical hit; Seru magic and monster specials use
-a *different*, INT-driven kernel (`FUN_801DD0AC`) with its own finisher;
-blocking and the limb-height "Miss" are separate gates.
+a separate kernel based on INT (`FUN_801DD0AC`) with its own finisher; blocking
+and the limb-height "Miss" are separate tests.
 
 ## Conventions
 
@@ -183,11 +182,11 @@ frame than retail.
 
 <a id="a-zero-damage-enemy-strike-is-a-block-keyed-on-the-swings-own-power-byte"></a>
 
-A monster's ordinary attack that leaves a party member untouched is a **block**,
-not a to-hit miss. The roll runs the other way too: a monster with a block
-entry blocks a party member's swings and art beats, and a first beat it blocks
-can empty a whole string through the held pose described below (Che Delilas
-does, in the Nivora duel).
+An ordinary monster attack that does no damage to a party member was **blocked**;
+there is no separate to-hit roll. The roll also runs for party attacks: a monster
+with a block entry can block a party member's swings and art beats. If it blocks
+the first beat, the held pose described below can block the rest of the string,
+as Che Delilas does in the Nivora duel.
 
 ```text
 runs only if defender[+0x1F3] != 0 (has a block entry)          // 0x801EC5BC
@@ -210,7 +209,7 @@ blocked = s0 < s1                                         // sltu s0,s1 at 0x801
 ```
 
 All arithmetic is unsigned 32-bit; both gates precede the two draws, so a
-defender with no block clip consumes no randomness.
+defender with no block clip draws no random number.
 
 | Input | Source |
 |---|---|
@@ -243,14 +242,14 @@ verdicts are retail's on every hit of three films: Nova's five swings on Gala
 (`battle_jou_nova_v3_strike`, `795` against `795` before the draws, land, block,
 block, land, land), Gaza's four Astral Slash beats on Vahn
 (`battle_kor_gaza_165_astral_slash_mid_cast`) and Vahn's two rolls on the
-Ropeway monster. Astral Slash shows the juggle arm overturning the roll: beats
+Ropeway monster. In Astral Slash the juggle arm cancels the roll: beats
 two to four roll a block (`534 < 996`, `500 < 567`, `612 < 949`, Vahn's Spirit
 stance and his `+0xF4 & 0x100000` passive each `x3/2`), and the juggle arm clears
 each (`0x801ECA4C..0x801ECA68`) because Vahn is mid-flinch (`+0x1F7 = 1`, `+0x1D9 = 2`, not his
 block entry `0x0B`), so all four land (`715`). On a stream whose first beat
 blocks, the defender holds the block clip with the window up and every later
-beat is blocked at `0x801EC984`: the all-or-nothing outcome is the rule, the
-stream decides which. Grade `capture`.
+beat is blocked at `0x801EC984`, so the string is either blocked from the first
+beat or lands in full, depending on the random stream. Grade `capture`.
 
 ### Equipment fold - Base Offense
 
@@ -344,7 +343,9 @@ walks the `ctx[+0x00]` seated members' records with no HP test
 hands `physical_predamage`; the engine stamps category `5` only at a member's
 dispatch, so the round's pending Run stands in for the byte.
 
-### Underdog rewrite, chip floor and cap
+### Minimum damage and cap
+
+<a id="underdog-rewrite-chip-floor-and-cap"></a>
 
 <a id="damage-and-the-underdog-floor"></a>
 
@@ -377,10 +378,11 @@ per element `0..=6` against the `+0xF4` / `+0xF8` guard bits), and All Guard
 `7` (`0x801ED61C..0x801ED65C`). It is the finisher's resist stage
 instruction for instruction.
 
-There is no floor at 1. An attacker whose ATK sits under the defender's defence
-still lands a hit that scales with its own roll - the ordinary case for long
-stretches of the game. The chip floor guarantees at least three points to any
-hit that lands, which is why a zero-damage enemy strike is always a block. The
+The branch above is called the underdog rewrite in the port. An attacker whose
+ATK is below the defender's defence still lands a hit that scales with its own
+roll, which is common for long stretches of the game. The chip floor guarantees
+at least three points to any hit that lands, so a zero-damage enemy strike is
+always a block. The
 quarter-damage flag is a local set at the head of the routine. The HP write
 (`+0x14C`) and HP-bar accumulator (`+0x10`) follow at `0x801EDAB0..0x801EDB18`,
 then the inlined [spirit-gauge fill](#spirit-gauge-fill-on-damage-taken).
@@ -434,13 +436,14 @@ The
 UDF / LDF binding. Regressions: `engine-battle-vm/tests/battle_physical_predamage.rs`,
 `engine-core/tests/battle_physical_damage.rs`.
 
-### The juggle window - what makes a monster "juggleable"
+### Juggle window
 
-`Juggle` (`ctx[+0x0A]`) is `1` on a chain's first hit and climbs by one for each
-further hit that lands while the defender's `+0x1F7` byte is up; a hit that
-lands after the byte has dropped resets it to `1`. The byte is not a hidden
-stat and not a countdown: the per-frame anim tick re-derives it from whichever
-clip the actor is playing.
+<a id="the-juggle-window---what-makes-a-monster-juggleable"></a>
+
+`Juggle` (`ctx[+0x0A]`) is `1` on a chain's first hit and increases by one for
+each further hit that lands while the defender's `+0x1F7` byte is set; a hit that
+lands after the byte has cleared resets it to `1`. The per-frame anim tick
+computes the byte from the clip the actor is playing.
 
 ```text
 // FUN_80047430, every actor every frame, 0x80047E1C..0x80047E54
@@ -480,15 +483,15 @@ four-slot list's beat is the byte its load address picks
 A landing hit stages the defender's light flinch (`+0x1DA = +0x1EF`, tag `2`),
 the commit installs the flinch record with the cursor at `0`, and the next tick
 raises `+0x1F7`. A hit that lands inside the window re-stages the flinch from
-frame `0`, so the window **restarts on every juggling hit** and the counter has
-no cap. The window belongs to the reaction clip, not the monster: a hit that
-triggers a heavier reaction opens that clip's own window. An attack entry's
+frame `0`, so the window restarts on every juggling hit and the counter has no
+cap. The length comes from the reaction clip and not from the monster's stats: a
+hit that triggers a heavier reaction uses that clip's window. An attack entry's
 first beat is its contact frame, so an actor struck during its own wind-up
 counts as juggled for that hit.
 
 | Flinch entry | Window at speed 8 | Read as |
 |---|---|---|
-| Rogue `f1/2` | 2 ticks | effectively un-jugglable |
+| Rogue `f1/2` | 2 ticks | too short to juggle in practice |
 | bee family `f5/2` | 10 ticks | |
 | Gobu Gobu `f8/2` | 16 ticks | |
 | Zeto `f16/2` | 32 ticks | |
@@ -515,10 +518,12 @@ states sees no other `pc` and measures the computed windows: Gilium id 161
 (`t=326..342`), its tag-3 flinch `f10/2` 22 against a computed 20; Vahn
 (`f3/1`) 12 ticks three times.
 
-#### The commit's read is a sound-cue skip
+#### Sound cue of a restarted flinch
 
-The anim commit's one read of `+0x1F7` decides where the re-staged clip's
-sound-cue track starts, nothing about damage or guarding:
+<a id="the-commits-read-is-a-sound-cue-skip"></a>
+
+The anim commit reads `+0x1F7` once, to decide where the re-staged clip's
+sound-cue track starts. The read has no effect on damage or guarding:
 
 ```text
 // FUN_8004AD80
@@ -725,16 +730,18 @@ if (attacker_slot == 7)                                 // summon only
 | status | actor `+0x16E` bits `0x1` Venom, `0x2` Toxic |
 | `magic_level` | the caster record's 32-entry spell-id list at `+0x13D` with parallel level bytes at `+0x161` (live `0x80084845` / `0x80084869`, the save window's `+0x705` / `+0x729`); `1..9`. A spell not on the list leaves the search index at `0x20` and reads list slot `0x20`, [below](#a-spell-the-caster-has-not-learned) |
 
-#### A spell the caster has not learned
+#### Unlearned spells
+
+<a id="a-spell-the-caster-has-not-learned"></a>
 
 The shift in `atk * (magic_level - 1) >> 3` is logical over a signed product
 (`mult`, `mflo`, `srl 3` at `0x801DDB14..0x801DDB1C`). The search loop
 (`0x801DDAE0..0x801DDB08`) falls out with its index at `0x20`, so a spell absent
 from the list reads the byte at `+0x161 + 0x20`, normally `0`. `0 - 1` negates
 the roll and the shift turns it into about `0x1FFFFFFF`, which the finisher's
-cap takes to `9999`. A learned spell's level is floored at `1`, so play does not
-reach this; an injected cast of an unlearned spell does, and that is why the
-cast-sequence oracle reads `9998` / `9999` hits (a `2499` popup from PROT 0908's
+cap takes to `9999`. A learned spell's level is at least `1`, so normal play does not reach this case.
+An injected cast of an unlearned spell does, and the cast-sequence oracle then
+reads `9998` / `9999` hits (a `2499` popup from PROT 0908's
 quartered opener) on casts Vahn has not learned. Measured on
 `party_basic_attack_vs_gobu_gobu`.
 
@@ -750,7 +757,7 @@ shows in its Done band. `magic_xp::accrue_and_level` takes the same slot;
 `retail-exec`'s `magic_level` test runs the overlay's check against it.
 
 **The matrix.** Static data in PROT 0898: matrix at file `0x26BD0`, character
-table at file `0x26C68`. Values are a nudge, not a x0 / x2 weakness table:
+table at file `0x26C68`. The factors are small:
 
 | Pairing | Byte | Percent |
 |---|---|---|
@@ -1014,7 +1021,9 @@ if (level < 9 && threshold < xp)  level += 1               // strict compare, ca
 | `_DAT_8007BDB8` | a second skip that never fires: [its one writer zeroes it](#the-second-accrual-skip-is-never-raised) |
 | threshold table | 8 ascending u16 steps at SCUS `0x8007656C` (levels 1..=8) |
 
-#### The second accrual skip is never raised
+#### Unused accrual skip
+
+<a id="the-second-accrual-skip-is-never-raised"></a>
 
 The accrual tail tests `_DAT_8007BDB8` after its spell-slot search
 (`lw v0,-0x4248(v0)` / `bne v0,zero,0x801DE60C` at `0x801DE4E0..0x801DE4E8`) and
@@ -1190,7 +1199,9 @@ shape off the target. See [battle-action.md](battle-action.md) states `0x46` and
 `0x3E`. **Port.** `engine-battle-vm::battle_action`; `spirit_damage` is the shape as a
 pure function.
 
-### The battle AP gauge - every writer
+### Battle AP gauge
+
+<a id="the-battle-ap-gauge---every-writer"></a>
 
 The 0..100 AP gauge Super and Miracle Arts spend is the battle actor's `+0x170`
 halfword. A byte census of `sh rX,0x170(rY)` over PROT 0898 finds eighteen
@@ -1910,8 +1921,9 @@ captured id claims the earliest formation seat that carries it.
 
 #### The special-battle word's readers
 
-`_DAT_8007BAC0` is the **special-battle word**, not the scripted-fight flag: a
-boss row's header byte sets `ctx+0x287` and leaves this word alone. It is
+`_DAT_8007BAC0` is the **special-battle word**. It is separate from the
+scripted-fight flag: a boss row's header byte sets `ctx+0x287` and does not
+change this word. It is
 non-zero in an arena leg (the Muscle Dome's course word) and in the two
 Ra-Seru-forbidden fights, whose `0x200` battle init raises for first monster
 `0xAF` and the formation roll raises for the Rim Elm ambush
@@ -1934,9 +1946,8 @@ Every `lui`+`lw` of the word across SCUS and PROT 0898:
 The remaining readers test a bit: `0x100` at `0x80046DF0` / `0x80046E38` /
 `0x80046E90`, in the escape roll (`0x801E7978` / `0x801E7B40`) and in
 `FUN_801D0748`'s Item arm, which refuses under it (`0x801D1378`); and `0x200`
-in `FUN_801D0748`'s Ra-Seru chip arm. A Ra-Seru-forbidden fight therefore pays
-no gold, no EXP, no drop and no steal, cannot absorb or train a Seru, and its
-monsters cannot flee.
+in `FUN_801D0748`'s Ra-Seru chip arm. A Ra-Seru-forbidden fight therefore gives no gold, EXP or drop and allows no
+steal, no Seru can be absorbed or trained in it, and its monsters cannot flee.
 
 **Port.** `World::special_battle_word` (the arena session's word ORed with
 `BattleState::special_word`) is read at every site above;
@@ -1989,7 +2000,9 @@ monsters cannot flee.
   the arena returns through `World::exit_muscle_dome`.
 - **The escape roll's `0x100`**: see [the escape roll](#run--escape-roll---fun_801e791c).
 
-##### No writer clears the word before the results
+##### Writers of the special-battle word
+
+<a id="no-writer-clears-the-word-before-the-results"></a>
 
 The word is stored at eight sites disc-wide (`find-gp-relative-refs.py --va
 0x8007BAC0 --prot`; the `gp+0x7A8`, `lui`+`sw` and base-displacement forms):
@@ -1999,14 +2012,15 @@ the minigame exit `FUN_80026018` (`0x80026098`, `jal`-called only from PROT
 0972..0980), the field overlay's `0x801E0794` and the arena's `0x801D00E4` /
 `0x801D0FF4`. The field overlay and the arena share slot A with the battle
 overlay, so neither is resident during a battle, and battle init runs before
-the roll. So the word the Rim Elm ambush's roll raises is the word
-`FUN_8004E568` reads: that fight pays nothing and opens no result window.
+the roll. The word raised by the Rim Elm ambush's roll is therefore still set when
+`FUN_8004E568` reads it, and that fight gives no rewards and opens no result
+window.
 
 ### MP cost & ability-bit modifiers
 
 ```text
 base = spell_table[spell_id].mp_cost              // record +3
-if   ability_bits & 0x20:  cost = base - (base >> 1)     // "MP-half": tested first, wins
+if   ability_bits & 0x20:  cost = base - (base >> 1)     // "MP-half": tested first
 elif ability_bits & 0x10:  cost = base - (base >> 2)     // "MP-quarter": pay 3/4
 else                       cost = base
 actor.mp -= cost
@@ -2024,7 +2038,9 @@ The modifier subtracts a right-shifted copy, so Half rounds *up* on odd costs
 before the `0x10` test); the same block recurs in state `0x3C` at `0x801E3D0C`.
 **Port.** `mp_cost_after_ability_bits` + `MpCostModifier::from_ability_flags`.
 
-#### Field casts pay the same discounted price
+#### Field casts
+
+<a id="field-casts-pay-the-same-discounted-price"></a>
 
 The fold's SCUS home is `FUN_80035394(caster, cost)` (`lw v1,0x6bc(v0)` off
 `0x80084140` at `0x800353B4` = record `+0xF4`), and every field cast path reads
@@ -2058,8 +2074,8 @@ if actor.category == 2:                         // Magic
     elif actor.mp < cost(actor.stream[0]):  actor.category = 0   // the fold above
 ```
 
-Category `0` sends the seed straight to the Done band: the member stands for
-the turn and nothing is cast or paid. The builder's limb strip runs on the whole
+Category `0` sends the seed straight to the Done band: the member does nothing
+for the turn, and no spell is cast and no MP is spent. The builder's limb strip runs on the whole
 16-byte stream first (`0x801EF03C..0x801EF1A4`, every category, the AI
 companion's arms excepted - they jump to the epilogue): a stream byte
 `0x0C..0x0F` under the matching Rot limb leaves it. On a Magic or Item commit
@@ -2199,7 +2215,9 @@ Kernels that live elsewhere: `engine-battle-vm::status_effects` (`toxic_tick_dam
 `engine-battle-vm::battle_damage_wrappers`, `engine-battle-vm::battle_action` (`limb_misses`,
 `done`), `engine-battle::magic_xp`, `engine-battle::spells`.
 
-## What's still open
+## Open and settled questions
+
+<a id="whats-still-open"></a>
 
 No live hunt is indexed for this page on
 [open-rev-eng-threads.md](../reference/open-rev-eng-threads.md#battle--rendering).

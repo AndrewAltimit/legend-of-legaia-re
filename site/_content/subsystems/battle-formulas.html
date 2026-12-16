@@ -1,22 +1,22 @@
 <header class="page-header">
   <div class="breadcrumb"><a href="../index.html">home</a> &middot; <a href="index.html">subsystems</a> &middot; battle formulas</div>
   <h1>Battle formulas</h1>
-  <p class="lede">The arithmetic behind a fight in Legend of Legaia: how much a hit does, how a Seru spell is rolled, and whether you get away - plus the smaller rolls around them: turn order, MP costs, spoils, the RNG. Each formula is stated once, followed by its inputs, its edge cases and the routine it is read from. Every formula is traced from the game's own code. The Offense Value / Defense Value shape follows ZetaPhoenix's community analysis, which corrected Meth962's earlier forum write-ups - see <a href="#credits">credits</a>.</p>
+  <p class="lede">The formulas the game uses in battle: physical damage, Seru magic damage, escape, turn order, MP costs, rewards and the random number generator. Each section gives the formula, its inputs, its edge cases and the routine it was read from. All of them were traced from the game's code. The Offense Value / Defense Value form of the physical formula follows ZetaPhoenix's community analysis, which corrected Meth962's earlier forum write-ups (see <a href="#credits">credits</a>). Findings about particular monsters and recordings are under <a href="#case-notes">case notes</a>.</p>
 </header>
 
 <section class="doc-section" id="at-a-glance">
   <h2>At a glance</h2>
-  <p>The four results most readers come for, then where each lives in the code.</p>
+  <p>The main rules are:</p>
   <ul class="bullets">
-    <li><strong>Your attack</strong> is <strong>base ATK</strong> (the unequipped number) plus <strong>half</strong> the gear the command uses, folded at swing time - never at battle load.</li>
-    <li><strong>An Art multiplies by 1.3</strong> (1.4 with War Soul) and takes the element factor <em>twice</em>.</li>
-    <li><strong>Damage = Offense &minus; Defense</strong>, capped at 9999 - with an underdog rewrite instead of a floor-at-1 when the defense would win outright.</li>
-    <li><strong>Magic ignores ATK and DEF.</strong> A Seru spell is the summoned creature's HP and INT plus twice the caster's INT, against the target's INT and a sliver of its HP and defences.</li>
+    <li><strong>Physical attack</strong> is the character's ATK without equipment (base ATK) plus half the ATK of the gear the command uses. The gear is added when the swing is rolled, not when the battle loads.</li>
+    <li><strong>Arts</strong> multiply the offense by 1.3, or 1.4 with War Soul, and apply the element factor twice.</li>
+    <li><strong>Physical damage</strong> is offense minus defense, capped at 9999. If the defense is as high as the offense, a separate formula produces a small hit.</li>
+    <li><strong>Magic damage</strong> does not use ATK. A Seru spell adds the summoned creature's HP and INT to twice the caster's INT. The target defends with its INT and small fractions of its HP and defenses.</li>
   </ul>
   <dl class="kv">
     <dt>Physical hits</dt><dd><code>FUN_801EC3E4</code> in the battle overlay (PROT 0898) - every direction command and Art strike</dd>
     <dt>Magic</dt><dd><code>FUN_801DD0AC</code> + finisher <code>FUN_801DDB30</code> - Seru magic, monster specials, boss casts; INT-driven</dd>
-    <dt>Applicator</dt><dd><code>FUN_800402F4</code> in <code>SCUS_942.54</code> - the selector dispatch most HP / status / buff changes funnel through</dd>
+    <dt>Applicator</dt><dd><code>FUN_800402F4</code> in <code>SCUS_942.54</code>, which applies most HP, status and buff changes, chosen by a selector argument</dd>
     <dt>RNG</dt><dd>Standard PsyQ <code>rand()</code>: <code>seed &times; 1103515245 + 12345</code>, top 15 bits</dd>
     <dt>In the port</dt><dd><code>engine-battle-vm::battle_formulas</code> - pure functions, drawing <code>rand()</code> in retail order</dd>
     <dt>Confidence</dt><dd>Confirmed against the disassembly, term by term (<a href="#how-we-know">how we know</a>)</dd>
@@ -24,23 +24,22 @@
 </section>
 
 <section class="doc-section" id="notation">
-  <h2>How to read the formulas</h2>
-  <p>The formulas below share one notation and one small vocabulary.</p>
+  <h2>Notation</h2>
   <ul class="bullets">
-    <li><strong>Integer arithmetic throughout.</strong> Every division truncates.</li>
-    <li><strong><code>rand()</code></strong> is the game's one random-number routine; it returns 0..32767 (<a href="#rng">the RNG</a>).</li>
-    <li><strong><code>Rnd(1..1.125)</code></strong> is shorthand for <code>x + rand() % (x/8 + 1)</code>: a random 0-12.5% nudge on top of <code>x</code>.</li>
+    <li>All arithmetic is on integers, and every division truncates.</li>
+    <li><strong><code>rand()</code></strong> is the game's random number routine. It returns 0..32767 (<a href="#rng">the RNG</a>).</li>
+    <li><strong><code>Rnd(1..1.125)</code></strong> is shorthand for <code>x + rand() % (x/8 + 1)</code>, which adds a random 0-12.5% to <code>x</code>.</li>
     <li><strong>The stats</strong> are the game's own labels: ATK (attack), UDF and LDF (the two defence stats, read for high and low strikes), INT, SPD and AGL, plus HP and MP. Where each one sits in memory is in <a href="#stat-mapping">actor stats and the monster record</a>.</li>
     <li><strong>A direction command</strong> is one of the four basic strikes: Left arm, Right arm, High, Low. <strong>An Art</strong> is one of the <a href="../reference/glossary.html#t-tactical-arts">Tactical Arts</a>, a named move a chain of direction commands triggers.</li>
     <li><strong>A <a href="../reference/glossary.html#t-seru">Seru</a> spell</strong> summons a creature that does the attacking; a <strong>passive</strong> is an effect an equipped accessory grants (War Soul, Chicken Heart and so on).</li>
-    <li><strong>A scripted fight</strong> is one a story script starts, a boss fight in practice, as opposed to a random encounter.</li>
+    <li><strong>A scripted fight</strong> is one started by a story script. In practice these are boss fights.</li>
   </ul>
   <p>A <code>FUN_&hellip;</code> name is a <a href="../reference/glossary.html#t-fun-80xxxxxx">routine named by its RAM address</a>; "the battle overlay" is the block of battle code the game loads from the disc when a fight starts (<a href="../reference/glossary.html#t-overlay">overlay</a>).</p>
 </section>
 
 <section class="doc-section" id="physical-damage">
-  <h2>A physical hit is Offense minus Defense</h2>
-  <p>Every direction command and every Art strike goes through one routine. It makes two rolls, one for the attacker and one for the defender, and subtracts them. The 0-12.5% nudge is drawn separately for each side.</p>
+  <h2>Physical damage</h2>
+  <p>Every direction command and every Art strike uses the same routine. It makes one roll for the attacker and one for the defender and subtracts the second from the first. The random 0-12.5% is drawn separately for each side.</p>
 <pre class="formula"><code>Base Offense = Base ATK + Equipment ATK / 2
 
 Offense = [ Base Offense &times; Rnd(1..1.125) &times; Power / 16
@@ -51,7 +50,7 @@ Offense = [ Base Offense &times; Rnd(1..1.125) &times; Power / 16
 
 Defense = Base DEF &times; Rnd(1..1.125) + Base DEF &times; Distance / 1024
 
-Damage  = Offense &minus; Defense                 (cap 9999; underdog rewrite below)</code></pre>
+Damage  = Offense &minus; Defense                 (cap 9999; weak hits, see below)</code></pre>
   <figure class="diagram">
     <svg viewBox="0 0 880 210" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="How one physical hit is computed: base offense, offense roll and multipliers on the attacker's side, a defense roll on the defender's side, meeting in the damage subtraction, then the melee routine's own tail applies the elemental-guard ladder, the 9999 cap and the spirit gauge fill">
       <defs><marker id="bf-arrow" class="dg-arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0,0 L10,5 L0,10 z"/></marker></defs>
@@ -85,13 +84,12 @@ Damage  = Offense &minus; Defense                 (cap 9999; underdog rewrite be
       <path class="dg-edge" d="M410 155 C560 155 600 90 668 70" marker-end="url(#bf-arrow)"/>
       <path class="dg-edge" d="M770 90 L770 118" marker-end="url(#bf-arrow)"/>
     </svg>
-    <figcaption>The attacker's side folds one equipment slot at half strength <em>at swing time</em>, rolls, scales by the move's power, then takes the Art and element multipliers; the defender's side rolls too; the difference is the number that pops.</figcaption>
+    <figcaption>Steps of a physical hit. The attacker's side adds half of one equipment slot, rolls, scales by the move's power and applies the Art and element multipliers. The defender's side makes its own roll. The difference is the damage shown. The "underdog rewrite" in the diagram is the <a href="#underdog-floor">minimum-damage formula</a>.</figcaption>
   </figure>
-  <p>Each term is defined in <a href="#physical-terms">the term-by-term table</a>. The one that surprises people is the first, Base Offense.</p>
-
-  <h3>Which gear a command reads</h3>
-  <p><strong>Base ATK</strong> is the character's ATK with nothing equipped. The battle loader copies it into the actor with no equipment folded in: it folds UDF / LDF / SPD, and skips ATK. The menu's ATK figure is base plus <em>all</em> gear, so the two never match.</p>
-  <p>The equipment half is added at swing time, and which slot it comes from depends on the command:</p>
+  <p>Each term is defined in <a href="#physical-terms">the table of terms</a>.</p>
+  <h3>Equipment used by each command</h3>
+  <p><strong>Base ATK</strong> is the character's ATK with nothing equipped. The battle loader adds equipment to UDF, LDF and SPD but not to ATK. The ATK shown in the menu includes all gear, so it is higher than the value used here.</p>
+  <p>Half of the equipment ATK is added when the swing is rolled. The slot depends on the command:</p>
   <table class="data-table">
     <thead><tr><th>Command</th><th>Slot read</th><th>Fold</th></tr></thead>
     <tbody>
@@ -102,16 +100,16 @@ Damage  = Offense &minus; Defense                 (cap 9999; underdog rewrite be
       <tr><td>Monsters</td><td>none</td><td>no fold</td></tr>
     </tbody>
   </table>
-  <p>Every hit of a clip folds, the fourth included. The kernel counts a clip&rsquo;s hits and moves the count on only after the hit it has just rolled, so the fourth hit still reads a count under four. The port moved the count on first, and a clip&rsquo;s fourth hit lost its gear: the last hit of Noa&rsquo;s Dragon Fangs rolled 266 where retail rolls 420.</p>
+  <p>The equipment is added for up to four hits of one animation clip. The routine increments its hit count after each roll, so the fourth hit still qualifies.</p>
   <aside class="callout callout-trap">
-    <p class="callout-title">The arms are keyed by slot, not item type</p>
-    <p>Vahn and Gala carry the weapon in slot 2 and the Ra-Seru in slot 3; Noa carries Terra in slot 2 and her claws in slot 3, so hers are swapped.</p>
-    <p>The Art arm sums body and head too. Those normally carry no ATK, so in practice it is weapon + Ra-Seru + footwear.</p>
+    <p class="callout-title">Slots and item types</p>
+    <p>The table uses equipment slots, not item types. Vahn and Gala have the weapon in slot 2 and the Ra-Seru in slot 3. Noa has Terra in slot 2 and her claws in slot 3.</p>
+    <p>An Art also adds the body and head slots. Those items normally have no ATK, so in practice the sum is weapon, Ra-Seru and footwear.</p>
   </aside>
   <p class="provenance">Fold arms: <code>PTR_801CF4B4</code> table, <code>0x801ECBC4..0x801ECDE4</code>. Base seeding: battle loader <code>FUN_80053CB8</code>. See <a href="#how-we-know">how we know</a>.</p>
 
-  <h3 id="worked-example">Worked example - Vahn vs Evil Fly</h3>
-  <p>This is ZetaPhoenix's playtest. The inputs:</p>
+  <h3 id="worked-example">Worked example</h3>
+  <p>This example is ZetaPhoenix's playtest of Vahn against an Evil Fly. The inputs are:</p>
   <ul class="bullets">
     <li><strong>Vahn:</strong> base ATK 188, weapon ATK 98, footwear ATK 86, Ra-Seru ATK 100, HP 2747.</li>
     <li><strong>Evil Fly:</strong> UDF 42 / LDF 49, neutral element.</li>
@@ -128,23 +126,19 @@ Damage  = Offense &minus; Defense                 (cap 9999; underdog rewrite be
     </tbody>
   </table>
   </div>
-  <p>Total 274 + 283 + 536 = <strong>1086</strong>, matching the in-game figure. Two things stand out:</p>
-  <ul class="bullets">
-    <li>The second hit's juggle 2 is why it out-damages the first from a near-identical base.</li>
-    <li>The Art takes all three gear ATKs at half and then the &times;1.3 - which is where most of an Art's advantage comes from.</li>
-  </ul>
+  <p>Total 274 + 283 + 536 = <strong>1086</strong>, which matches the number shown in the game. The second hit does more damage than the first partly because its juggle counter is 2. The Art adds half of all three gear values before the &times;1.3 multiplier, and most of its extra damage comes from that.</p>
 </section>
 
 <section class="doc-section" id="physical-terms">
-  <h2>The physical hit, term by term</h2>
-  <p>What each name in the formula above stands for, then the four rules that sit around the subtraction: the underdog floor, the juggle window, the block roll and what the routine does once the damage is known.</p>
+  <h2>Terms and special cases</h2>
+  <p>The table defines each term of the physical formula. The sections after it cover minimum damage, the juggle window, blocking and the effects applied after the damage is known.</p>
   <table class="data-table">
     <thead><tr><th>Term</th><th>What it is</th></tr></thead>
     <tbody>
       <tr><td><code>Rnd(1..1.125)</code></td><td><code>x + rand() % (x/8 + 1)</code> - between <code>x</code> and <code>x + x/8</code>. Drawn separately for attack and defense.</td></tr>
       <tr><td>Power</td><td>The move's power tier: 20 for a normal direction hit; each Art strike carries its own from <code>[12, 18, 20, 22, 28]</code>. Applied as <code>&times; Power / 16</code>.</td></tr>
       <tr><td>Current HP / 256</td><td>The <em>attacker's</em> current HP, shifted down.</td></tr>
-      <tr><td>Juggle</td><td>1 on a chain's first hit, +1 per further hit that lands while the defender is still reeling; back to 1 otherwise, and always 1 against a block. Applied as <code>&times; ATK / 64</code>. See <a href="#juggle-window">the juggle window</a>.</td></tr>
+      <tr><td>Juggle</td><td>1 on a chain's first hit, +1 per further hit that lands while the defender is still in the flinch animation of the previous one; back to 1 otherwise, and always 1 against a block. Applied as <code>&times; ATK / 64</code>. See <a href="#juggle-window">the juggle window</a>.</td></tr>
       <tr id="angle-and-distance-terms"><td>Angle</td><td>The folded facing difference between attacker and defender, 0 face-on; only a chain's first hit carries it, bounded at <code>ATK / 32</code>. Applied as <code>&times; ATK / 65536</code>.</td></tr>
       <tr><td>Arts Modifier</td><td><code>&times;13/10</code> for an Art; <code>&times;14/10</code> with the <strong>War Soul</strong> accessory (Arts Power passive); <code>&times;1</code> for a plain hit.</td></tr>
       <tr><td>Element</td><td>From the 8&times;8 matchup matrix: same element 96/100, opposed pairs (fire-water, earth-wind, light-dark) 104/100, else 100/100. Applied once per hit and a <em>second</em> time inside the Art arm.</td></tr>
@@ -155,100 +149,87 @@ Damage  = Offense &minus; Defense                 (cap 9999; underdog rewrite be
     </tbody>
   </table>
 
-  <h3 id="underdog-floor">The underdog floor: a weak hit is rebuilt, not floored at 1</h3>
-  <p>When Offense does not clear the defense, the routine does not floor the hit at 1. It <em>rebuilds</em> the attack on top of the defense:</p>
+  <h3 id="underdog-floor">Minimum damage</h3>
+  <p>When Offense is not higher than Defense, the routine computes a new Offense value starting from the Defense. The code notes call this the underdog rewrite:</p>
 <pre class="formula"><code>Offense = Defense
         + (3/4 &times; Offense + rand() % (Offense/4 + 1)) &times; Power / 64
         + the juggle terms</code></pre>
-  <p>The rebuilt roll then goes through three more steps:</p>
+  <p>Three more steps follow:</p>
   <ol class="seq">
-    <li><strong>Reduced Art multiplier:</strong> &times;11/10, or &times;12/10 with War Soul</li>
-    <li><strong>Element pass:</strong> re-applied</li>
-    <li><strong>Chip floor:</strong> guarantees a few points: <code>rand()%3 + 3</code> plain, <code>rand()%4 + 5</code> for an Art</li>
+    <li>An Art multiplies by a reduced factor: &times;11/10, or &times;12/10 with War Soul.</li>
+      <li>The element factor is applied again.</li>
+      <li>A minimum of a few points is guaranteed: <code>rand()%3 + 3</code> for a plain hit, <code>rand()%4 + 5</code> for an Art.</li>
   </ol>
-  <p>The "minimum damage" against a heavily-armoured enemy is therefore a fraction of your own roll, not a constant. A petrified defender takes nothing; the whole hit caps at 9999.</p>
-
-  <h3 id="juggle-window">The juggle window - what makes a monster "juggleable"</h3>
-  <p>Every hit adds <code>BaseOffense &times; juggle / 64</code>. The counter climbs by one for each hit that lands while the defender is still <em>reeling</em> from the last, and snaps back to 1 if you miss the window. The bonus is modest - the fourth hit of a juggle carries an extra ~6% - but it is the term that rewards a tight string.</p>
+  <p>The damage against a heavily armoured enemy therefore still scales with the attacker's own roll. A petrified defender takes no damage, and the cap of 9999 applies as usual.</p>
+  <h3 id="juggle-window">Juggle window</h3>
+  <p>A <em>juggle</em> is a hit that lands while the defender is still flinching from the previous one. Every hit adds <code>BaseOffense &times; juggle / 64</code> to the Offense. The counter increases by one for each hit inside the window and returns to 1 when a hit lands outside it. The bonus is small: about 6% on the fourth consecutive hit.</p>
 <pre class="formula"><code>window = 4 &times; beat / rate      ticks at 60 Hz, in normal play</code></pre>
-  <p>Three facts define the window:</p>
+  <p>The window works as follows:</p>
   <ul class="bullets">
-    <li><strong>The window is a property of the reaction clip</strong>, not the monster's stats: it is open while the defender's current clip is before its first authored event frame. Two bytes of the light-flinch animation entry - a beat and a rate - set its length.</li>
-    <li><strong>It restarts on every hit that lands inside it</strong>, so what matters is the gap between consecutive hits, never the length of the string.</li>
-    <li><strong>An Art's slow-motion halves or quarters everyone's play speed</strong>, which doubles or quadruples every window while it runs - part of why Arts chain so well.</li>
+    <li>The window is open while the defender's current animation clip is before its first authored event frame. Two bytes of the light-flinch animation entry, a beat and a rate, set its length. The monster's stats have no effect on it.</li>
+    <li>Every hit inside the window restarts it. Only the gap between consecutive hits matters, not the length of the combo.</li>
+    <li>The slow motion of an Art halves or quarters the play speed of every actor, which doubles or quadruples the window while it lasts. This makes Arts easier to chain.</li>
   </ul>
   <table class="data-table">
     <thead><tr><th>Defender</th><th>Flinch beat/rate</th><th>Window</th><th>Read as</th></tr></thead>
     <tbody>
-      <tr><td>Rogue</td><td><code>1/2</code></td><td>2 ticks</td><td>effectively un-jugglable</td></tr>
+      <tr><td>Rogue</td><td><code>1/2</code></td><td>2 ticks</td><td>too short to juggle in practice</td></tr>
       <tr><td>Bee family</td><td><code>5/2</code></td><td>10 ticks</td><td></td></tr>
       <tr><td>Gobu Gobu</td><td><code>8/2</code></td><td>16 ticks</td><td></td></tr>
       <tr><td>Zeto</td><td><code>16/2</code></td><td>32 ticks</td><td></td></tr>
-      <tr><td>Caruban</td><td><code>10/1</code></td><td>40 ticks</td><td>hit again within ~0.67 s and the counter climbs</td></tr>
-      <tr><td>Vahn (party)</td><td><code>3/1</code></td><td>12 ticks</td><td>why enemy swings, 24+ ticks apart, never juggle him</td></tr>
+      <tr><td>Caruban</td><td><code>10/1</code></td><td>40 ticks</td><td>about 0.67 s</td></tr>
+      <tr><td>Vahn (party)</td><td><code>3/1</code></td><td>12 ticks</td><td>enemy swings are 24 or more ticks apart, so they do not juggle him</td></tr>
     </tbody>
   </table>
-  <p>Party members have the same mechanic - the kernel reads the defender's reeling byte whichever side it is on. <code>legaia-patcher monster-stats</code> prints the juggle column for every monster.</p>
+  <p>The same rule applies when a party member is the defender. <code>legaia-patcher monster-stats</code> prints the juggle column for every monster.</p>
   <details class="disclosure">
-    <summary>Deep dive: how the reeling byte works</summary>
+    <summary>Details: the flinch byte</summary>
     <div class="disclosure-body">
-      <p><strong>Two writers on the whole disc.</strong> Scanning <code>SCUS_942.54</code> and every overlay image for a store to actor <code>+0x1F7</code> finds exactly two, four bytes apart, both in the per-frame anim tick <code>FUN_80047430</code> (<code>0x80047E50</code> stores 0, <code>0x80047E54</code> stores 1); the battle overlay only reads it. A live write-watch across three battle states sees no other writer.</p>
-      <p><strong>What it stores.</strong> Every tick, after advancing the actor's clip cursor:</p>
+      <p><strong>Writers.</strong> The state of the window is held in actor byte <code>+0x1F7</code>. A scan of <code>SCUS_942.54</code> and every overlay image finds two stores to it, both in the per-frame anim tick <code>FUN_80047430</code> (<code>0x80047E50</code> stores 0, <code>0x80047E54</code> stores 1); the battle overlay only reads it. A live write-watch across three battle states also found no other writer.</p>
+      <p><strong>Value.</strong> Every tick, after advancing the actor's clip cursor:</p>
 <pre class="formula"><code>frame = cursor &gt;&gt; 4; byte = (frame &lt; record[+0x10]) ? 1 : 0</code></pre>
-      <p>Here <code>record[+0x10]</code> is the clip's first event frame, the same list that marks an attack's contact frame. The byte is re-derived each tick from whichever clip the actor is in, not a loaded timer.</p>
+      <p>Here <code>record[+0x10]</code> is the clip's first event frame, the same list that marks an attack's contact frame. The byte is computed again on each tick from the clip the actor is in. There is no separate timer.</p>
       <p><strong>On a hit</strong> the defender's light flinch (tag 2) is staged with the cursor at 0 and the byte goes up. Each tick the cursor gains <code>speed &times; rate / 2</code> sixteenths of a frame, where:</p>
       <ul class="bullets">
         <li><code>speed</code> = actor <code>+0x21D</code>, 8 in normal play, dropped to 4 / 2 on <em>everyone</em> by Art slow-motion;</li>
         <li><code>rate</code> = the entry's <code>+0x78</code>.</li>
       </ul>
       <p>Hence <code>window = 32 &times; beat / (speed &times; rate)</code> anim passes.</p>
-      <p><strong>Why the window overshoots by a vsync or two.</strong> The commit zeroes the cursor (<code>sh zero,0x68(s5)</code> at <code>0x8004B068</code>), so no fraction carries into the new clip. The per-pass advance is also multiplied by the frame step (<code>DAT_1F800393</code>, vsyncs since the last pass), so in vsyncs the window ends on the first pass boundary at or past the formula and a long pass overshoots it by a vsync or two.</p>
-      <p><strong>Inside the window.</strong> A hit inside the window grows the counter <em>and</em> restarts the flinch; a blocking defender is never juggled. Set sites: <code>0x801ECA20..0x801ECA80</code>.</p>
-      <p><strong>The other reader.</strong> The anim commit reads the same byte (<code>0x8004AFD4</code>) for one thing only: a flinch re-staged while it is up restarts with its sound-cue cursor at 1 (<code>0x8004B05C</code>), so the first cue is not replayed over the one still ringing.</p>
-      <p><strong>Live checks.</strong></p>
-      <ul class="bullets">
-        <li>Against Gilium (<code>f8/2</code>) the counter reads 2, 3, 4 on hits 8-12 ticks apart during an Art (window doubled to 32 by slow-motion), 1 on every hit after the drop.</li>
-        <li>Vahn's own <code>f3/1</code> = 12-tick window measured three times against Gobu Gobu's three hits 24-26 ticks apart, counter 1 each time.</li>
-        <li>Side effects of "whichever clip the actor is in": an actor struck during its own wind-up counts as juggled, and one Cort's beat lies past its 7-frame flinch, so its byte holds for the whole clip.</li>
-      </ul>
+      <p><strong>Length in vsyncs.</strong> The commit zeroes the cursor (<code>sh zero,0x68(s5)</code> at <code>0x8004B068</code>), so no fraction carries into the new clip. The per-pass advance is also multiplied by the frame step (<code>DAT_1F800393</code>, vsyncs since the last pass), so in vsyncs the window ends on the first pass boundary at or past the formula and a long pass overshoots it by a vsync or two.</p>
+      <p><strong>Inside the window.</strong> A hit inside the window increases the counter and restarts the flinch. A blocking defender is not juggled. The counter is set at <code>0x801ECA20..0x801ECA80</code>.</p>
+      <p><strong>Sound cue.</strong> The animation commit also reads the byte (<code>0x8004AFD4</code>). When a flinch is restarted while the byte is set, its sound-cue cursor begins at 1 (<code>0x8004B05C</code>), so the first cue is not played again over the one still sounding.</p>
+      <p>Live measurements of the window are under <a href="#juggle-measurements">case notes</a>.</p>
     </div>
   </details>
 
-  <h3 id="block-roll">A zero-damage enemy strike is a block</h3>
-  <p>A monster's ordinary swing that leaves a party member untouched is not a to-hit miss: it is a <strong>block</strong>, rolled per swing on that swing's own power byte. It only runs when the defender has a block clip, and both sides build a roll from SPD, four-fifths of the unfolded ATK and the <a href="#physical-terms">angle and distance words</a>. In the block below <code>s0</code> is the attacker's side and <code>s1</code> the defender's.</p>
+  <h3 id="block-roll">Blocking</h3>
+  <p>An ordinary monster attack that does no damage has been <strong>blocked</strong>. There is no separate to-hit roll. The block roll is made for every swing, using that swing's power byte, and only if the defender has a block animation. Each side's value is built from its SPD, four-fifths of its ATK without equipment, and the <a href="#physical-terms">angle and distance terms</a>. In the block below <code>s0</code> is the attacker's side and <code>s1</code> the defender's.</p>
 <pre class="formula"><code>s0 = max(attacker roll, defender roll)
 s0 += (rand() % s0) &times; BLOCK[(power byte &minus; 0x0C) % 5] / 2     BLOCK = [6, 4, 4, 4, 2]
 s1 += rand() % s1
 Spirit stance &times;3/2 (defender), Art slot 0x11 &times;3/2 (attacker), Curse &times;8/10 either side,
 block passives &times;3/2 or forced ties, guard-disable status: s0 = s1
 blocked = s0 &lt; s1</code></pre>
-  <p>A defender with no block clip draws nothing. A blocked hit forces the juggle counter back to 1.</p>
-  <p>The roll runs the other way too: a monster with a block clip blocks a party member's swings and art beats, and once it holds its block pose the later beats are blocked while the reaction window stays up, so one blocked first beat can empty a whole string (Che Delilas does, in the Nivora duel).</p>
-  <aside class="callout callout-provenance">
-    <p class="callout-title">Measured against retail</p>
-    <p>A breakpoint probe on the roll reads both sides, the seed and the verdict on every hit. Fed the same seeds, the port's verdicts match retail's on every hit of three recorded fights: Nova's five swings on Gala, Gaza's four Astral Slash beats on Vahn, and Vahn's two rolls on the Ropeway monster.</p>
-    <p>Astral Slash shows the juggle arm overturning the roll: beats two to four each roll a block against Vahn's Spirit stance and block passive, and the juggle arm clears each because Vahn is mid-flinch rather than in his block pose, so all four land.</p>
-    <p>On a stream whose first beat blocks, the defender holds the block clip and every later beat is blocked too: the all-or-nothing outcome is the rule, and the stream decides which way it goes.</p>
-  </aside>
-
-  <h3 id="melee-after-roll">What the melee routine does that the magic finisher does not</h3>
-  <p><strong>The melee resolver is its own routine.</strong> Spells end in a shared <a href="#magic-finisher">finisher</a>; a physical hit does not pass through it. The melee routine carries its own copy of the elemental guard ladder, and that ladder has none of the shared finisher&rsquo;s other stages: no zeroed-hit floor, no Mystic Shield halve and no guard halve, because the Spirit stance is already the Defense triple.</p>
-  <p>Past the cap, it applies these rules of its own:</p>
+  <p>If the defender has no block animation, no random number is drawn. A blocked hit resets the juggle counter to 1.</p>
+  <p>Monsters with a block animation can block party members in the same way, including the individual hits of an Art. Once a monster is in its block pose, later hits are blocked as long as its reaction window stays open, so blocking the first hit can stop a whole combo. Measurements of the roll are under <a href="#block-measurements">case notes</a>.</p>
+  <h3 id="melee-after-roll">Effects applied after the damage roll</h3>
+  <p>Spells end in a shared <a href="#magic-finisher">finisher</a> routine, which physical hits do not use. The melee routine has its own copy of the elemental guard check. It has no minimum for a fully absorbed hit, no halving for the Mystic Shield and no halving for a guarding target, since the Spirit stance already triples Defense.</p>
+  <p>After the cap, the melee routine applies these rules:</p>
   <ul class="bullets">
-    <li><strong>Stone.</strong> A Stoned defender takes no accumulate, no strip, no Spirit and no rumble.</li>
-    <li><strong>The Mystic Shield.</strong> While it is up, an attacker on a clip below <code>0x10</code> is blocked whatever the defender&rsquo;s poses, and an Art passes.</li>
-    <li><strong>The block breaker.</strong> A hit it turned lands a quarter of its excess and plays the block pose on a defender left standing.</li>
-    <li><strong>The drain clip.</strong> A monster on a clip whose <code>+0x77</code> is <code>0x3B</code> drains: the raw roll becomes <code>raw &times; 7/4</code>, the hit is that minus Defense, and the attacker heals by it.</li>
-    <li><strong>The status arm.</strong> The clip&rsquo;s <code>+0x7A</code> selects a roll on every swing: <code>3</code> Venom and <code>4</code> Toxic at 1/8, <code>5</code> a Rot limb always on a party target unless a guard passive stops it, <code>6</code> Curse at 1/4. A monster special reads the same ladder off its move record and stops at <code>5</code>, so it cannot inflict Curse.</li>
-    <li><strong>The Spirit percent.</strong> It is masked to a byte at every use here, where the finisher&rsquo;s is not, so a hit of 256% of max HP adds nothing.</li>
+    <li><strong>Stone.</strong> A petrified defender has no damage added, loses no status, gains no Spirit and causes no rumble.</li>
+    <li><strong>Mystic Shield.</strong> While it is active, an attack with a clip id below <code>0x10</code> is blocked regardless of the defender&rsquo;s pose. Arts are not blocked by it.</li>
+    <li><strong>Block-breaking passive.</strong> A hit that would have been blocked does a quarter of its excess damage instead, and a defender who survives plays the block pose.</li>
+    <li><strong>Drain.</strong> A monster using a clip whose <code>+0x77</code> is <code>0x3B</code> drains HP. The raw roll becomes <code>raw &times; 7/4</code>, the damage is that minus Defense, and the attacker is healed by the same amount.</li>
+    <li><strong>Status effects.</strong> The clip&rsquo;s <code>+0x7A</code> selects a roll on every swing: <code>3</code> Venom and <code>4</code> Toxic at 1/8, <code>5</code> a Rot limb always on a party target unless a guard passive stops it, <code>6</code> Curse at 1/4. A monster special reads the same ladder off its move record and stops at <code>5</code>, so it cannot inflict Curse.</li>
+    <li><strong>Spirit gain.</strong> The percentage added to the defender&rsquo;s gauge is masked to one byte here, unlike in the finisher, so a hit of 256% of max HP adds nothing.</li>
   </ul>
-  <p>The whole body runs against the retail bytes in the <a href="../tooling/retail-kernel-differential.html">kernel differential</a>.</p>
+  <p>The port&rsquo;s version of the routine is tested against the original code in the <a href="../tooling/retail-kernel-differential.html">kernel differential</a>.</p>
   <p class="provenance">Melee kernel <code>FUN_801EC3E4</code>, battle overlay (PROT 0898). See <a href="#how-we-know">how we know</a>.</p>
 </section>
 
 <section class="doc-section" id="magic-damage" data-doc-sub="roll---fun_801dd0ac,scale---fun_801dd864-and-the-element-matrix">
-  <h2>A Seru spell is rolled from INT and HP</h2>
-  <p>Seru magic does not use ATK, DEF or a per-spell power number. The summoned creature is a real battle actor (slot 7), and the roll is built from live stats - its own, the caster's and the target's - in three stages: a roll for each side, a scaling pass over the attack, and the subtraction.</p>
+  <h2>Seru magic damage</h2>
+  <p>Seru magic does not use ATK or a power value per spell. The summoned creature is a battle actor in slot 7 with its own stats. Damage is computed from the stats of the creature, the caster and the target in three stages: a roll for each side, scaling of the attack, and the subtraction.</p>
 <pre class="formula"><code>Attack  = rand(0..summon INT) + summon HP + 2 &times; caster INT
 Defense = rand(0..target INT/2) + target HP/256 + UDF/16 + LDF/16 + 2 &times; target INT
 
@@ -304,17 +285,17 @@ Damage  = (Attack &minus; Defense) &times; caster power % / 100           (cap 9
   </figure>
   <p>Two modifiers apply inside the roll: Venom / Toxic scale either side by 9/10 / 7/10, and a defender in the Spirit stance doubles its Defense.</p>
 
-  <h3 id="magic-finisher">The finisher: guards and the floor</h3>
-  <p>After the roll, a shared finisher adjusts the damage in order:</p>
+  <h3 id="magic-finisher">Finisher</h3>
+  <p>After the roll, a shared routine adjusts the damage in this order:</p>
   <ol class="seq">
     <li><strong>Elemental guard:</strong> halves the damage for a party defender wearing the matching elemental guard</li>
     <li><strong>Guarding target:</strong> halves it again</li>
-    <li><strong>Zeroed-hit floor:</strong> replaces a fully-mitigated hit with <code>rand() % 9 + 8</code></li>
+    <li><strong>Minimum:</strong> replaces a hit reduced to zero with <code>rand() % 9 + 8</code></li>
   </ol>
-  <p>The melee kernel carries the same elemental-guard ladder, keyed on the attacking monster's element, so a plain monster swing is elemental too. Its other differences from this finisher are listed under <a href="#melee-after-roll">the physical hit</a>.</p>
+  <p>The melee routine has the same elemental guard check, using the attacking monster's element, so elemental guards also work against ordinary monster attacks. Its other differences from this finisher are listed under <a href="#melee-after-roll">the physical hit</a>.</p>
 
-  <h3 id="caster-power">Caster power: the same Seru hits differently per character</h3>
-  <p>Each caster summons their own element at 100% and their opposed element weakest:</p>
+  <h3 id="caster-power">Caster power</h3>
+  <p>The same Seru does different damage depending on who summons it. Each character has 100% power with their own element and the lowest power with the opposed one:</p>
   <table class="data-table">
     <thead><tr><th>Caster</th><th>Own element</th><th>Opposed element</th></tr></thead>
     <tbody>
@@ -323,16 +304,15 @@ Damage  = (Attack &minus; Defense) &times; caster power % / 100           (cap 9
       <tr><td>Gala</td><td>thunder 100</td><td>dark 60</td></tr>
     </tbody>
   </table>
-  <p>Everything else is 70-95. The same Seru in Vahn's hands and Noa's hands hits differently.</p>
+  <p>All other elements are between 70 and 95.</p>
   <p class="provenance">Table at <code>0x801F5468</code> (PROT 0898 file <code>0x26C50</code>).</p>
 
-  <h3 id="recovery-summons">Recovery summons skip the roll</h3>
+  <h3 id="recovery-summons">Healing summons</h3>
+  <p>Healing spells use a fixed amount per magic level, with no random roll:</p>
 <pre class="formula"><code>Vera heals  32 &times; level + 224      (256 at level 1, 512 at level 9), capped at the missing HP
 Orb  heals  64 &times; level + 448      across the party row</code></pre>
-  <p>A levelled Seru spell also stages an element-keyed stat debuff - see <a href="#seru-side-effects">Seru-magic side-effects</a>.</p>
-
-  <h3 id="magic-example">Worked example (illustrative numbers)</h3>
-  <p>Round numbers chosen to show the shape, not a specific spell: a summon with INT 60 and HP 200, cast by a character with INT 80 at magic level 5, against a monster with INT 40, HP 1000, UDF 120, LDF 100, neutral element.</p>
+  <h3 id="magic-example">Worked example</h3>
+  <p>The numbers below are invented for illustration. The example is a summon with INT 60 and HP 200, cast by a character with INT 80 at magic level 5, against a monster with INT 40, HP 1000, UDF 120, LDF 100, neutral element.</p>
   <ol class="steps">
     <li><b>Attack roll</b><span>draw 30 + 200 + 2&times;80 = <strong>390</strong></span></li>
     <li><b>Defense roll</b><span>draw 10 + 3 + 7 + 6 + 2&times;40 = <strong>106</strong></span></li>
@@ -341,71 +321,60 @@ Orb  heals  64 &times; level + 448      across the party row</code></pre>
     <li><b>Re-roll check</b><span>106 + 200 = 306, not above 585 - kept</span></li>
     <li><b>Damage</b><span>585 &minus; 106 = <strong>479</strong> at 100% caster power</span></li>
   </ol>
-  <p>The target's INT counts twice, so a high-INT monster shrugs off magic that would flatten a brute of the same HP. Magic level is the big lever: level 9 doubles the attack roll.</p>
-
-  <h3 id="unlearned-spell">A spell the caster has not learned</h3>
-  <p>Play never reaches this case, because a learned spell's level is at least 1, but an injected cast of an unlearned spell does. The damage comes out at the cap, in four steps:</p>
-  <ol class="seq">
-    <li><strong>The search falls out:</strong> the magic-level search walks the caster's 32-entry spell list and leaves its index at <code>0x20</code> when the spell is absent</li>
-    <li><strong>Slot <code>0x20</code> is still in the record:</strong> the lists hold <code>0x24</code> entries, so the cast reads a level byte of <code>0</code></li>
-    <li><strong>The scale goes negative:</strong> <code>0 &minus; 1</code> negates the roll, and the logical shift turns it into a huge positive number</li>
-    <li><strong>The finisher caps it:</strong> at <strong>9999</strong></li>
-  </ol>
-  <p>The spell XP lands in the same slot. The finisher's accrual and the level check walk the same ids, so slot <code>0x20</code> is the list's own XP word and level byte. Level 0 reads a zero threshold, so the first XP such a cast banks levels the slot to 1 and raises the "magic level increased" banner. The port's <code>magic_xp::accrue_and_level</code> takes the same slot.</p>
+  <p>The target's INT counts twice, so INT is the most effective defense against magic. Magic level has the largest effect on the attack: level 9 doubles the roll.</p>
   <p class="provenance">Roll <code>FUN_801DD0AC</code>, scale <code>FUN_801DD864</code>, finisher <code>FUN_801DDB30</code>. See <a href="#how-we-know">how we know</a>.</p>
 </section>
 
 <section class="doc-section" id="seru-side-effects" data-doc-sub="seru-magic-side-effects---the-element-debuffs-fun_801f3d3c--the-finisher-switch">
-  <h2>Seru-magic side-effects: the element debuffs</h2>
-  <p>A levelled Seru spell does more than damage. Each hit also shaves a percentage off one of the target's stats, and which stat depends on the <strong>summoned creature's element</strong>.</p>
+  <h2>Seru magic side effects</h2>
+  <p>From magic level 3, each hit of a Seru spell also lowers one of the target's stats by a percentage. The stat depends on the element of the summoned creature.</p>
 <pre class="formula"><code>stat = stat &minus; stat &times; pct / 100        on every hit</code></pre>
   <table class="data-table">
     <thead><tr><th>Summon element</th><th>Effect</th><th>lv 3-4</th><th>lv 5-6</th><th>lv 7-8</th><th>lv 9</th></tr></thead>
     <tbody>
-      <tr><td>0 earth</td><td>DEF down - all four defence halfwords</td><td>5%</td><td>10%</td><td>15%</td><td>20%</td></tr>
-      <tr><td>1 water</td><td>AGL down - the gauge base <code>+0x156</code> only</td><td>5%</td><td>10%</td><td>15%</td><td>20%</td></tr>
+      <tr><td>0 earth</td><td>DEF down (all four defence halfwords)</td><td>5%</td><td>10%</td><td>15%</td><td>20%</td></tr>
+      <tr><td>1 water</td><td>AGL down (the gauge base <code>+0x156</code> only)</td><td>5%</td><td>10%</td><td>15%</td><td>20%</td></tr>
       <tr><td>2 fire</td><td>ATK down</td><td>5%</td><td>10%</td><td>15%</td><td>20%</td></tr>
       <tr><td>3 wind</td><td>SPD down</td><td>5%</td><td>10%</td><td>15%</td><td>20%</td></tr>
       <tr><td>4 thunder</td><td>INT down</td><td>5%</td><td>10%</td><td>15%</td><td>20%</td></tr>
       <tr><td>5 light</td><td>cure class (party targets)</td><td>1</td><td>2</td><td>3</td><td>4</td></tr>
-      <tr><td>6 dark</td><td>MP down - current MP <code>+0x150</code> only</td><td>5%</td><td>10%</td><td>15%</td><td>20%</td></tr>
+      <tr><td>6 dark</td><td>MP down (current MP <code>+0x150</code> only)</td><td>5%</td><td>10%</td><td>15%</td><td>20%</td></tr>
     </tbody>
   </table>
   <p>For example, two level-5 Gimard hits take ATK 300 &rarr; 270 &rarr; 243.</p>
 
-  <h3 id="side-effect-staging">How the effect is staged</h3>
+  <h3 id="side-effect-staging">Applying the effect</h3>
   <ol class="seq">
-    <li><strong>The stager runs once per cast:</strong> <code>FUN_801F3D3C</code>, called from inside the spell's own summon module</li>
-    <li><strong>It keys on the summon's element:</strong> the slot-7 record's <code>+0x1D</code>, the byte the affinity scale reads</li>
-    <li><strong>It scales by magic level:</strong> the caster's level for the spell, record <code>+0x161</code></li>
-    <li><strong>It writes two things:</strong> a percent to <code>0x801F6960</code> and a banner string to <code>0x800775B4</code></li>
-    <li><strong>The finisher applies it:</strong> the damage finisher <code>FUN_801DDB30</code> shaves <code>stat &times; pct / 100</code> off the target on <em>every hit</em></li>
+    <li>The summon module calls <code>FUN_801F3D3C</code> once per cast.</li>
+    <li>The routine reads the summon's element from byte <code>+0x1D</code> of the slot-7 record, the same byte the affinity scale uses, and the caster's level for the spell from record <code>+0x161</code>.</li>
+    <li>It stores a percentage at <code>0x801F6960</code> and a banner string at <code>0x800775B4</code>.</li>
+    <li>On every hit, the damage finisher <code>FUN_801DDB30</code> subtracts <code>stat &times; pct / 100</code> from the target's stat.</li>
   </ol>
   <p class="provenance">Table <code>0x801F6870</code> (PROT 0898 file <code>0x28058</code>), parsed by <code>legaia_game_tables::seru_side_effect</code>.</p>
 
-  <h3 id="side-effect-bosses">Why bosses shrug most of it off</h3>
-  <p>Three gates stand between a cast and its side-effect, and two of them only exist in a <strong>scripted fight</strong> (a formation row's non-zero header byte - every boss but Lapis):</p>
+  <h3 id="side-effect-bosses">Side effects on bosses</h3>
+  <p>Three checks can cancel a side effect, and most of them apply only in a <strong>scripted fight</strong>, one whose formation row has a non-zero header byte. Every boss except Lapis is in such a fight.</p>
   <ol class="seq">
-    <li><strong>Level gate, always:</strong> a magic level below 3 stages nothing</li>
-    <li><strong>Suppression roll, scripted fights:</strong> four casts in five are suppressed unless the spell is light or <code>affinity[summon][the formation&rsquo;s first monster] &ge; 101</code></li>
-    <li><strong>Base-stat compare:</strong> for earth / fire / wind / thunder / dark in a scripted fight and for water always: the target's <em>base</em> stat halfword is compared with the raw record, and the effect is dropped when they differ</li>
+    <li><strong>Magic level:</strong> below level 3 there is no side effect. This applies in every battle.</li>
+    <li><strong>Random roll, scripted fights:</strong> four casts in five have no side effect, unless the spell is light or <code>affinity[summon][the formation&rsquo;s first monster] &ge; 101</code></li>
+    <li><strong>Base stat comparison:</strong> the target's <em>base</em> stat is compared with the value in the monster record, and the effect is dropped if they differ. This applies to earth, fire, wind, thunder and dark in a scripted fight, and to water in every battle.</li>
   </ol>
-  <p>The compare is what decides each element's fate on a boss, because the scripted boost profile has already raised some of the boss's base stats:</p>
+  <p>Bosses start a scripted fight with some base stats already raised, so the comparison fails for those stats:</p>
   <table class="data-table">
     <thead><tr><th>Debuff</th><th>On a boss</th><th>Why</th></tr></thead>
     <tbody>
-      <tr><td>ATK, UDF/LDF, INT</td><td>never lands</td><td>the boost profile has already raised those three</td></tr>
-      <tr><td>SPD, AGL</td><td>lands once per battle</td><td>the first cast that passes moves the value the compare reads; every later cast of that element prints "No effect."</td></tr>
-      <tr><td>MP</td><td>lands every time</td><td>the compare reads a value the hit never moves</td></tr>
+      <tr><td>ATK, UDF/LDF, INT</td><td>never</td><td>the boss boost has already raised these</td></tr>
+      <tr><td>SPD, AGL</td><td>once per battle</td><td>the first success changes the value the comparison reads, so later casts of that element show "No effect."</td></tr>
+      <tr><td>MP</td><td>every time</td><td>the comparison reads a value the hit does not change</td></tr>
     </tbody>
   </table>
-  <p>A random encounter runs neither the roll nor the compare (water aside), so everything lands and stacks. There is no per-monster immunity field - the record's <code>+0x24..+0x43</code> is zero across the roster.</p>
-  <p>The <a href="../monsters.html#side-effects">enemy table</a> renders the verdict per enemy; the "No effect." banner is the return-from-fade pass <code>FUN_801F3C34</code> announcing a suppressed or already-landed effect.</p>
+  <p>A random encounter has neither the roll nor the comparison (except for water), so the effects always apply and stack. Monsters have no immunity field for them; bytes <code>+0x24..+0x43</code> of the record are zero for every monster.</p>
+  <p>The <a href="../monsters.html#side-effects">enemy table</a> lists the result for each enemy. The "No effect." banner is shown by <code>FUN_801F3C34</code> as the screen fades back in.</p>
 </section>
 
 <section class="doc-section" id="escape-example">
-  <h2>Running away is one draw per side</h2>
-  <p>A Run is one draw for each side, compared. Every party slot counts (downed members included), and missing HP raises <em>both</em> sides' scores - a hurt party slips away more easily, a hurt pack pursues harder. A fast, wounded party out-rolls a slow healthy pack most rounds.</p>
+  <h2>Escape</h2>
+  <p>When the party runs, the game makes one random draw for each side and compares them. Every party slot counts, including downed members. Missing HP raises the score of both sides, so a wounded party escapes more easily and wounded enemies are harder to escape from.</p>
 <pre class="formula"><code>party score = &Sigma; party   SPD &times; 3/2 + missing HP / 16
 enemy score = &Sigma; enemies SPD       + missing HP / 32
 
@@ -422,22 +391,22 @@ caught if roll_p &lt; roll_e, or the fight is a scripted (boss) fight</code></pr
     <li><b>Caught</b><span>when <code>roll_p &lt; roll_e</code>: 27.5% of the time</span></li>
     <li><b>Escape</b><span><strong>72.5%</strong>; about 81.5% with Chicken Heart</span></li>
   </ol>
-  <h3 id="escape-edges">What the tie arms and the outcome do</h3>
+  <h3 id="escape-edges">Special cases</h3>
   <ul class="bullets">
-    <li><strong>A forced tie does not beat a boss.</strong> The tie arms guarantee only that the compare cannot fail: both run before the scripted-fight test, so neither Chicken King nor a pre-emptive strike gets you out of a boss fight.</li>
-    <li><strong>A back attack is not the mirror image.</strong> It never touches this roll and only costs the party its first-round turns.</li>
-    <li><strong>On success</strong> the battle ends with no loot and downed members floored at 1 HP (which is how fleeing cures Stone).</li>
-    <li><strong>On failure</strong> the turn is spent and the battle continues.</li>
+    <li>Chicken King and a pre-emptive strike make the comparison succeed, but the scripted-fight test runs afterwards, so neither allows escape from a boss.</li>
+    <li>A back attack does not affect the escape roll. It only costs the party its turns in the first round.</li>
+    <li>On success the battle ends without rewards and downed members are restored to 1 HP. This also removes Stone.</li>
+    <li>On failure the turn is lost and the battle continues.</li>
   </ul>
   <p class="provenance">Escape roll <code>FUN_801E791C</code>, battle overlay (PROT 0898).</p>
 </section>
 
 <section class="doc-section" id="small-formulas">
-  <h2>The smaller rolls</h2>
-  <p>Six short formulas that decide who acts, what a cast costs and what a buff is worth. Each has the same shape: the expression, what it means, a worked number. Two more small formulas live with their subjects: the <a href="#seru-side-effects">Seru-magic stat debuff</a> and <a href="#victory-spoils">victory gold and EXP</a>; the escape roll is <a href="#escape-example">above</a>.</p>
+  <h2>Other formulas</h2>
+  <p>Turn order, surprise attacks, status rolls, MP costs, Spirit, buffs and the AP gauge. The <a href="#seru-side-effects">Seru magic stat debuff</a>, the <a href="#escape-example">escape roll</a> and <a href="#victory-spoils">victory gold and EXP</a> have their own sections.</p>
 
   <h3 id="turn-order">Turn order</h3>
-<p>Once per round every combatant gets an initiative key, and the highest living key acts next. The key starts as a roll on SPD and then takes up to four adjustments, in this order:</p>
+<p>At the start of each round every combatant gets an initiative key, and the living combatant with the highest key acts next. The key is a roll based on SPD with up to four adjustments, applied in this order:</p>
 <pre class="formula"><code>key = SPD + rand(0..SPD/2) + 1
 
 wounded bonus, party:    HP &lt; max/4:  key += (max &minus; HP) / 16
@@ -448,7 +417,7 @@ wounded bonus, monster:               key += (max &minus; HP) / 1024
 status word exactly 0x1000:           key = key / 2
 always-last passive  (0x8000 or 0x40000 in record +0xF4):  key = 1
 always-first passive (0x20000 in record +0xF4):            key += 0x1000
-formation advantage:                  the side caught out gets key 0
+formation advantage:                  the surprised side gets key 0
 
 scripted orders, after the keys:
   monster 0xB4 with ctx[+0x28A] == 0:  slot 3 key = 30000
@@ -457,127 +426,122 @@ scripted orders, after the keys:
   monster 0x4F, round 3:               slot 0 = 1, slot 3 = 2
 
 actor[+0x16C] = key</code></pre>
-  <p><strong>Example.</strong> SPD 60 draws 61..91 - a SPD 40 actor (41..61) can still edge a bad roll.</p>
+  <p><strong>Example.</strong> SPD 60 gives a key of 61..91, and SPD 40 gives 41..61, so the slower actor rarely goes first.</p>
   <ul class="bullets">
-    <li><strong>The wounded bonus favours the party.</strong> A near-dead party member gains more turn order from the wounded term than from its whole SPD roll; a wounded monster gains essentially nothing.</li>
-    <li><strong>The halving tests the whole status word.</strong> <code>0x1000</code> is the Curse bit, and the key is halved only when it is the one bit set (the port's <code>InitiativeActor::cursed</code>).</li>
-    <li><strong>The two passives cancel.</strong> The passive arms run for party members only, and each applies only when the other class is absent.</li>
-    <li><strong>A key of 0</strong> means "has acted this round" or "dead".</li>
-    <li><strong>Two formations override the keys.</strong> Monster id <code>0xB4</code> gets key 30000 in slot 3 on round 0. Monster id <code>0x4F</code> forces slot 0 to key 2 and slot 3 to key 1 for rounds before 3, and swaps them on round 3.</li>
+    <li>The bonus for missing HP is much larger for the party. A party member close to death can gain more from it than from the SPD roll, while a wounded monster gains almost nothing.</li>
+    <li>The key is halved only when Curse (<code>0x1000</code>) is the only status bit set, because the code compares the whole status word (the port's <code>InitiativeActor::cursed</code>).</li>
+    <li>The two passives apply to party members only. A member with both gets neither.</li>
+    <li>A key of 0 means the combatant has acted this round or is dead.</li>
+    <li>Two formations override the keys. Monster id <code>0xB4</code> gets key 30000 in slot 3 on round 0. Monster id <code>0x4F</code> forces slot 0 to key 2 and slot 3 to key 1 for rounds before 3, and swaps them on round 3.</li>
   </ul>
   <p class="provenance">Seeder <code>FUN_801DA780</code>, battle overlay (PROT 0898): base roll <code>0x801DA7F0..0x801DA84C</code>, wounded terms <code>0x801DA858..0x801DA8EC</code>, halving <code>0x801DA8F8..0x801DA914</code>, passives <code>0x801DA948..0x801DAA10</code>. Port: <code>seed_initiative</code>, <code>wounded_bonus</code>.</p>
 
   <h3 id="formation-advantage">Back attack and pre-emptive strike</h3>
-  <p>Battle setup decides whether one side is caught out, in two steps:</p>
+  <p>Battle setup decides in two steps whether one side is surprised:</p>
   <ol class="seq">
-    <li><strong>Compare:</strong> the two sides' mean SPD, each blurred by a random spread</li>
-    <li><strong>Gate:</strong> 1-in-16; 1-in-2 for pre-emptive with the pre-emptive passive; 1-in-64 for a back attack with the guard passive</li>
+    <li>The mean SPD of each side, plus a random amount, is compared. The lower side can be surprised.</li>
+    <li>A second roll decides whether it is. The chance is 1 in 16, or 1 in 2 for a pre-emptive strike with the pre-emptive passive, or 1 in 64 for a back attack with the guard passive.</li>
   </ol>
-  <p>The side caught out faces away and loses its round-one turns. The roll is skipped entirely in a scripted fight.</p>
+  <p>The surprised side faces away and loses its turns in the first round. Scripted fights skip the roll.</p>
   <p class="provenance">Formation advantage <code>FUN_80051D84</code>.</p>
 
-  <h3 id="opposed-int-roll">Opposed INT roll (the "accuracy / evasion" roll)</h3>
+  <h3 id="opposed-int-roll">Opposed INT roll</h3>
 <pre class="formula"><code>roll = rand() % (acc + eva)        lands when eva &lt; roll
 chance = acc / (acc + eva)</code></pre>
   <p>Both inputs are INT: <code>acc</code> is the attacker's and <code>eva</code> the target's. <strong>Example.</strong> acc 120 vs eva 40: lands 75% of the time.</p>
   <aside class="callout callout-trap">
-    <p class="callout-title">Not a to-hit roll</p>
-    <p>The port names this arithmetic <code>accuracy_roll</code>, but no physical swing consults it. It is the applicator's selector 9, which petrifies the target (Stone) when it lands. A physical strike that does nothing is a <a href="#block-roll">block</a>.</p>
+    <p class="callout-title">Use of this roll</p>
+    <p>The port calls this function <code>accuracy_roll</code>, and older notes call it the "accuracy / evasion" roll. Physical attacks do not use it. It is selector 9 of the applicator, which petrifies the target (Stone) on success. A physical attack that does no damage was <a href="#block-roll">blocked</a>.</p>
   </aside>
   <p class="provenance">Applicator <code>FUN_800402F4</code>, selector 9.</p>
 
   <h3 id="mp-cost">MP cost</h3>
 <pre class="formula"><code>MP-half passive:     cost = base &minus; (base &gt;&gt; 1)
 MP-quarter passive:  cost = base &minus; (base &gt;&gt; 2)
-half wins when both are worn</code></pre>
+with both, only MP-half applies</code></pre>
   <p><strong>Example.</strong> A 5-MP spell costs <strong>3</strong> with MP-half (rounds up, not down); 40 &rarr; 30 with MP-quarter.</p>
   <p class="provenance">Action state machine <code>FUN_801E295C</code>, state <code>0x28</code>.</p>
 
   <h3 id="spirit-turn">A Spirit turn</h3>
 <pre class="formula"><code>next turn's arts bar = min(base AGL &times; 7/5 + 8, 288)
-Spirit gauge        += 32          (every other action pays +8), cap 100</code></pre>
-  <p>The guard stance the turn raises triples Defense against a physical hit and halves magic damage.</p>
+Spirit gauge        += 32          (every other action adds 8), cap 100</code></pre>
+  <p>Spirit also puts the character on guard, which triples Defense against physical hits and halves magic damage.</p>
   <p><strong>Example.</strong> AGL 150: the bar grows from 150 to <strong>218</strong> AP for the next Arts input.</p>
 
   <h3 id="stat-buff" data-doc-sub="stat-buff-selectors-17">Stat buff</h3>
 <pre class="formula"><code>working stat = working stat &times; 6/5        clamp 0xFFFF</code></pre>
-  <p>Each stat is a working/base halfword pair. <strong>Example.</strong> ATK 300 &rarr; 360 for the fight.</p>
-
-  <h3 id="ap-gauge">How the AP gauge fills</h3>
-  <p>The 0..100 <a href="../reference/glossary.html#t-ap-gauge">AP gauge</a> that Super and Miracle Arts spend fills three ways, and nothing else in the battle code adds to it.</p>
-  <p><strong>1. The end of every action.</strong></p>
+  <p>Each stat is stored as a working value and a base value; the buff changes the working value. <strong>Example.</strong> ATK 300 becomes 360 for the rest of the battle.</p>
+  <h3 id="ap-gauge">AP gauge</h3>
+  <p>The 0..100 <a href="../reference/glossary.html#t-ap-gauge">AP gauge</a> is spent by Super and Miracle Arts. It increases in three ways.</p>
+  <p><strong>At the end of every action:</strong></p>
 <pre class="formula"><code>gauge = gauge &minus; art cost + 8          (+32 for a Spirit action, in place of the 8, not on top of it)</code></pre>
-  <p>The actor's art cost comes off first, then the fill goes on. The AP Boost accessories add a quarter or a tenth of that. So a Miracle Art (99 AP) from a full gauge leaves <strong>9</strong>.</p>
-  <p><strong>2. Taking a hit.</strong></p>
+  <p>The cost of the art is subtracted before the gain is added. The AP Boost accessories add a quarter or a tenth of the gain. A Miracle Art (99 AP) from a full gauge leaves <strong>9</strong>.</p>
+  <p><strong>When taking damage:</strong></p>
 <pre class="formula"><code>defender's gauge += max(1, damage &times; 100 / max HP)</code></pre>
   <p>A party defender wearing AP Boost gains a quarter or a tenth of that same base percent on top. The attacker's own hit adds nothing to its gauge.</p>
   <aside class="callout callout-trap">
-    <p class="callout-title">The gauge can wrap</p>
-    <p>The gauge is a halfword and each add is stored back before the cap of 100 is tested, so a percent past <code>0xFFFF</code> (a huge hit on a tiny max HP) wraps the gauge, and a wrap that lands at or under 100 stays.</p>
+    <p class="callout-title">Overflow</p>
+    <p>The gauge is a 16-bit value, and each gain is stored before the cap of 100 is tested. A very large hit on a very small max HP can push it past <code>0xFFFF</code>. If the wrapped value is 100 or less, it is kept.</p>
   </aside>
-  <p><strong>3. A level-9 Vera, Orb or Spoon</strong> doubles each healed ally's AP, capped at 100. Order matters: healed after their turn, 17 AP becomes <code>(17 + 8) &times; 2 = 50</code>; healed before it, <code>17 &times; 2 + 8 = 42</code>.</p>
-  <p>Maximum AP is not a fill: the per-frame passive sweep pins a living wearer's gauge at 100.</p>
+  <p><strong>When healed by a level-9 Vera, Orb or Spoon:</strong> the spell doubles the AP of each healed ally, up to 100. An ally with 17 AP who is healed after their turn ends with <code>(17 + 8) &times; 2 = 50</code>, and one healed before it with <code>17 &times; 2 + 8 = 42</code>.</p>
+  <p>The Maximum AP accessory works differently. A per-frame check keeps the gauge of a living wearer at 100.</p>
   <p class="provenance">First reported by the_rabidsquirel from save-state testing on retail, and confirmed against the battle overlay's code.</p>
 </section>
 
 <section class="doc-section" id="rng">
-  <h2>The RNG, and the draw nobody reads</h2>
-  <p>Every roll on this page draws from one generator, so the order and the number of draws decide what a later roll sees.</p>
+  <h2>Random number generator</h2>
+  <p>Every roll on this page uses the same generator. The result of a roll therefore depends on how many numbers were drawn before it.</p>
 <pre class="formula"><code>seed = seed &times; 1103515245 + 12345; return (seed &gt;&gt; 16) &amp; 0x7FFF</code></pre>
   <p>The range is 0..32767. This is the BIOS <code>rand()</code>, and its one seed is the kernel word <code>0x80009010</code>; the engine's world stream steps the same recurrence.</p>
   <p class="provenance"><code>FUN_80056798</code>, the PsyQ LCG.</p>
 
-  <h3 id="discarded-draw">The frame driver burns one draw a pass</h3>
-  <p>The battle frame driver <code>FUN_80046A20</code> calls <code>rand()</code> on every pass (<code>jal 0x80056798</code> at <code>0x80046D2C</code>) and overwrites the result at <code>0x80046D34</code> without reading it. So where the stream stands at a hit, damage, AI or status roll depends on how many driver passes ran before it, not only on which decisions were made.</p>
-  <p>A breakpoint count from a state parked at the Begin prompt sees exactly one draw per pass and no other site: 150 draws over 300 idle vsyncs.</p>
-  <p>Three things therefore move a round&rsquo;s later rolls once its turn order is fixed:</p>
+  <h3 id="discarded-draw">Per-frame draw</h3>
+  <p>The battle frame driver <code>FUN_80046A20</code> calls <code>rand()</code> once per battle frame (<code>jal 0x80056798</code> at <code>0x80046D2C</code>) and overwrites the result at <code>0x80046D34</code> without using it. The state of the generator at any later roll therefore depends on how many battle frames have passed as well as on the choices made.</p>
+  <p>Once the turn order of a round is fixed, these can still change its later rolls:</p>
   <ul class="bullets">
     <li>how long the player waits before pressing Begin;</li>
     <li>the button presses that cut a wait short (the victory banner, the Seru-absorb banner, the failed-run message);</li>
     <li>anything that changes the <a href="battle-internals.html#frame-step">frame step</a> or how many passes a CD load takes.</li>
   </ul>
-  <p>The port reproduces it: <code>World::tick_battle_pass_draw</code> burns one draw on the first tick of every battle frame, and a world toggle turns it off for an A/B.</p>
-
-  <h3 id="one-stream">One stream, and what is not on it</h3>
-  <ul class="bullets">
-    <li><strong>Retail has one <code>rand()</code> stream.</strong> The overlays' own generators are separate words, not reseeds.</li>
-    <li><strong>The battle intro's particle seeders are on that stream.</strong> The world steps past their draws on the transition's first frame and the emitter replays them from the word it left (<a href="cutscene.html">cutscenes</a>).</li>
-    <li><strong>The port's remaining private-seed stand-ins</strong> (the Nova whirlwind ring yaws, the scripted-motion channels, the opt-in level-up jitter) decide nothing a battle channel reads.</li>
-  </ul>
+  <p>The port does the same in <code>World::tick_battle_pass_draw</code>, on the first tick of every battle frame. A world toggle turns it off for comparison. The measurement behind this is under <a href="#rng-measurement">case notes</a>.</p>
+  <h3 id="one-stream">Separate generators</h3>
+  <p>Some overlays have generators of their own, which are separate words and do not reseed this one. The particle effects of the battle intro do use the main stream. In the port, the world skips those draws on the first frame of the transition, and the particle emitter replays them from the saved seed (<a href="cutscene.html">cutscenes</a>).</p>
+  <p>The port still uses a few private seeds: the yaw of Nova's whirlwind rings, the scripted-motion channels and the optional level-up jitter. None of them affects a battle result.</p>
 </section>
 
 <section class="doc-section" id="victory-spoils">
-  <h2>Victory spoils: gold, EXP and one drop</h2>
-  <p>EXP, gold and the drop are inline in each monster record. The spoils routine walks the seats that died and were not captured, so a Seru the Ra-Seru took pays nothing and neither does a monster that ran.</p>
+  <h2>Victory rewards</h2>
+  <p>Gold, EXP and the drop are stored in each monster's record. Only monsters that were defeated and not captured count. A captured Seru gives nothing, and neither does a monster that ran away.</p>
 <pre class="formula"><code>gold = &Sigma; (record gold / 2)  over those seats,  &times;1.25 with the gold passive,  then halved
        lone enemy: floor((gold / 2) / 2)
 
 EXP  = &Sigma; record EXP  over the same seats  &times; 3/4,
-       ceiling-split over members standing and not Stoned</code></pre>
-  <p><strong>Examples.</strong> Gimard (record gold 60) credits exactly <strong>+15</strong>. Two survivors of a 400-EXP fight get 150 each.</p>
-  <p>The level-ups run ahead of the drop walk, and a fallen member&rsquo;s Items Up counts because the EXP loop has already stood them up. The record fields the routine reads:</p>
+       split over living members without Stone, rounded up</code></pre>
+  <p><strong>Examples.</strong> Gimard (record gold 60) gives <strong>15</strong> gold. Two survivors of a 400-EXP battle get 150 each.</p>
+  <p>Level-ups are processed before the drop rolls. The EXP step has already revived fallen members by then, so a fallen member&rsquo;s Items Up accessory counts. The routine reads these record fields:</p>
   <table class="data-table">
     <thead><tr><th>Record</th><th>Field</th><th>Note</th></tr></thead>
     <tbody>
       <tr><td><code>+0x44</code> u16</td><td>base gold</td><td>scaled, then committed to the wallet (clamp 99,999,999)</td></tr>
-      <tr><td><code>+0x46</code> u16</td><td>base EXP</td><td>&times;3/4, ceiling-split over members standing and not Stoned; a fallen member stands at 1 HP and earns nothing</td></tr>
+      <tr><td><code>+0x46</code> u16</td><td>base EXP</td><td>&times;3/4, split over living members without Stone, rounded up; a fallen member is revived at 1 HP and earns nothing</td></tr>
       <tr><td><code>+0x48</code> u8</td><td>drop item id</td><td>0 = no drop</td></tr>
       <tr><td><code>+0x49</code> u8</td><td>drop chance %</td><td>one <code>rand()%100 &lt; chance</code> per enemy (+30 with Items Up); at most one item, then a 1-in-4 gate</td></tr>
     </tbody>
   </table>
 
-  <h3 id="drop-roll">The drop is one item per battle, not one per enemy</h3>
+  <h3 id="drop-roll">Item drop</h3>
+  <p>At most one item drops per battle:</p>
   <ol class="seq">
-    <li><strong>Roll every enemy:</strong> each costs one <code>rand() % 100</code> against its chance, plus 30 when a living member carries Items Up</li>
-    <li><strong>Last winner supplies the item:</strong> the last enemy whose roll wins; a captured one cannot</li>
-    <li><strong>The 1-in-4 gate:</strong> unless some enemy has a 100% chance or the bonus applies, a further <code>rand() &amp; 3</code> must come up zero or the drop is lost</li>
-    <li><strong>The bag check:</strong> the item is not granted when 99 are already held</li>
+    <li>Each enemy makes one <code>rand() % 100</code> roll against its drop chance, with 30 added when a living member has Items Up.</li>
+    <li>The last enemy whose roll succeeds supplies the item. A captured enemy cannot.</li>
+    <li>Unless some enemy has a 100% chance or the bonus applies, a further <code>rand() &amp; 3</code> must be zero, or there is no drop.</li>
+    <li>The item is not given if the party already holds 99.</li>
   </ol>
-  <p>So a lone 10% enemy drops 2.5% of the time.</p>
+  <p>A lone 10% enemy drops 2.5% of the time.</p>
   <p class="provenance">Spoils routine <code>FUN_8004E568</code>. Runtime-confirmed by write-watchpoint (Gimard credits exactly +15 gold) and cross-checked against the curated <a href="../reference/gamedata.html">game-data tables</a> (Gimard drops Healing Leaf at 10%).</p>
 
-  <h3 id="regional-spoils" data-doc-sub="regional-difference---the-pal-executables-pay-more">Other regions pay more</h3>
-  <p>The record bytes are identical on every disc, but the JP original and the three PAL executables skip the final gold halving and the EXP cut:</p>
+  <h3 id="regional-spoils" data-doc-sub="regional-difference---the-pal-executables-pay-more">Regional differences</h3>
+  <p>The monster records are identical on every disc, but the Japanese original and the three PAL versions skip the final halving of gold and the reduction of EXP:</p>
   <table class="data-table">
     <thead><tr><th></th><th>NTSC-U</th><th>JP and PAL</th></tr></thead>
     <tbody>
@@ -586,30 +550,26 @@ EXP  = &Sigma; record EXP  over the same seats  &times; 3/4,
       <tr><td>Zeto</td><td>2000 G</td><td>4000 G (PAL)</td></tr>
     </tbody>
   </table>
-  <p>That is the source of community tables that show "double" gold.</p>
-
-  <h3 id="special-battle-word" data-doc-sub="the-special-battle-words-readers">The special-battle word turns the spoils off</h3>
-  <p>The <strong>special-battle word</strong> <code>_DAT_8007BAC0</code> is not the scripted-fight flag - a boss row leaves it alone. It is non-zero in an arena leg and in the two Ra-Seru-forbidden fights (the Rim Elm ambush, first monster <code>0xAF</code>).</p>
-  <p>Any bit of it:</p>
+  <p>Community tables that list twice the gold are based on those versions.</p>
+  <h3 id="special-battle-word" data-doc-sub="the-special-battle-words-readers">Battles without rewards</h3>
+  <p>The <strong>special-battle word</strong> <code>_DAT_8007BAC0</code> marks battles that give no rewards. It is non-zero in arena rounds and in the two battles where Ra-Seru cannot be used (the Rim Elm ambush and the one whose first monster is <code>0xAF</code>). It is separate from the scripted-fight flag, and ordinary boss battles do not set it.</p>
+  <p>When any bit is set, the game:</p>
   <ul class="bullets">
-    <li>zeroes the gold and each member's EXP;</li>
-    <li>skips the drop walk and the steal;</li>
-    <li>makes the Seru absorb answer "known";</li>
-    <li>skips spell XP;</li>
-    <li>drops a monster flee the roll granted.</li>
+    <li>gives no gold or EXP;</li>
+    <li>skips the drop rolls and stealing;</li>
+    <li>treats every Seru as already known, so none is absorbed;</li>
+    <li>gives no spell XP;</li>
+    <li>cancels a monster's escape even if its roll succeeded;</li>
+    <li>shows no result window at the end;</li>
+    <li>ends the battle as a party wipe if all three of the leader's limbs are affected by Rot;</li>
+    <li>in an arena round, gives the leader the first turn when the player chooses Run, and records the round as run.</li>
   </ul>
-  <p>The same word also:</p>
-  <ul class="bullets">
-    <li>opens no result window at the end;</li>
-    <li>ends the battle as a party wipe once the leader has all three limbs rotted;</li>
-    <li>in an arena leg, hands a Run round's first turn to the leader and records the leg as run;</li>
-    <li>through its <code>0x100</code> bit, forces the party's flee.</li>
-  </ul>
+  <p>Its <code>0x100</code> bit makes the party's escape always succeed.</p>
 </section>
 
 <section class="doc-section" id="stat-mapping">
   <h2>Actor stats and the monster record</h2>
-  <p>Where the stats the formulas read are stored. The per-actor stat block runs <code>+0x14C..+0x16A</code>, each stat a <strong>pair</strong> of halfwords (working value, base). The loader copies each monster-record halfword into it; the names come from the formulas that consume each slot:</p>
+  <p>The stats used by the formulas are stored in the actor struct at <code>+0x14C..+0x16A</code>. Each is a pair of halfwords, the working value and the base value. For monsters the loader copies them from the monster record:</p>
   <table class="data-table">
     <thead><tr><th>Record</th><th>Actor pair</th><th>Stat</th><th>Consumed by</th></tr></thead>
     <tbody>
@@ -624,16 +584,16 @@ EXP  = &Sigma; record EXP  over the same seats  &times; 3/4,
     </tbody>
   </table>
   <ul class="bullets">
-    <li><strong>One stat block a seat.</strong> The damage rolls, the Elixirs and the cast modules all load and store these same halfwords, so what one changes the next one reads: an Elixir&rsquo;s ramp outlasts later specials, and Power Charge or Melt Spray moves the next hit. The port keeps one copy too (<code>World::seat_stats</code>).</li>
-    <li><strong>UDF and LDF are two facets of one defense.</strong> The single "Defense Up" buff raising them together confirms it.</li>
-    <li><strong>The parser</strong> exposes all six via <code>legaia_actor_formats::monster_archive::MonsterRecord</code>.</li>
-    <li id="spell-list-record-0x4c"><strong>The <a href="../monsters.html">enemy table</a></strong> renders them per enemy, along with each monster's castable spell list and AGL costs. Those are decoded from the record's spell-offset array: the entry head byte is the spell id, and <code>+0x74</code> is the AGL cost the AI checks and spends.</li>
+    <li>There is one set of stats per combatant. Damage rolls, Elixirs and cast modules all read and write the same values, so a change made by one affects the others. For example, Power Charge and Melt Spray affect the next hit. The port also keeps one copy (<code>World::seat_stats</code>).</li>
+    <li>The "Defense Up" buff raises UDF and LDF together.</li>
+    <li>The parser is <code>legaia_actor_formats::monster_archive::MonsterRecord</code>.</li>
+    <li id="spell-list-record-0x4c">The <a href="../monsters.html">enemy table</a> shows the stats of each enemy, along with each monster's castable spell list and AGL costs. Those are decoded from the record's spell-offset array: the entry head byte is the spell id, and <code>+0x74</code> is the AGL cost the AI checks and spends.</li>
   </ul>
 </section>
 
 <section class="doc-section" id="engine-mirror">
   <h2>In the port</h2>
-  <p><code>engine-battle-vm::battle_formulas</code> carries every formula on this page as a pure function, drawing <code>rand()</code> in retail call order so the RNG stream matches:</p>
+  <p><code>engine-battle-vm::battle_formulas</code> implements every formula on this page as a pure function. The functions call <code>rand()</code> in the same order as retail, so the random stream matches:</p>
   <table class="data-table">
     <thead><tr><th>Formula</th><th>Function</th></tr></thead>
     <tbody>
@@ -644,35 +604,66 @@ EXP  = &Sigma; record EXP  over the same seats  &times; 3/4,
       <tr><td>Spoils</td><td>the spoils scaling and the drop roll</td></tr>
     </tbody>
   </table>
-  <p>Element affinity applies in both directions and by <em>slot</em>, not spell: a player Seru cast attacks as the summoned creature.</p>
+  <p>Element affinity applies to attacks by either side. It uses the element of the actor in the attacking slot, so a Seru spell cast by the player uses the summoned creature's element.</p>
   <details class="disclosure">
-    <summary>Deep dive: the applicator, and what stays open</summary>
+    <summary>Details: the applicator, guard passives and settled questions</summary>
     <div class="disclosure-body">
-      <p><strong>The applicator</strong> <code>FUN_800402F4</code> (~1,976 instructions) is a selector dispatch, <code>switch(selector) { case 0..0x83 }</code>, over four 8-pointer arrays covering each actor's HP / MP pairs. The arms that matter here:</p>
+      <p><strong>The applicator</strong> <code>FUN_800402F4</code> (~1,976 instructions) is a <code>switch(selector) { case 0..0x83 }</code> over four 8-pointer arrays covering each actor's HP / MP pairs. These cases are used by the formulas above:</p>
       <ul class="bullets">
         <li>Selector 0 applies the pending HP delta against the per-party-slot damage-cap table.</li>
         <li>Selector 9 is the <a href="#opposed-int-roll">opposed INT roll</a>, the one the port calls the accuracy roll.</li>
         <li>Selectors 1..7 are the &times;6/5 stat-buff ramps, each touching a working/base halfword pair.</li>
       </ul>
-      <p>The table has 132 slots but only 15 distinct arms, and 116 of them - every selector from <code>0x0F</code> to <code>0x83</code> bar one - are the function's own epilogue, the same place an out-of-range selector lands. The only body above <code>0x0E</code> is a single call that ramps screen brightness. The arms that do work are all at or below <code>0x0E</code>: status clear, an opposed-INT status roll, learning a Tactical Art, and discharging the Point Card counter as damage.</p>
-      <p><strong>The spirit-gauge fill exists twice</strong> in overlay 0898 - one inlined copy in the magic finisher, one in the physical resolver. A mod that edits only the first leaves ordinary enemy swings running stock.</p>
-      <p><strong>The guard passives work through one sweep.</strong> Each battle frame the template tick calls a sweep that strips a party actor's status bits when its record carries the matching guard passive (Poison, Rot, Curse, Stone, Master Guard and the guard-disable status), with no HP test. Most appliers (the melee status arms, an enemy special's Venom and Toxic, a cast's raw bits) have no guard test of their own, so the sweep is what makes those guards work. The port runs it at the head of each battle frame (<code>World::tick_battle_passive_sweep</code>).</p>
-      <p id="capture-class-wrappers---fun_801dd4b0--fun_801dd6b4"><strong>Xain's Bloody Horns</strong> pins the guard-bypass wrapper to the unit: a retail recording lands 595 on Gala, and the port's kernel on the recording's <code>rand()</code> words and inputs lands 595. The attacker's <code>HP / 256</code> term is live: on Xain's full HP the same draws read 605.</p>
-      <p><strong>What stays open:</strong> no live hunt is indexed for this page on <a href="../reference/open-rev-eng-threads.html#battle-rendering">open RE threads</a>.</p>
-      <p>Settled:</p>
+      <p>The jump table has 132 entries but only 15 distinct targets. Every selector from <code>0x0F</code> to <code>0x83</code> except one, 116 in total, goes to the function's epilogue, as an out-of-range selector does. The exception is a single call that ramps screen brightness. The remaining cases, at or below <code>0x0E</code>, include status clear, an opposed-INT status roll, learning a Tactical Art, and discharging the Point Card counter as damage.</p>
+      <p><strong>Spirit gauge fill.</strong> Overlay 0898 contains two inlined copies of this code, one in the magic finisher and one in the physical damage routine. A mod must change both.</p>
+      <p><strong>Guard passives.</strong> Once per battle frame, a check removes status bits from a party actor whose record has the matching guard passive (Poison, Rot, Curse, Stone, Master Guard and the guard-disable status), with no HP test. Most code that sets a status (the melee status rolls, an enemy special's Venom and Toxic, a cast's raw bits) does not test for guards, so the guards depend on this check. The port runs it at the start of each battle frame (<code>World::tick_battle_passive_sweep</code>).</p>
+      <p>No open questions are listed for this page on <a href="../reference/open-rev-eng-threads.html#battle-rendering">open RE threads</a>. The following were settled:</p>
       <ul class="bullets">
-        <li>The juggle window's former residuals: the four-slot read is fixed by the fight's heap placement (<a href="../formats/monster-animation.html#entry-head">monster animation</a>), and the overrun is the pass quantisation described above.</li>
+        <li>Two small deviations in the length of the juggle window. The four-slot read depends on where the monster block is placed in the heap (<a href="../formats/monster-animation.html#entry-head">monster animation</a>), and the extra one or two vsyncs come from rounding to whole frames, as described above.</li>
         <li>The ability bitfield at record <code>+0xF4</code> / <code>+0xF8</code> is fully catalogued as the 64 passive indices (<a href="../formats/accessory-passive-table.html">accessory passive table</a>).</li>
-        <li>The anim commit's own read of the reeling byte is not a parry window: it starts a juggled re-hit's flinch past its first sound cue.</li>
-      </ul>
-      <p>Not open:</p>
-      <ul class="bullets">
-        <li>Retail's only stat debuffs are the Seru side-effects, which run on their own path.</li>
-        <li>The strike-angle word cannot go negative because its writer folds before it biases.</li>
+        <li>The animation commit's read of the flinch byte is not a parry window. It only skips the first sound cue of a restarted flinch.</li>
+        <li>The Seru side effects are retail's only stat debuffs, and they have their own code path.</li>
+        <li>The strike-angle word cannot be negative, because the code that writes it folds the angle before adding the bias.</li>
       </ul>
       <p>In the port, the Curse halving of the turn order and the scripted-fight one-tick DoT clear are modelled, and Jedo's non-scripted effect on the monster seats is carried by its summon director (<a href="cast-module.html">cast module</a>).</p>
     </div>
   </details>
+</section>
+
+<section class="doc-section" id="case-notes">
+  <h2>Case notes</h2>
+  <p>Measurements of particular monsters, characters and recordings.</p>
+
+  <h3 id="fourth-hit">Fourth hit of a clip</h3>
+  <p>The equipment bonus applies to the fourth hit of a clip because the hit count is incremented after the roll. The last hit of Noa&rsquo;s Dragon Fangs shows this: retail rolls 420. Without the equipment the same roll gives 266.</p>
+
+  <h3 id="juggle-measurements">Juggle window</h3>
+  <ul class="bullets">
+    <li>Against Gilium (<code>f8/2</code>), the counter reads 2, 3 and 4 on hits 8-12 ticks apart during an Art, with the window doubled to 32 ticks by slow motion. After the last of these it reads 1 on every hit.</li>
+    <li>Vahn's window (<code>f3/1</code>, 12 ticks) was measured three times against Gobu Gobu's three hits, which are 24-26 ticks apart. The counter was 1 each time.</li>
+    <li>The window depends on the clip the defender is in, whatever that clip is. An actor hit during its own wind-up therefore counts as juggled. For one form of Cort, the beat lies after the end of the 7-frame flinch, so the window stays open for the whole clip.</li>
+  </ul>
+
+  <h3 id="block-measurements">Block roll</h3>
+  <p>A breakpoint probe reads both sides, the seed and the result of the block roll on every hit. Given the same seeds, the port's results match retail's on every hit of three recorded battles: Nova's five swings on Gala, Gaza's four Astral Slash hits on Vahn, and Vahn's two rolls on the Ropeway monster.</p>
+  <p>In the Astral Slash recording, hits two to four each roll a block against Vahn's Spirit stance and block passive. The juggle rule cancels each block, because Vahn is flinching and not in his block pose, so all four hits land. With random numbers that make the first hit block, Vahn stays in the block pose and the later hits are blocked too.</p>
+  <p>Che Delilas blocks whole combos in this way in the Nivora duel.</p>
+
+  <h3 id="capture-class-wrappers---fun_801dd4b0--fun_801dd6b4">Guard-bypassing damage: Xain's Bloody Horns</h3>
+  <p>A retail recording of Xain's Bloody Horns does 595 damage to Gala. With the recording's <code>rand()</code> values and inputs, the port also gives 595. The attacker's <code>HP / 256</code> term uses current HP: at Xain's full HP the same draws give 605.</p>
+
+  <h3 id="unlearned-spell">Casting a spell the character has not learned</h3>
+  <p>In normal play a learned spell has a level of at least 1. If a cast of an unlearned spell is injected, the damage reaches the cap:</p>
+  <ol class="seq">
+    <li>The search for the magic level goes through the caster's 32-entry spell list and ends with index <code>0x20</code>.</li>
+    <li>The lists in the record have <code>0x24</code> entries, so index <code>0x20</code> is valid and gives a level of <code>0</code>.</li>
+    <li>The scale uses <code>0 &minus; 1</code>, which makes the roll negative. A logical shift then turns it into a very large positive number.</li>
+    <li>The finisher caps it at <strong>9999</strong>.</li>
+  </ol>
+  <p>Spell XP uses the same index, so slot <code>0x20</code> has its own XP word and level byte. At level 0 the XP threshold is zero. The first XP from such a cast raises the slot to level 1 and shows the "magic level increased" banner. The port's <code>magic_xp::accrue_and_level</code> uses the same slot.</p>
+
+  <h3 id="rng-measurement">Per-frame random draw</h3>
+  <p>A breakpoint count from a state waiting at the Begin prompt shows one draw per battle frame and no other caller: 150 draws over 300 idle vsyncs.</p>
 </section>
 
 <section class="doc-section" id="how-we-know">
@@ -696,12 +687,8 @@ EXP  = &Sigma; record EXP  over the same seats  &times; 3/4,
     </tbody>
   </table>
   </div>
-  <p>Each claim of the community analysis is checked against the disassembly. Every term is confirmed, with:</p>
-  <ul class="bullets">
-    <li><strong>one correction:</strong> the random source is 15-bit, immaterial after the modulo;</li>
-    <li><strong>two open magnitudes:</strong> the negative-angle behaviour, and the walk-in distance, which is runtime state, not a constant.</li>
-  </ul>
-  <p>The full claim-by-claim table, register-level stage list and address appendix - plus the spell-XP accrual, the poison ticker and the monster escape roll - are in <a href="https://github.com/AndrewAltimit/legend-of-legaia-re/blob/main/docs/subsystems/battle-formulas.md" target="_blank" rel="noopener"><code>docs/subsystems/battle-formulas.md</code></a>.</p>
+  <p>Each claim of the community analysis was checked against the disassembly, and every term is confirmed. There is one correction: the random source is 15-bit, which makes no difference after the modulo. Two magnitudes are open: the behaviour with a negative angle, and the walk-in distance, which is measured at run time and is not a constant.</p>
+  <p>The full claim-by-claim table, the register-level list of stages and the address appendix are in <a href="https://github.com/AndrewAltimit/legend-of-legaia-re/blob/main/docs/subsystems/battle-formulas.md" target="_blank" rel="noopener"><code>docs/subsystems/battle-formulas.md</code></a>, along with the spell XP accrual, the poison damage and the monster escape roll.</p>
 </section>
 
 <section class="doc-section" id="credits">
@@ -709,7 +696,7 @@ EXP  = &Sigma; record EXP  over the same seats  &times; 3/4,
   <ul class="bullets">
     <li><strong>ZetaPhoenix</strong> - the Offense Value / Defense Value shape, the per-command equipment halving, the <code>Rnd(1..1.125)</code> reading, the juggle / angle / distance terms, the juggleability question (his guess - the state of the damage animation - was right) and the worked example, all measured against the running game and checked here against the disassembly. His <a href="https://docs.google.com/spreadsheets/d/1_U_AKdEncylFwE0lXkvPG-OhMWpNXgUdoaSGZ6vSUg0/edit?usp=drive_link" target="_blank" rel="noopener">Legaia Arts Data spreadsheet</a> is what the <code>legaia-art</code> trigger tables are validated against.</li>
     <li><strong>Meth962</strong> - the original forum analyses the above corrects: <a href="https://web.archive.org/web/20161205053304/https://www.legendoflegaia.net/forums/viewtopic.php?f=66&amp;t=800&amp;sid=b9049876cd2bcdd56c9eb66fe8614cf4&amp;start=30" target="_blank" rel="noopener">thread 800</a> and <a href="https://web.archive.org/web/20161203095801/https://www.legendoflegaia.net/forums/viewtopic.php?f=66&amp;t=941&amp;sid=10471c996f5bab205174f85853bf65e7" target="_blank" rel="noopener">thread 941</a> (Wayback Machine); his <a href="https://gamefaqs.gamespot.com/ps/197766-legend-of-legaia/faqs/53721" target="_blank" rel="noopener">100% walkthrough</a> grounds the curated enemy tables.</li>
-    <li><strong>the_rabidsquirel</strong> - <a href="#ap-gauge">how the AP gauge fills</a>: the end-of-action <code>+8</code>, Spirit's <code>+32</code> in its place, the AP a party member gains when an enemy's hit lands on them, the 9 AP a Miracle Art leaves, and the level-9 heal that doubles a target's AP, measured with save states on retail.</li>
+    <li><strong>the_rabidsquirel</strong> - the <a href="#ap-gauge">AP gauge</a> rules: the end-of-action <code>+8</code>, Spirit's <code>+32</code> in its place, the AP a party member gains when an enemy's hit lands on them, the 9 AP a Miracle Art leaves, and the level-9 heal that doubles a target's AP, measured with save states on retail.</li>
   </ul>
 </section>
 
