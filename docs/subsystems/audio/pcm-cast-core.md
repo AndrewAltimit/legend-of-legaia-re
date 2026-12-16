@@ -280,7 +280,7 @@ the recording:
   places `XA11` channel `0` at correlation `0.995`, channel `1` at `0.03`. PROT 0953 has the same
   fork (the charge `0x159`, the punch `0x15A`), and the port resolves both branches ([cast
   module](../cast-module.md#the-cast-voice-cd-xa)).
-- **It lands no hit.** Its branch never reaches the module's one damage site ([cast
+- **It deals no hit.** Its branch never reaches the module's one damage site ([cast
   module](../cast-module/camera-capture-band.md)), so no knockback cues (`0x23B`, three of `0x18`)
   sound on its target, and the recording holds the score alone there.
 

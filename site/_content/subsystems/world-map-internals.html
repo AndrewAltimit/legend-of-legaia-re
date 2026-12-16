@@ -19,9 +19,9 @@
   <h3 id="install-arming">Arming</h3>
   <p>The random roll <code>FUN_801D9E1C</code> sets <code>+0x88</code> / <code>+0x8A</code> / <code>+0x94</code> from the rolled formation index. Scripted encounters are armed by a family of field-VM op handlers inside the script dispatcher (<code>0x801DEEDC</code>, <code>0x801DEF08</code>, <code>0x801DEFA0</code>, <code>0x801DF038</code>, <code>0x801DF3FC</code>, <code>0x801E1C38</code>, <code>0x801E1F44</code>, <code>0x801E21C0</code>). Each is a "trigger encounter on actor X" op, and all share one clause:</p>
   <pre><code>sw   &lt;record_ptr&gt;, 0x94(&lt;actor&gt;)
-  sh   $zero,         0x54(&lt;actor&gt;)
-  ori  $tmp, $tmp, 0x400      ; "encounter armed" in actor[+0x10]
-  sw   $tmp,         0x10(&lt;actor&gt;)</code></pre>
+sh   $zero,         0x54(&lt;actor&gt;)
+ori  $tmp, $tmp, 0x400      ; "encounter armed" in actor[+0x10]
+sw   $tmp,         0x10(&lt;actor&gt;)</code></pre>
   <p>The carrier is a MAN-placed entity and not the player: it is reached through the per-entity update-function-pointer dispatch and never by a direct <code>jal</code>. The call to <code>FUN_800243F0</code> in state 0 is the per-frame BGM/asset poller and not a location lookup.</p>
 </section>
 
@@ -127,10 +127,10 @@
   <h3 id="render-tick">Frame handlers</h3>
   <p>Two handlers from the 28-mode table at <code>0x8007078C</code> reach the render tick: the default handler <code>FUN_80025EEC</code> (<code>FUN_8001698C</code> &rarr; <code>FUN_80016444(1)</code>) and the mode-13 handler <code>FUN_80025F2C</code> (<code>FUN_8001698C</code> &rarr; overlay entry <code>0x801CE850</code> &rarr; <code>FUN_80016444(0)</code>). The argument only decides whether the early <code>FUN_8005FB84</code> block runs. The horizon call is gated on the submode register <code>_DAT_8007BC3C == 2</code>:</p>
   <pre><code>80016750  lui   v1, 0x8008
-  80016754  lw    v1, -0x43c4(v1)        ; _DAT_8007BC3C
-  80016758  li    v0, 0x2
-  8001675c  bne   v1, v0, 0x8001676c
-  80016764  jal   0x801d7ea0             ; horizon emitter</code></pre>
+80016754  lw    v1, -0x43c4(v1)        ; _DAT_8007BC3C
+80016758  li    v0, 0x2
+8001675c  bne   v1, v0, 0x8001676c
+80016764  jal   0x801d7ea0             ; horizon emitter</code></pre>
   <h3 id="horizon-emitter">Horizon emitter</h3>
   <p>The horizon emitter <code>FUN_801D7EA0</code> draws a full-screen ripple, and only three scenes use it (<code>ropeway</code>, <code>rugi</code>, <code>uru</code>). Each band copies display row <code>i</code> to a scratch row, clears the row, and draws the copy back stretched across <code>x_a .. x_c</code>, so it warps everything sorted deeper than its layer and leaves the text alone. If the gate <code>_DAT_801F351C</code> is set, the emitter:</p>
   <ol class="bullets">

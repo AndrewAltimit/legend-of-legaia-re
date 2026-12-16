@@ -33,7 +33,7 @@ The fit shows this as an offset of `d = 4 - 3 / p` samples for a pitch ratio `p`
 `3.72 - 2.19 / p` over 523 notes of one recording): a fixed output delay and a lead in *source*
 samples. A model that outputs at once, on a history of three zeros and sample `0`, is `10` samples
 off against the next voice up on a low note, every note. It is also `-0.15` dB in level, because
-two voices on one pitch beat against each other differently.
+two voices on one pitch interfere differently.
 
 Port: `Voice::key_on`, `KEY_ON_START_DELAY`. The oracle's retail is an emulator's model here: no
 real-console recording has been compared, the same limit as [the core's
