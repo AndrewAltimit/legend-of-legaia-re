@@ -1352,6 +1352,12 @@ void main() {
   if (flatW <= 0.0 && a_ground_ref_xz == vec4(0.0)) flatW = primMeanW(drawMvp, gl_Position.w);
   v_depth_w = flatW > 0.0 ? flatW : gl_Position.w;
   if (seatedCorner && flatW <= 0.0) v_depth_w = 1.0;
+  /* A PSX-mode primitive linked at its mean takes that depth whole, so no
+   * near plane trims it: engine-render's prim_mean_depth writes it over every
+   * corner's z. The fragment writes it here (v_depth_w); a corner nearer than
+   * the plane only has to stay inside the volume. */
+  if (flatW > 0.0 && u_psx.z >= 0.5 && gl_Position.w > 0.0)
+    gl_Position.z = clamp(gl_Position.z, -gl_Position.w, gl_Position.w);
   /* Off retail's vantage a bucketed cell is depth-tested as the level floor a
    * few units beyond it (fieldDroppedFloorScale); a plane is affine in 1/w on
    * screen, so the per-corner depth interpolates it exactly. */

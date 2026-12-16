@@ -64,6 +64,7 @@ const SKIP = +arg('skip', 120);
 const GL = arg('gl', 'egl');
 const SCENES = {
   town01: { scene: 'town01', pad: 'walk' },
+  mist: { scene: 'ropeway', pad: 'walk' }, /* fog sheets over drop shadows: the blend merge's worst field */
   bio_castle: { scene: 'jouina' },
   world_map: { scene: 'map01' },
   battle: { scene: 'map01', battle: true },
