@@ -763,6 +763,7 @@ impl DomeChoreo {
         player.set_tween_target(Some(TweenTarget {
             frame0: if down { None } else { frame0 },
             z_bias: if down { 0 } else { player.end_root_step() },
+            kept_z: true,
         }));
         let pose = player.tick_rated(AnimRate::default(), false);
         self.actors[i].pose = pose.bone_outputs;

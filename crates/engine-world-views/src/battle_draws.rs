@@ -861,7 +861,7 @@ fn ghost_draws(world: &World, carry: bool) -> Vec<BattleGhostDraw> {
             let carried = carry
                 .then(|| world.battle_ghost_carry(i, f, hist.get(per_frame * (p.depth + 1))))
                 .flatten();
-            let mut pose = f.pose.clone();
+            let mut pose = world.battle_ghost_pose(i, f);
             let pos = match carried {
                 Some((pos, bones)) => {
                     if let Some(bones) = bones {

@@ -165,6 +165,53 @@ pub struct TweenTarget {
     /// The Z-delta term: the committed entry's `+0x0E`, or `0` when the
     /// actor's `+0x228` byte is set.
     pub z_bias: i16,
+    /// The gate passed, whatever `frame0` holds: a monster's queued stream of
+    /// another part count blends toward itself and keeps the Z term.
+    pub kept_z: bool,
+}
+
+/// A pose decoded past its clip's last keyframe, kept as the decoder's own
+/// operands so it can be decoded again against another target
+/// ([`MonsterAnimPlayer::last_key`]).
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct LastKey {
+    /// The last keyframe, one pose per part.
+    key: Vec<PartPose>,
+    /// The cursor's sixteenths past it, never `0`.
+    frac16: u8,
+    /// The entry's `+0x0E`, on the Z delta of a blend that passes the gate.
+    z_bias: i16,
+}
+
+impl LastKey {
+    /// The pose blended toward `target`: the queued clip's frame 0, or the key
+    /// itself where the decoder's gate fails.
+    // REF: FUN_8004998C (`0x80049A7C..0x80049BD0`)
+    pub fn blend(&self, target: &TweenTarget) -> Vec<([i16; 3], [i16; 3])> {
+        let to = target
+            .frame0
+            .as_ref()
+            .filter(|f| f.len() == self.key.len())
+            .unwrap_or(&self.key);
+        // The gate's miss leaves the Z term out with the blend; a stream of
+        // another part count keeps it.
+        let z_bias = if target.gated_out() { 0 } else { self.z_bias };
+        self.key
+            .iter()
+            .zip(to)
+            .map(|(a, b)| {
+                let p = blend_part_pose(*a, *b, self.frac16, z_bias);
+                (p.translation, p.rotation.map(|v| v as i16))
+            })
+            .collect()
+    }
+}
+
+impl TweenTarget {
+    /// The decoder's gate failed (HP `0`, or a queued id `>= 0x10`).
+    fn gated_out(&self) -> bool {
+        self.frame0.is_none() && !self.kept_z
+    }
 }
 
 /// The committed entry's hit-event side, as the damage kernel `FUN_801EC3E4`
@@ -743,6 +790,23 @@ impl MonsterAnimPlayer {
         }
     }
 
+    /// The cursor's pose as the decoder's operands where it stands past the
+    /// last keyframe, whose blend target is the actor's live queued clip;
+    /// `None` anywhere else, the loop window's end included.
+    pub fn last_key(&self) -> Option<LastKey> {
+        let last = self.frames.len() - 1;
+        let frac16 = ((self.phase >> 4) & 0xF) as u8;
+        let window =
+            self.loop_cycles_remaining() != 0 && (self.loop_end / PHASE_ONE) as usize == last + 1;
+        ((self.phase >> PHASE_FRAC_BITS) as usize == last && frac16 != 0 && !window).then(|| {
+            LastKey {
+                key: self.frames[last].clone(),
+                frac16,
+                z_bias: self.end_root_step(),
+            }
+        })
+    }
+
     /// The entry's rate byte `+0x78`, `0` for a clip built without an entry
     /// head.
     pub fn clip_rate(&self) -> u8 {
@@ -1102,6 +1166,7 @@ mod one_shot_tests {
         p.set_tween_target(Some(TweenTarget {
             frame0: Some(vec![target]),
             z_bias: -8,
+            kept_z: true,
         }));
         for _ in 0..4 {
             p.tick(); // frames 0.5 .. 2.0
@@ -1121,6 +1186,7 @@ mod one_shot_tests {
         q.set_tween_target(Some(TweenTarget {
             frame0: None,
             z_bias: 0,
+            kept_z: true,
         }));
         for _ in 0..4 {
             q.tick();
@@ -1133,6 +1199,7 @@ mod one_shot_tests {
         r.set_tween_target(Some(TweenTarget {
             frame0: Some(vec![target, target]),
             z_bias: -8,
+            kept_z: true,
         }));
         for _ in 0..4 {
             r.tick();

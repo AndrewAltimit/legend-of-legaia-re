@@ -315,6 +315,7 @@ fn the_next_entry_rule_is_retails() {
             TweenTarget {
                 frame0: None,
                 z_bias: 0,
+                kept_z: true,
             }
         } else {
             let frame0 = if to_idle || staged == 0 {
@@ -325,6 +326,7 @@ fn the_next_entry_rule_is_retails() {
             TweenTarget {
                 frame0: Some(frame0),
                 z_bias: if z_off { 0 } else { z_step },
+                kept_z: true,
             }
         };
         let last = usize::from(f) == frames - 1;

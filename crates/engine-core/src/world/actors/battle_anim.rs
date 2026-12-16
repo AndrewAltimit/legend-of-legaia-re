@@ -652,7 +652,12 @@ impl World {
                     clip_key,
                     variant_track: player.variant_track(),
                     frame: after,
-                    morphs: clip_morph_weights(player, actor.battle_clip_morphs.as_deref()),
+                    morphs: clip_morph_weights(
+                        player,
+                        actor.battle_clip_morphs.as_deref(),
+                        player.cursor_sixteenths(),
+                    ),
+                    last_key: player.last_key(),
                 });
                 actor
                     .battle_pose_history
@@ -2153,7 +2158,7 @@ impl World {
         else {
             return Vec::new();
         };
-        clip_morph_weights(player, Some(table))
+        clip_morph_weights(player, Some(table), player.cursor_sixteenths())
             .into_iter()
             .filter_map(|(ix, w)| Some((table.get((ix as usize).checked_sub(1)?)?.as_ref()?, w)))
             .collect()
@@ -2682,18 +2687,19 @@ fn step_model_table(
     };
 }
 
-/// A playing entry's clip-morph lanes with their weights at the player's
-/// cursor, `(lane, weight)` with the lane 1-based as the entry holds it, in
+/// A playing entry's clip-morph lanes with their weights at node cursor
+/// `phase` (sixteenths), `(lane, weight)` with the lane 1-based as the entry holds it, in
 /// `FUN_800495C8`'s order and without the zero weights. Empty without a
 /// morph table.
-pub(super) fn clip_morph_weights(
+pub(in crate::world) fn clip_morph_weights(
     player: &legaia_engine_battle::battle_anim::MonsterAnimPlayer,
     table: Option<&Vec<Option<legaia_actor_formats::monster_archive::ClipMorph>>>,
+    phase: u16,
 ) -> Vec<(u32, i16)> {
     let Some(table) = table else {
         return Vec::new();
     };
-    let phase = player.cursor_sixteenths() as i16;
+    let phase = phase as i16;
     let mut out = Vec::new();
     for ix in player.morph_lanes() {
         let Some(m) = (ix as usize)

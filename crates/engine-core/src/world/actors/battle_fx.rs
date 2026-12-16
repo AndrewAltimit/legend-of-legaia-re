@@ -600,9 +600,13 @@ impl World {
         };
         let mut seated = player.clone();
         let pose = seated.seat_cursor(cursor);
-        let morphs =
-            super::battle_anim::clip_morph_weights(&seated, actor.battle_clip_morphs.as_deref());
+        let morphs = super::battle_anim::clip_morph_weights(
+            &seated,
+            actor.battle_clip_morphs.as_deref(),
+            seated.cursor_sixteenths(),
+        );
         let frame = crate::world::BattleGhostFrame {
+            last_key: seated.last_key(),
             morphs,
             pose,
             pos: [pos[0], template.pos[1], pos[1]],
@@ -1856,6 +1860,7 @@ impl World {
             return Some(TweenTarget {
                 frame0: None,
                 z_bias: 0,
+                kept_z: false,
             });
         }
         let z_bias = player.end_root_step();
@@ -1872,7 +1877,37 @@ impl World {
         // non-idle path only; the player also refuses a mismatched frame
         // for either seat, which a party table never produces.
         let frame0 = frame0.filter(|f| f.len() == player.part_count());
-        Some(TweenTarget { frame0, z_bias })
+        Some(TweenTarget {
+            frame0,
+            z_bias,
+            kept_z: true,
+        })
+    }
+
+    /// The pose an after-image ghost of `slot` draws from ring entry `f`.
+    ///
+    /// The walk `FUN_80049348` puts the ring's record and cursor back on the
+    /// node and decodes them again (`jal 0x80048A08` at `0x8004950C`, its
+    /// `FUN_8004998C`), so a cursor past its clip's last keyframe blends toward
+    /// the clip the actor has queued **now** (`lbu 0x1da` at `0x80049A98`), not
+    /// the one it had when the pass ran: a pass behind an art's commit, the
+    /// swing's last ghost holds its key where the pass before it had leaned
+    /// into the art.
+    // PORT: FUN_80049348 (the re-decode against the live queue)
+    pub fn battle_ghost_pose(
+        &self,
+        slot: usize,
+        f: &crate::world::BattleGhostFrame,
+    ) -> legaia_anm::PoseFrame {
+        let mut pose = f.pose.clone();
+        if let Some(key) = &f.last_key
+            && let Some(target) = self.battle_tween_target(slot)
+        {
+            for (out, bone) in pose.bone_outputs.iter_mut().zip(key.blend(&target)) {
+                *out = bone;
+            }
+        }
+        pose
     }
 
     /// Seat `slot`'s HP word `+0x14C` as the anim tick and the pose decoder

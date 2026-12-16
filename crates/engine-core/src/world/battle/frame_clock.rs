@@ -3916,6 +3916,7 @@ mod tests {
         w.toggles.battle_sm_frame_cadence = true;
         w.actors.push(crate::world::Actor::default());
         let frame = crate::world::BattleGhostFrame {
+            last_key: None,
             morphs: Vec::new(),
             pose: legaia_anm::player::PoseFrame {
                 bone_outputs: Vec::new(),
@@ -3964,6 +3965,7 @@ mod tests {
         assert_eq!(w.battle.frame_cost_ring, before, "staged, not pushed");
         // The pass's node tick brings two ghosts into the walk's reach.
         let frame = crate::world::BattleGhostFrame {
+            last_key: None,
             morphs: Vec::new(),
             pose: legaia_anm::player::PoseFrame {
                 bone_outputs: Vec::new(),

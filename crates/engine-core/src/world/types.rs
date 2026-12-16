@@ -392,6 +392,9 @@ pub struct BattleGhostFrame {
     /// draw's blend `FUN_800495C8` reads both, so a ghost wears the morph of
     /// its own frame ([`crate::world::World::battle_ghost_morphed_tmd`]).
     pub morphs: Vec<(u32, i16)>,
+    /// Set on a cursor past the clip's last keyframe, whose pose a ghost
+    /// decodes again ([`crate::world::World::battle_ghost_pose`]).
+    pub last_key: Option<legaia_engine_battle::battle_anim::LastKey>,
 }
 
 /// One planned weapon-trail draw, resolved by

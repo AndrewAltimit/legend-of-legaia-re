@@ -2,7 +2,7 @@
 
 use super::*;
 use legaia_engine_mode::mode::SceneMode;
-mod battle_anim;
+pub(in crate::world) mod battle_anim;
 mod battle_fx;
 mod mode_entry;
 
