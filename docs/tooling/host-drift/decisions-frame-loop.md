@@ -2,9 +2,9 @@
 
 Part of [host drift](../host-drift.md): where the frame loop and clock decisions live.
 
-One row per decision that has one engine implementation both hosts call. A
-host that re-spells one locally is drift; most rows are pinned by a tier-3
-`SIM_PAIRS` row on the kernel's name.
+Each row is a decision with one implementation in the engine that both hosts call. A host should
+not have its own version. Most rows are checked by a tier-3 `SIM_PAIRS` row on the function's
+name.
 
 <a id="the-frame-loop-rules-are-engine-side"></a>
 

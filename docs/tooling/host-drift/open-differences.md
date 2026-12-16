@@ -2,8 +2,8 @@
 
 Part of [host drift](../host-drift.md): the differences between the hosts still open.
 
-None is expressible as a waiver. They are engineering work, not reverse-engineering questions,
-so they are not on [`open-rev-eng-threads.md`](../../reference/open-rev-eng-threads.md).
+These are engineering work and not open questions about the retail game, which are on
+[`open-rev-eng-threads.md`](../../reference/open-rev-eng-threads.md).
 
 ## Open
 
@@ -41,9 +41,9 @@ so they are not on [`open-rev-eng-threads.md`](../../reference/open-rev-eng-thre
 | black frames in a recording | A multisampled canvas copied straight after its draws comes back black on a share of frames while the buffer holds the frame ([black copies](host-pair.md#black-copies-of-a-multisampled-canvas)). |
 | a dialogue blip, a door cue, a footstep | Not retail: the pager cues only its picker, a scene change cues nothing, and walking is silent ([`sfx-table.md`](../../formats/sfx-table.md#the-dialog-box-cues-its-picker-not-its-text)). |
 
-## Shared rules a past difference closed
+## Differences that have been resolved
 
-Each is one kernel both hosts call; the rows the host pair run reads on them are near `0%`.
+In each row, both hosts now call the same function, and the host pair run reads near `0%` there.
 
 | Behaviour | The shared rule |
 |---|---|
@@ -83,70 +83,76 @@ Each is one kernel both hosts call; the rows the host pair run reads on them are
 | fishing pond rings over the water | in PSX mode both hosts upload the pond with its ground cells' refs (`FishingSurface::ground_refs`; the page's `play_mg_fishing_scene_ground_refs` into `uploadMesh`), so a cell stands at its bucket and a ring on the water draws over it, as a retail film of a lure landing shows ([below](#the-fishing-pond-rings)) |
 | a battle under a field cutscene | `resolve_cutscene_camera` answers `None` and `camera_view::cutscene_owns_camera` answers no in battle mode, so no field cull reaches the fight |
 
-## The map01 tree crowns
+## Case notes
 
-A world-map draw carried its coplanar lift (`legaia_engine_scene::coplanar_draws`) in its
-translation on the window, a fraction of a unit off its record (`-0.75` in `y` on the crowns of
-`map01`'s walk), which no whole register holds: PSX mode's whole-register path refused the draw
-and placed it off the `f32` matrix, while the page, which takes each placement's lift out of its
-model (`_liftedModel`), drew the registers. A per-draw dump of both hosts' clip matrices
-(`LEGAIA_DIAG_GTE_DRAWS` on the window, the page's `play_gte_draw_matrix` answers) named the draws.
-The window now takes the lift out as the field's draws do (`FieldDrawLifts::depth_draw`): none on a
-frame drawn by entry, a depth pull on a clean frame. The walk's tick `31` reads `1` pixel past a
-threshold of `32` (it read `78`).
+### The map01 tree crowns
 
-## The fishing pond rings
+A world-map draw on the window carried its coplanar lift (`legaia_engine_scene::coplanar_draws`)
+in its translation, a fraction of a unit (`-0.75` in `y` on the crowns of `map01`'s walk). No
+whole register holds that, so PSX mode's whole-register path refused the draw and placed it from
+the `f32` matrix. The page takes each placement's lift out of its model (`_liftedModel`) and drew
+from the registers. A per-draw dump of both hosts' clip matrices (`LEGAIA_DIAG_GTE_DRAWS` on the
+window, the page's `play_gte_draw_matrix` answers) identified the draws.
 
-The pond's rings are default-arm parts seated on the water plane (`y = 0`), coplanar with the
-ground cell under them. Retail links a ground cell at `(max SZ >> 5) + 2`, behind the ring's own
-link, so the ring paints over it: a PCSX-Redux film of `minigame_fishing_retail_lure_cast` shows the
-lure's rings bright (TSB `0xC83F`, ABR `1`, packet colour `103`). The page's single-mesh pond carried
-no ground refs, so each cell depth-tested per pixel and the ring failed the test against it; on the
-`fishing` pair's tick `211` the ring was missing on the page alone. The lead's ambient ring
-(TSB `0xC85F`, ABR `2`, colour `31`) subtracts: a film of `minigame_fishing_retail_ready` holds seven
-ambient re-rolls of the dwell timer `0x801D9060` in `1500` vsyncs and no bright ring after any.
+The window now takes the lift out as the field's draws do (`FieldDrawLifts::depth_draw`): none on
+a frame drawn by entry, a depth pull on a clean frame. The walk's tick `31` reads `1` pixel past a
+threshold of `32`, from `78`.
 
-## The Baka floor fan against retail
+### The fishing pond rings
 
-Retail never takes the glow fan through the eye on the intro sweep. RAM dumps of a PCSX-Redux film
+The pond's rings are default-arm parts on the water plane (`y = 0`), coplanar with the ground cell
+under them. Retail links a ground cell at `(max SZ >> 5) + 2`, behind the ring's own link, so the
+ring paints over it. A PCSX-Redux film of `minigame_fishing_retail_lure_cast` shows the lure's
+rings bright (TSB `0xC83F`, ABR `1`, packet colour `103`). The page's single-mesh pond had no
+ground refs, so each cell was depth-tested per pixel and the ring failed the test; on the
+`fishing` pair's tick `211` the ring was missing on the page only.
+
+The lead's ambient ring (TSB `0xC85F`, ABR `2`, colour `31`) subtracts. A film of
+`minigame_fishing_retail_ready` holds seven ambient re-rolls of the dwell timer `0x801D9060` in
+`1500` vsyncs and no bright ring after any.
+
+### The Baka floor fan against retail
+
+On the intro sweep, retail's glow fan never passes through the eye. RAM dumps of a PCSX-Redux film
 played on from `minigame_baka_fighter_retail_attract` (`START`, then `Cross` every 20 vsyncs) at
 vsyncs `198`, `204`, `210` and `216` hold the glow as its `24` `POLY_GT4`s (CLUT `0x7F84`, page
-`0x3F`), centre near `(170, 220)` and the near rim below the screen at `y` up to `442`, none at a
-saturated coordinate. The camera globals are the spin's: yaw `2808`, `3192`, `3576` (`64` a vsync)
-and the eye trio `(200, 1928, 9184)` climbing `4` and `32` a vsync, so the rim's nearest corner
-stays hundreds of units in front of the eye. Retail's draw there is the unclipped quad under
+`0x3F`), with the centre near `(170, 220)`, the near rim below the screen at `y` up to `442`, and
+no saturated coordinate. The camera globals are the spin's: yaw `2808`, `3192`, `3576` (`64` a
+vsync) and the eye trio `(200, 1928, 9184)` climbing `4` and `32` a vsync, so the rim's nearest
+corner stays hundreds of units in front of the eye. Retail draws the unclipped quad with
 screen-linear Gouraud, which both hosts' formulas give while every corner is in front.
 
-The frame retail shows is `320 x 224` inside a `228`-line display: its last four lines are black,
-and a shot is not a `240`-row frame to be scaled onto the port's (resampled to `240` rows, a shot's
-floor reads brighter than it is). At the same camera globals the window's glow disc has retail's
-packets to the pixel: centre `(170, 220)`, the near rim at `(605, 286)`, `(592, 327)` and
-`(575, 253)`, centre colour red `191`, green `159`, blue `127` and rim `6` on both sides. Rows
-`224..239` are frame the hardware never shows
+The frame that retail shows is `320 x 224` inside a `228`-line display whose last four lines are
+black, so a shot must not be scaled to the port's `240` rows; scaled that way, its floor reads
+brighter than it is. At the same camera globals the window's glow disc matches retail's packets to
+the pixel: centre `(170, 220)`, the near rim at `(605, 286)`, `(592, 327)` and `(575, 253)`,
+centre colour red `191`, green `159`, blue `127` and rim `6` on both sides. Rows `224..239` are
+never shown by the hardware
 ([renderer](../../subsystems/renderer/frame-setup.md#the-screen-the-gte-projects-onto-is-320x224-not-320x240)).
 
-The round HUD waits for the spin as retail's does: the spin is cabinet state `0x35`'s body, which
-holds until the yaw passes a full turn, and the HUD is drawn from `0x36` on
-([Baka Fighter](../../subsystems/minigame-baka-fighter.md#duel-hud-fun_801d2afc)); retail's bars are
+The round HUD appears after the spin on both. The spin is cabinet state `0x35`'s body, which holds
+until the yaw passes a full turn, and the HUD is drawn from `0x36` on ([Baka
+Fighter](../../subsystems/minigame-baka-fighter.md#duel-hud-fun_801d2afc)). Retail's bars are
 absent at vsync `231` and up at `234` of the same film.
 
-## A texel tie in the clean frame
+### A texel tie in the clean frame
 
-Beams that sample a two-texel strip of their page (Big Wave's fan, Genocidal Cannon's beam: corners
-`UV (0..1, 241)`, every corner on one `V`) put the truncated `V` on a tie at every fragment. The
-window's `@interpolate(linear)` varying holds a value its corners share exactly; the page carries
-`uv * w` and `w` and divides, which lands a hair under `241` on part of the primitive and reads texel
-row `240` there. PSX mode already read the bias past its half texel; the clean frame reads it too
-(`psx_sample_uv`, `psxSampleUv`), pinned by `the_clean_texel_is_past_the_tie_bias_on_both_hosts`. A
-256th of a texel moves no texel a real UV does not already sit on.
+Beams that sample a two-texel strip of their page (Big Wave's fan, Genocidal Cannon's beam:
+corners `UV (0..1, 241)`, every corner on one `V`) put `V` exactly on a texel boundary at every
+fragment. The window's `@interpolate(linear)` varying keeps a value that all corners share. The
+page carries `uv * w` and `w` and divides, which gives slightly less than `241` on part of the
+primitive and reads texel row `240` there. Both PSX mode and the clean frame therefore add a small
+bias past the half texel (`psx_sample_uv`, `psxSampleUv`), checked by
+`the_clean_texel_is_past_the_tie_bias_on_both_hosts`. A 256th of a texel does not move any texel
+that a real UV is not already on.
 
 <a id="the-minigames-page-has-no-world"></a>
 
 ## Minigames page without a `World`
 
-That page drives the `World`-free rules engines against JS state, so a kernel that hangs off `World`
-reaches two hosts, not three. That is what a `host_only` row there means, and the practical way to
-close the class is to fold the standalone games into the play page.
+The minigames page runs the `World`-free rules engines against JavaScript state, so a function
+that needs a `World` reaches two hosts and not three. A `host_only` row for that page means this.
+Moving the standalone games into the play page would remove the difference.
 
 | Lacks | Because |
 |---|---|
@@ -158,12 +164,12 @@ close the class is to fold the standalone games into the play page.
 | a `World`-side SFX path | It owns its own `Spu`: `LegaiaMinigames::minigame_audio_open_on` builds a `WebAudioOut` on the page's one context once it has had a gesture (`MgSpu` in `site/js/minigame-bgm.js`), reached by `minigame_sfx_cue` and `muscle_tally_voice`. |
 | mixer-side BGM | Its music is a rendered track on an `AudioBufferSourceNode`, by design. |
 
-Every game has the other host one pick away. The Muscle Dome's contest runs in an embedded
+Each game can already run in the play page's engine. The Muscle Dome's contest runs in an embedded
 `play.html` by default (`?minigame=5&embed=1`), and the page's *Run this game in* picker
 (`#mg-host`) opens the slot machine, Baka Fighter, the dance and fishing the same way
 (`ENGINE_SUB`: sub-ids `3`, `4`, `6`, `0`, the field VM's op `0x3E` arm through
-`play_mg_debug_warp`), with this page's own session as the default. What closing the class
-takes from there is per game, not shared:
+`play_mg_debug_warp`), with this page's own session as the default. What remains to move differs
+per game:
 
 | Game | The page's own controls the play page's launch has no parameter for |
 |---|---|
@@ -173,10 +179,10 @@ takes from there is per game, not shared:
 | fishing | the venue (`fishing-venue`: Buma, Vidna), the lure and the rod, every tackle item held |
 | Muscle Dome | the one-foe free-play panel (`muscle-foe`) |
 
-Each row is a launch parameter the play page's query would have to take (as `course`, `level`
-and `lead` already are for the dome), plus the embedded frame's save state: it runs a
-fresh session of its own, apart from the page's save bar (`minigame-saves.js`). With those two,
-the standalone sessions and their `host_only` rows can go.
+Each row is a launch parameter that the play page's query would need (as `course`, `level` and
+`lead` already are for the dome). The embedded frame would also need the page's save state, since
+it runs a new session apart from the page's save bar (`minigame-saves.js`). After that, the
+standalone sessions and their `host_only` rows can be removed.
 
-It alone draws the dome's command ring as chips (the cross-out X is `FUN_801DBC30`, placed as
-`battle_party_panel::cross_out_mark`); the play hosts present the dome's selection as text rows.
+Only this page draws the dome's command ring as chips (the cross-out X is `FUN_801DBC30`, placed
+as `battle_party_panel::cross_out_mark`); the play hosts show the dome's selection as text rows.
