@@ -1,12 +1,12 @@
 # ANM animation container
 
-The keyframe animation container for **field actors**: the party's walk and idle clips, every NPC's clips, door swings and other animated props. A clip is a rigid per-object animation: one 8-byte translation + rotation entry per TMD object ("bone") per frame.
+ANM is the keyframe animation container of the field. The party's walk and idle clips, every NPC's clips, door swings and other animated props use it. A clip is a rigid per-object animation: one 8-byte translation and rotation entry per TMD object (a "bone" on this page) per frame.
 
-It is not the only animation format on the disc, and picking the wrong one is the usual mistake:
+Two other animation formats exist on the disc, and one label is misleading:
 
 - Battle monsters use a 9-byte packed stream inside the monster archive: [monster animation](monster-animation.md).
-- The party's *battle* poses come from the player battle files' own streams: [battle-data-pack](battle-data-pack.md#battle-animations-record0).
-- The dispatcher's type byte is crossed with its label. Clip banks arrive as asset type **`0x05`** (labelled "MOVE", buffer `_DAT_8007B888`). Type `0x06` (labelled "ANM", buffer `_DAT_8007B7C8`) holds the scene's CLUT-walk table ([`asset-type.md`](asset-type.md#type-table)).
+- The party's battle poses come from the player battle files' own streams: [battle-data-pack](battle-data-pack.md#battle-animations-record0).
+- The dispatcher's type labels are swapped. Clip banks arrive as asset type **`0x05`** (labelled "MOVE", buffer `_DAT_8007B888`). Type `0x06` (labelled "ANM", buffer `_DAT_8007B7C8`) holds the scene's CLUT-walk table ([`asset-type.md`](asset-type.md#type-table)).
 
 Parsers: `legaia_actor_formats::player_anm` (the disc-pinned record layout, sampler and blender) and `crates/anm` (the outer container, the allocator preamble, CLI sweeps).
 
@@ -65,12 +65,12 @@ The **party field-locomotion clip set** ships as section 1 of the PROT `0874_bef
 Within a character bank:
 
 - Slot 0 is the walk. A live pad-driven capture (`scripts/pcsx-redux/autorun_locomotion_clip_pin.lua`: hold a D-pad direction in town01 free-roam and sample `player+0x4C` per field tick) shows the pointer switch record 1 → record 0 while moving and back on stop, in both directions. No separate turn clip fires.
-- **Slot 1 is the standing idle** (10 bones x 15 frames). In the town01 anchor the three party actors sit at Vahn = record 1, Noa = 8, Gala = 15, and the savepoint at record 21. Frame 0 of the idle is the character's field rest-pose assembly transform.
-- **Slots 2..6** (10 / 8 / 8 / 4 / 3-frame clips) are a run / interaction family whose per-slot roles are not capture-pinned. A longer capture (`scripts/pcsx-redux/autorun_locomotion_run_pin.lua`: 15 s of held-pad walking plus direction + Square / Circle chords) never moves the pointer off the walk record, so none is a held-pad "run" there.
+- Slot 1 is the standing idle (10 bones x 15 frames). In the town01 anchor the three party actors sit at Vahn = record 1, Noa = 8, Gala = 15, and the savepoint at record 21. Frame 0 of the idle is the character's field rest-pose assembly transform.
+- Slots 2..6 (10 / 8 / 8 / 4 / 3-frame clips) are a run / interaction family whose per-slot roles are not capture-pinned. A longer capture (`scripts/pcsx-redux/autorun_locomotion_run_pin.lua`: 15 s of held-pad walking plus direction + Square / Circle chords) never moves the pointer off the walk record, so none is a held-pad "run" there.
 
 The select byte at `player+0x5C` reads only `1` (walking, record 0) and `2` (idle, record 1) across that capture: `id = record + 1`, the same shape as the battle bank's display ids.
 
-The bone count is the **runtime-capped 10**. The consuming actor's object-pointer table at `actor[+0x44]` (`[u32 count][ptr x count]`, built by `FUN_80024D78` off the pool TMD: `count = *(tmd+8)`, object `i` = `tmd + 0xC + i*0x1C`) must have `count` equal to the record's bone count, or `FUN_8001B964` skips the draw. Bone `i` drives TMD object `i`. The disc pack ships `nobj = 12`; groups 10 / 11 are equipment-swap templates that never render ([`character-mesh.md`](character-mesh.md)).
+The bone count is 10, the number of objects the runtime animates. The consuming actor's object-pointer table at `actor[+0x44]` (`[u32 count][ptr x count]`, built by `FUN_80024D78` off the pool TMD: `count = *(tmd+8)`, object `i` = `tmd + 0xC + i*0x1C`) must have `count` equal to the record's bone count, or `FUN_8001B964` skips the draw. Bone `i` drives TMD object `i`. The disc pack ships `nobj = 12`; groups 10 / 11 are equipment-swap templates that never render ([`character-mesh.md`](character-mesh.md)).
 
 This walk is the **town** walk only. On a kingdom world map the pad step stores the scene-sentinel base `99`, so the overworld walk binds body `leader` of the kingdom's own ANM bank (three 10-part clips, byte-identical across the kingdoms; see [`world-map-overlay.md`](world-map-overlay.md#per-kingdom-clip-inventory)). The standing idle there is still this bank's slot 1.
 
@@ -92,16 +92,14 @@ Byte-equality against the live clip bank in the [`v0_1_pre_battle_tetsu`](../../
 | `0408` | bubu1 | 2 | 70 | 87,844 |
 | `1203` | other5 | 2 | 30 | 87,684 (battle form) |
 
-The field-form bundles carry 69-72 records. Other scenes either hold a smaller bank or resolve to one of these.
-
-**A stream-borne bank.** A scene whose MAN arrives in a DATA_FIELD stream can ship its clip bank the same way: as the stream's type-`0x05` chunk, stored raw (the stream walker hands every chunk to the dispatcher with `copy_only = 1`). `rikuroa` is the case: its 72-record bank is the type-`0x05` chunk of PROT 157, between the MAN (type `0x03`) and the type-`0x07` chunk, and no entry of its block holds a container with an ANM section. One resolver serves every host: `legaia_actor_formats::player_anm::find_scene_bundle`, through `engine-scene::npc_catalog::scene_anm_bundle`, tries the container sections first (entry-major), then a stream chunk.
+The field-form bundles carry 69-72 records. Other scenes either hold a smaller bank or resolve to one of these. A scene whose MAN arrives in a DATA_FIELD stream can store its bank in that stream ([case notes](#case-notes)).
 
 <a id="which-clip-an-npc-plays"></a>
 
 ### NPC clip selection
 
 - The MAN placement header's `anim_id` byte = bundle record index + 1 (`0` = no clip), installed into the actor's `+0x5C` halfword at spawn. See [`script-vm/man-format.md`](../subsystems/script-vm/man-format.md#placement-header-model--animation-resolution).
-- The header only seeds the word. The record's spawn prologue runs before the first drawn frame and can rewrite it. Every save crystal (`model 0xF3`) ships header anim `0` and its prologue sets `22`, the locomotion bundle's savepoint clip (record 21); a retail `conc_field_card_boot` capture shows that at the crystal actor's `+0x5C` with draw kind `1`.
+- The header gives the initial value only. The record's spawn prologue (its first script ops) runs before the first drawn frame and can rewrite it. Every save crystal (`model 0xF3`) ships header anim `0` and its prologue sets `22`, the locomotion bundle's savepoint clip (record 21); a retail `conc_field_card_boot` capture shows that at the crystal actor's `+0x5C` with draw kind `1`.
 - Both play hosts pose a placement from the live word (`World::field_npc_live_anim`) and fall back to the header byte only when no channel owns the slot.
 - A placement whose live word is still `0` when the host binds it takes its first clip from a later ANIMATE cue (`rikuroa`'s party Noa, posed by a cutscene's `A2 10 18`). Both hosts keep every drawn placement as a clip target and cut its mesh to the cue's clip bone count then.
 - The bank a clip id names, at the spawn binding as at every cue, is the actor's live party-bank bit (`World::npc_clip_party_bank`), not its spawn class.
@@ -123,7 +121,7 @@ PROT `1203_other5` is the battle-form animation set **for the PROT 1204 pack's o
 
 Roles within a bank, pinned through the Baka Fighter duel's display-anim ids: `0` idle, `1..=3` the three attacks, `4` the special, `5..=7` the hit / knockdown family, `8` the win flourish (the match-result pose).
 
-The combat tick stores `base + k` at `actor + 0x5C` (`base = fighter_id * 9`), and the anim player resolves the id **through the container header**: `container + id*4` reads word `id`, where word 0 is the record count and word `d` is `offsets[d-1]`. So display id `base + k` lands on bank record `k - 1`. Derivation and disassembly cites: `legaia_minigame_formats::baka_opponents::action_slot_label` (`party_bank_record_label` for the absolute-record view) and [`minigame-baka-fighter.md` § Player input + actions](../subsystems/minigame-baka-fighter.md#player-input--actions).
+The combat tick stores `base + k` at `actor + 0x5C` (`base = fighter_id * 9`), and the animation player resolves the id through the container header: `container + id*4` reads word `id`, where word 0 is the record count and word `d` is `offsets[d-1]`. So display id `base + k` lands on bank record `k - 1`. Derivation and disassembly cites: `legaia_minigame_formats::baka_opponents::action_slot_label` (`party_bank_record_label` for the absolute-record view) and [`minigame-baka-fighter.md` § Player input + actions](../subsystems/minigame-baka-fighter.md#player-input--actions).
 
 ## Per-(bone, frame) 8-byte encoding
 
@@ -164,10 +162,10 @@ Frame 0 of an idle clip is the rest-pose assembly transform: it places each TMD 
 
 It writes `actor+0x4C = pack_base + offsets[id]`, rebinding whenever the requested id `actor+0x5C` differs from the bound id `actor+0x5E`. A rebind resets the cursor and selects draw kind `actor[+0x56] = 1`. A retail `rikuroa` capture holds that scene's bank at `_DAT_8007B888`.
 
-Two routines that look like clip entry points are not:
+Two routines store to the clip pointer but do not bind clips:
 
-- **`FUN_80024CFC` (formerly `play_anm_by_id`)** reads the type-`0x06` buffer `_DAT_8007B7C8 + (id*4) + 4`, stores `base + offset` in `actor[+0x4C]`, and writes `0xB` to `actor[+0x56]` and `100` to `actor[+0x68]`. State `0xB` in the per-actor tick `FUN_8001ADA4` is the CLUT-walk step (per-entry frame counter plus a 16x1 `MoveImage` per frame, `case 0xb` of `8001ada4.txt`), so it spawns palette-cycling walkers ([`field-ambient-fx.md`](../subsystems/field-ambient-fx.md)).
-- **Field-VM op `0x34` sub-op 3** hands a record to `FUN_800252EC`, which installs a move-VM stager record into the same `actor[+0x4C]` slot ([`scene-bundles.md`](scene-bundles.md#scene_event_scripts---prescript-only)).
+- `FUN_80024CFC` (called `play_anm_by_id` in older notes) reads the type-`0x06` buffer `_DAT_8007B7C8 + (id*4) + 4`, stores `base + offset` in `actor[+0x4C]`, and writes `0xB` to `actor[+0x56]` and `100` to `actor[+0x68]`. State `0xB` in the per-actor tick `FUN_8001ADA4` is the CLUT-walk step (per-entry frame counter plus a 16x1 `MoveImage` per frame, `case 0xb` of `8001ada4.txt`), so it spawns palette-cycling walkers ([`field-ambient-fx.md`](../subsystems/field-ambient-fx.md)).
+- Field-VM op `0x34` sub-op 3 hands a record to `FUN_800252EC`, which installs a move-VM stager record into the same `actor[+0x4C]` slot ([`scene-bundles.md`](scene-bundles.md#scene_event_scripts---prescript-only)).
 
 <a id="playback-the-frame-cursor"></a>
 
@@ -183,7 +181,7 @@ The cursor `actor+0x68` is in **1/16-frame units**: `FUN_8001B964` poses from `f
 | `0x0100` | End latch, set by the tick on reaching either end |
 | `0x0200` | Restart request, consumed by the next tick |
 
-Scripts drive all of it through the field-VM ops `0x22 <id>` (SET_ANIM), `0x2B` / `0x2C` / `0x2D` (set / clear / spin on a bit of `actor+0x62`), `0x4C` nibble-4 sub-1 (the rate) and `0x4C` nibble-3 sub-5 / sub-6 (the two pose snaps). This is what swings a town's house doors open; see [`field-locomotion/object-records.md`](../subsystems/field-locomotion/object-records.md#the-door-swing-how-a-bind-script-drives-the-clip). Engine port: `legaia_engine_scene::field_env::PropAnim`.
+Scripts control these through the field-VM ops `0x22 <id>` (SET_ANIM), `0x2B` / `0x2C` / `0x2D` (set / clear / spin on a bit of `actor+0x62`), `0x4C` nibble-4 sub-1 (the rate) and `0x4C` nibble-3 sub-5 / sub-6 (the two pose snaps). A town's house doors open this way; see [`field-locomotion/object-records.md`](../subsystems/field-locomotion/object-records.md#the-door-swing-how-a-bind-script-drives-the-clip). Engine port: `legaia_engine_scene::field_env::PropAnim`.
 
 The driver reads four header bytes (`ghidra/scripts/funcs/800204f8.txt`): the bone count at clip `+0`, the gate at `+1`, the frame count at `+2` and the divisor at `+6`.
 
@@ -205,22 +203,18 @@ high byte varies, was not watched. Grade `disassembly` + `capture`.
 
 ### Frame blending
 
-`FUN_8001BE80` is not a pure per-entry decoder. Called once per part from `FUN_8001B964`'s loop (`a0` = actor, `a1` = the part's entry at the current frame, `a2` = the bound clip `actor+0x4C`, `a3` = the part index), it reads **two** entries and blends them.
+The decoder `FUN_8001BE80` also blends. Called once per part from `FUN_8001B964`'s loop (`a0` = actor, `a1` = the part's entry at the current frame, `a2` = the bound clip `actor+0x4C`, `a3` = the part index), it reads two entries and blends them.
 
-- **The gate** is clip byte `+1` bit 0, tested at `0x8001BF70` for the translations and at `0x8001C0EC` for the angles. Clear, the current entry is emitted as decoded. It is the **same bit** the clip tick tests to select its scaled step (`lbu v0,0x1(a1)` at `0x800205B4`), so a clip either both scales its step and blends, or does neither.
-- **The fraction** is the cursor's low nibble, `actor+0x68 & 0xF` (`0x8001BFFC`).
-- **The next entry** (`0x8001BEAC..0x8001BF00`): while `(i16)actor+0x68 >> 4 < frame_count - 1` it is `entry + a2[0]*8`, the same part one frame later. On the last frame it is the entry itself when the clamp bit `actor+0x62 & 8` is set, and otherwise `*(actor+0x4C) + part*8 + 8`, the part's frame-0 entry (the loop wrap). The blend always runs toward frame + 1, including while the cursor counts down in reverse.
-- **Translations** lerp as `cur + (((next - cur) * frac) >> 4)` on the sign-extended 16-bit values (`0x8001BFF0..0x8001C06C`; `sra`, so a negative delta floors), stored with `sh`.
-- **Angles** go through the interpolator `FUN_8001D088` with `from` = the next entry's angle and `to` = the current one (`0x8001C100..0x8001C154`). It returns `(to + ((from - to) * frac >> 4)) & 0xFFF` after two **sequential** short-arc guards (`0x8001D090..0x8001D0B8`): add a turn to `to` when `from - to >= 0x800`, then add a turn to `from` when the *updated* `to - from >= 0x800`. An input exactly half a turn apart fires both and they cancel, so that case resolves forward.
-- **The Euler-flip retry.** Before the three angle calls the blender zeroes `_DAT_8007BD28` (`0x8001C11C`). Each call adds its unwrapped `|from - to|` to it and journals its unwrapped `(from, to)` pair into the 8-byte-stride slot table at `0x800891A8` (slot = axis). If the sum exceeds `0xC00` (`slti v1,v1,0xc01` at `0x8001C164`) the three angles are blended **again** from the journal, against the next frame's equivalent Euler triple `(x + 0x800, -(y + 0x800), z + 0x800)` (`0x8001C170..0x8001C1CC`): the same Z-Y-X orientation by a shorter total path. The counter and the journal are part of the transform, not bookkeeping.
+- Gate: clip byte `+1` bit 0, tested at `0x8001BF70` for the translations and at `0x8001C0EC` for the angles. Clear, the current entry is emitted as decoded. The clip tick tests the same bit to select its scaled step (`lbu v0,0x1(a1)` at `0x800205B4`), so a clip that blends also scales its step.
+- Fraction: the cursor's low nibble, `actor+0x68 & 0xF` (`0x8001BFFC`).
+- Next entry (`0x8001BEAC..0x8001BF00`): while `(i16)actor+0x68 >> 4 < frame_count - 1` it is `entry + a2[0]*8`, the same part one frame later. On the last frame it is the entry itself when the clamp bit `actor+0x62 & 8` is set, and otherwise `*(actor+0x4C) + part*8 + 8`, the part's frame-0 entry (the loop wrap). The blend always runs toward frame + 1, including while the cursor counts down in reverse.
+- Translations: interpolated as `cur + (((next - cur) * frac) >> 4)` on the sign-extended 16-bit values (`0x8001BFF0..0x8001C06C`; `sra`, so a negative delta floors), stored with `sh`.
+- Angles: passed through the interpolator `FUN_8001D088` with `from` = the next entry's angle and `to` = the current one (`0x8001C100..0x8001C154`). It returns `(to + ((from - to) * frac >> 4)) & 0xFFF` after two **sequential** short-arc guards (`0x8001D090..0x8001D0B8`): add a turn to `to` when `from - to >= 0x800`, then add a turn to `from` when the *updated* `to - from >= 0x800`. An input exactly half a turn apart fires both and they cancel, so that case resolves forward.
+- Euler-flip retry: before the three angle calls the blender zeroes `_DAT_8007BD28` (`0x8001C11C`). Each call adds its unwrapped `|from - to|` to it and journals its unwrapped `(from, to)` pair into the 8-byte-stride slot table at `0x800891A8` (slot = axis). If the sum exceeds `0xC00` (`slti v1,v1,0xc01` at `0x8001C164`) the three angles are blended **again** from the journal, against the next frame's equivalent Euler triple `(x + 0x800, -(y + 0x800), z + 0x800)` (`0x8001C170..0x8001C1CC`): the same Z-Y-X orientation reached by a shorter total rotation. The counter and the journal therefore affect the pose.
 
-Results are written to scratchpad `0x1F8002C0` (`T` at `+0x0..0x6`, angles at `+0x8..0xE`) before the GTE load. At `frac == 0` every lane returns the current entry exactly, the flip retry included, so a whole-frame cursor poses exactly as the single-entry decode.
-
-**Census.** 2243 of the 3634 records the ANM detector finds across every PROT entry carry the gate, spread over 78 entries; 1560 of those use step divisor `4`. It is set per clip, not by record index: 327 of the 755 records at index `0..=8` carry it and 963 of those at `9+` do not. `crates/actor-formats/tests/player_anm_sampler_real.rs` prints the census and checks every keyframe of every record against the single-entry decode.
+Results are written to scratchpad `0x1F8002C0` (`T` at `+0x0..0x6`, angles at `+0x8..0xE`) before the GTE load. At `frac == 0` every lane returns the current entry exactly, the flip retry included, so a cursor on a whole frame gives the same pose as the single-entry decode.
 
 Cadence: the gate also slows the clip. The step for a gated clip is `(rate * 2 + div - 1) / div` (`0x800205C8..0x800205E0`), against the plain `rate` otherwise, and the result is multiplied by the frame step `DAT_1F800393` (`0x80020654..0x80020690`). At the field rate `8` that is `16 / 8 / 6 / 4 / 3` sixteenths for divisors `1 / 2 / 3 / 4 / 6`, so the divisor-4 clips run at half the ungated speed and the blender fills the ticks in between.
-
-A live capture on the Rim Elm free-roam state (`scripts/pcsx-redux/autorun_gated_clip_step.lua`, 600 vsyncs, 62 actors) matches the rule on every call it could check: 7796 of 7796 ungated calls, 1690 of 1690 gated divisor-2 calls and 3969 of 3969 gated divisor-4 calls, all at frame step `2`. Calls that rebound the clip, held, restarted or ran reversed are left out.
 
 ### Engine port
 
@@ -249,7 +243,7 @@ A live capture on the Rim Elm free-roam state (`scripts/pcsx-redux/autorun_gated
 
 The compares are `beq` / `bne` against `+0x5A` at `0x80021E7C` / `0x80021E88` (`2` / `6`), `0x80021FAC` (`5`), `0x800226E0` (`3`), `0x80022C28` (`7`), `0x80022CC0` (`4`) and `0x80022F04` (`6`); see `ghidra/scripts/funcs/80021df4.txt`.
 
-The span `0x800228B8..0x80022B80` is the **default motion block**, not a kind handler. Kinds `3` and `5` skip it (`beq` to `0x80022B80` at `0x800228A8` / `0x800228B0`). It steps the rotation banks `+0x24..+0x28 += +0x80..+0x84`, the position, and the `+0x72` / `+0x7A` / `+0x78` channels by the rates at `+0x92` / `+0x94` / `+0x90`.
+The span `0x800228B8..0x80022B80` is the default motion block and belongs to no single kind. Kinds `3` and `5` skip it (`beq` to `0x80022B80` at `0x800228A8` / `0x800228B0`). It steps the rotation banks `+0x24..+0x28 += +0x80..+0x84`, the position, and the `+0x72` / `+0x7A` / `+0x78` channels by the rates at `+0x92` / `+0x94` / `+0x90`.
 
 Engine side: `crates/engine-vm`'s `DispatchByte` enum is the typed view (`DispatchByte::from_byte`, `handled_natively`). The per-arm physics tick (position / velocity / acceleration, the kind-`5` SFX emitter, the kind-`4` and kind-`7` render submissions) is ported in [`crates/engine-vm/src/actor_tick.rs`](../../crates/engine-vm/src/actor_tick.rs) and surfaces cross-cutting effects as `TickEvent`. Per-arm breakdown: [actor-vm.md](../subsystems/actor-vm.md#per-arm-physics-tick).
 
@@ -257,7 +251,7 @@ Engine side: `crates/engine-vm`'s `DispatchByte` enum is the typed view (`Dispat
 
 ### Kind 6: two-pose tween record
 
-For a kind-`6` actor, `actor[+0x4C]` points at a **runtime record the tick rewrites every frame**: a one-frame clip in the ordinary 8-byte encoding, followed by the two poses it is tweened from. With `N = *(actor[+0x44])` (the object count):
+For a kind-`6` actor, `actor[+0x4C]` points at a record in RAM that the tick rewrites every frame: a one-frame clip in the ordinary 8-byte encoding, followed by the two poses it is tweened from. With `N = *(actor[+0x44])` (the object count):
 
 | Offset | Size | Content |
 |---|---|---|
@@ -359,6 +353,16 @@ When the dispatcher (`FUN_8001F05C` case 5) loads the clip bundle, the malloc'd 
 | `+0x10` | payload |
 
 `crates/anm::peel_preamble` strips it; the on-disc form has no preamble.
+
+## Case notes
+
+Counts over the disc and captures that support the rules above.
+
+2243 of the 3634 records the ANM detector finds across every PROT entry carry the gate, spread over 78 entries; 1560 of those use step divisor `4`. The gate is set per clip and does not follow the record index: 327 of the 755 records at index `0..=8` carry it and 963 of those at `9+` do not. `crates/actor-formats/tests/player_anm_sampler_real.rs` prints the census and checks every keyframe of every record against the single-entry decode.
+
+A live capture on the Rim Elm free-roam state (`scripts/pcsx-redux/autorun_gated_clip_step.lua`, 600 vsyncs, 62 actors) matches the rule on every call it could check: 7796 of 7796 ungated calls, 1690 of 1690 gated divisor-2 calls and 3969 of 3969 gated divisor-4 calls, all at frame step `2`. Calls that rebound the clip, held, restarted or ran reversed are left out.
+
+Most scenes store their clip bank in the asset bundle. A scene whose MAN arrives in a DATA_FIELD stream can store it there instead, as the stream's type-`0x05` chunk, stored raw (the stream walker hands every chunk to the dispatcher with `copy_only = 1`). `rikuroa` does this. Its 72-record bank is the type-`0x05` chunk of PROT 157, between the MAN (type `0x03`) and the type-`0x07` chunk, and no entry of its block holds a container with an ANM section. In the port, `legaia_actor_formats::player_anm::find_scene_bundle`, called through `engine-scene::npc_catalog::scene_anm_bundle`, tries the container sections first (entry-major), then a stream chunk.
 
 ## See also
 
