@@ -27,7 +27,7 @@
 </section>
 
 <section class="doc-section" id="padback">
-  <h2>Why the slot stride is the whole trick</h2>
+  <h2>Slot stride</h2>
   <p>The slack comes from the archive, not from the compressor. The project's packer is not a bit-exact clone of Sony's, so a re-packed stream does not come out at the original's length, and an edited record can compress to more bytes than the one it replaces. The fixed slot has enough padding to absorb a <em>longer</em> stream. The decoded record length never changes; the slot stride never changes; the edit stays a pure same-size overwrite.</p>
   <figure class="overlay-strip">
     <svg viewBox="0 0 880 220" width="100%" style="max-width:880px" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="Two rows: the original slot holds a size word, Sony's LZS stream and padding; the re-packed slot holds the same size word, a stream shown slightly longer, and less padding, inside the same fixed 0x14000 stride">

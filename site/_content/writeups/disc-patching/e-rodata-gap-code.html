@@ -87,7 +87,7 @@
 </section>
 
 <section class="doc-section" id="zero-not-dead">
-  <h2>"Zero is not dead"</h2>
+  <h2>Checking that zero bytes are unused</h2>
   <p>The obvious test for a home - "find a run of zero bytes" - is wrong. A region can be solid zero in the file and still be <strong>read at runtime</strong>, because it is the unused padding of a table the game indexes by id: ask for an entry past the real end and the reader walks straight into the injected bytes.</p>
   <figure class="overlay-strip">
     <svg viewBox="0 0 880 250" width="100%" style="max-width:880px" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="Top strip: three real table entries followed by a zero region holding the injected routine; an index arrow past the table's end reads the routine as data. Bottom strip: a region no instruction reads, the only safe home">
@@ -125,7 +125,7 @@
 </section>
 
 <section class="doc-section" id="gap-map">
-  <h2>The contended resource</h2>
+  <h2>Space shared between patches</h2>
   <p>Every code-hook feature and two data blobs share one 1028-byte run, and four small verified-dead regions hold the rest. The first of the four, arena 1, is the top 256 bytes of the run itself; the other three sit elsewhere in the executable. Each tenant guards its slot as all-zero, so they compose - but the space is finite, and that ceiling is why a whole interactive screen goes elsewhere (<a href="f-overlay-dead-region.html">tier F</a>).</p>
   <table class="layout">
     <thead><tr><th>VA</th><th>Tenant</th><th>Size</th><th>Kind</th></tr></thead>
@@ -178,9 +178,9 @@
   <summary>Details: the R3000 traps (the PlayStation's CPU)</summary>
   <div class="disclosure-body">
     <ul>
-      <li><strong>Load-delay slot.</strong> A value loaded by <code>lw</code> is not usable in the very next instruction; a replayed displaced pair that depended on that spacing must keep it.</li>
-      <li><strong>Jump alignment.</strong> <code>j</code> drops the target's low two bits, so a routine placed at an unaligned zero-run start jumps into the middle of a word. Every routine VA is rounded up to a word boundary; only byte-addressed data may sit unaligned.</li>
-      <li><strong>Capturable set at patch time.</strong> No retail field says "this enemy is a Seru", so the shiny allowlist is built from the disc's own monster names - every enemy named after a player Seru-magic - and baked into a bitmap the setup routine indexes by id.</li>
+      <li>Load-delay slot: a value loaded by <code>lw</code> is not usable in the very next instruction; a replayed displaced pair that depended on that spacing must keep it.</li>
+      <li>Jump alignment: <code>j</code> drops the target's low two bits, so a routine placed at an unaligned zero-run start jumps into the middle of a word. Every routine VA is rounded up to a word boundary; only byte-addressed data may sit unaligned.</li>
+      <li>Capturable set at patch time: no retail field says "this enemy is a Seru", so the shiny allowlist is built from the disc's own monster names - every enemy named after a player Seru-magic - and baked into a bitmap the setup routine indexes by id.</li>
     </ul>
     <p>The from-scratch engine pays none of this: there the same feature is a set of <code>(character, spell)</code> pairs and a <code>&times;1.35</code> in the damage kernel.</p>
   </div>

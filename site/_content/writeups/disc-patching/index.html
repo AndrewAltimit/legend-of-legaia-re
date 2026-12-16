@@ -1,6 +1,6 @@
 <header class="page-header">
   <div class="breadcrumb"><a href="../../index.html">home</a> &middot; <a href="../index.html">write-ups</a> &middot; disc patching</div>
-  <h1>Patching a sealed disc</h1>
+  <h1>Disc patching</h1>
   <p class="lede">A randomizer seed changes what a chest holds, what a monster drops, where a door leads and what a shop sells - on a retail disc that ships no source, no SDK and no extension points. Every one of those changes is one of seven <strong>injection techniques</strong>, and the techniques form a ladder: from same-size byte edits, through editing inside compression and rewriting bytecode, up to hand-assembled MIPS hosted in an overlay's dead space. This series walks the ladder one rung per page.</p>
 </header>
 
@@ -97,7 +97,7 @@
 </section>
 
 <section class="doc-section" id="tiers">
-  <h2>What each tier buys, and what it costs</h2>
+  <h2>Uses and limits of each tier</h2>
   <p>A tier is chosen by what has to change, not by preference: each one exists because the tier below it could not make some edit. The price of going up is in the third column - what has to be reverse engineered or built before the first byte moves - and the fourth says where the technique stops, which is where the next tier starts.</p>
   <table>
     <thead><tr><th>Tier</th><th>What it lets you change</th><th>What it needs first</th><th>Where it stops</th></tr></thead>
@@ -131,7 +131,7 @@
 </section>
 
 <section class="doc-section" id="foundation">
-  <h2>Three capabilities the preservation track never needed</h2>
+  <h2>New capabilities</h2>
   <p>The asset-preservation half of the project only <em>reads</em> the disc. Writing one back needs three pieces, and every mod stands on them.</p>
   <table>
     <thead><tr><th>Capability</th><th>Module</th><th>Why</th></tr></thead>
@@ -144,11 +144,11 @@
 </section>
 
 <section class="doc-section" id="editing-model">
-  <h2>The editing model: same-size, except when it can't be</h2>
+  <h2>Editing model</h2>
   <ul>
-    <li><strong>In place.</strong> Each target sits in a fixed slot with slack (a monster's <code>0x14000</code>-byte slot) or is a fixed-width table field, so the patch is a byte overwrite plus a sector re-encode. No offset anywhere moves.</li>
-    <li><strong>Relocate.</strong> When the edit itself changes a byte count, the <a href="../../formats/man-relocation.html">MAN relocation engine</a> rebuilds the decompressed script, fixes every disturbed offset, and recompresses into the asset's original footprint - or leaves the scene vanilla.</li>
-    <li><strong>Either way the disc's total size never changes</strong>, which is what makes a PPF patch a complete description of the edit.</li>
+    <li>In place: each target sits in a fixed slot with slack (a monster's <code>0x14000</code>-byte slot) or is a fixed-width table field, so the patch is a byte overwrite plus a sector re-encode. No offset anywhere moves.</li>
+    <li>Relocate: when the edit itself changes a byte count, the <a href="../../formats/man-relocation.html">MAN relocation engine</a> rebuilds the decompressed script, fixes every disturbed offset, and recompresses into the asset's original footprint - or leaves the scene vanilla.</li>
+    <li>Either way the disc's total size never changes, which is what makes a PPF patch a complete description of the edit.</li>
   </ul>
 </section>
 

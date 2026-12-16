@@ -58,14 +58,14 @@
     <li>The content shape matches the <a href="scene-bundles.html">scene_vab_stream</a> BGM wrapper (VAB + SEQ); only the container differs: type-2-terminated streaming chunks here, the chunk0-prefixed form there.</li>
   </ul>
   <aside class="callout callout-trap">
-    <p class="callout-title">Same walker, different terminator</p>
+    <p class="callout-title">Terminator</p>
     <p>The chunk walker is the one the <a href="data-field.html">DATA_FIELD</a> dispatcher models, but <code>FUN_8001FE70</code> ends on a type-<code>0x02</code> chunk (non-zero size) where the DATA_FIELD walker <code>FUN_8002541C</code> ends on a zero-size header - so the DATA_FIELD parser mis-reads a <code>.dpk</code>. Use <code>legaia_container_formats::parse_streaming_with(buf, max, StreamTerminator::TypeTwo)</code>.</p>
   </aside>
   <h3 id="dpk-consumer">Readers</h3>
   <p><code>FUN_8001FA88</code> loads the per-scene <code>.dpk</code> into the caller's buffer (<code>param_3</code>) and does not read it. The consumer is <code>FUN_8001FE70</code>, which battle init <code>FUN_800513F0</code> calls on that same buffer right after the load (<code>ghidra/scripts/funcs/800513f0.txt:405-413</code> passes <code>gp[0xA8C]</code> to both).</p>
   <p><code>FUN_8001FE70</code> (<code>ghidra/scripts/funcs/8001fe70.txt</code>) is the generic streaming-chunk walker: type <code>1</code> goes to <code>FUN_800198E0</code>, type <code>2</code> is the terminator. Against the disc, PROT <code>0877</code> (<code>sound_data2</code>) walks cleanly as <code>[type 0: 0x2820][type 1: 0x1BA90][type 2: terminator]</code>, and the type-<code>2</code> marker lands inside the file.</p>
   <aside class="callout callout-trap">
-    <p class="callout-title">The loader's hardcoded <code>0x37A</code> is not the <code>.dpk</code></p>
+    <p class="callout-title">The constant <code>0x37A</code> in the loader</p>
     <p>Raw TOC <code>0x37A</code> is extraction 888, which is <a href="bse-dat.html#when"><code>bse.dat</code></a>, and that load is on the retail branch. It sits in the same PROT block but does not tie the <code>.dpk</code> file name to it. The <code>.dpk</code> is the routine's other load, <code>param_1 + 5</code>.</p>
   </aside>
   <p>Tests (disc-gated): <code>sound_pack_stream_real</code> pins the clean type-2 walk of PROT <code>0877</code>; <code>sound_pack_vab_seq_real</code> pins the VAB + SEQ reconstitution. The decoder is <code>legaia_container_formats::sound_pack</code> (<code>crates/container-formats/src/sound_pack.rs</code>).</p>
@@ -92,7 +92,7 @@
     </tbody>
   </table>
   <aside class="callout callout-trap" id="not-a-sound-consumer">
-    <p class="callout-title">A graphics routine that looks like a sound consumer</p>
+    <p class="callout-title"><code>FUN_8001FE70</code></p>
     <p>A third routine the locator flags, <code>FUN_8001EBEC</code>, reads <code>_DAT_8007B824</code> and the tables at <code>0x8007B3A4</code> / <code>0x8007B3A8</code>. It is not an extension dispatcher and not part of the sound subsystem: it is the character-TMD equipment-conditional group-transform swap, a graphics function.</p>
     <p>The eight bytes are its per-character selector tables: 3 equip-condition offsets at <code>0x8007B3A4</code> and 3 group indices at <code>0x8007B3A8</code>. It reads the loaded battle-character TMD pointers from <code>DAT_8007C018[_DAT_8007B824 + 0..2]</code>, where <code>_DAT_8007B824</code> is the party base index, and copies group transforms. See <a href="character-mesh.html#10-group-cap--equipment-conditional-swap">character-mesh</a> and <a href="#how-we-know">evidence</a>.</p>
   </aside>
@@ -141,7 +141,7 @@
   </div>
   <p>The loader (<code>ghidra/scripts/funcs/8001fa88.txt</code>) reads <code>count = *(u16 *)(bse_base + 2)</code> and computes <code>gp[0x678] = bse_base + (count &amp; ~1)</code>, written in the code as <code>(count/2)*2</code>. So <code>gp[0x678] = base + (word@2 &amp; ~1)</code>: the <code>&gt;&gt;1 &hellip; *2</code> is a round-to-even of a byte offset, not a division of the data and not a record-count divisor.</p>
   <aside class="callout callout-trap">
-    <p class="callout-title">"two sections" overstates the split</p>
+    <p class="callout-title">Section count</p>
     <p><code>@2</code> is <code>4</code> in both retail carriers, so the "second section" is simply the record table and nothing precedes it but the header. What follows the table in entry 888 belongs to a different file - a foreign VAB tone table left in the sector (<a href="bse-dat.html#residue">bse.dat &sect; residue</a>).</p>
   </aside>
   <p>The pointer indexes the battle-loaded bank, not the per-scene <code>.dpk</code>. The records use the <a href="sfx-table.html#ids-above-0x200">SFX descriptor</a> columns, for cue ids <code>&ge; 0x200</code>.</p>

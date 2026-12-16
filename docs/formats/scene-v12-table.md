@@ -64,7 +64,7 @@ Naming caveat: Extraction *filename* labels apply defines as extraction indices 
 | `0x014` | `4 * param` | kind-1 trigger records | see below | Confirmed |
 | `0x014 + 4*param` | to `0x800` | zero | the empty kind-2 / 3 bodies at `+N`, `+N+2`, `+N+4`, then padding | Confirmed |
 
-The header is the same four-kind directory the per-tile lookup reads for the `.MAP` `+0x10000` trigger block ([`field-locomotion.md` § trigger block](../subsystems/field-locomotion/trigger-block.md)): for kind `k`, the sub-table body offset is the `s16` at `+4k+2` and its record count the `s16` at `+4k+4` (overlay 0897 `FUN_801D5AE0`, called by the two-window wrapper `FUN_801D5630`). The empty kinds' offsets pack consecutively past the records, which is the whole of the `N` algebra.
+The header is the same four-kind directory the per-tile lookup reads for the `.MAP` `+0x10000` trigger block ([`field-locomotion.md` § trigger block](../subsystems/field-locomotion/trigger-block.md)): for kind `k`, the sub-table body offset is the `s16` at `+4k+2` and its record count the `s16` at `+4k+4` (overlay 0897 `FUN_801D5AE0`, called by the two-window wrapper `FUN_801D5630`). The empty kinds' offsets pack consecutively past the records, which gives the relations for `N`.
 
 ### Kind-1 records
 
@@ -180,7 +180,7 @@ The write surface is three routines wide. A byte-level sweep of `SCUS_942.54` pl
 
 - The `+0x12000` offset is materialised six times in those 84 images (`lui r,0x1; ori r,r,0x2000`): twice in the loader's dev arm (`0x8001F8F4` host read, `0x8001F920` zero-fill), once in `FUN_8003AEB0` (`0x8003AFA8`), and three times in the two-window lookup - `FUN_801D5630` at `0x801D568C` plus that routine's private copies inside the fishing (`0x801D617C`) and dance (`0x801D3F1C`) overlays. `FUN_8003AEB0` only reads the directory; its stores all land in the `.MAP`'s `+0x8000` event-cell grid.
 - `FUN_801D5AE0` is reached only from `FUN_801D5630`'s two arms (`0x801D567C`, `0x801D56A0`), so the returned record pointer is the only other handle on the window.
-- `FUN_801D5630` has seven callers, and exactly one writes through the pointer it returns.
+- `FUN_801D5630` has seven callers, and one of them writes through the pointer it returns.
 
 <a id="the-one-runtime-writer---field-vm-0x4c-0x83"></a>
 

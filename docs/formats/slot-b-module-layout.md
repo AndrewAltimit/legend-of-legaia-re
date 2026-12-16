@@ -64,9 +64,7 @@ donor: [`cast-module.md`](../subsystems/cast-module/anatomy.md#a-module-image-en
 and `scripts/ghidra-analysis/inherited_tail.py`.
 
 So a record claim is cut at the next framed function's prologue, never run to
-the image end. The cut is still load-bearing - a claim that ran past it would
-cover code, whichever image the code belongs to - but its justification is the
-residue, not a second code region of the image's own.
+the image end. The cut is still needed, because a claim that ran past it would cover code. The code there is residue from another image.
 
 ## Frame matching
 
@@ -206,9 +204,7 @@ every framed body of the image are not named (three in PROT 0909, one each in
 | a target inside a framed function | a stale register the walk mis-read as a record pointer | 0 |
 | a `model_sel` outside the set `FUN_80021B04` dispatches | an address that lands on something the spawn path would never seat | 0 |
 
-The last three never fire on retail, and saying so is the point of the column:
-they are guards against a resolution failure this disc does not contain, not
-findings about it. Quote the first two if the question is what the band's
+The last three do not occur on the retail disc. They guard against resolution failures. Quote the first two if the question is what the band's
 extent rests on. Of the band's 1384 spawn call sites, 28 resolve to nothing:
 26 whose `$a2` writer lies beyond the walk's reach, one whose last writer is
 not a `lui` chain, and one whose straight line ends at an arm's delay slot.
@@ -230,8 +226,7 @@ PROT 0943's residue contains three complete bodies and PROT 0961's two, and six
 band images (0908, 0910, 0920, 0943, 0945, 0961) carry a spawn call inside a
 frame-matched body that is another module's bytes. In 0909's shape the fragment
 starts mid-body, so its prologue is missing and the calls fall outside the
-partition; in those six the frame is complete and the call passes. The filter
-is a partition test, not a truncation test, and where the residue frames
+partition; in those six the frame is complete and the call passes. The filter tests for a partition, and where the residue frames
 cleanly it lets the donor's call through.
 
 The cut that closes this is the image's own **content end**: a call site at or
@@ -311,10 +306,9 @@ reproduces 1231 of the band's 1238 bounded record extents exactly (the band's
 own highest records are excluded from that count - their ends come from this
 very walk), no chain overruns a measured end, and every one of the 62 images
 that has a highest record bounds it. The seven that miss stall below the
-measured end and are a stated residue, not a rounding tolerance.
+measured end and are listed as a residue.
 
-The residue has exactly one direction, and the direction is a property of the
-claim, not of the walk's program counter - the two are easy to confuse.
+The residue has one direction, which follows from the claim and not from the walk's program counter.
 What holds without exception is that no miss ever *terminates* above the
 measured end, so the rule never claims bytes the band does not bound; it
 declines to claim bytes the band does.
@@ -346,8 +340,8 @@ packer's buffer left above it walks as a record, and the chain runs on into the
 [inherited tail](../tooling/disc-coverage.md#content_bytes-is-longer-than-the-images-own-code-the-inherited-tail)
 claiming the donor's records.
 
-The band's own pointers settle it: **no pointer-credited record on the disc
-opens with eight zero bytes**, and twelve chained ones did, across PROT 0919,
+The band's own pointers show which is right: no pointer-credited record on the disc
+opens with eight zero bytes, and twelve chained ones did, across PROT 0919,
 0932, 0933, 0934, 0944, 0947, 0948, 0950, 0957 and 0960 - every one of them
 the gap between an image's last record and its tail. So the chain stops at
 eight zero bytes, in both walkers (`legaia_overlay_images::slot_b_module::parse_with_tail`

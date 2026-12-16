@@ -80,10 +80,10 @@
 </section>
 
 <section class="doc-section" id="variants">
-  <h2>Two variants that ride on the same shape</h2>
+  <h2>Two variants</h2>
   <ul>
-    <li><strong>New-game seed stamp (the <em>stamp</em> variant, <code>--starting-level</code>).</strong> The executable holds the roster the game seeds at New Game. Overwriting its displayed-level byte, growth-curve rows and the lead's cumulative-XP words is a same-size edit aimed at the boot template instead of a gameplay table - <a href="../../formats/new-game-table.html">new-game table</a>.</li>
-    <li><strong>String injection (the <em>string</em> variant, <code>--unused-items</code>).</strong> Naming an unused item re-points its name-table pointer (a tier-A write) <em>and</em> writes the new string into a reserved zero run - the executable's rodata gap, the contended region the <a href="e-rodata-gap-code.html#gap-map">tier E</a> map lays out.</li>
+    <li>New-game seed stamp (the <em>stamp</em> variant, <code>--starting-level</code>). The executable holds the roster the game seeds at New Game. Overwriting its displayed-level byte, growth-curve rows and the lead's cumulative-XP words is a same-size edit aimed at the boot template instead of a gameplay table - <a href="../../formats/new-game-table.html">new-game table</a>.</li>
+    <li>String injection (the <em>string</em> variant, <code>--unused-items</code>): Naming an unused item re-points its name-table pointer (a tier-A write) <em>and</em> writes the new string into a reserved zero run - the executable's rodata gap, the contended region the <a href="e-rodata-gap-code.html#gap-map">tier E</a> map lays out.</li>
   </ul>
   <p>Tier A composes with everything: every edit is same-size and self-contained, so none can disturb another's offsets.</p>
 </section>

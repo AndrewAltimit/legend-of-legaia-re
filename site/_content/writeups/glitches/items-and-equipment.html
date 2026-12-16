@@ -349,9 +349,9 @@
   </dl>
 
   <p>Two items in the game are meant for one enemy and nobody else: the Point Card and the Lippian Flute. Both can be pointed at your own party, and each does something its designers never drew.</p>
-  <p><strong>The cursor can reach an ally.</strong> When you pick one of these items, the game builds a ring of targets that starts from whoever this character aimed at last. It builds the ring first and only afterwards checks that the last target was an enemy. If the last thing this character did was aimed at an ally - any healing item or Elixir, whose cursor starts on the user - that ally is already in the ring. The cursor is moved to an enemy, but one press of Left steps back onto the ally.</p>
-  <p><strong>The Point Card breaks the HP display.</strong> Its damage routine subtracts HP and does nothing else. Every other routine that changes a party member's HP also notes how far the on-screen number still has to count. At the end of an action the game holds, slowly turning the camera, until on-screen HP equals real HP. Here they differ and nothing is counting, so the hold never ends: the "Points returned" caption stays up, the HP bar keeps its old value and the camera circles for good.</p>
-  <p><strong>Lippian's kill is written for a monster.</strong> It sets HP to 0, starts the target's knockdown and switches on the fade a defeated monster disappears with. On a party member that same fade is the one a revive uses: the body goes black, is put back in its standing pose and fades in again. HP stays at 0, so the character is dead in every way except how they look.</p>
+  <p>The cursor can reach an ally: when you pick one of these items, the game builds a ring of targets that starts from whoever this character aimed at last. It builds the ring first and only afterwards checks that the last target was an enemy. If the last thing this character did was aimed at an ally - any healing item or Elixir, whose cursor starts on the user - that ally is already in the ring. The cursor is moved to an enemy, but one press of Left steps back onto the ally.</p>
+  <p>The Point Card breaks the HP display. Its damage routine subtracts HP and does nothing else. Every other routine that changes a party member's HP also notes how far the on-screen number still has to count. At the end of an action the game holds, slowly turning the camera, until on-screen HP equals real HP. Here they differ and nothing is counting, so the hold never ends: the "Points returned" caption stays up, the HP bar keeps its old value and the camera circles for good.</p>
+  <p>Lippian's kill is written for a monster. It sets HP to 0, starts the target's knockdown and switches on the fade a defeated monster disappears with. On a party member that same fade is the one a revive uses: the body goes black, is put back in its standing pose and fades in again. HP stays at 0, so the character is dead in every way except how they look.</p>
   <p>The Point Card hang is the same end state as the first of the two known battle softlocks - the HP-counter wait - reached from the controller on an unmodified disc. It is not the approach softlock described in <a href="../gaza-orbit-softlock.html">the endless camera orbit</a>.</p>
 
   <h3>What happens, case by case</h3>
@@ -366,11 +366,11 @@
     </tbody>
   </table></div>
   <ul>
-    <li><strong>The dead-ally column holds only when the item user is the first fighter to act that round.</strong> For anyone acting later the game re-rolls a dead target among the <em>living party members</em>, the user included, and the living-ally column applies to whoever it picks (D, P).</li>
-    <li><strong>Point Card on a dead ally is not quite nothing.</strong> The whole bank, up to 9999 points, is spent, a damage number is shown and the body replays its collapse. Nothing hangs because real and on-screen HP are both 0 (D, P).</li>
-    <li><strong>The Point Card itself is never used up.</strong> It leaves the bag when you confirm and is added back when the action starts. The Lippian Flute is consumed (D, P).</li>
-    <li><strong>The kill roll is 1 in 128</strong>, not 1 in 126: a random number's low seven bits must all be zero. The number 126 does appear on the item, as the effect class of its descriptor, which is not a probability (D).</li>
-    <li><strong>A standing character at 0 HP is dead to the rules.</strong> The command ring skips them, and when the last living member is "killed" this way the battle ends in the ordinary defeat message with the character upright (D, P).</li>
+    <li>The dead-ally column holds only when the item user is the first fighter to act that round. For anyone acting later the game re-rolls a dead target among the <em>living party members</em>, the user included, and the living-ally column applies to whoever it picks (D, P).</li>
+    <li>Point Card on a dead ally is not quite nothing. The whole bank, up to 9999 points, is spent, a damage number is shown and the body replays its collapse. Nothing hangs because real and on-screen HP are both 0 (D, P).</li>
+    <li>The Point Card itself is never used up. It leaves the bag when you confirm and is added back when the action starts. The Lippian Flute is consumed (D, P).</li>
+    <li>The kill roll is 1 in 128, not 1 in 126: a random number's low seven bits must all be zero. The number 126 does appear on the item, as the effect class of its descriptor, which is not a probability (D).</li>
+    <li>A standing character at 0 HP is dead to the rules. The command ring skips them, and when the last living member is "killed" this way the battle ends in the ordinary defeat message with the character upright (D, P).</li>
   </ul>
 
   <h3>Which items can do this</h3>
@@ -517,9 +517,9 @@
   <h3>Verifying it</h3>
   <p>Use a healing item on the acting character, or open and cancel its ally cursor. Next turn pick the Point Card or the Lippian Flute and press Left: a breakpoint at <code>0x801D2630</code> shows a seat of 0, 1 or 2.</p>
   <ul>
-    <li><strong>Point Card:</strong> confirm, then watch the action state byte sit at <code>0x51</code> with its timer frozen at <code>0x3C</code>, the target's <code>+0x14C</code> different from its <code>+0x172</code> and its <code>+0x10</code> zero. Writing <code>+0x172 = +0x14C</code> by hand releases the battle.</li>
-    <li><strong>Lippian Flute:</strong> write a non-zero word to <code>0x801F7C4C</code> once the cast's phase byte <code>ctx[+0x279]</code> has left 0. At <code>0x801F76A0</code> register <code>s3</code> is the ally's actor. Afterwards its <code>+0x14C</code> is 0 and its playing clip <code>+0x1D9</code> is 0.</li>
-    <li><strong>Redirect:</strong> break on <code>0x801DB260</code>. It is hit only when the user is not the round's first fighter.</li>
+    <li>Point Card: confirm, then watch the action state byte sit at <code>0x51</code> with its timer frozen at <code>0x3C</code>, the target's <code>+0x14C</code> different from its <code>+0x172</code> and its <code>+0x10</code> zero. Writing <code>+0x172 = +0x14C</code> by hand releases the battle.</li>
+    <li>Lippian Flute: write a non-zero word to <code>0x801F7C4C</code> once the cast's phase byte <code>ctx[+0x279]</code> has left 0. At <code>0x801F76A0</code> register <code>s3</code> is the ally's actor. Afterwards its <code>+0x14C</code> is 0 and its playing clip <code>+0x1D9</code> is 0.</li>
+    <li>Redirect: break on <code>0x801DB260</code>. It is hit only when the user is not the round's first fighter.</li>
   </ul>
   <p>Related reference: <a href="../../subsystems/battle-action.html">battle action state machine</a>, <a href="../../formats/item-effect-table.html">item-effect table</a>.</p>
   <p>A dead ally becomes the stored target within one command phase: the one-ally item cursor walks onto fallen members, and cancelling it leaves the target where the cursor stood, so the Point Card or Lippian Flute picked next starts from that dead ally.</p>

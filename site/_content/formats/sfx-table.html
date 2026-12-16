@@ -42,7 +42,7 @@
   </table></div>
   <p>Only ids <code>0x00..=0x63</code> are descriptors, and all of them are populated: voice count <code>1..=3</code>, trailing bytes zero.</p>
   <aside class="callout callout-trap">
-    <p class="callout-title">The <code>&lt; 0x200</code> gate is a bound, not the table size</p>
+    <p class="callout-title">The <code>&lt; 0x200</code> check</p>
     <p>The readers gate on <code>sound_id &lt; 0x200</code>, but row <code>0x64</code> onward is unrelated rodata, starting with the <code>\PSX.EXE</code> dev-path string. The drainer still indexes the table for every id below <code>0x200</code>, so an id past row <code>0x63</code> (row 99) keys whatever the bytes after the table read; 199 of those 412 rows carry a voice count.</p>
     <p>No shipped producer is known to push such an id; the port keys nothing for one.</p>
   </aside>
@@ -99,7 +99,7 @@
   <h2>Bank selection</h2>
   <p>Four fixed banks are open at once and each category keys exactly one of them. The other open slots hold variable banks (scene music, side-band, monster sounds) that no descriptor keys.</p>
   <aside class="callout callout-trap">
-    <p class="callout-title">The SFX bank is not the scene's music VAB</p>
+    <p class="callout-title">SFX bank and music bank</p>
     <p>"The SFX bank is the scene's music VAB" is true only of slot 1, and no descriptor keys slot 1.</p>
   </aside>
   <div class="table-wrap"><table>
@@ -248,7 +248,7 @@
   </table></div>
   <p>So the field bank survives a field-to-field scene change without a reload, comes back on the first field init after a battle, minigame or teardown, and is gone between a teardown and that next init. The world map is the field overlay's own subsystem and takes the same init.</p>
   <aside class="callout callout-trap">
-    <p class="callout-title">A closed slot is silent, not rerouted</p>
+    <p class="callout-title">Closed slots</p>
     <p>The drainer tests the mixer record's <code>+0xB</code> enable byte and skips the cue when it is zero (<code>lb v0,0xb(v1)</code> / <code>beq v0,zero</code> at <code>0x80016CE4..0x80016CEC</code>), and <code>FUN_8001FF58</code> zeroes that byte on close. A category-6 cue in battle and a category-2 cue in the field make no sound.</p>
     <p>That also makes <code>FUN_80035BD0(0)</code>, which the field and menu overlays call before a push, a cancel in those modes: descriptor <code>0x00</code> is category 2.</p>
   </aside>
@@ -315,7 +315,7 @@
   </table></div>
   <ul class="bullets">
     <li>The floor: Retail stores the difference, then overwrites a negative with zero, so a slot cannot skip past zero. A cue armed with timer <code>N</code> plays on the frame the countdown first reads zero.</li>
-    <li>It is a one-shot scheduled delay, not a queue. The countdown is in vsyncs (at the field cadence floor of 2, <code>timer = 4</code> plays after two game ticks), and with four slots a fifth pending cue <em>replaces</em> one.</li>
+    <li>It is a one-shot delay. The countdown is in vsyncs (at the field cadence floor of 2, <code>timer = 4</code> plays after two game ticks), and with four slots a fifth pending cue <em>replaces</em> one.</li>
   </ul>
   <p>Port: <code>legaia_engine_audio::sfx_ring</code> (<code>SfxCueRing::push_cue</code> / <code>set_last_delay</code> / <code>replace_last</code>). The scheduler's <code>enqueue</code> is a port-side unbounded delay queue, not <code>FUN_80035B50</code>.</p>
 
@@ -418,7 +418,7 @@
     <li>PROT 0869's loaders: the battle scene loader <code>FUN_800520F0</code> streams raw <code>0x367</code> with <code>a1 = 2</code> (raw <code>0x36D</code> = extraction 0875 when <code>DAT_8007BD11 == 4</code>); Baka Fighter init <code>FUN_801CF00C</code> loads the same <code>0x367</code>. Its low programs (<code>0</code>, <code>3</code>) carry the cues battle and the duel fire.</li>
   </ul>
   <aside class="callout callout-trap" id="single-bank">
-    <p class="callout-title">A single-bank port is wrong and still sounds right</p>
+    <p class="callout-title">Using a single bank</p>
     <p>A port that stages one resident SFX bank resolves one category correctly and plays wrong samples for the rest. Because 0868 and 0869 both carry a UI key map at program 0, a category-<code>0</code> id fired through the class-2 bank resolves to a <strong>sibling sample</strong>: a genuine retail blip, about twice as long and a fifth lower.</p>
     <p>Peak, duration and "did a voice key on" all pass. Only the source PROT entry of the samples separates the two.</p>
   </aside>

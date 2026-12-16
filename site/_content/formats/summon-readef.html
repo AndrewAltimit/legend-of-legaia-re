@@ -115,7 +115,7 @@ uVar5 = func_0x800558fc(s_data_battle_summon_DAT_801f64b4, 0, 0, 0x37f);</code><
         <li>Low arm: <code>3*(id - 0x81) - 0x80 ≡ 3*(id - 1)  (mod 256)</code>, since the two differ by <code>3*0x80 - (-0x80) = 0x200</code>. Spot-check <code>id = 0x81 → 0x80</code> and <code>id = 0x99 → 0xC8</code> from either form.</li>
         <li>High arm: <code>4*id - 0x29D ≡ 4*id + 0x63  (mod 256)</code>, since <code>0x29D + 0x63 = 0x300</code>.</li>
       </ul>
-      <p>The <code>-0x80</code> on the low arm is also <strong>where bit 7 comes from</strong>. The file-select bit is not a separate flag the code sets; it falls out of the same expression, which is why the whole <code>0x81..=0x99</code> band lands in <code>summon.dat</code> automatically. The applier reads the byte back signed (<code>lb</code>) precisely to test that bit:</p>
+      <p>The <code>-0x80</code> on the low arm is also <strong>where bit 7 comes from</strong>. The file-select bit comes from the same expression, so the whole <code>0x81..=0x99</code> band lands in <code>summon.dat</code> automatically. The applier reads the byte back signed (<code>lb</code>) precisely to test that bit:</p>
 <pre><code>801f1644  lb   v0,0x277(a0)
 801f164c  bltz v0,0x801f17e4      ; bit 7 set -&gt; summon.dat, keep streaming
 801f1650  li   v0,0x36

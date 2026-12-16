@@ -32,7 +32,7 @@
     </tbody>
   </table>
   <aside class="callout callout-trap">
-    <p class="callout-title">A strict TIM reader rejects the sheet</p>
+    <p class="callout-title">TIM readers</p>
     <p>The flag word sets reserved bit 16, so a jPSXdec-strict TIM reader rejects it; the lenient reader plus the rect fingerprint is the parse path.</p>
   </aside>
   <p>The offset is not the location mechanism. <code>legaia_ui_formats::save_icon::find_in_entry</code> scans the entry for a 4bpp TIM with exactly those two rects, so the sheet is found from the bytes. The constant is exported for patchers and pinned against the scan by test.</p>
@@ -86,7 +86,7 @@
   <p>At 4bpp a 256-texel row is 64 VRAM halfwords, so at <code>fb_x = 960</code> the strip ends exactly at the VRAM right edge (<code>960 + 64 = 1024</code>).</p>
   <h3 id="one-palette-per-tile">One palette per tile</h3>
   <p>The 256-entry CLUT block is <strong>sixteen 16-colour palettes</strong>, not one 256-colour palette: palette <code>t</code> is entries <code>t*16 .. t*16+16</code>, and it belongs to tile <code>t</code>. Uploaded to VRAM row 1, palette <code>t</code> sits at x = <code>t*16</code>, which makes its PSX CLUT id <code>(1 &lt;&lt; 6) | ((t*16) &gt;&gt; 4)</code> = <code>0x40 + t</code>.</p>
-  <p>Every consumer derives both the texture coordinate (<code>i * 16</code>) and the CLUT id (<code>0x40 + i</code>) from one index <code>i</code>. That is why the sheet cannot go through the generic single-image texture replacer: it encodes the whole sheet against one palette, while each tile here is drawn through its own. A new colour for one portrait has to land in that portrait's palette and no other.</p>
+  <p>Every consumer derives both the texture coordinate (<code>i * 16</code>) and the CLUT id (<code>0x40 + i</code>) from one index <code>i</code>. The sheet therefore cannot go through the generic single-image texture replacer, which encodes the whole sheet against one palette, while each tile here is drawn through its own. A new colour for one portrait has to land in that portrait's palette and no other.</p>
 </section>
 
 <section class="doc-section" id="index-rules">
@@ -142,9 +142,9 @@
     </tbody>
   </table>
   <p>Retail never converts in software: <code>StoreImage</code> reads a VRAM rectangle, and a rectangular read is contiguous by construction. Offline the conversion is arithmetic (<code>SaveIconSheet::tile_block_pixels</code>), gathering run <code>row</code> from <code>pixel_data + row*128 + tile*8</code>.</p>
-  <p>So byte-searching the disc for a real save block's icon finds the <strong>palette</strong> verbatim in the overlay and finds the <strong>pixels</strong> nowhere, because the on-disc pixel order differs. That asymmetry is the layout difference, not a missing asset.</p>
+  <p>So byte-searching the disc for a real save block's icon finds the <strong>palette</strong> verbatim in the overlay and finds the <strong>pixels</strong> nowhere, because the on-disc pixel order differs. </p>
   <aside class="callout callout-trap">
-    <p class="callout-title">A save block's icon needs all four header bytes</p>
+    <p class="callout-title">Required header bytes</p>
     <p>All four header bytes are part of the icon's contract: <code>+0x02</code> describes the icon that follows. A writer that stamps only the two magic bytes leaves <code>+0x02</code> / <code>+0x03</code> as found, which in a previously free block is zero - a correct payload behind a header the BIOS card browser reads as malformed.</p>
     <p>The port stamps the whole header plus the slot's digits and portrait through <code>legaia_save::card::write_retail_block_identity</code>.</p>
   </aside>
@@ -160,11 +160,11 @@
   </table>
   <p>Each member is <code>0xC0</code> bytes, which is the <code>0xC0</code> stride a byte search sees. Their pixels and palettes are byte-identical to strip tiles 0 / 1 / 2, which makes them an independent oracle for the de-interleave; the disc-gated test asserts exactly that.</p>
   <aside class="callout callout-trap">
-    <p class="callout-title">A raw-entry number is not an extraction number</p>
+    <p class="callout-title">Raw and extraction numbers</p>
     <p>No extraction file contains those bytes because raw TOC entries 0 and 1 are the head region the extraction index space skips: extraction index = raw entry &minus; 2, so extraction <code>0000</code> is raw entry 2, <code>init_data</code>. The offsets are inside a real PROT entry, just not one that gets an <code>NNNN_*.BIN</code> (<a href="prot.html">PROT</a>). It is the same +2 skew the <a href="cdname.html">CDNAME</a> page documents for CDNAME labels.</p>
   </aside>
   <p>The second copy is not a pre-de-interleaved copy of the whole sheet. It is only three tiles, at a different VRAM residency (row 256, own CLUT rows), and it is not the source the block-icon writer reads: that writer reads row 224.</p>
-  <p>A byte search also reports the palettes at <code>PROT.DAT</code> <code>0x5C5D11C</code>. That is not a third copy: it is entry 899's own CLUT block seen through the whole archive image (entry 899 starts at sector 47227, so <code>0x5C5D11C</code> is entry-relative <code>0x1F91C</code>).</p>
+  <p>A byte search also reports the palettes at <code>PROT.DAT</code> <code>0x5C5D11C</code>. It is entry 899's own CLUT block seen through the whole archive image (entry 899 starts at sector 47227, so <code>0x5C5D11C</code> is entry-relative <code>0x1F91C</code>).</p>
 </section>
 
 <section class="doc-section" id="tile-15">

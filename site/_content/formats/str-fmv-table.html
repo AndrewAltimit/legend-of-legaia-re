@@ -197,7 +197,7 @@
 <section class="doc-section" id="dir-cache">
   <h2>libcd directory cache</h2>
   <aside class="callout callout-trap">
-    <p class="callout-title">The neighbouring table is libcd's file cache</p>
+    <p class="callout-title">Neighbouring table</p>
     <p>A second, unrelated table shares the overlay's data section and has been mistaken for the FMV table: libcd's <code>CdSearchFile</code> per-directory file cache (libcd is the CD-ROM library of PsyQ, the PlayStation SDK) at <code>0x801CAE08</code>. It holds one 24-byte <code>CdlFILE</code> record per file of the last-searched directory: 4-byte BCD location, 4-byte size, 16-byte name.</p>
     <p>It starts with the <code>.</code> / <code>..</code> entries; the contents change with whatever directory was searched last (the <code>XA</code> directory at the title screen, <code>MOV</code> during a movie). It describes the disc filesystem, not the cutscenes.</p>
   </aside>

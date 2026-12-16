@@ -1,12 +1,12 @@
 <header class="page-header">
   <div class="breadcrumb"><a href="../index.html">home</a> &middot; <a href="index.html">write-ups</a> &middot; the spirit fish gate</div>
   <h1>The Spirit fish gate</h1>
-  <p class="lede">The Spirit is the rarest catch in the fishing minigame, and players have never caught it as often as the published tables say they should: the accepted model (Normal Lure at Buma, a &ldquo;Good!&rdquo; bait, 1 in 32) predicts one inside a long session, while hundreds of catches without one are routine. This page reads the species-selection code out of the fishing <a href="../reference/glossary.html#t-overlay">overlay</a> (the block of code the game loads into RAM while the minigame runs) and shows why - the rare column is not on the dice at all.</p>
+  <p class="lede">The Spirit is the rarest catch in the fishing minigame, and players have never caught it as often as the published tables say they should: the accepted model (Normal Lure at Buma, a &ldquo;Good!&rdquo; bait, 1 in 32) predicts one inside a long session, while hundreds of catches without one are routine. This page reads the species-selection code out of the fishing <a href="../reference/glossary.html#t-overlay">overlay</a> (the block of code the game loads into RAM while the minigame runs) and explains why: the rare column is not part of the random roll.</p>
 </header>
 
 <div class="notice">
   <div class="notice-title">The finding in one box</div>
-  The hooked species is a table lookup: lure row &times; &ldquo;band&rdquo; column. The band roll only ever outputs 0&ndash;3. Band 4 - the Spirit column - is written by one store behind a strike-time gate: <strong>over 50 lifetime casts</strong> (a saved counter), the counter <strong>even</strong> at that instant, <strong>Normal Lure</strong>, the <strong>third rod</strong>, <strong>band 0</strong> active, and then a <strong>1-in-16</strong> roll. The &ldquo;Good!&rdquo; splash fires for any of four reel cadences, and the matched cadence's id <em>becomes</em> the band - so only the one ending in a Square tap selects the rare band, while the natural rhythm selects the most common one.
+  The hooked species is a table lookup: lure row &times; &ldquo;band&rdquo; column. The band roll only ever outputs 0&ndash;3. Band 4 - the Spirit column - is written by one store behind a strike-time gate: <strong>over 50 lifetime casts</strong> (a saved counter), the counter <strong>even</strong> at that instant, <strong>Normal Lure</strong>, the <strong>third rod</strong>, <strong>band 0</strong> active, and then a <strong>1-in-16</strong> roll. The &ldquo;Good!&rdquo; splash fires for any of four reel cadences, and the matched cadence's id is used as the band, so only the one ending in a Square tap selects the rare band, while the natural rhythm selects the most common one.
 </div>
 
 <section class="doc-section" id="at-a-glance">
@@ -110,7 +110,7 @@
 
 <section class="doc-section" id="roll">
   <h2>The band roll</h2>
-  <p>While the lure sits deep enough (line record over 500 units) and no fish is hooked, the band re-rolls on every frame no cadence holds it: <code>rand() &amp; 0xfff</code> against three fixed cutoffs. The published 184/48/16/8-out-of-256 estimate has the right shape; the real cutoffs sit slightly lower at the rare end. No outcome maps to band 4 - there is no fifth cutoff.</p>
+  <p>While the lure sits deep enough (line record over 500 units) and no fish is hooked, the band re-rolls on every frame no cadence holds it: <code>rand() &amp; 0xfff</code> against three fixed cutoffs. The published 184/48/16/8-out-of-256 estimate is close; the real cutoffs sit slightly lower at the rare end. No outcome maps to band 4 - there is no fifth cutoff.</p>
 
   <figure class="overlay-strip">
     <svg viewBox="0 0 880 240" width="100%" style="max-width:880px" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="Band roll distribution: actual cutoffs from the disassembly versus the community estimate; no segment exists for band 4">
@@ -158,18 +158,18 @@
   <p>Before each frame's band roll, the game consults a <strong>reel-cadence recogniser</strong>: a 16-slot ring of <code>{button, held-frames}</code> reel history, walked backwards against four templates, each hold matched with &plusmn;10 frames of tolerance. A match does three things:</p>
   <ul>
     <li>fires the &ldquo;Good!&rdquo; splash;</li>
-    <li><strong>stores the matched template's id as the band</strong>;</li>
+    <li>stores the matched template's id as the band;</li>
     <li>arms a ~64-frame countdown during which the band <strong>holds</strong> instead of re-rolling and the bite roll runs at roughly <strong>twenty times</strong> its idle rate.</li>
   </ul>
   <p>A strike can only land on a frame where a reel button is held, so the final press of the cadence doubles as the bite window.</p>
 
   <h3>Performing the band-0 cadence</h3>
-  <p><strong>Setup:</strong> cast deep (the cadence check only runs once the line record exceeds 500), then press either reel button briefly and release so the first rest starts from a measurable point. Then:</p>
+  <p>Setup: cast deep (the cadence check only runs once the line record exceeds 500), then press either reel button briefly and release so the first rest starts from a measurable point. Then:</p>
   <ol class="bullets">
-    <li><strong>Hands off</strong> for about two-thirds of a second (0.52&ndash;0.82&nbsp;s accepted).</li>
-    <li><strong>Hold &#10005;</strong> for about 0.4&nbsp;s (0.27&ndash;0.57&nbsp;s), then release.</li>
-    <li><strong>Hands off</strong> again for about two-thirds of a second.</li>
-    <li><strong>Press and hold &#9633;.</strong> The splash fires about a tenth of a second into the hold: band 0 is set. Keep holding - the boosted bite lands only while a reel button is down. If nothing bites, release and repeat from step 1.</li>
+    <li>Hands off for about two-thirds of a second (0.52&ndash;0.82&nbsp;s accepted).</li>
+    <li>Hold &#10005; for about 0.4&nbsp;s (0.27&ndash;0.57&nbsp;s), then release.</li>
+    <li>Hands off again for about two-thirds of a second.</li>
+    <li>Press and hold &#9633;: the splash fires about a tenth of a second into the hold: band 0 is set. Keep holding - the boosted bite lands only while a reel button is down. If nothing bites, release and repeat from step 1.</li>
   </ol>
 
   <figure class="overlay-strip">
@@ -240,7 +240,7 @@
     <figcaption>The whole cadence spans ~2 seconds; the final &#9633; press is held past the splash so the boosted bite window stays open.</figcaption>
   </figure>
 
-  <p>The hold window is the load-bearing part. A rolled band 0 exists only on the frames the dice produce it; a cadence-set band is pinned for the full window, and the boosted strike usually lands inside it. The four templates:</p>
+  <p>The hold window is the important part. A rolled band 0 exists only on the frames the dice produce it; a cadence-set band is pinned for the full window, and the boosted strike usually lands inside it. The four templates:</p>
 
   <figure class="overlay-strip">
     <svg viewBox="0 0 880 340" width="100%" style="max-width:880px" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="The four reel-cadence templates as timelines; template 0 ends in a Square tap and selects band 0, template 3 is the natural Cross rhythm and selects the abundant band 3">
@@ -321,7 +321,7 @@
         if ((rand() &amp; 3) == 0)                // 1 in 4, no cast-count threshold
             band = 4;                         // -&gt; Baraba
 }</code></pre>
-      <p>Rendered from the strike branch of <code>FUN_801d26cc</code>; the species lookup follows directly. The cadence hold countdown is armed to <code>0x40</code> and also feeds the strike credit (<code>credit = countdown + 2</code>), which is where the ~20&times; bite boost comes from.</p>
+      <p>Rendered from the strike branch of <code>FUN_801d26cc</code>; the species lookup follows directly. The cadence hold countdown is armed to <code>0x40</code> and also feeds the strike credit (<code>credit = countdown + 2</code>), which gives the ~20× bite boost.</p>
     </div>
   </details>
 </section>
@@ -342,7 +342,7 @@
 </section>
 
 <section class="doc-section" id="reports">
-  <h2>Player reports, mapped to mechanisms</h2>
+  <h2>Player reports</h2>
   <div class="table-wrap"><table>
     <thead><tr><th>Reported behaviour</th><th>Mechanism</th></tr></thead>
     <tbody>

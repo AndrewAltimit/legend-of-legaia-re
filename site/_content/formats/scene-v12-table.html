@@ -91,7 +91,7 @@
       <tr><td><code>0x014 + 4*param</code></td><td>to <code>0x800</code></td><td>zero</td><td>the empty kind-2 / 3 bodies at <code>+N</code>, <code>+N+2</code>, <code>+N+4</code>, then padding</td><td>Confirmed</td></tr>
     </tbody>
   </table></div>
-  <p>The header is the same four-kind directory the per-tile lookup reads for the <code>.MAP</code> <code>+0x10000</code> trigger block (<a href="../subsystems/field-locomotion.html#trigger-block">field-locomotion &sect; trigger block</a>): for kind <code>k</code>, the sub-table body offset is the <code>s16</code> at <code>+4k+2</code> and its record count the <code>s16</code> at <code>+4k+4</code> (overlay 0897 <code>FUN_801D5AE0</code>, called by the two-window wrapper <code>FUN_801D5630</code>). The empty kinds' offsets pack consecutively past the records, which is the whole of the <code>N</code> algebra.</p>
+  <p>The header is the same four-kind directory the per-tile lookup reads for the <code>.MAP</code> <code>+0x10000</code> trigger block (<a href="../subsystems/field-locomotion.html#trigger-block">field-locomotion &sect; trigger block</a>): for kind <code>k</code>, the sub-table body offset is the <code>s16</code> at <code>+4k+2</code> and its record count the <code>s16</code> at <code>+4k+4</code> (overlay 0897 <code>FUN_801D5AE0</code>, called by the two-window wrapper <code>FUN_801D5630</code>). The empty kinds' offsets pack consecutively past the records, which gives the relations for <code>N</code>.</p>
   <h3 id="header">Header algebra</h3>
   <p>With <code>N = 4 &times; param + 22</code> (the first byte past the records, plus 2), the header always satisfies <code>u16[0] = N + 4</code>, <code>u16[5] = N</code>, <code>u16[7] = N + 2</code>. The detector checks this tie plus the fixed words (<a href="#detection">detection</a>).</p>
   <h3 id="inline-records">Kind-1 trigger records</h3>
@@ -191,7 +191,7 @@
     <div class="bm-cell bm-dim bm-var" style="--w:10"><span class="bm-off">offsets[i]</span><span class="bm-name">records</span><span class="bm-size">word-aligned</span></div>
   </div>
   <aside class="callout callout-trap">
-    <p class="callout-title">Prescript records are not field-VM scripts</p>
+    <p class="callout-title">Prescript records</p>
   <p>The records are <strong>move-VM (<code>FUN_80023070</code>) records in the summon-stager format</strong> <code>[i16 model_sel][u16 reserved][move-VM bytecode]</code>, not field-VM (<code>FUN_801DE840</code>) bytecode (they disassemble as field-VM with a 65-88 % error rate). The common <code>0xFFFF 0x0000</code> lead is <code>model_sel = -1</code> (a transform / pivot node) plus the zero <code>reserved</code> halfword, and the <code>0x0008</code> terminator is move-VM opcode <code>0x08</code> (Halt).</p></aside>
   <p>The field VM installs a record by id via <code>FUN_800252EC</code> (&rarr; part-stager <code>FUN_80021B04</code> &rarr; <a href="../subsystems/move-vm.html">move VM</a>). The per-scene field-VM <em>scripts</em> live in the scene MAN (<a href="../subsystems/script-vm.html">script-vm</a>); this prescript is the stager table they spawn from.</p>
   <div class="table-wrap"><table>
@@ -217,7 +217,7 @@
   <ul class="bullets">
     <li>The <code>+0x12000</code> offset is materialised six times in those 84 images (<code>lui r,0x1; ori r,r,0x2000</code>): twice in the loader's dev arm (<code>0x8001F8F4</code> host read, <code>0x8001F920</code> zero-fill), once in <code>FUN_8003AEB0</code> (<code>0x8003AFA8</code>), and three times in the two-window lookup - <code>FUN_801D5630</code> at <code>0x801D568C</code> plus that routine's private copies inside the fishing (<code>0x801D617C</code>) and dance (<code>0x801D3F1C</code>) overlays. <code>FUN_8003AEB0</code> only reads the directory; its stores all land in the <code>.MAP</code>'s <code>+0x8000</code> event-cell grid.</li>
     <li><code>FUN_801D5AE0</code> is reached only from <code>FUN_801D5630</code>'s two arms (<code>0x801D567C</code>, <code>0x801D56A0</code>), so the returned record pointer is the only other handle on the window.</li>
-    <li><code>FUN_801D5630</code> has seven callers, and exactly one writes through the pointer it returns.</li>
+    <li><code>FUN_801D5630</code> has seven callers, and one of them writes through the pointer it returns.</li>
   </ul>
   <h3 id="the-one-runtime-writer">Field-VM op <code>0x4C 0x83</code></h3>
   <p>The one writer is a field-VM arm that walks a tile rectangle and, for every tile with an <strong>elevation-override</strong> record, sets that record's coarse step from its own operand and clears the fine quads. It is how a script re-floors a ramp or a bridge in the middle of a scene.</p>

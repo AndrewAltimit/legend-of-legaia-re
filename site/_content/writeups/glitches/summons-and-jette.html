@@ -143,7 +143,7 @@
   </ul>
 
   <h3 id="ra-seru-verify">Verifying it</h3>
-  <p><strong>Observed, captured on a poked state.</strong> The run starts from a retail <a href="../../reference/glossary.html#t-save-state">save state</a> in Rim Elm with Vahn alone: Gimard at level 2, stash slot 0 all zero, Ra-Seru Meta form 1.</p>
+  <p>Observed, captured on a poked state: the run starts from a retail <a href="../../reference/glossary.html#t-save-state">save state</a> in Rim Elm with Vahn alone: Gimard at level 2, stash slot 0 all zero, Ra-Seru Meta form 1.</p>
   <p>Two bytes are written by hand - <code>0x800849BD = 0x07</code> (stash slot 0 level) and <code>0x800848A1 = 0x09</code> (the final form). At the next battle exit the stat rebuild runs, <code>FUN_800432BC</code> is entered with character 0, spell <code>0x9E</code>, slot 0, and on the next frame Vahn's list reads ids <code>9E 81</code>, levels <code>07 02</code>, with the stash unchanged.</p>
   <p>Since both bytes were written by hand, this shows the read side on live code. The battle in that run is a <a href="../../reference/glossary.html#t-forced-formation">forced formation</a> (a different fight started by overwriting a scripted battle's formation row in memory), which touches nothing in the character record.</p>
   <p>The write side shows in played saves with nothing poked: records where the Earth Talisman has been taken off read level 1 in stash slot 0, records where it never was read zero. No save examined carries a parked Palma above level 1, so they are consistent with the mechanism without proving it on their own.</p>
@@ -225,12 +225,12 @@
 
   <h3>What it is not</h3>
   <ul>
-    <li><strong>A disc loading race.</strong> The unfold is queued by a byte increment on the pass the creature's height reaches zero, about 100 frames after a seat that itself runs only once the creature is installed. A late load delays the seat and everything after it together.</li>
-    <li><strong>Frame-rate dependence.</strong> The descent and the clip cursor scale with the same frame delta, so they cannot drift apart; the forced-step casts all land at the same cursor and unfold.</li>
-    <li><strong>Leftover clip ids from the previous summon.</strong> Stale <code>+0x1D9</code> / <code>+0x1DA</code> values are cleared before the landing.</li>
-    <li><strong>A failed sparkle spawn.</strong> The module moves its sixteen motes through pointers it stores without testing them (<code>0x801F6EC0</code>, <code>0x801F7064</code>), and the pool spawn <code>FUN_80050ED4</code> returns 0 when its 96 usable slots are taken. That does not happen in ordinary play: the game releases every retired effect each battle frame (<code>0x8004814C..0x80048184</code> in <code>FUN_800480D8</code>), a state taken going into an Orb cast reads 0 slots used and 123 free actors against the 20 needed, and in two live casts - one a random battle in Rogue's Tower with three party members and two enemies - all sixteen spawns return actors. A failed spawn would cost one mote, not the creature's pose.</li>
-    <li><strong>The effect-pool clean-up overrunning the pool.</strong> <code>FUN_80050E74</code> walks <code>0x80</code> words where the allocator fills <code>0x60</code>, but the array really is <code>0x80</code> words (battle init zeroes that many at <code>0x8005603C..0x80056050</code>) and no code on the disc references the last 32, so they stay zero and are skipped.</li>
-    <li><strong>Rogue's Tower itself.</strong> One Orb cast in a Rogue's Tower random battle, with screenshots through the whole animation, matches a reference cast on the plains. One clean cast does not clear a location for a fault that happens "sometimes".</li>
+    <li>A disc loading race: the unfold is queued by a byte increment on the pass the creature's height reaches zero, about 100 frames after a seat that itself runs only once the creature is installed. A late load delays the seat and everything after it together.</li>
+    <li>Frame-rate dependence: the descent and the clip cursor scale with the same frame delta, so they cannot drift apart; the forced-step casts all land at the same cursor and unfold.</li>
+    <li>Leftover clip ids from the previous summon. Stale <code>+0x1D9</code> / <code>+0x1DA</code> values are cleared before the landing.</li>
+    <li>A failed sparkle spawn: the module moves its sixteen motes through pointers it stores without testing them (<code>0x801F6EC0</code>, <code>0x801F7064</code>), and the pool spawn <code>FUN_80050ED4</code> returns 0 when its 96 usable slots are taken. That does not happen in ordinary play: the game releases every retired effect each battle frame (<code>0x8004814C..0x80048184</code> in <code>FUN_800480D8</code>), a state taken going into an Orb cast reads 0 slots used and 123 free actors against the 20 needed, and in two live casts - one a random battle in Rogue's Tower with three party members and two enemies - all sixteen spawns return actors. A failed spawn would cost one mote, not the creature's pose.</li>
+    <li>The effect-pool clean-up overrunning the pool: <code>FUN_80050E74</code> walks <code>0x80</code> words where the allocator fills <code>0x60</code>, but the array really is <code>0x80</code> words (battle init zeroes that many at <code>0x8005603C..0x80056050</code>) and no code on the disc references the last 32, so they stay zero and are skipped.</li>
+    <li>Rogue's Tower itself: one Orb cast in a Rogue's Tower random battle, with screenshots through the whole animation, matches a reference cast on the plains. One clean cast does not clear a location for a fault that happens "sometimes".</li>
   </ul>
 
   <h3>Where the flag could come from</h3>
@@ -270,9 +270,9 @@
 
   <h3>Verifying it</h3>
   <ul>
-    <li><strong>To reproduce:</strong> start an Orb cast and write 4 to <code>0x800EDF90</code> at any time from before the creature is seated to the end of the curled clip, about 187 frames after the seat. The creature stays in its sphere.</li>
-    <li><strong>To recognise a real occurrence:</strong> log seat 7's <code>+0x1D9</code>, <code>+0x1DA</code>, <code>+0x1DC</code> and the clip cursor (<code>+0x68</code> of the node at actor <code>+0x22C</code>) every frame of an Orb cast. In the fault <code>+0x1DC</code> has bit <code>0x4</code> set between the seat and the end of the curled clip, and <code>+0x1DA</code> goes from 1 to 0 at the wrap.</li>
-    <li><strong>The measurement that would settle it:</strong> a write breakpoint on <code>0x800EDF90</code> that records the program counter whenever bit <code>0x4</code> becomes set while no cast is running - or a save state taken during a bad cast, or just before one with the preceding action known.</li>
+    <li>To reproduce: start an Orb cast and write 4 to <code>0x800EDF90</code> at any time from before the creature is seated to the end of the curled clip, about 187 frames after the seat. The creature stays in its sphere.</li>
+    <li>To recognise a real occurrence: log seat 7's <code>+0x1D9</code>, <code>+0x1DA</code>, <code>+0x1DC</code> and the clip cursor (<code>+0x68</code> of the node at actor <code>+0x22C</code>) every frame of an Orb cast. In the fault <code>+0x1DC</code> has bit <code>0x4</code> set between the seat and the end of the curled clip, and <code>+0x1DA</code> goes from 1 to 0 at the wrap.</li>
+    <li>The measurement that would settle it: a write breakpoint on <code>0x800EDF90</code> that records the program counter whenever bit <code>0x4</code> becomes set while no cast is running - or a save state taken during a bad cast, or just before one with the preceding action known.</li>
   </ul>
   <p>The seven long summons cannot be the source: their code sets the bit only on the monsters they hit, never on their own creature. Nine other summons queue a clip on their creature the way Orb does, with no commit flag (Gola Gola, Jedo, Nova, Puera, Slippery, Zenoir, Kemaro, Meta and Mule), so the same stray bit would cost them their queued animation too.</p>
   <p>Open: what sets the bit on seat 7 in ordinary play.</p>

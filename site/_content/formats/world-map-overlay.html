@@ -339,7 +339,7 @@ actor[+0x4C] = rec;  actor[+0x68] = 0;  actor[+0x56] = 1;</code></pre>
     <li>The Sebucus run's in-window reads return to <code>0x8001BB28</code>, the return address of <code>jal FUN_8001BE80</code> at <code>0x8001BB20</code> - the entry decoder reading the clip. 171 of 177 Sebucus reads fall inside the byte-verified window.</li>
     <li>The Drake run also records <code>ra 0x8001BC8C</code>, the return of <code>jal FUN_80043390</code> at <code>0x8001BC84</code>, six instructions later in the same <code>FUN_8001B964</code>.</li>
   </ul>
-      <aside class="callout callout-trap"><p class="callout-title">A read breakpoint fires on an address, not a provenance</p>
+      <aside class="callout callout-trap"><p class="callout-title">Interpreting read breakpoints</p>
   <p>Reads recorded from prim-handler PCs (for example <code>0x80044C70</code>) and <code>FUN_80043390</code> calls whose <code>a0</code> lies in the slot-4 address range are TMDs the heap placed in that range during the warp, not slot-4 reads.</p></aside>
   <p>The <code>ra = 0x801F78D4</code> hits. A MIPS return address is the call site plus 8, so the <code>jal</code> is at <code>0x801F78CC</code>. Of the 68 images the static overlay map bases at <code>0x801F69D8</code>, three hold a call there:</p>
   <div class="table-wrap"><table>
@@ -668,7 +668,7 @@ LEGAIA_LUA=scripts/pcsx-redux/autorun_slot4_consumer_pcs.lua \
     </tbody>
   </table></div>
   <aside class="callout callout-trap">
-    <p class="callout-title">The wireframe projections are not geometry</p>
+    <p class="callout-title">Wireframe projections</p>
     <p>The older <code>slot4-png</code> / wireframe projections plot raw 16-bit slices that straddle the entries' nibble boundaries - byte-inspection aids, never geometry.</p>
   </aside>
   <h3 id="in-the-port">In the port</h3>

@@ -73,8 +73,7 @@ Every consumer uses the same pair of expressions for an index `i`:
 | Texture u coordinate | `i * 16` |
 | CLUT id | `0x40 + i` |
 
-That is why the sheet cannot go through the generic single-image texture
-replacer: it encodes the whole sheet against one palette, while each tile
+The sheet therefore cannot go through the generic single-image texture replacer, which encodes the whole sheet against one palette, while each tile
 here is drawn through its own - a new colour for one portrait has to land in
 that portrait's palette and no other.
 
@@ -141,8 +140,7 @@ arithmetic (`SaveIconSheet::tile_block_pixels`), gathering run `row` from
 
 A consequence worth knowing: byte-searching the disc for a real save
 block's icon finds the **palette** verbatim in the overlay and finds the
-pixels nowhere, because the on-disc pixel order differs. That asymmetry
-is the layout difference, not a missing asset.
+pixels nowhere, because the on-disc pixel order differs. 
 
 ## The second copy
 

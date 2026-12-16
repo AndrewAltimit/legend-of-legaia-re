@@ -19,7 +19,7 @@
     <dt>Status</dt><dd><span class="tag tag-done">Explained</span> - from the code and disc data; the early round end and a boss's thrown-away decision were captured on poked states in the evolved Cort and Van Saryu fights; Koru's own fight was not run</dd>
   </dl>
 
-  <p>A battle round is a <strong>count</strong>, not a list of turns. One byte, the turn cursor, counts how many turns have been taken this round, and the round ends when that count reaches the number of fighters. Who goes next is decided fresh after every action: the fighter holding the highest unspent initiative key. A key is a number rolled for each fighter at the start of the round, and it is set to zero once that fighter's turn is spent.</p>
+  <p>A battle round is a count, not a list of turns. One byte, the turn cursor, counts how many turns have been taken this round, and the round ends when that count reaches the number of fighters. Who goes next is decided fresh after every action: the fighter holding the highest unspent initiative key. A key is a number rolled for each fighter at the start of the round, and it is set to zero once that fighter's turn is spent.</p>
   <p>The flute is an escape item. In a fight flagged as scripted it cannot flee, so only the tail of its code runs, and that tail is meant to throw away the party's remaining turns. It does it by adding one to the turn count for <strong>every living party member</strong>, subtracting one, and zeroing the party's keys. With <em>p</em> party members already done, the count runs <em>p</em> too far and the round ends <em>p</em> turns early. Only monsters still hold keys, and the highest key always goes first, so the turns that fall off the end belong to the slowest enemies.</p>
 
   <figure class="diagram">
@@ -49,7 +49,7 @@
   <p>With nothing scripted, the generic monster picker is all that is left. Koru's record carries no usable spell, so it builds a plain attack from his two costed attack animations. Both list their hit at frame 200, on clips only 64 and 30 frames long, so the hit never fires: the animation plays and nothing lands. His real specials take their damage and effect sprites from his own cast module, which a plain attack never runs.</p>
   <p>In an ordinary, non-scripted fight the same item ends the battle: the party walks off and the escape teardown runs.</p>
 
-  <h3>The boss still decides on a turn it never gets</h3>
+  <h3>The boss's skipped action</h3>
   <p>After the flute's action ends, the battle's <a href="../../reference/glossary.html#t-action-state-machine">action state machine</a> (the routine that plays a chosen action out, <code>FUN_801E295C</code>) picks the next fighter in its state <code>0x50</code> and only then, in state <code>0x5A</code>, tests whether the round is over:</p>
   <ol class="steps">
     <li><b>Flute ends</b><span>party keys are zero, the count is already too high</span></li>
@@ -77,8 +77,8 @@
   </table></div>
   <p>The flag applies to every fight launched from a formation row whose first byte is non-zero: the two Piura in <code>cave01</code>, Caruban and the Golem in Rikuroa, the Viguro pair, Zeto, all three Songi, all three Berserkers, Van Saryu, Dohati, Xain, the Kemaro pair, the Puera fights and Zora in the Floating Castle, late Tetsu, both Gaza, Lu / Che / Gi, Koru, Rogue, Jette, Caruban $2 / $3 and both Cort forms. Lapis, the opening Tetsu, Queen Bee and Gold Face are not flagged, so there the flute simply flees.</p>
 
-  <h3>Watched in the evolved Cort fight</h3>
-  <p><strong>Captured on a poked state.</strong> The run starts from a save state of the real evolved Cort fight as reached in play (Vahn, Noa and Gala; the scripted-fight byte reads 4), on the retail disc; that state has an unrelated place-name patch resident in memory. Written by hand: party HP held at 9000; party speed, so that the order is seat 0, seat 1, Cort, seat 2; the queued actions of seats 1 and 2, changed to the Spikefish cast; and, on the opening round only, one random draw in Cort's script so that he takes Ultra Charge. His Final Crisis pick on the next round was not forced.</p>
+  <h3>Capture: the evolved Cort fight</h3>
+  <p>Captured on a poked state: the run starts from a save state of the real evolved Cort fight as reached in play (Vahn, Noa and Gala; the scripted-fight byte reads 4), on the retail disc; that state has an unrelated place-name patch resident in memory. Written by hand: party HP held at 9000; party speed, so that the order is seat 0, seat 1, Cort, seat 2; the queued actions of seats 1 and 2, changed to the Spikefish cast; and, on the opening round only, one random draw in Cort's script so that he takes Ultra Charge. His Final Crisis pick on the next round was not forced.</p>
 
   <figure class="diagram">
     <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 640 232" role="img" aria-label="Captured round in the evolved Cort fight: the first party member attacks and moves the turn cursor from 0 to 1, the flute tail moves it from 1 to 3, Cort&#x27;s script picks Final Crisis and clears his charge flag, and the end of the flute action moves the cursor to 4, the round end, so Cort never acts"><text x="60" y="24" class="dg-label dg-start">Turn cursor ctx+0x1A in the captured round (four fighters)</text><line x1="60" y1="150" x2="540" y2="150" class="dg-edge"/><line x1="60" y1="150" x2="60" y2="156" class="dg-edge"/><text x="60" y="172" class="dg-sub">0</text><line x1="156" y1="150" x2="156" y2="156" class="dg-edge"/><text x="156" y="172" class="dg-sub">1</text><line x1="252" y1="150" x2="252" y2="156" class="dg-edge"/><text x="252" y="172" class="dg-sub">2</text><line x1="348" y1="150" x2="348" y2="156" class="dg-edge"/><text x="348" y="172" class="dg-sub">3</text><line x1="444" y1="150" x2="444" y2="156" class="dg-edge"/><text x="444" y="172" class="dg-sub">4</text><line x1="540" y1="150" x2="540" y2="156" class="dg-edge"/><text x="540" y="172" class="dg-sub">5</text><line x1="444" y1="50" x2="444" y2="150" class="dg-edge-dim"/><text x="438" y="62" class="dg-label" style="text-anchor:end">round ends at 4</text><rect x="61" y="100" width="94" height="30" class="dg-node"/><text x="108" y="120" class="dg-label">attack</text><rect x="157" y="100" width="190" height="30" class="dg-node-warn"/><text x="252" y="120" class="dg-label">flute tail: cursor +2</text><rect x="349" y="100" width="94" height="30" class="dg-node-warn"/><text x="396" y="120" class="dg-label">+1 at end</text><text x="108" y="92" class="dg-sub">seat 0</text><text x="300" y="92" class="dg-sub">seat 1 casts the flute</text><line x1="348" y1="134" x2="348" y2="150" class="dg-edge" style="stroke:var(--warn)"/><text x="320" y="196" class="dg-label">At cursor 3 Cort&#x27;s script picks Final Crisis: charge flag 1 to 0</text><text x="320" y="216" class="dg-label" style="fill:var(--warn)">Cursor reaches 4: the round is over and Cort, key 184, never acts</text></svg>
@@ -99,8 +99,8 @@
   <p>Three more runs of the same fight show the other case: with the flute user as the first party member to act, the cursor goes to 3 of 4, the other two party turns are dropped and Cort takes his turn.</p>
   <p>The other two directions were then captured with the <a href="../../tooling/pcsx-redux-automation.html">forced-battle probe</a> on retail states of the real fights, with party speed held so the order is seat 0, seat 1, the boss, seat 2, party HP restored each round, and seat 1&#x27;s action rewritten to the flute on one chosen round. No AI draw was forced.</p>
   <ul>
-    <li><strong>A thrown-away Ultra Charge</strong> (<code>cort_evolved_card_first_menu</code>, fingerprint <code>5562a88a...</code>). Cort charges and fires on rounds 0 and 1. On round 2 the flute plays, his script picks Ultra Charge (flag 0 to 1) and the round closes before he moves, his MP untouched. On round 3 his script reads the flag and goes straight to Final Crisis (1 to 0), which he casts. No charge was shown and no MP spent on one.</li>
-    <li><strong>Van Saryu&#x27;s one-time Jugger Power</strong> (<code>battle_jagaroom_van_saryu_strike</code>, fingerprint <code>81ed0171...</code>; his HP written to 3000 of 13245 and his MP to 999). After the flute his script picks Jugger Power and sets the flag; the round closes before he moves. In the four rounds after, at a third of his HP with MP to spare, he attacks and casts Earthquake only, and the flag stays set.</li>
+    <li>A thrown-away Ultra Charge (<code>cort_evolved_card_first_menu</code>, fingerprint <code>5562a88a...</code>). Cort charges and fires on rounds 0 and 1. On round 2 the flute plays, his script picks Ultra Charge (flag 0 to 1) and the round closes before he moves, his MP untouched. On round 3 his script reads the flag and goes straight to Final Crisis (1 to 0), which he casts. No charge was shown and no MP spent on one.</li>
+    <li>Van Saryu&#x27;s one-time Jugger Power (<code>battle_jagaroom_van_saryu_strike</code>, fingerprint <code>81ed0171...</code>; his HP written to 3000 of 13245 and his MP to 999). After the flute his script picks Jugger Power and sets the flag; the round closes before he moves. In the four rounds after, at a third of his HP with MP to spare, he attacks and casts Earthquake only, and the flag stays set.</li>
   </ul>
   <p>Not watched: Koru's own fight (the 255 countdown and the attacks that never land rest on the code and his monster record).</p>
 
@@ -214,7 +214,7 @@
   </dl>
 
   <p>There is no dice roll. At the end of the first attack string the game grants the replay only if a one-byte pass counter reads zero.</p>
-  <p>That byte is shared with something unrelated: the AP cost of the <strong>Low</strong> command on the arts-entry screen, where the player types a string of direction commands and each one spends action points (AP) from the turn's gauge. Every time a fighter's command gauge is built for typing commands by hand, the byte is set to that cost, 30. A doubled attack also leaves it at 2 or more. The game clears it in exactly one place: at the end of the short "step up to the target" phase of an attack.</p>
+  <p>That byte is shared with something unrelated: the AP cost of the Low command on the arts-entry screen, where the player types a string of direction commands and each one spends action points (AP) from the turn's gauge. Every time a fighter's command gauge is built for typing commands by hand, the byte is set to that cost, 30. A doubled attack also leaves it at 2 or more. The game clears it in exactly one place: at the end of the short "step up to the target" phase of an attack.</p>
   <p>So the marker reads "second pass already used" at the start of every round whose commands were typed, and stays that way until some attacker, party or monster, has to close the distance to a target. If the wearer swings before anyone has done that and is <strong>already within reach</strong>, the step-up phase is skipped, nothing has cleared the byte, and the replay is refused. The single pass that does run deals its damage normally.</p>
 
   <figure class="diagram">
@@ -225,7 +225,7 @@
   <p>Fighters are not walked back after an action. A monster that has just hit the wearer is left standing at the very edge of the wearer's reach, and which side of the edge depends on the knock-back of the move it used and on who the wearer is: Vahn's reach is 43 units shorter than Noa's and 96 shorter than Gala's.</p>
   <p>The failing round is: the wearer is the first to attack, types commands by hand, and targets the monster that hit them last round while it is still within reach.</p>
   <p>In a crowded fight the other attackers shove the target away and clear the byte, so it almost never lines up. In a one-on-one fight, which is where players report it, it can.</p>
-  <p><strong>Avoiding it:</strong> choose Auto instead of typing commands, attack a different monster, or let anyone else attack first.</p>
+  <p>Avoiding it: choose Auto instead of typing commands, attack a different monster, or let anyone else attack first.</p>
   <div class="table-wrap"><table>
     <thead><tr><th>Sets the byte non-zero</th><th>Clears it</th><th>Leaves it as it is</th></tr></thead>
     <tbody>
@@ -237,7 +237,7 @@
   <p>Being in reach is not enough on its own: a wearer who starts in reach with a clean byte still doubles. A counterattack by the wearer is decided the same way, since the counterer takes over inside the strike loop and inherits whatever the byte holds. Nothing else cuts the second string: the target cannot die between the passes (the first pass's damage is held back until the second ends), there is no AP check, and monsters never counter.</p>
 
   <h3>Watched in play</h3>
-  <p>Two fights were run on the retail disc: three-on-one against Gaza and one-on-one against a Gobu Gobu. No available save has the Icon equipped, so in <strong>every</strong> run the ability bit was written onto Vahn by hand (bit <code>0x2000</code> set in the word at <code>0x800847FC</code>). The Gaza state has an unrelated arts-AP patch resident in the battle overlay; the Gobu Gobu state is retail apart from four data bytes.</p>
+  <p>Two fights were run on the retail disc: three-on-one against Gaza and one-on-one against a Gobu Gobu. No available save has the Icon equipped, so in every run the ability bit was written onto Vahn by hand (bit <code>0x2000</code> set in the word at <code>0x800847FC</code>). The Gaza state has an unrelated arts-AP patch resident in the battle overlay; the Gobu Gobu state is retail apart from four data bytes.</p>
   <div class="table-wrap"><table>
     <thead><tr><th>What</th><th>How it was set up</th><th>What was seen</th></tr></thead>
     <tbody>
@@ -252,7 +252,7 @@
       <tr><td>The gauge store</td><td>Manual entry, both fights</td><td>Opening directional entry sets <code>ctx+0x15</code> and <code>ctx+0x16</code> to 30 every time; under Auto the byte keeps its old value</td></tr>
     </tbody>
   </table></div>
-  <p><strong>How close an unassisted wearer gets.</strong> With his position left alone, Vahn attacking the Gobu Gobu that had just hit him was 0 to 49 units outside reach in eleven rounds and inside it in one. In ten of those eleven the margin is smaller than his own 43-unit handicap, so Noa or Gala standing in the same spot would have been in reach; that is an inference from Vahn's numbers, not a capture with them wearing the Icon. Against Gaza with three attackers, every start was far out of reach.</p>
+  <p>How close an unassisted wearer gets: with his position left alone, Vahn attacking the Gobu Gobu that had just hit him was 0 to 49 units outside reach in eleven rounds and inside it in one. In ten of those eleven the margin is smaller than his own 43-unit handicap, so Noa or Gala standing in the same spot would have been in reach; that is an inference from Vahn's numbers, not a capture with them wearing the Icon. Against Gaza with three attackers, every start was far out of reach.</p>
 
   <details class="disclosure">
     <summary>The instructions</summary>
@@ -363,8 +363,8 @@
   </details>
 
   <h3>Who and what it applies to</h3>
-  <p><strong>Floating monsters</strong> (height class 2): Evil Fly, Death Wings, Demon Fly, Drake Ghost, Guardian, Ghost Knight, the Theeder, Vera, Nighto, Viguro, Gola Gola, Slippery, Puera and Gilium families, Pump Bat, Devil Pump, Boogie Pump, Hornet, Killer Bee, Queen Bee, Spikefish, Mad Bird, Wailing Bird, Mage, Sorcerer, Thermo, Amethyst, Garnet, Topaz, the Evil Bat records, Lapis, Rogue and Zora.</p>
-  <p><strong>Short monsters</strong> (class 3, missed by restricted High kicks): Mushroom, Mushrin, Mush Mush, Frog, Gel Frog, King Frog.</p>
+  <p>Floating monsters (height class 2): Evil Fly, Death Wings, Demon Fly, Drake Ghost, Guardian, Ghost Knight, the Theeder, Vera, Nighto, Viguro, Gola Gola, Slippery, Puera and Gilium families, Pump Bat, Devil Pump, Boogie Pump, Hornet, Killer Bee, Queen Bee, Spikefish, Mad Bird, Wailing Bird, Mage, Sorcerer, Thermo, Amethyst, Garnet, Topaz, the Evil Bat records, Lapis, Rogue and Zora.</p>
+  <p>Short monsters (class 3, missed by restricted High kicks): Mushroom, Mushrin, Mush Mush, Frog, Gel Frog, King Frog.</p>
   <div class="table-wrap"><table>
     <thead><tr><th>Character</th><th>Reaches floaters</th><th>Restricted</th></tr></thead>
     <tbody>

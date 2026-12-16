@@ -30,7 +30,7 @@ at `block + 0x86F + n*0x414`. See
 [`docs/subsystems/save-screen.md`](../subsystems/save-screen.md)
 for the wrapper around it.
 
-Which records form the party is not a property of the records: all four are
+All four are
 populated from the New Game template on. The present party is the member
 count at `0x80084594` and the roster-id list at `0x80084598` (SC `+0x454` /
 `+0x458`) - see
@@ -212,8 +212,7 @@ record - `0x80084140 + slot*0x414 + 0x76F` and `+0x77F`. The record base sits
 `+0x1A7` and `+0x1B7`. The same delta puts the performed-Super mask's
 `+0x75D` at record `+0x195`, the sixteenth displayed-skill slot.
 
-Which band is read or written is decided by the acting actor's action gauge,
-not by a slot index: `sltu(+0x156, +0x154)` - base gauge strictly below live
+Which band is read or written depends on the acting actor's action gauge: `sltu(+0x156, +0x154)` - base gauge strictly below live
 gauge takes the primary band, everything else the secondary one. So a combo
 recorded while the gauge was topped up is not replayed into a turn that
 cannot pay for it.

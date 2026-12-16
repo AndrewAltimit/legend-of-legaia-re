@@ -187,9 +187,7 @@ the instruction constants share no digits with them:
   `id = 0x99 → 0xC8` from either form.
 - High arm: `4*id - 0x29D ≡ 4*id + 0x63  (mod 256)`, since `0x29D + 0x63 = 0x300`.
 
-The `-0x80` on the low arm is also **where bit 7 comes from**. The file-select
-bit is not a separate flag the code sets; it falls out of the same expression,
-which is why the whole `0x81..=0x99` band lands in `summon.dat` automatically.
+The `-0x80` on the low arm is also **where bit 7 comes from**. The file-select bit comes from the same expression, so the whole `0x81..=0x99` band lands in `summon.dat` automatically.
 The applier reads the byte back signed (`lb`) precisely to test that bit:
 
 ```text

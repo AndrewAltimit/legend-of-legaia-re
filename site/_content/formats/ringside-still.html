@@ -20,7 +20,7 @@
 
 <section class="doc-section" id="layout">
   <h2>Layout</h2>
-  <p>A band is <code>320 &times; 64 &times; 2 = 0xA000</code> bytes, which is also 20 sectors exactly. Those are two independent statements of the same size and they agree, which is most of the reason to believe the shape at all. Four bands tile the entry with nothing left over, and pixels run row-major inside a band, so the entry is one continuous 320 &times; 256 picture cut into four horizontal strips.</p>
+  <p>A band is <code>320 &times; 64 &times; 2 = 0xA000</code> bytes, which is also 20 sectors exactly. These two independent sources give the same size. Four bands tile the entry with nothing left over, and pixels run row-major inside a band, so the entry is one continuous 320 &times; 256 picture cut into four horizontal strips.</p>
   <figure class="overlay-strip">
     <svg viewBox="0 0 860 220" width="100%" style="max-width:860px" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="The 0x28000-byte entry split into four 0xA000 bands, each uploaded to a different VRAM y">
       <style>
@@ -97,7 +97,7 @@
 
 <section class="doc-section" id="which-entry">
   <h2>Entries</h2>
-  <p>The PROT index is <strong>computed</strong>, not a literal, which is why a sweep for literal references finds no loader for either entry:</p>
+  <p>The PROT index is computed, so a sweep for literal references finds no loader for either entry:</p>
 <p>In short: <code>raw TOC 0x4C7 + (current HP &lt; max HP / 2)</code>, read off party slot 0.</p>
 <details class="disclosure"><summary>The index computation, from the disassembly</summary>
 <pre><code>801f6b90  lhu  v0,0x4824(v0)    ; party slot 0 hp_max_record  (record +0x11C)
@@ -107,7 +107,7 @@
 801f6c3c  addiu a0,s0,0x4c7     ; raw TOC 0x4C7 + s0
 801f6c40  jal  0x8003e8a8       ; the LBA resolver</code></pre>
 </details>
-  <p>Raw TOC <code>0x4C7</code> / <code>0x4C8</code> are extraction <code>1221</code> / <code>1222</code> under the <a href="cdname.html#numbering-space">+2 correction</a>, and the same <code>s0</code> picks between the two dev-path strings on the dev-file branch - which is what ties each index to a filename. <code>1221</code> is <code>int.tim</code>, <code>1222</code> is <code>int2.tim</code>, and <code>int2.tim</code> is the <strong>below-half-HP</strong> variant. The record offsets are the live ones from the <a href="save-record.html">per-character save record</a>.</p>
+  <p>Raw TOC <code>0x4C7</code> / <code>0x4C8</code> are extraction <code>1221</code> / <code>1222</code> under the <a href="cdname.html#numbering-space">+2 correction</a>, and the same <code>s0</code> picks between the two dev-path strings on the dev-file branch , which links each index to a filename. <code>1221</code> is <code>int.tim</code>, <code>1222</code> is <code>int2.tim</code>, and <code>int2.tim</code> is the <strong>below-half-HP</strong> variant. The record offsets are the live ones from the <a href="save-record.html">per-character save record</a>.</p>
   <p>Two details there are the kind a backward-only or literal-only scan loses: the index is formed by <code>addiu</code> <em>in the <code>jal</code>'s delay slot</em>, and the comparison reads the character record through <code>lhu</code> at a <code>gp</code>-free absolute pair rather than through any table.</p>
 </section>
 
@@ -204,7 +204,7 @@
   <p>The <code>shot_00500_m19</code> frame of the <code>captures/w1e/dome_vram</code> run is arm <code>4</code> or <code>5</code>: the wall behind "Muscle Dome!" and the course name.</p>
 
   <h3 id="why-a-search-for-the-rectangle-did-not-find-it">Searching for the rectangle</h3>
-  <aside class="callout callout-trap"><p class="callout-title">The draw never materialises 384</p>
+  <aside class="callout callout-trap"><p class="callout-title">Brightness range</p>
     <p>33 sites disc-wide materialise <code>0x180</code> and none pairs it with <code>y = 0</code>. That does not exclude a consumer. A textured primitive addresses VRAM through the packed <code>tpage</code> halfword, where the x coordinate is a <em>page index</em> - <code>384 / 64 = 6</code>, <code>576 / 64 = 9</code> - so the constants in the code are <code>0x106</code> and <code>0x109</code>, the <code>0x100</code> being <code>tp = 2</code> (16-bit direct colour).</p>
     <p>Searching the disc for those five words instead (<code>0x106..0x10A</code>, pages 6..10 at page-y 0) leaves one image holding more than one of them, and it is this one.</p></aside>
 </section>
@@ -220,7 +220,7 @@
     <li>The variant-2 pass samples an all-white knockout palette (the <code>clut + 1</code> sibling: <code>7</code> under <code>6</code>, <code>9</code> under <code>8</code>, row 503's <code>1</code> under <code>0</code>), and <code>B - white</code> clamps to black under every texel it covers.</li>
     <li>The variant-1 face then adds its own colours over that black.</li>
   </ul>
-  <p>The pair reads as the face drawn opaque - the plate behind each tally label included - which is the point of the pair.</p>
+  <p>The pair reads as the face drawn opaque , including the plate behind each tally label.</p>
   <aside class="callout callout-trap"><p class="callout-title">Taking the file's STP classes for the GPU's</p>
     <p>With the file's STP bits, the knockout draws opaque instead, as solid white plates, and the additive face over white stays white: "white blocks" where the INTERVAL tally labels should be.</p></aside>
   <p><code>legaia_minigame_formats::muscle_dome::hub_page_tims</code> is the one decoder all three hosts use, and it applies the upload STP; <code>ringside_backdrop::HubPaletteStp</code> classifies its palettes and resolves each quad's equation. The browser pages have no subtractive canvas composite, so they draw an ABR 2 hub quad as the sprite's black silhouette - exact for a white knockout palette at full fade. The pin is <code>crates/web-viewer/tests/hub_palette_stp_real.rs</code>.</p>
@@ -277,7 +277,7 @@
 
 <section class="doc-section" id="why-no-magic">
   <h2>Missing header</h2>
-  <p>Nothing in the entry identifies it. Length is the only structural statement it makes, and <code>0x28000</code> is not distinctive on its own, so <code>legaia_minigame_formats::ringside_still::has_still_shape</code> is a length test and the selection is by PROT index. That is not a shortcut around a detector - there is nothing to detect. A still and any other raw 16bpp VRAM region are the same bytes, and the only thing that distinguishes them is which code uploads them where.</p>
+  <p>Nothing in the entry identifies it. Length is the only structural statement it makes, and <code>0x28000</code> is not distinctive on its own, so <code>legaia_minigame_formats::ringside_still::has_still_shape</code> is a length test and the selection is by PROT index.  A still and any other raw 16bpp VRAM region are the same bytes, and the only thing that distinguishes them is which code uploads them where.</p>
 </section>
 
 <section class="doc-section" id="see-also">
