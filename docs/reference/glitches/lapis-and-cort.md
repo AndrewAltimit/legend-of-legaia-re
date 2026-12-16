@@ -67,10 +67,10 @@ fight at the boss, and each citation below says which of these apply:
 **Reported as:** Lapis Wave tests the party's current MP where it was meant to test maximum MP, so
 Lapis can be killed outright with magic the party is not supposed to have (community report).
 
-Lapis Wave is not a damage attack and not a conditional kill. It sets both the current and the
-maximum MP of every party member to zero for the rest of that battle, which is why MP items do
-nothing afterwards. In a capture of the forced fight Lapis casts it before the party can enter a
-command, and the lone party member's MP goes from 27 / 27 to 0 / 0.
+Lapis Wave does no damage. It sets both the current and the maximum MP of every party member to zero
+for the rest of that battle, which is why MP items do nothing afterwards. In a capture of the forced
+fight Lapis casts it before the party can enter a command, and the lone party member's MP goes from
+27 / 27 to 0 / 0.
 
 The test the report describes sits in Lapis's turn logic, not in the attack. Each time Lapis acts
 it counts the party members whose **current** MP is above zero, and casts Lapis Wave only when
@@ -84,14 +84,14 @@ with its real maximum intact. On the second visit Lapis sees nobody with MP and 
 wave, an MP item now works because the maximum is no longer zero, and a restored caster who acts
 before Lapis's next turn can cast.
 
-Acting first is a key race, not a given. The round seeder `FUN_801DA780` gives Lapis
-`451 + rand() % 226 + 1` plus `(64800 - HP) >> 10`, so its key lies in `452..=740` (the unflagged
-fight applies no load boost to the record's speed 451). A party member with speed `S` keys at most
-`S + S / 2 + 1` plus a wounded bonus of `(max - HP) >> 4` at most, so a member whose best key stays
-under 452 (speed below about 260 at full HP) never outruns Lapis, and none outruns every Lapis roll
-short of speed 740. Speed Chain's
-First Attack passive (`+0xF4 & 0x20000`, key `+ 0x1000`) is the one sure way: its wearer acts
-before Lapis every round. Grade `disassembly` (the documented seeder,
+Whether the caster acts first depends on the turn-order numbers. The round seeder `FUN_801DA780`
+gives Lapis `451 + rand() % 226 + 1` plus `(64800 - HP) >> 10`, so its key lies in `452..=740` (the
+unflagged fight applies no load boost to the record's speed 451). A party member with speed `S` keys
+at most `S + S / 2 + 1` plus a wounded bonus of `(max - HP) >> 4` at most, so a member whose best
+key stays under 452 (speed below about 260 at full HP) never outruns Lapis, and none outruns every
+Lapis roll short of speed 740. The First Attack passive of the Speed Chain (`+0xF4 & 0x20000`, key
+`+ 0x1000`) guarantees it: its wearer acts before Lapis every round. Grade `disassembly` (the
+documented seeder,
 [battle-formulas.md](../../subsystems/battle-formulas.md#initiative-key-seeding-fun_801da780)).
 
 The cast that ends the fight is Jedo. Jedo's module has two outcomes chosen by the scripted-fight
@@ -284,7 +284,7 @@ Two monster moves lower a party member's current MP during the round:
 The wrapped value is ordinary MP to the rest of the battle. The menu's test is `current >= price`,
 so every later spell passes it until the pool is spent down from 65,000-odd, and the MP field draws
 the five-digit number over its own frame ([battle-hud.md](../../subsystems/battle-hud.md)). Lapis
-counts a member with MP as a reason to wave, so against Lapis the windfall lasts until its next wave.
+counts a member with MP as a reason to wave, so against Lapis the extra MP lasts until its next wave.
 
 Monsters cannot reach the wrap. A monster picks its action at its own turn, immediately before it
 runs (`FUN_801DABA4` calls the picker for the seat it chose, `0x801DAF48`), and the generic spell
@@ -533,11 +533,11 @@ Observed in a fight forced from the disc row's bytes ([capture pedigree](#captur
 Crazy Driver racks up hits on the shield, the only place in the game where that happens
 (community report).
 
-The two summons are not the same case. Mushura's Crazy Driver really does deal excess damage to
-shielded Cort: measured, 28 run-over hits where an unshielded cast lands 4, and 2252 damage against
-784, about 2.9 times an unshielded cast. Theeder only escapes the shield: its beam lands 2 hits
-where an unshielded cast lands 1, each halved, for 284 damage against 282. The shield is cancelled
-out, not exceeded.
+The report holds for Mushura and only partly for Theeder. Mushura's Crazy Driver deals excess damage
+to shielded Cort: measured, 28 run-over hits where an unshielded cast lands 4, and 2252 damage
+against 784, about 2.9 times an unshielded cast. Theeder's beam lands 2 hits where an unshielded
+cast lands 1, each halved, for 284 damage against 282, so it does about the damage it would do with
+no shield.
 
 Element, overflow and a special formula play no part. Every summon uses the same damage roll, and
 the shield halves every hit on Cort, these two included.
@@ -550,7 +550,7 @@ knockdown, and that reaction is the lockout.
 Mystic Shield zeroes Cort's four reaction-animation ids so that he does not flinch behind it. Clip
 id zero is the idle clip. A hit therefore stages "idle", the lockout never engages, and the sweep
 hits Cort again on every tick it overlaps him. Mushura rolls back and forth across him and
-overlaps him for many ticks; Theeder's beam crosses him exactly twice.
+overlaps him for many ticks; Theeder's beam crosses him twice.
 
 Mule, a Ra-Seru summon with the same sweep shape, carries an explicit test in the same place that
 skips its hit while the shield is up. Mushura and Theeder have no such test. Three modules share

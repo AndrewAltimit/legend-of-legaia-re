@@ -36,7 +36,7 @@ It arrives with whatever Palma had on that same character the last time the Eart
 taken off them. If that character never had the Earth Talisman removed, the stash is still zero and
 the insert routine raises level 0 to level 1, which is the ordinary result.
 
-The exact statement is therefore narrower than the report: Meta, Terra and Ozma inherit the
+The report is therefore a little too broad: Meta, Terra and Ozma inherit the
 *stashed* Palma level and experience of the *same character*, not the live level of a Palma that is
 currently equipped on someone.
 
@@ -250,25 +250,24 @@ summon do not come out of its sphere during the summon animation. It is hard to 
 been seen in Rogue's Tower among other places (community report).
 
 Orb's creature arrives curled inside its sphere, drops to the ground, and on the frame it lands
-the game queues the "legs unfold" animation to start when the current animation finishes. Nothing
-forces it to start; it waits its turn.
+the game queues the "legs unfold" animation to start when the current animation finishes. 
 
 The game also has a per-actor "go back to idle when this animation ends" switch, which a hit
 reaction uses so the actor returns to its standing pose afterwards. The summon creature's actor is
 reused from one summon to the next, and that switch is not reset when a new creature is put in it.
 
-If the switch is on, the queued unfold is thrown away at the very moment it should start, and
-idle - the curled pose - is played instead. Orb asks for the unfold only once, so the creature
-stays in its sphere for the rest of the spell while the heal, the captions and the timing all play
-normally.
+If the switch is on, the queued unfold is thrown away at the moment it should start, and the idle
+animation, which is the curled pose, is played instead. Orb asks for the unfold only once, so the
+creature stays in its sphere for the rest of the spell while the heal, the captions and the timing
+all play normally.
 
-Turning the switch on by hand reproduces exactly that picture: captured on a poked state, it shows
-what the switch does, not who flips it. What turns it on during ordinary play is not found, which
-is why this is partially explained and not explained. It is the same stale switch, read by the
-same instructions, that parks a monster in the
+Turning the switch on by hand reproduces that picture. That is a capture on a poked state, so it
+shows what the switch does and does not show what sets it. What turns it on during ordinary play is
+not found, which is why this is partially explained and not explained. It is the same stale switch,
+read by the same instructions, that parks a monster in the
 [`0x19` approach softlock](../../subsystems/battle-action-exit-gates.md#the-stale-field-0x1dc-bit-2-the-exit-to-idle-anim-event-flag)
-known from the Gaza fight; there Kemaro's put-back leaves it set on a monster, here something leaves it set
-on the summon seat.
+known from the Gaza fight; there Kemaro's put-back leaves it set on a monster, here something leaves
+it set on the summon seat.
 
 ### Mechanism
 
@@ -474,8 +473,8 @@ bit `0x4` set between the seat and the end of clip 0, and `+0x1DA` goes from 1 t
 **Reported as:** Jette restores full MP when using Clone, and the real Jette moves to a new slot
 (community report).
 
-The two observations are one event. Clone does not copy Jette. It builds a brand-new monster in
-the next free seat from Jette's monster record, exactly as the game does when a battle loads: full
+Both observations have the same cause. Clone does not copy Jette. It builds a new monster in
+the next free seat from Jette's monster record, as the game does when a battle loads: full
 HP, full MP, fresh stats. Then it overwrites only the newcomer's *current HP* with the caster's
 current HP. At that moment there are two actors with Jette's real HP; the new one has 1000 MP and
 untouched stats, the old one has whatever it had.
@@ -487,8 +486,8 @@ On an even roll the new actor is the decoy and nothing unusual has happened. On 
 *original* actor is the decoy, and the real Jette is now the freshly built one in the new seat:
 same HP as before, MP back at 1000, stats as they were at the start of the fight, and no ailments.
 
-So the MP refill happens exactly when, and because, the real Jette changes seat. It is not a
-separate restore, and it does not happen on the even roll.
+The MP refill therefore happens only when the real Jette changes seat, and never on the even roll.
+There is no separate restore.
 
 ### Mechanism
 

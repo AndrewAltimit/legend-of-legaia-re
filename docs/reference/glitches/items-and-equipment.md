@@ -44,10 +44,11 @@ Shared anchors:
 turns and "void turns" appear, where the camera swings to a spot where nobody stands and nothing happens. A dead enemy
 can take a turn, and the game can freeze (community report).
 
-The list entry is about Elixirs used in battle, and about Speed in particular. A Speed Elixir or a Wonder Elixir
-multiplies a character's battle Speed by 1.2, and nothing stops a second, tenth or twentieth one from doing it again.
-On the USA disc the Speed stat itself is safe: it stops at 65,535. The overflow is one step further on, in the number
-the game rolls from Speed every round to decide who acts next.
+This entry is about Elixirs used in battle, and about Speed in particular. A Speed Elixir or a
+Wonder Elixir multiplies a character's battle Speed by 1.2, and nothing stops a second, tenth or
+twentieth one from doing it again. On the USA disc the Speed stat itself is safe: it stops at
+65,535. The overflow is one step further on, in the number the game rolls from Speed every round to
+decide who acts next.
 
 That turn-order number is kept in 16 bits. The routine that picks the next fighter walks the seats in order and
 remembers the best number so far, but it reads the remembered number as *signed* and each new candidate as *unsigned*.
@@ -62,9 +63,9 @@ whether anyone is there. An empty enemy slot gives the **void turn**: the camera
 the turn ends at once. A fighter who has already acted gets a second action. A defeated enemy's slot can be picked the
 same way.
 
-The effect has a window. From an ordinary Speed it takes roughly 16 to 26 Elixirs on one character to open it, and a
-few more close it again: once Speed is pinned at 65,535 the sum wraps all the way round to an ordinary positive number
-and the character simply acts first.
+The effect has a window. From an ordinary Speed it takes roughly 16 to 26 Elixirs on one character
+to open it, and a few more close it again: once Speed is pinned at 65,535 the sum wraps all the way
+round to an ordinary positive number and the character acts first.
 
 The mechanism is read from the instructions and was then observed in a running game, captured on a poked state: Speed
 or the turn-order number was written directly in an emulator, not reached by using Elixirs. The freeze was reproduced
@@ -342,8 +343,8 @@ The script instruction the story uses to take an item away tries the bag first. 
 it is being worn, it empties the equipment slot directly and stops there. It does not call the bake routine, so the
 baked copy still says the item is worn.
 
-The game has a second script instruction that writes an equipment slot and *does* re-bake; it is used to grow the
-Ra-Seru. The take-item fallback simply does not use it.
+The game has a second script instruction that writes an equipment slot and *does* re-bake; it is
+used to grow the Ra-Seru. The take-item fallback does not use it.
 
 How long the stale bonus lasts is only partly traced: it ends at the next event that re-bakes. A scene change is
 certain to do it.
@@ -490,9 +491,10 @@ Three things combine. The first is shared; the other two decide what each item d
    Every other routine that changes a party member's HP also records how far the on-screen HP number still has to
    count. At the end of an action the game holds, turning the camera, until every party member's on-screen HP equals
    the real HP. Here they differ and nothing is scheduled to close the gap, so the hold never ends.
-3. **Lippian's kill is written for a monster.** It zeroes HP, stages the target's knockdown and switches on the
-   monster's defeat fade. On a party seat that fade is the one a revive uses: the body goes black, is put back in its
-   standing pose and fades in again. HP stays 0, so the character is dead in every way but the pose.
+3. **Lippian's kill is written for a monster.** It zeroes HP, stages the target's knockdown and
+   switches on the monster's defeat fade. On a party seat that fade is the one a revive uses: the
+   body goes black, is put back in its standing pose and fades in again. HP stays 0, so the
+   character counts as dead although the model is standing.
 
 ### Outcome matrix
 
@@ -511,8 +513,9 @@ Notes that go with the matrix:
 - **The dead-ally column holds only when the item user is the first fighter to act in the round.** For anyone acting
   later the game re-rolls a dead target among the *living party members*, the user included, and the living-ally
   column applies to whoever it picks (D, P). See [the dead-target redirect](#the-dead-target-redirect).
-- **Point Card on a dead ally is not quite nothing.** The whole bank, up to 9999, is spent, a damage number is shown
-  and the body replays its collapse. Nothing hangs because real and on-screen HP are both 0 (D, P).
+- **Point Card on a dead ally still costs points.** The whole bank, up to 9999, is spent, a damage
+  number is shown and the body replays its collapse. Nothing hangs because real and on-screen HP are
+  both 0 (D, P).
 - **The Point Card itself is never used up.** It is taken from the bag at commit and added back when the action
   starts. The Lippian Flute is consumed (D, P).
 - **The kill roll is 1 in 128,** not 1 in 126: `rand() & 0x7F`, kill on zero. The number 126 does appear on the item,
@@ -821,8 +824,9 @@ At a coin prize counter the Japanese game asks one question before the Yes / No 
 never looks at how many of the item are already held. After Yes it adds the item and subtracts the coins with no
 further test.
 
-The bag's add routine never refuses anything. It adds, and then silently trims the stack back to 99. So a hundredth
-copy costs the coins, is added, and is trimmed off again - the report exactly.
+The bag's add routine does not check the count first. It adds, and then trims the stack back to 99
+with no message. A hundredth copy therefore costs the coins, is added, and is trimmed off again, as
+reported.
 
 The USA build added two things in front of that. The prize list draws a row dimmed when 99 are held, and the confirm
 step asks "fewer than 99 held?" and buzzes when the answer is no. The French build carries both. The commit and the

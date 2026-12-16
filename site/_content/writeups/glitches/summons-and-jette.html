@@ -28,7 +28,7 @@
   </figure>
 
   <p>Each Ra-Seru grows through story scenes, and the scene that gives it its last form is also the moment its summon appears: Meta under Sol Tower, Terra on Mt. Rikuroa, Ozma in East Voz Forest. The summon is inserted with the level and experience out of the stash that only Palma ever fills. It arrives with whatever Palma had <strong>on that same character, the last time the Earth Talisman was taken off them</strong>. If that never happened, the stash is still zero and the insert routine turns level 0 into level 1 - the ordinary result.</p>
-  <p>That makes the precise statement narrower than the report: the summon inherits the <em>stashed</em> Palma level of the <em>same character</em>, not the live level of a Palma currently equipped on someone.</p>
+  <p>The report is therefore a little too broad: the summon inherits the <em>stashed</em> Palma level of the <em>same character</em>, not the live level of a Palma currently equipped on someone.</p>
   <p>The level half of this is observed in a running game, captured on a poked state: with Vahn's stash level byte written to 7 and his Ra-Seru byte written to the final form, Meta appeared at the head of his spell list at level 7. The details are under <a href="#ra-seru-verify">Verifying it</a>.</p>
 
   <h3>Where the bytes live</h3>
@@ -168,16 +168,16 @@
     <dt>Status</dt><dd><span class="tag tag-partial">Partially explained</span> - mechanism read end to end and the symptom reproduced on a poked state; the trigger in play is open</dd>
   </dl>
 
-  <p>Orb's creature arrives curled inside its sphere, drops to the ground, and on the frame it lands the game queues the "legs unfold" animation to start when the current animation finishes. Nothing forces it to start; it waits its turn.</p>
+  <p>Orb's creature arrives curled inside its sphere, drops to the ground, and on the frame it lands the game queues the "legs unfold" animation to start when the current animation finishes. </p>
   <p>The game also has a per-actor "go back to idle when this animation ends" switch, which a hit reaction uses so the actor returns to its standing pose afterwards. The summon creature's actor is reused from one summon to the next, and that switch is not reset when a new creature is put in it.</p>
-  <p>If the switch is on, the queued unfold is thrown away at the very moment it should start, and idle - the curled pose - plays instead. Orb asks for the unfold only once, so the creature stays in its sphere for the rest of the spell while the heal, the captions and the timing all play normally.</p>
+  <p>If the switch is on, the queued unfold is thrown away at the moment it should start, and the idle animation, which is the curled pose, plays instead. Orb asks for the unfold only once, so the creature stays in its sphere for the rest of the spell while the heal, the captions and the timing all play normally.</p>
 
   <figure class="diagram">
     <svg viewBox="0 0 640 240" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="Timeline of the Orb creature's clip from the frame it is seated: it lands at frame 100 and the unfold is queued, the curled clip ends at frame 187; with bit 0x4 of +0x1DC clear the unfold clip plays and completes at frame 419, with the bit set the curled clip loops to the end of the cast"><text class="dg-label dg-start" x="40" y="20">seated</text><text class="dg-sub dg-start" x="40" y="35">clip 0</text><text class="dg-label" x="160" y="20">lands</text><text class="dg-sub" x="160" y="35">+0x1DA 0 to 1</text><text class="dg-label" x="264" y="20">clip 0 ends</text><text class="dg-sub" x="264" y="35">+0x1DC bit 0x4?</text><text class="dg-label" x="377" y="20">close-up</text><text class="dg-sub" x="377" y="35">Holy Orb</text><text class="dg-label" x="543" y="20">unfold done</text><path fill="none" stroke="var(--dg-ink-dim)" stroke-width="1.2" d="M40 52 H620"/><path fill="none" stroke="var(--dg-ink-dim)" stroke-width="1" d="M40 46 V58"/><text class="dg-sub" x="40" y="72">0</text><path fill="none" stroke="var(--dg-ink-dim)" stroke-width="1" d="M160 46 V58"/><text class="dg-sub" x="160" y="72">100</text><path fill="none" stroke="var(--dg-ink-dim)" stroke-width="1" d="M264 46 V58"/><text class="dg-sub" x="264" y="72">187</text><path fill="none" stroke="var(--dg-ink-dim)" stroke-width="1" d="M377 46 V58"/><text class="dg-sub" x="377" y="72">281</text><path fill="none" stroke="var(--dg-ink-dim)" stroke-width="1" d="M543 46 V58"/><text class="dg-sub" x="543" y="72">419</text><text class="dg-label dg-start" x="40" y="100">Bit clear: clip 1 is committed and the legs unfold</text><rect class="dg-node" x="40" y="108" width="120" height="28" rx="3"/><text class="dg-label" x="100" y="126">clip 0: drops</text><rect class="dg-node-accent" x="160" y="108" width="104" height="28" rx="3"/><text class="dg-label" x="212" y="126">unfold queued</text><rect class="dg-node-ok" x="264" y="108" width="279" height="28" rx="3"/><text class="dg-label" x="403" y="126">clip 1: legs unfold</text><rect class="dg-node-ok" x="543" y="108" width="77" height="28" rx="3"/><text class="dg-label" x="581" y="126">stands</text><text class="dg-label dg-start" x="40" y="168">Bit set: idle replaces the queued unfold</text><rect class="dg-node" x="40" y="176" width="120" height="28" rx="3"/><text class="dg-label" x="100" y="194">clip 0: drops</text><rect class="dg-node-accent" x="160" y="176" width="104" height="28" rx="3"/><text class="dg-label" x="212" y="194">unfold queued</text><rect class="dg-node-warn" x="264" y="176" width="356" height="28" rx="3"/><text class="dg-label" x="442" y="194">clip 0 again, looping: stays in its sphere</text><text class="dg-sub dg-start" x="40" y="228">Queued once, at 0x801F741C. Thrown away at 0x80047B44 when the bit is set.</text></svg>
     <figcaption>The creature's clip over one cast, to scale, in display frames from the moment it is seated (measured on one cast with nothing written by hand beyond the injected action). Both rows are identical until the curled clip ends at frame 187; the flag decides what plays next.</figcaption>
   </figure>
 
-  <p>Turning the switch on by hand reproduces exactly the reported picture. That is a capture on a poked state: it shows what the switch does, not who flips it. What turns it on during ordinary play is not found, which is why this case is partially explained and not explained.</p>
+  <p>Turning the switch on by hand reproduces the reported picture. That is a capture on a poked state, so it shows what the switch does and does not show what sets it. What turns it on during ordinary play is not found, which is why this case is partially explained and not explained.</p>
   <p>It is the same stale switch, read by the same instructions, that causes the <a href="../gaza-orbit-softlock.html">Gaza camera-orbit softlock</a>. There Kemaro's put-back leaves it set on a monster and the monster's walk-in is replaced by idle; here something leaves it set on the summon seat and Orb's unfold is replaced by idle.</p>
 
   <h3>The mechanism, step by step</h3>
@@ -288,7 +288,7 @@
     <dt>Status</dt><dd><span class="tag tag-done">Explained</span> - from the disassembly; not captured live</dd>
   </dl>
 
-  <p>The two observations are one event. Clone does not copy Jette. It builds a new monster in the next free seat from Jette's monster record, exactly as the game does when a battle loads: full HP, full MP, fresh stats. Then it overwrites only the newcomer's <em>current HP</em> with the caster's current HP.</p>
+  <p>Both observations have the same cause. Clone does not copy Jette. It builds a new monster in the next free seat from Jette's monster record, as the game does when a battle loads: full HP, full MP, fresh stats. Then it overwrites only the newcomer's <em>current HP</em> with the caster's current HP.</p>
   <p>Then a coin flip picks which of the two becomes the decoy, and the loser is set to HP 1, MP 0, attack 1 and a small action gauge.</p>
 
   <figure class="diagram">
@@ -300,7 +300,7 @@
     <figcaption>Even roll, same example values. The new seat becomes the decoy and the original Jette keeps everything, including his spent MP.</figcaption>
   </figure>
 
-  <p>So the MP refill happens exactly when, and because, the real Jette changes seat. It is not a separate restore, and it does not happen on the even roll.</p>
+  <p>The MP refill therefore happens only when the real Jette changes seat, and never on the even roll. There is no separate restore.</p>
 
   <table class="data-table">
     <thead><tr><th>On the "real" Jette after an odd roll</th><th>Result</th></tr></thead>

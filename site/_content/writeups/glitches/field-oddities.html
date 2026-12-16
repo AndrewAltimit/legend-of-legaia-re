@@ -1,7 +1,7 @@
 <header class="page-header">
   <div class="breadcrumb"><a href="../../index.html">home</a> &middot; <a href="../index.html">write-ups</a> &middot; <a href="index.html">glitches</a> &middot; field oddities</div>
   <h1>WORK ERR, missing encounters and script slips</h1>
-  <p class="lede">Five community-reported oddities that live in the field and battle runtime rather than in one attack or item: a debug counter that reaches the screen on Mt. Rikuroa, the random battles that stop in Jette's Absolute Fortress, the freeze after a Spikefish Flute escape, the camera orbit that ends the Gaza rematch, and three small slips in the English script. One section is a mechanic rather than a fault: the two springs in Rogue's Tower that change the encounter rate. One is a freeze that needs an emulator to trigger it: the heap running out in Conkram's mirror scene when the emulated CPU is too fast. Each is explained from the game's own code and data, with the addresses to check.</p>
+  <p class="lede">Community-reported oddities in the field and battle code that do not belong to one attack or item: a debug counter that reaches the screen on Mt. Rikuroa, the random battles that stop in Jette's Absolute Fortress, the freeze after a Spikefish Flute escape, the camera orbit that ends the Gaza rematch, and three small slips in the English script. One section is a mechanic rather than a fault: the two springs in Rogue's Tower that change the encounter rate. One is a freeze that needs an emulator to trigger it: the heap running out in Conkram's mirror scene when the emulated CPU is too fast. Each is explained from the game's own code and data, with the addresses to check.</p>
 </header>
 
 <section class="doc-section" id="entries">
@@ -46,8 +46,8 @@
   </dl>
 
   <p>Everything that moves in a scene - the player, each townsperson, each door and prop, each rock and dust puff of a visual effect, each open dialogue box - is an <em>actor</em>, and all of them come out of one fixed pool of <strong>143 slots</strong>. When something asks for a slot and the pool is empty, the request fails, an error counter goes up by one, and from then on the frame loop prints <code>WORK ERR</code> followed by that counter on every frame.</p>
-  <p>So &ldquo;WORK ERR2&rdquo; is not error number two. It says that <strong>two actor requests have failed</strong> since the current stage was set up. There is no separate &ldquo;WORK ERR1&rdquo; message: the digit is a <code>%d</code>.</p>
-  <p>Mt. Rikuroa uses 97 of the 143 slots just standing still. When the Golem is beaten the game does not rebuild the scene: it restores the mountain exactly as it was before the fight, every actor included, and at once plays the cave collapse, which throws up to <strong>40 rocks and dust puffs</strong> at the same moment a dialogue box opens. Replayed from a memory-card save, that moment leaves between four slots and no slots to spare. A few more actors alive at the peak and the next requests fail: the counter reads 2 in every report and stays on screen until the next battle or scene load. Nothing else breaks; a part or two of the collapse never appears.</p>
+  <p>The 2 in "WORK ERR2" is a count. It says that two actor requests have failed since the current stage was set up. There is no separate "WORK ERR1" message: the digit is a <code>%d</code>.</p>
+  <p>Mt. Rikuroa uses 97 of the 143 slots before anything happens. When the Golem is beaten the game does not rebuild the scene: it restores the mountain exactly as it was before the fight, every actor included, and at once plays the cave collapse, which throws up to <strong>40 rocks and dust puffs</strong> at the same moment a dialogue box opens. Replayed from a memory-card save, that moment leaves between four slots and no slots to spare. A few more actors alive at the peak and the next requests fail: the counter reads 2 in every report and stays on screen until the next battle or scene load. Nothing else breaks; a part or two of the collapse never appears.</p>
   <p>A recorded playthrough shows the text arrive at the moment the replay's pool is fullest, but with the dialogue box already closed, which the replay survives with three or four slots free. A played run is therefore several actors heavier than the replay, and which actors those are is not known.</p>
 
   <figure class="diagram">
@@ -88,7 +88,7 @@
   <h3>The chain from text to cause</h3>
   <ol class="steps steps-vertical">
     <li><b>The print</b><span>The frame driver <code>FUN_80016444</code> loads the signed 16-bit counter at <code>0x8007B8A0</code> (<code>lh a1,0x588(gp)</code> at <code>0x800164B0</code>) and, when it is non-zero, calls the dev text formatter <code>FUN_8001A068</code> with the string at <code>0x800100F4</code>. Unlike the two prints above it, it is not behind the development switch <code>gp+0x3B8</code>.</span></li>
-    <li><b>The counter</b><span>Cleared by stage init <code>FUN_8001E1B4</code> at <code>0x8001E304</code>; incremented in exactly one place, <code>0x80020E0C..0x80020E1C</code>.</span></li>
+    <li><b>The counter</b><span>Cleared by stage init <code>FUN_8001E1B4</code> at <code>0x8001E304</code>; incremented in one place, <code>0x80020E0C..0x80020E1C</code>.</span></li>
     <li><b>The failing spawn</b><span>That place is the failure arm of the actor spawn <code>FUN_80020DE0</code>: it calls the pop <code>FUN_80020454</code>, and when the pop returns null it bumps the counter, logs to the dev console and returns 0.</span></li>
     <li><b>The pool</b><span><code>FUN_800203EC</code> seeds a free stack of 143 slot pointers, <code>0x8007C5AC + i * 0xD8</code>. The pop refuses when the top index at <code>0x8007C348</code> is negative; free slots = top index + 1. Stage init takes 7 slots as list sentinels, leaving 136.</span></li>
     <li><b>The battle return keeps the pool</b><span>Stage init always clears the counter, but skips the reseed and the seven pops when the field resumes from a battle: resume word <code>0x8007B8B8 == 2</code> and next mode 2 (<code>bne</code> at <code>0x8001E308</code>, <code>beq</code> at <code>0x8001E31C</code> to <code>0x8001E36C</code>). The pool block is parked on the way into the fight and copied back, so every actor alive before the fight is alive after it.</span></li>
@@ -155,7 +155,7 @@
     </tbody>
   </table>
   <p>At zero free the pool holds 82 props and NPCs, 40 effect parts (tick <code>0x80021DF4</code>), 7 sentinels, 3 dialogue-box actors, 4 list-8 actors and 7 others. The spread between replays is whether the three-actor &ldquo;!&rdquo; text box is open on the burst's peak frame. In none of the 32 did a request arrive while the stack was empty: the counter stayed zero.</p>
-  <p>With breakpoints on the spawn, 81 of the 96 spawns between the field's return and the peak come from return address <code>0x80021B80</code>, the effect-tree stager <code>FUN_80021B04</code> with template <code>0x8007062C</code>. The stager tests the result (<code>bnez s0</code> at <code>0x80021B84</code>), so a failed part is simply a rock or dust puff that is not drawn.</p>
+  <p>With breakpoints on the spawn, 81 of the 96 spawns between the field's return and the peak come from return address <code>0x80021B80</code>, the effect-tree stager <code>FUN_80021B04</code> with template <code>0x8007062C</code>. The stager tests the result (<code>bnez s0</code> at <code>0x80021B84</code>), so a failed part is a rock or dust puff that is not drawn.</p>
 
   <h3>The recorded run</h3>
   <p>One <a href="https://www.youtube.com/watch?v=Y212XJ_qQEQ">community recording</a> shows the event in an ordinary playthrough. It is the only played run in this section, and everything read off it is graded <strong>community report</strong>: a video of someone else's session, with no access to its RAM. Times are positions in the video.</p>
@@ -239,7 +239,7 @@
   </dl>
 
   <p>The cause is in Zora's Floating Castle, hours earlier. When the castle is falling the game gives six minutes to get out, and it switches random battles off for the last minute by raising a story flag. The record that ends a successful escape <strong>stops the clock but never lowers the flag</strong>, so a file that reached the exit with less than a minute showing keeps it for good.</p>
-  <p>In the castle that no longer matters. But the Fortress's two encounter tables were built from the castle's and still begin with the same &ldquo;this flag means no battles&rdquo; group. In that file the whole Fortress is silent, and the Door of Light is greyed out there as well. No item, accessory or reset changes it, because the flag is saved with the file. A file that escaped with more than a minute to spare is unaffected.</p>
+  <p>The flag has no further effect in the castle. The Fortress's two encounter tables were built from the castle's, however, and still begin with the same &ldquo;this flag means no battles&rdquo; group. In that file the whole Fortress has no random battles, and the Door of Light is greyed out there as well. No item, accessory or reset changes it, because the flag is saved with the file. A file that escaped with more than a minute to spare is unaffected.</p>
 
   <figure class="diagram">
     <svg viewBox="0 0 800 300" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="Timeline. The Floating Castle escape clock runs from 6:00 to 0:00; under 1:00 the clock sets flag 0x15. File A reaches the exit with 2:00 left: the flag stays clear and the Fortress rolls at rate 18. File B reaches the exit with 0:30 left: the flag was set at 1:00, nothing clears it, and hours later the Fortress reads it and has no battles.">
@@ -530,7 +530,7 @@
       <tr><td>both</td><td>both</td><td>doubled, then halved: exactly the written rate</td><td>as with neither</td></tr>
     </tbody>
   </table>
-  <p>When the field comes back after a battle, the game clears both water flags. The drink is a <strong>one-battle charm</strong>: green pulls the next fight closer, blue pushes it away, and from the fight after that the rate is back to normal. Drinking again re-arms it for one more battle; the springs work on every visit. That is why an old save shows no difference: whatever was drunk wore off at its next battle.</p>
+  <p>When the field comes back after a battle, the game clears both water flags. The drink lasts for one battle: green brings the next fight closer, blue delays it, and after that fight the rate is back to normal. Drinking again re-arms it for one more battle; the springs work on every visit. That is why an old save shows no difference: whatever was drunk wore off at its next battle.</p>
   <p>Both springs also set a third flag, <code>0x1C</code>, which nothing ever clears. It is the switch for the clean-up: the battle-return code clears the two water flags only when <code>0x1C</code> is set, and <code>0x1C</code> is only ever set together with one of them. A file that has drunk once keeps <code>0x1C</code> for good, so the byte reads <code>0x08</code> after any later battle.</p>
   <p>The effect is real but easy to miss even inside its one battle. The step count between battles is re-rolled over a three-to-one range after every fight, so the bands for &ldquo;normal&rdquo; and &ldquo;green&rdquo; overlap, and so do &ldquo;normal&rdquo; and &ldquo;blue&rdquo;. A fair test is to drink, count the steps to the next battle, and repeat many times, or to read the rate in a debugger.</p>
 
@@ -610,7 +610,7 @@
   <p>Both springs stand in the part of the tower that rolls at rate 20. The colour is taken from the script text and the record names; the water's texture was not examined.</p>
 
   <h3>What the port does</h3>
-  <p>The port reproduces the charm. Each roll scales the rate with the same four shifts in retail order (<code>EncounterRateModifiers::apply</code>), reading flags <code>0x1D</code> and <code>0x1E</code> through <code>World::encounter_rate_modifiers</code>. Every battle end the teardown passes through runs <code>apply_battle_return_flags</code> (<code>engine-battle</code> <code>battle_return_flags</code>), which clears both when <code>0x1C</code> is set. The springs' scripts run as the disc writes them, so a drink lasts one battle, as in retail.</p>
+  <p>The port reproduces this. Each roll scales the rate with the same four shifts in retail order (<code>EncounterRateModifiers::apply</code>), reading flags <code>0x1D</code> and <code>0x1E</code> through <code>World::encounter_rate_modifiers</code>. Every battle end the teardown passes through runs <code>apply_battle_return_flags</code> (<code>engine-battle</code> <code>battle_return_flags</code>), which clears both when <code>0x1C</code> is set. The springs' scripts run as the disc writes them, so a drink lasts one battle, as in retail.</p>
 
   <h3>Addresses</h3>
   <table>
@@ -636,7 +636,7 @@
 <section class="doc-section" id="spikefish-flute-freeze">
   <h2>Spikefish Flute escape can freeze the game</h2>
   <dl class="kv">
-    <dt>Reported as</dt><dd>Escaping a battle in Bio Castle with the Spikefish Flute freezes the game, first noticed while testing the Rogue&#x27;s Tower water flags ; narrowed down further, escaping three Gillium Lv3 with the flute always freezes, right after the escape sequence (community report, first-hand, ZetaPhoenix). The captured fight is exactly that formation</dd>
+    <dt>Reported as</dt><dd>Escaping a battle in Bio Castle with the Spikefish Flute freezes the game, first noticed while testing the Rogue's Tower water flags. Narrowed down further, escaping three Gillium Lv3 with the flute always freezes, right after the escape sequence (community report, first-hand, ZetaPhoenix). The captured fight is exactly that formation</dd>
     <dt>Cause</dt><dd>The flute&#x27;s escape skips the end of its attack, so its &ldquo;Blowfish&rdquo; caption stays up after the battle frees the caption&#x27;s text; once field data is read back over it, drawing it can send the text routine into a copy that never ends</dd>
     <dt>Where</dt><dd><a href="../../reference/glossary.html#t-arm">Arm</a> 8 of <code>FUN_801F6A00</code>, PROT entry 0925 (the flee); text widget draw at <code>0x800321E0</code>; runaway copy at <code>0x800367E4</code> in <code>FUN_80036514</code>, <code>SCUS_942.54</code></dd>
     <dt>Affects</dt><dd>Spikefish Flute escapes from a fixed set of scene-and-fight pairs (14 of 406 random formation rows, predicted by simulation; three Bio Castle freezes captured). Three Gillium Lv3 in Bio Castle (D) always freezes. A plain Run is safe</dd>
@@ -905,7 +905,7 @@ caption reads scene_data[sectors * 0x800 - 0x2E344]   (reached only from 93 sect
       <tr><td>The researcher's own excuse</td><td><code>+0x8C3</code></td><td>-</td><td>in English, the same words as option 1, now from the right speaker</td></tr>
     </tbody>
   </table>
-  <p>At the choice Vahn is the speaker and Noa the listener, as in every choice box; the two face-turn ops just before the question are the evidence of who is addressed. Read from the English alone, it is tempting to conclude that the choice box speaks for the researcher. It does not: the box is in the same place and belongs to the player on both discs, and only the pronouns are wrong. Reading the subjectless Japanese line as &ldquo;he&rdquo; is inference, but it is forced by the question it answers and by Noa's reply.</p>
+  <p>At the choice Vahn is the speaker and Noa the listener, as in every choice box; the two face-turn ops just before the question are the evidence of who is addressed. From the English alone, the choice box appears to speak for the researcher. It does not: the box is in the same place and belongs to the player on both discs, and only the pronouns are wrong. Reading the subjectless Japanese line as &ldquo;he&rdquo; is inference, but it is forced by the question it answers and by Noa's reply.</p>
   <p>Three other things in the English scene look odd and are not errors, because the Japanese script has them too: the researcher's lines carry no name tag; Noa calls the place a hot spring where Gala and the researcher call it a bath; and Gala's &ldquo;floating&rdquo; place renders a Japanese phrase for a building up in the air.</p>
 
   <h3>What the port does</h3>
