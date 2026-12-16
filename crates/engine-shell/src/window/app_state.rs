@@ -645,6 +645,12 @@ pub(super) struct PlayWindowApp {
     /// The battle bodies' masked TMDs (`MaskedTmdMemo`), so a posed body
     /// does not clone its TMD every frame to hide the objects it does not draw.
     pub(super) masked_tmds: std::cell::RefCell<super::event_handler::MaskedTmdMemo>,
+    /// Each morphing env-pack TMD's staged copy, keyed by its source TMD's
+    /// object list and bytes (address and length): a morph rebuild restages
+    /// the vertices in place rather than cloning the TMD every frame.
+    /// Cleared with the scene's TMDs.
+    pub(super) morph_tmd_scratch:
+        std::cell::RefCell<std::collections::HashMap<[usize; 4], legaia_tmd::Tmd>>,
     /// Memoised posed NPC meshes, keyed by `(placement slot, clip frame)`.
     ///
     /// An NPC's clip is a short **loop** over a fixed set of poses, so the

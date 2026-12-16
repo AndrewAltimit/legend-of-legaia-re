@@ -130,6 +130,7 @@ impl PlayWindowApp {
             })
             .unwrap_or_default();
         self.field_stager_tmds = field_stager_tmds;
+        self.morph_tmd_scratch.borrow_mut().clear();
         // Env-pack-slot -> uploaded-mesh bridge for the VDF morph
         // substitution (`redraw`'s `refresh_field_morph_meshes`).
         self.field_pack_mesh_idx = self
@@ -241,6 +242,7 @@ impl PlayWindowApp {
         }
         self.scene_tmd_data = tmd_data;
         self.masked_tmds.borrow_mut().clear();
+        self.morph_tmd_scratch.borrow_mut().clear();
         self.field_terrain_draws = field_terrain_draws;
         self.field_lit.sources = lit_sources;
         self.field_lit.light = None;
