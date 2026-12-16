@@ -1,7 +1,7 @@
 <header class="page-header">
   <div class="breadcrumb"><a href="../index.html">home</a> &middot; <a href="index.html">subsystems</a> &middot; effect VM</div>
   <h1>Effect VM - battle sprite effects</h1>
-  <p class="lede">Every spark, puff and spell flash in a fight is a short on-disc script that spawns a burst of sprites, animates each one for a few frames and lets it fade. This is the runtime that plays those scripts. It is called a &ldquo;VM&rdquo; (virtual machine) for symmetry with the game&rsquo;s other script interpreters, but it has no opcode table at all: it is a pool of slots driven by countdown timers, and the only data it reads are spawn records and animation frames.</p>
+    <p class="lede">The effect VM plays the 2D effects of a battle, such as sparks, puffs and spell flashes. Each effect is a short script on the disc that creates a number of sprites, animates each one for a few frames and fades it out. The name &ldquo;VM&rdquo; matches the game&rsquo;s other script interpreters, but this one has no opcodes. It is a pool of slots driven by countdown timers, and it reads two kinds of data: spawn records and animation frames.</p>
 </header>
 
 <section class="doc-section" id="at-a-glance" data-doc="at-a-glance">
@@ -16,15 +16,15 @@
     <dt>Used by</dt><dd>The animation effect arm, the per-action effect-script walk, the move-power effect lists and the per-move effect-list spawner (<a href="#spawn-sources">spawn sources</a>)</dd>
   </dl>
   <aside class="callout callout-trap">
-    <p class="callout-title">Each routine has two addresses in circulation</p>
+        <p class="callout-title">Addresses of the two routines</p>
     <p>Both the spawn API and the walker begin two words ahead of their stack prologue, because each loads the pool-ready byte <code>0x8007BD58</code> first.</p>
-    <p>Every <code>jal</code> (call instruction) on the disc names the true entries, <code>0x801DFDF0</code> and <code>0x801E0080</code>. Dumps and pages citing <code>0x801DFDF8</code> / <code>0x801E0088</code> name the prologue word of the same two routines, not different ones.</p>
+    <p>Every <code>jal</code> (call instruction) on the disc names the true entries, <code>0x801DFDF0</code> and <code>0x801E0080</code>. Dumps and pages citing <code>0x801DFDF8</code> / <code>0x801E0088</code>  mean the same two routines, at the prologue.</p>
   </aside>
 </section>
 
 <section class="doc-section" id="how-it-works" data-doc="lifecycle,pass-1---spawn-cadence-and-child-walk">
   <h2>Overview</h2>
-  <p>Cast a spell and three things happen on screen: the caster poses, a stream of sprites flies to the target, and a hit flash plays. Internally that is <em>one</em> effect script: a list of spawn records, each saying &ldquo;start sprite animation K at this offset, then wait N frames&rdquo;.</p>
+    <p>An effect script is a list of spawn records. Each record starts a sprite animation at a given offset and then waits a number of frames. A spell that sends a stream of sprites to the target and ends in a hit flash can be a single script.</p>
   <p>Two kinds of slot play a script:</p>
   <ul class="bullets">
     <li>A <strong>master slot</strong> is one running effect. It walks the script&rsquo;s record list.</li>
@@ -61,7 +61,7 @@
       <text x="395" y="128" class="dg-edge-label">pass 1: one record = one child</text>
       <text x="544" y="242" class="dg-edge-label" text-anchor="middle">pass 2: draw</text>
     </svg>
-    <figcaption>Pass 1 runs the timers and spawns, repeated once per elapsed vsync so effect time tracks wall-clock under frame skip; pass 2 draws every live child once. No opcode is ever decoded.</figcaption>
+    <figcaption>Pass 1 runs the timers and spawns, repeated once per elapsed vsync so the speed of an effect does not depend on the frame rate. Pass 2 draws every live child once.</figcaption>
   </figure>
 </section>
 
@@ -79,10 +79,10 @@
     </tbody>
   </table>
   <ul class="bullets">
-    <li><strong>A spawn is seated at an actor, never the world origin</strong>: the caller copies the actor's world position, offsets it by the effect's planar legs rotated through its facing, and passes the facing as the spawn angle.</li>
-    <li><strong>The effect-script walk has two record forms.</strong> Its <code>0x80</code>-flagged records route into this pool; its table-form records stage a small move-VM scene graph instead (see <a href="#vdf-morph">vdf.dat morphs</a>).</li>
-    <li><strong>The last two producers share the bit-7 multiplex</strong> (<a href="../formats/effect.html#how-a-move-reaches-this-2d-pool---the-bit-7-multiplex">effect format</a>).</li>
-    <li><strong>HUD screen-element raises do not spawn here</strong>: the HUD spawner calls no effect routine.</li>
+        <li><strong>Position.</strong> An effect is placed at an actor. The caller copies the actor's world position, offsets it by the effect's planar legs rotated through its facing, and passes the facing as the spawn angle.</li>
+    <li><strong>Record forms.</strong> The effect-script walk has two record forms. Its <code>0x80</code>-flagged records route into this pool; its table-form records stage a small move-VM scene graph instead (see <a href="#vdf-morph">vdf.dat morphs</a>).</li>
+    <li>The last two sources select the pool by bit 7 of the id (<a href="../formats/effect.html#how-a-move-reaches-this-2d-pool---the-bit-7-multiplex">effect format</a>).</li>
+    <li>HUD elements do not use this pool.</li>
   </ul>
 </section>
 
@@ -113,14 +113,14 @@
   <h3 id="timer-rules">Timers</h3>
   <ul class="bullets">
     <li><strong>Bursts.</strong> Zero-delay records spawn as one burst and zero-delay frames advance as one burst: both loops repeat while the freshly loaded wait is zero.</li>
-    <li><strong>Graceful exhaustion.</strong> On a full pool the record is still consumed with no child - effects degrade rather than stall.</li>
+    <li><strong>Full pool.</strong> If no slot is free, the record is skipped and no sprite is created.</li>
     <li><strong>Delays wrap.</strong> The wait is stored in a byte after the <code>&lt;&lt; 3</code>, so a delay of 32 frames or more wraps modulo 32.</li>
     <li><strong>Motion.</strong> Each step is <code>pos += vel &times; frame.speed</code> with the retail pool scale; each child also gets two random UV-mirror bits for variety.</li>
     <li><strong>Idle early-out.</strong> A sweep that finds no active master and no active child skips the remaining catch-up iterations.</li>
     <li><strong>Summon side call.</strong> Spawn ids <code>4</code> and <code>0x13</code> first call the move-VM part spawner <code>0x80050ED4</code>, then take the ordinary spawn path.</li>
   </ul>
   <aside class="callout callout-warn">
-    <p class="callout-title">Retail reads past the end of a retired animation</p>
+        <p class="callout-title">Read past the end of an animation</p>
     <p>Retiring a child zeroes its active flag and its wait, but the frame-advance loop tests only the wait. So retail keeps reading 6-byte strides past the batch end on the already-dead slot until it meets a non-zero delay byte.</p>
     <p>Only the dead slot is touched, and the next seed rewrites it, so the port stops at retirement instead.</p>
   </aside>
@@ -132,7 +132,7 @@
   <h3 id="render-brightness">Brightness</h3>
   <p>With <code>n = frame_count &gt;&gt; 3</code>, the colour ramps in over the first eighth of the animation and back out over the rest. It is clamped at <code>0x80</code> (neutral) and written as <code>r = g = b</code>.</p>
   <h3 id="render-size">Size</h3>
-  <p>Atlas <code>w/h &times; sprite_scale &gt;&gt; 8</code> is the quad&rsquo;s <em>half</em>-extent. The retail scale is <code>0xA00</code>, ten times the texel size. The half-extent is applied in <strong>view space</strong>, after the centre is transformed, so the battle camera's 4&times; world scale never touches it.</p>
+  <p>Atlas <code>w/h &times; sprite_scale &gt;&gt; 8</code> is the quad&rsquo;s <em>half</em>-extent. The retail scale is <code>0xA00</code>, ten times the texel size. The half-extent is applied in <strong>view space</strong>, after the centre is transformed, so the battle camera's 4&times; world scale does not affect it.</p>
   <p>The scale is pool state, not per-effect. Viguro&rsquo;s and Theeder&rsquo;s Seru modules lower it for their casts (<code>0x600</code>, <code>0x400</code>, and <code>0x800</code> on Theeder&rsquo;s hits) and their closing arms restore <code>0xA00</code>, so the sparks those creatures shed draw smaller than a melee hit&rsquo;s. The port applies the same stores to the pool head, and the battle teardown re-inits the pool as the battle load does.</p>
   <h3 id="render-uvs">Texture coordinates</h3>
   <p>UVs are read from the 8-byte atlas entry, with the corner order swapped by the child's mirror bits. The <a href="../reference/glossary.html#t-clut">CLUT</a> (palette) comes from atlas <code>+4</code> and the texture page from atlas <code>+6</code>.</p>
@@ -147,10 +147,10 @@
     </tbody>
   </table>
   </div>
-  <p>The quarter-strength page is why walk dust reads as almost nothing over a bright floor. Every effect the Rim Elm spar fires resolves to the <code>(384,0)</code> page under a dark warm-grey CLUT row, so it is faint by data, not by a bug; the bright additive pages belong to effect ids that fight never requests.</p>
+    <p>Walk dust uses the quarter-strength page and is therefore barely visible over a bright floor. All effects in the Rim Elm sparring battle use the <code>(384,0)</code> page with a dark warm-grey CLUT row, so they are faint in retail as well. The bright additive pages are used by effect ids that do not occur in that battle.</p>
   <aside class="callout callout-trap">
-    <p class="callout-title">The blend enable is in the prim code, not the atlas</p>
-    <p>The atlas stores its page in one byte, so the blend enable has nowhere to come from except the code byte. A port that copies the page alone draws the flames as opaque tan blobs.</p>
+        <p class="callout-title">Enabling the blend</p>
+    <p>The blend is enabled by the packet's prim code. The atlas does not store it. A port that copies only the page from the atlas draws the flames as opaque tan shapes.</p>
   </aside>
   <h3 id="render-yflip">Billboard centre sign in the port</h3>
   <p>The pool integrates in raw PSX units, with Y pointing down. The battle view-projection both hosts share carries a trailing <code>scale(1, -1, 1)</code> that cancels the per-model Y-flip every mesh draw carries. A billboard has no model matrix, so the port flips its centre before building corners (<code>effect_billboard::battle_billboard_centre</code>). Without the flip a spark rising past an actor's head draws as far below its feet.</p>
@@ -194,8 +194,8 @@
   <p>None of the three emitters draws anything itself. Each writes a small Legaia <a href="../reference/glossary.html#t-tmd">TMD</a> object (the game&rsquo;s mesh format) into a scratch buffer, and the render dispatcher then draws it as the actor's own model through the ordinary TMD path.</p>
   <p>Both hosts draw every live kind-4 node of the summon, move-FX, effect-script and field ambient parts through <code>World::active_effect_kind4_draws</code>, composed like a mesh part.</p>
   <aside class="callout callout-trap">
-    <p class="callout-title">All three arms carry shipped content</p>
-    <p>A census that sweeps for the selector stores in the wrong form misses the move VM's own, and concludes that the default arm is the only reachable one. That conclusion is false.</p>
+        <p class="callout-title">Use of the three emitters</p>
+    <p>The game uses all three emitters. A search for stores to the selector has to include the form the move VM uses; without it, only the default emitter appears to be reachable.</p>
   </aside>
   <h3 id="ribbon">Ribbon</h3>
   <p>Per step the ribbon writes six vertices and six packets joining them to the next step:</p>
@@ -207,11 +207,11 @@
   <p>Every packet samples one fixed 2&times;2 texel patch, so the colour words carry the look. In play the ribbon is Gilium's summon; the other carriers are not staged as scenes by the engine.</p>
   <h3 id="sprite-arm">Sprite</h3>
   <p id="the-sprite-arms-draw">The sprite arm builds one textured quad and falls into the ordinary model draw. The quad is scaled by the part's render scale <code>+0x72 / 0x1000</code>, turned by the rotation banks, and handed to the prim dispatcher with the colour word <code>+0x74</code> and level <code>+0x78</code>.</p>
-  <p>The scale is seated by the spawn call, not the record. Nearly every seater passes <code>0x1000</code>, and the engine seats a staged part at that value unless a cast module reports the call with its own scale. The calls that do are PROT 0911&rsquo;s group-extent calls, PROT 0913&rsquo;s depth-scaled ones and the stager arms that forward a parent&rsquo;s scale (<code>SummonScene::push_parts_scaled</code>).</p>
+    <p>The scale is set by the spawn call. Nearly every caller passes <code>0x1000</code>, and the engine creates a staged part at that value unless a cast module reports the call with its own scale. The calls that do are PROT 0911&rsquo;s group-extent calls, PROT 0913&rsquo;s depth-scaled ones and the stager arms that forward a parent&rsquo;s scale (<code>SummonScene::push_parts_scaled</code>).</p>
   <p>The sprite arm&rsquo;s builder is main-executable code, so unlike the ribbon it draws in every mode; Baka Fighter's impact flash uses the same quad kernel.</p>
   <h4 id="sixteen-triangles">Subdivision of large quads</h4>
-  <p>A colour word with mode bit <code>0x20</code> sends a gouraud quad through the prim dispatcher&rsquo;s third handler bank, which draws it as sixteen small triangles. Slippery&rsquo;s storm clouds are such quads: huge sheets close to the eye, whose two halves the GPU would drop for their size where the sixteen pieces survive. Drawn whole, Deadly Rain&rsquo;s sky reads a third as bright as retail&rsquo;s.</p>
-  <p>The pieces are gouraud triangles with one colour on every corner, and the emulator dithers them like any gouraud draw. Cut to five bits without the dither, eight stacked additive sheets lose a third of their light and break into flat bands.</p>
+  <p>A colour word with mode bit <code>0x20</code> sends a gouraud quad through the prim dispatcher&rsquo;s third handler bank, which draws it as sixteen small triangles.  The GPU does not draw triangles above a certain size, and the subdivision avoids that limit. The storm clouds of Slippery&rsquo;s Deadly Rain are an example: without it, the sky is a third as bright as in retail.</p>
+  <p>The pieces are gouraud triangles with one colour on every corner, and the emulator dithers them like any gouraud draw. Without the dither, eight additive layers at five bits per channel lose a third of their brightness and show flat bands.</p>
   <h3 id="default-arm">Default</h3>
   <p>The default builder takes a packed count / phase argument and a parameter block: inner / outer colours, a UV rectangle, page and CLUT, inner / outer radius and height, and two in-plane scales.</p>
   <p>Besides move-VM op <code>0x13</code> it is called directly by the battle ground shadow, the field battle-intro ring and Baka Fighter's floor disc. Its mode word splits three ways:</p>
@@ -225,20 +225,20 @@
   </table>
   <p>The captured battle states use shapes <code>0</code>..<code>3</code> and none of <code>4</code>..<code>7</code>. The port's <code>effect_default_arm</code> transliterates the builder onto a byte buffer and is held byte-for-byte to the scratch blocks retail captures left behind, including every ground-shadow build.</p>
   <h3 id="draw-rands">Random draws</h3>
-  <p>Several effect builders draw <code>rand()</code> words while they build. The words come from the game&rsquo;s one random stream, so how many a builder takes decides every later draw - an enemy&rsquo;s pick, the next deal.</p>
-  <p>The port meets each builder the same way: on the pass retail draws, it keeps the stream&rsquo;s word as the part&rsquo;s seed and steps the stream past the builder&rsquo;s draws, and the draw replays the build from that seed.</p>
+  <p>Several effect builders draw <code>rand()</code> words while they build.  These come from the same random stream as the battle rolls, so the number of draws affects later results, such as an enemy&rsquo;s choice of action.</p>
+  <p>The port handles each builder in the same way. On the pass in which retail draws, it keeps the stream&rsquo;s word as the part&rsquo;s seed and steps the stream past the builder&rsquo;s draws, and the draw replays the build from that seed.</p>
   <ul class="bullets">
     <li><strong>The jittered rings</strong> (default-arm shapes <code>4</code> and <code>5</code>) draw three words a column every time the render pass reaches the node; a watch of the seed word through Ozma&rsquo;s closing arms counts thousands an arm.</li>
     <li><p><strong>The streak ribbon</strong> <code>FUN_801E1D98</code>, a separate routine from the move-VM ribbon above, is called by a cast module&rsquo;s arm inside its own tick. It draws seven words for its bottom segment and four for each chained one - unless its top-edge test drops the ribbon.</p>
       <p>That test reads corners projected at a fixed half-width, so an anchor too near the eye (or behind it, where the divide saturates) draws nothing and leaves the stream alone. A frame&rsquo;s count therefore climbs as the camera pulls back. The port projects each call through the battle frame&rsquo;s own integer GTE view so the same calls drop.</p></li>
-    <li><strong>A homing flight&rsquo;s bolts</strong> are the same ribbon calls from the flight&rsquo;s slot loop, in flight and once landed, dealt the same way. Drawn off a private per-frame seed instead, a bolt pass takes a tenth of retail&rsquo;s draws.</li>
+    <li><strong>A homing flight&rsquo;s bolts</strong> are the same ribbon calls from the flight&rsquo;s slot loop, in flight and once landed,  and are handled in the same way.</li>
   </ul>
 </section>
 
 <section class="doc-section" id="vdf-morph" data-doc="battle-effect-parts-morph-through-vdfdat">
   <h2>Morphing with vdf.dat</h2>
   <p>An effect script has a second record form, the table form, which stages move-VM parts like any other scene graph instead of pool sprites. A part with op <code>0x0A</code> lanes draws <strong>morphed</strong>: the lanes index the battle VDF pack <code>vdf.dat</code> (PROT 0872), whose sub-entry table battle init rebuilds from index 0.</p>
-  <p>The Spirit charge is the visible case - two small rest meshes that VDF entry 12 grows into the aura cone. Three timing rules shape it:</p>
+    <p>An example is the Spirit charge, where VDF entry 12 turns two small meshes into the cone of the aura. Its timing follows these rules:</p>
   <ul class="bullets">
     <li><strong>Waits drain at retail's per-frame rate.</strong> The part tick subtracts the frame factor times the rate byte from the wait each frame, so a wait of <code>v</code> holds <code>v</code> frames.</li>
     <li><strong>Lanes grow from the frame after the spawn.</strong> The ramp envelope runs from the part tick's tail, which the spawn's own first VM step does not reach. Captures read the lane at exactly <code>0x66</code> per elapsed frame, so the cone takes <code>0x28</code> frames to open.</li>
@@ -256,9 +256,9 @@
   </ul>
   <p>A separate 30-entry model library, <code>etmd.dat</code>, gives 3D effects their meshes, and effect parts morph through <code>vdf.dat</code>.</p>
   <h3 id="summon-draw">Summons</h3>
-  <p>The player <strong>summon</strong> (Gimard&rsquo;s Burning Attack, and friends) is not an effect-pool child at all. A live trace shows it posed like an enemy body: the battle per-actor draw <code>FUN_80048A08</code> runs in lockstep with the rigid-keyframe decoder <code>FUN_8004998C</code>, one call per live actor per frame. Its flame animation is geometric, not palette cycling.</p>
+  <p>The player <strong>summon</strong> (Gimard&rsquo;s Burning Attack, and friends)  is not part of the effect pool. A live trace shows that it is posed like an enemy: the battle per-actor draw <code>FUN_80048A08</code> runs in lockstep with the rigid-keyframe decoder <code>FUN_8004998C</code>, one call per live actor per frame. Its flame animation is geometric, not palette cycling.</p>
   <p>The summon stager images in slot B (the side overlay window a cast pages its module into) hold real move-VM part records, run by the executable&rsquo;s stager, and the engine drives them as a scene graph beside the body.</p>
-  <p>The enemy Gimard&rsquo;s <em>Tail Fire</em> is a different move again: a single move-VM part actor from the move-FX module PROT 0900.</p>
+    <p>The enemy Gimard&rsquo;s <em>Tail Fire</em> is drawn differently, as a single move-VM part actor from the move-FX module PROT 0900.</p>
   <h3 id="damage-numeral">Damage numbers</h3>
   <p>The floating damage numeral is not a pool child either; it samples the third <code>etim</code> TIM through its own sub-palette.</p>
   <p>Read from retail's own display list, the digit run keeps its horizontal centre while each cell grows toward its 1:1 24-pixel size and the run rises to a fixed screen row. The quads are unmodulated, so the numeral never fades.</p>
@@ -297,18 +297,18 @@
 
 <section class="doc-section" id="teardown" data-doc="-">
   <h2>End of battle</h2>
-  <p>Retail never tears effects down one by one; a mode switch drops them all.</p>
+    <p>Retail removes all effects at once when the game mode changes:</p>
   <ul class="bullets">
     <li><strong>Effect actors.</strong> The mode initialiser calls the per-stage init <code>FUN_8001E1B4</code> on every mode switch. It re-seeds the 143-slot actor free stack and re-pops the seven actor-list sentinels, which unlinks every effect actor still on a list with no walk.</li>
     <li><strong>The sprite pool.</strong> The <code>efect.dat</code> pool needs no reset on the way out: its walker is battle-overlay code behind the pool-ready byte, and the battle loader re-initialises it on the way in.</li>
   </ul>
-  <p>The port cannot lean on either. Its <code>World</code> outlives every mode switch and both hosts draw effect state with no mode test, so it drops the same state by name: <code>World::teardown_battle_effects</code> runs at battle entry, at battle exit and at every scene load, resetting the pool and every battle-scoped cast, move-FX and effect-script scene graph.</p>
+    <p>In the port, <code>World</code> persists across mode changes and both hosts draw effects without testing the mode, so the effects have to be removed explicitly: <code>World::teardown_battle_effects</code> runs at battle entry, at battle exit and at every scene load, resetting the pool and every battle-scoped cast, move-FX and effect-script scene graph.</p>
   <p>A staged cast module's scene is retired earlier, when the action state machine opens the next action, because the engine runs its records as data and nothing else would halt their infinite loops.</p>
 </section>
 
 <section class="doc-section" id="effect-id-mapping" data-doc="-">
   <h2>Effect ids</h2>
-  <p>Effect ids are anonymous - no string table says &ldquo;fireball&rdquo;. To name an id, trace the call sites of the spawn API: each caller passes a literal byte, which correlates with the action that triggered it (a Tactical Art, an item use, a spell cast).</p>
+    <p>The disc has no names for effect ids. To identify one, trace the call sites of the spawn API: each caller passes a literal byte, which correlates with the action that triggered it (a Tactical Art, an item use, a spell cast).</p>
 </section>
 
 <section class="doc-section" id="port" data-doc="engine-port">
