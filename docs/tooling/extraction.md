@@ -22,7 +22,7 @@ these stages in order. Each one reads what an earlier one wrote.
 
 ```mermaid
 flowchart LR
-    bin["disc .bin"] --> verify["verify SHA-256"]
+    bin["disc .bin"] --> verify["print SHA-256"]
     verify --> disc["ISO 9660 walk"]
     disc --> prot["split PROT.DAT"]
     prot --> cat["categorize entries"]

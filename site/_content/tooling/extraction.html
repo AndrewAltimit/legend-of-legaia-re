@@ -28,7 +28,7 @@
   <div class="cli"><code>./legaia-extract "/path/to/Legend of Legaia (USA).bin" --out extracted</code></div>
   <p>Each line of output starts with <code>[legaia-extract]</code>. The run has these parts, in order:</p>
   <ol class="steps">
-    <li><b>Disc image</b><span>ISO9660 walk, fingerprint check. <code>disc-extract</code></span></li>
+    <li><b>Disc image</b><span>ISO9660 walk; prints the SHA-256 and region. <code>disc-extract</code></span></li>
     <li><b>PROT.DAT</b><span>1233 entries, named via <code>CDNAME.TXT</code>. <code>prot-extract</code></span></li>
     <li><b>Classify</b><span>The format of each entry, from its first bytes. <code>asset categorize</code></span></li>
     <li><b>Decompress</b><span>LZS sections. The output is checked. <code>lzs-decode</code></span></li>
@@ -38,7 +38,7 @@
   <figure class="diagram dg-has-alt">
     <svg viewBox="0 0 966 212" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="The extraction pipeline. The disc image is verified, walked as ISO 9660, PROT.DAT is split into its 1233 entries, each entry is categorized, DATA_FIELD streaming sub-assets are extracted and their TIMs converted to PNG. Two branches leave the main line: CD-XA audio is demuxed from the raw disc sectors into per-channel WAVs, and the split PROT entries feed the two TIM catalogs and the dialog-font artifacts.">
       <defs><marker id="ex-ah" class="dg-arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0,0 L10,5 L0,10 z"/></marker></defs>
-      <rect x="10" y="20" width="146" height="44" rx="4" class="dg-node-accent"/><text x="83" y="39" class="dg-label">disc .bin</text><text x="83" y="55" class="dg-sub">verify SHA-256</text>
+      <rect x="10" y="20" width="146" height="44" rx="4" class="dg-node-accent"/><text x="83" y="39" class="dg-label">disc .bin</text><text x="83" y="55" class="dg-sub">print SHA-256</text>
       <rect x="170" y="20" width="146" height="44" rx="4" class="dg-node"/><text x="243" y="39" class="dg-label">ISO 9660 walk</text><text x="243" y="55" class="dg-sub">copy every file</text>
       <rect x="330" y="20" width="146" height="44" rx="4" class="dg-node"/><text x="403" y="39" class="dg-label">split PROT.DAT</text><text x="403" y="55" class="dg-sub">1233 entries</text>
       <rect x="490" y="20" width="146" height="44" rx="4" class="dg-node"/><text x="563" y="39" class="dg-label">categorize</text><text x="563" y="55" class="dg-sub">class per entry</text>
@@ -63,7 +63,7 @@
   <div class="dg-alt-narrow">
     <p>The main sequence. Each stage reads what the one before wrote:</p>
     <ol class="seq">
-      <li><strong>The disc <code>.bin</code></strong>: verify its SHA-256.</li>
+      <li><strong>The disc <code>.bin</code></strong>: print its SHA-256.</li>
       <li><strong>ISO 9660 walk</strong>: copy every file.</li>
       <li><strong>Split <code>PROT.DAT</code></strong> into its 1233 entries.</li>
       <li><strong>Categorize</strong>: a class per entry.</li>

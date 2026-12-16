@@ -205,8 +205,8 @@ tools](modding-and-translation.md) read either this folder or the disc image.
 
 ### Extraction steps and options
 
-The program checks the disc's fingerprint, then runs eight steps, each logged
-as `step N/8`:
+The program prints the disc image's SHA-256 and region, then runs eight steps,
+each logged as `step N/8`:
 
 1. List and copy the disc's 45 files (an ISO9660 file system).
 2. Split `PROT.DAT`, the game's main archive, into its 1233 entries, named from
@@ -218,7 +218,7 @@ as `step N/8`:
 7. Write the two texture catalogs (TSV files).
 8. Write the dialog font.
 
-To skip the fingerprint check or an optional step, pass `--skip-verify`,
+To skip the SHA-256 or an optional step, pass `--skip-verify`,
 `--skip-png`, `--skip-xa`, `--skip-catalog` or `--skip-font`.
 
 The eight steps do not export every texture. `--all-textures` adds a ninth

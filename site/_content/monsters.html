@@ -353,7 +353,7 @@ canvas.mesh-viewer-canvas:active { cursor: grabbing; }
     <dt><strong>Elem</strong></dt>
     <dd>The monster's element. Its effect on damage is small: 96% for the same element, 104% for the opposed element and 100% otherwise. An Art applies it twice.</dd>
     <dt><strong>Boss / story / both tag</strong></dt>
-    <dd>Each fight has a no-escape switch, which the game reads from the fight's row on the disc or sets from a story script. When it is on, you cannot run away, the enemies get the stronger stat boost, and the side-effect checks below apply. Every boss and story fight captured so far has it on (Gaza, Cort), and every random encounter has it off, so in play you can tell by whether the game lets you escape. The switch belongs to the fight, and no byte in a monster's record marks it as a boss. The tags are:
+    <dd>Each fight has a no-escape switch, which the game reads from the fight's row on the disc or sets from a story script. When it is on, you cannot run away, the enemies get the stronger stat boost, and the side-effect checks below apply. The boss fights captured so far (Gaza, Cort) have it on, and every captured random encounter has it off, so in play you can tell by whether the game lets you escape. The switch belongs to the fight, and no byte in a monster's record marks it as a boss. The tags are:
       <ul class="bullets">
         <li><em>boss</em>: met only with the switch on, or in a fight started from a script</li>
         <li><em>story</em>: started by the story, with the switch off. A few fights are like this, and they use the random-encounter rules (not yet confirmed in play)</li>

@@ -515,7 +515,7 @@ python3 scripts/ci/third-party-licenses.py "${LICENSE_TARGETS[@]}" \
     printf 'The pack holds no game data either: it points at the disc you supply.\n\n'
     printf 'UPDATES\n\n'
     printf 'When a newer release is out, the launcher shows "Update to x.y.z"\n'
-    printf 'at the top right and Legaia Explorer a button beside Play. One click\n'
+    printf 'beside Play online, and Legaia Explorer a button beside Play. One click\n'
     printf 'downloads it, checks it and installs it over this folder, then starts\n'
     printf 'the program again; settings and saves are kept. Set\n'
     printf 'LEGAIA_NO_UPDATE_CHECK=1 to never look.\n\n'

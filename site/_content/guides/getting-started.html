@@ -125,7 +125,7 @@
 
   <p><a href="extracting-assets.html">Extracting assets</a> shows how to get textures, models, music and other files out of this folder. The <a href="playing-and-viewing.html">asset viewer</a> and the <a href="modding-and-translation.html">modding tools</a> read either this folder or the disc image.</p>
   <h3 id="extraction-steps">Extraction steps and options</h3>
-  <p>The program checks the disc's fingerprint, then runs eight steps, each logged as <code>step N/8</code>:</p>
+  <p>The program prints the disc image's SHA-256 and region, then runs eight steps, each logged as <code>step N/8</code>:</p>
   <ol>
     <li>List and copy the disc's 45 files (an ISO9660 file system).</li>
     <li>Split <code>PROT.DAT</code>, the game's main archive, into its 1233 entries, named from <code>CDNAME.TXT</code>.</li>
@@ -183,7 +183,7 @@
     </svg>
     <figcaption>Steps 1 and 6 read the disc image. The other steps work on files written by earlier ones. Most of the tools below take the <code>PROT/</code> folder from step 2 as input.</figcaption>
   </figure>
-  <p>To skip the fingerprint check or an optional step, pass <code>--skip-verify</code>, <code>--skip-png</code>, <code>--skip-xa</code>, <code>--skip-catalog</code> or <code>--skip-font</code>.</p>
+  <p>To skip the SHA-256 or an optional step, pass <code>--skip-verify</code>, <code>--skip-png</code>, <code>--skip-xa</code>, <code>--skip-catalog</code> or <code>--skip-font</code>.</p>
   <p>The eight steps do not export every texture. <code>--all-textures</code> adds a ninth step that writes each TIM, raw or LZS-compressed, as <code>.tim</code> and <code>.png</code> under <code>tim_scan/</code>. You can also do this afterwards with <code>asset tim-scan</code> and <code>tim convert-dir</code>, as <a href="extracting-assets.html">Extracting assets</a> describes.</p>
   <div class="see-also">
     <span class="see-also-label">Reference</span>
