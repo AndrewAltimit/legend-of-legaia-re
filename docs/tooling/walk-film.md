@@ -3,9 +3,8 @@
 The walk film compares a walk in the field between the original game and the port.
 Both start from the same save state and get the same button presses, and the two
 recordings are compared pass by pass (a pass is one run of the game's per-frame
-logic). This shows what a single frame cannot: how fast the camera follows, which
-way the pad turns the player, and how a script that moves the player affects the
-camera.
+logic). It tests how fast the camera follows, which way the pad turns the player, and how a
+script that moves the player affects the camera.
 
 ```bash
 scripts/ci/walk-film.py kor_field_route_walk --pad 0-180:UP --frames 200 --run
@@ -19,92 +18,45 @@ scripts/ci/walk-film.py kor3_field_route_walk --pad 0-120:UP --no-retail   # eng
 
 Output goes under `captures/`: it reads retail RAM and stays out of the repository.
 
-Both sides write headings in retail's space: retail's `+0x26` raw, the engine's player and placements half a turn round from the engine's own `0` = `+Z` word. The player's row once carried the engine's word, so every film's player read `2048` off retail's while standing on retail's facing. Compare headings modulo `4096`: retail keeps an unwrapped word (`5958`, `-1024`) where the engine's is the same angle.
+Both sides write headings in retail's space: retail's `+0x26` raw, and the engine's player and placements half a turn (`2048`) round from the engine's own `0` = `+Z` word. Compare headings modulo `4096`, because retail keeps an unwrapped word (`5958`, `-1024`).
 
-The retail side records on PCSX-Redux's recompiler (`--fast`). The recompiler can wedge on a state: `rim_elm_queen_bee_battle` parks the CPU in a BIOS handler on its first vsync, and the film read as a game frozen for 700 vsyncs. A film whose frame-pacer ring cursor (`0x8007B758`) never moves over its last 60 vsyncs is re-recorded on the interpreter, which runs the state on into its fight; `--interp` forces the interpreter.
+The retail side records on PCSX-Redux's recompiler (`--fast`). On some states the recompiler hangs: `rim_elm_queen_bee_battle` leaves the CPU in a BIOS handler on its first vsync, and the game appears frozen for 700 vsyncs. A film whose frame-pacer ring cursor (`0x8007B758`) never moves over its last 60 vsyncs is re-recorded on the interpreter, which runs the state on into its fight; `--interp` forces the interpreter.
 
-The engine side seeds as the corpus does, stands the camera on the state's pose,
-and raises what both play hosts raise: the compass bias, the edge wall probes,
+The engine side is seeded as in the [retail comparison
+corpus](retail-compare/seeding.md), with the camera on the state's pose and the options that
+both play hosts turn on: the compass bias, the edge wall probes,
 terrain follow, solid and living NPCs. `--run` sets the Field Move option to Run;
 read it off the retail side's step (a run step is `24` at frame step `2`, a walk
 step `16`), since the seed has no host to mirror it.
-
-A state saved mid-departure seats the scene-change actor (`RetailObs::departure_countdown` / `departure_state`: the countdown `gp+0x710` while the screen byte `0x8007B648` reads `0x80`, and `+0x1A` of the `FUN_80021934` actor). The engine's parked hold takes the countdown as RAM holds it, less the frame steps the film has opened, and ticks the actor on the engine's own frames.
-
-An actor still in state 3 takes what is left of its chunk read from the sectors the CD driver has still to deliver (`RetailObs::cd_read_sectors_left`, `gp+0x968` while `gp+0x988` holds the read, at the drive's `0.4` vsyncs a sector; [cutscene](../subsystems/cutscene.md)). `son_arrival_from_doman`, `doman_arrival_from_korb2` and `s2_rimelm_town01` then leave the world map on retail's vsync. Left to a fresh actor, `s2_rimelm_town01` left `map01` at vsync `70` where retail leaves at `32`. A harness seat; `LEGAIA_RC_NO_DEPART_SEAT=1` keeps the engine's.
-
-Under the retail pad pipeline the film also seats the pad the state's last frame latched (`RetailObs::pad_buffer`, libpad's buffer at `0x800840F8` inverted, `World::seat_retail_frame_pad`): the frame after the save reads it before the film's own pad. `kor3_field_route_walk` steps once more under the route walk's Left before turning under the film's Up, and so follows retail onto its warp pad; `tower_field_walk`'s `rng` agrees to its end (`52` to `150` of `150`).
-
-Only a state saved inside the frame pacer's wait (`RetailObs::vsync_phase` past `0`) is seated: its next pass opens on the film's first vsyncs, on the buffer as saved. A state saved on the vblank its frame opened on has built that frame's pad already and reads the film's next; `kor_field_route_walk` and `kor4_field_route_walk` (phase `0`) stand still on retail, and seated they stepped once and put every camera row off (`298` of `299` each, `0` unseated).
-
-A harness seat; `LEGAIA_RC_NO_PAD_SEAT=1` keeps the pipeline empty.
 
 ## Reading it
 
 A retail pass is a row where the player or camera changed. The engine walks one
 vsync at a time and eases on the pass grid, so each retail pass pairs with the last
-engine row on the same spot, and the summary counts the camera fields that differ.
-A low pairing count means the two walked different paths, which is the finding
-to read first.
+engine row at the same position, and the summary counts the camera fields that differ.
+Look at the pairing count first: if it is low, the two walked different paths.
+
+### Columns
 
 Both sides also write the player's clip: retail's bound record `+0x5E`, cursor
 `+0x68` and rate `+0x6A`, the engine's bound clip, cursor and
-`locomotion.player_clip_rate`. A still seats the pose; these columns say how the
-pose moves. Both cursors step once a pass by the step times the frame step, and
+`locomotion.player_clip_rate`. These columns show how the pose moves. Both cursors step once a pass by the step times the frame step, and
 draw after the step, so a row where the two frame grids agree reads the same
 cursor on both sides.
 
-Both sides write the region roll's step counter as `enc` (retail's `_DAT_8007B5FC`, the engine's `World::encounter_step_counter`), and the engine side seats it from the state's RAM: the steps left before a fight are walk history the card load does not carry, so a film from `karisto_sol_pre_encounter` (counter `14`) rolls its fight on retail's first tile crossing, and a `map02_field_door_hop` walk drains `42` a crossing on both sides. A harness seat; `LEGAIA_RC_NO_STEP_SEAT=1` keeps the seed's counter.
-
-The retail actor rows end on the draw walk's inputs for each placement: the view depth `+0x34` the walk `FUN_8001ADA4` wrote on the last frame (the `MVMVA` of the origin at `0x8001AE20`), the near-reject exemption `+0x52`, the draw kind `+0x56` and the cull radius `+0x58`, so a model the walk drops by its near reject (depth under `0xA1` on the kind-`1` arm) reads off the film. `LEGAIA_SHOT_EVERY=<n>` (with `LEGAIA_SHOT_FROM` / `LEGAIA_SHOT_TO`) keeps a screenshot every `n` vsyncs (`shot_<vsync>.raw`, [`raw2png.py`](../../scripts/pcsx-redux/raw2png.py)), and `LEGAIA_SAVE_AT` states taken through a beat seat a scratch manifest's rows for the image channel.
+The retail actor rows end on the draw walk's inputs for each placement: the view depth `+0x34` the walk `FUN_8001ADA4` wrote on the last frame (the `MVMVA` of the origin at `0x8001AE20`), the near-reject exemption `+0x52`, the draw kind `+0x56` and the cull radius `+0x58`, so the film shows a model that the walk drops by its near reject (depth under `0xA1` on the kind-`1` arm). `LEGAIA_SHOT_EVERY=<n>` (with `LEGAIA_SHOT_FROM` / `LEGAIA_SHOT_TO`) keeps a screenshot every `n` vsyncs (`shot_<vsync>.raw`, [`raw2png.py`](../../scripts/pcsx-redux/raw2png.py)), and `LEGAIA_SAVE_AT` states taken through a beat seat a scratch manifest's rows for the image channel.
 
 Each side writes its talk state too: retail's dialogue byte `*(0x801C6EA4) + 0x62` (`talk`), each placement's talk save `+0x5A` and record cursor `+0x9E`, and the engine's `World::dialogue_owns_input`. A placement's clip is on both sides as well: retail's `+0x5C` / `+0x68` / `+0x6A` in `walk_film_actors.csv`, the engine's bound cursor (`FieldNpcState::clip_cursors`) in `engine.actors.csv`.
 
-A state saved inside a record's `4A` wait seats the wait as far along as retail's `+0x54`, not past it (`ScriptGate::seat_wait`): the gate meets a wait once the engine's count reaches retail's, and the count climbs by the frame step, so at step `4` it stood up to three past and the wait ran out a game frame early (`concend_field_door_hop`'s `P2[0]` `4A 78`, which bound flat `8`'s clip `26` at vsync `73` against retail's `77`; clip rows off retail `227` to `0`). A harness seat; `LEGAIA_RC_NO_WAIT_SEAT=1` keeps the engine's count.
-
-The film seats each placed object's script-owned collision-exempt bit `+0x10 & 1` where the state's RAM holds it (`RetailObs::object_exempt`, `World::seed_object_prop_exempt`): a door the state holds open (`mei_house_door_pcsx`, `0x08008881`, its clip at the open end) stops blocking from the first step. Seated solid, the film's first step struck it and ran its record before retail's walk-on. A harness seat; `LEGAIA_RC_NO_EXEMPT_SEAT=1` keeps the seed's.
-
-Bit 1 of the same word is left alone. It is the visibility cull `FUN_801D79E8` rewrites every actor tick, so in a state it says where the camera's window stood, not what the door is doing: `s4_rimelm_door_transition` holds the house's inner door (`town01` record 32) at `0x08008882` from the street, and retail's word reads `0x08008880` from the vsync the outer door's warp lands. Seated with the bit, the inner door never blocked or touched again, and the film walked the player through it to the far wall where retail takes the warp back out at vsync `286`.
-
-The film seats every drawn actor's clip cursor where the state's RAM holds it (`RetailObs::object_clips_ram`, through `World::seed_object_prop_clip`), so the columns compare how each pose moves from retail's own phase; `LEGAIA_RC_NO_CLIP_SEAT=1` leaves the seed's phases. A placement the state holds on another clip than the seed's entry bound is bound to the state's clip first: `town01`'s ambient villagers stand on their standing move `11` in the state while the entry bound their walk `12`, and the cursor seat skipped them.
-The clip is the actor's move request `+0x5C`, and an ambient stream's VM holds its own copy of that word, so the seat writes the copy too (`World::script_npc_move`): left on the seed's request, the stream's next tick asked for the seed's move and the anim consumer took the seated clip back. `retock_innkeeper_talk_open`'s innkeeper (flat `50`) holds retail's clip `8` under the open talk on the seat, where the seed's stream rebound its `9` a tick in (clip rows off `299` to `0`).
-
-The engine side binds the scene's actors as a play host does (`scene_actors::bind_scene_actors`), which also hands the session's headless frame tail the scene's clip banks (`SceneHost::headless_clip_banks`). Without them the tail drained the clip cues against no bank: the player's scene picks never resolved and every NPC re-target - an ambient walker's switch between its walk and its standing move - was dropped while its playing-move latch still moved, so the walker stood on its entry clip for the whole film. `LEGAIA_RC_NO_CUE_DRAIN=1` keeps the bank-less drain.
-The seat writes the clip's control word `+0x62` onto the channel's context as well as the cursor, since the advance reads it there every tick: seated on the cursor alone, a clip retail holds at its end (`+0x62 & 2`) clamped back a frame on the next tick (`chapter2_garmel_pre_songi` clip `23`, `239` to `224`). Kingdom maps seat too, their placements ticking through the same driver (`map01`'s parked flats `15..=17`). A harness seat. Over the idle set it takes the placements' cursor agreement from about a fifth of the rows to nine in ten; what still parts is a wanderer changing clips on its own stream, a cursor bound off the seat's record, and the clamped one-shots a scene entry plays to their end.
-
-The engine side also seats every wanderer's ambient stream and the world seed
-from the state's RAM (`retail_compare::retail_ambient_streams`,
-`World::seed_ambient_stream`), and `engine.csv` carries the seed word in its
-`rng` column against retail's `walk_film.csv` `rng`: the free-walk stretch agrees
-draw for draw until an engage or a touch separates the two runs. A stream the
-state holds unstarted (no variant selected, `+0x86` zero, its cursor at the
-head), as one deferred to its placement's halt since the scene's entry, is
-restarted from its head: `doman_field_card_boot`'s flat `21` sits under its
-prologue's budgeted `38 80 3C` until vsync `20`, and its first draw then lands
-on retail's vsync `103`, where the seed's own run had left the stream a wait
-ahead.
+### Pad input
 
 A span names any pad button on both sides (`UP`, `CROSS`, `L1`, `TRIANGLE`, `START`, ...); spans that overlap hold their buttons together, so `10-90:UP,10-90:RIGHT` is a diagonal.
 
-`LEGAIA_RC_WALK_PAD=<file>` (`tick,0xMASK` rows, one per change of the held word, a `LEGAIA_DIAG_TICK_DIGEST` run's engine pad) drives the engine side in place of the spans, the same rows `autorun_field_walk_film.lua` takes as `LEGAIA_PAD_FILE`; a press retail must see widens to two vsyncs on the retail side only. The engine also writes `engine.draws.csv` (`tick,flat,draws`, each ambient channel's `rand()` draws), against a retail breakpoint on `0x80056798`. The film runs the fog pool's render step as a play host does (`NativeSession::fog_render_tick`), since the live count it writes gates the next tick's fog spawns and their draws, and it stands on the state's fog records (`retail_fog_live`, the records with no step back to the displayed frame).
-
-It also stands on the live count the state's last render step wrote (`_DAT_8007BCA8`, `RetailObs::fog_live_count`), which is what the first pass's spawner reads: a state saved between a pass's spawns and its render step holds more records up than that count (`field_walled_collision_pin`: 73 against 66).
-
-A state saved inside a frame, after its actor pass and before its render pass, holds that frame's spawns unwalked: records at age `0`, more of them up than the live count. Retail's first step past such a save is that frame's fog walk, so the film runs one walk at the frame step before its first tick (`pending_fog_walk`).
-
-A state saved inside the walk itself owes only part of it. The walk zeroes the live word before it starts and adds each survivor as it passes it, in slot order (`0x8003F398`, `0x8003F3C8`), so a table that already holds fog sheets, under a word smaller than the records up, names how far the walk got: the first `live` records up have taken the frame's step and the rest have not. `vell_fog_field` holds `24` up under the word `14`, and its first vsync steps the ten records past the fourteenth and none before them; the film walks just those (`PendingFogWalk::From`). Walking all `24` had freed every aged-out record one pass early, so the spawner read a free slot retail's did not have (`rng` agreement `29` to `150` of `151`).
-
-The pool alone cannot always tell, since a frame whose emitter spawned nothing leaves no age-`0` record, so the film also reads the table the frame is building: the frame opener `FUN_8001698C` points scratchpad `0x1F8003F4` at it and clears it, and a table that holds packets but no fog sheet (`retail_frame_table`) was saved before the render pass reached its fog stage (`bylon_mist_gala_goes_ahead`, which spawns nothing over its cap). Without the walk every record aged and freed a pass behind retail's, and the first spawn after a record faded out drew on a full pool where retail's had room. `LEGAIA_RC_NO_FOG_WALK=1` turns it off, and `LEGAIA_RC_WALK_FOG=1` writes `engine.fog.csv`, the live count and every record's `slot:age:rate:x:z:y` a tick.
-
-Each placed object's op-`0x4B` morph envelope is on both sides as well: retail's `+0x62`, `+0x7C` and lane weights `+0xA0..` in `walk_film_actors.csv` (`morph_*`), the engine's lane weights in `engine.morphs.csv`, keyed by the bind record. Where a pulse stands is time since its arm, so the film seats each object's envelope from the state's RAM (`RetailObs::morphs_ram`, `World::seed_field_morph`); `jou_field_card_walk`'s mounds then agree weight for weight ([field-ambient-fx](../subsystems/field-ambient-fx.md#two-objects-on-one-mesh)). A harness seat; `LEGAIA_RC_NO_MORPH_SEAT=1` keeps the seed's envelopes.
-
-It seats each live ambient part's program from the state too (`retail_part_vm`, `World::seat_ambient_part_vm`): the PC `+0x70`, the wait `+0x54`, the loop PCs and counters `+0x88..+0x8E` and `+0x5C`, paired with the engine's parts record by record in list order. A part's waits run on the game pass from its spawn, so which pass its next `rand()` op draws on is time since the scene entry, and the seed's settle had left `koin1`'s parts on other PCs and other waits than the state's (`0x5EE` at PC `20`, wait `96`, against retail's `38`, `24`).
-
-It seats each part's position `+0x14..+0x18` too, which the frame-cost model's draw walk prices a sprite part by: left where the seed's settle had them, `doman_arrival_from_korb2`'s thirty-nine sparks, all behind the camera on retail, were priced drawn, `43` hblanks over. Banks and render state stay the engine's. A harness seat; `LEGAIA_RC_NO_PART_VM=1` turns it off and `LEGAIA_RC_PART_DIAG=1` prints both sides' parts.
-
-A record the state holds more live parts of than the seed grew stands the surplus up as copies of the engine's first part of that record, each seated on its own program: `map02_field_door_hop`'s spawner `0x148` holds eighteen `0x1D6` children against the seed's eight, and each child's random-operand op (`0x801D371C`) draws on its own pass, so the film's `rand()` agrees to its end. A record the engine holds more of sheds the surplus, the last in list order: `garmel_zeto_appears_rising` holds twenty-nine of the spark record `0x728` against the seed's thirty-six, and with the surplus shed the film prices `318` against retail's `312` (`332` kept).
+`LEGAIA_RC_WALK_PAD=<file>` (`tick,0xMASK` rows, one per change of the held word, a `LEGAIA_DIAG_TICK_DIGEST` run's engine pad) drives the engine side in place of the spans, the same rows `autorun_field_walk_film.lua` takes as `LEGAIA_PAD_FILE`; a press that retail has to see is widened to two vsyncs on the retail side only. The engine also writes `engine.draws.csv` (`tick,flat,draws`, each ambient channel's `rand()` draws), against a retail breakpoint on `0x80056798`. The film runs the fog pool's render step as a play host does (`NativeSession::fog_render_tick`), since the live count it writes gates the next tick's fog spawns and their draws, and it starts from the state's fog records (`retail_fog_live`, the records with no step back to the displayed frame).
 
 A retail pass reads the pad the probe set one vsync earlier, and a pass is on a game frame, so a pad file made from an engine digest replays on retail two vsyncs early (each row's `tick - 2`, one-vsync presses widened); `retail - 1` of a draw then pairs with the engine tick.
+
+### Sound cues
 
 Both sides log the cue ring. Retail's `cues` column is the ring's four ids (`0x8007B6D8`, `-1` empty), and an id that newly fills a slot is a push (the ager empties a played slot the frame after, so a re-push shows as a new fill). The engine's is the ids its producers handed out that tick, read off a tap on `World::take_sfx_ring_ops` (`World::open_sfx_ring_tap`), since the session drains the ring for its director inside the tick. The report pairs each retail push with the engine's nearest push of the same id and prints the offset in vsyncs.
 
@@ -113,9 +65,98 @@ They key them off the edge the menu reads (`BootSession::pause_menu_edge` after 
 The session's own menu step keys the blip by the same rule (`field_menu_dispatch::pause_frame_blip`, read back with `BootSession::take_pause_menu_blip`), and the film puts it in the column with a confirm for an open that is not the field VM's, where retail's ring carries them (`LEGAIA_RC_NO_MENU_CUES=1` leaves them out).
 The menu films from `town01_field_card_boot` and `conc_field_card_boot` pair every retail push on its vsync, the open's `0x20` included, and a Down under the open wipe sounds on neither side.
 
+## State copied from the save
+
+The engine side starts from a memory-card load, which does not contain everything that
+happened since the player entered the scene. The film copies the following values from the
+state's RAM. They are harness seats: only the harness sets them. Most can be turned off with an
+environment variable, to see their effect.
+
+| State | Why it is copied | Off switch |
+|---|---|---|
+| [Scene change](#scene-change-in-progress) | The vsync on which the scene is left | `LEGAIA_RC_NO_DEPART_SEAT=1` |
+| [Pad buffer](#pad-buffer) | The first frame reads the pad of the frame before the save | `LEGAIA_RC_NO_PAD_SEAT=1` |
+| [Encounter steps](#encounter-steps) | The steps left before a fight | `LEGAIA_RC_NO_STEP_SEAT=1` |
+| [Script waits](#script-waits) | How long a record has already waited | `LEGAIA_RC_NO_WAIT_SEAT=1` |
+| [Open doors](#open-doors) | A door that a script opened does not block | `LEGAIA_RC_NO_EXEMPT_SEAT=1` |
+| [Clip cursors](#clip-cursors) | The phase of each actor's animation | `LEGAIA_RC_NO_CLIP_SEAT=1` |
+| [Wanderers and the random seed](#wanderers-and-the-random-seed) | The `rand()` stream | - |
+| [Fog](#fog) | The fog records and their count, which gate `rand()` draws | `LEGAIA_RC_NO_FOG_WALK=1` (the pending walk) |
+| [Morph envelopes](#morph-envelopes) | The phase of each pulse | `LEGAIA_RC_NO_MORPH_SEAT=1` |
+| [Ambient parts](#ambient-parts) | Each part's program and position | `LEGAIA_RC_NO_PART_VM=1` |
+
+The scene's clip banks are not copied, but `LEGAIA_RC_NO_CUE_DRAIN=1` runs the film without them
+([clip cursors](#clip-cursors)).
+
+### Scene change in progress
+
+A state saved during a scene change restores the scene-change actor (`RetailObs::departure_countdown` / `departure_state`: the countdown `gp+0x710` while the screen byte `0x8007B648` reads `0x80`, and `+0x1A` of the `FUN_80021934` actor). The engine's parked hold takes the countdown as RAM holds it, less the frame steps the film has opened, and ticks the actor on the engine's own frames.
+
+For an actor still in state 3, the rest of its chunk read is computed from the sectors that the CD driver still has to deliver (`RetailObs::cd_read_sectors_left`, `gp+0x968` while `gp+0x988` holds the read, at the drive's `0.4` vsyncs a sector; [cutscene](../subsystems/cutscene.md)). `son_arrival_from_doman`, `doman_arrival_from_korb2` and `s2_rimelm_town01` then leave the world map on retail's vsync. With a new actor, `s2_rimelm_town01` would leave `map01` at vsync `70` where retail leaves at `32`.
+
+### Pad buffer
+
+With the retail pad pipeline, the film restores the pad that the state's last frame latched (`RetailObs::pad_buffer`, libpad's buffer at `0x800840F8` inverted, `World::seat_retail_frame_pad`), because the frame after the save reads it before the film's own pad. `kor3_field_route_walk` steps once more under the route walk's Left before turning under the film's Up, and so follows retail onto its warp pad; `tower_field_walk`'s `rng` agrees to its end (`52` to `150` of `150`).
+
+This applies only to a state saved inside the frame pacer's wait (`RetailObs::vsync_phase` past `0`), whose next pass opens on the film's first vsyncs, on the buffer as saved. A state saved on the vblank its frame opened on has built that frame's pad already and reads the film's next; `kor_field_route_walk` and `kor4_field_route_walk` (phase `0`) stand still on retail. With the pad restored they would step once and every camera row would differ (`298` of `299` each, `0` without it).
+
+### Encounter steps
+
+Both sides write the region roll's step counter as `enc` (retail's `_DAT_8007B5FC`, the engine's `World::encounter_step_counter`), and the engine side takes it from the state's RAM, because a card load does not carry the steps left before a fight. A film from `karisto_sol_pre_encounter` (counter `14`) rolls its fight on retail's first tile crossing, and a `map02_field_door_hop` walk drains `42` a crossing on both sides.
+
+### Script waits
+
+For a state saved inside a record's `4A` wait, the wait is set to retail's `+0x54` (`ScriptGate::seat_wait`). Otherwise the gate meets a wait once the engine's count reaches retail's, and the count climbs by the frame step, so at step `4` it could be up to three past and the wait would end a game frame early (`concend_field_door_hop`'s `P2[0]` `4A 78`, which bound flat `8`'s clip `26` at vsync `73` against retail's `77`; clip rows off retail `227` to `0`).
+
+### Open doors
+
+The film takes each placed object's script-owned collision-exempt bit `+0x10 & 1` from the state's RAM (`RetailObs::object_exempt`, `World::seed_object_prop_exempt`): a door the state holds open (`mei_house_door_pcsx`, `0x08008881`, its clip at the open end) stops blocking from the first step. With a solid door, the film's first step would touch it and run its record before retail's walk-on.
+
+Bit 1 of the same word is not copied. It is the visibility cull that `FUN_801D79E8` rewrites every actor tick, so in a state it depends on the camera's window and not on the door: `s4_rimelm_door_transition` holds the house's inner door (`town01` record 32) at `0x08008882` from the street, and retail's word reads `0x08008880` from the vsync the outer door's warp lands. With the bit copied, the inner door would never block or be touched again, and the film would walk the player through it to the far wall where retail takes the warp back out at vsync `286`.
+
+### Clip cursors
+
+The film takes every drawn actor's clip cursor from the state's RAM (`RetailObs::object_clips_ram`, through `World::seed_object_prop_clip`), so the columns compare how each pose moves from retail's own phase. A placement the state holds on another clip than the seed's entry bound is bound to the state's clip first: `town01`'s ambient villagers are on their standing move `11` in the state while the entry bound their walk `12`.
+The clip is the actor's move request `+0x5C`, and an ambient stream's VM holds its own copy of that word, so the copy is written too (`World::script_npc_move`). Otherwise the stream's next tick would ask for the seed's move and replace the clip. `retock_innkeeper_talk_open`'s innkeeper (flat `50`) then holds retail's clip `8` under the open talk, where the seed's stream would bind its `9` a tick in (clip rows off `299` to `0`).
+
+The clip's control word `+0x62` is written to the channel's context together with the cursor, because the advance reads it there every tick. With the cursor alone, a clip that retail holds at its end (`+0x62 & 2`) would clamp back a frame on the next tick (`chapter2_garmel_pre_songi` clip `23`, `239` to `224`). Kingdom maps are included, because their placements run through the same driver (`map01`'s parked flats `15..=17`). Over the idle set the placements' cursors then agree on nine rows in ten, against about a fifth without it. The remaining differences are a wanderer changing clips on its own stream, a cursor bound off the seat's record, and the clamped one-shots a scene entry plays to their end.
+
+The engine side binds the scene's actors as a play host does (`scene_actors::bind_scene_actors`), which also hands the session's headless frame tail the scene's clip banks (`SceneHost::headless_clip_banks`). The clip cues need these banks. Without them the player's scene picks would not resolve, and an ambient walker would keep its entry clip for the whole film, because its switches between walking and standing would be dropped.
+
+### Wanderers and the random seed
+
+The engine side takes every wanderer's ambient stream and the world seed from the state's RAM (`retail_compare::retail_ambient_streams`,
+`World::seed_ambient_stream`), and `engine.csv` carries the seed word in its
+`rng` column against retail's `walk_film.csv` `rng`. While the player walks freely, the two agree draw for draw until an engage or a touch separates the runs. A stream that has not started in the state (no variant selected, `+0x86` zero, its cursor at the
+head), as one deferred to its placement's halt since the scene's entry, is
+restarted from its head: `doman_field_card_boot`'s flat `21` sits under its
+prologue's budgeted `38 80 3C` until vsync `20`, and its first draw then lands on retail's vsync `103`. The seed's own run leaves the stream a wait ahead.
+
+### Fog
+
+The film uses the live count that the state's last render step wrote (`_DAT_8007BCA8`, `RetailObs::fog_live_count`), because the first pass's spawner reads it. A state saved between a pass's spawns and its render step holds more records up than that count (`field_walled_collision_pin`: 73 against 66).
+
+A state saved inside a frame, after its actor pass and before its render pass, holds that frame's new fog records before their first step: records at age `0`, more of them than the live count. Retail's first step past such a save is that frame's fog walk, so the film runs one walk at the frame step before its first tick (`pending_fog_walk`).
+
+For a state saved inside the walk itself, only the rest of the walk is run. The walk zeroes the live word before it starts and adds each survivor as it passes it, in slot order (`0x8003F398`, `0x8003F3C8`), so a table that already holds fog sheets, under a word smaller than the records up, shows how far the walk got: the first `live` records up have taken the frame's step and the rest have not. `vell_fog_field` holds `24` up under the word `14`, and its first vsync steps the ten records past the fourteenth and none before them; the film walks just those (`PendingFogWalk::From`). Walking all `24` would free every aged-out record one pass early, and the spawner would find a free slot that retail's does not have (`rng` agreement `29` to `150` of `151`).
+
+The pool alone does not always show this, because a frame whose emitter spawned nothing leaves no age-`0` record, so the film also reads the table the frame is building: the frame opener `FUN_8001698C` points scratchpad `0x1F8003F4` at it and clears it, and a table that holds packets but no fog sheet (`retail_frame_table`) was saved before the render pass reached its fog stage (`bylon_mist_gala_goes_ahead`, which spawns nothing over its cap). Without the walk every record would age and be freed a pass behind retail's, and the first spawn after a record faded out would find a full pool where retail's has room. `LEGAIA_RC_WALK_FOG=1` writes `engine.fog.csv`, the live count and every record's `slot:age:rate:x:z:y` a tick.
+
+### Morph envelopes
+
+Each placed object's op-`0x4B` morph envelope is on both sides as well: retail's `+0x62`, `+0x7C` and lane weights `+0xA0..` in `walk_film_actors.csv` (`morph_*`), the engine's lane weights in `engine.morphs.csv`, keyed by the bind record. The phase of a pulse depends on the time since it was armed, so the film takes each object's envelope from the state's RAM (`RetailObs::morphs_ram`, `World::seed_field_morph`); `jou_field_card_walk`'s mounds then agree weight for weight ([field-ambient-fx](../subsystems/field-ambient-fx.md#two-objects-on-one-mesh)).
+
+### Ambient parts
+
+The film takes each live ambient part's program from the state (`retail_part_vm`, `World::seat_ambient_part_vm`): the PC `+0x70`, the wait `+0x54`, the loop PCs and counters `+0x88..+0x8E` and `+0x5C`, paired with the engine's parts record by record in list order. A part's waits run on the game pass from its spawn, so the pass of its next `rand()` op depends on the time since the scene entry. The seed's settle leaves `koin1`'s parts on other PCs and waits than the state's (`0x5EE` at PC `20`, wait `96`, against retail's `38`, `24`).
+
+Each part's position `+0x14..+0x18` is taken as well, because the frame-cost model's draw walk prices a sprite part by it. With the seed's positions, `doman_arrival_from_korb2`'s thirty-nine sparks, all behind the camera on retail, would be priced as drawn, `43` hblanks too much. Banks and render state stay the engine's. `LEGAIA_RC_PART_DIAG=1` prints both sides' parts.
+
+If the state holds more live parts of a record than the seed created, the missing ones are added as copies of the engine's first part of that record, each with its own program: `map02_field_door_hop`'s spawner `0x148` holds eighteen `0x1D6` children against the seed's eight, and each child's random-operand op (`0x801D371C`) draws on its own pass, so the film's `rand()` agrees to its end. If the engine holds more, the surplus is removed from the end of the list: `garmel_zeto_appears_rising` holds twenty-nine of the spark record `0x728` against the seed's thirty-six, and without the surplus the film prices `318` against retail's `312` (`332` with it).
+
 ## The music's columns
 
-`--audio` scores the score. The cue ring says what a script asked for; these columns say what the driver did with it and with the music around it: a track swap's walk, a door's close and re-attach, the first note of the new track, a side-band bank load.
+`--audio` also compares the music. The cue ring shows what a script asked for, and these columns show what the sound driver did: a track swap's walk, a door's close and re-attach, the first note of the new track, a side-band bank load.
 
 ```bash
 scripts/ci/walk-film.py korout_field_door_hop --pad 5-200:UP --frames 700 --audio
