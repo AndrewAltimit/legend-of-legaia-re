@@ -9,7 +9,7 @@ Part of [PCSX-Redux automation](../pcsx-redux-automation.md): per-probe details 
   `+0x6D6` / stage phase `+0x289` / loader-B tracker + a 16-word FNV of slot B;
   with `LEGAIA_STAGE=1`, exec-BPs on the PROT 0968 stage module's entry, its seven
   phase arms and its hand-back store.
-- **What it answered:** the value logged is the one **about to be stored**, decoded
+- **What it answered:** the value logged is the one about to be stored, decoded
   from the store instruction's source register, because the debug hook runs before
   the store. The run is input-free until the park reproduces and then sweeps ten
   buttons (`LEGAIA_IDLE` / `LEGAIA_SWEEP`; `LEGAIA_IDLE=-1` never sweeps), which is
@@ -36,8 +36,8 @@ Part of [PCSX-Redux automation](../pcsx-redux-automation.md): per-probe details 
 - **Probes:** exec-BPs on all seventeen `s7` definition sites in `FUN_801EC3E4`, on
   the gate (`0x801EEA88` / `0x801EEAA0`), on both emission sites (`0x801EEB44`
   grunt / `0x801EEBE8` sting) and on the `+0x1DA` commit `0x801EEC6C`.
-- **What it answered:** each gate visit records the **last definition that
-  executed**, i.e. the live reaching definition rather than an argued one, beside
+- **What it answered:** each gate visit records the last definition that
+  executed, i.e. the live reaching definition rather than an argued one, beside
   the gate operands, the `s4` actor's `+0x1F3` / `+0x1DA` / `+0x1DB` / `+0x1DE`,
   `_DAT_8007BC20` and `_DAT_8007BD84`. `LEGAIA_ADVANCE=2` interleaves Cross and
   Left, which drives both the command ring and the directional arts screen. See
@@ -47,7 +47,7 @@ Part of [PCSX-Redux automation](../pcsx-redux-automation.md): per-probe details 
 ## `autorun_w5b_field_watch.lua`
 
 - **Probes:** `LEGAIA_WATCH` write watches (`addr:width:label`), each row
-  carrying the writer `pc` / `ra` and the value that **lands** - the debug hook
+  carrying the writer `pc` / `ra` and the value that lands - the debug hook
   fires before the store, so the probe decodes the `sb` / `sh` / `sw` at `pc`
   and reads its source register; `LEGAIA_EXEC` exec-BPs and `LEGAIA_READ` read
   watches logging `a0..a3`, `v0`, `s1`, `s5..s8`; `LEGAIA_SAMPLE` per-vsync
@@ -115,7 +115,13 @@ Part of [PCSX-Redux automation](../pcsx-redux-automation.md): per-probe details 
 ## `autorun_xp_table_reader.lua`
 
 - **Probes:** Read bps tiled across `0x8007123C..0x80071300`.
-- **What it answered:** Originally written to pin the runtime XP-table reader. **Superseded** - the real XP curve is `DAT_80076AF4`, read by the overlay applier `FUN_801E9504`; the old `0x8007123C` target is an off-by-`0x800` artefact over a sin-LUT slice (see [`subsystems/level-up.md`](../../subsystems/level-up.md#xp-table)). Re-target the bps to `0x80076AF4` before re-running. The CSV / detail-sidecar shape of the probe is generic and reusable for any tiled-read-bp scan.
+- **What it answered:** Originally written to pin the runtime XP-table reader.
+  Superseded - the real XP curve is `DAT_80076AF4`, read by the overlay applier
+  `FUN_801E9504`; the old `0x8007123C` target is an off-by-`0x800` artefact over
+  a sin-LUT slice (see
+  [`subsystems/level-up.md`](../../subsystems/level-up.md#xp-table)). Re-target
+  the bps to `0x80076AF4` before re-running. The CSV / detail-sidecar shape of
+  the probe is generic and reusable for any tiled-read-bp scan.
 
 ## `autorun_field_pack_projection.lua`
 
@@ -125,7 +131,10 @@ Part of [PCSX-Redux automation](../pcsx-redux-automation.md): per-probe details 
 ## `autorun_boot_walk_snapshots.lua`
 
 - **Probes:** Multi-snapshot RAM-and-register probe; dumps at each emulator vsync in `LEGAIA_TARGETS` (comma-separated) with chunked reads spread across vsync callbacks.
-- **What it answered:** Walks a save state through several timeline points in one emulator launch. **Known limitation**: the chunked-read workaround works for ~2-4 close-together snapshots but degrades past ~10 chunks; for high-vsync targets prefer chained single-shots of `autorun_dump_full_ram.lua`.
+- **What it answered:** Walks a save state through several timeline points in
+  one emulator launch. Known limitation: the chunked-read workaround works for
+  ~2-4 close-together snapshots but degrades past ~10 chunks; for high-vsync
+  targets prefer chained single-shots of `autorun_dump_full_ram.lua`.
 
 ## `autorun_countdown_trigger.lua`
 
@@ -139,7 +148,10 @@ Part of [PCSX-Redux automation](../pcsx-redux-automation.md): per-probe details 
 
 ## `autorun_house_door_writer.lua`
 
-- **Probes:** `probe.step.find_writer` over the player position block `*(0x8007C364)+0x10..+0x20` (range write-watch, robust to store width/alignment), holding Up to enter a Rim Elm house. Writes each store **incrementally** (so a manually-closed window keeps the data).
+- **Probes:** `probe.step.find_writer` over the player position block
+  `*(0x8007C364)+0x10..+0x20` (range write-watch, robust to store
+  width/alignment), holding Up to enter a Rim Elm house. Writes each store
+  incrementally (so a manually-closed window keeps the data).
 - **What it answered: Cracked the intra-town (house/interior) door mechanism** - entering a house is a field-VM `0x23 MOVE_TO` to the interior tile (the writer lands in `FUN_801de840` `case 0x23` at `0x801debc4`), not a scene change - same op class as the `0x3F` scene-change the door randomizer handles. Earlier write-watchpoints missed it (width-2 watch caught only a 2-byte no-op re-store); the range watch found the real writer in one run. See [`autorun_house_door_trace.lua`](../../../scripts/pcsx-redux/autorun_house_door_trace.lua) (companion).
 
 ## `autorun_man_source.lua`
@@ -170,8 +182,19 @@ Part of [PCSX-Redux automation](../pcsx-redux-automation.md): per-probe details 
 ## `autorun_battle_palette_source.lua`
 
 - **Probes:** Write breakpoints on the party-palette blocks `0x800EBEE8` / `0x800EC0C8` / `0x800EC2A8` (Vahn / Noa / Gala); each hit logs the writing PC + all GPRs and flags any register whose 32 bytes match the block (the source). On the first LZS-range write it dumps the loaded source buffer `0x80180000..0x80186000`.
-- **What it answered:** Run against `rim_elm_queen_bee_battle` (auto-starts, no input). **Caveat:** in that capture the writes to `0x800EBEE8` come from `FUN_8001A55C` reading the loaded `town0c` scene bundle (PROT 0022 from `0x23430`), but the resulting value (`0x7965481F`) is **scene data, not the party palette** - `0x800EBEE8` is a *shared* work-arena address. So this probe confirms the scene bundle is LZS-decompressed into the arena at load, but does **not** pin the party palette (which is character-intrinsic, `0x409d…`, and is *not* a stored disc blob - see [`formats/character-mesh.md`](../../formats/character-mesh.md), proven via the `lzs-decode find` brute). To pin the palette, write-watchpoint the *final* party-palette write in a **clean Tetsu/Drake fight**,
-  not the queen_bee context. The companion `autorun_battle_palette_lzs_src.lua` (Exec bp at the LZS entry) crashes under the battle's heavy decode load.
+- **What it answered:** Run against `rim_elm_queen_bee_battle` (auto-starts, no
+  input). Caveat: in that capture the writes to `0x800EBEE8` come from
+  `FUN_8001A55C` reading the loaded `town0c` scene bundle (PROT 0022 from
+  `0x23430`), but the resulting value (`0x7965481F`) is scene data, not the
+  party palette - `0x800EBEE8` is a *shared* work-arena address. So this probe
+  confirms the scene bundle is LZS-decompressed into the arena at load, but does
+  not pin the party palette (which is character-intrinsic, `0x409d…`, and is
+  *not* a stored disc blob - see
+  [`formats/character-mesh.md`](../../formats/character-mesh.md), proven via the
+  `lzs-decode find` brute). To pin the palette, write-watchpoint the *final*
+  party-palette write in a **clean Tetsu/Drake fight**, not the queen_bee
+  context. The companion `autorun_battle_palette_lzs_src.lua` (Exec bp at the
+  LZS entry) crashes under the battle's heavy decode load.
 
 ## `autorun_load_screen_dump.lua`
 

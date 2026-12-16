@@ -12,7 +12,7 @@ Part of [PCSX-Redux automation](../pcsx-redux-automation.md): save-state to Pyth
 | `verify_slot4_in_ram.py` | `autorun_dump_slot4.lua` output | Confirms the live RAM region matches the disc-decoded slot-4 sub-bodies byte-for-byte. |
 | `diff_slot4_ram_vs_disc.py` | Live + disc slot-4 bytes | Generates the byte-level diff visualisation. |
 | `match_prim_groups_to_disc.py` | Live prim-pool dump + disc TMD pack | Matches POLY_FT4 prim groups back to their source TMD bodies. |
-| [`diff_field_pack_projection.py`](../../../scripts/pcsx-redux/diff_field_pack_projection.py) | `.post.NN.bin` + `.meta` from the field-pack projection probe; on-disc LZS-decoded PROT entry | Walks `town01`'s pack offset table (`CANONICAL_SCHEMA`, 96 members - the tool still calls it a "97-slot schema", counting the leading count word as a slot); for each member, compares runtime RAM bytes against on-disc bytes and prints a per-member diff sorted by changed-byte count, plus a hex preview of the first divergence. Both this tool and its probe predate the [field-pack correction](../../formats/field-pack.md): the window they capture is the scene's **primitive scratch**, not a projection of the pack. |
+| [`diff_field_pack_projection.py`](../../../scripts/pcsx-redux/diff_field_pack_projection.py) | `.post.NN.bin` + `.meta` from the field-pack projection probe; on-disc LZS-decoded PROT entry | Walks `town01`'s pack offset table (`CANONICAL_SCHEMA`, 96 members - the tool still calls it a "97-slot schema", counting the leading count word as a slot); for each member, compares runtime RAM bytes against on-disc bytes and prints a per-member diff sorted by changed-byte count, plus a hex preview of the first divergence. Both this tool and its probe predate the [field-pack correction](../../formats/field-pack.md): the window they capture is the scene's primitive scratch, not a projection of the pack. |
 | [`analyze_capture_arm_gating.py`](../../../scripts/pcsx-redux/analyze_capture_arm_gating.py) | An `autorun_capture_arm_gating.lua` run directory | Per-arm dwell table - ticks, VSyncs, the countdown at the arm's first and last tick, the drain and the summed frame step - plus a CSV. The gate test sums the per-tick steps because the frame step `*(0x1F80037D) * *(0x1F800393)` is adaptive and changes inside one cast; scaling the arm's first step reports a countdown-gated arm as ungated. A run with no ticks is reported as an empty walk rather than skipped, because a zero reads exactly like "the body never ran". |
 | [`decode_pcsx_screen.py`](../../../scripts/pcsx-redux/decode_pcsx_screen.py) | `<OUT>.screen` + `.screen.meta` from `autorun_countdown_trigger.lua` (or any probe that calls `PCSX.GPU.takeScreenShot()`) | PNG of the visible framebuffer at the capture moment. Decodes BGR555 (`bpp=16`) or BGR888 (`bpp=24`). Pillow required for PNG output; falls back to raw RGB888 if Pillow is missing. |
 | [`decode_load_screen.py`](../../../scripts/pcsx-redux/decode_load_screen.py) | `load_screen_fb.raw` + `.meta` from `autorun_load_screen_dump.lua` | PNG of the rendered load-screen framebuffer. Dependency-free (uses stdlib `zlib` + manual PNG chunks); pixel coordinates match PSX 320×240 framebuffer 1:1. Pairs with the panel-source RE in `subsystems/save-screen.md`. |
@@ -29,7 +29,7 @@ Part of [PCSX-Redux automation](../pcsx-redux-automation.md): save-state to Pyth
 
 "Which voices is retail sounding right now" has four candidate answers in a
 PCSX-Redux SPU snapshot, and three of them over-count. `Chan::Data.stop` is
-set at key-off and **stays** set once the release tail has drained, so it
+set at key-off and stays set once the release tail has drained, so it
 counts finished voices; `Chan::Data.on` is the keyed flag, which a voice can
 hold while its envelope is already at zero; `ADSRInfoEx.state` sits at a
 configured value for voices nothing is driving. Only `ADSRInfoEx.EnvelopeVol`
@@ -39,7 +39,7 @@ give, per frame: `on || stop` 18-23 of 24 voices, `state != Stopped` 13-24,
 `on` alone 7-22, and the envelope 3-19.
 
 The mednafen side answers it the same way. `ADSR.Phase` in a mednafen PSX
-state is `0 = Attack` .. `3 = Release` with **no** `Off` member, so a
+state is `0 = Attack` .. `3 = Release` with no `Off` member, so a
 `phase != 0` test would call every drained voice audible; both readers key on
 the envelope, which is also where the engine mixer's own trace draws the line
 (`Phase::Off`), so all three sides of the audio-trace oracle mean the same
@@ -108,11 +108,9 @@ state machine is overkill - ad-hoc reads, single-shot
 | `watch ADDR LEN --kind {read,write,access}` | Insert a watchpoint, print the stop reply when it fires. |
 | `selftest` | Run protocol-codec + client self-tests against an in-process mock server (no live emulator needed). |
 
-When to use this vs `.probe.toml`:
-* `.probe.toml` for **repeatable captures** that produce a CSV which
-  `probe.py regress` can gate on.
-* `gdb_probe.py` for **one-shot ad-hoc queries** - no schema, no
-  scenario, no state machine to author.
+When to use this vs `.probe.toml`: * `.probe.toml` for repeatable captures that
+produce a CSV which `probe.py regress` can gate on. * `gdb_probe.py` for
+one-shot ad-hoc queries - no schema, no scenario, no state machine to author.
 
 ```bash
 # Read 512 bytes of the kingdom slot-4 region in-flight:

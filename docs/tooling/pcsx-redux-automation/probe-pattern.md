@@ -101,7 +101,7 @@ w:arm(player_ptr + 0x14, 2, "playerX")  -- width 1/2/4; kind defaults "Write"
 
 ## Instruction tracing + write attribution (`probe.step`)
 
-PCSX-Redux's Lua FFI exposes **no native single-step** (only `pauseEmulator` /
+PCSX-Redux's Lua FFI exposes no native single-step (only `pauseEmulator` /
 `resumeEmulator` and non-pausing breakpoints - the internal `m_debug->stepIn()`
 is not bound). `probe.step` reconstructs the two things single-stepping is used
 for, on top of breakpoints, so fine-grained RE stays scriptable instead of
@@ -122,13 +122,13 @@ local fw = probe.step.find_writer(player + 0x10, 0x10, { on_write = log })
 
 Two gotchas these encode:
 
-- **Watch *width* matters as much as address.** A `Write` BP only matches
+- **Watch *width* matters as much as address. A `Write` BP only matches
   accesses overlapping `[addr, addr+width)`, and PCSX supports width 1/2/4 only
-  - a width-2 watch at exactly `+0x14` **misses** a wider/offset store into the
+  - a width-2 watch at exactly `+0x14` misses a wider/offset store into the
   same struct. `find_writer` covers a range by arming a unit BP per slot (the
   Mei's-house door reposition hides behind a 2-byte no-op re-store; its real
   writer is a field-VM `0x23 MOVE_TO`).
-- **A Write BP fires *at* the store with live registers** (not after the
+- A Write BP fires *at* the store with live registers** (not after the
   function returns); read `getRegisters()` directly. A register that looks
   stale there is one the store does not use.
 
@@ -198,11 +198,10 @@ docker compose exec ghidra /ghidra/support/analyzeHeadless /projects legaia \
 python3 scripts/pcsx-redux/build-symbols.py
 ```
 
-The resolver fails loudly on a typo'd symbol name - arming a
-breakpoint at `nil` otherwise silently captures zero hits and the probe
-runs to completion with no diagnostic. The hex portion of the name is
-case-insensitive: docs use `FUN_801DD35C`, Ghidra emits
-`FUN_801dd35c`, both resolve identically.
+The resolver fails loudly on a typo'd symbol name. Otherwise a breakpoint armed
+at `nil` would capture no hits, and the probe would finish without reporting a
+problem. The hex portion of the name is case-insensitive: docs use
+`FUN_801DD35C`, Ghidra emits `FUN_801dd35c`, both resolve identically.
 
 `scripts/pcsx-redux/probes/_check_specs.py` cross-validates every
 `.probe.toml` spec's symbol references against `symbols.json` so a

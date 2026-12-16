@@ -7,7 +7,7 @@ image. Two routes carry a patch in, and they fail differently:
 
 - **The image route.** PCSX-Redux applies `<image stem>.ppf` from beside the
   image it loads (logged only as `[+ppf]` on the `Loaded CD Image` line), and
-  `legaia-patcher randomize` writes its `.ppf` beside its **input** disc unless
+  `legaia-patcher randomize` writes its `.ppf` beside its input disc unless
   `--patch` names another path. A probe that hands the emulator the retail
   path while a randomizer run has left a `.ppf` there reads patched sectors;
   [the harness](setup.md#the-harness) stages every image to prevent it.
@@ -32,7 +32,7 @@ scenario as `resident_patch` ([`scripts/scenarios.toml`](../../../scripts/scenar
 No disc bytes are printed; the output is addresses, lengths and labels.
 
 A site table only finds the patches it already names, so `scan` asks the
-question without one. It compares **every** resident SCUS byte against the
+question without one. It compares every resident SCUS byte against the
 retail executable, masks the bytes the game writes into its own image at run
 time - learned as the union of what the site-clean states hold differently,
 which is data words and the in-place value bytes of format strings such as
@@ -121,7 +121,7 @@ that test.
 | Battle camera trios and the `0967` resident identity ([`battle.md`](../../subsystems/battle.md)) | `s5_tetsu_battle` (shiny + charm resident) | stands: `0967` is outside the build and no hook sits in the camera path; a one-enemy fight is never charmed |
 | `0874` registrar counts, cast-arm gating, cast voice cues | `w3a` / `w1d` / `lane-a` runs under the oscillating-AP `.ppf` | stands for every in-battle run (the state already held `0898` and the executable, and neither is re-read); `w3a/registrar_sol` is void - see below |
 
-**The one run the patch visibly broke.** `w3a/registrar_sol` crossed a
+One run crashed because of the patch. `w3a/registrar_sol` crossed a
 field-to-battle load from `karisto_sol_pre_encounter`: the battle load read
 the patched `0898` from the image, and its oscillating-AP guard detour
 jumped into SCUS arena 1, which the state held as retail. The emulator
@@ -156,14 +156,14 @@ read them pass unchanged apart from the fingerprint.
 
 Four things the re-shoot settled about the drivers:
 
-- **The interpreter core is the bottleneck, not the game.** With the box
+- The interpreter core limits the speed. With the box
   loaded, the breakpoint drivers ran the opening at a few frames per
   second; S2 did not reach `town01` inside a 25-minute budget. Under
   `--fast` a `GPU::Vsync` listener is delivered through the prologue's XA
   streams, so the vsync drivers reach the same states in minutes. Only
   S1 (the title tick) and S5 (the recorded route is clocked on field
   ticks) still need the breakpoint core.
-- **A blind press on the name-entry screen types into the name.** The
+- A timed press on the name-entry screen can change the name. The
   first `--fast` S3 pressed UP + CROSS on a timer; whenever the confirm was
   not open, UP moved the glyph cursor off End and CROSS appended a glyph,
   and the state that reached free-roam carried the name `Vahn(*'#` in

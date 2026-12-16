@@ -8,7 +8,7 @@
 <section class="doc-section" id="overview">
   <h2>Uses</h2>
   <p>Most of Legaia's logic lives in <a href="../reference/glossary.html#t-overlay">overlays</a>, code the game streams into RAM on demand, so a static search of the executable often finds no caller at all.</p>
-  <p>A live probe sidesteps that. It lets the game run and records the program counter (the instruction executing) and the return address (who called it) at the moment of interest.</p>
+  <p>A live probe finds them. It lets the game run and records the program counter (the instruction executing) and the return address (who called it) at the moment of interest.</p>
   <p>Every probe has the same short lifecycle, factored into a shared library so a new one is a few dozen lines. It counts in <em>vsyncs</em>, the emulated screen refreshes:</p>
   <figure class="diagram">
     <svg viewBox="0 0 720 300" role="img" aria-label="Probe lifecycle: WAIT_BOOT counts vsyncs while the BIOS boots; ARMED_LOADED loads the save state, reads registers and arms breakpoints; the capture loop runs N vsyncs while breakpoint hits append CSV rows; DONE disarms, writes a final snapshot and quits">
@@ -86,7 +86,7 @@
   <ul class="bullets">
     <li><strong>Library copies are immutable</strong> - <code>saves/library/&lt;emulator&gt;/&lt;sha256&gt;.&lt;ext&gt;</code>, gitignored; the manifest carries only the <code>backup_fingerprint</code>.</li>
     <li><strong>A mednafen-only backup cannot run here.</strong> <code>library --audit</code> says which scenarios have a PCSX-Redux state; it is the usual answer to "but it <em>is</em> backed up".</li>
-    <li><strong>Two <code>.sstate</code> shapes exist.</strong> Quicksaves are gzipped; states a probe writes are bare protobuf (~19 MB). <code>psx_pcsx_redux::SaveState</code> opens both; a gzip-only reader silently drops most of the corpus.</li>
+    <li><strong>Two <code>.sstate</code> shapes exist.</strong> Quicksaves are gzipped; states a probe writes are bare protobuf (~19 MB). <code>psx_pcsx_redux::SaveState</code> opens both; a gzip-only reader misses most of the corpus.</li>
     <li><strong>Check identity before blaming the probe.</strong> <code>autorun_identify_state.lua</code> reports the mode, scene and ticking overlay of any state.</li>
   </ul>
 </section>
@@ -103,7 +103,7 @@
       <tr><td><code>--timing</code></td><td><code>-interpreter -no-debugger</code></td><td>silent</td><td>fast interpreter</td><td>Is a repro timing-sensitive across cores?</td></tr>
     </tbody>
   </table>
-  <p><code>--fast</code> also isolates the config. A minimal profile (dynarec on, debugger off, ship-default renderer, absolute memory-card paths) is written to <code>captures/.pcsx-profile</code> and launched with <code>-portable</code>, so a volunteer's saved settings cannot ride in. <code>--no-isolate-config</code> opts out.</p>
+  <p><code>--fast</code> also isolates the config. A minimal profile (dynarec on, debugger off, ship-default renderer, absolute memory-card paths) is written to <code>captures/.pcsx-profile</code> and launched with <code>-portable</code>, so a volunteer's saved settings do not apply. <code>--no-isolate-config</code> opts out.</p>
   <p>Always confirm the emulator's top bar reads <code>CPU: Dynarec</code>.</p>
 </section>
 
@@ -251,14 +251,14 @@
     <tbody>
       <tr><td>The window</td><td>ImGui and GL present on every vsync, on the emulator&rsquo;s thread</td><td><code>-no-ui</code></td></tr>
       <tr><td>The audio device</td><td>a socket round trip per period; the 1x throttle waits on its clock</td><td>Null backend</td></tr>
-      <tr><td>The throttle</td><td>waits for the audio clock (<code>Scaler</code> percent of 1x)</td><td><code>Scaler</code>, with the catch below</td></tr>
+      <tr><td>The throttle</td><td>waits for the audio clock (<code>Scaler</code> percent of 1x)</td><td><code>Scaler</code>, with the limit described below</td></tr>
       <tr><td>XA feed</td><td>blocks on a full stream: XA plays at 1x whatever the scaler</td><td><code>Xa: false</code>; only matters above 1x</td></tr>
       <tr><td>The disc</td><td>hops to the libuv thread per sector</td><td><code>FullCaching</code>; only matters above 1x</td></tr>
     </tbody>
   </table>
   </div>
   <aside class="callout callout-limit">
-    <p class="callout-title">What a recording cannot promise: it is not byte-repeatable, at any speed</p>
+    <p class="callout-title">A recording is not byte-repeatable, at any speed</p>
     <p>The emulator&rsquo;s SPU (the sound chip) runs on its own thread, paced by wall-clock time against the audio output, so the voice table differs between two runs at the same vsync. The likely reading, not yet traced instruction by instruction, is that the sound driver&rsquo;s per-frame cost moves with what it finds.</p>
     <p>When a frame crosses a vsync the adaptive frame step moves early and the frames after it shift.</p>
     <p>Compare recordings on what holds: the action-state and module-phase path, the HP columns, the cue ids, the game-frame count within one. A speed above 1x widens the shift.</p>
@@ -277,7 +277,7 @@
 
 <section class="doc-section" id="two-tier-capture" data-doc-sub="fast-whole-playthrough-capture-two-tier-model">
   <h2>Whole-playthrough capture</h2>
-  <p>"Which <a href="../reference/glossary.html#t-story-flag">story flag</a>, item or party change happens where" over a long play session needs a human at the pad, and nobody plays for hours at the interpreter's 10 fps. Two probes split the cost: a full-speed poll that says <em>what</em> changed and <em>where</em>, then a slow breakpoint run aimed only at the flags the poll fingered.</p>
+  <p>"Which <a href="../reference/glossary.html#t-story-flag">story flag</a>, item or party change happens where" over a long play session needs a person at the pad, and the interpreter's 10 fps is too slow for that. Two probes split the cost: a full-speed poll that says <em>what</em> changed and <em>where</em>, then a slow breakpoint run aimed only at the flags the poll fingered.</p>
   <table>
     <thead><tr><th>Tier</th><th>Probe</th><th>Core</th><th>Captures</th><th>Analyse with</th></tr></thead>
     <tbody>

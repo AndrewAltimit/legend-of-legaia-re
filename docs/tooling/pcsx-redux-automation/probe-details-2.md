@@ -5,23 +5,72 @@ Part of [PCSX-Redux automation](../pcsx-redux-automation.md): per-probe details 
 ## `autorun_town01_script_flow.lua`
 
 - **Probes:** Exec bps at the scene-load init `FUN_8003aeb0`, the system-script prologue runner `FUN_8003ab2c`, the per-frame VM step `FUN_801de840` (deduped into a per-context table keyed by `a2` = ctx ptr: script_id `ctx+0x50`, bytecode `ctx+0x90`, pc range, hits), and the three nibble-7 collision-grid write sites `0x801e1d00 / 0x801e1d74 / 0x801e1e84`. Dumps the live collision grid (`*_DAT_1f8003ec + 0x4000`, scratchpad-resolved) at first + last frame with a wall-tile count + ASCII map.
-- **What it answered:** Pins a field scene's **script execution model** - which contexts run, their scripts, and whether walls are painted per-frame or only at load. On the `field_walled_collision_pin` scenario it showed: 7455 painted wall tiles, a single steady-state context (script_id `0xFB`, bytecode `0x8010F092`, looping pc `0x102..0x297` - matching the from-scratch engine's static trace), and **zero** nibble-7 paints while standing still (walls are load-time only). To capture the load-time paint flow, replay a pre-transition save / drive a step into a scene exit so `FUN_8003aeb0` + the nibble-7 BPs fire. See [`subsystems/field-locomotion.md`](../../subsystems/field-locomotion.md).
+- **What it answered:** Pins a field scene's script execution model - which
+  contexts run, their scripts, and whether walls are painted per-frame or only
+  at load. On the `field_walled_collision_pin` scenario it showed: 7455 painted
+  wall tiles, a single steady-state context (script_id `0xFB`, bytecode
+  `0x8010F092`, looping pc `0x102..0x297` - matching the from-scratch engine's
+  static trace), and zero nibble-7 paints while standing still (walls are
+  load-time only). To capture the load-time paint flow, replay a pre-transition
+  save / drive a step into a scene exit so `FUN_8003aeb0` + the nibble-7 BPs
+  fire. See
+  [`subsystems/field-locomotion.md`](../../subsystems/field-locomotion.md).
 
 ## `autorun_battle_char_clut_source.lua`
 
 - **Probes:** [`autorun_battle_char_clut_source.lua`](../../../scripts/pcsx-redux/autorun_battle_char_clut_source.lua) holds a walk direction to trigger a random encounter, then exec-bps the disc seek/read primitives (`FUN_8003E8A8` / `FUN_8003E964` / `FUN_8003E800`) to log every CdlLOC → absolute LBA → `PROT.DAT` offset over the battle-init window.
-- **What it answered: Pins the disc source of the battle-form party CLUT band** (VRAM rows 490..497, x=0..255). Save-state analysis proved these palettes are battle-context-loaded, persist in VRAM, and are NOT in main RAM in any captured save (transient decompress→DMA→free), nor verbatim on disc except Vahn's row 490 (map01/map02 sec0). **Run against a field sstate where the band is NOT yet resident** (the band is absent right after boot / before the first battle) so battle-init forces a fresh disc load. Map the logged LBAs to PROT entries with [`map_clut_disc_reads.py`](../../../scripts/pcsx-redux/map_clut_disc_reads.py) (`--vram <mc_vram.bin>` confirms which entry's decompressed section holds the row-492 palette).
-  See [`reference/open-rev-eng-threads.md`](../../reference/open-rev-eng-threads.md) "Battle character image + CLUT source".
+- **What it answered: Pins the disc source of the battle-form party CLUT band**
+  (VRAM rows 490..497, x=0..255). Save-state analysis proved these palettes are
+  battle-context-loaded, persist in VRAM, and are NOT in main RAM in any
+  captured save (transient decompress→DMA→free), nor verbatim on disc except
+  Vahn's row 490 (map01/map02 sec0). Run against a field sstate where the band
+  is NOT yet resident (the band is absent right after boot / before the first
+  battle) so battle-init forces a fresh disc load. Map the logged LBAs to PROT
+  entries with
+  [`map_clut_disc_reads.py`](../../../scripts/pcsx-redux/map_clut_disc_reads.py)
+  (`--vram <mc_vram.bin>` confirms which entry's decompressed section holds the
+  row-492 palette). See
+  [`reference/open-rev-eng-threads.md`](../../reference/open-rev-eng-threads.md)
+  "Battle character image + CLUT source".
 
 ## `autorun_battle_party_mesh_install.lua`
 
-- **Probes:** [`autorun_battle_party_mesh_install.lua`](../../../scripts/pcsx-redux/autorun_battle_party_mesh_install.lua) write-watchpoints the three party TMD-pointer slots `DAT_8007C018[0..2]` plus an exec-bp on `tmd_register` (`FUN_80026B4C`) filtered to party indices (`DAT_8007B774 ∈ {0,1,2}`) and one on the battle loader `FUN_800520F0`. Loads a field save that auto-starts a battle (`--scenario rim_elm_queen_bee_battle`) so the field→battle transition is captured live; logs the installed pointer (`a0`), the **real caller** `ra` (from `tmd_register` entry, before its prologue saves `ra`), and a call-context snapshot.
-- **What it answered: Pins the battle-form party-mesh install callsite** - long mis-assumed to live in an uncaptured overlay. The party meshes are registered through the generic `tmd_register` from two **static SCUS** state-handlers: `FUN_800513F0` (lead/active actors, `tmd_register(*(actor+0x50)+0x18)` in a `while<3` loop, alongside the `FUN_80052FA0` palette decode; caller `ra=0x8005148C`) and `FUN_800542C8` (additional members, per-member loop `tmd_register(*(*rec+4))`; caller `ra=0x80054804`). Both are dispatched indirectly, so a static `0x8007C018` xref finds no writer. Installed pointers byte-match the battle form (Vahn → `0x80165F48`, the value a battle save holds).
-  **Caveat:** the write-watchpoint's `value` column shows the *pre-write* (old field) pointer because PCSX-Redux fires Write BPs pre-commit; the `tmd_register`-entry `a0` is the authoritative new value. See [`formats/character-mesh.md` § Battle form](../../formats/character-mesh.md#assembly---object-local-pieces-posed-by-the-characters-own-battle-streams).
+- **Probes:**
+  [`autorun_battle_party_mesh_install.lua`](../../../scripts/pcsx-redux/autorun_battle_party_mesh_install.lua)
+  write-watchpoints the three party TMD-pointer slots `DAT_8007C018[0..2]` plus
+  an exec-bp on `tmd_register` (`FUN_80026B4C`) filtered to party indices
+  (`DAT_8007B774 ∈ {0,1,2}`) and one on the battle loader `FUN_800520F0`. Loads
+  a field save that auto-starts a battle (`--scenario rim_elm_queen_bee_battle`)
+  so the field→battle transition is captured live; logs the installed pointer
+  (`a0`), the real caller `ra` (from `tmd_register` entry, before its prologue
+  saves `ra`), and a call-context snapshot.
+- **What it answered: Pins the battle-form party-mesh install callsite** - long
+  mis-assumed to live in an uncaptured overlay. The party meshes are registered
+  through the generic `tmd_register` from two static SCUS state-handlers:
+  `FUN_800513F0` (lead/active actors, `tmd_register(*(actor+0x50)+0x18)` in a
+  `while<3` loop, alongside the `FUN_80052FA0` palette decode; caller
+  `ra=0x8005148C`) and `FUN_800542C8` (additional members, per-member loop
+  `tmd_register(*(*rec+4))`; caller `ra=0x80054804`). Both are dispatched
+  indirectly, so a static `0x8007C018` xref finds no writer. Installed pointers
+  byte-match the battle form (Vahn → `0x80165F48`, the value a battle save
+  holds). **Caveat:** the write-watchpoint's `value` column shows the
+  *pre-write* (old field) pointer because PCSX-Redux fires Write BPs pre-commit;
+  the `tmd_register`-entry `a0` is the authoritative new value. See
+  [`formats/character-mesh.md` § Battle
+  form](../../formats/character-mesh.md#assembly---object-local-pieces-posed-by-the-characters-own-battle-streams).
 
 ## `autorun_battle_render_capture.lua`
 
-- **Probes:** [`autorun_battle_render_capture.lua`](../../../scripts/pcsx-redux/autorun_battle_render_capture.lua) reads the battle-render state from **inside the `func_0x801d02c0` grid-render breakpoint** (at frame 0 the camera globals + battle ctx hold stale field state and `_DAT_8007b83c` reads `0x00`): the camera globals (pitch `0x8007b790` / yaw `0x8007b792` / roll `0x8007b794` / TR `0x800840b8..c0` / H `0x8007b6f4`), the `func_0x801d02c0` grid dims + tile-constant scratchpad (`probe.read_scratch_u32`, NOT `read_u32` - the `0x1f80xxxx` scratchpad needs `PCSX.getScratchPtr`), and the battle actor structs (scanning the ctx for pointers whose `+0x72` scale is `~0x1000`).
+- **Probes:**
+  [`autorun_battle_render_capture.lua`](../../../scripts/pcsx-redux/autorun_battle_render_capture.lua)
+  reads the battle-render state from inside the `func_0x801d02c0` grid-render
+  breakpoint (at frame 0 the camera globals + battle ctx hold stale field state
+  and `_DAT_8007b83c` reads `0x00`): the camera globals (pitch `0x8007b790` /
+  yaw `0x8007b792` / roll `0x8007b794` / TR `0x800840b8..c0` / H `0x8007b6f4`),
+  the `func_0x801d02c0` grid dims + tile-constant scratchpad
+  (`probe.read_scratch_u32`, NOT `read_u32` - the `0x1f80xxxx` scratchpad needs
+  `PCSX.getScratchPtr`), and the battle actor structs (scanning the ctx for
+  pointers whose `+0x72` scale is `~0x1000`).
 - **What it answered: Live-confirms the exact battle camera byte-exact.** Run on a real `map01` overworld battle save: `mode=0x15 pitch=32 roll=0 TR=(0,1280,7680) H=256`; grid `28×28` cells (`0x200` pitch); actors at scale `+0x72=0x1000` (1.0, not scaled - large on-screen size comes from the meshes); dome at `DAT_8007C018[2]`. Validates the RE'd camera in [`subsystems/battle.md` § Battle camera](../../subsystems/battle.md#battle-camera-exact).
 
 ## `autorun_battle_cam_orbit.lua`
@@ -38,8 +87,19 @@ Part of [PCSX-Redux automation](../pcsx-redux-automation.md): per-probe details 
 ## `autorun_minigame_overlay_capture.lua`
 
 - **Probes:** [`autorun_minigame_overlay_capture.lua`](../../../scripts/pcsx-redux/autorun_minigame_overlay_capture.lua) polls `game_mode` (`0x8007B83C`) per vsync from a minigame-entry save (or a by-hand run with `LEGAIA_NO_SSTATE=1`). On the first `0x18`/`0x19` read it logs the trigger vsync + the `0x3E` sub-id (`0x8007BA34`) + both overlay slot pointers, then dumps the overlay window `0x801C0000..0x80200000` at trigger-relative vsyncs (`LEGAIA_DUMP_OFFSETS`, default `0,10,30`), then one full main-RAM dump.
-- **What it answered:** The mode-24 (OTHER INIT) entry window for the Baka Fighter transition. **Live-confirmed** the `0x3E` operand−100 sub-id model (`0x8007BA34 = 4` through the whole window) and **refuted** the "PROT 0896 = mode-24 OTHER overlay" hypothesis: the SCUS-resident init (its `"other init end"` debug print) streams the per-minigame overlay directly into slot A, and 0896's bytes appear at no offset in any dump (`overlay_residency.py`).
-  Caveat: PCSX-Redux never exits on its own - the probe self-quits only after its LAST scheduled dump, so a long dump schedule under the slow interpreter can outlive the operator's patience (the session gets closed by hand and the tail dumps never land). Keep the offsets early or arm `request_quit` on the decisive dump. See [`reference/open-rev-eng-threads.md`](../../reference/open-rev-eng-threads.md) "PROT 0896 identity".
+- **What it answered:** The mode-24 (OTHER INIT) entry window for the Baka
+  Fighter transition. Live-confirmed the `0x3E` operand−100 sub-id model
+  (`0x8007BA34 = 4` through the whole window) and refuted the "PROT 0896 =
+  mode-24 OTHER overlay" hypothesis: the SCUS-resident init (its
+  `"other init end"` debug print) streams the per-minigame overlay directly into
+  slot A, and 0896's bytes appear at no offset in any dump
+  (`overlay_residency.py`). Caveat: PCSX-Redux never exits on its own - the
+  probe self-quits only after its LAST scheduled dump, so a long dump schedule
+  under the slow interpreter can outlive the operator's patience (the session
+  gets closed by hand and the tail dumps never land). Keep the offsets early or
+  arm `request_quit` on the decisive dump. See
+  [`reference/open-rev-eng-threads.md`](../../reference/open-rev-eng-threads.md)
+  "PROT 0896 identity".
 
 ## `autorun_battle_state_stream.lua`
 
@@ -81,7 +141,7 @@ Part of [PCSX-Redux automation](../pcsx-redux-automation.md): per-probe details 
   `jal 0x8004FCC8` at `0x801F3C18` that every one of its cue arms converges on
   (so a hit *is* the band firing, and `a0` is the id it resolved), the
   `actor[+0x1DF] == 0xFE` arm's own `jal 0x8003D53C` at `0x801F3A7C`, the cue
-  dispatcher and the CD-XA clip starter. It also taps the dispatcher's **only**
+  dispatcher and the CD-XA clip starter. It also taps the dispatcher's only
   caller - `jal 0x801F3990` at `0x801E3E04`, one arm of the battle-action SM in
   PROT 0898 - at the arm body and at the store the arm's
   `actor[+0x1DA] == actor[+0x1D9]` queue-cursor guard gates, so a zero at the
@@ -138,7 +198,7 @@ Part of [PCSX-Redux automation](../pcsx-redux-automation.md): per-probe details 
   `TR` complete the chain. A held direction repeats on a period so a
   pre-transition state that misses its walk-on band gets several attempts in
   one capture.
-- **What it answered:** the two writers do **not** race - they run in a
+- **What it answered:** the two writers do not race - they run in a
   fixed order inside one routine, `FUN_80025C24` first and `FUN_801DE37C`
   second, on all three scene entries captured (`dolk` -> `map01`,
   `map01` -> `town0c`, `uru` -> `map03`), exactly as the two `jal` offsets
@@ -150,7 +210,7 @@ Part of [PCSX-Redux automation](../pcsx-redux-automation.md): per-probe details 
   thing the ordering decides is the eye.
 - **It also falsifies "once per frame".** Run on a settled field state with
   the budget opened up (`LEGAIA_VIEW_BUDGET=400`, no pad), the view builder
-  is entered **three times per vsync**, once from each of three distinct
+  is entered three times per vsync, once from each of three distinct
   return addresses - `0x801D0F98` and `0x801D185C` in the field overlay and
   `0x80016678` in `SCUS_942.54`. Over the 134 vsyncs the budget covered,
   133 carry exactly three and the 134th is the one the budget cut short.
@@ -159,9 +219,9 @@ Part of [PCSX-Redux automation](../pcsx-redux-automation.md): per-probe details 
   builder": the composition it describes is unaffected, but the frequency
   is not a property anything had measured.
 - **Two traps it walked into, both worth reusing:** the visible-tile window
-  `FUN_801DE37C` seeds is **scratchpad** (`0x1F8003E8..EB`), and the
+  `FUN_801DE37C` seeds is scratchpad (`0x1F8003E8..EB`), and the
   main-RAM reader returns zeros there - it has to go through
-  `probe.read_scratch_u32`. And a breakpoint on a `jr ra` fires **before**
+  `probe.read_scratch_u32`. And a breakpoint on a `jr ra` fires before
   the delay slot, which for this routine is the fourth window store, so that
   byte still reads its previous value on the `seed_b` row.
 - **What the seeded window is worth:** `FUN_801DE37C` writes

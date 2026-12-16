@@ -25,30 +25,28 @@ BIOS or disc; those stay local.
 
 ### Two `.sstate` shapes - gzipped and bare
 
-A `.sstate` holds PCSX-Redux's protobuf state **either gzipped or bare**, and
+A `.sstate` holds PCSX-Redux's protobuf state either gzipped or bare, and
 which one depends on how it was written. Quicksave slots (the F-key saves above)
 are gzipped. States a Lua probe writes from a snapshot call are not - they open
 with the bare protobuf `0a 1b 0a 17 "PCSX"` and run ~19 MB, and that is what
 every `captures/**/snap_*.sstate` and `autosave_*.sstate` in this repo is.
 
 Any reader that assumes gzip therefore rejects most of the capture corpus with
-`invalid gzip header` while working fine on the handful of quicksaves - a
-failure shaped like "that state is corrupt" rather than "my reader handles one
-of two formats". `psx_pcsx_redux::SaveState` dispatches on the `1f 8b` magic and
-opens both.
+`invalid gzip header` while working fine on the handful of quicksaves. The error
+looks like a corrupt state, although the reader is what is missing a format.
+`psx_pcsx_redux::SaveState` dispatches on the `1f 8b` magic and opens both.
 
-The corpus-wide consequence is worth stating plainly: a gzip-only reader indexes
-only the quicksave minority, so the scene index it produces silently under-reports
-the corpus by more than half.
+A gzip-only reader indexes only the quicksave minority, so the scene index it
+produces leaves out more than half of the corpus.
 
 ### A `.sstate` carries the scratchpad too
 
-"Mednafen states carry `ScratchRAM.data8`, a PCSX-Redux `.sstate` carries main
-RAM only" is a statement about **our reader**, not about the format, and it has
-been used to route work to the wrong emulator. The state's `Memory` message
-carries a fourth field beside RAM / ROM / EXP1 - a 64 KiB `hardware` blob bound
-to the same buffer `PCSX.getScratchPtr()` hands a probe - so the scratchpad is
-in the file, at offset `0x000..0x3FF` of that blob.
+A PCSX-Redux `.sstate` holds the scratchpad, as a Mednafen state does in
+`ScratchRAM.data8`. The project's reader used to load main RAM only, which made
+it look as if the scratchpad were missing. The state's `Memory` message carries
+a fourth field beside RAM / ROM / EXP1 - a 64 KiB `hardware` blob bound to the
+same buffer `PCSX.getScratchPtr()` hands a probe - so the scratchpad is in the
+file, at offset `0x000..0x3FF` of that blob.
 
 It is easy to confirm on any capture without a decoder: take a scratchpad word
 whose value you know (say the field-env pointer a probe read at `0x1F8003EC`),
@@ -64,7 +62,7 @@ directly) or a new accessor.
 ### Save-state library (immutable backups)
 
 PCSX-Redux quicksave slots (`<TITLE_ID>.sstate<N>`) and mednafen `mc{N}`
-cards are **ephemeral** - the next time you save in that slot, the bytes
+cards are ephemeral - the next time you save in that slot, the bytes
 are gone, and a save you reverse-engineered against has to be recaptured
 from scratch. To stop that, back interesting states up into a
 fingerprint-named library:
@@ -82,20 +80,20 @@ classifies it as CATALOGED (for which emulator), EPHEMERAL-ONLY (a live-slot
 pointer never backed up), BACKUP-MISSING (fingerprint recorded but the file is
 gone), or NO-SAVE (a pure phase marker). It flags which scenarios are usable
 for a PCSX-Redux breakpoint probe - a **mednafen-only** backup is catalogued
-but **cannot** be loaded by `run_probe.sh` (PCSX-Redux needs a `pcsx-redux`
+but cannot be loaded by `run_probe.sh` (PCSX-Redux needs a `pcsx-redux`
 `.sstate`), which is the most common "but it IS backed up" surprise.
 
 `backup` copies the file to `saves/library/<emulator>/<sha256>.<ext>`
 (immutable; the sha256 is the filename, so it never collides or gets
 overwritten) and records the fingerprint on the named `scripts/scenarios.toml`
-scenario as `backup_fingerprint`. The library directory is **gitignored**
-(it holds Sony game RAM); the committed pointer is the manifest's
-`backup_fingerprint` field. When a scenario has one, both
-`scripts/manage-states.py` and `run_probe.sh --scenario` resolve the
-**library copy in preference** to the live slot - so probes keep working
-after you've saved over the original slot. From a git worktree, which has no
-library of its own, `run_probe.sh` looks in the main checkout's next. See the field schema +
-workflow at the top of [`scripts/scenarios.toml`](../../../scripts/scenarios.toml).
+scenario as `backup_fingerprint`. The library directory is gitignored (it holds
+Sony game RAM); the committed pointer is the manifest's `backup_fingerprint`
+field. When a scenario has one, both `scripts/manage-states.py` and
+`run_probe.sh --scenario` resolve the library copy in preference to the live
+slot - so probes keep working after you've saved over the original slot. From a
+git worktree, which has no library of its own, `run_probe.sh` looks in the main
+checkout's next. See the field schema + workflow at the top of
+[`scripts/scenarios.toml`](../../../scripts/scenarios.toml).
 
 ## The harness
 
@@ -188,7 +186,7 @@ keeps the SPU's ratio to the emulated clock at 1, lowers that and does not remov
 A recording that would not differ needs the SPU stepped from the emulated clock,
 which is a change to the emulator.
 
-A headless **cold boot** (`LEGAIA_NO_SSTATE=1`) runs windowed on a private X
+A headless cold boot (`LEGAIA_NO_SSTATE=1`) runs windowed on a private X
 server (`xvfb-run -a`) instead of under `-no-ui`. With no GL context, the
 software GPU's vblank (`SoftGPU::updateDisplay`, `src/gpu/soft/gpu.cc`) calls
 `glClearColor` through a null pointer whenever the guest has the display
@@ -197,7 +195,7 @@ frames into the boot. A save state resumes with the display on and never takes
 that branch, so state-loading runs keep `-no-ui`.
 
 `--turbo` is `--headless` with the disc in memory and the scaler at
-`LEGAIA_SCALER` (default `2000`). It is for **making states**, where any valid run of
+`LEGAIA_SCALER` (default `2000`). It is for making states, where any valid run of
 the game is as good as another: a door hop or a harvest. Never for a recording that
 gets compared.
 

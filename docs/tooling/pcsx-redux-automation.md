@@ -40,7 +40,7 @@ The topic pages under `docs/tooling/pcsx-redux-automation/`:
 |---|---|
 | [Setup, the harness and headless runs](pcsx-redux-automation/setup.md) | Installing the emulator, save-state shapes and the library, the runner script and headless runs. |
 | [The probe pattern](pcsx-redux-automation/probe-pattern.md) | The probe skeleton, call-context capture, write watches, instruction tracing and symbolic addresses. |
-| [Probe traps and the forced-formation probe](pcsx-redux-automation/probe-traps.md) | The things that catch a probe author out and the forced-formation battle probe. |
+| [Common probe errors and the forced-formation probe](pcsx-redux-automation/probe-traps.md) | Errors to avoid when writing a probe, and the forced-formation battle probe. |
 | [Fast whole-playthrough capture](pcsx-redux-automation/two-tier.md) | The two-tier capture model for a whole playthrough. |
 | [Patched-disc taint](pcsx-redux-automation/patched-disc.md) | Patch families in the save-state library, the sibling `.ppf`, verdicts on capture-graded claims and re-shot anchors. |
 | [PCSX-Redux probes: utilities and playthrough coverage](pcsx-redux-automation/catalogue-coverage.md) | The input drivers and utilities, and the playthrough, anchor and story-flag probes. |

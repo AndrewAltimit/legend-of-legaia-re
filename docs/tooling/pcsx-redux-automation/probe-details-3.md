@@ -9,7 +9,7 @@ Part of [PCSX-Redux automation](../pcsx-redux-automation.md): the field pad ring
   early-outs and its write-back all reach - each gated on the instruction
   word the extracted image carries there. The pair is latched, so the `in`
   row (the pad word `0x8007B850` the routine was handed) and the `out` row
-  (the word it wrote back) come from the **same** call; taking the two taps
+  (the word it wrote back) come from the same call; taking the two taps
   independently pairs an `in` with some other call's `out`, which is how the
   first run recorded an `out` whose direction nibble was zero. A third row
   per cell is taken at the cell's last held vsync, for the settled actor
@@ -47,12 +47,12 @@ Part of [PCSX-Redux automation](../pcsx-redux-automation.md): the field pad ring
 
 ## `autorun_scene_name_hijack.lua`
 
-A scene no catalogued save stands in shows nothing of what retail draws
-there until a capture reaches it. The field
-VM's op `0x3F` (named scene change) carries its destination **inline in the
-bytecode**, `[u16 seat][u8 name_len][name bytes]`, so a probe that breaks on
-the VM's per-op dispatcher `FUN_801DE840` can rewrite the name in the live MAN
-buffer before the op consumes it and let retail's own loader do the rest.
+A scene no catalogued save stands in shows nothing of what retail draws there
+until a capture reaches it. The field VM's op `0x3F` (named scene change)
+carries its destination inline in the bytecode,
+`[u16 seat][u8 name_len][name bytes]`, so a probe that breaks on the VM's per-op
+dispatcher `FUN_801DE840` can rewrite the name in the live MAN buffer before the
+op consumes it and let retail's own loader do the rest.
 
 - **The swap lands, and the loader honours it.** From
   `drake_castle_to_worldmap` the door is `index=85 name='map01'` at
@@ -65,13 +65,13 @@ buffer before the op consumes it and let retail's own loader do the rest.
   index belongs to the door's original destination, and this door's
   destination is a world map, so the replacement is entered through the
   world-map path and draws nothing: every frame of a 1000-vsync run is pure
-  black outside the player sprite and the HUD. The **control** is what
+  black outside the player sprite and the HUD. The control is what
   settles it - a hijack into a scene the game draws brightly renders exactly
   as black, at the same mean luminance and the same fraction of non-black
   pixels. Writing the seat index too (`LEGAIA_HIJACK_SEAT`) does not fix it
   from this donor either; the player lands at the same coordinates with seat
-  `0` as with seat `85`. **A brightness or content question needs a
-  field-to-field donor door**, where the index is a field seat.
+  `0` as with seat `85`. A brightness or content question needs a
+  field-to-field donor door, where the index is a field seat.
 - **Run the control every time.** Without it a black frame reads as a finding
   about the scene, and the same black frame appears for a scene that is not
   dark at all.
@@ -92,7 +92,7 @@ buffer before the op consumes it and let retail's own loader do the rest.
 
 ### Finding a donor door without running the probe
 
-The probe's read-only mode lists the doors **one state's run** happens to
+The probe's read-only mode lists the doors one state's run happens to
 reach; `legaia-patcher doors --input <disc>` lists every op-`0x3F` door on the
 disc, which is the same question answered once for all scenes. The disc carries
 368 of them. 250 are field-to-field - neither end a world map - and of those, 41
@@ -116,5 +116,5 @@ open it. Before that capture, two consequences held for `juui1`:
 - **No catalogued PCSX-Redux state is one press from a usable donor.** Of the
   scenes with such a door, only `teien` has a state (`teien_field_run`), and a
   900-vsync run there holding the probe's default direction enters the VM
-  dispatcher 600 times and sees **zero** op-`0x3F` doors. The player is not
+  dispatcher 600 times and sees zero op-`0x3F` doors. The player is not
   near that exit, so the donor has to come from a new capture either way.
