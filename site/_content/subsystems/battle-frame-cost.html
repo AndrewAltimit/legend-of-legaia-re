@@ -46,9 +46,48 @@
     <li>frames under a voice clip&rsquo;s CD polls (Tri-Somersault&rsquo;s lines, Element Strike&rsquo;s burning arms);</li>
     <li>frames with the after-image ghosts of a Super Art&rsquo;s slow motion, each of which repeats the body&rsquo;s draw.</li>
   </ul>
-  <p>The port prices a party member&rsquo;s ghost by the triangles its actor-table seat draws. Those passes then run at retail&rsquo;s step 4, and the juggle counter read by the last hits has retail&rsquo;s value (<a href="battle-frame.html#pacing">battle frame pacing</a>).</p>
+  <p>The port prices a party member&rsquo;s ghost by the triangles its actor-table seat draws. Those passes then run at retail&rsquo;s step 4, and the juggle counter read by the last hits has retail&rsquo;s value (<a href="#after-image-ghosts">after-image ghosts</a>).</p>
   <p>While an XA clip (audio streamed off the CD, such as a voice line) loads, polling the CD takes a share of the CPU and the same frame costs more. On PCSX-Redux recordings a loaded frame costs <code>3.1</code> to <code>3.6</code> times what the same art's frames cost unloaded, and up to <code>4.5</code> times on a lone caster's heal. The port uses <code>3.1</code>, the lowest value those recordings share (<code>frame_clock::XA_POLL_COST_RATIO_MILLI</code>). The clip's read window also continues some vsyncs past its nominal length.</p>
   <p>The port implements the formula as <code>frame_clock::frame_span</code>, with a loaded-frame cost and read tail. It is on by default: <code>WorldToggles::battle_frame_span_law</code> (<code>LEGAIA_BATTLE_FRAME_SPAN=0</code> turns it off on a native session). With it off, an ordinary frame lasts its step and a loaded one a single vsync more. With it on, the recorded casts take as long as retail's and their game clock is unchanged: Tri-Somersault's strike loop runs <code>736</code> vsyncs for retail's <code>734</code>, and <code>589</code> with the formula off. A film's cue is matched on the engine's game clock, so a cue on the pass after an eight-vsync frame is not counted as one pass late.</p>
+</section>
+
+<section class="doc-section" id="measured-costs">
+  <h2>Measured costs</h2>
+  <p>The three main sources of expensive frames are listed on <a href="battle-frame.html#pacing">battle frame overview</a>. These are the measurements behind them.</p>
+
+  <h3 id="a-voice-clips-cd-polls">CD polls during a voice clip</h3>
+  <p>On PCSX-Redux, the emulator used for the films, the longest frames come from the CD stop watch. While a voice clip plays, the clip player polls the drive from the CD interrupt continuously, and a frame's work runs in the third of the CPU the polls leave. The polls' share depends on how fast the drive answers a command, so it differs by machine:</p>
+  <div class="table-wrap">
+  <table class="compact">
+    <thead><tr><th>Machine</th><th>Share of the CPU the polls take</th></tr></thead>
+    <tbody>
+      <tr><td>PCSX-Redux</td><td>about two thirds; a voiced frame's work is about a third of its cost</td></tr>
+      <tr><td>A console</td><td>about a sixteenth</td></tr>
+      <tr><td>Mednafen</td><td>about a fifth, measured by running the same frames with the poll callback cleared</td></tr>
+    </tbody>
+  </table>
+  </div>
+  <p>The port therefore compares a Mednafen capture using Mednafen's own timing: the steps from its recordings where they cover a summon, and a console's elsewhere. Tri-Somersault's three voice lines and Element Strike's burning arms run eight to eleven vsyncs a frame that way.</p>
+
+  <h3 id="after-image-ghosts">After-image ghosts</h3>
+  <p>The two ghosts of a Super Art's slow motion add some 200 hblanks to a full party's frame and raise it to step 4. A party member&rsquo;s ghost costs about <code>90</code> hblanks for any character (five one-ghost frames across the three Super Arts read <code>85</code> to <code>96</code>). Two ghosts put a full party&rsquo;s frame over the step boundary and one does not: the frame that draws only the slow motion&rsquo;s first ghost costs <code>692</code>, and the next pass runs at step 3.</p>
+  <p>The port uses that price. Like the driver, it measures a frame after the frame's own node ticks, so a ghost that has just come into range and parts that a hit has just spawned count toward that frame. The pass that leaves the slow motion then runs four vsyncs, and the flinch cursor read by the juggle counter has retail&rsquo;s value. All ten Tri-Somersault hits roll retail&rsquo;s numbers.</p>
+
+  <h3 id="the-backdrop-and-the-ground-grid">Backdrop and ground grid</h3>
+  <p>The backdrop has a cost even where little of it is visible. Transforming its primitives and processing the grid's cells take about 42 hblanks that the count of linked primitives does not include. A close-up on a black backdrop (Final Crisis's sixth arm, Fatal Decision's) skips that work and runs at step 1 on retail. The port charges the term only while the backdrop or the grid is drawn.</p>
+
+  <h3 id="monster-voice-lines">Length of a monster's voice line</h3>
+  <p>A monster's line slows frames until the drive stops reading it. The clip player sets the end of the read two and a half sectors a vsync past its start, which is the drive's double speed, and the stop watch pauses the drive once the head passes it. On the emulator the head runs slightly behind. Twelve traced lines pause 13 vsyncs plus 1.3% of their length late, from 195 vsyncs for a 180-vsync clip to 1469 for Megaton Press's 1437.</p>
+  <p>The port applies each line's load for that long. An arm that ran at step 4 only because of the line returns to its own cost when the line stops: Zeto's Call Wave drops to step 3 within four vsyncs of retail. Each monster has its own line. Jette's Clone plays its own 473-vsync line and not Divide's, and Koru's Thunder Needle, Blade Breath and Gigaton Press each play their own and not Ultra Charge's.</p>
+
+  <h3 id="lines-at-the-done-band">Voice lines and the end of an action</h3>
+  <p>A voice line is timed in vsyncs, and retail&rsquo;s frames under its polls last six to nine of them, so a cast&rsquo;s line has ended by the time the action settles. Of some two thousand full-party settle frames in the recordings, seventeen are loaded, in a few films whose line starts late in the action.</p>
+  <p>The port&rsquo;s loaded frames are shorter, so the same line covers more passes. On enemy casts it would continue into the Done band (states <code>0x50</code> to <code>0x52</code> of the action state machine, after the strike), and the camera would pan during the HP-bar settle at step 4 against retail&rsquo;s 3 or 2. The port therefore also counts the line against the length of retail&rsquo;s frames. When the action reaches the Done band, the load is reduced to what that count has left. For a cast&rsquo;s line that is nothing, while a line started a few passes earlier continues. The drive itself stays busy for the line&rsquo;s own length.</p>
+
+  <h3 id="frames-at-a-step-boundary">Frames at a step boundary</h3>
+  <p>Some films depend on a single frame. In Dragon Fangs, the pass after the slow motion&rsquo;s last single ghost costs <code>716</code> hblanks on retail, four under step 4, and the port prices it at <code>745</code>. A film otherwise on retail's steps scores <code>.950</code>, and <code>.905</code> with that one frame set to the port&rsquo;s step.</p>
+  <p>The port's counts for that frame are correct. A recording that saves states inside the strike lets the retail interpreter run the same pass, and its primitive dispatcher links, culls and rejects within a few primitives of the port&rsquo;s count. The difference is in the price per primitive, which no census model (a model that prices a frame from a count of what it draws) holds to four hblanks.</p>
+  <p>The same comparison found one wrong cost in the opt-in <a href="#a-second-derived-price-table">derived pricing</a>. A draw-kind-4 effect node is built by one of three emitters selected by its flag word. The twelve sprite-arm sparks of Dragon Fangs cost <code>472</code> cycles each, where the ring builder costs <code>6386</code>. Details are on <a href="battle-internals.html#frame-step">battle internals</a>.</p>
 </section>
 
 <section class="doc-section" id="counting">
@@ -323,6 +362,9 @@
   <p>Under this switch the census applies the leaves' rules on the GTE's integer corners, and its linked, off-screen and culled counts are within a few percent of retail's on twelve strike states. With those counts the derived pricing is better on the enemy casts (image, every cue, camera) and the Seru frames, but not on the monster strikes.</p>
   <p>The loss on Cort's strike came from the census. It built the stage once a fight from the objects the backdrop drew on its first frame, while the draw re-reads them every frame, and on that fight it linked <code>104</code> stage primitives at the gate where retail links <code>8</code>. With the stage rebuilt whenever the drawn set changes, the strike scores the same under both pricings, and the derived pricing is equal to or better than the census pricing on every film set's image mean. It still gives retail's step on fewer arts and strike frames (<code>.968</code> against <code>.971</code>, <code>.990</code> against <code>.991</code>, with each retail frame keyed on the state its own pass left), so it stays off. On retail&rsquo;s own trajectory the two agree on the same passes. The loss is in three Super Art films and two strikes whose step departs from retail&rsquo;s at the same pass under both pricings and stays different for longer under the derived one.</p>
 
+  <p>Comparing this table with the retail interpreter term by term showed two costs that were missing. A recorded frame runs about <code>10</code> hblanks over the interpreter's even when it crosses no vblank, with a vblank's own interrupt on top of that, so a model that charges only the vblanks prices every frame too low. A triangle dropped by the near test has already been transformed and averaged, and costs about twice as much as a back-facing one. In a close shot of the stage most culled triangles are near rejects, and the price was some ten hblanks too low.</p>
+  <p>With both added, Death Game's capture band runs on retail's step on almost every pass and Neo Grude's strike film scores <code>.985</code>, against <code>.965</code> without them. The table's remaining error is mostly the HUD's packet count, which on a Super Art's frame is a third of what the table charges.</p>
+
   <h3 id="the-grounded-table">Grounded table</h3>
   <p>The grounded table (<code>LEGAIA_BATTLE_GROUNDED_FRAME_COST=1</code>, off by default) uses no constant from a film. It adds up the costs of retail&rsquo;s own routines, with every term a cycle count the retail interpreter reads for the path the frame takes through the routine. The derived table uses an average per class; this one follows each branch:</p>
   <ul class="bullets">
@@ -368,7 +410,7 @@
   <div class="see-also">
     <span class="see-also-label">Reference</span>
     <a href="battle-stage-camera.html">Battle stage and camera</a>
-    <a href="battle-frame.html">A battle frame, end to end</a>
+    <a href="battle-frame.html">Battle frame overview</a>
     <a href="engine-knobs.html">Engine: every knob</a>
     <a href="battle-internals.html">Battle internals</a>
     <a href="https://github.com/AndrewAltimit/legend-of-legaia-re/blob/main/docs/subsystems/battle-stage-camera/frame-step.md" target="_blank" rel="noopener">docs: the frame step</a>

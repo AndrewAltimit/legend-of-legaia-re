@@ -197,7 +197,7 @@ const NAV = [
       { href: 'subsystems/battle-formulas.html', text: 'Battle formulas', key: 'subsystems/battle-formulas' },
       { href: 'subsystems/level-up.html', text: 'Level-up', key: 'subsystems/level-up' },
       { heading: 'Battle: on screen' },
-      { href: 'subsystems/battle-frame.html', text: 'A battle frame, end to end', key: 'subsystems/battle-frame' },
+      { href: 'subsystems/battle-frame.html', text: 'Battle frame overview', key: 'subsystems/battle-frame' },
       { href: 'subsystems/battle-stage-camera.html', text: 'Battle stage and camera', key: 'subsystems/battle-stage-camera' },
       { href: 'subsystems/battle-stage-camera-case-notes.html', text: 'Battle stage and camera: case notes', key: 'subsystems/battle-stage-camera-case-notes', indent: true },
       { href: 'subsystems/battle-frame-cost.html', text: 'Battle frame cost', key: 'subsystems/battle-frame-cost', indent: true },

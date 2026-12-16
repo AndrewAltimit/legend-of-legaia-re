@@ -1001,7 +1001,7 @@ PAGES: list[tuple[str, str, str, str]] = [
     ("subsystems/cast-module-camera.html", "Cast modules: the camera", "subsystems/cast-module-camera", "subsystems/cast-module-camera.html"),
     ("subsystems/cast-module-port.html", "Cast modules: what the port runs", "subsystems/cast-module-port", "subsystems/cast-module-port.html"),
     ("subsystems/cast-pipeline.html", "A cast, end to end", "subsystems/cast-pipeline", "subsystems/cast-pipeline.html"),
-    ("subsystems/battle-frame.html", "A battle frame, end to end", "subsystems/battle-frame", "subsystems/battle-frame.html"),
+    ("subsystems/battle-frame.html", "Battle frame overview", "subsystems/battle-frame", "subsystems/battle-frame.html"),
     ("subsystems/battle-action-helpers.html", "Battle action helpers", "subsystems/battle-action-helpers", "subsystems/battle-action-helpers.html"),
     ("subsystems/battle-actor-rendering.html", "Battle actor rendering", "subsystems/battle-actor-rendering", "subsystems/battle-actor-rendering.html"),
     ("subsystems/field-ambient-fx.html", "Field ambient effects", "subsystems/field-ambient-fx", "subsystems/field-ambient-fx.html"),
