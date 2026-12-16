@@ -810,7 +810,7 @@ LEGAIA_SAVES_LIBRARY=... LEGAIA_EXTRACTED_DIR=... \
   <p>Two other checks cover what the corpus does not: sequences over time, and how much of the game the corpus holds.</p>
 
   <h3 id="cast-sequence-oracle">The cast-sequence oracle</h3>
-  <p>The corpus scores one moment per state. The cast-sequence oracle records a whole cast on both sides, with a PCSX-Redux probe on retail and the <code>play-window</code> recorder on the engine. The two are paired on the action machine&rsquo;s clock and the cast module&rsquo;s phase, and scored frame by frame. Its own page is <a href="cast-sequence-oracle.html">the cast-sequence oracle</a>, which covers <a href="cast-sequence-oracle.html#cso-runs">how a run behaves</a> and <a href="cast-sequence-oracle.html#cso-sound">how a sound cue is counted and matched</a>.</p>
+  <p>The corpus scores one moment per state. The cast-sequence oracle records a whole cast on both sides, with a PCSX-Redux probe on retail and the <code>play-window</code> recorder on the engine. The two are paired on the action machine&rsquo;s clock and the cast module&rsquo;s phase, and scored frame by frame. Its own page is <a href="cast-sequence-oracle.html">the cast-sequence oracle</a>, which covers <a href="cast-sequence-oracle.html#cso-runs">repeatability and caching</a> and <a href="cast-sequence-oracle.html#cso-sound">how a sound cue is counted and matched</a>.</p>
   <div class="cli"><code>scripts/ci/cast-sequence.py --spell 0x86 --state party_basic_attack_vs_gobu_gobu
 scripts/ci/cast-sequence.py --spell 0x86 --state party_basic_attack_vs_gobu_gobu --engine-only
 scripts/ci/cast-sequence-batch.py casts.txt --jobs 4</code></div>
