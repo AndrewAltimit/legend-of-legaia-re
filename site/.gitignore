@@ -139,12 +139,14 @@
 /subsystems/battle-actor-rendering.html
 /subsystems/battle-command-flow.html
 /subsystems/battle-formulas.html
+/subsystems/battle-frame-cost.html
 /subsystems/battle-frame.html
 /subsystems/battle-hud-chrome.html
 /subsystems/battle-hud-tables.html
 /subsystems/battle-hud.html
 /subsystems/battle-internals.html
 /subsystems/battle-round-loop.html
+/subsystems/battle-stage-camera-case-notes.html
 /subsystems/battle-stage-camera.html
 /subsystems/battle.html
 /subsystems/boot-internals.html

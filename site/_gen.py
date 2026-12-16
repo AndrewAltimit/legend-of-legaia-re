@@ -985,6 +985,8 @@ PAGES: list[tuple[str, str, str, str]] = [
     ("subsystems/battle-action-queue.html", "Battle action queue", "subsystems/battle-action-queue", "subsystems/battle-action-queue.html"),
     ("subsystems/battle-action-exit-gates.html", "Battle exit gates and softlocks", "subsystems/battle-action-exit-gates", "subsystems/battle-action-exit-gates.html"),
     ("subsystems/battle-stage-camera.html", "Battle stage and camera", "subsystems/battle-stage-camera", "subsystems/battle-stage-camera.html"),
+    ("subsystems/battle-stage-camera-case-notes.html", "Battle stage and camera: case notes", "subsystems/battle-stage-camera-case-notes", "subsystems/battle-stage-camera-case-notes.html"),
+    ("subsystems/battle-frame-cost.html", "Battle frame cost", "subsystems/battle-frame-cost", "subsystems/battle-frame-cost.html"),
     ("subsystems/battle-hud.html", "Battle HUD", "subsystems/battle-hud", "subsystems/battle-hud.html"),
     ("subsystems/battle-hud-chrome.html", "Battle HUD: screen chrome", "subsystems/battle-hud-chrome", "subsystems/battle-hud-chrome.html"),
     ("subsystems/battle-hud-tables.html", "Battle HUD: tables, banners and windows", "subsystems/battle-hud-tables", "subsystems/battle-hud-tables.html"),
