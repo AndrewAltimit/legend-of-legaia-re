@@ -610,6 +610,17 @@ instead. Use the same directory each time, or pass `--save-dir` (and `config
 set --config-file` for the keys). `LEGAIA_ENGINE_CONFIG_DIR` and
 `LEGAIA_ENGINE_DATA_DIR` change the two folders.
 
+- `saves/memcard1.mcr`: The memory card in slot 1. It is created with your
+  first save. If there is no card yet, the game imports any `slot_NN` save
+  files it finds in the folder.
+- `legaia-options.toml`: Options: the camera, movement mode, enhancements,
+  window size and sound levels ([options](#options)).
+- `legaia-input.toml`: Keys and controller buttons.
+- `launcher.toml`: The chosen disc, the recent discs and cards
+  (`recent_discs`, `card`, `recent_cards`), and the settings that take effect
+  when the game starts.
+- `window-placement.toml`: The position and size of the windows (`game_size`).
+
 In the browser, everything is in the browser's storage.
 
 ## Options
@@ -1078,6 +1089,15 @@ tuning*](#every-option-by-group) that you can change at any time. With *No
 enhancements* on, NEW GAME skips this screen.
 
 ### Run and Difficulty
+
+- Mode: *Story*, or *Boss Rush*, which plays the story bosses one after
+  another.
+- Ironman: *Off* by default. *On* keeps one save for the run, saves at each
+  new area, and erases the save if the party falls. *Hardcore* also bans items
+  in battle.
+- Preset: *Normal* is the original balance. *Easy*, *Hard* and *Nightmare*
+  change enemy strength, EXP, gold, random fights, shop prices, healing items
+  and AP. *Custom* lets you set each one.
 
 ### Party
 
