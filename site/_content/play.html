@@ -2882,6 +2882,19 @@ div.play-vis-head { cursor: default; }
     };
     const pulse = new Set();
     const onKey = (e) => {
+      /* `Esc` on the Continue, Options or rules screen backs out: one tap of
+       * the back button (Circle), the native window's rule. On the title
+       * card itself it stays the browser's. */
+      if (e.code === 'Escape') {
+        const t = e.target;
+        if (t && (t.tagName === 'INPUT' || t.tagName === 'TEXTAREA' || t.tagName === 'SELECT')) return;
+        if (!e.repeat && handoff) {
+          e.preventDefault();
+          pulse.add('Gamepad:' + (typeof runtime.play_escape_back_button === 'function'
+            ? runtime.play_escape_back_button() : 'Circle'));
+        }
+        return;
+      }
       if (!PAD || PAD[e.code] === undefined) return;
       /* Typing in the scene search (or any field) is not a pad press. */
       const t = e.target;

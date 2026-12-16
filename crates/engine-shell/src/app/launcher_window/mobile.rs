@@ -145,9 +145,9 @@ impl LauncherApp {
                     if let Some(p) = crate::platform::get() {
                         p.cancel_pick();
                     }
-                } else if self.panel != Panel::Options {
-                    self.leave_page();
-                } else if let Some(p) = crate::platform::get() {
+                } else if !self.go_back()
+                    && let Some(p) = crate::platform::get()
+                {
                     p.leave();
                 }
             }

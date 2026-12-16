@@ -596,9 +596,14 @@ impl PlayWindowApp {
                 continue;
             }
             // Esc takes the window's own arm (`escape_press`): it closes the
-            // hotkey panel or raises the quit prompt, and a scripted run never
-            // leaves on it; `--screenshot-last-tick` ends the run.
+            // hotkey panel, backs out of a menu or raises the quit prompt,
+            // and a scripted run never leaves on it; `--screenshot-last-tick`
+            // ends the run. A menu's back press is this tick's pad word, as
+            // a bound key's is (the run's pad write drops the tap latch).
             if code == KeyCode::Escape {
+                if self.escape_taps_back() {
+                    scripted_key_pad |= legaia_engine_session::hotkeys::ESCAPE_BACK_BUTTON.mask();
+                }
                 if self.escape_press(std::time::Instant::now()) {
                     log::info!("--key-script: Escape would quit here; a scripted run does not");
                 }

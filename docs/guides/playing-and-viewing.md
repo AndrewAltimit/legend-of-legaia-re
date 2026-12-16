@@ -341,8 +341,14 @@ your controller if you used that last.
 
 ### Quitting
 
-Press `Esc` twice within three seconds to quit the desktop version. The first
-press shows *Press Esc again to quit*. If you started from the launcher, press
+Inside a menu `Esc` goes back, as Circle does: it closes the pause menu's
+screens one at a time, backs out of the title's Continue and New Game rules
+screens, and closes the `F12` panel. In the launcher it returns from a page
+(and from the disc finder to the page that opened it).
+
+On the field, in a battle or on the title, press `Esc` twice within three
+seconds to quit the desktop version. The first press shows *Press Esc again to
+quit*. If you started from the launcher, press
 `Esc` and then `Backspace` to return to it, or use *Back to launcher* on the
 `F12` Tools page. The window's close button and `Alt`+`F4` also ask first.
 

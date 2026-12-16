@@ -58,8 +58,8 @@
 //!   failure, with the end of the game's log (`legaia-engine-game.log`).
 //!
 //! A controller works the screen as the game's menus do: the D-pad or left
-//! stick moves, Cross activates, Triangle is the right-click, Circle leaves
-//! the Controls page, Square is `Delete` (an option back on its default, a
+//! stick moves, Cross activates, Triangle is the right-click, Circle goes
+//! back a level (the finder to its page, a page to the options), Square is `Delete` (an option back on its default, a
 //! remembered disc or card forgotten), Start plays, L1 / R1 page the
 //! options; while a controller was pressed last the help box names its
 //! buttons where the help says `Enter`, `Delete` or `Esc`.
@@ -67,7 +67,8 @@
 //! The screen is keyboard-first: arrows move, Enter activates, Left / Right
 //! change a value, Tab jumps between the columns, Page Up / Page Down / Home
 //! / End move through the option list, Delete puts the focused option back
-//! on its default (a changed row carries a gold dot), Esc quits; the mouse
+//! on its default (a changed row carries a gold dot), Esc goes back a level
+//! as Circle does and quits from the options; the mouse
 //! hovers, clicks (right-click steps a value back, middle-click restores the
 //! default) and its wheel scrolls the option list.
 //!
@@ -839,6 +840,8 @@ struct LauncherApp {
     finder: Option<PathBuf>,
     /// What [`Self::finder`] was opened to pick.
     finder_for: FinderTarget,
+    /// The page the finder was opened from, where `Esc` / Circle returns.
+    finder_from: Panel,
     /// The controller pressed last, by the labels on its buttons; `None`
     /// once a key or the mouse was used. The key reminder and the "press
     /// to play" lines name its buttons while it is set.
@@ -983,6 +986,7 @@ impl LauncherApp {
             recent_scroll: 0,
             finder: None,
             finder_for: FinderTarget::Disc,
+            finder_from: Panel::Options,
             pad_last: None,
             pending_session: None,
             set_report: None,
@@ -2295,6 +2299,9 @@ impl LauncherApp {
         let mut setup = legaia_engine_render::window::WindowSetup {
             warm_pipelines: false,
             fit_to_monitor: self.screenshot.is_none(),
+            // On a 1440p or larger screen the desktop leaves at 100%, the
+            // stage opens a step or two up rather than at a quarter of it.
+            double_on_large_unscaled: true,
             ..Default::default()
         };
         // Where the window last closed, when that is still on a monitor; a
@@ -2314,7 +2321,9 @@ impl LauncherApp {
             .and_then(|v| v.split_once('x').map(|(w, h)| (w.parse(), h.parse())))
             .and_then(|(w, h)| Some((w.ok()?, h.ok()?)))
         {
+            // A size asked for by name is the size: never doubled.
             setup.logical_size = (w, h);
+            setup.double_on_large_unscaled = false;
         }
         legaia_engine_render::profile::startup("launcher: window opening");
         if !self.win.open_with(evl, TITLE, setup) {
@@ -2418,9 +2427,7 @@ impl LauncherApp {
                 PadNav::Horizontal(d) => self.horizontal(d, evl),
                 PadNav::Page(d) => self.step_option(d * (self.lines_shown() as i32 - 2)),
                 PadNav::Back => {
-                    if self.panel != Panel::Options {
-                        self.leave_page();
-                    }
+                    self.go_back();
                 }
                 // The desktop's file dialog cannot be worked with a
                 // controller: Cross opens the launcher's own finder there.
@@ -2988,6 +2995,26 @@ impl LauncherApp {
 
     /// Back from the Controls or Recent page to the options; a focus on one
     /// of its rows goes to the button that opened it.
+    /// `Esc` or Circle: one level back. The finder returns to the page it
+    /// was opened from, any other page to the options; `false` on the
+    /// options, the root, where `Esc` quits.
+    fn go_back(&mut self) -> bool {
+        if self.finder.is_some() && self.finder_from != Panel::Options {
+            let from = self.finder_from;
+            self.finder = None;
+            self.panel = from;
+            self.build_recent();
+            self.focus = self.first_recent_row();
+            self.reveal_recent();
+            return true;
+        }
+        if self.panel != Panel::Options {
+            self.leave_page();
+            return true;
+        }
+        false
+    }
+
     fn leave_page(&mut self) {
         self.finder = None;
         // Read off the page being left.
@@ -3091,6 +3118,9 @@ impl LauncherApp {
             )]);
             return;
         };
+        if self.finder.is_none() {
+            self.finder_from = self.panel;
+        }
         self.panel = Panel::Recent;
         self.show_folder(dir);
     }
@@ -5331,9 +5361,7 @@ impl ApplicationHandler for LauncherApp {
                         if typing {
                             self.typed.clear();
                             self.typed_tried = false;
-                        } else if self.panel != Panel::Options {
-                            self.leave_page();
-                        } else {
+                        } else if !self.go_back() {
                             evl.exit();
                         }
                     }

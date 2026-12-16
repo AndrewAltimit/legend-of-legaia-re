@@ -63,6 +63,23 @@ impl LegaiaRuntime {
         host_hotkey_notice(&self.options_state, id, page_state)
     }
 
+    /// Whether `Esc` backs out of what is on screen now: the pause menu and
+    /// the screens behind it (`FrontEndScreens::escape_action`, the native
+    /// window's rule). The page then taps the shared back button
+    /// ([`Self::play_escape_back_button`]) into the pad for one tick; at a
+    /// root the page has no quit and leaves the key alone.
+    pub fn play_escape_goes_back(&self) -> bool {
+        self.hotkey_screens().escape_action(false)
+            == legaia_engine_session::hotkeys::EscapeAction::Back
+    }
+
+    /// The pad button `Esc` taps inside a menu, by name (`"Circle"`).
+    pub fn play_escape_back_button(&self) -> String {
+        legaia_engine_session::hotkeys::ESCAPE_BACK_BUTTON
+            .name()
+            .to_string()
+    }
+
     /// The hotkey table as JSON (`[{"id", "code", "key", "label"}]`), so the
     /// page lists and labels the keys the engine binds rather than a second
     /// list.

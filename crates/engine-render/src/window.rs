@@ -139,6 +139,11 @@ impl EngineWindow {
             if let Some(m) = monitor {
                 let k = m.scale_factor().max(0.1);
                 let s = m.size();
+                if setup.double_on_large_unscaled
+                    && large_unscaled_monitor((s.width, s.height), m.scale_factor())
+                {
+                    (w, h) = (w * 2.0, h * 2.0);
+                }
                 (w, h) = fit_to_monitor((w, h), (f64::from(s.width) / k, f64::from(s.height) / k));
             }
         }
@@ -331,6 +336,24 @@ pub struct WindowSetup {
     /// Off for a scripted capture, whose surface must not depend on the
     /// desktop it runs on.
     pub fit_to_monitor: bool,
+    /// Open at twice [`Self::logical_size`] on a large monitor the desktop
+    /// does not scale ([`large_unscaled_monitor`]), as if it reported 200%,
+    /// then fit as [`Self::fit_to_monitor`] fits. Read only with that on.
+    /// The launcher's choice: its 960x720 stage reads small on a 1440p or
+    /// 4K screen left at 100%. A scaled or smaller monitor is unchanged.
+    pub double_on_large_unscaled: bool,
+}
+
+/// The smallest monitor, in physical pixels, that
+/// [`WindowSetup::double_on_large_unscaled`] doubles a window on.
+pub const LARGE_MONITOR: (u32, u32) = (2560, 1440);
+
+/// Whether a monitor of `physical` pixels at desktop scale `scale_factor` is
+/// large and unscaled: at least [`LARGE_MONITOR`] both ways (either
+/// orientation) with the desktop reporting no scaling (`1.0`).
+pub fn large_unscaled_monitor(physical: (u32, u32), scale_factor: f64) -> bool {
+    let (long, short) = (physical.0.max(physical.1), physical.0.min(physical.1));
+    (scale_factor - 1.0).abs() < 1e-6 && long >= LARGE_MONITOR.0 && short >= LARGE_MONITOR.1
 }
 
 /// `size` shrunk, keeping its shape, to fit within [`MONITOR_SHARE`] of a
@@ -381,6 +404,7 @@ impl WindowSetup {
             position: None,
             warm_pipelines: true,
             fit_to_monitor: false,
+            double_on_large_unscaled: false,
         }
     }
 }
@@ -806,6 +830,30 @@ mod camera_tests {
         assert_eq!(
             fit_to_monitor((960.0, 720.0), (100.0, 100.0)),
             (320.0, 240.0)
+        );
+    }
+
+    /// Doubling asks a large monitor at 100%: 1440p and 4K at 1.0 double,
+    /// a scaled one or a 1080p one does not.
+    #[test]
+    fn large_unscaled_monitor_needs_both_size_and_no_scaling() {
+        assert!(large_unscaled_monitor((2560, 1440), 1.0));
+        assert!(large_unscaled_monitor((3840, 2160), 1.0));
+        assert!(large_unscaled_monitor((1440, 2560), 1.0), "portrait");
+        assert!(!large_unscaled_monitor((2560, 1440), 1.25));
+        assert!(!large_unscaled_monitor((3840, 2160), 2.0));
+        assert!(!large_unscaled_monitor((1920, 1080), 1.0));
+        assert!(!large_unscaled_monitor((2560, 1080), 1.0), "ultrawide 1080");
+        assert!(!WindowSetup::default().double_on_large_unscaled);
+        // The launcher's 960x720 doubled on 2560x1440 fits as 1728x1296,
+        // whose stage draws at 3x; on 4K it stays 1920x1440 (4x).
+        assert_eq!(
+            fit_to_monitor((1920.0, 1440.0), (2560.0, 1440.0)),
+            (1728.0, 1296.0)
+        );
+        assert_eq!(
+            fit_to_monitor((1920.0, 1440.0), (3840.0, 2160.0)),
+            (1920.0, 1440.0)
         );
     }
 
