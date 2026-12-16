@@ -134,9 +134,15 @@ bool ssao_is_actor(vec4 g) {
 ivec2 gbuf_dims() { return textureSize(u_gbuf, 0); }
 ivec2 ao_dims() { return textureSize(u_ao, 0); }
 
+/* A pixel counted from the top row, as the window counts, and back: the
+ * noise, the half-resolution grid and the rounding below are all read from
+ * the top, since none of them is its own mirror image. */
+ivec2 flip_row(ivec2 px, ivec2 dims) { return ivec2(px.x, dims.y - 1 - px.y); }
+
 ivec2 texel_pixel(ivec2 t) {
   int d = int(u_pass_info.z);
-  return clamp(t * d + ivec2(d / 2), ivec2(0), gbuf_dims() - ivec2(1));
+  ivec2 hi = gbuf_dims() - ivec2(1);
+  return flip_row(clamp(flip_row(t, ao_dims()) * d + ivec2(d / 2), ivec2(0), hi), gbuf_dims());
 }
 `;
 
@@ -175,11 +181,13 @@ void main() {
   if (r < u_p1.z) { o_color = vec4(1.0); return; }
   vec3 n = g.xyz;
   int ns = int(u_p1.w);
-  float s = spin(floor(gl_FragCoord.xy));
+  float s = spin(vec2(flip_row(ivec2(gl_FragCoord.xy), ao_dims())));
+  vec2 top = vec2(flip_row(c, gbuf_dims())) + vec2(0.5);
   ivec2 hi = gbuf_dims() - ivec2(1);
   float sum = 0.0;
   for (int i = 0; i < ns; i++) {
-    ivec2 q = clamp(ivec2(round(pc + sample_offset(i, ns, s) * r)), ivec2(0), hi);
+    ivec2 q = clamp(ivec2(round(top + sample_offset(i, ns, s) * r)), ivec2(0), hi);
+    q = flip_row(q, gbuf_dims());
     vec4 gq = texelFetch(u_gbuf, q, 0);
     if (gq.w <= 0.0) continue;
     vec3 v = ssao_view_pos(vec2(q) + vec2(0.5), gq.w) - p;
@@ -222,7 +230,7 @@ ${SSAO_COMMON_GLSL}
 float ao_at(ivec2 px, vec4 g) {
   float d = u_pass_info.z;
   if (d < 1.5) return texelFetch(u_ao, px, 0).r;
-  vec2 base = (vec2(px) + vec2(0.5)) / d - vec2(0.5);
+  vec2 base = (vec2(flip_row(px, gbuf_dims())) + vec2(0.5)) / d - vec2(0.5);
   ivec2 i0 = ivec2(floor(base));
   vec2 fr = base - floor(base);
   ivec2 hi = ao_dims() - ivec2(1);
@@ -230,7 +238,7 @@ float ao_at(ivec2 px, vec4 g) {
   float wsum = 0.0;
   for (int j = 0; j < 4; j++) {
     ivec2 o = ivec2(j & 1, j >> 1);
-    ivec2 t = clamp(i0 + o, ivec2(0), hi);
+    ivec2 t = flip_row(clamp(i0 + o, ivec2(0), hi), ao_dims());
     float bx = o.x == 1 ? fr.x : 1.0 - fr.x;
     float by = o.y == 1 ? fr.y : 1.0 - fr.y;
     vec4 gt = texelFetch(u_gbuf, texel_pixel(t), 0);
