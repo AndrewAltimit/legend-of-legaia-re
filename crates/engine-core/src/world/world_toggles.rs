@@ -466,14 +466,16 @@ pub struct WorldToggles {
     /// with the move-VM parts. On by default; the session lowers it from
     /// `LEGAIA_BATTLE_LEAF_WALKER=0`.
     pub battle_leaf_walker: bool,
-    /// Under [`Self::battle_census_retail_culls`], half of what a frame's
-    /// handler-bank-2 bodies save over bank 1's leaves taken off its price
-    /// (`frame_clock::leaf_bank2_work`). Off by default: it brings
-    /// Garmel's and the ropeway's battle-end pictures to retail's, but
-    /// Garmel's `rand()` stream parts from retail's and five other films fall
-    /// past `.01`. The session raises it from
-    /// `LEGAIA_BATTLE_LEAF_BANK2=1`.
+    /// Under [`Self::battle_census_retail_culls`], what a frame's
+    /// handler-bank-2 bodies save on bank 2's shorter leaves, past the share
+    /// the fitted prices hold (`frame_clock::leaf_bank2_work`). Opt-in: the
+    /// session raises it from `LEGAIA_BATTLE_LEAF_BANK2=1`.
     pub battle_leaf_bank2: bool,
+    /// [`Self::battle_leaf_bank2`] for every leaf of the dispatcher: each
+    /// primitive at its own leaf and path, past what the fitted prices hold
+    /// (`frame_clock::leaf_path_work`), in place of the bank-2 term alone.
+    /// Opt-in: the session raises it from `LEGAIA_BATTLE_LEAF_PATHS=1`.
+    pub battle_leaf_paths: bool,
     /// Under [`Self::battle_census_retail_culls`], the HUD a frame shows
     /// priced through the battle template tick's packets
     /// (`frame_clock::hud_template_work`): the roster panels, the readout
@@ -1474,6 +1476,7 @@ impl WorldToggles {
                 legaia_engine_battle_loop::frame_clock::ARTS_SHOUT_CENSUS_RATIO_MILLI,
             battle_leaf_walker: true,
             battle_leaf_bank2: false,
+            battle_leaf_paths: false,
             battle_leaf_hud: false,
             battle_leaf_part_walk: false,
             battle_leaf_builds: true,

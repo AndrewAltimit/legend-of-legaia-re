@@ -667,11 +667,16 @@ fn tally_retail(
                     gc::SPLIT_QUAD_DROPPED_CYCLES
                 };
         } else if let Some(row) = legaia_engine_battle_loop::derived_cost::leaf_row(p.kind, bank2) {
-            t.path_cycles += leaf_pass_cycles(
-                row,
-                path,
-                second_half && !matches!(path, LeafPath::Winding | LeafPath::Near),
-            );
+            let half = second_half && !matches!(path, LeafPath::Winding | LeafPath::Near);
+            let pass = leaf_pass_cycles(row, path, half);
+            t.path_cycles += pass;
+            // The same pass on bank 1's leaf, which the kind would run there.
+            if bank2
+                && let Some(one) = legaia_engine_battle_loop::derived_cost::leaf_row(p.kind, false)
+                && one != row
+            {
+                t.bank2_saved_cycles += leaf_pass_cycles(one, path, half).saturating_sub(pass);
+            }
         }
         if let (Fate::Linked, Some((out, semi))) = (fate, collect.as_mut()) {
             out.push(linked_packet(p, &c, bank2, *semi));
@@ -1135,10 +1140,6 @@ pub fn battle_link_count(
             scratch,
         );
         scratch.bank2 = false;
-        // The fitted ghost unit holds what bank 2 saves on an after-image
-        // (`PrimTally::ghost_bank2`).
-        let mut tally = tally;
-        tally.ghost_bank2 = [tally.leaves[7], tally.leaves[9]];
         out.ghosts += n;
         units.ghosts += 1;
         units.ghost_objects += objects;

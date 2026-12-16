@@ -448,6 +448,7 @@ pub fn apply_env_world_toggles(toggles: &mut legaia_engine_core::world::WorldTog
         ),
         ("LEGAIA_BATTLE_LEAF_WALKER", &mut toggles.battle_leaf_walker),
         ("LEGAIA_BATTLE_LEAF_BANK2", &mut toggles.battle_leaf_bank2),
+        ("LEGAIA_BATTLE_LEAF_PATHS", &mut toggles.battle_leaf_paths),
         ("LEGAIA_BATTLE_LEAF_HUD", &mut toggles.battle_leaf_hud),
         (
             "LEGAIA_BATTLE_LEAF_PART_WALK",

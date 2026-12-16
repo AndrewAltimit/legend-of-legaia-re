@@ -1803,13 +1803,14 @@ impl PlayWindowApp {
                         .collect::<Vec<_>>()
                         .join(";"),
                     format_args!(
-                        "{};{};{};{};{};{}",
+                        "{};{};{};{};{};{};{}",
                         p.path_cycles,
                         p.groups,
                         u.grounded.draw_cycles,
                         u.grounded.decode_cycles,
                         u.grounded.shadow_builds,
-                        u.grounded.ghost_draws
+                        u.grounded.ghost_draws,
+                        p.bank2_saved_cycles
                     ),
                 );
             }

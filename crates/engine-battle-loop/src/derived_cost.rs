@@ -458,10 +458,12 @@ pub struct PrimTally {
     /// order, and by fate (linked, off screen, culled): what a per-leaf price
     /// reads. A kind the table lacks is left out.
     pub leaves: [[u32; 3]; 10],
-    /// Of [`Self::leaves`]' bank-2 rows (kinds 18 and 19), the primitives an
-    /// after-image ghost draws, by fate: the fitted ghost unit holds what
-    /// bank 2 saves on them (`frame_clock::leaf_bank2_cycles`).
-    pub ghost_bank2: [[u32; 3]; 2],
+    /// What handler bank 2 saves on the bank-2 primitives of kinds 18 and 19,
+    /// in cycles: each pass at its own path through bank 1's leaf less the
+    /// same path through bank 2's ([`crate::grounded_cost::leaf_pass_cycles`];
+    /// `6` a kind-18 pass past the winding test, `16` a linked kind-19 quad,
+    /// nothing on a winding reject).
+    pub bank2_saved_cycles: u32,
     /// Every primitive's loop pass at the path it takes through its leaf,
     /// back edge in, in cycles ([`crate::grounded_cost::leaf_pass_cycles`]):
     /// the grounded table's count, filled on the leaves' own rules.
@@ -493,11 +495,7 @@ impl PrimTally {
                 *x += y;
             }
         }
-        for (a, b) in self.ghost_bank2.iter_mut().zip(o.ghost_bank2.iter()) {
-            for (x, y) in a.iter_mut().zip(b.iter()) {
-                *x += y;
-            }
-        }
+        self.bank2_saved_cycles += o.bank2_saved_cycles;
         self.tris_linked += o.tris_linked;
         self.tris_off_screen += o.tris_off_screen;
         self.tris_culled += o.tris_culled;

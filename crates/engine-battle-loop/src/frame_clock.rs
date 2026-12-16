@@ -1005,52 +1005,68 @@ pub fn leaf_build_work(u: &crate::derived_cost::DerivedUnits) -> u16 {
     crate::derived_cost::hblanks(u64::from(u.effect_build_cycles)).min(u64::from(u16::MAX)) as u16
 }
 
-/// What a frame's handler-bank-2 primitives of kinds `18` and `19` run under
-/// bank 1's leaves of the same kind and fate, in cycles (`0` or less): the
-/// dispatcher sends a body whose colour word carries `0x04000000` without
-/// `0x20000000` to bank 2 (`0x800434D8..0x800434E8`), whose leaves
-/// (`0x800457C4`, `0x80045988`) are shorter than bank 1's
-/// (`0x800453BC`, `0x80045584`): a kind-`18` culled triangle `68` cycles
-/// against `92`, a kind-`19` linked quad `208` against `236`
-/// ([`crate::derived_cost::LEAF_COSTS`]). A fate bank 2's leaf never reached
-/// in the library (an off-screen kind-`19`) counts nothing. An after-image
-/// ghost's bank-2 primitives are left out
-/// ([`crate::derived_cost::PrimTally::ghost_bank2`]): the fitted ghost unit
-/// ([`LEAF_UNIT_MILLI`]) stands on ghosts drawn on bank 2 and holds the
-/// saving already.
-pub fn leaf_bank2_cycles(p: &crate::derived_cost::PrimTally) -> i64 {
-    use crate::derived_cost::LEAF_COSTS as L;
-    // Rows of `LEAF_COSTS`: (bank 1, bank 2) of kinds 18 and 19.
-    let mut total = 0i64;
-    for (k, (b1, b2)) in [(6usize, 7usize), (8, 9)].into_iter().enumerate() {
-        let (one, two) = (&L[b1], &L[b2]);
-        let pairs = [
-            (one.linked, two.linked),
-            (one.off_screen, two.off_screen),
-            (one.culled, two.culled),
-        ];
-        for (fate, (c1, c2)) in pairs.into_iter().enumerate() {
-            if c1 == 0 || c2 == 0 {
-                continue;
-            }
-            let n = p.leaves[b2][fate].saturating_sub(p.ghost_bank2[k][fate]);
-            total += i64::from(n) * (i64::from(c2) - i64::from(c1));
-        }
+/// What [`leaf_frame_work`]'s own terms carry of the bank-2 saving
+/// ([`crate::derived_cost::PrimTally::bank2_saved_cycles`]), in millionths of
+/// an hblank: [`leaf_units`]' eleven, the base and the ground grid. About half
+/// the library's kind-18 / kind-19 links run on bank 2, so a price fitted over
+/// them holds the average saving already; only a frame's departure from it is
+/// left to take off. Each is the least-squares weight of the saving on the
+/// fit's own terms over the fit's own film sets, from the census's counts
+/// alone: no recorded frame cost and no film score enters it.
+pub const LEAF_BANK2_HELD_MICRO: [i32; 13] = [
+    1491, -1884, 639, 8172, -2286, -4824, -31_947, 696_453, 75_407, 4598, 27_539, -1_829_194,
+    -8_702_304,
+];
+/// [`LEAF_BANK2_HELD_MICRO`] for every leaf's passes at their own paths
+/// ([`crate::derived_cost::PrimTally::path_cycles`]): what is left is how a
+/// frame's primitives depart, inside a topology and fate, from the average
+/// leaf and path the fitted price stands on.
+pub const LEAF_PATH_HELD_MICRO: [i32; 13] = [
+    134_835, 127_855, 34_845, 92_490, 102_062, 56_735, 39_450, -2_354_482, -143_322, -61_293,
+    -74_515, 3_207_542, 19_997_605,
+];
+
+/// `cycles` less what the leaves' own terms hold of them, in hblanks.
+fn leaf_departure(
+    cycles: u32,
+    held: &[i32; 13],
+    u: &crate::derived_cost::DerivedUnits,
+    shadows: u32,
+) -> i32 {
+    use crate::derived_cost as d;
+    let own = u64::from(cycles) * 1_000_000 * d::PCSX_CYCLES_PER_HBLANK_DEN
+        / d::PCSX_CYCLES_PER_HBLANK_NUM;
+    let mut micro = own as i64 - i64::from(held[11]);
+    if u.grid_cells.is_some() {
+        micro -= i64::from(held[12]);
     }
-    total
+    for (n, h) in leaf_units(u, shadows).iter().zip(held) {
+        micro -= i64::from(*n) * i64::from(*h);
+    }
+    (micro + 500_000).div_euclid(1_000_000) as i32
 }
 
-/// Thousandths of [`leaf_bank2_cycles`]' saving a leaf-priced frame takes
-/// off. Half is the variant that scored best on the films, not a measured
-/// weight (`docs/subsystems/battle-stage-camera/frame-cost-leaves.md`, "A
-/// body on bank 2").
-pub const LEAF_BANK2_WEIGHT_MILLI: u64 = 500;
+/// What a leaf-priced frame's bank-2 bodies move its work, in hblanks: the
+/// cycles handler bank 2's shorter leaves save on them
+/// ([`crate::derived_cost::PrimTally::bank2_saved_cycles`], the dispatcher's
+/// pick at `0x800434D8..0x800434E8`) past the share the fitted prices hold
+/// ([`LEAF_BANK2_HELD_MICRO`]). Positive on a frame with fewer bank-2
+/// primitives than its units stand for.
+pub fn leaf_bank2_work(u: &crate::derived_cost::DerivedUnits, shadows: u32) -> i32 {
+    -leaf_departure(
+        u.prims.bank2_saved_cycles,
+        &LEAF_BANK2_HELD_MICRO,
+        u,
+        shadows,
+    )
+}
 
-/// What a leaf-priced frame's bank-2 bodies take off its work, in hblanks:
-/// [`leaf_bank2_cycles`] at [`LEAF_BANK2_WEIGHT_MILLI`].
-pub fn leaf_bank2_work(p: &crate::derived_cost::PrimTally) -> u16 {
-    let saved = leaf_bank2_cycles(p).unsigned_abs() * LEAF_BANK2_WEIGHT_MILLI / 1000;
-    crate::derived_cost::hblanks(saved).min(u64::from(u16::MAX)) as u16
+/// What a leaf-priced frame's primitives move its work at each one's own leaf
+/// and path, in hblanks, past what the fitted prices hold
+/// ([`LEAF_PATH_HELD_MICRO`]): [`leaf_bank2_work`] for every leaf, its near
+/// rejects and off-screen tests in.
+pub fn leaf_path_work(u: &crate::derived_cost::DerivedUnits, shadows: u32) -> i32 {
+    leaf_departure(u.prims.path_cycles, &LEAF_PATH_HELD_MICRO, u, shadows)
 }
 
 /// What a leaf-priced frame's weapon trails cost over the swept-band unit
@@ -2371,30 +2387,45 @@ mod tests {
         assert_eq!(leaf_party_shortfall(4), 0);
     }
 
-    /// Bank 2's leaves of kinds 18 and 19 run under bank 1's by their own
-    /// cycles; bank 1's primitives and an unreached bank-2 fate save nothing.
+    /// Bank 2's saving past what the fitted units hold: a body moved to bank 2
+    /// takes its own cycles off whatever else the frame draws, and the share
+    /// the units carry comes back with them.
     #[test]
-    fn bank_two_bodies_take_their_shorter_leaves_off() {
-        let mut p = crate::derived_cost::PrimTally::default();
-        p.leaves[6] = [100, 100, 100];
-        p.leaves[8] = [100, 100, 100];
-        assert_eq!(leaf_bank2_cycles(&p), 0);
-        assert_eq!(leaf_bank2_work(&p), 0);
-        // Kind 18 bank 2: linked -6, off screen -3, culled -24 a primitive;
-        // kind 19 bank 2: linked -28, its off-screen fate unreached, culled 0.
-        p.leaves[7] = [10, 10, 10];
-        p.leaves[9] = [10, 10, 10];
-        assert_eq!(leaf_bank2_cycles(&p), -(60 + 30 + 240) - 280);
-        // A Garmel frame of the struck monster on bank 2 (the census of
-        // `garmel_vahn_tornado_flame_kill` 405 vsyncs in): about 34 hblanks
-        // under bank 1's leaves, half of it taken off.
-        p.leaves[7] = [1008, 179, 1019];
-        p.leaves[9] = [1503, 0, 846];
-        assert_eq!(leaf_bank2_cycles(&p), -73_125);
-        assert_eq!(leaf_bank2_work(&p), 17);
-        // An after-image's share is the ghost unit's.
-        p.ghost_bank2 = [p.leaves[7], p.leaves[9]];
-        assert_eq!(leaf_bank2_cycles(&p), 0);
+    fn a_bank_two_body_takes_its_own_cycles_off() {
+        use crate::derived_cost::{DerivedUnits, hblanks};
+        // Garmel struck down (`garmel_vahn_tornado_flame_kill` 405 vsyncs in).
+        let mut u = DerivedUnits {
+            objects: 98,
+            ghosts: 2,
+            grid_cells: Some(115),
+            ..Default::default()
+        };
+        u.prims.tris_linked = 1062;
+        u.prims.tris_off_screen = 161;
+        u.prims.tris_culled = 1089;
+        u.prims.quads_linked = 1674;
+        u.prims.quads_off_screen = 310;
+        u.prims.quads_culled = 914;
+        let none = leaf_bank2_work(&u, 72);
+        u.prims.bank2_saved_cycles = 6 * (1042 + 127) + 16 * 1516;
+        let all = leaf_bank2_work(&u, 72);
+        let own = hblanks(u64::from(u.prims.bank2_saved_cycles)) as i32;
+        assert_eq!(own, 15);
+        assert!((none - all - own).abs() <= 1);
+        // Most of it is in the fitted prices already.
+        assert!((-6..=-2).contains(&all), "{all}");
+    }
+
+    /// The path term is zero-sum over a topology's average: a dearer path in
+    /// the same counts raises the frame by its own cycles.
+    #[test]
+    fn a_dearer_path_raises_the_frame_by_its_own_cycles() {
+        use crate::derived_cost::DerivedUnits;
+        let mut u = DerivedUnits::default();
+        u.prims.path_cycles = 600_000;
+        let a = leaf_path_work(&u, 0);
+        u.prims.path_cycles += 21_460;
+        assert_eq!(leaf_path_work(&u, 0) - a, 10);
     }
 
     /// An idle walk (one call, one sweep) is the leaves' base already; every
