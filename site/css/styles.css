@@ -1080,6 +1080,11 @@ dl.kv dt {
 }
 
 dl.kv dd { color: var(--text); line-height: 1.55; min-width: 0; }
+/* Two-column kv: a dd always sits in the value column, so a key with two
+   dd (or a dd after a missing dt) never lands in the key column. */
+@media (min-width: 561px) {
+  dl.kv:not(.stack) > dd { grid-column: 2; }
+}
 /* Phones: key above value instead of a squeezed two-column grid. */
 @media (max-width: 560px) {
   dl.kv { grid-template-columns: 1fr; gap: 0.1rem 0; }
@@ -5045,7 +5050,11 @@ dl.rpe > dt {
 dl.rpe > dt.rpe-retail   { --rpe: var(--accent); }
 dl.rpe > dt.rpe-port     { --rpe: var(--ok); }
 dl.rpe > dt.rpe-evidence { --rpe: var(--prov); }
-dl.rpe > dd { color: var(--text); line-height: 1.6; min-width: 0; }
+dl.rpe > dd { grid-column: 2; color: var(--text); line-height: 1.6; min-width: 0; }
+/* A second dd under the same dt continues that row: keep it in the text
+   column (auto-placement would drop it into the label column) and join it
+   to the paragraph above. */
+dl.rpe > dd + dd { border-top: 0; padding-top: 0; }
 dl.rpe > dd > :first-child { margin-top: 0; }
 dl.rpe > dd > :last-child { margin-bottom: 0; }
 @media (max-width: 560px) {
@@ -5053,6 +5062,8 @@ dl.rpe > dd > :last-child { margin-bottom: 0; }
   dl.rpe > dt { padding-bottom: 0; }
   dl.rpe > dt + dd { border-top: 0; border-left: 3px solid transparent; padding-top: 0.25rem; }
   dl.rpe > dt:first-of-type + dd { border-top: 0; }
+  dl.rpe > dd { grid-column: 1; }
+  dl.rpe > dd + dd { border-left: 3px solid transparent; }
 }
 
 /* ===================================================================
