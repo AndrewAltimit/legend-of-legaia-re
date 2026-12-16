@@ -201,7 +201,7 @@ Owning page: [`cutscene.md`](../../subsystems/cutscene.md).
 
 ### Field op `4C ED` in a PSX-mode frame
 
-**Answer:** it writes the dither word `_DAT_8007BA66` (`sh` at `0x801E351C`), which the frame-begin driver `FUN_80016B6C` copies into the DRAWENV `dtd` bit. Boot writes `1` at `0x8001D520`.
+**Answer.** The op writes the dither word `_DAT_8007BA66` (`sh` at `0x801E351C`), which the frame-begin driver `FUN_80016B6C` copies into the DRAWENV `dtd` bit. Boot writes `1` at `0x8001D520`.
 
 **Evidence:** `disassembly` for the writers; `capture` for the word, which is up in every library state but the credits panels (`edbylon`, `edkorout`, `edretoin`, `edson`, `edstati3`, whose draw environment's `E1` word is `0x41F`). The census (`asset field-op-census --only "4C ED" --context`) finds `00` only in the ending scenes, immediately ahead of the closing `43 12` / `43 13` wipe of a vignette, with the next vignette's head raising it again. So the word is off for the wipe and what stands after it, a credits panel included, not for the vignette.
 

@@ -155,7 +155,7 @@ Threads: [`re-settled-threads/battle.md`](re-settled-threads/battle.md).
 | <a id="target-of-op-0x23-move_to"></a><a id="op-0x23-move_to-keys-on-ctx-identity"></a>[Target of op `0x23` MOVE_TO](re-settled-threads/battle/scripts.md#target-of-op-0x23-move_to) |
 | <a id="dome-ringside-panel-stills-prot-1221-and-1222"></a>[Dome ringside panel stills PROT 1221 and 1222](re-settled-threads/battle/records.md#dome-ringside-panel-stills-prot-1221-and-1222) |
 | <a id="the-display-objects-sound-bank-category"></a>[The display object's sound-bank category](re-settled-threads/battle/camera-stage.md#the-display-objects-sound-bank-category) |
-| <a id="the-evolved-cort-flow-park"></a>[The evolved-Cort flow park](re-settled-threads/battle/casts-films-arts.md#the-evolved-cort-flow-park) |
+| <a id="evolved-corts-battle-intro"></a><a id="the-evolved-cort-flow-park"></a>[Evolved Cort's battle intro](re-settled-threads/battle/casts-films-arts.md#evolved-corts-battle-intro) |
 
 ## Field / locomotion
 

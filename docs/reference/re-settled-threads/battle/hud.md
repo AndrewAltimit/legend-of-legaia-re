@@ -386,7 +386,7 @@ Owning pages: [`battle-data-pack.md`](../../../formats/battle-data-pack.md),
 
 *Status:* resolved - the question had a false premise.
 
-No placement record raises it: the flow-`0x0A` composer `FUN_801D9D3C` (sole reference in the corpus:
+No placement record raises the banner. The flow-`0x0A` composer `FUN_801D9D3C` (sole reference in the corpus:
 the `jal` at `0x801D0DFC`) lays the labels out itself and hands each to the text-actor spawner
 `FUN_8003541C` with immediate geometry.
 

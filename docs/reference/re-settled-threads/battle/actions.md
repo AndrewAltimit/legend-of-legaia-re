@@ -157,7 +157,7 @@ A formation `[a,b,c]` of three distinct species loads as `[c,c,a]` on half of al
 
 *Status:* resolved - exhaustive negative. Evidence: `disassembly`.
 
-**Nobody** calls it, nor two of its neighbours; no draw pass consumes its verdict.
+Nothing calls `FUN_8005126C`, nor two of its neighbours; no draw pass consumes its verdict.
 
 - **The sweep.** A five-form sweep of `SCUS_942.54`, all statically based overlay images and the raw
   bytes of every extracted `PROT.DAT` entry finds no reference to `0x8005126C`: no literal address

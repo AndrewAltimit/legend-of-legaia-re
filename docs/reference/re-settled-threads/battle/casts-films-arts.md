@@ -12,7 +12,7 @@ Threads whose answer needs more than a table cell. Every other thread is a row o
 
 - [Spine flag `0x142` (Caruban beat / dolk-dolk2 switch) writer](#spine-flag-0x142-caruban-beat--dolk-dolk2-switch-writer)
 - [Drake Castle deep interiors (`jouinc`/`jouind`) depth decode](#drake-castle-deep-interiors-jouincjouind-depth-decode)
-- [The evolved-Cort flow park](#the-evolved-cort-flow-park)
+- [Evolved Cort's battle intro](#evolved-corts-battle-intro)
 - [Noa's position in Scythe Wind](#noas-position-in-scythe-wind)
 - [Camera position on the Windcutter frames](#camera-position-on-the-windcutter-frames)
 - [Death Game's replayed random numbers](#death-games-replayed-random-numbers)
@@ -67,15 +67,15 @@ Threads whose answer needs more than a table cell. Every other thread is a row o
 
 *Status:* resolved (disc writers + engine port + oracle). Evidence: `capture`.
 
-The story writers are **two** records, not the six an arm count reports.
+Two records write the flag for the story. A count of matching opcodes reports six.
 
 - **Writers.** rikuroa's post-victory `P2[50]` in the streaming variant MAN (PROT 0157), whose own C1
   gate is `0x142` itself (the self-latching one-shot shape), and dolk2's carrier `P1[0]`, which
   re-asserts it.
 - **Not writers.** The other four clean `51 42` / `61 42` arms are **developer flag-menu** rows:
   rikuroa `P1[10..12]` is a nine-flag Set ladder with its mirrored Clear ladder, and dolk2 `P1[1]` /
-  dolk `P1[26]` sit in the same shape. An opcode census cannot tell a beat from a menu row; both
-  decode clean.
+  dolk `P1[26]` sit in the same shape. An opcode census cannot tell a story event from a menu row, because both
+  decode without errors.
 - **Live.** Firehose-caught (`ra 0x801E3598`), and the resident script heap byte-matches the carrier.
   The census must walk the streaming carriers to see it; pins `man_variant_carrier_census_disc.rs`.
 
@@ -97,7 +97,9 @@ Battle-to-Field edge (`organic_beat_records_disc.rs`).
 
 Owning page: [script-vm.md](../../../subsystems/script-vm.md) § door-choreography record families.
 
-### The evolved-Cort flow park
+<a id="the-evolved-cort-flow-park"></a>
+
+### Evolved Cort's battle intro
 
 *Status:* resolved. Evidence: `capture` + `disassembly`
 
@@ -118,7 +120,7 @@ Owning page: [`battle.md`](../../../subsystems/battle.md#flow-0x0c-is-the-boss-s
 
 ### Noa's position in Scythe Wind
 
-Grade: capture. The frame of `battle_jou_nova_v3_scythe_wind_mid_cast` is not on the replay's camera: PROT 0951's arms `3..=5` re-aim every pass, so the child's alignment agrees on no component and drops the pose it is given (and a yaw scan of the frame moves nothing), which stands Noa `60` px off retail's. On the walked-back pose the state reads `.942`, and the two other Scythe Wind states follow.
+Grade: capture. The frame of `battle_jou_nova_v3_scythe_wind_mid_cast` is not on the replay's camera: PROT 0951's arms `3..=5` re-aim every pass, so the replay's alignment agrees on no component and drops the pose it is given (and a yaw scan of the frame moves nothing). Noa is then drawn `60` px away from retail's. On the walked-back pose the state reads `.942`, and the two other Scythe Wind states follow.
 
 Owning page: [`retail-compare.md`](../../../tooling/retail-compare/displayed-frame-shots.md#a-shot-that-re-aims-every-pass).
 
@@ -126,9 +128,9 @@ Owning page: [`retail-compare.md`](../../../tooling/retail-compare/displayed-fra
 
 ### Camera position on the Windcutter frames
 
-Grade `capture`, with the walk `disassembly`. Both Windcutter frames show the case-6 walk ahead of a one-frame shot. The body filling `battle_doman_boogie_pump_windcutter_mid_cast` is the walk's start, not a depth or a ghost: seats 1 and 2 have both spent a Spirit, the selector `FUN_801DABA4` leaves no order behind, and the rule's default takes seat 2.
+Grade `capture`, with the walk `disassembly`. Both Windcutter frames show the case-6 walk ahead of a one-frame shot. The body that fills `battle_doman_boogie_pump_windcutter_mid_cast` depends on where that walk starts: seats 1 and 2 have both spent a Spirit, the selector `FUN_801DABA4` leaves no order behind, and the rule's default takes seat 2.
 
-From that seat's framing, the residue after ten step-`3` passes stands the eye `94` units nearer Gala on the shot's axis; she clears the near gate `0xA1` (`0x8001AEE8`) and fills the frame. From seat 1 she falls under the gate and the frame matches, with the walk's TR z untouched. `FUN_8004DC68` keeping her solid is correct and plays no part.
+From that seat's framing, after ten step-`3` passes the eye is still `94` units nearer Gala on the shot's axis; she clears the near gate `0xA1` (`0x8001AEE8`) and fills the frame. From seat 1 she falls under the gate and the frame matches, with the walk's TR z untouched. `FUN_8004DC68` keeping her solid is correct and plays no part.
 
 `battle_rugi_barra_windcutter_mid_cast` is the same walk from the round's first action, starting on the prompt's far framing, whose orbit is a clock the RAM does not date; the yaw is read off the frame. Which of two Spirit seats went last is not in the RAM either (the seats' actor records differ only in their idle clip's phase, and no rule over that is tested). Each capture carries a [walk pin](../../../tooling/retail-compare/displayed-frame-shots.md#a-shot-armed-after-the-displayed-frame), which moves no game state.
 
@@ -138,7 +140,7 @@ Owning pages: [`retail-compare.md`](../../../tooling/retail-compare.md), [`battl
 
 ### Death Game's replayed random numbers
 
-Grade `capture`, with the deal `disassembly`. The difference is the stream's position, not the draws. A breakpoint on `rand()` (`0x80056798`) over the first vsync of `battle_jou_puera_v3_death_game_mid_cast` logs eight calls: the battle frame driver's discarded draw (`$ra` `0x80046D34`), the deal's six (`0x801F7BEC`), and one after (`0x8004E2C4`). Six draws from the state's own seed word `0x80009010`, one past the driver's, deal retail's `[1,1,1,2]`; from the word itself they deal `[2,1,1,1]`.
+Grade `capture`, with the deal `disassembly`. The replay drew from a different position in the same random stream. A breakpoint on `rand()` (`0x80056798`) over the first vsync of `battle_jou_puera_v3_death_game_mid_cast` logs eight calls: the battle frame driver's discarded draw (`$ra` `0x80046D34`), the deal's six (`0x801F7BEC`), and one after (`0x8004E2C4`). Six draws from the state's own seed word `0x80009010`, one past the driver's, deal retail's `[1,1,1,2]`; from the word itself they deal `[2,1,1,1]`.
 
 The engine also runs the driver's draw ahead of its module tick, so a replay with its stream set to the state's word at action state `0x70`, module phase `0` (`LEGAIA_CAST_RAND_SEED=112:0:<word>`) deals `[1,1,1,2]`, the four cards' labels on retail's pixels; seeded only at the encounter entry, it deals off another position.
 
