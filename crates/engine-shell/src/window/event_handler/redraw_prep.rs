@@ -970,7 +970,7 @@ impl PlayWindowApp {
                 .is_some_and(|sc| sc.battle_cam_stand_displayed)
                 && let Some(cam) = self.session.host.world.battle.camera.as_mut()
             {
-                cam.stand_on_pose(live);
+                cam.stand_on_pose(displayed.map_or(live, |(shown, _)| shown));
                 0xFF
             } else {
                 mask
