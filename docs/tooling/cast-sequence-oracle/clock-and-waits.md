@@ -62,7 +62,7 @@ A summon module (PROT 0903..0934) seeks the drive to its voice clip on one arm a
 a later one (`module_drive_arms` reads the pair off the image): the seek arm's `CdlSetloc` blocks
 the game loop while the drive finishes the battle selector's seek before it, and the poll arm
 returns busy until the module's own seek completes, with the rest of the frame running
-([the drive holds a summon's voice](../../subsystems/audio/pcm-drive.md#the-drive-holds-a-summons-voice)).
+([the seek before a summon's voice](../../subsystems/audio/pcm-drive.md#the-drive-holds-a-summons-voice)).
 How long either takes is the drive's seek time, which varies across drives and emulators. The engine
 keeps one model (`battle_cd_drive`, fitted to mednafen: `0.3` s plus a full-disc traverse a second,
 plus two vsyncs), which holds the seek arm `23..36` frames whole and the poll arm up to `29` ticks;

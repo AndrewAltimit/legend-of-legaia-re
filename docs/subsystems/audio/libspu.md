@@ -68,7 +68,7 @@ the **register-value** level, with no MMIO window to write and no DMA channel to
 | `FUN_8006954C(mode)` | SPU transfer/DMA reset | ORs `0xB0000` into `SPUCNT`, warm-transfers 0x10 bytes via `FUN_800697E0`, and spins `FUN_8006A078` settle delays while polling for the reset to settle; on timeout logs `"SPU_T/O:%s"` (`wait` / `reset`). |
 | `FUN_80062228()` | voice-block hardware clear | Zeroes the 24-voice register block from `0x1F801C00` and the reverb work area at `0x1F801D80`, then `FUN_80065FE8` (all-voice reset). The SPU half of a full audio-subsystem reset. |
 | `FUN_800699AC()` | SPU DMA settle+kick | `FUN_8006A078` settle then `FUN_8005BD30(0xF0000009, 0x20)` - kicks the SPU DMA channel for a zero-fill sweep. |
-| `FUN_8006B854(mode, mask24)` | `SpuSetKey` (KON/KOFF) | Writes a 24-bit voice mask to the SPU **KOFF** register (`_DAT_8007AF40 +0x18C/+0x18E`, `mode==0`) or **KON** (`+0x188/+0x18A`, `mode==1`). Under `_DAT_8007AF38 & 1` it would stage the mask into shadow accumulators (`_DAT_801CE518..51E`, `_DAT_8007AB00/AB04`) for a later flush; that is libspu's event-queueing mode, and Legaia never enters it ([a key-on is never deferred](trace-oracle.md#a-key-on-is-never-deferred)). |
+| `FUN_8006B854(mode, mask24)` | `SpuSetKey` (KON/KOFF) | Writes a 24-bit voice mask to the SPU **KOFF** register (`_DAT_8007AF40 +0x18C/+0x18E`, `mode==0`) or **KON** (`+0x188/+0x18A`, `mode==1`). Under `_DAT_8007AF38 & 1` it would stage the mask into shadow accumulators (`_DAT_801CE518..51E`, `_DAT_8007AB00/AB04`) for a later flush; that is libspu's event-queueing mode, and Legaia never enters it ([key-on deferral](trace-oracle.md#a-key-on-is-never-deferred)). |
 
 Provenance: `see ghidra/scripts/funcs/800693d8.txt`, `8006954c.txt`, `80062228.txt`, `800699ac.txt`, `8006b854.txt`.
 
@@ -206,14 +206,14 @@ CD input and uses no voice. Three registers control it, and the library states c
 | Register | Retail | Port |
 |---|---|---|
 | `SPUCNT` bit 0, CD audio enable | set in every state | XA is always mixed |
-| `0x1F801DB0/B2`, CD input volume | `0` between lines, `0x75EA` while a one-shot cue plays, `0x7FFE` for a movie | cues at `XA_CUE_GAIN`, movies at `XA_GAIN_UNITY` ([the CD input volume](voice-shouts.md#the-cd-input-volume)) |
+| `0x1F801DB0/B2`, CD input volume | `0` between lines, `0x75EA` while a one-shot cue plays, `0x7FFE` for a movie | cues at `XA_CUE_GAIN`, movies at `XA_GAIN_UNITY` ([the playback level](voice-shouts.md#the-cd-input-volume)) |
 | `SPUCNT` bit 2, CD audio reverb | set in the Baka Fighter duel and the Muscle Dome hub only | `Spu::cd_reverb`, from `World::cd_input_reverb` |
 
 ### CD volume
 
 The volume is libsnd's `SsSetSerialVol` (`FUN_800643C4`) under mask `0xC0`: `vol * 0x102`
 (`sll 7; addu; sll 1` at `0x80064414..0x8006441C`), `vol` clamped to `127`, so the full level
-`0x7FFE` is one LSB under unity. [The CD input volume](voice-shouts.md#the-cd-input-volume) lists
+`0x7FFE` is one LSB under unity. [Playback level](voice-shouts.md#the-cd-input-volume) lists
 its writers: the clip starter `FUN_8003D53C`'s mute while it seeks (`FUN_8003EE7C(0)` at
 `0x8003D6DC`), the one-shot level `117` (`0x75EA`), and the `0x3FFF` re-apply of `FUN_8002614C` /
 `FUN_8002657C`. `FUN_8003D764` sets the one-shot level's argument on a branch that does not

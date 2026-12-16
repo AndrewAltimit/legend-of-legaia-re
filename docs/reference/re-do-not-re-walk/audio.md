@@ -124,7 +124,7 @@ port's by a vsync or three (a key-on census on `rugi`, the extra key-on on `dolk
 one held note in `theeder_summon_mid_cast`) looks like a mask parked behind a busy DMA. The
 word is libspu's event-queueing switch and its only store in any image is `SpuInit`'s zero,
 and a PCSX-Redux watch of the calc and every KON write finds each KON inside the calc that
-staged it ([a key-on is never deferred](../../subsystems/audio/trace-oracle.md#a-key-on-is-never-deferred)).
+staged it ([key-on deferral](../../subsystems/audio/trace-oracle.md#a-key-on-is-never-deferred)).
 Modelling SPU transfer timing would move no key-on.
 
 <a id="the-cue-funnels-de-dup-word-is-not-dead"></a>

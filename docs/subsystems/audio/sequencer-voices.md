@@ -132,7 +132,7 @@ They agree, with two inaudible differences the test accepts: retail's note-off r
 released voice whose record still matches, and the port's pause keys off at once where retail's
 next calc does, under a level that is already zero.
 
-Provenance: per-instruction read of the dumps' disassembly sections, and [the keying differential](differentials.md#the-keying-differential). `see ghidra/scripts/funcs/80066b00.txt`, `80065bac.txt`, `80065978.txt`, `80066308.txt`, `8006688c.txt`, `8006861c.txt`, `80067e9c.txt`.
+Provenance: per-instruction read of the dumps' disassembly sections, and [the sequencer differential](differentials.md#the-keying-differential). `see ghidra/scripts/funcs/80066b00.txt`, `80065bac.txt`, `80065978.txt`, `80066308.txt`, `8006688c.txt`, `8006861c.txt`, `80067e9c.txt`.
 
 <a id="the-silent-historys-phase"></a>
 
@@ -146,7 +146,7 @@ after fifteen flushes if its run stays clear of word `15`, and after sixteen if 
 
 A run from a fresh index can therefore free such voices a vsync off retail, and the next note-on
 takes another voice ([a measured case](case-notes.md#voice-numbers-and-the-silent-history)). Only
-voice numbers change. [The keying differential](differentials.md#the-keying-differential) sets the
+voice numbers change. [Sequencer differential](differentials.md#the-keying-differential) sets the
 state's index on both sides (from index `0` it reads about twice the `voice` rows), and the [track
 render](pcm.md) starts its score on the phase that arrives at the state's index. The phase changes
 no PCM row, because no state's score contends for a voice there.

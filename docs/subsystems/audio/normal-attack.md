@@ -92,8 +92,7 @@ user's SCUS.
 - **Monster target:** `0x2A8` resolves to a `bse.dat` row played through the struck monster's
   `monster.snd` slot (7 / 8), which both hosts load per battle.
 
-A Seru cast's own voice also sounds on both hosts ([the cast voice in the
-engine](voice-clips.md#the-cast-voice-in-the-engine)). Both decline the cast-audio dispatcher's
+A Seru cast's own voice also sounds on both hosts ([the cast voices in the port](voice-clips.md#the-cast-voice-in-the-engine)). Both decline the cast-audio dispatcher's
 separate cue band, which no measured retail cast raises
 ([`host-drift.md`](../../tooling/host-drift/decisions-battle-audio.md#the-cast-voice-leg)).
 

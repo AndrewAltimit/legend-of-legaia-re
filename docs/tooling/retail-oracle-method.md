@@ -236,7 +236,7 @@ cannot disagree about.
   ([audio-trace oracle](../subsystems/audio/trace-oracle.md)).
   The original's sequencer can also be run in the routine interpreter beside
   the port's, voice by voice
-  ([the keying differential](../subsystems/audio/differentials.md#the-keying-differential)).
+  ([the sequencer differential](../subsystems/audio/differentials.md#the-keying-differential)).
 - **The recorded output.** Record the emulator's audio while it plays on from
   a state, and compare waveforms with the engine's mix of the same bars
   ([real retail PCM](../subsystems/audio/pcm.md)).

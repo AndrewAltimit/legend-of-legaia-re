@@ -216,7 +216,7 @@ The cue id decides which bank the sound plays from:
 
 | Cue id | Ring id | Row |
 |---|---|---|
-| below `0x48` for a party seat, below `0x1B` for a monster | `id - 1` | static [`sfx-table.md`](../../formats/sfx-table.md) |
+| below `0x48` on a party seat, below `0x1B` on any seat | `id - 1` | static [`sfx-table.md`](../../formats/sfx-table.md) |
 | `0x48..0x64` | unchanged | static table |
 | `0x64` and up | `id + 0x19C` | battle runtime bank [`bse.dat`](../../formats/bse-dat.md) |
 

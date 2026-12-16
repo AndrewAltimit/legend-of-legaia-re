@@ -146,8 +146,8 @@ Before the decoded 37.8 kHz PCM reaches the mix, the CD decoder converts it
 to 44.1 kHz with a fixed 29-tap zig-zag filter, and the SPU scales the result
 by its CD-input volume, which the game sets per use (one level for voice cues,
 another for movies). Both belong to playback, not to the format; see
-[The CD decoder's rate converter](../subsystems/audio/voice-shouts.md#the-cd-decoders-rate-converter)
-and [The CD input volume](../subsystems/audio/voice-shouts.md#the-cd-input-volume).
+[Rate conversion](../subsystems/audio/voice-shouts.md#the-cd-decoders-rate-converter)
+and [Playback level](../subsystems/audio/voice-shouts.md#the-cd-input-volume).
 
 ## Scope limits
 

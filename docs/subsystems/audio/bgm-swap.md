@@ -329,8 +329,7 @@ replaces a bank under a sounding note. With bit 2 clear (and no warp entry) the 
 
 See `ghidra/scripts/funcs/overlay_dialog_mc4_801d6704.txt` (the complete dump), `80062004.txt`,
 `80061edc.txt`, `800657d0.txt`. The block runs only with the field-entry word `_DAT_8007B8B8` at
-`0` (`0x801D6A5C`, `0x801D6BA0`). A battle return has its own ramp, of the battle source ([the
-battle music timeline](bgm-scene-entry.md#the-battle-music-timeline)).
+`0` (`0x801D6A5C`, `0x801D6BA0`). A battle return has its own ramp, of the battle source ([the music at the start of a fight](bgm-scene-entry.md#the-battle-music-timeline)).
 
 On screen, the old track plays at full volume through the walk-out and fades over the load. The
 new one attaches a vsync before the first frame and keys its first note `14` vsyncs after it. The

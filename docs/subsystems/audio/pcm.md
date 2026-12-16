@@ -85,7 +85,7 @@ correlation `0` at `0.0` dB.
 | `keikoku_chest_pre` | `1.000` | `0.9987` | `-26` dB | `0.00` dB | |
 | `title_screen_new_game` | `1.000` | `0.9984` | `-23` dB | `0.02` dB | first 10 s; it then times out into the attract sequence |
 | `minigame_slot_machine` | | `0.9985` | `-25` dB | `0.00` dB | |
-| `minigame_baka_fighter` | | `0.9972` | `-23` dB | `0.00` dB | the note fit moves `7` of `195` flushes, all one tone (`6AC0`), by `+670` samples at pitch `0x800` and `+376` at `0x720`: not a vsync, and [the keying differential](differentials.md#the-keying-differential) has these keyed alike, so the fit is locking on that tone's period |
+| `minigame_baka_fighter` | | `0.9972` | `-23` dB | `0.00` dB | the note fit moves `7` of `195` flushes, all one tone (`6AC0`), by `+670` samples at pitch `0x800` and `+376` at `0x720`: not a vsync, and [the sequencer differential](differentials.md#the-keying-differential) has these keyed alike, so the fit is locking on that tone's period |
 | `rimelm_wall_press_left` | | `0.936` | `-9` dB | `+0.49` dB | retail's river emitter is in the recording, which this channel does not render; the `emitter` channel does |
 | `noa_levelup_field_pre` | | `0.9991` | `-28` dB | `0.00` dB | |
 | `new_game_cutscene_intro_a` | | `0.9996` | `-29` dB | `0.00` dB | |
@@ -211,7 +211,6 @@ scatter of `0.5` to `0.7` samples, and `0.998` to `0.9998` with every note at it
 The comparison also decides which entry a state plays when two share their opening. `2014` and
 `2015` open on the same bytes, and a state on `2015` scored against `2014`'s entry reads `0.1` to
 `0.6` for two seconds in every seven, the note `2015` adds. [The sweep](state-sweep.md) names the
-entry that matches the sequence buffer furthest. [The keying
-differential](differentials.md#the-keying-differential) run fifteen minutes a track
+entry that matches the sequence buffer furthest. [Sequencer differential](differentials.md#the-keying-differential) run fifteen minutes a track
 (`--track all --vsyncs 54000`) reads zero in `key`, `voice`, `release` and `sound`, as its
 four-minute run does.
