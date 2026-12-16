@@ -153,7 +153,7 @@ one renderer-bound wrapper, `update_field_capture`, which turns
 `refresh_captured_page` calls. The target it reads back is the caller's: the
 play window hands it the frame it presents, screen layers and enhancement
 passes included, less the transition's own primitives
-([what the capture holds](battle-stage-camera/intro.md#what-the-capture-holds)).
+([field capture](battle-stage-camera/intro.md#what-the-capture-holds)).
 
 All five styles tick and all five emit: `emit_particle_field` (both particle
 arms) plus `emit_spinup_ring`, `emit_tile`, `emit_swirl_band`, and

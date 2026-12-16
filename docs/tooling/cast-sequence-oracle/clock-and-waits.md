@@ -20,8 +20,7 @@ evenly over the pass's rows, so an overrunning frame advances it by its step,
 not by its length. The pairing measures retail's offset into a segment on that
 clock, and the engine's on its own ticks less the ones its frames overran. The
 engine overruns a frame the XA stream loads by one vsync, or every frame by
-retail's `VSync` law under the opt-in ([a frame's
-span](../../subsystems/battle-stage-camera/frame-step.md#a-frames-span)), and
+retail's `VSync` law under the opt-in ([frame span](../../subsystems/battle-stage-camera/frame-step.md#a-frames-span)), and
 the recorder marks each such tick in `meta.csv`'s `over` column
 (`Side::live_clock`). Counted as game time, those ticks would put a voiced
 cast's magic band a pass behind retail's for every four it ran. A capture

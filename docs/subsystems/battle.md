@@ -694,7 +694,7 @@ These sections live on sibling pages; the anchors remain so existing links resol
 - <a id="party-wipe--the-game-over-overlay"></a>[Party wipe + the game-over overlay](battle-round-loop.md#party-wipe--the-game-over-overlay)
 - <a id="scripted-battle-entry-3e-ff-row"></a>[Scripted-battle entry (`3E FF <row>`)](battle-round-loop.md#scripted-battle-entry-3e-ff-row)
 - <a id="the-0x16e-status-halfword---retail-writer-inventory"></a>[The `+0x16E` status halfword - retail writer inventory](battle-round-loop.md#the-0x16e-status-halfword---retail-writer-inventory)
-- <a id="the-battle-entry-sweep"></a>[The battle-entry sweep](battle-stage-camera/camera-framing.md#the-battle-entry-sweep)
+- <a id="the-battle-entry-sweep"></a>[Battle-entry sweep](battle-stage-camera/camera-framing.md#the-battle-entry-sweep)
 - <a id="the-battle-frame-step-is-the-frames-own-cost"></a>[The battle frame step is the frame's own cost](battle-stage-camera/camera-action-shots.md#the-battle-frame-step-is-the-frames-own-cost)
 - <a id="the-battle-intro-enemy-name-banner"></a>[The battle-intro enemy-name banner](battle-hud/banners.md#the-battle-intro-enemy-name-banner)
 - <a id="the-battle-open-flow---ctx0x06-from-the-intro-timer-to-the-first-swing"></a>[The battle open flow - `ctx+0x06` from the intro timer to the first swing](battle-command-flow.md#the-battle-open-flow---ctx0x06-from-the-intro-timer-to-the-first-swing)

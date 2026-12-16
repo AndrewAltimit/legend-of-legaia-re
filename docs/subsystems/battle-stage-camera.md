@@ -86,4 +86,5 @@ One dispatcher, `FUN_801D5854`, picks one of ten framings per frame and a tween 
 The transition between leaving the field and the battle is its own overlay, PROT 0979 `field_battle_intro`, with five visual styles; both halves are live on both hosts.
 
 - [Field-to-battle intro presentation](battle-stage-camera/intro.md) - the PROT 0979 transition overlay, its five styles and the battle load.
+- [Battle stage and camera: case notes](battle-stage-camera/case-notes.md) - measurements of individual films and save states, grouped by the rule they support.
 

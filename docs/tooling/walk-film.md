@@ -1332,8 +1332,7 @@ through that window too, so the fight opens on retail's seed; if they moved they
 times.
 
 The intros differ in length. The engine's starts at the trigger, where retail spends six vsyncs in
-mode `8` loading the intro overlay. With the load pauses kept, the engine's fight is on [the
-battle load](../subsystems/battle-stage-camera/intro.md#the-battle-load) as retail's is, from mode
+mode `8` loading the intro overlay. With the load pauses kept, the engine's fight is on [the battle load](../subsystems/battle-stage-camera/intro.md#the-battle-load) as retail's is, from mode
 `21` (vsync `235`) to its first steady pass at `363`.
 
 #### Random draws through the battle load

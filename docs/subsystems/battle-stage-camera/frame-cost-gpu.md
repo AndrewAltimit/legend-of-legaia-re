@@ -118,7 +118,7 @@ where PCSX-Redux reads `594`, and no real hardware has been measured.
 The gap between the vsyncs a pass and the mean step is frames that ran past their
 step, a fifth of a full party's fight: its timers still drain one step, so retail's
 fight runs that much longer on the wall than its game clock. Retail's span law over the
-engine's costs is on by default ([a frame's span](frame-step.md#a-frames-span)); off, the engine runs its
+engine's costs is on by default ([frame span](frame-step.md#a-frames-span)); off, the engine runs its
 frames on their step, a loaded frame one vsync past it. Run over retail's own sequence of states,
 the ring reads each frame's step right on `.97`, `.63` and `.80` of those passes. The
 table was read off these same fights, so that is a fit, and no held-out score. The
