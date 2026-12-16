@@ -1,8 +1,10 @@
 # Battle action state machine
 
-Once a command is committed, something has to carry it out over many frames: walk the attacker in, play each swing, apply damage, run a spell's animation chain, wait for the HP bar to settle, then pick the next combatant. That is `FUN_801E295C`, the largest function in the battle overlay (extraction PROT 0898, resident in the `0x801C0000+` overlay region): 16 KB, 4099 MIPS instructions, 155 outgoing calls. It is a per-frame, edge-triggered state machine, not a bytecode VM - each state waits on a condition (a clip committed, a timer ran out, a range check passed) and stores the next state byte when it holds.
+The action state machine, `FUN_801E295C`, carries out a committed battle command over many frames. It walks the attacker to the target, plays each swing, applies damage, runs the stages of a spell, waits for the HP readout to settle, and then picks the next combatant.
 
-The Rust port carries the whole graph in `crates/engine-battle-vm` and both play hosts run every battle action through it.
+It is the largest function in the battle overlay (extraction PROT 0898, resident in the `0x801C0000+` overlay region): 16 KB, 4099 MIPS instructions, 155 outgoing calls. It runs once per frame and does not interpret bytecode. Each state waits for a condition, such as a clip being committed, a timer running out or a range check passing, and then stores the next state byte.
+
+The Rust port implements every state in `crates/engine-battle-vm` and both play hosts run every battle action through it.
 
 ## At a glance
 
@@ -21,7 +23,7 @@ The Rust port carries the whole graph in `crates/engine-battle-vm` and both play
 | Battle end | Signalled through `DAT_8007BD71 = 0xFE`, never through the state byte |
 | Port | `legaia_engine_battle_vm::battle_action` (`crates/engine-battle-vm/src/battle_action/`), hosted by `engine-core`'s `World::step_battle` |
 
-Three nested keys drive an action:
+Three values decide what the state machine does with an action:
 
 1. **Action category** - `actor[+0x1DE]`, read once at the seed state `0x0C` and used to pick the band.
 2. **Execution phase** - `ctx[7]`, the outer `switch`.
@@ -31,7 +33,7 @@ Three nested keys drive an action:
 
 | Topic | Page |
 |---|---|
-| The `0x51` exit gate, the HP-bar settle invariant, the `0x19` approach park (retail softlock classes) | [`battle-action-exit-gates.md`](battle-action-exit-gates.md) |
+| The `0x51` exit gate, the HP readout wait, the `0x19` approach wait (the two retail softlock classes) | [`battle-action-exit-gates.md`](battle-action-exit-gates.md) |
 | Helpers this SM calls: range, escape roll, AI delegation, summon dispatch, pose driver, voice cues, PRNG | [`battle-action-helpers.md`](battle-action-helpers.md) |
 | How the queue is built: Tactical Arts, Miracle / Super Arts, the action validator | [`battle-action-queue.md`](battle-action-queue.md) |
 | Command menu that commits the action; the round loop | [`battle-command-flow.md`](battle-command-flow.md) |
@@ -43,7 +45,7 @@ Three nested keys drive an action:
 
 ### Phase diagram
 
-Each box is a band of state bytes; the table below it lists every state.
+Each box is a band of state bytes. Every state is listed in [the state table](battle-action/state-table.md).
 
 ```mermaid
 stateDiagram-v2
@@ -105,7 +107,7 @@ See [Battle action: the cast cameras](battle-action/cast-cameras.md#the-summon-c
 
 ## Inner dispatch - actor action category
 
-- [Battle action: the inner dispatch](battle-action/inner-dispatch.md) - the per-category arms, the camera-angle variant and which half of a cast the state machine owns.
+- [Battle action: the inner dispatch](battle-action/inner-dispatch.md) - the per-category arms, the camera-angle variant and which half of a cast the state machine runs.
 
 ## The turn cursor `ctx[+0x1A]`
 

@@ -598,9 +598,9 @@ Two clip numbers decide whether a Kemaro target can park. Both come from the mon
 | Worms (34-36), Mage family (89-91) | 960 / 1152 | 160 | narrow window |
 | Gaza 1 (165), Swordie (86-88), Lu Delilas (164) | 1056-1232 | 104-116 | window at the edge of the tail |
 
-The formula over-predicts the first cycle (Gaza 2's measured ~236 against 400), so the cycle column ranks rather than measures. Most of the other 151 walk-less records either finish the approach inside one Move cycle (cycles of 1300 to 7500 units) or have a window under ~100 vsyncs.
+The formula over-predicts the first cycle (Gaza 2's measured ~236 against 400), so the cycle column is useful for ranking monsters and not as a measurement. Most of the other 151 walk-less records either finish the approach inside one Move cycle (cycles of 1300 to 7500 units) or have a window under ~100 vsyncs.
 
-Gaza 2 is the only monster where all four conditions line up in ordinary play: an idle loop six seconds long at Kemaro's doubled speed, a five-frame Move loop, enough HP to survive Kemaro repeatedly, and melee in his action mix. The rest of the chain is turn order. A 360-vsync window is shorter than a round of command input, so the melee has to come in the same round as the Kemaro, directly after it. A Spirit action by another member in between (~230 vsyncs) was enough to close the window: the approach that followed arrived.
+Gaza 2 is the only monster that meets all four conditions in ordinary play: an idle loop six seconds long at Kemaro's doubled speed, a five-frame Move loop, enough HP to survive Kemaro repeatedly, and melee in his action mix. The rest of the chain is turn order. A 360-vsync window is shorter than a round of command input, so the melee has to come in the same round as the Kemaro, directly after it. A Spirit action by another member in between (~230 vsyncs) was enough to close the window: the approach that followed arrived.
 
 The `+0x21D = 8` Kemaro writes also explains Gaza 2's doubled speed scale: the commit keeps `8` and resets anything else to `4` (`FUN_8004AD80`), so once Kemaro has hit him he stays at 8 for the rest of the fight.
 
@@ -629,10 +629,10 @@ Verification: `autorun_gaza2_approach_fix_verify.lua` pokes the nine words into 
 <a id="engine-port-note"></a>
 ### Port
 
-The engine walks, and cannot reproduce this park.
+In the port an approach always reaches its target, so this park cannot occur.
 
 - **Range.** The live host's `range_check` computes the retail law (`World::battle_range_metric`, the `FUN_8004E2F0` port).
-- **Drive.** `World::tick_battle_locomotion` is the `FUN_80047430` root-motion term: the clip's entry speed `+0xC` when a committed clip carries one, else the captured Move-drive fallback. It runs in every approach state whether or not a clip is playing - the engine-native form of the patch's guard - so an approach always closes. The attacker strikes and stays where it struck ([`battle-action/port.md`](battle-action/port.md#where-an-action-leaves-its-combatants)).
+- **Drive.** `World::tick_battle_locomotion` is the `FUN_80047430` root-motion term: the clip's entry speed `+0xC` when a committed clip carries one, else the captured Move-drive fallback. It runs in every approach state whether or not a clip is playing, so an approach always closes. The attacker strikes and stays where it struck ([`battle-action/port.md`](battle-action/port.md#where-an-action-leaves-its-combatants)).
 - **Sub-unit motion.** Retail's `>> 0xF` floors once per battle frame. The port ticks once per vsync and spreads each battle frame's total over its ticks (`motion::RootMotionCarry`, over the frames `World::battle_frame_id` names - two vsyncs unless a replay installs another step, see [the battle frame step](battle-stage-camera/camera-action-shots.md#the-battle-frame-step-is-the-frames-own-cost)). The strike loop's swing drift (`0x801E386C..0x801E3994`) takes the same carry. A per-tick floor would drop any axis moving under a unit per vsync (a strike at heading `142` would drift straight along `z`).
 - **Monster routing.** Every `FUN_80050E2C` call site in the action state machine - the `0x20` / `1` pair in `0x14`, the walk in `0x15`, the close-in in `0x16`, the capture takedown's walk, the `0x22` knockout taunt - runs the tag search over the monster's installed action table (`battle_action::monster_action_by_tag`, fed by `World::battle_monster_action_tags`). The 180 records without tag `0x20` take `0x19` as in retail; the six that carry one play their own pre-approach and close-in clips.
 - **Positions are re-derived every frame.** The separation pass measures overlap on each actor's `+0x3C` / `+0x40` pair, so that pair must track the live position as retail's does, on every frame the body is drawn (an undrawn body keeps its last pair, [the body pair](battle-action/port.md#where-an-action-leaves-its-combatants)). Holding it still for the length of an action pushes overlapping party members apart indefinitely and leaves a monster's approach measured against a stale target (seen on Zora in `taiku` and Rogue in `rugi`).
@@ -643,4 +643,4 @@ Tests: the disc-gated `boss_approach_disc` (`engine-shell`) fights both of those
 
 ### The knockout taunt
 
-On the way into the Done band (`0x801E5594..0x801E5658`), a monster whose attack has left its target at zero HP searches its action table for tag `0x22`. While at least one party member still stands, it stages that entry with the stage latch `+0x1DC |= 2`. The wiping blow therefore plays no taunt, and 166 of the 186 records carry no `0x22` entry. Port: `attack::stage_ko_taunt`.
+On the way into the Done band (`0x801E5594..0x801E5658`), a monster whose attack has left its target at zero HP searches its action table for tag `0x22`. While at least one party member still stands, it stages that entry with the stage latch `+0x1DC |= 2`. The blow that defeats the last party member therefore plays no taunt, and 166 of the 186 records carry no `0x22` entry. Port: `attack::stage_ko_taunt`.
