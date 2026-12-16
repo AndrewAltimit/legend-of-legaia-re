@@ -81,6 +81,7 @@ impl LegaiaMinigames {
         // choreography ANM bundle (PROT 1229) - decoded here so the page can
         // render the floor with the retail dancers actually dancing.
         self.dance_bodies = self.load_dance_bodies();
+        self.dance_visible_memo = Default::default();
         let dance_json = match self.dance_chart() {
             Some(c) => format!(
                 r#"{{"ok":true,"rows":{},"beats":{},"art":{},"body":{},"sfx":{}}}"#,

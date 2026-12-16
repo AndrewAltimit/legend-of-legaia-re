@@ -2,6 +2,8 @@
 
 Part of the [key function directory](../functions.md) - the conventions for reading these tables (bare hex = function entry, `0x`-prefixed = data / instruction, overlay-VA caveats) are on the [index page](../functions.md#how-to-use-this-page).
 
+Functions that build and submit GPU primitives, play ANM animation and draw dialogue text.
+
 ## Renderer
 
 | Address | Role |
@@ -12,7 +14,7 @@ Part of the [key function directory](../functions.md) - the conventions for read
 | `80029888` | **Shatter renderer**, front half - the sibling of `FUN_8002735C` over the same `DAT_8007326C` table, entered while a body's `+0x7A` is non-zero with `a3 = row[+8] << 16 \| +0x7A`. Offsets the vertices by the `0x8007BE60` row, builds the per-triangle spin `RotMatrix(v << 4, 0, v << 4)` (scaled by `0x1000 - v` under flag `0x40000`) and hands each primitive to `FUN_80029DD8`. Its only colour op is `DPCS` (far colour from `param_2`, `IR0` from `param_3`); no GTE light op. [details](../../subsystems/renderer.md#the-shatter-renderer-fun_80029888--fun_80029dd8). `see ghidra/scripts/funcs/80029888.txt`. |
 | `8005B648` | PsyQ `SetLightMatrix` - writes the GTE light matrix `L` into control registers cr8-12 (`ctc2 .., 0x4000/0x4800/0x5000/0x5800/0x6000`). The matrix is populated on the field path but never consumed there (no `NC*` op runs); its only readers are the world-map slot-4 mesh handlers. |
 | `8005B678` | PsyQ `SetColorMatrix` - writes the GTE light-colour matrix `LC` into control registers cr16-20 (`ctc2 .., 0x8000/0x8800/0x9000/0x9800/0xA000`). Same story as `FUN_8005B648`: consumed only by the `NCCS`/`NCCT` sites in the world-map slot-4 handlers (`FUN_8004409C` / `FUN_8004423C` / `FUN_80044434` / `FUN_800445B0`) - the only GTE light ops in the game. |
-| `8001ADA4` | **Per-actor RENDER dispatcher** (2456 bytes). Switch on `actor[+0x56]` (render mode 1..0xB). Case 4 (multi-target) dispatches on `actor[+0x9e]`: bit `0x4000` -> `FUN_8002A5A4`, bit `0x2000` -> `FUN_801CFA48` (overlay-resident), else `FUN_80028158`. Case 5 (full TMD) iterates the mesh chain at `actor[+0x44]` and forks on `actor[+0x42]` (`bne` at `0x8001B454`): the far arm is `FUN_8002735C`, the near one `FUN_80029888` when `actor[+0x7A] != 0` and `FUN_80043390` otherwise. Case `0xB` is the ocean CLUT-walk emitter. Called 6x per frame through `FUN_8001D140`. [details](#8001ada4-writes-the-gte-light-matrix-inline) |
+| `8001ADA4` | **Per-actor RENDER dispatcher** (2456 bytes). Switch on `actor[+0x56]` (render mode 1..0xB). Case 4 (multi-target) dispatches on `actor[+0x9e]`: bit `0x4000` -> `FUN_8002A5A4`, bit `0x2000` -> `FUN_801CFA48` (overlay-resident), else `FUN_80028158`. Case 5 (full TMD) iterates the mesh chain at `actor[+0x44]` and forks on `actor[+0x42]` (`bne` at `0x8001B454`): the far arm is `FUN_8002735C`, the near one `FUN_80029888` when `actor[+0x7A] != 0` and `FUN_80043390` otherwise. Case `0xB` is the ocean CLUT-walk emitter. Called 6x per frame through `FUN_8001D140`. [details](#8001ada4-and-the-gte-light-matrix) |
 | `80017EC8` | **Tile-window background render pass.** `(cx, cz, sx, sz)`. Sets the scroll-origin globals `_DAT_1F8003F8 = sx` / `_DAT_1F8003FA = sz`, re-latches the region-attribute mask via `FUN_800180EC` (one of the re-centres the mask latches at - [field-locomotion](../../subsystems/field-locomotion/trigger-block.md#the-region-type-mask-is-a-latch)), then walks a tile window centred on `(cx, cz)` (`cx - 0xF + i`, `cz - 0xD + j`) emitting one per-cell background draw each. The engine renders field/board backgrounds through its own wgpu path, so this GP0 tile emission is not ported - scope row `[render_pipeline]` in `scripts/ci/port-catalog-ignore.toml`, not a worklist gap. `see ghidra/scripts/funcs/80017ec8.txt`. |
 | `8001D140` | Tiny stack-swap wrapper (`_DAT_1F8002BC = scratch; jal FUN_8001ADA4`). Called 6x per frame from `FUN_80016444` against `_DAT_8007C34C..0x36C` - the render-pass counterpart to the tick-pass `FUN_8002519C`. |
 | `8002519C` | Per-frame actor-list TICK iterator (328 bytes). Walks the linked list, calls `actor[+0x0c]` (tick fn). Called 5x per frame from `FUN_80016444` against actor lists at `_DAT_8007C34C..0x36C` (different render passes). Distinct from `FUN_8001D140` (render pass). |
@@ -149,14 +151,16 @@ Per-frame substeps of `FUN_801D1344`, the player actor's tick in the field overl
 | `FUN_801F1E48` (field overlay 0897) | Incense wear-off notice, reached when `FUN_801D0B90`'s tail sees the Incense window hit zero: it stores record `0x801F2278` (kind `0x0B`), locks the player (`+0x10 |= 0x80000`) and spawns the submode driver, whose slot `0x32` is this routine - window record 16, confirm plays cue `0x20`, hide, hand back. The walk tick's one caller `FUN_801D1344` (`0x801D16EC`) runs on field and overworld alike. Port `engine-core::incense_notice`. |
 | `FUN_801D1BA0` (dialog overlay) | Vertical-step physics for the active actor. Computes `step = DAT_1F800393 * 0xC` (halved when actor flag `0x2000` is set), clamps Y delta by ground-collision via `FUN_801D1878`, and writes back to `actor[+0x16]`. Also resolves the special "frozen drop" path when `actor[+0x9E] == 0`. |
 | `FUN_801D9D30` (dialog overlay) | Camera-shake jitter. Subtracts cached camera offsets, then if `_DAT_8007B630 != 0` calls the LCG RNG (`func_0x80056798`) twice to seed new shake offsets at `DAT_801C6EA4 + 0x18/0x1C`, masked against `0xFFFFFF >> (0x15 - amplitude)` (= `(1 << (amplitude + 3)) - 1` for `1..=0x15` - the window *grows* with amplitude). X is centered (`- (mask+1)>>1`); Y is half-range and negated (upward-only). Ported as `engine-camera::battle_camera::apply_shake`; also duplicated verbatim as the tail of `FUN_801DB510`. |
-| `FUN_801DB510` (dialog overlay) | Per-frame camera mover + shake - the **same function** as the cutscene overlay's copy (dumps instruction-identical; the "actor sprite emitter" reading is falsified). Moves the typed param table at `0x801F2798`/`0x801F2804` toward the op-`0x45` staged targets; the capture-pinned glide law lives in [`subsystems/cutscene.md`](../../subsystems/cutscene.md). The static `srav` right-shift step belongs to the follow/scroll modes (`DAT_8007B607>>4 == 5` eases `_DAT_80089118/80089120`), not the opening-chain glides. Tail = the `FUN_801D9D30` shake. Ported as `engine-camera::camera_mover`; a host draws the globals it writes (`frame_step::scripted_view`). Only the *menu* overlay hosts different code at this VA (overlays alias). |
+| `FUN_801DB510` (dialog overlay) | Per-frame camera mover + shake - the **same function** as the cutscene overlay's copy (dumps instruction-identical; the "actor sprite emitter" reading is falsified). Moves the typed param table at `0x801F2798`/`0x801F2804` toward the op-`0x45` staged targets; the capture-pinned glide rule is in [`subsystems/cutscene.md`](../../subsystems/cutscene.md). The static `srav` right-shift step belongs to the follow/scroll modes (`DAT_8007B607>>4 == 5` eases `_DAT_80089118/80089120`), not the opening-chain glides. Tail = the `FUN_801D9D30` shake. Ported as `engine-camera::camera_mover`; a host draws the globals it writes (`frame_step::scripted_view`). Only the *menu* overlay hosts different code at this VA (overlays alias). |
 | `FUN_801DE234` (dialog overlay) | Tile-collision bitmask builder. Iterates `func_0x80017FBC(idx, x_tile, y_tile)` until it returns 0, ORing `1 << (hit[+4] & 0x1F)` into `_DAT_8007B8F4`. Used by the actor's footprint test gated on flag `0x400000`. |
 
 ## Function details
 
 Full write-ups for the rows above whose detail outgrew a table cell. Linked from each section table by **[details ↓]**.
 
-### `8001ADA4` writes the GTE light matrix inline
+<a id="8001ada4-writes-the-gte-light-matrix-inline"></a>
+
+### `8001ADA4` and the GTE light matrix
 
 The dispatcher's case-5 arm stages GTE control registers 8..12 - the light
 matrix - directly, with `ctc2` at `0x8001B34C..0x8001B368`, rather than through
@@ -351,7 +355,9 @@ resolve into; parser `legaia_actor_formats::character_pack::field_locomotion_anm
 [`docs/formats/anm.md`](../../formats/anm.md#disc-source---the-party-locomotion-bundle-prot-0874-1).
 And **§2 → an asset `pack` whose entries are each uploaded to VRAM via `FUN_800198e0` - the field-character texture atlas** (3 pages at texpage `(832,256)` + per-character CLUTs on row 478; see [`docs/formats/character-mesh.md` § Textures (field form)](../../formats/character-mesh.md#textures-field-form) and the parser `legaia_actor_formats::field_char_textures`). It then applies the post-install group-count cap (`entry[+0x08] = 10`) to `DAT_8007C018[0..2]` and dispatches the equipment-conditional patch into `FUN_8001EBEC`.
 
-#### The model-pack registrar at `0x8001EAFC` is unclamped
+<a id="the-model-pack-registrar-at-0x8001eafc-is-unclamped"></a>
+
+#### Model-pack registrar at `0x8001EAFC`
 
 The block at `0x8001EAFC` re-seeds the scene model-bank base and installs the
 pack's TMDs. It reads the pack pointer with `lw a0,0x6BC(gp)`, takes the member
@@ -359,7 +365,7 @@ count straight off `+0x00` (`lw v0,0x0(a0)` at `0x8001EB10`), and loops
 `jal 0x80026B4C` at `0x8001EB4C` with `a0 = pack + pack[1+i]*4` while
 `i < count` - no comparison against the pointer table's capacity anywhere.
 
-Two facts make that worth naming. The block is reached on **all three** arms of
+The block is reached on **all three** arms of
 the fork at `0x8001E900` / `0x8001EA54`, so nothing in the function's own frame
 keeps it away from a stale pointer; and `*(gp+0x6BC)` reads as another
 allocation in every catalogued battle state, because the battle load reuses the

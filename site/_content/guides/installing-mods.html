@@ -1,64 +1,36 @@
 <header class="page-header">
   <div class="breadcrumb"><a href="../index.html">home</a> &middot; guides &middot; installing mods</div>
   <h1>Installing and using mods</h1>
-  <p class="lede">A mod for the port is an <strong>expansion pack</strong> (new content the engine loads beside your disc) or a <strong>disc patch</strong> (a change to your disc's own data: a randomizer seed, a translation, new textures). Both go in the same way on the desktop and in the browser: drop the file on the launcher or on the play page, or pick it with a button. Neither ever contains game data, so you always need your own Legend of Legaia disc image - and mods are made for the USA disc (<code>SCUS-94254</code>). The launcher does not lay a disc patch over the French, German, Italian or Spanish disc, and expansion packs are untested on one (<a href="../reference/pal-builds.html#what-works">PAL builds</a>).</p>
+  <p class="lede">To install a mod, drop its file on the desktop launcher or on the browser play page. This guide covers the kinds of mod, the launcher's Mods page, the play page's Mods panel, and using several mods together.</p>
 </header>
 
-<section class="doc-section" id="kinds" data-doc="the-kinds-of-mod">
-  <h2>The kinds of mod</h2>
-  <div class="card-grid cols-2">
-    <div class="card">
-      <div class="card-title">Expansion pack <code>.lxpack</code></div>
-      <div class="card-body">Adds maps, quests, fights, trading cards and game modes. Plays in the port only, desktop and browser. Made with the <a href="../tooling/expansion-workbench.html">expansion workbench</a>.</div>
-    </div>
-    <div class="card">
-      <div class="card-title">Disc patch <code>.ppf</code></div>
-      <div class="card-body">Changes the disc's own data. Plays in the port, in any emulator and on a console. Made with the <a href="../tooling/rom-patcher.html">ROM patcher</a> or <code>legaia-patcher</code>.</div>
-    </div>
-  </div>
+<section class="doc-section" id="kinds" data-doc="kinds-of-mod">
+  <h2>Kinds of mod</h2>
   <table>
-    <thead><tr><th>Kind</th><th>File</th><th>What it changes</th></tr></thead>
+    <thead><tr><th>Kind</th><th>File</th><th>What it changes</th><th>Where it plays</th></tr></thead>
     <tbody>
-      <tr><td>Expansion pack</td><td><code>.lxpack</code> (or a pack folder)</td><td>Adds maps, quests, fights, cards and game modes; can change who the party is</td></tr>
-      <tr><td>Disc patch</td><td><code>.ppf</code></td><td>The disc's own data: a randomizer seed, a translation, textures</td></tr>
-      <tr><td>Translation pack</td><td><code>.yaml</code></td><td>The game's text in another language; becomes a disc patch</td></tr>
-      <tr><td>Texture pack</td><td><code>.pack.json</code></td><td>Replacement images; becomes a disc patch</td></tr>
+      <tr><td>Expansion pack</td><td><code>.lxpack</code> (or a pack folder)</td><td>Adds maps, quests, fights, trading cards and game modes; can change who the party is</td><td>The port, desktop and browser</td></tr>
+      <tr><td>Disc patch</td><td><code>.ppf</code></td><td>The disc's own data: a randomizer seed, a translation, textures</td><td>The port, emulators and consoles</td></tr>
+      <tr><td>Translation pack</td><td><code>.yaml</code></td><td>The game's text in another language</td><td>Make a disc patch from it first</td></tr>
+      <tr><td>Texture pack</td><td><code>.pack.json</code></td><td>Replacement images</td><td>Make a disc patch from it first</td></tr>
     </tbody>
   </table>
-  <p>A translation pack and a texture pack are what a disc patch is made from: the ROM patcher applies them to your disc and gives back a patched disc and a <code>.ppf</code>. To play one in the port, make the patch first (<a href="#translations">below</a>).</p>
+  <p>Mods contain no game data, so you also need your own disc image. They are made for the USA disc (<code>SCUS-94254</code>). The launcher does not apply a disc patch to the French, German, Italian or Spanish disc, and expansion packs are untested on those (<a href="../reference/pal-builds.html#what-works">PAL builds</a>).</p>
+  <p>You can make expansion packs with the <a href="../tooling/expansion-workbench.html">expansion workbench</a>, and disc patches with the <a href="../tooling/rom-patcher.html">ROM patcher</a> or <code>legaia-patcher</code>.</p>
 </section>
 
 <section class="doc-section" id="desktop" data-doc="on-the-desktop">
   <h2>On the desktop</h2>
-  <p>The launcher (the <em>Legend of Legaia</em> program, or <code>legaia-engine</code> with no subcommand) takes every kind of mod the same way: <strong>drop the file on its window</strong>, or pick it with a button. While a file is dragged over the window, the help box says what dropping it will do.</p>
-
-  <h3 id="mods-page">The Mods page</h3>
-  <figure class="screenshot">
-    <img src="../img/guides/launcher-mods-page.png" width="960" height="720" alt="The launcher with its Mods page open in the right column: under Expansion packs on, Sample Expansion Pack 0.2.0 marked On 1 and Harder Climb 1.0.0 marked On 2; under Installed, off, a note that no other packs are installed, then the Add a pack and Open packs folder rows; under Disc patches, a note to drop a .ppf. The help box on the left says the pack Harder Climb was installed in the packs folder." loading="lazy">
-    <figcaption>The launcher's Mods page with two packs on: the sample pack, and a small add-on that requires it and so loads after it.</figcaption>
-  </figure>
-  <p><em>Mods...</em> on the launcher opens the <strong>Mods page</strong> in the right column:</p>
-  <ul class="bullets">
-    <li><strong>Expansion packs on</strong>, in your order (<em>On 1</em>, <em>On 2</em>). <code>Enter</code> turns one off; <code>Shift+Up</code> / <code>Shift+Down</code> (L2 / R2 on a controller) moves it in the order.</li>
-    <li><strong>Installed, off</strong>: every other pack found. <code>Enter</code> turns one on, after the packs already on.</li>
-    <li><strong>Add a pack...</strong> (a file dialog) and <strong>Open packs folder</strong> (made if it is not there yet).</li>
-    <li><strong>Disc patches</strong>: your own disc when a patched copy is in use, every patched copy with its size, and <em>Remove N unused copies</em>.</li>
-  </ul>
-  <p><code>Delete</code> removes the focused installed pack or patched copy, and only on a second press: the first says what would go and how much space it frees. The disc in use, and a pack that came with the game or lives outside the packs folder, are never removed here. When the packs on cannot play together, the page and the help box name each clash.</p>
-  <figure class="screenshot">
-    <img src="../img/guides/launcher-mods-clash.png" width="960" height="720" alt="The launcher's Mods page with a third pack, Clashing Lines, turned on: all three show On 1 to On 3, a line under them reads Clash: sample and clash both define dialog.toml: lines.guide_intro, and the help box says These packs cannot play together, naming the same clash." loading="lazy">
-    <figcaption>A pack that redefines a line of the sample pack: the set is refused before the game starts, with the clash named.</figcaption>
-  </figure>
+  <p>Start the launcher (<em>Legend of Legaia</em>, or <code>legaia-engine</code> without a subcommand) and drop the mod's file on its window. While you drag, the help box says what dropping the file will do.</p>
 
   <h3 id="desktop-packs">Expansion packs</h3>
-  <ol class="steps steps-vertical">
-    <li><b>Drop the <code>.lxpack</code></b><span>on the launcher, or use <em>Add a pack...</em> on the Mods page.</span></li>
-    <li><b>It is checked</b><span>with the validator the game runs. A pack with errors is refused and the help box lists the first few; a good one shows on the button by its short name (<em>Pack: Sample</em>).</span></li>
-    <li><b>It is installed</b><span>A bundle dropped from elsewhere (your Downloads folder) is copied into the <strong>packs folder</strong> as <code>&lt;id&gt;.lxpack</code>, so it keeps working after the download is gone; a newer version of the same pack replaces the older one. A pack <em>folder</em> is read where it is, so a creator's edits show.</span></li>
-    <li><b>It is turned on</b><span>after any packs already on; the button names the first and how many more are on (<em>Pack: Sample +1</em>).</span></li>
-    <li><b>Play</b><span>New Game and Continue now play with the packs on, and the choice is remembered. A pack is turned off on the Mods page; <code>Delete</code> or a right-click on the <em>Mods</em> button turns them all off.</span></li>
+  <ol>
+    <li>Drop the <code>.lxpack</code> on the launcher, or choose <em>Mods...</em>, then <em>Add a pack...</em>.</li>
+    <li>The launcher checks the pack. If it has errors, the launcher refuses it and lists the first few. Otherwise it copies the pack into the packs folder and turns it on. The <em>Mods...</em> button then shows the pack's name, for example <em>Pack: Sample</em>, or <em>Pack: Sample +1</em> when a second pack is on.</li>
+    <li>Press <em>Play</em>. New Game and Continue use the pack, and the launcher remembers the choice.</li>
   </ol>
-  <p>The packs folder is <code>packs/</code> inside the folder the <em>Saves folder</em> button opens:</p>
+  <p>To turn one pack off, use the Mods page below. To turn all packs off, press <code>Delete</code> on the <em>Mods</em> button or right-click it.</p>
+  <p>The packs folder is <code>packs/</code> inside the folder that the <em>Saves folder</em> button opens:</p>
   <table>
     <thead><tr><th>System</th><th>Saves folder</th></tr></thead>
     <tbody>
@@ -67,105 +39,147 @@
       <tr><td>macOS</td><td><code>~/Library/Application Support/legaia-engine</code></td></tr>
     </tbody>
   </table>
-  <p>Copying an <code>.lxpack</code> or a pack folder into <code>packs/</code> by hand works too, and <code>legaia-engine packs</code> lists what is there. While the game runs, dropping a pack on the game window switches to it in place (not during a fight, a movie or an open menu), and the <code>F12</code> Tools page's <em>Expansion pack</em> row does the same.</p>
+  <p>An installed pack is stored there as <code>&lt;id&gt;.lxpack</code>, so you can delete the downloaded file, and installing a newer version replaces the older one. You can also copy an <code>.lxpack</code> or a pack folder into <code>packs/</code> yourself. A pack folder that you drop on the launcher is not copied; it is read from where it is, so later edits to it take effect. <code>legaia-engine packs</code> lists the packs found. The packs included with the release are listed after yours.</p>
+  <p>To change packs while the game runs, drop one on the game window or use the <em>Expansion pack</em> row on the <code>F12</code> Tools page. This does not work during a fight, a movie or an open menu.</p>
+
+  <h3 id="mods-page">The Mods page</h3>
+  <p><em>Mods...</em> on the launcher opens the Mods page:</p>
+  <figure class="screenshot">
+    <img src="../img/guides/launcher-mods-page.png" width="960" height="720" alt="The launcher with its Mods page open in the right column: under Expansion packs on, Sample Expansion Pack 0.2.0 marked On 1 and Harder Climb 1.0.0 marked On 2; under Installed, off, a note that no other packs are installed, then the Add a pack and Open packs folder rows; under Disc patches, a note to drop a .ppf. The help box on the left says the pack Harder Climb was installed in the packs folder." loading="lazy">
+    <figcaption>The Mods page with two packs on: the sample pack, and an add-on that requires it and so loads after it.</figcaption>
+  </figure>
+  <ul class="bullets">
+    <li><em>Expansion packs on</em> lists the active packs in load order (<em>On 1</em>, <em>On 2</em>). <code>Enter</code> turns a pack off. <code>Shift+Up</code> and <code>Shift+Down</code> (L2 and R2 on a controller) change the order.</li>
+    <li><em>Installed, off</em> lists the other packs. <code>Enter</code> turns one on, after the packs that are already on.</li>
+    <li><em>Add a pack...</em> opens a file dialog, and <em>Open packs folder</em> opens the folder, creating it if needed.</li>
+    <li><em>Disc patches</em> lists your own disc, each patched copy with its size, and <em>Remove N unused copies</em>.</li>
+  </ul>
+  <p><code>Delete</code> removes the selected pack or patched copy. The first press says what will be removed and how much space it frees, and the second press removes it. You cannot remove the disc in use, the packs that came with the game, or a pack outside the packs folder.</p>
 
   <h3 id="disc-patches">Disc patches</h3>
-  <ol class="steps steps-vertical">
-    <li><b>Drop the <code>.ppf</code></b><span>on the launcher, or press <em>Choose disc...</em> (<em>Change disc...</em>) and pick it: the dialog takes patches as well as disc images.</span></li>
-    <li><b>It is applied to a copy</b><span>The launcher copies your disc into the <code>patched/</code> folder beside <code>packs/</code>, applies the patch there, checks the result like any disc you choose, and makes the copy the disc to play. Your own disc image is only read.</span></li>
-    <li><b>Go back</b><span>with a right-click on <em>Change disc...</em>: your original is the disc it offers back. A second patch always goes onto the original, never on top of an earlier patch's copy.</span></li>
-    <li><b>Clean up</b><span>on the Mods page: each copy is a full disc, about 470&nbsp;MB, so after a new patch the help box says how many older copies there are and what they hold. Nothing is deleted until you press <code>Delete</code> twice on a copy, or <code>Enter</code> twice on <em>Remove N unused copies</em>.</span></li>
+  <ol>
+    <li>Drop the <code>.ppf</code> on the launcher, or pick it with <em>Choose disc...</em> (<em>Change disc...</em>).</li>
+    <li>The launcher makes a patched copy of your disc in the <code>patched/</code> folder beside <code>packs/</code>, checks it, and uses it as the disc to play. It does not change your own disc image.</li>
+    <li>To return to your own disc, right-click <em>Change disc...</em>.</li>
   </ol>
+  <p>A new patch is always applied to your original disc, not to an earlier patched copy. Each copy takes about 470&nbsp;MB, so after a new patch the launcher says how many older copies there are. Remove them on the Mods page by pressing <code>Delete</code> twice on a copy, or <code>Enter</code> twice on <em>Remove N unused copies</em>.</p>
   <figure class="screenshot">
     <img src="../img/guides/launcher-mods-patched.png" width="960" height="720" alt="The launcher's Mods page with two patched copies: under Disc patches, a Your own disc row marked Unpatched, the copy in use marked In use, another copy marked 445 MB, and a Remove 1 unused copy row marked 445 MB in orange." loading="lazy">
-    <figcaption>Two patched copies: the one in use, and an older one the page offers to remove.</figcaption>
+    <figcaption>Two patched copies: the one in use, and an older one that can be removed.</figcaption>
   </figure>
-  <p>A patch made for another disc is refused before anything is written: one that writes past the end of your image, carries a validation block that does not match, or does not come out as a Legend of Legaia (USA) disc. From a terminal, <code>legaia-patcher verify --input &lt;your disc&gt; --patch &lt;file.ppf&gt; --output &lt;copy.bin&gt;</code> makes the same copy.</p>
+  <p>The launcher refuses a patch made for another disc before it writes anything. It checks that the patch does not write past the end of your image, that its validation block matches, and that the result is a Legend of Legaia (USA) disc.</p>
+  <p>From a terminal, <code>legaia-patcher verify --input &lt;your disc&gt; --patch &lt;file.ppf&gt; --output &lt;copy.bin&gt;</code> makes the same copy, and <code>legaia-engine play-window --disc &lt;copy.bin&gt;</code> plays it.</p>
 </section>
 
 <section class="doc-section" id="browser" data-doc="in-the-browser">
   <h2>In the browser</h2>
-  <p>On the <a href="../play.html">play page</a>, the <strong>Mods</strong> panel (its button is in the row above the picture) holds both kinds of mod, with a line at the top naming every mod that is on. <strong>Dropping a file anywhere on the page</strong> routes it the way the launcher does: an <code>.lxpack</code> to the expansion packs, a <code>.ppf</code> to the disc patch, a save or memory card to the saves, a disc image to the disc.</p>
+  <p>On the <a href="../play.html">play page</a>, drop the mod's file anywhere on the page, or open the <em>Mods</em> panel above the picture. A line at the top of the panel names every mod that is on.</p>
 
   <h3 id="browser-packs">Expansion packs</h3>
+  <ol>
+    <li>Load your disc.</li>
+    <li>Drop the <code>.lxpack</code> on the page, or choose it with <em>Install another pack</em>. The page checks it, adds it to this browser's pack library and turns it on.</li>
+  </ol>
+  <p>The library keeps your packs between visits, but every visit starts with no pack on. The panel shows each pack's cover, version and authors, says when a pack needs or conflicts with another one, and gives the load order and any settings that one pack overrides in another. Its buttons are:</p>
   <ul class="bullets">
-    <li>Load your disc first: a pack plays over it.</li>
-    <li><strong>Drop an <code>.lxpack</code></strong>, or pick one with <em>Install another pack</em>. It is checked, installed in this browser's pack library and turned on, beside any packs already on.</li>
-    <li>The library keeps installed packs between visits, each with its cover, version and authors, and says under a pack's row when it needs a pack you have not installed or conflicts with one you have.</li>
-    <li>Every visit starts with no pack on: a row's <em>Enable</em> adds it to the packs on, an enabled row's <em>Up</em> / <em>Down</em> change the order and its <em>Disable</em> turns it off, the card's <em>Disable</em> turns them all off, and <em>Remove</em> deletes a pack from the browser. A line over the list gives the load order and any overrides.</li>
+    <li><em>Enable</em> turns a pack on, and <em>Disable</em> on its row turns it off.</li>
+    <li><em>Up</em> and <em>Down</em> change the load order.</li>
+    <li><em>Disable</em> below the list turns every pack off.</li>
+    <li><em>Remove</em> deletes a pack from the browser.</li>
   </ul>
   <figure class="screenshot">
     <img src="../img/guides/play-mods-panel.png" width="898" height="618" alt="The play page's Mods panel: the line Active: expansion pack Sample Expansion Pack + Harder Climb + disc patch seed-12345.ppf; a load-order line naming sample then harder and the two settings harder overrides; the pack library with the sample pack and Harder Climb on, each with Up, Down and Disable, and Clashing Lines off with Enable; and the Disc patch section saying the randomizer seed is laid over the disc." loading="lazy">
-    <figcaption>The play page's Mods panel with two packs on and a randomizer seed laid over the disc.</figcaption>
+    <figcaption>The Mods panel with two packs on and a randomizer seed applied to the disc.</figcaption>
   </figure>
 
   <h3 id="browser-patches">Disc patches</h3>
-  <ul class="bullets">
-    <li><strong>Drop a <code>.ppf</code></strong>, or pick one with <em>Play a disc patch</em>, before or after loading the disc. The page lays the patch over your disc as it reads it: nothing is written, and no patched copy of the disc is made.</li>
-    <li>Choosing or removing a patch while a game runs restarts on the disc (the page asks first; export a save to keep your place). An expansion pack that was on stays on.</li>
-    <li>A patch is for this visit only: the next visit plays the disc as it is until you choose the patch again.</li>
-  </ul>
+  <p>Drop the <code>.ppf</code> on the page, or choose it with <em>Play a disc patch</em>, before or after you load the disc. The page applies the patch as it reads your disc, so it changes no file and makes no copy.</p>
+  <p>If a game is running, choosing or removing a patch restarts it. The page asks first, so that you can export a save. Expansion packs stay on. The patch lasts for this visit only, and you choose it again the next time.</p>
 
   <h3 id="pack-links">Opening a pack from a link</h3>
-  <p>A link of the form <code>play.html?pack=&lt;address of an .lxpack&gt;</code> offers that pack when the page opens. The page names the site the pack comes from and installs it only if you agree. The site hosting the file must allow other pages to read it; when it does not, the page says so, and downloading the file and dropping it on the page works instead.</p>
+  <p>A link of the form <code>play.html?pack=&lt;address of an .lxpack&gt;</code> offers that pack when the page opens. The page names the site the pack comes from and installs it only if you agree. Some sites do not let other pages read their files. In that case the page says so, and you can download the file and drop it on the page instead.</p>
 </section>
 
 <section class="doc-section" id="translations" data-doc="translations-and-texture-packs">
   <h2>Translations and texture packs</h2>
-  <p>Both become a disc patch first:</p>
-  <ol class="steps steps-vertical">
-    <li><b>Open the ROM patcher</b><span>(<a href="../tooling/rom-patcher.html">the page</a>) and pick your disc.</span></li>
-    <li><b>Choose what goes in</b><span>In <em>Language translation patch</em>, a shipped language or <em>Import my own pack</em> for a <code>.yaml</code>; in <em>Texture replacement</em>, import a texture pack (<code>.pack.json</code>). Randomizer options can join the same run.</span></li>
-    <li><b>Patch</b><span><em>Patch &amp; download</em> downloads the patched <code>.bin</code> and <code>.cue</code> for an emulator; <em>Download the patch (.ppf) to share</em> then gives the patch itself.</span></li>
-    <li><b>Play it</b><span>Drop the <code>.ppf</code> on the launcher or the play page.</span></li>
+  <p>To play a translation pack or a texture pack, make a disc patch from it:</p>
+  <ol>
+    <li>Open the <a href="../tooling/rom-patcher.html">ROM patcher</a> and choose your disc.</li>
+    <li>For a translation, use <em>Language translation patch</em> and choose one of the included languages, or <em>Import my own pack</em> for a <code>.yaml</code>. For textures, import the <code>.pack.json</code> under <em>Texture replacement</em>. You can add randomizer options to the same patch.</li>
+    <li>Press <em>Patch &amp; download</em>. This downloads the patched <code>.bin</code> and <code>.cue</code> for an emulator. <em>Download the patch (.ppf) to share</em> then gives you the patch.</li>
+    <li>Drop the <code>.ppf</code> on the launcher or the play page.</li>
   </ol>
-  <p>A translation imported with the relayout option grows the disc, which a <code>.ppf</code> cannot describe: play that one from the patched <code>.bin</code> itself, chosen as the disc. The whole translation workflow: <a href="translating.html">translating the game</a>.</p>
+  <p>A translation imported with the relayout option makes the disc larger, which a <code>.ppf</code> cannot describe. To play one, choose the patched <code>.bin</code> as the disc.</p>
+  <p>From a terminal, <code>legaia-patcher translate import --pack &lt;file.yaml&gt; --input &lt;disc&gt; --patch &lt;file.ppf&gt;</code> makes the translation patch. <a href="translating.html">Translating the game</a> covers translations in full.</p>
 </section>
 
 <section class="doc-section" id="several" data-doc="using-several-mods-at-once">
   <h2>Using several mods at once</h2>
+  <p>You can use several expansion packs together with one disc patch.</p>
+  <p>Two disc patches cannot be combined, because both may change the same bytes. To combine a randomizer seed, a translation and textures, choose all of them in one ROM patcher run, which gives a single patch.</p>
+
+  <h3 id="load-order">Load order</h3>
+  <p>Packs load in the order you set, except that a pack always loads after the packs it needs (its <code>requires</code> list). If two packs change the same setting, such as the XP curve or a multiplier, the later one applies, and the Mods page and the play page name the setting.</p>
+
+  <h3 id="clashes">Packs that clash</h3>
+  <p>Some packs cannot be used together, and the game does not start with them. The launcher and the play page name the problem:</p>
   <ul class="bullets">
-    <li><strong>Several expansion packs</strong> play together, with one disc patch under them.</li>
-    <li><strong>Load order.</strong> A pack that another one <code>requires</code> always loads first; otherwise the packs load in your order. A later pack wins a setting both set (the XP curve, a multiplier), and each override is named.</li>
-    <li><strong>Clashes.</strong> Two packs that define the same thing - the same quest, dialog line, card or map - cannot play together unless the later one <code>requires</code> the earlier (then it replaces that thing on purpose). The set is refused before the game starts with each clash named, and so is a set missing a pack one of them <code>requires</code>, or holding one another's <code>conflicts</code> names (<a href="../formats/expansion-pack.html#one-active-pack">how sets are merged</a>).</li>
-    <li><strong>Clashes by what they change.</strong> Two packs can also change the same part of the game under names of their own: both set the encounters of one scene, both put an art on the same arrows for one hero, or both put an entrance on the same tiles. That clashes the same way, and the message names the thing and both packs' entries (<em>a (battle.toml [[encounters]]) and b (battle.toml [[encounters]]) both change the encounters of scene "town01"</em>). When the later pack <code>requires</code> the earlier, its encounters replace the earlier pack's and two entrances are both kept, with a note; two arts on one input always clash. On the play page the pack's row says which pack it clashes with; on the Mods page a <em>Clash:</em> line does, and an <em>Override:</em> line names what a pack replaces.</li>
-    <li><strong>One party per set.</strong> When several packs on change who the party is, the last of them in load order gives the party and the others' are dropped; the Mods page and the play page say which (<a href="#party">below</a>).</li>
-    <li><strong>One disc patch at a time.</strong> Two patches made against the same disc can overwrite the same bytes, so they are not stacked. To combine a randomizer seed, a translation and textures, make them in <strong>one</strong> ROM patcher run, which gives one patch holding all of them.</li>
+    <li>Two packs define the same quest, dialog line, card or map.</li>
+    <li>Two packs change the same part of the game: the encounters of one scene, an art on the same arrows for one hero, or an entrance on the same tiles.</li>
+    <li>A pack needs another that is not on, or lists another in its <code>conflicts</code>.</li>
   </ul>
+  <figure class="screenshot">
+    <img src="../img/guides/launcher-mods-clash.png" width="960" height="720" alt="The launcher's Mods page with a third pack, Clashing Lines, turned on: all three show On 1 to On 3, a line under them reads Clash: sample and clash both define dialog.toml: lines.guide_intro, and the help box says These packs cannot play together, naming the same clash." loading="lazy">
+    <figcaption>A pack that defines a line of the sample pack again. The launcher refuses the set and names the clash.</figcaption>
+  </figure>
+  <p>The first two are allowed when the later pack lists the earlier one in <code>requires</code>. Its content and encounters then replace the earlier pack's, and an <em>Override:</em> line says so. Two entrances on the same tiles are both kept. Two arts on the same arrows always clash. <a href="../formats/expansion-pack.html#one-active-pack">How packs are merged</a> has the full rules.</p>
 </section>
 
 <section class="doc-section" id="party" data-doc="packs-that-change-the-party">
   <h2>Packs that change the party</h2>
-  <p>A pack with a <code>party.toml</code> (such as a play-as-Delilas pack) dresses the heroes in other models; its row on the Mods page and the play page says whom you will play as (<em>Plays as Gi (Vahn), Lu (Noa), Che (Gala)</em>) before the game starts. The change is made to the game's boot files, from your own disc, as the game starts with the pack:</p>
+  <p>A pack with a <code>party.toml</code> file, such as a play-as-Delilas pack, gives the heroes other models. The Mods page and the play page show who you will play as, for example <em>Plays as Gi (Vahn), Lu (Noa), Che (Gala)</em>. If several such packs are on, the last one in load order sets the party.</p>
+  <p>The change is made from your own disc when the game starts:</p>
   <ul class="bullets">
-    <li><strong>Desktop:</strong> it takes effect when the game starts with the pack on, and the launcher starts every game with the party of the packs on then (the original party when none has one). Inside a running game, a pack whose party differs from the one the game started with is not loaded in place (dropped on the window, or the <kbd>F12</kbd> Tools row): the notice says to quit and start again.</li>
-    <li><strong>Browser:</strong> enabling the pack asks first, then restarts the disc with the new party, ending the game in progress ("enter the game again"). Turning it off undoes it the same way: <em>Disable</em> (or a set without a party pack) asks, then loads the disc again with the original party. A workbench hot reload that adds, changes or drops <code>party.toml</code> does a full load the same way.</li>
+    <li>On the desktop, turn the pack on in the launcher before you press <em>Play</em>. If you load such a pack while the game runs, from the window or the <kbd>F12</kbd> Tools page, the game tells you to quit and start again.</li>
+    <li>In the browser, turning the pack on or off restarts the disc, which ends the game in progress. The page asks first. A hot reload from the workbench that adds, changes or removes <code>party.toml</code> does the same.</li>
   </ul>
-  <p>How a pack does it: <a href="modding-sdk.html#characters">the modding SDK</a>.</p>
+  <p><a href="modding-sdk.html#characters">The modding SDK</a> describes how to make such a pack.</p>
 </section>
 
 <section class="doc-section" id="saves" data-doc="saves-made-with-mods">
   <h2>Saves made with mods</h2>
   <ul class="bullets">
-    <li>A save made with a set of packs keeps the packs' progress under the first pack's id, so load it with the same packs on.</li>
-    <li>A save made with an expansion pack carries the pack's progress in a block of its own. Loaded without the pack, it says so and keeps that progress to write back on the next save (<a href="playing-expansion-packs.html#saves">saves and packs</a>).</li>
-    <li>A save made on a patched disc is an ordinary save and does not record which patch was on. Load it with the same patch to carry on the same run.</li>
-    <li>Desktop saves live in the saves folder whatever mods are on; browser saves live in the browser.</li>
+    <li>Load a save with the same packs on as when you made it. The packs' progress is stored in the save under the first pack's id.</li>
+    <li>If you load a save without its pack, the game tells you, and it keeps the pack's progress for the next save (<a href="playing-expansion-packs.html#saves">saves and packs</a>).</li>
+    <li>A save made on a patched disc is an ordinary save and does not record the patch. Use the same patch when you continue.</li>
+    <li>Mods do not change where saves are kept: the saves folder on the desktop, and the browser's storage on the play page.</li>
   </ul>
   <h3 id="save-editor">The save editor</h3>
+  <p>The <a href="../tooling/save-editor.html">save editor</a> opens a memory card or a single save and lets you change the money, the item counts, and each party member's level, EXP, HP, MP and base stats. It runs in the browser and uploads nothing.</p>
   <figure class="screenshot">
     <img src="../img/guides/save-editor.jpg" width="930" height="844" alt="The save editor with a raw memory card open: Opened memcard1.mcr: 1 Legend of Legaia save; 251 item names read from the disc and kept in this browser; the save's block, Vahn - 0:00:00, selected; then Money (casino coins 0, gold 500), Vahn's level, EXP, HP, MP and base stats as fields, and the start of the item slots, Slot 0: Healing Leaf" loading="lazy">
-    <figcaption>A memory card open in the save editor: pick a save, then change the money, each character's numbers and the items, each held to the game's own range.</figcaption>
+    <figcaption>A memory card open in the save editor. Choose a save, then change the money, each character's numbers and the items.</figcaption>
   </figure>
-  <p>The <a href="../tooling/save-editor.html">save editor</a> opens a memory card or a single save from any common emulator or card tool - raw cards (<code>.mcr</code>, <code>.mcd</code>, <code>.mc</code>, <code>.srm</code>, <code>.ps</code>, <code>.ddf</code>, <code>.mem</code>), DexDrive <code>.gme</code>, VGS <code>.vgs</code>, PSP / Vita <code>.vmp</code>, and single saves (<code>.mcs</code>, <code>.ps1</code>, <code>.psx</code>, <code>.mcb</code>, <code>.mcx</code>, <code>.pda</code>, PS3 <code>.psv</code>, raw blocks) - recognised by content, not extension. It runs in the browser; nothing is uploaded.</p>
-  <p>For each Legend of Legaia save it shows the money, each party member's level, EXP, HP, MP and base stats, and the item counts, held to the game's own limits. A value already out of range is flagged with a <em>Fix</em> button. An edit changes that value and the save's checksum (plus the load screen's preview of a level, HP or MP), and the page lists every change before the download. The download keeps the format you opened; you can pick another, a card as one save or a save as a card. <code>.vmp</code> and <code>.psv</code> files are signed by the console, so an edited one is downloaded as a raw card or a <code>.mcs</code> for an emulator instead.</p>
-  <p>Items are listed by number until the page has your disc: the item names are the game's text, so the site carries none and reads them from your own image. Pick your <code>.bin</code> under <em>Item names</em>, or the page uses the disc this browser already holds from the <a href="../tooling/rom-patcher.html">ROM patcher</a> or another page. Only the game's executable is read out of the image, and the names are kept in the browser (<em>Forget names</em> deletes them). A patched or translated disc gives the names it uses.</p>
-  <h3 id="delilas-coins">Coins lost to an older Delilas Challenge</h3>
-  <p>An older build of the Delilas Challenge broke the casino coin count when you cleared the course: instead of gaining 5000 coins, the bank went past the game's limit, read as 0 or negative, and stayed there. Patch your disc again with a current patcher, then open the card in the <a href="../tooling/save-editor.html#delilas-coins">save editor</a>. The coin count is flagged, and <em>Fix</em> takes off exactly what the broken clear added, leaving the coins you had plus the 5000 the clear was meant to pay; a count that this does not explain is set to the 9,999,999 maximum instead. Download the card and copy it back to where your emulator keeps its cards.</p>
+  <p>Values are limited to the game's own range, and a value that is already out of range has a <em>Fix</em> button. The page lists every change before you download. An edit changes only that value, the save's checksum, and the level, HP or MP shown on the load screen.</p>
+  <p>The editor recognises files by their content:</p>
+  <ul class="bullets">
+    <li>raw memory cards: <code>.mcr</code>, <code>.mcd</code>, <code>.mc</code>, <code>.srm</code>, <code>.ps</code>, <code>.ddf</code>, <code>.mem</code>;</li>
+    <li>DexDrive <code>.gme</code>, VGS <code>.vgs</code> and PSP / Vita <code>.vmp</code> cards;</li>
+    <li>single saves: <code>.mcs</code>, <code>.ps1</code>, <code>.psx</code>, <code>.mcb</code>, <code>.mcx</code>, <code>.pda</code>, PS3 <code>.psv</code> and raw blocks.</li>
+  </ul>
+  <p>The download keeps the format you opened, or you can choose another, including a card saved as a single save or the reverse. The console signs <code>.vmp</code> and <code>.psv</code> files, so after an edit those are downloaded as a raw card or a <code>.mcs</code> for an emulator.</p>
+  <p>Items are listed by number until the page can read their names from your disc. Choose your <code>.bin</code> under <em>Item names</em>; if you already loaded the disc on another page here, such as the <a href="../tooling/rom-patcher.html">ROM patcher</a>, the editor uses it. It reads only the game's executable, and it keeps the names in the browser until you press <em>Forget names</em>. A patched or translated disc gives the names it uses.</p>
+  <h3 id="delilas-coins">Casino coins and older Delilas Challenge patches</h3>
+  <p>In an older version of the Delilas Challenge, clearing the course damaged the casino coin count. The count should rise by 5000, but it went past the game's limit and then showed as 0 or a negative number. To repair a save:</p>
+  <ol>
+    <li>Patch your disc again with the current patcher.</li>
+    <li>Open the memory card in the <a href="../tooling/save-editor.html#delilas-coins">save editor</a> and press <em>Fix</em> beside the coin count. This restores the coins you had plus the 5000. If the count does not match this problem, it is set to the maximum of 9,999,999.</li>
+    <li>Download the card and copy it back to your emulator's memory-card folder.</li>
+  </ol>
 </section>
 
-<section class="doc-section" id="side-by-side" data-doc="desktop-and-browser-side-by-side">
-  <h2>Desktop and browser side by side</h2>
+<section class="doc-section" id="side-by-side" data-doc="desktop-and-browser-compared">
+  <h2>Desktop and browser compared</h2>
   <table>
     <thead><tr><th></th><th>Desktop launcher</th><th>Browser play page</th></tr></thead>
     <tbody>
@@ -176,7 +190,7 @@
       <tr><td>Reorder packs</td><td><code>Shift+Up</code> / <code>Shift+Down</code>, or L2 / R2</td><td><em>Up</em> / <em>Down</em></td></tr>
       <tr><td>Remove a patched copy</td><td><code>Delete</code> twice on its Mods row</td><td>No copy is made</td></tr>
       <tr><td>Add a disc patch</td><td>Drop it, or <em>Change disc...</em></td><td>Drop it anywhere, or <em>Play a disc patch</em></td></tr>
-      <tr><td>How a patch is applied</td><td>A patched copy in <code>patched/</code></td><td>Laid over the disc as it is read</td></tr>
+      <tr><td>How a patch is applied</td><td>A patched copy in <code>patched/</code></td><td>Applied as the disc is read</td></tr>
       <tr><td>How long a patch stays</td><td>Until you change disc</td><td>This visit</td></tr>
       <tr><td>Packs at once</td><td>Several; the last party change applies</td><td>Several; the last party change applies</td></tr>
       <tr><td>Pack from a link</td><td>No</td><td><code>?pack=&lt;url&gt;</code></td></tr>
@@ -184,16 +198,16 @@
   </table>
 </section>
 
-<section class="doc-section" id="trouble" data-doc="when-something-goes-wrong">
-  <h2>When something goes wrong</h2>
+<section class="doc-section" id="trouble" data-doc="troubleshooting">
+  <h2>Troubleshooting</h2>
   <table>
-    <thead><tr><th>What you see</th><th>Why</th><th>What to do</th></tr></thead>
+    <thead><tr><th>Message or symptom</th><th>Cause</th><th>What to do</th></tr></thead>
     <tbody>
-      <tr><td><em>... has N error(s) and was not loaded</em></td><td>The pack fails the validator</td><td>Tell the pack's author; the listed errors are what to fix</td></tr>
+      <tr><td><em>... has N error(s) and was not loaded</em></td><td>The pack fails the validator</td><td>Send the listed errors to the pack's author</td></tr>
       <tr><td><em>Needs id@version: not installed</em></td><td>The pack builds on another pack</td><td>Install that pack too</td></tr>
-      <tr><td><em>These packs cannot play together: a and b both define ...</em></td><td>Two packs define the same thing</td><td>Turn one off, or ask an author to <code>requires</code> the other</td></tr>
+      <tr><td><em>These packs cannot play together: a and b both define ...</em></td><td>Two packs define the same thing</td><td>Turn one off, or ask an author to add the other to <code>requires</code></td></tr>
       <tr><td><em>only one party applies: b's party.toml replaces a's</em></td><td>Two packs change the party</td><td>Reorder them, or keep one on</td></tr>
-      <tr><td><em>a (...) and b (...) both change the encounters of scene ...</em></td><td>Two packs change the same game data under different names</td><td>Turn one off, or ask an author to <code>requires</code> the other</td></tr>
+      <tr><td><em>a (...) and b (...) both change the encounters of scene ...</em></td><td>Two packs change the same game data under different names</td><td>Turn one off, or ask an author to add the other to <code>requires</code></td></tr>
       <tr><td><em>the party changes (...); quit and start again</em></td><td>A pack loaded into a running desktop game has another party</td><td>Quit to the launcher and start the game with that pack on</td></tr>
       <tr><td><em>was made for a different disc</em></td><td>The patch targets another disc or build</td><td>Use a patch made for the USA disc (<code>SCUS-94254</code>)</td></tr>
       <tr><td><em>Choose your own Legend of Legaia (USA) disc first</em></td><td>No unpatched disc is known yet</td><td>Choose your disc, then drop the patch again</td></tr>

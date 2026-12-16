@@ -1,10 +1,10 @@
-# Host drift: keeping three hosts running one engine
+# Host drift
 
-The port ships one engine behind three framebuffers. A feature wired into one
-host and not another is invisible in a diff, because no file holds two of the
-columns. This page is the reference for the gates that catch that class of
-defect, for what each gate cannot see, and for where each shared decision lives
-so a host does not re-spell it.
+The engine runs in three hosts: the native window, the browser play page and the
+browser minigames page. If a feature is connected in one host and not in another, a
+diff does not show it, because the hosts are in different files. This page describes
+the gates that find such differences, the limits of each gate, and where the code
+for each shared decision is.
 
 | Host | Crate | Driven by |
 |---|---|---|
@@ -15,24 +15,60 @@ so a host does not re-spell it.
 Both play hosts tick one `engine-session::BootSession`; the minigames page
 drives the `World`-free rules engines directly and holds no `World`.
 
+<a id="tier-1---reachability-does-a-screen-reach-both-hosts"></a>
+<a id="tier-1---reachability"></a>
+<a id="tier-2---paired-constants-do-paired-values-agree"></a>
+<a id="tier-2---paired-constants"></a>
+<a id="tier-3---simulation-do-both-hosts-feed-the-same-kernel"></a>
+<a id="tier-3---simulation"></a>
+<a id="tier-4---trait-override-symmetry"></a>
+<a id="tier-5---input-does-any-page-carry-its-own-keyboard-table"></a>
+<a id="tier-5---input"></a>
+<a id="tier-6---diagnostics-is-a-debug-draw-off-on-both-hosts"></a>
+<a id="tier-6---diagnostics"></a>
+<a id="tier-7---render-kernels-same-draw-list-same-kernel-every-surface"></a>
+<a id="tier-7---render-kernels"></a>
+<a id="tier-8---ownership-does-the-host-hold-the-engine-type-or-only-read-it"></a>
+<a id="tier-8---ownership"></a>
+<a id="tier-9---variant-coverage-does-each-host-answer-every-variant"></a>
+<a id="tier-9---variant-coverage"></a>
+<a id="tier-10---entry-symmetry-is-the-phase-armed-only-from-a-debug-key"></a>
+<a id="tier-10---entry-symmetry"></a>
+<a id="tier-11---frame-path-does-an-early-exit-skip-a-kernel-the-frame-still-draws"></a>
+<a id="tier-11---frame-path"></a>
+<a id="tier-12---content-do-two-paired-kernels-call-the-same-engine"></a>
+<a id="tier-12---content"></a>
+<a id="tier-13---boot-installs-does-the-pages-boot-install-what-the-native-boot-installs"></a>
+<a id="tier-13---boot-installs"></a>
+<a id="tier-14---save-routing-does-every-save-go-through-the-retail-screen"></a>
+<a id="tier-14---save-routing"></a>
+<a id="tier-15---engine-environment-reads"></a>
+<a id="tier-16---minigame-cues-key-the-live-spu"></a>
+<a id="tier-16---minigame-cues"></a>
+<a id="tier-17---page-state-the-gl-state-and-frame-order-the-page-owes"></a>
+<a id="tier-17---page-state"></a>
+
+## The tiers
+
+Most of the checks are *tiers*: numbered scans of the source code. Each tier
+reads the code of the hosts and looks for one kind of mismatch. The figure
+groups them by the question they help to answer.
+
 ```mermaid
 flowchart TD
-    F["A feature lands"] --> Q1{"Does each host reach it?"}
+    F["A feature is added"] --> Q1{"Does each host reach it?"}
     Q1 -->|"tiers 1, 8, 9, 10, 13"| Q2{"Do both feed it the same thing?"}
     Q2 -->|"tiers 2, 3, 4, 5, 12"| Q3{"Does each host run and draw it every frame?"}
     Q3 -->|"tiers 6, 7, 11, 14, 17"| Q4{"Do the two frames match?"}
     Q4 -->|"world state: frame-body trace; pixels and state on the built page: host pair"| OK["Parity"]
-    Q1 -.->|"absent on BOTH hosts"| R["no drift gate fails: reach export"]
+    Q1 -.->|"absent on both hosts"| R["no drift gate fails: reach export"]
 ```
 
-Every tier is a source scan. Each answers exactly one question and is silent
-about the rest, so a green suite is a floor, not host parity. Three checks run
-both hosts: the [frame-body trace](#output-level-the-frame-body-trace) and the
-[field image](#output-level-the-field-image), each in one process and without
-a renderer, and the [host pair](#the-host-pair-run), which
-runs the window and the built page and compares what each put on the screen.
+A tier does not run the engine, and each one answers a single question, so a
+passing suite does not prove that the hosts match. The checks under [Runs of both
+hosts](#runs-of-both-hosts) cover part of what the tiers cannot see.
 
-| Tier | Question | Declared in | Blind to |
+| Tier | Question | Declared in | Does not check |
 |---|---|---|---|
 | 1 reachability | does each `engine-ui` draw builder reach both hosts? | derived | arguments, runtime reach, screens whose kernel is not an `engine-ui` builder |
 | 2 paired constants | do two named constants carry one value? | `CONSTANT_PAIRS` | how the value is used, the space it lands in |
@@ -62,12 +98,39 @@ Waivers are in
 The script is an entry point over the `ui_host_drift` package beside it; which
 file holds which table is on [where the rows live](host-drift/gates.md).
 
+<a id="output-level-the-frame-body-trace"></a>
+<a id="output-level-the-field-image"></a>
+<a id="the-host-pair-run"></a>
+<a id="pairing-frames-what-a-screenshot-adds"></a>
+<a id="pairing-frames"></a>
+
+## Runs of both hosts
+
+Three checks run both hosts and compare the result.
+
+| Check | Compares | How it runs |
+|---|---|---|
+| [Frame-body trace](host-drift/frame-body-trace.md) | World state, frame by frame | Both hosts in one process, without a renderer |
+| [Field image](host-drift/host-pair.md) | The field's VRAM image, row by row | Both hosts in one process, without a renderer |
+| [Host pair](host-drift/host-pair.md) | World state and the pictures drawn | The native window and the built page, on one pad script |
+
+The host pair needs a disc, a built page and a display, so it is not a CI gate.
+Its results are on [what the host pair run has found](host-drift/host-pair-findings.md),
+and [pairing frames](host-drift/pairing-frames.md) covers screenshots.
+
+<a id="two-javascript-side-gates"></a>
+<a id="page-export-reach"></a>
+<a id="what-a-waiver-may-say"></a>
+<a id="waivers"></a>
+
+## Topic pages
+
 Related pages: [`shipped-bundle-freshness.md`](shipped-bundle-freshness.md)
 (the bundle a host actually runs), [`port-catalog.md`](port-catalog.md)
 (whether a ported function is reached at all),
 [`reach-triage.md`](reach-triage.md) (whether a ladder executes it).
 
-The topic pages under `docs/tooling/host-drift/`:
+The pages under `docs/tooling/host-drift/`:
 
 | Page | Covers |
 |---|---|
@@ -80,140 +143,40 @@ The topic pages under `docs/tooling/host-drift/`:
 | [The field image and the host pair run](host-drift/host-pair.md) | The field image check and the host pair run on the built page. |
 | [What the host pair run has found](host-drift/host-pair-findings.md) | The differences the host pair run has found and the cross-mesh blend merge. |
 | [Pairing frames](host-drift/pairing-frames.md) | What a screenshot adds, native children that die or hang, and frames paired against retail. |
-| [Shapes no tier fails on](host-drift/shapes.md) | Different inputs, clocks, missing draws, paper sharing and backwards readings. |
-| [Open differences](host-drift/open-differences.md) | The differences between the hosts still open. |
-| [Frame loop and clocks](host-drift/decisions-frame-loop.md) | Where the frame loop and clock decisions live. |
-| [Hotkeys, controllers, camera and menus](host-drift/decisions-input-menus.md) | Where host hotkeys, controllers, the camera, the title Continue screen, menus, shops and saves live. |
-| [Field scene, screen-space primitives and shading](host-drift/decisions-field-render.md) | Where the field scene and actor decisions live, the screen-space PSX primitives and the hosts' shading laws. |
-| [Battle, audio and minigames](host-drift/decisions-battle-audio.md) | Where battle, audio and minigame decisions live, and the minigame side-channel step. |
 
-## Where the rows live
+<a id="shapes-no-tier-fails-on"></a>
 
-- [Host drift: where the rows live and where the gates run](host-drift/gates.md) - the row files each tier reads and the hooks and CI jobs that run them.
+## Differences that no tier finds
 
-## Where the gates run
-
-- [Host drift: where the rows live and where the gates run](host-drift/gates.md) - the row files each tier reads and the hooks and CI jobs that run them.
-
-## Tier 1 - reachability: does a screen reach both hosts?
-
-- [Host drift: tiers 1 to 6](host-drift/tiers-1-6.md) - reachability, paired constants, simulation pairs, trait overrides, input tables and diagnostics.
-
-## Tier 2 - paired constants: do paired values agree?
-
-- [Host drift: tiers 1 to 6](host-drift/tiers-1-6.md) - reachability, paired constants, simulation pairs, trait overrides, input tables and diagnostics.
-
-## Tier 3 - simulation: do both hosts feed the same kernel?
-
-- [Host drift: tiers 1 to 6](host-drift/tiers-1-6.md) - reachability, paired constants, simulation pairs, trait overrides, input tables and diagnostics.
-
-## Tier 4 - trait-override symmetry
-
-- [Host drift: tiers 1 to 6](host-drift/tiers-1-6.md) - reachability, paired constants, simulation pairs, trait overrides, input tables and diagnostics.
-
-## Tier 5 - input: does any page carry its own keyboard table?
-
-- [Host drift: tiers 1 to 6](host-drift/tiers-1-6.md) - reachability, paired constants, simulation pairs, trait overrides, input tables and diagnostics.
-
-## Tier 6 - diagnostics: is a debug draw off on BOTH hosts?
-
-- [Host drift: tiers 1 to 6](host-drift/tiers-1-6.md) - reachability, paired constants, simulation pairs, trait overrides, input tables and diagnostics.
-
-## Tier 7 - render kernels: same draw list, same kernel, every surface
-
-- [Host drift: tier 7, render kernels](host-drift/tier-7.md) - the render-kernel rules, their kinds, `blocked_on` and `exempt`.
-
-## Tier 8 - ownership: does the host hold the engine type, or only read it?
-
-- [Host drift: tiers 8 to 17](host-drift/tiers-8-17.md) - ownership, variant coverage, entry symmetry, the frame path, content, boot installs, save routing, environment reads, minigame cues and page state.
-
-## Tier 9 - variant coverage: does each host answer every variant?
-
-- [Host drift: tiers 8 to 17](host-drift/tiers-8-17.md) - ownership, variant coverage, entry symmetry, the frame path, content, boot installs, save routing, environment reads, minigame cues and page state.
-
-## Tier 10 - entry symmetry: is the phase armed only from a debug key?
-
-- [Host drift: tiers 8 to 17](host-drift/tiers-8-17.md) - ownership, variant coverage, entry symmetry, the frame path, content, boot installs, save routing, environment reads, minigame cues and page state.
-
-## Tier 11 - frame path: does an early exit skip a kernel the frame still draws?
-
-- [Host drift: tiers 8 to 17](host-drift/tiers-8-17.md) - ownership, variant coverage, entry symmetry, the frame path, content, boot installs, save routing, environment reads, minigame cues and page state.
-
-## Tier 12 - content: do two paired kernels call the same engine?
-
-- [Host drift: tiers 8 to 17](host-drift/tiers-8-17.md) - ownership, variant coverage, entry symmetry, the frame path, content, boot installs, save routing, environment reads, minigame cues and page state.
-
-## Tier 13 - boot installs: does the page's boot install what the native boot installs?
-
-- [Host drift: tiers 8 to 17](host-drift/tiers-8-17.md) - ownership, variant coverage, entry symmetry, the frame path, content, boot installs, save routing, environment reads, minigame cues and page state.
-
-## Tier 14 - save routing: does every save go through the retail screen?
-
-- [Host drift: tiers 8 to 17](host-drift/tiers-8-17.md) - ownership, variant coverage, entry symmetry, the frame path, content, boot installs, save routing, environment reads, minigame cues and page state.
-
-## Tier 15 - engine environment reads
-
-- [Host drift: tiers 8 to 17](host-drift/tiers-8-17.md) - ownership, variant coverage, entry symmetry, the frame path, content, boot installs, save routing, environment reads, minigame cues and page state.
-
-## Tier 16 - minigame cues key the live SPU
-
-- [Host drift: tiers 8 to 17](host-drift/tiers-8-17.md) - ownership, variant coverage, entry symmetry, the frame path, content, boot installs, save routing, environment reads, minigame cues and page state.
-
-## Tier 17 - page state: the GL state and frame order the page owes
-
-- [Host drift: tiers 8 to 17](host-drift/tiers-8-17.md) - ownership, variant coverage, entry symmetry, the frame path, content, boot installs, save routing, environment reads, minigame cues and page state.
-
-## Two JavaScript-side gates
-
-- [Host drift: JavaScript gates, export reach and waivers](host-drift/js-gates.md) - the two JavaScript-side gates, page export reach and what a waiver may say.
-
-## Page export reach
-
-- [Host drift: JavaScript gates, export reach and waivers](host-drift/js-gates.md) - the two JavaScript-side gates, page export reach and what a waiver may say.
-
-## What a waiver may say
-
-- [Host drift: JavaScript gates, export reach and waivers](host-drift/js-gates.md) - the two JavaScript-side gates, page export reach and what a waiver may say.
-
-## Output level: the frame-body trace
-
-- [Host drift: the frame-body trace](host-drift/frame-body-trace.md) - the world-state trace both hosts write, launch switches against page settings and the presets.
-
-## Output level: the field image
-
-- [Host drift: the field image and the host pair run](host-drift/host-pair.md) - the field image check and the host pair run on the built page.
-
-## The host pair run
-
-- [Host drift: the field image and the host pair run](host-drift/host-pair.md) - the field image check and the host pair run on the built page.
-- [Host drift: what the host pair run has found](host-drift/host-pair-findings.md) - the differences the host pair run has found and the cross-mesh blend merge.
-
-## Pairing frames: what a screenshot adds
-
-- [Host drift: pairing frames](host-drift/pairing-frames.md) - what a screenshot adds, native children that die or hang, and frames paired against retail.
-
-## Shapes no tier fails on
-
-- [Host drift: shapes no tier fails on](host-drift/shapes.md) - different inputs, clocks, missing draws, paper sharing and backwards readings.
+Some differences pass every tier: two hosts that feed one decision different
+inputs, a step that one host runs per redraw and the other per tick, or a draw
+that one host never makes. [Shapes no tier fails on](host-drift/shapes.md)
+describes the kinds that have occurred.
 
 ## Open differences
 
-- [Host drift: open differences](host-drift/open-differences.md) - the differences between the hosts still open.
+[Open differences](host-drift/open-differences.md) lists the differences between
+the hosts that are not resolved.
 
 ## Where each shared decision lives
 
-Each shared decision lives in one kernel both hosts call; the pages below list where, area by area.
+When both hosts need the same decision, the code is one function in an engine
+crate that both call. These pages list the functions by area.
 
-- [Host drift: frame loop and clocks](host-drift/decisions-frame-loop.md) - where the frame loop and clock decisions live.
-- [Host drift: hotkeys, controllers, camera and menus](host-drift/decisions-input-menus.md) - where host hotkeys, controllers, the camera, the title Continue screen, menus, shops and saves live.
-- [Host drift: field scene, screen-space primitives and shading](host-drift/decisions-field-render.md) - where the field scene and actor decisions live, the screen-space PSX primitives and the hosts' shading laws.
-- [Host drift: battle, audio and minigames](host-drift/decisions-battle-audio.md) - where battle, audio and minigame decisions live, and the minigame side-channel step.
+| Page | Area |
+|---|---|
+| [Frame loop and clocks](host-drift/decisions-frame-loop.md) | Frame loop and clock decisions |
+| [Hotkeys, controllers, camera and menus](host-drift/decisions-input-menus.md) | Host hotkeys, controllers, the camera, the title Continue screen, menus, shops and saves |
+| [Field scene, screen-space primitives and shading](host-drift/decisions-field-render.md) | The field scene and its actors, the screen-space PSX primitives and the hosts' shading laws |
+| [Battle, audio and minigames](host-drift/decisions-battle-audio.md) | Battle, audio and minigames, and the minigame side-channel step |
 
-## Gaps absent from both hosts: overworld curvature, ground shadow
+<a id="gaps-absent-from-both-hosts-overworld-curvature-ground-shadow"></a>
 
-Retail draws missing from **both** hosts fail no tier, because a drift gate
-compares two hosts and a symmetric absence is parity. The reach export finds
-them. The ones recorded here now draw on both hosts through one kernel each:
+## Features missing from both hosts
+
+A retail feature that is missing from both hosts does not fail a tier, because the tiers compare
+the hosts with each other and not with retail. The [reach export](port-catalog.md) finds such a
+feature. Both hosts draw each of the following, through a shared function:
 
 | Retail draw | Routine | Port |
 |---|---|---|
@@ -230,7 +193,9 @@ pixel changes. The `/world-overview/` viewer's ocean plane stays flat.
 
 <a id="a-prologue-mesh-set-drawn-black-natively"></a>
 
-**The `opdeene` billboards.** The scene pack's one-quad billboards (pack slots
+### The `opdeene` billboards
+
+The scene pack's one-quad billboards (pack slots
 `4 8 9 10 11 13 16 28`, each a single `FT4` on descriptor row 4) carry disc
 colour word `0x80`, which retail's prologue grade rewrites to `(98, 94, 42)`.
 `0x80` is also the marker the mesh builder uses for light-source rows, so
@@ -242,14 +207,14 @@ exactly-black words (`2712` of `18425`) and draws those meshes dark.
 
 ## The field readout over the battle transition
 
-Retail draws no party readout over the field-to-battle transition: the intro is
-PROT 0979 `field_battle_intro`, a slot-A overlay at `0x801CE818` - the slot the
-field overlay (0897), and so `FUN_801D0D38` itself, lives in. The suppress
-kernel carries that term (`field_battle_transition_active`) for both hosts.
+Retail draws no party readout over the field-to-battle transition. The intro is PROT 0979
+`field_battle_intro`, a slot-A overlay at `0x801CE818`, which replaces the field overlay (0897)
+and with it `FUN_801D0D38`, the routine that draws the readout. The function that hides the
+readout tests for this (`field_battle_transition_active`) on both hosts.
 
 ## Adding coverage
 
-- a screen appears on the surface by existing; wire it on both hosts, or waive it;
+- a new screen is found automatically (tier 1); connect it on both hosts, or waive it;
 - a paired constant joins tier 2 by being added to `CONSTANT_PAIRS`;
 - a feature joins tier 3 by being added to `SIM_PAIRS` with its two sites;
 - a trait joins tier 4 by having a default method body and two implementers;
@@ -266,6 +231,6 @@ kernel carries that term (`field_battle_transition_active`) for both hosts.
   that fails when the run never reached it; state the hosts keep outside the
   session joins `host_trace` as a channel.
 
-Each script self-tests its own detectors on every run and refuses to report a
-pass when a control fails - a "0 orphans" verdict from a classifier that
-matched nothing is not a measurement.
+Each script tests its own detectors on every run and does not report a pass when
+one of those tests fails, because a detector that matches nothing also reports
+zero findings.

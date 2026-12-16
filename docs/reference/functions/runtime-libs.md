@@ -2,16 +2,14 @@
 
 Part of the [key function directory](../functions.md) - the conventions for reading these tables (bare hex = function entry, `0x`-prefixed = data / instruction, overlay-VA caveats) are on the [index page](../functions.md#how-to-use-this-page).
 
-**A row here can be right about the address while the dump file named for it is
-wrong about the body.** The overlay routines this page cites from the field
+For two rows on this page, the dump file with the matching name holds a different function. The overlay routines this page cites from the field
 overlay - `FUN_801CFC40` (the actor-collision box probe) and `FUN_801D5780`
 (the arc-hop spawner) - are both genuine entries in PROT 0897 read at its own
 base `0x801CE818`. The bare-named corpus files `801cfc40.txt` and
 `801d5780.txt` were taken from differently-based programs and open at
 `0x801CF88C` and `0x801D56FC`, neither of which begins a function in 0897 at
 all. Read those two from `overlay_0897_<addr>.txt`, and see
-[dump-corpus-integrity.md](../../tooling/dump-corpus-integrity.md) for why a
-filename is not evidence about its contents.
+[dump-corpus-integrity.md](../../tooling/dump-corpus-integrity.md) for why a file name does not identify the contents of a dump.
 
 ## PSX runtime / standard libraries
 
@@ -100,7 +98,9 @@ out, `_F118` clearing the address pair).
 `see ghidra/scripts/funcs/8006ee8c.txt`, `8006ef18.txt`, `8006efd0.txt`,
 `8006f088.txt`, `8006f118.txt`.
 
-#### The payload blocks are code that is never a function
+<a id="the-payload-blocks-are-code-that-is-never-a-function"></a>
+
+#### Payload blocks
 
 `0x8006EF78` and `0x8006F058` are the blocks the two patchers copy, and they are
 worth naming separately because of how they read to any instrument that measures
@@ -142,7 +142,9 @@ leading `nop`s are payload and the address the sweep can see is `0x8005BBB0`,
 eight bytes below the prologue proper. The block is installed; only its interior
 is unreferenced, which is what an entered-by-exception routine looks like.
 
-#### What is left of the `SCUS_942.54` code gap is not code
+<a id="what-is-left-of-the-scus_94254-code-gap-is-not-code"></a>
+
+#### Data in the `SCUS_942.54` code gap
 
 With the payload blocks dumped, the executable's byte-denominated
 [code gap](../../tooling/disc-coverage.md) leaves four windows totalling 40
@@ -230,7 +232,7 @@ binary. Its state block starts at `0x800797D8` (`+0x0` system-enabled halfword,
 Nothing here is game logic - a from-scratch port replaces the whole band with its
 host's frame and audio callbacks.
 
-The base address is worth stating twice, because every routine below rebuilds it
+Every routine below rebuilds the base address
 with the same `lui 0x8008; addiu -0x6828` pair and a reader who mis-reads one
 digit lands 0x200 bytes into the handler-slot array. `0x800797D8`, not
 `0x800799D8`.
@@ -373,7 +375,7 @@ Used by the sound subsystem's dev branch and elsewhere when retail-async CD read
 | `80019898` | Field-BGM re-attach + volume re-apply - the body of field-VM op `0x35` sub-op `8`. Re-attaches the BGM slot's sound source (`FUN_80026478(0x8007057C)`), then applies level `(DAT_8007B6EC << 15) >> 16` to both channels of the slot's voice (`lh 0xA(0x8007057C)`) via the `SsSeqSetVol`-shaped `FUN_80064890`. Port: `engine-scene-host::scene_host::bgm_reattach_volume` + `BgmDirector::reattach_volume`. `see ghidra/scripts/funcs/80019898.txt`. |
 | `8001FFA4` | Game-state cold-reset. Zero-fills the `0x1A18`-byte live game-state block at `0x80084140`, seeds boot defaults (`_DAT_80084574 = 1`, configured audio level `_DAT_8008457C = 0xD7`, voice volume `_DAT_80084580 = 200`, its live copy `_DAT_8007B910 = 0xD7`, BGM volume `DAT_8007B6EC = -1`, `DAT_8007B750 = _DAT_8007BAD0 = 0`), then chains `FUN_80034A6C` (new-game data-init) + `FUN_8002614C(0)` - the audio-context volume re-apply, which is one of the reasons the `0x8007B910` pair reads as audio rather than brightness ([battle-action-helpers.md](../../subsystems/battle-action-helpers.md#the-_dat_8007b910-ramps-are-an-audio-duck)). Port: `engine-menus::new_game::GAME_STATE_COLD_RESET`. `see ghidra/scripts/funcs/8001ffa4.txt`. |
 | `8003C5F0` | Generic ramp scheduler. 64-slot pool at `0x801C66A0` (stride 0x20). Used for sound + render-bank ramps. |
-| `80036D80` | **Ramp-scheduler tick** - the per-frame walk of the `0x801C66A0` pool `8003C5F0` installs. Full record layout and the lerp law are on [`motion-vm.md`](../../subsystems/motion-vm.md#the-generic-ramp-scheduler). |
+| `80036D80` | **Ramp-scheduler tick** - the per-frame walk of the `0x801C66A0` pool `8003C5F0` installs. Full record layout and the lerp rule are on [`motion-vm.md`](../../subsystems/motion-vm.md#the-generic-ramp-scheduler). |
 | `0x80036DE8` (instruction) | Interior of `FUN_80036D80`: the `blez` that takes the "remaining `<= 0`" arm after the frame delta `DAT_1F800393` is subtracted from the slot's countdown at `+0x14`. Not an entry - it has no prologue and consumes `$t1`/`$t2` from the enclosing loop. |
 | `0x8003F000` (instruction) | Interior of `FUN_8003EFE8`: the `addiu a0,a0,0x1104` in the **delay slot** of that function's `jal 0x800567A8`. Not an entry; `FUN_8003EFE8` is a 15-instruction routine spanning `0x8003EFE8..0x8003F020`. |
 | `0x8003F0F4` (instruction) | Interior of `FUN_8003F08C` (35 instructions, `0x8003F08C..0x8003F114`). Its dump resolves `entry=8003f08c`; the bare address is a citation stub, not a second function. |
@@ -383,7 +385,7 @@ Used by the sound subsystem's dev branch and elsewhere when retail-async CD read
 | `8001A8DC` | HSV→RGB compose - the inverse of `FUN_8001A78C`. Clamps sat/val to `0..0x100`, reduces hue mod `0x600`, then a six-arm jump table (`jr` at `0x8001A9FC`, table `0x80010410`, arms `0x8001AA04..0x8001AA54`, 16 bytes apart) writes the `(val, ramp, base)` triple in the sextant's channel order. `see ghidra/scripts/funcs/8001a8dc.txt`. |
 | `8003D038` | **Touch post.** `lbu` the byte at `DAT_801C6470 + param*4`; unless it is `0x8C`, write `DAT_80073F1C = param`. The caller is the **actor-collision box probe** `FUN_801CFC40` (not a sprite batcher), passing the touched actor's bind-record index `other[+0x50]`; the motion-VM wait-for-touch opcode at `0x8003882C` consumes and resets the post. See [`subsystems/motion-vm.md` § The touch post](../../subsystems/motion-vm.md#the-touch-post---fun_8003d038) and [`field-locomotion.md`](../../subsystems/field-locomotion.md). `see ghidra/scripts/funcs/8003d038.txt`. |
 | `8001FA34` | **Sprite-list stack pop.** `(count_ptr, table)`. The count is a signed halfword holding the **1-based top index**, body at `table + 2`, so the effective read is `table[count]` - the load carries a `+2` displacement (`lh v0,2(v0)` at `0x8001FA54`) *on top of* an index scaled from `count - 1`, which an `addr + 2*(count-1)` reading drops. Decrements the count, returns the value. The paired **push** is the next routine, `FUN_8001FA68` (`count++`, then `sh a3,(table + count*2)` - the same halfword). Underflow (`bltz` on the *pre*-decrement count) branches past this function's own `jr ra` into a separate `jr ra; li v0,-1` tail, so `count == 0` still pops the header halfword and only the next call returns `-1`. Port: `legaia_engine_system::movie::cutscene::sprite_stack_pop`. |
-| `8003C83C` | Script-context resolver. `id == 0xF8` returns `_DAT_8007C364` (the player / camera-anchor actor); `id == 0xFB` is the system channel; any other id first-matches an actor by script id `node[+0x50]` (u16; the decompile's `piVar1[0x14]` int index) in the `_DAT_8007C354` list. Two id families live in that slot: `N0 + placement_index` (placement contexts, `FUN_8003A1E4`) and the **flat** MAN record index (`.MAP` object binds, `FUN_8003A55C` `actor+0x50 = trigger[2]` - how the town01 Mei beat's `0x01` pokes reach the Vahn's-house door object). Resolves the field VM's cross-context (`0x80`-bit) target byte. Engine `field_channels::resolve_target`. |
+| `8003C83C` | Script-context resolver. `id == 0xF8` returns `_DAT_8007C364` (the player / camera-anchor actor); `id == 0xFB` is the system channel; any other id first-matches an actor by script id `node[+0x50]` (u16; the decompile's `piVar1[0x14]` int index) in the `_DAT_8007C354` list. Two id families are in that slot: `N0 + placement_index` (placement contexts, `FUN_8003A1E4`) and the **flat** MAN record index (`.MAP` object binds, `FUN_8003A55C` `actor+0x50 = trigger[2]` - how the town01 Mei beat's `0x01` pokes reach the Vahn's-house door object). Resolves the field VM's cross-context (`0x80`-bit) target byte. Engine `field_channels::resolve_target`. |
 | `801D1EC4` | **Timed kind-0 warp + tile-crossing trigger handler** (field overlay, `0x801D1EC4..0x801D2294`): the warp timer `_DAT_8007B6B0` only counts, the landing seats the player once, and the idle half compares against the last crossed tile `(_DAT_8007BDC8, _DAT_8007BDCC)` - [details ↓](#801d1ec4); the trigger half is written up in [`field-locomotion/trigger-block.md`](../../subsystems/field-locomotion/trigger-block.md#the-walk-on-dispatcher-fun_801d1ec4) |
 | `801D58F0` | **Screen-fade wrapper** (field overlay) - the **fade spawner** of [`script-vms.md`](script-vms.md), one routine under two names. `(kind, from_rgb, to_rgb, delay, duration, hold)` - packs a stack descriptor (`+0` kind, `+2` duration, `+6/+8/+0xA` the three `from` channels, `+0xE/+0x10/+0x12` the `to` channels, `+0x14` delay, `+0x16` hold) and hands it to `FUN_80024E80(desc, 0)` (`0x801D58F0..0x801D5968`). The kind-0 warp arm of `FUN_801D1EC4` calls it twice - the fade out and the delayed fade back - and `FUN_801D1344`'s intro skip once ([`field-locomotion/timed-warp.md`](../../subsystems/field-locomotion/timed-warp.md)). |
 | `8003BDE0` | **Partition-record → VM-context dispatcher.** `(x, z, record, gate)`. Resolves a scene-MAN partition-2 record (an op-`0x44` GLOBAL index is re-based `- N0 - N1`), walks its named-record header (name + C0/C1/C2 lists; layout in `cutscene.md`), and spawns a field-VM context (`ctx[+0x90]` = base, `ctx[+0x9e]` = entry PC, `ctx[+0x10] \|= 0x100`). C1/C2 gate on the story-flag bitmap `DAT_80085758`: C1 blocks if ANY set (one-shot; `town01`'s opening record lists `0x225`), C2 requires ALL set. Two caller families, live-probe-pinned on the New-Game opening (exactly 5 hits): op `0x44` SPAWN_RECORD (ra `0x801DF098`) and the walk-on tile trigger (`FUN_801D1EC4` → `FUN_801D5630`, ra `0x801D218C`; `gate = 0` = scene-init object-binds). Engine: `World::install_gated_p2_record`. |
@@ -415,7 +417,7 @@ Used by the sound subsystem's dev branch and elsewhere when retail-async CD read
 | `800265E8` | **Boot-time table seeder** (SCUS). Sets three enable flags (`0x80070520` / `0x80070580` / `0x800705B0` = 1) and fills the twelve-word struct at `0x800917B0` with a fixed set of ascending 32-bit offset constants (base word `0x1010`, remaining fields at `+0x4..+0x2C`). The consumer is `FUN_8002630C`, which indexes the table by VAB slot for `SsVabOpenHead`: the twelve words are the per-slot SPU transfer bases, ported as `legaia_game_tables::sfx_table::spu_base_for_slot` and written up in [`audio.md`](../../subsystems/audio.md) and [`sfx-table.md`](../../formats/sfx-table.md). `see ghidra/scripts/funcs/800265e8.txt`. |
 | `80026BE0` | **Sin/cos LUT pointer install** (SCUS). Calls `FUN_8005B818(0xA0)`, then points `DAT_8007B81C` at the static sine table `0x80070A2C` and `DAT_8007B7F8` at `+0x800` bytes (= `+0x400` entries, the quarter-revolution **cosine** view). The table is 5120 `i16` of `trunc(sin(i*2pi/4096)*4096)`, its last 1024 entries repeating the first so the offset read never wraps (disc-verified byte-exact). The earlier "double-buffer banks, consumer unidentified" reading is superseded: consumers dereference the pair as trig - the battle effect-script walker `FUN_801DEA50`, the actor push-apart `FUN_80050BB8`. Engine mirror `engine-system::rotation_lut::RetailRotationLut`. `see ghidra/scripts/funcs/80026be0.txt`. |
 | `801CFE98` | **MDECin DMA-callback wrapper.** Nine instructions: forwards its single argument to the PsyQ `DMACallback` entry `FUN_8005FDE8` with the channel hard-coded to `0` (MDECin), via `move a1,a0; clear a0`. Byte-identical at the same VA in the `debug_menu` and `str_fmv` overlay captures. Sibling of the SPU registration `FUN_8006A0E0` (channel 4). |
-| `801D5780` | **Arc-hop actor spawner** (field overlay 0897) - a complete routine that **retail never reaches**. The four-argument standalone spawn half of `FUN_801D25EC`: allocates from template `0x801F227C` through `FUN_80020DE0(template, _DAT_8007C34C)`, copies the source position with an `lwl`/`lwr` pair from `src+0x14..0x1B`, stores the target at `+0x24`/`+0x26`/`+0x28`, and writes the quadratic-Bezier control point `+0x3E = 2*apex - mid` where `apex = min(start.y, target.y) - arc_height`. Per-frame step `+0x9E = 0x1000 / duration`. See [the unreachability note](#801d5780-is-shipped-dead-code) below before treating its port's inertness as an engine gap. |
+| `801D5780` | **Arc-hop actor spawner** (field overlay 0897) - a complete routine that **retail never reaches**. The four-argument standalone spawn half of `FUN_801D25EC`: allocates from template `0x801F227C` through `FUN_80020DE0(template, _DAT_8007C34C)`, copies the source position with an `lwl`/`lwr` pair from `src+0x14..0x1B`, stores the target at `+0x24`/`+0x26`/`+0x28`, and writes the quadratic-Bezier control point `+0x3E = 2*apex - mid` where `apex = min(start.y, target.y) - arc_height`. Per-frame step `+0x9E = 0x1000 / duration`. See [the unreachability note](#801d5780-unreachable) below before treating its port's inertness as an engine gap. |
 | `801D7518` | **Scene-load actor re-hydration pass** (field overlay 0897). Called seven times from the per-scene field init `FUN_801D6704`. Walks an actor list allocating the runtime side buffers a freshly loaded record lacks - a `0x9C`-byte block into `+0x44` (plus `FUN_80024D78`), the `+0xA8` staging buffer via `StoreImage`, and a `0x18`-stride two-key interpolation table into `+0x4C` - and retires three handler classes by setting `+0x10 \| 8`. Dispatches on the handler pointer `actor[+0xC]`. |
 | `801D9C3C` | **Field-overlay MAN-load reset hook** (field overlay 0897). Called from the SCUS MAN decoder `FUN_8003AEB0` at `0x8003B444`. Reseeds the `0x801F2734..0x801F275C` and `0x801F3530..0x801F3538` globals (`0x801F2734 = 1`, `0x801F2740 = 3`, the rest zeroed), zeroes sixteen words ending at `0x801F357C`, then find-or-spawns a root actor (`FUN_8003CF04`, then `FUN_80020DE0` on template `0x801F2760`), clearing its `+0x50` / `+0x54`. |
 | `801DA390` | **Offset ease-toward-target** (field/world overlay). Skipped entirely when `_DAT_1f800394 & 0x1000000`. Eases the **vertical offset** `_DAT_8007bcac` toward `cam[+0x4a] - player[+0x16]` (camera `DAT_801c6ea4`, player `_DAT_8007c364`) - `lhu v0,0x4a(v0)` at `0x801DA3B4` and `lhu v1,0x16(a1)` at `0x801DA3B8`, and `+0x16` is the actor's Y, so this is not a yaw by a per-frame step: `0xc` when a d-pad direction is held (`_DAT_8007b850 & 0xf000`) under mode bit `0x20000`, otherwise `1`, and frozen while the player is stationary (`+0x16==+0x1e && +0x18==+0x20`); the step is also clamped to the remaining distance in `[1,0xc]`. Port `engine-field::camera_ease::ease_camera_offset`. `see ghidra/scripts/funcs/801da390.txt`. |
@@ -619,7 +621,9 @@ opcode boundaries (39 raw byte pairs; the other 8 are dialogue text):
 | `10 08 10` -> close 16, hold 8, open 16 | 29 | `balden` P1[4/5/6/38/49/56/61] (11), `balden2` (11), `town0c` P1[24] (7) - each in a photographer's dialogue beat, i.e. the camera shutter |
 | `18 08 A0` -> close 24, hold 8, open 160 | 2 | `deroa` P2[9], `station3` P2[0] - cutscene-timeline records, a blackout with a slow reveal |
 
-### `801D5780` is shipped dead code
+<a id="801d5780-is-shipped-dead-code"></a>
+
+### `801D5780` (unreachable)
 
 The section above is the reason a bare "no caller" proves nothing here - a
 tick's only disc reference is its template word. `FUN_801D5780` clears that
@@ -656,7 +660,7 @@ in [`field-menu.md`](../../subsystems/field-menu.md#window-descriptor-table).
 
 ## Stub helpers
 -
-These are 2-instruction `jr ra` / nop bodies - likely retail-disabled debug hooks where the dev gate lives in the caller. Listed for completeness so a from-scratch port can implement them as no-ops without further investigation.
+These are 2-instruction `jr ra` / nop bodies - likely retail-disabled debug hooks where the dev gate is in the caller. Listed for completeness so a from-scratch port can implement them as no-ops without further investigation.
 
 | Address | Role |
 |---|---|

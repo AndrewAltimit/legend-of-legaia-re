@@ -171,6 +171,11 @@ impl Voice {
         self.loop_addr = Some(addr);
     }
 
+    /// The sample of [`Self::block_addr`]'s block the voice reads.
+    pub fn sample_index(&self) -> u8 {
+        self.sample_idx
+    }
+
     /// The SPU RAM block (bytes) the decoder stands in.
     pub fn block_addr(&self) -> u32 {
         self.cur_block_addr

@@ -3,7 +3,8 @@
  * Retail's field overlay (`FUN_801D7EA0`) redraws each of the frame's first
  * 224 display rows from its own copy, stretched across the row's band
  * `x_a .. x_c` (`u 0 .. 255` over `x_a .. x_b`, then `255 .. 319` over
- * `x_b .. x_c`), and clears the rest of the row to black. The rows are the
+ * `x_b .. x_c`), and clears the rest of the row to black. In a widened view
+ * the row's two slopes run on to the view's own edges instead. The rows are the
  * engine's (`play_field_ripple_rows`, empty while no ripple is up).
  *
  * Drawn over the finished 3D frame (after bloom and the temporal resolve,
@@ -28,7 +29,8 @@ uniform sampler2D u_rows;
 // column and a display row span.
 uniform vec4 u_vp;
 // x = 1 on the PSX native canvas (the GPU's truncated texel column);
-// y = the frame's height.
+// y = the frame's height, z = the display columns a widened view shows past
+// each side.
 uniform vec4 u_mode;
 out vec4 o_color;
 void main() {
@@ -37,13 +39,14 @@ void main() {
   float dx = (gl_FragCoord.x - u_vp.x) / u_vp.z;
   float dy = (fy - u_vp.y) / u_vp.w;
   int row = int(floor(dy));
-  if (row < 0 || row >= 224 || dx < 0.0 || dx >= 320.0) {
+  float margin = u_mode.z;
+  if (row < 0 || row >= 224 || dx < -margin || dx >= 320.0 + margin) {
     o_color = texelFetch(u_src, here, 0);
     return;
   }
   vec4 r = texelFetch(u_rows, ivec2(row, 0), 0);
   float x = u_mode.x > 0.5 ? floor(dx) : dx;
-  if (x < r.x || x >= r.z) {
+  if (margin <= 0.0 && (x < r.x || x >= r.z)) {
     o_color = vec4(0.0, 0.0, 0.0, 1.0);
     return;
   }
@@ -51,7 +54,7 @@ void main() {
     ? (x - r.x) * 255.0 / max(r.y - r.x, 1.0)
     : 255.0 + (x - r.y) * 64.0 / max(r.z - r.y, 1.0);
   if (u_mode.x > 0.5) u = floor(u) + 0.5;
-  int sx = clamp(int(u_vp.x + u * u_vp.z), 0, textureSize(u_src, 0).x - 1);
+  int sx = clamp(int(floor(u_vp.x + u * u_vp.z)), 0, textureSize(u_src, 0).x - 1);
   o_color = texelFetch(u_src, ivec2(sx, here.y), 0);
 }`;
 
@@ -155,7 +158,7 @@ void main() {
       gl.viewport(0, 0, w, h);
       gl.useProgram(this.prog);
       gl.uniform4f(this.loc.vp, (w - column) / 2, 0, column / 320, h / 240);
-      gl.uniform4f(this.loc.mode, psx ? 1 : 0, h, 0, 0);
+      gl.uniform4f(this.loc.mode, psx ? 1 : 0, h, (w - column) / 2 * 320 / column, 0);
       gl.uniform1i(this.loc.src, 0);
       gl.uniform1i(this.loc.rows, 1);
       gl.activeTexture(gl.TEXTURE0);

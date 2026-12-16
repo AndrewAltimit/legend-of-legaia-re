@@ -15,13 +15,13 @@ The port plays all three on both hosts (native `play-window` and the browser pla
 decode through the from-scratch `crates/mdec` + `crates/xa` decoders with the audio cursor as the
 master clock, and the scripted scenes execute their retail bytecode.
 
-**The two things that catch people out:**
+**Two common misreadings:**
 
-- **Legaia movies are not STRv2.** They are the **Iki** bitstream - an LZSS-compressed per-block
-  qscale/DC table plus an AC-only entropy stream. A standard STRv2 decoder rejects them. See
+- **Legaia movies use the Iki bitstream**, an LZSS-compressed per-block qscale/DC table plus an
+  AC-only entropy stream. They are not STRv2, and a standard STRv2 decoder rejects them. See
   [MDEC decoder (Iki bitstream)](#mdec-decoder-iki-bitstream).
-- **"The opening cutscene" is mostly not a movie.** The five-scene New Game opening is rendered
-  **in-engine in 3D**; `MV1.STR` is the title-attract movie. See
+- **The New Game opening is rendered in real time.** It is a chain of five field scenes drawn
+  in-engine in 3D. `MV1.STR` is the title-attract movie. See
   [In-engine 3D opening](#in-engine-3d-opening-the-five-scene-new-game-chain).
 
 ## At a glance
@@ -80,7 +80,7 @@ flowchart LR
 ## Contents
 
 - **Movies:** [Game modes](#game-modes) · [STR sector format](#str-sector-format) · [Retail playback engine](#retail-playback-engine-str-overlay--scus-st-streaming-library) · [XA channel selection](#xa-channel-selection) · [MDEC decoder](#mdec-decoder-iki-bitstream) · [XA audio + A/V sync](#xa-audio) · [`play-str`](#playback-loop-play-str) · [overlay residency](#strmdec-fmv-overlay-residency) · [FMV-trigger op](#field-vm-fmv-trigger-op)
-- **Scripted scenes:** [In-engine 3D opening](#in-engine-3d-opening-the-five-scene-new-game-chain) · [narration](cutscene/narration.md#inline-narration-format) · [crawl roller](cutscene/narration.md#narration-playback---the-crawl-roller-fun_80037174) · [timeline execution](cutscene/timeline-model.md) · [pacing](cutscene/record-pacing.md) · [engine port](cutscene/timeline-port.md) · [actor channels](cutscene/vignette-actors.md) · [tint + effect colour](cutscene/tint-sepia.md#the-op-0x4c-0x12-tint-op-0x4c-0x12--the-effect-colour-op-0x34-sub-0) · [sepia grade](cutscene/tint-sepia.md#full-scene-sepia-grade-the-gold-prologue-look) · [script helpers](#script-cutscene-helpers-overlay_cutscene_dialogue) · [Rim Elm's day](#rim-elms-day-before-the-hunt)
+- **Scripted scenes:** [In-engine 3D opening](#in-engine-3d-opening-the-five-scene-new-game-chain) · [narration](cutscene/narration.md#inline-narration-format) · [crawl roller](cutscene/narration.md#narration-playback---the-crawl-roller-fun_80037174) · [timeline execution](cutscene/timeline-model.md) · [pacing](cutscene/record-pacing.md) · [engine port](cutscene/timeline-port.md) · [actor channels](cutscene/vignette-actors.md) · [tint + effect colour](cutscene/tint-sepia.md#the-op-0x4c-0x12-tint-op-0x4c-0x12--the-effect-colour-op-0x34-sub-0) · [sepia grade](cutscene/tint-sepia.md#full-scene-sepia-grade-the-gold-prologue-look) · [script helpers](#script-cutscene-helpers-overlay_cutscene_dialogue) · [Rim Elm event order](#rim-elm-event-order) · [case notes](cutscene/case-notes.md)
 - **Battle intro:** [Field-to-battle transition](#field-to-battle-transition-the-battle-intro-overlay)
 - [Open items](#open-items) · [Provenance](#provenance)
 
@@ -102,6 +102,7 @@ The topic pages under `docs/subsystems/cutscene/`:
 | [The field-to-battle transition](cutscene/battle-intro.md) | The transition tick and handoff, style choice and length, the frame it owns, the mode-8 window and the starburst. |
 | [What the transition styles draw](cutscene/battle-intro-styles.md) | The per-style draws and style 2's emitter. |
 | [Script-cutscene helpers](cutscene/script-helpers.md) | `overlay_cutscene_dialogue`: the leader swap, the colour-word rotation, the tween and the emitter. |
+| [Case notes](cutscene/case-notes.md) | Measurements of individual scenes, and the order of events in Rim Elm. |
 
 ## Game modes
 
@@ -186,8 +187,9 @@ Cutscene audio is XA-ADPCM interleaved in the movie's sectors; the audio cursor 
 
 The loop:
 
-1. Decode the video frames and (disc mode) the audio track up front
-   (`cutscene_av::decode_str_av_from_disc` / `decode_str_video_only`).
+1. Read the stream once: the video frames as bitstreams and (disc mode) the decoded audio track
+   (`cutscene_av::decode_str_av_from_disc` / `decode_str_video_only`). A frame's picture is decoded
+   when it is due (`cutscene_av::MovieFrames`), in `play-window` too, so a movie starts at once.
 2. Stage the decoded audio into `AudioOut` on the first redraw, so the audio cursor and the
    picture start together.
 3. On `RedrawRequested`: show the frame due at the current playback position
@@ -318,45 +320,12 @@ The New Game opening is five ordinary field scenes rendered in 3D, driven by the
 - [Cutscene: per-actor channels of the vignette actors](cutscene/vignette-actors.md) - the per-actor channels the vignette actors run.
 - [Cutscene: the op 0x4C 0x12 tint, the effect colour and the sepia grade](cutscene/tint-sepia.md) - the tint, op `0x34` sub-0's effect colour, the measured beat and the gold prologue grade.
 
-## Rim Elm's day before the hunt
+## Rim Elm event order
 
-After the naming, `town01`'s story beats run in a fixed order, each one a partition-2 record
-gated on the system flags the one before it raised. The order is the script's, so a port that
-plays them out of turn has a bug in the gate, not a choice:
+After the naming, `town01` plays its story events in a fixed order, each gated on the flags the previous
+one set. The order is specific to that scene's script and is documented with the case notes:
 
-| Beat | Record | Starts on | Raises |
-|---|---|---|---|
-| The Elder at the Genesis Tree | `P2[3]` | the opening chain's walk-on trigger | `0x225` |
-| Mei finds Vahn below the garden gate | `P2[4]` | the walk-on band at `(18..22, 26)` / `(18, 24..25)` | `0x226` |
-| The measuring at Vahn's house | `P2[5]` | Vahn's front door, `P0[29]` (`44 5E` while `0x226` is up and `0x227` is not) | `0x227` |
-| The hunters' return | `P2[6]` | Tetsu's talk, `P1[10]` (`44 5F` on "Nothing in particular" once `0x20C` is up) | `0x22E` |
-
-Stepping out of the house after the measuring starts nothing. `P2[6]` opens on two gates of its
-own, `0x227` and `0x20B` (Tetsu's spar, set as his third answer starts it), and its only spawner
-is Tetsu's talk, gated on `0x20C`. The spar's return raises `0x20C` only when `0x227` is already
-up (`72 27 05 00` / `26 04 00` / `52 0C` at `P1[10]` `+0x7FB`), so the beat waits for a spar
-fought after the measuring. Retail agrees: the `v0_1_pre_battle_tetsu` state stands outside the
-house with `0x227` set and `0x22E` clear.
-
-A spar fought before the measuring leaves `0x20B` up and `0x20C` down, and Tetsu's third answer
-then only says there is nothing more to learn: nothing on the disc raises `0x20C` again, so
-retail can never leave Rim Elm. The port's Tetsu spar order fix lets that spar count; see
-[`field-sequence-breaks.md`](../reference/glitches/field-sequence-breaks.md#sparring-with-tetsu-before-the-measuring).
-
-Two of the beats lean on ops the port has to get exactly right:
-
-- `P2[4]` opens Mei's front door (`P0[1]`) as she walks out and closes it behind her with
-  `CC 01 A0 00 05 00` (skip the `JmpRel` while the door's `+0x10` bit 0 is up),
-  `CC 01 8C 18 00` (close only once its clip cursor `+0x68` is off zero) and the reverse swing.
-  See [`script-vm-menuctrl.md`](script-vm-menuctrl.md#0x4c-nibble-a---skip-on-a-flag-bit).
-- `P2[5]` seats Mei inside with `CC 46 51 62 8E 01 3E`, whose floor re-sample stands her on the
-  house floor rather than at the height she had at her own door.
-
-The garden's blackboard (`P1[51]`, the panoramic map) is a talk that leaves the field view: it
-raises the screen tint, waits on the staged mode switch (`4C 53`), seats the player and the
-villagers off the map for the overview, and on "Forget it" switches back (`4C 54`) and re-seats
-everyone. The talk parks on both polls; see
-[`script-vm-menuctrl.md`](script-vm-menuctrl.md#0x4c-nibble-0x500x5f---the-five-sub-op-table).
+- [Cutscene: case notes](cutscene/case-notes.md) - the order of Rim Elm's events and the ops they use, and an index of the measurements of individual scenes.
 
 ## Field-to-battle transition (the battle-intro overlay)
 

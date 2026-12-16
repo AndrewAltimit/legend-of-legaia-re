@@ -585,6 +585,32 @@ pub(super) fn arm_requested_battle(session: &mut NativeSession, spec: &str) {
     }
 }
 
+/// `LEGAIA_DIAG_INFLIGHT_ART=caster,arrows,target`: the fight plays one Tactical
+/// Art at its first command prompt (`InflightArtSeed`; arrows `1` Left, `2` Right,
+/// `3` Down, `4` Up), the page's `debug_seed_inflight_art`. A host pair seam.
+pub(in crate::window) fn apply_inflight_art_env(world: &mut legaia_engine_core::world::World) {
+    let Ok(v) = std::env::var("LEGAIA_DIAG_INFLIGHT_ART") else {
+        return;
+    };
+    let f: Vec<&str> = v.split(',').map(str::trim).collect();
+    let [caster, arrows, target] = f[..] else {
+        return;
+    };
+    let sequence: Vec<u8> = arrows
+        .bytes()
+        .filter(|b| (b'1'..=b'4').contains(b))
+        .map(|b| b - b'0')
+        .collect();
+    if let (Ok(caster), Ok(target), false) = (caster.parse(), target.parse(), sequence.is_empty()) {
+        world.battle.inflight_art_seed =
+            Some(legaia_engine_battle_loop::battle_state::InflightArtSeed {
+                caster,
+                sequence,
+                target,
+            });
+    }
+}
+
 /// The `LEGAIA_BATTLE_MONSTER_CAST` seam onto `world`: read by `--battle` and by the
 /// capture sweep's `LEGAIA_CAPTURE_BATTLE` fight alike.
 pub(in crate::window) fn apply_monster_cast_env(world: &mut legaia_engine_core::world::World) {

@@ -1017,10 +1017,9 @@ impl World {
         if phase == 0x19 {
             let level = (self.casting.module_ozma_ladder + 0x14).min(0x1000);
             self.casting.module_ozma_ladder = level;
-            if let Some(scene) = self.casting.active_summon.as_mut() {
-                for part in &mut scene.parts {
-                    part.state.field_78 = level as u16;
-                }
+            let direct = self.casting.module_direct_records(934);
+            for part in self.casting.pool_parts_mut(&direct) {
+                part.state.field_78 = level as u16;
             }
         }
         let fading = phase == 0x19 && self.casting.module_cam.countdown.0 < 0x81;
@@ -1275,7 +1274,7 @@ impl World {
                     a.battle.render_flag = FLAG_PARKED;
                 }
                 for a in self.actors.iter_mut().take(party) {
-                    a.battle.render_color = 0;
+                    a.battle.render_color = WORD_NEUTRAL;
                     a.battle.render_flag = 0;
                 }
             }
@@ -1291,10 +1290,10 @@ impl World {
     /// | 0..=3 | every pass | the creature not drawn, its word `0` until arm 3's seat (`0x801F6FCC`), from which the idle tint arm eases it up |
     /// | 7 (`0x801F7470`) | pass | the row shown |
     /// | 8 (`0x801F75F4`) | pass | the creature hidden |
-    /// | 9 (`0x801F76C8..0x801F77E4`) | every pass | the row rising, `+0x36 -= step / 4`, its plane pair closing on the origin by as much, its scale falling by `4 * step` |
+    /// | 9 (`0x801F76C8..0x801F789C`) | every pass | the row rising, `+0x36 -= step / 4`, its plane pair closing on the origin by as much, its scale falling by `4 * step`, its node radius by `32 * delta` |
     /// | `0xA` (`0x801F7C6C..0x801F7D10`) | pass | the row out of Stone at full scale on the floor of its half seat, turned from `(0, 0x400)` |
     /// | `0xB` (`0x801F7F6C`) | pass | the row put back |
-    pub(in crate::world::battle::cast_band) fn apply_iota_writes(
+    pub(in crate::world) fn apply_iota_writes(
         &mut self,
         phase: u8,
         passed: bool,
@@ -1317,7 +1316,7 @@ impl World {
             (0, true) => {
                 self.ra_seru_row_seat(monster_count, |x, z| (x / 2, z / 2 + 0x400), None);
             }
-            (7, true) => self.ra_seru_row_word(monster_count, 0, 0),
+            (7, true) => self.ra_seru_row_word(monster_count, WORD_NEUTRAL, 0),
             (8, true) => {
                 if let Some(a) = self.actors.get_mut(usize::from(creature)) {
                     a.battle.render_color = 0;
@@ -1368,7 +1367,16 @@ impl World {
                 };
                 let quarter = quarter * ticks as i16;
                 for (e, _) in self.ra_seru_row(monster_count) {
+                    // The node radius `+0x58` falls by `32 * delta` a pass
+                    // while more than that is left, and a spent one reads
+                    // `0x20` (`0x801F7834..0x801F789C`).
+                    let radius = self.battle_separation_radius(e);
                     if let Some(a) = self.actors.get_mut(e) {
+                        if plane {
+                            let fall = 32 * delta as i16;
+                            let left = if fall < radius { radius - fall } else { radius };
+                            a.battle.render_radius = Some(if left == 0 { 0x20 } else { left });
+                        }
                         let m = &mut a.move_state;
                         m.world_y -= quarter;
                         if plane {
@@ -1392,6 +1400,10 @@ impl World {
                         legaia_engine_battle::battle_seats::monster_seat(monster_count, i, true);
                     if let Some(a) = self.actors.get_mut(e) {
                         a.battle.render_scale = None;
+                        // Each struck seat's word starts over from black
+                        // (`sw zero,4(v0)` at `0x801F7D8C`), which the settle
+                        // reads as a felled seat's spent fade.
+                        a.battle.render_color = 0;
                         let m = &mut a.move_state;
                         m.world_y = 0;
                         m.world_x = s.x / 2;
@@ -1420,7 +1432,14 @@ impl World {
             // Stoned seat keeps arm 9's shrunken scale in retail. The
             // Stoned-seat rescale (`WorldToggles::stone_scale_fix`) stands it
             // back at unity.
-            (0xB, true) => self.ra_seru_row_restore(monster_count, self.toggles.stone_scale_fix),
+            (0xB, true) => {
+                self.ra_seru_row_restore(monster_count, self.toggles.stone_scale_fix);
+                for (e, _) in self.ra_seru_row(monster_count) {
+                    if let Some(a) = self.actors.get_mut(e) {
+                        a.battle.render_radius = None;
+                    }
+                }
+            }
             _ => {}
         }
     }

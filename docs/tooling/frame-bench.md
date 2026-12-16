@@ -4,12 +4,11 @@ Two drivers measure what the engine costs a player, on a fixed set of scenes and
 on the way into them:
 [`scripts/ci/frame-bench.py`](../../scripts/ci/frame-bench.py) on the native
 window and [`scripts/ci/frame-bench-web.mjs`](../../scripts/ci/frame-bench-web.mjs)
-on the browser play page. They print tables and assert nothing: a frame-time gate
-on a shared machine can only flake, so the numbers belong in a before / after
-comparison on one machine, and not in the repo. What does gate is
-[the cost ratchet](#cost-ratchet), on counts rather than times. The frame-hash oracle
-that proves a browser change drew the same picture is
-[its own page](frame-hash.md).
+on the browser play page. They print tables and fail nothing. A frame-time gate on a shared machine would fail
+at random, so timings are only compared before and after a change on one machine,
+and are not kept in the repo. [The cost ratchet](#cost-ratchet) does fail a change,
+and it uses counts instead of times. The [frame hash](frame-hash.md) checks that a
+browser change drew the same picture.
 
 ## Native
 
@@ -36,8 +35,7 @@ allocations read zero.
 | Startup by step | process up to first frame: renderer and pipelines, VRAM, each mesh family, actors |
 
 The stages are the [frame profiler's](../subsystems/renderer-port.md#frame-profiler).
-The worst frame's own stage breakdown goes to stderr beside each row, which is
-how a hitch gets a name.
+The worst frame's own stage breakdown goes to stderr beside each row, which shows the cause of a hitch.
 
 `LEGAIA_PROFILE_ALLOC_SITES=1` on a `bench-alloc` binary samples allocation call
 stacks past the skip and prints the heaviest at the end, as `[alloc-site]` lines.
@@ -81,7 +79,9 @@ The frame function is main-thread time only. The default `--gl egl` asks for a r
 GPU, and the output names the renderer it got; `--gl swiftshader` measures a software
 rasteriser, where the page's cost is swamped by the fragment work.
 
-### What the frame function leaves out
+<a id="what-the-frame-function-leaves-out"></a>
+
+### Cost outside the frame function
 
 Each scene row carries these beside it, so one run answers where a weak device pays:
 
@@ -130,7 +130,9 @@ on objects of known size. It is not the driver's account, and the canvas's own b
 not in it, so the row gives the canvas's size and whether it has MSAA. Renderer RSS holds
 the wasm memory, the disc bytes and the JS heap; GL memory shows in the GPU process's.
 
-### The player's ways in
+<a id="the-players-ways-in"></a>
+
+### Scene entry as a player
 
 `--paths` adds a New Game and a card load, each on a fresh page, beside the scene list's
 entry. A New Game runs the title, its New Game row and the rules screen by the keyboard.
@@ -149,7 +151,7 @@ A battle row waits for the page's battle scene (`view._battle`), not a frame cou
 intro runs on sim ticks, so on a page drawing faster than the sim ticks a frame count ends
 inside it, and the battle edge would land in the timed window or nowhere.
 
-**`(program)` is not one thing.** A CPU profile's largest line outside the frame function is
+**`(program)`.** A CPU profile's largest line outside the frame function is
 `(program)`, native code it cannot see into. `--trace` names it: a browser trace over six
 seconds, read as self time per trace event on the page's main thread, split by whether a
 requestAnimationFrame callback holds the event, in milliseconds per frame. Style, layout, paint
@@ -166,7 +168,7 @@ print as call trees (`--trees n`). Read it with `--vsync`.
 
 `--cpu-throttle n` slows the renderer's main thread through
 `Emulation.setCPUThrottlingRate`, and the output calls it a proxy. It shows which costs
-scale with the CPU. It says nothing of what a device does: it leaves the GPU process, the
+scale with the CPU. It does not show what a device does: it leaves the GPU process, the
 compositor and the worklet as they were. With `--gl swiftshader` it is the pessimistic end
 of what a desktop can stand in for. Read it with `--vsync`: uncapped, the page queues GPU
 work until a backpressure block of over a second, and frame-function p99 and dry audio read
@@ -334,13 +336,30 @@ is not a pass. Browser allocations are not ratcheted, since they would need a se
 
 These are shapes that recur, not measurements:
 
-- **A posed body re-parses its TMD every frame.** Both hosts' posed builders walk
+- **Posed bodies.** A posed body re-parses its TMD every frame. Both hosts' posed builders walk
   every primitive, which is why a primitive's corner streams are held inline
   (`legaia_prims::Corners`) rather than as four heap lists each.
 - **A per-tick copy can live in one host only.** An owned read of a whole PROT
   entry (`entry_bytes_extended`) in a browser export's tick path is invisible on
   the native window, which holds its own copy. `entry_bytes` hands out the
   index's shared one. The per-export table is what shows the difference.
+- **A list per primitive is the usual churn.** The heaviest counts were small
+  collections built in an inner loop: a group's primitives collected only to be
+  walked (`legaia_prims::groups_lenient_iter` streams them), a packet's words
+  collected to be indexed, a polygon's ring, a masked copy of a body's TMD. A
+  body rebuilt every frame builds into last frame's mesh
+  (`tmd_to_vram_mesh_posed_placed_into`), and a small rebuilt mesh takes back
+  the pooled buffer that already holds its bytes, since every queue write is a
+  staging allocation in the driver.
+- **A whole-scene stream re-sent for a few moving vertices.** The dance hall hands the
+  single-mesh renderer all of its corners every frame while only the bodies move, and its
+  ambient tree repaints a few VRAM rows. The renderer keeps the last upload and sends only
+  the span that moved (and the corner records that read it); the ambient image crosses as
+  the rows it wrote (`play_mg_dance_ambient_step_rows`), and the hall's drawable subsets only
+  when they change (`play_mg_dance_visible_serial`).
+- **A buffer re-specified each frame is not free on the page.** Replacing a re-posed body's
+  `bufferSubData` with `bufferData` (so the GPU need not finish last frame's store first)
+  cost a third of the uncapped battle rate on ANGLE's GL backend; the in-place write stays.
 - **Shadow layers multiply the draw count.** A draw wholly outside a lamp's
   frustum writes no depth to that layer, so both hosts test each mesh's box per
   light. See [`renderer-port.md`](../subsystems/renderer-port.md#frame-profiler).

@@ -4,6 +4,7 @@
 //! screen-space primitive lists composited over the scene.
 
 use super::super::*;
+use super::redraw_draws::SeatSet;
 use super::redraw_passes::CutsceneCam;
 
 /// The frame's text and sprite-overlay draw lists, owned by the frame.
@@ -48,9 +49,9 @@ pub(super) struct FxFrame {
     /// eye-space probe the projection alone over eye-space corners) and its
     /// far-corner link (`FxPartModel::far_corner`).
     pub summon_part_draws: Vec<(UploadedVramMesh, Mat4, bool)>,
-    /// How many of [`Self::summon_part_draws`]' last entries are battle
-    /// ground shadows.
-    pub shadow_draws: usize,
+    /// The casters of the battle ground shadows, which are
+    /// [`Self::summon_part_draws`]' last entries, one a seat in slot order.
+    pub shadow_seats: SeatSet,
     /// The field move-VM parts, each with its colour word's double-sided bit
     /// (`ColourWord::double_sided`) and far-corner link.
     pub field_fx_draws: Vec<(UploadedVramMesh, Mat4, bool, bool)>,
@@ -120,7 +121,7 @@ impl FxFrame {
                 cue: None,
             });
         }
-        let shadows = draws.len() - self.shadow_draws..draws.len();
+        let shadows = draws.len() - self.shadow_seats.len()..draws.len();
         for (mesh, model, double_sided, far_corner) in field_fx_draws {
             if *double_sided {
                 nclip_marks.push((draws.len(), 0));
@@ -705,7 +706,7 @@ impl PlayWindowApp {
             summon_part_draws,
             field_fx_draws,
             field_fx_color_draws,
-            shadow_draws,
+            shadow_seats,
         ) = self.build_effect_draws(r, part_cam.as_ref(), fx_cam);
         FxFrame {
             fx_cam,
@@ -717,7 +718,7 @@ impl PlayWindowApp {
             summon_part_draws,
             field_fx_draws,
             field_fx_color_draws,
-            shadow_draws,
+            shadow_seats,
         }
     }
 

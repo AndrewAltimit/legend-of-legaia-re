@@ -85,14 +85,16 @@ Grouped by the defect that hid the edge. This is the regression set.
 The fishing presentation half lives in `crates/engine-ui/src/fishing/hud.rs`
 (`persistent_hud_draws`, called from `window/hud.rs`) and is live the same way.
 
-## `WIRE` rows: the call site that should exist
+<a id="wire-rows-the-call-site-that-should-exist"></a>
+
+## `WIRE` rows
 
 Every row is landed. What each wire had to be:
 
 - **`minigame_return_warp`** (`80026018`). A two-part wire. `FUN_801D239C`
   (`0x801d2894..0x801d28bc`) drains each Baka Fighter tally into the prize
   accumulator `_DAT_80084440`, and `FUN_80026018` (`0x80026050..0x80026078`)
-  adds that accumulator into the **casino coin bank** `0x800845A4`, clamped at
+  adds that accumulator into the casino coin bank `0x800845A4`, clamped at
   9,999,999 - not party gold `0x8008459C`. The tally must feed a coin
   accumulator (`World::minigames.winnings`) *and* the warp pair
   (`arm_minigame_warp` / `minigame_return_warp`) must bank it on the
@@ -114,7 +116,7 @@ Every row is landed. What each wire had to be:
   field frame tick, gated on the retail `0x20` step cost.
 - **`advance_battle_mode`** (`801e295c`). The action state machine's `case 0xFF`;
   called from `crates/engine-core/src/world/battle/loop_driver/round.rs`.
-- **`validate_action`** / **`item_count_gate`** (`8003fb10`, `80046898`).
+- **`validate_action`** / `item_count_gate` (`8003fb10`, `80046898`).
   `WorldActionValidator` implements `ActionValidatorHost`;
   `World::action_validity_mask` accumulates the per-slot validity byte and the
   target pickers read it through `battle_target_rows`. Menu greying reads the

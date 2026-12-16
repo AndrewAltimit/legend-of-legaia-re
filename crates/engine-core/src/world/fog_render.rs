@@ -69,6 +69,22 @@ impl World {
         self.fog.cap = FOG_CAP_DEFAULT;
     }
 
+    /// A battle's return to the field: the field init allocates the pool
+    /// afresh and clears every record's alive byte on every entry, the
+    /// re-entry one included (`0x801D7324..0x801D73D4`: all of the init's
+    /// arms join at `0x801D7324`, the battle return's through the BGM poll),
+    /// so the sheets a fight interrupted are gone and the spawner fills the
+    /// pool again from the first field pass. Only the records go: the gate,
+    /// the regions and the cap are the field reset's, and the live word is
+    /// the render walk's ([`Self::reset_fog_for_scene_entry`]).
+    ///
+    /// REF: FUN_801D6704 (`0x801D7364..0x801D73D4`), FUN_8001FA00
+    pub fn reset_fog_for_battle_return(&mut self) {
+        let live = self.fog.live;
+        self.fog.reset();
+        self.fog.live = live;
+    }
+
     /// Install the scene MAN's section-4 fog-region table - the
     /// `DAT_80073ED8` / `DAT_80073EDC` pair `FUN_8003AEB0` sets from the
     /// section (`+3` = count, records from `+4`) - and the pool cap the same
@@ -280,5 +296,33 @@ mod dpad_tests {
             w.input.set_pad(b.mask());
             assert_eq!(w.fog_dpad_held(), want, "{b:?}");
         }
+    }
+}
+
+#[cfg(test)]
+mod battle_return_tests {
+    use super::*;
+    use legaia_engine_field::fog_particles::FogParticle;
+
+    /// The battle return's init allocates the pool afresh: every sheet the
+    /// fight interrupted is gone, while the gate, the cap and the live word
+    /// the render walk left stay.
+    #[test]
+    fn a_battle_return_clears_the_sheets_and_keeps_the_gate() {
+        let mut w = World::new();
+        w.fog.gate = true;
+        w.fog.cap = 30;
+        w.fog.install_snapshot(&[FogParticle {
+            slot: 3,
+            age: 100,
+            ..FogParticle::default()
+        }]);
+        w.fog.live = 27;
+        w.reset_fog_for_battle_return();
+        assert!(w.fog.records.iter().all(|r| !r.alive));
+        assert_eq!(w.fog.free_stack().0, 79);
+        assert!(w.fog.gate);
+        assert_eq!(w.fog.cap, 30);
+        assert_eq!(w.fog.live, 27);
     }
 }

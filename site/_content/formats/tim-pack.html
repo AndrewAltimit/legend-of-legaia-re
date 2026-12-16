@@ -1,7 +1,7 @@
 <header class="page-header">
   <div class="breadcrumb"><a href="../index.html">home</a> &middot; <a href="index.html">formats</a> &middot; standalone tim-pack format</div>
   <h1>Standalone TIM-pack format <span class="tag tag-done">Confirmed</span></h1>
-  <p class="lede">The &ldquo;TIM-pack&rdquo; is a reader, not a container of its own. The entries it opens - each scene's bundle of textures, and the two hidden entries at the head of <code>PROT.DAT</code> holding the cursor, menu glyphs and UI sprite sheets - are an ordinary <a href="pack.html">pack</a> sitting behind a 4-byte DATA_FIELD <code>TIM_LIST</code> chunk header. The reader skips that header, and its &ldquo;marker byte&rdquo; and <code>+4</code> offset math are simply the header seen from the inside.</p>
+  <p class="lede">"TIM-pack" is the name of a reader in this project. The entries it opens are ordinary <a href="pack.html">packs</a> behind a 4-byte DATA_FIELD <code>TIM_LIST</code> chunk header: each scene's bundle of textures, and two unindexed entries at the start of <code>PROT.DAT</code> with the cursor, menu glyphs and UI sprite sheets. The reader's &ldquo;marker byte&rdquo; and <code>+4</code> offset are parts of that chunk header.</p>
 </header>
 
 <section class="doc-section" id="at-a-glance">
@@ -38,20 +38,20 @@
   </table></div>
   <p>Every row is Confirmed.</p>
   <ul class="bullets">
-    <li><strong>Detection</strong> (<code>is_tim_pack</code>): <code>byte[3] == 0x01</code> and <code>byte[2] &lt; 0x10</code> (the type byte, and the top of a payload length under 1&nbsp;MB), <code>tim_num</code> positive, and the offset table inside the blob. <code>byte[2]</code> is <em>not</em> the count.</li>
-    <li><strong>Offsets</strong> are word indices relative to the pack, which starts four bytes in - hence <code>byte_offset = word_index * 4 + 4</code>. The <a href="pack.html">pack</a> reader computes the same offsets from the pack's own start.</li>
-    <li id="item-type-detection"><strong>Member typing</strong> (<code>detected_ext(item)</code>): first byte <code>0x10</code> (TIM magic) &rarr; <code>"TIM"</code>, else <code>"BIN"</code>. The boot bundle below is why the &ldquo;else&rdquo; branch exists.</li>
+    <li>Detection (<code>is_tim_pack</code>): <code>byte[3] == 0x01</code> and <code>byte[2] &lt; 0x10</code> (the type byte, and the top of a payload length under 1&nbsp;MB), <code>tim_num</code> positive, and the offset table inside the blob. <code>byte[2]</code> is <em>not</em> the count.</li>
+    <li>Offsets are word indices relative to the pack, which starts four bytes in - hence <code>byte_offset = word_index * 4 + 4</code>. The <a href="pack.html">pack</a> reader computes the same offsets from the pack's own start.</li>
+    <li id="item-type-detection">Member typing (<code>detected_ext(item)</code>): first byte <code>0x10</code> (TIM magic) &rarr; <code>"TIM"</code>, else <code>"BIN"</code>. The boot bundle below is why the &ldquo;else&rdquo; branch exists.</li>
   </ul>
   <p>The disc-audit classifier <code>categorize</code> classes the same carriers <code>data_field_streaming</code> (chunk-headered) or <code>pack</code> (bare), not <code>tim_pack</code>. The reader stays correct, and this page records its header math because that is what the code in <code>crates/prot/src/timpack.rs</code> (<code>is_tim_pack</code>, <code>unpack</code>, <code>detected_ext</code>) does.</p>
 </section>
 
 <section class="doc-section" id="boot-resident-system-ui-instance-raw-toc-entries-0-and-1">
-  <h2>Raw TOC entries 0 and 1: the boot system UI and the GAME OVER page</h2>
+  <h2>Raw TOC entries 0 and 1</h2>
   <p>The two entries at the head of <code>PROT.DAT</code>'s TOC are both TIM-packs. They sit in the region the extraction index space skips - the game's own TOC counts entries 2 higher than this project's extraction, so raw entry <code>p + 2</code> = extraction entry <code>p</code> (see <a href="prot.html#in-ram-toc">PROT TOC</a>).</p>
   <p>They are CDNAME's two head names, and they have different loaders:</p>
   <ul class="bullets">
-    <li><strong>Raw entry 0 (<code>init_data</code>)</strong> is the <strong>system UI</strong>: the cursors, menu glyphs and sprite sheets that the boot image <code>init.pak</code> (PROT 0895) uploads once and never evicts, resident in video memory from the title screen through every scene and mode.</li>
-    <li><strong>Raw entry 1 (<code>gameover_data</code>)</strong> belongs to the GAME OVER screen and only that overlay loads it (<a href="../subsystems/boot-internals.html#system-ui-gap">loaders</a>).</li>
+    <li>Raw entry 0 (<code>init_data</code>) is the <strong>system UI</strong>: the cursors, menu glyphs and sprite sheets that the boot image <code>init.pak</code> (PROT 0895) uploads once and never evicts, resident in video memory from the title screen through every scene and mode.</li>
+    <li>Raw entry 1 (<code>gameover_data</code>) belongs to the GAME OVER screen and only that overlay loads it (<a href="../subsystems/boot-internals.html#system-ui-gap">loaders</a>).</li>
   </ul>
   <p class="hint">The coordinates below are framebuffer positions in the PSX's 1024&times;512 video memory (VRAM), where images and palettes both live as pixels. A CLUT is such a palette: a 16- or 256-colour lookup table stored as a row of framebuffer pixels.</p>
   <p>The parser is <code>legaia_ui_formats::system_ui_bundle</code>, with disc pins in <code>crates/ui-formats/tests/system_ui_bundle_real.rs</code>.</p>
@@ -76,16 +76,16 @@
     <summary>Two member shapes that deviate from a plain TIM list</summary>
     <div class="disclosure-body">
       <ul class="bullets">
-        <li><strong>Flat-strip CLUT upload.</strong> The retail per-TIM uploader <code>FUN_800198E0</code> writes every member TIM's CLUT block as a flattened <code>(clut_x, clut_y, w*h, 1)</code> strip, NOT the declared <code>w &times; h</code> rect - which for the row-510/511 banks would overflow VRAM at <code>y &gt;= 512</code>.
+        <li>Flat-strip CLUT upload: the retail per-TIM uploader <code>FUN_800198E0</code> writes every member TIM's CLUT block as a flattened <code>(clut_x, clut_y, w*h, 1)</code> strip, NOT the declared <code>w &times; h</code> rect - which for the row-510/511 banks would overflow VRAM at <code>y &gt;= 512</code>.
       <br>The bundle's strips populate CLUT rows 510/511 (<code>fb_x</code> 0..320) plus the <code>(896, 498..=501)</code> / <code>(976, 304..=307)</code> side cells; raw entry 1's row-480 strip lands only when the GAME OVER overlay loads it. See <a href="npc-palette.html#row510-band">npc-palette</a> for the row layout and capture evidence.</li>
-        <li><strong>Row-patch members.</strong> Six members carry no TIM magic: an 8-byte preamble followed by a bare TIM-style image block <code>[u32 bnum][u16 x][u16 y][u16 w][u16 h]</code> + halfword data (<code>bnum = 12 + w*h*2</code>). All six declare <code>(960, y, 256, 1)</code> for <code>y &isin; {456, 457, 458, 460, 461, 462}</code> - single rows patched over the atlas image, VRAM-edge-clipped to the visible 64 words. Live captures hold exactly these bytes over the disc atlas at those rows, in every phase.</li>
+        <li>Row-patch members: Six members carry no TIM magic: an 8-byte preamble followed by a bare TIM-style image block <code>[u32 bnum][u16 x][u16 y][u16 w][u16 h]</code> + halfword data (<code>bnum = 12 + w*h*2</code>). All six declare <code>(960, y, 256, 1)</code> for <code>y &isin; {456, 457, 458, 460, 461, 462}</code> - single rows patched over the atlas image, VRAM-edge-clipped to the visible 64 words. Live captures hold exactly these bytes over the disc atlas at those rows, in every phase.</li>
       </ul>
     </div>
   </details>
 </section>
 
 <section class="doc-section" id="how-we-know">
-  <h2>How we know</h2>
+  <h2>Evidence</h2>
   <details class="disclosure"><summary>Provenance</summary>
     <div class="disclosure-body">
       <p>The retail per-TIM uploader <code>FUN_800198E0</code> (<code>ghidra/scripts/funcs/800198e0.txt</code>) walks the pack with the <code>word_index * 4 + 4</code> arithmetic and uploads each member's CLUT as a flat strip. Member offsets, VRAM placements and the six row-patch shapes are pinned on the real disc, and the engine's boot upload matches retail VRAM captures byte for byte.</p>

@@ -29,7 +29,10 @@
 //! `SetDrawMode` (tpage `0x3F`: ABR 1, `B + F`) link at ordering-table entry
 //! `ctx[+0x6D0] >> 3` (rounded toward zero), the framing depth - so the
 //! `SetDrawMode` runs first and the bands draw additively, sorted into the
-//! scene at that depth.
+//! scene at that depth. Its dither argument is `0` (`clear a1` / `move a2,a1`
+//! ahead of `jal 0x80059010` at `0x801F84F4`), so the bands, and every packet
+//! nearer in the table, draw undithered: the frame's dither cut
+//! (`World::battle_dither_cut`) takes the bands' entry.
 //!
 //! # Engine mapping
 //!

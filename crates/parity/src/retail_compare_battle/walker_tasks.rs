@@ -191,6 +191,8 @@ pub(super) fn displayed_raw_pose_on(
     steps: &[u8],
     divisor: Option<i32>,
 ) -> Option<[Option<i32>; 9]> {
+    FLOOR_PROVEN.with(|c| c.set(false));
+    FLOOR_OPEN.with(|c| c.borrow_mut().clear());
     let all = tasks(ram, ctx);
     let rec = |k: u32| {
         let at = ctx + camera_align::TWEEN_TABLE + k * 4;
@@ -422,7 +424,7 @@ pub(super) fn displayed_raw_pose_on(
             // chain reaches it through `task`'s own walk.
             if t == rest && found.iter().all(|f| f.1 == prior) {
                 chain.push((task, t, d));
-                pin_landed_words(&mut out, &word, &chain, prior, divisor, &all);
+                pin_landed_words(&mut out, &word, &chain, prior, divisor, &all, (ram, &steps));
             }
             return Some(out);
         }
@@ -444,15 +446,103 @@ pub(super) fn displayed_raw_pose_on(
         pose = b;
         task = *prior;
     }
-    pin_landed_words(&mut pose, &word, &chain, &task, divisor, &all);
+    pin_landed_words(
+        &mut pose,
+        &word,
+        &chain,
+        &task,
+        divisor,
+        &all,
+        (ram, &steps),
+    );
     Some(pose)
 }
 
 thread_local! {
+    /// Whether the last [`displayed_raw_pose_on`] chain leads onto the floor
+    /// the pass before the RAM's drew, to the last corner
+    /// ([`floor_proven`]).
+    static FLOOR_PROVEN: std::cell::Cell<bool> = const { std::cell::Cell::new(false) };
+    /// The eye and focus words that floor leaves several values, off the
+    /// table's order, with the values ([`floor_open_words`]).
+    static FLOOR_OPEN: std::cell::RefCell<Vec<(usize, Vec<i32>)>> =
+        const { std::cell::RefCell::new(Vec::new()) };
     /// The camera words of a state of the same run saved on the displayed
     /// pass ([`with_displayed_words`]).
     static DISPLAYED_WORDS: std::cell::Cell<Option<[i32; 9]>> = const { std::cell::Cell::new(None) };
 }
+
+/// The heading a strike-loop attacker was drawn on, `back` passes before the
+/// RAM's, as the camera's own tasks name it.
+///
+/// Every pass of `0x1E` arms case 7 on yaw `ctx[+0x6DA] + 0x900 - heading`
+/// (a half turn off on an odd style) and then re-faces the attacker
+/// (`0x801E36E8`, `0x801E36F0..0x801E371C`), so a pass's endpoint holds the
+/// heading the pass before it stored and drew. The actor keeps no heading
+/// ring; the pool keeps the endpoints. `battle_jou_party_gala_chain_mid`'s
+/// Gala: RAM `157`, the task a pass back ends on `2816` under counter `642`,
+/// so the frame on screen drew him on `130`.
+///
+/// `steps` are the lag's passes, newest first. The counter is the RAM's less
+/// the prologue's drift, `max(1, 4 * step / 3)` a pass. `None` off the strike
+/// loop, where the chain is not one task a pass, or where the newest endpoint
+/// reads more than [`HEADING_SLACK`] off the RAM's heading or the older off
+/// the newest: a pass of another state armed it (the approach poll's case 6),
+/// or a commit re-seeded the counter.
+// REF: FUN_801E295C, FUN_801D5854
+pub(super) fn strike_heading_back(ram: &[u8], ctx: u32, steps: &[u8]) -> Option<u16> {
+    const CASE7_YAW: i32 = 0x900;
+    if game_anchors::u8_at(ram, ctx + 7) != 0x1E {
+        return None;
+    }
+    let seat = u32::from(game_anchors::u8_at(ram, ctx + 0x13));
+    let actor = game_anchors::u32_at(ram, ACTOR_TABLE + seat.min(7) * 4);
+    if !in_ram(actor) {
+        return None;
+    }
+    let turn = |a: i32, b: i32| (a - b + 2048).rem_euclid(4096) - 2048;
+    let facing = i32::from(game_anchors::u16_at(ram, actor + 0x46) & 0xFFF);
+    let yaw = i32::from(game_anchors::u16_at(ram, 0x8007_B792) & 0xFFF);
+    let all = tasks(ram, ctx);
+    let mut live = all.iter().filter(|t| !t.marked);
+    let mut task = *live.next().filter(|_| live.next().is_none())?;
+    if task.angle_after(1) != yaw {
+        return None;
+    }
+    let mut counter = i32::from(game_anchors::i16_at(ram, ctx + 0x6DA));
+    let mut near = facing;
+    let mut seen = vec![task];
+    for (n, &step) in steps.iter().enumerate() {
+        let step = i32::from(step.max(1));
+        let read = [CASE7_YAW, CASE7_YAW + 0x800]
+            .map(|base| (counter + base - task.end[1]).rem_euclid(4096))
+            .into_iter()
+            .min_by_key(|h| turn(*h, near).abs())?;
+        if turn(read, near).abs() > HEADING_SLACK {
+            return None;
+        }
+        near = read;
+        if n + 1 == steps.len() {
+            break;
+        }
+        let from = task.angle_before(1, step)?;
+        let mut priors = all
+            .iter()
+            .filter(|t| !seen.contains(t) && t.angle_after(1) == from);
+        let prior = *priors.next()?;
+        if priors.any(|t| t.end[1] != prior.end[1]) {
+            return None;
+        }
+        counter -= (4 * step / 3).max(1);
+        task = prior;
+        seen.push(prior);
+    }
+    Some(near as u16)
+}
+
+/// The widest turn [`strike_heading_back`] reads between two passes' headings
+/// as the re-face's own.
+const HEADING_SLACK: i32 = 0x80;
 
 /// The battle camera's words in a RAM image, in the walker's raw space and
 /// the table's order: pitch, yaw, roll (`0`, the walker never rolls), the eye
@@ -478,6 +568,20 @@ pub fn with_displayed_words<R>(words: Option<[i32; 9]>, read: impl FnOnce() -> R
     let out = read();
     DISPLAYED_WORDS.with(|c| c.set(before));
     out
+}
+
+/// Whether the pose the last [`displayed_pose_over`] named walks on, by its own
+/// tasks, to the camera the pass before the RAM's drew its floor with: the RAM
+/// then proves the chain, whatever armed its shots.
+pub(super) fn floor_proven() -> bool {
+    FLOOR_PROVEN.with(|c| c.get())
+}
+
+/// The words the last [`displayed_pose_over`]'s floor proves only to a few
+/// values: `(component, values)`, in the table's order and the walker's raw
+/// space (the focus stored negated).
+pub(super) fn floor_open_words() -> Vec<(usize, Vec<i32>)> {
+    FLOOR_OPEN.with(|c| c.borrow().clone())
 }
 
 /// Fill every word `pose` leaves open off a `displayed_source` in scope
@@ -532,10 +636,160 @@ fn pin_landed_words(
     oldest: &Task,
     divisor: Option<i32>,
     pool: &[Task],
+    (ram, steps): (&[u8], &[i32]),
 ) {
     if fill_from_displayed_source(pose) {
         return;
     }
+    let chained = *pose;
+    guess_landed_words(pose, word, chain, oldest, divisor, pool);
+    stand_open_words_on_floor(pose, &chained, ram, steps, chain, oldest, divisor);
+}
+
+/// The words `chained` leaves open, read off the floor the pass before the
+/// RAM's drew.
+///
+/// The display shows the pass two back, and its successor's ordering table is
+/// still whole in the RAM beside the newest one: static ground, so its
+/// corners hold the camera that pass stood on
+/// ([`super::camera_pool::floor_hits`]). Each displayed value the arms admit
+/// ([`admitted_words`]) is walked on to that pass by the chain's own tasks,
+/// and only the ones whose floor is the table's stay. Where several do (an
+/// eye word and a focus word that move the view alike, the focus height,
+/// which the grid never takes, a word that very pass landed), the one nearest
+/// the endpoint it landed on: nine stills hold the word one unit off it five
+/// times (`battle_stone_zenoir_v2_strike`'s TR z `5733` under `5734`,
+/// `battle_jou_freed_v3_strike`'s focus x `53` under `54`) and three off it
+/// three times (`battle_retona_hells_rat_strike`,
+/// `battle_map02_high_gomboo_strike`, `battle_geremi_kabuki_rat_strike`), and
+/// one, at step `2`, two off it (`rim_elm_gimard_victory`'s TR y).
+/// Grade capture: nothing in the RAM parts those.
+/// `cort_evil_seru_magic_mid_cast`'s focus x, admitted `60..=62`, stands on
+/// `62`: 21 differing pixels, 4317 on the middle.
+fn stand_open_words_on_floor(
+    pose: &mut [Option<i32>; 9],
+    chained: &[Option<i32>; 9],
+    ram: &[u8],
+    steps: &[i32],
+    chain: &[(Task, i32, (i32, i32))],
+    oldest: &Task,
+    divisor: Option<i32>,
+) {
+    const MOST: usize = 1 << 14;
+    if std::env::var_os("LEGAIA_DIAG_S2C_NO_FLOOR_PIN").is_some() || chain.is_empty() {
+        return;
+    }
+    let words = camera_words(ram);
+    let Some(corners) = super::camera_pool::older_floor_corners(ram, &words) else {
+        return;
+    };
+    let chain: Vec<(Task, i32, (i32, i32))> = chain
+        .iter()
+        .map(|c| match divisor {
+            Some(d) if (c.2.0..=c.2.1).contains(&d) => (c.0, c.1, (d, d)),
+            _ => *c,
+        })
+        .collect();
+    let sets: Vec<Vec<i32>> = (3..9)
+        .map(|k| match chained[k] {
+            Some(v) => vec![v],
+            None => admitted_words(k, words[k], &chain, oldest),
+        })
+        .collect();
+    let total: usize = sets.iter().map(Vec::len).product();
+    if total == 0 || total > MOST {
+        return;
+    }
+    // The pass before the RAM's, along the chain from the displayed one.
+    let on = chain.iter().map(|c| c.1).sum::<i32>() - steps.first().copied().unwrap_or(0);
+    if on < 0 {
+        return;
+    }
+    let mut angles = [oldest.angle_after(0), oldest.angle_after(1)];
+    let mut legs: Vec<(Task, i32)> = Vec::new();
+    let mut left = on;
+    for (task, t, _) in chain.iter().rev() {
+        let run = left.min(*t);
+        if run == 0 {
+            break;
+        }
+        for (k, a) in angles.iter_mut().enumerate() {
+            match task.angle_before(k, t - run) {
+                Some(v) if run < *t => *a = v,
+                _ if run == *t => *a = task.angle_after(k),
+                _ => return,
+            }
+        }
+        legs.push((*task, run));
+        left -= run;
+    }
+    let mut seen: std::collections::HashMap<[i32; 9], usize> = std::collections::HashMap::new();
+    let mut best = (0, Vec::new());
+    for n in 0..total {
+        let mut at = n;
+        let shown: [i32; 6] = std::array::from_fn(|i| {
+            let v = sets[i][at % sets[i].len()];
+            at /= sets[i].len();
+            v
+        });
+        let mut w = [angles[0], angles[1], 0, 0, 0, 0, 0, 0, 0];
+        for (i, v) in shown.iter().enumerate() {
+            w[3 + i] = legs.iter().fold(*v, |v, (task, t)| {
+                walks(task.inc[3 + i], task.end[3 + i], v, *t)
+            });
+        }
+        w[7] = 0;
+        let hits = *seen
+            .entry(w)
+            .or_insert_with(|| super::camera_pool::floor_hits(&w, &corners));
+        match hits.cmp(&best.0) {
+            std::cmp::Ordering::Greater => best = (hits, vec![shown]),
+            std::cmp::Ordering::Equal => best.1.push(shown),
+            std::cmp::Ordering::Less => {}
+        }
+    }
+    if std::env::var_os("LEGAIA_DIAG_ROOT_PICK").is_some() {
+        eprintln!(
+            "floor pin: {}/{} of {total}, {} left {:?}, guess {pose:?}",
+            best.0,
+            corners.len(),
+            best.1.len(),
+            best.1.first()
+        );
+    }
+    // Every corner, or the pose before the RAM's is not the chain's.
+    if best.0 < corners.len() {
+        return;
+    }
+    FLOOR_PROVEN.with(|c| c.set(true));
+    let several: Vec<(usize, Vec<i32>)> = (0..6)
+        .filter_map(|i| {
+            let mut v: Vec<i32> = best.1.iter().map(|s| s[i]).collect();
+            v.sort_unstable();
+            v.dedup();
+            (v.len() > 1).then_some((3 + i, v))
+        })
+        .collect();
+    FLOOR_OPEN.with(|c| *c.borrow_mut() = several);
+    let landing = chain.last().map_or(*oldest, |c| c.0);
+    let far = |s: &[i32; 6]| -> i32 { (0..6).map(|i| (landing.end[3 + i] - s[i]).abs()).sum() };
+    if let Some(s) = best.1.iter().min_by_key(|s| far(s)) {
+        for i in 0..6 {
+            pose[3 + i] = Some(s[i]);
+        }
+    }
+}
+
+/// The open words' guess where nothing holds them: the arms' pins, else the
+/// laws below.
+fn guess_landed_words(
+    pose: &mut [Option<i32>; 9],
+    word: &impl Fn(u32) -> i32,
+    chain: &[(Task, i32, (i32, i32))],
+    oldest: &Task,
+    divisor: Option<i32>,
+    pool: &[Task],
+) {
     // Without the arm's divisor the arcs' range would leave the pins open.
     let Some(dv) = divisor else {
         if std::env::var_os("LEGAIA_DIAG_S4_NO_OPEN_WORD_ENDPOINT").is_none() {
@@ -755,6 +1009,125 @@ fn stand_open_words_on_endpoint(
     }
 }
 
+/// The displayed pose under a table built **once**, `vsyncs` before the RAM's
+/// (`newest` of them on the RAM's own pass), where the pool still holds the
+/// task the table was armed over.
+///
+/// Such a table walks every word `increment * t` from where that task left it,
+/// so its age `t` dates the words that have landed since. The bounds on `t`:
+/// an angle's origin is the older task's own, exact; an eye or focus word's is
+/// that task's endpoint, short of it by no more than the vsyncs its slowest
+/// angle still had to run; a word landed on the pass before the RAM's (what
+/// the floor of that pass shows) took no longer than `t - newest`; and one
+/// divisor arms every increment. `None` unless every age left names one pose.
+///
+/// `battle_taiku_thermo_void_accessories_mid_cast` (arm 2): pitch `4064` to
+/// `3936` on `-1`, landed a pass back, so `t >= 132`; TR z `1647` on `-7` from
+/// a task one vsync short of `2380` on `-192`, so `t <= 132`. The frame on
+/// screen stood on pitch `3940`: every pixel identical, `15437` off on `3936`.
+pub(super) fn once_built_pose(ram: &[u8], ctx: u32, vsyncs: i32, newest: i32) -> Option<[i32; 9]> {
+    const MOST_AGE: i32 = 0x100;
+    let all = tasks(ram, ctx);
+    let words = camera_words(ram);
+    let mut live = all.iter().filter(|t| !t.marked);
+    let task = *live.next().filter(|_| live.next().is_none())?;
+    let gap = |k: usize, from: i32, to: i32| {
+        if k < 2 {
+            (to - from + 2048).rem_euclid(4096) - 2048
+        } else {
+            to - from
+        }
+    };
+    let mut shown: Option<[i32; 9]> = None;
+    for prior in all.iter().filter(|t| t.marked) {
+        // What the older task still had to run, by its slowest angle.
+        let short = (0..2)
+            .filter(|&k| prior.inc[k] != 0)
+            .map(|k| (prior.arc[k] + prior.inc[k].abs() - 1) / prior.inc[k].abs())
+            .max()
+            .unwrap_or(0);
+        for t in newest.max(1)..=MOST_AGE {
+            let mut d = (1, i32::MAX);
+            let fits = (0..9).filter(|&k| k != 2).all(|k| {
+                let (inc, end, now) = (task.inc[k], task.end[k], words[k]);
+                let left = gap(k, now, end);
+                // Where the word set out: the two ends of what the older task
+                // and this one's own walk admit.
+                let from = if k < 2 {
+                    (prior.angle_after(k), prior.angle_after(k))
+                } else {
+                    let (a, b) = (prior.end[k] - prior.inc[k] * short, prior.end[k]);
+                    (a.min(b), a.max(b))
+                };
+                let from = if left != 0 {
+                    let at = now - inc * t;
+                    let at = if k < 2 { at.rem_euclid(4096) } else { at };
+                    if at < from.0 || at > from.1 {
+                        return false;
+                    }
+                    (at, at)
+                } else {
+                    from
+                };
+                let (a, b) = (gap(k, from.0, end), gap(k, from.1, end));
+                if inc == 0 {
+                    return a.signum() != b.signum() || a == 0 || b == 0;
+                }
+                let (lo, hi) = if inc > 0 {
+                    (a.min(b).max(1), a.max(b))
+                } else {
+                    ((-a).min(-b).max(1), (-a).max(-b))
+                };
+                if hi < 1 || (left == 0 && lo > inc.abs() * (t - newest)) {
+                    return false;
+                }
+                // `inc = ceil(gap / d)` for some gap of the range.
+                let i = inc.abs();
+                d.0 = d.0.max((lo + i - 1) / i);
+                if i > 1 {
+                    d.1 = d.1.min((hi + i - 2) / (i - 1) - 1);
+                }
+                d.0 <= d.1
+            });
+            if !fits {
+                continue;
+            }
+            let pose: Option<Vec<i32>> = (0..9)
+                .map(|k| {
+                    let (inc, end, now) = (task.inc[k], task.end[k], words[k]);
+                    if k == 2 || inc == 0 {
+                        return Some(now);
+                    }
+                    if gap(k, now, end) != 0 {
+                        return Some(now - inc * vsyncs);
+                    }
+                    let walked = inc * (t - vsyncs);
+                    if k < 2 {
+                        let from = prior.angle_after(k);
+                        let all = gap(k, from, end);
+                        return Some(if walked.abs() >= all.abs() {
+                            now
+                        } else {
+                            from + walked
+                        });
+                    }
+                    // An eye or focus word is named only where its whole range
+                    // had landed by then.
+                    let far = prior.end[k] - prior.inc[k] * short;
+                    let most = gap(k, far, end).abs().max(gap(k, prior.end[k], end).abs());
+                    (walked.abs() >= most).then_some(now)
+                })
+                .collect();
+            let pose: [i32; 9] = pose?.try_into().ok()?;
+            if shown.is_some_and(|s| s != pose) {
+                return None;
+            }
+            shown = Some(pose);
+        }
+    }
+    shown
+}
+
 /// The eye and focus words' addresses, in the table's order.
 const EYE_WORDS: [u32; 6] = [
     0x8008_40B8,
@@ -953,7 +1326,7 @@ pub(super) fn displayed_pose_unwalked_over(
     ))
 }
 
-fn lay_raw_pose(
+pub(super) fn lay_raw_pose(
     raw: [Option<i32>; 9],
     shown: legaia_engine_camera::projection::BattleCamPose,
 ) -> legaia_engine_camera::projection::BattleCamPose {

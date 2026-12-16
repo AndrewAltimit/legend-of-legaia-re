@@ -9,6 +9,9 @@ use legaia_engine_mode::mode::SceneMode;
 /// (`0x801F7510..0x801F7520`, behind its rate store).
 const INSTALL_BUMP_ENTRIES: [u32; 2] = [915, 928];
 
+/// PROT 0966 (Evil Seru Magic), whose body seats its creature with no stager.
+const EVIL_SERU_MAGIC_ENTRY: u32 = 966;
+
 impl World {
     /// A host seated the summon creature at actor `slot`: adopt the seat,
     /// place it where the seat installer `FUN_801F19EC` leaves it, and mark
@@ -188,6 +191,11 @@ impl World {
         {
             a.move_state.world_x = c.x;
             a.move_state.world_z = c.z;
+            // Its `+0x42` store with it: PROT 0966's arm 10 raises Juggernaut's
+            // behind the installer (`sh v0,0x42(v1)`, `0x801F7108..0x801F7148`),
+            // and left to the director's next tick the body stood whole over
+            // the stage for the frame the host seats it on.
+            a.battle.floor_clip = self.casting.module_cam.creature_floor_clip;
             a.battle.facing_angle = c.facing;
         }
         // An engine walk stand-in ends where the module seated the creature:
@@ -209,15 +217,18 @@ impl World {
         // on its own band's pass all the same: the node's first tick runs
         // there and takes the seat's stale bump at once
         // (`rugi_rogue_pre_rogue_thunder`'s recording: cursor `16` on the
-        // pass after the seat). Not every stagerless creature: Cort's
-        // Mystic Circle recording holds its creature at cursor `0` for 256
-        // vsyncs from the seat, where a seat-pass tick advances it.
+        // pass after the seat). So does PROT 0966's arm 10, which freezes its
+        // Juggernaut (`+0x21D = 0`, `0x801F7140`) behind the installer: the
+        // tick decodes keyframe 0 and eases the installer's `-1` colour word
+        // ahead of the body's first draw, where the rest mesh stood over the
+        // stage for that frame.
         let pass_entry = entry.or_else(|| {
             self.casting
                 .capture_spell
                 .and_then(|spell| self.cast_module_for(spell))
                 .filter(|&e| {
                     e == legaia_engine_cast::cast_module_ticks::ELEMENT_STRIKE_CHAIN.prot_entry
+                        || e == EVIL_SERU_MAGIC_ENTRY
                 })
         });
         if let Some(e) = pass_entry {

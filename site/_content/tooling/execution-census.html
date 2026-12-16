@@ -1,11 +1,11 @@
 <header class="page-header">
   <div class="breadcrumb"><a href="../index.html">home</a> &middot; <a href="index.html">tooling</a> &middot; execution census</div>
-  <h1>Execution census: what retail actually runs</h1>
-  <p class="lede">The execution census answers one question: which routines of the original game ("retail") does play actually run, how often, and from how many situations? It resumes every retail save state in a CPU interpreter, counts each routine the game enters and each way its branches go, and sets the result against what the project has cited, ported and compared. The output is a set of ranked lists that say where the next piece of reverse engineering or testing should aim.</p>
+  <h1>Execution census</h1>
+  <p class="lede">The execution census lists which routines of the original game ("retail") run in play, how often, and from how many situations. It resumes every retail save state in a CPU interpreter, counts each routine the game enters and each way its branches go, and compares the result with what the project has cited, ported and tested. The output is a set of ranked lists of what to reverse-engineer or test next.</p>
 </header>
 
 <section class="doc-section" id="at-a-glance" data-doc="-">
-  <h2>What it is for</h2>
+  <h2>Purpose</h2>
   <p>Two other instruments already count the project's coverage, and both count from the project's side:</p>
   <ul class="bullets">
     <li>The <a href="port-catalog.html">port catalog</a> is a census of the addresses someone has <em>cited</em>: dumped, documented, ported, live, compared.</li>
@@ -68,7 +68,7 @@
     </ol>
   </div>
 
-  <h3 id="terms">Words this page uses</h3>
+  <h3 id="terms">Terms</h3>
   <dl class="kv terms">
     <dt>Routine entry</dt><dd>An address a call instruction lands on. On the console's MIPS CPU a call is <code>jal</code> (to a fixed address) or <code>jalr</code> (through a register), and the census counts the targets of the calls that execute.</dd>
     <dt>Code image</dt><dd>One block of the game's machine code: the executable <code>SCUS_942.54</code>, or an <a href="../reference/glossary.html#t-overlay">overlay</a> loaded into RAM when a mode needs it. Different overlays load at the same addresses, so an address alone does not name a routine (<a href="../reference/glossary.html#t-code-image">glossary</a>).</dd>
@@ -81,7 +81,7 @@
   </dl>
 </section>
 
-<section class="doc-section" id="question" data-doc="contents,the-question">
+<section class="doc-section" id="question" data-doc="contents,purpose">
   <h2>What the census counts for each routine</h2>
   <p>For each routine retail enters during play, the census answers four things:</p>
   <div class="table-wrap">
@@ -107,10 +107,10 @@
   <p><code>retail-exec census</code> stands the R3000 interpreter on a PCSX-Redux state and resumes it at the saved <code>pc</code>, the way the <a href="https://github.com/AndrewAltimit/legend-of-legaia-re/blob/main/docs/tooling/retail-frame-cost.md#the-frame-runner" target="_blank" rel="noopener">frame runner</a> does, with the vblank interrupt taken. So the master loop, every mode's per-frame handler, the kernel's syscalls and dispatch, and libetc's vblank callbacks all run as retail runs them. Seven rules define what a run records.</p>
   <p class="provenance">Source: <code>crates/retail-exec/src/census.rs</code>.</p>
 
-  <h3 id="method-entries">An entry is an executed call target</h3>
+  <h3 id="method-entries">Routine entries</h3>
   <p>Routine entries are executed <code>jal</code> / <code>jalr</code> targets. The function list in the Ghidra dumps is incomplete by construction, so the census does not consult it: whatever a call lands on is an entry, cited or not.</p>
 
-  <h3 id="method-key">An entry is keyed by its address and its image hash</h3>
+  <h3 id="method-key">Key of an entry</h3>
   <p>The hash is FNV-1a over the 32 bytes at the entry, which is the key <a href="retail-kernel-differential.html#branch-coverage"><code>branch_cov</code></a> names routine images by. The key does two jobs:</p>
   <ul class="bullets">
     <li>Two overlays that put different routines at one address never merge.</li>
@@ -118,10 +118,10 @@
   </ul>
   <p><code>execution-census.py</code> names the image by hashing the extracted overlays (<code>extracted/overlays/</code>, bases from <code>crates/asset/data/static-overlays.toml</code>) and <code>SCUS_942.54</code> at that address. A <code>where</code> of <code>scus?</code> or <code>overlay?</code> means no extracted image matches.</p>
 
-  <h3 id="method-frames">Frames are cut at the master loop's per-frame call</h3>
+  <h3 id="method-frames">Frames</h3>
   <p>That call is <code>FUN_8003D254</code>, which runs before every dispatch through the mode table (<a href="../subsystems/boot-internals.html#mode-table">boot</a>), so one cut serves the field, battle, world map, menu and minigame modes alike. A run ends when it has taken the vsyncs asked for.</p>
 
-  <h3 id="method-pad">The pad is scripted</h3>
+  <h3 id="method-pad">Pad input</h3>
   <p>The SIO exchange (the serial port the controller talks over) is stubbed: nothing answers the port. So the census writes the exchange's receive buffer <code>0x800840F8</code> before each read by the pad packer <code>FUN_8001822C</code>. Each phase has a script (<code>PadScript</code>). In every script the first 60 vsyncs hold nothing; after that:</p>
   <div class="table-wrap">
   <table class="compact narrow">
@@ -135,13 +135,13 @@
   </table>
   </div>
 
-  <h3 id="method-cd">The CD-ROM answers from the disc</h3>
+  <h3 id="method-cd">CD-ROM reads</h3>
   <p>With <code>LEGAIA_DISC_BIN</code> set (or <code>--disc</code>), a <a href="#cd-rom">drive stand-in</a> behind the controller's registers reads the image, so a scene load, a module stream or an XA start completes and the run goes on past it.</p>
 
-  <h3 id="method-stall">A frame that does not end is a stall</h3>
+  <h3 id="method-stall">Stalls</h3>
   <p>A frame that waits on something nothing answers spins. Past its budget the run ends as <code>stalled@&lt;pc&gt;</code>, and the routines that frame reached count once each rather than once per spin of the wait. The budget is about twelve hundred vsyncs of instructions with a drive, enough for a whole scene load, and a hundred without. <code>PSX_RETAIL_EXEC_CENSUS_TAIL</code> prints a stalled frame's last calls and the return addresses on its stack.</p>
 
-  <h3 id="method-branches">Branch directions come free</h3>
+  <h3 id="method-branches">Branch directions</h3>
   <p>Built with the <code>branch-cov</code> feature, the interpreter walks each entered routine image's control flow and notes which way each conditional branch went. It writes the table format <code>branch-coverage.py --record</code> writes, under the state's label. <code>execution-census.py</code> sets that against the differential's table, with scope rows and divide guards left out.</p>
 </section>
 
@@ -179,23 +179,23 @@
   <p>Legaia's own chunk reader, the overlay loaders, the XA clip player and the head-position polls all sit above them. So the seam is the hardware those three talk to, not any one loader: <code>cdrom::Drive</code> models the controller's four registers at <code>0x1F80_1800</code>, its interrupt (<code>I_STAT</code> bit 2) and DMA channel 3.</p>
   <p class="provenance">Source: <code>crates/retail-exec/src/cdrom.rs</code>.</p>
 
-  <h3 id="cd-commands">Commands answer as the drive does</h3>
+  <h3 id="cd-commands">Commands</h3>
   <p>A command at index 0 of <code>0x1F80_1801</code> answers <code>INT3</code> with the status byte. The ones that finish later (<code>Pause</code>, <code>Init</code>, the seeks, <code>GetID</code>, <code>MotorOn</code>, <code>Stop</code>) answer <code>INT2</code> after a delay.</p>
   <p>Responses queue, and the next is presented a few thousand cycles after the previous one is acknowledged, so the interrupt handler that acknowledged it has returned before the line rises again.</p>
 
-  <h3 id="cd-reads">Reads run at the mode's speed</h3>
+  <h3 id="cd-reads">Read speed</h3>
   <p><code>ReadN</code> / <code>ReadS</code> read on from the <code>Setloc</code> target, 75 or 150 sectors a second, one <code>INT1</code> a sector.</p>
   <p>A request write with bit 7 loads the sector into the data FIFO (2048 bytes, or 2340 with mode bit <code>0x20</code>). A second request with bit 7 set does not reload it. That matters because the game's data-ready callback <code>FUN_8003EF14</code> takes a sector's 12-byte header and its 2048-byte body in two DMA reads, each behind its own request.</p>
   <p>With the XA-ADPCM mode bit an audio sector goes to the SPU and raises nothing, so an XA stream moves the head without data.</p>
 
-  <h3 id="cd-head">The head is where the state left it</h3>
+  <h3 id="cd-head">Head position</h3>
   <p>The drive takes up the save state's <code>CDRom</code> message: mode, filter, status, the pending interrupt and its unread result bytes, and the head from the transfer buffer's header. The next sector is the one after it, which the message's binary <code>SetSectorPlay</code> agrees with.</p>
   <p>A command response scheduled at the save (<code>PSXINT_CDR</code> in the registers message's <code>interrupt</code> mask) is delivered as the run starts.</p>
 
-  <h3 id="cd-getloc">Head-position queries answer from the last sector read</h3>
+  <h3 id="cd-getloc">Head-position queries</h3>
   <p><code>GetlocL</code> / <code>GetlocP</code> answer from the last sector the head read, an XA audio sector included, so a clip player that waits for the head to pass its end sector sees it pass.</p>
 
-  <h3 id="stand-ins">Four smaller stand-ins</h3>
+  <h3 id="stand-ins">Other stand-ins</h3>
   <p>The same runs needed four smaller stand-ins (<code>Memory::stand_ins</code>, census only):</p>
   <ul class="bullets">
     <li><strong>The SPU's transfer handshake.</strong> libspu reads <code>SPUCNT</code>'s mode bits back through <code>SPUSTAT</code> and then waits on the event the SPU DMA's completion interrupt delivers. So the SPU's registers hold what is written, and channel 4 raises the DMA interrupt through a modelled <code>DICR</code>.</li>
@@ -224,8 +224,8 @@
   </aside>
 </section>
 
-<section class="doc-section" id="corpus" data-doc="the-corpus-and-its-denominator">
-  <h2>The corpus, and the denominator beside every figure</h2>
+<section class="doc-section" id="corpus" data-doc="the-corpus">
+  <h2>The corpus</h2>
   <p><code>--record</code> takes every scenario in <code>scripts/scenarios.toml</code> whose PCSX-Redux state is on disk, less every state that is not retail ground truth:</p>
   <ul class="bullets">
     <li>a <code>resident_patch</code> or <code>resident_disc</code> row;</li>
@@ -238,7 +238,7 @@
 </section>
 
 <section class="doc-section" id="lists" data-doc="the-three-lists">
-  <h2>The lists, and how each joins the port catalog</h2>
+  <h2>The lists</h2>
   <p><code>execution-census.py</code> builds the lists from three inputs, all committed, so the report needs no disc:</p>
   <ul class="bullets">
     <li>the committed summary, <code>scripts/ci/execution-census.tsv</code>: what play ran;</li>
@@ -383,7 +383,7 @@
 </section>
 
 <section class="doc-section" id="limits" data-doc="limits">
-  <h2>What the census cannot see</h2>
+  <h2>Limits</h2>
   <aside class="callout callout-limit">
     <div class="callout-title">Limits</div>
     <ul class="bullets">

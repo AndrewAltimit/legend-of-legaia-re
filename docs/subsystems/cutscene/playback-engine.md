@@ -2,13 +2,15 @@
 
 Part of [cutscenes](../cutscene.md): the STR overlay's dispatch and play loop, the St library's demux, the ring and the bitstream feed, with their ports.
 
-Statically decompiled from PROT 0970 at base `0x801CE818`, plus the SCUS-resident
-PsyQ-libpress-shape "St" streaming library it calls. The disc image is byte-identical to the
-FMV-resident RAM capture (`overlay_str_fmv.bin`), so dumps from either agree address-for-address.
+Retail plays movies from a dedicated overlay, PROT 0970 (base `0x801CE818`), on top of the
+SCUS-resident PsyQ-libpress-shape "St" streaming library. Both are read statically from the disc.
+The disc image is byte-identical to the FMV-resident RAM capture (`overlay_str_fmv.bin`), so dumps
+from either agree address-for-address.
 
 ## Master dispatch - `FUN_801CEA3C` (overlay)
 
-The mode-26/27 entry. Before play, per `_DAT_8007BA78` (the `fmv_id`), it:
+The master dispatch is the entry for modes 26 and 27. It prepares a movie, runs the play loop and
+hands control back to the game. Before play, per `_DAT_8007BA78` (the `fmv_id`), it:
 
 - selects the bitstream decoder: `DAT_801E09FC = 1` (**Iki**) by default; dev slots 9/10
   (`MV1A.STR` / `MOV15.STR`) clear it to select the STRv2/v3 VLC-table decoder;
@@ -34,23 +36,25 @@ inside this function, not a sibling entry point).
 
 ### Port
 
-Both `switch`es live in `legaia_engine_system::movie::cutscene` (defined in
-`crates/engine-system/src/movie/cutscene.rs`): `fmv_post_play_handoff` returns the control transfer as
-an `FmvHandoff` (field scene + spawn word / resume-in-place / card init / mode 0), and
+Both `switch`es are in `legaia_engine_system::movie::cutscene` (defined in
+`crates/engine-system/src/movie/cutscene.rs`): `fmv_post_play_handoff` returns the control
+transfer as an `FmvHandoff` (field scene + spawn word / resume-in-place / card init / mode 0), and
 `fmv_bitstream`, `fmv_is_skippable` and `fmv_clear_rects` carry the three pre-play decisions.
 
-Performing the transfer is one kernel shared by every host. `World::finish_cutscene` ends
-playback and parks the finished id; `SceneHost::apply_pending_fmv_handoff` reads
-`fmv_post_play_handoff` and enters the named scene, returning an `FmvHandoffOutcome` the host
-only formats. The source is a drained edge (`World::take_finished_fmv`), so a host can poll it
-more than once per frame without transferring control twice. Skipping the *movie* is not skipping
-the *hand-off*: a cut slot, an undecodable STR, and a browser page that never installed the
-segment (the play page's `play_fmv` lane auto-finishes after its install timeout) all still
-transfer, because retail's dispatch writes the scene globals whether or not the picture played.
+Every host uses one kernel to perform the transfer. `World::finish_cutscene` ends playback and
+parks the finished id; `SceneHost::apply_pending_fmv_handoff` reads `fmv_post_play_handoff` and
+enters the named scene, returning an `FmvHandoffOutcome` the host only formats. The source is a
+drained edge (`World::take_finished_fmv`), so a host can poll it more than once per frame without
+transferring control twice.
+
+A skipped movie still hands control on, because retail's dispatch writes the scene globals whether
+or not the picture played. A cut slot, an undecodable STR, and a browser page that never installed
+the segment (the play page's `play_fmv` lane auto-finishes after its install timeout) all
+transfer.
 
 ## Play loop - `FUN_801CF098` (overlay)
 
-`(wide_flag, &dispatch_slot)`:
+The play loop takes `(wide_flag, &dispatch_slot)` and runs one movie from file lookup to teardown:
 
 1. `CdSearchFile` (`FUN_8005DBB4`) resolves the slot's path string; the result populates the
    libcd `CdlFILE` directory cache at `0x801CAE08` (see
@@ -63,8 +67,8 @@ transfer, because retail's dispatch writes the scene globals whether or not the 
    into the MDEC-code double buffer, kick MDEC, build the display rect (24-bit slots draw at
    `width * 3/2` 16-bit pixels), `LoadImage` / swap. A stall re-seeks via the timeout handler
    `FUN_801CFB94` (re-`Setloc` + re-read, `time out in strNext` debug print).
-5. Loop exit: the end-frame latch `DAT_801E09F8` - or a pad press (`_DAT_8007B850 & 0x1F0`)
-   **only when `fmv_id == 0`**. The intro/attract movie is skippable; mid-game FMVs are not.
+5. Loop exit: the end-frame latch `DAT_801E09F8`, or a pad press (`_DAT_8007B850 & 0x1F0`) when
+   `fmv_id == 0` only. The intro/attract movie is skippable; mid-game FMVs are not.
 6. Teardown: CD-mix mute (`FUN_800643C4(0,0,0)`), MDEC reset, `CdControl(CdlPause)`.
 
 `see ghidra/scripts/funcs/str0970_801cf098.txt`.
@@ -86,7 +90,7 @@ end `+0x38000`) and registers the demuxer:
   (`0x1B`). See [XA channel selection](decoders.md#xa-channel-selection) for why no filter is set.
 
 The demuxer proper is the data-ready pair `FUN_8005ECD4` / `FUN_8005F024` (SCUS). Per delivered
-sector it DMAs the 32-byte STR header out of the CD FIFO and walks the assembler state:
+sector it DMAs the 32-byte STR header out of the CD FIFO and steps the assembler state:
 
 ```mermaid
 flowchart TD
@@ -125,9 +129,11 @@ flowchart TD
 The overlay consumes frames via `StGetNext` (`FUN_8005EF40`: status 2 -> 4 "in use") and returns
 slots with `StFreeRing` (`FUN_8005EE4C`).
 
-### The frame window comes from `StSetStream`
+<a id="the-frame-window-comes-from-stsetstream"></a>
+### Frame window (`StSetStream`)
 
-`FUN_8005EDC4` installs the window as its PsyQ prototype implies. Its first act is
+`StSetStream` (`FUN_8005EDC4`) sets the first and last frame to play, as its PsyQ prototype
+implies. Its first act is
 
 ```
 8005ede4  jal 0x8005f004
@@ -140,8 +146,8 @@ slots with `StFreeRing` (`FUN_8005EE4C`).
 to 1), `_DAT_801CADAC` (`start_frame`) and `_DAT_801CADCC` (`end_frame`). `FUN_8005F004` has no
 other caller in any dump - it is `StSetStream`'s helper, not a separate entry point.
 
-Ghidra's decompiler prints the call as `FUN_8005f004(1)`. **The dropped arguments are a
-decompiler artifact**: a port built on the C never seeks, so every mid-file segment starts on the
+Ghidra's decompiler prints the call as `FUN_8005f004(1)`, without the two arguments. That is a
+decompiler artifact: a port built on the C never seeks, so every mid-file segment starts on the
 file's first frame.
 
 The St library's end-frame stop is unused in retail. The one call site, `FUN_801CF988`, is
@@ -155,9 +161,11 @@ loop comparing the demuxed frame number against the slot's `+0x0C` (`801cf384 lw
 `StSetRing(base, slots)` hands the library one flat buffer holding two parallel arrays: `slots`
 32-byte slot headers at `base`, then `slots` 2016-byte payload areas at `base + slots * 32`. One
 slot holds one sector - its STR sector header (the `u16` at `+0x00` overwritten in place by the
-slot status once inspected) and its payload. A frame occupies `chunks_per_frame` **consecutive**
-slots, so an assembled frame is a contiguous run the decoder reads without copying - which is
-what forces the wrap handling when a frame does not fit before the ring end.
+slot status once inspected) and its payload.
+
+A frame occupies `chunks_per_frame` **consecutive** slots, so an assembled frame is a contiguous
+run the decoder reads without copying. A frame that does not fit before the ring end therefore has
+to wrap.
 
 | Status | Meaning |
 |---:|---|
@@ -176,9 +184,9 @@ machine, minus the CD/DMA register pokes: `set_ring` / `set_stream` / `set_mask`
 
 `set_stream(mode, start_frame, end_frame)` mirrors retail's argument list and installs the window
 itself; `set_mask` stays exposed because the demuxer re-arms the same three globals on its
-end-frame path. Only bit 0 of `mode` is kept (`_DAT_801CAD98`), readable as `mode_flag()` -
-retail uses it for the sector-lost check and the DMA attribute word, both hardware-side, so the
-port only records it.
+end-frame path. Only bit 0 of `mode` is kept (`_DAT_801CAD98`), readable as `mode_flag()`. Retail
+uses it for the sector-lost check and the DMA attribute word, both hardware-side, so the port only
+records it.
 
 Who uses which demuxer:
 
@@ -194,7 +202,7 @@ agree frame-for-frame and byte-for-byte, and that the armed seek lands exactly o
 ## Engine port - `psx_mdec::str_player`
 
 [`str_player`](../../../crates/mdec/src/str_player.rs) is the layer between the ring and the
-bitstream decoder - the retail play loop minus its CD, DMA and GPU register pokes:
+bitstream decoder: the retail play loop without its CD, DMA and GPU register pokes.
 
 | Retail | Port |
 |---|---|
@@ -207,34 +215,34 @@ bitstream decoder - the retail play loop minus its CD, DMA and GPU register poke
 | `FUN_801CF56C` MDEC-out slice callback | `DecodeEnv::advance_slice` |
 | `FUN_801CF740` frame poll | `end_of_stream` + `DecodeEnv::apply_frame_dimensions` |
 
-Four details the port pins that the loop's shape alone does not show:
+The port also pins four details:
 
-- **The end frame is inclusive.** The latch is set inside the `StGetNext` wrapper `FUN_801CF740`
+- The end frame is inclusive. The latch is set inside the `StGetNext` wrapper `FUN_801CF740`
   (`801cf788`) on the frame whose number *reaches* the slot's `+0x0C`, so that frame is decoded
   and displayed before the loop exits.
-- **The code-buffer toggle runs before use** (`FUN_801CFA14` computes `ctx[8] = (ctx[8] == 0)`
-  and then indexes with the new value), so a movie's first frame decodes into buffer **1**.
-- **Signed MDEC output is unconditional.** The one `FUN_801CFD84` call site passes flags `3` for
-  a colour slot and `2` otherwise; bit 1 - the `0x02000000` signed-output bit - is set either
-  way, and only the `0x08000000` depth bit tracks the slot. That is the register-level
-  counterpart of the `+128` luma offset in
+- The code-buffer toggle runs before use (`FUN_801CFA14` computes `ctx[8] = (ctx[8] == 0)` and
+  then indexes with the new value), so a movie's first frame decodes into buffer **1**.
+- Signed MDEC output is unconditional. The one `FUN_801CFD84` call site passes flags `3` for a
+  colour slot and `2` otherwise; bit 1 - the `0x02000000` signed-output bit - is set either way,
+  and only the `0x08000000` depth bit tracks the slot. That is the register-level counterpart of
+  the `+128` luma offset in
   [`MdecDecoder`](decoders.md#6-420-upsampling--bt601-colour-conversion).
-- **The decode geometry follows the bitstream, not the dispatch table.** `FUN_801CF740` reads
-  the frame's width and height out of the **sector header** (`+0x10` / `+0x12`), caches them in
+- The decode geometry follows the bitstream and not the dispatch table. `FUN_801CF740` reads the
+  frame's width and height out of the **sector header** (`+0x10` / `+0x12`), caches them in
   `DAT_801D0D50` / `DAT_801D0D54`, and every frame writes them into five halfwords of the decode
   context: both frame rects' width (`+0x1C` / `+0x24`, through the same `* 3 / 2` 24-bit scale)
-  and height (`+0x1E` / `+0x26`), plus the slice rect's height (`+0x32`). The slice rect's
-  *width* at `+0x30` is left alone - it is the fixed macroblock-column stride. The slot's `+0x18`
-  / `+0x1C` only seed `FUN_801CF8B0`, so a table that disagrees with the movie loses from the
-  first frame onward. Every retail slot does disagree: the slots say 320x240 and all six
-  `MV*.STR` are 320x224. The port's ring slot keeps the header's dimensions, `StrPlayer::next_frame`
-  applies them and hands them over on `PumpedFrame::width` / `height`, and a consumer decodes at
-  that size - an Iki frame decoded at the slot's 240 lines still fills a full-length buffer, with
-  its column-major macroblocks skewed across the picture.
+  and height (`+0x1E` / `+0x26`), plus the slice rect's height (`+0x32`). The slice rect's *width*
+  at `+0x30` is left alone - it is the fixed macroblock-column stride. The slot's `+0x18` /
+  `+0x1C` only seed `FUN_801CF8B0`, so a table that disagrees with the movie is overridden from
+  the first frame onward. Every retail slot does disagree: the slots say 320x240 and all six
+  `MV*.STR` are 320x224. The port's ring slot keeps the header's dimensions,
+  `StrPlayer::next_frame` applies them and hands them over on `PumpedFrame::width` / `height`, and
+  a consumer decodes at that size - an Iki frame decoded at the slot's 240 lines still fills a
+  full-length buffer, with its column-major macroblocks skewed across the picture.
 
-Three ping-pongs run at different rates: the **MDEC code buffers** (`ctx+0x00` / `+0x04`) flip
-once per frame, the **frame rects** (`ctx+0x18` / `+0x20`) once per frame buffer, and the
-**slice staging buffers** (`ctx+0x0C` / `+0x10`) once per 16-pixel column.
+Three double buffers alternate at different rates: the **MDEC code buffers** (`ctx+0x00` /
+`+0x04`) flip once per frame, the **frame rects** (`ctx+0x18` / `+0x20`) once per frame buffer,
+and the **slice staging buffers** (`ctx+0x0C` / `+0x10`) once per 16-pixel column.
 
 `ctx` is the `0x50`-byte structure at **`0x801D19A0`**, a fixed address in the overlay's own
 uninitialised data region (`801cf10c addiu a0,v0,0x19a0` materialises it as `FUN_801CF8B0`'s
@@ -300,7 +308,8 @@ reachable as `mdec strv2-table <overlay>`) and its consumer
 dead in retail (no released movie uses it), so the port has no golden decode to check against;
 the tests pin the distinct code paths against the disassembly.
 
-### The MDEC feed and the port boundary
+<a id="the-mdec-feed-and-the-port-boundary"></a>
+### MDEC feed and the port boundary
 
 The MDEC feed is register-level in the overlay:
 
@@ -313,14 +322,14 @@ The MDEC feed is register-level in the overlay:
 | `FUN_801CFEE0` | reset (`MDEC_rest:bad option(%d)`) |
 | `FUN_801CFFDC` / `FUN_801D0070` | DMA kick routines; each calls its waiter (`FUN_801D0100` / `FUN_801D0198`) before starting its transfer |
 
-`FUN_801CFFDC` / `FUN_801CFEE0` / `FUN_801D0100` / `FUN_801D0198` / `FUN_801D0248` are the **port
-boundary**: MDEC command/status register writes, DMA-0/DMA-1 channel kicks, busy spins and a
-printf of the FIFO bits. They describe a chip the software decoder does not model, so they carry
-no port site and are listed in `scripts/ci/port-catalog-ignore.toml`. Everything above them - the
-play loop, ring and stream setup, frame pump, slice callback, output control word - has a
-[`crates/mdec`](../../../crates/mdec/README.md) counterpart, because each is a decision about the
-bitstream. The two spin waiters also share their VA with the fishing overlay's own resident, so
-the bare address is not one function.
+The port stops at the MDEC registers. `FUN_801CFFDC` / `FUN_801CFEE0` / `FUN_801D0100` /
+`FUN_801D0198` / `FUN_801D0248` are MDEC command/status register writes, DMA-0/DMA-1 channel
+kicks, busy spins and a printf of the FIFO bits. They describe a chip the software decoder does
+not model, so they carry no port site and are listed in `scripts/ci/port-catalog-ignore.toml`.
+Everything above them - the play loop, ring and stream setup, frame pump, slice callback, output
+control word - has a [`crates/mdec`](../../../crates/mdec/README.md) counterpart, because each is
+a decision about the bitstream. The two spin waiters also share their VA with the fishing
+overlay's own resident, so the bare address is not one function.
 
 Four more overlay helpers sit on the same boundary and carry no port site:
 
@@ -340,20 +349,21 @@ Four more overlay helpers sit on the same boundary and carry no port site:
   `BCR = 0x20 | (len >> 5) << 16`, `CHCR = 0x01000201`). `0x801D0D5C` / `0x801D0D9C` are the
   quant packet's two matrix halves, not output rects.
 
-The frame-poll wrapper `FUN_801CF740` is the logic sibling that stays *inside* the port: it loops
-`StGetNext` (up to 2000 spins), sets the inclusive end-frame latch `DAT_801E09F8`, and
-re-programs the decode rects from the sector header's dimensions - both ported in
-[`str_player`](#engine-port---psx_mdecstr_player). It also builds a stack `RECT` of
-`(0, 0, slot_width * 3/2, slot_height * 2)` whenever the cached dimensions change; nothing in the
-body consumes it, so the port does not reproduce it.
+The frame-poll wrapper `FUN_801CF740` is inside the port. It loops `StGetNext` (up to 2000 spins),
+sets the inclusive end-frame latch `DAT_801E09F8`, and re-programs the decode rects from the
+sector header's dimensions - both ported in [`str_player`](#engine-port---psx_mdecstr_player). It
+also builds a stack `RECT` of `(0, 0, slot_width * 3/2, slot_height * 2)` whenever the cached
+dimensions change; nothing in the body consumes it, so the port does not reproduce it.
 `see ghidra/scripts/funcs/overlay_str_fmv_0x801CFAD4.txt` / `overlay_str_fmv_0x801CF740.txt`.
 
-### Linked but never called
+<a id="linked-but-never-called"></a>
+### Unused routines
 
-A five-form reference scan ([`address-reference-scan.md`](../../tooling/address-reference-scan.md))
-over `SCUS_942.54`, every based overlay and the raw bytes of every extracted PROT entry finds
-four routines in this overlay that nothing reaches. They are the unused entries of the libpress
-`DecDCT*` surface, linked in as a unit with the ones the overlay does call.
+Four routines in this overlay are linked but never called. They are the unused entries of the
+libpress `DecDCT*` surface, linked in as a unit with the ones the overlay does call. A five-form
+reference scan ([`address-reference-scan.md`](../../tooling/address-reference-scan.md)) over
+`SCUS_942.54`, every based overlay and the raw bytes of every extracted PROT entry finds nothing
+that reaches them.
 
 | Address | What it is | Evidence |
 |---|---|---|
@@ -370,8 +380,8 @@ It is byte-identical, at the same VA, in PROT 0970 and PROT 0971 (`debug_menu`; 
 `0x1680`, inside 0971's own `0x1800` bytes).
 
 The two sync wrappers are ported for shape in `legaia_engine_system::movie::mdec_dma_sync`, which
-records them as retail-unreachable rather than as a wiring gap: no host call could make them
-correspond to something the game does. Sweep commands:
+records them as retail-unreachable, since no host call could correspond to something the game
+does. Sweep commands:
 [`find-address-word-refs.py`](../../../scripts/ghidra-analysis/find-address-word-refs.py)
 `801cfe98 --prot --home cutscene_str` and
 [`find-gp-relative-refs.py`](../../../scripts/ghidra-analysis/find-gp-relative-refs.py)

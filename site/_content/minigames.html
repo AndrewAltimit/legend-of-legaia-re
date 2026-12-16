@@ -283,13 +283,13 @@ canvas.mg-cabinet:focus-visible { outline: 2px solid var(--accent); outline-offs
   <div class="breadcrumb"><a href="index.html">home</a> &middot; minigames</div>
   <h1>Minigames &amp; Sol Tower</h1>
   <p class="lede">
-    Legaia has five minigames - <strong>the Vidna casino slot machine, Noa's dance in Sol Tower,
-    Baka Fighter, fishing at the Buma and Vidna ponds, and the Muscle Dome arena</strong>. All
-    five are <a href="#play">playable right here in your browser</a>: the game's own rules,
-    rewritten from-scratch, playing against the real tables read out of your disc. Below the
-    player is a fan's guide to Sol Tower, its prize counters and its side-quests. The port's
-    own custom game modes - Hold'em, Grid Duel, golf, racing and prop hunt, part of the
-    experimental Sample Expansion Pack - have <a href="modes.html">a page of their own</a>.
+    Legend of Legaia has five minigames: the slot machine in the Vidna casino, Noa's dance in Sol Tower,
+    Baka Fighter, fishing at the Buma and Vidna ponds, and the Muscle Dome arena. All
+    five are <a href="#play">playable on this page</a>. The rules are rewritten from scratch and
+    use the tables read from your own disc image. Below the player is a guide to Sol Tower, its
+    prize counters and its side-quests. The additional game modes of this project (Hold'em, Grid
+    Duel, golf, racing and prop hunt, all part of the experimental Sample Expansion Pack) are on
+    the <a href="modes.html">game modes page</a>.
   </p>
 </header>
 
@@ -300,19 +300,18 @@ canvas.mg-cabinet:focus-visible { outline: 2px solid var(--accent); outline-offs
 </div>
 
 <section class="doc-section" id="play">
-  <h2>Play them</h2>
+  <h2>Play</h2>
   <p>
-    Pick a disc image above, then a tab. Nothing is uploaded - the image is read in this tab
-    and the games run as WebAssembly. If you have an emulator save, drop it on the save bar:
-    its <strong>casino coin bank funds the session</strong> across the three coin games, and
-    export writes your balance back so the save still loads in an emulator.
+    Choose a disc image above, then a tab. The image is read in your browser and nothing is
+    uploaded. If you have an emulator save, drop it on the save bar: the session then starts with
+    that save's casino coins, shared by the three coin games. Export writes your new balance back
+    into the save, which still loads in an emulator.
   </p>
   <div class="hint">
-    <strong>How to read the panels.</strong> Each game opens with what it is in Legaia and how
-    to play it here, then the widget, then a short key list. A collapsed
-    <em>&ldquo;What is real and what is fitted&rdquo;</em> note at the bottom of each panel says
-    which parts are traced from the disc and which were fitted by eye - the rules and tables
-    are always the disc's; some camera seats and layouts are not.
+    Each game has a short description, the game itself and a list of keys. The
+    <em>&ldquo;What comes from the game&rdquo;</em> note at the bottom of most panels says which
+    parts follow the original game's code and data and which were matched by eye. The rules and
+    tables always come from the disc. Some camera positions and layouts do not.
   </div>
 
   <!-- The save bar (js/minigame-saves.js): the ALWAYS-VISIBLE rich strip of
@@ -362,15 +361,15 @@ canvas.mg-cabinet:focus-visible { outline: 2px solid var(--accent); outline-offs
 
       <!-- ---------------- dance ---------------- -->
       <section class="mg-panel" data-game="dance">
-        <h3>Sol Fever Disco &mdash; Noa's dance</h3>
+        <h3>Dance: Sol Fever Disco</h3>
         <p class="mg-blurb">
-          In Sol Tower's disco, Noa dances against two rivals to a step chart the Disco King
-          calls out. Hit each step on the beat: every closed step chain fills the groove gauge,
-          and a full gauge promotes you to a denser, higher-scoring lane (the gauge never falls -
-          only rises). <b>Triangle is the wildcard</b>: three &ldquo;groovy moves&rdquo; a song,
-          worth the big multiplier only when spent <em>on</em> a 4-beat combo slot, and it spins
-          Noa for up to a second during which nothing you press is judged. The two dancers beside
-          you run the same chart for real: <b>beat them.</b>
+          In Sol Tower's disco, Noa dances against two rivals to a step chart that the Disco King
+          calls out. Press each step's button on the beat. Every completed chain of steps fills the
+          groove gauge, and a full gauge moves you to a denser lane that scores more. The gauge
+          never falls. You have three <b>Triangle</b> moves per song. One scores the large
+          multiplier only on a 4-beat combo slot, and it spins Noa for up to a second, during which
+          no press is judged. The two rivals dance the same chart and are scored too, and you win
+          by beating them.
         </p>
         <div class="dance-duel" id="dance-duel">
           <canvas id="dance-gl" width="640" height="480"></canvas>
@@ -409,22 +408,23 @@ canvas.mg-cabinet:focus-visible { outline: 2px solid var(--accent); outline-offs
           caps at 999; the song ends the round.
         </p>
         <details class="disclosure">
-          <summary>What is real and what is fitted</summary>
+          <summary>What comes from the game</summary>
           <div class="disclosure-body">
             <div class="mg-note" id="dance-art-note">
               <p>
-                The step chart, beat clock, timing windows, groove gauge and score tiers are the
-                game's own, read from the dance overlay on your disc. The judge scores the
-                <em>raw</em> chart cell, not the held-sequence symbol the display substitutes on
-                every fourth beat, and each chart symbol is literally a pad-button mask
+                The step chart, beat clock, timing windows, groove gauge and score tiers are read from
+                the dance overlay on your disc. A press is judged against the raw chart cell. On every
+                fourth beat the display shows a held-sequence symbol instead, which does not affect
+                judging. Chart symbols use the same numbers as the buttons
                 (1&nbsp;=&nbsp;Square, 2&nbsp;=&nbsp;Circle, 3&nbsp;=&nbsp;Triangle).
               </p>
               <p>
-                Triangle matches no chart cell: it spends a stock of three, scores small anywhere
-                but big (plus a full groove-gauge step) on the 4-beat combo slot, and the spin it
-                triggers suspends judging entirely. The dancers, floor and HUD come from the
-                dance art pack on the disc. Full trace with addresses and scoring constants:
-                <code>docs/subsystems/minigame-dance.md</code>.
+                Triangle matches no chart cell. Each press uses one of a stock of three. It scores a small
+                amount anywhere except the 4-beat combo slot, where it scores a large amount and adds a
+                full step to the groove gauge. Judging stops during the spin. The dancers, floor and HUD
+                come from the dance art pack on the disc. The addresses and scoring constants are on the
+                <a href="subsystems/minigame-dance.html">dance</a> page (repository copy:
+                <code>docs/subsystems/minigame-dance.md</code>).
               </p>
             </div>
           </div>
@@ -433,15 +433,15 @@ canvas.mg-cabinet:focus-visible { outline: 2px solid var(--accent); outline-offs
 
       <!-- ---------------- baka fighter ---------------- -->
       <section class="mg-panel" data-game="baka">
-        <h3>Baka Fighter &mdash; the duel</h3>
+        <h3>Baka Fighter</h3>
         <p class="mg-blurb">
-          The arcade cabinet in Sol Tower. It is rock-paper-scissors with life meters, best of
-          three rounds: <b>2 beats 1, 3 beats 2, 1 beats 3</b>. The opponent throws from a
-          scripted pattern stored on the disc, so it can be read and predicted. Each hit you
-          take feeds the combo counter behind the <em>next</em> one, and a comeback critical can
-          fire at a sliver of HP: a fighter holding one blinks bright yellow until it lands. There is no Special button: the Special is the finisher,
-          thrown on its own by whoever empties the other's life meter, and its last strike
-          takes the round.
+          The arcade cabinet in Sol Tower plays rock-paper-scissors with life meters, best of
+          three rounds: <b>2 beats 1, 3 beats 2, 1 beats 3</b>. The opponent's throws follow a
+          pattern stored on the disc, so they can be predicted. Each hit you take raises a combo
+          counter that increases the damage of the next one. A fighter with very little HP left can
+          land a critical hit, and blinks bright yellow until it does. The Special is not a command:
+          whoever empties the other's life meter performs it automatically, and its last strike wins
+          the round.
         </p>
         <div class="mg-row">
           <label for="baka-char"><strong>Fight as:</strong></label>
@@ -453,11 +453,11 @@ canvas.mg-cabinet:focus-visible { outline: 2px solid var(--accent); outline-offs
           <button class="mg-btn mg-primary" type="button" id="baka-start">Start run</button>
         </div>
         <p class="mg-blurb" style="margin-top:0.25rem;">
-          Start a run and pick a fighter on the cabinet's own <b>PLAYER SELECT</b> screen
+          Start a run and pick a fighter on the <b>PLAYER SELECT</b> screen
           (arrows or a click, Cross confirms). After every stage win the tally sheet
-          asks <b>NEXT GAME or PAY OUT</b> (arrows pick, Cross takes it): fight on and the pot
-          rides (<b>lose and it is forfeit</b>), pay out and it banks. The run is the cabinet's
-          own ladder, from its first rung, exactly as in the game.
+          asks <b>NEXT GAME or PAY OUT</b> (arrows choose, Cross confirms). PAY OUT keeps the
+          prize money won so far. NEXT GAME continues with it at stake, and a loss forfeits it. The
+          stages come in the same order as in the game, starting from the first.
         </p>
         <div class="baka-duel" id="baka-duel" hidden>
           <canvas id="baka-gl" width="640" height="480"></canvas>
@@ -492,50 +492,47 @@ canvas.mg-cabinet:focus-visible { outline: 2px solid var(--accent); outline-offs
         </div>
         <p class="mg-controls">
           <b>Keys:</b> <kbd>C</kbd> / <kbd>X</kbd> /
-          <kbd>Z</kbd> are throws 1 / 2 / 3 - Square, Circle and Cross, the
-          buttons the cabinet reads, laid out side by side. Select (or <kbd>V</kbd>, Triangle) opens the
-          cabinet's pause menu; the arrow keys pick a row, <kbd>Z</kbd> takes it and <kbd>X</kbd> backs out. <em>Pot at risk</em> is everything won this run that a loss would wipe;
-          <em>Banked</em> is what PAY OUT has already kept.
+          <kbd>Z</kbd> are throws 1 / 2 / 3 (Square, Circle and Cross in the game).
+          Select (or <kbd>V</kbd>, Triangle) opens the pause menu: the arrow keys choose a
+          row, <kbd>Z</kbd> confirms and <kbd>X</kbd> goes back. <em>Pot at risk</em> is the prize
+          money a loss would forfeit, and <em>Banked</em> is what PAY OUT has kept.
         </p>
         <details class="disclosure">
-          <summary>What is real and what is fitted</summary>
+          <summary>What comes from the game</summary>
           <div class="disclosure-body">
             <div class="mg-note">
               <p>
-                <b>The names, ladder and prizes are read off your image.</b> Each roster record
-                opens with a 32-byte ASCII name, and the cabinet serves records 5&ndash;16 in
-                order - across which the prize gold is strictly increasing and sums to
-                <b id="baka-total">&mdash;</b> coins. Records 3 and 4 are the two <em>secret</em>
-                opponents: the cabinet inserts them mid-run after stages 5 and 13 when your
-                running high score is big enough, and serves them again on a second lap after an
-                all-clear. That is why the raw roster's gold column looks jumbled - it is sorted
-                so the secrets sit outside the first lap.
+                The names, stage order and prizes are read from your disc image. Each roster record
+                starts with a 32-byte ASCII name. The cabinet uses records 5&ndash;16 in order. Their
+                prizes increase at every stage and add up to
+                <b id="baka-total">&mdash;</b> coins. Records 3 and 4 are two secret opponents, which
+                appear after stages 5 and 13 if your high score for the run is large enough, and again
+                on the second lap after a full clear. The prizes in the raw roster therefore look out of
+                order, because the two secret opponents are stored before the first lap.
               </p>
               <p>
-                <b>The duel is drawn with the cabinet's own assets</b>, decoded from your disc as
-                it runs: your fighter from the battle-form party pack (PROT&nbsp;1204), the
-                opponent from its per-rung pack (PROT&nbsp;1206&hellip;1219), both posed from
-                their real animation banks, plus the arena, the HUD and tally-menu widgets, the
-                overlay's own sound cues and its boss-overture music. The mid-run pot forfeit is
-                pinned to the disassembly: the GAME OVER state zeroes the prize accumulator on
-                its first frame. Full trace: <code>docs/subsystems/minigame-baka-fighter.md</code>.
+                The graphics are decoded from your disc: your fighter from the battle-form party pack
+                (PROT&nbsp;1204) and the opponent from its own pack
+                (PROT&nbsp;1206&hellip;1219), both posed from their animation banks, with the arena,
+                the HUD, the tally menu, the sound effects and the boss-overture music. A loss
+                forfeits the prize money as in the game, where the GAME OVER state clears the prize
+                total on its first frame. Addresses are on the
+                <a href="subsystems/minigame-baka-fighter.html">Baka Fighter</a> page (repository
+                copy: <code>docs/subsystems/minigame-baka-fighter.md</code>).
               </p>
               <p>
-                <b>The duel itself is the engine's.</b> The fighters stand at the round setup's
-                traced stand-offs and play their display clips; the arena is the four walls and
-                the floor grid the overlay's epilogue draws, framed by the arena camera (the
-                round-start spin, each special's glide, the result close-up). Hold
-                <kbd>V</kbd> (Triangle) as a round starts for the ring-girl cameo.
-                The native window and the play page draw the same surface. Your PLAYER SELECT
-                pick is your fighter's own roster record - its stats and moves, not just its
-                model.
+                The duel runs in the project's engine, and the native window and the play page draw the
+                same picture. The fighters' starting distance and display clips, the four arena walls,
+                the floor grid and the arena camera (the spin at the start of a round, the move on each
+                special, the close-up on the result) follow the original code. Hold
+                <kbd>V</kbd> (Triangle) as a round starts to see the ring girl. The fighter you pick on
+                PLAYER SELECT uses its own roster record, including its stats and moves.
               </p>
               <p>
                 The PLAYER SELECT camera and line-up, the NEXT GAME / PAY OUT menu and the
-                animation slot order are traced and run here; only the text-menu fallback, drawn
-                when the cabinet art is missing, is laid out by the page. When the
-                presentation assets do not decode, the duel falls back to the stat panel above
-                and says so - no stand-in art is drawn.
+                order of the animation slots also follow the original code. The page has its own plain
+                text menu, shown only when the cabinet graphics are missing. If the graphics cannot be
+                decoded, the duel uses the stat panel above and says so. No substitute art is drawn.
               </p>
             </div>
           </div>
@@ -544,29 +541,29 @@ canvas.mg-cabinet:focus-visible { outline: 2px solid var(--accent); outline-offs
 
       <!-- ---------------- slot machine ---------------- -->
       <section class="mg-panel is-active" data-game="slot">
-        <h3>Vidna casino &mdash; slot machine</h3>
+        <h3>Slot machine: Vidna casino</h3>
         <p class="mg-blurb">
-          The one-armed bandit in Vidna's casino. Three coins a spin, all <b>five</b> paylines
-          always live (three straight, two diagonal), and you stop each reel yourself. A hidden
-          <b>net-take</b> counter brackets the odds: the more the machine has taken off you, the
-          more generous it rolls, and a big bonus win knocks the counter back down.
-          <b>Three blue kicks</b> earn <b>1 bonus round</b>, <b>three red punches</b> earn
-          <b>3</b>: the reels rotate onto the numeral strip (<b>1&ndash;10</b>) and stopping all
-          three pays their <em>product</em>, 1 to 1000 coins - nothing steers those reels but
-          your timing.
+          The slot machine in Vidna's casino costs three coins a spin. All five paylines
+          (three straight, two diagonal) are always active, and you stop each reel yourself. A hidden
+          <b>net-take</b> counter sets the odds: the more coins the machine has taken from you, the
+          better they are, and a large bonus win lowers the counter again.
+          <b>Three blue kicks</b> give <b>1 bonus round</b> and <b>three red punches</b> give
+          <b>3</b>. In a bonus round the reels show the numbers <b>1&ndash;10</b>, and the payout is
+          the product of the three you stop on, from 1 to 1000 coins. Only your timing decides where
+          those reels stop.
         </p>
         <canvas id="slot-canvas" class="mg-cabinet" width="640" height="240"
                 tabindex="0" role="button" aria-label="Slot machine - press space to spin, then once per reel to stop it"></canvas>
         <div class="mg-reels" id="slot-reels" hidden></div>
         <div class="mg-verdict" id="slot-verdict"></div>
         <p class="mg-controls">
-          <b><kbd>Space</kbd> plays the whole machine.</b> Press it to spin, once more per
-          reel to stop them left to right. A win counts itself into the balance; a press
-          finishes the count at once. Those are the cabinet's own buttons:
+          <kbd>Space</kbd> is enough to play. Press it to spin, then once for each
+          reel to stop them from left to right. A win is counted into the balance, and another press
+          completes the count. The original buttons also work:
           <kbd data-pad-key="Cross">Z</kbd> (Cross) spins and finishes the count,
           and <kbd data-pad-key="Square">V</kbd> (Square), <kbd data-pad-key="Cross">Z</kbd> (Cross)
           and <kbd data-pad-key="Circle">X</kbd> (Circle) stop the left, middle and right reel
-          in any order. When the coins run out, a press racks a fresh machine. Clicking the
+          in any order. When the coins run out, a press starts a new machine. Clicking the
           machine counts as a press.
         </p>
         <div class="mg-hud">
@@ -576,10 +573,9 @@ canvas.mg-cabinet:focus-visible { outline: 2px solid var(--accent); outline-offs
           <span>Net take <b id="slot-nettake">0</b></span>
         </div>
         <p class="hint">
-          <b>How to read the paytable:</b> each row is a symbol and what three of it on a live
-          payline pays. The reel strips, the payout table, the two RNGs and the net-take
-          brackets are all read from the slot overlay on your disc; the symbol art is the
-          casino's own art pack.
+          Each row of the paytable is a symbol and what three of it on a payline pays. The reel
+          strips, the payout table, the two random number generators and the net-take brackets are
+          read from the slot overlay on your disc, and the symbols come from the casino's art pack.
         </p>
         <div class="mg-paytable" id="slot-paytable"></div>
         <p class="mg-bonus-legend" id="slot-bonus-legend"></p>
@@ -588,16 +584,16 @@ canvas.mg-cabinet:focus-visible { outline: 2px solid var(--accent); outline-offs
 
       <!-- ---------------- fishing ---------------- -->
       <section class="mg-panel" data-game="fishing">
-        <h3>Fishing &mdash; Buma &amp; Vidna ponds</h3>
+        <h3>Fishing: Buma and Vidna ponds</h3>
         <p class="mg-blurb">
-          Two ponds, one in Buma and one in Vidna, each with its own species and prize counter.
-          <b>Cast</b>, keep working the lure, and when the strike lands the species is picked
-          by a hidden <b>band</b>: reeling in one of four recognised <b>rhythms</b> flashes
-          &ldquo;Good!&rdquo; and pins the band that rhythm names, and a six-condition gate
-          guards each pond's rarest catch. Once hooked it is a tension tug-of-war - <b>reel</b>
-          to bring the fish in, ease off before the line snaps - and the landed catch scores
-          into the same point pool the prize counter spends. Your reel record, lures, rod and
-          lifetime cast counter can come straight from a loaded save.
+          There are two ponds, one in Buma and one in Vidna, each with its own species and prize
+          counter. Cast, then keep working the lure. When a fish strikes, its species is picked from a
+          hidden <b>band</b>. Reeling in one of four rhythms the game recognises shows
+          &ldquo;Good!&rdquo; and selects the band that belongs to that rhythm. The rarest catch at
+          each pond also needs six conditions to be met. Once a fish is hooked, hold <b>reel</b> to bring
+          it in and release before the line snaps. A landed fish adds its score to the points you
+          spend at the prize counter. Your record, lures, rod and lifetime cast count can come from
+          a loaded save.
         </p>
         <div class="fishing-stage" id="fishing-stage">
           <canvas id="fishing-gl" width="640" height="480"></canvas>
@@ -630,17 +626,16 @@ canvas.mg-cabinet:focus-visible { outline: 2px solid var(--accent); outline-offs
           <button class="mg-btn mg-throw" type="button" id="fishing-reel-b"><svg class="mg-psbtn"><use href="#btn-square"/></svg>Reel harder<span class="mg-key"><span data-pad-key="Square">V</span> (hold)</span></button>
         </div>
         <p class="mg-controls">
-          <b><kbd data-pad-key="Cross">Z</kbd> (Cross) or <kbd data-pad-key="Square">V</kbd>
-          (Square) casts and locks the power meter, as in the game; press them again to
-          reel.</b> While the lure is out, every fresh press feeds the bite, and a
-          strike can only land while a reel button is held - try the rhythm
-          <em>Cross&nbsp;&middot; pause&nbsp;&middot; Cross</em>, or the Square-tap cadence the
-          <a href="writeups/spirit-fish.html">Spirit-fish write-up</a> decodes. A snapped
-          line returns you to the shore by itself; after a catch, <kbd data-pad-key="Circle">X</kbd>
-          (Circle) puts the fish away once its plate is up. Circle also gives up a cast while the
-          lure is out. The camera is
-          retail's own and follows the cast by itself: it closes in over the water on the
-          wind-up, holds the in-water view through the fight and turns to the catch.
+          <kbd data-pad-key="Cross">Z</kbd> (Cross) or <kbd data-pad-key="Square">V</kbd>
+          (Square) casts and locks the power meter, as in the game. Press them again to
+          reel. While the lure is out, every new press raises the chance of a bite, and a fish
+          can only strike while a reel button is held. Try the rhythm
+          <em>Cross&nbsp;&middot; pause&nbsp;&middot; Cross</em>, or the series of Square taps described in the
+          <a href="writeups/spirit-fish.html">Spirit fish write-up</a>. If the line snaps you
+          return to the shore. After a catch, <kbd data-pad-key="Circle">X</kbd>
+          (Circle) puts the fish away once its plate is shown. Circle also gives up a cast while the
+          lure is out. The camera follows the cast by itself, as in the game: it moves in over the
+          water as you wind up, stays with the line during the fight and turns to the catch.
         </p>
         <div class="mg-hud">
           <span>Phase <b id="fishing-phase">&mdash;</b></span>
@@ -655,54 +650,52 @@ canvas.mg-cabinet:focus-visible { outline: 2px solid var(--accent); outline-offs
         </div>
         <h4 style="margin: 1rem 0 0.3rem;">Point exchange</h4>
         <p class="mg-blurb" style="margin-bottom: 0.5rem;">
-          The pond's prize counter: six rows, prices and one-time latches read off your disc,
-          spending the point pool the catches feed. Exactly as in the game, a venue's top prize
-          stays hidden until you can afford it - which is how Vidna's 50,000-point War God Icon
-          escaped every walkthrough. Trades here are one unit at a time; the one-time latches
-          ride along in a save export.
+          Each pond's prize counter has six rows. The prices and the one-time limits are read from your
+          disc, and prizes are paid for with the points from your catches. As in the game, a pond's
+          top prize is hidden until you can afford it, so printed walkthroughs miss Vidna's
+          50,000-point War God Icon. You trade for one item at a time here. A save export includes
+          which one-time prizes you have taken.
         </p>
         <div class="fish-exchange" id="fishing-exchange"></div>
         <div class="mg-status" id="fishing-prizes" style="margin-top: 0.4rem;"></div>
         <p class="hint">
-          <b>How to read the species table:</b> one row per fish, with its point value, how
-          hard it pulls, and the strike gate it needs. Which fish bites is
-          <em>lure row &times; band column</em> in the pond's spawn table - the rod only changes
-          how the tension fight goes.
+          The species table has one row per fish, with its point value, how hard it pulls and what it
+          needs to strike. The fish that bites is looked up in the pond's spawn table by lure (row)
+          and band (column). The rod only affects the line tension during the fight.
         </p>
         <div class="mg-paytable" id="fishing-species"></div>
         <details class="disclosure">
-          <summary>What is real and what is fitted</summary>
+          <summary>What comes from the game</summary>
           <div class="disclosure-body">
             <div class="mg-note" id="fishing-note">
               <p>
-                <b>The rules are the retail loop, read off your image:</b> the ten-species table
-                (score value, pull factor, strike gate), the per-pond spawn tables the hook
-                resolves through (lure row &times; band column), the four reel-cadence gesture
-                templates the &ldquo;Good!&rdquo; recogniser matches, the band-roll odds, the
-                strike credit, the gate behind each pond's band-4 rarity, the tension divisors of
-                all three rods, the catch-score formula with its 999,999 cap, and the prize
-                counter - all decoded from the fishing overlay at load. Reference:
-                <code>docs/subsystems/minigame-fishing.md</code>.
+                The rules follow the original game and their data is read from the fishing overlay on your
+                disc: the ten-species table (score value, pull factor, strike gate), the spawn table of
+                each pond (lure row &times; band column), the four reel rhythms that show
+                &ldquo;Good!&rdquo;, the band odds, the strike credit, the conditions for each pond's
+                band-4 fish, the tension divisors of the three rods, the catch score with its 999,999
+                cap, and the prize counter. Addresses are on the
+                <a href="subsystems/minigame-fishing.html">fishing</a> page (repository copy:
+                <code>docs/subsystems/minigame-fishing.md</code>).
               </p>
               <p>
-                <b>The pond is the real place:</b> the venue's own field-scene bundle assembled
-                in WebGL, with Vahn, Noa and Gala standing on the shore where the fishing
-                overlay seats them, each in the animation it plays there, seen through the
-                venue's own camera from behind the party.
+                The pond is the game's own field scene, with Vahn, Noa and Gala on the shore in the
+                positions and animations the fishing overlay gives them, seen through the pond's own
+                camera behind the party.
               </p>
               <p>
-                <b>Traced and run here:</b> the fishing line (retail's line packet off the rod
-                tip), the lure's position (the engine's lure through its flight, its in-water
-                pull and sway and the hooked fish's swim), the strike-denominator ladder, the HUD sprites, the line break - a
-                1-in-10 roll each frame at the tension ceiling, which spends one of the equipped
-                lure (this page keeps its own lure count, starting at 99) - and the ambient
-                ripples the angler's idle tick rolls out on the water: the overlay's own ripple
-                records, run through the engine's move VM into the procedural rings they build,
-                exactly as the other two hosts run them.
-                <b>Fitted rather than traced:</b> the bobber's look, the fight's reel-in rates, the
-                fish-behaviour branch order (its pull / dart / sink formulas are per-species disc
-                data), and the ripple's shading - each ring triangle fills with its mean packet
-                colour, since the canvas has no Gouraud fill.
+                The following also match the original code: the fishing line from the rod tip, the
+                position of the lure (its flight, its pull and sway in the water, and the hooked
+                fish's swimming), the strike odds, the HUD graphics, and the ripples around the
+                angler, which use the overlay's own ripple records. At the tension limit the line has a
+                1-in-10 chance of breaking each frame, which costs one of the equipped lure. This page
+                keeps its own lure count, starting at 99.
+              </p>
+              <p>
+                The following were matched by eye: the look of the bobber, the reel-in speeds during
+                the fight, the order in which the fish chooses its behaviours (the pull, dart and sink
+                formulas are per-species disc data), and the shading of the ripples, where each
+                triangle is filled with its average colour because the canvas has no Gouraud fill.
               </p>
             </div>
           </div>
@@ -717,28 +710,25 @@ canvas.mg-cabinet:focus-visible { outline: 2px solid var(--accent); outline-offs
 
       <!-- ---------------- muscle dome ---------------- -->
       <section class="mg-panel" data-game="muscle">
-        <h3>Muscle Dome &mdash; the arena battle</h3>
+        <h3>Muscle Dome</h3>
         <p class="mg-blurb">
-          Sol Tower's arena. By default the contest runs <b>in the game's battle</b>: the play
-          page's engine opens the arena and fights every round as the ordinary battle retail
-          fights it as - the battle's command ring, the monster's own attacks, its camera and
-          HUD - between the arena's own announcer, INTERVAL and ROUND screens (click the
-          picture to take the controls; Z confirms, and Run on the round prompt gives the contest up).
-          The <b>dome panel</b> below is this page's own presentation of a round, kept for
-          free play against any foe you pick.
+          The Muscle Dome is Sol Tower's arena. By default the contest runs in the game's battle
+          system on the play page's engine, with the normal command ring, the monsters' own attacks,
+          camera and HUD, and the arena's announcer, INTERVAL and ROUND screens in between.
+          Click the picture to use the controls. Z confirms, and Run on the round prompt gives up
+          the contest. The <b>dome panel</b> option is this page's own version of a round, kept so
+          that you can fight any opponent you choose.
         </p>
         <p class="mg-blurb" data-muscle-panel>
-          Retail presents it as a <b>standard Legaia battle</b> - the usual
-          battle screen, its command chips gated by the battle's own restriction word - and
-          so does this panel: the
-          black <em>&ldquo;Welcome to the Muscle Dome!&rdquo;</em> intro card, the command
-          cluster (Item / Attack / Ra-Seru / Spirit), the name/HP/MP plate and the AP gauge. You field
-          one character in their <b>assembled battle form</b> against one of the game's monsters,
-          both drawn and animated from your disc. Choose <b>Attack</b> and enter directions
-          under an <b>AP budget seeded from your fighter's AGL</b>; a sequence that spells a
-          Tactical Art raises the <b>&ldquo;HYPER ARTS!!&rdquo;</b> banner, and every command
-          resolves through the game's <em>actual battle engine</em> - the per-move power table,
-          the arts damage roll, the element-affinity matrix and the damage finisher.
+          The panel looks like a standard battle, as the arena does in the game: the
+          black <em>&ldquo;Welcome to the Muscle Dome!&rdquo;</em> card, the command
+          cluster (Item / Attack / Ra-Seru / Spirit), the plate with name, HP and MP, and the AP
+          gauge. Commands the arena forbids are crossed out. You choose one character and one
+          monster, both drawn and animated from your disc. Choose <b>Attack</b> and enter directions
+          until your AP runs out. Your AP is your fighter's AGL. A sequence that spells a Tactical Art
+          shows the <b>&ldquo;HYPER ARTS!!&rdquo;</b> banner. Damage is calculated by the game's
+          battle rules: the power table for each move, the arts damage roll, the element table and the
+          final damage step.
         </p>
         <div class="mg-row">
           <label for="muscle-char" title="Retail's arena always fields Vahn - its hub pins the party to him. Noa and Gala are this port's option."><strong>Fight as:</strong></label>
@@ -779,12 +769,11 @@ canvas.mg-cabinet:focus-visible { outline: 2px solid var(--accent); outline-offs
         </div>
         <div class="mg-verdict" id="muscle-verdict"></div>
         <p class="mg-controls" data-muscle-panel>
-          <b>Fight until someone drops.</b> A dome round is an ordinary battle with no turn
-          limit - <em>HP Left</em> is how much of your <b>opponent</b> is still standing, and
-          emptying it is the whole win condition. Between <em>fights</em> the arena's
-          <b>INTERVAL</b> screen counts the cleared round up, and
-          <kbd data-pad-key="Cross">Z</kbd> stages the next one. Drag the arena to orbit,
-          wheel to zoom.
+          A round is an ordinary battle with no turn limit and ends when one side is
+          knocked out. <em>HP Left</em> is your opponent's remaining HP. Between fights the
+          <b>INTERVAL</b> screen counts up the cleared round, and
+          <kbd data-pad-key="Cross">Z</kbd> starts the next one. Drag the arena to turn the camera and
+          use the wheel to zoom.
         </p>
         <ul class="bullets" style="font-size: 0.86rem;" data-muscle-panel>
           <li><kbd data-pad-key="Cross">Z</kbd> skips the intro card, reviews the queue, and
@@ -792,16 +781,15 @@ canvas.mg-cabinet:focus-visible { outline: 2px solid var(--accent); outline-offs
           <li>In the command menu <kbd>&larr;</kbd> is <b>Attack</b>, <kbd>&rarr;</kbd> is
             <b>Ra-Seru</b> (the magic list - pick with <kbd>&uarr;</kbd>/<kbd>&darr;</kbd>,
             cast with <kbd data-pad-key="Cross">Z</kbd>), <kbd>&darr;</kbd> is
-            <b>Spirit</b> (end selection and fight). A cast spends <b>MP, not AP</b>, and
-            replaces the whole direction string - which is what retail's arm does.</li>
+            <b>Spirit</b> (end selection and fight). As in the game, a cast costs MP rather than AP and
+            replaces the entered directions.</li>
           <li>Attack opens the <b>Auto&nbsp;/&nbsp;Command</b> pick (<kbd>&larr;</kbd>/<kbd>&rarr;</kbd>).
-            Command is the real input screen: the <b>arrow keys</b> (or <kbd>1</kbd>&ndash;<kbd>4</kbd>)
-            enter directions onto the input bar while the AP budget covers their cost; entry
-            ends by itself when nothing is affordable, exactly as retail does.</li>
-          <li><kbd data-pad-key="Triangle">C</kbd> is the <b>Triangle</b> button - the
-            learned-arts list overlay, paging on each press.</li>
-          <li>A settled turn goes straight back to the command menu - retail has no beat
-            between turns.</li>
+            Command opens the input screen, where the <b>arrow keys</b> (or <kbd>1</kbd>&ndash;<kbd>4</kbd>)
+            enter directions while you have the AP for them. Entry
+            ends by itself when you cannot afford another, as in the game.</li>
+          <li><kbd data-pad-key="Triangle">C</kbd> is the <b>Triangle</b> button. It opens the
+            list of learned arts, and each further press shows the next page.</li>
+          <li>The command menu returns as soon as a turn is over, as in the game.</li>
         </ul>
         <div class="mg-row" data-muscle-panel>
           <button class="mg-btn mg-primary" type="button" id="muscle-confirm">Fight / Next<span class="mg-key" data-pad-key="Cross">Z</span></button>
@@ -817,98 +805,83 @@ canvas.mg-cabinet:focus-visible { outline: 2px solid var(--accent); outline-offs
           <span>Caption <b id="muscle-reward">&mdash;</b></span>
         </div>
         <details class="disclosure">
-          <summary>What is real and what is fitted</summary>
+          <summary>What comes from the game</summary>
           <div class="disclosure-body">
             <div class="mg-note" id="muscle-note">
               <p>
-                <b>The fight is your disc's.</b> The four-direction deal, the AP gate and the
-                action queue are the arena's own rules; each command resolves through the ported
-                battle engine - its power from the battle overlay's move-power table, the damage
-                roll and finisher from the shared battle formulas, the elemental nudge from the
-                8&times;8 affinity matrix. Your fighter's body is the assembled battle form (the
-                player battle file's equipment sections spliced and posed from its own action
-                streams), each direction plays <em>that command's own swing record</em>, and your
-                stats are the new-game template levelled through the game's growth curves. The
-                opponent fights with its monster record's boosted battle stats, and a committed
-                sequence is matched against the arts-name table's own combo strings to raise the
-                arts banner.
+                The four direction commands, the AP limit and the action queue follow the arena's
+                rules. Each command is resolved by the ported battle engine, which takes its power from
+                the battle overlay's move-power table, its damage from the shared battle formulas and
+                its elemental modifier from the 8&times;8 affinity matrix. Your fighter is the assembled
+                battle form (the equipment sections of the player battle file, posed from its own
+                action streams), and each direction plays that command's own swing record. Your stats
+                are the new-game stats raised by the game's growth curves. The opponent uses the
+                boosted battle stats of its monster record. An entered sequence is compared with the
+                combo strings in the arts-name table to decide whether to show the arts banner.
               </p>
               <p>
-                <b>The arena is the game's own too.</b> The fenced dirt ring is the Sol Muscle
-                Dome's real battle backdrop (PROT&nbsp;1225, the tail slot of the dome's
-                <code>other6.lzs</code> file), drawn with its own texture pages and its lamp-glow
-                prims blended additively the PSX way; the ground is the retail battle ground
-                grid sampling the backdrop's own dirt tile. That stream's second object - a ring
-                of dust decals - is omitted here, and retail omits it too: its battle scene
-                loader drops object&nbsp;1 from the backdrop's bound part list unless the
-                encounter record's own option bit asks for it. A live capture of a dome
-                contest reads that option byte as clear at the loader's own test and sees it
-                written not once all match, so the trim really is what retail does here -
-                and the retail match capture shows no dust. The sound is the dome's own cue set
-                (PROT&nbsp;0868 UI blips, the shared PROT&nbsp;0869 impact cue) with the battle
-                theme as BGM - started when the fight starts, as the arena's own fight start
-                does, and silent under the announcer cards and the INTERVAL tally.
+                The fenced dirt ring is the arena's battle backdrop (PROT&nbsp;1225, the last slot of the
+                dome's <code>other6.lzs</code> file), drawn with its own texture pages. Its lamp glows
+                are blended additively, as on the PlayStation, and the ground is the battle ground grid
+                using the backdrop's dirt tile. The file also holds a ring of dust decals as a second
+                object. It is not drawn here or in the original: the battle scene loader skips
+                object&nbsp;1 of the backdrop unless an option bit in the encounter record asks for it.
+                A capture of a dome contest reads that option byte as clear and never sees it written,
+                and shows no dust. The sound is the dome's own set of effects (PROT&nbsp;0868 for the
+                interface, the shared PROT&nbsp;0869 for impacts) with the battle theme. The music
+                starts with the fight and is silent during the announcer cards and the INTERVAL tally.
               </p>
               <p>
-                <b>The chrome is the game's art.</b> Every chip, plate, badge, numeral and
-                banner strip on the HUD is decoded from your disc - the widget page in
-                <code>PROT.DAT</code>'s system-TIM gap, the small battle font, the menu-glyph
-                digits, the battle-effect bank's <b>SUPER / HYPER / MIRACLE ARTS!!</b> strips and
-                damage numerals (PROT&nbsp;0870), and the dome's own cursive welcome, INTERVAL
-                heading and ROUND word (extraction&nbsp;1220). Screen positions come from the
-                battle HUD element table plus packet captures of a real dome match and a real
-                arts input screen, down to the hexagon chips, the maroon input bar, the pennants
-                and the Hyper Arts list window.
+                All HUD graphics are decoded from your disc: the widget page in the system-TIM
+                area of <code>PROT.DAT</code>, the small battle font, the menu digits, the
+                <b>SUPER / HYPER / MIRACLE ARTS!!</b> strips and damage numerals from the battle-effect
+                bank (PROT&nbsp;0870), and the dome's own cursive welcome, INTERVAL heading and ROUND
+                word (extraction&nbsp;1220). Their screen positions come from the battle HUD element
+                table and from captures of an original dome match and arts input screen. This includes
+                the hexagon chips, the maroon input bar, the pennants and the Hyper Arts list window.
               </p>
               <p>
-                <b>Traced and run here:</b> the camera seat, fighter spacing and facing
-                (the battle camera director's formation seats), the knockdown clip pick, and
-                the three UI blips - accept (<code>0x21</code>), highlight-moved
-                (<code>0x22</code>) and refused-or-back (<code>0x23</code>).
+                The camera position, the fighters' spacing and facing, the choice of knockdown
+                animation and the three interface sounds (<code>0x21</code> accept, <code>0x22</code>
+                cursor moved, <code>0x23</code> refused or back) follow the original code.
               </p>
               <p>
-                <b>Fitted rather than traced:</b> the banner's speed-line rays and the
-                SUPER/MIRACLE word composition (only the HYPER strip is packet-pinned); the
-                review screen's geometry; the caption Seru
-                (the arena grants no Seru - the value is only a caption index, and which one
-                retail writes is not pinned); and the arts list showing every table art - the
-                page does not model arts <em>learning</em>.
+                The following were matched by eye: the speed lines behind the banner, the SUPER and
+                MIRACLE banner words (only the HYPER strip is confirmed from a capture), the layout of
+                the review screen, and the Seru named in the reward caption. The arena does not grant
+                a Seru. The number is only a caption index, and the value the original writes is not
+                known. The arts list shows every art in the table because the page does not model
+                learning arts.
               </p>
               <p>
-                <b>Traced and run here too:</b> the opponent's turn - the ordinary battle's
-                monster AI over the monster's own record (its magic roll, its per-monster
-                script, and its AGL-budgeted strikes from its own attack entries) - the
-                direction chips' 16-frame slide-in, each committed pennant's 24-frame glide from
-                the pressed chip, the Begin / Reselect plates, the level growth's small
-                zero-mean random spread, and <b>Auto</b>: the review shows the command string
-                saved on the previous round's review confirm (which is also why a reopened
-                input screen starts with the last round's pennants), and the round itself
-                rebuilds the string from a weighted, AP-budgeted draw of the four directions
-                with learned arts spliced in - the battle's own Auto. This page counts every
-                art as learned.
+                The opponent's turn uses the ordinary monster AI with the monster's own record: its
+                magic roll, its per-monster script, and as many of its own attacks as its AGL allows.
+                The direction chips slide in over 16 frames, and each pennant moves from the pressed
+                chip to the bar in 24 frames. Stats gained per level include the small zero-mean random
+                spread of the original. <b>Auto</b> first shows the command string saved in the previous
+                round, so a reopened input screen starts with the last round's pennants. The round then
+                builds a new string from a weighted random draw of the four directions within your AP,
+                with learned arts inserted. This page counts every art as learned.
               </p>
               <p>
-                <b>The Ra-Seru chip is live,</b> on this page and in the native
-                window: the shared session carries retail's three gates (the member's
-                Ra-Seru, the sealed-magic status bit, the restriction word's magic bit),
-                prices the list by the accessory MP-saver discount and resolves the cast
-                through the same rule the ordinary battle folds with. Which chip wears the
-                red X is the restriction word's, not a course table. The word is seeded at
-                arena entry from three story flags, and the highest seed carries the magic
-                bit, so retail's dome <em>does</em> cross the Ra-Seru chip out once the
-                Master course is unlocked; every seed also carries the Item bit.
+                The Ra-Seru command works on this page and in the native window. It needs the
+                fighter to have a Ra-Seru, to be free of the status that seals magic, and to be in an
+                arena that allows magic. The MP cost includes the accessory discount, and the cast
+                follows the ordinary battle rules. Which commands are crossed out depends on a
+                restriction value set on entry from the chosen course. Every course forbids items, and Master forbids magic as well.
               </p>
               <p>
-                The queue the turn resolves is the retail tokenizer's wherever the fighter's art records are loaded - the
-                arena door and the native window - so a recognised art contributes its own power
-                row instead of the swings it consumed, and a Hyper Art entered by a fighter
-                carrying a Ra-Seru collapses into its art as it does in a regular battle. This page's standalone dome panel still
-                reads its arts from the name table, which has no action constants, so its banner
-                is real recognition while its damage is still swings.
-                Its hub screens also run retail's own fade/hold envelopes rather than a frame
-                count the page picked. Without a disc the chrome
-                falls back to a canvas approximation; when the 3D bodies or backdrop do not
-                decode, the fight falls back to the text HUD or plain tiles and says so.
+                In the native window, and in a contest entered through the arena door, the
+                fighter's art records are loaded, so a recognised art uses its own power instead of the
+                swings that spell it. A Hyper Art entered by a fighter with a Ra-Seru is merged into its
+                art as in a regular battle. The dome panel on this page reads its arts from the name
+                table, which does not hold that data. It recognises arts and shows the banner, but the
+                damage is that of the plain swings.
+              </p>
+              <p>
+                The arena's screens use the original fade and hold timing. Without a disc, the
+                interface is drawn as an approximation on the canvas. If the 3D models or the backdrop
+                cannot be decoded, the fight uses the text HUD or plain tiles and says so.
               </p>
             </div>
           </div>
@@ -930,9 +903,9 @@ canvas.mg-cabinet:focus-visible { outline: 2px solid var(--accent); outline-offs
 <section class="doc-section" id="overview">
   <h2>At a glance</h2>
   <p>
-    Where each game lives, what you are really playing against, and where the coins go. One
-    casino coin bank is shared by the slot machine, Baka Fighter and the Muscle Dome; fishing
-    keeps its own point pool.
+    The table shows where each game is found, what data it reads from your disc and what it pays.
+    The slot machine, Baka Fighter and the Muscle Dome share one bank of casino coins. Fishing
+    has its own points.
   </p>
   <div class="table-wrap">
     <table>
@@ -942,7 +915,7 @@ canvas.mg-cabinet:focus-visible { outline: 2px solid var(--accent); outline-offs
         <tr><td><a href="#play">Noa's dance</a></td><td>Sol Tower, Sol Fever Disco</td><td>Step chart, beat clock, timing windows, rival choreography</td><td>Story reward</td></tr>
         <tr><td><a href="#play">Baka Fighter</a></td><td>Sol Tower cabinet</td><td>Roster of 17 fighters with prizes and throw patterns; 12-rung first lap + 2 secret rungs</td><td>Casino coins</td></tr>
         <tr><td><a href="#play">Fishing</a></td><td>Buma pond, Vidna pond</td><td>Ten species, per-pond spawn tables, four reel rhythms, two prize counters</td><td>Fishing points</td></tr>
-        <tr><td><a href="#play">Muscle Dome</a></td><td>Sol Tower arena</td><td>Three courses of 8 / 8 / 13 real monsters, score table, the whole battle engine</td><td>Casino coins</td></tr>
+        <tr><td><a href="#play">Muscle Dome</a></td><td>Sol Tower arena</td><td>Three courses of 8 / 8 / 13 monsters, score table, battle data</td><td>Casino coins</td></tr>
       </tbody>
     </table>
   </div>
@@ -953,15 +926,15 @@ canvas.mg-cabinet:focus-visible { outline: 2px solid var(--accent); outline-offs
     </a>
     <a class="card" href="#slot-machines">
       <div class="card-title">Prize counters</div>
-      <div class="card-body">Vidna casino + the Sol Tower Muscle Dome counter. Two different prize ladders over the same coin pool, each topping out at the 100,000-coin Earth Egg.</div>
+      <div class="card-body">The Vidna casino counter and the Muscle Dome counter in Sol Tower. They accept the same coins and offer different prizes, up to the 100,000-coin Earth Egg at both.</div>
     </a>
     <a class="card" href="#muscle-dome">
       <div class="card-title">Muscle Dome courses</div>
-      <div class="card-body">Beginner / Expert / Master line-ups, clear rewards, and what each course forbids. Master's War God Icon first-clear is conditional on Jette's defeat.</div>
+      <div class="card-body">Beginner / Expert / Master line-ups, clear rewards, and what each course forbids. The War God Icon for a first clear of Master depends on defeating Jette.</div>
     </a>
     <a class="card" href="#baka-fighter">
       <div class="card-title">Baka Fighter ladder</div>
-      <div class="card-body">The walkthrough's round-by-round button sequences, kept as a cross-check against the roster the cabinet really serves.</div>
+      <div class="card-body">The round-by-round button sequences from the walkthrough, for comparison with the opponents stored on the disc.</div>
     </a>
   </div>
 </section>
@@ -969,10 +942,11 @@ canvas.mg-cabinet:focus-visible { outline: 2px solid var(--accent); outline-offs
 <section class="doc-section" id="sol-tower">
   <h2>Sol Tower</h2>
   <p>
-    Sol is a city built as a tower: a basement reached by service elevator, then floor after
-    floor of vendors, the arena, the disco, the Baka Fighter cabinet and a handful of
-    side-quests that belong nowhere else. The map below is floor by floor, B2 to Roof; the
-    <a href="viewer.html?scene=kor">asset viewer</a> can be pre-filtered to its first scene (<code>kor</code>; Sol spans the <code>kor*</code> / <code>koin*</code> blocks).
+    Sol is a city built as a tower. A service elevator leads to the basement, and the floors above
+    hold shops, the arena, the disco, the Baka Fighter cabinet and several side-quests. The list
+    below goes floor by floor from B2 to the roof. The
+    <a href="viewer.html?scene=kor">asset viewer</a> link opens Sol's first scene (<code>kor</code>;
+    Sol spans the <code>kor*</code> / <code>koin*</code> blocks).
   </p>
   <div class="tile-grid" id="sol-tower-floors">
     <!-- Filled from minigames.json/sol_tower.floors -->
@@ -980,8 +954,8 @@ canvas.mg-cabinet:focus-visible { outline: 2px solid var(--accent); outline-offs
 
   <h3 id="side-quests">Side-quest chains</h3>
   <p>
-    Sol Tower is the hub for several multi-step quests that thread back through other towns.
-    Each row is the sequence of beats; rewards reference items in the curated tables.
+    Several multi-step quests start in Sol Tower or pass through it on the way to other towns.
+    Each entry lists the steps in order, and the rewards link to the item tables.
   </p>
   <div id="sol-tower-side-quests">
     <!-- Filled from minigames.json/sol_tower.side_quests -->
@@ -991,15 +965,15 @@ canvas.mg-cabinet:focus-visible { outline: 2px solid var(--accent); outline-offs
 <section class="doc-section" id="slot-machines">
   <h2>Prize counters</h2>
   <p>
-    Casino coins are only worth what you trade them for. The <strong>Vidna casino</strong>
-    exchanges coins won at its slots for items; the <strong>Sol Tower</strong> counter on the
-    Muscle Dome floor spends the same coin pool (also earned in Muscle Dome runs and Baka
-    Fighter) on a higher-value ladder. Both ladders top out at the 100,000-coin Earth Egg.
+    Casino coins are exchanged for items at two counters. The <strong>Vidna casino</strong>
+    counter takes coins won at its slot machines. The <strong>Sol Tower</strong> counter on the
+    Muscle Dome floor takes the same coins, which can also be won in the Muscle Dome and Baka
+    Fighter, and offers more valuable prizes. The top prize at both is the 100,000-coin Earth Egg.
   </p>
   <div class="hint">
-    The <strong>Sol</strong> rows are the Muscle Dome prize-exchange counter, not a slot
-    machine - the slot machine only pays out coins. The same pool funds Muscle Dome entry
-    fees, Baka Fighter games and counter purchases.
+    The <strong>Sol</strong> rows are the prize counter of the Muscle Dome. The slot machine itself
+    pays only coins. Muscle Dome entry fees, Baka Fighter games and counter purchases all use
+    the same coins.
   </div>
   <div id="slot-machine-tables"></div>
 </section>
@@ -1007,33 +981,33 @@ canvas.mg-cabinet:focus-visible { outline: 2px solid var(--accent); outline-offs
 <section class="doc-section" id="muscle-dome">
   <h2>Muscle Dome courses</h2>
   <p>
-    Three fixed arenas, each a ladder of ordinary battles against one monster at a time -
-    8 rounds on Beginner and Expert, 13 on Master. The walkthrough data below records
-    Beginner and Expert disabling equipment and items but allowing magic, with Master adding
-    a magic ban; accessories are always permitted. The disc backs both bans, from the arena's
-    own entry: it seeds the special-battle word from the three course-unlock story flags, and
-    every one of those seeds carries the <em>Item</em>-forbidden bit while the Master one also
-    carries the magic-forbidden bit. (The executable's battle init raises the magic bit too,
-    but keyed on the first enemy's monster id - ids the dome ladder never fields.) The line-ups
-    and each opponent's numbers are pinned to the disc: the arena's own roster table fixes every
-    course and round, and each stat block is that monster's record as a dome fight installs it
-    (a dome leg is a scripted fight, so it takes the boss-fight boost). Element, drop, steal and
-    catch rate are the record's, and the gold is what one win pays without the Golden Book.
+    Each course is a fixed series of ordinary battles against one monster at a time:
+    8 rounds on Beginner and Expert, 13 on Master. Equipment changes and items are disabled on
+    every course, and Master also forbids magic. Accessories are always allowed. The
+    line-ups come from the arena's roster table on the disc, and each opponent's numbers are its
+    monster record with the boss-fight boost, which applies because a dome fight is a scripted
+    fight. Element, drop, steal and catch rate are the record's own. The gold shown is the
+    amount one win pays without the Golden Book.
   </p>
   <div id="muscle-dome-courses"></div>
 
   <h3 id="muscle-paradise-secrets">Muscle Paradise secrets</h3>
   <div id="muscle-secrets"></div>
   <details class="disclosure">
-    <summary>How the disc decides a course</summary>
+    <summary>How the game selects and limits a course</summary>
     <div class="disclosure-body">
       <p>
-        The highest course your story flags have unlocked is the one offered. The Master course
-        can also stop early: three story flags each cap it (at round 8, 11 or 12) if they are
-        missing when the run reaches that round, and retail lets a later cap overwrite an
-        earlier one, so a run missing all three stops at 12 rather than 8. A cleared round's
-        tally screen shows six count-up rows - three of them are healing back into your
-        fighter's HP, not score, so a dome contest costs no permanent HP.
+        In the game you choose the course from a menu, which sets that course's story flag and clears the other two before the arena starts. The Master course
+        can end early: three story flags end it at round 8, 11 or 12 if they are missing when the run
+        reaches that round. A later limit replaces an earlier one, so a run without any of the three
+        ends at 12. After a cleared round the tally screen shows six rows: three amounts of HP restored and their total, and the round's coins and their total. The HP you had before the contest is restored at the end, so a contest costs no permanent HP.
+      </p>
+      <p>
+        The walkthrough's list of restrictions matches the disc. On entry the arena sets the
+        special-battle word from the three course flags. Every course's value carries
+        the item-forbidden bit, and the Master value also carries the magic-forbidden bit. The
+        executable's battle set-up can set the magic bit too, but only for certain first-enemy monster
+        ids, which do not appear in the dome.
       </p>
     </div>
   </details>
@@ -1042,30 +1016,26 @@ canvas.mg-cabinet:focus-visible { outline: 2px solid var(--accent); outline-offs
 <section class="doc-section" id="baka-fighter">
   <h2>Baka Fighter</h2>
   <p>
-    Rock-paper-scissors with life meters, played up a ladder that pays out coins on a full
-    clear. Round 5 is Xain, Round 14 is Songi.
+    Baka Fighter is rock-paper-scissors with life meters, played as a series of rounds that pays
+    coins for a full clear. Round 5 is Xain and round 14 is Songi.
   </p>
   <p class="hint">
-    The round table below is the <a href="reference/gamedata.html">curated walkthrough data</a>,
-    which describes each round as a button sequence to reproduce. It is a cross-check, not the
-    primary source: the <a href="#play">playable duel</a> above is driven by the roster the
-    cabinet's own overlay carries, read out of your disc. Where the two disagree, the disc
-    wins.
+    The table below is the <a href="reference/gamedata.html">curated walkthrough data</a>, which
+    describes each round as a button sequence to enter. The <a href="#play">playable duel</a> uses
+    the roster read from your disc instead. If the two differ, the disc data is correct.
   </p>
   <div id="baka-fighter-meta" class="notice"></div>
   <div id="baka-fighter-rounds"></div>
 
-  <h3 id="baka-fighter-meshes">The fighters (3D meshes)</h3>
+  <h3 id="baka-fighter-meshes">Fighter models</h3>
   <p>
-    The cabinet's fighters <strong>reuse the party's battle character models</strong>: playing
-    as Vahn, Noa or Gala loads the pre-assembled default-gear sibling pack of the models the
-    turn-based battles use. The PLAYER SELECT roster is exactly these models.
+    The cabinet uses the party's battle models. Playing as Vahn, Noa or Gala loads a pre-assembled
+    copy of the model in its default equipment, and the PLAYER SELECT screen shows the same models.
   </p>
   <div class="notice">
-    <strong>View them in 3D.</strong> These models render textured and animated on the
-    <a href="characters.html#baka-fighter-meshes">characters page</a> - open your disc image,
-    pick a slot, and toggle <em>battle form</em> or <em>Baka Fighter</em> to orbit and play each
-    fighter's animation.
+    The models can be viewed with textures and animation on the
+    <a href="characters.html#baka-fighter-meshes">characters page</a>: open your disc image,
+    pick a slot, and switch between <em>battle form</em> and <em>Baka Fighter</em>.
   </div>
   <div class="see-also">
     <span class="see-also-label">Reference</span>
@@ -1076,23 +1046,23 @@ canvas.mg-cabinet:focus-visible { outline: 2px solid var(--accent); outline-offs
 </section>
 
 <section class="doc-section" id="internals">
-  <h2>How these run</h2>
+  <h2>Implementation</h2>
   <p>
-    Each minigame's runtime - per-frame state machine, scoring math, data tables - is traced
-    from the game's overlay code and rewritten from-scratch in Rust. The same engine runs
-    natively in <code>play-window</code> (dance <code>K</code>, fishing <code>L</code>, slot
-    machine <code>O</code>, Baka Fighter <code>B</code>, Muscle Dome <code>M</code>) and here
-    in the browser as WebAssembly. What each one is, in one line:
+    The state machine, scoring and data tables of each minigame were traced from the game's overlay
+    code and rewritten in Rust. The same code runs in the native window
+    (<code>play-window</code>: dance <code>K</code>, fishing <code>L</code>, slot
+    machine <code>O</code>, Baka Fighter <code>B</code>, Muscle Dome <code>M</code>) and in the
+    browser as WebAssembly.
   </p>
   <ul class="bullets">
-    <li><strong>Fishing</strong> - a reel tug-of-war against a tension gauge, with per-species parameter tables and two per-venue prize counters decoded from the disc - including a <strong>hidden 50,000-point War God Icon at Vidna</strong> the walkthrough prize lists miss.</li>
-    <li><strong>Slot machine</strong> - a reel state machine with two RNGs and a per-symbol payout table; the feature odds bracket on a hidden net-take counter, and the per-spin balance only commits to the shared coin bank at the cash-out counter. The cabinet is a real 3D scene: the reels are textured cylinders and the paylines projected 3D lines.</li>
-    <li><strong>Baka Fighter</strong> - rock-paper-scissors, best of three, against a roster of 17 scripted opponents, each with its own prize and throw pattern; two of them are secret rungs gated on your high score.</li>
-    <li><strong>Dance</strong> - a beat clock with an accuracy-weighted timing judge, a baked step chart selected by lane, and per-tier score multipliers. The rivals score for real.</li>
-    <li><strong>Muscle Dome</strong> - not a card battle and not turn-limited: a ladder of ordinary battles, three courses of 8 / 8 / 13 rounds, each staging one real monster into the normal battle formation. You enter a directional command string under an AP budget, it plays out through the regular battle engine, and the round ends when one side is knocked out.</li>
+    <li><strong>Fishing:</strong> bring a fish in while keeping the line tension below its limit. Species parameters and the two prize counters are decoded from the disc, including the hidden 50,000-point War God Icon at Vidna.</li>
+    <li><strong>Slot machine:</strong> a reel state machine with two random number generators and a payout table per symbol. The feature odds depend on the hidden net-take counter. The balance is written to the shared coin bank only at the cash-out counter. The cabinet is a 3D scene, with textured cylinders for the reels and projected 3D lines for the paylines.</li>
+    <li><strong>Baka Fighter:</strong> rock-paper-scissors, best of three, against a roster of 17 scripted opponents with their own prizes and throw patterns. Two of them appear only with a high enough score.</li>
+    <li><strong>Dance:</strong> a beat clock, a judge that weights each press by its accuracy, a step chart selected by lane, and score multipliers per tier. The rivals are scored as well.</li>
+    <li><strong>Muscle Dome:</strong> three courses of 8 / 8 / 13 ordinary battles against one monster each, with no turn limit. You enter a string of directions within an AP budget, the battle engine plays it, and the round ends when one side is knocked out.</li>
   </ul>
   <div class="see-also">
-    <span class="see-also-label">Runtime write-ups (repo docs)</span>
+    <span class="see-also-label">Subsystem pages</span>
     <a href="subsystems/minigame-fishing.html">Fishing</a>
     <a href="subsystems/minigame-slot-machine.html">Slot machine</a>
     <a href="subsystems/minigame-baka-fighter.html">Baka Fighter</a>

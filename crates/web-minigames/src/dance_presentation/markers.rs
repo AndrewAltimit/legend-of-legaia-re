@@ -26,6 +26,11 @@ pub(crate) struct DanceMarkers {
     indices: Vec<u32>,
     /// `(tile index, this span's mesh value, first vertex, vertex count)`.
     spans: Vec<(usize, i16, usize, usize)>,
+    /// Each tile's rest mesh: its cell record's own (`EnvDraw::env_slot`),
+    /// which the tile draws until a clock names one of its row's - the
+    /// native window's `VenueMarkerGpu::rest_slot`. `None` with no cell
+    /// draw found.
+    rest: Vec<Option<i16>>,
     /// The hall's animated props ([`DanceVenue::props`]), each a span of
     /// the same block posed per frame.
     props: Vec<PropSpan>,
@@ -33,6 +38,15 @@ pub(crate) struct DanceMarkers {
     prop_clock: legaia_engine_minigames::dance::HallProps,
     /// Working copy handed to the page each frame.
     live: Vec<f32>,
+    /// [`Self::positions`] in each span's own coordinates (a tile's mesh,
+    /// a prop's posed mesh), for a host that draws each span under its
+    /// placement ([`Self::records`]).
+    local: Vec<f32>,
+    /// [`Self::live`] in the spans' own coordinates.
+    live_local: Vec<f32>,
+    /// Each span's vertex run and placement: the tiles' spans, then the
+    /// props', the native window's draw order.
+    records: Vec<super::DanceRecord>,
 }
 
 /// One animated hall prop in the marker block: its span and its positions at
@@ -43,6 +57,8 @@ struct PropSpan {
     start: usize,
     /// Per clip frame, the span's positions (`len * 3` floats each).
     frames: Vec<Vec<f32>>,
+    /// The same frames in the prop's own coordinates (the posed mesh).
+    frames_local: Vec<Vec<f32>>,
 }
 
 impl DanceMarkers {
@@ -79,18 +95,25 @@ impl DanceMarkers {
     ) -> &[f32] {
         self.live.clear();
         self.live.extend_from_slice(&self.positions);
+        self.live_local.clear();
+        self.live_local.extend_from_slice(&self.local);
+        let has_local = self.live_local.len() == self.live.len();
         let tiles = self.floor.tiles();
         for &(tile, mesh, start, len) in &self.spans {
             let tile_state = tiles.get(tile);
-            let own = tile_state.and_then(|t| t.actor.mesh);
+            let has_span = |m: &i16| {
+                self.spans
+                    .iter()
+                    .any(|&(t, candidate, ..)| t == tile && candidate == *m)
+            };
+            let own = tile_state
+                .and_then(|t| t.actor.mesh)
+                .filter(|m| has_span(m));
             let named = tile_state
                 .and_then(|t| mesh_of(t.actor.class as usize))
-                .filter(|m| {
-                    self.spans
-                        .iter()
-                        .any(|&(t, candidate, ..)| t == tile && candidate == *m)
-                });
-            let current = named.or(own);
+                .filter(|m| has_span(m));
+            let rest = self.rest.get(tile).copied().flatten();
+            let current = named.or(own).or(rest);
             if current == Some(mesh) || len == 0 {
                 continue;
             }
@@ -104,6 +127,12 @@ impl DanceMarkers {
                 self.live[(start + v) * 3 + 1] = y;
                 self.live[(start + v) * 3 + 2] = z;
             }
+            if has_local {
+                let first: [f32; 3] = std::array::from_fn(|c| self.live_local[start * 3 + c]);
+                for v in 0..len {
+                    self.live_local[(start + v) * 3..(start + v) * 3 + 3].copy_from_slice(&first);
+                }
+            }
         }
         // Each animated prop on its clip's frame (`DanceVenue::prop_offsets`'
         // key; the page samples whole frames).
@@ -112,6 +141,10 @@ impl DanceMarkers {
             let f = usize::try_from(key.cursor >> 4).unwrap_or(0);
             if let Some(pos) = p.frames.get(f).or_else(|| p.frames.first()) {
                 self.live[p.start * 3..p.start * 3 + pos.len()].copy_from_slice(pos);
+            }
+            if has_local && let Some(pos) = p.frames_local.get(f).or_else(|| p.frames_local.first())
+            {
+                self.live_local[p.start * 3..p.start * 3 + pos.len()].copy_from_slice(pos);
             }
         }
         &self.live
@@ -123,15 +156,6 @@ impl DanceMarkers {
 fn bake_dance_props(venue: &DanceVenue, origin: (f32, f32, f32), out: &mut DanceMarkers) {
     use legaia_engine_scene::field_env::PropPoseKey;
     let res = &venue.resources;
-    let place = |mesh: &VramMesh, vd: &legaia_engine_minigame_scenes::dance_venue::VenueDraw| {
-        mesh.positions
-            .iter()
-            .flat_map(|p| {
-                let [x, y, z] = vd.draw.place_point(*p, vd.lift);
-                [x - origin.0, y - origin.1, z - origin.2]
-            })
-            .collect::<Vec<f32>>()
-    };
     for vd in &venue.props {
         let draw = &vd.draw;
         let Some(rtmd) = res.tmds.get(draw.res_tmd) else {
@@ -158,14 +182,35 @@ fn bake_dance_props(venue: &DanceVenue, origin: (f32, f32, f32), out: &mut Dance
         if rest.positions.is_empty() {
             continue;
         }
-        let frames: Vec<Vec<f32>> = (0..clip.frame_count.max(1))
+        let frames_local: Vec<Vec<f32>> = (0..clip.frame_count.max(1))
             .map(|f| match posed(f) {
-                Some((m, _, _)) if m.positions.len() == rest.positions.len() => place(&m, vd),
-                _ => place(&rest, vd),
+                Some((m, _, _)) if m.positions.len() == rest.positions.len() => m.positions,
+                _ => rest.positions.clone(),
+            })
+            .map(|p| p.into_iter().flatten().collect())
+            .collect();
+        let frames: Vec<Vec<f32>> = frames_local
+            .iter()
+            .map(|l| {
+                l.as_chunks::<3>()
+                    .0
+                    .iter()
+                    .flat_map(|p| {
+                        let [x, y, z] = vd.draw.place_point(*p, vd.lift);
+                        [x - origin.0, y - origin.1, z - origin.2]
+                    })
+                    .collect()
             })
             .collect();
         let start = out.positions.len() / 3;
         out.positions.extend_from_slice(&frames[0]);
+        out.local.extend_from_slice(&frames_local[0]);
+        out.records.push(super::DanceRecord {
+            rank: out.records.len(),
+            first_vertex: start as u32,
+            vertex_count: rest.positions.len() as u32,
+            place: vd.placement(),
+        });
         for uv in &rest.uvs {
             out.uvs.push(uv[0] as i32);
             out.uvs.push(uv[1] as i32);
@@ -192,6 +237,7 @@ fn bake_dance_props(venue: &DanceVenue, origin: (f32, f32, f32), out: &mut Dance
             anim_id: draw.anim_id,
             start,
             frames,
+            frames_local,
         });
     }
     if let Some(anm) = venue.anm.as_ref() {
@@ -214,7 +260,14 @@ pub(super) fn bake_dance_markers(
     overlay: &[u8],
     origin: (f32, f32, f32),
 ) -> DanceMarkers {
-    let mut out = bake_dance_marker_tiles(index, &venue.scene, &venue.resources, overlay, origin);
+    let mut out = bake_dance_marker_tiles(
+        index,
+        &venue.scene,
+        &venue.resources,
+        &venue.markers,
+        overlay,
+        origin,
+    );
     bake_dance_props(venue, origin, &mut out);
     out
 }
@@ -223,6 +276,7 @@ fn bake_dance_marker_tiles(
     index: &ProtIndex,
     scene: &Scene,
     res: &SceneResources,
+    venue_markers: &[legaia_engine_minigame_scenes::dance_venue::VenueMarker],
     overlay: &[u8],
     origin: (f32, f32, f32),
 ) -> DanceMarkers {
@@ -244,6 +298,35 @@ fn bake_dance_marker_tiles(
     let mut built: HashMap<usize, Built> = HashMap::new();
     let tiles: Vec<_> = out.floor.tiles().to_vec();
     for (ti, tile) in tiles.iter().enumerate() {
+        // Where the tile stands: its cell's venue draw
+        // (`dance_venue::split_marker_draws` matches the two by place), the
+        // native window's marker placement; the tile's own place and turn
+        // should no draw stand there.
+        let cell_draw = venue_markers.iter().find(|m| {
+            let d = &m.venue_draw.draw;
+            [d.world_x, d.world_y, d.world_z] == tile.pos.map(i32::from)
+        });
+        let rest = cell_draw.and_then(|m| i16::try_from(m.venue_draw.draw.env_slot).ok());
+        out.rest.push(rest);
+        let place = cell_draw
+            .map(|m| m.venue_draw.placement())
+            .unwrap_or_else(|| {
+                let mut psx = legaia_render_kernels::battle_intro::placement_rotation(
+                    tile.rot[0],
+                    tile.rot[1],
+                    tile.rot[2],
+                )
+                .to_cols_array();
+                for (c, p) in tile.pos.iter().enumerate() {
+                    psx[12 + c] = f32::from(*p);
+                }
+                legaia_engine_minigame_scenes::dance_venue::VenuePlacement {
+                    psx,
+                    clean: psx,
+                    far_corner: false,
+                    cell: false,
+                }
+            });
         // Every distinct mesh the tile's class row can stage, in row order.
         let mut meshes: Vec<i16> = Vec::new();
         for step in 0..script.steps(tile.actor.class as usize) {
@@ -252,6 +335,13 @@ fn bake_dance_marker_tiles(
             {
                 meshes.push(m);
             }
+        }
+        // And the record's own, which the tile shows before its first step
+        // (the native window bakes it beside the row).
+        if let Some(r) = rest
+            && !meshes.contains(&r)
+        {
+            meshes.push(r);
         }
         for mesh in meshes {
             let Ok(slot) = usize::try_from(mesh) else {
@@ -296,7 +386,14 @@ fn bake_dance_marker_tiles(
                 out.positions.push(x + f32::from(tile.pos[0]) - origin.0);
                 out.positions.push(y + f32::from(tile.pos[1]) - origin.1);
                 out.positions.push(z + f32::from(tile.pos[2]) - origin.2);
+                out.local.extend_from_slice(p);
             }
+            out.records.push(super::DanceRecord {
+                rank: out.records.len(),
+                first_vertex: start as u32,
+                vertex_count: vm.positions.len() as u32,
+                place,
+            });
             for uv in &vm.uvs {
                 out.uvs.push(uv[0] as i32);
                 out.uvs.push(uv[1] as i32);
@@ -365,9 +462,22 @@ impl LegaiaMinigames {
         } else {
             &m.live
         };
-        let positions: Vec<[f32; 3]> = flat.as_chunks::<3>().0.to_vec();
+        let mut memo = self.dance_visible_memo.borrow_mut();
+        if let Some((at, corners, kept)) = &memo.marker
+            && at == camera
+            && corners.len() == flat.len()
+            && corners
+                .iter()
+                .zip(flat.iter())
+                .all(|(a, b)| a.to_bits() == b.to_bits())
+        {
+            return kept.clone();
+        }
+        let positions = flat.as_chunks::<3>().0;
         let (ox, oy, oz) = b.origin;
-        dance_venue::psx_gpu_visible_indices(camera, &positions, [ox, oy, oz], &m.indices)
+        let out = dance_venue::psx_gpu_visible_indices(camera, positions, [ox, oy, oz], &m.indices);
+        memo.marker = Some((*camera, flat.clone(), out.clone()));
+        out
     }
 }
 
@@ -445,6 +555,35 @@ impl LegaiaMinigames {
         b.markers.live_positions().to_vec()
     }
 
+    /// The positions the last [`Self::dance_marker_step`] /
+    /// [`Self::dance_marker_positions`] handed out, in each span's own
+    /// coordinates (a tile's mesh, a prop's posed mesh) and with the same
+    /// spans collapsed: the play page draws each span under its placement
+    /// ([`Self::dance_marker_records`]), as the native window does.
+    pub fn dance_marker_local_positions(&self) -> Vec<f32> {
+        self.dance_bodies
+            .as_ref()
+            .filter(|b| !b.markers.is_empty())
+            .map(|b| {
+                if b.markers.live_local.is_empty() {
+                    b.markers.local.clone()
+                } else {
+                    b.markers.live_local.clone()
+                }
+            })
+            .unwrap_or_default()
+    }
+
+    /// The marker block's spans with their placements, in the layout of
+    /// `dance_env_records`: the tiles' spans (each tile's cell draw), then
+    /// the props'.
+    pub fn dance_marker_records(&self) -> Vec<f32> {
+        self.dance_bodies
+            .as_ref()
+            .map(|b| super::record_words(&b.markers.records))
+            .unwrap_or_default()
+    }
+
     /// This frame's marker positions without advancing the flipbook - the
     /// initial upload.
     pub fn dance_marker_positions(&mut self) -> Vec<f32> {
@@ -480,6 +619,19 @@ mod marker_mesh_tests {
         }
     }
 
+    /// With no clock naming a mesh and no step staged, the tile shows its
+    /// cell record's own mesh, as the native window draws its rest slot; a
+    /// named mesh still wins.
+    #[test]
+    fn an_unstepped_tile_shows_its_rest_mesh() {
+        let mut m = one_tile();
+        m.rest = vec![Some(5)];
+        let live = m.live_positions_for(|_| None, None).to_vec();
+        assert_eq!(live, [1.0, 2.0, 3.0, 1.0, 2.0, 3.0, 7.0, 8.0, 9.0]);
+        let live = m.live_positions_for(|_| Some(3), None).to_vec();
+        assert_eq!(live, [1.0, 2.0, 3.0, 4.0, 5.0, 6.0, 7.0, 8.0, 9.0]);
+    }
+
     /// The running dance's clock names the mesh; a span off it collapses onto
     /// its own first point, and the span it names keeps its real corners.
     #[test]
@@ -511,7 +663,9 @@ mod marker_mesh_tests {
                 anim_id: 2,
                 start: 0,
                 frames: vec![vec![1.0, 1.0, 1.0], vec![2.0, 2.0, 2.0]],
+                frames_local: vec![vec![5.0, 5.0, 5.0], vec![6.0, 6.0, 6.0]],
             }],
+            local: vec![0.0; 3],
             ..Default::default()
         };
         assert_eq!(m.live_positions_for(|_| None, None), [1.0, 1.0, 1.0]);
@@ -526,6 +680,20 @@ mod marker_mesh_tests {
         assert_eq!(
             m.live_positions_for(|_| None, Some(&clock)),
             [2.0, 2.0, 2.0]
+        );
+        assert_eq!(m.live_local, [6.0, 6.0, 6.0]);
+    }
+
+    /// The local twin collapses the same spans, each onto its own first
+    /// local point.
+    #[test]
+    fn the_local_positions_collapse_the_same_spans() {
+        let mut m = one_tile();
+        m.local = vec![10.0, 20.0, 30.0, 40.0, 50.0, 60.0, 70.0, 80.0, 90.0];
+        m.live_positions_for(|_| Some(5), None);
+        assert_eq!(
+            m.live_local,
+            [10.0, 20.0, 30.0, 10.0, 20.0, 30.0, 70.0, 80.0, 90.0]
         );
     }
 }

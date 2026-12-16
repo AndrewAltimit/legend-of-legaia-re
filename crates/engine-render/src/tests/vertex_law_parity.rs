@@ -569,6 +569,62 @@ fn a_rot_dimmed_corner_skips_the_draw_cue_on_both_hosts() {
     }
 }
 
+/// A primitive linked at its mean takes that depth whole under PSX mode, so a
+/// corner standing between the eye and the near plane stays inside the volume
+/// on both hosts and no plane trims the primitive. The window writes the mean
+/// over every corner's `z`; the page writes it in the fragment stage and has
+/// to keep the corner's own `z` from the clipper. A primitive with no link
+/// word keeps the plane.
+#[test]
+fn a_linked_corner_nearer_than_the_near_plane_is_kept_on_both_hosts() {
+    // The page's projection: clip `z` is `w` less the near distance.
+    const NEAR: f32 = 4.0;
+    let mut mvp = camera(0.0, 2400.0);
+    for c in 0..4 {
+        mvp[c * 4 + 2] = mvp[c * 4 + 3];
+    }
+    mvp[14] -= NEAR;
+    let mut f = frames()
+        .into_iter()
+        .find(|f| f.snap && f.curve == 0.0 && f.order == Some(0) && f.prim_near == [0.0; 4])
+        .expect("a linked PSX field frame");
+    f.mvp = mvp;
+    let z = NEAR * 0.25 - 2400.0;
+    let corner = |dx: f32, dz: f32| [dx, 0.0, z + dz, 4.0];
+    let v = Vertex {
+        pos: [0.0, 0.0, z],
+        fa: [0.0; 4],
+        fb: [0.0; 4],
+        corners: [
+            corner(0.0, 0.0),
+            corner(400.0, 0.0),
+            corner(0.0, 900.0),
+            corner(400.0, 900.0),
+        ],
+        ..vertices()[0]
+    };
+    let page = parse_glsl(&page_vertex_glsl(), naga::ShaderStage::Vertex);
+    let mut mp = Machine::new(&page, no_fetch());
+    let mut page_inside = |f: &Frame| {
+        run_page(&mut mp, f, &v);
+        let clip = mp.global("gl_Position").floats().to_vec();
+        clip[3] > 0.0 && clip[2] >= -clip[3]
+    };
+    assert!(
+        page_inside(&f),
+        "the page's near plane trims a linked corner"
+    );
+    for src in [VRAM_MESH_SHADER_SRC, COLOR_MESH_SHADER_SRC] {
+        let native = parse_wgsl(&compose_scene_lit_shader(src));
+        let mut mn = Machine::new(&native, no_fetch());
+        let (clip, _, _, w) = run_native(&mut mn, &f, &v);
+        assert!((clip[2] - NEAR * 0.25).abs() < 1e-3, "{clip:?}");
+        assert!(w > NEAR, "the window keeps the corner's own depth {w}");
+    }
+    f.order = None;
+    assert!(!page_inside(&f), "an unlinked corner keeps the plane");
+}
+
 /// The PSX vertex snap truncates onto the 320 x 240 stage, rows top-down, as
 /// the GTE's `SX` / `SY` are floored: every snapped vertex lands on a whole
 /// stage pixel at or up-left of its exact position, less than one pixel away.

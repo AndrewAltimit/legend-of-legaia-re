@@ -1,18 +1,18 @@
 <header class="page-header">
   <div class="breadcrumb"><a href="../index.html">home</a> &middot; <a href="index.html">tooling</a> &middot; retail kernel differential</div>
-  <h1>The retail kernel differential: run the game's own routine beside its port</h1>
-  <p class="lede">The port is Rust written to do what the original game ("retail") does. This instrument checks one piece of that claim at a time, with nothing in between: it loads the game's own machine code off your disc, runs one routine of it in a MIPS interpreter on generated inputs, runs the Rust function that ports that routine on the same inputs, and compares what the two wrote. The interpreter is <code>crates/retail-exec</code>, a user-mode R3000 interpreter (the R3000 is the PlayStation's CPU). No decompiled C and no hand reading sit between the two sides. No Sony bytes are committed; without <code>LEGAIA_DISC_BIN</code> the tests skip.</p>
+  <h1>Retail kernel differential</h1>
+  <p class="lede">The port is Rust written to do what the original game ("retail") does. This check tests one routine at a time. It loads the game's own machine code off your disc, runs one routine of it in a MIPS interpreter on generated inputs, runs the Rust function that ports that routine on the same inputs, and compares what the two wrote. The interpreter is <code>crates/retail-exec</code>, a user-mode R3000 interpreter (the R3000 is the PlayStation's CPU). The result does not depend on decompiled C or on anyone's reading of the code. No Sony bytes are committed; without <code>LEGAIA_DISC_BIN</code> the tests skip.</p>
 </header>
 
 <section class="doc-section" id="at-a-glance" data-doc="-">
-  <h2>The question it answers, and what runs against what</h2>
-  <p>A ported routine carries a <code>// PORT:</code> comment naming the retail address it ports. The project's other checks each ask something about that claim, and none of them asks whether the arithmetic is right:</p>
+  <h2>How it works</h2>
+  <p>A ported routine carries a <code>// PORT:</code> comment naming the retail address it ports. The project's other checks cover different questions about that claim:</p>
   <ul class="bullets">
     <li><a href="port-catalog.html"><code>port-catalog.py</code></a> asks whether a <code>// PORT:</code> routine has a tag and a caller.</li>
     <li><a href="port-provenance.html"><code>check-port-provenance.py</code></a> asks whether the address names the right routine.</li>
-    <li>The <a href="retail-compare.html">retail comparison corpus</a> does ask whether the Rust computes what the game computes, but only for what a save state happens to show.</li>
+    <li>The <a href="retail-compare.html">retail comparison corpus</a> compares results with the game's, but only in the situations that a save state shows.</li>
   </ul>
-  <p>The differential asks directly whether the Rust <strong>computes what the bytes compute</strong>, over inputs no capture reached. Its tests are disc-gated: they load <code>SCUS_942.54</code> (the game's executable) and any overlay off the user's disc, seed RAM with generated inputs, call the routine, and compare what it wrote with what the Rust kernel produces.</p>
+  <p>The differential checks the arithmetic itself, on inputs that no capture reached. Its tests are disc-gated: they load <code>SCUS_942.54</code> (the game's executable) and any overlay off the user's disc, seed RAM with generated inputs, call the routine, and compare what it wrote with what the Rust kernel produces.</p>
   <figure class="diagram dg-has-alt">
     <svg viewBox="0 0 880 300" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="One differential test. Generated inputs go to two sides. On the retail side, inside the psx-retail-exec interpreter, the bytes of SCUS_942.54 and an overlay are loaded off the user's disc into the interpreter's memory, the inputs are written over them, and Cpu::call runs the routine's own instructions from its entry to its return. On the port side the Rust kernel whose PORT tag names that address is called natively on the same inputs. The test then compares whole regions of the interpreter's memory with the kernel's output. A Cpu::hook on rand() gives both sides one scripted stream.">
       <defs><marker id="rkd-arrow" class="dg-arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0,0 L10,5 L0,10 z"/></marker></defs>
@@ -67,14 +67,14 @@
   <p>The whole suite runs with one command:</p>
   <div class="cli"><code>cargo test -p psx-retail-exec --profile dev-fast --test integration</code></div>
   <!--DIFFERENTIAL_COVERAGE-->
-  <p>Where the differential sits among the project's other checks, and what it cannot see, is <a href="verification-ladder.html">the verification ladder</a>.</p>
+  <p><a href="verification-ladder.html">The verification ladder</a> describes the differential's place among the project's checks and its limits.</p>
 
-  <h3 id="terms">Words this page uses</h3>
-  <p>The <a href="../reference/glossary.html">glossary</a> has the project's full list; these are the terms this page and its three findings pages lean on.</p>
+  <h3 id="terms">Terms</h3>
+  <p>The <a href="../reference/glossary.html">glossary</a> has the project's full list; these are the ones used on this page and its three findings pages.</p>
   <dl class="kv terms">
     <dt>Retail, port</dt><dd>Retail is the original game as it shipped. The port is the project's Rust engine.</dd>
     <dt>Routine</dt><dd>One function of the game's machine code, named by its address: <code>FUN_80042558</code> is the routine that starts at <code>0x80042558</code>.</dd>
-    <dt>Image, VA</dt><dd>An image is one block of the game's code as the disc holds it: the executable <code>SCUS_942.54</code>, or an <em>overlay</em>, a block of code the game loads into RAM for one mode or one cast. A VA is the address a routine runs at. Overlays for one slot are all linked at the same base, so one VA holds different routines in different images. Slot B, the window the small paged modules load into, is where that matters most on this page.</dd>
+    <dt>Image, VA</dt><dd>An image is one block of the game's code as the disc holds it: the executable <code>SCUS_942.54</code>, or an <em>overlay</em>, a block of code the game loads into RAM for one mode or one cast. A VA is the address a routine runs at. Overlays for one slot are all linked at the same base, so one VA holds different routines in different images. On this page this mostly concerns slot B, the window that the small paged modules load into.</dd>
     <dt>PROT entry</dt><dd>A numbered file of the disc's archive <code>PROT.DAT</code>; each overlay is one. <code>PROT 0899</code> is entry 899 by extraction index.</dd>
     <dt>Kernel</dt><dd>A Rust function that ports one retail rule. The Rust kernel of a test is the function the test calls on the port's side.</dd>
     <dt><code>// PORT:</code> tag</dt><dd>The comment on a Rust routine that names the retail address it ports. The tagged addresses are the population every coverage figure on this page counts.</dd>
@@ -106,7 +106,7 @@
   </ul>
   <p>In a differential test's call, any other COP0 operation, a <code>syscall</code> or an undefined GTE command stops the run with <code>Stop::Unsupported</code>.</p>
   <p>A run resumed from a save state (the frame runner behind <code>retail-exec frame-cost</code>, the <a href="execution-census.html">execution census</a>) goes further: it can take a <code>syscall</code> (<code>Cpu::syscall_exceptions</code>) and the vblank, CD and modelled DMA interrupts (<code>Cpu::vblank_irq</code>) through the exception vector <code>0x80000080</code> into the kernel the state holds, writing <code>EPC</code>, <code>Cause</code> and <code>SR</code> as the CPU does.</p>
-  <p>Four controls on the CPU shape what a test can do with a call:</p>
+  <p>A test has these controls over a call:</p>
   <dl class="kv stack terms">
     <dt><code>Cpu::hardware_zero_div</code></dt>
     <dd>Runs a <code>div</code> by zero as the chip does. It is for a routine with no <code>break</code> guard, where that result is what ships.</dd>
@@ -118,7 +118,7 @@
     <dd>Name an entry reached by a jump, and observe an instruction without replacing it. Both are described <a href="#leaves-reached-by-a-jump">below</a>.</dd>
   </dl>
 
-  <h3 id="the-gte">The GTE is written from the hardware documentation</h3>
+  <h3 id="the-gte">The GTE</h3>
   <p>The GTE is coprocessor 2, the fixed-point unit the game uses for rotation, projection and lighting. <code>psx_retail_exec::gte</code> implements all of it:</p>
   <ul class="bullets">
     <li>both register files with their read and write quirks: halfword sign and zero extension, the <code>SXYP</code> push, <code>IRGB</code> / <code>ORGB</code>, <code>LZCS</code> / <code>LZCR</code>, and <code>H</code> reading back sign-extended;</li>
@@ -127,11 +127,11 @@
     <li>the <code>FLAG</code> saturation bits, with bit 31 over <code>30..23</code> and <code>18..13</code>;</li>
     <li>the UNR divider and the MVMVA far-colour bug.</li>
   </ul>
-  <p>It is written from the hardware documentation (nocash's psx-spx), not from the engine's GTE, so a defect the two shared could not cancel in a differential. A test seeds and reads it as <code>Cpu::gte</code>; <code>Cpu::gte_ops</code> counts the commands a call ran.</p>
+  <p>It is written from the hardware documentation (nocash's psx-spx), and not from the engine's GTE, so that the two do not share a defect that a differential would miss. A test seeds and reads it as <code>Cpu::gte</code>; <code>Cpu::gte_ops</code> counts the commands a call ran.</p>
   <p>The interpreter's GTE has two kinds of evidence of its own.</p>
   <ul class="bullets">
     <li><strong>Unit tests pin spec values worked by hand:</strong> the divider's table and quotients, projection, saturation, the MVMVA bug.</li>
-    <li><strong><code>gte_capture</code> replays the GTE register files in the PCSX-Redux state library.</strong> Where a state's outputs are an <code>RTPS</code> / <code>RTPT</code> of the vertices still in <code>V0..V2</code>, or an <code>NCLIP</code> / <code>AVSZ</code> of its FIFOs, re-running the command from the state's own inputs lands on the captured outputs, projection and divide included. That is the emulator's GTE, not silicon, so it checks the interpreter against a second implementation of the same documentation.</li>
+    <li><strong><code>gte_capture</code> replays the GTE register files in the PCSX-Redux state library.</strong> Where a state's outputs are an <code>RTPS</code> / <code>RTPT</code> of the vertices still in <code>V0..V2</code>, or an <code>NCLIP</code> / <code>AVSZ</code> of its FIFOs, re-running the command from the state's own inputs lands on the captured outputs, projection and divide included. The state comes from the emulator's GTE and not from a console, so this compares two implementations of the same documentation.</li>
   </ul>
   <p><code>gte_engine</code> then runs the engine's GTE against the interpreter's, with no disc.</p>
   <ul class="bullets">
@@ -141,7 +141,7 @@
     <li>That struct's <code>RTPS</code> / <code>RTPT</code> keep the struct's own q19.12 scale, and its colour ops do not follow the hardware's MAC, IR and FIFO steps, which the test reports. Only the <code>gte-replay</code> tool runs that struct.</li>
   </ul>
 
-  <h3 id="leaves-reached-by-a-jump">Leaves reached by a jump, and instructions observed in place</h3>
+  <h3 id="leaves-reached-by-a-jump">Leaves reached by a jump, and probes</h3>
   <p>A dispatcher's table-driven leaf is entered by <code>jr</code>, a jump through a register, so it is never a <code>Cpu::call</code> entry. The handler banks of <code>FUN_80043390</code> are the example.</p>
   <p><code>Cpu::watched</code> names such entries. The run notes each landing on one in the ledger, so a test that drives the dispatcher can declare the leaf it reaches, and the declaration is checked like any other.</p>
   <p><code>Cpu::probe</code> observes any instruction without replacing it. The probe sees the registers, memory and GTE as they stand before the instruction runs, which is how a test reads what a routine hands the projector: <code>shatter_draw</code> reads the vertices at the shatter renderer's <code>RTPT</code>.</p>
@@ -149,17 +149,17 @@
 
 <section class="doc-section" id="how-to-add-a-routine" data-doc="how-to-add-a-routine">
   <h2>How to add a routine</h2>
-  <p>A new differential is a test in <code>crates/retail-exec/tests/</code>. Five steps make it one that can fail for the right reasons.</p>
+  <p>A new differential is a test in <code>crates/retail-exec/tests/</code>. Write it in five steps.</p>
   <ol class="seq">
     <li><strong>Read the disassembly and find what the routine reads and writes.</strong> Seed those bytes with the shapes a game reaches, including the caps and the empty cases.</li>
-    <li><strong>Compare whole regions rather than chosen fields.</strong> A write the port does not know about is exactly what this is for, and a field-by-field test cannot see one.</li>
-    <li><strong>Assert the run reached the interesting arms,</strong> so a seed change cannot leave the test passing on nothing.</li>
+    <li><strong>Compare whole regions rather than chosen fields.</strong> A field-by-field comparison misses a write that the port does not have.</li>
+    <li><strong>Assert that the run reached the arms the test is for,</strong> so that the test cannot pass without running them after a change of the seed.</li>
     <li><strong>Open the test with its declaration,</strong> <code>differential!(scus(VA))</code> or <code>differential!(prot(ENTRY, VA))</code>, naming every routine it compares (<a href="#declaring-what-a-test-runs">below</a>). A test with no declaration fails the coverage gate.</li>
     <li><strong>When the test needs a <code>World</code> step that is not public, expose it beside the arm it drives:</strong> a <code>#[cfg(feature = "test-drivers")] impl World { pub fn ... }</code> block in that arm's own module, not a new method on the shared <code>world::arm_drivers</code> / <code>world::field_test_drivers</code> / <code>world::test_drivers</code> traits. Those traits are closed to new methods, so tests for different arms never edit the same file.</li>
   </ol>
 </section>
 
-<section class="doc-section" id="declaring-what-a-test-runs" data-doc="declaring-what-a-test-runs">
+<section class="doc-section" id="declaring-what-a-test-runs" data-doc="-">
   <h2>Declaring what a test runs</h2>
   <p>Every <code>#[test]</code> in <code>crates/retail-exec/tests/</code> opens with one of two macros from <code>tests/common.rs</code>. <code>differential!</code> names the routines the test compares. <code>not_a_differential!</code> says, with a reason, that the test runs no routine.</p>
 <pre><code>#[test]
@@ -174,7 +174,7 @@ fn the_port_arctan_table_is_the_retail_one() {
     // ...
 }</code></pre>
 
-  <h3 id="declaration-arguments">What an argument may be</h3>
+  <h3 id="declaration-arguments">Arguments</h3>
   <p><code>scus(VA)</code> names a routine of <code>SCUS_942.54</code>, and <code>prot(ENTRY, VA)</code> names one of PROT entry <code>ENTRY</code> (extraction index). Several go in one call.</p>
   <p>Each argument is an integer literal or a <code>const</code> of the test's file (or of <code>common.rs</code>), so the declaration can be read without compiling anything. Two rules follow from reading it that way:</p>
   <ul class="bullets">
@@ -183,11 +183,11 @@ fn the_port_arctan_table_is_the_retail_one() {
   </ul>
   <p>The scan does not follow imports into other crates by design: that means compiling, or re-parsing the engine's const expressions, and a declaration is meant to be read as typed. The run's guard still checks the literal against the bytes.</p>
 
-  <h3 id="the-run-checks-the-declaration">The run checks the declaration</h3>
+  <h3 id="the-run-checks-the-declaration">Checks during the run</h3>
   <p><code>Cpu::call</code> notes every entry it is asked to run in a thread-local ledger (<code>psx_retail_exec::ledger</code>), with the bytes at that entry. The macro plants a guard whose <code>Drop</code> runs when the test ends without a panic and with the disc present. The guard fails the test unless each declared routine was entered on the test's thread and the bytes entered are that image's: the <code>SCUS_942.54</code> bytes at the VA, or a run of the named PROT entry.</p>
   <p>So a declaration naming the wrong address, or the right VA in the wrong overlay, fails the test that carries it. A test may enter more than it declares (a setup call); it may not declare what it did not run.</p>
 
-  <h3 id="the-count-needs-no-disc">The count needs no disc</h3>
+  <h3 id="the-count-needs-no-disc">Counting without a disc</h3>
   <p><code>scripts/ci/differential-coverage.py</code> reads the declarations and the <code>// PORT:</code> tags and reports how many tagged addresses a differential runs.</p>
   <div class="table-wrap">
   <table class="cmd">
@@ -209,13 +209,13 @@ fn the_port_arctan_table_is_the_retail_one() {
   <p>It runs in the pre-commit hook and in the Repo Gates job. A fall is a loosening, and goes through the <a href="ratchet-integrity.html#loosening">ledger</a>.</p>
   <p>The report also lists declared routines that carry no <code>PORT:</code> tag, which is either a missing tag or a helper the test runs beside the routine it compares.</p>
 
-  <h3 id="other-tools-read-the-declarations">Two other tools read the same declarations</h3>
+  <h3 id="other-tools-read-the-declarations">Other uses of the declarations</h3>
   <ul class="bullets">
     <li>The <a href="port-catalog.html">port catalog</a> carries a <code>differential</code> column, a dashboard figure and a <code>--no-differential</code> filter: the ported routines no test runs, and with <code>--live</code> the live ones.</li>
     <li>The <a href="port-provenance.html#differential">provenance checker</a> counts a differential-run address as verified.</li>
   </ul>
 
-  <h3 id="writing-the-declaration-for-an-existing-test">Deriving the declaration from a run</h3>
+  <h3 id="writing-the-declaration-for-an-existing-test">Getting the declaration from a run</h3>
   <p>A test written before the macros, or one whose author wants the declaration derived rather than typed, can take it from a run.</p>
   <div class="table-wrap">
   <table class="cmd">
@@ -234,14 +234,14 @@ fn the_port_arctan_table_is_the_retail_one() {
   </ul>
   <p>The proposal declares everything the test entered, setup calls included; trim a routine that is only there to seed the one compared.</p>
 
-  <h3 id="what-the-credit-means">What the credit means</h3>
+  <h3 id="what-the-credit-means">Meaning of the count</h3>
   <p>The credit is per address. A passing differential proves which routine ran, and that the Rust kernel the test calls computes what it wrote.</p>
   <p>It does not prove that every <code>PORT:</code> site carrying the address sits on that kernel, nor that every arm was reached. Step 3 of <a href="#how-to-add-a-routine">adding a routine</a> is what does the second, and <a href="#branch-coverage">branch coverage</a> measures it.</p>
 </section>
 
 <section class="doc-section" id="reading-coverage" data-doc="-">
-  <h2>How to read its coverage: four figures, each stricter than the last</h2>
-  <p>A differential that passes says less than it seems to. Four measurements, each described in a section of its own, say how much of a routine a passing test stands for.</p>
+  <h2>Coverage figures</h2>
+  <p>A passing differential does not show that every part of the routine was tested. Four measurements, each described in its own section, show how much was.</p>
   <div class="table-wrap">
   <table class="stack">
     <thead><tr><th>Figure</th><th>What it counts</th><th>What it leaves open</th><th>Gate?</th></tr></thead>
@@ -253,12 +253,12 @@ fn the_port_arctan_table_is_the_retail_one() {
     </tbody>
   </table>
   </div>
-  <p>The first three look at the suite from the inside. The fourth comes from another instrument, the <a href="execution-census.html">execution census</a>, and orders the gaps by whether a player would meet them.</p>
+  <p>The fourth comes from the <a href="execution-census.html">execution census</a> and orders the gaps by whether a player would meet them.</p>
 </section>
 
-<section class="doc-section" id="branch-coverage" data-doc="branch-coverage">
-  <h2>Branch coverage: how much of a routine the suite ran</h2>
-  <p>A credit says a routine ran, not how much of it. Branch coverage measures the rest.</p>
+<section class="doc-section" id="branch-coverage" data-doc="-">
+  <h2>Branch coverage</h2>
+  <p>The declared coverage shows that a routine ran. Branch coverage measures how much of it ran.</p>
   <p>Built with the <code>branch-cov</code> feature and run with <code>PSX_RETAIL_EXEC_BRANCHES</code> set, the interpreter (<code>crates/retail-exec/src/branch_cov.rs</code>) does two things. It walks each routine the ledger records statically from its entry, over memory as the call found it, to enumerate its conditional branches. Then it notes the direction each one takes while the suite runs.</p>
   <div class="table-wrap">
   <table class="cmd">
@@ -279,7 +279,7 @@ fn the_port_arctan_table_is_the_retail_one() {
     <figcaption>Each branch has two directions; a branch seen both ways counts two, one seen one way counts one.</figcaption>
   </figure>
 
-  <h3 id="the-static-walk">How the walk decides what belongs to a routine</h3>
+  <h3 id="the-static-walk">Extent of a routine</h3>
   <p>The walk follows fall-through and both arms of a branch, and does not follow calls, so a routine's branches are its own. Three kinds of jump need a rule.</p>
   <ul class="bullets">
     <li><strong>A <code>j</code> stays in the routine</strong> when it lands inside the extent already reached, or further on with no other routine's frame setup (<code>addiu sp,sp,-N</code>) between. The compiler rotates loops to test at the bottom and jumps forward to the test.</li>
@@ -288,7 +288,7 @@ fn the_port_arctan_table_is_the_retail_one() {
   </ul>
   <p>Against the SCUS routines with a Ghidra dump, the counts agree except where the dump itself is short of the routine.</p>
 
-  <h3 id="scope-rows">Scope rows: not every branch is a test gap</h3>
+  <h3 id="scope-rows">Scope rows</h3>
   <p>The <code>scripts/ci/branch-coverage-scope/*.toml</code> files take arms out of scope, one row per range, each with a verdict and a disassembly-grounded reason.</p>
   <div class="table-wrap">
   <table class="compact">
@@ -308,18 +308,18 @@ fn the_port_arctan_table_is_the_retail_one() {
   </ul>
   <p class="hint">A routine's figure is the whole routine's. A dispatcher that several ports tag for one arm each scores low on arms nobody ported, which is why <code>--worksheet</code> lists each branch beside the address ranges its <code>PORT:</code> tags cite.</p>
 
-  <h3 id="play-only-directions">Which missed directions matter: the ones play takes</h3>
-  <p>Not every direction a test misses matters equally. The <a href="execution-census.html">execution census</a> resumes the save-state corpus in the interpreter and records which way play takes each branch. Its list (b) therefore names the directions play takes that no test takes: the ones where a port defect is on screen.</p>
-  <p>A coverage round works that list first and rereads the census afterwards to see it shrink.</p>
+  <h3 id="play-only-directions">Directions that play takes</h3>
+  <p>Arms that the game uses in play come first. The <a href="execution-census.html">execution census</a> resumes the save-state corpus in the interpreter and records which way play takes each branch. Its list (b) therefore names the directions that play takes and no test takes. A defect there would be visible to a player, so this list comes first.</p>
+  
 
-  <h3 id="reached-is-not-checked">Reaching an arm is half of it</h3>
-  <p>Driving the retail side down an arm is half of it. A branch counts once the retail routine takes it; the test still has to compare that arm's output with the Rust that ports it, or the arm is exercised and not checked. <a href="#checked-arms">Checked arms</a> measures that second half.</p>
+  <h3 id="reached-is-not-checked">Reaching and comparing an arm</h3>
+  <p>A branch counts once the retail routine takes it. The test also has to compare that arm's output with the Rust that ports it, which <a href="#checked-arms">checked arms</a> measures.</p>
   <p>The branch table holds addresses and hashes, no instruction bytes, and stays under <code>target/branch-coverage/</code>. It is a measurement, not a gate.</p>
 </section>
 
-<section class="doc-section" id="checked-arms" data-doc="checked-arms">
-  <h2>Checked arms: which taken directions a comparison sees</h2>
-  <p>Branch coverage is an upper bound: it counts an arm once retail takes it, not once a comparison sees what the arm did. Checked arms measures the second by mutation.</p>
+<section class="doc-section" id="checked-arms" data-doc="-">
+  <h2>Checked arms</h2>
+  <p>Branch coverage counts an arm once retail takes it, even if no test compares what the arm did. Checked arms measures whether a comparison depends on the arm, by mutation: it inverts one branch on the retail side and looks for a test that fails.</p>
   <p>Built with the <code>branch-flip</code> feature, the interpreter (<code>crates/retail-exec/src/branch_flip.rs</code>) reads <code>PSX_RETAIL_EXEC_FLIP</code> and inverts one conditional branch of one routine image, on the retail side only:</p>
 <pre><code>PSX_RETAIL_EXEC_FLIP=&lt;entry&gt;:&lt;image-hash&gt;:&lt;branch-pc&gt;:&lt;taken|fell&gt;:&lt;n|all&gt;</code></pre>
   <ul class="bullets">
@@ -353,9 +353,9 @@ fn the_port_arctan_table_is_the_retail_one() {
   <p>Each direction gets one verdict:</p>
   <dl class="kv stack terms">
     <dt>checked</dt>
-    <dd>A test fails. The comparison sees retail leave the arm.</dd>
+    <dd>A test fails, so a comparison covers the arm.</dd>
     <dt>abnormal</dt>
-    <dd>No test fails cleanly, but a flipped call stopped other than by returning (the step budget, a bad access, a divide by zero) or the run timed out. The mutant is detected, by the run aborting rather than by the comparison, and is reported apart.</dd>
+    <dd>No test fails cleanly, but a flipped call stopped other than by returning (the step budget, a bad access, a divide by zero) or the run timed out. The run detected the mutant by aborting and not by the comparison, so it is reported separately.</dd>
     <dt>unchecked</dt>
     <dd>Every test that ran the flip passes. Either the arm's effect is outside what the tests compare, or the two directions compute the same thing for every input the tests reach.</dd>
   </dl>
@@ -363,7 +363,7 @@ fn the_port_arctan_table_is_the_retail_one() {
   <p>The summary gives the checked share with a Wilson 95% interval for a sample, and the worklist groups the unchecked directions by routine. Results land in <code>target/checked-arms/results.tsv</code>, addresses and hashes only, and a rerun skips the rows already there.</p>
   <p>A mutant costs about one run of its tests, so a sample of a thousand or so directions runs inside an hour, and <code>--all</code> over the whole population takes most of a day.</p>
 
-  <h3 id="paired-samples">Paired samples: comparing two trees direction by direction</h3>
+  <h3 id="paired-samples">Paired samples</h3>
   <p>The default <code>--sample</code> draws by index (<code>random.Random(seed).sample</code>). A population that gains or loses one direction therefore reshuffles about half the sample, and two trees' seed-N samples share few directions. A move from one tree to a later one of under about three points is noise: one sample's standard deviation near 87% is about 1.7.</p>
   <p><code>--paired</code> draws instead the <code>--sample</code> directions of lowest <code>sha256("seed:entry:image:pc:dir")</code>, a rank that does not depend on the population's size or order. Two trees' samples then share every direction both populations hold, and a scope row added removes only its own.</p>
   <div class="cli"><code>python3 scripts/ci/checked-arms.py --sample 400 --seed 63 --paired</code></div>
@@ -374,7 +374,7 @@ fn the_port_arctan_table_is_the_retail_one() {
   </ul>
   <p>Compare two trees' paired files direction by direction, not their two percentages.</p>
 
-  <h3 id="why-a-direction-is-unchecked">Why a direction is unchecked: eight kinds, read from the disassembly</h3>
+  <h3 id="why-a-direction-is-unchecked">Reasons for an unchecked direction</h3>
   <p>An unchecked direction falls in one of these. Only some are a gap in the test.</p>
   <dl class="kv stack terms">
     <dt>Equivalent mutant</dt>
@@ -385,14 +385,14 @@ fn the_port_arctan_table_is_the_retail_one() {
         <li>a ramp that a clamp right after it pins either way;</li>
         <li>a field cleared that was already zero;</li>
         <li>a distance <code>|a - b|</code> compared with <code>|b - a|</code>;</li>
-        <li>the compiler's divide-overflow guard (<code>bne</code> on <code>-1</code> ahead of <code>break 6</code>), which only a divisor of <code>-1</code> tells apart.</li>
+        <li>the compiler's divide-overflow guard (<code>bne</code> on <code>-1</code> ahead of <code>break 6</code>), where only a divisor of <code>-1</code> makes a difference.</li>
       </ul></dd>
     <dt>Equivalent on the shipped data</dt>
     <dd>The arms differ only for a table entry the disc does not hold: a spell-0 guard ahead of a test of spell 0's description byte, which is zero.</dd>
     <dt>Equivalent under the harness</dt>
     <dd><p>The arms differ only in a call the test stubs or hooks alike: two file loaders answered by one hook.</p>
       <p>The field VM's cross-context arms are the common case. The stub world's actor resolver answers with the running context, so an arm that skips the resolve when the header names the running context, or that parks the caller as well when the target is the player, writes one context either way.</p>
-      <p>Telling them apart takes a second context and an actor table behind the resolver, with the calls the arm reaches recorded with their arguments (<code>field_calls</code>). The port's side is then <code>step_with_caller</code> on two contexts, or the <code>World</code>'s own field host with the same actors seated, and what the <code>World</code> did is held against the calls retail made.</p></dd>
+      <p>A test that distinguishes them needs a second context and an actor table behind the resolver, with the calls the arm reaches recorded with their arguments (<code>field_calls</code>). The port's side is then <code>step_with_caller</code> on two contexts, or the <code>World</code>'s own field host with the same actors seated, and what the <code>World</code> did is held against the calls retail made.</p></dd>
     <dt>Comparison gap</dt>
     <dd>The arm writes something the test does not compare: a global the field VM writes beside the context the test holds, a mode word a battle exit sets beside the seats it checks, a draw call the test stubs instead of logging. This is what the measurement is for; the fix is to widen the comparison.</dd>
     <dt>Weak inputs</dt>
@@ -402,22 +402,22 @@ fn the_port_arctan_table_is_the_retail_one() {
     <dt>Tolerated stop</dt>
     <dd>The test skips a round whose call stops abnormally, and the mutant's runaway lands in that skip. The row says <code>survived-abnormal</code>.</dd>
     <dt>Tolerated difference</dt>
-    <dd>The test sees the arm's effect and forgives it: a field the port leaves to its host is counted rather than compared, so a store retail makes and the port makes nowhere lands in the count. The fix names the pairs the host owns and fails on any other (<code>field_ctx</code>'s <code>LEFT_TO_HOST</code>).</dd>
+    <dd>The test sees the arm's effect and allows it: a field the port leaves to its host is counted rather than compared, so a store retail makes and the port makes nowhere lands in the count. The fix names the pairs the host owns and fails on any other (<code>field_ctx</code>'s <code>LEFT_TO_HOST</code>).</dd>
   </dl>
 
-  <h3 id="the-compilers-divide-guards">The compiler's divide guards are not arms</h3>
+  <h3 id="the-compilers-divide-guards">Divide guards</h3>
   <p>Every <code>div</code> / <code>divu</code> the compiler emits carries two guards:</p>
   <ul class="bullets">
     <li><code>bnez divisor</code> over <code>break 7</code>;</li>
     <li><code>bne divisor,-1</code> then <code>bne dividend,0x80000000</code> over <code>break 6</code>.</li>
   </ul>
-  <p>They are real conditional branches, but no shipped game state takes the trap side of the first, and only a divisor of <code>-1</code> tells the second's two directions apart. In branch coverage they would sit at "one way" for ever, and here their taken side is an equivalent mutant.</p>
+  <p>They are real conditional branches, but no shipped game state takes the trap side of the first, and only a divisor of <code>-1</code> distinguishes the second's two directions. In branch coverage they would always count as "one way", and here their taken side is an equivalent mutant.</p>
   <p>The walk recognises them from the <code>break 6</code> / <code>break 7</code> they guard and writes a <code>G</code> line for each. <code>branch-coverage.py</code> takes them out of the ported arms the way a scope row would, so they leave both populations together (<code>--keep-divide-guards</code> counts them again). They stay in the all-branches figure.</p>
-  <p>Like branch coverage, checked arms is a measurement, not a gate.</p>
+  
 </section>
 
 <section class="doc-section" id="limits" data-doc="-">
-  <h2>What the differential cannot see</h2>
+  <h2>Limits</h2>
   <aside class="callout callout-limit">
     <p class="callout-title">What it cannot see</p>
     <ul class="bullets">
@@ -432,59 +432,81 @@ fn the_port_arctan_table_is_the_retail_one() {
   </aside>
 </section>
 
-<section class="doc-section" id="what-it-has-found" data-doc="what-it-has-found">
-  <h2>What it has found</h2>
-  <p>Every finding is a disagreement between the bytes and a port that read as finished, or a routine that matched on its run, which is a finding too. The catalogue is long, so it lives on three reference pages; this section says what each holds.</p>
-  <p>The first routine in the differential shows the kind of thing it turns up. The stat aggregator <code>FUN_80042558</code> showed its grant and revoke scans had no port at all, behind a module heading that tagged them ported. Nothing in the engine put a Talisman's summon or a final-form Ra-Seru's summon on a spell list (<a href="../writeups/glitches/summons-and-jette.html">the mechanism</a>). It also showed the record's live stat window was only rebuilt for HP and MP, so an accessory's percent boost never reached the status screen's ATK.</p>
+<section class="doc-section" id="what-it-has-found" data-doc="-">
+  <h2>Findings</h2>
+  <p>A run ends in one of two results: a difference between the original routine and the port, or a match. The results are listed on four reference pages:</p>
   <div class="table-wrap">
   <table class="compact">
     <thead><tr><th>Page</th><th>What it holds</th></tr></thead>
     <tbody>
-      <tr><td><a href="retail-kernel-differential-findings.html">Findings by routine</a></td><td>Routines compared a call, a frame or a session at a time, from the stat aggregator through Mule's arm 16 and the scene-init sweeps.</td></tr>
-      <tr><td><a href="retail-kernel-differential-cast-walks.html">The cast walks</a></td><td>The battle cue router, the slot-B stagers, the constant-scale arms, and the capture and summon casts walked pass by pass, each with its band shadow.</td></tr>
-      <tr><td><a href="retail-kernel-differential-frame-steps.html">Tick bodies and frame steps</a></td><td>The tick-body walk, both walks at frame steps above 1, and the records the casts spawn.</td></tr>
+      <tr><td><a href="retail-kernel-differential-findings.html">Battle and minigame findings</a></td><td>Battle rules, casts, effects, cues and cameras, and the minigames, one entry per routine.</td></tr>
+      <tr><td><a href="retail-kernel-differential-findings-field.html">Field, menu and system findings</a></td><td>Field movement and scripts, menus, text, saves, loading, sound and rendering, one entry per routine.</td></tr>
+      <tr><td><a href="retail-kernel-differential-cast-walks.html">The cast walks</a></td><td>Whole cast modules run pass by pass, with an engine <code>World</code> stepped beside each.</td></tr>
+      <tr><td><a href="retail-kernel-differential-frame-steps.html">Tick bodies and frame steps</a></td><td>The walk over the summons&rsquo; tick bodies, and the rules for battle frames longer than one vsync.</td></tr>
+    </tbody>
+  </table>
+  </div>
+  <p>As an example, the stat aggregator <code>FUN_80042558</code> grants and revokes the spells that equipment carries. The port had no grant or revoke scan, although a module heading tagged them as ported, so a Talisman&rsquo;s summon or a final-form Ra-Seru&rsquo;s summon never reached a spell list (<a href="../writeups/glitches/summons-and-jette.html">the mechanism</a>). It also rebuilt only HP and MP in the live stat window, so an accessory&rsquo;s percent boost did not show in the status screen&rsquo;s ATK.</p>
+
+  <h3 id="common-causes-of-a-difference">Common causes of a difference</h3>
+  <p>Most defects that the runs found fall under one of these causes.</p>
+  <div class="table-wrap">
+  <table class="compact">
+    <thead><tr><th>Cause</th><th>Examples</th></tr></thead>
+    <tbody>
+      <tr><td>A word read from one of its two halves</td><td><a href="retail-kernel-differential-findings.html#two-halves-of-the-status-word">The status word</a></td></tr>
+      <tr><td>A <code>rand()</code> drawn in another order, or not at all</td><td>Level-ups before drops, a fallen actor's initiative, the <a href="retail-kernel-differential-findings.html#order-of-the-random-draws">cast arms</a>, battle init</td></tr>
+      <tr><td>Rounding</td><td>The <a href="retail-kernel-differential-findings-field.html#bearing">bearing</a>'s truncated table, shifts that floor in the <a href="retail-kernel-differential-findings.html#battle-transition">battle transition</a>, the <a href="retail-kernel-differential-findings.html#anim-cursor">anim cursor</a></td></tr>
+      <tr><td>Integer width</td><td>Halfwords that wrap (Spirit fill, strip width, the <a href="retail-kernel-differential-findings.html#scripted-camera-mover">camera mover</a>'s progress), signed operands read unsigned</td></tr>
+      <tr><td>A division with no guard</td><td>The formation roll, the <a href="retail-kernel-differential-findings.html#after-images">after-images</a>, the <a href="retail-kernel-differential-findings.html#fade-actor">fade loader</a></td></tr>
+      <tr><td>Retail's seven seats against the port's compacted slots</td><td><a href="retail-kernel-differential-findings.html#separation">Separation</a>, the anim-rate restore, the round sweep</td></tr>
+      <tr><td>A seat tested on HP where retail tests its colour word</td><td>Separation, the <a href="retail-kernel-differential-findings.html#cast-camera">cast camera</a>'s group aim</td></tr>
+      <tr><td>A port that nothing called</td><td>The bag's window selector, the cursor auto-repeat, the level-up jitter, Baka Fighter's bonus tables</td></tr>
+      <tr><td>Work done on every tick that retail does once a pass</td><td>The <a href="retail-kernel-differential-frame-steps.html#rules-for-a-pass-longer-than-one-tick">larger frame steps</a></td></tr>
     </tbody>
   </table>
   </div>
 
   <h3 id="findings-by-routine">Findings by routine</h3>
-  <p>The <a href="retail-kernel-differential-findings.html">first page</a> has one entry per routine, grouped by the part of the game the routine belongs to:</p>
   <ul class="bullets cols-2">
     <li><a href="retail-kernel-differential-findings.html#stats-and-rewards">Stats, level-ups and battle rewards</a></li>
-    <li><a href="retail-kernel-differential-findings.html#round-and-turn-order">The round, the turn order and the pickers</a></li>
-    <li><a href="retail-kernel-differential-findings.html#hits-and-actions">Hits, the action state machine, animation</a></li>
+    <li><a href="retail-kernel-differential-findings.html#round-and-turn-order">Round and turn order</a></li>
+    <li><a href="retail-kernel-differential-findings.html#hits-and-actions">Hits, the action state machine and battle animation</a></li>
     <li><a href="retail-kernel-differential-findings.html#status-and-guards">Status words, ailments and guards</a></li>
-    <li><a href="retail-kernel-differential-findings.html#casts-and-items-in-battle">Items in battle, casts, enemy specials</a></li>
+    <li><a href="retail-kernel-differential-findings.html#items-in-battle">Items in battle</a></li>
     <li><a href="retail-kernel-differential-findings.html#arts-and-auto">Arts, the queue builder and Auto</a></li>
-    <li><a href="retail-kernel-differential-findings.html#items-menus-shops">Items, the bag, menus and shops</a></li>
-    <li><a href="retail-kernel-differential-findings.html#minigames">Minigames</a></li>
-    <li><a href="retail-kernel-differential-findings.html#field">Field: movement, scripts, scene setup</a></li>
-    <li><a href="retail-kernel-differential-findings.html#sound-and-text">Sound, dialog and text</a></li>
-  </ul>
-  <p>Three of its entries show the range of what a run turns up:</p>
-  <ul class="bullets">
-    <li><strong>A rule with no port.</strong> The <a href="retail-kernel-differential-findings.html#passive-sweep-party-walk">party walk of the per-frame actor pass</a> <code>FUN_8004CE2C</code> had none, so a Poison, Curse or Numb Guard stopped nothing that reached the status word by a melee arm, an enemy special or a cast.</li>
-    <li><strong>A table one unit off.</strong> The <a href="retail-kernel-differential-findings.html#bearing-arctan-table">bearing</a> <code>FUN_80019B28</code> disagreed on about half of all inputs by one unit, because the port rounded the arctan table at <code>0x8006F4C8</code> where the retail table truncates.</li>
-    <li><strong>A draw in the wrong order.</strong> The <a href="retail-kernel-differential-findings.html#spoils-arm">spoils arm</a> of <code>FUN_8004E568</code> draws its level-ups' <code>rand()</code> ahead of the drop walk, and the port drew them in the other order, so a level-up changed which item dropped.</li>
+    <li><a href="retail-kernel-differential-findings.html#casts-and-enemy-specials">Casts and enemy specials</a></li>
+    <li><a href="retail-kernel-differential-findings.html#projectiles-and-effects">Projectiles and effects</a></li>
+    <li><a href="retail-kernel-differential-findings.html#battle-cameras">Battle cameras</a></li>
+    <li><a href="retail-kernel-differential-findings.html#slot-machine">Minigames</a></li>
+    <li><a href="retail-kernel-differential-findings-field.html#movement-and-collision">Field movement and collision</a></li>
+    <li><a href="retail-kernel-differential-findings-field.html#encounters-and-triggers">Encounters and triggers</a></li>
+    <li><a href="retail-kernel-differential-findings-field.html#the-field-vm">The field VM</a></li>
+    <li><a href="retail-kernel-differential-findings-field.html#items-and-the-bag">Items and the bag</a></li>
+    <li><a href="retail-kernel-differential-findings-field.html#equip-and-status-screens">Equip and Status screens</a></li>
+    <li><a href="retail-kernel-differential-findings-field.html#shops">Shops</a></li>
+    <li><a href="retail-kernel-differential-findings-field.html#dialog-and-text">Dialog and text</a></li>
+    <li><a href="retail-kernel-differential-findings-field.html#save-screen-and-memory-card">Save screen and memory card</a></li>
+    <li><a href="retail-kernel-differential-findings-field.html#battle-loading">Battle loading</a></li>
+    <li><a href="retail-kernel-differential-findings-field.html#sound-driver">Sound driver</a></li>
   </ul>
 
-  <h3 id="the-cast-walks">The cast walks</h3>
-  <p>A cast module is one of the small overlays, PROT entries <code>0903..0966</code>, that each hold one summon or special attack. The <a href="retail-kernel-differential-cast-walks.html">second page</a> holds the runs that take such a module's routines arm by arm and pass by pass, together with the battle cue router and the animation cue walker. Its capture and summon walks each run a <em>band shadow</em> beside retail: an engine <code>World</code> seated off the same actor records and stepped while the walk follows retail's phase, so every layer that writes a seat is in the comparison.</p>
+  <h3 id="the-cast-walks">Cast walks</h3>
+  <p>A cast module is one of the small overlays, PROT entries <code>0903..0966</code>, that each hold one summon or special attack. A <a href="retail-kernel-differential-cast-walks.html">cast walk</a> runs such a module pass by pass from its first phase to its end. Beside it runs a <em>band shadow</em>: an engine <code>World</code> built from the same actor records and stepped through the same cast, so that the comparison covers every layer of the port that writes a seat.</p>
 
   <h3 id="the-tick-body-walk">The tick-body walk</h3>
-  <p>A summon's tick body is the routine the battle re-enters every pass while the cast plays. <code>cast_theeder</code>'s walk runs a tick body from arm 0 to its end beside the port's module half (<code>World::drive_summon_module_pass</code>) on retail's phase, like the summon walk, and adds what that walk holds still: mirrored layouts, a group run and a single-seat run with a monster fallen and one Stoned, and waits that are made to hold.</p>
-  <p>After each pass the port's phase, the shot it builds, every seat's colour word, render flag, status word and HP, and each monster's staged reaction and facing must match. Over PROT 0904 (Theeder) and 0906 (Gizam) it found, among others, Theeder's strike word <code>0x3FF00000</code> stored as <code>0x03FF0000</code>. The entry is <a href="retail-kernel-differential-frame-steps.html#the-tick-body-walk">on the third page</a>.</p>
+  <p>A summon&rsquo;s tick body is the routine that the battle re-enters every pass while the cast plays. <code>cast_theeder</code> runs a tick body from arm 0 to its end beside the port&rsquo;s module half (<code>World::drive_summon_module_pass</code>) on retail&rsquo;s phase, on mirrored layouts, a group and a single seat, a solo party, and with every wait made to hold. After each pass the port&rsquo;s phase, its camera shot, every seat&rsquo;s colour word, render flag, status word and HP, and each monster&rsquo;s staged reaction and facing must match. The details are on <a href="retail-kernel-differential-frame-steps.html#the-tick-body-walk">the tick-body page</a>; one of the differences was Theeder&rsquo;s strike word <code>0x3FF00000</code>, stored as <code>0x03FF0000</code>.</p>
 
-  <h3 id="both-walks-at-frame-steps-above-1">Both walks at frame steps above 1</h3>
-  <p>A console's battle CD timing runs battle frames of 2 vsyncs and more, so both walks run every body at frame steps 1, 2, 3 and 4. What only shows above step 1 are places where a port written in one-vsync ticks does per tick what retail does once a pass: a gate that tests its word once ahead of its drain, a shot aimed on the word the pass opened on, a store retail makes by the whole <code>scalar * delta</code> in one pass.</p>
-  <p>The list of what the walks found there, arm by arm, is <a href="retail-kernel-differential-frame-steps.html#both-walks-at-frame-steps-above-1">on the third page</a>, with the records the casts spawn.</p>
+  <h3 id="both-walks-at-frame-steps-above-1">The walks at larger frame steps</h3>
+  <p>A console&rsquo;s battle CD timing gives battle frames of 2 vsyncs and more, so both walks run every body at frame steps 1, 2, 3 and 4. The differences that appear only above step 1 are places where a port written in one-vsync ticks does on every tick what retail does once a pass: a gate that tests its word once ahead of its drain, a shot aimed on the word that the pass opened on, or a store of the whole <code>scalar * delta</code> in one pass. The <a href="retail-kernel-differential-frame-steps.html#rules-for-a-pass-longer-than-one-tick">rules and their cases</a> are on the same page.</p>
 </section>
 
 <section class="doc-section" id="see-also" data-doc="-">
   <h2>See also</h2>
   <div class="see-also">
     <span class="see-also-label">Reference</span>
-    <a href="retail-kernel-differential-findings.html">Findings by routine</a>
+    <a href="retail-kernel-differential-findings.html">Battle and minigame findings</a>
+    <a href="retail-kernel-differential-findings-field.html">Field, menu and system findings</a>
     <a href="retail-kernel-differential-cast-walks.html">The cast walks</a>
     <a href="retail-kernel-differential-frame-steps.html">Tick bodies and frame steps</a>
     <a href="measuring-parity.html">Measuring against retail</a>

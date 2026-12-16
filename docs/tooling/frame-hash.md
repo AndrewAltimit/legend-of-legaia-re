@@ -1,10 +1,9 @@
 # Browser frame hash
 
-[`scripts/ci/frame-hash-web.mjs`](../../scripts/ci/frame-hash-web.mjs) answers one
-question: does this bundle draw what that bundle draws? It is the browser's equivalence
-proof for a change that should move how fast a frame arrives and nothing else. `retail-compare`
-scores the native window, and `check-pages.mjs` has no pixel check, so nothing else on the
-browser side can tell a batched draw from a broken one. It hashes the play page, so it
+[`scripts/ci/frame-hash-web.mjs`](../../scripts/ci/frame-hash-web.mjs) checks that two builds of the browser bundle draw the same picture. It is used for
+changes that should only affect speed. No other check covers this in the browser:
+`retail-compare` scores the native window, and `check-pages.mjs` has no pixel
+check. The script hashes the play page, so it
 reads the play bundle, or a site's single module when the base predates that bundle.
 
 ```bash
@@ -14,8 +13,7 @@ scripts/ci/frame-hash-web.mjs --site new/site --base-site old/site --out dir   #
 scripts/ci/frame-hash-web.mjs --gl egl --no-msaa --out new.txt              # the fast form
 ```
 
-It exits 1 when two runs differ, naming the first frame and column per scene and mode, and
-when a run proves nothing. Hashes are never committed: they differ between drivers, so the
+It exits 1 when two runs differ, naming the first frame and column per scene and mode, and when a run cannot show anything. Hashes are never committed: they differ between drivers, so the
 two sides of a comparison come from one machine in one session. The hash run is never the
 timing run either, since every frame reads back; that is
 [`frame-bench-web.mjs`](frame-bench.md)'s job.
@@ -33,6 +31,7 @@ state:
 | `cast` | `map01`, a forced fight with a big summon seeded in flight |
 | `world_mist` | `map01`, walked north from Rim Elm's door to the river, whose mist is 32 field-FX parts drawn through their own GTE registers in the PlayStation look; the plain `world_map` walk never has them on screen. By name only |
 | `bio_castle` | `jouina`, the same walk: every env morph live. By name only (`--scene`), for a change to them |
+| `dance` | `town01`, warped into the dance hall at frame 20 (as host-pair's `dance`), presses on a rhythm: the hall's record runs, corner stream and ambient VRAM. By name only |
 | `menu` | `town01`, the pause menu opened and each row entered and left. By name only |
 | `dialog` | `town01`, each placement talked to in turn until one answers, then confirm through its pages. By name only |
 | `shop` | `bylon`, the scene's first shop armed, a pick, a close. By name only |
@@ -72,7 +71,9 @@ of colours, off a sample of the frame, for the check below. DOM text on the page
 own canvas are not in it. The Muscle Dome's hub screens are: they draw in the GL frame, through
 the screen-primitive pass.
 
-## What makes agreeing mean something
+<a id="what-makes-agreeing-mean-something"></a>
+
+## Control runs
 
 A run fails if a scene is vacuous: under a tenth of its frames distinct, over half blank, a pad
 script that did not move the player, or a battle that never came up. A `--counts` run, which reads
@@ -90,7 +91,9 @@ rows cannot price a frame the scene never reached. These were all run:
 
 Repeat the first and the `--poke` after changing the driver.
 
-## What was not repeatable, and what was
+<a id="what-was-not-repeatable-and-what-was"></a>
+
+## Sources of variation
 
 **A hardware GPU's MSAA resolve.** On the real driver, the same frame on the same bundle comes
 back now and then with a few pixels off by a little, scattered over the picture, with state and

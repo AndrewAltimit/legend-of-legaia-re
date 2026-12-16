@@ -126,14 +126,14 @@ impl LinkMesh {
             let n_vert = o.header.n_vert;
             let mut prims = Vec::new();
             let mut groups = 0;
-            for g in legaia_tmd::legaia_prims::iter_groups_lenient(
+            for g in legaia_tmd::legaia_prims::groups_lenient_iter(
                 raw,
                 o.primitives_byte_offset,
                 o.primitives_byte_size,
             ) {
                 groups += 1;
                 let kind = (g.header.flags >> 1) as u8;
-                for p in &g.prims {
+                for ref p in g.prims() {
                     let idx = p.vertex_indices();
                     if idx.iter().any(|&i| u32::from(i) >= n_vert) {
                         continue;
@@ -315,6 +315,8 @@ fn casts_shadow(
 #[derive(Debug, Default)]
 pub struct LinkScratch {
     clip: Vec<[f32; 3]>,
+    /// The clip corners as the GTE leaves them ([`tally_retail`]).
+    corners: Vec<(i32, i32, i32)>,
     /// Decide each primitive by the leaves' own rules ([`tally_retail`]):
     /// under `WorldToggles::battle_derived_frame_cost` or
     /// `WorldToggles::battle_census_retail_culls`, set each count.
@@ -403,9 +405,13 @@ fn tally_object(
     }
     if scratch.retail_rules {
         let collect = scratch.collect.map(|semi| (&mut scratch.packets, semi));
+        scratch.corners.clear();
+        scratch
+            .corners
+            .extend(scratch.clip.iter().map(|&c| gte_corner(c)));
         return tally_retail(
             obj,
-            &scratch.clip,
+            &scratch.corners,
             faces,
             offscreen_reject,
             scratch.bank2,
@@ -551,7 +557,7 @@ impl RetailLeaf {
 /// such: it projects as the GTE saturates it.
 fn tally_retail(
     obj: &LinkObject,
-    clip: &[[f32; 3]],
+    corners: &[(i32, i32, i32)],
     faces: Faces,
     quad_off_screen: bool,
     bank2: bool,
@@ -563,7 +569,6 @@ fn tally_retail(
         groups: obj.groups,
         ..Default::default()
     };
-    let corners: Vec<(i32, i32, i32)> = clip.iter().map(|&c| gte_corner(c)).collect();
     // The census's winding sign against retail's: `Faces::Ccw` keeps a
     // counter-clockwise turn in NDC (y up), which is a negative `NCLIP` on
     // the screen (y down).
@@ -662,11 +667,16 @@ fn tally_retail(
                     gc::SPLIT_QUAD_DROPPED_CYCLES
                 };
         } else if let Some(row) = legaia_engine_battle_loop::derived_cost::leaf_row(p.kind, bank2) {
-            t.path_cycles += leaf_pass_cycles(
-                row,
-                path,
-                second_half && !matches!(path, LeafPath::Winding | LeafPath::Near),
-            );
+            let half = second_half && !matches!(path, LeafPath::Winding | LeafPath::Near);
+            let pass = leaf_pass_cycles(row, path, half);
+            t.path_cycles += pass;
+            // The same pass on bank 1's leaf, which the kind would run there.
+            if bank2
+                && let Some(one) = legaia_engine_battle_loop::derived_cost::leaf_row(p.kind, false)
+                && one != row
+            {
+                t.bank2_saved_cycles += leaf_pass_cycles(one, path, half).saturating_sub(pass);
+            }
         }
         if let (Fate::Linked, Some((out, semi))) = (fate, collect.as_mut()) {
             out.push(linked_packet(p, &c, bank2, *semi));
@@ -796,6 +806,28 @@ fn count_body(
         objects += 1;
     }
     (tally.linked(), objects, tally)
+}
+
+/// Count `mesh`'s drawn objects as the shatter renderer walks them
+/// (`FUN_80048A08` hands it each object of a body whose `+0x7A` is up,
+/// `0x80048EAC..0x80048FC4`; `FUN_8001B964` the same of an effect node).
+/// Returns the shards: one a triangle, two a quad.
+///
+/// REF: FUN_80029888, FUN_80029DD8
+fn count_shatter(mesh: &LinkMesh, drawn: Option<&[bool]>, units: &mut DerivedUnits) -> u32 {
+    let mut shards = 0;
+    for (oi, o) in mesh.objects.iter().enumerate() {
+        if drawn.is_some_and(|d| !d.get(oi).copied().unwrap_or(false)) {
+            continue;
+        }
+        let quads = o.prims.iter().filter(|p| p.quad).count() as u32;
+        units.shatter_objects += 1;
+        units.shatter_verts += o.verts.len() as u32;
+        units.shatter_quads += quads;
+        units.shatter_tris += o.prims.len() as u32 - quads;
+        shards += o.prims.len() as u32 + quads;
+    }
+    shards
 }
 
 /// A floor-clipped body's drawn primitives by their posed corners against
@@ -1037,7 +1069,16 @@ pub fn battle_link_count(
         );
         scratch.bank2 = false;
         scratch.collect = None;
-        out.bodies += nb;
+        // The floor clip's test (`+0x42`) stands ahead of the shatter's
+        // (`0x80048E9C`, then `0x80048EAC`).
+        let shatters = !a.battle.floor_clip
+            && world.toggles.battle_leaf_shatter
+            && world.battle_actor_shatter(i).is_some();
+        if shatters {
+            out.bodies += count_shatter(mesh, drawn.as_deref(), &mut units);
+        } else {
+            out.bodies += nb;
+        }
         units.bodies += 1;
         units.body_objects += objects;
         // The draw's own work (`grounded_cost::body_draw_cycles`): the
@@ -1068,7 +1109,7 @@ pub fn battle_link_count(
         // not the dispatcher.
         out.body_tally.add(&tally);
         scratch.bodies.push((i, tally));
-        if !a.battle.floor_clip {
+        if !a.battle.floor_clip && !shatters {
             units.prims.add(&tally);
             units.objects += objects;
         }
@@ -1130,7 +1171,14 @@ pub fn battle_link_count(
             scratch,
         );
         scratch.bank2 = false;
-        out.ghosts += n;
+        // The ghost walk re-draws through the body's node, whose `+0x7A` it
+        // leaves alone.
+        let shatters = world.toggles.battle_leaf_shatter && world.battle_actor_shatter(i).is_some();
+        if shatters {
+            out.ghosts += count_shatter(mesh, drawn.as_deref(), &mut units);
+        } else {
+            out.ghosts += n;
+        }
         units.ghosts += 1;
         units.ghost_objects += objects;
         {
@@ -1151,8 +1199,10 @@ pub fn battle_link_count(
             units.grounded.decode_cycles += gc::decode_cycles(stream, nibble);
             units.grounded.ghost_draws += 1;
         }
-        units.objects += objects;
-        units.prims.add(&tally);
+        if !shatters {
+            units.objects += objects;
+            units.prims.add(&tally);
+        }
     }
     out.effects = count_effects(
         world,
@@ -1259,6 +1309,10 @@ fn count_effects(
             *table_walk += prims;
             units.floor_clip_objects += mesh.objects.len() as u32;
             units.floor_clip_kept += prims;
+            continue;
+        }
+        if p.draw.shatter != 0 && world.toggles.battle_leaf_shatter {
+            n += count_shatter(mesh, None, units);
             continue;
         }
         let m = *fx_cam * Mat4::from_cols_array(&p.model);
@@ -1624,6 +1678,22 @@ mod tests {
             &mut LinkScratch::default(),
         )
         .linked()
+    }
+
+    /// A shattering mesh counts its drawn objects, vertices and shards, and
+    /// nothing of the dispatcher's.
+    #[test]
+    fn a_shattering_mesh_counts_shards_not_links() {
+        let mesh = LinkMesh {
+            objects: vec![quad_object(1.0, 0.5, [0.0, 0.0]); 3],
+        };
+        let mut u = DerivedUnits::default();
+        assert_eq!(count_shatter(&mesh, Some(&[true, false, true]), &mut u), 4);
+        assert_eq!(
+            (u.shatter_objects, u.shatter_verts, u.shatter_quads),
+            (2, 8, 2)
+        );
+        assert_eq!((u.shatter_tris, u.objects, u.prims.linked()), (0, 0, 0));
     }
 
     /// The units count the primitives the links leave out: the off-screen

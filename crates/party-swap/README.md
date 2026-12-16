@@ -7,10 +7,10 @@ rig, and a Delilas model on a player rig. Both animation systems pose parts
 by index, so a swap reduces to an anatomy permutation, an extras merge and a
 pivot-anchored rest-pose bake (the crate docs walk each step).
 
-## What decides that a module sits here
+## Scope
 
-It is a **pure transform**: decoded disc assets in, rebuilt bytes out, with
-no disc I/O. This crate depends on the parser crates only
+Every module is a pure transform: decoded disc assets in, rebuilt bytes out,
+with no disc I/O. This crate depends on the parser crates only
 (`legaia-actor-formats`, `legaia-container-formats`,
 `legaia-tmd`, `psx-tim`, `psx-lzs`, `psx-bytes`) and must not depend
 on [`legaia-disc-patch`](../disc-patch/README.md) or any patcher crate. The

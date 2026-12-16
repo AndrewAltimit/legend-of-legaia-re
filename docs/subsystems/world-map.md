@@ -55,63 +55,64 @@ The topic pages under `docs/subsystems/world-map/`:
 
 | Page | Covers |
 |---|---|
-| [The frame and the overlay](world-map/frame.md) | How a world-map frame runs, entering the map display, the overlay's structure and the top-view image. |
-| [The top-view controller and the map display](world-map/map-display.md) | The top-view debug controller and dim pass, the PROT 0981 map display, the player's pointer and its ink. |
-| [The debug menu and the panel window system](world-map/debug-menu.md) | The debug menu renderer and its CAMERA row, the panel sizer and the panel window system. |
-| [The panel actor state machines](world-map/panel-actors.md) | The panel actor state machines and the field party HUD. |
-| [Sub-panels, light pools and field-overlay actors](world-map/panel-subpanels.md) | The equipment sub-panel, the save-screen hand-off, dev-menu sub-panels, the light-pool batch, field-overlay actors and the band's non-world-map routines. |
-| [The entity tick and encounters](world-map/entity-tick.md) | The entity tick, encounter records, the port, auto-engage, the crossing frame and talk-to. |
-| [Entrance gating and NPC text](world-map/entrance-gating.md) | Entrance gating, the Bio Castle door and the NPC dialogue text source. |
-| [Walking the overworld](world-map/walking.md) | Overworld movement, walk speed and clip, collision, the walk components, the pad remap and the axis convention. |
-| [The walk-view camera](world-map/walk-camera.md) | The walk-view camera, its captured trajectories, the scene system script and boot seeding. |
-| [Placement and the Drake round trip](world-map/scenes.md) | The entity placement table, scene destinations, the Drake round trip and chapter-1 flag writers. |
-| [The chapter-1 hub sweep and Uru Mais](world-map/hub-sweep.md) | The chapter-1 Drake hub sweep and Uru Mais exits carried by the `.PCH` sidecar. |
-| [Loading the kingdom geometry](world-map/terrain-load.md) | Loading the kingdom geometry, the walk `.MAP` entry and the placed-actor mesh resolver. |
-| [Placing the continent terrain](world-map/terrain-placing.md) | The heightfield ground, the decoration sweep, the sky band and the window. |
-| [Ground texturing, water and placed entities](world-map/ground-texturing.md) | Ground texturing, water and CLUT animation, placed-entity rendering and the slot-4 overlay. |
-| [Render dispatch and the gate-arm chain](world-map/render-dispatch.md) | The per-frame dispatch, the render tick, the POLY_FT4 batch emitter and the gate-arm chain. |
-| [The top-view terrain path and the actor dispatcher](world-map/render-paths.md) | The top-view bulk-terrain path, the render-pass iterator and the per-actor dispatcher's overworld cases. |
+| [Frame order and overlay](world-map/frame.md) | The order of calls in an overworld frame, how the map display is entered, and which overlay holds the code. |
+| [Map display and top-view camera](world-map/map-display.md) | The top-down map the player opens with L1, its labels and pointer, and the debug top view. |
+| [Debug menu and panel windows](world-map/debug-menu.md) | The developer menu and the window routines it shares with the panel actors. |
+| [Panel actors and the party HUD](world-map/panel-actors.md) | The actors behind the pause-menu entry, dialogs and fades, and the HP / MP readout. |
+| [Sub-panels and light pools](world-map/panel-subpanels.md) | The equipment rows, the save-screen hand-off, the dev menu's value editors and script-placed lights. |
+| [Entity tick and encounters](world-map/entity-tick.md) | How an encounter becomes a battle, how the port runs overworld entities, and entering or talking. |
+| [Entrance conditions and NPC text](world-map/entrance-gating.md) | The story conditions on an entrance, and where an NPC's text comes from. |
+| [Walking](world-map/walking.md) | Movement and encounters, walk speed and player size, collision, and the direction conventions. |
+| [Walk camera](world-map/walk-camera.md) | How the walk camera is composed, the poses recorded on retail, and entering an overworld scene. |
+| [Placements and scene destinations](world-map/scenes.md) | Actor placement records, scene destinations, the trip from Rim Elm to the first cave, and chapter-1 flags. |
+| [Chapter-1 hub and Uru Mais](world-map/hub-sweep.md) | Every scene reachable from the Drake overworld, and the exits stored in the `.PCH` sidecar. |
+| [Loading the kingdom geometry](world-map/terrain-load.md) | The layers of the walk view, the mesh pool, the `.MAP` entry and placed landmarks. |
+| [Placing the terrain](world-map/terrain-placing.md) | Ground height, the decoration sweep, the sky band and the visible window. |
+| [Ground texturing and water](world-map/ground-texturing.md) | Ground tiles and haze, the water's palette animation, and two debug overlays. |
+| [Render dispatch and the ripple effect](world-map/render-dispatch.md) | The frame handlers, the render tick, and the full-screen ripple of three scenes. |
+| [Terrain renderers and the actor dispatcher](world-map/render-paths.md) | The overlay's mesh renderers, the actor-list iterator and the per-actor draw dispatcher. |
+| [Case notes](world-map/case-notes.md) | Single records, places and recordings behind the rules on these pages. |
 
 ## How a world-map frame runs
 
-- [World map: the frame and the overlay](world-map/frame.md) - how a world-map frame runs, entering the map display, the overlay's structure and the top-view image.
+- [World map: frame order and overlay](world-map/frame.md) - the order of calls in an overworld frame, how the map display is entered, and which overlay holds the code.
 
 ## Overlay structure
 
-- [World map: the frame and the overlay](world-map/frame.md) - how a world-map frame runs, entering the map display, the overlay's structure and the top-view image.
+- [World map: frame order and overlay](world-map/frame.md) - the order of calls in an overworld frame, how the map display is entered, and which overlay holds the code.
 
 ## Key functions
 
-- [World map: the top-view controller and the map display](world-map/map-display.md) - the top-view debug controller and dim pass, the PROT 0981 map display, the player's pointer and its ink.
-- [World map: the debug menu and the panel window system](world-map/debug-menu.md) - the debug menu renderer and its CAMERA row, the panel sizer and the panel window system.
-- [World map: the panel actor state machines](world-map/panel-actors.md) - the panel actor state machines and the field party HUD.
-- [World map: sub-panels, light pools and field-overlay actors](world-map/panel-subpanels.md) - the equipment sub-panel, the save-screen hand-off, dev-menu sub-panels, the light-pool batch, field-overlay actors and the band's non-world-map routines.
+- [World map: map display and top-view camera](world-map/map-display.md) - the top-down map the player opens with L1, its labels and pointer, and the debug top view.
+- [World map: debug menu and panel windows](world-map/debug-menu.md) - the developer menu and the window routines it shares with the panel actors.
+- [World map: panel actors and the party HUD](world-map/panel-actors.md) - the actors behind the pause-menu entry, dialogs and fades, and the HP / MP readout.
+- [World map: sub-panels and light pools](world-map/panel-subpanels.md) - the equipment rows, the save-screen hand-off, the dev menu's value editors and script-placed lights.
 
 ## Entity tick and encounters
 
-- [World map: the entity tick and encounters](world-map/entity-tick.md) - the entity tick, encounter records, the port, auto-engage, the crossing frame and talk-to.
-- [World map: entrance gating and NPC text](world-map/entrance-gating.md) - entrance gating, the Bio Castle door and the NPC dialogue text source.
+- [World map: entity tick and encounters](world-map/entity-tick.md) - how an encounter becomes a battle, how the port runs overworld entities, and entering or talking.
+- [World map: entrance conditions and NPC text](world-map/entrance-gating.md) - the story conditions on an entrance, and where an NPC's text comes from.
 
 ## Walking the overworld
 
-- [World map: walking the overworld](world-map/walking.md) - overworld movement, walk speed and clip, collision, the walk components, the pad remap and the axis convention.
-- [World map: the walk-view camera](world-map/walk-camera.md) - the walk-view camera, its captured trajectories, the scene system script and boot seeding.
+- [World map: walking](world-map/walking.md) - movement and encounters, walk speed and player size, collision, and the direction conventions.
+- [World map: walk camera](world-map/walk-camera.md) - how the walk camera is composed, the poses recorded on retail, and entering an overworld scene.
 
 ## Scenes and entrances
 
-- [World map: placement and the Drake round trip](world-map/scenes.md) - the entity placement table, scene destinations, the Drake round trip and chapter-1 flag writers.
-- [World map: the chapter-1 hub sweep and Uru Mais](world-map/hub-sweep.md) - the chapter-1 Drake hub sweep and Uru Mais exits carried by the `.PCH` sidecar.
+- [World map: placements and scene destinations](world-map/scenes.md) - actor placement records, scene destinations, the trip from Rim Elm to the first cave, and chapter-1 flags.
+- [World map: chapter-1 hub and Uru Mais](world-map/hub-sweep.md) - every scene reachable from the Drake overworld, and the exits stored in the `.PCH` sidecar.
 
 ## Terrain and geometry
 
-- [World map: loading the kingdom geometry](world-map/terrain-load.md) - loading the kingdom geometry, the walk `.MAP` entry and the placed-actor mesh resolver.
-- [World map: placing the continent terrain](world-map/terrain-placing.md) - the heightfield ground, the decoration sweep, the sky band and the window.
-- [World map: ground texturing, water and placed entities](world-map/ground-texturing.md) - ground texturing, water and CLUT animation, placed-entity rendering and the slot-4 overlay.
+- [World map: loading the kingdom geometry](world-map/terrain-load.md) - the layers of the walk view, the mesh pool, the `.MAP` entry and placed landmarks.
+- [World map: placing the terrain](world-map/terrain-placing.md) - ground height, the decoration sweep, the sky band and the visible window.
+- [World map: ground texturing and water](world-map/ground-texturing.md) - ground tiles and haze, the water's palette animation, and two debug overlays.
 
 ## Render pipeline
 
-- [World map: render dispatch and the gate-arm chain](world-map/render-dispatch.md) - the per-frame dispatch, the render tick, the POLY_FT4 batch emitter and the gate-arm chain.
-- [World map: the top-view terrain path and the actor dispatcher](world-map/render-paths.md) - the top-view bulk-terrain path, the render-pass iterator and the per-actor dispatcher's overworld cases.
+- [World map: render dispatch and the ripple effect](world-map/render-dispatch.md) - the frame handlers, the render tick, and the full-screen ripple of three scenes.
+- [World map: terrain renderers and the actor dispatcher](world-map/render-paths.md) - the overlay's mesh renderers, the actor-list iterator and the per-actor draw dispatcher.
 
 ## Globals used
 

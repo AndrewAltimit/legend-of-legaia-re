@@ -11,6 +11,10 @@
 //! On the PSX native target a display pixel is a target pixel and the texel
 //! column is the GPU's truncated `u`; on a larger clean frame the stage's
 //! scale carries the same map, continuous along the row.
+//!
+//! In a widened view the row's two slopes run on past `x_a` and `x_c` to the
+//! view's own edges, so the margins sway with the column and the ground a
+//! row clears at 4:3 shows the picture that is there.
 
 use super::*;
 
@@ -22,7 +26,8 @@ struct RippleU {
     // The stage rect on the target: x, y, the target pixels a display
     // column and a display row span.
     vp: vec4<f32>,
-    // x = 1 on the PSX native target (the GPU's truncated texel column).
+    // x = 1 on the PSX native target (the GPU's truncated texel column),
+    // y = the display columns a widened view shows past each side.
     mode: vec4<f32>,
     rows: array<vec4<f32>, 224>,
 };
@@ -42,7 +47,8 @@ fn fs_main(@builtin(position) p: vec4<f32>) -> @location(0) vec4<f32> {
     let dx = (p.x - ru.vp.x) / ru.vp.z;
     let dy = (p.y - ru.vp.y) / ru.vp.w;
     let row = i32(floor(dy));
-    if (row < 0 || row >= 224 || dx < 0.0 || dx >= 320.0) {
+    let margin = ru.mode.y;
+    if (row < 0 || row >= 224 || dx < -margin || dx >= 320.0 + margin) {
         return textureLoad(t_src, here, 0);
     }
     let r = ru.rows[row];
@@ -50,7 +56,7 @@ fn fs_main(@builtin(position) p: vec4<f32>) -> @location(0) vec4<f32> {
     if (ru.mode.x > 0.5) {
         x = floor(dx);
     }
-    if (x < r.x || x >= r.z) {
+    if (margin <= 0.0 && (x < r.x || x >= r.z)) {
         return vec4<f32>(0.0, 0.0, 0.0, 1.0);
     }
     var u: f32;
@@ -62,7 +68,9 @@ fn fs_main(@builtin(position) p: vec4<f32>) -> @location(0) vec4<f32> {
     if (ru.mode.x > 0.5) {
         u = floor(u) + 0.5;
     }
-    let sx = clamp(i32(ru.vp.x + u * ru.vp.z), 0, i32(textureDimensions(t_src).x) - 1);
+    let first = max(i32(ru.vp.x - margin * ru.vp.z), 0);
+    let past = min(i32(ru.vp.x + (320.0 + margin) * ru.vp.z), i32(textureDimensions(t_src).x));
+    let sx = clamp(i32(floor(ru.vp.x + u * ru.vp.z)), first, past - 1);
     return textureLoad(t_src, vec2<i32>(sx, here.y), 0);
 }
 "#;
@@ -247,7 +255,15 @@ impl Renderer {
         let rows = self.field_ripple_rows.borrow();
         let rows = rows.as_ref()?;
         let size = self.target_size();
-        let (x, y, w, h) = self.stage_viewport.get().unwrap_or((0, 0, size.0, size.1));
+        let (x, y, w, h) = self
+            .stage_viewport
+            .get()
+            .or_else(|| self.drawn_scene_viewport())
+            .unwrap_or((0, 0, size.0, size.1));
+        // A widened scene rect's columns past the stage.
+        let margin = self.drawn_scene_viewport().map_or(0.0, |(_, _, sw, _)| {
+            (sw as f32 - w as f32).max(0.0) / 2.0 * 320.0 / w as f32
+        });
         let mut u = RippleUniforms {
             vp: [x as f32, y as f32, w as f32 / 320.0, h as f32 / 240.0],
             mode: [
@@ -256,7 +272,7 @@ impl Renderer {
                 } else {
                     0.0
                 },
-                0.0,
+                margin,
                 0.0,
                 0.0,
             ],

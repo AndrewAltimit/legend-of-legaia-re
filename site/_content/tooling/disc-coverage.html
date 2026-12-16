@@ -1,12 +1,12 @@
 <header class="page-header">
   <div class="breadcrumb"><a href="../index.html">home</a> &middot; <a href="index.html">tooling</a> &middot; disc coverage</div>
   <h1>Disc coverage</h1>
-  <p class="lede">How much of the game has the project actually looked at, and how much is left? Disc coverage measures how many of the game's own bytes the project can account for, against the disc rather than against the project's own notes.</p>
+  <p class="lede">Disc coverage measures how many of the game's bytes the project can account for, and how many are left. It counts against the disc, and not against the project's own notes.</p>
   <p class="lede">It is where the byte-denominated figures on the <a href="../index.html#progress">landing page</a> come from, and it is the one instrument that can say how much of the game is <em>left</em>.</p>
 </header>
 
 <section class="doc-section" id="why">
-  <h2>What this solves</h2>
+  <h2>Uses</h2>
   <p>The <a href="port-catalog.html">port catalog</a> tracks <em>dumped</em>, <em>documented</em> and <em>ported</em> over the set of addresses this project cites. That is the right instrument for steering work, but it is blind to a subsystem nobody has cited.</p>
   <p><code>disc-coverage.py</code> takes the denominator from the disc instead. Reach for it when you want to know what code nobody has looked at yet, or when you want a progress figure that cannot flatter itself.</p>
   <p>The two measures feed each other. Closing a byte-denominated gap <em>widens</em> the citation graph, because a newly dumped and documented function becomes a row on the port worklist. A rising port worklist after a dump pass is the measurement getting wider, not the work going backwards.</p>
@@ -54,7 +54,7 @@
 </section>
 
 <section class="doc-section" id="two-halves">
-  <h2>The two halves measure different things</h2>
+  <h2>Code and data coverage</h2>
   <p>Three instruments share the work, each with its own denominator:</p>
   <ul class="bullets">
     <li><strong>This page.</strong> Its code half asks whether a byte is inside a dumped function; its data half asks whether an archive entry's format class is known.</li>
@@ -74,10 +74,10 @@
     <p>The data figure is an <strong>upper bound</strong>: knowing an entry is a <code>scene_vab_stream</code> is not the same as consuming every byte inside it.</p>
     <p>That gap has its own measurement, a third denominator rather than a refinement of this one. <a href="byte-accounting.html">Byte accounting</a> reports, per entry, which bytes a parser actually claims, and <code>scripts/ci/byte-account-coverage.py --check</code> ratchets it the way this page's gate ratchets the code figure.</p>
   </aside>
-  <h3 id="shares-not-totals">Quote the shares, not the totals</h3>
+  <h3 id="shares-not-totals">Shares and totals</h3>
   <p>The data denominator counts some disc bytes more than once. Entry weights use <code>max(indexed_size_sectors, footprint_sectors)</code>, and only the footprint is an entry's real extent (see <a href="../formats/prot.html#toc-p5-is-not-an-entry-size">PROT TOC</a>), so the totals run to roughly 2.5&times; the archive's real size.</p>
   <p>So <strong>quote the shares, not the totals</strong>. When a single entry's weight makes a residue look significant, check its footprint first.</p>
-  <h3 id="statistical-class">A statistical class is not a verdict</h3>
+  <h3 id="statistical-class">Statistical classes</h3>
   <p><code>asset categorize</code> ends in a statistical fallback that buckets unclaimed entries by zero fraction and entropy (<code>mostly_zeros</code>, <code>unknown_low_entropy</code>, ...). When reading the per-class table:</p>
   <ul class="bullets">
     <li>A statistical class name is the absence of a finding, never a finding - <code>mostly_zeros</code> means "sparse and unclaimed", not "empty".</li>
@@ -97,7 +97,7 @@
     <li><b>Split</b><span>It splits the gaps into <strong>code</strong> and <strong>data</strong>. A PlayStation executable's text segment carries read-only data in the same span, and counting string tables as "un-decompiled code" would understate coverage badly.</span></li>
     <li><b>Classify</b><span>Each gap is classified statistically (share of plausible MIPS opcodes, density of <code>0x80xxxxxx</code> pointer words), checked against a known-code control region.</span></li>
   </ol>
-  <h3 id="content_bytes-is-longer-than-the-images-own-code-the-inherited-tail"><code>content_bytes</code> is longer than the image's own code: the inherited tail</h3>
+  <h3 id="content_bytes-is-longer-than-the-images-own-code-the-inherited-tail">Inherited tail in <code>content_bytes</code></h3>
   <p><code>content_bytes</code> is a <strong>sector</strong> extent, and the packer that laid the disc wrote each overlay into a buffer it did not clear first. A module shorter than that buffer therefore flushes its own bytes and then whatever the previous, longer module left behind - inside <code>content_bytes</code>, at the file offsets that module occupies. Counting the residue puts one module's code in another module's denominator, and no dump of the shorter module can ever close it.</p>
   <figure class="diagram">
     <svg viewBox="0 0 880 200" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="Two overlay images laid side by side by file offset. The donor, a longer module, fills the packer buffer with its own code. The recipient, a shorter module, writes its own code over the start of the same buffer; past its own end the buffer still holds the donor's bytes, up to the end of the recipient's sector extent content_bytes. Where the two images are byte-equal at the same file offset through the end of the recipient's content, that run is the recipient's inherited tail, and both the coverage denominator and the attribution sweep cut it.">
@@ -128,7 +128,7 @@
     <li><strong>No link-base restriction.</strong> The mastering buffer is indexed by file offset, so the donor's load address is irrelevant, and the loudest cases in the whole set are cross-base: PROT 0904 / 0912 / 0917 / 0918 / 0922 end in PROT 0899's menu code, and <code>gameover</code> in <code>world_map_render</code>'s.</li>
   </ul>
   <p>The &ldquo;structural own-content end&rdquo; is a parser's answer, not a statistic: for a slot-B module it is the top of the spawn-record chain, otherwise the end of the frame-matched code partition (<a href="https://github.com/AndrewAltimit/legend-of-legaia-re/blob/main/scripts/ghidra-analysis/slot_b_band.py"><code>slot_b_band.content_end</code></a>, the host-side mirror of <code>legaia_overlay_images::slot_b_module::content_end</code>). It is deliberately <em>not</em> the frame partition alone, because a donor's whole function can sit in the tail and frame-match there: PROT 0949's code partition reaches file <code>0x1B8C</code> while its own content stops at <code>0x1828</code>, and the body at <code>0x801F8504</code> in between is PROT 0948's stager.</p>
-  <h3 id="gap-shapes">A code gap is not automatically un-analysed code</h3>
+  <h3 id="gap-shapes">Contents of a code gap</h3>
   <p>The report classifies each code gap by <em>shape</em>, and only one of them is work:</p>
   <table class="stack">
     <thead><tr><th>Shape</th><th>What it is</th><th>In the code denominator</th></tr></thead>
@@ -149,7 +149,7 @@
     <li>Most shapes are <strong>reported, not subtracted</strong>. The denominator keeps them, so the ratcheted figure stays comparable across classifier changes.</li>
     <li>The padding shapes are the exception, excluded by a structural rule rather than by the opcode statistic. A word of zeros decodes to <code>nop</code> (the do-nothing instruction), so a majority-zero run passes the code test outright and would otherwise sit at the top of the worklist while the census called it padding.</li>
   </ul>
-  <h3 id="zero-windows">Zeros also defeat attribution</h3>
+  <h3 id="zero-windows">Zeros and attribution</h3>
   <p>The same encoding defeats the <em>attribution</em> sweep, one level up. That sweep names the image an ambiguous extent belongs to by asking which image's own bytes reproduce the dump's opening instruction window at that address. A window of <code>nop</code>s reproduces inside any image's zero fill, at any base.</p>
   <p>A window's usable length is therefore its <strong>non-<code>nop</code></strong> instruction count. Two shapes of false credit came out of the corpus when that guard was added:</p>
   <ul class="bullets">
@@ -157,7 +157,7 @@
     <li>a 24-instruction window carrying one lone non-<code>nop</code> word in a run of zeros read as a unique attribution, crediting one image with a 20 KB extent that is over nine-tenths zero fill.</li>
   </ul>
   <p>Removing the credit moved most images' floors <em>up</em>, because extents the zero windows had made ambiguous for several images stopped being ambiguous at all. Only the images the zero fill had been credited to moved down.</p>
-  <h3 id="scus-gap">What the executable's gap turned out to be</h3>
+  <h3 id="scus-gap">The executable's gap</h3>
   <p>Working the <code>SCUS_942.54</code> gap list until it stopped yielding produced on the order of a hundred function entries. A five-form reference sweep (<a href="address-reference-scan.html">address-reference scan</a>) over them splits three ways:</p>
   <table class="stack">
     <thead><tr><th></th><th>Share</th><th>Why it had no dump</th></tr></thead>
@@ -185,10 +185,10 @@
 </section>
 
 <section class="doc-section" id="overlays">
-  <h2>Why overlay rows can read "not meaningful"</h2>
+  <h2>Overlay rows marked "not meaningful"</h2>
   <p><code>SCUS_942.54</code> is the only image with an unambiguous answer: one load image, one fixed base. Several overlays load at the same base (<code>0x801CE818</code>), so a dump whose entry lands in that band cannot be attributed to one image by address alone.</p>
   <p>Rather than publish a number that quietly double-counts, each overlay row carries the share of its covered bytes that could not be placed. Above 50% the figure is replaced by <em>not meaningful</em> and the row leaves the ratchet baseline. That is also why the landing page's decompilation bar quotes the executable alone.</p>
-  <h3 id="attribution">Attribution: asking the bytes which image a dump belongs to</h3>
+  <h3 id="attribution">Attribution</h3>
   <p>The ambiguity is resolved where the bytes can resolve it. <code>attribute-dump-extents.py</code> disassembles each extracted image at its <code>static-overlays.toml</code> base and asks which images actually hold a dump's bytes at the address (VA) it prints. Its per-extent verdict is committed as <code>scripts/ghidra-analysis/dump-extent-attribution.csv</code>:</p>
   <table class="stack">
     <thead><tr><th>Verdict</th><th>Meaning</th><th>What the gate does</th></tr></thead>

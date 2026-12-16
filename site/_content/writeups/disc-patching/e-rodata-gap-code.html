@@ -6,17 +6,17 @@
 
 <div class="notice">
   <div class="notice-title">The technique in one box</div>
-  Find a run of bytes that no instruction ever reads, find the exact moment in an existing routine where the new behaviour belongs, and overwrite two instructions there with a jump into the new code. The new code does its work, replays the two instructions it displaced, and jumps back. The hard part is the first step: a run of zeros is not the same as a run nobody reads.
+  Find a run of bytes that no instruction ever reads, find the exact moment in an existing routine where the new behaviour belongs, and overwrite two instructions there with a jump into the new code. The new code does its work, replays the two instructions it displaced, and jumps back. The difficult part is the first step, because bytes that are zero may still be read by the game.
 </div>
 
 <section class="doc-section" id="at-a-glance">
   <h2>At a glance</h2>
   <dl class="kv">
-    <dt>Ladder</dt><dd>Rung 5 of 7 in <a href="index.html">Patching a sealed disc</a>, the series on how the randomizer (<code>legaia-patcher</code>) edits a retail disc image</dd>
+    <dt>Ladder</dt><dd>Rung 5 of 7 in <a href="index.html">Disc patching</a>, the series on how the randomizer (<code>legaia-patcher</code>) edits a retail disc image</dd>
     <dt>Lets you change</dt><dd>Behaviour: a new rule that runs at a chosen moment inside an existing routine, such as an extra drop roll at the reward tally or an EXP grant when the party escapes</dd>
     <dt>Costs first</dt><dd>Hand-assembled MIPS, a hook site whose two displaced instructions can be replayed, and a home proven unread at runtime by emulator read-watchpoints. The homes are finite and shared by every feature on this rung</dd>
     <dt>Beyond tier D</dt><dd>Tiers A-D change the data and script operands that existing logic consumes. None of them can add logic the game does not have</dd>
-    <dt>Host</dt><dd>A 1028-byte all-zero run at <code>0x8007AB38</code> in the rodata (read-only data section) of <a href="../../reference/glossary.html#t-scus-942-54"><code>SCUS_942.54</code></a>, the game's always-resident executable; and four read-watch-verified dead regions totalling 652 bytes, of which arena 1 is the top 256 bytes of that run and the other three lie elsewhere in the executable</dd>
+    <dt>Host</dt><dd>A 1024-byte all-zero run at <code>0x8007AB38</code> in the rodata (read-only data section) of <a href="../../reference/glossary.html#t-scus-942-54"><code>SCUS_942.54</code></a>, the game's always-resident executable; and four read-watch-verified dead regions totalling 652 bytes, of which arena 1 is the 256 bytes at <code>0x8007AE00</code> in that run and the other three lie elsewhere in the executable</dd>
     <dt>Detour</dt><dd>Two instructions at the hook site become <code>j routine</code> + <code>nop</code>; the routine replays them and jumps back</dd>
     <dt>Edit class</dt><dd>In place, same size; consumes reclaimed rodata - a finite, shared resource</dd>
     <dt>Mods</dt><dd><code>--equipment-drops</code> &middot; <code>--flee-exp</code> &middot; <code>--enemy-ally</code> &middot; <code>--shiny-seru</code></dd>
@@ -83,12 +83,12 @@
       <tr><td><code>--shiny-seru</code></td><td>nine detours across battle setup, capture, damage and the menus</td><td>four verified-dead regions (below)</td><td>A capturable enemy spawns with stats &times;1.35; once captured, its per-Seru flag grants a permanent +35% damage.</td></tr>
     </tbody>
   </table>
-  <p>Two design points are worth the read. Flee-EXP's <em>hook</em> is in the battle overlay (reloaded each battle) but its <em>routine</em> is in the executable, so it survives every overlay swap. Enemy ally never adds a fourth combatant - retail is hard-wired to three party slots - it reuses the state a confused party member already has.</p>
+  <p>Two design points need explaining. Flee-EXP's <em>hook</em> is in the battle overlay (reloaded each battle) but its <em>routine</em> is in the executable, so it survives every overlay swap. Enemy ally never adds a fourth combatant - retail is hard-wired to three party slots - it reuses the state a confused party member already has.</p>
 </section>
 
 <section class="doc-section" id="zero-not-dead">
-  <h2>"Zero is not dead"</h2>
-  <p>The obvious test for a home - "find a run of zero bytes" - is wrong. A region can be solid zero in the file and still be <strong>read at runtime</strong>, because it is the unused padding of a table the game indexes by id: ask for an entry past the real end and the reader walks straight into the injected bytes.</p>
+  <h2>Checking that zero bytes are unused</h2>
+  <p>The obvious test for a home - "find a run of zero bytes" - is wrong. A region can be solid zero in the file and still be <strong>read at runtime</strong>, because it is the unused padding of a table the game indexes by id: ask for an entry past the real end and the reader returns the injected bytes.</p>
   <figure class="overlay-strip">
     <svg viewBox="0 0 880 250" width="100%" style="max-width:880px" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="Top strip: three real table entries followed by a zero region holding the injected routine; an index arrow past the table's end reads the routine as data. Bottom strip: a region no instruction reads, the only safe home">
       <title>A zero run that passes an all-zero check but is still read as table padding</title>
@@ -121,12 +121,12 @@
     </svg>
     <figcaption>An all-zero check is satisfied either way. The only safe home is one a read-watchpoint in a live emulator never fires on.</figcaption>
   </figure>
-  <p>The authoritative test is not "is this in a table I know about?" but <strong>"does any instruction read this at runtime?"</strong> The final homes are chosen by arming a read-watchpoint (a debugger trap that fires when any instruction reads the address) on each candidate under the PCSX-Redux emulator and exercising the worst cases - an item use, a victory pose, a summon cast - and keeping only the runs nothing touches. The structural table-overlap guard stays as a first filter; the watchpoint is the proof.</p>
+  <p>The reliable test is <strong>whether any instruction reads the bytes at run time</strong>. The final homes are chosen by arming a read-watchpoint (a debugger trap that fires when any instruction reads the address) on each candidate under the PCSX-Redux emulator and exercising the worst cases - an item use, a victory pose, a summon cast - and keeping only the runs nothing touches. The structural table-overlap guard stays as a first filter; the watchpoint is the proof.</p>
 </section>
 
 <section class="doc-section" id="gap-map">
-  <h2>The contended resource</h2>
-  <p>Every code-hook feature and two data blobs share one 1028-byte run, and four small verified-dead regions hold the rest. The first of the four, arena 1, is the top 256 bytes of the run itself; the other three sit elsewhere in the executable. Each tenant guards its slot as all-zero, so they compose - but the space is finite, and that ceiling is why a whole interactive screen goes elsewhere (<a href="f-overlay-dead-region.html">tier F</a>).</p>
+  <h2>Space shared between patches</h2>
+  <p>Every code-hook feature and two data blobs share one 1024-byte run, and four small verified-dead regions hold the rest. The first of the four, arena 1, is the 256 bytes at <code>0x8007AE00</code> in that run; the other three sit elsewhere in the executable. Each tenant guards its slot as all-zero, so they compose - but the space is finite, and that ceiling is why a whole interactive screen goes elsewhere (<a href="f-overlay-dead-region.html">tier F</a>).</p>
   <table class="layout">
     <thead><tr><th>VA</th><th>Tenant</th><th>Size</th><th>Kind</th></tr></thead>
     <tbody>
@@ -145,7 +145,7 @@
 </section>
 
 <section class="doc-section" id="how-we-know">
-  <h2>How we know</h2>
+  <h2>Evidence</h2>
   <table>
     <thead><tr><th>Claim</th><th>Evidence</th><th>Reference</th></tr></thead>
     <tbody>
@@ -178,9 +178,9 @@
   <summary>Details: the R3000 traps (the PlayStation's CPU)</summary>
   <div class="disclosure-body">
     <ul>
-      <li><strong>Load-delay slot.</strong> A value loaded by <code>lw</code> is not usable in the very next instruction; a replayed displaced pair that depended on that spacing must keep it.</li>
-      <li><strong>Jump alignment.</strong> <code>j</code> drops the target's low two bits, so a routine placed at an unaligned zero-run start jumps into the middle of a word. Every routine VA is rounded up to a word boundary; only byte-addressed data may sit unaligned.</li>
-      <li><strong>Capturable set at patch time.</strong> No retail field says "this enemy is a Seru", so the shiny allowlist is built from the disc's own monster names - every enemy named after a player Seru-magic - and baked into a bitmap the setup routine indexes by id.</li>
+      <li>Load-delay slot: a value loaded by <code>lw</code> is not usable in the very next instruction; a replayed displaced pair that depended on that spacing must keep it.</li>
+      <li>Jump alignment: <code>j</code> drops the target's low two bits, so a routine placed at an unaligned zero-run start jumps into the middle of a word. Every routine VA is rounded up to a word boundary; only byte-addressed data may sit unaligned.</li>
+      <li>Capturable set at patch time: no retail field says "this enemy is a Seru", so the shiny allowlist is built from the disc's own monster names - every enemy named after a player Seru-magic - and baked into a bitmap the setup routine indexes by id.</li>
     </ul>
     <p>The from-scratch engine pays none of this: there the same feature is a set of <code>(character, spell)</code> pairs and a <code>&times;1.35</code> in the damage kernel.</p>
   </div>

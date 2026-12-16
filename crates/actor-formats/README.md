@@ -119,8 +119,8 @@ both **sRGB-linearized**, because a glTF viewer multiplies `COLOR_0` in linear
 light while retail multiplies display bytes, and the raw ratio washes dark
 shading out toward gray - and
 materials declare `KHR_materials_unlit` because retail applies no light source.
-The floats exceed 1.0 for words above `0x80` - deliberately; the module doc has
-the reasoning, and `gltf_color::glb_probe` reads an exported `.glb` back so the
+The floats exceed 1.0 for words above `0x80` by design (the module doc gives
+the reason), and `gltf_color::glb_probe` reads an exported `.glb` back so the
 claims are asserted on the bytes.
 
 `scene_gltf::build_scene_glb` is the sibling exporter for assembled

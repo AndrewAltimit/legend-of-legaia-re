@@ -10,14 +10,14 @@ The player's walk and its collision, clips and hops, walk-on tiles, warps and do
 
 Threads whose answer needs more than a table cell. Every other thread is a row of the table under [Threads](#threads).
 
-- [The press and the object behind it](#the-press-and-the-object-behind-it)
+- [Interact presses and the object behind an NPC](#interact-presses-and-the-object-behind-an-npc)
 - [Clip-end latch for cross-context clip pokes](#clip-end-latch-for-cross-context-clip-pokes)
 - [Rim Elm's south gate](#rim-elms-south-gate)
 - [Town/field free-movement locomotion](#townfield-free-movement-locomotion)
 - [Field collision-map source](#field-collision-map-source)
 - [Intra-town (house / interior) door mechanism](#intra-town-house--interior-door-mechanism)
 - [Field/town environment-geometry placement](#fieldtown-environment-geometry-placement)
-- [NPC dynamic facing - two laws and an execution order](#npc-dynamic-facing---two-laws-and-an-execution-order)
+- [NPC facing](#npc-facing)
 
 ## Threads
 
@@ -56,9 +56,11 @@ Threads whose answer needs more than a table cell. Every other thread is a row o
 | What wrote flat 72's seat in `town0b_field_door_hop`? | resolved (a port defect, fixed) | `disassembly` + `capture` | `install_boss_stagers_from_man`: `P1[36]`'s `3E FF 03` makes it a stager, and the install wrote the first non-park `4C 51` in its bytes, the `0x141` arm's `(15, 21)`, over the seat the entry pre-run took off the flags. The state holds `0x147` up and `0x141` clear, so retail's actor is parked. A record the pre-run ran keeps the pre-run's seat, and its contact is dead while the actor stands parked: `rikuroa` `P1[3]` stays off the map until `0x286` selects its `(69, 75)` arm. |
 | What tag does the timed warp put on `0x801DA7F0`? | resolved (the `4C E1` text balloon) | `disassembly` | The timer-running arm (`0x801D1EF4..0x801D1F20`) tags for tear-down the first live actor whose handler is `0x801DA7F0`, the balloon op `4C E1` spawns ([`field-locomotion/timed-warp.md`](../../../subsystems/field-locomotion/timed-warp.md)). |
 | Does a field item a player has picked up still block the tile it stands on? | resolved (yes, for the rest of the visit) | `disassembly` + `capture` | A placement leaves `FUN_801CF754`'s candidate table only on `+0x10 & 3`, and `jouinc` P1[17]'s pickup (`50 5D`, `39 EA`, then a `21` loop) writes no flag bit, so the item's ±40 box stays. `autorun_item_gap_probe.lua` on the `jouinc` library state, the corridor's region box latched, stops a walk east into the item's wall gap (82, 39) at x 10552 before the pickup and at 10522 after it. The item's spawn arm draws it at scale `0` (`4C 40`), which hides it and changes nothing the collision reads. [full-game-ladder.md](../../../tooling/full-game-ladder.md#solid-npcs) |
-| How an NPC's facing changes **after** spawn - snap vs ramp, and which writer wins | resolved (two laws; order-of-execution priority) | `disassembly` | [details ↓](#npc-dynamic-facing---two-laws-and-an-execution-order) |
+| How an NPC's facing changes **after** spawn - snap vs ramp, and which writer wins | resolved (two rules; order-of-execution priority) | `disassembly` | [details ↓](#npc-dynamic-facing---two-laws-and-an-execution-order) |
 
-### The press and the object behind it
+<a id="the-press-and-the-object-behind-it"></a>
+
+### Interact presses and the object behind an NPC
 
 The probe `FUN_801CF9F4` stores every actor its point boxes in the player's `+0x98`, whatever the
 actor's class (`0x801CFB40`), and returns bit `1` when any boxed actor is of the touch class
@@ -66,7 +68,7 @@ actor's class (`0x801CFB40`), and returns bit `1` when any boxed actor is of the
 (`_DAT_8007C354`) holds the placements first and the placed objects after them, so an object boxed
 with a person takes the post.
 
-A walked capture settles it. From `retock_field_card_boot`, pad only (`autorun_walk_route.lua` with
+A capture of a walked press confirms this. From `retock_field_card_boot`, pad only (`autorun_walk_route.lua` with
 `LEGAIA_PRESS_LOG=1`), the player walks west into the shop counter until its box stops the walk at
 `(15086, 1708)`, facing X-, and presses. The probe point `(15022, 1708)` is inside the shopkeeper
 `P1[26]`'s box (`(14976, 1728)`, `0x48` either side) and the counter's (a placed object of the
@@ -75,8 +77,8 @@ touch class, `0x48008880`, its box `(14944, 1680)` `0x50` either side, the recor
 at `FUN_801D5B5C` (`0x801D5BBC` / `0x801D5BCC`, `ra 0x801D0874`) landing on the counter; on the
 same frame the counter's record raises the shopkeeper's `0x100` through op `0x31`
 (`0x801DEDB0`, `ra 0x801DE8B0`), and the shopkeeper's own tick counts the touch on the next
-(`+0x2A` `0 -> 1` at `0x80039DB4`). A plain run's state read alone shows only the last step, which
-is why a snapshot of the shopkeeper's touch count looked like the person answering.
+(`+0x2A` `0 -> 1` at `0x80039DB4`). A plain run's state read alone shows only the last step, so
+a single snapshot of the shopkeeper's touch count looks as if the person had answered.
 
 The port's `World::field_interact_target` walks the one list the same way; the `retock` press is
 held by `engine-scene-host`'s `retock_counter_press_disc`.
@@ -84,7 +86,7 @@ held by `engine-scene-host`'s `retock_counter_press_disc`.
 Not every reading of the rule is reachable on foot. Where the object is a door that opens on
 contact (`balden` `P0` at `(6336, 4928)` in front of `P1[19]`), walking up to it posts it by
 contact and leaves it exempt (`+0x10 & 1`), so the press passes it over; `taiku` `P1[10]` and the
-`koin3` dancers stand on walled footprints no standing spot reaches.
+`koin3` dancers are on walled footprints that no walkable spot reaches.
 
 ### Clip-end latch for cross-context clip pokes
 
@@ -372,7 +374,9 @@ All 46 `town01` placements draw, on two pipelines (disc-gated
 Owning page:
 [`field-locomotion/object-records.md`](../../../subsystems/field-locomotion/object-records.md#object-record-format-0x0000-0x20-byte-stride).
 
-### NPC dynamic facing - two laws and an execution order
+<a id="npc-dynamic-facing---two-laws-and-an-execution-order"></a>
+
+### NPC facing
 
 *Status:* resolved. Evidence: `disassembly`.
 
@@ -389,7 +393,7 @@ How a facing changes after spawn (the spawn heading itself:
 - **Priority is execution order, not a field.** `FUN_8003BC08` runs the dialog SM, then
   `FUN_8003774C`, then `FUN_80038158`, then the anim consumer; an actor running both a scripted leg
   and an ambient stream ends the frame facing wherever the ambient stream put it.
-- **Case bodies.** Op `0x38`'s case body is `0x800379FC`; only `0x4C` lives at `0x80037DE0`. The jump
+- **Case bodies.** Op `0x38`'s case body is `0x800379FC`; only `0x4C` is at `0x80037DE0`. The jump
   table at `0x80010EE0` settles all 22 slots.
 - **`0x4C` sub-modes** `0x85` / `0x8E` / `0x8F` all take one arm; `0x8F` alone forces the direction.
 - **`+0x16`** is the terrain-conform angle sampled from the scene grid by `FUN_80019278`, not a

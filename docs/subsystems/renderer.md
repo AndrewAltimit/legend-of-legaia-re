@@ -10,35 +10,46 @@ page. This page covers the geometry half - dispatch, transform, ordering,
 culling, the port's render passes and knobs. How a pixel gets its colour is
 [`shading.md`](shading.md).
 
-## At a glance
+<a id="at-a-glance"></a>
 
-- **The leaf that draws retail's geometry is the per-prim dispatcher
-  `FUN_80043390`.** The table-driven renderer `FUN_8002735C` (60 GTE ops,
-  descriptor table `DAT_8007326C`) and its sibling `FUN_80029888` sit behind
-  a gate on the drawn actor's `+0x42` / `+0x7A`, raised only for scripted
-  beats ([which leaf](#which-mesh-leaf-a-frame-actually-enters)).
-- **Shading defaults to retail.** Nearly every primitive draws its TMD's
-  baked colour word through the GTE depth cue, with no light source. The
-  exception is the light-source rows (TMD group flags `0x10..=0x17`), which
-  the dispatcher sends to its `NCCS` / `NCCT` handlers and which shade
-  through the GTE light. The port does both by default on both hosts
-  ([Lighting](#lighting)).
-- **Rasterisation defaults to clean.** `Renderer::set_psx_mode` is opt-in and
-  gates the retail vertex snap (truncated onto the 320×240 grid, with its scanline texel row), the GTE's [register limits](renderer/limits.md#the-gtes-register-limits) and [whole units](renderer/limits.md#whole-units-inside-the-limits), the GPU's [integer interpolation](renderer-port/gpu-rules.md#the-gpus-own-interpolation), each field and battle primitive's draw at its ordering-table link, 15-bit dither and the GPU's 5-bit blend arithmetic only. Affine UVs are unconditional, and
-  they are the faithful behaviour
-  ([knobs](#rendering-knobs-what-is-faithful-what-is-a-choice)).
-- **Simulation is faithful with no opt-out.**
-- **The port adds no culling of its own** - no frustum cull, no draw
-  distance, no LOD. What drops geometry is retail's: the visible-tile crop at
-  retail's framing, the actor cull and the per-primitive rejects. The clip
-  volume holds the whole scene (`SCENE_FAR`)
-  ([culling](#no-distance-culling-every-loaded-body-is-drawn)).
-- **Retail has no depth buffer; the port has one**, and resolves the coplanar
-  surfaces retail's painter order hides with a small set of shared kernels
-  ([coplanar surfaces](#coplanar-surfaces-retails-ordering-model-the-ports-depth-policy)).
-- **Enhancements are layered on top and default on in the play hosts**:
-  enhanced lighting, the camera-occlusion fade, volumetric ground fog. Each
-  is pixel-identical to the faithful render when off.
+## Summary
+
+Retail geometry is drawn by the per-primitive dispatcher `FUN_80043390`. The
+table-driven renderer `FUN_8002735C` (60 GTE ops, descriptor table
+`DAT_8007326C`) and its sibling `FUN_80029888` run only when the drawn actor's
+`+0x42` / `+0x7A` is set, which only scripted scenes do
+([primitive handlers](#which-mesh-leaf-a-frame-actually-enters)).
+
+Shading follows retail by default. Nearly every primitive draws its TMD's baked
+colour word through the GTE depth cue, with no light source. The exception is
+the light-source rows (TMD group flags `0x10..=0x17`), which the dispatcher
+sends to its `NCCS` / `NCCT` handlers and which shade through the GTE light. The
+port does both on both hosts ([Lighting](#lighting)).
+
+Rasterisation does not follow retail by default. `Renderer::set_psx_mode` turns
+on the following:
+
+- the retail vertex snap (truncated onto the 320×240 grid, with its scanline texel row);
+- the GTE's [register limits](renderer/limits.md#the-gtes-register-limits) and [whole units](renderer/limits.md#whole-units-inside-the-limits);
+- the GPU's [integer interpolation](renderer-port/gpu-rules.md#the-gpus-own-interpolation);
+- each field and battle primitive's draw at its ordering-table link;
+- 15-bit dither and the GPU's 5-bit blend arithmetic.
+
+Affine UVs are unconditional, as in retail ([knobs](#rendering-knobs-what-is-faithful-what-is-a-choice)).
+None of these settings affects the simulation.
+
+The port adds no frustum cull, draw distance or LOD. It drops only what retail
+drops: cells outside the visible tile window at retail's framing, culled actors,
+and the per-primitive rejects. The clip volume holds the whole scene
+(`SCENE_FAR`) ([culling](#no-distance-culling-every-loaded-body-is-drawn)).
+
+Retail has no depth buffer and the port has one, so a small set of shared
+kernels resolves the coplanar surfaces that retail orders by drawing back to
+front ([coplanar surfaces](#coplanar-surfaces-retails-ordering-model-the-ports-depth-policy)).
+
+The enhancements (enhanced lighting, the camera-occlusion fade, volumetric
+ground fog) are applied on top of this, and each is pixel-identical to the
+faithful render when off.
 
 ### The retail frame
 
@@ -110,7 +121,9 @@ The topic pages under `docs/subsystems/renderer/`:
 | [Volumetric ground fog](renderer/ground-fog.md) | The volumetric ground fog knob. |
 | [The GTE math module](renderer/gte-math.md) | The port's GTE math, the retail libgte residue and the register-state emulator. |
 
-## Which mesh leaf a frame actually enters
+<a id="which-mesh-leaf-a-frame-actually-enters"></a>
+
+## Primitive handlers used in a frame
 
 - [Renderer: which mesh leaf a frame enters](renderer/mesh-leaf.md) - the mesh leaves, the `+0x42` writers and what a raised `+0x42` draws.
 
@@ -126,7 +139,9 @@ The topic pages under `docs/subsystems/renderer/`:
 
 - [Renderer: the TMD dispatch tables](renderer/dispatch.md) - the per-mode descriptor table, the per-prim dispatch table and the per-primitive helpers.
 
-## The shatter renderer (`FUN_80029888` + `FUN_80029DD8`)
+<a id="the-shatter-renderer-fun_80029888--fun_80029dd8"></a>
+
+## Shatter effect (`FUN_80029888` + `FUN_80029DD8`)
 
 - [Renderer: the shatter renderer](renderer/shatter.md) - `FUN_80029888` and `FUN_80029DD8`, the screen shatter.
 
@@ -140,7 +155,9 @@ Retail draws each TMD primitive's baked colour word through the GTE depth cue wi
 
 - [Renderer: other emitters, probes and the TMD pointer table](renderer/other-emitters.md) - the other SCUS-band emitters, the billboard projector, the on-screen probes, the 2D and HUD emitters and the TMD pointer table.
 
-## The field ground pass: two emitters, one gate
+<a id="the-field-ground-pass-two-emitters-one-gate"></a>
+
+## The field ground pass
 
 - [Renderer: the field ground pass](renderer/field-ground.md) - the two ground emitters, their buckets, the floor's depth test and the object-grid flags.
 
@@ -148,7 +165,9 @@ Retail draws each TMD primitive's baked colour word through the GTE depth cue wi
 
 - [Renderer: other emitters, probes and the TMD pointer table](renderer/other-emitters.md) - the other SCUS-band emitters, the billboard projector, the on-screen probes, the 2D and HUD emitters and the TMD pointer table.
 
-## On-screen probes: two tests that are not the same test
+<a id="on-screen-probes-two-tests-that-are-not-the-same-test"></a>
+
+## Visibility tests
 
 - [Renderer: other emitters, probes and the TMD pointer table](renderer/other-emitters.md) - the other SCUS-band emitters, the billboard projector, the on-screen probes, the 2D and HUD emitters and the TMD pointer table.
 
@@ -160,7 +179,9 @@ Retail draws each TMD primitive's baked colour word through the GTE depth cue wi
 
 - [Renderer: the battle per-actor draw and the drop shadows](renderer/battle-actor.md) - which bodies the battle per-actor draw reaches, rotted limbs, the ground shadow and the field drop shadow.
 
-## The field view matrix: where `TR` comes from
+<a id="the-field-view-matrix-where-tr-comes-from"></a>
+
+## The field view matrix
 
 - [Renderer: the field view matrix](renderer/view-matrix.md) - where `TR` comes from, the rotation's precision and camera-relative nodes.
 
@@ -183,14 +204,18 @@ Both hosts draw against an emulated 1024x512 VRAM page that the port uploads per
 - [Renderer: VRAM emulation in the port](renderer/vram.md) - the targeted VRAM upload and the engine-side shared blocks.
 - [Renderer: captured frames, the screen-space pass and the grade](renderer/vram-passes.md) - capturing a drawn frame, the screen-space ordering-table pass, the transition emitter, the texture window, the colour grade and colour space.
 
-## No distance culling: every loaded body is drawn
+<a id="no-distance-culling-every-loaded-body-is-drawn"></a>
+
+## Culling
 
 Every loaded body is drawn; what a frame loses is to back-face culling, the near rejects and the GPU and GTE limits.
 
 - [Renderer: culling and near rejects](renderer/culling.md) - no distance culling, stub meshes, back-face culling and the near rejects.
 - [Renderer: the GPU and GTE limits](renderer/limits.md) - the GPU polygon-size limit, whole units inside the limits and the GTE's register limits.
 
-## Coplanar surfaces: retail's ordering model, the port's depth policy
+<a id="coplanar-surfaces-retails-ordering-model-the-ports-depth-policy"></a>
+
+## Coplanar surfaces
 
 - [Renderer: coplanar surfaces](renderer/coplanar.md) - retail's ordering model and the port's depth policy for coplanar surfaces.
 
@@ -213,7 +238,9 @@ file holds two of the columns. Host-drift
 [tier 7](../tooling/host-drift.md#tier-7---render-kernels-same-draw-list-same-kernel-every-surface)
 is the gate that measures it.
 
-### The structural split: what a browser surface *can* share
+<a id="the-structural-split-what-a-browser-surface-can-share"></a>
+
+### Kernels a browser surface can share
 
 `engine-render` links wgpu, so neither `web-play` nor `web-viewer` can depend on it. Every kernel
 that lives there - `psx_dither`, `psx_blend`, `dyn_light`, the shadow half of
@@ -230,7 +257,9 @@ fragment half is one law written in two shading languages, and only a
 rendered frame from each host compares those
 ([host-drift.md](../tooling/host-drift/decisions-field-render.md#the-two-hosts-do-not-share-a-shading-law)).
 
-### Kernels expressed twice by intent
+<a id="kernels-expressed-twice-by-intent"></a>
+
+### Kernels implemented twice
 
 Three asymmetries are deliberate:
 
@@ -244,7 +273,9 @@ Three asymmetries are deliberate:
   [tier 6](../tooling/host-drift.md#tier-6---diagnostics-is-a-debug-draw-off-on-both-hosts)
   rule is only that an additive one needs a default-off twin.
 
-### Placement rotation is three angles on every surface
+<a id="placement-rotation-is-three-angles-on-every-surface"></a>
+
+### Placement rotation
 
 A `.MAP` object record carries three authored angles (`+0x08` pitch, `+0x0A`
 yaw, `+0x0C` roll), and retail composes all three as `Rx * Ry * Rz`
@@ -263,7 +294,9 @@ placements a quarter turn about X, `vozz` 31 of 119, `jouina` 21 of 103,
 `koin3` 17 of 63. Terrain-layer cells tilt more often than the placed layer:
 `retona` composes 56 tilted draws against 3 tilted placements. A surface that
 reads only the yaw loses those scenes.
-## Rendering knobs: what is faithful, what is a choice
+<a id="rendering-knobs-what-is-faithful-what-is-a-choice"></a>
+
+## Rendering knobs
 
 Each rendering knob is either the faithful behaviour or a labelled choice; the faithful mode stays bit-identical with the choices off.
 

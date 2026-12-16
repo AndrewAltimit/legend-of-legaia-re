@@ -31,6 +31,7 @@ mod battle_party_palette_retail_capture;
 mod battle_party_pose_live;
 mod battle_stage_live;
 mod bonus_drop_pool_disc;
+mod camera_relative_rays_retail_capture;
 mod cast_sequence_pairing;
 mod cd_input_parity;
 mod chapter1_frontier_ladder;

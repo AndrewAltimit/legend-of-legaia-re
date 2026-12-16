@@ -84,6 +84,19 @@ pub fn clip_rates_from_env(v: &str) -> Vec<(u8, u8)> {
         .collect()
 }
 
+/// The walk cursors over the clip's effect script `+0x1F5` and cue track
+/// `+0x1F6` a cast film's body seats carry as a fifth and sixth field
+/// (`slot:clip:cursor:rate:effect:cue`), as `(slot, effect, cue)`.
+pub fn clip_walks_from_env(v: &str) -> Vec<(u8, u8, u8)> {
+    v.split(',')
+        .filter_map(|e| {
+            let mut f = e.trim().split(':');
+            let slot = f.next()?.parse().ok()?;
+            Some((slot, f.nth(3)?.parse().ok()?, f.next()?.parse().ok()?))
+        })
+        .collect()
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -93,6 +106,10 @@ mod tests {
         let v = "0:0:71:1,1:0:112";
         assert_eq!(clip_rates_from_env(v), [(0, 1)]);
         assert_eq!(clip_cursors_from_env(v).len(), 2);
+        assert!(clip_walks_from_env(v).is_empty());
+        let v = "0:0:71:1:2:0,4:0:112:4:1:3";
+        assert_eq!(clip_rates_from_env(v), [(0, 1), (4, 4)]);
+        assert_eq!(clip_walks_from_env(v), [(0, 2, 0), (4, 1, 3)]);
     }
 
     #[test]

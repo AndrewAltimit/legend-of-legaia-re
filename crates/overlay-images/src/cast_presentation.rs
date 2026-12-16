@@ -43,7 +43,8 @@
 //! A straight-line constant propagation from the arm's entry to the site
 //! (branches are walked in address order, not followed), seeded with the
 //! function prologue's stack stores (the busy word `sp+0x38 = 1` several
-//! modules store as the fade kind). Loads of the scratchpad frame step
+//! modules store as the fade kind) and with the registers the switch leaves on
+//! that phase value's way to the arm. Loads of the scratchpad frame step
 //! `0x1F800393` and speed scalar `0x1F80037D` read as `1` and the normal
 //! scalar - the values an engine tick sees. A value the tracker cannot fold
 //! stays `None`, and a host fires only a fully resolved site.
@@ -81,6 +82,8 @@ pub const PART_POOL_WORDS: u32 = 0x80;
 /// parks the part in the first free word of [`PART_POOL`], which is how a
 /// later [`PART_POOL_FLUSH`] reaches it.
 pub const PART_POOL_SPAWN: u32 = 0x8005_0ED4;
+/// The part spawner a seat reaches outside the pool.
+const PART_DIRECT_SPAWN: u32 = 0x8002_1B04;
 /// `FUN_801D8DE8` (PROT 0898) - the battle HUD's screen-element spawner,
 /// `(element, mode)`: mode bit 0 clear raises the element on its glide from
 /// seat A, set unloads it.
@@ -386,6 +389,10 @@ pub struct CastPresentation {
     pub dispatches: Vec<PhaseDispatch>,
     pub sites: Vec<PresentationSite>,
     pub unplaced: Vec<UnplacedSite>,
+    /// The spawn records the image hands the pool wrapper `FUN_80050ED4`,
+    /// and those it hands `FUN_80021B04` straight ([`seated_records`]).
+    pub pooled: BTreeSet<u32>,
+    pub direct: BTreeSet<u32>,
 }
 
 impl CastPresentation {
@@ -406,21 +413,6 @@ impl CastPresentation {
             None => (self.dispatches.len() == 1).then(|| &self.dispatches[0]),
         };
         d.is_some_and(|d| d.holding.contains(&arm))
-    }
-
-    /// Every spawn record the image seats through the pool wrapper
-    /// ([`PresentationCall::PoolSpawn`]), placed on an arm or not: the parts
-    /// a [`PresentationCall::PoolFlush`] reaches.
-    pub fn pool_records(&self) -> BTreeSet<u32> {
-        let placed = self.sites.iter().map(|s| s.call);
-        let unplaced = self.unplaced.iter().map(|s| s.call);
-        placed
-            .chain(unplaced)
-            .filter_map(|c| match c {
-                PresentationCall::PoolSpawn { record } => record,
-                _ => None,
-            })
-            .collect()
     }
 
     /// Whether `body` is one of this image's phase switches.
@@ -830,6 +822,100 @@ fn walk_switch(
         }
     }
     arms
+}
+
+/// The constants and context pointers the code in `lo..load` leaves in the
+/// registers at `load`, the ones a switch may compare the phase against (PROT
+/// 0923 loads its first test's `0xB` ahead of the phase). A call forgets the
+/// temporaries, and a forward branch what it skips.
+fn prologue_temps(img: &Image, lo: u32, load: u32) -> [V; 32] {
+    let mut t = Tracker::new();
+    let mut skips: Vec<(u32, u32)> = Vec::new();
+    let mut call_slot = None;
+    let mut va = lo;
+    while va < load {
+        for &(from, to) in &skips {
+            if to == va {
+                guard_merge(img, &mut t, from, to);
+            }
+        }
+        let Some(i) = img.ins(va) else { break };
+        t.exec(&i);
+        if call_slot == Some(va) {
+            t.call_clobber();
+        }
+        if i.is_jal() || i.is_jalr() {
+            call_slot = Some(va + 4);
+        } else if i.is_branch() || i.is_j() {
+            let to = if i.is_j() {
+                i.jump_target()
+            } else {
+                i.branch_target()
+            };
+            if to > va + 8 && to <= load {
+                skips.push((va + 8, to));
+            } else if to <= va {
+                // A loop: what its body writes is not a constant after it.
+                guard_merge(img, &mut t, to.max(lo), va + 8);
+            }
+        }
+        va += 4;
+    }
+    for &(from, to) in &skips {
+        if to == load {
+            guard_merge(img, &mut t, from, to);
+        }
+    }
+    t.r.map(|v| match v {
+        V::C(_) | V::Ctx => v,
+        _ => V::Unk,
+    })
+}
+
+/// The tracker state with which phase value `phase` reaches `entry` through
+/// the switch that loads the phase at `load`: the one path the value takes,
+/// run from `seed` (which holds the value in the loaded register), delay
+/// slots included. `None` when a branch on the way does not fold or the path
+/// does not reach `entry`.
+fn switch_state(img: &Image, load: u32, phase: u8, entry: u32, seed: &Tracker) -> Option<Tracker> {
+    let mut t = seed.clone();
+    let reg = img.ins(load)?.rt();
+    t.r[reg] = V::C(u32::from(phase));
+    let mut pc = load + 4;
+    for _ in 0..256 {
+        if pc == entry {
+            t.clamp_window = None;
+            return Some(t);
+        }
+        let i = img.ins(pc)?;
+        if i.is_branch() {
+            let (V::C(a), V::C(b)) = (t.r[i.rs()], t.r[i.rt()]) else {
+                return None;
+            };
+            let a = a as i32;
+            let taken = match (i.op(), i.rt()) {
+                (0x04, _) => a == b as i32,
+                (0x05, _) => a != b as i32,
+                (0x06, _) => a <= 0,
+                (0x07, _) => a > 0,
+                (0x01, 0) => a < 0,
+                (0x01, 1) => a >= 0,
+                _ => return None,
+            };
+            t.exec(&img.ins(pc + 4)?);
+            pc = if taken { i.branch_target() } else { pc + 8 };
+        } else if i.is_j() || i.is_jr() {
+            t.exec(&img.ins(pc + 4)?);
+            // The `jr` of a jump table lands on the arm the table names.
+            pc = if i.is_j() { i.jump_target() } else { entry };
+        } else if i.is_jal() || i.is_jalr() {
+            return None;
+        } else {
+            t.exec(&i);
+            pc += 4;
+        }
+    }
+    None
 }
 
 /// Registers that hold `ctx + 0x279` (`addiu r, x, 0x279`) anywhere in the
@@ -1969,6 +2055,8 @@ pub fn decode(bytes: &[u8], own_end: usize) -> CastPresentation {
                 }
             }
         }
+        let load_reg = img.ins(d.load).map_or(0, |i| i.rt());
+        let temps = prologue_temps(&img, lo, d.load);
         // Decode every site of this function against its arm's linear run.
         for (&phase, &entry) in &d.arms {
             let want: BTreeSet<u32> = placed
@@ -1992,11 +2080,7 @@ pub fn decode(bytes: &[u8], own_end: usize) -> CastPresentation {
             // the arm's own phase on entry: PROT 0917 / 0928 store it as the
             // stage byte (`sb s1,0x278(a1)` at `0x801F6E90`, `sb a1,0x278(v0)`
             // at `0x801F6F1C`).
-            if let Some(li) = img.ins(d.load)
-                && li.op() == 0x24
-            {
-                seed.r[li.rt()] = V::C(u32::from(phase));
-            }
+            seed.r[load_reg] = V::C(u32::from(phase));
             // A chain narrowed to this phase one test short of its arm names
             // that test as the entry; its taken side is the arm's first
             // instruction (`PhaseDispatch::exact_arms`), entered through the
@@ -2010,22 +2094,24 @@ pub fn decode(bytes: &[u8], own_end: usize) -> CastPresentation {
                 (Some(i), Some(&exact)) if i.is_branch() && i.branch_target() == exact => exact,
                 _ => entry,
             };
-            // An arm the switch's chain branches into runs that branch's
-            // delay slot on the way in: PROT 0957's Thunder Storm enters arm
-            // 4 through `bne v0,zero,0x801F7048` with `lui a0,0x20` in its
-            // slot (`0x801F6AD4`), the high half of the armed wash colour
-            // the arm ORs `0x2020` into (`0x801F7050`).
-            let into: Vec<u32> = (d.load..entry)
-                .step_by(4)
-                .filter(|&va| {
-                    img.ins(va)
-                        .is_some_and(|i| i.is_branch() && i.branch_target() == entry)
-                })
-                .collect();
-            if let [b] = into[..]
-                && let Some(slot) = img.ins(b + 4)
-            {
-                seed.exec(&slot);
+            // The registers the switch itself leaves on the way to this
+            // value's arm: every constant a test or its delay slot loaded.
+            // PROT 0957's Thunder Storm enters arm 4 through `bne
+            // v0,zero,0x801F7048` with `lui a0,0x20` in its slot
+            // (`0x801F6AD4`), the high half of the armed wash colour the arm
+            // ORs `0x2020` into (`0x801F7050`); PROT 0965's arm 7 reads the
+            // frame step through `a1`, whose halves two slots of the chain
+            // load (`0x801F6AD8`, `0x801F6AE0`); PROT 0928's arm 3 stores the
+            // `2` the chain compared the phase against (`li t0,0x2`,
+            // `0x801F6A9C`).
+            let mut head = seed.clone();
+            for n in (1..16).chain([24, 25]) {
+                if n != load_reg {
+                    head.r[n] = temps[n];
+                }
+            }
+            if let Some(path) = switch_state(&img, d.load, phase, entry, &head) {
+                seed = path;
             }
             let entry = match img.ins(entry) {
                 Some(i) if i.is_j() => {
@@ -2206,7 +2292,66 @@ pub fn decode(bytes: &[u8], own_end: usize) -> CastPresentation {
         }
     }
     out.sites.sort_by_key(|s| (s.body, s.arm, s.va));
+    (out.pooled, out.direct) = seated_records(&img, own_end as u32);
+    // And the records a site loads through another register (PROT 0930's
+    // sparkle triples, patched through `s` registers and moved into `a2`).
+    let sites = out.sites.iter().map(|s| s.call);
+    let calls = sites.chain(out.unplaced.iter().map(|s| s.call));
+    out.pooled.extend(calls.filter_map(|c| match c {
+        PresentationCall::PoolSpawn { record } => record,
+        _ => None,
+    }));
     out
+}
+
+/// Every spawn record the image loads into `a2`, by the routine the load's
+/// run reaches first: the pool wrapper `FUN_80050ED4`, whose parts the flush
+/// `FUN_80050E74` halts, or `FUN_80021B04`, whose parts sit in no pool word.
+///
+/// Read forward from the load rather than back from the call, because the
+/// arms of a stager load their record and jump to one shared call: PROT
+/// 0930's arms 2, 5 and 6 meet at `0x801F8544`, where a scan of the sites
+/// names arm 6's record alone.
+fn seated_records(img: &Image, own_end: u32) -> (BTreeSet<u32>, BTreeSet<u32>) {
+    const A2: usize = 6;
+    let (mut pooled, mut direct) = (BTreeSet::new(), BTreeSet::new());
+    let end = img.base + own_end.min(img.bytes.len() as u32);
+    let mut high = None;
+    for va in (img.base..end).step_by(4) {
+        let Some(i) = img.ins(va) else { break };
+        if i.op() == 0x0F && i.rt() == A2 {
+            high = Some(u32::from(i.imm()) << 16);
+        }
+        let (0x09, A2, A2, Some(high)) = (i.op(), i.rs(), i.rt(), high) else {
+            continue;
+        };
+        let record = high.wrapping_add_signed(i.simm());
+        if !(img.base..end).contains(&record) {
+            continue;
+        }
+        // The load may sit in the delay slot of the transfer itself.
+        let mut pc = match img.ins(va.wrapping_sub(4)) {
+            Some(p) if p.is_jal() || p.is_j() => va - 4,
+            _ => va + 4,
+        };
+        for _ in 0..60 {
+            match img.ins(pc) {
+                Some(k) if k.is_jal() => {
+                    match k.jump_target() {
+                        PART_POOL_SPAWN => pooled.insert(record),
+                        PART_DIRECT_SPAWN => direct.insert(record),
+                        _ => false,
+                    };
+                    break;
+                }
+                Some(k) if k.is_j() => pc = k.jump_target(),
+                Some(k) if k.is_jr() || k.dest() == Some(A2) => break,
+                Some(_) => pc += 4,
+                None => break,
+            }
+        }
+    }
+    (pooled, direct)
 }
 
 /// How far back from a site [`site_guard`] looks for the branch it sits

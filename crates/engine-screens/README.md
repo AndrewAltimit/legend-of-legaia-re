@@ -89,7 +89,7 @@ nothing. This crate is the projection between them for:
 - the **screen-space primitive layers** (`screen_layers`): the frame's
   `under` / `over` PSX primitive lists, composed in one order for both hosts.
 
-## How a host uses it
+## Use from a host
 
 Build a [`ScreenInputs`](src/lib.rs) from the host's own holders - the scene
 `World`, the `MenuRuntime`, the font, the menu overlay's window table, the

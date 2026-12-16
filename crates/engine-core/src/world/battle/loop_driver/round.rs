@@ -543,7 +543,10 @@ impl World {
             // (`spells::committed_spell_casts`) passes the cast there: seat
             // the same figure, or a caster short of the price - Vahn's Ozma
             // on `party_basic_attack_vs_gobu_gobu` - drops to no action.
+            // The write leaves the readout `+0x174` on the state's figure, and
+            // the debit comes off both: Vahn's box reads `27 - 200`, wrapped.
             if self.battle.seed_mp_unpaid {
+                a.battle.mp_display.get_or_insert(a.battle.mp);
                 a.battle.mp = FILM_INJECT_MP;
             }
         }

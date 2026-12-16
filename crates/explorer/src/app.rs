@@ -283,6 +283,36 @@ pub(crate) fn transport_key(ui: &egui::Ui) -> Option<Transport> {
     })
 }
 
+/// The search field over a list, by the view it is in: the id its text field
+/// takes, and what [`search_keys`] looks for.
+pub(crate) fn search_id(view: &str) -> egui::Id {
+    egui::Id::new(("list search", view))
+}
+
+/// The keys in and out of `view`'s search field: Ctrl+F goes to it, and Down
+/// in it goes on to the list it filtered - the field gives up the keyboard,
+/// and the caller, told `true`, starts the list at its first match with the
+/// same press ([`list_step`] from nothing).
+pub(crate) fn search_keys(ui: &egui::Ui, view: &str) -> bool {
+    let id = search_id(view);
+    if ui.input_mut(|i| i.consume_key(egui::Modifiers::COMMAND, egui::Key::F)) {
+        ui.memory_mut(|m| m.request_focus(id));
+    }
+    let down = ui.memory(|m| m.has_focus(id)) && ui.input(|i| i.key_pressed(egui::Key::ArrowDown));
+    if down {
+        ui.memory_mut(|m| m.surrender_focus(id));
+    }
+    down
+}
+
+/// Esc in a search field clears it. egui takes the focus off the field
+/// before the frame runs, so the press shows as the focus lost.
+pub(crate) fn clear_on_escape(ui: &egui::Ui, field: &egui::Response, text: &mut String) {
+    if field.lost_focus() && ui.input(|i| i.key_pressed(egui::Key::Escape)) {
+        text.clear();
+    }
+}
+
 /// The list row an arrow, Page, Home or End key moves to from `cur`, when the
 /// frame has such a key and it moves. A nothing-selected list starts at its
 /// top. Rows beyond `last` do not exist.
@@ -2155,6 +2185,7 @@ impl App {
             let clear_w = if self.filter.is_empty() { 0.0 } else { 28.0 };
             let resp = ui.add(
                 egui::TextEdit::singleline(&mut self.filter)
+                    .id(search_id("archive"))
                     .hint_text("scene, place name, kind or index (Ctrl+F)")
                     .desired_width((ui.available_width() - clear_w - 16.0).max(80.0)),
             );
@@ -2166,17 +2197,7 @@ impl App {
             {
                 self.filter.clear();
             }
-            if ui.input_mut(|i| {
-                i.consume_shortcut(&egui::KeyboardShortcut::new(
-                    egui::Modifiers::COMMAND,
-                    egui::Key::F,
-                ))
-            }) {
-                resp.request_focus();
-            }
-            if resp.has_focus() && ui.input(|i| i.key_pressed(egui::Key::Escape)) {
-                self.filter.clear();
-            }
+            clear_on_escape(ui, &resp, &mut self.filter);
         });
         // The kinds this disc has, with how many entries each holds.
         let count = |kind: &str| {
@@ -2356,11 +2377,13 @@ impl App {
         // Keyboard: with no text field focused, the arrows, Page Up / Down,
         // Home and End walk the rows the search shows, opening a block and
         // scrolling to the entry as they go.
+        let from_search = search_keys(ui, "archive");
         let typing = ui.egui_wants_keyboard_input();
         if !typing && !visible.is_empty() {
             let cur = self
                 .explorer
                 .selected
+                .filter(|_| !from_search)
                 .and_then(|s| visible.iter().position(|&p| p == s));
             let last = visible.len() - 1;
             if let Some(k) = list_step(ui, cur, last) {
@@ -4424,7 +4447,10 @@ const KEYS: &[(&str, &str)] = &[
     ("F5", "play the open disc"),
     ("Shift+F5", "the game's options, keys and saves"),
     ("Ctrl+E", "save the view's texture, model, entry or frame"),
-    ("Ctrl+F, Esc", "search the archive, clear the search"),
+    (
+        "Ctrl+F, then Down or Esc",
+        "search the list, go to the first match or clear",
+    ),
     ("Ctrl+Tab, Ctrl+PgDn", "next preview tab"),
     ("Ctrl+Shift+Tab, Ctrl+PgUp", "previous preview tab"),
     (
@@ -5186,6 +5212,49 @@ mod layout_tests {
             frame(&[egui::Key::F24]);
         }
         assert_eq!(focused(), button.get(), "Esc hands the focus back");
+    }
+
+    /// Ctrl+F goes to the search field; Down leaves it for the list and
+    /// steps the list with the same press.
+    #[test]
+    fn down_in_the_search_steps_the_list_it_filtered() {
+        let ctx = egui::Context::default();
+        let mut text = "rim".to_string();
+        let mut frame = |key: Option<(egui::Key, egui::Modifiers)>| {
+            let mut input = egui::RawInput::default();
+            if let Some((key, modifiers)) = key {
+                input.events.push(egui::Event::Key {
+                    key,
+                    physical_key: None,
+                    pressed: true,
+                    repeat: false,
+                    modifiers,
+                });
+            }
+            let mut stepped = None;
+            let _ = ctx.run_ui(input, |ui| {
+                let from = search_keys(ui, "test");
+                assert_eq!(from, key.is_some_and(|k| k.0 == egui::Key::ArrowDown));
+                if !ui.egui_wants_keyboard_input() {
+                    stepped = list_step(ui, None, 4);
+                }
+                let field = ui.add(egui::TextEdit::singleline(&mut text).id(search_id("test")));
+                clear_on_escape(ui, &field, &mut text);
+            });
+            (stepped, text.clone())
+        };
+        let focused = || ctx.memory(|m| m.has_focus(search_id("test")));
+        frame(None);
+        frame(Some((egui::Key::F, egui::Modifiers::COMMAND)));
+        frame(None);
+        assert!(focused(), "Ctrl+F goes to the field");
+        let down = Some((egui::Key::ArrowDown, egui::Modifiers::NONE));
+        assert_eq!(frame(down), (Some(0), "rim".into()), "steps the list");
+        assert!(!focused());
+        frame(Some((egui::Key::F, egui::Modifiers::COMMAND)));
+        frame(None);
+        let (_, left) = frame(Some((egui::Key::Escape, egui::Modifiers::NONE)));
+        assert_eq!(left, "", "Esc clears the search");
     }
 
     #[test]

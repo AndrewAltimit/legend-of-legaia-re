@@ -1,7 +1,7 @@
 <header class="page-header">
   <div class="breadcrumb"><a href="../index.html">home</a> &middot; <a href="index.html">subsystems</a> &middot; audio</div>
   <h1>Audio</h1>
-  <p class="lede">How Legaia makes sound. The town theme that starts when you step through a gate, the clang of a sword hit and the shout a character gives when an art lands each take a different road to the PlayStation's sound chip: music is a MIDI-like score played through a sampled instrument bank, effects are one-shot samples keyed on a voice, and voices are streamed straight off the CD. This page follows the three roads; the library catalogues and the port's audio model are on <a href="audio-internals.html">audio internals</a>.</p>
+  <p class="lede">Legend of Legaia produces sound in three ways. Music is a MIDI-like score played through a sampled instrument bank. Sound effects are short samples played on individual voices of the sound chip. Character voices and movie soundtracks are streamed from the CD. This page describes the three paths, how a scene or a fight selects its music, and how effects are triggered. The library catalogues and the port's audio model are on <a href="audio-internals.html">audio internals</a>, and measurements of individual scenes are on <a href="audio-case-notes.html">audio case notes</a>.</p>
 </header>
 
 <section class="doc-section" id="at-a-glance">
@@ -17,7 +17,7 @@
 </section>
 
 <section class="doc-section" id="how-it-works">
-  <h2>Three roads to the speaker</h2>
+  <h2>Overview</h2>
   <figure class="diagram">
     <svg viewBox="0 0 860 330" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="Three sound paths. Music: a scene script names a track id, the BGM poller turns it into a PROT entry, the entry's VAB is uploaded and its SEQ score opened, and Sony's sequencer keys SPU voices. Effects: an actor or script names a cue id, the 8-byte descriptor names a VAB slot by its category byte, and the voices are keyed directly. Voice: an art, strike or movie requests a CD-XA clip; the CD drive decodes it and it enters the mixer from the CD input, never touching the 24 voices.">
       <defs><marker id="au-arrow" class="dg-arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0,0 L10,5 L0,10 z"/></marker></defs>
@@ -70,36 +70,51 @@
       <path class="dg-edge" d="M170 268 L188 268" marker-end="url(#au-arrow)"/>
       <path class="dg-edge" d="M340 268 L358 268" marker-end="url(#au-arrow)"/>
       <path class="dg-edge" d="M510 268 L708 268" marker-end="url(#au-arrow)"/>
-      <text class="dg-edge-label" x="610" y="260" text-anchor="middle">CD input - skips the voices</text>
+      <text class="dg-edge-label" x="610" y="260" text-anchor="middle">CD input</text>
     </svg>
-    <figcaption>Music and effects both end as SPU voice key-ons, from different banks; streamed CD-XA audio never touches the 24 voices and enters the mix from the CD input. That is why a port that wires up only the SPU stays silent when a character shouts.</figcaption>
+    <figcaption>The three sound paths. Music and effects both play on SPU voices, from different banks. CD-XA audio enters the mix through the CD input and uses none of the 24 voices, so a port needs a separate path for it.</figcaption>
   </figure>
-  <p>The SPU cannot be driven from main RAM directly; games go through Sony's <strong>libsnd</strong> (sequencer playback) and <strong>libspu</strong> (voices and registers). Legaia links both statically, so they are part of the game binary and can be traced and named like any other code. Legaia's own layer above them is small: two loaders, one bank installer, one SFX helper, one BGM poller and one CD-XA clip player.</p>
+  <p>Games control the SPU through two Sony libraries, <strong>libsnd</strong> (sequencer playback) and <strong>libspu</strong> (voices and registers). Legaia links both statically, so they are part of the game binary and can be traced like any other code. Legaia's own layer above them consists of two loaders, one bank installer, one SFX helper, one BGM poller and one CD-XA clip player.</p>
+  <p>Terms used on this page:</p>
+  <dl class="kv terms">
+    <dt>Key on, key off</dt><dd>To start or release a note on an SPU voice.</dd>
+    <dt>Cue</dt><dd>A numbered request to play a sound effect or a voice clip.</dd>
+    <dt>Bank, slot</dt><dd>A bank is a VAB file: samples plus their tuning and envelope data. Resident banks are held in numbered slots.</dd>
+    <dt>Side-band bank</dt><dd>A bank that a scene script loads in addition to the music's own bank.</dd>
+    <dt>Vsync</dt><dd>One display refresh, a sixtieth of a second.</dd>
+  </dl>
 </section>
 
 <section class="doc-section" id="bgm-dispatch" data-doc-sub="which-track-a-scene-plays">
-  <h2>Music: which track plays</h2>
-  <p>Walk into Rim Elm and the town theme starts; walk into a fight and the battle theme takes over. Nothing in the executable maps a place to a tune. The scene's own script says &ldquo;play track 2016&rdquo; through field-VM op <code>0x35</code>, and a per-frame poller turns that id into a disc entry by arithmetic - the archive is the table.</p>
+  <h2>Music selection</h2>
+  <p>The scene's script selects its music. Field VM op <code>0x35</code> names a track id, such as 2016, and a routine that runs every frame (the BGM poller) converts the id to a disc entry by arithmetic. The executable has no table that maps places to tracks.</p>
   <ul class="bullets">
-    <li id="a-scene-local-id-loads-a-fallback-track-not-a-scene-bank"><strong>Global ids (&ge; 2000)</strong> are offsets into the shared <code>music_01</code> bank: id <code>2000 + i</code> is sound-test track <code>i</code>, loaded from extraction entry <code>988 + i</code>. Scene-local ids (&lt; 2000) only feed the &ldquo;did the track change&rdquo; test - the load itself is overwritten with a global slot, so every scene that starts music picks a global track.</li>
-    <li><strong>The curated entry map is piecewise, the resolver is not.</strong> The curated list puts track <code>i</code> at extraction <code>988 + i</code> for <code>i &le; 67</code> and <code>990 + i</code> above, skipping 1056 / 1057; the resolver loads <code>988 + i</code> throughout, so from track 68 the two disagree (<a href="../reference/music-tracks.html">music tracks</a>).</li>
-    <li><strong>Each track carries its own instruments.</strong> An entry is a chunk header, a <code>pBAV</code> bank, then a <code>pQES</code> score; playing it uploads <em>that entry's</em> VAB. A scene's own sound stream is never its music.</li>
-    <li><strong>Re-selecting the playing track is a no-op</strong>, so walking between two rooms that name the same theme never restarts it.</li>
+    <li id="a-scene-local-id-loads-a-fallback-track-not-a-scene-bank"><strong>Track ids.</strong> Global ids (&ge; 2000) are offsets into the shared <code>music_01</code> bank: id <code>2000 + i</code> is sound-test track <code>i</code>, loaded from extraction entry <code>988 + i</code>. Scene-local ids (&lt; 2000) are used only to test whether the track changed. The load itself is overwritten with a global slot, so every scene that starts music uses a global track.</li>
+    <li><strong>Curated track list.</strong> The curated list places track <code>i</code> at extraction <code>988 + i</code> for <code>i &le; 67</code> and <code>990 + i</code> above, skipping 1056 / 1057. The game's resolver uses <code>988 + i</code> throughout, so the two disagree from track 68 (<a href="../reference/music-tracks.html">music tracks</a>).</li>
+    <li><strong>Instruments.</strong> Each entry contains a chunk header, a <code>pBAV</code> bank and a <code>pQES</code> score. Playing a track uploads that entry's bank. A scene's own sound stream is never its music.</li>
+    <li><strong>Repeated selection.</strong> Selecting the track that is already playing does nothing, so walking between two rooms with the same track does not restart it.</li>
   </ul>
-  <h3 id="track-swap">Changing track on cue</h3>
-  <p>A cutscene can choose the exact beat the outgoing score dies on. The poller walks a short ladder - wait for the CD, let the load settle for 30 frames, tear down the old track unless the script owns the swap, load, install the score, latch - and coordinates with the script through one sound-flag word. A swap started by sub-op 9 keeps the old track playing until the script commits it with sub-op <code>0xA</code>. The &ldquo;wait for the CD&rdquo; steps wait on whatever the drive is reading, usually the field's quiet pre-load of the party's battle files, so a swap that starts behind one of those reads runs a frame or more later; the port runs one drive model for the swap, the bank loads and the scene changes alike. The flag bits are on <a href="audio-internals.html#swap-handshake">internals</a>.</p>
+  <h3 id="track-swap">Track changes</h3>
+  <p>To change track, the poller waits for the CD, waits 30 frames for the load to settle, stops the old track unless the script controls the swap, loads the new entry, installs the score and records the new id. It coordinates with the script through one sound-flag word (<a href="audio-internals.html#swap-handshake">flag bits</a>). A swap started by sub-op 9 keeps the old track playing until the script commits it with sub-op <code>0xA</code>, so a cutscene can choose the moment the old track stops.</p>
+  <p>The CD waits apply to whatever the drive is reading, usually the field's background load of the party's battle files. A swap that starts behind one of those reads runs a frame or more later. The port uses one drive model for the swap, the bank loads and the scene changes.</p>
   <ul class="bullets">
-    <li id="the-control-words-stop-pause-replay"><strong>Stop, pause, replay.</strong> Sub-op 2 <em>stops</em> the track (notes cut, cursor back to the start), sub-op 3 <em>pauses</em> it (the sequence&rsquo;s volume goes to <code>0</code> first, so its notes cut at once, then they key off; cursor kept) and sub-op 4 <em>replays</em> it from its first event, at the header&rsquo;s tempo: an inn stay&rsquo;s replay keys its first chord sixteen vsyncs on, as a fresh start does.</li>
-    <li><strong>Hard cuts.</strong> Retail never cross-fades between tracks: the old sequence is closed, its notes keyed off and every voice it owns put to silence (<code>SsSeqClose</code> opens with the sequence-volume walk at level zero), so its release tails do not ring under the new one, which starts that instant. A slow release still running when the new score attaches sounds again: the close leaves the voice records' owner, the new score opens on the same slot, and its attach's sequence-volume walk rebuilds every record that owner holds through the new bank (a retail track <code>2020</code> to <code>2001</code> poke brings two of <code>2020</code>'s notes back for about <code>80</code> vsyncs). The port hands the closed sequence's records to the next one.</li>
-    <li id="movies-and-the-score"><strong>Movies leave the score alone.</strong> The movie player never touches the sequencer: a score the script left sounding keeps playing under the movie's audio, and one it stopped stays silent. Only the title attract stops the title theme, and the title screen restarts it from the top.</li>
-    <li><strong>A door fades the old score under its load.</strong> Through a door that restarts the music, retail&rsquo;s field init ramps the old score down as the map reads (about 107 vsyncs), closes it only after its load floor, and reads the new track after that. In the retail-faithful mode, where the port holds the frame for the same load, it fades and closes on the same clock (a film of <code>korout</code> into <code>kor</code> reads the same volume steps on both sides); with instant loads the fade is a 30&nbsp;ms one. The new track opens one bank read ahead of the first frame on both. The first door after a pause menu or a shop takes 45 vsyncs longer, because the field init reads the player pack again before it does anything else, and the old score stays at full for that read.</li>
-    <li><strong>The silent dawn.</strong> <code>town01</code> starts its theme and, while a <a href="../reference/glossary.html#t-story-flag">story flag</a> is clear, stops it at once (sub-op 2); the opening cutscene's own sub-op 9 brings it in.</li>
+    <li id="the-control-words-stop-pause-replay"><strong>Stop, pause, replay.</strong> Sub-op 2 stops the track: its notes are cut and the cursor returns to the start. Sub-op 3 pauses it: the sequence&rsquo;s volume is set to <code>0</code>, which cuts the notes at once, then they are keyed off and the cursor is kept. Sub-op 4 replays it from its first event at the header&rsquo;s tempo.</li>
+    <li><strong>Old track.</strong> Retail does not cross-fade between tracks. The old sequence is closed, its notes are keyed off and every voice it owns is silenced (<code>SsSeqClose</code> starts by setting the sequence volume to zero), so its release tails do not continue under the new track, which starts immediately. A slow release that is still running can become audible again when the new score attaches (<a href="audio-case-notes.html#release-after-swap">example</a>).</li>
+    <li id="movies-and-the-score"><strong>Movies.</strong> The movie player does not use the sequencer. Music left playing by the script continues under the movie's audio. The title attract movie is the exception: it stops the title theme, and the title screen restarts it from the beginning.</li>
+    <li><strong>Doors.</strong> When a door leads to a scene with different music, retail&rsquo;s field init fades the old track while the map loads, closes it and then reads the new one. The port follows the same timing in its retail-faithful mode and uses a 30&nbsp;ms fade when loads are instant (<a href="audio-case-notes.html#door-fade">measurements</a>).</li>
   </ul>
+  <h3 id="battle-sound-set" data-doc-sub="the-battle-sound-set-picks-the-fights-track">Battle music</h3>
+  <p>The field script also selects the music of a fight. Op <code>0x35</code> sub-op 7 stores a <em>battle sound set</em> number (its operand read as a signed halfword, or <code>-1</code> when the operand&rsquo;s high byte is <code>0xFF</code>), and the scene's map init sets it to zero on every entry. The battle intro reads it:</p>
+  <ul class="bullets">
+    <li>A set <code>N &ge; 0</code> loads battle bundle <code>0x36F + N</code> and starts its score.</li>
+    <li>A set of <code>-1</code> loads nothing and leaves the current music playing. A boss fight uses this to keep the theme its cutscene has just started.</li>
+  </ul>
+  <p>Each bundle of the battle bank carries a byte-identical copy of one <code>music_01</code> score.</p>
 </section>
 
 <section class="doc-section" id="sfx">
   <h2>Sound effects</h2>
-  <p>A menu blip, a chest, a sword clang: each is one 8-byte descriptor, and the actor or script that wants the sound just names its id. The static table holds 100 descriptors; ids at or above <code>0x200</code> come from a runtime bank instead - in battle, <code>bse.dat</code>.</p>
+  <p>Each sound effect is described by one 8-byte descriptor, and the actor or script that plays it supplies the descriptor's id. The static table holds 100 descriptors. Ids at or above <code>0x200</code> come from a bank loaded at run time, which in battle is <code>bse.dat</code>.</p>
   <div class="byte-map">
     <div class="bm-cell"><span class="bm-off">+0</span><span class="bm-name">program</span><span class="bm-size">u8</span></div>
     <div class="bm-cell"><span class="bm-off">+1</span><span class="bm-name">tone / region base</span><span class="bm-size">u8</span></div>
@@ -109,241 +124,29 @@
     <div class="bm-cell bm-dim" style="--w:3"><span class="bm-off">+5</span><span class="bm-name">unused (zero)</span><span class="bm-size">3 bytes</span></div>
   </div>
   <ul class="bullets">
-    <li><strong>Trigger.</strong> Move-VM and field-VM opcodes write a sound id and a voice into the actor; the actor tick fires the SFX helper on a one-shot pulse or a staged continuous cue, keying one voice per descriptor count.</li>
-    <li><strong>The field and the pause menu key two voices.</strong> The cue drainer (<code>FUN_80016B6C</code>) limits a cue to the two one-shot voices 23 and 22 in game mode 3, the field (the overworld&rsquo;s too), and in <code>0x17</code>, the card mode a pause menu runs in. A cue whose descriptor asks for more passes keeps two of them there, as the port does on <a href="../reference/glossary.html#t-host">both hosts</a>; elsewhere it keys them all.</li>
-    <li><strong>The cue names its own bank.</strong> Before looking the program up, the voice programmer switches libsnd's current bank to the slot the category byte names - so a cue never plays out of the scene's music bank. Layout and the category &rarr; slot &rarr; PROT map: <a href="../formats/sfx-table.html">sfx table</a>.</li>
-    <li><strong>Every battle command press blips.</strong> The command flow rings its cues through the dispatcher <code>FUN_8004FCC8</code>, which stores <code>id - 1</code> for an id below <code>0x40</code>: a commit, a cursor step and a cancel or refused arm each key one descriptor lower than the id the flow names.
-      <ul class="bullets">
-        <li><strong>List windows.</strong> The item and magic windows are list windows, and the shared list kernel rings their cues itself: a step sounds even when the hand has nowhere to go, a page flip only when the page turns, and a greyed row buzzes.</li>
-        <li><strong>Arts entry and the ring.</strong> An arrow typed into the arts entry sounds a commit, and the ring answers a refused arm with the cancel cue, the magic arm of a member with no Ra-Seru included.</li>
-        <li><strong>In the port.</strong> The port derives one blip a frame from each surface&rsquo;s state before and after its input, and both hosts drain it through the session&rsquo;s audio director.</li>
-      </ul>
-    </li>
-    <li id="sustained-cues-loop-until-the-teardown-releases-them"><strong>A sustained cue loops until something releases it.</strong> A descriptor with bit <code>0x20</code> keys a looping sample on voices from 7 up, and nothing in the voice ends it. The teardown <code>FUN_80017910</code> keys those voices off; it runs at every mode entry, at a battle actor&rsquo;s clip commit when the clip changes, in the defeat fade of a monster seat, and from the sound test&rsquo;s &ldquo;stop all&rdquo;. So a monster&rsquo;s looping attack sound ends on the frame its next clip commits, and a struck seat&rsquo;s flinch, knockdown and return to idle are clip commits too. The port raises the release in call order with the cue writes, so it runs ahead of that frame&rsquo;s new cues.</li>
+    <li><strong>Trigger.</strong> Move-VM and field-VM opcodes write a sound id and a voice into the actor. The actor tick calls the SFX helper for a one-shot pulse or a staged continuous cue, which keys on the number of voices given by the descriptor.</li>
+    <li><strong>Voice limit.</strong> In game mode 3 (the field and the overworld) and mode <code>0x17</code> (the card mode a pause menu runs in), the cue drainer (<code>FUN_80016B6C</code>) limits a cue to the two one-shot voices 23 and 22, as the port does on <a href="../reference/glossary.html#t-host">both hosts</a>. In other modes all the descriptor's voices are used.</li>
+    <li><strong>Bank.</strong> The voice programmer switches libsnd's current bank to the slot named by the category byte before it looks up the program, so a cue never uses the scene's music bank. The layout and the category &rarr; slot &rarr; PROT map are on <a href="../formats/sfx-table.html">sfx table</a>.</li>
+    <li id="sustained-cues-loop-until-the-teardown-releases-them"><strong>Sustained cues.</strong> A descriptor with bit <code>0x20</code> plays a looping sample on voices from 7 up, which continues until the teardown <code>FUN_80017910</code> keys it off. The teardown runs at every mode entry, when a battle actor&rsquo;s clip commit changes the clip, in the defeat fade of a monster seat, and from the sound test&rsquo;s &ldquo;stop all&rdquo;. A monster&rsquo;s looping attack sound therefore ends on the frame its next clip commits. A struck seat&rsquo;s flinch, knockdown and return to idle are clip commits too. The port raises the release in call order with the cue writes, ahead of that frame&rsquo;s new cues.</li>
   </ul>
-  <details class="disclosure">
-    <summary>History: &ldquo;a cue plays out of the scene's music VAB&rdquo;</summary>
-    <div class="disclosure-body"><p>The current-bank globals are shared with the sequencer, so a <a href="../reference/glossary.html#t-save-state">save state</a> sampled after a BGM note holds the music bank. That artefact produced the earlier reading; the program-change call inside the voice programmer is what selects the bank per cue.</p></div>
-  </details>
-</section>
-
-<section class="doc-section" id="banks">
-  <h2>Sound banks and their slots</h2>
-  <p>An instrument bank (VAB, format on <a href="../formats/vab.html">vab</a>) is a set of samples plus the tuning and envelope data that makes them instruments. Legaia keeps several resident at once, each parked in a numbered slot. One installer opens every bank; its argument is the same category byte the SFX descriptors carry.</p>
-  <div class="table-wrap">
-  <table class="data-table">
-    <thead><tr><th>Slot</th><th>Bank</th><th>Installed by</th></tr></thead>
-    <tbody>
-      <tr><td>0</td><td>PROT 0868 system bank (the shared UI cues)</td><td>resident from boot</td></tr>
-      <tr><td>1</td><td>the current track's own VAB (<code>music_01</code>)</td><td>the BGM poller</td></tr>
-      <tr><td>2</td><td>PROT 0869 battle class-2 bank (0875 with Terra on party seat 1); a minigame's own bank in fishing, slots and dance</td><td>battle loader, minigame inits</td></tr>
-      <tr><td>3</td><td>a <code>vab_01</code> side-band bank</td><td>the BGM poller</td></tr>
-      <tr><td>6</td><td>PROT 0876 field bank</td><td>field init</td></tr>
-      <tr><td>7 / 8</td><td>the active battle's two <code>monster.snd</code> banks</td><td>monster bank loader</td></tr>
-      <tr><td>11</td><td>PROT 0889 reward bank</td><td>victory spoils</td></tr>
-    </tbody>
-  </table>
-  </div>
+  <h3 id="menu-sounds">Battle menu sounds</h3>
+  <p>The command flow plays its cues through the dispatcher <code>FUN_8004FCC8</code>, which stores <code>id - 1</code> for an id below <code>0x40</code>. A commit, a cursor step and a cancel or refused arm therefore each use the descriptor one below the id in the code.</p>
   <ul class="bullets">
-    <li><strong>Slots 2 and 6 are one physical bank in two modes.</strong> They share a header buffer and an SPU address: the field init loads 0876 into slot 6, and battle init closes it before the battle loader fills slot 2. That is why retail needs no extra SPU room for field cues.</li>
-    <li><strong>Monster banks</strong> come from one packed file, <code>monster.snd</code>, with a per-monster TOC of sector ranges. Its tail clips are the party's <em>victory-pose voice lines</em>: the spoils routine picks a pose tier from the actor's HP (a status forces the weakest pose) and plays that character's clip.</li>
-    <li><strong>A side-band sample can outlive its bank&rsquo;s place.</strong> Slot 3 has its own base on retail, so a one-shot it is still playing when the next track loads plays out. In the port a long track can overrun that span; a voice still reading it follows the bank onto its re-staged copy at the same offset, and a voice nothing re-stages is cut once the frame&rsquo;s sound routing ends. Before that, a voice left on the old span read the new track&rsquo;s instruments, and a looped one held for good: after the Caruban fight on Mt. Rikuroa players heard a horn loop over the scene.</li>
-  </ul>
-</section>
-
-<section class="doc-section" id="battle-voice">
-  <h2>Battle voices: shouts and grunts</h2>
-  <p>When Vahn lands a Somersault he shouts. That shout is not an SPU sample - it is a short CD-XA clip streamed off the disc, picked at random from a small per-character channel pool so it does not repeat back to back.</p>
-  <div class="table-wrap">
-  <table class="data-table">
-    <thead><tr><th>Cue</th><th>Source</th><th>When</th></tr></thead>
-    <tbody>
-      <tr><td>Arts shout</td><td><code>XA2.XA</code> Vahn, <code>XA4.XA</code> Noa, <code>XA6.XA</code> Gala (16-channel mono banks)</td><td>as an art's staged animation starts; a second trigger fires from the animation's cue track mid-clip</td></tr>
-      <tr><td>Grunt</td><td><code>XA30</code> clip <code>0x1D</code>, character-spaced channel</td><td>a melee strike the defender <em>blocks</em>; a strike that lands a flinch or knockdown is silent here</td></tr>
-      <tr><td>Impact sting</td><td>cue <code>0x10C</code> through the cue router - an <code>XA27</code> voice leg for a party target, an element-tinted ring for a monster</td><td>the same melee routine's second emission</td></tr>
-      <tr><td>Victory line</td><td>tail clips of <code>monster.snd</code></td><td>the spoils screen (see <a href="#banks">banks</a>)</td></tr>
-    </tbody>
-  </table>
-  </div>
-  <p>Cue tables: <code>legaia_art::arts_voice</code>. The CD contract shows up as two timing behaviours a port has to keep: the shout trails its clip install by roughly 150 ms, and a new request while a clip is sounding replaces it - there is one drive, and the shout site does not wait for it to be free.</p>
-</section>
-
-<section class="doc-section" id="xa">
-  <h2>CD-XA streaming <span class="tag tag-done">Confirmed</span></h2>
-  <p>Cutscene audio and voice clips are streamed CD-XA: the drive plays them directly, interleaved with video sectors, without the CPU or the SPU voices in the loop. <code>crates/xa</code> decodes the 4-bit ADPCM bit-exactly against an external lossless reference; the demuxer splits raw 2352-byte sectors by <code>(file, channel)</code>, which a 2048-byte ISO view strips. Format on <a href="../formats/xa.html">xa</a>.</p>
-  <p>Two stages sit between the decoded PCM and the speaker.</p>
-  <ol class="bullets">
-    <li id="the-cd-decoders-rate-converter"><strong>Rate conversion.</strong> The CD decoder converts 37.8 kHz to 44.1 kHz with a fixed 29-tap "zig-zag" filter (seven outputs per six inputs), which passes the band at about 0.906 and suppresses the image a linear interpolator would leave. Which input sample releases each group of seven is a phase the hardware leaves unset; the port takes the one Mednafen's recordings hold, a group after each clip's 5th, 11th, 17th sample.</li>
-    <li><strong>CD-input volume.</strong> The SPU scales the stream by its CD-input volume. Every voice cue starts at register <code>0x75EA</code> (libsnd level 117, about 0.921), set by the clip player's CD callback once the drive starts reading, while a movie plays at full scale.</li>
-  </ol>
-  <p>A cue does not keep that level through a change of the game's audio level. The frame driver hands each change to a routine that first resets the CD input to full scale, so a summon whose duck (its dip in audio level) is still ramping when its voice starts plays the rest of the line at full CD volume. The port runs both stages and lifts a sounding clip on every level step.</p>
-  <details class="disclosure">
-    <summary>History: the &ldquo;non-standard interleave&rdquo; reading</summary>
-    <div class="disclosure-body"><p>An earlier reading had most XA sound groups failing validation and inferred a bespoke interleave. That was Form-1 truncation damage in the old extractor, not the format. See <a href="../reference/re-do-not-re-walk.html">do-not-re-walk</a>.</p></div>
-  </details>
-
-  <p>An enemy's swing already sounds as it should. Given the same swings and the same dice as a recording of the original, nearly every fight we measured puts each swing, block or flinch voice and impact sound in the same place. Two fights sound different because they deal different hands, not because a sound is wrong. Glare's landing sound and its Stone come at the moment the stare lands, about two seconds before the cast ends. A heal's voice waits for the monster's idle animation to finish, so how soon you hear it depends on where that loop stood.</p>
-
-  <h3 id="summon-voice-timing">When a summon's voice is heard</h3>
-  <p>A summon's voice waits for its module (the per-spell code that runs the cast). The line is called on one step of the cast, after the module has parked the drive and polled it, so Theeder's line comes about two seconds after the cast begins and Juggernaut's almost at once.</p>
-  <p>That seek usually queues behind one the battle had just issued for the caster's fanfare, and the game loop stops until the earlier one ends. The port runs the drive on the same seek law, which brings Orb's and Swordie's lines within a few frames of retail's (<a href="cast-module.html#voice">the seek-then-poll sequence</a>).</p>
-  <p>The drive then takes its own time: under mednafen about 77&nbsp;ms with the head already in the clip's file and 371&nbsp;ms from the next file along, plus one sector for each channel the clip sits into the file. No console has been timed.</p>
-  <p>One line starts partway into its file: the clip player moves Plasma Strike's request sixteen sectors in, a special case written into the player itself, so Lu Delilas's line skips a tenth of a second that every other line plays from the top. The port reads the clip from the same sector.</p>
-  <p>Before each battle action the game moves the disc head to the file holding that fighter's voice, and the action waits until the head arrives. On a console that takes a few tenths of a second, most of it hidden behind the previous action's wind-down. The port moves a modelled head the same way and waits on it, so an action starts when a console's would.</p>
-  <p>Which line is spoken can depend on the caster or on the module's branch:</p>
-  <ul class="bullets">
-    <li>Enemies with shared spell code pick their line by who is casting: only Zora speaks Zora's line over Glare.</li>
-    <li>A module can also pick by its own branch: Call Wave speaks its own line, not Big Wave's, which shares its image.</li>
-  </ul>
-</section>
-
-<section class="doc-section" id="scene-entry">
-  <h2>What a cold scene entry owes</h2>
-  <p>Music does not start because a scene loads. It starts because the scene's entry script reaches op <code>0x35</code>, and the id it names reaches a director that knows the track carries its own instruments. Anything that drops the engine into a scene from cold - both play hosts and every headless driver - owes the same three steps in this order, and each one is separately load-bearing.</p>
-  <figure class="diagram">
-    <svg viewBox="0 0 860 300" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="Sequence across five lanes: host, world and field VM, scene router, BGM director, mixer. Step 1, the host seeds the free-roam story baseline on the world. Step 2, the host enters the field live, which installs the field record. The entry script then runs op 0x35 sub-op 1 with a global id, the world raises a BGM event to the router, and step 3, the router calls the director's owned-VAB start with the music bank entry's bytes. The director uploads that entry's VAB and attaches its sequencer on the mixer.">
-      <defs><marker id="au-seq-arrow" class="dg-arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0,0 L10,5 L0,10 z"/></marker></defs>
-      <rect class="dg-node" x="20" y="14" width="130" height="38" rx="5"/><text class="dg-label" x="85" y="38">host / driver</text>
-      <rect class="dg-node" x="192" y="14" width="140" height="38" rx="5"/><text class="dg-label" x="262" y="38">world + field VM</text>
-      <rect class="dg-node" x="374" y="14" width="130" height="38" rx="5"/><text class="dg-label" x="439" y="38">scene router</text>
-      <rect class="dg-node" x="546" y="14" width="130" height="38" rx="5"/><text class="dg-label" x="611" y="38">BGM director</text>
-      <rect class="dg-node-accent" x="718" y="14" width="122" height="38" rx="5"/><text class="dg-label" x="779" y="38">mixer</text>
-      <path class="dg-edge-dim" d="M85 52 L85 288"/>
-      <path class="dg-edge-dim" d="M262 52 L262 288"/>
-      <path class="dg-edge-dim" d="M439 52 L439 288"/>
-      <path class="dg-edge-dim" d="M611 52 L611 288"/>
-      <path class="dg-edge-dim" d="M779 52 L779 288"/>
-
-      <path class="dg-edge" d="M85 88 L258 88" marker-end="url(#au-seq-arrow)"/>
-      <text class="dg-edge-label" x="96" y="80">1. story baseline</text>
-      <path class="dg-edge" d="M85 128 L258 128" marker-end="url(#au-seq-arrow)"/>
-      <text class="dg-edge-label" x="96" y="120">2. enter field live</text>
-      <path class="dg-edge" d="M262 156 C306 156 306 180 268 180" marker-end="url(#au-seq-arrow)"/>
-      <text class="dg-edge-label" x="312" y="164">entry script runs</text>
-      <text class="dg-edge-label" x="312" y="178">op 0x35, global id</text>
-      <path class="dg-edge" d="M262 208 L435 208" marker-end="url(#au-seq-arrow)"/>
-      <text class="dg-edge-label" x="274" y="200">BGM event</text>
-      <path class="dg-edge" d="M439 240 L607 240" marker-end="url(#au-seq-arrow)"/>
-      <text class="dg-edge-label" x="450" y="232">3. owned-VAB start</text>
-      <path class="dg-edge" d="M611 272 L775 272" marker-end="url(#au-seq-arrow)"/>
-      <text class="dg-edge-label" x="622" y="264">upload VAB + sequencer</text>
-    </svg>
-    <figcaption>The three numbered calls are the host's debt. Everything between them is the engine doing what the disc's script says.</figcaption>
-  </figure>
-  <div class="table-wrap">
-  <table class="data-table">
-    <thead><tr><th>Step</th><th>Kernel</th><th>What skipping it sounds like</th></tr></thead>
-    <tbody>
-      <tr><td>1. Free-roam story staging</td><td><code>World::seed_free_roam_story_baseline</code></td><td>The entry script's authored pause parks the track: a sequencer attaches on the first frame and its playhead never leaves tick 0</td></tr>
-      <tr><td>2. Live field entry</td><td><code>BootSession::enter_field_live</code></td><td>Loading the scene alone installs no field record, so the field VM steps nothing and op <code>0x35</code> never executes</td></tr>
-      <tr><td>3. Global-pool start hook</td><td><code>BgmDirector::start_owned_vab</code></td><td>Every real music cue is a global id, so a director that leaves this hook on its no-op default plays nothing while looking fully wired</td></tr>
-    </tbody>
-  </table>
-  </div>
-  <p>All three failures read identically from outside - silence - which is why a driver missing any one of them reports as &ldquo;the engine starts no music on scene entry&rdquo;.</p>
-  <ul class="bullets">
-    <li><strong>Why step 1 exists.</strong> A scene-picker entry runs the entry script with none of the story choreography behind it. Rim Elm's script starts its theme and pauses it for the opening's silent dawn; without the cutscene that later restarts it, the pause would hold forever. The staging drops a pause issued inside the entry window on picker entries only - a new game keeps the authored pause.</li>
-    <li><strong>A story twin's flags pick its track too.</strong> Rim Elm under attack opens on the town theme and then, on one flag pair, switches to the attack theme over a night grade. A picker entry with neither flag staged would play the wrong tune, so the staging seeds the flag.</li>
-    <li><strong>Battle reuses the same road.</strong> An encounter queues an ordinary track start for the battle theme and the fight's end resumes the stashed field track - one dispatch path, no battle-only audio code. <a href="#battle-music">The theme arrives with the fight</a>, not with the spin.</li>
-  </ul>
-  <h3 id="battle-music">The battle music timeline</h3>
-  <p>The spin into a fight is the cue alone, for over two seconds; the theme arrives with the fight. Logged per <a href="../reference/glossary.html#t-vsync-pass-frame-step">vsync</a> from a walked retail fight (<code>teien_field_run</code>, a set-0 fight), counted from the mode-8 store:</p>
-  <figure class="diagram">
-    <svg viewBox="0 0 880 170" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="A timeline of 139 vsyncs from the mode-8 store. At 3 vsyncs the field sequence stops and its notes cut. At 7 the battle-start cue sounds on three voices. At 80 the field track's last envelopes reach zero. At 139 the mode changes and the battle theme attaches on source 5.">
-      <path class="dg-edge" d="M60 90 L800 90"/>
-      <path class="dg-edge" d="M60 80 L60 100"/><text class="dg-label" x="60" y="122" text-anchor="middle">T</text><text class="dg-sub" x="60" y="140" text-anchor="middle">mode 8</text>
-      <path class="dg-edge" d="M75 90 L75 62"/><text class="dg-label" x="66" y="34" style="text-anchor:start">T + 3</text><text class="dg-sub" x="66" y="52" style="text-anchor:start">field track stops, notes cut</text>
-      <path class="dg-edge" d="M95 100 L95 118"/><text class="dg-label" x="95" y="134" style="text-anchor:start">T + 7</text><text class="dg-sub" x="95" y="152" style="text-anchor:start">battle-start cue, three voices</text>
-      <path class="dg-edge" d="M460 90 L460 62"/><text class="dg-label" x="460" y="34">T + 80</text><text class="dg-sub" x="460" y="52">last field envelopes reach 0</text>
-      <path class="dg-edge" d="M755 80 L755 100"/><text class="dg-label" x="755" y="122">T + 139</text><text class="dg-sub" x="755" y="140">mode 0x14, battle theme attaches</text>
-    </svg>
-    <figcaption>Drawn to scale. The field track is stopped by the intro init, not by the theme&rsquo;s start, so nothing plays under the spin but the cue. The init runs inside the mode-8 window and keys the field off before its display capture, so the port does it on the window&rsquo;s third tick, four ticks ahead of the cue, as retail does. A walked roll stores mode 8 a game frame after it rolls, and so does a scripted fight&rsquo;s op <code>3E</code>, so the window opens a frame step after the roll or the op. A sound set above 0 leaves the field track alone until the attach, and -1 plays it through.</figcaption>
-  </figure>
-  <p>At the fight&rsquo;s end the battle sequence plays on, ramps down over 129 vsyncs while the map reads, and the field source restarts from its head before the first field frame.</p>
-  <p>The port takes the opening as measured (<code>World::silence_field_audio_for_intro</code>, <code>World::enter_battle_from_formation</code>, both hosts through <code>route_bgm_events</code>). With instant loads the 250 vsyncs of battle theme over retail&rsquo;s loading screen collapse, and the return keeps retail&rsquo;s order in short:</p>
-  <ul class="bullets">
-    <li><strong>Retail.</strong> The field init, on the battle-return word, ramps the battle source to silence (<code>FUN_80062004(.., 0xB4)</code> at <code>0x801D6B7C</code>) and loads the field track before the first field frame, the re-run entry script&rsquo;s starts included.</li>
-    <li><strong>Port.</strong> It fades the battle score over 30&nbsp;ms and cuts it before the field track starts (<code>World::restore_field_bgm</code>), and opens the init&rsquo;s window for the re-run (<code>World::open_battle_return_field_init</code>). The field&rsquo;s music is therefore at its head as the field appears, instead of a swap walk&rsquo;s 66 frames later.</li>
-    <li><strong>Port, loads held.</strong> In the retail-faithful mode the score plays on under the black, ramps down once the scene&rsquo;s main entry is read, and closes as the field&rsquo;s track attaches, 55 vsyncs ahead of the first field frame (<code>SceneHost::step_battle_return_bgm</code>).</li>
-  </ul>
-  <p>A fight on the park word <code>0x1000</code> ends the music: the return loads what the word names, which is nothing, and both are silent until a scene starts a track.</p>
-  <p>A park still writes an index: the resolver's pool arithmetic runs on the sentinel first, so the request and loaded words both read <code>990 + (0x1000 - 2000) = 3086</code>. It names no track and loads nothing. The credits' walk-away parks on <code>map01</code>, and the epilogue's track (<code>2001</code>) plays on through the scene change, in retail and in the port.</p>
-  <p>A lost fight keeps the battle score longer. From a retail party wipe, counted in vsyncs from the battle's exit store:</p>
-  <table class="data-table compact narrow">
-    <thead><tr><th>Vsyncs after the exit</th><th>What happens</th></tr></thead>
-    <tbody>
-      <tr><td>0</td><td>the score plays on through the field init</td></tr>
-      <tr><td>167</td><td>the same one-unit-a-vsync ramp starts</td></tr>
-      <tr><td>244</td><td>the score is cut at volume 31, when the game-over hand-off closes both sources</td></tr>
-      <tr><td>245 to 372</td><td>nothing sounds, for 128 vsyncs</td></tr>
-      <tr><td>373</td><td>the title theme starts from its head</td></tr>
-    </tbody>
-  </table>
-  <p>In the retail-faithful mode the port runs that table inside its own hold (<code>mode_entry_init::party_wipe_audio_step</code>). With instant loads it holds one frame, stops the score and starts the title theme.</p>
-  <h3 id="load-fade">A Continue load fades the title theme</h3>
-  <p>The &ldquo;Load successful.&rdquo; line is the card manager's launch arm. While the title's entry word is up, that arm writes the game's live audio level every frame: 254 for its 90-frame hold, then down sixteen units a frame to 0 over the ramp that ends in the load.</p>
-  <p>Every reader halves the level, so the title theme swells from sequence volume 107 to 127 under the line and then fades out before the field loads. A press during the hold starts the ramp early; it never skips it.</p>
-  <p>A write watch from the Continue grid names the store (<code>0x801DFA58</code>) and finds no other until the scene load rests the level on the configured 215.</p>
-  <p>The port runs the hold and the ramp on both hosts and applies the level one frame back, as the frame driver does. Two neighbours of the same arm:</p>
-  <ul class="bullets">
-    <li>The pause menu's Load runs the same arm with the word down and leaves the level alone.</li>
-    <li>A New Game's black is the same arm: the title theme swells and fades under it and is stopped on the launch frame, and the port holds the opening scene's music for that frame rather than stopping the theme at the confirm.</li>
-  </ul>
-  <p>The load after the launch is silent too. A key-on census of a retail New Game reads:</p>
-  <table class="data-table compact narrow">
-    <thead><tr><th>Vsync</th><th>What the census reads</th></tr></thead>
-    <tbody>
-      <tr><td>202</td><td>the field's load mode begins</td></tr>
-      <tr><td>418</td><td>the scene load rests the audio level</td></tr>
-      <tr><td>582</td><td>the field is running</td></tr>
-      <tr><td>595</td><td>the opening's first note</td></tr>
-    </tbody>
-  </table>
-  <p>So the opening's music starts on the field's own frames, not at the launch.</p>
-  <p>The port holds the opening's commands until its own load hold runs out. In the retail-faithful mode the title theme's release and reverb ring out under the black and the first note sounds 15 frames past the load; with the load skipped it follows the launch frame.</p>
-  <h3 id="battle-sound-set" data-doc-sub="the-battle-sound-set-picks-the-fights-track">The field script picks the fight's music</h3>
-  <p>Which track a fight plays is the field script's choice, not the formation's. Op <code>0x35</code> sub-op 7 stores a <em>battle sound set</em> number (its operand read as a signed halfword, or <code>-1</code> when the operand&rsquo;s high byte is <code>0xFF</code>), and the scene's map init zeroes it on every entry. The battle intro reads it:</p>
-  <ul class="bullets">
-    <li>set <code>N &ge; 0</code> loads battle bundle <code>0x36F + N</code> and starts its score;</li>
-    <li>set <code>-1</code> loads nothing and leaves whatever the event was already playing. That is how a boss fight keeps the boss theme its cutscene started one line earlier.</li>
-  </ul>
-  <p>Each bundle of the battle bank carries a byte-identical copy of one <code>music_01</code> score.</p>
-</section>
-
-<section class="doc-section" id="pitch-law">
-  <h2>What pitch a note keys at</h2>
-  <p>Both key-on paths - a sequencer note and a one-shot cue - converge on one arithmetic, and its result is written straight into the SPU voice's pitch register. Nothing rescales it afterwards.</p>
-  <pre><code>n     = note + 60 - center + carry
-pitch = PITCH[(n % 12) * 16 + fine]  shifted by  (n / 12 - 5)</code></pre>
-  <p><code>PITCH</code> is a 192-entry table at <code>DAT_8007A940</code> holding one octave at 1/16-semitone resolution; every entry is exactly <code>floor(0x1000 &times; 2^(k/192))</code>, so the port computes it instead of carrying it.</p>
-  <ul class="bullets">
-    <li><strong>A tone plays at unity on its own centre note.</strong> <code>note == center</code> selects <code>0x1000</code>, which is 44.1&nbsp;kHz. There is no separate sample-rate factor: a 22.05&nbsp;kHz sample is authored with its centre an octave above the key it should sound at, and the same law lands on <code>0x800</code>. Folding a rate ratio in as well puts every voice an octave low.</li>
-    <li><strong>The tone's shift byte raises the pitch</strong> by <code>shift/128</code> of a semitone, quantised to 1/16. It is a positive fine-tune, not a downward correction.</li>
-    <li><strong>A cue keys half a semitone above a note.</strong> The sequencer path forms its fine index as <code>min(shift &gt;&gt; 3, 15)</code> and never carries. The cue path uses <code>(0x40 + shift) &gt;&gt; 3</code>, where <code>0x40</code> is a literal at every traced call site, and carries a whole semitone at 16.</li>
-  </ul>
-  <p>The law is measured as well as read: across the catalogued save states, 126 of 128 sounding voices hold exactly the pitch it computes from their staged note against the live bank. The two misses are voices whose bank was swapped after the key-on. Port: <code>compute_pitch</code> in <code>engine-audio::vab_bind</code>.</p>
-</section>
-
-<section class="doc-section" id="format-traps">
-  <h2>Three format traps that silence or speed up music</h2>
-  <ul class="bullets">
-    <li><strong>A SEQ meta event has no length byte.</strong> Legaia's tempo meta is <code>0xFF 0x51</code> plus three tempo bytes, and end-of-track is <code>0xFF 0x2F</code> with nothing after it. Reading the MIDI length byte that is not there drops the first tempo and pins playback about three times too fast against the header's 240&nbsp;BPM placeholder (<a href="../formats/seq.html#loop-markers">seq</a>).</li>
-    <li><strong>A meta is a running status.</strong> Retail latches <code>0xFF</code>, so a data byte after a meta is the next meta's kind. One track's closing tempo depends on it.</li>
-    <li><strong>A VAB arrives as two chunks.</strong> Its header and its sample bodies are separate chunks of one stream, and some entries put the score chunk first. Probing fixed offsets finds the wrong bytes; the body origin has to be resolved off the stream (<a href="../formats/vab.html#two-wrongs">vab</a>).</li>
+    <li><strong>List windows.</strong> The shared list kernel plays the cues of the item and magic windows. A step sounds even when the cursor cannot move, a page change sounds only when the page changes, and selecting a greyed row plays the error sound.</li>
+    <li><strong>Arts entry and the ring.</strong> Typing an arrow into the arts entry plays the commit cue. A refused arm of the ring plays the cancel cue, including the magic arm of a member with no Ra-Seru.</li>
+    <li><strong>Port.</strong> The port derives one sound per frame from each surface&rsquo;s state before and after its input, and both hosts play it through the session&rsquo;s audio director.</li>
   </ul>
 </section>
 
 <section class="doc-section" id="field-cues" data-doc-sub="the-fields-scripted-cues-ride-the-retail-ring">
-  <h2>Scripted field cues ride a four-slot ring</h2>
-  <p>A door creak or a switch click placed by a scene script does not go through the per-actor helper. The field VM's op <code>0x36</code> and the motion VM's op <code>0x09</code> push the cue id onto a four-slot ring, with an optional countdown, and a drainer keys each one when its countdown ends.</p>
+  <h2>Scripted field sounds</h2>
+  <p>Sounds placed by a scene script, such as a door or a switch, use a separate queue. The field VM's op <code>0x36</code> and the motion VM's op <code>0x09</code> write the cue id into a four-slot ring with an optional countdown, and a drainer plays each one when its countdown ends.</p>
   <ul class="bullets">
-    <li><strong>Two id ranges, two banks.</strong> A ring id below <code>0x200</code> goes through the static table and the bank its category names. An id at or above <code>0x200</code> indexes the scene's own descriptor record and the side-band bank that record names - slot 3 in a town.</li>
-    <li><strong>A bank load closes the drain.</strong> A script's side-band bank request takes a little over a second to be acknowledged (three game frames to the read's kick, a 56-vsync read, three more to the acknowledge; the frames as long as the game takes them, so 66 vsyncs at a steady frame of two and 70 where the request's own frames run long). The first two of those frames wait for the drive, so a battle pre-stage read already in flight holds the kick: <code>uru</code>&rsquo;s request waits out an 18-vsync read and lands in 84. Until then the drainer walks no slot while the ring goes on aging, so a cue that comes due in that second is dropped, not deferred, and a script's own cue waits behind the request. The port runs the same clock.</li>
-    <li><strong>The field bank is only there in the field.</strong> Most static field cues are category 6, the field bank, which shares its SPU region with the battle bank in slot 2. A category-6 cue therefore keys in the field and is silent in battle, where retail's slot 6 is closed. The port refills that region per mode the same way.</li>
-    <li id="positional-sound-emitters"><strong>Placed sounds follow the camera.</strong> A town's river or waterwheel is not a ring cue but a placed emitter part with a box around it. Each tick its volume is written straight to its voices, scaled by how deep inside the box the camera focus sits. It is released when the focus leaves, or when the part's script halts and the actor walk frees it - which is how a scripted loop such as Octam's collapse rumble ends. Every field scene load also silences the cue voices, so a loop cannot follow the player through a door. The port runs the same arm on the same parts; every sounding cue voice in the save-state library, emitters included, matches register for register.</li>
-    <li id="a-slot-6-side-band-bank-takes-every-cue"><strong>A cutscene's own bank takes every cue.</strong> When a script streams a side-band bank into slot 6, over the field bank, a latch rises and every cue keys from that bank, whatever category its row names, until the script tears the bank down. The Genesis Tree's revival in East Voz Forest plays its chimes this way. The port keeps the latch; without it the revival was silent of them.</li>
-    <li><strong>A chest is two ring cues and nothing else.</strong> A key-on census of a retail chest opening reads the lid cue pushed by the opening press, keyed on one voice a vsync later, then the confirm's cue on two voices the same way. The field track plays on at its level and the master audio level never moves: nothing ducks or pauses the score for a chest.</li>
-    <li><strong>Every scripted id on the disc resolves</strong> to a row of its own scene's bank, bar one that points one row past its table and keys nothing in retail either.</li>
+    <li><strong>Id ranges.</strong> An id below <code>0x200</code> uses the static table and the bank its category names. An id at or above <code>0x200</code> indexes the scene's own descriptor record and the side-band bank that record names, which is slot 3 in a town. Every scripted id on the disc resolves to a row of its own scene's bank, except one that points one row past its table and plays nothing in retail either.</li>
+    <li><strong>Bank loads.</strong> While a script's request for a side-band bank is pending, the drainer plays nothing but the countdowns continue. A cue that comes due in that time, a little over a second, is dropped (<a href="audio-case-notes.html#bank-request">timing</a>). A script's own cue waits behind the request. The port uses the same clock.</li>
+    <li><strong>Field bank.</strong> Most static field cues are category 6, the field bank, which shares its SPU region with the battle bank in slot 2. A category-6 cue therefore plays in the field and is silent in battle, where retail's slot 6 is closed. The port refills that region per mode in the same way.</li>
+    <li id="a-slot-6-side-band-bank-takes-every-cue"><strong>Cutscene banks.</strong> When a script loads a side-band bank into slot 6, over the field bank, a latch is set and every cue plays from that bank, whatever category its row names, until the script removes the bank. The port keeps the latch (<a href="audio-case-notes.html#cutscene-bank">example</a>).</li>
+    <li id="positional-sound-emitters"><strong>Placed emitters.</strong> A town's river or waterwheel is a placed emitter part with a box around it. Each tick its volume is written directly to its voices, scaled by how deep inside the box the camera focus is. The sound is released when the focus leaves the box, or when the part's script halts and the actor walk frees it. Every field scene load also silences the cue voices, so a loop does not continue into the next scene. The port runs the same arm on the same parts. Every sounding cue voice in the save-state library, emitters included, matches register for register.</li>
   </ul>
   <figure class="diagram">
     <svg viewBox="0 0 880 300" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="The life of a positional sound emitter. A stager record with model_sel 0x4001 seats a part whose type is 5, and move-VM op 0x34 sets its cue, first voice, levels and box. While the camera focus is outside the box the part is silent. The first tick inside the box keys the cue's voices; every later tick writes the volume straight to the voices, scaled by how deep inside the box the focus sits. Three things release the voices: the focus leaving the box or the side-band request going unsettled, which the arm itself releases; the part's script halting, after which the actor walk frees the part one walk later and the free releases the cue; and a field scene init, which zeroes and keys off voices 0x10 to 0x17 unless op 0x35 sub-op 6 or the warp-entry word asked to keep them.">
@@ -378,31 +181,152 @@ pitch = PITCH[(n % 12) * 16 + fine]  shifted by  (n / 12 - 5)</code></pre>
       <text class="dg-sub" x="720" y="252">FUN_801D6704</text>
       <path class="dg-edge-dim" d="M596 94 L596 128" marker-end="url(#sfx-arrow)"/>
     </svg>
-    <figcaption>The arm has no halt case: a part whose script halts stops ticking with its voices still keyed, and only the free releases them. That is how Octam&rsquo;s collapse rumble ends with its beat; the field init is why an emitter still looping at a door does not follow the player into the next scene.</figcaption>
+    <figcaption>States of a positional sound emitter. The arm has no case for a halted script. A part whose script halts is no longer updated and its voices stay keyed on until the part is freed.</figcaption>
   </figure>
 </section>
 
-<section class="doc-section" id="state-sweep">
-  <h2>Is the port playing what retail plays?</h2>
-  <p>The script's track word says which track was <em>asked for</em>. The sweep reads what the sound library is actually <em>playing</em> in every retail save state - which track each open sequence holds, whether it is playing, at what volume and tempo, and which sound effects ring beside it - then seeds the port into the same state and compares.</p>
+<section class="doc-section" id="banks">
+  <h2>Sound banks and slots</h2>
+  <p>Legaia keeps several instrument banks (VAB, format on <a href="../formats/vab.html">vab</a>) resident at once, each in a numbered slot. One installer opens every bank, and its argument is the same category byte the SFX descriptors use.</p>
+  <div class="table-wrap">
+  <table class="data-table">
+    <thead><tr><th>Slot</th><th>Bank</th><th>Installed by</th></tr></thead>
+    <tbody>
+      <tr><td>0</td><td>PROT 0868 system bank (the shared UI cues)</td><td>resident from boot</td></tr>
+      <tr><td>1</td><td>the current track's own VAB (<code>music_01</code>)</td><td>the BGM poller</td></tr>
+      <tr><td>2</td><td>PROT 0869 battle class-2 bank (0875 with Terra on party seat 1); a minigame's own bank in fishing, slots and dance</td><td>battle loader, minigame inits</td></tr>
+      <tr><td>3</td><td>a <code>vab_01</code> side-band bank</td><td>the BGM poller</td></tr>
+      <tr><td>6</td><td>PROT 0876 field bank</td><td>field init</td></tr>
+      <tr><td>7 / 8</td><td>the active battle's two <code>monster.snd</code> banks</td><td>monster bank loader</td></tr>
+      <tr><td>11</td><td>PROT 0889 reward bank</td><td>victory spoils</td></tr>
+    </tbody>
+  </table>
+  </div>
   <ul class="bullets">
-    <li><strong>What matches everywhere it can be compared:</strong> the field track, whether it is playing, sequence volume, tempo, and the battle track a fight picks from its sound set.</li>
-    <li><strong>A cutscene track change waits for its commit.</strong> Sub-op 9 holds the new track until the script's <code>0xA</code> commit, as retail does, rather than starting it at the select over the old score's timed fade. 91 of the disc's cutscene track changes use that shape.</li>
-    <li><strong>A door's music is seeded through the door.</strong> A state reached through a door carries history a card load does not replay, so a scenario that names its door is seeded through it and the track is the engine's own door logic. The credits vignettes do the same on a scripted chain: their entries park, so what sounds is what the chain's earlier scenes started.</li>
-    <li><strong>What is left:</strong> one ambient row, <code>tower</code>'s lift cue. It sounded on a contact before the capture, and a seat does not replay that touch.</li>
+    <li><strong>Slots 2 and 6</strong> share a header buffer and an SPU address. The field init loads 0876 into slot 6, and battle init closes it before the battle loader fills slot 2, so the field cues need no SPU memory of their own.</li>
+    <li><strong>Monster banks</strong> come from one packed file, <code>monster.snd</code>, with a table of sector ranges per monster. The clips at its end are the party's victory-pose voice lines. The spoils routine chooses a pose tier from the actor's HP (a status forces the weakest pose) and plays that character's clip.</li>
+    <li><strong>Slot 3</strong> has its own base address on retail, so a side-band sample that is still playing when the next track loads plays to its end. In the port a long track can overwrite that range. A voice still reading it is moved to the re-staged copy of its bank at the same offset, and a voice whose bank is not re-staged is cut once the frame&rsquo;s sound routing ends (<a href="audio-case-notes.html#side-band-overrun">the fault this prevents</a>).</li>
   </ul>
+</section>
+
+<section class="doc-section" id="battle-voice">
+  <h2>Battle voices</h2>
+  <p>The shout a character gives with an art is a short CD-XA clip streamed from the disc. It is picked at random from a small pool of channels per character so that it does not repeat back to back.</p>
+  <div class="table-wrap">
+  <table class="data-table">
+    <thead><tr><th>Cue</th><th>Source</th><th>When</th></tr></thead>
+    <tbody>
+      <tr><td>Arts shout</td><td><code>XA2.XA</code> Vahn, <code>XA4.XA</code> Noa, <code>XA6.XA</code> Gala (16-channel mono banks)</td><td>as an art's staged animation starts; a second trigger fires from the animation's cue track mid-clip</td></tr>
+      <tr><td>Grunt</td><td><code>XA30</code> clip <code>0x1D</code>, character-spaced channel</td><td>a melee strike the defender <em>blocks</em>; none for a strike that causes a flinch or knockdown</td></tr>
+      <tr><td>Impact sting</td><td>cue <code>0x10C</code> through the cue router - an <code>XA27</code> voice leg for a party target, an element-tinted ring for a monster</td><td>the same melee routine's second emission</td></tr>
+      <tr><td>Victory line</td><td>tail clips of <code>monster.snd</code></td><td>the spoils screen (see <a href="#banks">banks</a>)</td></tr>
+    </tbody>
+  </table>
+  </div>
+  <p>The cue tables are in <code>legaia_art::arts_voice</code>. Because the game has one CD drive, the shout starts roughly 150 ms after its clip is installed, and a new request made while a clip is playing replaces it. The shout code does not wait for the drive to be free.</p>
+</section>
+
+<section class="doc-section" id="xa">
+  <h2>CD-XA streaming <span class="tag tag-done">Confirmed</span></h2>
+  <p>Cutscene audio and voice clips are CD-XA streams, interleaved with video sectors where there is video. The drive plays them without the CPU or the SPU voices. <code>crates/xa</code> decodes the 4-bit ADPCM bit-exactly against an external lossless reference. The demuxer splits raw 2352-byte sectors by <code>(file, channel)</code>, information that a 2048-byte ISO view removes. The format is on <a href="../formats/xa.html">xa</a>.</p>
+  <p>The decoded samples pass through two stages before output:</p>
+  <ol class="bullets">
+    <li id="the-cd-decoders-rate-converter"><strong>Rate conversion.</strong> The CD decoder converts 37.8 kHz to 44.1 kHz with a fixed 29-tap "zig-zag" filter (seven outputs per six inputs). It passes the band at about 0.906 and suppresses the image a linear interpolator would leave. The hardware leaves unset which input sample releases each group of seven. The port uses the phase found in Mednafen's recordings, a group after each clip's 5th, 11th, 17th sample.</li>
+    <li><strong>CD-input volume.</strong> The SPU scales the stream by its CD-input volume. Every voice cue starts at register <code>0x75EA</code> (libsnd level 117, about 0.921), set by the clip player's CD callback once the drive starts reading. A movie plays at full scale.</li>
+  </ol>
+  <p>A change of the game's audio level resets that volume. The frame driver passes each change to a routine that first sets the CD input to full scale. If a summon has lowered the audio level and the level is still changing when its voice starts, the rest of the line plays at full CD volume. The port runs both stages and raises a playing clip on every level step.</p>
+  <h3 id="summon-voice-timing">Summon and enemy voice timing</h3>
+  <p>A summon's voice is started by its module, the code specific to that spell. The module moves the drive to the clip's file, polls it until it arrives, and then plays the line at a fixed step of the cast. That seek usually queues behind one the battle has just issued for the caster's fanfare, and the game loop stops until the earlier one ends. The port models the drive with the same seek times (<a href="cast-module.html#voice">the seek-then-poll sequence</a>).</p>
+  <p>Before each battle action the game also moves the disc head to the file holding that fighter's voice, and the action waits until the head arrives. On a console this takes a few tenths of a second, most of it hidden behind the end of the previous action. The port moves a modelled head in the same way, so an action starts when a console's would.</p>
+  <p>The line can depend on the caster or on the module's branch. Enemies that share spell code choose their line by who is casting, so only Zora speaks Zora's line over Glare. Call Wave and Big Wave share an image, and each branch plays its own line. Measured delays are on <a href="audio-case-notes.html#voice-timing">case notes</a>.</p>
+</section>
+
+<section class="doc-section" id="pitch-law">
+  <h2>Pitch calculation</h2>
+  <p>A sequencer note and a one-shot cue use the same formula, and the result is written directly to the SPU voice's pitch register.</p>
+  <pre><code>n     = note + 60 - center + carry
+pitch = PITCH[(n % 12) * 16 + fine]  shifted by  (n / 12 - 5)</code></pre>
+  <p><code>PITCH</code> is a 192-entry table at <code>DAT_8007A940</code> holding one octave at 1/16-semitone resolution. Every entry is exactly <code>floor(0x1000 &times; 2^(k/192))</code>, so the port computes it.</p>
+  <ul class="bullets">
+    <li><strong>Centre note.</strong> <code>note == center</code> gives <code>0x1000</code>, which is 44.1&nbsp;kHz. The formula has no separate sample-rate factor. A 22.05&nbsp;kHz sample is authored with its centre an octave above the key it should sound at, and the formula gives <code>0x800</code>. Applying a rate ratio as well puts every voice an octave low.</li>
+    <li><strong>Shift byte.</strong> The tone's shift byte raises the pitch by <code>shift/128</code> of a semitone, quantised to 1/16.</li>
+    <li><strong>Cues.</strong> A cue plays half a semitone above a note. The sequencer path forms its fine index as <code>min(shift &gt;&gt; 3, 15)</code> and never carries. The cue path uses <code>(0x40 + shift) &gt;&gt; 3</code>, where <code>0x40</code> is a literal at every traced call site, and carries a whole semitone at 16.</li>
+  </ul>
+  <p>The formula was also checked against the catalogued save states: 126 of 128 sounding voices hold exactly the pitch it gives for their staged note and the live bank. The two exceptions are voices whose bank was swapped after the key-on. The port is <code>compute_pitch</code> in <code>engine-audio::vab_bind</code>.</p>
+</section>
+
+<section class="doc-section" id="format-traps">
+  <h2>Parsing errors to avoid</h2>
+  <ul class="bullets">
+    <li><strong>SEQ meta events have no length byte.</strong> Legaia's tempo meta is <code>0xFF 0x51</code> plus three tempo bytes, and end-of-track is <code>0xFF 0x2F</code> with nothing after it. A parser that expects the MIDI length byte loses the first tempo and plays about three times too fast, at the header's 240&nbsp;BPM placeholder (<a href="../formats/seq.html#loop-markers">seq</a>).</li>
+    <li><strong>A meta event sets running status.</strong> Retail latches <code>0xFF</code>, so a data byte after a meta is the next meta's kind. One track's closing tempo depends on it.</li>
+    <li><strong>A VAB is stored as two chunks.</strong> Its header and its sample bodies are separate chunks of one stream, and some entries put the score chunk first. The position of the bodies has to be resolved from the stream, because fixed offsets give the wrong bytes (<a href="../formats/vab.html#two-wrongs">vab</a>).</li>
+  </ul>
+</section>
+
+<section class="doc-section" id="scene-entry">
+  <h2>Starting music on scene entry</h2>
+  <p>Music starts when the scene's entry script reaches op <code>0x35</code> and the id reaches a director that loads the track's own instruments. Code that enters a scene directly, which includes both play hosts and every headless driver, has to make three calls in this order:</p>
+  <figure class="diagram">
+    <svg viewBox="0 0 860 300" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="Sequence across five lanes: host, world and field VM, scene router, BGM director, mixer. Step 1, the host seeds the free-roam story baseline on the world. Step 2, the host enters the field live, which installs the field record. The entry script then runs op 0x35 sub-op 1 with a global id, the world raises a BGM event to the router, and step 3, the router calls the director's owned-VAB start with the music bank entry's bytes. The director uploads that entry's VAB and attaches its sequencer on the mixer.">
+      <defs><marker id="au-seq-arrow" class="dg-arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0,0 L10,5 L0,10 z"/></marker></defs>
+      <rect class="dg-node" x="20" y="14" width="130" height="38" rx="5"/><text class="dg-label" x="85" y="38">host / driver</text>
+      <rect class="dg-node" x="192" y="14" width="140" height="38" rx="5"/><text class="dg-label" x="262" y="38">world + field VM</text>
+      <rect class="dg-node" x="374" y="14" width="130" height="38" rx="5"/><text class="dg-label" x="439" y="38">scene router</text>
+      <rect class="dg-node" x="546" y="14" width="130" height="38" rx="5"/><text class="dg-label" x="611" y="38">BGM director</text>
+      <rect class="dg-node-accent" x="718" y="14" width="122" height="38" rx="5"/><text class="dg-label" x="779" y="38">mixer</text>
+      <path class="dg-edge-dim" d="M85 52 L85 288"/>
+      <path class="dg-edge-dim" d="M262 52 L262 288"/>
+      <path class="dg-edge-dim" d="M439 52 L439 288"/>
+      <path class="dg-edge-dim" d="M611 52 L611 288"/>
+      <path class="dg-edge-dim" d="M779 52 L779 288"/>
+
+      <path class="dg-edge" d="M85 88 L258 88" marker-end="url(#au-seq-arrow)"/>
+      <text class="dg-edge-label" x="96" y="80">1. story baseline</text>
+      <path class="dg-edge" d="M85 128 L258 128" marker-end="url(#au-seq-arrow)"/>
+      <text class="dg-edge-label" x="96" y="120">2. enter field live</text>
+      <path class="dg-edge" d="M262 156 C306 156 306 180 268 180" marker-end="url(#au-seq-arrow)"/>
+      <text class="dg-edge-label" x="312" y="164">entry script runs</text>
+      <text class="dg-edge-label" x="312" y="178">op 0x35, global id</text>
+      <path class="dg-edge" d="M262 208 L435 208" marker-end="url(#au-seq-arrow)"/>
+      <text class="dg-edge-label" x="274" y="200">BGM event</text>
+      <path class="dg-edge" d="M439 240 L607 240" marker-end="url(#au-seq-arrow)"/>
+      <text class="dg-edge-label" x="450" y="232">3. owned-VAB start</text>
+      <path class="dg-edge" d="M611 272 L775 272" marker-end="url(#au-seq-arrow)"/>
+      <text class="dg-edge-label" x="622" y="264">upload VAB + sequencer</text>
+    </svg>
+    <figcaption>Sequence of a direct scene entry. The host makes the three numbered calls. The engine does the rest while running the script from the disc.</figcaption>
+  </figure>
+  <div class="table-wrap">
+  <table class="data-table">
+    <thead><tr><th>Step</th><th>Kernel</th><th>Result if omitted</th></tr></thead>
+    <tbody>
+      <tr><td>1. Free-roam story staging</td><td><code>World::seed_free_roam_story_baseline</code></td><td>The pause in the entry script holds the track: a sequencer attaches on the first frame and its playhead stays at tick 0</td></tr>
+      <tr><td>2. Live field entry</td><td><code>BootSession::enter_field_live</code></td><td>Loading the scene alone installs no field record, so the field VM steps nothing and op <code>0x35</code> never executes</td></tr>
+      <tr><td>3. Global-pool start hook</td><td><code>BgmDirector::start_owned_vab</code></td><td>Every real music cue is a global id, so a director with the default empty hook plays nothing</td></tr>
+    </tbody>
+  </table>
+  </div>
+  <p>Omitting any of the three results in silence, so the symptom does not show which call is missing.</p>
+  <p>Step 1 is needed because a scene-picker entry runs the entry script without the story events that normally precede it. It ignores a pause issued inside the entry window, on picker entries only, and sets the story flags that select a track (<a href="audio-case-notes.html#picker-entries">Rim Elm's two cases</a>). A new game keeps the authored pause.</p>
+  <p>Battles use the same path. An encounter queues an ordinary track start for the battle theme, and the end of the fight resumes the stored field track. <a href="audio-case-notes.html#battle-music">The theme starts with the fight</a>, after the transition.</p>
+  <p>The track word <code>0x1000</code> means no music. A fight that returns on it is followed by silence until a scene starts a track, in retail and in the port (<a href="audio-case-notes.html#park-word">details</a>).</p>
+</section>
+
+<section class="doc-section" id="state-sweep">
+  <h2>Comparison with retail</h2>
+  <p>The state sweep reads what the sound library is playing in every retail save state: which track each open sequence holds, whether it is playing, its volume and tempo, and which sound effects are active. It then seeds the port into the same state and compares. The field track, whether it is playing, sequence volume, tempo, and the battle track chosen from the sound set match in every state where they can be compared. Exceptions and special cases are on <a href="audio-case-notes.html#sweep-cases">case notes</a>.</p>
 </section>
 
 <section class="doc-section" id="port">
   <h2>In the port</h2>
-  <p><code>crates/engine-audio</code> rebuilds the stack from this page, the libspu API surface and the public SPU register layout - no Sony bytes. It models:</p>
+  <p><code>crates/engine-audio</code> implements the audio system from this page, the libspu API surface and the public SPU register layout, with no Sony bytes. It models:</p>
   <ul class="bullets">
     <li>the 24 voices with Gaussian resampling, the envelope and the ADPCM decoder;</li>
     <li>the reverb network, set to Studio C on every voice, as retail runs it;</li>
-    <li>a sequencer counted in whole output samples that spends retail's tick budget once per vsync period, so playback is locked to the audio clock, lands its key-ons where retail's do, and is bit-deterministic for replays.</li>
+    <li>a sequencer counted in whole output samples. It spends retail's tick budget once per vsync period, so playback is locked to the audio clock, notes start when retail's do, and replays are bit-deterministic.</li>
   </ul>
-  <p>Both play hosts and the minigames page drive it through the same director (<code>engine-session</code>).</p>
-  <p>The module map, the sequencer details and how the port's sound is measured against retail, down to <a href="audio-internals.html#real-pcm">real retail PCM</a> note by note, are on <a href="audio-internals.html#engine-spu">internals</a>.</p>
+  <p>Both play hosts and the minigames page use it through the same director (<code>engine-session</code>). The module map, the sequencer details and the comparison with <a href="audio-internals.html#real-pcm">real retail PCM</a> are on <a href="audio-internals.html#engine-spu">internals</a>.</p>
 </section>
 
 <section class="doc-section" id="see-also">
@@ -410,6 +334,7 @@ pitch = PITCH[(n % 12) * 16 + fine]  shifted by  (n / 12 - 5)</code></pre>
   <div class="see-also">
     <span class="see-also-label">Reference</span>
     <a href="audio-internals.html">Audio internals</a>
+    <a href="audio-case-notes.html">Audio case notes</a>
     <a href="../formats/vab.html">VAB sound bank</a>
     <a href="../formats/seq.html">SEQ sequence</a>
     <a href="../formats/xa.html">CD-XA</a>

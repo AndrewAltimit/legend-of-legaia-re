@@ -21,7 +21,9 @@ ordering-table buckets deeper. The function row is
 [`80048A08` in the battle function table](../../reference/functions/battle.md#80048a08);
 see `ghidra/scripts/funcs/80048a08.txt`.
 
-### Which bodies reach it, and with what colour
+<a id="which-bodies-reach-it-and-with-what-colour"></a>
+
+### Bodies and colours
 
 The draw is reached through the draw tick `FUN_800480D8`, which the render
 dispatcher's mode-2 arm calls only for a body at view depth `>= 0xA1` - a
@@ -41,7 +43,9 @@ Both play hosts run the pair per body per frame through
 `World::battle_actor_draw_plan`; the decode and the capture match are in
 [`battle.md`](../battle.md#the-distance-fade).
 
-### Rotted limbs draw dark
+<a id="rotted-limbs-draw-dark"></a>
+
+### Rotted limbs
 
 The colour word `actor+0x74` and blend `actor+0x78` are reloaded for **each
 object** (`0x80048BEC..0x80048C00`), because a party seat (`actor+0x5A < 3`)
@@ -61,6 +65,13 @@ A dimmed object draws with R and G quartered and B halved
 a blend of `0xC00`, which the dispatcher stages as the GTE far colour and
 `IR0` - the limb's own packet colours pushed three quarters of the way toward
 a blue-black. No other per-object colour rule exists in the draw.
+
+The word it quarters is the node's `+0x74` as the draw tick left it: the tint
+pass `FUN_8004A908`'s word (the lanes on the plain arm, a darker copy past the
+body's radius, the outdoor inversion, a status colour) or the grey gate's
+stamp, not the lanes the tint pass reads. A far rotted limb therefore dims a
+darker word than a near one. The port reads it off the draw plan's
+`draw_colour` (`World::battle_limb_dim_plan`).
 
 Port: `legaia_engine_battle_vm::battle_actor_draw` (`LimbDimPlan`), resolved by
 `World::battle_limb_dim_plan`. The native window applies it to the per-frame
@@ -83,9 +94,11 @@ the textured or untextured flag (`web-play::play_battle_limb_dim::mark_cue_skip`
 Both vertex stages are held equal by
 `vertex_law_parity::a_rot_dimmed_corner_skips_the_draw_cue_on_both_hosts`.
 With the body's grey tint cue stacked on top, Noa's rotted arms on
-`teien_berserker_strike` drew about two five-bit steps too bright; without it
-that film scores `exact` .9990. A shattered body's kernel rebuilds the vertex
-walk and carries no mark, so a rotted limb that shatters still takes both cues.
+`teien_berserker_strike` drew about two five-bit steps too bright; without it,
+and with the Rot word read off the tint pass's depth-cued word, that film
+scores `exact` .9999. The shatter renderer is handed the same two words
+(`gp[+0x9D8]` / `gp[+0x9DC]`, `0x80048F2C` / `0x80048F50`), so a rotted limb's
+shards carry the mark of the corners they came from on both hosts.
 
 ### The ground shadow
 
@@ -226,7 +239,9 @@ Each cell stages as a run of its own, so the pass can place it, but cells
 the pass draws back to back go out as one draw where the picture allows
 (`screen_prim::merge_disjoint_runs`, the page's `ScreenPrimPass._mergeRuns`):
 a cell joins the run before it when no triangle of it shares interior with
-one already in the run, a shared edge or corner not counting. A semi run
+one already in the run, a shared edge or corner not counting. The page goes
+further back, to the first run no later cell bars, so a shadow takes as many
+draws as its cells lie deep. A semi run
 draws in two passes (its STP-clear texels, then the blend), so cells that
 share no pixel draw the same in one run as in several. The native renderer
 stages the cells in the order its pass draws them (key far to near, a tie
@@ -241,7 +256,7 @@ PCSX-Redux software GPU the dance states were captured on does the same on a
 `(B >> 1) + (F >> 1)`, which would take the floor at `3` to `2`, reaches only
 a span's last odd pixel. On the hall's dark floor the blob is all but
 invisible on both. PSX mode blends by the capture's rule
-([PSX mode blends at the GPU's 5-bit precision](knobs-faithful.md#psx-mode-blends-at-the-gpus-5-bit-precision)).
+([Blending at 5-bit precision](knobs-faithful.md#psx-mode-blends-at-the-gpus-5-bit-precision)).
 
 The blob and the body share one camera: the matrix `FUN_800460AC` projects
 through is the frame's, the one the actor's mesh just drew with, scripted

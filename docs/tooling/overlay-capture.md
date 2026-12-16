@@ -20,38 +20,46 @@ Each overlay's function dumps are `ghidra/scripts/funcs/overlay_<label>_<addr>.t
 | Town / field / dialog / inventory (`0897`) | ✓ | `overlay_dialog_mc4.bin` (= walk) / `overlay_dialog_typing.bin` | Field/event VM (`FUN_801DE840`), MES renderer (`FUN_801ED710`), inventory hub (`FUN_801F5748`), MAIN INIT (`FUN_801D6704`); top-20 dumped per program |
 | Field overlay - battle-start transition | ✓ | `overlay_field_battle_intro.bin` | Partial 0897 image captured mid-camera-spin; 29 functions dumped including 13 unique to this capture (`FUN_801D081C`, `FUN_801D0370`, `FUN_801CFDA0`, `FUN_801D11D0`, and 9 more) |
 | Battle / battle-action (`0898`) | ✓ | `overlay_battle_action.bin` / `overlay_magic_capture.bin` | Per-actor state machine (`FUN_801E295C`), battle main dispatcher (`FUN_801D0748`), effect VM cluster (`FUN_801DE914 / 801DFDF8 / 801E0088`); all 78 functions dumped |
-| Options / config / all pause-menus (`0899`) | ✓ | `overlay_menu.bin` | Items / magic / equipment / status / options UI; equipment stat aggregator (`FUN_801CF650` at base+0x0e38); all 129 functions dumped. **Source pinned: PROT 0899 @ base `0x801CE818`** (function-signature byte-search + 101/139 menu-dump function alignment + static base recovery; see [`static-overlay-pipeline.md`](static-overlay-pipeline.md)). VA-alias sibling of the field overlay (PROT 0897) in slot A - both load at `0x801CE818`. The earlier `0896` attribution was wrong (`0896`/`bat_back_dat` is not an overlay that loads here at all - its once-recovered `0x801C5818` base was an over-read artifact; see the static-overlay pipeline's cautionary tale). |
-| Save / load screen | ✓ | `overlay_save_ui_select.bin` / `overlay_save_ui_saving.bin` | Save-screen SM (`FUN_801DC6B4`); 33 sub-state handlers at `PTR_FUN_801E4F40` dumped; top-20 per program dumped; select and saving layouts are identical. **Source: the save UI lives IN the menu overlay PROT 0899** (`FUN_801DC6B4` at base+0xDE9C; signature byte-matches only 0899 via `asset overlay find-sig`), not a separate entry. |
-| Shop / merchant | ✓ | `overlay_shop_save.bin` | Item buy / sell, gold ledger; 130 functions dumped. **Source: also IN the menu overlay PROT 0899** (shares `FUN_801CF650`), not a separate entry - `overlay_shop_save.bin` is a menu-overlay capture taken during a shop session. |
+| Options / config / all pause-menus (`0899`) | ✓ | `overlay_menu.bin` | Items / magic / equipment / status / options UI; equipment stat aggregator (`FUN_801CF650` at base+0x0e38); all 129 functions dumped. Source pinned: PROT 0899 @ base `0x801CE818` (function-signature byte-search + 101/139 menu-dump function alignment + static base recovery; see [`static-overlay-pipeline.md`](static-overlay-pipeline.md)). VA-alias sibling of the field overlay (PROT 0897) in slot A - both load at `0x801CE818`. The earlier `0896` attribution was wrong (`0896`/`bat_back_dat` is not an overlay that loads here at all - its once-recovered `0x801C5818` base was an over-read artifact; see the static-overlay pipeline's cautionary tale). |
+| Save / load screen | ✓ | `overlay_save_ui_select.bin` / `overlay_save_ui_saving.bin` | Save-screen SM (`FUN_801DC6B4`); 33 sub-state handlers at `PTR_FUN_801E4F40` dumped; top-20 per program dumped; select and saving layouts are identical. Source: the save UI lives IN the menu overlay PROT 0899 (`FUN_801DC6B4` at base+0xDE9C; signature byte-matches only 0899 via `asset overlay find-sig`), not a separate entry. |
+| Shop / merchant | ✓ | `overlay_shop_save.bin` | Item buy / sell, gold ledger; 130 functions dumped. Source: also IN the menu overlay PROT 0899 (shares `FUN_801CF650`), not a separate entry - `overlay_shop_save.bin` is a menu-overlay capture taken during a shop session. |
 | Level-up (`0891`) | ✓ | `overlay_magic_level_up.bin` / `overlay_magic_level_up_full.bin` | XP / stat gain UI; 78 functions dumped; full 256 KB re-capture for data section analysis |
-| World map | ✓ | `overlay_world_map.bin` / `overlay_world_map_top.bin` / `overlay_world_map_walk.bin` | World map controller (`FUN_801E76D4`), dev menu renderer (`FUN_801EAD98`); top-20 dumped per program; `world_map_top` lacks `FUN_801DE840` and `FUN_801EAD98` (top-view capture, no movement). **Source: the overworld controller lives IN the field overlay PROT 0897** (`FUN_801E76D4` at base+0x18EBC; signature byte-matches 0897 via `asset overlay find-sig`) - these captures are the field overlay resident during overworld, not a separate "world-map overlay". |
-| Cutscene / dialogue | ✓ | `overlay_cutscene_dialogue.bin` / `overlay_cutscene_mapview.bin` | These two are the FIELD overlay resident during actor-scripted dialogue (op*/ed* labels), NOT the FMV decoder. The actual STR/MDEC FMV-decoder overlay is **PROT 0970** (`cutscene_str`, modes 26/27; pinned statically from the disc - see [`static-overlay-pipeline.md`](static-overlay-pipeline.md)). |
-| Minigame hub - fishing, slot, Baka Fighter, dance, debug menu | ✓ | `overlay_fishing.bin` / `overlay_slot_machine.bin` / `overlay_baka_fighter.bin` / `overlay_dance.bin` / `overlay_debug_menu.bin` | Five DISTINCT slot-A overlays that VA-alias the same window, not one binary. **Static sources: fishing 0972, slot machine 0975, baka fighter 0976, dance 0980** - mode-24 door-warp sub-ids 0/3/4/6 (op `0x3E`; each anchored by a documented function prologue; the old 0973 slot attribution was its image in 0973's over-read tail). See [`script-vm.md § 0x3E WARP`](../subsystems/script-vm/opcodes-yield-state.md#0x3e-warp-mode-24-minigame-door-warp). → [detail](#minigame-hub-overlay-controllers) |
+| World map | ✓ | `overlay_world_map.bin` / `overlay_world_map_top.bin` / `overlay_world_map_walk.bin` | World map controller (`FUN_801E76D4`), dev menu renderer (`FUN_801EAD98`); top-20 dumped per program; `world_map_top` lacks `FUN_801DE840` and `FUN_801EAD98` (top-view capture, no movement). Source: the overworld controller lives IN the field overlay PROT 0897 (`FUN_801E76D4` at base+0x18EBC; signature byte-matches 0897 via `asset overlay find-sig`) - these captures are the field overlay resident during overworld, not a separate "world-map overlay". |
+| Cutscene / dialogue | ✓ | `overlay_cutscene_dialogue.bin` / `overlay_cutscene_mapview.bin` | These two are the FIELD overlay resident during actor-scripted dialogue (op*/ed* labels), NOT the FMV decoder. The actual STR/MDEC FMV-decoder overlay is PROT 0970 (`cutscene_str`, modes 26/27; pinned statically from the disc - see [`static-overlay-pipeline.md`](static-overlay-pipeline.md)). |
+| Minigame hub - fishing, slot, Baka Fighter, dance, debug menu | ✓ | `overlay_fishing.bin` / `overlay_slot_machine.bin` / `overlay_baka_fighter.bin` / `overlay_dance.bin` / `overlay_debug_menu.bin` | Five DISTINCT slot-A overlays that VA-alias the same window, not one binary. Static sources: fishing 0972, slot machine 0975, baka fighter 0976, dance 0980 - mode-24 door-warp sub-ids 0/3/4/6 (op `0x3E`; each anchored by a documented function prologue; the old 0973 slot attribution was its image in 0973's over-read tail). See [`script-vm.md § 0x3E WARP`](../subsystems/script-vm/opcodes-yield-state.md#0x3e-warp-mode-24-minigame-door-warp). → [detail](#minigame-hub-overlay-controllers) |
 | Muscle Dome | ✓ | `overlay_muscle_dome.bin` | Distinct from the minigame-hub family; per-frame match controller `FUN_801D0748`. The capture is the whole battle-action overlay - the dome is a battle mode, not a card game. → [detail](#muscle-dome-overlay-controllers) |
 
 #### Minigame-hub overlay controllers
 
-All five hub minigames are variants of the same overlay binary (101–154 shared prologues), but they **VA-alias** - they are distinct files sharing a library core, so a given address *may* host a different function per minigame; always read the overlay-qualified dump. `overlay_debug_menu.bin` is the superset (189 functions). Per-frame controllers (each a switch-on-state-byte SM, documented in the per-minigame pages under [`subsystems/`](../subsystems/)):
+All five hub minigames are variants of the same overlay binary (101–154 shared
+prologues), but they VA-alias - they are distinct files sharing a library core,
+so a given address *may* host a different function per minigame; always read the
+overlay-qualified dump. `overlay_debug_menu.bin` is the superset (189
+functions). Per-frame controllers (each a switch-on-state-byte SM, documented in
+the per-minigame pages under [`subsystems/`](../subsystems/)):
 
 - Fishing `FUN_801CF3BC` (`DAT_801d926c` SM)
 - Slot machine `FUN_801CF0D8`
 - Baka Fighter `FUN_801D3468`
 - Dance `FUN_801CF470` (`DAT_801d5334` SM)
 
-The per-minigame addresses that read like "main entries" (`801D63B0` / `801D2CC0` / `801D5ED0` / `801D2F38`) are the shared **textured-quad sprite/HUD emitter** the minigame reuses for every draw - their high caller counts reflect that, not control flow. All functions dumped.
+The per-minigame addresses that read like "main entries" (`801D63B0` /
+`801D2CC0` / `801D5ED0` / `801D2F38`) are the shared textured-quad sprite/HUD
+emitter the minigame reuses for every draw - their high caller counts reflect
+that, not control flow. All functions dumped.
 
-**"They VA-alias" is a fact per address, not per image.** A capture window is
-wider than the overlay resident in it, so everything above an image's own
-footprint is the *previous* slot-A occupant still in RAM
+"They VA-alias" is a fact per address, not per image. A capture window is wider
+than the overlay resident in it, so everything above an image's own footprint is
+the *previous* slot-A occupant still in RAM
 ([`static-overlay-pipeline.md`](static-overlay-pipeline.md#a-small-overlay-does-not-clear-the-slot)
 has the per-image strata). PROT 0971 (`debug_menu`) carries only `0x1800` bytes,
-so most of what an `overlay_debug_menu_` filename claims is fishing (0972) bytes.
-`0x801D26CC` / `0x801D2050` / `0x801D2278` / `0x801D4948` / `0x801D5C2C` are all
-that case - byte-identical across the fishing, slot-machine and debug-menu
-captures, framed as an entry by 0972 alone, and already documented as fishing
-routines in [`minigame-fishing.md`](../subsystems/minigame-fishing.md). They are
-one function each, not five per-minigame variants. Resolve the image with
-`locate-entry-image.py` before trusting a filename prefix.
+so most of what an `overlay_debug_menu_` filename claims is fishing (0972)
+bytes. `0x801D26CC` / `0x801D2050` / `0x801D2278` / `0x801D4948` / `0x801D5C2C`
+are all that case - byte-identical across the fishing, slot-machine and
+debug-menu captures, framed as an entry by 0972 alone, and already documented as
+fishing routines in [`minigame-fishing.md`](../subsystems/minigame-fishing.md).
+They are one function each, not five per-minigame variants. Resolve the image
+with `locate-entry-image.py` before trusting a filename prefix.
 
 #### Muscle Dome overlay controllers
 
@@ -76,9 +84,9 @@ Per-character growth does not come from a table in this *display* overlay - it
 is in static `SCUS_942.54` (`DAT_800769CC` curves + `DAT_80076918` param block),
 applied by the victory-path level-up function `FUN_801E9504`. The writer-search
 here came up empty because it scanned the `magic_level_up` overlay, not that
-applier. The earlier "HP grant at Seru `+0x74`" reading is **falsified** - `+0x74` is the
-actor's colour word, stamped with the 24-bit mid-grey `0x00808080` (masked
-`0x00FFFFFF`), not a stat grant and not a `0x80808080` flag. See
+applier. The earlier "HP grant at Seru `+0x74`" reading is falsified - `+0x74`
+is the actor's colour word, stamped with the 24-bit mid-grey `0x00808080`
+(masked `0x00FFFFFF`), not a stat grant and not a `0x80808080` flag. See
 [`subsystems/level-up.md`](../subsystems/level-up.md#stat-gains).
 
 ## Capturing with PCSX-Redux
@@ -109,9 +117,13 @@ docker compose exec ghidra /ghidra/support/analyzeHeadless \
 
 `ghidra/scripts/import/import_overlay.sh <dump>` wraps exactly these two calls.
 
-## Caveat: overlay-buffer captures are mixed content
+<a id="caveat-overlay-buffer-captures-are-mixed-content"></a>
 
-A captured 256 KiB slice of an overlay buffer at `0x801C0000` is **not equivalent to a single overlay file on disc**. The buffer holds interleaved data from multiple sources at any given moment:
+## Mixed content in overlay-buffer captures
+
+A captured 256 KiB slice of an overlay buffer at `0x801C0000` is not equivalent
+to a single overlay file on disc. The buffer holds interleaved data from
+multiple sources at any given moment:
 
 - Old overlay code/data from previous mode (only partially overwritten).
 - Streaming buffers that share address space (e.g. SEQ data from the BGM streamer).
@@ -145,7 +157,11 @@ capture at all.
 
 ## Extracting TIMs from a RAM snapshot
 
-A captured RAM dump often contains transient TIMs that the game staged in main RAM before uploading to VRAM. These can be identified, decoded, and **traced back to their source PROT entry** even when the source is uncompressed - the on-disc CLUT + pixel data is byte-identical to the staged copy; only the RECT fields (VRAM target coords) get rewritten at runtime.
+A captured RAM dump often contains transient TIMs that the game staged in main
+RAM before uploading to VRAM. These can be identified, decoded, and traced back
+to their source PROT entry even when the source is uncompressed - the on-disc
+CLUT + pixel data is byte-identical to the staged copy; only the RECT fields
+(VRAM target coords) get rewritten at runtime.
 
 ### Methodology
 
@@ -260,7 +276,7 @@ scripts/ghidra-analysis/import-overlay-named.sh /tmp/legaia_overlay_fishing.bin 
 The decompressed state payload also carries more than main RAM, at fixed
 offsets: the disc's cue path string sits in the (uncompressed) header, the
 first zstd frame is a 256x192 RGBA thumbnail, and in the second frame main
-RAM starts at payload `+0x1A62` with **VRAM (1 MiB) at `RAM_end + 0x396`**
+RAM starts at payload `+0x1A62` with VRAM (1 MiB) at `RAM_end + 0x396`
 (payload `+0x201DF8`; a ~0x396-byte GPU-register block sits between). Pin
 the VRAM base against a landmark before reading coordinates out of it: a
 base short by that GPU block makes every located CLUT colour appear at one
@@ -381,7 +397,11 @@ The bulk-imported overlays still need a subsystem-naming pass (correlating strin
 
 ## See also
 
-- [`docs/tooling/static-overlay-pipeline.md`](static-overlay-pipeline.md) - the **static** complement: extract each clean-copy overlay from the disc at its recovered base, with identity attached from the PROT entry (solves the VA-aliasing identity problem structurally). This page (dynamic capture) stays authoritative for runtime values.
+- [`docs/tooling/static-overlay-pipeline.md`](static-overlay-pipeline.md) - the
+  static complement: extract each clean-copy overlay from the disc at its
+  recovered base, with identity attached from the PROT entry (solves the
+  VA-aliasing identity problem structurally). This page (dynamic capture) stays
+  authoritative for runtime values.
 - [`docs/tooling/mednafen-automation.md`](mednafen-automation.md) - the save-state diff / bisect toolkit these slices come from.
 - [`docs/reference/functions.md`](../reference/functions.md) - overlay-resident entry points the captured slices expose.
 - [`docs/reference/memory-map.md`](../reference/memory-map.md) - the `0x801C0000+` overlay window addresses.

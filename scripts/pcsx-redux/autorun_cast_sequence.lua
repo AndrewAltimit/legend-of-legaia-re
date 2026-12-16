@@ -1037,15 +1037,20 @@ probe.run({
             -- Every effect spawn, in call order: the pool's public entry
             -- FUN_801DFDF0 and the spawn API FUN_801DFDF8 it falls into, and
             -- the prototype-table seat FUN_80050ED4, each with a0..a3, ra and
-            -- the BIOS seed word 0x80009010 at entry (breakpoint core).
-            local fx = probe.csv_open(probe.out_path("fxspawn.csv"), "vsync,fn,a0,a1,a2,a3,ra,seed")
+            -- the BIOS seed word 0x80009010 at entry, and the halfword trio at
+            -- a1, the position the pool's entries spawn at (breakpoint core).
+            local fx = probe.csv_open(probe.out_path("fxspawn.csv"), "vsync,fn,a0,a1,a2,a3,ra,seed,x,y,z")
             for _, f in ipairs({ { 0x801DFDF0, "pool" }, { 0x801DFDF8, "spawn" },
                                   { 0x80050ED4, "proto" } }) do
                 probe.arm_breakpoint(f[1], "Exec", 4, "fx_" .. f[2], function()
                     local r = PCSX.getRegisters()
-                    fx:row("%d,%s,0x%08X,0x%08X,0x%08X,0x%08X,0x%08X,%d", last_elapsed, f[2],
+                    local at = tou32(r.GPR.n.a1)
+                    local function s16(o)
+                        return ptr_ok(at) and (u16(at + o) + 0x8000) % 0x10000 - 0x8000 or 0
+                    end
+                    fx:row("%d,%s,0x%08X,0x%08X,0x%08X,0x%08X,0x%08X,%d,%d,%d,%d", last_elapsed, f[2],
                         tou32(r.GPR.n.a0), tou32(r.GPR.n.a1), tou32(r.GPR.n.a2), tou32(r.GPR.n.a3),
-                        tou32(r.GPR.n.ra), u32(0x80009010))
+                        tou32(r.GPR.n.ra), u32(0x80009010), s16(0), s16(2), s16(4))
                 end)
             end
         end

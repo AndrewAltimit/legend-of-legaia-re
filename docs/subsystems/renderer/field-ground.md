@@ -54,7 +54,9 @@ The window bytes are relative tile offsets, so the double loop runs
   `0x801F6FAC..0x801F6FD8`); clear, it goes in the fixed far bucket
   `(0x3FF6 >> ot_shift) * 4`.
 
-## The far bucket draws under everything
+<a id="the-far-bucket-draws-under-everything"></a>
+
+## The far bucket
 
 The far bucket is the last ordering-table slot, which the GPU walks first, so
 a far-bucket ground cell is painted over by every other primitive in the
@@ -75,6 +77,14 @@ shaders - `field_far_bucket_depth` in `engine-render`, `fieldFarBucket` in
 - **Sloped far-bucket cells** (`x0` / `x1` pair swapped) and **flat** ones
   (`z0` / `z1` pair swapped) have their depth scaled into the thin slice at
   the far end of the range, keeping their own per-pixel order inside it.
+- **In a PSX-mode frame, drawn by ordering-table entry,** the marked cells share one
+  depth in that slice, and the first one drawn keeps the pixel. `FUN_801F6D48` walks the
+  rows upward and the columns upward in each (`0x801F6DE4..0x801F704C`), linking every
+  packet ahead of the last, so the GPU paints the first cell on top even where a later
+  one is nearer the eye. The grid's mesh is built in that order. `concnow`'s rubble
+  shows it: its cells are behind the red floor's and paint over it. Natively each cell's
+  depth steps with its place in that walk, since `z / w` of one depth rounds apart at two
+  corners; the page writes one depth a fragment and leaves the order to the mesh.
 
 The flat cells need the slice as much as the sloped ones. The subtractive
 wall-base shadow strips (CLUT `0x7F84`, tpage `0x5F`, ABR 2) are decals, and
@@ -90,7 +100,9 @@ floor.
 
 Disc-gated pin: `crates/engine-scene/tests/field_ground_far_bucket_disc.rs`.
 
-## A sorted cell draws two buckets behind its farthest corner
+<a id="a-sorted-cell-draws-two-buckets-behind-its-farthest-corner"></a>
+
+## Depth of a sorted cell
 
 A cell **with** the sort bit is not depth-tested either. `FUN_801F6D48`
 takes the largest of its four corner `SZ`s (the three `sub` / `bgez` /
@@ -116,7 +128,9 @@ continent cells already draw at their bucket the same way, at `+ 14`
 `a_sorted_field_cell_draws_flat_two_buckets_behind_its_far_corner`
 (`engine-render` `tests/overworld_flat_depth_gpu.rs`).
 
-## Off retail's vantage the floor is depth-tested a few units lower
+<a id="off-retails-vantage-the-floor-is-depth-tested-a-few-units-lower"></a>
+
+## Ground depth outside retail's framing
 
 The two buckets are faithful only under retail's camera. They let every
 primitive outside the bucket paint over the floor, nearer or not, and the
@@ -135,7 +149,7 @@ The buckets are also faithful only beside retail's mesh links. A bucket is
 a whole-primitive rule: retail links each mesh primitive at its own slot and
 the floor cell two slots behind its farthest corner, so a face buried under
 the floor loses to the cell or beats it whole. PSX mode links the meshes the
-same way ([the field sorts by each primitive's link](../renderer-port/link-order.md#the-field-sorts-by-each-primitives-link));
+same way ([the draw order on the field](../renderer-port/link-order.md#the-field-sorts-by-each-primitives-link));
 the clean rasteriser depth-tests a mesh per pixel, so the near edge of a
 buried face wins against the bucket even where retail's slot for the whole
 face loses. `bylon`'s fan pits are the case: pack mesh `82` is a box whose
@@ -215,7 +229,9 @@ The play window reproduces a swung view with `LEGAIA_CAPTURE_FIELD_KNOBS=orbit,t
 (and a spot with `LEGAIA_START_TILE=x,z`) on a capture run, and `LEGAIA_DIAG_NO_GROUND_DROP` stages the buckets
 whatever the vantage.
 
-## No draw channel is gated on object-grid bit `0x0800`
+<a id="no-draw-channel-is-gated-on-object-grid-bit-0x0800"></a>
+
+## Object-grid bit `0x0800`
 
 Bit `0x0800` marks a **kind-2 tile-trigger** cell (the elevation override
 `FUN_80017BEC` stamps as `0x200 << kind`). Retail has no ground channel keyed
@@ -249,7 +265,9 @@ are a solid `6 x 6` block at tiles `(40..45, 46..51)`, a ten-cell run along
 (`edteien` has the same shape and the same 400 / 45 split). The port's
 `build_walk_heightfield` gate matches retail's.
 
-## A decoration cell with record flag `0x800` sorts at its farthest corner
+<a id="a-decoration-cell-with-record-flag-0x800-sorts-at-its-farthest-corner"></a>
+
+## Decoration record flag `0x800`
 
 The object **record's** `0x800` flag is a different bit from the cell's. The
 decoration pass `FUN_801F7088` ORs `0x10000000` into the cell's

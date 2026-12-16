@@ -2,7 +2,8 @@
   <div class="breadcrumb"><a href="index.html">home</a> &middot; world overview</div>
   <h1>World overview</h1>
   <p class="lede">
-    Fly over Legaia's three continents in real-time 3D - no save state, no emulator, just your own copy of the game.
+    The game's three overworld continents in 3D, read from your own copy of the disc. Load the disc, pick a
+    continent, and orbit it with the mouse.
   </p>
 </header>
 
@@ -79,60 +80,68 @@
 </section>
 
 <details class="about-data" id="about-this-view">
-  <summary>How to read this view - modes, toggles, export, VR</summary>
+  <summary>Controls, layers, export and VR</summary>
   <div class="about-body">
-    <p>
-      In the game you cross each continent on foot, camera locked behind the party, with the far
-      side of the land fading into haze. Here the same continent is one scene you can orbit: the
-      ground, the towns and towers standing on it, the trees, the ocean around it. Nothing is
-      uploaded; the disc is cached locally in your browser and shared across pages - use
-      <em>Forget</em> on the chip to clear it.
-    </p>
-    <h3>What each control does</h3>
-    <ul>
-      <li><strong>Tabs</strong> switch kingdom. Each kingdom's overworld ships as one bundle of numbered slots on the disc - ocean texture, landmark mesh pack, placement data.</li>
-      <li><strong>Assembled scene</strong> draws the mesh pack at the world coordinates the bundle's placement data ("MAN") gives it. <strong>Mesh inspector</strong> browses the same pack one mesh at a time.</li>
-      <li><strong>show unplaced meshes</strong> lays out every mesh the placement table never uses, sorted into best-guess classes - the leftovers and one-offs in the pack.</li>
-      <li><strong>terrain</strong> and <strong>landmarks + trees</strong> toggle the two layers of the walk view: the continent ground, and everything standing on it.</li>
-      <li><strong>late story</strong> poses the landmarks that move with the story the way they stand late in the game. Conkram's giant shell stands open behind the town until the party escapes Jette's Fortress, then lies shut over it. Off, each kingdom is shown as on a new game, the same point the Mist draws.</li>
-      <li><strong>ocean</strong> plays the disc's wave animation, a 13-frame palette cycle. <strong>distance haze</strong> is the walk view's depth cue - far ground brightens toward white, far trees toward light grey - measured as if the party stood at the centre of the view.</li>
-      <li><strong>Mist</strong> draws the story's Mist the way the game draws it on the world map: drifting cloud sheets inside the kingdom's fog regions, as they stand before any area's Mist is lifted. The game keeps the sheets near the party only; this view spreads the same density over the whole continent.</li>
-      <li><strong>lock to retail top-view</strong> flattens the camera to the straight-down view the game's own debug menu uses.</li>
-    </ul>
-    <p>
-      The <strong>top-down placement map</strong> on the right is the same kingdom seen from
-      straight above, north up, fitted to the land. Gold circles are the <strong>named places</strong>
-      - the labels the game itself draws on its own map screen, read from your disc with their map
-      positions. Blue squares are the <strong>placed objects</strong> the game spawns on the
-      continent (gates, towers, bridges, rail) and the small green dots are the <strong>decorations</strong> (trees,
-      mountain groups, props) - the two layers the 3D scene draws, at the same positions. Labels that
-      would collide are left off; hover or tap a marker, or a row of the list, to pick it out. The
-      legend counts each family, and counts what is deliberately not plotted: actors the game
-      positions by script have no fixed spot on the map.
-    </p>
-    <h3>Exporting</h3>
-    <p>
-      <strong>Download .glb</strong> exports the assembled continent - terrain, landmarks,
-      trees, textures baked in - as one <a href="https://www.khronos.org/gltf/">glTF</a> file for
-      Blender, three.js, or any glTF viewer.
-    </p>
-    <h3>VR</h3>
-    <p>
-      With a VR headset, the <strong>VR</strong> button in the canvas bar presents the continent over
-      WebXR - a diorama you lean over, or standing on the terrain at human scale
-      (<a href="subsystems/vr-mode.html">VR mode</a>). It needs Chrome or Edge with SteamVR as the
-      active OpenXR runtime and a secure context; if it can't start, the button explains what's missing.
-    </p>
-  </div>
+<p>
+In the game, the camera follows the party across each continent and the far land fades into haze. This page
+shows a whole continent as one scene: the ground, the towns and towers, the trees and the surrounding ocean.
+Nothing is uploaded. The browser keeps a copy of the disc for the other pages on this site;
+<em>Forget</em> on the disc chip removes it.
+</p>
+<h3>Controls</h3>
+<div class="table-wrap">
+<table class="compact">
+<thead><tr><th>Control</th><th>What it does</th></tr></thead>
+<tbody>
+<tr><td>The three tabs</td><td>Choose the continent.</td></tr>
+<tr><td><em>Assembled scene</em></td><td>Draws the continent with its landmarks at their world coordinates, which come from the placement data (MAN) on the disc.</td></tr>
+<tr><td><em>Mesh inspector</em></td><td>Shows the continent's meshes one at a time.</td></tr>
+<tr><td><em>show unplaced meshes</em></td><td>Lays out the meshes that the placement data never uses, sorted into best-guess groups.</td></tr>
+<tr><td><em>terrain</em></td><td>The ground.</td></tr>
+<tr><td><em>landmarks + trees</em></td><td>Everything standing on the ground.</td></tr>
+<tr><td><em>ocean</em></td><td>The sea and its wave animation, a 13-frame palette cycle.</td></tr>
+<tr><td><em>distance haze</em></td><td>The fade of far ground toward white, and of far trees toward light grey, as if the party stood at the centre of the view.</td></tr>
+<tr><td><em>Mist</em></td><td>The story's Mist: drifting cloud sheets inside the continent's fog regions, as they are before any area is cleared. The game draws them only near the party. This page covers the whole continent at the same density.</td></tr>
+<tr><td><em>late story</em></td><td>Landmarks that move during the story, as they are late in the game. Conkram's giant shell stands open behind the town until the party escapes Jette's Fortress, then shuts over it. When this is off, each continent is as in a new game.</td></tr>
+<tr><td><em>lock to retail top-view</em></td><td>The straight-down view that the game's own debug menu uses.</td></tr>
+</tbody>
+</table>
+</div>
+<h3>Placement map</h3>
+<p>
+The map on the right shows the same continent from straight above, with north up. Labels that would
+overlap are left off. Hover over or tap a marker, or a row of the list, to pick it out.
+</p>
+<ul>
+<li>Gold circles are named places: the labels on the game's own map screen, at their positions on the disc.</li>
+<li>Blue squares are objects the game places on the continent, such as gates, towers, bridges and rail.</li>
+<li>Small green dots are decorations: trees, mountain groups and props.</li>
+</ul>
+<p>
+The legend counts each kind. It also counts the actors that are not drawn because a script positions them
+and they have no fixed place on the map.
+</p>
+<h3>Exporting</h3>
+<p>
+<em>Download .glb</em> saves the continent, with its terrain, landmarks, trees and textures, as one
+<a href="https://www.khronos.org/gltf/">glTF</a> file for Blender, three.js or any glTF viewer.
+</p>
+<h3>VR</h3>
+<p>
+With a VR headset, the <em>VR</em> button in the canvas bar shows the continent through WebXR, either as a
+small model in front of you or at human scale (<a href="subsystems/vr-mode.html">VR mode</a>). It needs
+Chrome or Edge with SteamVR as the active OpenXR runtime, and a secure context. If VR cannot start, the
+button says what is missing.
+</p>
+</div>
 </details>
 
 <section class="doc-section" id="related">
   <h2>Related</h2>
   <p>
-    How the game itself runs the world map - controller, top-view toggle, render pipeline, bulk
-    terrain - is on the <strong>world-map subsystem</strong> page. How this viewer reconstructs each
-    piece (unplaced-mesh layout, the fog approximation, the placement sentinel resolver, ocean
-    extraction, camera anchors) is on the <strong>world-overview viewer</strong> page.
+    The world-map subsystem page covers how the game runs the world map: the controls, the top-view toggle,
+    drawing and terrain. The world-overview viewer page covers how this page is built: the layout of unplaced meshes,
+    the approximated fog, how placements are resolved, the ocean and the camera positions.
   </p>
   <div class="see-also">
     <span class="see-also-label">Reference</span>

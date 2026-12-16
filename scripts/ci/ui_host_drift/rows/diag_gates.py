@@ -45,6 +45,16 @@ DIAG_GATES: list[dict[str, object]] = [
         "note": "field ripple A/B: the window draws the frame unwarped (subtractive)",
     },
     {
+        "env": "LEGAIA_DIAG_RETURN_PART_VM",
+        "additive": False,
+        "note": "battle-end films in the window: seats the field ambient parts a battle state parked in VRAM on the first field frame after the return (retail's own program words); draws nothing of its own",
+    },
+    {
+        "env": "LEGAIA_DIAG_RETURN_STREAMS",
+        "additive": False,
+        "note": "battle-end films in the window: seats the placements' motion streams and seats a battle state parked in VRAM on the first field frame after the return (retail's own words); draws nothing of its own",
+    },
+    {
         "env": "LEGAIA_DIAG_WALK_POKE",
         "additive": False,
         "note": "cutscene films in the window: stands the player on a tile on one tick (the film probe's poke); draws nothing of its own",
@@ -74,6 +84,16 @@ DIAG_GATES: list[dict[str, object]] = [
         "env": "LEGAIA_DIAG_GPU_COST",
         "additive": False,
         "note": "writes the priced GPU cost of each drawn battle frame to a CSV; draws nothing",
+    },
+    {
+        "env": "LEGAIA_DIAG_STAGE_EFFECTS",
+        "additive": False,
+        "note": "writes how many pixels of each captured battle frame the stage hides of the effects without the link rule, and the two pictures; draws nothing",
+    },
+    {
+        "env": "LEGAIA_DIAG_NO_STAGE_LINKS",
+        "additive": False,
+        "note": "depth-tests a clean battle frame's effects against the stage per pixel, the frame without the link rule; draws nothing of its own",
     },
     {
         "env": "LEGAIA_DIAG_KIND4_TRIS",
@@ -152,12 +172,15 @@ DIAG_GATES: list[dict[str, object]] = [
     {"env": "LEGAIA_DIAG_CAPTURE_TICK", "additive": False, "note": "take a gated --screenshot capture at a chosen world tick instead of on its gate; draws nothing"},
     {"env": "LEGAIA_DIAG_ARRIVAL_CUE_UNSEATED", "additive": False, "note": "leave an arrival-gated --screenshot capture's columns on the engine's own cue level instead of the capture's; draws nothing"},
     {"env": "LEGAIA_DIAG_FOLLOW_KNOBS", "additive": False, "note": "pose the follow camera's orbit / tilt / zoom knobs as a mouse drag would, for screenshot runs; draws nothing retail-foreign"},
+    {"env": "LEGAIA_DIAG_PSX_LOOK", "additive": False, "note": "switch the PlayStation pixel look on or off at chosen ticks of a scripted capture (TICK:on, TICK:off), through the settings panel's own call; the panel takes no input in a scripted run"},
     # --- lane B2 ---
     {"env": "LEGAIA_DIAG_INTRO_CAPTURE", "additive": False, "note": "write the field frame the battle intro captured as a PNG; draws nothing"},
     {"env": "LEGAIA_DIAG_CAST_PRES", "additive": False, "note": "print one stderr line per cast-module tick whose arm has presentation sites; draws nothing"},
     {"env": "LEGAIA_DIAG_CAPTURE_STATE", "additive": False, "note": "print the battle state on the --screenshot frame; draws nothing"},
     {"env": "LEGAIA_DIAG_CAST_SEQ", "additive": False, "note": "record a cast's frames + per-tick metadata for the cast-sequence oracle; draws nothing"},
     {"env": "LEGAIA_DIAG_CAST_SEQ_PASS_LEFT", "additive": False, "note": "cast-sequence harness seat: start the recording on its frame phase (vsyncs left in the pass, step) at the gate; draws nothing"},
+    {"env": "LEGAIA_DIAG_FILM_GHOST_RING", "additive": False, "note": "cast-film harness seat: the state's after-image history ring, which a physical film's first ghosts are drawn off; draws nothing of its own"},
+    {"env": "LEGAIA_DIAG_FILM_GHOST_POSE", "additive": False, "note": "cast-film harness seat: the camera of retail's pass before the inject, which the first near-camera ghost pass tests; draws nothing of its own"},
     {"env": "LEGAIA_DIAG_RAND_CALLERS", "additive": False, "note": "cast-film diagnostic: log each world rand() draw with its call site to a file; moves no draw, draws nothing"},
     {"env": "LEGAIA_DIAG_TICK_DIGEST", "additive": False, "note": "append one line per session tick (pad word, mode, digest) to the named file for host-trace / walk-film comparisons; draws nothing"},
     {"env": "LEGAIA_DIAG_FRAME_STEP_SEED_ARM", "additive": False, "note": "retail-compare child: the capture arm a 0x70 step seed speaks for; past it the band's arm tables price the passes; harness seat, draws nothing"},
@@ -211,6 +234,7 @@ DIAG_GATES: list[dict[str, object]] = [
     {"env": "LEGAIA_DIAG_FX_ALL", "additive": False, "note": "log every effect sprite's projected centre each frame; draws nothing"},
     {"env": "LEGAIA_DIAG_NOFX", "additive": False, "note": "suppress the effect layer"},
     {"env": "LEGAIA_DIAG_NO_GHOSTS", "additive": False, "note": "suppress the battle after-image ghost pass (A/B attribution)"},
+    {"env": "LEGAIA_DIAG_TABLE_CLIP_SHADER", "additive": False, "note": "clip a raised battle body by the fragment discard instead of the table renderer's CPU clip under PSX mode (A/B attribution)"},
     {"env": "LEGAIA_DIAG_NO_BODY_UNTEXTURED", "additive": False, "note": "draw battle bodies textured-only, without their untextured half (A/B attribution)"},
     {"env": "LEGAIA_DIAG_NO_PRIM_NEAR", "additive": False, "note": "disarm the per-primitive near reject (A/B attribution; the browser never disarms it)"},
     {"env": "LEGAIA_DIAG_NO_GROUND_DROP", "additive": False, "note": "keep the field ground's retail buckets off retail's vantage (A/B attribution; the browser always drops)"},
@@ -220,6 +244,7 @@ DIAG_GATES: list[dict[str, object]] = [
     {"env": "LEGAIA_DIAG_NO_LIT_ROWS", "additive": False, "note": "leave the light-source rows at the neutral texel (A/B attribution; the browser always shades them)"},
     {"env": "LEGAIA_DIAG_IMMEDIATE_PAD", "additive": False, "note": "lane W: the pad reaches the game on its tick under --retail, for one-tick harness press scripts; draws nothing"},
     {"env": "LEGAIA_DIAG_CAST_PACE", "additive": False, "note": "a --screenshot run takes the cast speed controls off its pad script, for filming them; the page has them on by its option and reads no environment"},
+    {"env": "LEGAIA_DIAG_INFLIGHT_ART", "additive": False, "note": "a scripted capture's fight plays one Tactical Art at its first command prompt, through the real builder (the page's `debug_seed_inflight_art`); draws nothing"},
     {"env": "LEGAIA_DIAG_BATTLE_STEP_AT", "additive": False, "note": "lane O: run the fight on frames of a step from a tick, for filming a battle prompt on a retail state's frame grid; draws nothing"},
     {"env": "LEGAIA_DIAG_IMMEDIATE_PAD_UNTIL", "additive": False, "note": "lane C: LEGAIA_DIAG_IMMEDIATE_PAD until this tick, then the retail pad pipeline, for filming a screen a one-tick drive reached (a battle drive lets go there, lane O); draws nothing"},
     {"env": "LEGAIA_DIAG_NO_DECO_CUE", "additive": False, "note": "drop the overworld decoration depth cue (before/after frames)"},
@@ -308,6 +333,21 @@ DIAG_GATES: list[dict[str, object]] = [
         "env": "LEGAIA_DIAG_S4_NO_RING_STALE",
         "additive": False,
         "note": "retail-compare A/B: a body saved inside its own anim tick reads the cursor ring's displayed slot instead of the slot nearer; draws nothing",
+    },
+    {
+        "env": "LEGAIA_DIAG_S2C_NO_FLOOR_PIN",
+        "additive": False,
+        "note": "retail-compare A/B: the camera words a pass landed keep the laws' guess instead of the older ordering table's floor; draws nothing",
+    },
+    {
+        "env": "LEGAIA_DIAG_S2C_NO_LOOP_HEADING",
+        "additive": False,
+        "note": "retail-compare A/B: a strike-loop attacker keeps the RAM's heading instead of the one the camera tasks name; draws nothing",
+    },
+    {
+        "env": "LEGAIA_DIAG_BATTLE_CAM_NUDGE",
+        "additive": False,
+        "note": "harness probe (still-camera-fit.py): moves a battle capture's drawn pose by whole units and prints it; a capture child alone reads it",
     },
     {
         "env": "LEGAIA_DIAG_UPDATE_SERVER",

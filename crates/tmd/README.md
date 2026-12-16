@@ -65,10 +65,9 @@ a slice over its prim records. `dump-obj` consumes that and emits OBJ
 with faces (vertex + face data; materials/UVs are renderer-side, not
 exported). For renderer use there's also `iter_groups_lenient`, which
 returns every group walked successfully up to a malformed boundary
-instead of bailing on the whole walk - the strict variant would otherwise
-hide every valid group in the section before the failure, which
-manifested in the asset viewer as multi-object TMDs rendering only the
-first object's worth of geometry.
+instead of failing the whole walk. With the strict variant, a malformed group
+hides every valid group before it, and a viewer draws only part of a
+multi-object TMD.
 
 `mesh::tmd_to_vram_mesh_filtered` lets a caller drop primitives whose
 texture page hasn't been uploaded into VRAM yet via a closure predicate;

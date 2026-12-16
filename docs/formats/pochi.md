@@ -1,6 +1,6 @@
 # Pochi-filler placeholder slots
 
-**Not an asset format: a placeholder.** 266 of the 1233 PROT entries are reserved-but-unused slots holding a developer fill pattern, which the game never loads. Each is exactly one 2048-byte sector, and none carries a parseable TIM (measured over all 266, asserted as a test). Detection class `pochi_filler`; detector `legaia_disc_audit::categorize::is_pochi_filler` in `crates/disc-audit/src/categorize.rs`.
+266 of the 1233 PROT entries are reserved-but-unused slots holding a developer fill pattern, which the game never loads. Each is one 2048-byte sector, and none carries a parseable TIM (measured over all 266, asserted as a test). Detection class `pochi_filler`; detector `legaia_disc_audit::categorize::is_pochi_filler` in `crates/disc-audit/src/categorize.rs`.
 
 ## Layout
 
@@ -20,7 +20,9 @@ Detection: `buf.starts_with(b"pochi") && buf[0x786] == 0x1A`. Parser
 `0x786 = 37 * 52 + 2`: the two bytes before the EOF marker are the empty
 line's `\r\n`, not a truncated `"po"`.
 
-### The fill file is one file, and it is also a bundle descriptor
+<a id="the-fill-file-is-one-file-and-it-is-also-a-bundle-descriptor"></a>
+
+### Fill pattern as a file
 
 All 266 slots carry **byte-identical** bytes through `+0x786` - one 1927-byte
 file, written 266 times.
@@ -37,9 +39,11 @@ runtime: the authoring tool filled a reserved descriptor rather than dropping
 it, with the same file it fills a reserved PROT slot with. Pinned by
 `crates/disc-audit/tests/byte_account_entries.rs`.
 
-### The 121-byte tail is another entry's bytes
+<a id="the-121-byte-tail-is-another-entrys-bytes"></a>
 
-The run from `+0x787` to the end of the sector is **not** fill and not
+### 121-byte tail
+
+The run from `+0x787` to the end of the sector is not fill and not
 scratch in the vague sense: for every one of the 266 slots it is
 byte-identical to the bytes some *other*, non-filler PROT entry carries at
 the same file offset `0x787`. Most often that entry is the immediately
@@ -52,7 +56,7 @@ flushes its own bytes followed by whatever the previous, longer file left
 there. A 2048-byte sector holding a 1927-byte file leaves exactly 121 bytes
 of the previous write showing through.
 
-Two consequences. The tail is **not** evidence of anything about the slot -
+Two consequences. The tail is not evidence of anything about the slot -
 it belongs to the donor. And 109 distinct tails across 266 slots is a property
 of the packer's write order, not of the slots.
 
@@ -72,7 +76,9 @@ Treat as known-empty:
 - Don't include in TMD/TIM bulk-scan totals.
 - Skip in any "what's still uncategorised" tally.
 
-## The stale-scratch hazard belongs to the next entry
+<a id="the-stale-scratch-hazard-belongs-to-the-next-entry"></a>
+
+## Ground atlas pages
 
 A pochi slot cannot put a texture page anywhere: it has one sector, and its tail is another entry's leftover bytes. The reading "a pochi slot holds stale scratch that parses as a TIM" is falsified; the full account is in [`re-do-not-re-walk.md`](../reference/re-do-not-re-walk/containers.md#pochi-fill-slots-as-stale-mastering-scratch).
 

@@ -8,7 +8,7 @@ replays bit-identically and can run in lockstep between networked players.
 Rules, the session contract and the lockstep rationale are in
 [`expansion-modes.md`](../../docs/subsystems/expansion-modes.md).
 
-## What lives here
+## Contents
 
 | Module | Covers |
 |---|---|

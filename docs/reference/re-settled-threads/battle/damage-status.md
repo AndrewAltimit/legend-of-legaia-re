@@ -10,8 +10,8 @@ Damage wrappers and clamps, status bits and cures, the AI's picks, wipes and esc
 
 Threads whose answer needs more than a table cell. Every other thread is a row of the table under [Threads](#threads).
 
-- [An Orb's Heal strikes the ally it heals](#an-orbs-heal-strikes-the-ally-it-heals)
-- [Attack-band damage pacing - the hit-event model](#attack-band-damage-pacing---the-hit-event-model)
+- [Orb's Heal and the hit on the ally](#orbs-heal-and-the-hit-on-the-ally)
+- [Damage timing within an attack](#damage-timing-within-an-attack)
 - [Stone and Curse in the SCUS effect applier](#stone-and-curse-in-the-scus-effect-applier)
 
 ## Threads
@@ -40,7 +40,9 @@ Threads whose answer needs more than a table cell. Every other thread is a row o
 | Attack-band damage pacing - who calls `FUN_801EC3E4`, what paces the hits, when the total lands | resolved (the anim tick calls it every frame; the clip's `+0x10..+0x13` beats fire the hits; one HP write per combo) | `disassembly` | [details ↓](#attack-band-damage-pacing---the-hit-event-model) |
 | What advances the victory counter `gp[+0x9EA]` the win-pose mouth flap clocks on? | resolved (the battle tick, by the frame step) | `disassembly` | The battle tick `FUN_80046A20` adds the frame step `DAT_1F800393` on entry, every battle frame and ungated (`lhu v0,0x9EA(gp)` / `addu` / `sh` at `0x80046A60..0x80046A7C`); the win-pose stage zeroes it (`sh zero,0x9EA(gp)` at `0x8004EF18`) and the stamp pass reads it halved (`0x8004C87C..0x8004C884`). It counts vsyncs, so the halved value is a 30 Hz clock (the port's per-vsync `+1` mirror). [`battle-data-pack.md`](../../../formats/battle-data-pack.md#facial-animation-tracks-entry-0x8c--0x98) |
 
-### An Orb's Heal strikes the ally it heals
+<a id="an-orbs-heal-strikes-the-ally-it-heals"></a>
+
+### Orb's Heal and the hit on the ally
 
 Grade: `disassembly` + `capture`. A monster's heal or buff (spell record class under `0x14`) runs the action SM's Spirit / Item band, and two sites land it.
 
@@ -50,7 +52,9 @@ Then `0x3F` calls `FUN_800402F4` with the spell record's pair, `(0, 0, ..)` for 
 
 A `--watch 0x800ED684` recording of the Orb's Heal on its Killer Bee (`ropeway_orb_pre_heal`, target seat 4) reads both stores: `96 -> 46` from `0x801E1960` (`ra 0x801E1894`) in `0x3E`, then `246` from `0x800408AC` (`ra 0x801E413C`); the frames show the `50` popup and `DAMAGE 50`, and no heal number. Port: `World::land_spirit_band_flight_hit` and the monster arm of `World::fold_battle_item_action`.
 
-### Attack-band damage pacing - the hit-event model
+<a id="attack-band-damage-pacing---the-hit-event-model"></a>
+
+### Damage timing within an attack
 
 *Status:* resolved. Evidence: `disassembly` (`FUN_801EC3E4` head `0x801EC41C..0x801EC494`, apply arm
 `0x801EE984..0x801EEA78`, epilogue `0x801EECDC..0x801EECE8`; `FUN_80047430` call sites `0x800478A0` /

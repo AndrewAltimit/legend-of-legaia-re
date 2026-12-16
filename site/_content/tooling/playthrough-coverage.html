@@ -1,11 +1,11 @@
 <header class="page-header">
   <div class="breadcrumb"><a href="../index.html">home</a> &middot; <a href="index.html">tooling</a> &middot; playthrough coverage</div>
   <h1>Playthrough coverage</h1>
-  <p class="lede">Which of the game's undocumented functions actually run, and so deserve documenting first? This tool answers by playing the game and watching. A scripted segment of the opening is played under PCSX-Redux, a PlayStation emulator, with a <a href="../reference/glossary.html#t-breakpoint">breakpoint</a> on every function that has a disassembly <a href="../reference/glossary.html#t-dump">dump</a> but no explanation in <code>docs/</code>. The functions that fire are reachable by construction, and they are what to document next.</p>
+  <p class="lede">This tool finds undocumented functions that the game runs, so that those can be documented first. A scripted segment of the opening is played under PCSX-Redux, a PlayStation emulator, with a <a href="../reference/glossary.html#t-breakpoint">breakpoint</a> on every function that has a disassembly <a href="../reference/glossary.html#t-dump">dump</a> but no explanation in <code>docs/</code>. The functions that stop at a breakpoint do run, so they are documented next.</p>
 </header>
 
 <section class="doc-section" id="at-a-glance" data-doc="contents">
-  <h2>What it measures, and the loop it runs</h2>
+  <h2>Overview</h2>
   <p>Static analysis cannot tell a dead function from a hot one nobody has written up; a trace of the running game can.</p>
   <p>The set of functions under watch is the <em>gap-set</em>: dumped by Ghidra (the disassembler the project reads the game's code with) but cited nowhere in the docs. A <em>segment</em> is one stretch of play between two save states.</p>
   <p>Early segments (boot, the first field frame, dialogue) mostly hit code that is already documented, and the unexplained hits concentrate in battle internals, story scripting and NPC interaction. So success is measured as the gap-set shrinking per segment, not as raw coverage.</p>
@@ -63,7 +63,7 @@
 </section>
 
 <section class="doc-section" id="gap-set" data-doc="the-gap-set">
-  <h2>The gap-set: what gets a breakpoint</h2>
+  <h2>The gap-set</h2>
   <p>A function is in the gap-set when three conditions hold together:</p>
   <div class="cli"><code>GAP-SET = dumped AND NOT documented AND NOT ignored</code></div>
   <ul class="bullets">
@@ -76,7 +76,7 @@
 </section>
 
 <section class="doc-section" id="harness" data-doc="the-harness">
-  <h2>The harness: how a segment is traced</h2>
+  <h2>The harness</h2>
   <p><code>autorun_trace_segment.lua</code> is a script that runs inside the emulator. It arms one non-pausing execution breakpoint per gap-set address, plays a segment, and writes two things:</p>
   <ul class="bullets">
     <li><code>trace_segment.csv</code>, one row per address that fired, with the columns <code>addr, hits, first_frame, first_mode, first_ra, stem</code>;</li>
@@ -112,13 +112,13 @@
 </section>
 
 <section class="doc-section" id="attribution" data-doc="attribution-scus-vs-overlay">
-  <h2>Attribution: which function a hit belongs to</h2>
+  <h2>Attribution</h2>
   <p>A hit is an address, and an address does not always name one function.</p>
   <ul class="bullets">
     <li>An executable address (<code>0x800xxxxx</code>) is always resident, so a hit there means that function ran.</li>
     <li>An <a href="../reference/glossary.html#t-overlay">overlay</a> address (<code>0x801C0000</code> and up) is <strong>VA-aliased</strong>: several overlays are loaded into the same address window at different times, so a hit only means "the resident overlay executed this address".</li>
   </ul>
-  <h3 id="containment">Attribute by containment, not by stem</h3>
+  <h3 id="containment">Attribution by containment</h3>
   <p>The CSV's <code>stem</code> is whichever overlay the dump of that address came from, usually not the resident one. The right identity is the function of the <em>resident</em> overlay whose range contains the hit, and the hit's game mode picks the overlay. <code>attribute_overlay_hits.py</code> does this and flags each function as documented or new.</p>
   <p>Three things to keep in mind when reading its output:</p>
   <ul class="bullets">
@@ -140,7 +140,7 @@
 </section>
 
 <section class="doc-section" id="ledger" data-doc="segment-ledger">
-  <h2>Segment ledger: the six segments traced</h2>
+  <h2>Segment ledger</h2>
   <p>The segments chain: each one's end state is the next one's anchor. Every anchor is a retail capture shot on an unpatched image, catalogued by fingerprint (save states are gitignored; only fingerprints are cited).</p>
   <div class="table-wrap"><table class="stack">
     <thead><tr><th>Seg</th><th>Span</th><th>Chains from the last by</th><th>What it settled</th></tr></thead>
@@ -171,8 +171,8 @@
   </ul>
 </section>
 
-<section class="doc-section" id="resolved" data-doc="what-the-traces-resolve">
-  <h2>What the traces settled</h2>
+<section class="doc-section" id="resolved" data-doc="findings">
+  <h2>Findings</h2>
   <p>A documented function leaves the gap-set on the next regenerate, so the burndown shows in the worklist. What follows is what the traces settled.</p>
   <ul class="bullets">
     <li><strong>Always-resident executable hits are mostly infrastructure</strong>: library code the host replaces (libgte, libcd, libgpu, the heap), a developer profiler HUD, no-op stubs. The game logic concentrates in the overlays.</li>

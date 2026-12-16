@@ -38,6 +38,11 @@ mod render;
 #[cfg(test)]
 pub(crate) use render::{OVERLAY_VERTEX_STRIDE, overlay_vertices};
 pub mod ssao;
+mod stage_links;
+#[cfg(test)]
+pub(crate) use stage_links::{
+    fx_source as stage_fx_source, key_vram_source as stage_key_vram_source,
+};
 mod state;
 pub mod temporal_aa;
 mod upload;

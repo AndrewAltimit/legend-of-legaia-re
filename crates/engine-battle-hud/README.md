@@ -4,7 +4,7 @@ The battle HUD's reads of a running `World`. Every function here takes a
 `&World` (or fills the HUD model from one) and answers what the in-battle
 screen draws this frame; none of them writes the world.
 
-## What lives here
+## Contents
 
 - **`sync_battle_hud_rows`** - refreshes the `BattleHud` model
   (`legaia_engine_battle::battle_hud_state`) from the live battle: party and
@@ -31,7 +31,7 @@ screen draws this frame; none of them writes the world.
 The retail behaviour behind each read is in
 [`battle-hud.md`](../../docs/subsystems/battle-hud.md).
 
-## Place in the layering
+## Layering
 
 ```text
 engine-shell / web-play                         hosts

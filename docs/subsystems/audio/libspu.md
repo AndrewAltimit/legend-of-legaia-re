@@ -1,8 +1,10 @@
-# libspu: SPU control, DMA, reverb and the resampler
+# libspu: SPU control, transfers and reverb
 
-Part of [audio](../audio.md): the SPU globals and primitives, the DMA engine, the reverb model, the Gaussian resampler and the seq-management layer.
+Part of [audio](../audio.md): the driver layer under the sequencer, its transfer engine, the
+reverb retail uses, the CD input and the voice resampler.
 
-Sits underneath the SsAPI sequencer and drives the SPU hardware directly. PsyQ `libspu` is statically linked here - the function names below correspond to the public PsyQ API.
+libspu is Sony's driver for the SPU, statically linked below the SsAPI sequencer. The function
+names below are the public PsyQ names.
 
 ## SPU globals
 
@@ -25,7 +27,9 @@ Sits underneath the SsAPI sequencer and drives the SPU hardware directly. PsyQ `
 | `_DAT_801CE368` | Per-slot status byte (`0` = free, `1` = open, `2` = playing). |
 | `_DAT_801CE564 / _DAT_801CE574` | **Not SPU globals** - the libpad driver's socket → port-context resolver and its port-busy check, installed by `PadInitDirect` / `FUN_8006E8D4`. See [the `0x801CE628` cluster](libpad-rumble.md#not-ssapi-the-0x801ce628-cluster-is-libpad). |
 
-## libspu primitives
+<a id="libspu-primitives"></a>
+
+## Driver functions
 
 | Function | PsyQ name | Notes |
 |---|---|---|
@@ -49,9 +53,14 @@ Sits underneath the SsAPI sequencer and drives the SPU hardware directly. PsyQ `
 | `FUN_8006C048` | `SpuSetVoiceAttr` (24-voice broadcaster) | Loops `i=0..23` over `1<<i` mask, writes per-voice regs at `+i*0x10` (full SPU voice block: vol-L/R, pitch via `FUN_8006C6E4`, ADSR, env mode). 1548 bytes. |
 | `FUN_8006C6E4` | `_SsKey2Pitch` | Two-octave-table pitch math: `((key1*0x80+fine1) - (key2*0x80+fine2)) / 0x600`, exponential build via `0x103B` factor. Returns 14-bit SPU PITCH (clamps `0x3FFF`). |
 
-## SPU init / reset / key registers
+<a id="spu-init--reset--key-registers"></a>
 
-The bottom of the libspu stack: cold init, the SPU-RAM transfer reset, and the raw KON/KOFF register writer, all direct SPU MMIO or global-state resets. All five are scope rows in `scripts/ci/port-catalog-ignore.toml` rather than Rust: `engine-audio`'s from-scratch `Spu` models the KON/KOFF masks and the reset at the **register-value** level, with no MMIO window to poke and no DMA channel to settle.
+## Initialisation and key registers
+
+The lowest part of the library is the cold init, the SPU-RAM transfer reset and the raw KON/KOFF
+register writer. All five functions are scope rows in `scripts/ci/port-catalog-ignore.toml` and
+have no Rust port: `engine-audio`'s from-scratch `Spu` models the KON/KOFF masks and the reset at
+the **register-value** level, with no MMIO window to write and no DMA channel to wait for.
 
 | Function | PsyQ shape | Notes |
 |---|---|---|
@@ -59,13 +68,16 @@ The bottom of the libspu stack: cold init, the SPU-RAM transfer reset, and the r
 | `FUN_8006954C(mode)` | SPU transfer/DMA reset | ORs `0xB0000` into `SPUCNT`, warm-transfers 0x10 bytes via `FUN_800697E0`, and spins `FUN_8006A078` settle delays while polling for the reset to settle; on timeout logs `"SPU_T/O:%s"` (`wait` / `reset`). |
 | `FUN_80062228()` | voice-block hardware clear | Zeroes the 24-voice register block from `0x1F801C00` and the reverb work area at `0x1F801D80`, then `FUN_80065FE8` (all-voice reset). The SPU half of a full audio-subsystem reset. |
 | `FUN_800699AC()` | SPU DMA settle+kick | `FUN_8006A078` settle then `FUN_8005BD30(0xF0000009, 0x20)` - kicks the SPU DMA channel for a zero-fill sweep. |
-| `FUN_8006B854(mode, mask24)` | `SpuSetKey` (KON/KOFF) | Writes a 24-bit voice mask to the SPU **KOFF** register (`_DAT_8007AF40 +0x18C/+0x18E`, `mode==0`) or **KON** (`+0x188/+0x18A`, `mode==1`). Under `_DAT_8007AF38 & 1` it would stage the mask into shadow accumulators (`_DAT_801CE518..51E`, `_DAT_8007AB00/AB04`) for a later flush; that is libspu's event-queueing mode, and Legaia never enters it ([a key-on is never deferred](trace-oracle.md#a-key-on-is-never-deferred)). |
+| `FUN_8006B854(mode, mask24)` | `SpuSetKey` (KON/KOFF) | Writes a 24-bit voice mask to the SPU **KOFF** register (`_DAT_8007AF40 +0x18C/+0x18E`, `mode==0`) or **KON** (`+0x188/+0x18A`, `mode==1`). Under `_DAT_8007AF38 & 1` it would stage the mask into shadow accumulators (`_DAT_801CE518..51E`, `_DAT_8007AB00/AB04`) for a later flush; that is libspu's event-queueing mode, and Legaia never enters it ([key-on deferral](trace-oracle.md#a-key-on-is-never-deferred)). |
 
 Provenance: `see ghidra/scripts/funcs/800693d8.txt`, `8006954c.txt`, `80062228.txt`, `800699ac.txt`, `8006b854.txt`.
 
-## SPU DMA transfer engine
+<a id="spu-dma-transfer-engine"></a>
 
-Sits between the SsApi seq layer and the libspu register primitives: the path SEQ/VAG bytes take from PSX RAM into SPU RAM.
+## Transfer engine
+
+The transfer engine moves SEQ and VAG bytes from main RAM into SPU RAM. It is called by the SsApi
+layer and uses the register functions above.
 
 | Function | PsyQ name | Notes |
 |---|---|---|
@@ -78,55 +90,141 @@ Sits between the SsApi seq layer and the libspu register primitives: the path SE
 | `FUN_8006A158` | `SsSpuMalloc` core | 712-byte block allocator. Walks the `_DAT_8007AFA4` block table, returns the start of the first free run of size `>= request`, marks header word `0x40000000` end-of-table where appropriate. Called from `FUN_80068D94` (the VAB-open head). |
 | `FUN_8006A420` | `SpuFree` compactor | 776-byte coalescer. Iterates the block table, merges adjacent free entries (high-bit `0x80000000` set), shifts entries down to fill gaps. Called from `FUN_8006A728` (`SpuFree`). |
 
-## Reverb model (engine-audio)
+<a id="reverb-model-engine-audio"></a>
 
-The retail SPU implements reverb as a same-side / different-side IIR reflection pair feeding a 4-tap comb early-echo and two all-pass stages, run at 22050 Hz over a work buffer at the top of SPU RAM (`mBASE = 0x80000 - work_size`). The 9 standard libspu modes (`Room` / `StudioA-C` / `Hall` / `Space` / `Echo` / `Delay` / `Pipe`) plus `Off` each select a 32-register set (work-area size + IIR/comb/all-pass coefficients + tap addresses).
+## Reverb
 
-`engine-audio` reproduces that network register-for-register in [`spu::reverb`](../../../crates/engine-audio/src/spu/reverb.rs): each `ReverbMode` loads the standard libspu preset (public PSX hardware-reference constants - the tables every open SPU emulator ships, not Sony game data) into a recirculating `i16` work buffer sized to that mode's work area. Address-type registers are in 8-byte units, taps wrap within the work area, and the coefficients are signed Q15 (a `0x8000` coefficient inverts phase). The output volume scales the up-sampler's output, not the tank's samples, so the wet history holds the network's own values, which is what a resumed state's history carries.
-`Voice::reverb_send` (the `SpuSetVoiceReverb` analogue) sums the voice's pre-master output into the send bus, set at key-on from [the tone's mode bit](#per-voice-reverb-send-is-the-tones-mode-bit-2); `Spu::tick` mixes the wet output back into the master.
+Every scene and battle runs the same reverb, Sony's `Studio C` preset, and each voice is sent to
+it or not according to its tone. The SPU implements reverb as a same-side / different-side IIR
+reflection pair feeding a 4-tap comb early-echo and two all-pass stages, run at 22050 Hz over a
+work buffer at the top of SPU RAM (`mBASE = 0x80000 - work_size`). The 9 standard libspu modes
+(`Room` / `StudioA-C` / `Hall` / `Space` / `Echo` / `Delay` / `Pipe`) plus `Off` each select a
+32-register set (work-area size + IIR/comb/all-pass coefficients + tap addresses).
 
-### The network's arithmetic decays to zero
+### Port of the reverb
 
-The network is not the textbook `(a * b) >> 15` formula. Every product is taken `>> 14` and each sum of two products halved with `>> 1`; the reflection's `(in - prev) * vIIR + prev` is two products, `in * vIIR` and `prev * (0x8000 - vIIR)`, summed before the shift; the four comb taps sum into an unclamped 32-bit accumulator that the first all-pass folds in; the two all-pass coefficients enter negated, `-0x8000` saturating to `0x7FFF`. That is the decomposition mednafen's `RunReverb` runs (and, per its notes, the hardware-validated MiSTer core), and mednafen's recordings are the measurement.
+`engine-audio` reproduces that network register for register in
+[`spu::reverb`](../../../crates/engine-audio/src/spu/reverb.rs). Each `ReverbMode` loads the
+standard libspu preset into a recirculating `i16` work buffer sized to that mode's work area. The
+presets are public PSX hardware-reference constants, the tables every open SPU emulator ships, and
+not Sony game data.
 
-The two agree on any loud signal and part where a tail decays: a floored `(-1 * c) >> 15` is `-1` for every positive `c`, so the textbook reflection holds a tank of `-1`s forever and the wet return sits on a constant `-1`. `minigame_muscle_dome` stands with every voice silent and a tank of residues (`3010` halfwords at `-1`, `1074` at `+1`, none past `7`); mednafen's recording of it reads exactly `0` from `0.5` s on. With the decomposition the resumed SPU matches the recording sample for sample through the decay and the silence after it, up to the hub's first key-on. Port: `Reverb::step`.
+- Address-type registers are in 8-byte units, taps wrap within the work area, and the coefficients
+  are signed Q15 (a `0x8000` coefficient inverts phase).
+- The output volume scales the up-sampler's output and not the tank's samples, so the wet history
+  holds the network's own values, which is what a resumed state's history carries. The volume is
+  not part of the mode preset; the engine installs the measured depth, overridable with
+  `Reverb::set_output_volume`.
+- `Voice::reverb_send` (the `SpuSetVoiceReverb` analogue) sums the voice's pre-master output into
+  the send bus, set at key-on from [the tone's mode
+  bit](#per-voice-reverb-send-is-the-tones-mode-bit-2). `Spu::tick` mixes the wet output back into
+  the master.
+- `Spu::write_reverb_mode_byte(raw)` matches the libspu byte API (1=Room, 2=StudioA, …, 9=Pipe;
+  out of range → `Off`), the engine half of `SpuSetReverbModeParam` (`FUN_8006B1B4`, the
+  30-attribute commit).
+- The network runs behind the hardware's 39-tap half-band FIR (published hardware-reference
+  coefficients) on both sides of 44.1 ↔ 22.05 kHz. The send is low-passed before decimation into
+  the tank, and the output is zero-stuffed back up through the same kernel: the centre sample
+  passes on one phase, and the 20 even taps interpolate the other at gain 2. Plain decimation
+  would fold send content above 11 kHz back into the tank at full level.
 
-### Retail reverb routing - Studio C, always on (capture-confirmed)
+<a id="the-networks-arithmetic-decays-to-zero"></a>
 
-A pure-Rust sweep of the save-state corpus (`mednafen-state spu <state>`, reading the SPU register shadow via [`PsxSpu::reverb_registers`](../../../crates/mednafen/src/spu.rs) / `voice_reverb_mask` / `reverb_master_enabled` / `reverb_output_volume`) pins the global half of what retail runs:
+### Reverb arithmetic
 
-- **The reverb network is master-enabled in every captured state** (`SPUCNT` bit 7 set) - field, town, battle, summon, title, minigames. No scene or cue toggles it.
+The network does not use the textbook `(a * b) >> 15` formula, and the difference is audible only
+as a tail decays:
+
+- Every product is taken `>> 14` and each sum of two products halved with `>> 1`.
+- The reflection's `(in - prev) * vIIR + prev` is two products, `in * vIIR` and
+  `prev * (0x8000 - vIIR)`, summed before the shift.
+- The four comb taps sum into an unclamped 32-bit accumulator that the first all-pass folds in.
+- The two all-pass coefficients enter negated, `-0x8000` saturating to `0x7FFF`.
+
+This is the decomposition mednafen's `RunReverb` runs (and, per its notes, the hardware-validated
+MiSTer core), and mednafen's recordings are the measurement.
+
+The two formulas agree on any loud signal. As a tail decays, a floored `(-1 * c) >> 15` is `-1`
+for every positive `c`, so the textbook reflection keeps a tank of `-1`s forever and the wet
+return stays at a constant `-1`, while retail's decays to zero. The resumed SPU matches a
+[recording of a decaying tail](case-notes.md#reverb-tail-in-the-muscle-dome-hub) sample for
+sample. Port: `Reverb::step`.
+
+<a id="retail-reverb-routing---studio-c-always-on-capture-confirmed"></a>
+
+### Global reverb setting
+
+A sweep of the save-state corpus (`mednafen-state spu <state>`, reading the SPU register shadow
+via [`PsxSpu::reverb_registers`](../../../crates/mednafen/src/spu.rs) / `voice_reverb_mask` /
+`reverb_master_enabled` / `reverb_output_volume`) shows one setting everywhere (`capture`):
+
+- **The reverb network is master-enabled in every captured state** (`SPUCNT` bit 7 set): field,
+  town, battle, summon, title, minigames. No scene or cue toggles it.
 - **The mode is `Studio C` everywhere.** The 32 reverb coefficient/address registers (`0x1F801DC0..0x1F801DFF`) are byte-identical across the corpus and match the `StudioC` libspu preset exactly (`dAPF1=0x00E3`, `dAPF2=0x00A9`, work area `0x6FE0`). [`ReverbMode::identify`](../../../crates/engine-audio/src/spu/reverb.rs) resolves the captured block to `StudioC`.
-- **The output depth is `0x3264` on both sides**, battle and field alike. `vLOUT` / `vROUT` (SPU `0x1F801D84` / `0x86`, written by `SpuSetReverbDepth`) sit *outside* the 32-register preset block, so the preset match says nothing about them. `mBASE` reads `0xF204`, a work area at `0x79020` of size `0x6FE0` - Studio C's own size, an independent confirmation of the preset.
+- **The output depth is `0x3264` on both sides**, in battle and field alike. `vLOUT` / `vROUT`
+  (SPU `0x1F801D84` / `0x86`, written by `SpuSetReverbDepth`) are *outside* the 32-register preset
+  block, so the preset match does not cover them. `mBASE` reads `0xF204`, a work area at `0x79020`
+  of size `0x6FE0`. That is Studio C's own size, an independent confirmation of the preset.
 
-The engine installs that global half once at SPU init with [`Spu::set_retail_reverb`](../../../crates/engine-audio/src/spu.rs) (called by the `StreamResampler` in [`engine-audio`](../../../crates/engine-audio/src/lib.rs), for the native and browser hosts alike): `ReverbMode::StudioC` at the measured depth `reverb::RETAIL_OUTPUT_VOL`.
+The engine installs this setting once at SPU init with
+[`Spu::set_retail_reverb`](../../../crates/engine-audio/src/spu.rs), `ReverbMode::StudioC` at the
+measured depth `reverb::RETAIL_OUTPUT_VOL`. The `StreamResampler` in
+[`engine-audio`](../../../crates/engine-audio/src/lib.rs) calls it for the native and browser
+hosts alike.
 
-### Per-voice reverb send is the tone's mode bit 2
+<a id="per-voice-reverb-send-is-the-tones-mode-bit-2"></a>
 
-Which voices feed the network is **not** global. The key-on volume chain `FUN_80067550` - sequencer note-on and cue key-on `FUN_80065034` alike - ends by testing the keyed tone's `mode` byte (`lbu v0,-0x1ca4(v0)`; `andi v0,v0,0x4` at `0x80067944..0x8006794C`) and then either ORs the voice's bit into the staged reverb-enable mask at `0x801CDB4C/4E` or clears it (`0x80067958..0x800679B4`). That mask is what the per-frame flush writes to `EON`, so a voice is wet exactly when the tone it was last keyed from carries `mode & 4`.
+### Reverb per voice
 
-Reading each voice's libsnd note-staging record (`0x801CDB50 + voice*0x36`: `+0x12` tone page, `+0x16` tone index, `+0x18` VAB slot) against that slot's live `VagAtr`, across the battle and minigame mednafen states, `EON` agrees with `mode & 4` on 1484 of 1520 sounding voices; the misses are records whose bank was swapped after the key-on. Restricted to cue voices (record `+0x10 == 0x21`), 251 of 255 agree, and **153 of those 255 are dry**. The shipped banks split the same way - PROT 0869, the class-2 battle bank, carries 61 dry tones to 13 reverb-flagged ones.
+A voice is sent to the reverb exactly when the tone it was last keyed from has `mode & 4` set. The
+key-on volume chain `FUN_80067550`, used by the sequencer's note-on and the cue key-on
+`FUN_80065034` alike, ends by testing the keyed tone's `mode` byte (`lbu v0,-0x1ca4(v0)`;
+`andi v0,v0,0x4` at `0x80067944..0x8006794C`). It then either ORs the voice's bit into the staged
+reverb-enable mask at `0x801CDB4C/4E` or clears it (`0x80067958..0x800679B4`). The per-frame flush
+writes that mask to `EON`.
 
-`EON` therefore varies from moment to moment (`0x27DDFF` on a melee hit, `0x07FA7F` mid-cast): it is whatever the last key-on on each voice left. Battle hit cues are mostly authored dry; routing every voice through Studio C would wash each strike in a reverb tail retail never gives it. Port: `VabBank::fire` sets `Voice::reverb_send` from `vab_bind::tone_reverb` at every key-on, both arms.
+The states agree. Reading each voice's libsnd note-staging record (`0x801CDB50 + voice*0x36`:
+`+0x12` tone page, `+0x16` tone index, `+0x18` VAB slot) against that slot's live `VagAtr`, across
+the battle and minigame mednafen states, `EON` matches `mode & 4` on 1484 of 1520 sounding voices;
+the misses are records whose bank was swapped after the key-on. Among cue voices alone (record
+`+0x10 == 0x21`), 251 of 255 agree, and **153 of those 255 are dry**. The shipped banks divide the
+same way: PROT 0869, the class-2 battle bank, carries 61 dry tones to 13 reverb-flagged ones.
 
-Boundaries:
-- `Spu::write_reverb_mode_byte(raw)` matches the libspu byte API (1=Room, 2=StudioA, …, 9=Pipe; out of range → `Off`): the engine half of `SpuSetReverbModeParam` (`FUN_8006B1B4`, the 30-attribute commit).
-- The network runs behind the hardware's 39-tap half-band FIR (published hardware-reference coefficients) on both sides of 44.1 ↔ 22.05 kHz: the send is low-passed before decimation into the tank, and the output zero-stuffed back up through the same kernel - the centre sample passes on one phase, the 20 even taps interpolate the other at gain 2. Plain decimation would fold send content above 11 kHz back into the tank at full level.
-- The output volume is not part of the mode preset; the engine installs the measured depth, overridable with `Reverb::set_output_volume`.
+`EON` therefore changes from moment to moment (`0x27DDFF` on a melee hit, `0x07FA7F` mid-cast),
+because it holds whatever the last key-on on each voice left. Battle hit cues are mostly authored
+dry, so routing every voice through Studio C would add a reverb tail to strikes that have none in
+retail. Port: `VabBank::fire` sets `Voice::reverb_send` from `vab_bind::tone_reverb` at every
+key-on, both arms.
 
-### The CD input: enable, volume and reverb send
+<a id="the-cd-input-enable-volume-and-reverb-send"></a>
 
-Every CD-XA line - battle voices, announcer lines, movie audio - reaches the mix through the SPU's CD input, not through a voice. Three registers carry it, and the library states pin each:
+## CD input
+
+Every CD-XA line (battle voices, announcer lines, movie audio) reaches the mix through the SPU's
+CD input and uses no voice. Three registers control it, and the library states confirm each:
 
 | Register | Retail | Port |
 |---|---|---|
 | `SPUCNT` bit 0, CD audio enable | set in every state | XA is always mixed |
-| `0x1F801DB0/B2`, CD input volume | `0` between lines, `0x75EA` while a one-shot cue plays, `0x7FFE` for a movie | cues at `XA_CUE_GAIN`, movies at `XA_GAIN_UNITY` ([the CD input volume](voice-shouts.md#the-cd-input-volume)) |
+| `0x1F801DB0/B2`, CD input volume | `0` between lines, `0x75EA` while a one-shot cue plays, `0x7FFE` for a movie | cues at `XA_CUE_GAIN`, movies at `XA_GAIN_UNITY` ([the playback level](voice-shouts.md#the-cd-input-volume)) |
 | `SPUCNT` bit 2, CD audio reverb | set in the Baka Fighter duel and the Muscle Dome hub only | `Spu::cd_reverb`, from `World::cd_input_reverb` |
 
-The volume is libsnd's `SsSetSerialVol` (`FUN_800643C4`) under mask `0xC0`: `vol * 0x102` (`sll 7; addu; sll 1` at `0x80064414..0x8006441C`), `vol` clamped to `127`, so the full level `0x7FFE` is one LSB under unity. Its writers - the clip starter `FUN_8003D53C`'s mute while it seeks (`FUN_8003EE7C(0)` at `0x8003D6DC`), the one-shot level `117` (`0x75EA`) whose argument `FUN_8003D764` sets on a branch the shared `jal 0x8003EE7C` at `0x8003D9F4` does not sit on, and the `0x3FFF` re-apply of `FUN_8002614C` / `FUN_8002657C` - are tabled in [the CD input volume](voice-shouts.md#the-cd-input-volume).
+### CD volume
 
-The reverb bit is `SpuCommonAttr.cd.reverb` under mask `0x100`. Every disc call of libsnd's `SsSetSerialAttr` (`FUN_80062A0C`) passes the mix attribute instead; two minigame overlays write mask `0x300` (CD reverb and CD mix) through `SpuSetCommonAttr` directly:
+The volume is libsnd's `SsSetSerialVol` (`FUN_800643C4`) under mask `0xC0`: `vol * 0x102`
+(`sll 7; addu; sll 1` at `0x80064414..0x8006441C`), `vol` clamped to `127`, so the full level
+`0x7FFE` is one LSB under unity. [Playback level](voice-shouts.md#the-cd-input-volume) lists
+its writers: the clip starter `FUN_8003D53C`'s mute while it seeks (`FUN_8003EE7C(0)` at
+`0x8003D6DC`), the one-shot level `117` (`0x75EA`), and the `0x3FFF` re-apply of `FUN_8002614C` /
+`FUN_8002657C`. `FUN_8003D764` sets the one-shot level's argument on a branch that does not
+contain the shared `jal 0x8003EE7C` at `0x8003D9F4`.
+
+### CD reverb
+
+Only two minigames send the CD input to the reverb. The bit is `SpuCommonAttr.cd.reverb` under
+mask `0x100`. Every disc call of libsnd's `SsSetSerialAttr` (`FUN_80062A0C`) passes the mix
+attribute instead; two minigame overlays write mask `0x300` (CD reverb and CD mix) through
+`SpuSetCommonAttr` directly:
 
 | Site | Overlay | Routine | `cd.reverb` |
 |---|---|---|---|
@@ -136,16 +234,44 @@ The reverb bit is `SpuCommonAttr.cd.reverb` under mask `0x100`. Every disc call 
 | `0x801D0F9C` | PROT 0977 | contest settlement `FUN_801D0F60` | `0` |
 | `0x801D1F10` | 0976 and 0977 (file `+0x36F8`) | the shared exit into `FUN_80026018` | `0` |
 
-So an announcer line rings through Studio C for the whole duel and while the dome hub owns the frame (the first visit, the ROUND card, the between-legs INTERVAL); a dome leg is fought dry. The same stack slot carries the live level `_DAT_8007B910` in `cd.volume`, which the mask leaves alone. Capture: `SPUCNT = 0xC085` in the duel and dome-hub library states, `0xC081` in the other 96.
+An announcer line therefore has Studio C reverb for the whole Baka Fighter duel and while the dome
+hub is running (the first visit, the ROUND card, the between-legs INTERVAL); a dome leg is fought
+dry. The same stack slot carries the live level `_DAT_8007B910` in `cd.volume`, which the mask
+leaves alone. Capture: `SPUCNT = 0xC085` in the duel and dome-hub library states, `0xC081` in the
+other 96.
 
-Port: `Spu::tick_with_cd_input` adds the XA sample to the reverb send when `Spu::cd_reverb` is set, the dry path unchanged after the BGM fade. `BootSession::step_audio_frame` (and the two minigame XA starters) hand `World::cd_input_reverb` to `AudioDirector::set_cd_reverb`, logged as `AudioCommand::CdReverb`; the minigames page raises it on its one XA lane, which only the duel and the hub start. With the bit clear the mix is bit-identical. Oracles: `parity/tests/cd_input_parity.rs` (all three registers, every library state); `engine-session/tests/cd_reverb_minigame_disc.rs` (the door warp reaches the mix core).
+Port: `Spu::tick_with_cd_input` adds the XA sample to the reverb send when `Spu::cd_reverb` is
+set; the dry path is unchanged after the BGM fade, and with the bit clear the mix is
+bit-identical. `BootSession::step_audio_frame` (and the two minigame XA starters) pass
+`World::cd_input_reverb` to `AudioDirector::set_cd_reverb`, logged as `AudioCommand::CdReverb`.
+The minigames page raises it on its one XA lane, which only the duel and the hub start. Tests:
+`parity/tests/cd_input_parity.rs` (all three registers, every library state) and
+`engine-session/tests/cd_reverb_minigame_disc.rs` (the door warp reaches the mix core).
 
-## Voice resampler - 4-point Gaussian interpolation (engine-audio)
+<a id="voice-resampler---4-point-gaussian-interpolation-engine-audio"></a>
 
-Each SPU voice resamples its ADPCM stream through the hardware's fixed 512-entry Gaussian coefficient ROM: pitch-counter fraction bits 4..11 form the 8-bit interpolation index, and the output mixes the four most recent decoded samples (`gauss[0xFF-i]`, `gauss[0x1FF-i]`, `gauss[0x100+i]`, `gauss[i]`, the four products summed before one `>> 15`, as mednafen sums them: [the SPU core is mednafen's to the sample](pcm-residuals.md#the-spu-core-is-mednafens-to-the-sample)). The table is the published PSX hardware spec (no$psx "4-Point Gaussian Interpolation"), the same provenance class as the reverb presets.
-It matters audibly: Legaia's VAG bodies are 22.05 kHz played through the 44.1 kHz SPU, so *every* voice runs at a non-unity pitch step, and nearest-sample resampling would alias everything. The engine model is [`spu::gauss`](../../../crates/engine-audio/src/spu/gauss.rs), applied per tick in [`spu::voice`](../../../crates/engine-audio/src/spu/voice.rs) with a 4-sample history that survives ADPCM block boundaries. The pitch step clamps at `0x4000` (4.0×, 176.4 kHz), matching hardware.
+## Voice resampler
 
-## SsApi seq-management layer (above libspu)
+Each SPU voice resamples its ADPCM stream with 4-point Gaussian interpolation, through the
+hardware's fixed 512-entry coefficient ROM. Legaia's VAG bodies are 22.05 kHz played through the
+44.1 kHz SPU, so *every* voice runs at a non-unity pitch step, and nearest-sample resampling would
+alias all of them.
+
+Pitch-counter fraction bits 4..11 form the 8-bit interpolation index. The output mixes the four
+most recent decoded samples (`gauss[0xFF-i]`, `gauss[0x1FF-i]`, `gauss[0x100+i]`, `gauss[i]`), the
+four products summed before one `>> 15`, as mednafen sums them ([SPU core
+comparison](pcm-residuals.md#the-spu-core-is-mednafens-to-the-sample)). The pitch step clamps at
+`0x4000` (4.0×, 176.4 kHz), matching hardware.
+
+The table is the published PSX hardware spec (no$psx "4-Point Gaussian Interpolation"), the same
+provenance class as the reverb presets. The engine model is
+[`spu::gauss`](../../../crates/engine-audio/src/spu/gauss.rs), applied per tick in
+[`spu::voice`](../../../crates/engine-audio/src/spu/voice.rs) with a 4-sample history that
+survives ADPCM block boundaries.
+
+<a id="ssapi-seq-management-layer-above-libspu"></a>
+
+## Sequence and bank management functions
 
 | Function | Role |
 |---|---|

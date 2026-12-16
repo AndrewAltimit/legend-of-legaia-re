@@ -381,7 +381,8 @@ pub struct BattleState {
     /// `enemy_effect` is non-`None`; ticked per turn by engines that
     /// drive a battle round. See [`legaia_engine_battle_vm::status_effects`].
     pub status_effects: legaia_engine_battle_vm::status_effects::StatusEffectTracker,
-    /// Per-character AP gauge - drives Tactical-Arts command input.
+    /// Per-character command-budget counter, the port's own (live Arts
+    /// input spends the AGL-based command pool, not this).
     /// Index 0..=2 maps to party slots; engines call
     /// [`legaia_engine_battle::ap_gauge::ApGauge::reset_for_turn`] at turn start and
     /// [`legaia_engine_battle::ap_gauge::ApGauge::charge_spirit`] when the player
@@ -1035,6 +1036,12 @@ pub struct BattleState {
     /// [`Self::separation_frame`] made, by engine slot. The pass's camera arm
     /// read the pairs ahead of them (`World::battle_pre_separation_live`).
     pub separation_nudges: Vec<(usize, i16, i16)>,
+    /// The strike loop's drift steps of frame [`Self::drift_frame`], by
+    /// engine slot: the pass's camera arm read the pairs ahead of them too
+    /// (`BattleActionHost::note_swing_drift`).
+    pub drift_nudges: Vec<(usize, i16, i16)>,
+    /// The battle frame [`Self::drift_nudges`] were made in.
+    pub drift_frame: Option<u64>,
     /// Battle VRAM `MoveImage`s a stage module issued this frame, in order.
     /// Applied to the host's battle VRAM by
     /// `World::apply_battle_vram_moves`; cleared at battle
@@ -1079,6 +1086,10 @@ pub struct BattleState {
     /// (`World::apply_cast_arm_frame_step`), to go back to the default when
     /// the band ends.
     pub cast_arm_step_on: bool,
+    /// Whether the last staged pass ran a summon band on its own frames' cost
+    /// (`World::summon_band_priced`): what the module's line reads as it cues,
+    /// while the stager that names the module is lent to its own tick.
+    pub summon_own_cost: bool,
     /// The frame driver's cost history (`FrameCostRing`), one push a pass.
     pub frame_cost_ring: crate::frame_clock::FrameCostRing,
     /// The ring as it stood before the last pass's push, while that pass
@@ -2366,6 +2377,8 @@ impl BattleState {
             separation_frame: None,
             separation_tint_zero: [false; 7],
             separation_nudges: Vec::new(),
+            drift_nudges: Vec::new(),
+            drift_frame: None,
             vram_moves: Vec::new(),
             vram_scrolls: Vec::new(),
             cell_fx: Vec::new(),
@@ -2374,6 +2387,7 @@ impl BattleState {
             frame_clock: Default::default(),
             frame_stretch: None,
             cast_arm_step_on: false,
+            summon_own_cost: false,
             frame_cost_ring: Default::default(),
             frame_cost_ring_before: None,
             last_push: None,

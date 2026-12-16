@@ -15,7 +15,8 @@ screen (screenshots) and from the `state:` lines the app logs while the
 Tiers:
   nodisc  first launch, the disc picker opened and cancelled, touch and pad
           navigation, every controller kind, unplug and replug, Back,
-          suspend and resume, the touch settings and their persistence.
+          suspend and resume, the touch settings and their persistence,
+          swiped out of recents and launched again.
           Needs no game data: what CI runs.
   disc    with LEGAIA_DISC_BIN, after nodisc: the disc picked through the
           system picker, the title, New Game, a walk, the menu, a save,
@@ -597,6 +598,42 @@ class Run:
         pad.close()
         log.state("launcher", touch="true", touch_controls="Auto")
         self.check("back to Auto: the controls show", True)
+        self.swipe_away(w, h)
+
+    def swipe_away(self, w, h):
+        """Swiped out of recents, the process ends with the activity, and the
+        next launch draws the launcher. The activity ends the process before
+        NativeActivity's onDestroy, whose native handler would otherwise wait
+        forever on the game's loop: the stuck splash screen of a phone that
+        does not kill the process itself (AOSP does, after its remove-task
+        destroy timeout, which is what this checks never fires)."""
+        d, log = self.dev, self.log
+        pid = d.pid()
+        d.adb("logcat", "-c")
+        log.seen = ""
+        d.sh("input keyevent KEYCODE_APP_SWITCH")
+        time.sleep(3)
+        # The recents card fills the middle of the screen: a drag up from its
+        # centre removes the task. `input swipe` is too quick for the
+        # launcher's gesture, so the move is spelt out.
+        x, y0 = w // 2, int(h * 0.55)
+        moves = "; ".join(f"input motionevent MOVE {x} {int(y0 * (1 - k / 10))}" for k in range(1, 10))
+        d.sh(f"input motionevent DOWN {x} {y0}; {moves}; input motionevent UP {x} {int(h * 0.03)}")
+        end = time.time() + 15
+        while time.time() < end and d.pid() == pid:
+            time.sleep(0.5)
+        system = d.adb("logcat", "-d", "-s", "ActivityTaskManager:*", "legaia:*")
+        self.check("swiped out of recents, the process ends with the activity",
+                   d.pid() != pid and "activity destroyed: ending the process" in system,
+                   f"pid {pid} -> {d.pid() or 'none'}")
+        self.check("and its destroy does not wait on the game's loop",
+                   "Destroy timeout" not in system,
+                   [l for l in system.splitlines() if "Destroy timeout" in l][:1])
+        self.start()
+        log.wait("launcher: first frame drawn", timeout=300)
+        _, img = d.screenshot("after-swipe-away")
+        self.check("launched again after the swipe, the launcher is drawn",
+                   lit_fraction(img) > 0.2, f"lit {lit_fraction(img):.2f}")
 
     def set_touch_controls(self, pad, want):
         """Walk to the On-screen controls row and step it to `want`."""

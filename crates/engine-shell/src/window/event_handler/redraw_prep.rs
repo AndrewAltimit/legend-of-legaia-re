@@ -81,6 +81,51 @@ impl PlayWindowApp {
             if due && let Some(parts) = sc.seat_turning_parts.take() {
                 self.session.host.world.seat_ambient_part_banks(&parts);
             }
+            // ... and, on the first field frame after a battle state's return,
+            // the field's ambient parts where the battle parked them
+            // (`LEGAIA_DIAG_RETURN_PART_VM`): the fresh tree the replay seated
+            // under the battle starts every program at its head.
+            let mode = self.session.host.world.mode;
+            if mode == legaia_engine_mode::mode::SceneMode::Battle {
+                sc.seat_return_part_vm_armed.set(true);
+            } else if sc.seat_return_part_vm_armed.get()
+                && mode == legaia_engine_mode::mode::SceneMode::Field
+                && let Some(mut parts) = sc.seat_return_part_vm.take()
+            {
+                let world = &mut self.session.host.world;
+                match world.rebase_part_vm_seeds(&mut parts) {
+                    Some(base) => {
+                        let (seated, of) = world.seat_ambient_part_vm(&parts);
+                        log::info!(
+                            "capture: seated {seated} of {of} returned ambient parts (bundle base {base:#x})"
+                        );
+                    }
+                    None => log::info!(
+                        "capture: {} returned ambient parts name no bundle base; not seated",
+                        parts.len()
+                    ),
+                }
+            }
+            // ... with its placements' streams where the fight stopped them
+            // (`LEGAIA_DIAG_RETURN_STREAMS`): the replay's own field ran a
+            // few seeded ticks ahead of the battle, so its streams resume in
+            // another phase.
+            if mode == legaia_engine_mode::mode::SceneMode::Field
+                && sc.seat_return_part_vm_armed.get()
+                && let Some(rows) = sc.seat_return_streams.take()
+            {
+                let world = &mut self.session.host.world;
+                world.seed_ambient_order(&rows.iter().map(|r| r.0.flat).collect::<Vec<_>>());
+                let mut seated = 0;
+                for (seat, x, z, heading) in &rows {
+                    world.seed_ambient_walker(seat.flat, *x, *z, *heading);
+                    seated += usize::from(world.seed_ambient_stream(seat));
+                }
+                log::info!(
+                    "capture: seated {seated} of {} returned motion streams",
+                    rows.len()
+                );
+            }
             // ... and the dance's marker tiles on the steps the displayed frame
             // drew (`LEGAIA_SEAT_DANCE_MARKERS`).
             if due
@@ -664,7 +709,8 @@ impl PlayWindowApp {
         }
         // ... and the latch the tint pass reads, down where the displayed
         // frame predates its raise (`LEGAIA_DIAG_DISPLAYED_LATCH_DOWN`,
-        // `RetailBattle::displayed_latch_down`).
+        // `RetailBattle::displayed_latch_down`), with the bystander dim the
+        // same commit raised.
         if self
             .screenshot
             .as_ref()
@@ -672,7 +718,7 @@ impl PlayWindowApp {
             && self.session.host.world.mode == SceneMode::Battle
             && self.capture_phase_met()
         {
-            self.session.host.world.battle_ctx.gauge_rearm_latch = 0;
+            self.session.host.world.seat_battle_displayed_precommit();
         }
         if let Some(b) = self
             .screenshot
@@ -736,7 +782,7 @@ impl PlayWindowApp {
         if let Some(sc) = self
             .screenshot
             .as_ref()
-            .filter(|sc| sc.battle_cam_align_alt.is_some())
+            .filter(|sc| sc.battle_cam_align_alt.is_some() || !sc.battle_cam_open_words.is_empty())
             && self.session.host.world.mode == SceneMode::Battle
             && let Some(cam) = self.session.host.world.battle.camera.as_ref()
         {
@@ -744,7 +790,7 @@ impl PlayWindowApp {
             let mut h = sc.cam_history.borrow_mut();
             if h.last() != Some(&pose) {
                 h.push(pose);
-                if h.len() > 4 {
+                if h.len() > 8 {
                     h.remove(0);
                 }
             }
@@ -924,7 +970,16 @@ impl PlayWindowApp {
                 .is_some_and(|sc| sc.battle_cam_stand_displayed)
                 && let Some(cam) = self.session.host.world.battle.camera.as_mut()
             {
-                cam.stand_on_pose(live);
+                let mut shown = displayed.map_or(live, |(shown, _)| shown);
+                if let Some(sc) = self.screenshot.as_ref() {
+                    shown = legaia_engine_capture::camera_align::pick_open_words(
+                        shown,
+                        end,
+                        &sc.cam_history.borrow(),
+                        &sc.battle_cam_open_words,
+                    );
+                }
+                cam.stand_on_pose(shown);
                 0xFF
             } else {
                 mask
@@ -1116,6 +1171,40 @@ impl PlayWindowApp {
                 let _ = legaia_engine_capture::ground_snap::snap_battle_ground(world, &bystanders);
             }
         }
+        self.nudge_capture_camera();
+    }
+
+    /// `LEGAIA_DIAG_BATTLE_CAM_NUDGE=pitch,yaw,tx,ty,tz,fx,fy,fz`: the pose a
+    /// battle capture's frame draws, moved by that many units after every
+    /// seat, and printed (`battle cam: ...`). All zeros prints alone. Whether
+    /// a still's loss is its camera's is one sweep of this
+    /// (`scripts/ci/still-camera-fit.py`). HARNESS.
+    fn nudge_capture_camera(&mut self) {
+        static NUDGE: std::sync::OnceLock<Option<[f32; 8]>> = std::sync::OnceLock::new();
+        let Some(d) = *NUDGE.get_or_init(|| {
+            let v: Vec<f32> = std::env::var("LEGAIA_DIAG_BATTLE_CAM_NUDGE")
+                .ok()?
+                .split(',')
+                .filter_map(|t| t.trim().parse().ok())
+                .collect();
+            v.try_into().ok()
+        }) else {
+            return;
+        };
+        if self.session.host.world.mode != SceneMode::Battle || !self.capture_phase_met() {
+            return;
+        }
+        if let Some(cam) = self.session.host.world.battle.camera.as_mut() {
+            let mut p = cam.framing_pose();
+            eprintln!("battle cam: tick {} {p:?}", self.tick_no);
+            p.pitch += d[0];
+            p.yaw += d[1];
+            for i in 0..3 {
+                p.tr[i] += d[2 + i];
+                p.focus[i] += d[5 + i];
+            }
+            cam.stand_on_pose(p);
+        }
     }
 
     /// Fold the script-animated floor-height ladder into the four baked
@@ -1193,8 +1282,8 @@ impl PlayWindowApp {
             framing,
         );
         // The ground's own rectangle: the field's, or on the overworld the
-        // PROT 0901 emitter's (`ground_view_cells_under`).
-        let ground_cells = legaia_engine_world_views::field_view_window::ground_view_cells_under(
+        // PROT 0901 emitter's (`floor_view_cells_under`).
+        let ground_cells = legaia_engine_world_views::field_view_window::floor_view_cells_under(
             &self.session.host.world,
             self.session.frame_draw_mode(),
             framing,
@@ -1327,8 +1416,14 @@ impl PlayWindowApp {
                 }
             }
             if seat_now && let Some(seeds) = sc.cast_seq_seat_clips.take() {
+                let walks = sc.cast_seq_seat_walks.take().unwrap_or_default();
                 for s in seeds {
-                    world.seat_battle_clip_cursor(usize::from(s.slot), s.clip, s.cursor);
+                    let seated =
+                        world.seat_battle_clip_cursor(usize::from(s.slot), s.clip, s.cursor);
+                    if seated && let Some(&(_, effect, cue)) = walks.iter().find(|w| w.0 == s.slot)
+                    {
+                        world.seat_battle_walk_cursors(usize::from(s.slot), effect, cue);
+                    }
                 }
                 // The body pairs `+0x3C` / `+0x40` the state's RAM holds are
                 // its own poses' (`FUN_8004998C`), not the replay's: a strike's
@@ -1356,6 +1451,16 @@ impl PlayWindowApp {
             {
                 world.seat_battle_body_pairs(&pairs);
             }
+            // ... and the passes behind the gate in the after-image history
+            // (`LEGAIA_DIAG_FILM_GHOST_RING`): the film's first ghosts are
+            // drawn off them, where the replay's own ring holds its lead-in.
+            // A harness seat.
+            if on_gate
+                && seat_now
+                && let Some(ring) = sc.film_ghost_ring.take()
+            {
+                legaia_engine_capture::ghost_ring::apply_ghost_ring(world, &ring);
+            }
             // ... and the near-camera ghosts as its RAM holds them
             // (`LEGAIA_FILM_GHOSTS`, the ghosted slots): the gate pass's test
             // read the replay's camera, so a body beside the seated pose drew
@@ -1366,6 +1471,16 @@ impl PlayWindowApp {
             {
                 world.seat_battle_ghosts(&slots);
             }
+            // An injected film's first pass tested retail's camera of the
+            // pass before, where the child's stood on its own command shot: a
+            // body beside the closing command close-up drew solid for a pass.
+            // A harness seat.
+            if !on_gate
+                && seat_now
+                && let Some(pose) = sc.film_ghost_pose.take()
+            {
+                world.refresh_battle_camera_ghost_on(pose);
+            }
         }
         // Colour the ground grid from this frame's battle ambient (a summon
         // close-up dims it); re-uploads the grid only when it moved.
@@ -1374,7 +1489,7 @@ impl PlayWindowApp {
 
     /// This frame's cutscene camera (`frame_step::scripted_view`); `None`
     /// while no cutscene timeline owns the camera.
-    pub(super) fn resolve_cutscene_camera(&mut self) -> Option<CutsceneCam> {
+    pub(in crate::window) fn resolve_cutscene_camera(&mut self) -> Option<CutsceneCam> {
         // The cutscene camera also owns the WORLD-MAP frame while the opening
         // chain's map01 leg runs its timeline: retail's Rim Elm fly-in is
         // three op-0x45 beats in map01's opening record (snap to the high

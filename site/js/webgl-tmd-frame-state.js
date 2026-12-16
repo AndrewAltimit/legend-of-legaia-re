@@ -204,9 +204,37 @@ window.LegaiaUtil.installMethods(TmdRenderer, class {
    * (which must be bound). Without a hook, or when the hook declines, the
    * attributes stay disabled and read the generic default - count 0, never
    * rejected. */
-  _bindPrimRefs(m, positions, indices) {
+  _bindPrimRefs(m, positions, indices, span) {
     const gl = this.gl;
     const locs = this.locPrimC || [];
+    /* A re-pose that moved only the vertices `span` (`[lo, hi)`) of a mesh
+     * whose plan, data and buffer already stand: refill and re-send only
+     * the vertices whose primitive has a corner in it. */
+    if (span && this.primPlanFn && m.hasPrimRefs && m.primPlanFor === indices && m.primPlan
+        && m.primRefData && m.primRefLen === m.primRefData.length
+        && m.primRefData.length === ((positions.length / 3) | 0) * 13 && m.primPlan.length === ((positions.length / 3) | 0) * 5) {
+      const plan = m.primPlan;
+      const n = (plan.length / 5) | 0;
+      const lo = span[0], hi = span[1];
+      let from = lo, to = hi;
+      for (let i = 0; i < n; i++) {
+        if (i >= from && i < to) continue;
+        const c = i * 5;
+        const count = plan[c + 4];
+        for (let k = 0; k < count; k++) {
+          const v = plan[c + k];
+          if (v >= lo && v < hi) {
+            if (i < from) from = i;
+            if (i + 1 > to) to = i + 1;
+            break;
+          }
+        }
+      }
+      fillPrimRefs(plan, positions, m.primRefData, m.primLinks && m.primLinks.ordinals, from, to);
+      gl.bindBuffer(gl.ARRAY_BUFFER, m.primRefBuf);
+      gl.bufferSubData(gl.ARRAY_BUFFER, from * 52, m.primRefData, from * 13, (to - from) * 13);
+      return;
+    }
     let refs = null;
     if (positions && indices && locs[0] >= 0) {
       const n = (positions.length / 3) | 0;
@@ -223,6 +251,7 @@ window.LegaiaUtil.installMethods(TmdRenderer, class {
           try { m.primPlan = this.primPlanFn(n, indices); } catch (_) { m.primPlan = null; }
           m.primPlanFor = indices;
           m.primLinks = m.primPlan ? primLinkOrdinals(m.primPlan, indices) : null;
+          if (m.primLinks && m.linkPlaces) placeLinkOrdinals(m.primLinks.ordinals, m.linkPlaces);
         }
         if (m.primPlan && m.primPlan.length === n * 5) {
           if (!m.primRefData || m.primRefData.length !== n * 13) m.primRefData = new Float32Array(n * 13);

@@ -1,7 +1,7 @@
 <header class="page-header">
   <div class="breadcrumb"><a href="../index.html">home</a> &middot; <a href="index.html">reference</a> &middot; functions</div>
   <h1>Key functions</h1>
-  <p class="lede">While Legaia runs, a few thousand small routines do the work: load a scene off the disc, step the NPC scripts, draw the party, resolve a hit. This is the who's-who of the ones the reverse-engineering has mapped, grouped by subsystem with a one-line job each. It is the orientation; the full per-address directory lives in the repo's per-subsystem pages, which you grep for an address.</p>
+  <p class="lede">This page lists the main traced functions of the game, grouped by subsystem, with a one-line description of each. They cover loading scenes from the disc, running the NPC scripts, drawing the characters and resolving battle actions. The full per-address directory is kept in the repository, one page per subsystem, and can be searched by address.</p>
 </header>
 
 <section class="doc-section" id="at-a-glance">
@@ -30,7 +30,7 @@
 
 <section class="doc-section" id="how-to-read">
   <h2>How to read an entry</h2>
-  <p>The game shipped with no symbol names, so the address <em>is</em> the name and it is stable across every doc and probe in this project. Four things catch people out:</p>
+  <p>The game shipped without symbol names, so functions are named by address, and the same name is used in every document and probe of this project. Four points need care when reading an address:</p>
   <figure class="diagram">
     <div class="byte-map" role="img" aria-label="Three code regions: the always-resident SCUS executable from 0x80010000, overlay slot A based at 0x801CE818 holding one game-mode overlay at a time, and overlay slot B based at 0x801F69D8 holding one cast, world-map or stage module">
       <div class="bm-cell bm-dim" style="--w:3"><span class="bm-off">from 0x80010000</span><span class="bm-name">SCUS_942.54</span><span class="bm-size">always loaded</span></div>
@@ -40,22 +40,22 @@
     <figcaption>One address inside an overlay slot can name a <em>different</em> function depending on which image was resident when the dump was taken.</figcaption>
   </figure>
   <table>
-    <thead><tr><th>Trap</th><th>What to do</th></tr></thead>
+    <thead><tr><th>Point</th><th>What to do</th></tr></thead>
     <tbody>
-      <tr><td><strong>Overlay addresses collide.</strong> Several images share each overlay slot.</td><td>If an entry does not match the code you are reading, check which overlay you have first - <a href="../tooling/overlay-capture.html">overlay capture</a>, <a href="memory-map.html#overlays">overlay window</a>.</td></tr>
+      <tr><td><strong>Overlay addresses repeat.</strong> Several images share each overlay slot.</td><td>If an entry does not match the code you are reading, check which overlay you have first - <a href="../tooling/overlay-capture.html">overlay capture</a>, <a href="memory-map.html#overlays">overlay window</a>.</td></tr>
       <tr><td><strong>"No static caller in SCUS" does not mean dead.</strong> Most game logic lives in overlays.</td><td>Zero callers in the executable means "needs an overlay sweep", not "unused".</td></tr>
-      <tr><td><strong>Some printed addresses are phantoms.</strong> A dump can show a real body beside a VA no runtime image ever used.</td><td>Before treating an unfamiliar <code>0x801E&hellip;</code> / <code>0x8020&hellip;</code> as new, check <a href="https://github.com/AndrewAltimit/legend-of-legaia-re/blob/main/docs/reference/overlay-va-aliases.md" target="_blank" rel="noopener">overlay VA aliases</a>.</td></tr>
-      <tr><td><strong>Decompiled C is a rendering.</strong> Ghidra promotes intra-function labels to fake <code>FUN_</code> calls, drops register arguments, reorders stores.</td><td>Read the disassembly; the artifact catalogue is on the <a href="../tooling/ghidra.html">Ghidra page</a>.</td></tr>
+      <tr><td><strong>Some printed addresses do not exist at runtime.</strong> A dump can show real code beside an address no runtime image uses.</td><td>Before treating an unfamiliar <code>0x801E&hellip;</code> / <code>0x8020&hellip;</code> as new, check <a href="https://github.com/AndrewAltimit/legend-of-legaia-re/blob/main/docs/reference/overlay-va-aliases.md" target="_blank" rel="noopener">overlay VA aliases</a>.</td></tr>
+      <tr><td><strong>The decompiled C is approximate.</strong> Ghidra promotes intra-function labels to fake <code>FUN_</code> calls, drops register arguments, reorders stores.</td><td>Read the disassembly; the known artifacts are listed on the <a href="../tooling/ghidra.html">Ghidra page</a>.</td></tr>
     </tbody>
   </table>
-  <p>Not finding an address here does not mean it is unknown - this page covers the functions that anchor an explanation somewhere on the site.</p>
+  <p>This page covers only the functions that other pages on the site refer to. An address missing here may still be documented in the full directory.</p>
 </section>
 
 <section class="doc-section" id="by-subsystem">
-  <h2>Highlights by subsystem</h2>
+  <h2>Main functions by subsystem</h2>
 
   <h3 id="fn-boot">Boot + asset loader</h3>
-  <p>How the disc's single big archive (<code>PROT.DAT</code>) gets found, indexed and streamed into RAM.</p>
+  <p>These routines find the disc's main archive (<code>PROT.DAT</code>), index it and stream its entries into RAM.</p>
   <table class="layout">
     <thead><tr><th>Function</th><th>Role</th></tr></thead>
     <tbody>
@@ -66,11 +66,11 @@
       <tr><td>FUN_8001F05C</td><td>Asset-type dispatcher (type byte &rarr; handler)</td></tr>
       <tr><td>FUN_80020224</td><td>Descriptor-pair walker</td></tr>
       <tr><td>FUN_8002541C</td><td>Streaming-asset driver</td></tr>
-      <tr><td>FUN_80021934</td><td>Scene-transition streaming actor: streams the destination scene bundle, then hands off to MAIN INIT</td></tr>
+      <tr><td>FUN_80021934</td><td>Scene-transition streaming actor: streams the destination scene bundle, then starts <code>MAIN INIT</code></td></tr>
     </tbody>
   </table>
   <details class="disclosure">
-    <summary>Deep dive: overlay loader indexing and the scene-transition actor</summary>
+    <summary>Details: overlay loader indexing and the scene-transition actor</summary>
     <div class="disclosure-body">
       <ul class="bullets">
         <li>Loader argument <code>param + 0x381</code> is a raw TOC index = extraction entry <code>param + 0x37F</code> (the resolver indexes the raw in-RAM PROT head, two above extraction numbering). A player Seru-magic cast (spell id <code>0x81..0x8B</code>) calls <code>FUN_8003EC70(id - 0x79)</code> &rarr; extraction PROT 903..913; the summon's models live in those overlays plus the extraction-0871 <code>etmd.dat</code> library, not in <code>befect_data</code>.</li>
@@ -81,7 +81,7 @@
   <div class="see-also"><span class="see-also-label">Reference</span><a href="../subsystems/boot.html">Boot</a><a href="../subsystems/asset-loader.html">Asset loader</a><a href="../formats/prot.html">PROT.DAT</a></div>
 
   <h3 id="fn-vms">Game VMs</h3>
-  <p>The bytecode interpreters that run scenes, menus, moves and actor motion - most of the game's logic is script, not native code.</p>
+  <p>The bytecode interpreters that run scenes, menus, moves and actor motion. Most of the game's logic is written as script for these interpreters.</p>
   <table class="layout">
     <thead><tr><th>Function</th><th>Role</th></tr></thead>
     <tbody>
@@ -91,17 +91,17 @@
       <tr><td>FUN_801E30E4</td><td>Op <code>0x4C 0xE2</code> FMV trigger: FMV index &rarr; <code>_DAT_8007BA78</code>, mode <code>0x1A</code> &rarr; <code>_DAT_8007B83C</code></td></tr>
       <tr><td>FUN_8003CE9C</td><td>Field-VM context resolver (sign-extended u16 read)</td></tr>
       <tr><td>FUN_80023070</td><td>Move-table VM (71 ops, JT <code>0x80010778</code>)</td></tr>
-      <tr><td>FUN_801D362C</td><td>Move-VM extension (61 sub-ops via op <code>0x2F</code>); one copy, in the field overlay - the world-map, dialog and cutscene modes run on that overlay, not on copies of their own. Its one outward call is the scanline strip emitter <code>FUN_801D31B0</code></td></tr>
+      <tr><td>FUN_801D362C</td><td>Move-VM extension (61 sub-ops via op <code>0x2F</code>); one copy, in the field overlay - the world-map, dialog and cutscene modes run on that overlay, not on copies of their own. It makes one call outside itself, to the scanline strip emitter <code>FUN_801D31B0</code></td></tr>
       <tr><td>FUN_801D6628</td><td>Window-widget ("actor") VM of the menu overlay (13 ops, JT <code>0x801CED70</code>)</td></tr>
       <tr><td>FUN_80038158</td><td>Per-actor motion / bytecode VM; ops 7 / 8 set / clear story flags in <code>DAT_80085758</code></td></tr>
       <tr><td>FUN_8002519C</td><td>Per-frame actor-list tick iterator (5&times; per frame from <code>FUN_80016444</code>)</td></tr>
       <tr><td>FUN_80021DF4</td><td>Per-frame actor tick</td></tr>
       <tr><td>FUN_800204F8</td><td>Move-buffer setup (Tactical Arts)</td></tr>
-      <tr><td>FUN_8003A1E4</td><td>Field-NPC placement installer; its tail pre-runs the script prologue, which is where a never-walked NPC's initial facing comes from</td></tr>
+      <tr><td>FUN_8003A1E4</td><td>Field-NPC placement installer; its tail runs the script's opening instructions, which set the initial facing of an NPC that has not moved</td></tr>
     </tbody>
   </table>
   <details class="disclosure">
-    <summary>Deep dive: motion-VM flag writes and NPC initial facing</summary>
+    <summary>Details: motion-VM flag writes and NPC initial facing</summary>
     <div class="disclosure-body">
       <ul class="bullets">
         <li><code>FUN_80038158</code> is dispatched by <code>FUN_8003BC08</code> when actor <code>+0x10 &amp; 0x80</code>. Its bytecode is MAN tail-section 1 (installer <code>FUN_8003A9D4</code>, parser <code>legaia_scene_formats::man_motion</code>). The chapter-spine gates <code>0x142</code> / <code>0x482</code> / <code>0x1BE</code> and the town01 one-shot <code>549</code> appear in no motion stream: the first three are field-VM script bytes, <code>549</code> is a direct code path.</li>
@@ -131,7 +131,7 @@
     </tbody>
   </table>
   <details class="disclosure">
-    <summary>Deep dive: gate math and the camera cluster</summary>
+    <summary>Details: gate arithmetic and the camera functions</summary>
     <div class="disclosure-body">
       <ul class="bullets">
         <li><code>FUN_8003BDE0(x, z, record, gate)</code>: gate C1 blocks if <em>any</em> flag set in <code>DAT_80085758</code>, C2 requires <em>all</em>; script entry at <code>1 + name_len*2 + (1+C0) + (1+C1*2) + (1+C2*2)</code>. Callers: field-VM op <code>0x44</code> (ra <code>0x801DF098</code>) and the walk-on trigger <code>FUN_801D1EC4</code> &rarr; <code>FUN_801D5630</code> (ra <code>0x801D218C</code>).</li>
@@ -167,11 +167,11 @@
     </tbody>
   </table>
   <details class="disclosure">
-    <summary>Deep dive: dispatch details</summary>
+    <summary>Details: render dispatch</summary>
     <div class="disclosure-body">
       <ul class="bullets">
         <li>Case 5 of <code>FUN_8001ADA4</code> dispatches each TMD to <code>FUN_8002735C</code> when actor <code>+0x42</code> is non-zero, <code>FUN_80029888</code> (the shatter renderer) when only <code>+0x7A</code> is, else <code>FUN_80043390</code> (textured) - the measured leaf. Case <code>0xB</code> banks <code>acc += DAT_1F800393</code> and fires a 16&times;1 <code>MoveImage</code> per kingdom slot-5 table entry when <code>acc &gt;= hold</code>.</li>
-        <li><code>FUN_80043390</code> picks its table on <code>_DAT_1F800394 &amp; 1</code>; the overlay variant routes every prim through the fog leaves at <code>0x801F7644..0x801F8690</code> - the bulk continent emit path.</li>
+        <li><code>FUN_80043390</code> picks its table on <code>_DAT_1F800394 &amp; 1</code>; the overlay variant routes every prim through the depth-cued leaves at <code>0x801F7644..0x801F8690</code> - the bulk continent emit path.</li>
         <li><code>FUN_80024E80(fade_template, mode)</code> allocates from pool <code>&amp;DAT_80070674</code> via <code>FUN_80020DE0</code>, stores <code>mode</code> at <code>actor[+0x18]</code>, loads the ramp via <code>FUN_80020B00</code>. The battle-action SM uses it for the summon backdrop fade (state <code>0x33</code>) and the escape white-out (state <code>0x66</code>).</li>
         <li><code>FUN_80026B4C</code> stores at <code>DAT_8007C018[DAT_8007B774++]</code>; reached from <code>FUN_8001F05C</code> cases 2 and 9. <code>FUN_800268DC</code> builds the <code>+0xC</code> descriptor array (0x1C stride).</li>
         <li><code>FUN_801F69D8</code> lives in <code>overlay_world_map_top_ext.bin</code>; in warp-transition captures it is the live caller (ra <code>0x801F725C</code>). <code>FUN_801D8280</code> iterates <code>0..DAT_8007BB38</code> calling <code>FUN_801D5E20</code> per sub-record.</li>
@@ -205,7 +205,7 @@
     </tbody>
   </table>
   <details class="disclosure">
-    <summary>Deep dive: loaders and the records screen</summary>
+    <summary>Details: loaders and the records screen</summary>
     <div class="disclosure-body">
       <ul class="bullets">
         <li><code>FUN_80020050</code> uploads PROT entry <code>0x366</code> (extraction 870) twice via <code>FUN_8001FC00</code> &rarr; <code>FUN_8003E8A8</code>; VRAM region set up by <code>FUN_80017888</code> / <code>FUN_8001E54C</code> (arg <code>0xF000</code>); gated on <code>_DAT_8007B868 == 0</code>. <code>FUN_800520F0</code> pulls <code>0x367..0x36D</code> instead.</li>
@@ -229,7 +229,7 @@
     </tbody>
   </table>
   <details class="disclosure">
-    <summary>Deep dive: attract timer and window renderers by id</summary>
+    <summary>Details: attract timer and window renderers by id</summary>
     <div class="disclosure-body">
       <ul class="bullets">
         <li><code>FUN_801DD35C</code> decrements the countdown at <code>0x801DDCCC</code> by <code>_DAT_1F800393</code> each frame; on underflow writes <code>_DAT_8007B83C = 0x1A</code> and zeroes <code>_DAT_8007BA78</code> - the same fall-through as the field-VM FMV trigger. Dump <code>funcs/overlay_title_801ddccc.txt</code>.</li>
@@ -279,7 +279,7 @@
     </tbody>
   </table>
   <details class="disclosure">
-    <summary>Deep dive: the field-overlay debug editors</summary>
+    <summary>Details: the field-overlay debug editors</summary>
     <div class="disclosure-body">
       <ul class="bullets">
         <li>Warp appliers walk the map table at <code>_DAT_80084628</code>, load the scene via <code>FUN_8001FD44</code>, then teleport the player.</li>

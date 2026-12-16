@@ -247,12 +247,15 @@ impl PlayWindowApp {
             psx: r.psx_mode(),
         };
         let mut built = VenueMeshCache::new();
-        // Each record into the half of its link rule: a record with flag
-        // `0x800` links at its farthest corner (`FUN_80045194`), the rest at
-        // their corners' mean.
-        let mut hall: [super::VenueHallHalf; 2] = Default::default();
+        // Each record on its own, under its placement and link rule: a
+        // record with flag `0x800` links at its farthest corner
+        // (`FUN_80045194`), the rest at their corners' mean.
+        let mut hall: Vec<super::VenueHallRecord> = Vec::with_capacity(venue.draws.len() + 1);
         for vd in &venue.draws {
-            let h = &mut hall[usize::from(vd.draw.far_corner_order)];
+            let mut h = super::VenueHallRecord {
+                place: super::VenuePlace::of(vd),
+                ..Default::default()
+            };
             append_venue_draw(
                 &venue,
                 &mut built,
@@ -261,8 +264,10 @@ impl PlayWindowApp {
                 &mut h.textured,
                 &mut h.untextured,
             );
+            if !h.textured.indices.is_empty() || !h.untextured.indices.is_empty() {
+                hall.push(h);
+            }
         }
-        let textured = &mut hall[0].textured;
         // The walk-ground heightfield, already in world space.
         if let Some(hf) = venue
             .scene
@@ -272,13 +277,24 @@ impl PlayWindowApp {
             .filter(|hf| !hf.indices.is_empty())
         {
             let v = super::super::geometry::heightfield_to_vram_mesh(&hf);
-            let base = textured.positions.len() as u32;
-            textured.positions.extend_from_slice(&v.positions);
-            textured.normals.extend_from_slice(&v.normals);
-            textured.uvs.extend_from_slice(&v.uvs);
-            textured.cba_tsb.extend_from_slice(&v.cba_tsb);
-            textured.colors.extend_from_slice(&v.colors);
-            textured.indices.extend(v.indices.iter().map(|i| i + base));
+            let mut h = super::VenueHallRecord {
+                place: super::VenuePlace {
+                    psx: Mat4::IDENTITY,
+                    clean: Mat4::IDENTITY,
+                    order: 0,
+                    draw: None,
+                },
+                ..Default::default()
+            };
+            let t = &mut h.textured;
+            t.positions = v.positions.clone();
+            t.world = v.positions;
+            t.normals = v.normals;
+            t.uvs = v.uvs;
+            t.cba_tsb = v.cba_tsb;
+            t.colors = v.colors;
+            t.indices = v.indices;
+            hall.push(h);
         }
         let markers = bake_venue_markers(&venue, &mut built, shade);
         let props = venue
@@ -286,6 +302,7 @@ impl PlayWindowApp {
             .iter()
             .map(|vd| super::VenuePropGpu {
                 venue_draw: *vd,
+                place: super::VenuePlace::of(vd),
                 baked: std::collections::HashMap::new(),
                 shown: None,
                 textured_gpu: None,
@@ -329,7 +346,7 @@ impl PlayWindowApp {
         };
         for h in &mut g.hall {
             let t = &h.textured;
-            let kept = psx_gpu_visible_indices(&camera, &t.positions, [0.0; 3], &t.indices);
+            let kept = psx_gpu_visible_indices(&camera, &t.world, [0.0; 3], &t.indices);
             if h.textured_kept.as_ref() != Some(&kept) {
                 h.textured_gpu = (!kept.is_empty())
                     .then(|| {
@@ -348,7 +365,7 @@ impl PlayWindowApp {
                 h.textured_kept = Some(kept);
             }
             let c = &h.untextured;
-            let kept = psx_gpu_visible_indices(&camera, &c.positions, [0.0; 3], &c.indices);
+            let kept = psx_gpu_visible_indices(&camera, &c.world, [0.0; 3], &c.indices);
             if h.untextured_kept.as_ref() != Some(&kept) {
                 h.untextured_gpu = (!kept.is_empty())
                     .then(|| {
@@ -372,8 +389,8 @@ impl PlayWindowApp {
             let Some((t, c)) = m.baked.get(&slot) else {
                 continue;
             };
-            let kept_t = psx_gpu_visible_indices(&camera, &t.positions, [0.0; 3], &t.indices);
-            let kept_c = psx_gpu_visible_indices(&camera, &c.positions, [0.0; 3], &c.indices);
+            let kept_t = psx_gpu_visible_indices(&camera, &t.world, [0.0; 3], &t.indices);
+            let kept_c = psx_gpu_visible_indices(&camera, &c.world, [0.0; 3], &c.indices);
             if m.shown
                 .as_ref()
                 .is_some_and(|(s, kt, kc)| *s == slot && *kt == kept_t && *kc == kept_c)
@@ -420,8 +437,8 @@ impl PlayWindowApp {
                 append_venue_prop(venue, &p.venue_draw, key, shade, &mut t, &mut c);
                 (t, c)
             });
-            let kept_t = psx_gpu_visible_indices(&camera, &t.positions, [0.0; 3], &t.indices);
-            let kept_c = psx_gpu_visible_indices(&camera, &c.positions, [0.0; 3], &c.indices);
+            let kept_t = psx_gpu_visible_indices(&camera, &t.world, [0.0; 3], &t.indices);
+            let kept_c = psx_gpu_visible_indices(&camera, &c.world, [0.0; 3], &c.indices);
             if p.shown
                 .as_ref()
                 .is_some_and(|(s, kt, kc)| *s == key && *kt == kept_t && *kc == kept_c)
@@ -452,26 +469,32 @@ impl PlayWindowApp {
             p.shown = Some((key, kept_t, kept_c));
         }
         // `LEGAIA_DIAG_DANCE_TRIS=<path>`: every textured triangle of the
-        // hall and its props the GPU keeps this frame, one per line with its
-        // screen corners, texels, colours and CLUT / page words, rewritten
-        // every frame so the file holds the captured one.
+        // hall, its step-marker tiles and its props the GPU keeps this frame,
+        // one per line with its screen corners, texels, colours and CLUT /
+        // page words, rewritten every frame so the file holds the captured
+        // one. The corners are the GTE's: each record's local corners through
+        // its own registers (`venue_record_gte`), as PSX mode draws them, in
+        // the packet corners `ot-raster.py --list` prints for a retail table.
         if let Some(path) = std::env::var_os("LEGAIA_DIAG_DANCE_TRIS") {
-            use legaia_engine_minigame_scenes::dance_venue::psx_screen_points;
             let mut out = String::new();
-            let mut dump = |tag: String, t: &super::VenueTexturedBake, kept: &[u32]| {
-                let sxy = psx_screen_points(&camera, &t.positions, [0.0; 3]);
+            let mut dump = |tag: String,
+                            place: &super::VenuePlace,
+                            t: &super::VenueTexturedBake,
+                            kept: &[u32]| {
+                let gte = venue_record_gte(&camera, place);
                 for tri in kept.as_chunks::<3>().0 {
                     out.push_str(&tag);
                     for &i in tri {
                         let i = i as usize;
-                        let (Some(s), Some(uv), Some(c)) =
-                            (sxy.get(i), t.uvs.get(i), t.colors.get(i))
+                        let (Some(p), Some(uv), Some(c)) =
+                            (t.positions.get(i), t.uvs.get(i), t.colors.get(i))
                         else {
                             continue;
                         };
+                        let s = gte.rtps(p.map(|c| c.round() as i16)).sxy;
                         out.push_str(&format!(
                             " {},{},{},{},{:02x}{:02x}{:02x}",
-                            s[0], s[1], uv[0], uv[1], c[0], c[1], c[2]
+                            s.0, s.1, uv[0], uv[1], c[0], c[1], c[2]
                         ));
                     }
                     if let Some(w) = t.cba_tsb.get(tri[0] as usize) {
@@ -482,14 +505,26 @@ impl PlayWindowApp {
             };
             for h in &g.hall {
                 if let Some(k) = h.textured_kept.as_ref() {
-                    dump("hall".into(), &h.textured, k);
+                    dump("hall".into(), &h.place, &h.textured, k);
+                }
+            }
+            for m in &g.markers {
+                if let Some((slot, kt, _)) = m.shown.as_ref()
+                    && let Some((t, _)) = m.baked.get(slot)
+                {
+                    dump(format!("marker{}", m.class), &m.place, t, kt);
                 }
             }
             for p in &g.props {
                 if let Some((key, kt, _)) = p.shown.as_ref()
                     && let Some((t, _)) = p.baked.get(key)
                 {
-                    dump(format!("prop{}", p.venue_draw.draw.anim_id), t, kt);
+                    dump(
+                        format!("prop{}", p.venue_draw.draw.anim_id),
+                        &p.place,
+                        t,
+                        kt,
+                    );
                 }
             }
             let _ = std::fs::write(path, out);
@@ -524,6 +559,38 @@ impl PlayWindowApp {
         let Some(r) = self.win.renderer.as_ref() else {
             return;
         };
+        // `LEGAIA_DIAG_DANCE_TRIS=<path>`: the bodies' textured triangles go
+        // to `<path>.cast` in the hall dump's line format, projected through
+        // the same venue camera (the bodies are placed in raw world space).
+        if let Some(path) = std::env::var_os("LEGAIA_DIAG_DANCE_TRIS")
+            && let Some(view) = self.last_frame_field_view
+        {
+            use legaia_engine_minigame_scenes::dance_venue::psx_screen_points;
+            let sxy = psx_screen_points(&view, &scene.positions, [0.0; 3]);
+            let mut out = String::new();
+            for tri in scene.textured_indices.as_chunks::<3>().0 {
+                out.push_str("cast");
+                for &i in tri {
+                    let i = i as usize;
+                    let (Some(s), Some(uv), Some(c)) =
+                        (sxy.get(i), scene.uvs.get(i), scene.colors.get(i))
+                    else {
+                        continue;
+                    };
+                    out.push_str(&format!(
+                        " {},{},{},{},{:02x}{:02x}{:02x}",
+                        s[0], s[1], uv[0], uv[1], c[0], c[1], c[2]
+                    ));
+                }
+                if let Some(w) = scene.cba_tsb.get(tri[0] as usize) {
+                    out.push_str(&format!(" cba{:04x} tsb{:04x}", w[0], w[1]));
+                }
+                out.push('\n');
+            }
+            let mut p = path;
+            p.push(".cast");
+            let _ = std::fs::write(p, out);
+        }
         let normals = vec![[0.0f32; 3]; scene.positions.len()];
         let textured = (!scene.textured_indices.is_empty())
             .then(|| {
@@ -592,6 +659,49 @@ pub(in crate::window) struct VenueShade {
 /// every field placement. The composition is `EnvDraw::place_point`
 /// (`Rx * Ry * Rz`, then the world position and the coplanar lift) - the one
 /// kernel the browser pages bake the same hall with.
+/// One hall record's GTE registers under the venue camera, as retail loads
+/// them ahead of its draw: `RT` the camera matrix times the record's q3.12
+/// rotation (`MulMatrix`), `TR` a placed object's place under the camera's
+/// `TR` (`FUN_8001ADA4`) or a decoration cell's place less the focus under
+/// the eye words (`FUN_801F7088`), each through `MVMVA`. The heightfield
+/// (no record) stands on the camera's own registers. A diagnostic's
+/// projection; the draw rebuilds the same registers from its matrix.
+fn venue_record_gte(
+    camera: &legaia_engine_camera::psx_camera::FieldCameraView,
+    place: &super::VenuePlace,
+) -> legaia_render_kernels::gte::FieldGteView {
+    use legaia_render_kernels::gte::{FieldGteView, mvmva};
+    let view =
+        FieldGteView::from_field_view(camera, legaia_engine_camera::projection::GTE_OFY as i32);
+    let Some(vd) = place.draw else {
+        return view;
+    };
+    let d = vd.draw;
+    let rot = legaia_render_kernels::battle_intro::euler_rot_psx((
+        d.rot_x as i16,
+        d.rot_y as i16,
+        d.rot_z as i16,
+    ));
+    let pos = [d.world_x, d.world_y, d.world_z];
+    let tr = if vd.placed {
+        mvmva(&view.rot, view.tr, pos.map(|v| v as i16))
+    } else {
+        let scale = f32::from(legaia_render_kernels::gte::FIELD_BASE_Q12) / 4096.0;
+        let eye = camera.tr_eye.map(|c| (c * scale).round() as i32);
+        let focus = camera.focus.map(|c| c.round() as i32);
+        mvmva(
+            &view.rot,
+            eye,
+            std::array::from_fn(|r| (pos[r] - focus[r]) as i16),
+        )
+    };
+    FieldGteView {
+        rot: view.rot.mul(&rot),
+        tr,
+        ..view
+    }
+}
+
 fn append_venue_draw(
     venue: &legaia_engine_minigame_scenes::dance_venue::DanceVenue,
     built: &mut VenueMeshCache,
@@ -666,15 +776,11 @@ fn place_venue_meshes(
 ) {
     let d = vd.draw;
     let base = textured.positions.len() as u32;
+    textured.positions.extend_from_slice(&vmesh.positions);
     textured
-        .positions
+        .world
         .extend(vmesh.positions.iter().map(|p| d.place_point(*p, vd.lift)));
-    textured.normals.extend(
-        vmesh
-            .normals
-            .iter()
-            .map(|n| Vec3::from(d.rotate(*n)).normalize_or_zero().to_array()),
-    );
+    textured.normals.extend_from_slice(&vmesh.normals);
     textured.uvs.extend_from_slice(&vmesh.uvs);
     textured.cba_tsb.extend_from_slice(&vmesh.cba_tsb);
     let mut colors = vmesh.colors.clone();
@@ -692,8 +798,9 @@ fn place_venue_meshes(
         .indices
         .extend(vmesh.indices.iter().map(|i| i + base));
     let base = untextured.positions.len() as u32;
+    untextured.positions.extend_from_slice(&cmesh.positions);
     untextured
-        .positions
+        .world
         .extend(cmesh.positions.iter().map(|p| d.place_point(*p, vd.lift)));
     let mut ccolors = cmesh.colors.clone();
     if std::env::var_os("LEGAIA_DIAG_DANCE_NO_SHADE").is_none() {
@@ -747,6 +854,7 @@ fn bake_venue_markers(
             VenueMarkerGpu {
                 class,
                 rest_slot,
+                place: super::VenuePlace::of(&m.venue_draw),
                 baked,
                 shown: None,
                 textured_gpu: None,

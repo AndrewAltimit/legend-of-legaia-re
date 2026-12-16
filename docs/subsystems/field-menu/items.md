@@ -182,7 +182,9 @@ command and info windows stay up behind it on Items, the caster and info windows
 on Magic, and the group flow `0x10` puts the hand on every row
 (`menu_items_target_kor_retail`, `menu_magic_group_kor_retail`).
 
-## An apply screen outlives its use
+<a id="an-apply-screen-outlives-its-use"></a>
+
+## Staying on the apply screen
 
 `FUN_801D7FF8`, `FUN_801D8308`, `FUN_801D9280` and `FUN_801D9594` apply, then step
 back to their own cursor step while the stack lasts (or the caster can pay) and
@@ -288,7 +290,7 @@ from `pause_screens::ThrowConfirmLabels` (installed by
 `World::install_menu_overlay_tables`), `@` lead kept; disc-gated oracle
 `pause_learned_content_ladder::the_throw_out_confirm_draws_the_overlay_labels`.
 
-**Port of the Items screen.** Session: `pause_screens::PauseItemsSession`
+Port of the Items screen. Session: `pause_screens::PauseItemsSession`
 (command / list / throw-out focus, page flip, No-default confirm, whole-stack
 discard) and `SpecialUseSession` for the three special routes, entered through
 `special_use_route_for_item`. Text comes from the executable via

@@ -833,6 +833,8 @@ fn art_constant_commit_slows_everyone_and_rate_zero_freezes_the_pose() {
 fn an_art_install_clears_the_ghost_ring() {
     let mut world = pose_test_world();
     let frame = crate::world::BattleGhostFrame {
+        last_key: None,
+        ring_cursor: None,
         morphs: Vec::new(),
         pose: legaia_anm::player::PoseFrame {
             bone_outputs: Vec::new(),
@@ -869,6 +871,8 @@ fn an_art_install_clears_the_ghost_ring() {
 fn the_commit_pass_stamps_the_ring_with_the_committed_clip() {
     let mut world = pose_test_world();
     let frame = crate::world::BattleGhostFrame {
+        last_key: None,
+        ring_cursor: None,
         morphs: Vec::new(),
         pose: legaia_anm::player::PoseFrame {
             bone_outputs: Vec::new(),
@@ -1508,6 +1512,52 @@ fn a_downed_actor_does_not_tween_or_step() {
     // (`0x80047A48..0x80047B58`).
     assert_eq!(zs, vec![32, 64, 64, 0]);
     assert_eq!(world.actors[0].move_state.world_z, z0);
+}
+
+/// A module's bump over a playing reaction (PROT 0966's arms 12..15 on a
+/// get-up) cuts it to idle through the tick's bit-0 path, which steps the
+/// body by the outgoing entry's `+0x0E` pro-rated by the frame the cut lands
+/// on (`0x80047950..0x80047A28`).
+#[test]
+fn a_reaction_cut_to_idle_steps_the_body_by_its_share() {
+    let mut world = end_step_world(64);
+    assert!(world.commit_battle_reaction_entry(0, 10));
+    let z0 = world.actors[0].move_state.world_z;
+    let cut = world.outgoing_clip_cut(0);
+    let (step, frame, frames) = cut.expect("the entry carries a step");
+    assert_eq!((step, frames), (64, 2));
+    // A pass that lands on the clip's second frame carries half the step.
+    world.actors[0].battle_animation.as_mut().unwrap().step = 128;
+    let (_, frame1, _) = world.outgoing_clip_cut(0).expect("still playing");
+    assert!(frame <= frame1);
+    world.cut_battle_reaction_to_idle(0);
+    assert_eq!(
+        world.actors[0].move_state.world_z,
+        z0.wrapping_add(64 * frame1 / 2)
+    );
+    assert!(frame1 > 0, "the cut lands past the first frame");
+}
+
+/// A module's bump over an action clip cuts it the same way, whatever byte is
+/// staged: the tick's bit-0 path tests no id (`0x800478EC..0x80047950`), so
+/// the clip's own byte restarts it, step and all.
+#[test]
+fn a_bumped_clip_steps_the_body_by_its_share() {
+    for staged in [0, 10] {
+        let mut world = end_step_world(64);
+        world.actors[0].battle_animation.as_mut().unwrap().step = 128;
+        let z0 = world.actors[0].move_state.world_z;
+        let cut = world.outgoing_clip_cut(0);
+        let (_, frame, _) = cut.expect("the entry carries a step");
+        assert!(frame > 0);
+        world.actors[0].battle.queued_anim = staged;
+        world.commit_bumped_clip(0);
+        assert_eq!(world.actors[0].battle.current_anim, staged);
+        assert_eq!(
+            world.actors[0].move_state.world_z,
+            z0.wrapping_add(64 * frame / 2)
+        );
+    }
 }
 
 /// The summon creature carries no HP on its actor, and its seat's HP word is

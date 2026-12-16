@@ -1352,10 +1352,12 @@ pub fn append_geometry_each_cut(
 
 /// Which of an untextured primitive's corners are drawn to the display's
 /// edge, so a widened view carries them to its own edge
-/// ([`build_geometry_widened`]): the edge corners of a quad spanning the
-/// whole display width (`0` to `319` or `320`), and otherwise a corner exactly on column `0` or column
-/// `span` - the clamp a fill runs out to. A projected shape's corner lands
-/// on those columns only by chance, so moving geometry keeps its place; a
+/// ([`build_geometry_widened`]): the edge corners of an upright-sided quad
+/// spanning the whole display width (`0` to `319` or `320`), and otherwise a
+/// side standing exactly on column `0` or column `span` - the clamp a fill
+/// runs out to - of a quad in one flat colour. A
+/// projected shape's corner lands on those columns only by chance, so moving
+/// geometry, and any shaded quad that is not full-width, keeps its place; a
 /// depth-tagged primitive (a scene marker, not an overlay) and every
 /// textured one keep theirs (a repeating textured backdrop continues its
 /// pattern instead: `cast_colour_wash::scanline_margin_strips`).
@@ -1366,15 +1368,33 @@ pub fn reaches_display_edge(p: &ScreenPrim, span: i32) -> [bool; 4] {
     let xs = q.xy.map(|c| i32::from(c.0));
     // Retail spans the display as `0..=319` as often as `0..=320` (the cast
     // wash's bands end at `0x13F`).
-    let full_width = xs.iter().copied().min().unwrap_or(0) <= 0
-        && xs.iter().copied().max().unwrap_or(0) >= span - 1;
-    if full_width {
-        return xs.map(|x| x <= 0 || x >= span - 1);
+    let (lo, hi) = (xs.into_iter().min().unwrap(), xs.into_iter().max().unwrap());
+    if lo <= 0 && hi >= span - 1 {
+        // A wash has upright sides: every corner on its left or right edge.
+        // A shape that happens to be wider than the display (a light pool's
+        // ring segment close to the camera) does not, and keeps its place.
+        if xs.iter().all(|&x| x == lo || x == hi) {
+            return xs.map(|x| x <= 0 || x >= span - 1);
+        }
     }
     if q.depth.is_some() {
         return [false; 4];
     }
-    xs.map(|x| x == 0 || x == span)
+    // A fill run out to one edge is one flat colour (`FUN_801E3894`'s side
+    // fill is a `POLY_F4` in colour B). A shaded primitive is a shape: the
+    // attached light's fan (`FUN_801E3658`, a `POLY_G3` whose apex is the
+    // light's centre) and ring (`FUN_801E3764`) touch column `0` whenever the
+    // light stands on it, and carried to the widened edge they drew long
+    // wedges out of the light.
+    let corners = q.gouraud.unwrap_or([q.color; 4]);
+    if corners.iter().any(|c| c[..3] != corners[0][..3]) {
+        return [false; 4];
+    }
+    // The fill's whole side stands on the edge; one corner there is a shape
+    // passing by.
+    let side = |edge: i32| xs.iter().filter(|&&x| x == edge).count() >= 2;
+    let (left, right) = (side(0), side(span));
+    xs.map(|x| (x == 0 && left) || (x == span && right))
 }
 
 fn to_ndc(x: i16, y: i16, surf_w: f32, surf_h: f32) -> [f32; 2] {
@@ -2876,6 +2896,92 @@ mod tests {
                 }
             }
         }
+    }
+
+    /// An attached light standing on column `0` (Rim Elm's Genesis tree glow
+    /// at night, `town0b`): its fan apex and its ring's first corners sit on
+    /// the column, but they are a shape's corners, not an edge fill's - every
+    /// corner of the additive pool keeps its stage place in a widened view.
+    #[test]
+    fn widened_geometry_keeps_a_light_pool_on_column_zero_in_place() {
+        use legaia_engine_vm::field_actor_billboard::{SpriteRect, light_pool_polys};
+        let rect = SpriteRect {
+            centre_x: 0,
+            centre_y: 58,
+            width: 68,
+            height: 108,
+        };
+        let prims = light_pool_prims(1, &light_pool_polys(&rect, 0x60_6000, 0));
+        assert!(
+            prims.iter().any(|p| p.corners().iter().any(|c| c.0 == 0)),
+            "the pool touches column 0"
+        );
+        let base = build_geometry(&prims, 320, 240);
+        let wide = build_geometry_widened(&prims, 320, 240, 1592.0 / 960.0);
+        let order = order_primitives(&prims);
+        let mut shapes = 0;
+        for (k, &pi) in order.iter().enumerate() {
+            // The bands above and below the ellipse span the display in
+            // colour B: fills, which do reach the widened edge.
+            let ScreenPrim::Flat(q) = &prims[pi] else {
+                unreachable!()
+            };
+            if q.gouraud.is_some_and(|g| g.iter().all(|c| *c == g[0])) {
+                continue;
+            }
+            shapes += 1;
+            let (b, w) = (
+                &base.vertices[k * 4..k * 4 + 4],
+                &wide.vertices[k * 4..k * 4 + 4],
+            );
+            for (b, w) in b.iter().zip(w) {
+                assert!(
+                    (w.pos[0] - b.pos[0] * 960.0 / 1592.0).abs() < 1e-6,
+                    "corner {:?} left its stage place for {:?}",
+                    b.pos,
+                    w.pos
+                );
+            }
+        }
+        assert_eq!(shapes, 32, "sixteen fan triangles and sixteen ring quads");
+        // The darkness mask's side fills (flat colour B) still run out to the
+        // widened edge.
+        let mask = light_pool_prims(2, &light_pool_polys(&rect, 0, 0x30_3030));
+        let edge = mask
+            .iter()
+            .filter(|p| reaches_display_edge(p, 320).iter().any(|&e| e))
+            .count();
+        assert!(edge > 0, "the mask's fills reach the edge");
+    }
+
+    /// A pool seen from close up is wider than the display. Its ring
+    /// segments then cross both edges and keep their place, while the mask's
+    /// side fills still run out to the edge from rims past the other one.
+    #[test]
+    fn widened_geometry_keeps_a_shape_wider_than_the_display_in_place() {
+        let place = |q: [(i16, i16); 4], gouraud: bool| {
+            let mut p = display_rect_flat_quad([10, 20, 30, 128], true, 1, 0);
+            if let ScreenPrim::Flat(f) = &mut p {
+                f.xy = q;
+                if gouraud {
+                    f.gouraud = Some([[9, 9, 9, 0], [9, 9, 9, 0], [0; 4], [0; 4]]);
+                }
+            }
+            reaches_display_edge(&p, 320)
+        };
+        let ring = [(-30, 40), (330, 90), (-60, 20), (400, 80)];
+        assert_eq!(place(ring, true), [false; 4], "a ring segment");
+        assert_eq!(place(ring, false), [false; 4], "the same shape, flat");
+        let on_edge = [(0, 40), (330, 90), (-60, 20), (400, 80)];
+        assert_eq!(place(on_edge, false), [false; 4], "one corner passing by");
+        let fill = [(-20, 40), (-8, 60), (320, 40), (320, 60)];
+        assert_eq!(
+            place(fill, false),
+            [false, false, true, true],
+            "a side fill"
+        );
+        let wash = [(-8, 40), (328, 40), (-8, 60), (328, 60)];
+        assert_eq!(place(wash, true), [true; 4], "a wash past both edges");
     }
 
     #[test]

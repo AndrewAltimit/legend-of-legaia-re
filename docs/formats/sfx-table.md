@@ -15,7 +15,7 @@ cue ring that carries ids to the voice programmer.
 |---|---|
 | Static table | `DAT_8006F198`, file offset `0x5F998` in `SCUS_942.54` |
 | Index | `DAT_8006F198 + sound_id * 8` |
-| Stride / count | 8 bytes, **100** descriptors (ids `0x00..=0x63`) |
+| Stride / count | 8 bytes, 100 descriptors (ids `0x00..=0x63`) |
 | Runtime rows | ids `>= 0x200`: record 0 of the bundle at `_DAT_8007B8D0` |
 | Readers | `FUN_800250D4` (per-actor trigger), `FUN_80016B6C` (cue-ring drainer) |
 | Parser | `legaia_game_tables::sfx_table` (`crates/game-tables/src/sfx_table.rs`) |
@@ -35,7 +35,9 @@ flowchart LR
     M -->|"+8 VAB slot"| V["FUN_80065034: key voices"]
 ```
 
-## Table base + record layout
+<a id="table-base--record-layout"></a>
+
+## Table base and record layout
 
 | Offset | Size | Name | Meaning | Confidence |
 |---|---|---|---|---|
@@ -49,17 +51,19 @@ flowchart LR
 The field names are the designer's own, from the runtime debug format string
 `"setbl p:%d t:%d l:%d n:%d id:%d"`.
 
-The readers gate on `sound_id < 0x200`, but that is a bound, not the table size.
+The readers test `sound_id < 0x200`, but the table is smaller than that bound.
 Only ids `0x00..=0x63` are descriptors (all populated: voice count `1..=3`,
 trailing bytes zero). Id `0x64` onward is unrelated rodata, starting with the
 `\PSX.EXE` dev-path string.
 
 <a id="ids--0x200-come-from-the-current-bundles-record-0"></a>
 
-### Ids `>= 0x200` come from the current bundle's record 0
+<a id="ids--0x200-come-from-the-current-bundles-record-0"></a>
+
+### Ids `0x200` and above
 
 Both readers resolve the gate's other arm out of the sound subsystem's
-**current-bundle** slot `_DAT_8007B8D0`:
+current-bundle slot `_DAT_8007B8D0`:
 
 ```text
 id <  0x200:  desc = DAT_8006F198 + id*8              ; the static table
@@ -95,10 +99,10 @@ fired it; the authored category is a default. See
 
 ## Consumers
 
-- **`FUN_800250D4(sound_id, voice)`** - the per-actor SFX trigger, from the
+- `FUN_800250D4(sound_id, voice)` - the per-actor SFX trigger, from the
   actor tick `FUN_80021DF4`. Uses only the voice count (`n & 0x1F`) and
   `SpuKeyOn`s (`FUN_800653C8`) that many consecutive voices.
-- **`FUN_80016B6C`** - the per-frame cue-ring drainer. For each ready cue it
+- `FUN_80016B6C` - the per-frame cue-ring drainer. For each ready cue it
   programs `voice_count` voices via `FUN_80065034` (the libsnd
   `SpuSetVoiceAttr` analogue), passing program (`+0`), region (`+1` `+ i`),
   attr (`+2`) and the VAB slot picked by category (`+4`).
@@ -106,7 +110,9 @@ fired it; the authored category is a default. See
 The SPU programming below `FUN_80065034` is libsnd; the engine has its own SPU
 and ports the static data and the routing.
 
-### The ring is two arrays, aged by one function and drained by another
+<a id="the-ring-is-two-arrays-aged-by-one-function-and-drained-by-another"></a>
+
+### Cue ring
 
 `DAT_8007B6D8[4]` holds `i16` cue ids; its sibling `DAT_8007C338[4]` holds a
 `u32` **countdown in vsyncs** per slot. The per-frame mode handlers run
@@ -138,7 +144,9 @@ Port: `legaia_engine_audio::sfx_ring` (`SfxCueRing::push_cue` /
 `set_last_delay` / `replace_last`). The scheduler's `enqueue` is a port-side
 unbounded delay queue, not `FUN_80035B50`.
 
-### The ring value **is** the descriptor index
+<a id="the-ring-value-is-the-descriptor-index"></a>
+
+### Ring values
 
 `FUN_80016B6C` indexes `&DAT_8006F198 + ring_value * 8` directly, so whatever a
 caller stores in the ring is the table index. Overlay code often skips the
@@ -147,8 +155,8 @@ ring itself: the Baka Fighter overlay's cues are plain
 `_DAT_8007b6d8 = 9` / `0x20` / `0x21` / `0x37` stores
 ([`minigame-baka-fighter.md`](../subsystems/minigame-baka-fighter.md#sound)).
 
-`0x20` confirm / `0x21` cursor / `0x23` disabled-row buzz / `0x37` cancel are
-the **shared UI** cues, not the duel's own. The SCUS-resident kind-4 list kernel
+`0x20` confirm / `0x21` cursor / `0x23` disabled-row buzz / `0x37` cancel are the
+**shared UI** cues, which the duel also uses. The SCUS-resident kind-4 list kernel
 `FUN_80032A44` writes them (`li a2,0x21` at `0x80032b9c`, `li a1,0x20` at
 `0x80032d24`, `li a1,0x23` at `0x80032d0c`, `li a2,0x37` at `0x80032d74`), but it
 has one caller, the widget walk's kind dispatch at `0x800323AC`. The pause menu's
@@ -160,7 +168,9 @@ A screen that accepts the row overwrites the ring's last slot through
 sound the bare `0x36`. A retail walk reads the same: root Items `0x36`, then the
 Items window's Use `0x36` overwritten by `0x20`.
 
-### The field's producers: op `0x36` and the motion VM's op `0x09`
+<a id="the-fields-producers-op-0x36-and-the-motion-vms-op-0x09"></a>
+
+### Field cues: op `0x36` and motion op `0x09`
 
 Two field scripts reach `FUN_80035B50`, passing the cue id straight from their
 bytecode. A third producer, the move VM running a scene's ambient effect parts,
@@ -195,7 +205,9 @@ drainer's input, so it never goes through `classify_cue`. A runtime id keys the
 row `World::runtime_sfx_descriptor` returns, through the bank the row's own `+4`
 names, with no fallback bank. The ring ages by the vsyncs one host tick spans.
 
-### Voice allocation: one-shots descend from 23, sustained cues ascend from 7
+<a id="voice-allocation-one-shots-descend-from-23-sustained-cues-ascend-from-7"></a>
+
+### Voice allocation
 
 `FUN_80016B6C`'s two key-on loops use separate voice ranges.
 
@@ -237,7 +249,7 @@ names, with no fallback bank. The ring ages by the vsyncs one host tick spans.
 
 <a id="a-held-sustained-cue-drops-its-repeat"></a>
 
-**A held sustained cue drops its repeat.** The drainer stores the sustained cue's
+A held sustained cue drops its repeat. The drainer stores the sustained cue's
 ring id in `gp+0x40C` (`0x8007B724`, `sw s0,0x40c(gp)` at `0x80016DC8`, ahead of the
 key-on loop), and the two battle funnels read it. `FUN_8004FE5C` compares `id - 1`
 below `0x48` and `id + 0x19C` from there up (`0x80050038`, `0x8004FF50`);
@@ -261,7 +273,9 @@ Port: `legaia_engine_audio::SfxBank` carries the cursor, limit and held count
 the sequencer drops a note whose voice was re-keyed under it
 (`Voice::key_on_count`).
 
-### A cue names its tone by **index**, not by key range
+<a id="a-cue-names-its-tone-by-index-not-by-key-range"></a>
+
+### Tone selection
 
 `FUN_80065034` receives the descriptor's fields directly - program `+0`,
 tone `+1` (`+ i` for voice `i`), note attr `+2` - so the tone is an explicit
@@ -288,21 +302,23 @@ The channel gate is a 12-byte record at `0x80091508 + category * 12`:
 `DAT_80091510` and `DAT_80091513` are record 0's `+8` and `+0xB`, not two byte
 arrays.
 
-`+8` is a bank id, not a level. `FUN_80065034` passes it to `FUN_80068b98`,
-which rejects it unless it is `< 0x10` and the per-bank open-state byte
-`_DAT_801CE368[id] == 1`, then repoints the libsnd current-bank globals at that
-slot: `_DAT_801ce33c` (VAB-header base), `_DAT_801ce334` (`ProgAtr` at `+0x20`,
-stride `0x10`), `_DAT_801ce340` (`VagAtr` at `+0x820`, stride `0x20`). The
-sequencer shares those globals, so a save state sampled after a BGM note shows
-the music bank there; a cue still keys the bank its own record names.
+``+8` is a bank id.
+`FUN_80065034`` passes it to `FUN_80068b98`, which rejects it unless it is `<
+0x10` and the per-bank open-state byte `_DAT_801CE368[id] == 1`, then repoints
+the libsnd current-bank globals at that slot:
+`_DAT_801ce33c` (VAB-header base), `_DAT_801ce334` (`ProgAtr` at `+0x20`, stride `0x10`), `_DAT_801ce340` (`VagAtr` at `+0x820`, stride `0x20`).
+The sequencer shares those globals, so a save state sampled after a BGM note
+shows the music bank there; a cue still keys the bank its own record names.
 
 `FUN_8001D424` (sound-system init, from boot init `FUN_80015E90`) builds the 16
 records: it clears `+0` / `+9` / `+0xB` and writes **`+8 = record index`**
-(`sb a3,0x8(t0)` with `addiu t0,t0,0xc`, `0x8001D68C`). So "category is the
-slot" is written by the initialiser, and every record of every catalogued save
-state agrees (`+8 == N`, `+0` == slot `N`'s live `VabHdr`).
+(`sb a3,0x8(t0)` with `addiu t0,t0,0xc`, `0x8001D68C`). The category is
+therefore the slot number, set by the initialiser, and every record of every
+catalogued save state agrees (`+8 == N`, `+0` == slot `N`'s live `VabHdr`).
 
-### Category is a bank selector, and four banks are open at once
+<a id="category-is-a-bank-selector-and-four-banks-are-open-at-once"></a>
+
+### Bank selection
 
 | Category | Descriptors | Bank it keys |
 |---|---|---|
@@ -319,17 +335,17 @@ descriptor keys.
 
 Evidence for the pins:
 
-- **PROT 0868** is a byte match: a live field state's slot-0 `VagAtr` program-0
+- PROT 0868 is a byte match: a live field state's slot-0 `VagAtr` program-0
   page (512 bytes) occurs verbatim in extraction 0868 at VAB offset `+4`, and
   the header's `ps = 5` matches. (Its CDNAME label reads `battle_data` and
-  0869's `monster_data`; a label is a hint.)
-- **PROT 0876** holds 30 VAGs for the 30 category-`6` descriptors, populates
+  0869's `monster_data`; labels are only hints.)
+- PROT 0876 holds 30 VAGs for the 30 category-`6` descriptors, populates
   program slots `1..=7`, and 29 of the 30 descriptors name a program in that
   set.
-- **PROT 0889** is a one-program bank whose only populated `ProgAtr` slot is
-  **10**, the program cue `0x50` names, with 2 voices against 2 tones. Its
+- PROT 0889 is a one-program bank whose only populated `ProgAtr` slot is
+  10, the program cue `0x50` names, with 2 voices against 2 tones. Its
   loader `FUN_8004E568` is also the function that fires `0x50`.
-- **PROT 0875** as the slot-2 alternate: descriptors `0x40` / `0x41` name
+- PROT 0875 as the slot-2 alternate: descriptors `0x40` / `0x41` name
   program 10, which 0869 does not populate and 0875 does. Terra on party seat 1
   is what selects it. Port: `SharedRegionBank::CLASS2_ALT`, picked by
   `World::sync_sfx_residency`.
@@ -341,7 +357,9 @@ Evidence for the pins:
   1004 at offset `+4` in the same way. Across catalogued captures the slot-1
   bank is 13 distinct VABs (used-program counts `1..=16`).
 
-### Which PROT entry reaches which slot
+<a id="which-prot-entry-reaches-which-slot"></a>
+
+### PROT entries and slots
 
 A bank reaches a slot through one call pair.
 `FUN_8001FC00(raw_toc_index, category, buf, append, len)` streams the entry into
@@ -370,7 +388,9 @@ Slot `5` (slot 1's alias) takes the minigames' music banks (arena `0x3F8`, Baka
 index). Slot `3` also takes the arena's and the debug menu's side banks. Every
 site uses the same call pair.
 
-### The side-band bank a field script selects
+<a id="the-side-band-bank-a-field-script-selects"></a>
+
+### Side-band bank
 
 A per-scene runtime row names category `3`. Op `0x36` sub `1` picks which
 `vab_01` bank fills that slot: the script stores a request id into
@@ -404,7 +424,9 @@ A slot-6 side-band bank is staged in the shared slot-2 / slot-6 region instead.
 
 ## Slot residency
 
-### The slots are aliased in pairs
+<a id="the-slots-are-aliased-in-pairs"></a>
+
+### Shared sound RAM
 
 `FUN_8001D424` assigns the mixer records' header buffers from one base, and
 four pairs share one: records `0`/`10`, `1`/`5`, `2`/`6`, `8`/`11`.
@@ -440,7 +462,9 @@ Slot 2 is never open in the field and slot 6 never in battle. Slot 11 is open
 in none of them: the reward path loads it after the point those states were
 taken.
 
-### One region per mode: slot 2 and slot 6
+<a id="one-region-per-mode-slot-2-and-slot-6"></a>
+
+### Slots 2 and 6
 
 Every mode's initialiser refills the shared region with its own bank, and one
 latch (`0x8007BAFC`, also addressed as `gp+0x7E4`) decides whether the field
@@ -524,7 +548,9 @@ Known differences from retail:
   half is a `BgmTail` borrower: a track that reaches it drops the bank, and the
   director re-stages it once the free tail has moved.
 
-### SPU budget - both banks in one region
+<a id="spu-budget---both-banks-in-one-region"></a>
+
+### SPU budget
 
 The port keeps the slot-0 bank and the shared region's occupant in one reserved
 SFX region; the BGM region is the rest of the 512 KiB. The largest occupant a
@@ -546,7 +572,9 @@ and one step smaller does not fit slot 0 plus PROT 0869. Both hosts use the
 same constant. Retail avoids the sum because slot 6 shares slot 2's base
 ([above](#the-slots-are-aliased-in-pairs)).
 
-## The UI cues and the two program-0 key maps
+<a id="the-ui-cues-and-the-two-program-0-key-maps"></a>
+
+## UI cues and program-0 key maps
 
 <a id="the-ui-cues-live-in-program-0-of-the-class-2-bank"></a>
 <a id="the-class-2-sound-bank-prot-0869"></a>
@@ -557,12 +585,12 @@ UI descriptors' note bytes line up 1:1 (`0x20` → tone 0 / note 60, `0x21` →
 tone 1 / note 61, `0x23` → tone 3 / note 63, `0x09` → tone 9 / note 69); `0x37`
 is the exception (tone 5, note 64, window `[65,65]`).
 
-- **Which bank a UI cue keys.** `0x20` / `0x21` / `0x23` / `0x37` are category
+- Which bank a UI cue keys. `0x20` / `0x21` / `0x23` / `0x37` are category
   `0`, so the field menu keys them in **PROT 0868**. The class-2 copy in 0869
   is the one minigame overlays key directly
   (`FUN_80065034(voice, 2, 0, 0, 0x3c, 0x40, ...)` = vab 2 / program 0 / tone 0
   / note 60). Both are real; the class-2 blip is roughly twice as long.
-- **Retail pitches them down.** The pitch a cue keys at is
+- Retail pitches them down: the pitch a cue keys at is
   `0x1000 * 2^((note - center + fine/128)/12)` - unity at `note == center`, no
   sample-rate factor
   ([`audio/sequencer-voices.md`](../subsystems/audio/sequencer-voices.md#the-key-on-pitch-law---note-against-the-tones-center),
@@ -571,17 +599,19 @@ is the exception (tone 5, note 64, window `[65,65]`).
   (note 60, center 83) plays at ×0.28. 0868's are spread `72..=90`, giving
   `0x20` ×0.53 - shorter and brighter. Multiplying by a nominal `22050/44100`
   as well keys them an octave too low.
-- **PROT 0869's loaders.** The battle scene loader `FUN_800520F0` streams raw
+- PROT 0869's loaders: the battle scene loader `FUN_800520F0` streams raw
   `0x367` with `a1 = 2` (raw `0x36D` = extraction 0875 when
   `DAT_8007BD11 == 4`); Baka Fighter init `FUN_801CF00C` loads the same
   `0x367`. Its low programs (`0`, `3`) carry the cues battle and the duel fire.
 
-### What a single-bank port gets wrong, and why it is silent
+<a id="what-a-single-bank-port-gets-wrong-and-why-it-is-silent"></a>
+
+### Single-bank ports
 
 A port that stages one resident SFX bank resolves one category correctly and
 fails quietly on the rest. Because 0868 and 0869 both carry a UI key map at
 program 0, a category-`0` id fired through the class-2 bank resolves to a
-**sibling sample**: a genuine retail blip, about twice as long and a fifth
+sibling sample: a genuine retail blip, about twice as long and a fifth
 lower. Peak, duration and "did a voice key on" all pass. Only the source PROT
 entry of the samples separates the two.
 
@@ -626,7 +656,9 @@ category-`0` cue sounds out of PROT 0868 and a category-`6` cue out of PROT
 0876 while a category-`2` cue has no bank; a forced battle swaps the region to
 PROT 0869.
 
-## Walking fires no cue - retail has no footstep sound
+<a id="walking-fires-no-cue---retail-has-no-footstep-sound"></a>
+
+## Walking
 
 A player walking a field scene plays nothing through any path above. This is a
 measured contrast:
@@ -637,12 +669,12 @@ number of vsyncs - standing still, then with the D-pad held.
 
 - Standing still, a house interior, the kingdom overworld: no ring store, no
   `FUN_800250D4` call, and not one `FUN_80065034` voice program.
-- The one walk that produces cues produces exactly two, `0x2E` then `0x2F`,
-  hundreds of vsyncs apart, both from the op-`0x36` sub-`0` site `0x801E0348`
-  in the field VM `FUN_801DE840` ([`script-vm.md`](../subsystems/script-vm.md)):
-  script literals fired as the player crosses triggers. They do not recur, so
-  they are not footsteps. The same run also catches a per-actor `FUN_800250D4`
-  trigger and several voice programs, so the probe is not blind.
+- One walk produces two cues, `0x2E` then `0x2F`, hundreds of vsyncs apart, both
+  from the op-`0x36` sub-`0` site `0x801E0348` in the field VM `FUN_801DE840`
+  ([`script-vm.md`](../subsystems/script-vm.md)): script literals fired as the
+  player crosses triggers. They do not recur, so they are not footsteps. The
+  same run also catches a per-actor `FUN_800250D4` trigger and several voice
+  programs, so the probe does detect triggers.
 - `FUN_80018DB0`, the per-frame field cadence, never fires its step gate:
   `_DAT_8007B8A4` stays at `2` (the `0xF - (speed >> 4) >= 0xB` else-branch), so
   the speed words `gp+0x614` / `gp+0x618` never reach the `0x30` a step needs.
@@ -654,11 +686,13 @@ number of vsyncs - standing still, then with the D-pad held.
 
 This agrees with the static reading in
 [`functions/audio.md`](../reference/functions/audio.md) ("the step loop is
-silent"). A port that wants a footstep has to author one. See
+silent"). A port that wants footsteps has to add its own sound. See
 `ghidra/scripts/funcs/80018db0.txt`, `80035b50.txt`, `800250d4.txt`,
 `8001d230.txt`.
 
-## The dialog box cues its picker, not its text
+<a id="the-dialog-box-cues-its-picker-not-its-text"></a>
+
+## Dialogue picker cues
 
 The dialog pager `FUN_801D84D0` (field overlay, PROT 0897) calls the push
 producer `FUN_80035B50` twice, and both calls sit in the option picker's
@@ -670,8 +704,8 @@ shared cursor handler (`0x801D941C..0x801D95A8`):
 | `0x801D9530` | `0x20` | The edge word has a bit of the confirm mask `0x800846D0` - the press that commits the choice. |
 
 Nothing else in the routine reaches the ring: no store into `0x8007B6D8..DE`
-and no other producer call. So the typewriter is silent, turning a page is
-silent and dismissing a box is silent - **there is no text blip to port**.
+and no other producer call. The typewriter effect, page turns and closing a
+box are therefore silent.
 `see ghidra/scripts/funcs/overlay_world_map_801d84d0.txt` (the capture is the
 0897 image at the same addresses).
 
@@ -681,19 +715,19 @@ the three runners that drive a picker - the inline interaction script, the
 prop interaction and the script-context dialog - push the cue through
 `World::push_sfx_cue`, the ring both hosts replay.
 
-## A door has no cue of its own
+<a id="a-door-has-no-cue-of-its-own"></a>
 
-A scene change plays nothing by itself. The field overlay's every producer
-call is one of: the pause-menu open (`0x801D02D8` / `0x801D02E8`), the
-map-display arm (`0x801D0220`), the ledge hop's take-off and landing
-(`0x801D230C` / `0x801D23E8`), the scripted-scene actor behind the travel arts
-(`0x801D4BB4`, `0x801D4CD8`, `0x801D533C`), the dialog picker above, the field
-VM's op `0x36` (`0x801E0348`), the unreferenced equip applier (`0x801E5B28`), and the panel / name-entry / save screens from
-`0x801E9E08` up. None is in the warp-tile arm, the walk-on trigger dispatch or
-the scene-change routine `FUN_8001FD44`, and the overlay stores into the ring
-directly nowhere. A door that sounds does so because its own record carries an
-op `0x36` ahead of the `0x3F` - a script literal, like the two trigger cues of
-the walk capture above.
+## Doors
+
+A scene change plays nothing by itself. The field overlay's every producer call is one of: the
+pause-menu open (`0x801D02D8` / `0x801D02E8`), the map-display arm (`0x801D0220`), the ledge hop's
+take-off and landing (`0x801D230C` / `0x801D23E8`), the scripted-scene actor behind the travel
+arts (`0x801D4BB4`, `0x801D4CD8`, `0x801D533C`), the dialog picker above, the field VM's op `0x36`
+(`0x801E0348`), the unreferenced equip applier (`0x801E5B28`), and the panel / name-entry / save
+screens from `0x801E9E08` up. None is in the warp-tile arm, the walk-on trigger dispatch or the
+scene-change routine `FUN_8001FD44`, and the overlay never stores into the ring directly. A door
+that makes a sound does so because its script record has an op `0x36` ahead of the `0x3F`, like
+the two trigger cues of the walk capture above.
 
 ## Provenance
 

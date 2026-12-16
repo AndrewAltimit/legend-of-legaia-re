@@ -65,9 +65,21 @@ impl PlayWindowApp {
             .field_stager_tmds
             .get(slot)
             .or_else(|| self.scene_tmd_data.get(mesh_idx))?;
-        let mut morphed = tmd.clone();
+        // The staged copy is kept per source TMD (`morph_tmd_scratch`), and
+        // only its vertices change: each build restages them from the rest
+        // pose, so it equals a fresh clone with the deltas added.
+        let source = [
+            tmd.objects.as_ptr() as usize,
+            tmd.objects.len(),
+            raw.as_ptr() as usize,
+            raw.len(),
+        ];
+        let mut scratch = self.morph_tmd_scratch.borrow_mut();
+        let morphed = scratch.entry(source).or_insert_with(|| tmd.clone());
         let mut any = false;
-        for (group, obj) in morphed.objects.iter_mut().enumerate() {
+        for (group, (obj, rest)) in morphed.objects.iter_mut().zip(&tmd.objects).enumerate() {
+            obj.vertices.clear();
+            obj.vertices.extend_from_slice(&rest.vertices);
             let Some(d) = deltas(group as u32, obj.vertices.len()) else {
                 continue;
             };
@@ -82,7 +94,7 @@ impl PlayWindowApp {
             return None;
         }
         let mut vmesh =
-            legaia_tmd::mesh::tmd_to_vram_mesh_filtered(&morphed, raw, |cba, tsb, uvs| {
+            legaia_tmd::mesh::tmd_to_vram_mesh_filtered(morphed, raw, |cba, tsb, uvs| {
                 vram.prim_has_texture_data(cba, tsb, uvs)
             });
         if vmesh.indices.is_empty() {

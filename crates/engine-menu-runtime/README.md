@@ -5,7 +5,7 @@ screens and names no `World`; `engine-core` holds the `World` they edit. This
 crate is the seam between them: it owns the menu's runtime state, builds each
 sub-session from the world, and writes each outcome back.
 
-## What lives here
+## Contents
 
 - **`menu_runtime`** - `MenuRuntime`, the host of the `engine-menus` menu state
   machine: the save-slot directory and its disk round-trip (`SAVE_EXT`), the
@@ -37,7 +37,7 @@ sub-session from the world, and writes each outcome back.
   `FUN_8003FB10` (`RosterValidator`, over the roster records) and the Magic
   screen's "would this spell do anything" question (`spell_affects_anyone`).
 
-## Place in the layering
+## Layering
 
 ```text
 engine-shell / web-play                         hosts

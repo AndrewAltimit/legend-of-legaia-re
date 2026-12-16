@@ -1,6 +1,6 @@
 # Fishing minigame
 
-Fishing is one mode of the minigame-hub overlay family: the party stands on a pond shore, casts with a power meter, coaxes a bite by reeling in a rhythm, then fights the hooked fish on a tension gauge. A landed fish pays fishing points, which the venue's prize counter trades for items. The points, the best catch, the equipped lure and rod and a lifetime cast counter live in the save block and survive between sessions.
+Fishing is one mode of the minigame-hub overlay family: the player casts with a power meter from the shore of a pond, reels in a rhythm to attract a bite, and then brings in the hooked fish while watching a tension gauge. A landed fish pays fishing points, which the venue's prize counter trades for items. The points, the best catch, the equipped lure and rod and a lifetime cast counter are kept in the save block.
 
 The retail code is PROT entry 0972 (`data\OTHER1`), loaded at the slot-A overlay base `0x801CE818`. The fishing-specific code occupies roughly `0x801CF000..0x801D8000`; the band above it re-uses the shared field / actor / move VMs ([`script-vm.md`](script-vm.md), [`actor-vm.md`](actor-vm.md), [`move-vm.md`](move-vm.md)).
 
@@ -32,13 +32,13 @@ Dump files are `ghidra/scripts/funcs/overlay_fishing_<addr>.txt` for every `FUN_
 
 The pond is reached by the **mode-24 minigame door-warp**: field-VM op `0x3E` with `op0 = 100` (`sub_id 0`), which sets game mode `0x18` (`OTHER INIT`) and loads PROT 0972. The mechanism, its `sub_id` -> overlay table and the return warp are in [`script-vm.md` § 0x3E WARP](script-vm/opcodes-yield-state.md#0x3e-warp-mode-24-minigame-door-warp). The port's id decoder is `legaia_engine_mode::minigame_entry::MinigameSubId`; the mode pair is `GameMode::OtherInit` / `OtherMode` (`crates/engine-mode/src/mode.rs`).
 
-The op is the only way in: there is no menu entry and no dedicated opcode, and the venue bundle `other1` carries essentially no field-VM script of its own. A disc-wide walk of every scene MAN finds the fishing door at exactly two sites, both signboard placements on the overworld: `map02` P1[7] and `map03` P1[19]. Census test: `crates/engine-scene/tests/minigame_entry_census_disc.rs`.
+This op is the only entrance. There is no menu entry and no dedicated opcode, and the venue bundle `other1` has almost no field-VM script of its own. A disc-wide walk of every scene MAN finds the fishing door at two sites, both signboard placements on the overworld: `map02` P1[7] and `map03` P1[19]. Census test: `crates/engine-scene/tests/minigame_entry_census_disc.rs`.
 
 The `0x3E` is the last op of the signboard's **interaction record**, not something the board does on contact. The action button runs that record through the field's interaction probe and dialog SM (`FUN_801CF9F4`, `FUN_80039B7C`), which the overworld shares with every town. Before the warp it refuses on a frozen lake (`map03` only, system flag `0x378` clear), on no rod (`0xA0..0xA2`) and on no lure (`0x9D..0x9F`), each tested with `4C DC` over the bag and the party's equipment. It then asks a yes / no question, and on yes runs a white fade and a 48-frame wait. The record table and the port's path are in [`world-map.md` § Talk-to](world-map/entity-tick.md#talk-to-the-action-button).
 
 The entry is the ordinary scene-backup -> overlay-load -> return-to-field sequence of any mode-24 minigame, so the game returns to the exact field state it suspended.
 
-**The driver has no `jal` caller.** `FUN_801cf3bc` is the `+0x08` tick word of the static 24-byte actor template at `0x801D8FF4`. The sub-id-0 init `FUN_801CF070` materialises that template and spawns an actor from it (`jal FUN_80020DE0` at `0x801CF22C`); the per-frame pool walk reaches it through `jalr actor[+0x0C]` in `FUN_8002519C`.
+The driver `FUN_801cf3bc` has no `jal` caller. It is the `+0x08` tick word of the static 24-byte actor template at `0x801D8FF4`. The sub-id-0 init `FUN_801CF070` materialises that template and spawns an actor from it (`jal FUN_80020DE0` at `0x801CF22C`); the per-frame pool walk reaches it through `jalr actor[+0x0C]` in `FUN_8002519C`.
 
 **BGM.** The init `FUN_801CF070` releases the field source (`FUN_800266E0(0x8007052C)` at `0x801CF26C..0x801CF274`) and stages two tracks of its own in the asset buffer `_DAT_8007B85C` through the streaming loader `FUN_8001FC00`: raw TOC `0x3EF` (extraction 1005, track `2017`) at the buffer's head (`0x801CF2CC..0x801CF2E0`) and raw TOC `0x3F9` (extraction 1015, track `2027`) `0x32000` bytes in (`0x801CF2F8..0x801CF30C`). Both play on the battle sound source `0x8007056C`.
 
@@ -46,11 +46,9 @@ The strike swaps in the second: the lure tick stops the source, installs categor
 
 So the venue plays `2017` whatever the departure scene played. Every library state at the shore, the hub, the tackle and the exchange holds source 5 on `2017` under the departure's track word (`2000` off the `map02` signboard, `2016` in `minigame_fishing`), and `minigame_fishing_retail_catch_lift`, inside a hook, holds it on `2027`. A capture across a hook (`autorun_fishing_hook_audio`, from `minigame_fishing_retail_lure_cast`) found the latch rising on the strike's frame and named the bytes at `+0x32000` extraction 878 and those at the head 1005; the init's own load names 1015 for the first.
 
-**The hook theme fades under the lift.** The line actor `FUN_801D4948` switches on its sub-state word `DAT_801D91C8` (`0x801D4A24..0x801D4A58`). Sub-state `4`, the landed fish's celebration, tests its `+0x22` timer first (`0x801D4AF4`): on the frame it is still zero, the arm's first, it hands the battle source's sequence (`lh 0x576` = `0x8007056C + 0xA`) to the decrescendo shim `FUN_80062004` with `0xFF` over `0xC8` vsyncs (`0x801D4B04..0x801D4B18`) and clears the stage word in the delay slot. The shim clamps the amount to the level, so the hook theme ramps to silence over the lift; `minigame_fishing_retail_catch_lift` holds `2027` at sequence volume `1`.
+The hook theme fades out during the lift. The line actor `FUN_801D4948` switches on its sub-state word `DAT_801D91C8` (`0x801D4A24..0x801D4A58`). Sub-state `4`, the landed fish's celebration, tests its `+0x22` timer first (`0x801D4AF4`): on the frame it is still zero, the arm's first, it hands the battle source's sequence (`lh 0x576` = `0x8007056C + 0xA`) to the decrescendo shim `FUN_80062004` with `0xFF` over `0xC8` vsyncs (`0x801D4B04..0x801D4B18`) and clears the stage word in the delay slot. The shim clamps the amount to the level, so the hook theme ramps to silence over the lift; `minigame_fishing_retail_catch_lift` holds `2027` at sequence volume `1`.
 
 Port: on `PondEvent::Landed` (the same frame `LineActorSim::land` enters sub-state `4`) `World::fishing_hook_music` raises the engine's `BGM_SUB_OP_ENGINE_DECRESCENDO` with `0xC8`, which the host router hands to the director's `decrescendo` (`Sequencer::set_decrescendo`, the shim's port).
-
-A second capture across five catches (the catch film's pad from `minigame_fishing_retail_lure_cast`, the latch, the driver state and the battle source logged every vsync) drops the latch `272..290` vsyncs after the catch state `0x1E` opens, always three vsyncs (one frame) after the driver steps to `0x20`: the restore waits out the close-up's lift and the rod's recover swing, and the source's word `+0x04` reads zero for that frame as it is stopped and restarted. The shore's later arrivals in that film find the latch down and restart nothing.
 
 Port: the door warp releases the field track (`World::silence_for_minigame_bgm`, which keeps the departure's for the return). `World::fishing_hook_music` starts `FISHING_HOOK_BGM_ID` (`2027`) on `PondEvent::Hooked`, and starts `FISHING_VENUE_BGM_ID` (`2017`) again the tick after the venue camera driver reaches the showcase (`VenueCameraDriver::showcase_opened`, on retail's gate `catch_showcase_due`) or on `PondEvent::Recast`. Driven through a catch (`fishing_catch_body_disc::the_hook_theme_gives_way_as_the_showcase_opens`) it restores `273` vsyncs after the landing.
 The first arrival's start is `World::fishing_shore_replay`: on the session's first shore tick (the latch's `-1`; state `0xA`'s `beqz` falls through once, `0x801CF7E0..0x801CF830`) it raises the engine's restart word `BGM_SUB_OP_ENGINE_RESTART` with the venue's track, which the host router (`SceneHost::route_bgm_events`, both play hosts) turns into a stop and a start. The rod / type select ahead of the first `0xA` is not modelled, so the replay lands on the session's first tick; the minigames page, which runs a `PondSession` with no world, plays the venue's track from the start (`MinigameSubId::standalone_bgm_id`).
@@ -72,13 +70,13 @@ The same state latches the region box at the anchor tile (`jal 0x800180EC` at `0
 
 Port: `legaia_engine_minigame_scenes::venue_floor::floor_pass_cells`, the selection the fishing surface's env bake keeps; the standalone minigames page bakes each venue through it too and swaps the bake on a venue change (`fishing_scene_select_venue`).
 
-Any other value leaves the variant alone. The immediates are the raw CDNAME `#define`s of the two scenes whose scripts carry a fishing door. The variant then selects the [prize page](#point-exchange-prize-shop) (`PTR_DAT_801d90b8`) and the [spawn page](#venue-spawn-tables) (`PTR_DAT_801d9114`). Both pond areas are in the bundle's one map; the area column follows from the anchor tile's Z.
+Any other value leaves the variant unchanged. The immediates are the raw CDNAME `#define`s of the two scenes whose scripts carry a fishing door. The variant then selects the [prize page](#point-exchange-prize-shop) (`PTR_DAT_801d90b8`) and the [spawn page](#venue-spawn-tables) (`PTR_DAT_801d9114`). Both pond areas are in the bundle's one map; the area column follows from the anchor tile's Z.
 
 Port: `fishing::venue_for_departure_scene`, applied by `SceneHost::enter_fishing_from_overlay` to the still-loaded departure scene.
 
 ### Entry rod and lure
 
-The init runs an ownership scan before anything reads the rod: it keeps the persistent index `_DAT_80084454` when the party holds that rod, otherwise steps forward with wrap, and lands on `0` for a party holding none (`0x801cf35c..0x801cf39c`). The lure gate `FUN_801d712c` does the same for the lure cell `_DAT_80084450` over inventory ids `0x9d..0x9f` (`func_0x80042f4c`). It is not read-only: it re-points the persistent lure index onto an owned lure, so the HUD's lure label can change without the player touching the menu.
+The init runs an ownership scan before anything reads the rod: it keeps the persistent index `_DAT_80084454` when the party holds that rod, otherwise steps forward with wrap, and lands on `0` for a party holding none (`0x801cf35c..0x801cf39c`). The lure gate `FUN_801d712c` does the same for the lure cell `_DAT_80084450` over inventory ids `0x9d..0x9f` (`func_0x80042f4c`). It also sets the persistent lure index to an owned lure, so the HUD's lure label can change without the player touching the menu.
 
 Port: `fishing::entry_rod_index` and `select_owned_rod`. `World::resolve_fishing_entry_rod` writes the corrected index back and passes it as the session's `rod_stat`, so the [tension divisors](#tension-and-the-fight) and the HUD's rod row read one value. Every entry runs it through `World::enter_fishing_session`.
 
@@ -149,13 +147,15 @@ stateDiagram-v2
 | `0x96` | "You have lost the lure" / no-rod end screen; a button edge advances to `200`. |
 | `200` (`0xc8`) | Exit: re-runs the lure gate (the no-lure line stays drawn when it fails), ramps a subtractive grey wash `FUN_80024EE4(0, 2, grey)` to black (`DAT_801d90c0` gains the frame step, level `x8` held at `0xFF` from `0x100`) and, once full with the XA drive word `0x8007BC20` idle, plays the leaving cue and tears the mode down. The engine runs the same fade (`PondSession::exit_fade_level`, `World::fishing_exit_fade_push_args`); its venue sounds no XA, so the word reads idle. |
 
-### The venue's game tick
+### Game tick
+
+<a id="the-venues-game-tick"></a>
 
 The fishing init stores `2` to the frame-step floor `_DAT_8007B9D8` (`li v0,2` / `sw v0,-0x4628(v1)` at `0x801CF33C..0x801CF344`), so the master frame driver's resolver never writes a step under `2` to `DAT_1F800393` while the venue runs: the driver, the lure tick and the fish tick run once every two vsyncs or slower, each on that step. The dance hall's init does the same with `3` (`0x801CF068..0x801CF070` in PROT 0980).
 
 Above the floor the step is the resolver's law (`FUN_80016B6C`): each frame's hblanks go into the sixteen-entry ring `0x80084098`, and the next frame's step is the ring's longest entry against `0xF1` / `0x1FF` / `0x2D1` (`1` / `2` / `3`, else `4`). A frame waits `VSync(step)` on the step the frame before stored, so it spans its step, or longer when its own cost runs past it ([retail frame cost](../tooling/retail-frame-cost.md)).
 
-The venue's frames cost either side of the `0x1FF` rung, so the step moves with the phase. PCSX-Redux films of `minigame_fishing_retail_shore` with the ring beside the pond's words (the [minigame film](../tooling/minigame-film.md)'s driver with the ring's sixteen halfwords and the cursor `gp+0x440` added) read each frame's entry *(captures)*:
+The cost of the venue's frames is close to the `0x1FF` limit, so the step changes with the phase. PCSX-Redux films of `minigame_fishing_retail_shore` with the ring beside the pond's words (the [minigame film](../tooling/minigame-film.md)'s driver with the ring's sixteen halfwords and the cursor `gp+0x440` added) read each frame's entry *(captures)*:
 
 | Phase | Ring entry (hblanks) | Step |
 |---|---:|---:|
@@ -171,18 +171,14 @@ The venue's frames cost either side of the `0x1FF` rung, so the step moves with 
 | Showcase `0x20` / `0x21` | `494..717` | `4` falling to `2` |
 | Plate `0x22` | `501..516` | `2` |
 
-The frame runner agrees on the states it reaches: `minigame_fishing_retail_shore` stores `581..584`, `..._lure_cast` `544` falling to `487` as its splash ends, `..._catch_plate` `502..506` (step `2` once the ring has turned over), and `..._catch_lift` prices the close-up's driver at `1241..1319` hblanks.
+A waiting line changes step because of the lure's rings. Record `0x801D892C` is seated at the landing and on every frame of a live reel pull or a hooked fish (`0x801D39A4`, [Open](#open)), and each live part adds `8..13` hblanks to the frame (more on a short cast, whose rings stand nearer the eye) for the `60..66` vsyncs it lives. A tap of the reel seats two or three, enough to hold step `3` for twenty frames; a fight seats one a frame and sits near `690`. The driver moves its frame counter `_DAT_8007B798` (`gp + 0x480`, `FUN_80016B6C`'s head) a vsync before it stores the frame's step, and the frame runs on that step.
 
-What moves a waiting line across the rung is the lure's rings. Record `0x801D892C` is seated at the landing and on every frame of a live reel pull or a hooked fish (`0x801D39A4`, [Open](#open)), and each live part adds `8..13` hblanks to the frame (more on a short cast, whose rings stand nearer the eye) for the `60..66` vsyncs it lives. A tap of the reel seats two or three, enough to hold step `3` for twenty frames; a fight seats one a frame and sits near `690`. The driver moves its frame counter `_DAT_8007B798` (`gp + 0x480`, `FUN_80016B6C`'s head) a vsync before it stores the frame's step, and the frame runs on that step.
+The step also affects the cast. The spawn is `polar(facing, 200)` scaled by the step (`FUN_801D7BB8`, [The cast and the line](#the-cast-and-the-line)): `minigame_fishing_retail_lure_cast` holds its spawn at `z = 4880` in front of a lead standing at `4480` facing `0x800`, `400` out, a lock on the meter's settled step `2`, and a film that locks eight meter frames in, while the wind-up's entries still hold the ring, throws to `5080`, `600` out on step `3` *(captures)*.
 
-The step is in the cast itself. The spawn is `polar(facing, 200)` scaled by the step (`FUN_801D7BB8`, [The cast and the line](#the-cast-and-the-line)): `minigame_fishing_retail_lure_cast` holds its spawn at `z = 4880` in front of a lead standing at `4480` facing `0x800`, `400` out, a lock on the meter's settled step `2`, and a film that locks eight meter frames in, while the wind-up's entries still hold the ring, throws to `5080`, `600` out on step `3` *(captures)*.
-
-What does not scale is every roll made once a game tick: the strike draw, the band re-roll, the line-break roll at the ceiling and the fish tick's draws. A reeled wait and a fight at step `3` make two thirds as many of them a second as the floor's `2` would.
-
-Driven on retail's own steps and pad words, frame by frame, with its `rand()` stream and the pad pump's auto-repeat clock `_DAT_8007B940` seated on the capture's (harness seats), the port's pond agrees with retail on every game frame of the cast, the wait, the strike, the fight and the landing: power, line record, lure accumulators, reel pull, rod sway, the band and strike rolls, the species, the fight strength, the tension and the award, and on through the close-up and the plate: the `rand()` word and the point total.
+The rolls made once per game tick do not scale with the step: the strike draw, the band re-roll, the line-break roll at the ceiling and the fish tick's draws. A reeled wait and a fight at step `3` make two thirds as many of them a second as the floor's `2` would.
 
 Port: `PondSession::vsync` runs a game frame when the last one has spanned its vsyncs, on the step `PondPacer` gives: `frame_work` prices the frame by its phase, the hub, the close-up, the plate's opening frames and the live lure rings (`LURE_RING_WORK`, `LURE_RING_LIFE`, `LANDING_SPLASH_RINGS`), and `PondPacer::end_frame` runs `FUN_80016B6C`'s law over the floor `POND_STEP_FLOOR`. Every host drives the pond through it.
-**Every return to the shore fades in.** The break's banner, a reeled-in empty line and an accepted catch all go back through state `10`, so each cuts to black and fades in over state `0xB`'s frames: the driver's tail draws the level as a subtractive wash while it is non-zero (`FUN_80024EE4(1, 2, level * 0x010101)`, `0x801D02B8..0x801D02E4`), six frames on the shore's step of `3`, and a press inside them is neither a cast nor the hub. A [film of a line break](../tooling/minigame-film.md#the-fishing-replay) reads state `10` for four vsyncs and `0xB` for eighteen before the shore's `0xC` *(capture)*. The HUD goes into the ordering table after the wash and draws under it: the film's frames show the labels dark and fading in with the shore *(capture)*.
+Every return to the shore fades in. The break's banner, a reeled-in empty line and an accepted catch all go back through state `10`, so each cuts to black and fades in over state `0xB`'s frames: the driver's tail draws the level as a subtractive wash while it is non-zero (`FUN_80024EE4(1, 2, level * 0x010101)`, `0x801D02B8..0x801D02E4`), six frames on the shore's step of `3`, and a press inside them is neither a cast nor the hub. A [film of a line break](../tooling/minigame-film.md#the-fishing-replay) reads state `10` for four vsyncs and `0xB` for eighteen before the shore's `0xC` *(capture)*. The HUD goes into the ordering table after the wash and draws under it: the film's frames show the labels dark and fading in with the shore *(capture)*.
 
 Port: `PondSession::shore_fade_level`, drawn by both play hosts through `World::fishing_shore_fade_push_args`; the minigames page reads the level through `fishing_shore_fade_level` and subtracts it from its pond and HUD canvases (`drawShoreFade` in `site/js/minigame-fishing.js`).
 
@@ -199,9 +195,11 @@ The tail at `LAB_801d01a4` runs every frame after the switch:
 
 - services three one-shot timers `DAT_801d9160` / `DAT_801d915c` / `DAT_801d90f0` through `FUN_801d78ec` / `FUN_801d75dc` / `FUN_801d71d4` ([banners](#banners)). Each is idle at `0`, seeded to `1` by its event, passed to its animator as the frame count, advanced by the frame step `DAT_1f800393` while the animator reports active, and zeroed when it expires. While the `FUN_801d75dc` timer runs, the tail forces the `FUN_801d78ec` timer to zero;
 - applies the screen fade and draws the persistent HUD (`FUN_801d13f0`) and, while a fish is hooked (`DAT_801d9058`), the catch HUD (`FUN_801d1580`);
-- honours the abandon edge: Circle or L2 (`_DAT_8007B874 & 0x21` at `0x801D0318`), gated on the allow-leave flag (`s7`), drops the session back to state `10`. The switch opens `s7` in the wind-up and power meter (`li s7,1` at `0x801CFB68`, cleared again by the lock arm) and the lure in the water, state `0x19` (`0x801CFD2C`), fish on or not; states `0x21` / `0x22` load the result plate's accept word `DAT_801d90bc` into it (`0x801CFED8`). The shore, the flight and the line-break wait leave it shut, and a running catch banner `DAT_801d915c` shuts it whatever the state (`clear s7` at `0x801D01F8`).
+- handles giving up the cast: Circle or L2 (`_DAT_8007B874 & 0x21` at `0x801D0318`), gated on the allow-leave flag (`s7`), drops the session back to state `10`. The switch opens `s7` in the wind-up and power meter (`li s7,1` at `0x801CFB68`, cleared again by the lock arm) and the lure in the water, state `0x19` (`0x801CFD2C`), fish on or not; states `0x21` / `0x22` load the result plate's accept word `DAT_801d90bc` into it (`0x801CFED8`). The shore, the flight and the line-break wait do not allow it, and neither does any state while the catch banner `DAT_801d915c` is running (`clear s7` at `0x801D01F8`).
 
-### The hub menu
+### Hub menu
+
+<a id="the-hub-menu"></a>
 
 The pond is entered directly at the idle shore; the menu opens from there on Triangle or Select.
 
@@ -290,11 +288,11 @@ band    = DAT_801d90e8                        cast band, 0..4
 
 ### Band roll
 
-While no fish is hooked (`DAT_801d91b4 == 0`) and the line record `DAT_801d927c` exceeds `500`, the check body runs on a frame whose step takes the countdown `DAT_801d90ec` below zero, and zeroes it. A held band therefore skips the body, and the recogniser is called only from inside it: its ring stands still through the hold and at a short line, where the countdown keeps falling unclamped. Each entry first consults the cadence recogniser. The strike draw `rand() % interval` is taken every frame, held or not (`0x801D3300`). With a fish on, the hooked word sends the segment past the band roll (`0x801D31B8`) onto that draw, which nothing then reads: a fight frame spends one `rand()` there, ahead of the fish tick.
+While no fish is hooked (`DAT_801d91b4 == 0`) and the line record `DAT_801d927c` exceeds `500`, the check body runs on a frame whose step takes the countdown `DAT_801d90ec` below zero, and zeroes it. A held band therefore skips the body, and the recogniser is called only from inside it: its ring does not change during the hold or with a short line, where the countdown keeps falling unclamped. Each entry first consults the cadence recogniser. The strike draw `rand() % interval` is taken every frame, held or not (`0x801D3300`). With a fish on, the hooked word sends the segment past the band roll (`0x801D31B8`) onto that draw, which nothing then reads: a fight frame spends one `rand()` there, ahead of the fish tick.
 The countdown still decays on a fight frame, since its store sits in that branch's delay slot (`0x801D31BC`), and no arm resets it or the band word: the landing stores neither (`0x801D2940..0x801D29E4`), so a hold a reel-in cut short carries its band and its boosted credit into the next cast.
 
 - **Match:** the template id is stored as the band, the countdown is armed to `0x40` (the body is skipped for the next 64 frame-steps, so the band holds), and the strike-splash timer `DAT_801d90f0` is seeded. The splash fires for any matched template, including the ones that select common bands.
-- **No match:** the band is re-rolled from `r = rand & 0xfff`, so an unmatched band is only ever the current frame's roll.
+- **No match:** the band is re-rolled from `r = rand & 0xfff`, so an unmatched band lasts only for that frame.
 
 | Roll `r` | Band | Share of rolls |
 |---|---|---|
@@ -338,9 +336,9 @@ The ladder is six `slti` / `bne` pairs writing one register in ascending thresho
 
 Consequences:
 
-- A readout under `200` can never strike: the bonuses added after the `-0x64` top out around `0x21`. This is the "a shallow cast cannot bite" rule; retail runs no separate length test.
-- A cadence match arms the bite as well as the band: the credit jumps from about 2 to `0x42` and decays with the countdown, so a strike is roughly twenty times more likely while the matched band is held.
-- Completing template 0 and holding the final Square press is the retail-optimal sequence: band 0 pinned, bite boosted, and the reel-held requirement met by the same button.
+- A readout under `200` can never strike: the bonuses added after the `-0x64` top out around `0x21`. So no fish can bite on a short cast. Retail has no separate length test.
+- A cadence match also raises the chance of a bite: the credit jumps from about 2 to `0x42` and decays with the countdown, so a strike is roughly twenty times as likely just after a match.
+- Completing template 0 and holding the final Square press is the best sequence in retail, because the same button selects band 0, raises the credit and meets the reel-held condition.
 
 **Water class.** The handler reads a `u16` at `*(_DAT_1F8003EC) + 0x8000 + (z >> 7) * 0x100 + (x >> 7) * 2`. A cell whose word carries bit `0x4000` maps through the region routine `func_0x800180ec` (called at `0x801D3384`) to `_DAT_8007b8f4` flags:
 
@@ -410,7 +408,9 @@ State `1` pages the venue's spawn table into `PTR_DAT_801d9114`, from the rodata
 
 The species ids themselves decode from the user's disc (`fishing_species::parse_spawn_tables`); they are not reproduced here. `FUN_801d7c84(row)` is a species-name list drawer over the same table: it reads up to four ids at `row*8 + i` (`i = 0..3`) and draws each non-`-1` id's name (`&DAT_801d81a4 + id*0x28`) through `FUN_80036888` at `x = 0`, rows 16 px apart from `y = 0x10`, palette `0xa0`.
 
-### The lure the bite tick probes
+### Lure position read by the bite tick
+
+<a id="the-lure-the-bite-tick-probes"></a>
 
 Both of `FUN_801D26CC`'s per-frame map reads take the same point - the tick's own actor at `+0x14` / `+0x18`, which is the lure the cast arm spawned:
 
@@ -489,7 +489,7 @@ The lure tick `FUN_801d26cc` ends the in-water state from its tail (`0x801D3AFC.
 
 ### Port fight model
 
-`FishAi::tick` ports `FUN_801d4004` whole, in its `rand` order: the depth rise, the pull off the hook's `fish_scale` (`DAT_801D9108`), the four arms with their sink, ceiling, run exit, swim offset and surge, the load, both reel nudges, the clamps and the re-roll. `TensionGauge::apply_load` is the reel arms' tension half over that load; it draws no `rand` and feeds no re-roll, so the split keeps the stream in retail's order. `PondSession` seeds the depth `0x1000` at the hook. Tests: `fishing::tests::the_reel_load_scales_by_state_and_by_depth`, `each_held_reel_bit_runs_its_arm`, `the_run_tires_and_ends_when_reeled_shallow`, `the_reroll_reloads_per_state`.
+`FishAi::tick` ports `FUN_801d4004` whole, in its `rand` order: the depth rise, the pull off the hook's `fish_scale` (`DAT_801D9108`), the four arms with their sink, ceiling, run exit, swim offset and surge, the load, both reel nudges, the clamps and the re-roll. `TensionGauge::apply_load` is the reel arms' tension half over that load; it draws no `rand` and feeds no re-roll, so the order of random draws stays that of retail. `PondSession` seeds the depth `0x1000` at the hook. Tests: `fishing::tests::the_reel_load_scales_by_state_and_by_depth`, `each_held_reel_bit_runs_its_arm`, `the_run_tires_and_ends_when_reeled_shallow`, `the_reroll_reloads_per_state`.
 
 The swim offset moves the lure (`LureActor::water_step`): the lure tick adds half of it, faded close in by `(record - 300) * 16` from `0x1000` (`0x801D2D08..0x801D2DC8`), and measures the line record off the new position each frame (`FUN_801D765C` at `0x801D3A20`). The swim from a frame's fish tick moves the lure on the next, since the tick runs after the move (`jal 0x801D4004` at `0x801D3968`).
 
@@ -541,7 +541,7 @@ The points are added to the persistent counter `_DAT_8008444c`, clamped to `9999
 | `0` | the result actor's first tick (`0x801D5590..0x801D55CC`) | the award added to `_DAT_8008444c`; latch `1` |
 | `1` | the tick the plate's `lift` reaches `0x100`, i.e. `+0x1A >= 0x280` (`0x801D55D4..0x801D561C`) | if the award beats the best (`_DAT_80084458`, unsigned compare), the best value and its fish id (`_DAT_8008445c`); the accept word `DAT_801d90bc = 1`; latch `2` |
 
-So the point total moves when the plate opens, a lift after the fish lands, not on the landing frame: the `minigame_fishing_retail_shore` replay film holds `_DAT_8008444c` at its old value through the whole close-up (state `0x1E`) and moves it on the first frame of state `0x20`.
+The point total therefore changes when the plate opens, after the lift: the `minigame_fishing_retail_shore` replay film holds `_DAT_8008444c` at its old value through the whole close-up (state `0x1E`) and moves it on the first frame of state `0x20`.
 
 Port: `PondSession::credit_result` runs the two stages off the plate counter (`FishingRecord::credit_points`, `weigh_best`); the landing only fixes the award.
 
@@ -569,21 +569,25 @@ When `lift` reaches `0x100` the best-catch update runs and `DAT_801d90bc` is rai
 Port: `FishingRecord` (award credit, cap, best catch). The plate is drawn on all three hosts through one builder, `legaia_engine_ui::catch_result_draws`, fed by `PondSession::catch_result`. The result actor is spawned by the lead's tick (record `0x801D9024`, tick `FUN_801D5298`) once the lift raises `DAT_801D9294`. The lift is the line actor's sub-state `4`: it tests its `+0x22` timer against `0xD3` as the frame starts and adds the frame step last (`slti v0,v0,0xd3` at `0x801D5144`, `addu` at `0x801D526C`), so at step `1` the seat lands on frame `0xD4` of the lift, counting the landing frame as the first. `PondSession` carries that timer (`lift_timer`, `LIFT_SEAT_FRAMES`): `catch_result` is `None` through the lift, and the plate's counter runs from the frame after the seat.
 The accept word is the leave gate: Circle puts the catch away once the counter reaches `0x280` (`RESULT_ACCEPT_RAMP`) and the catch banner has stopped (`fishing::tests::the_catch_plate_waits_for_its_accept_word_and_the_banner`); after the lift, the counter is the later of the two.
 
-## The no-lure screen
+## No-lure screen
+
+<a id="the-no-lure-screen"></a>
 
 State `0xb`'s fade ends in the lure gate `FUN_801d712c` (`jal` at `0x801CF978`), on every return to the shore: the equipped lure index `_DAT_80084450` re-points at a lure the bag still holds, and with none held the driver stores `0x96` (`0x801CF980..0x801CF98C`). Only a line break spends a lure, so the screen is where a break of the last one leads.
 
 State `0x96` (`0x801D0088..0x801D00EC`) re-runs the gate each frame; while it still fails it draws the overlay's line at `0x801CEBBC` through `FUN_801D73B8(text, 0xA0, 0x68)` on the panel `FUN_801D74B0(0xA0, 0x68, n * 13, 13)`, `n` the caption routine's return `(len - 1) / 2`. A face-button edge (`_DAT_8007B874 & 0xF0`) stores `200`, the exit fade.
 
-Port: `PondSession::shore_lure_gate`, which `World::tick_fishing` and the minigames page call on a frame that raised `PondEvent::Recast`, after that frame's spent lures left the bag. A failed gate parks `PondPhase::NoLure`; its face edge (`PondInput::face_edge`) raises `take_exit_request`, and the world leaves the venue as the hub's Leave row does. The line is a hub line (`FishingHubText::no_lure`), so the two play hosts and the minigames page draw it through their hub text; the play hosts draw its panel with the hub's (`PondSession::hub_layers`).
+Port: `PondSession::shore_lure_gate`, which `World::tick_fishing` and the minigames page call on a frame that raised `PondEvent::Recast`, after that frame's spent lures left the bag. A failed check enters `PondPhase::NoLure`; its face edge (`PondInput::face_edge`) raises `take_exit_request`, and the world leaves the venue as the hub's Leave row does. The line is a hub line (`FishingHubText::no_lure`), so the two play hosts and the minigames page draw it through their hub text; the play hosts draw its panel with the hub's (`PondSession::hub_layers`).
 
-### The exit fade's XA wait
+### XA wait on exit
+
+<a id="the-exit-fades-xa-wait"></a>
 
 State `200` leaves only once the XA drive word `_DAT_8007BC20` reads `0` (`0x801D0160..0x801D017C`, the overlay's `wait xa` log line); until then the fade holds at `0xFF`. In the venue the wait never binds:
 
 - PROT 0972 starts no XA. Its whole image holds no `jal` to the clip player `FUN_8003D53C` or the seeks `FUN_80019794` / `FUN_8003EAE4`, the only writers that raise the word (`0x8003D5D8`, `0x8003D65C`, `0x8003EB78`); its three references to it are the leave's read, the driver tail's read (`0x801D0284`, the latch `0x801D90CC` nothing else reads) and a store of `0`.
 - The hub's row 4 zeroes the word itself on the way into state `200` (`sw zero` at `0x801D069C`), so that exit cannot wait.
-- The no-lure edge does not zero it, but the venue's entry loads its blocks through the CD loader `FUN_8003E800`, which stops a stream still playing and zeroes the word through `FUN_8003ED04` (`0x8003ED28`). A word left raised by a seek with no stream behind it is the one case that would survive the entry; the two fishing signboards' records run no XA op *(inference)*, and every retail fishing state in the library reads `0`.
+- The no-lure edge does not zero it, but the venue's entry loads its blocks through the CD loader `FUN_8003E800`, which stops a stream still playing and zeroes the word through `FUN_8003ED04` (`0x8003ED28`). A word left raised by a seek with no stream behind it is the only case in which the word could still be set after the entry; the two fishing signboards' records run no XA op *(inference)*, and every retail fishing state in the library reads `0`.
 
 The port's leave does not read the word (`PondSession::exit_fade_step`). A host launcher that enters with no lure (the signboard refuses that) leaves the gate unable to park (`PondSession::disarm_lure_gate`).
 
@@ -597,7 +601,7 @@ The shop branch (states `0x78..0x7a`) spends the fishing-point pool `_DAT_800844
 | Quantity picker (`0x79`) | `FUN_801d092c` | "Trade how many?" Max = `min(points / price, limit - owned)`, `owned` being the live inventory count (`func_0x80042f4c`); a not-yet-purchased one-time row treats `owned` as 0. |
 | Confirm (`0x7a`) | `FUN_801d06c8` | "Are you sure?" Yes grants `func_0x800421d4(item_id, qty)`, deducts `price * qty`, raises cue `0x206` (`0x801D089C`), and for a `limit == 1` row latches bit `row + venue*8` of `_DAT_8008446C`. |
 
-**Row 0 is hidden until strictly affordable**: the cursor floor is `(price0 < points) ^ 1`, so each venue's top prize only appears once the pool exceeds its price. The cursor **wraps** at both ends: up past the floor lands on row 5, down past row 5 on the floor (`0x801D0CF8..0x801D0D24`). A cursor already under the floor, left on row 0 by a purchase that took the pool below its price, moves to row 5 before the press is read (`0x801D0C88..0x801D0C9C`), so Up from it lands on row 4. A row is available (white, not grey; `FUN_801d6f90`) when it is affordable, the inventory count is not `99`, and - for a one-time row - its purchased bit is not latched.
+Row 0 is hidden until the total is greater than its price: the cursor floor is `(price0 < points) ^ 1`, so each venue's top prize only appears once the pool exceeds its price. The cursor **wraps** at both ends: up past the floor lands on row 5, down past row 5 on the floor (`0x801D0CF8..0x801D0D24`). A cursor already under the floor, left on row 0 by a purchase that took the pool below its price, moves to row 5 before the press is read (`0x801D0C88..0x801D0C9C`), so Up from it lands on row 4. A row is available (white, not grey; `FUN_801d6f90`) when it is affordable, the inventory count is not `99`, and - for a one-time row - its purchased bit is not latched.
 
 **Record** (12-byte stride, 6 rows per venue, read through `PTR_DAT_801d90b8`):
 
@@ -614,7 +618,7 @@ The shop branch (states `0x78..0x7a`) spends the fishing-point pool `_DAT_800844
 | Buma | `0x187` | `0x801D8088` | `0..5` |
 | Vidna | `0xF4` | `0x801D80D0` | `8..13` |
 
-Both venues spend and latch against the same globals. The rows match the curated walkthrough prize lists ([`gamedata.md`](../reference/gamedata.md)) row for row, plus one entry the walkthroughs miss: **Vidna's row 0 is a 50,000-point one-time War God Icon**, invisible until the pool exceeds its price. Row contents decode from the user's disc.
+Both venues spend and latch against the same globals. The rows match the curated walkthrough prize lists ([`gamedata.md`](../reference/gamedata.md)) row for row, plus one entry that the walkthroughs do not list. Vidna's row 0 is a 50,000-point one-time War God Icon, hidden until the pool exceeds its price. Row contents decode from the user's disc.
 
 Parser: [`legaia_minigame_formats::fishing_exchange`](../../crates/minigame-formats/src/fishing_exchange.rs); disc-gated `fishing_exchange_real` pins the structural invariants. Engine: `fishing::PrizeExchange` (list floor, availability, quantity cap, confirm), with the grant committed by `World::fishing_exchange_buy` against `World::minigames.fishing_points` and `fishing_prizes_purchased`; disc-free oracle `fishing_exchange_runtime`.
 
@@ -628,7 +632,7 @@ The hosts' own exchange keys (`engine-core::fishing_exchange_input`) are the pad
 
 The patcher edits prices in place (`--fishing-price`, [`randomizer.md`](../tooling/randomizer.md)).
 
-In the port the exchange opens from the hub's row 3 (or the native window's `Ctrl+P`) and owns the pad while open: on the list Up / Down move, Cross or L1 opens the quantity picker, Circle or L2 closes back to the hub, and Left / Right switch the venue page (a port affordance); the picker and the confirm take the pad as retail's do. The native window's keys are the same screens' keys: the arrows, Enter to confirm and Backspace to back out; the play page's panel offers a row's Trade, then the picker's `-` / `+` / Trade / Back and the confirm's Yes / No.
+In the port the exchange opens from the hub's row 3 (or the native window's `Ctrl+P`) and receives all input while open: on the list Up / Down move, Cross or L1 opens the quantity picker, Circle or L2 closes back to the hub, and Left / Right switch the venue page (an addition of the port); the picker and the confirm take the pad as retail's do. The native window's keys are the same screens' keys: the arrows, Enter to confirm and Backspace to back out; the play page's panel offers a row's Trade, then the picker's `-` / `+` / Trade / Back and the confirm's Yes / No.
 
 ## Fishing actors and scene render
 
@@ -648,13 +652,15 @@ The run loop drives a small pool of actor handlers through the actor table, plus
 | `FUN_801d78c0` | **Venue camera reset**: zeroes the rotation trio `_DAT_8007b790` / `_DAT_8007b792` / `_DAT_8007b794` and `TR.x` (`_DAT_800840b8`), parks `TR.z` (`_DAT_800840c0`) at `0x974`. It never touches `TR.y`. |
 | `FUN_801d79e0` | **Step-layer lookup** for the ground solver - see [The scene floor buffer](#the-scene-floor-buffer). |
 
-### The fishing line
+### Fishing line
+
+<a id="the-fishing-line"></a>
 
 Retail draws the line as **one** GPU packet a frame, built at the tail of the lure tick (`0x801D3A28..0x801D3D34`): a `LINE_G2` (`0x50`, Gouraud, opaque) whose `+0x08` end is the fish (colour `0x303030`) and whose `+0x10` end is the rod tip (`0x808080`). Both ends are clipped by the overlay's 2-D clipper `FUN_801D56E4` (its one `jal`, at `0x801D3D00`) against the draw-window halfwords `0x1F800388..0x1F80038E`, which the `minigame_fishing` save state holds as `(0, 4, 320, 228)` - retail's 320x224 drawing area. The packet links at the rod tip's depth `>> (0x1F8003A4 + 2)`, the scratchpad byte being `3`.
 
 **The fish end** is the lure actor's `+0x14 / +0x18` with its height zeroed (`sh zero,0x3a(sp)` at `0x801D3A90`), projected by `RTPS` (`FUN_8003D368`) through the scene camera. The polar helper call just before it (`0x801D3AA0`, radius `0x100`) writes two stack words nothing reads; it does not offset the point. The unclipped projection is kept at `0x801D9198`.
 
-**The rod end is a vertex of the rod model.** `0x801D9194` is written by the rod actor (`0x801D1FB4`), which projects `+0x128` into the staged vertex array of its model's object 0: vertex 37. The cast lock spawns the rod actor from the template at `0x801D8FDC` with its model word set to `_DAT_8007B6F8 + _DAT_80084454 + 0x19` (`0x801CFC34..0x801CFC4C`) - scene models `0x19..0x1B` of the venue bundle, one per rod. All three are the same 42-vertex shaft; vertex 37 is the centre of its last ring, on the axis at the far end.
+The rod end of the line is a vertex of the rod model. `0x801D9194` is written by the rod actor (`0x801D1FB4`), which projects `+0x128` into the staged vertex array of its model's object 0: vertex 37. The cast lock spawns the rod actor from the template at `0x801D8FDC` with its model word set to `_DAT_8007B6F8 + _DAT_80084454 + 0x19` (`0x801CFC34..0x801CFC4C`) - scene models `0x19..0x1B` of the venue bundle, one per rod. All three are the same 42-vertex shaft; vertex 37 is the centre of its last ring, on the axis at the far end.
 
 The rod actor is posed in **view space**:
 
@@ -681,7 +687,9 @@ Port: `fishing_actors` - `RodMesh` (the three rods and the bend, lifted off the 
 
 `PondSession` spawns the rod at the cast lock and exposes `line_frame`, which every host calls once a frame with its own projection of the fish end. The native window and the browser play page project through the venue camera (`fishing_venue::fishing_line_frame`) and wrap the packet with `engine-ui::fishing::line`; the minigames page projects the session's own lure (`fishing_pond_state_json`'s `lure_pos`, the tracked point `LureActor::tracked`) with its height zeroed, as the packet's fish end is, and strokes the endpoints `fishing_line_json` returns. The flight reaches the lure tick's tail too (`0x801D2920` branches there on every frame the power lasts, and the tail builds the packet unconditionally), so the line follows the lure out from the lock as well as while waiting and hooked.
 
-### The rod model
+### Rod model
+
+<a id="the-rod-model"></a>
 
 The rod actor draws its model in the same tick that projects the tip. After the morph stager has bent object 0, it hands the object to the per-primitive dispatcher `FUN_80043390` (`jal` at `0x801D1FF4`) with the GTE still holding the rod's matrix and `H = 0xDC`. Its two arguments are the actor's `+0x74` and `+0x78`, which the allocator `FUN_80020DE0` sets to `0x00808080` and `0` (`0x80020F3C..0x80020F40`), so the dispatcher runs **bank 0**: opaque, no depth cue, and the single-sided cull mask `0xFFFFFFFF` (bit 27 of the argument is clear).
 
@@ -692,11 +700,13 @@ All three rods are untextured: rods 0 and 1 are 8 flat triangles, 18 flat quads 
 | 12, 14 (triangles) | `0x80043658`, `0x80043B58` | culled when `NCLIP(v0, v1, v2) < 0` (`bltz` at `0x80043700`) | `AVSZ3` |
 | 13, 15 (quads) | `0x80043768`, `0x80043C6C` | kept when `NCLIP(v0, v1, v2) > 0`; otherwise kept only when the second `NCLIP`, over `(v1, v2, v3)` after the fourth `RTPS`, is negative (`blez` at `0x80043818`, `bgez` at `0x8004384C`) | `AVSZ4` |
 
-The dispatcher loads `ZSF3 = 0x555 >> s` and `ZSF4 = 0x400 >> s` with `s` the scratch byte `0x1F8003A4` (`0x80043568..0x8004357C`), `3` in the `minigame_fishing` state. A primitive whose `OTZ` is below the scratch halfword `0x1F80037E` (`0x10` in the same state) is dropped; the packet links at `OTZ >> 2` (the word index `OTZ & 0xFFFC` addresses). With `s = 3` that bucket is the mean depth `/ 32`, the scale the line's `IR3 >> 5` links at, so the rod's far end and the line share buckets. The rod actor runs ahead of the lure tick, so in a shared bucket its packets draw after the line: the line meets the rod under its tip.
+The dispatcher loads `ZSF3 = 0x555 >> s` and `ZSF4 = 0x400 >> s` with `s` the scratch byte `0x1F8003A4` (`0x80043568..0x8004357C`), `3` in the `minigame_fishing` state. A primitive whose `OTZ` is below the scratch halfword `0x1F80037E` (`0x10` in the same state) is dropped; the packet links at `OTZ >> 2` (the word index `OTZ & 0xFFFC` addresses). With `s = 3` that bucket is the mean depth `/ 32`, the scale the line's `IR3 >> 5` links at, so the rod's far end and the line share buckets. The rod actor runs ahead of the lure tick, so in a shared bucket its packets draw after the line, and the rod tip covers the end of the line.
 
 Port: `fishing_actors::rod_faces` (per-vertex projection, both culls, the two averages, the cutoff and the bucket) over `RodMesh::prims`, off the pose the rod actor records each tick (`RodActor::pose`), reached through `PondSession::rod_faces`. The native window and the browser play page wrap each face with `engine-ui::fishing::rod::fishing_rod_prim` and submit them ahead of the line in the same screen-prim pass. The minigames page fills the faces `fishing_rod_json` returns in the same draw order, each face in its corners' mean colour (its canvas has no per-vertex colour, so Gouraud quads lose their gradient there).
 
-### The shore party and the venue camera
+### Shore party and venue camera
+
+<a id="the-shore-party-and-the-venue-camera"></a>
 
 The driver's setup state (`0x801CF59C..0x801CF7D8`) picks the venue's [anchor tile](#venue-select) `(tx, tz)` and spawns three actors on it through `FUN_80020DE0`, the spawn record's `+0x04` half (the model word) set to `0`, `1`, `2` before each call:
 
@@ -709,7 +719,7 @@ The driver's setup state (`0x801CF59C..0x801CF7D8`) picks the venue's [anchor ti
 The models are the global pool's party slots, so the three are the party in order: Vahn in the middle, the second member to his right, the third to his left and a step nearer the camera. The lead's clip resolves against the resident party clip bank (his standing idle); the other two play records `0xA` / `0xB` of the venue scene's own ANM bank, whose rigs match their field bodies bone for bone. The `minigame_fishing` library state holds exactly these three actors at `(4736, -128, 10752)`, `(4832, -128, 10752)` and `(4640, -128, 10688)`; the `-128` is the ground solver's step layer.
 
 **The lead's tick** (`FUN_801d2278`) writes `TR.y = 0x400 - 6 * (+0x16)`, decrements the timer `DAT_801d9060` by the frame step, and once it has gone negative (`bgez` at `0x801D22EC`, so a dwell of `n` holds for `n + 1` single-step frames) rolls a dwell of `rand() % 200 + 0x78` and a point out in the water (BIOS `rand`): an offset of an on-stack copy of the actor's `+0x14..+0x18` trio, `x` plus a jitter and `z + 0x400` plus a jitter, `y` kept (`0x801D22A4..0x801D23C8`). It spawns a ripple there (`FUN_80021B04(sp+0x10, sp+0x18, record, 0x1000)`, `0x801D23FC`), with record `0x801D8ED8` on `rand() & 1` and `0x801D8F44` otherwise, rotated `(0, rand() & 0xFFF, 0)` by the roll's first draw.
-Both records are move-buffer parts (`[i16 model_sel = 0][u16 0][bytecode]`) whose bytecode makes the part a render-mode-4 default-arm node (op `0x13`): what draws is the procedural ring `FUN_80028158` builds ([`effect_default_arm`](../../crates/engine-effects/src/effect_default_arm.rs)), and the program ends the part. Nothing writes the position back, so the lead stands still. In the idle state (`DAT_801d926c == 0xc`) the D-pad (`0x8000` / `0x2000`) turns his facing `+0x26` in `0x40` steps clamped `0x700..0x900`, and the camera yaw and focus follow him.
+Both records are move-buffer parts (`[i16 model_sel = 0][u16 0][bytecode]`) whose bytecode makes the part a render-mode-4 default-arm node (op `0x13`): what draws is the procedural ring `FUN_80028158` builds ([`effect_default_arm`](../../crates/engine-effects/src/effect_default_arm.rs)), and the program ends the part. Nothing writes the position back, so the lead does not move. In the idle state (`DAT_801d926c == 0xc`) the D-pad (`0x8000` / `0x2000`) turns his facing `+0x26` in `0x40` steps clamped `0x700..0x900`, and the camera yaw and focus follow him.
 
 **The camera** the same state reads: angles `(0, 0, 0)`, `TR.x = 0` and `TR.z = 0x974` from `FUN_801d78c0`; `TR.y = 0x400 - 6 * y = 0x700`, yaw `-((facing + 0x800) & 0xFFF)` and the focus `(-x, 0, -z)` from `FUN_801d2278`; and `H = 0x140`, which the setup stores at `0x801CF764` in place of the field's `0x200`. Under the field's 6x world scale that is a level camera behind the party, the lead's head just below the centre of the frame and the three cut off at the waist.
 
@@ -722,7 +732,9 @@ Both play hosts draw the frame through one engine surface, `engine-minigame-scen
 
 Retail swaps the field out for the fishing scene and the return warp brings the backed-up field back. The port keeps the departure field loaded underneath and never touches its render state while the pond is up, so leaving shows that field exactly as it was. The cast lure anchors on the lead's seat at his rest facing `0x800`, as retail's lure spawn reads the lead actor's `+0x14` / `+0x18` / `+0x26` (`0x801CFC78..0x801CFC98`), and on his footing `+0x16`, the float solver's height over the venue `.MAP` at the seat (`-128` on the first shore, `-64` on the second; `fishing_venue::lead_anchor`), which the lure's height takes less `0x80`.
 
-### The fishing camera
+### Fishing camera
+
+<a id="the-fishing-camera"></a>
 
 The camera is never the player's. Its nine globals - pitch / yaw / roll `_DAT_8007B790..94`, `TR` `_DAT_800840B8..C0`, the focus `_DAT_80089118..20` - are written only by the overlay, and which write runs follows the driver's state:
 
@@ -740,18 +752,20 @@ In the yaw, `aim = (facing + 0x800) & 0xFFF` and `d` is `aim` less the bearing f
 
 Two retail states pin the arithmetic. `minigame_fishing_retail_ready` reads the reset plus the lead's publish on venue `1`: angles `0`, `TR = (0, 0x580, 0x974)`, focus `(-0x1700, 0, -0x1180)`. `minigame_fishing_retail_lure_cast` reads the cast pose: `TR = (0, 0x5DC, 0x514)`, pitch `0x18B` - the in-water target for its line record `349` - yaw `0` with the lure straight out, focus `0x12C` out from the lead. Its live lure (`0x801D9184`) sits `349` units from the cast origin (`0x801D918C`): the line record is that distance.
 
-**The rod and the party never share the frame.** The rod actor exists from the cast lock to the recover swing, which is the wind-up camera's span; through it the eye is past the party, and the frame is the rod over the water (the `lure_cast` state's framebuffer). The rod's draw order is therefore never tested against the party's in retail. Its packets link at ordering-table words near the front ([The rod model](#the-rod-model)), so they draw over the water and the line.
+The rod and the party are never visible together. The rod actor exists from the cast lock to the recover swing, which is the wind-up camera's span; through it the eye is past the party, and the frame is the rod over the water (the `lure_cast` state's framebuffer). The rod's draw order is therefore never tested against the party's in retail. Its packets link at ordering-table words near the front ([The rod model](#the-rod-model)), so they draw over the water and the line.
 
 Port: `engine-fishing::fishing_actors::VenueCamera` holds the globals with one method per write site; `VenueCameraDriver` maps the session's phases onto them (the frame the session enters `WindUp` is the cast press, retail's thirteenth wind-up frame is the first `Power` frame), stepped once a frame by the venue frame (`fishing_venue::tick_venue_actors`) on `FishingVenue::camera`.
 
 Every host builds its view from those globals (`fishing_venue::venue_camera_globals_view`): the native window and the browser play page through `FishingSurface` and the line projection (`fishing_venue::venue_view`), the minigames page through `fishing_venue_vp`, and the native window also folds them into its engine camera's globals. The minigames page has no free camera.
 
-One input is the port's own: the bearing takes the lure at the record's distance along the facing plus the port lure's sideways drift.
+One input differs in the port: the bearing takes the lure at the record's distance along the facing plus the port lure's sideways drift.
 
 The close-up's lift starts at the lure's height: sub-state `4` never reseeds the 24.8 accumulator `0x801D9178` (its first frame writes only `+0x3E` and the actor's `+0x16`, `0x801D4BC0` / `0x801D4BDC`), so the arc rises from where the reel left the lure. On the landing frame that height is the sink step's cap against the **previous** frame's record, since the cap (`0x801D2F44..0x801D2F7C`) runs ahead of the tail that re-measures the record and lands the fish. The retail film reads it: a record-`314` cap of `64` lifted at step `3`, then `4`, gives the fish's `-49`, `-196`, `-339`, `-477` (`CatchLift::from_height`, `the_catch_lift_starts_from_the_lure_height_as_the_film_reads`).
 The session's lure actor carries the same capped height (`LureActor::y_fixed`), which `VenueCameraFrame::lure_height` hands the lift.
 
-### The landed fish
+### Landed fish
+
+<a id="the-landed-fish"></a>
 
 A landed catch is drawn twice over, by two actors that carry the same body: scene model `_DAT_8007B6F8 + 0x1C + species` (the venue's models `0x1C..=0x25`, after the rods) on clip `species + 1`, the venue ANM bank's record `species`, at the hook's render scale `+0x72` (`DAT_801D9108`).
 
@@ -761,11 +775,11 @@ A landed catch is drawn twice over, by two actors that carry the same body: scen
 
 1. the first tick seats the height `+0x16 = 0x7D0 - hang`; each tick adds `4 * step` to the plate counter `+0x1A` and takes `18 * step` off the height, held at `-hang` (`0x801D52CC..0x801D5388`), so the fish rises into the frame from below and settles;
 2. it links one Gouraud line (`0x50` packet, `0x801D538C..0x801D53E8`) from `(x, 0)` in colour `0x30` down to `(x, y)` in colour `0x80`, `(x, y)` being the tie vertex's projection `DAT_801D9154` from the previous frame's draw;
-3. `FUN_801d67bc` draws the body. Bit `0x400` of `+0x52` sends the node through `FUN_8001CF50`'s camera-lock arm ([renderer](renderer/view-matrix.md#camera-relative-nodes-fun_8001cf50)): the position `(0, y, 0x3E8)` is taken in eye space, times the base scale. The matrix is the base `6 * I` turned by the angles, multiplied by the base once more through `MVMVA` with the 16-bit `IR` saturating, so an axis-aligned pose - every disc pose is one - draws at eight times, not six or thirty-six, then the render scale.
+3. `FUN_801d67bc` draws the body. Bit `0x400` of `+0x52` sends the node through `FUN_8001CF50`'s camera-lock arm ([renderer](renderer/view-matrix.md#camera-relative-nodes-fun_8001cf50)): the position `(0, y, 0x3E8)` is taken in eye space, times the base scale. The matrix is the base `6 * I` turned by the angles, multiplied by the base once more through `MVMVA` with the 16-bit `IR` saturating, so an axis-aligned pose (which every pose on the disc is) draws at eight times, not six or thirty-six, then the render scale.
 
 The retail film holds the tie at `(159, 92)` once the fish settles; the port's kernel lands it at `(160, 93)`.
 
-**The white-out.** The close-up climbs into a white screen. On the first frame whose starting `+0x22` passes `0x87` (`slti v0,v0,0x88` at `0x801D50D0`, behind the gate word `0x801D92A8` the first stage raised), the lift calls `FUN_801d7964` twice (`0x801D5110`, `0x801D5134`), each a fade template spawned through `FUN_80024E80(t, 1)`:
+**White fade.** The close-up ends on a white screen. On the first frame whose starting `+0x22` passes `0x87` (`slti v0,v0,0x88` at `0x801D50D0`, behind the gate word `0x801D92A8` the first stage raised), the lift calls `FUN_801d7964` twice (`0x801D5110`, `0x801D5134`), each a fade template spawned through `FUN_80024E80(t, 1)`:
 
 | Fade | Kind | Ramp | Start delay | Hold |
 |---|---|---|---|---|
@@ -776,7 +790,7 @@ The spawn wrapper stamps id `1` into the template (`sh s2,0x18` at `0x80024EBC`)
 
 Port: `LineActorFrame::flash` at the second stage, `CATCH_FLASH_FADES`, and `FishingVenue::catch_flash`, stepped every venue frame. The native window and the browser play page append `FishingVenue::catch_flash_prims` to the HUD sprite primitives; the minigames page adds `fishing_catch_flash_json`'s quads over the pond and its sprites, under its text.
 
-**The close-up's parts.** The rings, sparks, halo and rainbow the close-up shows are the overlay's own move-VM part records, seated by the line actor through `FUN_80021B04` in three places:
+**Effect parts.** The rings, sparks, halo and rainbow the close-up shows are the overlay's own move-VM part records, seated by the line actor through `FUN_80021B04` in three places:
 
 | When | Records | Where |
 |---|---|---|
@@ -792,7 +806,9 @@ Port: `engine-fishing::fishing_actors::catch_fish` decides which body draws wher
 
 `engine-minigame-scenes::fishing_catch::CatchBodies` holds the ten bodies and poses them into raw world vertices, a camera-locked body placed through the inverse of the frame's view. The native window and the browser play page draw them as part of `FishingSurface`'s mesh and the plate line through `fishing_line_screen_prims` (`FishingScene::catch_line`); the minigames page appends the same span to its pond buffer (`fishing_catch_positions`) and strokes `fishing_catch_line_json`. Tests: `fishing_catch_body_disc` (engine-scene-host), `the_landed_fish_is_posed_and_hung_on_the_plate` (web-minigames).
 
-### The sky backdrop
+### Sky backdrop
+
+<a id="the-sky-backdrop"></a>
 
 The sky is not geometry. `FUN_801d24ec` draws it as a screen-space strip every frame, at ordering-table word `0x400` behind the whole venue:
 
@@ -803,14 +819,16 @@ The sky is not geometry. `FUN_801d24ec` draws it as a screen-space strip every f
 
 The `minigame_fishing` library state's ordering table holds exactly these six packets, from `x = -169`, `y 19..275`. The texture is part of the pond bundle's own TIM upload.
 
-**The strip is a frame late behind the actors' camera writes.** The lead's tick `FUN_801d2050` calls the strip last, after its own camera publish (`FUN_801d2278`), and the driver's switch runs before the actor list, so the shore view, the wind-up and the showcase reach the strip on their own frame. The lure tick's in-water pose and the line actor's catch close-up run after the lead's tick and reach it on the next. The `minigame_fishing_retail_catch_lift` run pins it: its two ordering tables hold the strip from `(-132, 164)` and `(-76, 150)`, the projections of the step-`4` close-up globals at `+0x22 = 51` and `47`, while RAM holds the globals of `55`.
+The strip uses the camera of the previous frame when an actor writes the camera. The lead's tick `FUN_801d2050` calls the strip last, after its own camera publish (`FUN_801d2278`), and the driver's switch runs before the actor list, so the shore view, the wind-up and the showcase reach the strip on their own frame. The lure tick's in-water pose and the line actor's catch close-up run after the lead's tick and reach it on the next. The `minigame_fishing_retail_catch_lift` run pins it: its two ordering tables hold the strip from `(-132, 164)` and `(-76, 150)`, the projections of the step-`4` close-up globals at `+0x22 = 51` and `47`, while RAM holds the globals of `55`.
 On the landing frame the strip is the in-water pose's, whose horizon sits above the frame (`(-187, -189)` in `minigame_fishing_retail_lure_cast`).
 
 Port: `VenueCameraDriver::sky_camera` keeps the globals the lead's tick saw, and `fishing_venue::venue_sky_positions` builds the strip from them (`sky_quads_stored`, with the camera's stored focus word, which the wind-up walks out over the water and the close-up sets on the fish) and seats it under the frame's own camera.
 
 Port: `fishing_scene::sky_quads` (the strip), and `sky_mesh` / `sky_positions`, which unproject each screen corner through the venue camera to a far eye-space depth, so the strip and the clear-colour plate draw as world-space geometry that lands on the retail screen rects on every host. The surface moves them every frame with the lead's aim; the minigames page seats them per venue (`fishing_sky_*`).
 
-### The scene floor buffer
+### Scene floor buffer
+
+<a id="the-scene-floor-buffer"></a>
 
 `FUN_801d6028` is the **ground-height solver**: given an actor it returns the world height under it and maintains the actor's off-floor flag. It is shared library code in the overlay band above `0x801D0018` - the fishing, slot-machine and debug-menu dumps of it are byte-identical - and the dance overlay's floor pass `FUN_801d3a2c` indexes the same tables. Port: [`minigame_floor`](../../crates/engine-field/src/minigame_floor.rs).
 
@@ -825,7 +843,9 @@ Three regions of the buffer at `_DAT_1f8003ec` matter:
 
 The height solver never reads the wall bits, and the collision probe never reads the height nibble.
 
-### The pond swell
+### Pond swell
+
+<a id="the-pond-swell"></a>
 
 The water moves because its floor tiers do. `FUN_801d03b0`, called from the driver's shared tail (`jal 0x801D03B0` at `0x801D037C`, reached by every running state), rewrites the head of the 16-rung floor-height ladder at `0x1F80035C` (base register `0x1F800314`, offsets `+0x48..+0x4E`) each frame:
 
@@ -871,7 +891,7 @@ The flag maintenance runs before either path and is never skipped. A negative fl
 
 `FUN_801d1580` renders the live cast state: the line length `DAT_801d927c`, the lure height `DAT_801d9178` (the `DEPTH` row and the second term of `LINE`), the cast-power word `DAT_801d9274` as a percent and a bar (`FUN_801d1a90`), and - gated on `DAT_801d91b4` - the fight's depth `DAT_801d9298` and tension `DAT_801d9168` bars (`FUN_801d1870`).
 
-**Who clears the word.** The driver's tail draws it while `DAT_801d9058` is set: state `0xd` sets it, state `0xc` and state `0x1E`, the catch, clear it (`0x801CF9A4`, `0x801CFD44`), and so does the showcase's cut (`0x801CFE54`). The driver runs before the actor list, and the lure tick lands the fish, so the landing frame still draws the catch HUD and the close-up after it does not; a broken line (`0x28`) keeps it until the shore. Port: `PondCatchHud::visible` off the phase the tick started in (`the_catch_hud_goes_the_frame_after_the_landing`).
+**Visibility.** The driver's tail draws it while `DAT_801d9058` is set: state `0xd` sets it, state `0xc` and state `0x1E`, the catch, clear it (`0x801CF9A4`, `0x801CFD44`), and so does the showcase's cut (`0x801CFE54`). The driver runs before the actor list, and the lure tick lands the fish, so the landing frame still draws the catch HUD and the close-up after it does not; a broken line (`0x28`) keeps it until the shore. Port: `PondCatchHud::visible` off the phase the tick started in (`the_catch_hud_goes_the_frame_after_the_landing`).
 
 **Power and depth.** The power word is the meter until the lock and the flight's fuel after it, so `POWER` falls to `0 %` by the landing (`0x801D28D0`, `0x801D2924`). The height is set by the flight and then by the in-water arm of the lure tick (`0x801D2F44..0x801D3080`): under record `0x190` it is capped at `(record - 0xFA) << 8`; past it a Light lure (`0`) rises `pull * 0x600 >> 13` a frame-step and snaps from below `0x1400` to `0x1900`, a Normal lure (`1`) rises `pull * 0x500 >> 13` and snaps from below `0x5000` to `0x5A00`, a Heavy lure holds, and the result never goes negative.
 
@@ -962,11 +982,11 @@ Each form leaves one of the three parts unmoved as the anchor, and the two forms
 
 Port: `fishing_chrome` (`water_swell`, `venue_camera_reset`, `float_actor_tick`, `splash_burst`, `centred_panel`, and the cadence ring reset shared with `ReelCadence`).
 
-**`FUN_801d7c30` is installed and never called.** Its one reference is the lead's tick `FUN_801d2050`, which stores it in the slot-B hook `_DAT_8007BA2C` (`0x801D20B0..0x801D20B4`), and only the move VM's op `0x20` calls that slot ([`move-vm.md`](move-vm.md#0x20---slot-b-module-hook)). No part program the overlay seats issues op `0x20`: every part record the image addresses (the spawn records of all eighteen `FUN_80021B04` sites, the splash spawner's records, both ambient-ripple records and `0x801D899C` itself) runs to its op-`0x08` halt without one. The hook is therefore dead in retail, and the port carries no body for it; the row is in the ignore list's `unreferenced` section.
+`FUN_801d7c30` is installed but never called. Its one reference is the lead's tick `FUN_801d2050`, which stores it in the slot-B hook `_DAT_8007BA2C` (`0x801D20B0..0x801D20B4`), and only the move VM's op `0x20` calls that slot ([`move-vm.md`](move-vm.md#0x20---slot-b-module-hook)). No part program the overlay seats issues op `0x20`: every part record the image addresses (the spawn records of all eighteen `FUN_80021B04` sites, the splash spawner's records, both ambient-ripple records and `0x801D899C` itself) runs to its op-`0x08` halt without one. The hook is therefore unused in retail, and the port carries no body for it; the row is in the ignore list's `unreferenced` section.
 
 ## Scene geometry helpers
 
-The fishing overlay carries its own copies of four small geometry routines. It is a slot-A occupant, so the field overlay (PROT 0897) is not resident while it runs and nothing in the `0x801CE818+` window can be borrowed from it. All four are confirmed at their printed VA by disassembling PROT 0972 at base `0x801CE818`; the field overlay holds unrelated code at each address.
+The fishing overlay carries its own copies of four small geometry routines. It is a slot-A occupant, so the field overlay (PROT 0897) is not resident while it runs and none of its code in the `0x801CE818+` window is available. All four are confirmed at their printed VA by disassembling PROT 0972 at base `0x801CE818`; the field overlay holds unrelated code at each address.
 
 | Function | Shape | What it computes | Caller |
 |---|---|---|---|
@@ -1000,7 +1020,9 @@ It has no caller. A five-form reference sweep (literal word at every alignment, 
 
 Confidence: **Confirmed** for the arithmetic of all four (disassembly of the extracted 0972 image).
 
-### The shared polar-offset helper (`FUN_801d7bb8`)
+### Shared polar-offset helper (`FUN_801d7bb8`)
+
+<a id="the-shared-polar-offset-helper-fun_801d7bb8"></a>
 
 `FUN_801d7bb8` is byte-identical across the fishing, slot-machine and debug-menu overlay images, so it is shared library code the hub overlays link, like the [ground-height solver](#the-scene-floor-buffer). The dump at this VA under the field overlay (PROT 0897) reports `0 instructions`; that is the empty-dump artifact, not another copy.
 
@@ -1032,7 +1054,7 @@ Case `0x14` writes the lure point the walk-grid probe reads: `DAT_801D918C` (x) 
 
 ## VA aliasing in this band
 
-The dumps covering `0x801d1xxx` and `0x801d6f00..0x801d78ff` are runtime captures whose overlay labels are unreliable: a save-state slice can retain bytes from a previously-resident overlay, so a file labelled for one minigame can hold another's code at some VAs. Attribute by content, not by filename. The functions on this page are pinned by their own reads - the lure item ids `0x9d..0x9f`, the `DAT_801d9xxx` globals, the shared emitter `FUN_801d63b0` - and the arbiter byte-matches all five minigame-overlay captures at each helper VA back to `fishing(972)`.
+The dumps covering `0x801d1xxx` and `0x801d6f00..0x801d78ff` are runtime captures whose overlay labels are unreliable: a save-state slice can retain bytes from a previously-resident overlay, so a file labelled for one minigame can hold another's code at some VAs. Attribute by content, not by filename. The functions on this page are identified by what they read (the lure item ids `0x9d..0x9f`, the `DAT_801d9xxx` globals, the shared emitter `FUN_801d63b0`), and the arbiter byte-matches all five minigame-overlay captures at each helper VA back to `fishing(972)`.
 
 Two specific cases:
 
@@ -1175,19 +1197,23 @@ With the table decoded, `FishingHudAtlas::sprites_drawn` leaves the text consume
 The gauge fills are sprite-pass primitives too, at the rect the bar helpers write (`BarFrame::fill_rect`: `x + 8`, `y + 5..y + 11` horizontally; `x + 5..x + 11` up from the bottom cap vertically). Both helpers `AddPrim` the fill ahead of the frame glyphs into the same bucket, so the fill draws over the frame.
 Retail textures it from a resident system page (`tpage 0x1F`, CLUT `0x7F84`) the pond VRAM does not hold, so the port fills it flat in the frame's fill colour. The text consumer's `solid_src` fill and the play page's `bars` payload remain only for a host without the table.
 
-**The HUD palette is STP-clear.** Every HUD record is a semi-transparent (`ABR 1`) `POLY_GT4`, but the `(16, 503)` and `(0, 503)` palettes carry no STP bit, so on the GPU every texel draws opaque.
+**HUD palette.** Every HUD record is a semi-transparent (`ABR 1`) `POLY_GT4`, but the `(16, 503)` and `(0, 503)` palettes carry no STP bit, so on the GPU every texel draws opaque.
 The catch HUD depends on it: `FUN_801d1580` also draws the lone `m` glyph (record `0x10`) at `(0x114, 0x30)`, straddling the units digit and the LINE plate's baked-in point. Retail's ordering walk draws it first and the plate's opaque band over it, so it never shows.
 A renderer that blends every texel of a semi prim puts a stray `m` through the readout (`22m4 m` for `22.4 m`). The screen-prim passes split a semi prim per texel for that reason ([renderer-port](renderer-port.md)).
 
-## The cast and the line
+## Cast and line
+
+<a id="the-cast-and-the-line"></a>
 
 The cast releases at the power meter's lock (`FUN_801CF3BC` state `0x14`): the lure spawns `200` units behind the angler's facing, and the spawn point stays as `0x801D918C` / `0x801D9190`. The line record is the distance of the lure from that point, taken every frame in the lure tick's tail (`FUN_801D765C`, through the SCUS root `FUN_8005AF0C`), so it starts near `200` and grows with the flight.
 
-**Flight** (`FUN_801D26CC`, `0x801D279C..0x801D2944`). Each frame the lure's 24.8 accumulators take `26 * polar(facing, -(power * 640 / 4096), step)` on X and Z, and the height takes `fall / 10 * step << 8`, with `fall` starting at `0x40` and rising `3 * step`. Once the tracked height is above zero the power falls an extra `120 * step`, and a height past `0xC8` spends it all; it always falls `50 * step`. The frame it goes below zero is the landing: the cue `0x204` and the cast counter. A short cast lands inside the `500` the band check needs, so it cannot bite until cast again.
+**Flight** (`FUN_801D26CC`, `0x801D279C..0x801D2944`). Each frame the lure's 24.8 accumulators take `26 * polar(facing, -(power * 640 / 4096), step)` on X and Z, and the height takes `fall / 10 * step << 8`, with `fall` starting at `0x40` and rising `3 * step`. Once the tracked height is above zero the power falls an extra `120 * step`, and a height past `0xC8` spends it all; it always falls `50 * step`. The frame it goes below zero is the landing: the cue `0x204` and the cast counter. A short cast lands within the `500` units that the band check requires, so no fish can bite on it.
 
 **In the water** (`0x801D2C3C..0x801D2DC8`). The lure moves by `polar(heading, -0x900, step) * pull / 4096`, where `heading` is the bearing from the spawn point to the lure, plus the rod's sway across the facing while a pull runs. The pull comes from presses: a press on an idle reel sets `0xA00` (Cross) or `0xC00` (Square), it falls `0x80` a frame-step and drops to nothing under `0x600` (`0x801D2E60..0x801D2F40`). The press word carries the auto-repeat pulse, so a held button pulses every 8 vsyncs after 32. An empty line under `0x136` ends the cast (`0x801D3C68`); a hooked one lands the fish. The flight's landing arm jumps to the same tail (`j 0x801D39C4` at `0x801D29E0`) with `+0x22` already `2`, so a cast that comes down inside `0x136` ends as an empty line on its landing frame.
 
-## Open
+## Open questions
+
+<a id="open"></a>
 
 The retail tables, kernels and screens above are pinned. What remains is the glue `PondSession` reconstructs, each marked at its call site:
 
@@ -1196,5 +1222,19 @@ The retail tables, kernels and screens above are pinned. What remains is the glu
   The native window draws it in its effect-mesh pass under the pond's surface camera; the browser play page merges `ripple_world_mesh` into the pond's own mesh. In PSX mode both hosts upload the pond with its ground cells' refs (`FishingSurface::ground_refs`), so a cell links at `(max SZ >> 5) + 2`, behind the coplanar ring, and the ring paints over it ([host drift](../tooling/host-drift/open-differences.md#the-fishing-pond-rings)).
 - **Off-screen latch.** The latch's value `3` is ported too: `PondSession::line_frame_retail` projects the spawn point through the venue camera on each line frame, latches outside `-0x20..0x161`, and on an in-water frame breaks the line in place of the packet. The latch is cleared only by the cast lock (`0x801CFBEC`), so one raised in flight breaks the line on landing. Only a host projecting through the venue's own camera runs it (`fishing_venue::fishing_line_frame` with `venue_camera`); the minigames page's fitted framing calls `line_frame` and takes no off-screen breaks, and a point behind the port's eye latches nothing.
   On an ordinary cast the spawn point sits at the frame's centre column (`x` `157..160` over a full cast and fight on the play page), so the latch fires only when a fish drags the camera round. Pinned by `fishing_line_frame::a_spawn_point_driven_off_screen_breaks_the_line` and `a_latch_raised_in_flight_breaks_the_line_on_landing`.
-- **State `0x2d` has no writer on the disc.** The driver's state word `0x801D926C` is referenced only from the fishing overlay, and every one of its stores resolves: literal `0`, `1`, `0xA`, `0x14`, `0x19`, `0x1E`, `0x20`, `0x28`, `0x32`, `0x64`, `0x66`, `0x78..0x7A`, `0x96`, `0xC8`, and `state + 1` in cases `0xA`, `0xB`, `0xC`, `0x14`, `0x21`, `0x22`. None yields `0x2D`. Its timer `0x801D9268` is stored only inside case `0x2D` itself (the advance at `0x801CFF70` and the zero at `0x801CFF78`), so the miss / retry banner `FUN_801d6f10` is unreachable in retail. The port matches: `FishingBanners::miss` has no starter.
-- **Mode states `0`, `0xb`, `200`.** The tackle grant, the fade ramps and the exit fade are not session phases; the hosts' leave affordance replaces the exit fade, and state `0xb`'s lure gate runs on the frame the session returns to the shore ([The no-lure screen](#the-no-lure-screen)).
+- **State `0x2d`** has no writer on the disc. The driver's state word `0x801D926C` is referenced only from the fishing overlay, and every one of its stores resolves: literal `0`, `1`, `0xA`, `0x14`, `0x19`, `0x1E`, `0x20`, `0x28`, `0x32`, `0x64`, `0x66`, `0x78..0x7A`, `0x96`, `0xC8`, and `state + 1` in cases `0xA`, `0xB`, `0xC`, `0x14`, `0x21`, `0x22`. None yields `0x2D`. Its timer `0x801D9268` is stored only inside case `0x2D` itself (the advance at `0x801CFF70` and the zero at `0x801CFF78`), so the miss / retry banner `FUN_801d6f10` is unreachable in retail. The port matches: `FishingBanners::miss` has no starter.
+- **Mode states `0`, `0xb`, `200`.** The tackle grant, the fade ramps and the exit fade are not session phases; the hosts' own leave command replaces the exit fade, and state `0xb`'s lure gate runs on the frame the session returns to the shore ([The no-lure screen](#the-no-lure-screen)).
+
+## Case notes
+
+### Return of the venue music
+
+A capture across five catches (the catch film's pad from `minigame_fishing_retail_lure_cast`, the latch, the driver state and the battle source logged every vsync) drops the latch `272..290` vsyncs after the catch state `0x1E` opens, always three vsyncs (one frame) after the driver steps to `0x20`: the restore waits out the close-up's lift and the rod's recover swing, and the source's word `+0x04` reads zero for that frame as it is stopped and restarted. The shore's later arrivals in that film find the latch down and restart nothing.
+
+### Frame cost by state
+
+The frame runner agrees on the states it reaches: `minigame_fishing_retail_shore` stores `581..584`, `..._lure_cast` `544` falling to `487` as its splash ends, `..._catch_plate` `502..506` (step `2` once the ring has turned over), and `..._catch_lift` prices the close-up's driver at `1241..1319` hblanks.
+
+### Replay of a recorded catch
+
+Driven on retail's own steps and pad words, frame by frame, with its `rand()` stream and the pad pump's auto-repeat clock `_DAT_8007B940` seated on the capture's (harness seats), the port's pond agrees with retail on every game frame of the cast, the wait, the strike, the fight and the landing: power, line record, lure accumulators, reel pull, rod sway, the band and strike rolls, the species, the fight strength, the tension and the award, and on through the close-up and the plate: the `rand()` word and the point total.

@@ -186,7 +186,8 @@ impl LegaiaRuntime {
         let Some(h) = self.scene_host.host() else {
             return Vec::new();
         };
-        let cells = self.field_view_cells_now(debug_camera);
+        // The field's window, or the overworld's own: the native passes'.
+        let cells = self.ground_view_cells_now(debug_camera);
         let vantage = legaia_engine_world_views::field_view_window::retail_vantage(
             &h.world,
             self.scene_host.camera(),

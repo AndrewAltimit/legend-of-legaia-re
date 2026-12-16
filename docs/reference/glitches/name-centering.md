@@ -431,7 +431,7 @@ if it finds a row, replaces both the text and the position with the right ones. 
 Arts have rows. Super Art finishers and Miracle finishers do not, so they keep the name from their
 animation record together with Vulture Blade's position.
 
-This is a regression introduced by the localisation, not a design that was merely left alone. The
+The localisation introduced this fault. The
 Japanese code at the same place reads the length byte of the art's own animation-record name and
 centres on that, so on the Japanese disc every finisher is centred. An English record name is plain
 text with no length byte to read, and the replacement code measures one fixed table name instead of

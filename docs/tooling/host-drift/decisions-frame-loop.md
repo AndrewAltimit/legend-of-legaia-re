@@ -1,21 +1,22 @@
 # Host drift: frame loop and clocks
 
-Part of [host drift](../host-drift.md): where the frame loop and clock decisions live.
+Part of [host drift](../host-drift.md): the decisions about the frame loop and the clocks, and the
+function that makes each one.
 
-One row per decision that has one engine implementation both hosts call. A
-host that re-spells one locally is drift; most rows are pinned by a tier-3
-`SIM_PAIRS` row on the kernel's name.
+The *hosts* are the native window (`play-window`) and the browser play page. A *decision* is a
+rule that both need, such as how many ticks a frame runs. Each row of the tables names the one
+implementation in the engine that both hosts call; a host should not have its own version. Most
+rows are checked by a tier-3 `SIM_PAIRS` row on the function's name.
 
 <a id="the-frame-loop-rules-are-engine-side"></a>
 
 ## Frame loop and clocks
 
-Both play hosts run `legaia_engine_session::BootSession::tick`: the mode seat's
-frame, the camera's half before the world tick, the world tick, the tick's BGM
-events, the camera's half after it, the SFX queue dropped on a door, the field
-SFX routing, and the mode word adopted. What stays host-side is the display
-loop (winit's redraw, `requestAnimationFrame`) and the steps around the tick.
-The frame model is in [`engine.md`](../../subsystems/engine/runtime.md#the-frame-model).
+Both play hosts run `legaia_engine_session::BootSession::tick`: the mode seat's frame, the
+camera's half before the world tick, the world tick, the tick's BGM events, the camera's half
+after it, the SFX queue dropped on a door, the field SFX routing, and the mode word adopted. What
+stays host-side is the display loop (winit's redraw, `requestAnimationFrame`) and the steps around
+the tick. The frame model is in [`engine.md`](../../subsystems/engine/runtime.md#the-frame-model).
 
 | Decision | Kernel |
 |---|---|
@@ -24,7 +25,7 @@ The frame model is in [`engine.md`](../../subsystems/engine/runtime.md#the-frame
 | camera around the world tick | `camera_before_world_tick` / `camera_after_world_tick` |
 | move-VM strips | `MoveVmGlobals::strip_frame` |
 | fog pool render step | `BootSession::step_field_fog`, once per sim tick (window: `tick_frame_tail_effects`; page: inside `tick_frame`); the draws read `World::fog_quads` |
-| who owns the tick | `BootSession::claim_tick` -> `TickOwner`: a host-held screen, the naming prompt, the prologue skip, the pause menu's spawn and press, a suspending overlay screen, the field (neutral pad or not). Each host matches on the answer (window: `sim_tick`; page: `frame_ticks`) and adds only what it holds; a `SIM_PAIRS` row pins both to the claim |
+| which screen or mode takes the tick | `BootSession::claim_tick` -> `TickOwner`: a host-held screen, the naming prompt, the prologue skip, the pause menu's spawn and press, a suspending overlay screen, the field (neutral pad or not). Each host matches on the answer (window: `sim_tick`; page: `frame_ticks`) and adds only what it holds; a `SIM_PAIRS` row pins both to the claim |
 | scene render state on an entry tick | rebuilt right after the session tick, ahead of the frame tail (window: `tick_session_step`; page: `tick_frame`), so the tail steps the entered scene's animator against the entered scene's image; pinned by [the field image pair](host-pair.md#output-level-the-field-image) |
 | field frame tail | `BootSession::step_effect_scene_graphs`, `World::step_field_vram_effects`, `drain_field_anim_cues`; headless: `World::step_world_frame_tail` ([`reach-triage.md`](../reach-triage.md#what-a-pad-only-ladder-structurally-cannot-execute)) |
 | party-wipe probe | `BootSession::take_party_wipe` |
@@ -38,45 +39,40 @@ The frame model is in [`engine.md`](../../subsystems/engine/runtime.md#the-frame
 | post-FMV hand-off | `BootSession::apply_pending_fmv_handoff` (camera globals reset, SFX queue dropped), `FmvHandoffOutcome::Entered` |
 | direct scene entry | `BootSession::enter_scene_live`, `World::stage_picker_entry`, `scene::is_world_map_scene`, `World::arm_picker_world_map_debug` (the top-view chord `_DAT_8007B98C`, picked scenes only) |
 
-Under a shop or the prize exchange both hosts freeze the whole frame tail:
-retail runs those screens at game mode `0x17` with the field overlay swapped
-out for the menu overlay (PROT 0899). The SFX scheduler still steps once per
-sim tick under the pause menu and a shop - mode `0x17`'s handler `FUN_80025F74`
-runs the cue drainer `FUN_80016B6C`
-([`audio/sfx.md`](../../subsystems/audio/sfx.md#the-scheduler-under-a-menu-overlay-screen)).
-A suppressed `FieldPartyHud::tick` stores nothing but its cached decision, so
-stepping it under an overlay or not leaves the same picture
-(`a_suppressed_tick_changes_no_state`).
+Under a shop or the prize exchange both hosts freeze the whole frame tail: retail runs those
+screens at game mode `0x17` with the field overlay swapped out for the menu overlay (PROT 0899).
+The SFX scheduler still steps once per sim tick under the pause menu and a shop - mode `0x17`'s
+handler `FUN_80025F74` runs the cue drainer `FUN_80016B6C`
+([`audio/sfx.md`](../../subsystems/audio/sfx.md#the-scheduler-under-a-menu-overlay-screen)). A
+suppressed `FieldPartyHud::tick` stores nothing but its cached decision, so stepping it under an
+overlay or not leaves the same picture (`a_suppressed_tick_changes_no_state`).
 
-### The play clock counts ticks
+<a id="the-play-clock-counts-ticks"></a>
 
-Retail's play counter (`0x80084570`, save block `+0x430`) counts vsyncs the
-game ran: the frame pacer `FUN_80016B6C` adds the frame step `DAT_1F800393`
-once per game frame while bit `0x800` of `_DAT_1F800394` is up
-(`0x80016ED0..0x80016EFC`). One `World::tick` is one vsync, so the session
-counts one per tick it claims, whichever owner takes it - the pause menu and
-the title run under `CARD`, a counting mode. `GameMode::play_counter_runs`
-holds the gate (the INIT row's `param`, which the mode init `FUN_8001DCF8`
-seeds into the word; the map display seeds nothing and keeps the field's).
-The page's party-wipe hold spends a frame's remaining ticks unclaimed and
-counts each through `BootSession::count_play_tick`. The window claims no tick
-while an in-window movie holds the world, and counts the held ticks the same
-way: a movie is a counting mode, and the page hands its ticks through the
-claim.
+### Play clock
 
-Neither host reads its wall clock for this (a wall clock needs a stall guard for a
-backgrounded tab). A host that runs no ticks counts nothing by construction, and
-the window's pause menu counts as retail's does.
+Retail's play counter (`0x80084570`, save block `+0x430`) counts vsyncs the game ran: the frame
+pacer `FUN_80016B6C` adds the frame step `DAT_1F800393` once per game frame while bit `0x800` of
+`_DAT_1F800394` is up (`0x80016ED0..0x80016EFC`). One `World::tick` is one vsync, so the session
+counts one per tick it claims, whichever owner takes it - the pause menu and the title run under
+`CARD`, a counting mode. `GameMode::play_counter_runs` holds the gate (the INIT row's `param`,
+which the mode init `FUN_8001DCF8` seeds into the word; the map display seeds nothing and keeps
+the field's). The page's party-wipe hold spends a frame's remaining ticks unclaimed and counts
+each through `BootSession::count_play_tick`. The window claims no tick while an in-window movie
+holds the world, and counts the held ticks the same way: a movie is a counting mode, and the page
+hands its ticks through the claim.
+
+Neither host reads its wall clock for this, which would need a stall guard for a backgrounded tab.
+A host that runs no ticks counts nothing, and the window's pause menu counts as retail's does.
 
 <a id="the-steps-around-the-tick"></a>
 
 ### The steps around the tick
 
-A step with no host half - one that reads and writes the world and the audio
-director and nothing a renderer owns - is a `BootSession` method in
-`engine-session`'s `session/frame_steps.rs` (or a `MenuRuntime` method for the
-menu overlay), and each host's frame path names it as one step. The host's
-method is the kernel call plus the single thing only that host holds.
+A step that reads and writes only the world and the audio director, and nothing that belongs to a
+renderer, is a `BootSession` method in `engine-session`'s `session/frame_steps.rs` (or a
+`MenuRuntime` method for the menu overlay), and each host's frame path names it as one step. The
+host's method is the kernel call plus whatever only that host holds.
 
 | Step on both frame paths | Kernel | What each host adds |
 |---|---|---|
@@ -87,18 +83,17 @@ method is the kernel call plus the single thing only that host holds.
 | `tick_fishing_banners` | `engine-screens::fishing_banner_frame` | the cache its `&self` draw pass reads |
 | `tick_sfx` | `BootSession::step_audio_frame` | nothing |
 
-`take_party_wipe` consumes `World::game_over` on the take and is handed one
-term, whether a host screen already owns the frame. `poll_field_overlay` opens
-the requested screen, takes its first no-edge step and queues that step's blip
-on the director, so the shop's tick-counted fade starts on the opening tick on
-both hosts and its cue sounds on that tick's audio frame; both hosts poll
-after the session tick and ahead of the effect step. The window's per-tick
-session step (for a screen that would not suspend the field) skips the tick the
-poll answered on. The Trade row's spell / seru names are read once per disc on
-both hosts: the window at launch, the page at disc load.
+`take_party_wipe` consumes `World::game_over` on the take and takes one argument: whether a host
+screen already holds the frame. `poll_field_overlay` opens the requested screen, takes its first
+no-edge step and queues that step's blip on the director, so the shop's tick-counted fade starts
+on the opening tick on both hosts and its cue sounds on that tick's audio frame; both hosts poll
+after the session tick and ahead of the effect step. The window's per-tick session step (for a
+screen that would not suspend the field) skips the tick the poll answered on. The Trade row's
+spell / seru names are read once per disc on both hosts: the window at launch, the page at disc
+load.
 
-More session steps run inside a host step that is named differently on each
-side, so they pair by call rather than by step name:
+More session steps run inside a host step that is named differently on each side, so they pair by
+call rather than by step name:
 
 | Kernel | Native caller | Page caller |
 |---|---|---|
@@ -117,39 +112,36 @@ side, so they pair by call rather than by step name:
 | `BootSession::step_name_entry_frame` | `BootSession::claim_tick`, from `sim_tick` | `BootSession::claim_tick`, from `frame_ticks` |
 | `BootSession::step_field_fog` | `tick_frame_tail_effects` | `tick_field_fog_prims`, inside `tick_frame` |
 
-`step_audio_frame` is the tick's **audio frame**: the duck ramp toward the
-world's configured level, the delay scheduler, and the cues that matured
-(`AudioDirector::tick_audio_frame`). Both hosts call it after every step of
-the tick that queues a cue - the battle-event step last among them - and ahead
-of the field-event drain, so a zero-delay cue sounds on its own tick on either
-host. The battle's audio - the duck target, the strike / cast cues, the
-cast-voice prestage, the CD-XA clips and the arts shouts - is routed in the
-battle-event step, ahead of it, by `BootSession::route_battle_audio`. Walking
-queues no cue: retail fires no footstep ([`sfx-table.md`](../../formats/sfx-table.md));
-the per-frame kernel `FUN_80018db0` is the rumble actuator, which both hosts
-read through `BootSession::rumble_frame`. Under
-a screen that freezes the field neither host reaches the audio frame;
-`step_overlay_sfx` steps the scheduler alone there.
+`step_audio_frame` is the tick's audio frame: the duck ramp toward the world's configured level,
+the delay scheduler, and the cues that matured (`AudioDirector::tick_audio_frame`). Both hosts
+call it after every step of the tick that queues a cue - the battle-event step last among them -
+and ahead of the field-event drain, so a zero-delay cue sounds on its own tick on either host. The
+battle's audio - the duck target, the strike / cast cues, the cast-voice prestage, the CD-XA clips
+and the arts shouts - is routed in the battle-event step, ahead of it, by
+`BootSession::route_battle_audio`. Walking queues no cue: retail fires no footstep
+([`sfx-table.md`](../../formats/sfx-table.md)); the per-frame kernel `FUN_80018db0` is the rumble
+actuator, which both hosts read through `BootSession::rumble_frame`. Under a screen that freezes
+the field neither host reaches the audio frame; `step_overlay_sfx` steps the scheduler alone
+there.
 
-The clip players are the world's (`World::npc_clip_players`), not each host's: both draw from one set, and the headless frame tail steps it too, so a walk film's frame-cost model reads the pose a host draws. The step asks `World::field_npc_clips_advance` **per tick**.
-Retail reaches the per-actor anim tick (`FUN_800204F8`) once per field frame,
-so a display frame that drains several ticks across a mode edge advances the
-clips for exactly the ticks the field owned. Asked once per redraw by the
-frame's tick count instead, the whole batch would run under whichever mode the
-last tick left (the redraw that enters a battle dropping its field ticks). A
-host's draw pass only reads the playheads.
+The clip players are the world's (`World::npc_clip_players`), not each host's: both draw from one
+set, and the headless frame tail steps it too, so a walk film's frame-cost model reads the pose a
+host draws. The step asks `World::field_npc_clips_advance` per tick. Retail reaches the per-actor
+anim tick (`FUN_800204F8`) once per field frame, so a display frame that drains several ticks
+across a mode edge advances the clips for the ticks that ran in the field. Asked once per redraw
+with the frame's tick count, the whole batch would run under the mode that the last tick left, and
+the redraw that enters a battle would drop its field ticks. A host's draw pass only reads the
+playheads.
 
-`pass_name_entry_frames` runs the camera's half once per **sim step** under
-the naming prompt. The name-entry actor holds the frame-step floor at `1`
-while it is up (`FUN_801F03F0`), so a retail frame there is one vsync and the
-field frame around the prompt steps the camera mover once per vsync, never once
-per display frame (which would skip a 30 Hz frame's second step and move the
+`pass_name_entry_frames` runs the camera's half once per sim step under the naming prompt. The
+name-entry actor holds the frame-step floor at `1` while it is up (`FUN_801F03F0`), so a retail
+frame there is one vsync and the field frame around the prompt steps the camera mover once per
+vsync, never once per display frame (which would skip a 30 Hz frame's second step and move the
 shake stream's draws).
 
 ### The field tick's order on each host
 
-The two frame paths run the same steps around one session tick, not in one
-order. Read side by side:
+Both frame paths run the same steps around one session tick, in a different order:
 
 | # | Window (`sim_tick`, `tick_field_tail`) | Page (`frame_ticks`, `tick_frame`) |
 |---|---|---|
@@ -163,9 +155,9 @@ order. Read side by side:
 | 8 | battle events, audio frame, field events | party readout, dev menu, field events |
 | 9 | dialogue panel, clip cues and NPC clips, party readout | rig change, NPC clips, pack preload when idle; then a non-suspending overlay screen's step |
 
-What differs, and what each difference is:
+Each difference in order, with its effect:
 
-| Difference | Verdict |
+| Difference | Effect |
 |---|---|
 | scene rebuild at the end of the entry tick (page) | Defect, closed: [the field image pair](host-pair.md#output-level-the-field-image) |
 | no play-clock count under a movie (window) | Defect, closed: the window counts the ticks its movie holds |
@@ -174,10 +166,8 @@ What differs, and what each difference is:
 | option knobs after the pad (page) | Harmless: the knobs are also pushed on every options change, so the pad's run-button latch never reads a stale one; `option_hotkey_frames_match_across_hosts` agrees on `switches` and `pad` |
 | minigame side channels after the effect step and the VRAM effects (page) | Harmless: they read the tick's minigame events and queue cues ahead of the audio frame on both; the minigame scenarios of the frame-body trace agree channel by channel |
 | battle edge after the effect step (page) | Harmless: `encounter_and_battle` and `battle_to_exit` agree on `battle_stage`, `bindings` and `audio` at three cadences |
-| a non-suspending overlay screen stepped after the audio frame (page) | Moot today: every overlay screen suspends the field (an inn's prompt is the scene script's own dialogue, not a screen). A screen of that kind would sound its cues a tick late on the page |
+| a non-suspending overlay screen stepped after the audio frame (page) | No effect at present: every overlay screen suspends the field (an inn's prompt is the scene script's own dialogue, not a screen). A screen of that kind would sound its cues a tick late on the page |
 | pack preload every tick (window) against after half a second idle (page) | Deliberate: the page has one thread, so a slice of preparation waits for a still frame |
 | ticks claimed under a movie (page) against none (window) | Deliberate: the page's movie lane is serviced from the tick; the play clock and the room frame agree (the window counts the first and steps the second in its movie hold; `movie_play_clock_host_parity`, `netplay_room_frame_movie_host_parity`) |
 | dialogue panel and text balloon mirrored per tick (window) | Deliberate: the page's draw reads the world's dialogue state |
 | battle VRAM residency check, `--simple-dialogue` picker, capture seats (window) | Native only: a wgpu repair, a launch switch and the capture harness |
-
-<a id="host-hotkeys"></a>

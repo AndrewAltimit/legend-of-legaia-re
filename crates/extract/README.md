@@ -2,7 +2,7 @@
 
 Top-level pipeline driver. One binary: `legaia-extract`.
 
-## What it does
+## Features
 
 ```text
 disc.bin / disc.cue                // input (a .cue resolves its BINARY track)

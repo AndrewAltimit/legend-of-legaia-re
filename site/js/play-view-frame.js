@@ -94,6 +94,14 @@
           this._onEngineTrap('player rig upload', e);
           return false;
         }
+      } else if (this._fieldFrame && this.psxRender !== undefined && this._meshPsx !== this.psxRender) {
+        /* The PlayStation pixel look was switched: the scene's meshes are
+         * built for one of the two. A fight or a minigame owns the VRAM
+         * while it runs, so one switched there waits for the field. */
+        try { this._rebuild(); } catch (e) {
+          this._onEngineTrap('scene rebuild', e);
+          return false;
+        }
       }
       /* The party wipe returned to the title (the engine started the title
        * theme): hand back to the page, which re-runs the boot title. */
@@ -294,6 +302,7 @@
       /* The expansion editor's volumes (play-view-editor-overlay.js) go
        * over field frames only; the field branch raises this. */
       this._editorFrame = false;
+      this._fieldFrame = false;
       if (window.LegaiaPlayMinigames && window.LegaiaPlayMinigames.frame(rt, this, skipDraw)) {
         this._venueFrame = true;
         /* An in-world minigame (casino slots, Muscle Dome, Baka Fighter,
@@ -303,6 +312,7 @@
       } else if (this._battleFrame(rt, skipDraw)) {
         /* Battle owns the 3D frame; FPS/HUD/overlay below still run. */
       } else {
+      this._fieldFrame = true;
       /* Live VRAM effects - water CLUT-walk shimmer, jou's ambient palette
        * cyclers + lightning, scripted CLUT fx. The engine mutated the scene
        * VRAM during the ticks above; re-upload the texture only when texels
@@ -474,9 +484,9 @@
        * (`play_world_map_object_nclip`, the native world-map draw marks'
        * `camera_frame::world_map_object_nclip`). The static draws persist
        * across frames, so a word this sets is taken back off them. */
+      const wmNclip = typeof rt.play_world_map_object_nclip === 'function'
+        ? rt.play_world_map_object_nclip() : 0;
       {
-        const wmNclip = typeof rt.play_world_map_object_nclip === 'function'
-          ? rt.play_world_map_object_nclip() : 0;
         for (const d of draws) {
           if (wmNclip) {
             if (d.nclip === undefined || d.wmNclip) { d.nclip = wmNclip; d.wmNclip = true; }
@@ -630,8 +640,10 @@
          * pass's `npc_actor_visible` gate. */
         culled: typeof rt.play_npc_culled === 'function'
           ? rt.play_npc_culled(this.debugCamera) : null,
-        /* Actor draw: exempt from the occlusion fade, like the player. */
-        extra: { noOccl: true },
+        /* Actor draw: exempt from the occlusion fade, like the player. The
+         * overworld's placed actors go through the PROT 0901 leaves as the
+         * leader does. */
+        extra: wmNclip ? { noOccl: true, nclip: wmNclip } : { noOccl: true },
         /* Settled in `_settleDraws`, which a VR session's own draws and PSX
          * mode's vertex stage go without. */
         deferPose: !skipDraw && !this.psxRender,
@@ -1407,7 +1419,8 @@
       const sp = this._stageScreenPrims(rt);
       if (!sp || !sp.sorted.length || !sp.backDrawn) return null;
       sp.sortedDrawn = true;
-      return { items: sp.sorted, draw: (list) => this._drawSortedOverlays(list) };
+      return { items: sp.sorted, draw: (list) => this._drawSortedOverlays(list),
+        meet: (a, b) => this._screenPrims.spansMeet(a, b) };
     }
 
     /* Draw scene-sorted primitives back to back, in order. Each is staged
@@ -1826,6 +1839,13 @@
           try { on = rt.play_render_link_entries(); } catch (_) { on = false; }
         }
         this.renderer.setLinkEntries(on);
+        /* Whether the fog sheets and drop-shadow cells carry their place inside
+         * their entry (the window's set_overlay_entry_places). */
+        let places = false;
+        if (typeof rt.play_render_overlay_entry_places === 'function') {
+          try { places = rt.play_render_overlay_entry_places(); } catch (_) { places = false; }
+        }
+        this.renderer.overlayEntryPlaces = !!places;
       }
       /* The field ground's depth rule (field_view_window::field_ground_drop):
        * retail's ordering-table buckets at retail's angles under the PSX

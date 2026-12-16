@@ -71,7 +71,7 @@
 //! ## Placement
 //!
 //! The guard is 10 instructions (40 bytes). It lives in the head of the same
-//! preserved 1028-byte rodata gap the other code hooks use, at [`ROUTINE_VA`] =
+//! preserved 1024-byte rodata gap the other code hooks use, at [`ROUTINE_VA`] =
 //! `0x8007AB50` - the unused word-aligned window between the Seru-Bell name string
 //! (`0x8007AB40`, <= 16 bytes) and the bonus-equipment routine
 //! ([`legaia_code_hooks::bonus_drop::ROUTINE_VA`] = `0x8007AB80`). So it composes with every

@@ -1,4 +1,6 @@
-# scene_v12_table - the per-scene `.PCH` walk-on trigger sidecar
+<a id="scene_v12_table---the-per-scene-pch-walk-on-trigger-sidecar"></a>
+
+# scene_v12_table: walk-on trigger sidecar (`.PCH`)
 
 Each field scene ships a small **walk-on tile-trigger file**, dev filename `DATA\FIELD\<scene>.PCH`. It lists tiles that fire a scripted event when the player steps on them, and it extends the trigger block inside the scene's `.MAP` file: same header shape, same record forms, consulted second. Every one of the 97 retail files is exactly one `0x800`-byte sector and populates a single record kind.
 
@@ -8,7 +10,7 @@ Parser: [`crates/scene-formats/src/scene_v12_table.rs`](../../crates/scene-forma
 
 | Fact | Value |
 |---|---|
-| Entries | 97 of 1233 PROT entries, one per scene; zero false positives |
+| Entries | 97 of 1233 PROT entries: one per block in the scene region (96), plus the dance hall `other7` (extraction 1227); zero false positives |
 | Size | `0x800` bytes (one sector) in all 97 |
 | Position | CDNAME `#define <scene> n` → raw TOC index `n + 1` = extraction entry `n - 1` |
 | Content | four-kind sub-table directory + kind-1 trigger records `[tile_x][tile_z][p2_record][gate]` |
@@ -36,7 +38,7 @@ flowchart TD
 
 The suffix pool is in `SCUS_942.54`: `0x8007B3BC` `.MAP`, `0x8007B3C4` `.PCH`, `0x8007B3CC` `.LZS`. The position law is asserted by the disc-gated `scene_v12_position_law_and_lzs_sibling` in `crates/scene-formats/tests/scene_v12_corpus.rs`; defines are raw indices ([`cdname.md` § numbering space](cdname.md#numbering-space)). Three scenes have no `.PCH` at slot 1: `opurud`, `opkorout`, `edson` - op-`0x44`-driven cutscene scenes with no trigger tiles.
 
-**Naming caveat.** Extraction *filename* labels apply defines as extraction indices and are shifted +2, so a filename names the wrong scene:
+Naming caveat: Extraction *filename* labels apply defines as extraction indices and are shifted +2, so a filename names the wrong scene:
 
 | Extraction file | Really is | Evidence |
 |---|---|---|
@@ -62,7 +64,7 @@ The suffix pool is in `SCUS_942.54`: `0x8007B3BC` `.MAP`, `0x8007B3C4` `.PCH`, `
 | `0x014` | `4 * param` | kind-1 trigger records | see below | Confirmed |
 | `0x014 + 4*param` | to `0x800` | zero | the empty kind-2 / 3 bodies at `+N`, `+N+2`, `+N+4`, then padding | Confirmed |
 
-The header is the same four-kind directory the per-tile lookup reads for the `.MAP` `+0x10000` trigger block ([`field-locomotion.md` § trigger block](../subsystems/field-locomotion/trigger-block.md)): for kind `k`, the sub-table body offset is the `s16` at `+4k+2` and its record count the `s16` at `+4k+4` (overlay 0897 `FUN_801D5AE0`, called by the two-window wrapper `FUN_801D5630`). The empty kinds' offsets pack consecutively past the records, which is the whole of the `N` algebra.
+The header is the same four-kind directory the per-tile lookup reads for the `.MAP` `+0x10000` trigger block ([`field-locomotion.md` § trigger block](../subsystems/field-locomotion/trigger-block.md)): for kind `k`, the sub-table body offset is the `s16` at `+4k+2` and its record count the `s16` at `+4k+4` (overlay 0897 `FUN_801D5AE0`, called by the two-window wrapper `FUN_801D5630`). The empty kinds' offsets pack consecutively past the records, which gives the relations for `N`.
 
 ### Kind-1 records
 
@@ -96,7 +98,7 @@ On kingdom overworlds the referenced P2 records are the town / dungeon-entrance 
 
 ## Confidence
 
-**Confirmed** - header algebra, record shape, one-sector entry size, and the prescript-is-the-next-entry structure are verified across all 97 corpus entries by the disc-gated `scene_v12_corpus` test. The record semantics are confirmed from the consumers in [Runtime staging](#runtime-staging---the-pch-sidecar).
+Confirmed - header algebra, record shape, one-sector entry size, and the prescript-is-the-next-entry structure are verified across all 97 corpus entries by the disc-gated `scene_v12_corpus` test. The record semantics are confirmed from the consumers in [Runtime staging](#runtime-staging---the-pch-sidecar).
 
 ## Detection
 
@@ -109,9 +111,11 @@ The strict gate combines six checks:
 5. `0 <= param <= 1024` (the corpus tops out at `param = 192`; `0724_noaru.BIN` is the `param = 0` edge case).
 6. `N == 4 * param + 22`.
 
-Across the 1233-entry PROT corpus this matches **97** entries with zero false positives. Steps 1-5 alone match the same set; step 6 is kept as a contract for consumers that rely on `end_records = N - 2`.
+Across the 1233-entry PROT corpus this matches 97 entries with zero false positives. Steps 1-5 alone match the same set; step 6 is kept as a contract for consumers that rely on `end_records = N - 2`.
 
-## Event-script prescript - the next PROT entry
+<a id="event-script-prescript---the-next-prot-entry"></a>
+
+## Event-script prescript
 
 The prescript is the next TOC row: extraction `define` (the `.PCH` is `define - 1`, the `.LZS` `scene_asset_table` bundle `define + 1`). `0x800` is one past the `.PCH`'s end, not an offset inside it. Parser: `legaia_scene_formats::scene_v12_table::parse_prescript_entry`, which takes the **next entry's** bytes.
 
@@ -123,7 +127,7 @@ It has the same shape as the standalone [scene_event_scripts](scene-bundles.md#s
 +offsets[i]   word-aligned records
 ```
 
-The records are **move-VM (`FUN_80023070`) records in the summon-stager format** `[i16 model_sel][u16 reserved][move-VM bytecode]`, **not** field-VM (`FUN_801DE840`) bytecode (they disassemble as field-VM with a 65-88 % error rate). The common `0xFFFF 0x0000` lead is `model_sel = -1` (a transform / pivot node) plus the zero `reserved` halfword, and the `0x0008` terminator is move-VM opcode `0x08` (Halt). The field VM installs a record by id via `FUN_800252EC` (→ part-stager `FUN_80021B04` → move VM). The per-scene field-VM *scripts* live in the scene MAN ([`subsystems/script-vm.md`](../subsystems/script-vm.md)); this prescript is the stager table they spawn from.
+The records are **move-VM (`FUN_80023070`) records in the summon-stager format** `[i16 model_sel][u16 reserved][move-VM bytecode]`, not field-VM (`FUN_801DE840`) bytecode (they disassemble as field-VM with a 65-88 % error rate). The common `0xFFFF 0x0000` lead is `model_sel = -1` (a transform / pivot node) plus the zero `reserved` halfword, and the `0x0008` terminator is move-VM opcode `0x08` (Halt). The field VM installs a record by id via `FUN_800252EC` (→ part-stager `FUN_80021B04` → move VM). The per-scene field-VM *scripts* live in the scene MAN ([`subsystems/script-vm.md`](../subsystems/script-vm.md)); this prescript is the stager table they spawn from.
 
 | Metric | Value |
 |---|---|
@@ -136,24 +140,26 @@ The 22 entries below a 50 % frame-opener rate open with "init"-style first recor
 
 <a id="sister-formats"></a>
 
-**There is one prescript per scene.** `FUN_800252EC` takes its `[count][offsets]` table from `_DAT_8007B8D0` (`lw a3, -0x4730(a3)` at `0x800252F4`, then `lhu v0, 0x2(a0)` for `offsets[id]` and `addu a2, a3, v1` for the record pointer). The field asset loader sets that global to `*(0x1F8003EC) + 0x12800` with `sw v0, -0x4730(at)` at `0x8001F864` - one sector past the `.PCH`. Offsets are non-negative, so the `.PCH` window at `+0x12000` can never be the source. `_DAT_8007B8D0` has one other SCUS writer, `0x8001FAC8`, which points it at the `0x1800`-byte `bse.dat` bank buffer ([`bse-dat.md`](bse-dat.md)): the battle occupant of the same slot.
+There is one prescript per scene. `FUN_800252EC` takes its `[count][offsets]` table from `_DAT_8007B8D0` (`lw a3, -0x4730(a3)` at `0x800252F4`, then `lhu v0, 0x2(a0)` for `offsets[id]` and `addu a2, a3, v1` for the record pointer). The field asset loader sets that global to `*(0x1F8003EC) + 0x12800` with `sw v0, -0x4730(at)` at `0x8001F864` - one sector past the `.PCH`. Offsets are non-negative, so the `.PCH` window at `+0x12000` can never be the source. `_DAT_8007B8D0` has one other SCUS writer, `0x8001FAC8`, which points it at the `0x1800`-byte `bse.dat` bank buffer ([`bse-dat.md`](bse-dat.md)): the battle occupant of the same slot.
 
 For Drake `map01` (`n = 85`) the pair is extraction `0084` (`.PCH`) + `0085` (prescript); pairing `0085` with `0093` crosses a block boundary.
 
 Not a field of this entry: the "prescript at `+0x800`" and the "embedded MAN at `0x1000`" readings both came from the superseded over-reading PROT entry size ([`prot.md`](prot.md)); see [below](#the-embedded-man-at-0x1000-is-an-extended-footprint-over-read).
 
-## Runtime staging - the `.PCH` sidecar
+<a id="runtime-staging---the-pch-sidecar"></a>
+
+## Runtime staging
 
 The field-asset loader `FUN_8001F7C0` (called per scene entry from the mode-2 initializer `FUN_801D6704`) stages the file (`see ghidra/scripts/funcs/8001f7c0.txt`). It forks on the dev / retail selector `_DAT_8007B8C2` ([`cdname.md`](cdname.md#the-table-is-populated-on-retail-hardware)), and the two arms reach the same window by different means.
 
-**Retail arm** (`_DAT_8007B868 == 0`, `_DAT_8007B8C2 != 0`; the `bne` at `0x8001F87C` jumps to `0x8001F9A4`) - **one** contiguous read, no per-file opens:
+Retail arm (`_DAT_8007B868 == 0`, `_DAT_8007B8C2 != 0`; the `bne` at `0x8001F87C` jumps to `0x8001F9A4`) - one contiguous read, no per-file opens:
 
 1. `FUN_8003E8A8(record, 1)` resolves the scene's `.MAP` PROT entry.
 2. `FUN_8003E800(dest, 0x28, 1)` reads **40 sectors = `0x14000` bytes** into the per-scene buffer `*(0x1F8003EC)`, and the loader returns that `0x14000` (`lui s1,0x1; ori s1,s1,0x4000` at `0x8001F9BC`).
 
 The `.MAP` is `0x12000` bytes ([`field-map.md`](field-map.md)), 36 sectors, so the read runs **four sectors past it**. PROT entries are contiguous, so those four are the entries that follow: the `.PCH` lands at `+0x12000` because it is next on the disc, and `_DAT_8007B8D0` (`+0x12800`, set at `0x8001F864` before the fork) is the prescript. A scene whose block has no `.PCH` at slot 1 gets whatever those sectors hold, not zeros.
 
-**Dev arm** (`_DAT_8007B8C2 == 0`, or `_DAT_8007B868 != 0`) - three separate host-station opens, which is where the per-file names live:
+Dev arm (`_DAT_8007B8C2 == 0`, or `_DAT_8007B868 != 0`) - three separate host-station opens, which is where the per-file names live:
 
 1. `DATA\FIELD\<scene>.MAP` → `*(0x1F8003EC)` via `FUN_8003E6BC`.
 2. `DATA\FIELD\<scene>.PCH` → `*(0x1F8003EC) + 0x12000`. If the open (`FUN_800608F0`, the `break 0x103` host trap) misses, this arm **zero-fills `0x800` bytes** there (`FUN_8001A6A4`).
@@ -163,18 +169,22 @@ The zero-fill and the per-file opens belong to the dev arm only: `FUN_800608F0` 
 
 Consumers of the staged window:
 
-- **Scene init** - `FUN_8003AEB0` (the field / town map-init, body `0x8003AFA8..0x8003B018`) walks the kind-1 records (`count` at `+0x12008`, cursor from `+0x12006`) and ORs the footprint bit `0x400` into the u16 event-cell word at `*(0x1F8003EC) + 0x8000 + (tile_z << 8) + (tile_x << 1)`.
-- **Per step** - the tile lookup `FUN_801D5630` (overlay 0897) scans the `.MAP`'s `+0x10000` block first and **falls back to the `+0x12000` `.PCH` window** (helper `FUN_801D5AE0`, same directory shape). A kind-1 hit reaches `FUN_8003BDE0(x, z, rec[2], rec[3])` and spawns the partition-2 record. Full runtime contract: [`field-locomotion.md` § trigger block](../subsystems/field-locomotion/trigger-block.md).
+- Scene init - `FUN_8003AEB0` (the field / town map-init, body `0x8003AFA8..0x8003B018`) walks the kind-1 records (`count` at `+0x12008`, cursor from `+0x12006`) and ORs the footprint bit `0x400` into the u16 event-cell word at `*(0x1F8003EC) + 0x8000 + (tile_z << 8) + (tile_x << 1)`.
+- Per step - the tile lookup `FUN_801D5630` (overlay 0897) scans the `.MAP`'s `+0x10000` block first and **falls back to the `+0x12000` `.PCH` window** (helper `FUN_801D5AE0`, same directory shape). A kind-1 hit reaches `FUN_8003BDE0(x, z, rec[2], rec[3])` and spawns the partition-2 record. Full runtime contract: [`field-locomotion.md` § trigger block](../subsystems/field-locomotion/trigger-block.md).
 
-### Who writes the staged window
+<a id="who-writes-the-staged-window"></a>
+
+### Runtime writer
 
 The write surface is three routines wide. A byte-level sweep of `SCUS_942.54` plus 83 mapped overlay images bounds it:
 
-- **The `+0x12000` offset is materialised six times** in those 84 images (`lui r,0x1; ori r,r,0x2000`): twice in the loader's dev arm (`0x8001F8F4` host read, `0x8001F920` zero-fill), once in `FUN_8003AEB0` (`0x8003AFA8`), and three times in the two-window lookup - `FUN_801D5630` at `0x801D568C` plus that routine's private copies inside the fishing (`0x801D617C`) and dance (`0x801D3F1C`) overlays. `FUN_8003AEB0` only reads the directory; its stores all land in the `.MAP`'s `+0x8000` event-cell grid.
-- **`FUN_801D5AE0` is reached only from `FUN_801D5630`'s two arms** (`0x801D567C`, `0x801D56A0`), so the returned record pointer is the only other handle on the window.
-- **`FUN_801D5630` has seven callers**, and exactly one writes through the pointer it returns.
+- The `+0x12000` offset is materialised six times in those 84 images (`lui r,0x1; ori r,r,0x2000`): twice in the loader's dev arm (`0x8001F8F4` host read, `0x8001F920` zero-fill), once in `FUN_8003AEB0` (`0x8003AFA8`), and three times in the two-window lookup - `FUN_801D5630` at `0x801D568C` plus that routine's private copies inside the fishing (`0x801D617C`) and dance (`0x801D3F1C`) overlays. `FUN_8003AEB0` only reads the directory; its stores all land in the `.MAP`'s `+0x8000` event-cell grid.
+- `FUN_801D5AE0` is reached only from `FUN_801D5630`'s two arms (`0x801D567C`, `0x801D56A0`), so the returned record pointer is the only other handle on the window.
+- `FUN_801D5630` has seven callers, and one of them writes through the pointer it returns.
 
-### The one runtime writer - field-VM `0x4C 0x83`
+<a id="the-one-runtime-writer---field-vm-0x4c-0x83"></a>
+
+### Field-VM op `0x4C 0x83`
 
 `0x801E20A8` in the field overlay is a field-VM arm, reached as main opcode `0x4C` (`MENU_CTRL`; main JT `0x801CECC0` indexed `opcode - 0x21`, slot at `0x801CED6C`) → operand high nibble `8` (JT `0x801CEE60`) → low nibble `3` (JT `0x801CEF48`). It walks a tile rectangle, `x` from `op[1]` to `op[3]` and `z` from `op[2]` to `op[4]` inclusive, calls `FUN_801D5630(2, x, z)` for every tile, and on a hit writes
 
@@ -187,20 +197,22 @@ into the matched **kind-2 elevation-override** record, then advances the VM PC b
 
 Two consequences:
 
-- **The `+N` / `+N+2` / `+N+4` words are never filled at runtime.** The writer rewrites the body of a record the directory already counts; it cannot append one. Nothing stores a count or an offset into the directory. The words stay zero, as on disc in all 97 entries.
-- **The empty kinds split two ways.** Kind 2 has an engine-side writer (the arm above, how a script re-floors a ramp or a bridge mid-scene), but on retail it can only land in the `.MAP` `+0x10000` block, because every retail `.PCH` ships `kind-2 count = 0`. Kinds 0 and 3 have no writer in any image.
+- The `+N` / `+N+2` / `+N+4` words are never filled at runtime. The writer rewrites the body of a record the directory already counts; it cannot append one. Nothing stores a count or an offset into the directory. The words stay zero, as on disc in all 97 entries.
+- The empty kinds split two ways. Kind 2 has an engine-side writer (the arm above, how a script re-floors a ramp or a bridge mid-scene), but on retail it can only land in the `.MAP` `+0x10000` block, because every retail `.PCH` ships `kind-2 count = 0`. Kinds 0 and 3 have no writer in any image.
 
-## `FUN_80021934` stages the `.LZS`, not the `.PCH`
+<a id="fun_80021934-stages-the-lzs-not-the-pch"></a>
+
+## `FUN_80021934`
 
 <a id="the-0x800219xx-lead-resolved---fun_80021934-stages-the-lzs-not-the-pch"></a>
 
 The `_DAT_8007B85C` reader near `0x800219xx` is **`FUN_80021934`** (real entry 3 instructions before the `0x80021940`
 prologue; `see ghidra/scripts/funcs/80021940.txt`): the **scene-transition streaming actor**, a 5-state SM (state at `actor+0x1A`, jump table `0x80010760`) that pre-streams the *next* scene's [`scene_asset_table`](scene-bundles.md#scene_asset_table---count-prefixed-asset-bundle) bundle during the transition fade. `_DAT_8007B85C` never holds the `.PCH`.
 
-- It is **not** a game-mode handler. Its only corpus reference is the handler word of the 24-byte spawn descriptor at `0x80070734` (the system-actor descriptor family at `0x800705FC..0x80070763`, just below the mode table at `0x8007078C`; layout `[+4 0xFFFF0000][+8 handler][+0xC flags]`). `FUN_8001FD44` (the named scene-change packet) spawns it via the pool spawner `FUN_80020DE0` (`actor+0x0C` = handler, `actor+0x1A` zeroed; `see ghidra/scripts/funcs/8001fd44.txt`, `80020de0.txt`). The five `FUN_8001FD44` call sites all live in the field overlay 0897 (field-VM op `0x3F` at `0x801DEB14` plus four controller sites).
-- **Case 0** seeds a 70-frame countdown (`gp+0x710 = 0x46`); cases 1 / 3 poll stream progress (`FUN_8003DE7C(1)`).
-- **Case 2**, with `_DAT_8007B8C2` set (the retail path - retail boots the flag at `1`): streams **raw TOC entry `DAT_8007B768 + 3`**, the destination scene's block base + 3, into `_DAT_8007B85C` by index (`FUN_8001EEF0` → `FUN_8003EB98`; `see ghidra/scripts/funcs/8001eef0.txt`, `8003eb98.txt`).
-- **Case 4**, with `_DAT_8007B8C2 == 0` (the by-name arm): builds the literal path `DATA_FIELD\<scene>.LZS` (suffix `0x8007B3CC`) and streams it into `_DAT_8007B85C` by name. The case then hands off with `_DAT_8007B83C = 2` (mode 2 MAIN INIT, whose `FUN_801D6704` → `FUN_8001F7C0` chain stages `.MAP` / `.PCH` / prescript as above).
+- It is not a game-mode handler. Its only corpus reference is the handler word of the 24-byte spawn descriptor at `0x80070734` (the system-actor descriptor family at `0x800705FC..0x80070763`, just below the mode table at `0x8007078C`; layout `[+4 0xFFFF0000][+8 handler][+0xC flags]`). `FUN_8001FD44` (the named scene-change packet) spawns it via the pool spawner `FUN_80020DE0` (`actor+0x0C` = handler, `actor+0x1A` zeroed; `see ghidra/scripts/funcs/8001fd44.txt`, `80020de0.txt`). The five `FUN_8001FD44` call sites all live in the field overlay 0897 (field-VM op `0x3F` at `0x801DEB14` plus four controller sites).
+- Case 0 seeds a 70-frame countdown (`gp+0x710 = 0x46`); cases 1 / 3 poll stream progress (`FUN_8003DE7C(1)`).
+- Case 2, with `_DAT_8007B8C2` set (the retail path - retail boots the flag at `1`): streams **raw TOC entry `DAT_8007B768 + 3`**, the destination scene's block base + 3, into `_DAT_8007B85C` by index (`FUN_8001EEF0` → `FUN_8003EB98`; `see ghidra/scripts/funcs/8001eef0.txt`, `8003eb98.txt`).
+- Case 4, with `_DAT_8007B8C2 == 0` (the by-name arm): builds the literal path `DATA_FIELD\<scene>.LZS` (suffix `0x8007B3CC`) and streams it into `_DAT_8007B85C` by name. The case then hands off with `_DAT_8007B83C = 2` (mode 2 MAIN INIT, whose `FUN_801D6704` → `FUN_8001F7C0` chain stages `.MAP` / `.PCH` / prescript as above).
 
 So the raw scene block layout is `n+0` `.MAP` (`0x12000` footprint), `n+1` `.PCH` (this format), `n+2` event-script prescript, `n+3` `.LZS` bundle head, `n+6` BGM base - and the transition actor touches only `n+3`.
 
@@ -223,11 +235,13 @@ println!("{} prescript records, {frame_openers} frame openers", scripts.len());
 
 `SceneV12Table::scripts` is populated only for a buffer that concatenates the header and the prescript, which no retail entry does.
 
-## The "embedded MAN at `0x1000`" is an extended-footprint over-read
+<a id="the-embedded-man-at-0x1000-is-an-extended-footprint-over-read"></a>
+
+## Superseded reading: embedded MAN at `0x1000`
 
 A `.PCH` embeds nothing. Read with the superseded entry size, extraction entries `0076` and `0164` show a canonical 7-asset [`scene_asset_table`](scene-bundles.md#scene_asset_table---count-prefixed-asset-bundle) at file offset `0x1000`; `0076 + 0x1000` onward is **byte-identical to extraction `0078`** (suimon's ordinary base+3 bundle) and `0164 + 0x1000` to extraction `0166` (geremi's). Under the position law those two `.PCH` files are suimon's and geremi's, not dolk2's / rikuroa's.
 
-What is true of `dolk2` and `rikuroa`: they are the two scenes whose **own** base+3 bundle is the MAN-less `count = 4` form (types `[1, 2, 6, 0x14]`; the type-`0x14` slot is a small LZS filler, not a MAN carrier). Their partition scripts come from a standalone `data_field_streaming` entry in each block whose type-3 chunk is a plain MAN (`dolk2` extraction 70, partitions `[29, 73, 17]`; `rikuroa` extraction 157, `[13, 29, 64]`).
+What is true of `dolk2` and `rikuroa`: they are the two scenes whose own base+3 bundle is the MAN-less `count = 4` form (types `[1, 2, 6, 0x14]`; the type-`0x14` slot is a small LZS filler, not a MAN carrier). Their partition scripts come from a standalone `data_field_streaming` entry in each block whose type-3 chunk is a plain MAN (`dolk2` extraction 70, partitions `[29, 73, 17]`; `rikuroa` extraction 157, `[13, 29, 64]`).
 
 The live script heap at the Mt. Rikuroa Caruban beat byte-matches the `0157` chunk ([script-vm.md](../subsystems/script-vm/flag-bank.md#a-second-script-byte-carrier-the-streaming-variant-man)). The engine resolves it via the `field_man_payload` streaming fallback (`legaia_engine_scene::scene_bundle::streaming_man_payloads`, disc-gated `crates/engine-scene/tests/v12_bundle_man_disc.rs`).
 

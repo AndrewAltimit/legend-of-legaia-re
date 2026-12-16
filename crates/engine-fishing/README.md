@@ -4,7 +4,7 @@ The fishing minigame's rules engine. `legaia-engine-minigames` is a
 sibling: neither crate depends on the other. Hosts and tests name its modules
 directly (`legaia_engine_fishing::fishing`).
 
-## What lives here
+## Contents
 
 | Module | Covers |
 |---|---|
@@ -16,10 +16,10 @@ directly (`legaia_engine_fishing::fishing`).
 All of it is documented in
 [`minigame-fishing.md`](../../docs/subsystems/minigame-fishing.md).
 
-## The split line
+## Crate boundary
 
-The venue floor the pond stands on - ground height, the polar tables, the
-floor sweep - is the shared minigame floor in `legaia-engine-field`
+The venue floor under the pond (ground height, the polar tables, the
+floor sweep) is the shared minigame floor in `legaia-engine-field`
 (`minigame_floor`), which the dance floor's step markers use too.
 
 The modules here name each other, the disc-parsed fishing tables in
@@ -27,9 +27,9 @@ The modules here name each other, the disc-parsed fishing tables in
 in `legaia-engine-field`, pad input
 and the BIOS `rand` in `legaia-engine-system`, the GTE divide in
 `legaia-render-kernels`, the vertex-morph stager in `legaia-scene-formats` and
-the mesh walker in `legaia-tmd` - and no other minigame. That makes fishing the one
-game in the overlay band that separates as a leaf: the dance, the Baka
-Fighter duel, the slot machine and the Muscle Dome ladder share the band's
+the mesh walker in `legaia-tmd` - and no other minigame. Fishing has its own crate
+because it names no other game's code, whereas the dance, the Baka
+Fighter duel, the slot machine and the Muscle Dome ladder share
 overlay chrome and effect-spawn types with each other. The splash, ripple and
 celebration-burst types carry their own pool seat (`fx_seat`), so the shared
 effect pool in `legaia-engine-minigames` spawns them without this crate

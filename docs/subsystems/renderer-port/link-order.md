@@ -1,8 +1,12 @@
-# Port renderer: drawing at each primitive's ordering-table link
+# Port renderer: draw order by ordering-table link
+
+<a id="port-renderer-drawing-at-each-primitives-ordering-table-link"></a>
 
 Part of [the port's wgpu renderer](../renderer-port.md): the field's and the battle's per-primitive link order.
 
-## The field sorts by each primitive's link
+<a id="the-field-sorts-by-each-primitives-link"></a>
+
+## Draw order on the field
 
 In PSX mode the field pass draws each primitive at the depth of its ordering-table
 link rather than per pixel (`Renderer::set_field_prim_order`, `prim_mean_depth` on
@@ -57,7 +61,7 @@ actor tick hands it to the floor sampler (`jal 0x80019278` at `0x8003BC98`), whi
 `0x800000` over a cell without bit `0x1000` (`World::landmark_near_buckets`). On
 `map01_tree_revival_cutscene` the Genesis Tree's castle carries it (`+0x10 = 0x08808880`), and its
 walls link ten buckets in front of the revival's additive cloud sheet behind them; without it the
-sheet washed the castle's lower half (`.961` to `.966`). The ground cells
+sheet washed the castle's lower half. The ground cells
 keep their own `(max SZ >> 5) + 14` bucket (`FUN_801F89B8`). The stage's `flags.w` lane
 carries the curvature scale on the world map, so the draw-order word rides in `flags.z`
 above the occlusion bit, and the near-bucket shift of `320` `SZ` is taken by that scale.
@@ -93,7 +97,7 @@ The field draws the order inside one entry too (retail's last-linked-first:
 Not modelled: a posed prop's record flag `0x800`, and the order inside one bucket in
 the dance hall.
 
-A clean frame keeps per-pixel depth with one exception, the near shift. A field
+A clean field frame keeps per-pixel depth with one exception, the near shift. A field
 actor carrying the near-bucket bit - the player on a cell without `0x1000`, an NPC
 a seat or a prologue gave it - tests each vertex's depth ten buckets nearer than it
 stands (`DRAW_ORDER_NEAR_CLEAN`, staged as `flags.w = -16`; the page's `meanDepth`
@@ -110,7 +114,9 @@ depth never reaches the clip. Both test such a vertex at the near plane
 (`keyed_clip_depth` in `prim_reject.rs`, for every order key the window writes into
 clip `z`); a vertex nearer than the plane itself still clips.
 
-## The battle sorts by each primitive's link
+<a id="the-battle-sorts-by-each-primitives-link"></a>
+
+## Draw order in battle
 
 A battle has one ordering table too, and every mesh in it goes through the same
 per-prim leaves. The bodies are drawn object by object by `FUN_80048A08`
@@ -135,8 +141,8 @@ battle units the port draws `SZ` is `w` itself.
 | Ground grid | far bucket (`pin_to_far_bucket`, the page's `u_far_slice`) | far bucket |
 | Party and monster bodies | per pixel | corner mean |
 | After-image ghosts | per pixel, pushed past the body about the eye | corner mean twenty buckets deeper |
-| Effect models, parts, draw-kind-4 nodes, ground shadows | per pixel | corner mean; farthest corner on a `0x10000000` word |
-| Effect-pool billboards | per pixel | corner mean (the quad's centre) |
+| Effect models, parts, draw-kind-4 nodes, ground shadows | per pixel, [over the stage by link](#a-clean-battle-draws-its-effects-over-the-stage-by-link) | corner mean; farthest corner on a `0x10000000` word |
+| Effect-pool billboards | per pixel, over the stage by link | corner mean (the quad's centre) |
 | Weapon-trail bands, move-FX streak, clip-tag ribbon | over the 3D frame in their own order | depth-tested at their own link |
 | Cast-arm ribbons | depth-tested at their link | depth-tested at their link |
 | Theeder fan and beam core, charge beam's near half | over the 3D frame in their own order | depth-tested at their fixed entry (`ot + 0x1000`, `ot + 8`) |
@@ -189,7 +195,7 @@ flames in `397..584`.
 
 <a id="one-entry-draws-its-last-link-first"></a>
 
-**One entry draws its last link first.** Retail's `addPrim` prepends, so of two packets
+One entry draws its last link first. Retail's `addPrim` prepends, so of two packets
 linked at one entry the later-linked draws first, whatever their blend, and the first
 linked paints over it. A battle frame draws that order (`Renderer::set_link_entries`,
 `camera_frame::prim_link_entries`; the page's `setLinkEntries`):
@@ -202,12 +208,26 @@ linked paints over it. A battle frame draws that order (`Renderer::set_link_entr
   carried above the `DRAW_ORDER_*` bits of the draw's order word, plus the primitive's
   ordinal in its mesh, the fraction of the corner record's count lane
   (`prim_ref_count_lane`).
+- Two draws key one depth off one law. The places of one entry stand a few thousandths of an
+  `SZ` apart, and the mesh shader reads the projection's `z = a * w + b` back out of each
+  draw's own matrix: folded through a camera and a model in `f32`, the forward depth row stands
+  within rounding of the `w` row, and two matrices read `a` apart by several units of `SZ`. A
+  draw of an entry-linked frame takes the row from the projection's constants
+  (`reverse_z_exact`); the page's depth is a log of `w` and needs none. In `kor_shade_strike`
+  the mist and the wall behind it tie on entry `843` (the RAM's table holds both there), and
+  the rounding let the wall through on that pass alone.
 - The opaque pass writes that depth and the blend pass tests it, so a semi-transparent
   primitive linked after an opaque one of the same entry loses to it. The blend list keys
   on the same entry and place (`psx_blend::push_linked_draw_prims`).
 - Draws link in retail's class order (`camera_frame::BattleLinkClass`): the effect pool's
   billboards, each body and its ground shadow, the backdrop shell, then the effect nodes. A
   packet's address in the frame's arena is its link order, and the captured tables read so.
+- The bodies link a seat at a time (`camera_frame::battle_body_link_rank`): the draw tick
+  `FUN_800480D8` walks a seat's after-images (`jal 0x80049348` at `0x80048254`) and then draws
+  its body (`jal 0x80048A08` at `0x800482F8`), whose ground shadow follows it and stands ahead
+  of the next seat's body. In a table of `battle_dohaty_gola_gola_strike` the second member's
+  shadow darkens the monster's foot where the two share entry `703`. The page bakes the shadows
+  into one stream and links them behind every body.
 - The pool's billboards are the frame's first battle links. The render walk `FUN_80016444`
   hands list `0`, the bodies', to the draw dispatcher ahead of list `1`, the effect nodes',
   but the pool is not a node: the body draw tick `FUN_800480D8` runs the pool's walker
@@ -222,6 +242,17 @@ linked paints over it. A battle frame draws that order (`Renderer::set_link_entr
   list `0` (the state's list reads Vahn, the monster, Gimard), and the table draws it
   ahead of the monster and of the semi-transparent `GT4`s of page `0x5F` wherever they
   share an entry.
+- The backdrop links a copy at a time: each copy's node walks its object slots in ascending
+  order (`0x8001AFC4..0x8001B044` in `FUN_8001ADA4`), so the spun slot `1` links inside its own
+  copy's walk, behind slot `0` and ahead of slot `2` and the second copy's walls. Both hosts
+  bake the fixed slots of both copies into one mesh and draw the spun slot on its own, once a
+  copy, and every primitive carries its place in retail's walk
+  (`scene_host::BackdropLinkWalk`; `LinkWalk::placed` on the window, the page's `linkPlaces`),
+  so the draws count from one base and neither host draws more. Inside a slot the textured
+  and untextured packets interleave as the model's walk emits them, and a both-sided copy's
+  reversed twin shares its primitive's place. In `kor_shade_strike` the first copy's horizon
+  mist covers a second-copy wall it shares an entry with (its RAM tables hold the mist's
+  packets ahead of that wall's). Grade `disassembly` + `capture`.
 
 The overworld draws that order too (`camera_frame::prim_link_entries` takes
 `SceneMode::WorldMap`). Its PROT 0901 leaves link as the field's do (`AVSZ3` /
@@ -290,6 +321,16 @@ of the draw's model, and the link order settles the two surfaces as it does on t
 console. With the pull left in, the Genesis Tree's ray quad on entry `356` came out in
 front of the ground cell on `355` (`vozz_tree_revival_return`).
 
+Nor are the primitives inside one mesh moved. The clean frame's build stands a
+primitive lying on another half a unit off it
+(`legaia_tmd::mesh::separate_coplanar_prims`), and in PSX mode that half unit puts
+corners on the next pixel, shifts texel rows and can lift the primitive an entry: it was
+all but a dozen of the last differing pixels of `keikoku_chest_pre`. Each host's PSX
+switch turns the pass off for the meshes built after it (`set_coplanar_nudge`). A
+host that switches the look builds its scene's meshes again on the next field frame, and
+a switch in a fight or a minigame, whose VRAM is not the scene's, waits for the field to
+come back (`rebind_live_npc_models`; the page's `_rebuild` under `_meshPsx`).
+
 The window's blend pass reads the same place off a sheet's or a cell's key
 (`Renderer::set_overlay_entry_places`): the whole part of the key's entry coordinate
 is the entry and the fraction a count of the frame's links, so a cell draws after the
@@ -312,8 +353,7 @@ after the opaque ones, the planet reads bright blue
 against `1.000`). On the battle stills the order raises fourteen, the most on a backdrop
 trunk and a creature's shadow (`battle_vozz_mushrin_strike` `1.000`,
 `battle_rikuroa2_golem_strike` `1.000`), and drops two
-(`battle_vozz_viguro_thunder_break_mid_cast` `1.000` to `.998`,
-`battle_jou_cort_181_strike` `.989` to `.988`). Grade `disassembly` (the leaves) +
+(`battle_vozz_viguro_thunder_break_mid_cast` by `.002`, `battle_jou_cort_181_strike` by `.001`). Grade `disassembly` (the leaves) +
 `capture` (the table). On such a frame the page draws the ground shadows from a stream of their own
 (`play_battle_fx_shadow_*`), linked with the bodies; on any other they ride its effect
 stream. The host pair's `cast_doomsday` scene films the cast on both.
@@ -336,10 +376,9 @@ triangle weights the near rim `2/3` where the mean weights it `1/2`, so the port
 sorts it in front of the smoke and the frame shows the pit's dark wedges over it.
 Keyed on the quad's mean, the pit sorts behind the near smoke as retail's table
 draws it: `chitei2_cort_pre_mystic_shield` reads `.9889` against `.9830` on both film
-seats. Across the retail-compare stills six rise (`conc3_ceremony_mist_pillar` `.988`
-to `.992`, `battle_tunnelb_nova_scythe_wind_mid_cast` `1.000`,
+seats. Across the retail-compare stills six rise (`conc3_ceremony_mist_pillar` `1.000`, `battle_tunnelb_nova_scythe_wind_mid_cast` `1.000`,
 `chitei2_cort_pre_guilty_cross` and `chitei2_cort_pre_mystic_circle` to `1.000`) and one
-falls, `credits_eddoman_fullscreen_pcsx` `.9955` to `.9946`; no film of the seru, enemy
+falls, `credits_eddoman_fullscreen_pcsx` by `.0009`; no film of the seru, enemy
 or arts sets falls more than `.0002`. Grade `disassembly` (the leaf) + `capture` (the table).
 
 The retail table of Dohati's Chaos Breath, arm 1, shows the class
@@ -350,8 +389,7 @@ of the screen to below its bottom, and the body's packets (CLUTs
 belly stands in front of the ring wherever it reaches past the ring's radius.
 
 Worked on Sol Tower's shell: `battle_kor_dead_bone_strike` `1.000`,
-`battle_korb2_kemaro_strike` `1.000`, `battle_kor_spoon_strike` `.966`
-to `.984`.
+`battle_korb2_kemaro_strike` `1.000`, `battle_kor_spoon_strike` `.998`.
 
 Two primitives at exactly one mean depth, such as Genocidal Cannon's four
 overlapping octagon nodes over one side-band page, keep the first one drawn:
@@ -376,7 +414,7 @@ draw a ghost at its own pose with `DRAW_ORDER_FAR_BUCKETS` (the page's `meanDept
 (`prim_near_reject::ot_buckets_view_depth`). The clean frame keeps the stand-in,
 each ghost scaled about the eye until it stands past its body, which a depth
 buffer needs and a link does not. On the battle stills the link rises fifteen and
-drops none: `battle_jou_nighto_v3_eye_beam_mid_cast` `.976` to `.994`,
+drops none: `battle_jou_nighto_v3_eye_beam_mid_cast` `1.000`,
 `battle_deene_ironman_jagged_earth_mid_cast` `.983`,
 `battle_vahn_tri_somersault_super`.
 
@@ -397,10 +435,50 @@ composites them over the 3D frame.
 
 Not modelled: a screen
 packet's order among the scene's semi-transparent primitives. Clean rendering keeps
-per-pixel depth: a mean pops as the camera turns, which the retail frame shows
+per-pixel depth between bodies and effects: a mean pops as the camera turns, which the retail frame shows
 and the clean frame need not.
 
-### The far bucket under the cast wash
+<a id="a-clean-battle-draws-its-effects-over-the-stage-by-link"></a>
+
+### Effects over the stage in clean battles
+
+Retail's table lets an effect that lies in the floor, or reaches a little under
+it, paint over the floor whole: the floor panel's mean is farther than the
+effect's. A depth buffer cuts it off along the floor. Kemaro's ground ring (cast
+`0x90`) dips under the flat far ground of `map01`'s shell, which per-pixel depth
+drew over the ring's far half; Gizam's Water Hazard loses its sheet's edge on
+`jou`'s rock the same way. The ground grid never hides an effect: it is in the far bucket
+on a clean frame too.
+
+So a clean battle frame that draws effects asks retail's order, against the stage
+alone (`renderer/stage_links.rs`; on the page `webgl-stage-keys.js` and
+`stage_fx_w` in `webgl-shaders.js`):
+
+- **The key pass** draws the stage's own draws (the shell and its spun slot) into
+  a float target: at each pixel the visible surface's depth, the depth its
+  primitive links at, and its plane.
+- **An effect fragment the stage would hide** takes a depth just in front of that
+  surface when its primitive links nearer than the surface's, by the corners'
+  mean or the farthest corner, and the surface gives way: it is a floor (it faces
+  up to the eye within 45 degrees of level), or the primitive reaches through it. A
+  primitive wholly behind a wall stays behind it whatever the two means say, so
+  nothing shows through a wall from a camera retail never had.
+- Everything else keeps per-pixel depth. The fragment stands at the stage's
+  surface, so a body or a nearer effect in front of that surface still covers it.
+  Where retail links the stage in front, the effect stays hidden.
+
+The cast rain's lines and Aluru's bands, screen quads already tested at their
+link, need no such rule: no stage surface hides any of them. PSX mode runs none of it, and neither does a
+frame with no effect. The page also skips the key pass on a frame where no effect
+triangle has a corner past the plane of a stage triangle it overlaps on screen
+(`reaches`): no fragment is hidden there, and most frames' only effects are ground
+shadows standing clear of the shell. `LEGAIA_DIAG_NO_STAGE_LINKS` draws the frame without it, and
+`LEGAIA_DIAG_STAGE_EFFECTS=<dir>` counts, per captured frame, the pixels it changes.
+The rule is one law on both hosts (`tests/stage_links_parity.rs`).
+
+<a id="the-far-bucket-under-the-cast-wash"></a>
+
+### Backdrops in the far bucket
 
 The table holds `4096` words and `SZ` saturates at `0xFFFF`, so a quad whose four
 corners stand past that depth links in the last word: `AVSZ4` under `ZSF4 = 0x400 >> 2`

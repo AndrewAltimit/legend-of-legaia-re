@@ -63,30 +63,45 @@ impl PlayWindowApp {
                 self.npc_anim_bundles.1.as_ref(),
             );
         }
-        let changed = player_changed || {
+        // The meshes are built for one of the two looks (`set_coplanar_nudge`),
+        // and the look can be switched between any two frames. Off the field
+        // the VRAM in use is not the scene's, so a switch made in a fight or a
+        // minigame waits for the field to come back.
+        let look_switched = self.scene_meshes_psx != self.psx_render
+            && matches!(
+                self.session.host.world.mode,
+                SceneMode::Field | SceneMode::WorldMap
+            );
+        let changed = player_changed || look_switched || {
             let world = &self.session.host.world;
             self.field_npc_draws.iter().any(|d| {
                 world.field_npc_live_model(d.slot).unwrap_or(d.spawn_model) != d.bound_model
             })
         };
         if changed {
-            // `upload_assets` is the scene-entry upload: it resets the CPU
-            // VRAM to the load-time image and re-installs the CLUT-walk
-            // animator. A mid-scene re-bind changes meshes only, so the live
-            // VRAM - with every scripted stamp, CLUT-cell fade and palette
-            // cycle the frame tail has written into it - and the animator's
-            // phase are carried across. The browser page re-reads one mesh
-            // and never touches its VRAM here; without the carry a model
-            // swap in this window snapped a faded palette back and restarted
-            // the water shimmer.
-            let live_vram = self.cpu_vram_base.take();
-            let live_anim = self.ocean_anim.take();
-            self.upload_assets();
-            if let Some(vram) = live_vram {
-                self.cpu_vram_base = Some(vram);
-                self.ocean_anim = live_anim;
-                self.upload_cpu_vram();
-            }
+            self.reupload_scene_meshes();
+        }
+    }
+
+    /// Build and upload the running scene's meshes again, its VRAM as it
+    /// stands.
+    ///
+    /// `upload_assets` is the scene-entry upload: it resets the CPU VRAM to the
+    /// load-time image and re-installs the CLUT-walk animator. A mid-scene
+    /// rebuild changes meshes only, so the live VRAM - with every scripted
+    /// stamp, CLUT-cell fade and palette cycle the frame tail has written into
+    /// it - and the animator's phase are carried across. The browser page
+    /// re-reads one mesh and never touches its VRAM here; without the carry a
+    /// model swap in this window snapped a faded palette back and restarted the
+    /// water shimmer.
+    pub(in crate::window) fn reupload_scene_meshes(&mut self) {
+        let live_vram = self.cpu_vram_base.take();
+        let live_anim = self.ocean_anim.take();
+        self.upload_assets();
+        if let Some(vram) = live_vram {
+            self.cpu_vram_base = Some(vram);
+            self.ocean_anim = live_anim;
+            self.upload_cpu_vram();
         }
     }
 }

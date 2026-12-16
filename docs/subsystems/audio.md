@@ -74,31 +74,32 @@ separate retail chunks.
 
 <a id="path-string-cluster"></a><a id="scus-consumers"></a><a id="vab-sound-banks"></a><a id="per-actor-sound-effects"></a><a id="vab-slots---one-installer-twelve-records"></a><a id="monster-sound-bank---hmpackmonstersnd"></a><a id="file-api-leaf-cluster"></a>
 
-- [Audio: loading banks and scores](audio/loading.md) - the path strings, the SCUS loaders, the VAB slot installer, positional emitters, `monster.snd` and the file-API leaves.
+- [Audio: loading banks and scores](audio/loading.md) - the retail loaders, the VAB slots and what fills them, positional emitters, `monster.snd`, the victory voices and the file-API functions.
 
 ## BGM dispatch
 
 Field-VM op `0x35` writes a BGM id to `_DAT_8007BAC8`; the asset poller `FUN_800243F0` resolves it to a global-pool track and swaps the bank and score in on a handshake.
 
-- [BGM: the resolver and which track a scene plays](audio/bgm-dispatch.md) - the BGM id resolver's arithmetic, the fallback and park sentinels and the scene's track pick.
-- [BGM: the track-swap handshake, doors and scene changes](audio/bgm-swap.md) - the `FUN_800243F0` swap, its settle and read, the side-band slot, doors and the scene-change close.
-- [BGM: stop, pause, replay, movies and the timed release](audio/bgm-control.md) - the control words, movies under a score, the scheduled pause and sub-op 8.
-- [BGM: entry-script pauses, the cold scene entry and the battle track](audio/bgm-scene-entry.md) - entry-script pauses, the free-roam picker, the cold entry sequence and the battle music timeline.
-- [BGM: the global pool's `music_01` bank](audio/bgm-music-01.md) - the global-pool bank, the ending theme and where the credits bank lands in SPU RAM.
+- [BGM: track ids and the resolver](audio/bgm-dispatch.md) - how an id becomes a disc entry, the ids that load something else or nothing, and which track a scene plays.
+- [BGM: track swaps, doors and scene changes](audio/bgm-swap.md) - the stages of a swap and their timing, the side-band bank loader, and the music across a door.
+- [BGM: stop, pause, replay and timed release](audio/bgm-control.md) - the control words, music under a movie, the timed release and sub-op 8.
+- [BGM: scene entry and battle music](audio/bgm-scene-entry.md) - the steps of a cold scene entry, the track a fight plays, and the music at the start and end of a fight.
+- [BGM: the `music_01` bank](audio/bgm-music-01.md) - the bank's layout, the ending theme's two-entry load and its place in SPU RAM.
+- [Case notes](audio/case-notes.md) - measurements of individual scenes, fights and recordings behind the rules on these pages.
 
 ## SsAPI sequencer (`0x80061-0x80067` cluster)
 
 libsnd's `SsSeqCalc` tier, statically linked: it steps every open score once per vsync and keys voices through the middle-tier allocator.
 
-- [SsAPI sequencer: globals, the SEQ API and the calc tier](audio/sequencer.md) - libsnd's globals, the public SEQ API, the calc tier, tempo and the event decoder.
-- [SsAPI sequencer: pitch, voice allocation and the event handlers](audio/sequencer-voices.md) - the key-on pitch law, the voice allocator and flush, the SPU shims and the per-channel handlers.
+- [SsAPI sequencer: API, tempo and events](audio/sequencer.md) - libsnd's globals, the public SEQ API, the calc that runs once a vsync, tempo and the event decoder.
+- [SsAPI sequencer: pitch and voices](audio/sequencer-voices.md) - key-on pitch, how voices are chosen and released, the SPU command functions and the per-channel handlers.
 
 ## libspu / SPU control (`0x80068-0x8006D` cluster)
 
 libspu's driver layer under the sequencer: registers, DMA transfers, reverb, plus the libpad cluster that sits beside it.
 
-- [libspu: SPU control, DMA, reverb and the resampler](audio/libspu.md) - the SPU globals and primitives, the DMA engine, the reverb model, the Gaussian resampler and the seq-management layer.
-- [Not SsAPI: libpad and battle rumble](audio/libpad-rumble.md) - the `0x801CE628` cluster is libpad, and the battle-side rumble it drives.
+- [libspu: SPU control, transfers and reverb](audio/libspu.md) - the SPU globals and functions, the transfer engine, the reverb retail uses, the CD input and the Gaussian resampler.
+- [Controller library and battle rumble](audio/libpad-rumble.md) - the `0x801CE628` cluster, which is libpad, and the controller vibration battles drive through it.
 
 ## Sound effects
 
@@ -106,8 +107,8 @@ libspu's driver layer under the sequencer: registers, DMA transfers, reverb, plu
 
 A four-slot cue ring fed by the static SFX table and the runtime bank; the drainer `FUN_80016B6C` keys each cue through `FUN_80065034`.
 
-- [SFX: the bank, the scheduler and residency](audio/sfx.md) - the cue ring, field cues, sustained cues, slot-2 / slot-6 residency, the BGM tail banks and announcer lines.
-- [SFX: the battle command surfaces' blips](audio/sfx-battle-blips.md) - every command-surface press and the cue it keys.
+- [SFX: cues, banks and scheduling](audio/sfx.md) - how a cue becomes a voice, field cues, sustained cues, the banks resident in each mode and announcer lines.
+- [SFX: battle menu sounds](audio/sfx-battle-blips.md) - the sound of every button press in the battle command menus.
 
 ## Voice clips and shouts
 
@@ -115,9 +116,9 @@ A four-slot cue ring fed by the static SFX table and the runtime bank; the drain
 
 Voice clips are CD-XA one-shots through `FUN_8003D53C`, mixed beside the SPU output.
 
-- [Voice: XA-ADPCM and the arts shout](audio/voice-shouts.md) - the CD decoder's rate and volume, the arts shout path and the animation cue track.
-- [Voice: CD-XA clip dispatchers and the cue census](audio/voice-clips.md) - the clip dispatchers, the cast voice, the clip-table writer and the one-shot and streamed cue census.
-- [What a normal attack sounds like](audio/normal-attack.md) - every sound a plain party attack makes, in order.
+- [Voice: arts shouts and clip cues](audio/voice-shouts.md) - the CD decoder's rate and volume, how an art picks its shout, and the cue track in a battle animation.
+- [Voice: CD clips and where they are played](audio/voice-clips.md) - the functions that play and seek to clips, the clip table, and every call site with the clip it plays.
+- [Sounds of a normal attack](audio/normal-attack.md) - the blocked-strike grunt, cue `0x10C` and the word that selects between them.
 
 ## The port's audio model
 
@@ -125,8 +126,8 @@ Voice clips are CD-XA one-shots through `FUN_8003D53C`, mixed beside the SPU out
 
 `crates/engine-audio` reimplements the sequencer and the SPU from scratch; both hosts mix through one `StreamResampler` core.
 
-- [Engine audio: the Sequencer port](audio/port-sequencer.md) - the port's `Sequencer` and the tempo a track actually plays at.
-- [Engine audio: the SPU port and the output path](audio/port-spu-output.md) - the from-scratch SPU, the output stage and the browser's output path.
+- [Engine audio: the sequencer](audio/port-sequencer.md) - the port's `Sequencer`: tempo, bends, loops, volume and the engine's own mix settings.
+- [Engine audio: the SPU and the output path](audio/port-spu-output.md) - the port's SPU model, output resampling and the browser's output path.
 
 ## Measuring against retail
 
@@ -134,21 +135,21 @@ Voice clips are CD-XA one-shots through `FUN_8003D53C`, mixed beside the SPU out
 
 Four instruments, coarsest to finest: per-vsync SPU traces, what libsnd holds in every retail library state, the key-on and cue differentials, and mednafen's own PCM output scored channel by channel against the engine's render (`legaia-engine pcm-retail`, `scripts/audio-pcm.py`).
 
-- [The audio-trace parity oracle](audio/trace-oracle.md) - capture shapes, the trace record and how to compare per vsync, per voice and per key-on.
-- [The audio state sweep](audio/state-sweep.md) - what libsnd is playing in every retail library state, channel by channel.
-- [The keying and cue differentials](audio/differentials.md) - the key-on and cue differentials against retail.
-- [Real retail PCM: the recording and the channels](audio/pcm.md) - how a library state is recorded, how a channel is scored and what each channel renders.
-- [Real retail PCM: the cast channel](audio/pcm-cast.md) - the cast channel's offsets and fits, the duck, the Monaural states and the frame-step track.
-- [Real retail PCM: the cast-core and mix channels](audio/pcm-cast-core.md) - the cast with no score, held cues, the seed past the gate, the calc's vblank seat and the mix.
-- [Real retail PCM: the drive, seeks and ring cues](audio/pcm-drive.md) - the drive's voice holds and seeks, ring-cue timing, a frame's length and Rage's string.
-- [Real retail PCM: gates, seek windows and the side-band](audio/pcm-drive-late.md) - frozen parties, overrunning arms, seek windows, recording offsets and the side-band hold.
-- [Real retail PCM: how a residual gets a cause](audio/pcm-residuals.md) - key-on starts, the flush's cost, emitter levels, CD-XA clip starts, tempo offset and the SPU core.
+- [Audio trace oracle](audio/trace-oracle.md) - capture shapes, which captured values can be compared, and the key-on census.
+- [Audio state sweep](audio/state-sweep.md) - whether the engine plays the same track, volume and cues as every retail library state.
+- [Sequencer and cue differentials](audio/differentials.md) - retail's own sequencer and cue routines run beside the port's.
+- [Real retail PCM: recordings and channels](audio/pcm.md) - how a library state is recorded and scored, and the result for every track.
+- [Real retail PCM: the cast channel](audio/pcm-cast.md) - how a cast's recording is aligned, the results per cast, and the casts whose frame rate differs between emulators.
+- [Real retail PCM: cast-core and mix channels](audio/pcm-cast-core.md) - a cast scored without the music, what is taken from the state, the sequencer's point in the vblank, and the whole mix.
+- [Real retail PCM: the CD drive and cue timing](audio/pcm-drive.md) - CD seeks before a voice, ring-cue timing, frame lengths, Rage's string and the steal.
+- [Real retail PCM: gates, seek windows and Rage's frame cost](audio/pcm-drive-late.md) - where a recording starts, the seek window, the conditions on a head cue, single casts and Rage's frame cost.
+- [Real retail PCM: sources of timing error](audio/pcm-residuals.md) - how a low score is traced to its cause, and the timing rules found that way.
 
 ## Open items
 
 - **Credits bank SPU layout** is pinned by
   `engine-audio/tests/credits_bank_spu_layout_disc.rs`, not by a listening
-  check ([where the credits bank lands in SPU RAM](audio/bgm-music-01.md#where-the-credits-bank-lands-in-spu-ram)).
+  check ([SPU RAM layout of the credits bank](audio/bgm-music-01.md#where-the-credits-bank-lands-in-spu-ram)).
 - **Miracle / Super Art shouts** answer one constant, the finisher; the
   per-constant staging inside a replacement queue is not captured.
 - **Field-VM XA seek** (`FUN_80019794`, the zero-duration operand shape) has no
@@ -161,10 +162,10 @@ Four instruments, coarsest to finest: per-vsync SPU traces, what libsnd holds in
   `FUN_800250D4` releases voices and keys none, so a battle cue is on the ring or it
   is a CD-XA clip (`FUN_8003D53C`), and only the ring half is in the cast oracle's
   sound channel.
-- **The core's last misses are the resume's.** The [real retail PCM](audio/pcm.md) core
+- **Remaining core differences.** The [real retail PCM](audio/pcm.md) core
   channel misses `±1` in its first seconds only ([to the sample](audio/pcm-residuals.md#the-spu-core-is-mednafens-to-the-sample));
   the envelope divider is not seated. The track channel's rest is a fraction of a
-  sample per flush ([the flush's own cost](audio/pcm-residuals.md#the-flushs-own-cost)) and retail's own cues.
+  sample per flush ([the cost of the flush](audio/pcm-residuals.md#the-flushs-own-cost)) and retail's own cues.
 - **Two emitter inputs are constants.** The per-row scale pair is set once:
   the boot-time mode initialiser `FUN_8001DCF8` stores `0x80`, `0x80`, `0` at
   `0x80091658..0x80091660` (`0x8001DD60..0x8001DD74`), the pair's only writer
@@ -178,7 +179,7 @@ Four instruments, coarsest to finest: per-vsync SPU traces, what libsnd holds in
   write keeps that average, so a mono emitter sounds at the mean of its
   levels, not the larger one `Spu::mono` gives a keyed voice.
 - **The Field↔Battle swap** has no retail audio trace
-  ([the Field↔Battle swap is not on this axis](audio/trace-oracle.md#the-fieldbattle-swap-is-not-on-this-axis)); the track it picks is
+  ([the battle music](audio/trace-oracle.md#the-fieldbattle-swap-is-not-on-this-axis)); the track it picks is
   checked by the sweep's `battle_track` channel.
 - **`.MAP` / `.PCH` / `.spk` / `.pac`** have no retail carrier to decode; the
   dispatch chain into them and the `.dpk` payload are traced on

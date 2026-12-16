@@ -22,11 +22,13 @@ A pack art therefore lives on the queue bytes above them. Each **segment** of ea
 
 The commit latches `+0x1DB` with the **retail constant** the segment borrows, not the pack byte. Every reader of the latch - the per-art attack camera ([battle-attack-camera-table.md](battle-attack-camera-table.md)), the art record's side data, the slow-motion arms - therefore treats a pack segment as the retail art whose clip it plays. The pack art itself is remembered per actor (`ArtsRuntime::playing`) for the label and the hit seams below.
 
-### Matching: a second walk after retail's
+<a id="matching-a-second-walk-after-retails"></a>
+
+### Matching
 
 The queue builder `FUN_801EED1C` normalises the entered arrows with one walk over the character's bank ([`legaia_art::tokenize_bank`](../../crates/art/src/tokenize.rs)): for each start position from the tail, every record from `0x1B` up is tried, and a normal record's match writes the `0x19` starter over the run's last arrow and its constant after it. A full match of a one-arrow record ends the walk at that start (`0x801EF420`), and every Super Art record on the disc carries a one-arrow stub combo (`Down` for all of Vahn's) - so a record placed after them would be cut off by any input holding that arrow.
 
-Known pack arts therefore walk **second** (`legaia_art::tokenize_bank_over`): the same walk, over the queue the retail walk produced, with a bank whose retail rows are blank and whose pack rows sit at the index of each art's first byte, past retail's 24. Only arrows the retail walk left can match, so a retail art matches exactly as without a pack, and with no pack art known the second pass does not run. A pack art's further segments are inserted behind its first byte after the retail finish (Miracle replacement, Super tail-replace). `R U R D U` for the sample pack's Ember Cascade on Vahn:
+Known pack arts therefore walk **second** (`legaia_art::tokenize_bank_over`): the same walk, over the queue the retail walk produced, with a bank whose retail rows are blank and whose pack rows sit at the index of each art's first byte, past retail's 24. Retail arts match as they do without a pack, because the second pass uses only the arrows the retail pass left. If the hero knows no pack art, the second pass does not run. A pack art's further segments are inserted behind its first byte after the retail finish (Miracle replacement, Super tail-replace). `R U R D U` for the sample pack's Ember Cascade on Vahn:
 
 ```text
 entered     R  U  R  D  U
@@ -55,7 +57,9 @@ The proof is `world::tests::expansion_arts`: every retail combo, alone and behin
 
 A finisher with no `commands` is reached only through its chain.
 
-### What it costs
+<a id="what-it-costs"></a>
+
+### AP cost
 
 Retail stores no per-art AP: the builder computes `multiplier x arrows` and charges the Spirit gauge `actor[+0x170]` ([arts-command-gauge.md](../subsystems/arts-command-gauge.md#what-an-art-costs-in-ap)). A pack art states its cost (`ap`); the engine charges the sum of the pack arts a turn performs, a chain's finisher included, halved under AP Used Down (`+0xF8 & 0x800`) as retail's are. The arrows themselves are paid from the entry pool as for any input.
 

@@ -51,12 +51,7 @@ impl PlayWindowApp {
         // authored in: a battle's stage and bodies draw through the battle
         // stage model, so its radius is in battle units there.
         // `LEGAIA_SSAO_VIEW=1` draws the AO term alone, a tuning view.
-        let battle = self.session.host.world.mode == SceneMode::Battle;
-        let ssao_cam = if battle {
-            cam * Self::battle_stage_model()
-        } else {
-            cam
-        };
+        let ssao_cam = self.ssao_camera(cam);
         // A minigame venue owns the frame under a camera of its own and marks
         // no actor draws: no pass there, as on the page
         // (`legaia_engine_session::ssao_scope`).
@@ -74,9 +69,6 @@ impl PlayWindowApp {
             }
             h.finish()
         });
-        // The stage model's Y flip hands the camera retail Y-down points,
-        // which the contact shadows' key-light aim needs to know.
-        r.set_ssao_camera_y_down(battle);
         r.set_ssao_debug_view(ssao_debug_view());
         if let Some(p) = ssao_tuning() {
             r.set_ssao_params(p);
@@ -168,6 +160,9 @@ impl PlayWindowApp {
             mut color_order_marks,
             body_marks,
             color_body_marks,
+            body_seats,
+            color_body_seats,
+            ghost_start,
             link_rank_marks,
             color_link_rank_marks,
             ..
@@ -265,6 +260,7 @@ impl PlayWindowApp {
         // Where the effect draws start on each pass, for the primitive census.
         let fx_start = (draws.len(), color_draws.len());
         let billboard_draw = fx.effect_billboard.is_some();
+        let shadow_seats = fx.shadow_seats;
         let shadow_draws = fx.push_draws(
             &mut draws,
             &mut nclip_marks,
@@ -272,6 +268,13 @@ impl PlayWindowApp {
             &mut color_nclip_marks,
             &mut order_marks,
             &mut color_order_marks,
+        );
+        // A clean battle frame lays them over the stage by retail's link
+        // order (PSX mode draws the order itself).
+        r.set_stage_effect_draws(
+            (self.session.frame_draw_mode() == SceneMode::Battle
+                && std::env::var_os("LEGAIA_DIAG_NO_STAGE_LINKS").is_none())
+            .then_some(fx_start.0),
         );
         // The floating value readout is a screen-space primitive run, not
         // a scene mesh: see `screen_prims` below, where both hosts build
@@ -404,7 +407,9 @@ impl PlayWindowApp {
                 .flatten();
         } else if r.link_entries_active() {
             self.session.host.world.presentation.link_lead_place = None;
-            use legaia_engine_field::camera_frame::BattleLinkClass as Link;
+            use legaia_engine_field::camera_frame::{
+                BattleLinkClass as Link, BodyLink, battle_body_link_rank,
+            };
             let stage = r.occlusion_env_draws();
             let rank = |i: usize, stage: usize, fx: usize| {
                 (if i < stage {
@@ -419,15 +424,28 @@ impl PlayWindowApp {
             let mut textured: Vec<u32> = (0..draws.len())
                 .map(|i| rank(i, stage.0, fx_start.0))
                 .collect();
-            textured[shadow_draws].fill(Link::Body.rank());
+            // A seat at a time: its after-images, its body (the untextured
+            // half behind the textured one), then its ground shadow.
+            for (k, g) in posed.battle_ghost_uploads.iter().enumerate() {
+                textured[ghost_start + k] = battle_body_link_rank(g.seat, BodyLink::Ghosts);
+            }
+            for (&i, seat) in body_marks.iter().zip(body_seats.iter()) {
+                textured[i] = battle_body_link_rank(seat, BodyLink::Body);
+            }
+            for (i, seat) in shadow_draws.zip(shadow_seats.iter()) {
+                textured[i] = battle_body_link_rank(seat, BodyLink::Shadow);
+            }
             // The pool's billboards are the first effect draw
             // (`FxFrame::push_draws`), and the frame's first links.
             if billboard_draw {
                 textured[fx_start.0] = Link::Pool.rank();
             }
-            let color = (0..color_draws.len())
+            let mut color: Vec<u32> = (0..color_draws.len())
                 .map(|i| rank(i, stage.1, fx_start.1))
                 .collect();
+            for (&i, seat) in color_body_marks.iter().zip(color_body_seats.iter()) {
+                color[i] = battle_body_link_rank(seat, BodyLink::Body);
+            }
             r.set_draw_link_rank(textured, color);
         }
         // The buffers back for the next frame's marks, on every frame: one
@@ -570,6 +588,7 @@ impl PlayWindowApp {
             self.screenshot.as_ref(),
             self.tick_no,
             &mut self.sweep_next_tick,
+            self.sweep_view,
         );
         // `Print Screen`: the frame this redraw presents, every layer and
         // enhancement included, into the player's pictures folder.

@@ -10,6 +10,13 @@
 //! A buffer returned in frame `F` is taken no earlier than frame `F + 1`: a
 //! `write_buffer` runs ahead of the next submit, so a mesh dropped mid-frame must
 //! not have its bytes replaced under commands already recorded against it.
+//!
+//! A small buffer also keeps a copy of the bytes it holds. An effect sheet or a
+//! sprite quad is rebuilt every frame with the bytes it had the frame before,
+//! so the upload takes the free buffer that already holds them and writes
+//! nothing: each `write_buffer` is a staging allocation in the driver. A mesh
+//! whose buffer is rewritten in place ([`PooledBuffer::forget_contents`]) loses
+//! its copy, so it can only be taken by size.
 
 use std::collections::HashMap;
 use std::sync::{Arc, Mutex, Weak};
@@ -20,6 +27,8 @@ const TRANSIENT_FRAMES: u64 = 2;
 const IDLE_FRAMES: u64 = 120;
 /// Free bytes held at most: past this a returned buffer is simply dropped.
 const MAX_FREE_BYTES: u64 = 256 << 20;
+/// A buffer this size or smaller keeps a copy of its bytes for a content match.
+const SHADOW_MAX_BYTES: usize = 4096;
 
 /// What a mesh buffer is bound as.
 #[derive(Clone, Copy, PartialEq, Eq, Hash)]
@@ -39,13 +48,21 @@ impl MeshBufferKind {
 
 type Key = (u64, MeshBufferKind);
 
+/// A free buffer: the buffer, the frame it came back, and the bytes it holds
+/// when it is small enough to keep them (empty otherwise, or when unknown).
+struct Free {
+    buf: wgpu::Buffer,
+    back: u64,
+    shadow: Vec<u8>,
+}
+
 #[derive(Default)]
 struct Inner {
     frame: u64,
-    /// `(buffer, frame it came back)`, by exact size.
-    free: HashMap<Key, Vec<(wgpu::Buffer, u64)>>,
+    /// The free buffers, by exact size.
+    free: HashMap<Key, Vec<Free>>,
     /// Returned this frame: not takeable until the frame's submit is past.
-    returned: Vec<(Key, wgpu::Buffer)>,
+    returned: Vec<(Key, wgpu::Buffer, Vec<u8>)>,
     free_bytes: u64,
 }
 
@@ -67,13 +84,17 @@ impl BufferPool {
         let inner = &mut *g;
         inner.frame += 1;
         let frame = inner.frame;
-        for (key, buf) in inner.returned.drain(..) {
-            inner.free.entry(key).or_default().push((buf, frame));
+        for (key, buf, shadow) in inner.returned.drain(..) {
+            inner.free.entry(key).or_default().push(Free {
+                buf,
+                back: frame,
+                shadow,
+            });
         }
         let mut released = 0;
         inner.free.retain(|key, list| {
-            list.retain(|(_, back)| {
-                let keep = frame - *back <= IDLE_FRAMES;
+            list.retain(|f| {
+                let keep = frame - f.back <= IDLE_FRAMES;
                 if !keep {
                     released += key.0;
                 }
@@ -84,8 +105,8 @@ impl BufferPool {
         inner.free_bytes -= released;
     }
 
-    /// A buffer holding `contents`: a free one of the exact size written over,
-    /// or a new one.
+    /// A buffer holding `contents`: a free one that already holds them, else a
+    /// free one of the exact size written over, else a new one.
     pub(crate) fn upload(
         &self,
         device: &wgpu::Device,
@@ -97,31 +118,52 @@ impl BufferPool {
         use wgpu::util::DeviceExt as _;
         let size = contents.len() as u64;
         let key = (size, kind);
+        let small = contents.len() <= SHADOW_MAX_BYTES;
         let (reused, born) = {
             let mut g = self.inner.lock().expect("buffer pool lock");
             let born = g.frame;
-            let reused = g.free.get_mut(&key).and_then(Vec::pop).map(|(b, _)| b);
+            let reused = g.free.get_mut(&key).and_then(|list| {
+                // The newest free buffer already holding `contents`, else the
+                // newest of the size.
+                let at = small
+                    .then(|| list.iter().rposition(|f| f.shadow == contents))
+                    .flatten();
+                match at {
+                    Some(i) => Some((list.remove(i), true)),
+                    None => list.pop().map(|f| (f, false)),
+                }
+            });
             if reused.is_some() {
                 g.free_bytes -= size;
             }
             (reused, born)
         };
-        let buf = match reused {
-            Some(buf) => {
-                queue.write_buffer(&buf, 0, contents);
-                buf
+        let (buf, shadow) = match reused {
+            Some((f, true)) => (f.buf, f.shadow),
+            Some((f, false)) => {
+                queue.write_buffer(&f.buf, 0, contents);
+                let mut shadow = f.shadow;
+                shadow.clear();
+                if small {
+                    shadow.extend_from_slice(contents);
+                }
+                (f.buf, shadow)
             }
-            None => device.create_buffer_init(&wgpu::util::BufferInitDescriptor {
-                label: Some(label),
-                contents,
-                usage: kind.usage(),
-            }),
+            None => (
+                device.create_buffer_init(&wgpu::util::BufferInitDescriptor {
+                    label: Some(label),
+                    contents,
+                    usage: kind.usage(),
+                }),
+                if small { contents.to_vec() } else { Vec::new() },
+            ),
         };
         PooledBuffer {
             buf: Some(buf),
             key,
             born,
             home: Arc::downgrade(&self.inner),
+            shadow: Mutex::new(shadow),
         }
     }
 }
@@ -132,6 +174,18 @@ pub struct PooledBuffer {
     key: Key,
     born: u64,
     home: Weak<Mutex<Inner>>,
+    /// The bytes the buffer holds, for a small one; empty once unknown.
+    shadow: Mutex<Vec<u8>>,
+}
+
+impl PooledBuffer {
+    /// The buffer's bytes are about to change behind the pool's back (an
+    /// in-place re-placement's copy): it no longer matches its copy of them.
+    pub(crate) fn forget_contents(&self) {
+        if let Ok(mut shadow) = self.shadow.lock() {
+            shadow.clear();
+        }
+    }
 }
 
 impl std::ops::Deref for PooledBuffer {
@@ -151,7 +205,12 @@ impl Drop for PooledBuffer {
             && g.free_bytes + self.key.0 <= MAX_FREE_BYTES
         {
             g.free_bytes += self.key.0;
-            g.returned.push((self.key, buf));
+            let shadow = self
+                .shadow
+                .get_mut()
+                .map(std::mem::take)
+                .unwrap_or_default();
+            g.returned.push((self.key, buf, shadow));
         }
     }
 }

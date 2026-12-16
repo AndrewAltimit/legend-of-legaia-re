@@ -205,6 +205,12 @@ impl PlayWindowApp {
         } else {
             ticks
         };
+        // A display faster than the 60 Hz sim redraws between two ticks, and
+        // a press that arrived on such a redraw and was let go before the
+        // next tick would reach nobody: it stays latched for that tick.
+        if run_ticks == 0 && !panel_holds && !self.focus_paused && self.cutscene.is_none() {
+            self.pad_taps.press(first_tick_pad & !self.prev_pad);
+        }
         // A movie holds the world's ticks, not the game's vsyncs: retail's
         // play counter runs under one (the movie pair's mode word carries
         // the `0x800` bit, `GameMode::play_counter_runs`). The browser page
@@ -541,6 +547,14 @@ impl PlayWindowApp {
     /// real keyboard arms, the scripted talk / shop arms, and (under a
     /// `--screenshot` run) the scripted pad word that overrides the keyboard.
     fn inject_scripted_tick_input(&mut self) {
+        // The PlayStation pixel look switched mid-run (`psx_look_at`).
+        if let Some(&on) = self
+            .screenshot
+            .as_ref()
+            .and_then(|sc| sc.psx_look_at.get(&self.tick_no))
+        {
+            self.set_psx_render(on);
+        }
         // Scripted keyboard harness (`--key-script`): deliver this tick's
         // keys through the real keyboard arms, press then release, before
         // the pad injection below. Order matters both ways round: the key
@@ -649,9 +663,12 @@ impl PlayWindowApp {
             // A monster's seeded cast for this fight (`LEGAIA_BATTLE_MONSTER_CAST`),
             // as `--battle` reads it: the page's `debug_seed_monster_cast`.
             crate::window::run::apply_monster_cast_env(world);
+            crate::window::run::apply_inflight_art_env(world);
             let row = self.screenshot.as_ref().and_then(|sc| sc.battle_row);
             if let Some(id) = row.or_else(|| world.first_rollable_formation_id()) {
-                world.force_encounter(id);
+                // Staged where the player stands, as the page's
+                // `debug_force_battle` and the Tools row stage it.
+                world.force_encounter_at_player(id);
             }
         }
         if let Some((t, idx)) = self.screenshot.as_ref().and_then(|sc| sc.shop_at)

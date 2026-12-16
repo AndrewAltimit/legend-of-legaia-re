@@ -44,7 +44,7 @@ classification of the four SCUS routines:
 The input aliases are normalised in the iterator. Per-byte detail and the
 name tables each substitution reads: [`docs/formats/mes.md`](../../docs/formats/mes.md#bytecode-encoding).
 
-## What this crate does NOT do
+## Out of scope
 
 - Decode the bytecode to readable text itself. The glyph→character mapping
   *is* known - the proportional dialog font (glyph atlas + width table) is

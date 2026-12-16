@@ -21,7 +21,9 @@ writing states; function addresses are identical across the captures). Record
 format detail is on [`save-record.md`](../formats/save-record.md); the
 portrait sheet on [`save-icon.md`](../formats/save-icon.md).
 
-## At a glance
+<a id="at-a-glance"></a>
+
+## Summary
 
 | Piece | Retail | Port |
 |---|---|---|
@@ -149,7 +151,9 @@ and the fog go on under the curtain. The pass that spawns the menu
 seat `CARD INIT`; the close clears the engaged bit. A direct open (the title
 rows, a seeded comparison) enters `Menu` at once.
 
-### The entry-context decode picks the screen family
+<a id="the-entry-context-decode-picks-the-screen-family"></a>
+
+### Entry context
 
 State 0 reads the entry-context pointer `_DAT_8007B450` and picks the starting
 sub-screen (`0x801DC85C..0x801DC8EC`), tests in this order:
@@ -263,7 +267,9 @@ casino rows are documented on [field-menu.md](field-menu.md),
 [shop.md](shop.md) and, for `0x20`, `engine-minigames::prize_exchange`; they are
 listed here because they share the table.
 
-### How the port splits the same 33 ids
+<a id="how-the-port-splits-the-same-33-ids"></a>
+
+### The 33 ids in the port
 
 `engine-menus::save_subscreen::SaveSubScreen` is the id space above, and
 `SaveScreenMachine` is the outer dispatcher: it holds the phase (`Init`,
@@ -344,7 +350,8 @@ The cursor cell is packed: the low 12 bits are the index, the high nibble
 (`0xF000`) carries caller-private flags the navigator preserves. Held `0x1000`
 decrements and `0x4000` increments. `mode == 0` clamps at the ends; `mode != 0`
 wraps (an index reaching `count` snaps to `0`, a decrement from `0` goes to
-`count - 1`). Every call site in this overlay passes `1` except sub-screen
+`count - 1`). Every call site in this overlay passes `1` except the two all-party
+apply screens (`0x09`, `0x10`, which pass count `0`) and sub-screen
 `0x15`'s row picker.
 
 Port: `engine-system::menu_input::menu_cursor_nav(cursor, count, wrap,
@@ -399,7 +406,9 @@ test is "own anything to sell", not a save-block existence check. See
 
 ## Card flow
 
-### Two stages, three id spaces
+<a id="two-stages-three-id-spaces"></a>
+
+### Port, block and save number
 
 | Stage | What the player picks | Count | Retail anchor |
 |---|---|---|---|
@@ -410,7 +419,7 @@ test is "own anything to sell", not a save-block existence check. See
 Between the first two sits the card read - the "Now checking. Do not remove
 MEMORY CARD" beat.
 
-The third space is the one that bites. Retail files a save under the list
+The save number is independent of the block. Retail files a save under the list
 position it is standing on and lets the BIOS place the file in whatever block
 is free, so a real card can hold `-03` in block 1 and `-00` in block 2. That
 number keys `FUN_801E1208`'s class array and is what the block's title digits
@@ -444,7 +453,7 @@ confirm is taken. The sub-modes this page pins:
 | `0x05` | the read's checksum verify | `0x801DF82C..` |
 | `0x13` | status / failure screen | `0x801DF4EC..0x801DF548` |
 
-**Which cells take a confirm.** Sub-mode `0x0B` takes the cell's mode from
+Which cells take a confirm. Sub-mode `0x0B` takes the cell's mode from
 [`FUN_801E3F74`](#which-mode-a-slot-gets-fun_801e3f74) and accepts mode `1` (a
 readable Legaia save) on a Load, mode `1` or `3` (a free block) on a Save. Any
 other cell takes the press without a prompt, but not silently: the grid writes
@@ -466,7 +475,7 @@ pointing hand marks the row (`0x801E28A0..0x801E28C4`: `x - 0x1A`,
 `SaveScreenFlow::confirm_prompt` over `save_screen::save_confirm_prompt`;
 the hand is `engine-ui::confirm_dialog_hand_draw_for`.
 
-**The pills on the pause path.** The pause menu's Save and Load rows call
+The pills on the pause path. The pause menu's Save and Load rows call
 `FUN_801DD35C` with `a1 = 1` / `2` (`0x801DAF84` / `0x801DAEB4`), and its
 init arm then seats sub-mode `0x14` directly (`0x801DDA34..0x801DDA80`),
 past the attract and Load-window arms that ramp the pre-roll `0x801EF120`.
@@ -530,7 +539,7 @@ successful." holds and ramps the same way, and `LaunchGame` (sub-mode `6`)
 with the entry word down closes the screen. The port's result line is that
 shape in both directions (`save_select::commit_result_frames`).
 
-**A damaged block is refused after the read, not on the grid.** The grid
+A damaged block is refused after the read, not on the grid. The grid
 classifies by filename, so a damaged save still shows its cell and info panel.
 The verify latches `0x801F0140 = 2` (`0x801DF880`) and routes to `0x13`, whose
 checksum arm draws three centred lines at `y = 0x50 / 0x60 / 0x70` - "Unable
@@ -556,7 +565,7 @@ overlay - the field behind a pause-menu save - is blacked too, and
 grey laws are held to the port's `SaveScreenDarken` level by
 `crates/retail-exec/tests/save_slide.rs`.
 
-**A box covers the text under it.** Each panel's strings are linked with the
+A box covers the text under it. Each panel's strings are linked with the
 panel, so a later box hides the earlier screen's text as well as its sprites.
 A parked overwrite prompt over a filled block shows it: the `Yes` / `No` box
 cuts the info panel's location line at its left edge (a PCSX-Redux film of
@@ -607,7 +616,9 @@ reads the canvas back: a full-canvas `getImageData` on every frame the panel is
 up held the Load screen to a few frames a second on a GPU-backed canvas, and
 `check-pages.mjs --only darken` fails on any canvas read in that path.
 
-### The card check under "Now checking"
+<a id="the-card-check-under-now-checking"></a>
+
+### Card check
 
 The "Now checking" beat is not a fixed dialog over a finished read. Card-op
 staging (sub-mode `0x07`, `0x801DE134`) seeds a grace in `state[+0x228]` -
@@ -854,7 +865,9 @@ Ports: `save_select::save_block_checksum` / `save_block_checksum_valid`, and
 writers restamp the word, which keeps an in-place field edit loadable instead
 of "Damaged data."
 
-##### Which buffer the sum runs over
+<a id="which-buffer-the-sum-runs-over"></a>
+
+##### Checksum buffers
 
 Two block buffers, neither of them the live game state:
 
@@ -1075,7 +1088,9 @@ looks like beyond records, flags page and bag:
   back - a block composed from scratch must not load the all-zero pair, which
   is silence.
 
-### The options screen's words travel with the save
+<a id="the-options-screens-words-travel-with-the-save"></a>
+
+### Options in the save
 
 The window also carries the options screen's nine config words, so a retail
 card load restores them with the rest of it: a save made with Run on resumes
@@ -1120,7 +1135,9 @@ The `cross_host` test in `web-play/src/cards.rs` pins the resume seat over
 the library cards, together with byte-identical blocks from both hosts' Save
 and each host loading the other's block to the same world.
 
-### The minigame purses are live-state words too
+<a id="the-minigame-purses-are-live-state-words-too"></a>
+
+### Minigame totals
 
 Ten words inside the window, each at SC offset `VA - 0x80084140`:
 
@@ -1162,7 +1179,9 @@ seconds (`SaveExtV2::play_time_seconds`): the lift takes `counter / 60` and the
 composer writes `seconds * 60`. An engine-authored block's `LGXE` tail carries
 the same seconds and wins on the lift.
 
-### The records tallies
+<a id="the-records-tallies"></a>
+
+### Records counts
 
 `0x800846A4` (SC `0x564`) counts battles and `0x800846A8` (SC `0x568`) counts
 escapes; the records screen `FUN_801ED710` prints them as "No. of Battles" /
@@ -1182,7 +1201,9 @@ off the block, an `LGSF` file carries them in the optional `LGXG` block, and an
 composer writes them when the save names them, and writes zero for a save with
 neither a tally nor a window, which is a New Game's.
 
-### The engine-ext blob in the unread tail
+<a id="the-engine-ext-blob-in-the-unread-tail"></a>
+
+### Engine extension in the unused tail
 
 Compose copies `0x1A18` bytes and memsets the rest (`_li a2,0x1a18` at
 `0x801e1bd8`, `overlay_menu_801e1934.txt`); the read copies the same `0x1A18`
@@ -1204,7 +1225,9 @@ without one leaves those bytes zero, which reads as no block
 ([`expansion-pack-quests.md`](../formats/expansion-pack-quests.md#saves)).
 Pinned by `crates/save/tests/resume_and_engine_ext.rs`.
 
-### The composer is an in-place patch
+<a id="the-composer-is-an-in-place-patch"></a>
+
+### In-place writing
 
 `SaveFile::write_into_retail_sc_block` stamps the SC magic and its regions -
 the four-slot record array, the story-flag window, the inventory, the gold
@@ -1215,7 +1238,7 @@ existing save and is the sharp edge for a new one. Write order is records,
 then flags, then inventory, which is what reclaims slot 3's aliased tail.
 `engine-core/tests/save_block_checksum.rs` pins the region list.
 
-**The window rides with the save.** Retail's compose copies the whole
+The window rides with the save. Retail's compose copies the whole
 window from RAM, so a block carries words the lift has no field for. A lift
 keeps the block's window whole (`SaveExtV2::retail_window`, SC `0x200..0x1A18`;
 an `LGSF` file carries it as the `LGXB` block), the engine holds it for the
@@ -1269,7 +1292,9 @@ The engine's own file format is LGSF (`legaia_save::SaveFile` with `SaveExt`),
 the from-scratch counterpart; its optional trailers are listed on
 [engine.md](engine.md).
 
-### Story-flag persistence vs. scratchpad word
+<a id="story-flag-persistence-vs-scratchpad-word"></a>
+
+### Saved and unsaved flags
 
 Two unrelated stores share the name "story flags", and the save path does not
 sync them:
@@ -1293,7 +1318,9 @@ stride, `param` at `+0x14`). So the low 16 bits are re-initialised on every
 mode switch and the high 16 bits are written only by the script bit ops. No
 retail path copies between the two stores.
 
-## Where a Load lands, and when Continue is live
+<a id="where-a-load-lands-and-when-continue-is-live"></a>
+
+## Scene after a load, and Continue
 
 Retail resumes a save in the scene it was written in. The port decides the
 landing once, in `engine-scene-host::resume::land_save`, used by both hosts (native
@@ -1339,14 +1366,16 @@ through `TitleSession::for_front_end_at`. A player who imports or inserts a
 card while the title is up reaches it through this screen, which reads the
 rack live rather than off a scan taken when the title opened.
 
-## Where the Save row's pad route is
+<a id="where-the-save-rows-pad-route-is"></a>
+
+## Availability of the Save row
 
 Two scene-scoped facts intersect at the overworld:
 
 - **Save is overworld-only.** `_DAT_8007B6A8` is set on the three kingdom
   overworlds alone ([`field-menu.md`](field-menu.md#top-level-pause-menu));
   elsewhere the row draws grey and buzzes.
-- **The menu opens wherever the locomotion controller runs.** The menu-open
+- The menu opens wherever the locomotion controller runs. The menu-open
   accept is a leg of `FUN_801D01B0`'s pre-movement header at
   `0x801D0250..0x801D032C`, not a global Start handler.
 
@@ -1505,7 +1534,9 @@ Read off the GP0 draw list of the running load screen:
   `FUN_801E36C4(160, 138, 0x11C, 0x40)`. The `LV` / `HP` / `MP` markers are
   16x10 label sprites from the system-UI sheet, not font glyphs.
 
-### The title strips behind the Load window
+<a id="the-title-strips-behind-the-load-window"></a>
+
+### Title strips
 
 When the Load window is opened from the title, the menu overlay redraws the
 title's text itself. `FUN_801DD35C` calls `FUN_801E0418(b)` at `0x801E0260`
@@ -1548,7 +1579,9 @@ composed by `engine-ui::title_strip_rows` / `title_strip_sprites`; it lights
 CONTINUE. The card's arm of `title_band_sprites` places its rows and legal
 lines from the same `title_strip_rows`.
 
-### The card screen's kanji page is never sampled
+<a id="the-card-screens-kanji-page-is-never-sampled"></a>
+
+### Unused kanji page
 
 Mode-22 `CARD INIT` uploads PROT 0892, a JIS X 0208 level-1 kanji font, to
 VRAM `(320..447, 256..511)` ([`data-field.md`](../formats/data-field.md)).
@@ -1707,7 +1740,9 @@ Modes `2` / `3` / `4` draw one centred line through
 measures the string and hands the raw emitter `x - width/2` at `y + 7`; every
 other element on the panel goes straight to the raw emitter.
 
-#### Which mode a slot gets (`FUN_801E3F74`)
+<a id="which-mode-a-slot-gets-fun_801e3f74"></a>
+
+#### Slot modes (`FUN_801E3F74`)
 
 | Test, in order | Mode |
 |---|---|
@@ -1720,7 +1755,7 @@ other element on the panel goes straight to the raw emitter.
 `0x801F2A68` is a **scanned flag** (written `1` per slot as the read walks the
 directory, all sixteen on completion); `0x801F2A48` is the **class byte**.
 
-**The mode-`4` arm is dead code.** There is no sixteenth cell. The selector's
+The mode-`4` arm is dead code. There is no sixteenth cell. The selector's
 only caller is `FUN_801E06C0`, called as
 `FUN_801E06C0(state[+0x1F4], state[+0x1F8])` (`0x801DFD88`) and forming the
 cell as `col + row*5` (`0x801E06D0`). The tick's stepper wraps `col` into
@@ -1825,7 +1860,7 @@ empty-cell frame. An unreadable block draws record 5, the frame lettered
 `USED`; a free block record 1 alone. Records 1 and 5 are 32x32 cells of the
 save-menu sheet at `(0, 96)` / `(80, 96)` through sub-palette 6.
 
-**A cell is a save number, not a card block.** The walk stamps the class of
+A cell is a save number, not a card block. The walk stamps the class of
 the slot a filename's two digits name; the block the BIOS put the file in
 plays no part. A retail capture of a card holding `BASCUS-94254PRO-05` in
 block 14 shows that save in cell 5, its info panel badged `No. 6`.
@@ -1920,7 +1955,9 @@ are `0x5C8` lower):
 The Ra-Seru gate is the Magic caster picker's: with no Seru equipped the
 spell list is empty, not populated.
 
-### Which screen raises it, and which of the three lists it can reach
+<a id="which-screen-raises-it-and-which-of-the-three-lists-it-can-reach"></a>
+
+### Callers and lists
 
 The only site in PROT 0899 that writes `0x15` into `DAT_801E46A4` is
 `0x801D6C4C`, in the root picker's row-3 arm, so this is the screen behind the
@@ -1950,10 +1987,10 @@ entry in the shipped screen.
 
 The arm chain at `0x801DA650..0x801DA6D0`:
 
-- **Empty rejects before it settles.** The `len == 0` test runs ahead of the
+- Empty rejects before it settles. The `len == 0` test runs ahead of the
   step test, so an empty list buzzes `0x23` and drops back to the character
   picker on the frame the screen opens.
-- **The settle step advances by three.** `step < 5` adds `3`, turning settle
+- The settle step advances by three. `step < 5` adds `3`, turning settle
   steps `2` / `3` / `4` into their running twins `5` / `6` / `7`.
 - **The row picker clamps.** It calls
   [`FUN_801D688C`](#fun_801d688c---shared-list-cursor-navigator) with mode
@@ -1969,7 +2006,9 @@ the latch; only a cancel with nothing latched leaves for the character picker.
 Only the spell list's running step has the swap arm; the other two cue a sound
 and return.
 
-### The page in the port
+<a id="the-page-in-the-port"></a>
+
+### Implementation in the port
 
 `engine-menus::save_subscreen::{sub15_list_source, sub15_list_len,
 sub15_frame, sub15_swap_rows}` is the record arithmetic and
@@ -1986,7 +2025,9 @@ record no longer carries is dropped.
 The rows handed over are the shown character's list in record order, and the
 second cursor's other column changes nothing the port draws.
 
-### What a reopened Status screen keeps
+<a id="what-a-reopened-status-screen-keeps"></a>
+
+### State kept by the Status screen
 
 The screen keeps the **member** and not the **page**. Closing it writes
 sub-screen `0x01`, and the driver zeroes the step on the change, so the root

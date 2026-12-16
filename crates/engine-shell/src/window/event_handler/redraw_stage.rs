@@ -22,6 +22,8 @@ pub(super) struct FrameView {
 /// One arts after-image ghost this frame draws: the body's mesh at a
 /// historical pose, uploaded textured with the ghost word's blend.
 pub(super) struct BattleGhostUpload {
+    /// The actor slot it trails.
+    pub seat: usize,
     pub mesh: UploadedVramMesh,
     pub model: Mat4,
     /// The ghost's historical position and the live body's, for the eye push.
@@ -1372,6 +1374,73 @@ pub(crate) struct ExactScratch {
     /// textured then colour), handed back after the frame stages them so
     /// the next frame's marks reuse the buffers.
     pub(super) link_marks: (Vec<LinkMark>, Vec<LinkMark>),
+    /// Each actor slot's posed textured mesh, built into in place every
+    /// frame (`tmd_to_vram_mesh_posed_placed_into`) and handed back after
+    /// its upload, so a posed body re-uses last frame's lists.
+    pub(super) posed: Vec<legaia_tmd::mesh::VramMesh>,
+    pub(super) posed_bins: legaia_tmd::mesh::NormalBins,
+}
+
+/// A battle body's scene TMD with the objects its seat does not draw this
+/// frame emptied (`battle_attach_swap::mask_tmd`), memoised by
+/// `(scene TMD index, drawn-object bits)`. Each entry names the TMD it was
+/// cut from (its object list's and its bytes' address and length) and is
+/// rebuilt when the index names another; a body draws one of a few masks, so
+/// a frame clones no TMD once each has been seen. Cleared on leaving a fight.
+#[derive(Default)]
+pub(crate) struct MaskedTmdMemo {
+    entries: std::collections::HashMap<(usize, u64), MaskedTmd>,
+}
+
+struct MaskedTmd {
+    source: [usize; 4],
+    tmd: std::rc::Rc<legaia_tmd::Tmd>,
+}
+
+impl MaskedTmdMemo {
+    /// `mask_tmd(tmd, drawn)`, the copy shared while scene TMD `tmd_idx` is
+    /// the same `(tmd, raw)`. A mask over more than 64 objects is cut fresh.
+    pub(crate) fn get(
+        &mut self,
+        tmd_idx: usize,
+        tmd: &legaia_tmd::Tmd,
+        raw: &[u8],
+        drawn: &[bool],
+    ) -> std::rc::Rc<legaia_tmd::Tmd> {
+        let cut = || {
+            std::rc::Rc::new(legaia_engine_battle::battle_attach_swap::mask_tmd(
+                tmd, drawn,
+            ))
+        };
+        // `mask_tmd` keeps the objects past the end of `drawn`, so only the
+        // objects `drawn` covers carry a bit; the length is in the key too.
+        let n = drawn.len().min(tmd.objects.len());
+        if n > 56 {
+            return cut();
+        }
+        let bits = drawn[..n]
+            .iter()
+            .enumerate()
+            .fold((n as u64) << 56, |b, (i, &d)| b | (u64::from(d) << i));
+        let source = [
+            tmd.objects.as_ptr() as usize,
+            tmd.objects.len(),
+            raw.as_ptr() as usize,
+            raw.len(),
+        ];
+        let e = self
+            .entries
+            .entry((tmd_idx, bits))
+            .or_insert_with(|| MaskedTmd { source, tmd: cut() });
+        if e.source != source {
+            *e = MaskedTmd { source, tmd: cut() };
+        }
+        std::rc::Rc::clone(&e.tmd)
+    }
+
+    pub(crate) fn clear(&mut self) {
+        self.entries.clear();
+    }
 }
 
 /// One GTE-placed NPC's recorded mesh halves (`npc_exact_place`), with the

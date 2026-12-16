@@ -72,3 +72,67 @@ fn rolling_flare_burns_on_the_tick_its_drained_word_reaches_the_threshold() {
         "burn on the tick {burn_before} -> {burn_word}"
     );
 }
+
+/// A module's store over the part pool's words `0x801C90F0` reaches a hit's
+/// burst the flight seated through the same wrapper, and misses a part the
+/// module seated straight through `FUN_80021B04`.
+#[test]
+fn a_modules_pool_store_reaches_the_running_bursts() {
+    use legaia_engine_effects::summon::SummonScene;
+    use legaia_overlay_images::summon_overlay::SummonPart;
+    let part = |record_off| SummonPart {
+        record_off,
+        model_sel: 0,
+        reserved: 0,
+        bytecode: 4..8,
+    };
+    let bytes = [0u8; 16];
+    let scene =
+        |parts: &[SummonPart]| SummonScene::spawn_parts_tagged(parts, &bytes, 0, [0; 3], 0x1000);
+    let mut world = World::new();
+    world.casting.active_summon = Some(scene(&[part(0), part(8)]));
+    world.casting.active_action_fx = vec![scene(&[part(0)])];
+    for p in world.casting.pool_parts_mut(&[0x1008]) {
+        p.state.field_78 = 7;
+    }
+    let levels =
+        |s: &SummonScene| -> Vec<u16> { s.parts.iter().map(|p| p.state.field_78).collect() };
+    let seated = levels(world.casting.active_summon.as_ref().unwrap());
+    assert_eq!(seated.len(), 2);
+    assert_eq!(seated[0], 7);
+    assert_ne!(seated[1], 7, "a straight-seated part is in no pool word");
+    assert_eq!(levels(&world.casting.active_action_fx[0]), [7]);
+}
+
+/// PROT 0946's arm 6 halts its own handles, however seated, and leaves a
+/// hit's burst running; a pool flush takes the burst and spares the direct.
+#[test]
+fn a_handle_walk_and_a_pool_flush_reach_different_parts() {
+    use legaia_engine_effects::summon::SummonScene;
+    use legaia_overlay_images::summon_overlay::SummonPart;
+    let scene = |offs: &[usize]| {
+        let parts: Vec<_> = offs
+            .iter()
+            .map(|&record_off| SummonPart {
+                record_off,
+                model_sel: 0,
+                reserved: 0,
+                bytecode: 4..8,
+            })
+            .collect();
+        SummonScene::spawn_parts_tagged(&parts, &[0u8; 16], 0, [0; 3], 0x1000)
+    };
+    let done = |s: &SummonScene| -> Vec<bool> { s.parts.iter().map(|p| p.finished).collect() };
+    let run = |walk: fn(&mut World)| {
+        let mut w = World::new();
+        w.casting.active_summon = Some(scene(&[0, 8]));
+        w.casting.active_action_fx = vec![scene(&[0])];
+        walk(&mut w);
+        let module = done(w.casting.active_summon.as_ref().unwrap());
+        (module, done(&w.casting.active_action_fx[0]))
+    };
+    let handles = run(|w| w.casting.halt_module_handles(&[0x1008]));
+    assert_eq!(handles, (vec![true, false], vec![false]));
+    let flush = run(|w| w.casting.flush_module_part_pool_sparing(&[0x1008]));
+    assert_eq!(flush, (vec![true, false], vec![true]));
+}

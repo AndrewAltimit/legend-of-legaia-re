@@ -1,11 +1,9 @@
 # Recomp differential oracle
 
-A frame-tagged differential harness between the static recomp of the retail
-game and the from-scratch engine. Both sides emit the same canonical JSONL
-state-trace shape in retail units, so a per-channel diff pinpoints the first
-frame where the engine's camera pose, player position, or an NPC's heading
-departs from retail behaviour - the measurement layer for parity work on
-story-event cameras, NPC facing, and battle-scene framing.
+The recomp differential compares the engine with a static recompilation of the original
+game. Both write the same state trace (JSONL, in retail units), and a diff per channel
+gives the first frame where the camera, the player's position or an NPC's heading
+differs. It is used for story-event cameras, NPC facing and battle framing.
 
 Four moving parts:
 
@@ -25,7 +23,7 @@ scratch directory, never in git. The synthetic fixtures in
 
 - [The recomp side](#the-recomp-side)
 - [The savestate-resume fix](#the-savestate-resume-fix)
-- [Protocol traps the client bakes in](#protocol-traps-the-client-bakes-in)
+- [Protocol details handled by the client](#protocol-details-handled-by-the-client)
 - [Canonical trace shape](#canonical-trace-shape)
 - [Capturing a recomp trace](#capturing-a-recomp-trace)
 - [Driving the game to an uncovered scene](#driving-the-game-to-an-uncovered-scene)
@@ -138,7 +136,9 @@ failed `--expect-mode` / `--expect-scene` check attaches the diagnosis to the
 error. When preflight is clean the message says so, so a genuine divergence
 is not written off as a harness problem. Both gates take `--skip-preflight`.
 
-## Protocol traps the client bakes in
+<a id="protocol-traps-the-client-bakes-in"></a>
+
+## Protocol details handled by the client
 
 Every one of these is verified against a live server; scripts that bypass
 `probe.py` re-discover them the hard way.
@@ -552,7 +552,9 @@ python3 scripts/recomp/note_diff.py /tmp/scratch/recomp_notes.jsonl \
     /tmp/scratch/engine_notes.jsonl
 ```
 
-### The unclocked-SPU trap
+<a id="the-unclocked-spu-trap"></a>
+
+### The unclocked SPU
 
 `spu_render()` in the recomp runtime is driven by the host audio pump, so a
 runtime started with `--headless` never clocks the SPU: `render_frames`

@@ -2,9 +2,9 @@
 
 Byte-level specifications for every format on the Legend of Legaia disc. Each page gives the layout, the Ghidra-traced retail function that reads the format at runtime, and the Rust parser that reimplements it. The parsers are the executable form of these specs: the extraction pipeline, the engine port and the disc patcher all read the disc through them.
 
-**Read the page for a format before writing a parser against it.** Several of these look like their standard PlayStation counterparts and are not: the TMD mesh variant uses its own magic and primitive grouping, the SEQ meta-event encoding omits MIDI's length field, and the same pack layout appears under three names.
+Read the page for a format before writing a parser for it. Several formats resemble their standard PlayStation counterparts but differ: the TMD mesh variant uses its own magic and primitive grouping, the SEQ meta-event encoding omits MIDI's length field, and the same pack layout appears under three names.
 
-New here? [`../overview.md`](../overview.md) covers the project as a whole; this page is the index into the formats. The site's [disc map](https://andrewaltimit.github.io/legend-of-legaia-re/disc-map.html) draws the whole disc as nested boxes - each ISO9660 file and each `PROT.DAT` entry sized by its sector count, coloured by format family and linked to its page here. Its data is `site/disc-map.json`, layout metadata only, written by `asset disc-map <disc.bin> --out site/disc-map.json`.
+[`../overview.md`](../overview.md) describes the project as a whole. The site's [disc map](https://andrewaltimit.github.io/legend-of-legaia-re/disc-map.html) draws the whole disc as nested boxes - each ISO9660 file and each `PROT.DAT` entry sized by its sector count, coloured by format family and linked to its page here. Its data is `site/disc-map.json`, layout metadata only, written by `asset disc-map <disc.bin> --out site/disc-map.json`.
 
 ## How the layers nest
 
@@ -46,16 +46,16 @@ flowchart TD
 | Pack | `u32 count`, `u32 word_offsets[count]`, members back to back | [`pack.md`](pack.md) | `legaia-container-formats` |
 | Sub-asset | Texture, mesh, dialog, animation, sound bank, sequence | per-format pages below | per-format crates |
 
-Two facts about this stack cause most mis-attributions:
+Two facts to keep in mind when attributing data to an entry:
 
-- **CDNAME numbers are raw TOC indices.** An extraction filename label is shifted +2 against them ([`cdname.md`](cdname.md#numbering-space)). Say which index space a number is in.
-- **A clean LZS decode proves nothing.** The ring buffer starts zeroed, so random input decodes to plausible output. Magic-check the decoded bytes ([`lzs.md`](lzs.md)).
+- CDNAME numbers are raw TOC indices. An extraction filename label is shifted +2 against them ([`cdname.md`](cdname.md#numbering-space)). Say which index space a number is in.
+- An LZS decode that finishes without error does not show that the input was LZS. The ring buffer starts zeroed, so random input decodes to plausible output. Check the decoded bytes for a magic number ([`lzs.md`](lzs.md)).
 
 The groups below follow the disc's layering, outermost first, and match the site's formats sidebar and index page: the archive, how an entry is unpacked and routed, the bundles a scene or a battle loads as a unit, single assets by kind, the static tables, and the archive entries that hold code.
 
 ## Confidence levels
 
-Every page states how solid its decode is. The label is a claim about *evidence*, not about how complete the page looks.
+Every page states the strength of the evidence behind its decode.
 
 | Level | Meaning |
 |---|---|
@@ -87,9 +87,11 @@ A page may mix levels, and the better ones rate per field rather than per page: 
 | [Standalone TIM-pack](tim-pack.md) | Confirmed | A second reader for the same pack, entered four bytes early at the `TIM_LIST` chunk header. |
 | [Field-pack](field-pack.md) | Confirmed | **Not a format.** `0x01059B84` is a `TIM_LIST` chunk header wrapping a pack of one scene's TIMs. |
 
-### One pack, two readers
+<a id="one-pack-two-readers"></a>
 
-There is **one** pack format. [`pack.md`](pack.md) reads it at offset 0 (the bare form). [`tim-pack.md`](tim-pack.md) reads it four bytes in, past a `(TIM_LIST << 24) | size` chunk header - which is what its `word_index * 4 + 4` member offset and its `marker == 0x01` test both encode. The "field-pack" is that same chunk header on a scene's texture pack. `categorize` classifies an entry by which form it is (`data_field_streaming` for chunk-headered carriers, `pack` for bare ones), so the `field_pack` and `tim_pack` classes are empty against the retail disc. The former effect bundle (`0x02018B0C`, [`effect.md`](effect.md)) is the same misreading on a type-`0x02` chunk: a pack of 29 TMDs.
+### Pack format readers
+
+There is one pack format. [`pack.md`](pack.md) reads it at offset 0 (the bare form). [`tim-pack.md`](tim-pack.md) reads it four bytes in, past a `(TIM_LIST << 24) | size` chunk header - which is what its `word_index * 4 + 4` member offset and its `marker == 0x01` test both encode. The "field-pack" is that same chunk header on a scene's texture pack. `categorize` classifies an entry by which form it is (`data_field_streaming` for chunk-headered carriers, `pack` for bare ones), so the `field_pack` and `tim_pack` classes are empty against the retail disc. The former effect bundle (`0x02018B0C`, [`effect.md`](effect.md)) is the same misreading on a type-`0x02` chunk: a pack of 29 TMDs.
 
 ## Scene and battle bundles
 
@@ -106,9 +108,9 @@ There is **one** pack format. [`pack.md`](pack.md) reads it at offset 0 (the bar
 | [summon.dat / readef.DAT](summon-readef.md) | Confirmed | Battle side-band streaming slots (extraction 893 / 894): CLUT rows, texture pages, summon actor records. |
 | [Per-scene primitive scratch](navmesh.md) | Inferred | **Negative finding.** `0x80108EA4..0x80109550` is rendering scratch, not a navmesh. |
 
-Two readings on this list are easy to get wrong:
+Notes on two of these pages:
 
-- The STR FMV overlay holds **two** tables. `0x801D0A6C` is the movie dispatch table. The nearby `0x801CAE08` window is the generic libcd directory-record cache (PsyQ `CdlFILE` records), not an FMV table.
+- The STR FMV overlay holds two tables. `0x801D0A6C` is the movie dispatch table. The nearby `0x801CAE08` window is the generic libcd directory-record cache (PsyQ `CdlFILE` records), not an FMV table.
 - World-map slot 4 is an animation bank, the same asset-type-`0x05` clip container every field scene carries. It is not a vertex pool and not a coastline wireframe ([`world-map-overlay.md`](world-map-overlay.md)).
 
 ## Textures and models
@@ -155,7 +157,7 @@ The dispatch chain *into* these files is fully traced. The per-scene `.dpk` is a
 
 ## Static tables
 
-Tables that live in `SCUS_942.54` rodata or in an overlay's data segment. They are contiguous data rather than disc assets, so they decode without a container walk, and each is byte-pinned against its image.
+Tables that live in `SCUS_942.54` rodata or in an overlay's data segment. They are contiguous, so no container has to be walked to read them, and each is checked byte for byte against its image.
 
 | Page | Confidence | Where | What it covers |
 |---|---|---|---|
@@ -185,7 +187,7 @@ The slot-B band shape and extent are Confirmed; the end of the topmost spawn rec
 
 ## The port's own formats
 
-Formats the port defines rather than decodes. They carry no disc bytes, so they have no confidence level: the page is the specification.
+Formats defined by the port. They contain no disc data and have no confidence level, because the page is the specification.
 
 | Page | What it covers |
 |---|---|

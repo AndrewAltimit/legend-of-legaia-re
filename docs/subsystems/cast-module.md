@@ -1,37 +1,29 @@
 # Cast modules: the slot-B summon and capture-class band
 
-Every summon and every capture-class cast (Seru capture, the item-capture
-Amulet, the boss cinematic specials) runs its choreography from its own small
-overlay program, a **cast module**. The 64 modules are PROT entries
-`0903..=0966`. The battle overlay (PROT 0898) pages one into the side overlay
-window "slot B" at `0x801F69D8` and re-enters it every frame until it reports
-done. A module owns the cast's phase machine, its camera, its particle
-spawns, its voice cue and its damage constants, so anything that edits or
-ports a special attack ends up here.
+Every summon and every capture-class cast (Seru capture, the item-capture Amulet, the boss specials) runs its choreography from its own small overlay program, a **cast module**. The 64 modules are PROT entries `0903..=0966`. The battle overlay (PROT 0898) loads one into the side overlay window, "slot B" at `0x801F69D8`, and calls it every frame until it reports that it is done.
 
-This page is the map: what a module is, the band at a glance and how an
-action reaches a module. The anatomy, damage, routines, per-module notes,
-camera, voice and port each have their own page under
-`docs/subsystems/cast-module/`:
+A module holds the cast's phase machine, its camera moves, its particle spawns, its voice cue and its damage constants. Any edit or port of a special attack therefore has to change the module.
+
+This page covers what a module is, the list of modules, and how an action reaches one. The details are on their own pages under `docs/subsystems/cast-module/`:
 
 | Page | Covers |
 |---|---|
-| [Image anatomy, the phase machine and the tick ABI](cast-module/anatomy.md) | How a module image is laid out, the `ctx+0x279` phase machine and what a tick is handed. |
+| [Image anatomy, the phase machine and the tick ABI](cast-module/anatomy.md) | How a module image is laid out, the `ctx+0x279` phase machine and what a tick reads. |
 | [Damage](cast-module/damage.md) | Baked per-hit powers, the clamp shapes, row sweeps and the hit tint. |
 | [Hit draws, owners and stat writers](cast-module/damage-draws.md) | The draws a recording names, staged caster clips, one owner per hit, stat-block writers and cure tiers. |
 | [Routine catalogue](cast-module/routine-catalogue.md) | Every routine in the band by kind: stagers and the tick bodies with full ports. |
 | [Trampoline-arm and phase-chain bodies](cast-module/routine-catalogue-bodies.md) | The fourteen trampoline-arm bodies and fourteen phase-chain bodies. |
-| [Notes: Theeder, Vera and Gizam (PROT 0904..0906)](cast-module/notes-seru.md) | The strike-turns-the-seat rule the Seru casts share, and PROT 0904 to 0906. |
+| [Notes: Theeder, Vera and Gizam (PROT 0904..0906)](cast-module/notes-seru.md) | How a strike turns the seat it hits, and PROT 0904 to 0906. |
 | [Notes: Nighto to Swordie and the arm holds (PROT 0907..0913)](cast-module/notes-seru-late.md) | PROT 0907 to 0910 and the arm holds of 0911 to 0913. |
 | [Notes: body-paced directors, the shatter and instant kills](cast-module/notes-directors.md) | Directors paced on a body's clip, the shatter effect on monsters and instant-kill records. |
-| [Notes: Aluru, Slippery, the flute and summon holds](cast-module/notes-summon-holds.md) | PROT 0916, 0920 and 0925, summon countdown holds, the side-band poll arm and the 0918 / 0922 / 0927 directors. |
-| [Notes: summon-creature directors](cast-module/notes-summon-creatures.md) | The evolved and high summons whose creature the module directs. |
-| [Notes: summon spawns, stagers and close-ups](cast-module/notes-summon-spawns.md) | The summon directors' spawn calls, Horn's stager and ring, Ozma's close-up and the band's release. |
-| [Notes: monster casts (PROT 0935..0964)](cast-module/notes-enemy-casts.md) | Power Up, Windhash, Kiss of Death, Bloody Horns, Earthquake, Element Change and Stone Circle. |
+| [Notes: Aluru, Slippery, the flute and summon holds](cast-module/notes-summon-holds.md) | The countdown holds and stream poll the summons share, then PROT 0916, 0918, 0920, 0922, 0924, 0925 and 0927. |
+| [Notes: summon-creature directors](cast-module/notes-summon-creatures.md) | What the evolved and high summons share, then one section per creature. |
+| [Notes: summon spawns, stagers and close-ups](cast-module/notes-summon-spawns.md) | How the summon directors create effects, then Horn, Gilium, Palma, Mule and Juggernaut. |
+| [Notes: monster casts (PROT 0935..0964)](cast-module/notes-enemy-casts.md) | Rules the monster casts share, then Power Up, Windhash, Kiss of Death, Bloody Horns, Earthquake, Element Change and Stone Circle. |
 | [Notes: enemy cell stagers and late monster casts](cast-module/notes-enemy-casts-late.md) | The enemy cells' stagers, Cross Beam, Scythe Wind, Chaos Flare, Fatal Decision, Terror Scream, Death Game and Evil Seru Magic. |
-| [The module owns the camera](cast-module/camera.md) | The two camera kernels, the summon-band camera and the capture band's spawns. |
-| [The capture-band camera](cast-module/camera-capture-band.md) | Capture-band framings, row sweeps and the split's names. |
-| [Capture-band camera arms and bodies](cast-module/camera-capture-band-arms.md) | Ribbons, the impact selector, drain-paced arms, walking bodies and what outlives the body. |
+| [Camera](cast-module/camera.md) | The two camera kernels, the summon-band camera and the capture band's spawns. |
+| [The capture-band camera](cast-module/camera-capture-band.md) | Capture-band framings, row sweeps and the names of the split casts. |
+| [Capture-band camera arms and bodies](cast-module/camera-capture-band-arms.md) | One section per cast: Thunder Storm, the Delilas casts, Koru's bodies and Doomsday. |
 | [The cast voice (CD-XA)](cast-module/cast-voice.md) | The cue dispatcher every module calls and the per-module cue census. |
 | [What the port runs](cast-module/port.md) | How both hosts run the band, and the creature seat. |
 | [The port's presentation calls](cast-module/port-presentation.md) | The presentation calls the port makes for each module. |
@@ -75,20 +67,17 @@ Related pages:
 
 The spell-table side of the capture-class index is on
 [spell-table.md](../formats/spell-table.md#capture-class-module-index-prot-09350966).
-The three Delilas signature modules are the fully decoded exemplars: PROT
+The three Delilas signature modules are the fully decoded examples: PROT
 **958** (Blazing Slash `0x79`, Gi), **959** (Megaton Press `0x7A`, Che) and
 **960** (Plasma Strike `0x7B`, Lu).
 
-Module addresses below are VAs at the slot-B base, or file offsets with
-`VA = 0x801F69D8 + off`. Because every image shares the base, an offset or VA
-is meaningless without its module.
+Module addresses below are VAs at the slot-B base, or file offsets with `VA = 0x801F69D8 + off`. Every image shares the base, so an address always needs its module beside it.
 
 ## How an action reaches a module
 
 <a id="the-entry-tables-and-where-the-addresses-live"></a>
 
-A module is a **library, not a program**: nothing inside it names its own
-entry points. No entry VA appears in any extracted image as a word, a
+Nothing inside a module names its own entry points. No entry VA appears in any extracted image as a word, a
 `lui`+`addiu` pair or a `jal` / `j` target (five-form sweep,
 `scripts/ghidra-analysis/find-address-word-refs.py`) except inside PROT 0898,
 where they are fixed at link time. Each module has two callable routines, a
@@ -120,20 +109,15 @@ the module via `FUN_8003EC70(record[+1] + 0x28)`; a summon pages with
 `id - 0x79`. Both arguments index the TOC at `+0x381`, which is the same
 entry the tables below reach.
 
-Phase `0x70` re-enters the module's tick **every frame and advances only when
-the tick returns zero**. There is no timer and no bail-out, so a module phase
-whose exit gate can never pass is a softlock
+Phase `0x70` calls the module's tick every frame and advances only when the tick returns zero. There is no timeout, so a module phase whose exit gate can never pass is a softlock
 ([re-do-not-re-walk.md](../reference/re-do-not-re-walk.md)).
 
-While a module is resident, the word at `0x801F69D8` is the module's own
-word 0. That is a third meaning for an address the corpus maps twice already
-(PROT 0900's jump-table head, and the world-map band's `FUN_801F69D8`). A
-probe watching it sees `0x001000E2` when slot B is empty (the bytes 0898's own
-image holds there), then the module's word 0 at paging. Word 0 is **not** an
-entry VA: it is arm 0 of the head jump table where the image has one, and the
-first instruction where it does not.
+While a module is resident, the word at `0x801F69D8` is the module's own word 0. Two other overlays use the same address (PROT 0900's jump-table head, and the world-map band's `FUN_801F69D8`). A probe watching it sees `0x001000E2` when slot B is empty (the bytes 0898's own
+image holds there), then the module's word 0 at paging. Word 0 is not an entry VA. It is arm 0 of the head jump table where the image has one, and the first instruction where it does not.
 
-### The three tables in PROT 0898
+### Tables in PROT 0898
+
+<a id="the-three-tables-in-prot-0898"></a>
 
 | Table | Dispatcher | Index | Entry it reaches | Battle-SM call sites |
 |---|---|---|---|---|
@@ -183,11 +167,10 @@ from that image's own bytes and from no other image: all 64 stager rows, all
 [`static-overlays.toml`](../../crates/asset/data/static-overlays.toml) rest on
 that test, which needs only the disc.
 
-A module's entry can sit a few instructions **above** its prologue, where the
+A module's entry can sit a few instructions above its prologue, where the
 routine materialises the battle ctx `0x8007BD24` and the frame-delta scalar
 `0x1F800393` before setting up the frame. PROT 0946 and 0953 both enter at
-`0x801F69FC` with the prologue at `0x801F6A0C`. The table is the authority,
-not a prologue scan.
+`0x801F69FC` with the prologue at `0x801F6A0C`. Take the entry from the table and not from a prologue scan.
 
 ### Capture-class trampolines
 
@@ -230,7 +213,7 @@ the PROT entry alone runs the wrong one for the cell's other ids.
 | 964 (`cast_element_change`) | `0x801F8E3C` | `0xAF` -> `0x801F88EC`, `0xB0`..`0xB2` -> `0x801F69D8` |
 | 965 (`cast_doomsday`) | `0x801F7B1C` | `0xB6` -> `0x801F69D8` |
 
-Two arm maps read against the grain of their `beq` chains. PROT 0940's `0x50`
+Two arm maps are easy to misread from their `beq` chains. PROT 0940's `0x50`
 and `0xAE` both reach `0x801F78B8` (the `beq` at `0x801F825C` and the `bne` at
 `0x801F8288` land on the same `jal`). PROT 0964's second body is reached by a
 **range** test (`slti v1, 0xaf` then `slti v1, 0xb3` at `0x801F8E88` /
@@ -243,10 +226,10 @@ trampoline's own `jal` set.
 
 <a id="a-body-va-is-not-a-key---only-entry-body-is"></a>
 
-**A body VA is not a key; only `(entry, body)` is.** Six trampolines send an
+**Body addresses are not unique.** A body is identified only by the pair `(entry, body)`, its owning entry and its VA. Six trampolines send an
 id to `0x801F69D8`, the load base itself: PROT 0956, 0960, 0961, 0962, 0964
 and 0965. Those are six different routines, each its own image's word 0.
-`0x801F6A20` is PROT 0951's Chaos Flare *and* PROT 0963's only arm.
+`0x801F6A20` is both PROT 0951's Chaos Flare and PROT 0963's only arm.
 `0x801F6A04` is an arm in PROT 0941, 0943 and 0944, frame-matching at three
 different sizes (2312 B, 1264 B, 2668 B). On the summon side, five VAs cover
 the eleven player-Seru arms, and `0x801F69D8` alone is the arm for six of them
@@ -254,7 +237,9 @@ the eleven player-Seru arms, and `0x801F69D8` alone is the arm for six of them
 dispatcher, a damage-shape lookup, a port tag) carries the owning entry beside
 the VA.
 
-#### PROT 0955 is a six-spell cell
+#### PROT 0955
+
+<a id="prot-0955-is-a-six-spell-cell"></a>
 
 `0x801F92A4` is the one trampoline that dispatches through a jump table. It
 bounds `id - 0x60` with `sltiu 0x14` and indexes the module's **head table**,
@@ -302,22 +287,24 @@ Every routine in the band is one of the two PROT 0898 names per module (tick, st
 
 Per-module notes, grouped by family:
 
-- [Module notes: Theeder, Vera and Gizam (PROT 0904..0906)](cast-module/notes-seru.md) - the strike-turns-the-seat rule the Seru casts share, and PROT 0904 to 0906.
+- [Module notes: Theeder, Vera and Gizam (PROT 0904..0906)](cast-module/notes-seru.md)  - how a strike turns the seat it hits, and PROT 0904 to 0906.
 - [Module notes: Nighto to Swordie and the arm holds (PROT 0907..0913)](cast-module/notes-seru-late.md) - PROT 0907 to 0910 and the arm holds of 0911 to 0913.
 - [Module notes: body-paced directors, the shatter and instant kills](cast-module/notes-directors.md) - directors paced on a body's clip, the shatter effect on monsters and instant-kill records.
-- [Module notes: Aluru, Slippery, the flute and summon holds](cast-module/notes-summon-holds.md) - PROT 0916, 0920 and 0925, summon countdown holds, the side-band poll arm and the 0918 / 0922 / 0927 directors.
-- [Module notes: summon-creature directors](cast-module/notes-summon-creatures.md) - the evolved and high summons whose creature the module directs.
-- [Module notes: summon spawns, stagers and close-ups](cast-module/notes-summon-spawns.md) - the summon directors' spawn calls, Horn's stager and ring, Ozma's close-up and the band's release.
-- [Module notes: monster casts (PROT 0935..0964)](cast-module/notes-enemy-casts.md) - Power Up, Windhash, Kiss of Death, Bloody Horns, Earthquake, Element Change and Stone Circle.
+- [Module notes: Aluru, Slippery, the flute and summon holds](cast-module/notes-summon-holds.md)  - the countdown holds and stream poll the summons share, then PROT 0916, 0918, 0920, 0922, 0924, 0925 and 0927.
+- [Module notes: summon-creature directors](cast-module/notes-summon-creatures.md)  - what the evolved and high summons share, then one section per creature.
+- [Module notes: summon spawns, stagers and close-ups](cast-module/notes-summon-spawns.md)  - how the summon directors create effects, then Horn, Gilium, Palma, Mule and Juggernaut.
+- [Module notes: monster casts (PROT 0935..0964)](cast-module/notes-enemy-casts.md)  - rules the monster casts share, then Power Up, Windhash, Kiss of Death, Bloody Horns, Earthquake, Element Change and Stone Circle.
 - [Module notes: enemy cell stagers and late monster casts](cast-module/notes-enemy-casts-late.md) - the enemy cells' stagers, Cross Beam, Scythe Wind, Chaos Flare, Fatal Decision, Terror Scream, Death Game and Evil Seru Magic.
 
-## The module owns the camera
+## Camera
 
-Neither band's tick state calls a framing case of the action SM: the camera is the module's, moved with two kernels.
+<a id="the-module-owns-the-camera"></a>
 
-- [Cast modules: the module owns the camera](cast-module/camera.md) - the two camera kernels, the summon-band camera and the capture band's spawns.
-- [Cast modules: the capture-band camera](cast-module/camera-capture-band.md) - capture-band framings, row sweeps and the split's names.
-- [Cast modules: capture-band camera arms and bodies](cast-module/camera-capture-band-arms.md) - ribbons, the impact selector, drain-paced arms, walking bodies and what outlives the body.
+Each module moves the camera itself, with two kernels. Neither band's tick state calls a framing case of the action SM.
+
+- [Cast modules: camera](cast-module/camera.md) - the two camera kernels, the summon-band camera and the capture band's spawns.
+- [Cast modules: the capture-band camera](cast-module/camera-capture-band.md) - capture-band framings, row sweeps and the names of the split casts.
+- [Cast modules: capture-band camera arms and bodies](cast-module/camera-capture-band-arms.md)  - one section per cast: Thunder Storm, the Delilas casts, Koru's bodies and Doomsday.
 
 ## The cast voice (CD-XA)
 
@@ -329,8 +316,7 @@ Near its head every module calls the cue dispatcher `FUN_8004FCC8`.
 
 <a id="what-of-the-choreography-is-data-and-what-is-code"></a>
 
-A signature cast is half data. Its particle layer is a record in the format a
-player art already names by id. Its lift and camera are module instructions.
+A signature cast's particle layer is data, in the record format that a player art already names by id. Its lift and camera are module instructions.
 
 **The spawn layer is data.** Each module reaches the pool spawner
 `FUN_80050ED4` from hardcoded `jal` sites, and at each one `a2` is a constant
@@ -375,14 +361,15 @@ confirm gates and the victim's `+0x1F1` reaction map. The camera is a
 `ctx+0x279` phase arm. A spawn record is passed
 `(world_pos, src_pos, record, scale)` and can express neither.
 
-So reskinning a signature move's **fire** is a data edit the art path can
-drive: duplicate the parameter block into overlay-resident space and repoint
+Reskinning a signature move's fire is therefore a data edit the art path can drive: duplicate the parameter block into overlay-resident space and repoint
 one `0x801F6324` id at it. No id is free, so an alias group must be split or
 an existing id retargeted, and only about 131 contiguous bytes of slack exist.
 Its lift and camera live in the module's phase machine, reachable only through
 the capture-class `0x63` action arm, so a full reskin is a module edit.
 
-## What the port runs
+## Port coverage
+
+<a id="what-the-port-runs"></a>
 
 Both hosts (native `play-window` and the browser play page) run the band from the same kernels.
 

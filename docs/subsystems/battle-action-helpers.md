@@ -1,6 +1,6 @@
 # Battle action helper functions
 
-The battle action state machine `FUN_801E295C` ([battle-action.md](battle-action.md)) owns the order of a turn, but almost none of its arithmetic. Range tests, damage rolls, the escape roll, AI picks, effect and summon spawns, camera framings, voice cues and target scans all live in helper routines it calls, or that run beside it each frame. This page is the reference for those helpers: what each one reads and writes, the constants it carries, and where the Rust port keeps it.
+The battle action state machine `FUN_801E295C` ([battle-action.md](battle-action.md)) sets the order of a turn but leaves most of the arithmetic to helper functions. Range tests, damage rolls, the escape roll, AI picks, effect and summon spawns, camera framings, voice cues and target scans all live in helper routines it calls, or that run beside it each frame. This page is the reference for those helpers: what each one reads and writes, the constants it carries, and where the Rust port keeps it.
 
 Most helpers are resident in the **battle overlay**, PROT entry 0898 (extraction index), loaded at base `0x801CE818`. A few are in the main executable `SCUS_942.54` (addresses `0x8001xxxx..0x8006xxxx`). Terms used throughout:
 
@@ -69,7 +69,7 @@ Several `0x801Fxxxx` addresses on this page were once described from mis-based d
 
 ### `FUN_8004E2F0` - battle range / reach metric
 
-Called from states `0x14`, `0x16`, `0x19` (the attack chain) and from the anim tick's root-motion gate (`FUN_80047430`). Returns a 16-bit distance metric; `0` means "in range". From the disassembly (`ghidra/scripts/funcs/8004e2f0.txt`):
+This routine measures whether an attacker has reached its target. It returns a 16-bit distance metric, and `0` means "in range". States `0x14`, `0x16`, `0x19` (the attack chain) and the anim tick's root-motion gate (`FUN_80047430`) call it. From the disassembly (`ghidra/scripts/funcs/8004e2f0.txt`):
 
 ```text
 if DAT_8007BD71 != 0xFF or either slot >= 8: return 1
@@ -95,11 +95,11 @@ Port: `legaia_engine_battle_vm::battle_action::motion::range_metric`, assembled 
 
 ### `FUN_80042558` - per-frame stat aggregator
 
-Despite the name it does not run per frame: its callers are scene entry, menu item / magic use, equip changes and field-VM op `0x3B`, and none is in the battle overlay.
+This routine rebuilds a character's stats and ability bits from its equipment. Despite the name it does not run per frame: its callers are scene entry, menu item / magic use, equip changes and field-VM op `0x3B`, and none is in the battle overlay.
 
 SCUS-resident. `FUN_801E295C` does not call it, but reads the ability bitmask it maintains: 4 x u32 at `0x80074358..0x80074368`, OR-aggregated from each character record's `+0xF4..0x100` block.
 
-- State `0x28` cuts MP cost by half (bit `0x20`, `cost - cost>>1`) or by a quarter (bit `0x10`, `cost - cost>>2`). `0x20` wins when both are set.
+- State `0x28` cuts MP cost by half (bit `0x20`, `cost - cost>>1`) or by a quarter (bit `0x10`, `cost - cost>>2`). `0x20` takes precedence when both are set.
 - States `0x1E` (attack drift) and `0x46` (spirit-arts HP bar) read record bits `0x100` / `0x200` for impact-magnitude scaling.
 
 The SM reaches the bits as `*(uint *)(((byte)(&DAT_8007BD10)[ctx[+0x13]] - 1) * 0x414 + -0x7FF7B804)`, which is the active character's record at `0x80084708 + (party_id - 1) * 0x414 + 0xF4`.
@@ -121,7 +121,7 @@ Scope: the routine touches only the character record. It does not write the batt
 
 ### `FUN_801E752C` - per-round status DoT ticker
 
-Not an SM state. The round driver `FUN_801D0748` calls it once per round (flow state `0x14`, gated on the round counter `ctx[+0x28A] != 0`, so the first round never ticks). It applies the Venom / Toxic HP drains off the `+0x16E` status bits, and the same walk pays the Life Grail / Magic Grail per-round recoveries for party slots.
+Venom and Toxic drain HP once per round. The round driver `FUN_801D0748` calls the ticker (flow state `0x14`, gated on the round counter `ctx[+0x28A] != 0`, so the first round never ticks); it is not a state of the action SM. It applies the drains off the `+0x16E` status bits, and the same walk applies the Life Grail / Magic Grail per-round recoveries for party slots.
 
 Arithmetic, caps and the never-kill clamp: [battle-formulas.md](battle-formulas.md#per-round-status-dot-ticker---fun_801e752c). Port: `engine-battle-vm::status_effects::toxic_tick_damage` / `venom_tick_damage` (`StatusEffectTracker::tick_actor`).
 
@@ -138,7 +138,9 @@ Two sibling damage kernels that resolve one hit. Each draws an attacker roll and
 
 Stat fields, the finisher stage list, the per-spell module census and the engine mirror (`damage_finish::bypass_party_resist`) are in [battle-formulas.md § Summon-magic damage roll](battle-formulas.md#summon-magic-damage-roll---fun_801dd0ac). See `ghidra/scripts/funcs/overlay_battle_action_801dd4b0.txt` / `_801dd6b4.txt`.
 
-### The queued-magic follow-up guard (`FUN_801F3C34`)
+### Queued-magic follow-up guard (`FUN_801F3C34`)
+
+<a id="the-queued-magic-follow-up-guard-fun_801f3c34"></a>
 
 State `0x36` calls this once per summon / Seru-magic return-from-fade (`jal 0x801f3c34` at `0x801E4CB8`, the SM's only reference to it).
 
@@ -156,7 +158,9 @@ Its sibling **`FUN_801F3D3C`** is the installer that seeds the latch the guard r
 Port: `legaia_engine_battle_vm::move_no_effect_guard`. State `0x36`'s settle body calls it (`battle_action::summon`) with the caster's spell list from `BattleActionHost::caster_spell_list`, which `World` answers from the character record. Every player Seru cast writes the `0x801F6960` / `0x801F6964` latch pair it reads. The debuff magnitudes are in [battle-formulas.md](battle-formulas.md#seru-magic-side-effects---the-element-debuffs-fun_801f3d3c--the-finisher-switch).
 
 <a id="the-0x16e-status-word---one-bit-map-two-port-representations"></a>
-### The `+0x16E` status word
+### `+0x16E` status word
+
+<a id="the-0x16e-status-word"></a>
 
 Most scans on this page read one actor halfword. The bits are pinned individually by the HUD icon selector `FUN_8002C2E4`, whose priority ladder tests them in order, and by the appliers that set them ([writer inventory](battle.md#the-0x16e-status-halfword---retail-writer-inventory)).
 
@@ -179,11 +183,17 @@ Three masks are read as units:
 - `0x0F80` is what taking damage clears.
 - `0x0404` is the whole-actor inert test.
 
-There is **no KO bit**. A dead actor is one whose `+0x14C` is zero, which is why every consumer pairs the word with the liveness halfword.
+There is **no KO bit**. A dead actor is one whose `+0x14C` is zero, so every reader tests the liveness halfword together with this word.
 
-The port holds the same conditions twice. `BattleActor::field_flags` is the raw word (the cast band ORs its debuff bits straight in), and the status tracker holds a typed instance list the turn loop reads. `World::raw_status_word` composes them: the typed list packs through `status_effects::pack_display_flags`, whose bit map is this table, and the raw word ORs in unchanged. A consumer that wants retail's word therefore gets every bit either half carries, including the delegation group the typed list has no kind for.
+The port holds the same conditions in two places. `BattleActor::field_flags` is the raw word (the cast band ORs its debuff bits straight in), and the status tracker holds a typed instance list the turn loop reads. `World::raw_status_word` composes them: the typed list packs through `status_effects::pack_display_flags`, whose bit map is this table, and the raw word ORs in unchanged. The result carries every bit either half holds, including the delegation group the typed list has no kind for.
 
-Every port reader of `+0x16E` takes that composed word, since retail reads the halfword whole everywhere: the monster and turn pickers' `0x380` arms, the Counterattack roll, the Auto fill's Stone / Numb veto (`0x801F04FC`), the seed's retarget gate (`0x801E2C8C`), the victory re-pick's `0x404` test, the win pose's status tier (`0x8004E828`), the HUD's gauge colour and status element (`FUN_80046A20`, `FUN_8002C2E4`), the limb dimming in the per-actor draw `FUN_80048A08`, and the cast modules' seat view. A reader of one half alone missed a Confuse the tracker held or a Curse a cast wrote; the retail differentials hold each of them to the whole word ([retail-kernel-differential](../tooling/retail-kernel-differential.md)).
+Every port reader of `+0x16E` takes the composed word, because retail always reads the halfword whole. Reading one half alone would miss a Confuse the tracker holds or a Curse a cast wrote. The retail differentials compare each reader on the whole word ([retail-kernel-differential](../tooling/retail-kernel-differential.md)). The readers are:
+
+- the monster and turn pickers' `0x380` arms and the Counterattack roll;
+- the Auto fill's Stone / Numb veto (`0x801F04FC`) and the seed's retarget gate (`0x801E2C8C`);
+- the victory re-pick's `0x404` test and the win pose's status tier (`0x8004E828`);
+- the HUD's gauge colour and status element (`FUN_80046A20`, `FUN_8002C2E4`) and the limb dimming in the per-actor draw `FUN_80048A08`;
+- the cast modules' seat view.
 
 ### `FUN_801F45A4` - per-round status-`0x400` waker
 
@@ -200,9 +210,11 @@ A different body was once documented at this address from the mis-based `overlay
 - It applies the AP-boost bits (`+0x200` / `+0x100`) to `actor[+0x170]` and clamps it at 100 (`0x64`), the same adjust-and-clamp the `0x50` Done arm performs.
 - It clears `actor[+0x16E]` bits, resets brightness / screen globals, and ends in a per-actor jump-table dispatch keyed on `actor[+0x1D]`.
 
-### The escape roll (`FUN_801E791C`)
+### Escape roll (`FUN_801E791C`)
 
-Called by state `0x64` to decide a retail flee. It writes `_DAT_8007726C`, the battle-message source pointer states `0x64` / `0x65` test: `ctx + 0x159` ("escaped" text) on success, `ctx + 0x189` ("couldn't escape") on failure. From `ghidra/scripts/funcs/overlay_battle_action_801e791c.txt`:
+<a id="the-escape-roll-fun_801e791c"></a>
+
+State `0x64` calls this roll to decide whether the party escapes. It writes `_DAT_8007726C`, the battle-message source pointer that states `0x64` / `0x65` test: `ctx + 0x159` ("escaped" text) on success, `ctx + 0x189` ("couldn't escape") on failure. From `ghidra/scripts/funcs/overlay_battle_action_801e791c.txt`:
 
 ```text
 party_score = Σ_party  (SPD*3)>>1 + (maxHP - curHP)>>4    ; actor +0x164 / +0x14E / +0x14C
@@ -219,17 +231,17 @@ FAIL iff  !(_DAT_8007BAC0 & 0x100)
 
 **Ability bits.** Both are read from the *living* party members' second accessory-passive word (character record `+0xF8`): bit 52 = passive `0x34` **Escape Boost** (Chicken Heart, roll x1.5), bit 55 = passive `0x37` **Great Escape** (Chicken King). See the [accessory-passive table](../formats/accessory-passive-table.md).
 
-**"Assured" describes the compare, not the outcome.** The Great Escape bit forces the party roll equal to the enemy roll (`0x801E7AF0`), so the compare cannot fail. The scripted-fight flag `ctx[+0x287]` is tested after that (`0x801E7B14`) and still blocks the flee. That is why Chicken King is "assured escape (non-boss)".
+The "assured" escape refers only to the comparison. The Great Escape bit forces the party roll equal to the enemy roll (`0x801E7AF0`), so the compare cannot fail. The scripted-fight flag `ctx[+0x287]` is tested after that (`0x801E7B14`) and still blocks the flee. That is why Chicken King is "assured escape (non-boss)".
 
 **Forced flee.** The battle flag `_DAT_8007BAC0 & 0x100` forces the flee outright. It bypasses even `ctx[+0x287]` and skips the "No. of Escapes" Records counter (`_DAT_800846A8`) the normal success path increments. The bit is folded inside the party loop, once per living member (`0x801E7978`, the `s1 = 2` store at `0x801E7A14`).
 
-**Both ctx inputs are written at battle setup, not by the roll.**
+Both ctx inputs are written at battle setup.
 
 - `ctx[+0x287]` is the [scripted-fight flag](#the-scripted-fight-flag-ctx0x287-and-the-defeat-latch-ctx0x288). The SCUS battle-setup routine `FUN_800513F0` latches it in its first instructions: `ctx[+0x287] = (DAT_8007BD60 >> 5) & 4`, i.e. bit `0x80` of the battle-flags byte `DAT_8007BD60` (the byte state `0x5A` masks with `&= 0x7F`). A scripted "can't run" fight sets it to `4` at load (`0x801E5058` reads it; see `ghidra/scripts/funcs/800513f0.txt`).
 - `ctx[+0x291]` is a **latch** of `ctx[+0x290]`. The SM's state-`0x00` action-begin does `ctx[+0x291] = ctx[+0x290]`, then clears `+0x290` (`0x801E2B38`).
 - `ctx[+0x290]` is written by the formation-setup routine `FUN_80051D84`: `1` under a monster-id-range test (back attack), or `2` on a `func_0x80056798()` roll (pre-emptive strike). See `ghidra/scripts/funcs/80051d84.txt`.
 
-So `ctx[+0x291] == 2` is a per-formation flag that reaches the same forced-tie store as Great Escape, with the same caveat. The roll never compares against `1`: a back attack costs the party its round-one initiative keys and nothing else. Because the latch runs **every round**, round two's pass copies the `+0x290` that round one cleared, so a pre-emptive strike's unfailable compare lasts one round. An engine that stores the latch and never reads it back disables pre-emptive-strike escapes entirely.
+`ctx[+0x291] == 2` is therefore a per-formation flag that reaches the same forced-tie store as Great Escape, with the same caveat. The roll never compares against `1`; a back attack only removes the party's initiative keys in round one. The latch runs every round, so round two's pass copies the `+0x290` that round one cleared, and a pre-emptive strike guarantees the escape for one round only. An engine that stores the latch and never reads it back disables pre-emptive-strike escapes.
 
 **Flee staging.** On success the routine also stages the scene (`0x801E7B98..0x801E8030`):
 
@@ -239,7 +251,7 @@ So `ctx[+0x291] == 2` is a per-formation flag that reaches the same forced-tie s
 - The live camera is snapped to yaw `0xF00`, TR `(0, 0x600, 0x2000)`, focus at the origin. `FUN_801D829C` tweens it over `0x30` frames to the reverse angle: yaw `0x800`, TR `(0, 0x600, 0)`, focus on the regrouped party. Nothing re-frames it before the battle ends.
 - Every party slot's walk record, bank entry `1`, has its eight cue slots zeroed (`0x801E7D68..0x801E7D80`), so the run off stage sounds no steps. PROT 0925's flute flee does the same (`0x801F7600..0x801F7618`). The record stays cleared for the rest of the battle.
 
-Port: `engine-battle-vm::battle_formulas::escape_roll` (+ `escape_party_score` / `escape_enemy_score` / `EscapeFlags`), rolled live by `World::roll_battle_escape` on the run band's `0x64` pass, the arm's first call as retail's (`jal 0x801E791C` at `0x801E57C8`, `BattleActionHost::roll_escape`). The staging is `World::stage_party_flee` and the shot is `BattleCamera::arm_escape_shot`. One port difference: it stages only the members still standing (a downed one stays where it fell). The success arm counts the flee as retail does (`World::count_battle_escape`).
+Port: `engine-battle-vm::battle_formulas::escape_roll` (+ `escape_party_score` / `escape_enemy_score` / `EscapeFlags`), rolled live by `World::roll_battle_escape` on the run band's `0x64` pass, as the arm's first call, like retail's (`jal 0x801E791C` at `0x801E57C8`, `BattleActionHost::roll_escape`). The staging is `World::stage_party_flee` and the shot is `BattleCamera::arm_escape_shot`. The port differs in one point: it stages only the members still standing, and a downed one stays where it fell. The success arm counts the flee as retail does (`World::count_battle_escape`).
 
 ## AI and turn budget
 
@@ -259,7 +271,9 @@ Who consumes the `0x380` group:
 
 None of these chooses an action for a delegated **party** member, and the round driver `FUN_801D0748` routes party slots to the command menu with no `0x380` test. The party-side pick is made by `FUN_801F0450`'s delegated arm, which keys on the character record's Rage bit rather than on `0x380` (see [below](#fun_801f0450---the-auto-arts-combo-assembler)). The separate auto-fight block in `FUN_801EED1C` keys on roster **character id 4**, not on `0x380`: it drives the AI companion, not a Rage delegate.
 
-#### The AI companion pick in `FUN_801EED1C`
+#### AI companion choice in `FUN_801EED1C`
+
+<a id="the-ai-companion-pick-in-fun_801eed1c"></a>
 
 `FUN_801EED1C`'s `(&DAT_8007BD10)[slot] == 4` block indexes the live character record `(id-1)*0x414 + 0x800847FC`. `DAT_8007BD10[slot]` is byte-confirmed `01 02 03` = Vahn / Noa / Gala in the `evil_medallion_rage_battle` state, so id 4 is the fourth roster character, Terra.
 
@@ -305,10 +319,10 @@ flowchart TD
 2. loops (`0x801F05C4..0x801F06CC`): stop on `rand() % 7 == 0`, else draw `record[+0x186 + rand() % count]` from the learned-arts list (`record[+0x185]` count);
 3. discards a draw under the per-character floor (`6` for roster id `2`, `4` otherwise), else stores `id + 0x1B`, up to fifteen entries.
 
-One delegated pick is observed in the library (`evil_medallion_rage_battle`; disc + library gated test `rage_delegated_pick`). Exactly the Evil Medallion wearer carries `+0x16E & 0x380 == 0x380` (the other party slots read `+0x16E == 0`), with category `+0x1DE == 3` and the `+0x1DF` stream `[0x22,0x26,0x25,0x22,0x21]`. That is learned arts `7, 11, 10, 7, 6`, all at or above either floor and drawn with replacement, which is this loop's output shape. In that state the **actor** struct's `+0xF8` bit `0x2000` is set on every party slot, so on the actor it is not the discriminator; the gate reads the character record.
+One delegated pick is observed in the library (`evil_medallion_rage_battle`; disc + library gated test `rage_delegated_pick`). Only the Evil Medallion wearer carries `+0x16E & 0x380 == 0x380` (the other party slots read `+0x16E == 0`), with category `+0x1DE == 3` and the `+0x1DF` stream `[0x22,0x26,0x25,0x22,0x21]`. That is learned arts `7, 11, 10, 7, 6`, all at or above either floor and drawn with replacement, which is this loop's output shape. In that state the actor struct's `+0xF8` bit `0x2000` is set on every party slot, so the actor's copy does not identify the wearer; the gate reads the character record.
 
 <a id="what-a-rage-seats-turn-plays"></a>
-**What a Rage seat's turn plays.** A PCSX-Redux write-watch confirms the writer and the playback ([`autorun_rage_delegated_pick.lua`](../../scripts/pcsx-redux/autorun_rage_delegated_pick.lua), the `battle_gaza2_prompt` state with every party record poked to `+0xF8 |= 0x2000` - a poked capture, not a played equip):
+**Turn of a Rage seat.** A PCSX-Redux write-watch confirms the writer and the playback ([`autorun_rage_delegated_pick.lua`](../../scripts/pcsx-redux/autorun_rage_delegated_pick.lua), the `battle_gaza2_prompt` state with every party record poked to `+0xF8 |= 0x2000` - a poked capture, not a played equip):
 
 - The `0x380` group is on every seat within a few frames of the poke. The round prompt's Begin goes straight to the commit confirm (flow `0x1E` -> `0x6E`): no ring opens, because no seat passes `FUN_801DBA04`'s `0xF84` test.
 - The confirm's Begin runs `FUN_801F0450` from state `0x00` (return address `0x801E2AC0`). Per seat it writes `+0x1DE` at `0x801F0528`, `+0x1DD` at `0x801F0578`, and each stream byte twice: the raw learned id at `0x801F068C`, then `id + 0x1B` at `0x801F06B8`. One seat's first stop roll ended its fill with an empty stream.
@@ -318,24 +332,26 @@ One delegated pick is observed in the library (`evil_medallion_rage_battle`; dis
 
 Port: `battle_action::round_state_zero` runs the arm and records its seats in `BattleActionCtx::delegated_seats`; `World::arm_party_delegated` plays the stream as it stands, with the turn picker's dead-target redirect on its target and the builder's head clears (the `0x801F6990` side array, the `0x801F696C` flag).
 
-The fill wins over a commit the engine still holds for the seat, since retail's state `0x00` overwrites the category and stream after the round's commits. Every party dispatch clears `0x801F696C`, as the builder's head does; an arts commit's tokenizer raises it again. A seat the arm did not take dispatches its commit, passes its turn when the ring refused it (a status-confused member among them), and otherwise keeps the engine's plain strike. Tests: `world::tests::battle_rage_turn`, `battle_rage_party_live`.
+The fill replaces a commit that the engine still holds for the seat, since retail's state `0x00` overwrites the category and stream after the round's commits. Every party dispatch clears `0x801F696C`, as the builder's head does; an arts commit's tokenizer raises it again. A seat the arm did not take dispatches its commit, passes its turn when the ring refused it (a status-confused member among them), and otherwise keeps the engine's plain strike. Tests: `world::tests::battle_rage_turn`, `battle_rage_party_live`.
 
 **Pool arm (Auto).** Gated per slot on `ctx[+0x266 + slot] != 0` and category `actor[+0x1DE] == 3` (Attack). `ctx[+0x266 + slot]` is the per-fighter **Auto** flag the command SM's Auto pick writes (see [minigame-muscle-dome.md](minigame-muscle-dome.md)), so this arm and its tail are the Auto command's queue builder.
 
 - It scans the per-command arm entries of the arts-command table `DAT_801C9360[slot][cmd]` (`cmd` `0xC..=0xF`) and reads each command's AP cost byte `+0x74`, the same [arts AP-gauge cost](arts-command-gauge.md) the randomizer edits.
 - It builds a weighted candidate pool, dropping any command whose guard mask `DAT_801F672C[cmd-0xC]` collides with the target's status word `actor[+0x16E]`.
 - It draws from the pool with `func_0x80056798` until the actor's action gauge `actor[+0x154]` no longer covers the cheapest command.
-- A command's weight is a four-rung ladder (`8` default, `1` low band, `4` high band, `2` both) over two byte ranges selected by the **target monster's type byte** `+0x1E`: type `3` reads `..=0x10` / `0x16..=0x1A`, type `2` reads `0x11..=0x15` / `0x1B..=0x1F`. Any other type leaves every command at `8`: thirty-two pushes, which the loop clears only the first `0x10` bytes of and which end exactly at the slot counter at `sp+0x30`.
-- The spend loop has no exit for a gauge at the floor with nothing left it can buy. The floor is the cheapest of the four commands, guarded out or already spent, so an off-class weapon arm at `0x2A` over a `0x1E` floor spins for ever at `0x801F0A64..0x801F0B44` once the gauge sits between them with only that arm left: Rot on the other limbs, or a one-entry-per-command pool. Grade: disassembly, run in the interpreter, not played. The port ends the spend there; every other round draws the same.
+- A command's weight is a four-rung ladder (`8` default, `1` low band, `4` high band, `2` both) over two byte ranges selected by the target monster's type byte `+0x1E`: type `3` reads `..=0x10` / `0x16..=0x1A`, type `2` reads `0x11..=0x15` / `0x1B..=0x1F`. Any other type leaves every command at `8`, which makes thirty-two pushes. The loop clears only the first `0x10` bytes of that buffer, and the pushes end exactly at the slot counter at `sp+0x30`.
+- The spend loop can hang in retail. Its floor is the cheapest of the four commands, guarded out or already spent, and it has no exit for a gauge at the floor with nothing left it can buy. An off-class weapon arm at `0x2A` over a `0x1E` floor loops forever at `0x801F0A64..0x801F0B44` once the gauge sits between them with only that arm left (Rot on the other limbs, or a one-entry-per-command pool). Grade: disassembly, run in the interpreter, not played. The port ends the spend there; every other round draws the same.
 
 Port: `engine-battle-vm::battle_arts_auto_combo` carries both arms, the ladder, the guard reject and the gauge-spend loop. The arm-by-arm decode is in [`reference/functions/battle.md`](../reference/functions/battle.md#801f0450).
 
 <a id="the-routine-runs-every-round-and-auto-rebuilds-the-queue"></a>
-#### When the assembler runs
+#### Timing of the assembler
 
-`FUN_801F0450` runs at the action SM's state `0x00`, and state `0x00` runs every round, not once per battle. Its one zero-writer is the flow SM's `0xFE` arm (`sb zero,0x7(v0)` at `0x801D3224`). The flow reaches `0xFE` from the commit confirm's Begin (`li v0,0xfe` at `0x801D31AC`, in the `0x6E` handler) and from the Run confirm, so every round opens with `jal 0x801f0450`.
+<a id="when-the-assembler-runs"></a>
 
-A seat flagged Auto whose category is Attack therefore has its `+0x1DF` queue **rebuilt** at the round's start: directions drawn from the weighted pool and spent against the action gauge, then the tail's arts spliced over them (the pool arm's `sb a0,0x1df(v0)` at `0x801F0B04`). The saved command string the Attack confirm pre-seeds (`FUN_801DA34C`) is what the queue review shows; it is not what an Auto round plays.
+Every round opens with `jal 0x801f0450`. The assembler runs at the action SM's state `0x00`, and state `0x00` runs every round, not once per battle. Its one zero-writer is the flow SM's `0xFE` arm (`sb zero,0x7(v0)` at `0x801D3224`), which the flow reaches from the commit confirm's Begin (`li v0,0xfe` at `0x801D31AC`, in the `0x6E` handler) and from the Run confirm.
+
+A seat flagged Auto whose category is Attack therefore has its `+0x1DF` queue rebuilt at the round's start: directions drawn from the weighted pool and spent against the action gauge, then the tail's arts spliced over them (the pool arm's `sb a0,0x1df(v0)` at `0x801F0B04`). The queue review shows the saved command string that the Attack confirm pre-seeds (`FUN_801DA34C`), not the queue an Auto round plays.
 
 The Auto flag's writers are all in `FUN_801D0748`:
 
@@ -350,7 +366,9 @@ Its readers are this routine (`0x801F0704`), the queue review's cancel arm (`0x8
 
 Port: `World::begin_round_execution` (`engine-core::world::battle::auto_combo`) runs the pool arm and the tail for every Attack a player committed off an Auto pick, and the member's dispatch plays the parked queue. Command costs and leading entry bytes come from the equipped swing records, the four guard masks from PROT 0898 at `0x801F672C`, and the tail's records from the character's art-animation bank. The delegated arm and the formation arm run in the same place, once per round, through `battle_action::round_state_zero` (`World::run_round_state_zero`, which calls `auto_fill_party_queues`), before the round's first action dispatches. The per-action `Begin` the port re-arms finds the round's pass done and skips it.
 
-#### The art insertion tail (`0x801F0B4C..0x801F1274`)
+#### Art insertion (`0x801F0B4C..0x801F1274`)
+
+<a id="the-art-insertion-tail-0x801f0b4c0x801f1274"></a>
 
 After the spend loop has written a run of direction swings, the tail walks the character's art-animation bank (`*(DAT_801C9360[slot] + 0x58)`, `0xD0` stride, [battle-data-pack.md](../formats/battle-data-pack.md#art-animation-bank-record0-0x58)). It splices learned arts' arrow strings over the end of the still-free part of the queue, paying out of a **local copy** of the Spirit gauge `actor[+0x170]` (nothing is stored back).
 
@@ -365,7 +383,7 @@ After the spend loop has written a run of direction swings, the tail walks the c
 
 Port: `battle_arts_auto_combo::insert_arts`, run by the player's Auto attack.
 
-The seed `0x0C` then runs the queue builder over the stream, so what the tail spliced in plays as arts. The learn check inside it, `FUN_801EFBFC`, reads the same flag: a seat on it draws `rand() & 0x1FF` on every art it plays, known or not, and learns one only on a zero, or in Tetsu's spar (`DAT_8007BD0C == 0x4F`). So Auto all but never teaches an art.
+The seed `0x0C` then runs the queue builder over the stream, so what the tail spliced in plays as arts. Auto rarely teaches an art. The learn check inside the builder, `FUN_801EFBFC`, reads the same flag: a seat on it draws `rand() & 0x1FF` on every art it plays, known or not, and learns one only on a zero, or in Tetsu's spar (`DAT_8007BD0C == 0x4F`).
 
 ### Enemy AGL action-budget (`FUN_801E9FD4`)
 
@@ -392,7 +410,9 @@ State `0x0C` (the action seed) calls one of two hooks by slot:
 | Monster with `+0x16E & 0x380 != 0` | `FUN_801E7320()` | Random retarget: the rolled action is kept, only its target re-rolls to the opposite side. |
 | Anything else | neither | The actor keeps what the picker queued. |
 
-### The state-`0x20` reaction hold
+### Reaction hold in state `0x20`
+
+<a id="the-state-0x20-reaction-hold"></a>
 
 Once the attacker's own last clip has ended, state `0x20` also waits out the **target's** reaction (`0x801E54FC..0x801E5580`). A flinch, a knockdown and its get-up, or a death and its fade all play before the Done band's countdown starts. The target is `s8`, the actor at the attacker's `+0x1DD` (loaded at `0x801E29CC`, and left unloaded for a group target code `>= 8`). The band holds while all three read true:
 
@@ -442,7 +462,9 @@ The callers of the pool spawner `FUN_801DFDF0` are the per-actor effect-script w
 - The record is seated as a text / chrome widget through `FUN_8003541C`, and `FUN_801DB7B0` glides it between the record's two seats. `mode & 1` picks the spawn seat, `mode & 2` suppresses the glide.
 - Its only calls are `FUN_8003541C`, `FUN_801DB7B0`, `FUN_8003563C`, `FUN_80035F04` and the string helpers `FUN_8003CA78` / `FUN_8003CAC4` (see `ghidra/scripts/funcs/overlay_battle_action_801d8de8.txt`). None reaches the effect pool, so its argument is never an effect id.
 
-### The battle message banner (elements `0x59` and `0x65`)
+### Battle message banner (elements `0x59` and `0x65`)
+
+<a id="the-battle-message-banner-elements-0x59-and-0x65"></a>
 
 Two screen elements carry a sentence rather than a label:
 
@@ -466,29 +488,27 @@ A newly learned **art** is not announced here. Retail's cue for it is the `NEW A
 
 The battle overlay's half of the move-VM extension pair, and a spawn path the action SM never touches. `FUN_80023070` case `0x17` calls `FUN_801F30C4(actor, op[1])` exactly as case `0x2F` calls the field overlay's `FUN_801D362C`. So `0x17` is battle-resident-only in the same sense `0x2F` is field-resident-only ([move-vm.md](move-vm.md)).
 
-Its `mode` operand takes `0` or `1` and nothing else. Either arm seats **twelve child actors** through `FUN_80050ED4` -> `FUN_80021B04`: four iterations round the compass, three spawn blocks each. Every child sits on one of two static move-VM stager records in 0898's tail and carries a per-child heading, a `+0x3E` value and a `+0x98` value the burst computes from the trig LUTs plus bounded RNG jitter. The two arms are the same loop written twice, differing in nine constants that collapse to two exact relations.
+Its `mode` operand is `0` or `1`. Either arm spawns **twelve child actors** through `FUN_80050ED4` -> `FUN_80021B04`: four iterations round the compass, three spawn blocks each. Every child uses one of two static move-VM stager records in 0898's tail and carries a per-child heading, a `+0x3E` value and a `+0x98` value that the burst computes from the trig LUTs plus bounded RNG jitter. The two arms are the same loop written twice, differing in nine constants that reduce to two exact relations.
 
 Byte-level decode, the two records, and the 18-byte trigger programs that fire each arm: [`functions/battle.md`](../reference/functions/battle.md#801f30c4).
 
 Port: `engine-vm::battle_burst`, wired through the engine's move-VM host (op `0x17` queues the call) and the effect host (`FUN_801DFDF0`'s ids `4` / `0x13` seat the trigger), both seated by `World::flush_battle_bursts`.
 
-**The burst runs on the hit's frame.** `FUN_80021B04` runs the move VM once before it returns (`jal 0x80023070` at `0x80021DC0`), so the trigger the spawner seats executes its `WAIT_SET 0` and its `0x17` inside the seat, and `FUN_801F30C4` seats and runs its twelve children there too.
+The burst runs on the frame of the hit. `FUN_80021B04` runs the move VM once before it returns (`jal 0x80023070` at `0x80021DC0`), so the trigger the spawner seats executes its `WAIT_SET 0` and its `0x17` inside the seat, and `FUN_801F30C4` seats and runs its twelve children there too.
 
 A `--watch 0x80009010` recording of `battle_map01_frog_strike` reads each hit's frame in one order: the frame driver's discard (`ra` `0x80046D34`), the hit body's rolls (`0x801EC664` .. `0x801ED368`), the burst's thirty-six (`0x801F3154` .. `0x801F34F0`, four blocks of nine), then the effect-pool walker (`0x801E01D4`).
 
-The port seats the triggers the hit's routing queued and runs them, their bursts and the bursts' children inside the seat (`World::seat_run_hit_bursts`), each part with its part tick on that frame as the list-1 walk gives it. Queued to the next tick's move-FX step instead, a hit drew its rolls on one pass and the burst's thirty-six on the next, behind that pass's own discard. Grade `disassembly` for the seat run, `capture` for the order.
+The port spawns the triggers the hit's routing queued and runs them, their bursts and the bursts' children at once (`World::seat_run_hit_bursts`), each part with its part tick on that frame as the list-1 walk gives it. Queuing them to the next tick's move-FX step would draw the hit's rolls on one pass and the burst's thirty-six on the next, behind that pass's own discard. Grade `disassembly` for the immediate run, `capture` for the order.
 
-The pool child the same spawner call seats after the trigger takes its walker draw behind the burst.
-The port spawns that child after the frame's walker has run and catches it up (`Pool::catch_up_master`), so the trigger's seat run comes between the spawn and the catch-up (`World::spawn_effect_caught_up`):
-Caught up first, the walker's draw took the burst's first word and all twelve sparks flew off the neighbouring words.
-A `--retail-parts` recording of `battle_tunnelb_mush_mush_strike` holds the twelve children one pass after the hit at `(-72, -139, -9)`, `(-112, -166, -19)`, `(-40, -171, 16)` and on, and the port's stand on the same points. Grade `capture`.
+The pool child that the same spawner call creates after the trigger takes its walker draw behind the burst. The port spawns that child after the frame's walker has run and catches it up (`Pool::catch_up_master`), so the trigger's run has to come between the spawn and the catch-up (`World::spawn_effect_caught_up`). In the other order the walker's draw takes the burst's first word and all twelve sparks use the neighbouring words. A `--retail-parts` recording of `battle_tunnelb_mush_mush_strike` holds the twelve children one pass after the hit at `(-72, -139, -9)`, `(-112, -166, -19)`, `(-40, -171, 16)` and on, and the port's are at the same points. Grade `capture`.
 
-**The ray burst stands where the struck body stood.** The reaction a hit stages commits on the victim's next node tick, and the tick walks the committed clip's frame `0` at once (`jal 0x801dea50` at `0x80047C08`), ahead of the back-off and the root motion at `0x80047C3C..0x80047E18`.
-So the reaction's frame-`0` record, the melee ray burst (`0x801F5484`), spawns off the position the body held before the reaction's first step.
-The port re-walks a commit after the pass's locomotion and hands the walk the position it saved ahead of it (`World::step_actor_effect_script_from`); read off the stepped position, each burst stood one knock-back step `(-15, -8)` past retail's `(-113, -268, -58)`, `(-146, -268, -69)`, `(-178, -268, -84)`.
-With both, the film's hit band `0x1F` reads `.995` on the recording's steps where it read `.949`. Grade `disassembly` for the order, `capture` for the points.
+The ray burst appears at the position the struck body had before the hit. The reaction that a hit stages commits on the victim's next node tick, and the tick walks the committed clip's frame `0` at once (`jal 0x801dea50` at `0x80047C08`), ahead of the back-off and the root motion at `0x80047C3C..0x80047E18`. The reaction's frame-`0` record, the melee ray burst (`0x801F5484`), therefore spawns off the position the body held before the reaction's first step.
 
-### The burning-body emitter at the tail of `FUN_8004998C`
+The port walks a commit again after the pass's locomotion and gives that walk the position it saved ahead of it (`World::step_actor_effect_script_from`). Read off the stepped position, each burst would be one knock-back step `(-15, -8)` past retail's `(-113, -268, -58)`, `(-146, -268, -69)`, `(-178, -268, -84)`. With both orderings correct, the film's hit band `0x1F` reads `.995` on the recording's steps, and `.949` without them. Grade `disassembly` for the order, `capture` for the points.
+
+### Burning-body emitter in `FUN_8004998C`
+
+<a id="the-burning-body-emitter-at-the-tail-of-fun_8004998c"></a>
 
 The per-body anim decode `FUN_8004998C` ends in a second spawn loop (`0x8004A5FC..0x8004A8D8`).
 
@@ -496,9 +516,9 @@ The per-body anim decode `FUN_8004998C` ends in a second spawn loop (`0x8004A5FC
 - Every body whose `+0x21F` impact selector is non-zero spends it `0x10` at a time.
 - Each pass picks a random object of the body's current pose, turns its translation by the facing `+0x46`, and jitters each axis by `(r >> 4) - rand % (r >> 3)`, with `r` the node's `+0x58` size.
 - When the point is at or above the floor (Y `<= 0`) it is handed to `FUN_801DFDF0`.
-- The loop runs only for a body the frame draws. `FUN_8004998C` is reached from the draw callback `FUN_80048A08`, and the draw tick `FUN_800480D8` calls the callback only past its colour test (`jal 0x80048A08` at `0x800482E0` / `0x800482F8`): a body whose colour word is zero (a module's hide, `+0x04 = 0` with `+0x21C = 0xFF`) sheds nothing and draws no `rand()`, whatever selector it keeps. Aluru's victim holds `2` from arm `0x12` through the Done band. A body the render dispatcher rejects for standing at the lens (view depth under `0xA1`, `0x8001AE94..0x8001AEF4`) never reaches the draw tick either: PROT 0958's victim stands at the eye of the arm-22 close-up with selector `1`, and the frame holds no fire.
-- The loop runs once a **draw** of the body, and each after-image ghost is a draw. The draw tick runs the walk `FUN_80049348` ahead of the live draw, and the walk calls the same draw callback for every ghost (`jal 0x80048A08` at `0x8004950C`), the node re-posed on the ghost's ring cursor. The emit point keeps the actor's live pair `+0x34` / `+0x38` (`0x8004A648..0x8004A650`) and takes its object from the ghost's pose. A burning body with two ghosts sheds three times a lone body's puffs: Astral Wave's charge (`battle_kor_gaza_166_astral_wave_mid_cast`) holds two ghosts on seat 3 every frame (`--ghost-trace`) and makes six burn emits a step-`4` frame (`--watch 0x80009010`). Grade `disassembly` + `capture`.
-- A ghost's draw spends the emitter's `rand()` words but sheds fire only when its selector tests no colour. Selector `1`'s red test reads the node's colour word `+0x74` (`lbu v0,0x74(s6)` at `0x8004A7FC`), and the walk overwrites that word with the ghost's flat colour before each ghost (`sw v0,0x74(s1)` at `0x800493C4` / `0x800493D4`, less `0x101010` a ghost at `0x80049520`). No ghost base reaches `0xB0` (`0x50` a monster, `0x60` at most a party seat), so a burning body sheds its fire from the live draw alone; selector `2`'s puff comes from every draw.
+- **Undrawn bodies.** The loop runs only for a body the frame draws. `FUN_8004998C` is reached from the draw callback `FUN_80048A08`, and the draw tick `FUN_800480D8` calls the callback only past its colour test (`jal 0x80048A08` at `0x800482E0` / `0x800482F8`). A body whose colour word is zero (a module's hide, `+0x04 = 0` with `+0x21C = 0xFF`) emits nothing and draws no `rand()`, whatever selector it keeps. A body the render dispatcher rejects for being too near the camera (view depth under `0xA1`, `0x8001AE94..0x8001AEF4`) never reaches the draw tick either. Two examples: Aluru's victim holds `2` from arm `0x12` through the Done band, and PROT 0958's victim is at the eye of the arm-22 close-up with selector `1`, where the frame holds no fire.
+- **After-image ghosts.** The loop runs once per draw of the body, and each after-image ghost is a draw. The draw tick runs the walk `FUN_80049348` ahead of the live draw, and the walk calls the same draw callback for every ghost (`jal 0x80048A08` at `0x8004950C`), the node posed again on the ghost's ring cursor. The emit point keeps the actor's live pair `+0x34` / `+0x38` (`0x8004A648..0x8004A650`) and takes its object from the ghost's pose, so a burning body with two ghosts emits three times as many puffs as one without. Astral Wave's charge (`battle_kor_gaza_166_astral_wave_mid_cast`) holds two ghosts on seat 3 every frame (`--ghost-trace`) and makes six burn emits a step-`4` frame (`--watch 0x80009010`). Grade `disassembly` + `capture`.
+- **Ghost colour.** A ghost's draw uses the emitter's `rand()` words, but emits fire only when its selector tests no colour. Selector `1`'s red test reads the node's colour word `+0x74` (`lbu v0,0x74(s6)` at `0x8004A7FC`), and the walk overwrites that word with the ghost's flat colour before each ghost (`sw v0,0x74(s1)` at `0x800493C4` / `0x800493D4`, less `0x101010` a ghost at `0x80049520`). No ghost base reaches `0xB0` (`0x50` a monster, `0x60` at most a party seat), so a burning body's fire comes from the live draw alone, while selector `2`'s puff comes from every draw.
 - Rogue Flame's caster (`rugi_rogue_pre_rogue_flame`) holds one ghost and then two on every frame of its burn (`--ghost-trace`) and keeps ten fire children in the pool, the two a live draw sheds each emit (`--retail-parts`, `fxpool.csv`). Grade `disassembly` + `capture`.
 
 | Selector `+0x21F` | Effect | Condition |
@@ -512,7 +532,7 @@ Port: `World::emit_battle_burn_sprites` over `engine-battle-vm::battle_impact_fx
 
 ### Seru-magic summon-overlay dispatch
 
-The 3D visual of a player Seru-magic cast (the summoned Seru and its attack mesh) is not spawned by an opcode and does not live in `befect_data`. It is a **per-summon code overlay** paged into slot B on demand. In outer state `0x29`, when the queued spell id `actor[+0x1df]` is in the player Seru-magic block `0x81..0x8b`:
+The 3D visual of a player Seru-magic cast (the summoned Seru and its attack mesh) comes from a **per-summon code overlay** paged into slot B on demand. It is not spawned by an opcode and is not in `befect_data`. In outer state `0x29`, when the queued spell id `actor[+0x1df]` is in the player Seru-magic block `0x81..0x8b`:
 
 ```c
 _DAT_8007bd24[7] = 0x32;                                   // advance to the cast band
@@ -545,7 +565,7 @@ Extraction of these modules from the disc: [`static-overlay-pipeline.md`](../too
 
 The file analysed here is extraction 905, the spell-`0x83` slot. PROT 903 (Gimard) parses identically as a stager under the same link base. Parse counts for any stager must come from the entry trimmed to its TOC-gap footprint ([below](#enemy-boss-stagers--the-record-table-trim)).
 
-**No geometry in the overlay.** A summon overlay carries no embedded TMD (no `0x80000002` magic). The meshes are the separately loaded `DAT_8007C018` model library:
+A summon overlay carries no embedded TMD (no `0x80000002` magic). The meshes are the separately loaded `DAT_8007C018` model library:
 
 - **PROT 871** (`etmd.dat`) is a 30-entry `container-formats::pack` of Legaia TMDs. The battle scene loader `FUN_800520F0` pulls it at battle init (raw TOC index `0x369`, dev path `h:\prot\battle\etmd.dat`) and registers it via `FUN_80026B4C`, populating `DAT_8007C018[3..32]`. `[0..2]` are the party battle meshes.
 - Despite its CDNAME label `sound_data`, PROT 871 is the effect-model library. Its texture sibling PROT 870 (a 256x256 flame-frame atlas, also labelled `sound_data`) is loaded by a separate path.
@@ -568,7 +588,7 @@ The file analysed here is extraction 905, the spell-`0x83` slot. PROT 903 (Gimar
 
 The records are move-VM bytecode. PROT 905 has zero `jal 0x80023070` inside the overlay because that `jal` lives in the SCUS stager `FUN_80021B04`, which seats `actor[+0x70] = 2`, points the PC at `record+4`, and ticks `FUN_80023070`.
 
-**The player summon's body is an ordinary battle actor.** A PCSX-Redux trace of a player Gimard *Burning Attack* cast (`gimard_burning_attack`, 400 vsyncs, `scripts/pcsx-redux/autorun_enemy_move_render_path.lua`) shows:
+The player summon's body is an ordinary battle actor. A PCSX-Redux trace of a player Gimard *Burning Attack* cast (`gimard_burning_attack`, 400 vsyncs, `scripts/pcsx-redux/autorun_enemy_move_render_path.lua`) shows:
 
 | Function | Hits |
 |---|---|
@@ -577,7 +597,7 @@ The records are move-VM bytecode. PROT 905 has zero `jal 0x80023070` inside the 
 | battle per-actor draw `FUN_80048A08` | 213 |
 | keyframe decoder `FUN_8004998C` -> cluster-A `FUN_80043390` | 213, in lockstep with the draw |
 
-The draw fires at most once per live actor per rendered frame. So the player summon is drawn as a battle actor with per-object rigid-TRS keyframes, and the stager part records are not its per-frame render path. A pointer scan of the Palma / Mule / Jedo mid-cast states agrees: zero words in RAM reference any stager record start or its `record+4` entry, with the stager 99.9-100% byte-resident at slot B.
+The draw runs at most once per live actor per rendered frame. The player summon is therefore drawn as a battle actor with per-object rigid-TRS keyframes, and the stager part records are not its per-frame render path. A pointer scan of the Palma / Mule / Jedo mid-cast states agrees: zero words in RAM reference any stager record start or its `record+4` entry, with the stager 99.9-100% byte-resident at slot B.
 
 Port: every player summon's own body is seated as a battle creature with its keyframe clips (`engine-effects::summon::summon_spawn_asset`, on both hosts; keyframe path `engine-vm::anim_vm`). `summon::SummonScene` serves only the move-FX and cast-module effect paths.
 
@@ -596,9 +616,9 @@ The retail string is `Tail Fire`: spell id `0x27` in the static SCUS spell table
 Characterized from two catalogued mid-cast frames (`battle_gimard_tail_fire_a/_b`; disc + library gated `firetail_movefx_liveness`):
 
 - **Slot B holds PROT 0900**, the move-FX module itself (loader id `5`, byte-exact at the residency pin file `0x1628` <-> `0x801F8000`). No per-spell stager is paged in, unlike the player summons and the Cort / Delilas / Zeto specials.
-- **PROT 0900's screen-widget family is dormant.** An effect-actor-list walk of both frames finds zero live mask / sprite / panel / letterbox widgets. That family stays exclusive to the ten ending scenes ([`move-vm.md` § screen-effect widget family](move-vm.md#screen-effect-widget-family-prot-0900)).
-- **The live effect is one move-VM part-actor** in the part pool `DAT_801C90F0`, ticked per frame by the generic SCUS actor tick `FUN_80021DF4` (-> `FUN_80023070`).
-- **Its record is battle-overlay data.** `actor[+0x48]` points at an `[i16 model_sel][u16 reserved][bytecode]` record in the 0898 resident data at `0x801F5xxx`, below the slot-B link base `0x801F69D8`. `model_sel` reads `-1` (transform node) or `5` (library mesh `DAT_8007C018[5 + base]`).
+- PROT 0900's screen widgets are not used. An effect-actor-list walk of both frames finds zero live mask / sprite / panel / letterbox widgets. That family stays exclusive to the ten ending scenes ([`move-vm.md` § screen-effect widget family](move-vm.md#screen-effect-widget-family-prot-0900)).
+- The effect is one move-VM part-actor in the part pool `DAT_801C90F0`, ticked per frame by the generic SCUS actor tick `FUN_80021DF4` (-> `FUN_80023070`).
+- Its record is battle-overlay data. `actor[+0x48]` points at an `[i16 model_sel][u16 reserved][bytecode]` record in the 0898 resident data at `0x801F5xxx`, below the slot-B link base `0x801F69D8`. `model_sel` reads `-1` (transform node) or `5` (library mesh `DAT_8007C018[5 + base]`).
 
 So the move-VM scene graph is Tail Fire's render path, with records sourced from the battle overlay rather than a stager. PROT 0900's role there is resident move-FX code, not the live driver. The flight that seeds those parts is the homing-slot machinery under [`FUN_801E09F8`](#per-frame-action-effect-update-helpers).
 
@@ -606,7 +626,7 @@ So the move-VM scene graph is Tail Fire's render path, with records sourced from
 
 **Cort.** The six final-boss stagers - extraction PROT **0938** (Mystic Circle), **0940** (Mystic Shield), **0944** (Guilty Cross), **0961** (Final Crisis), **0962** (Ultra Charge), **0966** (Evil Seru Magic) - parse as summon stagers under the same `0x801F69D8` link base and record format as the player block (`summon_overlay::ENEMY_BOSS_STAGER_PROT`; disc-gated `enemy_stager_real`). They spawn mostly through the `FUN_80050ED4` pool wrapper rather than direct `FUN_80021B04` calls.
 
-**Ordinary bosses use the same path.** Mid-cast captures pin it on the same `extraction = id + 895` arithmetic (disc + library gated `enemy_stager_binding`):
+Ordinary bosses use the same path. Mid-cast captures pin it on the same `extraction = id + 895` arithmetic (disc + library gated `enemy_stager_binding`):
 
 | Boss | Attack | Loader id -> PROT |
 |---|---|---|
@@ -617,7 +637,7 @@ So the move-VM scene graph is Tail Fire's render path, with records sourced from
 
 None of these four carries a `0x4000` render-mode record, and at the captured instants the part pool `DAT_801C90F0` is empty.
 
-**Stager extraction entries are over-read windows.** The TOC-indexed footprint of every stager entry runs past the next entry's start LBA, so an extraction `.BIN` is `[this stager][the following stagers' bytes...]`. Only the first `(next_start_lba - start_lba) * 0x800` bytes are the entry's own content (`summon_overlay::unique_content_len`). The Cort saves pin the boundary byte-exactly: each state's slot-B image matches its stager file up to the TOC gap and diverges after it (stale bytes of the slot's previous occupant).
+Stager extraction entries include data of the following entries. The TOC-indexed footprint of every stager entry runs past the next entry's start LBA, so an extraction `.BIN` is `[this stager][the following stagers' bytes...]`. Only the first `(next_start_lba - start_lba) * 0x800` bytes are the entry's own content (`summon_overlay::unique_content_len`). The Cort saves pin the boundary byte-exactly: each state's slot-B image matches its stager file up to the TOC gap and diverges after it (stale bytes of the slot's previous occupant).
 
 | Stager | Own content |
 |---|---|
@@ -642,7 +662,7 @@ Spawn sites in the over-read tail belong to neighbouring stagers. Their `lui/add
 
 All five are player casts, and a player cast renders the namesake creature rather than keeping stager parts alive. The Cort enemy path does run live stager parts, but holds only `-1` nodes: every live pooled part-actor carries `actor[+0x48]` pointing into the trimmed record table at a `-1` record (RAM first word == file first word), with the spawn-time `+0x56` / `+0x5A` zeros rebound post-spawn by the move-VM ops (`+0x56 = 4` / `+0x5A = 2` dominate mid-cast) and `actor[+0x64] = 0` throughout.
 
-So the `0x4000` / `0x4001` draw behaviour has **no live exerciser in the catalogued corpus**. Pinning it needs a frame-stepped capture inside an *enemy* stager-spawn window whose stager carries a `0x4000` record (`crates/parity/tests/summon_render_mode_node.rs`).
+No catalogued capture therefore shows how `0x4000` / `0x4001` records draw. Pinning it needs a frame-stepped capture inside an *enemy* stager-spawn window whose stager carries a `0x4000` record (`crates/parity/tests/summon_render_mode_node.rs`).
 
 ### Cast dispatchers `0x801F1ED4` and `0x801F2160`
 
@@ -666,23 +686,23 @@ Port: `engine-battle-vm::battle_cast_dispatch` carries the `0x801F2160` dispatch
 
 ### Per-frame action-effect update helpers
 
-Battle-overlay functions that run the *visual* side of a chosen action: projectile flight, action-HUD chrome, side-band asset streaming. They are reached through the effect and anim paths rather than from the action SM.
+These battle-overlay functions run the visual side of a chosen action: projectile flight, action-HUD chrome, side-band asset streaming. They are reached through the effect and anim paths rather than from the action SM.
 
 #### `FUN_801DEA50` - action effect-script stepper
 
-For the acting actor (`param_1 == ctx[+0x13]`) it walks 8-byte effect-script records at `param_2` under the `actor[+0x1F5]` cursor (`< 8`). It rotates each record's offset by the actor's `+0x46` facing through the sin / cos LUTs (`_DAT_8007B81C` / `_DAT_8007B7F8`) and spawns effects via `FUN_80050ED4` / `FUN_801DFDF0`.
+This stepper spawns an action's effects from the script in its animation clip; the full description is on [the effect-script page](battle-action/effect-script.md). For the acting actor (`param_1 == ctx[+0x13]`) it walks 8-byte records at `param_2` under the `actor[+0x1F5]` cursor (`< 8`). It rotates each record's offset by the actor's `+0x46` facing through the sin / cos LUTs (`_DAT_8007B81C` / `_DAT_8007B7F8`) and spawns effects via `FUN_80050ED4` / `FUN_801DFDF0`.
 
 On a terminator it installs the **move-power record** (`0x801F4F5C + map[actor+0x1DF]*0x1A`, map at `0x801F4E64`, `0x1A`-byte stride; [move-power.md](../formats/move-power.md)) at `ctx[+0x1014]` and seeds per-target homing state (`+0x1144` position, `+0x252` target, `+0x1166` bearing).
 
-The seed walks the scope band of `+0x1DD` (one seat, `8` the party side `0..=2`, `9` the monster side `3..=6`) and aims slot `k` at the band's `k`-th seat while that seat's HP `+0x14C` is non-zero and it is not the context's active actor `ctx[+0x13]` (`0x801DF368` / `0x801DF380`): the acting seat is left out, not the stepped one. A skipped slot keeps its child byte and bearing as they stood. Only the table-form terminator `0x7F` goes on to the record's `+0x0E` launch run; the direct form `0xFF` stops after the seed (`andi v0,v0,0x80` / `bnez` at `0x801DF3E8..0x801DF3EC`). Nine shipped monster clips end on `0xFF`.
+The terminator seeds one homing slot per target. The seed walks the scope band of `+0x1DD` (one seat, `8` the party side `0..=2`, `9` the monster side `3..=6`). It aims slot `k` at the band's `k`-th seat while that seat's HP `+0x14C` is non-zero and it is not the context's active actor `ctx[+0x13]` (`0x801DF368` / `0x801DF380`), so the acting seat is left out, not the stepped one. A skipped slot keeps its child byte and bearing as they were. Only the table-form terminator `0x7F` goes on to the record's `+0x0E` launch run. The direct form `0xFF` stops after the seed (`andi v0,v0,0x80` / `bnez` at `0x801DF3E8..0x801DF3EC`); nine shipped monster clips end on `0xFF`.
 
-**`FUN_801E295C` does not call it.** A five-form reference scan (`scripts/ghidra-analysis/find-address-word-refs.py 801dea50`) finds exactly two references in the whole corpus, both `jal`s in `SCUS_942.54` at `0x800478B8` and `0x80047C08`, inside `FUN_80047430`, the per-frame anim-node tick. The effect-script walk is driven from the anim path.
+`FUN_801E295C` does not call it. A five-form reference scan (`scripts/ghidra-analysis/find-address-word-refs.py 801dea50`) finds two references in the whole corpus, both `jal`s in `SCUS_942.54` at `0x800478B8` and `0x80047C08`, inside `FUN_80047430`, the per-frame anim-node tick. The effect-script walk is driven from the anim path.
 
 Port: kernels in `engine-effects::action_effect_script`; the spawns come back as requests. See `overlay_battle_action_801dea50.txt`.
 
 #### `FUN_801E09F8` - cast-effect census + projectile flight / impact
 
-Runs two jobs each frame (0898 image at base `0x801CE818`; `overlay_battle_action_801e09f8.txt`). Its one caller is the battle draw tick `FUN_800480D8` (`jal 0x801E09F8` at `0x80048130`), in the once-a-frame preamble the first drawn body runs, so both jobs follow every node's tick of the pass: the action SM reads the census one pass on, and a landing's reaction commits on the victim's next node tick.
+This function counts the live cast effects and flies the projectiles, once each frame (0898 image at base `0x801CE818`; `overlay_battle_action_801e09f8.txt`). Its one caller is the battle draw tick `FUN_800480D8` (`jal 0x801E09F8` at `0x80048130`), in the once-a-frame preamble the first drawn body runs. Both jobs therefore follow every node's tick of the pass: the action SM reads the census one pass later, and a landing's reaction commits on the victim's next node tick.
 
 **(1) Census** (`0x801E0A44..0x801E0BF0`). It recomputes from scratch the outstanding-effect fields the magic / summon exit states poll:
 
@@ -713,23 +733,23 @@ stateDiagram-v2
 ```
 
 - **Phase 1** waits out the streak word, then every slot takes `2` when the record's `+0x12` list is non-empty, else `3` (`0x801E0CF8..0x801E0D34`).
-- **Phase 2** (`0x801E0FB8..0x801E1430`) turns onto the child's live seat and steps `record[+0x08]` units along that heading. It spawns the `+0x12` list each time its counter is out and re-arms the counter to `0x40 - record[+0x08]`. It lands inside `|dx| + |dz| <= 0x100`: phase `3`, counter `record[+0x06]`, the slot on the seat raised by `record[+0x02]`, the `+0x16` list spawned there.
-- **The slot's handle.** A table-form list spawn (`FUN_80050ED4`) is seated at the slot's position with the slot's own rotation trio `ctx[+0x1164 + slot * 8]` - the heading at `+0x1166`, the other two angles never written - at scale `0x1000` (`0x801E1204..0x801E1228`, `0x801E14A0..0x801E14C8`), not at the effect-script walk's facing turned half a circle. The actor it returns becomes the slot's handle `ctx[+0x1018 + slot * 4]` (`0x801E1238`, `0x801E14DC`); a 2D spawn leaves the handle alone.
-- **The drag.** On a phase-2 pass that finds the counter running, a record whose `+0x09` byte is set copies the slot's fresh position octet `+0x1144..+0x114B` into the handle's `+0x14..+0x1B` (`0x801E10CC..0x801E1108`), so the node the flight last seated rides its head until the next spawn. Tail Fire's record (`0x12`) carries it, and so does Aluru Cannon's.
-  The handle changes as the spawn links its node (`sw v0,0x1018(v1)` at `0x801E1238`), so the pass after a spawn drags the new node, never the one before it. Dragged onto the previous scene, a ring moved a step and the new one stood a step short (`korb2_aluru_cannon`'s flight `.968` against `.997`). Grade `disassembly` + `capture`.
-- **A table spawn draws on its own pass.** The draw tick runs inside the render walk: `FUN_80016444` ticks lists 0 and 1 (`FUN_8002519C` at `0x800165A8` / `0x800165C4`) and then renders them in the same order (`FUN_8001D140` at `0x800166A4` / `0x800166C0`). The battle bodies are list-0 nodes, and the first drawn one runs the draw tick; `FUN_80021B04` links the spawned part at the tail of list 1 (`FUN_80020DE0` on `*0x8007C350`) and runs its program once (`jal 0x80023070` at `0x80021DC0`).
-  So list 1's render draws the part that frame, unmoved and on its seat state, and its first part tick is the next frame's walk. Eye Beam's bolt (`0x801F5A60`: `CTRL_74` level `0x800`, `LEVEL_RATE`, `WAIT 7`, `HALT`) shows as a ball at its spawn point on level `0x800`, then two frames as a streak dragged along the slot, and halts on its third tick; a `--retail-parts` recording holds the node on exactly those words.
-  Port: `World::stage_draw_spawn`, which also stages the spawn's CLUT ahead of it (Windhash's crescents drew green without it). `jou_nighto_v3_eye_beam` reads `exact` `.9878` against `.9862` held a pass, `dolk_drake_ghost_windhash` `.9988` against `.9941`. Grade `disassembly` + `capture`.
+- **Phase 2** (`0x801E0FB8..0x801E1430`) turns toward the child's live seat and steps `record[+0x08]` units along that heading. It spawns the `+0x12` list each time its counter runs out and sets the counter to `0x40 - record[+0x08]`. It lands inside `|dx| + |dz| <= 0x100`: phase `3`, counter `record[+0x06]`, the slot on the seat raised by `record[+0x02]`, the `+0x16` list spawned there.
+- **Slot handle.** A table-form list spawn (`FUN_80050ED4`) is placed at the slot's position with the slot's own rotation trio `ctx[+0x1164 + slot * 8]` (the heading at `+0x1166`, the other two angles never written) at scale `0x1000` (`0x801E1204..0x801E1228`, `0x801E14A0..0x801E14C8`). It does not use the effect-script walk's facing turned half a circle. The actor it returns becomes the slot's handle `ctx[+0x1018 + slot * 4]` (`0x801E1238`, `0x801E14DC`); a 2D spawn leaves the handle alone.
+- **Dragged node.** On a phase-2 pass that finds the counter running, a record whose `+0x09` byte is set copies the slot's fresh position octet `+0x1144..+0x114B` into the handle's `+0x14..+0x1B` (`0x801E10CC..0x801E1108`), so the last spawned node moves with the head of the flight until the next spawn. Tail Fire's record (`0x12`) and Aluru Cannon's have the byte set. The handle changes as the spawn links its node (`sw v0,0x1018(v1)` at `0x801E1238`), so the pass after a spawn drags the new node. Moving the previous node instead leaves its ring one step ahead and the new one a step short (`korb2_aluru_cannon`'s flight `.968` against `.997`). Grade `disassembly` + `capture`.
+- **Table spawns** are drawn on the pass that spawns them, unmoved and on their initial state, and their first part tick is the next frame's walk. The draw tick runs inside the render walk: `FUN_80016444` ticks lists 0 and 1 (`FUN_8002519C` at `0x800165A8` / `0x800165C4`) and then renders them in the same order (`FUN_8001D140` at `0x800166A4` / `0x800166C0`). The battle bodies are list-0 nodes, and the first drawn one runs the draw tick. `FUN_80021B04` links the spawned part at the tail of list 1 (`FUN_80020DE0` on `*0x8007C350`) and runs its program once (`jal 0x80023070` at `0x80021DC0`).
+
+  Eye Beam's bolt is an example (`0x801F5A60`: `CTRL_74` level `0x800`, `LEVEL_RATE`, `WAIT 7`, `HALT`). It shows as a ball at its spawn point on level `0x800`, then two frames as a streak dragged along the slot, and halts on its third tick; a `--retail-parts` recording holds the node on exactly those words. Port: `World::stage_draw_spawn`, which also stages the spawn's CLUT ahead of it (Windhash's crescents draw green without it). `jou_nighto_v3_eye_beam` reads `exact` `.9878` against `.9862` held a pass, `dolk_drake_ghost_windhash` `.9988` against `.9941`. Grade `disassembly` + `capture`.
 - **Phase 3** drains and frees the slot. The transition falls straight into the per-slot pass in the same call, so a zero landing counter frees the slot on the frame it lands.
-- **Every phase-3 pass marks the victim.** A slot in phase 3 reaches `0x801E1560` on each pass, the landing's and the hit's included, and ahead of the drain stores the record's `+0x0A` impact selector on its victim with the tint triple (`+0x21F = sel`, `+0x04 = 0x801F53D4[sel - 1]`, `+0x0C = 0x1000`, `0x801E1584..0x801E15EC`), then the selector's status rolls. Every record with a roll (`3..=5`) carries a zero `+0x06`, so its slot hits on the landing pass and rolls once; a record with a landing counter is a tint held from the landing to the hit. Thunder Break (`0x30`, selector `2`, counter `500`) holds its victim blue for the whole wait.
-- **Every pass the counter runs draws the bolts.** After the drain, each `0xFF` byte of the `+0x16` list calls the streak ribbon `FUN_801E1D98(&ctx[+0x1144 + slot * 8], record[+0x0B])` and stores the victim's rate `0x20` (`0x801E17EC..0x801E1834`). Thunder Break's four `0xFF` bytes are the four lightning columns on its victim until the hit.
-- **A flying slot draws its own.** Every phase-2 pass, after the move and any spawn and ahead of the arrival test, each `0xFF` byte of the `+0x12` list calls the same ribbon at the slot's head (`0x801E1284..0x801E12D8`). The four records whose flight list is four `0xFF` (`0x11`, `0x18`, `0x1F`, `0x28`) trail four ribbons from the caster to the target. Port: `HomingSlots::trails`, folded into `BattleState::flight_ribbons` in retail's slot order. Grade `disassembly` (the `homing_flight` differential).
-- **The landing list's flash.** A `+0x16` byte of `0x64` writes a fade template at `0x801C9070` and spawns it with `FUN_80024E80(0x801C9070, 2)`; `0x65..=0x7F` spawns nothing. The `+0x12` walk has no such test ([move-power.md](../formats/move-power.md#effect-id-list-semantics-0x12--0x16)). Port: `HomingSpawn::flash`, seated in `ScreenFxState::module_fades`.
-  Port: `HomingSlots::landed` / `shocks`, `World::tick_homing_slots` (the tint through `World::arm_impact_tint`, the columns as `BattleState::flight_ribbons`, drawn by `screen_passes::cast_ribbon_prims` on both hosts). Before it the victim stood untinted and bare until the fold's hit; the `retona_viguro_v2_pre_thunder_break` film shows the columns and the blue body from the landing in both (state `0x2D` `1.000`; the frame metric reads the jittered columns as noise). Grade `disassembly` + `capture`.
+- **Victim tint** is set on every phase-3 pass, the landing's and the hit's included (`0x801E1560`). Ahead of the drain, the slot stores the record's `+0x0A` impact selector on its victim with the tint triple (`+0x21F = sel`, `+0x04 = 0x801F53D4[sel - 1]`, `+0x0C = 0x1000`, `0x801E1584..0x801E15EC`), then makes the selector's status rolls. Every record with a roll (`3..=5`) carries a zero `+0x06`, so its slot hits on the landing pass and rolls once. A record with a landing counter is a tint held from the landing to the hit: Thunder Break (`0x30`, selector `2`, counter `500`) holds its victim blue for the whole wait.
+- **Bolts after landing** are drawn on every pass while the counter runs. After the drain, each `0xFF` byte of the `+0x16` list calls the streak ribbon `FUN_801E1D98(&ctx[+0x1144 + slot * 8], record[+0x0B])` and stores the victim's rate `0x20` (`0x801E17EC..0x801E1834`). Thunder Break's four `0xFF` bytes are the four lightning columns on its victim until the hit.
+- **Bolts in flight** are drawn on every phase-2 pass, after the move and any spawn and ahead of the arrival test: each `0xFF` byte of the `+0x12` list calls the same ribbon at the slot's head (`0x801E1284..0x801E12D8`). The four records whose flight list is four `0xFF` (`0x11`, `0x18`, `0x1F`, `0x28`) trail four ribbons from the caster to the target. Port: `HomingSlots::trails`, folded into `BattleState::flight_ribbons` in retail's slot order. Grade `disassembly` (the `homing_flight` differential).
+- **Landing flash.** A `+0x16` byte of `0x64` writes a fade template at `0x801C9070` and spawns it with `FUN_80024E80(0x801C9070, 2)`; `0x65..=0x7F` spawns nothing. The `+0x12` walk has no such test ([move-power.md](../formats/move-power.md#effect-id-list-semantics-0x12--0x16)). Port: `HomingSpawn::flash`, held in `ScreenFxState::module_fades`.
+
+Port of the phase-3 effects: `HomingSlots::landed` / `shocks`, `World::tick_homing_slots` (the tint through `World::arm_impact_tint`, the columns as `BattleState::flight_ribbons`, drawn by `screen_passes::cast_ribbon_prims` on both hosts). The `retona_viguro_v2_pre_thunder_break` film shows the columns and the blue body from the landing in both (state `0x2D` `1.000`; the frame metric reads the jittered columns as noise). Grade `disassembly` + `capture`.
 
 Hit-arm details (`0x801E1844..0x801E1A6C`) that differ from the slot-B cast modules:
 
-- The roll does not ask what the cast is. `a0` is the byte the caster's `+0x1DF` indexes in the map at `0x801F4E63`, and a heal's entry is `0`, the table's all-zero row, so a monster's Heal flight still rolls the stat terms and strikes its ally (an Orb's Heal on a Killer Bee: `96 -> 46` at `0x801E1960` in `0x3E`, then `+200` at `0x3F`). Port: `World::land_spirit_band_flight_hit`.
+- The roll is the same for every kind of cast. `a0` is the byte the caster's `+0x1DF` indexes in the map at `0x801F4E63`, and a heal's entry is `0`, the table's all-zero row. A monster's Heal flight therefore still rolls the stat terms and strikes its ally (an Orb's Heal on a Killer Bee: `96 -> 46` at `0x801E1960` in `0x3E`, then `+200` at `0x3F`). Port: `World::land_spirit_band_flight_hit`.
 
 - The `+0x1DC` writes are bit **ORs** (`|= 4` on the reaction leg at `0x801E19D8`, `|= 1` on the face leg at `0x801E1A18`), not the `+= 1` bump the cast modules use.
 - The face store has no `+ 0x800` term (`0x801E1A54` writes the raw `FUN_80019B28` result), so the victim turns to **face** its attacker here, where every cast module's equivalent store faces it away.
@@ -745,7 +765,7 @@ Port, piece by piece:
 | Per-effect spawn | `World::try_spawn_effect` (direct form) and `World::spawn_action_table_effect` (table form), drained by `World::drain_battle_effect_spawns` |
 | GTE homing transform | render-track: the engine transforms effect positions through its own wgpu path; the retail primitives are scope rows under `[libgte]` |
 
-One ordering difference. The spawns are the move's own list bytes. For a cast, the engine's fold would otherwise stage both lists at the target at once (`World::request_move_fx_spawn`), so the flight takes them over whether the caster's script terminator runs before or after the fold. A flight seeded ahead of a pending Magic-category fold emits, and the fold then stages nothing (`CastFxState::homing_holds_lists`). The hit stays with the cast fold, and the census is not fed from the slots.
+The port differs in one ordering. The spawns are the move's own list bytes, and for a cast the engine's fold would otherwise stage both lists at the target at once (`World::request_move_fx_spawn`). The flight therefore takes the lists over, whether the caster's script terminator runs before or after the fold. A flight seeded ahead of a pending Magic-category fold emits them, and the fold then stages nothing (`CastFxState::homing_holds_lists`). The hit stays with the cast fold, and the census is not fed from the slots.
 
 Retail witness: a monster's Tail Fire (move `0x27`, record `map[0x27] = 0x12`, both lists `[0x1B]`) seeds its flight from Gimard's script. The `battle_gimard_tail_fire_b` state holds two `0x1B` prototype nodes (record `0x801F5A3C`) and nine live children of the `0x17` burst they run (record `0x801F5DA4`, the wide arm's stager).
 
@@ -767,15 +787,15 @@ Draws a scaling decimal number sprite for one actor's accumulated damage `ctx[+0
 
 - Each base-10 digit is extracted (`* 0x66666667` / `>>0x22` = divide by 10) and indexes the digit glyph atlas at `0x801F6..` (`-0x7FE09BA4`). One `0x09`-code sprite quad per digit goes into the ordering table, ramp-scaled by the per-frame timer `ctx[+0x85C]`.
 - The anchor is the struck actor's display trio `+0x3C/+0x3E/+0x40` with Y replaced by `+0x3E / 2 - timer * 3 / 2`. The timer steps `0x10` a frame, and `FUN_800195A8` projects a view-space square of half-extent `timer / 2` about the anchor, so the number grows as it rises.
-- The projection is integer throughout: one `MVMVA` through the frame's camera matrix (`FUN_8003D344`, read back as halfwords), the four corners laid off that view-space point at its `Z`, then the identity matrix (`FUN_8003D178`) and `RotTransPers4`, each corner floored through the GTE divide. PSX mode places the square that way (`engine-ui::battle_numerals::popup_square_gte` over `billboard::project_billboard`, on both hosts); the float square centred on the anchor's exact projection set a run a pixel wider or across. On `garmel_zeto_pre_big_wave`'s recording retail's `95` / `81` / `74` runs start at `x` `94`, `148`, `198`, where the float square put `93`, `149`, `199`.
-- The trio is one pass old. The routine runs in the first body's draw tick (`jal 0x801df6b8` at `0x80048138`, in `FUN_800480D8`'s preamble), ahead of every body's own pose decode `FUN_8004998C` (called through `0x80048A08`), which is what stores `+0x3C..+0x40`; so it reads what the previous pass's draw left. Port: `World::battle_readout_trio` over `BattleState::readout_trios`, taken at the head of each battle-cadence anim pass.
-- Under an ordering-table depth of `0x80` (the projection's `(SZ3 >> 2) >> 2` in battle, a view-space Z under `0x800`) the square keeps its near corner and becomes `0x20` pixels wide and tall from it (`0x801DF820..0x801DF854`). A close camera's numeral is laid out from that corner rather than over the square's extent. Port: `battle_value_readout::popup_near_square` on the depth `engine-ui::battle_numerals::popup_square` reads off the clip `w`.
+- **Projection.** It is integer throughout: one `MVMVA` through the frame's camera matrix (`FUN_8003D344`, read back as halfwords), the four corners laid off that view-space point at its `Z`, then the identity matrix (`FUN_8003D178`) and `RotTransPers4`, each corner floored through the GTE divide. PSX mode places the square that way (`engine-ui::battle_numerals::popup_square_gte` over `billboard::project_billboard`, on both hosts). A float square centred on the anchor's exact projection can be a pixel off: on `garmel_zeto_pre_big_wave`'s recording retail's `95` / `81` / `74` runs start at `x` `94`, `148`, `198`, where the float square gives `93`, `149`, `199`.
+- **Position.** The position trio is one pass old. The routine runs in the first body's draw tick (`jal 0x801df6b8` at `0x80048138`, in `FUN_800480D8`'s preamble), ahead of every body's own pose decode `FUN_8004998C` (called through `0x80048A08`), which is what stores `+0x3C..+0x40`. It therefore reads what the previous pass's draw left. Port: `World::battle_readout_trio` over `BattleState::readout_trios`, taken at the head of each battle-cadence anim pass.
+- **Close camera.** Under an ordering-table depth of `0x80` (the projection's `(SZ3 >> 2) >> 2` in battle, a view-space Z under `0x800`) the square keeps its near corner and becomes `0x20` pixels wide and tall from it (`0x801DF820..0x801DF854`), instead of covering its projected extent. Port: `battle_value_readout::popup_near_square` on the depth `engine-ui::battle_numerals::popup_square` reads off the clip `w`.
 - The rect is widened to at least `clamp(timer >> 5, 1, 12)` and cut to 24 px, clamped to `y >= 32`, `x <= 280` and `x >= 8 + 32 * extra digits`.
-- The value is zeroed after the draw whose stepped timer passes `0x240` (`slti v0,v0,0x241` / `sw zero,0x83c(v1)` at `0x801DFD94..0x801DFDA0`), and a zero value is skipped by every later pass (`beq v0,zero` at `0x801DF730`). The numeral's life is therefore a count of battle frames set by the frame step: 37 draws at step `1`, 19 at step `2`, 13 at step `3`. A `--popup-trace` recording of `battle_deene_lapis_strike` (step `3`) draws each of the Lapis's seven hits at timers `48..=624`, three vsyncs apart, and never again. Port: `DamagePopup::retired`, which `BattleHud::tick_frame` drops on the next battle frame; no vsync count retires an entry.
-- The routine runs only while the battle is live: the draw tick reaches its once-a-frame passes (the effect walker, the cast tick, this renderer) only while `DAT_8007BD71 == 0xFF` (`0x80048114..0x80048138`). From the battle-end signal on, no numeral steps or draws, whatever its timer. Port: `engine-session::battle_presentation` steps no timer and `battle_value_readout_layout` lays out no numeral while `BattleState::end` is set.
-- It draws every ring entry, not one per actor. The routine loops `i` over `0..8` and reads slot `(ctx[+0x262] + i) & 7` (`0x801DF700..0x801DF714`, closing at `0x801DFDB8`), each slot with its own value `ctx[+0x83C + 4 * slot]`, timer `+0x85C` and actor byte `+0x318`, so a combo's numerals stand stacked up the struck actor, each risen by its own age. A `--popup-trace` recording of Mush Mush's four-hit Running Kick on Gala (`battle_tunnelb_mush_mush_strike`) draws four numerals in one frame, at timers `576`, `448`, `320` and `64`. The loop starts at the write cursor, the oldest entry, and each digit is prepended to its bucket, so the newest numeral draws first and the oldest over it. Port: `BattleHud::popups_in_ring_order`, which `battle_value_readout_layout` lays out in full.
-- The timer steps in the draw, once a battle frame. A numeral pushed on a frame is first drawn at `0x10 * step` and holds through the frame's other vsyncs; a `--popup-trace` recording of Blazing Slash draws each hit at `64` then `128` on step `4` and `48` then `96` on step `3`. Port: `DamagePopup::timer`, stepped by `BattleHud::tick_frame` on the vsync that opens a battle frame (`engine-session::battle_presentation`).
-- Every digit links at ordering-table bucket `1`, the HUD text's: `AddPrim(ot + 4, prim)` (`addiu a0,a0,4` in the delay slot of `jal 0x8003D2C4` at `0x801DFC14` / `0x801DFD4C`). Added after the HUD's packets, the digits draw first in the bucket and the plates and glyphs cover them: `battle_menu_rugi_barra_retail`'s ordering table heads bucket 1 with the three digit quads, and its frame shows the figure behind the `Run` plate.
+- **Lifetime.** A numeral lasts a number of battle frames set by the frame step: 37 draws at step `1`, 19 at step `2`, 13 at step `3`. The value is zeroed after the draw whose stepped timer passes `0x240` (`slti v0,v0,0x241` / `sw zero,0x83c(v1)` at `0x801DFD94..0x801DFDA0`), and every later pass skips a zero value (`beq v0,zero` at `0x801DF730`). A `--popup-trace` recording of `battle_deene_lapis_strike` (step `3`) draws each of the Lapis's seven hits at timers `48..=624`, three vsyncs apart, and never again. Port: `DamagePopup::retired`, which `BattleHud::tick_frame` drops on the next battle frame; no vsync count retires an entry.
+- **Battle end.** The routine runs only while the battle is live. The draw tick reaches its once-a-frame passes (the effect walker, the cast tick, this renderer) only while `DAT_8007BD71 == 0xFF` (`0x80048114..0x80048138`), so from the battle-end signal on no numeral steps or draws, whatever its timer. Port: `engine-session::battle_presentation` steps no timer and `battle_value_readout_layout` lays out no numeral while `BattleState::end` is set.
+- **Stacking.** It draws every ring entry, not one per actor, so a combo's numerals stack above the struck actor, each risen by its own age. The routine loops `i` over `0..8` and reads slot `(ctx[+0x262] + i) & 7` (`0x801DF700..0x801DF714`, closing at `0x801DFDB8`), each slot with its own value `ctx[+0x83C + 4 * slot]`, timer `+0x85C` and actor byte `+0x318`. A `--popup-trace` recording of Mush Mush's four-hit Running Kick on Gala (`battle_tunnelb_mush_mush_strike`) draws four numerals in one frame, at timers `576`, `448`, `320` and `64`. The loop starts at the write cursor, the oldest entry, and each digit is prepended to its bucket, so the newest numeral draws first and the oldest over it. Port: `BattleHud::popups_in_ring_order`, which `battle_value_readout_layout` lays out in full.
+- **Timer.** It steps in the draw, once a battle frame. A numeral pushed on a frame is first drawn at `0x10 * step` and holds through the frame's other vsyncs; a `--popup-trace` recording of Blazing Slash draws each hit at `64` then `128` on step `4` and `48` then `96` on step `3`. Port: `DamagePopup::timer`, stepped by `BattleHud::tick_frame` on the vsync that opens a battle frame (`engine-session::battle_presentation`).
+- **Draw order.** The HUD's plates and glyphs cover the digits. Every digit links at ordering-table bucket `1`, the HUD text's: `AddPrim(ot + 4, prim)` (`addiu a0,a0,4` in the delay slot of `jal 0x8003D2C4` at `0x801DFC14` / `0x801DFD4C`). Added after the HUD's packets, the digits draw first in the bucket. `battle_menu_rugi_barra_retail`'s ordering table heads bucket 1 with the three digit quads, and its frame shows the figure behind the `Run` plate.
 - The combo / multi-row value window (`FUN_801E805C`) and the Arts banner (`FUN_801E2650`) link at bucket `0`, over the text. The packets' tag `0x09000000` is the `POLY_FT4`'s nine-word length, not a bucket. Port: `engine-ui::battle_numerals::{POPUP_OT, COMBO_OT, ARTS_BANNER_OT}`; `engine-screens::screen_layers` puts the popups under the text layer and the window over it.
 
 Port: `engine-battle-vm::battle_value_readout::popup_cells` (layout) and `engine-ui::battle_numerals::popup_value_cells` (anchor + projection), which both hosts seat their numerals through.
@@ -788,7 +808,7 @@ Port: `render-kernels::battle_trail` carries the trigger's per-character identit
 
 #### `FUN_801F17F8` - summon / readef side-band streamer
 
-A three-phase (`ctx[+0x26C]`) CD loader gated on `ctx[+0x26B]`. It opens `data\battle\summon` (arg `0x37F`) or `data\battle\readef` (arg `0x380`) via `FUN_800558FC`, reads a `0x10800`-byte page into `ctx[+0x314]`, and waits on `FUN_8003DE7C`. Pure CD I/O; the engine streams these through `SceneAssets`. See `overlay_battle_action_801f17f8.txt` and [summon-readef.md](../formats/summon-readef.md).
+This routine loads a summon's data from the CD in three phases (`ctx[+0x26C]`), gated on `ctx[+0x26B]`. It opens `data\battle\summon` (arg `0x37F`) or `data\battle\readef` (arg `0x380`) via `FUN_800558FC`, reads a `0x10800`-byte page into `ctx[+0x314]`, and waits on `FUN_8003DE7C`. It does only CD I/O; the engine streams these files through `SceneAssets`. See `overlay_battle_action_801f17f8.txt` and [summon-readef.md](../formats/summon-readef.md).
 
 #### `FUN_801DA6B4` - target-select cursor tint
 
@@ -814,7 +834,9 @@ Port: `engine-battle-vm::battle_party_panel::rot_stamp_on_arts_chip`.
 
 The battle camera as a whole is documented in [battle-stage-camera.md](battle-stage-camera.md). The helpers here are the ones the action SM calls directly.
 
-### `FUN_801D5854` - per-actor pose driver
+### `FUN_801D5854` - camera and presentation driver
+
+<a id="fun_801d5854---per-actor-pose-driver"></a>
 
 The most-cited helper inside `FUN_801E295C` (~30 call sites). Signature `FUN_801D5854(actor_id, pose_id)`. Pose ids the SM passes:
 
@@ -827,9 +849,9 @@ The most-cited helper inside `FUN_801E295C` (~30 call sites). Signature `FUN_801
 | `8` | action-end / hit-recovery |
 | `9` | defeat / down; also the wide menu framing |
 
-It is a **camera / presentation program driver**, not the animation system. Its body dispatches `pose_id` `0..9` through a jump table at `0x801CEA00`, computing three `i16[3]` tween-target vectors handed to `0x801D7130`. A secondary dispatch on `actor[+0x1DB]` values `0x11..0x18` selects per-art camera variants for the dynamically installed art anims.
+It drives camera and presentation programs. The animation system is separate. Its body dispatches `pose_id` `0..9` through a jump table at `0x801CEA00`, computing three `i16[3]` tween-target vectors handed to `0x801D7130`. A secondary dispatch on `actor[+0x1DB]` values `0x11..0x18` selects per-art camera variants for the dynamically installed art anims.
 
-It never writes `+0x1D9` / `+0x1DA`. The same-numbered **anim** ids 7 / 8 / 9 are staged separately, by the SM's own `+0x1DA` stores and the `FUN_8004AD80` end-of-clip chains. The two id spaces align numerically at 7 / 8 / 9 by design, but the anim system's idle id is `0`, and pose 6 has no anim counterpart (record[0] entry 6 is empty in every player file).
+It never writes `+0x1D9` / `+0x1DA`. The same-numbered **anim** ids 7 / 8 / 9 are staged separately, by the SM's own `+0x1DA` stores and the `FUN_8004AD80` end-of-clip chains. The two id spaces align at 7 / 8 / 9, but the anim system's idle id is `0`, and pose 6 has no anim counterpart (record[0] entry 6 is empty in every player file).
 
 **Out-of-range guard** (`0x801D58C8..0x801D58E8`; `param_1` = `a0` = actor slot in `s5`, `param_2` = `a1` = pose id in `s4`). When `param_2 >= 6` *and* `param_1 >= 8` (a real pose requested for a slot outside the 8-entry pool) it forces `param_2 = 9` and calls `FUN_801DB9C4`, which scrubs the `+0x8` flag word across the pool. An all-target item takes this path on every pass of states `0x3F` / `0x40`, and case 9 then frames its [group](battle-stage-camera/camera-action-shots.md#an-all-target-item-frames-the-group).
 
@@ -849,15 +871,15 @@ Called as `FUN_801D5854(actor_slot, 0)` from `FUN_801D388C`. Every component is 
 
 - The battle actor pointer table is `0x801C9370`, indexed by slot (sibling of the `0x801C9360` arts-gauge table).
 - **TR.y keys on character identity**, not on seat. `char_id = DAT_8007BD10[slot]`, and the table holds one entry per playable character (Vahn / Noa / Gala / Terra). It is static overlay data, parsed off the disc by `legaia_game_tables::battle_camera_table` and installed on the world at scene entry. Vahn's entry is `0x480` = 1152, the value a solo-Vahn camera trace observes.
-- **Yaw is facing-relative.** A yaw of `2288` measured on a solo-Vahn fight is `0x8F0` with Vahn's battle facing of `0` subtracted; `FUN_801E7824` resets `actor[+0x46] = 0`.
-- **Per-seat variation lives in the focus trio** (`0x80089118/1C/20`): the camera orbits about whichever actor is acting. With one party member that is indistinguishable from a constant.
+- Yaw is relative to the actor's facing. A yaw of `2288` measured on a solo-Vahn fight is `0x8F0` with Vahn's battle facing of `0` subtracted; `FUN_801E7824` resets `actor[+0x46] = 0`.
+- The focus trio changes with the seat (`0x80089118/1C/20`): the camera orbits about whichever actor is acting. With one party member that is indistinguishable from a constant.
 - `TR.z` is the one prescaled slot; see [`FUN_801D829C`](#fun_801d829c---camera-angle-tween-prescale).
 
 Case `3` is the same shape with yaw `0x900 - actor[+0x46]`.
 
 #### Case `9` - the far Begin/Run framing
 
-The wide menu framing. Its depth and focus are computed from the live formation.
+Case `9` is the wide menu framing. Its depth and focus are computed from the live formation.
 
 | Slot | Value | Kind |
 |---|---|---|
@@ -913,31 +935,33 @@ Retail's monster-band base is the literal `3` at `0x801F0384` / `0x801F03CC`, be
 
 ### `FUN_801EFE44` - the action seed's formation recentre
 
-Called from state `0x0C` for every category but Run (`jal 0x801efe44` at `0x801E2D44`, skipped by the `+0x1DE == 5` test at `0x801E2D3C`) and from the monster Run arm (`0x801E2DE8`). It **moves the combatants**: every live pair `+0x34` / `+0x38` it walks is rewritten.
+The recentre moves the whole formation so that an Attack's target is at the stage origin. It rewrites every live pair `+0x34` / `+0x38` it walks. State `0x0C` calls it for every category but Run (`jal 0x801efe44` at `0x801E2D44`, skipped by the `+0x1DE == 5` test at `0x801E2D3C`), and so does the monster Run arm (`0x801E2DE8`).
 
 1. **Squash.** Extents over pool slots `0..3` and the `3..7` slots with live HP (`+0x14C`); an axis whose span exceeds `0x800` is rescaled to `0x800` (`x << 11 / span`), the focus pair `_DAT_80089118` / `_DAT_80089120` likewise. This half is [`FUN_801DB318`](#actor-pool-leaf-helpers)'s.
 2. **The box.** Extents again, but when the acting slot `ctx[+0x13]`'s category is Attack (`+0x1DE == 3`) only its target `+0x1DD` is boxed - or the target's whole side for the group codes `8` (slots `< 3`) and `9` (slots `>= 3`). Any other category boxes every included slot.
 3. **Recentre.** The box's centroid `((max + min) as u32) >> 1` is subtracted from every included slot and added onto the focus pair.
 
-So a melee opens with its target on the stage origin and the rest of the formation translated with it. A retail position capture of the Cort fight (`cort_evolved_battle_first_menu`, Noa's melee first) reads Vahn `(0, -812) -> (0, -1625)`, Noa `(600, -762) -> (600, -1575)`, Gala `(-600, -762) -> (-600, -1575)` and Cort `(0, 813) -> (0, 0)` across the seed pass.
+A melee therefore opens with its target on the stage origin and the rest of the formation translated with it. A retail position capture of the Cort fight (`cort_evolved_battle_first_menu`, Noa's melee first) reads Vahn `(0, -812) -> (0, -1625)`, Noa `(600, -762) -> (600, -1575)`, Gala `(-600, -762) -> (-600, -1575)` and Cort `(0, 813) -> (0, 0)` across the seed pass.
 
-**Empty party seats count.** Retail keeps a struct behind every pool slot: a solo fight's table holds distinct pointers at slots `1` and `2` with HP `0`. Both recentres take slots `0..3` unconditionally and the make-way step walks all seven, so those structs move with the formation from their battle-start origin and weigh in every later box. `gimard_summon_start` reads both at `(-82, 543)` against Vahn's `(82, -542)` - the box centred on the origin. The port keeps them in `BattleState::empty_seat_ground`, moves them in every walk, and the retail comparison seeds them from the capture.
+**Empty party seats** are included. Retail keeps a struct behind every pool slot: a solo fight's table holds distinct pointers at slots `1` and `2` with HP `0`. Both recentres take slots `0..3` unconditionally and the make-way step walks all seven, so those structs move with the formation from their battle-start origin and count in every later bounding box. `gimard_summon_start` reads both at `(-82, 543)` against Vahn's `(82, -542)`, which centres the box on the origin. The port keeps them in `BattleState::empty_seat_ground`, moves them in every walk, and the retail comparison seeds them from the capture.
 
-The function writes no camera state of its own beyond the focus pair, and that shift is what the camera opens the action from. The focus pair is the negated focus, so adding the centroid moves the focus with the formation, and the seed's next call, the action framing `FUN_801D5854(actor, 6)`, re-arms its tween from the shifted pair rather than replacing it.
+**Camera focus.** The function shifts the camera's focus pair with the formation, and writes no other camera state. The pair is the negated focus, so adding the centroid moves the focus along. The seed's next call, the action framing `FUN_801D5854(actor, 6)`, starts its tween from the shifted pair rather than replacing it.
 
-A retail recording of the Gobu Gobu strike (`captures/film-retail/s81`, `body.csv`) reads the focus `0 -> 934` on the seed pass while the formation moves `+800` and the attacker stands at `1600`: the shift, then one tween step. Without the shift the port's focus opened `0 -> 268` and the whole formation slid `800` units across the picture while the camera caught up over the approach run.
+A retail recording of the Gobu Gobu strike (`captures/film-retail/s81`, `body.csv`) reads the focus `0 -> 934` on the seed pass while the formation moves `+800` and the attacker is at `1600`, which is the shift plus one tween step. Without the shift the port's focus opens `0 -> 268`, and the formation slides `800` units across the picture while the camera catches up over the approach run.
 
 Port: `World::seed_battle_formation_recentre` hands the camera's pair to the kernel and moves the focus by its change (`BattleCamera::shift_focus_pair`). The round-start recentre's shift stays dropped (its far framing reads the live table every pass).
 
 Port: `battle_action::seed_formation_recentre` (kernel) via `BattleActionHost::seed_formation_recentre` -> `World::seed_battle_formation_recentre`, which maps the engine's compacted actor table onto retail's pool the way the round-start recentre does.
 
-### The make-way step (state `0x14` and the SM tail)
+### Make-way step (state `0x14` and the SM tail)
 
-A melee's bystanders step out of the attacker's lane. State `0x14` (`0x801E30CC..0x801E3198`) takes the attack heading `h = (FUN_80019B28(target, attacker) + 0x800) & 0xFFF` and, for every pool slot that is neither the attacker nor its target, reads its own `(FUN_80019B28(slot, attacker) + 0x800) & 0xFFF` against `h`: within a half turn it stores `h + 0x400`, else `h - 0x400`, into `ctx[+0x6E6 + slot*2]`. It then seeds the countdown `ctx[+0x6D6]` with the melee monster's size class `+0x1F` - the target's for a party attacker, the attacker's own for a monster (`0x801E31A0..0x801E31E8`).
+<a id="the-make-way-step-state-0x14-and-the-sm-tail"></a>
 
-The action SM's shared tail `0x801E6814`, which every state's pass ends on, runs while the countdown is non-zero: each of those slots steps `(sin[a] * step) >> 9` in X and `(cos[a] * step) >> 9` in Z (`step` = the frame step `DAT_1F800393`), and the countdown drains by the step, floored at zero (`0x801E6824..0x801E6934`). A whole countdown therefore moves a bystander about `size * 8` units. The tail walks the seven pool slots with no liveness test and skips the pass's attacker and target as the prologue loaded them.
+A melee's bystanders step out of the attacker's lane. State `0x14` (`0x801E30CC..0x801E3198`) takes the attack heading `h = (FUN_80019B28(target, attacker) + 0x800) & 0xFFF`. For every pool slot that is neither the attacker nor its target, it compares the slot's own `(FUN_80019B28(slot, attacker) + 0x800) & 0xFFF` with `h`, and stores `h + 0x400` (within a half turn) or `h - 0x400` (otherwise) into `ctx[+0x6E6 + slot*2]`. It then seeds the countdown `ctx[+0x6D6]` with the melee monster's size class `+0x1F`: the target's for a party attacker, the attacker's own for a monster (`0x801E31A0..0x801E31E8`).
 
-The same capture pins it: at frame step `3`, Vahn and Gala each step `(-23, -9)` a pass for twelve passes while Noa walks in, ending `(-276, -108)` from where the seed put them. Without it, a party member's approach runs straight through a partner standing between it and the target, and the round ends with the party bunched along the attack line.
+The movement itself is in the action SM's shared tail `0x801E6814`, which every state's pass ends on. While the countdown is non-zero, each of those slots steps `(sin[a] * step) >> 9` in X and `(cos[a] * step) >> 9` in Z (`step` = the frame step `DAT_1F800393`), and the countdown drains by the step, floored at zero (`0x801E6824..0x801E6934`). A whole countdown therefore moves a bystander about `size * 8` units. The tail walks the seven pool slots with no liveness test and skips the pass's attacker and target as the prologue loaded them.
+
+In the Cort capture above, at frame step `3`, Vahn and Gala each step `(-23, -9)` a pass for twelve passes while Noa walks in, ending `(-276, -108)` from where the seed put them. Without the step, a party member's approach would run straight through a partner standing between it and the target, and the round would end with the party bunched along the attack line.
 
 PROT 0941's enemy Steal writes the same angle table at its arm `0`.
 
@@ -946,7 +970,9 @@ Port: `battle_action::arm_make_way` (state `0x14`) and `battle_action::make_way_
 ## Audio and voice
 
 <a id="the-_dat_8007b910-ramps-are-an-audio-duck"></a>
-### The audio duck (`_DAT_8007B910`)
+### Audio ducking (`_DAT_8007B910`)
+
+<a id="the-audio-duck-_dat_8007b910"></a>
 
 States `0x35` (summon sustain), `0x51` (done) and `0x6F` / `0x70` (magic capture) ramp `_DAT_8007B910` against the reference `_DAT_8008457C`. The cell is the **live audio level**: these arms duck the mix under a summon and restore it afterwards.
 
@@ -959,7 +985,7 @@ Every reader of the cell is a volume setter. Across the dumped corpus it has 26 
 | the minigame overlays' `SpuSetCommonAttr` sites (`FUN_8006BCB4`) | stack the cell in the `cd.volume` pair under mask `0x300`, which applies only CD reverb and CD mix, so the volume is not written ([`audio/libspu.md`](audio/libspu.md#the-cd-input-enable-volume-and-reverb-send)) |
 | cold reset `FUN_8001FFA4` | seeds it `0xD7` beside its persistent reference, then calls the audio-context volume re-apply `FUN_8002614C(0)` |
 
-The **screen fade is a different scalar**: `_DAT_8007B440`, drawn each frame by the wipe / curtain emitter `FUN_8003479C` (clamped `0xF2`). It is ramped by the function at VA `0x801ED308` in the menu / cutscene overlay family (see `ghidra/scripts/funcs/801ed308.txt`: own prologue, `jal 0x8003479c` at `0x801ED3F0` / `0x801ED4BC` / `0x801ED510`). Name the overlay when citing that VA: in the **battle** image `0x801ED308` is interior to `FUN_801EC3E4` (the underdog-rewrite arm's power-scalar read), which touches `_DAT_8007B440` nowhere. The two scalars ramp together, because a summon dims the screen and ducks the music.
+The screen fade uses a different scalar, `_DAT_8007B440`, drawn each frame by the wipe / curtain emitter `FUN_8003479C` (clamped `0xF2`). The two ramp together, because a summon dims the screen and lowers the music. The fade is ramped by the function at VA `0x801ED308` in the menu / cutscene overlay family (see `ghidra/scripts/funcs/801ed308.txt`: own prologue, `jal 0x8003479c` at `0x801ED3F0` / `0x801ED4BC` / `0x801ED510`). Name the overlay when citing that VA: in the **battle** image `0x801ED308` is interior to `FUN_801EC3E4` (the underdog-rewrite arm's power-scalar read), which does not use `_DAT_8007B440`.
 
 Port: `BattleActionHost::duck_audio_level` -> `BattleEvent::DuckAudioLevel` (`75` from the summon / capture arms, `100` once on the `0x50 -> 0x51` transition). `engine-session`'s `AudioDirector` mirrors the cell (`duck_level`, seeded `0xD7`), ramps it toward the target once a vsync (`tick_duck`: down one unit, as the summon and capture arms subtract the frame step, and up two, as the `0x51` arm adds twice the frame step at `0x801E5F98..0x801E5FA8` and clamps at the configured level) and re-applies it through `AudioOut::set_sequencer_master_vol`.
 
@@ -968,7 +994,7 @@ The `0x51` band's exit stores the configured level outright (`0x801E6118..0x801E
 <a id="battle-voice-cues---the-xa30-grunt-vs-the-xa2xa4xa6-arts-shout"></a>
 ### Battle voice cues
 
-Legaia's battle voices are **XA stream cues, not SPU samples**. Every cue goes through the SCUS clip player `FUN_8003D53C(clip_slot, channel, dur)` (`ghidra/scripts/funcs/8003d53c.txt`):
+Legaia's battle voices are XA stream cues, not SPU samples. Every cue goes through the SCUS clip player `FUN_8003D53C(clip_slot, channel, dur)` (`ghidra/scripts/funcs/8003d53c.txt`):
 
 - The runtime clip table at `0x801C6ED8` follows `slot i` = `XA<i+1>` (see [cutscene.md](cutscene.md)).
 - The sequencer `FUN_8003D764` runs `CdlSetloc` + `CdlSetfilter{file 1, chan}` + `CdlReadS`.
@@ -1006,7 +1032,7 @@ When the staged-anim materialiser `FUN_8004AD80` installs a party clip, it may c
 
 All are 16-channel short-mono shout banks.
 
-**When it is called.** The commit tests the queue byte before the cursor `ctx[+0x15]` for every staged id `>= 0x10` on a party seat (`0x8004BCF0..0x8004BD6C`). The cursor has already passed the staged byte, since the strike loop post-increments it.
+**Call conditions.** The commit tests the queue byte before the cursor `ctx[+0x15]` for every staged id `>= 0x10` on a party seat (`0x8004BCF0..0x8004BD6C`). The cursor has already passed the staged byte, since the strike loop post-increments it.
 
 | `queue[cursor - 1]` | `ctx[+0x243]` | Call |
 |---|---|---|
@@ -1047,11 +1073,13 @@ The selector runs no busy gate: a call always takes the drive.
 | `ctx[+0x243]` at each call | `0` |
 | clip starts | slot `3` (`XA4.XA`), channel / `dur` `(4, 0x36)` then `(0xF, 0x21)` |
 
-So the first art of a two-art string takes the `flag != 0` variant and the closing art the plain one, and neither art's clip raises the latch. The engine reproduces every row, picking its channels from the same pools (`parity` test `arts_voice_retail_capture_disc`, which seeds the party and formation from the same state and types the same string).
+The first art of a two-art string therefore takes the `flag != 0` variant and the closing art the plain one, and neither art's clip raises the latch. The engine reproduces every row, picking its channels from the same pools (`parity` test `arts_voice_retail_capture_disc`, which seeds the party and formation from the same state and types the same string).
 
 The latch is the committed clip's `+0x87` byte (`FUN_8004E13C`), not a property of the party's size: a one-member party reaches the latched variant only through a clip that carries a non-zero `+0x87`, as the Rim Elm spar's `0x1A` entry does.
 
-**Retail frames stretch while a shout streams.** From the frame the clip starts until about its read span ends, the main loop's frames take 6 to 10 vsyncs where the rest of the turn takes 3, and the frame step `DAT_1F800393` reads `4`, its clamp. Sampled at each vsync, the CPU sits in the libcd command and interrupt paths (`0x8005C000..0x8005D000`, the BIOS exception vector). The animation clock advances by the step, so the art clips play about a third slower than their data says: Lizard Tail's starter clip runs 32 vsyncs and the art clip 61, where the frame-step law gives about 22 and 40. The interpreter and recompiler cores measure the same frames. The engine does not model this CPU load: its arts run at the rate law's pace, with the same cues on the same commits.
+Retail frames take longer while a shout is streaming, so arts play about a third slower than their clip data says. From the frame the clip starts until about its read span ends, the main loop's frames take 6 to 10 vsyncs where the rest of the turn takes 3, and the frame step `DAT_1F800393` reads `4`, its clamp. The animation clock advances by the step. Lizard Tail's starter clip runs 32 vsyncs and the art clip 61, where the frame-step law gives about 22 and 40.
+
+Sampled at each vsync, the CPU is in the libcd command and interrupt paths (`0x8005C000..0x8005D000`, the BIOS exception vector). The interpreter and recompiler cores measure the same frames. The engine does not model this CPU load: its arts run at the rate law's pace, with the same cues on the same commits.
 
 **Evidence.** A live PCSX-Redux trace of Vahn's Tri-Somersault fires `FUN_8003D53C(0x01=XA2, chan 0/6, ...)` and Noa's Miracle fires `(0x03=XA4, ...)`, both from `FUN_8004C140` (`ra = 0x8004C464`; scenarios `battle_vahn_tri_somersault_super` / `battle_noa_miracle_art_combo`, probe `scripts/pcsx-redux/autorun_arts_voice_cue.lua`).
 
@@ -1110,9 +1138,9 @@ It is not a damage roll. The Spirit damage is state `0x3E`'s inline formula, por
 <a id="the-one-caller-is-state-0x3d-and-it-is-an-item--spirit-state"></a>
 #### Caller: state `0x3D`, the Item / Spirit wait state
 
-`FUN_801F3990` has a single reference disc-wide: the `jal` at `0x801E3E04`, in the arm at `0x801E3DD8`. The arm's owner reads straight off the dispatcher's jump table: the table base is `0x801CED44`, the word holding `0x801E3DD8` is at `0x801CEE38`, and `(0x801CEE38 - 0x801CED44) / 4` = `0x3D`.
+`FUN_801F3990` has a single reference disc-wide: the `jal` at `0x801E3E04`, in the arm at `0x801E3DD8`. The dispatcher's jump table identifies the state: the table base is `0x801CED44`, the word holding `0x801E3DD8` is at `0x801CEE38`, and `(0x801CEE38 - 0x801CED44) / 4` = `0x3D`.
 
-State `0x3D` is entered from exactly one place, state `0x3C`'s unconditional `ctx[7] = 0x3D` store (`addiu v0, zero, 0x3d` at `0x801E3B5C`, `sb v0, 7(v1)` at `0x801E3B60`). The arm's one branch (`sltiu v0, v0, 3` at `0x801E3B28` on the byte at `s5[+2]`, the same byte the state passes to `FUN_801D5854`) rejoins at `0x801E3B40`, above both, so no path through `0x3C` skips the store.
+State `0x3D` is entered only from state `0x3C`'s unconditional `ctx[7] = 0x3D` store (`addiu v0, zero, 0x3d` at `0x801E3B5C`, `sb v0, 7(v1)` at `0x801E3B60`). The arm's one branch (`sltiu v0, v0, 3` at `0x801E3B28` on the byte at `s5[+2]`, the same byte the state passes to `FUN_801D5854`) rejoins at `0x801E3B40`, above both, so no path through `0x3C` skips the store.
 
 Which actions reach `0x3C` is fixed by two arms of the [category jump table](battle-action.md#inner-dispatch---actor-action-category) at `0x801CF144`:
 
@@ -1138,7 +1166,9 @@ flowchart TD
 
 Port: the world resolves the cue through `admit_voice_cue` (`engine-battle-vm::battle_cast_cue`) onto the `(clip, channel, dur)` channel both hosts play.
 
-#### The commit clip `actor[+0x1E7]`
+#### Commit clip `actor[+0x1E7]`
+
+<a id="the-commit-clip-actor0x1e7"></a>
 
 The byte state `0x3C` stages is written by the command ring at the commit, one value per arm (`FUN_801D0748`):
 
@@ -1148,12 +1178,14 @@ The byte state `0x3C` stages is written by the command ring at the commit, one v
 | Magic | `2` | `9` | `0x801D14BC..0x801D14C0` |
 | Spirit | `4` | `0x10` | `0x801D16A8..0x801D16B0` |
 
-Nothing between a Spirit turn and the next commit clears it; the only clearing store is `FUN_801D388C`'s all-party reset at `0x801D392C..0x801D3934`. An arm that skipped its own write would inherit the Spirit clip and its cue track, and an item used after a Spirit turn would sound like Spirit.
+Nothing between a Spirit turn and the next commit clears it; the only clearing store is `FUN_801D388C`'s all-party reset at `0x801D392C..0x801D3934`. An arm without its own write would keep the Spirit clip and its cue track, so an item used after a Spirit turn would play the Spirit sound.
 
 ## Flags and RNG
 
 <a id="ctx0x287-is-the-scripted-fight-flag-and-0x288-is-the-lone-monster-defeat-latch"></a>
-### The scripted-fight flag `ctx[+0x287]` and the defeat latch `ctx[+0x288]`
+### Scripted-fight flag `ctx[+0x287]` and defeat latch `ctx[+0x288]`
+
+<a id="the-scripted-fight-flag-ctx0x287-and-the-defeat-latch-ctx0x288"></a>
 
 The two bytes are adjacent and are read together at the state-`0x20` reaction hold, but they are separate things.
 
@@ -1191,13 +1223,17 @@ scripts/ghidra-analysis/disasm-overlay-fn.py \
     --base 0x801CE818 --addr 0x801d0290
 ```
 
-#### The one caller: `FUN_801CFA48`
+#### Caller: `FUN_801CFA48`
+
+<a id="the-one-caller-fun_801cfa48"></a>
 
 Five call sites (`0x801CFCE4` / `0x801CFDE8` / `0x801CFED4` / `0x801CFF1C` / `0x801CFF5C`), none in SCUS, all inside one routine: **`FUN_801CFA48`**, the overlay-resident **effect-ribbon geometry emitter**. Its body runs `0x801CFA48..0x801D028C`, immediately before the generator in the image.
 
-`0x801CFB94` is not a function entry in this overlay. It is a branch target inside that routine's plane-select switch: the words there are `j 0x801CFBE4` + `addiu t8, t8, 4`, one of four arms, and the enclosing prologue is `addiu sp, sp, -0x70` at `0x801CFA48` with a pointer table in the words before it. A `FUN_801CFB94` label in a decompile is the label-promoted-to-function artifact [`ghidra.md`](../tooling/ghidra.md#decompiler-artifacts-that-have-produced-false-claims) catalogues. The VA also collides across the slot-A family: `0x801CFB94` **is** a real `jal` target inside the cutscene overlay (PROT 0970), a different routine.
+`0x801CFB94` is not a function entry in this overlay. It is a branch target inside that routine's plane-select switch: the words there are `j 0x801CFBE4` + `addiu t8, t8, 4`, one of four arms, and the enclosing prologue is `addiu sp, sp, -0x70` at `0x801CFA48` with a pointer table in the words before it. A `FUN_801CFB94` label in a decompile is the label-promoted-to-function artifact that [`ghidra.md`](../tooling/ghidra.md#decompiler-artifacts-that-have-produced-false-claims) catalogues. The VA also collides across the slot-A family: in the cutscene overlay (PROT 0970) `0x801CFB94` is a real `jal` target in a different routine.
 
-#### What the draws feed
+#### Use of the draws
+
+<a id="what-the-draws-feed"></a>
 
 `FUN_801CFA48` is the `0x2000` arm of the multi-target case of the per-actor render dispatcher [`FUN_8001ADA4`](world-map/render-paths.md#per-actor-render-dispatcher---fun_8001ada4). At `0x8001B0F0..0x8001B124` SCUS tests `actor[+0x9E] & 0x2000` and calls it as `(scratch, actor[+0x9E], (s16)actor[+0x9C] + (((s16)actor[+0xC8] >> 3) << 8), actor + 0x9C)`. Its two SCUS siblings take the same call shape:
 
@@ -1228,11 +1264,11 @@ The five draws are exactly the five random things about that walk:
 
 So the generator feeds **no battle quantity**. Every draw lands in vertex geometry; no damage number, target pick, formation slot, camera angle or timer depends on it, and its draws do not perturb the `FUN_80056798` stream the determinism oracles follow.
 
-The state is **re-seeded on every call**, at `0x801CFC18`: `*0x801F6950 = (s16)param[+0x1C] >> 2`, where `param` is `actor + 0x9C`. To a caller the generator is a shape **hash** rather than a stream: the same seed halfword redraws the identical bolt frame after frame. That lets a growing bolt be rebuilt from scratch each frame with one fewer suppressed segment (`FUN_801CFA48` forces the leading `total - count` segments to zero width).
+The generator acts as a shape hash for its caller, not as a stream, because its state is seeded again on every call, at `0x801CFC18`: `*0x801F6950 = (s16)param[+0x1C] >> 2`, where `param` is `actor + 0x9C`. The same seed halfword draws the identical bolt frame after frame, so a growing bolt can be rebuilt from scratch each frame with one fewer suppressed segment (`FUN_801CFA48` forces the leading `total - count` segments to zero width).
 
 #### References to `0x801F6950`
 
-A byte sweep over `SCUS_942.54`, every extracted overlay image and every PROT entry finds exactly **three** machine references to the word, all in PROT 0898: the seed store at `0x801CFC18` and the generator's own load and store (`0x801D0294` / `0x801D02BC`). The field (0897) and menu (0899) images carry none, and the address is outside the field overlay's own content, which ends at `0x801F3818`.
+A byte sweep over `SCUS_942.54`, every extracted overlay image and every PROT entry finds three machine references to the word, all in PROT 0898: the seed store at `0x801CFC18` and the generator's own load and store (`0x801D0294` / `0x801D02BC`). The field (0897) and menu (0899) images carry none, and the address is outside the field overlay's own content, which ends at `0x801F3818`.
 
 Four `overlay_0897_*` dumps appear to reference it under a text grep and do not:
 
@@ -1277,7 +1313,7 @@ These two are the **engine's** enemy target cursor. `engine-battle`'s `TargetPic
 
 **`FUN_801DBA04` / `FUN_801DB81C` - selectable-participant scans.** Both walk the pool over `0..ctx[0]` applying three predicates: the slot's roster id `(&DAT_8007BD10)[i] != 4` (`0x801DBA44`), alive (`+0x14C`), and no can't-select ailment (`+0x16E & 0xF84`). `FUN_801DBA04` starts at slot 0 (first selectable target); `FUN_801DB81C` starts at `ctx[+0x13] + 1` (next participant after the current actor). Each returns `ctx[0]` when nothing qualifies. Both ports are called by `World::next_member_owing_command`.
 
-The `!= 4` term excludes the AI companion seat, the same `== 4` test the auto-fight block in `FUN_801EED1C` uses. `DAT_8007BD10` is the per-slot roster id (`01 02 03` = Vahn / Noa / Gala) that the arts preseed indexes to reach a character record (`byte - 1` is the record slot, `0x801DA37C`). It is not an action-state byte: the scans exclude a seat the player does not command, not one that has finished commanding.
+The `!= 4` term excludes the AI companion seat, the same `== 4` test the auto-fight block in `FUN_801EED1C` uses. `DAT_8007BD10` is the per-slot roster id (`01 02 03` = Vahn / Noa / Gala) that the arts preseed indexes to reach a character record (`byte - 1` is the record slot, `0x801DA37C`). The scans exclude a seat that the player does not command. They do not exclude one that has already been given its command.
 
 **`FUN_80019B28` - 12-bit bearing (atan2).** Folds the displacement `(p2 - p1)` into a quadrant by sign, divides the shorter leg into the longer (`(min << 11) / max`), indexes the retail arctan LUT at `0x8006F4C8`, and adds the per-octant `0x000/0x400/0x800/0xC00` base to reassemble a 12-bit heading (`0x000` = `+Z`, `0x400` = `+X`, `0x800` = `-Z`, `0xC00` = `-X`, as `trig::bearing12` documents and [motion-vm](motion-vm.md) reads it; the actor heading space has `0` = `-Z`, a half-turn away).
 
@@ -1293,16 +1329,18 @@ The table is `trunc(atan(i / 2048) * 4096 / 2pi)`, and the port builds it by tha
 
 - The Magic "class byte" is the spell record's cast class `+0` (`0x800754C8[id * 12]`). Every real class (`0x14` / `0x32` / `0x63`) clears `0xA`, so a cast at a fallen hero re-rolls onto a standing one. Only the class-`0` records (the internal `0x00..=0x24` tiers and the monster attacks `0x2E` / `0x2F`) keep a dead party target.
 - An all-side target code (`8` / `9`) fails the `< 8` test and is left alone.
-- **Party call site**: `FUN_801DABA4`'s party arm, `0x801DAF14`, gated on `ctx[+0x06] == 0xFF`. It stops a member whose target died earlier in the round from walking at the corpse: the short step `0x19` has no timeout, and the range law never brings a dead target into reach. A committed **cast** goes through the same call under the Magic row: a summon left on a corpse walks its creature onto a seat with no defeat fade left to run, and the cast module's settle arm, which waits that fade out (PROT 0903 arm 12), holds the summon band's `0x36` for good.
+- **Party call site**: `FUN_801DABA4`'s party arm, `0x801DAF14`, gated on `ctx[+0x06] == 0xFF`. It prevents a member whose target died earlier in the round from walking toward the corpse without end, since the short step `0x19` has no timeout and the range law never brings a dead target into reach. A committed cast goes through the same call under the Magic row. A summon left on a corpse would walk its creature onto a seat with no defeat fade left to run, and the cast module's settle arm, which waits that fade out (PROT 0903 arm 12), would hold the summon band's `0x36` for good.
 - **Monster call site**: unconditional, straight after the AI picker (`jal 0x801E9FD4` then `jal 0x801DB124` at `0x801DAF48..0x801DAF50`). That arm has no category gate, so it also reaches a monster's single-target **cast** (category `2`, spell id in `+0x1DF`).
 
-The engine runs it where retail does. The execution band's pick re-aims a picked member's committed command - a strike, an arts string and a single-target cast alike (`World::initiative_pick_in_execution_band`, over `World::redirect_pending_off_dead_target`) - whatever the member's status word, so a member who has since fallen asleep or to stone still draws the re-roll.
+The engine runs it at the same point as retail. The execution band's pick redirects a picked member's committed command: a strike, an arts string and a single-target cast alike (`World::initiative_pick_in_execution_band`, over `World::redirect_pending_off_dead_target`). It does so whatever the member's status word, so a member who has since fallen asleep or turned to stone still draws the roll.
 
 That pick runs at state `0x50`, a whole Done band before the dispatch at `0x5A`, so its draws come ahead of every draw those frames make; the round start's pick re-aims nothing.
 
-A monster's strike and single-target cast are re-aimed at its pick (`World::decide_monster_turn`). The monster roll's modulus is the formation's seated count `ctx[+1]` (`World::seated_monster_slots`), not the actor table's preallocated rows: counting those moved which monster a re-aimed strike landed on and drew a re-roll for each empty row the roll hit. A party cast needs it as much as a strike does: a Seru summon's module walks its creature onto the victim and holds on the range poll (PROT 0903's arm 11), which a dead victim never satisfies, so a cast left on a corpse holds state `0x36`.
+A monster's strike and single-target cast are redirected at its pick (`World::decide_monster_turn`). The monster roll's modulus is the formation's seated count `ctx[+1]` (`World::seated_monster_slots`), not the actor table's preallocated rows. Counting those would change which monster a redirected strike lands on and draw another roll for each empty row the roll hit. A party cast needs the redirect as much as a strike does: a Seru summon's module walks its creature onto the victim and holds on the range poll (PROT 0903's arm 11), which a dead victim never satisfies, so a cast left on a corpse holds state `0x36`.
 
-### The per-action target banner (`FUN_801E6D84`)
+### Target banner per action (`FUN_801E6D84`)
+
+<a id="the-per-action-target-banner-fun_801e6d84"></a>
 
 The seed state raises the per-action **target banner**. Retail's seed body ends every category arm at the same `jal 0x801e6d84` (`0x801E3028`). Category `5` (Run / Defend) is the one arm that returns before raising anything; categories `0` and `4` raise the caster banner and skip the target arm.
 

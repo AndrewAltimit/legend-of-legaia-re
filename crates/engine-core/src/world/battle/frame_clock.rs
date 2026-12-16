@@ -227,18 +227,25 @@ impl World {
         let opening = state == ActionState::SummonFadeIn.as_byte()
             || state == ActionState::SummonActorFreeze.as_byte();
         let opening_priced = opening && console_clock && self.toggles.battle_summon_opening_census;
-        let table_kept = (arm_step.is_some()
-            && (!window_source
-                || state == ActionState::SummonSustain.as_byte()
-                || state == ActionState::SummonReturn.as_byte()))
-            || (!window_source && (summon_band || summon_tail) && !opening_priced)
-            || (opening && !opening_priced);
+        // The band's arms priced by their own frames (`Self::summon_band_priced`).
+        let band_priced = matches!(
+            ActionState::from_byte(state),
+            Some(ActionState::SummonSustain | ActionState::SummonReturn)
+        ) && self.summon_band_priced();
+        let table_kept = !band_priced
+            && ((arm_step.is_some()
+                && (!window_source
+                    || state == ActionState::SummonSustain.as_byte()
+                    || state == ActionState::SummonReturn.as_byte()))
+                || (!window_source && (summon_band || summon_tail) && !opening_priced)
+                || (opening && !opening_priced));
         // The census of world state (`World::note_linked_polys`), or the
         // window's own drawn table under the diagnostic source.
         let mut diag = None;
         let mut grounded_diag = None;
         let mut leaf_terms = (-1i16, 0u16, 0i16);
         let mut leaf_price: Option<u16> = None;
+        let mut leaf_own = 0i32;
         let census = if window_source {
             self.battle
                 .drawn_polys
@@ -276,6 +283,19 @@ impl World {
                 // they were fitted over it.
                 let line = linked_frame_work(n, backdrop)
                     .saturating_add(floor.saturating_add(self.battle_frame_tick_cost()));
+                // A body breaking up runs the shatter renderer
+                // (`derived_cost::shatter_walk_cycles`), which the leaves
+                // count nothing of and the line counts by its shards.
+                let (shatter, shards) = self.battle.derived_units.map_or((0, 0), |u| {
+                    let c = legaia_engine_battle_loop::derived_cost::shatter_walk_cycles(&u);
+                    (
+                        legaia_engine_battle_loop::derived_cost::hblanks(c).min(0xFFFF) as u16,
+                        u.shatter_tris + 2 * u.shatter_quads,
+                    )
+                });
+                let line = line.saturating_add(shatter.saturating_sub(
+                    linked_frame_work(shards, false).saturating_sub(linked_frame_work(0, false)),
+                ));
                 let w = match (
                     self.toggles.battle_census_retail_culls,
                     self.battle.derived_units,
@@ -295,6 +315,7 @@ impl World {
                         } else {
                             floor
                         };
+                        let walk = walk.saturating_add(shatter);
                         let short = if self.toggles.battle_leaf_party {
                             legaia_engine_battle_loop::frame_clock::leaf_party_shortfall(
                                 self.party.party_count,
@@ -401,6 +422,18 @@ impl World {
                         } else {
                             0
                         };
+                        // The primitives at their own leaves and paths
+                        // (`frame_clock::leaf_path_work`), or the bank-2
+                        // bodies' shorter leaves alone
+                        // (`frame_clock::leaf_bank2_work`).
+                        leaf_own = if self.toggles.battle_leaf_paths {
+                            legaia_engine_battle_loop::frame_clock::leaf_path_work(&u, c.shadows)
+                        } else if self.toggles.battle_leaf_bank2 {
+                            legaia_engine_battle_loop::frame_clock::leaf_bank2_work(&u, c.shadows)
+                        } else {
+                            0
+                        };
+                        let hud = hud + leaf_own;
                         let w = price(&u, c.shadows, leaf_backdrop, tick).saturating_add(read)
                         .saturating_add(walk)
                         .saturating_add(walker)
@@ -440,9 +473,12 @@ impl World {
                 // `245` read `681` and step `3`.
                 let grounded = grounded.filter(|_| self.battle_grounded_in_force());
                 // The fitted leaves' price of the same census, which a
-                // shout's poll ratios were fitted over.
-                if grounded.is_some() {
-                    leaf_price = Some(w);
+                // shout's poll ratios were fitted over: without the
+                // leaves' own-path term too, as the ratios were fitted without it (a shout's
+                // polled frame is that work times the ratio, so the term's
+                // few hblanks moved Acrobatic Blitz's polled passes a vsync).
+                if grounded.is_some() || leaf_own != 0 {
+                    leaf_price = Some((i32::from(w) - leaf_own).clamp(0, 0xFFFF) as u16);
                 }
                 let priced = match (
                     self.toggles.battle_derived_frame_cost,
@@ -1200,6 +1236,31 @@ impl World {
         self.audio.battle_xa_cue_frame = Some(self.battle_frame_id().saturating_sub(2));
     }
 
+    /// Whether a summon band's arms run on their own frames' cost, the census's
+    /// work and the stop watch's polls while the module's line plays, in place
+    /// of the arm table a recording of one fight holds: the modules of
+    /// [`OWN_COST_SUMMONS`](legaia_engine_cast::cast_module_frame_step::OWN_COST_SUMMONS)
+    /// ([`crate::world::WorldToggles::battle_summon_own_cost`]). On PCSX-Redux's
+    /// timing alone: a console's and Mednafen's arms keep their own tables.
+    pub(in crate::world) fn summon_band_priced(&self) -> bool {
+        self.toggles.battle_summon_own_cost
+            && self.toggles.battle_cd_timing
+                == legaia_engine_battle_loop::frame_clock::CdTiming::PcsxRedux
+            && self.toggles.battle_census_retail_culls
+            && self.toggles.battle_poly_frame_cost
+            && self.toggles.battle_frame_span_law
+            && self.battle.linked_polys.is_some()
+            && self.battle.derived_units.is_some()
+            && self
+                .casting
+                .summon_stager
+                .as_ref()
+                .and_then(|st| self.cast_module_for(st.spell_id))
+                .is_some_and(|e| {
+                    legaia_engine_cast::cast_module_frame_step::OWN_COST_SUMMONS.contains(&e)
+                })
+    }
+
     /// Whether a capture-band module's own CD-XA line loads the frame now:
     /// a clip the module started with no seek arm
     /// ([`crate::world::AudioState::battle_xa_frame_load`] without
@@ -1733,11 +1794,13 @@ impl World {
         // from the `CdlReadS` to the `Pause` past the clip's end sector
         // (`FUN_8003D764`, `slt` at `0x8003D9E0`, the `Pause` at `0x8003DA6C`).
         let line_now = self.module_line_loading();
+        let own_cost = band && self.summon_band_priced();
+        self.battle.summon_own_cost = own_cost;
         let measured = self
             .casting
             .summon_stager
             .as_ref()
-            .filter(|_| band)
+            .filter(|_| band && !own_cost)
             .and_then(|st| self.cast_module_for(st.spell_id))
             .and_then(|entry| {
                 legaia_engine_cast::cast_module_frame_step::cast_arm_frame_step_on_pass(
@@ -2739,6 +2802,7 @@ impl World {
             self.begin_battle_hit_pass();
         }
         self.battle.ring_pushed.clear();
+        let spawns_before = self.battle.effect_spawns.len();
         let own = self.tick_battle_animations_walk(hits);
         // Every commit an actor's own slice made is walked again.
         let mut rewalk: Vec<usize> = own
@@ -2817,6 +2881,16 @@ impl World {
             // the pass leaves.
             self.step_actor_effect_script_from(k, frame, stood.get(k).copied());
             self.step_actor_anim_cues(k, frame);
+        }
+        // Retail makes that second walk inside the actor's own tick, so its
+        // spawns come ahead of every later seat's: a struck member's dust
+        // (effect `7`) is seated before its attacker's (effect `5`), and the
+        // walker deals its mirror word first (`map03_heavy_grude_strike`'s
+        // `fxspawn.csv`, vsyncs 53 / 71 / 89). The sort is stable, so each
+        // actor's own records keep their order.
+        // REF: FUN_80047430, FUN_801DFDF0
+        if let Some(pass) = self.battle.effect_spawns.get_mut(spawns_before..) {
+            pass.sort_by_key(|s| s.actor_slot);
         }
         // A commit this pass zeroed `ctx[+0x87C]` and its ramps on the spot
         // (`FUN_8004AD80`, `0x8004BF68..0x8004BF78`); the camera holds the
@@ -3047,6 +3121,7 @@ impl World {
             self.casting.module_pass_repeat = i != 0;
             self.casting.module_tick_drift = None;
             self.casting.module_tick_nudge = None;
+            self.casting.module_tick_creature_pitch = 0;
             self.casting.module_tick_after_drift = None;
             // The one-vsync ticks of the pass still owed after this one: an
             // arm leaving on this tick has drained `delta` ticks' worth by
@@ -3065,6 +3140,8 @@ impl World {
                 if live && self.casting.module_phase != phase {
                     self.drift_rest_of_pass(delta - 1 - i);
                     self.nudge_rest_of_pass(delta - 1 - i);
+                    let owed = u16::from(delta - 1 - i);
+                    self.tip_summon_creature(self.casting.module_tick_creature_pitch * owed);
                     self.repeat_module_seat_moves(phase, delta - 1 - i);
                 } else if !live
                     && matches!(
@@ -3094,7 +3171,12 @@ impl World {
         if live && self.casting.module_phase == phase_in {
             self.store_mule_backdrop_origin();
         }
-        if std::mem::take(&mut self.casting.module_palma_pass) {
+        // Palma's the same, but for arms 3 and 4: those store the camera
+        // globals themselves, ahead of the epilogue, where the port lands
+        // each store as a one-frame cut.
+        if std::mem::take(&mut self.casting.module_palma_pass)
+            && (self.casting.module_phase == phase_in || matches!(phase_in, 3 | 4))
+        {
             self.store_palma_sky_origin();
         }
         // What the pass's arms placed takes its first step here, inside the
@@ -3848,6 +3930,8 @@ mod tests {
         w.toggles.battle_sm_frame_cadence = true;
         w.actors.push(crate::world::Actor::default());
         let frame = crate::world::BattleGhostFrame {
+            last_key: None,
+            ring_cursor: None,
             morphs: Vec::new(),
             pose: legaia_anm::player::PoseFrame {
                 bone_outputs: Vec::new(),
@@ -3896,6 +3980,8 @@ mod tests {
         assert_eq!(w.battle.frame_cost_ring, before, "staged, not pushed");
         // The pass's node tick brings two ghosts into the walk's reach.
         let frame = crate::world::BattleGhostFrame {
+            last_key: None,
+            ring_cursor: None,
             morphs: Vec::new(),
             pose: legaia_anm::player::PoseFrame {
                 bone_outputs: Vec::new(),
@@ -4735,6 +4821,37 @@ mod tests {
                 "{state:#x}"
             );
         }
+    }
+
+    /// Gimard's line polls from its seek's answer to its `Pause`, timed on the
+    /// clip's own span: `712` vsyncs and a part from the cue's pass
+    /// (`--cd-trace`: the cue's pass at vsync `496`, `CdlReadS` at `499`, the
+    /// `Pause` in `1207`), and the busy word covers it.
+    #[test]
+    fn a_summon_line_is_timed_on_its_own_span() {
+        let mut w = World::new();
+        w.mode = legaia_engine_mode::mode::SceneMode::Battle;
+        let mut spans = vec![0u16; 0x40];
+        // `686` vsyncs (`ceil(1143 * 60 / 100)`, `admit_voice_cue`).
+        spans[0x20] = 1143;
+        w.audio.xa_cue_durations = Some(spans);
+        w.casting.drive_arms = Some((
+            legaia_engine_battle_vm::battle_cast_cue::ModuleDriveArms {
+                seek_arm: 2,
+                poll_arm: 3,
+                slot: 0,
+            },
+            true,
+        ));
+        w.battle.summon_own_cost = true;
+        w.emit_battle_xa_cue(0x120);
+        assert!(w.audio.battle_xa_frame_load);
+        assert_eq!(w.audio.battle_xa_load_frames, 713);
+        assert!(w.audio.battle_xa_busy_frames >= 713);
+        // Off its own cost the line leaves the frame its table.
+        w.battle.summon_own_cost = false;
+        w.emit_battle_xa_cue(0x120);
+        assert!(!w.audio.battle_xa_frame_load);
     }
 
     /// The summon opening's census opt-in prices `0x33` / `0x34` on the

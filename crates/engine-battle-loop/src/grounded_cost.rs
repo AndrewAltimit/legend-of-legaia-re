@@ -65,7 +65,9 @@ const fn paths(
 /// `195` states, three frames each, about `2.5` million primitives) every
 /// pass of a leaf lands on its path's count plus the test's exit, to the
 /// cycle. Kind 19's bank-1 leaf runs the test under a word carrying `0x40`
-/// (the backdrop's) and links at `223` without it.
+/// (the backdrop's) and links at `223` without it. Its bank-2 leaf holds the
+/// same test (`andi v1,v1,0x40` at `0x80045AF0`), which no state reaches: those
+/// two paths are its instructions counted, the test's call bank 1's own.
 pub const LEAF_PATHS: [LeafPaths; 10] = [
     paths(69, 127, 0, 0, 152),
     paths(93, 144, 0, 0, 169),
@@ -76,7 +78,7 @@ pub const LEAF_PATHS: [LeafPaths; 10] = [
     paths(68, 152, 176, 199, 0),
     paths(68, 146, 170, 193, 0),
     paths(92, 125, 139, 243, 223),
-    paths(92, 125, 0, 0, 207),
+    paths(92, 125, 139, 227, 207),
 ];
 
 /// What a quad costs over its leaf's path when its first half fails the
@@ -645,7 +647,7 @@ pub struct GroundedTerms {
     pub grid: u64,
     /// The weapon trails' sweeps and bands, the other swept bands' packets.
     pub trails: u64,
-    /// A sinking body's floor-clipped walk.
+    /// A sinking body's floor-clipped walk and a shattering body's shards.
     pub floor: u64,
     /// The tick pass and the battle frame driver.
     pub ticks: u64,
@@ -772,7 +774,7 @@ pub fn frame_terms(u: &DerivedUnits, w: &GroundedWorld) -> GroundedTerms {
             + c(u.ribbon_calls, RIBBON_CYCLES.0)
             + c(u.ribbon_packets, RIBBON_CYCLES.1)
             + c(other_bands, dc::TRI_LINKED_CYCLES),
-        floor: dc::floor_walk_cycles(u),
+        floor: dc::floor_walk_cycles(u) + dc::shatter_walk_cycles(u),
         ticks: {
             let (tick, driver) = state_fixed_cycles(w.action_state);
             u64::from(tick + driver)
@@ -912,6 +914,14 @@ mod tests {
         assert_eq!((c(0, bare), c(1, bare)), (152, 169));
         assert_eq!(c(2, on), 260);
         assert_eq!(c(3, on), 299);
+        // Bank 2 under bank 1, path for path: six cycles a kind-18 pass past
+        // the winding test, sixteen a linked kind-19 quad, nothing else.
+        for path in [LeafPath::Winding, LeafPath::Near, off, on, bare] {
+            let want = u32::from(path != LeafPath::Winding) * 6;
+            assert_eq!(c(6, path) - c(7, path), want, "18 {path:?}");
+            let want = u32::from(matches!(path, LeafPath::Linked { .. })) * 16;
+            assert_eq!(c(8, path) - c(9, path), want, "19 {path:?}");
+        }
         // A quad its second half keeps.
         assert_eq!(leaf_pass_cycles(9, bare, true), 213 + 4);
     }

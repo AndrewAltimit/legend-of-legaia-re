@@ -1,6 +1,6 @@
 # Playthrough trace-driven coverage
 
-This instrument turns *what the game executes during the opening* into a documentation worklist. A scripted segment of the start of the game is played under the PCSX-Redux emulator with a breakpoint on every function that has a disassembly dump but no explanation in `docs/`. The functions that fire are, by construction, reachable - and they are what to document next.
+This tool finds undocumented functions that the game runs during its opening. A scripted segment of the start of the game is played under the PCSX-Redux emulator with a breakpoint on every function that has a disassembly dump but no explanation in `docs/`. The functions that stop at a breakpoint do run, so they are documented next.
 
 It complements static analysis. The dump corpus holds functions that are dead, functions loaded only by content nobody has exercised, and hot paths nobody has written up; a trace separates the live ones from the rest. Early segments (boot, first field frame, dialogue) mostly hit code that is already documented. The unexplained hits concentrate in battle internals, story scripting and NPC interaction, so success is measured as gap burndown per segment, not as raw coverage.
 
@@ -25,7 +25,7 @@ The probe harness this drives is described in [`pcsx-redux-automation.md`](pcsx-
 - [The capture + triage loop](#the-capture--triage-loop)
 - [Segment ledger](#segment-ledger)
 - [Guarding an oracle that reads the library](#guarding-an-oracle-that-reads-the-library)
-- [What the traces resolve](#what-the-traces-resolve)
+- [Findings](#findings)
 
 ## The gap-set
 
@@ -163,7 +163,9 @@ How each segment chains from the last:
 - **S3 -> S4** chains by the grid-BFS door navigator (`autorun_s4_doornav.lua`).
 - **S4 -> S5** chains by replaying a recorded human pad timeline.
 
-### S3 captured: the town01 opening is the name-entry screen
+<a id="s3-captured-the-town01-opening-is-the-name-entry-screen"></a>
+
+### S3: the town01 opening
 
 The `s2_rimelm_town01` opening parks on the **"Select your name." name-entry screen** for Vahn. Driving it to completion reaches first free-roam in Rim Elm, catalogued as **`s3_rimelm_freeroam`** (resumes to `game_mode 0x03`, scene `town01`, player engaged flag `0x80000` clear).
 
@@ -190,7 +192,9 @@ So op `49 03` suspends the opening script and hands off to name entry. Name entr
 
 The port's mirror of this screen is `legaia_engine_menus::name_entry`.
 
-### S4 captured: the grid-BFS door-nav walks out of Vahn's house
+<a id="s4-captured-the-grid-bfs-door-nav-walks-out-of-vahns-house"></a>
+
+### S4: leaving Vahn's house
 
 `s4_rimelm_door_transition` is captured by **`autorun_s4_doornav.lua`**, a grid-BFS door-navigation controller. From `s3_rimelm_freeroam` the player spawns **inside a walled room** (Vahn's house interior). The controller walks to the front-door tile, where a walk-touch warp jumps the player `(4134,10588) -> (3264,3520)` - tile `(32,82) -> (25,27)`, an intra-`town01` warp out to the village exterior. It settles at mode `0x03` free-roam and checkpoints. It is a faithful playthrough: D-pad and the interact button only, real collision, **no position pokes**.
 
@@ -205,7 +209,9 @@ How it works:
 - Positions are **not** 16.16 fixed point. The spawn tile is `(32,92)`; a "fraction" is the facing word.
 - The camera remap is **not** dynamic within a room. With the 16-bit read the facing word holds constant through a direction hold and the pad maps to world consistently (`RIGHT -> +X`). The controller still estimates pad-to-world online, as insurance against real camera yaw between rooms.
 
-### S5: the first battle is the scripted Tetsu spar, not a random encounter
+<a id="s5-the-first-battle-is-the-scripted-tetsu-spar-not-a-random-encounter"></a>
+
+### S5: the first battle
 
 **Rim Elm (`town01`) has no random encounters at this story point.** Wandering the exterior from the S4 anchor (`autorun_s5_encounter.lua`) keeps `game_mode` at `0x03`. The town's encounters are **story-gated**, not absent: the MAN declares formations, which switch on briefly after a later story-dialogue beat, go peaceful again, and return briefly near the endgame.
 
@@ -268,11 +274,15 @@ mv saves.off saves
 
 Anything that fails rather than skips has a guard narrower than its inputs.
 
-## What the traces resolve
+<a id="what-the-traces-resolve"></a>
+
+## Findings
 
 A documented function leaves the gap-set on the next regenerate, so the burndown shows in the worklist. What follows is what the traces *settled* - the part a reader cannot regenerate.
 
-### Always-resident SCUS code is mostly infrastructure
+<a id="always-resident-scus-code-is-mostly-infrastructure"></a>
+
+### Resident SCUS code
 
 Most always-resident per-frame SCUS hits are host-replaced library code, not game logic: PsyQ libgte / libcd / libc, libgpu primitive composers, a dev-profiler HUD, no-op stubs, the SPU queue drain, the heap allocator. The game-logic residue concentrates in the **overlay** gap-set (battle / field / menu) and in higher SCUS functions. Several SCUS hits carry an overlay-range caller `ra` (`8003d0bc` called from `0x801D2D28`) - SCUS leaf helpers invoked by overlay code.
 
@@ -295,7 +305,9 @@ Most always-resident per-frame SCUS hits are host-replaced library code, not gam
 
 **The town scene-load callees** (S2, mostly `first_mode 0x02`) are all reached from the per-stage asset loader `FUN_8001E1B4`, the boot mode-init `FUN_8001DCF8` and the field init `FUN_801D6704`. The Legaia scene-init logic - overlay-slot teardown, tile visibility/adjacency rebuild, actor node-pool init/pop, field-camera reset, scene-script-ref binding, an overlay-sprite pair, GTE projection-scale - is the "Scene / stage init" section of `functions.md`. Two retail-stripped no-op tile-sprite emitters, the libc heap InitHeap/free pair and two libgte matrix-register loaders are on the ignore list. The top-of-range overlay window is flaky to arm from the S2 anchor and low-yield in the field (those VAs mostly host non-resident overlays), so S2's overlay union omits it.
 
-### Field hits resolve to the per-actor tick path
+<a id="field-hits-resolve-to-the-per-actor-tick-path"></a>
+
+### Field hits
 
 Every overlay-range hit in the field segments (`first_mode 0x03`) attributes to the **field overlay 0897**. The two hottest (`0x801D7A5C` / `0x801D7B40`, both called from SCUS `0x8003BC3C`) are interior PCs of `FUN_801D79E8`, invoked by `FUN_8003BC08` - the per-actor tick for the `_DAT_8007C354` list. `FUN_8003BC08` is the unifying driver that runs, per actor, the inline-dialogue state machine (`FUN_80039B7C`), the motion VM (`FUN_8003774C`) and the move-table VM; its dispatch list is in [`functions.md`](../reference/functions.md). That the trace lands on the central per-frame actor loop is positive evidence the harness reaches the main path rather than a side one.
 
@@ -305,7 +317,9 @@ Every overlay-range hit in the field segments (`first_mode 0x03`) attributes to 
 
 Mode `0x18` (24) hits belong to the **dance overlay PROT 0980** (resident slot-A help text, sub-id `0x06`). The `0x801D2xxx` / `0x801D3xxx` cluster is its dance-floor render group (`FUN_801d2a10` / `801d3f54` / `801d3ec0` / `801d3a2c` plus interior PCs), documented in [`minigame-dance.md`](../subsystems/minigame-dance.md).
 
-### S5 battle trace: the on-screen-element family + new 0898 draw functions
+<a id="s5-battle-trace-the-on-screen-element-family--new-0898-draw-functions"></a>
+
+### S5 battle trace
 
 The first battle segment (`trace_scenario.sh s5_tetsu_battle CROSS:30`, all hits at `game_mode 0x15`) is where new functions concentrate.
 
@@ -338,7 +352,9 @@ The first battle segment (`trace_scenario.sh s5_tetsu_battle CROSS:30`, all hits
 
 Why the lower `0x801F` hits were unmapped: the battle overlay loads at base `0x801CE818` and its PROT entry is `0x28800` bytes (`content_bytes` in `crates/asset/data/static-overlays.toml`; `clean_copy_bytes` is a strength-of-evidence figure, not a length - see [`static-overlay-pipeline.md`](static-overlay-pipeline.md#content_bytes-is-not-clean_copy_bytes)). It therefore spans `0x801CE818..0x801F7018`. The windowed Ghidra program `overlay_battle_action.bin` covers `0x801C0000..0x801EFFFF` and stops `0x7018` bytes short of the overlay's end. The hits' `ra` values land in `0898`'s own `0x801E2xxx`, confirming same-overlay calls.
 
-### S6 first non-tutorial battle: command-menu persistence + the context-multiplexed effect-overlay slot
+<a id="s6-first-non-tutorial-battle-command-menu-persistence--the-context-multiplexed-effect-overlay-slot"></a>
+
+### S6: first non-tutorial battle
 
 S6 is the first real fight - the Queen Bee ambush in Rim Elm. The `rim_elm_queen_bee_battle` anchor is captured in **field mode (`game_mode == 0x3`)** and the fight auto-starts a few seconds into the trace, so this segment captures the whole **field->battle transition** as well as the fight. Run with `LEGAIA_FRAMES=900 trace_scenario.sh rim_elm_queen_bee_battle CROSS:30`.
 

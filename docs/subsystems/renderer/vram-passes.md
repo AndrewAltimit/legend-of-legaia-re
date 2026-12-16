@@ -30,10 +30,10 @@ right of the two display buffers at `(0, 0)` and `(0, 240)`.
   5-bit channel as `(c5 << 3) | (c5 >> 2)`, so `byte >> 3` recovers `c5` for
   all 32 values and a dithered frame round-trips bit for bit; an undithered
   one takes the same 24-to-15-bit truncation the GPU applies on store.
-- **The resample is the one deviation.** Retail captures at native 320x240;
+- The resample is the one deviation. Retail captures at native 320x240;
   the port renders at the window size, so the blit point-samples down. At
   320x240 the map is the identity.
-- **The mask bit is the caller's choice.** A 15-bpp texel of `0x0000` is
+- The mask bit is the caller's choice. A 15-bpp texel of `0x0000` is
   transparent when sampled, and black framebuffer pixels are exactly
   `0x0000`. Setting bit 15 (the default) makes a captured black pixel opaque;
   clearing it reproduces "black reads as a hole", at the cost of making the
@@ -68,7 +68,7 @@ cannot disagree about a sort neither performs.
   any scene depth; one with it carries its own scene depth (the drop shadow,
   the fog sheets). Retail has no such split: 3D primitives and screen-space
   packets share one ordering table.
-- **Its coordinate space is the PSX display, not the window.** Every retail
+- Its coordinate space is the PSX display, not the window. Every retail
   screen-space emitter authors in 320x240 and clamps against it, so the
   staging pass maps that space across the whole surface - the same mapping
   the shell's `screen_fx` meshes get from `orthographic_rh(0, 320, 240, 0)`.

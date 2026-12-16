@@ -43,13 +43,17 @@ Part of [field locomotion](../field-locomotion.md): base-step selection, motion-
 
 The forced-slow arm is exclusive of run: `0x801D0350` `j`s to `0x801D03A4`, past the run test. It lands before the turbo test (`0x801D03A8`), which is last and overwrites whatever arm chose.
 
-### Forced slow is the overworld's step
+<a id="forced-slow-is-the-overworlds-step"></a>
+
+### Forced slow
 
 `_DAT_8007B6A8` is the per-scene MAN flag `FUN_8003AEB0` copies from `MAN[1] & 1` - the byte the pause menu's save gate also reads - and it is set on exactly the three kingdom world maps. There the player always takes base step `5` and never runs.
 
 With the `0xC00` speed multiplier each kingdom's entry script gives the player (`CC F8 40 00 0C 00 00`), that is `(5 * 0xC00) >> 12 = 3` units per vsync; the overworld runs at cadence `3`, and the 2-unit stepper rounds the `9` up to the `10` units per tile-step the state-poll captures record. The port, ticking per vsync, pays that `10` out over three ticks; see [`world-map.md`](../world-map/walking.md#overworld-walk-speed-and-clip).
 
-### Run is an exclusive or, not a button
+<a id="run-is-an-exclusive-or-not-a-button"></a>
+
+### Run selection
 
 The inputs are the held run button (`_DAT_8007B850 &` the mask word `0x800846DC`) and the Field Move option word `0x800846CC` (= `0x80084140 + 0x58c`, the pause menu's Walk / Run row - see [`field-menu.md`](../field-menu.md#options-screen)). The paired branches encode XOR: from the button-held side (`bnez` at `0x801D0370` -> `0x801D0390`) a set option jumps *past* the `$s4 = 0xc` store, and from the button-clear side it falls *into* it. The option sets the default and the button inverts it: hold to run when Walk is selected, hold to **walk** when Run is.
 
@@ -64,7 +68,9 @@ The mask word is **`0x48` = Cross | R1**. It is the last of four button-mask wor
 
 The bit names are the packed pad layout `FUN_8001822C` builds (`0x40` Cross, `0x20` Circle, `0x10` Triangle, `0x08` R1, `0x04` L1, `0x01` L2 - see [`minigame-fishing.md`](../minigame-fishing.md)). The run word is ANDed against the *held* mask `_DAT_8007B850`; the other three against the *edge* mask `_DAT_8007B874`, which makes them press tests. The confirm / cancel reading of the first pair is an inference from those sites; the values and the wiring are disassembly.
 
-### The run button is not configurable in retail
+<a id="the-run-button-is-not-configurable-in-retail"></a>
+
+### Run button
 
 `FUN_80034A6C` is the only writer of any of the four words in `SCUS_942.54` or in any of the 31 based overlay images, and none is an option row. The word sits inside the `0x1A18`-byte block a save is composed from ([`save-screen.md`](../save-screen.md)), so a load restores `0x48`.
 
@@ -88,7 +94,9 @@ The pad and nav-walk paths also raise that flag directly, because a wall-blocked
 
 A script walk of the player keeps the motion-derived walk for a party-bank pick; a scene-bank pick binds whoever moved the player, as retail's selector does.
 
-### The NPC half is signal-only
+<a id="the-npc-half-is-signal-only"></a>
+
+### NPC animation
 
 `actor_moving` carries a bit for every tracked placement slot, but no host reads the NPC bits: an NPC's clip changes only on an explicit `Animate` cue, so a script-walked NPC glides in its current pose. Wiring it needs an idle-to-walk clip pairing per NPC, and only the party placements have one pinned (the PROT 0874 section-1 bank's `LOCOMOTION_IDLE_SLOT` / `_WALK_SLOT`); an ordinary scene NPC names a single record of the scene's ANM bundle and its walk sibling is not identified.
 
@@ -128,13 +136,17 @@ Provenance: `ghidra/scripts/funcs/80046494.txt`; the three tables are static `SC
 
 <a id="the-skid-measured-on-retail"></a>
 
-### The skid, measured on retail
+<a id="the-skid-measured-on-retail"></a>
+
+### Retail measurements of the slide
 
 `scripts/pcsx-redux/autorun_w3b_field_slide.lua` taps the resolver's return landing `0x801D03F4` and records `(player +0x14, +0x18, remapped held mask, returned mask)` per call, driving the pad with `probe.pad_force`. On `s3_rimelm_freeroam` the resolver answers the held mask on 261 of 276 calls and widens it on 15 - all on one held-`LEFT` run down the town01 exterior wall, `0x8000` becoming `0xC000`, `(3248, 3520)` to `(3102, 3296)`.
 
 Six of those rows plus two unwidened controls are the retail pin in `parity/tests/field_collision_discriminator.rs` (`wall_slide_matches_retail_resolver_rows`). The two wall-press rest positions pinned in the same file are slide-neutral (the resolver returns the held cardinal there), so the rests and the slide are pinned independently.
 
-## `gp+0x2D8` is authored, not computed
+<a id="gp0x2d8-is-authored-not-computed"></a>
+
+## The pad rotation index `gp+0x2D8`
 
 The pad remap `func_0x800467e8` rotates the held direction by an eighth-turn index at `gp+0x2D8` over the 8-direction ring `DAT_800766fc`. That index is **not** derived from the camera anywhere in retail. Its writers disc-wide are two, and both are content:
 

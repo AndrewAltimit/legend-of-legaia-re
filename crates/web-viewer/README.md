@@ -6,7 +6,7 @@ play, minigames and modes, which load the smaller
 visitor picks - a full Mode2/2352 `.bin`, a raw `PROT.DAT`, or a single
 `.tim` - and nothing leaves the browser.
 
-## One bundle, several crates
+## Bundle contents
 
 This crate's `cdylib` is a superset of the play bundle. One of the products in it
 is this crate's own; the others are linked in:
@@ -36,13 +36,13 @@ and `legaia_prot::toc_index`. Module
 by module, the exports are in
 [`docs/subsystems/browser-host.md`](../../docs/subsystems/browser-host.md).
 
-## What it must not depend on
+## Dependency limits
 
 - **No `wgpu`, `winit` or `cpal`.** It never links `engine-render`, and it
   takes `engine-audio` with the `audio-webaudio` feature.
 - **No native host.** `engine-shell` and `parity` are not dependencies.
 
-## Place in the layering
+## Layering
 
 At the top of the graph beside `engine-shell`: it sits on `web-play` (the
 browser hosts), on `engine-scene-host` / `engine-scene` and the kernel crates the

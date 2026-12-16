@@ -197,6 +197,19 @@ beside its winding verdict, the stage having no free location left, and a crosse
 fragment interpolates the walked half from them (`split_quad_colour`), under the same
 guard the UVs take: the two corners both halves share must read back the packet's.
 
+A folded quad, whose halves face opposite ways on screen, overlaps itself, and both
+halves lie on one side of the shared edge, so no side test says which half a pixel is
+of. A fragment there interpolates over the half its own host triangle is
+(`fragment_tri`): read off the other half's corners, extrapolated from its own plane, a
+whole triangle of a walk-ground cell sits a 5-bit step off. The console draws the halves
+in turn, the second over the first, so a walk-ground cell's first half gives way where
+the second covers it (`folded_cell_covered`); another mesh's folded quad keeps the depth
+test's order there, since its second half can hold clear texels. PCSX-Redux draws the second first, so under its rule
+an opaque pixel both walks fill is the first half's, unless its texel is clear there; a
+blended one takes both, each in its own colour. A pixel of the widened host triangle that neither
+half's walk fills is not drawn, as on an unfolded quad (`winding_dropped`): a battle
+ground's horizon cells fold, and the hair they kept was a pixel or two on most battle stills.
+
 The same loops blend a flat packet in pixel pairs and, where a span is odd, its last
 pixel alone (`getTextureTransColShade`). That routine leaves green and blue in place
 in the 15-bit word, so mode 3's shift and mode 2's subtraction keep fractions the pair

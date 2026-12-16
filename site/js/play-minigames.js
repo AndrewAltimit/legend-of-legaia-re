@@ -108,6 +108,8 @@
     r.semiTwoPass = !!(flags && flags.semiTwoPass);
     r.singlePrimLink = !!(flags && flags.primLink);
     r.singleFarRange = null;
+    r.singleDraws = null;
+    r.singleOrderPositions = null;
     if (vram && vram.length) r.uploadVram(vram);
     r.uploadMesh(buf.pos, buf.uvs, buf.ct, buf.idx, buf.flat, buf.ground);
     return true;
@@ -121,6 +123,8 @@
       r.semiTwoPass = S.savedFlags.semiTwoPass;
       r.singlePrimLink = !!S.savedFlags.singlePrimLink;
       r.singleFarRange = null;
+      r.singleDraws = null;
+      r.singleOrderPositions = null;
     }
     S.savedFlags = null;
     /* Drop the single-mesh buffer so a stale minigame mesh can never draw
@@ -155,6 +159,8 @@
     const r = view.renderer;
     if (!r) return;
     r.updatePositions(sc.out);
+    /* The record path's world-space twin, which the blend pass keys over. */
+    r.singleOrderPositions = sc.worldPos || null;
     /* A scene carrying an engine view-projection (the dance hall's entry
      * camera) draws through it instead of the orbit framing. */
     r.mvpOverride = sc.vp && sc.vp.length === 16 ? Float32Array.from(sc.vp) : null;
@@ -454,6 +460,12 @@
   function danceBuild(rt, view, gen) {
     if (!rt.play_mg_dance_body_ready || !rt.play_mg_dance_body_ready()) return null;
     if (gen < 0) return null;
+    if (window.__psxDanceBaked !== true && typeof rt.play_mg_dance_env_records === 'function'
+        && typeof rt.play_mg_dance_origin === 'function'
+        && typeof rt.play_mg_dance_venue_vp_world === 'function') {
+      const sc = danceBuildRecords(rt, view, gen);
+      if (sc) return sc;
+    }
     const cast = {
       pos: rt.play_mg_dance_scene_positions(), uvs: rt.play_mg_dance_scene_uvs(),
       ct: rt.play_mg_dance_scene_cba_tsb(), idx: rt.play_mg_dance_scene_indices(),
@@ -516,6 +528,177 @@
     return sc;
   }
 
+  /* The hall one placement per record, as the native window draws it
+   * (`VenueHallRecord`, `VenuePlace`): each record's object-local corners
+   * (`play_mg_dance_env_local_positions`, the marker block's
+   * `play_mg_dance_marker_local_positions`) under its own model matrix
+   * (`play_mg_dance_env_records` / `play_mg_dance_marker_records`, the
+   * shared `dance_venue::VenueDraw::placement`), so under PSX mode's GTE
+   * draw camera each record takes its own whole registers - the decoration
+   * cell's (`FUN_801F7088`) or the placed object's (`FUN_8001ADA4`) - where
+   * a bake in world space folded their floors into one f32 point. The
+   * bodies stay one draw in raw world space under the identity, drawn after
+   * the hall as the window draws them. `window.__psxDanceBaked = true` keeps
+   * the world-space bake (a probe). */
+  function danceRecords(words, base) {
+    const out = [];
+    for (let i = 0; i + 36 <= words.length; i += 36) {
+      out.push({
+        first: (words[i] | 0) + base, count: words[i + 1] | 0,
+        word: words[i + 2] ? 2 : 1, cell: !!words[i + 3],
+        psx: Float32Array.from(words.subarray(i + 4, i + 20)),
+        clean: Float32Array.from(words.subarray(i + 20, i + 36)),
+      });
+    }
+    return out;
+  }
+
+  function danceBuildRecords(rt, view, gen) {
+    const origin = rt.play_mg_dance_origin();
+    if (!origin || origin.length !== 3) return null;
+    const cast = {
+      pos: rt.play_mg_dance_scene_positions(), uvs: rt.play_mg_dance_scene_uvs(),
+      ct: rt.play_mg_dance_scene_cba_tsb(), idx: rt.play_mg_dance_scene_indices(),
+      flat: rt.play_mg_dance_scene_flat_rgba(),
+    };
+    if (!cast.pos.length) return null;
+    const ep = rt.play_mg_dance_env_local_positions();
+    const ew = rt.play_mg_dance_env_positions();
+    if (!ep.length || ep.length !== ew.length) return null;
+    const env = { pos: ep, uvs: rt.play_mg_dance_env_uvs(), ct: rt.play_mg_dance_env_cba_tsb(),
+      idx: rt.play_mg_dance_env_indices(), flat: rt.play_mg_dance_env_flat_rgba() };
+    let markers = null;
+    let markerWorld = null;
+    if (rt.play_mg_dance_marker_tiles() > 0) {
+      markerWorld = rt.play_mg_dance_marker_positions();
+      const mp = rt.play_mg_dance_marker_local_positions();
+      if (mp.length && mp.length === markerWorld.length) {
+        markers = { pos: mp, uvs: rt.play_mg_dance_marker_uvs(), ct: rt.play_mg_dance_marker_cba_tsb(),
+          idx: rt.play_mg_dance_marker_indices(), flat: rt.play_mg_dance_marker_flat_rgba() };
+      }
+    }
+    const parts = [cast, env];
+    if (markers) parts.push(markers);
+    const buf = concatBuffers(parts);
+    const castLen = cast.idx.length;
+    const envBase = buf.bases[1];
+    const markerBase = markers ? buf.bases[2] : -1;
+    /* The bodies in raw world space, the records local. */
+    addOrigin(buf.pos, 0, cast.pos.length, origin);
+    /* The same vertices in world space, which the blend pass keys over. */
+    const world = new Float32Array(buf.pos.length);
+    world.set(buf.pos.subarray(0, cast.pos.length), 0);
+    world.set(ew, envBase * 3);
+    addOrigin(world, envBase * 3, envBase * 3 + ew.length, origin);
+    if (markers) {
+      world.set(markerWorld, markerBase * 3);
+      addOrigin(world, markerBase * 3, markerBase * 3 + markerWorld.length, origin);
+    }
+    const envRecs = danceRecords(rt.play_mg_dance_env_records(), 0);
+    const markerRecs = markers ? danceRecords(rt.play_mg_dance_marker_records(), 0) : [];
+    const owner = (recs, n) => {
+      const of = new Int32Array(n).fill(-1);
+      recs.forEach((r, k) => { for (let v = r.first; v < r.first + r.count && v < n; v++) of[v] = k; });
+      return of;
+    };
+    const sc = {
+      kind: 'dance', gen, world: origin, worldPos: world,
+      markerBase,
+      hall: {
+        records: true, full: buf.idx, castLen, key: null, flat: buf.flat,
+        envBase, envIdx: env.idx, envRecs, envOwner: owner(envRecs, ep.length / 3),
+        markerIdx: markers ? markers.idx : null, markerRecs,
+        markerOwner: markers ? owner(markerRecs, markers.pos.length / 3) : null,
+      },
+      out: buf.pos,
+      cam: { yaw: Math.PI, pitch: 0.24, distance: 2.7 },
+      center: [0, -400, 0], radius: 900, fov: 0.85,
+    };
+    const flags = { cullBackfaces: true, cullFrontFace: 'cw', semiTwoPass: true,
+      primLink: window.__psxDanceLink !== false };
+    if (!takeRenderer(view, rt.play_mg_dance_body_vram(), buf, flags)) return null;
+    return sc;
+  }
+
+  /* This frame's index list and placements for the record path: each
+   * record's kept triangles (the span cut, `play_mg_dance_env_visible_indices`
+   * / `play_mg_dance_marker_visible_indices`) as one run under its own
+   * placement, the hall's records in the window's draw order, then the
+   * marker block's, then the bodies under the identity - every textured
+   * run first, then every untextured one. */
+  function recordIndices(rt, view, sc) {
+    const hall = sc.hall;
+    const r = view.renderer;
+    if (!r || !r.updateIndices) return;
+    const live = sc.vp && sc.vp.length === 16;
+    let vis = null, mvis = null, key = 'full';
+    if (live && typeof rt.play_mg_dance_visible_serial === 'function') {
+      /* The engine keeps this frame's subsets and moves a serial when they
+       * change: the arrays cross only then. */
+      key = 'serial:' + rt.play_mg_dance_visible_serial();
+      if (key === hall.key) return;
+      vis = rt.play_mg_dance_visible_env_kept();
+      mvis = hall.markerIdx ? rt.play_mg_dance_visible_marker_kept() : null;
+    } else if (live) {
+      vis = rt.play_mg_dance_env_visible_indices();
+      mvis = hall.markerIdx ? rt.play_mg_dance_marker_visible_indices() : null;
+      key = `${vis.length}:${hallIndexKey(vis)}:${mvis ? mvis.length + ':' + hallIndexKey(mvis) : '-'}`;
+    }
+    if (key === hall.key) return;
+    hall.key = key;
+    const envIdx = vis || hall.envIdx;
+    const mIdx = hall.markerIdx ? (mvis || hall.markerIdx) : new Uint32Array(0);
+    const out = new Uint32Array(envIdx.length + mIdx.length + hall.castLen);
+    const draws = [];
+    let w = 0;
+    /* The window draws each record's textured half in its textured list
+     * and its untextured half in its colour list, and links every
+     * textured draw ahead of every colour draw (`Renderer::link_bases`
+     * with no ranks staged): so all the textured runs - the hall's records,
+     * the marker block's, the bodies' - then all the untextured ones, in
+     * the same record order. A triangle's half is its first vertex's flag
+     * (alpha under 128 = untextured, as `semiPrimOrder` splits them). */
+    const flat = hall.flat;
+    const untex = (v) => !!(flat && flat.length && flat[v * 4 + 3] < 128);
+    const emit = (idx, recs, owner, base, textured) => {
+      const counts = new Uint32Array(recs.length);
+      for (let i = 0; i + 2 < idx.length; i += 3) {
+        const k = owner[idx[i]];
+        if (k >= 0 && untex(idx[i] + base) !== textured) counts[k] += 3;
+      }
+      const at = new Uint32Array(recs.length);
+      for (let k = 0; k < recs.length; k++) {
+        at[k] = w;
+        if (counts[k]) draws.push({ start: w, count: counts[k], psx: recs[k].psx, clean: recs[k].clean,
+          cell: recs[k].cell, word: recs[k].word });
+        w += counts[k];
+      }
+      for (let i = 0; i + 2 < idx.length; i += 3) {
+        const k = owner[idx[i]];
+        if (k < 0 || untex(idx[i] + base) === textured) continue;
+        const o = at[k];
+        out[o] = idx[i] + base; out[o + 1] = idx[i + 1] + base; out[o + 2] = idx[i + 2] + base;
+        at[k] = o + 3;
+      }
+    };
+    const castIdx = hall.full.subarray(0, hall.castLen);
+    for (const textured of [true, false]) {
+      emit(envIdx, hall.envRecs, hall.envOwner, hall.envBase, textured);
+      if (hall.markerIdx) emit(mIdx, hall.markerRecs, hall.markerOwner, sc.markerBase, textured);
+      const from = w;
+      for (let i = 0; i + 2 < castIdx.length; i += 3) {
+        if (untex(castIdx[i]) === textured) continue;
+        out[w++] = castIdx[i]; out[w++] = castIdx[i + 1]; out[w++] = castIdx[i + 2];
+      }
+      if (w > from) draws.push({ start: from, count: w - from, psx: IDENTITY_MODEL, clean: IDENTITY_MODEL, cell: false, word: 1 });
+    }
+    r.singleFarRange = null;
+    r.singleDraws = draws;
+    r.updateIndices(w === out.length ? out : out.subarray(0, w));
+  }
+
+  const IDENTITY_MODEL = new Float32Array([1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1]);
+
   /* `o` added to every vertex of `pos[from..to)` (`[x, y, z]` triples). */
   function addOrigin(pos, from, to, o) {
     for (let i = from; i < to; i += 3) {
@@ -539,6 +722,10 @@
   }
 
   function hallIndices(rt, view, sc) {
+    if (sc.hall && sc.hall.records) {
+      recordIndices(rt, view, sc);
+      return;
+    }
     const hall = sc.hall;
     const r = view.renderer;
     if (!hall || !r || !r.updateIndices
@@ -602,7 +789,20 @@
       const cp = rt.play_mg_dance_scene_positions();
       sc.out.set(cp, 0);
       if (sc.world) addOrigin(sc.out, 0, cp.length, sc.world);
-      if (sc.markerBase >= 0) {
+      if (sc.worldPos) {
+        /* The record path: the bodies in world space in both buffers, the
+         * marker block local in the drawn one and placed in the keyed one. */
+        sc.worldPos.set(sc.out.subarray(0, cp.length), 0);
+        if (sc.markerBase >= 0) {
+          const mw = rt.play_mg_dance_marker_step(1);
+          const ml = rt.play_mg_dance_marker_local_positions();
+          if (mw.length && ml.length === mw.length) {
+            sc.out.set(ml, sc.markerBase * 3);
+            sc.worldPos.set(mw, sc.markerBase * 3);
+            addOrigin(sc.worldPos, sc.markerBase * 3, sc.markerBase * 3 + mw.length, sc.world);
+          }
+        }
+      } else if (sc.markerBase >= 0) {
         const mp = rt.play_mg_dance_marker_step(1);
         if (mp.length) {
           sc.out.set(mp, sc.markerBase * 3);
@@ -611,7 +811,17 @@
       }
     }
     /* The hall's ambient tree repaints its palettes and strips every frame. */
-    if (typeof rt.play_mg_dance_ambient_step === 'function' && view.renderer) {
+    if (typeof rt.play_mg_dance_ambient_step_rows === 'function' && view.renderer) {
+      /* Only the rows the tree wrote, where the texture still holds the
+       * hall's image; else the whole image, as a view of the engine's own
+       * (no megabyte copied onto the JS heap per frame). */
+      const rows = rt.play_mg_dance_ambient_step_rows();
+      const r = view.renderer;
+      if (rows.length === 2 && !(r.uploadVramRows
+        && r.uploadVramRows(rt.play_mg_dance_ambient_rows_view(rows[0], rows[1]), rows[0], 'dance'))) {
+        r.uploadVram(rt.play_mg_dance_ambient_rows_view(0, 512), 'dance');
+      }
+    } else if (typeof rt.play_mg_dance_ambient_step === 'function' && view.renderer) {
       const vram = rt.play_mg_dance_ambient_step();
       if (vram.length) view.renderer.uploadVram(vram);
     }

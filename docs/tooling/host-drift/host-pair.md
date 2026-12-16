@@ -2,19 +2,21 @@
 
 Part of [host drift](../host-drift.md): the field image check and the host pair run on the built page.
 
-## Output level: the field image
+<a id="output-level-the-field-image"></a>
 
-The frame-body trace samples what the two worlds hold. The field's texture
-image is outside it, and it is where the hosts are built differently: the
-window keeps its own copy of the scene VRAM (`cpu_vram_base`) beside its own
-CLUT-walk animator, and the page animates the scene host's image in place and
-keeps its animator beside the host. An animator, a stamp or a layer one host
-applies to the other scene's image, or a tick late, changes texels and no
-world state. The disc-gated
+## Field image
+
+The frame-body trace compares the state of the two worlds. It does not cover the field's texture
+image, and the hosts build that image differently: the window keeps its own copy of the scene VRAM
+(`cpu_vram_base`) and its own CLUT-walk animator, while the page animates the scene host's image
+in place. An animator, a stamp or a layer applied to the wrong image, or one tick late, changes
+texels without changing any world state.
+
+The disc-gated
 [`engine-shell/tests/host_vram_parity.rs`](../../../crates/engine-shell/tests/host_vram_parity.rs)
-runs both hosts on one pad, the native run's words replayed to the page, and
-compares the two images row by row after every display frame outside a fight
-(each host stages a fight's image its own way).
+runs both hosts on one pad, with the native run's words replayed to the page, and compares the two
+images row by row after every display frame outside a fight. (Inside a fight each host builds its
+image in its own way.)
 
 | Scenario | What it holds the hosts to |
 |---|---|
@@ -23,89 +25,97 @@ compares the two images row by row after every display frame outside a fight
 | `map03` into `bubu2` and back | a scene that ships its own cells where the field's resident texture pool lies, and an entry into a scene with a walker of its own |
 | `map01` through a fight | the field image each host puts back on the way out |
 
-The headless window installs its CLUT-walk animator with the image it steps against, as a
-windowed run does. Two rules the image check holds the hosts to:
+The headless window installs its CLUT-walk animator with the image it steps against, as a windowed
+run does. The check relies on two rules that both hosts follow:
 
-- **The field-character atlas is an underlay, never an overlay.** Both hosts and a pack map's
-  occupancy image call `scene::underlay_field_texture_pool`: Frozen Buma (`bubu2`) ships its own
-  party palettes on CLUT row 478 (45 cells) and `other4` its own texels on the atlas pages at
-  `(832, 256)`, which a PCSX-Redux field state of `bubu2` holds as the scene's words.
-- **Render state is rebuilt right after the session tick**, on both hosts. Rebuilt at the end of
-  the entry tick instead, the old scene's CLUT-walk animator runs against the new scene's image in
-  the tail between (its 16x1 copies blank the palettes the new scene keeps on those cells), and the
-  entered scene's animator starts a tick behind.
+- **The field-character atlas goes under the scene's own texels.** Both hosts, and a pack map's
+  occupancy image, call `scene::underlay_field_texture_pool`. Frozen Buma (`bubu2`) has its own
+  party palettes on CLUT row 478 (45 cells), and `other4` has its own texels on the atlas pages at
+  `(832, 256)`; a PCSX-Redux field state of `bubu2` holds the scene's words there.
+- **Render state is rebuilt right after the session tick.** If it were rebuilt at the end of the
+  entry tick, the old scene's CLUT-walk animator would run once against the new scene's image,
+  where its 16x1 copies blank palettes that the new scene uses, and the new scene's animator would
+  start a tick late.
 
-Two narrower pairs ride beside it.
-[`movie_play_clock_host_parity.rs`](../../../crates/engine-shell/tests/movie_play_clock_host_parity.rs)
-holds both hosts under one movie and reads the play clock: the window claims
-no tick while a movie holds the world yet counts each on the play clock, as the
-page does through `claim_tick`.
-[`host_screen_sfx_host_parity.rs`](../../../crates/engine-shell/tests/host_screen_sfx_host_parity.rs)
-queues one cue under the party-wipe hold on both directors and compares their
-command records frame by frame: both holds step the scheduler, so the cue does
-not stay queued for the length of the hold.
+Two narrower tests compare one behaviour each:
+
+-
+  [`movie_play_clock_host_parity.rs`](../../../crates/engine-shell/tests/movie_play_clock_host_parity.rs)
+  reads the play clock under a movie. The window claims no tick while a movie holds the world but
+  counts each one on the play clock, as the page does through `claim_tick`.
+
+-
+  [`host_screen_sfx_host_parity.rs`](../../../crates/engine-shell/tests/host_screen_sfx_host_parity.rs)
+  queues one cue under the party-wipe hold on both directors and compares their command records
+  frame by frame. Both holds step the scheduler, so the cue does not wait for the end of the hold.
 
 ## The host pair run
 
-[`scripts/ci/host-pair.mjs`](../../../scripts/ci/host-pair.mjs) runs the same scene
-on the same pad script in `play-window` and in the built play page, pairs the two
-by world frame, and compares both what they hold and what they drew. It is the one
-check that sees the page's JavaScript and its GL state against the window.
+[`scripts/ci/host-pair.mjs`](../../../scripts/ci/host-pair.mjs) runs the same scene on the same
+pad script in `play-window` and in the built play page, pairs the two by world frame, and compares
+both their state and their pictures. It is the only check that compares the page's JavaScript and
+GL state with the window. It needs a disc, a built bundle and a display, prints its results
+without asserting anything, and is not a CI gate.
 
 ```bash
 scripts/ci/host-pair.mjs --site <site> --engine target/release-test/legaia-engine --out <scratch> \
     [--scene town_walk,menu,...] [--mode retail,enhanced] [--every n] [--ticks n] [--from n] [--gl egl] [--msaa]
 ```
 
-`--mode` takes `retail`, `enhanced`, or `enhanced` with one pass off on both
-hosts (`no_ssao`, `no_lighting`, `no_fog`, `no_fade`, `no_shadows`), which splits a pixel
-difference by the pass behind it, `psx_only` or `retail_only` (one of retail mode's two
-switches), which splits it by rasterisation and gameplay rules, or `fog_bloom`, the two passes that default
-off turned on for both hosts. The window has no switch that turns either on, so
-that run writes them into the options file of its own working directory; the
-`fog_walk` scene (the Ravine) carries a fog bank for it. `dusk` and `night` force
-enhanced lighting's time of day the same way (the page's selector on the other
-side), which lights the lamps, windows and halos a daylight scene's `auto` leaves
-off. `LEGAIA_SSAO_VIEW=1` draws the AO term alone on both sides. `wide169` and
-`wide219` draw the enhanced defaults widened: a scripted window and an automated
-page both hold 4:3 unless told, so the window takes `--aspect` and the page
-`?aspect=`, both at the `3x` render scale, which gives the two a 720-line target
-of the view's shape whatever the window's own size; both draw the Original UI
-layout, which a scripted window and an automated page hold unless told.
-`wide169_large` and `wide219_large` tell them (`--ui-layout wide-large`,
-`?ui-layout=wide-large`), so the battle HUD, the dialogue windows, the pause menu
-and the shops pair under the preset's rules. `wide169_pillar` adds
-*Pillarbox cutscenes* on both sides, for a scene a script frames (`door_beat`, the
-endings).
+`--from n` pairs only the native frames from tick `n` on, so `--every 1` over a short span finds
+the frame where two hosts part without pairing the whole run.
+
+### Modes
+
+`--mode` selects what both hosts draw. Running a scene under several modes shows which pass or
+rule a pixel difference comes from.
+
+| Mode | Draws |
+|---|---|
+| `retail`, `enhanced` | the retail rules, or the default enhancements |
+| `no_ssao`, `no_lighting`, `no_fog`, `no_fade`, `no_shadows` | `enhanced` with one pass off |
+| `psx_only`, `retail_only` | one of retail mode's two switches: rasterisation, or gameplay rules |
+| `fog_bloom` | the two passes that are off by default, turned on |
+| `dusk`, `night` | enhanced lighting at a fixed time of day, which lights the lamps, windows and halos that `auto` leaves off in daylight |
+| `smaa`, `fxaa`, `taa`, `sharpen_vivid`, `bilinear`, `xbr` | one post pass or texture filter that is off by default |
+| `wide169`, `wide219` | the enhanced defaults in a wide view, with the Original UI layout |
+| `wide169_large`, `wide219_large` | the same with the Wide Large UI layout, so the battle HUD, dialogue windows, pause menu and shops pair under its rules |
+| `wide169_pillar` | adds *Pillarbox cutscenes*, for a scene that a script frames (`door_beat`, the endings) |
+
+The window has no switch for `fog_bloom`, so that run writes the two settings into the options
+file of its own working directory; the `fog_walk` scene (the Ravine) has a fog bank for it. `dusk`
+and `night` are set the same way, with the page's selector on the other side. A scripted window
+and an automated page both hold 4:3 and the Original layout unless told, so the wide modes pass
+`--aspect` / `?aspect=` and `--ui-layout wide-large` / `?ui-layout=wide-large`. They use the `3x`
+render scale, which gives both hosts a 720-line target whatever the window's size.
+`LEGAIA_SSAO_VIEW=1` draws only the ambient-occlusion term on both sides.
+
+### How the frames are paired
 
 | Side | How it runs |
 |---|---|
 | native | `play-window`'s capture sweep (`--screenshot-every`, `--pad-script`), with `LEGAIA_SWEEP_TRACE` writing the world's `host_trace` sample beside each PNG and `LEGAIA_AUDIO_DETACHED` a director over no device |
 | page | the page's own step (`view.step()`, `_frame()`, as [`frame-hash-web.mjs`](../frame-hash.md) does), keys through its listeners; at each tick the native run captured, the GL canvas with every canvas stacked on it, and `debug_host_trace_text` |
 
-The pad script names the world frame a tick ends on, and the page's step `n` ends on
-frame `n + 1`, so the page presses a tick ahead of the number and pairs its step `n`
-with the native `tick_{n+1}`. The trace digests are target-free
-(`TargetFreeHasher`): a `usize` or an enum's discriminant would otherwise hash
-differently on `wasm32` and tell two equal worlds apart.
+The pad script names the world frame that a tick ends on, and the page's step `n` ends on frame
+`n + 1`. The page therefore presses one tick ahead of the number and pairs its step `n` with the
+native `tick_{n+1}`. The trace digests use `TargetFreeHasher`, because a `usize` or an enum's
+discriminant hashes differently on `wasm32` and would make two equal worlds look different.
 
-`--from n` pairs only the native frames from tick `n` on, so `--every 1` over a short span
-finds the frame two hosts part on without pairing the whole run.
+After a party wipe (`wipe`) the page hands its screen to its own title loop, which paints from
+`requestAnimationFrame` outside the world's `claim_tick`. From there a page step moves the clock a
+tick and lets one animation frame through, and the trace's `pad_pump` line is not compared,
+because the page pumps no world pad under its title. The summary counts those frames.
 
-A party wipe (`wipe`) hands the page's screen to its own title loop, which paints
-the front end from `requestAnimationFrame` outside the world's `claim_tick`: from
-there a page step moves the clock a tick and lets one animation frame through, and
-the trace's `pad_pump` line is not compared, since the page pumps no world pad
-under its title and nothing reads the record there. The summary counts those frames.
+The score of a pair is the share of pixels that differ by more than the threshold in any channel,
+with both reduced to 320x240. The two trace texts are compared as well. The trace writes
+`bindings_parts` and `audio_recent` in full beside their digests, so a difference names the actor
+slot or the command. `fog_parts` and `cost_parts` do the same for the `fog` and `cost` digests:
+the pool's counts, its gates and cameras, and the frame-price terms. Pairs over `--report` are
+written as `<tick>-page.png` and `<tick>-diff.png` beside the native PNG. All of this output is
+Sony-derived and belongs in a scratch directory only.
 
-A pair scores the share of pixels off by more than the threshold in any channel, both
-reduced to 320x240, and diffs the two trace texts. The trace carries
-`bindings_parts` and `audio_recent` in the clear beside their digests, so a difference
-names the actor slot or the command, and `fog_parts` and `cost_parts` beside the `fog`
-and `cost` digests: the pool's counts, gates and the cameras a host feeds it, and the
-frame-price terms. Pairs over `--report` land in the output as
-`<tick>-page.png` and `<tick>-diff.png` beside the native PNG. All of it is Sony-derived:
-a scratch directory only.
+### Scenes
 
 | Scenes | Reach |
 |---|---|
@@ -113,16 +123,24 @@ a scratch directory only.
 | `town_slope`, `town_seat` | town01 with the player seated at tile (30, 22) (`LEGAIA_SEAT` / `play_debug_seat`): the first with the follow knobs held at orbit 2.7, tilt -0.5 (`LEGAIA_DIAG_FOLLOW_KNOBS` / the page's knob setters), the view past the plateau ramp to the sea off retail's vantage; the second at retail's |
 | `cast_big_wave`, `cast_thunder` | a seeded Seru cast in a map01 fight: Big Wave's opaque Gouraud band wash, Thunder Storm's persisting arms. Under `--mode retail` with `--every 1` they pair the PSX target's ring frame for frame |
 | `cast_cannon` | Genocidal Cannon in its own fight: `noaru`'s formation row `4` (Songi's third form, monster `179`, `LEGAIA_CAPTURE_BATTLE=30@4` natively, `debug_force_battle(4)` on the page), cast by seat `3` from the first command prompt (`LEGAIA_BATTLE_MONSTER_CAST=3,0xB3,p`, `debug_seed_monster_cast(3, 0xB3, true)`) after a Begin press. Songi's latch streams the cannon's starfield page; a party seat's seeded cast streamed a dev placeholder |
+| `cast_kemaro`, `cast_kemaro_yard` | Kemaro's ground ring and light column on `map01`'s flat and in Sol Tower's yard: [effects a clean frame draws over the stage by link](../../subsystems/renderer-port/link-order.md#a-clean-battle-draws-its-effects-over-the-stage-by-link) |
 | `cast_doomsday` | Doomsday from a map01 monster's seat (`0xB6`): arm `0x0A`'s planet, an opaque disc and an additive one on one ordering-table entry |
+| `art_hyper`, `art_super`, `art_miracle`, `art_noa`, `art_gala` | one seeded Tactical Art from the first command prompt through the strike loop (`LEGAIA_DIAG_INFLIGHT_ART` / `debug_seed_inflight_art`): three of Vahn's, then Noa's and Gala's Miracle Arts off a late save |
+| `mei_house` | `town01` `P2[20]`, the shot of Mei's house whose tile window is held past its focus, for the widened modes |
+| `seru_XX`, `enemy_XX`, `walk_SCENE`, `cut_SCENE_N` | by the name's shape, no table row: a party cast of spell id `XX`, a `map01` monster's cast of it, a door entry and the walk, partition-2 record `N` played with its boxes paged |
 | `battle_menus` | a fight's round prompt, the command ring's Item window and its cursor, the empty Magic window, an item used |
 | `menu_hold`, `shop_hold` | Down held on the pause menu's root list and on a shop's stock list: the cursor auto-repeat under a screen that owns its ticks |
 | `equip` | the pause menu's Equip row down a level at a time: the character picker, the slot browse with the worn item's panel beside each row, a slot's candidate list, and back out |
+| `fold_retock`, `fold_ropeway` | walk ground whose cells fold over themselves on screen, where each half interpolates its own corners: read under `--mode retail --threshold 4`, since a wrong half is one 5-bit step off |
+| `far_ground` | `rikuroa`'s slopes: folded far-bucket cells, whose halves and whose order are the emitter's, not the depth's |
+| `psx_switch`, `psx_switch_fight` | the PlayStation pixel look switched on the field and inside a fight (`LEGAIA_DIAG_PSX_LOOK` / the page's box), `--mode retail_only`: the scene's meshes are built for one of the two looks |
 | `cave_walk`, `dolk_walk` | dungeon walks: Snowdrift Cave, Drake Castle's mist entrance |
 | `lamp_walk` | `rugi`'s torches on their posts: MAN props whose enhanced-lighting set is read from their clip's first-frame pose |
 | `dolk2_audience`, `dream_light` | a cutscene beat armed by its scene record on both hosts (`--play-record P:R` natively, `debug_play_record` on the page): King Drake seated on his throne in the near buckets (`dolk2` `P2[7]`, flag `0x142` raised), the light Noa follows in her first dream (`dream` `P2[1]`) |
 | `door_beat` | `town01` with flag `0x226` raised and the player seated at Vahn's front door: the door spawns the measuring beat, whose own shot walks Vahn in behind the wall while the see-through-walls fade stands down (`field_occlusion::host_fade_arming`) |
 | `ed_bylon`, `ed_korout` | ending vignettes under their scripted shots; the picker lists no cutscene scene, so the page enters them from town01's |
 | `arts`, `save` | a fight on a cycle of command-ring and direction presses (Arts entry, a kill and its defeat fade); the pause menu's Save on the world map, through its confirm |
+| `overworld_sign`, `overworld_castle` | Karisto's placed actors: the fishing sign, and Zora's Floating Castle drifting over the player |
 | `slots`, `baka`, `dance`, `muscle`, `fishing` | each minigame from its picker entry (native: its key), and out on Start |
 | `late_*`, `late4_*`, `ladder_*` | a retail card save: the page lands it and writes an LGSF, the window resumes that file, so each also carries a save from one host to the other |
 | `slot_save` | a save the window wrote, resumed on both |
@@ -135,101 +153,112 @@ a scratch directory only.
 | `cast_double`, `cast_skip` | a summon doubled by Cross and skipped by Triangle |
 | `monkey_*` | a seeded rhythm of presses over the whole pad. Where it goes does not matter, only that both go there |
 
-A scene with `make` writes its own save: the page stands a New Game on its rules
-screen (or lands a card's block), takes it to a scene, cheats a bag in, presses a pad
-script and exports the LGSF both hosts resume. The run's rules cross to the window in
-it. Both hosts take the cast speed controls, as a player has them
-(`LEGAIA_DIAG_CAST_PACE`); a doubled or skipped frame runs several ticks and pairs on
-the tick it ends on, and the summary counts native frames that fell inside one. The
-`rules` scene's key hint differs by the two default key layouts, about `1%` of a
-frame, and its trace by the window's scene loaded behind the title.
+### Seating a scene
 
-A card landing enters from the page's running scene first, so its audio record starts a
-command apart and the actor table is longer; `monkey_fight`, `late_*` and the rest filter
-that one record, as do the `ed_*` scenes, which the page enters from town01's, and a `bindings` line on such a run says so rather than a difference.
-A save carries no `rand()` state, so the page's world reaches the landing with however many
-draws its first scene took and the window's with a cold boot's. Every card scene and every
-scene the page enters from town01's seeds one stream on both, ahead of the entry (whose draws
-set the props' start phases) and again after it (`LEGAIA_RNG_SEED` natively, `debug_seed_rng`
-on the page). Unseeded, a card scene draws a different fight or starts its props out of phase.
+A scene with `make` writes its own save. The page starts a New Game on its rules screen (or loads
+a card's block), takes it to a scene, adds items, presses a pad script and exports the LGSF that
+both hosts resume, so the run's rules reach the window through the save. Both hosts use the page's
+key layout (the run writes it as the window's `legaia-input.toml`), so key hints name the same
+key. Both also use the cast speed controls, as a player has them (`LEGAIA_DIAG_CAST_PACE`). A
+doubled or skipped frame runs several ticks and pairs on the tick it ends on, and the summary
+counts native frames that fell inside one. The `rules` scene's trace differs by the scene that the
+window has loaded behind the title.
 
-A scene can agree perfectly and test nothing: a pause press in the first second
-of a door entry reaches no accept, so a menu scene keyed there pairs two hosts
-standing in a field. A scene that is for a screen names it (`reach`: a line of the
-trace some paired frame must show on both hosts), and its summary line says
-`VACUOUS` when neither or only one host got there. The menu scenes press Start at
-tick 90 for that reason, and hold it to tick 99 (`PAUSE_PRESS`): under `--retail`
-the field reads the pad once a game frame (`world::pad_latency`), and a one-tick
-tap that lands between two samples is never seen. On the overworld, after every
-card landing and on the pack map a tap at tick 90 fell between two, and `save`,
-`late_menu`, `late4_menu`, `ladder_menu` and `pack_menu` paired two hosts that never
-opened the menu.
+When the page loads a card, it enters from its running scene, so its audio record starts one
+command apart and the actor table is longer. Scenes of that kind (`monkey_fight`, `late_*` and the
+rest), and the `ed_*` scenes that the page enters from town01's, filter that record, and their
+summary says `bindings` instead of reporting a difference.
 
-What a healthy pair reads: the trace agrees on every sampled frame, and the pixels differ
-by a few hundredths of a percent under `--mode retail`. The rows that read more are
-SwiftShader's texel ties in the minigame venues (`slots`, `dance`, `baka`, about a
-tenth to a fifth of a percent).
+A save carries no `rand()` state, so the two worlds would reach the scene with different numbers
+of draws, and would draw different fights or start props out of phase. Every such scene therefore
+seeds the same stream on both hosts before the entry, whose draws set the props' start phases, and
+again after it (`LEGAIA_RNG_SEED` natively, `debug_seed_rng` on the page).
 
-A row that stands out is read on both rasterisers (`--gl egl` is the real GPU); the
-screen primitives read level on both:
+### Scenes that never reach their screen
+
+Two hosts can agree while standing in a field, because a press in the first second of a door entry
+is not accepted and the menu never opens. A scene that exists to test a screen therefore names it
+(`reach`, a trace line that some paired frame must show on both hosts), and the summary says
+`VACUOUS` when one or neither got there.
+
+The menu scenes press Start at tick 90 and hold it to tick 99 (`PAUSE_PRESS`). Under `--retail`
+the field reads the pad once per game frame (`world::pad_latency`), so a one-tick tap between two
+samples is missed. On the overworld, after a card load and on the pack map, such a tap fell
+between two samples, and `save`, `late_menu`, `late4_menu`, `ladder_menu` and `pack_menu` compared
+two hosts that never opened the menu.
+
+## Reading the result
+
+When the hosts match, the trace agrees on every sampled frame and the pixels differ by a few
+hundredths of a percent under `--mode retail`. The minigame venues read higher, about a tenth to a
+fifth of a percent in `slots`, `dance` and `baka`, because of how SwiftShader resolves texels on a
+boundary.
+
+A scene that stands out should be run on both rasterisers (`--gl egl` uses the real GPU). The
+screen primitives give the same result on both:
 
 | Scene (retail mode) | SwiftShader mean, worst frame | Real GPU mean, worst frame | What the residual is |
 |---|---|---|---|
 | `slots` | `0.18%`, `0.29%` | `0.02%`, `0.26%` | textured tie rows: the dot matrix and the panel edges a row apart |
 | `cast_cannon` | `0.18%`, `0.64%` | `0.19%`, `0.64%` | tick `921` the wash's starfield page, one-texel stars a texel apart on SwiftShader; tick `81` the battle intro's rotated shards on the GPU |
-| `baka`, `dance`, `muscle` | `0.22%`, `0.31%`, `0.01%` | `0.21%`, `0.31%`, `0.01%` | the same tie rows |
+| `baka`, `muscle` | `0.22%`, `0.01%` | `0.21%`, `0.01%` | the same tie rows |
 | `battle`, `arts`, `results`, `battle_menus` | `0.25%`, `0.28%`, `0.21%`, `0.18%` | `0.25%`, `0.28%`, `0.20%`, `0.18%` | the intro's shards again, in every fight |
 | `lamp_walk`, `town_walk`, `cast_thunder` | `0.34%`, `0.20%`, `0.24%` | `0.34%`, `0.20%`, `0.23%` | level: sloped 3D edges |
 
-Both hosts draw the field and the overworld through the GTE's whole registers
-([an object's registers are floored on the
-CPU](../../subsystems/renderer-port/gpu-rules.md#an-objects-registers-are-floored-on-the-cpu)),
-the page through the same kernel call per draw (`--page-init "window.__psxGteCamera=false"`
-draws the page's `f32` matrix instead, for a comparison). An NPC's rotation is retail's table pair
-on both hosts, so no draw keeps a float yaw between the table's entries. The landing tunnel's rings
-in `lamp_walk` are field-FX parts, which the page draws in their own frame under the camera rather
-than baked into its world-space effect stream. The dance hall and the Baka duel, which the page
-draws through `TmdRenderer.render` under the engine's view-projection, take the frame's register
-limits (`u_gte_sat`) and its whole registers there as the window does, the hall in raw world
-coordinates.
+### What both hosts share
 
-PSX mode's row rule (`ui_tint::set_fill_rows`: the font CLUT's inks, the class-0
-window fill a row at a time, the save screen's panel and darkening quad) is on for
-the native window's whole PSX session; the page raises it around each composition
-the window draws under it (`PsxRows`: the pause menu and its save screens, the
-Continue screen, the overlay with the shop family, the prize list and the battle
-chrome; the dialogue, the fishing HUD and the dome hub). Its differences sit under
-the pair's `32` threshold.
+- **Register limits.** Both draw the field and the overworld through the GTE's whole registers
+  ([register
+  rounding](../../subsystems/renderer-port/gpu-rules.md#an-objects-registers-are-floored-on-the-cpu)),
+  the page through the same function call per draw. `--page-init "window.__psxGteCamera=false"`
+  draws the page's `f32` matrix instead, for a comparison. The dance hall and the Baka duel, which
+  the page draws through `TmdRenderer.render` under the engine's view-projection, use the frame's
+  register limits (`u_gte_sat`) and whole registers too, the hall in raw world coordinates.
+- **NPC rotation.** Both use retail's table pair, so no draw keeps a yaw between the table's
+  entries.
+- **Field-effect parts.** The landing tunnel's rings in `lamp_walk` are field-effect parts. The
+  page draws them in their own frame under the camera and not in its world-space effect stream.
 
-The page's picture is copied at its GL canvas's own size: the slot machine's PSX frame is
-`640 x 240` on both hosts while its scene's first frame is `320 x 240`, and a copy at the first
-frame's size would drop every other column.
+- **Row rule.** PSX mode's row rule (`ui_tint::set_fill_rows`) covers the font CLUT's inks, the
+  class-0 window fill one row at a time, and the save screen's panel and darkening quad. The
+  native window keeps it on for the whole PSX session. The page turns it on around each
+  composition that the window draws under it (`PsxRows`: the pause menu and its save screens, the
+  Continue screen, the overlay with the shop family, the prize list and the battle chrome, the
+  dialogue, the fishing HUD and the dome hub). The remaining differences are under the pair's
+  threshold of `32`.
 
-The tie rows have one cause: the fill rule, read upside down. A corner snapped to the
-GPU's sample point puts an edge exactly through pixel centres. The window's target
-runs top-down and the page's framebuffer bottom-up, so the rasteriser's tie rule
-handed those pixels the other way. A nudge of a fraction of a row settles a flat edge, on a real
-GPU at least (finer than SwiftShader's sub-pixel grid it is no nudge), but no nudge serves both
-slants of a slanted edge or the seam between a rotated quad's two triangles (the battle intro's
-shards draw in hairlines). The page therefore draws its screen primitives upside down into a copy of
-the frame and flips the copy back (`ScreenPrimPass.drawRuns`), so every edge has the window's rule
-and the nudge is only the fallback for a framebuffer that cannot be copied. The scene pass
-(`renderAssembled`) and the minigame venues' single-mesh draw (`render`) draw upside down into a
-copy too (`TmdRenderer.sceneFlip`, the `FrameFlip` the screen primitives use), mirroring y last in
-the vertex stage and reading the window position, the facing and the dither row the right way up
-(`u_flip_y`, `fragCoord`, `frontFacing`); the 3D nudge (`PSX_NATIVE_TIE_ROWS`) is the fallback for a
-frame drawn the right way up. `--page-init "window.__psxFlipPrims=false"` and
-`"window.__psxFlipScene=false"` draw them unflipped for a comparison.
+- **Copy size.** The page's picture is copied at its GL canvas's own size. The slot machine's PSX
+  frame is `640 x 240` on both hosts while its scene's first frame is `320 x 240`, and a copy at
+  the first frame's size would drop every other column.
 
-The run prints; it asserts nothing and is not a CI gate, since it needs a disc, a
-built bundle and a display.
+### Upside-down drawing on the page
+
+A corner snapped to the GPU's sample point puts an edge exactly through pixel centres, and the
+rasteriser's fill rule then decides which row gets the pixels. The window's target runs top-down
+and the page's framebuffer bottom-up, so the two rules give opposite results. Moving flat edges by
+a fraction of a row corrects them (on a real GPU; the offset is finer than SwiftShader's sub-pixel
+grid), but no offset is right for both directions of a slanted edge or for the seam between a
+rotated quad's two triangles.
+
+The page therefore draws upside down into a copy of the frame and flips the copy back, so every
+edge follows the window's rule:
+
+| Draw | Where |
+|---|---|
+| screen primitives | `ScreenPrimPass.drawRuns` |
+| scene pass (`renderAssembled`) and the minigame venues' single-mesh draw (`render`) | `TmdRenderer.sceneFlip`, the same `FrameFlip` |
+
+The 3D passes mirror y last in the vertex stage and read the window position, the facing and the
+dither row the right way up (`u_flip_y`, `fragCoord`, `frontFacing`). The small offsets remain as
+the fallback for a framebuffer that cannot be copied (`PSX_NATIVE_TIE_ROWS` for 3D).
+`--page-init "window.__psxFlipPrims=false"` and `"window.__psxFlipScene=false"` turn the flip off
+for a comparison.
 
 ### Black copies of a multisampled canvas
 
-On a real GPU (ANGLE over an NVIDIA driver) a multisampled canvas copied
-straight after its draws - `drawImage`, which is how the pair and a frame
-recorder take a frame - comes back all black on a share of frames: 112 of 330
-in a fight, on a regular beat of the fight's own frames. It is the copy, not the picture:
+On a real GPU (ANGLE over an NVIDIA driver), a multisampled canvas copied straight after its draws
+with `drawImage` is sometimes all black: 112 of 330 frames in one fight, at regular intervals. The
+pair and the frame recorder take frames this way. The fault is in the copy and not in the picture:
 
 | Check | Black frames |
 |---|---|
@@ -239,15 +268,14 @@ in a fight, on a regular beat of the fight's own frames. It is the copy, not the
 | compositor screenshots of the fight in real time (what a display shows) | 0 of 120 |
 | SwiftShader, multisampled | 0 |
 
-The GL state at the end of a black frame is the default one: no write mask,
-scissor, bound framebuffer or rasteriser discard left behind. The pair
-finishes and reads ahead of its copy, which brings `--gl egl` with
-multisampling back to the SwiftShader figures, short of one black copy in a
-few hundred frames that still gets through (`results`, one frame of 61 on each
-of two runs). Without multisampling there is none, so the pair asks for its
-context without it by default; `--msaa` keeps the page's own.
+The GL state at the end of a black frame is the default one, with no write mask, scissor, bound
+framebuffer or rasteriser discard left set. The pair calls `finish` and reads one pixel before its
+copy, which brings `--gl egl` with multisampling back to the SwiftShader figures, except for about
+one black copy in a few hundred frames (`results`, one frame of 61 on each of two runs). Without
+multisampling there are none, so the pair asks for a context without it by default; `--msaa` keeps
+the page's own setting.
 
-The player's `Print Screen` on the page copies the canvas the same way, straight
-after the frame's draws, so it reads one pixel ahead of the copy too; shots taken every frame of a
-fight's entry at 4:3, 16:9 and 21:9 show no black copy where the drawing buffer was not black. A browser automation's element screenshot is a
-third copy path, and the black frames a gate sees there are that path's.
+The player's `Print Screen` on the page copies the canvas in the same way, so it also reads one
+pixel first. Shots of every frame of a fight's entry at 4:3, 16:9 and 21:9 show no black copy
+where the drawing buffer was not black. A browser automation's element screenshot uses another
+copy path, and black frames that a gate sees there come from that path.

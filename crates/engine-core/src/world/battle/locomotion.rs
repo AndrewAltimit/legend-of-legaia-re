@@ -1461,13 +1461,24 @@ impl World {
     /// and read the pairs there, one `jal` ahead of the separation
     /// (`jal 0x80051078` at `0x80047050`): the Done band's case 8 walks to
     /// where a body stood before the pass's nudge (after Doomsday the
-    /// evolved Cort's focus trails his walk by a pass).
+    /// evolved Cort's focus trails his walk by a pass). The strike loop's own
+    /// drift comes off too: `0x1E` frames at `0x801E36E8` and drifts at
+    /// `0x801E37C0`, so the art shot of `battle_jou_party_noa_ark_open`'s last
+    /// swing aims at `z` `822`, where Noa stood before the pass's step.
     // PORT: FUN_80046A20 (`0x80047048..0x80047050`, the camera's pairs ahead of the separation)
     pub(crate) fn battle_pre_separation_live(&self, slot: usize) -> Option<(i16, i16)> {
         let m = &self.actors.get(slot)?.move_state;
         let (mut x, mut z) = (m.world_x, m.world_z);
-        if self.battle.separation_frame == Some(self.battle_frame_id()) {
-            for &(e, dx, dz) in &self.battle.separation_nudges {
+        let frame = Some(self.battle_frame_id());
+        let b = &self.battle;
+        for (at, nudges) in [
+            (b.separation_frame, &b.separation_nudges),
+            (b.drift_frame, &b.drift_nudges),
+        ] {
+            if at != frame {
+                continue;
+            }
+            for &(e, dx, dz) in nudges {
                 if e == slot {
                     x = x.wrapping_sub(dx);
                     z = z.wrapping_sub(dz);
@@ -1614,6 +1625,26 @@ mod tests {
         w.toggles.battle_sm_frame_cadence = false;
         w.enter_battle(1, 1);
         w
+    }
+
+    /// The camera arms run ahead of the strike loop's drift (`0x801E36E8`
+    /// before `0x801E37C0`) and of the separation behind it, so the pair they
+    /// read is the live one less both; a step of an older frame is already in
+    /// the pair they read.
+    #[test]
+    fn the_camera_reads_the_pair_ahead_of_the_drift_and_the_separation() {
+        let mut w = battle_world();
+        let frame = w.battle_frame_id();
+        let ms = &mut w.actors[0].move_state;
+        (ms.world_x, ms.world_z) = (-483, 816);
+        w.battle.drift_nudges = vec![(0, -1, -3), (1, 5, 5)];
+        w.battle.drift_frame = Some(frame);
+        assert_eq!(w.battle_pre_separation_live(0), Some((-482, 819)));
+        w.battle.separation_nudges = vec![(0, -1, -3)];
+        w.battle.separation_frame = Some(frame);
+        assert_eq!(w.battle_pre_separation_live(0), Some((-481, 822)));
+        w.battle.drift_frame = Some(frame + 1);
+        assert_eq!(w.battle_pre_separation_live(0), Some((-482, 819)));
     }
 
     /// The draw stores a body pair only for a body it draws

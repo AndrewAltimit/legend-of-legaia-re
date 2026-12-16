@@ -335,6 +335,27 @@ impl HeadlessPlayWindow {
         self.app.headless_frame_prep();
     }
 
+    /// The contact shadows' key light in this frame's view space
+    /// (`x` right, `y` up, `z` away from the eye; `w` the strength), as the
+    /// draw path hands it to the ambient-occlusion pass: the frame's own
+    /// camera under the scene's mood, enhanced lighting on.
+    pub fn contact_light_view(&mut self) -> [f32; 4] {
+        let shot = self.app.resolve_cutscene_camera();
+        let overworld = self.app.session.host.world.shows_overworld();
+        let cam = self.app.compute_scene_camera(4.0 / 3.0, overworld, shot);
+        legaia_engine_render::ssao::contact_key_light(
+            &Default::default(),
+            &self.app.ssao_camera(cam),
+            &self.app.lighting_mood(),
+            true,
+        )
+    }
+
+    /// Whether a scripted shot owns this frame's camera.
+    pub fn scripted_shot(&mut self) -> bool {
+        self.app.resolve_cutscene_camera().is_some()
+    }
+
     /// One physical key press and release, delivered as the window's
     /// keyboard handler receives it (`handle_key`: the hotkeys, the minigame
     /// and debug keys, then the pad mapping). `code` is the
@@ -378,18 +399,18 @@ impl HeadlessPlayWindow {
     }
 
     /// Stage an in-window movie of `frames` blank frames, as the redraw's
-    /// movie start does once a STR has decoded: the world's ticks are held
+    /// movie start does once a STR has been read: the world's ticks are held
     /// under it until its frames drain or it is skipped. The headless
     /// driver draws nothing, so nothing advances the movie's frame.
     pub fn stage_movie(&mut self, frames: usize) {
-        let blank = psx_mdec::VideoFrame {
-            rgba: Vec::new(),
+        let blank = psx_mdec::str_av::StrFrameBits {
             width: 0,
             height: 0,
             frame_number: 0,
+            bitstream: Vec::new(),
         };
         self.app.stage_windowed_cutscene((
-            vec![blank; frames],
+            crate::cutscene_av::MovieFrames::new(vec![blank; frames]),
             std::time::Duration::from_millis(66),
             None,
         ));

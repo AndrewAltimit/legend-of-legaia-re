@@ -152,8 +152,13 @@ impl App {
             _ => Vec::new(),
         };
         let cur = order.iter().position(|p| st.pick == Some(*p));
+        // The search narrows the monsters alone: Down out of it passes over
+        // the party above them to the first match.
+        let first_match = super::search_keys(ui, "actors")
+            .then(|| order.iter().position(|p| matches!(p, Pick::Monster(_))))
+            .flatten();
         let walked = (!ui.egui_wants_keyboard_input() && !order.is_empty())
-            .then(|| super::list_step(ui, cur, order.len() - 1))
+            .then(|| first_match.or_else(|| super::list_step(ui, cur, order.len() - 1)))
             .flatten()
             .map(|i| order[i]);
         if let Some(p) = walked {
@@ -173,7 +178,12 @@ impl App {
             }
             ui.separator();
             ui.heading("Monsters");
-            ui.add(egui::TextEdit::singleline(&mut st.filter).hint_text("name or id"));
+            let field = ui.add(
+                egui::TextEdit::singleline(&mut st.filter)
+                    .id(super::search_id("actors"))
+                    .hint_text("name or id"),
+            );
+            super::clear_on_escape(ui, &field, &mut st.filter);
             match &st.monsters {
                 Some(Ok(rows)) => {
                     egui::ScrollArea::vertical()

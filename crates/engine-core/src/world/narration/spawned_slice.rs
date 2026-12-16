@@ -1388,9 +1388,18 @@ impl World {
                                 a.move_state.world_x = a.move_state.world_x.wrapping_add(dx);
                                 a.move_state.world_z = a.move_state.world_z.wrapping_add(dz);
                             }
+                            // Both seats' floor gates (`0x801DEC28..0x801DEC68`,
+                            // `0x801E1904..0x801E1934`) skip an actor under the
+                            // script-held height `0x20000000`: the player keeps
+                            // the `-(+0x8E)` a `4C 42` sub-2 pinned. `deroa`
+                            // `P2[9]` seats Vahn with `CC F8 51 8F 73 ..` right
+                            // after `CC F8 42 4C FF`, and retail's film holds
+                            // him at `Y = 180` on the seat's frame.
+                            let held = crate::world::field_loop::PLAYER_Y_FROM_8E;
                             if !copy
                                 && let Some(slot) = host.world.player_actor_slot
                                 && let Some(actor) = host.world.actors.get(slot as usize)
+                                && actor.move_state.flags & held == 0
                             {
                                 let (x, z) = (actor.move_state.world_x, actor.move_state.world_z);
                                 let y = host

@@ -1,0 +1,98 @@
+<header class="page-header">
+  <div class="breadcrumb"><a href="../index.html">home</a> &middot; <a href="index.html">subsystems</a> &middot; <a href="world-map.html">world map</a> &middot; case notes</div>
+  <h1>World map case notes</h1>
+  <p class="lede">Entrances, landmarks and scenes that illustrate the rules on <a href="world-map.html">world map</a>, where the terms used here (scene, MAN, <code>P2[n]</code>, C1 and C2 gates) are defined.</p>
+</header>
+
+<section class="doc-section" id="drake-entrances">
+  <h2>Entrances on Drake's map</h2>
+  <p>The entrances of <code>map01</code>, as stored on the disc:</p>
+  <div class="table-wrap">
+  <table class="data-table">
+    <thead><tr><th>Destination</th><th>Record</th><th>Gate</th><th>Note</th></tr></thead>
+    <tbody>
+      <tr><td><code>town01</code> (Rim Elm), <code>cave01</code>, <code>vell</code>, <code>vozz</code></td><td>one P2 record each</td><td>none</td><td>reachable on a fresh arrival</td></tr>
+      <tr><td><code>jou</code> (the Bio Castle)</td><td>P2[37]</td><td>in-record test on flag <code>0x3BA</code></td><td>closed until Rim Elm fuses into the castle, then open from the west only (from any side with the port's default approach cue)</td></tr>
+      <tr><td><code>suimon</code></td><td>P2[18]</td><td>arrival tile on flag <code>0x27B</code></td><td>clear: the chamber with no exit; set: the chamber that crosses to the south side</td></tr>
+      <tr><td><code>dolk</code> / <code>dolk2</code></td><td>P2[1] / P2[2]</td><td>selector on flag <code>0x142</code></td><td>same trigger and arrival tile; clear = pre-boss, set = post-boss interior</td></tr>
+      <tr><td><code>keikoku</code> (the Ravine)</td><td>P2 portals</td><td>C1 = [<code>0x193</code>]</td><td>removed once the Ravine is cleared</td></tr>
+      <tr><td>mist-wall bands</td><td>P2[34..36]</td><td>C1 = [<code>0x482</code>]</td><td>records with no effect (<code>21 26 FE FF</code>: a <code>Nop</code> and a jump onto itself) and no destination; spawned and ended in one slice</td></tr>
+    </tbody>
+  </table>
+  </div>
+  <h3 id="walk-areas">Walkable areas</h3>
+  <p>Walls divide <code>map01</code> into two walkable areas that are not connected. Rim Elm's side never reaches the entrances of the Ravine (<code>keikoku</code>). The connection is <code>suimon</code>, the sluice-gate puzzle, whose far exit opens only after its own entry script sets flag <code>0x27B</code>. The chapter-1 route to the Ravine is therefore <code>map01 &rarr; suimon &rarr; map01 &rarr; keikoku</code>.</p>
+  <h3 id="the-bio-castle-door">Bio Castle door</h3>
+  <p>Once flag <code>0x3BA</code> is set, <code>map01</code>'s system script does three things:</p>
+  <ul class="bullets">
+    <li>it writes the castle's body into the collision grid (tiles <code>(94..98, 25)</code>, <code>(95..97, 24..27)</code> and <code>(97, 23)</code>);</li>
+    <li>it moves Rim Elm's landmark to tile <code>(96, 25)</code> with the castle's model;</li>
+    <li>it enables the walk-on trigger at <code>(95, 23)</code>, which enters <code>jou</code>.</li>
+  </ul>
+  <p>That tile is the castle's north-west corner, with cliffs to its north, so the door can be reached only from the west. Walking from the south or the east stops at the castle. Every return to the map (the <code>jou</code> exit, the Door of Light, the Door of Wind) puts the party on <code>(94, 23)</code>, the tile west of the door.</p>
+  <p>In a PCSX-Redux run of seven walks around the castle, each ends where the port does with its retail settings, and the collision grid is identical to the port's.</p>
+  <p>By default the port adds an approach cue ("Bio Castle from any side"; <code>--no-bio-castle-approach</code> turns it off). Walking into the castle from any side then uses the same door and door record, and the castle stays solid.</p>
+</section>
+
+<section class="doc-section" id="sign-cases">
+  <h2>Signs</h2>
+  <h3 id="fishing-signboards">Fishing signboards</h3>
+  <p>The signboards beside the fishing pools (<code>map02</code> P1[7], <code>map03</code> P1[19]) start the fishing minigame when the player talks to them. The record runs these steps:</p>
+  <ol class="bullets">
+    <li>On <code>map03</code> it tests the frozen-lake flag <code>0x378</code> and refuses while it is clear.</li>
+    <li>It checks that the party holds a rod and a lure (<code>4C DC</code>).</li>
+    <li>It asks with a yes / no picker.</li>
+    <li>It fades to white (<code>34 01</code>), waits 48 frames (<code>4A 30</code>) and warps with the record's own <code>3E 64</code>.</li>
+  </ol>
+</section>
+
+<section class="doc-section" id="sidecar-doors">
+  <h2>Doors in the sidecar table</h2>
+  <p>Five scenes have every door in the <code>.PCH</code> sidecar: Uru Mais (<code>uru</code>), its three dream rooms (<code>urudre1..3</code>) and <code>jouine</code>, the deepest Drake Castle room.</p>
+  <div class="table-wrap">
+  <table class="data-table">
+    <thead><tr><th>Scene</th><th>Exit record</th><th>Walk-on band</th><th>Ends with</th><th>Leads to</th></tr></thead>
+    <tbody>
+      <tr><td><code>uru</code></td><td>P2[42]</td><td>tiles (36..39, 5)</td><td><code>0x3F</code> scene change</td><td><code>MAP03</code> (Karisto overworld)</td></tr>
+      <tr><td><code>uru</code></td><td>P2[37]</td><td>tiles (37..39, 44)</td><td>movie 7</td><td><code>uru2</code>, after <code>MV5.STR</code></td></tr>
+      <tr><td><code>urudre1</code></td><td>P2[2]</td><td>tiles (35..37, 22..24)</td><td><code>0x3F</code></td><td>back to <code>uru</code></td></tr>
+      <tr><td><code>urudre2</code></td><td>P2[9]</td><td>tiles (26, 14) and (24, 13)</td><td><code>0x3F</code></td><td><code>map01</code></td></tr>
+      <tr><td><code>urudre3</code></td><td>P2[0]</td><td>tile (51, 90)</td><td><code>0x3F</code></td><td>back to <code>uru</code></td></tr>
+      <tr><td><code>jouine</code></td><td>P2[16]</td><td>tiles (17, 17..19)</td><td>movie 8</td><td><code>town0e</code>, after <code>MV6.STR</code></td></tr>
+    </tbody>
+  </table>
+  </div>
+  <p><code>uru</code> connects the other rooms and has six sidecar doors: the two in the table plus one dream entrance per room at tiles (110..112, 35), (10..12, 98) and (80..82, 99). Each of the three entrances is in a separate wing behind a door object that stays solid until flag <code>0x3FC</code> is set by the voice event, which needs Dr. Usha's conversation and Mrs. Usha's quiz. Touching the opened door moves the party into its wing.</p>
+  <p><code>jouine</code> contains no named scene change. Its record starts a movie, and the movie player selects the next scene. What a decoder has to do to find these exits is on <a href="world-map-internals.html#sidecar-instruments">internals</a>.</p>
+</section>
+
+<section class="doc-section" id="landmark-cases">
+  <h2>Landmarks</h2>
+  <h3 id="landmark-poses">Landmarks posed by a clip</h3>
+  <p>Conkram&rsquo;s giant shell on the Karisto map has a lid with a one-bone clip. Its first frame lifts the lid, moves it north and tilts it back, so that it stands open behind the town. The bind script selects the first or the last frame on a <a href="../reference/glossary.html#t-story-flag">story flag</a>. Drawn without the pose, the lid lies flat in front of the town, and with both script branches applied at once it lies over the town.</p>
+  <p>The other landmarks bound to clips are on the Drake and Sebucus maps, and also select a branch on a flag. Sebucus&rsquo;s three hold their first frame once flag <code>0x1D5</code> is set and loop while it is clear. Every retail Sebucus state has them still. Both play hosts pose all of them, including the shell, from the clip.</p>
+  <h3 id="hover-heights">Actors with a scripted height</h3>
+  <p>Zora&rsquo;s Floating Castle uses the hover bit. Its <code>map03</code> placement selects one of four authored positions from the story word, sets the bit and a height of 900, and its motion stream moves it across the kingdom. The Karisto cart holds its height in the same way.</p>
+  <h3 id="window-edge">Landmarks beyond the visible-tile window</h3>
+  <p>The visible-tile window hides Sebucus&rsquo;s far wall and causeway. Drawn anyway, they would appear over the horizon as a bright line where retail shows the sky.</p>
+</section>
+
+<section class="doc-section" id="scene-cases">
+  <h2>Individual scenes</h2>
+  <h3 id="field-ripple">Full-screen ripple</h3>
+  <p>Three scenes (<code>ropeway</code>, <code>rugi</code>, <code>uru</code>) raise and lower a full-screen ripple. Their scripts set the control words of the <a href="world-map-internals.html#horizon-emitter">horizon emitter</a> with field-VM op <code>4C</code> subs A&ndash;C. Retail&rsquo;s recordings of those scenes show every edge broken into one-row steps. The port keeps those words in every field scene and draws the ripple on both hosts.</p>
+  <h3 id="menu-lock-scenes">Scenes with the menu lock</h3>
+  <p><code>town0e</code> and <code>urudre1</code> are among the scenes whose script sets the menu lock with op <code>2E 1B</code>, so the party HP readout never appears in them.</p>
+</section>
+
+<section class="doc-section" id="see-also">
+  <h2>See also</h2>
+  <div class="see-also">
+    <span class="see-also-label">Reference</span>
+    <a href="world-map.html">World map</a>
+    <a href="world-map-internals.html">World map internals</a>
+    <a href="history-world-map.html">Chapter-1 hub sweep</a>
+    <a href="../formats/scene-v12-table.html">Walk-on trigger sidecar</a>
+    <a href="https://github.com/AndrewAltimit/legend-of-legaia-re/blob/main/docs/subsystems/world-map/case-notes.md" target="_blank" rel="noopener">docs/subsystems/world-map/case-notes.md</a>
+  </div>
+</section>

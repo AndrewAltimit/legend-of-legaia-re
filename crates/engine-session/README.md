@@ -102,7 +102,7 @@ are named once, in [`native`](src/native.rs): `NativeSession` =
 `open_disc_detached_audio` opens one over a device-less `AudioOut::detached`,
 for a headless driver that compares audio routing.
 
-## Host-neutral session, native policy
+## Native module and traces
 
 Everything above is host-neutral. What only a native host can do - open a
 session from a path on disk, read the CD-XA banks off a disc image, read one

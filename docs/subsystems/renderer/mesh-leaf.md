@@ -47,12 +47,14 @@ motion-trail ghost through, so a swing is the frame that exercises it. On
 `map03` the world map's case-5 landmark gate fired 756 times in 180 vsyncs
 and took the near arm every time ([`world-map.md`](../world-map.md)).
 
-## The disc does ship writers of `+0x42`
+<a id="the-disc-does-ship-writers-of-0x42"></a>
+
+## Writers of `+0x42`
 
 The census is a statement about the sampled states, not about the disc.
 Four writer families put a non-zero value in that halfword:
 
-- **The actor allocator (dev-reachable only).** `FUN_80020DE0` clears `+0x42`
+- The actor allocator (dev-reachable only). `FUN_80020DE0` clears `+0x42`
   at `0x80020EAC` and, when `_DAT_8007B6D0 & 2`, writes `2` at `0x80020EC0`
   (`lui v1,0x8008` / `lw v1,-0x4930(v1)` at `0x80020E88..0x80020E8C`,
   `andi 2` / `beq` at `0x80020EB0..0x80020EB4`). The global is the dev
@@ -90,7 +92,9 @@ The `sh $v0, 0x42(...)` pairs inside the brackets themselves (`0x8001B4C8`,
 `0x80048F24`) are not writers: their base register is the scratchpad packet
 block at `0x1F80xxxx`, a different struct that reuses the displacement.
 
-## What a raised `+0x42` draws
+<a id="what-a-raised-0x42-draws"></a>
+
+## Effect of `+0x42`
 
 The far arm is not only a different leaf. `FUN_8001ADA4` zeroes two scratch
 triples at `0x1F8002C0` (`0x8001B570..0x8001B588`), calls `FUN_8001C204`, and
@@ -125,7 +129,9 @@ base `FUN_8001ADA4` stores at `0x1F8002F4` is the identity (`FUN_8003D178`,
 it steps through a doorway - `rugi` and `noaru` seat theirs a few units in
 front of the two NPCs their beat raises.
 
-### The table renderers take the cue level as it stands
+<a id="the-table-renderers-take-the-cue-level-as-it-stands"></a>
+
+### Depth-cue level
 
 The dispatcher raises the low bit of the cue level it is handed whenever the
 colour word's top byte is non-zero (`ori a2,a2,1` at `0x800433CC`), so a node at
@@ -152,7 +158,9 @@ unraised for both kinds of node: the `0x90` film reads `exact` `.9993` with
 `220` frames identical, and Freed's four crystals (`0x8A`, arms 3 and 4) `.999`.
 Grade `disassembly` + `capture`.
 
-### The clip reads the posed vertex
+<a id="the-clip-reads-the-posed-vertex"></a>
+
+### Clip test
 
 `FUN_8002735C` copies each prim's
 object-local vertices to the stack and `MVMVA`s them through `0x1F800314`
@@ -179,12 +187,39 @@ math. `World::object_effect_clips` lists every raised context and
 draw's model matrix. Both hosts discard outside that slab per draw: the
 native mesh shaders through `EFFECT_CLIP_WGSL` (three half-float lanes of the
 draw's uniform, staged by `Renderer::set_draw_clips`), the play page through
-`u_eclip_m` / `u_eclip_b` (`play_effect_clip`). A fragment discard keeps the
-same pixels as retail's per-edge clip, and since each draw clips in its own
-mesh space - the posed mesh for an animated actor - both brackets agree with
-retail.
+`u_eclip_m` / `u_eclip_b` (`play_effect_clip`). Since each draw clips in its own
+mesh space - the posed mesh for an animated actor - both brackets keep the
+same side of the slab as retail.
 
-### A raised actor's quads are two triangles from the first corner
+A fragment discard does not keep retail's texels, though. Retail's clip
+writes new corners: each crossing is the inside end moved toward the outside
+one by the q12 fraction `((y_other - bound) << 12) / (y_other - y_here)`
+(`div`, toward zero), its object-local vertex halfwords, texel bytes and
+colour bytes each stepped by `((here - other) * t) >> 12` (`FUN_80029724`),
+and the corner is then projected as a vertex of the object. The GPU maps each
+kept triangle by its own corners, so on a clipped primitive the texels move
+by the rounding of the new corner, and the clip edge stands where the
+whole-unit vertex projects, not on the plane. Under PSX mode both hosts
+clip a raised battle body on the CPU in those integers, its textured half
+and its untextured one (`battle_draws::table_clip_vram_mesh` and
+`table_clip_color_mesh` over
+`render_kernels::gte::EffectTransform` and `clip_ring`): `FUN_8001C204`'s
+effect transform per object, the corners' effect `Y`, the ring walk, the fan
+from the first corner, every corner placed through the object's GTE state.
+The play page uploads the clipped corners as the body's companion meshes
+for the frame (`play_battle_clip_build`). The shader clip then draws a body
+off PSX mode only, and the window's `LEGAIA_DIAG_TABLE_CLIP_SHADER=1` puts
+both halves back on it.
+Juggernaut's emergence (`s99`, row 1's slab `-0x300..0`) reads `exact`
+`.9998` on retail's steps and words: a `--gte-at 0x80048E60` recording holds
+every object's draw `RT` / `TR` equal to the port's through arms 11..14, and
+a RAM image of arm 14 drawn by `ot-soft` holds the dome's triangles cut to
+new corners (`(174,63)` / `(145,1)` / `(176,1)`, texel `V` `93` where the
+uncut corner reads `95`). Grade `disassembly` + `capture`.
+
+<a id="a-raised-actors-quads-are-two-triangles-from-the-first-corner"></a>
+
+### Quad split
 
 The
 renderer's quad arm hands every primitive to the clip as the ring
@@ -205,7 +240,9 @@ the second triangle on corners of its own so each is its own primitive to
 the per-primitive plan; cut along `v1 - v2`, every such quad mapped its texels
 over the other pair of triangles. The field's raised actors are not re-cut yet.
 
-### A raised effect part
+<a id="a-raised-effect-part"></a>
+
+### Effect parts with `+0x42` set
 
 Move-VM op `0x10` raises `+0x42` on a part as well,
 and the far arm then replaces more than the clip. `FUN_8002735C` runs `NCLIP`

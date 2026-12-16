@@ -266,6 +266,101 @@ pub fn backdrop_shell_color_mesh(
     out
 }
 
+/// Which primitives of a backdrop object a host's mesh holds: the window
+/// draws the textured and the untextured ones as two meshes, the play page
+/// all of them as one.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum BackdropHalf {
+    Textured,
+    Untextured,
+    Hybrid,
+}
+
+/// Where each backdrop primitive stands in the pair's link order.
+///
+/// Each copy is an actor node of its own, and its draw walks the object slots
+/// in ascending order (`0x8001AFC4..0x8001B044` in `FUN_8001ADA4`), so the
+/// spun slot `1` links inside its own copy's walk: after slot `0`, ahead of
+/// slot `2` and of the whole second copy. The hosts bake the fixed slots of
+/// both copies into one mesh and draw the spun slot on its own; these places
+/// put every primitive of either back where retail's walk links it.
+///
+/// REF: FUN_8001ADA4
+#[derive(Clone, Debug, Default, PartialEq, Eq)]
+pub struct BackdropLinkWalk {
+    /// Per drawn slot: its first place in a copy, the places of its textured
+    /// and of its untextured primitives, and its primitive count.
+    slots: Vec<(u32, Vec<u32>, Vec<u32>, u32)>,
+    /// The places one copy takes.
+    copy: u32,
+    /// Copy B's fixed slots carry a reversed twin of every primitive
+    /// ([`backdrop_shell_mesh`]).
+    twins: bool,
+}
+
+impl BackdropLinkWalk {
+    /// The walk of the edited object table `objects` (in slot order).
+    pub fn new(tmd: &legaia_tmd::Tmd, raw: &[u8], objects: &[usize], second: SecondCopy) -> Self {
+        let mut out = Self {
+            twins: backdrop_copy_nclip(second, true) == 0,
+            ..Self::default()
+        };
+        for &o in objects {
+            let one = legaia_scene_formats::battle_backdrop::objects_tmd(tmd, &[o]);
+            let (t, u, n) = legaia_tmd::mesh::hybrid_link_walk(&one, raw);
+            out.slots.push((out.copy, t, u, n));
+            out.copy += n;
+        }
+        out
+    }
+
+    /// The places both copies take.
+    pub fn total(&self) -> u32 {
+        2 * self.copy
+    }
+
+    fn push_slot(&self, slot: usize, half: BackdropHalf, copy_b: bool, out: &mut Vec<u32>) {
+        let Some((first, t, u, n)) = self.slots.get(slot) else {
+            return;
+        };
+        let base = first + if copy_b { self.copy } else { 0 };
+        // The spun slot's mesh holds one copy and no twins: its draw's own
+        // NCLIP word shows both sides.
+        let each = if copy_b && self.twins && slot != 1 {
+            2
+        } else {
+            1
+        };
+        let mut push = |p: u32| out.extend(std::iter::repeat_n(base + p, each));
+        match half {
+            BackdropHalf::Textured => t.iter().copied().for_each(&mut push),
+            BackdropHalf::Untextured => u.iter().copied().for_each(&mut push),
+            BackdropHalf::Hybrid => (0..*n).for_each(&mut push),
+        }
+    }
+
+    /// The place of each primitive of the fixed shell's mesh
+    /// ([`backdrop_shell_mesh`] / [`backdrop_shell_color_mesh`]), in mesh
+    /// order: every fixed slot of copy A, then of copy B, a twin beside its
+    /// primitive at the same place (the cull leaves one of the two).
+    pub fn shell(&self, half: BackdropHalf) -> Vec<u32> {
+        let mut out = Vec::new();
+        for copy_b in [false, true] {
+            for slot in (0..self.slots.len()).filter(|&s| s != 1) {
+                self.push_slot(slot, half, copy_b, &mut out);
+            }
+        }
+        out
+    }
+
+    /// The place of each primitive of the spun slot's mesh under one copy.
+    pub fn spun(&self, half: BackdropHalf, copy_b: bool) -> Vec<u32> {
+        let mut out = Vec::new();
+        self.push_slot(1, half, copy_b, &mut out);
+        out
+    }
+}
+
 /// Reorder a both-sided copy B's two index runs (`[n, 2n)` forward,
 /// `[2n, 3n)` reversed) so each triangle's reversed twin follows it, keeping
 /// the copy in its primitives' own order.
@@ -585,6 +680,31 @@ mod tests {
             backdrop_shell_nclip(SecondCopy::MirrorX),
             legaia_engine_core::world::BATTLE_BODY_NCLIP
         );
+    }
+
+    /// The spun slot links inside its own copy's walk: behind slot 0 and
+    /// ahead of slot 2 and of the second copy. A twin shares its
+    /// primitive's place.
+    #[test]
+    fn the_spun_slot_links_inside_its_own_copy() {
+        let walk = BackdropLinkWalk {
+            // Slot 0: textured 0, untextured 1. Slot 1: one textured.
+            // Slot 2: untextured 0, textured 1.
+            slots: vec![
+                (0, vec![0], vec![1], 2),
+                (2, vec![0], vec![], 1),
+                (3, vec![1], vec![0], 2),
+            ],
+            copy: 5,
+            twins: true,
+        };
+        use BackdropHalf as H;
+        assert_eq!(walk.shell(H::Textured), [0, 4, 5, 5, 9, 9]);
+        assert_eq!(walk.shell(H::Untextured), [1, 3, 6, 6, 8, 8]);
+        assert_eq!(walk.shell(H::Hybrid), [0, 1, 3, 4, 5, 5, 6, 6, 8, 8, 9, 9]);
+        assert_eq!(walk.spun(H::Textured, false), [2]);
+        assert_eq!(walk.spun(H::Hybrid, true), [7], "no twin on the spun mesh");
+        assert_eq!(walk.total(), 10);
     }
 
     /// Two faces over one outline (a wall authored once a side): each face's

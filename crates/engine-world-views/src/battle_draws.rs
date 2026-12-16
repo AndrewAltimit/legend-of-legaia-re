@@ -371,6 +371,197 @@ pub fn battle_actor_placed_floor_clip(
     ))
 }
 
+/// What the table renderer clips a raised battle body by, in retail's
+/// integers ([`legaia_render_kernels::gte::EffectTransform`]): the node scale
+/// `+0x72`, the object-effect row's angles and bounds, and the node's
+/// position and angles as the body's GTE placement reads them
+/// ([`battle_body_gte_inputs`]). `None` for a body that draws unclipped.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct BattleTableClip {
+    pub scale: u16,
+    pub row: [i16; 3],
+    pub lo: i32,
+    pub hi: i32,
+    pub pos: [i16; 3],
+    pub node: [i16; 3],
+}
+
+impl BattleTableClip {
+    /// The effect transform of an object posed by keyframe `key`.
+    pub fn object(&self, key: ([i16; 3], [i16; 3])) -> legaia_render_kernels::gte::EffectTransform {
+        legaia_render_kernels::gte::EffectTransform::compose(
+            self.scale, self.row, self.pos, self.node, key,
+        )
+    }
+}
+
+/// [`BattleTableClip`] for battle body `actor_idx`: its node `+0x42` raised
+/// ([`battle_actor_floor_clip`] names the row) and a clip playing.
+// REF: FUN_8001C204
+pub fn battle_actor_table_clip(world: &World, actor_idx: usize) -> Option<BattleTableClip> {
+    if world.mode != SceneMode::Battle {
+        return None;
+    }
+    let actor = world.actors.get(actor_idx)?;
+    if !actor.battle.floor_clip {
+        return None;
+    }
+    let kind = match world.casting.module_creature_clip_kind {
+        k if k > 1 && world.casting.summon_actor_slot == Some(actor_idx as u8) => k,
+        _ => 1,
+    };
+    let row = world
+        .object_effect
+        .row(i16::try_from(kind).ok()?.checked_sub(1)?)?;
+    let (pos, angles, scale) = battle_body_gte_inputs(world, actor_idx)?;
+    Some(BattleTableClip {
+        scale: (scale * 4096.0).round() as u16,
+        row: [row[0], row[1], row[2]],
+        lo: i32::from(row[3]),
+        hi: i32::from(row[4]),
+        pos: pos.map(|c| c.round() as i16),
+        node: angles.map(|a| a as i16),
+    })
+}
+
+/// A raised body's posed textured mesh clipped as the table renderer clips
+/// it, in place: each primitive's ring (`v0, v1, v3, v2` for a quad,
+/// `[a, a+1, a+2, a+1, a+3, a+2]` in the mesh) is walked against the slab
+/// on its corners' effect `Y` ([`legaia_render_kernels::gte::clip_ring`]),
+/// what is kept is fanned from its first corner, one triangle of its own
+/// corners each, and every corner is placed by `place` from its object and
+/// object-local vertex. `corners` holds each mesh vertex's object and vertex
+/// (the build's placement calls, in order), `effect` each object's transform.
+/// Returns the source vertex of each new one (a crossing names the corner
+/// it replaced), for the caller's per-vertex streams.
+// PORT: FUN_80027F00, FUN_80029724
+// REF: FUN_80027C6C
+pub fn table_clip_vram_mesh(
+    mesh: &mut legaia_tmd::mesh::VramMesh,
+    corners: &[(usize, [i16; 3])],
+    effect: &[legaia_render_kernels::gte::EffectTransform],
+    clip: &BattleTableClip,
+    place: &dyn Fn(usize, [i16; 3]) -> [f32; 3],
+) -> Vec<u32> {
+    let src = std::mem::replace(
+        mesh,
+        legaia_tmd::mesh::VramMesh {
+            positions: Vec::new(),
+            uvs: Vec::new(),
+            cba_tsb: Vec::new(),
+            indices: Vec::new(),
+            normals: Vec::new(),
+            colors: Vec::new(),
+        },
+    );
+    let mut sources = Vec::new();
+    table_clip_walk(
+        &src.indices,
+        corners,
+        effect,
+        clip,
+        &|i| {
+            let rgb = src.colors.get(i as usize).copied().unwrap_or([128; 3]);
+            (Some(src.uvs[i as usize]), rgb)
+        },
+        &mut |o, s, c| {
+            mesh.indices.push(mesh.positions.len() as u32);
+            mesh.positions.push(place(o, c.v));
+            mesh.uvs.push(c.uv);
+            mesh.cba_tsb.push(src.cba_tsb[s as usize]);
+            if let Some(&n) = src.normals.get(s as usize) {
+                mesh.normals.push(n);
+            }
+            if !src.colors.is_empty() {
+                mesh.colors.push(c.rgb);
+            }
+            sources.push(s);
+        },
+    );
+    sources
+}
+
+/// [`table_clip_vram_mesh`] for the body's untextured half: the same walk
+/// with no texels to step.
+pub fn table_clip_color_mesh(
+    mesh: &mut legaia_tmd::mesh::ColorMesh,
+    corners: &[(usize, [i16; 3])],
+    effect: &[legaia_render_kernels::gte::EffectTransform],
+    clip: &BattleTableClip,
+    place: &dyn Fn(usize, [i16; 3]) -> [f32; 3],
+) -> Vec<u32> {
+    let src = std::mem::take(mesh);
+    let mut sources = Vec::new();
+    table_clip_walk(
+        &src.indices,
+        corners,
+        effect,
+        clip,
+        &|i| (None, src.colors[i as usize]),
+        &mut |o, s, c| {
+            mesh.indices.push(mesh.positions.len() as u32);
+            mesh.positions.push(place(o, c.v));
+            mesh.colors.push(c.rgb);
+            if let Some(&b) = src.blend.get(s as usize) {
+                mesh.blend.push(b);
+            }
+            sources.push(s);
+        },
+    );
+    sources
+}
+
+/// Walk every primitive of `indices` against the slab and hand `emit` the
+/// corners of what is kept, three to a triangle: the object, the source
+/// vertex and the corner. `attr` reads a vertex's texel (`None` for an
+/// untextured primitive) and colour.
+fn table_clip_walk(
+    indices: &[u32],
+    corners: &[(usize, [i16; 3])],
+    effect: &[legaia_render_kernels::gte::EffectTransform],
+    clip: &BattleTableClip,
+    attr: &dyn Fn(u32) -> (Option<[u8; 2]>, [u8; 3]),
+    emit: &mut dyn FnMut(usize, u32, &legaia_render_kernels::gte::ClipCorner),
+) {
+    use legaia_render_kernels::gte::{ClipCorner, clip_ring};
+    let mut k = 0;
+    while k + 3 <= indices.len() {
+        let a = indices[k];
+        let quad = indices.get(k..k + 6) == Some(&[a, a + 1, a + 2, a + 1, a + 3, a + 2]);
+        let ring: Vec<u32> = if quad {
+            vec![a, a + 1, a + 3, a + 2]
+        } else {
+            indices[k..k + 3].to_vec()
+        };
+        k += if quad { 6 } else { 3 };
+        let textured = attr(a).0.is_some();
+        let ring_c: Vec<ClipCorner> = ring
+            .iter()
+            .map(|&i| {
+                let (o, v) = corners[i as usize];
+                let (uv, rgb) = attr(i);
+                ClipCorner {
+                    v,
+                    uv: uv.unwrap_or_default(),
+                    rgb,
+                    y: effect.get(o).map_or(0, |e| e.y(v)),
+                }
+            })
+            .collect();
+        let kept = clip_ring(&ring_c, clip.lo, clip.hi, textured, true);
+        if kept.len() < 3 {
+            continue;
+        }
+        let o = corners[ring[0] as usize].0;
+        for t in 1..kept.len() - 1 {
+            for j in [0, t, t + 1] {
+                let (r, c) = &kept[j];
+                emit(o, ring[*r], c);
+            }
+        }
+    }
+}
+
 /// Every battle body's [`battle_ground_shadow`], each judged by the
 /// host's own draw plan (`plan_of`, the same call its actor pass makes).
 /// Both hosts' battle FX passes draw this list after the draw-kind-4
@@ -381,17 +572,18 @@ pub fn battle_ground_shadows(
 ) -> Vec<legaia_engine_effects::effect_ribbon::RibbonDraw> {
     battle_ground_shadows_at(world, plan_of, None)
         .into_iter()
-        .map(|(d, _)| d)
+        .map(|(_, d, _)| d)
         .collect()
 }
 
-/// [`battle_ground_shadows`], each on the GTE's own state where `place` is the
+/// [`battle_ground_shadows`] with each shadow's caster (its actor slot), each on the GTE's own state where `place` is the
 /// frame's PSX-mode camera ([`battle_ground_shadow_gte`]).
 pub fn battle_ground_shadows_at(
     world: &World,
     plan_of: impl Fn(usize) -> Option<BattleActorDrawPlan>,
     place: Option<&legaia_render_kernels::gte::ActorGtePlace>,
 ) -> Vec<(
+    usize,
     legaia_engine_effects::effect_ribbon::RibbonDraw,
     Option<legaia_render_kernels::gte::ActorGteBone>,
 )> {
@@ -404,8 +596,8 @@ pub fn battle_ground_shadows_at(
             let plan = plan_of(i)?;
             place
                 .and_then(|g| battle_ground_shadow_gte(world, i, &plan, g))
-                .map(|(d, b)| (d, Some(b)))
-                .or_else(|| Some((battle_ground_shadow(world, i, &plan)?, None)))
+                .map(|(d, b)| (i, d, Some(b)))
+                .or_else(|| Some((i, battle_ground_shadow(world, i, &plan)?, None)))
         })
         .collect()
 }
@@ -670,7 +862,7 @@ fn ghost_draws(world: &World, carry: bool) -> Vec<BattleGhostDraw> {
             let carried = carry
                 .then(|| world.battle_ghost_carry(i, f, hist.get(per_frame * (p.depth + 1))))
                 .flatten();
-            let mut pose = f.pose.clone();
+            let mut pose = world.battle_ghost_pose(i, f);
             let pos = match carried {
                 Some((pos, bones)) => {
                     if let Some(bones) = bones {

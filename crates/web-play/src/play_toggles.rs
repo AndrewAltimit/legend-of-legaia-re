@@ -1003,10 +1003,13 @@ impl LegaiaRuntime {
     /// PSX mode (`legaia_engine_camera::psx_camera::set_fixed_point`, which the
     /// native window sets beside its own PSX mode), and draw a raised node's
     /// far-arm fans as the two `GT3`s retail links
-    /// (`legaia_engine_effects::object_effect::set_fan_triangles_apart`).
+    /// (`legaia_engine_effects::object_effect::set_fan_triangles_apart`). The
+    /// scene meshes built from here on keep their coplanar primitives in place
+    /// (`legaia_tmd::mesh::set_coplanar_nudge`).
     pub fn play_set_psx_camera(&self, on: bool) {
         legaia_engine_camera::psx_camera::set_fixed_point(on);
         legaia_engine_effects::object_effect::set_fan_triangles_apart(on);
+        legaia_tmd::mesh::set_coplanar_nudge(!on);
     }
 
     /// Whether [`Self::set_psx_render`] is on - remembered from the last

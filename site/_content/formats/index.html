@@ -1,12 +1,12 @@
 <header class="page-header">
   <div class="breadcrumb"><a href="../index.html">home</a> · formats</div>
   <h1>Formats</h1>
-  <p class="lede">Byte-level specifications for every file format on the Legend of Legaia disc - from the raw CD sector layout, through the archive that holds the game's assets and the compression around them, to each asset type: textures, meshes, sound banks, dialog, stat tables. Every claim traces to a function in the game's own code, and every format has a from-scratch Rust parser in the workspace.</p>
+  <p class="lede">Byte-level specifications for the file formats on the Legend of Legaia disc, from the CD sector layout and the main archive to textures, meshes, sound banks, dialogue and stat tables. Each specification is traced to the function in the game's code that reads the format, and each format has a Rust parser in the workspace.</p>
 </header>
 
 <section class="doc-section" id="confidence">
-  <h2>How this section is organised</h2>
-  <p>Pages are grouped the way the disc is layered, outermost first: the disc and its one big archive, then how the game unpacks and routes what it loads, then the bundles a scene or a battle loads as a unit, then single assets by kind, the stat tables baked into the executable and overlays, and the archive entries that hold code. The sidebar uses the same groups in the same order. New here? Start with <a href="disc.html">disc geometry</a> and <a href="prot.html">PROT.DAT</a> - every other page assumes those two.</p>
+  <h2>Organisation</h2>
+  <p>Pages are grouped by layer, outermost first: the disc and its main archive, then how the game unpacks and routes what it loads, then the bundles a scene or a battle loads as a unit, then single assets by kind, the stat tables in the executable and overlays, and the archive entries that hold code. The sidebar uses the same groups. Start with <a href="disc.html">disc geometry</a> and <a href="prot.html">PROT.DAT</a>, which the other pages assume.</p>
   <ol class="steps">
     <li><b><a href="#disc-layer">Disc and archive</a></b><span>sectors, PROT.DAT, CDNAME.TXT</span></li>
     <li><b><a href="#compression-dispatch">Compression and dispatch</a></b><span>LZS, chunk streams, packs</span></li>
@@ -38,20 +38,21 @@
       <path class="dg-edge" d="M600 56 V70" marker-end="url(#fi-arrow)"/>
       <path class="dg-edge" d="M440 95 H470 V157 H498" marker-end="url(#fi-arrow)"/>
     </svg>
-    <figcaption>The route a byte takes from the disc to something the game can draw or play. Each box jumps to its group below; read top to bottom if you are new, or jump straight to the layer you are debugging.</figcaption>
+    <figcaption>The layers between the disc and an asset the game can draw or play. Each box links to its group below.</figcaption>
   </figure>
-  <h3 id="page-shape">How a format page is laid out</h3>
-  <p>The pages for formats on the disc share one order, each using the parts it has content for, so you can jump to the part you need:</p>
+  <h3 id="page-shape">Page layout</h3>
+  <p>The pages for formats on the disc share one order. Each page uses the parts it needs:</p>
   <ul class="bullets">
     <li><strong>At a glance</strong> - where the format lives, its magic number if it has one, its size, the crate that parses it and how solid the decode is.</li>
     <li><strong>Layout</strong> - the bytes as a strip of fields and a table of offsets, sizes and meanings.</li>
-    <li><strong>The sections after it</strong> - how the fields are read, in reading order, then variants and edge cases. A red <em>Trap</em> box marks a reading of the bytes that is wrong, or a mistake that fails silently.</li>
-    <li><strong>How we know</strong> - the routines in the game's code and the captures that the claims rest on.</li>
-    <li><strong>See also</strong> - the neighbouring formats and the subsystem that consumes this one.</li>
+    <li><strong>The sections after it</strong> - how the fields are read, in reading order, then variants and edge cases.</li>
+    <li><strong>Evidence</strong> - the routines in the game's code and the captures that support the page.</li>
+    <li><strong>Case notes</strong> - individual files that differ from the rule, and earlier readings that turned out to be wrong.</li>
+    <li><strong>See also</strong> - related formats and the subsystem that uses this one.</li>
   </ul>
   <p>The pages for <a href="#ports-own-formats">the port's own formats</a> describe a file a modder writes, so they list each table's keys in the order you would write them.</p>
-  <h3 id="confidence-badges">What the confidence badge means</h3>
-  <p>Each page carries a badge for how solid its decode is. The badge is a claim about <em>evidence</em>, not page length; a page's own confidence row is authoritative over the badge here.</p>
+  <h3 id="confidence-badges">Confidence badges</h3>
+  <p>Each page has a badge for the strength of the evidence behind it. If the badge here and the confidence row on the page differ, the page is correct.</p>
   <ul class="bullets">
     <li><span class="tag tag-done">Confirmed</span> - traced in the game's own code and verified end-to-end against real on-disc data.</li>
     <li><span class="tag tag-partial">Inferred</span> - deduced from byte patterns; structurally consistent but not exhaustively validated.</li>
@@ -60,7 +61,7 @@
 
 <section class="doc-section" id="disc-layer">
   <h2>Disc and archive</h2>
-  <p>The disc image before any in-game format is involved: the sector layout, the one archive that holds nearly everything, the text file that names its contents, and the archive slots that hold nothing. The <a href="../disc-map.html">disc map</a> draws all of it at once - every file and every <code>PROT.DAT</code> entry as nested boxes sized by sector count, each linked back to its page here.</p>
+  <p>The sector layout, the archive that holds nearly all data, the text file that names its entries, and the unused slots. The <a href="../disc-map.html">disc map</a> draws every file and every <code>PROT.DAT</code> entry as nested boxes sized by sector count, each linked to its page here.</p>
   <div class="card-grid">
     <a class="card" id="disc" href="disc.html">
       <div class="card-title"><span>PSX disc geometry</span> <span class="tag tag-done">Confirmed</span></div>
@@ -80,18 +81,18 @@
     </a>
     <a class="card" href="pochi.html">
       <div class="card-title"><span>Pochi-filler placeholder slots</span> <span class="tag tag-done">Confirmed</span></div>
-      <div class="card-body">Unused placeholder entries padded with the ASCII word "pochi": each exactly one 2048-byte sector of fill, none carrying a parseable asset.</div>
+      <div class="card-body">Unused placeholder entries padded with the ASCII word "pochi": each one 2048-byte sector of fill with no asset.</div>
     </a>
   </div>
 </section>
 
 <section class="doc-section" id="compression-dispatch">
   <h2>Compression and dispatch</h2>
-  <p>How archive bytes become usable assets: the compression scheme, the chunk stream an entry decompresses to, the type-byte dispatcher that routes each chunk, and the one "many assets in one file" pack layout with its two readers.</p>
+  <p>How archive bytes become usable assets: the compression scheme, the chunk stream an entry decompresses to, the type-byte dispatcher that routes each chunk, and the pack layout that stores several assets in one block, with its two readers.</p>
   <div class="card-grid">
     <a class="card" id="lzs" href="lzs.html">
       <div class="card-title"><span>Legaia LZS</span> <span class="tag tag-done">Confirmed</span></div>
-      <div class="card-body">The dictionary compression around most bulk assets - a custom LZSS variant with a 4096-byte zero-initialised ring buffer. Random input decodes without error, so always magic-check the output.</div>
+      <div class="card-body">The dictionary compression around most bulk assets - a custom LZSS variant with a 4096-byte zero-initialised ring buffer. Random input decodes without error, so the output has to be checked for a known magic number.</div>
     </a>
     <a class="card" href="data-field.html">
       <div class="card-title"><span>DATA_FIELD streaming</span> <span class="tag tag-done">Confirmed</span></div>
@@ -115,7 +116,7 @@
     </a>
     <a class="card" href="field-pack.html">
       <div class="card-title"><span>&ldquo;Field-pack&rdquo;</span> <span class="tag tag-done">Confirmed</span></div>
-      <div class="card-body">Not a format: the <code>0x01059B84</code> word is a DATA_FIELD chunk header wrapping an ordinary pack of one scene's textures. The page records how it came to look like a magic number.</div>
+      <div class="card-body">The word <code>0x01059B84</code> is a DATA_FIELD chunk header in front of an ordinary pack of one scene's textures. It was once read as the magic number of a separate format.</div>
     </a>
   </div>
 </section>
@@ -130,11 +131,11 @@
     </a>
     <a class="card" href="field-map.html">
       <div class="card-title"><span>Per-scene field map</span> <span class="tag tag-done">Confirmed</span></div>
-      <div class="card-body">Slot 0 of every scene block, exactly <code>0x12000</code> bytes: object descriptors, the collision and floor grid, the per-tile object map and the trigger block.</div>
+      <div class="card-body">Slot 0 of every scene block, <code>0x12000</code> bytes: object descriptors, the collision and floor grid, the per-tile object map and the trigger block.</div>
     </a>
     <a class="card" href="scene-v12-table.html">
       <div class="card-title"><span>scene_v12_table</span> <span class="tag tag-done">Confirmed</span></div>
-      <div class="card-body">Per-scene <code>.PCH</code> walk-on trigger sidecar: a four-kind sub-table directory plus inline 4-byte trigger records, exactly one sector in all 97 scenes. The stager prescript is the next PROT entry.</div>
+      <div class="card-body">Per-scene <code>.PCH</code> walk-on trigger sidecar: a four-kind sub-table directory plus inline 4-byte trigger records, one sector in each of the 97 scenes. The stager prescript is the next PROT entry.</div>
     </a>
     <a class="card" href="encounter.html">
       <div class="card-title"><span>Encounter record</span> <span class="tag tag-done">Confirmed</span></div>
@@ -154,7 +155,7 @@
     </a>
     <a class="card" href="effect.html">
       <div class="card-title"><span>Effect bundles</span> <span class="tag tag-done">Confirmed</span></div>
-      <div class="card-body">The hit sparks and spell flashes of battle: the runtime <code>efect.dat</code> 2-pack (extraction 0873) - a sprite atlas, frame-animation batches and spawn scripts indexed by effect id.</div>
+      <div class="card-body">Battle hit sparks and spell flashes: the runtime <code>efect.dat</code> 2-pack (extraction 0873) - a sprite atlas, frame-animation batches and spawn scripts indexed by effect id.</div>
     </a>
     <a class="card" href="summon-readef.html">
       <div class="card-title"><span>summon.dat / readef.DAT</span> <span class="tag tag-done">Confirmed</span></div>
@@ -162,7 +163,7 @@
     </a>
     <a class="card" href="navmesh.html">
       <div class="card-title"><span>Per-scene primitive scratch buffer</span> <span class="tag tag-partial">Inferred</span></div>
-      <div class="card-body">A negative finding: the RAM cluster once read as a navmesh is a per-scene scratch buffer the renderer fills with GPU primitive data on scene entry.</div>
+      <div class="card-body">A RAM block once read as a navmesh. It is a per-scene scratch buffer that the renderer fills with GPU primitive data on scene entry.</div>
     </a>
   </div>
 </section>
@@ -189,7 +190,7 @@
     </a>
     <a class="card" href="ringside-still.html">
       <div class="card-title"><span>Headerless 16bpp stills</span> <span class="tag tag-done">Confirmed</span></div>
-      <div class="card-body">Two entries that are a picture with nothing in the file saying so - raw BGR555 and a length. The 320 &times; 256 rectangle is four immediates in the routine that uploads them, and which of the two loads depends on the party leader's HP.</div>
+      <div class="card-body">Two entries that hold a raw BGR555 picture with no header. The 320 &times; 256 rectangle is set by constants in the routine that uploads them, and the party leader's HP selects which of the two is loaded.</div>
     </a>
   </div>
 </section>
@@ -217,7 +218,7 @@
     </a>
     <a class="card" id="mdt" href="mdt.html">
       <div class="card-title"><span>MDT - move tables</span> <span class="tag tag-done">Confirmed</span></div>
-      <div class="card-body">The per-scene <code>MOVE</code> buffer the script VM's <code>0x22 EXEC_MOVE</code> plays from - by its bytes the scene's ANM clip bank. Sourced per scene from a CDNAME slot, not from one boot-time PROT entry.</div>
+      <div class="card-body">The per-scene <code>MOVE</code> buffer the script VM's <code>0x22 EXEC_MOVE</code> plays from - in content, the scene's ANM clip bank. It is loaded per scene from a CDNAME slot.</div>
     </a>
     <a class="card" id="monster-animation" href="monster-animation.html">
       <div class="card-title"><span>Monster animation</span> <span class="tag tag-done">Confirmed</span></div>
@@ -236,7 +237,7 @@
   <div class="card-grid">
     <a class="card" id="vab" href="vab.html">
       <div class="card-title"><span>VAB sound bank</span> <span class="tag tag-done">Confirmed</span></div>
-      <div class="card-body">PSX-standard instrument bank (program / tone / SPU-ADPCM sample). <code>crates/vab</code> extracts and decodes to WAV. The <code>vab_01</code> block (extraction 1070..1192) is wall-to-wall VAB.</div>
+      <div class="card-body">PSX-standard instrument bank (program / tone / SPU-ADPCM sample). <code>crates/vab</code> extracts and decodes to WAV. The <code>vab_01</code> block (extraction 1070..1192) holds only VABs.</div>
     </a>
     <a class="card" id="seq" href="seq.html">
       <div class="card-title"><span>PsyQ SEQ</span> <span class="tag tag-done">Confirmed</span></div>
@@ -275,14 +276,14 @@
     </a>
     <a class="card" href="place-names.html">
       <div class="card-title"><span>Place names</span> <span class="tag tag-done">Confirmed</span></div>
-      <div class="card-body">One place name, three carriers: the executable's quick-travel cells, the label table trailing every kingdom MAN, and each scene MAN's banner name. Parser <code>legaia_scene_formats::place_names</code>.</div>
+      <div class="card-body">The three places a place name is stored: the executable's quick-travel cells, the label table trailing every kingdom MAN, and each scene MAN's banner name. Parser <code>legaia_scene_formats::place_names</code>.</div>
     </a>
   </div>
 </section>
 
 <section class="doc-section" id="battle-stat-tables">
   <h2>Static tables</h2>
-  <p>The game's numbers - item names, spell stats, equipment bonuses, steal chances, move power - are static tables inside <code>SCUS_942.54</code>, the main executable, or the data segment of the battle and menu overlays, not in the asset archive. Each is byte-pinned against its image.</p>
+  <p>Item names, spell stats, equipment bonuses, steal chances and move power are static tables in the main executable <code>SCUS_942.54</code> or in the data segment of the battle and menu overlays. Each table is checked byte for byte against its image.</p>
   <div class="card-grid">
     <a class="card" href="item-table.html">
       <div class="card-title"><span>Item-name table</span> <span class="tag tag-done">Confirmed</span></div>
@@ -314,7 +315,7 @@
     </a>
     <a class="card" href="battle-attack-camera-table.html">
       <div class="card-title"><span>Battle attack-camera table</span> <span class="tag tag-done">Confirmed</span></div>
-      <div class="card-body">Twenty rows of two signed halfwords in the battle overlay: the per-art swing camera offsets. The two columns are alternatives the game coin-flips between.</div>
+      <div class="card-body">Twenty rows of two signed halfwords in the battle overlay: the per-art swing camera offsets. The game chooses between the two columns at random.</div>
     </a>
     <a class="card" href="new-game-table.html">
       <div class="card-title"><span>New-game starting party</span> <span class="tag tag-done">Confirmed</span></div>
@@ -326,14 +327,14 @@
     </a>
     <a class="card" href="window-script.html">
       <div class="card-title"><span>Window widget scripts</span> <span class="tag tag-done">Confirmed</span></div>
-      <div class="card-body">The bytecode behind the UI's window choreography - the shop's slide-in, the menu's staged windows. Fixed 4-byte instructions <code>[opcode][window id][operand]</code> in the menu overlay's data segment.</div>
+      <div class="card-body">The bytecode that opens, moves and closes menu and shop windows. Fixed 4-byte instructions <code>[opcode][window id][operand]</code> in the menu overlay's data segment.</div>
     </a>
   </div>
 </section>
 
 <section class="doc-section" id="overlay-carriers">
   <h2>Code overlays</h2>
-  <p>Archive entries that hold <em>code</em>, not assets: overlays are chunks of MIPS machine code the game loads into RAM on demand, and most of the game's logic lives in them.</p>
+  <p>Archive entries that hold code. An overlay is a block of MIPS machine code that the game loads into RAM on demand, and most of the game's logic is in overlays.</p>
   <div class="card-grid">
     <a class="card" href="mips-overlay.html">
       <div class="card-title"><span>MIPS overlay code</span> <span class="tag tag-partial">Inferred</span></div>
@@ -345,14 +346,14 @@
     </a>
     <a class="card" href="slot-b-module-layout.html">
       <div class="card-title"><span>Slot-B module layout</span> <span class="tag tag-done">Confirmed</span></div>
-      <div class="card-body">The file page for the 64 cast / summon modules that timeshare the second overlay window: head table, code, the spawn-record band that carries every effect the module fires, and the tail it inherits from another image.</div>
+      <div class="card-body">The file layout of the 64 cast / summon modules that share the second overlay window: head table, code, the spawn records for the module's effects, and a tail left over from another image.</div>
     </a>
   </div>
 </section>
 
 <section class="doc-section" id="ports-own-formats">
   <h2>The port's own formats</h2>
-  <p>Formats the port defines rather than decodes. They carry no disc bytes, so they have no confidence level: each page is the specification. Start from the <a href="../guides/expansion-packs.html">expansion packs hub</a> for the tour.</p>
+  <p>Formats defined by the port. They contain no disc data and have no confidence level, because each page is the specification. The <a href="../guides/expansion-packs.html">expansion packs hub</a> introduces them.</p>
   <div class="card-grid">
     <a class="card" href="expansion-pack.html">
       <div class="card-title"><span>Expansion packs</span></div>

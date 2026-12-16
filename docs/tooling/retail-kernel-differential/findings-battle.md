@@ -1,238 +1,502 @@
-# Kernel differential findings: battle kernels
+# Kernel differential findings: battle rules
 
-Part of [the retail kernel differential](../retail-kernel-differential.md): stats, hits, the round, the bag, the action state machine, casts, Auto and the field VM.
+Part of [the retail kernel differential](../retail-kernel-differential.md): stats, rewards, the
+round, hits, the action state machine, status, items in battle, the arts and the command menu.
+Each entry states what retail's routine does and, where a run exposed one, the defect in the port.
+The defects are fixed unless the entry says that the port differs on purpose. A name in
+parentheses is the test under `crates/retail-exec/tests/`.
 
-The first routine in it, the stat aggregator `FUN_80042558`, showed its grant
-and revoke scans had no port at all, behind a module heading that tagged them
-ported. Nothing in the engine put a Talisman's summon or a final-form Ra-Seru's
-summon on a spell list ([the mechanism](../../reference/glitches/summons-and-jette.md)).
-It also showed the record's live stat window was only rebuilt for HP and MP, so
-an accessory's percent boost never reached the status screen's ATK.
+## Stats, level-ups and battle rewards
 
-The battle seed `FUN_80053CB8` showed the port clamping after the flat equipment
-bytes where retail clamps before them. The level-up applier `FUN_801E9504` showed
-the stat jitter was never enabled on any host, so every level-up took the curve's
-exact mean and drew none of retail's eight `rand()` calls a level, and that the
-six battle stats had no cap on the way up.
+### Stat aggregator
 
-The melee resolver `FUN_801EC3E4`, run whole against `World::land_melee_hit`,
-showed that a clip's `+0x7A` selector inflicted nothing on a normal swing (Venom,
-Toxic, Rot and Curse were only rolled on enemy specials) and that a Stoned
-defender still took damage when its Stone was the raw status word a cast writes.
-It also showed the Mystic Shield stopped no plain swing and halved instead, the
-block breaker's quarter damage and the drain clip had no port, the shared
-finisher's no-damage floor had been wired onto a routine that has none, the Spirit
-percent wraps at a byte in this routine alone, and a block the roll grants spends
-the approach terms even when the verdict is then overturned. Seated with the
-clip's power run, the strike cursor, the stream and its entry table, it showed
-the blocked hit's copy of the apply look-ahead skipping itself in action states
-`0x6E..=0x77`, where the port landed the total early.
+`FUN_80042558` grants and revokes the spells that equipment carries, then rebuilds the record's
+live stat window. The port had no grant or revoke scan, although a module heading tagged them as
+ported, so a Talisman's summon or a final-form Ra-Seru's summon never reached a spell list ([the
+mechanism](../../reference/glitches/summons-and-jette.md)). It rebuilt only HP and MP, so an
+accessory's percent boost did not show in the status screen's ATK.
 
-Its second round, with the Seru absorb staged, the `0xB3` cell, the vibration
-row, Terra on seat 2 and monsters striking each other, showed a monster
-attacker's hit computing the apply look-ahead that both copies skip for any
-attacker past seat 2, the grunt sounding on a hit that does not land the total
-or on a broken block's pose (retail's grunt sits behind the apply arm and
-reads the pick ahead of the pose override), and the Mystic Shield's rumble
-written only for a party attacker.
+### Battle seed
 
-Its third round compares what the hit leaves on the seats: the impact tint
-`+0x04`, its blend `+0x0C` and selector `+0x21F`, the attacker's cue cursor
-`+0x1F6`, and the defender's facing off seeded ground and body pairs, with the
-bearing `FUN_80019B28` run live. It showed the Mystic Shield's tail turning the
-defender onto the attacker on a hit that lands: every arm of the routine falls
-into `0x801EEB60`, whose test is the shield word and the attacker's clip alone,
-so a block breaker that overturns the shield still turns the struck monster.
-The port turned it on the blocked path only. The same tail stores a root speed
-of `-4` into the first entry of monster record 0's clip table (`0x801EEBA4..
-0x801EEBB4`), the idle of the monster on seat 3 whoever was struck, which the
-round compares too.
+`FUN_80053CB8` clamps each stat before it adds the flat equipment bytes. The port clamped after.
 
-The anim node tick `FUN_80047430`, driven through World seams with the range
-poll given, showed two arms with no port: the Seru-absorb puff behind a
-natural end (effect `0x14` at a downed seat committed to idle while a Seru is
-staged, and cue `0x1B` once an action), and the walk gates on
-`DAT_8007BD71`, which stop the hit and effect-script walks once the battle-end
-signal is up while the cue walk runs on. A cast-sequence film across a `rikuroa`
-kill that absorbs then showed the port puffing one clip early: the arm reads
-`+0x1D9`, which is the reaction channel's entry while a reaction plays, so the
-fallen monster puffs when its death entry ends and leaves it on idle, sixty
-vsyncs after the knockdown's end, where the port had tested the action
-channel alone ([the film](../cast-sequence-oracle.md#the-seru-absorb-puff)).
-The same film, run four hundred vsyncs past the end-of-action gate that raises
-the end signal, shows no ring cue on either side after it and the win pose's
-camera agreeing once the pose's `rand()` pick is seated, so on this fight the
-walk gates have nothing observable to stop. No film yet shows a hit or effect
-walk the gate cuts.
+### Level-up applier
 
-The item applier `FUN_800402F4`, run on a monster's casts, showed a class-1 group
-heal on the monster side walks the four monster seats `3..7` and stops short of
-the summon seat, which the port's walk included. No arm of it pushes a damage
-number, so a use that restores nothing shows no `0`.
+`FUN_801E9504` draws eight `rand()` values a level to jitter the stats around the growth curve,
+and caps the six battle stats on the way up. The port never enabled the jitter on any host, so
+every level-up took the curve's exact mean, and it had no caps.
 
-The spoils arm of `FUN_8004E568` showed the port paying EXP and gold for every
-seat in the formation, where retail pays for a seat that died and was not
-captured: a Seru the Ra-Seru took pays nothing, and neither does a monster that
-ran. The level-ups draw `rand()` ahead of the drop walk, and the port drew them in
-the other order, so a level-up changed which item dropped. A Stoned member takes no
-EXP and is not counted in the split, a fallen member's Items Up still counts because
-the EXP loop has stood them up at 1 HP before the scan, and a level 99 member keeps
-earning up to the record's cap.
+### Spoils
 
-The monster flee roll `FUN_801EC0DC` read the fleeing monster's INT back off its
-record under the scripted fight's profile even in a random encounter.
+The spoils arm of `FUN_8004E568` pays EXP and gold for a seat that died and was not captured. A
+Seru that the Ra-Seru absorbed pays nothing, and neither does a monster that ran; the port paid
+for every seat in the formation.
 
-The round opening showed four more. A fallen actor draws its initiative roll, and
-the port skipped it, so a fallen member shifted every later roll. The written turn
-order of Tetsu's spar and of Cort's final form had no port. The formation roll's
-spread divide has no guard: level sides divide by zero, the chip leaves the raw
-draw as the spread, and the port neither drew it nor added it, so an evenly matched
-fight had no ambush and no pre-emptive strike. The status tick read the typed status
-list where retail reads the word, so a poison a cast wrote never drained; poison
-wore off on a timer retail does not have; and Life Grail and Magic Grail restored
-nothing in battle.
+- The level-ups draw `rand()` before the drop walk. The port drew them in the other order, so a
+  level-up changed which item dropped.
+- A Stoned member takes no EXP and is not counted in the split.
+- A fallen member's Items Up counts, because the EXP loop has already raised that member to 1 HP
+  when the scan runs.
+- A level 99 member keeps earning EXP up to the record's cap.
+- The Crimson Book's EXP Boost credits the member's share twice. The port had no such arm.
 
-The action validator's kernel matches over every arm. Its battle host read the raw
-word alone, so a member poisoned by a hit had nothing a cure could target.
+### Death arm and MP cost
 
-The sound driver runs through [its own harness](../../subsystems/audio/differentials.md#the-keying-differential),
-because a track takes minutes of vsyncs and the SPU has to feed `ENVX` back: libsnd's `FUN_80062F98`
-over a state's RAM, its registers applied to the port's `Spu`. It found the note-off keyed on channel
-where `FUN_8006688C` keys on program, a pan or volume event missing voices already released, the
-sequence volume re-reading a moved pan, a pause leaving tails sounding, and the allocation scan reading
-live voices where retail reads the flush's own record, which had voice numbers apart in every score.
+The death arm of `FUN_8004AD80` and the MP-cost leaf `FUN_80035394` match. The death arm's table
+test leaves out row `0xBF`, which holds the neighbouring table's `[9, 0]`. Retail would add item
+`0` there and the port refuses it; a second test confirms that no shipped monster reaches such a
+row.
 
-The bag's accessor family, run as a stream of mixed operations, showed normalize
-`FUN_800423E0` to be one pass of two cursors rather than a whole compaction: one call
-can pass a hole by, and the slot order after it differed from the port's. The walk
-step's wall probes `FUN_801CFE4C` match, except that a negative coordinate wraps
-through the grid's masks where the port called it a wall.
+## Round and turn order
 
-The monster picker `FUN_801E9FD4` found a walk that matches nothing drawing a physical
-target and a full swing budget the retail seat never gets; a zero-gauge monster with
-no base gauge never arming its swings; the interrupt arm of monsters `0x28..0x2A`,
-`0x7F`, `0x85` casting at members who had already acted or were Stoned, with the wrong
-denominator on `0x29`; monster `0xB6` casting past its five round cases; Tetsu's
-post-amble missing whole; and a pass that failed on its target forgetting the cast it
-had stored. The generator's spell ids stop at the table's end, and a second test holds
-every shipped record to that bound.
+### Opening a round
 
-The encounter roll `FUN_801D9E1C` found the anti-repeat latch cleared on every scene
-entry, where retail's one global stands across them; the counter, the rate shifts, the
-story-group walk and the region's battle setup all match. The death arm of
-`FUN_8004AD80` and the MP-cost leaf `FUN_80035394` match. The death arm's table test
-leaves out row `0xBF`, which holds the neighbouring table's `[9, 0]`: retail would add
-item `0` there and the port refuses it, and a second test holds that no shipped monster
-reaches such a row.
+The opening is the initiative seed `FUN_801DA780`, the formation setup `FUN_80051D84` and the
+per-round status ticker `FUN_801E752C`. Four rules were missing from the port:
 
-The applier's battle path `FUN_800402F4`, over every item the battle menu offers,
-found Medicine and Antidote reading the typed status list where retail masks the word;
-MP items restoring a fallen member, where the arm gates on HP; the MP readout `+0x178`
-unwritten; a Phoenix restoring a flat quarter where retail restores `40% + rand %
-(max / 8)`, drawing `rand()`, clearing the status word and the gauge boost and
-restoring the live gauge; and Fury Boost landing on a fallen member. The whole arm ran
-at the commit: the action SM calls it at state `0x3F`'s timer (`0x801E4134`), so a heal
-showed on the bar before the user moved, and any `rand()` it drew came ahead of the
-band's. The Point Card was not offered at all, on a catalog note that no item reaches
-its arm: it does, by id, through state `0x3E`. Selectors 9 and 10 match.
+- A fallen actor still draws its initiative roll. Without the draw, every later roll shifts.
+- Tetsu's spar and Cort's final form have a written turn order.
+- The formation roll divides by a spread with no guard. When the two sides' levels are equal it
+  divides by zero, and the CPU returns the raw draw as the spread. The port neither drew nor added
+  it, so an evenly matched fight had no ambush and no pre-emptive strike.
+- The status tick reads the status word. The port read its typed status list, so a poison that a
+  cast wrote never drained. Poison also wore off on a timer that retail does not have, and Life
+  Grail and Magic Grail restored nothing in battle.
 
-The Arts entry `FUN_801D0748` state `0x50`, driven with a pad script, found a pool that
-cannot pay the first command leaving for the review screen with an empty string, where
-retail stays in entry. The round sweep `FUN_801D88CC` stops at seven slots, so a fifth
-monster seat keeps its spent gauge and its stream; the port reset it. The magic-level
-check `FUN_801E70BC` matches.
+### Monster flee roll
 
-The walk step `FUN_801D01B0`, with its helpers, found the port reading the held mask
-where everything after the slide resolver reads the resolved one, so a skid along a wall
-neither turned the player nor took the diagonal's quarter off. The cut also has a camera
-mode gate the port lacked, and the terrain slow tile had no port at all.
+`FUN_801EC0DC` rolls a monster's escape. The port read the monster's INT from its record under the
+scripted fight's profile even in a random encounter.
 
-The queue builder `FUN_801EED1C`, with its learn check and the Super applier, over the real
-art banks, found the Spirit price charged after the walk instead of gating it: an art the
-gauge could not pay still ran, for nothing beyond an empty gauge. A learn verdict of "not
-known" dropped nothing; the Miracle row landed only on a whole-string match, not on the
-walk's run, and left the later groups reading arrows it should have covered; and a limb
-rotted after the entry kept its swings.
+### Monster picker
 
-The Spirit block of the action state machine's cleanup arm, `0x801E5D60..0x801E5E8C`, run on
-its own off the disc against the Done band, holds the port to the arm that pays an art's
-price: the accumulator comes off the gauge ahead of the action's own `+8` or `+0x20`, the two
-AP Boost passives and the cap, with the gauge left alone until then.
+`FUN_801E9FD4` walks a monster's cast entries and stores a category and a target. The differences:
 
-The state machine itself, run from its entry one pass per state against
-`battle_action::step` over a host that logs the element calls, the cast-effect driver
-and the cues (`action_sm`), found the end-of-action sweep clearing only the ghost
-bits, where retail also clears every slot's impact selector and, on a living actor or
-a party seat, the render flag and the capture byte; the Done band recomputing the
-turn order with nobody standing; the strike loop's terminator skipped on a pass that
-held a swing in flight; the Attack x2 refill demoting starters past the sixteenth
-entry; the cast band reading the sentinel for the byte two behind a cursor under 2,
-where retail reads the category or the target; and the summon route leaving before
-the stream cursor steps, and opening for a monster caster. The opening states, the
-Spirit band, the Seru band, the strike return and the wipe scans with the victory
-re-pick match.
+- A walk that matches nothing leaves the seat without a physical target or a swing budget; the
+  port drew both.
+- A monster with a zero gauge and no base gauge still arms its swings.
+- The interrupt arm of monsters `0x28..0x2A`, `0x7F` and `0x85` skips members who have already
+  acted or are Stoned, and `0x29` has its own denominator.
+- Monster `0xB6` stops casting after its five round cases.
+- Tetsu's post-amble had no port.
+- A pass that fails on its target keeps the cast it had stored. In the same way, a pass whose
+  later cast entry fails its MP test keeps what an earlier entry of the walk stored (`0x801EA51C`
+  runs before the `+0x1DE` store at `0x801EA528`). The port dropped it, so the retry's empty walk
+  left the seat without the cast that retail plays.
+- Monsters `0x97` / `0x98` under a `0x380` status clear a stored cast to `0` and keep the
+  recent-target ring, or keep any other category and skip the ring (`0x801EAD58..0x801EAD80`).
+- Koru's mode-3 cast names the first monster seat, where the port aimed at an engine seat.
 
-The anim commit `FUN_8004AD80`, from its entry down the monster death arm, found the
-defeat cue silent in a scripted fight whose formation holds a second monster, where
-retail's gate opens on the formation's second cell. Its art install, the
-SpecialStarter's voices and the shout call match, and so do the actor pass
-`FUN_8004CE2C`'s clip-tag arms, Jette and Dohati hooks and status CLUT uploads, the
-frame driver `FUN_80046A20`'s exit pass and rumble decay, and the presentation tick
-`FUN_80050120`'s scene ramps.
+The generator's spell ids stop at the table's end, and a second test holds every shipped record to
+that bound.
 
-The World-only arms run through `world::arm_drivers`: the commit's reach snap, the
-Mystic Shield arm, the frame driver's backdrop spin and the fade's sink match. The
-Jette count, which clears the formation's second cell once Jette and his clones are
-down, had no port, and the fade's lone-fight latch was skipped behind a staged Seru
-absorb or a capture. Running the rest of the state machine found the War God Icon's
-pair counter never reset at the walk's arrival, so only a battle's first pair replayed;
-state `0x40` leaving a pass early, without its hold on a reacting target, its category
-clear or the Fury Boost bar; the spell plate never sent out at `0x3E`; and the Point
-Card's frame left whole.
+### Turn picker
 
-The shared cast kernel `FUN_801DD0AC`, its scale and finisher, and the two wrappers
-`FUN_801DD4B0` / `FUN_801DD6B4`, on both branches, found no cast waking a sleeper or
-freeing a Numbed seat, where the finisher strips `0x0F80` as the melee resolver does;
-a monster's hit on a monster taking the defender's element off the party table;
-spell XP and the Seru debuff landing in a special battle, where the tail returns
-first; spell XP banked off a Stoned victim whose hit the finisher had zeroed; and a
-module's own roll ignoring both seats' Venom and Toxic, drawing a third `rand()` on
-the bypass wrapper, which draws two, and handing a Stoned victim the whole hit.
-A third test calls each capture-class special the way its module's damage site does:
-it reads the site's `jal` (which wrapper) and its `addiu a0, zero, imm` (which power)
-off the module image, calls that, and holds `World::enemy_move_predamage` on the move
-id to it, half the victims in the Spirit stance. It pins the routing from a move id to
-its module, baked power and wrapper, which the wrapper tests take as given.
+`FUN_801DABA4` runs the monster picker, the redirect and the Counterattack roll:
 
-The Auto assembler `FUN_801F0450`, run whole over the real art banks, found the tail's
-Spirit gate drawing `% 7` where the bytes draw `% 14`, and the pool dropping every
-command past the sixteenth entry, where the scratch has room for all thirty-two. The
-delegated arm's redirect `FUN_801DB124` takes no seat: it reads `ctx[+0x274]`, so the
-roll it follows stands dead or not, and its draws and its rewrite land on the turn
-picker's last pick. The spend loop can spin for ever in retail; the test holds the port
-to ending the spend there.
+- A Numbed monster's turn arms nothing. The port had no such arm, so the monster cast or struck.
+- A walk that matches nothing leaves the stale category `0`, on which the redirect does not
+  re-roll and the Counterattack coin is not flipped. The port stored `3`, and its roll never read
+  the stored category.
+- The side scans leave out a Stoned seat whichever way the Stone was written. The port missed a
+  Stone that a cast wrote, so a monster on a petrified side still decided a turn.
+- The party arm's re-aim runs in the pick itself, for every member. Seated in the execution band
+  (flow byte `0xFF`) with committed strikes on the party seats, the test found the port re-aiming
+  at the dispatch, a Done band of frames later, and only for a member able to act.
+- The monster roll's modulus is the formation's seated count `ctx[+1]`. The port used the actor
+  table's preallocated rows, which changed the monster that a re-aimed strike lands on.
 
-Running the builder after it found the round playing Auto's arrows raw, where the seed
-tokenizes them as it does an entered string, and the learn check `FUN_801EFBFC` teaching
-on every use, where a seat on the Auto flag draws `rand() & 0x1FF` on each art and learns
-only on a zero. The head of the same builder found the AI companion drawing twenty
-`rand()`s a turn, reading the leader's status word off the typed list only, and giving up
-on a row after sixteen target redraws, where retail's redraw has no bound. Her HP and MP
-pinned at 200 and the string the spar's third round forces on the lead had no port.
+The last two also moved the battle's random stream. The sweep, the tie pick and the item refund
+match.
 
-The slot machine's kernels in PROT 0975 found a resolved win ending every reach and hot
-mode, where a reach stands until its jackpot lands and hot mode ends on a one-in-150 LCG
-draw; the winning line taken by best payout, where retail keeps the highest symbol id; a
-stop always reaching its landing row, where the budget can leave the reel short of it; and
-the per-frame LCG draw missing, so a stop's landing never depended on when it was pressed.
+### Retarget under Confuse
 
-The seed's retarget `FUN_801E7320` found a confused monster in a party of two misreading
-its own band's first seat as a party seat, the gate reading the typed list where retail
-masks `0x380`, and a confused cast always crossing sides: in retail a group cast crosses
-one time in three and comes to nothing the other two.
+`FUN_801E7320` re-aims a confused actor. Its gate masks `0x380` of the status word, where the port
+read the typed list. With a party of two, the port also took the first seat of the monster's own
+band for a party seat. A confused group cast crosses to the other side one time in three and has
+no effect the other two; the port always crossed.
 
-The field VM `FUN_801DE840`, one instruction at a time over every distinct instruction in
-the disc's scene scripts with its calls stubbed, finds the operand widths of the port's
-`step` right everywhere it can compare them, and one wrong exit: `4C 80` left the parent's
-PC on the child records, where retail walks past them. A call that lands on an empty
-function pointer is why `Cpu::stub_outside` counts toward the step budget.
+Retail calls the routine once, at the seed (`0x801E2CA0`). The port ran it twice for a raw
+Confuse, once when it armed the monster's turn and again at the seed.
+
+### Round sweep and magic level
+
+`FUN_801D88CC` stops at seven slots, so a fifth monster seat keeps its spent gauge and its stream.
+The port reset it. The magic-level check `FUN_801E70BC` matches.
+
+### Dead-target redirect
+
+`FUN_801DB124` takes no seat argument. It reads `ctx[+0x274]`, so the roll it follows applies
+whether or not that seat stands, and its draws and its rewrite land on the turn picker's last pick
+(`target_redirect` also checks the draw count).
+
+## Hits, the action state machine and battle animation
+
+### Melee resolver
+
+`FUN_801EC3E4` runs whole against `World::land_melee_hit`, in three sets of runs.
+
+The first set covers the roll and the damage:
+
+- A clip's `+0x7A` selector inflicts its ailment on a normal swing (Venom, Toxic, Rot, Curse). The
+  port rolled them only on enemy specials.
+- A Stoned defender takes no damage, including when its Stone is the raw status word a cast
+  writes.
+- The Mystic Shield stops a plain swing. The port halved the damage.
+- The block breaker's quarter damage and the drain clip had no port, and the shared finisher's
+  no-damage floor was applied here, where retail has none.
+- The Spirit percent wraps at a byte, in this routine alone.
+- A block that the roll grants spends the approach terms even when the verdict is then overturned.
+- The blocked hit's copy of the apply look-ahead skips itself in action states `0x6E..=0x77`,
+  where the port landed the total early. This needs the clip's power run, the strike cursor, the
+  stream and its entry table seated.
+
+The second set stages the Seru absorb, the `0xB3` cell, the vibration row, Terra on seat 2 and
+monsters striking each other:
+
+- Both copies of the apply look-ahead skip an attacker past seat 2. The port computed it for a
+  monster attacker.
+- The grunt plays behind the apply arm and reads the pick before the pose override. The port
+  played it on a hit that does not land the total, and on a broken block's pose.
+- The Mystic Shield's rumble is written for any attacker, not only a party member.
+
+The third set compares what the hit leaves on the seats: the impact tint `+0x04`, its blend
+`+0x0C` and selector `+0x21F`, the attacker's cue cursor `+0x1F6`, and the defender's facing off
+seeded ground and body pairs, with the bearing `FUN_80019B28` live. Every arm falls into
+`0x801EEB60`, which tests only the shield word and the attacker's clip, so a block breaker that
+overturns the shield still turns the struck monster onto the attacker. The port turned it on the
+blocked path only. The same tail stores a root speed of `-4` into the first entry of monster
+record 0's clip table (`0x801EEBA4..0x801EEBB4`), which is the idle of the monster on seat 3,
+whoever was struck.
+
+### Damage finisher
+
+`FUN_801DDB30`, called on its own with the two rolls (`finisher`), matches on the value, the Stone
+nullify, the strip, the rumble and the summon XP. Its Spirit fill stores each addition as the
+halfword `+0x170` and caps the halfword, so a percentage past `0xFFFF` (a large hit on a very
+small maximum HP) wraps below the cap. The port saturated.
+
+### Limb rot from an enemy special
+
+In the impact arm of `FUN_801E09F8`, a limb that an enemy special newly rots empties both Auto
+strings, as the melee arm does. The port left them. The action overlay's pool scans and recentres
+match.
+
+### Range metric
+
+`FUN_8004E2F0` matches `range_metric` over every seat pairing, reach and size class.
+
+### Action state machine
+
+`action_sm` runs the machine from its entry, one pass per state, against `battle_action::step`
+over a host that logs the element calls, the cast-effect driver and the cues. The opening states,
+the Spirit band, the Seru band, the strike return and the wipe scans with the victory re-pick
+match. The differences:
+
+| State | Retail |
+|---|---|
+| End-of-action sweep | Clears the ghost bits and every slot's impact selector and, on a living actor or a party seat, the render flag and the capture byte. The port cleared only the ghost bits. |
+| Done band | Does not recompute the turn order with nobody standing. |
+| Strike loop | The terminator runs on a pass that holds a swing in flight. |
+| Attack x2 refill | Does not demote starters past the sixteenth entry. |
+| Cast band | For the byte two behind a cursor under 2, reads the category or the target. The port read the sentinel. |
+| Summon route | Leaves after the stream cursor steps, and does not open for a monster caster. |
+| State `0x40` | Holds on a reacting target, clears the category and handles the Fury Boost bar. The port left a pass early without them. |
+| State `0x3E` | Sends the spell plate out. |
+| War God Icon | Resets the pair counter at the walk's arrival. Without it only a battle's first pair replays. |
+| Point Card | Brings its camera frame in. The port left the frame whole. |
+
+### Price of an art
+
+The Spirit block of the cleanup arm, `0x801E5D60..0x801E5E8C`, is run on its own against the Done
+band. The accumulator comes off the gauge (`0x801E5D74`) before the action's own `+8` or `+0x20`,
+the two AP Boost passives and the cap. The gauge does not move until then.
+
+### Setup states
+
+`setup_yaw` runs the setup states from the prologue to their first call, and the wait arm whole.
+The camera yaw turns as `setup_state_yaw_step` does. The orbit of states `0x00` / `0x0B` is
+skipped when the Battle Camera option is Far; the port turned the camera regardless.
+
+### Done band
+
+- The audio-duck arm brings the battle theme back from a summon or capture duck at two units a
+  vsync and stores the configured level when the band exits. The port added one unit and stored
+  nothing.
+- With the string total `_DAT_8007BD14` seated, the combo cluster is re-spawned (`0x801E6360`) on
+  the pass where a level-up banner's pad skip leaves the band. The port's HUD did not close it.
+
+### Anim commit
+
+`FUN_8004AD80` runs from its entry down the monster death arm. The defeat cue's gate opens on the
+formation's second cell, so it plays in a scripted fight whose formation holds a second monster;
+the port was silent there. The cue-cursor seed, the tag ladder, the art install, the
+SpecialStarter's voices and the shout call match.
+
+The clip-tag arms, the Jette and Dohati hooks and the status CLUT uploads of the actor pass
+`FUN_8004CE2C` also match, and so do the frame driver `FUN_80046A20`'s exit pass and rumble decay
+and the scene ramps of the presentation tick `FUN_80050120`.
+
+### Arms driven through the World
+
+Some arms exist only as steps of the engine's `World` and run through `world::arm_drivers`. The
+commit's reach snap, the Mystic Shield arm, the frame driver's backdrop spin and the fade's sink
+match. Two differences: the Jette count, which clears the formation's second cell once Jette and
+his clones are down, had no port, and the fade's lone-fight latch was skipped behind a staged Seru
+absorb or a capture.
+
+### Anim node tick
+
+`FUN_80047430` advances a clip and runs its cue, hit and effect-script walks. Two arms had no
+port:
+
+- **Absorb puff.** When a downed seat's clip ends on idle while a Seru is staged, the arm spawns
+  effect `0x14`, with cue `0x1B` once an action.
+- **Walk gates.** Once the battle-end signal `DAT_8007BD71` is up, the hit and effect-script walks
+  stop and the cue walk continues.
+
+The puff's arm reads `+0x1D9`, which holds the reaction channel's entry while a reaction plays.
+The fallen monster therefore puffs when its death entry ends, and not one clip earlier, as a test
+of the action channel alone gives. A cast-sequence film across an absorbing kill in `rikuroa`
+shows the puff sixty vsyncs after the knockdown's end ([the
+film](../cast-sequence-oracle.md#the-seru-absorb-puff)). The same film, run four hundred vsyncs
+past the end signal, shows no ring cue on either side and the same win-pose camera once the pose's
+`rand()` pick is seated. It has no hit or effect walk for the gates to cut, and no other film
+shows one yet.
+
+### Anim cursor
+
+The cursor of `FUN_80047430` counts sixteenths of a keyframe, and the step drops the fraction
+(`sra v1,t1,0x2` at `0x8004772C`). A Slowed idle at rate `2` on a rate-`1` clip therefore does not
+advance, where the port kept the fraction. `anim_cursor` covers every rate, frame step,
+Slowed-idle gate and loop window. These match beside it:
+
+- the HP and MP readout ramps of the same pass
+- the bystander sweep of `FUN_8004E13C` and the tint machine's arms (`tint_sm`)
+- the blend, centroid and body pair of the pose decoder `FUN_8004998C` (`pose_decoder`)
+
+### Separation
+
+`FUN_80051078` pushes overlapping bodies apart; `separation` runs it over the actor table against
+`World::tick_battle_separation`. It gates each seat on the colour word `+0x04`
+(`0x800510B4..0x800510DC`), where the port read HP. A fallen member lying on the stage and a
+monster still in its defeat fade push and are pushed, and a body that a cast has hidden is not.
+
+It walks seven seats, party `0..=2` and monsters from `3`, so a fifth monster at seat `7` is never
+separated. The port walked its own compacted slots, which took the fifth monster in behind a
+smaller party.
+
+### Anim-rate restore
+
+`FUN_801E93C8` restores the rates that an art's slow motion changed. `anim_rate_restore` runs it
+over every party size and formation, with the acting seat on a plain or an art clip, or a monster
+whose staged record's `+0x87` is up or down. The gate and the `+0x21C` latch clear match.
+
+It restores the same seven seats, so a fifth monster at seat `7` keeps its rate. The slow-motion
+arms of `FUN_8004AD80` that it undoes walk the same seven (`0x8004B740`, `0x8004BB74`), where the
+port slowed every actor. The monster arm's record table is `0x801C9348`, ten words ahead of the
+actor table.
+
+### Other battle state routines that match
+
+| Routine | Test | Compared over |
+|---|---|---|
+| HP-bar settle check `FUN_801E7250` | `hp_bar_settle` | every formation, target code and stage |
+| Capture takedown `FUN_801E7824` | `capture_takedown` | the same |
+| Side-band transfer sequencer `FUN_801F17F8` | `stream_slot` | its libcd calls, against the steps `StreamSlotSm` hands its host |
+| Side-band applier `FUN_801F12D0` | `sideband_applier` | pass by pass from a turn's seed to the pass that drops its stage byte |
+| Side-band tick `FUN_80056208` | `battle_sideband` | first run |
+| Action state machine `FUN_801E295C` entered on the Done band | `spirit_cleanup` | its own entry |
+| Party attach swap `FUN_8004CCD4` | `attach_swap` | first run |
+| Cast dispatchers `FUN_801F1ED4` / `FUN_801F2160` | `cast_dispatch` | |
+| Party cast trigger `FUN_801DBF9C` | `spell_trigger` | |
+
+## Status words, ailments and guards
+
+### Two halves of the status word
+
+Retail keeps every ailment in one word, `+0x16E`. The port keeps some kinds in a typed tracker and
+the rest in a raw half, so a routine that reads only one half misses ailments. Seating both halves
+the way a game reaches them (`common::seat_status`) exposed the readers that did. They now read
+`World::raw_status_word` or the host's `status_word`.
+
+| Reader | Effect of reading one half |
+|---|---|
+| Monster picker, `0x380` arms | A Confuse in the tracker was not seen |
+| Counterattack roll | The same |
+| Auto fill (`0x801F04FC`) | A Stone or Numb in the tracker did not veto it |
+| Seed's retarget gate (`0x801E2C8C`) | A Confuse in the tracker was not seen |
+| Victory re-pick's `0x404` test and the win pose's status tier (`0x8004E828`) | A status in the tracker was not seen |
+| Gauge loop `FUN_80046A20` (`0x80046A80..0x80046D28`) and status element `FUN_8002C2E4` | A Curse from a cast, an enemy special's Venom or a rotted limb greyed no gauge and drew no element |
+| Action validator's battle host | A member poisoned by a hit had nothing a cure could target; the validator's kernel matches over every arm |
+| Cast modules' seat view (Stone test, Vera's `+0x16E` mask) | A cure left a Venom that a hit had dealt |
+
+An ailment whose bits a cast module clears now also leaves the tracker.
+
+### Duration of an ailment
+
+Retail's round tick never clears Sleep (`0x800`), Numb or the `0x380` group. They last until a
+hit's `0x0F80` strip, a cure, the round-end waker (for Numb) or the end of the battle. Run over
+six rounds, the port dropped them after three. Its hit strip also left a tracked Confuse standing;
+it clears the whole family.
+
+The round-end waker `FUN_801F45A4` reads and clears both halves of the word. The port read the raw
+half only, so a Numb in the tracker drew no `rand()` and never woke. The roll is one in eight: bit
+`0x400` clears behind `rand() & 7 == 0`.
+
+### Guard accessories
+
+The party walk of the per-frame actor pass `FUN_8004CE2C` (`0x8004CE6C..0x8004D018`) takes off
+every status bit that the wearer's guards cover, fallen or not. The battle template's tick
+`FUN_8004DA00` tail-calls it on every battle frame. Retail's melee status arms, an enemy special's
+Venom and Toxic and a cast's raw bits are written whatever the target wears, so this walk is what
+makes a guard work.
+
+The port had no such walk. A Poison, Curse or Numb Guard stopped nothing that reached the word
+that way, and Master Guard stopped only Rot. Maximum AP, which the same walk uses to hold a living
+wearer's gauge at 100, had no effect. `World::tick_battle_passive_sweep` runs the walk at the head
+of each battle frame and matches it over every guard combination, with the word split between the
+raw half and the tracker.
+
+The port also tests guards when Glare and Rot are inflicted, as retail does: PROT 0940 tests Stone
+and Master Guard before it writes the bit (`0x801F7054..0x801F7070`), and the Rot arms read both
+guards before their draw.
+
+### Stone and Curse casts
+
+No cast module calls the applier `FUN_800402F4`.
+
+- Stone Circle (PROT 0941) writes no status and is a damage cast. The port rolled Stone on every
+  party seat and drew a `rand()` for each.
+- Curse and Curse All write `ori 0x1000` with no roll and no guard test. The port rolled for them.
+- Glare repeats the class-9 roll inline, guard test first, as the port does.
+
+## Items in battle
+
+### Item applier
+
+The battle path of `FUN_800402F4` runs over every item that the battle menu offers.
+
+| Item | Retail |
+|---|---|
+| Medicine, Antidote | Mask the status word. The port read the typed list. |
+| MP items | Gate on HP, so a fallen member gets nothing. They also write the MP readout `+0x178`, which the port did not. |
+| Phoenix | Restores `40% + rand % (max / 8)`, draws `rand()`, clears the status word and the gauge boost and restores the live gauge. The port restored a flat quarter. |
+| Fury Boost | Does not land on a fallen member. |
+| Point Card | Is offered, and reaches its arm by id through state `0x3E`. A catalog note had said that no item does. |
+
+The action state machine calls the arm on the timer of state `0x3F` (`0x801E4134`). The port ran
+the whole arm at the commit, so a heal showed on the bar before the user moved and its `rand()`
+came before the band's. Selectors 9 and 10 match.
+
+On the monster side, a class-1 group heal walks the four monster seats `3..7` and stops before the
+summon seat, which the port's walk included. No arm of the routine pushes a damage number, so a
+use that restores nothing shows no `0`.
+
+## Arts, the queue builder and Auto
+
+### Arts entry
+
+`FUN_801D0748` state `0x50` is driven with a pad script. When the pool cannot pay the first
+command, retail stays in the entry. The port left for the review screen with an empty string.
+
+### Queue builder
+
+`FUN_801EED1C` runs with its learn check and the Super applier over the real art banks:
+
+- The Spirit price gates the walk. The port charged it afterwards, so an art that the gauge could
+  not pay still ran, at the cost of an empty gauge.
+- A learn verdict of "not known" drops the art.
+- The Miracle row applies on the walk's run. The port required a match of the whole string, which
+  left the later groups reading arrows that it should have covered.
+- A limb rotted after the entry loses its swings.
+
+Running it after the Auto assembler showed three more:
+
+- The seed tokenizes Auto's arrows as it does an entered string. The port played them raw.
+- The learn check `FUN_801EFBFC` draws `rand() & 0x1FF` on each art for a seat on the Auto flag
+  and learns only on a zero. The port taught on every use.
+- The head of the builder runs the AI companion. The port drew twenty `rand()` values a turn for
+  her, read the leader's status off the typed list only, and gave up on a row after sixteen target
+  redraws, where retail's redraw has no bound. Her HP and MP are pinned at 200, and the spar's
+  third round forces a string on the lead; neither had a port.
+
+### Auto assembler
+
+`FUN_801F0450` runs whole over the real art banks. The tail's Spirit gate draws `% 14`, where the
+port drew `% 7`, and the scratch pool holds all thirty-two entries, where the port dropped every
+command past the sixteenth. The spend loop can run for ever in retail; the test holds the port to
+ending the spend there.
+
+Noa's tier floor (`0x801F1184`) bars a pick only on gauges past `140`, because her low arts take
+too many arrows for a second one to fit before that. Those rounds run on one command cost: mixed
+costs hang the spend loop on some rounds, and a mutant's run counts each hang as an abnormal stop.
+
+### Arts list panel
+
+The Triangle arts-list driver `FUN_801D3444` (`arts_list_driver`) keeps a caption latch
+`0x801F4E08`. The closed list's `View Hyper Arts list` caption is latched in the entry and stays
+up while a list that closed just before the entry ended slides out. The port had no latch.
+
+### Arts routines that match
+
+The Super tail replace `FUN_801EF9E4` over every character's resident rows and the learned-art
+check `FUN_801EFBFC` with its gate and draw (`super_learn`); the arts-entry build `FUN_801D388C`
+case `9` with its four chip records (`arts_entry_build`); the arts list pager `FUN_801D3748`
+(`arts_pager`); and the auto-command preseed `FUN_801DA34C` with its write-back `FUN_801DA59C`,
+over every seat, roster order and gauge pair (`auto_command`).
+
+## Command menu
+
+### Command flow
+
+`FUN_801D0748` runs a pass at a time over generated pad words for each prompt, the attack and
+magic target cursors, the armed round and the glide gate. The port tested the arms of a screen in
+its own order, which gave these differences:
+
+- A ring arm that is refused ends the test. The port fell through to a diagonal's second arm, so a
+  cursed member's Right-and-Down committed Spirit.
+- Under the cross-button entry, a direction on the lit arm passes on to the next one, and a Cross
+  on the flee confirm acts. The port stopped the highlight walk on the first and did nothing on
+  the second.
+- Cancelling the attack target cursor returns to the `Auto | Command` prompt. The port returned to
+  the ring.
+- Every target cursor accepts the Up or Down that commits under the directional entry.
+- The magic window's party cursor stops on every seat. The port skipped downed members.
+
+### Entering the target cursor
+
+On step `0xC`, run with the HUD element spawner live and the text-actor register and glide leaf
+logged, the four direction chips glide from where they rest to their seat A and the AP plate
+leaves past the right edge, over sixteen frames. The port removed the chips on the confirm frame
+and kept the plate up under the target cursor.
+
+### Panels and readouts
+
+- The battle-result build `FUN_801D84C0` (`party_panel_build`) publishes the context's `+0x1F9`
+  buffer into two placement records, `0x59` and `0x65`. The port's list named one.
+- The Final Heal sweep `FUN_801E6968` (`final_heal`) keeps the ability bit on a member whose bit
+  is set with no Lost Grail equipped, where the port cleared it. The engine still sweeps the whole
+  party after every step, where retail sweeps the acting actor's target at the action's cleanup.
+- The multi-cast readout `FUN_801E805C` (`value_readout`) draws a five-digit row's narrow cells
+  fourteen rows tall, not twelve. Its teardown head closes element `0x50` and drops the flag when
+  the string total is live, which the port's fragments did not do.
+- The per-hit numeral `FUN_801DF6B8` (`popup_numeral`) matches. Under an ordering-table depth of
+  `0x80` the projection's square is reseated `32` px from its near corner (`popup_near_square`),
+  and the test covers depths on both sides.
+- The name line of the monster install `FUN_80054CB0` (`monster_install`, `ctx + 0x292`) matches
+  `battle_name_line` over generated names. The value window's row plates print that line; the port
+  printed the plaque's name with its twin letter and badge.
+- The plate runs `FUN_8002C69C`, the blue and gold skins that every chip, plaque and commit-log
+  element is tiled in, match the port's tiles sprite for sprite.
+
+### Command menu routines that match
+
+| Routine | Test |
+|---|---|
+| Cursor step `FUN_801D32BC` and placement copies `FUN_801D57E8` / `FUN_801D5718` / `FUN_801D5778` | `cursor_leaves` |
+| Command ring's four chip marks `FUN_801DBC30` / `FUN_801DBD04` / `FUN_801DBDDC` / `FUN_801DBEC4` | `chip_marks` |
+| Target banner `FUN_801E6D84` | `target_banner` |
+| HUD glide stepper `FUN_801D9BBC` | `sprite_glide` |
+| Art-name banner placement `FUN_8004C650` | `art_banner` |
+| Popup ring push `FUN_801F44A0` | |

@@ -72,7 +72,7 @@
 //!   `delilas_cast` - and the cast route is co-active with
 //!   `--delilas-party` (the Che-mapped player-side signature), so this
 //!   feature cannot claim it.
-//! - `0x8007AB38..0x8007AF3C` (the 1028-byte gap): Seru-Bell string
+//! - `0x8007AB38..0x8007AF38` (the 1024-byte gap): Seru-Bell string
 //!   `0x8007AB40` (must survive), `charm_fix` `0x8007AB50..0x8007AB80`,
 //!   `bonus_drop` `0x8007AB80..`, `enemy_ally` `0x8007ACA0..0x8007AD00`,
 //!   `flee_exp` `0x8007AD00..0x8007AE00`, the `delilas_dome` cave

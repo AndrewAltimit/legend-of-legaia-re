@@ -87,14 +87,14 @@ pub fn tmd_to_mesh(tmd: &Tmd, buf: &[u8]) -> Mesh {
         let v_end = positions.len() as u32;
         let object_vert_count = v_end - v_start;
 
-        let groups = legaia_prims::iter_groups_lenient(
+        let groups = legaia_prims::groups_lenient_iter(
             buf,
             o.primitives_byte_offset,
             o.primitives_byte_size,
         );
 
-        for g in &groups {
-            for prim in &g.prims {
+        for g in groups {
+            for ref prim in g.prims() {
                 let idxs = prim.vertex_indices();
                 if idxs.is_empty() {
                     continue;

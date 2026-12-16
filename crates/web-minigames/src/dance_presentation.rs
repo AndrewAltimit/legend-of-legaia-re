@@ -90,6 +90,55 @@ pub(crate) struct DanceEnv {
     /// (`EnvDraw::far_corner_order`, record flag `0x800`), baked last: every
     /// vertex from here on belongs to one. The vertex count with none.
     far_vertex_start: u32,
+    /// [`Self::positions`]' vertices in their record's own coordinates (the
+    /// heightfield's in raw world space), for a host that draws each record
+    /// under its own placement ([`Self::records`]).
+    local: Vec<f32>,
+    /// Each record's vertex run and placement, in the native window's draw
+    /// order (the venue's draws, then the walk ground).
+    records: Vec<DanceRecord>,
+}
+
+/// One hall record of a baked block: its vertex run and where it stands
+/// ([`dance_venue::VenuePlacement`]).
+#[derive(Debug, Clone, Copy)]
+pub(crate) struct DanceRecord {
+    /// The record's place in the native window's draw order.
+    rank: usize,
+    first_vertex: u32,
+    vertex_count: u32,
+    place: dance_venue::VenuePlacement,
+}
+
+/// The identity placement: the walk ground, already in raw world space,
+/// stands on the camera's own registers.
+const IDENTITY_PLACEMENT: dance_venue::VenuePlacement = dance_venue::VenuePlacement {
+    psx: [
+        1.0, 0.0, 0.0, 0.0, 0.0, 1.0, 0.0, 0.0, 0.0, 0.0, 1.0, 0.0, 0.0, 0.0, 0.0, 1.0,
+    ],
+    clean: [
+        1.0, 0.0, 0.0, 0.0, 0.0, 1.0, 0.0, 0.0, 0.0, 0.0, 1.0, 0.0, 0.0, 0.0, 0.0, 1.0,
+    ],
+    far_corner: false,
+    cell: false,
+};
+
+/// `records` as the page reads them: 36 words a record - its first vertex,
+/// its vertex count, the far-corner and cell flags, then the column-major
+/// `psx` and `clean` model matrices.
+pub(crate) fn record_words(records: &[DanceRecord]) -> Vec<f32> {
+    let mut out = Vec::with_capacity(records.len() * 36);
+    for r in records {
+        out.extend_from_slice(&[
+            r.first_vertex as f32,
+            r.vertex_count as f32,
+            f32::from(u8::from(r.place.far_corner)),
+            f32::from(u8::from(r.place.cell)),
+        ]);
+        out.extend_from_slice(&r.place.psx);
+        out.extend_from_slice(&r.place.clean);
+    }
+    out
 }
 
 impl DanceBodies {
@@ -125,6 +174,7 @@ impl DanceEnv {
             let [x, y, z] = draw.place_point(*p, lift);
             self.positions
                 .extend_from_slice(&[x - origin.0, y - origin.1, z - origin.2]);
+            self.local.extend_from_slice(p);
         }
         for uv in &mesh.uvs {
             self.uvs.push(uv[0] as i32);
@@ -222,10 +272,11 @@ fn bake_dance_env(index: &ProtIndex, venue: &DanceVenue, origin: (f32, f32, f32)
     // draw the second run under its own link word as the native window
     // draws its second hall half.
     let mut bake = |out: &mut DanceEnv, far: bool| {
-        for vd in venue
+        for (rank, vd) in venue
             .draws
             .iter()
-            .filter(|vd| vd.draw.far_corner_order == far)
+            .enumerate()
+            .filter(|(_, vd)| vd.draw.far_corner_order == far)
         {
             let draw = &vd.draw;
             let Some(rtmd) = res.tmds.get(draw.res_tmd) else {
@@ -250,7 +301,14 @@ fn bake_dance_env(index: &ProtIndex, venue: &DanceVenue, origin: (f32, f32, f32)
             let (mesh, lit) = (&entry.0, &entry.2);
             let mut flat = entry.1.clone();
             venue_shade_flat(&mut flat, lit, vd);
+            let first = (out.positions.len() / 3) as u32;
             out.append_draw(mesh, &flat, draw, origin, vd.lift);
+            out.records.push(DanceRecord {
+                rank,
+                first_vertex: first,
+                vertex_count: (out.positions.len() / 3) as u32 - first,
+                place: vd.placement(),
+            });
         }
     };
     bake(&mut out, false);
@@ -265,12 +323,13 @@ fn bake_dance_env(index: &ProtIndex, venue: &DanceVenue, origin: (f32, f32, f32)
     {
         let base = (out.positions.len() / 3) as u32;
         for p in &hf.positions {
-            out.positions.push(p[0] - origin.0);
             // Ground sinks below the env floor art (`GROUND_SINK`) - the
             // stage floor and the walk grid share one plane.
-            out.positions
-                .push(p[1] + legaia_engine_scene::coplanar_draws::GROUND_SINK - origin.1);
+            let y = p[1] + legaia_engine_scene::coplanar_draws::GROUND_SINK;
+            out.positions.push(p[0] - origin.0);
+            out.positions.push(y - origin.1);
             out.positions.push(p[2] - origin.2);
+            out.local.extend_from_slice(&[p[0], y, p[2]]);
         }
         for uv in &hf.uvs {
             out.uvs.push(uv[0] as i32);
@@ -288,9 +347,18 @@ fn bake_dance_env(index: &ProtIndex, venue: &DanceVenue, origin: (f32, f32, f32)
             out.flat.extend_from_slice(&[c[0], c[1], c[2], 255]);
         }
         out.indices.extend(hf.indices.iter().map(|i| i + base));
+        out.records.push(DanceRecord {
+            rank: venue.draws.len(),
+            first_vertex: base,
+            vertex_count: (out.positions.len() / 3) as u32 - base,
+            place: IDENTITY_PLACEMENT,
+        });
     }
     out.far_vertex_start = (out.positions.len() / 3) as u32;
     bake(&mut out, true);
+    // The native window's order: the venue's draws as listed, then the walk
+    // ground.
+    out.records.sort_by_key(|r| r.rank);
     out
 }
 
@@ -469,9 +537,18 @@ impl LegaiaMinigames {
         let Some(b) = self.dance_bodies.as_ref().filter(|b| !b.env.is_empty()) else {
             return Vec::new();
         };
-        let positions: Vec<[f32; 3]> = b.env.positions.as_chunks::<3>().0.to_vec();
+        let mut memo = self.dance_visible_memo.borrow_mut();
+        if let Some((at, kept)) = &memo.env
+            && at == camera
+        {
+            return kept.clone();
+        }
+        let positions = b.env.positions.as_chunks::<3>().0;
         let (ox, oy, oz) = b.origin;
-        dance_venue::psx_gpu_visible_indices(camera, &positions, [ox, oy, oz], &b.env.indices)
+        let out =
+            dance_venue::psx_gpu_visible_indices(camera, positions, [ox, oy, oz], &b.env.indices);
+        memo.env = Some((*camera, out.clone()));
+        out
     }
 
     /// Noa's body - the overlay spawns dancer kind 0 from the resident global
@@ -613,4 +690,17 @@ impl LegaiaMinigames {
     fn dance_body(&self, dancer: u32) -> Option<&DanceBodyMesh> {
         self.dance_bodies.as_ref()?.dancers.get(dancer as usize)
     }
+}
+
+/// `LegaiaMinigames::dance_visible_memo`: the env cut by the camera it was
+/// made under (the hall's corners never move once loaded), the marker cut by
+/// its camera and the live corners it read, bit for bit.
+#[derive(Default)]
+pub(crate) struct VisibleMemo {
+    pub(crate) env: Option<(legaia_engine_camera::psx_camera::FieldCameraView, Vec<u32>)>,
+    pub(crate) marker: Option<(
+        legaia_engine_camera::psx_camera::FieldCameraView,
+        Vec<f32>,
+        Vec<u32>,
+    )>,
 }

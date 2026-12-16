@@ -130,7 +130,7 @@ capture's comparison child runs it. The summon bands a Mednafen recording covers
 end read that recording's steps (Theeder, Zenoir, Swordie: `MEDNAFEN_ARM_STEPS`). A frame
 priced from its own work runs on the console clock, under the polls at the `.22` share and
 behind the GPU's wait where the drawn table outlasts the CPU
-([the console's clock](../subsystems/battle-stage-camera/frame-cost-console.md#the-consoles-clock)).
+([the console clock](../subsystems/battle-stage-camera/frame-cost-console.md#the-consoles-clock)).
 
 A frame priced off a PCSX-Redux table (an arm's step, the action-state table) keeps the
 console's factor. Read there, the tables agree with Mednafen's own per-arm steps on `.64` of
@@ -244,7 +244,9 @@ GPU-cost frame steps in place of DuckStation's, and `WorldToggles::field_gpu_cos
 (`LEGAIA_FIELD_GPU_COST=1`) gives the field the same `max(cpu, gpu of the previous table)`
 the battle step has. All three are off by default and touch nothing while off.
 
-## Where the two CPUs part
+<a id="where-the-two-cpus-part"></a>
+
+## Differences between the two CPUs
 
 The Mednafen / PCSX-Redux ratio on the same frame is content-dependent, `1.0` on light
 field frames and `0.86..0.90` on heavy ones ([the field model](../subsystems/engine/field-frame-cost.md#the-field-frame-cost-model)),

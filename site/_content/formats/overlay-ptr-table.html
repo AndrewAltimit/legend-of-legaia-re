@@ -1,7 +1,7 @@
 <header class="page-header">
   <div class="breadcrumb"><a href="../index.html">home</a> &middot; <a href="index.html">formats</a> &middot; overlay pointer-table code</div>
   <h1>Overlay pointer-table code <span class="tag tag-partial">Inferred</span></h1>
-  <p class="lede">When a Ra-Seru summon like Nighto's Hell's Music fills the screen, the code choreographing that attack was not in memory a second earlier - it was streamed off the disc into a small "slot" of RAM just for the cast, and thrown away afterwards. These are the blobs that hold such code. Sister format to <a href="mips-overlay.html">MIPS overlay code</a>: the same family of on-disc code blobs (overlays - chunks of MIPS code the game loads into RAM on demand), but instead of starting with a function prologue, these start with a table of function pointers, then the code those pointers reference. A few of them open with an ASCII title that reads like a song name but is the battle special attack the overlay implements.</p>
+  <p class="lede">These archive entries hold the code for one battle special attack or summon, such as Nighto's Hell's Music. The game loads the code into a small RAM slot for the cast and discards it afterwards. They are related to the entries on <a href="mips-overlay.html">MIPS overlay code</a> (overlays are blocks of MIPS code loaded into RAM on demand), but start with a table of function pointers followed by the code it refers to. A few begin with an ASCII title, which is the name of the attack.</p>
 </header>
 
 <section class="doc-section" id="at-a-glance">
@@ -18,7 +18,7 @@
 
 <section class="doc-section" id="layout">
   <h2>Layout</h2>
-  <p>The overlay window is the RAM region reserved for swappable code, so a run of valid pointers into it is a strong sign the blob expects to live there. The run is 4 to 64 pointers long; the first word that is not such a pointer starts the body.</p>
+  <p>The overlay window is the RAM region reserved for swappable code, so a run of valid pointers into it is a strong sign that the data is loaded there. The run is 4 to 64 pointers long; the first word that is not such a pointer starts the body.</p>
 
   <figure class="overlay-strip">
     <svg viewBox="0 0 760 132" width="100%" style="max-width: 760px" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="An overlay pointer-table blob: N pointers into the overlay window at the start, then the code body, which may begin with an ASCII title or a jr ra stub">
@@ -69,13 +69,13 @@
 </section>
 
 <section class="doc-section" id="detection">
-  <h2>How a pointer-table overlay is detected</h2>
+  <h2>Detection</h2>
   <p>Two checks produce zero overlap with already-named formats:</p>
   <ol class="bullets">
     <li>The first u32 is in <code>0x801C0000..=0x801FFFFF</code> (the overlay window).</li>
     <li>The run of consecutive overlay-pointer u32s is between 4 and 64 long.</li>
   </ol>
-  <p>Monotonicity is <strong>not</strong> required - switch dispatch tables legitimately repeat handler addresses.</p>
+  <p>Monotonicity is not required - switch dispatch tables legitimately repeat handler addresses.</p>
 <p id="reading-the-format">In the port: <code>legaia_overlay_images::overlay_ptr_table::detect</code> returns the run's length and its first and last pointers; the recovered load bases live in <code>crates/asset/data/static-overlays.toml</code>.</p>
 <pre><code>use legaia_overlay_images::overlay_ptr_table;
 
@@ -87,7 +87,7 @@ if let Some(t) = overlay_ptr_table::detect(buf) {
 </section>
 
 <section class="doc-section" id="cluster-anatomy">
-  <h2>Where they sit</h2>
+  <h2>Entries</h2>
   <p>All 42 matches are in the <code>0900..=0968_xxx_dat</code> range, 14 KB to 160 KB, in two pointer clusters:</p>
   <table>
     <thead><tr><th>Entries</th><th>Pointer range</th><th>Shape</th></tr></thead>
@@ -96,7 +96,7 @@ if let Some(t) = overlay_ptr_table::detect(buf) {
       <tr><td>12</td><td><code>0x801F84xx</code> and up</td><td>Mixed: some monotonic, some switch dispatch with repeating handlers</td></tr>
     </tbody>
   </table>
-  <h3>Entries that open with a title</h3>
+  <h3>Entries that start with a title</h3>
   <p>A handful of images in the same band open with a NUL-padded ASCII string instead of a pointer, so the detector does not count them. The string is the <strong>battle special-attack name</strong> the overlay stages; after it comes the pointer table (0924, 0927) or the code directly (0907). All of these load at slot-B base <code>0x801F69D8</code>.</p>
   <table>
     <thead><tr><th>Entry</th><th>Title</th><th>What it stages</th><th>Spell id</th><th>Pinned by</th></tr></thead>
@@ -109,15 +109,15 @@ if let Some(t) = overlay_ptr_table::detect(buf) {
   </table>
   <p>Notes on each row:</p>
   <ul class="bullets">
-    <li><strong>0907.</strong> The name appears in the SCUS spell table as <code>Hell's Music|Kill or confuse enemy.</code> and in <code>summon.dat</code>'s attack-name records, exactly parallel to Gimard's <code>Burning Attack</code>.</li>
-    <li><strong>0924 and 0927.</strong> They are the same attack-titled, stager-shaped family: their part-spawn call census matches the pinned stagers. Their loader call sites are computed, not constant, which is why their identities come from captures and not from a static loader constant. All three titled stagers are in the static overlay map.</li>
-    <li><strong>0957.</strong> Its head strings are <code>Dies</code> / <code>Puera</code> / <code>Both</code> / <code>Damage</code> / <code>Recover</code>: the summon <code>Puera</code> plus effect and target labels.</li>
+    <li>0907: the name appears in the SCUS spell table as <code>Hell's Music|Kill or confuse enemy.</code> and in <code>summon.dat</code>'s attack-name records, exactly parallel to Gimard's <code>Burning Attack</code>.</li>
+    <li>0924 and 0927: they are the same attack-titled, stager-shaped family: their part-spawn call census matches the pinned stagers. Their loader call sites are computed at run time, so their identities come from captures. All three titled stagers are in the static overlay map.</li>
+    <li>0957: its head strings are <code>Dies</code> / <code>Puera</code> / <code>Both</code> / <code>Damage</code> / <code>Recover</code>: the summon <code>Puera</code> plus effect and target labels.</li>
   </ul>
-  <aside class="callout callout-trap"><p class="callout-title">Trap: "Hell's Music" is not a dance-minigame song</p><p>The title reads like a track for the "Disco King" dance minigame. It is an attack name. The dance overlay (0980) contains zero slot-B loader call sites; its music is sequenced BGM played through the sound streaming loader.</p></aside>
+  <aside class="callout callout-trap"><p class="callout-title">"Hell's Music" is not a dance-minigame song</p><p>The title reads like a track for the "Disco King" dance minigame. It is an attack name. The dance overlay (0980) contains zero slot-B loader call sites; its music is sequenced BGM played through the sound streaming loader.</p></aside>
 </section>
 
 <section class="doc-section" id="how-we-know">
-  <h2>How we know</h2>
+  <h2>Evidence</h2>
   <p>The detector is a shape heuristic, so its badge stays Inferred; what is pinned is the slot-B load base and the identities of the titled stagers, each from a live capture of the summon loader.</p>
   <details class="disclosure">
     <summary>Provenance: claim by claim</summary>

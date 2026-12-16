@@ -114,6 +114,9 @@ struct WebStageShell {
     raw: Vec<u8>,
     second: legaia_scene_formats::battle_backdrop::SecondCopy,
     objects: Vec<usize>,
+    /// Where the shell's and the spun slot's primitives link, a copy at a
+    /// time (the native window's `upload_stage_shell`).
+    walk: legaia_engine_scene_host::scene_host::BackdropLinkWalk,
 }
 
 /// The backdrop mesh for one object list: the shell drawn twice, the second
@@ -553,6 +556,9 @@ impl LegaiaRuntime {
             backdrop = stage_shell_mesh(tmd, raw, *second, &layers.fixed);
             backdrop_spun = stage_slot_mesh(tmd, raw, &layers.spun);
             shell = Some(WebStageShell {
+                walk: legaia_engine_scene_host::scene_host::BackdropLinkWalk::new(
+                    tmd, raw, &objects, *second,
+                ),
                 tmd: tmd.clone(),
                 raw: raw.clone(),
                 second: *second,
@@ -725,6 +731,9 @@ impl LegaiaRuntime {
         let layers = legaia_engine_scene_host::scene_host::BattleStageLayers::split(&objects);
         br.backdrop = stage_shell_mesh(&sh.tmd, &sh.raw, sh.second, &layers.fixed);
         br.backdrop_spun = stage_slot_mesh(&sh.tmd, &sh.raw, &layers.spun);
+        sh.walk = legaia_engine_scene_host::scene_host::BackdropLinkWalk::new(
+            &sh.tmd, &sh.raw, &objects, sh.second,
+        );
         sh.objects = objects;
         self.battle_render_generation = self.battle_render_generation.wrapping_add(1);
         br.generation = self.battle_render_generation;

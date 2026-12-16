@@ -1,7 +1,7 @@
 <header class="page-header">
   <div class="breadcrumb"><a href="../index.html">home</a> &middot; <a href="index.html">formats</a> &middot; save-slot portraits</div>
   <h1>Save-slot portrait sheet <span class="tag tag-done">Confirmed</span></h1>
-  <p class="lede">The small 16&times;16 faces the save screen draws, and the icon a PlayStation memory-card browser shows for each Legaia save, come from one image: a single horizontal strip of sixteen tiles in the menu overlay. Each tile has its own 16-colour palette, and the tile a save gets is simply its card slot number.</p>
+  <p class="lede">The 16&times;16 portraits on the save screen, and the icon a PlayStation memory-card browser shows for a Legaia save, come from one image in the menu overlay. It is a horizontal strip of sixteen tiles, each with its own 16-colour palette. A save's icon is the tile with the number of its card slot.</p>
 </header>
 
 <section class="doc-section" id="at-a-glance">
@@ -18,7 +18,7 @@
 </section>
 
 <section class="doc-section" id="where-it-lives">
-  <h2>Where the sheet lives and how it is found</h2>
+  <h2>Location</h2>
   <p>The sheet is one 4bpp <a href="tim.html">TIM</a> image inside the menu overlay, the code module that also hosts the shop, inn, status and save UI.</p>
   <table class="narrow">
     <thead><tr><th>Property</th><th>Value</th></tr></thead>
@@ -32,17 +32,17 @@
     </tbody>
   </table>
   <aside class="callout callout-trap">
-    <p class="callout-title">Trap: a strict TIM reader rejects the sheet</p>
+    <p class="callout-title">TIM readers</p>
     <p>The flag word sets reserved bit 16, so a jPSXdec-strict TIM reader rejects it; the lenient reader plus the rect fingerprint is the parse path.</p>
   </aside>
   <p>The offset is not the location mechanism. <code>legaia_ui_formats::save_icon::find_in_entry</code> scans the entry for a 4bpp TIM with exactly those two rects, so the sheet is found from the bytes. The constant is exported for patchers and pinned against the scan by test.</p>
-  <h3 id="provenance">Who uploads it</h3>
+  <h3 id="provenance">Upload</h3>
   <p>The VA <code>0x801EE120</code> has exactly one materialisation anywhere on the disc: the <code>lui</code> / <code>addiu</code> pair at <code>0x801DD4D4</code>, feeding the per-TIM uploader <code>FUN_800198E0</code>.</p>
   <p>That call sits in the save-screen driver <code>FUN_801DD35C</code>, which uploads two TIMs back to back: the load-screen UI sheet at <code>0x801E5120</code> (image <code>(960,0)</code> 64&times;256) first, then this strip. The strip lands inside the sheet's rows 224..239, which the sheet leaves entirely blank, so the later upload overwrites nothing that carries art.</p>
 </section>
 
 <section class="doc-section" id="layout">
-  <h2>The strip: sixteen tiles, sixteen palettes</h2>
+  <h2>Strip layout</h2>
   <p>The sheet is one 4bpp image and one palette row, and a single tile index <code>t</code> selects a slice of each:</p>
   <table>
     <thead><tr><th>Part</th><th>Whole</th><th>Tile <code>t</code>'s share</th><th>Drawn with</th></tr></thead>
@@ -86,11 +86,11 @@
   <p>At 4bpp a 256-texel row is 64 VRAM halfwords, so at <code>fb_x = 960</code> the strip ends exactly at the VRAM right edge (<code>960 + 64 = 1024</code>).</p>
   <h3 id="one-palette-per-tile">One palette per tile</h3>
   <p>The 256-entry CLUT block is <strong>sixteen 16-colour palettes</strong>, not one 256-colour palette: palette <code>t</code> is entries <code>t*16 .. t*16+16</code>, and it belongs to tile <code>t</code>. Uploaded to VRAM row 1, palette <code>t</code> sits at x = <code>t*16</code>, which makes its PSX CLUT id <code>(1 &lt;&lt; 6) | ((t*16) &gt;&gt; 4)</code> = <code>0x40 + t</code>.</p>
-  <p>Every consumer derives both the texture coordinate (<code>i * 16</code>) and the CLUT id (<code>0x40 + i</code>) from one index <code>i</code>. That is why the sheet cannot go through the generic single-image texture replacer: it encodes the whole sheet against one palette, while each tile here is drawn through its own. A new colour for one portrait has to land in that portrait's palette and no other.</p>
+  <p>Every consumer derives both the texture coordinate (<code>i * 16</code>) and the CLUT id (<code>0x40 + i</code>) from one index <code>i</code>. The sheet therefore cannot go through the generic single-image texture replacer, which encodes the whole sheet against one palette, while each tile here is drawn through its own. A new colour for one portrait has to land in that portrait's palette and no other.</p>
 </section>
 
 <section class="doc-section" id="index-rules">
-  <h2>Two consumers, two indices</h2>
+  <h2>Uses</h2>
   <p>The tile space is a character space - fifteen different faces - and its two consumers index it by different quantities, which is the thing to keep straight.</p>
   <div class="table-wrap">
   <table>
@@ -101,7 +101,7 @@
     </tbody>
   </table>
   </div>
-  <h3 id="memory-card-block-icon">Memory-card block icon: tile = card slot</h3>
+  <h3 id="memory-card-block-icon">Memory-card block icon</h3>
   <p><code>FUN_801E1934</code> composes the save block. It stamps the header magic, patches the slot digits into the title template at <code>0x801E4FC8</code>, and then grabs the icon <em>out of VRAM</em>:</p>
   <table>
     <thead><tr><th>Step</th><th>Instructions</th><th>Effect</th></tr></thead>
@@ -114,17 +114,17 @@
   </table>
   <p>So <strong>tile index = card slot index</strong>, and the save number the game displays is <code>slot + 1</code>. There is no modulo and no clamp; the bound is that a PSX memory card holds 15 blocks. Real cards agree: the block whose directory name ends <code>-00</code> carries tile 0, and <code>-01</code> carries tile 1.</p>
   <p>All three icon frames receive the same rect, so the three 128-byte frame slots hold identical pixels even though the header's frame descriptor (<code>+0x02</code> = <code>0x11</code>) declares a single frame.</p>
-  <h3 id="save-ui-per-character-face">Save-screen face: tile = party id</h3>
+  <h3 id="save-ui-per-character-face">Save-screen face</h3>
   <p>The save-screen info panel draws one portrait per party member, indexed by the per-character <strong>party id</strong> the slot buffer carries at <code>+0x2C + i</code> (<code>0</code> Vahn, <code>1</code> Noa, <code>2</code> Gala). <code>FUN_801E08D8</code> at <code>0x801E0C6C</code> loads that byte and feeds it through the same two expressions (<code>u = i &times; 16</code>, CLUT id <code>0x40 + i</code>) into the sprite descriptor at <code>0x801E5048</code>.</p>
   <p>A second site in the same function (<code>0x801E0ED4</code>, reached from the early branch at <code>0x801E09B4</code>) applies the identical idiom to the <strong>slot</strong> index instead.</p>
 </section>
 
 <section class="doc-section" id="deinterleave">
-  <h2>Why a byte search finds the palette and not the pixels</h2>
+  <h2>Byte search for the sheet</h2>
   <p>The same tile has two byte layouts, depending on where it is stored:</p>
   <ul class="bullets">
-    <li><strong>A save block</strong> stores its icon as one contiguous 16&times;16 tile.</li>
-    <li><strong>The strip</strong> stores the same tile as sixteen 8-byte runs spaced 128 bytes apart.</li>
+    <li>A save block stores its icon as one contiguous 16&times;16 tile.</li>
+    <li>The strip stores the same tile as sixteen 8-byte runs spaced 128 bytes apart.</li>
   </ul>
   <p>The icon-carrying part of a PSX save block:</p>
   <div class="byte-map">
@@ -142,13 +142,13 @@
     </tbody>
   </table>
   <p>Retail never converts in software: <code>StoreImage</code> reads a VRAM rectangle, and a rectangular read is contiguous by construction. Offline the conversion is arithmetic (<code>SaveIconSheet::tile_block_pixels</code>), gathering run <code>row</code> from <code>pixel_data + row*128 + tile*8</code>.</p>
-  <p>So byte-searching the disc for a real save block's icon finds the <strong>palette</strong> verbatim in the overlay and finds the <strong>pixels</strong> nowhere, because the on-disc pixel order differs. That asymmetry is the layout difference, not a missing asset.</p>
+  <p>So byte-searching the disc for a real save block's icon finds the <strong>palette</strong> verbatim in the overlay and finds the <strong>pixels</strong> nowhere, because the on-disc pixel order differs. </p>
   <aside class="callout callout-trap">
-    <p class="callout-title">Trap: a save block's icon needs all four header bytes</p>
+    <p class="callout-title">Required header bytes</p>
     <p>All four header bytes are part of the icon's contract: <code>+0x02</code> describes the icon that follows. A writer that stamps only the two magic bytes leaves <code>+0x02</code> / <code>+0x03</code> as found, which in a previously free block is zero - a correct payload behind a header the BIOS card browser reads as malformed.</p>
     <p>The port stamps the whole header plus the slot's digits and portrait through <code>legaia_save::card::write_retail_block_identity</code>.</p>
   </aside>
-  <h3 id="second-copy">The second copy: tiles 0 to 2 as standalone TIMs</h3>
+  <h3 id="second-copy">Standalone copies of tiles 0 to 2</h3>
   <p>Tiles 0, 1 and 2 also ship as three standalone 16&times;16 TIMs, already in contiguous tile layout because each is its own image rect. They are members 16, 17 and 18 of the boot-resident system-UI <a href="tim-pack.html">TIM-pack</a> at <strong>raw PROT TOC entry 0</strong> (parser <code>legaia_ui_formats::system_ui_bundle</code>):</p>
   <table>
     <thead><tr><th>Member</th><th><code>PROT.DAT</code> offset</th><th>Image rect</th><th>CLUT rect</th><th>Tile</th></tr></thead>
@@ -160,22 +160,22 @@
   </table>
   <p>Each member is <code>0xC0</code> bytes, which is the <code>0xC0</code> stride a byte search sees. Their pixels and palettes are byte-identical to strip tiles 0 / 1 / 2, which makes them an independent oracle for the de-interleave; the disc-gated test asserts exactly that.</p>
   <aside class="callout callout-trap">
-    <p class="callout-title">Trap: a raw-entry number is not an extraction number</p>
+    <p class="callout-title">Raw and extraction numbers</p>
     <p>No extraction file contains those bytes because raw TOC entries 0 and 1 are the head region the extraction index space skips: extraction index = raw entry &minus; 2, so extraction <code>0000</code> is raw entry 2, <code>init_data</code>. The offsets are inside a real PROT entry, just not one that gets an <code>NNNN_*.BIN</code> (<a href="prot.html">PROT</a>). It is the same +2 skew the <a href="cdname.html">CDNAME</a> page documents for CDNAME labels.</p>
   </aside>
-  <p>The second copy is <strong>not</strong> a pre-de-interleaved copy of the whole sheet. It is only three tiles, at a different VRAM residency (row 256, own CLUT rows), and it is not the source the block-icon writer reads: that writer reads row 224.</p>
-  <p>A byte search also reports the palettes at <code>PROT.DAT</code> <code>0x5C5D11C</code>. That is not a third copy: it is entry 899's own CLUT block seen through the whole archive image (entry 899 starts at sector 47227, so <code>0x5C5D11C</code> is entry-relative <code>0x1F91C</code>).</p>
+  <p>The second copy is not a pre-de-interleaved copy of the whole sheet. It is only three tiles, at a different VRAM residency (row 256, own CLUT rows), and it is not the source the block-icon writer reads: that writer reads row 224.</p>
+  <p>A byte search also reports the palettes at <code>PROT.DAT</code> <code>0x5C5D11C</code>. It is entry 899's own CLUT block seen through the whole archive image (entry 899 starts at sector 47227, so <code>0x5C5D11C</code> is entry-relative <code>0x1F91C</code>).</p>
 </section>
 
 <section class="doc-section" id="tile-15">
-  <h2>Tile 15 is blank, and nothing selects it</h2>
+  <h2>Tile 15</h2>
   <p>Fifteen of the sixteen tiles are portraits; the last is padding.</p>
   <p>Tile 15 is a single flat pixel index across all 256 texels <em>and</em> all sixteen palette entries zero. Fifteen portraits for fifteen card slots, plus one tile of width padding that rounds the strip to 64 VRAM halfwords.</p>
   <p>No code path selects it. Both index rules are bounded below 15 (card slots 0..14; party ids 0..2), and neither the block-icon writer nor the sprite emitters clamp or wrap into it.</p>
 </section>
 
 <section class="doc-section" id="modding">
-  <h2>Modding: replacing a portrait</h2>
+  <h2>Replacing a portrait</h2>
   <p>Replacement goes through <code>legaia_texture_replace::save_icon</code>, exposed as <code>legaia-patcher save-icon-list</code> / <code>save-icon-export</code> / <code>save-icon-replace</code>.</p>
   <ul class="bullets">
     <li><code>save-icon-replace</code> exposes <strong>15 slots, not 16</strong>. Tile 15 is refused: art written there would never be displayed.</li>
@@ -193,17 +193,17 @@
   </table>
   <p>If used, the shape matters: 32 contiguous palette bytes and 128 pixel bytes in <strong>8-byte runs 128 bytes apart</strong>. That is workable for a small data table read with a stride and useless for injected MIPS, which needs contiguous words. The palette row is also re-uploaded on every save-screen entry (<code>FUN_801DD35C</code>), so its VRAM copy is transient; the disc bytes are not.</p>
   <aside class="callout callout-warn">
-    <p class="callout-title">Residual risk: a texture sample carries no address</p>
+    <p class="callout-title">Remaining risk</p>
     <p>A sprite emitter could sample <code>u = 240..255, v = 224..239</code> without going through either index rule. No such emit was found, but the sweeps below prove absence of <em>references to the bytes</em>, not absence of a texture sample - a sample carries no address of its source.</p>
   </aside>
   <details class="disclosure">
     <summary>What was checked, and what each check does not cover</summary>
     <div class="disclosure-body">
       <ul class="bullets">
-        <li><strong>No reference exists to the sheet's data.</strong> A five-form sweep (<code>scripts/ghidra-analysis/find-address-word-refs.py</code>: literal word, <code>lui</code>+<code>addiu</code>, <code>jal</code>, <code>j</code>, PC-relative branch) across <code>SCUS_942.54</code>, every based overlay image and every PROT entry finds no reference to the CLUT data, the pixel data, or tile 15's own addresses.</li>
-        <li><strong>The only hits are aliases.</strong> They are PC-relative branches in <em>other</em> slot-A overlays, which share the load base and therefore alias the VA; a branch cannot leave its own image, so none of them reaches this data. The sheet is reachable only through its TIM header, which has exactly one materialisation.</li>
-        <li><strong>No other TIM targets those VRAM cells.</strong> Sweeping every extracted TIM for a rect overlapping the strip's image <code>(960..1024, 224..240)</code> or its CLUT row finds only this sheet and the load-screen UI sheet it is uploaded over - and that sheet's rows 208..255 are entirely zero, so it has no art there to lose. Nothing else in the corpus writes the CLUT row at x = 240..255.</li>
-        <li><strong>Both index rules stop short of 15</strong> (<a href="#tile-15">above</a>).</li>
+        <li>No reference exists to the sheet's data. A five-form sweep (<code>scripts/ghidra-analysis/find-address-word-refs.py</code>: literal word, <code>lui</code>+<code>addiu</code>, <code>jal</code>, <code>j</code>, PC-relative branch) across <code>SCUS_942.54</code>, every based overlay image and every PROT entry finds no reference to the CLUT data, the pixel data, or tile 15's own addresses.</li>
+        <li>The only hits are aliases. They are PC-relative branches in <em>other</em> slot-A overlays, which share the load base and therefore alias the VA; a branch cannot leave its own image, so none of them reaches this data. The sheet is reachable only through its TIM header, which has exactly one materialisation.</li>
+        <li>No other TIM targets those VRAM cells. Sweeping every extracted TIM for a rect overlapping the strip's image <code>(960..1024, 224..240)</code> or its CLUT row finds only this sheet and the load-screen UI sheet it is uploaded over - and that sheet's rows 208..255 are entirely zero, so it has no art there to lose. Nothing else in the corpus writes the CLUT row at x = 240..255.</li>
+        <li>Both index rules stop short of 15 (<a href="#tile-15">above</a>).</li>
       </ul>
     </div>
   </details>

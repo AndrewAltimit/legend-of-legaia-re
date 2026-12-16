@@ -234,18 +234,16 @@ canvas.ship-thumb.is-pending { opacity: 0.35; }
   <div class="breadcrumb"><a href="index.html">home</a> &middot; shops &amp; vendors</div>
   <h1>Shops &amp; vendors</h1>
   <p class="lede">
-    Every merchant in the game and everything they sell - browsable by town, with each item's price,
-    who can equip it and what it actually does. No disc image needed; click any item to open its
-    stats. Load your own disc and the map beside the list shows the town itself with every vendor
-    marked, each vendor's window shows the shopkeeper's field model, and weapons and armour open
-    into a 3D model you can turn.
+    Every merchant in the game, listed by town, with each item's price, who can equip it and what it
+    does. This works without a disc image. If you load your own disc, the page also shows a map of the town
+    with the vendors marked, the shopkeepers' models, and 3D models of weapons and armour.
   </p>
 </header>
 
 <div class="disc-bar">
   <label for="shop-file">Disc (optional):</label>
   <input type="file" id="shop-file" accept=".bin">
-  <span class="shop-status" id="shop-status"><span id="shop-status-text">No disc loaded - the inventories below are complete without one. Load a <code>.bin</code> Mode2/2352 image to add the town maps, the shopkeepers' models and the equipment models. Nothing is uploaded.</span></span>
+  <span class="shop-status" id="shop-status"><span id="shop-status-text">No disc loaded. The lists below are complete without one. Load a <code>.bin</code> Mode2/2352 image to add the town maps, the shopkeepers and the equipment models. Nothing is uploaded.</span></span>
 </div>
 
 <section class="doc-section" id="browser">
@@ -291,75 +289,61 @@ canvas.ship-thumb.is-pending { opacity: 0.35; }
   <div id="shop-npc-stage"><canvas id="shop-npc-canvas" width="264" height="264"></canvas></div>
   <div id="shop-item-stage"><canvas id="shop-item-canvas" width="300" height="300" aria-label="3D model of the item; drag to turn it"></canvas></div>
   <p class="hint">
-    <strong>How to read it:</strong> pick a town on the left; the middle column lists each vendor in
-    it, numbered as on the map. Click an item to open its stats - buy and sell price, the bonuses
-    it gives, who can equip it and any effect or passive - and click it again (or another item) to
-    close it. A shop's stock changes as the story moves on, so some vendors appear more than once
-    with a <em>phase</em> note. <strong>NEW</strong> marks items a walkthrough singles out as first
-    available there. Casino and fishing prize counters sit under the shops: they charge coins or
-    points instead of gold. With a disc loaded, hovering a vendor lights its marker, the map's
-    markers jump to their vendor, and a vendor's portrait spins when clicked. Add
-    <code>?town=Rim+Elm</code> to the URL to open on a town.
+    Pick a town on the left. The middle column lists its vendors, numbered as on the map. Click an item
+    to see its buy and sell price, bonuses, effects and who can equip it. Some vendors appear more than
+    once with a <em>phase</em> note, because their stock changes during the story. <em>NEW</em> marks an
+    item that a walkthrough lists as first available there. Casino and fishing prize counters are under the
+    shops, and take coins or points instead of gold. With a disc loaded, hovering over a vendor
+    highlights its marker, and clicking a marker goes to the vendor. Add <code>?town=Rim+Elm</code> to
+    the address to open the page on a town.
   </p>
 </section>
 
 <details class="about-data">
-  <summary>Where this data comes from, and how to read it off your own disc</summary>
+  <summary>Where this data comes from, and how to read it from your own disc</summary>
   <div class="about-body">
   <p>
-    The prices and effects here are the project's <a href="reference/gamedata.html">curated
-    game-data tables</a>, mined from public walkthroughs and then checked field by field against
-    the disc: every shop's stock and on-screen order, every price and every equipment bonus here
-    matches the game's own records, and where a walkthrough was wrong the table now carries the
-    disc's value. On the disc a shop is just a list of item ids and prices, so the readable table
-    and the decoded record confirm each other. Each item's panel names the table row it matches. With a disc loaded, the panel also shows what
-    the executable says about the same item - its record in the item, equipment, item-effect and
-    passive tables - so the two can be read side by side.
-  </p>
+    The prices and effects are the project's <a href="reference/gamedata.html">game-data tables</a>.
+      They were collected from public walkthroughs and then checked field by field against the disc:
+      every shop's stock and order, every price and every equipment bonus match the game's own records. Where
+      a walkthrough was wrong, the table has the disc's value. Each item's panel names the table row it
+      comes from. With a disc loaded, the panel also shows the executable's own records for the item, from its
+      item, equipment, item-effect and passive tables.
+    </p>
 
 <section class="doc-section" id="from-disc">
-  <h3>Read it off your own disc</h3>
+  <h3>Read the shops from your own disc</h3>
   <p>
-    This page tells you what the shops sell. <code>asset shop-stock</code> tells you what the
-    <em>disc</em> says they sell - and when the two agree, both are confirmed.
-  </p>
+    <code>asset shop-stock</code> lists every shop's stock as it is on your disc:
+      </p>
 <pre><code>asset shop-stock --prot extracted/PROT.DAT --scus extracted/SCUS_942.54 \
                  --cdname extracted/CDNAME.TXT            # every shop on the disc
 
 asset shop-stock --prot extracted/PROT.DAT --scus extracted/SCUS_942.54 \
                  --cdname extracted/CDNAME.TXT --scene bylon    # one scene</code></pre>
   <p>
-    The data is in two unrelated files. There is <strong>no shop table</strong>: a town's stock is
-    written inline into that town's own event script, next to its chests and doors, while the item
-    names and prices live in a static table in the executable. The command opens both and joins
-    them.
-  </p>
-  <p>
-    Two numbers are reported per shop on purpose - <em>"decodes 10 ids, sells 7"</em>. The
-    on-disc count includes a trailing run of unsellable placeholder ids the in-game shop never
-    displays, so the listing flags that tail rather than hiding it. Shops are also found by
-    <em>scanning</em> for the shop instruction rather than walking the script in order: a vendor
-    hidden behind a dialogue choice desyncs a linear reader, which would then report one shop too
-    few with no error.
-  </p>
-  <p>
-    The record is also how a vendor is tied to a face and to a place. The bytes that hold a shop
-    sit inside one script record of the scene, and for a merchant that record is the placed actor
-    the player talks to - the same placement the <a href="npcs.html">NPCs page</a> draws. With a
-    disc loaded, this page loads each town's shop scenes, finds the record around every shop
-    instruction, draws that actor in the vendor's window, and marks where it stands on the map: the
-    map is the scene assembled and run live by the engine's own loaders (the
-    <a href="world.html">game-world page's</a> map view), and each marker follows the actor's
-    position in that running scene. A few shops have no actor of their own (the Ancient Wind
-    Cave's are opened from a scene script record), and a few the scan does not find at all; their
-    window and their map entry say so instead.
-  </p>
-  <p>
-    The same applies to inns: there is no inn price table either - each inn's charge is a literal
-    in its town's script.
-  </p>
-  <p>
-    Full walkthrough, with the byte offsets and the CDNAME index shift:
+    The game has no table of shops. A town's stock is written in that town's event script, beside
+        its chests and doors. The item names and prices are in a table in the executable. The command reads
+        both files and combines them. Inns work the same way: each inn's charge is a number in its town's script.
+      </p>
+      <p>
+        The command prints two counts per shop, for example <em>"decodes 10 ids, sells 7"</em>. The larger one
+        includes placeholder ids at the end of the list that the shop never shows. The command finds shops
+        by scanning the script for the shop instruction. Reading the script in order can miss a vendor that is
+        behind a dialogue choice, and gives no error when it does.
+      </p>
+      <h4 id="vendor-places">Vendors on the map</h4>
+      <p>
+        A shop's data is inside one script record of its scene. For a merchant, that record belongs to the character
+        the player talks to, the same one the <a href="npcs.html">NPCs page</a> shows. With a disc loaded,
+        this page finds the record around every shop instruction, draws that character in the vendor's window and
+        marks its position on the map. The map is the scene running in the port's engine, as on the
+        <a href="world.html">game world</a> page, and each marker follows the character. A few shops have no
+        character of their own (the Ancient Wind Cave's are opened from a scene script), and the scan does not
+        find a few others. Their window and map entry say so.
+      </p>
+      <p>
+        Full walkthrough, with the byte offsets and the CDNAME index shift:
     <a href="guides/extracting-assets.html#shop-stock">Extracting assets</a>.
   </p>
 </section>
@@ -367,10 +351,9 @@ asset shop-stock --prot extracted/PROT.DAT --scus extracted/SCUS_942.54 \
 <section class="doc-section" id="related">
   <h3>Related</h3>
   <p>
-    The buy / sell / quantity flow the game runs, and which slot of the character record an
-    equip lands in, are on the reference pages below. The randomizer can reshuffle these stocks
-    on a real disc.
-  </p>
+    The pages below cover how the game runs a shop and where an equipped item is stored in the character
+        record. The randomizer can shuffle the shops' stock on a disc.
+      </p>
   <div class="see-also">
     <span class="see-also-label">Reference</span>
     <a href="subsystems/shop.html">Shop subsystem</a>

@@ -9,7 +9,7 @@ lines do for a single asset is a button here.
 No game data ships with it. The app reads the disc image the user picks, at
 runtime, and writes only into folders the user chooses.
 
-## What it does
+## Features
 
 | Area | What the user gets |
 |---|---|
@@ -110,7 +110,7 @@ its end is announced once on the status line of whichever view is open, a
 finished or cancelled run with *Show folder*, a failure on the error banner
 (`ExtractJob::take_finished`).
 
-## How it is built
+## Implementation
 
 - **Toolkit:** `eframe` / `egui` on the **glow** (OpenGL) backend. Explorer
   draws only egui's own meshes (the model view is a CPU rasteriser, below),

@@ -6,9 +6,9 @@ The evidence grades (`disassembly` / `capture` / `decompiled-C` / `inference`) a
 
 This area covers how the game makes sound: the BGM sequencer and its track-swap
 protocol, which sound bank (VAB) a sound-effect cue plays from, the SPU pitch and
-reverb laws, the XA voice / movie audio streams, and the `bse.dat` battle cue bank.
-A reader porting or debugging audio wants these because a wrong bank, pitch or
-routing still plays *something* - the answers here say what retail plays.
+reverb rules, the XA voice / movie audio streams, and the `bse.dat` battle cue bank.
+They matter when porting or debugging audio, because a wrong bank, pitch or
+routing still plays a sound and no error appears.
 The owning pages are [`audio.md`](../../subsystems/audio.md),
 [`sfx-table.md`](../../formats/sfx-table.md) and [`seq.md`](../../formats/seq.md).
 
@@ -16,42 +16,43 @@ The owning pages are [`audio.md`](../../subsystems/audio.md),
 
 Threads whose answer needs more than a table cell. Every other thread is a row of the table under [Threads](#threads).
 
-- [Op-`0x35` sub-op `0xA` is the track-swap commit](#op-0x35-sub-op-0xa-is-the-track-swap-commit)
+- [Op-`0x35` sub-op `0xA`, the track-swap commit](#op-0x35-sub-op-0xa-the-track-swap-commit)
 - [Hyper Arts fanfare selector](#hyper-arts-fanfare-selector)
-- [No script changes the BGM word inside a swap's read](#no-script-changes-the-bgm-word-inside-a-swaps-read)
-- [What clears the drive word before a clip ends](#what-clears-the-drive-word-before-a-clip-ends)
+- [The BGM word during a track swap's read](#the-bgm-word-during-a-track-swaps-read)
+- [The drive word before a clip ends](#the-drive-word-before-a-clip-ends)
 - [XA clip-table writer + `(clip_id, chan)` cue census](#xa-clip-table-writer--clip_id-chan-cue-census)
-- [SFX cue bank routing - the category byte selects the VAB slot](#sfx-cue-bank-routing---the-category-byte-selects-the-vab-slot)
-- [Which PROT entries fill SFX VAB slots 1 / 3 / 6 / 11](#which-prot-entries-fill-sfx-vab-slots-1--3--6--11)
-- [The `FUN_8006EF18` trio is a BIOS kernel-patch sequence, not an SPU init](#the-fun_8006ef18-trio-is-a-bios-kernel-patch-sequence-not-an-spu-init)
-- [`_DAT_8007B910` is the live audio level, not screen brightness](#_dat_8007b910-is-the-live-audio-level-not-screen-brightness)
-- [Key-on pitch: unity on centre](#key-on-pitch-unity-on-centre)
-- [`FUN_80018DB0` is a rumble cadence, not an audio one](#fun_80018db0-is-a-rumble-cadence-not-an-audio-one)
+- [SFX cue bank routing](#sfx-cue-bank-routing)
+- [PROT entries of SFX VAB slots 1 / 3 / 6 / 11](#prot-entries-of-sfx-vab-slots-1--3--6--11)
+- [The `FUN_8006EF18` trio](#the-fun_8006ef18-trio)
+- [`_DAT_8007B910`, the audio level](#_dat_8007b910-the-audio-level)
+- [Key-on pitch](#key-on-pitch)
+- [`FUN_80018DB0`, the rumble cadence](#fun_80018db0-the-rumble-cadence)
 - [XA channel map / STR demux SM](#xa-channel-map--str-demux-sm)
 - [SPU reverb live routing (C7-REVERB)](#spu-reverb-live-routing-c7-reverb)
 - [bse.dat record columns and the gp+0x678 consumers](#bsedat-record-columns-and-the-gp0x678-consumers)
-- [No second bse dat record family](#no-second-bse-dat-record-family)
-- [When does a ring cue sound against the frame that pushed it?](#when-does-a-ring-cue-sound-against-the-frame-that-pushed-it)
-- [How long does a summon's seek hold its voice?](#how-long-does-a-summons-seek-hold-its-voice)
+- [`bse.dat` record families](#bsedat-record-families)
+- [Ring cue timing against the frame that queued it](#ring-cue-timing-against-the-frame-that-queued-it)
+- [Voice delay from a summon's seek](#voice-delay-from-a-summons-seek)
+- [Theeder's held notes](#theeders-held-notes)
 
 ## Threads
 
 | Thread | Status | Evidence | Answer |
 |---|---|---|---|
-| Why does track `2016` score worse under Rim Elm's river? | resolved (the river's volume writes delay the score's key-ons) | `disassembly` + `capture` | The emitter re-volumes its voices each part tick through `FUN_800657D0`, which raises the voices' flags, and the flush calls `FUN_8006C048` for every flagged voice before its KON write, so on the field's every second flush the score keys about `2.5` samples later. Modelled, the five river states' `emitter` channel reads `0.997..0.998`, against `0.985..0.991`. [An emitter's level rides the score's flush](../../subsystems/audio/pcm-residuals.md#an-emitters-level-rides-the-scores-flush). |
+| Why does track `2016` score worse under Rim Elm's river? | resolved (the river's volume writes delay the score's key-ons) | `disassembly` + `capture` | The emitter re-volumes its voices each part tick through `FUN_800657D0`, which raises the voices' flags, and the flush calls `FUN_8006C048` for every flagged voice before its KON write, so on the field's every second flush the score keys about `2.5` samples later. Modelled, the five river states' `emitter` channel reads `0.997..0.998`, against `0.985..0.991`. [Emitter levels in the flush](../../subsystems/audio/pcm-residuals.md#an-emitters-level-rides-the-scores-flush). |
 | Does a walk into East Voz Forest keep the overworld theme? | resolved (no walk: `map01` `P2[31]` is a cutscene the entry script spawns, and the engine keeps its music) | `capture` + `disassembly` | `map01`'s `P1[0]` spawns `P2[31]` (flat `0x34`) when flag `0x2C3` is up, which `vozz` `P1[7]` raises ahead of its own sub-op 6; no walk-on trigger names the record, and `P2[28]`..`P2[32]`, `map02` `P2[11]` and `map03` `P2[16]` are entry-spawned the same way. The retail chain from `vozz_genesis_tree_songi` keeps `2035` through both doors; `vozz_ozma_hatching_hover`'s `2000` came from its poke route. [Write-up](../../subsystems/audio/bgm-swap.md#the-overworlds-story-cutscenes-are-door-records-too). |
 | Do the tree-revival rows and `son`'s ambient row show a wrong track after a card load or a cutscene return? | resolved (no: instrument seats and cutscene history) | `capture` + `disassembly` | The still corpus dropped the `Bgm 2035` its script gate replays for `vozz` `P2[17]`; routed at once, both `vozz` stills read retail's word. `map01`'s row is music a partition-1 beat kept and a cue pushed ahead of the resumed PC; `son`'s is PCSX-Redux's `ENVX`. Every other walkable state, the retail card boots included, sounds retail's track from the card-load seed. [Write-up](../../subsystems/audio/state-sweep.md). |
 | Does a field script change the BGM word inside a swap's read? | resolved (**no** script record does) | `disassembly` | A walk of every scene MAN record finds no second sub-op `1` a frame or more behind a first inside the `66`-vsync read; the same-frame pairs are harmless. [Write-up](#no-script-changes-the-bgm-word-inside-a-swaps-read). |
 | What clears the drive word `0x8007BC20` before a clip ends? | resolved (the stop `FUN_8003ED04`, which no battle path issues over a sounding clip) | `disassembly` + `capture` | Seeks and stream loads stop a clip, but in battle the selector, the module seeks and the side-band applier all keep off a sounding one. [Write-up](#what-clears-the-drive-word-before-a-clip-ends). |
 | What raises a summon voice's CD volume past the cue level? | resolved | `disassembly` + `capture` | Any change of the audio level cell `_DAT_8007B910` under the clip: `FUN_8001698C` hands it to `FUN_8002614C` (`0x80016A1C..0x80016A34`), which opens on `SsSetSerialVol(0, 0x3FFF, 0x3FFF)` (`0x80026168..0x80026174`). Orb's duck is still ramping when its voice starts (`180` to `161` over its first `21` vsyncs, frame-stepped), and the recording plays the clip `0.74` dB over the cue gain. Port: `StreamResampler::raise_cd_volume_to_full` on every level step. |
 | Why do Rage's landing cues key early on the recording's steps? | resolved (three retail frames overrun their step; a track timed off `VSync`'s return carries them) | `disassembly` + `capture` | `VSync(n)` waits on the step the frame before stored (`0x1F800392`, `0x800171B0`), so the first frame of a step-`4` run whose work passes three vsyncs runs one long. Cut on the count `VSync` stores as it returns (`0x800797D4`), the string's frames overrun at vsyncs `78`, `283` and `353`, ahead of the three earliest landings; spanned (`over=n`), `cast_steps` reads `0.9918` from `0.7466`. [Write-up](../../subsystems/audio/pcm-drive.md#a-frames-length-is-timed-off-vsyncs-return) |
-| What renders a cast's cues for the real-PCM channels? | resolved | `capture` | The engine itself: the retail comparison corpus's seed of the battle state, re-run with its director pulled once a tick and recorded from the gate (`LEGAIA_DIAG_AUDIO_WAV`), mixed into the track render at a fitted sub-vsync offset: the [`cast` channel](../../subsystems/audio/pcm.md#the-cast-channel). Its first run found Call Wave playing Big Wave's voice and folding as a hit on Zeto; `zeto_call_wave_mid_cast` reads `0.9992` at `+0.01` dB over the cast. |
+| What renders a cast's cues for the real-PCM channels? | resolved | `capture` | The engine itself: the retail comparison corpus's seed of the battle state, re-run with its director pulled once a tick and recorded from the gate (`LEGAIA_DIAG_AUDIO_WAV`), mixed into the track render at a fitted sub-vsync offset: the [`cast` channel](../../subsystems/audio/pcm-cast.md#the-cast-channel). Its first run found Call Wave playing Big Wave's voice and folding as a hit on Zeto; `zeto_call_wave_mid_cast` reads `0.9992` at `+0.01` dB over the cast. |
 | What does PROT 0944's voice follow? | resolved | `disassembly` | The roll arm `0` latches: `FUN_801DD6B4(0x38E, ..)` at `0x801F6AD8`, then `0x1AD` when the victim's HP is below it and `0x1AB` otherwise (`sltu` at `0x801F6B2C`), so Cort announces a kill. The hit lands on arm `3`. No retail recording of the cast has been scored. |
 | Why does one `2064` key-on go out with ADSR2 `0`? | resolved | `disassembly` + retail interpreter | A layer the scan drops: `FUN_80066B00`'s failure tail stores `0` to record `24`'s `+0x2A` (`0x80066D74`), which is voice `0`'s shadow ADSR2 `0x801CE08A`, so a voice-0 key-on staged earlier in that calc keys with ADSR2 `0`. A write watch in the interpreter off `s2_rimelm_town01` sees `0x80065B50` store `5FC8` and `0x80066D74` store `0` in calc `12651` ([allocator](../../subsystems/audio/sequencer-voices.md#a-dropped-layer-zeroes-voice-0s-staged-adsr2)). |
 | Why did the keying differential pick other voices? | resolved | `disassembly` + [differential](../../subsystems/audio/differentials.md#the-keying-differential) | The port's silent history started at index `0`, retail's at the state's `_DAT_801CE204`; the release test reads the fixed words `0..14`, so the phase decides fifteen or sixteen flushes before a silent voice is free ([phase](../../subsystems/audio/sequencer-voices.md#the-silent-historys-phase)). Seated, what `voice` rows remain are nearly all `2068`'s release tails. |
 | Does a note-off look at the channel? | resolved | `disassembly` + [differential](../../subsystems/audio/differentials.md#the-keying-differential) | No. `FUN_8006688C` tests key, program, owner and VAB (`bne` at `0x80066904`, `0x8006691C`, `0x80066934`, `0x8006694C`), the program being the channel's as it stands (`lbu a2,0x37(a2)` in the caller at `0x80061BDC`), so a program change strands a held note and a sibling channel's note-off releases it. |
 | When is a cast's voice heard? | resolved | `disassembly` + `capture` | On the arm of `ctx[+0x279]` that holds the head cue's `FUN_8004FCC8` call, past the module's seek and stream wait: the caller log has PROT 0904's call on arm `3`, `120` vsyncs into the phase byte's walk, not at the arming seam, and the port raises it there. Port: `module_head_cue_arm`, `World::raise_cast_voice_on_arm`. |
-| How long does a CD-XA clip take to start after its trigger? | resolved (on mednafen) | `capture` | `62` or `88` ms with the head in the clip's file and `371` ms from another file, plus one sector per channel: [a clip's start](../../subsystems/audio/pcm-residuals.md#a-clips-start). No console has been timed. |
+| How long does a CD-XA clip take to start after its trigger? | resolved (on mednafen) | `capture` | `62` or `88` ms with the head in the clip's file and `371` ms from another file, plus one sector per channel: [start of a clip](../../subsystems/audio/pcm-residuals.md#a-clips-start). No console has been timed. |
 | Is the `zeto_call_wave_mid_cast` track level a mix-law gap? | resolved (no) | `capture` | The `+5.09` dB is the cast's own cues: per two-second window `+4` to `+14` dB over the recording's first six seconds, then within `0.11` dB to its end. |
 | Why does Palma's parked flinch sound in the engine and not in retail? | resolved | `disassembly` + `capture` | Nothing holds retail's clip: `seats.csv` commits the row's clip `2` inside arm `0xF`, and arm `0xF`'s pass stores `8` into its cue cursor (`sb a1,0x1F6(v0)` at `0x801F8360`, `li a1,0x8` at `0x801F82D8`), one past the eight-slot track, so `FUN_800508DC` fires nothing for the rest of the clip. It is the only slot-B module with that store. Port: `World::apply_palma_writes`. |
 | Why does a flee's walk sound no steps? | resolved | `disassembly` + `capture` | The flee staging zeroes the eight cue slots of every party slot's walk record, bank entry `1`, ahead of its `+0x1DA = 1`: `0x801E7D68..0x801E7D80` in the run band, `0x801F7600..0x801F7618` in PROT 0925. A write watch on `flute_spikefish_midcast` catches both stores at `0x801F7600` / `0x801F7618` on the flee's pass, and the walker `FUN_800508DC` then reads a zero track. The gate at `0x800478C0` reads `0x8007BD71 = 0xFF` and is open. |
@@ -122,7 +123,9 @@ Threads whose answer needs more than a table cell. Every other thread is a row o
 | Who writes the `0x75EA` CD input volume a battle voice plays at? | resolved (the clip player's CD-ready state machine) | `disassembly` | `FUN_8003D764` state `6` loads `addiu a0,zero,0x75` at `0x8003D92C` once the drive status shows a read (bit `0x20`) and reaches the shared `jal 0x8003EE7C` at `0x8003D9F4`, which is `SsSetSerialVol(0, v, v)`: `117 * 0x102`. Every one-shot cue plays there; movies play at `0x7FFE`. The port's `XA_CUE_GAIN` is that level. [`audio/voice-shouts.md`](../../subsystems/audio/voice-shouts.md#the-cd-input-volume) |
 | Who writes the positional emitter's per-row scale pair at `0x80091658`? | resolved (the boot-time mode initialiser, once) | `disassembly` + `capture` | `FUN_8001DCF8` stores `0x80`, `0x80`, `0` at `0x8001DD60..0x8001DD74`; a `$gp` / `lui` / base-displacement sweep of every image finds no other writer. The emitter arm indexes the table by the part's `+0x22` (`0x800223F0..0x80022400`), and rows past 0 hold zeros in all 98 mednafen library states. [`audio/loading.md`](../../subsystems/audio/loading.md#positional-sound-emitters) |
 
-### Op-`0x35` sub-op `0xA` is the track-swap commit
+<a id="op-0x35-sub-op-0xa-is-the-track-swap-commit"></a>
+
+### Op-`0x35` sub-op `0xA`, the track-swap commit
 
 *Status:* resolved; ported. Evidence: `disassembly` (a store-offset writer census over SCUS and every based overlay image, [`address-reference-scan.md`](../../tooling/address-reference-scan.md)).
 
@@ -163,7 +166,9 @@ Engine table: `legaia_art::hyper_fanfare::CAPTURED_FANFARES`. Owning page: [`bat
 
 Owning pages: [`audio.md`](../../subsystems/audio.md) (full one-shot + streamed cue census), [`battle-action.md`](../../subsystems/battle-action.md).
 
-### SFX cue bank routing - the category byte selects the VAB slot
+<a id="sfx-cue-bank-routing---the-category-byte-selects-the-vab-slot"></a>
+
+### SFX cue bank routing
 
 *Status:* resolved - a cue names its own bank, and both hosts stage two banks and route by category. Which PROT entry fills each slot is [the next entry](#which-prot-entries-fill-sfx-vab-slots-1--3--6--11).
 
@@ -175,11 +180,13 @@ Owning pages: [`audio.md`](../../subsystems/audio.md) (full one-shot + streamed 
 
 A port that fires every cue through one bank neither errors nor goes silent: both banks carry a one-VAG-per-semitone UI key map at program 0, so a category-`0` id resolves to a sibling sample (PROT 0869's is roughly twice as long and a fifth lower, because its `center` bytes are authored higher). Peak, duration and "did a voice key on" all pass; only the source entry of the samples separates the two, which is what the disc-gated oracles assert.
 
-Port: `legaia_game_tables::sfx_table` carries the law (`slot_for_category`, `prot_index_for_slot`, `SLOT_BANKS`, `PINNED_SLOT_BANKS`). `engine-session`'s boot and the browser play page each stage the two resident banks out of one SPU allocator over their shared reserved region and resolve every cue through its own slot; categories `6` and `11` fall back to the class-2 bank.
+Port: `legaia_game_tables::sfx_table` carries the rule (`slot_for_category`, `prot_index_for_slot`, `SLOT_BANKS`, `PINNED_SLOT_BANKS`). `engine-session`'s boot and the browser play page each stage the two resident banks out of one SPU allocator over their shared reserved region and resolve every cue through its own slot; categories `6` and `11` fall back to the class-2 bank.
 
 Owning page: [`sfx-table.md`](../../formats/sfx-table.md#category-is-a-bank-selector-and-four-banks-are-open-at-once).
 
-### Which PROT entries fill SFX VAB slots 1 / 3 / 6 / 11
+<a id="which-prot-entries-fill-sfx-vab-slots-1--3--6--11"></a>
+
+### PROT entries of SFX VAB slots 1 / 3 / 6 / 11
 
 *Status:* resolved - slot `6` is **PROT 0876** and slot `11` **PROT 0889**; slots `1` and `3` hold banks that are re-selected at runtime, so neither has a fixed entry. Evidence: `disassembly` for the bindings, with a `capture` byte-pin and a structural cross-check.
 
@@ -201,14 +208,16 @@ Cross-checks on the two pins:
 - PROT 0876 holds **30** VAGs for the 30 category-`6` descriptors, and its populated programs `1..=7` cover 29 of the 30.
 - A catalogued field state's live slot-6 and slot-1 header buffers match extraction 0876 and 0998 byte for byte - unique hits across all 218 stream-carried VABs (the `scene_vab_stream` entries) once the runtime-written `ProgAtr +8..0xF` words are excluded.
 
-Two laws from the same read:
+Two rules from the same read:
 
 - `FUN_8001D424` writes `+8 = record index` for all 16 mixer records, so "category is the slot" is the initialiser's own statement.
 - It assigns four pairs of records one shared header buffer, which `FUN_800265E8` matches with one shared SPU base. Slot 6 and slot 2 are **the same physical bank in two modes**, so retail needs no extra SPU room for the field cues, and a host that stages once at boot cannot simply add them. The open-state array `_DAT_801CE368` holds slots `0,1,3,6` in every field-family state and `0,1,2,7` in every battle state, never 2 and 6 together.
 
 Owning page: [`sfx-table.md`](../../formats/sfx-table.md#which-prot-entry-reaches-which-slot) (map, budget arithmetic, port surface).
 
-### The `FUN_8006EF18` trio is a BIOS kernel-patch sequence, not an SPU init
+<a id="the-fun_8006ef18-trio-is-a-bios-kernel-patch-sequence-not-an-spu-init"></a>
+
+### The `FUN_8006EF18` trio
 
 *Status:* resolved-negative - the trio touches no SPU register, voice block or libspu global. Evidence: `disassembly` (the veneer bodies and the patch payloads are both read out of the executable).
 
@@ -220,7 +229,9 @@ Owning page: [`sfx-table.md`](../../formats/sfx-table.md#which-prot-entry-reache
 
 Owning page: [`functions/runtime-libs.md`](../functions/runtime-libs.md#the-bios-kernel-patch-cluster-8006ee8c--8006ef18).
 
-### `_DAT_8007B910` is the live audio level, not screen brightness
+<a id="_dat_8007b910-is-the-live-audio-level-not-screen-brightness"></a>
+
+### `_DAT_8007B910`, the audio level
 
 *Status:* resolved - the cell is a **volume** and `_DAT_8008457C` is its persistent reference. Evidence: `disassembly`.
 
@@ -239,7 +250,9 @@ Not brightness: a summon does dim the screen in step, but through a different sc
 
 Port names: `BattleActionHost::duck_audio_level`, `BattleEvent::DuckAudioLevel`, `SubListEffect::ScaleAudioLevel`, `PanelActorHost::audio_level` (seeded `0xD7`). Owning page: [`battle-action-helpers.md`](../../subsystems/battle-action-helpers.md#the-_dat_8007b910-ramps-are-an-audio-duck).
 
-### Key-on pitch: unity on centre
+<a id="key-on-pitch-unity-on-centre"></a>
+
+### Key-on pitch
 
 *Status:* resolved - `note == center` keys **`0x1000`**, unity, 44.1 kHz.
 
@@ -254,12 +267,14 @@ pitch = PITCH[(n % 12) * 16 + fine] << (n / 12 - 5)
 - `PITCH` is the 192-entry table at `DAT_8007A940` (SCUS file `0x6B140`). Every entry is exactly `floor(0x1000 * 2^(k/192))` (192 of 192 verified against the disc; first entry `0x1000`, last `0x1fe2`): a one-octave table at 1/16-semitone resolution starting at unity, with the octave applied by the shift. The closed form is exact, so no disc bytes are needed to reproduce it.
 - The retail cue arm passes `fine = 0x40` at every traced `FUN_80065034` call site, so a cue keys half a semitone above the sequencer for the same tone. The two paths also differ in whether the fine index saturates or carries a whole semitone.
 - A 22.05 kHz VAG body is authored with `center` twelve semitones high: the sample rate is already encoded in `center`. Applying a `22050/44100` factor on top keys every voice one octave low.
-- Capture: 126 of 128 voices holding a non-zero staged pitch match this law exactly; the 2 misses are records whose bank was swapped after key-on.
-- The recomp PCM oracle cannot check this law, because it mirrors retail's captured pitch into the engine SPU rather than deriving one.
+- Capture: 126 of 128 voices holding a non-zero staged pitch match this rule exactly; the 2 misses are records whose bank was swapped after key-on.
+- The recomp PCM oracle cannot check this rule, because it mirrors retail's captured pitch into the engine SPU rather than deriving one.
 
 Owning page: [`audio.md` § key-on pitch law](../../subsystems/audio.md).
 
-### `FUN_80018DB0` is a rumble cadence, not an audio one
+<a id="fun_80018db0-is-a-rumble-cadence-not-an-audio-one"></a>
+
+### `FUN_80018DB0`, the rumble cadence
 
 *Status:* resolved - the surrounding cluster is **libpad**, `DAT_800915DA` / `DB` are port 0's actuator bytes, and the kernel plays no sound. There is no retail footstep SFX cue id to pin. The identification is instruction-level: the `FUN_8006CE30` and `FUN_8001D230` windows are read straight out of `extracted/SCUS_942.54` at `0x800 + va - 0x80010000`.
 
@@ -310,7 +325,7 @@ Owning page: [`audio/libspu.md`](../../subsystems/audio/libspu.md#retail-reverb-
 
 `gp = 0x8007B318` (`lui gp,0x8008; addiu gp,gp,-0x4ce8` at `0x80026CA8`), so
 the record-table pointer `FUN_8001FA88` stores at `0x8001FBC0`
-(`sw a0,0x678(gp)`) lives at `0x8007B990`. Seven readers exist and every one
+(`sw a0,0x678(gp)`) is at `0x8007B990`. Seven readers exist and every one
 forms the address as `lui rX,0x8008` + `lw rY,-0x4670(rX)` - the pair the
 five-form address scan does not accept, which is why the consumer read as
 untraced: `0x8004FFAC` / `0x8004FFE0` / `0x80050078` in the battle SFX-cue
@@ -331,7 +346,9 @@ both reduce to `record[cue_id - 0x200] + 4`, and the sound test stores `7` at
 cue id minus `0x200`, and the category byte is rewritten per cue. Layout and
 carriers: [`bse-dat.md`](../../formats/bse-dat.md).
 
-### No second bse dat record family
+<a id="no-second-bse-dat-record-family"></a>
+
+### `bse.dat` record families
 
 *Status:* resolved (negative) - grade `capture`
 
@@ -345,7 +362,9 @@ C3 00` occurs in 221 entries, always at offset `≡ 0x1C (mod 0x20)` (`VagAtr +
 entry (sound-test track 72) borrowing another entry's bank. See
 [`bse-dat.md`](../../formats/bse-dat.md).
 
-### How a score ends, and what a loop end does
+<a id="how-a-score-ends-and-what-a-loop-end-does"></a>
+
+### Score end and loop end
 
 *Status:* resolved - grade `disassembly`, `capture`
 
@@ -356,7 +375,9 @@ plays with a count of `1`, so `2050`, `2057`, `2070` and `2071` play once; a cap
 `2050` runs off its end with its flags at `0`. A jump touches no voice, and does not wait the
 delta behind the Loop Start again. See [`seq.md`](../../formats/seq.md#loop-markers).
 
-### What a track's residual against retail PCM was
+<a id="what-a-tracks-residual-against-retail-pcm-was"></a>
+
+### Track residual against retail PCM
 
 *Status:* resolved - grade `capture`, `disassembly`
 
@@ -367,7 +388,9 @@ start (seventh output, sample `3`, on real history), the flush's cost before its
 PCSX-Redux's cycle counter), and a loop jump that re-waited the delta behind its Loop Start
 (`FUN_8006139C`). See [real retail PCM](../../subsystems/audio/pcm.md).
 
-### The level of the port's mix against retail's
+<a id="the-level-of-the-ports-mix-against-retails"></a>
+
+### Mix level against retail
 
 *Status:* resolved - grade `capture`
 
@@ -376,29 +399,35 @@ reads correlation `1.000` and level within `0.003` dB, and a track from the stat
 cursor reads within `0.2` dB, under `0.1` dB per band. The recorder's own `0.75` is divided
 out. See [real retail PCM](../../subsystems/audio/pcm.md).
 
-### What a monster's strike sounds like against retail's
+<a id="what-a-monsters-strike-sounds-like-against-retails"></a>
+
+### Monster strike sound
 
 *Status:* resolved - grade `capture`
 
-Dealt retail's hand (`--strike-deal`: the state's queue, approach terms and ATK, retail's seed word going
+Given retail's random numbers and inputs (`--strike-deal`: the state's queue, approach terms and ATK, retail's seed word going
 into each hit), most strike recordings match cue for cue: the swing, the block or flinch voice, the impact
-pick and their times, which no chance could do across their hits. So the block roll, its draw order and the
-damage rolls hold, and what the plain score reads is mostly two streams dealing two hands. The rest are
-not all read: see the oracle's list of what the deal leaves out. The frame driver's discard at `0x80046D2C` runs ahead of the
+pick and their times. The block roll, its draw order and the damage rolls are therefore right, and the
+plain score is low mostly because the two runs draw different random numbers. Some of the remaining
+differences are not explained: see the oracle's list of what this mode leaves out. The frame driver's discard at `0x80046D2C` runs ahead of the
 hit, so a block roll's words sit one step past the frame's first word. See
 [the oracle](../../tooling/cast-sequence-oracle.md#a-monsters-physical-attack).
 
-### Why an impact cue rang on a block
+<a id="why-an-impact-cue-rang-on-a-block"></a>
+
+### Impact cue on a blocked hit
 
 `FUN_80047430` runs its three walks in the order hit kernel, effect script, cue track
 (`jal` at `0x800478A0`, `0x800478B8`, `0x800478E4`), and a blocked hit steps its attacker's cue
 cursor over the impact cue (`0x801EE6EC..0x801EE6F8`). Nova's clips `7` and `8` both carry cue
-`0x04` (ring `0x03`) after the swing. On clip `8` it stands on the hit's own keyframe, so a port
+`0x04` (ring `0x03`) after the swing. On clip `8` it is on the hit's own keyframe, so a port
 that walked the cues first sounded it two ticks ahead of every block voice. A `--sfx-callers`
 recording of `battle_dohaty_nova_v2_strike` has the router called with `4` on the one swing that
 lands a flinch and never on the three blocks. *Grade: disassembly + capture.*
 
-### Which bank Terra's battle keys
+<a id="which-bank-terras-battle-keys"></a>
+
+### Terra's battle sound bank
 
 `FUN_800520F0` loads raw `0x36D` (PROT 0875) over slot `2` when `DAT_8007BD11`, party seat 1's
 roster id, is `4` (`0x80052378..0x800523AC`). With 0869 in its place her attack cues `0x40` / `0x41`
@@ -406,7 +435,9 @@ are silent and eleven art cues sound where 0875 holds nothing. `legaia-engine cu
 --battle` reads `terra_party_battle` alike on every row once the bank is the loader's.
 *Grade: disassembly + capture.*
 
-### Where a monster's `+4` category comes from
+<a id="where-a-monsters-4-category-comes-from"></a>
+
+### Source of a monster's `+4` category
 
 `FUN_800520F0` stores `7` at node `+0x80` of every seated monster (`0x8005225C`) and then `8` on the
 seats holding the formation's largest id when the formation mixes ids (`0x8005234C`); `FUN_800513F0`
@@ -416,7 +447,9 @@ stores `7` on each party node (`0x80051548`). The summon seat's node has no such
 battle state against `monster_sound_category`: the only disagreement is
 `v0_1_battle_loading_tetsu`, whose loader has not reached the store. *Grade: disassembly + capture.*
 
-### Where Glare's landing cue sits
+<a id="where-glares-landing-cue-sits"></a>
+
+### Glare's landing cue
 
 *Status:* resolved - grade `disassembly` (the id and the arm), `capture` (one landed roll)
 
@@ -425,7 +458,9 @@ PROT 0940's `0x3C` arm 2 counts out at `0x801F6F30`, rolls the Stone test (`0x80
 steps to arm 3. Ring id `0x290`. The port rolls on that pass, not at the band's closing seam. See
 [the cast module page](../../subsystems/cast-module.md).
 
-### Why `son_field_door_hop`'s records hold two `0x201` voices
+<a id="why-son_field_door_hops-records-hold-two-0x201-voices"></a>
+
+### The two `0x201` voices in `son_field_door_hop`
 
 *Status:* resolved - grade `capture` (the ring writers and the records over time), `disassembly`
 of the disc's sample flags (the voice length)
@@ -445,7 +480,9 @@ after its key-on, varying period to period. A second part spawns `175` vsyncs pa
 two streams `11` vsyncs apart, past the sweep's listening window. So the sweep's `ambient` miss
 on this state is the capture's `ENVX`, not the engine.
 
-### What sounds at the end of Zenoir's cast?
+<a id="what-sounds-at-the-end-of-zenoirs-cast"></a>
+
+### Sound at the end of Zenoir's cast
 
 *Status:* resolved - grade `capture` (the ring and the seats frame by frame), `disassembly` (the show loop)
 
@@ -464,63 +501,49 @@ land a few vsyncs later than retail's because the module's arms run on the port'
 `4` where retail's alternates `3` and `4`. See
 [the cast module page](../../subsystems/cast-module/notes-seru-late.md#prot-0908-zenoir).
 
-### When does a ring cue sound against the frame that pushed it?
+<a id="when-does-a-ring-cue-sound-against-the-frame-that-pushed-it"></a>
+
+### Ring cue timing against the frame that queued it
 
 *Status:* resolved - grade `disassembly` (the frame driver's order) + `capture` (frame-stepped key-ons)
 
-**Answer.** A ring cue keys where the frame that pushed it ends - one frame step after the vsync its slot first shows the id - and so one frame step *ahead* of that frame's picture. The cast channel's per-arm residual is a term of the comparison, not a cue the player hears late. The measurement behind it:
+**Answer.** A ring cue keys where the frame that queued it ends. That is one frame step after the vsync its slot first shows the id, and one frame step *ahead* of that frame's picture. The port keys the cue on the tick whose picture it presents, so it is one step from retail's order. The remaining per-arm difference on the cast channel comes from the comparison and is not a delay the player hears.
 
-Frame-stepped under mednafen, a battle cue's voices key one game frame after the vsync its
-ring slot first shows the id: `zeto_big_wave_mid_cast` at step `4` (pushes at `351`, `391`,
-`399`, `407`, `419`, `483`, voices keyed at `355`, `395`, `403`, `411`, `423`, `487`) and
-`zenoir_summon_mid_cast` at step `3` (`778` to `781`); `son_field_door_hop`'s field part keys
-two vsyncs after its store at step `2`. Retail's mode handler runs the ager `FUN_8001698C`, the
-frame body `FUN_80016444`, then `FUN_80016B6C`, which drains at its head and paces the vsync
-wait after (`0x8001702C..0x80017068`), so a cue keys where the frame's work ends. The port
-drains on the tick that opens the frame, which puts the cast channel's cues up to a frame step
-early (Big Wave's party reactions, the reading the [cast channel](../../subsystems/audio/pcm.md#the-cast-channel)
-gave as four vsyncs). The recordings put the onset a whole frame step after the push (Big
-Wave's first cue `3.9` vsyncs after the engine's, which pushes on retail's vsync), so the lag is
-the step, not `step - 1`. Holding the key-on a battle frame step leaves every cast row's median
-correlation where it was and lowers the tenth percentile on Swordie (`0.77` to `0.33`), Zenoir
-(`0.68` to `0.33`), Theeder and Guilty Cross, raising it only on Big Wave:
-the port's battle step is its cost model's, `2` through Big Wave's reactions where retail runs
-`4`, and `4` through Zenoir's kill phase where retail alternates `3` and `4`, so a lag on the
-port's step moves half the cues the wrong way. It is not ported. What closes it: the battle
-frame step itself on those arms (the cost ring's table), after which the lag is the step.
-The step byte is not always the frame's length either: on the PCSX-Redux film of Gaza's Neo
-Star Slash (`gaza2_card_pre_neo_star_slash`) capture phase 3 holds the step byte `4` and the
-cost at its `700` clamp while the frames take `6` vsyncs rising to `15` (`48` frames in
-`583` vsyncs, the frame counter `gp+0x480`), so a frame that overruns its step delays its
-cues by the overrun as well; the engine runs the same phase in `240` ticks.
-Held on the port's own step from the arms' current cost rows, the same run reads Big Wave's
-tenth percentile `0.478` to `0.522`, Zenoir's `0.682` to `0.329`, Swordie's `0.774` to
-`0.332` and Theeder's `0.342` to `0.308`, the medians unmoved: the table still names a step
-retail does not run through the kill phases.
+**Retail's order.** The mode handler runs the ager `FUN_8001698C`, the frame body `FUN_80016444`, then `FUN_80016B6C` (`0x8001702C..0x80017068`), which does the following:
 
-The lag is not a sound-against-picture offset the port owes, and holding the cue alone would
-create one. `FUN_80016B6C` drains the ring at its head (`0x80016BF8`), then waits out the frame
-(`jal 0x8005FB84` at `0x80017088` / `0x800171C0`), and only after the wait swaps the display and
-draws the ordering table the frame built (`0x80017230`, `0x80017254`, `DrawOTag` at `0x80017288`),
-into the buffer the *next* frame's swap shows. So retail keys frame `N`'s cue at the end of `N`
-and shows `N`'s picture at the end of `N + 1`: the sound leads its picture by one frame step. The
-port presents a tick's picture and keys its cues on that tick. A cue held one step would trail its
-picture by a step, two steps from retail's order, where the unheld cue is one step from it. The
-cast channel's residual is therefore a term of the comparison (its one offset per cast cannot
-absorb a step that changes arm by arm), not a cue the player hears late. What would still close
-the number: the cast render delaying each ring cue by retail's step on that arm, in the oracle.
+1. Drains the ring at its head (`0x80016BF8`).
+2. Waits out the frame (`jal 0x8005FB84` at `0x80017088` / `0x800171C0`).
+3. Swaps the display and draws the ordering table the frame built (`0x80017230`, `0x80017254`, `DrawOTag` at `0x80017288`), into the buffer the *next* frame's swap shows.
 
-Where a frame's work ends well inside its step, the key sits at the work's end, not the step's: the
-pacer reads the frame's time after the drain (`jal 0x800173BC` at `0x8001703C`) and stores it to
-`DAT_80084098`, and on the steal's step-`2` and step-`3` frames that time is `1.3..2.7` vsyncs. Big
-Wave's whole-step onset was read on step-`4` frames, the clamp's rung, where the recorded time names
-no point short of the step. The cast render
-holds each batch to the vsync of the frame's recorded time where its step track carries one
-([a ring cue keys on the vsync its drain ran in](../../subsystems/audio/pcm-drive.md#a-ring-cue-keys-on-the-vsync-its-drain-ran-in)).
+Retail therefore keys frame `N`'s cue at the end of `N` and shows `N`'s picture at the end of `N + 1`.
 
-What is left is the oracle's, not the game's: a cast render that delays each ring cue by retail's step on that arm. The `cast_steps` channel, which runs the cast on a recording's own steps, does that ([a ring cue keys at its frame's end](../../subsystems/audio/pcm-cast.md#a-ring-cue-keys-at-its-frames-end)); `cast`, on the engine's steps, does not.
+**Measured key-ons.** Frame-stepped under mednafen, a battle cue's voices key one game frame after the vsync its ring slot first shows the id:
 
-### No script changes the BGM word inside a swap's read
+| State | Step | Slot written | Voices keyed |
+|---|---|---|---|
+| `zeto_big_wave_mid_cast` | `4` | `351`, `391`, `399`, `407`, `419`, `483` | `355`, `395`, `403`, `411`, `423`, `487` |
+| `zenoir_summon_mid_cast` | `3` | `778` | `781` |
+| `son_field_door_hop`, the field part | `2` | - | two vsyncs after its store |
+
+Big Wave's first cue keys `3.9` vsyncs after the engine's, which queues it on retail's vsync, so the lag is the whole step and not `step - 1`. The [cast channel](../../subsystems/audio/pcm-cast.md#the-cast-channel) read the same difference as four vsyncs on Big Wave's party reactions.
+
+Where a frame's work ends well inside its step, the key is at the end of the work. The pacer reads the frame's time after the drain (`jal 0x800173BC` at `0x8001703C`) and stores it to `DAT_80084098`, and on the steal's step-`2` and step-`3` frames that time is `1.3..2.7` vsyncs. Big Wave's whole-step lag was read on step-`4` frames, where the recorded time is clamped and names no point short of the step. A frame can also overrun its step and delay its cues by the overrun. On the PCSX-Redux film of Gaza's Neo Star Slash (`gaza2_card_pre_neo_star_slash`) capture phase 3 holds the step byte `4` and the cost at its `700` clamp while the frames take `6` vsyncs rising to `15` (`48` frames in `583` vsyncs, by the frame counter `gp+0x480`). The engine runs the same phase in `240` ticks.
+
+**Why the port does not delay the cue.** Holding a cue one step would put it a step behind its picture, two steps from retail's order. It would also use the port's own step, which differs from retail's on the arms concerned: `2` through Big Wave's reactions where retail runs `4`, and `4` through Zenoir's kill phase where retail alternates `3` and `4`. Tried on the port's step, the delay leaves every cast row's median correlation unchanged and lowers the tenth percentile on most of them:
+
+| Cast | Tenth percentile, cue not held | Held, first trial | Held, on the arms' current cost rows |
+|---|---|---|---|
+| Big Wave | `0.478` | higher | `0.522` |
+| Swordie | `0.774` | `0.33` | `0.332` |
+| Zenoir | `0.682` | `0.33` | `0.329` |
+| Theeder | `0.342` | lower | `0.308` |
+| Guilty Cross | - | lower | - |
+
+**What the comparison does instead.** The cast render holds each batch to the vsync of the frame's recorded time where its step track carries one ([ring cue timing](../../subsystems/audio/pcm-drive.md#a-ring-cue-keys-on-the-vsync-its-drain-ran-in)). The `cast_steps` channel, which runs the cast on a recording's own steps, delays each cue by retail's step on that arm ([ring cue timing](../../subsystems/audio/pcm-cast.md#a-ring-cue-keys-at-its-frames-end)). The `cast` channel, on the engine's steps, does not.
+
+<a id="no-script-changes-the-bgm-word-inside-a-swaps-read"></a>
+
+### The BGM word during a track swap's read
 
 The swap poller's stage 6 latches the requested index of its own call
 (`0x800247B4..0x800247C4`), so a sub-op `1` that changes the word after stage 2's
@@ -541,7 +564,9 @@ or more on inside the `66`-vsync read (`autorun_bgm_swap_latency.lua`: stage 6 a
 scripts). The walk cannot see two records each starting a track as separate
 contexts; no such pair is known.
 
-### What clears the drive word before a clip ends
+<a id="what-clears-the-drive-word-before-a-clip-ends"></a>
+
+### The drive word before a clip ends
 
 `0x8007BC20` reads `2` while a one-shot plays: the starter `FUN_8003D53C` stores it
 (`0x8003D65C`) and the read callback's stop `FUN_8003EE00` zeroes it once the read
@@ -577,20 +602,22 @@ separated, and the port holds `dur`. Grade `disassembly` + `capture`. Port:
 `World::tick_sideband_token`.
 
 
-### How long does a summon's seek hold its voice?
+<a id="how-long-does-a-summons-seek-hold-its-voice"></a>
+
+### Voice delay from a summon's seek
 
 *Status:* resolved (on mednafen; the order by disassembly) - grade `disassembly` + `capture`
 
-**Answer.** Two seeks stand ahead of a summon's head cue, in an order the disassembly fixes: the
+**Answer.** Two seeks are ahead of a summon's head cue, in an order the disassembly fixes: the
 battle's seek-ahead selector `FUN_8004DA00` sends the drive to the caster's file once the
 side-band stage `ctx[+0x276]` drops, and the module's seek arm polls the stage, then seeks to its
 clip file with `FUN_8003EAE4` (`FUN_8005C160(2, ...)`, the `CdlSetloc`, then
 `FUN_8005C034(0x15, ...)`, `CdlSeekL`, `0x8003EB50..0x8003EB6C`) and polls it on a later arm with
 `FUN_8003F2B8(1)`, a bare `CdSync(1)` against `CdlComplete` (`jal 0x8005BE8C` at `0x8003F2FC`). No
-constant stands between them, so the hold is the drive's answer to the seek. Frame-stepped under
-mednafen (`scripts/mednafen/drive-timeline.py`), every seek of the five summon states fits one law,
+constant is between them, so the hold is the drive's answer to the seek. Frame-stepped under
+mednafen (`scripts/mednafen/drive-timeline.py`), every seek of the five summon states fits one rule,
 `0.3` s plus a full-disc traverse a second, plus two vsyncs of logical seek, and the port runs it
-([the drive holds a summon's voice](../../subsystems/audio/pcm-drive.md#the-drive-holds-a-summons-voice),
+([the seek before a summon's voice](../../subsystems/audio/pcm-drive.md#the-drive-holds-a-summons-voice),
 `battle_cd_drive`). On it the cast channel places Theeder's, Swordie's, Gizam's, Nighto's and Orb's
 voices within `3` vsyncs of mednafen's, and their arms within `2`
 ([both clocks, arm by arm](../../subsystems/audio/pcm-drive-late.md#where-a-voices-lateness-sits)). The `6.5` to `7.8`
@@ -602,17 +629,19 @@ band is retail's: a PCSX-Redux film of Theeder from `theeder_pre_cast_vs_gobu_go
 
 PCSX-Redux is not a second drive model. Its `CdlSeekL` / `CdlSeekP` (`src/core/cdrom.cc`) complete
 after `0x800` CPU cycles when the previous seek has finished and four sectors' read time otherwise,
-whatever the distance, so its module poll waits `4` vsyncs where mednafen's law holds `22` (Nova,
+whatever the distance, so its module poll waits `4` vsyncs where mednafen's rule holds `22` (Nova,
 Freed) to `30` (Orb); mednafen's seek grows with the distance (`CalcSeekTime`). On Theeder the
-two read arm 1's hold `1` vsync against `32`. The port keeps mednafen's law, its one model of a
-drive. No console has been timed: a console's seek is the one number that would move the law, and
+two read arm 1's hold `1` vsync against `32`. The port keeps mednafen's rule, its one model of a
+drive. No console has been timed: a console's seek is the one number that would move the rule, and
 neither emulator is evidence about it, as for [a clip's start](#threads).
 
-### Does the score's calc run once a vsync across a summon?
+<a id="does-the-scores-calc-run-once-a-vsync-across-a-summon"></a>
+
+### Score calc rate during a summon
 
 *Status:* resolved - grade `capture` (mednafen, frame by frame) + `disassembly` (the lock)
 
-No: it loses a vsync whenever the vblank lands inside a cue key-on. `SsSeqCalc`
+The calc runs once a vsync except when the vblank lands inside a cue key-on, which costs it that vsync. `SsSeqCalc`
 (`FUN_80062F98`) opens on the lock `0x801CD2B4`: set, it returns at once (`beq v0,v1,0x800631D8`
 at `0x80062FCC`), so that vsync runs neither the flush `FUN_80065BAC` nor any score event, and no
 later call makes it up. The one-shot cue key-on `FUN_80065034`, which the ring drainer runs from
@@ -638,11 +667,44 @@ vsync the level moves, as `FUN_8002657C` does, against the port's `Sequencer::se
 over track `2013` with ramps down to `0`, `60` and `90` every note keys on the same vsync on both
 sides.
 
-### Where in its vsync does the score's calc run?
+<a id="what-keyed-theeders-held-notes-apart"></a>
 
-*Status:* resolved (the place and which vsyncs' law; the vsyncs themselves are not predictable) - grade `disassembly` (the chain) + `capture` (PCSX-Redux cycle stamps, mednafen recordings)
+### Theeder's held notes
 
-At one of two places. `SsSeqCalc` is chained onto interrupt `0` behind libetc's vsync handler
+*Status:* resolved (one lost calc) - grade `capture` (the state's SPU against the replay's) + `disassembly` (the lock)
+
+`theeder_summon_mid_cast` holds nine score voices. A replay of track `2013` from its top,
+stopped where the state's sequencer is, holds the same nine, and seven of them are
+`771` to `777` samples ahead of the state's, the render's own lead. The two others are the pad's
+low notes (tone `0x8008`, pitches `0x272` and `0x1A2`), keyed together `813` vsyncs before the
+state, and they differ from that lead by a vsync. The seven were all keyed in the last `97` vsyncs.
+
+One calc lost between the two keyings explains this. The score's clock stops for a vsync while the
+voices already sounding play on, and every later note comes a vsync late.
+Replayed with one calc lost anywhere from `810` to `99` vsyncs back
+(`legaia-engine pcm-retail --pass 0 --verbose --lost-calc N`), all nine voices stand `771` to `781`
+samples ahead. Lost before the two low notes, the two stay off; lost at `95`, two of
+the later seven go off instead. With it the plain track render's median correlation against the
+recording rises from `0.455` to `0.621`, the rest being the duck and the cast, which that
+render has not got.
+
+The loss is the one [the calc's lock](#does-the-scores-calc-run-once-a-vsync-across-a-summon)
+makes: a vblank inside a cue's key-on. Which cue of the fight's last `13` seconds took it is the
+emulated frame's CPU time, which no state carries. The cast channel stands the
+replay's held voices on the state's, so the row does not need it
+([the held notes](../../subsystems/audio/pcm-cast.md#the-cast-channel-seats-the-scores-held-notes)).
+
+The reading it replaces took each note's age from its voice's place in the tone. The pad loops
+every `666` blocks, so an age read that way is good only to a loop
+([falsified](../re-do-not-re-walk/audio.md#one-note-of-theeders-score-was-not-keyed-late-on-its-own)).
+
+<a id="where-in-its-vsync-does-the-scores-calc-run"></a>
+
+### Score calc position within the vsync
+
+*Status:* resolved (the place and which vsyncs' rule; the vsyncs themselves are not predictable) - grade `disassembly` (the chain) + `capture` (PCSX-Redux cycle stamps, mednafen recordings)
+
+The calc runs at one of two points in a vsync. `SsSeqCalc` is chained onto interrupt `0` behind libetc's vsync handler
 (`FUN_80062D98`: `FUN_80060550`, then the word `0x8007A910`), and libetc's dispatcher
 `FUN_8005FFFC` services pending bits in a loop. A vblank that enters through the exception vector
 reaches the chain `16.6`k cycles in on PCSX-Redux, behind the BIOS's handlers; a vblank that lands
@@ -650,7 +712,7 @@ while the dispatcher is already looping on a CD interrupt is taken there within 
 second happens only while a CD-XA clip plays, on about half its vsyncs in a Theeder cast, and on
 mednafen it keys that vsync's notes about `31` samples ahead: the nine early flushes of
 `zora_glare_petrify_pre`'s `cast` row, not a vsync of tick phase
-([the calc's place in the vblank](../../subsystems/audio/pcm-cast-core.md#the-calcs-place-in-the-vblank)). Which
+([the sequencer's point in the vblank](../../subsystems/audio/pcm-cast-core.md#the-calcs-place-in-the-vblank)). Which
 vsyncs is whether the vblank asserts inside a CD poll's service: a mednafen state stepped frame
 by frame shows it on every early flush of Glare's and Theeder's casts and on none of the on-time
 ones. The polls' phase against the vblank is independent from one vsync to the next (about `.28`

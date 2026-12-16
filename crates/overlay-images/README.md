@@ -4,17 +4,17 @@ Code images: how a PROT entry is recognised as MIPS code, which entry each
 loader picks and where it loads, and how a slot-B cast / summon module image
 is laid out.
 
-## The rule
+## Scope
 
-This crate describes **the image**; [`legaia-game-tables`](../game-tables/README.md)
-decodes **the data tables found in an image**, whether that image is
+This crate describes the overlay image; [`legaia-game-tables`](../game-tables/README.md)
+decodes the data tables found in an image, whether that image is
 `SCUS_942.54` or an overlay. The dependency runs one way: `legaia-game-tables`
 takes an overlay's PROT index, load base and window bounds from here, and
 nothing here names a table. A band format that is part of the slot-B module
 layout stays here even though it yields records, because the layout and the
 band reader call each other.
 
-## What lives here
+## Contents
 
 | Module | Covers |
 |---|---|

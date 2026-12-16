@@ -52,7 +52,9 @@ the pointer table `0x80075DB0`, CLUT 7, multi-line at pitch `0xE`) from
 `(WX, WY+0xE)`; "MP Used" (CLUT 4) at `(WX+0x18, WY+0x2A)` with the 3-digit
 discounted cost at `WX+0x74` in the same green.
 
-## The two target flows
+<a id="the-two-target-flows"></a>
+
+## Target flows
 
 A confirmed spell's stats `+2` byte picks the flow: bit `0x20` set -> the
 no-pick **group** flow (`0x10`, `FUN_801D9280`; window 14 with the hand on every row, confirm
@@ -73,7 +75,9 @@ flow nor the list build reads the caster's HP: a KO'd member with MP casts.
 `crates/retail-exec/tests/spell_screens.rs` steps all four sub-screens against
 `engine-menus::spell_menu` frame by frame.
 
-## Menu-cast spell leveling + the window-7 notice
+<a id="menu-cast-spell-leveling--the-window-7-notice"></a>
+
+## Spell levelling from the menu
 
 Casting a heal from the menu trains the spell with the same counter the battle
 path uses. Both cast flows run the SCUS effect applier `FUN_800402F4` (dump
@@ -115,14 +119,14 @@ path uses. Both cast flows run the SCUS effect applier `FUN_800402F4` (dump
   `0xC3`, the expander's spell-name token (its arm reads the spell table's
   `name_ptr`, `0x800754C8 + id*12 + 8`), so the line is the spell's raw name -
   element plate escape first - followed by the sentence's own text.
-- **The notice is a framed window.** Window 7, like window 8 (the Items
+- The notice is a framed window. Window 7, like window 8 (the Items
   screen's art-learned notice, opened by `0x801E4C60`), opens through the
   widget VM's `[open window N]` script, and an opened descriptor window is
   framed like every other menu window. Both hosts frame it
   (`legaia_engine_ui::pause_menu::menu_notice_chrome`, gated on the same
   painter check as the text, so a frame never stands around a notice whose
   text cannot draw).
-- **The notice opens over its own screen.** The apply sub-screen raises it
+- The screen that raised the notice stays open under it. The apply sub-screen raises it
   from inside its phase machine (`FUN_801D8308` opens window 8 at
   `0x801D8560` and parks in phase 4; `FUN_801D9594` opens window 7 at
   `0x801D97C8` and parks in phase 3), stalls on the confirm | cancel masks,
@@ -138,7 +142,7 @@ path uses. Both cast flows run the SCUS effect applier `FUN_800402F4` (dump
   `pause_menu::occlude_under_menu_notices` drops the screen's glyphs inside
   the notice's frame.
 
-**Port of the Magic screen.** `engine-menus::spell_menu::SpellMenuSession`
+Port of the Magic screen. `engine-menus::spell_menu::SpellMenuSession`
 (`CharSelect` = caster focus, `SpellSelect` = list focus, `GroupConfirm` for
 the group flow via `spell_targets_group` over
 `SpellTarget::retail_target_flag_bits`), projected by

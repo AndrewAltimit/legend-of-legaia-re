@@ -105,7 +105,7 @@ impl LegaiaRuntime {
         // shadows project through the same field-FX view either way.
         self.fx_depth_affine = Some(fx.depth_affine());
         let lit = self.options_state.enhanced_lighting;
-        let cutscene = self.drawn_cutscene_view();
+        let cutscene = self.frame_cutscene_view(self.field_pass_box());
         self.host_view_at(self.field_pass_box())
             .map(|v| {
                 let mut prims = v.fog_prims_spanning(
@@ -154,23 +154,29 @@ impl LegaiaRuntime {
 }
 
 impl LegaiaRuntime {
-    /// The glided scripted shot the page last drew through
-    /// ([`Self::play_camera_vp`]'s resolved frame), while a timeline still
-    /// owns the camera; `None` otherwise. The screen passes retail draws
-    /// under the frame's GTE camera (drop shadows, light pools, move strips)
-    /// project through it, the native window's `frame_cutscene_view`. Read
-    /// from the last drawn frame because the glide is a per-frame step the
-    /// page's camera export owns; a query must not advance it.
-    pub(crate) fn drawn_cutscene_view(
+    /// The scripted shot this frame draws through, while a timeline owns the
+    /// camera; `None` otherwise - the native window's `frame_cutscene_view`.
+    /// The passes retail draws under the frame's GTE camera (drop shadows,
+    /// light pools, move strips, fog sheets) project through it. A query: the
+    /// glide steps in the world tick, so it reads the same before the draw
+    /// ([`Self::resolve_camera_frame`]) as in it. Projecting through the shot
+    /// of the frame before left a shadow where it stood for a frame at a cut.
+    pub(crate) fn frame_cutscene_view(
         &self,
+        scene_box: ([f32; 3], [f32; 3]),
     ) -> Option<legaia_engine_camera::psx_camera::FieldCameraView> {
         if !self.cutscene_owns_frame() {
             return None;
         }
-        match self.engine_camera {
-            Some((_, legaia_engine_field::camera_frame::FieldCameraFrame::Cutscene(v))) => Some(v),
-            _ => None,
-        }
+        let target = self.host_view_at(scene_box)?.scripted_target();
+        let (host, camera) = self.scene_host.host_cam()?;
+        // The smooth camera's draw lead (`camera_view::camera_present_lead`):
+        // the frame draws an in-flight glide a vsync further along each
+        // vsync; none off and on the vsync a game frame opens.
+        let lead = legaia_engine_world_views::camera_view::camera_present_lead(&host.world, camera);
+        Some(legaia_engine_field::frame_step::scripted_view_led(
+            camera, target, lead,
+        ))
     }
 
     /// This tick's actor drop shadows (retail's `FUN_8001C394` blob) as
@@ -181,7 +187,7 @@ impl LegaiaRuntime {
     /// on the menu-glyph atlas page `(960, 256)`, resident in the field VRAM
     /// through the boot system-UI underlay.
     pub(crate) fn field_drop_shadow_prims(&self) -> Vec<ScreenPrim> {
-        let cutscene = self.drawn_cutscene_view();
+        let cutscene = self.frame_cutscene_view(self.field_pass_box());
         // Native's gate: the shadow links per primitive on a PSX field frame
         // whose meshes link (`field_view_window::field_prim_link_order_under`).
         let psx = self.psx_render();
@@ -217,7 +223,7 @@ impl LegaiaRuntime {
     /// `FUN_801D31B0`) as screen primitives - the shared pass both hosts draw
     /// (`legaia_engine_world_views::screen_passes::HostView::move_strip_prims`).
     pub(crate) fn tick_move_strip_prims(&mut self) -> Vec<ScreenPrim> {
-        let cutscene = self.drawn_cutscene_view();
+        let cutscene = self.frame_cutscene_view(self.field_pass_box());
         self.host_view_at(self.field_pass_box())
             .map(|v| v.move_strip_prims(cutscene))
             .unwrap_or_default()
@@ -227,7 +233,7 @@ impl LegaiaRuntime {
     /// pools) as screen primitives - the shared pass both hosts draw
     /// (`legaia_engine_world_views::screen_passes::HostView::light_prims`).
     pub(crate) fn field_light_prims(&self) -> Vec<ScreenPrim> {
-        let cutscene = self.drawn_cutscene_view();
+        let cutscene = self.frame_cutscene_view(self.field_pass_box());
         self.host_view_at(self.field_pass_box())
             .map(|v| v.light_prims(cutscene))
             .unwrap_or_default()

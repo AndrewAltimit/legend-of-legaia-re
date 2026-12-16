@@ -2,6 +2,8 @@
 
 Part of the [key function directory](../functions.md) - the conventions for reading these tables (bare hex = function entry, `0x`-prefixed = data / instruction, overlay-VA caveats) are on the [index page](../functions.md#how-to-use-this-page).
 
+Functions that play music, sound effects and voice: the game's own sound code and the PsyQ sound library (SsAPI / libspu) under it.
+
 ## Audio
 
 | Address | Role |
@@ -285,7 +287,7 @@ player (`FUN_800266E0` / `FUN_80026520`), copy the payload into the slot's
 staging buffer and open it with `SsSeqOpen` through `FUN_80026410`; `0x0C` the
 same open on the fixed record `0x800705AC`; `0x03` chunked `FUN_8002630C`
 transfer with a partial-budget split (returns the leftover); `0x04` raises the
-in-progress flag `gp+0x700`. Per-slot SEQ state lives in the 12-byte-stride
+in-progress flag `gp+0x700`. Per-slot SEQ state is in the 12-byte-stride
 table at `0x80091508` (the loaded flag at `+0xB` that `FUN_8001FF58` clears on
 release). Gated on the field/dual-mode flag `_DAT_8007B868`. No arm is a VRAM
 upload and none decodes LZS; every disc entry with a `pQES` score past offset 0

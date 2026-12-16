@@ -7,7 +7,7 @@ back, and nothing is uploaded - the same "user supplies the disc" model as
 the `legaia-patcher` CLI. Module by module, the exports are in
 [`docs/subsystems/browser-host.md`](../../docs/subsystems/browser-host.md#in-browser-rom-patcher-rom_patcher).
 
-## What lives here
+## Contents
 
 | Module | What it does |
 |---|---|
@@ -16,7 +16,7 @@ the `legaia-patcher` CLI. Module by module, the exports are in
 | `texture_pack` | Texture change packs: the user's replacement images, each keyed by the coordinates and a content fingerprint of the retail texture it replaces - never the retail pixels. |
 | `translate_workbench` | The in-browser language-pack editor over the user's own disc: one resident parsed disc, the working pack, the SCUS name planner and the retail dialog font. |
 
-## What it must not depend on
+## Dependency limits
 
 **No engine crate.** It sits outside the engine layer beside `patcher`, so
 `scripts/ci/check-crate-layering.py` fails if it ever names one. The disc

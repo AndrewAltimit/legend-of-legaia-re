@@ -7,7 +7,7 @@ Unity / VRChat world building. Free of wgpu, winit and cpal.
 The output carries Sony-derived asset data. It is user-generated and local,
 and must never be committed or redistributed.
 
-## What it produces
+## Output
 
 `glb_export` has one entry point per artifact family:
 
@@ -37,7 +37,7 @@ at scale 1) and renders a numbered contact sheet through
 ([`expansion-pack-maps.md`](../../docs/formats/expansion-pack-maps.md#the-mesh-catalog))
 in step with the disc; the sheet is local output like the rest.
 
-## Where it sits
+## Layering
 
 Above `engine-core`, beside the hosts' other shared layers. The mesh and
 transform kernels are `engine-scene::scene_assembly` and the glTF writers are

@@ -324,7 +324,12 @@ fn blend_out(in: VsOut, mode: u32) -> vec4<f32> {
         // The walked quad's pairs leave the last pixel of an odd span to
         // `getTextureTransColShade`, as the 3D pass's flat quads do
         // (`pcsx_odd_pixel`): its mode 0 is `(B >> 1) + ((t5 >> 1) * c8 >> 7)`.
-        if in.pkt_n == 4u && (in.flags & 4u) == 0u {
+        // An undithered Gouraud polygon takes it on every pixel.
+        if (in.flags & 4u) != 0u {
+            let f = min(pcsx_odd_pixel_foreground(t5, c8 / 128.0, mode), vec3<f32>(31.0));
+            return vec4<f32>(f * (8.0 / 255.0), 1.0);
+        }
+        if in.pkt_n == 4u {
             let p = vec2<i32>(floor(in.clip_pos.xy));
             if pcsx_span_odd_pixel(quad_walk_span(in.pkt_x, in.pkt_y, p.y), p.x) {
                 let f = min(pcsx_odd_pixel_foreground(t5, c8 / 128.0, mode), vec3<f32>(31.0));

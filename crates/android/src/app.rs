@@ -22,8 +22,9 @@ fn android_main(app: AndroidApp) {
     // process, so a second activity on a process that already ran one cannot
     // start the game (winit answers "EventLoop can't be recreated" and the
     // splash screen never clears). The activity ends the process when it is
-    // destroyed, so this is the fallback: end the process now, and the next
-    // launch starts clean, rather than hang.
+    // destroyed, and ends it again before a second onCreate reaches the
+    // native side, so this is the last fallback: end the process now, and
+    // the next launch starts clean, rather than hang.
     static STARTED: std::sync::atomic::AtomicBool = std::sync::atomic::AtomicBool::new(false);
     if STARTED.swap(true, std::sync::atomic::Ordering::SeqCst) {
         log::warn!("a second activity on a process that already ran the game: ending the process");
@@ -159,7 +160,15 @@ struct State {
 pub(crate) struct AndroidPlatform {
     app: AndroidApp,
     state: Mutex<State>,
+    /// `debug.legaia.state` as last read, and when: the windows ask every
+    /// frame, and a system property read each time was a measurable share
+    /// of the engine thread's own work for a switch only a test sets.
+    diag: Mutex<Option<(std::time::Instant, bool)>>,
 }
+
+/// How long a read of `debug.legaia.state` stands. The state lines it
+/// switches come at most every half second.
+const DIAG_READ_EVERY: std::time::Duration = std::time::Duration::from_millis(250);
 
 impl AndroidPlatform {
     fn new(app: AndroidApp) -> Self {
@@ -171,6 +180,7 @@ impl AndroidPlatform {
                 pick: PickState::Idle,
                 ..Default::default()
             }),
+            diag: Mutex::new(None),
         }
     }
 
@@ -583,7 +593,15 @@ impl Platform for AndroidPlatform {
     }
 
     fn diag(&self) -> bool {
-        property("debug.legaia.state") == "1"
+        let mut read = self.diag.lock().unwrap_or_else(|e| e.into_inner());
+        match *read {
+            Some((at, on)) if at.elapsed() < DIAG_READ_EVERY => on,
+            _ => {
+                let on = property("debug.legaia.state") == "1";
+                *read = Some((std::time::Instant::now(), on));
+                on
+            }
+        }
     }
 
     fn update_host(&self) -> Option<std::sync::Arc<dyn legaia_updater::Host>> {

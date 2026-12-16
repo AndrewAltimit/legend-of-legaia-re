@@ -50,13 +50,13 @@ pub struct PrimTarget {
 pub fn collect_prim_targets(tmd: &Tmd, buf: &[u8]) -> Vec<PrimTarget> {
     let mut out = Vec::new();
     for o in &tmd.objects {
-        let groups = crate::legaia_prims::iter_groups_lenient(
+        let groups = crate::legaia_prims::groups_lenient_iter(
             buf,
             o.primitives_byte_offset,
             o.primitives_byte_size,
         );
-        for g in &groups {
-            for p in &g.prims {
+        for g in groups {
+            for ref p in g.prims() {
                 if p.uvs.is_empty() {
                     continue;
                 }

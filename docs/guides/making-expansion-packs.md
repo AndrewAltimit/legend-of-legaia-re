@@ -1,118 +1,118 @@
 # Making an expansion pack
 
-A pack is a folder of TOML files, so any text editor makes one. The
-expansion workbench (the site page `tooling/expansion-workbench.html`,
-reference [`expansion-workbench.md`](../tooling/expansion-workbench.md))
-makes it easier: it reads your disc for the pickers, re-checks the pack
-after every edit, paints maps tile by tile and exports the shareable
-`.lxpack` - all in the browser, with nothing uploaded. Either way the result
-is the same files, and the same checks decide whether the engine will load
-it. The format is [`expansion-pack.md`](../formats/expansion-pack.md).
+An expansion pack adds maps, quests, monsters, cards and cutscenes to the
+port. It is a folder of TOML files, usually shared as a single `.lxpack`
+file. There are two ways to make one:
+
+- The expansion workbench, an editor that runs in the browser (the site page
+  `tooling/expansion-workbench.html`, reference
+  [`expansion-workbench.md`](../tooling/expansion-workbench.md)). It lists
+  your disc's monsters, items and scenes to pick from, checks the pack after
+  every edit and exports the `.lxpack`. Nothing is uploaded.
+- Any text editor, with the command-line tools to check and bundle the folder.
+
+Both produce the same files and use the same checks. The format is described
+in [`expansion-pack.md`](../formats/expansion-pack.md).
 
 The site page `guides/making-expansion-packs.html` mirrors this guide, with
 screenshots of the workbench.
 
 ## Your first expansion pack
 
-A walk through the workbench from nothing to a shared `.lxpack`: a small
-harbour map with a character who talks, a quest, a monster and a boss, a
-trading card, the checks, a play test and the export. It takes a disc image
-and a browser; nothing is installed.
+This walkthrough uses the workbench to make a small harbour map with a
+character who talks, a quest, a monster and a boss, and a trading card, then
+checks, plays and exports the pack. You need a disc image and a browser.
 
-1. **Start from the template.** Pick your disc, then **New pack ...**: give
-   the pack an id (`harbor_tales`) and a name, and start from the **minimal
-   template**. It holds one of everything a first pack wires together - a
-   monster made from a retail one, a fight of it, a line of dialogue, a
-   quest to win the fight, and an 11 x 6 map whose two trigger zones show
-   the line and start the fight. The checks panel on the right lists the
-   pack's three warnings (no description, authors or licence); the
-   Manifest tab fixes them.
+1. **Start from the template.** Pick your disc, then click *New pack ...*.
+   Give the pack an id (`harbor_tales`) and a name, and start from the
+   *minimal template*. The template has a monster based on one from the game,
+   a fight with it, a line of dialogue, a quest to win the fight, and an
+   11 x 6 map with two trigger zones: one shows the line, the other starts the
+   fight. The checks panel on the right lists three warnings (no description,
+   authors or licence), which you clear on the *Manifest* tab.
 2. **Place objects, paint the map and add a character.** A map opens in
-   **Place objects**, with the 3D view as the working surface and a palette
-   of pictures of your disc's objects along the bottom: click one, click the
-   ground to put it down, **R** turns it, **Esc** or a right click stops, and
-   a click on a placed object moves, turns, copies or deletes it. **+ New map**
-   starts from a small sample you can test-play at once. **Map settings** opens
-   the painter and the forms in a drawer: in its *Map settings* box pick a base
-   scene: the map borrows its textures, meshes
-   and characters, and the floor stays yours. Paint with the legend's
-   characters (`#` wall, `.` floor), then pick the **NPC** tool and click a
-   tile. The NPC's form picks its model from the base scene's characters,
-   its line (`welcome`) and its id (`harbor_master`, the key a quest's talk
-   objective names). The **Dialog** tab edits the line, with a check under
-   it that shows each text-box row as the game draws it.
-3. **Write a quest.** The **Quests** tab holds the template's quest: an
+   *Place objects*, with the 3D view above a palette of pictures of your disc's
+   objects. Click a picture, then click the ground to put the object down. `R`
+   turns it, and `Esc` or a right click stops placing. Click a placed object to
+   move, turn, copy or delete it. *+ New map* starts another map from a small
+   sample that you can test-play at once. *Map settings* opens the tile painter
+   and the map's forms in a drawer. In its *Map settings* box, pick a base
+   scene: the map uses that scene's textures, meshes and characters on your own
+   floor. Paint with the legend's characters (`#` wall, `.` floor), then pick
+   the *NPC* tool and click a tile. In the NPC's form, choose its model from the
+   base scene's characters, its line (`welcome`) and its id (`harbor_master`,
+   which a quest's talk objective refers to). The *Dialog* tab edits the line
+   and shows each text-box row as the game draws it.
+3. **Write a quest.** The *Quests* tab holds the template's quest: an
    objective (win `first_fight`), a reward (100 gold) and whether it starts
-   by itself. Add a talk objective on `harbor_master` and the quest asks
-   the player to speak to your NPC first.
-4. **Make a monster and a boss.** On the **Battle** tab a monster is a
-   retail one with new numbers: each stat is the base's, a value or a
-   multiplier, with the retail number beside it. **+ Boss** turns a
-   formation into a once-only boss fight with its own music, an intro and
-   outro cutscene and rewards; **Boss script** on its monster gives it
-   phases. **Fight in 3D** starts the fight in the preview.
-5. **Add a card.** The **Cards** tab's **+ Card** makes a trading card:
-   its four sides, element, rarity and portrait. Boosters, drops and a
-   dealer make it collectable.
-6. **Read the checks.** Rename the fight on the Battle tab and the quest's
-   objective and the map's trigger name a formation that is not there: two
-   errors. Every edit re-runs the validator with your disc
-   resolving each coordinate. A check names its file and field; clicking it
-   opens the tab, selects the item and focuses the field. A pack with an
-   error does not export. `F8` steps through the checks.
-7. **Play it.** **Play this map** opens the play page on the map the Maps tab
-   is on; while that tab is open, the next Play this map (or **Live**, every
-   edit) reloads the pack in place with the player where they stand, with
-   no fade to black between edits.
-   The 3D view is the map the way the engine builds it; **Fullscreen** (`F11`)
-   takes it edge to edge.
-8. **Export and share.** **Save .lxpack** writes the bundle (`Ctrl+S`).
-   Anyone with their own disc drops it on the play page or the launcher
-   ([installing-mods.md](installing-mods.md)), or passes it to the native
-   port with `--expansion`; [contributing-mods.md](contributing-mods.md) is
-   the checklist for sharing it. **Share** sets a cover,
-   compares against an older `.lxpack` for a changelog and a version bump,
-   downloads the editable sources as a zip and adds the pack to the play
-   page's library. The **Files** tab gives each TOML file on its own, for a
+   by itself. Add a talk objective on `harbor_master` to make the player speak
+   to your NPC first.
+4. **Make a monster and a boss.** On the *Battle* tab, a monster is one from
+   the game with new stats. Each stat keeps the original number, takes a new
+   value or takes a multiplier, with the original number shown beside it.
+   *+ Boss* turns a formation into a boss fight that happens once, with its own
+   music, an intro and outro cutscene and rewards. *Boss script* on its monster
+   adds phases. *Fight in 3D* starts the fight in the preview.
+5. **Add a card.** On the *Cards* tab, *+ Card* makes a trading card with four
+   sides, an element, a rarity and a portrait. Add boosters, drops or a dealer
+   so that players can collect it.
+6. **Read the checks.** The checks run after every edit, against your disc.
+   For example, if you rename the fight on the *Battle* tab, the quest's
+   objective and the map's trigger still use the old name, and two errors
+   appear. Each check names its file and field; click it to open the tab on
+   that field, or press `F8` to step through them. A pack with an error does
+   not export.
+7. **Play it.** *Play this map* opens the play page on the map you are editing.
+   While that page is open, clicking *Play this map* again reloads the pack in
+   place, without a fade and with the player where they stand. *Live* does the
+   same after every edit. The 3D view draws the map the way the engine builds
+   it, and *Fullscreen* (`F11`) enlarges it.
+8. **Export and share.** *Save .lxpack* (`Ctrl+S`) writes the pack file.
+   Anyone with their own disc can drop it on the play page or the launcher
+   ([installing-mods.md](installing-mods.md)), or pass it to the native
+   port with `--expansion`. [contributing-mods.md](contributing-mods.md) is
+   the checklist for sharing it. *Share* sets a cover image, compares the pack
+   with an older `.lxpack` to write a changelog and raise the version,
+   downloads the editable sources as a zip, and adds the pack to the play
+   page's library. The *Files* tab downloads each TOML file separately, for a
    pack kept as a folder.
 
-Every tab opens with a **?** to the format reference for the file it
-edits, and the section headings carry one for their section.
+Each tab and section heading has a *?* that links to the format reference for
+what it edits.
 
-## On the workbench
+<a id="on-the-workbench"></a>
 
-- **Pick your disc.** The workbench reads its monsters, items, scenes and
-  music for the pickers. Nothing is uploaded, and no name from the disc is
-  written into the pack: a picker writes the coordinate
-  (`{ kind = "monster", id = 109 }`), never the name beside it.
-- **Start from something.** Load the sample pack (the project's example
-  pack, written to learn from), a `.lxpack`, a pack folder of your own, or start a new
-  pack: empty, from the minimal template, or as a clone of the sample pack.
-- **Edit section by section.** One tab per file. Undo and redo cover the
-  whole pack; **Find** lists every place an id or a retail coordinate is
-  used.
-- **Lay out a map.** Paint tiles, place spawns, exits, trigger and
-  encounter zones, props and NPCs, and turn on **Heights** to see which
-  cells the floor slopes across. The detail layer under the painter dresses
-  the floor - decorations, scatter brushes, edge runs, decals, animated
-  materials, lights, fog and particles - each a list form whose tile fields
-  pick on the canvas. For an outdoor map, the **Terrain** box and the
-  **Sculpt** tool shape hills, ridges and a shoreline
+## Workbench features
+
+- **Disc data.** The workbench reads the monsters, items, scenes and music from
+  your disc for its pickers. A pack stores the number, such as
+  `{ kind = "monster", id = 109 }`, and no name from the disc.
+- **Starting points.** Load the sample pack (the project's example), a
+  `.lxpack` or a pack folder of your own, or start a new pack: empty, from the
+  minimal template, or as a copy of the sample pack.
+- **Editing.** There is one tab per file. Undo and redo cover the whole pack,
+  and *Find* lists every place an id or a disc number is used.
+- **Maps.** Paint tiles, and place spawns, exits, trigger and encounter zones,
+  props and NPCs. *Heights* shows which cells the floor slopes across. The
+  detail layer under the painter adds decorations, scatter brushes, edge runs,
+  decals, animated materials, lights, fog and particles. For an outdoor map,
+  the *Terrain* box and the *Sculpt* tool shape hills, ridges and a shoreline
   ([terrain](../formats/expansion-pack-maps.md#terrain)).
-- **See it in 3D.** The 3D preview rebuilds a moment after each edit, with
-  walls, zones, triggers, spawns and NPCs as see-through volumes; a click in
-  3D selects the tile in the painter.
+- **3D preview.** The preview rebuilds a moment after each edit. It shows walls,
+  zones, triggers, spawns and NPCs as see-through volumes, and clicking in it
+  selects the tile in the painter.
 
-The working pack autosaves in the browser, so closing the tab loses
-nothing. A file you did not edit exports as the bytes it was loaded from,
-comments included.
+The browser saves the pack as you work, so closing the tab loses nothing. A
+file you did not edit exports byte for byte as it was loaded, comments
+included.
 
-## By hand
+<a id="by-hand"></a>
 
-The smallest pack is a manifest (`pack.toml`): `id`, `name` and `version`
-are required, and a missing `description`, `authors` or `license` is a
-warning. Each section is a file of its own, and everything in
-it is optional:
+## Writing the files by hand
+
+The smallest pack is a manifest, `pack.toml`, with an `id`, a `name` and a
+`version`. Leaving out `description`, `authors` or `license` gives a warning.
+Every other part of a pack is optional and has its own file:
 
 | To add | Write | Reference |
 |---|---|---|
@@ -127,26 +127,31 @@ it is optional:
 
 Ids are lowercase `[a-z0-9_]` (cards and mode instances may use `-`),
 unique within their kind across the pack. A file under `assets/` must be a
-PNG, glTF, Ogg, WAV or text file - nothing taken from the disc
+PNG, glTF, Ogg, WAV or text file, and nothing in it may come from the disc
 ([the rule](../formats/expansion-pack.md#the-no-disc-bytes-rule)).
 
 ### UI layout
 
-A pack can rearrange the widescreen HUD: put a `ui_layout.toml` in its
-`assets/` folder. Under `[wide]` and `[wide_large]` (the *Wide* and *Wide
-Large* presets; *Original* is the PlayStation's layout and cannot be
-changed), each group you name - `battle`, `field_hud`, `dialogue`, `menu`,
-`shop` or `save` (the pause menu's Save and Load screen) - replaces the game's own rules for it; the groups you leave out keep
-theirs. A rule claims the screen elements whose centre lies in its `region`
-(`[x, y, w, h]` on the 320x240 picture) and places them by an anchor (`h`:
+A pack can rearrange the widescreen HUD with a `ui_layout.toml` in its
+`assets/` folder. The file has a section for each preset it changes: `[wide]`
+for *Wide* and `[wide_large]` for *Wide Large*. The *Original* preset is the
+PlayStation's layout and cannot be changed. Within a preset, rules are set per
+group: `battle`, `field_hud`, `dialogue`, `menu`, `shop` or `save` (the pause
+menu's Save and Load screen). A group you include replaces the port's own
+rules for it, and a group you leave out keeps them.
+
+A rule applies to the screen elements whose centre lies in its `region`
+(`[x, y, w, h]` on the 320x240 picture). It places them by an anchor (`h`:
 `left`, `centre`, `right`; `v`: `top`, `middle`, `bottom`), a `pull` toward
-the screen edge, an `offset` and a `scale`. The file is read when the pack
-loads; one with a misspelt preset or group name is reported in the log, with
-the line it is on, and left out. The same file works for a single session with
-`play-window --ui-layout-file`, which refuses to start on such a file. An
-unknown key inside a group or a rule does not stop the file loading: it has
-no effect, and the load log, `legaia-mod validate` and `asset expansion
-validate` name it as a warning (`wide_large.battle.rules[0].scal`). How the presets use the rules is in
+the screen edge, an `offset` and a `scale`.
+
+The file is read when the pack loads. If a preset or group name is misspelt,
+the log reports the line and the file is ignored. An unknown key inside a group
+or a rule has no effect; the load log, `legaia-mod validate` and `asset
+expansion validate` each report it as a warning, for example
+`wide_large.battle.rules[0].scal`. To try a layout for a single session, pass
+the file with `play-window --ui-layout-file`, which refuses to start if a name
+is misspelt. How the presets use the rules is in
 [the renderer notes](../subsystems/renderer-port/ui-layout-presets.md).
 
 | Key | Where | Default | Meaning |
@@ -188,31 +193,32 @@ asset expansion unbundle my-pack.lxpack -o my-pack-copy/
 asset expansion diff old.lxpack my-pack.lxpack [--changelog] [--json]   # what changed
 ```
 
-None of these reads a disc, so they range-check coordinates without
-confirming them; the engine and the workbench check them against a real
-disc. Play it with `legaia-engine play-window --disc <image> --expansion
-my-pack`, adding `--map <id>` to walk straight onto a map.
+These commands do not read a disc. They check that each disc number is in
+range, and the engine and the workbench check it against a real disc. To play
+the pack, run `legaia-engine play-window --disc <image> --expansion my-pack`,
+and add `--map <id>` to start on one of its maps.
 
-For a pack kept as text - written by hand or with a coding agent, with
-cutscenes as readable event scripts, `file:line` diagnostics, JSON Schemas
-and a headless run against your disc - use the
-[modding SDK](modding-sdk.md) (`legaia-mod`); it builds the same
-`.lxpack`.
+The [modding SDK](modding-sdk.md) (`legaia-mod`) is for packs kept as text. It
+writes cutscenes as readable event scripts, reports errors as `file:line`,
+provides JSON Schemas for editors, and can run the pack against your disc
+without a window. It builds the same `.lxpack`.
 
-## Things that catch people out
+<a id="things-that-catch-people-out"></a>
 
-- **One version of each base monster per fight.** A pack monster fights
-  under its base monster's id, so a formation cannot hold a pack variant
-  beside the retail monster it is built on.
-- **Four monsters at once.** A battle has four monster seats; more enemies
-  come in [waves](../formats/expansion-pack-battle.md#waves).
-- **Heights are corner heights.** A raised block of tiles slopes down along
-  its high-X and high-Z edges; the *Heights* overlay shows where
-  ([tiers](../formats/expansion-pack-maps.md#tiers-are-corner-heights)).
-- **An NPC needs a base scene with characters.** Its model is one of the
-  base scene's placements; a base scene with none is a check on the NPC.
-- **An entrance needs a free tile.** Pick a rectangle the retail walk
-  reaches and no retail door shares
+## Limits and common mistakes
+
+- A fight can hold only one version of each base monster. A pack monster uses
+  its base monster's id, so a formation cannot hold a pack variant beside the
+  original it is based on.
+- A battle has four monster positions. More enemies arrive in
+  [waves](../formats/expansion-pack-battle.md#waves).
+- Tile heights are set at tile corners, so a raised block of tiles slopes down
+  along its high-X and high-Z edges. The *Heights* overlay shows where
+  ([tiers](../formats/expansion-pack-maps.md#tiers-and-corner-heights)).
+- An NPC's model is one of the base scene's characters. If the base scene has
+  none, the checks report it on the NPC.
+- A pack's entrance needs a tile the player can walk to in the original game
+  and that no original door uses
   ([entrances](../formats/expansion-pack-maps.md#entrances)).
-- **Dialogue rows are short.** No retail text box wraps; keep a row within
+- The game's text boxes do not wrap. Keep each row of dialogue within
   36 characters.

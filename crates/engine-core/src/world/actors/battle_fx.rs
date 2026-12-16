@@ -600,9 +600,14 @@ impl World {
         };
         let mut seated = player.clone();
         let pose = seated.seat_cursor(cursor);
-        let morphs =
-            super::battle_anim::clip_morph_weights(&seated, actor.battle_clip_morphs.as_deref());
+        let morphs = super::battle_anim::clip_morph_weights(
+            &seated,
+            actor.battle_clip_morphs.as_deref(),
+            seated.cursor_sixteenths(),
+        );
         let frame = crate::world::BattleGhostFrame {
+            last_key: seated.last_key(),
+            ring_cursor: seated.ring_cursor(),
             morphs,
             pose,
             pos: [pos[0], template.pos[1], pos[1]],
@@ -870,15 +875,25 @@ impl World {
     /// whole cell along X and Z and the focus height along Y, the
     /// translation retail's render pass gives the grid alone
     /// (`battle_ground_grid::grid_focus_shift`). Both battle hosts draw the
-    /// grid under it.
-    pub fn battle_ground_grid_shift(&self) -> (i32, i32, i32) {
-        legaia_engine_battle_vm::battle_ground_grid::grid_focus_shift(self.battle_draw_pose().focus)
+    /// grid under it. At the GTE's precision it carries the part of a unit
+    /// that stands the grid on the translation word that pass loads
+    /// (`psx_camera::gte_shift_for_own_matrix`).
+    pub fn battle_ground_grid_shift(&self) -> [f32; 3] {
+        let pose = self.battle_draw_pose();
+        let (x, y, z) = legaia_engine_battle_vm::battle_ground_grid::grid_focus_shift(pose.focus);
+        legaia_engine_camera::psx_camera::gte_shift_for_own_matrix(
+            [pose.pitch, pose.yaw, pose.roll].map(|u| u / 4096.0 * std::f32::consts::TAU),
+            pose.tr,
+            pose.focus,
+            legaia_engine_camera::projection::BATTLE_WORLD_SCALE as i32,
+            [x, y, z],
+        )
     }
 
     /// The cells of the `GRID_CELLS`-square ground grid the emitter draws
     /// this frame under the draw pose: its two culls
     /// (`battle_ground_grid::cell_mask_shifted`) over the cells standing at
-    /// [`Self::battle_ground_grid_shift`]. `extra` is the widescreen stage
+    /// the focus shift. `extra` is the widescreen stage
     /// widening (`widescreen::stage_extra`), `0` at 4:3. The battle hosts'
     /// PSX-mode grid mask.
     pub fn battle_ground_cell_mask(&self, extra: i16) -> Vec<bool> {
@@ -954,6 +969,12 @@ impl World {
     ///   `ot + 0x8` and `ot + 0x1000`): the beams and the whole scene nearer
     ///   than entry `0x400` draw undithered, the far backdrop and the grid
     ///   dithered.
+    /// - **PROT 0916's light bands** (Aluru's blast, arms `0x11..=0x13`) end
+    ///   with `SetDrawMode(0, 0, 0x3F)` at the bands' own entry, the framing
+    ///   depth over eight (`clear a1` / `move a2,a1` / `li a3,0x3f` /
+    ///   `jal 0x80059010` at `0x801F810C..0x801F8128` and
+    ///   `0x801F84F4..0x801F8510`, linked at `ctx[+0x6D0] >> 3` through
+    ///   `jal 0x8003D2C4`): the bands and everything nearer draw undithered.
     /// - **A fade quad** (`FUN_80024EE4`) links `SetDrawMode(0, 0, abr << 5 | 0xE)`
     ///   at its quad's entry, its layer (`0x80024FAC..0x80024FDC`), so a
     ///   scene fade (Cross Beam's subtractive wash at `0x80`) undithers
@@ -965,7 +986,7 @@ impl World {
     /// of its own. A frame [`Self::frame_dither`] already draws undithered
     /// has no cut.
     ///
-    /// REF: FUN_801F726C, FUN_80024EE4, FUN_80059010
+    /// REF: FUN_801F726C, FUN_80024EE4, FUN_80059010, overlay_summon_aluru_0916_801f69f8
     pub fn battle_dither_cut(&self) -> Option<u32> {
         if self.mode != SceneMode::Battle || !self.frame_dither() {
             return None;
@@ -973,12 +994,15 @@ impl World {
         let beam = self
             .cross_beam_draw()
             .map(|_| legaia_render_kernels::cast_beam::CROSS_BEAM_BODY_OT);
+        let bands = self.aluru_band_draw().map(|_| {
+            legaia_render_kernels::cast_aluru::aluru_band_entry(self.battle.camera_frame_height)
+        });
         let fades = self
             .screen_fade_draws()
             .into_iter()
             .map(|(_, _, ot)| ot)
             .filter(|&ot| ot >= legaia_render_kernels::screen_prim::CHROME_OT_BUCKETS);
-        beam.into_iter().chain(fades).max()
+        beam.into_iter().chain(bands).chain(fades).max()
     }
 
     /// The backdrop pair's depth-cue weight this frame, `1.0 = 0x1000`, or
@@ -1000,6 +1024,25 @@ impl World {
     /// depth-cue weight on a capture's word (the records' `+0x78`).
     pub fn seat_battle_backdrop_cue(&mut self, weight: u16) {
         self.battle.backdrop_cue = weight;
+    }
+
+    /// Capture alignment (never in play): stand the battle on a displayed
+    /// frame drawn before the solo commit that raised `ctx[+0x243]`. That
+    /// commit's `FUN_8004E13C` writes the latch and the bystander dim in one
+    /// call (`sb v0,0x21c(v1)` at `0x8004E1B8`, `sb s0,0x243(v0)` at
+    /// `0x8004E2C0`), so the frame on screen had neither: the latch reads
+    /// down and every dimmed bystander reads `+0x21C == 0`. The flag is not
+    /// only the tint SM's arm: the tint pass inverts an outdoor stage's far
+    /// grey only on a body whose `+0x21C` is `0` (`lbu v0,0x21c(s1)` at
+    /// `0x8004ABB8`).
+    pub fn seat_battle_displayed_precommit(&mut self) {
+        use legaia_engine_battle_vm::battle_formulas::STATE_DIM;
+        self.battle_ctx.gauge_rearm_latch = 0;
+        for a in &mut self.actors {
+            if a.active && a.battle.render_flag == STATE_DIM {
+                a.battle.render_flag = 0;
+            }
+        }
     }
 
     /// The battle ambient base the ground grid is coloured from this frame,
@@ -1828,6 +1871,7 @@ impl World {
             return Some(TweenTarget {
                 frame0: None,
                 z_bias: 0,
+                kept_z: false,
             });
         }
         let z_bias = player.end_root_step();
@@ -1844,7 +1888,49 @@ impl World {
         // non-idle path only; the player also refuses a mismatched frame
         // for either seat, which a party table never produces.
         let frame0 = frame0.filter(|f| f.len() == player.part_count());
-        Some(TweenTarget { frame0, z_bias })
+        Some(TweenTarget {
+            frame0,
+            z_bias,
+            kept_z: true,
+        })
+    }
+
+    /// The pose an after-image ghost of `slot` draws from ring entry `f`.
+    ///
+    /// The walk `FUN_80049348` puts the ring's record and cursor back on the
+    /// node and decodes them again (`jal 0x80048A08` at `0x8004950C`, its
+    /// `FUN_8004998C`), so a cursor past its clip's last keyframe blends toward
+    /// the clip the actor has queued **now** (`lbu 0x1da` at `0x80049A98`), not
+    /// the one it had when the pass ran: a pass behind an art's commit, the
+    /// swing's last ghost holds its key where the pass before it had leaned
+    /// into the art.
+    // PORT: FUN_80049348 (the re-decode against the live queue)
+    pub fn battle_ghost_pose(
+        &self,
+        slot: usize,
+        f: &crate::world::BattleGhostFrame,
+    ) -> legaia_anm::PoseFrame {
+        let mut pose = f.pose.clone();
+        // Past the loop window the blend reads the record's window and the live
+        // loop counter `+0x21B` (`0x80049A30`, `0x80049A44`) the same way. A bone past the clip's parts keeps the
+        // pose the body held.
+        let player = self
+            .actors
+            .get(slot)
+            .and_then(|a| a.battle_animation.as_ref());
+        if let Some(live) = f.ring_cursor.and_then(|w| player?.window_end_pose(w)) {
+            for (out, bone) in pose.bone_outputs.iter_mut().zip(live.bone_outputs) {
+                *out = bone;
+            }
+        }
+        if let Some(key) = &f.last_key
+            && let Some(target) = self.battle_tween_target(slot)
+        {
+            for (out, bone) in pose.bone_outputs.iter_mut().zip(key.blend(&target)) {
+                *out = bone;
+            }
+        }
+        pose
     }
 
     /// Seat `slot`'s HP word `+0x14C` as the anim tick and the pose decoder
@@ -1915,6 +2001,7 @@ impl World {
                 .monster_catalog
                 .get(id)
                 .map_or(0, |d| i16::from(d.size_class) << 5),
+            None if i < usize::from(self.party.party_count) => self.battle_separation_radius(i),
             None => PARTY_BODY_RADIUS,
         }
     }

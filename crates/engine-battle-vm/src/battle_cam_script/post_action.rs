@@ -95,7 +95,8 @@ pub fn dead_target_yaw(target_facing: i32, phase_cursor: u8, f: ActionFraming) -
 pub const NODE_GONE_TR_Y: i32 = 0x400;
 
 /// A party seat's body radius `actor[+0x22C][+0x58]`: `0x280` for each of
-/// Vahn, Noa and Gala in the `noa_levelup_banner` save state.
+/// Vahn, Noa and Gala in the `noa_levelup_banner` save state. Terra's is
+/// `0x400` (`0x80051528..0x80051538`), which the host passes.
 pub const PARTY_BODY_RADIUS: i32 = 0x280;
 
 /// Case 8's **stand-off** arm (`0x801D6B9C..0x801D6BF8`): a dead target

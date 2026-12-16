@@ -2,7 +2,7 @@
 
 Part of [the RAM map](../memory-map.md): what each slot-A overlay keeps at `0x801CE818+`.
 
-Slot A is the per-mode code window. Every image below links at `0x801CE818` (the base the loader reads from `*DAT_8001038C`), the mode's INIT handler streams its PROT entry in with `FUN_8003EBE4`, and exactly one is resident at a time - the same VA is a dialog routine in the field and the battle state machine in battle. Images, extents and the modes that load them ([`boot.md`](../../subsystems/boot.md#game-mode-state-machine), [`static-overlay-pipeline.md`](../../tooling/static-overlay-pipeline.md)):
+Slot A is the per-mode code window. Every image below links at `0x801CE818` (the base the loader reads from `*DAT_8001038C`), the mode's INIT handler streams its PROT entry in with `FUN_8003EBE4`, and one is resident at a time, so the same VA is a dialog routine in the field and the battle state machine in battle. Images, extents and the modes that load them ([`boot.md`](../../subsystems/boot.md#game-mode-state-machine), [`static-overlay-pipeline.md`](../../tooling/static-overlay-pipeline.md)):
 
 | PROT | Extent | Image | Loaded by |
 |---|---|---|---|

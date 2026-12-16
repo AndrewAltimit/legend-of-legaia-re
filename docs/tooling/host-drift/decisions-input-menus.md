@@ -1,76 +1,75 @@
 # Host drift: hotkeys, controllers, camera and menus
 
-Part of [host drift](../host-drift.md): where host hotkeys, controllers, the camera, the title Continue screen, menus, shops and saves live.
+Part of [host drift](../host-drift.md): the decisions about hotkeys, controllers, the camera, the
+title's Continue screen, menus, shops and saves. Each table row names the one function that both
+hosts call.
 
 ## Host hotkeys
 
-The option, cheat and camera keys a play host binds outside the pad
-vocabulary (`F1`..`F9` except `F5`, `I`, `Y`, `T`, `R`) are one table,
-[`legaia_engine_session::hotkeys`](../../../crates/engine-session/src/hotkeys.rs).
-The native window's `option_key` resolves winit's `KeyCode` through it (the
-variant's `Debug` name is the `KeyboardEvent.code` string); the page's
-keydown asks `play_host_hotkey(event.code)`. Both refuse the field-only keys
-(`F3`, `T`, `R`) under a front-end screen through one rule,
-`HostHotkey::refused` over a `FrontEndScreens` each host fills field by field
-(logos, title, save select, pause menu, game over), so `T` / `R` never edit
-options behind a pause menu. Both make an options key's edit
-through `apply_options_hotkey` before persisting, so `I`, `F8`, `F9`, `T`,
-`R` and `F2` are one code path. A persisted write goes through
-`OptionsPins::persistable` on both hosts: the knobs a session pins (`--retail`
-or the page's retail box, `--no-volumetric-fog`) persist as they were before
-the pin, every other row with the session's edits. What a
-host adds is only what it holds alone: the window's renderer toggles, its
-diagnostic text rows and debug vantage; the page's checkboxes (mirrored from
-the stored option, or clicked for the keys that stand for a page control) and
-its HUD bar for `F1`, through `window.__playHotkeyActions`. The table's test
-holds every key off the bindable set, and a `SIM_PAIRS` row pins both sites
-to the shared calls.
+### The key table
 
-A press also owes the player a word. The native window shows a notice line
-after every hotkey (`toggle_notice`: `Ground fog: off`) and the refusal
-(`refused_notice`: `Camera distance: only while walking around`), which is
-all `F2`, `F7` and a refused `T` show, since the mute and the encounter switch
-change nothing else on screen. The page asks `play_host_hotkey_notice(id, page_state)` after the action (the options
-state read engine-side, the HUD bar, debug vantage and encounter box passed
-from the page) and `play_host_hotkey_refusal(code)` when the press was
-refused, and draws the line over the canvas's bottom-left corner as the
-window does. Its Controls card lists the table from `host_hotkeys_json`
-(`id`, `code`, `key`, `label`) rather than a second list, so a new hotkey
-names itself on both hosts. A second `SIM_PAIRS` row pins both Rust sites to
-the two notice kernels; the JavaScript half is pinned by
-`play_hotkeys::tests::the_page_shows_hotkey_notices`. The native window's
-`F12` panel (every hotkey with its current state) has no page twin beyond
-that list: the page's own controls show the state. The mute's control is the
-page's Sound button: `F2` sets the button from the stored option, and the
-button writes the option back through `set_audio_muted`, so the two never
-disagree and the button's state wins when a runtime comes up.
+The option, cheat and camera keys that a play host binds outside the pad's buttons (`F1`..`F9`
+except `F5`, `I`, `Y`, `T`, `R`) are one table,
+[`legaia_engine_session::hotkeys`](../../../crates/engine-session/src/hotkeys.rs). The native
+window's `option_key` resolves winit's `KeyCode` through it (the variant's `Debug` name is the
+`KeyboardEvent.code` string); the page's keydown asks `play_host_hotkey(event.code)`. Both refuse
+the field-only keys (`F3`, `T`, `R`) under a front-end screen through one rule,
+`HostHotkey::refused` over a `FrontEndScreens` each host fills field by field (logos, title, save
+select, pause menu, game over), so `T` / `R` never edit options behind a pause menu. Both make an
+options key's edit through `apply_options_hotkey` before persisting, so `I`, `F8`, `F9`, `T`, `R`
+and `F2` are one code path. A persisted write goes through `OptionsPins::persistable` on both
+hosts: the knobs a session pins (`--retail` or the page's retail box, `--no-volumetric-fog`)
+persist as they were before the pin, every other row with the session's edits. A host adds only
+what belongs to it: the window's renderer toggles, its diagnostic text rows and debug vantage; the
+page's checkboxes (mirrored from the stored option, or clicked for the keys that stand for a page
+control) and its HUD bar for `F1`, through `window.__playHotkeyActions`. The table's test holds
+every key off the bindable set, and a `SIM_PAIRS` row pins both sites to the shared calls.
 
-`Print Screen` (`HostHotkey::Screenshot`) is the one key both hosts also take
-on its release: Windows delivers that key's release alone, so each host shoots
-on the press, or on a release no press came before. The window captures the
-frame it presents (`window::player_screenshot`, the player's pictures folder);
-the page composites its GL canvas and the layers over it at the end of the
-drawn frame (`_savePlayerShot`) and downloads it. The window's `F12` panel
-leaves the row out: one more row overflows the stage at the disc font's
+### Notices
+
+Both hosts show a notice line after every hotkey. The native window shows the new state
+(`toggle_notice`: `Ground fog: off`) and the refusal (`refused_notice`:
+`Camera distance: only while walking around`), which is all `F2`, `F7` and a refused `T` show,
+since the mute and the encounter switch change nothing else on screen. The page asks
+`play_host_hotkey_notice(id, page_state)` after the action (the options state read engine-side,
+the HUD bar, debug vantage and encounter box passed from the page) and
+`play_host_hotkey_refusal(code)` when the press was refused, and draws the line over the canvas's
+bottom-left corner as the window does. Its Controls card lists the table from `host_hotkeys_json`
+(`id`, `code`, `key`, `label`) and not from a second list, so a new hotkey appears on both hosts.
+A second `SIM_PAIRS` row pins both Rust sites to the two notice kernels; the JavaScript half is
+pinned by `play_hotkeys::tests::the_page_shows_hotkey_notices`. The native window's `F12` panel
+(every hotkey with its current state) has no page twin beyond that list: the page's own controls
+show the state. The mute's control is the page's Sound button: `F2` sets the button from the
+stored option, and the button writes the option back through `set_audio_muted`, so the two always
+agree. When a runtime starts, it takes the button's state.
+
+### Screenshot key
+
+`Print Screen` (`HostHotkey::Screenshot`) is the only key that both hosts also take on its
+release. Windows delivers only the release of that key, so each host takes the screenshot on the
+press, or on a release with no press before it. The window captures the frame it presents
+(`window::player_screenshot`, the player's pictures folder); the page composites its GL canvas and
+the layers over it at the end of the drawn frame (`_savePlayerShot`) and downloads it. The
+window's `F12` panel leaves the row out: one more row overflows the stage at the disc font's
 metrics.
 
-The keys a room, the game modes and the cards take are outside the table, because
-each holds only while its screen or session is up, but they mean the same on both
-hosts. `NetPlay::room_key` is the room's table (`1`..`5` not bound to a pad button
-send a reaction, `Tab` and backquote flip the room screen, `T` on it starts a chat
-line, which on the page is its chat box), asked ahead of the hotkeys through
-`play_host_key`. Out of a room, backquote and backslash are the mode picker and the
-card menu, the window's `key_pack_modes` and `key_card_screen`. Pinned by `play_hotkeys::tests::the_page_takes_the_room_and_mode_keys`
-and the `engine-netplay` `keys` test.
+### Room, mode and card keys
+
+The keys of a netplay room, the game modes and the cards are outside the table, because each holds
+only while its screen or session is up, but they mean the same on both hosts. `NetPlay::room_key`
+is the room's table (`1`..`5` not bound to a pad button send a reaction, `Tab` and backquote flip
+the room screen, `T` on it starts a chat line, which on the page is its chat box), asked ahead of
+the hotkeys through `play_host_key`. Out of a room, backquote and backslash are the mode picker
+and the card menu, the window's `key_pack_modes` and `key_card_screen`. Pinned by
+`play_hotkeys::tests::the_page_takes_the_room_and_mode_keys` and the `engine-netplay` `keys` test.
 
 ## Controllers
 
 A gamepad binds physical buttons to PSX buttons through its own table,
-[`GamepadMapping`](../../../crates/engine-system/src/gamepad.rs), stored beside the
-keys in `Mapping::gamepad` (`legaia-input.toml` natively, `legaia.bindings` on
-the page) and rebound on the same Key Config screen. Its default is the W3C
-standard mapping; a browser pad without that mapping folds through the table's
-raw half.
+[`GamepadMapping`](../../../crates/engine-system/src/gamepad.rs), stored beside the keys in
+`Mapping::gamepad` (`legaia-input.toml` natively, `legaia.bindings` on the page) and rebound on
+the same Key Config screen. Its default is the W3C standard mapping; a browser pad without that
+mapping folds through the table's raw half.
 
 | Decision | Kernel | Native | Pages |
 |---|---|---|---|
@@ -84,35 +83,32 @@ raw half.
 | where the word lands | the tick's pad word | `gamepad_held`, ORed with the keyboard's held word each tick; a press since the last poll goes through `PadTapLatch` | `Gamepad:<Button>` entries in the `held` / `pulse` sets; on the minigames page an edge event naming its button through the key handlers |
 | rumble | `legaia_engine_system::rumble` over `World::rumble`, read through `BootSession::rumble_frame` (a `SIM_PAIRS` row) | `GamepadHost::set_rumble`: two endless gilrs force-feedback effects whose gains are the levels, once per redraw after its ticks | `legaiaSetRumble` (`pad-bindings.js`): a `dual-rumble` effect on every pad with a `vibrationActuator`, re-sent while a level holds |
 
-Pinned by `controller_input::a_rebound_button_and_the_stick_walk_like_the_keys`
-(disc-gated, the window's real frame path), `window::gamepad::table_tests`,
-`pad_bindings::tests::the_page_fold_is_the_shared_fold`, and the `controls`
-section of [`check-pages.mjs`](../../../scripts/ci/check-pages.mjs), which drives
-a stubbed `navigator.getGamepads` through a non-standard pad's hat, a second
-pad, the plug notices and a controller-made Key Config bind.
+Pinned by `controller_input::a_rebound_button_and_the_stick_walk_like_the_keys` (disc-gated, the
+window's real frame path), `window::gamepad::table_tests`,
+`pad_bindings::tests::the_page_fold_is_the_shared_fold`, and the `controls` section of
+[`check-pages.mjs`](../../../scripts/ci/check-pages.mjs), which drives a stubbed
+`navigator.getGamepads` through a non-standard pad's hat, a second pad, the plug notices and a
+controller-made Key Config bind.
 
-Scripted and headless native runs open no controller: the pad word there is
-the script's. Two native surfaces read the pad outside the tick's word and
-were keyboard-only until they took it:
+Scripted and headless native runs open no controller: the pad word there is the script's. Two
+native surfaces read the pad outside the tick's word:
 
-- the `--simple-dialogue` panel's option picker steps on the tick's bound pad
-  word (`OwnedDialogPanel::step_picker_pad`); the bits it owns stay hidden
-  from the world until released, so the committing confirm does not also
-  dismiss the reply;
-- the preview movie player (`play-str`, a `play-window` phase-1 movie) ends on
-  a controller press of retail's abort set (`cutscene::fmv_abort_edge`, the
-  button half of `fmv_skip_edge_hit`), as `Esc` ends it.
+- the `--simple-dialogue` panel's option picker steps on the tick's bound pad word
+  (`OwnedDialogPanel::step_picker_pad`); the world does not see the buttons it used until they are
+  released, so the press that confirms does not also dismiss the reply;
+- the preview movie player (`play-str`, a `play-window` phase-1 movie) ends on a controller press
+  of retail's abort set (`cutscene::fmv_abort_edge`, the button half of `fmv_skip_edge_hit`), as
+  `Esc` ends it.
 
 ## Camera
 
-One camera owner serves both hosts; a host without it differs at once in
-projection, in simulation and in the screens it can show (the case behind
-tier 8).
+Both hosts use one camera. A host with a camera of its own would differ in projection, in
+simulation and in the screens it can show, which is what tier 8 checks.
 
 | Decision | Kernel |
 |---|---|
 | retail GTE projection, cutscene glide, frame convention | `legaia_engine_camera::psx_camera` |
-| which camera owns the frame | `legaia_engine_world_views::camera_view::resolve_field_camera` + `frame_vp` (follow focus written back to `_DAT_80089118/20`) |
+| which camera draws the frame | `legaia_engine_world_views::camera_view::resolve_field_camera` + `frame_vp` (follow focus written back to `_DAT_80089118/20`) |
 | compass azimuth | `compass_azimuth_units` |
 | drag / wheel / double-click | `engine-field::camera::follow_knobs` |
 | `F3` debug orbit | `Camera::debug_orbit_by` (un-gated by cutscenes, field-only) |
@@ -126,32 +122,32 @@ tier 8).
 
 ## The title Continue screen
 
-Continue is hosted the same way on both play hosts: one
-`legaia_engine_session::ContinueScreen`, opened over the host's two card
-ports when the title picks the row, stepped once per tick on the raw pad
-edge. The step owns every rule the screen has - the refusal notice takes the
-pad first, the port read is answered off the ports, the block grid filters
-the edge (an empty-block Load is swallowed) before the session ticks, and a
-confirmed block is read off its card (one that will not read raises
-`CardReadFailed` over a fresh screen). It reports `Running`, `BackedOut` or
-`Loaded` with the frame's blip.
+Both play hosts run Continue through one `legaia_engine_session::ContinueScreen`, opened over the
+host's two card ports when the title picks the row, stepped once per tick on the raw pad edge. The
+step holds every rule of the screen:
 
-One step means one frame order (the refusal notice takes the press before the
-grid sees it), one cue pass (the screen's menu cues sound on both hosts) and
-one hosting shape, where per-host copies each read the screen differently.
+- the refusal notice takes the pad first
+- the port read is answered off the ports
+- the block grid filters the edge before the session ticks, and ignores a Load on an empty block
+- a confirmed block is read off its card, and one that cannot be read raises `CardReadFailed` over
+  a fresh screen
 
-What stays a host's: the ports it mounts (the window's `memcard1.mcr` and
-`--card`, the page's card rack), sounding the blip, and the landing - the
-window resumes through `BootSession::resume_save` and hands the score to the
-scene, the page parks the save for `play_resume_save`. The page's draws are
-`boot_continue_draws_json` (the shared save-select composition over the
-screen's flow) under `boot_title_backdrop_draws_json`.
+It reports `Running`, `BackedOut` or `Loaded` with the frame's blip.
+
+With one step, both hosts run the same frame order (the refusal notice takes the press before the
+grid sees it) and play the same menu cues.
+
+Each host supplies the ports it mounts (the window's `memcard1.mcr` and `--card`, the page's card
+rack), the playing of the blip, and what happens after a load: the window resumes through
+`BootSession::resume_save` and hands the score to the scene, the page parks the save for
+`play_resume_save`. The page's draws are `boot_continue_draws_json` (the shared save-select
+composition over the screen's flow) under `boot_title_backdrop_draws_json`.
 
 Tests: `engine-session` unit tests (`title_continue::tests`), the window's
-`native_front_end::boot_ui_continue_loads_the_port_two_card` (title ->
-Continue -> a library card's block 1 in port 2 -> its scene, through the
-window's frame path), the soak's `front_end_continue_lands_a_library_save`,
-and the page's `menu_parity` / `title_backdrop_parity` Continue runs.
+`native_front_end::boot_ui_continue_loads_the_port_two_card` (title -> Continue -> a library
+card's block 1 in port 2 -> its scene, through the window's frame path), the soak's
+`front_end_continue_lands_a_library_save`, and the page's `menu_parity` / `title_backdrop_parity`
+Continue runs.
 
 <a id="the-boot-options-screen-is-the-pause-menus-on-both-hosts"></a>
 
@@ -186,12 +182,13 @@ and the page's `menu_parity` / `title_backdrop_parity` Continue runs.
 | the port's own save words across hosts | the run rules (`LGXF`), a pack's `LXP1` block and dance free play's song counter (SC `+0x328`) ride the same `save_full` / `load_full` and card kernels on both hosts, so a card or `.lgsf` either host writes loads on the other with all three (`cards::tests::the_ports_own_save_words_cross_between_the_hosts`; the disc-gated `cross_host` test adds the scene entries) |
 | save persistence on the page | `localStorage`, not IndexedDB: the port-1 card under `legaia.card.v1.browser`, up to twelve `.lgsf` sessions under the save bar's keys (`site/js/legaia-saves.js`); a refused store reads "Unable to save." in the save beat (`card_store_handshake`) |
 
-Shop windows 35 and 39 are the tier-1 denominator case
-([the tier's denominator is `engine-ui`, and a screen can live outside it](tiers-1-6.md#the-tiers-denominator-is-engine-ui-and-a-screen-can-live-outside-it)).
-Retail's title menu is **two** rows: its tick wraps the row counter with
-`andi v1,v1,0x1` at `0x801DDC00` (see
-`ghidra/scripts/funcs/overlay_title_801dd6b8.txt`), so `TitleSession` steps
-`TITLE_MENU_ROWS` and never yields `TitleOutcome::Options`; the screen retail
-reaches Options from is the pause menu. A card or LGSF load parks the save and
-skips the picker's story baseline, which would otherwise clear system flags
-`0x141` / `0x147`.
+### Notes
+
+Shop windows 35 and 39 are screens outside `engine-ui`, which tier 1 does not count ([the screens
+outside
+`engine-ui`](tiers-1-6.md#the-tiers-denominator-is-engine-ui-and-a-screen-can-live-outside-it)).
+Retail's title menu is two rows: its tick wraps the row counter with `andi v1,v1,0x1` at
+`0x801DDC00` (see `ghidra/scripts/funcs/overlay_title_801dd6b8.txt`), so `TitleSession` steps
+`TITLE_MENU_ROWS` and never returns `TitleOutcome::Options`. Retail reaches Options from the pause
+menu. A card or LGSF load parks the save and skips the picker's story baseline, which would
+otherwise clear system flags `0x141` / `0x147`.

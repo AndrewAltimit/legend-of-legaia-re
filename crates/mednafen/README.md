@@ -87,12 +87,12 @@ as an `!` row instead of aborting the sweep. The anchors live in
 and a PCSX-Redux `.sstate` answer "which scene is this?" identically.
 
 `display-list` reads a frame's libgpu ordering table straight out of a RAM
-image: the packets retail submitted are sitting in the bytes, so "does retail
-actually draw this?" becomes a read rather than an inference from an emitter's
+image: the packets retail submitted are sitting in the bytes, so whether
+retail draws something can be read directly instead of inferred from an emitter's
 gate condition. It reports the packet census by opcode and by `(clut, tpage)`
 texture family, and the chain in draw order; `--coincident` groups packets whose
-projected screen geometry is identical, which is the "does retail stack two
-copies of this surface, and which wins?" measurement.
+projected screen geometry is identical, which shows where retail
+stacks two copies of a surface and which is drawn last.
 
 Three things decide whether a `display-list` report means anything:
 
@@ -101,7 +101,7 @@ Three things decide whether a `display-list` report means anything:
   scene-transition state can show hundreds of pool packets over a live chain of
   44 fade quads.
 - **Draw order is chain order, not address order.** The PSX has no depth buffer,
-  so the ordering table *is* the depth policy and the later packet wins.
+  so the ordering table decides depth and a later packet covers an earlier one.
 - **Retail double-buffers.** Ordering tables come in pairs holding frame N and
   N-1 at near-identical counts, so merging a pair makes every surface look
   stacked with itself. One table is walked by default; `--all-ots` opts into the
@@ -134,17 +134,16 @@ descriptor table, and the leaves sit above `0x801F0000`.
 
 See `docs/tooling/mednafen-automation.md` for the full workflow.
 
-## Why "watchpoint-equivalent"?
+## State diffing instead of watchpoints
 
-PCSX-Redux and mednafen both have interactive memory-watchpoint debuggers,
-but neither exposes a scriptable interface. The pragmatic substitute is
-to take save states at progressive points during a sequence (mc1 → mc2 →
-mc3 during a scene load) and diff the RAM regions of interest. Anything
-that changed was written by code that ran in the gap. The diff output
-gives addresses that map directly back to Ghidra's "Find references to
-this address" search.
-
-This crate exists to make that workflow scriptable.
+Mednafen's memory-watchpoint debugger is interactive and has no scripting
+interface. The substitute is to take save states at successive points of a
+sequence (for example three during a scene load) and diff the RAM regions of
+interest. Any byte that changed was written by code that ran between the two
+states, and its address can be looked up with Ghidra's "Find references to
+this address". This crate scripts that workflow. Where a real scripted
+breakpoint is needed, use a
+[PCSX-Redux Lua probe](../../docs/tooling/pcsx-redux-automation.md).
 
 ## Composition
 
@@ -161,7 +160,7 @@ This crate exists to make that workflow scriptable.
   `tests/summon_model_base.rs` (the battle effect-model-library base
   `gp[0x754] = party_count + 2`).
 
-## Sony-IP boundaries
+## Game data
 
 Save states capture the user's runtime memory, which contains Sony-owned
 bytes. The crate ships with no fixtures; tests that read real saves are

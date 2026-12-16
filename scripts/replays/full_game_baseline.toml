@@ -108,10 +108,10 @@ touch_seat = 0
 
 [shortcuts.walked.seed_3]
 box_face = 0
-examine_face = 12
-examine_far = 12
+examine_face = 13
+examine_far = 13
 examine_seat = 3
-restore_xz = 12
+restore_xz = 13
 touch_far = 0
 touch_seat = 0
 
@@ -198,10 +198,10 @@ touch_seat = 0
 
 [shortcuts.walked.seed_13]
 box_face = 0
-examine_face = 13
+examine_face = 12
 examine_far = 12
-examine_seat = 4
-restore_xz = 13
+examine_seat = 3
+restore_xz = 12
 touch_far = 0
 touch_seat = 0
 
@@ -216,19 +216,19 @@ touch_seat = 0
 
 [shortcuts.walked.seed_15]
 box_face = 0
-examine_face = 12
-examine_far = 12
+examine_face = 14
+examine_far = 14
 examine_seat = 3
-restore_xz = 12
+restore_xz = 14
 touch_far = 0
 touch_seat = 0
 
 [shortcuts.walked.seed_16]
 box_face = 0
-examine_face = 14
-examine_far = 14
+examine_face = 12
+examine_far = 12
 examine_seat = 3
-restore_xz = 14
+restore_xz = 12
 touch_far = 0
 touch_seat = 0
 

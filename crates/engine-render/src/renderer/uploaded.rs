@@ -396,13 +396,18 @@ impl LinkWalk {
         if textured.is_empty() || untextured.is_empty() {
             return None;
         }
-        let half = |places: &[u32], span| {
-            Self(Arc::new(LinkWalkPlaces {
-                places: places.into(),
-                span,
-            }))
-        };
+        let half = |places: &[u32], span| Self::placed(places.to_vec(), span);
         Some((half(textured, 0), half(untextured, total)))
+    }
+
+    /// One mesh of a model drawn as several, its `i`-th primitive at walk
+    /// place `places[i]`. `span` is `0` on every mesh of the model but the
+    /// one that links last, which takes the walk's total.
+    pub fn placed(places: Vec<u32>, span: u32) -> Self {
+        Self(Arc::new(LinkWalkPlaces {
+            places: places.into_boxed_slice(),
+            span,
+        }))
     }
 
     /// Local primitive `ordinal`'s walk place.

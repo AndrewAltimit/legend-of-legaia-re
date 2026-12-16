@@ -6,7 +6,7 @@ per-slot equip applier and the row-action dispatcher. Ported from the PROT
 0897 routines' disassembly, with no bytes from the original executable. Free
 of wgpu, winit and cpal, so it builds for native and `wasm32` alike.
 
-## The split line
+## Crate boundary
 
 These are field-overlay routines, but two crates run them:
 

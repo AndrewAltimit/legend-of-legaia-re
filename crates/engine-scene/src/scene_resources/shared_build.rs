@@ -157,6 +157,7 @@ impl SceneResources {
             // No scene-kind hint here; the world-map slot-4 pool is only
             // resolved on the `build_targeted_with_options` WorldMap path.
             world_map_slot4: None,
+            scene_tim_rects: Vec::new(),
         })
     }
 

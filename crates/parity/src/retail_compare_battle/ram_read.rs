@@ -979,10 +979,13 @@ pub(super) fn displayed_tint_blend(ram: &[u8], slot: u32, lag: u16) -> Option<(u
         return None;
     }
     let blend = game_anchors::u32_at(ram, p + 0x0C);
-    if blend == 0 {
+    let word = game_anchors::u32_at(ram, p + 0x04);
+    // A dim let go eases home with no blend left, its lanes feeding the
+    // distance fade (`zora_glare_petrify_post`: three seats on `280`, the
+    // displayed `248`). Lanes spent to zero are another body's word.
+    if blend == 0 && (word == NEUTRAL || word & 0x3FFF_FFFF == 0) {
         return None;
     }
-    let word = game_anchors::u32_at(ram, p + 0x04);
     if word == NEUTRAL {
         return Some((
             (blend + 0x20 * u32::from(lag)).min(FLASH.max(blend)) as u16,
@@ -1584,6 +1587,8 @@ impl RetailBattle {
             displayed_cam_alt,
             walk_entry_poses,
             displayed_cam_chained,
+            displayed_cam_proven,
+            displayed_open_words,
         ) = {
             let passes = tween_passes_back(
                 action_state,
@@ -1847,11 +1852,50 @@ impl RetailBattle {
                     )
                 })
                 .flatten();
+            let proven = chained.is_some() && unwalked.is_none() && walker_tasks::floor_proven();
+            let open_words = if proven {
+                walker_tasks::floor_open_words()
+            } else {
+                Vec::new()
+            };
             let chained = unwalked.or(chained);
             if let Some(p) = chained {
                 shown = p;
             }
             let chained = chained.is_some();
+            // A re-arm every pass leaves increment `0` on a word already on
+            // its endpoint. So a table that still carries one for a word the
+            // floor of the pass before the RAM's shows landed was not armed
+            // since: it was built once, and walks its own increments back, not
+            // a re-arm's widening share
+            // (`battle_taiku_thermo_void_accessories_mid_cast`, arm 2: pitch
+            // `3936` on `-1` a pass back, TR z `1703` two passes back of
+            // `1647` on `-7` at step `4`, `1715` by the share).
+            let shown_once = (!chained && lag_steps.len() == usize::from(DISPLAY_LAG_PASSES))
+                .then(|| {
+                    let first = displayed_module_cam_live(ram, ctx, &lag_steps[..1]);
+                    (camera_align::table_holds_a_landed_word(ram, ctx)
+                        && super::camera_pool::on_older_floor(ram, &first) == Some(true))
+                    .then(|| {
+                        let run = |s: &[u8]| s.iter().map(|&s| i32::from(s.max(1))).sum();
+                        // ... and dates its landed words, where the pool
+                        // still holds the task it was armed over.
+                        walker_tasks::once_built_pose(
+                            ram,
+                            ctx,
+                            run(&lag_steps),
+                            run(&lag_steps[..1]),
+                        )
+                        .map_or_else(
+                            || displayed_module_cam_live(ram, ctx, &lag_steps),
+                            |raw| walker_tasks::lay_raw_pose(raw.map(Some), shown),
+                        )
+                    })
+                })
+                .flatten();
+            if let Some(p) = shown_once {
+                shown = p;
+            }
             // A focus word the walk back left on its endpoint, under a shot
             // re-armed every pass, is one the chain could not name: the
             // newer task landed it. Scythe Wind's arm 4 walks it from arm 3's
@@ -1900,6 +1944,8 @@ impl RetailBattle {
                 alt,
                 walk_entry_poses(ram, ctx, &steps),
                 chained,
+                proven,
+                open_words,
             )
         };
         Ok(Self {
@@ -2114,6 +2160,8 @@ impl RetailBattle {
             displayed_cam_live,
             displayed_cam_alt,
             displayed_cam_chained,
+            displayed_cam_proven,
+            displayed_open_words,
             walk_entry_poses,
             displayed_ghost_pose,
             displayed_cam_end: {
@@ -2357,6 +2405,15 @@ impl RetailBattle {
                 .map(|slot| {
                     let p = game_anchors::u32_at(ram, ACTOR_TABLE + slot * 4);
                     let at = p + POSITION_RING + DISPLAYED_FRAMES_BACK * 8;
+                    // A frozen idle pushes no history: its ring holds where
+                    // it stood before the stone (`battle_korb2_warhalf_strike`'s
+                    // Noa), its live pair where the frame drew it.
+                    if in_ram(p) && frozen_idle(ram, p) {
+                        return Some([
+                            game_anchors::i16_at(ram, p + 0x34),
+                            game_anchors::i16_at(ram, p + 0x38),
+                        ]);
+                    }
                     in_ram(p).then(|| {
                         [
                             game_anchors::u32_at(ram, at) as i32 as i16,
@@ -2380,6 +2437,17 @@ impl RetailBattle {
             },
             approach_start: approach_start(ram, ctx),
             displayed_strike_heading: walk_heading(ram, ctx).map(|h| h.displayed),
+            displayed_loop_heading: std::env::var_os("LEGAIA_DIAG_S2C_NO_LOOP_HEADING")
+                .is_none()
+                .then(|| {
+                    walker_tasks::strike_heading_back(
+                        ram,
+                        ctx,
+                        &display_pass_steps(ram)
+                            [..usize::from(display_phase(ram).back.clamp(1, 2))],
+                    )
+                })
+                .flatten(),
             displayed_walk_heading: displayed_walk_heading(ram, ctx)
                 .or_else(|| displayed_cast_begin_heading(ram, ctx)),
             displayed_clips: (0..8u32)
@@ -2702,6 +2770,16 @@ pub(super) fn results_drop(ram: &[u8], ctx: u32) -> Option<u8> {
     None
 }
 
+/// Whether the actor at `p` is a Stone or Numb body on its idle, whose tick
+/// leaves ahead of the advance and of the history push (`andi v0,a0,0x404` on
+/// `+0x16E` at `0x80047640`, `+0x1D9 == 0` at `0x8004764C`, `j 0x800480B0`).
+fn frozen_idle(ram: &[u8], p: u32) -> bool {
+    game_anchors::u16_at(ram, p + 0x16E)
+        & legaia_engine_battle_vm::battle_anim_rate::FROZEN_IDLE_STATUS_BITS
+        != 0
+        && game_anchors::u8_at(ram, p + 0x1D9) == 0
+}
+
 /// The displayed frame's playing clip and node cursor of battle slot `slot`
 /// (`RetailBattle::clip_cursors`): the cursor ring's displayed slot where the
 /// record ring holds the node's own record back to it, else the node cursor
@@ -2734,8 +2812,7 @@ pub(super) fn displayed_clip_cursor(ram: &[u8], slot: u32) -> Option<(u8, u8, i3
     // A Stone or Numb body on its idle takes no advance at
     // all (`andi v0,a0,0x404` at `0x80047640`), so the frame
     // on screen shows the RAM's cursor.
-    let frozen = status & legaia_engine_battle_vm::battle_anim_rate::FROZEN_IDLE_STATUS_BITS != 0
-        && clip == 0;
+    let frozen = frozen_idle(ram, p);
     // Each of the lag's passes on its own step
     // (`display_pass_steps`).
     let back: i32 = display_pass_steps(ram)
@@ -2787,6 +2864,11 @@ pub(super) fn displayed_clip_cursor(ram: &[u8], slot: u32) -> Option<(u8, u8, i3
         .all(|k| game_anchors::u32_at(ram, p + RING_RECORD + k * 4) == entry)
         .then(|| i32::from(game_anchors::u16_at(ram, p + RING_CURSOR + back_slots * 2) as i16));
     let shown = match ring_shown {
+        // The frozen arm leaves the tick ahead of the history push
+        // (`j 0x800480B0`), so its ring still holds the passes before the
+        // stone (`zora_glare_petrify_post`'s Vahn: node `0` over ring
+        // `0, 136, 128`).
+        _ if frozen => cursor,
         Some(c) if in_ram(entry) => c,
         _ => cursor - back,
     };

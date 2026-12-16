@@ -665,6 +665,20 @@ fn a_granted_flee_pulls_the_eye_in_every_pass_ahead_of_the_walk() {
     assert_eq!(seen, want);
 }
 
+/// The Spikefish flute's flee enters the run band at `0x65`, its arm 8 having
+/// pulled the eye once itself (`0x801F7924..0x801F7950`): TR.z leaves the
+/// arm's pass at `0x2000 - 128 - 684` on step `4` (`item_spikefish_flute`'s
+/// recording reads `7380`), not at the unpulled `7508`.
+#[test]
+fn a_flute_flee_pulls_the_eye_on_its_own_pass() {
+    let mut cam = BattleCamera::new(BattleCamPhase::Action, 0);
+    cam.set_frame_step(4);
+    cam.arm_escape_shot();
+    cam.pull_flute_flee_eye();
+    cam.step_module_shot();
+    assert_eq!(cam.pose.tr[2].round(), 7380.0);
+}
+
 /// PROT 0918's arm-0 cut over one frame on a step-`1` pass spends its angle
 /// arcs exactly, so the walker task lives a pass more and stores TR z back
 /// onto the cut's `3276` over arm 1's drift (`0x8002151C`; the `0x90` film

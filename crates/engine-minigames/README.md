@@ -6,7 +6,7 @@ no renderer. `engine-core` depends on this crate, never the other way round.
 Hosts and tests name the modules here directly
 (`legaia_engine_minigames::dance`, `legaia_engine_minigames::slot_machine`, ...).
 
-## What lives here
+## Contents
 
 | Module | Covers |
 |---|---|
@@ -27,9 +27,9 @@ neither depends on the other. The minigame floor both stand on and the dance
 floor's step markers (`minigame_floor`, `dance_marker`) are
 `legaia-engine-field`'s.
 
-## What lives elsewhere, and why
+## Related code in other crates
 
-The split line is `World` (and, for scene assembly, `engine-scene`):
+Code that needs `World`, or `engine-scene` for scene assembly, is in other crates:
 
 - **World glue** - `World::enter_dance` / `tick_fishing` / the hub and
   exchange methods, `casino_coin_bank` and `fishing_exchange_input`

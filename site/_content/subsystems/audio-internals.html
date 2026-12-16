@@ -39,7 +39,7 @@
     <p class="callout-title">Not a sound consumer</p>
     <p>A third &ldquo;mode-aware extension dispatcher&rdquo; that turns up in call graphs is not a sound consumer at all - it is the character-mesh equipment group-transform swap (<a href="../formats/character-mesh.html#10-group-cap--equipment-conditional-swap">character mesh</a>).</p>
   </aside>
-  <h3 id="victory-voice" data-doc-sub="hero-victory-voices---the-tail-clips-of-monstersnd">How the victory voice is picked</h3>
+  <h3 id="victory-voice" data-doc-sub="hero-victory-voices---the-tail-clips-of-monstersnd">Victory voice</h3>
   <p>When a battle is won, one party member strikes a pose and speaks a line. The results sequencer <code>FUN_8004E568</code> picks the line in three steps:</p>
   <ol class="bullets">
     <li><strong>A pose tier</strong> from the HP of the actor who poses: &ge; 3/4, &ge; 1/2, &ge; 1/4, or below. A status in mask <code>0x107B</code> forces tier 4.</li>
@@ -105,7 +105,7 @@
       <path d="M730 382 L754 382 L754 396 L733 396" class="dg-edge" marker-end="url(#ah-hs)"/>
       <text x="720" y="392" class="dg-edge-label" text-anchor="end">stages 5, 6: install the score, re-attach, latch</text>
     </svg>
-    <figcaption>A swap started by sub-op 9 and committed by sub-op <code>0xA</code>: the old score holds its slot until the script releases it, so a cutscene picks the exact beat the outgoing music dies on.</figcaption>
+    <figcaption>A swap started by sub-op 9 and committed by sub-op <code>0xA</code>: the old score keeps its slot until the script releases it, so a cutscene chooses when the outgoing music stops.</figcaption>
   </figure>
   <div class="table-wrap">
   <table class="data-table">
@@ -119,38 +119,31 @@
     </tbody>
   </table>
   </div>
-  <h3 id="script-commit">The script decides when the old track dies</h3>
-  <p>After setting bit 3 the poller stalls while bit 0 is set and bit 4 is not. So a swap started by sub-op 9 keeps the old track until the script commits with sub-op <code>0xA</code>. The commit detaches and closes the old occupant, sets bit 4 and clears bit 1.</p>
-  <p>The commit is a frame later than the stage word suggests. The stage-3 pass that finds the read done writes the word <code>4</code>; bit 3 rises on the stage-4 pass a game frame on (<code>0x800246D0</code>), and a waiting sub-op <code>0xA</code> commits in that frame, after the poller&rsquo;s call, so the pass that reads bit 4 is the next frame&rsquo;s and the attach comes three passes after the commit. <code>ropeway</code> <code>P2[31]</code>&rsquo;s walk film reads the word at <code>4</code> on vsync <code>93</code>, bit 3 on <code>95</code> and the commit&rsquo;s bit 4 on <code>96</code>. The port times bit 3 to that pass; timed to the word, its commit ran a frame early and the beat&rsquo;s ops after it three vsyncs early.</p>
-  <aside class="callout callout-trap">
-    <p class="callout-title">Trap for a port</p>
-    <p>A port that honours the sub-op 2 stop (which raises the paused / detached bit 1) but drops the <code>0xA</code> commit leaves the music detached after the cutscene.</p>
-  </aside>
-
-  <h3 id="door-keeps-music">A door keeps its music only behind sub-op 6</h3>
-  <p>Every scene load decides the music on bit 2 of the flag word.</p>
+  <h3 id="script-commit">Script commit</h3>
+  <p>A swap started by sub-op 9 keeps the old track until the script commits with sub-op <code>0xA</code>. After setting bit 3 the poller stalls while bit 0 is set and bit 4 is not. The commit detaches and closes the old occupant, sets bit 4 and clears bit 1.</p>
+  <p>The new track attaches three passes after the commit. The stage-3 pass that finds the read done writes the stage word <code>4</code>. Bit 3 rises on the stage-4 pass one game frame later (<code>0x800246D0</code>), and a waiting sub-op <code>0xA</code> commits in that frame, after the poller&rsquo;s call, so the pass that reads bit 4 is the next frame&rsquo;s. The port sets bit 3 on that pass and not when the stage word is written, which would run the commit a frame early. The <a href="audio-case-notes.html#commit-frames">case notes</a> give the frames of one film.</p>
+  <p>A port that implements the sub-op 2 stop (which raises the paused / detached bit 1) but drops the <code>0xA</code> commit leaves the music detached after the cutscene.</p>
+  <h3 id="door-keeps-music">Music across a door</h3>
+  <p>A door restarts the music unless its script raised sub-op 6 first. Every scene load decides this on bit 2 of the flag word.</p>
   <ul class="bullets">
     <li><strong>Bit 2 clear.</strong> The scene initializer fades the field track out while the map reads, closes it, and loads the new scene's track afresh - even when it is the same track, so a plain door restarts the score.</li>
     <li><strong>Bit 2 set.</strong> The track keeps playing, and the new scene's start is marked as loaded without loading. The track word then names the new scene's music while the old one plays on.</li>
   </ul>
-  <p>The new scene's first script slice runs inside the load, before the bit is cleared, so its opening start is the one that gets marked.</p>
-  <p>The disc uses the bit as its &ldquo;same area&rdquo; mark. Town interiors, the kingdom maps' doors and the Sol tower floors raise it on their doors. So do some overworld entrances: walking into Son from the overworld keeps the overworld theme playing under Son's own parked word. A retail state leaving the opening shows the same thing: on the overworld the word is the overworld theme while the opening's track still plays.</p>
-
-  <h3 id="scene-change-close">A scene change closes the last scene before the next one loads</h3>
-  <p>Retail never loads a scene's instruments under a note of the scene before it. The field init fades the score down while the map reads, mutes the sound-effect voices before releasing them, and closes the score; the next bank arrives a CD read later.</p>
-  <p>The port's load is instant. Without that order a door, a scene picked from the menu, a loaded save or a New Game would leave the old scene's notes releasing over the new scene's freshly loaded bank - a stray horn or chime from the wrong instrument for up to a third of a second.</p>
-  <p>So every scene change that closes the score fades everything sounding to silence over 30 ms, cuts it, and only then lets the new scene load its banks and start its music. That costs the new music about two frames. A door that keeps the music behind sub-op 6 is untouched.</p>
-
-  <h3 id="timed-release">A timed release fades the score and stops it on a deadline in vsyncs</h3>
-  <p>Sub-op 5 starts a fade of the slot's score and arms a countdown. The frame-begin driver runs the countdown once a game frame, adding that frame's length in vsyncs, so the deadline means the same wall time at any frame rate.</p>
-  <p>Measured on retail through the New-Game opening, the record that closes the scene <code>opstati</code> arms a 90-vsync release as it changes scene. The count holds through the load and runs out in the next scene, <code>opurud</code>, after the fade has taken the score to its floor. The expiry is tested on a frame begin only, so the release stops the score on a frame boundary: at frames of four vsyncs a 60-vsync release stops 68 vsyncs after its arm frame began. The port services it on the ticks that open a game frame and credits that frame's step.</p>
-  <p>The slot's stop and its re-attach both cancel a pending release. A commit, a stop, a replay, a plain door's close or a fight's music therefore cancels it, while a release armed before a &ldquo;same area&rdquo; door counts on in the next scene.</p>
-
-  <h3 id="swap-timing">How long a swap takes on screen</h3>
-  <p>The walk takes time on screen. One stage runs per game frame, the 30-vsync settle counts down from the first, and stage 3 waits on the CD read of the track's bank.</p>
-  <p>Measured on retail from a field state, the read is the longer of the two: about 56 vsyncs whatever the bank's length. A track started mid-scene is therefore first heard 68 or 69 vsyncs (a little over a second) after the op, with the old track's slot closed about six vsyncs in. The last three stages are one a game frame: the pass that finds the load settled, the install that opens the source, and the re-attach that plays it. A swap a script commits plays three passes after the commit's frame.</p>
-  <p>The script stalls on the same clock: the commit <code>0xA</code> re-runs its own instruction until bit 3 rises, and a second sub-op 9 waits while a swap is in flight.</p>
-  <p>A scene's entry track is the exception. The field init calls the poller in a loop with no vsync wait, so the settle runs out at once and the read is part of the load. The port runs the same walk on its vsync clock.</p>
+  <p>The new scene's first script slice runs inside the load, before the bit is cleared, so its opening start is the one that is marked.</p>
+  <p>The disc uses the bit to mark doors within one area. Town interiors, the kingdom maps' doors and the Sol tower floors raise it, and so do some overworld entrances: entering Son from the overworld keeps the overworld theme playing under Son's own parked word. A retail state taken after the opening shows the same thing: on the overworld the word is the overworld theme while the opening's track still plays.</p>
+  <h3 id="scene-change-close">Closing the old scene</h3>
+  <p>A scene change silences the old scene before it loads the new scene's instruments. Retail's field init fades the score down while the map reads, mutes the sound-effect voices before releasing them, and closes the score. The next bank arrives a CD read later.</p>
+  <p>The port's load is instant, so it has to keep that order explicitly. Otherwise a door, a scene picked from the menu, a loaded save or a New Game would leave the old scene's notes releasing over the new scene's bank, which plays a wrong instrument for up to a third of a second.</p>
+  <p>Every scene change that closes the score therefore fades everything sounding to silence over 30 ms, cuts it, and only then lets the new scene load its banks and start its music. This delays the new music by about two frames. A door that keeps the music behind sub-op 6 is unaffected.</p>
+  <h3 id="timed-release">Timed release</h3>
+  <p>Sub-op 5 starts a fade of the slot's score and arms a countdown in vsyncs, at the end of which the score stops. The frame-begin driver runs the countdown once a game frame and adds that frame's length in vsyncs, so the deadline means the same wall time at any frame rate. The expiry is tested on a frame begin only, so the release stops the score on a frame boundary: at frames of four vsyncs a 60-vsync release stops 68 vsyncs after its arm frame began. The port services it on the ticks that open a game frame and credits that frame's step.</p>
+  <p>The count holds through a scene load. In the New Game opening on retail, the record that closes the scene <code>opstati</code> arms a 90-vsync release as it changes scene, and it runs out in the next scene, <code>opurud</code>, after the fade has taken the score to its floor.</p>
+  <p>The slot's stop and its re-attach both cancel a pending release, so a commit, a stop, a replay, a plain door's close or a fight's music cancels it. A release armed before a door that keeps the music counts on in the next scene.</p>
+  <h3 id="swap-timing">Swap timing</h3>
+  <p>A track started mid-scene is first heard 68 or 69 vsyncs (a little over a second) after the op. One stage runs per game frame, the 30-vsync settle counts down from the first, and stage 3 waits on the CD read of the track's bank. On retail the read is the longer of the two: about 56 vsyncs whatever the bank's length. The old track's slot is closed about six vsyncs in.</p>
+  <p>The last three stages take one game frame each: the pass that finds the load settled, the install that opens the source, and the re-attach that plays it. A swap a script commits plays three passes after the commit's frame.</p>
+  <p>Scripts wait on the same clock. The commit <code>0xA</code> repeats its own instruction until bit 3 rises, and a second sub-op 9 waits while a swap is in flight.</p>
+  <p>A scene's entry track is the exception. The field init calls the poller in a loop with no vsync wait, so the settle runs out at once and the read is part of the load. The port runs the same stages on its vsync clock.</p>
   <figure class="diagram">
     <svg viewBox="-40 0 900 300" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="Timeline of a mid-scene track change on retail, in vsyncs after the script stores the new track id. The old track plays until the poller closes its slot about six vsyncs in. The poller's stages 0 to 2 run from vsync 1 to 5 and arm a 30-vsync settle, which runs out near vsync 31. The CD read of the new bank, stage 3, holds the walk from vsync 6 to 61. Stage 4 passes at 62, the slot re-attaches at 66 and the new track is first heard at 69. Silence runs from about 6 to 69.">
       <path d="M60 254 L760 254" class="dg-edge-dim"/>
@@ -176,12 +169,12 @@
       <text x="50" y="243" class="dg-sub" style="text-anchor:end">new track</text>
       <rect x="750" y="230" width="10" height="20" rx="2" class="dg-node-ok"/>
       <rect x="120" y="230" width="630" height="20" rx="3" class="dg-node-warn"/>
-      <text x="435" y="244" class="dg-sub">silence: no slot sounds between the close and the first note at +69</text>
+      <text x="435" y="244" class="dg-sub">silence: nothing plays between the close and the first note at +69</text>
     </svg>
-    <figcaption>One mid-scene start, measured on retail from <code>retock</code> (word <code>2001</code>); <code>town01</code> with <code>2045</code> lands within a vsync of it, and so do a 27-sector and a 101-sector track started from <code>retock</code>. The read, not the settle, sets the wait, and a script that commits with sub-op <code>0xA</code> or issues a second sub-op 9 stalls on the same clock.</figcaption>
+    <figcaption>One mid-scene start, measured on retail from <code>retock</code> (word <code>2001</code>); <code>town01</code> with <code>2045</code> lands within a vsync of it, and so do a 27-sector and a 101-sector track started from <code>retock</code>. The read sets the length of the wait. A script that commits with sub-op <code>0xA</code> or issues a second sub-op 9 stalls on the same clock.</figcaption>
   </figure>
-  <h3 id="pause-replay">Why sub-op 4 replays instead of resuming</h3>
-  <p>The libsnd calls under the control words settle their meaning. The pause raises a status flag and keeps the cursor. The play core rewinds the cursor to the start for every mode before it plays - which is why sub-op 4 is a replay from the first event, not a resume.</p>
+  <h3 id="pause-replay">Replay with sub-op 4</h3>
+  <p>Sub-op 4 plays the track again from its first event; it does not resume where the pause left off. The pause raises a status flag and keeps the cursor, but libsnd's play core rewinds the cursor to the start for every mode before it plays.</p>
 </section>
 
 <section class="doc-section" id="ssapi">
@@ -190,11 +183,11 @@
   <ul class="bullets">
     <li><strong>libsnd</strong> (<code>0x80061B18..0x800681D8</code>) walks the SEQ bytes, keeps per-channel state in 16 slots of <code>0xB0</code>-byte records, and turns note events into key-ons (the register write that starts a voice). Legaia installs two function-pointer hooks to wire the script VM's sequence context in.</li>
     <li><strong>libspu</strong> (<code>0x80068..0x8006D</code>) pokes the chip's registers, runs the four-mode DMA transfer engine and the block allocator.</li>
-    <li id="libspu"><strong>Not audio:</strong> the <code>0x801CE628</code> cluster next door is libpad, the controller library. And none of this is libgpu - battle and field code fire cues during render passes, which is why the cluster looks renderer-adjacent in call graphs.</li>
+    <li id="libspu"><strong>Not audio:</strong> the <code>0x801CE628</code> cluster next door is libpad, the controller library. None of these functions belongs to libgpu either. They appear next to the renderer in call graphs because battle and field code fire cues during render passes.</li>
   </ul>
   <p>The subsections below describe the behaviours a port has to reproduce; the two function catalogues follow them.</p>
 
-  <h3 id="key-on-volume">How a note's volume is computed</h3>
+  <h3 id="key-on-volume">Note volume</h3>
   <p>On the sequencer path, <code>FUN_80067550</code> computes a voice's left and right volume at key-on. In retail&rsquo;s order and integer steps:</p>
   <ol class="bullets">
     <li>The channel volume (MIDI controller 7, CC7) is folded into the velocity as <code>vel &times; chvol / 127</code>.</li>
@@ -206,26 +199,22 @@
   <p>A mid-note CC7 or CC10 (pan) re-runs the whole chain for every sounding voice on the channel. Against three retail <a href="../reference/glossary.html#t-save-state">save states</a>, every sounding BGM voice&rsquo;s pitch, envelope, left / right volume and reverb send matches what the engine programs.</p>
   <p>Three rules follow from the chain:</p>
   <ul class="bullets">
-    <li><strong>A sequence-volume change re-volumes the held notes.</strong> <code>SsSeqSetVol</code> on a playing slot, and every step of its slide, runs <code>FUN_80067E9C</code>. That routine stores the new volume and then recomputes every voice the sequence owns through the same chain, so a note held across a summon duck (the lowering of the music level while a summon plays) comes down with it. The port does the same at the next flush.</li>
-    <li><strong>The duck's volume is the audio level halved.</strong> Every site that turns a level into a sequence volume halves the word (<code>(level &lt;&lt; 15) &gt;&gt; 16</code> or <code>sra 1</code>), so a level of 210 plays at 105 - not the 104 that a <code>107 &times; level / 215</code> scaling floors to. The library's summon states bear it out record by record. The level is applied at the top of each frame, before the battle logic steps it, so the music follows the duck one frame behind.</li>
-    <li><strong>Monaural takes the louder side.</strong> The options screen&rsquo;s mono mode sounds each voice at the <em>larger</em> of its two volumes on both sides (<code>0x800677F4..0x80067818</code>), not at their average. That fold is all <code>SsSetMono</code> changes: XA voice, movie audio and the reverb return stay stereo. The port's separate <strong>Mono output</strong> setting (<code>downmix_mono</code>) is the full downmix for a single speaker.</li>
+  <li><strong>Held notes.</strong> A change of sequence volume applies to notes that are already sounding. <code>SsSeqSetVol</code> on a playing slot, and every step of its slide, runs <code>FUN_80067E9C</code>. That routine stores the new volume and recomputes every voice the sequence owns through the same chain, so a note held across a summon duck (the lowering of the music level while a summon plays) comes down with it. The port does the same at the next flush.</li>
+  <li><strong>Duck.</strong> The sequence volume under a duck is the audio level halved. Every site that turns a level into a sequence volume halves the word (<code>(level &lt;&lt; 15) &gt;&gt; 16</code> or <code>sra 1</code>), so a level of 210 plays at 105, where a <code>107 &times; level / 215</code> scaling would give 104. The library's summon states agree record by record. The level is applied at the top of each frame, before the battle logic steps it, so the music follows the duck one frame behind.</li>
+  <li><strong>Monaural.</strong> The options screen&rsquo;s mono mode sounds each voice at the <em>larger</em> of its two volumes on both sides (<code>0x800677F4..0x80067818</code>), not at their average. That fold is all <code>SsSetMono</code> changes: XA voice, movie audio and the reverb return stay stereo. The port's separate <strong>Mono output</strong> setting (<code>downmix_mono</code>) is the full downmix for a single speaker.</li>
   </ul>
-
   <h3 id="pitch-and-bank">Pitch and bank open</h3>
-  <ul class="bullets">
-    <li><strong>Pitch law.</strong> A note is pitched against its tone's <code>center</code> through a two-octave table into a 14-bit SPU PITCH (clamped <code>0x3FFF</code>).</li>
-    <li><strong>Bank open</strong> validates the <code>pBAV</code> magic, builds the program-to-tone-page rank map into the reserved ProgAtr words, allocates SPU memory and stashes per-VAG addresses.</li>
-  </ul>
-
-  <h3 id="retail-tempo">Tempo is quantised to an integer tick budget</h3>
-  <p>Tempo becomes an integer tick step at the point where the wall clock meets the sequencer. The decoder does not consume a whole event per call.</p>
-  <p>A tempo set stores the integer <code>60000000 / us_per_qn</code> as the BPM, and installs a budget of tenths of a tick per call:</p>
+  <p>A note is pitched against its tone's <code>center</code> through a two-octave table into a 14-bit SPU PITCH (clamped <code>0x3FFF</code>).</p>
+  <p>Opening a bank validates the <code>pBAV</code> magic, builds the program-to-tone-page rank map into the reserved ProgAtr words, allocates SPU memory and stashes per-VAG addresses.</p>
+  <h3 id="retail-tempo">Tempo</h3>
+  <p>A track plays at a whole number of tenths of a tick per vsync, so its speed differs slightly from the written tempo. A tempo set stores the integer <code>60000000 / us_per_qn</code> as the BPM, and installs a budget of tenths of a tick per call:</p>
   <figure class="formula">
     <pre>budget = resolution &times; bpm &times; 10 / (divisor &times; 60)</pre>
     <figcaption>Tenths of a tick per call, rounded to nearest.</figcaption>
   </figure>
   <p>The divisor <code>0x801CD2BC</code> reads <code>60</code> in every catalogued save state. Two routines set a tempo and share one tail: the open <code>FUN_80062410</code> and the tempo meta event <code>FUN_80061954</code>.</p>
-  <p>A track therefore runs at <code>budget &times; 6</code> ticks a second rather than at its written tempo. Over the <code>music_01</code> scores that is 0.44&nbsp;% off on average; <code>120</code> BPM is exact, and <code>24.83</code> BPM plays 3.4&nbsp;% slow.</p>
+  <p>A track therefore runs at <code>budget &times; 6</code> ticks a second. Over the <code>music_01</code> scores that is 0.44&nbsp;% off the written tempo on average; <code>120</code> BPM is exact, and <code>24.83</code> BPM plays 3.4&nbsp;% slow.</p>
+  <p>The decoder does not consume a whole event per call. It reads the status and some of the operands, and the handler for the event class reads the rest.</p>
   <h3 id="libsnd-catalogue">libsnd functions</h3>
   <div class="table-wrap">
   <table class="data-table">
@@ -238,7 +227,7 @@
       <tr><td><code>FUN_80061C68</code></td><td><code>_SsSeqGetVar</code></td><td>Varint delta-time decode into the running tick at <code>+0x88</code></td></tr>
       <tr><td><code>FUN_80061EDC</code> / <code>FUN_8006206C</code></td><td><code>SsSeqSetVol</code> / <code>_SsSetSlideVolume</code></td><td>Volume fetch and N-tick ramp</td></tr>
       <tr><td><code>FUN_80067550</code></td><td><code>_SsVoNoteOn</code></td><td>The key-on volume chain</td></tr>
-      <tr><td><code>FUN_80067E9C</code></td><td><code>_SsSeqNoteOn</code></td><td>Sequence-driven key-on; calls the program-change</td></tr>
+      <tr><td><code>FUN_80067E9C</code></td><td>core of <code>SsSeqSetVol</code></td><td>Sequence-volume set: stores the level at <code>+0x58</code> / <code>+0x5A</code>, clamped to <code>0x7F</code>, and recomputes every voice the sequence owns</td></tr>
       <tr><td><code>FUN_80065978</code></td><td><code>_SsVoKeyOnDirect</code></td><td>Voice allocation, region lookup, pitch + base note</td></tr>
       <tr><td><code>FUN_80066E50</code> / <code>FUN_8006C6E4</code></td><td><code>_SsPitchFromKey</code> / <code>_SsKey2Pitch</code></td><td>12-entry key table at <code>_DAT_8007A940</code>; two-octave table</td></tr>
       <tr><td><code>FUN_80068B98</code></td><td>VAB program-change</td><td>Installs the current-bank globals, reads the packed tone-page index</td></tr>
@@ -283,70 +272,75 @@
       <tr><td><code>spu::reverb</code></td><td>Register-driven network (same / different-side IIR, 4-tap comb, 2 all-pass) with the nine standard presets</td></tr>
       <tr><td><code>spu::ram</code></td><td>512 KB model, libspu-shaped transfer engine, block allocator</td></tr>
       <tr><td><code>vab_bind::VabBank</code></td><td>Uploads every VAG into SPU RAM; turns a MIDI key into voice config + key-on. Programs are slot-indexed</td></tr>
-      <tr><td id="engine-sequencer"><code>Sequencer</code></td><td>The <code>SsSeqOpen</code> / <code>Play</code> / <code>Close</code> / <code>SetVol</code> / <code>Rewind</code> surface; round-robin voice allocation tracking <code>(channel, key)</code>; a pitch bend that re-pitches what is sounding within per-tone limits and is then forgotten; loop markers from CC99 (20 = start, a data entry = its count, 30 = loop end)</td></tr>
+      <tr><td id="engine-sequencer"><code>Sequencer</code></td><td>The <code>SsSeqOpen</code> / <code>Play</code> / <code>Close</code> / <code>SetVol</code> / <code>Rewind</code> surface; voice allocation by the scan of <code>FUN_80066B00</code> (the first silent voice, else the lowest-priority one, else the note is dropped); a pitch bend that changes the notes sounding, within per-tone limits, and is not remembered; loop markers from CC99 (20 = start, a data entry = its count, 30 = loop end)</td></tr>
       <tr><td><code>sfx</code></td><td>The cue catalog built from the disc's descriptor table, fired against the bank each cue's category names, through a frame-accurate scheduler</td></tr>
       <tr><td><code>AudioOut</code> / <code>WebAudioOut</code></td><td>One output stream draining the SPU at 44.1 kHz; hard-cut track swaps with a few frames of click guard; CD-XA clips mixed outside the 24 voices</td></tr>
     </tbody>
   </table>
   </div>
-  <p>The browser output mixes on the page's main thread and posts blocks to an <code>AudioWorkletProcessor</code>. Its queue depth is set by how deep the page's own frames drain it (25 to 190&nbsp;ms), and a <code>ScriptProcessorNode</code> is the fallback. A cue fired from a frame lands in about 80&nbsp;ms, against about 160&nbsp;ms through the script processor alone.</p>
+  <p>The browser output mixes on the page's main thread and posts blocks to an <code>AudioWorkletProcessor</code>. Its queue depth follows the longest frames the page itself produces (25 to 190&nbsp;ms), and a <code>ScriptProcessorNode</code> is the fallback. A cue fired from a frame lands in about 80&nbsp;ms, against about 160&nbsp;ms through the script processor alone.</p>
 
-  <h3 id="engine-reverb">Reverb is Studio C, always on, on every voice</h3>
-  <p>Every captured retail state - field, town, battle, summon, title, minigames - has the master enable set and the reverb registers byte-identical to the Studio C preset. Each voice's send is set by the tone it was keyed from (<code>mode &amp; 4</code>). The output depth, which no preset carries, is a measured fixed pair. No SEQ carries a CC91 reverb-depth event.</p>
-
-  <h3 id="engine-timebase">Timebase: one tick per sample, one flush per vsync</h3>
-  <p>The sequencer ticks once per SPU sample with an exact integer accumulator. That locks it to the audio clock: no drift, and bit-deterministic for replays.</p>
+  <h3 id="engine-reverb">Reverb</h3>
+  <p>The reverb is always Studio C, and each voice is sent to it or not by the tone it was keyed from (<code>mode &amp; 4</code>). Every captured retail state (field, town, battle, summon, title, minigames) has the master enable set and the reverb registers byte-identical to the Studio C preset. The output depth, which no preset carries, is a measured fixed pair. No SEQ carries a CC91 reverb-depth event.</p>
+  <p>The network runs behind the hardware's 39-tap half-band FIR on both sides, so send content above 11&nbsp;kHz is filtered out before the 22&nbsp;kHz tank and does not fold back into it.</p>
+  <h3 id="engine-timebase">Clock and tempo</h3>
+  <p>The sequencer ticks once per SPU sample and writes its key-ons once per vsync. An exact integer accumulator locks it to the audio clock, so it does not drift and is bit-deterministic for replays.</p>
   <p>By default it spaces events at retail's quantised rate (<a href="#retail-tempo">above</a>); <code>Sequencer::set_exact_tempo(true)</code> plays the score as written.</p>
-  <p>Retail fires an event at the first <code>SsSeqCalc</code> (libsnd's once-a-vsync sequencer call) after the event falls due, and writes its key-on at that call's flush, so every onset lands on a vsync. The port runs the same pump: it spends one vsync's budget per flush period, re-reads the budget after every event so that a tempo meta retunes the vsync it lands in, and carries the overshoot.</p>
-  <p>With the pump, two measured tracks match every key-on of their retail census. Firing each event on its own sample instead moves notes near a vsync boundary into the neighbouring flush after any tempo change.</p>
-  <p>Two details of tempo parsing matter here:</p>
+  <p>Retail fires an event at the first <code>SsSeqCalc</code> (libsnd's once-a-vsync sequencer call) after the event falls due, and writes its key-on at that call's flush, so every onset falls on a vsync. The port runs the same pump. It spends one vsync's budget per flush period, reads the budget again after every event so that a tempo meta takes effect in its own vsync, and carries the overshoot. Two measured tracks then match every key-on of their retail census. Firing each event on its own sample would move notes near a vsync boundary into the neighbouring flush after any tempo change.</p>
+  <p>Two details of tempo parsing affect the result:</p>
   <ul class="bullets">
     <li>A track whose header tempo is its only tempo plays at the header's <em>rounded</em> BPM, where a tempo meta truncates.</li>
     <li>The SEQ header tempo is a 240 BPM placeholder overridden by the first body tempo event, which carries no MIDI length byte; mis-parsing it pins playback ~3x fast (<a href="../formats/seq.html">seq</a>).</li>
   </ul>
-
-  <h3 id="engine-xa">XA comes in through the CD input, and two minigames reverb it</h3>
-  <p>Voice lines, announcer lines and movie audio reach the mix through the SPU&rsquo;s CD input rather than a voice, at the volume the game sets there: one step under full scale while a line plays, muted between lines.</p>
-  <p>The CD input&rsquo;s own reverb send is off everywhere except the Baka Fighter duel and the Muscle Dome hub. Their overlays turn it on at entry and off as a dome fight starts or the minigame exits, so the announcer rings through the room and the fight does not. The port follows the same switch.</p>
-
-  <h3 id="engine-not-modelled">What the model leaves out</h3>
+  <h3 id="engine-xa">CD audio</h3>
+  <p>Voice lines, announcer lines and movie audio reach the mix through the SPU&rsquo;s CD input and use no voice. The game sets that input's volume: one step under full scale while a line plays, muted between lines.</p>
+  <p>The CD input&rsquo;s own reverb send is off everywhere except the Baka Fighter duel and the Muscle Dome hub. Their overlays turn it on at entry and off as a dome fight starts or the minigame exits, so the announcer has reverb and the fight does not. The port follows the same switch.</p>
+  <h3 id="engine-not-modelled">Not modelled</h3>
   <p>Pitch modulation, noise and FM are not modelled (Legaia uses none), and neither is asynchronous DMA timing.</p>
-  <p>The reverb network runs behind the hardware's 39-tap half-band FIR on both sides, so send content above 11&nbsp;kHz is filtered out before the 22&nbsp;kHz tank instead of folding back into it.</p>
 </section>
 
 <section class="doc-section" id="audio-trace-oracle">
-  <h2>Measuring the port against retail</h2>
-  <p>Two instruments measure the port. The <strong>audio-trace oracle</strong>, described here, compares registers and notes. The <a href="#real-pcm">PCM comparison</a> in the next section compares the sound itself.</p>
-  <p>The audio-trace oracle compares which SPU voices are active, frame by frame, against a real emulator running the retail disc. Two retail capture shapes feed it:</p>
+  <h2>Comparing registers and notes</h2>
+  <p>Two kinds of instrument measure the port. The <strong>audio-trace oracle</strong> and the two differentials in this section compare registers and notes. The <a href="#real-pcm">PCM comparison</a> in the next section compares the sound itself.</p>
+  <p>The audio-trace oracle compares which SPU voices are active, frame by frame, with a real emulator running the retail disc. The CLI is <code>legaia-engine audio-trace</code>. Two retail capture shapes feed it:</p>
   <ul class="bullets">
     <li>a single-cycle snapshot lifted from a mednafen save state's SPU section, and</li>
     <li>a multi-frame trace captured in PCSX-Redux.</li>
   </ul>
-  <p>A retail frame <em>converges</em> when some engine frame's active-voice set covers it with every start address matching. A start-address or master-volume mismatch is a hard failure, and so is an engine trace that sounded nothing where retail had voices. The CLI is <code>legaia-engine audio-trace</code>.</p>
-  <p>What the oracle has established, and how to read it:</p>
+  <p>A retail frame <em>converges</em> when some engine frame's active-voice set covers it with every start address matching. A start-address or master-volume mismatch is a hard failure, and so is an engine trace that sounded nothing where retail had voices.</p>
+  <h3 id="trace-rules">Comparing two traces</h3>
   <ul class="bullets">
-    <li><strong>A save state cannot say which voices belong to the score.</strong> A voice leaves its off phase on key-on and returns only when a release runs all the way down, so a save taken mid-playthrough reports nearly every voice non-off - the residue of every cue since boot. Deciding which voices the music is sounding needs the per-vsync trace.</li>
-    <li><strong>Compare the same track over the same stretch.</strong> An engine trace plays the track the scene's entry script selects; a retail save plays whatever the playthrough left loaded. Paired on one track and window, the two sides hold the same number of concurrent voices - nineteen at the peak of the measured track, which is exactly what its score decodes to.</li>
-    <li><strong>Every sounding note is one the port programs.</strong> Across the library's mednafen states - field, town, battle, summon, minigame, menu, ending - each sounding sequence voice's pitch, envelope words, left and right volume and reverb send is one the engine programs for the same track at the same sequence volume. The track, the volume and the mono setting are read off the state itself, not off its scene.</li>
-    <li><strong>Count key-ons, not envelope edges.</strong> A breakpoint census of every retail key-on matches the engine note for note on the measured field, battle, title and minigame states; the envelope a per-vsync capture records runs on the emulator's audio thread, not the emulated clock.</li>
-    <li><strong>A key-on is never deferred.</strong> <code>SpuSetKey</code> (<code>FUN_8006B854</code>) has a second path, under <code>_DAT_8007AF38 &amp; 1</code>, that stages the mask in shadow words instead of writing the KON register. The word reads like a transfer-busy flag, so a retail key-on trailing the port&rsquo;s by a vsync or more once read as a mask parked behind an SPU transfer. It is libspu&rsquo;s event-queueing switch, and its only store in any code image is <code>SpuInit</code>&rsquo;s zero; a PCSX-Redux watch finds the sequencer calc running once a vsync and every KON written by the flush at the head of the calc after the one that read the note, never later. The port writes its key-on at the end of the vsync the note fires in, the same instant. The port&rsquo;s key-on at its own flush is therefore retail&rsquo;s, and modelling SPU transfer timing would move none.</li>
-    <li><strong>A dropped note leaves a stray store.</strong> When the voice allocator finds no voice for a note it reports the voice count as its winner, and its tail still writes a zero into that record, one past the table: the slot is voice&nbsp;0&rsquo;s staged ADSR2 word. A voice-0 note keyed earlier in the same vsync then goes out holding at full level instead of decaying. The keying differential found it on one note of the opening&rsquo;s theme, and the port reproduces it. The same differential stands both sides on the state&rsquo;s own silent-history index, which decides whether a silent voice is free after fifteen flushes or sixteen.</li>
-    <li><strong>Every track, not only the library&rsquo;s.</strong> The differential can seat any music track into one state&rsquo;s RAM through retail&rsquo;s own bank open and sequence init, so tracks no save state was made under run through retail&rsquo;s sequencer too. That is how two laws were pinned: three scores count their loop with the NRPN LSB (controller 98), and retail loops them; a note more than five octaves under its tone&rsquo;s centre is pitched from the words below its pitch table (libsnd and libapi globals such as the high half of libsnd&rsquo;s tick-function pointer, one value in every state). A cue keyed that far down reads the same words, which the port models in full.</li>
-    <li><strong>Seat the sample clock with the key-on lead.</strong> The port keys a vsync ahead of retail, so its sample clock starts a vsync on too: started level, a vsync whose share of samples rounded differently on the two sides ended a release tail a vsync apart, and the next note took another voice. Seated, every library track reads no voice, release or sound difference, with cues contending or without.</li>
+  <li><strong>Same track, same stretch.</strong> An engine trace plays the track the scene's entry script selects, and a retail save plays whatever the playthrough left loaded. Paired on one track and window, the two sides hold the same number of concurrent voices: nineteen at the peak of the measured track, which is what its score decodes to.</li>
+  <li><strong>Save states.</strong> A single save state cannot show which voices belong to the score. A voice leaves its off phase on key-on and returns only when a release runs all the way down, so a save taken mid-playthrough reports nearly every voice non-off, the residue of every cue since boot. Deciding which voices the music is sounding needs the per-vsync trace.</li>
+  <li><strong>Key-ons and envelopes.</strong> Key-ons are counted, and envelope edges are not, because the envelope a per-vsync capture records runs on the emulator's audio thread and not on the emulated clock.</li>
   </ul>
-  <h3 id="retail-sound-code">Retail's own sound code beside the port</h3>
+  <h3 id="trace-results">Results</h3>
+  <p>A breakpoint census of every retail key-on matches the engine note for note on the measured field, battle, title and minigame states.</p>
+  <p>Across the library's mednafen states (field, town, battle, summon, minigame, menu, ending) each sounding sequence voice's pitch, envelope words, left and right volume and reverb send is one the engine programs for the same track at the same sequence volume. The track, the volume and the mono setting are read off the state itself and not off its scene.</p>
+  <h3 id="key-on-deferral">Key-on deferral</h3>
+  <p>Retail never delays a key-on behind an SPU transfer, so modelling transfer timing would change no key-on. <code>SpuSetKey</code> (<code>FUN_8006B854</code>) has a second path, under <code>_DAT_8007AF38 &amp; 1</code>, that stages the mask in shadow words and does not write the KON register. The word is libspu&rsquo;s event-queueing switch and not a transfer-busy flag, and its only store in any code image is <code>SpuInit</code>&rsquo;s zero.</p>
+  <p>A PCSX-Redux watch finds the sequencer calc running once a vsync, and every KON written by the flush at the head of the calc after the one that read the note. The port writes its key-on at the end of the vsync the note fires in, which is the same instant.</p>
+  <h3 id="retail-sound-code">Differentials against retail's code</h3>
   <p>Two differentials run retail's routines off a library state's RAM in the <a href="../tooling/retail-kernel-differential.html">R3000 interpreter</a> and compare them with the port, so neither needs an emulator's audio output. Both are in a <code>--features oracles</code> build.</p>
   <ul class="bullets">
     <li><code>legaia-engine seq-differential</code> runs retail's sequencer tick <code>FUN_80062F98</code> over a whole score beside the port's <code>Sequencer</code> and compares every sounding voice's registers at every vsync.</li>
     <li><code>legaia-engine cue-differential</code> keys every sound-effect cue both ways in one state per scene, retail's side through <code>FUN_80016B6C</code>, and compares what each staged.</li>
   </ul>
+  <p>The sequencer differential can load any music track into one state&rsquo;s RAM through retail&rsquo;s own bank open and sequence init, so tracks no save state was made under run through retail&rsquo;s sequencer too. Every library track reads no voice, release or sound difference, with cues contending or without. It confirms these rules:</p>
+  <ul class="bullets">
+  <li><strong>Dropped notes.</strong> When the voice allocator finds no voice for a note it reports the voice count as its winner, and its tail still writes a zero into that record, one past the table: voice&nbsp;0&rsquo;s staged ADSR2 word. A voice-0 note keyed earlier in the same vsync then holds at full level and does not decay. The port reproduces it, and one note of the opening&rsquo;s theme shows it.</li>
+  <li><strong>Silent voices.</strong> Both sides start on the state&rsquo;s own silent-history index, which decides whether a silent voice is free after fifteen flushes or sixteen.</li>
+  <li><strong>Loop counts.</strong> Three scores count their loop with the NRPN LSB (controller 98), and retail loops them.</li>
+  <li><strong>Very low notes.</strong> A note more than five octaves under its tone&rsquo;s centre is pitched from the words below its pitch table: libsnd and libapi globals such as the high half of libsnd&rsquo;s tick-function pointer, one value in every state. A cue keyed that far down reads the same words, which the port models in full.</li>
+  </ul>
+  <p>The port keys a vsync ahead of retail, so in this comparison its sample clock starts a vsync ahead too. Started level, a vsync whose share of samples rounded differently on the two sides would end a release tail a vsync apart, and the next note would take another voice.</p>
 </section>
 
 <section class="doc-section" id="real-pcm" data-doc-sub="real-retail-pcm">
-  <h2>Comparing the sound itself: real retail PCM</h2>
-  <p>The trace compares registers and notes; this compares sound. <code>scripts/ci/audio-pcm.py</code> (CLI <code>legaia-engine pcm-retail</code>) takes mednafen&rsquo;s own output, recorded while it plays on from a library state, against the engine&rsquo;s mix of the same bars.</p>
-  <p>No listening is involved: every statement is a number off two waveforms. &ldquo;Retail&rdquo; here is an emulator&rsquo;s model, since no real-console recording has been compared.</p>
-  <p>The comparison is split into channels, each isolating one layer so that a difference can be blamed on it:</p>
+  <h2>Comparing the sound itself</h2>
+  <p>The PCM comparison scores the engine's sound against an emulator's recording of the original. <code>scripts/ci/audio-pcm.py</code> (CLI <code>legaia-engine pcm-retail</code>) records mednafen&rsquo;s own output while it plays on from a library state, and compares it with the engine&rsquo;s mix of the same bars.</p>
+  <p>Every result is a number computed from two waveforms. &ldquo;Retail&rdquo; here is an emulator&rsquo;s model, since no real-console recording has been compared.</p>
+  <p>The comparison is split into channels, each isolating one layer of the sound:</p>
   <div class="table-wrap">
   <table class="data-table">
     <thead><tr><th>Channel</th><th>What it isolates</th></tr></thead>
@@ -362,97 +356,74 @@
     </tbody>
   </table>
   </div>
-  <p>Each channel reports a correlation (the median over half-second windows, each at its best lag) and a level: retail&rsquo;s energy over the engine&rsquo;s in dB, so a positive level is an engine that plays quieter. A level of <code>0.0</code> is a match to within rounding, not a missing score; a row that cannot be scored, a recording that is silent throughout included, reads correlation <code>-1</code>.</p>
-  <p>The first three split the blame for a music difference. The <code>cast</code> channel is the fourth, <code>cast_steps</code> the sixth and <code>cast_core</code> the seventh; the three cast channels are described next, then the track and core results.</p>
+  <p>Each channel reports a correlation (the median over half-second windows, each at its best lag) and a level: retail&rsquo;s energy over the engine&rsquo;s in dB, so a positive level means the engine plays quieter. A level of <code>0.0</code> is a match to within rounding, not a missing score; a row that cannot be scored, a recording that is silent throughout included, reads correlation <code>-1</code>.</p>
+  <p>The three cast channels are described next, then the track and core results. Results for single casts are in the <a href="audio-case-notes.html#recorded-casts">case notes</a>.</p>
 
-  <h3 id="pcm-cast">The cast channel: a spell scored mid-cast</h3>
+  <h3 id="pcm-cast">Cast channel</h3>
   <p>The <code>cast</code> channel scores a battle state saved in the middle of a spell, summon or special attack. The engine is seeded into the fight, its own mix is recorded from that instant with the music silent, and the recording is laid over the track render.</p>
-  <p>From that instant the engine&rsquo;s random stream is the state&rsquo;s own. A pick the cast makes afterwards, such as which shout Vahn calls on a strike, is therefore retail&rsquo;s pick rather than the replay&rsquo;s.</p>
-  <p>Zeto&rsquo;s Call Wave plays its own voice and lands on its targets, not on Zeto, as the module&rsquo;s disassembly reads and the recording sounds. The cast reads correlation <code>0.999</code> at <code>+0.01</code>&nbsp;dB.</p>
-
-  <h4 id="summon-voices-wait-on-the-cd-drive">Summon voices wait on the CD drive</h4>
-  <p>On the summons the drive sets the voice. A summon module seeks the CD to its voice&rsquo;s file and waits for the seek before it speaks, and that seek queues behind one the battle has just issued for the caster&rsquo;s fanfare.</p>
-  <p>The port runs that drive on the seek law mednafen&rsquo;s controller follows. Orb&rsquo;s and Swordie&rsquo;s voices land within <code>64</code> and <code>6</code>&nbsp;ms of retail&rsquo;s, at retail&rsquo;s level: the summon&rsquo;s audio duck, still ramping when the voice starts, lifts the CD input to full.</p>
-  <p>A drive&rsquo;s seek time varies across drives and emulators, and the port keeps one model of it. So the channel accepts the voice anywhere in a seek window: the part of the engine&rsquo;s recording after the drive wait is aligned on its own, from the engine&rsquo;s whole wait earlier to <code>max(8, wait / 2)</code> vsyncs later. The shift and window are printed per state.</p>
-  <p>A monster&rsquo;s special and a boss cast take the same kind of wait. The capture band seeks the drive to the monster&rsquo;s voice file and polls the seek before the module&rsquo;s first arm. The port takes the same drive law for that poll: about half a second for Zora&rsquo;s Glare, not the few vsyncs PCSX-Redux answers any seek in. A state saved inside that seek is seated with what the emulator&rsquo;s controller says is left of it, and Glare and Cort&rsquo;s Evil Seru Magic read <code>0.947</code> and <code>0.996</code>.</p>
-
-  <h4 id="aligning-the-cast-to-the-recording">Aligning the cast to the recording</h4>
-  <p>A saved state holds two moments: the picture on screen, and the memory two game frames ahead of it. The recording plays on from the memory, so the engine&rsquo;s recording opens there too, on the state&rsquo;s own vsync and with its history of frame times. On that instant the engine&rsquo;s summons run with retail&rsquo;s: the voices of Orb, Theeder, Nighto, Swordie and Gizam start within three vsyncs of the emulator&rsquo;s, one to four seconds into the cast.</p>
-  <p>The history matters most for Zenoir. One of his steps waits for a countdown to read exactly zero, and frames of the wrong length step over it.</p>
-  <p>The cast&rsquo;s own offset reaches as far as the fight&rsquo;s frame step (the number of vsyncs one battle frame lasts). The engine&rsquo;s gate is a game-frame boundary, and a step-<code>3</code> fight puts the state&rsquo;s instant up to three vsyncs from one. On that offset Cort&rsquo;s Guilty Cross reads <code>0.981</code>, Mystic Shield <code>0.995</code> and Gilium <code>0.991</code>.</p>
-  <p>The offset is searched at every sample of that reach. A cue&rsquo;s waveform has lobes a few samples apart, and a coarser grid moved a cast&rsquo;s score by up to <code>0.05</code> when the engine&rsquo;s recording started one sample later.</p>
+  <p>From that instant the engine&rsquo;s random stream is the state&rsquo;s own, so a random choice the cast makes afterwards, such as which shout Vahn calls on a strike, is the choice retail makes.</p>
+  <h4 id="summon-voices-wait-on-the-cd-drive">CD seeks before a voice</h4>
+  <p>A summon's voice waits for the CD drive. The summon module seeks to its voice&rsquo;s file and waits for the seek before it plays the line, and that seek queues behind one the battle has just issued for the caster&rsquo;s fanfare. The port times the drive with a model of mednafen&rsquo;s controller.</p>
+  <p>A monster&rsquo;s special and a boss cast wait in the same way. The battle seeks the drive to the monster&rsquo;s voice file and polls the seek before the module&rsquo;s first arm. The port uses the same drive model for that poll: about half a second for Zora&rsquo;s Glare, where PCSX-Redux answers any seek in a few vsyncs. A state saved inside that seek is given what the emulator&rsquo;s controller says is left of it.</p>
+  <p>Seek times vary across drives and emulators, and the port keeps one model. The channel therefore accepts the voice anywhere in a seek window: the part of the engine&rsquo;s recording after the drive wait is aligned on its own, from the engine&rsquo;s whole wait earlier to <code>max(8, wait / 2)</code> vsyncs later. The shift and window are printed per state.</p>
+  <h4 id="aligning-the-cast-to-the-recording">Alignment</h4>
+  <p>The engine&rsquo;s recording opens on the moment the state's memory holds. A saved state holds two moments, the picture on screen and the memory two game frames ahead of it, and the emulator's recording plays on from the memory. The engine&rsquo;s recording therefore opens there too, on the state&rsquo;s own vsync and with its history of frame times. Aligned this way the voices of Orb, Theeder, Nighto, Swordie and Gizam start within three vsyncs of the emulator&rsquo;s, one to four seconds into the cast.</p>
+  <p>The cast is then shifted by one offset, searched within the fight&rsquo;s frame step (the number of vsyncs one battle frame lasts), because the engine&rsquo;s gate is a game-frame boundary and a step-<code>3</code> fight puts the state&rsquo;s instant up to three vsyncs from one. The offset is searched at every sample of that reach. A cue&rsquo;s waveform has lobes a few samples apart, and a coarser grid moved a cast&rsquo;s score by up to <code>0.05</code> when the engine&rsquo;s recording started one sample later.</p>
+  <p>The cast channel also sets every sounding score voice to the state&rsquo;s voice of the same tone and pitch. The track render reaches the state by playing the score from its top, so a long held note could otherwise be out of phase with retail's.</p>
   <p>Five of the summon states were saved with the options screen&rsquo;s Sound row on Monaural, where libsnd plays every voice at its louder side on both; the oracle renders them that way.</p>
-
-  <h3 id="pcm-cast-steps">Two emulators, two frame costs: <code>cast_steps</code></h3>
-  <p>The battle frame step is the emulated machine&rsquo;s measure of what a frame cost. The port&rsquo;s step tables are read off PCSX-Redux, while these recordings are mednafen&rsquo;s, and the two disagree: stepped frame by frame, mednafen runs Guilty Cross&rsquo;s and Zenoir&rsquo;s arms (the numbered cases of the spell module's state machine) at <code>2</code> or <code>3</code> where PCSX-Redux runs them at <code>4</code>.</p>
-  <p>The <code>cast_steps</code> channel replays the cast on the recording&rsquo;s own steps:</p>
+  <h3 id="pcm-cast-steps">Frame steps of the recording</h3>
+  <p>The <code>cast_steps</code> channel replays the cast on the recording&rsquo;s own frame steps, because the two emulators disagree on what a frame costs. The port&rsquo;s step tables are read off PCSX-Redux, while these recordings are mednafen&rsquo;s. Stepped frame by frame, mednafen runs Guilty Cross&rsquo;s and Zenoir&rsquo;s arms (the numbered cases of the spell module's state machine) at <code>2</code> or <code>3</code> where PCSX-Redux runs them at <code>4</code>.</p>
   <table class="data-table compact narrow">
     <thead><tr><th>Cast</th><th>On the recording's steps</th><th>On the engine's steps</th></tr></thead>
     <tbody>
-      <tr><td>Guilty Cross</td><td><code>0.981</code></td><td><code>0.859</code></td></tr>
-      <tr><td>Zenoir</td><td><code>0.881</code></td><td><code>0.854</code></td></tr>
+      <tr><td>Guilty Cross</td><td><code>0.982</code></td><td><code>0.982</code></td></tr>
+      <tr><td>Zenoir</td><td><code>0.999</code></td><td><code>0.999</code></td></tr>
+      <tr><td>Theeder</td><td><code>0.968</code></td><td><code>0.968</code></td></tr>
     </tbody>
   </table>
-  <p>Guilty Cross&rsquo;s whole loss is therefore the two emulators&rsquo; frame costs.</p>
-  <p>The replay opens on the state&rsquo;s own instant, which a summon state names by its band timer. Zenoir&rsquo;s module waits for that timer to read exactly zero; started from the cast&rsquo;s beginning, the replay stepped over zero and left the summon band early. On retail&rsquo;s steps each battle cue also keys a frame after the pass that pushed it, where retail&rsquo;s frame driver keys it.</p>
+  <p>The two columns agree because the engine&rsquo;s own run uses mednafen&rsquo;s timing for these states. Summons use the steps their recordings ran, and Guilty Cross&rsquo;s arms are held to mednafen&rsquo;s cost.</p>
+  <p>The replay opens on the state&rsquo;s own instant, which a summon state names by its band timer. On retail&rsquo;s steps each battle cue also keys a frame after the pass that pushed it, where retail&rsquo;s frame driver keys it.</p>
   <p>Part of the gap between the emulators is the GPU: mednafen times the drawing and PCSX-Redux does not, and a model of the GPU's draw time reads mednafen's waits closely. Which emulator's CPU cost a real console matches is still open (<a href="battle-stage-camera.html#the-frame-step">battle stage and camera</a>).</p>
-  <p>Theeder&rsquo;s low row was the measurement&rsquo;s own. The track render reaches the state by playing the score from its top, and the three voices of its held pad stood on the state&rsquo;s blocks but not at their phase, so the low register cancelled where it should add. The cast channel seats every sounding score voice on the state&rsquo;s voice of the same tone and pitch. Theeder reads <code>0.954</code>, against <code>0.712</code> unseated, with every other cast row the same either way.</p>
-
-  <h3 id="pcm-cast-core">The cast with the score taken out: <code>cast_core</code></h3>
-  <p>The <code>cast_core</code> channel takes the score out entirely. mednafen records a copy of the state with its sequences stopped and the score's sounding voices silenced, so only the cast plays. The engine's cast is scored against that, over the state's own SPU.</p>
-  <p>A cue the cast keys on a voice the state still holds takes that voice over: the key-on restarts it on the new note, so the held cue stops there. The resumed SPU knew nothing of the cast&rsquo;s key-ons and rang the held cue on under the cast&rsquo;s. On Gimard&rsquo;s second Tail Fire the first half second read <code>0.870</code> at <code>-0.95</code>&nbsp;dB that way, and <code>0.999</code> at <code>0.00</code>&nbsp;dB with the held voice cut where the cast&rsquo;s first cue takes it. The engine&rsquo;s recording now lists each cue key-on&rsquo;s frame and voice, and the resumed SPU stops each voice it names there.</p>
-  <p>Which voice a cue takes is the drainer&rsquo;s rolling cursor, which nothing in the game ever resets, so it carries every cue keyed since boot. The replay of a fight from its entry keys another history, and on most cast states its first cue opened on another voice than the state&rsquo;s cursor names. The recording seats the state&rsquo;s cursor at its gate, beside the random stream and the HP. On the recorded set that moves no score: wherever the seat names another voice, the voices either side of it hold nothing the cast&rsquo;s first cues cut.</p>
-  <p>Every cast state reads <code>0.99</code> or better at the median there except Mystic Circle (<code>0.977</code>). Window by window the level and pan agree to a tenth of a decibel and the voices' octave bands to a fiftieth, so the port's cast sounds are retail's.</p>
-  <p>What is left is time. The hit and reaction cues of Big Wave and Mystic Circle land a battle frame step early: the port keys a cue on the pass that pushed it, where retail's frame driver keys it at the frame's end.</p>
-  <p>Glare's low <code>cast</code> row turns out to be the score under it, not the cast: alone, the cast reads <code>0.996</code>.</p>
-  <p>The score's loss is nine flushes keyed about <code>31</code> samples early while the cast's voice plays. libsnd's calc rides the vblank interrupt, and the voice's drive polls raise a CD interrupt about twenty times a frame. When the vblank lands while the CPU is serving one, libetc's dispatcher takes it there and runs the calc early. Stepped frame by frame on mednafen, every early flush of Glare's and Theeder's casts follows such a vblank and no on-time one does. Which vsyncs that hits is not something the port can know: each poll's reply time is a random draw in the emulator and its service time varies with the frame's work, so the landings are independent from one vsync to the next, about one in four. The port keys every flush at the usual stage.</p>
-  <p>Final Crisis fells a party standing at 1&nbsp;HP. The engine&rsquo;s recording carried each fallen member&rsquo;s thud and cry, which retail never plays: the module&rsquo;s fifth arm finds no one standing, freezes the fallen where they are and ends the fight on the spot, so their fall never reaches its cues. With the freeze and the end in, the cast reads <code>0.997</code> at <code>+0.01</code>&nbsp;dB, from <code>0.994</code> at <code>-0.10</code>.</p>
-  <p>Rage&rsquo;s five-art string keys retail&rsquo;s cues, and its arts start within two vsyncs of retail&rsquo;s. What parts is the frame step art by art: retail runs the second art on step <code>3</code> and the end of the third on <code>4</code>, the engine the other way round, so the cues drift against their frames. On the recording&rsquo;s own steps the string reads <code>0.977</code>; on the engine&rsquo;s, <code>0.829</code>.</p>
-  <p>On the recording&rsquo;s own steps the strike cues key on retail&rsquo;s vsync or early, never late. Read off a frame-stepped recording of the string (the SFX key-on accumulator <code>0x801CDB48</code> each vsync), each strike&rsquo;s <code>0x19</code> cue keys within a vsync of retail&rsquo;s, and the landing pairs <code>0x4C</code> / <code>0x2CC</code> key <code>0.5</code> to <code>3.3</code> vsyncs early. Those pairs follow retail frames that ran a vsync past their step. Timed off the vsync count <code>VSync</code> stores as it returns (<code>0x800797D4</code>), three frames of the string overrun by one, each the first of a step-<code>4</code> run, because the pacer waits on the step the frame before stored: they sit ahead of the first, fourth and fifth strikes&rsquo; landings, the three that key earliest. A step track written off that word carries each overrun as <code>over=n</code>, and the engine runs those frames that much longer: on it the string reads <code>cast_steps</code> <code>0.992</code> (from <code>0.747</code>) and <code>cast_core_steps</code> <code>0.991</code> (from <code>0.977</code>). The summons&rsquo; long frames are another matter: Theeder&rsquo;s run some twenty refreshes long while the module loads off the disc, which the engine&rsquo;s drive model already times, so their tracks leave those out.</p>
-
-  <h3 id="pcm-track">The track channel, and what each timing defect turned out to be</h3>
+  <h3 id="pcm-cast-core">Casts without the music</h3>
+  <p>The <code>cast_core</code> channel removes the score. mednafen records a copy of the state with its sequences stopped and the score's sounding voices silenced, so only the cast plays. The engine's cast is scored against that, over the state's own SPU.</p>
+  <p>Every summon and boss cast reads <code>0.996</code> or better at the median there. The two Tail Fire states read <code>0.984</code> and <code>0.985</code>, because the second cue of each keys two samples off the first. Window by window the level and pan agree to a tenth of a decibel and the voices' octave bands to a fiftieth, so the port's cast sounds match retail's. The remaining difference is timing.</p>
+  <p>Two things are taken from the state for this channel:</p>
+  <ul class="bullets">
+  <li><strong>Held cues.</strong> A cue the cast keys on a voice the state still holds takes that voice over, because the key-on restarts it on the new note. The engine&rsquo;s recording lists each cue key-on&rsquo;s frame and voice, and the resumed SPU stops each voice it names there.</li>
+  <li><strong>Voice cursor.</strong> The drainer&rsquo;s rolling cursor decides which voice a cue takes. Nothing in the game resets it, so it carries every cue keyed since boot, and the replay of a fight from its entry has another history. The recording sets the state&rsquo;s cursor at its gate, beside the random stream and the HP. On the recorded set that changes no score, because the voices either side hold nothing the cast&rsquo;s first cues cut.</li>
+  </ul>
+  <h4 id="calc-in-vblank">Early music while a voice plays</h4>
+  <p>While a CD voice plays, about one vsync in four runs the music's sequencer early, and any note it keys then sounds about <code>31</code> samples ahead of the rest. libsnd's calc runs from the vblank interrupt, and the voice's drive polls raise a CD interrupt about twenty times a frame. When the vblank arrives while the CPU is serving one, libetc's dispatcher takes it there and runs the calc early. Stepped frame by frame on mednafen, every early flush of Glare's and Theeder's casts follows such a vblank and no on-time one does.</p>
+  <p>The port keys every flush at the usual point, because it cannot predict which vsyncs are early: each poll's reply time is a random draw in the emulator and its service time varies with the frame's work, so the events are independent from one vsync to the next.</p>
+  <h3 id="pcm-track">Track channel and timing rules</h3>
   <p>The track channel reads correlation above <code>0.995</code> on the measured battle, town, title and minigame states, with every band&rsquo;s level right where no retail cue is in the window.</p>
-  <p>A low correlation with the level right is timing, and <code>scripts/ci/audio-note-fit.py</code> gives it a cause. It splits the render into one stem per note and fits each note&rsquo;s own offset and gain against the recording. Plotted against pitch, voice count and the vsync grid, each defect below read as a straight line or a clean cluster.</p>
+  <p>A low correlation with the level right is a timing error, and <code>scripts/ci/audio-note-fit.py</code> finds its cause. It splits the render into one stem per note, fits each note&rsquo;s own offset and gain against the recording, and plots the offsets against pitch, voice count and the vsync grid. It established these rules:</p>
   <ul class="bullets">
-    <li><strong>A key-on&rsquo;s start.</strong> A key-on holds the voice silent for four samples with neither envelope nor counter running and plays one more at envelope zero, so its first sounding output is the seventh after the write, at stream sample <code>3 + pitch</code>, with real history behind it.</li>
-    <li><strong>The flush&rsquo;s own cost.</strong> The sound driver writes the key-on mask after one register-writing call per voice it touched, so a chord keys later than a single note, about 1.2 samples a voice. A cue keys outside this flush and takes the fixed delay alone.</li>
-    <li><strong>An emitter&rsquo;s level rides the score&rsquo;s flush.</strong> A looping positional sound (a town&rsquo;s river) rewrites its voices&rsquo; volume every game frame through the same flush, so on those flushes the score&rsquo;s key-ons wait for the river&rsquo;s voices too, about <code>0.85</code> samples each. Unmodelled, Rim Elm&rsquo;s theme scores worse under its river than indoors: the five river states read <code>0.985</code> to <code>0.991</code> without the term and <code>0.997</code> to <code>0.998</code> with it.</li>
-    <li><strong>A loop jump does not wait again.</strong> The Loop Start saves the cursor past the delta it read, and the arm that loops for good zeroes the wait, so the event behind the marker waits its delta on the first pass only (<a href="../formats/seq.html#loop-markers">seq</a>).</li>
-    <li><strong>Inside the SPU.</strong> Four behaviours:
-      <ul class="bullets">
-        <li>The repeat address latches at every block carrying the loop-start flag.</li>
-        <li>The reverb&rsquo;s up-sampler reads on the tick that steps the network.</li>
-        <li>The reverb network takes each product <code>&gt;&gt; 14</code> and halves each sum, the hardware&rsquo;s decomposition, so a dying tail reaches silence where the textbook <code>&gt;&gt; 15</code> formula parks the wet return on a constant <code>-1</code>. A silent Muscle Dome state matches mednafen&rsquo;s recording sample for sample through the decay.</li>
-        <li>Rate <code>0x7F</code> holds a sustain outright.</li>
-      </ul>
-    </li>
-    <li><strong>How a score ends.</strong> Four scores play once and stop, and a loop&rsquo;s jump leaves the sounding voices alone. A pitch bend re-pitches what is sounding and is then forgotten.</li>
+  <li><strong>Key-on delay.</strong> A key-on holds the voice silent for four samples with neither envelope nor counter running and plays one more at envelope zero, so its first sounding output is the seventh after the write, at stream sample <code>3 + pitch</code>, with real history behind it.</li>
+  <li><strong>Cost of the flush.</strong> The sound driver writes the key-on mask after one register-writing call per voice it touched, so a chord keys later than a single note, about 1.2 samples a voice. A cue keys outside this flush and takes the fixed delay alone.</li>
+  <li><strong>Emitter levels.</strong> A looping positional sound (a town&rsquo;s river) rewrites its voices&rsquo; volume every game frame through the same flush, so on those flushes the score&rsquo;s key-ons wait for the river&rsquo;s voices too, about <code>0.85</code> samples each. Rim Elm's five river states read <code>0.985</code> to <code>0.991</code> without the term and <code>0.997</code> to <code>0.998</code> with it.</li>
+  <li><strong>Loop jumps.</strong> The Loop Start saves the cursor past the delta it read, and the arm that loops for good zeroes the wait, so the event behind the marker waits its delta on the first pass only (<a href="../formats/seq.html#loop-markers">seq</a>).</li>
+  <li><strong>End of a score.</strong> Four scores play once and stop, and a loop&rsquo;s jump does not touch the sounding voices. A pitch bend changes the notes that are sounding and is not remembered.</li>
   </ul>
-  <p>Below these, what the track channel still reads is a fraction of a sample per flush and retail&rsquo;s own cues.</p>
+  <p>What remains in the track channel is a fraction of a sample per flush and retail&rsquo;s own cues.</p>
   <p>A track also reaches any bar <code>0.29%</code> early, because the port&rsquo;s frame is a flat 60&nbsp;Hz against the console&rsquo;s <code>59.8261</code>&nbsp;Hz. That is the same factor the whole simulation runs ahead by, so the music stays locked to the game.</p>
-
-  <h3 id="pcm-core">The core channel matches sample for sample</h3>
-  <p>The core channel matches mednafen sample for sample (residual <code>-67</code> to <code>-79</code>&nbsp;dB). Four details of the SPU model get it there:</p>
+  <h3 id="pcm-core">Core channel and SPU rules</h3>
+  <p>The core channel matches mednafen sample for sample (residual <code>-67</code> to <code>-79</code>&nbsp;dB). The match depends on these details of the SPU model:</p>
   <ul class="bullets">
-    <li>The decoder floors each prediction weight on its own.</li>
-    <li>The Gaussian sums its four products before one shift.</li>
-    <li>The envelope paces on a divider that a key-on, a key-off and each step zero, so a new phase steps a whole period in, and a sample sounds the level before its step.</li>
-    <li>A sample&rsquo;s end block mutes once the decoder reads past it, as mednafen does.</li>
+  <li>The decoder floors each prediction weight on its own.</li>
+  <li>The Gaussian sums its four products before one shift.</li>
+  <li>The envelope is paced by a divider that a key-on, a key-off and each step zero, so a new phase steps a whole period in, and a sample sounds the level before its step.</li>
+  <li>A sample&rsquo;s end block mutes once the decoder reads past it, as mednafen does.</li>
+  <li>The repeat address latches at every block carrying the loop-start flag.</li>
+  <li>The reverb&rsquo;s up-sampler reads on the tick that steps the network.</li>
+  <li>The reverb network takes each product <code>&gt;&gt; 14</code> and halves each sum, the hardware&rsquo;s decomposition, so a dying tail reaches silence where the textbook <code>&gt;&gt; 15</code> formula leaves the wet return on a constant <code>-1</code>. A silent Muscle Dome state matches mednafen&rsquo;s recording sample for sample through the decay.</li>
+  <li>Rate <code>0x7F</code> holds a sustain outright.</li>
   </ul>
-  <p>PCSX-Redux decodes the same way. The psx-spx hardware reference writes both with other roundings, and no hardware capture separates the two.</p>
-
-  <h3 id="pcm-redux-clock">A PCSX-Redux state is no clock for a sound effect</h3>
-  <p>PCSX-Redux runs its SPU on the host&rsquo;s audio clock, so the SPU records in one of its states can hold a one-shot &ldquo;on&rdquo; long after it ended on emulated time. The fishing shore&rsquo;s three cue voices were keyed before the state it was played forward from, and a key-on census from that state keys none in the next 300 vsyncs.</p>
-  <p>The audio sweep therefore scores a PCSX-Redux state&rsquo;s sound effects by its looping samples only, read from the state&rsquo;s own sound RAM.</p>
-  <p>Read that way, the one looping pair no engine cue keyed is the emitter in the scene <code>garmel</code>. An earlier cutscene installs it, and a memory-card load does not replay that cutscene, so the audio seed spawns retail&rsquo;s live emitter and the engine&rsquo;s own emitter arm keys it.</p>
-
-  <h3 id="pcm-output">The output stage is the same on both hosts</h3>
-  <p>Below the mix, a device not at 44.1&nbsp;kHz goes through a windowed-sinc converter that is flat within <code>0.1</code>&nbsp;dB to 15&nbsp;kHz.</p>
-  <p>In Chromium the blocks the browser posts match a native-side render of the same session with no differing sample once aligned, so the browser differs from the desktop in latency and not in level.</p>
-  <details class="disclosure">
-    <summary>History: &ldquo;the engine is much the quieter side&rdquo;</summary>
-    <div class="disclosure-body"><p>The comparison once read as the engine routing no reverb and sounding about half retail's voices. Both were instrument defects: the reverb figure was read from the SPU <em>control</em> register rather than the per-voice reverb-enable mask, and the oracle had built a bare SPU where the shipped host sets retail reverb. The voice-count gap was two different pieces of music - a town save reached from the world map still holds the overworld track.</p></div>
-  </details>
+  <p>PCSX-Redux decodes the same way. The psx-spx hardware reference writes the decoder and the Gaussian with other roundings, and no hardware capture separates the two.</p>
+  <h3 id="pcm-redux-clock">Cues in PCSX-Redux states</h3>
+  <p>The audio sweep scores a PCSX-Redux state&rsquo;s sound effects by its looping samples only, read from the state&rsquo;s own sound RAM. PCSX-Redux runs its SPU on the host&rsquo;s audio clock, so the SPU records in one of its states can hold a one-shot &ldquo;on&rdquo; long after it ended on emulated time. The fishing shore&rsquo;s three cue voices, for example, were keyed before the state it was played forward from, and a key-on census from that state keys none in the next 300 vsyncs.</p>
+  <h3 id="pcm-output">Output stage</h3>
+  <p>The browser plays the same samples as the desktop and differs in latency, not in level. In Chromium the blocks the browser posts match a native-side render of the same session with no differing sample once aligned. Below the mix, both hosts pass a device that is not at 44.1&nbsp;kHz through a windowed-sinc converter that is flat within <code>0.1</code>&nbsp;dB to 15&nbsp;kHz.</p>
 </section>
 
 <section class="doc-section" id="how-we-know">

@@ -1,6 +1,6 @@
 # PSX TIM (texture)
 
-TIM is the standard PlayStation texture file, and Legaia uses it unmodified. A TIM is not just pixels: it also says **where in video memory (VRAM) the pixels go**. Most Legaia textures are indexed - each pixel is a 4-bit or 8-bit index into a colour look-up table (CLUT, the palette), and the CLUT is a second block in the same file with its own VRAM position. The game uploads both blocks, and a polygon later picks its texture page and its palette by VRAM coordinate. That is why the placement fields matter as much as the pixel data, and why a texture exported through its own palette can look wrong.
+TIM is the standard PlayStation texture file, and Legaia uses it unmodified. A TIM holds pixels and the position in video memory (VRAM) they are uploaded to. Most Legaia textures are indexed - each pixel is a 4-bit or 8-bit index into a colour look-up table (CLUT, the palette), and the CLUT is a second block in the same file with its own VRAM position. The game uploads both blocks, and a polygon later picks its texture page and its palette by VRAM coordinate. A texture exported through its own palette can therefore look different from the game.
 
 Implementation: [`crates/tim`](../../crates/tim/README.md) - `parse` (lenient), `parse_strict` (detection-grade), `decode_rgba8`, `encode`.
 
@@ -96,10 +96,7 @@ applies the extra checks that separate real, VRAM-ready TIMs from noise:
 - **Nonzero dimensions** and an **in-VRAM-bounds image rectangle** (the image
   must fit inside the 1024×512 16-bit framebuffer at its load position).
 
-The **CLUT** rectangle is deliberately *not* bounds-checked: Legaia stores many
-NPC palettes at `fb_y` 510..511 (the [row-479 CLUT band](npc-palette.md)) with
-heights up to 16, so a legitimate CLUT block extends a few rows past the
-framebuffer's bottom edge.
+The **CLUT** rectangle is deliberately *not* bounds-checked: several boot UI TIMs declare their palettes at `fb_y` 510 or 511 with heights up to 16 ([boot palettes](npc-palette.md#boot-palettes-rows-510511)), so a legitimate CLUT block extends past the framebuffer's bottom edge. NPC palettes are one row high, at row 479, and fit.
 
 ### Flat-strip CLUT uploads
 
@@ -141,7 +138,9 @@ the count + a rollup digest. The in-browser asset viewer builds the same
 catalog live from a user-supplied disc and lets you page through every TIM by
 id with its CLUT variants.
 
-### Deep catalog: TIMs inside LZS-compressed sections
+<a id="deep-catalog-tims-inside-lzs-compressed-sections"></a>
+
+### TIMs inside LZS sections
 
 The flat catalog - like the reference decoder - scans only **raw** bytes, so
 any TIM stored inside an [LZS-compressed](lzs.md) `PROT.DAT` section is
@@ -212,7 +211,9 @@ data and stay local - only the resulting fingerprint→label table is committed.
 > [NPC palettes](npc-palette.md)), so the rule conflates floors / walls /
 > terrain with NPC colour tables. Labels are content-keyed observations.
 
-## Encoding: PNG -> TIM (texture replacement)
+<a id="encoding-png---tim-texture-replacement"></a>
+
+## Encoding PNG to TIM
 
 `psx_tim::encode` is the write side of the parser: it builds a TIM whose
 **structure is copied verbatim from an original** - pixel mode, image and CLUT
@@ -236,7 +237,9 @@ The encoder maps 8-bit alpha as:
 | `1..=254` | STP set + RGB truncated to 5 bits/channel (semi-transparent when the primitive blends) |
 | `255` | STP clear + RGB truncated - **except opaque pure black**, which becomes `0x8000` (STP-only black; plain `0x0000` would read back transparent) |
 
-### Original-color reuse (byte-exact round trips)
+<a id="original-color-reuse-byte-exact-round-trips"></a>
+
+### Reusing original colours
 
 Before the alpha rule applies, the encoder reuses the original wherever the
 new image asks for a color the original already displays (compared in
@@ -263,22 +266,23 @@ palettes at once - per-region views, the palette strip, the composite, the
 indexed PNG - is `psx_tim::multi_palette`; the workflow is in
 [`textures-and-fonts.md`](../tooling/translation/textures-and-fonts.md#multi-palette-textures).
 
-## Why an exported palette can look wrong
+<a id="why-an-exported-palette-can-look-wrong"></a>
 
-A TIM export decodes the image through one of the file's own CLUT rows. That is
-the colour the game shows only when three things hold, and on Legaia they
-often do not:
+## Exported palette colours
 
-- **Each palette recolours the whole image.** A multi-palette 4bpp sheet is one
+A TIM export decodes the image through one of the file's own CLUT rows. The
+result often differs from the screen, for three reasons:
+
+- Each palette recolours the whole image. A multi-palette 4bpp sheet is one
   grid of indices that each sprite / polygon reads through its own palette, so
   any single palette shows most of the sheet in colours it is never drawn
   with.
-- **The draw names a VRAM cell, not a file.** A sprite can take a palette
+- The draw names a VRAM cell, not a file. A sprite can take a palette
   another TIM uploaded (the system-UI sheet's status badges reach the
   CLUT-only TIM at `PROT.DAT[0x1858]`), and a later upload can overwrite a
   TIM's own palette before anything draws it (the ASCII battle font's
   `(0, 510)` strip, covered by the menu-glyph atlas at boot).
-- **The screen multiplies the texel.** The primitive's colour word
+- The screen multiplies the texel. The primitive's colour word
   (`texel * colour / 128`) and the depth cue sit on top of the palette, so a
   correctly exported texture still reads darker or brighter than in game.
 

@@ -17,7 +17,9 @@
 // - `semiTrisMeet`, the overlap test on snapped corners: a shared edge or corner is no
 //   shared pixel, a folded triangle covers none, and an unsnapped one meets everything;
 // - `semiUnordered`, the one exception the merge takes: average prims of two placements
-//   of one mesh.
+//   of one mesh;
+// - the battle stage's key pass (webgl-stage-keys.js), which runs only on a frame with an
+//   effect the stage may hide.
 //
 // Needs node only (no browser, no disc). Exit 1 with every failure listed.
 
@@ -137,6 +139,39 @@ check(!semiUnordered({ m: meshA }, 1, { m: meshA }, 2), 'an add and a subtractio
 /* A scene-sorted screen primitive (an actor's drop shadow, `m: null`) is an average blend
  * of its own: ordered against any mesh's additive rays, as the window's one list orders it. */
 check(!semiUnordered({ m: null, overlay: {} }, 4, { m: meshA }, 1), "a drop shadow is ordered against a mesh's additive prims");
+check(!semiUnordered({ m: null, overlay: {} }, 4, { m: null, overlay: {} }, 4), 'two scene-sorted screen primitives are ordered');
+
+/* The stage's key pass: a wall at depth 100 facing the eye, an effect triangle before it,
+ * behind it, beside it, and one behind it but off the screen. The pass asks GL for the bound
+ * framebuffer first; a bound one (a WebXR eye's) ends it there. */
+{
+  const ident = new Float32Array([1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1]);
+  sandbox.mulMat4 = (a) => a;
+  sandbox.window = {};
+  vm.runInContext(fs.readFileSync(path.join(REPO, 'site/js/webgl-stage-keys.js'), 'utf8'), sandbox);
+  const at = (...c) => ({ indexCount: 3, cpuPositions: Float32Array.from(c), cpuIndices: Uint32Array.of(0, 1, 2) });
+  const runs = (fx, over, place) => {
+    let asked = false;
+    const r = {
+      lastLogDepth: true, locStageLink: {}, _placementModel: () => ident,
+      sceneMeshes: new Map([[1, at(-50, -50, 100, 50, -50, 100, 0, 50, 100)], [2, fx]]),
+      gl: { getParameter: () => { asked = true; return {}; } }, ...over,
+    };
+    sandbox.window.stageKeyPass(r, [{ meshId: 1, stageKey: true }, { meshId: 2, stageFx: true, ...place }], MVP, 1, 1, () => {});
+    return asked;
+  };
+  const small = (x, z) => at(x, 0, z, x + 5, 0, z, x, 5, z);
+  check(!runs(small(0, 50)), 'an effect in front of the stage runs no key pass');
+  check(runs(small(0, 150)), 'an effect behind the stage runs the key pass');
+  check(runs(at(0, 0, 50, 5, 0, 50, 0, 5, 150)), 'an effect reaching through the stage runs the key pass');
+  check(runs(small(0, 100)), 'an effect lying in the stage runs the key pass');
+  check(!runs(small(110, 150)), 'an effect past the stage, clear of it on the screen, runs no key pass');
+  check(!runs(small(200, 150)), 'an effect off the screen runs no key pass');
+  check(runs(at(0, 0, -20, 5, 0, -20, 0, 5, 150)), 'an effect from behind the eye through the stage runs the key pass');
+  check(runs(small(0, 50), {}, { lift: 1 }), 'a lifted effect, whose depth is not its corners\', runs the key pass');
+  check(runs({ indexCount: 3 }), 'an effect with no CPU copy runs the key pass');
+  check(!runs(small(0, 150), { psxMode: true }), 'PSX mode runs no key pass');
+}
 
 if (failures.length) {
   console.error(`\n${failures.length} failure(s):\n  ${failures.join('\n  ')}`);

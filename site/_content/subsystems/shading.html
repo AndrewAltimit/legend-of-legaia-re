@@ -1,25 +1,25 @@
 <header class="page-header">
   <div class="breadcrumb"><a href="../index.html">home</a> &middot; <a href="index.html">subsystems</a> &middot; shading</div>
   <h1>Shading and palettes</h1>
-  <p class="lede">How Legaia turns a texture into the colour you see on screen - and why an exported texture's palettes can look wrong. A texel is only an index; its colour comes out of video memory, not the texture's file; the GPU then multiplies it by a colour painted into the mesh. Only a small set of mesh rows is lit by a light source; everything else is painted.</p>
+  <p class="lede">This page explains how Legaia turns a texture into the colour shown on screen, and why the palettes of an exported texture can look wrong. A texel is only an index, and its colour is read from video memory rather than from the texture's file. The GPU then multiplies that colour by one stored in the mesh. A small set of mesh rows is lit by a light source; all other meshes are painted.</p>
 </header>
 
 <section class="doc-section" id="at-a-glance">
-  <h2>At a glance</h2>
+  <h2>Summary</h2>
   <dl class="kv">
     <dt>Texel</dt><dd>A 4-bit (or 8-bit) index. 4bpp: the low nibble is the left texel.</dd>
-    <dt>Palette</dt><dd>16 (or 256) 15-bit colours plus an STP bit, read from the VRAM cell the primitive names <em>at draw time</em> - not from the texture's own file.</dd>
+    <dt>Palette</dt><dd>16 (or 256) 15-bit colours plus an STP bit, read from the VRAM cell that the primitive names at draw time, not from the texture's own file.</dd>
     <dt>Transparency</dt><dd><code>0x0000</code> is never drawn; <code>0x8000</code> is opaque black.</dd>
     <dt>Shading</dt><dd><code>out = texel &times; colour / 128</code>. <code>0x80</code> is neutral; most field surfaces sit below it, so they draw darker than their texture.</dd>
     <dt>Light source</dt><dd>Only on the light-source mesh rows (TMD group flags <code>0x10..=0x17</code>), shaded by the GTE light. Everything else uses its baked colour plus the <a href="../reference/glossary.html#t-depth-cue">depth cue</a>.</dd>
     <dt>Blending</dt><dd>Per texel: STP colours of a semi-transparent primitive blend with the screen in one of four modes.</dd>
     <dt>Output</dt><dd>15-bit framebuffer, dithered by retail (on at boot, script-controlled; never on the overworld).</dd>
-    <dt>In the port</dt><dd>Shading defaults to retail; rasterisation (vertex snap, dither) defaults to clean, one switch away.</dd>
+    <dt>In the port</dt><dd>Shading follows retail by default. Rasterisation (vertex snap, dither) does not, and can be switched to retail.</dd>
   </dl>
 </section>
 
 <section class="doc-section" id="chain">
-  <h2>The chain, step by step</h2>
+  <h2>Steps for one pixel</h2>
   <figure class="diagram">
     <svg viewBox="0 0 720 470" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="Pixel colour pipeline, top to bottom. Texture side: texel index, palette read from VRAM at the primitive's CLUT cell, transparency key. Mesh side: colour word from the TMD or from the GTE light for light-source rows, then the depth cue toward the far colour. The two meet at the multiply texel times colour over 128, then blend with the screen, then dither and 15-bit write.">
       <defs><marker id="sh-arrow" class="dg-arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0,0 L10,5 L0,10 z"/></marker></defs>
@@ -59,46 +59,46 @@
       <path class="dg-edge" d="M330 354 L270 394" marker-end="url(#sh-arrow)"/>
       <path class="dg-edge" d="M330 423 L388 423" marker-end="url(#sh-arrow)"/>
     </svg>
-    <figcaption>The texture half (left) is all a PNG export can show. The mesh half (right) is where "the game applies shading": the same palette entry lands darker, brighter or tinted depending on the primitive that draws it. The depth cue runs on the colour word before the multiply, so a textured primitive's far colour is <code>texel &times; far / 128</code>, not the far colour itself.</figcaption>
+    <figcaption>The steps for one pixel. A PNG export shows only the texture half (left). In the mesh half (right), the same palette entry becomes darker, brighter or tinted depending on the primitive that draws it. The depth cue is applied to the colour word before the multiplication, so a textured primitive's far colour is <code>texel &times; far / 128</code>.</figcaption>
   </figure>
   <ol class="steps">
     <li><b>Index</b><span>The GPU fetches the texel's index from the texture page.</span></li>
-    <li><b>Palette</b><span>16 halfwords at VRAM <code>((CBA &amp; 0x3F) &times; 16, CBA &gt;&gt; 6)</code> - whatever the last upload left there.</span></li>
-    <li><b>Key</b><span>A <code>0x0000</code> entry skips the texel, opaque primitive or not.</span></li>
+    <li><b>Palette</b><span>16 halfwords at VRAM <code>((CBA &amp; 0x3F) &times; 16, CBA &gt;&gt; 6)</code>, whatever the last upload stored there.</span></li>
+    <li><b>Transparency</b><span>A <code>0x0000</code> entry skips the texel, opaque primitive or not.</span></li>
     <li><b>Colour word</b><span>One per primitive (flat) or per corner (gouraud), baked by the artists.</span></li>
     <li><b>Depth cue</b><span><code>c + (far &minus; c) &times; IR0 / 4096</code>; unfogged field scenes use <code>IR0 = 0</code>.</span></li>
-    <li><b>Blend</b><span>STP texels mix with the screen: <code>B/2+F/2</code>, <code>B+F</code>, <code>B&minus;F</code> or <code>B+F/4</code>, on 5-bit channels and truncated - the console averages <code>(B+F)&gt;&gt;1</code>; PCSX-Redux does too on textured polygons but halves each side first on sprites and untextured flats. PSX mode blends the same way on <a href="../reference/glossary.html#t-host">both hosts</a>.</span></li>
-    <li><b>Mode</b><span>A textured primitive names its blend in its page word. An untextured one has no page: it blends in the mode the GPU's draw-mode register holds when it is reached, which the last <code>E1</code> packet or the last textured polygon in the <a href="../reference/glossary.html#t-ordering-table">ordering table</a> set. A census of every drawn table in the retail save-state library finds that carried mode is <code>B/2+F/2</code> everywhere but inside a battle body under a translucent colour word, where its untextured prims take the body's own texture mode (<code>B+F</code> or <code>B+F/4</code>); the port draws those prims as a second mesh of the body, in that mode.</span></li>
+    <li><b>Blend</b><span>STP texels mix with the screen: <code>B/2+F/2</code>, <code>B+F</code>, <code>B&minus;F</code> or <code>B+F/4</code>, on 5-bit channels and truncated.</span></li>
+    <li><b>Mode</b><span>A textured primitive names its blend in its page word. An untextured one uses the mode last set in the GPU's draw-mode register.</span></li>
     <li><b>Dither</b><span>4&times;4 ordered offset, then each channel cut to 5 bits.</span></li>
   </ol>
 </section>
 
 <section class="doc-section" id="palettes">
-  <h2>Why a texture's palettes can look wrong</h2>
-  <p>An export decodes the image through one of the file's own palettes. Three Legaia habits make that differ from the game:</p>
+  <h2>Palettes in an exported texture</h2>
+  <p>An export decodes the image through one of the file's own palettes. That can differ from the game in three ways:</p>
   <ul class="bullets">
-    <li><strong>One sheet, many palettes.</strong> A 4bpp UI or character sheet is one grid of indices that every sprite or polygon reads through <em>its own</em> palette. Each palette recolours the whole image, so in any one palette most of the sheet shows colours it is never drawn with. The status badges (Venom, Toxic, Stone...) are all different colours in game, each through its own palette.</li>
-    <li><strong>A palette from another file.</strong> A draw names a VRAM cell, and that cell can belong to a different texture: three of the status badges use palettes uploaded by a small palette-only file that sits just before the UI sheet on the disc.</li>
-    <li><strong>A palette overwritten before use.</strong> Uploads are last-write-wins. The battle ASCII font's own palette is overwritten at boot by the menu glyph atlas's palette strip, so the game always draws it through a cell of that strip.</li>
+    <li>One sheet can use many palettes. A 4bpp UI or character sheet is one grid of indices, and every sprite or polygon reads it through its own palette. In any one palette, most of the sheet therefore shows colours it is never drawn with. The status badges (Venom, Toxic, Stone and so on) each have a different palette.</li>
+    <li>The palette can come from another file. A draw names a VRAM cell, and that cell can belong to a different texture. Three of the status badges use palettes uploaded by a small palette-only file that precedes the UI sheet on the disc.</li>
+    <li>The palette can be overwritten before it is used, because the last upload to a cell replaces earlier ones. The battle ASCII font's own palette is overwritten at boot by the menu glyph atlas's palette strip, so the game always draws the font through a cell of that strip.</li>
   </ul>
-  <p>A multi-row palette block also lands in VRAM as one flat strip on a single row, so "palette N" of a TIM is the cell 16&times;N entries along that row, not row N.</p>
-  <p>The <a href="../viewer.html#tim-catalog">asset viewer's TIM catalog</a> resolves these from your disc: its <strong>Palette</strong> list offers <strong>As the game draws it</strong> for the menu / battle UI sheet (every sprite through the palette the game uses for it, taken from the widget-class table), lists the palettes video memory really holds on the texture's row, and notes when a texture's own palette is never used or is all zeros. The ROM patcher's texture editor reads the same map.</p>
+  <p>A palette block with several rows is uploaded to VRAM as one flat strip on a single row, so "palette N" of a TIM is the cell 16&times;N entries along that row, not row N.</p>
+  <p>The <a href="../viewer.html#tim-catalog">asset viewer's TIM catalog</a> resolves these from the user's disc. Its <strong>Palette</strong> list offers <strong>As the game draws it</strong> for the menu / battle UI sheet (every sprite through the palette the game uses for it, taken from the widget-class table), lists the palettes that video memory holds on the texture's row, and notes when a texture's own palette is never used or is all zeros. The ROM patcher's texture editor reads the same map.</p>
 </section>
 
-<section class="doc-section" id="brightness" data-doc-sub="step-4-the-colour-word---why-raw-textures-look-darker-or-brighter">
-  <h2>Why the game looks darker (or brighter) than the texture</h2>
-  <p>Every mesh polygon carries a colour painted by the artists, one per corner on smooth-shaded polygons. The GPU multiplies the texture by it, with <code>0x80</code> meaning "unchanged". A texel of <code>(200, 100, 50)</code> under <code>0x60</code> shows as <code>(150, 75, 37)</code>; under <code>0xC0</code> it clamps to <code>(255, 150, 75)</code>. Roughly four in five colour components in the field scenes sit below <code>0x80</code>. Menu and HUD sprites are drawn at exactly <code>0x80</code>, which is why a UI sheet decoded through the right palette matches the screen and a field texture does not.</p>
-  <p id="light-rows"><strong>The light-source rows</strong> are the exception. They carry a normal instead of a colour word, and the GTE computes their colour from the scene light: the back colour (<code>0x20</code> a channel unless a script changes it) plus the light's intensity against the face, times the object colour. A face turned away from the light keeps about an eighth of its texel. <code>cave01</code>'s rock walls are built entirely from such rows; most scenes hold few or none (<a href="renderer-internals.html#light-rows">formula</a>).</p>
-  <p>Battles add two runtime terms: an ambient that the ground grid is shaded from (it dims while a summon is on screen and fades in at the start of every fight), and a per-actor tint that darkens distant bodies, colours status ailments and draws a rotted limb dark.</p>
+<section class="doc-section" id="brightness" data-doc-sub="step-4-the-colour-word">
+  <h2>Mesh colour</h2>
+  <p>Every mesh polygon carries a stored colour, one per corner on smooth-shaded polygons. The GPU multiplies the texture by it, with <code>0x80</code> meaning "unchanged". A texel of <code>(200, 100, 50)</code> under <code>0x60</code> shows as <code>(150, 75, 37)</code>; under <code>0xC0</code> it clamps to <code>(255, 150, 75)</code>. Roughly four in five colour components in the field scenes are below <code>0x80</code>, so field textures appear darker in the game than in an export. Menu and HUD sprites are drawn at <code>0x80</code>, so a UI sheet decoded through the right palette matches the screen.</p>
+  <p id="light-rows">The <strong>light-source rows</strong> are the exception. They carry a normal instead of a colour word, and the GTE computes their colour from the scene light: the back colour (<code>0x20</code> a channel unless a script changes it) plus the light's intensity against the face, times the object colour. A face turned away from the light keeps about an eighth of its texel. <code>cave01</code>'s rock walls are built entirely from such rows; most scenes have few or none (<a href="renderer-internals.html#light-rows">formula</a>).</p>
+  <p>Battles add two runtime terms. An ambient value shades the ground grid; it dims while a summon is on screen and fades in at the start of every fight. A per-actor tint darkens distant bodies, colours status ailments and draws a rotted limb dark.</p>
 </section>
 
 <section class="doc-section" id="cue-before-multiply">
-  <h2>The cue dims the colour, not the pixel</h2>
-  <p>The depth cue works on the packet's colour word, and the GPU multiplies the texel by the result afterwards. So a textured primitive's far colour is <code>texel * FC / 128</code>, not <code>FC</code>. The order also decides what clips. The multiply saturates, so a bright texel under a bright colour clips only after the cue has dimmed that colour: an ice floor's texel <code>(169, 190, 204)</code> under near colour <code>0xC0</code>, cued a third of the way to <code>0x40</code>, keeps its hue. Blending the two modulated pixels instead gives the same result until the near pixel clips, then a grey, low-contrast floor. Both hosts cue the colour first (<code>psx_cue_colour</code> in the shader prelude).</p>
+  <h2>Order of the depth cue</h2>
+  <p>The depth cue is applied to the packet's colour word, and the GPU multiplies the texel by the result afterwards. A textured primitive's far colour is therefore <code>texel * FC / 128</code>, not <code>FC</code>. The order also affects clipping. The multiplication saturates, so a bright texel under a bright colour clips only after the cue has dimmed that colour. For example, an ice floor's texel <code>(169, 190, 204)</code> under near colour <code>0xC0</code>, cued a third of the way to <code>0x40</code>, keeps its hue. Blending the two modulated pixels instead gives the same result until the near pixel clips, and then a grey, low-contrast floor. Both hosts cue the colour first (<code>psx_cue_colour</code> in the shader prelude).</p>
 </section>
 
 <section class="doc-section" id="animated">
-  <h2>Palettes that move</h2>
+  <h2>Animated palettes</h2>
   <div class="table-wrap">
   <table class="data-table">
     <thead><tr><th>Mechanism</th><th>What moves</th><th>More</th></tr></thead>
@@ -110,24 +110,28 @@
     </tbody>
   </table>
   </div>
-  <p>An export shows the disc state, so a palette that looks like a strip of near-identical ramps is often a set of animation frames waiting to be walked into the live cell.</p>
+  <p>An export shows the data on the disc. A palette that looks like a strip of nearly identical ramps is often a set of animation frames that are copied into the live cell in turn.</p>
 </section>
 
 <section class="doc-section" id="modders">
   <h2>Editing a texture</h2>
   <ul class="bullets">
-    <li><strong>Edit indices, not one palette's colours.</strong> The same index means a different colour in every palette; check the region in the palette the game uses before repainting it.</li>
-    <li><strong>Keep the transparency key.</strong> <code>0x0000</code> is "not drawn" everywhere; use <code>0x8000</code> for black.</li>
-    <li><strong>Don't pre-brighten.</strong> A dark look in game is the mesh colour or the depth cue, applied on top of your texture; brightening the file brightens every polygon that uses it.</li>
-    <li><strong>All-zero palettes are placeholders</strong> filled in video memory by another texture of the same scene.</li>
-    <li><strong>Animated palettes overwrite the file's colours</strong> in the cells they walk.</li>
+    <li>Edit the indices rather than one palette's colours. The same index means a different colour in every palette, so check the region in the palette the game uses before repainting it.</li>
+    <li>Keep the transparency key. <code>0x0000</code> is never drawn; use <code>0x8000</code> for black.</li>
+    <li>Do not brighten a texture because it looks dark in the game. The mesh colour or the depth cue causes that, and brightening the file brightens every polygon that uses it.</li>
+    <li>All-zero palettes are placeholders, filled in video memory by another texture of the same scene.</li>
+    <li>Animated palettes overwrite the file's colours in the cells they use.</li>
   </ul>
   <p>Replacing a texture on your disc is done in the <a href="../tooling/rom-patcher.html">ROM patcher</a>; the byte-level rules are on the <a href="../formats/tim.html">TIM page</a>.</p>
 </section>
 
 <section class="doc-section" id="port">
   <h2>In the port</h2>
-  <p>The renderer's two halves point opposite ways. <strong>Shading defaults to retail</strong>: the baked colour word, the depth cue and the light-source rows, with no synthetic light on any game path (the play hosts layer the optional enhanced lighting over it). <strong>Rasterisation defaults to clean</strong>: the GTE&rsquo;s whole units and register limits, the vertex snap and the 15-bit dither are behind <code>set_psx_mode</code>. Affine UVs are not gated - they are always on, because they are the faithful behaviour.</p>
+  <h3 id="blend-details">Blend arithmetic and carried mode</h3>
+  <p>The console averages <code>(B+F)&gt;&gt;1</code>. PCSX-Redux does the same on textured polygons but halves each side first on sprites and untextured flat polygons. PSX mode blends the same way on <a href="../reference/glossary.html#t-host">both hosts</a>.</p>
+  <p>An untextured primitive has no page word, so it blends in the mode left by the last <code>E1</code> packet or the last textured polygon in the <a href="../reference/glossary.html#t-ordering-table">ordering table</a>. A census of every drawn table in the retail save-state library finds that this mode is <code>B/2+F/2</code> everywhere except inside a battle body under a translucent colour word, where the body's untextured primitives take its own texture mode (<code>B+F</code> or <code>B+F/4</code>). The port draws those primitives as a second mesh of the body, in that mode.</p>
+  <h3 id="port-defaults">Defaults and modules</h3>
+  <p>Shading follows retail by default: the baked colour word, the depth cue and the light-source rows, with no synthetic light on any game path. The play hosts apply the optional enhanced lighting on top. Rasterisation does not follow retail by default: the GTE&rsquo;s whole units and register limits, the vertex snap and the 15-bit dither are enabled by <code>set_psx_mode</code>. Affine UVs are always on, as in retail.</p>
   <dl class="kv">
     <dt>Palette maps</dt><dd><code>legaia_ui_formats::tim_palette_context</code> (which cell draws which texel; what the boot VRAM holds)</dd>
     <dt>VRAM + palette decode</dt><dd><code>engine-render</code> (1024&times;512 R16Uint texture, decode in the fragment shader)</dd>

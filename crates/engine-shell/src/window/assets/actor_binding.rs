@@ -259,10 +259,11 @@ impl PlayWindowApp {
         self.npc_pose_cache.clear();
         self.npc_pose_verify.clear();
         // An expansion mode played on a pack map keeps the map's NPCs: they
-        // are its other golfers and racers.
+        // are its other golfers and racers. The overworld's are its signs,
+        // carts and the floating castle.
         if matches!(
             self.session.host.world.mode,
-            SceneMode::Field | SceneMode::Expansion
+            SceneMode::Field | SceneMode::WorldMap | SceneMode::Expansion
         ) && self.win.renderer.is_some()
         {
             // The per-scene ANM bundle (see `find_scene_anm_bundle`): field

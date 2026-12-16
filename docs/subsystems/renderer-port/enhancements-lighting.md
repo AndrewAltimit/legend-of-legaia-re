@@ -2,7 +2,9 @@
 
 Part of [the port's wgpu renderer](../renderer-port.md): the lighting, camera-occlusion fade, ground fog and bloom enhancements.
 
-## Enhanced lighting (enhancement, NOT retail)
+<a id="enhanced-lighting-enhancement-not-retail"></a>
+
+## Enhanced lighting (enhancement)
 
 `Renderer::set_dynamic_lighting(true)` shades the VRAM-mesh and colour-mesh
 passes under a staged `LightingMood` (`set_lighting_mood`), adds the staged
@@ -27,7 +29,9 @@ shadow pass (`set_dyn_shadows`, default on; `--no-dyn-shadows` / the `Y`
 key). The full model is on
 [renderer.md](../renderer/enhanced-lighting.md).
 
-## Camera-occlusion fade (enhancement, NOT retail)
+<a id="camera-occlusion-fade-enhancement-not-retail"></a>
+
+## Camera-occlusion fade (enhancement)
 
 `Renderer::set_occlusion_fade(true)` plus a per-frame
 `Renderer::set_occlusion_focus(clip_pos, feet_clip, strength, proj_scale_y)`
@@ -97,7 +101,9 @@ afterimage_screen_quad` lifts it into a `ScreenPrim` that the
 [`screen_overlay`](../../../crates/engine-render/src/screen_overlay.rs) pass links into the screen-space
 ordering table and the wgpu renderer draws via `RenderTarget::ScreenOverlay`.
 
-## Volumetric ground fog (enhancement, NOT retail)
+<a id="volumetric-ground-fog-enhancement-not-retail"></a>
+
+## Volumetric ground fog (enhancement)
 
 `Renderer::set_fog_volume` stages one frame's mist bank
 (`render-kernels::fog_volume`, simulated by the `World`); `None` draws
@@ -150,7 +156,9 @@ cells. Per frame the pass adds one texture sample per sheet fragment and
 per vertex (four more on spill vertices and fragments), a handful of noise
 evaluations on spill and haze fragments, and nothing on the CPU.
 
-## Bloom (enhancement, NOT retail)
+<a id="bloom-enhancement-not-retail"></a>
+
+## Bloom (enhancement)
 
 `Renderer::set_bloom(true)` makes the bright parts of the 3D frame - lamp
 halos, emissive props, lit windows, sunlit sky - bleed a soft glow into

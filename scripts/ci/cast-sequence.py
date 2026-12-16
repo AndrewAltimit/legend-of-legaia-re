@@ -455,6 +455,38 @@ def retail_opening_pose(out: Path, first_row: bool = False) -> str | None:
         pitch, cam["yaw"], cam["trx"], cam["try"], cam["trz"], body["fx"], 0, body["fz"]))
 
 
+def retail_ghost_pose(out: Path) -> str | None:
+    """The camera the near-camera ghost pass `FUN_8004DC68` tested on the cast
+    begin, for `LEGAIA_DIAG_FILM_GHOST_POSE`: the pose the walker left on the
+    pass before (the closing command shot's), the pass sitting ahead of the
+    walker in the node list, with its focus moved by the action seed's recentre
+    `FUN_801EFE44`, which shifts every body and the focus pair together earlier
+    in the same pass. The shift is read off the seat that acted last: its pair on
+    the row before against the begin's `ground`. `None` when the recording opens
+    on the begin. A harness seat."""
+    try:
+        with open(out / "retail" / "cam.csv") as f:
+            cam = list(csv.DictReader(f))
+        with open(out / "retail" / "body.csv") as f:
+            body = {r["vsync"]: r for r in csv.DictReader(f)}
+    except OSError:
+        return None
+    n = next((i for i, r in enumerate(cam) if int(r["st7"]) in CAST_BEGIN), 0)
+    if n == 0 or (b := body.get(cam[n - 1]["vsync"])) is None:
+        return None
+    ground = read_kv(out / "retail" / "done.txt").get("ground", "").split(",")
+    seat = int(b["acting"])
+    now = ground[seat].split(":") if seat < len(ground) else []
+    if len(now) < 2:
+        return None
+    fx = int(b["fx"]) + int(now[0]) - int(b["lx"])
+    fz = int(b["fz"]) + int(now[1]) - int(b["lz"])
+    c = cam[n - 1]
+    pitch = int(c["pitch"])
+    pitch = pitch - 4096 if pitch >= 2048 else pitch
+    return ",".join(str(v) for v in (pitch, c["yaw"], c["trx"], c["try"], c["trz"], fx, 0, fz))
+
+
 def state_file(out: Path) -> str | None:
     """The PCSX-Redux state a film's recording played on from, or `None`
     when the manifest names none this tree can read."""
@@ -798,7 +830,7 @@ def state_opening_cursor(out: Path) -> str | None:
 
 
 def state_body_cursors(out: Path) -> str | None:
-    """Every other body's `slot:clip:cursor:rate` in the state's own RAM, on engine
+    """Every other body's `slot:clip:cursor:rate:effect:cue` in the state's own RAM, on engine
     slots (the party packed ahead of the monsters), for a `--physical` film's
     `LEGAIA_DIAG_CAST_SEQ_SEAT_CLIPS`. The capture's clip seeds are the
     displayed frame's and land on the still's capture frame, which a film never
@@ -808,7 +840,11 @@ def state_body_cursors(out: Path) -> str | None:
     a close camera shows the near bodies' sway. The engine lands loops only. The
     rate `+0x21D` rides along: Scythe Wind's arm 2 slows the victim to `1` and
     arm 4 restores it, and a film opened on arm 4 idled Vahn on the replay's `4`.
-    A harness seat."""
+    So do the walk cursors over the clip's effect script and cue track (`+0x1F5` /
+    `+0x1F6`), as the acting body's do: seated back on its clip cursor alone,
+    `battle_map03_scale_lizard_strike`'s second Lizard shed a puff (effect `6`) on the
+    film's first pass that the state's had shed already, three `rand()` words retail
+    never draws. A harness seat."""
     manifest = read_kv(out / "retail" / "manifest.txt")
     try:
         with open(out / "retail" / "body.csv") as f:
@@ -829,9 +865,10 @@ def state_body_cursors(out: Path) -> str | None:
         node = ram_u32(ram, a + 0x22C)
         if not RAM_BASE <= node < RAM_TOP - 0x80:
             continue
-        bodies[seat] = (ram[a - RAM_BASE + 0x1D9], state_live_cursor(ram, a, node), ram[a - RAM_BASE + 0x21D])
+        o = a - RAM_BASE
+        bodies[seat] = (ram[o + 0x1D9], state_live_cursor(ram, a, node), ram[o + 0x21D], ram[o + 0x1F5], ram[o + 0x1F6])
     pc = max(1, sum(1 for s in bodies if s < 3))
-    seeds = [f"{s if s < 3 else pc + s - 3}:{c}:{k}:{r}" for s, (c, k, r) in sorted(bodies.items()) if s != acting]
+    seeds = [f"{s if s < 3 else pc + s - 3}:{c}:{k}:{r}:{e}:{q}" for s, (c, k, r, e, q) in sorted(bodies.items()) if s != acting]
     return ",".join(seeds) or None
 
 
@@ -1432,6 +1469,51 @@ def late_vsyncs(rows: list[dict], frames: list[tuple]) -> list[int]:
 RAND_SEED_VA = 0x80009010
 
 
+def state_ghost_ring(out: Path) -> str | None:
+    """Every body's after-image history in the state's own RAM, as
+    `slot:clip:depth:drawn:cursor:x:z` on engine slots, for a `--physical`
+    film's `LEGAIA_DIAG_FILM_GHOST_RING`: the ring id `+0x1FB`, cursor
+    `+0x17A`, live pair `+0x4C` and clip record `+0x234` the walk
+    `FUN_80049348` re-poses a ghost from, slot `0` the state's own pass. The
+    still's seat (`LEGAIA_SEAT_GHOST_RING`) holds only the two depths its
+    displayed frame drew, so a film opening mid swing drew its first passes'
+    ghosts off the replay's lead-in: `battle_nilboa_gi_delilas_strike`'s two
+    stood apart from retail's until the film had filled the ring itself. Only
+    slots of the clip the body still plays are handed over, which is what the
+    engine re-poses. A harness seat."""
+    ram = state_ram(read_kv(out / "retail" / "manifest.txt").get("sstate", ""))
+    if ram is None:
+        return None
+
+    def s16(va: int) -> int:
+        v = int.from_bytes(ram[va - RAM_BASE:va - RAM_BASE + 2], "little")
+        return v - 0x10000 if v >= 0x8000 else v
+
+    bodies = {}
+    for seat in range(7):
+        a = ram_u32(ram, 0x801C9370 + 4 * seat)
+        if not RAM_BASE <= a < RAM_TOP - 0x300:
+            continue
+        if seat < 3 and int.from_bytes(ram[a - RAM_BASE + 0x14E:a - RAM_BASE + 0x150], "little") == 0:
+            continue
+        bodies[seat] = a
+    pc = max(1, sum(1 for s in bodies if s < 3))
+    seeds = []
+    for seat, a in sorted(bodies.items()):
+        clip = ram[a - RAM_BASE + 0x1D9]
+        slot = seat if seat < 3 else pc + seat - 3
+        for k in range(32):
+            # A party ring id is the clip slot; a monster's names the record.
+            same = (ram[a - RAM_BASE + 0x1FB + k] == ram[a - RAM_BASE + 0x1FB] if seat < 3
+                    else ram_u32(ram, a + 0x234 + 4 * k) == ram_u32(ram, a + 0x234))
+            if ram[a - RAM_BASE + 0x1FB + k] < 0x11:
+                seeds.append(f"{slot}:{clip}:{k}:0:0:0:0")
+            elif same:
+                cursor = int.from_bytes(ram[a - RAM_BASE + 0x17A + 2 * k:][:2], "little")
+                seeds.append(f"{slot}:{clip}:{k}:1:{cursor}:{s16(a + 0x4C + 8 * k)}:{s16(a + 0x50 + 8 * k)}")
+    return ",".join(seeds) or None
+
+
 def state_ghosts(out: Path) -> str | None:
     """The bodies the state's RAM holds as near-camera ghosts, for
     `LEGAIA_FILM_GHOSTS`: the seats of `(&DAT_801C9370)` whose `+0x08` carries
@@ -1914,6 +1996,11 @@ def opening_pass_wind(out: Path, cast: int) -> int:
     frame `145` in the RAM, `146` on three rows) holds the row's own seed word, so the
     state stands ahead of the pass's head draw and its wind alike. With the pass left on
     its horizon mist stood two units round and the film read `.9666`; taken off, `.9986`.
+
+    A state inside the pass can hold the first row's seed word and still stand ahead of
+    the head draw, when the draw lands after that row: `tunnela_mad_bird_strike`'s word
+    moves on its second row under the same counter, its RAM has not wound the pass, and
+    its mist fits the RAM's angle (`.9998` against `.9892` a unit short).
     """
     try:
         with open(out / "retail" / "meta.csv", newline="") as f:
@@ -1945,6 +2032,11 @@ def opening_pass_wind(out: Path, cast: int) -> int:
         return 0
     if ram is not None and ram_u32(ram, 0x8007B798) == rows[0][1] \
             and ram_u32(ram, 0x80009010) != rows[0][3]:
+        return 0
+    # Saved inside the pass with the row's seed word: past the head draw, or still ahead
+    # of it. The rows tell: a word that moves on under the same counter is the head draw.
+    if ram is not None and ram_u32(ram, 0x8007B798) == rows[0][1] \
+            and any(f == rows[0][1] and r != rows[0][3] for _, f, _, r in rows[1:held]):
         return 0
     return step >> 1
 
@@ -2052,6 +2144,8 @@ def record_engine(a, out: Path, keep_pin: bool) -> tuple[bool, int, bool]:
         # the hit on its own pass, and every draw since stood apart by it.
         if (popups := state_popup_ring(out)) is not None:
             env["LEGAIA_FILM_POPUPS"] = popups
+    if a.physical and (ring := state_ghost_ring(out)) is not None:
+        env["LEGAIA_DIAG_FILM_GHOST_RING"] = ring
     if a.physical and (ghosts := state_ghosts(out)) is not None:
         env["LEGAIA_FILM_GHOSTS"] = ghosts
     if a.physical and (cue := state_backdrop_cue(out)) is not None:
@@ -2247,6 +2341,8 @@ def record_engine(a, out: Path, keep_pin: bool) -> tuple[bool, int, bool]:
         env["LEGAIA_BATTLE_MONSTER_CAST"] = f"{pc + caster - 3},{a.spell},p,t{target}" + (f";{ground}" if ground else "")
     if (pose := retail_opening_pose(out, first_row=a.physical)):
         env["LEGAIA_DIAG_CAST_SEQ_SEAT_POSE"] = pose
+        if not a.physical and (before := retail_ghost_pose(out)):
+            env["LEGAIA_DIAG_FILM_GHOST_POSE"] = before
     if (cursor := (state_opening_cursor(out) or retail_opening_cursor(out, first_row=True)) if a.physical else retail_opening_cursor(out)):
         env["LEGAIA_DIAG_CAST_SEQ_SEAT_CURSOR"] = cursor
     if a.physical and (bodies := state_body_cursors(out)):

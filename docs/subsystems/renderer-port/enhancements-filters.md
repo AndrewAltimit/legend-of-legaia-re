@@ -2,7 +2,9 @@
 
 Part of [the port's wgpu renderer](../renderer-port.md): the CRT / scanline / LCD display filter, texture filtering and screen-space ambient occlusion.
 
-## Display filter (enhancement, NOT retail)
+<a id="display-filter-enhancement-not-retail"></a>
+
+## Display filter (enhancement)
 
 `Renderer::set_display_filter` picks the last pass over the whole presented
 frame - the 3D, the screen layers, the HUD and the text alike - which
@@ -33,7 +35,9 @@ target's nearest-neighbour blit, and no filter pipeline is built.
   sharp-bilinear picture, the cells' light raised by the gaps' mean loss
   (`lcd_gain`) so the picture keeps its brightness.
 
-### The line grid
+<a id="the-line-grid"></a>
+
+### Line grid
 
 Every filter keys to the display's 240 lines. A frame drawn at 240 lines (PSX
 mode's native target, the *Native* render scale) is that grid, and the beam
@@ -52,7 +56,9 @@ grid likewise by its cells' size, and the CRT mask reaches its strength at a
 `960`-line picture from none at `480`, which keeps the HUD readable in a
 small window (`legaia_render_kernels::display_filter`).
 
-### Where it sits
+<a id="where-it-sits"></a>
+
+### Position in the frame
 
 On the native target the filter replaces the nearest-neighbour blit and fills
 the window at the frame's aspect (`filtered_present_rect`); under *Pixel-exact
@@ -85,7 +91,9 @@ pixel, Scanlines four, CRT eight. A full-resolution frame adds one
 window-sized colour target. Nothing on the CPU beyond one uniform write a
 frame.
 
-## Texture filtering (enhancement, NOT retail)
+<a id="texture-filtering-enhancement-not-retail"></a>
+
+## Texture filtering (enhancement)
 
 Retail's GPU takes one texel per pixel, the one under the UV, out of a
 CLUT-indexed VRAM page; colour `0x0000` is transparent and the STP bit routes
@@ -102,9 +110,9 @@ The filters live in `shaders/texture_filter.rs`, appended to the VRAM-mesh
 shader; the opaque pass, the blend pass and the SSAO pre-pass all take their
 texel through `sample_prim_texel`, so the three agree on coverage.
 
-- **Taps resolve through the CLUT first.** A texel is a palette index, so
+- Taps resolve through the CLUT first. A texel is a palette index, so
   each tap is decoded to its BGR555 word before anything is blended.
-- **Taps stay in the primitive's rectangle.** The corner UVs are not on the
+- Taps stay in the primitive's rectangle. The corner UVs are not on the
   fragment, but the UV and the corner weights (`prim_bary`) are both affine
   over the triangle, so their screen gradients give the three corner UVs back
   (`prim_uv_limits`). Taps clamp to that rectangle, the far bound one short
@@ -155,7 +163,9 @@ both filters.
 uncapped on a GB10 over Rim Elm at a 1440x1080 view, bilinear adds about
 half a millisecond of frame time and xBR about one.
 
-## Screen-space ambient occlusion (enhancement, NOT retail)
+<a id="screen-space-ambient-occlusion-enhancement-not-retail"></a>
+
+## Screen-space ambient occlusion (enhancement)
 
 `Renderer::set_ssao(true)` plus a per-frame `Renderer::set_ssao_camera`
 (the scene's world-to-clip) darkens opaque scene geometry where other
@@ -259,9 +269,11 @@ extra pass or target exists. One knob covers both because they are one
 term over one pre-pass, applied by one multiply: a separate toggle would
 add a key and a row for no independent cost. The key light is aimed through
 `contact_light`, which needs to know the frame the staged camera takes
-points in - the field and world-map cameras take the Y-up render frame, a
-battle's camera composed with the stage model takes retail's Y-down one
-(`Renderer::set_ssao_camera_y_down`). With enhanced lighting off the
+points in. Every camera the window stages takes retail's Y-down points
+(`renderer::ssao::contact_key_light`): the field, world-map, scripted and
+`F3` cameras carry the world flip, a battle's the stage model's. The page's
+field matrix is for a Y-up frame and its battle's for a Y-down one, so the
+page passes the kernel the frame it has (`ssao_frame_packet`). With enhanced lighting off the
 strength word is zero and the march does not run.
 
 **The browser twin** is `site/js/webgl-ssao.js`, driven from the scene pass
@@ -277,7 +289,9 @@ scene's blend pass. The numbers arrive from the engine
 native window stages it), and the GLSL helpers transcribe the WGSL ones
 name for name; `ssao_parity` evaluates both texts against
 `legaia_render_kernels::ssao`. GL's window `y` runs up, which the page's
-`ssao_view_pos` and `view_to_px` absorb. The pass needs
+`ssao_view_pos` and `view_to_px` absorb; the noise, the half-resolution
+grid and the sample rounding are no mirror image of themselves, so the page
+counts those from the top row as the window does (`flip_row`). The pass needs
 `EXT_color_buffer_float`; a driver without it turns the pass off for the
 session, as it does for one that cannot link it. It stays out of a WebXR
 session, whose eyes draw into their own framebuffer.

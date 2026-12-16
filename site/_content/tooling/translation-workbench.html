@@ -1,7 +1,7 @@
 <header class="page-header wb-header">
   <div class="breadcrumb"><a href="../index.html">home</a> &middot; <a href="index.html">tooling</a> &middot; Translation workbench</div>
   <h1>Translation workbench</h1>
-  <p class="lede">Edit a Legend of Legaia language pack against your own disc, and see how much room every line has while you type. Everything runs in this tab as WebAssembly - the disc never leaves your machine and nothing is uploaded. To patch a disc with the finished pack, use the <a href="rom-patcher.html">ROM patcher</a>.</p>
+  <p class="lede">An editor for Legend of Legaia language packs. It shows the English text from your own disc beside each line, and how much room the translation has as you type. The work is done in this browser tab, and nothing is uploaded. To make a patched disc from a finished pack, use the <a href="rom-patcher.html">ROM patcher</a>.</p>
 </header>
 
 <section class="doc-section" id="workbench">
@@ -14,7 +14,7 @@
       </label>
       <div class="wb-tool">
         <span class="wb-label">Pack
-          <span class="info-tip" tabindex="0" role="button" aria-expanded="false" aria-label="Details">?<span class="tip-pop" role="tooltip"><p>Start from a published pack, from a <code>.yaml</code> of your own (a working or a shareable pack), or from nothing. Whatever you load is laid onto your disc's own export, so every line shows its English and its room.</p><p>Lines whose keys your disc does not carry are counted and dropped.</p></span></span>
+          <span class="info-tip" tabindex="0" role="button" aria-expanded="false" aria-label="Details">?<span class="tip-pop" role="tooltip"><p>Start from a published pack, from a <code>.yaml</code> of your own (a working or a shareable pack), or from nothing. Whichever you load is matched to the text on your disc, so every line shows its English and its room.</p><p>Lines that your disc does not have are counted and left out.</p></span></span>
         </span>
         <div class="wb-inline">
           <select id="wb-shipped" aria-label="Published pack">
@@ -33,7 +33,7 @@
     </div>
 
     <div class="wb-warn"><strong>Your working pack holds the game's text from your disc.</strong> Keep it to yourself; share only the <em>shareable pack</em>.
-      <span class="info-tip" tabindex="0" role="button" aria-expanded="false" aria-label="Details">?<span class="tip-pop" role="tooltip"><p>The English beside each line is read from the disc you load here. It is shown to you, saved only in this browser, and written only into the <em>working</em> pack you download.</p><p>The shareable pack holds your translations and disc coordinates and nothing else: it drops every English line and every context note, so it can be posted. More: <a href="../guides/translating.html#pack-shapes">working pack and shareable pack</a>.</p></span></span>
+      <span class="info-tip" tabindex="0" role="button" aria-expanded="false" aria-label="Details">?<span class="tip-pop" role="tooltip"><p>The English beside each line is read from the disc you load here. It is shown to you, saved only in this browser, and written only into the <em>working</em> pack you download.</p><p>The shareable pack holds only your translations and where they go on the disc, without the English lines and the context notes, so you can post it. More: <a href="../guides/translating.html#pack-shapes">working pack and shareable pack</a>.</p></span></span>
     </div>
 
     <div id="wb-resume" class="wb-resume" hidden></div>
@@ -59,14 +59,14 @@
 
       <details class="wb-fold" id="space">
         <summary>Space and budgets <span id="wb-space-sum" class="wb-fold-sum"></span>
-          <span class="info-tip" tabindex="0" role="button" aria-expanded="false" aria-label="Details">?<span class="tip-pop" role="tooltip"><p>Where the room is, measured on your disc by the same code the patch runs. Click a row to list its lines in the editor.</p><p>Names share free bytes per table region; menu labels have fixed slots; each scene's dialog must compress back into the space it had. Reference: <a href="translation.html">space and budgets</a>.</p></span></span>
+          <span class="info-tip" tabindex="0" role="button" aria-expanded="false" aria-label="Details">?<span class="tip-pop" role="tooltip"><p>How much room there is, measured on your disc by the same code as the patcher. Click a row to list its lines in the editor.</p><p>Names share free bytes per table region; menu labels have fixed slots; each scene's dialog must compress back into the space it had. Reference: <a href="translation.html">space and budgets</a>.</p></span></span>
         </summary>
         <div class="wb-dash">
           <div class="wb-card">
             <h3>Coverage</h3>
             <table class="wb-table" id="wb-coverage"></table>
             <h3>Room per category
-              <span class="info-tip" tabindex="0" role="button" aria-expanded="false" aria-label="Details">?<span class="tip-pop" role="tooltip"><p>How much a longer translation can take beyond each string's own slot, in bytes. "Free" is what the patch frees by packing the English tighter; "spare" is room reserved for translation that no mod ever writes (the menu overlay's spare bytes). With a checked pack, "left" is what your pack leaves.</p><p>Hover a row for where the strings live and what else uses the same room. Reference: <a href="translation.html">space and budgets</a>.</p></span></span>
+              <span class="info-tip" tabindex="0" role="button" aria-expanded="false" aria-label="Details">?<span class="tip-pop" role="tooltip"><p>How much a longer translation can take beyond each string's own slot, in bytes. "Free" is the room that the patch gains by packing the English tighter. "Spare" is room reserved for translation, which no mod writes (the menu overlay's spare bytes). After a check, "left" is what your pack leaves.</p><p>Hover a row for where the strings live and what else uses the same room. Reference: <a href="translation.html">space and budgets</a>.</p></span></span>
             </h3>
             <table class="wb-table" id="wb-categories"></table>
           </div>
@@ -80,7 +80,7 @@
           </div>
           <div class="wb-card wb-card-wide">
             <h3>Scenes, fullest first
-              <span class="info-tip" tabindex="0" role="button" aria-expanded="false" aria-label="Details">?<span class="tip-pop" role="tooltip"><p>Each scene's dialog is stored compressed, and on the USA disc it has no spare room: the translated scene must compress to no more than the English did. The meter is the compressed size against that space.</p><p>A scene that does not fit gets some of its longest lines put back in English ("rolled back"). Shorten lines in that scene, or tick "Give translated dialog more room". The meter updates a moment after you edit one of its lines.</p></span></span>
+              <span class="info-tip" tabindex="0" role="button" aria-expanded="false" aria-label="Details">?<span class="tip-pop" role="tooltip"><p>Each scene's dialog is stored compressed, and the USA disc has no spare room for it, so the translated scene must not compress to more than the English did. The bar shows the compressed size against that space.</p><p>A scene that does not fit gets some of its longest lines put back in English ("rolled back"). Shorten lines in that scene, or tick "Give translated dialog more room". The meter updates a moment after you edit one of its lines.</p></span></span>
             </h3>
             <div id="wb-scenes"></div>
           </div>
@@ -140,7 +140,7 @@
                     <option value="fold">Fold to plain letters</option>
                     <option value="font">Draw them (accent font)</option>
                   </select>
-                  <span class="info-tip tip-align-right" tabindex="0" role="button" aria-expanded="false" aria-label="Details">?<span class="tip-pop" role="tooltip"><p id="wb-accent-note"></p><p>The USA disc's font draws plain letters only, so every accented letter needs a decision. <strong>Report them</strong> marks each one until you fix it. <strong>Fold to plain letters</strong> writes <code>Epee</code> for <code>Épée</code> when the pack is applied. <strong>Draw them</strong> adds accented letters to the game font when the pack is applied, built from your disc's own letters, so <code>Épée</code> shows as typed.</p><p>The choice is saved in the pack (its <code>accents:</code> line), so the ROM patcher and the command-line tool apply it the same way. Letters with no glyph even in the accent font (Polish <code>ł</code>, for one) always fold; Cyrillic, Greek and CJK cannot be drawn at all. Details: <a href="../guides/translating.html#accents">accents and special characters</a>.</p></span></span>
+                  <span class="info-tip tip-align-right" tabindex="0" role="button" aria-expanded="false" aria-label="Details">?<span class="tip-pop" role="tooltip"><p id="wb-accent-note"></p><p>The USA disc's font draws plain letters only, so you choose what happens to accented letters. <strong>Report them</strong> marks each one until you fix it. <strong>Fold to plain letters</strong> writes <code>Epee</code> for <code>Épée</code> when the pack is applied. <strong>Draw them</strong> adds accented letters to the game font when the pack is applied, built from your disc's own letters, so <code>Épée</code> shows as typed.</p><p>The choice is saved in the pack (its <code>accents:</code> line), so the ROM patcher and the command-line tool apply it the same way. Letters with no glyph even in the accent font (Polish <code>ł</code>, for one) always fold; Cyrillic, Greek and CJK cannot be drawn at all. Details: <a href="../guides/translating.html#accents">accents and special characters</a>.</p></span></span>
                 </span>
               </div>
               <div id="wb-palette" class="wb-palette" role="toolbar" aria-label="Insert a character into the translation you are editing"></div>
@@ -162,16 +162,16 @@
 
 <section class="doc-section" id="using">
   <h2>How to use the workbench</h2>
-  <p>The workbench edits a <em>language pack</em>: one YAML file that holds a translation of the game's text, line by line. You need your own USA disc image (a raw <code>.bin</code>); the English beside each line is read from it. The workbench does not patch a disc. When the pack is ready, load it on the <a href="rom-patcher.html">ROM patcher</a>.</p>
+  <p>A <em>language pack</em> is a YAML file with a translation of the game's text, line by line. To edit one you need your own USA disc image (a raw <code>.bin</code>), which supplies the English text.</p>
   <ol class="steps steps-vertical">
-    <li><b>Choose your disc image.</b><span>It is read in this tab and never uploaded.</span></li>
-    <li><b>Choose a pack to work on.</b><span>Load a published pack, open a <code>.yaml</code> of your own, or start fresh. Whatever you load is laid onto your disc's own text, so every line shows its English and the room it has.</span></li>
-    <li><b>Pick a line and translate it.</b><span>The list on the left filters by section or status and has a search. The editor on the right shows the English, the other rows of the same dialog box, and a box for your translation. <strong>Ctrl+Enter</strong> or <strong>Alt+Down</strong> moves to the next line, <strong>Alt+Up</strong> to the previous one.</span></li>
-    <li><b>Read the feedback as you type.</b><span>See the table below. Your edits are saved in this browser as you type, and the page offers to resume them next time.</span></li>
+    <li><b>Choose your disc image.</b><span>Pick the <code>.bin</code> in the first field.</span></li>
+    <li><b>Choose a pack to work on.</b><span>Load a published pack, open a <code>.yaml</code> of your own, or start fresh. Each line then shows its English and the room it has.</span></li>
+    <li><b>Pick a line and translate it.</b><span>The list on the left can be filtered by section or status, and searched. The editor on the right shows the English, the other rows of the same dialog box, and a box for your translation. <kbd>Ctrl+Enter</kbd> or <kbd>Alt+Down</kbd> moves to the next line, <kbd>Alt+Up</kbd> to the previous one.</span></li>
+    <li><b>Check the line as you type.</b><span>The editor shows its size, its width and the characters the game cannot draw (<a href="#feedback">below</a>). Your edits are saved in this browser as you type, and the page offers to resume them next time.</span></li>
     <li><b>Check the whole pack.</b><span><em>Check against my disc</em> runs the full check.</span></li>
-    <li><b>Download.</b><span>The <em>working pack</em> is your own copy and holds the game's English text, so keep it to yourself. The <em>shareable pack</em> holds only your translations and where they go, so it is the file to pass around.</span></li>
+    <li><b>Download.</b><span>The <em>working pack</em> is your own copy and holds the game's English text, so keep it to yourself. The <em>shareable pack</em> holds only your translations and where they go, so share that one.</span></li>
   </ol>
-  <h3 id="feedback">What the editor tells you about a line</h3>
+  <h3 id="feedback">Checks on each line</h3>
   <div class="table-wrap">
   <table>
     <thead><tr><th>Feedback</th><th>What it means</th><th>What to do</th></tr></thead>
@@ -183,13 +183,13 @@
     </tbody>
   </table>
   </div>
-  <h3 id="palettes">Palettes, accents and the room report</h3>
+  <h3 id="palettes">Characters, accents and space</h3>
   <ul class="bullets">
-    <li><strong>Characters and Symbols.</strong> Under the translation box sit a character palette per language and a <strong>Symbols</strong> palette with every button and icon the game can draw inside text, taken from your own disc. Click one to insert it at your cursor.</li>
-    <li><strong>Accents.</strong> Beside the palette, <strong>Accents</strong> sets how accented letters reach the disc. The list says how many lines still hold a character the game will not draw.</li>
-    <li><strong>Space and budgets.</strong> The collapsed section shows where the room is: per section, per name table, per menu pool, and every scene from the fullest down. Click a row to list its lines.</li>
+    <li>Under the translation box are a character palette for each language and a <em>Symbols</em> palette with the buttons and icons that the game can draw inside text. Click one to insert it.</li>
+    <li><em>Accents</em>, beside the palette, sets what happens to accented letters. The list says how many lines still have a character that the game cannot draw.</li>
+    <li><em>Space and budgets</em> shows how much room is left in each section, name table, menu group and scene, with the fullest scenes first. Click a row to list its lines.</li>
   </ul>
-  <p>The step-by-step walkthrough, with what each skip message means, is <a href="../guides/translating.html">translating the game</a>; the pack format and the rules behind the numbers are on <a href="translation.html">translation packs</a>.</p>
+  <p><a href="../guides/translating.html">Translating the game</a> is a step-by-step guide and explains each reason for skipping a line. <a href="translation.html">Translation packs</a> describes the pack format and the space limits.</p>
 </section>
 
 <style>

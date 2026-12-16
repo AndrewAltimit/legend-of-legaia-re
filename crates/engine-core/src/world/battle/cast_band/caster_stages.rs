@@ -345,11 +345,15 @@ impl World {
                 // under the same numbers and flush nothing.
                 let death_game = run.prot_entry == 957 && self.casting.capture_spell == Some(0x76);
                 if cmc::capture_arm_flushes_pool_for(run.prot_entry, arm, spell_id) && !death_game {
-                    self.casting
-                        .flush_module_part_pool_sparing(cmc::capture_arm_flush_spares(
-                            run.prot_entry,
-                            arm,
-                        ));
+                    let kept = cmc::capture_arm_flush_spares(run.prot_entry, arm);
+                    if kept.is_empty() {
+                        // A part seated straight through `FUN_80021B04` sits
+                        // in no pool word, and the flush leaves it.
+                        let direct = self.casting.module_direct_records(run.prot_entry);
+                        self.casting.flush_module_part_pool_sparing(&direct);
+                    } else {
+                        self.casting.halt_module_handles(kept);
+                    }
                 }
                 self.apply_capture_arm_part_writes(run.prot_entry, arm);
                 if cmc::capture_arm_resets_pass_counter(run.prot_entry, spell_id, arm) {

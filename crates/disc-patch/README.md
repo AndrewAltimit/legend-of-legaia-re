@@ -26,11 +26,11 @@ of them.
   test-and-skip) that a mod splicing new script into a scene MAN guards it
   with.
 
-## What decides that a module sits here
+## Scope
 
-It is a way of *writing to the disc* that more than one feature needs, and it
-knows nothing about any feature. No MIPS (that is
-[`legaia-code-hooks`](../code-hooks/README.md)), no audio or image codec, no
+This crate holds ways of writing to the disc that more than one feature needs
+and that depend on no feature. It contains no MIPS code (see
+[`legaia-code-hooks`](../code-hooks/README.md)), no audio or image codec and no
 randomizer logic.
 
 It depends on the disc and container crates (`psx-iso`, `legaia-prot`,

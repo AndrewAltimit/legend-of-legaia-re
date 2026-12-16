@@ -4,16 +4,16 @@ The game's decoded data tables: fixed-layout records read out of
 `SCUS_942.54` or out of an overlay image, with no asset dispatcher or scene
 bundle in between.
 
-## The rule
+## Scope
 
-[`legaia-overlay-images`](../overlay-images/README.md) describes **a code
-image** (how to detect one, where it loads, how a slot-B module is laid out);
-this crate decodes **the data tables inside an image**, wherever the table is
+[`legaia-overlay-images`](../overlay-images/README.md) describes a code
+image (how to detect one, where it loads, how a slot-B module is laid out);
+this crate decodes the data tables inside an image, wherever the table is
 resident. A table module takes its overlay's PROT index and load base from
 `legaia_overlay_images::static_overlay` instead of restating them, so this
 crate depends on that one and never the reverse.
 
-## What lives here
+## Contents
 
 - **Items + equipment** (`SCUS_942.54`) - `item_names`, `item_effect`,
   `equip_stats`, `accessory_passive`, `steal_table`.

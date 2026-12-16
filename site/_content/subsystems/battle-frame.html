@@ -1,33 +1,33 @@
 <header class="page-header">
-  <div class="breadcrumb"><a href="../index.html">home</a> &middot; <a href="index.html">subsystems</a> &middot; a battle frame, end to end</div>
-  <h1>A battle frame, end to end</h1>
-  <p class="lede">One frame of a fight is built in four moves: the battle code decides what changed, every body and effect is turned into GPU packets, the packets are linked into an <a href="../reference/glossary.html#t-ordering-table">ordering table</a> by depth, and the GPU walks that table from the far end to the near one. Each move has its own reference page. This page follows a single frame through all four, because most questions about a battle picture ("why is this flash a frame late", "why does this frame have no dither") are questions about which move did the work and in what order.</p>
+  <div class="breadcrumb"><a href="../index.html">home</a> &middot; <a href="index.html">subsystems</a> &middot; battle frame</div>
+  <h1>Battle frame overview</h1>
+  <p class="lede">A battle frame is produced in four stages. The battle code updates the state of the fight. Every body and effect is converted to GPU packets. The packets are linked into an <a href="../reference/glossary.html#t-ordering-table">ordering table</a> by depth. The GPU then draws the table from far to near. This page follows one frame through the four stages and links to the reference page for each. The order matters because it decides whether a change is visible in the same frame or the next.</p>
 </header>
 
 <section class="doc-section" id="at-a-glance">
   <h2>At a glance</h2>
   <dl class="kv">
-    <dt>Decides</dt><dd>The action state machine <code>FUN_801E295C</code>, then the per-body anim tick <code>FUN_80047430</code> (<a href="battle-action.html">action state machine</a>, <a href="battle-actor-rendering.html">actor rendering</a>)</dd>
-    <dt>Lands casts</dt><dd>The cast tick <code>FUN_801E09F8</code>, called from the draw, after every body's tick (<a href="battle-action-helpers.html">action helpers</a>)</dd>
-    <dt>Emits</dt><dd>The per-body draw <code>FUN_80048A08</code> and the per-primitive dispatch <code>FUN_80043390</code> through the GTE (<a href="renderer.html">renderer</a>)</dd>
-    <dt>Sorts</dt><dd>One ordering table for 3D primitives and screen-space packets alike, walked far bucket first (<a href="renderer-internals.html">renderer internals</a>)</dd>
-    <dt>Colours</dt><dd>Texel, palette from VRAM, <code>texel * colour / 128</code>, blend, then the 4x4 dither into 15 bits (<a href="shading.html">shading</a>)</dd>
-    <dt>Paces</dt><dd>The frame step <code>DAT_1F800393</code>: one pass spans one to four vsyncs (<a href="battle-internals.html#frame-step">frame step</a>)</dd>
+    <dt>Update</dt><dd>The action state machine <code>FUN_801E295C</code>, then the per-body anim tick <code>FUN_80047430</code> (<a href="battle-action.html">action state machine</a>, <a href="battle-actor-rendering.html">actor rendering</a>)</dd>
+    <dt>Cast tick</dt><dd>The cast tick <code>FUN_801E09F8</code>, called from the draw, after every body's tick (<a href="battle-action-helpers.html">action helpers</a>)</dd>
+    <dt>Draw</dt><dd>The per-body draw <code>FUN_80048A08</code> and the per-primitive dispatch <code>FUN_80043390</code> through the GTE (<a href="renderer.html">renderer</a>)</dd>
+    <dt>Ordering</dt><dd>One ordering table for 3D primitives and screen-space packets alike, walked far bucket first (<a href="renderer-internals.html">renderer internals</a>)</dd>
+    <dt>GPU</dt><dd>Texel, palette from VRAM, <code>texel * colour / 128</code>, blend, then the 4x4 dither into 15 bits (<a href="shading.html">shading</a>)</dd>
+    <dt>Frame length</dt><dd>The frame step <code>DAT_1F800393</code>: one pass spans one to four vsyncs (<a href="battle-internals.html#frame-step">frame step</a>)</dd>
   </dl>
-  <aside class="callout">
-    <p class="callout-title">Words this page uses</p>
-    <ul class="bullets">
-      <li>A <a href="../reference/glossary.html#t-vsync-pass-frame-step"><strong>pass</strong></a> is one run of the battle code, tick and draw: one <em>battle frame</em>. The <strong>frame step</strong> is how many vsyncs (vertical blanks, a sixtieth of a second each) that pass is held on screen.</li>
-      <li>A <strong>seat</strong> here is a combatant's slot in the eight-entry actor table (0 to 2 the party, 3 to 7 the monsters). A <strong>clip</strong> is one animation of a body, and its <strong>cursor</strong> is the position within it.</li>
-      <li><a href="../reference/glossary.html#t-retail"><strong>Retail</strong></a> is the shipped game; <a href="../reference/glossary.html#t-port"><strong>the port</strong></a> is this project's Rust engine, and its <a href="../reference/glossary.html#t-host">hosts</a> are the native window and the browser page.</li>
-      <li>A <a href="../reference/glossary.html#t-still-film"><strong>film</strong></a> is a frame-by-frame recording of one action on retail, paired with the port playing the same action. A fraction such as <code>.95</code> beside one is its agreement score against retail, from 0 to 1.</li>
-    </ul>
-  </aside>
+  <p>Terms used on this page:</p>
+  <dl class="kv terms">
+    <dt>Pass</dt><dd>One run of the battle code, update and draw, which is one <em>battle frame</em> (<a href="../reference/glossary.html#t-vsync-pass-frame-step">glossary</a>).</dd>
+    <dt>Frame step</dt><dd>The number of vsyncs (vertical blanks, a sixtieth of a second each) that a pass stays on screen.</dd>
+    <dt>Seat</dt><dd>A combatant's slot in the eight-entry actor table (0 to 2 the party, 3 to 7 the monsters).</dd>
+    <dt>Clip, cursor</dt><dd>A clip is one animation of a body. Its cursor is the position within it.</dd>
+    <dt>Film</dt><dd>A <a href="../reference/glossary.html#t-still-film">frame-by-frame recording</a> of one action on retail, paired with the port playing the same action.</dd>
+    <dt>Retail, port, hosts</dt><dd><a href="../reference/glossary.html#t-retail">Retail</a> is the shipped game. The <a href="../reference/glossary.html#t-port">port</a> is this project's Rust engine, and its <a href="../reference/glossary.html#t-host">hosts</a> are the native window and the browser page.</dd>
+  </dl>
 </section>
 
 <section class="doc-section" id="the-frame">
-  <h2>The frame in one picture</h2>
-  <p>Read it top to bottom. The top band is the <em>tick</em>: everything that changes state. The middle band is the <em>draw</em>: nothing here decides anything about the fight except the cast tick, which is the one piece of game logic that runs from the draw. The bottom band is the GPU's walk of what the draw linked.</p>
+  <h2>Frame diagram</h2>
+  <p>The top band is the update (the <em>tick</em>), where the state of the fight changes. The middle band is the draw. It contains one piece of game logic, the cast tick. The bottom band is the GPU drawing what was linked.</p>
   <figure class="diagram">
     <svg viewBox="0 0 900 564" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="A battle frame in three bands. Tick band, in order: the action state machine FUN_801E295C, the separation pass, the stage colour pass, the camera, then the anim tick FUN_80047430 for each body: cursor advance, root motion, hit walk, commits. Draw band: the first drawn body runs a once-a-frame preamble behind the latch ctx+0x272, holding the effect walker FUN_801E0080 and the cast tick FUN_801E09F8; then each body runs its tint pass FUN_8004A908, its pose decoder FUN_8004998C and its per-primitive dispatch FUN_80043390 through the GTE, and every primitive is linked into an ordering table bucket by its mean depth. The HUD and other screen-space emitters link into the same table. GPU band: DrawOTag walks the table from the far bucket to the near one, and each packet goes through texel, palette, modulate, blend and dither into the 15-bit framebuffer. An arrow from the cast tick back to the next frame's tick says the state machine reads the cast tick's census one pass later.">
       <defs>
@@ -90,8 +90,8 @@
       <text class="dg-label" x="534" y="370">HUD, banners, washes, the ground grid</text><text class="dg-sub" x="534" y="388">screen-space packets, same table</text>
       <path class="dg-edge" d="M684 376 L790 376 L790 322" marker-end="url(#bf-ah)"/>
       <text class="dg-sub dg-start" x="24" y="352">the cast tick is game logic</text>
-      <text class="dg-sub dg-start" x="24" y="368">that runs from the draw:</text>
-      <text class="dg-sub dg-start" x="24" y="384">it follows every body's tick</text>
+      <text class="dg-sub dg-start" x="24" y="368">called from the draw,</text>
+      <text class="dg-sub dg-start" x="24" y="384">after every body's tick</text>
       <text class="dg-sub dg-start" x="24" y="400">of the same pass</text>
 
       <!-- GPU band -->
@@ -117,65 +117,65 @@
       <path class="dg-edge-dim" d="M24 300 L15 300 L15 72 L22 72" marker-end="url(#bf-ah-dim)"/>
       <text class="dg-edge-label" x="34" y="166">dashed: read by the next pass's tick</text>
     </svg>
-    <figcaption>One battle pass. On retail's cadence the pass runs once a battle frame and the frame holds for the frame step's worth of vsyncs.</figcaption>
+    <figcaption>One battle pass. At retail's cadence it runs once per battle frame, and the frame stays on screen for the number of vsyncs in the frame step.</figcaption>
   </figure>
 </section>
 
 <section class="doc-section" id="tick">
-  <h2>1. The tick decides</h2>
-  <p>The master frame driver <code>FUN_80016444</code> runs every list's tick pass before any of its draw passes. For a battle that means, in this order:</p>
+  <h2>1. Update</h2>
+  <p>The master frame driver <code>FUN_80016444</code> runs the tick pass of every actor list before any draw pass. In battle the order is:</p>
   <ol class="seq">
-    <li><strong>The action state machine</strong> <code>FUN_801E295C</code> runs one state of the acting seat's turn and drains its timers by the frame step.</li>
-    <li><strong>The separation pass</strong> pushes overlapping bodies apart, <strong>the stage colour pass</strong> moves the ambient ramp, and <strong>the camera</strong> frames the shot the state asked for.</li>
-    <li><strong>The anim tick</strong> <code>FUN_80047430</code> runs once for each body: it advances the clip cursor by <code>(step * rate * clip_rate) &gt;&gt; 1</code>, applies the clip's root motion, walks the clip's hit events, and only then commits a clip that was staged.</li>
+    <li><strong>Action state machine</strong> <code>FUN_801E295C</code>. It runs one state of the acting seat's turn and reduces its timers by the frame step.</li>
+    <li><strong>Separation, stage colour and camera.</strong> The separation pass pushes overlapping bodies apart, the stage colour pass advances the ambient ramp, and the camera applies the framing the state requested.</li>
+    <li><strong>Anim tick</strong> <code>FUN_80047430</code>, once for each body. It advances the clip cursor by <code>(step * rate * clip_rate) &gt;&gt; 1</code>, applies the clip's root motion, walks the clip's hit events, and then commits a clip that was staged.</li>
   </ol>
-  <p>Three consequences of that order are worth holding on to:</p>
+  <p>This order has three effects:</p>
   <ul class="bullets">
-    <li><strong>A staged clip starts a pass later.</strong> The commits sit after the advance and a commit zeroes the cursor, so a clip the state machine stages this pass starts the <em>next</em> pass on its first keyframe.</li>
-    <li><strong>The camera sees the previous pose.</strong> The camera frames ahead of the anim tick, so the shot is built from the pose the previous pass left on screen.</li>
-    <li><strong>A pass is one call, not several.</strong> A pass is one call with the step folded in, not <code>step</code> one-vsync calls: retail tests each counter and range once a pass, so a threshold the pass's first vsync would have crossed does not stop its second.</li>
+    <li>A clip staged by the state machine starts on the next pass. The commit comes after the advance and sets the cursor to zero, so the next pass starts on the clip's first keyframe.</li>
+    <li>The camera runs before the anim tick, so it frames the pose from the previous pass.</li>
+    <li>A pass is a single call with the frame step included in the arithmetic. Retail tests each counter and range once per pass, so a threshold crossed partway through the pass does not stop the rest of it.</li>
   </ul>
 </section>
 
 <section class="doc-section" id="cast-tick">
-  <h2>2. The cast tick runs from the draw</h2>
-  <p>The cast tick is the routine that counts outstanding effects, flies projectiles and lands them. It is game logic, but it has one caller, and that caller is not the tick pass: it is the battle draw tick <code>FUN_800480D8</code>. So it runs <em>after</em> every body has ticked.</p>
-  <p>The call sits in a preamble that the frame's first drawn body runs behind the latch <code>ctx+0x272</code>. That preamble also holds the effect-pool walker <code>FUN_801E0080</code>, the damage popup and the effect-node sweep.</p>
+  <h2>2. Cast tick</h2>
+  <p>The cast tick counts outstanding effects, moves projectiles and applies them when they reach their target. It is game logic, but its only caller is the battle draw tick <code>FUN_800480D8</code>, so it runs after every body has been updated.</p>
+  <p>The call is in a block that runs once per frame, before the first body is drawn, controlled by the latch <code>ctx+0x272</code>. That block also runs the effect-pool walker <code>FUN_801E0080</code>, the damage popup and the effect-node sweep.</p>
   <p class="provenance">Cast tick <code>FUN_801E09F8</code>; its one call is <code>jal 0x801E09F8</code> at <code>0x80048130</code>.</p>
-  <p>That placement sets when each part of a landing is seen:</p>
+  <p>The position of the call determines when each result is seen:</p>
   <div class="table-wrap">
   <table>
-    <thead><tr><th>What the cast tick does on pass N</th><th>When it shows or is read</th></tr></thead>
+    <thead><tr><th>Action of the cast tick on pass N</th><th>Visible or read on</th></tr></thead>
     <tbody>
       <tr><td>Draws or stores something itself: flight ribbons, the victim's tint, the landing cue</td><td>Pass N</td></tr>
-      <tr><td>Recounts the census (bodies still mid-animation, live spell children, the sole-survivor latches)</td><td>The state machine reads it on pass N+1</td></tr>
-      <tr><td>Stages the victim's reaction clip</td><td>Commits on that seat's anim tick in pass N+1, so the reaction cue rings a frame after the landing cue</td></tr>
-      <tr><td>Links the landing flash's fade actor</td><td>First ticks on pass N+1's walk and first shows there</td></tr>
-      <tr><td>Links a list's prototype part at the tail of list 1</td><td>Drawn on pass N by list 1's render, on its seater's run alone; first ticks on pass N+1</td></tr>
+      <tr><td>Recounts the census (bodies still mid-animation, live spell children, the sole-survivor latches)</td><td>Pass N+1, by the state machine</td></tr>
+      <tr><td>Stages the victim's reaction clip</td><td>Pass N+1, when that seat's anim tick commits it. The reaction cue plays one frame after the landing cue</td></tr>
+      <tr><td>Links the landing flash's fade actor</td><td>Pass N+1, when it is first updated</td></tr>
+      <tr><td>Links a list's prototype part at the tail of list 1</td><td>Drawn on pass N by list 1's render, using only the run of the code that created it; first updated on pass N+1</td></tr>
     </tbody>
   </table>
   </div>
-  <p>The port keeps the cast tick in the same place in the frame: <code>World::tick_battle_cast_drive</code> runs at the tail of the anim pass, the fade actors it raises are handed on at the head of the next pass (<code>World::release_draw_spawns</code>), and its prototype parts are staged on their own pass with the seater's run alone (<code>World::stage_draw_spawn</code>). A cast-sequence film shows both: Astral Wave's recording brightens one frame after the landing pass, and Eye Beam's bolt shows as a ball at its spawn point before it streaks along the flight.</p>
+  <p>The port keeps the same order. <code>World::tick_battle_cast_drive</code> runs at the end of the anim pass, the fade actors it creates are passed on at the start of the next pass (<code>World::release_draw_spawns</code>), and its prototype parts are staged on their own pass (<code>World::stage_draw_spawn</code>). Cast-sequence films show both effects: Astral Wave's recording brightens one frame after the landing pass, and Eye Beam's bolt appears as a ball at its spawn point before it stretches along its flight.</p>
 </section>
 
 <section class="doc-section" id="draw">
-  <h2>3. The draw emits packets</h2>
-  <p>Every battle body, whether a monster, a party member or a part of a summoned creature, goes through <code>FUN_80048A08</code> once a rendered frame. That routine does four things:</p>
+  <h2>3. Draw</h2>
+  <p>Every battle body, including monsters, party members and the parts of a summoned creature, goes through <code>FUN_80048A08</code> once per rendered frame. The routine:</p>
   <ol class="seq">
-    <li><strong>Compose:</strong> the body's matrix under the camera's.</li>
-    <li><strong>Pose:</strong> the pose decoder <code>FUN_8004998C</code> turns the clip cursor into bone matrices.</li>
-    <li><strong>Scale:</strong> the render scale is applied.</li>
-    <li><strong>Hand off:</strong> each object of the mesh goes to a <em>leaf</em>, the routine that emits its primitives.</li>
+    <li>combines the body's matrix with the camera's;</li>
+    <li>converts the clip cursor to bone matrices with the pose decoder <code>FUN_8004998C</code>;</li>
+    <li>applies the render scale;</li>
+    <li>passes each object of the mesh to a <em>leaf</em>, the routine that emits its primitives.</li>
   </ol>
-  <p>The usual leaf is the per-primitive dispatch <code>FUN_80043390</code>. For each triangle or quad it uses the <a href="../reference/glossary.html#t-gte">GTE</a> (the PlayStation's geometry coprocessor) to project the corners (<code>RTPT</code>), reject back faces (<code>NCLIP</code>) and average the depth (<code>AVSZ</code>), and then runs the primitive's colour op.</p>
-  <p><strong>The colour op is not lighting in the usual sense.</strong> A battle primitive carries a colour word baked into the mesh. The tint pass <code>FUN_8004A908</code> has already written the body's own colour word and blend weight from its distance to the camera and its status, and the <a href="../reference/glossary.html#t-depth-cue">depth cue</a> pulls the result toward the far colour. The only primitives that take a light source are a mesh's light-source rows. See <a href="shading.html">shading</a> for the whole chain.</p>
-  <p><strong>The draw closes the pass.</strong> The pose decoder does one more job: it stores every body's position pair from the pose it just decoded. The next pass's state machine and camera read those.</p>
+  <p>The usual leaf is the per-primitive dispatch <code>FUN_80043390</code>. For each triangle or quad it uses the <a href="../reference/glossary.html#t-gte">GTE</a> (the PlayStation's geometry coprocessor) to project the corners (<code>RTPT</code>), reject back faces (<code>NCLIP</code>) and average the depth (<code>AVSZ</code>), and then runs the primitive's colour operation.</p>
+  <p>Battle primitives carry a colour word stored in the mesh, and most of them use no light source. The tint pass <code>FUN_8004A908</code> writes the body's own colour word and blend weight beforehand, from its distance to the camera and its status, and the <a href="../reference/glossary.html#t-depth-cue">depth cue</a> blends the result toward the far colour. Only a mesh's light-source rows are lit. The full colour calculation is on <a href="shading.html">shading</a>.</p>
+  <p>The pose decoder also stores every body's position pair from the pose it has decoded. The next pass's state machine and camera read those values.</p>
 </section>
 
 <section class="doc-section" id="ordering-table">
-  <h2>4. The ordering table sorts</h2>
-  <p>Nothing is drawn as it is emitted. Each packet is linked into an <em>ordering table</em>, an array of buckets indexed by depth, and the GPU later walks the array from the far end to the near end. There is no depth buffer: a nearer bucket paints over a farther one, and inside one bucket the packet linked last is drawn first.</p>
-  <p>3D primitives and screen-space packets share the one table. A plain battle frame's table reads, from far to near:</p>
+  <h2>4. Ordering table</h2>
+  <p>Packets are not drawn as they are emitted. Each is linked into the <em>ordering table</em>, an array of buckets indexed by depth, which the GPU later draws from the far end to the near end. There is no depth buffer. A nearer bucket is drawn over a farther one, and inside a bucket the packet linked last is drawn first.</p>
+  <p>3D primitives and screen-space packets share the table. In an ordinary battle frame it contains, from far to near:</p>
   <figure class="diagram">
     <svg viewBox="0 0 900 356" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="A battle frame's ordering table drawn as a strip from the far bucket on the left to bucket 0 on the right. Farthest bucket: a cast's armed wash, drawn through the fade quad with a draw-mode packet that clears the dither bit. Next, the ground grid at bucket 0x3FEC shifted, bracketed by two draw-mode packets: dither on before it, then the frame's own dither word after it. Then the backdrop shell and the bodies and effects, each primitive in the bucket of its mean depth; a body flagged 0x00800000 draws twenty buckets (0x50 bytes) deeper. Last, buckets 1 and 0 hold the HUD's sprite pages. Below the strip a line shows the dither bit as the GPU walks: off behind an armed wash, on from the grid onward.">
       <defs>
@@ -226,34 +226,35 @@
       <text class="dg-sub" x="541" y="281">on again: the grid's first packet sets it</text>
       <text class="dg-sub dg-start" x="20" y="314">a wash over a stage with no grid</text>
       <rect class="dg-node-warn" x="20" y="320" width="724" height="22" rx="3"/>
-      <text class="dg-sub" x="382" y="335">off for the whole scene: nothing links a packet that sets it again</text>
+      <text class="dg-sub" x="382" y="335">off for the whole scene: no later packet sets it</text>
       <rect class="dg-node" x="744" y="320" width="136" height="22" rx="3"/>
       <text class="dg-sub" x="812" y="335">HUD pages</text>
     </svg>
-    <figcaption>Top: what a battle frame links where. Bottom: the dither bit is part of the GPU's draw mode, so a draw-mode packet in the table moves it for everything drawn after.</figcaption>
+    <figcaption>Top: contents of a battle frame's ordering table. Bottom: the dither bit, which is part of the GPU's draw mode. A draw-mode packet in the table changes it for everything drawn afterwards.</figcaption>
   </figure>
-  <p><strong>In the port.</strong> The port has no ordering table at run time for 3D geometry by default: it depth-tests. <a href="../reference/glossary.html#t-psx-mode">PSX mode</a> draws the field's primitives at their retail table links, and the screen-space pass (<code>screen_prim::order_primitives</code>) reproduces the link-and-walk exactly, descending bucket and last-in first-out inside a bucket, for both hosts.</p>
+  <p>By default the port uses a depth buffer for 3D geometry. <a href="../reference/glossary.html#t-psx-mode">PSX mode</a> draws the field's primitives at their retail table links. The screen-space pass (<code>screen_prim::order_primitives</code>) reproduces the table's order exactly on both hosts: descending buckets, and last-in first-out inside a bucket.</p>
 </section>
 
 <section class="doc-section" id="dither">
-  <h2>5. The GPU colours, and sometimes dithers</h2>
+  <h2>5. GPU colour and dither</h2>
   <p>For each pixel of a textured primitive the GPU:</p>
   <ol class="seq">
-    <li><strong>Reads a texel index</strong> from the texture page.</li>
-    <li><strong>Looks it up in a palette</strong> that lives in <strong>VRAM</strong> (video memory), not in the texture's file.</li>
-    <li><strong>Multiplies by the primitive's colour</strong> as <code>texel * colour / 128</code>.</li>
-    <li><strong>Blends with the framebuffer</strong> when the primitive and the palette entry both ask for it.</li>
-    <li><strong>Writes 15 bits.</strong> With dithering on, a 4x4 ordered offset is added before each channel is cut to 5 bits; that is the fine cross-hatch on a gradient.</li>
+    <li>reads a texel index from the texture page;</li>
+    <li>looks it up in a palette in <strong>VRAM</strong> (video memory), which is separate from the texture's file;</li>
+    <li>multiplies the result by the primitive's colour, as <code>texel * colour / 128</code>;</li>
+    <li>blends with the framebuffer when both the primitive and the palette entry request it;</li>
+    <li>writes 15 bits. With dithering on, a 4x4 ordered offset is added before each channel is cut to 5 bits, which is visible as a fine cross-hatch on gradients.</li>
   </ol>
-  <h3>Why some frames lose their dither</h3>
-  <p>Retail boots with dithering on and the frame-begin driver <code>FUN_80016B6C</code> copies the setting into the draw environment every frame. But the enable is a bit of the draw mode, and two battle draws link a draw-mode packet of their own:</p>
+  <h3>Frames without dither</h3>
+  <p>Retail starts with dithering on, and the frame-begin driver <code>FUN_80016B6C</code> copies the setting into the draw environment every frame. The setting is a bit of the GPU's draw mode, and two battle draws link a draw-mode packet of their own:</p>
   <ul class="bullets">
-    <li><strong>A cast's armed wash</strong> goes through the fade quad <code>FUN_80024EE4</code> in the farthest bucket, and that routine links <code>SetDrawMode</code> (<code>FUN_80059010</code>) with the dither argument clear ahead of its quad. Everything behind the next packet that sets the bit is undithered.</li>
-    <li><strong>The ground grid</strong> <code>FUN_80026CE4</code> brackets itself with two draw-mode packets: dither on ahead of the grid, then the frame's own setting for the rest of the table.</li>
+    <li><strong>Cast wash.</strong> The full-screen wash of a cast goes through the fade quad <code>FUN_80024EE4</code> in the farthest bucket. That routine links <code>SetDrawMode</code> (<code>FUN_80059010</code>) with the dither argument clear ahead of its quad. Everything drawn until the next packet that sets the bit is undithered.</li>
+    <li><strong>Ground grid.</strong> <code>FUN_80026CE4</code> links two draw-mode packets: one that turns dither on ahead of the grid, and one that restores the frame's own setting for the rest of the table.</li>
   </ul>
-  <p>So a frame that arms the wash over a stage whose grid does not draw has no packet to set the bit again. Ozma's arms 16 to 21 (an <em>arm</em> is one numbered branch of a <a href="../reference/glossary.html#t-cast-module">cast module</a>'s tick) show no 4x4 pattern at all in a retail recording, where the arms before them show the full one; the stacked additive fans are where it is visible, half a 5-bit step a layer.</p>
-  <p>The port carries this as one flag a frame, <code>World::frame_dither</code>, and both hosts gate PSX mode's dither on it.</p>
-  <p>A packet that lowers the bit part of the way down the table cuts the frame instead. <code>SetDrawMode</code> links its packet at the head of its ordering-table entry, so that entry and every nearer one draw undithered, and the farther ones keep the frame's setting. Cross Beam is the case: its beam builder links two such packets, at entries <code>2</code> and <code>0x400</code>, on every tick of its beam arm, and its red subtractive wash is a fade at entry <code>0x80</code>. <code>World::battle_dither_cut</code> names the farthest cut on a frame; both hosts drop the dither of every mesh primitive and screen quad nearer than it; the ground grid, linked in the farthest entry, keeps it. A fade at a chrome layer, such as a summon's flash at entry <code>1</code>, cuts nothing: the chrome brings draw modes of its own. The three Cross Beam films read higher with the cut than with the bit up through the table.</p>
+  <p>A frame with the wash on a stage whose grid is not drawn therefore has no packet that sets the bit again. For example, Ozma's arms 16 to 21 (an <em>arm</em> is one numbered branch of a <a href="../reference/glossary.html#t-cast-module">cast module</a>'s tick) show no 4x4 pattern in a retail recording, while the arms before them show the full pattern. The difference is visible in the stacked additive fans, as half a 5-bit step per layer. The port stores this as one flag per frame, <code>World::frame_dither</code>, and both hosts use it for PSX mode's dither.</p>
+  <h3>Dither changes within a frame</h3>
+  <p>A packet partway down the table that clears the bit affects only part of the frame. <code>SetDrawMode</code> links its packet at the head of its ordering-table entry, so that entry and every nearer one are drawn without dither, and the farther ones keep the frame's setting.</p>
+  <p>Cross Beam does this. Its beam builder links two such packets, at entries <code>2</code> and <code>0x400</code>, on every tick of its beam arm, and its red subtractive wash is a fade at entry <code>0x80</code>. In the port, <code>World::battle_dither_cut</code> holds the farthest such entry of a frame. Both hosts then drop the dither of every mesh primitive and screen quad nearer than it, and the ground grid, linked in the farthest entry, keeps it. A fade at a HUD layer, such as a summon's flash at entry <code>1</code>, has no effect on the rest of the frame, because the HUD sets its own draw modes. The three Cross Beam films score higher with this rule than with one setting for the whole table.</p>
   <figure class="diagram" id="dither-cut-figure">
     <svg viewBox="0 0 900 318" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="A Cross Beam frame's ordering table from the far entries on the left to entry 0 on the right. Farther than entry 0x400: bodies and effects at their mean depth, dithered on the frame's word. At entry 0x400 the beam builder links a draw-mode packet with the dither bit clear at the head of the entry, then the beam body segments. Nearer than it: the bodies and drop shadows that draw over the beams. Entry 0x80 holds the red subtractive wash, a fade quad at a scene layer. Entry 2 holds a second draw-mode packet with the bit clear and the two beam heads. Entries 1 and 0 hold the chrome, which brings draw modes of its own. A bar under the table shows the dither bit as the GPU walks it: on until entry 0x400, off from there to entry 0. The port's World::battle_dither_cut names entry 0x400, the farthest cut; the desktop renderer drops the dither of every mesh and screen quad nearer than it, and the browser host of its screen quads.">
       <defs>
@@ -301,92 +302,41 @@
       <rect class="dg-node-ok" x="20" y="192" width="262" height="24" rx="3"/>
       <text class="dg-sub" x="151" y="208">on: the frame's word</text>
       <rect class="dg-node-warn" x="282" y="192" width="524" height="24" rx="3"/>
-      <text class="dg-sub" x="544" y="208">off from the head of entry 0x400 to entry 0: nothing nearer raises it again</text>
+      <text class="dg-sub" x="544" y="208">off from the head of entry 0x400 to entry 0</text>
       <rect class="dg-node" x="818" y="192" width="62" height="24" rx="3"/>
       <text class="dg-sub" x="849" y="208">chrome</text>
 
       <path class="dg-edge-dim" d="M282 162 L282 262"/>
-      <text class="dg-sub dg-start" x="292" y="244">World::battle_dither_cut = 0x400, the farthest cut on the frame</text>
+      <text class="dg-sub dg-start" x="292" y="244">World::battle_dither_cut = 0x400, the farthest such entry</text>
       <text class="dg-sub dg-start" x="292" y="262">desktop: every mesh and screen quad nearer than it drops its dither</text>
       <text class="dg-sub dg-start" x="292" y="280">browser: the same; the ground grid, in the farthest entry, keeps it</text>
-      <text class="dg-sub dg-start" x="20" y="306">The second packet, at entry 2, lands inside the cut already made and moves nothing.</text>
+      <text class="dg-sub dg-start" x="20" y="306">The second packet, at entry 2, has no further effect.</text>
     </svg>
-    <figcaption>A Cross Beam frame on its beam arm. One draw-mode packet far down the table cuts the frame in two: what sorts farther than entry <code>0x400</code> keeps the 4x4 dither, and everything from the beam bodies to entry 0 draws without it.</figcaption>
+    <figcaption>Ordering table of a Cross Beam frame during its beam arm. Entries farther than <code>0x400</code> keep the 4x4 dither, and everything from the beam bodies to entry 0 is drawn without it.</figcaption>
   </figure>
-  <p>A cast module can link a draw-mode packet too, and every one a battle reaches passes the dither argument clear except the ground grid, the letterbox handler and one resident routine. The full list of call sites is in the <a href="../reference/functions.html">function reference</a>.</p>
+  <p>Cast modules can also link draw-mode packets. Every such call a battle reaches passes the dither argument clear, except the ground grid, the letterbox handler and one resident routine. The full list of call sites is in the <a href="../reference/functions.html">function reference</a>.</p>
 </section>
 
 <section class="doc-section" id="pacing">
-  <h2>What paces a battle frame</h2>
-  <p>At the end of the frame the driver <code>FUN_80016B6C</code> puts the frame's cost, a count of hblanks (horizontal blanks, one per scanline), into a sixteen-entry ring and bins the ring's maximum into the next frame step: 1, 2, 3 or 4 vsyncs. The pass above then runs once with that step folded into every counter.</p>
-  <p>A busy cast (many additive sheets, a full party) costs more, the step rises, and the same clip plays over fewer, longer passes. This is why a recording is compared pass for pass on the game's own clock rather than vsync for vsync. The ring, the bins and what the port does for a console's cost are on <a href="battle-internals.html#frame-step">battle internals</a>.</p>
-  <p>Because the step is binned, a frame's cost matters most where it sits near the boundary between two steps. This section calls that boundary a <em>step threshold</em>.</p>
-
-  <h3>A frame runs long only on what it costs</h3>
-  <p>No battle routine waits on its own: no battle overlay calls <code>VSync</code> or <code>DrawSync</code>, and nothing in a battle writes the forced step or the step floor. A frame that runs past its step does so on what it costs. Three things make a frame dear.</p>
-
-  <h4 id="a-voice-clips-cd-polls">A voice clip's CD polls</h4>
-  <p>On PCSX-Redux, the emulator the films are recorded on, the longest frames are the CD stop watch: while a voice clip plays, the clip player polls the drive from the CD interrupt back to back, and a frame's work runs in the third of the CPU the polls leave. The polls' share differs by machine, because it follows how fast the drive answers a command:</p>
-  <div class="table-wrap">
-  <table class="compact">
-    <thead><tr><th>Machine</th><th>Share of the CPU the polls take</th></tr></thead>
-    <tbody>
-      <tr><td>PCSX-Redux</td><td>about two thirds: a voiced frame's work is about a third of its cost</td></tr>
-      <tr><td>A console</td><td>about a sixteenth</td></tr>
-      <tr><td>Mednafen</td><td>about a fifth, measured by running the same frames with the poll callback cleared</td></tr>
-    </tbody>
-  </table>
-  </div>
-  <p>The port therefore compares a Mednafen capture on Mednafen's own timing: the steps its recordings ran where they cover a summon, a console's elsewhere. Tri-Somersault's three voice lines and Element Strike's burning arms run eight to eleven vsyncs a frame that way.</p>
-
-  <h4 id="after-image-ghosts">After-image ghosts</h4>
-  <p>What a frame draws counts too. Each after-image ghost re-runs the body's whole object draw, so the two ghosts of a Super Art's slow motion lift a full party's frame some 200 hblanks, over the step threshold into step 4.</p>
+  <h2>Frame length</h2>
+  <p>At the end of the frame the driver <code>FUN_80016B6C</code> writes the frame's cost, in hblanks (horizontal blanks, one per scanline), into a sixteen-entry ring. The highest value in the ring selects the next frame step: 1, 2, 3 or 4 vsyncs. The next pass runs once, with that step applied to every counter.</p>
+  <p>An expensive cast, with many additive sheets or a full party, raises the step, and the same clip then plays over fewer, longer passes. For this reason a recording is compared pass by pass on the game's own clock and not vsync by vsync.</p>
+  <p>No battle overlay calls <code>VSync</code> or <code>DrawSync</code>, and nothing in a battle writes the forced step or the minimum step, so a frame exceeds its step only because of its cost. Three things account for most of the expensive frames:</p>
   <ul class="bullets">
-    <li>A party member&rsquo;s ghost costs about <code>90</code> hblanks whoever draws it (five one-ghost frames across the three Super Arts read <code>85</code> to <code>96</code>).</li>
-    <li>Two ghosts therefore carry a full party&rsquo;s frame over the threshold and one leaves it under: the frame that draws the slow motion&rsquo;s first ghost alone costs <code>692</code>, and the next pass runs step 3.</li>
+    <li><strong>Voice clips.</strong> While a clip plays, the clip player polls the CD drive from its interrupt and takes part of the CPU time.</li>
+    <li><strong>After-image ghosts.</strong> Each ghost repeats the body's whole object draw.</li>
+    <li><strong>Backdrop and ground grid.</strong> Every backdrop primitive is transformed before the off-screen test drops it, and the grid processes all its cells.</li>
   </ul>
-  <p>The port prices it so, and prices a frame behind its own node ticks, as the driver measures it: the ghost the ring shift just brought into reach and the parts a hit just spawned are in that frame&rsquo;s cost, not the next one&rsquo;s. The pass that leaves the slow motion runs four vsyncs, and the flinch cursor the juggle counter reads lands where retail&rsquo;s does: all ten Tri-Somersault hits roll retail&rsquo;s numbers.</p>
-
-  <h4 id="the-backdrop-and-the-ground-grid">The backdrop and the ground grid</h4>
-  <p>The backdrop costs a frame even where little of it shows: every backdrop primitive is transformed before the off-screen reject drops it and the ground grid walks its cells, about 42 hblanks the count of linked primitives does not see.</p>
-  <p>A black-backdrop close-up (Final Crisis's sixth arm, Fatal Decision's) skips that work and runs step 1 on retail; the port prices the term only while the backdrop or the grid draws.</p>
-
-  <h3>How long a spoken line loads the frames</h3>
-  <p>A monster's spoken line ends its load where the drive stops reading it. The clip player sets the read's end two and a half sectors a vsync past its start, the drive's double speed, and the stop watch pauses the drive once the head passes it.</p>
-  <p>On the emulator the head runs a little behind, and twelve traced lines pause 13 vsyncs plus 1.3% of their length late, from 195 vsyncs for a 180-vsync clip to 1469 for Megaton Press's 1437.</p>
-  <p>The port opens each line's load for that long, and an arm whose step 4 was the line's alone runs on its own work once the line stops: Zeto's Call Wave drops to step 3 within four vsyncs of retail, rather than holding step 4 to the end of the arm.</p>
-  <p>Each monster speaks its own line: Jette's Clone plays its own 473-vsync line, not Divide's, and Koru's Thunder Needle, Blade Breath and Gigaton Press each play their own, not Ultra Charge's.</p>
-
-  <h3>A line is spent by the time the action settles</h3>
-  <p>A voice line is timed on vsyncs, and retail&rsquo;s frames under its polls run six to nine of them, so a cast&rsquo;s line has ended by the time the action settles. Of some two thousand full-party settle frames in the recordings, seventeen are loaded, in a handful of films whose line starts late in the action.</p>
-  <p>The port&rsquo;s loaded frames run shorter, so the same line covers more of its passes. On enemy casts it would reach into the Done band (states <code>0x50</code> to <code>0x52</code> of the action state machine, after the strike) and pan the HP-bar settle on step 4 against retail&rsquo;s 3 or 2.</p>
-  <p>The port therefore counts a line a second time on retail&rsquo;s frames, and when the action reaches the Done band the load is cut to what that count has left: a cast&rsquo;s line is spent, a line cued a few passes earlier is not. The drive itself stays busy for the line&rsquo;s own span.</p>
-
-  <h3>Frames that sit on a step threshold</h3>
-  <p>Some films sit right on a threshold. Dragon Fangs drifts on one frame: the pass after the slow motion&rsquo;s lone ghost costs <code>716</code> hblanks on retail, four under step 4, and the port prices it at <code>745</code>. An otherwise retail-paced film reads <code>.950</code>, and <code>.905</code> with that one frame set to the port&rsquo;s step.</p>
-  <p>What the port counts there is retail&rsquo;s. A recording that saves states inside the strike lets the retail interpreter run that very pass, and its primitive dispatcher links, culls and rejects within a few primitives of the port&rsquo;s count. The difference is the price per primitive, which no census model (a model that prices a frame from a count of what it draws) holds to four hblanks.</p>
-  <p>The same reading caught one count the opt-in derived pricing had wrong: a draw-kind-4 effect node is built by one of three emitters its flag word picks, and the twelve sprite-arm sparks of Dragon Fangs cost <code>472</code> cycles each, not the ring builder&rsquo;s <code>6386</code>. Details on <a href="battle-internals.html#frame-step">battle internals</a>.</p>
-
-  <h3>Two terms the derived pricing has to carry</h3>
-  <p>Holding that pricing against the retail interpreter term by term finds two more terms that are easy to price wrong:</p>
-  <ul class="bullets">
-    <li><strong>The interrupts.</strong> A recorded frame runs about <code>10</code> hblanks over the interpreter's even when it crosses no vblank, and a vblank's own interrupt on top of that, so a model that charges only the vblanks reads every frame low.</li>
-    <li><strong>The near floor.</strong> A triangle the near test drops has already been transformed and averaged, and costs about twice what a back-facing one does, so a close shot of the stage, where most culled triangles are near rejects, reads some ten hblanks under.</li>
-  </ul>
-  <p>With both, Death Game's capture band lands on retail's step on almost every pass and Neo Grude's strike film reads <code>.985</code>, against <code>.965</code> without them.</p>
-  <aside class="callout callout-warn">
-    <p class="callout-title">Still opt-in</p>
-    <p>The pricing stays opt-in: it still loses Cort's strike, and its remaining error is mostly the HUD's packet count, which a Super Art's frame keeps at a third of what the table charges.</p>
-  </aside>
+  <p>The ring and the step boundaries are on <a href="battle-internals.html#frame-step">battle internals</a>. Measurements of these costs, and the port's model of them, are on <a href="battle-frame-cost.html#measured-costs">battle frame cost</a>.</p>
 </section>
 
 <section class="doc-section" id="measured">
-  <h2>How the port is held to this order</h2>
+  <h2>Verification</h2>
   <ul class="bullets">
-    <li><strong>The order of the tick</strong> is pinned by a counter the camera and the anim tick both touch: the close-up accumulator gains <code>8 * step</code> in the state machine's framing prologue and a clip commit zeroes it. Retail save states hold the pair of values only one ordering produces.</li>
-    <li><strong>The commit sites of the anim tick</strong> run against retail's own routine in the <a href="../tooling/retail-kernel-differential.html">retail kernel differential</a>.</li>
-    <li><strong>The cast tick's place in the frame</strong> shows in a <a href="../tooling/cast-sequence-oracle.html">cast-sequence film</a>: the landing cue, the reaction cue and the flash each fall on the pass the table above gives.</li>
-    <li><strong>The picture</strong> is scored by the <a href="../tooling/retail-compare.html">retail comparison corpus</a> in PSX mode at the native 320x240, where the dither pattern is part of the image.</li>
+    <li><strong>Update order.</strong> The camera and the anim tick both write the close-up accumulator. It gains <code>8 * step</code> in the state machine's framing prologue, and a clip commit sets it to zero. Retail save states hold the pair of values that only one order produces.</li>
+    <li><strong>Clip commits.</strong> The commit sites of the anim tick are compared with retail's own routine in the <a href="../tooling/retail-kernel-differential.html">retail kernel differential</a>.</li>
+    <li><strong>Cast tick.</strong> In a <a href="../tooling/cast-sequence-oracle.html">cast-sequence film</a>, the landing cue, the reaction cue and the flash each fall on the pass given in the <a href="#cast-tick">cast tick table</a>.</li>
+    <li><strong>Picture.</strong> The <a href="../tooling/retail-compare.html">retail comparison corpus</a> scores it in PSX mode at the native 320x240, where the dither pattern is part of the image.</li>
   </ul>
 </section>
 
@@ -396,6 +346,7 @@
     <span class="see-also-label">Reference</span>
     <a href="battle.html">Battle overview</a>
     <a href="battle-internals.html">Battle internals</a>
+    <a href="battle-frame-cost.html">Battle frame cost</a>
     <a href="battle-action.html">Action state machine</a>
     <a href="battle-action-helpers.html">Action helpers</a>
     <a href="battle-actor-rendering.html">Actor rendering</a>

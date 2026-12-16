@@ -15,7 +15,7 @@ DATA_FIELD stream's type-`0x05` chunk (`rikuroa`). The streamed
 bundle ([`field-pack.md`](../../docs/formats/field-pack.md)). The MOVE2
 sibling (`_DAT_8007b840`, dispatcher case `0x0B`) serves ids >= `0x400`.
 
-## What the consumer expects
+## Runtime layout
 
 `FUN_800204f8` is the sole runtime reader. Per its disassembly:
 
@@ -39,7 +39,7 @@ u32 offset_table[1024]   // indexed by (move_id & 0x3FF)
 u8  records[]            // each at the offset given by the table
 ```
 
-## What's actually in the named PROT entries
+## PROT entries named `move_program_no`
 
 `0972_move_program_no.BIN` (45056 B) and `0973_move_program_no.BIN`
 (47104 B) are CDNAME-named "move_program_no" but their byte layout does
@@ -52,7 +52,7 @@ move-buffer predicate matches, the strict offset-table fitness score is
 negative, and the verdict is printed with a `(LOW CONFIDENCE)` tag plus a
 note telling you to cross-check with `mdt records`.
 
-## Not the move VM
+## Relation to the move VM
 
 The move VM (`FUN_80023070`, 71 opcodes) shares the "move" label and
 nothing else: it does not read this buffer. See

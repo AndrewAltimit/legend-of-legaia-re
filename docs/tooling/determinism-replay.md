@@ -1,10 +1,8 @@
 # Engine determinism + scripted-input replay
 
-The engine ships a record/replay loop that captures per-frame pad input
-to a `.toml` file and plays it back deterministically. The same input
-file run twice produces a bit-identical state trace - that property is
-asserted by a disc-free regression test so any future change that
-introduces non-determinism fails CI.
+The engine can record the pad input of each frame to a `.toml` file and play it back.
+The same file always gives a bit-identical state trace. A test that needs no disc
+checks this, so a change that makes the engine non-deterministic fails CI.
 
 Three pieces:
 
@@ -297,7 +295,9 @@ the retail anchors that bracket the transition (the derivation is the
 "Scripted Tetsu encounter → Battle" row in
 [`re-settled-threads.md`](../reference/re-settled-threads/battle/scripts.md#scripted-tetsu-encounter--battle-v01-oracle-battle-leg)).
 
-## Critical-path replay: the game-denominated sibling
+<a id="critical-path-replay-the-game-denominated-sibling"></a>
+
+## Critical-path replay
 
 [`crates/engine-shell/tests/critical_path_replay.rs`](../../crates/engine-shell/tests/critical_path_replay.rs)
 drives the chapter-1 spine with the **pad** as the only actuator and scores
@@ -335,11 +335,11 @@ wall arms (`field_dir_blocked` and `field_actor_dir_blocked`) separately -
 wall" are different findings and the bare tile cannot tell them apart. The
 first run's stall is written up as
 [Rim Elm's south gate](../reference/re-settled-threads/field/movement-doors.md#rim-elms-south-gate);
-it found a defect every seated oracle is blind to, and its first two
-diagnoses were both wrong, which is the argument for making a stall
-self-describing rather than a bare failure.
+it found a defect every seated oracle is blind to, and its first two diagnoses were both wrong. A stall report therefore has to describe itself, rather than a bare failure.
 
-### Hazards, and the difference between occupying and entering
+<a id="hazards-and-the-difference-between-occupying-and-entering"></a>
+
+### Trigger tiles
 
 On top of the walls the planner routes around **hazard tiles**: tiles the grid
 calls walkable and stepping onto ends the leg somewhere else - another scene's
@@ -369,7 +369,9 @@ The four mouths behave identically, which is what rules the arrival seat and
 the mouth choice out as causes. Both middle rows are seals in their own right:
 the self-block, and a radius that cannot tell a door from the corridor onward.
 
-### Scoring a dungeon leg: the door, not the event
+<a id="scoring-a-dungeon-leg-the-door-not-the-event"></a>
+
+### Scoring a dungeon leg
 
 Every `keikoku` exit returns to `map01`, so `Transitioned("map01")` cannot tell
 a traverse from a step back out of the entrance - the shape the rung's first
@@ -386,7 +388,9 @@ those four doors, the four single-tile arrival beats, and a 27-tile shared beat
 record across the chambers' inner doorways. A radius filter hazards the
 corridor onward and aims at a beat band.
 
-### A scripted sequence may be waiting for the player
+<a id="a-scripted-sequence-may-be-waiting-for-the-player"></a>
+
+### Scripted sequences that wait for the player
 
 Legs hand the frame to `drain_scripted` while a cutscene or dialogue owns
 input. A neutral pad drains a sequence that runs on its own clock; it does
@@ -400,7 +404,9 @@ The pad-inversion arithmetic, the door-identity clause and the baseline parser
 are covered by disc-free unit tests, so the file stays non-vacuous in CI where
 the ladder skips.
 
-## Scene-frontier ladder: the breadth-denominated sibling
+<a id="scene-frontier-ladder-the-breadth-denominated-sibling"></a>
+
+## Scene-frontier ladder
 
 [`crates/parity/tests/chapter1_frontier_ladder.rs`](../../crates/parity/tests/chapter1_frontier_ladder.rs)
 asks the other question. The critical-path ladder walks one route well and
@@ -429,7 +435,9 @@ self-describing in the same spirit as the critical-path stalls: a script park
 reports `(pc, opcode)` off the live field VM, a locomotion stall reports the
 tile.
 
-### Two guards that changed what the numbers mean
+<a id="two-guards-that-changed-what-the-numbers-mean"></a>
+
+### Guards against false results
 
 **"Control released" needs a third clause.** The critical-path ladder's
 predicate is "no cutscene timeline and no dialogue owning input". A
@@ -437,8 +445,7 @@ first-visit record is neither - it is a helper context - so that predicate
 returns while `izumi`'s spring choreography is still moving the player. The
 frontier ladder waits for the spawned records too.
 
-**An ordered ladder shares state, so one latched bit reads as 28 broken
-scenes.** The rungs run in closure order inside one host, and anything a rung
+**Shared state between scenes.** The rungs run in closure order inside one host, and anything a rung
 leaves set is still set for every rung after it. When the ledge-hop steering
 lock leaked across a scene change, every scene downstream of `tower` reported
 the flag with zero driven tiles - a result that reads as a per-scene property
@@ -458,7 +465,9 @@ probed once more as a *revisit* (flag banks left latched), which separates
 player". `izumi` is the case: 30 tiles driven, 30 tiles with the pad released,
 4 tiles on the revisit.
 
-### Where the frontier stops, and what stops it
+<a id="where-the-frontier-stops-and-what-stops-it"></a>
+
+### Where the frontier stops
 
 Every scene in the closure loads, enters and settles. The remaining stops are
 all about **doors**, and Part D separates the shapes by running three decoders

@@ -2,21 +2,20 @@
 
 Part of [PCSX-Redux automation](../pcsx-redux-automation.md): patch families in the save-state library, the sibling `.ppf`, verdicts on capture-graded claims and re-shot anchors.
 
-A capture can measure a patched game while every log line names the retail
-image. Two routes carry a patch in, and they fail differently:
+A capture can measure a patched game while every log line names the retail image. This page
+describes how that happens, how to check a capture for it, and which of the project's captures
+were affected. A patch can get in by two routes:
 
 - **The image route.** PCSX-Redux applies `<image stem>.ppf` from beside the
   image it loads (logged only as `[+ppf]` on the `Loaded CD Image` line), and
-  `legaia-patcher randomize` writes its `.ppf` beside its **input** disc unless
+  `legaia-patcher randomize` writes its `.ppf` beside its input disc unless
   `--patch` names another path. A probe that hands the emulator the retail
   path while a randomizer run has left a `.ppf` there reads patched sectors;
   [the harness](setup.md#the-harness) stages every image to prevent it.
-- **The state route.** `SCUS_942.54` is read from the disc once, at boot. A
-  save state made on a patched disc carries the patched executable in RAM
-  forever, whatever disc it is later loaded onto, and so does every state
-  checkpointed from it. Overlays and scene data are re-read on the next load
-  that needs them; the executable never is. Staging the disc does nothing for
-  this route.
+- **The state route.** The game reads `SCUS_942.54` from the disc once, at boot. A save state made
+  on a patched disc keeps the patched executable in RAM on whatever disc it is later loaded, and
+  so does every state saved from it. Overlays and scene data are read again on the next load that
+  needs them. Staging the disc does not help with this route.
 
 A patched byte matters only if the run reads it. For the image route that
 means a disc read after the state load (a scene or battle load, a cold boot);
@@ -31,31 +30,24 @@ PROT entries and SCUS addresses. The manifest records the result per
 scenario as `resident_patch` ([`scripts/scenarios.toml`](../../../scripts/scenarios.toml)).
 No disc bytes are printed; the output is addresses, lengths and labels.
 
-A site table only finds the patches it already names, so `scan` asks the
-question without one. It compares **every** resident SCUS byte against the
-retail executable, masks the bytes the game writes into its own image at run
-time - learned as the union of what the site-clean states hold differently,
-which is data words and the in-place value bytes of format strings such as
-the equipment captions' `0xC1 NN` slots - and reports what is left outside
-the mask and the site table, per state. A leave-one-out pass over the
-site-clean states is the control for the mask: a byte only one clean state
-holds differently falls in the data band from `0x80070000` up in every
-case, never in code. So every state `states` calls retail is retail in its
-whole executable, not only at the sites.
+`states` finds only patches whose sites are in its table. `scan` needs no table: it compares every
+byte of the resident SCUS with the retail executable, masks the bytes that the game writes into
+its own image at run time, and reports the rest per state. The mask is learned from the states
+without a patched site: data words, and value bytes inside format strings such as the equipment
+captions' `0xC1 NN` slots. As a check, each of those states was left out in turn; a byte that only
+one of them holds differently was always in the data band from `0x80070000` up and never in code.
+Every state that `states` calls retail is therefore retail in its whole executable.
 
-`scan` is also how three windows of the site table were found, each a
-build rewriting more than its hook list: the arts randomizer's display half
-(the arts-name glyph strings `0x80013620` up, which `glyph_patches` rewrites
-in place), shiny-seru's arena 2 and its earlier layout in the victory
-mouth-table padding, and the party swap's new-game template rows. The last
-leftovers it reports are three bytes in one dome state and one in one party
-swap state, both in the data band.
+`scan` also found three windows that were missing from the table: the arts randomizer's display
+half (the arts-name glyph strings from `0x80013620` up, which `glyph_patches` rewrites in place),
+shiny-seru's arena 2 with its earlier layout in the victory mouth-table padding, and the party
+swap's new-game template rows. What it still reports is three bytes in one dome state and one in a
+party swap state, all in the data band.
 
 ## Resident patch families in the save-state library
 
-A patched state is identified by what its resident SCUS carries at the
-patcher's own hook sites, and - where one exists - by an exact byte match
-against a patched image built by the same feature.
+A patched state is identified by what its resident SCUS holds at the patcher's hook sites and,
+where possible, by an exact match with an image patched by the same feature.
 
 | Family (`resident_patch`) | Resident signature | What else the build rewrites | Carried by |
 |---|---|---|---|
@@ -68,7 +60,7 @@ against a patched image built by the same feature.
 | delilas party swap + cast | `0x80012DD0`, `0x80054008`, gap-1 arena, the new-game template rows and arts glyph strings | player battle files, cast modules | the nine `delilas_*` states (made on purpose) |
 | enemy-ally charm | `0x80051990` + its arena | - | `enemy_ally_charm_gobu_slime` (made on purpose) |
 
-What a family can and cannot move:
+What each family can affect:
 
 - **Field-only claims** (story flags, NPC seats, locomotion, scene entry)
   read none of these sites. The shiny + charm hooks act at battle load, at
@@ -121,29 +113,26 @@ that test.
 | Battle camera trios and the `0967` resident identity ([`battle.md`](../../subsystems/battle.md)) | `s5_tetsu_battle` (shiny + charm resident) | stands: `0967` is outside the build and no hook sits in the camera path; a one-enemy fight is never charmed |
 | `0874` registrar counts, cast-arm gating, cast voice cues | `w3a` / `w1d` / `lane-a` runs under the oscillating-AP `.ppf` | stands for every in-battle run (the state already held `0898` and the executable, and neither is re-read); `w3a/registrar_sol` is void - see below |
 
-**The one run the patch visibly broke.** `w3a/registrar_sol` crossed a
-field-to-battle load from `karisto_sol_pre_encounter`: the battle load read
-the patched `0898` from the image, and its oscillating-AP guard detour
-jumped into SCUS arena 1, which the state held as retail. The emulator
-logged `ReservedInstruction` at `0x8007AF3C`, where the zero run of the
-arena ends. It is the only first-chance exception at a battle load in any
-retail-path capture, and no capture on an unpatched image logs one at a
-battle load. The runner's isolated profile zeroes the emulator's
-first-chance exception mask on the reading that a retail battle load raises
-one; re-run with the default mask armed (`LEGAIA_PCSX_FIRST_CHANCE=7408`)
-on a staged image, the same field-to-battle load from
-`karisto_sol_pre_encounter` reaches BattleMode without one. The zero mask
-stays the default so a probe of a deliberately patched disc keeps running.
+One run crashed because of the patch. `w3a/registrar_sol` crossed a field-to-battle load from
+`karisto_sol_pre_encounter`. The load read the patched `0898` from the image, and its
+oscillating-AP guard detour jumped into SCUS arena 1, which the state held as retail. The emulator
+logged `ReservedInstruction` at `0x8007AF3C`, the second of the libspu runtime words after the
+arena, whose zero run ends at `0x8007AF38`. No other retail-path capture logs a first-chance
+exception at a battle load.
+
+The runner's isolated profile sets the emulator's first-chance exception mask to zero, on the
+assumption that a retail battle load raises one. With the default mask
+(`LEGAIA_PCSX_FIRST_CHANCE=7408`) on a staged image, the same load reaches BattleMode without an
+exception. The zero mask stays the default so that a probe of a deliberately patched disc keeps
+running.
 
 ## Re-shooting the S1..S5 anchors on an unpatched image
 
-The S1..S5 playthrough anchors and `teien_field_run` are re-captured on a
-staged, unpatched image; each label in the manifest now points at the new
-file, the old files stay in the library unreferenced, and every re-shot
-state reads `retail` in `patch_taint_audit.py states`. Each lands on the
-moment the capture it replaces pinned - the same scene, mode and player
-position, and for S5 the same battle context word - so the oracles that
-read them pass unchanged apart from the fingerprint.
+The S1..S5 playthrough anchors and `teien_field_run` were captured again on a staged, unpatched
+image. The manifest labels point at the new files, the old files stay in the library without a
+reference, and every new state reads `retail` in `patch_taint_audit.py states`. Each shows the
+same scene, mode and player position as the capture it replaces, and for S5 the same battle
+context word, so the oracles that read them pass unchanged apart from the fingerprint.
 
 | Anchor | Driver | Input | Matches the replaced capture on |
 |---|---|---|---|
@@ -154,40 +143,32 @@ read them pass unchanged apart from the fingerprint.
 | `s5_tetsu_battle` | `autorun_replay_inputs.lua` (interpreter) | the recorded human route, unchanged | mode `0x15`, `battle_ctx` `0x800EB654`; resident `0898` byte-identical to the disc |
 | `teien_field_run` | `autorun_boot_continue.lua` (`--fast`), card block 3 of `playthrough-ladder-pro00-14.mcr` restamped to `-00` | the calibrated CONTINUE ladder | `(6180, 3994)`, the object-grid counts, `0900` at slot B |
 
-Four things the re-shoot settled about the drivers:
+Notes on the drivers:
 
-- **The interpreter core is the bottleneck, not the game.** With the box
-  loaded, the breakpoint drivers ran the opening at a few frames per
-  second; S2 did not reach `town01` inside a 25-minute budget. Under
-  `--fast` a `GPU::Vsync` listener is delivered through the prologue's XA
-  streams, so the vsync drivers reach the same states in minutes. Only
-  S1 (the title tick) and S5 (the recorded route is clocked on field
-  ticks) still need the breakpoint core.
-- **A blind press on the name-entry screen types into the name.** The
-  first `--fast` S3 pressed UP + CROSS on a timer; whenever the confirm was
-  not open, UP moved the glyph cursor off End and CROSS appended a glyph,
-  and the state that reached free-roam carried the name `Vahn(*'#` in
-  record `+0x2A7` and on every later HUD. The driver now keys each press
-  on the name-entry actor's own sub-state. The interpreter driver's write
-  of `0` to the confirm cursor `_DAT_8007B458` does not take on this path:
-  the frame still shows the cursor on No.
-- **A checkpoint 50 vsyncs after an intra-scene warp does not resume.**
-  Loaded, it puts the scene name back and then reboots the machine (mode
-  `0x10`, the publisher logos); the same state taken 200 vsyncs after the
-  warp resumes to field mode. Load every new checkpoint once before
-  cataloguing it.
-- **The grid-BFS door-nav under a vsync clock did not find the door** in
-  its frame budget; holding DOWN from the S3 spawn walks straight onto the
-  front-door tile. The S4 walk is D-pad only in both versions.
+- The interpreter limits the speed. With the dialogue box loaded, the breakpoint drivers ran the
+  opening at a few frames per second, and S2 did not reach `town01` in 25 minutes. Under `--fast`,
+  a `GPU::Vsync` listener is called throughout the prologue's XA streams, so the vsync drivers
+  reach the same states in minutes. Only S1 (the title tick) and S5 (whose route is timed in field
+  ticks) need the breakpoint core.
+- A timed press on the name-entry screen can change the name. The first `--fast` S3 pressed UP +
+  CROSS on a timer. When the confirm was not open, UP moved the cursor off End and CROSS added a
+  glyph, so the state carried the name `Vahn(*'#` in record `+0x2A7` and on every later HUD. The
+  driver now times each press from the name-entry actor's own sub-state. Writing `0` to the
+  confirm cursor `_DAT_8007B458`, as the interpreter driver does, has no effect on this path: the
+  frame still shows the cursor on No.
+- A state saved 50 vsyncs after a warp within a scene does not resume. It restores the scene name
+  and then reboots the machine (mode `0x10`, the publisher logos). The same state saved 200 vsyncs
+  after the warp resumes to field mode. Load every new state once before cataloguing it.
+- The grid-BFS door navigation did not find the door in its frame budget under a vsync clock.
+  Holding DOWN from the S3 spawn walks onto the front-door tile. The S4 walk uses the D-pad only
+  in both versions.
 
-What the re-shoot could not reach from a card or a cold boot without
-human play: the `rikuroa_*` beats (a boss fight and its cutscenes),
-`dolk2_market_noa` (a story scene), the `cort_evolved_*` states (the final
-dungeon's cutscene and boss), the `minigame_*_pcsx` load transitions, the
-`battle_gaza2_*` park states, and the mednafen `overworld_battle_bg_angle_*`
-states (PCSX-Redux cannot write a mednafen state). None of their field-only
-claims reads a patched site ([above](#resident-patch-families-in-the-save-state-library)).
-The two boss fights have retail states of their own since: `korb2` and
-`jouind` card boots walked into the Gaza 2 and evolved-Cort fights' scripted
-entries (`gaza2_card_*`, `cort_evolved_card_*`;
+These states could not be captured again from a card or a cold boot without a person playing: the
+`rikuroa_*` beats (a boss fight and its cutscenes), `dolk2_market_noa` (a story scene), the
+`cort_evolved_*` states (the final dungeon's cutscene and boss), the `minigame_*_pcsx` load
+transitions, the `battle_gaza2_*` states, and the mednafen `overworld_battle_bg_angle_*` states
+(PCSX-Redux cannot write a mednafen state). None of their field-only claims reads a patched site
+([above](#resident-patch-families-in-the-save-state-library)). The two boss fights now have retail
+states of their own, from `korb2` and `jouind` card boots walked into the Gaza 2 and evolved-Cort
+fights (`gaza2_card_*`, `cort_evolved_card_*`;
 [cast-sequence-oracle.md](../cast-sequence-oracle.md#a-monster-cast-from-any-battle-state)).

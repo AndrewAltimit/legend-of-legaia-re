@@ -9,7 +9,7 @@ in as bytes, the code mods are assembled from the
 [`legaia-code-hooks`](../code-hooks/README.md) encoders, and nothing in this
 crate embeds game data.
 
-## What lives here
+## Contents
 
 | Module | Covers |
 |---|---|
@@ -27,9 +27,9 @@ and [`docs/formats/art-data.md`](../../docs/formats/art-data.md); the flags
 and their exclusions are in
 [`docs/tooling/randomizer.md`](../../docs/tooling/randomizer.md).
 
-## What decides that a module sits here
+## Scope
 
-Its subject is a Tactical Art, and it needs only the arts tables of
+A module belongs in this crate when its subject is a Tactical Art and it needs only the arts tables of
 [`legaia-art`](../art/README.md), the encoders and the arena map of
 [`legaia-code-hooks`](../code-hooks/README.md) (`mips`, `arenas`), the
 seeded generator of [`legaia-randomizer`](../randomizer/README.md) (`rng`),

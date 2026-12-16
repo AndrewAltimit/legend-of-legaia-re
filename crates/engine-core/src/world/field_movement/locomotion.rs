@@ -910,9 +910,22 @@ impl World {
             self.field_settle_clip_tail();
             return;
         }
-        // A scripted arc (op `0x43` sub-0/1/A/B) owns the player's height
-        // until it lands - retail's arc helper writes `+0x16` every frame.
-        if self.player_script_arc_live() {
+        // A scripted arc (op `0x43` sub-0/1/A/B) does not stop the settle:
+        // the player's tick still glides `+0x16` toward the floor and runs
+        // the tail, and the arc helper `FUN_801D5C08` overwrites the
+        // position later in the pass (`0x801D5D18..0x801D5D24`). A
+        // `deroa` `P2[9]` film reads the glide's store (`sh v0,0x16(s1)` at
+        // `0x801D1D68`, the locked arm) on every arc frame from vsync
+        // `1243`, ahead of the offset ease `FUN_801DA390`, which so sees
+        // the player moving and takes its gap-proportional step.
+        // Under the retail walk the settle runs once a game frame, like the
+        // pad step ahead of it, and glides the frame's whole step.
+        let frame_walk = !self.toggles.smooth_walk && self.clock.game_tick_live;
+        let between_frames = frame_walk && !self.clock.game_tick_fired;
+        // Between two passes no player tick runs, so the arc's height
+        // stands (the mirror arm below would otherwise pin `-(+0x8E)` on
+        // that vsync); the smooth walk keeps the arc's height whole.
+        if self.player_script_arc_live() && (between_frames || !frame_walk) {
             return;
         }
         let flags = self.actors[slot].move_state.flags;
@@ -920,10 +933,6 @@ impl World {
         // 0x400`) route to the no-hop glide arm (`0x801D1CC8`).
         let bind_block = self.settle_bind_block();
         let hop_allowed = flags & 0x0008_0000 == 0 && !self.dialogue_owns_input() && !bind_block;
-        // Under the retail walk the settle runs once a game frame, like the
-        // pad step ahead of it, and glides the frame's whole step.
-        let frame_walk = !self.toggles.smooth_walk && self.clock.game_tick_live;
-        let between_frames = frame_walk && !self.clock.game_tick_fired;
         let scalar = if frame_walk {
             self.clock.frame_step.max(1)
         } else {

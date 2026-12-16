@@ -59,7 +59,7 @@
 //!
 //! ## The routine (lives in preserved rodata padding)
 //!
-//! Written into the loaded-and-preserved 1028-byte zero gap at `0x8007AB38` that
+//! Written into the loaded-and-preserved 1024-byte zero gap at `0x8007AB38` that
 //! the other code-injection features use, at [`ROUTINE_VA`] = `0x8007ACA0` - the
 //! window between the bonus-equipment routine + its (<= 200-id) table
 //! (`0x8007AB80`..`0x8007ACA0`) and the flee-EXP routine (`0x8007AD00`), so all

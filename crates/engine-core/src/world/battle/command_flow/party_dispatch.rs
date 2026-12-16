@@ -238,9 +238,10 @@ impl World {
                 self.battle_ctx.action_state = ActionState::Begin.as_byte();
             }
             Pending::Spirit => {
-                // The AP charge (+5, idempotent per turn - the retail
-                // Square-press kernel). The guard stance has been up since
-                // the commit.
+                // The port's command-budget bonus (+5 units, once per turn;
+                // no retail counterpart). Retail's charge, `+32` on the
+                // Spirit gauge, is the Done band's. The guard stance has
+                // been up since the commit.
                 if let Some(gauge) = self.battle.ap_gauges.get_mut(actor as usize) {
                     gauge.charge_spirit();
                 }

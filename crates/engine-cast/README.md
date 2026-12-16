@@ -24,7 +24,7 @@ The phase machine, the PROT 0898 entry tables an action reaches a module
 through, the tick ABI and the damage shapes are in
 [`cast-module.md`](../../docs/subsystems/cast-module.md).
 
-## What belongs here
+## Scope
 
 | Module | Covers |
 |---|---|

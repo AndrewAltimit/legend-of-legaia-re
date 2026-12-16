@@ -3244,3 +3244,53 @@ changes = [
   ["shortcuts/walked/seed_13/examine_seat", 3, 4],
   ["shortcuts/walked/seed_13/restore_xz", 12, 13],
 ]
+
+[[loosening]]
+file = "scripts/ci/retail-compare-baseline.json"
+reason = "The seat for a camera word an intervening pass landed on its tween endpoint (walker_tasks::stand_open_words_on_floor, 96258ed0a) now takes the admitted value nearest the endpoint. On this still it stands TR y on 1278 where the displayed frame stood on 1277, so the whole stage sits a fraction of a pixel off: differing pixels 1977 -> 3017 (2172 with that pin off, LEGAIA_DIAG_S2C_NO_FLOOR_PIN). The RAM and the pass between admit both values and no rule parts them (scripts/ci/pixel-reasons.toml, camera-word-landed-inside-lag-off-its-seat). Re-measured for this entry: with TR y one unit down (LEGAIA_DIAG_BATTLE_CAM_NUDGE=0,0,0,-1,0,0,0,0) the still is identical to retail, 0 of 71680. It is the comparison's seat, not an engine draw."
+changes = [
+  ["pixels/battle_jou_mad_golem_forced_earthcrush_mid_cast", 0.9724, 0.9579],
+]
+
+[[loosening]]
+file = "scripts/ci/retail-compare-baseline.json"
+reason = "The comparison now turns a strike-loop attacker onto the heading the camera's own tasks name for the displayed pass (walker_tasks::strike_heading_back, 96258ed0a), which took dohaty_nova_v2_strike 2292 -> 3 differing pixels, jagaroom_van_saryu_strike 4181 -> 2 and ropeway_party_gala_flying_knee_mid 3584 -> 41. Two stills read lower under it, measured with the recovery on and off (LEGAIA_DIAG_S2C_NO_LOOP_HEADING). Garmel's Flying Knee: one 8x8 block of 1120 crosses the tolerance and 2705 -> 2780 pixels differ; the recovery names 341, and a sweep of the heading reads 2799 / 2780 / 2735 / 2705 / 2706 / 2698 / 2777 at 339 / 341 / 342 / 343 / 344 / 345 / 347. Why this still wants two to four units more is not explained, and most of its loss is not the heading's. battle_noa_miracle_art_combo (patched disc, outside the ratchet): two blocks, 5455 -> 5496 pixels."
+changes = [
+  ["states/battle_garmel_party_gala_flying_knee_mid/image", 0.992, 0.991],
+  ["states/battle_noa_miracle_art_combo/image", 0.996, 0.995],
+]
+
+[[loosening]]
+file = "scripts/ci/retail-compare-baseline.json"
+reason = "A folded quad's fragment now interpolates its own half and its second half stands over the first (8f0455fbb, 7fdb602d4). It redraws 980 pixels of this still. One 8x8 block, at (256, 160), which already held 63 wrong pixels of 64, goes past the block tolerance (widest channel mean 20.8 -> 25.6 off), while the still's differing pixels fall 2423 -> 2406 and its mean absolute error .6066 -> .6035."
+changes = [
+  ["states/map01_tree_revival_cutscene/image", 0.998, 0.997],
+]
+
+[[loosening]]
+file = "scripts/replays/full_game_baseline.toml"
+reason = "The wave moves the rand() stream of a live run: a battle return allocates the fog pool afresh and its spawns draw (df31e5b75), and the player's offset ease runs through a scripted arc, which moves the fog sheets that draw (aba5e3004). On the new deal seed 3 loses one Delilas duel in nilboa (monster 162, wiped in round 18) and seed 15 its first fight with Gaza's second form in korb3 (monster 166, wiped in round 8 with 4843 of 15000 HP left). Each reloads its own save once and wins the second time, so the shortcuts of the replayed stretch fire again: 13/13/3/13 on seed 3 and 14/14/3/14 on seed 15, against the 12/12/3/12 of the default stream and the twelve other seeds. Both reach 35/35. The same class as the seed-13 and seed-16 entries above, whose rows need no extra on this deal and are tightened in the same commit."
+changes = [
+  ["shortcuts/walked/seed_15/examine_face", 12, 14],
+  ["shortcuts/walked/seed_15/examine_far", 12, 14],
+  ["shortcuts/walked/seed_15/restore_xz", 12, 14],
+  ["shortcuts/walked/seed_3/examine_face", 12, 13],
+  ["shortcuts/walked/seed_3/examine_far", 12, 13],
+  ["shortcuts/walked/seed_3/restore_xz", 12, 13],
+]
+
+[[loosening]]
+file = "scripts/ci/cost-baseline.json"
+reason = "The play page now orders a clean fight's effects against the stage by retail's link, as the window does (f6cf3396d; counted commit by commit over the wave, the one step in both scenes). It costs a key pass over the stage on the frames where an effect reaches behind it; a1e9fdaf3 skips the pass on the frames where every effect stands clear, which took the fight back from 42.66 to 40.31 draws a frame and the cast from 35.40 to 34.00. The retail mode draws no more than before, and town01 falls (enhanced 77.05 -> 76.11, retail 33.44 -> 33.37), taken in by the same commit."
+changes = [
+  ["counts/browser/battle/enhanced/gl_draws_per_frame", 40.16, 40.31],
+  ["counts/browser/cast/enhanced/gl_draws_per_frame", 33.06, 34.0],
+]
+
+[[loosening]]
+file = "scripts/ci/cost-baseline.json"
+reason = "Code growth: the bundles gain about 40 KB gzip each (tool +42666, play +38785, .5% and .7%) for the wave's engine and render code the pages share with the window, among it the battle table renderer's clip, the entry-linked depth and stage link keys, the dance hall's per-record draws and the widened tile window. No data was added to either bundle."
+changes = [
+  ["counts/bundle/gzip_bytes", 7944483, 7987149],
+  ["counts/bundle/play_gzip_bytes", 5781971, 5820756],
+]

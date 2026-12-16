@@ -1,75 +1,114 @@
 # Tooling
 
-The extraction CLIs, the Ghidra and emulator automation, and every measurement instrument and gate that pins the port to retail.
+The project's tools fall into two groups. Some are for players and modders: they
+extract the disc's assets, randomize or patch the game, and translate its text.
+The others are for reverse engineering: they read the original code in Ghidra,
+record the game in an emulator, and measure how closely the port matches it.
 
-The pages fall into five families, interleaved in the table below:
+The site's [tooling page](https://andrewaltimit.github.io/legend-of-legaia-re/tooling/index.html)
+has the same list with the browser tools.
 
-- **Getting bytes out of the disc** - [`extraction.md`](extraction.md), [`static-overlay-pipeline.md`](static-overlay-pipeline.md), [`ghidra.md`](ghidra.md).
-- **Watching retail run** - [`mednafen-automation.md`](mednafen-automation.md) and [`pcsx-redux-automation.md`](pcsx-redux-automation.md), and the capture runbooks built on them (`*-capture.md`, [`overlay-capture.md`](overlay-capture.md)).
-- **Measuring the port against retail** - start at [`verification-ladder.md`](verification-ladder.md), which stacks every check with its blind spot, then the instrument you need ([`retail-compare.md`](retail-compare.md), [`retail-kernel-differential.md`](retail-kernel-differential.md), the films, [`full-game-ladder.md`](full-game-ladder.md)). [`retail-oracle-method.md`](retail-oracle-method.md) is the same method written for another project.
-- **Auditing the corpus and the port's claims** - [`port-catalog.md`](port-catalog.md), [`execution-census.md`](execution-census.md), [`port-provenance.md`](port-provenance.md), [`disc-coverage.md`](disc-coverage.md), [`byte-accounting.md`](byte-accounting.md) and the triage pages beside them.
-- **Patching, building and shipping** - [`randomizer.md`](randomizer.md) and its companions, [`translation/`](translation/index.md), [`build-and-test-speed.md`](build-and-test-speed.md), [`releases.md`](releases.md), and the site and CI gates.
+## Extraction and code
 
-| Doc | Covers |
+These read the disc and the original code.
+
+| Page | Covers |
 |---|---|
-| [`extraction.md`](extraction.md) | Per-stage CLIs (`disc-extract`, `prot-extract`, `lzs-decode`, `legaia-extract`, …). |
-| [`ghidra.md`](ghidra.md) | Compose-exec invocation, the LUI+ADDIU workaround, full script catalogue. |
-| [`overlay-capture.md`](overlay-capture.md) | Mednafen save-state slicing; one-shot pipeline. |
-| [`static-overlay-pipeline.md`](static-overlay-pipeline.md) | Extract each clean-copy runtime overlay from `PROT.DAT` at its statically-recovered base (`asset overlay …`) - identity from the PROT entry, reproducible from the disc. Map `crates/asset/data/static-overlays.toml`. |
-| [`mednafen-automation.md`](mednafen-automation.md) | Save-state diff / bisect / scenario manifest; watchpoint-equivalent observation across `.mc{0..9}` snapshots. |
-| [`pcsx-redux-automation.md`](pcsx-redux-automation.md) | Closed-loop Lua probes layered on PCSX-Redux's breakpoint debugger. Save-state load → arm probes → capture N VSyncs → CSV / snapshot. Catalogue + authoring pattern. |
-| [`playthrough-coverage.md`](playthrough-coverage.md) | Trace-driven documentation worklist: play a scripted opening segment under PCSX-Redux with a breakpoint on every not-yet-understood function, and let the hits pick what to document next. The segment/triage instrument for the probe harness. |
-| [`spine-flag-writers-capture.md`](spine-flag-writers-capture.md) | Runbook to capture the chapter-1 spine story-flag writers that live in un-imported overlays (system flags `0x142` dolk-dungeon-clear, `0x482` Drake mist walls) in one play-forward with all watches armed. |
-| [`super-art-queue-capture.md`](super-art-queue-capture.md) | Runbook + Lua capture pinning the byte-exact Super / Miracle Art action queue (`actor[+0x1DF..+0x1F2]`) each triggered combo expands to; corrects the earlier `ctx[+0x274]` hypothesis. |
-| [`port-catalog.md`](port-catalog.md) | Per-function status catalog (`dumped` × `documented` × `ported` × `ignored`), the `// PORT:` / `// REF:` / `REPLACED-BY:` tags, feature views and `--dashboard`. Drift checker `scripts/ci/check-port-tags.py`. |
-| [`disc-coverage.md`](disc-coverage.md) | Coverage with the denominator taken from the **disc**: each code image's bytes covered by dumped functions, plus PROT format recognition. Gate `scripts/ci/disc-coverage.py`. |
-| [`byte-accounting.md`](byte-accounting.md) | Per PROT entry, which bytes a parser actually consumes and what shape the rest has (`asset account`, `legaia_disc_audit::byte_account`). Gate `scripts/ci/byte-account-coverage.py`. |
-| [`execution-census.md`](execution-census.md) | Which retail routines play runs, how often and from how many states: the interpreter resumes every retail save state, records each `jal` / `jalr` target by (entry, image hash) with branch directions, and `scripts/ci/execution-census.py` joins it against the catalog and the differential into three ranked lists. |
-| [`field-op-census.md`](field-op-census.md) | Disc-wide field-VM opcode census over every scene MAN and event-script carrier (`legaia_scene_formats::field_disasm::census`, `asset field-op-census`): does any shipped scene issue op X, and where. Its **zeros** are the point - they separate "no fixture drives this arm" from "the disc has nothing to drive it". |
-| [`worklist-classification.md`](worklist-classification.md) | Classifies every `--missing-ports` row by whether it is a portable function entry at all (`REAL` / `INTERIOR` / `SHARED_TAIL` / `DUPLICATE` / `VA_ALIASED` / …), so the worklist reads as work rather than as addresses. |
-| [`address-reference-scan.md`](address-reference-scan.md) | Who references an address, in all five forms at once (literal word, `lui` pair, `jal`, `j`, branch) across SCUS, overlays and raw PROT - turns "no caller found" into "no reference exists". |
-| [`live-audit-triage.md`](live-audit-triage.md) | How a `port-catalog.py --live-audit` "undisclosed inert port" row is settled: verdict vocabulary, the audit's false-result shapes, how a `NOT WIRED:` reason goes wrong, and the settled rows by address. Its `REPLACE` verdict is where a row's `REPLACED-BY:` text comes from. |
-| [`stale-not-wired-triage.md`](stale-not-wired-triage.md) | The same audit's "tagged `NOT WIRED` but analysed live" section: stale tag or false edge, the six name-resolution mechanisms that invent edges, and the fix each takes. |
-| [`reach-triage.md`](reach-triage.md) | Per-address verdicts for `replay-port-coverage.py`'s **live but never entered** set - the runtime gap the static audits miss. |
-| [`full-game-ladder.md`](full-game-ladder.md) | Segmented New Game to credits ladder: story milestones anchored to retail card saves / states, per-segment tiers `loads` / `enters` / `progresses` / `pad`, ratcheted in `scripts/replays/full_game_baseline.toml`. A stall names the parked op, the failing door gates and the unset flags with their disc setters. |
-| [`retail-compare.md`](retail-compare.md) | Seed the engine from every walkable and battle library state and score it against the state's own RAM and VRAM, worst first; ratchet `scripts/ci/retail-compare-baseline.json`. Hub over the topic pages in `docs/tooling/retail-compare/` (seeding, battle states, channels, the image channel, divergence shapes). |
-| [`pixel-reasons.md`](pixel-reasons.md) | Why each pixel that differs from retail differs: one row per cause with the pixels it was measured to account for, over the stills and the strict films; checks the share with a reason (`scripts/ci/pixel-reasons.py`). |
-| [`capture-coverage.md`](capture-coverage.md) | The retail corpus's denominator from the disc: per scene, monster, enemy attack, player cast, cast module and screen, does a retail state show it; ranked worklist. Census `legaia-engine retail-compare --census`, driver `scripts/ci/capture-coverage.py`. |
-| [`minigame-film.md`](minigame-film.md) | One minigame state and pad schedule on both sides, paired game frame by game frame on the minigame's own clock (`scripts/ci/minigame-film.py`): the dance's beat clock, rules words and camera track, the Muscle Dome hub, the fishing pond replayed on retail's frames, the Baka Fighter cabinet. |
-| [`walk-film.md`](walk-film.md) | One field state and pad schedule on both sides, paired pass by pass: player, follow camera, staging pose, placements, frame time (`scripts/ci/walk-film.py`); `walk-film-rand.py` ratchets each film's `rand()` agreement, and `LEGAIA_RC_WALK_COST=1` records the field frame-cost model's counts and price beside retail's frame time, which `field-cost-films.py` scores; `--audio` adds the music's columns, which `field-sound-films.py` scores and ratchets over its film set. |
-| [`gate-replay.md`](gate-replay.md) | One engine run's pad on retail, cut into beats at state gates and resynchronised at each: per-beat gaps, positions, RNG draws, synthetic input (`scripts/ci/gate-replay.py`). Report only. |
-| [`cast-sequence-oracle.md`](cast-sequence-oracle.md) | One spell / summon / monster cast recorded on both sides (PCSX-Redux probe + `play-window` recorder) and scored frame by frame, paired on the action-SM clock and module phase; driver `scripts/ci/cast-sequence.py`. `film-cues.py` ratchets the cue channel (its `--gate` set runs in the full gate), `battle-end-films.py` ratchets the battle-end set, `film-images.py` reports image moves against `film-image-table.tsv`, and `film-step-agreement.py` tables each band's frame step, retail against engine. |
-| [`retail-kernel-differential.md`](retail-kernel-differential.md) | Run a retail routine off the disc in the `crates/retail-exec` R3000 interpreter and compare what it wrote with the Rust kernel that claims to port it; disc-gated. Each test declares its routines (`differential!`), which `differential-coverage.py --check` counts and ratchets. |
-| [`retail-frame-cost.md`](retail-frame-cost.md) | Price retail code on PCSX-Redux's clock (`2 * instructions + data accesses`) in `crates/retail-exec`; `retail-exec frame-cost` resumes a library state and prices each pass of its frames, held against the emulator profile to the cycle; the interrupt time the profile separates out. |
-| [`verification-ladder.md`](verification-ladder.md) | The checks in one stack, each with its question, retail's side, its gate and its blind spot: format docs, port provenance, the kernel differential, retail-compare stills, films, the full-game ladder; then the checks beside the stack (sound, hosts, cost, ratchet integrity). |
-| [`soak-harness.md`](soak-harness.md) | Seeded, game-shaped random pad input over every playable scene and minigame (`engine-shell/tests/soak_harness.rs`) with panic / softlock / script-stall / battle-loop / value detectors and reduced `j-replay-v1` repros; fixed findings stay as hard-fail regressions in `scripts/replays/soak/fixed/`. |
-| [`call-target-integrity.md`](call-target-integrity.md) | Why a decoded `jal` target is a property of the bytes and not of the load base, and the one dump window (`overlay_0896` below `0x801CE818`) whose targets are therefore untrustworthy. |
-| [`dump-corpus-integrity.md`](dump-corpus-integrity.md) | The sibling failure: a dump's *printed addresses* are a property of the load base. A filename prefix is not evidence of base correctness - only the header tag is, and even a tagged dump may have gaps. Sweep `check-dump-base-integrity.py`. |
-| [`port-provenance.md`](port-provenance.md) | Does a `// PORT:` address name the routine the Rust code implements? Ranked worklist `scripts/ci/check-port-provenance.py`; `--check` ratchets the unwaived count; a differential that runs the routine verifies the tag. |
-| [`phantom-print-index.md`](phantom-print-index.md) | The above applied address-by-address to the `0x801C****` / `0x801D****` printed band: per-dump-program re-key deltas, and for every such address the image + VA its bytes really occupy and whether that VA is a function entry. Almost none is. |
-| [`recomp-differential.md`](recomp-differential.md) | Frame-tagged differential oracle vs the static recomp: `scripts/recomp/` TCP probe client + trace capture, `legaia-engine sim-trace` engine emitter, `trace_diff.py` per-channel first-divergence report. Traces are Sony-derived - never committed. |
-| [`determinism-replay.md`](determinism-replay.md) | `j-replay-v1` TOML record/replay format + `legaia-engine record` / `replay` subcommands + disc-free determinism cargo-test. Same input file run twice → bit-identical state-trace bytes; pad transitions captured from `play-window` keyboard handler. |
-| [`vrchat-world-export.md`](vrchat-world-export.md) | `legaia-engine export-glb`: per-scene textured world / NPC / animated-prop `.glb`s + placement manifest for Unity/VRChat world building, `--items` for every equipment item, `--party` for Vahn/Noa/Gala's field forms; Unity kit in `scripts/vrchat-world/`. Output is Sony-derived, gitignored. |
-| [`randomizer.md`](randomizer.md) | `legaia-patcher` for a user-supplied `.bin`: what each randomizer, slider and mod does, with the full flag reference. Entry page for the two below. |
-| [`randomizer-internals.md`](randomizer-internals.md) | The patcher's write path (LZS re-pack, in-place PROT edit, EDC/ECC re-encode, PPF), the injected-code arenas, each MIPS hook's design, and the test catalogue. |
-| [`patcher-modules.md`](patcher-modules.md) | The patcher family's library side, module by module: what each feature reads, writes and guarantees, the `apply` orchestration, the CLI and the test catalogue. |
-| [`randomizer-delilas.md`](randomizer-delilas.md) | The Delilas Challenge dome course, the custom items and the Delilas party swap (model, moveset, voice and cast-route rebuilds). |
-| [`retail-oracle-method.md`](retail-oracle-method.md) | The measurement method written engine-neutral for another reimplementation project: retail states, seeding from retail RAM, scored channels, the ratchet and its ledger, evidence grades, the falsified register, disc denominators, replay. |
-| [`reusing-for-other-ps1-games.md`](reusing-for-other-ps1-games.md) | Which crates and scripts carry to another PS1 title (generic / Legaia quirks named / Legaia-only), how to depend on them, and the transferable method pages. |
-| [`android.md`](android.md) | The Android APK: the app's shape and platform seam, controller detection, building and signing without Gradle, the emulator end-to-end tiers and their CI job, what only a device confirms. |
-| [`releases.md`](releases.md) | Tagged-release pipeline: a `v*` tag builds per-target archives + `SHA256SUMS` onto its GitHub release. The runner is **arm64**, so x86_64 builds are cross-compiles. Never game data. |
-| [`release-notes.md`](release-notes.md) | How a GitHub release's notes are written: sections, wording for players, accuracy rules, an example. |
-| [`shell-observer-traps.md`](shell-observer-traps.md) | Three shell defects where the observer sits inside the thing it observes: pipe exit status read off the wrong stage, `pkill`/`pgrep -f` matching the caller's own command line, `grep`'s no-match exit 1 read as failure. Gate `check-shell-observer-traps.py`; helpers `scripts/lib/proc.sh`. |
-| [`host-drift.md`](host-drift.md) | Three hosts on one engine (native play-window, browser play page, minigames page): the gate tiers that catch a feature wired into only one, the shapes a one-host reading gets backwards, and `scripts/ci/host-pair.mjs` running the window and the page on one pad script. |
-| [`shipped-bundle-freshness.md`](shipped-bundle-freshness.md) | A local `site/wasm/` bundle goes stale invisibly; content-addressed stamp + `check-wasm-freshness.py`. |
-| [`site-shell.md`](site-shell.md) | The static site's app shell across breakpoints, the silent-shadowing traps and their gates (CSS `@media` order, split case folds, module syntax in classic scripts), shared `site-util.js` helpers, and page delivery rules. |
-| [`dependency-policy.md`](dependency-policy.md) | Third-party inputs: the 14-day publish cooldown, what is pinned where (lockfile, action SHAs, CI tools, the Ghidra image digest), and the `cargo deny check advisories` gate with its `deny.toml`. |
-| [`ratchet-integrity.md`](ratchet-integrity.md) | What keeps a ratchet honest: `check-baseline-loosening.py` (a baselined value that moved the wrong way needs a ledger entry), the disc-test tally (a skip is not a pass), and `update-progress-metrics.py --check` (the landing-page metrics may not go stale). |
-| [`emulator-timing.md`](emulator-timing.md) | PCSX-Redux's and Mednafen's CPU, GTE, GPU and DMA timing rules from their source, the GPU model's two prices against them (`gpu_cost.py`), and where the two CPUs part per instruction class. |
-| [`frame-bench.md`](frame-bench.md) | What a player pays per scene on both hosts: frame time, allocations, startup; the browser's GPU span, display cadence, main-thread account, memory, player paths and dry audio (`scripts/ci/frame-bench.py`, `frame-bench-web.mjs`). Prints, asserts nothing; `cost-ratchet.py` is the gate, on counts. |
-| [`frame-hash.md`](frame-hash.md) | Browser equivalence oracle: the play page stepped tick by tick on a scripted pad, every frame hashed, two bundles compared line for line (`scripts/ci/frame-hash-web.mjs`). Hashes never committed. |
-| [`build-and-test-speed.md`](build-and-test-speed.md) | Which profile for which job (`dev-fast` for the edit loop, `release-test` for CI and long runs), what an edit costs, the wasm bundle's iteration build, the linker, per-test timing, profiling with `scripts/profile/` where `perf` is refused, and the end-of-work gate `scripts/ci/full-gate.py`. |
-| [`doc-density.md`](doc-density.md) | The hard doc gates: `check-doc-density.py` (>800-char lines, >150-word cells), `check-md-links.py` (relative links + `#anchors`) and `check-readme-modules.py` (a crate README's module list behind its `pub mod`s). Bypass `LEGAIA_SKIP_PRECOMMIT=1`. Plus the advisory `check-doc-claims.py` (cited names the tree no longer holds). |
-| [`translation/`](translation/index.md) | `legaia-patcher translate` - community language packs: disc text → editable YAML → in-place reimport; pages for pack format, space and budgets, dialog import, UI strings, textures and fonts. Beginner guide: [`guides/translating.md`](../guides/translating.md). Exported packs carry game text - gitignored, never commit. |
-| [`expansion-workbench.md`](expansion-workbench.md) | The site's in-browser expansion-pack editor over the user's disc: section editors, the tile painter and its corner-height overlay, validation with click-to-field, `.lxpack` export, the IndexedDB autosave and play hand-off keys. Session crate `web-expansion`. |
-| [`pal-localizations.md`](pal-localizations.md) | Official PAL discs (FR/DE/IT): PROT.DAT is 1:1 with USA; `translate lift-official` re-keys their text onto USA coordinates. USA scene MANs have zero compressed slack. |
+| [`extraction.md`](extraction.md) | One command unpacks the disc to PNG, OBJ and WAV files. Each step also has its own program. |
+| [`static-overlay-pipeline.md`](static-overlay-pipeline.md) | Extracts each overlay from `PROT.DAT` at the load address found for it (`asset overlay`). The result can be reproduced from any copy of the disc. |
+| [`ghidra.md`](ghidra.md) | Setup, how to run a query, the script catalogue, the workaround for LUI+ADDIU address pairs, and known errors in the decompiler output. |
+| [`address-reference-scan.md`](address-reference-scan.md) | Finds what refers to an address in all five forms (pointer, address pair, call, jump and branch) across the executable, the overlays and the raw archive. |
+| [`vrchat-world-export.md`](vrchat-world-export.md) | The files `export-glb` writes: scenes, characters, props, equipment and the party, the placement manifest, and the coordinate frame they share. The output contains game data and is never committed. |
+
+## Recording the original game
+
+These run the game in an emulator and record what it does.
+
+| Page | Covers |
+|---|---|
+| [`mednafen-automation.md`](mednafen-automation.md) | Compares save states in pairs, narrows down when a value was written, and runs captures from a scenario file. |
+| [`pcsx-redux-automation.md`](pcsx-redux-automation.md) | Lua probes for the PCSX-Redux debugger: load a save state, set breakpoints, run for a number of frames and write a CSV file or snapshot. |
+| [`overlay-capture.md`](overlay-capture.md) | Cuts the overlays out of the RAM in a save state and imports them into Ghidra at the right address. |
+| [`playthrough-coverage.md`](playthrough-coverage.md) | Plays a scripted opening segment with a breakpoint on every function that is not yet understood. The hits show what to document next. |
+| [`spine-flag-writers-capture.md`](spine-flag-writers-capture.md) | A capture procedure, as a worked example: one session watches the chapter-1 story flags and logs the code that writes each one. |
+| [`super-art-queue-capture.md`](super-art-queue-capture.md) | A capture procedure for the action queue that each Super and Miracle Art expands to. |
+| [`emulator-timing.md`](emulator-timing.md) | The CPU, GTE, GPU and DMA timing rules of PCSX-Redux and Mednafen, from their source. |
+
+## Comparing the port with the original
+
+Start with [`verification-ladder.md`](verification-ladder.md).
+
+| Page | Covers |
+|---|---|
+| [`verification-ladder.md`](verification-ladder.md) | Every check in order, from format docs to the full-game run, with the question each answers, its limits and the command that enforces it. |
+| [`retail-compare.md`](retail-compare.md) | Starts the engine from every retail save state in the library and scores scene, camera, music, party, flags, battle and picture against that state. Topic pages are in `docs/tooling/retail-compare/`. |
+| [`pixel-reasons.md`](pixel-reasons.md) | A register of why pixels differ from the original picture, with the number of pixels measured for each cause. |
+| [`retail-kernel-differential.md`](retail-kernel-differential.md) | Runs a routine from your disc in an R3000 interpreter beside its Rust port, on generated inputs, and compares what each wrote. |
+| [`cast-sequence-oracle.md`](cast-sequence-oracle.md) | Records one spell, summon or monster attack on both sides and scores it frame by frame. |
+| [`walk-film.md`](walk-film.md) | Plays one field state with the same button presses on both sides and compares the player, camera, characters, frame time and music. |
+| [`minigame-film.md`](minigame-film.md) | Does the same for a minigame, on its own clock: the dance, the Muscle Dome hub, fishing and Baka Fighter. |
+| [`gate-replay.md`](gate-replay.md) | Plays the port's button presses on the original game, realigned at each change of game state, and reports the differences in timing, position and random numbers. |
+| [`recomp-differential.md`](recomp-differential.md) | Compares state traces from the port and from a static recompilation of the original, and reports the first frame where each value differs. The traces are never committed. |
+| [`retail-frame-cost.md`](retail-frame-cost.md) | Estimates the CPU time of the original code in PCSX-Redux cycles (`retail-exec frame-cost`), checked against the emulator's profile. |
+| [`retail-oracle-method.md`](retail-oracle-method.md) | The measurement method written for another project: capturing states, seeding an engine from them, scoring, baselines and grades of evidence. |
+| [`reusing-for-other-ps1-games.md`](reusing-for-other-ps1-games.md) | Which crates and scripts work for another PS1 game, which assume Legaia, and how to depend on them. |
+
+## Checking the port alone
+
+| Page | Covers |
+|---|---|
+| [`full-game-ladder.md`](full-game-ladder.md) | Plays from New Game to the credits in segments, using pad input only. When a segment stalls, the report names the script op, the door conditions and the flags that are not set. Baseline: `scripts/replays/full_game_baseline.toml`. |
+| [`soak-harness.md`](soak-harness.md) | Random pad input over every playable scene and minigame, with detectors for panics, softlocks and stalled scripts. |
+| [`determinism-replay.md`](determinism-replay.md) | `legaia-engine record` and `replay` save your inputs to a text file and play them back. The same inputs give a bit-identical state trace. |
+| [`frame-hash.md`](frame-hash.md) | Hashes every frame of the play page on a scripted pad and compares two builds line by line. |
+| [`host-drift.md`](host-drift.md) | Finds features that work in only one of the three hosts (native window, browser play page, browser minigames page). |
+| [`widescreen-sweep.md`](widescreen-sweep.md) | Draws each frame at 4:3, 16:9 and wider, and looks for defects that only the wider view has. |
+| [`frame-bench.md`](frame-bench.md) | Frame time, memory allocations and scene loading time on a fixed set of scenes, native and in the browser. It prints tables and has no pass or fail. |
+| [`ratchet-integrity.md`](ratchet-integrity.md) | Checks on the checks: a baseline that moved the wrong way needs a recorded reason, and a skipped disc test is counted as skipped. |
+
+## Coverage and audits
+
+These count what is understood and ported, and check the dumps and tags that the counts use.
+
+| Page | Covers |
+|---|---|
+| [`port-catalog.md`](port-catalog.md) | The status of every function (dumped, documented, ported or ignored), from `// PORT:` tags in the Rust code. Checker: `scripts/ci/check-port-tags.py`. |
+| [`port-provenance.md`](port-provenance.md) | Checks that the address in a `// PORT:` tag is the routine the Rust code implements. |
+| [`execution-census.md`](execution-census.md) | Which routines the original game runs, how often and from how many save states, compared with what is documented, ported and tested. |
+| [`disc-coverage.md`](disc-coverage.md) | How much of each code image's bytes the dumped functions cover, and how much of the archive is in a recognised format. |
+| [`byte-accounting.md`](byte-accounting.md) | For each archive entry, which bytes a parser reads and what the rest looks like (`asset account`). |
+| [`field-op-census.md`](field-op-census.md) | Which opcodes of the field script language the disc uses, and in which scenes. It also shows which opcodes no scene uses. The code is `legaia_scene_formats::field_disasm::census`. |
+| [`capture-coverage.md`](capture-coverage.md) | Which scenes, monsters, attacks, spells and screens appear in some retail save state, and a ranked list of what to capture next. |
+| [`worklist-classification.md`](worklist-classification.md) | Whether each address on the missing-port list is a function that can be ported (`REAL`, `INTERIOR`, `SHARED_TAIL`, `DUPLICATE`, `VA_ALIASED` and others). |
+| [`live-audit-triage.md`](live-audit-triage.md) | How a row in the "undisclosed inert port" audit is settled, with the verdict for each address. |
+| [`stale-not-wired-triage.md`](stale-not-wired-triage.md) | Ports tagged `NOT WIRED` that the audit finds in use: whether the tag or the audit is wrong, and the fix. |
+| [`reach-triage.md`](reach-triage.md) | Verdicts for ports that the code can reach but that no replayed playthrough has entered. |
+| [`call-target-integrity.md`](call-target-integrity.md) | Why a decoded `jal` target does not depend on the load address, and the one dump whose targets cannot be trusted. |
+| [`dump-corpus-integrity.md`](dump-corpus-integrity.md) | Why the addresses printed in a dump depend on its load address, which dumps have a wrong one, and the checker. |
+| [`phantom-print-index.md`](phantom-print-index.md) | For each printed address in `0x801C****` and `0x801D****`: the image and address its bytes belong to, and whether a function starts there. |
+
+## Patching, translation and packs
+
+| Page | Covers |
+|---|---|
+| [`randomizer.md`](randomizer.md) | The command-line patcher, `legaia-patcher`: every randomizer, tuning slider and mod, with its flags. |
+| [`randomizer-internals.md`](randomizer-internals.md) | How an edit becomes a rewritten disc sector, the techniques the features use, and where added MIPS code is placed. |
+| [`patcher-modules.md`](patcher-modules.md) | The patcher's library, module by module: what each feature reads, writes and guarantees. |
+| [`randomizer-delilas.md`](randomizer-delilas.md) | How the two Delilas mods work: the Muscle Dome course and its reward, and the swap that puts the Delilas siblings in the party. |
+| [`translation/`](translation/index.md) | `legaia-patcher translate` exports a disc's text as a YAML pack and applies an edited pack as a patch. Exported packs contain game text and are never committed. Beginner guide: [`guides/translating.md`](../guides/translating.md). |
+| [`pal-localizations.md`](pal-localizations.md) | How the official French, German and Italian discs line up with the USA disc, and how their text is copied onto it. |
+| [`expansion-workbench.md`](expansion-workbench.md) | Make, check and export an expansion pack for the port in the browser: maps, battles, quests, dialogue, cards and game modes. |
+
+## Building, releasing and the site
+
+| Page | Covers |
+|---|---|
+| [`build-and-test-speed.md`](build-and-test-speed.md) | Which build profile to use for which job, what a test run costs, and `full-gate.py`, which runs every check with one command. |
+| [`releases.md`](releases.md) | A `v*` tag builds the archive for each platform and attaches it, with `SHA256SUMS`, to the GitHub release. |
+| [`release-notes.md`](release-notes.md) | How a release's notes are written: sections, wording for players, accuracy rules and an example. |
+| [`android.md`](android.md) | The Android app: its structure, controller support, building and signing, and its tests on an emulator. |
+| [`shipped-bundle-freshness.md`](shipped-bundle-freshness.md) | The site's WASM bundle is not committed. A content hash shows when a local one is out of date. |
+| [`site-shell.md`](site-shell.md) | The static site's layout at each screen size, its checks for shadowed CSS and JavaScript, and how pages are delivered. |
+| [`dependency-policy.md`](dependency-policy.md) | How third-party code is pinned: exact versions, a waiting period after each publication, and security advisories. |
+| [`doc-density.md`](doc-density.md) | The checks on these docs: line and table-cell length, links and anchors, and module lists. |
+| [`shell-observer-traps.md`](shell-observer-traps.md) | Three shell mistakes that a check looks for: a pipe hiding an exit status, `pkill -f` matching its own command line, and `grep` returning 1 for no match. |

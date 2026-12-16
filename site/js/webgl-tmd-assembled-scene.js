@@ -77,10 +77,11 @@ function semiCommute(a, b) {
  * placed three times over one another, cost 44 draws a frame ordered (44 to
  * 88 under PSX rasterisation), and the host pair drew the same pixels either
  * way. Two meshes' average prims are ordered (two bodies under an average
- * whole-mesh blend). */
+ * whole-mesh blend), and so are two scene-sorted screen primitives, which
+ * have no mesh: an additive fog sheet over an actor's average drop shadow. */
 function semiUnordered(itA, a, itB, b) {
   return semiCommute(a, b)
-    || ((a | b) === SEMI_AVG && itA.m === itB.m && !itA.forced && !itB.forced);
+    || ((a | b) === SEMI_AVG && !!itA.m && itA.m === itB.m && !itA.forced && !itB.forced);
 }
 
 /* Each semi prim's screen rectangle under `mvp` (x0, y0, x1, y1 in NDC, a
@@ -247,8 +248,12 @@ window.LegaiaUtil.installMethods(TmdRenderer, class {
    * (a generated heightfield), which then reads the neutral 0x80 constant and
    * draws at the raw texel.
    *
+   * `linkPlaces` (optional): each primitive's place in a link walk the mesh
+   * is one part of (the battle backdrop's), in place of its own order. Its
+   * placements then carry `linkOffset` and `linkSpan` (`_linkFrame`).
+   *
    * Idempotent: re-upload under the same meshId overwrites. */
-  uploadSceneMesh(meshId, positions, uvs, cbaTsb, indices, flatRgba, normals, key) {
+  uploadSceneMesh(meshId, positions, uvs, cbaTsb, indices, flatRgba, normals, key, linkPlaces) {
     const gl = this.gl;
     let m = this.sceneMeshes.get(meshId);
     if (!m) {
@@ -311,6 +316,8 @@ window.LegaiaUtil.installMethods(TmdRenderer, class {
     m.indexCount = indices.length;
     /* Kept so a CBA/TSB re-upload can rebuild the semi tail. */
     m.baseIndices = indices;
+    if (linkPlaces || m.linkPlaces) m.primPlanFor = null;
+    m.linkPlaces = (linkPlaces && linkPlaces.length) ? linkPlaces : null;
     this._bindPrimRefs(m, positions, indices);
     gl.bindVertexArray(null);
     /* The dynamic light's normal source (computed lazily, see
@@ -385,8 +392,9 @@ window.LegaiaUtil.installMethods(TmdRenderer, class {
    * blends do not commute (`semiCommute`, `semiPrimsMeet`). Null when there is none, which is most frames:
    * a town's window glows and its actors' shadows sit apart on screen, and
    * a mesh alone keeps the one draw per mode it had. `seen` receives every
-   * grouped placement. */
-  _semiGroups(byMesh, vp, seen, overlays) {
+   * grouped placement. `overlayMeet(a, b)` (optional) is whether two
+   * scene-sorted screen primitives share a pixel. */
+  _semiGroups(byMesh, vp, seen, overlays, overlayMeet) {
     let all = 0;
     let count = 0;
     /* A scene-sorted screen primitive (an actor's drop shadow) is an
@@ -455,7 +463,11 @@ window.LegaiaUtil.installMethods(TmdRenderer, class {
         if (ra === rb) continue;
         /* The boxes meet; the prims decide. A town's ground mesh spans the
          * screen, and its window glows meet an actor's shadow nowhere. */
-        if (!semiPrimsMeet(primsOf(a), primsOf(b), a.m === b.m && !!a.m && !a.forced && !b.forced)) continue;
+        if (a.overlay && b.overlay) {
+          /* The cells of one shadow share edges and no pixel: their own
+           * corners decide, not their grown boxes. */
+          if (overlayMeet && !overlayMeet(a.overlay, b.overlay)) continue;
+        } else if (!semiPrimsMeet(primsOf(a), primsOf(b), a.m === b.m && !!a.m && !a.forced && !b.forced)) continue;
         if (ra !== rb) { items[rb].group = ra; joined = true; }
       }
     }
@@ -481,17 +493,49 @@ window.LegaiaUtil.installMethods(TmdRenderer, class {
     return out.length ? out : null;
   }
 
-  /* Whether merge entry `k` of group member `gi` (its rectangle `x0..y1`)
+  /* Whether merge entry `k` of group member `it` (its rectangle `x0..y1`)
    * shares a pixel with some prim of batch `c` of another placement. */
-  _semiBatchMeets(group, gi, k, x0, y0, x1, y1, c) {
-    const ta = group[gi].prims.tris;
-    const cp = group[c.gi].prims;
+  _semiBatchMeets(it, k, x0, y0, x1, y1, c) {
+    if (c.overlays) {
+      return c.overlays.some(({ rect: r }) => !(x0 > r[2] || r[0] > x1 || y0 > r[3] || r[1] > y1));
+    }
+    const ta = it.prims.tris;
+    const cp = c.it.prims;
     for (const j of c.prims) {
       const r = cp.rects, o = j * 4;
       if (x0 > r[o + 2] || r[o] > x1 || y0 > r[o + 3] || r[o + 1] > y1) continue;
       if (semiTrisMeet(ta, k, cp.tris, j)) return true;
     }
     return false;
+  }
+
+  /* A view-depth key as an entry coordinate, in a frame drawn by entry
+   * (`render.rs` `keyed`, ahead of its floor). */
+  _entryOf(w) {
+    return f32(f32(w * f32(this.primNear[1])) / (4 << (this.primNear[2] | 0)));
+  }
+
+  /* Key the frame's scene-sorted screen primitives as the window does, and
+   * put the list in the order it draws them: far to near, a tie latest
+   * first (`overlay_staging`). In a frame drawn by entry the key is the
+   * entry; on a field frame the fraction of the entry coordinate is the
+   * primitive's place among the frame's links, and one at the far edge is
+   * the entry's last link, as every one is elsewhere. */
+  _keyOverlays(overlays) {
+    overlays.forEach((o, i) => { o.key0 = snapDepthKey(o.key); o.at = i; });
+    overlays.sort((a, b) => (b.key0 - a.key0) || (b.at - a.at));
+    const linked = this._linkTotal > 0;
+    const top = linked ? this._linkTotal + overlays.length : 2 ** 50;
+    overlays.forEach((o, i) => {
+      o.sortKey = linked ? Math.floor(this._entryOf(o.key0)) : o.key0;
+      o.sortSeq = top - 1 - i;
+      if (!linked || !this.overlayEntryPlaces || !Number.isFinite(o.key)) return;
+      const e = this._entryOf(o.key);
+      const place = e - Math.floor(e);
+      o.sortKey = Math.floor(e);
+      if (!(place > 1 - 1 / 1024)) o.sortSeq = Math.floor(f32(place * this._linkTotal));
+    });
+    overlays.sort((a, b) => (b.sortKey - a.sortKey) || (b.sortSeq - a.sortSeq));
   }
 
   /* One group's blend entries for this frame, far to near: every semi prim
@@ -528,10 +572,11 @@ window.LegaiaUtil.installMethods(TmdRenderer, class {
     for (let gi = 0; gi < group.length; gi++) {
       const it = group[gi];
       if (it.overlay) {
-        /* Its link's key; the window submits it after every scene draw, so
-         * it draws first among equal keys. */
-        key[at] = snapDepthKey(it.overlay.key);
-        seq[at] = 2 ** 50 + gi;
+        /* Its link's key (`_keyOverlays`); off a field frame the window
+         * submits it after every scene draw, so it draws first among equal
+         * keys. */
+        key[at] = it.overlay.sortKey;
+        seq[at] = it.overlay.sortSeq;
         item[at] = gi;
         prim[at] = -2;
         at++;
@@ -543,8 +588,9 @@ window.LegaiaUtil.installMethods(TmdRenderer, class {
         const b = it.m.aabb;
         const mx = f32(mvp[3]), my = f32(mvp[7]), mz = f32(mvp[11]), mw = f32(mvp[15]);
         const w = b ? f32(f32(f32(f32(mx * f32(b.cx)) + f32(my * f32(b.cy))) + f32(mz * f32(b.cz))) + mw) : mw;
-        key[at] = snapDepthKey(w);
-        seq[at] = rank;
+        const linked = this._linkTotal > 0;
+        key[at] = linked ? Math.floor(this._entryOf(snapDepthKey(w))) : snapDepthKey(w);
+        seq[at] = linked ? (it.p._linkBase || 0) : rank;
         item[at] = gi;
         prim[at] = -1;
         at++;
@@ -585,7 +631,10 @@ window.LegaiaUtil.installMethods(TmdRenderer, class {
    * (setLinkEntries, PSX mode, an entry scale staged in u_prim_near.yz -
    * the near reject's, or the overworld's with the reject off): each
    * takes `_linkBase`, the primitives linked ahead of it, by its `linkClass`
-   * and then its place in the list. `Renderer::link_bases`. Returns the
+   * and then its place in the list. `Renderer::link_bases`. A placement of
+   * one part of a longer walk (`uploadSceneMesh`'s `linkPlaces`) starts
+   * `linkOffset` on and adds `linkSpan` to the count: 0 on every part but the
+   * last, which adds the walk's total (the native `LinkWalk`). Returns the
    * frame's primitive count, 0 when it keeps the exact means. */
   _linkFrame(placements) {
     this._linkTotal = 0;
@@ -596,8 +645,9 @@ window.LegaiaUtil.installMethods(TmdRenderer, class {
     let lead = 0;
     for (const [cls, , p] of list) {
       const m = this.sceneMeshes.get(p.meshId);
-      p._linkBase = total;
-      if (m && m.primLinks) total += m.primLinks.count;
+      p._linkBase = total + (p.linkOffset || 0);
+      if (p.linkSpan !== undefined) total += p.linkSpan;
+      else if (m && m.primLinks) total += m.primLinks.count;
       if (cls === 0) lead = total;
     }
     this._linkTotal = Math.max(total, 1);
@@ -1305,11 +1355,19 @@ window.LegaiaUtil.installMethods(TmdRenderer, class {
     let depthLift = 0;
     /* Whether a placement's forced ABE (`u_force_semi`) is staged. */
     let forceOn = 0;
+    /* Whether this frame's effect draws take the stage by link
+     * (webgl-stage-keys.js), and the word staged (`u_stage_link`). */
+    let stageKeys = false;
+    let stageLink = 0;
+    const stageFxLink = (p) => {
+      const want = stageKeys && p && p.stageFx ? (p.meanDepth === 2 ? 3 : 2) : 0;
+      if (want !== stageLink) { gl.uniform1i(this.locStageLink, want); stageLink = want; }
+    };
     /* The opaque draws - the ground, then every placement - as one
      * closure, so the SSAO pre-pass can issue them a second time into its
      * G-buffer under the same uniforms (the trackers above carry across
-     * both runs). */
-    const drawOpaque = () => {
+     * both runs); `stageOnly`, the battle stage's alone, for its keys. */
+    const drawOpaque = (stageOnly) => {
       /* An opaque fragment at the depth already written loses, so on an
        * exact tie the primitive drawn first keeps the pixel: the window's
        * opaque pipelines test strictly (`CompareFunction::Greater` on its
@@ -1324,7 +1382,7 @@ window.LegaiaUtil.installMethods(TmdRenderer, class {
        * ocean (so land occludes water through depth-test) and before the
        * landmark placements (so they sit on top). Per-cell UVs/CBA/tpage
        * sample the kingdom slot-0 terrain atlas already in u_vram. */
-      if (this.groundEnable && this.ground && this.ground.indexCount > 0) {
+      if (!stageOnly && this.groundEnable && this.ground && this.ground.indexCount > 0) {
         /* model = diag(1, -1, 1): flip PSX +Y(down) to world +Y(up), no
          * translation - matches placementModelScaled(0, 0, 0, 1). */
         const flipY = new Float32Array([
@@ -1352,6 +1410,7 @@ window.LegaiaUtil.installMethods(TmdRenderer, class {
       for (const [meshId, list] of byMesh) {
         const m = this.sceneMeshes.get(meshId);
         if (m.indexCount === 0 || list.length === 0) continue;
+        if (stageOnly && !list[0].stageKey) continue;
         /* Hybrid env meshes carry an untextured vertex-colour half; flip the
          * FS flat branch on only for them (state-change once per mesh). */
         const wantFlat = flatColorsWord(m);
@@ -1409,6 +1468,7 @@ window.LegaiaUtil.installMethods(TmdRenderer, class {
             gl.uniform1i(this.locFarSlice, wantFar ? 1 : 0);
             farOn = wantFar;
           }
+          if (!stageOnly) stageFxLink(p);
           if (run) {
             this._drawInstanceRun(m, run.count, run.gte);
             i += run.count;
@@ -1418,6 +1478,7 @@ window.LegaiaUtil.installMethods(TmdRenderer, class {
           }
         }
       }
+      if (!stageOnly) stageFxLink(null);
       if (farOn) gl.uniform1i(this.locFarSlice, 0);
       if (depthLift) depthLift = this._stageDepthLift(null, depthLift);
       if (forceOn) { gl.uniform1i(this.locForceSemi, 0); forceOn = 0; }
@@ -1428,6 +1489,8 @@ window.LegaiaUtil.installMethods(TmdRenderer, class {
         cueOn = this.cueParams;
       }
     };
+    stageKeys = !!window.stageKeyPass
+      && window.stageKeyPass(this, placements, vp, w, h, () => drawOpaque(true));
     drawOpaque();
     /* Screen-space ambient occlusion + contact shadows (an enhancement,
      * webgl-ssao.js): the opaque draws again into the G-buffer with the
@@ -1435,10 +1498,16 @@ window.LegaiaUtil.installMethods(TmdRenderer, class {
      * before the blend pass, so the semi-transparent prims, the glow and
      * every later layer stay undarkened. `ssaoFrame(vp)` is the page's
      * hook into the engine's packet (`play_ssao_frame`); empty = off. */
-    /* The pass resolves onto the frame the right way up. */
+    /* The pass resolves onto the frame the right way up; its pre-pass keeps
+     * the scene pass's way up, so both cover the same pixels on an edge
+     * through pixel centres. Temporal AA reads the G-buffer itself, upright. */
     if (this.ssaoFrame) {
       flipEnd(flipped);
-      this._drawSsao(vp, w, h, drawOpaque);
+      /* The G-buffer keeps each draw's own depth, as the window's does. */
+      const keyed = stageKeys;
+      stageKeys = false;
+      this._drawSsao(vp, w, h, drawOpaque, flipped && !this.lastTaa);
+      stageKeys = keyed;
       flipped = flipped && flipBegin();
     }
 
@@ -1501,6 +1570,7 @@ window.LegaiaUtil.installMethods(TmdRenderer, class {
         blendMean = wantMean;
       }
       eclipOn = this._setEffectClip(p.effectClip, eclipOn);
+      stageFxLink(p);
       return model;
     };
     /* A forced placement blends its whole opaque range in its own mode
@@ -1519,9 +1589,10 @@ window.LegaiaUtil.installMethods(TmdRenderer, class {
     /* The page's scene-sorted screen primitives (`sortedOverlayHook`,
      * one-shot): the actors' drop shadows, which retail links into the same
      * table as every effect packet. Each joins the far-to-near merge of the
-     * blends it meets; one that meets none draws after the per-mesh loop. */
+     * blends it meets; one that meets none draws with any other's run. */
     let overlays = null;
     let overlayDraw = null;
+    let overlayMeet = null;
     if (this.sortedOverlayHook) {
       const hook = this.sortedOverlayHook;
       this.sortedOverlayHook = null;
@@ -1530,7 +1601,9 @@ window.LegaiaUtil.installMethods(TmdRenderer, class {
         if (got && got.items && got.items.length) {
           overlays = got.items;
           overlayDraw = got.draw;
+          overlayMeet = got.meet || null;
           for (const o of overlays) o.grouped = false;
+          this._keyOverlays(overlays);
         }
       } catch (e) { overlays = null; }
     }
@@ -1551,7 +1624,7 @@ window.LegaiaUtil.installMethods(TmdRenderer, class {
       gl.enable(gl.BLEND);
       blendOn = true;
     };
-    const groups = this._semiGroups(byMesh, vp, mergedSet, overlays);
+    const groups = this._semiGroups(byMesh, vp, mergedSet, overlays, overlayMeet);
     for (const [meshId, list] of byMesh) {
       const m = this.sceneMeshes.get(meshId);
       if (!m || m.indexCount === 0 || list.length === 0) continue;
@@ -1602,101 +1675,95 @@ window.LegaiaUtil.installMethods(TmdRenderer, class {
         }
       }
     }
-    if (overlays) {
-      const loose = overlays.filter((o) => !o.grouped);
-      if (loose.length) {
-        beginBlend();
-        drawOverlays(loose);
-      }
-    }
-    /* The merged groups: one far-to-near order across the group's meshes,
+    /* The merged groups: one far-to-near order across each group's meshes,
      * as the window's one blend list has across its draws
      * (psx_blend::sort_blend_list). A batch's indices go past its mesh's
      * tail. In placement order instead, a subtractive shadow under another
      * mesh's additive glow drew over the glow or under it by which mesh
      * the page listed first. */
-    if (groups) {
+    const loose = overlays ? overlays.filter((o) => !o.grouped) : [];
+    if (groups || loose.length) {
       beginBlend();
-      for (const group of groups) {
+      /* The order as draws. An entry joins the last batch of its own
+       * placement and mode when every batch after that one commutes with
+       * it (two adds, two subtractions) or shares no pixel with it: drawn
+       * there, nothing it had to follow comes after it. An entry that cannot
+       * is a new batch. The scene-sorted screen primitives join one another
+       * the same way, across the groups too: each run of them is a program
+       * switch, and a frame's shadows mostly touch nothing of each other's. */
+      const batches = [];
+      for (const group of groups || []) {
         const n = this._orderSemiGroup(group, vp);
         const order = this._mergeOrderIdx, item = this._mergeItem, prim = this._mergePrim;
-        /* The order as draws. An entry joins the last batch of its own
-         * placement and mode when every batch after that one commutes with
-         * it (two adds, two subtractions): drawn there, nothing it had to
-         * follow comes after it. An entry that cannot is a new batch. */
-        const batches = [];
         for (let e = 0; e < n; e++) {
-          const gi = item[order[e]], k = prim[order[e]];
-          const it = group[gi];
-          if (it.overlay) {
-            batches.push({ gi, mode: 0, bit: SEMI_AVG, prims: null, overlay: true,
-              x0: it.rect[0], y0: it.rect[1], x1: it.rect[2], y1: it.rect[3] });
-            continue;
-          }
-          const mode = k < 0 ? (it.p.forceSemi & 3) : it.m.mergeOrder.prims[k * 3];
+          const it = group[item[order[e]]], k = prim[order[e]];
+          const mode = it.overlay ? 0 : k < 0 ? (it.p.forceSemi & 3) : it.m.mergeOrder.prims[k * 3];
           const bit = semiModeBit(mode);
           /* The entry's rectangle: a batch it does not touch is no bar. */
-          const r = it.prims.rects, ro = k < 0 ? 0 : k * 4;
+          const r = it.overlay ? it.rect : it.prims.rects, ro = k < 0 ? 0 : k * 4;
           const x0 = r[ro], y0 = r[ro + 1], x1 = r[ro + 2], y1 = r[ro + 3];
           let at = -1;
-          if (k >= 0) {
+          if (k >= 0 || it.overlay) {
             let tests = 0;
             for (let b = batches.length - 1; b >= 0; b--) {
               const c = batches[b];
-              if (c.gi === gi && c.mode === mode && c.prims) { at = b; break; }
-              if (semiUnordered(it, bit, group[c.gi], c.bit) || x0 > c.x1 || c.x0 > x1 || y0 > c.y1 || c.y0 > y1) continue;
+              if (it.overlay ? c.overlays : (c.it === it && c.mode === mode && c.prims)) { at = b; break; }
+              /* Two groups share no pixel that their order shows in. */
+              if (c.group !== group && !c.overlays) continue;
+              if (semiUnordered(it, bit, c.it, c.bit) || x0 > c.x1 || c.x0 > x1 || y0 > c.y1 || c.y0 > y1) continue;
               /* The batch's box meets the entry's; its prims decide, the
                * snapped triangles where there are some. A batch with no prim
-               * list (a forced mesh's whole range, a scene-sorted screen
-               * primitive) is a bar, and so is one past the budget. */
-              if (!c.prims) break;
-              tests += c.prims.length;
-              if (tests > SEMI_BATCH_BUDGET || this._semiBatchMeets(group, gi, k, x0, y0, x1, y1, c)) break;
+               * list (a forced mesh's whole range) is a bar, and so is one
+               * past the budget. */
+              const held = c.prims || c.overlays;
+              if (!held) break;
+              tests += held.length;
+              if (tests > SEMI_BATCH_BUDGET || this._semiBatchMeets(it, k, x0, y0, x1, y1, c)) break;
             }
           }
           if (at < 0) {
-            batches.push({ gi, mode, bit, prims: k < 0 ? null : [k], x0, y0, x1, y1 });
+            batches.push({ it, group, mode, bit, prims: k < 0 ? null : [k],
+              overlays: it.overlay ? [it.overlay] : null, x0, y0, x1, y1 });
           } else {
             const c = batches[at];
-            c.prims.push(k);
+            if (it.overlay) c.overlays.push(it.overlay);
+            else c.prims.push(k);
             if (x0 < c.x0) c.x0 = x0;
             if (y0 < c.y0) c.y0 = y0;
             if (x1 > c.x1) c.x1 = x1;
             if (y1 > c.y1) c.y1 = y1;
           }
         }
-        /* Overlays the order draws back to back go to the screen pass as
-         * one list. */
-        const run = [];
-        for (const c of batches) {
-          const it = group[c.gi];
-          if (c.overlay) {
-            run.push(it.overlay);
-            continue;
-          }
-          if (run.length) {
-            drawOverlays(run);
-            run.length = 0;
-          }
-          stageMesh(it.m);
-          stagePlacement(it.p, it.m);
-          if (!c.prims) {
-            drawForced(it.p, it.m);
-            continue;
-          }
-          const m = it.m, o = m.mergeOrder;
-          const room = this._mergeRoom(m);
-          const src = m.cpuIndices, out = o.sorted;
-          let at = 0;
-          for (const k of c.prims) {
-            const i = o.prims[k * 3 + 2];
-            out[at++] = src[i]; out[at++] = src[i + 1]; out[at++] = src[i + 2];
-          }
-          gl.bufferSubData(gl.ELEMENT_ARRAY_BUFFER, room * 4, out, 0, at);
-          this._setSemiBlend(c.mode, this.locSemiMode);
-          gl.drawElements(gl.TRIANGLES, at, gl.UNSIGNED_INT, room * 4);
+      }
+      /* The ones that meet no blend at all go with any run there is. */
+      if (loose.length) {
+        const c = batches.find((b) => b.overlays);
+        if (c) c.overlays.push(...loose);
+        else drawOverlays(loose);
+      }
+      for (const c of batches) {
+        if (c.overlays) {
+          drawOverlays(c.overlays);
+          continue;
         }
-        drawOverlays(run);
+        const it = c.it;
+        stageMesh(it.m);
+        stagePlacement(it.p, it.m);
+        if (!c.prims) {
+          drawForced(it.p, it.m);
+          continue;
+        }
+        const m = it.m, o = m.mergeOrder;
+        const room = this._mergeRoom(m);
+        const src = m.cpuIndices, out = o.sorted;
+        let at = 0;
+        for (const k of c.prims) {
+          const i = o.prims[k * 3 + 2];
+          out[at++] = src[i]; out[at++] = src[i + 1]; out[at++] = src[i + 2];
+        }
+        gl.bufferSubData(gl.ELEMENT_ARRAY_BUFFER, room * 4, out, 0, at);
+        this._setSemiBlend(c.mode, this.locSemiMode);
+        gl.drawElements(gl.TRIANGLES, at, gl.UNSIGNED_INT, room * 4);
       }
     }
     if (cueOn !== undefined && cueOn !== this.cueParams) {
@@ -1710,6 +1777,7 @@ window.LegaiaUtil.installMethods(TmdRenderer, class {
       gl.uniform1i(this.locSemiPass, 0);
     }
     if (strictOn) gl.depthFunc(gl.LEQUAL);
+    stageFxLink(null);
     if (depthLift) depthLift = this._stageDepthLift(null, depthLift);
     if (eclipOn) this._setEffectClip(null, true);
     if (hazeOn) this._setHazeDraw(0);
@@ -1727,7 +1795,7 @@ window.LegaiaUtil.installMethods(TmdRenderer, class {
   /* The SSAO pre-pass and resolve inside renderAssembled. Inert unless the
    * page installed `ssaoFrame` and it returns a packet; a driver that
    * cannot build the pass turns it off for the session. */
-  _drawSsao(vp, w, h, drawOpaque) {
+  _drawSsao(vp, w, h, drawOpaque, flipped) {
     if (!this.ssaoFrame || this._ssaoBroken || !this.locGbuf) return;
     if (typeof window.LegaiaSsaoPass !== 'function') return;
     let frame = null;
@@ -1752,13 +1820,15 @@ window.LegaiaUtil.installMethods(TmdRenderer, class {
         gl.uniform1i(this.locGbuf, 1);
         gl.uniform4f(this.locGbufK, frame[0], frame[1], frame[2], 0);
         gl.uniform4f(this.locGbufView, 0, 0, w, h);
+        if (flipped && this.locFlipY) gl.uniform1i(this.locFlipY, 1);
         drawOpaque();
+        if (flipped && this.locFlipY) gl.uniform1i(this.locFlipY, 0);
         gl.uniform1i(this.locGbuf, 0);
         gl.bindVertexArray(null);
         /* The packet's last word: `0` fills the G-buffer alone (temporal
          * AA's motion source while SSAO itself is off). */
         if (frame.length < 25 || frame[24] > 0.5) {
-          pass.resolve(frame, outFbo, !!this.ssaoDebug);
+          pass.resolve(frame, outFbo, !!this.ssaoDebug, !!flipped && !!this.locFlipY);
         }
         this.lastGbuf = pass.targets.gbuf;
       }
@@ -1775,6 +1845,7 @@ window.LegaiaUtil.installMethods(TmdRenderer, class {
     gl.viewport(0, 0, w, h);
     gl.clearColor(this.clearColor[0], this.clearColor[1], this.clearColor[2], this.clearColor[3]);
     gl.useProgram(this.program);
+    if (this.locFlipY) gl.uniform1i(this.locFlipY, 0);
     gl.uniform1i(this.locGbuf, 0);
     gl.enable(gl.DEPTH_TEST);
     gl.depthFunc(gl.LEQUAL);

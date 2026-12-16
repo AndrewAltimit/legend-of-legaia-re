@@ -1,0 +1,181 @@
+<header class="page-header">
+  <div class="breadcrumb"><a href="../index.html">home</a> &middot; <a href="index.html">subsystems</a> &middot; <a href="cutscene.html">cutscenes</a> &middot; case notes</div>
+  <h1>Cutscene case notes</h1>
+  <p class="lede">Measurements of individual scenes, animations and recordings that support the rules on <a href="cutscene.html">cutscenes</a>. The overview page can be read without them. Terms such as record, glide, arc and placement are defined <a href="cutscene.html#what-is-this">there</a>. A <em>film</em> is a per-vsync recording of retail, and a <em>camera row</em> is one vsync of a film compared with the same vsync of the port.</p>
+</header>
+
+<section class="doc-section" id="clips">
+  <h2>Animation</h2>
+  <h3 id="walk-out">Walk-out animation</h3>
+  <p>When Vahn steps out of his house before the name entry, he raises a hand to his head, holds it there and lowers it. The game plays this with two animation clips in three steps:</p>
+  <ol class="bullets">
+    <li>Record 45 plays forward, raising the hand, and stops on its last frame.</li>
+    <li>Record 46 holds the pose.</li>
+    <li>Record 45 is bound again with its <strong>restart</strong> and <strong>reverse</strong> bits set, so it plays backwards from its last frame and lowers the hand.</li>
+  </ol>
+  <figure class="diagram">
+    <svg viewBox="0 0 860 250" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="Top: the walk-out as three clip binds in time order: record 45 forward, the hand rising, its cursor stepping 8 on every second vsync; record 46, the hand held; record 45 again with restart and reverse raised, playing from cursor 136 down to 0, the hand lowering. Bottom: the vsync the reversed clip binds. Retail binds, seats the restart at cursor 136, steps and then draws, so the hand stays up. The port before the fix drew first, from the freshly bound cursor 0, the hand at Vahn's side, and only then seated the restart, a one-vsync pop.">
+      <defs><marker id="cs-wo-arrow" class="dg-arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0,0 L10,5 L0,10 z"/></marker></defs>
+      <rect class="dg-node" x="20" y="16" width="260" height="56" rx="5"/>
+      <text class="dg-label" x="150" y="40">record 45, forward</text>
+      <text class="dg-sub" x="150" y="58">hand rises; cursor 8, 16, 24 &hellip;</text>
+      <rect class="dg-node" x="300" y="16" width="240" height="56" rx="5"/>
+      <text class="dg-label" x="420" y="40">record 46</text>
+      <text class="dg-sub" x="420" y="58">hand held on his head</text>
+      <rect class="dg-node-accent" x="560" y="16" width="280" height="56" rx="5"/>
+      <text class="dg-label" x="700" y="40">record 45, restart + reverse</text>
+      <text class="dg-sub" x="700" y="58">hand lowers; cursor 136 &rarr; 0</text>
+      <path class="dg-edge" d="M280 44 L298 44" marker-end="url(#cs-wo-arrow)"/>
+      <path class="dg-edge" d="M540 44 L558 44" marker-end="url(#cs-wo-arrow)"/>
+      <path class="dg-edge-dim" d="M700 74 L700 100"/>
+      <text class="dg-edge-label" x="20" y="118">the vsync on which the reversed clip is bound:</text>
+      <text class="dg-label dg-start" x="20" y="150">retail</text>
+      <rect class="dg-node" x="130" y="132" width="120" height="28" rx="4"/><text class="dg-sub" x="190" y="150">bind</text>
+      <rect class="dg-node" x="270" y="132" width="170" height="28" rx="4"/><text class="dg-sub" x="355" y="150">restart at 136</text>
+      <rect class="dg-node" x="460" y="132" width="120" height="28" rx="4"/><text class="dg-sub" x="520" y="150">step</text>
+      <rect class="dg-node-ok" x="600" y="132" width="240" height="28" rx="4"/><text class="dg-sub" x="720" y="150">draw (hand still up)</text>
+      <text class="dg-label dg-start" x="20" y="200">port, earlier</text>
+      <rect class="dg-node" x="130" y="182" width="120" height="28" rx="4"/><text class="dg-sub" x="190" y="200">bind</text>
+      <rect class="dg-node-warn" x="270" y="182" width="310" height="28" rx="4"/><text class="dg-sub" x="425" y="200">draw at cursor 0 (hand at his side)</text>
+      <rect class="dg-node" x="600" y="182" width="240" height="28" rx="4"/><text class="dg-sub" x="720" y="200">restart, next vsync</text>
+      <text class="dg-edge-label" x="20" y="238">result: one vsync with the hand at his side before it lowers</text>
+    </svg>
+    <figcaption>Clip sequence and the order of operations on the vsync the reversed clip is bound. Retail&rsquo;s clip tick <code>FUN_800204F8</code> binds, applies the restart and steps in one call, before the draw reads the cursor. A PCSX-Redux film from a retail state at this point draws the reversed clip from cursor 136 on its first frame.</figcaption>
+  </figure>
+  <p>The restart has to be applied before the pose is drawn. Otherwise record 45&rsquo;s frame 0, with the hand at his side and the head up, is visible for one vsync. This affected both the default mode and <code>--retail</code> (the port's retail-faithful mode). The port now moves the cursor to the starting position of the reversed clip before drawing (<code>FieldClipPlayer::tick_with</code>). A <a href="../reference/glossary.html#t-disc-gated-test">disc-gated</a> test walks the opening from New Game to the name entry in both modes and fails on any pose that appears for a single vsync.</p>
+  <p>The player&rsquo;s clip also has to advance once per game frame, with its step multiplied by the frame step, as retail does for the player and for every villager. Advancing it by half a step every vsync, and drawing before the step, would leave each of Vahn&rsquo;s poses one vsync behind retail and end a one-shot clip one vsync late. With the step once per game frame and the draw after it, the opening&rsquo;s cursor matches the retail film on every vsync. On a walk film of the player in Koru it agrees with retail on about half the rows, compared with a sixth when stepped every vsync.</p>
+  <p>The port updates the player&rsquo;s clip before the record contexts, following <a href="cutscene.html#frame-order">retail&rsquo;s update order</a>. The three beats of the opening around the hand-raise hold for <code>38</code>, <code>34</code> and <code>36</code> vsyncs, which are retail&rsquo;s counts.</p>
+</section>
+
+<section class="doc-section" id="waits">
+  <h2>Camera and wait timing</h2>
+  <p>These films support the rules under <a href="cutscene.html#frame-order">update order within a field frame</a>.</p>
+  <h3 id="fresh-glide">Glide start</h3>
+  <p>An earlier version of the port stepped every new glide on the frame it was started. With the glide-start rule applied, the camera rows that differ from retail fall from <code>360</code> to none in the Biron Monastery mist cutscene, and from <code>455</code> to <code>189</code> on the approach to Zeto in his dungeon.</p>
+  <h3 id="glide-wait">Glide wait</h3>
+  <p>Films of the Nivora ravine and of two credits vignettes (Soren&rsquo;s camp and Kor Out), read one game frame at a time, show the wait completing one frame after the final step. They also show a new glide moving on the frame it is started when a finished mover is still linked.</p>
+  <p>The port counts a glide down one vsync at a time, so it has to handle a count that reaches zero partway through a game frame. A new mover takes no step on its starting frame, and its count reaches zero one vsync before the list walk that takes the last step. A restarted mover&rsquo;s count reaches zero one vsync after that walk. In the Nivora cutscene, the count of Nilboa's 55-frame glide reaches zero on vsync <code>828</code>, the camera takes its last step at <code>829</code> and the record continues at <code>831</code>. The port matches all three.</p>
+  <p>The count can also reach zero after the mover has finished. The mover applies a frame&rsquo;s whole step on the first vsync of the frame, while the count is reduced one vsync at a time. If the frame step rises after the glide starts, the count falls behind by the difference. The opening&rsquo;s Rim Elm glide starts on a two-vsync frame and continues at four. The camera&rsquo;s last step is at <code>753</code> with two of the count left, and retail&rsquo;s record continues at <code>757</code>. The port treats a step as outstanding only while the mover&rsquo;s own progress is less than the glide&rsquo;s length. With this rule the opening&rsquo;s sound cue plays on the same vsync as retail.</p>
+  <h3 id="box-press">Dialogue box</h3>
+  <p>A press of Cross on the frame a record reaches a line is discarded, and the page continues to type. An earlier version of the port opened the box one vsync early and treated that press as a skip. On the approach to Zeto the Meta box then closed one press early and the scene ran twenty vsyncs ahead. Correcting it reduced the camera rows that differ from retail from <code>276</code> to <code>112</code>.</p>
+  <h3 id="mode-switch">Mode switch</h3>
+  <p>In the Nivora ravine, the Delilas scene waits on <code>4C 53</code> / <code>4C 54</code> for ten vsyncs. The port previously passed the wait on its first call and cut to the next shot twelve vsyncs early, which moved every later box and cue by the same amount. With the wait in place, the widest cue offset in the scene&rsquo;s sound film falls from <code>26</code> vsyncs to <code>10</code>.</p>
+  <p>The switch waits for the CD drive because the party&rsquo;s battle data may be loading. After a music change the game streams each member&rsquo;s battle file in steps. The mode switch first stops that loader and then waits for the read already in progress. In the ravine a seven-sector read is in progress when the switch begins, and two game frames of the switch wait for it. The port streams the same reads at the same times (the battle effect file, then each member&rsquo;s file head and five equipment sections). In its retail-faithful mode, the mode switch and a departing door wait for the read in progress as retail&rsquo;s do.</p>
+  <h3 id="villager-arc">Arc on another actor</h3>
+  <p>The port previously ended the record&rsquo;s frame on every arc. In the Soren vignette this cost two frames and lost the party&rsquo;s positions.</p>
+  <h3 id="last-shot">Camera after a timeline ends</h3>
+  <p>The port previously moved the camera to the zone&rsquo;s own position and focus limits when a timeline ended without returning control to the follow camera. At the Genesis Tree in East Voz Forest the focus jumped about 700 units for the rest of the scene. Keeping the last shot reduced the camera rows that differ from retail from <code>364</code> to <code>16</code>.</p>
+  <h3 id="voice-line">Voice lines</h3>
+  <p>Starting a voice clip issues CD commands in the middle of a frame, and polling the drive takes CPU time for the rest of it. In retail that frame already lasts five vsyncs, and the pacer (the routine that sets the frame step) raises the step from the next frame. If the port computes the frame&rsquo;s cost before its scripts run, it falls two vsyncs out of step with retail for the whole line, so the port computes it again afterwards. Over Zeto&rsquo;s defeat, <code>204</code> camera rows differ from retail with the recomputed cost and <code>531</code> without it.</p>
+  <p>This is a modelled cost and has settings, unlike the update-order rules. The engine prices a field frame during a clip&rsquo;s read with <code>World::field_xa_polled_cost</code>. The toggle is <code>WorldToggles::field_frame_span_law</code>, and <code>WorldToggles::field_cd_timing</code> selects the machine to model. Normal play uses a console&rsquo;s timing. The harnesses, films and comparison runs use PCSX-Redux&rsquo;s, because the recordings were made on it.</p>
+  <p>The field model has no minimum cost. The battle&rsquo;s loaded-frame minimum (<code>1063</code> hblanks) was measured in battle and does not apply here. In <code>retock</code>&rsquo;s inn stay, where light frames run during the rest cue&rsquo;s clip, every loaded frame lasts four vsyncs on retail. The field model prices those frames at <code>873</code> hblanks, and the battle minimum made them last five vsyncs. The model takes a loaded frame&rsquo;s own work, without interrupts, and multiplies it by <code>263 / 79</code>: the CD&rsquo;s interrupts and the vblanks taken inside them leave <code>79</code> hblanks of each vsync for the work on every traced line.</p>
+</section>
+
+<section class="doc-section" id="narration">
+  <h2>Narration</h2>
+  <h3 id="seru-caption">Seru caption</h3>
+  <p>The caption &ldquo;It was the Seru.&rdquo; in the opening is a pre-rendered 112&times;32 image in the <code>opdeene</code> geometry pack (PROT 0749).</p>
+  <p>Two move-VM stager parts draw it. They are spawned as children down a chain that the opening timeline installs. Both are camera-locked sprites over the same rect: one draws the face of the letters, and the other draws a shadow one pixel down and to the right in a different blend mode. Each starts fully cued to black and ramps to full colour. The sprites are packets built at draw time, after the <a href="cutscene.html#sepia-grade">sepia grade</a> has rewritten the palettes, so they keep their own colour.</p>
+  <p>A cold-boot capture holds both nodes on the actor lists and their two packets in the <a href="../reference/glossary.html#t-ordering-table">ordering table</a> (the PlayStation's per-frame draw list), shadow first. The engine spawns and draws the same two parts (<code>engine-effects::effect_sprite_arm</code>).</p>
+  <h3 id="title-card">Title card in <code>noaru</code></h3>
+  <p>The card in <code>noaru</code> <code>P2[31]</code> has a <code>4C E0</code> between the automatic press and its lines. Its line appears whole, under the instant-page latch.</p>
+  <h3 id="helper-crawl">Crawl opened by a helper record</h3>
+  <p>Terra&rsquo;s speech to Noa on Mt. Rikuroa, after the Genesis Tree revives, is a partition-2 record spawned by the scene&rsquo;s entry script. Partition 2 is the part of a MAN that holds named script records such as the timelines. The engine runs this one as a helper context beside the field, and its instruction opens the roller in the same way as the modal timeline&rsquo;s.</p>
+  <h3 id="line-placement">Line placement</h3>
+  <p>The roller measures each page with its <code>0x1F</code> lead byte included, which adds one pixel, and then draws the text without it. Every line therefore sits one pixel left of true centre. The port places lines the same way, and on Ozma's crawl in East Voz Forest the text columns line up with retail's exactly.</p>
+  <p>For the clip window, the roller links a draw-area pair after its lines, which the GPU runs before them, and a second pair ahead of them that restores the full area.</p>
+</section>
+
+<section class="doc-section" id="opening-and-credits">
+  <h2>Opening, doors and credits</h2>
+  <h3 id="intro-skip">Intro skip</h3>
+  <p>Holding Select skips the opening. Cross and Start have no effect. The field controller <code>FUN_801D1344</code> tests the held pad word against Select once <code>opdeene</code>&rsquo;s timeline has raised story flag 26.</p>
+  <div class="table-wrap">
+  <table class="data-table compact narrow">
+    <thead><tr><th>Vsync</th><th>What happens in retail</th></tr></thead>
+    <tbody>
+      <tr><td>The press frame</td><td>The controller clears the flag, locks the player and asks for a <code>0x3C</code>-frame subtractive fade to black, held there. The scene packet for <code>town01</code> goes out the same frame.</td></tr>
+      <tr><td>About 50 vsyncs after the press</td><td>The screen reads black.</td></tr>
+      <tr><td>The next 380 vsyncs or so</td><td>The disc load behind the packet keeps the screen black.</td></tr>
+      <tr><td>After the load</td><td>Rim Elm (<code>town01</code>) fades in.</td></tr>
+    </tbody>
+  </table>
+  </div>
+  <figure class="diagram">
+    <svg viewBox="0 0 860 170" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="Two timelines from the Select press. Retail: the fade reaches black about 50 vsyncs after the press, then the disc load holds black for about 380 vsyncs before town01 fades in. Port: the same 60-frame fade to black, then town01 is entered when the fade lands; the load hold is not modelled.">
+      <text class="dg-label dg-start" x="16" y="50">retail</text>
+      <rect class="dg-node-accent" x="100" y="30" width="120" height="32" rx="4"/><text class="dg-sub" x="160" y="50">Select held</text>
+      <rect class="dg-node" x="220" y="30" width="150" height="32" rx="4"/><text class="dg-sub" x="295" y="50">fade to black, 0x3C</text>
+      <rect class="dg-node" x="370" y="30" width="360" height="32" rx="4"/><text class="dg-sub" x="550" y="50">black while the disc loads (about 380 vsyncs)</text>
+      <rect class="dg-node-ok" x="730" y="30" width="114" height="32" rx="4"/><text class="dg-sub" x="787" y="50">town01</text>
+      <text class="dg-label dg-start" x="16" y="110">port</text>
+      <rect class="dg-node-accent" x="100" y="90" width="120" height="32" rx="4"/><text class="dg-sub" x="160" y="110">Select held</text>
+      <rect class="dg-node" x="220" y="90" width="150" height="32" rx="4"/><text class="dg-sub" x="295" y="110">fade to black, 0x3C</text>
+      <rect class="dg-node-ok" x="370" y="90" width="114" height="32" rx="4"/><text class="dg-sub" x="427" y="110">town01</text>
+      <text class="dg-edge-label" x="16" y="154">press frame: flag 26 cleared, player locked (+0x10 |= 0x80000), FUN_801D58F0(2, 0, 0xFFFFFF, 0, 0x3C, -1)</text>
+    </svg>
+    <figcaption>Intro skip in retail and in the port. In a PCSX-Redux film of a New Game state with Select held, the screen is black about 50 vsyncs after the press.</figcaption>
+  </figure>
+  <p>The port runs the same fade and player lock (<code>World::step_prologue_skip</code>) and enters <code>town01</code> when the fade ends. Its loads are instant, so it does not reproduce the long black hold.</p>
+  <p>Retail gives no on-screen hint for the skip. Both hosts show one while the skip is available (<code>World::prologue_skip_ready</code>), with the key or button bound to Select. The native window shows it at the bottom left and the play page on its status line.</p>
+  <h3 id="door-times">Door timing</h3>
+  <p>By default the port loads the next scene immediately. The one exception is the credits, where an instant load put the last vignette some 17 seconds ahead of the music, so <a href="cutscene.html#the-credits-hold-for-each-scene-load">each scene change is held for 130 vsyncs</a>.</p>
+  <p>The retail-faithful mode (<code>--retail</code>) holds each door for retail's measured time. That is 184 to 242 vsyncs for the doors measured on PCSX-Redux, and about 250 on a drive that takes time to seek, which is the timing a player&rsquo;s session uses. The time is the sum of:</p>
+  <ul class="bullets">
+    <li>the frame the door left on;</li>
+    <li>the 126-vsync minimum;</li>
+    <li>the close of the outgoing track, when one is playing;</li>
+    <li>the reads of the next track and its sound bank.</li>
+  </ul>
+  <p>This mode also shows the destination's first frame as soon as the load ends, waits for the chunk read of a long departure, holds the <a href="battle-stage-camera.html#the-battle-load">load into a battle</a> and holds the return to the field for its reads. The two returns filmed on a seeking drive take 405 and 477 vsyncs, against 346 and 424 on PCSX-Redux.</p>
+  <h3 id="door-read">Door read time</h3>
+  <p>The actor that hands a door to the field init runs once a game frame, and polls the CD between the frames of its countdown. On PCSX-Redux, counting vsyncs from the read command, the read takes:</p>
+  <div class="table-wrap">
+  <table class="data-table compact narrow">
+    <thead><tr><th>Vsyncs</th><th>Event</th></tr></thead>
+    <tbody>
+      <tr><td>About 12.8</td><td>The first sector lands.</td></tr>
+      <tr><td>Every 0.4 after that</td><td>One more sector, at double speed.</td></tr>
+    </tbody>
+  </table>
+  </div>
+  <p>The departure normally ends with the 70-frame countdown. A large destination extends it to the frame after the poll that finds the read complete: <code>rayman2</code>'s 181 sectors take 92 vsyncs. The retail-faithful mode waits for this read. The default mode reads the destination immediately.</p>
+  <h3 id="credits-shots">Credits shots</h3>
+  <ul class="bullets">
+    <li><code>edlast</code>: the record waits on an actor&rsquo;s morph envelope while the lily closes.</li>
+    <li><code>eddoman</code>: the record waits on an NPC in the middle of an arc during the white flash.</li>
+    <li><code>edkorout</code>: the camera glides through a wall to the sky seen in the window. A scripted shot keeps the sign of the eye depth through zero, and the two sky shells outside carry the map flag that exempts them from the near-eye object cut. The sky is therefore visible through the window; without these rules it is black.</li>
+    <li>If a vignette&rsquo;s corner panel were kept across a scene load, it would draw the next scene&rsquo;s video memory.</li>
+  </ul>
+</section>
+
+<section class="doc-section" id="transition-measured">
+  <h2>Battle transition</h2>
+  <p>The scatter style&rsquo;s starburst grows from the screen centre from about the twenty-fifth vsync until it fills the frame. The port&rsquo;s parts are checked against the part state logged frame by frame at a retail breakpoint and against the packets in the film&rsquo;s ordering table.</p>
+  <p>Retail uses two display buffers. With a single buffer stepped every frame, the port doubled the accumulated light of the additive patches and the starburst. With both buffers, a pixel that a patch has left fades 31, 31, 25, 25, 19, 19, as in the film.</p>
+</section>
+
+<section class="doc-section" id="rim-elm-day">
+  <h2>Rim Elm event order</h2>
+  <p>After the naming, <code>town01</code> plays its story events in a fixed order. Each is a scene record that starts only when the flags set by the previous one are present. <code>P2[n]</code> is record <code>n</code> of the scene MAN&rsquo;s partition 2.</p>
+  <ol class="bullets">
+    <li>The Elder at the Genesis Tree (<code>P2[3]</code>) sets <code>0x225</code>.</li>
+    <li>Mei below the garden gate (<code>P2[4]</code>, a walk-on band) sets <code>0x226</code>. She walks out of her house and her door closes behind her.</li>
+    <li>The measuring at Vahn&rsquo;s house (<code>P2[5]</code>, spawned by the front door) sets <code>0x227</code>.</li>
+    <li>The hunters&rsquo; return (<code>P2[6]</code>) is spawned only by Tetsu&rsquo;s conversation, after a spar fought once the measuring is done. Stepping out of the house starts nothing: in a retail state outside the house after the measuring, the return&rsquo;s flag is clear.</li>
+  </ol>
+  <p>In the original, a spar fought before the measuring never counts, and the story then cannot continue. The port&rsquo;s Tetsu spar order fix lets it count.</p>
+  <p>The garden&rsquo;s blackboard (the panoramic map) is a conversation that leaves the field view and returns through a staged mode switch. The conversation waits for the switch and does not end. While the overview runs, the villagers around the map are moved off the map, and they are put back on the way out. Addresses and details are in the <a href="https://github.com/AndrewAltimit/legend-of-legaia-re/blob/main/docs/subsystems/cutscene/case-notes.md#rim-elm-event-order">reference doc</a>.</p>
+</section>
+
+<section class="doc-section" id="see-also">
+  <h2>See also</h2>
+  <div class="see-also">
+    <span class="see-also-label">Reference</span>
+    <a href="cutscene.html">Cutscenes</a>
+    <a href="cutscene-internals.html">Cutscene internals</a>
+    <a href="script-vm.html">Field/event VM</a>
+    <a href="../tooling/walk-film.html">Walk films</a>
+    <a href="https://github.com/AndrewAltimit/legend-of-legaia-re/blob/main/docs/subsystems/cutscene/case-notes.md" target="_blank" rel="noopener">docs/subsystems/cutscene/case-notes.md</a>
+  </div>
+</section>

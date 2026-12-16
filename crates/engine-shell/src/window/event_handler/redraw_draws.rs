@@ -11,6 +11,34 @@ use super::super::*;
 use super::redraw_passes::CutsceneCam;
 use super::redraw_stage::PosedFrame;
 
+/// A set of actor slots, read back in slot order: which seat each of a run of
+/// battle draws belongs to, when the run was pushed in that order.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub(crate) struct SeatSet(u128);
+
+impl SeatSet {
+    /// Add `seat`; a battle's slots all fit.
+    pub fn insert(&mut self, seat: usize) {
+        debug_assert!(seat < 128 && self.0 >> seat == 0, "seats run in slot order");
+        self.0 |= 1u128.checked_shl(seat as u32).unwrap_or(0);
+    }
+
+    pub fn len(&self) -> usize {
+        self.0.count_ones() as usize
+    }
+
+    pub fn iter(&self) -> impl Iterator<Item = usize> {
+        let mut left = self.0;
+        std::iter::from_fn(move || {
+            let seat = left.trailing_zeros();
+            (seat < 128).then(|| {
+                left &= left - 1;
+                seat as usize
+            })
+        })
+    }
+}
+
 #[path = "redraw_draws/actors.rs"]
 mod actors;
 #[path = "redraw_draws/battle.rs"]
@@ -98,6 +126,13 @@ pub(super) struct DrawLists<'m> {
     /// (`WorldToggles::battle_gpu_census_bodies`).
     pub body_marks: Vec<usize>,
     pub color_body_marks: Vec<usize>,
+    /// The actor slots of [`Self::body_marks`] and
+    /// [`Self::color_body_marks`], which run in slot order.
+    pub body_seats: SeatSet,
+    pub color_body_seats: SeatSet,
+    /// The first after-image's draw; the frame's upload list
+    /// (`PosedFrame::battle_ghost_uploads`) follows from there, one a draw.
+    pub ghost_start: usize,
     /// Each draw's place in the frame's link order on the overworld
     /// (`camera_frame::overworld_link_rank`), by textured draw index; a
     /// draw left out links with the effect nodes.
@@ -194,6 +229,9 @@ impl<'m> DrawCtx<'_, 'm> {
             color_occl_fade_marks: Vec::new(),
             body_marks: Vec::new(),
             color_body_marks: Vec::new(),
+            body_seats: SeatSet::default(),
+            color_body_seats: SeatSet::default(),
+            ghost_start: 0,
             link_rank_marks,
             color_link_rank_marks,
             lead_draw: None,
@@ -268,7 +306,6 @@ impl<'m> DrawCtx<'_, 'm> {
             // mode `0x18` with no 3D scene - the ringside still and the
             // INTERVAL / ROUND screens are the whole frame.
         } else if let Some(g) = store.dance_venue_gpu.as_ref() {
-            use legaia_engine_render::DRAW_ORDER_FAR_CORNER;
             let DrawLists {
                 draws,
                 color_draws,
@@ -281,72 +318,48 @@ impl<'m> DrawCtx<'_, 'm> {
             // resolves through (`FieldCameraFrame::Venue`). The walked-in
             // scene's actors and geometry are not drawn - retail's dance
             // is a scene of its own.
-            // The hall, baked in raw world coordinates and cut to the
-            // triangles the PSX GPU draws from this eye
-            // (`refresh_dance_venue_view`), one draw per link rule: the
-            // records carrying flag `0x800` link at their farthest corner,
-            // as a field cell's do (`FUN_80045194`).
-            for (far, h) in g.hall.iter().enumerate() {
-                let order = if far == 1 { DRAW_ORDER_FAR_CORNER } else { 0 };
-                if let Some(mesh) = h.textured_gpu.as_ref() {
-                    if order != 0 {
-                        order_marks.push((draws.len(), order));
+            // The hall, one draw per record under its own placement, cut to
+            // the triangles the PSX GPU draws from this eye
+            // (`refresh_dance_venue_view`): a decoration cell carries
+            // `DRAW_ORDER_CELL` and a record with flag `0x800` links at its
+            // farthest corner, as a field cell does (`FUN_80045194`). Then the
+            // step-marker tiles (the wall panels and stage screens) and the
+            // animated props (the spotlight beams and their fixtures), each
+            // on its own record's place and link rule.
+            let linked = self.r.prim_link_order_active();
+            let units = g
+                .hall
+                .iter()
+                .map(|h| (&h.place, h.textured_gpu.as_ref(), h.untextured_gpu.as_ref()))
+                .chain(
+                    g.markers
+                        .iter()
+                        .map(|m| (&m.place, m.textured_gpu.as_ref(), m.untextured_gpu.as_ref())),
+                )
+                .chain(
+                    g.props
+                        .iter()
+                        .map(|p| (&p.place, p.textured_gpu.as_ref(), p.untextured_gpu.as_ref())),
+                );
+            for (place, textured, untextured) in units {
+                let mvp = cam * place.model(linked);
+                if let Some(mesh) = textured {
+                    if place.order != 0 {
+                        order_marks.push((draws.len(), place.order));
                     }
                     draws.push(SceneDraw {
                         mesh,
-                        mvp: cam,
+                        mvp,
                         cue: None,
                     });
                 }
-                if let Some(mesh) = h.untextured_gpu.as_ref() {
-                    if order != 0 {
-                        color_order_marks.push((color_draws.len(), order));
+                if let Some(mesh) = untextured {
+                    if place.order != 0 {
+                        color_order_marks.push((color_draws.len(), place.order));
                     }
                     color_draws.push(ColorSceneDraw {
                         mesh,
-                        mvp: cam,
-                        cue: None,
-                    });
-                }
-            }
-            // The step-marker tiles: the wall panels and stage screens.
-            for m in &g.markers {
-                if let Some(mesh) = m.textured_gpu.as_ref() {
-                    draws.push(SceneDraw {
-                        mesh,
-                        mvp: cam,
-                        cue: None,
-                    });
-                }
-                if let Some(mesh) = m.untextured_gpu.as_ref() {
-                    color_draws.push(ColorSceneDraw {
-                        mesh,
-                        mvp: cam,
-                        cue: None,
-                    });
-                }
-            }
-            // The animated props: the spotlight beams and their fixtures,
-            // each on its own record's link rule.
-            for p in &g.props {
-                let order = u8::from(p.venue_draw.draw.far_corner_order) * DRAW_ORDER_FAR_CORNER;
-                if let Some(mesh) = p.textured_gpu.as_ref() {
-                    if order != 0 {
-                        order_marks.push((draws.len(), order));
-                    }
-                    draws.push(SceneDraw {
-                        mesh,
-                        mvp: cam,
-                        cue: None,
-                    });
-                }
-                if let Some(mesh) = p.untextured_gpu.as_ref() {
-                    if order != 0 {
-                        color_order_marks.push((color_draws.len(), order));
-                    }
-                    color_draws.push(ColorSceneDraw {
-                        mesh,
-                        mvp: cam,
+                        mvp,
                         cue: None,
                     });
                 }
@@ -439,6 +452,7 @@ impl<'m> DrawCtx<'_, 'm> {
             // (screen silhouette unchanged) while the body's opaque depth
             // wins wherever they overlap.
             if in_battle {
+                out.ghost_start = out.draws.len();
                 self.push_battle_ghosts(&mut out, actor_cam);
             }
         }

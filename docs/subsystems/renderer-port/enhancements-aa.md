@@ -2,7 +2,9 @@
 
 Part of [the port's wgpu renderer](../renderer-port.md): temporal AA, DLSS, SMAA / FXAA, sharpening and the colour grade.
 
-## Temporal anti-aliasing and upscaling (enhancement, NOT retail)
+<a id="temporal-anti-aliasing-and-upscaling-enhancement-not-retail"></a>
+
+## Temporal anti-aliasing and upscaling (enhancement)
 
 `Renderer::set_temporal_aa(TemporalAa::Taa)` accumulates the 3D half of the
 frame over time: each frame is drawn with its projection nudged by a
@@ -75,7 +77,7 @@ the unjittered triangle's attributes.
    near leans further on the history. Written to the presented target and
    the next history (ping-pong `Rgba16Float`).
 
-**Motion vectors are the camera's.** The SSAO pre-pass G-buffer's `w` (linear
+Motion vectors are the camera's. The SSAO pre-pass G-buffer's `w` (linear
 view depth; run alone when SSAO itself is off) and the unjittered pixel give
 the world point through the current camera with its `z` row replaced
 (`legaia_render_kernels::temporal_aa::reproject_basis`): the draw-order depth
@@ -133,7 +135,9 @@ and five motion texel loads, five bilinear history taps per pixel), plus the
 SSAO pre-pass when SSAO is off; below Native the 3D half itself draws
 `ratio^2` of the pixels.
 
-## Spatial post-processing (enhancement, NOT retail)
+<a id="spatial-post-processing-enhancement-not-retail"></a>
+
+## Spatial post-processing (enhancement)
 
 `Renderer::set_post_fx` takes three knobs that filter the resolved 3D frame:
 spatial anti-aliasing (`SpatialAa`: off, FXAA, SMAA), contrast-adaptive

@@ -61,7 +61,9 @@ clear: its camera stands beside a decoration rock whose near face projects
 past the span. The dance hall applies the same rule to its baked hall on the
 CPU ([`minigame-dance.md`](../minigame-dance.md#the-camera-keyframe-track)).
 
-### Clean and enhanced frames keep the long primitives
+<a id="clean-and-enhanced-frames-keep-the-long-primitives"></a>
+
+### Limit outside PSX mode
 
 The limit is the
 console's hardware, and clean rasterisation is not bound by it. A frame without
@@ -90,7 +92,9 @@ shows a sliver of a near body in its bottom-left corner that the console, and
 the Mednafen capture, leave out. PSX mode keeps the console's limit, or the
 capture's emulator's.
 
-### A near body that survives the limit
+<a id="a-near-body-that-survives-the-limit"></a>
+
+### Near bodies within the limit
 
 `theeder_summon_mid_cast` puts
 monster `0xA1` (Gilium) between the eye and the caster. Its render node's
@@ -106,7 +110,9 @@ leg CLUT tops out at `(128, 88, 0)`), so `B + F/4` under `(67, 67, 179)` adds
 under twenty a channel - which is why the single-sided
 [body cull](culling.md#the-field-pass-culls-back-faces) matters to its brightness.
 
-### A kill camera through the monster
+<a id="a-kill-camera-through-the-monster"></a>
+
+### Cameras inside a monster
 
 The defeat camera sweeps from the
 dying monster to the victor, and on the way it passes close enough that the

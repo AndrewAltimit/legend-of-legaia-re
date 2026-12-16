@@ -1,7 +1,7 @@
 <header class="page-header">
   <div class="breadcrumb"><a href="../index.html">home</a> &middot; <a href="index.html">tooling</a> &middot; delilas features</div>
   <h1>Randomizer: the Delilas features</h1>
-  <p class="lede">Three <a href="randomizer.html">patcher</a> features are built around the Delilas siblings - Gi, Lu and Che, the recurring boss duellists. They are the largest mods the patcher ships: unlike the table randomizers they combine script edits, model and animation rebuilds, audio re-voicing and injected MIPS code. This page is their design reference for modders - what each pass edits, where, and why. The flags themselves are listed on the <a href="randomizer.html#delilas-challenge">randomizer page</a>.</p>
+  <p class="lede">Three <a href="randomizer.html">patcher</a> features are built around the Delilas siblings - Gi, Lu and Che, three recurring bosses. They are the patcher's largest features, and combine script edits, model and animation rebuilds, new voices and injected MIPS code. This page describes for modders what each pass edits, where, and why. The flags themselves are listed on the <a href="randomizer.html#delilas-challenge">randomizer page</a>.</p>
 </header>
 
 <section class="doc-section" id="at-a-glance" data-doc="-">
@@ -26,7 +26,7 @@
     <li>The shared write path and the injected-code arenas are on <a href="randomizer.html#group-hooks">Randomizer: internals</a>.</li>
   </ul>
   <p>The page takes the features in that order: the challenge (its menu, its arena course, its battle rules and its reward), then the party swap (models, field form, poses, voices, the signature art, the move set, the enemy side, saves), then the cast route the signature arts share.</p>
-  <h3 id="terms">Words this page uses</h3>
+  <h3 id="terms">Terms</h3>
   <p>The sections below are written for someone changing or extending these mods, and they use the patcher's vocabulary. The <a href="randomizer.html#terms">randomizer page</a> defines the rest (tier, code hook, arena, PPF), and the glossary has <a href="../reference/glossary.html#t-hook">hook, detour and cave</a> and <a href="../reference/glossary.html#t-arena">arena</a> in one place.</p>
   <dl class="kv terms">
     <dt>PROT</dt><dd>the disc archive <code>PROT.DAT</code>, addressed by entry number; 0898 is the battle overlay, 0977 the Muscle Dome arena overlay</dd>
@@ -86,7 +86,7 @@
       <text class="dg-label" x="756" y="313">koin1 award ceremony</text><text class="dg-sub" x="756" y="331">names the reward</text>
       <path class="dg-edge" d="M776 216 L776 288" marker-end="url(#rdl-arrow)"/>
     </svg>
-    <figcaption>Until the Koru death event latches flag <code>0x378</code> the clerk brushes the player off. Losing a round returns to the Sol venue by the dome's own design - there is no game over.</figcaption>
+    <figcaption>Until the Koru death event latches flag <code>0x378</code> the clerk brushes the player off. Losing a round returns to the Sol venue without a game over, as in any dome course.</figcaption>
   </figure>
   <div class="dg-alt-narrow">
     <ol class="seq">
@@ -100,7 +100,7 @@
       <li><strong>Payout:</strong> 5000 coins and the reward, and flag <code>0x50A</code>. The <code>koin1</code> award ceremony then names the reward.</li>
     </ol>
     <p>A loss in either round goes to the dome's loss scenes: winnings halved, and back to Sol.</p>
-    <p class="caption">Until the Koru death event latches flag <code>0x378</code> the clerk brushes the player off. Losing a round returns to the Sol venue by the dome's own design - there is no game over.</p>
+    <p class="caption">Until the Koru death event latches flag <code>0x378</code> the clerk brushes the player off. Losing a round returns to the Sol venue without a game over, as in any dome course.</p>
   </div>
 </section>
 
@@ -143,7 +143,7 @@
 </section>
 
 <section class="doc-section" id="slim-clones" data-doc="-">
-  <h2>The 1v2 round: slim clones</h2>
+  <h2>The 1v2 round</h2>
   <p>Two full Delilas monster blocks overshoot the battle heap's distinct-monster budget. The failing allocation returns NULL, which the loader uses unchecked, so a naive 1v2 freezes at the round load (the arithmetic is on the <a href="../subsystems/battle-internals.html#heap-budget">battle</a> page). The fix streams <strong>slim clones</strong> without touching the originals.</p>
   <dl class="kv">
     <dt>What a clone drops</dt><dd>most castable spell entries; mesh, stats, name and reactions stay byte-identical. The entry count and index space are preserved: a dropped slot aliases the basic-attack entry.</dd>
@@ -156,7 +156,7 @@
 </section>
 
 <section class="doc-section" id="battle-rules" data-doc="-">
-  <h2>Battle-rule edits the course needs</h2>
+  <h2>Battle-rule edits</h2>
   <div class="table-wrap">
   <table>
     <thead><tr><th>Edit</th><th>Site</th><th>Why</th></tr></thead>
@@ -250,7 +250,7 @@
 </section>
 
 <section class="doc-section" id="battle-model" data-doc="-">
-  <h2>Battle model: permutation, bake and relayout</h2>
+  <h2>Battle model</h2>
   <figure class="diagram dg-has-alt">
     <svg viewBox="0 0 880 240" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="Battle-model pipeline. The sibling's mesh from its monster block is re-ordered from head-first to the player's torso-first part order, aligned to the host rig as a whole, then baked per part about its rest pivot with an axial and radial scale. The welded weapon fist is swapped for the sibling's other fist and the host's own equipped weapon is fused into the hand. Texels are re-laid bit-exactly with the face-stamp window kept clear, every equipment-section record of the player file is rewritten, and the result is written to the disc inside the retail entry footprint.">
       <defs><marker id="rdl-arrow2" class="dg-arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0,0 L10,5 L0,10 z"/></marker></defs>
@@ -301,11 +301,11 @@
   </ul>
   <p><strong><code>R_align</code> reads the rig as a whole, not joint by joint.</strong> It turns the whole rig onto the host's facing (up = pelvis to head, lateral = the two shoulders) and then swings each part minimally onto its own host bone.</p>
   <p>A per-joint bend-plane reference fails because the two sides do not always find the same kind of reference: Che's torso rolled almost half a turn about his own spine that way, and Gi's upper arm likewise.</p>
-  <p>It shows only in a per-part affine fit against the sibling's own mesh - no joint gap ever opens, so gap-based probes are blind to it.</p>
+  <p>It shows only in a per-part affine fit against the sibling's own mesh - no joint gap opens, so probes that look for gaps do not find it.</p>
   <h3>Welded weapons and the host's weapon</h3>
   <p>Che's hammer-fist and Gi's blade-fist are <strong>welded weapons</strong>, several times the radius of a hand; a host clip that assumes a hand-sized part sweeps them across the body. Each is replaced with the sibling's other fist, mirrored, and the <strong>host's own equipped weapon</strong> goes in the hand: the curated item-alone cut the equipment viewer uses recovers that record's weapon prims verbatim and merges them into the baked hand.</p>
   <p>The weapon keeps its real texture on three measured invariants (UVs inside its own section tile, at most two palette columns, a fixed-size tile upload), so only the prims' palette column is remapped. Ra-Seru weapon records keep a bare arm. <code>--delilas-che-hammer</code> is a comparison option that keeps Che's hammer and skips the fusion for his file.</p>
-  <h3>Two runtime readers the layout must respect</h3>
+  <h3>Runtime readers of the layout</h3>
   <ul>
     <li><strong>The face animator writes.</strong> Every battle frame it copies the host's eye and mouth frames onto fixed rows of section 1's tile. Sibling texels parked there would be overwritten the moment a battle starts - clean on disc, a palette-mismatched patch live - so the relayout leaves that window empty.</li>
     <li><strong>The Spirit streamer samples vertex indices</strong> of specific objects. A slot whose geometry is deliberately dropped would answer with bytes past its empty pool and stretch the trail to a garbage point, so the rewrite never emits an empty object where retail had geometry: such slots get a prim-less stub with the retail vertex count, pinned at the part's socket.</li>
@@ -398,18 +398,18 @@
     </tbody>
   </table>
   </div>
-  <h3 id="signature-animation">The animation is a chain of stages</h3>
+  <h3 id="signature-animation">Animation stages</h3>
   <p>The enemy-side modules stage several entries in sequence, so the final stage alone would show the payoff with no wind-up. Stages are retargeted individually, concatenated, and each resampled to hold its authored duration at the chain's fastest rate.</p>
   <p>When the slot cannot hold the chain, a fit ladder shortens it in two steps:</p>
   <ol class="seq">
     <li>it halves keyframe density, which leaves wall time unchanged;</li>
     <li>then it drops stages from the <em>front</em>. A move that loses its wind-up still reads; one that loses its strike does not.</li>
   </ol>
-  <h3 id="signature-hit-timing">Hit timing anchors on the connect</h3>
+  <h3 id="signature-hit-timing">Hit timing</h3>
   <p>Two simpler schedules both miss. A proportional rescale lands most hits in the wind-up. Anchoring on the payoff stage's start lands them seconds late, because the stage opens with its own approach.</p>
   <p>So the hits are scheduled on the frame the blow connects. Authored contact beats are used where retail has them; elsewhere the connect is measured as the frame the whole body arrests hardest.</p>
   <p>The slot count stays the host's: power and frame are parallel arrays walked by one cursor, and a zero slot ends the walk.</p>
-  <h3 id="signature-effects">Where the effects come from</h3>
+  <h3 id="signature-effects">Effects</h3>
   <p>As an enemy, a signature draws its visuals from a per-spell code module a one-byte art id cannot name. So the burst comes from one of two places:</p>
   <ul class="bullets">
     <li>it is borrowed from the sibling's ordinary casts;</li>
@@ -423,11 +423,11 @@
 </section>
 
 <section class="doc-section" id="element-bank" data-doc="-">
-  <h2>Elements and the bank the runtime walks</h2>
+  <h2>Elements and the art bank</h2>
   <p>Each slot fights in its sibling's <strong>element</strong>, and one byte decides it. The battle overlay's per-character element table is the only per-character element on the disc, and both affinity readers index the matrix with it, so that byte decides what every attack from the slot deals and what it takes.</p>
   <p>The siblings' own elements come off their monster records: <strong>Gi fire, Che earth, Lu thunder</strong>. They are read from an archive image captured before the model loop, so a re-skinned block cannot feed itself back.</p>
   <p>Effect scripts and the hit-flash byte are cosmetic, not the element.</p>
-  <h3 id="element-bank-chain">The art edits are edits the runtime sees</h3>
+  <h3 id="element-bank-chain">Art bank edits at runtime</h3>
   <p>The art-record edits reach the runtime through one pointer chain, from the per-character base record to its art bank and on to the action entry.</p>
   <p>Against a live battle capture, two characters' banks are byte-identical to the patcher's decode of the disc, and the third differs only in a field the tick writes. So a same-size edit inside a bank record is an edit the runtime sees.</p>
 </section>
@@ -444,7 +444,7 @@
     </tbody>
   </table>
   </div>
-  <h3 id="move-set-archive">The archive is rebuilt, not extended</h3>
+  <h3 id="move-set-archive">Animation archive</h3>
   <p>A character's art streams share one fixed <code>readef.DAT</code> slot that retail mostly fills, and several art records already point at one stream. So the archive is re-emitted with three kinds of entry:</p>
   <ul class="bullets">
     <li>the signature stream;</li>
@@ -453,7 +453,7 @@
   </ul>
   <p>Every record that reads the archive is repointed round-robin and re-timed in the same pass.</p>
   <p>Each record's name becomes the label of the clip it now plays. Repeated strings compress far better, which keeps the rewritten base record inside its LZS footprint.</p>
-  <h3 id="move-set-survives">Which arts keep a working combo</h3>
+  <h3 id="move-set-survives">Arts with a working combo</h3>
   <p>An art is listed only after it has been performed once, so an art whose combo is blanked is simply never listed. That is retail's own mechanism for the Super and Miracle finisher rows.</p>
   <p>Four groups keep a working combo:</p>
   <ul class="bullets">
@@ -475,7 +475,7 @@
     <li>the hero's victory flourish.</li>
   </ul>
   <p>Per-entry frame floors respect the one measured module gate: PROT 0960's damage tick waits for keyframe 22, so Lu's payoff entry holds at least 23 frames. All six mapping permutations fit without the budget ladder.</p>
-  <h3 id="enemy-physical">The signature becomes a physical attack</h3>
+  <h3 id="enemy-physical">Signature as a physical attack</h3>
   <p>Retail decides the boss cast in the AI picker, not the monster block: the Delilas arms write a capture-class spell id derived from the monster id, which pages PROT 958 / 959 / 960.</p>
   <p>The 24-word case body is rewritten in place to queue an Attack whose strike bytes are the staged chain entries the mirror filled. Those entries carry empty hit lists on the retail disc, so each takes the head shape of the block's strongest ordinary attack.</p>
   <h3 id="enemy-field-forms">Field forms in the ravine and the story scenes</h3>
@@ -523,14 +523,14 @@
   <h2>The retail cast route</h2>
   <p>In retail a Delilas signature is a capture-class spell. Its cast pages a per-spell <a href="../subsystems/cast-module.html">cast module</a> (PROT 958 / 959 / 960), which runs the whole boss choreography from data.</p>
   <p>The cast route lets a hero run that real cast. For a slot whose module has passed the player-caster audit, performing the signature art routes the finished arts queue into the cast instead of the art-side reskin described above. All three modules have passed, and all three are probe-verified.</p>
-  <h3 id="cast-route-why">Why the unedited module cannot be used</h3>
+  <h3 id="cast-route-why">Problems with the unedited module</h3>
   <p>A party actor has a first-class equivalent of a monster's anim table, so "no monster block" is not the blocker. Three defects are, in order of severity:</p>
   <ul class="bullets">
     <li><strong>Kernel-RAM corruption on every cast.</strong> The module's one monster-block access reads past the loader's fixed-up words when the seat-0 monster carries few castables, and the following store lands in PSX kernel RAM. Retail never trips it because only Lu, with enough entries, reaches the module.</li>
     <li><strong>A softlock with no escape.</strong> The battle re-enters the module every frame and advances only when it returns 0, with no timer; one phase gate needs a clip length most of Gala's equippable weapons do not provide.</li>
     <li><strong>Friendly fire.</strong> The damage call and both HP writes are hardcoded to actor slot 0.</li>
   </ul>
-  <h3 id="cast-route-queue">How the queue reaches the cast</h3>
+  <h3 id="cast-route-queue">From the queue to the cast</h3>
   <p>The signature combo reaches the module by one of two paths, depending on whether its starter is the first thing in the arts queue:</p>
   <figure class="diagram dg-has-alt">
     <svg viewBox="0 0 880 360" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="The retail cast route. The signature combo is entered and the matcher emits a starter and marker pair. The queue hook hands the pair to the queue edit, which asks whether the starter is at the queue base. If yes, the action converts to an immediate cast with no approach run. If no, the queue is left untouched, the earlier arts play out, and the strike-loop fetch at 0x801E374C morphs the action mid-chain to category 2 with the spell id. Both paths reach battle state 0x28 then 0x6E, where cast module 958, 959 or 960 runs.">

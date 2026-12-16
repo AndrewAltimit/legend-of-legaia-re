@@ -1,11 +1,9 @@
 # Randomizer: Delilas Challenge, custom items and party swap
 
-Three [`legaia-patcher`](randomizer.md) features built around the Delilas
-siblings (Gi, Lu and Che), the three recurring boss duellists. They are the
-largest features the patcher ships: unlike the table randomizers they combine
-script edits, model and animation rebuilds, audio re-voicing and injected MIPS
-code. This page is their design reference - what each pass edits, where, why,
-and which test pins it.
+Three [`legaia-patcher`](randomizer.md) features built around the Delilas siblings (Gi, Lu and Che), three recurring bosses. They
+are the patcher's largest features, and combine script edits, model and animation
+rebuilds, new voices and injected MIPS code. This page describes what each pass
+edits, where, why, and which test checks it.
 
 | Feature | Flag | What the player gets |
 |---|---|---|
@@ -97,8 +95,7 @@ Script and data only (`delilas_challenge` module).
   (`compress_within`). If another edit (a grown language pack, say) has consumed
   the headroom, the koin1 half skips with a note instead of failing the run.
 
-Losing a round returns to the Sol venue by the dome's own design (no game
-over). The dome fields whichever fighter the arena normally seats; routing a
+Losing a round returns to the Sol venue without a game over, as in any dome course. The dome fields whichever fighter the arena normally seats; routing a
 chosen party member into the arena's fighter slot is an open RE thread.
 
 ### The arena course
@@ -166,7 +163,9 @@ Design facts behind those rows:
   suffices. Leaving the course mid-way settles as a loss (halve), not a quit
   (zero).
 
-### The 1v2 round: slim clones
+<a id="the-1v2-round-slim-clones"></a>
+
+### The 1v2 round
 
 Two full Delilas blocks (163-166 KB of pre-texture bytes) overshoot the battle
 heap's ~145 KB distinct-monster budget. The failing malloc returns NULL, which
@@ -218,7 +217,9 @@ The fix streams **slim clones** without touching the originals.
   seated Che first; a re-run of the patcher moves the pair
   (`dome::plan_roster_refresh`).
 
-### Battle-rule edits the course needs
+<a id="battle-rule-edits-the-course-needs"></a>
+
+### Battle-rule edits
 
 | Edit | Site | Why |
 |---|---|---|
@@ -283,7 +284,7 @@ runs are live-table padding. See
 
 | Requested with the challenge | Outcome |
 |---|---|
-| `--shiny-seru` | the challenge installs, shiny Seru yields with a note (this is why the Balanced / Full Chaos presets, which enable both, ship the challenge) |
+| `--shiny-seru` | the challenge installs, shiny Seru yields with a note (the Balanced and Full Chaos web presets enable the challenge and leave shiny Seru off) |
 | `--arts-ap-grant` / `--arts-ap-cost`, `--show-super-arts`, `--super-arts-pack`, `--oscillating-ap` | refused up front |
 
 ### Verification
@@ -314,7 +315,9 @@ runs are live-table padding. See
   whole course on PCSX-Redux from a retail field state and logs the tally and
   coin bank at each mode change.
 
-### Completion reward - a Honey, or three custom items
+<a id="completion-reward---a-honey-or-three-custom-items"></a>
+
+### Completion reward and custom items
 
 A winning course settle grants a reward alongside the 5000 coins. The grant is
 a one-word detour at the settle's `lui s0,0x8007` (`0x801D1148`) into a
@@ -378,7 +381,7 @@ SCUS functions (`FUN_80025054`, `FUN_8003EDAC`, `FUN_8003F210`, `FUN_80035764`
 for the Fury Bloom arm, `FUN_80055974` for the MP-deduct skip and the three
 descriptions) and the tails of the course's own two caves.
 
-**A routine no descriptor names is not a cave.** The applier's class-14 arm
+**A routine without a descriptor may still be in use.** The applier's class-14 arm
 (`0x8004209C..0x800421A0`) has no effect descriptor, but it is the Point Card
 strike: battle action state `0x3E` reaches it by item id `0xFE`
 ([item-effect-table.md](../formats/item-effect-table.md)). Fury Bloom once
@@ -459,7 +462,9 @@ pair before writing anything.
 
 Still retail: menu portraits and battle HUD faces.
 
-### Battle model: permutation, bake and relayout
+<a id="battle-model-permutation-bake-and-relayout"></a>
+
+### Battle model
 
 Mechanics (`legaia_party_swap`):
 
@@ -501,8 +506,7 @@ same kind:
 The whole-rig form leaves no excess roll on any non-terminal part of any
 pairing. Terminals (head, hands, feet) deliberately keep their inherited frame,
 because the feet normalisation pre-cancels that one. This is not a joint-gap
-defect: no chain edge is ever flagged, so gap-based probes are structurally
-blind to it. It shows only in a per-part affine fit against the sibling's own
+defect: no chain edge is ever flagged, so probes that look for gaps do not find it. It shows only in a per-part affine fit against the sibling's own
 mesh.
 
 ### Welded weapons and the host's weapon
@@ -550,9 +554,11 @@ channel's textured radius far past any real fist) and waives only the
 fusion-presence check; `delilas-audit` reports the welded radius as a FAIL
 unless `--allow-kept-hammer` is passed.
 
-### Two runtime readers the layout must respect
+<a id="two-runtime-readers-the-layout-must-respect"></a>
 
-**The face animator is a writer.** The per-frame facial animator
+### Runtime readers of the layout
+
+**The face animator writes to the texture page.** The per-frame facial animator
 (`FUN_8004C7B4`) MoveImages the character's eye and mouth frames onto fixed
 rows of **section 1's** band tile every battle frame. The neutral face is
 re-stamped even when no track record is active, and the frame strips ride
@@ -702,7 +708,9 @@ the host's stance reads as the wrong body.
 The **run-in** stays the host's: it is a separate queue action (constant
 `0x19`, `Starter`) shared by every one of that character's arts.
 
-### Hands follow a wrist-attitude law
+<a id="hands-follow-a-wrist-attitude-law"></a>
+
+### Hand orientation
 
 The retarget maps each part's absolute orientation independently, so a played
 pose preserves neither rig's hand-to-forearm relation - 85 degrees off retail
@@ -850,14 +858,10 @@ is inferred from clip shape and matches three distinct beats seen in play.
   duration at the chain's fastest rate - `frames_i * R / rate_i`, since a clip
   runs `frames * 8 / rate` ticks - so a slower stage stretches and none is
   decimated.
-- **Fit ladder.** When the slot cannot hold the chain, the first rung is a
-  coarser keyframe density: halving the rate and every stage's frame count
+- **Fitting the slot.** When the slot cannot hold the chain, the first step is a coarser keyframe density: halving the rate and every stage's frame count
   together leaves `frames * 8 / rate` unchanged. Only exact divisors are tried,
-  so no stage is re-timed relative to its neighbours. Lu's chain needs this
-  rung whenever she lands in Noa's slot, whose rig has 16 parts to everyone
-  else's 15. Next rung: drop stages from the **front** (a move that loses its
-  wind-up still reads; one that loses its strike does not). Last rung: the
-  retail frame count with `winpose::retimed_rate`.
+  so no stage is re-timed relative to its neighbours. Lu's chain needs this step whenever she lands in Noa's slot, whose rig has 16 parts to everyone
+  else's 15. The next step drops stages from the **front** (a move is still recognisable without its wind-up, but not without its strike). The last step uses the retail frame count with `winpose::retimed_rate`.
 
 **Hit timing: anchor on the connect.** The art's hit events are frame indices
 into the stream that just changed under them.
@@ -969,7 +973,9 @@ The camera needs re-timing, not replacing.
   Tactical Art strike, and a SpecialStarter adds a freeze-frame plus quarter
   speed, both from `FUN_8004AD80` and both party-only.
 
-### Each slot fights in its sibling's element
+<a id="each-slot-fights-in-its-siblings-element"></a>
+
+### Element of each slot
 
 `delilas_party::retarget_character_elements` moves the slot's **element**.
 
@@ -995,7 +1001,9 @@ The camera needs re-timing, not replacing.
   stores it at `actor[+0x21F]` of `attacker[+0x1DD]`), not the attacker's move
   colour.
 
-### The bank the runtime walks
+<a id="the-bank-the-runtime-walks"></a>
+
+### The art bank at runtime
 
 The art-record edits reach the runtime through one chain:
 
@@ -1069,7 +1077,7 @@ spare prototype slot lets the art's one-byte effect id name it.
   44 move-power records, all 13 cue groups. Six ids are unreferenced; only
   `37`, `38` and `47` own their record outright (the rest have a free table
   slot aliasing a live record).
-- **The cave is 88 bytes, and that is the whole budget.** Records 37+38 are
+- **The space is 88 bytes.** Records 37+38 are
   contiguous and bounded by live id 39. Every other inter-record slack in the
   prototype region is 2 bytes, and the 530 bytes that look free after id 44 are
   two burst-arm triggers, their 130-byte stager records and three further live
@@ -1129,7 +1137,9 @@ record that reads it is repointed in the same pass.
   carries is Vahn's `Cyclone`, the mapping is a free permutation, and a label
   that does not fit is skipped (the apply reports it).
 
-#### What survives, and why hiding the rest is free
+<a id="what-survives-and-why-hiding-the-rest-is-free"></a>
+
+#### Arts with a working combo
 
 An art is only listed once `FUN_801EFBFC` has inserted it at char record
 `+0x185` on a successful performance, so an art that can never be performed
@@ -1191,8 +1201,7 @@ stages by raw index, and the hero's victory flourish in the tag-`0x22` close.
   payoff entry holds >= 23 frames. Everything else floors at retail's smallest
   staged entry, 11.
 - A budget ladder (exact keyframe-density halving, a compact close, then family
-  drops) covers tight blocks. All six mapping permutations fit with no ladder
-  action; a block that missed every rung would keep the sibling's clips with a
+  drops) covers tight blocks. All six mapping permutations fit without any of these steps; a block that still did not fit would keep the sibling's clips with a
   note.
 - The model bake runs the same whole-rig alignment as the player side.
 - Verified by `enemy_anim_mirror_real`, bake-parity affine-fit bounds included.
@@ -1380,7 +1389,9 @@ Each is an expect-verified word edit inside the module.
   budget. Threshold, probe-calibrated: damage stage `mph0+938`, walk end
   `+1324`.
 
-#### The cast bed's opening and the fanfare channels
+<a id="the-cast-beds-opening-and-the-fanfare-channels"></a>
+
+#### Cast bed and fanfare channels
 
 With the blast pinned to the damage whiteout, the bed's audible onset is a pure
 function of the stream's internal music-to-blast spacing. The retail bed opens

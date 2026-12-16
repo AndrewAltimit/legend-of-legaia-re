@@ -332,7 +332,7 @@ impl World {
         if commit_now && latched_zero && slot < 8 {
             self.casting.module_bump_deferred |= 1 << slot;
         } else if commit_now {
-            self.commit_staged_battle_anim_at_boundary(slot as usize);
+            self.commit_bumped_clip(slot as usize);
             if slot < 8 {
                 self.casting.module_bump_commits |= 1 << slot;
             }
@@ -413,6 +413,25 @@ mod tests {
         assert_eq!(w.casting.module_bump_commits, 1);
         w.apply_capture_seat_writes(0, rate_2);
         assert_eq!(w.actors[0].battle.anim_rate.0, 4);
+    }
+
+    /// A module's colour store is the node word the separation behind it reads
+    /// on the same pass (`0x800510B4..0x800510DC`).
+    #[test]
+    fn a_stored_colour_opens_the_seat_to_the_separation() {
+        use legaia_engine_cast::cast_module_camera::CaptureSeatWrite;
+        let mut w = World::new();
+        w.load_party(legaia_save::Party::zeroed(3));
+        w.enter_battle(3, 2);
+        w.battle.separation_tint_zero = [true; 7];
+        let shown = CaptureSeatWrite {
+            colour: Some(0x2008_0200),
+            ..Default::default()
+        };
+        w.apply_capture_seat_writes(1, shown);
+        let mut want = [true; 7];
+        want[1] = false;
+        assert_eq!(w.battle.separation_tint_zero, want);
     }
 
     /// A monster caster whose node colour word last latched zero keeps the

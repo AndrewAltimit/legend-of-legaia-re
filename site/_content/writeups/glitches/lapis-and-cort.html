@@ -28,10 +28,10 @@
   <h2>How the captures were made</h2>
   <p>No save in front of Lapis or Cort was available, so the fights were built from a nearby one. Each measurement on this page has this pedigree:</p>
   <ul>
-    <li><strong>Forced formation.</strong> Every fight starts from a retail <a href="../../reference/glossary.html#t-save-state">save state</a> (an emulator snapshot of the whole console) at the Queen Bee fight in Rim Elm - a scripted battle about to begin, with Vahn alone. At the instruction that reads the first byte of that battle's <a href="../../reference/glossary.html#t-formation">formation</a> row, the record that lists the fight's monsters (<code>0x801DA600</code>) the row is overwritten in memory: <code>01 00 00 01 B4</code> for Cort, and <code>00 00 00 01 A7 00 00 00</code> for Lapis, the exact bytes of the disc's own row. Everything after that read is the game's code on the game's data: the flag, the monster load, the stat boost, the boss's turn logic, Cort casting and losing his own Mystic Shield. What is <em>not</em> the real fight: the party (Vahn alone, at opening-chapter stats), the stage (Rim Elm) and the frame load, which is lighter than with three characters on screen.</li>
-    <li><strong>Injected casts.</strong> Vahn owns none of these spells. When his turn is set up, his queued action is rewritten to the spell; the game then loads and runs the spell's module itself.</li>
-    <li><strong>Poked values.</strong> Vahn's HP is held at 9000 so he survives, and his MP is topped up. For the summon measurements his magic level for the spell is set to 1 - at the default the damage roll saturates at 9999 and hides the shield's halving. For the "no shield" baseline Cort's HP is written to 25000 and the game breaks the shield itself on the next frame. For the Lapis MP check, Vahn's current MP is written to 0 once. "Captured on a poked state" below means one of these.</li>
-    <li><strong>Which runs are cited.</strong> A first batch of these runs held Vahn's HP with a write that began before the battle existed, and so also wrote field memory for the first few seconds. Every experiment was rerun with that write confined to the battle. The reruns gave the same counts, and they are the ones cited; the single exception is marked where it is used.</li>
+    <li>Forced formation: every fight starts from a retail <a href="../../reference/glossary.html#t-save-state">save state</a> (an emulator snapshot of the whole console) at the Queen Bee fight in Rim Elm - a scripted battle about to begin, with Vahn alone. At the instruction that reads the first byte of that battle's <a href="../../reference/glossary.html#t-formation">formation</a> row, the record that lists the fight's monsters (<code>0x801DA600</code>) the row is overwritten in memory: <code>01 00 00 01 B4</code> for Cort, and <code>00 00 00 01 A7 00 00 00</code> for Lapis, the exact bytes of the disc's own row. Everything after that read is the game's code on the game's data: the flag, the monster load, the stat boost, the boss's turn logic, Cort casting and losing his own Mystic Shield. What is <em>not</em> the real fight: the party (Vahn alone, at opening-chapter stats), the stage (Rim Elm) and the frame load, which is lighter than with three characters on screen.</li>
+    <li>Injected casts: Vahn owns none of these spells. When his turn is set up, his queued action is rewritten to the spell; the game then loads and runs the spell's module itself.</li>
+    <li>Poked values: Vahn's HP is held at 9000 so he survives, and his MP is topped up. For the summon measurements his magic level for the spell is set to 1 - at the default the damage roll saturates at 9999 and hides the shield's halving. For the "no shield" baseline Cort's HP is written to 25000 and the game breaks the shield itself on the next frame. For the Lapis MP check, Vahn's current MP is written to 0 once. "Captured on a poked state" below means one of these.</li>
+    <li>Which runs are cited: a first batch of these runs held Vahn's HP with a write that began before the battle existed, and so also wrote field memory for the first few seconds. Every experiment was rerun with that write confined to the battle. The reruns gave the same counts, and they are the ones cited; the single exception is marked where it is used.</li>
   </ul>
 </section>
 
@@ -45,7 +45,7 @@
     <dt>Status</dt><dd><span class="tag tag-done">explained</span> - from disassembly and disc data; the wave, the check and the Jedo kill each captured in a forced fight, the flee-and-return route not played through</dd>
   </dl>
 
-  <p>Lapis Wave is not a damage attack. It sets both the <strong>current and the maximum MP</strong> of every party member to zero for the rest of that battle. That is why MP items do nothing afterwards: there is no maximum left to fill. In the captured fight Lapis casts it before the party can enter a command, and Vahn's MP goes from 27 / 27 to 0 / 0.</p>
+  <p>Lapis Wave does no damage. It sets both the <strong>current and the maximum MP</strong> of every party member to zero for the rest of that battle. That is why MP items do nothing afterwards: there is no maximum left to fill. In the captured fight Lapis casts it before the party can enter a command, and Vahn's MP goes from 27 / 27 to 0 / 0.</p>
   <p>The check the report describes is in Lapis's turn logic, not in the attack. Each time Lapis acts it counts the party members whose <em>current</em> MP is above zero and casts the wave only if it finds one. A party at zero current MP is left alone, whatever its maximum is: with Vahn's current MP written to 0 and his maximum left at 27, Lapis attacked physically on both of its turns and never cast the wave (captured on a poked state).</p>
   <p>Leaving a battle writes each member's current MP back to their permanent record and never writes the maximum. So a party that takes one wave and flees walks away at 0 MP with its real maximum untouched. On the return visit Lapis sees nobody with MP and never casts the wave; an MP item works again; and a caster who gets a turn before Lapis's next one can cast.</p>
   <p>The spell that ends the fight is Jedo. Its module has two outcomes: against a fight flagged as scripted it deals normal rolled damage, against an unflagged one it sets every living enemy's HP to zero with no roll. The Lapis fight is unflagged (<a href="#lapis-can-be-escaped-from">next section</a>), so the kill is certain: an injected Jedo took Lapis from 64800 HP to 0 in a single write. A check on maximum MP would have fired on the returning party and closed the route; whether the designers meant that field is an inference, not something the code states.</p>
@@ -106,13 +106,13 @@
 
   <details>
     <summary>Register-level walkthrough</summary>
-    <p><strong>Ambush</strong>, <code>FUN_80051D84</code> in <code>SCUS_942.54</code>:</p>
+    <p>Ambush, <code>FUN_80051D84</code> in <code>SCUS_942.54</code>:</p>
 <pre><code>80051fc0  lbu  v1,-0x42f4(v1)     ; first formation id, 0x8007BD0C
 80051fc4  li   v0,0xa7
 80051fc8  bne  v1,v0,0x80052068
 80051fd0  li   v0,0x1
 80051fe0  sb   v0,0x290(v1)       ; ctx[+0x290] = 1, back attack</code></pre>
-    <p><strong>The check</strong>, <code>FUN_801E9FD4</code> in PROT entry 0898. The routine switches on the enemy id through a jump table at <code>0x801CF1CC</code> (index <code>id - 4</code>); the entry at <code>0x801CF458</code> sends Lapis to <code>0x801EBC38</code>:</p>
+    <p>The check, <code>FUN_801E9FD4</code> in PROT entry 0898. The routine switches on the enemy id through a jump table at <code>0x801CF1CC</code> (index <code>id - 4</code>); the entry at <code>0x801CF458</code> sends Lapis to <code>0x801EBC38</code>:</p>
 <pre><code>801ebc60  lw    v0,0x0(v1)        ; party actor i
 801ebc68  lhu   v0,0x150(v0)      ; current MP
 801ebc70  beq   v0,zero,&lt;next&gt;
@@ -123,19 +123,19 @@
 801ebca4  bne   v0,zero,0x801ebdac  ; needs 255
 801ebcac  sb    v0,0x1de(s4)      ; category 2, magic
 801ebcb4  li    v0,0xb5           ; Lapis Wave -&gt; +0x1DF</code></pre>
-    <p><strong>The wave</strong>, <code>FUN_801F6A04</code> in PROT entry 0943, third arm, once per party seat. The module calls no damage routine anywhere:</p>
+    <p>The wave, <code>FUN_801F6A04</code> in PROT entry 0943, third arm, once per party seat. The module calls no damage routine anywhere:</p>
 <pre><code>801f6cf4  lhu v0,0x150(v1)
 801f6cfc  sh  v0,0x178(v1)        ; MP readout drains from the old value
 801f6d08  sh  zero,0x150(v0)      ; current MP = 0
 801f6d1c  sh  zero,0x152(v1)      ; maximum MP = 0</code></pre>
-    <p><strong>The exit</strong>, <code>FUN_801E791C</code> in PROT entry 0898: actor <code>+0x150</code> is stored to the character record's current MP (<code>+0x10A</code>) at <code>0x801E7C78..0x801E7C80</code>. The routine has no store of <code>+0x152</code>.</p>
-    <p><strong>Jedo</strong>, <code>FUN_801F6A58</code> in PROT entry 0931:</p>
+    <p>The exit, <code>FUN_801E791C</code> in PROT entry 0898: actor <code>+0x150</code> is stored to the character record's current MP (<code>+0x10A</code>) at <code>0x801E7C78..0x801E7C80</code>. The routine has no store of <code>+0x152</code>.</p>
+    <p>Jedo, <code>FUN_801F6A58</code> in PROT entry 0931:</p>
 <pre><code>801f87d4  lbu v0,0x287(v1)        ; scripted-fight flag
 801f87dc  bne v0,zero,0x801f8844
 801f8804  lhu v0,0x14c(a0)        ; each enemy seat 3..6
 801f8814  sh  zero,0x14c(a0)      ; HP = 0
 801f8820  sb  a2,0x21c(v0)        ; defeat fade</code></pre>
-    <p><strong>Nighto</strong> (PROT entry 0907) also reaches its kill on this fight, as a roll: the resist test is skipped when the flag is clear (<code>0x801F6BF0</code>), the resist roll is <code>rand % (0x13 - magic_level) &lt; 9</code> (<code>0x801F6C28</code>), and the kill is <code>rand % 8 == 0</code> (<code>0x801F6B50</code>, store at <code>0x801F7E58</code>). At magic level 9 that is about 11% per cast.</p>
+    <p>Nighto (PROT entry 0907) also reaches its kill on this fight, as a roll: the resist test is skipped when the flag is clear (<code>0x801F6BF0</code>), the resist roll is <code>rand % (0x13 - magic_level) &lt; 9</code> (<code>0x801F6C28</code>), and the kill is <code>rand % 8 == 0</code> (<code>0x801F6B50</code>, store at <code>0x801F7E58</code>). At magic level 9 that is about 11% per cast.</p>
   </details>
 
   <h3>Addresses</h3>
@@ -196,7 +196,7 @@
 <section class="doc-section" id="mp-paid-from-zero">
   <h2>A spell queued before Lapis Wave is paid out of zero MP</h2>
   <dl class="kv">
-    <dt>Reported as</dt><dd>"If the cost is too high you just can't cast it" - true at the menu</dd>
+    <dt>Reported as</dt><dd>"If the cost is too high you just can't cast it", which holds at the menu</dd>
     <dt>Cause</dt><dd>The magic menu is the only MP check a party cast meets; the price is paid at the cast's own turn with a 16-bit subtract and no second test, so MP lost in between makes the subtract wrap</dd>
     <dt>Where</dt><dd>The menu check at <code>0x801D1C0C</code> (<code>FUN_801D0748</code>) and the spend at <code>0x801E4584..0x801E4594</code> (<code>FUN_801E295C</code>, state <code>0x28</code>), both in PROT entry 0898</dd>
     <dt>Affects</dt><dd>The Lapis fight (Lapis Wave) and fights with Evil Shadow, Shade or Nightmare (Fatal Decision)</dd>
@@ -204,7 +204,7 @@
   </dl>
   <p>All three commands are entered before anyone acts, and the menu refuses a spell the caster cannot pay for. The price is paid later, when the caster's turn comes, and nothing checks it again. If something lowers the caster's MP in between, the spell goes ahead anyway and the 16-bit subtract wraps: a caster at 0 MP paying 10 for Gimard is left at 65526.</p>
   <p>Two monster moves can do that during the round. <strong>Lapis Wave</strong> sets every party member's current and maximum MP to 0, so a member who chose a spell and acts after Lapis that round pays from 0. <strong>Fatal Decision</strong> (Evil Shadow, Shade and Nightmare) can halve or zero its target's MP, and a victim whose spell costs more than what is left pays into the wrap.</p>
-  <p>The wrapped value is ordinary MP for the rest of the battle: the menu's test is "current MP at least the price", so every later spell passes until the pool is spent down from 65,000-odd, and the MP field draws the five-digit number over its own frame. Lapis counts any member with MP as a reason to wave, so against Lapis the windfall lasts until its next wave.</p>
+  <p>The wrapped value is ordinary MP for the rest of the battle: the menu's test is "current MP at least the price", so every later spell passes until the pool is spent down from 65,000-odd, and the MP field draws the five-digit number over its own frame. Lapis counts any member with MP as a reason to wave, so against Lapis the extra MP lasts until its next wave.</p>
   <p>Monsters cannot get there. A monster picks its action at its own turn, immediately before running it (<code>FUN_801DABA4</code> calls the picker for the seat it chose, <code>0x801DAF48</code>), and the generic spell pick takes a spell only when the monster's MP covers the record price (<code>0x801EA510..0x801EA520</code>). No other actor acts between the pick and the spend.</p>
 
   <h3>Mechanism</h3>
@@ -216,12 +216,12 @@
 
   <details>
     <summary>Register-level walkthrough</summary>
-    <p><strong>The menu check</strong>, <code>FUN_801D0748</code> in PROT entry 0898:</p>
+    <p>The menu check, <code>FUN_801D0748</code> in PROT entry 0898:</p>
 <pre><code>801d1c10  lhu   v0,0x150(a1)      ; caster's current MP
 801d1c18  sltu  v0,v0,v1          ; MP &lt; price ?
 801d1c1c  beq   v0,zero,0x801d1c2c  ; no: accept
 801d1c24  j     0x801d3290        ; yes: refuse</code></pre>
-    <p><strong>The spend</strong>, <code>FUN_801E295C</code> in PROT entry 0898, state <code>0x28</code>:</p>
+    <p>The spend, <code>FUN_801E295C</code> in PROT entry 0898, state <code>0x28</code>:</p>
 <pre><code>801e451c  lbu   s0,0x3(v1)        ; spell record +3: price
 801e4580  subu  s0,s0,v0          ; less the half / quarter passive
 801e4584  lhu   v0,0x150(s3)      ; current MP
@@ -317,21 +317,21 @@
 
   <details>
     <summary>Register-level walkthrough</summary>
-    <p><strong>Where the flag comes from</strong>, <code>FUN_801DA51C</code> in PROT entry 0897, at battle launch:</p>
+    <p>Where the flag comes from, <code>FUN_801DA51C</code> in PROT entry 0897, at battle launch:</p>
 <pre><code>801da5f8  lw  v0,0x94(s1)         ; the formation row
 801da600  lbu v0,0x0(v0)          ; its first byte
 801da608  beq v0,zero,0x801da620
 801da610  lbu v0,-0x42a0(v1)      ; per-battle flags, 0x8007BD60
 801da618  ori v0,v0,0x80
 801da61c  sb  v0,-0x42a0(v1)</code></pre>
-    <p><strong>The latch</strong>, <code>FUN_800513F0</code> in <code>SCUS_942.54</code>, <code>0x80051430..0x80051444</code>: <code>ctx[+0x287] = (flags &gt;&gt; 5) &amp; 4</code>, stored before any monster is loaded. The same routine then clears bit <code>0x80</code> of <code>0x8007BD60</code> again (<code>0x80051A14</code>), so during a fight only <code>ctx[+0x287]</code> tells a flagged fight from an unflagged one.</p>
-    <p><strong>The escape roll</strong>, <code>FUN_801E791C</code> in PROT entry 0898:</p>
+    <p>The latch, <code>FUN_800513F0</code> in <code>SCUS_942.54</code>, <code>0x80051430..0x80051444</code>: <code>ctx[+0x287] = (flags &gt;&gt; 5) &amp; 4</code>, stored before any monster is loaded. The same routine then clears bit <code>0x80</code> of <code>0x8007BD60</code> again (<code>0x80051A14</code>), so during a fight only <code>ctx[+0x287]</code> tells a flagged fight from an unflagged one.</p>
+    <p>The escape roll, <code>FUN_801E791C</code> in PROT entry 0898:</p>
 <pre><code>801e7afc  sltu v0,s2,s3           ; party roll &lt; enemy roll
 801e7b00  bne  v0,zero,0x801e7b24 ; fail
 801e7b14  lbu  v0,0x287(v0)
 801e7b1c  beq  v0,zero,0x801e7b40 ; flag clear: success path</code></pre>
-    <p><strong>The script command</strong>: in the Mt. Dhini scene data the fight starts with <code>3E FF 0B</code> at offset <code>0x3840</code> - "scripted battle, formation row 11". The command itself writes no flag (see <a href="../../formats/encounter.html">encounter records</a>).</p>
-    <p><strong>The stat boost</strong>, <code>FUN_80054CB0</code> in <code>SCUS_942.54</code> (<code>s4</code> is the monster record):</p>
+    <p>The script command: in the Mt. Dhini scene data the fight starts with <code>3E FF 0B</code> at offset <code>0x3840</code> - "scripted battle, formation row 11". The command itself writes no flag (see <a href="../../formats/encounter.html">encounter records</a>).</p>
+    <p>The stat boost, <code>FUN_80054CB0</code> in <code>SCUS_942.54</code> (<code>s4</code> is the monster record):</p>
 <pre><code>80055234  lbu  v0,0x287(v0)
 8005523c  beq  v0,zero,0x800552ac ; flag clear: second block
 80055248  lhu  v0,0x12(s4)        ; flagged: ATK += ATK &gt;&gt; 2
@@ -404,10 +404,10 @@
     <dt>Status</dt><dd><span class="tag tag-done">explained</span> - mechanism from disassembly; hit counts and damage measured in a forced Cort fight with injected casts</dd>
   </dl>
 
-  <p>The two summons turn out to be different cases. <strong>Mushura</strong>'s Crazy Driver really does deal excess damage to shielded Cort: measured, 28 run-over hits where an unshielded cast lands 4, and 2252 damage against 784 - about 2.9 times an unshielded cast. <strong>Theeder</strong> only slips past the shield: its beam lands 2 hits where an unshielded cast lands 1, each at half strength, for 284 damage against 282. The shield is cancelled out, not exceeded.</p>
+  <p>The report holds for Mushura and only partly for Theeder. Mushura's Crazy Driver deals excess damage to shielded Cort: measured, 28 run-over hits where an unshielded cast lands 4, and 2252 damage against 784 - about 2.9 times an unshielded cast. Theeder's beam lands 2 hits where an unshielded cast lands 1, each at half strength, for 284 damage against 282, so it does about the damage it would do with no shield.</p>
   <p>Element, overflow and a special formula play no part. Every summon uses the same damage roll, and the shield halves every hit on Cort - these two included.</p>
   <p>The difference is how these two decide <em>when</em> to hit. Most summons hit on a fixed beat of their animation. Mushura and Theeder are sweeps: on every <a href="../../reference/glossary.html#t-tick">tick</a> (each time the battle runs the summon's module) they test each enemy for contact with the rolling body or the swinging beam, and hit whatever is touching. The one thing that stops them from hitting the same enemy again is a test that the enemy is standing idle. A hit makes the enemy flinch or fall, and an enemy in the middle of that reaction is skipped.</p>
-  <p>Mystic Shield wipes Cort's four reaction animations so that he stands unmoved behind it. Animation number zero is the idle stance. So a hit now tells Cort to play "idle", he is still idle at the next contact, and the sweep hits him again. Mushura rolls back and forth across him and stays in contact for many ticks. Theeder's beam crosses him exactly twice.</p>
+  <p>Mystic Shield wipes Cort's four reaction animations so that he stands unmoved behind it. Animation number zero is the idle stance. So a hit now tells Cort to play "idle", he is still idle at the next contact, and the sweep hits him again. Mushura rolls back and forth across him and stays in contact for many ticks. Theeder's beam crosses him twice.</p>
   <p>Mule, a Ra-Seru summon built the same way, has an extra line at the same spot: if Mystic Shield is up, skip the hit. Mushura and Theeder lack it. Three summons share the pattern and one of them is guarded.</p>
 
   <figure class="diagram">
@@ -429,9 +429,9 @@
   </table>
   </div>
   <ul>
-    <li><strong>Theeder</strong> deals 284 where the shield should allow 141: twice the intended figure, and level with an unshielded cast.</li>
-    <li><strong>Mushura</strong> deals 2252 where the shield should allow 390: 5.8 times the intended figure, and 2.9 times an unshielded cast. Under the shield it touched Cort on 28 ticks, in five contact windows of 4, 2, 9, 8 and 5 ticks, and hit on every one. Without the shield it touched him on 38 ticks and hit 4 times, once per window.</li>
-    <li><strong>The control rows settle the cause.</strong> With the shield still up and only the reaction clips put back, both casts return to their normal hit counts and keep the halved rolls. The extra hits come from the blanked clips alone. The same shows on an ordinary enemy with no shield anywhere: a Gobu Gobu with its HP raised and its reaction clips written to zero took 2 Theeder hits where it normally takes 1, and 12 to 24 Mushura hits (until it died) where it normally takes 4.</li>
+    <li>Theeder deals 284 where the shield should allow 141: twice the intended figure, and level with an unshielded cast.</li>
+    <li>Mushura deals 2252 where the shield should allow 390: 5.8 times the intended figure, and 2.9 times an unshielded cast. Under the shield it touched Cort on 28 ticks, in five contact windows of 4, 2, 9, 8 and 5 ticks, and hit on every one. Without the shield it touched him on 38 ticks and hit 4 times, once per window.</li>
+    <li>The control rows settle the cause: with the shield still up and only the reaction clips put back, both casts return to their normal hit counts and keep the halved rolls. The extra hits come from the blanked clips alone. The same shows on an ordinary enemy with no shield anywhere: a Gobu Gobu with its HP raised and its reaction clips written to zero took 2 Theeder hits where it normally takes 1, and 12 to 24 Mushura hits (until it died) where it normally takes 4.</li>
   </ul>
 
   <figure class="diagram">
@@ -455,14 +455,14 @@
 
   <details>
     <summary>Register-level walkthrough</summary>
-    <p><strong>Cort's first action</strong>: his turn logic at <code>0x801EB988</code> in PROT entry 0898 queues action <code>0xAC</code> while <code>ctx[+0x28A]</code> is zero.</p>
-    <p><strong>Shield setup</strong>, the <code>0xAC</code> body in <code>FUN_801F7240</code>, PROT entry 0940:</p>
+    <p>Cort's first action: his turn logic at <code>0x801EB988</code> in PROT entry 0898 queues action <code>0xAC</code> while <code>ctx[+0x28A]</code> is zero.</p>
+    <p>Shield setup, the <code>0xAC</code> body in <code>FUN_801F7240</code>, PROT entry 0940:</p>
 <pre><code>801f7678  sw  v0,-0x427c(v1)      ; 0x8007BD84 = effect handle
 801f7690  sb  zero,0x1ef(v0)
 801f769c  sb  zero,0x1f0(v0)
 801f76a8  sb  zero,0x1f1(v0)
 801f76b4  sb  zero,0x1f2(v0)</code></pre>
-    <p><strong>Mushura</strong>, <code>FUN_801F69D8</code> in PROT entry 0915, every tick for every enemy seat. The clip load is reached only on a tick whose range test reads contact, so each time it runs is one contact tick:</p>
+    <p>Mushura, <code>FUN_801F69D8</code> in PROT entry 0915, every tick for every enemy seat. The clip load is reached only on a tick whose range test reads contact, so each time it runs is one contact tick:</p>
 <pre><code>801f7844  jal  0x8004e2f0         ; range test (slot 7, seat); 0 = touching
 801f7860  lhu  v0,0x14c(v1)       ; alive
 801f7870  lbu  v0,0x1d9(v1)       ; playing clip
@@ -471,7 +471,7 @@
 801f78f0  srl  s0,s0,0x2          ; a quarter, floor 1
 801f79c4  lbu  v0,0x1ef(v1)       ; flinch id (0x1f0 if zero)
 801f79dc  sb   v0,0x1da(v1)       ; stage it</code></pre>
-    <p><strong>Theeder</strong>, <code>FUN_801F69D8</code> in PROT entry 0904, every tick for every enemy seat:</p>
+    <p>Theeder, <code>FUN_801F69D8</code> in PROT entry 0904, every tick for every enemy seat:</p>
 <pre><code>801f7ce0  lhu  v1,0x14c(a0)       ; alive
 801f7cf0  lbu  v0,0x1d9(a0)       ; playing clip
 801f7cf8  bne  v0,zero,&lt;next&gt;     ; the same lockout
@@ -482,16 +482,16 @@
 801f7e0c  lbu  v0,0x1ef(v1)       ; otherwise the flinch id (0x1f0 if zero)
 801f7e24  sb   v0,0x1da(v1)       ; stage it</code></pre>
     <p>A living victim that has a get-up clip is knocked down, not flinched (<code>0x801F7DF0..0x801F7E08</code>). Unshielded Cort, whose clips are <code>3, 2, 4, 5</code>, is staged clip 4: after Theeder's hit his <code>+0x1D9</code> reads 4 for the rest of the sweep, and after each Mushura hit it reads 3.</p>
-    <p><strong>Theeder's sweep.</strong> The sweep adds <code>(frame step * speed scalar) &lt;&lt; 3</code> to a phase word each tick (<code>0x801F7AC8..0x801F7AF0</code>) and ends when the phase reaches <code>0x1000</code> (<code>0x801F7EE8..0x801F7EF4</code>). The beam points at the summon's facing plus <code>sin[phase] &gt;&gt; 4</code>, a swing of <code>0x100</code> either side. Measured step 4 and scalar 8 give 256 a tick and 16 ticks; the two hits on shielded Cort land at phase 2048 and 4096.</p>
-    <p><strong>Mule</strong>, <code>FUN_801F69FC</code> in PROT entry 0929 - the guarded sibling:</p>
+    <p>Theeder's sweep: the sweep adds <code>(frame step * speed scalar) &lt;&lt; 3</code> to a phase word each tick (<code>0x801F7AC8..0x801F7AF0</code>) and ends when the phase reaches <code>0x1000</code> (<code>0x801F7EE8..0x801F7EF4</code>). The beam points at the summon's facing plus <code>sin[phase] &gt;&gt; 4</code>, a swing of <code>0x100</code> either side. Measured step 4 and scalar 8 give 256 a tick and 16 ticks; the two hits on shielded Cort land at phase 2048 and 4096.</p>
+    <p>Mule, <code>FUN_801F69FC</code> in PROT entry 0929 - the guarded sibling:</p>
 <pre><code>801f7e08  lbu  v0,0x1d9(v1)       ; the same lockout
 801f7e10  bne  v0,zero,&lt;next&gt;
 801f7e34  lw   v0,-0x427c(v0)     ; 0x8007BD84, the shield handle
 801f7e3c  bne  v0,zero,&lt;next&gt;     ; shield up: no hit at all
 801f7e4c  jal  0x801dd0ac</code></pre>
     <p>Mule's guard is read from the code only. A Mule cast on shielded Cort made no damage call, but both passes that reached the lockout left at a position test just before the shield test (<code>0x801F7E2C</code>), so the guard itself never ran.</p>
-    <p><strong>Why only these.</strong> Across all 64 spell and summon modules, a test of <code>+0x1D9</code> sitting directly in front of a damage-roll call occurs three times: Theeder, Mushura and Mule. Every other read of that byte is a wait for an animation to finish.</p>
-    <p><strong>The halving</strong>, <code>FUN_801DDB30</code> in PROT entry 0898, <code>0x801DDB98..0x801DDBC8</code>: with an enemy defender and the handle non-null, the attack value becomes <code>def + (atk - def) / 2</code>.</p>
+    <p>Why only these: Across all 64 spell and summon modules, a test of <code>+0x1D9</code> sitting directly in front of a damage-roll call occurs three times: Theeder, Mushura and Mule. Every other read of that byte is a wait for an animation to finish.</p>
+    <p>The halving, <code>FUN_801DDB30</code> in PROT entry 0898, <code>0x801DDB98..0x801DDBC8</code>: with an enemy defender and the handle non-null, the attack value becomes <code>def + (atk - def) / 2</code>.</p>
   </details>
 
   <h3>Addresses</h3>

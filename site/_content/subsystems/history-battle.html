@@ -47,7 +47,7 @@
   <aside class="callout callout-warn">
     <p class="callout-title">What this pair cannot show</p>
     <p>The pair is <strong>post-load</strong> by design - both save frames resolve to a state where the loader function has already returned.</p>
-    <p>The loader itself (which reads PROT entry <code>0x05C4</code> + sibling Seru blobs and populates the battle bundle) lives in an overlay slice not visible in either snapshot; only a mid-execution capture between the field&rarr;battle mode flip and this residency state could pin it directly.</p>
+    <p>The loader itself (which reads the art-record file (<a href="../formats/art-data.html">labelled <code>0x05C4</code> by outside sources</a>) and sibling Seru blobs and populates the battle bundle) lives in an overlay slice not visible in either snapshot; only a mid-execution capture between the field&rarr;battle mode flip and this residency state could pin it directly.</p>
   </aside>
 </section>
 

@@ -1,50 +1,40 @@
 <header class="page-header">
   <div class="breadcrumb"><a href="../index.html">home</a> &middot; <a href="index.html">subsystems</a> &middot; field locomotion</div>
   <h1>Field locomotion</h1>
-  <p class="lede">What happens, every frame, between holding a d-pad direction and Vahn taking a step in a town, a dungeon or on the overworld. The controller reads the pad relative to the camera, inches the player forward two units at a time against a per-scene wall grid, settles the height afterwards, and fires doors and story beats on the tile it lands on.</p>
+  <p class="lede">This page describes how the player walks in towns, dungeons and on the overworld. Each frame, the controller reads the pad relative to the camera, moves the player in steps of two units against the scene's wall grid, adjusts the height, and starts any door or story event on the tile reached.</p>
 </header>
 
-<section class="doc-section" id="at-a-glance" data-doc="at-a-glance,contents">
-  <h2>At a glance</h2>
+<section class="doc-section" id="at-a-glance" data-doc="summary,contents">
+  <h2>Summary</h2>
   <dl class="kv">
-    <dt>Controller</dt><dd><code>FUN_801D01B0</code> in the <strong>field overlay</strong> (PROT <code>0897</code>), shared by towns, dungeons and the overworld walk. Not the tile-board puzzle mode that shares the <a href="../reference/glossary.html#t-overlay">overlay</a>.</dd>
+    <dt>Controller</dt><dd><code>FUN_801D01B0</code> in the <strong>field overlay</strong> (PROT <code>0897</code>), shared by towns, dungeons and the overworld walk. The tile-board puzzle mode in the same <a href="../reference/glossary.html#t-overlay">overlay</a> has its own.</dd>
     <dt>Collision grid</dt><dd>Per scene, one byte per 128-unit tile: high nibble = four sub-cell wall bits, low nibble = floor tier. Streamed from the scene's <code>.MAP</code> file at load; scripts paint story-conditional changes on top.</dd>
-    <dt>Speed</dt><dd>480 units (3.75 tiles) per second walking, 720 running - counted in <a href="../reference/glossary.html#t-vsync-pass-frame-step">vsyncs</a>, so the same on a busy frame as an empty one.</dd>
+    <dt>Speed</dt><dd>480 units (3.75 tiles) per second walking, 720 running, counted in <a href="../reference/glossary.html#t-vsync-pass-frame-step">vsyncs</a>, so the speed does not depend on the frame rate.</dd>
     <dt>Height</dt><dd>A second controller after the walk: floor sampled from the grid's low nibble, or from per-tile ramp records; ledges trigger a scripted hop.</dd>
     <dt>In the port</dt><dd><code>World::step_field_locomotion</code> (engine-core); collision is retail by default, precise free-angle movement is an enhancement the <a href="../reference/glossary.html#t-host">play hosts</a> turn on by default (<a href="#engine-port">in the port</a>).</dd>
-    <dt>Confidence</dt><dd>Confirmed - runtime write-watchpoints on the player position, wall-press captures, disassembly (<a href="#how-we-know">how we know</a>).</dd>
+    <dt>Confidence</dt><dd>Confirmed - runtime write-watchpoints on the player position, wall-press captures, disassembly (<a href="#how-we-know">evidence</a>).</dd>
   </dl>
-  <p>The page follows a walk in the order the game runs it:</p>
-  <ol class="bullets">
-    <li><a href="#per-frame">one pass of the controller</a>, <a href="#authored-octant">how it reads the pad</a>, and <a href="#frame-denomination">the two clocks</a> it runs on;</li>
-    <li><a href="#collision-tile">walls</a> and <a href="#vertical-settle">height</a>, including the <a href="#hop-arc">ledge hop</a>;</li>
-    <li>what a step can set off: <a href="#touch-interact">touching and talking</a>, then <a href="#trigger-block">doors, story beats and teleports</a>;</li>
-    <li>the edges of a walk: <a href="#spawn-seat">where a scene seats the player</a> and <a href="#post-load-hold">when the pad comes back</a>;</li>
-    <li><a href="#npc-motion">how NPCs move</a>;</li>
-    <li>the port: its two enhancements (<a href="#smooth-actors">smooth actors</a>, <a href="#action-movement">action movement</a>) and <a href="#engine-port">where the code lives</a>;</li>
-    <li><a href="#how-we-know">provenance</a> and <a href="#details">reference tables</a>.</li>
-  </ol>
-  <p>The reference depth is on <a href="field-locomotion-internals.html">Field locomotion: internals</a>: the order of the player&rsquo;s tick, the door and room mechanics that take a case-by-case telling, the holds that keep the pad off, the provenance table and the actor and object-record fields.</p>
+  <p>Units are world units, 128 to a tile. <a href="field-locomotion-internals.html">Field locomotion: internals</a> has the order of the player&rsquo;s tick, the door and room mechanics for individual scenes, the timers that block the pad, the provenance table and the actor and object-record fields.</p>
 
 </section>
 
 <section class="doc-section" id="per-frame" data-doc="per-frame-flow">
-  <h2>How walking works: one controller pass</h2>
-  <p>One pass of the controller, in order. Everything from the third step on is about one question: may the player move two more units this way?</p>
+  <h2>Controller steps</h2>
+  <p>The controller runs once per game frame:</p>
   <ol class="steps">
-    <li><b>Gate</b><span>Skip everything while the player is held: an encounter queued, a cutscene or talk owns him (flag <code>0x80000</code>). This also blocks the pause menu.</span></li>
+    <li><b>Gate</b><span>Do nothing while the player is held: an encounter is queued, or a cutscene or talk has control (flag <code>0x80000</code>). This also blocks the pause menu.</span></li>
     <li><b>Camera remap</b><span>Rotate the held d-pad by the camera's eighth-turn so "up" means "away from the camera"; snap the heading to one of eight angles.</span></li>
-    <li><b>Wall slide</b><span>If the wanted direction is blocked, probe along the wall and add a perpendicular direction, so the player skids instead of sticking.</span></li>
+    <li><b>Wall slide</b><span>If the wanted direction is blocked, probe along the wall and add a perpendicular direction, so the player slides along it.</span></li>
     <li><b>Speed</b><span>Base step (8 walk, 12 run, 5 on the world maps) &times; the actor's multiplier &times; the frame scalar; halved on slow terrain, trimmed by a quarter on a diagonal when the camera's mode nibble is 4 (any other camera mode walks a diagonal at full speed on each axis).</span></li>
     <li><b>Step loop</b><span>Spend the speed 2 units at a time, Z then X; each axis moves only if its collision probe is clear.</span></li>
     <li><b>Settle</b><span>Re-sample the floor height under the new position; hop a ledge if the floor ahead rises a step.</span></li>
     <li><b>Triggers</b><span>Entering a new tile checks the trigger block: teleports, door records, story beats, encounters.</span></li>
   </ol>
   <ul class="bullets">
-    <li><strong>Direction.</strong> The remapped mask names axes: <code>0x1000</code> Z+, <code>0x4000</code> Z&minus;, <code>0x2000</code> X+, <code>0x8000</code> X&minus;. A diagonal is two axes resolved independently, so a diagonal into a wall still slides along the open axis.</li>
-    <li><strong>Wall slide.</strong> For a blocked cardinal, three probes 62 units ahead (centre, &plusmn;33 lateral) sweep an offset table across the travel axis and add the slide direction the sweep's sign picks. Pure diagonals and symmetric dead ends add nothing.</li>
-    <li><strong>Animation follows motion.</strong> A committed step selects the walk or run clip; no step selects idle. The pad is never consulted for the clip, and walking and wall contact are silent.</li>
-    <li><strong>Run is an exclusive or.</strong> The Field Move option sets the default and the held button inverts it, so with Run selected the button walks. The button is <code>Cross | R1</code> (mask <code>0x48</code>), seeded once at new game and never rewritten: retail cannot rebind it.</li>
+    <li>In the remapped mask, <code>0x1000</code> is Z+, <code>0x4000</code> Z&minus;, <code>0x2000</code> X+ and <code>0x8000</code> X&minus;. A diagonal is two axes resolved independently, so a diagonal into a wall still moves along the open axis.</li>
+    <li>For a blocked cardinal direction, three probes 62 units ahead (centre, &plusmn;33 lateral) read an offset table across the travel axis, and the sign of the result gives the slide direction. Pure diagonals and symmetric dead ends add nothing.</li>
+    <li>The animation follows the movement rather than the pad. A completed step selects the walk or run clip, and no step selects idle. Walking and wall contact make no sound.</li>
+    <li>The Field Move option sets whether the player walks or runs by default, and the held button inverts it. The button is <code>Cross | R1</code> (mask <code>0x48</code>), set once at new game and never rewritten, so retail cannot rebind it.</li>
   </ul>
   <figure class="diagram">
     <svg viewBox="0 0 860 330" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="Left: a top-down view of the player holding up-right, which the remap turns into Z plus and X plus. Each step-loop iteration moves Z by two units and then X by two units, so the path is a staircase toward a wall on the X plus side. Once the X probe meets the wall the X move is skipped while the Z move still commits, so the path turns and runs straight along the wall. Right: one frame's speed budget, base step times the actor multiplier shifted down by 12, times the frame step, spent two units an iteration. Each iteration tests the Z axis first, collision direction 2 for Z plus or 0 for Z minus, then the X axis, direction 3 for X plus or 1 for X minus, commits each axis only when its probe is clear, then runs the touch and interact dispatch, until the budget is spent.">
@@ -83,36 +73,36 @@
       <text class="dg-sub dg-start" x="462" y="292">a blocked axis skips only its own move;</text>
       <text class="dg-sub dg-start" x="462" y="307">the other still steps, and the player slides</text>
     </svg>
-    <figcaption>The step loop, the last leg of a walk frame. The probe is <code>FUN_801CFE4C</code> (walls and actors); the last committed direction per axis goes to <code>0x8007BDE0</code> (X) / <code>0x8007BDE4</code> (Z) for the settle and the camera follow, and the loop plays no sound. The port runs the same per-axis stepper over the same tables.</figcaption>
+    <figcaption>The step loop. The probe is <code>FUN_801CFE4C</code> (walls and actors). The last completed direction per axis is stored in <code>0x8007BDE0</code> (X) / <code>0x8007BDE4</code> (Z) for the height controller and the camera. The port runs the same per-axis stepper over the same tables.</figcaption>
   </figure>
 </section>
 
-<section class="doc-section" id="authored-octant" data-doc="-" data-doc-sub="gp0x2d8-is-authored-not-computed">
-  <h2 id="gp0x2d8-is-authored-not-computed">Reading the pad: the camera turn is authored, not computed</h2>
-  <p>The pad remap rotates the held direction by an eighth-turn index. Nothing in retail derives that index from the camera. Its writers across the whole disc are two, and both are content: a field-VM op that sets it to a literal, and the tile-board walker. A scene author picks the octant to match the fixed camera the same script installs; a bare tile crossing never changes it.</p>
+<section class="doc-section" id="authored-octant" data-doc="-" data-doc-sub="the-pad-rotation-index-gp0x2d8">
+  <h2 id="gp0x2d8-is-authored-not-computed">Camera-relative input</h2>
+  <p>The pad remap rotates the held direction by an index in steps of an eighth of a turn. Retail does not compute that index from the camera. Only two pieces of code on the disc write it: a field-VM op that sets it to a literal, and the tile-board walker. A scene's script sets it to match the fixed camera that the same script installs, and crossing a tile does not change it.</p>
   <ul class="bullets">
-    <li><strong>The op turns the player with it.</strong> Under one condition the same arm rewrites the facing by the delta it applied, so the character keeps facing the same way on screen across a camera cut.</li>
-    <li><strong>The port follows it until the view turns.</strong> Under the retail follow view it reads the authored index, and a walk filmed against retail turns the pad the same way. Rounding the live camera would part from it wherever a follow camera sweeps past a step: Rim Elm's first screen sits on one such edge, and a Sol Tower stair is a whole step off. A camera the player has dragged has no authored index that fits, so there the port rounds the live azimuth to the nearest of the eight steps.</li>
-    <li><strong>The slide is measured.</strong> A probe on the resolver's return in a retail town shows it answering the held direction on 261 of 276 calls and widening it on 15 - one held-left run down a wall, where &ldquo;left&rdquo; becomes &ldquo;left and up&rdquo;. Six of those rows are the pin the port's resolver is tested against.</li>
+    <li>Under one condition the op also rotates the player by the same amount, so that the character keeps facing the same way on screen across a camera cut.</li>
+    <li>Under the retail follow view, the port reads the authored index. Rounding the live camera angle would give a different result wherever a follow camera moves past an eighth-turn step. If the player has rotated the camera, no authored index fits, and the port rounds the live angle to the nearest of the eight steps.</li>
+    <li>The wall slide is confirmed by a probe on the resolver's return in a retail town. It returned the held direction on 261 of 276 calls and added a second direction on 15, all in one held-left run along a wall, where &ldquo;left&rdquo; becomes &ldquo;left and up&rdquo;. Six of those rows are the test data for the port's resolver.</li>
   </ul>
-  <h3 id="base-step">The four base steps</h3>
+  <h3 id="base-step">Base step</h3>
   <div class="table-wrap">
   <table class="data-table">
     <thead><tr><th>Step</th><th>When</th></tr></thead>
     <tbody>
-      <tr><td>5</td><td>Forced slow: the per-scene flag set on exactly the three kingdom maps. With the overworld's three-quarter scale that is 3 units per vsync, and the player never runs there</td></tr>
+      <tr><td>5</td><td>Forced slow: a per-scene flag set only on the three kingdom maps. With the overworld's three-quarter scale that is 3 units per vsync, and the player never runs there</td></tr>
       <tr><td>12</td><td>Run</td></tr>
-      <tr><td>24</td><td>A debug turbo behind the debug-mode word, a dev word and a pad bit. Retail boots the dev word to zero and only ever clears it, so the turbo is unreachable on a retail disc even with the debug-mode byte poked; the port carries the arm behind the same mirrors</td></tr>
+      <tr><td>24</td><td>A debug turbo behind the debug-mode word, a dev word and a pad bit. Retail starts the dev word at zero and only clears it, so the turbo is unreachable on a retail disc even with the debug-mode byte changed; the port carries the branch behind the same variables</td></tr>
       <tr><td>8</td><td>Plain walk</td></tr>
     </tbody>
   </table>
   </div>
-  <p id="the-clip-base-and-the-settle-tail">The walk clip is chosen the same way the step is: no direction held is the idle base, a direction under the plain walk step is the walk base, and any other step is the run base. The run button word is one of four button masks the new-game init seeds into the save block; that init is their only writer anywhere, so retail has no way to rebind them.</p>
+  <p id="the-clip-base-and-the-settle-tail">The animation clip is chosen the same way: no direction gives idle, a direction at the plain walk step gives walk, and any other step gives run.</p>
 </section>
 
-<section class="doc-section" id="frame-denomination" data-doc="the-frame-denomination-law">
-  <h2>How fast is a frame?</h2>
-  <p>Retail runs two clocks: the <strong>vsync</strong> (60/s) and the <strong>game tick</strong>, one pass of the master frame driver. A <a href="../reference/glossary.html#t-scratchpad">scratchpad</a> byte, the frame scalar, says how many vsyncs the last tick spanned (1..4, floored at 2 in field scenes and 3 on the overworld). Every duration and velocity inside the tick is multiplied by it, so a cadence change moves the sample rate, never the speed.</p>
+<section class="doc-section" id="frame-denomination" data-doc="speed-and-frame-rate">
+  <h2>Speed and frame rate</h2>
+  <p>Retail uses two rates: the <strong>vsync</strong> (60 per second) and the <strong>game tick</strong>, one pass of the master frame driver. A <a href="../reference/glossary.html#t-scratchpad">scratchpad</a> byte, the frame scalar, holds how many vsyncs the last tick took (1..4, with a minimum of 2 in field scenes and 3 on the overworld). Every duration and velocity inside the tick is multiplied by it, so the frame rate does not affect speed.</p>
   <table class="data-table">
     <thead><tr><th>Base step</th><th>Selected when</th><th>Units / second</th><th>Tiles / second</th></tr></thead>
     <tbody>
@@ -122,13 +112,13 @@
       <tr><td><code>0x18</code></td><td>debug turbo (dev flags only)</td><td>1440</td><td>11.25</td></tr>
     </tbody>
   </table>
-  <p>The overworld step comes from a per-scene MAN flag set on exactly the three kingdom maps, and each kingdom's entry script also sets the player's multiplier to <code>0xC00</code>, so the overworld walk is <code>(5 &times; 0xC00) &gt;&gt; 12 = 3</code> units per vsync. Reading a per-frame number in the wrong clock is where "the player moves 1.67&times; too fast" comes from; the port ticks once per vsync with the scalar at 1.</p>
-  <p>The controller is one leg of the player&rsquo;s per-frame handler, and the order of the legs around it matters to the pad hold and the walk-regen tick: <a href="field-locomotion-internals.html#player-tick">where the controller sits in the player&rsquo;s tick</a>, on the internals page.</p>
+  <p>The overworld step comes from a per-scene MAN flag set only on the three kingdom maps. Each kingdom's entry script also sets the player's multiplier to <code>0xC00</code>, so the overworld walk is <code>(5 &times; 0xC00) &gt;&gt; 12 = 3</code> units per vsync. Reading a per-vsync number as a per-frame one makes the player move 1.67&times; too fast. The port ticks once per vsync with the scalar at 1.</p>
+  <p>The controller is one part of the player&rsquo;s per-frame handler. Its place in the order is on <a href="field-locomotion-internals.html#player-tick">internals</a>.</p>
 </section>
 
-<section class="doc-section" id="press-latency" data-doc="the-frame-denomination-law">
-  <h2>When the game sees a press</h2>
-  <p>Retail reads the pad once a game frame, at the end of the frame, and the next frame acts on what it read. A press therefore reaches the game about two vsyncs after it happens, and a tap shorter than a frame can fall between two reads and do nothing. Emulator films pin it to the vsync: in Koru a press at vsync 20 moves Vahn at 22, a one-vsync tap at 61 is never seen and one at 140 is; on the Sebucus overworld a press at 10 moves him at 14; a Triangle tap at 30 opens the menu at 32. Where the read lands is the frame&rsquo;s own length: a frame that starts late, behind the notes the music keyed on its opening vblank, can end past the next vblank and read a press a frame sooner, which is how one cutscene, as Rim Elm&rsquo;s picker after Vahn&rsquo;s return does.rsquo;s yes-or-no choice commits a frame early in the original.</p>
+<section class="doc-section" id="press-latency" data-doc="speed-and-frame-rate">
+  <h2>Input latency</h2>
+  <p>Retail reads the pad once a game frame, at the end of the frame, and the next frame acts on it. A press therefore takes effect about two vsyncs after it happens, or four on the overworld. A tap shorter than a frame can fall between two reads and have no effect. The frames measured, and one case where the read is a frame earlier, are on <a href="field-locomotion-internals.html#press-films">internals</a>.</p>
   <figure class="diagram">
     <svg viewBox="0 0 860 220" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="Vsyncs 20 to 27 in Koru at two vsyncs a game frame. In the original the pad is read once a frame, on vsyncs 20, 22, 24 and 26: a press on vsync 20 is read there and Vahn moves on 22, and a one-vsync tap on 23 falls between the reads on 22 and 24 and is never seen. With Instant controls the press moves Vahn on vsync 20 and the tap on 23 is acted on at 23.">
       <defs><marker id="fl-press-arrow" class="dg-arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0,0 L10,5 L0,10 z"/></marker></defs>
@@ -147,14 +137,14 @@
       <rect class="dg-node-ok" x="185" y="138" width="70" height="34" rx="4"/><text class="dg-sub" x="220" y="159">moves</text>
       <rect class="dg-node-ok" x="425" y="138" width="70" height="34" rx="4"/><text class="dg-sub" x="460" y="159">tap: acts</text>
     </svg>
-    <figcaption>The Koru film at two vsyncs a frame. The original reads the pad once a frame, so a press waits for the next frame to act and a one-vsync tap between two reads does nothing; Instant controls hands the game the pad on the vsync it is pressed.</figcaption>
+    <figcaption>A recording in Koru at two vsyncs a frame. The original reads the pad once a frame, so a press waits for the next frame, and a one-vsync tap between two reads does nothing. The port's Instant controls setting passes the pad to the game on the vsync it is pressed.</figcaption>
   </figure>
-  <p>The walk commits once a frame as well: 16 units every two vsyncs in a town, 10 every three on the overworld. The port's default gives the game the pad on the vsync it is pressed and moves the figure every vsync, which is more responsive and smoother. Its retail mode runs the frame-paced pipeline instead, and the walk films then hold retail's position on every vsync.</p>
+  <p>Retail also moves the player once a frame: 16 units every two vsyncs in a town, 10 every three on the overworld. By default the port passes the pad to the game on the vsync it is pressed and moves the figure every vsync. Its retail mode uses the original timing, and the recorded walks then match retail's position on every vsync.</p>
 </section>
 
 <section class="doc-section" id="collision-tile" data-doc="collision---fun_801cfe4c">
-  <h2>Walls: a walkability tile</h2>
-  <p>The world is cut into 128-unit tiles, and each tile is split again into four 64-unit sub-cells. One byte per tile carries both a wall bit for each sub-cell and the tile's floor height.</p>
+  <h2>Walls and collision</h2>
+  <p>The scene is divided into 128-unit tiles, and each tile into four 64-unit sub-cells. One byte per tile carries a wall bit for each sub-cell and the tile's floor height.</p>
   <figure class="diagram">
     <svg viewBox="-40 0 820 330" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="Left: one 128-unit tile split into four 64-unit sub-cells. Bit 0x10 is the even-column even-row cell, 0x20 odd-column even-row, 0x40 even-column odd-row, 0x80 odd-column odd-row. The example byte 0xA3 sets 0x20 and 0x80, a wall along the odd-column half, with floor tier 3 in the low nibble. Right: the player moving toward a wall tests three probe points on its leading edge, 48 units ahead and 16 apart; any one in a wall sub-cell blocks the step. Actor probes reach further, 64 ahead and 32 apart.">
       <defs><marker id="fl-tile-ah" class="dg-arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0,0 L10,5 L0,10 z"/></marker></defs>
@@ -188,29 +178,26 @@
       <text x="590" y="292" class="dg-sub">leading edge: 3 probes, 48 ahead, &#177;16</text>
       <text x="590" y="310" class="dg-sub">actor probes (small): 64 ahead, &#177;32</text>
     </svg>
-    <figcaption>Left: the high nibble of one grid byte, one bit per sub-cell (the sampled bit is <code>1 &lt;&lt; ((row &amp; 1) &times; 2 + (col &amp; 1))</code>). Right: what a step tests. The footprint, not the centre, is checked, and one probe in a wall sub-cell is enough to refuse that axis. Probe distances are drawn to scale.</figcaption>
+    <figcaption>Left: the high nibble of one grid byte, one bit per sub-cell (the sampled bit is <code>1 &lt;&lt; ((row &amp; 1) &times; 2 + (col &amp; 1))</code>). Right: the points a step tests. The edge of the player is tested rather than the centre, and one probe in a wall sub-cell blocks that axis. Probe distances are drawn to scale.</figcaption>
   </figure>
   <div class="byte-map">
     <div class="bm-cell bm-accent" style="--w:4"><span class="bm-off">bits 7..4</span><span class="bm-name">wall bits, one per sub-cell</span><span class="bm-size">read by collision</span></div>
     <div class="bm-cell" style="--w:4"><span class="bm-off">bits 3..0</span><span class="bm-name">floor tier 0..15</span><span class="bm-size">read by the floor sampler</span></div>
   </div>
   <ul class="bullets">
-    <li><strong>Two nibbles, two mappings.</strong> The collision probe maps world to sub-cell with a bias (Z floored then +2, X rounded up then &minus;1), which pushes the half-tile-centred player onto the forward tile; the floor sampler reads the same bytes with plain indexing. A sweep that reads the whole byte as a wall mask calls every raised tile a wall.</li>
-    <li><strong>The grid wraps.</strong> Both the row and the column are masked to 7 bits, so a Z past the last row reads a real row rather than "no wall".</li>
-    <li><strong>A wall can be the only story gate.</strong> Octam station's lift rides on two walk-on records with no flag test of their own. What holds it shut is the grid: both doorways are walled in the map file, and the scene's entry script opens them only once the attendant has raised <code>0x1D7</code>. The platform above has no other way out on foot, so an early ride would strand the party. The three-point edge stops a player short of the band from every side; a test of the player's centre alone would let one line through. The play window's <code>--no-edge-collision</code> is that centre test: with it a player can ride up early, and then walks out of the room beyond the platform through a seam in its walls that the three-point edge closes.</li>
-    <li><strong>Actors block too.</strong> Before the wall probes, three wider probes test other actors: a static prop blocks within &plusmn;80 units of its footprint, a moving NPC within &plusmn;40 of its live position. A hit links the pair, which is how a door's touch script fires on contact.
-      <ul class="bullets">
-        <li><strong>Who counts.</strong> Every placed actor counts, talker or not, until its script raises the pass-through bit (<code>31 00</code>). Underground Octam's bridge planks carry it while the bridge stands and drop it once it has fallen, so the fallen planks wall the bridge row off.</li>
-        <li><strong>Who is exempt.</strong> The exemption&rsquo;s other bit is not the script&rsquo;s: it is the visibility cull, rewritten every tick, so an actor outside its region box or the camera&rsquo;s tile window is no candidate however near it stands.</li>
-      </ul>
-    </li>
-    <li><strong>Another script can open an object.</strong> A switch's body runs <code>B1 &lt;object&gt; 00</code>, the pass-through bit aimed at another object's channel: <code>bylon</code>'s wing switches open the south doors the north entrance shut, <code>cave01</code>'s band opens the rock over the cave mouth. The port carries that write to the placement's prop, so the opened object stops blocking at once.</li>
+    <li>The two nibbles are read with different coordinates. The collision probe maps world to sub-cell with a bias (Z floored then +2, X rounded up then &minus;1), which moves the half-tile-centred player onto the forward tile. The floor sampler uses plain indexing. Reading the whole byte as a wall mask would make every raised tile a wall.</li>
+    <li>The grid wraps. The row and the column are masked to 7 bits, so a Z past the last row reads a real row.</li>
+    <li>Other actors block too. Before the wall probes, three wider probes test them: a static prop blocks within &plusmn;80 units of its footprint, and a moving NPC within &plusmn;40 of its live position. A hit links the pair, which is how a door's touch script starts on contact.</li>
+    <li>Every placed actor counts unless its script sets the pass-through bit (<code>31 00</code>), or unless it is culled. The visibility cull is recomputed every tick, so an actor outside its region box or the camera&rsquo;s tile window does not block.</li>
+    <li>A script can set the pass-through bit on another object with <code>B1 &lt;object&gt; 00</code>, for example to open a door from a switch.</li>
+    <li>Story progress can be gated by walls alone. Scripts change the grid, and some passages stay closed only because their tiles are still marked as wall.</li>
   </ul>
+  <p>Scenes that show these rules are on <a href="field-locomotion-internals.html#collision-cases">internals</a>.</p>
 </section>
 
-<section class="doc-section" id="grid-source" data-doc="where-the-collision-grid-comes-from">
-  <h2>The field buffer: where walls come from</h2>
-  <p>Nothing in a town's script says "this is a wall". The scene loader streams the scene's <code>.MAP</code> file into a per-scene buffer, and the collision grid is one region of it.</p>
+<section class="doc-section" id="grid-source" data-doc="source-of-the-collision-grid">
+  <h2>Source of the collision grid</h2>
+  <p>The walls are data in the scene's <code>.MAP</code> file rather than part of a script. The scene loader streams the file into a per-scene buffer, and the collision grid is one region of it.</p>
   <div class="byte-map">
     <div class="bm-cell" style="--w:4"><span class="bm-off">+0x0000</span><span class="bm-name">object records</span><span class="bm-size">0x20 B each</span></div>
     <div class="bm-cell bm-accent" style="--w:4"><span class="bm-off">+0x4000</span><span class="bm-name">collision + floor grid</span><span class="bm-size">1 B per tile</span></div>
@@ -228,12 +215,13 @@
       <tr><td><code>+0x12000</code></td><td>Field pack and <code>efect.dat</code>; also the trigger lookup's fallback window</td><td>separate files</td></tr>
     </tbody>
   </table>
-  <p>The <code>.MAP</code> is the first <code>0x12000</code> bytes, streamed by CD-DMA at scene load; a write-watchpoint on the live grid catches only the DMA writer. Scripts then paint story-conditional rectangles on top with <code>4C 7s</code> - Rim Elm's south gate stays painted shut until the story opens it.</p>
+  <p>The <code>.MAP</code> is the first <code>0x12000</code> bytes, streamed by CD-DMA at scene load; a write-watchpoint on the live grid catches only the DMA writer. Scripts then change rectangles of the grid with <code>4C 7s</code>, depending on story flags. Rim Elm's south gate, for example, is closed this way until the story opens it.</p>
 </section>
 
-<section class="doc-section" id="vertical-settle" data-doc="vertical-settle--ledge-hop---fun_801d1ba0--fun_801d1878" data-doc-sub="floor-height-two-models">
-  <h2 id="floor-height-two-models">Height: two floor models</h2>
-  <p>The walk controller only writes X and Z. After it commits, a second controller re-samples the floor under the new position and glides Y toward it, 12 units a vsync; a third probes ahead along the last step and starts a scripted hop when the floor rises a ledge. The glide runs under a script's movement lock too, so a player a cutscene walks up a stair climbs it the same way.</p>
+<section class="doc-section" id="vertical-settle" data-doc="vertical-settle--ledge-hop---fun_801d1ba0--fun_801d1878" data-doc-sub="floor-height">
+  <h2 id="floor-height-two-models">Floor height</h2>
+  <p>The walk controller writes only X and Z. Afterwards a second controller samples the floor under the new position and moves Y toward it, 12 units a vsync. A third checks ahead along the last step and starts a hop when the floor rises by a ledge. The height also follows the floor while a script moves the player.</p>
+  <p>There are two height models, selected per tile:</p>
   <table class="data-table">
     <thead><tr><th>Tile word bit <code>0x800</code></th><th>Model</th><th>Used for</th></tr></thead>
     <tbody>
@@ -241,12 +229,12 @@
       <tr><td>set</td><td><strong>Elevation override</strong>: flat mean of the four corner tiers plus the tile's kind-2 record (&minus;32 per whole-tile step, &minus;16 per sub-cell step). No interpolation</td><td>ramps and staircases</td></tr>
     </tbody>
   </table>
-  <p id="floor-two-models">The kind-2 record <em>replaces</em> the bilinear branch; it is not a fast path on top of it. Rim Elm's shore ramps sit on sea-level nibbles and hold their whole elevation in kind-2 records; interpolating their nibbles walks the player under the drawn stairs.</p>
+  <p id="floor-two-models">The kind-2 record replaces the bilinear result rather than adding to it. Rim Elm's shore ramps, for example, have sea-level nibbles and hold their whole elevation in kind-2 records, so interpolating their nibbles would put the player under the drawn stairs.</p>
 </section>
 
 <section class="doc-section" id="hop-arc" data-doc="-">
-  <h2>The ledge hop is its own little machine</h2>
-  <p>When the floor ahead rises a ledge, the walk does not climb it: a setup routine spawns two helper actors, raises the movement lock and hands the player to an arc controller with its own cursor, separate from the clip system.</p>
+  <h2>Ledge hop</h2>
+  <p>When the floor ahead rises by a ledge, a setup routine spawns two helper actors, sets the movement lock and passes the player to an arc controller that has its own cursor, separate from the clip system.</p>
   <figure class="diagram dg-fit">
     <svg viewBox="0 0 860 200" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="Ledge hop in three stages over a side view of a step. Setup spawns the helpers, raises the movement lock, sets the take-off clip and plays the jump sound. Flight: the arc helper carries the player along a curve from the lower floor and seats it exactly on the landing; the clip changes when the cursor crosses 0x10. Recovery: six more frames on the landing clip, then at cursor 0x16 the walk clip returns, the landing sound plays and the lock is released.">
       <defs><marker id="fl-hop-arrow" class="dg-arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0,0 L10,5 L0,10 z"/></marker></defs>
@@ -272,44 +260,42 @@
       <text class="dg-sub" x="755" y="76">lock off</text>
       <path class="dg-edge" d="M640 57 L668 57" marker-end="url(#fl-hop-arrow)"/>
     </svg>
-    <figcaption>The arc seats the player <em>exactly</em> on the landing point before recovery begins, so a hop never leaves a rounding error for the walk to inherit.</figcaption>
+    <figcaption>The arc places the player on the landing point before recovery begins, so no rounding error remains after a hop.</figcaption>
   </figure>
   <ul class="bullets">
-    <li><strong>The probe looks along the last step.</strong> The settle controller keeps the direction of the last committed step in two globals; the hop probe samples the floor a step ahead in that direction and posts the hop only when the rise is a ledge.</li>
-    <li><strong>The lock is the same bit a cutscene holds,</strong> which is why the pad opens no menu in mid-air. The take-off also raises the flag that hides the player's ground shadow (<a href="renderer.html#battle-draw">renderer</a>).</li>
-    <li><strong>Retail never tests the landing.</strong> The probe checks the wall bits along the way, but nothing checks the cell the arc sets the player down in. A hop into an open sub-cell that is walled on every side leaves the player where all four directions are refused, and with no step committed the probe never runs again - one diagonal step-up in <code>jouind</code> lands exactly so. The port's landing guard refuses such a hop; it is an enhancement, on by default and off in the retail-faithful mode.</li>
+    <li>The height controller keeps the direction of the last completed step in two globals. The probe samples the floor a step ahead in that direction and starts a hop only when the rise is a ledge.</li>
+    <li>The movement lock is the bit that a cutscene uses, so the menu cannot be opened during a hop. The take-off also sets the flag that hides the player's ground shadow (<a href="renderer.html#battle-draw">renderer</a>).</li>
+    <li>Retail checks the wall bits along the way but not the cell where the hop lands. A hop into an open sub-cell that is walled on every side traps the player, because no step completes and the probe never runs again. One diagonal step-up in <code>jouind</code> does this. The port refuses such a hop; this landing guard is on by default and off in the retail-faithful mode.</li>
   </ul>
 </section>
 
 <section class="doc-section" id="touch-interact" data-doc="field-vm-actor-placement--motion-opcodes">
   <h2>Touching and talking</h2>
-  <p>Collision asks two questions at once: is there a wall, and is there somebody. Before the wall probes, each step tests three points against every other actor - a wider sweep than the wall edge, 64 units ahead and 32 to either side, because actors block with a body box. The same step then decides whether the contact means anything.</p>
+  <p>Each step also tests for other actors. Before the wall probes, three points are checked against every actor, 64 units ahead and 32 to either side. The table shows what a contact does.</p>
   <div class="table-wrap">
   <table class="data-table">
     <thead><tr><th>Contact</th><th>Needs a press?</th><th>What happens</th></tr></thead>
     <tbody>
-      <tr><td>Walking into a static prop of the touch class</td><td>no</td><td>The prop's event is posted on the spot, on every contact step</td></tr>
-      <tr><td>Anything else - an NPC, a cupboard, a sign</td><td>yes, a fresh press of the interact button</td><td>One probe at a single point 64 units ahead in the facing's 45-degree sector, box-tested against the whole actor list</td></tr>
+      <tr><td>Walking into a static prop of the touch class</td><td>no</td><td>The prop's event is posted on every contact step</td></tr>
+      <tr><td>Anything else (an NPC, a cupboard, a sign)</td><td>yes, a fresh press of the interact button</td><td>One probe at a single point 64 units ahead in the facing's 45-degree sector, box-tested against the whole actor list</td></tr>
     </tbody>
   </table>
   </div>
   <ul class="bullets">
-    <li><strong>Talking is not an opcode.</strong> A talk is this button probe posting an event to the actor it found; the actor's own script takes it from there (<a href="script-vm.html">script VM</a>).</li>
-    <li><strong>The event goes to the last actor hit, not the first.</strong> The list walk has no early exit and overwrites the partner pointer on every box hit. Scene init appends story actors before placed props, so a point inside both an NPC's box and a prop's box is delivered to the prop. It is an oversight a port has to keep to match which thing answers.</li>
-    <li><strong>A touch runs its first slice in the pass that posted it.</strong> The player ticks ahead of every placed object, so the touched object's record runs later in the same pass, and a record that only pushes back and ends clears the lock before the next step. Sliding along a door the player brushes, such as Rim Elm's at tile <code>(22, 18)</code>, keeps full walking speed.</li>
-    <li><strong>The partner is the stand-in, the speaker turns at the line.</strong> The touch turns Vahn toward the actor the probe landed in, which for a stand-in is the stand-in&rsquo;s own spot. The speaker turns toward Vahn only when its record reaches a line, after any ops it runs first: at the casino ticket counter the clerk beside the speaker turns for 21 vsyncs before the speaker snaps round with the box.</li>
-    <li><strong>Spawn order decides a turn&rsquo;s first frame.</strong> A placement turns itself, in its own tick, and placements tick in spawn order. A talk that turns a placement spawned before the speaker has already passed it this frame, so the turn starts next frame and ends ahead of the speaker&rsquo;s next step.</li>
-    <li><strong>The release hold blocks talking too.</strong> The probe lives in the pad controller, which the <a href="field-locomotion-internals.html#release-hold">release hold</a> switches off: for 16 frames after a record lets Vahn go, a Cross talks to no one.</li>
-    <li><strong>All of it is off while the player is engaged</strong> - the same flag that gates movement - or while a dialog owns field control.</li>
+    <li>A talk starts when this probe posts an event to the actor it found. The actor's own script does the rest (<a href="script-vm.html">script VM</a>).</li>
+    <li>The event goes to the last actor hit, because the list walk does not stop early. Scene init adds story actors before placed props, so a point inside both an NPC's box and a prop's box goes to the prop. A port has to keep this order to match which object responds.</li>
+    <li>The touched object's record runs its first slice in the same pass, because the player ticks ahead of every placed object. A record that only pushes back and ends clears the lock before the next step, so sliding along such a door does not slow the player.</li>
+    <li>The touch turns the player toward the actor that was hit. The speaker turns toward the player only when its record reaches a line of text.</li>
+    <li>Placements tick in spawn order, so a talk that turns a placement spawned before the speaker starts that turn on the next frame.</li>
+    <li>The probe is disabled while a script or a dialog has control of the player, and for 16 frames after a record releases the player (<a href="field-locomotion-internals.html#release-hold">release hold</a>).</li>
   </ul>
-  <p><strong>Two prop classes on one authored bit.</strong> Pressing the action button runs a separate probe: a radius-64 compass point in the facing sector against a &plusmn;72 NPC box. A hit engages the NPC's script and turns the player toward it. Props divide into two classes on one authored bit: doors open on body contact, cupboards (which run <code>31 1E</code> in their spawn prologue) only on the button.</p>
-  <p>The spawn prologue is a real run of the script, so its class bits land in order: a door may raise the pass-through bit and drop it again on the arm its <a href="../reference/glossary.html#t-story-flag">story flags</a> pick. Biron Monastery&rsquo;s airtight-chamber door does exactly that until its lever is pulled, and the wing beyond the hall is an airlock: the hall door shuts the wing&rsquo;s south door as the party walks in, and the wing&rsquo;s switch opens it and shuts the hall door behind.</p>
-  <p>Which sub-step of a walking frame touches a door, and the film of Mei&rsquo;s house that pins it, is on the internals page: <a href="field-locomotion-internals.html#touch-probe-order">a door is touched from where the sub-step starts</a>.</p>
+  <p>Props fall into two classes, set by one bit in their spawn section. Doors respond to body contact. Cupboards, which run <code>31 1E</code> in their spawn section, respond only to the button. The button probe uses a radius-64 point in the facing sector against a &plusmn;72 box around an NPC.</p>
+  <p>The spawn section is an ordinary run of the script, so a door's class bits can depend on <a href="../reference/glossary.html#t-story-flag">story flags</a>. Examples, and the sub-step at which a door is touched, are on <a href="field-locomotion-internals.html#touch-cases">internals</a>.</p>
 </section>
 
-<section class="doc-section" id="trigger-block" data-doc="intra-scene-doorways---the-walk-touch-teleport-family" data-doc-sub="trigger-block-0x10000---four-kind-sub-tables">
-  <h2>Triggers: doors, beats and teleports</h2>
-  <p>Crossing onto a new tile (<code>tile = (world &minus; 0x40) &gt;&gt; 7</code>, compared against last frame's) looks the tile up in the trigger block. Scene entry marks the compare stale, so the arrival tile fires on the first tick.</p>
+<section class="doc-section" id="trigger-block" data-doc="doorways" data-doc-sub="trigger-block-0x10000---four-kind-sub-tables">
+  <h2>Triggers</h2>
+  <p>When the player enters a new tile (<code>tile = (world &minus; 0x40) &gt;&gt; 7</code>, compared against last frame's), the game looks the tile up in the trigger block. Scene entry clears the stored tile, so the arrival tile is looked up on the first tick.</p>
   <table class="data-table">
     <thead><tr><th>Kind</th><th>Record</th><th>What it does</th></tr></thead>
     <tbody>
@@ -320,73 +306,72 @@
       <tr><td><code>3</code></td><td><code>[x0][z0][x1][z1][type]</code>, 8 bytes</td><td>Region boxes: camera zones, encounter regions</td></tr>
     </tbody>
   </table>
-  <p>A crossing made while a script holds the player - a cutscene, a conversation, a helper record - is <strong>spent, not deferred</strong>: the tile is stored and nothing is looked up. Deferring it instead fired the landing pad of <code>rugi</code>'s warp pair on the first free frame and bounced the player between the two pads forever.</p>
-  <p><strong>A record a script spawns takes the player over at once.</strong> The spawn adds the new record's share to the script runner's count before the spawning script ends, so the player is never released between the two and a crossing in that frame is spent too. Biron's hall door back from West Voz seats the player on the tile of the very beat it spawns (Gala running ahead to the Mist); counted from the record's first step instead, the crossing spawned the beat a second time and both copies played at once.</p>
-  <p>A beat that should play once <strong>self-latches</strong>: its script sets the very flag its gate lists, so it runs on the crossing that finds the flag clear and blocks itself afterwards. The gate bitmap is the field VM's own <a href="script-vm.html#default-route">story-flag bank</a>, so a set is visible to the next record immediately.</p>
-  <h3 id="doorways">Walking into a house</h3>
-  <p>A town house is <strong>not</strong> a scene change: the interior is a sub-area of the same 128&times;128 grid parked in an unused corner, and the door repositions the player. Two door mechanisms exist, and one house can use one of each.</p>
+  <p>A crossing made while a script holds the player is discarded, not deferred. The new tile is stored and nothing is looked up. A record spawned by a script counts as running before the spawning script ends, so the player is not released between the two.</p>
+  <p>A record that should run once sets the flag that its own gate tests. It runs on the crossing that finds the flag clear and blocks itself afterwards. The gates use the field VM's <a href="script-vm.html#default-route">story-flag bank</a>, so a change is visible to the next record immediately.</p>
+  <h3 id="doorways">Doorways</h3>
+  <p>A town house is part of the same 128&times;128 grid as the street, placed in an unused corner, and its door moves the player there without a scene change. There are two door mechanisms, and one house can use one of each.</p>
   <table class="data-table">
-    <thead><tr><th>Class</th><th>Mechanism</th><th>Lives in</th></tr></thead>
+    <thead><tr><th>Class</th><th>Mechanism</th><th>Stored in</th></tr></thead>
     <tbody>
       <tr><td>Script door</td><td>A gate-0 bind whose record moves the player channel <code>0xF8</code> on contact - instant teleport (<code>A3 F8</code>), teleport + move clip (<code>CC F8 51</code>) or an animated walk to a tile (<code>C7 F8</code>)</td><td>MAN partition 0</td></tr>
       <tr><td>Map door</td><td>A kind-0 teleport tile: no object, no script, no name</td><td><code>.MAP</code> trigger block</td></tr>
     </tbody>
   </table>
-  <p>Map doors are the larger class, and a MAN-only census cannot see them. Vahn's house is the mixed case: script door in, map door out.</p>
-  <p><strong>A door teleport re-centres the placed-object window.</strong> The sub-area sweep keeps a list of the window-owned placements around the camera&rsquo;s latched region box, and only a re-centre rebuilds it.</p>
-  <p>A script door&rsquo;s player arm (<code>0x23</code> or <code>4C 51</code> aimed at the player) calls the re-centre on the landing tile, as do the kind-0 warp landing and the leader swap. Without it, leaving a house keeps the interior&rsquo;s box and the street&rsquo;s window-owned scenery stays hidden until something else re-centres.</p>
-  <p>The port re-centres from the same arms: a door&rsquo;s contact runs the door&rsquo;s own record, whose jump goes through the player arm.</p>
-  <p id="the-timed-kind-0-warp"><strong>A map door also cuts the camera.</strong> The kind-0 landing loads the camera block of the region the player lands in and copies its shot straight into the camera, under the fade, so the view never eases across the door. On the Sol Tower stairs (<code>kor3</code>) retail lands on the upper flight&rsquo;s fixed shot the frame the player is seated, and the port runs the same load and snap on the landing rather than keeping the lower flight&rsquo;s block and swinging its yaw round after the fade lifts.</p>
-  <p><strong>The camera lands before the landing tile's record runs.</strong> The landing re-centres, queries the destination's zone, snaps the camera and clamps the focus, and only then runs the landing tile's walk-on record, so a beat the landing spawns starts on the destination's camera block. Drake Castle's door out of the hall lands on the walk-on row of Noa's market beat; composed from the hall's block, the beat glided to the hall's shot. The port runs the queued zone load under the beat's scripted shot as well.</p>
-  <h3 id="door-and-room-reference">Door and room mechanics, case by case</h3>
-  <p>Four more mechanisms hang off a door or a landing. Each is worked through on the internals page, with the scenes that show it and what the port does:</p>
+  <p>Map doors are the more common kind, and a census of MAN scripts does not find them. Vahn's house has a script door in and a map door out.</p>
+  <p>A door teleport also does two other things:</p>
   <ul class="bullets">
-    <li><a href="field-locomotion-internals.html#room-mask">The room you landed in, not the tile you stand on</a>: the mask a scene&rsquo;s system script picks the current room from is written only when the player lands somewhere, never by a walk, which is what keeps overlapping rooms apart.</li>
-    <li><a href="field-locomotion-internals.html#prop-door-rides">Prop-door rides: lifts and swinging doors</a>: every door bound to an object rides on its own record, which runs both doors, both walks and the jump between them, and can move an NPC standing beside it.</li>
-    <li><a href="field-locomotion-internals.html#one-actor-per-object">One actor per bound object</a>: two objects whose key tiles name the same record are two actors running one script under one id.</li>
-    <li><a href="field-locomotion-internals.html#talk-proxies">Talking through a stand-in</a>: an undrawn placement, or a shop counter, answers for a speaker the talk probe cannot reach.</li>
+    <li>It re-centres the placed-object window. The game keeps a list of the placements around the camera&rsquo;s current region box and rebuilds it only on a re-centre. Without one, the scenery outside would stay hidden after leaving a house. A script door&rsquo;s player instruction (<code>0x23</code> or <code>4C 51</code> aimed at the player) re-centres on the landing tile, as do the kind-0 warp and the leader swap. The port re-centres from the same places.</li>
+    <li id="the-timed-kind-0-warp">It cuts the camera. The kind-0 landing loads the camera block of the region the player lands in and copies its shot into the camera during the fade. The camera is placed before the landing tile's record runs, so an event there starts from the destination's camera block. The port does the same.</li>
+  </ul>
+  <h3 id="door-and-room-reference">Door and room details</h3>
+  <p>The internals page covers the following mechanisms, with the scenes that use them:</p>
+  <ul class="bullets">
+    <li><a href="field-locomotion-internals.html#room-mask">Current room</a>: a scene&rsquo;s system script reads the current room from a mask that is written only when the player lands somewhere, so overlapping rooms stay separate.</li>
+    <li><a href="field-locomotion-internals.html#prop-door-rides">Lifts and swinging doors</a>: a door bound to an object runs its own record, which can move the player, both doors and an NPC beside it.</li>
+    <li><a href="field-locomotion-internals.html#one-actor-per-object">Objects that share a record</a>: two objects whose key tiles name the same record are two actors running one script under one id.</li>
+    <li><a href="field-locomotion-internals.html#talk-proxies">Talking across a counter</a>: an undrawn placement, or a shop counter, responds for a speaker that the talk probe cannot reach.</li>
+    <li><a href="field-locomotion-internals.html#door-cases">Case notes</a> on warps, crossings and door cameras.</li>
   </ul>
 </section>
 
 <section class="doc-section" id="spawn-seat" data-doc="spawn-position-on-scene-entry">
-  <h2>Where you stand when a scene starts</h2>
-  <p>The locomotion controller never places the player. The scene initializer does, and it picks between two behaviours from a one-shot word the <em>departing</em> mode leaves behind and the initializer clears on its way out.</p>
+  <h2>Starting position in a scene</h2>
+  <p>The scene initializer places the player. It chooses between two behaviours from a one-shot word that the previous mode sets and the initializer clears.</p>
   <div class="table-wrap">
   <table class="data-table">
     <thead><tr><th>Entry word</th><th>Meaning</th><th>Reached by</th></tr></thead>
     <tbody>
-      <tr><td>0</td><td><strong>Cold</strong>: a fresh player actor, seated on the destination's entry coordinates</td><td>every door, New Game, movie exits that name a scene</td></tr>
+      <tr><td>0</td><td><strong>Cold</strong>: a new player actor, placed on the destination's entry coordinates</td><td>every door, New Game, movie exits that name a scene</td></tr>
       <tr><td>2</td><td><strong>Warp</strong>: the existing actor reused, standing where the party left</td><td>the return from a battle, a minigame or a resumed movie</td></tr>
-      <tr><td>1</td><td>transient - renormalised to 2 before the initializer runs</td><td>the mode-transition pass on the way out of the field, which also snapshots the player's X and Z</td></tr>
+      <tr><td>1</td><td>temporary; changed to 2 before the initializer runs</td><td>the mode transition out of the field, which also stores the player's X and Z</td></tr>
     </tbody>
   </table>
   </div>
-  <p>Retail never enters a scene without a door operand, but the port's scene picker can. A picker entry tries three sources in order:</p>
+  <p>Retail always enters a scene with a door's coordinates, but the port's scene picker has none. It tries three sources in order:</p>
   <ol class="bullets">
-    <li><strong>The scene&rsquo;s door arrivals</strong> - where other scenes&rsquo; scene-change ops land the party, an overworld&rsquo;s object-bound town mouths included (<a href="engine.html#browser-host">engine</a>). An arrival on a door frame or trigger tile steps to the nearest whole standable tile, at its centre, so a picked Zeto&rsquo;s Dungeon (<code>garmel</code>) starts one tile inside the hall rather than on the path behind its exit.</li>
-    <li><strong>A seat the scene's own scripts give the hero,</strong> for a scene no door seats. The ending&rsquo;s Rim Elm, <code>town0e</code>, seats where its epilogue stands him.</li>
-    <li><strong>A synthesised seat,</strong> only when none qualifies: retail's own fallback coordinate when it is standable, inside the scene's main walkable region and not on a teleport pad; otherwise a door-arrival anchor, then the region's centroid.</li>
+    <li>The scene&rsquo;s door arrivals: the places where other scenes&rsquo; scene-change ops put the party, including an overworld&rsquo;s town entrances (<a href="engine.html#browser-host">engine</a>). An arrival on a door frame or trigger tile moves to the centre of the nearest standable tile.</li>
+    <li>A position that the scene's own scripts give the hero, for a scene that no door leads to.</li>
+    <li>A computed position, only when the first two fail: retail's own fallback coordinate when it is standable, inside the scene's main walkable region and not on a teleport pad; otherwise a door-arrival anchor, then the region's centroid.</li>
   </ol>
   <ul class="bullets">
-    <li><strong>The main region is not simply the largest.</strong> On the three kingdom maps the collision grid leaves the sea open - the coast is a closed wall ring and retail only arrives by door onto land - and the sea is about four times the continent. The rule excludes a region that reaches three or more map edges, which is exactly those three seas.</li>
-    <li><strong>A door arrival is never nudged.</strong> A standable tile is taken exactly as given, so every authored arrival lands byte-exact on its operand; only a derived tile the grid does not cover is moved to the nearest open sub-cell.</li>
+    <li>The main region is not always the largest one. On the three kingdom maps the collision grid leaves the sea open, and the sea is about four times the size of the continent. The rule therefore excludes a region that reaches three or more map edges, which matches only those three seas.</li>
+    <li>A door arrival on a standable tile is used unchanged, so every authored arrival lands byte-exact on its operand. Only a computed tile that the grid does not cover is moved to the nearest open sub-cell.</li>
   </ul>
 </section>
 
 <section class="doc-section" id="post-load-hold" data-doc="-">
-  <h2>When the pad comes back: holds and fades</h2>
-  <p>A scene does not hand you the controller the frame it appears. Retail has one pad-hold word, <code>_DAT_8007B6B4</code>, that the player's tick drains by the frame step and tests before it reads the pad; while it is non-zero the player stands idle, no encounter is rolled and the party HUD stays in its entry arm. Several routines write it, and two of them are on every route through the field.</p>
-  <p>Three effects of it are ones a player meets. The <a href="field-locomotion-internals.html#post-load-hold">post-load hold</a> keeps the pad off for <code>0x28</code> vsyncs after every map install - a door, a save load and a return from battle alike. The entry fade brings the scene up out of black under that hold. The <a href="field-locomotion-internals.html#release-hold">conversation release hold</a> keeps the pad off for <code>0x10</code> after a dialogue closes, which is why mashing Cross through the last page of a conversation does not re-open it.</p>
-  <p>The internals page traces each one: the routine that stores it, the capture it was read off, how the party readout waits on it, and how the port seats it.</p>
+  <h2>Pad holds after a load or a talk</h2>
+  <p>The player cannot move on the first frame of a scene. The word <code>_DAT_8007B6B4</code> counts down by the frame step in the player's tick. While it is non-zero the player stands idle, no encounter is rolled and the party HUD stays in its entry state. Several routines set it.</p>
+  <p>The <a href="field-locomotion-internals.html#post-load-hold">post-load hold</a> blocks the pad for <code>0x28</code> vsyncs after every map install, whether from a door, a save load or a return from battle, and the fade in from black plays during it. The <a href="field-locomotion-internals.html#release-hold">conversation release hold</a> blocks the pad for <code>0x10</code> after a dialogue closes, so pressing Cross quickly through the last page does not start the conversation again.</p>
 </section>
 
 <section class="doc-section" id="npc-motion" data-doc="npc-initial-facing,npc-dynamic-facing,npc-glide-speed">
-  <h2>NPCs: facing and glide speed</h2>
+  <h2>NPC facing and speed</h2>
   <h3 id="npc-initial-facing">Initial facing</h3>
-  <p>The placement record has no facing byte. At spawn the installer pre-runs the record's leading ops (a <code>0x24</code> / <code>0x25</code> marker up to the first <code>0x21</code>), and two of them write the heading from the 8-direction LUT at SCUS <code>0x80073F04</code>: the NPC move-to-tile op <code>4C 51</code> (operand +3, low nibble) and op <code>0x38</code>'s simple path. Town prologues route that leg through story-flag tests, so the fall-through branch is the fresh-game facing. Rim Elm's side-by-side villagers at tiles (29,22) / (30,22) derive indices 6 and 2 - they face each other.</p>
+  <p>The placement record has no facing byte. At spawn the loader runs the record's leading ops (a <code>0x24</code> / <code>0x25</code> marker up to the first <code>0x21</code>), and two of them write the heading from the 8-direction LUT at SCUS <code>0x80073F04</code>: the NPC move-to-tile op <code>4C 51</code> (operand +3, low nibble) and op <code>0x38</code>'s simple path. Town spawn sections choose between them with story-flag tests, so the fall-through branch is the new-game facing. Rim Elm's side-by-side villagers at tiles (29,22) / (30,22), for example, get indices 6 and 2 and face each other.</p>
   <p>Heading space: retail <code>0</code> = Z&minus;, <code>0x400</code> = X&minus;, <code>0x800</code> = Z+, <code>0xC00</code> = X+. After spawn, walking snaps the heading and the rotate ops ramp it; the last writer in the frame draws (<a href="motion-vm.html#facing">motion VM</a>).</p>
   <h3 id="npc-glide-speed">Glide speed</h3>
-  <p>An NPC's pace is not the player's walk step - the walk kernel never reads the speed multiplier. Both NPC walk kernels carry the base step in the <strong>walk op's own operands</strong>, on the ladder <code>numerator &gt;&gt; (2 + bits)</code> units per vsync.</p>
+  <p>An NPC's speed is unrelated to the player's, and the walk kernel does not read the speed multiplier. Both NPC walk kernels take the base step from the walk op's own operands, as <code>numerator &gt;&gt; (2 + bits)</code> units per vsync.</p>
   <table class="data-table">
     <thead><tr><th>Op</th><th>Where <code>bits</code> lives</th><th>Numerator</th></tr></thead>
     <tbody>
@@ -397,13 +382,13 @@
       <tr><td>motion-stream <code>06 / 18</code></td><td>4-bit selector over the operands' high bits</td><td><code>0x80</code></td></tr>
     </tbody>
   </table>
-  <p>Base steps run 32 / 16 / 8 / 4 / 2 / 1 for <code>bits</code> 0..5. There is no synthesised motion bytecode: the field VM parks the op's address on the actor and the walk kernel reads the record bytes in place each frame.</p>
+  <p>Base steps run 32 / 16 / 8 / 4 / 2 / 1 for <code>bits</code> 0..5. The field VM stores the op's address on the actor and the walk kernel reads the record bytes in place each frame.</p>
 </section>
 
 <section class="doc-section" id="smooth-actors" data-doc="smooth-field-actors-enhancement">
-  <h2>Smooth field actors: walkers drawn every vsync</h2>
-  <p>The original moves a scripted walker, an NPC on its rounds and every character&rsquo;s walk animation once a game frame, and a frame lasts two to four vsyncs. So in a cutscene the walkers step and hold: in Hunter&rsquo;s Spring an emulator film of the original shows each hunter moving 4 units every second vsync and turning a quarter turn in one frame, and the port&rsquo;s first-visit choreography, running at three and four vsyncs a frame, moved them 12 to 16 units at a time.</p>
-  <p>The port&rsquo;s default draws them one game frame behind, a vsync further along each vsync, the way the smooth camera draws a stepped camera move. The player, the NPCs and props, their turns and the player&rsquo;s pose all ride the same phase, and a follow camera centred on the player follows the drawn player, so a walked player holds its place on screen. A warp, a half turn or a scene change draws at once, and the player walking freely, which already moves every vsync, draws as it stands.</p>
+  <h2>Smooth field actors (enhancement)</h2>
+  <p>The original moves scripted walkers, NPCs and walk animations once a game frame, and a frame lasts two to four vsyncs, so the movement is visibly stepped.</p>
+  <p>By default the port draws these actors one game frame behind and moves them a little further on each vsync, as the smooth camera does for camera moves. The player, the NPCs and props, their turns and the player&rsquo;s pose use the same timing, and a follow camera centred on the player follows the drawn player. A warp, a half turn or a scene change is drawn at once. The player walking freely already moves every vsync and is drawn in place.</p>
   <figure class="diagram">
     <svg viewBox="0 0 860 270" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="A walker's position over nine vsyncs at three vsyncs a game frame. The stored position, what the game holds, jumps 12 units when each frame opens and holds for the two vsyncs between: 12, then 24, then 36. The drawn position starts where the last frame closed and moves 4 units every vsync, 0, 4, 8, 12 and so on, so it reaches each stored value one game frame later and never holds.">
       <defs><marker id="fl-smooth-arrow" class="dg-arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0,0 L10,5 L0,10 z"/></marker></defs>
@@ -428,16 +413,15 @@
       <text class="dg-sub" x="440" y="254">vsync (three a game frame)</text>
       <text class="dg-sub" x="40" y="156">12</text><text class="dg-sub" x="40" y="108">24</text><text class="dg-sub" x="40" y="60">36</text>
     </svg>
-    <figcaption>One walker at three vsyncs a frame. The game stores a 12-unit step as each frame opens and holds it (grey); the drawn body (accent) starts where the last frame closed and covers the step a third at a time, so it arrives one frame late and never stands still. The animation cursor is drawn the same way, a quarter keyframe at a time. Nothing the game reads moves: only the picture does.</figcaption>
+    <figcaption>One walker at three vsyncs a frame. The game stores a 12-unit step at the start of each frame and holds it (grey). The drawn body (accent) covers that step a third at a time and arrives one frame later. The animation cursor is drawn the same way, a quarter keyframe at a time. The game's own state is unchanged.</figcaption>
   </figure>
-  <p>It is presentation-only: with it on and off, the intro stores the same bodies, camera and random stream on every vsync. <code>--retail</code> draws the stored bodies, bit for bit.</p>
-  <p>A walker&rsquo;s legs follow on the same phase. The original moves an NPC&rsquo;s animation cursor once a frame too, two keyframes at a time at four vsyncs a frame. The port draws the cursor in between, blended a quarter keyframe at a time: a cutscene&rsquo;s walkers, the villagers wandering a town and an NPC&rsquo;s idle loop alike.</p>
-  <p>Each pose in between is one more mesh the window builds once and keeps. The cache now remembers which clip a mesh belongs to, so a villager switching between standing and walking keeps its meshes for both. Rim Elm&rsquo;s cache levels off near 2,400 meshes; past 4,096 the window lets go of clips nobody is playing. The browser page keeps each actor&rsquo;s bones per pose the same way, so a pose it has drawn once costs no second read.</p>
+  <p>This affects only the picture: with it on and off, the intro stores the same bodies, camera and random stream on every vsync. <code>--retail</code> draws the stored bodies, bit for bit.</p>
+  <p>Animation is interpolated in the same way. The original moves an NPC&rsquo;s animation cursor once a frame, two keyframes at a time at four vsyncs a frame, and the port draws the poses in between at a quarter of a keyframe each. The recordings and the mesh cache are described on <a href="field-locomotion-internals.html#smooth-actor-notes">internals</a>.</p>
 </section>
 
 <section class="doc-section" id="action-movement" data-doc="action-movement-enhancement">
-  <h2>Action movement: a platformer body, off by default</h2>
-  <p>Not retail. With <code>WorldToggles::action_movement</code> on, the walk and its settle give way to a fixed-point platformer body from <code>legaia_engine_field::action_movement</code>: momentum, a sprint, a jump and a second jump in the air, a dash, coyote time and a jump buffer, with gravity onto the scene's floor levels. It takes the player only where the walk would have: every pad lock still holds, and doors and touches still fire because the body keeps publishing the position and the pushed direction they read. Off, the walk is byte for byte the retail one.</p>
+  <h2>Action movement (enhancement)</h2>
+  <p>Action movement is an optional feature of the port, off by default. With <code>WorldToggles::action_movement</code> on, the walk and the height controller are replaced by a fixed-point platformer body from <code>legaia_engine_field::action_movement</code>: momentum, a sprint, a jump and a second jump in the air, a dash, coyote time and a jump buffer, with gravity onto the scene's floor levels. Every pad lock still applies, walls still block, and doors and touches still work. With it off, the walk is byte for byte the retail one.</p>
   <figure class="diagram dg-fit">
     <svg viewBox="0 0 860 210" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="Side view of the floor the action body walks. On the left a stair, a rise of up to 48 units, is climbed without jumping. In the middle a ledge taller than a stair refuses the walk; a jump arcs over its lip and lands on top, and a lip within 40 units of the feet is climbed onto in the air. On the right the floor drops by more than 48 units and the body walks off the edge and falls, landing on the lower floor. Walls block in every case.">
       <defs><marker id="fl-act-arrow" class="dg-arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0,0 L10,5 L0,10 z"/></marker></defs>
@@ -455,7 +439,7 @@
       <text class="dg-label" x="710" y="42">drop deeper than a stair</text>
       <text class="dg-sub" x="710" y="60">walk off, fall, land</text>
     </svg>
-    <figcaption>A rise of up to 48 units is a stair; a taller one is a ledge that takes a jump. Plain tiles slope their tiers across the tile, so most tier changes are slopes the body walks; the ledges are the stepped ramp tiles.</figcaption>
+    <figcaption>A rise of up to 48 units is treated as a stair, and a taller one needs a jump. Plain tiles interpolate their tiers, so most height changes are slopes that the body walks up; the ledges are the stepped ramp tiles.</figcaption>
   </figure>
   <table class="data-table">
     <thead><tr><th>Button</th><th>Under action movement</th></tr></thead>
@@ -467,40 +451,41 @@
     </tbody>
   </table>
   <ul class="bullets">
-    <li><strong>Deterministic.</strong> Positions and velocities are integers in 256ths of a unit and directions come off the retail sine table, so one pad stream is one trajectory on every host - the property lockstep play needs.</li>
-    <li><strong>Where to turn it on.</strong> <code>play-window --action-movement</code>, the launcher's Action movement row, or the Action movement box in the play page's Gameplay tweaks panel. Retail-faithful mode holds it off.</li>
+    <li>Positions and velocities are integers in 256ths of a unit, and directions come from the retail sine table. The same pad input therefore gives the same path on every host, which lockstep play needs.</li>
+    <li>It is turned on with <code>play-window --action-movement</code>, the launcher's Action movement row, or the Action movement box in the play page's Gameplay tweaks panel. Retail-faithful mode keeps it off.</li>
   </ul>
 </section>
 
 <section class="doc-section" id="engine-port" data-doc="engine-port">
   <h2>In the port</h2>
   <ul class="bullets">
-    <li><strong>Faithful path.</strong> <code>World::step_field_locomotion</code> rings the held pad around the same eight-direction compass, hands the remapped mask to the wall-slide resolver and walks the result through the same per-axis 2-unit collision with the three-probe edge and the actor boxes. Wall-press captures rest byte-exact. Retail picks its rotation step from scene data; a free-orbiting camera has none, so the port rounds the live camera azimuth to the nearest eighth.</li>
-    <li id="movement-compass-and-precise-movement"><strong>Enhancements.</strong> Free-angle movement (<code>options::precise_movement</code>, default on in both play hosts, off in the <code>World</code> default the oracles and replays run, off under Retail-faithful): continuous azimuth, true 45&deg; diagonals at unit speed, analog stick angle. A vector within 22.5&deg; of an axis goes through retail's wall-slide resolver as that cardinal, so a blocked press skids along the wall and round corners as the eight-way walk does; a diagonal passes through and slides on its free axis. The action button's probe rounds the free heading to the nearest of its eight compass points, where retail's <code>&gt;&gt; 9</code> truncates; a heading a few degrees east of an axis otherwise probes the diagonal beside it and misses the person ahead. <code>--no-edge-collision</code> / <code>--no-solid-npcs</code> fall back to a centre test and walk-through NPCs.</li>
-    <li><strong>Action movement.</strong> <code>WorldToggles::action_movement</code> (<code>--action-movement</code>, default off, off in retail mode) swaps the walk and its settle for a fixed-point platformer body from <code>legaia_engine_field::action_movement</code>: momentum and sprint, Square to jump and jump again in the air, R2 to dash, coyote time and jump buffering, gravity onto the floor levels. Walls still block, and a press into one turns along it through the walk's own wall slide; a stair is climbed, a taller ledge takes a jump; every pad lock still holds the player, and doors and touches still fire.</li>
-    <li><strong>Floor.</strong> <code>World::sample_field_floor_height</code> carries both height models.</li>
-    <li><strong>Run button.</strong> The run mask defaults to the retail <code>Cross | R1</code> plus Square; which key is which pad button is a host binding (<code>legaia-engine config set --binding W=R1</code>).</li>
+    <li><code>World::step_field_locomotion</code> is the faithful path. It rotates the held pad around the same eight-direction compass, passes the remapped mask to the wall-slide resolver and moves the result through the same per-axis 2-unit collision with the three-probe edge and the actor boxes. Wall-press captures match byte for byte.</li>
+    <li id="movement-compass-and-precise-movement">Free-angle movement (<code>options::precise_movement</code>) is on by default in both play hosts, off in the <code>World</code> default that the oracles and replays run, and off under Retail-faithful. It uses the continuous camera angle, true 45&deg; diagonals at unit speed and the analog stick angle. A direction within 22.5&deg; of an axis goes through retail's wall-slide resolver as that cardinal; a diagonal passes through and slides on its free axis. The action button's probe rounds the free heading to the nearest of its eight compass points, where retail's <code>&gt;&gt; 9</code> truncates.</li>
+    <li><code>--no-edge-collision</code> / <code>--no-solid-npcs</code> fall back to a centre test and walk-through NPCs.</li>
+    <li>In action movement, pressing into a wall turns the body along it through the walk's own wall slide.</li>
+    <li><code>World::sample_field_floor_height</code> implements both height models.</li>
+    <li>The run mask defaults to the retail <code>Cross | R1</code> plus Square. Which key is which pad button is a host binding (<code>legaia-engine config set --binding W=R1</code>).</li>
   </ul>
 </section>
 
-<section class="doc-section" id="how-we-know" data-doc="provenance,open">
-  <h2>How we know</h2>
-  <p>The walk is traced from retail&rsquo;s own code and from captures of it running. The controller was found by a write-watchpoint on the player&rsquo;s X and Z, the collision edge is pinned by wall-press captures, and the rest is read from the disassembly of the field overlay and the executable.</p>
-  <p>The <a href="field-locomotion-internals.html#provenance-table">provenance table</a> on the internals page lists each routine and capture with its address, what it proves and the dump it is read from. <a href="field-locomotion-internals.html#ref-open-what-the-port-does-not-model-yet">What the port does not model yet</a> is listed there too.</p>
+<section class="doc-section" id="how-we-know" data-doc="provenance,parts-the-port-does-not-model-yet">
+  <h2>Evidence</h2>
+  <p>The controller was found with a write-watchpoint on the player&rsquo;s X and Z, the collision edge is pinned by wall-press captures, and the rest is read from the disassembly of the field overlay and the executable.</p>
+  <p>The <a href="field-locomotion-internals.html#provenance-table">provenance table</a> lists each routine and capture with its address, what it shows and the dump it is read from. <a href="field-locomotion-internals.html#ref-open-what-the-port-does-not-model-yet">What the port does not model yet</a> is listed on the same page.</p>
   <p class="hint">Full write-up, including the hop-arc controller, the door-swing clip binding, the timed warp and the scripted-scene actor programs: <a href="https://github.com/AndrewAltimit/legend-of-legaia-re/blob/main/docs/subsystems/field-locomotion.md" target="_blank" rel="noopener"><code>docs/subsystems/field-locomotion.md</code></a>.</p>
 </section>
 
-<section class="doc-section" id="details" data-doc="player-actor-fields-used,the-scripted-scene-actor---fun_801d4a60,the-submode-return-state---a-parked-word-nothing-reads">
+<section class="doc-section" id="details" data-doc="player-actor-fields-used,the-scripted-scene-actor---fun_801d4a60,the-submode-return-state">
   <h2>Reference tables</h2>
-  <p>The byte-level reference is on the internals page, one sub-section each:</p>
+  <p>The byte-level reference is on the internals page:</p>
   <ul class="bullets cols-2">
     <li><a href="field-locomotion-internals.html#ref-player-actor-fields">Player actor fields</a></li>
     <li><a href="field-locomotion-internals.html#ref-object-records-and-the-two-spawners">Object records and the two spawners</a></li>
-    <li><a href="field-locomotion-internals.html#ref-scene-entry-which-map-which-script-which">Scene entry: which <code>.MAP</code>, which script, which encounters</a></li>
-    <li><a href="field-locomotion-internals.html#ref-the-scripted-scene-actor">The scripted-scene actor</a></li>
-    <li><a href="field-locomotion-internals.html#ref-the-submode-return-state-a-parked-word-n">The submode return state: a parked word nothing reads</a></li>
-    <li><a href="field-locomotion-internals.html#ref-open-what-the-port-does-not-model-yet">Open: what the port does not model yet</a></li>
-    <li><a href="field-locomotion-internals.html#ref-history-readings-this-page-replaced">History: readings this page replaced</a></li>
+    <li><a href="field-locomotion-internals.html#ref-scene-entry-which-map-which-script-which">Scene entry files</a></li>
+    <li><a href="field-locomotion-internals.html#ref-the-scripted-scene-actor">Scripted-scene actor</a></li>
+    <li><a href="field-locomotion-internals.html#ref-the-submode-return-state-a-parked-word-n">The submode return state</a></li>
+    <li><a href="field-locomotion-internals.html#ref-open-what-the-port-does-not-model-yet">Parts the port does not model yet</a></li>
+    <li><a href="field-locomotion-internals.html#ref-history-readings-this-page-replaced">Superseded readings</a></li>
   </ul>
 </section>
 

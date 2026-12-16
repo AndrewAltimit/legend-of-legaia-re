@@ -25,7 +25,9 @@ flowchart TD
     N --> TAIL["tail: FUN_801D1EC4 tile triggers,<br/>clip pick, FUN_800204F8 bind"]
 ```
 
-### Its gates decide the hop, not the glide
+<a id="its-gates-decide-the-hop-not-the-glide"></a>
+
+### Gates on the hop
 
 The movement-disabled flag `+0x10 & 0x80000` or scratchpad `_DAT_1F800394 & 0x400` (`0x801d1bb4..0x801d1bd8`) sends it to the no-hop arm at `0x801D1CC8`; so does a `+0x9e` other than the grounded `0x10`. That arm promotes a `+0x9e` of `0` to `0x10` (`0x801D1CE8`) and still glides whenever `+0x9e` is `0x10`; any other `+0x9e` (mid-hop, scripted motion) skips the glide too.
 
@@ -64,7 +66,9 @@ Both clear, it samples the floor one delta ahead: the actor is temporarily moved
 
 The landing triple (`x + 3 * s1`, sampled height, `z + 3 * s0`) plus the class goes to `FUN_801d2404`, and `FUN_801d1878` returns `1`. The landing *height* is the sample taken 32 units ahead while the landing *position* is 96 ahead - retail does not re-sample at the far point.
 
-### The two wall probes do not by themselves stop a hop into a wall
+<a id="the-two-wall-probes-do-not-by-themselves-stop-a-hop-into-a-wall"></a>
+
+### Wall probes before a hop
 
 They refuse only once a probe crosses into the wall's sub-cell. At `rimelm_wall_press_left` the wall occupies sub-cell column `27`, the walk rests the player at `1838`, and both forward probes still read the open column `28` from anywhere at `1892` or beyond.
 
@@ -130,11 +134,15 @@ Both ticks are template words invoked by the actor-list walk; neither has a call
 
 The cursor store sits in a branch delay slot (`sh a0, 0x9c(s0)` at `0x801D233C`) and no arm clamps it; a saturated cursor could never reach `+0x9e + 6` and the hop would hold the lock forever. A hop is 16 frames of arc plus six of recovery, with the player unable to steer throughout.
 
-### Two more entries share the arithmetic
+<a id="two-more-entries-share-the-arithmetic"></a>
+
+### Related entries
 
 `FUN_801d5780` is the four-argument standalone form (start point from the `a0` actor, no paired helper, no lock). `FUN_801d25ec` inlines that body and chains an **emitter** record from template `0x801F22AC` carrying the caller's encounter-record pointer at `+0x94`, asset pointer at `+0x74`, class byte at `+0x5C`, the raw frame count at `+0x9E` and an `owner == player` flag at `+0x50`; if that allocation fails it sets tear-down bit `8` on the arc helper and abandons the spawn.
 
-### `FUN_801d5780` is dead code in the retail image
+<a id="fun_801d5780-is-dead-code-in-the-retail-image"></a>
+
+### `FUN_801d5780`
 
 It has no reference of any form - `jal`, `j` or literal word - in `SCUS_942.54`, any base-mapped overlay image, or any extracted PROT entry, and none of the three templates names it. `FUN_801d2404` and `FUN_801d25ec` are each found by `jal` and `FUN_801d2298` as a table word at `0x801F229C`, which makes the zero a real one.
 
@@ -144,7 +152,9 @@ The bytes are a complete routine (file `0x6F68`, opening `addiu sp, sp, -0x28`, 
 
 `World::step_field_vertical` (`FUN_801d1ba0`) runs in the field frame tick after `step_field_locomotion`. The movement lock, an input-owning dialogue and the warp pair withhold the hop but not the glide; the tail is `World::field_settle_clip_tail`, which also runs through a hop in flight. It calls `World::try_field_ledge_hop` (`FUN_801d1878`), which starts the hop through `World::start_field_ledge_hop` (`FUN_801d2404`). The step-delta pair is `World::locomotion.step_delta`.
 
-### Retail does not test the landing
+<a id="retail-does-not-test-the-landing"></a>
+
+### Landing test
 
 `FUN_801d1878` checks the wall bits at `2s` and `3s` and clears the same two points through the actor sweep `FUN_801cfc40`; `FUN_801d2404` builds the arc and `FUN_801d5c08` writes the Bezier (`jal 0x801e45bc`) into the player's `+0x14..+0x18` with no other call. So a hop whose landing sub-cell is open but walled in can set the player where the leading-edge probes refuse all four directions, and with no committed step the classifier never runs again. A diagonal step-up hop in `jouind` lands at `(2880, 2886)`, the corner of a raised 4 x 3 sub-cell pocket, exactly so. The port's `WorldToggles::hop_landing_guard` (an enhancement, on by default, off under `pin_retail`) refuses such a hop; with it off the hop flies as retail's does.
 
@@ -152,8 +162,8 @@ The arc family lives in [`legaia_engine_vm::field_ledge_hop_arc`](../../../crate
 
 Deliberate differences:
 
-- **The glide is the hosts' height law, not a bare `World`'s.** Both play hosts raise `World::locomotion.vertical_settle` beside `World::locomotion.follow_terrain_height`, and the glide then owns the footing: the committed-step snap stands aside. With the snap alone Y lands on the floor sample at each committed step; with neither set Y is untouched, which is what the locomotion oracles pin. The hop classifier therefore cannot read `World::world_y` as retail's `+0x16` unconditionally. `World::field_actor_footing` supplies the baseline: `world_y` when either height controller runs, and the floor sampled under the actor otherwise (the value retail's glide converges to).
-- **A carried player glides too.** The walk kernel `FUN_8003774C` stores `+0x14` and `+0x18` and never `+0x16` (grade: disassembly), so a player a script walks (op `0x47`'s walk-to-tile, the `0x37` / `0x41` compass legs) climbs by the settle, which runs under the movement lock. `tower_field_walk`'s film reads it: a carried stair step goes `-32, -8, 0` a pass on both sides (grade: capture). The port's walker legs leave Y to the glide when it runs (`World::snap_player_y_unless_settling`). Op `0x23`'s seat is different: it samples the floor itself (`jal 0x80019278`, `sh v0, 0x16(s5)` at `0x801DEC60`) unless the actor carries `0x20000000` or neither `0x20200` nor `0x8007B6A8` is set; the port snaps there on every seat.
+- The glide is the hosts' height law, not a bare `World`'s. Both play hosts raise `World::locomotion.vertical_settle` beside `World::locomotion.follow_terrain_height`, and the glide then owns the footing: the committed-step snap stands aside. With the snap alone Y lands on the floor sample at each committed step; with neither set Y is untouched, which is what the locomotion oracles pin. The hop classifier therefore cannot read `World::world_y` as retail's `+0x16` unconditionally. `World::field_actor_footing` supplies the baseline: `world_y` when either height controller runs, and the floor sampled under the actor otherwise (the value retail's glide converges to).
+- A carried player glides too. The walk kernel `FUN_8003774C` stores `+0x14` and `+0x18` and never `+0x16` (grade: disassembly), so a player a script walks (op `0x47`'s walk-to-tile, the `0x37` / `0x41` compass legs) climbs by the settle, which runs under the movement lock. `tower_field_walk`'s film reads it: a carried stair step goes `-32, -8, 0` a pass on both sides (grade: capture). The port's walker legs leave Y to the glide when it runs (`World::snap_player_y_unless_settling`). Op `0x23`'s seat is different: it samples the floor itself (`jal 0x80019278`, `sh v0, 0x16(s5)` at `0x801DEC60`) unless the actor carries `0x20000000` or neither `0x20200` nor `0x8007B6A8` is set; the port snaps there on every seat.
 - The two forward points are cleared with `World::field_actor_point_blocked`, the single-point shape of the sweep the classifier calls (`0x801D1A8C` / `0x801D1AB0`), not the walk controller's three-point footprint.
 
 Coverage: `engine-core/tests/field_ledge_hop_wired.rs` (the whole flight on a synthetic grid: take-off, peak above both endpoints, exact landing, lock release, reap); `field_ledge_hop_footing.rs` (what the rise is measured from - flat non-zero ground classifies nothing, an authored step does, and a wall press on a non-zero-tier floor starts no hop); disc-gated `field_ledge_hop_disc.rs` (an authored ledge in a real scene's `.MAP`).

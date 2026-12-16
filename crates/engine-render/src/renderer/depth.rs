@@ -40,6 +40,73 @@ pub(super) fn reverse_z(mvp: glam::Mat4) -> glam::Mat4 {
     ) * mvp
 }
 
+/// [`reverse_z`] with the depth row written from the projection itself.
+///
+/// A frame drawn by ordering-table entry keys its primitives on depths a
+/// fraction of an entry apart, whatever draw they belong to, and the shader
+/// reads the projection's `z = a * w + b` back out of each draw's own matrix.
+/// Folded through a camera and a model in `f32`, the forward row stands within
+/// rounding of the `w` row (`a = 1 + 4e-6`), so `w - z` keeps hardly a digit of
+/// `a` and two draws under one camera read it apart by several units of view
+/// depth: the horizon mist of `kor_shade_strike` and the wall behind it, two
+/// matrices over one entry, sorted by that noise. `a` and `b` are the scene
+/// projection's constants (near [`PSX_NEAR`], far
+/// [`SCENE_FAR`]), so every draw that carries them
+/// takes them exactly; a matrix whose row is another's (a pinned bucket, an
+/// orthographic view) keeps the plain fold.
+///
+/// [`PSX_NEAR`]: legaia_engine_camera::projection::PSX_NEAR
+/// [`SCENE_FAR`]: legaia_engine_camera::projection::SCENE_FAR
+pub(super) fn reverse_z_exact(mvp: glam::Mat4) -> glam::Mat4 {
+    use legaia_engine_camera::projection::{PSX_NEAR, SCENE_FAR};
+    let mut out = reverse_z(mvp);
+    let slope = -PSX_NEAR / (SCENE_FAR - PSX_NEAR);
+    let offset = PSX_NEAR * (1.0 - slope);
+    let reach = mvp.w_axis.w.abs().max(1.0);
+    let carries = (0..3).all(|c| {
+        let col = out.col(c);
+        (col.z - slope * col.w).abs() <= 1.0e-5 * mvp.col(c).w.abs().max(1.0)
+    }) && (out.w_axis.z - slope * out.w_axis.w - offset).abs()
+        <= 1.0e-5 * reach + 1.0e-2;
+    if carries {
+        for c in 0..4 {
+            let col = out.col_mut(c);
+            col.z = slope * col.w + if c == 3 { offset } else { 0.0 };
+        }
+    }
+    out
+}
+
+/// [`reverse_z`] with the depth row rebuilt as a multiple of the `w` row, for
+/// draws that share a plane.
+///
+/// Forward clip `z` is `a * w + b`, so a perspective matrix's depth row is `a`
+/// times its `w` row whatever the model under it, and the reversed row is
+/// `1 - a` (four millionths, at the battle's near plane) times it. [`reverse_z`]
+/// takes that as the difference of two rows that agree to six digits, and what
+/// the rounding leaves is another direction: over a billboard `20000` units
+/// wide it turns a plane facing the eye by a thousandth of its depth. Iota's
+/// burst stacks rays and discs that size on one plane, each turned its own way,
+/// and its rays were lost behind a disc across half the frame. One factor for
+/// the row gives a vertex the depth of its own `w`, so one plane is one depth.
+/// A matrix with no perspective keeps the plain fold.
+pub(super) fn reverse_z_by_w(mvp: glam::Mat4) -> glam::Mat4 {
+    let plain = reverse_z(mvp);
+    let (z, w) = (mvp.row(2).as_dvec4(), mvp.row(3).as_dvec4());
+    let along = w.truncate();
+    let len2 = along.length_squared();
+    if len2 <= 1.0e-12 {
+        return plain;
+    }
+    let a = z.truncate().dot(along) / len2;
+    let row = (w.truncate() * (1.0 - a)).extend(w.w - z.w).as_vec4();
+    let mut m = plain;
+    for (c, v) in [row.x, row.y, row.z, row.w].into_iter().enumerate() {
+        m.col_mut(c).z = v;
+    }
+    m
+}
+
 /// The depth [`pin_to_far_bucket`] seats a draw on, after the central
 /// [`reverse_z`] fold: above the reversed-Z clear `0.0` the `Greater`
 /// compares reject, and under the depth `PSX_NEAR / w` of anything the
@@ -150,6 +217,124 @@ mod reverse_z_tests {
         let near_pt = rz * glam::Vec4::new(0.0, 0.0, -10.0, 1.0);
         let far_pt = rz * glam::Vec4::new(0.0, 0.0, -1000.0, 1.0);
         assert!(near_pt.z / near_pt.w > far_pt.z / far_pt.w);
+    }
+
+    /// Two models under one battle camera key one view depth on one value:
+    /// the slope and offset the mesh shader reads out of each matrix are the
+    /// projection's own. The plain fold reads them apart by more than a link
+    /// place. A pinned draw's row is left alone.
+    #[test]
+    fn the_exact_fold_reads_one_depth_law_out_of_every_model() {
+        use legaia_engine_camera::projection::{BattleCamPose, battle_vp};
+        let pose = BattleCamPose {
+            pitch: 37.0,
+            yaw: 2963.0,
+            tr: [344.0, 1140.0, 2140.0],
+            focus: [-482.0, 0.0, 819.0],
+            roll: 0.0,
+        };
+        let cam = glam::Mat4::from_cols_array(&battle_vp(&pose, 4.0, 4.0 / 3.0));
+        // The shader's `clip_depth_affine`, then the depth of a key.
+        let key = |m: glam::Mat4, w: f32| {
+            let j = (0..3)
+                .max_by(|&x, &y| m.col(x).w.abs().total_cmp(&m.col(y).w.abs()))
+                .unwrap();
+            let a = m.col(j).z / m.col(j).w;
+            a + (m.w_axis.z - a * m.w_axis.w) / w
+        };
+        let models: Vec<glam::Mat4> = (0..32)
+            .map(|i| {
+                glam::Mat4::from_rotation_y(i as f32 * 0.2)
+                    * glam::Mat4::from_scale(glam::Vec3::new(-4.0, 4.0, 4.0))
+            })
+            .collect();
+        let spread = |fold: fn(glam::Mat4) -> glam::Mat4| {
+            let d = models.iter().map(|m| key(fold(cam * *m), 13_488.0));
+            let (lo, hi) = d.fold((f32::MAX, f32::MIN), |(l, h), v| (l.min(v), h.max(v)));
+            hi - lo
+        };
+        // One place among 4096 links of an entry sixteen units deep.
+        let place = 4.0 / 13_488.0 - 4.0 / (13_488.0 + 16.0 / 4096.0 * 8.0);
+        assert!(
+            spread(reverse_z_exact) < place,
+            "{}",
+            spread(reverse_z_exact)
+        );
+        assert!(spread(reverse_z) > place, "{}", spread(reverse_z));
+        let pinned = pin_to_far_bucket(cam);
+        assert_eq!(reverse_z_exact(pinned), reverse_z(pinned));
+    }
+
+    /// Two of Iota's burst's billboards on one plane, under the matrices the
+    /// window composes for them (the second turned in the plane, which leaves
+    /// rounding in its depth row): one depth across both. The plain fold
+    /// spreads them.
+    #[test]
+    fn a_depth_row_along_w_keeps_one_plane_at_one_depth() {
+        let flat = [
+            6.4,
+            0.0,
+            0.0,
+            0.0,
+            0.0,
+            -8.533_334,
+            0.0,
+            0.0,
+            0.0,
+            0.2,
+            4.000_016,
+            4.0,
+            0.0,
+            1_535.999_1,
+            30_716.125,
+            30_720.0,
+        ];
+        let turned = [
+            1.843_725_9,
+            8.171_569,
+            0.0,
+            -1.192_092_9e-7,
+            6.128_677,
+            -2.458_301,
+            -2.980_232_2e-8,
+            -2.980_232_2e-8,
+            0.0,
+            0.2,
+            4.000_016,
+            4.0,
+            0.0,
+            1_535.999_1,
+            30_716.125,
+            30_720.0,
+        ];
+        let spread = |fold: fn(glam::Mat4) -> glam::Mat4| {
+            let mut depths = Vec::new();
+            for m in [&flat, &turned] {
+                let m = fold(glam::Mat4::from_cols_array(m));
+                for (x, y) in [(-1.0f32, -1.0f32), (1.0, -1.0), (-1.0, 1.0), (1.0, 1.0)] {
+                    let q = m * glam::Vec4::new(20_000.0 * x, 20_000.0 * y, 0.0, 1.0);
+                    depths.push(q.z / q.w);
+                }
+            }
+            let hi = depths.iter().copied().fold(f32::MIN, f32::max);
+            let lo = depths.iter().copied().fold(f32::MAX, f32::min);
+            (hi - lo) / hi
+        };
+        assert!(spread(reverse_z) > 5.0e-4, "{:e}", spread(reverse_z));
+        assert!(
+            spread(reverse_z_by_w) < 1.0e-6,
+            "{:e}",
+            spread(reverse_z_by_w)
+        );
+        // The same picture: position and `w` stand, the depth moves by rounding.
+        let mvp = glam::Mat4::from_cols_array(&turned);
+        let p = glam::Vec4::new(900.0, 250.0, -1200.0, 1.0);
+        let (a, b) = (reverse_z(mvp) * p, reverse_z_by_w(mvp) * p);
+        assert_eq!((a.x, a.y, a.w), (b.x, b.y, b.w));
+        assert!((a.z / a.w - b.z / b.w).abs() < 1.0e-6);
+        // No perspective: the plain fold.
+        let flat = glam::Mat4::from_scale(glam::Vec3::new(0.5, 0.5, 0.01));
+        assert_eq!(reverse_z_by_w(flat), reverse_z(flat));
     }
 
     /// A far-bucket draw sits on [`FAR_BUCKET_DEPTH`] at every view depth -

@@ -6,12 +6,12 @@ The pause menu and the window-widget interpreter.
 
 ## Detailed write-ups
 
-Readings whose story needs more than a table cell. Every other reading is a row under [Threads](#threads).
+Readings that need more room than a table cell. Every other reading is a row under [Threads](#threads).
 
-- [The save screen's block grid has a sixteenth Return cell](#the-save-screens-block-grid-has-a-sixteenth-return-cell)
-- [`0x801E5AE8` is a shared armament placer that `FUN_801D71F0` calls](#0x801e5ae8-is-a-shared-armament-placer-that-fun_801d71f0-calls)
-- [The disc's item population is far below 128, so a half-window bag cannot fill](#the-discs-item-population-is-far-below-128-so-a-half-window-bag-cannot-fill)
-- [Item-effect flag `0x40` is consumed by the item-info panel `FUN_801D0F1C`](#item-effect-flag-0x40-is-consumed-by-the-item-info-panel-fun_801d0f1c)
+- [The save screen's block grid](#the-save-screens-block-grid)
+- [`0x801E5AE8`](#0x801e5ae8)
+- [Filling the bag](#filling-the-bag)
+- [Item-effect flag `0x40`](#item-effect-flag-0x40)
 
 ## Threads
 
@@ -67,11 +67,13 @@ Readings whose story needs more than a table cell. Every other reading is a row 
 | The Baka hub's panel-window table starts at `0x801F2C0C` | falsified (it starts at `0x801F2B98`, four records earlier) | Plausible: the records parse cleanly from there, and two cross-check against known painters - inside the same shifted frame, so the check cannot see the shift. `FUN_801E9B3C` forms the base at `0x801E9B70` with stride `0x1C`; name entry is records 13 / 14, not 9 / 10. |
 | An inn stay needs an inn screen the port has not built | falsified (retail has none) | Plausible: a stay reads like a menu screen, so a port without one looks unfinished. Retail composes the stay inline in the scene MAN out of generic ops (an MES picker, an op-`0x4E` gold gate, a negative `0x3A` `ADD_MONEY`, the fade, three `4C 82` restores), which both hosts run through the field VM ([inn](../../subsystems/inn.md#no-engine-side-inn-screen)). |
 
-### The save screen's block grid has a sixteenth Return cell
+<a id="the-save-screens-block-grid-has-a-sixteenth-return-cell"></a>
+
+### The save screen's block grid
 
 *Falsified by disassembly.*
 
-- **Tempting reading.** The screen carries a mode-`4` arm, which reads as a
+- **The reading.** The screen carries a mode-`4` arm, which reads as a
   Return cell past the fifteen blocks.
 - **Why it is wrong.** Both cursor words are clamped (`col <= 4`, `row <= 2`)
   and the linear seed's single writer stores `col + row*5`, so no cursor value
@@ -79,11 +81,13 @@ Readings whose story needs more than a table cell. Every other reading is a row 
 - **What is true.** The arm is real but unreachable. See
   [settled](../re-settled-threads/title-boot-overlays.md#the-dead-return-view-mode).
 
-### `0x801E5AE8` is a shared armament placer that `FUN_801D71F0` calls
+<a id="0x801e5ae8-is-a-shared-armament-placer-that-fun_801d71f0-calls"></a>
+
+### `0x801E5AE8`
 
 *Falsified by bytes.*
 
-- **Tempting reading.** The dump of `FUN_801D71F0` shows a jump out to
+- **The reading.** The dump of `FUN_801D71F0` shows a jump out to
   `0x801E5AE8`, which reads as a call into a shared helper.
 - **Why it is wrong.** The dump is mis-based by `0xE818`: the body prints low
   while its `j` targets print true, so a self-jump reads as an outbound call.
@@ -93,11 +97,13 @@ Readings whose story needs more than a table cell. Every other reading is a row 
   routine is dead, but it is the equip applier and its `FUN_800421D4` call is a
   refund.
 
-### The disc's item population is far below 128, so a half-window bag cannot fill
+<a id="the-discs-item-population-is-far-below-128-so-a-half-window-bag-cannot-fill"></a>
+
+### Filling the bag
 
 *Falsified by disc bytes.*
 
-- **Tempting reading.** A lone character sees one 128-slot half of the bag,
+- **The reading.** A lone character sees one 128-slot half of the bag,
   which a small item population could never fill.
 - **Why it is wrong.** The static item-name table carries 250 non-empty names
   over its 256 ids.
@@ -105,11 +111,13 @@ Readings whose story needs more than a table cell. Every other reading is a row 
   half-window OOB unreached in normal play. See
   [`re-settled-threads.md`](../re-settled-threads/title-boot-overlays.md#full-window-item-add-oob-reachability).
 
-### Item-effect flag `0x40` is consumed by the item-info panel `FUN_801D0F1C`
+<a id="item-effect-flag-0x40-is-consumed-by-the-item-info-panel-fun_801d0f1c"></a>
+
+### Item-effect flag `0x40`
 
 *Falsified by disassembly.*
 
-- **Tempting reading.** The panel branches on a `0x40` right where the
+- **The reading.** The panel branches on a `0x40` right where the
   accessory-passive block is chosen, and the five `0x40` subtypes are the
   battle specials.
 - **Why it is wrong.** `FUN_801D0F1C` contains no `andi 0x40`. The instruction

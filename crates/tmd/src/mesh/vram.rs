@@ -13,7 +13,7 @@ use super::{compute_smooth_normals, prim_tsb_word};
 /// does not).
 ///
 /// [`TexturedMesh`]: super::TexturedMesh
-#[derive(Debug, Clone)]
+#[derive(Debug, Clone, Default)]
 pub struct VramMesh {
     pub positions: Vec<[f32; 3]>,
     pub uvs: Vec<[u8; 2]>,
@@ -185,15 +185,15 @@ fn vram_mesh_walk(tmd: &Tmd, buf: &[u8]) -> (VramMesh, Vec<u32>, Vec<u32>, Vec<u
 
     for (o_idx, o) in tmd.objects.iter().enumerate() {
         let object_vert_count = o.header.n_vert;
-        let groups = legaia_prims::iter_groups_lenient(
+        let groups = legaia_prims::groups_lenient_iter(
             buf,
             o.primitives_byte_offset,
             o.primitives_byte_size,
         );
 
         let mut ordinal: u32 = 0;
-        for g in &groups {
-            for prim in &g.prims {
+        for g in groups {
+            for ref prim in g.prims() {
                 let this = ordinal;
                 ordinal += 1;
                 let raw_idx = prim.vertex_indices();
@@ -270,14 +270,14 @@ pub fn tmd_to_vram_mesh_with_object_ids_lenient(tmd: &Tmd, buf: &[u8]) -> (VramM
 
     for (o_idx, o) in tmd.objects.iter().enumerate() {
         let object_vert_count = o.header.n_vert;
-        let groups = legaia_prims::iter_groups_lenient(
+        let groups = legaia_prims::groups_lenient_iter(
             buf,
             o.primitives_byte_offset,
             o.primitives_byte_size,
         );
 
-        for g in &groups {
-            for prim in &g.prims {
+        for g in groups {
+            for ref prim in g.prims() {
                 let raw_idx = prim.vertex_indices();
                 if raw_idx.is_empty() || raw_idx.iter().any(|&i| (i as u32) >= object_vert_count) {
                     continue;
@@ -392,13 +392,13 @@ pub fn tmd_to_vram_mesh_field_hybrid(tmd: &Tmd, buf: &[u8]) -> (VramMesh, Vec<u3
 
     for (o_idx, o) in tmd.objects.iter().enumerate() {
         let object_vert_count = o.header.n_vert;
-        let groups = legaia_prims::iter_groups_lenient(
+        let groups = legaia_prims::groups_lenient_iter(
             buf,
             o.primitives_byte_offset,
             o.primitives_byte_size,
         );
 
-        for g in &groups {
+        for g in groups {
             let desc = Descriptor::for_flags(g.header.flags);
             let is_textured = desc.is_some_and(|d| d.packet_shape.is_textured());
             // Per-vertex colour comes from the walker's decoded `Prim::colors`
@@ -411,7 +411,7 @@ pub fn tmd_to_vram_mesh_field_hybrid(tmd: &Tmd, buf: &[u8]) -> (VramMesh, Vec<u3
                 prim.colors.get(corner).copied().unwrap_or([128, 128, 128])
             };
 
-            for prim in &g.prims {
+            for ref prim in g.prims() {
                 let raw_idx = prim.vertex_indices();
                 if raw_idx.is_empty() || raw_idx.iter().any(|&i| (i as u32) >= object_vert_count) {
                     continue;

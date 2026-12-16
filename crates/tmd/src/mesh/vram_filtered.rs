@@ -147,23 +147,26 @@ pub fn tmd_to_vram_mesh_filtered_lit_vertices<F>(
 where
     F: FnMut(u16, u16, &[(u8, u8)]) -> bool,
 {
-    let mut lit = Vec::new();
-    let mut positions = Vec::new();
-    let mut uvs = Vec::new();
-    let mut cba_tsb = Vec::new();
-    let mut colors = Vec::new();
-    let mut indices = Vec::new();
+    // Sized once for the most the walk emits (the filter only drops), so a
+    // mesh rebuilt every frame (a morphing prop) does not regrow its lists.
+    let (corners, tris) = super::vram_posed::textured_capacity(tmd, buf);
+    let mut lit = Vec::with_capacity(corners);
+    let mut positions = Vec::with_capacity(corners);
+    let mut uvs = Vec::with_capacity(corners);
+    let mut cba_tsb = Vec::with_capacity(corners);
+    let mut colors = Vec::with_capacity(corners);
+    let mut indices = Vec::with_capacity(tris * 3);
 
     for o in &tmd.objects {
         let object_vert_count = o.header.n_vert;
-        let groups = legaia_prims::iter_groups_lenient(
+        let groups = legaia_prims::groups_lenient_iter(
             buf,
             o.primitives_byte_offset,
             o.primitives_byte_size,
         );
 
-        for g in &groups {
-            for prim in &g.prims {
+        for g in groups {
+            for ref prim in g.prims() {
                 let raw_idx = prim.vertex_indices();
                 if raw_idx.is_empty() || raw_idx.iter().any(|&i| (i as u32) >= object_vert_count) {
                     continue;
@@ -326,14 +329,14 @@ where
 
     for o in &tmd.objects {
         let object_vert_count = o.header.n_vert;
-        let groups = legaia_prims::iter_groups_lenient(
+        let groups = legaia_prims::groups_lenient_iter(
             buf,
             o.primitives_byte_offset,
             o.primitives_byte_size,
         );
 
-        for g in &groups {
-            for prim in &g.prims {
+        for g in groups {
+            for ref prim in g.prims() {
                 let raw_idx = prim.vertex_indices();
                 if raw_idx.is_empty() || raw_idx.iter().any(|&i| (i as u32) >= object_vert_count) {
                     stats.skipped_bad_vert_index += 1;
@@ -443,14 +446,14 @@ where
 
     for o in &tmd.objects {
         let object_vert_count = o.header.n_vert;
-        let groups = legaia_prims::iter_groups_lenient(
+        let groups = legaia_prims::groups_lenient_iter(
             buf,
             o.primitives_byte_offset,
             o.primitives_byte_size,
         );
 
-        for g in &groups {
-            for prim in &g.prims {
+        for g in groups {
+            for ref prim in g.prims() {
                 let raw_idx = prim.vertex_indices();
                 if raw_idx.is_empty() || raw_idx.iter().any(|&i| (i as u32) >= object_vert_count) {
                     stats.skipped_bad_vert_index += 1;

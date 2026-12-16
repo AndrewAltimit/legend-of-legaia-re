@@ -69,6 +69,12 @@ pub struct WorldToggles {
     /// The build-specific rules ([`RegionRules`]): the NA executable's by
     /// default, the PAL ones when the session opened a PAL disc.
     pub region_rules: RegionRules,
+    /// The session runs the PAL console's 50 Hz vsync (`--pal-50hz`, the
+    /// *PAL speed* row on a PAL disc; `crate::options::apply_to_world`, which
+    /// both hosts re-assert every tick). The per-vsync limits the PAL overlays
+    /// rescale read it
+    /// ([`legaia_engine_field::escape_timer::EscapeTimerLimits::for_clock`]).
+    pub pal_50hz: bool,
     /// Scene-entry VDF pulse **enhancement** gate
     /// ([`crate::world::World::install_entry_vdf_pulse`]). On by default; clearing it
     /// keeps every never-retail-armed morph pack (jou's flesh ground)
@@ -414,6 +420,12 @@ pub struct WorldToggles {
     /// sinks `4` to `37` hblanks under retail. On by default; the session
     /// lowers it from `LEGAIA_BATTLE_FLOOR_WALK=0`.
     pub battle_floor_walk_whole: bool,
+    /// A body, ghost or effect part breaking up (`+0x7A` up) priced through
+    /// the shatter renderer `FUN_80029888` / `FUN_80029DD8`, where it counted
+    /// as a dispatcher draw (`derived_cost::shatter_walk_cycles`): about `160`
+    /// hblanks a frame on Gimard's body. On by default; the session lowers it
+    /// from `LEGAIA_BATTLE_LEAF_SHATTER=0`.
+    pub battle_leaf_shatter: bool,
     /// Under [`Self::battle_census_retail_culls`], the seats a short party
     /// leaves empty taken off the leaves' full-party intercept
     /// (`frame_clock::leaf_party_shortfall`). On by default; the session
@@ -460,6 +472,25 @@ pub struct WorldToggles {
     /// with the move-VM parts. On by default; the session lowers it from
     /// `LEGAIA_BATTLE_LEAF_WALKER=0`.
     pub battle_leaf_walker: bool,
+    /// Under [`Self::battle_census_retail_culls`], what a frame's
+    /// handler-bank-2 bodies save on bank 2's shorter leaves, past the share
+    /// the fitted prices hold (`frame_clock::leaf_bank2_work`). Opt-in: the
+    /// session raises it from `LEGAIA_BATTLE_LEAF_BANK2=1`.
+    pub battle_leaf_bank2: bool,
+    /// A summon band's arms priced by their own frames on PCSX-Redux's timing:
+    /// the census's work, under the stop watch's polls while the module's line
+    /// plays (`World::summon_band_priced`), in place of the per-arm steps read
+    /// off one recording in one fight. Only for the modules that work explains
+    /// (`cast_module_frame_step::OWN_COST_SUMMONS`). On by default; the session
+    /// lowers it from `LEGAIA_BATTLE_SUMMON_OWN_COST=0`.
+    pub battle_summon_own_cost: bool,
+    /// [`Self::battle_leaf_bank2`] for every leaf of the dispatcher: each
+    /// primitive at its own leaf and path, past what the fitted prices hold
+    /// (`frame_clock::leaf_path_work`), in place of the bank-2 term alone.
+    /// Opt-in, since films at a step's edge fall with it
+    /// (`docs/subsystems/battle-stage-camera/frame-cost-leaves.md`, "A body
+    /// on bank 2"): the session raises it from `LEGAIA_BATTLE_LEAF_PATHS=1`.
+    pub battle_leaf_paths: bool,
     /// Under [`Self::battle_census_retail_culls`], the HUD a frame shows
     /// priced through the battle template tick's packets
     /// (`frame_clock::hud_template_work`): the roster panels, the readout
@@ -1217,6 +1248,13 @@ pub struct WorldToggles {
     /// `cort_evolved_card_battle_init`: yaw `0` under the entry sweep). Off
     /// under [`Self::pin_retail`].
     pub battle_entry_off_axis: bool,
+    /// Centre a Super or Miracle finisher's name label on its own width (port
+    /// judgement, **on** by default). Retail measures one fixed string
+    /// (`0x80076024`, "Vulture Blade") ahead of the arts-table walk
+    /// (`0x8004BBB8..0x8004BBE4`), and the walk (`FUN_8004C650`) re-measures
+    /// only a name the table holds, so a finisher's label keeps that string's
+    /// pen. Off under [`Self::pin_retail`].
+    pub centre_finisher_label: bool,
     /// Action movement (enhancement, **off** by default): the field player
     /// runs on the platformer controller of
     /// [`legaia_engine_field::action_movement`] (momentum, sprint, jump and
@@ -1411,6 +1449,7 @@ impl WorldToggles {
     pub fn new() -> Self {
         Self {
             region_rules: RegionRules::default(),
+            pal_50hz: false,
             entry_pulse_enabled: true,
             reduce_flashing: true,
             draw_dither: true,
@@ -1451,6 +1490,7 @@ impl WorldToggles {
             battle_selector_seek_cost: true,
             battle_census_retail_culls: true,
             battle_floor_walk_whole: true,
+            battle_leaf_shatter: true,
             battle_leaf_party: true,
             battle_leaf_grid_walk: true,
             battle_leaf_trail_sweep: true,
@@ -1458,6 +1498,9 @@ impl WorldToggles {
             battle_arts_shout_ratio_milli:
                 legaia_engine_battle_loop::frame_clock::ARTS_SHOUT_CENSUS_RATIO_MILLI,
             battle_leaf_walker: true,
+            battle_leaf_bank2: false,
+            battle_leaf_paths: false,
+            battle_summon_own_cost: true,
             battle_leaf_hud: false,
             battle_leaf_part_walk: false,
             battle_leaf_builds: true,
@@ -1543,6 +1586,7 @@ impl WorldToggles {
             bonus_drop: false,
             save_anywhere: false,
             battle_entry_off_axis: true,
+            centre_finisher_label: true,
             action_movement: false,
             travel_all_maps: false,
             retail_options: legaia_save::card::RetailOptions::default(),
@@ -1612,6 +1656,7 @@ impl WorldToggles {
         self.bonus_drop = false;
         self.save_anywhere = false;
         self.battle_entry_off_axis = false;
+        self.centre_finisher_label = false;
         self.action_movement = false;
     }
 
@@ -1730,6 +1775,9 @@ impl WorldToggles {
         if self.battle_entry_off_axis {
             out.push("battle_entry_off_axis");
         }
+        if self.centre_finisher_label {
+            out.push("centre_finisher_label");
+        }
         if self.action_movement {
             out.push("action_movement");
         }
@@ -1796,7 +1844,8 @@ mod fidelity_tests {
                 "hp_readout_guard",
                 "stone_scale_fix",
                 "bio_castle_approach",
-                "battle_entry_off_axis"
+                "battle_entry_off_axis",
+                "centre_finisher_label"
             ]
         );
         t.pin_retail();
@@ -1826,7 +1875,7 @@ mod fidelity_tests {
         t.bonus_drop = true;
         t.save_anywhere = true;
         t.action_movement = true;
-        assert_eq!(t.retail_deviations().len(), 38);
+        assert_eq!(t.retail_deviations().len(), 39);
         t.pin_retail();
         assert!(t.retail_deviations().is_empty());
     }

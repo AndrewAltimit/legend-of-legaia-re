@@ -636,6 +636,9 @@ struct SectionIndex {
 const TYPED_PATH_HELP: &str = "Enter checks the typed path and uses the disc there. \
      Backspace edits it, Esc clears it, Ctrl+V pastes.";
 
+/// The disc card's headline while a path is typed with no disc in use.
+const TYPED_PATH_HEAD: &str = "Type the path of your disc image";
+
 /// The disc card's line with no disc chosen. The card holds two lines of it;
 /// that no game data ships is on the *Choose disc* help.
 const FIRST_RUN_CARD: &str =
@@ -1254,7 +1257,7 @@ impl LauncherApp {
         self.save_settings();
         self.problem = None;
         self.typed.clear();
-        let name = file_name_of(&info.path);
+        let name = name_in_text(&info.path);
         self.set_disc(Some(info));
         self.refresh_recent_offer();
         self.focus = Item::Play;
@@ -1311,7 +1314,7 @@ impl LauncherApp {
                 format!(
                     "{} is a disc patch. Choose your own Legend of Legaia (USA) disc first, \
                      then drop the patch again: it is applied to a copy, never to your disc.",
-                    file_name_of(ppf)
+                    name_in_text(ppf)
                 ),
                 WARN,
             )]);
@@ -1332,7 +1335,7 @@ impl LauncherApp {
                 self.save_settings();
                 self.problem = None;
                 self.typed.clear();
-                let name = file_name_of(&info.path);
+                let name = name_in_text(&info.path);
                 self.set_disc(Some(info));
                 self.refresh_recent_offer();
                 self.focus = Item::Play;
@@ -1362,7 +1365,7 @@ impl LauncherApp {
                         format!(
                             "Made from {} (left untouched) in {}. Right-click Change disc to \
                              go back to it.",
-                            file_name_of(&base.path),
+                            name_in_text(&base.path),
                             short_folder(&out_dir)
                         ),
                         DIM,
@@ -1375,7 +1378,7 @@ impl LauncherApp {
             Err(e) => {
                 log::warn!("launcher: disc patch {}: {e}", ppf.display());
                 self.status = Some(vec![
-                    (format!("{} was not applied:", file_name_of(ppf)), WARN),
+                    (format!("{} was not applied:", name_in_text(ppf)), WARN),
                     (e, DIM),
                 ]);
             }
@@ -1387,7 +1390,7 @@ impl LauncherApp {
     /// which starts the game on it instead of the title screen - what the
     /// play page's Import does with the same file.
     fn try_session(&mut self, path: &Path) {
-        let name = file_name_of(path);
+        let name = name_in_text(path);
         match launcher::inspect_session(path) {
             Ok(scene) => {
                 log::info!("launcher: session save {} ({scene})", path.display());
@@ -1758,7 +1761,9 @@ impl LauncherApp {
         let mut set = self.settings.enabled_packs();
         if let Some(i) = set.iter().position(|p| p == path) {
             set.remove(i);
-            self.status = Some(vec![(format!("{} is off.", file_name_of(path)), DIM)]);
+            let name =
+                launcher::inspect_expansion(path).map_or_else(|_| file_name_of(path), |i| i.name);
+            self.status = Some(vec![(format!("{name} is off."), DIM)]);
             self.apply_pack_set(set);
         } else {
             self.try_expansion(path);
@@ -1787,14 +1792,7 @@ impl LauncherApp {
         self.apply_pack_set(set);
         self.build_recent();
         // Keep the focus on the pack that moved.
-        if let Some(r) = self
-            .recent
-            .iter()
-            .position(|e| e.kind == RecentKind::Pack(path.clone()))
-        {
-            self.focus = Item::RecentRow(r);
-        }
-        self.reveal_focus();
+        self.focus_row_of(&RecentKind::Pack(path));
         true
     }
 
@@ -2104,33 +2102,42 @@ impl LauncherApp {
                 &mut lines,
             );
         }
+        // A phone has no window to drop a file on and no file manager that
+        // reaches the app's own folder: its picker is the way in.
+        let phone = crate::platform::get().is_some();
         row(
             RecentEntry {
                 label: "Add a pack...".into(),
                 value: String::new(),
                 value_ink: DIM,
-                help: "Choose an .lxpack (it is installed in the packs folder) or the pack.toml in a pack folder. Dropping either on this window works too."
-                    .into(),
+                help: if phone {
+                    mobile::ADD_PACK_HELP
+                } else {
+                    "Choose an .lxpack (it is installed in the packs folder) or the pack.toml in a pack folder. Dropping either on this window works too."
+                }
+                .into(),
                 kind: RecentKind::AddPack,
             },
             &mut lines,
         );
-        row(
-            RecentEntry {
-                label: "Open packs folder".into(),
-                value: String::new(),
-                value_ink: DIM,
-                help: format!(
-                    "Copy an .lxpack or a pack folder here and it is listed. {}",
-                    installed_dir
-                        .as_ref()
-                        .map(|d| d.display().to_string())
-                        .unwrap_or_default()
-                ),
-                kind: RecentKind::OpenPacksFolder,
-            },
-            &mut lines,
-        );
+        if !phone {
+            row(
+                RecentEntry {
+                    label: "Open packs folder".into(),
+                    value: String::new(),
+                    value_ink: DIM,
+                    help: format!(
+                        "Copy an .lxpack or a pack folder here and it is listed. {}",
+                        installed_dir
+                            .as_ref()
+                            .map(|d| d.display().to_string())
+                            .unwrap_or_default()
+                    ),
+                    kind: RecentKind::OpenPacksFolder,
+                },
+                &mut lines,
+            );
+        }
         lines.push(RecentLine::Heading("Disc patches"));
         let patched_dir = launcher::patched_dir();
         let copies = patched_dir
@@ -2165,7 +2172,11 @@ impl LauncherApp {
         }
         if copies.is_empty() {
             row(
-                RecentEntry::note("None: drop a .ppf here to add one."),
+                RecentEntry::note(if phone {
+                    mobile::NO_PATCHES
+                } else {
+                    "None: drop a .ppf here to add one."
+                }),
                 &mut lines,
             );
         }
@@ -2979,10 +2990,12 @@ impl LauncherApp {
     /// of its rows goes to the button that opened it.
     fn leave_page(&mut self) {
         self.finder = None;
+        // Read off the page being left.
+        let button = self.list_button();
         self.panel = Panel::Options;
         match self.focus {
             Item::Bind(_) | Item::BindReset | Item::Device => self.focus = Item::Panel,
-            Item::RecentRow(_) => self.focus = self.list_button(),
+            Item::RecentRow(_) => self.focus = button,
             _ => {}
         }
     }
@@ -3593,7 +3606,10 @@ impl LauncherApp {
             }
             RecentKind::Pack(path) => {
                 self.toggle_pack(&path);
+                // The pack changed groups: its row moved, and the focus goes
+                // with it, so a second Enter takes it back.
                 self.after_recent_change(Item::RecentRow(index));
+                self.focus_row_of(&RecentKind::Pack(path));
             }
             RecentKind::AddPack => {
                 self.browse_expansion();
@@ -3693,13 +3709,29 @@ impl LauncherApp {
     }
 
     /// Rows changed: rebuild them and keep the focus on `want` when it is
-    /// still there, else on the page's button.
+    /// still there, on the nearest row that does something when a note took
+    /// its place, else on the page's button.
     fn after_recent_change(&mut self, want: Item) {
         self.build_recent();
         self.focus = match want {
-            Item::RecentRow(i) if i >= self.recent.len() => self.list_button(),
+            Item::RecentRow(i) => {
+                let acts = |e: &RecentEntry| e.kind != RecentKind::Note;
+                let after = (i..self.recent.len()).find(|&r| acts(&self.recent[r]));
+                let before = || (0..i.min(self.recent.len())).rfind(|&r| acts(&self.recent[r]));
+                after
+                    .or_else(before)
+                    .map_or(self.list_button(), Item::RecentRow)
+            }
             _ => want,
         };
+    }
+
+    /// Put the focus on the list row that is `kind`, when there is one.
+    fn focus_row_of(&mut self, kind: &RecentKind) {
+        if let Some(row) = self.recent.iter().position(|e| e.kind == *kind) {
+            self.focus = Item::RecentRow(row);
+        }
+        self.reveal_focus();
     }
 
     /// The first row of the Recent page that does something.
@@ -4417,6 +4449,12 @@ impl LauncherApp {
             ),
             _ => (accent, head),
         };
+        // A path being typed after one that failed is not the one refused.
+        let (accent, head) = if self.disc.is_none() && !self.typed.is_empty() && !self.typed_tried {
+            (GOLD, TYPED_PATH_HEAD.to_string())
+        } else {
+            (accent, head)
+        };
         c.rect(Rect::new(card.x, card.y, 3, card.h), accent);
         c.text(card.x + 10, card.y + 6, "Disc", FAINT);
         let tx = card.x + 10 + c.width("Disc") + 10;
@@ -4468,7 +4506,7 @@ impl LauncherApp {
                 .file_name()
                 .map(|n| n.to_string_lossy().into_owned())
                 .unwrap_or_else(|| line.clone());
-            c.text(tx, card.y + 20, &c.ellipsize_left(&name, inner), INK);
+            c.text(tx, card.y + 20, &c.ellipsize_middle(&name, inner), INK);
             if let Some(dir) = p.parent().filter(|d| !d.as_os_str().is_empty()) {
                 let folder = short_folder(dir);
                 let shown = format!("in {}", c.ellipsize_left(&folder, inner - c.width("in ")));
@@ -4757,7 +4795,7 @@ impl LauncherApp {
                     format!(
                         "Continue the session saved in {}, past the title screen. \
                          Delete forgets it.",
-                        file_name_of(session)
+                        name_in_text(session)
                     )
                 } else if self.disc.is_some() {
                     "Start the game at the title screen. In game, F12 or Select+Start \
@@ -4768,7 +4806,7 @@ impl LauncherApp {
                     format!(
                         "Start the game on {}, found in your folders. In game, F12 or \
                          Select+Start opens these options.",
-                        file_name_of(&found.path)
+                        name_in_text(&found.path)
                     )
                 } else {
                     "Choose your disc image first.".into()
@@ -4778,7 +4816,7 @@ impl LauncherApp {
                 let found = self.found_disc.as_ref().expect("just checked");
                 format!(
                     "Enter uses {}, found in your folders. Ctrl+O or Shift+Enter picks another.",
-                    file_name_of(&found.path)
+                    name_in_text(&found.path)
                 )
             }
             Item::ChooseDisc if self.pad_last.is_some() => {
@@ -4803,7 +4841,12 @@ impl LauncherApp {
                              address and code. In a game already running, Tab opens the same \
                              screen."
                 .into(),
-            Item::Expansion if self.panel == Panel::Mods => "Back to the options.".into(),
+            Item::Expansion if self.panel == Panel::Mods => {
+                "Back to the options. Right or Tab goes to \
+                                                             the list; Enter turns a pack on or \
+                                                             off."
+                    .into()
+            }
             Item::Expansion => match (&self.expansion, &self.set_report) {
                 (_, Some(r)) if !r.ok() => format!(
                     "These packs cannot play together: {} Enter opens Mods to change the set.",
@@ -5924,7 +5967,7 @@ fn open_folder(dir: &Path) -> std::io::Result<()> {
 /// help box ([`problem_message`]).
 /// One line naming a mounted memory card and what the game will find on it.
 fn card_summary(info: &launcher::CardInfo) -> String {
-    let name = file_name_of(&info.path);
+    let name = name_in_text(&info.path);
     match info.saves {
         0 => format!("Card 2 is {name}, no Legaia saves yet."),
         1 => format!("Card 2 is {name}, 1 save."),
@@ -6081,11 +6124,30 @@ fn file_name_of(p: &Path) -> String {
         .unwrap_or_else(|| p.display().to_string())
 }
 
+/// The most letters of a file name a sentence carries ([`name_in_text`]).
+const NAME_IN_TEXT: usize = 36;
+
+/// `p`'s file name for use in a sentence: a long one loses its middle, so
+/// the sentence still fits the help box and the name keeps its start and its
+/// extension.
+fn name_in_text(p: &Path) -> String {
+    let name = file_name_of(p);
+    let chars: Vec<char> = name.chars().collect();
+    if chars.len() <= NAME_IN_TEXT {
+        return name;
+    }
+    let keep = NAME_IN_TEXT - 3;
+    let tail = keep / 3;
+    let head: String = chars[..keep - tail].iter().collect();
+    let tail: String = chars[chars.len() - tail..].iter().collect();
+    format!("{}...{tail}", head.trim_end())
+}
+
 /// The line that offers a remembered disc back.
 fn recent_offer_line(offer: &DiscInfo) -> String {
     format!(
         "Right-click or Shift+Enter: {}, used before.",
-        file_name_of(&offer.path)
+        name_in_text(&offer.path)
     )
 }
 
@@ -6110,7 +6172,7 @@ fn short_folder(dir: &Path) -> String {
 /// What dropping `path` on the window will do, shown while it is dragged
 /// over: the routing [`LauncherApp::open_path`] applies to the drop.
 fn drop_hint(path: &Path) -> String {
-    let name = file_name_of(path);
+    let name = name_in_text(path);
     if launcher::expansion_pack_path(path).is_some() {
         format!("Drop to play with the expansion pack {name}.")
     } else if launcher::is_disc_patch_file(path) {
@@ -6129,7 +6191,7 @@ fn drop_hint(path: &Path) -> String {
 fn change_disc_help(offer: &DiscInfo) -> String {
     format!(
         "Pick another disc image (Ctrl+O). Right-click or Shift+Enter: {}, chosen before.",
-        file_name_of(&offer.path)
+        name_in_text(&offer.path)
     )
 }
 
@@ -6179,7 +6241,7 @@ fn found_instead_status(p: &DiscProblem, found: &DiscInfo) -> Vec<Message> {
             Some(path) => format!(
                 "{}: {}.",
                 remembered_headline(p).unwrap_or_else(|| problem_headline(p)),
-                file_name_of(path)
+                name_in_text(path)
             ),
             None => sentence(&problem_headline(p)),
         },
@@ -6189,7 +6251,7 @@ fn found_instead_status(p: &DiscProblem, found: &DiscInfo) -> Vec<Message> {
         (
             format!(
                 "Play uses {}, found in your folders, instead.",
-                file_name_of(&found.path)
+                name_in_text(&found.path)
             ),
             GOOD,
         ),
@@ -7945,6 +8007,44 @@ mod tests {
         assert_eq!(
             app.recent_lines[0],
             RecentLine::Heading("Find a memory card")
+        );
+    }
+
+    /// A change that leaves a note where the focused row was (the last pack
+    /// turned off, or the only one turned on) never leaves the focus on it:
+    /// nothing was highlighted, and the next press acted from the top of the
+    /// screen.
+    #[test]
+    fn a_changed_list_never_focuses_a_note() {
+        let mut app = LauncherApp::new(None, Some(DiscProblem::NotSet), Default::default(), None);
+        app.panel = Panel::Mods;
+        app.build_recent();
+        assert_eq!(app.recent[0].kind, RecentKind::Note, "no pack is on");
+        for row in 0..app.recent.len() + 2 {
+            app.after_recent_change(Item::RecentRow(row));
+            assert!(app.order().contains(&app.focus), "row {row}");
+            assert_ne!(app.focus, Item::Expansion, "row {row}: a row is near");
+        }
+        app.focus_row_of(&RecentKind::AddPack);
+        let Item::RecentRow(r) = app.focus else {
+            panic!("{:?}", app.focus);
+        };
+        assert_eq!(app.recent[r].kind, RecentKind::AddPack);
+        // Esc on a row goes back to the button that opened the page.
+        app.leave_page();
+        assert_eq!((app.panel, app.focus), (Panel::Options, Item::Expansion));
+    }
+
+    #[test]
+    fn a_long_file_name_is_shortened_in_a_sentence() {
+        let plain = Path::new("/games/Legend of Legaia (USA).bin");
+        assert_eq!(name_in_text(plain), "Legend of Legaia (USA).bin");
+        let long = Path::new("/d/Legend of Legaia (USA) [SCUS-94254] (Track 1) - copy.bin");
+        let shown = name_in_text(long);
+        assert!(shown.chars().count() <= NAME_IN_TEXT, "{shown}");
+        assert!(
+            shown.starts_with("Legend of Legaia (USA)") && shown.ends_with(".bin"),
+            "{shown}"
         );
     }
 

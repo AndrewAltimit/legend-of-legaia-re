@@ -1,0 +1,78 @@
+<header class="page-header">
+  <div class="breadcrumb"><a href="../index.html">home</a> &middot; <a href="index.html">subsystems</a> &middot; <a href="battle-stage-camera.html">battle stage and camera</a> &middot; case notes</div>
+  <h1>Battle stage and camera case notes</h1>
+  <p class="lede">Measurements from individual films and save states that support the rules on <a href="battle-stage-camera.html">battle stage and camera</a>. The overview page can be read without them, and it defines the terms used here (pass, case, arm, seat, film). Scores such as <code>.93</code> measure agreement with retail from 0 to 1, for the image, the cues the action fires, or the frame step.</p>
+</header>
+
+<section class="doc-section" id="stage-cases">
+  <h2>Stage</h2>
+  <h3 id="seru-close-up">Floor height in a level-up close-up</h3>
+  <p>When a Seru levels up, the camera eases its focus height back to zero during the close-up. With the floor drawn at height zero instead of the focus height, the near ground sampled different texels until the ease ended.</p>
+  <h3 id="two-copies">Backdrop copies</h3>
+  <p>One orbit-angle capture distinguishes one copy of the shell from two. With one copy, 90 screen columns are empty; the retail framebuffer shows mountains in all 90.</p>
+  <h3 id="first-steps">Entry sweep counter and floor fade-in</h3>
+  <p>The floor&rsquo;s <a href="battle-stage-camera.html#near-colour-and-depth-cue">fade-in</a> starts at a fixed value of the entry sweep&rsquo;s counter. The mode change has just cleared the frame-time history, so the first passes of the sweep run on a short step. The counter reads <code>0x80</code>, <code>0x82</code>, <code>0x83</code>, <code>0x84</code>, <code>0x85</code> before it advances by the fight&rsquo;s normal step, and the port&rsquo;s counter does the same.</p>
+  <p>The mode change also keeps the step of the transition&rsquo;s last frame. The cost of that frame therefore determines how many passes run before the stage loader and which random numbers each takes. The cost includes starting the battle music and the style&rsquo;s own work. For the tile shatter it depends on the tiles still in flight. For the spin-up it is the same in every fight, because its particle loop builds a packet for all <code>1160</code> particles each frame, visible or not. The port models both and starts each filmed fight on the console&rsquo;s step.</p>
+</section>
+
+<section class="doc-section" id="tween-cases">
+  <h2>Easing in Caruban&rsquo;s Fire Breath</h2>
+  <p>In Caruban&rsquo;s Fire Breath on a full party, the caster shot changes to the group shot at the first hit, and the camera takes four passes to move in. The port uses the same formula, and its camera matches the film to a unit. A glide over the duration&rsquo;s passes would be a single step on a four-vsync pass and would cut straight to the group framing.</p>
+</section>
+
+<section class="doc-section" id="between-actors-measured">
+  <h2>Camera between actions</h2>
+  <p>In each <a href="../reference/glossary.html#t-save-state">save state</a> waiting in <code>0x0A</code> after an earlier actor, every tween table holds that actor&rsquo;s end values and the walker has reached them:</p>
+  <div class="table-wrap">
+  <table class="compact">
+    <thead><tr><th>State</th><th>Last actor</th><th>Shot</th></tr></thead>
+    <tbody>
+      <tr><td><code>kor_ghost_knight_pre_v_windhash</code></td><td>Noa, Spirit</td><td>case 6: pitch 128, <code>TR (0, 1024, 3276)</code>, focus her seat position</td></tr>
+      <tr><td><code>noaru_barra_v2_pre_multi_cutter</code></td><td>a monster&rsquo;s spell</td><td>case 6: pitch 0, <code>TR (0, 1280, 4915)</code>, focus its seat position</td></tr>
+      <tr><td><code>chitei2_kemaro_v2_pre_lava_breath</code></td><td>a monster&rsquo;s strike on Noa</td><td>case 8: pitch 128, <code>TR (0, 768, 2457)</code>, focus her body pair</td></tr>
+      <tr><td><code>taiku_topaz_pre_hyper_heal</code></td><td>none this round</td><td>case 9: pitch 32, <code>TR (0, 1280, 8712)</code></td></tr>
+    </tbody>
+  </table>
+  </div>
+
+  <h3>Framing at the gate</h3>
+  <p>In retail the tween table keeps the finished actor&rsquo;s values through <code>0x5A</code>, <code>0x0A</code> and <code>0x0C</code>&rsquo;s first vsyncs, and the next actor&rsquo;s values appear with state <code>0x28</code>. Films of an injected Bloody Horns and of a Spirit member&rsquo;s turn show this.</p>
+  <p>The port&rsquo;s battle loop can start the next actor in the same tick as the Done or gate pass, before the camera steps. The camera therefore keeps the actor-table slot of the pass it is framing. If it used the incoming one, the Done band&rsquo;s case 6 would tween to the next actor three passes early, and Bloody Horns&rsquo; walk-in would turn the camera down through yaw <code>0</code>, where retail turns it up to the same end value.</p>
+
+  <h3 id="a-modules-call-into-case-8">Case 8 from a cast module</h3>
+  <p>A cast module&rsquo;s settle arm calls <code>FUN_801D5854(ctx[+0x13], 8)</code> on every pass (Water Column&rsquo;s arm 7, for example). Each call builds the table over case 8&rsquo;s <code>0xC</code> display frames, <code>ceil(|gap| / 12)</code> a frame, and the walker <code>FUN_8002149C</code> adds <code>increment * step</code> a pass. A step-<code>4</code> pass therefore covers <code>4 * ceil(gap / 12)</code>. A glide over three passes would cover <code>ceil(gap / 3)</code>.</p>
+  <p><code>vozz_gizam_water_column</code> reads TR z increments <code>615</code>, <code>410</code>, <code>273</code> on gaps of <code>7373</code>, <code>4913</code>, <code>3273</code>. The action state machine advances the yaw counter before the state that calls the module, so the yaw target uses the pass&rsquo;s own counter. Port: <code>BattleCamera::arm_module_end_frame</code>. Grade <code>disassembly</code> + <code>capture</code>.</p>
+
+  <h3>First step of the Done band</h3>
+  <p>After an Attack, the Done band (states <code>0x50</code> to <code>0x52</code>) opens with one step that uses the previous framing. The pass on which state <code>0x20</code> ends stores <code>0x50</code> and leaves before its framing call, so the walker applies the increments set by the last held pass. The Done arm sets case 8 one pass later.</p>
+
+  <h3>Target animation test</h3>
+  <p>Retail tests the target&rsquo;s clip (its current animation) inside the state arm, before the pass&rsquo;s animation tick. If the get-up animation ends on that pass&rsquo;s tick, the last held pass still finds it playing and sets case 8. The port records the two clip tests as the action pass leaves the target, and the Done band uses those. Over the arts films the port's camera matches retail&rsquo;s to the unit. With the test made after the tick, the last held pass sets case 7, and the Done band holds a camera height that retail never reaches.</p>
+
+  <h3>Exit pass</h3>
+  <p>The last held pass is also the pass on which the event that ended the return happened: the target&rsquo;s get-up finished, or its defeat fade reached black. In the film of Gala&rsquo;s Flying Knee killing the Killer Bee, retail holds pitch <code>84</code> through this pass and changes it on the Done arm&rsquo;s.</p>
+  <p>The port&rsquo;s camera reads the target after the pass&rsquo;s animation and tint ticks, so a new framing here would apply one pass early. It keeps the framing for the exit pass (<code>BattleCamInputs::return_exit_pass</code>) and changes it on the Done arm's, as retail does. That film&rsquo;s first Done-band pair scores <code>.980</code> with this rule and <code>.668</code> without it.</p>
+
+  <h3>Release of the two-shot distance</h3>
+  <p>A monster&rsquo;s two-shot (case 7) uses a close distance while a byte in the battle context marks its strike clip as a solo one. The end of the strike band clears that byte once the monster leaves the clip. The framing call earlier in the same pass has already read it, so the camera starts to pull back one pass later. The port&rsquo;s state machine keeps the value its framing read.</p>
+  <p>If the camera reads the live byte, every monster strike film with the close distance releases it one pass early. On Kemaro&rsquo;s strike, the first pass of the return is then at depth <code>3440</code>, where retail holds <code>2948</code>.</p>
+</section>
+
+<section class="doc-section" id="smooth-cases">
+  <h2>Smooth camera jitter</h2>
+  <p>The disc-gated <code>battle_art_walk_smooth_disc</code> test measures the jitter of the drawn bodies over a Tactical Art, as the per-vsync second difference of points on every part. It is about a third of the original&rsquo;s, and its worst five percent is also about a third as large. The remainder comes from the clips&rsquo; own motion. A strike&rsquo;s keyframes change speed from frame to frame, and a heavy frame that the cost model lengthens draws its step over more vsyncs.</p>
+</section>
+
+<section class="doc-section" id="see-also">
+  <h2>See also</h2>
+  <div class="see-also">
+    <span class="see-also-label">Reference</span>
+    <a href="battle-stage-camera.html">Battle stage and camera</a>
+    <a href="battle-frame-cost.html">Battle frame cost</a>
+    <a href="battle-action.html">Action state machine</a>
+    <a href="../tooling/cast-sequence-oracle.html">Cast-sequence oracle</a>
+    <a href="https://github.com/AndrewAltimit/legend-of-legaia-re/blob/main/docs/subsystems/battle-stage-camera/camera-action-shots.md" target="_blank" rel="noopener">docs: action and post-strike shots</a>
+    <a href="https://github.com/AndrewAltimit/legend-of-legaia-re/blob/main/docs/subsystems/battle-stage-camera/camera-framing.md" target="_blank" rel="noopener">docs: framing cases and the tween</a>
+    <a href="https://github.com/AndrewAltimit/legend-of-legaia-re/blob/main/docs/subsystems/battle-stage-camera/case-notes.md" target="_blank" rel="noopener">docs: battle stage and camera case notes</a>
+  </div>
+</section>

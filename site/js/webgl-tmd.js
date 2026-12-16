@@ -291,6 +291,9 @@ const SHADOW_TEX_UNIT = 4;
  * their own, so the vertex stage's sampler never shares unit 0 with the
  * VRAM's integer texture. */
 const GTE_INST_TEX_UNIT = 5;
+/* The battle stage's keys (`u_stage_keys`, webgl-stage-keys.js): a unit of
+ * their own for the program's life, like the two above. */
+const STAGE_KEY_TEX_UNIT = 8;
 /* Words of mood at the head of the engine's lighting packet
  * (`play_lighting_frame`): the three `LightingMood::uniforms` words, then
  * `window_word` (the window glow). The light and glow counts follow. */
@@ -484,6 +487,9 @@ class TmdRenderer {
     this.locGbuf     = gl.getUniformLocation(this.program, 'u_gbuf');
     this.locGbufK    = gl.getUniformLocation(this.program, 'u_gbuf_k');
     this.locGbufView = gl.getUniformLocation(this.program, 'u_gbuf_view');
+    /* Battle effects over the stage by link (webgl-stage-keys.js). */
+    this.locStageLink = gl.getUniformLocation(this.program, 'u_stage_link');
+    this.locStageDown = gl.getUniformLocation(this.program, 'u_stage_down');
     this.locGrade   = gl.getUniformLocation(this.program, 'u_grade');
     this.locCue     = gl.getUniformLocation(this.program, 'u_cue');
     this.locCueFar  = gl.getUniformLocation(this.program, 'u_cue_far');
@@ -651,6 +657,17 @@ class TmdRenderer {
      * list `[start, count]` whose records link at their farthest corner
      * (record flag 0x800, the native window's second hall draw), or null. */
     this.singleFarRange = null;
+    /* The single mesh drawn as several placements (the play page's dance
+     * hall, the native window's one draw per hall record): null, or
+     * [{ start, count, psx, clean, cell, word }] over its original index
+     * list, each run drawn under its own model matrix - `psx` where the link
+     * order is on, `clean` (the coplanar lift) otherwise - and, under a GTE
+     * draw camera, its own whole registers (`cell` for a terrain or
+     * decoration cell); `word` is its link word (2 = farthest corner).
+     * `singleOrderPositions` is the mesh in world space, which the blend
+     * pass keys its primitives over. Supersedes `singleFarRange`. */
+    this.singleDraws = null;
+    this.singleOrderPositions = null;
     this._singleLinkOn = false;
     this.gteCamWords = null;
     this.gteDrawMatrix = null;
@@ -709,6 +726,16 @@ class TmdRenderer {
       gl.useProgram(this.program);
       gl.uniform1i(this.locGteInst, GTE_INST_TEX_UNIT);
     }
+    /* One empty texel until a battle frame needs the keys. */
+    this.stageKeyTex = gl.createTexture();
+    gl.activeTexture(gl.TEXTURE0 + STAGE_KEY_TEX_UNIT);
+    gl.bindTexture(gl.TEXTURE_2D, this.stageKeyTex);
+    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.NEAREST);
+    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.NEAREST);
+    gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA32F, 1, 1, 0, gl.RGBA, gl.FLOAT, new Float32Array(4));
+    gl.activeTexture(gl.TEXTURE0);
+    gl.useProgram(this.program);
+    gl.uniform1i(gl.getUniformLocation(this.program, 'u_stage_keys'), STAGE_KEY_TEX_UNIT);
 
     /* Field-character hybrid mode: when set, draws bind the per-vertex
      * a_flat_rgba colours and the FS uses them for untextured prims. Off for
@@ -1063,6 +1090,7 @@ class TmdRenderer {
 
     this.indexCount = indices.length;
     this.posByteLength = positions.byteLength;
+    this._singleLastPos = null;
     gl.bindVertexArray(null);
     /* The single-mesh path's normal record (see _ensureNormals). */
     if (!this.single) this.single = { vao: this.vao, normBuf: null };
@@ -1078,6 +1106,15 @@ class TmdRenderer {
    * DRAW_ORDER_FAR_CORNER. The uniform goes back to word 1 after. */
   _drawSingleOpaque() {
     const gl = this.gl;
+    if (this.singleDraws) {
+      for (const d of this.singleDraws) {
+        if (!(d.count > 0)) continue;
+        this._stageSingleDraw(d);
+        gl.drawElements(gl.TRIANGLES, d.count, gl.UNSIGNED_INT, d.start * 4);
+      }
+      this._stageSingleDraw(null);
+      return;
+    }
     const far = this.singleFarRange;
     const n = this.indexCount;
     if (!this._singleLinkOn || !far || !(far[1] > 0) || !this.locPrimMeanDepth) {
@@ -1093,14 +1130,51 @@ class TmdRenderer {
     if (n > end) gl.drawElements(gl.TRIANGLES, n - end, gl.UNSIGNED_INT, end * 4);
   }
 
+  /* One placement of the single mesh (`singleDraws`) up: its model, its
+   * whole registers under a GTE draw camera and its link word; `null` puts
+   * the mesh's own identity placement back. `render` leaves the frame's
+   * view-projection and GTE state in `_singleMvp` / `_singleGteOn`. */
+  _stageSingleDraw(d) {
+    const gl = this.gl;
+    const model = d ? (this._singleLinkOn ? d.psx : d.clean) : IDENTITY4;
+    gl.uniformMatrix4fv(this.locModel, false, model);
+    if (this._singleGteOn) this._stageGteDraw(this._singleMvp, model, !!(d && d.cell));
+    if (this._singleLinkOn && this.locPrimMeanDepth) {
+      gl.uniform1f(this.locPrimMeanDepth, d && d.word ? d.word : 1);
+    }
+  }
+
+  /* The `singleDraws` placement each blend-pass primitive of `o`
+   * (`semiPrimOrder`) belongs to, by the source index it starts at; cached
+   * on the order scratch for the draw list it was built against. */
+  _singleSemiDraws(o) {
+    const draws = this.singleDraws;
+    if (!draws || !o) return null;
+    if (o.drawsFor === draws && o.drawOf) return o.drawOf;
+    const n = o.seq.length;
+    const of = new Int32Array(n);
+    for (let k = 0; k < n; k++) {
+      const i = o.prims[k * 3 + 2];
+      let lo = 0, hi = draws.length - 1, at = -1;
+      while (lo <= hi) {
+        const mid = (lo + hi) >> 1;
+        if (draws[mid].start <= i) { at = mid; lo = mid + 1; } else hi = mid - 1;
+      }
+      of[k] = at >= 0 && i < draws[at].start + draws[at].count ? at : -1;
+    }
+    o.drawOf = of;
+    o.drawsFor = draws;
+    return of;
+  }
+
   /* Rebuild the single mesh's primitive-corner stream (`_bindPrimRefs`) for
    * its link order; a no-op unless `singlePrimLink` is on. */
-  _singlePrimRefs() {
+  _singlePrimRefs(span) {
     const m = this.single;
     if (!this.singlePrimLink || !m || !m.cpuPositions || !m.cpuIndices) return;
     const gl = this.gl;
     gl.bindVertexArray(this.vao);
-    this._bindPrimRefs(m, m.cpuPositions, m.cpuIndices);
+    this._bindPrimRefs(m, m.cpuPositions, m.cpuIndices, span);
     gl.bindVertexArray(null);
   }
 
@@ -1142,13 +1216,30 @@ class TmdRenderer {
   updatePositions(positions) {
     const gl = this.gl;
     if (positions.byteLength !== this.posByteLength) return;
+    /* Against the last upload (a copy: the play page poses into the array
+     * it hands over): a pose that moved nothing sends nothing, since the
+     * buffer, the corner stream and the normals already hold its answer,
+     * and one that moved some vertices (the dance hall's bodies, its hall
+     * still) re-sends only their span and the corners that read them. */
+    const last = this._singleLastPos;
+    const span = last && last.length === positions.length ? changedVertexSpan(last, positions) : undefined;
+    if (span === null) {
+      if (this.single) this.single.cpuPositions = positions;
+      return;
+    }
     gl.bindBuffer(gl.ARRAY_BUFFER, this.posBuf);
-    gl.bufferSubData(gl.ARRAY_BUFFER, 0, positions);
+    if (span) {
+      gl.bufferSubData(gl.ARRAY_BUFFER, span[0] * 12, positions, span[0] * 3, (span[1] - span[0]) * 3);
+      last.set(positions.subarray(span[0] * 3, span[1] * 3), span[0] * 3);
+    } else {
+      gl.bufferSubData(gl.ARRAY_BUFFER, 0, positions);
+      this._singleLastPos = Float32Array.from(positions);
+    }
     if (this.single) {
       this.single.cpuPositions = positions;
       this.single.normalsDirty = true;
     }
-    this._singlePrimRefs();
+    this._singlePrimRefs(span);
   }
 
   /* Replace just the index buffer of the last `uploadMesh` (the vertex
@@ -1215,7 +1306,8 @@ class TmdRenderer {
     const gteOn = !!(this.mvpOverride && this.gteDrawMatrix);
     this._stageGteFrame(gteOn);
     if (gteOn) this._stageGteDraw(mvp, IDENTITY4, false);
-    if (this.locLogDepthOn) gl.uniform1i(this.locLogDepthOn, 0);
+    this._singleMvp = mvp;
+    this._singleGteOn = gteOn;
     /* The single-mesh viewer never bends (the curve is an overworld
      * scene-pass term, staged by renderAssembled). */
     if (this.locCurve) gl.uniform1f(this.locCurve, 0);
@@ -1232,6 +1324,13 @@ class TmdRenderer {
       gl.uniform1f(this.locPrimMeanDepth, link ? 1 : 0);
       this._singleLinkOn = link;
     }
+    /* A linked primitive's one depth is a view depth (`v_depth_w`), which only
+     * the log-of-w scale writes; per-pixel depth keeps the rasterised one.
+     * `lastLogDepth` tells the passes over this frame which scale it wrote:
+     * left at the field's, the dancers' drop shadows tested log depths
+     * against rasterised ones and lay over their shoes. */
+    this.lastLogDepth = !!(this._singleLinkOn && this.logDepth && this.locPrimMeanDepth);
+    if (this.locLogDepthOn) gl.uniform1i(this.locLogDepthOn, this.lastLogDepth ? 1 : 0);
     /* The GTE's register limits (the same scene-pass staging): only a draw
      * under an engine view-projection takes the frame's word - the play
      * page's dance hall and Baka duel, whose frame stages it from the shared
@@ -1315,24 +1414,38 @@ class TmdRenderer {
             try { single.primPlan = this.primPlanFn((single.cpuPositions.length / 3) | 0, single.cpuIndices); } catch (_) { single.primPlan = null; }
             single.primPlanFor = single.cpuIndices;
           }
-          orderSemiPrims(o, single.cpuIndices, single.cpuPositions, mvp, single.primPlan);
+          /* A mesh drawn as several placements keys its primitives in
+           * world space, and each run stays inside one placement. */
+          const drawOf = this._singleSemiDraws(o);
+          const keyPos = drawOf && this.singleOrderPositions
+            && this.singleOrderPositions.length === single.cpuPositions.length
+            ? this.singleOrderPositions : single.cpuPositions;
+          orderSemiPrims(o, single.cpuIndices, keyPos, mvp, single.primPlan);
           let bound = -1;
+          let boundDraw = -2;
           for (let j = 0; j < o.order.length;) {
             const k = o.order[j];
             const mode = o.prims[k * 3];
             const start = o.prims[k * 3 + 1];
+            const dk = drawOf ? drawOf[k] : -1;
             let count = 3;
             for (j++; j < o.order.length; j++) {
               const e = o.order[j];
               if (o.prims[e * 3] !== mode || o.prims[e * 3 + 1] !== start + count) break;
+              if (drawOf && drawOf[e] !== dk) break;
               count += 3;
             }
             if (mode !== bound) {
               this._setSemiBlend(mode, this.locSemiMode);
               bound = mode;
             }
+            if (drawOf && dk !== boundDraw) {
+              this._stageSingleDraw(dk >= 0 ? this.singleDraws[dk] : null);
+              boundDraw = dk;
+            }
             gl.drawElements(gl.TRIANGLES, count, gl.UNSIGNED_INT, start * 4);
           }
+          if (drawOf) this._stageSingleDraw(null);
         } else {
           for (const r of this.singleSemiRanges) {
             this._setSemiBlend(r.mode, this.locSemiMode);
@@ -1366,6 +1479,8 @@ class TmdRenderer {
       gl.depthFunc(gl.LESS);
       gl.uniform1i(this.locSemiPass, -1);
       gl.bindBuffer(gl.ARRAY_BUFFER, this.posBuf);
+      /* The echoes overwrite the buffer: the next updatePositions sends whole. */
+      this._singleLastPos = null;
       for (const p of trail.passes) {
         if (!p.positions || p.positions.byteLength !== this.posByteLength) continue;
         gl.bufferSubData(gl.ARRAY_BUFFER, 0, p.positions);

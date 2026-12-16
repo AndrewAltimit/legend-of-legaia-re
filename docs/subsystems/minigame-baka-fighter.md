@@ -1,6 +1,6 @@
 # Baka Fighter minigame
 
-Baka Fighter is the Sol casino's one-on-one fighting cabinet. The player picks a battle-form party member (Vahn / Noa / Gala) and climbs a ladder of CPU opponents in best-of-three matches. Each exchange is a rock-paper-scissors matchup between three attacks, with damage scaled by per-fighter stats and combo length; a downed opponent is finished by an automatic special. Won rungs accumulate a coin pot that the player can bank or risk on the next rung.
+Baka Fighter is the Sol casino's one-on-one fighting cabinet. The player chooses a party member in battle form (Vahn / Noa / Gala) and plays best-of-three matches against a fixed series of CPU opponents, called the ladder; each opponent is a rung. Each exchange is rock-paper-scissors between three attacks. Damage depends on both fighters' stats and on the number of consecutive hits, and an opponent at 0 HP is finished by an automatic special. Each win adds coins to a pot that the player can take or risk on the next match.
 
 The whole minigame is one RAM overlay (code loaded at run time above `0x801C0000`): PROT 0976 (an entry of the disc's `PROT.DAT` archive), `0xE000` bytes at base `0x801CE818`. Fight logic occupies the `0x801D4C50`-`0x801D6F44` band; the cabinet and round state machines sit below it. The Rust port runs the same rules, cabinet, chrome and 3D duel on all three hosts (native play window, browser play page, standalone minigames page).
 
@@ -35,9 +35,9 @@ The field VM (`FUN_801DE840`), actor VM, move VM, world-map controller (`FUN_801
 
 The cabinet is reached by the **mode-24 minigame door-warp**: field-VM op `0x3E` with `op0 = 104` (`sub_id 4`), which sets game mode `0x18` and loads PROT 0976. The mechanism, its `sub_id` -> overlay table and the return warp are in [`script-vm.md` § 0x3E WARP](script-vm/opcodes-yield-state.md#0x3e-warp-mode-24-minigame-door-warp). The port's id decoder is `legaia_engine_mode::minigame_entry::MinigameSubId`.
 
-A disc-wide walk of every scene MAN finds four sites: the three interchangeable cabinet placements in the Sol casino (`koin1` P1[51], P1[52], P1[53]) and one in `map03` P2[20]. The last is **dev residue** - a bare record with nothing but the warp, in a partition-2 slot no reachable script spawns. Census test: `crates/engine-scene/tests/minigame_entry_census_disc.rs`.
+A disc-wide walk of every scene MAN finds four sites: the three interchangeable cabinet placements in the Sol casino (`koin1` P1[51], P1[52], P1[53]) and one in `map03` P2[20]. The last is left over from development: a record that contains only the warp, in a partition-2 slot that no reachable script spawns. Census test: `crates/engine-scene/tests/minigame_entry_census_disc.rs`.
 
-The `koin1` doors sit behind an entry gate: an `0x4E` inventory compare and a one-coin `0x4C 0xE5` debit before the fade and the warp. Failing it skips the warp.
+The `koin1` cabinets run an entry test first: an `0x4E` inventory compare and a one-coin `0x4C 0xE5` debit before the fade and the warp. Failing it skips the warp.
 
 ### The seat and the return pass
 
@@ -56,17 +56,17 @@ All six `koin1` cabinet records (P1[51..=53] here, P1[54..=56] the [slot machine
 
 `FUN_8003C83C` resolves the `0xF8` target byte to the player, so the walk and the turn move the **player**, and only a player target parks the calling record (`0x801DF034..0x801DF044` for the walk, `0x801DEEFC` for the turn). The walk target is the `0x47` arm's decode (`0x80037B84..0x80037C04` in `FUN_8003774C`): `tile * 0x80 + 0x40`, or `+ 0x80` when the operand's high bit is set. The `baka_fighter_entry_pretransition` capture (Vahn taking the P1[52] seat) holds the player at `(2752, 5952)`, P1[52]'s `C7 F8 15 2E 33` tile.
 
-The pass after the `0x21` (`+0x79`) walks the wash out (`34 01 FF FF FF 00 00`), clears it (`34 01 00 00 00 1E 00`), stands the player up and glides them off the stool (`C1 F8 04 C2`). Nothing in the record reaches it: the scene's system script `P1[0]` loops on the six seat flags (`+0x12D..+0x175`), clears the one it finds and raises bit 8 on that cabinet's actor (`B1 3F..44 08`), which re-engages the record from its parked cursor once the field is back.
+The pass after the `0x21` (`+0x79`) fades the wash out (`34 01 FF FF FF 00 00`), clears it (`34 01 00 00 00 1E 00`), makes the player stand up and moves them off the stool (`C1 F8 04 C2`). The scene's system script starts it: `P1[0]` loops on the six seat flags (`+0x12D..+0x175`), clears the one it finds and raises bit 8 on that cabinet's actor (`B1 3F..44 08`), which re-engages the record from its parked cursor once the field is back.
 
 The port runs both halves through the field-VM talk runner (`engine-core` `step_inline_dialogue`), shared by both play hosts:
 
 - The walk and turn on the player are `World::arm_talk_player_leg` / `World::step_talk_player_legs`, the walk on `step_player_walk_leg` (the one the prop runner and cutscene timeline use). Pinned by `crates/engine-core/tests/casino_seat_disc.rs`.
-- The `0x21` after a door warp ends the pass (`InlineDialogue::spawned`), leaving the cursor at `+0x79` for the engagement. Read as a prologue that never reached its box, it fell back to the record's first text segment - the refusal line - over a field still under the wash.
-- `World::screen_tint_pushes` emits no field colour push in a minigame mode, as in a battle: the mode-24 entry streams the minigame's overlay over the field overlay that runs the tween. Pushed, the wash drew the whole duel black under the screen-space HUD.
+- The `0x21` after a door warp ends the pass (`InlineDialogue::spawned`), leaving the cursor at `+0x79` for the engagement. If it is treated as a prologue that has not reached its text box, the record's first text segment (the refusal line) is shown instead.
+- `World::screen_tint_pushes` emits no field colour push in a minigame mode, as in a battle: the mode-24 entry streams the minigame's overlay over the field overlay that runs the tween. If it were drawn, the wash would turn the duel black under the HUD.
 
 Both are pinned through the seat, not a launcher, by `crates/engine-shell/tests/casino_seat_round_trip.rs`.
 
-**The state machines have no `jal` callers.** The minigame is two-stage. The sub-id-4 init `FUN_801CF00C` spawns the actor prototype at `0x801D75DC`, whose `+0x08` tick word is the cabinet SM `FUN_801CF388`. That SM spawns the prototype at `0x801D75F4`, whose tick word is the round SM `FUN_801D3468`. Both run through `jalr actor[+0x0C]` in the pool walk `FUN_8002519C`.
+The state machines have no `jal` callers, because the minigame starts in two stages. The sub-id-4 init `FUN_801CF00C` spawns the actor prototype at `0x801D75DC`, whose `+0x08` tick word is the cabinet SM `FUN_801CF388`. That SM spawns the prototype at `0x801D75F4`, whose tick word is the round SM `FUN_801D3468`. Both run through `jalr actor[+0x0C]` in the pool walk `FUN_8002519C`.
 
 ### Actor prototypes
 
@@ -89,7 +89,7 @@ Parser: `legaia_minigame_formats::baka_opponents::parse_actor_prototypes`, which
 
 ### Fighter packs (PROT 1204..=1219)
 
-The cabinet reuses the **battle-form character pack** rather than shipping its own party meshes. `FUN_801CF00C` loads `data_field/other5.lzs` (the LZS-compressed battle pack, PROT 1204) when the streaming-mode flag `_DAT_8007B8C2 == 0` - the dev arm - and otherwise loads the equivalent uncompressed PROT entry `0x4B5` (1205) directly. Retail boots that flag at `1`, so the raw-PROT load is the path that runs.
+The cabinet has no party meshes of its own and uses the battle-form character pack. `FUN_801CF00C` loads `data_field/other5.lzs` (the LZS-compressed battle pack, PROT 1204) when the streaming-mode flag `_DAT_8007B8C2 == 0` - the dev arm - and otherwise loads the equivalent uncompressed PROT entry `0x4B5` (1205) directly. Retail boots that flag at `1`, so the raw-PROT load is the path that runs.
 
 It then calls the per-fighter installer twice: `FUN_801D4C50(0)` for the player, `FUN_801D4C50(1)` for the opponent. The installer either streams a `data_field` body or loads PROT entry `char_index + 0x4B6` and walks the pack, registering each chunk through the standard asset dispatcher `FUN_8001F05C` (type byte -> handler) with the "already decompressed" flag. It folds the party slots away first (`if (idx >= 3) idx -= 3`) and loads **extraction entry `1204 + k`**:
 
@@ -161,7 +161,7 @@ Roster ids `0..=2` are Vahn / Noa / Gala; `3..=16` are the fourteen ladder fight
 <a id="cabinet-state-machine-fun_801cf388"></a>
 ## Cabinet state machine (`FUN_801CF388`)
 
-Above the fight sits the **cabinet**: one function, 2973 instructions, switching on the single word `DAT_801DBF44`. That word has **37** branch targets and covers the whole run - attract, player select, per-rung setup, the round bracket, the duel, the win / lose / all-clear sequences, the "NEXT GAME / PAY OUT" menu, the in-duel pause menu and the developer menu. Only the value `0x64` (100) is "a round is live".
+The cabinet is one function of 2973 instructions that switches on the word `DAT_801DBF44`. That word has **37** branch targets and covers the whole run - attract, player select, per-rung setup, the round bracket, the duel, the win / lose / all-clear sequences, the "NEXT GAME / PAY OUT" menu, the in-duel pause menu and the developer menu. Only the value `0x64` (100) is "a round is live".
 
 ```mermaid
 flowchart TD
@@ -231,7 +231,7 @@ Port: `engine-minigames::baka_cabinet::BakaCabinet`.
   The banner is the effect actor the lineup spawned, drawn by the sprite-actor hook `FUN_801D67F0` at the actor's `+0x78 / 16` held to `0..=0xFF`; both retail captures of the screen hold `+0x78 = 0x1000`, so it draws at `0xFF`, the descriptor's full colour *(capture: `minigame_baka_fighter_retail_select`)*. The lineup's tick `FUN_801D3390` shows the cursor: it sets each fighter's depth-cue level `+0x78` to `0` on the cursor's column and `0x800` (half toward black) on the other two, and steps the idle clip at its record's byte `+0x07`. The second focus id it tests, `DAT_801DBF74`, is `rand % 5 + 100` - never a column. The tick retires the actor once the match phase `DAT_801DBF78` is non-zero, which the confirm state `0x0C` sets.
 - **Pose (`0x0E`, `0x801CFBBC..0x801CFCB4`).** The chosen fighter's duel actor spawns off `0x801D763C` with the cursor as its roster id and its X at `-(record[cursor] +0x44 + 200)`, and the round SM spawns.
 
-**The pick is a roster record, not a skin.** The round setup stores the select cursor `DAT_801DBF70` as slot 0's roster id (`sw a0,0x94(v1)` into `DAT_801DC050` at `0x801D0058`) and reads that record's `+0x44` stand-off (`0x801D0040..0x801D005C`). The picked party fighter brings its own stats, action table, strike clips and special camera.
+The choice selects a roster record. The round setup stores the select cursor `DAT_801DBF70` as slot 0's roster id (`sw a0,0x94(v1)` into `DAT_801DC050` at `0x801D0058`) and reads that record's `+0x44` stand-off (`0x801D0040..0x801D005C`). The chosen fighter therefore has its own stats, action table, strike clips and special camera.
 
 `FUN_801D3390` picks the clip bank by `actor+0x5C < 0x400` and reads byte `+0x07` of the record the id's low 10 bits reach into the clip step `actor+0x6A`. It matches `actor+0x5A` against both focus ids (`DAT_801DBF70` / `DAT_801DBF74`).
 
@@ -255,12 +255,12 @@ The dispatcher carries two draw flags in registers, both entering at `0`:
 | `s4` | the **arena pass** (the four walls, through `FUN_801D6BB8` / `FUN_801D6D60`) | clear in `0x00`..`0x02`, `0x66`, `0xFB` / `0xFD` / `0xFE` (the last two clear it explicitly) and the exit state |
 | `s7` | the **HUD pass** (`FUN_801D2AFC`) | raised only in `0x36`, `0x37`, `0x38`, `0x64`, `0x65`, `0x6E`, `0x96`, `0x97` |
 
-The tally screen and the "NEXT GAME / PAY OUT" menu draw no duel HUD. Both passes are additionally suppressed whole by `DAT_801DBED4`. Port: `baka_cabinet::{draws_arena, draws_hud}`. **Confirmed.**
+The tally screen and the "NEXT GAME / PAY OUT" menu draw no duel HUD. `DAT_801DBED4` also suppresses both passes. Port: `baka_cabinet::{draws_arena, draws_hud}`. **Confirmed.**
 
 <a id="the-cabinets-pad-masks"></a>
 ### Pad masks
 
-The cabinet reads the **packed** Legaia pad word, not the raw PSX layout (the `PACK_*` bits in `engine-system::pad`, the pump in `engine-system::retail_pad`). Every mask in this overlay reads against that packing:
+The cabinet reads the packed Legaia pad word, which differs from the raw PSX layout (the `PACK_*` bits in `engine-system::pad`, the pump in `engine-system::retail_pad`). Every mask in this overlay reads against that packing:
 
 | Mask | Meaning |
 |---|---|
@@ -286,7 +286,9 @@ In the third row `-1` as a `u32` is `0xFFFFFFFF`, which both `3` and `5` divide 
 The player select's Left / Right tests read the edge `_DAT_8007B874` **or**ed with `_DAT_8007B938` (`or a2,a3,v0` at `0x801CFA74`), the pad pump's AND over its 32-vsync ring of held words. A direction pressed once steps the cursor once; held for the whole window it steps it on every frame after, with a cursor cue each step. Confirm reads the edge alone (`andi v0,a3,0x44`). The port keeps the pump beside the fight (`BakaFight::frame` runs `RetailPadState::pump_packed` on the held word every frame, front end included) and hands its window to the cabinet as `CabinetInput::pad_edge_alt`, so the play hosts and the minigames page share it. **Confirmed** (disassembly).
 
 <a id="the-ladder---which-roster-id-each-round-serves"></a>
-### The ladder
+### Opponent order
+
+<a id="the-ladder"></a>
 
 The stage counter `DAT_801DC10C` is **seeded to 2** (`FUN_801CF00C`, and again by the lineup state), incremented once per stage, and on reaching `0xE` sets the all-clear flag and **wraps to 0** (`FUN_801D0748`). Every consumer folds it the same way:
 
@@ -300,7 +302,9 @@ So the twelve rungs the cabinet serves first are roster ids **5..=16**, and acro
 Ids `3` and `4` are reachable two ways: the counter wrap serves them on a second lap (stage `0` / `1`), and the score gate below inserts them mid-run. Helper `legaia_minigame_formats::minigame_art::baka_ladder`. **Confirmed.**
 
 <a id="the-secret-opponents-are-score-gated-not-lap-gated"></a>
-### Secret opponents (score gate)
+### Secret opponents
+
+<a id="secret-opponents-score-gate"></a>
 
 Between the match-won test and the stage advance, the cabinet tests the rung it just cleared against the **running high score** `DAT_801DBEE4` and may arm the override `DAT_801DBF06`:
 
@@ -313,14 +317,14 @@ stage == 0xD  && high_score > 0xAAE60 (700,000)  ->  override = 2
 
 The tally drains its rows in order, but each row's **fade** (`DAT_801DBEF4` / `..BEEC` / `..BEF0` / `..BEFC`, the brightness its row draws at, times ten) advances while the row *just above* it is empty, whatever the rows further up hold: each section tests only its neighbour (`0x801D26C4`, `0x801D274C`, `0x801D2800`). A zero score row therefore lets the row below it fade in while the first row is still counting, and that row starts draining the frame its turn comes, with no fade-in wait. A fade past `0x10` is held there (`0x801D28C0..0x801D292C`). Port: `BakaTally::tick`, run frame by frame against the routine by the retail kernel differential. **Confirmed.**
 
-Both comparisons are `slt`, so a score exactly on the threshold does not qualify. An armed override **suppresses the stage advance** and replaces the rung fold: the install state loads `roster = override + 2` / `mesh = override + 4` instead of `stage + 3` / `stage + 5`. The two secret rungs are therefore inserted at stages 5 and 13 rather than replacing a rung. The override is consumed by the win over its rung: the match-won arm clears it (`0x801D07A4`), `override == 2` latching `DAT_801DBEB8 = 2` first, and the stage steps on that win as on any other, so each bonus rung is served once per arming and the second ends the run in the all-clear. A dev build can force either through the held pad (`_DAT_8007B9B0` gate, `_DAT_8007B850 & 0x8` / `& 0xA`).
+Both comparisons are `slt`, so a score exactly on the threshold does not qualify. A set override stops the stage advance and replaces the usual opponent lookup: the install state loads `roster = override + 2` / `mesh = override + 4` instead of `stage + 3` / `stage + 5`. The two secret opponents are therefore inserted at stages 5 and 13 and do not replace another opponent. The override is consumed by the win over its rung: the match-won arm clears it (`0x801D07A4`), `override == 2` latching `DAT_801DBEB8 = 2` first, and the stage steps on that win as on any other, so each bonus rung is served once per arming and the second ends the run in the all-clear. A dev build can force either through the held pad (`_DAT_8007B9B0` gate, `_DAT_8007B850 & 0x8` / `& 0xA`).
 
 The pause menu opens from the duel only while the gate `DAT_801DBEC4` is up: the player's combat tick raises it while the player stands on the idle clip, either tick drops it while a knockdown latch is set, and the round-over arm drops it on its own frame (`0x801D0638`). The tally state's two-second hold (`0x79`) counts only once the drain `FUN_801D239C` reports every row empty, and the flourish `0x65` hands it a zeroed word. Every opponent install clears the tally rows and the round index (`0x801CFCE4..0x801CFDB0`), so each match opens on round `0`. `DAT_801DBF28` counts shutouts: the match-won arm skips it when the opponent took a round.
 
 Port: `baka_cabinet::{secret_opponent_gate, rung_fold, advance_stage}`. **Confirmed.**
 
 <a id="the-secret-rungs-fight-under-a-screen-wash"></a>
-### The secret rungs fight under a screen wash
+### Tinted background of secret matches
 
 The cabinet's epilogue ends on the screen wash `FUN_8004695C(DAT_801DBEA8)` on every frame its gate `DAT_801DBEAC` is set (`0x801D21AC..0x801D21C8`): one subtractive full-screen quad at the farthest ordering-table bucket, behind everything the frame draws. Three arms write the pair.
 
@@ -328,7 +332,7 @@ The cabinet's epilogue ends on the screen wash `FUN_8004695C(DAT_801DBEA8)` on e
 - The spin arm (`0x35`) drops the gate and the challenger latch `DAT_801DC120` (`0x801D0334`, `0x801D0348`).
 - The secret tally (`0x6D`) raises the gate once, at colour `0x080808`, when its timer reaches `0x29` with the latch clear (`0x801D1008..0x801D105C`), and drops it from `0x79` on (`0x801D1110..0x801D1148`).
 
-So a secret rung's whole fight runs under the wash, and so does the challenger's announcement between `0x29` and `0x79`. Port: `BakaCabinet` keeps the three words and `CabinetFrame::wash` carries the armed colour; no host draws it yet, and how much of it shows past the arena is unmeasured.
+The tint is therefore on for the whole of a secret match, and during the challenger's announcement between `0x29` and `0x79`. Port: `BakaCabinet` keeps the three words and `CabinetFrame::wash` carries the armed colour; no host draws it, and how much of it is visible beyond the arena has not been measured.
 
 <a id="a-mid-run-defeat-really-does-forfeit-the-pot"></a>
 ### Frame pacing
@@ -337,33 +341,12 @@ Mode `0x19` runs the master loop the field and the battle run, so the cabinet's 
 
 The cabinet writes the floor in two arms: the opponent install (`0x1E`) stores `1` (`0x801CFCB8..0x801CFCC4`), and the secret opponent's tally (`0x6D`) stores `4` on every frame it runs, with the rate divisor `DAT_1F80037D` back at `8` (`0x801D0FA0..0x801D0FB8`). The secret tally therefore runs a game tick every four vsyncs: its timer `DAT_801DBF88` adds the frame step (`0x801D1154..0x801D1164`), so the tally lasts as long, drawn at 15 frames a second *(disassembly)*.
 
-Over the floor of `1` the step is what the frames cost. A duel frame's own work is well under a vsync: the [frame runner](../tooling/retail-frame-cost.md#baka-fighter-frames) prices the first rung's duel at `162` hblanks with the vblank interrupt (the arena inside the cabinet arm `55`, the two fighter draws `88`, the combat tick `13`) and the spin's at `135..147`, where the camera turns the arena away. What lengthens the frames is the announcer.
-Every line goes through the clip player `FUN_8003D53C`, whose CdSync callback polls the drive from interrupt context until the head passes the clip's end sector (the [CD stop watch](battle-stage-camera/frame-cost-cd.md#the-cd-stop-watch)), and on PCSX-Redux those polls leave a frame about a third of the CPU. A PCSX-Redux film of two rounds with the ring and the drive word `0x8007BC20` beside the cabinet state reads it frame by frame *(capture)*:
+Above the minimum of `1`, the step depends on what the frames cost. A duel frame's own work is well under a vsync: the [frame runner](../tooling/retail-frame-cost.md#baka-fighter-frames) prices the first rung's duel at `162` hblanks with the vblank interrupt (the arena inside the cabinet arm `55`, the two fighter draws `88`, the combat tick `13`) and the spin's at `135..147`, where the camera turns the arena away. The announcer makes the frames longer.
+Every line goes through the clip player `FUN_8003D53C`, whose CdSync callback polls the drive from interrupt context until the head passes the clip's end sector (the [CD stop watch](battle-stage-camera/frame-cost-cd.md#the-cd-stop-watch)), and on PCSX-Redux those polls leave a frame about a third of the CPU. On a console the polls take about a sixteenth of the CPU, and every frame but the select's would hold step `1` *(docs: the battle's stop-watch reading)*. The ring's held maximum extends a slow stretch sixteen frames past its end, which is why the duel opens at step `3`. The measurements are under [case notes](#frame-cost-recordings).
 
-| Stretch | Drive | Ring entry | Step |
-|---|---|---:|---:|
-| Duel, settled | idle | `165..170` | `1` |
-| Round banner's line (`0x48`) over the spin `0x35` | streaming | `435..500` | `2` |
-| The same over `0x36` | streaming | `526..540` | `3` |
-| FIGHT flash's line (`0x36`) over `0x38` and the duel's first second | streaming | `526..546` | `3` |
-| The finishing special after the KO | idle | `324..347`, then `234`, then `155` | `2` |
-| The KO's result line (`0x45`) over the special | streaming | the clamp `0x2BC` | `4`, frames of `5` vsyncs |
-| NEXT GAME's line (`0x4E`) over the sheet | streaming | `437..456` | `2` |
-| The live player select | idle | `278..282` | `2` |
-
-The drive word reads `1` through the line's seek and `2` while it streams; a frame goes loaded about `3.3` vsyncs after the cue, and the polls run `17..20` vsyncs past the line's `dur` from it, PCSX-Redux deferring a sector while a command's interrupt is pending. The ring's held maximum carries a loaded stretch sixteen frames past its end, which is why the duel opens at `3`. Over the film's frames a loaded entry is `3.2` times the work the same state stores with the drive idle. On a console the polls take about a sixteenth of the CPU, and every frame but the select's would hold step `1` *(docs: the battle's stop-watch reading)*.
-
-The port runs the law (`baka_fighter::pacing::BakaPacer`): `BakaFight::frame` is called every vsync and runs a game tick once the frame before has spanned its vsyncs, on the step the frame before stored. Each tick's work is priced by `pacing::frame_work` off the cabinet state and the special's afterimage passes (a ghost draws its owner's mesh on the depth-cued leaves, about `80` hblanks a pass), a line the tick cues opens the polls' window (`BakaPacer::cue_xa`), and the frame costs its work at `3.22` times wherever the window covers it.
+The port applies the same rule (`baka_fighter::pacing::BakaPacer`): `BakaFight::frame` is called every vsync and runs a game tick once the frame before has spanned its vsyncs, on the step the frame before stored. Each tick's work is priced by `pacing::frame_work` off the cabinet state and the special's afterimage passes (a ghost draws its owner's mesh on the depth-cued leaves, about `80` hblanks a pass), a line the tick cues opens the polls' window (`BakaPacer::cue_xa`), and the frame costs its work at `3.22` times wherever the window covers it.
 The polls follow the battle's CD timing (`WorldToggles::battle_cd_timing`): PCSX-Redux's in the films and harnesses, as the films are recorded on it, and a console's in play, where the cabinet holds step `1`. A press between two ticks is held for the next; with the retail pad pipeline (`WorldToggles::immediate_pad` down) the cabinet reads the pad as the frame driver builds it at the end of each frame body (`pacing::FramePad`), so a press lands on the frame after the one whose sample sees it. A held vsync starts no announcer line.
-Pinned by `pacing::tests` and `baka_fighter::tests::the_secret_tally_runs_a_game_tick_every_fourth_vsync`.
-
-A frame is priced on the state it opened in: the ring entry is the arm's work, and an arm that stores the next state on its way out has still done its own. With the ring and the drive word filmed beside the state, the first frame showing banner state `0x36` costs `441..493` under the line (`0x35`'s price, below the step-3 line `0x1FF`), so it runs two vsyncs where the frames after it run three; the frame that shows the round setup `0x32` costs the install's `301` on a first round and a duel frame's `157` on a second, whose banner states then run a vsync each *(capture)*.
-
-Priced on the state a frame stored, the port raised each step a frame early: banner state `0x36` ran `63` vsyncs for retail's `65` and a second round's `0x32..0x34` two vsyncs each for retail's one. Priced on the state it opened in, the film's first fight reaches the duel on retail's vsync, state for state.
-
-Held against the [Baka Fighter film](../tooling/minigame-film.md#the-baka-fighter-film) (START, then Cross every `20` vsyncs), every state of the first fight but the duel runs retail's vsyncs, and the duel from its KO to the round's end runs `258` for retail's `255`. What is left is one Cross of the train: the press raised at vsync `340`, as the duel opens under the FIGHT line's polls, never reaches retail's held word `_DAT_8007B850` (it reads `0` from vsync `336` through `360`), so retail's first exchange is the next press's and the port's is this one, `20` vsyncs sooner, and each round ends that much early *(capture)*.
-
-Two PCSX-Redux recordings of the same state and pad open the duel two vsyncs apart, so the edge is marginal on retail's side too. A later rung's heavier fighter costs more a frame (`181` for the first rung's `165`, an install frame of `424` for `301`), which the port does not price: its banner state `0x36` runs two vsyncs long there.
+The cost is that of the cabinet state the frame opened in. Pinned by `pacing::tests` and `baka_fighter::tests::the_secret_tally_runs_a_game_tick_every_fourth_vsync`.
 
 The opponent install loads its fighter synchronously (`FUN_801D4C50`, PROT `char_index + 0x4B6`), so the state word stands at `0x1E` until the read is done: the Baka Fighter [minigame film](../tooling/minigame-film.md#the-baka-fighter-film) reads `0x1E` for `26` vsyncs on the first rung, where the port ran the arm on the next vsync and reached every later beat of the film that much early *(capture)*. The retail-faithful mode (`WorldToggles::skip_load_holds` off) holds the cabinet in `0x1E` for `OPPONENT_INSTALL_LOAD_VSYNCS` (`26`) through `BakaFight::set_install_load_hold`; the default and the minigames page load at once.
 The film's second and third rungs read `0x1E` for `30` vsyncs each, the head starting from the tally's line, not the attract card's (`NEXT_OPPONENT_INSTALL_LOAD_VSYNCS`) *(capture)*. Pinned by `baka_fighter::tests::the_opponent_install_holds_for_its_load_only_under_retail_holds`.
@@ -403,7 +386,7 @@ Port: `baka_cabinet::choice_sheet` / `choice_pot_placements`. The play hosts dra
 
 The match driver is `overlay_baka_fighter_801d3468.txt`. It is gated by the phase global `DAT_801DBF78` (`0` = teardown / exit, `1` = paused, `2` = active) and runs its resolution body only while the cabinet state `DAT_801DBF44 == 100` (`0x64`).
 
-A match is **best of 3 - first to 2 round wins**. `FUN_801CF00C` writes the target `DAT_801DBED0 = 2`, and the match-over check in `FUN_801D0FE4` (an entry Ghidra dumps separately, inside the cabinet SM's body) tears the match down (`DAT_801DBF78 = 0`) once a fighter's round-win count (`DAT_801DBFF0` for the player, `DAT_801DC098` for the opponent) equals it. **Confirmed.**
+A match is best of three: the first fighter to win 2 rounds wins. `FUN_801CF00C` writes the target `DAT_801DBED0 = 2`, and the match-over check in `FUN_801D0FE4` (an entry Ghidra dumps separately, inside the cabinet SM's body) tears the match down (`DAT_801DBF78 = 0`) once a fighter's round-win count (`DAT_801DBFF0` for the player, `DAT_801DC098` for the opponent) equals it. **Confirmed.**
 
 ```mermaid
 stateDiagram-v2
@@ -438,10 +421,10 @@ Per frame, while active, the body:
 1. Decays the two rumble levels `DAT_801DBEA0` / `DAT_801DBEA4` by `frame step << 4`, clamped at 0. The damage arms store `200` in them (`0` in the first when the opponent took the hit), and the cabinet's frame copies them to the [motor words](audio/libpad-rumble.md#not-ssapi-the-0x801ce628-cluster-is-libpad) `_DAT_8007B92C` / `_DAT_8007B930` unless the Events vibration row is off (`0x801CF3CC..0x801CF3F4`). Nothing else reads them: they pace no attack.
 2. Records who is on the left into the facing words, block `+0x28` per seat (`DAT_801DBFE4` / `DAT_801DC08C`, `0x801D353C..0x801D357C`): while the player's actor X `+0x14` is below the opponent's (a signed `slt`) the player's word clears and the opponent's sets, otherwise (equal X included) the other way round. The stand-offs and the paired pushes keep the player on the left, so play only takes the first answer. Port: `baka_fighter::facing_flags`, which `BakaFight::fighter_yaw` and the impact spawn read.
 3. Steps the round clock (below), then calls `FUN_801D3A14` to resolve the current exchange. The resolver answers `-1` (undecided), `0`, `1` or `3` (draw), never `2`.
-4. On a decided exchange whose strike has landed: spawns the impact pair (`FUN_801D4DF8`), applies damage (`FUN_801D3B18`), rolls a critical (`FUN_801D6660`), and resets per-fighter exchange state. A draw does both sides. Round wins are counted in the per-fighter records (`&DAT_801DBFF0[...]`). A double KO's hold keeps resolving - neither seat is down, so both commit and strike on - but an exchange won there credits no round: the round stays the draw it was.
+4. On a decided exchange whose strike has landed: spawns the impact pair (`FUN_801D4DF8`), applies damage (`FUN_801D3B18`), rolls a critical (`FUN_801D6660`), and resets per-fighter exchange state. A draw does both sides. Round wins are counted in the per-fighter records (`&DAT_801DBFF0[...]`). During the hold after a double KO, exchanges continue because neither fighter is marked as down, but an exchange won then credits no round and the round stays a draw.
 5. Drives the round-end banners through the sub-state `DAT_801DBF84` ([Round-result banners](#the-round-result-banners)).
 
-`FUN_8003D53C`, called along these paths, is the XA / CD streaming player (`xa_play_warning_1` / `xa_play_err_2`), not a cue queuer: it plays the announcer lines.
+`FUN_8003D53C`, called along these paths, is the XA / CD streaming player (`xa_play_warning_1` / `xa_play_err_2`). It plays the announcer lines.
 
 ### Round-over hold
 
@@ -521,11 +504,11 @@ Effects of one application:
 - Writes `2` to the winner's strike-state word (`0x801D3EB0`).
 - A type-4 special landing on its **final sub-keyframe** (`DAT_801DC054[winner] == record[+0x1C] - 1`, tested at `0x801D3C00..0x801D3C0C`) credits the winner a round win outright and raises the finisher latch `+0x2C` (`0x801D3C2C`).
 
-**The special's HP delta is zero by construction.** Its action record's `+0x18` power is 0 for all 17 fighters, so the raw total for a type-4 win on a fresh combo is the bare combo term `(0 - 1) * 0x40 = -0x40`. The HP write is `hp > 0`-gated and the special only ever runs as the auto-finisher against a foe already at 0 HP, so the negative never lands. The special's whole payoff is the round win. The port applies exactly 0 damage for any special-won exchange (`engine-minigames::baka_fighter::apply_damage`).
+The special does no damage. Its action record's `+0x18` power is 0 for all 17 fighters, so the raw total for a type-4 win on a fresh combo is the bare combo term `(0 - 1) * 0x40 = -0x40`. The HP write is `hp > 0`-gated and the special only ever runs as the auto-finisher against a foe already at 0 HP, so the negative never lands. The special only credits the round win. The port applies exactly 0 damage for any special-won exchange (`engine-minigames::baka_fighter::apply_damage`).
 
-**Critical roll (`FUN_801D6660`).** For the rolled fighter: only while its own HP is above 0 and below `0x280`, `rand() % 100 <` its roster record's `+0x34` chance sets its critical-pending flag - a comeback mechanic.
+**Critical roll (`FUN_801D6660`).** For the rolled fighter: only while its own HP is above 0 and below `0x280`, `rand() % 100 <` its roster record's `+0x34` chance sets its critical-pending flag.
 
-**The pending critical flashes.** Every frame the combat tick rewrites its fighter's colour word `+0x74` and depth-cue level `+0x78` (`0x801D3FCC..0x801D4010`): with the critical-pending flag `+0xA0` up and the cabinet's frame counter `DAT_801DC130` odd, `0x0080E0E0` at level `0x1000`, else the neutral `0x00808080` at `0`. The mesh pass cues every packet all the way to the word's far colour, so a fighter holding a comeback critical blinks a brighter yellow on alternate frames until the critical lands or is cleared. Port: `baka_fighter::crit_flash_colour`, latched per seat by `BakaFight` (the player's before the round SM, the opponent's after it, as the pool walk orders them) and cued onto the fighter mesh by `BakaDuelScene::tint_fighter`.
+A fighter with a pending critical flashes. Every frame the combat tick rewrites its fighter's colour word `+0x74` and depth-cue level `+0x78` (`0x801D3FCC..0x801D4010`): with the critical-pending flag `+0xA0` up and the cabinet's frame counter `DAT_801DC130` odd, `0x0080E0E0` at level `0x1000`, else the neutral `0x00808080` at `0`. The mesh pass cues every packet all the way to the word's far colour, so a fighter holding a comeback critical blinks a brighter yellow on alternate frames until the critical lands or is cleared. Port: `baka_fighter::crit_flash_colour`, latched per seat by `BakaFight` (the player's before the round SM, the opponent's after it, as the pool walk orders them) and cued onto the fighter mesh by `BakaDuelScene::tint_fighter`.
 
 A PCSX-Redux capture of two comeback criticals (`autorun_baka_flash_xa.lua` from `minigame_baka_fighter_retail_fight`, pad only) reads the player's word vsync by vsync: neutral on the frame the flag rises (the roll runs after the player's tick), then `0x0080E0E0` at level `0x1000` on every odd counter and neutral on every even one, and yellow still on the frame the critical lands and clears the flag, which the player's tick wrote before the round SM ran. The counter steps once a cabinet frame, not once a vsync (it stands still on a vsync the frame spans), and starts near zero at the overlay's load (`60` on `minigame_baka_fighter_retail_attract`), as the port's does. Grade `capture` for the player's seat; the opponent's flag never rose in the capture.
 
@@ -544,20 +527,22 @@ The per-fighter combat tick is called once per fighter actor. The fighter's slot
 | (none - automatic) | - | `4` | base + 5 (spawns the afterimage actor) |
 
 - **Player (slot 0).** The mask comes from the edge-triggered pad word `_DAT_8007B874`.
-- **Opponent (slot 1).** It reads no pad and never leads. The player's commit leaves its action in `DAT_801DC124` (`0x801D44F4..0x801D450C`, `-1` for the special, seeded `-1` by the round setup), and only on seeing that does the opponent's tick clear its own lock, mark its strike consumed and draw the [CPU move pick](#cpu-move-pick-fun_801d487c), whose result index `0` / `1` / `2` maps to the same bits (`0x80` / `0x20` / `0x40`) (`0x801D41B4..0x801D42EC`). The pool walk runs the player's tick, then the round SM, then the opponent's (the actor list of `minigame_baka_fighter_retail_fight`), so the answer lands on the same frame and neither side sees the other's pick. A player who holds back is not attacked.
-- **Special (type 4).** Not a button. It is an auto-finisher gated on own HP `!= 0`, opponent HP `== 0`, and the round not already decided. When the gate fires it sets `DAT_801DBF50 = 1`, plays clip base + 5, spawns the afterimage actor (prototype `0x801D7684`) and copies the fighter's transform onto it.
+- **Opponent (slot 1).** It reads no pad and attacks only after the player does. The player's commit leaves its action in `DAT_801DC124` (`0x801D44F4..0x801D450C`, `-1` for the special, seeded `-1` by the round setup), and only on seeing that does the opponent's tick clear its own lock, mark its strike consumed and draw the [CPU move pick](#cpu-move-pick-fun_801d487c), whose result index `0` / `1` / `2` maps to the same bits (`0x80` / `0x20` / `0x40`) (`0x801D41B4..0x801D42EC`). The pool walk runs the player's tick, then the round SM, then the opponent's (the actor list of `minigame_baka_fighter_retail_fight`), so the answer lands on the same frame and neither side sees the other's pick. A player who holds back is not attacked.
+- **Special (type 4).** It has no button. It starts automatically on own HP `!= 0`, opponent HP `== 0`, and the round not already decided. When the gate fires it sets `DAT_801DBF50 = 1`, plays clip base + 5, spawns the afterimage actor (prototype `0x801D7684`) and copies the fighter's transform onto it.
 
-**The commit gate.** A commit needs neither side's finisher latch up and one of three things: the seat's strike consumed (`+0x0C == 2`, a booked hit may be chained), its clip idle, or the opponent's answer (`0x801D4470..0x801D44B4`). A clip's end returns its seat to idle and clears its type, its lock and its streak (`0x801D411C..0x801D415C`). So a struck player waits out the reaction clip while a struck opponent can be pulled out of its own by the player's next throw, and the types **stand** after a booking: an attack with a second strike frame lands again on the same exchange, until a clip ends or someone commits. A throw during the banners does nothing, as the tick's logic half runs only in cabinet state `0x64`. A latched special shuts both pads (`0x801D43A8`).
+A commit requires that neither side's finisher latch is set, and one of three conditions: the seat's strike consumed (`+0x0C == 2`, a booked hit may be chained), its clip idle, or the opponent's answer (`0x801D4470..0x801D44B4`). A clip's end returns its seat to idle and clears its type, its lock and its streak (`0x801D411C..0x801D415C`). A struck player therefore has to wait for the reaction clip to end, while a struck opponent can leave its own when the player attacks again. The two types are kept after a booking, so an attack with a second strike frame lands again in the same exchange, until a clip ends or either fighter commits. A throw during the banners does nothing, as the tick's logic half runs only in cabinet state `0x64`. A latched special shuts both pads (`0x801D43A8`).
 
 When an attack commits, the tick seeds the fighter's clip id (`actor + 0x5C`, `0x801D44D8` / `0x801D44DC`), zeroes the cursor (`actor + 0x68`), seeds the motion speed from the action record, zeroes both fighters' strike-state words (`0x801D44B8` / `0x801D44BC`) and records the combo step.
 
-**Action record vs display clip.** The display clip id is `fighter_base + {idle 1, t1 = 2, t2 = 3, t3 = 4, special = 5}`. The damage kernel's record index is derived back as `anim - (fighter_base + 1)` = `{idle 0, t1..t3 = 1..3, special = 4}` and stored to the fighter record `+0x10` (`0x801D4534`). The record index and the attack type are the same value.
+The display clip is separate from the action record. Its id is `fighter_base + {idle 1, t1 = 2, t2 = 3, t3 = 4, special = 5}`. The damage kernel's record index is derived back as `anim - (fighter_base + 1)` = `{idle 0, t1..t3 = 1..3, special = 4}` and stored to the fighter record `+0x10` (`0x801D4534`). The record index and the attack type are the same value.
 
 Debug strings emitted under `DAT_801DBF94`: `%d %d`, `stat no %d %d %d`, `hit frame %d fo %d fn %d`, `mot speed %d`. The traces go through `func_0x8001a068`.
 
 **Confirmed**: the button-bit -> type mapping, the physical buttons (slot-0 branch of `overlay_baka_fighter_801d3f44.txt`), and the auto-finisher gate.
 
-### The strike clock
+### Strike timing
+
+<a id="the-strike-clock"></a>
 
 The exchange is booked on the frame the winner's **strike keyframe** is crossed, not when both fighters have chosen. Three words of the fighter block `&DAT_801DBFBC[slot * 0xA8]` carry it. The debug print at `0x801D439C` names them: `hit frame %d fo %d fn %d` is the landed keyframe, the cursor before the step ("frame old") and after it ("frame new").
 
@@ -581,7 +566,9 @@ A **special** commit also lowers `DAT_1F80037D` to `4` (`0x801D4568`), which hal
 
 Port: `engine-minigames::baka_fighter::{StrikeClock, StrikeTable, ClipHeader}`, running inside `BakaFight::tick_with_input` for every duel built from the disc tables on all three hosts. `roster_clip_headers` stages each fighter's ANM record headers off PROT 1203 and the ladder packs.
 
-### The display clip
+### Display clip
+
+<a id="the-display-clip"></a>
 
 What a fighter *shows* is a separate clip from the strike clock: the actor's clip id `+0x5C` and cursor `+0x68`, advanced by `FUN_800204F8` once per combat tick. It outlives the exchange - an attack plays to its ANM frame count even after its exchange is booked, then drops to the idle. Four writers set it:
 
@@ -619,9 +606,11 @@ flowchart TD
 
 So an idle cursor gives a 3-in-6 chance of one uniformly random attack and a 3-in-6 chance of starting the pattern, which then plays back-to-front to exhaustion regardless of later rolls. The result is always one of the three attack types. Port: `BakaFight::ai_pick`, on a BIOS-`rand` stream. **Confirmed** (the roll and the pattern table).
 
-**Mirror / reaction remap (dev).** In the opponent branch, gated by `_DAT_8007B9B0`, the held pad `_DAT_8007B850 & 2` and the mode global `DAT_801DBF94 == 2`, the tick overrides the pick from `DAT_801DC124`, so the CPU counters or copies the player's throw instead of picking blind.
+**Mirror / reaction remap (dev).** In the opponent branch, gated by `_DAT_8007B9B0`, the held pad `_DAT_8007B850 & 2` and the mode global `DAT_801DBF94 == 2`, the tick overrides the pick from `DAT_801DC124`, so the CPU counters or copies the player's throw instead of choosing without knowing it.
 
-## The arena in 3D
+## Arena in 3D
+
+<a id="the-arena-in-3d"></a>
 
 Everything the duel draws in 3D is placed by the cabinet state machine and the combat tick: the camera globals, the fighters' stand, the four walls and the floor are all immediates in PROT 0976.
 
@@ -651,7 +640,7 @@ The round setup stands the player at `X = -(stand_off + 200)` and the opponent a
 The combat tick sets each yaw every frame from the block's facing word `+0x28`: `0x400` while it is clear, `-0x400` while it is set (`0x801D4070..0x801D4084`). The round setup clears it for the player and sets it for the opponent. The tally exit steps the player `0x3C` along Z when the actor's `+0x5A` is `1` (`0x801D0A74..0x801D0A90`).
 
 <a id="which-side-the-player-stands-on"></a>
-**The player is on the left of the screen.** The duel camera settles at yaw / pitch / roll `0` with the focus at zero, so the camera rotation is the identity and eye-space X is world X plus the eye trio's `0xC8`. The base matrix is `0x6000` on the diagonal (no reflection) and the GTE - the PlayStation's geometry coprocessor - projects `SX = OFX + H * X / Z` with no mirror. The player select agrees: the cursor's Right step (`0x2000`, `+1`) goes Vahn -> Noa, and Noa's record sits at `X = +350`. **Confirmed** (disassembly + the parked state's base matrix and focus).
+The player is on the left of the screen. The duel camera settles at yaw / pitch / roll `0` with the focus at zero, so the camera rotation is the identity and eye-space X is world X plus the eye trio's `0xC8`. The base matrix is `0x6000` on the diagonal (no reflection) and the GTE - the PlayStation's geometry coprocessor - projects `SX = OFX + H * X / Z` with no mirror. The player select agrees: the cursor's Right step (`0x2000`, `+1`) goes Vahn -> Noa, and Noa's record sits at `X = +350`. **Confirmed** (disassembly + the parked state's base matrix and focus).
 
 Both mesh families (the party pack and the opponent packs) are authored with the same intrinsic facing, so the two fighters take opposite world yaws to look at each other.
 
@@ -661,25 +650,23 @@ The epilogue draws stage model `0` - the patterned wall with its lattice fence a
 
 The floor is `FUN_801CEB84`, the battle ground grid's emitter (`FUN_801D02C0` in PROT 0898) relocated: the same `0x200`-pitch cells of four quarter quads on the `(832, 0)` page's `(0xC0, 0xC0)` window, over the `6 x 6` window the init seeds at `0x1F8003F8` / `0x1F8003FA` (`0x801CF20C..0x801CF218`; the player-select state holds `6, 6`). It is gated off only when the pitch drops below `-0x4F` (`0x801D20B4..0x801D20C4`). The relocation keeps the battle emitter's two culls: pass 1's depth bracket on each cell's probe point (`0x801CECF4..0x801CED28`) and pass 2's screen reject on the outer lattice corners (`0x801CEDF0..`).
 
-**The floor links at the table's deep end.** Every quad goes into one slot, `OT + (0x3FEC >> shift) * 4` (computed at `0x801CEB90..0x801CEBA4`, linked at `0x801CEF54..0x801CEF78`), so the floor draws under everything else in the frame, the glow disc included: the player select's display list opens on the far floor cells, cued to black, and the glow's packets follow.
+The floor is linked at the far end of the ordering table. Every quad goes into one slot, `OT + (0x3FEC >> shift) * 4` (computed at `0x801CEB90..0x801CEBA4`, linked at `0x801CEF54..0x801CEF78`), so the floor draws under everything else in the frame, the glow disc included: the player select's display list opens on the far floor cells, cued to black, and the glow's packets follow.
 
-Port: `baka_duel_scene::floor_cell_mask` drops the culled cells each frame, and `BakaDuelScene::place_glow` pulls every glow vertex `1/64` of its distance toward the eye, along its own ray, so a depth-tested host paints the glow over the whole floor without moving it on screen. A small world lift lost that race where the disc's long triangles meet the far cells at a grazing angle, and the select showed a black band of cued-out floor in front of the back wall (`minigame_baka_fighter_retail_select`).
+Port: `baka_duel_scene::floor_cell_mask` drops the culled cells each frame, and `BakaDuelScene::place_glow` pulls every glow vertex `1/64` of its distance toward the eye, along its own ray, so a depth-tested host paints the glow over the whole floor without moving it on screen. Raising the glow slightly in world space is not enough: where the disc's long triangles meet the far cells at a grazing angle, a black band of floor shows in front of the back wall (`minigame_baka_fighter_retail_select`).
 
-**The floor stands on the emitter's own plane.** Each lattice X is loaded as a sign-extended halfword and moved whole into `VXY` (`lh t0,-0x314(t9)` ... `mtc2 t0,0x0` at `0x801CEDA8`, ahead of the `RTPT` at `0x801CEDC8`), so the `VY` the GTE reads is the word's high half: `0` on the non-negative half of the grid and `-1` on the other, as in the battle emitter (`battle_ground_grid::implied_y`). Under the `0x6000` base matrix one unit is about a third of a stage pixel on the far rows, enough to move a lattice row across a scanline: `minigame_baka_fighter_retail_select_right` links its third row at `y = 149` left of the centre line and `150` from it on.
+The floor lies on the emitter's own plane. Each lattice X is loaded as a sign-extended halfword and moved whole into `VXY` (`lh t0,-0x314(t9)` ... `mtc2 t0,0x0` at `0x801CEDA8`, ahead of the `RTPT` at `0x801CEDC8`), so the `VY` the GTE reads is the word's high half: `0` on the non-negative half of the grid and `-1` on the other, as in the battle emitter (`battle_ground_grid::implied_y`). Under the `0x6000` base matrix one unit is about a third of a stage pixel on the far rows, enough to move a lattice row across a scanline: `minigame_baka_fighter_retail_select_right` links its third row at `y = 149` left of the centre line and `150` from it on.
 
 Port: `BakaDuelScene::push_floor` seats each vertex on that plane. On the battle host's one-unit push (`battle_backdrop::GRID_PLANE_Y`) the two far tile rows drew a scanline low and every texel under the glow fan read a neighbour's: the two player-select stills hold `.939` and `.932` of retail's pixels on the plane, and what is left is the fighters' poses and their shadows. Grade `disassembly` + `capture`.
 
 The emitter's per-vertex colour is the `DPCS` depth cue the battle grid uses: `IR0 = SZ >> 2` (`0x801CEEC4..0x801CEF4C`, the `mtc2` unclamped) from the scratch colour word the epilogue stores (`0x801D1FCC`: `0x8007B7B0 = 0xE0E0E0`) toward the GTE's far colour.
 
-**The floor cues toward black.** The epilogue calls `SetFarColor(0x20, 0x20, 0x20)` (`jal 0x8005B7D8` at `0x801D1FE0`), but the glow disc drawn after it (`jal 0x801D6BB8` at `0x801D20AC`) reaches `FUN_80043390` with the flag word `0x99000000` and `a2 = 1`. That routine loads the word's low three bytes `<< 4` into the far-colour registers (`ctc2` at `0x800434C8..0x800434D0`) and restores only `ZSF3` / `ZSF4` on the way out, so the floor emitter (`jal 0x801CEB84` at `0x801D20D8`) cues toward `0`. Every path that draws the floor draws the glow first (`0x801D2090..0x801D20AC`).
+The floor fades toward black. The epilogue calls `SetFarColor(0x20, 0x20, 0x20)` (`jal 0x8005B7D8` at `0x801D1FE0`), but the glow disc drawn after it (`jal 0x801D6BB8` at `0x801D20AC`) reaches `FUN_80043390` with the flag word `0x99000000` and `a2 = 1`. That routine loads the word's low three bytes `<< 4` into the far-colour registers (`ctc2` at `0x800434C8..0x800434D0`) and restores only `ZSF3` / `ZSF4` on the way out, so the floor emitter (`jal 0x801CEB84` at `0x801D20D8`) cues toward `0`. Every path that draws the floor draws the glow first (`0x801D2090..0x801D20AC`).
 
 `minigame_baka_fighter_retail_fight`'s floor packets (`POLY_GT4`, CLUT `0x77C0`) carry `122`, `101`, `80`, `59`, `38`, `17` on the lattice rows whose screen rows place them at `SZ` `7456 + 1536 k`, and `0` from the far row (`SZ` `16672`) on: the cue toward black exactly, where a cue toward `0x20` reads `137` on the first row. **Confirmed** (disassembly + the state's packets).
 
 `FUN_801D6BB8` draws one `FUN_80028158` ground disc at a world point (mode `1`, the XZ plane, `0x18` columns, flag word through `FUN_80043390`). The combat tick passes each fighter's position with colours `0x808080` / `0x070707`, radius `0x100`, flag `0x8A000000` (subtractive): the drop shadow. The epilogue passes the focus X with `0x80A0C0` / `0x070707`, radius `0x400`, flag `0x99000000` (additive): the warm pool of light on the floor. The combat tick's two calls (`0x801D40B4`, `0x801D47F4` in `overlay_baka_fighter_801d3f44.txt`) are the only shadow calls, so no front-end state (the attract card, the player select) draws a shadow.
 
 Port: `BakaDuelScene::cue_floor`, the `glow` and `shadows` ranges over `effect_default_arm::ground_disc_mesh`. Both discs sample the builder's patch texel (`0xB9CE`, level `14` of `31`, CLUT row 510 of the system page), which the duel VRAM does not hold, so the port's fill carries `texel * colour / 128`. `0x99` has no bank bit: bits `0x04000000` and `0x20000000` are clear, so the handler is the plain depth-cued bank.
-
-Paired with `minigame_baka_fighter_retail_fight` (the host pair's `baka` scene at tick `331` holds the same pose), the floor rows of both hosts sit a mean `8.6` off retail's frame, and the hosts within `0.2` of each other. The shadow ranges are collapsed in every front-end state (`pose_front_end`); posed nowhere, they sat at the origin under the title card and the lineup (`baka_duel_scene_real.rs`, `the_drop_shadows_draw_in_the_duel_and_never_in_the_front_end`).
 
 ### In the port
 
@@ -713,7 +700,7 @@ Its second argument forces the keyframe index to `0` instead of the fighter's li
 
 Callers are the round SM's booking arms: `0x801D36F0` (fighter 0 wins, `(0, 0)`), `0x801D3744` (fighter 1, `(1, 0)`) and the draw's `0x801D37B4` / `0x801D37C0` (`(0, 1)` / `(1, 1)` - both slots, keyframe reset). The spawn sits at the winner's strike offset: the fist, on the frame the strike lands.
 
-**What the pair spawns.** The four templates are move-VM records in the overlay's rodata.
+The four templates are move-VM records in the overlay's rodata.
 
 - **Template A** (`0x801DB8FC` / `0x801DB960`) is a transform node (`model_sel = -1`). Op `0x0C` sets the colour word `+0x74` to mode byte `0xC9` (ABE on, ABR 1 - additive). Op `0x23` makes it a draw-kind-4 node on the render dispatcher's `0x4000` **sprite arm** `FUN_8002A5A4` - one textured quad `0xA0` units square in the XY plane. Two loop pairs step its UV rect `0x20` texels at a time with op `0x24`, eight cells along one row and seven along the next, then halt. A flip-book flash.
 - **Template B** (`0x801DBBA4` / `0x801DBBD4`) is a mesh node, `model_sel` `1` / `2`. `FUN_80021B04` adds `gp[+0x754]` (`0x8007BA6C`), which the init zeroes at `0x801CF1B0` next to the scene-bank base (`0x801CF1C0`), so the meshes are the stage pack's TMDs `1` and `2`.
@@ -728,7 +715,7 @@ Port: `engine-minigames::baka_fighter_chrome::impact_effect_pair` for the placem
 
 The combat tick spawns it on every special commit (`0x801D4538..0x801D4634`, prototype `0x801D7684`). The spawn copies the thrower's position, rotation and clip id, sets live mask `+0x5A = 3`, colour word `+0x74 = 0x81000000` and `+0x78 = 0x800`, and takes the step `+0x6A = record[+4] * 4 >> 3` against the divisor the commit just lowered.
 
-Each frame an empty live mask retires it. Otherwise it re-copies the owner's position, advances its own cursor by `(step * 2 + n - 1) / n * frame_step` (`n` = the clip record's byte `+6`; the double-step formula applied unconditionally, so the ghosts' clip runs at the pre-slow-motion rate), and runs **two** passes. Each pass sets the cursor back another `0x30` (three frames) and draws the actor through the animated mesh renderer `FUN_8001B964` while the lagged cursor is inside `0 ..< record[+2] * 0x10 - 1`, clearing its bit once it has run past. `+0x78` steps `0x800 -> 0xC00` between passes, and both draw with the ordering-table offset `_DAT_1F8003F4 + 0x40`.
+Each frame an empty live mask retires it. Otherwise it re-copies the owner's position, advances its own cursor by `(step * 2 + n - 1) / n * frame_step` (`n` = the clip record's byte `+6`; the double-step formula applied unconditionally, so the ghosts' clip runs at the pre-slow-motion rate), and runs two passes. Each pass sets the cursor back another `0x30` (three frames) and draws the actor through the animated mesh renderer `FUN_8001B964` while the lagged cursor is inside `0 ..< record[+2] * 0x10 - 1`, clearing its bit once it has run past. `+0x78` steps `0x800 -> 0xC00` between passes, and both draw with the ordering-table offset `_DAT_1F8003F4 + 0x40`.
 
 `+0x78` is the depth-cue level `FUN_8001B964` hands its colour-blend call with the colour word `+0x74` (`lw a1,0x74(s0); lhu a2,0x78(s0)` at `0x8001BC7C`) - not a yaw. The passes are two ghosts of the same pose family, three and six frames behind the cursor, pulled half and three quarters of the way to black, sorted behind the fighter.
 
@@ -736,9 +723,9 @@ The body reads `s5` without ever writing it: the transform call `FUN_8003D344(s5
 
 The colour word's mode byte `0x81` is what makes the ghosts translucent. `FUN_80043390` raises the packets' ABE bit from bit 31 and ORs ABR `1` (`B + F`) into their tpage, so each ghost is the thrower's texture at half, then a quarter, of its weight **added** over the frame - a faint glow that thins with distance from the body, not an opaque dark copy.
 
-**Lifetime.** The afterimage is its own pool actor, run by the pool walk `FUN_8002519C` every frame through `jalr actor[+0x0C]` like the round SM `FUN_801D3468` beside it, so nothing the round SM does pauses it. The special's last strike decides the round, and the ghosts are still mid-clip then. They keep running through the round-over hold: the nearer ghost runs past the clip end and clears bit 0, the farther one three frames later, and the next frame's empty live mask retires the actor. The impact parts are pool actors too and run out the same way.
+**Lifetime.** The afterimage is its own pool actor, run by the pool walk `FUN_8002519C` every frame through `jalr actor[+0x0C]` like the round SM `FUN_801D3468`, so the round SM cannot pause it. The special's last strike decides the round, and the ghosts are still mid-clip then. They keep running through the round-over hold: the nearer ghost runs past the clip end and clears bit 0, the farther one three frames later, and the next frame's empty live mask retires the actor. The impact parts are pool actors too and run out the same way.
 
-Port: `baka_fighter_chrome::{afterimage_pass, AfterimageActor}`, spawned by `BakaFight` and stepped with the impact parts by `BakaFight::tick_pool_actors` in every duel phase, a decided round included. When the step ran only while the round was open, the deciding special's ghosts froze on their last drawn pose for the whole hold. Every host draws the ghosts through the duel surface (`BakaDuelScene::push_ghost`): copies of the thrower's mesh under the colour word, the packet colour depth-cued toward black and every prim's TSB taking ABE and ABR `1`.
+Port: `baka_fighter_chrome::{afterimage_pass, AfterimageActor}`, spawned by `BakaFight` and stepped with the impact parts by `BakaFight::tick_pool_actors` in every duel phase, a decided round included. A port that steps it only while the round is open leaves the ghosts frozen for the whole hold. Every host draws the ghosts through the duel surface (`BakaDuelScene::push_ghost`): copies of the thrower's mesh under the colour word, the packet colour depth-cued toward black and every prim's TSB taking ABE and ABR `1`.
 
 The native window reads an untextured prim's word as its colour-mesh blend word (`engine-render::psx_blend::blend_words_of_tsb`, the same for the fishing, Muscle Dome and dance surfaces, where it carries the TMD group's ABE bit as every other colour-mesh draw does). The minigames page's pre-surface fallback in `site/js/minigame-baka.js` builds its ghosts from the same colour word. Pinned by `the_finishing_specials_afterimage_runs_out_after_the_round_is_decided` (`crates/engine-minigames/src/baka_fighter/tests.rs`).
 
@@ -759,7 +746,9 @@ The blit moves a cell up its own column: a 6-halfword-wide, 24-row strip (24 x 2
 
 Parser `legaia_minigame_formats::baka_opponents::parse_blit_rects` (disc-gated in `crates/minigame-formats/tests/baka_presentation_real.rs`); port `baka_fighter_chrome::sprite_blit`.
 
-### The round-start cameo
+### Ring-girl cameo
+
+<a id="the-round-start-cameo"></a>
 
 `FUN_801D6310`, prototype record 3 (`0x801D7624`), is spawned by the round setup (`0x32`) only while Triangle is **held** - `_DAT_8007B850 & 0x10`, the packed held-pad word (`0x801D0190..0x801D01C4`).
 
@@ -823,14 +812,14 @@ Parser `legaia_minigame_formats::baka_opponents::parse_baka_hud`. Ports in `engi
 
 Drawn per frame on the retail 320x240 frame, from the per-fighter block `&DAT_801DBFBC[slot * 0xA8]`.
 
-The epilogue calls it (`jal 0x801D2AFC` at `0x801D21A4`) only while `s7` is up and the flag `DAT_801DBED4` is clear (`0x801D218C..0x801D219C`). Every cabinet arm starts the frame with `s7` at `0`, and the arms that raise it are `0x36`, `0x37`, `0x38`, the duel and the round-end states: the spin arm `0x35` does not, so no round HUD stands while the camera turns. A retail film from `minigame_baka_fighter_retail_attract` shows the bars absent through the spin and up a few vsyncs after the yaw passes the turn.
+The epilogue calls it (`jal 0x801D2AFC` at `0x801D21A4`) only while `s7` is up and the flag `DAT_801DBED4` is clear (`0x801D218C..0x801D219C`). Every cabinet arm starts the frame with `s7` at `0`, and the arms that raise it are `0x36`, `0x37`, `0x38`, the duel and the round-end states: the spin arm `0x35` does not, so no round HUD is shown while the camera turns. A retail film from `minigame_baka_fighter_retail_attract` shows the bars absent through the spin and up a few vsyncs after the yaw passes the turn.
 
 The renderer builds its own packets and links them at `*(0x1F8003F4) + 0x14` (bucket 5); its four widget calls go through the emitter's bucket 3, so the round chrome draws over the whole HUD. In link order:
 
 - **VITAL fill bars** - one `POLY_GT4` per side, y `0x26..0x2B`, one pixel per 32 HP (block `+0x08`). The player's is right-anchored at x `0x89` and fills leftward; the opponent's is left-anchored at `0xB8` and fills rightward. The gouraud runs `(0xBC, hp >> 5, 0)` at the far end to `(0xBC, 0, 0)` at the anchor. The packet is textured: it samples the resident system patch at texpage `0x1F`, `uv (0, 0xF0)..(2, 0xF2)`, CLUT `0x7F84` (BGR555 grey `14`, the patch the effect ribbon and the save screen's progress fill also sample), so the drawn red is `(14 * 0xBC) >> 7` = `160`, the value a retail duel capture measures.
 - **Bar frames** - 3 `POLY_FT4` cells per side (texpage 5 = `(320, 0)`, CLUT `0x7D80`, colour `0x808080`), laid left to right from x `0x1C` / `0xB0`, y `0x20..0x30`. The cells come from a 16-byte-stride table at `0x801DBC34` (`+0` screen width, `+8..+0xF` the four corner UVs), initialised data that only the HUD renderer reads. It holds an 8-wide cap, a 100-wide body stretched from 8 texels, and an 8-wide cap: a 116-pixel frame round the 100-pixel bar. The frames are linked after the bars into the same bucket, so the bars draw over them. Parser `legaia_minigame_formats::baka_opponents::parse_baka_bar_frame`, layout `baka_cabinet::vital_frame_cells`.
 - **No "VITAL" label.** The duel HUD draws only widgets `0x12` and `0x14` plus digits. Widget `0x18` (the 32x8 VITAL cell) is drawn elsewhere, at `(0x5B, 0x60)` (`0x801D2450`, inside the tally `FUN_801D239C`).
-- **Combo counters** - per side, only while the count is non-zero: digit cells `(digit*16, 0x20)` 16x16 via CLUT `0x7D82`, descending 16 px from x `0x30` / `0x100`, then the "HIT!" cell `(0, 0x10)` 32x16 via `0x7D81` 16 px right of that start; y `0x40`, colour `0x808080`. The sides are **crossed**: the `(s + 1) & 1` fold (`0x801D2DFC`) draws slot 1's hits-taken counter (block `+0x30`) on the player's side - the streak the player is landing - and vice versa.
+- **Combo counters** - per side, only while the count is non-zero: digit cells `(digit*16, 0x20)` 16x16 via CLUT `0x7D82`, descending 16 px from x `0x30` / `0x100`, then the "HIT!" cell `(0, 0x10)` 32x16 via `0x7D81` 16 px right of that start; y `0x40`, colour `0x808080`. The counters are shown on the opposite side: the `(s + 1) & 1` fold (`0x801D2DFC`) draws slot 1's hits-taken counter (block `+0x30`) on the player's side - the streak the player is landing - and vice versa.
 - **Round-win pips** - 16x16 cells at `u = 0x30` (filled) / `0x40` (empty), `v = 0`, CLUT `0x7D80`; player at `x = 0x70 + i*16`, opponent at `0xC0 - i*16`, y `0x30`; `DAT_801DBED0` pips per side, filled while `i` is below the side's round wins (block `+0x34`).
 - **Attack-icon columns** - the three 16x16 cells `(i*16, 0x30)` via CLUT `0x7D83` at x `0x20` / `0x110`, y `0x60 + i*16`. Each side reads its **own** block: row `chosen type - 1` (block `+0x24`) takes a level off the held-type timer (block `+0x8C`), the others stay at `0x808080`. The timer clamps to 12; `<= 3` and `>= 7` draw `0xF0`, `4..=6` dip to `(10 - t) * 16 + 0x80`, so a fresh commit flashes. The combat tick `FUN_801D3F44` adds the frame step to the timer while the type is `1..=3`, zeroes it otherwise, and a commit zeroes it after the add (`0x801D4448..0x801D44CC`).
 - **Top strip** - "PRESS SELECT TO MENU" (widget `0x14`) at `(0xEA, 0x1E)`, at `0x80` while bit 4 of the blink phase `DAT_801DC12C` is set and `0x40` otherwise; the "STAGE" label (widget `0x12`) at `(0x30, 0x1E)`; the stage number `DAT_801DC110 + 1` through the 8 px digit drawer `FUN_801D69E4` - ones at x `0x48`, tens at `0x40` only from stage 10 (`0x801D32B4` / `0x801D32F8`).
@@ -838,7 +827,9 @@ The renderer builds its own packets and links them at `*(0x1F8003F4) + 0x14` (bu
 
 The renderer also latches the running-max combo `DAT_801DBEC8` once per frame ([Score-bonus tables](#score-bonus-tables)). Port: `baka_cabinet::hud_frame` (the frame model, built in the cabinet's epilogue) and `baka_cabinet::duel_hud_packets` (the packets, in link order).
 
-### The round-result banners
+### Round-result banners
+
+<a id="the-round-result-banners"></a>
 
 The round SM's tail (`0x801D3864..0x801D39F0`) raises them once per round, gated by the sub-state `DAT_801DBF84`, on the first frame a fighter's HP (block `+0x08`) is down. It reads which banner off the two HPs and the untouched flag `DAT_801DBF24`. The cabinet raises that flag at the round's go (`0x801D04E0`), and both exchange arms that damage slot 0 clear it (`0x801D375C`, `0x801D37B8`).
 
@@ -855,7 +846,7 @@ The perfect arm also increments `DAT_801DBF20` (`0x801D39D4..0x801D39E4`), a per
 
 The tail reads HP signed (`bgtz` / `blez`), and the body has already floored a negative HP to zero (`0x801D3824..0x801D3838`) by then. Port: `baka_fighter_chrome::round_result`.
 
-Port: `BakaChrome::raise_result`, raised by `BakaFight`'s `tick_result_banner`. Retail's banner lifetime belongs to the spawn template, which the port does not run. The port holds the banners for the round-over hold (`0xB5` frames from the deciding exchange), then lets the next round's banner take the screen; on the deciding round they stand until the cabinet reaches its tally. **Inferred** - no library capture holds a result screen.
+Port: `BakaChrome::raise_result`, raised by `BakaFight`'s `tick_result_banner`. Retail's banner lifetime belongs to the spawn template, which the port does not run. The port holds the banners for the round-over hold (`0xB5` frames from the deciding exchange), then lets the next round's banner take the screen; after the deciding round they stay until the cabinet reaches its tally. **Inferred** - no library capture holds a result screen.
 
 ### Banner draw hook (`FUN_801D67F0`)
 
@@ -886,7 +877,7 @@ The Ghidra dump at this address is truncated (80 bytes / 20 instructions, no `jr
 
 Both tints are `FUN_80024EE4(1, 1, colour)` (`0x801D5ACC`, `0x801D5BE0`): an additive full-screen quad on ordering-table layer `1`, in front of the HUD renderer's and the widget emitter's buckets, so the flash adds pure red and the fade-in starts the card washed white. The port carries the colour as `ChromeFrame::tint`, and both play hosts draw it through the one screen-layer builder `minigame_hud::baka_screen_prims` (`baka_strips::baka_screen_tint`).
 
-The card belongs to the cabinet, not the duel: its only two `jal` sites (`0x801CF784`, `0x801CF840`) are inside the attract arms, the only arms that advance its counter `DAT_801DBE94`. The port draws it on exactly those frames (`CabinetFrame::title_card`).
+The cabinet draws the card: its only two `jal` sites (`0x801CF784`, `0x801CF840`) are inside the attract arms, the only arms that advance its counter `DAT_801DBE94`. The port draws it on exactly those frames (`CabinetFrame::title_card`).
 
 **Round banner (`FUN_801D5C7C`).** Two mirrored halves (widget 3, drawn through `FUN_801D5ED0` / `FUN_801D69A8`) converging on `x = 0x90`: offset `0xB4 - 6t` while `t < 30`, `0` through the hold, then `6 * (t - 90)` on the way out. The level ramps `0x80 + (t - 30) * 127 / 30` in (reaching `0xFF` at `t = 60`) and `0xC8 - (t - 90) * 127 / 30` out, clamped to `0..=0xFF`. The parted poses draw at half level and set the two banner sprite flags; the joined pose clears them. Frame `0` fires the round-announce voice line, and **its channel is the round index itself** - `FUN_8003D53C(0x1F, DAT_801DBF8C, 0x48)` - while the digit drawn beside the caption is that index plus one.
 
@@ -894,11 +885,11 @@ The banner runs on the cabinet's clock, like the title card. Its four `jal` site
 
 `DAT_801DBF8C` is zeroed when a rung starts (`0x801CFDB0`) and stepped by the duel arm on the way to the round setup (`0x801D0640`, clamped to `9` at `0x801D0648`), so the line on the first banner frame names the round about to start: round 1 reads channel `0`, round 2 channel `1`. Draws advance the index like any other round. **Confirmed** (disassembly). The port draws the banner on exactly those frames (`CabinetFrame::round_banner`, `BakaChrome::round_banner_step`) with the cabinet's round index.
 
-**All-clear announcer (`FUN_801D21FC`).** Long read as a per-round "READY / FIGHT countdown", it belongs to the all-clear sequence: its four `jal` sites (`0x801D1B5C`, `0x801D1BD0`, `0x801D1C24`, `0x801D1C90`) are the tails of the cabinet arms `0xFA` / `0xFB` (which share the first), `0xFC`, `0xFD` and `0xFE`, each after the arm has moved its fades. The round banner states `0x33..0x36` call only `FUN_801D5C7C`.
+**All-clear announcer (`FUN_801D21FC`).** It looks like a "READY / FIGHT countdown" for each round, but it belongs to the all-clear sequence: its four `jal` sites (`0x801D1B5C`, `0x801D1BD0`, `0x801D1C24`, `0x801D1C90`) are the tails of the cabinet arms `0xFA` / `0xFB` (which share the first), `0xFC`, `0xFD` and `0xFE`, each after the arm has moved its fades. The round banner states `0x33..0x36` call only `FUN_801D5C7C`.
 
 State `DAT_801DC134` walks `0 -> 1` (`XA33` channel `0x0A`), `1 -> 2` (channel `0x0B`, seeding the timer `DAT_801DC138 = 0x20`), then waits for the all-clear's second fade `DAT_801DBEB4` to reach `0x11` before decaying the timer by `DAT_1F800393`. Running out fires channel `0x0D` on the final stage (`DAT_801DC110 == 0x0E`) or `0x0C` otherwise. The CD-XA in-flight word `_DAT_8007BC20` freezes the walk but not the two draws, which always run at half level: widget `0x1A` at `(0xA0, 0x60)` and `0x1D` / `0x1C` at `(0xA0, 0xA0)`.
 
-The routine re-reads that word after each line it starts (`0x801D2234`, `0x801D2274`), and the clip starter `FUN_8003D53C` raises it as it cues a clip (`sw s1,0x908(gp)` at `0x8003D65C`). So each line holds the walk until it has played out: `0x0A` sounds whole, then `0x0B`, and the countdown starts only after `0x0B` ends. The beat `0xFB` waits on the same word (`0x801D1A70..0x801D1A7C`): with its fade at full black and a line still playing, it parks the timer at `0xFF` and re-tests each frame before retiring the player. **Confirmed** (disassembly, and the capture below).
+The routine re-reads that word after each line it starts (`0x801D2234`, `0x801D2274`), and the clip starter `FUN_8003D53C` raises it as it cues a clip (`sw s1,0x908(gp)` at `0x8003D65C`). Each line therefore stops the timeline until it has finished: `0x0A` plays, then `0x0B`, and the countdown starts only after `0x0B` ends. The beat `0xFB` waits on the same word (`0x801D1A70..0x801D1A7C`): with its fade at full black and a line still playing, it parks the timer at `0xFF` and re-tests each frame before retiring the player. **Confirmed** (disassembly, and the capture below).
 
 The same capture times it. From the vsync that enters `0xFA` and cues `0x0A` (`dur 70`), the word reads `1` through the seek and `2` while the line streams, and drops `88` vsyncs on; `0x0B` (`dur 77`) is cued on the next vsync (`+89`); `0xFB` leaves for `0xFC` at `+186`, two vsyncs after the word drops again; `0x0C` is cued at `+259`. The pacer's model of the word (`dur` plus `XA_READ_TAIL_VSYNCS`) reads the same: `the_all_clear_runs_on_retail_s_drive_word_and_fighter_load` holds a `BakaFight` to all four marks. The port models the word from the lines its pacer has cued (`CabinetInput::xa_in_flight`, `BakaPacer::xa_in_flight`); a cabinet driven with no pacer leaves it clear.
 
@@ -906,9 +897,11 @@ The same capture times it. From the vsync that enters `0xFA` and cues `0x0A` (`d
 
 The port runs it from the cabinet (`BakaCabinet::tick`, the five all-clear beats), not from the round chrome. Run beside every round banner, its `0x0C` line started about fifty frames into the banner's `0x48`-vsync `XA32` line and cut the round number off. `each_round_banner_plays_its_own_line_uninterrupted` (engine) and `each_round_announcement_plays_its_own_xa32_channel_uncut` (the minigames page, disc-gated) pin each round's line as `(0x1F, round, 0x48)`, the index of the round about to start, with nothing starting inside its span.
 
-### The all-clear fighter
+### All-clear fighter
 
-The all-clear's beats retire both duel actors and stand another in their place:
+<a id="the-all-clear-fighter"></a>
+
+The all-clear states remove both duel actors and place another fighter:
 
 | Edge | Disassembly | What it does |
 |---|---|---|
@@ -970,7 +963,7 @@ The rows drain **strictly in sequence**: a row's fade counter only advances once
 | `3..=5` | a half |
 | `< 3` | exactly one |
 
-The fast-forward flag `DAT_801DBF00` is latched at the top of `FUN_801D239C` from `_DAT_8007B874 & 0xF0` (any face button) and short-circuits the step to the whole remainder, so holding a button snaps the tally to its end. Nothing inside the tally clears the latch. **Confirmed.**
+The fast-forward flag `DAT_801DBF00` is latched at the top of `FUN_801D239C` from `_DAT_8007B874 & 0xF0` (any face button) and makes the step the whole remainder, so holding a button ends the tally at once. Nothing inside the tally clears the latch. **Confirmed.**
 
 Port: `engine-minigames::baka_fighter::{BakaTally, tally_drain_step}`. `tally_drain_step` delegates to `engine-minigames::other_game_overlay::step_scale` ([shared scaler](#the-tally-drain-scaler-is-shared-with-the-muscle-dome)).
 
@@ -997,13 +990,15 @@ The duel state's pad edge `0x110` opens `0xBF` (`0x801D0908..0x801D091C`), or th
 | `0xBE` (`0x801D131C`) | `x = 0x80`, `y = 0x68 / 0x78`: Continue, Title (`0x801CE9D4`) | `x = 0x70` | `(0x6C, 0x68, 0x4E, 0x20)` |
 | `0xC0` (`0x801D1608`) | the help panel below, `FUN_801D6CBC(0x30, 0x20)` | none | `(0x20, 0x20, 0xF0, 0x8F)` |
 
-No writer of `0xBE` exists, so the two-row menu is unreached. The fight stands still under the menu because the round SM's body tests `DAT_801DBF44 == 0x64` (`0x801D352C`) and the combat tick falls through to the clip selector and the draw off it (`0x801D4098..0x801D40BC`): clips keep playing, nothing commits or books. The epilogue's HUD flag stays clear, so the duel HUD is gone. Row 1 goes to the exit state `0x1F4`, row 2 to `0xC0`, and any face button in `0xC0` returns to `0xBF`.
+No writer of `0xBE` exists, so the two-row menu is unreached. The fight is paused under the menu because the round SM's body tests `DAT_801DBF44 == 0x64` (`0x801D352C`) and the combat tick falls through to the clip selector and the draw off it (`0x801D4098..0x801D40BC`): clips keep playing, but no attack is committed or booked. The epilogue's HUD flag stays clear, so the duel HUD is gone. Row 1 goes to the exit state `0x1F4`, row 2 to `0xC0`, and any face button in `0xC0` returns to `0xBF`.
 
 The help lines hold button icons as `CE nn` escapes, one of them `CE 00`, so a plain C-string read of the pool stops mid-line. Parser `baka_opponents::parse_pause_text`.
 
 Port: `baka_cabinet::pause_panel` lays both menus out and `BakaFight::pause_panel` gates them on the disc text, the edge staying shut without it. All three hosts draw that one model. The window frame is a half-black shade (`baka_strips::baka_pause_shade`, and the minigames page's canvas fill), not retail's frame sprites. The minigames page's browser font marks an icon `*`.
 
-### The help panel's pointer table
+### Help panel pointer table
+
+<a id="the-help-panels-pointer-table"></a>
 
 `PTR_..._801D7134` (file `+0x891C`) is eleven words running `0x801CE948` **down** to `0x801CE818`. `0x801CE818` is the overlay base: the words address the image's own head string pool at `+0x00..+0x130`, emitted in reading order over a pool the compiler laid out backwards. The lowest word points at the image's leading NUL, so the panel's eleventh line is a deliberate blank.
 
@@ -1024,7 +1019,7 @@ The chrome's announcer line plays through each play host's CD-XA clip path. The 
 
 ## Sound
 
-Baka Fighter fires **no** runtime-bank cue (`>= 0x200`): every cue is a **static** descriptor (`DAT_8006F198 + id*8`, see [`sfx-table.md`](../formats/sfx-table.md)). It does not go through the cue dispatcher `FUN_8004FCC8` either. It writes the cue **ring** `_DAT_8007B6D8` directly, and the ring value is the descriptor index the drainer `FUN_80016B6C` looks up. A sweep of every ring write in the overlay finds exactly **four** cue ids:
+Baka Fighter uses no runtime-bank cue (`>= 0x200`). Every cue is a static descriptor (`DAT_8006F198 + id*8`, see [`sfx-table.md`](../formats/sfx-table.md)). It does not go through the cue dispatcher `FUN_8004FCC8` either. It writes the cue **ring** `_DAT_8007B6D8` directly, and the ring value is the descriptor index the drainer `FUN_80016B6C` looks up. A sweep of every ring write in the overlay finds exactly **four** cue ids:
 
 | Event | Cue | Written by |
 |---|---|---|
@@ -1053,15 +1048,17 @@ The SFX bank is the same one the battle scene loader `FUN_800520F0` loads (also 
 
 Port: the rules engine queues the cues itself. `BakaFight::take_cues` drains `BAKA_CUE_HIT` (queued from inside `apply_damage`, where the retail ring write sits), the cabinet's menu blips and the tally ticks. Both play hosts drain it each frame. The minigames page drains it in its per-frame calls (`baka_frame` / `baka_tick`) into the page's live SPU through the director the play hosts run (`minigame_sfx_cue`, opened inside a user gesture and gated on the site-wide `LegaiaSound` toggle), and plays nothing else.
 
-The page resumes its live SPU on every `MgSpu.ready` call and on every tab click: a context first opened outside a gesture (the cue load at disc load, a cached disc) is held suspended by the browser, and resuming it only once left every cue and announcer line silent while the music, on its own context, played.
+The page resumes its live SPU on every `MgSpu.ready` call and on every tab click, because the browser suspends an audio context that was opened outside a user gesture (the cue load at disc load, a cached disc).
 
 ## Developer screens
 
 Retail carries three dev-kit screens it cannot reach: the developer menu (`0xC8`), the keyframe editor (`0x190` / `0x191`) and the action-table dump.
 
-**Why they are unreachable.** The editor band is written in exactly one place, the developer menu arm (`0x801D19DC`, state `0xC8`). The cabinet enters `0xC8` only when `_DAT_8007B868` is non-zero (`0x801D08E8`, the pause-menu edge; otherwise state `0xBF`). A disc-wide `find-gp-relative-refs.py --va 0x8007b868 --prot` sweep finds two stores to that word in any image: the boot store of `FUN_8002B92C`'s result (`0x80015F18`), whose whole body is `jr ra; move v0, zero`, and a bit-clear (`0x8001E008`). The word boots to zero and is only ever cleared. The ports carry `REPLACED-BY:` tags saying so.
+They cannot be reached. The editor band is written in exactly one place, the developer menu arm (`0x801D19DC`, state `0xC8`). The cabinet enters `0xC8` only when `_DAT_8007B868` is non-zero (`0x801D08E8`, the pause-menu edge; otherwise state `0xBF`). A disc-wide `find-gp-relative-refs.py --va 0x8007b868 --prot` sweep finds two stores to that word in any image: the boot store of `FUN_8002B92C`'s result (`0x80015F18`), whose whole body is `jr ra; move v0, zero`, and a bit-clear (`0x8001E008`). The word boots to zero and is only ever cleared. The ports carry `REPLACED-BY:` tags saying so.
 
-### The developer menu
+### Developer menu
+
+<a id="the-developer-menu"></a>
 
 State `0xC8` (`0x801D1648..0x801D19E4`) is five rows on Up / Down, each move cueing `0x21`. Left / Right edit two words: row `2` the debug-mode word `DAT_801DBF94` (non-zero enables the cabinet's debug traces, `2` the opponent's mirror mode), row `3` a stage pick `DAT_801DBF60`, which every pause-menu edge seeds from the stage counter (`0x801D08F4`, whichever menu then opens). The cursor, the stage pick and the mode word are wrapped unsigned every frame (`% 5`, `% 14`, `% 3`).
 
@@ -1069,7 +1066,9 @@ Circle confirms the row; Cross resumes from any row, by writing the Circle bit i
 
 State `0` zeroes the all-clear flag, the scene suppress and the shake (`0x801CF694..0x801CF6D0`) and leaves the high score and the blink phase alone, so a reboot keeps both until the player select zeroes the score. Port: `BakaCabinet`'s state `0xC8`; the cabinet differential raises the gate in one session in four and drives the menu, the reboot and both editor states.
 
-### The developer keyframe editor
+### Developer keyframe editor
+
+<a id="the-developer-keyframe-editor"></a>
 
 `FUN_801D4FC8` is the in-game **action-table editor**. It is linked, not dead: its address is the callback of prototype record `0x801D766C` ([Actor prototypes](#actor-prototypes)), so it is spawnable through the ordinary actor path and it is the state band that never opens. Contrast `FUN_801D5C2C` in [`minigame-fishing.md`](minigame-fishing.md#scene-geometry-helpers), which has no reference of any form.
 
@@ -1218,19 +1217,23 @@ All addresses are overlay-resident globals. The fighter cluster sits around `0x8
 
 ## Shared code outside this overlay
 
-### The tally drain scaler is shared with the Muscle Dome
+### Tally drain step shared with the Muscle Dome
 
-`FUN_801D14B0` (PROT 0977, the contest hub) and `FUN_801D6710` (this overlay) are **the same routine linked into two overlays**. Over the 96-byte body, 22 of the 24 words are byte-identical. The two that differ are the `lui` / `lw` pair that loads the bypass flag: `lui v0,0x801d` + `lw v0,0x1ab4(v0)` = `DAT_801D1AB4` in the hub image against `lui v0,0x801e` + `lw v0,-0x4100(v0)` = `DAT_801DBF00` here - one relocation across two instructions.
+<a id="the-tally-drain-scaler-is-shared-with-the-muscle-dome"></a>
+
+`FUN_801D14B0` (PROT 0977, the contest hub) and `FUN_801D6710` (this overlay) are the same routine linked into two overlays. Over the 96-byte body, 22 of the 24 words are byte-identical. The two that differ are the `lui` / `lw` pair that loads the bypass flag: `lui v0,0x801d` + `lw v0,0x1ab4(v0)` = `DAT_801D1AB4` in the hub image against `lui v0,0x801e` + `lw v0,-0x4100(v0)` = `DAT_801DBF00` here - one relocation across two instructions.
 
 The three internal branches are PC-relative, so their encoded words match. There is no `jal` in the body. Each flag lives in its own image's `.bss` (hub file `+0x329C` of `0x32D0` own content; this image's at file `+0xD6E8`). The word before the entry and the word after the `jr ra` delay slot differ between the two images.
 
 A third copy of those 96 bytes sits at `0x801D6710` in `overlay_dance_0980.bin`, with `jal` sites at the same file offsets in `overlay_field_battle_intro_0979.bin`. Neither is a link site: both images' own content stops below them (PROT 0980 at file `0x787C`, PROT 0979 at `0x3C68`, donor PROT 0976 in both cases), so the bytes are [inherited tail](../tooling/disc-coverage.md). The dance copy even reads `DAT_801DBF00`, an address past the end of the dance image.
 
-The port keeps one implementation (`engine-minigames::other_game_overlay::step_scale`). The same shape - one retail routine, two link sites - is recorded for `sin_4096` in the [live-audit triage](../tooling/live-audit-triage.md).
+The port keeps one implementation (`engine-minigames::other_game_overlay::step_scale`). Another routine with two link sites, `sin_4096`, is recorded in the [live-audit triage](../tooling/live-audit-triage.md).
 
 <a id="shared-overlay-helpers-out-of-scope"></a>
 <a id="the-0x801f-band-belongs-to-the-field-overlay"></a>
-### The `0x801F` band is field-overlay code
+### Field-overlay code in the `0x801F` band
+
+<a id="the-0x801f-band-is-field-overlay-code"></a>
 
 The statically extracted Baka Fighter overlay stops at `0x801DC818` and cannot hold any `0x801F....` address. Dumps named `overlay_baka_fighter_801f....txt` are a [dump-corpus artifact](../tooling/dump-corpus-integrity.md): the Ghidra programs are RAM-derived captures in which those addresses belong to resident **field-overlay** code (PROT 0897, base `0x801CE818`). The same byte-identical dumps exist under the dance / fishing / slot-machine / debug-menu names.
 
@@ -1266,7 +1269,7 @@ The statically extracted Baka Fighter overlay stops at `0x801DC818` and cannot h
 
 Not `0x801F2C0C` with the painter at `+0x14`: the records are periodic, so that frame lands on every painter but starts four records late. Port indices: `engine-field::submode_hub_actors::window`.
 
-Every handler shares one shape. It reads its sub-state `+0x54`, installs its panel, and - where it takes input - hands the actor back on a confirm: write `-1` into the cursor context's `+0x2E`, stash `+0x50` into its `+0x40`, then re-arm `+0x50` to `0x1A` and `+0x54` to `0`. Most confirm tests are `_DAT_8007BB80 == 0 && (pad_edge & (_DAT_800846D0 | _DAT_800846D4)) != 0`; the coin counter tests the two masks separately.
+Every handler has the same structure. It reads its sub-state `+0x54`, installs its panel, and - where it takes input - hands the actor back on a confirm: write `-1` into the cursor context's `+0x2E`, stash `+0x50` into its `+0x40`, then re-arm `+0x50` to `0x1A` and `+0x54` to `0`. Most confirm tests are `_DAT_8007BB80 == 0 && (pad_edge & (_DAT_800846D0 | _DAT_800846D4)) != 0`; the coin counter tests the two masks separately.
 
 ### The casino coin counter (`FUN_801F0ADC`)
 
@@ -1311,7 +1314,7 @@ Port `engine-field::submode_hub_actors::coin_exchange`, whose `HubAction::BuyCoi
 | `FUN_801F2134` | draw tick that clears the grid actor's `+0x3E` when `_DAT_8007BB80 == 0` |
 | `FUN_801F69EC` | shared 3D tile-grid GTE rasterizer: per visible tile (attr bit `0x1000`) of the scene map (`_DAT_1F8003EC + 0x8000`) runs RTPT + depth-cue and links a textured `POLY_GT` into the OT `_DAT_1F8003A0` |
 
-**`0x801F90DC` is not a hub routine.** Every dump at that address is `dump-extent-attribution.csv` class `misbased`: the bytes are the menu overlay's (PROT 0899) shared item-info panel `FUN_801D0F1C` printed `0x281C0` high. The first sixty-three instructions match `overlay_menu_801d0f1c.txt` operand for operand (the one branch among them differs by exactly that delta), and the Baka print holds zeros from there on. `engine-ui`'s pause lists port the panel.
+`0x801F90DC` does not belong to the hub. Every dump at that address is `dump-extent-attribution.csv` class `misbased`: the bytes are the menu overlay's (PROT 0899) shared item-info panel `FUN_801D0F1C` printed `0x281C0` high. The first sixty-three instructions match `overlay_menu_801d0f1c.txt` operand for operand (the one branch among them differs by exactly that delta), and the Baka print holds zeros from there on. `engine-ui`'s pause lists port the panel.
 
 What the panel reads: `DAT_801E46B0` is an **item id**, and the two strings it draws are the static `SCUS_942.54` item table's record fields. The routine bases at `0x80074368` with a `0x0C` stride and reads words `1` and `2`, which is `0x8007436C + id * 0x0C` - the item-name pointer of [`item-table.md`](../formats/item-table.md) - and the record's next word.
 
@@ -1335,12 +1338,12 @@ The port is from-scratch Rust. The rules crates carry no world, scene or rendere
 | camera, walls, floor, fighters | `baka_duel::DuelCamera`, `engine-minigame-scenes::baka_duel_scene` |
 | roster, action tables, widget table, packs | `legaia_minigame_formats::baka_opponents` |
 
-**Nesting.** Retail's cabinet SM owns the frame and the fight resolution runs under it. The port's `BakaFight` owns one `BakaCabinet` and one `BakaChrome` and steps both once per tick. The state the cabinet occupies while a duel is live is retail's `0x64`, so the bracket is retail's: the round count, the win / lose exits, the score-gated secret rung, the stage advance and wrap, the shutout bonus and the pot.
+**Structure.** In retail the cabinet SM runs each frame and calls the fight resolution. The port's `BakaFight` owns one `BakaCabinet` and one `BakaChrome` and steps both once per tick. The state the cabinet occupies while a duel is live is retail's `0x64`, so the bracket is retail's: the round count, the win / lose exits, the score-gated secret rung, the stage advance and wrap, the shutout bonus and the pot.
 
-**Per-frame kernel.** `BakaFight::frame(edge, held, pot)` runs the front end, the duel's throw, the result tally, the choice sheet and the next rung off the packed pad words. It hands back what the host's winnings accumulator does: add the tally's drain, clear it on a forfeit, leave on the exit state. The player's commit reads the face buttons the way the slot-0 branch does - Square / Circle / Cross = types 1 / 2 / 3, tested in that order with the last edge winning. No button throws the special: `BakaFight` commits it for whoever has just put the foe at 0 HP, and its last strike credits the round. A fight built without strike data has no finisher clip and ends the round at the knockout.
+**Per frame.** `BakaFight::frame(edge, held, pot)` runs the front end, the duel's throw, the result tally, the choice sheet and the next rung off the packed pad words. It hands back what the host's winnings accumulator does: add the tally's drain, clear it on a forfeit, leave on the exit state. The player's commit reads the face buttons the way the slot-0 branch does - Square / Circle / Cross = types 1 / 2 / 3, tested in that order with the last edge winning. `BakaFight` commits the special for the fighter who has just brought the other to 0 HP, and its last strike credits the round. A fight built without strike data has no finisher clip and ends the round at the knockout.
 
 <a id="the-ladder-in-the-port"></a>
-**Ladder and pot.** The ladder lives inside one mode-24 visit. `World::tick_baka_fighter` hands the packed pad edge to the cabinet (`BakaFight::set_cabinet_pad`); the cabinet walks the tally into `0x68`; NEXT GAME passes through `0x6E` into the install state `0x1E`, and the fight seats the roster record the rung fold names (`BakaFight::install_rung`, off the tables `BakaFight::from_tables` keeps). The first opponent is roster `5` (`baka_fighter::first_rung_roster`).
+**Ladder and pot.** The ladder lives inside one mode-24 visit. `World::tick_baka_fighter` hands the packed pad edge to the cabinet (`BakaFight::set_cabinet_pad`); the cabinet walks the tally into `0x68`; NEXT GAME passes through `0x6E` into the install state `0x1E`, and the fight loads the next opponent's roster record (`BakaFight::install_rung`, off the tables `BakaFight::from_tables` keeps). The first opponent is roster `5` (`baka_fighter::first_rung_roster`).
 
 The cabinet takes the live accumulator from the host (`BakaCabinet::set_pot`) and never adds the prize itself. PAY OUT and the all-clear reach `0x1F4`; the World leaves on the exit fade's end (`BakaCabinet::exit_done`). A loss's first "GAME OVER" frame zeroes the accumulator.
 
@@ -1363,12 +1366,43 @@ The minigames page hands the duel its held Triangle (`baka_set_held_pad`) for th
 - The result banners' lifetime is the round-over hold, not the retail spawn template ([above](#the-round-result-banners)).
 - The play hosts draw the tally's digit strips as font glyphs ([HUD in the port](#hud-in-the-port)).
 - The VITAL bars draw untextured with the system texel's grey folded into their colours; the duel VRAM does not carry texpage `0x1F`.
-- The minigames page draws the duel HUD page-side rather than through `baka_screen_prims`.
+- The minigames page draws the duel HUD with its own code and does not use `baka_screen_prims`.
 - The keyframe editor's tick `FUN_801D4FC8` is ported as a kernel (`baka_fighter_chrome::editor_tick`, with its slot helpers `anim_slot_install` / `anim_slot_delete`), as are the developer menu and the action-table dump; no shipped path reaches the editor.
 
 **Tests.** World-level oracles in `crates/engine-core/tests/`: `baka_tally_world.rs` (disc-free: the tally, the accumulator and the return warp), `baka_front_end_world.rs`, `baka_ladder_world.rs`, and the disc-gated `baka_minigame_real.rs` (counter-play through the world tick beats a real ladder opponent and banks the parsed prize), `baka_duel_scene_real.rs`, `baka_impact_fx_real.rs`.
 
 `crates/engine-shell/tests/baka_seat_duel_hud.rs` seats the player at a `koin1` cabinet, plays into the duel band and asserts the shared builder emits the bars and the renderer's cells against the disc's art. Format and export oracles: `crates/minigame-formats/tests/baka_opponents_real.rs`, `crates/minigame-formats/tests/baka_presentation_real.rs`, and `crates/web-minigames/tests/baka_presentation_wasm_api.rs` (`a_cabinet_run_banks_the_rung_prize_on_pay_out`).
+
+## Case notes
+
+### Frame cost recordings
+
+A PCSX-Redux film of two rounds records the frame-cost ring and the drive word `0x8007BC20` beside the cabinet state *(capture)*. Ring entries are in hblanks.
+
+| Stretch | Drive | Ring entry | Step |
+|---|---|---:|---:|
+| Duel, settled | idle | `165..170` | `1` |
+| Round banner's line (`0x48`) over the spin `0x35` | streaming | `435..500` | `2` |
+| The same over `0x36` | streaming | `526..540` | `3` |
+| FIGHT flash's line (`0x36`) over `0x38` and the duel's first second | streaming | `526..546` | `3` |
+| The finishing special after the KO | idle | `324..347`, then `234`, then `155` | `2` |
+| The KO's result line (`0x45`) over the special | streaming | the clamp `0x2BC` | `4`, frames of `5` vsyncs |
+| NEXT GAME's line (`0x4E`) over the sheet | streaming | `437..456` | `2` |
+| The live player select | idle | `278..282` | `2` |
+
+The drive word reads `1` through the line's seek and `2` while it streams; a frame goes loaded about `3.3` vsyncs after the cue, and the polls run `17..20` vsyncs past the line's `dur` from it, PCSX-Redux deferring a sector while a command's interrupt is pending. Over the film's frames a loaded entry is `3.2` times the work the same state stores with the drive idle.
+
+A frame's cost belongs to the state it opened in, because the ring entry measures the work of the arm that ran, even if that arm stores the next state. With the ring and the drive word filmed beside the state, the first frame showing banner state `0x36` costs `441..493` under the line (`0x35`'s price, below the step-3 line `0x1FF`), so it runs two vsyncs where the frames after it run three; the frame that shows the round setup `0x32` costs the install's `301` on a first round and a duel frame's `157` on a second, whose banner states then run a vsync each *(capture)*.
+
+Taking the cost from the state a frame stores instead changes each step one frame too early: banner state `0x36` then runs `63` vsyncs for retail's `65`, and a second round's `0x32..0x34` two vsyncs each for retail's one. With the cost of the opening state, the film's first fight reaches the duel on retail's vsync, state for state.
+
+Held against the [Baka Fighter film](../tooling/minigame-film.md#the-baka-fighter-film) (START, then Cross every `20` vsyncs), every state of the first fight but the duel runs retail's vsyncs, and the duel from its KO to the round's end runs `258` for retail's `255`. The remaining difference comes from one Cross press: the press made at vsync `340`, as the duel opens under the FIGHT line's polls, never reaches retail's held word `_DAT_8007B850` (it reads `0` from vsync `336` through `360`), so retail's first exchange is the next press's and the port's is this one, `20` vsyncs sooner, and each round ends that much early *(capture)*.
+
+Two PCSX-Redux recordings of the same state and pad open the duel two vsyncs apart, so the edge is marginal on retail's side too. A later rung's heavier fighter costs more a frame (`181` for the first rung's `165`, an install frame of `424` for `301`), which the port does not price: its banner state `0x36` runs two vsyncs long there.
+
+### Floor comparison
+
+Paired with `minigame_baka_fighter_retail_fight` (the host pair's `baka` scene at tick `331` holds the same pose), the floor rows of both hosts sit a mean `8.6` off retail's frame, and the hosts within `0.2` of each other. The shadow ranges are collapsed in every front-end state (`pose_front_end`); posed nowhere, they sat at the origin under the title card and the lineup (`baka_duel_scene_real.rs`, `the_drop_shadows_draw_in_the_duel_and_never_in_the_front_end`).
 
 ## See also
 

@@ -1,29 +1,29 @@
 <header class="page-header">
   <div class="breadcrumb"><a href="../index.html">home</a> &middot; guides &middot; translating</div>
   <h1>Translating the game</h1>
-  <p class="lede">A guide for translators, no programming needed: export the game's text from your own disc into a plain text file, write your translation next to each line, and apply the file back onto a copy of your disc - in your browser or on the command line. This page covers what you need, both paths, how much room each line has, and why a line can stay English. The technical details live in the <a href="../tooling/translation.html">translation reference</a>.</p>
+  <p class="lede">How to translate the game's text from your own USA disc and play the result. You edit one text file and need no programming. You can work in the browser or on the command line. The <a href="../tooling/translation.html">translation reference</a> has the technical details.</p>
 </header>
 
 <section class="doc-section" id="need">
   <h2>What you need</h2>
   <ul class="bullets">
-    <li><strong>Your own copy of Legend of Legaia (USA)</strong> (<code>SCUS-94254</code>) as a <code>.bin</code> image (Mode 2/2352), or its <code>.cue</code> sheet. Packs are keyed to the USA disc, so they do not apply to the European or Japanese discs. You can still <em>export</em> those discs to read their script next to yours: a Japanese export gives every line of the original Japanese dialog as readable text.</li>
-    <li><strong>A text editor</strong> that saves UTF-8 - Notepad++, VS Code, Kate, or TextEdit in plain-text mode. The pack is a YAML file: plain text with indentation.</li>
-    <li><strong>A way to apply the pack</strong>: the <a href="../tooling/rom-patcher.html">ROM patcher page</a>, which runs in your browser and uploads nothing, or the <code>legaia-patcher</code> program from a release archive (<a href="getting-started.html">getting started</a>).</li>
-    <li><strong>An emulator</strong> to play the result.</li>
+    <li>A disc image of your own <strong>USA</strong> copy (<code>SCUS-94254</code>): a <code>.bin</code> file (Mode 2/2352) or its <code>.cue</code> sheet. A translation does not apply to the European or Japanese discs, but you can <em>export</em> those to read their text beside yours. A Japanese export gives the original dialog as readable text.</li>
+    <li>The <a href="../tooling/rom-patcher.html">ROM patcher page</a>, which runs in your browser and uploads nothing, or the <code>legaia-patcher</code> program from a release (<a href="getting-started.html">getting started</a>).</li>
+    <li>For editing outside the browser, a text editor that saves UTF-8, such as Notepad++, VS Code, Kate, or TextEdit in plain-text mode.</li>
+    <li>An emulator to play the result.</li>
   </ul>
 </section>
 
 <section class="doc-section" id="how">
   <h2>How a translation works</h2>
-  <p>The game's text is spread across the disc: item and spell names in the main program, dialog inside each scene's data, menu labels inside the menu code. The tools collect all of it into one file, a <strong>language pack</strong>. Each piece of text becomes one entry:</p>
+  <p>The game's text is in many places on the disc: names in the game's program, dialog in each scene's data, and menu labels in the menu code. The tools collect it into one YAML file, called a <strong>language pack</strong>, with one entry for each piece of text:</p>
 <pre><code>  - key: 'scus:str:0x80012260'    # where the text lives on the disc
     context: 'item 0x79'          # a hint for you
     source: 'Healing Berry'       # the English text
     translation: ''               # you write here
     budget: 13                    # how many bytes fit here</code></pre>
-  <p>You only ever edit <code>translation:</code>. Leave <code>key</code>, <code>source</code> and <code>budget</code> alone. An entry you leave empty stays English, so a half-finished pack is always playable.</p>
-  <p>The disc was never meant to be edited, so every piece of text has a fixed amount of room - its <strong>budget</strong>. How strict that is depends on the kind of text; <a href="#room">how much room a line has</a> explains it.</p>
+  <p>Edit only <code>translation:</code>, and leave <code>key</code>, <code>source</code> and <code>budget</code> as they are. An empty entry stays in English, so you can play an unfinished pack.</p>
+  <p>Each piece of text has a limited amount of room, its <strong>budget</strong>. How strict the limit is depends on the kind of text (<a href="#room">text length</a>).</p>
 </section>
 
 <section class="doc-section" id="pack-shapes">
@@ -31,16 +31,16 @@
   <table>
     <thead><tr><th>Pack</th><th>Contains</th><th>Share it?</th></tr></thead>
     <tbody>
-      <tr><td><strong>Working pack</strong></td><td>the English text from your disc (<code>source:</code>) beside your translations - the one you edit</td><td><strong>No</strong> - it holds the game's own script</td></tr>
-      <tr><td><strong>Shareable pack</strong></td><td>only your translations, each tied to its place on the disc by its <code>key</code></td><td>Yes - anyone who owns the disc can apply it</td></tr>
+      <tr><td><strong>Working pack</strong></td><td>The English text from your disc (<code>source:</code>) and your translations. This is the one you edit.</td><td><strong>No</strong>, because it contains the game's text</td></tr>
+      <tr><td><strong>Shareable pack</strong></td><td>Only your translations, each with its place on the disc (<code>key</code>)</td><td>Yes. Anyone who owns the disc can apply it.</td></tr>
     </tbody>
   </table>
-  <p>You turn a working pack into a shareable one with <em>Make a shareable pack</em> on the ROM patcher page, or <code>translate strip</code> on the command line.</p>
+  <p>To make a shareable pack from a working pack, use <em>Make a shareable pack</em> on the ROM patcher page, or <code>translate strip</code> on the command line.</p>
 </section>
 
 <section class="doc-section" id="browser">
-  <h2>Path A &middot; in your browser</h2>
-  <p>The <a href="../tooling/rom-patcher.html">ROM patcher page</a> does everything in the tab. Your disc is read on your machine and never uploaded.</p>
+  <h2>Translating in the browser</h2>
+  <p>Use the <a href="../tooling/rom-patcher.html">ROM patcher page</a> to export, check and apply the pack.</p>
   <figure class="diagram">
     <svg viewBox="0 0 860 150" role="img" aria-label="Translation loop: export a starter pack from your disc, edit translations in a text editor or the workbench, check against your disc, fix skipped lines and check again, then patch and download, and make a shareable pack">
       <defs><marker id="tr-arrow" class="dg-arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0,0 L10,5 L0,10 z"/></marker></defs>
@@ -61,93 +61,90 @@
       <path class="dg-edge-dim" d="M435 76 L435 115 L260 115 L260 80" marker-end="url(#tr-arrow)"/>
       <text class="dg-edge-label" x="348" y="134" text-anchor="middle">skipped lines (.csv): fix and check again</text>
     </svg>
-    <figcaption>The loop: export once, then edit and check until the skipped-lines list is short enough; only the stripped pack leaves your machine.</figcaption>
+    <figcaption>Export once, then edit and check until you are satisfied with the list of skipped lines. Share only the pack without the English text.</figcaption>
   </figure>
-  <ol class="steps">
-    <li><b>Choose your disc</b><span>Under <em>Disc image</em>, then open the <em>Language</em> section at the top of the form.</span></li>
-    <li><b>Export a starter pack</b><span>With <em>Language</em> set to <em>None</em>, press <em>Export a starter pack from my disc</em>: you get <code>legaia_en.working.yaml</code>, every <code>translation:</code> empty. To continue an existing translation, choose that language (or <em>Import my own pack</em>) first - the button becomes <em>Export a working copy of this pack</em>.</span></li>
-    <li><b>Edit the pack</b><span>Set the <code>language:</code> line to your code (<code>fr</code>, <code>pt-BR</code>, ...), add yourself under <code>contributors:</code>, fill in <code>translation:</code> fields. The <a href="#markup">markup table</a> lists what to keep.</span></li>
-    <li><b>Load it</b><span>Set <em>Language</em> to <em>Import my own pack (.yaml)</em> and pick your file.</span></li>
-    <li><b>Check pack against my disc</b><span>Runs the whole import in memory and reports, per section, how many lines land and why the others would not. Nothing is written.</span></li>
-    <li><b>Fix skipped lines</b><span><em>Download skipped lines (.csv)</em>: one row per line with its <code>key</code>, a <code>reason</code> and the full <code>message</code>; see the <a href="#stayed-english">troubleshooting table</a>.</span></li>
-    <li><b>Patch</b><span>Optionally tick <em>Give translated dialog more room</em> (<a href="#more-room">below</a>), then <em>Patch &amp; download</em>. Combines with any randomizer options. The patched image is for your own play only.</span></li>
-    <li><b>Make a shareable pack</b><span><em>Make a shareable pack (.yaml, no English)</em> - the file to pass around.</span></li>
+  <ol>
+    <li>Choose your disc under <em>Disc image</em>, and open the <em>Language</em> section at the top of the form.</li>
+    <li>With <em>Language</em> set to <em>None</em>, press <em>Export a starter pack from my disc</em>. This downloads <code>legaia_en.working.yaml</code> with every <code>translation:</code> empty. To continue an existing translation, choose that language or <em>Import my own pack</em> first, and the button becomes <em>Export a working copy of this pack</em>.</li>
+    <li>Edit the file. Set <code>language:</code> to your language code (<code>fr</code>, <code>pt-BR</code> and so on), add your name under <code>contributors:</code>, and fill in the <code>translation:</code> fields. The <a href="#markup">markup table</a> shows which codes to keep.</li>
+    <li>Set <em>Language</em> to <em>Import my own pack (.yaml)</em> and choose your file.</li>
+    <li>Press <em>Check pack against my disc</em>. The page tries the import without writing anything, and reports for each section how many lines fit and why the others do not.</li>
+    <li>If lines were skipped, <em>Download skipped lines (.csv)</em> lists each one with its <code>key</code>, a <code>reason</code> and the full <code>message</code>. Correct them and check again (<a href="#stayed-english">messages</a>).</li>
+    <li>Press <em>Patch &amp; download</em> to make a patched disc for your own use. You can add randomizer options, and <em>Give translated dialog more room</em> if scenes are too full (<a href="#more-room">details</a>).</li>
+    <li>To share your work, press <em>Make a shareable pack (.yaml, no English)</em>.</li>
   </ol>
-  <h3 id="workbench">Editing in the workbench</h3>
+  <h3 id="workbench">The translation workbench</h3>
   <figure class="screenshot">
     <img src="../img/guides/translation-workbench.jpg" width="930" height="296" alt="The translation workbench with the published French pack loaded: on the left the top of the line list, 98.3% translated, each row an English item name over its French one with its byte count; on the right the picked line, Platinum Card, its translation Carte Platine, 13 of 15 bytes, fits in place, 74 of 104 pixels on the item list, and the accent picker" loading="lazy">
-    <figcaption>The workbench with the published French pack: the line list on the left, and on the right the picked line with its room in bytes and in pixels.</figcaption>
+    <figcaption>The workbench with the published French pack. The selected line is on the right, with its size in bytes and in pixels.</figcaption>
   </figure>
-  <p>Steps 2 to 6 (export, edit, load, check, fix skipped lines) can also happen on the <a href="../tooling/translation-workbench.html">translation workbench</a> page instead of in a text editor. Pick your disc there, then load a published pack, your own <code>.yaml</code>, or start fresh.</p>
-  <p>The page is one working screen. On the left is a compact list of lines: filter by section or status, search, and see how much of the pack is translated. On the right is an editor for the line you picked, holding its English, the other rows of its dialog box, a box for your translation and live feedback as you type:</p>
+  <p>Instead of a text editor, you can use the <a href="../tooling/translation-workbench.html">translation workbench</a> for steps 2 to 6. Choose your disc there, and load a published pack, your own <code>.yaml</code> or a new one. The list on the left shows the lines, which you can search and filter. The editor on the right shows the selected line in English, the other rows of its dialog box and your translation. As you type, it shows:</p>
   <ul class="bullets">
-    <li>its size in bytes against its room (for a name, also the free bytes it could move into), with any character the game cannot draw highlighted and the reason beside it, plus one-click fixes (fold the accents, or switch the pack to the accent font);</li>
-    <li>its width on screen in the game's own font, against the width its box or menu column allows, and a picture of the dialog box as the game draws it;</li>
-    <li>a moment after you stop typing, whether its scene still fits.</li>
+    <li>the size in bytes and the room available, and any character that the game cannot draw, with buttons to correct it;</li>
+    <li>the width on the screen in the game's own font, and a picture of the dialog box;</li>
+    <li>whether the scene still fits, a moment after you stop typing.</li>
   </ul>
-  <p>The rest of the screen, from the translation box outward:</p>
+  <p>Other parts of the page:</p>
   <ul class="bullets">
-    <li><strong>Palettes.</strong> Right under the translation box sit a character palette per language and a <em>Symbols</em> palette with every button and icon the game can draw inside text, taken from your own disc; click one to insert it at your cursor (see <a href="#buttons-and-icons">buttons and icons</a>).</li>
-    <li><strong>Accents.</strong> Beside the palette, <em>Accents</em> sets how accented letters reach the disc (see <a href="#accents">accents</a>); the list says how many lines still hold a character the game will not draw.</li>
-    <li><strong>Moving between lines.</strong> <kbd>Ctrl+Enter</kbd> or <kbd>Alt+Down</kbd> moves to the next line, <kbd>Alt+Up</kbd> to the previous one.</li>
-    <li><strong>Space and budgets.</strong> This collapsed section shows where the room is: per section, per name table, per menu pool, and every scene from the fullest down. Click a row to list its lines.</li>
-    <li><strong>Check against my disc</strong> runs the full check.</li>
+    <li>The palettes under the text insert special characters for each language, and in <em>Symbols</em> every <a href="#buttons-and-icons">button and icon</a> the game can draw.</li>
+    <li><em>Accents</em> sets how <a href="#accents">accented letters</a> are written to the disc.</li>
+    <li><kbd>Ctrl+Enter</kbd> or <kbd>Alt+Down</kbd> goes to the next line, and <kbd>Alt+Up</kbd> to the previous one.</li>
+    <li><em>Space and budgets</em> shows the room left in each section, name table, menu and scene. Click a row to list its lines.</li>
+    <li><em>Check against my disc</em> runs the full check.</li>
   </ul>
-  <p>Your edits are saved in the browser as you type, and the page offers to resume them next time. Download the working pack to keep your own copy, and the shareable pack to share.</p>
-  <p>The workbench does not patch a disc; load the shareable pack on the ROM patcher page for that.</p>
+  <p>The browser saves your edits as you type, and the page offers to continue them next time. Download the working pack to keep a copy. To make a patched disc, load your pack on the ROM patcher page.</p>
 </section>
 
 <section class="doc-section" id="cli">
-  <h2>Path B &middot; on the command line</h2>
-  <p>The same work in six steps with <code>legaia-patcher</code>. A <code>.cue</code> works wherever a <code>.bin</code> does.</p>
-<ol class="steps">
-    <li><b>Export</b><span>the disc's text into a working pack (once).</span></li>
-    <li><b>Init</b><span>an empty pack for your language; <code>--resume site/lang/fr.yaml</code> starts from a published pack.</span></li>
-    <li><b>Translate</b><span>in your editor. Team? <code>init --chunk 500</code> splits the pack; <code>merge</code> puts the pieces back.</span></li>
-    <li><b>Stats</b><span>checks the pack against your disc; nothing is written.</span></li>
-    <li><b>Strip</b><span>makes the shareable pack.</span></li>
-    <li><b>Import</b><span>onto a copy of your disc, plus a PPF patch.</span></li>
+  <h2>Translating on the command line</h2>
+  <p>The commands take a <code>.bin</code> or its <code>.cue</code>.</p>
+  <ol>
+    <li>Export the disc's text to a working pack:
+      <div class="cli"><code>legaia-patcher translate export --input "Legend of Legaia (USA).bin" -o legaia_en.yaml</code></div></li>
+    <li>Make an empty pack for your language. Add <code>--resume site/lang/fr.yaml</code> to start from a published one:
+      <div class="cli"><code>legaia-patcher translate init --lang fr --from legaia_en.yaml --contributor "Your Name" -o legaia_fr.yaml</code></div></li>
+    <li>Translate it in your editor. For a team, <code>init --chunk 500</code> splits the pack into parts, and <code>merge</code> joins them:
+      <div class="cli"><code>legaia-patcher translate merge --base legaia_fr.yaml --pack legaia_fr.001.yaml --pack legaia_fr.002.yaml -o legaia_fr.yaml</code></div></li>
+    <li>Check it against your disc. Nothing is written:
+      <div class="cli"><code>legaia-patcher translate stats --pack legaia_fr.yaml --input "Legend of Legaia (USA).bin"</code></div></li>
+    <li>Apply it to a copy of your disc, and write a PPF patch:
+      <div class="cli"><code>legaia-patcher translate import --input "Legend of Legaia (USA).bin" --pack legaia_fr.yaml --output legaia_fr.bin --patch legaia_fr.ppf</code></div></li>
+    <li>Make the shareable pack:
+      <div class="cli"><code>legaia-patcher translate strip --pack legaia_fr.yaml -o fr.yaml</code></div></li>
   </ol>
-  <div class="cli"><code>legaia-patcher translate export --input "Legend of Legaia (USA).bin" -o legaia_en.yaml</code></div>
-  <div class="cli"><code>legaia-patcher translate init --lang fr --from legaia_en.yaml --contributor "Your Name" -o legaia_fr.yaml</code></div>
-  <div class="cli"><code>legaia-patcher translate merge --base legaia_fr.yaml --pack legaia_fr.001.yaml --pack legaia_fr.002.yaml -o legaia_fr.yaml</code></div>
-  <div class="cli"><code>legaia-patcher translate stats --pack legaia_fr.yaml --input "Legend of Legaia (USA).bin"</code></div>
-  <div class="cli"><code>legaia-patcher translate strip --pack legaia_fr.yaml -o fr.yaml</code></div>
-  <div class="cli"><code>legaia-patcher translate import --input "Legend of Legaia (USA).bin" --pack legaia_fr.yaml --output legaia_fr.bin --patch legaia_fr.ppf</code></div>
-  <p><code>stats</code> and <code>import</code> print skipped lines grouped by reason; <code>--verbose</code> lists every line with its key. The tool never writes to your original image: <code>--output</code> is a new patched image for your own play, and <code>--patch</code> is a small PPF file that turns a clean disc into the translated one - a PPF is safe to share. Every flag: <a href="../tooling/translation.html#cli">CLI reference</a>.</p>
+  <p><code>stats</code> and <code>import</code> group the skipped lines by reason, and <code>--verbose</code> lists each one with its key. Your original image is never changed. You can share the PPF, but not the patched image. The <a href="../tooling/translation.html#cli">CLI reference</a> has every option.</p>
 </section>
 
 <section class="doc-section" id="room">
-  <h2>How much room does a line have?</h2>
-  <p>The <code>budget:</code> field is the number of <strong>bytes</strong> a translation may take in place. A plain letter is one byte; a markup token such as <code>{c1:00}</code> is two. What happens when you go over depends on the kind of text.</p>
+  <h2>Text length</h2>
+  <p>The <code>budget:</code> field is the number of <strong>bytes</strong> available. A plain letter is one byte, and a code such as <code>{c1:00}</code> is two. Longer text is often possible, depending on its kind.</p>
   <h3 id="names-room">Names</h3>
-  <p>Item, item-type, spell, art and accessory names (and their descriptions) sit one after another, each in a slot rounded up to a multiple of 4 bytes. So the spare room depends on how long the English happens to be: <code>Potion</code> has one spare byte, <code>Antidote</code> three, <code>Medicine</code> none. That is why two names of the same length can have different budgets.</p>
-  <p>A name longer than its slot <strong>moves automatically</strong>: the tools pack the names tighter, collect the bytes shorter translations give up, and place the longer names there. Nothing to switch on. It fails only when the whole table has run out of room (<code>no free run</code>) - then shorten that name or others in the same table.</p>
-  <p>Monster names grow their record instead, up to 15 bytes, the longest name the game already uses. Party names (9 bytes) and world-map place names (31 bytes) are fixed fields. A name that fits in bytes can still be too wide on screen: an item list has a fixed quantity column.</p>
+  <p>Names and descriptions of items, item types, spells, arts and accessories are stored one after another, each in a slot rounded up to a multiple of 4 bytes. The spare room therefore depends on the English name: <code>Potion</code> has one spare byte, <code>Antidote</code> three, and <code>Medicine</code> none.</p>
+  <p>If a name is longer than its slot, the tools move it automatically to free space in the same table, which includes the bytes saved by shorter translations. If the table has no room left (<code>no free run</code>), shorten that name or others in the same table.</p>
+  <p>Monster names can be up to 15 bytes, the longest the game uses. Party names (9 bytes) and place names on the world map (31 bytes) have fixed sizes.</p>
   <h3 id="labels-room">Menu and battle labels</h3>
-  <p>Menu commands, battle messages and system prompts are reached straight from the game code. A translation longer than its slot <strong>moves automatically</strong>: the tools find every place in the code that points at the label and point it at the new copy.</p>
-  <p>The room for the moved copy comes from two places: other labels in the same part of the game that your translation made shorter, and, for the pause, shop and save menus, a block of spare bytes kept for translations (no mod uses it).</p>
-  <p>A few labels cannot move; for those the slot is a hard limit, so abbreviate. The translation workbench's <em>Room per category</em> card and <code>legaia-patcher translate space</code> show how much room each category has left.</p>
+  <p>Menu commands, battle messages and system prompts that are longer than their slot are also moved automatically, and the tools change the game code to point to the new place. The room comes from labels that your translation made shorter and, for the pause, shop and save menus, from spare bytes kept for translations.</p>
+  <p>A few labels cannot be moved, so you have to abbreviate them. <em>Room per category</em> on the workbench and <code>legaia-patcher translate space</code> show how much room each category has left.</p>
   <h3 id="dialog-room">Dialog</h3>
-  <p>For dialog the budget on each line is only a hint. The real limit is the <strong>scene</strong>: each scene's dialog is stored compressed, and on the USA disc each compressed scene fills its space exactly.</p>
-  <p>So one line longer than the English usually still fits - the tools move the rest of the scene along to make room. What cannot grow is the scene as a whole, and translated text compresses a little worse than English, so a scene can overflow even when no line got longer. When it does, the tools put some of its lines back in English, starting with the ones that cost the most room, and report each. Shorten them (or other lines of the same scene) and check again.</p>
+  <p>For dialog, the limit applies to a whole scene, and the budget of a line is only a guide. Each scene's dialog is compressed, and on the USA disc it fills its space completely. A line that is longer than the English usually fits, because the tools move the rest of the scene. The scene as a whole cannot grow. Translated text compresses a little less well than English, so a scene can become too large even if no line got longer.</p>
+  <p>When that happens, the tools put some of the scene's lines back in English, starting with the ones that take the most room, and report each one. Shorten those lines, or others in the same scene, and check again.</p>
   <h3 id="more-room">Giving dialog more room</h3>
-  <p><em>Give translated dialog more room</em> on the site, <code>--allow-relayout</code> on the command line, removes the scene limit: an overflowing scene gets extra 2048-byte sectors and the rest of the disc shifts along, so every line fits at full length. The official European discs were mastered the same way. It affects only dialog, and it costs three things:</p>
+  <p><em>Give translated dialog more room</em> on the site, <code>--allow-relayout</code> on the command line, removes the limit for dialog. A scene that is too large gets extra 2048-byte sectors, and the rest of the disc moves to make room. The official European discs were made in the same way. It has three consequences:</p>
   <ul class="bullets">
-    <li><strong>The disc image grows</strong>, usually by a few KB.</li>
-    <li><strong>No PPF.</strong> A PPF only describes same-size changes, so you get the patched image only.</li>
-    <li><strong>Save states break.</strong> A save state made on another layout no longer matches; start from a fresh boot or a memory-card save.</li>
+    <li>The disc image becomes larger, usually by a few KB.</li>
+    <li>You get only the patched image and no PPF, because a PPF cannot describe a change of size. The command line refuses <code>--patch</code> with <code>--allow-relayout</code>.</li>
+    <li>Emulator save states made with another version of the disc no longer work. Start the game from the beginning or from a memory-card save.</li>
   </ul>
-  <h3 id="screen-room">Room on screen</h3>
-  <p>Fitting in bytes is not the same as fitting on screen. The game <strong>never wraps text for you</strong>: a dialog row breaks only where you put a <code>|</code> (or where a new line starts), and a row wider than the box simply runs past its edge. Names have the same limit sideways - an item name much wider than the English ones runs into the quantity column of the item list.</p>
-  <p>Rough widths, measured in the game's own proportional font: a dialog row holds about 244 pixels (three rows per box), an item name in the pause menu or a shop about 104. Narrow letters (<code>i</code>, <code>l</code>) take far less room than wide ones (<code>M</code>, <code>W</code>), so count pixels, not characters. The full table is in <a href="../formats/dialog-font.html#line-width-and-wrapping">line width and wrapping</a>.</p>
+  <h3 id="screen-room">Width on the screen</h3>
+  <p>The game does not wrap text. A row of dialog ends only where you put a <code>|</code> or where a new line starts, and a row that is too wide runs past the edge of the box. A very long item name runs into the quantity column of the item list.</p>
+  <p>Approximate widths in the game's font: a dialog row holds about 244 pixels (three rows per box), an item name in the pause menu or a shop about 104. Narrow letters (<code>i</code>, <code>l</code>) take far less room than wide ones (<code>M</code>, <code>W</code>), so the number of characters is only a guide. The full table is in <a href="../formats/dialog-font.html#line-width-and-wrapping">line width and wrapping</a>.</p>
   <p>The <a href="#workbench">workbench</a> measures each line as you type and draws it in the game's font. From the command line, <code>legaia-patcher translate space --input DISC.bin --pack my_pack.yaml</code> reports a whole pack's room.</p>
-  <p class="hint">Every room rule, per section: <a href="../tooling/translation.html#budgets">budgets</a> in the reference.</p>
+  <p>The reference has the rules for each section under <a href="../tooling/translation.html#budgets">budgets</a>.</p>
 </section>
 
 <section class="doc-section" id="stayed-english">
-  <h2>Why did my line stay English?</h2>
-  <p>A line stays English when its <code>translation:</code> is empty, or when the importer skipped it. Every skip comes with a message; the groups below are the ones the coverage report and the CSV's <code>reason</code> column use. <code>N</code> and <code>M</code> stand for numbers.</p>
+  <h2>Lines that stay in English</h2>
+  <p>A line stays in English if its <code>translation:</code> is empty or if the import skipped it. The messages for skipped lines are below, grouped as in the report and in the <code>reason</code> column of the CSV file. <code>N</code> and <code>M</code> stand for numbers.</p>
   <table class="layout">
     <thead><tr><th>Message</th><th>What it means</th><th>What to do</th></tr></thead>
     <tbody>
@@ -185,8 +182,8 @@
 </section>
 
 <section class="doc-section" id="markup">
-  <h2>Text markup quick reference</h2>
-  <p>Most text is written as-is. A few special forms keep the game's formatting working:</p>
+  <h2>Text codes</h2>
+  <p>Some codes in the text control its formatting:</p>
   <table class="layout">
     <thead><tr><th>Write</th><th>Means</th><th>Rule</th></tr></thead>
     <tbody>
@@ -200,29 +197,29 @@
       <tr><td><code>{7b}</code> / <code>{7d}</code></td><td>a literal <code>{</code> / <code>}</code></td><td>use these instead of typing braces</td></tr>
     </tbody>
   </table>
-  <p>The substituted names come from the tables you are also translating, so write sentences that stay grammatical whichever name appears.</p>
+  <p>The names that replace these codes come from the tables you also translate, so write sentences that are correct with any of them.</p>
   <h3 id="buttons-and-icons">Buttons and icons</h3>
   <p><code>{ce:NN}</code> draws a picture inside the text: a controller button (<code>{ce:00}</code> is the X button), a gold or target badge, an equipment-slot icon, an element icon, or a number.</p>
-  <p>Each has a name you can type instead, which reads better and imports as exactly the same bytes: <code>{btn:x}</code>, <code>{btn:circle}</code>, <code>{icon:gold}</code>, <code>{icon:legs}</code>, <code>{icon:fire}</code>, <code>{icon:fire2}</code>, and so on.</p>
-  <p>On the workbench, the <em>Symbols</em> palette shows every one as your disc draws it (hover for its name) and inserts it where your cursor is; the dialog preview draws them in place. The full list, with every name, is in the <a href="https://github.com/AndrewAltimit/legend-of-legaia-re/blob/main/docs/tooling/translation/pack-format.md#symbols">pack format reference</a>.</p>
+  <p>You can type a name instead, which gives the same result: <code>{btn:x}</code>, <code>{btn:circle}</code>, <code>{icon:gold}</code>, <code>{icon:legs}</code>, <code>{icon:fire}</code>, <code>{icon:fire2}</code>, and so on.</p>
+  <p>The <em>Symbols</em> palette on the workbench shows and inserts them all. The full list of names is in the <a href="https://github.com/AndrewAltimit/legend-of-legaia-re/blob/main/docs/tooling/translation/pack-format.md#symbols">pack format reference</a>.</p>
   <h3 id="accents">Accents</h3>
-  <p>The game's own font draws plain English letters only. Type accents as you normally would and pick, once per pack, what happens to them:</p>
+  <p>The game's font has only plain English letters. Type accents as usual, and choose for the whole pack what happens to them:</p>
   <ul class="bullets">
-    <li><strong>Draw them</strong> (<code>accents: font</code> in the pack, <em>Draw them</em> on the workbench): the patch adds accented letters to the game's font, built from your disc's own letters, and your text shows as typed. It covers the Western European accents (<code>&eacute; &egrave; &ecirc; &euml; &agrave; &acirc; &auml; &aacute; &atilde; &aring; &ccedil; &ntilde; &iacute; &igrave; &icirc; &iuml; &oacute; &ograve; &ocirc; &ouml; &otilde; &uacute; &ugrave; &ucirc; &uuml; &yuml; &szlig; &aelig; &oelig; &iquest; &iexcl; &deg;</code> and their capitals).</li>
-    <li><strong>Fold to plain letters</strong> (<code>accents: fold</code>): <code>&Eacute;p&eacute;e</code> is written <code>Epee</code>.</li>
-    <li><strong>Report them</strong> (the default): every accent is listed until you fold it or switch modes.</li>
+    <li><code>accents: font</code> (<em>Draw them</em> on the workbench) adds accented letters to the game's font, made from the letters on your disc. It covers the Western European accents (<code>&eacute; &egrave; &ecirc; &euml; &agrave; &acirc; &auml; &aacute; &atilde; &aring; &ccedil; &ntilde; &iacute; &igrave; &icirc; &iuml; &oacute; &ograve; &ocirc; &ouml; &otilde; &uacute; &ugrave; &ucirc; &uuml; &yuml; &szlig; &aelig; &oelig; &iquest; &iexcl; &deg;</code> and their capitals).</li>
+    <li><code>accents: fold</code> replaces them with plain letters, so <code>&Eacute;p&eacute;e</code> becomes <code>Epee</code>.</li>
+    <li>By default, the tools report every accent so that you can choose.</li>
   </ul>
-  <p>Letters outside that set (Polish <code>&#x142;</code>, Czech <code>&#x10D;</code>) fold to plain letters in both modes. Cyrillic, Greek, Chinese, Japanese and Korean cannot be drawn at all. The command-line import takes <code>--accents font</code> (or <code>fold</code>) to override the pack. Details: <a href="../tooling/translation.html#markup-encoding">markup and encoding</a>.</p>
-  <p><strong>Automatic folding.</strong> A few characters word processors and AI tools like to insert are replaced for you: curly quotes become <code>'</code> and <code>"</code>, en and em dashes and the minus sign become <code>-</code>, the ellipsis becomes <code>...</code>, and a non-breaking space becomes a plain space. Anything else outside the font is reported, character by character.</p>
+  <p>Letters outside that set (Polish <code>&#x142;</code>, Czech <code>&#x10D;</code>) become plain letters in both modes. Cyrillic, Greek, Chinese, Japanese and Korean cannot be drawn at all. The command-line import takes <code>--accents font</code> (or <code>fold</code>) to override the pack. Details: <a href="../tooling/translation.html#markup-encoding">markup and encoding</a>.</p>
+  <p>Some characters that word processors insert are replaced automatically: curly quotes become <code>'</code> and <code>"</code>, en and em dashes and the minus sign become <code>-</code>, the ellipsis becomes <code>...</code>, and a non-breaking space becomes a plain space. Other characters that the font does not have are reported.</p>
 </section>
 
 <section class="doc-section" id="testing">
   <h2>Testing your translation</h2>
   <ul class="bullets">
-    <li><strong>Start from a fresh boot or a memory-card save.</strong> An emulator save state holds the memory of the disc it was made on, text included. Loaded onto your patched disc it shows the old text, or breaks if the disc was relaid out.</li>
-    <li><strong>Test on a copy.</strong> Keep your original image untouched; the tools never write to it.</li>
-    <li><strong>Read a scene's lines together.</strong> A text box shows up to three lines, and consecutive dialog entries in the pack are consecutive rows of the same box.</li>
-    <li><strong>Watch lists and labels.</strong> Byte room is not screen width; a long item name can run into the quantity column.</li>
+    <li>Start the patched disc from the beginning or from a memory-card save. An emulator save state contains the text of the disc it was made on, so it shows the old text, or fails if the disc's layout changed.</li>
+    <li>Read the lines of a scene together. A text box shows up to three lines, and consecutive entries in the pack are consecutive rows of the same box.</li>
+    <li>Look at lists and menus, where long names can run into the next column.</li>
+    <li>Keep your original image. The tools never change it.</li>
   </ul>
 </section>
 
@@ -243,23 +240,21 @@
 </section>
 
 <section class="doc-section" id="faq">
-  <h2>FAQ</h2>
+  <h2>Other questions</h2>
   <dl class="kv">
-    <dt>Is there a flag to let names grow?</dt><dd>No - there is no <code>--relocate-names</code>. A name longer than its slot moves automatically on every import.</dd>
-    <dt>Can I test with a save state?</dt><dd>No. Boot the patched disc fresh, or load a memory-card save.</dd>
-    <dt>What may I share publicly?</dt><dd>The shareable pack and a PPF patch. Never a working pack, a lifted pack, or a patched disc image - they contain the game's own text and data.</dd>
-    <dt>Can I use accents?</dt><dd>Yes. Set the pack to <em>Draw them</em> (<code>accents: font</code>) and the patch adds the accented letters to the game's font; see <a href="#accents">accents</a>.</dd>
-    <dt>Russian, Greek, Japanese, Chinese, Korean?</dt><dd>Not yet. Those scripts need far more letters than the game's font page holds, which these tools do not attempt.</dd>
-    <dt>Can I start from someone else's pack?</dt><dd>Yes: choose it and press <em>Export a working copy of this pack</em>, or pass <code>--resume their-pack.yaml</code> to <code>translate init</code>.</dd>
-    <dt>With the randomizer?</dt><dd>Yes - pick a language and any randomizer options and patch once. Dialog is applied before the randomizer and names after it, so neither disturbs the other.</dd>
-    <dt>My line is fine but still reported?</dt><dd>Dialog is limited per scene, not per line; another line of the same scene may have used the room.</dd>
-    <dt>The European disc?</dt><dd>Packs are keyed to the USA disc. If you own a European or fan-translated disc, <em>Translation from another disc I own</em> turns its text into a pack for the USA disc (<a href="../tooling/translation.html#official-pal">translations from another disc</a>).</dd>
-    <dt>The title-screen logo?</dt><dd>Text drawn as a picture needs replacement artwork (<a href="../tooling/translation.html#baked-text">text baked into textures</a>).</dd>
+    <dt>Letting names grow</dt><dd>No option is needed (there is no <code>--relocate-names</code>). Names that are too long for their slot are moved automatically.</dd>
+    <dt>Sharing</dt><dd>You can share the shareable pack and a PPF patch. Do not share a working pack, a pack lifted from another disc, or a patched disc image, because they contain the game's own text and data.</dd>
+    <dt>Russian, Greek, Japanese, Chinese and Korean</dt><dd>These are not supported, because they need more letters than the game's font has room for.</dd>
+    <dt>Starting from an existing pack</dt><dd>Choose it and press <em>Export a working copy of this pack</em>, or pass <code>--resume their-pack.yaml</code> to <code>translate init</code>.</dd>
+    <dt>Using the randomizer as well</dt><dd>Choose a language and any randomizer options, and patch once. Dialog is applied before the randomizer and names after it, so they do not conflict.</dd>
+    <dt>A short line that is still reported</dt><dd>Dialog is limited for each scene, so another line of the same scene may have used the room.</dd>
+    <dt>European discs</dt><dd>If you own a European or fan-translated disc, <em>Translation from another disc I own</em> turns its text into a pack for the USA disc (<a href="../tooling/translation.html#official-pal">translations from another disc</a>).</dd>
+    <dt>The title-screen logo</dt><dd>Text that is part of a picture needs replacement artwork (<a href="../tooling/translation.html#baked-text">text baked into textures</a>).</dd>
   </dl>
 </section>
 
 <section class="doc-section" id="see-also">
-  <h2>Where to go next</h2>
+  <h2>See also</h2>
   <div class="see-also">
     <span class="see-also-label">Reference</span>
     <a href="../tooling/translation.html">Translation / language packs</a>

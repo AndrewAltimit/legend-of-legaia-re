@@ -2,6 +2,8 @@
 
 Part of the [key function directory](../functions.md) - the conventions for reading these tables (bare hex = function entry, `0x`-prefixed = data / instruction, overlay-VA caveats) are on the [index page](../functions.md#how-to-use-this-page).
 
+Functions that interpret the scene scripts (the field VM and its helpers) and the maths behind walking around a field.
+
 ## Script VMs
 
 | Address | Role |
@@ -68,7 +70,7 @@ The window-widget script interpreter at `FUN_801D6628` (the "actor / sprite VM" 
 
 ### Field-VM helpers (callbacks invoked from `FUN_801DE840`)
 
-These are the SCUS-callee leaves the field-VM dispatcher reaches via per-opcode trait-method hooks in `crates/engine-vm/src/field.rs`. Each lives in the field/town overlay (`overlay_0897.bin`) and is also present in every sibling overlay that paged in the same scripting cluster (`overlay_cutscene_dialogue`, `overlay_baka_fighter`, etc. - the captured dumps with matching entry addresses are the cleanest reference).
+These are the SCUS-callee leaves the field-VM dispatcher reaches via per-opcode trait-method hooks in `crates/engine-vm/src/field.rs`. Each is in the field/town overlay (`overlay_0897.bin`) and is also present in every sibling overlay that paged in the same scripting cluster (`overlay_cutscene_dialogue`, `overlay_baka_fighter`, etc. - the captured dumps with matching entry addresses are the cleanest reference).
 
 | Address | Role |
 |---|---|
@@ -167,7 +169,7 @@ Port `engine-field::actor_colour_tween::tween_from_fade_template`.
 
 Camera apply / commit (op `0x45` CAMERA CONFIGURE apply path). `(struct, apply_trigger)`: when `apply_trigger == 0`, reads the 10 op-`0x45` param slots from the staging struct (`+0x02 + i*4`) and commits each to a camera global - param 0/1/2 → `_DAT_8007b790` (**pitch**, GTE `RotMatrixX`) / `b792` (**yaw**, `RotMatrixY`) / `b794` (**roll**, `RotMatrixZ`); params 3/4/5 → `_DAT_800840b8/bc/c0` (shake/offset); params 6/7/8 → `_DAT_80089118/1c/20` (the **negated camera focus** X / Y-direct / Z, = the GTE translation `-focus`); param 9 → `_DAT_8007b6f4`, passed to `func_0x8003d254` = `setCopControlWord(2, …)` (the GTE H projection register = focal length / zoom). When `apply_trigger != 0` it tail-calls `FUN_801DD310` instead.
 
-The `FUN_801DAB90` build path is the inverse (camera-actor state + globals → this struct). Captured as `overlay_cutscene_dialogue_801de084.txt`. (The `overlay_0897_801de084.txt` dump is a *different* function - overlay 897 has an itoa routine at this address; the camera commit lives in the field / cutscene overlays.)
+The `FUN_801DAB90` build path is the inverse (camera-actor state + globals → this struct). Captured as `overlay_cutscene_dialogue_801de084.txt`. (The `overlay_0897_801de084.txt` dump is a *different* function - overlay 897 has an itoa routine at this address; the camera commit is in the field / cutscene overlays.)
 
 ### `801E4C58`
 

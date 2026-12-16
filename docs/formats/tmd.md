@@ -1,6 +1,6 @@
 # Legaia TMD (3D mesh)
 
-A TMD is a 3D model file: one or more **objects**, each with a vertex list, a normal list and a list of polygons (primitives). Legaia's TMD is a custom variant of Sony's format, so stock TMD tools do not read it. The magic is `0x80000002` instead of `0x00000041`, the pointer fields are byte offsets that the runtime patches into addresses on load, and - the part that matters most - primitives are stored in **groups** that share one 8-byte header, instead of carrying a header each. What the bytes of a primitive mean is decided by the group's `flags` word through a six-row descriptor table.
+A TMD is a 3D model file: one or more **objects**, each with a vertex list, a normal list and a list of polygons (primitives). Legaia's TMD is a custom variant of Sony's format, so stock TMD tools do not read it. The magic is `0x80000002` instead of `0x00000041`, the pointer fields are byte offsets that the runtime patches into addresses on load, and primitives are stored in **groups** that share one 8-byte header, instead of carrying a header each. What the bytes of a primitive mean is decided by the group's `flags` word through a six-row descriptor table.
 
 Implementation: [`crates/tmd`](../../crates/tmd/README.md) - `lib.rs` (header, objects), `legaia_prims.rs` (group walker), `descriptor.rs` (the per-mode table), `mesh.rs` (mesh builders). Reverser context: `ghidra/scripts/funcs/{80026B4C, 800268DC, 8001F05C, 8002735C}.txt`.
 
@@ -45,7 +45,7 @@ The registration function `FUN_80026B4C` bails with the dev string `"Model Versi
 
 After `FUN_800268DC` runs at load time, `vert_top` / `normal_top` / `prim_top` are patched in place to absolute RAM addresses. Static tools do not apply that patch: they use `ptr_base + offset` with `ptr_base = 12` (`HEADER_SIZE`).
 
-**The `flags` word is the relocation sentinel, and it makes the fixup idempotent.** `FUN_800268DC` early-returns when `flags == 1`, and sets `flags = 1` *before* walking the object table, so re-registering an already-relocated TMD is a no-op rather than a double-relocation. Retail depends on this: an actor's per-object render table can be rebuilt from a TMD that may or may not have been relocated yet (`FUN_80024D78`), and the guard is what makes that safe.
+The `flags` word is the relocation sentinel, and it makes the fixup idempotent. `FUN_800268DC` early-returns when `flags == 1`, and sets `flags = 1` *before* walking the object table, so re-registering an already-relocated TMD is a no-op rather than a double-relocation. Retail depends on this: an actor's per-object render table can be rebuilt from a TMD that may or may not have been relocated yet (`FUN_80024D78`), and the guard is what makes that safe.
 
 Two implications. A static tool must never write `flags`, since a `1` on disc would make the runtime skip a relocation the mesh still needs. And a port that parses to typed offsets instead of patching pointers in place has no relocation to get wrong, so it does not reimplement one.
 
@@ -229,7 +229,7 @@ slot 36 object 0: `8 + 44*3 + 100*4 = 540`, its declared normal count). The
 normal *before* the vertices - `[12-byte texture block][n0][v0 v1 v2]` - which is
 what row 0's `byte4` (7 → byte 14) encodes.
 
-**Neither renderer lights from the normal array.** `FUN_8002735c` reads only the
+Neither renderer lights from the normal array. `FUN_8002735c` reads only the
 prim pointer (`param_1[4]`), the vertex base (`param_1[0]`) and the loop count
 (`param_1[5]`) - never the object header's normal table (`param_1[2]` /
 `param_1[3]`). `FUN_80029888`, the sibling that handles the lit rows (the only
@@ -258,13 +258,13 @@ Small TMD `0001.tmd` (5 prims, 168-byte section):
 | Section offset | Bytes | Meaning |
 |---|---|---|
 | 0   | `04 00 20 00 07 05 01 27` | Group 1 header: count=4, flags=0x20, olen=7, ilen=5, flag=0x01, mode=0x27 |
-| 8   | (20 bytes) | Prim 0 (5 words = 20 bytes; FT3-style) |
+| 8   | (20 bytes) | Prim 0: baked `FT3` (row 4), 5 words = 20 bytes: colour word, texture block, 3 vertex offsets |
 | 28  | (20 bytes) | Prim 1 |
 | 48  | (20 bytes) | Prim 2 |
 | 68  | (20 bytes) | Prim 3 |
 | 88  | (zeros)    | Padding |
 | 108 | `01 00 22 00 09 06 01 2f` | Group 2 header: count=1, flags=0x22, olen=9, ilen=6, flag=0x01, mode=0x2F |
-| 116 | (24 bytes) | Prim 4 (6 words = 24 bytes; FT4-style) |
+| 116 | (24 bytes) | Prim 4: baked `FT4` (row 4), 6 words = 24 bytes |
 | 140 | (zeros)    | Trailing padding |
 
 Big TMD `0000.tmd` (760 prims, 15232-byte section):
@@ -272,10 +272,10 @@ Big TMD `0000.tmd` (760 prims, 15232-byte section):
 | Section offset | Bytes | Meaning |
 |---|---|---|
 | 0   | `f8 02 10 00 07 05 00 26` | Group header: count=0x02F8=760, flags=0x0010, olen=7, ilen=5, flag=0x00, mode=0x26 |
-| 8   | (20 bytes per prim) | Prim 0 - start of uniform 20-byte stride |
+| 8   | (20 bytes per prim) | Prim 0: lit `FT3` (row 0), start of the uniform 20-byte stride |
 | 8 + 760×20 = 15208 | Trailing 24 bytes of padding | |
 
-The per-prim data IS uniform 20 bytes (= `ilen*4`) - there are no per-prim sub-headers. Walker: `legaia_tmd::legaia_prims::iter_groups`.
+The primitives of a group follow each other at `ilen*4` bytes with no per-primitive sub-headers. The group's `flags` select the shape: `0x20` and `0x22` are the baked-colour `FT3` and `FT4`, `0x10` is the [lit `FT3`](#lit-textured-records-rows-01). Walker: `legaia_tmd::legaia_prims::iter_groups`.
 
 ## TMD pointer table
 

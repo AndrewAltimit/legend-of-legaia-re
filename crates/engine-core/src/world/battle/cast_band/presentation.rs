@@ -73,11 +73,6 @@ use legaia_overlay_images::cast_presentation::{
 
 /// The context word the summon band and the modules park a fade actor in
 /// (`ctx[+0x102C]`).
-/// PROT 0928's arm-3 amplitude store (`sb t0,0x27b(v1)`).
-const PALMA_AMPLITUDE_SITE: u32 = 0x801F_6F8C;
-/// The value `t0` holds there (`li t0,0x2` at `0x801F6A9C`).
-const PALMA_WASH_AMPLITUDE: i32 = 2;
-
 const BAND_FADE_SLOT: HandleSlot = HandleSlot::Ctx(0x102C);
 
 /// Modules whose tick ports hold every arm retail holds, so an arm the
@@ -132,9 +127,8 @@ const VRAM_MOVES_PORTED_BY_HAND: [u32; 1] = [903];
 /// store would land behind a write the port orders after it in the same
 /// tick (PROT 0923's stager stores `3` once its arm 0 has stored `0`).
 ///
-/// PROT 0960's arm-4 store is `sb s6,0x278` with `s6 = 3` loaded by the phase
-/// switch ahead of the arm (`li s6,0x3` at `0x801F758C`), which the decoder's
-/// arm walk reads as `0`; its director stores the `3`.
+/// PROT 0960's arm-4 store (`sb s6,0x278`, `s6 = 3` off the phase switch's
+/// `li s6,0x3` at `0x801F758C`) is its director's, with the rest of the arm.
 ///
 /// PROT 0953's arm-8 clear (`sb zero,0x278` at `0x801F75E4`) sits behind the
 /// arm's countdown and settle gates, on its way out; fired at the arm's
@@ -468,18 +462,22 @@ impl World {
                     // `0x801F8F44`, parked in its own image).
                     // A part stager's seats are pool seats too where it goes
                     // through the wrapper: Terra's rays outlived arm `0xB`'s
-                    // flush (`0x801F78CC`) into the sweep's shot.
-                    let mut pooled = pres.pool_records();
-                    pooled.extend(
-                        legaia_engine_cast::cast_module_ticks::creature_stager_pool_records(entry),
-                    );
-                    if let Some(scene) = self.casting.active_summon.as_mut() {
-                        for part in &mut scene.parts {
-                            if part.tag.is_some_and(|t| pooled.contains(&t)) {
-                                part.finished = true;
-                            }
-                        }
-                    }
+                    // flush (`0x801F78CC`) into the sweep's shot, Horn's
+                    // rings arm `0xA`'s (`0x801F7758`) into the burst's.
+                    let pooled = |p: &legaia_engine_effects::summon::SummonPartRuntime| {
+                        p.tag.is_some_and(|t| pres.pooled.contains(&t))
+                    };
+                    let module = self.casting.active_summon.iter_mut();
+                    module
+                        .flat_map(|s| &mut s.parts)
+                        .filter(|p| pooled(p))
+                        .for_each(|p| p.finished = true);
+                    // ... and what the effect scripts have running.
+                    self.casting
+                        .active_action_fx
+                        .iter_mut()
+                        .flat_map(|s| &mut s.parts)
+                        .for_each(|p| p.finished = true);
                 }
                 // The arm parks a part it seats (`sw v0, slot` after the
                 // spawn call).
@@ -592,21 +590,6 @@ impl World {
                 } if once || (s.guard.is_some() && each) => {
                     self.casting.module_pres.wash.store(field, v);
                 }
-                // PROT 0928's arm 3 stores the amplitude from `t0`, the `2`
-                // the dispatch tree loads in a branch delay slot on the way
-                // into the low arms (`li t0,0x2` at `0x801F6A9C`, `sb
-                // t0,0x27b(v1)` at `0x801F6F8C`); the decoder's arm seed does
-                // not carry it. A recording's RAM reads `2` there.
-                PresentationCall::WashField {
-                    field: 0x27B,
-                    store: None,
-                    ..
-                } if entry == 928 && s.va == PALMA_AMPLITUDE_SITE && each => {
-                    self.casting
-                        .module_pres
-                        .wash
-                        .store(0x27B, PALMA_WASH_AMPLITUDE);
-                }
                 PresentationCall::WashField {
                     field,
                     store: Some(WashStore::Add(d)),
@@ -638,6 +621,16 @@ impl World {
                         let step = self.battle_frame_step().max(1);
                         self.casting.module_pres.wash_pass_vsyncs = step;
                         d * i32::from(step)
+                    } else if passed && matches!(timing, SiteTiming::Every) {
+                        // A ramp an arm runs on every pass runs on the one that
+                        // leaves it too, and retail's adds the whole step there
+                        // (PROT 0965's arms 4 to 7 slide the starfield's `v`
+                        // base by `*(0x1F800393)` ahead of their gates,
+                        // `0x801F6ED8..0x801F6EE8`). The tick that hands over
+                        // stands for the vsyncs of its pass the engine does not
+                        // tick, as the scroll's does
+                        // (`ModulePresentation::finish_cast_wash_tick`).
+                        d * (1 + i32::from(self.casting.module_cam.countdown.1))
                     } else {
                         d
                     };

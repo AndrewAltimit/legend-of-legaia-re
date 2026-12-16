@@ -11,7 +11,7 @@ loader to list the instances it plays in 3D; its flat seat draws on no page. Mod
 module, the exports are in
 [`docs/subsystems/browser-host.md`](../../docs/subsystems/browser-host.md#playable-minigames-legaia-web-minigames).
 
-## What lives here
+## Contents
 
 | Area | Modules |
 |---|---|
@@ -21,7 +21,7 @@ module, the exports are in
 | Sound | `bgm` (`Music01Render`), `live_spu`, `slot_sound` |
 | The game-modes page | `modes_page` (`LegaiaModes`) |
 
-## Who else uses it
+## Use by the play page
 
 The play page (`legaia-web-play`) draws an in-world minigame with this
 page's decoders and renderers: it holds one `LegaiaMinigames` for the art and
@@ -38,7 +38,7 @@ crate; wasm-bindgen gathers the exports of every linked crate, so `LegaiaMinigam
 reaches the page through `legaia_web_play_bundle.js`. The tool bundle links this crate
 through `web-play`.
 
-## What it must not depend on
+## Dependency limits
 
 - **No `wgpu`, `winit` or `cpal`.** It takes `engine-audio` with the
   `audio-webaudio` feature.
@@ -46,7 +46,7 @@ through `web-play`.
   `engine-scene-host` (the last only as a dev-dependency of one disc-gated
   ladder test): the minigames page runs without a `World`.
 
-## Place in the layering
+## Layering
 
 A host, at the top of the graph beside `web-play`, which sits on it. See
 [`docs/subsystems/engine.md`](../../docs/subsystems/engine.md#hosts) and

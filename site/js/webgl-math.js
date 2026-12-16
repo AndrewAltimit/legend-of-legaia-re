@@ -422,6 +422,34 @@ function sameWords(a, b) {
   return true;
 }
 
+/* The vertices `[lo, hi)` of two equal-length position streams (x, y, z per
+ * vertex) that hold different bits, as `[lo, hi]` with `hi` exclusive; null
+ * when every word matches (a sign of zero or a NaN payload counts as a
+ * difference, as in sameFloats). */
+function changedVertexSpan(a, b) {
+  let ua = a, ub = b;
+  if (a instanceof Float32Array && b instanceof Float32Array && !(a.byteOffset & 3) && !(b.byteOffset & 3)) {
+    ua = new Uint32Array(a.buffer, a.byteOffset, a.length);
+    ub = new Uint32Array(b.buffer, b.byteOffset, b.length);
+  } else {
+    for (let i = 0; i < a.length; i++) {
+      if (!Object.is(a[i], b[i])) {
+        let j = a.length - 1;
+        while (Object.is(a[j], b[j])) j--;
+        return [(i / 3) | 0, ((j / 3) | 0) + 1];
+      }
+    }
+    return null;
+  }
+  const n = ua.length;
+  let i = 0;
+  while (i < n && ua[i] === ub[i]) i++;
+  if (i === n) return null;
+  let j = n - 1;
+  while (ua[j] === ub[j]) j--;
+  return [(i / 3) | 0, ((j / 3) | 0) + 1];
+}
+
 /* Whether two position streams hold the same bits word for word (a sign of
  * zero or a NaN payload counts as a difference). */
 function sameFloats(a, b) {
@@ -457,6 +485,14 @@ function primLinkOrdinals(plan, indices) {
   return { ordinals, count: next };
 }
 
+/* Each vertex's ordinal to its primitive's place in the walk its mesh is one
+ * part of (the native `LinkWalk::place`); an ordinal past the walk stands. */
+function placeLinkOrdinals(ordinals, places) {
+  for (let i = 0; i < ordinals.length; i++) {
+    if (ordinals[i] < places.length) ordinals[i] = places[ordinals[i]];
+  }
+}
+
 /* `prim_near_reject::PRIM_ORDINAL_SCALE`: the count lane of a corner record
  * holds `count + ordinal / PRIM_ORDINAL_SCALE`. */
 const PRIM_ORDINAL_SCALE = 2097152;
@@ -475,9 +511,10 @@ function otEntry(w, n, farCorner, szPerW, shift) {
   return Math.floor(((n === 4 ? 0x400 : 0x555) >> shift) * sum / 16384);
 }
 
-function fillPrimRefs(plan, positions, out, ordinals) {
+function fillPrimRefs(plan, positions, out, ordinals, from, to) {
   const n = (plan.length / 5) | 0;
-  for (let i = 0; i < n; i++) {
+  const end = to === undefined ? n : Math.min(to, n);
+  for (let i = from || 0; i < end; i++) {
     const c = i * 5, o = i * 13;
     const count = plan[c + 4];
     if (count === 0) {

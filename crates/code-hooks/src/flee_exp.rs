@@ -39,7 +39,7 @@
 //!
 //! ## The routine (lives in preserved rodata padding)
 //!
-//! Written into the same loaded-and-preserved 1028-byte zero gap at `0x8007AB38`
+//! Written into the same loaded-and-preserved 1024-byte zero gap at `0x8007AB38`
 //! the [`crate::item_name`] / [`crate::bonus_drop`] injections use, but at a
 //! non-overlapping offset ([`ROUTINE_VA`] = `0x8007AD00`, clear of the bonus
 //! equipment routine + its id table). On PSX all resident RAM is executable, so a

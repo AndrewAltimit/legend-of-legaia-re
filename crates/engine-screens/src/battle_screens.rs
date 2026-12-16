@@ -291,6 +291,11 @@ pub fn battle_hud_frame_draws(
             plaque_badge: bh::battle_plaque_element_badge(w),
             banner: banner.as_deref(),
             banner_dy: bh::battle_message_banner_dy(w),
+            banner_box_w: if bh::battle_banner_is_run_outcome(w) {
+                legaia_engine_ui::battle_hud_chrome::RUN_BANNER_BOX_W
+            } else {
+                legaia_engine_ui::battle_hud_chrome::BANNER_BOX_W
+            },
             // The sparring-tutorial prompt is a box the host draws itself,
             // and its rect starts on the plaque's own content pen - so while
             // it is up the plaque must not draw, or the two text runs land on
@@ -347,7 +352,10 @@ pub fn battle_hud_frame_draws(
                 Some(bh::ModuleCaptionPen::At(x)) => {
                     legaia_engine_ui::battle_name_banner::LabelPen::At(i32::from(x))
                 }
-                None => Default::default(),
+                None => bh::battle_move_name_measured_as(w).map_or_else(
+                    Default::default,
+                    legaia_engine_ui::battle_name_banner::LabelPen::MeasuredAs,
+                ),
             },
             target_plaque: target_plaque.as_ref().map(|(n, b)| (n.as_str(), *b)),
             plaque_dy: bh::battle_action_plaque_dy(w),

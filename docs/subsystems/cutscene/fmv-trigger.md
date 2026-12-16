@@ -2,7 +2,7 @@
 
 Part of [cutscenes](../cutscene.md): the op that starts a movie, every static site, the per-STR corpus and the port's trigger flow.
 
-The field VM triggers an FMV via a 7-byte instruction sub-dispatched off opcode `0x4C`:
+The field VM starts a movie with a 7-byte instruction, a sub-op of opcode `0x4C`:
 
 ```text
 0x4C  0xE2  lo  hi  _  _  _      ; PC advances by 7
@@ -38,13 +38,15 @@ The two globals it writes are the only side-effects:
 - **`_DAT_8007B83C`** - next-game-mode global. `0x1A` kicks the main mode dispatcher
   (`FUN_80017714`) into `StrInit` on the next frame, which loads the STR overlay.
 
-### `_DAT_8007BA78` has exactly two writers
+<a id="_dat_8007ba78-has-exactly-two-writers"></a>
+### Writers of `_DAT_8007BA78`
 
-An instruction-level sweep finds every access to `0x8007BA78` across `SCUS_942.54`, all 1233
+Two instructions on the disc store the FMV id: the trigger op and the title's attract tick. An
+instruction-level sweep finds every access to `0x8007BA78` across `SCUS_942.54`, all 1233
 extracted PROT entries and the extracted overlay images, in every reference form: `lui`-based
-loads and stores, the address materialised by `lui` + `addiu`/`ori`, the literal 32-bit word,
-and the `gp`-relative displacement (`0x760(gp)` with `gp = 0x8007B318`). The `gp` form yields
-zero hits, which is what closes the enumeration.
+loads and stores, the address materialised by `lui` + `addiu`/`ori`, the literal 32-bit word, and
+the `gp`-relative displacement (`0x760(gp)` with `gp = 0x8007B318`). The `gp` form yields zero
+hits, which is what closes the enumeration.
 
 | Site | Kind | Where |
 |---|---|---|
@@ -53,14 +55,15 @@ zero hits, which is what closes the enumeration.
 | `0x801CEA74`, `0x801CEC94`, `0x801CECA8`, `0x801CF4E0` (PROT 0970 `+0x25C`, `+0x47C`, `+0x490`, `+0xCC8`) | loads | STR overlay dispatch + play loop |
 | `0x801CFA50` (PROT 0971 `+0x1238`) | literal word | debug-menu overlay's editable-globals pointer table |
 
-`SCUS_942.54` never touches it, in any form. The one non-instruction reference is the debug
-menu's pointer-table word - the static witness for dev-menu `WORK_TBL` editing, which writes the
-global through a register pointer (`FUN_801DBD04` family, field overlay 0897) that no addressing-form scan sees.
+`SCUS_942.54` never touches it, in any form. The one non-instruction reference is the debug menu's
+pointer-table word. It is the static evidence for the dev menu's `WORK_TBL` editing, which writes
+the global through a register pointer (`FUN_801DBD04` family, field overlay 0897) that no
+addressing-form scan sees.
 
-So nothing but the trigger op, the attract tick and the dev menu can set the id, and **there is
-no per-FMV event table**: an FMV cannot carry teleport or story-flag side-effects of its own.
-The debug "jump to beat" behaviour is the MAP CHANGE warp appliers (`FUN_801EE094` /
-`FUN_801EE328`) plus the EVENT FLAG editor; see [`functions.md`](../../reference/functions.md).
+Only the trigger op, the attract tick and the dev menu can set the id, and **there is no per-FMV
+event table**: an FMV cannot carry teleport or story-flag side-effects of its own. The debug "jump
+to beat" behaviour is the MAP CHANGE warp appliers (`FUN_801EE094` / `FUN_801EE328`) plus the
+EVENT FLAG editor; see [`functions.md`](../../reference/functions.md).
 
 Coverage limits of the sweep:
 
@@ -74,12 +77,13 @@ Coverage limits of the sweep:
   none of the STR code. PROT 0896 is `0x9000` bytes, too small to hold a second copy of the
   field overlay's `0x46800`-byte span.
 
-Every one of the dispatch slot's eight words is read by the play loop and by nothing else - see
-[the consumer sweep](../../formats/str-fmv-table.md#every-word-of-the-record-is-a-play-loop-input).
-`legaia_game_tables::fmv_dispatch` keeps six of the eight; the two it drops (`fb_x`, `fb_y`) are the
-decode rect's VRAM origin, resolved in `psx_mdec::str_player`.
+The play loop reads all eight words of the dispatch slot and nothing else reads them; see [the
+consumer sweep](../../formats/str-fmv-table.md#every-word-of-the-record-is-a-play-loop-input).
+`legaia_game_tables::fmv_dispatch` keeps six of the eight; the two it drops (`fb_x`, `fb_y`) are
+the decode rect's VRAM origin, resolved in `psx_mdec::str_player`.
 
-## Static FMV-trigger sites - exhaustive
+<a id="static-fmv-trigger-sites---exhaustive"></a>
+## Static trigger sites
 
 Three sites write `_DAT_8007B83C = 0x1A` in retail, all codified in
 [`legaia_engine_system::movie::cutscene_trigger`](../../../crates/engine-system/src/movie/cutscene_trigger.rs) as
@@ -96,13 +100,14 @@ a Ghidra-promoted label inside its body. The `0x801DDCF0` site is the one a watc
 practice - every per-frame decrement passes through `0x801DDCCC` and the underflow path writes
 the mode byte before any sub-call (see [`boot.md` § Tick function](../boot.md#tick-function)).
 
-## The per-scene trigger assignment is disc-sourced (the "runtime-reconstructed" reading is falsified)
+<a id="the-per-scene-trigger-assignment-is-disc-sourced-the-runtime-reconstructed-reading-is-falsified"></a>
+## Trigger assignment per scene
 
-The scene scripts live **LZS-compressed** inside each scene's MAN, so a raw bytewise PROT scan
-cannot see the trigger ops. Decompressing every scene MAN and walking its scripts with the
-field-VM disassembler (`asset field-op-census --only '4C E2' --context`,
-`man_field_scripts::scene_fmv_triggers`) recovers the full assignment statically; each op sits
-in a partition-2 record:
+Each scene's trigger is in that scene's own script on the disc. The scripts are **LZS-compressed**
+inside the scene's MAN, so a raw bytewise PROT scan cannot see the trigger ops. Decompressing
+every scene MAN and walking its scripts with the field-VM disassembler
+(`asset field-op-census --only '4C E2' --context`, `man_field_scripts::scene_fmv_triggers`)
+recovers the full assignment statically; each op sits in a partition-2 record:
 
 | Scene | `fmv_id` |
 |---|---|
@@ -115,13 +120,13 @@ in a partition-2 record:
 | `uru` | 7 |
 | `jouine` | 8 |
 
-One op per scene; no other scene MAN carries one. Pinned by the disc-gated
-`scene_fmv_triggers_disc` test; full table in
-[`str-fmv-table.md` § Per-scene trigger assignment](../../formats/str-fmv-table.md#per-scene-trigger-assignment-disc-sourced).
-The trigger bytecode is not reconstructed at scene load - the ops are simply compressed on disc.
+There is one op per scene, and no other scene MAN carries one. Pinned by the disc-gated
+`scene_fmv_triggers_disc` test; full table in [`str-fmv-table.md` § Per-scene trigger
+assignment](../../formats/str-fmv-table.md#per-scene-trigger-assignment-disc-sourced). The earlier
+reading that the trigger bytecode is reconstructed at scene load is falsified.
 
-`taiku` is the one trigger a raw sweep does see, because its MAN is the uncompressed type-3 chunk
-of the streaming entry 0373 rather than a bundle's LZS slot. The sweep's other in-range hits
+`taiku` is the one trigger a raw sweep sees, because its MAN is the uncompressed type-3 chunk of
+the streaming entry 0373 rather than a bundle's LZS slot. The sweep's other in-range hits
 (`koin1b` `fmv_id 7`, and matches inside `level_up`, `card_data` and VAB sample data) decode as no
 script: the census counts no clean `4C E2` in any of them.
 
@@ -136,11 +141,11 @@ the trigger-side state across the full retail range:
 - active scene = `map01`, `recover_base()` = `0x80139530` (`map01`'s field-pack base) for every
   save
 
-The states were produced through the **debug menu**, not by stepping a scene's trigger op: the
-`4C E2 lo hi` byte sequence appears in no save's field-pack RAM. So the corpus pins the
+The states were produced through the **debug menu** and not by stepping a scene's trigger op: the
+`4C E2 lo hi` byte sequence appears in no save's field-pack RAM. The corpus therefore pins the
 `(fmv_id, game_mode)` tuple, and the per-scene assignment comes from the disc walk above. It is
-codified at `legaia_parity::capture_observations::cutscene_trigger_corpus` and exercised by
-the disc-gated test
+codified at `legaia_parity::capture_observations::cutscene_trigger_corpus` and exercised by the
+disc-gated test
 `crates/parity/tests/real_saves.rs::cutscene_trigger_corpus_pins_fmv_id_across_nine_saves`.
 
 ## Engine port of the trigger flow
@@ -166,14 +171,14 @@ sequenceDiagram
     W->>VM: field resumes, PC past the op
 ```
 
-- The **next** `World::tick` consumes `pending_fmv_trigger` at the top of the frame - one frame
-  after the op fires, as `FUN_80017714` reads the next-game-mode global a frame late. If the id
-  resolves to a playable slot (`cutscene::fmv_index_to_str_filename` is `Some`) the world flips
-  into `SceneMode::Cutscene` and records the active FMV (`World::active_fmv()`).
-- While the FMV plays the world **suspends the field VM** (the STR overlay owns the frame in
-  retail). The host polls `World::active_fmv_str_filename()`, plays the resolved `MV*.STR`, and
-  calls `World::finish_cutscene()` when playback ends, which returns to the field with the
-  program counter already past the op.
+- The next `World::tick` consumes `pending_fmv_trigger` at the top of the frame - one frame after
+  the op fires, as `FUN_80017714` reads the next-game-mode global a frame late. If the id resolves
+  to a playable slot (`cutscene::fmv_index_to_str_filename` is `Some`) the world flips into
+  `SceneMode::Cutscene` and records the active FMV (`World::active_fmv()`).
+- While the FMV plays the world suspends the field VM, as retail's STR overlay takes over the
+  frame. The host polls `World::active_fmv_str_filename()`, plays the resolved `MV*.STR`, and
+  calls `World::finish_cutscene()` when playback ends, which returns to the field with the program
+  counter already past the op.
 - A `fmv_id` whose slot points at a dev/missing path is drained as a no-op (no mode flip).
 - `fmv_index_to_str_filename` mirrors the retail nine-slot map - `fmv_id 0..=8`, `MV3.STR`
   shared by slots `2..=5`, dev slots `9..=22` returning `None` - and its sibling
@@ -190,7 +195,9 @@ Per host:
 
 When booting from a **disc image** the movie is read from the ISO with its interleaved XA audio
 and the video is paced off the audio cursor; from an **extracted root** it plays video only (the
-extract truncates the audio). What the movie does to the BGM - retail's movie path never touches
-the sequencer, the title attract releases the title theme and `CARD INIT` restarts it - is one
-engine policy both hosts consult (`legaia_engine_system::movie::movie_audio`), described in
+extract truncates the audio).
+
+One engine policy decides what a movie does to the BGM, and both hosts consult it
+(`legaia_engine_system::movie::movie_audio`). Retail's movie path never touches the sequencer; the
+title attract releases the title theme and `CARD INIT` restarts it. See
 [`audio/bgm-control.md`](../audio/bgm-control.md#movies-and-the-score).

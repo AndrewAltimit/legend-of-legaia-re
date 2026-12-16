@@ -1,23 +1,23 @@
 <header class="page-header">
   <div class="breadcrumb"><a href="../index.html">home</a> &middot; guides &middot; <a href="expansion-packs.html">expansion packs</a> &middot; playing online</div>
   <h1>Playing online</h1>
-  <p class="lede">Several players can share a world: walk the same town and see each other, chat, and sit down together at poker, Grid Duel, golf, a race or prop hunt. One player hosts with the native play window; the others join from a play window or from the browser play page. The original game has no networking at all - this is the port's own.</p>
+  <p class="lede">Several players can walk around the same town, chat, and play poker, Grid Duel, golf, a race or prop hunt together. One player hosts with the desktop game, and the others join from the desktop or the browser. Online play is an addition of the port; the original game has none.</p>
 </header>
 
 <section class="doc-section" id="host" data-doc="-">
-  <h2>Host and join</h2>
+  <h2>Hosting and joining</h2>
+  <ol>
+    <li>The host presses <kbd>Tab</kbd> in the desktop game, or <strong>Play online</strong> in the launcher, and chooses <em>Host a room</em>. The room screen shows the address and the room code.</li>
+    <li>Other desktop players open the same screen, enter the address, the room code and a name, and press <em>Join</em>.</li>
+    <li>Browser players open <strong>Online</strong> in the tools of the <a href="../play.html">play page</a>, enter the address as a WebSocket URL (<code>ws://192.168.1.4:7462/</code>), the room code and a name, and press Join.</li>
+  </ol>
   <figure class="screenshot">
     <img src="../img/desktop/port-multiplayer.jpg" width="960" height="720" alt="The Multiplayer screen: a menu with Host on port 7462 focused, then Host a room, Address, Room code, Name, Join and Close, a help box saying that others join at this machine's address and that Cross on a field types into it, and a controls line" loading="lazy">
-    <figcaption>The window's Multiplayer screen (<em>Play online</em> on the launcher): host a room, or type the host's address and room code to join.</figcaption>
+    <figcaption>The Multiplayer screen of the desktop game.</figcaption>
   </figure>
-<pre><code># Host: runs the room server inside the window, on port 7462 by default.
-legaia-engine play-window --disc "$LEGAIA_DISC_BIN" --host --name Vahn
-# Join from another machine on the network (address and room code from the
-# host's room screen).
-legaia-engine play-window --disc "$LEGAIA_DISC_BIN" --join 192.168.1.4:7462 --room K7QX2M --name Noa</code></pre>
-  <p>On the browser <a href="../play.html">play page</a>, open <strong>Online</strong> in the tools, enter the address of the relay (the room server, which the host's window runs) as a WebSocket URL (<code>ws://192.168.1.4:7462/</code>), the room code and a name, and press Join. A browser cannot host: a page cannot listen on a socket. A standalone <code>legaia-relay --bind 0.0.0.0:7462</code> hosts rooms with no game window at all.</p>
-  <p>Without the flags, <code>Tab</code> (or the launcher&rsquo;s <strong>Play online</strong> button) opens the Multiplayer screen, which hosts a room or joins one by address and code from inside the game. It opens with the address you last joined and the name you last played under (<code>--name</code> wins over the remembered name); a room code is new for every room and is typed each time. The play page&rsquo;s Online panel remembers the same two.</p>
-  <p class="callout callout-warn">A page served over <code>https://</code> may only open <code>wss://</code> sockets, and the relay does not do TLS itself. Playing from the published site therefore needs the relay behind a TLS-terminating reverse proxy that forwards the WebSocket upgrade; a page served locally over <code>http://</code> reaches <code>ws://</code> directly.</p>
+  <p>Both versions remember the last address and your name. Every room has a new code. A browser can join a room but cannot host one.</p>
+  <h3 id="published-site">Joining from the published site</h3>
+  <p>A page served over <code>https://</code>, such as this site, can only connect to <code>wss://</code> addresses, and the host's server does not support TLS. To let players join from the published site, put the server behind a TLS reverse proxy that forwards the WebSocket upgrade. A page served locally over <code>http://</code> can connect to <code>ws://</code> directly.</p>
   <figure class="diagram">
     <svg viewBox="0 0 720 220" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="Who connects to what. The host's play window runs the relay in-process on port 7462 and joins it itself. A second native play window joins over TCP. A browser play page served over http joins with ws. A browser on the published https site must go through a TLS proxy with wss, which forwards to the relay.">
       <defs><marker id="po-arrow" class="dg-arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0,0 L10,5 L0,10 z"/></marker></defs>
@@ -42,54 +42,56 @@ legaia-engine play-window --disc "$LEGAIA_DISC_BIN" --join 192.168.1.4:7462 --ro
       <path class="dg-edge" d="M520 176 L462 130" marker-end="url(#po-arrow)"/>
       <text class="dg-edge-label" x="482" y="168">ws</text>
     </svg>
-    <figcaption>The host's window is the relay; <code>legaia-relay</code> can stand in its place on a machine nobody plays on.</figcaption>
+    <figcaption>The host's window runs the relay, the server that everyone connects to. <code>legaia-relay</code> can run it on another machine instead.</figcaption>
   </figure>
+  <h3 id="online-terminal">From a terminal</h3>
+<pre><code># Host: runs the room server inside the window, on port 7462 by default.
+legaia-engine play-window --disc "$LEGAIA_DISC_BIN" --host --name Vahn
+# Join from another machine on the network (address and room code from the
+# host's room screen).
+legaia-engine play-window --disc "$LEGAIA_DISC_BIN" --join 192.168.1.4:7462 --room K7QX2M --name Noa</code></pre>
+  <p><code>--name</code> replaces the remembered name. <code>legaia-relay --bind 0.0.0.0:7462</code> hosts rooms without a game window.</p>
 </section>
 
 <section class="doc-section" id="room" data-doc="-">
-  <h2>The room</h2>
-  <table>
-    <thead><tr><th></th><th>Native play window</th><th>Browser play page</th></tr></thead>
-    <tbody>
-      <tr><td>Room screen</td><td><code>Tab</code> (and the backquote key in a room)</td><td>The Room button or <code>Tab</code></td></tr>
-      <tr><td>Chat</td><td><code>T</code> on the room screen types a line, Enter sends</td><td>The Online panel's chat box</td></tr>
-      <tr><td>Other players</td><td>Drawn as your party leader, walking where they walk</td><td>The same</td></tr>
-    </tbody>
-  </table>
-  <p>The room screen shows the room code and the address others join at, the players with their seat colour and readiness, Ready (guests), the game pick and Start (the host), an emote, quick chat, Leave and Close. Start needs every seated guest ready. Closed, a small panel over the field names the room, its players and the newest chat lines.</p>
+  <h2>The room screen</h2>
+  <p><code>Tab</code> opens the room screen, and so does the backquote key in a room or the Room button on the play page. It shows the room code, the address, and the players with their seat colour and whether they are ready. Guests press Ready. When every seated guest is ready, the host chooses a game and presses Start. The screen also has emotes, quick chat, Leave and Close.</p>
+  <p>To chat on the desktop, press <code>T</code> on the room screen, type a line and press Enter. On the play page, use the chat box in the Online panel. When the screen is closed, a small panel shows the room, its players and the latest messages.</p>
+  <p>In the world, you see the other players as their party leaders, walking where they walk.</p>
 </section>
 
 <section class="doc-section" id="games" data-doc="-">
-  <h2>Games together</h2>
-  <p>The host picks an instance from the world's mode list - the loaded pack's, or the built-in practice set with no pack - and starts it; it draws on the usual mode screen with "You" on your own seat. Start inside it asks to leave, which ends the game for the table. Online games grant no coins, gold or cards.</p>
+  <h2>Games</h2>
+  <p>The host chooses from the modes of the loaded expansion pack, or from the built-in practice set without a pack. Your own seat is marked "You". Start during a game asks to leave, which ends the game for everyone. Online games give no coins, gold or cards.</p>
   <table>
-    <thead><tr><th>Game</th><th>How it runs</th><th>What that means</th></tr></thead>
+    <thead><tr><th>Game</th><th>How it runs</th><th>Effect</th></tr></thead>
     <tbody>
-      <tr><td>Golf, racing, prop hunt</td><td>Lockstep</td><td>Every player runs the game from everyone's buttons. A dropped player's seat goes to the AI.</td></tr>
-      <tr><td>Poker, Grid Duel</td><td>On the host</td><td>Only the host runs the table; you never receive another player's hole cards before the showdown. It ends if the host leaves.</td></tr>
+      <tr><td>Golf, racing, prop hunt</td><td>Lockstep</td><td>Every player's computer runs the game from everyone's button presses. If a player disconnects, the computer takes the seat.</td></tr>
+      <tr><td>Poker, Grid Duel</td><td>On the host</td><td>Only the host runs the table, so nobody receives another player's hole cards before the showdown. The game ends if the host leaves.</td></tr>
     </tbody>
   </table>
-  <p>How each model works, and why: <a href="../subsystems/netplay.html#in-the-hosts">netplay</a>.</p>
+  <p><a href="../subsystems/netplay.html#in-the-hosts">Netplay</a> describes both methods.</p>
 </section>
 
 <section class="doc-section" id="party-night" data-doc="-">
   <h2>Party night</h2>
-  <p>The host's Game row lists party nights first - <strong>Practice Night</strong> with no pack, <strong>Tower Game Night</strong> with the sample pack. A night is a playlist of short rounds (a golf hole, a few poker hands, one lap, a Grid Duel ladder, a prop hunt round) scored by placement on one scoreboard. Between rounds a card shows what is next, the standings and the last round's points; the final round scores double, a wager round puts a share of everyone's points in a pot, and some nights let last place pick the next game. The podium hands each player their prize in their own game.</p>
+  <p>A party night is a series of short rounds with one scoreboard: a golf hole, a few poker hands, one lap, a Grid Duel ladder or a prop hunt round. The host chooses it at the top of the Game row: <strong>Practice Night</strong> without a pack, or <strong>Tower Game Night</strong> with the sample pack.</p>
   <ul class="bullets">
-    <li>A player who drops keeps their score; the AI finishes their round.</li>
-    <li>A round that desyncs is void, and the night goes on.</li>
-    <li>Someone who joins mid-night watches the rest.</li>
-    <li>The number keys <kbd>1</kbd> to <kbd>5</kbd> send a quick reaction (wave, cheer, bow, dance, laugh), even mid-round. A number key bound to a pad button stays that button, so with the default keys (<kbd>1</kbd> and <kbd>2</kbd> are L2 and R2) the reactions are on <kbd>3</kbd>, <kbd>4</kbd> and <kbd>5</kbd>.</li>
+    <li>Between rounds, a card shows the next round, the standings and the points from the last round.</li>
+    <li>The last round counts double, a wager round puts part of everyone's points in a pot, and on some nights the player in last place chooses the next game. At the end, each player gets a prize in their own game.</li>
+    <li>A player who disconnects keeps their score, and the computer finishes the round. If a round goes out of sync, it does not count and the night continues.</li>
+    <li>A player who joins during the night watches the rest.</li>
+    <li>The number keys <kbd>1</kbd> to <kbd>5</kbd> send a reaction (wave, cheer, bow, dance, laugh), also during a round. A number that is assigned to a button keeps that function. With the default keys, <kbd>1</kbd> and <kbd>2</kbd> are L2 and R2, so the reactions are on <kbd>3</kbd>, <kbd>4</kbd> and <kbd>5</kbd>.</li>
   </ul>
-  <p>Played alone, the sample pack's games-room table on the fifth floor runs Tower Game Night against the keeper and two regulars. Rules: <a href="../subsystems/expansion-modes.html#party-night">expansion game modes</a>; the room side: <a href="../subsystems/netplay.html#party-night">netplay</a>.</p>
+  <p>Alone, you can play Tower Game Night against three computer players at the games-room table on the sample pack's fifth floor. See <a href="../subsystems/expansion-modes.html#party-night">expansion game modes</a> for the rules and <a href="../subsystems/netplay.html#party-night">netplay</a> for how it works online.</p>
 </section>
 
 <section class="doc-section" id="limits" data-doc="-">
-  <h2>Limits</h2>
+  <h2>Requirements and limits</h2>
   <ul class="bullets">
-    <li><strong>Same release, same pack.</strong> Everyone in a room runs the same release and the same expansion pack (or none); the relay turns a mismatch away, and the refusal names the host's release and yours. The desktop archives and this site's play page of one release share a room; a build from source (or the site between releases) is a development build, which joins only other development builds.</li>
-    <li><strong>The disc is not compared.</strong> &ldquo;Release&rdquo; above is the port's version, not the game disc's: the relay does not check which disc each player loaded. Online play is built against the USA disc; a room that mixes it with a French, German, Italian or Spanish disc is untested.</li>
-    <li><strong>Your world is yours.</strong> Only avatars are shared while roaming: battles, doors, dialogue and story progress are each player's own, and avatars do not collide.</li>
-    <li><strong>Play with people you trust.</strong> The room code is the only access control, there is no encryption beyond a TLS proxy, and a host decides everything in a game it runs.</li>
+    <li>Everyone needs the same release of the port and the same expansion pack, or none. The room refuses a player who does not match and names both releases. A desktop release and the play page of the same release can play together. A build from source, or the site between releases, is a development build, and can join only other development builds.</li>
+    <li>Use the USA disc. The room does not check which disc each player loaded, and mixing it with a French, German, Italian or Spanish disc is untested.</li>
+    <li>Only the characters are shared while you walk around, and they do not block each other. Battles, doors, dialogue and story progress belong to each player.</li>
+    <li>Play with people you trust. The room code is the only protection, the connection is not encrypted unless you use a TLS proxy, and the host controls the games that run on their computer.</li>
   </ul>
 </section>

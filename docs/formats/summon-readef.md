@@ -1,4 +1,6 @@
-# summon.dat / readef.DAT - battle side-band streaming slots
+<a id="summondat--readefdat---battle-side-band-streaming-slots"></a>
+
+# summon.dat / readef.DAT streaming slots
 
 `\data\battle\summon.dat` and `\data\battle\readef.DAT` are the two files the battle streams from disc *while a fight is running* (CDNAME block `bat_back_dat`). Each is a flat array of fixed `0x10800`-byte (33-sector) slots. A slot holds one of four things: a texture page with its palette rows, a summon creature's actor record, a big summon's raw palette + page + part pool, or a party member's art-animation `"ME"` archive. The action id of the cast or turn picks a group of three or four consecutive slots.
 
@@ -32,7 +34,9 @@ flowchart TD
     buf --> me["ME archive -> art entry +0x88 stream"]
 ```
 
-## PROT entries and how the dev paths resolve
+<a id="prot-entries-and-how-the-dev-paths-resolve"></a>
+
+## PROT entries and paths
 
 The battle overlay's streaming handler `FUN_801F17F8` opens both files via the
 file-open shim `FUN_800558FC(path, 0, 0, prot_index)`:
@@ -42,18 +46,18 @@ uVar5 = func_0x800558fc(s_data_battle_readef_DAT_801f64cc, 0, 0, 0x380);
 uVar5 = func_0x800558fc(s_data_battle_summon_DAT_801f64b4, 0, 0, 0x37f);
 ```
 
-In the retail build the ISO9660 open `FUN_800608F0` is a trap stub and
-`_DAT_8007B8C2 != 0` (verified live: the halfword is `1` in battle save
-states), so `FUN_800558FC` ignores the path string entirely and passes its
-**fourth argument straight to `FUN_8003E8A8` as a PROT TOC index**. The dev
-path is a debug-build referent only.
+In the retail build the ISO9660 open `FUN_800608F0` is a stub that only raises
+a break exception, and `_DAT_8007B8C2 != 0` (verified live: the halfword is
+`1` in battle save states), so `FUN_800558FC` ignores the path string entirely
+and passes its fourth argument straight to `FUN_8003E8A8` as a PROT TOC index.
+The dev path is a debug-build referent only.
 
 `FUN_8003E8A8` resolves `start_lba = word[(idx + 2) * 4 + 0x801C70F0]` against
 the in-RAM TOC copy. The boot TOC loader (`FUN_8003E4E8`) fills `0x801C70F0`
 with PROT.DAT's first 3 sectors **verbatim, 8-byte header included**, while
 `legaia_prot::archive::Archive` strips the header and indexes entry `p` at
 `toc[p + 2]` - so a retail TOC index maps to the extraction-space entry index
-**minus 2**:
+minus 2:
 
 | File | Retail TOC index | Extraction entry | Footprint | Slots |
 |---|---|---|---|---|
@@ -83,21 +87,21 @@ The battle scene loader (`FUN_800520F0`) case `0xFF` dispatches `FUN_801F17F8`
 each frame. Two coupled state machines live in the battle context at
 `*0x8007BD24`:
 
-- **Transfer SM** (`+0x26B` request byte, `+0x26C` stage): stage 1 opens the
+- Transfer SM (`+0x26B` request byte, `+0x26C` stage): stage 1 opens the
   file selected by bit 7 of `(request - 1)` (set → `summon.dat`, clear →
   `readef.DAT`), seeks `((request - 1) & 0x7F) * 0x10800` bytes past the entry
   start (`FUN_80055A5C` → `FUN_8003E964`, sector-granular relative to the
   `FUN_8003E8A8`-saved base MSF) and reads `0x10800` bytes into `*0x8007BD74`
   (`FUN_800559EC` → `FUN_8003E800`); stage 2 closes. `FUN_80055B4C(slot)`
   arms a request (`+0x26B = slot + 1`).
-- **Applier SM** (`FUN_801F12D0`, `+0x276` stage, `+0x277` base slot byte):
+- Applier SM (`FUN_801F12D0`, `+0x276` stage, `+0x277` base slot byte):
   odd stages request slots `base`, `base+1`, `base+2`, `base+3`; even stages
   consume the arrived slot.
 
 Three sites feed the SMs (decomps `overlay_battle_action_801daba4.txt`,
 `overlay_battle_action_801e295c.txt`):
 
-- **Per turn** the initiative scheduler `FUN_801DABA4` seeds `+0x277` with
+- Per turn the initiative scheduler `FUN_801DABA4` seeds `+0x277` with
   the acting entity's group base - party actor: `3*(char−1)` from
   `DAT_8007BD10`; enemy actor: `3 * monster_record[+0x1C]` (each monster
   record carries its readef group byte at `+0x1C`); an AI-delegated party
@@ -112,18 +116,16 @@ Three sites feed the SMs (decomps `overlay_battle_action_801daba4.txt`,
   byte; without the stream the parts draw the last monster's page and the
   pillar reads green. Port: `World::stream_party_turn_sideband`, on the
   party seat's turn dispatch.
-- **At battle end** the win-pose staging requests slot `3*char + 2` (the
-  **base "ME" archive**) directly through `FUN_80055B4C`, bypassing the
-  applier: `FUN_801DABA4`'s no-living-enemy branch and `FUN_801E295C`'s
-  victory arm, which re-rolls `ctx+0x13` onto a living party member **only when
-  the acting actor is dead** - a living acting actor skips the re-pick at
-  `0x801E6690` (the hole behind the enemy-ally charm softlock; see
+- At battle end the win-pose staging requests slot `3*char + 2` (the **base "ME" archive**)
+  directly through `FUN_80055B4C`, bypassing the applier: `FUN_801DABA4`'s no-living-enemy branch
+  and `FUN_801E295C`'s victory arm, which re-rolls `ctx+0x13` onto a living party member **only
+  when the acting actor is dead** - a living acting actor skips the re-pick at `0x801E6690` (this
+  gap causes the enemy-ally charm softlock; see
   [`battle.md`](../subsystems/battle.md#enemy-ally-charm-at-the-end-of-action-gate-the-charm-battle-softlock)).
-  See
-  [`battle-data-pack.md` § "ME" stream archives](battle-data-pack.md#me-stream-archives-readefdat)
-  for the archive-side consequence (win-pose records read the base archive,
-  everything else the main).
-- **At cast time** the base slot byte is computed by the battle-action SM
+  See [`battle-data-pack.md` § "ME" stream
+  archives](battle-data-pack.md#me-stream-archives-readefdat) for the archive-side consequence
+  (win-pose records read the base archive, everything else the main).
+- At cast time the base slot byte is computed by the battle-action SM
   `FUN_801E295C` (case `0x32` of the cast sequence) from the actor's action
   id (`actor + 0x1DF`):
 
@@ -155,7 +157,7 @@ the second texture upload is also skipped for `base < 0x0C` and
 ### The slot map in instructions
 
 `FUN_801E295C` splits on `sltiu v0,v0,0x9a` and stores the result with `sb`,
-so both arms are only ever meaningful modulo 256:
+so both expressions are evaluated modulo 256:
 
 ```text
 801e499c  lbu   v0,0x1df(s3)      ; the action id
@@ -175,7 +177,7 @@ so both arms are only ever meaningful modulo 256:
 801e49e4  sb    v0,0x277(v1)      ; stored as a BYTE
 ```
 
-The two documented forms follow by congruence, and the check matters because
+The two formulas above are equivalent modulo 256, which is not evident because
 the instruction constants share no digits with them:
 
 - Low arm: `3*(id - 0x81) - 0x80 ≡ 3*(id - 1)  (mod 256)`, since the two differ
@@ -183,9 +185,7 @@ the instruction constants share no digits with them:
   `id = 0x99 → 0xC8` from either form.
 - High arm: `4*id - 0x29D ≡ 4*id + 0x63  (mod 256)`, since `0x29D + 0x63 = 0x300`.
 
-The `-0x80` on the low arm is also **where bit 7 comes from**. The file-select
-bit is not a separate flag the code sets; it falls out of the same expression,
-which is why the whole `0x81..=0x99` band lands in `summon.dat` automatically.
+The `-0x80` on the low arm is also **where bit 7 comes from**. The file-select bit comes from the same expression, so the whole `0x81..=0x99` band lands in `summon.dat` automatically.
 The applier reads the byte back signed (`lb`) precisely to test that bit:
 
 ```text
@@ -199,7 +199,7 @@ The applier reads the byte back signed (`lb`) precisely to test that bit:
 (`FUN_801F12D0`, from `overlay_muscle_dome_801f12d0.txt` - see the dump warning
 in [Tooling](#tooling).) The `base+2` and `base+3` arms start at `801f1664` and
 `801f1788`; `801f1678` / `801f179c` are their `addiu a0,a0,2` / `addiu a0,a0,3`
-index adjusts. All four arms funnel into **one** `jal 0x80055b4c`, at
+index adjusts. All four arms funnel into one `jal 0x80055b4c`, at
 `0x801F17A0`, which is why an address sweep for the staging call returns a
 single hit inside this routine rather than one per arm.
 
@@ -226,20 +226,22 @@ by slot index:
 801F196C  jal   0x800559ec        ; read 0x10800 bytes
 ```
 
-`addiu/ori rt,zero,0x37F|0x380` adjacent to a `jal` occurs in exactly one
-image disc-wide - PROT 0898, file `+0x230DC` and `+0x23114`, the two arms
-above. `FUN_801F17F8` has two call sites, both SCUS (`0x8004E62C` inside
+`addiu/ori rt,zero,0x37F|0x380` adjacent to a `jal` occurs in one image
+disc-wide - PROT 0898, file `+0x230DC` and `+0x23114`, the two arms above.
+`FUN_801F17F8` has two call sites, both SCUS (`0x8004E62C` inside
 `FUN_8004E568`, and `0x80052750` inside the battle scene loader
 `FUN_800520F0`).
 
-### The consumer, and why the set is closed
+<a id="the-consumer-and-why-the-set-is-closed"></a>
 
-`*0x8007BD74` has **twelve** references disc-wide (`find-gp-relative-refs.py
---va 0x8007bd74 --prot`, 1234 images: SCUS and the 1233 PROT entries): the writer + its sibling derivation in
-`FUN_800513F0`, three `FUN_80017B94` free calls, five applier-side texture /
-raw uploads in `FUN_801F12D0` + the DMA destination in `FUN_801F17F8`, the
-actor-record install at `0x801F19F8` - and exactly **one** content read outside
-the applier, at `0x8004BCA8` inside `FUN_8004AD80`:
+### Consumer
+
+`*0x8007BD74` has **twelve** references disc-wide
+(`find-gp-relative-refs.py --va 0x8007bd74 --prot`, 1234 images: SCUS and the 1233 PROT entries):
+the writer + its sibling derivation in `FUN_800513F0`, three `FUN_80017B94` free calls, five
+applier-side texture / raw uploads in `FUN_801F12D0` + the DMA destination in `FUN_801F17F8`, the
+actor-record install at `0x801F19F8` - and one content read outside the applier, at `0x8004BCA8`
+inside `FUN_8004AD80`:
 
 ```text
 8004BC8C  lw   a1,0xa24(gp)        ; decode scratch = 0x8007BD3C
@@ -264,7 +266,9 @@ as a texture, because bases `0x00/0x03/0x06/0x09` (groups 0..3) fail both of
 its range tests (`sltiu v0,v1,0x42` at `0x801F1500`, `addiu v0,v1,-0xc` /
 `sltiu v0,v0,0x2b` at `0x801F1508`).
 
-### The cast band requests no slot
+<a id="the-cast-band-requests-no-slot"></a>
+
+### Cast modules
 
 The slot-B modules `0903..0966` originate no request: zero `jal 0x80055b4c`,
 zero references to `*0x8007BD74`, and zero stores with immediate `0x26B`,
@@ -276,7 +280,9 @@ actor record. (Positive control for that negative: the same sweep finds 34
 byte is written only by `FUN_801E295C` case `0x32` (`0x801E49E4`) and by
 `FUN_801DABA4`.
 
-### Group 3 is decoded, and the seat gate is what decides it
+<a id="group-3-is-decoded-and-the-seat-gate-is-what-decides-it"></a>
+
+### Group 3
 
 The ME read is gated to party seats `0..2`: `sltiu v0,s3,0x3` /
 `beq v0,zero` at `0x8004B6F0`/`0x8004B6F4` skips the whole block for seat
@@ -289,7 +295,9 @@ finds char 4 at seat 1 in one state (a Terra-in-party battle), so readef group
 
 ## Slot formats
 
-### Every slot is transferred whole, and most end in fill
+<a id="every-slot-is-transferred-whole-and-most-end-in-fill"></a>
+
+### Slot size and fill
 
 The stream SM reads a slot as a fixed `0x10800`-byte span, never as "the content
 length". `FUN_801F17F8` stage 1 turns the slot index into a byte seek with
@@ -420,7 +428,9 @@ every creature's palette lands on CLUT row `486` and its page at `(448, 256)`,
 over whatever monster species held slot 2; a cast's own CLUT cyclers address
 that row by value (`engine-session::battle_stage::SUMMON_CREATURE_TEX_SLOT`).
 
-#### The stat head is the summon body
+<a id="the-stat-head-is-the-summon-body"></a>
+
+#### Stat head
 
 Between the two it calls `FUN_80054CB0(record, 4)` (`0x801F1D1C`): the monster
 record -> actor copy, with seat `4`, which is actor slot `3 + 4` = 7. The
@@ -432,7 +442,7 @@ seat. Slot 7 is the attacker every summon module names in its damage roll
 (`FUN_801DD0AC(_, 7, seat)`), so the HP and INT that roll reads are this
 record's.
 
-That makes the record the summon body for **every** player cast, and the
+That makes the record the summon body for every player cast, and the
 `battle_data` twin a mesh source only. The twin's stats are the enemy's, which
 are a different record: Gimard the enemy is HP 99 / INT 16, the Burning Attack
 body HP 192 / INT 48. The flutes and the big summons have no twin, so their
@@ -447,7 +457,7 @@ its twin's element but not its stats. The engine seats these stats on `DiscTable
 (`monster_catalog::apply_cast_record`).
 
 For the **base + evolved-Seru summons (`0x81..=0x95`)** this actor-record TMD is
-**byte-identical** to a record in the `battle_data` monster archive (PROT 867):
+byte-identical to a record in the `battle_data` monster archive (PROT 867):
 the summon reuses an ordinary enemy creature's mesh. Matching each group's
 actor-record TMD against the archive by longest-common-prefix recovers the full
 spell → creature map (e.g. Gimard `0x81`→ archive id 10; the otherwise
@@ -496,8 +506,8 @@ decoded by the same `FUN_8004998C` bit layout, with the playback-rate byte at
 `+0x78`. That is why a cast's animation plays through the ordinary battle
 rigid-TRS draw and needs no separate decoder.
 
-What the offsets are **relative to** differs by band, and this is the part that
-hides the seven big summons from a reader who assumes one rule:
+The offsets are relative to a different base in each band. A parser that uses one
+base for all of them misreads the seven big summons:
 
 - `0x81..=0x99` (three-slot groups): relative to the **actor-record slot**
   itself. The streams tile the slot contiguously - each entry's stream ends
@@ -516,7 +526,7 @@ element, its attack name and the group's FX texture slots. The site's
 
 The aux slots of `readef.DAT` groups 0..3 - slots `3*char + 1` and
 `3*char + 2` for char = Vahn / Noa / Gala / Terra - carry the player
-**art-animation keyframe-stream archives** at the slot head: magic
+art-animation keyframe-stream archives at the slot head: magic
 `'M' 'E'`, `u8 count`, `u16 entry_sizes[count]` (bit 15 = compressed),
 concatenated bodies. The consumer is `FUN_8002B28C` (called by the anim
 commit `FUN_8004AD80` with the `*0x8007BD74` streaming buffer as the
@@ -533,10 +543,10 @@ chain, so an archive re-authored in place may grow into that tail freely.
 
 ### The higher readef groups' `base+1` slot
 
-The aux slots of the **higher** readef groups (the enemy-special bands) carry
-no new kind. Every one is a [texture slot](#texture-slot-u32-mode--0-1-2) or an
-[actor record](#actor-record-slot-last-streamed-slot-of-a-group), and which of
-the two it is falls out of the applier's own gate.
+The aux slots of the **higher** readef groups (the enemy-special bands) use
+the same slot kinds. Each is a [texture slot](#texture-slot-u32-mode--0-1-2) or an
+[actor record](#actor-record-slot-last-streamed-slot-of-a-group), depending
+on a condition in the applier.
 
 `FUN_801F12D0` stage 4 - the consumer of `base+1` - tests the base byte before
 uploading anything:
@@ -567,13 +577,13 @@ header offsets in place and stores the buffer pointer at `0x801C9358`. That is
 `0x801C9348 + (seat - 3)*4` for **seat 7** - the same enemy-record table
 `FUN_801DABA4` reads `+0x1C` from at `0x801DB098` / `0x801DB0C8`, which is how
 a streamed record becomes the group byte the next turn resolves against. Every
-one of `FUN_801F19EC`'s **34** callers disc-wide is a slot-B module in
+one of `FUN_801F19EC`'s 34 callers disc-wide is a slot-B module in
 the `0903..0966` band (`find-address-word-refs.py 801f19ec --prot`: 34 `jal`,
 no word / `j` / branch / materialisation), and slot B is loaded for the
 `summon.dat` bands. So on a readef-band cast the `base+1` actor record
 arrives in `*0x8007BD74` and nothing reads it.
 
-**No record on the disc names those three groups, and Element Change writes them.**
+No record on the disc names those three groups, and Element Change writes them.
 The census below sweeps every LZS-decoded record in the PROT 0867 archive: `+0x1C` never
 takes the values 19, 20 or 21. PROT 0964's `0xAF` body stores it at runtime:
 `record[+0x1C] = roll + 0x13` on the first monster's record
@@ -584,7 +594,9 @@ Rogue's seat through Rogue Flame (`ram` of a `rugi_rogue_pre_rogue_flame` run re
 `ctx[+0x277] = 63`, enemy record `+0x1C = 21`, and `0x801C9358` equal to the stream
 buffer). Parser: `summon_readef::parse_readef_creature`.
 
-### Which monsters name which readef group
+<a id="which-monsters-name-which-readef-group"></a>
+
+### Monsters and readef groups
 
 `readef.DAT`'s 78 slots are 26 three-slot groups, and a monster record's
 `+0x1C` is the group index (`legaia_actor_formats::monster_archive::MonsterRecord::readef_group`;
@@ -646,9 +658,8 @@ page decodes to a legible dev "back read test" texture.
 > proper prologue). The sibling `overlay_0897_801f12d0.txt` is a **VA-aliased
 > mid-function fragment**: it opens with `lw v1,-0x6c84(v0)` and no
 > `addiu sp,sp,-N`, yet closes restoring `s0`-`s3` and `ra` it never saved. Its
-> body contains none of the slot-streaming logic described above, so anyone
-> re-walking this thread from it will conclude the applier does something else
-> entirely.
+> body contains none of the slot-streaming logic described above, so it
+> gives a wrong picture of the applier.
 
 ## See also
 

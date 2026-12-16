@@ -220,3 +220,32 @@ fn keeps_the_raw_name_and_glyph_entries_or_skips() {
         "a 0x00 operand is kept"
     );
 }
+
+/// The finisher-label law's two facts off the disc: which art bytes the
+/// name table holds (`art_in_name_table`), and that record 17, whose name
+/// pointer `0x80076024` the label arm measures first, is the string the port
+/// measures.
+#[test]
+fn the_name_table_lists_the_arts_the_label_law_says_or_skips() {
+    let Some(path) = scus_path() else {
+        eprintln!("extracted/SCUS_942.54 not present - skipping");
+        return;
+    };
+    let bytes = std::fs::read(&path).expect("read SCUS");
+    let arts = arts_table::parse_from_scus(&bytes).expect("parse arts table");
+    for ch in Character::all() {
+        for b in 0x1Bu8..=0x32 {
+            let action = legaia_art::ActionConstant::from_byte(b).expect("an art byte");
+            assert_eq!(
+                legaia_art::tables::art_in_name_table(ch, action),
+                arts.iter()
+                    .any(|a| a.character == ch && a.index == b - 0x1B),
+                "{ch:?} {b:#04x}"
+            );
+        }
+    }
+    assert_eq!(
+        arts[17].name,
+        legaia_art::tables::UNLISTED_ART_LABEL_MEASURE
+    );
+}

@@ -455,50 +455,86 @@ void main() {
    * interior: some pair of their triangles with no separating edge normal,
    * projections that only touch counting as separated. A triangle wholly off
    * the clip square draws no pixel and meets nothing; a corner that is not
-   * finite meets everything (`screen_prim::tris_meet`). */
+   * finite meets everything (`screen_prim::tris_meet`). Each side is a
+   * `screenQuad`, whose per-triangle words are worked out once: a HUD's
+   * chain of quads tests every pair, every frame. */
   function screenQuadsMeet(a, b) {
     for (let i = 0; i < 2; i++) {
       for (let j = 0; j < 2; j++) {
-        if (screenTrisMeet(a, i * 6, b, j * 6)) return true;
+        if (screenTrisMeet(a, i, b, j)) return true;
       }
     }
     return false;
   }
-  function screenTrisMeet(a, ao, b, bo) {
-    for (let k = 0; k < 6; k++) {
-      if (!Number.isFinite(a[ao + k]) || !Number.isFinite(b[bo + k])) return true;
-    }
-    /* A triangle wholly off the clip square draws no pixel. */
-    const off = (t, o) => {
+
+  /* One quad's corners (`q`, `[x, y]` x 6, two triangles) and, per
+   * triangle, whether its corners are all finite, whether it lies wholly
+   * off the clip square, and each edge's normal with the triangle's own
+   * projection on it (`axes`, four words an edge: nx, ny, lo, hi), in the
+   * f32 steps the native test takes. */
+  function screenQuad(q) {
+    const fin = [true, true], off = [false, false];
+    const axes = new Float64Array(24);
+    for (let t = 0; t < 2; t++) {
+      const o = t * 6;
+      for (let k = 0; k < 6; k++) if (!Number.isFinite(q[o + k])) fin[t] = false;
       for (let c = 0; c < 2; c++) {
         let hi = true, lo = true;
         for (let k = 0; k < 3; k++) {
-          const v = t[o + k * 2 + c];
+          const v = q[o + k * 2 + c];
           if (v < 1) hi = false;
           if (v > -1) lo = false;
         }
-        if (hi || lo) return true;
+        if (hi || lo) off[t] = true;
       }
-      return false;
-    };
-    if (off(a, ao) || off(b, bo)) return false;
-    const span = (t, o, nx, ny) => {
-      let lo = Infinity, hi = -Infinity;
-      for (let k = 0; k < 3; k++) {
-        const d = Math.fround(Math.fround(t[o + k * 2] * nx) + Math.fround(t[o + k * 2 + 1] * ny));
-        if (d < lo) lo = d;
-        if (d > hi) hi = d;
-      }
-      return [lo, hi];
-    };
-    for (const [t, o] of [[a, ao], [b, bo]]) {
       for (let e = 0; e < 3; e++) {
-        const px = t[o + e * 2], py = t[o + e * 2 + 1];
-        const qx = t[o + ((e + 1) % 3) * 2], qy = t[o + ((e + 1) % 3) * 2 + 1];
-        const nx = Math.fround(qy - py), ny = Math.fround(px - qx);
-        const [alo, ahi] = span(a, ao, nx, ny);
-        const [blo, bhi] = span(b, bo, nx, ny);
-        if (ahi <= blo || bhi <= alo) return false;
+        const f = e === 2 ? 0 : e + 1;
+        const nx = Math.fround(q[o + f * 2 + 1] - q[o + e * 2 + 1]);
+        const ny = Math.fround(q[o + e * 2] - q[o + f * 2]);
+        const at = (t * 3 + e) * 4;
+        axes[at] = nx;
+        axes[at + 1] = ny;
+        axes[at + 2] = screenSpanLo(q, o, nx, ny);
+        axes[at + 3] = screenSpanHi(q, o, nx, ny);
+      }
+    }
+    return { q, fin, off, axes };
+  }
+  function screenSpanLo(q, o, nx, ny) {
+    let lo = Infinity;
+    for (let k = 0; k < 3; k++) {
+      const d = Math.fround(Math.fround(q[o + k * 2] * nx) + Math.fround(q[o + k * 2 + 1] * ny));
+      if (d < lo) lo = d;
+    }
+    return lo;
+  }
+  function screenSpanHi(q, o, nx, ny) {
+    let hi = -Infinity;
+    for (let k = 0; k < 3; k++) {
+      const d = Math.fround(Math.fround(q[o + k * 2] * nx) + Math.fround(q[o + k * 2 + 1] * ny));
+      if (d > hi) hi = d;
+    }
+    return hi;
+  }
+  /* Triangle `i` of quad `a` against triangle `j` of quad `b`. */
+  function screenTrisMeet(a, i, b, j) {
+    if (!a.fin[i] || !b.fin[j]) return true;
+    /* A triangle wholly off the clip square draws no pixel. */
+    if (a.off[i] || b.off[j]) return false;
+    for (let s = 0; s < 2; s++) {
+      const own = s ? b : a, ot = s ? j : i;
+      const other = s ? a : b, oo = (s ? i : j) * 6;
+      for (let e = 0; e < 3; e++) {
+        const at = (ot * 3 + e) * 4;
+        const nx = own.axes[at], ny = own.axes[at + 1];
+        const lo = own.axes[at + 2], hi = own.axes[at + 3];
+        let olo = Infinity, ohi = -Infinity;
+        for (let k = 0; k < 3; k++) {
+          const d = Math.fround(Math.fround(other.q[oo + k * 2] * nx) + Math.fround(other.q[oo + k * 2 + 1] * ny));
+          if (d < olo) olo = d;
+          if (d > ohi) ohi = d;
+        }
+        if (hi <= olo || ohi <= lo) return false;
       }
     }
     return true;
@@ -704,9 +740,10 @@ void main() {
     }
 
     /* The runs of `spans` as `[code, start, count]` triples, a run joining
-     * the one drawn before it when it is of the same class, draws one quad,
-     * and - semi-transparent - its triangles share no interior with the
-     * merged run's (a separating axis; touching is not sharing). A semi run
+     * the first one of its class drawn before it when it draws one quad, its
+     * triangles share no interior with any run drawn between the two and -
+     * semi-transparent - none with the merged run's (a separating axis;
+     * touching is not sharing). A semi run
      * draws in two passes (STP-clear texels, then the blend), so quads that
      * share no pixel draw the same in one run as in two; opaque quads draw
      * in order either way. The native renderer's rule
@@ -715,36 +752,24 @@ void main() {
      * indices (the VAO bound). */
     _mergeRuns(spans) {
       const gl = this.gl;
-      const runs = this.runs, pos = this.cpuPos, idx = this.cpuIdx;
-      const S = SCREEN_VERTEX_STRIDE >> 2;
-      const quadOf = (start, count) => {
-        if (count !== 6 || !pos || !idx || start + 6 > idx.length) return null;
-        const q = new Float64Array(12);
-        for (let k = 0; k < 6; k++) {
-          const v = idx[start + k] * S;
-          if (v + 1 >= pos.length) return null;
-          q[k * 2] = pos[v];
-          q[k * 2 + 1] = pos[v + 1];
-        }
-        return q;
-      };
-      const groups = [];
-      let chain = [];
-      for (const [from, to] of spans) {
-        for (let i = from; i < to && i * 3 + 2 < runs.length; i++) {
-          const code = runs[i * 3], start = runs[i * 3 + 1], count = runs[i * 3 + 2];
-          if (!count) continue;
-          const q = quadOf(start, count);
-          const g = groups[groups.length - 1];
-          if (q && chain.length && g.code === code
-              && (code === 0 || !chain.some((c) => screenQuadsMeet(c, q)))) {
-            g.parts.push(start, count);
-            chain.push(q);
-            continue;
-          }
-          groups.push({ code, parts: [start, count] });
-          chain = q ? [q] : [];
-        }
+      const runs = this.runs, idx = this.cpuIdx;
+      /* Which runs merge is a function of the uploaded frame and the spans
+       * alone: while the upload stands (a held stamp keeps it frame after
+       * frame), the same spans take the last answer instead of testing
+       * every pair of a chain's quads again. */
+      if (!this._mergeMemo || this._mergeFor !== runs || this._mergePos !== this.cpuPos || this._mergeIdx !== idx
+          || this._mergeMemo.size > 64) {
+        this._mergeMemo = new Map();
+        this._mergeFor = runs;
+        this._mergePos = this.cpuPos;
+        this._mergeIdx = idx;
+      }
+      let key = '';
+      for (const [from, to] of spans) key += from + ':' + to + ',';
+      let groups = this._mergeMemo.get(key);
+      if (!groups) {
+        groups = this._mergeGroups(spans);
+        this._mergeMemo.set(key, groups);
       }
       const out = [];
       for (const g of groups) {
@@ -771,6 +796,66 @@ void main() {
         }
       }
       return out;
+    }
+
+    /* The uploaded frame's run of `count` indices at `start` as a
+     * `screenQuad`, or null for a run that draws something else. */
+    _quadOf(start, count) {
+      const pos = this.cpuPos, idx = this.cpuIdx;
+      const S = SCREEN_VERTEX_STRIDE >> 2;
+      if (count !== 6 || !pos || !idx || start + 6 > idx.length) return null;
+      const q = new Float64Array(12);
+      for (let k = 0; k < 6; k++) {
+        const v = idx[start + k] * S;
+        if (v + 1 >= pos.length) return null;
+        q[k * 2] = pos[v];
+        q[k * 2 + 1] = pos[v + 1];
+      }
+      return screenQuad(q);
+    }
+
+    /* Whether run spans `a` and `b` (`{ a, b }`, `[a, b)` runs of the
+     * uploaded frame; `quads` is kept on each) share a pixel. A run that is
+     * no quad meets everything. */
+    spansMeet(a, b) {
+      for (const s of [a, b]) {
+        if (s.quads) continue;
+        s.quads = [];
+        for (let i = s.a; i < s.b; i++) {
+          if (this.runs[i * 3 + 2]) s.quads.push(this._quadOf(this.runs[i * 3 + 1], this.runs[i * 3 + 2]));
+        }
+      }
+      return a.quads.some((p) => b.quads.some((q) => !p || !q || screenQuadsMeet(p, q)));
+    }
+
+    /* `_mergeRuns`' groups for `spans`: `{ code, parts: [start, count, ...] }`. */
+    _mergeGroups(spans) {
+      const runs = this.runs;
+      const groups = [];
+      for (const [from, to] of spans) {
+        for (let i = from; i < to && i * 3 + 2 < runs.length; i++) {
+          const code = runs[i * 3], start = runs[i * 3 + 1], count = runs[i * 3 + 2];
+          if (!count) continue;
+          const q = this._quadOf(start, count);
+          /* Back past the groups it shares no pixel with, to the first one of
+           * its class it can draw in: a shadow's cells then take as many
+           * draws as they lie deep. */
+          let at = -1;
+          for (let k = q ? groups.length - 1 : -1; k >= 0; k--) {
+            const g = groups[k];
+            if (!g.quads) break;
+            const meets = g.quads.some((c) => screenQuadsMeet(c, q));
+            if (g.code === code && (!meets || (code === 0 && at < 0))) at = k;
+            if (meets) break;
+          }
+          if (at < 0) groups.push({ code, parts: [start, count], quads: q ? [q] : null });
+          else {
+            groups[at].parts.push(start, count);
+            groups[at].quads.push(q);
+          }
+        }
+      }
+      return groups;
     }
 
     /* Composite a 2D canvas (the page's text / HUD layer) into the GL frame,

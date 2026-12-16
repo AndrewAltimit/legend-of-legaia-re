@@ -533,6 +533,20 @@ fn particle_cell(
 /// ([`crate::battle_intro_tiles::margin_land_rect`]), eight to a column.
 pub const MARGIN_PARTICLE_COLS: usize = 30;
 
+/// The texture page a margin block of a particle style samples: the
+/// shatter's on the right ([`crate::battle_intro_tiles::margin_tpage`]), and
+/// on the left the page at VRAM `(320, 0)`, which only the curtain's row pass
+/// reads. The shatter's left page is inside the rect the particle styles keep
+/// their display model in (`CURTAIN_TRAIL_RECT`, `640..960` at row `256`):
+/// on it the left margin drew a second copy of the party beside the first.
+pub const fn margin_particle_tpage(side: crate::battle_intro_tiles::MarginSide) -> i16 {
+    use crate::battle_intro_tiles::MarginSide;
+    match side {
+        MarginSide::Left => 0x125,
+        MarginSide::Right => crate::battle_intro_tiles::margin_tpage(side),
+    }
+}
+
 /// Seed `cols` extra particle columns continuing the retail grid past one
 /// side (widescreen, a draw-only enhancement - not retail), by
 /// [`seed_particle_grid`]'s per-cell rules: the same position step, heading,
@@ -541,7 +555,7 @@ pub const MARGIN_PARTICLE_COLS: usize = 30;
 /// ([`crate::battle_intro_styles::PARTICLE_TICK_COUNT`] covers whole rows).
 ///
 /// A patch samples the side's margin page
-/// ([`crate::battle_intro_tiles::margin_tpage`]) at the stage pixel its cell
+/// ([`margin_particle_tpage`]) at the stage pixel its cell
 /// covers, through the same `texel_page` word the tick decodes (`>> 6` plus
 /// [`crate::battle_intro_styles::PARTICLE_TPAGE_BIAS`] for the page, the low
 /// six bits for `u`). `env` is a stream of the host's own, never the one the
@@ -552,13 +566,13 @@ pub fn seed_margin_particles(
     cols: usize,
     env: &mut dyn ParticleEnv,
 ) -> Vec<IntroParticle> {
-    use crate::battle_intro_tiles::{MarginSide, margin_tpage};
+    use crate::battle_intro_tiles::MarginSide;
     let cols = cols.min(MARGIN_PARTICLE_COLS) as i32;
     let rows = crate::battle_intro_styles::PARTICLE_TICK_COUNT / PARTICLE_COLS;
     let bias = crate::battle_intro_styles::PARTICLE_TPAGE_BIAS;
     // The texel_page word of the margin page's first texel: its page less the
     // capture page the bias names, in 64-texel units.
-    let page_base = i32::from(margin_tpage(side) - bias) * 64;
+    let page_base = i32::from(margin_particle_tpage(side) - bias) * 64;
     let mut out = Vec::with_capacity(rows * cols as usize);
     let mut running_v: i16 = 4;
     for row in 0..rows {

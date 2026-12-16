@@ -14,7 +14,7 @@ cpal, so it builds for native and `wasm32` alike.
 sound state at frame begin and seats the mode-entry results. Consumers name
 the modules here directly (`legaia_engine_system::input`).
 
-## What belongs here
+## Scope
 
 A module moves here when its whole dependency closure inside the engine is in
 this crate, and it is system-shaped rather than a menu or field kernel (those are `legaia-engine-menus` and `legaia-engine-field`, which

@@ -1,12 +1,12 @@
 <header class="page-header">
   <div class="breadcrumb"><a href="../index.html">home</a> &middot; <a href="index.html">tooling</a> &middot; ghidra</div>
   <h1>Ghidra in Docker</h1>
-  <p class="lede">What does a routine in the game's code do, and who calls it? Ghidra answers that. It is the open-source disassembler and decompiler the project reads the game with, and it produces the per-function <a href="../reference/glossary.html#t-dump">dumps</a> (a routine's instructions and a C rendering of them) that every other page cites.</p>
-  <p class="lede">Here it runs headlessly in a Docker container and is driven by scripts, not a GUI: you ask a question, a Jython script answers it into a file on the host. Reach for it to learn what a function <em>is</em>: its instructions, its decompiled C, who calls it. To learn what the game <em>does</em> at run time, use the <a href="pcsx-redux-automation.html">emulator probes</a>.</p>
+  <p class="lede">Ghidra is the open-source disassembler and decompiler that the project uses to read the game's code. It produces the per-function <a href="../reference/glossary.html#t-dump">dumps</a> (a routine's instructions and a C version of them) that the other pages cite.</p>
+  <p class="lede">It runs headlessly in a Docker container and is driven by Jython scripts, which write their results to files on the host. Use it to get a function's instructions, its decompiled C and its callers. To find out what the game does at run time, use the <a href="pcsx-redux-automation.html">emulator probes</a>.</p>
 </header>
 
 <section class="doc-section" id="when">
-  <h2>What this solves</h2>
+  <h2>Uses</h2>
   <p>A PlayStation executable is a flat block of <a href="../reference/glossary.html#t-mips-ghidra">MIPS</a> machine code with no symbols: no function names, no variable names. Ghidra finds the function boundaries, recovers cross-references (which code refers to which address) and renders each routine as C.</p>
   <p>The project keeps Ghidra's database local and commits only what is derived from it: format specs, function tables, and the port itself.</p>
   <p>The path from the game's executable, <a href="../reference/glossary.html#t-scus-942-54"><code>SCUS_942.54</code></a>, to a dump on the host has five stages:</p>
@@ -30,7 +30,7 @@
     <dt>Used by</dt><dd><a href="port-catalog.html">port catalog</a>, <a href="../reference/functions.html">function directory</a>, <a href="pcsx-redux-automation.html">PCSX-Redux probes</a> (symbol names)</dd>
   </dl>
   <aside class="callout callout-limit">
-    <p class="callout-title">What static analysis cannot see</p>
+    <p class="callout-title">Limits of static analysis</p>
     <ul>
       <li>Most game logic lives in <a href="../reference/glossary.html#t-overlay">overlays</a>, code the game loads into RAM on demand, not in the executable. A function with zero static callers is not dead. See <a href="overlay-capture.html">overlay capture</a> and the <a href="static-overlay-pipeline.html">static overlay pipeline</a>.</li>
       <li>Runtime-computed indexing (<code>lw r4, 0x18(r3)</code> where <code>r3</code> came from a table) stays invisible to any static scan. That is the point at which a <a href="pcsx-redux-automation.html">live watchpoint</a> takes over.</li>
@@ -79,7 +79,7 @@
 </section>
 
 <section class="doc-section" id="the-lui-addiu-gotcha">
-  <h2>The LUI+ADDIU gap: why "who references this address" returns nothing</h2>
+  <h2>LUI+ADDIU pairs</h2>
   <p>MIPS builds a 32-bit constant from two 16-bit halves: a <code>lui</code> instruction loads the upper half and a later <code>addiu</code> adds the lower. Ghidra's reference manager does not join them across instructions.</p>
   <p>So a direct "who references <code>0x801C70F0</code>" query returns nothing even when the address is used everywhere. Every "find writers" script on this page exists to close that gap by tracking per-register <code>lui</code> immediates itself.</p>
   <p>A store that Ghidra never attributes to its target looks like this:</p>
@@ -89,7 +89,7 @@ addiu v0, v0, -0x3fe8     ; v0 = 0x8007C018  &lt;- the materializer site
 sll   v1, v1, 0x2
 addu  v1, v1, v0          ; mixes a loaded value in: the tracker bails here
 sw    a0, 0(v1)           ; the store Ghidra never attributes</code></pre>
-  <h3 id="which-script">Which script answers which question</h3>
+  <h3 id="which-script">Scripts by question</h3>
   <table>
     <thead><tr><th>Question</th><th>Script</th><th>Notes</th></tr></thead>
     <tbody>
@@ -111,7 +111,7 @@ sw    a0, 0(v1)           ; the store Ghidra never attributes</code></pre>
     <li><b>Read the disassembly</b><span>Open <code>funcs/&lt;addr&gt;.txt</code>. Port and document from the instruction stream; the C is a hint about where to look (see <a href="#decompiler-artifacts">artifacts</a>).</span></li>
     <li><b>Record it</b><span>Notable entry points join the <a href="../reference/functions.html">function directory</a>; a port carries a <code>// PORT: FUN_&lt;addr&gt;</code> tag the <a href="port-catalog.html">catalog</a> reads.</span></li>
   </ol>
-  <h3 id="overlay-dumps">An overlay address needs its own program</h3>
+  <h3 id="overlay-dumps">Dumping an overlay function</h3>
   <p>Overlays that share a load base hold different code at the same address, so each overlay is imported as a separate Ghidra <em>program</em> and dumped against that program.</p>
   <ul class="bullets">
     <li>The address goes in a per-overlay <code>dump_&lt;label&gt;_overlay.py</code>, run with <code>-process overlay_&lt;label&gt;.bin -noanalysis</code>.</li>
@@ -218,7 +218,7 @@ sw    a0, 0(v1)           ; the store Ghidra never attributes</code></pre>
   <h2>Decompiler artifacts that produce false claims</h2>
   <p>Ghidra's C is a <em>rendering</em> of the instruction stream, and a rendering can be wrong where the instructions are not. Each row below has already put a wrong statement into this project's docs. Port and document from the disassembly; treat the C as a pointer to where to look.</p>
   <table>
-    <thead><tr><th>Artifact</th><th>Looks like</th><th>What settles it</th></tr></thead>
+    <thead><tr><th>Artifact</th><th>Looks like</th><th>How to check</th></tr></thead>
     <tbody>
       <tr><td>Dropped register arguments</td><td><code>f(1)</code> where the callee reads three arguments - the signature is inferred from one call site</td><td>Check whether <code>a1</code>/<code>a2</code> are written before the <code>jal</code></td></tr>
       <tr><td><code>||</code> as nested <code>if</code>s</td><td>Two siblings sharing one branch pair look like different operators</td><td>Compare the branch pairs; De Morgan makes them the same predicate</td></tr>
@@ -252,7 +252,7 @@ sw    a0, 0(v1)           ; the store Ghidra never attributes</code></pre>
 </section>
 
 <section class="doc-section" id="how-we-know">
-  <h2>How we know</h2>
+  <h2>Evidence</h2>
   <p>Each row is one claim on this page and the instruction or function that shows it.</p>
   <table>
     <thead><tr><th>Item</th><th>Address / source</th><th>What it proves</th></tr></thead>

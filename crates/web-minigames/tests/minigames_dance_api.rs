@@ -401,3 +401,65 @@ fn the_dance_page_judges_on_the_game_frame() {
         .expect("danceTickPressing");
     assert!(tick.contains("api.dance_tick_pressing(1, sym)"));
 }
+
+/// The play page's record path draws the hall and the marker block as the
+/// native window does, each record's own corners under its placement: the
+/// records tile both blocks' vertices in runs, and each record's local
+/// corners under its `clean` matrix land on the world bake the span cut and
+/// the standalone page read (the bake turns by `f32` angles, the matrix by
+/// the q3.12 one, so they agree to a fraction of a unit).
+#[test]
+fn the_hall_records_place_their_local_corners_on_the_bake() {
+    let Some(prot) = prot_dat() else {
+        eprintln!("[skip] LEGAIA_DISC_BIN or extracted/PROT.DAT missing");
+        return;
+    };
+    let bytes = std::fs::read(&prot).expect("read PROT.DAT");
+    let mut mg = LegaiaMinigames::new();
+    mg.load_disc(bytes).expect("load_disc");
+    let (ox, oy, oz) = mg.dance_origin().expect("the cast decodes");
+    let world = mg.dance_marker_positions();
+    let blocks = [
+        (
+            mg.dance_env_positions(),
+            mg.dance_env_local_positions(),
+            mg.dance_env_records(),
+        ),
+        (
+            world,
+            mg.dance_marker_local_positions(),
+            mg.dance_marker_records(),
+        ),
+    ];
+    for (world, local, records) in blocks {
+        assert!(!records.is_empty());
+        assert_eq!(world.len(), local.len());
+        assert_eq!(records.len() % 36, 0);
+        let mut owner = vec![false; world.len() / 3];
+        for r in records.as_chunks::<36>().0 {
+            let (first, count) = (r[0] as usize, r[1] as usize);
+            let m = &r[20..36];
+            for v in first..first + count {
+                assert!(!owner[v], "vertex {v} in two records");
+                owner[v] = true;
+                let p = &local[v * 3..v * 3 + 3];
+                let placed: [f32; 3] = std::array::from_fn(|row| {
+                    m[row] * p[0] + m[4 + row] * p[1] + m[8 + row] * p[2] + m[12 + row]
+                });
+                let baked = [
+                    world[v * 3] + ox,
+                    world[v * 3 + 1] + oy,
+                    world[v * 3 + 2] + oz,
+                ];
+                for c in 0..3 {
+                    // A collapsed span sits on its own first corner in both.
+                    assert!(
+                        (placed[c] - baked[c]).abs() < 2.0,
+                        "vertex {v}: {placed:?} vs {baked:?}"
+                    );
+                }
+            }
+        }
+        assert!(owner.iter().all(|&o| o), "a vertex in no record");
+    }
+}

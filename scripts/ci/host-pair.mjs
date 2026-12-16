@@ -38,6 +38,9 @@ const REPO = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../..')
 
 const KEY = { Up: 'ArrowUp', Down: 'ArrowDown', Left: 'ArrowLeft', Right: 'ArrowRight', Cross: 'KeyZ', Circle: 'KeyX', Triangle: 'KeyC', Square: 'KeyV', Start: 'Enter', L1: 'KeyQ', R1: 'KeyE' };
 
+/* `Mapping::web_default` (engine-system `input.rs`), the layout the page starts on. */
+const PAGE_KEYS = { Up: 'Up', Down: 'Down', Left: 'Left', Right: 'Right', W: 'Up', A: 'Left', S: 'Down', D: 'Right', Z: 'Cross', X: 'Circle', C: 'Triangle', V: 'Square', Q: 'L1', E: 'R1', 1: 'L2', 2: 'R2', Enter: 'Start', Space: 'Start', RShift: 'Select' };
+
 /* The PSX pad word's bits (`PadButton::mask`), for a screen stepped with no key. */
 const PAD_BIT = { Start: 0x0008, Up: 0x0010, Right: 0x0020, Down: 0x0040, Left: 0x0080, L2: 0x0100, R2: 0x0200, L1: 0x0400, R1: 0x0800, Triangle: 0x1000, Circle: 0x2000, Cross: 0x4000, Square: 0x8000 };
 
@@ -88,6 +91,16 @@ export const SCENES = {
   map_walk: { scene: 'map01', ticks: 300, every: 30, hold: walk },
   /* A scene with a ground-fog bank (the Ravine), for `--mode fog_bloom`. */
   fog_walk: { scene: 'keikoku', ticks: 85, every: 10, hold: walk }, /* the walk leaves the scene at about tick 90 */
+  /* Walk ground whose cells fold over themselves on screen, under `--mode retail --threshold 4`:
+   * a fold's second half read off the wrong plane is one 5-bit step off. */
+  fold_retock: { scene: 'retock', ticks: 300, every: 30, hold: walk },
+  fold_ropeway: { scene: 'ropeway', ticks: 300, every: 30, hold: walk },
+  /* Far-bucket ground where a farther cell paints over a nearer one (the emitter's walk order). */
+  far_ground: { scene: 'rikuroa', ticks: 300, every: 30, hold: walk },
+  /* The PlayStation pixel look switched on the field, and through a fight: the scene's meshes
+   * are built for one of the two looks, and a switch in a fight waits for the field. */
+  psx_switch: { scene: 'keikoku', ticks: 85, every: 10, hold: walk, psxAt: [[25, true], [45, false], [65, true]] },
+  psx_switch_fight: { scene: 'keikoku', ticks: 2700, every: 50, battle: 30, psxAt: [[700, true]], taps: every(300, 2690, 20, 'Cross') },
   /* Torches on posts, MAN props whose light set is read from their clip's first-frame pose. */
   lamp_walk: { scene: 'rugi', ticks: 300, every: 30, hold: walk },
   menu: { scene: 'town01', ticks: 1020, every: 30, hold: [PAUSE_PRESS], taps: menuTaps(), reach: PAUSE_MENU },
@@ -138,8 +151,14 @@ export const SCENES = {
   cast_mushura: { scene: 'map01', ticks: 900, every: 30, battle: 30, inflight: [0, 0x8D, 3] },
   cast_barra: { scene: 'map01', ticks: 900, every: 30, battle: 30, inflight: [0, 0x8F, 3] },
   cast_kemaro: { scene: 'map01', ticks: 900, every: 30, battle: 30, inflight: [0, 0x90, 3] },
+  /* The same ring and light column on Sol Tower's yard, whose floor and gate posts they reach
+   * into: a clean frame draws both over the stage by link (webgl-stage-keys.js, stage_links.rs). */
+  cast_kemaro_yard: { scene: 'kor5', ticks: 900, every: 20, battle: 30, inflight: [0, 0x90, 3] },
   cast_slippery: { scene: 'map01', ticks: 900, every: 30, battle: 30, inflight: [0, 0x92, 3] },
   cast_mule: { scene: 'map01', ticks: 900, every: 30, battle: 30, inflight: [0, 0x9B, 3] },
+  /* Juggernaut (0x99): its body rises out of the ground through the table renderer's slab clip
+   * (node +0x42 raised), which PSX mode runs on the CPU on both hosts. */
+  cast_juggernaut: { scene: 'map01', ticks: 1800, every: 30, battle: 30, inflight: [0, 0x99, 3] },
   /* The round prompt's Begin, then the command ring's Item window (Up), its cursor,
    * back out, the Magic direction, and an item picked: engine-screens' battle windows. */
   battle_menus: { scene: 'map01', ticks: 640, every: 10, battle: 30, taps: [[380, 'Cross'], [420, 'Up'], [450, 'Down'], [470, 'Down'], [500, 'Circle'], [530, 'Right'], [560, 'Circle'], [590, 'Up'], [620, 'Cross']] },
@@ -188,6 +207,14 @@ export const SCENES = {
    * concurrent record whose own shot walks Vahn in behind the wall, and the see-through-walls
    * fade stands down on both hosts while it holds him (`field_occlusion::host_fade_arming`). */
   door_beat: { scene: 'town01', flags: [0x226], seat: [4824, 3110], ticks: 1500, every: 30, hold: [[30, 270, 'Up']], taps: every(300, 1490, 30, 'Cross') },
+  /* Mei's house after her father is brought home (town01 P2[20]): the shot's tile window starts
+   * three rows past its focus, so a widened view (`--mode wide169,wide219`) that scaled the near
+   * edge inward drew the ground before the door black (`field_view_window::widened_window`). */
+  mei_house: { scene: 'town01', record: [2, 20], ticks: 2640, every: 120, taps: every(45, 2630, 40, 'Cross') },
+  /* The field ripple over a live picture (ropeway P2[31]), and a boss fight's particle transition
+   * (teien P2[1]): under `--mode wide169,wide219` both run on into the margins. */
+  ripple_ropeway: { scene: 'ropeway', record: [2, 31], ticks: 240, every: 20, taps: every(45, 230, 40, 'Cross') },
+  boss_transition: { scene: 'teien', record: [2, 1], ticks: 1780, every: 10, taps: every(45, 1770, 40, 'Cross') },
   summit582: { scene: 'rikuroa', flags: [0x2FB, 0x281, 0x282, 0x283, 0x284, 0x285], seat: [7300, 9792], ticks: 1500, every: 60, hold: [[30, 55, 'Right']], taps: every(250, 1490, 20, 'Cross') },
 };
 /* A party wipe through to the title: Songi's cannon on `noaru`'s row 4 (as `cast_cannon`) with
@@ -281,6 +308,11 @@ const cardScenes = (key, card, block) => ({
 });
 Object.assign(SCENES, cardScenes('late', CARD.late, 1), cardScenes('late4', CARD.late, 4), cardScenes('ladder', CARD.ladder, 3));
 
+/* The overworld's placed actors: Karisto's fishing sign, and Zora's Floating Castle drifting
+ * over the player on a new game's story word. */
+SCENES.overworld_sign = { scene: 'map03', viaTown: true, seat: [12650, 7350], ticks: 180, every: 30 };
+SCENES.overworld_castle = { scene: 'map03', viaTown: true, seat: [8256, 2900], ticks: 420, every: 30 };
+
 /* A catch: Vahn with Meta (a retail card) against a Nighto of East Voz Forest, the catch tweak
  * at 100%, fought to its results. A level: a New Game's Vahn under the EXP tweak's x5. */
 SCENES.catch = { make: { card: CARD.ladder, block: 1, scene: 'vozz' }, ticks: 3480, every: 30, battle: 30, row: 2, tweaks: { native: ['--seru-catch-rate', '100'], page: [['set_seru_catch_rate', 100]] }, taps: every(300, 3470, 20, 'Cross') };
@@ -316,6 +348,29 @@ SCENES.pack_menu = { pack: { dir: PACK, map: 'isles_village' }, ticks: 1020, eve
 /* A save the window wrote, resumed on both. */
 SCENES.slot_save = { lgsfPath: path.join(REPO, 'saves/slot_00.bin'), card: 'native', ticks: 300, every: 30, hold: walk };
 
+/* Mei's house after her father is brought home: the shot's visible-tile window holds its near
+ * edge past the focus, for the widened modes (`wide169`, `wide219`, `psx169`). */
+SCENES.mei_house = { scene: 'town01', viaTown: true, record: [2, 20], ticks: 1000, every: 60 };
+/* Arts in the strike loop: a Hyper Art, a Super Art and a Miracle Art of Vahn's, then one each of
+ * Noa's and Gala's off a late save (`LEGAIA_DIAG_INFLIGHT_ART` / `debug_seed_inflight_art`). */
+SCENES.art_hyper = { scene: 'map01', ticks: 1100, every: 30, battle: 30, art: [0, '23131', 3] };
+SCENES.art_super = { scene: 'map01', ticks: 1500, every: 30, battle: 30, art: [0, '3243431', 3] };
+SCENES.art_miracle = { scene: 'map01', ticks: 1800, every: 30, battle: 30, art: [0, '231414231', 3] };
+SCENES.art_noa = { card: CARD.late, block: 1, ticks: 1800, every: 30, battle: 30, art: [1, '142341432', 3] };
+SCENES.art_gala = { card: CARD.late, block: 1, ticks: 1800, every: 30, battle: 30, art: [2, '223434311', 3] };
+
+/* A scene by its name's shape, for a sweep wider than the table: `seru_93` (a party cast of spell
+ * id 0x93), `enemy_5d` (a map01 monster's cast of 0x5D from the first prompt), `walk_map02` (a
+ * door entry and the walk), `cut_town01_6` (partition-2 record 6 played, its boxes paged). */
+function sceneByShape(name) {
+  let m;
+  if ((m = /^seru_([0-9a-f]{2})$/.exec(name))) return { scene: 'map01', ticks: 1200, every: 30, battle: 30, inflight: [0, parseInt(m[1], 16), 3] };
+  if ((m = /^enemy_([0-9a-f]{2})$/.exec(name))) return { scene: 'map01', ticks: 1500, every: 30, battle: 30, monsterCast: [3, parseInt(m[1], 16)], taps: [[450, 'Cross']] };
+  if ((m = /^walk_(\w+)$/.exec(name))) return { scene: m[1], viaTown: true, ticks: 300, every: 30, hold: walk };
+  if ((m = /^cut_(\w+)_(\d+)$/.exec(name))) return { scene: m[1], viaTown: true, record: [2, +m[2]], ticks: 1500, every: 30, taps: every(100, 1490, 30, 'Cross') };
+  return null;
+}
+
 const MODES = {
   retail: { native: ['--retail', '--psx-render'], boxes: ['play-retail-mode', 'play-psx-render'] },
   enhanced: { native: [], boxes: [] },
@@ -334,6 +389,13 @@ const MODES = {
    * lamps, lit windows and halos `auto` leaves off in a daylight scene. */
   dusk: { native: [], options: 'lighting_time_of_day = "dusk"\n', boxes: [], selects: { 'play-time-of-day': 'dusk' } },
   night: { native: [], options: 'lighting_time_of_day = "night"\n', boxes: [], selects: { 'play-time-of-day': 'night' } },
+  /* The spatial post chain and the texture filters, all off by default. */
+  smaa: { native: ['--spatial-aa', 'smaa'], boxes: [], selects: { 'play-spatial-aa': 'smaa' } },
+  fxaa: { native: ['--spatial-aa', 'fxaa'], boxes: [], selects: { 'play-spatial-aa': 'fxaa' } },
+  taa: { native: ['--temporal-aa', 'taa'], boxes: [], selects: { 'play-temporal-aa': 'taa' } },
+  sharpen_vivid: { native: ['--sharpen', '50', '--color-grade', 'vivid'], boxes: [], selects: { 'play-sharpen': '50', 'play-color-grade': 'vivid' } },
+  bilinear: { native: ['--texture-filter', 'bilinear'], boxes: [], selects: { 'play-texture-filter': 'bilinear' } },
+  xbr: { native: ['--texture-filter', 'xbr'], boxes: [], selects: { 'play-texture-filter': 'xbr' } },
   /* Widescreen at a fixed shape: a scripted window and an automated page both draw 4:3 unless
    * told otherwise, so both are told (`--aspect` / `?aspect=`). The fixed 3x render scale gives
    * both a 720-line target of the view's shape, whatever the native window's own size. */
@@ -389,12 +451,16 @@ function nativeRun(engine, name, sc, mode, dir, opts) {
   if (sc.shop) env.LEGAIA_CAPTURE_SHOP = `${sc.shop.idx}@${sc.shop.tick}`;
   if (sc.prize) env.LEGAIA_SEAT_PRIZE = `${sc.prize.tick}:${sc.prize.block}`;
   if (sc.seat) env.LEGAIA_SEAT = sc.seat.join(',');
+  if (sc.psxAt) env.LEGAIA_DIAG_PSX_LOOK = sc.psxAt.map(([t, on]) => `${t}:${on ? 'on' : 'off'}`).join(',');
   if (sc.knobs) env.LEGAIA_DIAG_FOLLOW_KNOBS = sc.knobs.join(',');
   if (sc.battle) env.LEGAIA_CAPTURE_BATTLE = [sc.battle, ...(sc.inflight || [])].join(',') + (sc.row !== undefined ? `@${sc.row}` : '');
   if (sc.monsterCast) env.LEGAIA_BATTLE_MONSTER_CAST = `${sc.monsterCast[0]},${sc.monsterCast[1]},p`;
+  if (sc.art) env.LEGAIA_DIAG_INFLIGHT_ART = sc.art.join(',');
   if (sc.lgsfPath || sc.viaTown || sc.pack) env.LEGAIA_RNG_SEED = String(sc.seed || CARD_RNG_SEED);
   const cwd = fs.mkdtempSync(path.join(dir, 'cwd-')); /* a clean options file on each run */
   if (MODES[mode].options) fs.writeFileSync(path.join(cwd, 'legaia-options.toml'), MODES[mode].options);
+  /* The page's key layout, so a key hint (the cast speed line, the rules screen) names one key on both. */
+  fs.writeFileSync(path.join(cwd, 'legaia-input.toml'), '[bindings]\n' + Object.entries(PAGE_KEYS).map(([k, b]) => `"${k}" = "${b}"\n`).join(''));
   const r = spawnSync(engine, a, { env, cwd, encoding: 'utf8', timeout: 1200000 });
   if (r.status !== 0) console.error(`[host-pair] native ${name}/${mode}: exit ${r.status} ${r.signal || ''}\n${(r.stderr || '').slice(-1500)}`);
   return fs.readdirSync(dir).filter((f) => /^tick_\d+\.png$/.test(f)).sort();
@@ -512,7 +578,12 @@ async function pageRun(cfg) {
   const missed = [];
   for (let n = 0, ran = 1; n <= last; n += ran) {
     ran = 1;
+    for (const [t, on] of sc.psxAt || []) {
+      const box = document.getElementById('play-psx-render');
+      if (t === n + 1 && box.checked !== on) box.click();
+    }
     if (sc.battle === n + 1) {
+      if (sc.art && !rt.debug_seed_inflight_art(...sc.art)) throw new Error('art refused');
       if (sc.inflight) rt.debug_seed_inflight_cast(...sc.inflight);
       if (sc.monsterCast) rt.debug_seed_monster_cast(sc.monsterCast[0], sc.monsterCast[1], true);
       if (!rt.debug_force_battle(sc.row !== undefined ? sc.row : -1) && sc.row !== undefined) throw new Error('battle row refused ' + sc.row);
@@ -695,7 +766,7 @@ async function main() {
   const browser = await launchChromium({ gl: arg('gl', 'swiftshader'), vsync: false });
   const lines = [];
   for (const name of names) for (const mode of modes) {
-    const sc = SCENES[name];
+    const sc = SCENES[name] || sceneByShape(name);
     if (!sc) throw new Error('unknown scene ' + name);
     const dir = path.join(out, `${name}-${mode}`);
     fs.mkdirSync(dir, { recursive: true });

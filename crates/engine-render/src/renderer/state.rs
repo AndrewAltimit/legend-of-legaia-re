@@ -87,13 +87,17 @@ pub struct Renderer {
     /// The scene camera SSAO reconstructs view space from
     /// ([`Renderer::set_ssao_camera`]); `None` leaves the pass inert.
     pub(super) ssao_camera: std::cell::Cell<Option<Mat4>>,
-    /// Whether that camera takes retail Y-down points
-    /// ([`Renderer::set_ssao_camera_y_down`]).
-    pub(super) ssao_camera_y_down: std::cell::Cell<bool>,
     /// The SSAO response ([`Renderer::set_ssao_params`]).
     pub(super) ssao_params: std::cell::Cell<ssao::SsaoParams>,
     /// SSAO's AO-only tuning view ([`Renderer::set_ssao_debug_view`]).
     pub(super) ssao_debug: std::cell::Cell<bool>,
+    /// The battle effects' pipelines against the stage ([`stage_links`]),
+    /// the stage's key target (built on the first frame it runs) and the
+    /// first effect draw of the frame
+    /// ([`Renderer::set_stage_effect_draws`]).
+    pub(super) stage_links: stage_links::StageLinkPipes,
+    pub(super) stage_key_target: std::cell::RefCell<Option<stage_links::StageKeyTarget>>,
+    pub(super) stage_fx_from: std::cell::Cell<Option<usize>>,
     /// The scene pipelines' group-2 layout (lights + shadow maps), kept for
     /// the pipelines built after construction (the SSAO pre-pass).
     pub(super) scene_lights_bgl: wgpu::BindGroupLayout,
@@ -207,6 +211,9 @@ pub struct Renderer {
     /// The next frames build on the last one's pixels instead of a clear
     /// ([`Renderer::set_frame_persist`]).
     pub(super) frame_persist: std::cell::Cell<bool>,
+    /// Black, not the viewers' backdrop, behind a texture or an empty frame
+    /// ([`Renderer::set_black_backdrop`]).
+    pub(super) black_backdrop: std::cell::Cell<bool>,
     /// Every presented frame enters the ring, so a persisting run that starts
     /// later reads the frames before it ([`Renderer::set_frame_ring_keep`]).
     pub(super) frame_ring_keep: std::cell::Cell<bool>,

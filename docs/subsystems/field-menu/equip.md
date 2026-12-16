@@ -89,7 +89,9 @@ port's `EquipSession` edits copies and lists each swap;
 `tick_open_subsession` drains the list onto the world every frame, so the
 character picker's rebuild on another member reads the commit.
 
-#### The `0x801E43E8` run is three tables, not one
+<a id="the-0x801e43e8-run-is-three-tables-not-one"></a>
+
+#### The three tables at `0x801E43E8`
 
 The slot rows do not index the record's equip bytes in order. Three small
 tables in the overlay's data segment and one in SCUS do the mapping:
@@ -122,7 +124,9 @@ resolves `(+7 & 0x60) >> 5` to the same four destinations.
 s1,zero` / `lbu v1,0x0(v0)` at `0x801CF7B4..0x801CF7C8`): armament 0 through
 the weapon halfword, armaments 1..3 through `DAT_801E43E8[i]`.
 
-### Which candidate list a slot row opens
+<a id="which-candidate-list-a-slot-row-opens"></a>
+
+### Candidate list per slot row
 
 The slot-browse step writes window 23's content id per row from the 8-byte
 table at `0x801E4DC0` (`00 17 15 16 18 1C 1D 1E`, stored by the `sb` at
@@ -141,7 +145,9 @@ ends up among the others. `0x41` is one past the 64-slot passive index space: on
 retail data the Goods gate is exactly "this item carries an accessory
 passive".
 
-#### The armament row sort
+<a id="the-armament-row-sort"></a>
+
+#### Armament row order
 
 Only the armament cases sort; the Goods cases copy their rows as built. The
 key `FUN_800302E4(char, row word, category)` resolves the row to an item id
@@ -173,7 +179,9 @@ hands the description to the detail printer `FUN_800337B0`, which adds
 equipment's stat line one row down (`ATK 97`). The bag count beside the name is
 `FUN_801DCC20`'s own, at `WX + 0x80`.
 
-### What the candidate step draws, measured
+<a id="what-the-candidate-step-draws-measured"></a>
+
+### Candidate step: drawing
 
 The candidate step opens its windows through one script, `0x801E4DC8` =
 `[05 00] [01 02] [06 17] [0A 17] [01 18] [01 19]`: close-all, reopen the tab
@@ -196,7 +204,9 @@ window 25. The Goods rows depend on the hovered item: an HP-boost accessory
 draws the MAX HP / MAX MP pair, one outside the banded ranges draws the same
 ATK / UDF / LDF triple.
 
-### The Equip screen at other accessory counts
+<a id="the-equip-screen-at-other-accessory-counts"></a>
+
+### Other accessory counts
 
 The port's [accessory-slot rule](../run-rules.md#accessory-slots) gives a character `0` to `5` Goods slots. Retail's layout is the one for three, number for number; `EquipMainLayout::for_goods` (`engine-ui` `menu::screens::equipment`) holds the others, and the browse lists `1 + 4 + n` rows with the hand wrapping at the last.
 
@@ -210,7 +220,9 @@ Under three slots the window keeps its size because the item panel needs all of 
 
 On the Status page a fourth accessory takes the free row of the equipment grid's right column and five stand at a step of `11`. The Skills page gives up to three passives retail's four lines each; with four or five the effect's name moves onto the item's line.
 
-### Best Equipment: how the candidates are picked
+<a id="best-equipment-how-the-candidates-are-picked"></a>
+
+### Best Equipment
 
 `FUN_801CF88C` seeds `DAT_801EF0C0` with the four items the character wears,
 then walks the bag (`0x80085958 + i*2` over
@@ -222,7 +234,7 @@ weapon-first candidate array.
 
 - **Armour ranks on `UDF + LDF` only** (equipment `+2` plus `+3`). INT (`+0`)
   and SPD (`+4`) are never read.
-- **A weapon's category check dominates its ATK.** The score is
+- A weapon's category check dominates its ATK. The score is
   `equip[+1] + FUN_801DD0C0(char, id, 1)`, and that check returns a flat
   `1000` or `0` from the favour table `DAT_801E4B88`.
 - An empty slot is filled by the **first** eligible entry (the
@@ -382,7 +394,9 @@ is no jump table. The byte defaults to `0x40` and a lookup may replace it:
 - When **nothing** is staged (`DAT_801E46B0 == -1`) the category comes from
   the item already in the slot, with no row gate.
 
-#### Both category arms are live on retail data
+<a id="both-category-arms-are-live-on-retail-data"></a>
+
+#### Category arms
 
 The lookup reads the item record's class byte (`0x80074368 + id*0xC + 0`),
 then one of two tables indexed by the record's `+1` byte:
@@ -402,7 +416,9 @@ UDF / LDF band. The category byte is the **accessory passive index**
 panel shows the stats that passive moves. Port:
 `pause_screens::compare_category_for_item`.
 
-#### Two early-outs of `FUN_801D1290`
+<a id="two-early-outs-of-fun_801d1290"></a>
+
+#### Early returns of `FUN_801D1290`
 
 The renderer returns before the name draw when:
 

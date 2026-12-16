@@ -11,7 +11,8 @@
 --     --scenario garmel_field_card_boot --frames 120 --out-dir <dir>
 --
 -- Env: LEGAIA_SSTATE, LEGAIA_FRAMES, LEGAIA_OUT_DIR, LEGAIA_POKE (the walk
--- film's player seat); LEGAIA_PAD_SCRIPT holds
+-- film's player seat), LEGAIA_PAGE_AFTER (the cutscene films' pager, so a
+-- cutscene film's state is read through its pages); LEGAIA_PAD_SCRIPT holds
 -- `A-B:BTN` spans in vsyncs from the load (the walk film's spans), so a
 -- state can be read under the same pad its film replays; LEGAIA_CTX_LOG=1
 -- also writes contexts.csv (`vsync,node,tick,id,flags,base,pc,wait,cursor,cursor8b,mailbox`:
@@ -96,6 +97,22 @@ local pokes = {}
 for v, x, z in string.gmatch(probe.getenv("LEGAIA_POKE", ""), "(%d+):(%-?%d+):(%-?%d+)") do
     pokes[tonumber(v)] = { tonumber(x), tonumber(z) }
 end
+-- LEGAIA_PAGE_AFTER: the walk film's pager (`autorun_field_walk_film.lua`),
+-- Cross held PAGE_HOLD vsyncs after a page or picker wait has stood
+-- PAGE_AFTER, so a cutscene film's state runs the record its film ran.
+local GAME_MODE = 0x8007B83C
+local PAGE_AFTER = probe.getenv_num("LEGAIA_PAGE_AFTER", 0)
+local PAGE_HOLD = 4
+local PAGE_WAITS = { [0x12] = true, [0x14] = true, [0x16] = true, [0x18] = true, [0x19] = true, [0x100] = true }
+local page_state, page_stood = 1, 0
+local function page_press(state)
+    if state ~= page_state then page_state, page_stood = state, 0 end
+    if not PAGE_WAITS[state] then return false end
+    page_stood = page_stood + 1
+    local down = page_stood > PAGE_AFTER
+    if page_stood == PAGE_AFTER + PAGE_HOLD then page_stood = 0 end
+    return down
+end
 local function drive_pad(el)
     if pokes[el] then
         local pl = probe.read_u32(PLAYER_PTR)
@@ -107,6 +124,11 @@ local function drive_pad(el)
     local want = {}
     for _, sp in ipairs(spans) do
         if el >= sp.from and el < sp.to then want[sp.btn] = true end
+    end
+    if PAGE_AFTER > 0 and probe.read_u32(GAME_MODE) % 256 == 3 then
+        local state = (probe.read_u32(0x801F2734) or 1) % 256
+        if (probe.read_u32(0x8007B450) or 0) > 1 then state = 0x100 end
+        if page_press(state) then want[probe.BTN.CROSS] = true end
     end
     for btn, _ in pairs(held) do
         if not want[btn] then probe.pad_release(btn); held[btn] = nil end

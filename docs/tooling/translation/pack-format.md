@@ -82,7 +82,9 @@ consecutive segments into one box ([`mes.md`](../../formats/mes.md)), so
 consecutive entries in the pack are consecutive rows on screen. Translate them
 as a group and keep each row inside its own budget.
 
-## Which segments count as dialog
+<a id="which-segments-count-as-dialog"></a>
+
+## Dialog segments
 
 Whether a `0x1F` segment is exported as dialog depends on whether a script
 says it is text.

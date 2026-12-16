@@ -1,11 +1,11 @@
 <header class="page-header">
   <div class="breadcrumb"><a href="../../index.html">home</a> &middot; <a href="../index.html">write-ups</a> &middot; disc patching</div>
-  <h1>Patching a sealed disc</h1>
-  <p class="lede">A randomizer seed changes what a chest holds, what a monster drops, where a door leads and what a shop sells - on a retail disc that ships no source, no SDK and no extension points. Every one of those changes is one of seven <strong>injection techniques</strong>, and the techniques form a ladder: from same-size byte edits, through editing inside compression and rewriting bytecode, up to hand-assembled MIPS hosted in an overlay's dead space. This series walks the ladder one rung per page.</p>
+  <h1>Disc patching</h1>
+  <p class="lede">A randomizer seed changes what a chest holds, what a monster drops, where a door leads and what a shop sells, on a retail disc that comes without source code, an SDK or extension points. Every one of those changes uses one of seven techniques. They range from same-size byte edits, through edits inside compressed data and scene scripts, to hand-written MIPS code placed in an overlay's dead space. This series walks the ladder one rung per page.</p>
 </header>
 
 <div class="notice">
-  <div class="notice-title">The idea in one box</div>
+  <div class="notice-title">Summary</div>
   The disc is never resized. Almost every edit overwrites bytes <strong>in place</strong> and re-encodes the sector's error-correction fields, so no file offset or table of contents ever moves. Where an edit's meaning forces a length change (a door name), the scene's script is rebuilt and recompressed into the <em>same</em> footprint - or the scene is skipped. New behaviour is hand-written MIPS parked in bytes the game never reads, reached by a two-instruction detour.
 </div>
 
@@ -22,8 +22,8 @@
 </section>
 
 <section class="doc-section" id="ladder">
-  <h2>The technique ladder</h2>
-  <p>Seven techniques in ascending order of what they let you change - and of how much reverse engineering each demands before the first byte can move.</p>
+  <h2>The seven techniques</h2>
+  <p>The seven techniques are listed in order of what they can change, which is also the order of how much reverse engineering each one needs first.</p>
   <figure class="overlay-strip">
     <svg viewBox="0 0 880 510" width="100%" style="max-width:880px" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="The disc-patching technique ladder: tier A static-table overwrites at the bottom, up through LZS editing, field-VM bytecode, variable-length relocation, rodata-gap code and overlay dead-region injection, to tier G carrying a RAM patch on disc at the top">
       <title>The disc-patching technique ladder, tier A (simplest) up to tier G (most advanced)</title>
@@ -97,8 +97,8 @@
 </section>
 
 <section class="doc-section" id="tiers">
-  <h2>What each tier buys, and what it costs</h2>
-  <p>A tier is chosen by what has to change, not by preference: each one exists because the tier below it could not make some edit. The price of going up is in the third column - what has to be reverse engineered or built before the first byte moves - and the fourth says where the technique stops, which is where the next tier starts.</p>
+  <h2>Uses and limits of each tier</h2>
+  <p>The tier depends on what has to change, and each tier covers an edit that the one below it cannot make. The third column gives what has to be reverse engineered or built first, and the fourth gives the limit of the technique.</p>
   <table>
     <thead><tr><th>Tier</th><th>What it lets you change</th><th>What it needs first</th><th>Where it stops</th></tr></thead>
     <tbody>
@@ -106,7 +106,7 @@
       <tr><td><strong>B</strong></td><td>A value inside a compressed record: monster stats, drops, weapon specialty.</td><td>A compressor the game's own decompressor accepts. The disc ships only the decompressor.</td><td>The re-packed stream must fit the record's fixed slot.</td></tr>
       <tr><td><strong>C</strong></td><td>What a scene's script hands out: chest contents, shop stock, encounters, house doors.</td><td>A decoder for the field VM's instructions, to find the one operand.</td><td>The operand keeps its size, and the recompressed script must fit its original footprint.</td></tr>
       <tr><td><strong>D</strong></td><td>A script record whose length changes: a door's destination name, an inserted block of instructions.</td><td>A relocation engine that fixes every offset the resize disturbs.</td><td>The rebuilt script must still fit the footprint; a scene that does not fit is left as retail.</td></tr>
-      <tr><td><strong>E</strong></td><td>Behaviour the disc has no value for: a bonus drop, EXP for running away, an enemy that changes sides.</td><td>Hand-assembled MIPS, a two-instruction detour into it, and proof that the bytes hosting it are never read.</td><td>A 1028-byte run of unused bytes in the executable and three small dead regions beside it, shared by every hook.</td></tr>
+      <tr><td><strong>E</strong></td><td>Behaviour the disc has no value for: a bonus drop, EXP for running away, an enemy that changes sides.</td><td>Hand-assembled MIPS, a two-instruction detour into it, and proof that the bytes hosting it are never read.</td><td>A 1024-byte run of unused bytes in the executable and three small dead regions beside it, shared by every hook.</td></tr>
       <tr><td><strong>F</strong></td><td>A whole new screen: the Seru-trading vendor.</td><td>An overlay's load address and layout, read from its disassembly, and a region of it that nothing references.</td><td>The size of that one region.</td></tr>
       <tr><td><strong>G</strong></td><td>Someone else's finished RAM patch, installed byte-for-byte.</td><td>Evidence that the RAM it lands in is free, unused disc sectors to park it in, and a loader stub that streams it in.</td><td>The free band at the top of RAM and the annex sectors that carry it.</td></tr>
     </tbody>
@@ -115,7 +115,7 @@
 
 <section class="doc-section" id="reading-order">
   <h2>Read in order</h2>
-  <p>Later rungs assume the earlier ones' machinery. If you read only one, read tier B - it is where "we can only overwrite bytes in place" stops being a limitation.</p>
+  <p>Later pages build on the earlier ones. If you read only one, read tier B - it is where "we can only overwrite bytes in place" stops being a limitation.</p>
   <table>
     <thead><tr><th>Tier</th><th>Page</th><th>What it is about</th><th>Why a player might care</th></tr></thead>
     <tbody>
@@ -123,15 +123,15 @@
       <tr><td><strong>B</strong></td><td><a href="b-lzs-slots.html">Editing inside LZS</a></td><td>Monster records live compressed inside fixed slots; an encoder the retail decoder accepts is what makes them editable.</td><td>Why "edit the monster" needed a compressor before it needed an editor.</td></tr>
       <tr><td><strong>C</strong></td><td><a href="c-field-vm-operands.html">Rewriting field-VM bytecode</a></td><td>Chests, shops, encounters and house doors are operands in each scene's script.</td><td>How a chest in Rim Elm can hold something it never held.</td></tr>
       <tr><td><strong>D</strong></td><td><a href="d-man-relocation.html">Variable-length relocation</a></td><td>A door carries its destination's name inline, so re-pointing it resizes the record.</td><td>The door randomizer and the high-capacity starting bag.</td></tr>
-      <tr><td><strong>E</strong></td><td><a href="e-rodata-gap-code.html">Code injection via the rodata gap</a></td><td>Hand-assembled MIPS detoured into reclaimed space in the executable.</td><td>New behaviour, not just new data - and the traps that bite the first time.</td></tr>
+      <tr><td><strong>E</strong></td><td><a href="e-rodata-gap-code.html">Code injection via the rodata gap</a></td><td>Hand-assembled MIPS detoured into reclaimed space in the executable.</td><td>Adding new behaviour as well as new data, and the common mistakes.</td></tr>
       <tr><td><strong>F</strong></td><td><a href="f-overlay-dead-region.html">Overlay dead-region injection</a></td><td>A whole new screen hosted in a menu overlay's dead space: the Seru-trading vendor.</td><td>Where genuinely new features come from.</td></tr>
-      <tr><td><strong>G</strong></td><td><a href="g-ram-payload-carrier.html">Carrying a RAM patch on disc</a></td><td>A community GameShark mod - the Super Arts Pack by ZetaPhoenix - parked in annex sectors and streamed into free RAM by an injected loader, installed byte-for-byte.</td><td>How someone else's cheat-device mod becomes a cold-boot disc patch, credit intact.</td></tr>
+      <tr><td><strong>G</strong></td><td><a href="g-ram-payload-carrier.html">Carrying a RAM patch on disc</a></td><td>A community GameShark mod - the Super Arts Pack by ZetaPhoenix - parked in annex sectors and streamed into free RAM by an injected loader, installed byte-for-byte.</td><td>How another author's cheat-device mod becomes a disc patch that works from a cold boot, with credit to the author.</td></tr>
     </tbody>
   </table>
 </section>
 
 <section class="doc-section" id="foundation">
-  <h2>Three capabilities the preservation track never needed</h2>
+  <h2>New capabilities</h2>
   <p>The asset-preservation half of the project only <em>reads</em> the disc. Writing one back needs three pieces, and every mod stands on them.</p>
   <table>
     <thead><tr><th>Capability</th><th>Module</th><th>Why</th></tr></thead>
@@ -144,11 +144,11 @@
 </section>
 
 <section class="doc-section" id="editing-model">
-  <h2>The editing model: same-size, except when it can't be</h2>
+  <h2>Editing model</h2>
   <ul>
-    <li><strong>In place.</strong> Each target sits in a fixed slot with slack (a monster's <code>0x14000</code>-byte slot) or is a fixed-width table field, so the patch is a byte overwrite plus a sector re-encode. No offset anywhere moves.</li>
-    <li><strong>Relocate.</strong> When the edit itself changes a byte count, the <a href="../../formats/man-relocation.html">MAN relocation engine</a> rebuilds the decompressed script, fixes every disturbed offset, and recompresses into the asset's original footprint - or leaves the scene vanilla.</li>
-    <li><strong>Either way the disc's total size never changes</strong>, which is what makes a PPF patch a complete description of the edit.</li>
+    <li>In place: each target sits in a fixed slot with slack (a monster's <code>0x14000</code>-byte slot) or is a fixed-width table field, so the patch is a byte overwrite plus a sector re-encode. No offset anywhere moves.</li>
+    <li>Relocate: when the edit itself changes a byte count, the <a href="../../formats/man-relocation.html">MAN relocation engine</a> rebuilds the decompressed script, fixes every disturbed offset, and recompresses into the asset's original footprint - or leaves the scene vanilla.</li>
+    <li>Either way the disc's total size never changes, which is what makes a PPF patch a complete description of the edit.</li>
   </ul>
 </section>
 

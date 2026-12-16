@@ -12,7 +12,7 @@ swapped hero needs beyond a mesh.
 No Sony bytes: every byte written is derived from the user's own disc, and
 nothing in this crate embeds game data.
 
-## What lives here
+## Contents
 
 | Module | Covers |
 |---|---|
@@ -33,13 +33,14 @@ boot files with `DelilasPartyOptions::skip_xa` set.
 The full mechanism reference is
 [`docs/tooling/randomizer-delilas.md`](../../docs/tooling/randomizer-delilas.md#delilas-party-swap).
 
-## What decides that a module sits here
+## Scope
 
-It is part of the play-as-Delilas feature and it touches a disc. The model
+A module belongs in this crate when it is part of the play-as-Delilas feature
+and reads or writes a disc. The model
 transforms that need no disc are one layer down, in
 [`legaia-party-swap`](../party-swap/README.md).
 
-This crate names the crates that own what it uses: the swap kernels, the arts
+It depends directly on each crate whose code it uses: the swap kernels, the arts
 `record[0]` helpers of [`legaia-arts-patch`](../arts-patch/README.md), the
 encoders and arena map of [`legaia-code-hooks`](../code-hooks/README.md), the
 portrait swap of [`legaia-texture-replace`](../texture-replace/README.md),

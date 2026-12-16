@@ -1,20 +1,20 @@
 # Key function directory
 
-A directory of the Ghidra-traced functions that matter for understanding Legaia's runtime. It is a lookup table split across the per-subsystem pages listed below: **grep `docs/reference/functions/` for your address**, read the row, then go to the dump or the linked subsystem page for the real detail.
+This is the directory of the main Ghidra-traced functions in Legaia's runtime. The tables are split across the per-subsystem pages listed below. Search `docs/reference/functions/` for an address, read its row, then follow the link to the dump or the subsystem page for the detail.
 
 ## How to use this page
 
-Every row is `| Address | Role |`, grouped into sections by subsystem. Conventions worth knowing before you search:
+Every row is `| Address | Role |`, grouped into sections by subsystem. The conventions are:
 
 - **A bare hex address is a function entry point** (`8001A55C`, no `0x` prefix). Rows for things that are *not* function entries carry a `0x` prefix and say what they are - `0x8007326C` (data), `0x801DDCCC` (instruction), `0x801DFC3C` (branch target). Search on the digits alone: prose elsewhere in the corpus writes the same address as `FUN_8001a55c`, in the other case.
 - **Each entry has a Ghidra dump** under `ghidra/scripts/funcs/<addr>.txt` - read it for the canonical disassembly and decompiled C. The dumps are gitignored (they are Sony-derived) and regenerable from the Ghidra project; see [`tooling/ghidra.md`](../tooling/ghidra.md).
-- **Functions at `0x801C0000+` are RAM-loaded overlays**, dumped as `overlay_<label>_<addr>.txt`. This matters: several overlays share that address window, so one address can name a *different function* depending on which overlay was resident when the dump was taken. If a row's description does not match what you are reading, check you have the right overlay before concluding the row is wrong.
-- **A row whose write-up outgrew its cell** keeps a one-liner plus a **[details ↓]** link into the Function details section at the bottom of its page.
-- **Some addresses in the dump corpus are not addresses at all.** A dump can print a real body beside a virtual address no runtime image ever used, because the printed VA is a property of the import's load base and footprint. Before treating an unfamiliar `0x801E…`/`0x8020…` address as a new function, check [`overlay-va-aliases.md`](overlay-va-aliases.md) - it carries the measured deltas and the re-keying for the known cases.
+- **Functions at `0x801C0000+` are RAM-loaded overlays**, dumped as `overlay_<label>_<addr>.txt`. Several overlays share that address window, so one address can name a *different function* depending on which overlay was resident when the dump was taken. If a row's description does not match the code, check first that the dump is of the right overlay.
+- A row marked **[details ↓]** links to a longer description in the Function details section at the bottom of its page.
+- Some addresses printed in the dumps do not exist at runtime. The printed address depends on the load base given to Ghidra at import, so a dump can show real code beside an address no runtime image uses. Before treating an unfamiliar `0x801E…`/`0x8020…` address as a new function, check [`overlay-va-aliases.md`](overlay-va-aliases.md), which lists the measured offsets and the corrected addresses for the known cases.
 
-- **PROT 0896 contributes no rows, and that is not an omission.** The image links at `0x801D4DF0` - the base is recovered from its own call graph, not from a capture - but nothing on the disc calls into it (zero of its 322 SCUS-range calls land on a `SCUS_942.54` function entry) and the corpus holds no dump taken at that base, so its roughly fifty function entries have addresses and no write-ups. A `overlay_0896_*` filename in the dump corpus is usually another image's bytes; see [`overlay-va-aliases.md`](overlay-va-aliases.md#prot-0896-two-programs-one-law-each).
+- PROT 0896 has no rows. The image links at `0x801D4DF0` (the base is recovered from its own call graph, not from a capture), but nothing on the disc calls into it, zero of its 322 SCUS-range calls land on a `SCUS_942.54` function entry, and no dump was taken at that base. Its roughly fifty function entries therefore have addresses and no descriptions. A `overlay_0896_*` filename in the dump corpus is usually another image's bytes; see [`overlay-va-aliases.md`](overlay-va-aliases.md#prot-0896-two-programs-one-law-each).
 
-Not finding an address here does not mean it is unknown - this directory covers the functions that anchor an explanation. [`tooling/port-catalog.md`](../tooling/port-catalog.md) tracks per-function dumped / documented / ported status across the whole corpus.
+This directory covers the functions that other pages refer to; an address missing here is not necessarily unknown. [`tooling/port-catalog.md`](../tooling/port-catalog.md) tracks per-function dumped / documented / ported status across the whole corpus.
 
 ## Pages
 

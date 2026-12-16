@@ -1,13 +1,8 @@
 # Battle HUD and screen chrome
 
-Everything the battle screen draws around the fight: the actor-name plaque, the
-party status readout, the command chips, message and intro banners, status and
-element badges, the item window and the Arts announcement banner. Retail does
-not draw this per frame from game state. It keeps a list of retained text
-actors, rebuilds that list from **disc data** at every state transition, and
-frames each actor with sprites looked up in two static `SCUS_942.54` tables.
-Knowing those two tables - the screen-element placement table and the
-widget-class table - is enough to derive every seat, plate and palette below.
+The battle HUD is everything the battle screen draws around the fight: the actor-name plaque, the party status readout, the command chips, message and intro banners, status and element badges, the item window and the Arts announcement banner.
+
+Retail does not draw it per frame from game state. It keeps a list of retained text actors, rebuilds that list from **disc data** at every state transition, and frames each actor with sprites looked up in two static `SCUS_942.54` tables. Those two tables, the screen-element placement table and the widget-class table, give every position, plate and palette below. A **record** on these pages is one entry of the placement table, and a **glide** is the sixteen-vsync slide that moves a record between its two positions, seat A and seat B.
 
 The geometry on this page is read out of retail's own display list (see
 [Evidence](#evidence-the-display-list-in-a-save-state)), and the port draws the

@@ -1,14 +1,17 @@
-# World map: the top-view terrain path and the actor dispatcher
+# World map: terrain renderers and the actor dispatcher
 
-Part of [the world map subsystem](../world-map.md): the top-view bulk-terrain path, the render-pass iterator and the per-actor dispatcher's overworld cases.
+Part of [the world map subsystem](../world-map.md): the eight overlay renderers that add haze and
+curvature to overworld meshes, the routine that ticks each actor list, and the dispatcher that
+draws each actor.
 
-## Top-view bulk-terrain render path (overlay-replaced per-prim renderers)
+<a id="top-view-bulk-terrain-render-path-overlay-replaced-per-prim-renderers"></a>
 
-There is no single bulk-terrain emit function. The map display's terrain
-(game mode `0x0D`), the walk view's decoration cells and the landmark actors
-all come out of ordinary TMD rendering through `FUN_80043390`, the SCUS
-per-prim renderer, whose dispatch is **mode-switched** to overlay-resident
-leaves on the world map.
+## Overworld mesh renderers
+
+The overworld has no terrain renderer of its own. The map display's terrain (game mode `0x0D`),
+the walk view's decoration cells and the landmark actors are all ordinary TMD meshes drawn through
+`FUN_80043390`, the SCUS per-prim renderer. On the world map its dispatch **switches** to overlay
+versions of its leaf renderers, which add the distance haze and the curvature.
 
 ```mermaid
 flowchart TD
@@ -42,10 +45,9 @@ prim group's flag halfword `>> 1` (`srl s5,s7,0x11` at `0x800435A4`,
 `legaia_tmd::descriptor` decodes the same field).
 
 Slots 8..11 are the lit rows and share SCUS's low-mode dispatchers
-(`0x8004409C, 0x8004423C, 0x80044434, 0x800445B0`). Slots 12..15 are the
-untextured flat / gouraud shapes and 16..19 the textured ones, all
-overlay-resident. A shape's `olen` is its GPU packet length, and each leaf's
-GTE sequence agrees (`RTPT` alone for three vertices, `RTPT` + `RTPS` for
+(`0x8004409C, 0x8004423C, 0x80044434, 0x800445B0`). Slots 12..15 are the untextured flat / gouraud
+shapes and 16..19 the textured ones, all overlay-resident. A shape's `olen` is its GPU packet
+length, and each leaf's GTE sequence agrees (`RTPT` alone for three vertices, `RTPT` + `RTPS` for
 four; `dpct` where the packet carries three colour words):
 
 | Slot | Address | Shape (group `flags`, `olen`) | GTE cue |
@@ -59,34 +61,37 @@ four; `dpct` where the packet carries three colour words):
 | 18 | `0x801F8454` | `GT3` textured gouraud triangle (`0x24`/`0x25`, 9) | `dpct` `0x801F8590` |
 | 19 | `0x801F8690` | `GT4` textured gouraud quad (`0x26`/`0x27`, 12) | `dpct` `0x801F890C` + `dpcs` `0x801F8928` |
 
-Each leaf loads vertex indices from the TMD prim body, looks vertices up in
-the actor's vertex pool (`a2`), runs them through the GTE, and emits one GPU
-packet into the chain at `_DAT_1F8003A0`. The prim command byte is read from
-the per-mode descriptor table `DAT_8007326C`, not built with `lui` / `li`
-immediates, so a static `addprim` scan does not surface these leaves (nor
-`FUN_8002735C`); it finds only direct emitters such as the horizon, the HUD
-sprite batch `FUN_8002C69C` and the screen tint. The dynamic probe
-[`scripts/pcsx-redux/autorun_prim_pool_writers.lua`](../../../scripts/pcsx-redux/autorun_prim_pool_writers.lua)
-lands its top PC hits in `0x801F7344..0x801F8DBC`.
-
-The source meshes are the kingdom slot-1 TMD pack plus the runtime-positioned
+Each leaf loads vertex indices from the TMD prim body, looks vertices up in the actor's vertex
+pool (`a2`), runs them through the GTE, and emits one GPU packet into the chain at
+`_DAT_1F8003A0`. The source meshes are the kingdom slot-1 TMD pack plus the runtime-positioned
 character / NPC mesh chains in `_DAT_8007C354` and siblings.
+
+A static `addprim` scan does not find these leaves (nor `FUN_8002735C`), because the prim command
+byte is read from the per-mode descriptor table `DAT_8007326C` and not built with `lui` / `li`
+immediates. It finds only direct emitters such as the ripple, the HUD sprite batch `FUN_8002C69C`
+and the screen tint. The dynamic probe
+[`scripts/pcsx-redux/autorun_prim_pool_writers.lua`](../../../scripts/pcsx-redux/autorun_prim_pool_writers.lua)
+has its top PC hits in `0x801F7344..0x801F8DBC`.
 
 `mednafen-state prim-dispatch-table <save>` decodes both tables out of a save
 state's main RAM; `--overlay-targets-only` emits the eight addresses for a
 Ghidra `dump_funcs.py` `TARGETS` list
 ([`psx_ram_image::prim_dispatch`](../../../crates/ram-image/src/prim_dispatch.rs)).
 
-### Per-slot delta vs SCUS sibling
+<a id="per-slot-delta-vs-scus-sibling"></a>
 
-Every overlay leaf is its SCUS sibling plus a **distance-cue pass** inserted
-between the GTE projection and the OT packet write: `Z_far = max(z1,z2,z3) >>
-shift`, seed `IR0` and `RGBC`, `dpcs` / `dpct`, then a per-Z LUT value added
-into the packet's vertex screen coordinates. The gouraud shapes (slots 14, 15,
-18, 19) cue three colours with `dpct` (the quads add a `dpcs` for the fourth);
-the flat shapes (12, 13, 16, 17) cue one colour with `dpcs`. The untextured
-leaves run the pass too. The parameters sit at GP-relative offsets in the
-per-frame render context:
+### Haze and curvature pass
+
+Every overlay leaf is its SCUS sibling plus a **distance-cue pass** between the GTE projection and
+the OT packet write:
+
+1. `Z_far = max(z1,z2,z3) >> shift`.
+2. Load `IR0` and `RGBC`, then `dpcs` / `dpct`. The gouraud shapes (slots 14, 15, 18, 19) cue
+   three colours with `dpct` (the quads add a `dpcs` for the fourth); the flat shapes (12, 13, 16,
+   17) cue one colour with `dpcs`. The untextured leaves run the pass too.
+3. Add a per-Z LUT value into the packet's vertex screen coordinates.
+
+The parameters are at GP-relative offsets in the per-frame render context:
 
 | GP offset | Role |
 |---|---|
@@ -102,52 +107,57 @@ fog ramp. How the walk view feeds `IR0` is under
 [ground texturing](ground-texturing.md#ground-texturing); the world-overview page's stand-in for
 that cue is in [`world-overview-viewer.md`](../world-overview-viewer.md#distance-haze).
 
-**The leaves against the port.** `retail-exec`'s `world_map_prim_leaves`
-runs all eight through `FUN_80043390` with the overworld bit up and the GTE
-seeded and holds every linked packet to the kernels the hosts' PSX-mode mesh
-stages are twins of: each corner's `SY` bent by the entry its own `SZ` indexes
-(`curvature_closed_form`), every packet colour cued at the GTE's precision
-(`dpcs_channel`; `DPCT` on the gouraud corners, `DPCS` on the first), the
-near reject on the unbent `AVSZ` or, under the word's `0x10`, the farthest
-corner, and the off-screen test `FUN_80044798` on the bent corners for kinds
-`14..19` only. The winding test reads the **unbent** corners, masked by the
-dispatcher's double-sided word. A triangle is kept on `NCLIP >= 0`; quads 13,
-15 and 17 on a first half `> 0` or a second half `< 0` (`blez` / `bgez`,
-kind 17 at `0x801F7D7C` / `0x801F7DB0`); quad 19 on `>= 0` or `<= 0`
-(`bltz` / `bgtz` at `0x801F8740` / `0x801F8774`), so an edge-on first half
-keeps a kind-19 quad and drops the others. The level is loaded into `IR0`
-unclamped: `0x1000` under a non-zero mode byte is `0x1001`, one unit past
-the far colour on a channel above it.
+### Comparison with the port
 
-On the bent corners about one random primitive in twenty reads its winding
-the other way, so a host that culled the triangle it rasterises would drop or
-keep a different few. The hosts judge the record's corners instead: under the
-world-map object pass's `NCLIP` (`camera_frame::world_map_object_nclip`, the
-native window's world-map draw marks and the play page's
-`play_world_map_object_nclip`) and an overworld bend, the vertex stage
-projects each corner without the bend (`overworld_unbent_winding` in
-`engine-render`'s mesh shaders, `overworldUnbentWinding` on the play page),
-rejects a triangle that faces away and a quad whose halves (`[0,1,2]`,
-`[1,3,2]`) both do, and tells the fragment stage to keep the rest whatever
+`retail-exec`'s `world_map_prim_leaves` runs all eight leaves through `FUN_80043390` with the
+overworld bit up and the GTE seeded, and compares every linked packet with the kernels behind the
+hosts' PSX-mode mesh stages:
+
+- **Curvature.** Each corner's `SY` is bent by the entry its own `SZ` indexes
+  (`curvature_closed_form`).
+- **Colour.** Every packet colour is cued at the GTE's precision (`dpcs_channel`; `DPCT` on the
+  gouraud corners, `DPCS` on the first). The level is loaded into `IR0` unclamped: `0x1000` under
+  a non-zero mode byte is `0x1001`, one unit past the far colour on a channel above it.
+- **Near and off-screen tests.** The near reject uses the unbent `AVSZ` or, under the word's
+  `0x10`, the farthest corner. The off-screen test `FUN_80044798` uses the bent corners, for kinds
+  `14..19` only.
+- **Winding.** The test reads the **unbent** corners, masked by the dispatcher's double-sided
+  word. A triangle is kept on `NCLIP >= 0`; quads 13, 15 and 17 on a first half `> 0` or a second
+  half `< 0` (`blez` / `bgez`, kind 17 at `0x801F7D7C` / `0x801F7DB0`); quad 19 on `>= 0` or
+  `<= 0` (`bltz` / `bgtz` at `0x801F8740` / `0x801F8774`), so an edge-on first half keeps a
+  kind-19 quad and drops the others.
+
+**Winding in the hosts.** On the bent corners about one random primitive in twenty reads its
+winding the other way, so a host that culled the triangle it rasterises would drop or keep a
+different few. The hosts test the unbent corners instead. Under the world-map object pass's
+`NCLIP` (`camera_frame::world_map_object_nclip`, the native window's world-map draw marks and the
+play page's `play_world_map_object_nclip`) and an overworld bend, the vertex stage projects each
+corner without the bend (`overworld_unbent_winding` in `engine-render`'s mesh shaders,
+`overworldUnbentWinding` on the play page), rejects a triangle that faces away and a quad whose
+halves (`[0,1,2]`, `[1,3,2]`) both do, and tells the fragment stage to keep the rest whatever
 their bent winding. An edge-on half is left to the rasteriser's winding.
 
-The ground is `FUN_801F89B8`'s and has rules of its own
-(`overworld_ground_link`): it bends `SXY` *before* its `NCLIP`, so a cell's
-winding is the bent corners', and it drops a cell whose `(x + 1, z)` corner
-is nearer than `SZ = 0x40` or whose halves both face away (`NCLIP` over
-`(x+1,z)`, `(x+1,z+1)`, `(x,z+1)` above zero and over `(x+1,z)`, `(x,z)`,
-`(x,z+1)` below it, `0x801F8CFC..0x801F8D78`). Its off-screen test (every
-corner below row 240, left of column 0 or right of column 320) is the
-rasteriser's own clip. Both hosts' vertex stages apply the near and winding
-drops per ground cell on the overworld (`overworld_ground_dropped`,
-`overworldGroundDropped`); `retail-exec`'s `view_window` holds the emitter's
-linked cells, corners, colours and table entries to the port.
+**Ground cells.** `FUN_801F89B8` draws the ground and has rules of its own
+(`overworld_ground_link`):
 
-## Per-frame render-pass iterator - `FUN_8002519c`
+- It bends `SXY` *before* its `NCLIP`, so a cell's winding is the bent corners'.
+- It drops a cell whose `(x + 1, z)` corner is nearer than `SZ = 0x40` or whose halves both face
+  away (`NCLIP` over `(x+1,z)`, `(x+1,z+1)`, `(x,z+1)` above zero and over `(x+1,z)`, `(x,z)`,
+  `(x,z+1)` below it, `0x801F8CFC..0x801F8D78`).
+- Its off-screen test (every corner below row 240, left of column 0 or right of column 320) is the
+  rasteriser's own clip.
 
-Five times per frame `FUN_80016444` invokes the actor-list iterator
-`FUN_8002519c` (328 bytes) against linked-list heads at
-`_DAT_8007C34C..._DAT_8007C36C`. Each list is one pass:
+Both hosts' vertex stages apply the near and winding drops per ground cell on the overworld
+(`overworld_ground_dropped`, `overworldGroundDropped`); `retail-exec`'s `view_window` compares the
+emitter's linked cells, corners, colours and table entries with the port.
+
+<a id="per-frame-render-pass-iterator---fun_8002519c"></a>
+
+## Actor-list iterator `FUN_8002519C`
+
+Each frame ticks the game's actors in five passes, one per linked list. `FUN_80016444` invokes the
+iterator `FUN_8002519c` (328 bytes) five times, against the list heads at
+`_DAT_8007C34C..._DAT_8007C36C`:
 
 ```c
 for (node = *(list_head); node != NULL; node = node->next) {
@@ -188,13 +198,14 @@ Tick functions seen in the world-map passes:
 | `FUN_801DA51C` (PROT 0897) | Entity / encounter SM. |
 | `FUN_801E76D4` (PROT 0897) | Top-view debug controller; returns immediately when top view is off. |
 
-## Per-actor render dispatcher - `FUN_8001ADA4`
+<a id="per-actor-render-dispatcher---fun_8001ada4"></a>
 
-The same frame issues six render calls into the stack-swap wrapper
-`FUN_8001D140`, which forwards into `FUN_8001ADA4` (2456 bytes). It walks the
-same lists and switches on `actor[+0x56]` (render mode `1..0xB`). The only
-skips are node flags `& 0xA` and the draw-kind range; there is no mode or
-overworld test.
+## Actor render dispatcher `FUN_8001ADA4`
+
+`FUN_8001ADA4` (2456 bytes) draws each actor according to its render mode. The same frame issues
+six render calls into the stack-swap wrapper `FUN_8001D140`, which forwards into it. It walks the
+same lists and switches on `actor[+0x56]` (render mode `1..0xB`). The only skips are node flags
+`& 0xA` and the draw-kind range; there is no mode or overworld test.
 
 - **Case 4** (effect nodes), on `actor[+0x9E]` flags
   (`0x8001B060..0x8001B160`), followed by the ordinary model draw:
@@ -234,78 +245,74 @@ overworld test.
   `FUN_8002B944/94C/954`, `FUN_8001C204`.
 - **Case `0xB`** - the [CLUT-walk stepper](ground-texturing.md#water-and-clut-animation).
 
-### Case 4 on the overworld: the ridge puffs
+<a id="case-4-on-the-overworld-the-ridge-puffs"></a>
 
-The `map01` state `keikoku_chest_preload` holds seven live kind-4 nodes on
-list `_DAT_8007C350`, all move-VM ticked (`FUN_80021DF4`) with bit `0x4000`
-set, in a column at `x = 9152`. Together they are the white band retail shows
-above the ridges of `map01`.
+### White band over `map01`'s ridges
 
-**The tree.** A spawner record re-seats itself at
-`(9152, -320 + rand % 160, 10432)` (ext op `0x2F 0x05` rewrites op `0x07`'s Y
-operand), spawns child `0x26`, waits `24 + rand % 32`, spawns child `0x27`,
-waits 64, and loops while story flag `0x2FA` stays clear (`2F 14 02FA`). One
-child holds at the spawn point; the other sets a Z velocity of `-4 << 3` with
-op `0x00` and drifts down the column. The capture holds four of the first
-(`z = 10432`) and three of the second (`z = 9216 / 9624 / 10068`).
+Retail shows a white band above the ridges of `map01`. It is a column of cloud sheets drawn by
+kind-4 effect nodes. The state `keikoku_chest_preload` holds seven live ones on list
+`_DAT_8007C350`, all move-VM ticked (`FUN_80021DF4`) with bit `0x4000` set, in a column at
+`x = 9152`.
 
-**The sheet.** Each puff is a `1024 x 256` sheet (`+0xB4 / +0xB6`) on texture
-page `0x26` (VRAM `(384, 0)`, ABR `1` additive), texels
-`(0, 0x40)..(0x3F, 0x5F)` through CLUT `0x774A` (`(160, 477)`, a grey ramp
-with `STP` set). The sprite arm scales the sheet by the render scale `+0x72`,
-which the seater `FUN_80021B04` stores from its fourth argument
-(`0x80021DAC`, before the first move-VM run); the ambient install
-`FUN_800252EC` and op `0x25`'s child spawn both pass `0x1000`. A part seated
-with `+0x72 = 0` collapses every corner onto the node.
+**Spawner.** A spawner record moves itself to `(9152, -320 + rand % 160, 10432)` (ext op
+`0x2F 0x05` rewrites op `0x07`'s Y operand), spawns child `0x26`, waits `24 + rand % 32`, spawns
+child `0x27`, waits 64, and loops while story flag `0x2FA` stays clear (`2F 14 02FA`). One child
+stays at the spawn point; the other sets a Z velocity of `-4 << 3` with op `0x00` and drifts down
+the column. The capture holds four of the first (`z = 10432`) and three of the second
+(`z = 9216 / 9624 / 10068`).
 
-**Eight sheets per node.** Both children run move-VM op `0x3C` with a count of
-`8` after their sprite op: it sets the model list's count word to `8`,
-switches the node to the keyframe-mesh mode `+0x5A = 6`, and seats an
-eight-part keyframe pose behind `+0x4C`. Op `0x3D` gives every part a target
-and the cursor rate `+0xD0 = 0x0C`, which the part tick adds to the blend
-cursor `+0x22` each frame
-([move-vm.md](../move-vm.md#keyframe-pose-ops-0x3c--0x3d)). Case 4 points all
-eight slots of the list at the one built quad (`0x8001B08C..0x8001B0B4`) and,
-at `0x8001B160`, hands a `+0x5A == 6` node to the animated renderer
-`FUN_8001B964` with `+0x4C` as a one-frame clip, so slot `i` is the quad
-translated by part `i`'s blended keyframe. The keyframes are pure X / Z
-translations: the sheets open out from about `+-256` to `+-1280` units either
-side of the node over a puff's life.
+**Sheet.** Each puff is a `1024 x 256` sheet (`+0xB4 / +0xB6`) on texture page `0x26` (VRAM
+`(384, 0)`, ABR `1` additive), texels `(0, 0x40)..(0x3F, 0x5F)` through CLUT `0x774A`
+(`(160, 477)`, a grey ramp with `STP` set). The sprite arm scales the sheet by the render scale
+`+0x72`, which the spawner `FUN_80021B04` stores from its fourth argument (`0x80021DAC`, before
+the first move-VM run); the ambient install `FUN_800252EC` and op `0x25`'s child spawn both pass
+`0x1000`. A part spawned with `+0x72 = 0` collapses every corner onto the node.
 
-**In the capture.** The walked OT holds 52 page-`0x26` packets: seven nodes
-with a pose block (two more hold none and draw nothing), eight slots each,
-less four off screen. Their colours (`0x7F`, `0x5C`, `0x1F`) are the depth cue
-of each node's fade level `+0x78`. Later opaque terrain in the OT paints over
-the lower part of the band; what remains is a white band along the far ridge,
-most of it under the party HUD.
+**Eight sheets per node.** Both children run move-VM op `0x3C` with a count of `8` after their
+sprite op. It sets the model list's count word to `8`, switches the node to the keyframe-mesh mode
+`+0x5A = 6`, and stores an eight-part keyframe pose behind `+0x4C`. Op `0x3D` gives every part a
+target and the cursor rate `+0xD0 = 0x0C`, which the part tick adds to the blend cursor `+0x22`
+each frame ([move-vm.md](../move-vm.md#keyframe-pose-ops-0x3c--0x3d)). Case 4 points all eight
+slots of the list at the one built quad (`0x8001B08C..0x8001B0B4`) and, at `0x8001B160`, passes a
+`+0x5A == 6` node to the animated renderer `FUN_8001B964` with `+0x4C` as a one-frame clip, so
+slot `i` is the quad translated by part `i`'s blended keyframe. The keyframes are pure X / Z
+translations: the sheets open out from about `+-256` to `+-1280` units either side of the node
+over a puff's life.
 
-**Port.** Both hosts draw the kind-4 list on the overworld
-(`World::active_effect_kind4_draws`), one quad per posed part
-(`engine-effects::effect_sprite_arm::sprite_arm_draws`). The ambient tick runs
-the part tick's motion block (`engine-effects::part_motion`, `FUN_80021DF4`
-`0x800228A0..0x80022B90`), which reproduces the population: six to eight live
-sprite-arm nodes, half of them drifting. Pin:
-`crates/engine-core/tests/overworld_puff_column_disc.rs`. The hosts' other FX
-passes (effect-pool billboards, effect models, summon and stager parts) stay
-off on the overworld - a port gate with no retail counterpart in this
-dispatcher, kept until an overworld state carrying one of them is measured.
+**Packets in the capture.** The walked OT holds 52 page-`0x26` packets: seven nodes with a pose
+block (two more hold none and draw nothing), eight slots each, less four off screen. Their colours
+(`0x7F`, `0x5C`, `0x1F`) are the depth cue of each node's fade level `+0x78`. Later opaque terrain
+in the OT paints over the lower part of the band, so what remains is along the far ridge, most of
+it under the party HUD.
 
-### Case 4 on the overworld: the Genesis Tree's revival rings
+**Port.** Both hosts draw the kind-4 list on the overworld (`World::active_effect_kind4_draws`),
+one quad per posed part (`engine-effects::effect_sprite_arm::sprite_arm_draws`). The ambient tick
+runs the part tick's motion block (`engine-effects::part_motion`, `FUN_80021DF4`
+`0x800228A0..0x80022B90`), which reproduces the population: six to eight live sprite-arm nodes,
+half of them drifting. Pin: `crates/engine-core/tests/overworld_puff_column_disc.rs`. The hosts'
+other FX passes (effect-pool billboards, effect models, summon and stager parts) stay off on the
+overworld. That is a port gate with no retail counterpart in this dispatcher, kept until an
+overworld state carrying one of them is measured.
 
-`map01` `P2[31]` (the tree's revival seen from the overworld) fills the lower
-half of its shot with default-arm nodes ([effect-vm](../effect-vm.md#the-default-arms-draw)).
-The state `map01_tree_revival_cutscene` holds 25 live ones on list
-`_DAT_8007C350`, all mode `0x0001` (shape `0`, the ring laid on the XZ plane,
-texture mode `0`: the fixed `0x7F84` patch), `32` columns, equal inner and
-outer radius, heights `-240` / `-40` - a wall `200` units tall, black at the top
-and `0x605440` at the foot, drawn additive (`0x3E` packets, ABR `1`). Four
-emitters seat one at a point every `81` vsyncs at a steady step
-(stager records `0x3AE` / `0x3CA` / `0x3EE` spawned by `0x350`, and `0x300`'s
-pair round `(12352, 3008)` every `102`), and each wall's radius grows by its
-`+0xC0` / `+0xC2` rate, so the rings spread from the four points across the
-continent; `0x3AE`'s and `0x3CA`'s are open arcs (`+0xC8` phase `16` / `10` of
-`32`). The camera stands inside `0x3CA`'s ring round `(9536, 7744)`, whose wall
-sweeps the frame's foot about seven rows a pass. The node links at its mean
-`SZ` like any mesh part, ahead of the ground cells' `(max SZ >> 5) + 14`
-bucket, so retail paints the wall over the near ridge. The port draws them
+<a id="case-4-on-the-overworld-the-genesis-trees-revival-rings"></a>
+
+### Rings at the Genesis Tree's revival
+
+When the tree is revived, seen from the overworld, rings of light spread from four points across
+the continent. `map01` `P2[31]` draws them with default-arm nodes
+([effect-vm](../effect-vm.md#the-default-arms-draw)).
+
+**Nodes.** The state `map01_tree_revival_cutscene` holds 25 live ones on list `_DAT_8007C350`, all
+mode `0x0001` (shape `0`, the ring laid on the XZ plane, texture mode `0`: the fixed `0x7F84`
+patch), `32` columns, equal inner and outer radius, heights `-240` / `-40`. Each is a wall `200`
+units tall, black at the top and `0x605440` at the foot, drawn additive (`0x3E` packets, ABR `1`).
+
+**Emitters.** Four emitters each spawn one at a point every `81` vsyncs at a steady step (stager
+records `0x3AE` / `0x3CA` / `0x3EE` spawned by `0x350`, and `0x300`'s pair round `(12352, 3008)`
+every `102`), and each wall's radius grows by its `+0xC0` / `+0xC2` rate. `0x3AE`'s and `0x3CA`'s
+are open arcs (`+0xC8` phase `16` / `10` of `32`). The camera is inside `0x3CA`'s ring round
+`(9536, 7744)`, whose wall sweeps the bottom of the frame about seven rows a pass.
+
+**Draw order.** The node links at its mean `SZ` like any mesh part, ahead of the ground cells'
+`(max SZ >> 5) + 14` bucket, so retail paints the wall over the near ridge. The port draws them
 through `World::active_effect_kind4_draws` on both hosts.

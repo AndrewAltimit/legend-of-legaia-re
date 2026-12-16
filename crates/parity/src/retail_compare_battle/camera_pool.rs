@@ -92,6 +92,133 @@ pub(super) fn older_ground_quads(ram: &[u8], ctx: u32) -> Option<Vec<FloorQuad>>
     older.next().is_none().then_some(quads)
 }
 
+/// The on-screen floor corners of each display record's ordering table.
+///
+/// The records name their tables outright (`+0x70`), where the pool walk
+/// ([`prim_pool::find_ot_arrays`]) can miss the one a state was saved over.
+fn record_floor_corners(ram: &[u8]) -> [Vec<(i16, i16)>; 2] {
+    let ot = |i: u32| {
+        game_anchors::u32_at(
+            ram,
+            display_lag::DOUBLE_BUFFER
+                + i * display_lag::DOUBLE_BUFFER_STRIDE
+                + display_lag::DOUBLE_BUFFER_OT,
+        )
+    };
+    // Both tables hold as many buckets: the larger size where they stand that
+    // far apart.
+    let buckets = if ot(0).abs_diff(ot(1)) >= 0x4000 {
+        4096
+    } else {
+        2048
+    };
+    std::array::from_fn(|i| {
+        let start = ot(i as u32);
+        if !in_ram(start) {
+            return Vec::new();
+        }
+        let head = (start - PSX_RAM_KSEG0) as usize + (buckets - 1) * 4;
+        prim_pool::chain_walk(ram, PSX_RAM_KSEG0, head)
+            .into_iter()
+            .filter_map(|c| match c.prim {
+                Prim::PolyGt4 {
+                    verts, clut, tpage, ..
+                } if clut == GROUND_CLUT && tpage == GROUND_TPAGE => Some(verts),
+                _ => None,
+            })
+            .flatten()
+            .filter(|(x, y)| (0..320).contains(x) && (0..240).contains(y))
+            .collect()
+    })
+}
+
+/// The floor corners the pass before the RAM's drew, for
+/// [`floor_hits`]: the on-screen corners of the table beside the one whose
+/// floor lies on the RAM's own camera words to the pixel. `None` unless the
+/// state holds two floor tables and one of them does.
+pub(super) fn older_floor_corners(ram: &[u8], words: &[i32; 9]) -> Option<Vec<(i16, i16)>> {
+    let tables = record_floor_corners(ram);
+    let [a, b] = tables;
+    let live = |t: &Vec<(i16, i16)>| !t.is_empty() && floor_hits(words, t) == t.len();
+    if live(&a) {
+        Some(b)
+    } else if live(&b) {
+        Some(a)
+    } else {
+        None
+    }
+}
+
+/// Whether `pose` drew the floor of the pass before the RAM's, to the last
+/// corner. `None` without that table ([`older_floor_corners`]).
+pub(super) fn on_older_floor(ram: &[u8], pose: &BattleCamPose) -> Option<bool> {
+    let corners = older_floor_corners(ram, &super::walker_tasks::camera_words(ram))?;
+    let w = [
+        pose.pitch as i32,
+        pose.yaw as i32,
+        0,
+        pose.tr[0] as i32,
+        pose.tr[1] as i32,
+        pose.tr[2] as i32,
+        -pose.focus[0] as i32,
+        -pose.focus[1] as i32,
+        -pose.focus[2] as i32,
+    ];
+    Some(!corners.is_empty() && floor_hits(&w, &corners) == corners.len())
+}
+
+/// How many of `corners` a floor drawn under the camera words `w` (the
+/// walker's raw space, [`super::walker_tasks::camera_words`]) holds, in the
+/// emitter's own integers: the grid pass loads the rotation under the `4x`
+/// base, folds the stored focus' low nine bits into the eye trio through
+/// `MVMVA` (`FUN_80026F50`, `0x80027064..0x80027110`) and hands grid-local
+/// corners to `RTPT`, their `VY` `-1` left of the grid's centre line. Under
+/// the words a table was drawn with every one of its corners is held, and one
+/// unit off any of the fold's three words drops one in twenty or more. The
+/// fold is all a floor shows: an eye word and a focus word that move it alike
+/// read alike.
+// REF: FUN_80026F50, FUN_801D02C0
+pub(super) fn floor_hits(w: &[i32; 9], corners: &[(i16, i16)]) -> usize {
+    let held = floor_corners(w);
+    corners.iter().filter(|c| held.contains(c)).count()
+}
+
+/// Every lattice corner the grid pass puts on screen space under `w`.
+pub(super) fn floor_corners(w: &[i32; 9]) -> std::collections::HashSet<(i16, i16)> {
+    const H: u16 = 256;
+    const CENTRE: [i64; 2] = [160, 114];
+    let m = legaia_engine_camera::psx_camera::euler_q12([w[0], w[1], 0]);
+    let turn = |i: usize, v: [i64; 3]| -> i64 {
+        (0..3).map(|j| 4 * i64::from(m[i][j]) * v[j]).sum::<i64>()
+    };
+    let cell = |v: i32| i64::from((v - 0x8000) & 0x1FF);
+    let focus = [cell(w[6]), 0, cell(w[8])];
+    let tr: [i64; 3] =
+        std::array::from_fn(|i| ((i64::from(w[3 + i]) << 12) + turn(i, focus)) >> 12);
+    let mut held = std::collections::HashSet::new();
+    for i in 0..LATTICE_SIDE as i64 {
+        for j in 0..LATTICE_SIDE as i64 {
+            let x = LATTICE_X0 as i64 + i * LATTICE_STEP as i64;
+            let v = [
+                x,
+                if x < 0 { -1 } else { 0 },
+                LATTICE_Z0 as i64 + j * LATTICE_STEP as i64,
+            ];
+            let mac: [i64; 3] = std::array::from_fn(|k| ((tr[k] << 12) + turn(k, v)) >> 12);
+            if mac[2] <= 0 {
+                continue;
+            }
+            let (q, _) = legaia_render_kernels::gte::gte_divide(H, mac[2].min(0xFFFF) as u16);
+            let at = |k: usize| {
+                let ir = mac[k].clamp(-0x8000, 0x7FFF);
+                (((CENTRE[k] << 16) + ir * q) >> 16).clamp(-1024, 1023) as i16
+            };
+            held.insert((at(0), at(1)));
+        }
+    }
+    held
+}
+
 /// [`ground_error`] for the shot retake: how far `pose` stands from the
 /// floor a table drew.
 pub(super) fn floor_fit(pose: &BattleCamPose, quads: &[FloorQuad]) -> f32 {

@@ -1,15 +1,13 @@
 # PCSX-Redux automation
 
-PCSX-Redux ships a Lua scripting API + a breakpoint debugger over the live
-PSX CPU. The `scripts/pcsx-redux/` directory contains closed-loop probes
-that use this combination to answer questions static analysis can't:
-*"what code reads this address?"*, *"when does this RAM region get
-populated?"*, *"what's the dispatch path between two functions?"*.
+PCSX-Redux is a PlayStation emulator with a Lua scripting API and a breakpoint
+debugger. The probes in `scripts/pcsx-redux/` use both to find what static
+analysis cannot: which code reads an address, when a region of RAM is filled, or
+how one function reaches another.
 
-The same shape applies across the catalogue: a Lua autorun script
-loads a save state, arms a set of breakpoints, captures N VSyncs of
-data, and writes a CSV / snapshot file. A wrapper shell script
-launches the emulator headless with the right flags.
+All probes work the same way. A Lua autorun script loads a save state, arms a set of breakpoints,
+captures N VSyncs of data, and writes a CSV or snapshot file. A shell script starts the emulator
+headless with the right flags.
 
 ```mermaid
 flowchart LR
@@ -22,17 +20,24 @@ flowchart LR
     done --> an["probe.py / offline analysis"]
 ```
 
-This page documents the pattern, the harness, and the catalogue. Three traps
-apply to every probe and are worth knowing before reading a result:
+Three problems affect every probe, so check for them before trusting a result:
 
 - **A save state replays the RAM of the disc that booted it.** Disc edits are
   masked until the game re-loads them; verify from a cold boot or a memory-card
-  load ([patched-disc taint](#patched-disc-taint)).
+  load ([patched-disc taint](pcsx-redux-automation/patched-disc.md)).
 - **PCSX-Redux applies a `.ppf` sitting beside the image it is handed**, logging
   only `[+ppf]`. The runner stages the disc to prevent it
-  ([the harness](#the-harness)).
+  ([the harness](pcsx-redux-automation/setup.md)).
 - **Both `-interpreter` and `-debugger` are required** for Lua breakpoints to
   fire ([why PCSX-Redux](#why-pcsx-redux)).
+
+<a id="setup"></a>
+<a id="the-harness"></a>
+<a id="headless-runs"></a>
+<a id="the-probe-pattern"></a>
+<a id="fast-whole-playthrough-capture-two-tier-model"></a>
+<a id="patched-disc-taint"></a>
+<a id="authoring-a-new-probe"></a>
 
 ## Contents
 
@@ -42,7 +47,7 @@ The topic pages under `docs/tooling/pcsx-redux-automation/`:
 |---|---|
 | [Setup, the harness and headless runs](pcsx-redux-automation/setup.md) | Installing the emulator, save-state shapes and the library, the runner script and headless runs. |
 | [The probe pattern](pcsx-redux-automation/probe-pattern.md) | The probe skeleton, call-context capture, write watches, instruction tracing and symbolic addresses. |
-| [Probe traps and the forced-formation probe](pcsx-redux-automation/probe-traps.md) | The things that catch a probe author out and the forced-formation battle probe. |
+| [Common probe errors and the forced-formation probe](pcsx-redux-automation/probe-traps.md) | Errors to avoid when writing a probe, and the forced-formation battle probe. |
 | [Fast whole-playthrough capture](pcsx-redux-automation/two-tier.md) | The two-tier capture model for a whole playthrough. |
 | [Patched-disc taint](pcsx-redux-automation/patched-disc.md) | Patch families in the save-state library, the sibling `.ppf`, verdicts on capture-graded claims and re-shot anchors. |
 | [PCSX-Redux probes: utilities and playthrough coverage](pcsx-redux-automation/catalogue-coverage.md) | The input drivers and utilities, and the playthrough, anchor and story-flag probes. |
@@ -76,31 +81,6 @@ via the [`mednafen-state`](mednafen-automation.md) crate, but its
 runtime debugger is GUI-only; PCSX-Redux is where the breakpoint
 probes run.
 
-## Setup
-
-- [PCSX-Redux automation: setup, the harness and headless runs](pcsx-redux-automation/setup.md) - installing the emulator, save-state shapes and the library, the runner script and headless runs.
-
-## The harness
-
-- [PCSX-Redux automation: setup, the harness and headless runs](pcsx-redux-automation/setup.md) - installing the emulator, save-state shapes and the library, the runner script and headless runs.
-
-## Headless runs
-
-- [PCSX-Redux automation: setup, the harness and headless runs](pcsx-redux-automation/setup.md) - installing the emulator, save-state shapes and the library, the runner script and headless runs.
-
-## The probe pattern
-
-- [PCSX-Redux automation: the probe pattern](pcsx-redux-automation/probe-pattern.md) - the probe skeleton, call-context capture, write watches, instruction tracing and symbolic addresses.
-- [PCSX-Redux automation: probe traps and the forced-formation probe](pcsx-redux-automation/probe-traps.md) - the things that catch a probe author out and the forced-formation battle probe.
-
-## Fast whole-playthrough capture (two-tier model)
-
-- [PCSX-Redux automation: fast whole-playthrough capture](pcsx-redux-automation/two-tier.md) - the two-tier capture model for a whole playthrough.
-
-## Patched-disc taint
-
-- [PCSX-Redux automation: patched-disc taint](pcsx-redux-automation/patched-disc.md) - patch families in the save-state library, the sibling `.ppf`, verdicts on capture-graded claims and re-shot anchors.
-
 ## Catalogue
 
 The committed scripts live in
@@ -119,31 +99,19 @@ is the high-level index.
 
 ### Memory-card capture tier
 
-[`capture_battle_mesh.sh`](../../scripts/pcsx-redux/capture_battle_mesh.sh)
-is the chain for observing what a **patched disc** actually loads: cold
-boot the patched image, load a save from a **memory card**, force the
-battle under test, dump the full 2 MiB of RAM
-(`autorun_battle_mesh_dump.lua`), then decode offline
-(`decode_battle_mesh.py`). Three rules make the tier what it is:
+[`capture_battle_mesh.sh`](../../scripts/pcsx-redux/capture_battle_mesh.sh) shows what a patched
+disc actually loads. It cold-boots the patched image, loads a save from a memory card, forces the
+battle under test, dumps the full 2 MiB of RAM (`autorun_battle_mesh_dump.lua`), and decodes it
+offline (`decode_battle_mesh.py`). It works this way for three reasons:
 
-- **A save state replays stale RAM and masks the disc bytes under test.**
-  Any content the loader builds at load time (battle meshes, staged
-  record rows, rebased modules) arrives from whatever disc the *state*
-  was made against; only a cold path through the loader observes the
-  patched image. This is the savestate RAM-cache trap in probe form.
-- **PCSX-Redux auto-applies a sibling `.ppf`** sitting next to the image
-  it is handed (`cdrom/ppf.cc`: the image path with its extension replaced
-  by `.ppf`), silently bar a `[+ppf]` log token - an unstaged disc
-  directory can test a different image than the one named on the command
-  line. `run_probe.sh` stages every image itself (see
-  [The harness](#the-harness)); a script that launches the emulator
-  directly must stage too, as `capture_battle_mesh.sh` does.
+- **A save state hides the disc bytes under test.** Anything that the loader builds (battle
+  meshes, staged record rows, rebased modules) comes from the disc that the state was made on.
+  Only a load from the disc shows the patched image.
+- **PCSX-Redux applies a `.ppf` beside the image** (`cdrom/ppf.cc`) and logs only `[+ppf]`.
+  `run_probe.sh` stages every image itself (see [The harness](pcsx-redux-automation/setup.md)); a
+  script that starts the emulator directly must do the same, as `capture_battle_mesh.sh` does.
 - **Card selection is env-only** (`LEGAIA_MCD1`/`LEGAIA_MCD2` - see
   [the one-shot wrappers](pcsx-redux-automation/offline-tools.md#one-shot-wrappers) for why `-memcard2` cannot be used).
-
-## Authoring a new probe
-
-- [PCSX-Redux automation: authoring a new probe](pcsx-redux-automation/authoring.md) - declarative `.probe.toml` probes, Lua autoruns and pass-keyed contexts.
 
 ## See also
 

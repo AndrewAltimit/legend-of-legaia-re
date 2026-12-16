@@ -1,6 +1,6 @@
 # Worklist classification
 
-[`port-catalog.py`](port-catalog.md) emits a worklist of addresses that are `dumped` and `documented` but carry no `// PORT:` tag. It counts one row per address - and an address is not the same thing as a portable function. `scripts/ghidra-analysis/classify-worklist.py` sorts every worklist address into a class that says what the row really is, with a one-line mechanical reason, so the worklist reads as work rather than as addresses.
+[`port-catalog.py`](port-catalog.md) emits a worklist of addresses that are `dumped` and `documented` but carry no `// PORT:` tag. It has one row per address, and some addresses are not functions that can be ported. `scripts/ghidra-analysis/classify-worklist.py` sorts every worklist address into a class that says what the row really is, with a one-line mechanical reason, so that only real work remains on the list.
 
 Four things inflate a raw worklist:
 

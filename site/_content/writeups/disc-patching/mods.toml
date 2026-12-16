@@ -1,4 +1,4 @@
-# Master catalog for the "Patching a sealed disc" write-up series.
+# Master catalog for the "Disc patching" write-up series.
 #
 # This file is the single source of truth for the mod -> technique-tier table
 # rendered on writeups/disc-patching/index.html. site/_gen.py reads it and emits

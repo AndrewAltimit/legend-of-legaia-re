@@ -18,10 +18,10 @@ use legaia_engine_camera::projection::BattleCamPose;
 /// `+0x21C` of the capture / defeat fade, `FUN_80050120`'s arm 2.
 const RENDER_FLAG_DEFEAT_FADE: u8 = 2;
 
-/// The body radius a party seat carries at `*(actor[+0x22C]) + 0x58`:
-/// `640` on 212 of the 213 party seats read across the catalogued battle
-/// states (the tint pass's depth-cue half-range is `radius / 2`). A monster
-/// seat's is its record size class `<< 5`.
+/// The body radius a party seat carries at `*(actor[+0x22C]) + 0x58`
+/// (`0x8005151C..0x80051520`; the tint pass's depth-cue half-range is
+/// `radius / 2`). Terra's is `0x400` ([`World::battle_separation_radius`]), a
+/// monster seat's its record size class `<< 5`.
 pub const PARTY_BODY_RADIUS: i16 = 640;
 
 /// The pool slot retail seats a summon creature in (`actor_table[7]`, the
@@ -336,13 +336,14 @@ impl World {
     /// re-colours the per-frame posed mesh, the browser play page re-uploads
     /// the actor's packet-colour stream when [`LimbDimPlan::key`] changes.
     ///
-    /// The colour word is the render node's `+0x74`, which the tint pass
-    /// `FUN_8004A908` packs from the actor's `+0x04` lanes (`>> 2` each). The
-    /// engine's resting `render_color` is `0` where retail's is the neutral
-    /// `0x20080200`, so a zero word reads as neutral here. An active tint is
-    /// the host's per-draw cue on the whole mesh; retail replaces it on a
-    /// dimmed object instead, so a limb dimmed during a tint flash also takes
-    /// the flash in the port.
+    /// The colour word is the render node's `+0x74` as the draw reads it
+    /// (`lw v0,0x9d8(gp)` at `0x80048D6C`, reloaded from `+0x74` per object at
+    /// `0x80048BEC`): the tint pass `FUN_8004A908`'s word, the actor's `+0x04`
+    /// lanes packed `>> 2` on the plain arm, scaled toward the depth cue on a
+    /// far body's arm, inverted on an outdoor stage's, a status colour over
+    /// them; or the grey gate's stamp. [`Self::battle_actor_draw_plan`]'s
+    /// `draw_colour` under the frame's camera. Read off the lanes alone, a
+    /// far rotted limb drew on the plain arm's brighter word.
     pub fn battle_limb_dim_plan(
         &self,
         actor_idx: usize,
@@ -364,14 +365,22 @@ impl World {
             w => w,
         };
         let [r, g, b] = legaia_engine_battle_vm::battle_impact_fx::unpack_actor_state_rgb(word);
-        let colour = u32::from(r) | (u32::from(g) << 8) | (u32::from(b) << 16);
-        LimbDimPlan::resolve(
-            colour,
-            actor_idx as i16,
-            status,
-            table.row(roster_id),
-            object_count,
-        )
+        let lanes = u32::from(r) | (u32::from(g) << 8) | (u32::from(b) << 16);
+        let row = table.row(roster_id);
+        // Which objects dim reads no colour: resolve on the lanes first, so a
+        // body with nothing rotted never pays for its draw plan.
+        LimbDimPlan::resolve(lanes, actor_idx as i16, status, row, object_count)?;
+        let pose = (self.battle.camera.is_some() || self.battle.stage_camera.is_some())
+            .then(|| self.battle_draw_pose());
+        let colour = self
+            .battle_actor_draw_plan(
+                actor_idx,
+                pose.as_ref(),
+                legaia_engine_camera::projection::BATTLE_WORLD_SCALE,
+                self.battle.stage_outdoor,
+            )
+            .map_or(lanes, |p| p.draw_colour & 0x00FF_FFFF);
+        LimbDimPlan::resolve(colour, actor_idx as i16, status, row, object_count)
     }
 
     /// The Rot palette window row of each party CLUT slot (`481 + slot`),
@@ -465,7 +474,14 @@ impl World {
                 let radius = actor.battle.render_radius.unwrap_or(i16::from(size) << 5);
                 (3 + slot as i16, radius, id as u8)
             }
-            None if actor_idx < party_count => (actor_idx as i16, PARTY_BODY_RADIUS, 0),
+            // A module stores over a member's node radius too: PROT 0966's
+            // arm 0 halves the row's beside its scale
+            // (`0x801F6CB4..0x801F6CC4`), and the ground shadow reads it.
+            None if actor_idx < party_count => (
+                actor_idx as i16,
+                self.battle_separation_radius(actor_idx),
+                0,
+            ),
             // The summon creature: retail seats it in pool slot 7, one of the
             // eight bodies the tint pass and the presentation SM walk, so its
             // `+0x21C` arm reaches the pixel like any combatant's - PROT
@@ -608,12 +624,19 @@ impl World {
     /// whose row reads zero, so a battle shatter takes the default spin and
     /// push; a row the Jette hook stages comes out of the field's table
     /// ([`World::shatter_row`]), global as retail's is.
+    ///
+    /// A raised `+0x42` is tested first (`bnez v0,0x80048fd0` at
+    /// `0x80048E84..0x80048EA4`) and takes every object to the table
+    /// renderer, so a body under its clip does not shatter.
     // REF: FUN_80048A08, FUN_80047430
     pub fn battle_actor_shatter(
         &self,
         actor_idx: usize,
     ) -> Option<legaia_render_kernels::shatter::ShatterInput> {
         let b = &self.actors.get(actor_idx)?.battle;
+        if b.floor_clip {
+            return None;
+        }
         let row = b
             .shatter_row
             .map_or_else(Default::default, |id| self.shatter_row(id));
@@ -851,6 +874,20 @@ mod tests {
         assert_eq!(plan.far, [0x20, 0x20, 0x40]);
     }
 
+    /// The Rot override dims the node's `+0x74` as the tint pass left it
+    /// (`0x80048BEC`, `0x80048D6C`), not the lanes: a Venom colour stamped
+    /// over the lanes is what a rotted limb quarters.
+    #[test]
+    fn a_rotted_limb_dims_the_tint_pass_word() {
+        let mut world = world_with_table();
+        world.battle.status_effects.apply(0, StatusKind::Rot);
+        world.battle.status_effects.set_rot_limb(0, 1);
+        world.battle.status_effects.apply(0, StatusKind::Venom);
+        let plan = world.battle_limb_dim_plan(0, 12).expect("rotted limb");
+        // Venom's 0xFF2020 -> R/G quartered, B halved.
+        assert_eq!(plan.far, [0x08, 0x08, 0x7F]);
+    }
+
     #[test]
     fn the_row_follows_the_roster_id_not_the_seat() {
         let mut world = world_with_table();
@@ -922,6 +959,25 @@ mod tests {
             .expect("the +0x1BA word reaches the plan");
         assert_eq!(s.word, 0x100, "battle rows read zero: default spin + push");
         assert_eq!(shattering.nclip_mode(), 0);
+        // A raised `+0x42` is tested ahead of the word: the table renderer.
+        world.actors[0].battle.floor_clip = true;
+        assert!(world.battle_actor_shatter(0).is_none());
+    }
+
+    /// A module's store over a member's node radius `+0x58` (PROT 0966's arm
+    /// 0 halves the row's) is the radius the plan, and with it the ground
+    /// shadow and the distance fade, reads.
+    #[test]
+    fn a_members_stored_node_radius_reaches_the_plan() {
+        let mut world = battle_world();
+        let radius = |w: &World| {
+            w.battle_actor_draw_plan(0, Some(&pose(4000.0)), 4.0, false)
+                .expect("party seat")
+                .radius
+        };
+        assert_eq!(radius(&world), PARTY_BODY_RADIUS);
+        world.actors[0].battle.render_radius = Some(PARTY_BODY_RADIUS / 2);
+        assert_eq!(radius(&world), PARTY_BODY_RADIUS / 2);
     }
 
     /// The hide is the zero colour word under the raised `0xFF`, not the

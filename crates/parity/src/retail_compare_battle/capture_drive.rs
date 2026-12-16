@@ -410,7 +410,15 @@ impl RetailBattle {
             && self.action_state == 0x70
             && self.queued_action == 0x70
             && (1..=4).contains(&self.module_phase);
-        strike || scythe_sweep || terror_drift || self.walk_entry_chained()
+        // A pose the pool's own tasks chain back to, walked on to the floor
+        // the pass after it drew, is the RAM's whatever armed its shot
+        // (`noa_levelup_banner`: the results table re-armed every pass, TR
+        // `(949, 1844)` where the replay's own glide stood `(946, 1840)`).
+        strike
+            || scythe_sweep
+            || terror_drift
+            || self.walk_entry_chained()
+            || self.displayed_cam_proven
     }
 
     /// A walk-in body's capture ([`Self::walk_entry_displayed`]) whose
@@ -1230,8 +1238,44 @@ impl RetailBattle {
         &self,
     ) -> Vec<legaia_engine_capture::ground_snap::GroundSnap> {
         let mut seats = self.displayed_attacker_seats();
+        self.face_displayed_attacker(&mut seats);
         seats.extend(self.displayed_target_seat());
         seats
+    }
+
+    /// Turn the striking seat onto the heading the displayed frame drew it on
+    /// ([`RetailBattle::displayed_loop_heading`]), on the seat `seats` holds
+    /// for it or on one of its own where it stood still.
+    fn face_displayed_attacker(
+        &self,
+        seats: &mut Vec<legaia_engine_capture::ground_snap::GroundSnap>,
+    ) {
+        let pool = usize::from(self.active_actor);
+        let Some(heading) = self.displayed_loop_heading else {
+            return;
+        };
+        if let Some(s) = seats.first_mut() {
+            s.facing = Some(heading);
+            return;
+        }
+        let pc = self.party_count.clamp(1, 3);
+        let slot = if pool < 3 {
+            pool as u8
+        } else {
+            pc + (pool - 3) as u8
+        };
+        let turned = self.facing.get(pool).copied().flatten() != Some(heading);
+        if let Some(Some(at)) = self.displayed_ground.get(pool)
+            && turned
+        {
+            seats.push(legaia_engine_capture::ground_snap::GroundSnap {
+                slot,
+                x: at[0],
+                z: at[1],
+                facing: Some(heading),
+                body: None,
+            });
+        }
     }
 
     /// The struck body of an attack in its strike loop, on the displayed
@@ -1346,6 +1390,12 @@ impl RetailBattle {
     /// `(14, -8)` a pass and draws at ring slot 2's `(505, -26)` where the
     /// RAM holds `(533, -42)`.
     ///
+    /// A countdown that ran out inside the lag moved them as far: the rings
+    /// of `player_steal_skeleton_pre`'s second skeleton read `(56, -622)`,
+    /// `(56, -622)`, `(44, -611)` under a spent countdown, and the screen
+    /// shows the last of them. So through the melee states the ring alone
+    /// says who moved.
+    ///
     /// The ghost bits stay the ones derived on the RAM's ground: the pass
     /// that drew the displayed frame derived its bits on the poses a pass
     /// older still, and on the RAM's ground the engine's test agrees with
@@ -1355,7 +1405,14 @@ impl RetailBattle {
     pub fn engine_image_displayed_bystanders(
         &self,
     ) -> Vec<legaia_engine_capture::ground_snap::GroundSnap> {
-        if self.make_way_countdown <= 0 {
+        let melee = matches!(
+            self.seed_plan(),
+            SeedPlan::Action {
+                state: 0x14..=0x20,
+                ..
+            }
+        );
+        if self.make_way_countdown <= 0 && !melee {
             return Vec::new();
         }
         let pc = usize::from(self.party_count.clamp(1, 3));

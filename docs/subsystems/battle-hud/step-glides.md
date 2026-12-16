@@ -2,37 +2,43 @@
 
 Part of [the battle HUD and screen chrome](../battle-hud.md): each stepper step's glide, the flow byte, the film against retail and the closing glides.
 
-## Every step's glide
+<a id="every-steps-glide"></a>
 
-Every pair of every step runs the same way, so the table is the whole of the
-command HUD's motion. `FUN_801D8DE8(record, mode)` raises the record's text
-actor on seat A for mode bit 0 clear and on seat B for bit 0 set, both at
-`y - 2` (`0x801D92E0..0x801D93DC`), and unless bit 1 is set registers a glide
-to the other seat with `FUN_801DB7B0(slot, ctx[+0x1C], ctx[+0x1B], x, y - 2)`.
-`FUN_801D9BBC` then moves it `start + (target - start) * elapsed / total` a
-pass, `elapsed` growing by the frame step `*(0x1F800393)`
-(`0x801D9C14..0x801D9C28`), and snaps it onto the target on the pass whose
-remaining frames are within the step. A record not in the step's list is gone
-at once when the step's `anim` byte is `1` or `3` (the handle reset
-`FUN_801D99BC`).
+## Glides per step
 
-Which seat is on screen is per record, so the table below sorts each glide by
-where it goes: **In** rises on an off-screen seat and lands on screen, **Out**
-goes from where it stands to an off-screen seat, **Moves** goes between two
-on-screen seats, **Snap** is raised with no glide (mode bit 1). Records by id:
-`00`-`05` the round prompt's `Begin` / `Run` and their tab and exit twins,
-`06` / `4E` / `4F` the roster panels, `07` the active-actor bar, `08`-`0B` the
-ring's Item / Attack / magic / Spirit arms, `0C`-`0E` the chosen arm on the
-breadcrumb trail, `0F` the arts entry's AP bar, `10`-`15` the flee and commit
-confirm chips and their exit twins, `16`-`19` the item and magic windows
-(list, description), `1A` the plaque behind the tab, `1B`-`1E` the arts
-entry's direction chips, `1F` / `64` the magic window's `MP` / `Lv` tabs, `29`
-/ `2A` the target plaque and its outgoing twin, `2B`-`2D` the commit log's
-rows, `32` / `33` / `3B` / `3C` the target steps' name plates, `34` / `53` /
-`58` the bar's, the plate's and the magic arm's Spirit twins, `3F` / `40` the
-lone tab's exit twins, `52` the AP plate, `54` / `55` the attack-mode
-prompt's `Command` / `Auto` and `56` / `57` their gold twins (the pressed
-chip leaves on its twin).
+Every step of the command menu raises, moves and removes its HUD records by the same rule. `FUN_801D8DE8(record, mode)` raises the record's text actor on seat A for mode bit 0 clear and on seat B for bit 0 set, both at `y - 2` (`0x801D92E0..0x801D93DC`). Unless bit 1 is set, it registers a glide to the other seat with `FUN_801DB7B0(slot, ctx[+0x1C], ctx[+0x1B], x, y - 2)`.
+
+`FUN_801D9BBC` then moves it `start + (target - start) * elapsed / total` a pass, `elapsed` growing by the frame step `*(0x1F800393)` (`0x801D9C14..0x801D9C28`), and snaps it onto the target on the pass whose remaining frames are within the step. A record not in the step's list is removed at once when the step's `anim` byte is `1` or `3` (the handle reset `FUN_801D99BC`).
+
+Which seat is on screen depends on the record, so the table below sorts each glide by where it goes:
+
+- **In** rises on an off-screen seat and lands on screen.
+- **Out** goes from its current position to an off-screen seat.
+- **Moves** goes between two on-screen seats.
+- **Snap** is raised with no glide (mode bit 1).
+
+The records by id:
+
+| Id | Record |
+|---|---|
+| `00`-`05` | The round prompt's `Begin` / `Run` and their tab and exit twins |
+| `06` / `4E` / `4F` | The roster panels |
+| `07` | The active-actor bar |
+| `08`-`0B` | The ring's Item / Attack / magic / Spirit arms |
+| `0C`-`0E` | The chosen arm on the breadcrumb trail |
+| `0F` / `52` | The arts entry's AP bar / the AP plate |
+| `10`-`15` | The flee and commit confirm chips and their exit twins |
+| `16`-`19` | The item and magic windows (list, description) |
+| `1A` | The plaque behind the tab |
+| `1B`-`1E` | The arts entry's direction chips |
+| `1F` / `64` | The magic window's `MP` / `Lv` tabs |
+| `29` / `2A` | The target plaque and its outgoing twin |
+| `2B`-`2D` | The commit log's rows |
+| `32` / `33` / `3B` / `3C` | The target steps' name plates |
+| `34` / `53` / `58` | The bar's, the plate's and the magic arm's Spirit twins |
+| `3F` / `40` | The lone tab's exit twins |
+| `54` / `55` | The attack-mode prompt's `Command` / `Auto` |
+| `56` / `57` | Their gold twins (the pressed chip leaves on its twin) |
 
 | Step | Edge | In | Out | Moves | Snap |
 |---|---|---|---|---|---|
@@ -92,13 +98,7 @@ The edges are read off each arm's `li a0,<step>` / `jal 0x801D388C` in
 `0x0B` is the arts entry's own presses and holds nothing; steps `0x0D`,
 `0x14` and `0x18` are cursor steps on a surface already up.
 
-A step's case code can re-seat a record before the shared tail spawns it,
-and then the static seats are not the motion: the breadcrumb chips land at
-`width(name) + 0x54` (`0x801D3968..0x801D39AC`), the arts chips are seated by
-their cost ([the arts entry](../arts-command-gauge.md)), the commit log's rows
-by their member, and the target steps' name plates by the name. The second
-argument of `FUN_801D388C` picks the battle camera's case
-(`0x801D41C0..0x801D43B0`), not anything the HUD draws.
+Some records are moved by the step's own case code before the shared tail spawns them, so the static seats do not give their motion. The breadcrumb chips land at `width(name) + 0x54` (`0x801D3968..0x801D39AC`), the arts chips are placed by their cost ([the arts entry](../arts-command-gauge.md)), the commit log's rows by their member, and the target steps' name plates by the name. The second argument of `FUN_801D388C` picks the battle camera's case (`0x801D41C0..0x801D43B0`), not anything the HUD draws.
 
 Every glide runs on the battle pass: `elapsed` takes the frame step on each
 pass and a pass spans that many vsyncs, so the sixteen-frame glide lasts
@@ -107,36 +107,13 @@ sixteen vsyncs at any cadence and draws only retail's pass positions.
 Grade: `disassembly` (the spawner, the stepper and the call sites) and
 differential (below).
 
-Port: `engine-battle::battle_hud_state::SUBDRAW_TABLE` and `PLACEMENT_SEATS`
-carry the table and the seats (`engine-scene`'s `battle_hud_subdraw_disc`
-pins both against the disc and the SCUS image), `record_motion` /
-`RecordMotion::at` the spawner's seat pick and the stepper's arithmetic.
-`BattleState::start_surface_glide` names the step beside the surface hold -
-`set_battle_flow` on every flow edge, the commit arms for the steps that do
-not move the byte (`0x0E`, `0x11`, `0x15`, `0x10`, and `0x20` / `0x22` /
-`0x23` into the confirm) - and the hold's own clock is the glide's.
-`engine-battle-hud::surface_record_offset` answers where any record stands
-this frame, which the shared builders draw: the bar, the panels, the AP
-plate, the tab plaque, every chip cluster, the cluster a step sends off
-(`battle_leaving_command_chips`), the trail's third tab
-(`battle_third_tab_glide`), the item and magic windows and their tabs
-(`engine-screens::battle_item_window_slide`), the arts entry's AP bar, and
-the entry an abort closed (`World::arts_input_closing_view`, steps `0xA` /
-`0x2F`). The glide moves no press: the hold it shares is the one the port
-already kept.
+**Port.** `engine-battle::battle_hud_state::SUBDRAW_TABLE` and `PLACEMENT_SEATS` carry the table and the seats (`engine-scene`'s `battle_hud_subdraw_disc` pins both against the disc and the SCUS image). `record_motion` / `RecordMotion::at` carry the spawner's seat pick and the stepper's arithmetic. `BattleState::start_surface_glide` names the step beside the surface hold: `set_battle_flow` on every flow edge, and the commit arms for the steps that do not change the byte (`0x0E`, `0x11`, `0x15`, `0x10`, and `0x20` / `0x22` / `0x23` into the confirm). The hold's own clock is the glide's.
 
-The differential `arts_entry_build::every_steps_records_glide_as_the_port_moves_them`
-runs each step whole through the tail with the spawner and the glide
-registration live, then the stepper pass by pass at frame step `1`: every
-record of all fifty steps matches `record_motion` on all seventeen passes, and
-the HUD's read off a stepped `BattleState` matches retail's actor on every pass
-for every record not re-seated at its spawn end. Steps `0x21` and `0x24` walk
-the member cursor back a member (`FUN_801D32BC(1)`: the previous seat with HP
-`+0x14C` and no `+0x16E & 0xF84` status, `ctx[+0x1F] - 1`) and raise the
-logged members' launched rows (`0x2E + i` for `i < 3 * ctx[+0x1F]`,
-`0x801D5570` / `0x801D56A0`), so the differential seats two members logged and
-the cursor on the third; on a zeroed context the walk leaves the count at
-`0xFF` and the raise runs into records the SCUS image never initialises.
+`engine-battle-hud::surface_record_offset` gives any record's position this frame, which the shared builders draw: the bar, the panels, the AP plate, the tab plaque, every chip cluster, the cluster a step sends off (`battle_leaving_command_chips`), the trail's third tab (`battle_third_tab_glide`), the item and magic windows and their tabs (`engine-screens::battle_item_window_slide`), the arts entry's AP bar, and the entry an abort closed (`World::arts_input_closing_view`, steps `0xA` / `0x2F`). The glide changes no input timing, because it shares the hold the port already kept.
+
+**Check against retail.** The differential `arts_entry_build::every_steps_records_glide_as_the_port_moves_them` runs each step whole through the tail with the spawner and the glide registration live, then the stepper pass by pass at frame step `1`. Every record of all fifty steps matches `record_motion` on all seventeen passes, and the HUD's read off a stepped `BattleState` matches retail's actor on every pass for every record not moved at its spawn end.
+
+Steps `0x21` and `0x24` walk the member cursor back a member (`FUN_801D32BC(1)`: the previous seat with HP `+0x14C` and no `+0x16E & 0xF84` status, `ctx[+0x1F] - 1`) and raise the logged members' launched rows (`0x2E + i` for `i < 3 * ctx[+0x1F]`, `0x801D5570` / `0x801D56A0`). The differential therefore sets two members logged and the cursor on the third. On a zeroed context the walk leaves the count at `0xFF` and the raise runs into records the SCUS image never initialises.
 
 The case code re-seats these records before the tail spawns them, and the
 port draws each from the same seats:
@@ -175,64 +152,33 @@ PCSX-Redux film of `gaza2_card_first_menu` (Right, Cross, then Circle under
 Not drawn as retail yet: the logged members' launched rows steps `0x21` /
 `0x24` raise (`0x2E..`) are the commit log's own launch.
 
-## The leaving arm stores the flow byte on its own pass
+## Flow byte on leaving a step
 
-Every arm that leaves a command surface for the ring or the attack-mode
-prompt stores `ctx[+0x06]` and runs its sub-draw step in one go: the target
-cursor's commit walking on to the next member (step `0x0E`), the item and
-magic windows' cancels (`6` / `8`), the arts entry's empty cancel (`0xA` /
-`0x2F`). The step's records spawn at `elapsed = 0` on that pass, the stepper
-moves them from the next, and the menu SM reads no press until they land.
+<a id="the-leaving-arm-stores-the-flow-byte-on-its-own-pass"></a>
 
-The empty cancel's target is the option word's: under `Select`
-(`_DAT_800846C4 == 0`) it stores the attack-mode prompt `0x78` and runs step
-`0x2F`, under `Automatic` / `Command` the ring `0x28` and step `0xA`
-(`0x801D2178..0x801D21AC`).
+Every arm that leaves a command surface for the ring or the attack-mode prompt stores `ctx[+0x06]` and runs its sub-draw step on the same pass: the target cursor's commit moving on to the next member (step `0x0E`), the item and magic windows' cancels (`6` / `8`), the arts entry's empty cancel (`0xA` / `0x2F`). The step's records spawn at `elapsed = 0` on that pass, the stepper moves them from the next, and the menu SM reads no press until they land.
 
-Port: `World::return_to_battle_command` reopens the surface and records the
-edge where the arm runs. Left to the ring's next tick, the edge after a commit
-fell on the first pass after the commit's own glide landed, where it ran a
-second step (`0x31`, the cursor's cancel): the next member's ring slid in
-twice and the pad stayed held sixteen vsyncs more. Grade `disassembly`.
+The empty cancel's target depends on the option word. Under `Select` (`_DAT_800846C4 == 0`) it stores the attack-mode prompt `0x78` and runs step `0x2F`. Under `Automatic` / `Command` it stores the ring `0x28` and runs step `0xA` (`0x801D2178..0x801D21AC`).
 
-## A film against retail
+Port: `World::return_to_battle_command` reopens the surface and records the change where the arm runs. Left to the ring's next tick, the change after a commit would fall on the first pass after the commit's own glide landed and run a second step (`0x31`, the cursor's cancel), so the next member's ring would slide in twice and the pad stay held sixteen vsyncs more. Grade `disassembly`.
 
-`autorun_hud_glide_film.lua` drives a battle state from a pad schedule and
-writes, each vsync, the flow byte, the frame step and every live glide record
-(`ctx[+0x11B4 + 0xC*k]`: total, elapsed, target, start; the actor at
-`ctx[+0x1074 + 4*k]` and its drawn seat) beside a screenshot; `play-window`'s
-sweep writes the engine's step and glide clock beside each frame under
-`LEGAIA_DIAG_HUD_GLIDE=1`. A film of `gaza2_card_first_menu` through the ring,
-the item window and back, the attack prompt, the arts entry and its cancel,
-`Auto`'s cursor and back, the magic window, its all-allies target and back
-and the window back to the ring, each element tracked by template in both
-films and paired by elapsed, puts every tracked element where retail's stands
-at each elapsed both films reach.
+<a id="a-film-against-retail"></a>
 
-Two differences are the frame's, not the HUD's. Retail passes at step `3`
-there and the port's frame-cost model at `2`, so the films share every second
-or third position. And retail displays the frame it built two passes earlier:
-its frame at vsync `v` shows the glide table of `v - 6`, where the port draws
-the tick it ran, so retail's motion shows six vsyncs later on screen.
+## Film comparison
 
-## The closing glides and the round boundary
+A film of the whole command menu puts every tracked element at retail's position at each elapsed value both films reach. The film is `gaza2_card_first_menu` through the ring, the item window and back, the attack prompt, the arts entry and its cancel, `Auto`'s cursor and back, the magic window, its all-allies target and back, and the window back to the ring. Each element is tracked by template in both films and paired by elapsed.
 
-The menu SM runs on every battle pass, ahead of the action SM: the frame
-driver calls `FUN_801D0748` at `0x80047014` and then, while the flow byte
-reads `0xFF`, `FUN_801E295C` at `0x80047048`. So the stepper walks the Done
-band's closing glides through the action phase like any other record, and
-its gate holds the flow byte's dispatch there as well; what that dispatch is
-at a round's end is the next round's `0x14`.
+`autorun_hud_glide_film.lua` drives a battle state from a pad schedule and writes, each vsync, the flow byte, the frame step and every live glide record (`ctx[+0x11B4 + 0xC*k]`: total, elapsed, target, start; the actor at `ctx[+0x1074 + 4*k]` and its drawn seat) beside a screenshot. `play-window`'s sweep writes the engine's step and glide clock beside each frame under `LEGAIA_DIAG_HUD_GLIDE=1`.
 
-The teardown launches the closing glides on the first `0x51` pass that
-leaves the countdown `ctx[+0x6D8]` under `0xC` (`0x801E6154`), and the band
-exits on the first pass that leaves it negative (`0x801E60F0`). Both counts
-fall by the frame step on the same passes the stepper adds it to the glides'
-`elapsed`, and the hand-off to `0x14` takes two more passes (`0x5A` stores
-`0xFF`, whose arm stores `0x14`). So the sixteen-vsync glides snap within a
-pass of the `0xFF` pass, and the stepper returns non-zero on the pass a
-record snaps on: when that is the flow byte's first pass at `0x14`, the gate
-skips it and `0x14` dispatches a pass later.
+Two differences come from the frame timing, not the HUD. Retail passes at step `3` there and the port's frame-cost model at `2`, so the films share every second or third position. Retail also displays the frame it built two passes earlier: its frame at vsync `v` shows the glide table of `v - 6`, where the port draws the tick it ran, so retail's motion shows six vsyncs later on screen.
+
+<a id="the-closing-glides-and-the-round-boundary"></a>
+
+## Closing glides and the round boundary
+
+The next round can start a pass late because the last action's closing glides are still landing. The menu SM runs on every battle pass, ahead of the action SM: the frame driver calls `FUN_801D0748` at `0x80047014` and then, while the flow byte reads `0xFF`, `FUN_801E295C` at `0x80047048`. The stepper therefore moves the Done band's closing glides through the action phase like any other record, and its gate also holds the next round's `0x14` dispatch.
+
+The teardown starts the closing glides on the first `0x51` pass that leaves the countdown `ctx[+0x6D8]` under `0xC` (`0x801E6154`), and the band exits on the first pass that leaves it negative (`0x801E60F0`). Both counts fall by the frame step on the same passes the stepper adds it to the glides' `elapsed`, and the change to `0x14` takes two more passes (`0x5A` stores `0xFF`, whose arm stores `0x14`). The sixteen-vsync glides therefore land within a pass of the `0xFF` pass, and the stepper returns non-zero on the pass a record lands. When that is the flow byte's first pass at `0x14`, the gate skips it and `0x14` dispatches a pass later:
 
 | Recording | Cadence over the band | `0x14` |
 |---|---|---|
@@ -240,34 +186,10 @@ skips it and `0x14` dispatches a pass later.
 | `chitei2_kemaro_v2_pre_lava_breath` | `3` from the launch, `2` from the exit | the glides snap on `0x14`'s first pass (return `1`), which the gate skips; `0x14` dispatches a pass later |
 | `battle_kor_spoon_strike` (a full party) | `3` throughout | `0x14` dispatches on its first pass (`autorun_cast_sequence.lua`'s flow log: `0x5A`, `0xFF`, `0x14`, `0x1E` three vsyncs apart) |
 
-The first two read off `autorun_round_boundary_hold.lua` (one row per pass
-at `0x801D0B34`, the dispatch at `0x801D0C84` and the action SM's entry);
-all three are battles with no stage module. The level-up banner's press skip
-(`0x801E6078..0x801E60B4`, the countdown snapped to `-1`) exits on the
-launching pass itself, so a press there holds the next round's `0x14` for
-the glides' remaining passes: `ceil(16 / step) - 2` of them.
+The first two read off `autorun_round_boundary_hold.lua` (one row per pass at `0x801D0B34`, the dispatch at `0x801D0C84` and the action SM's entry); all three are battles with no stage module. The level-up banner's press skip (`0x801E6078..0x801E60B4`, the countdown set to `-1`) exits on the launching pass itself, so a press there holds the next round's `0x14` for the glides' remaining passes: `ceil(16 / step) - 2` of them.
 
-Between the teardown and the next action's seed the band holds no actor
-plaque: the teardown's list wipe (`FUN_801D99BC` at `0x801E6170`) leaves
-only the closing glides it re-spawns, and the next seed raises `0x44` from
-the top edge (`FUN_801E6D84`). The port keeps the wipe
-(`BattleState::action_hud_wiped`) until that raise, and the plaque draws
-nothing under it once its closing glide has landed
-(`legaia_engine_battle_hud::battle_active_actor`), as the move label does.
-The readout bar (record 7) follows the same wipe
-(`battle_readout_bar_slot`). On an item turn it names the member in `ctx[+0x20]`, the
-item's target, and a Fury Boost raises the AP bar and plate (`0x0F` / `0x52`) over that
-target in its place ([state `0x3E`](../battle-action/states-spirit-run.md#state-0x3e---spirit---fire)). A retail recording across a turn handoff
-(map01's Gobu Gobu strike into Evil Fly's turn, every vsync) holds it so:
-the plaque slides out over twelve vsyncs, the band shows no plaque for
-twelve more (`0x0A`, the seed `0x0C`, `0x14`, `0x19`), and the next plaque
-slides in from above; the bar slides out, is absent for four vsyncs, and
-rises again.
+**Plaque and bar between actions.** Between the teardown and the next action's seed the band holds no actor plaque. The teardown's list wipe (`FUN_801D99BC` at `0x801E6170`) leaves only the closing glides it spawns, and the next seed raises `0x44` from the top edge (`FUN_801E6D84`). The readout bar (record 7) follows the same wipe. On an item turn it names the member in `ctx[+0x20]`, the item's target, and a Fury Boost raises the AP bar and plate (`0x0F` / `0x52`) over that target in its place ([state `0x3E`](../battle-action/states-spirit-run.md#state-0x3e---spirit---fire)).
 
-Port: the stepper counts the closing launch in its return
-(`BattleState::step_action_plate_glides`), and
-`BattleState::step_pass_glide_gate` reads the gate on the pass grid - a
-pass is gated when a glide was in flight as the last pass ended, and a
-staged battle spends the next ungated pass on the latch. The round boundary
-(`RoundFlow::boundary_hold`) holds its last pass, the `0x14` dispatch,
-while that gate is shut.
+A retail recording across a turn change (map01's Gobu Gobu strike into Evil Fly's turn, every vsync) agrees. The plaque slides out over twelve vsyncs, the band shows no plaque for twelve more (`0x0A`, the seed `0x0C`, `0x14`, `0x19`), and the next plaque slides in from above. The bar slides out, is absent for four vsyncs, and rises again.
+
+**Port.** The wipe is `BattleState::action_hud_wiped`, kept until the next raise. Under it the plaque draws nothing once its closing glide has landed (`legaia_engine_battle_hud::battle_active_actor`), as the move label does, and the bar follows it (`battle_readout_bar_slot`). The stepper counts the closing launch in its return (`BattleState::step_action_plate_glides`). `BattleState::step_pass_glide_gate` reads the gate on the pass grid: a pass is gated when a glide was in flight as the last pass ended, and a staged battle uses the next ungated pass on the latch. The round boundary (`RoundFlow::boundary_hold`) holds its last pass, the `0x14` dispatch, while that gate is shut.

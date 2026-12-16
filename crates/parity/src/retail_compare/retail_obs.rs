@@ -364,6 +364,15 @@ pub struct RetailObs {
     /// The live ambient parts' move-VM program words ([`retail_part_vm`]),
     /// which the walk film seats so the parts' waits run in retail's phase.
     pub part_vm: Vec<legaia_engine_core::world::ambient::AmbientVmSeed>,
+    /// A battle state's field ambient parts as the battle parked them
+    /// ([`retail_stashed_part_vm`]), handed to the child as
+    /// `LEGAIA_DIAG_RETURN_PART_VM` and seated on the field's first frame
+    /// after the return.
+    pub return_part_vm: Vec<legaia_engine_core::world::ambient::AmbientVmSeed>,
+    /// A battle state's field placements as the battle parked them
+    /// ([`retail_stashed_streams`]), handed to the child as
+    /// `LEGAIA_DIAG_RETURN_STREAMS` beside [`Self::return_part_vm`].
+    pub return_streams: Vec<RetailAmbientStream>,
     /// The live positional sound emitters ([`retail_emitters`]), which an
     /// audio seed spawns where the engine's history did not
     /// ([`seat_missing_emitters`]).
@@ -820,6 +829,8 @@ impl RetailObs {
             } else {
                 Vec::new()
             },
+            return_part_vm: Vec::new(),
+            return_streams: Vec::new(),
             emitters: if matches!(class, StateClass::Field | StateClass::WorldMap) {
                 retail_emitters(ram)
             } else {
@@ -1279,6 +1290,14 @@ impl RetailObs {
     /// count is time since the effect was seated - for the Mystic Shield's
     /// page scroller (`0x80078720`), an earlier turn the replay never runs.
     pub(super) fn seat_scroll_rects(&mut self, ram: &[u8], vram: Option<&[u8]>) {
+        // The field the battle returns to keeps its ambient parts parked in
+        // VRAM ([`retail_stashed_part_vm`]).
+        if let Some(v) = vram
+            && self.class == StateClass::Battle
+        {
+            self.return_part_vm = retail_stashed_part_vm(ram, v);
+            self.return_streams = retail_stashed_streams(ram, v);
+        }
         if let Some(v) = vram
             && self.class == StateClass::Battle
         {

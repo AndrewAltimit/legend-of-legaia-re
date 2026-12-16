@@ -1285,6 +1285,25 @@ impl World {
         a.move_state.world_z = a.move_state.world_z.wrapping_add(dz as i16);
     }
 
+    /// Commit the byte staged on `slot` under the `+0x1DC` bump: bit 0 cuts
+    /// the playing clip at once, a one-shot parked on its last frame included
+    /// (Lu's `0x0E` holds there until PROT 0960's arm 4 stages `0x0C` over
+    /// it), and the cut steps the body by the outgoing entry's pro-rated
+    /// `+0x0E` ([`Self::outgoing_clip_cut`]).
+    // PORT: FUN_80047430 (`0x800478EC..0x80047A40`, the bit-0 cut)
+    pub(in crate::world) fn commit_bumped_clip(&mut self, slot: usize) {
+        let cut = self.outgoing_clip_cut(slot);
+        let commits = |w: &Self| w.actors.get(slot).map(|a| a.battle_clip_commits);
+        let before = commits(self);
+        self.commit_staged_battle_anim(slot);
+        if commits(self) == before {
+            self.commit_staged_battle_anim_at_boundary(slot);
+        }
+        if commits(self) != before {
+            self.step_clip_cut(slot, cut);
+        }
+    }
+
     /// The Mystic Shield's tail (`0x801EEB60..0x801EEBEC`), on every swing the
     /// shield was up for, blocked or broken. It stores a root speed of `-4`
     /// into the first entry of monster record 0's clip table - `lw v0,

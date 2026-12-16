@@ -62,7 +62,9 @@ graph LR
 
 Under `SceneMode::Menu` the effect pool and the move-VM pass are skipped as well: retail's CARD mode runs no master frame driver, so nothing on the actor lists advances while the pause menu owns the frame (`legaia_engine_mode::mode::runs_master_frame_driver`).
 
-## How `World` is laid out
+<a id="how-world-is-laid-out"></a>
+
+## Layout of `World`
 
 `World` keeps the VM contexts, the actor table and the scene-flow latches as direct fields. Everything else is one plain-data sub-struct per subsystem, reached as `world.<group>.<field>` (`world.party.money`, `world.battle.command`):
 
@@ -110,5 +112,5 @@ The Baka Fighter cabinet's floor is `1`, and its step is the law over each frame
 - **Deterministic gameplay.** RNG is seeded from a known value and the simulation ticks on a fixed timestep; the same input file produces bit-identical state traces.
 - **Fixed-timestep tick, display-rate render.** The window presents with `wgpu::PresentMode::AutoVsync`; `SimStepper` keeps game logic at 60 Hz whatever the display refresh.
 - **Mockable I/O.** The disc read path is abstracted behind `psx_iso::raw::RawDisc`, so tests run without a disc.
-- **Quirks are preserved in the faithful mode, fixable outside it.** Quirky damage rounding and oddly-timed cutscenes are replicated where the oracles measure. Changing them lands as a toggle over the faithful path, never a silent edit to it.
-- **Behaviour is tested against runtime captures.** Inputs, RNG and frame outputs captured from the original replay through the engine and diff against it.
+- Quirks are preserved in the faithful mode, fixable outside it. Quirky damage rounding and oddly-timed cutscenes are replicated where the oracles measure. Changing them lands as a toggle over the faithful path, never a silent edit to it.
+- Behaviour is tested against runtime captures. Inputs, RNG and frame outputs captured from the original replay through the engine and diff against it.

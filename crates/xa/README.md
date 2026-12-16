@@ -56,8 +56,8 @@ Legaia's `.XA` files are standard CD-XA Mode 2 Form 2 streams that
 multiplex up to 8 audio channels per file at the sector level. The
 existing `extracted/XA/*.XA` files came out of `legaia-extract`
 reading sectors as Form 1 (2048 user-data bytes per sector), which
-silently dropped 276 bytes of audio per sector AND collapsed every
-channel of the stream into a single shuffled byte sequence.
+dropped 276 bytes of audio per sector and merged every channel of
+the stream into one interleaved byte sequence.
 
 The fix lives in `psx_xa::demux`: read raw 2352-byte sectors,
 parse each subheader, filter to `AUDIO + FORM2`, group by

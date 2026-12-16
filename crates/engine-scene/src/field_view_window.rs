@@ -173,19 +173,114 @@ pub fn overworld_view_cells(view: &FieldCullView) -> ViewCells {
 /// routine: it keeps what retail's window is for - scenery behind the lens
 /// and other regions' sky shells stay undrawn - under a view retail never
 /// frames.
+///
+/// A near edge at or past the focus tile, or a far edge short of it, holds.
+/// Scaled like the others it would slide away from the focus and drop rows
+/// retail draws: `town01` `P2[20]`'s `46 24 F6 03 08 0F` (the shot of Mei's
+/// house after her father is brought home) starts three rows past the focus,
+/// and a widescreen view lost the ground before the door and the two people
+/// on it. Grown the other way it would let in what the script shut out: that
+/// shot's camera stands in a tree.
 pub fn widened_window(window: [i8; 4], scale: f32) -> [i8; 4] {
     if scale.is_nan() || scale <= 1.0 {
         return window;
     }
-    window.map(|v| {
-        let w = f32::from(v) * scale;
-        let grown = if v < 0 {
-            w.floor() - 1.0
-        } else {
-            w.ceil() + 1.0
-        };
-        grown.clamp(-127.0, 127.0) as i8
+    let near = |v: i8| match v {
+        0.. => v,
+        _ => ((f32::from(v) * scale).floor() - 1.0).max(-127.0) as i8,
+    };
+    let far = |v: i8| match v {
+        0.. => ((f32::from(v) * scale).ceil() + 1.0).min(127.0) as i8,
+        _ => v,
+    };
+    let [x0, z0, x1, z1] = window;
+    [near(x0), near(z0), far(x1), far(z1)]
+}
+
+/// The window in a widescreen view `widen` times wider than the stage, for a
+/// camera at `yaw` radians: each edge moved out by what the wider view adds to the
+/// sides, along that axis.
+///
+/// A wider view shows more at the sides and nothing more up or down, so the
+/// window need only grow across the line of sight. Grown along it as well
+/// ([`widened_window`]), it let in what a script's window shuts out ahead of
+/// the camera or before it: `urudre1` `P2[2]`, Vahn alone among the stars,
+/// had a piece of the room he left hanging at the top of the frame, `dolk`
+/// `P2[9]`'s dark a strip of grass, and `koin1b` `P2[5]`'s table a potted
+/// palm across Vahn. Grown across it, the 4:3 column of the wide frame is the
+/// 4:3 frame.
+///
+/// An edge past its focus holds, as under [`widened_window`].
+pub fn wide_window(window: [i8; 4], widen: f32, yaw: f32) -> [i8; 4] {
+    let [gx, gz] = wide_growth(window, widen, yaw);
+    let near = |v: i8, g: f32| match v {
+        0.. => v,
+        _ => (f32::from(v) - g).max(-127.0) as i8,
+    };
+    let far = |v: i8, g: f32| match v {
+        0.. => (f32::from(v) + g).min(127.0) as i8,
+        _ => v,
+    };
+    let [x0, z0, x1, z1] = window;
+    [near(x0, gx), near(z0, gz), far(x1, gx), far(z1, gz)]
+}
+
+/// [`wide_window`] for the ground emitter: an edge that window holds moves
+/// out here too ([`widened_ground_window`]).
+pub fn wide_ground_window(window: [i8; 4], widen: f32, yaw: f32) -> [i8; 4] {
+    let [gx, gz] = wide_growth(window, widen, yaw);
+    let out = |v: i8, g: f32| (f32::from(v) + g).clamp(-127.0, 127.0) as i8;
+    let [x0, z0, x1, z1] = window;
+    [out(x0, -gx), out(z0, -gz), out(x1, gx), out(z1, gz)]
+}
+
+/// The whole tiles [`wide_window`] moves an X and a Z edge out by: the
+/// window's half extent across the line of sight times what the view gains,
+/// turned onto the axes, rounded up on the axis nearer the sides alone.
+fn wide_growth(window: [i8; 4], widen: f32, yaw: f32) -> [f32; 2] {
+    if widen.is_nan() || widen <= 1.0 {
+        return [0.0; 2];
+    }
+    let [x0, z0, x1, z1] = window.map(f32::from);
+    let (c, s) = (yaw.cos().abs(), yaw.sin().abs());
+    let across = (x1 - x0).max(0.0) / 2.0 * c * c + (z1 - z0).max(0.0) / 2.0 * s * s;
+    let side = across * (widen - 1.0);
+    [c, s].map(|share| match side * share {
+        g if share > 0.7 => g.ceil(),
+        g => g.floor(),
     })
+}
+
+/// [`widened_window`] for the **ground** emitter: an edge that window holds
+/// grows here too, by what a view `scale` times wider adds to each side of
+/// the window's own extent. A wider view sees more floor past a held edge
+/// (a black corner in `town01` `P2[20]`'s shot at a phone's 2.2:1), and the
+/// floor, unlike the scenery standing on it, cannot hide the shot.
+pub fn widened_ground_window(window: [i8; 4], scale: f32) -> [i8; 4] {
+    let grown = widened_window(window, scale);
+    if grown == window {
+        return window;
+    }
+    let margin = |lo: i8, hi: i8| {
+        let extent = f32::from(hi) - f32::from(lo);
+        (extent * (scale - 1.0) / 2.0).ceil() + 1.0
+    };
+    let [x0, z0, x1, z1] = window;
+    let near = |v: i8, g: i8, m: f32| match v {
+        0.. => (f32::from(v) - m).max(-127.0) as i8,
+        _ => g,
+    };
+    let far = |v: i8, g: i8, m: f32| match v {
+        0.. => g,
+        _ => (f32::from(v) + m).min(127.0) as i8,
+    };
+    let (mx, mz) = (margin(x0, x1), margin(z0, z1));
+    [
+        near(x0, grown[0], mx),
+        near(z0, grown[1], mz),
+        far(x1, grown[2], mx),
+        far(z1, grown[3], mz),
+    ]
 }
 
 /// Whether a camera differs from retail's framing by its distance preset
@@ -481,6 +576,88 @@ mod tests {
         assert!(!c.ground_visible(30, 86 + 18));
     }
 
+    /// A widescreen view's window grows across the line of sight: the X edges
+    /// alone for a camera square to the map, the Z edges for one turned a
+    /// quarter, and both, each by its share, between.
+    #[test]
+    fn a_wide_window_grows_across_the_line_of_sight() {
+        use std::f32::consts::FRAC_PI_2;
+        let w = [-8, -6, 8, 12];
+        let at = |d: f32| wide_window(w, 1.66, d.to_radians());
+        assert_eq!(at(0.0), [-14, -6, 14, 12]);
+        assert_eq!(at(180.0), at(0.0));
+        assert_eq!(at(90.0), [-8, -12, 8, 18]);
+        assert_eq!(at(15.0), [-14, -7, 14, 13]);
+        assert_eq!(wide_window(w, 1.0, 0.7), w);
+        // `town01` P2[20]'s near edge holds for the scenery, not the floor.
+        let held = [-10, 3, 8, 15];
+        assert_eq!(wide_window(held, 1.66, 0.0), [-16, 3, 14, 15]);
+        assert_eq!(wide_window(held, 1.66, FRAC_PI_2)[1], 3);
+        assert!(wide_ground_window(held, 1.66, FRAC_PI_2)[1] < 3);
+    }
+
+    /// A widened view only ever adds: whatever window a script sets, every
+    /// cell and decoration retail's own window lets through passes the grown
+    /// one too, at every focus and region. Dropped ones left `town01`'s
+    /// `P2[20]` black in front of Mei's house.
+    #[test]
+    fn a_grown_window_keeps_every_cell_retail_draws() {
+        // A fixed sweep over the windows scripts set (edges `-24..=24`).
+        let mut seed = 0x1234_5678u32;
+        let mut roll = |lo: i32, hi: i32| {
+            seed = seed.wrapping_mul(1_103_515_245).wrapping_add(12_345);
+            lo + ((seed >> 16) as i32) % (hi - lo + 1)
+        };
+        for _ in 0..300 {
+            let (x0, z0) = (roll(-24, 12), roll(-24, 12));
+            let window = [x0, z0, x0 + roll(1, 24), z0 + roll(1, 24)].map(|v| v as i8);
+            let (c, r) = (roll(0, 90), roll(0, 90));
+            let region = [c, r, c + roll(4, 37), r + roll(4, 37)].map(|v| v as u8);
+            let view = |window| FieldCullView {
+                focus_stored: [-(64 * 128 + 37), -(70 * 128 + 90)],
+                attr_box: region,
+                window,
+            };
+            let retail = view_cells(&view(window));
+            for scale in [1.34, 1.66, 2.4] {
+                let yaw = roll(0, 628) as f32 / 100.0;
+                let grown = [
+                    widened_window(window, scale),
+                    wide_window(window, scale, yaw),
+                ]
+                .map(|w| view_cells(&view(w)));
+                let floor = [
+                    widened_ground_window(window, scale),
+                    wide_ground_window(window, scale, yaw),
+                ]
+                .map(|w| view_cells(&view(w)));
+                for i in 0..0x100 {
+                    let (k, col) = (i >> 7, i as i32 & 0x7F);
+                    let (grown, floor) = (&grown[k], &floor[k]);
+                    for row in 0..0x80 {
+                        for radius in [0, 2] {
+                            assert!(
+                                grown.decoration_visible(col, row, radius)
+                                    || !retail.decoration_visible(col, row, radius),
+                                "decoration {window:?} x{scale} {region:?} ({col}, {row})"
+                            );
+                        }
+                        // A window clamped to nothing still runs one cell,
+                        // wherever its clamp left the first one.
+                        let whole = retail.window[2] > retail.window[0]
+                            && retail.window[3] > retail.window[1];
+                        assert!(
+                            !whole
+                                || floor.ground_visible(col, row)
+                                || !retail.ground_visible(col, row),
+                            "ground {window:?} x{scale} {region:?} ({col}, {row})"
+                        );
+                    }
+                }
+            }
+        }
+    }
+
     #[test]
     fn a_collapsed_ground_window_still_draws_one_cell() {
         let mut c = view_cells(&town01());
@@ -566,7 +743,7 @@ mod tests {
         assert_eq!(widened_window(w, 1.35), [-12, -10, 10, 15]);
         let far = widened_window(w, 1.8);
         assert!(far[0] < -12 && far[1] < -10 && far[2] > 10 && far[3] > 15);
-        assert_eq!(widened_window([-100, 0, 100, 0], 1.8), [-127, 1, 127, 1]);
+        assert_eq!(widened_window([-100, 0, 100, 0], 1.8), [-127, 0, 127, 1]);
         let mut v = town01();
         let retail = view_cells(&v);
         assert_eq!(retail.window_in, v.window);
@@ -580,6 +757,37 @@ mod tests {
                 }
                 if retail.ground_visible(col, row) {
                     assert!(wide.ground_visible(col, row), "ground ({col}, {row})");
+                }
+            }
+        }
+    }
+
+    /// An edge past the focus tile holds: a wide view of `town01` `P2[20]`'s
+    /// shot of Mei's house keeps its near rows (the ground and the two
+    /// people before the door) and still leaves out the tree at the lens.
+    #[test]
+    fn widened_window_holds_an_edge_past_its_focus() {
+        // 1592 x 720 against the 4:3 stage, quantised to 1/64.
+        let wide = 106.0 / 64.0;
+        assert_eq!(widened_window([-10, 3, 8, 15], wide), [-18, 3, 15, 26]);
+        assert_eq!(widened_window([-7, -6, 3, -1], wide), [-13, -11, 6, -1]);
+        // The floor itself runs on past a held edge, and only there.
+        assert_eq!(
+            widened_ground_window([-10, 3, 8, 15], wide),
+            [-18, -2, 15, 26]
+        );
+        let town = [-10, -6, 8, 14];
+        assert_eq!(
+            widened_ground_window(town, wide),
+            widened_window(town, wide)
+        );
+        assert_eq!(widened_ground_window(town, 1.0), town);
+        for lo in -40..40i8 {
+            for hi in lo..40 {
+                for scale in [1.016, 1.35, 1.8, wide, 2.67] {
+                    let [x0, z0, x1, z1] = widened_window([lo, lo, hi, hi], scale);
+                    assert!(x0 <= lo && x1 >= hi, "({lo}, {hi}) x {scale}");
+                    assert_eq!((x0, x1), (z0, z1));
                 }
             }
         }

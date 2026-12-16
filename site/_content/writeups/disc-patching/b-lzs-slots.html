@@ -12,7 +12,7 @@
 <section class="doc-section" id="at-a-glance">
   <h2>At a glance</h2>
   <dl class="kv">
-    <dt>Ladder</dt><dd>Rung 2 of 7 in <a href="index.html">Patching a sealed disc</a>, the series on how the randomizer (<code>legaia-patcher</code>) edits a retail disc image</dd>
+    <dt>Ladder</dt><dd>Rung 2 of 7 in <a href="index.html">Disc patching</a>, the series on how the randomizer (<code>legaia-patcher</code>) edits a retail disc image</dd>
     <dt>Lets you change</dt><dd>A value inside a compressed record: a monster's drop and drop chance, its combat stats, a character's cost to swing each weapon class</dd>
     <dt>Costs first</dt><dd>An LZS encoder whose output the retail decoder accepts (the game ships only the decoder), a container with padding to absorb a stream of a different length, and a structural check on every decode</dd>
     <dt>Beyond tier A</dt><dd><a href="a-static-tables.html">Tier A</a> overwrites a byte that sits uncompressed at a fixed offset. Here one changed byte re-encodes the whole stream, and the stream's length can change</dd>
@@ -27,8 +27,8 @@
 </section>
 
 <section class="doc-section" id="padback">
-  <h2>Why the slot stride is the whole trick</h2>
-  <p>The slack comes from the archive, not from the compressor. The project's packer is not a bit-exact clone of Sony's, so a re-packed stream does not come out at the original's length, and an edited record can compress to more bytes than the one it replaces. The fixed slot has enough padding to absorb a <em>longer</em> stream. The decoded record length never changes; the slot stride never changes; the edit stays a pure same-size overwrite.</p>
+  <h2>Slot stride</h2>
+  <p>The spare space comes from the archive's fixed slot size. The project's packer is not a bit-exact clone of Sony's, so a re-packed stream does not come out at the original's length, and an edited record can compress to more bytes than the one it replaces. The fixed slot has enough padding to absorb a <em>longer</em> stream. The decoded record length never changes; the slot stride never changes; the edit stays a pure same-size overwrite.</p>
   <figure class="overlay-strip">
     <svg viewBox="0 0 880 220" width="100%" style="max-width:880px" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="Two rows: the original slot holds a size word, Sony's LZS stream and padding; the re-packed slot holds the same size word, a stream shown slightly longer, and less padding, inside the same fixed 0x14000 stride">
       <title>Re-packing a monster slot, zero-padded back to its fixed stride</title>
@@ -76,12 +76,12 @@
       <tr><td>Weapon-class arm cost</td><td>equipment section of the player battle files, PROT 0863..0865</td><td>swing record <code>+0x74</code></td><td><code>--weapon-specialty</code></td></tr>
     </tbody>
   </table>
-  <p>Weapon specialty is worth a sentence: which weapon class a character favours is not a runtime comparison. It is a per-(character, weapon) disc byte, copied verbatim into the arts command gauge at battle load - which is exactly what makes it a data target. See <a href="../../subsystems/arts-command-gauge.html">arts command gauge</a>.</p>
+  <p>The weapon specialty edit changes data rather than code, because the game does not compare weapon classes at run time. It is a per-(character, weapon) disc byte, copied verbatim into the arts command gauge at battle load - which is exactly what makes it a data target. See <a href="../../subsystems/arts-command-gauge.html">arts command gauge</a>.</p>
   <p>Drops and stats are independent passes over the same archive. Each works from the original decoded record and pads back to the same stride, so order does not matter and neither pass can shift the other's offsets.</p>
 </section>
 
 <section class="doc-section" id="how-we-know">
-  <h2>How we know</h2>
+  <h2>Evidence</h2>
   <table>
     <thead><tr><th>Claim</th><th>Evidence</th><th>Reference</th></tr></thead>
     <tbody>

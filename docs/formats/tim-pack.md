@@ -12,7 +12,7 @@ Implementation: [`crates/prot/src/timpack.rs`](../../crates/prot/src/timpack.rs)
 |---|---|---|---|---|
 | `+0x00` | u8 | `magic_lo` | Chunk payload length, bits 0..7 | Confirmed |
 | `+0x01` | u8 | `magic_hi` | Chunk payload length, bits 8..15 | Confirmed |
-| `+0x02` | u8 | `disc` (must be `< 0x10`) | Chunk payload length, bits 16..23 - a discriminator, **not** the count | Confirmed |
+| `+0x02` | u8 | `disc` (must be `< 0x10`) | Chunk payload length, bits 16..23 - a discriminator, not the count | Confirmed |
 | `+0x03` | u8 | `marker` (must be `0x01`) | The chunk's type byte, `TIM_LIST` | Confirmed |
 | `+0x04` | u32 | `tim_num` | The pack's member count; the offset table follows at `+0x08` | Confirmed |
 
@@ -55,7 +55,7 @@ at `(976,256..)`). Raw entry 1's single TIM is a UI page at image `(640,0)` with
 
 Two member shapes deviate from a plain TIM list:
 
-- **Flat-strip CLUT upload.** The retail per-TIM uploader `FUN_800198E0`
+- Flat-strip CLUT upload: the retail per-TIM uploader `FUN_800198E0`
   (`see ghidra/scripts/funcs/800198e0.txt`) uploads every member TIM's CLUT block as a
   flattened `(clut_x, clut_y, w*h, 1)` strip, NOT the declared `w × h` rect (which for
   the row-510/511 banks would overflow VRAM at `y >= 512`). The bundle's strips populate
@@ -63,7 +63,7 @@ Two member shapes deviate from a plain TIM list:
   side cells and raw entry 1's row-480 strip. See
   [npc-palette.md](npc-palette.md#boot-resident-strip-band-rows-510511) for the
   row layout and the capture evidence.
-- **Row-patch members.** Six members carry no TIM magic: an 8-byte preamble followed by
+- Row-patch members: Six members carry no TIM magic: an 8-byte preamble followed by
   a bare TIM-style image block `[u32 bnum][u16 x][u16 y][u16 w][u16 h]` + halfword data
   (`bnum = 12 + w*h*2`). All six declare `(960, y, 256, 1)` for
   `y ∈ {456, 457, 458, 460, 461, 462}` - single rows patched over the atlas image,

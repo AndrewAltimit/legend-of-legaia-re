@@ -51,6 +51,32 @@ impl LegaiaMinigames {
             .unwrap_or_default()
     }
 
+    /// [`Self::dance_env_positions`]' vertices in their record's own
+    /// coordinates (the walk ground's in raw world space), not re-based: the
+    /// play page draws each record under its placement
+    /// ([`Self::dance_env_records`]), as the native window does.
+    pub fn dance_env_local_positions(&self) -> Vec<f32> {
+        self.dance_bodies
+            .as_ref()
+            .filter(|b| !b.env.is_empty())
+            .map(|b| b.env.local.clone())
+            .unwrap_or_default()
+    }
+
+    /// The baked hall's records in the native window's draw order, 36 words
+    /// each: first vertex, vertex count, far-corner flag (record flag
+    /// `0x800`), cell flag (a terrain / decoration cell, whose GTE `TR`
+    /// floors under the eye words), then the column-major `psx` and `clean`
+    /// model matrices in raw world coordinates
+    /// ([`dance_venue::VenueDraw::placement`], the kernel the native window
+    /// draws its hall records under).
+    pub fn dance_env_records(&self) -> Vec<f32> {
+        self.dance_bodies
+            .as_ref()
+            .map(|b| super::record_words(&b.env.records))
+            .unwrap_or_default()
+    }
+
     /// Per-vertex `[u, v]` texel coords for the baked hall.
     pub fn dance_env_uvs(&self) -> Vec<i32> {
         self.dance_bodies

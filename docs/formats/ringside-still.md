@@ -1,4 +1,6 @@
-# Headerless 16bpp stills - `int.tim` / `int2.tim`
+<a id="headerless-16bpp-stills---inttim--int2tim"></a>
+
+# Headerless 16bpp stills (`int.tim`, `int2.tim`)
 
 Extraction PROT `1221` and `1222` are each exactly `0x28000` bytes of raw
 15-bit BGR555 with **no TIM header**. The rectangle that gives them a shape is
@@ -36,7 +38,7 @@ so the whole entry is one 320 x 256 image.
 
 `FUN_801F6B24` in the PROT `0978` `field_back_read` image (slot-B base
 `0x801F69D8`) is a phase machine on a jump table at `0x801F6AA8`; four of its
-arms read one band each. That table is one of **two** in the routine, and the
+arms read one band each. That table is one of two in the routine, and the
 `beqz` on the special-battle word `_DAT_8007BAC0` at `0x801F6BA8` is what picks
 between them - a zero word takes the other table (`0x801F6AD8`, the field
 texture-page restore), so these arms only run inside a dome or special battle.
@@ -76,7 +78,7 @@ Raw TOC `0x4C7` / `0x4C8` are extraction `1221` / `1222` under the
 [+2 correction](cdname.md#numbering-space), and the same `s0` picks between the
 two dev path strings on the dev-file branch, which is what ties each index to a
 filename: `1221` is `int.tim`, `1222` is `int2.tim`, and `int2.tim` is the
-**below-half-HP** variant. The record offsets are the live ones in
+below-half-HP variant. The record offsets are the live ones in
 [`save-record.md`](save-record.md).
 
 Two details of that sequence are the kind that a backward-only or literal-only
@@ -162,7 +164,9 @@ drawn at is the hub's `*(0x801D1A7C)` across six arms of `FUN_801CF870`
 | `0x15` | held | the ROUND banner's fade-in and hold |
 | `0x16` | `-= 2 dt` to `0` beside the banner (`0x801D002C`) | the banner has drained; the next fight starts |
 
-### When the latch is raised
+<a id="when-the-latch-is-raised"></a>
+
+### Latch
 
 `_DAT_801D1AE0` is not written by the match teardown. It is written by the
 arena init `FUN_801CEA6C`, which tests the arena word `_DAT_8007BAC0`
@@ -202,7 +206,9 @@ first-visit arms (jump table `0x801CE990`):
 The `shot_00500_m19` frame of the `captures/w1e/dome_vram` run is arm `4` or
 `5`: the wall behind "Muscle Dome!" and the course name.
 
-### Why a search for the rectangle did not find it
+<a id="why-a-search-for-the-rectangle-did-not-find-it"></a>
+
+### Searching for the rectangle
 
 33 sites disc-wide materialise `0x180` and none pairs it with `y = 0`. That
 does not exclude a consumer: **this emitter never materialises 384**. A
@@ -302,8 +308,7 @@ So every hub variant packet blends. The variant-2 pass samples an all-white
 knockout palette (the `clut + 1` sibling: `7` under `6`, `9` under `8`, row
 503's `1` under `0`), and `B - white` clamps to black under every texel it
 covers; the variant-1 face then adds its own colours over that black. The
-pair reads as the face drawn opaque - the plate behind each tally label
-included - which is the point of the pair. Taking the file's classes for the
+pair reads as the face drawn opaque, including the plate behind each tally label. Taking the file's classes for the
 GPU's drew the knockout opaque instead, as solid white plates, and the
 additive face over white stayed white: the "white blocks" the INTERVAL tally
 labels showed on every host.
@@ -330,7 +335,9 @@ start a load, and the machine writes `0x80` when the drive is idle
 (`0x8005285C`, `0x80052F14`), a tick or two later and well inside arm `5`'s
 hold - the port loads synchronously, so that wait is already satisfied.
 
-### The hub screens share one OT slot
+<a id="the-hub-screens-share-one-ot-slot"></a>
+
+### Ordering of hub screens
 
 Every hub emitter links at slot `3` (`DAT_801D1AA8` is reset to `3` after
 each packet), and the link `FUN_8003D2C4` pushes onto the slot's head, so the
@@ -352,13 +359,14 @@ run it once. A re-entered hub plays it over the still, and the leg the player
 then walks into through the dome door no longer raises it a second time
 (`muscle_ringside::leg_open_raises_round_card`).
 
-## Why it has no magic
+<a id="why-it-has-no-magic"></a>
+
+## Missing header
 
 Nothing in the entry identifies it. Length is the only structural statement it
 makes, and `0x28000` is not distinctive on its own, so
 `legaia_minigame_formats::ringside_still::has_still_shape` is a length test and the
-selection is by PROT index. That is not a shortcut around a detector - there is
-nothing to detect. A still and any other raw 16bpp VRAM region are the same
+selection is by PROT index.  A still and any other raw 16bpp VRAM region are the same
 bytes.
 
 ## See also

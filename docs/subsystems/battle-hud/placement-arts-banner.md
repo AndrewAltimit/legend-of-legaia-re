@@ -4,17 +4,12 @@ Part of [the battle HUD and screen chrome](../battle-hud.md): the screen-element
 
 ## Screen-element placement table `0x80076C10` and its copy helpers
 
-A **24-byte-stride array based at `0x80076C10`** in `SCUS_942.54`, 103
-initialised records, indexed directly by `FUN_801D8DE8`'s record argument. It
-is one table that three subsystems name differently
-([`memory-map/cells.md`](../../reference/memory-map/cells.md#0x80076c10---one-table-three-names));
-"pose-slot table" is not it - that name belongs to the actor's animation-pose
-index in [`battle.md`](../battle.md). Parser `legaia_ui_formats::screen_elements`.
+Every HUD element that slides on and off the screen has a record in one table, which gives its two positions, its box and its text. The table is a 24-byte-stride array at `0x80076C10` in `SCUS_942.54`, 103 initialised records, indexed directly by `FUN_801D8DE8`'s record argument. Three subsystems name it differently ([`memory-map/cells.md`](../../reference/memory-map/cells.md#0x80076c10---one-table-three-names)). The "pose-slot table" is something else, the actor's animation-pose index in [`battle.md`](../battle.md). Parser `legaia_ui_formats::screen_elements`.
 
 <a id="what-each-halfword-is-read-off-the-draw-site"></a>
 ### Placement record layout
 
-Each record is one element's **pair of seats** plus a shared content box.
+Each record is one element's pair of seats (positions) plus a shared content box.
 `FUN_801D8DE8`'s walker unpacks it field by field into `FUN_8003541C`, with one
 arm per seat: seat A from `0x801D92E8` (`mode & 1 == 0`), seat B from
 `0x801D935C` (`mode & 1 == 1`).
@@ -33,18 +28,17 @@ arm per seat: seat A from `0x801D92E8` (`mode & 1 == 0`), seat B from
 | `+0x11`..`+0x13` | - | zero in every record; no image reads them | - |
 | `+0x14` | u32 | content **string** pointer | `lw a2, 0x14(rec)` at `0x801D9314` / `0x801D9388`; the guard at `0x801D92C4` nulls it when its first byte is `0` |
 
-Both arms subtract 2 from the seat's y before passing it (`0x801D92F4` /
-`0x801D9368`) - the `pen = (x, y - 2)` law. Each arm then arms the glide at the
-seat it did **not** spawn from: `FUN_801DB7B0` takes the target as arguments,
+Both arms subtract 2 from the seat's y before passing it (`0x801D92F4` / `0x801D9368`), so the text pen is `(x, y - 2)`. Each arm then starts the glide toward the seat it did not spawn from: `FUN_801DB7B0` takes the target as arguments,
 `(+0x0A, +0x0C - 2)` on the A path (`0x801D9344`) and `(+0x02, +0x04 - 2)` on
 the B path (`0x801D93B8`). The glide's own `+0x08` / `+0x0A` start fields are
 read off the *spawned text actor*, not the placement record:
 `0x801DB7F4..0x801DB818` dereferences `ctx[+0x1074 + slot*4]` first.
 
-**`+0x14` is the string being drawn.** `FUN_80035F04` is the rendered-width
+#### Label text and centring
+
+`+0x14` points at the string being drawn. `FUN_80035F04` is the rendered-width
 measurement every name banner runs on, and its callers store the return in
-`+0x06`. The SCUS site at `0x8004AF44..0x8004AF88` shows the idiom in the
-clear: it measures one string, writes `0xA0 - width/2` into both seats' x of
+`+0x06`. The SCUS site at `0x8004AF44..0x8004AF88` is an example: it measures one string, writes `0xA0 - width/2` into both seats' x of
 records 76 and 77, and writes the string pointer into both records' `+0x14`.
 The label's glyphs stand with their top row at `150`. A summon module that
 prints its own line at the label's place calls `FUN_8003541C` itself with
@@ -53,10 +47,23 @@ rows lower, top row `152` (`gimard_burning_attack`'s `Burning Attack`,
 Gilium's `Space Cannon`); the port draws that line two rows under the label
 (`BattleHudFrame::move_name_module_line`).
 
-**Which seat is the parked one is per record.** Record 68, the actor-name
+**Finisher labels.** A Super or Miracle finisher's label is off centre in retail, because it is placed with the width of another string. The commit measures `0x80076024`
+(`Vulture Blade`) first and stores that width (`0x8004BBB8..0x8004BC38` in `FUN_8004AD80`); the
+arts-table walk `FUN_8004C650` re-measures only a name the table holds. A finisher's is not in it, so its label starts where a centred `Vulture Blade` would. The port centres it on its own width (`WorldToggles::centre_finisher_label`), and
+takes retail's pen under `pin_retail` / `--retail` (`battle_move_name_measured_as`). Grade
+`disassembly` + `capture`.
+
+**Run outcome.** Element `0x43` draws the escape and no-escape lines in
+a box of its record's fixed width, `288`, not one fitted to the text (`RUN_BANNER_BOX_W`).
+
+**Multi-part arts.** The label leaves out the part number. The table names an art's parts apart (`Hurricane Kick 2`,
+`Jurassic Blow 1`); retail's label prints the plain name for each, and so does the port
+(`art_display_name`). Grade `capture`.
+
+**Parked seat.** Either seat can be the off-screen one. Record 68, the actor-name
 plaque, ships `(16, -24)` at A against `(16, 14)` at B, and record 8, a command
 chip, ships `372` against `204`. Record 42 ships the mirror (`200` at A, `328`
-at B) so it can slide the other way. The two seats are an element's from / to.
+at B) so it can slide the other way.
 
 <a id="0x0e0x0f-is-the-frame-style-and-0x10-is-the-kind"></a>
 #### Frame style (`+0x0E` / `+0x0F`) and node kind (`+0x10`)
@@ -94,8 +101,7 @@ The initialised table agrees:
 
 Some jump-table arms of `FUN_801D8DE8` override the loaded kind before the seat
 branch (`addiu s4, s2, -0x13` at `0x801D8FAC`; the literal `6` / `7` / `9` /
-`0x1E` stores at `0x801D9504`..`0x801D95F8`), so `+0x10` is the record's
-**default** kind.
+`0x1E` stores at `0x801D9504`..`0x801D95F8`), so `+0x10` is the record's default kind.
 
 Evidence grade: **Confirmed** for every field, for the movers below and for
 their call sites - disassembled from PROT entry 0898 at base `0x801CE818` and
@@ -103,15 +109,15 @@ cross-read against the table's initialised bytes in `SCUS_942.54`.
 
 ### The three movers
 
-Three overlay leaves copy records inside the table. All take
+Three overlay routines copy records inside the table, to reuse an element for new text or to send it off screen. All take
 `(dst_index, src_index)`, address `0x80076C10 + index * 0x18` by the
 `(i*2 + i) << 3` idiom, and return nothing.
 
 | Function | Role | Fields written into `dst` |
 |---|---|---|
-| `FUN_801D5718` | **lands** an element: both seats become the source's seat B, so nothing is left to glide | `+0x02 <- src+0x0A`, `+0x04 <- src+0x0C`, `+0x06`, `+0x0A <- src+0x0A`, `+0x14` |
-| `FUN_801D57E8` | **adopts** a source's whole geometry into a row that keeps its identity | `+0x02`, `+0x04`, `+0x06`, `+0x0A`, `+0x0C`, `+0x14` - a straight clone |
-| `FUN_801D5778` | **launches** it: seat A becomes the source's seat B, seat B that point minus one display width | `+0x02 <- src+0x0A`, `+0x04 <- src+0x0C`, `+0x06`, `+0x0A <- src+0x0A - 0x140`, `+0x0C <- src+0x0C`, `+0x14` |
+| `FUN_801D5718` | Lands an element: both seats become the source's seat B, so nothing is left to glide | `+0x02 <- src+0x0A`, `+0x04 <- src+0x0C`, `+0x06`, `+0x0A <- src+0x0A`, `+0x14` |
+| `FUN_801D57E8` | Copies a source's whole geometry into a row that keeps its own id | `+0x02`, `+0x04`, `+0x06`, `+0x0A`, `+0x0C`, `+0x14` - a straight clone |
+| `FUN_801D5778` | Sends it off screen: seat A becomes the source's seat B, seat B that point minus one display width | `+0x02 <- src+0x0A`, `+0x04 <- src+0x0C`, `+0x06`, `+0x0A <- src+0x0A - 0x140`, `+0x0C <- src+0x0C`, `+0x14` |
 
 None of the three writes `+0x00`, `+0x08`, `+0x0E`, `+0x10` or `+0x12`, so a
 destination keeps its own id, box height and frame; only geometry and content
@@ -136,7 +142,7 @@ Call sites inside the battle animation dispatcher
 
 ### The record-41/42 shift inside `FUN_801D5854`
 
-The per-actor pose driver
+When the target changes, the old name plaque slides out as the new one slides in, using two records. The per-actor pose driver
 [`FUN_801D5854`](../battle-action-helpers.md#fun_801d5854---per-actor-pose-driver)
 shifts between the adjacent records at `0x80076C10 + 0x3D8` and `+ 0x3F0` (41
 and 42) on two of its arms (`0x801D5B08..0x801D5BAC` and
@@ -155,7 +161,7 @@ rec41[+0x0A] = (0xE8 + w/2 < 0x131) ? 0xE8 - w/2 : 0x130 - w
 rec41[+0x02] = max(rec41[+0x0A] + 0x80, 0x148)
 ```
 
-The content box is **centred on x = 232** while it fits and right-aligned at
+The content box is centred on x = 232 while it fits and right-aligned at
 `x + w = 304` when it does not. Seat A is parked at least 8 pixels past the
 right edge of the 320-wide display, so the plaque slides in from the right.
 The two arms differ only in whose name it is: one resolves the actor through
@@ -173,9 +179,7 @@ seats are mirror images (41 is `328` at A and `200` at B, 42 is `200` at A and
 
 ## Arts announcement banner (`FUN_801E2524` / `FUN_801E2650`)
 
-The pair that draws **`NEW ARTS!!` / `HYPER ARTS!!` / `MIRACLE ARTS!!` /
-`SUPER ARTS!!`**. Not a full-screen flash ramp: the texel rows the emitter
-addresses are the banner words, and the clock is the banner's slide.
+This pair of routines draws the sliding banner `NEW ARTS!!` / `HYPER ARTS!!` / `MIRACLE ARTS!!` / `SUPER ARTS!!`. The texel rows the emitter addresses are the banner words, and the clock it walks is the banner's slide.
 
 `FUN_801E2524` runs once per frame off the battle context and reads two bytes:
 
@@ -187,11 +191,10 @@ addresses are the banner words, and the clock is the banner's slide.
 A live frame emits four layers through `FUN_801E2650`. All share `stage - 1` as
 the position selector, but each has its own clock `offset`
 (`0x30 / 0x20 / 0x10 / 0x00`) and brightness percent (`5 / 10 / 20 / 50`, only
-the last opaque). The four are the same banner at four points of its own
-travel - a ghost trail behind the sliding word, gated off at clock
+the last opaque). The four are the same banner at four points of its travel, which gives a ghost trail behind the sliding word. The trail is gated off at clock
 `0xF0 / 0xE0 / 0xD0` as the banner lands.
 
-`FUN_801E2650` emits **two** textured `POLY_FT4`s per layer, both at texpage
+`FUN_801E2650` emits two textured `POLY_FT4`s per layer, both at texpage
 `0x27` = `(448, 0)` under CBA `0x7703` - the value-readout sheet's page and
 sub-palette. The second quad's texel rect is fixed (the sheet's single shared
 `ARTS!!`); the first is position-selected. Sheet layout:
@@ -212,7 +215,7 @@ Geometry, per layer:
 | `2` | `0x1B4` | `0xAC` | `0x2F4` | `MIRACLE` |
 | `3` | `0x1AC` | `0xA4` | `0x2EC` | `SUPER` |
 
-The switch has **no default arm**, so a position `>= 4` reaches the CLUT /
+The switch has no default arm, so a position `>= 4` reaches the CLUT /
 tpage writes and `AddPrim` with whatever X the recycled packet held.
 
 <a id="the-raiser-and-why-its-three-writes-are-not-alternatives"></a>
@@ -225,12 +228,11 @@ tick's own clear - `sb zero,0x28b(v0)` at `0x801E263C` in `FUN_801E2524`
 (PROT 0898), the `5..=8` cancel arm - the only write in the battle overlay and
 the only one that stores zero.
 
-The commit reaches the banner block only for a **party** actor
+The commit reaches the banner block only for a party actor
 (`actor[+0x5A] < 3`, `0x8004B6F4`) whose staged id `actor[+0x1DA]` is the
 SpecialStarter `0x1A` (`0x8004B6E8` bounds out anything below `0x10`,
 `0x8004B720` selects the id) - the same arm that freezes every actor's `+0x21D`
-animation rate. Inside it three writes run **in sequence and the later one
-wins**; they are not an `if / else if / else`:
+animation rate. Inside it three writes run in sequence, so a later one replaces an earlier one:
 
 | Site | Condition | Banner |
 |---|---|---|
@@ -238,13 +240,10 @@ wins**; they are not an `if / else if / else`:
 | `0x8004B80C` | the queue-builder side-array word `0x801F6990 + (ctx[+0x15] - 1) * 4` is non-zero | that word's low byte |
 | `0x8004B87C` | the byte is *still* `0` | `2` `HYPER` |
 
-Whichever wins, `0x8004BB44` clears the slide clock `+0x28C`, so a raise
-restarts the slide rather than resuming it.
+In every case `0x8004BB44` clears the slide clock `+0x28C`, so a raise restarts the slide.
 
-The middle row closes the banner space: the side array's two marks are the two
-remaining stages. The build loop's `1` is `NEW` (`0x801EF788`) and the Super
-tail-replace's `4` is `SUPER` (`0x801EFBA8`). Each mark *is* its banner's stage
-byte, which the draw turns into the position index as `stage - 1`.
+The side array's two marks are the two remaining stages. The build loop's `1` is `NEW` (`0x801EF788`) and the Super
+tail-replace's `4` is `SUPER` (`0x801EFBA8`). Each mark is its banner's stage byte, which the draw turns into the position index as `stage - 1`.
 
 The fourth site is the commit **prologue** (`0x8004ADBC..0x8004ADE8`), ahead of
 every other write in the routine: a commit that lands on the actor the context
@@ -272,11 +271,13 @@ see [Arts presentation](../battle-actor-rendering.md#arts-presentation-slow-moti
 step, as the draw tick does (`jal 0x801E2524` at `0x80048140` in `FUN_800480D8`,
 gated to the first body drawn), and `World::battle_arts_banner_quads` is the read
 both hosts draw through (`legaia_engine_ui::battle_numerals::arts_banner_prims`).
-Walked by the frame step on every vsync instead, the slide would run three times
+Walked by the frame step on every vsync, the slide would run three times
 retail's speed on a step-`3` frame (retail's banner takes about forty vsyncs to land).
 Grade `disassembly` (the call site) and `capture` (the films).
 
-The emitter draws every layer before it walks the clock (`0x801E2560..0x801E25FC`, then
+#### Clock on the raising pass
+
+The banner is first drawn at clock `0`. The emitter draws every layer before it walks the clock (`0x801E2560..0x801E25FC`, then
 `0x801E2600..0x801E2630`), and the draw tick runs behind every node tick of its pass
 (`jal 0x801E2524` at `0x80048140`, after the cast tick at `0x80048130`). The pass whose
 node tick raised the banner, through the SpecialStarter commit that clears the clock,

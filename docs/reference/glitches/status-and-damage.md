@@ -1,16 +1,16 @@
 # Status rolls, jewels and boss immunities
 
-Six battle oversights that share one theme: a rule the player assumes is general turns out to be
-a special case in the code. Each section states the cause in plain words, then the instructions
-and disc bytes that carry it.
+Six battle oversights about status effects, elemental guards and boss immunity. In each, a rule that
+looks general to the player has an exception in the code. Each section states the cause in plain
+words first, then the instructions and disc bytes behind it.
 
-Most of the page is read statically from the USA disc (`SCUS_942.54`). Two things go further. The
-Tough Love section is also measured in a running game, on a poked state that the section
-describes. The boss-debuff section also reads the Japanese (`SCPS_100.59`) and French
-(`SCES_019.44`) builds. The Zenoir shatter section is captured in a running game on forced
-formations with an injected cast, and the Berserker and Evil Fly sections with an injected cast,
-in a real Berserker fight and in a forced Evil Fly one. The jewel section is static analysis only;
-it says which parts are proven from the code and which are predicted from it.
+Most of the page is read statically from the USA disc (`SCUS_942.54`). Some sections go further. The
+Tough Love section is also measured in a running game, on a poked state that the section describes.
+The boss-debuff section also reads the Japanese (`SCPS_100.59`) and French (`SCES_019.44`) builds.
+The Zenoir shatter section is captured in a running game on forced formations with an injected cast,
+and the Berserker and Evil Fly sections with an injected cast, in a real Berserker fight and in a
+forced Evil Fly one. The jewel section is static analysis only; it says which parts are proven from
+the code and which are predicted from it.
 
 Address conventions used on this page:
 
@@ -54,10 +54,10 @@ In ordinary play that is **20 flips for Tough Love** and **80 for Love You**:
 | Tough Love | 20 | 20 | 99.9999% (a miss is 1 in 1,048,576) |
 | Love You | 80 | 68 | all but certain |
 
-Each roll is exactly one in two, so after `N` rolls the chance is `1 - 0.5^N`. The two roll columns
-differ only for Love You, and for one reason: every hit wipes the status again, so the rolls made
-before its fourth and last hit cannot decide anything. Tough Love has one hit and the window opens
-on it, so all of its rolls count.
+Each roll is one in two, so after `N` rolls the chance is `1 - 0.5^N`. The two roll columns differ
+only for Love You, because every hit wipes the status again, so the rolls made before its fourth and
+last hit cannot decide anything. Tough Love has one hit and the window opens on it, so all of its
+rolls count.
 
 Those figures hold while the battle runs at its usual pace of one battle frame every two video
 frames. The roll is made once per battle frame, and the animation advances by a fixed amount of
@@ -66,10 +66,10 @@ battle frames and fewer rolls. One battle frame every three video frames gives 1
 Love and 54 (46 deciding) for Love You; the floor, one in four, gives 10 and 40 (34 deciding).
 Even the floor leaves Tough Love at 99.90%.
 
-So the report is right in kind - it is a repeated roll, and it is close to unmissable - but the
-roll is tied to frames, not to hits, and the count is never seven. Seven rolls would be 99.22%;
-10 is the fewest either art can make. Another community figure, "about 13", is the Tough Love
-count on a battle that is dropping to one frame in three.
+The report is right that the roll is repeated and almost never fails. The number of rolls follows
+the frames of the animation and not the hits, and it is never seven. Seven rolls would be 99.22%; 10
+is the fewest either art can make. Another community figure, "about 13", is the Tough Love count on
+a battle that is dropping to one frame in three.
 
 The status is the confusion group: the monster keeps its chosen action but aims it at its own
 side. It has no timer; it ends when the monster next takes damage. That is why it sticks only when
@@ -310,14 +310,14 @@ routine's fifth argument is non-zero.
 
 Boss cinematic attacks reach the finisher through one of two small wrappers. One passes `0`, so
 jewels apply. The other passes `1`, and it also builds the damage from the attacker's ATK against
-the target's upper and lower defence instead of from INT. The reported attacks are exactly the
-ones whose code calls the second wrapper - plus one more, Xain's **Bull Charge**, which shares its
-code with Terio Punch.
+the target's upper and lower defence instead of from INT. The reported attacks are the ones whose
+code calls the second wrapper. One more belongs to the list, Xain's **Bull Charge**, which shares
+its code with Terio Punch.
 
-This reads as intended design rather than a slip. The second wrapper is a physical-damage formula,
-and an elemental guard has nothing to say about a physical hit. What the game never does is tell
-the player which boss attacks belong to that class. The Rainbow Jewel's all-element guard is
-skipped along with the single-element ones; defending still halves these attacks.
+This looks intended. The second wrapper is a physical-damage formula, and an elemental guard does
+not apply to a physical hit. The game does not tell the player which boss attacks belong to that
+class. The Rainbow Jewel's all-element guard is skipped along with the single-element ones;
+defending still halves these attacks.
 
 ### Mechanism
 
@@ -420,7 +420,8 @@ is halved by the matching jewel too.
 because of the way it is programmed (community report).
 
 Levelled Seru magic carries a side effect by element: fire lowers ATK, earth lowers DEF, thunder
-lowers INT. There is no boss-immunity flag for these. Two unrelated pieces of code collide.
+lowers INT. There is no boss-immunity flag for these. Bosses resist them because two unrelated
+pieces of code interact.
 
 The first is a rule in the debuff code for scripted fights: lower a stat only if it is still at
 its original value. The code tests that by comparing the monster's live base stat with the number
@@ -588,11 +589,10 @@ stand-in for "boss" - except for Berserker, whose texture fits in a normal page.
 the test fails, and the summon rolls its ordinary kill chance.
 
 All three Berserker records are the same in this respect, and among the story bosses they are the
-only ones. A third summon shows the byte's blind spot was noticed somewhere: Zenoir uses the same
-test to keep its shatter effect off bosses, and adds the three Berserker ids by hand. Nighto and
-Aluru never received that list. Zenoir's list is about how a dead monster is drawn, not about
-damage, and nothing in the code says its author knew the kill rolls shared the gap
-([below](#zenoir-leaves-a-lone-golem-in-pieces)).
+only ones. A third summon handles the gap: Zenoir uses the same test to keep its shatter effect off
+bosses, and adds the three Berserker ids by hand. Nighto and Aluru never received that list.
+Zenoir's list is about how a dead monster is drawn, not about damage, and nothing in the code says
+its author knew the kill rolls shared the gap ([below](#zenoir-leaves-a-lone-golem-in-pieces)).
 
 ### Mechanism
 
@@ -745,18 +745,17 @@ In the Zeto or Xain fight the same breakpoints read 1 at the test and the resist
 **Reported as:** What is special about Zenoir against Berserker? (community question, following
 the Berserker write-up above).
 
-When Zenoir kills a monster, the monster does not just fade. Its model breaks into its own
-triangles, which fly outward and spin while the body fades to black. Most of the time the fire
-covers it and the shards are gone with the fade.
+When Zenoir kills a monster, the monster's model breaks into its triangles, which fly outward and
+spin while the body fades to black. Most of the time the fire covers it and the shards are gone with
+the fade.
 
-A boss is different. When the last monster of a scripted fight dies, the game does not fade it
-away: it keeps drawing the body at full colour so it stays on stage until the victory scene. A
-shattered boss would leave a lit cloud of shards hanging over the stage. Zenoir therefore skips
-bosses, using the same makeshift test as Nighto and Aluru (scripted fight, and record byte `+0x20`
-set). That byte is `0` on Berserker, so the three Berserker ids are listed by hand, and the
-Berserker's body stays whole.
+When the last monster of a scripted fight dies, the game does not fade it. It keeps drawing the body
+at full colour so that it stays on stage until the victory scene. A shattered boss would leave a lit
+cloud of shards hanging over the stage. Zenoir therefore skips bosses, using the same makeshift test
+as Nighto and Aluru (scripted fight, and record byte `+0x20` set). That byte is `0` on Berserker, so
+the three Berserker ids are listed by hand, and the Berserker's body stays whole.
 
-The list stops there. Two other lone scripted monsters have the byte at `0`: the Golem (id 128,
+Two other lone scripted monsters have the byte at `0` and are not on the list: the Golem (id 128,
 the `rikuroa` scenes) and the lone Puera (id 156, the `taiku` scenes). Zenoir shatters them, and
 the shards stay lit on stage until the battle ends.
 
@@ -874,13 +873,12 @@ monster. The game has no "boss" field. Immunity needs both halves:
 The two cells of the bottom row behave identically; the split only shows that the byte makes no
 difference there.
 
-**What the byte is.** Record `+0x20` is a graphics setting: the model upload
-(`0x801F1D0C` -> `FUN_80055468`) doubles the monster's texture rectangle in video memory when it is
-`1`. Large detailed models need the wide page, which is why most big bosses carry it, but so do a
-few ordinary monsters with wide textures. It is set on 37 of 186 records. Apart from the upload,
-exactly three places on the disc read it, all borrowing it as a "big boss" test: Nighto's and
-Aluru's resist gates and Zenoir's shatter gate ([battle.md](../../subsystems/battle.md)). No stat,
-AI or reward code reads it.
+**What the byte is.** Record `+0x20` is a graphics setting: the model upload (`0x801F1D0C` ->
+`FUN_80055468`) doubles the monster's texture rectangle in video memory when it is `1`. Large
+detailed models need the wide page, which is why most big bosses carry it, but so do a few ordinary
+monsters with wide textures. It is set on 37 of 186 records. Apart from the upload, three places on
+the disc read it, all using it as a "big boss" test: Nighto's and Aluru's resist gates and Zenoir's
+shatter gate ([battle.md](../../subsystems/battle.md)). No stat, AI or reward code reads it.
 
 The byte is set on eleven monsters that never stand on a scripted formation row, so it protects
 none of them:
@@ -893,8 +891,9 @@ none of them:
 | 159, 160, 161 | Gilium (three versions) | 2880, 3280, 3542 | random encounters and unflagged event rows |
 | 167 | Lapis | 64800 | one event row with a zero header byte ([lapis-and-cort.md](lapis-and-cort.md)) |
 
-Lapis is the striking one: a story boss with the byte set, met on a row whose header byte is zero,
-so the fight is not flagged as scripted and Nighto, Aluru and Jedo treat it as a random encounter.
+Lapis is the only story boss in the table. Its byte is set, but it is met on a row whose header byte
+is zero, so the fight is not flagged as scripted and Nighto, Aluru and Jedo treat it as a random
+encounter.
 
 ### Mechanism
 

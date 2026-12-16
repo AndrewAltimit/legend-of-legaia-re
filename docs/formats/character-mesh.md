@@ -1,13 +1,13 @@
 # Player-character mesh packs
 
-Vahn, Noa and Gala each have **two** models on the disc, one per game form.
-The **field form** is a small pre-built mesh pack that stays resident across
-every field scene. The **battle form** is not a stored mesh at all: at battle
+Vahn, Noa and Gala each have two models on the disc, one per game form. The
+**field form** is a small pre-built mesh pack that stays resident across every
+field scene. The **battle form** is not stored as a whole mesh. At battle
 setup the game *assembles* each party member from five equipment-selected
 sections of that character's player battle file, which is why equipping a
-different weapon or armour changes the in-battle model. A third copy -
-PROT 1204, the same characters pre-assembled with default equipment - exists
-only for the Baka Fighter minigame.
+different weapon or armour changes the in-battle model. A third copy - PROT
+1204, the same characters pre-assembled with default equipment - exists only
+for the Baka Fighter minigame.
 
 This page covers where each form lives, how it is installed into the global
 mesh pool `DAT_8007C018`, how its textures and palettes reach VRAM (the PSX
@@ -55,7 +55,7 @@ flowchart TD
 ```
 
 The field form is field-only and the battle form is battle-only. Battle does
-**not** reuse the field pack, and does **not** render PROT 1204 directly: the
+not reuse the field pack, and does not render PROT 1204 directly: the
 default-equipment sections of the player files are byte-shared with 1204,
 which is the only reason a partial match against 1204 exists.
 
@@ -63,13 +63,13 @@ which is the only reason a partial match against 1204 exists.
 
 - [On-disc layout](#on-disc-layout) (field form, PROT 0874 §0)
 - [TMD shape (per slot)](#tmd-shape-per-slot)
-- [10-group cap + equipment-conditional swap](#10-group-cap--equipment-conditional-swap)
+- [10-group cap and equipment swap](#10-group-cap--equipment-conditional-swap)
 - [Textures (field form)](#textures-field-form)
 - [Field rest pose](#field-rest-pose---the-locomotion-bundle-prot-0874-1)
-- [Battle form - assembled from the player files](#battle-form---assembled-from-the-player-files)
+- [Battle form](#battle-form---assembled-from-the-player-files)
   - [Assembly and posing](#assembly---object-local-pieces-posed-by-the-characters-own-battle-streams)
   - [Rest-pose orientation](#rest-pose-orientation-what-a-correct-assembly-looks-like)
-  - [Battle render: load-time TSB/CBA relocation](#battle-render-load-time-tsbcba-relocation)
+  - [Load-time TSB/CBA relocation](#battle-render-load-time-tsbcba-relocation)
   - [Equipment groups (battle only)](#equipment-groups-battle-only)
   - [On-disc layout (PROT 1204 + 1205)](#on-disc-layout-prot-1204--1205)
 - [Animation](#animation)
@@ -119,7 +119,7 @@ field-scene RAM snapshot of `DAT_8007C018[0..=4]`
 The pack is **shared across every field scene**; only the trailing `[5..]`
 window of the pool changes per scene.
 
-**Slot-to-party mapping.** "Pack slot `i` is party slot `i`" is a byte fact:
+Slot-to-party mapping: Pack slot `i` is party slot `i`:
 `FUN_8001E890`'s epilogue walks exactly the first three entries from the
 player-bank base (`slti v0,s0,0x3` at `0x8001EBA8`), and `FUN_8001EBEC` forms
 `pool[*(0x8007B824) + i]` with the same `i` that indexes the per-character
@@ -130,10 +130,12 @@ encodes; it is what makes render id `0xF0` "Vahn"
 Slots 0..=2 are also the only ones with `nobj = 12` and the two equipment
 templates.
 
-### Not a dual consumer - the battle VDF pack is a different entry
+<a id="not-a-dual-consumer---the-battle-vdf-pack-is-a-different-entry"></a>
+
+### Battle VDF pack
 
 `meta[1] = 0x2CBA0` is `0xB49C + 0x41E0 + 0x1D524`, the ordinary scene-bundle
-`+0x04` sum. It is **not** a byte offset to a "VDF data tail": the entry is
+`+0x04` sum. It is not a byte offset to a "VDF data tail": the entry is
 `0x19800` bytes, so `0x2CBA0` lies 78 KB past its end.
 
 The flat `[u32 count][u32 byte_offsets[count]]` pack that `FUN_800520F0`
@@ -143,19 +145,21 @@ different entry. Its four loads are `li a0, 0x368 / 0x369 / 0x36A / 0x36B`
 extraction 870..873, the `etim` / `etmd` / `vdf` / `efect` members
 ([`effect.md`](effect.md)). The walked pack is `vdf` (extraction 872): count
 `0x20`, then 32 ascending offsets `0x84, 0xE4, 0x274, …` inside `0x4800`
-bytes. The character pack is extraction 874 = **raw 876**; the number 874
+bytes. The character pack is extraction 874 = raw 876; the number 874
 means one entry in each index space, which is how the two were once fused.
 
-### What can reach `0x808425F8`, and what cannot
+<a id="what-can-reach-0x808425f8-and-what-cannot"></a>
 
-**The editing contract.** A rebuilt PROT 0874 must keep its first four words
+### Writers of `0x808425F8`
+
+The editing contract: a rebuilt PROT 0874 must keep its first four words
 (`meta[0]`, `meta[1]`, `type<<24|size0`, `offset0`) byte-exact *and* keep §0
 decoding to retail's 46 236 bytes - pad the pack tail; retail itself pads
 ~19 KB in slot 4. `legaia_party_swap::fieldize` does this. A rebuild
 that changed §0's decoded size hung the next battle load with a wild read at
 `0x808425F8` under PCSX-Redux. The mechanism:
 
-- **Boot sizes the buffers from the disc header.** `FUN_8001ED60` runs once
+- Boot sizes the buffers from the disc header. `FUN_8001ED60` runs once
   at boot: it loads raw `0x36C`, takes descriptors 0 and 1's size fields
   (`+0x08` / `+0x10`, `& 0x00FFFFFF`), rounds each up to a word and stores
   them to `gp+0x69C` and `gp+0x6C8` (`0x8001EE2C` / `0x8001EE30`).
@@ -163,13 +167,13 @@ that changed §0's decoded size hung the next battle load with a wild read at
   for §1 into `0x8007B75C`; `lw a1,0x69c(gp)` at `0x8001E2D4` for §0 into
   `gp+0x6BC`), and `FUN_8001E890` decompresses into them (`0x8001EA64` /
   `0x8001EA80`).
-- **The pack walk trusts the offset table.** `0x8001EB4C` in `FUN_8001E890`
+- The pack walk trusts the offset table. `0x8001EB4C` in `FUN_8001E890`
   calls `tmd_register(*(gp+0x6BC) + word*4)` over §0's decoded pack. A
   stream that decodes to a different length than the header word gets a pack
   truncated at `gp+0x69C` bytes, and a truncated pack's offset table reads
   mesh payload as offsets. With the measured buffer base,
   `0x808425F8 - base = 0x006F50BC = 4 * 0x1BD42F` - a whole word offset.
-- A rebuild that grows §0 **and** its header size word gets a matching
+- A rebuild that grows §0 and its header size word gets a matching
   buffer. No shipped patcher path produces the mismatched case.
 
 Ruled out, from the bytes:
@@ -196,9 +200,9 @@ Phase `0x0A` streams raw `0x369` to the arena head, sets
 `0x8007B878 = arena + sectors*2048` (`0x80052538`) and streams raw `0x36A`
 from that cursor. Mid-battle, `*0x8007B878` opens with `count = 0x20` and the
 arena opens with `count = 0x1E` whose member 0 (`base + 0x1F*4`) carries the
-TMD magic and **is** `DAT_8007C018[3]`. Both walks could reach the address
-arithmetically (`0x0076939C` raw / `0x001DE0E7` pre-shift), so the provenance
-of the bytes discriminates, not the arithmetic.
+TMD magic and is `DAT_8007C018[3]`. Both walks could reach the address
+arithmetically (`0x0076939C` raw / `0x001DE0E7` pre-shift), so the writer has
+to be identified from where the bytes came from.
 
 `0x8007B878` has four references disc-wide: writers `0x8001F268` (the
 `s7 != 0` arm of the install dispatcher `FUN_8001F05C`,
@@ -208,7 +212,7 @@ the phase-`0x0C` walk. `0x8007B8CC` has exactly one reference (the `lw` at
 extent (`0x8007B800`). Field save states read `*0x8007B824 = 0`, the word that
 arm alone writes, so the `s7 != 0` path does not run in retail.
 
-**The registrar never walks a stale buffer.** `FUN_8001E890` has one
+The registrar does not read an out-of-date buffer. `FUN_8001E890` has one
 load-state word, `gp+0x6AC` (`0x8007B9C4`):
 
 | Value | Behaviour |
@@ -246,10 +250,12 @@ Each pack body is a [Legaia TMD](tmd.md):
 In party slots 0..=2, groups 10 (`+0x124`) and 11 (`+0x140`) are *templates*
 for the swap below, not drawn geometry.
 
-## 10-group cap + equipment-conditional swap
+<a id="10-group-cap--equipment-conditional-swap"></a>
+
+## 10-group cap and equipment swap
 
 After the install, `FUN_8001E890` overwrites `entry[+0x08]` (TMD `nobj`) of
-`DAT_8007C018[party_base + 0..2]` to **10**, so the two template groups are
+`DAT_8007C018[party_base + 0..2]` to 10, so the two template groups are
 never drawn directly. Its epilogue then calls `FUN_8001EBEC`
 (`jal` at `0x8001EBB4`; dump `ghidra/scripts/funcs/8001ebec.txt`), which for
 each of the three party slots:
@@ -270,9 +276,9 @@ Two three-byte SCUS tables hold the rows, copied to the stack at `0x8001EC14`
 and `0x8001EC34`: `0x8007B3A4 = {3, 2, 3}` is the equip slot added to
 `record + 0x196`, and `0x8007B3A8 = {3, 5, 3}` is the group. The bytes are the
 Ra-Seru slots ([`save-record.md`](save-record.md)), and the live TMD groups of
-eight retail states hold the law for all three characters with the byte both
-zero and non-zero (capture): `town0b`, `uru` and `concend` before the Ra-Seru,
-`vozz`, `rikuroa`, `chitei2`, `rugi` and `bubu1` after.
+eight retail states confirm the rule for all three characters with the byte
+both zero and non-zero (capture): `town0b`, `uru` and `concend` before the
+Ra-Seru, `vozz`, `rikuroa`, `chitei2`, `rugi` and `bubu1` after.
 
 The swap is **binary**: it never changes `nobj`, adds no object and uploads no
 mesh. Other item identity on the field model is carried by the
@@ -316,11 +322,13 @@ textures are byte-identical across field scenes and stay resident through the
 [`FIELD_SHARED_BLOCKS`](../subsystems/asset-loader.md#field-shared-cdname-blocks)
 rule rather than being re-uploaded per scene.
 
-### Runtime scroll-cell residue (why a live VRAM dump can differ from the TIM)
+<a id="runtime-scroll-cell-residue-why-a-live-vram-dump-can-differ-from-the-tim"></a>
 
-Resident is not immutable. Two runtime mechanisms write into the atlas band.
+### Scroll-cell residue in live VRAM
 
-**Face-frame stamps (field-VM op `4C 60`).** Below the live texel rows each
+The atlas band in VRAM changes while the game runs. Two mechanisms write into it.
+
+Face-frame stamps (field-VM op `4C 60`). Below the live texel rows each
 strip carries authored alternate-face frames (blink / mouth variants).
 Cutscene scripts stamp them over the live cell with a literal-operand
 `MoveImage`:
@@ -335,18 +343,19 @@ helper `FUN_8003CE9C`, so they sit at arbitrary byte parity - a u16-aligned
 scan misses them. Handler: the sub-`0x60` arm at `0x801E1B28..0x801E1B90` in
 the field-VM dispatcher `FUN_801DE840` (`jal FUN_80058490` at `0x801E1B84`);
 sub-`0x61` is the 16x1 CLUT-cell sibling. Recurring cells: Vahn blink pair
-`(837|832, 328, 5, 20) -> (832, 264)` + `(832, 368, 3, 12) -> (832, 300)`;
-Noa `(852, 336, 6, 16) -> (852, 268)` + `(852, 368, 4, 8) -> (853, 284)`.
-Most scene MANs carry dozens. A script that stamps once and never stamps back
-leaves the cell **parked on the alternate frame**.
+`(837|832, 328, 5, 20) -> (832, 264)` + `(832, 368, 3, 12) -> (832, 300)`; Noa
+`(852, 336, 6, 16) -> (852, 268)` + `(852, 368, 4, 8) -> (853, 284)`. Most
+scene MANs carry dozens. A script that stamps once and never stamps back
+leaves the cell showing the alternate frame.
 
-The known parked case: a 3-word difference at VRAM `(853, 271)`,
-`(856, 271)`, `(857, 271)` in Noa's strip. It is installed by **town01 MAN
-partition-2 record 3** (the Rim Elm opening timeline), body offsets `+0x392`
-/ `+0x3A0`, which runs the two Noa stamps once after the opening's white
-flash. The frame parked at `(852, 336)` differs from the boot cell only at
-strip row 15, columns 1/4/5. Not a 2-row scroll phase (a scroll would move
-most rows; probes `scripts/pcsx-redux/autorun_s2s3_scroll_installer.lua` /
+In one known case, a cell is left on the alternate frame: a 3-word difference
+at VRAM `(853, 271)`, `(856, 271)`, `(857, 271)` in Noa's strip. It is
+installed by **town01 MAN partition-2 record 3** (the Rim Elm opening
+timeline), body offsets `+0x392` / `+0x3A0`, which runs the two Noa stamps
+once after the opening's white flash. The frame parked at `(852, 336)` differs
+from the boot cell only at strip row 15, columns 1/4/5. Not a 2-row scroll
+phase (a scroll would move most rows; probes
+`scripts/pcsx-redux/autorun_s2s3_scroll_installer.lua` /
 `autorun_s2s3_atlas_stamp.lua` show the wrap-scroll path silent while the
 `4C 60` pair fires), not an upload defect, and not the pause menu. A later
 re-upload of the band (the battle effect-texture path) restores the disc
@@ -358,7 +367,7 @@ host's `FieldScreenHost::vram_move_image` hook queues the six words
 software VRAM (`World::apply_script_vram_moves`, the `Vram::move_image`
 primitive the battle facial animator also uses).
 
-**Wrap-scroll cells (actor dispatch 4).** The per-actor anim tick
+Wrap-scroll cells (actor dispatch 4). The per-actor anim tick
 `FUN_80021DF4` (dispatch byte `+0x5A == 4`, block `0x80022CB8..0x80022EE4`,
 `ghidra/scripts/funcs/80021df4.txt`) scrolls a VRAM rect:
 
@@ -375,18 +384,17 @@ installer is **move-VM opcode `0x1E`** (JT `0x80010778[0x1E]`, body
 (body `0x8002409C`) is the dispatch-7 sibling over the same rect. Scroll
 records are data in scene carriers (e.g. the dolk market pair
 `(736|752, 224, 16, 32)`, step `(0, 1|2)`). A despawned scroll actor parks its
-rect mid-phase - real for water / ambient cells, but **not** the cause of the
+rect mid-phase - real for water / ambient cells, but not the cause of the
 0874 atlas residue above.
 
 ### CLUT upload semantic (`FUN_800198e0`)
 
 Each entry is a standard 4bpp PSX TIM with a CLUT (`magic 0x10`, `flags & 8`).
 The image uploads verbatim at its declared rect. The CLUT is written as a
-**flat horizontal strip** - `LoadImage(x = clut_x, y = clut_y,
+flat horizontal strip - `LoadImage(x = clut_x, y = clut_y,
 w = clut_w * clut_h, h = 1)`, not the declared `clut_w × clut_h` rectangle.
 A header of `(0, 478, 16, 4)` therefore lands as 64 colours on row 478,
-columns 0..63: four 16-colour palettes side by side, which is why one
-character spans several CBA columns of one row.
+columns 0..63: four 16-colour palettes side by side, so one character uses several CBA columns of one row.
 
 The STP bit (`| 0x8000` on non-zero colours) is applied only when
 `_DAT_8007b998 != 0`. The field upload runs with it `0`, so field CLUTs are
@@ -397,7 +405,9 @@ bit-15-clear; the row-479 NPC CLUTs are STP-set by a separate upload
 field VRAM at every uploaded rect (disc-gated `field_char_textures_real`).
 CLI: `asset field-char-tex extracted/PROT/0874_befect_data.BIN`.
 
-### Hybrid render (textured + untextured prims)
+<a id="hybrid-render-textured--untextured-prims"></a>
+
+### Textured and untextured primitives
 
 Only about a third of a field character's primitives are textured (`FT*` /
 `GT*`: face, eyes, skin, parts of the clothing). The rest are untextured flat
@@ -410,15 +420,17 @@ The colour block sits at the start of the prim, before the vertex indices
 descriptor's `vertex_offset` ([`tmd.md`](tmd.md),
 [`legaia_tmd::descriptor`](../../crates/tmd/src/descriptor.rs)):
 
-- **Flat** (`F3` / `F4`): one `[r, g, b]` + a code byte, shared by every corner.
-- **Gouraud** (`G3` / `G4`): one RGB per corner, 4-byte stride.
+- Flat (`F3` / `F4`): one `[r, g, b]` + a code byte, shared by every corner.
+- Gouraud (`G3` / `G4`): one RGB per corner, 4-byte stride.
 
 `legaia_tmd::mesh::tmd_to_vram_mesh_field_hybrid` returns per-vertex
 `VertexShading` (RGB + a textured flag) parallel to the mesh. The site's
 [`/characters.html`](../../site/_content/characters.html) field form renders
 through it (a `u_use_flat_colors` branch in the shared `TmdRenderer` shader).
 
-## Field rest pose - the locomotion bundle (PROT 0874 §1)
+<a id="field-rest-pose---the-locomotion-bundle-prot-0874-1"></a>
+
+## Field rest pose (PROT 0874 §1)
 
 Field TMD vertices are **object-local**: each group models one body part
 about its own joint origin, so drawing needs a rigid transform per object.
@@ -432,13 +444,13 @@ pose.
 Bone `i` drives group `i`. The object table at `actor[+0x44]` is filled off
 the pool TMD (`FUN_80024D78`: `count = *(tmd+8)`, object `i` at
 `tmd + 0xC + i*0x1C`), and `FUN_8001B964` requires
-`count == record_bone_count` before drawing. That is why the cap matters: 12
-disc groups minus 2 templates leaves the 10 objects the 10-bone clips
-animate. Each 8-byte (bone, frame) entry decodes via `FUN_8001BE80`
+`count == record_bone_count` before drawing. The 12 disc groups minus 2 templates leave the 10 objects the 10-bone clips animate. Each 8-byte (bone, frame) entry decodes via `FUN_8001BE80`
 (`legaia_actor_formats::player_anm::BoneTransform`) to a flat `R·v + T` about the
 group's local origin, composed onto the actor's facing matrix.
 
-## Battle form - assembled from the player files
+<a id="battle-form---assembled-from-the-player-files"></a>
+
+## Battle form
 
 A main-game battle renders no disc TMD directly. At battle setup the engine
 builds each active party member's mesh from that character's player battle
@@ -446,7 +458,7 @@ file (`data\battle\PLAYER<n>`, PROT 0863..0866; container format, descriptor
 table and slot layout in [`battle-data-pack.md`](battle-data-pack.md)),
 picking one section per equipment slot by the character's equipped item ids.
 
-**The assembly chain** (all static SCUS; dumps in `ghidra/scripts/funcs/`):
+The assembly chain (all static SCUS; dumps in `ghidra/scripts/funcs/`):
 
 | Step | Function | What it does |
 |---|---|---|
@@ -459,7 +471,7 @@ picking one section per equipment slot by the character's equipped item ids.
 So runtime `nobj` = skeleton bones + equipment extras: Vahn's 15 + weapon +
 Ra-Seru = 17.
 
-**Byte verification (full-party battle save).** `DAT_8007C018[0] =
+Byte verification (full-party battle save). `DAT_8007C018[0] =
 0x80165E38` is the assembler's `ctx+0x50` blob + `0x18`. The TMD reads
 `nobj = 17`, bone-id bytes `[0..14, 200, 201]`, attach array `[5, 8]` at
 `blob+17`. With Vahn wearing `[0x43 Hunter Clothes, -, 0x22 Survival Knife,
@@ -468,7 +480,7 @@ PLAYER1 section, selectively: body objects only the `id = 0x43` section,
 weapon objects (bone 5 + extra 200) only `id = 0x22`, the Ra-Seru extra the
 Meta-tier sections, unequipped slots their `id = 0` defaults.
 
-**PROT 1204 is the Baka Fighter pack, not the battle source.** The five
+PROT 1204 is the Baka Fighter pack, not the battle source. The five
 equipped-variant objects above appear nowhere in 1204; the other 12
 default-section objects are byte-shared, which explains any 12/17 partial
 match. Baka Fighter loads it explicitly (`overlay_baka_fighter` loads
@@ -476,7 +488,7 @@ match. Baka Fighter loads it explicitly (`overlay_baka_fighter` loads
 Battle geometry is also absent from the field pack (disc-gated
 `battle_char_pack_real::battle_pack_is_distinct_from_field_pack`).
 
-**Where the player files load from.** `FUN_80052770` opens each file through
+Where the player files load from. `FUN_80052770` opens each file through
 the dual-mode wrapper `FUN_800558FC(path, …, char+0x360)`. The ISO9660 branch
 `FUN_800608F0` is a `trap` stub on this build, so the load always goes
 through `FUN_8003E8A8(char+0x360)`, which reads `toc[idx+2]` from the in-RAM
@@ -493,7 +505,9 @@ PROT TOC (`0x801C70F0`) as a sector offset into `PROT.DAT`. There is no
 (The stub entries 0859..0862 are one sector each; an old `0861` attribution
 for Vahn was that entry's over-read window, not the file's own slot.)
 
-### Assembly - object-local pieces posed by the character's own battle streams
+<a id="assembly---object-local-pieces-posed-by-the-characters-own-battle-streams"></a>
+
+### Assembly
 
 Each battle TMD is a set of **object-local** pieces (head, torso, limbs).
 The engine places each with a flat per-object transform - no skeleton
@@ -503,7 +517,7 @@ hierarchy, and **no pivot or centroid subtraction**:
 v_world = R_bone · v_local + T_bone        (rotation about the object's local origin)
 ```
 
-**Pose source.** `(T, R)` come from the action-animation streams in
+Pose source: `(T, R)` come from the action-animation streams in
 `record[0]` of the same player file: the monster-format packed stream
 `[u8 parts][u8 frames][9-byte TRS records]`
 ([`monster-animation.md`](monster-animation.md), shared decoder). They are
@@ -535,7 +549,7 @@ bytes). The character's **art** clips hold the same pose format inside
 channel-delta-coded `"ME"` archives in `readef.DAT` - see
 [`battle-data-pack.md` § Two container encodings, one pose format](battle-data-pack.md#two-container-encodings-one-pose-format).
 
-**PROT 1203 poses the 1204 pack, not the assembled mesh.** The 1203 ANM
+PROT 1203 poses the 1204 pack, not the assembled mesh. The 1203 ANM
 bundle ([`anm.md`](anm.md#per-bone-frame-8-byte-encoding)) is the rig for
 1204's own object order, drawn by `FUN_8001B964` → `FUN_8001BE80` →
 `FUN_8002735C` (`Rz·Ry·Rx · v + T`, ANM bone `i` → object `i`, gated on
@@ -555,7 +569,7 @@ the assembled blob's sorted bone-tag order (Vahn and Gala permute their
 head/torso and limb-chain triples; Noa coincides), so cross-posing either
 mesh from the other rig mis-sockets it.
 
-**In the port.** `legaia-engine play-window` runs the real assembly per party
+In the port: `legaia-engine play-window` runs the real assembly per party
 member: `battle_char_assembly` (equipped ids from the roster record) →
 `relocate_tsb_cba` → `idle_battle_animation` → `expand_animation_for_objects`
 over the assembler's `anm_bones` map → `tmd_to_vram_mesh_posed_rot`, looped
@@ -570,10 +584,9 @@ and offers the 1204 / 1203 pairing as its *Baka Fighter* form. Its per-item
 `.glb` downloads cut the piece out by palette column
 ([`battle-data-pack.md`](battle-data-pack.md#the-item-is-still-separable---by-palette-not-by-geometry)).
 
-**Who installs the meshes.** The generic registrar `tmd_register`
+Who installs the meshes: the generic registrar `tmd_register`
 (`FUN_80026B4C`, store at `0x80026BA8`) is called from two static SCUS
-functions, both reached indirectly through battle state dispatch - which is
-why a static xref on `0x8007C018` finds no writer. A write-watchpoint on
+functions, both reached indirectly through battle state dispatch, so a static xref on `0x8007C018` finds no writer. A write-watchpoint on
 `DAT_8007C018[0..2]` across a live field→battle transition
 ([`autorun_battle_party_mesh_install.lua`](../../scripts/pcsx-redux/autorun_battle_party_mesh_install.lua))
 catches all installs at `game_mode 0x15`:
@@ -583,7 +596,7 @@ catches all installs at `game_mode 0x15`:
 | `FUN_800513F0` (battle scene-loader state) | `while (i < 3)`, gated by `DAT_8007BD10[i] != 0` | `*(actor + 0x50) + 0x18`, `actor = *(0x801C9360 + i*4)` | `0x8005148C` |
 | `FUN_800542C8` (battle archive loader) | per member, bounded by `*(rec + 0x4A)` | `*(*rec + 4)` | `0x80054804` |
 
-`DAT_8007BD10[i]` is the per-slot active-member **id** (`1` Vahn, `2` Noa,
+`DAT_8007BD10[i]` is the per-slot active-member id (`1` Vahn, `2` Noa,
 `3` Gala, `0` empty), not a flag. A Vahn-solo fight has `[1,0,0,0]`:
 `FUN_800513F0` installs slot 0 and `FUN_800542C8` fills the rest (Vahn →
 `0x80165F48` in the Rim Elm Queen Bee capture). A full party has `[1,2,3,0]`
@@ -597,7 +610,9 @@ window** `DAT_8007C018[3..]`, not the party slots. Sibling battle files, raw
 battle-type-conditional pair `0x367` / `0x36D` → 0869 / 0875
 ([`effect.md` § Battle effect cluster](effect.md#battle-effect-cluster-befect_data)).
 
-### Rest-pose orientation (what a correct assembly looks like)
+<a id="rest-pose-orientation-what-a-correct-assembly-looks-like"></a>
+
+### Rest-pose orientation
 
 Posing the assembled TMD at frame 0 of its own idle gives a measurable shape -
 the cheapest check that splice + `anm_bones` + `R*v + T` came out right. PSX
@@ -617,14 +632,15 @@ half turn. The fourth file (0866) is a quadruped - 332, 223, 594, long in Z by
 design - and has no runtime texture band, so it is not drawn as a party member.
 
 The knockdown clip (action tag 4) ends at ~275-325 x, ~120-175 y, ~515-580 z:
-flat on the ground. That is correct for a hit reaction and wrong for an attack
-turn, so "is the party member upright" has a testable answer. Oracle:
+flat on the ground. That is correct for a hit reaction and wrong for an attack turn. Oracle:
 `crates/actor-formats/tests/battle_pose_orientation_real.rs` (disc-gated;
 `LEGAIA_POSE_DUMP_DIR` writes orthographic PNGs). The rule deciding which
 family plays is in
 [`battle.md` § One staged-anim channel](../subsystems/battle.md#one-staged-anim-channel-actor0x1da).
 
-#### What that AABB is worth on screen
+<a id="what-that-aabb-is-worth-on-screen"></a>
+
+#### Size on screen
 
 The mesh carries no scale and nothing on the load path applies one:
 
@@ -651,11 +667,13 @@ retail screen centre `OFY = 114`
 A party member is just under a third of the frame in the resting menu
 framing.
 
-### Battle render: load-time TSB/CBA relocation
+<a id="battle-render-load-time-tsbcba-relocation"></a>
+
+### Load-time TSB/CBA relocation
 
 Every textured primitive carries a TSB word (texture page) and a CBA word
 (CLUT address). The values stored in the player files and in PROT 1204 are an
-**authoring layout**. At battle entry, after registering the assembled mesh
+authoring layout. At battle entry, after registering the assembled mesh
 (`flags` 0→1, object pointers made absolute), the loader rewrites both fields
 to a packed per-party-slot VRAM band. The remap is fixed and
 scene-independent:
@@ -671,7 +689,7 @@ change, so each character ends with one 256-colour palette on its runtime
 row. The party textures pack into `x ∈ [512, 896), y = 256`, one 128-px
 two-page slot each.
 
-**The rewrite is `FUN_80053A28`** (dump `ghidra/scripts/funcs/80053a28.txt`),
+The rewrite is `FUN_80053A28` (dump `ghidra/scripts/funcs/80053a28.txt`),
 called by `FUN_800513F0` per party slot. It walks each object's primitive
 groups, gated on the group mode byte's TME (textured) bit:
 
@@ -703,7 +721,7 @@ background renderer's. And the party palette is not "scene residue at rows
 490..497": those rows hold scene environment palette shared by a scene's
 field and battle modes.
 
-**Textures** come from the player files: the equipped sections' post-TMD
+Textures come from the player files: the equipped sections' post-TMD
 texture pools plus the two `record[0]` image blocks, each `LoadImage`d into
 the band at a static per-section rect (`SCUS_942.54` table `0x800775B8`,
 banded by party ordinal). This reproduces live battle VRAM at 99.7-100 % per
@@ -712,7 +730,7 @@ member - see
 The 1204 atlases match the band only 73-98 % (they carry default-equipment
 texels), so they are the engine's fallback, not the source.
 
-**Palette.** Each upload block is `[CLUT struct][pixels]`, and the CLUT
+Palette: each upload block is `[CLUT struct][pixels]`, and the CLUT
 struct is:
 
 | Offset | Size | Field |
@@ -756,7 +774,7 @@ For Vahn the routine fires for three non-empty structs - `base 0x00 count
 0x20`, `base 0x40 count 0x30`, `base 0x70 count 0x20` (colours `0..0x8F`) -
 plus two `count = 0` no-ops.
 
-**Decode order (`FUN_80052FA0`, one `0x19000` work buffer).** The file header
+Decode order (`FUN_80052FA0`, one `0x19000` work buffer). The file header
 fields `clut_a_off` / `clut_b_off` / `budget` are documented in
 [`battle-data-pack.md` § File layout](battle-data-pack.md#file-layout).
 
@@ -773,7 +791,7 @@ literal and per match-copied byte). A decoder that ignores it runs into the
 next record; `psx_lzs::decompress(stream, budget)` honours it. At load
 time `FUN_80052770` stages the five sections in RAM at a `0x2000` stride.
 
-**Parsers.** There is no single "the" palette - each section ships one CLUT
+Parsers: there is no single "the" palette - each section ships one CLUT
 per equipment id plus an `id == 0` default, so the result depends on what is
 equipped.
 
@@ -799,7 +817,7 @@ columns his 1204 mesh samples (`0, 16, 64, 80, 112, 128`); the runtime mesh's
 extra columns (`176 / 192 / 208 / 224`) belong to the two equipment extras.
 Tests: disc-gated `battle_char_palette_real`, `battle_palette_overlay`.
 
-**Reproducing the relocation from a capture.** Read `DAT_8007C018[slot]` from
+Reproducing the relocation from a capture. Read `DAT_8007C018[slot]` from
 a battle save, dump the runtime TMD (`flags = 1`, absolute object pointers),
 convert each pointer `p → p − base − 12`, clear `flags`, and walk it as a
 normal Legaia TMD: the prims carry the relocated TSB/CBA, and sampling the
@@ -815,7 +833,7 @@ the player file, spliced in by `FUN_800536BC`
 ([§ Battle form](#battle-form---assembled-from-the-player-files)). Baka
 Fighter, a fist fight, keeps the unarmed mesh.
 
-`FUN_8001EBEC` is **not** that mechanism: it is the field-form binary swap
+`FUN_8001EBEC` is not that mechanism: it is the field-form binary swap
 ([§ 10-group cap](#10-group-cap--equipment-conditional-swap)), writes seven
 words into an existing group descriptor, and never touches an object count.
 
@@ -863,7 +881,7 @@ identical (magic `0x80000002`).
 
 ## Animation
 
-Per-character animation is **not** in PROT 0874 §0. The runtime per-action
+Per-character animation is not in PROT 0874 §0. The runtime per-action
 record consumed by the actor tick `FUN_80021DF4` lives in the
 [ANM container](anm.md), loaded as the type-`0x05` MOVE buffer
 `_DAT_8007B888`; the clip driver `FUN_800204F8` binds a clip from it

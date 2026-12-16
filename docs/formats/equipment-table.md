@@ -48,7 +48,9 @@ The three accessory slots (`+0x19B..+0x19D`) are not summed here: a
 | `+6` | u8 | **equip character mask**: bit `1` Vahn/Meta, `2` Noa/Terra, `4` Gala/Ozma; `7` = any |
 | `+7` | u8 | **slot type** (`& 0x60`: `0x00` body, `0x20` head, `0x40` weapon, `0x60` footwear) + bit `0x01` = Ra-Seru |
 
-### Which stat each `+0..+4` byte targets
+<a id="which-stat-each-04-byte-targets"></a>
+
+### Bonus byte targets
 
 The five accumulators the aggregator sums into are pre-loaded from the active
 character record by `FUN_801CF5D0`
@@ -67,12 +69,13 @@ equip +3  ->  DAT_801EF094  <- record +0x6DE  =  char +0x116  =  LDF
 equip +4  ->  DAT_801EF098  <- record +0x6E0  =  char +0x118  =  SPD
 ```
 
-So equipment modifies ATK / UDF / LDF / SPD / INT and **never** AGL (the AGL
-accumulator `DAT_801EF088` takes no equipment add). `+0`/`+4` are not an
-"agility / speed pair": `+0` is the INT bonus (head gear), `+4` is the SPD
+Equipment therefore modifies ATK / UDF / LDF / SPD / INT and never AGL (the AGL
+accumulator `DAT_801EF088` takes no equipment add). `+0`/`+4` are unrelated: `+0` is the INT bonus (head gear), `+4` is the SPD
 bonus (footwear).
 
-### The five adds, in instruction order
+<a id="the-five-adds-in-instruction-order"></a>
+
+### Stat sums in instruction order
 
 `FUN_801CF650` walks five equipment slots (`a2 = 0..4`, bounded by
 `slti v0,a2,0x5`), gates each on the item-table kind byte being `1`, and then
@@ -88,18 +91,15 @@ byte-identical, which is what rules out a VA-aliasing mix-up):
 801cf72c  lbu v1,0x4(a0)   ->  sw 0x18(a1)    equip +4  ->  record +0x6E0  SPD
 ```
 
-**`equip +0` lands on the *last* accumulator**, out of sequence with `+1..+4`,
-which march in step. That asymmetry is the load-bearing detail: it is present in
-the instructions and would not survive a reading lifted from linearised
-decompiled C, where the five adds render as a uniform run. It is also why the
-INT target is easy to lose - anyone who assumes the five bytes map to the five
-accumulators in order gets every stat wrong by one.
+The `equip +0` byte is added to the last accumulator, while `+1..+4` go to consecutive ones. The linearised decompiled C shows the five adds as a uniform run and hides this; assuming that order shifts every stat by one.
 
-There is **no** store to `0x8(a1)` anywhere in the function's 68 instructions,
+There is no store to `0x8(a1)` anywhere in the function's 68 instructions,
 which is the positive form of the "never AGL" claim above rather than an
 absence-of-evidence argument.
 
-### What is pinned vs. best-effort
+<a id="what-is-pinned-vs-best-effort"></a>
+
+### Confidence by field
 
 All five `+0..+4` stat *targets* are **pinned** from the accumulator ->
 record-offset mapping above. The curated gamedata carries every record's five
@@ -142,7 +142,7 @@ the helmet/ring/accessory/hand-guard slots collapse to the disc "head" category
 `equip_modifiers_disc::disc_equip_restrictions_gate_equip_session_item_list`
 test drives the whole chain on the real executable.
 
-**Slot model (resolved):** the four `+7` categories *are* Legaia's four
+Slot model (resolved): the four `+7` categories *are* Legaia's four
 armour/weapon equip slots - there is no missing "8-slot" disambiguation. Cross-
 referencing the parsed table against the curated [gamedata](../reference/gamedata.md)
 by item name pins it exactly:
@@ -157,7 +157,7 @@ by item name pins it exactly:
 The disc "Head" bucket is *exactly* the 15 gamedata helmets (Legaia's
 seals / clips / crowns / bands / earring / helmet / plume), not a helmet +
 accessory mix - so there is no "helmet vs. ring vs. accessory" collision to
-resolve. (Weapon is the only non-1:1 category, because the disc enumerates the
+resolve. (Weapon is the only category that does not match one to one, because the disc lists the
 upgradeable Ra-Seru weapon as ~24 per-tier entries that the curated table
 collapses; every disc Weapon-slot item is still a weapon.) **None of the 77
 accessories ("Goods") appear in this table at all** - they are a separate
@@ -167,7 +167,9 @@ accessories are `kind == 2` items whose descriptor `+3` byte indexes the
 64-slot passive-effect space. Pinned by the disc-gated `legaia-gamedata`
 test `equip_slots_vs_disc`.
 
-## The `+5` byte has two readers, and both find the sentinel
+<a id="the-5-byte-has-two-readers-and-both-find-the-sentinel"></a>
+
+## The `+5` byte
 
 Besides the passive aggregator, the menu overlay's item-detail renderer
 `FUN_801D5AE8` (shop window 39, the sell list's panel) reads the byte directly:
@@ -178,12 +180,9 @@ selects - then bounds the result with `slti ...,0x40` at `0x801D5CC4` before
 indexing the passive name / description table at `0x8007625C`. Class `2` takes
 the item-effect record's `+3` instead.
 
-Two things follow. The byte is **row**-keyed, not item-id-keyed: several item
-ids resolve to one bonus row, so a per-id view of this column is a coarser map
-than the renderer's. And because every retail row carries `0x40`, the class-`1`
+The byte belongs to the bonus row. Several item ids resolve to one row, so a table keyed by item id repeats values. And because every retail row carries `0x40`, the class-`1`
 arm of that chain never produces a passive on an unmodified disc - every passive
-line window 39 prints comes from the class-`2` arm. A reader who finds the chain
-and not the data will go looking for equipment passives that are not missing.
+line window 39 prints comes from the class-`2` arm.
 The disc-gated `equip_stats_real` pins the column at the sentinel across all
 parsed rows so the premise stays measured rather than assumed.
 

@@ -1,8 +1,8 @@
 # Noa dance (rhythm) minigame
 
-The dance minigame is a rhythm game. A beat counter advances with the music, a step chart says which button to press on each beat, and a press counts only inside a timing window around the beat. Closing a chain of correct presses pays points and fills a "groove" gauge; the gauge promotes the dancer to a denser, higher-scoring chart row.
+The dance minigame is a rhythm game. A beat counter advances with the music, a step chart says which button to press on each beat, and a press counts only inside a timing window that opens on the beat. Closing a chain of correct presses pays points and fills a "groove" gauge; the gauge promotes the dancer to a denser, higher-scoring chart row.
 
-Three dancers share the floor in the competitive modes: the player and two rivals. The rivals play the *same* chart through the *same* judge off an auto-fed pad word, so their scores are real runs rather than a scripted curve. The **Triangle** button is not a direction: it is a three-per-song wildcard (the "groovy move") that pays its multiplier only on a 4-beat combo slot. The run ends when the song timer elapses, and the qualifier / finals modes grade the player against a rival's score.
+Three dancers share the floor in the competitive modes: the player and two rivals. The rivals dance the same chart and go through the same judge with generated button presses, so their scores are calculated and not scripted. The **Triangle** button matches no chart note. It is a wildcard (the "groovy move") that can be used three times per song and pays its multiplier only on a 4-beat combo slot. The run ends when the song timer elapses, and the qualifier / finals modes grade the player against a rival's score.
 
 The minigame lives in its own code overlay (a code image loaded into RAM at `0x801CE818` for the duration of the mode), one of the minigame-hub family that shares that load slot with fishing, the slot machine and Baka Fighter. This page covers the dance-specific logic only; the shared move VM, window-widget VM and SDK helpers are in [`move-vm.md`](move-vm.md) and [`actor-vm.md`](actor-vm.md).
 
@@ -31,9 +31,9 @@ Provenance is `ghidra/scripts/funcs/overlay_dance_<addr>.txt` unless a section s
 
 The contest is reached by the **mode-24 minigame door-warp**: field-VM op `0x3E` with `op0 = 106` (`sub_id 6`), which sets game mode `0x18` and loads PROT 0980. The mechanism, its `sub_id` → overlay table and the return warp are in [`script-vm.md` § 0x3E WARP](script-vm/opcodes-yield-state.md#0x3e-warp-mode-24-minigame-door-warp). The port's id decoder is `legaia_engine_mode::minigame_entry::MinigameSubId` (`crates/engine-field`).
 
-The `sub_id` → PROT arithmetic is the one place retail's loader steps: `prot_index = sub_id + (2 if sub_id >= 6) + 0x4D + 0x37F`, so `sub_id 6` resolves to 0980 rather than 0978.
+The loader's `sub_id` → PROT arithmetic adds two from `sub_id 6` on: `prot_index = sub_id + (2 if sub_id >= 6) + 0x4D + 0x37F`, so `sub_id 6` resolves to 0980 rather than 0978.
 
-A disc-wide walk of every scene MAN puts every dance door in `koin3`: P1[16] plus the partition-2 contest records P2[6] and P2[9]. A fourth site sits in P2[5], inside a record whose walk desyncs upstream in dialogue, so only its raw byte window resolves. The hall's own scene module `other7` carries **no** genuine warp; its `0x3E` hits are cross-context text phantoms. Census test: `crates/engine-scene/tests/minigame_entry_census_disc.rs`.
+A disc-wide walk of every scene MAN puts every dance door in `koin3`: P1[16] plus the partition-2 contest records P2[6] and P2[9]. A fourth site sits in P2[5], inside a record whose walk desyncs upstream in dialogue, so only its raw byte window resolves. The hall's own scene module `other7` contains no warp; the `0x3E` bytes found in it are text. Census test: `crates/engine-scene/tests/minigame_entry_census_disc.rs`.
 
 `FUN_801cf470` has no `jal` caller. It is the `+0x08` tick word of the static 24-byte actor template at `0x801D42E4`. The sub-id-6 init `FUN_801CEF54` materialises that template and spawns an actor from it (`jal FUN_80020DE0` at `0x801CF210`), and the per-frame pool walk reaches it through `jalr actor[+0x0C]` in `FUN_8002519C`.
 
@@ -106,7 +106,7 @@ A dev shortcut sits ahead of the switch: with `_DAT_8007b9b0` non-zero, pad `0x1
 
 Four modes, `0..3`. The state-0 menu prints the labels `s_yosenn` / `s_hosenn` / `s_setumei` / `s_asobi` at y `0x50` / `0x58` / `0x60` / `0x68` with the cursor at y `= value*8 + 0x54`. The English glosses are **Inferred**.
 
-In normal play the field script picks the mode by setting a story flag before the warp. State 1 tests `0x133 → 2`, `0x134 → 0`, `0x135 → 1`, `0x428 → 3` in that order (`0x801CF8F4..0x801CF94C`), each hit overwriting the global, so the last flag set wins and no flag leaves the entry's `0`. It then clears `0x135` / `0x134` / `0x133` - **not** `0x428`, the standing free-play state - and sets the win flag `0x50a`.
+In normal play the field script picks the mode by setting a story flag before the warp. State 1 tests `0x133 → 2`, `0x134 → 0`, `0x135 → 1`, `0x428 → 3` in that order (`0x801CF8F4..0x801CF94C`), each hit overwriting the global, so the last set flag in that order decides, and with no flag the entry's `0` stays. It then clears `0x135` / `0x134` / `0x133`, leaves the free-play flag `0x428` set, and sets the win flag `0x50a`.
 
 | Value | Name | Behaviour |
 |---|---|---|
@@ -125,7 +125,9 @@ The outcome is story flag `0x50a`, a bit in the `DAT_80085758` flag bank. `func_
 
 State `0x14` also copies the three scores into the field VM's script-counter slots `0x801C6460[0..3]` (`lhu` of `0x801D53CC + slot * 4`, `sh` to `0x801C6460 + slot * 2`, `0x801CFE58..0x801CFE7C`). Those are the slots a dialog number escape prints: back in `koin3`, the Disco King's score announcement carries escape `0xCE 0x0B`, which reads slot 0, the human's score. The port's `DanceGame::results_counter_slots` is that copy, and `World::tick_dance` lays it into `FieldVmState::slot_table` on the frame the song finishes (`dance_minigame_real::a_finished_song_hands_its_scores_to_the_script_counters`).
 
-### The saved best
+### Saved best score
+
+<a id="the-saved-best"></a>
 
 While any state past 0 runs outside the how-to, the tick's head raises the saved best `_DAT_80084464` (save-block `0x324`) to the human's score when it is higher: `lw` of `0x80084140 + 0x324`, `sltu` against `DAT_801D53CC`, `sw` of the score over it (`0x801CF584..0x801CF5A4`). The head returns before the raise in the how-to (`mode == 2`, `0x801CF514`) and while the dev counter `_DAT_8007B6D0` runs (`0x801CF4F8`), so a how-to score never lands in the save. The raise runs ahead of the state switch, so it reads the score the previous frame left.
 
@@ -137,7 +139,7 @@ The port seats the best on `DanceGame` from `MinigameState::dance_best` at entry
 
 ## Step chart and scoring tables
 
-All three tables are **baked into the overlay's static image**; nothing is loaded per song. Parser: [`legaia_minigame_formats::dance_chart`](../../crates/minigame-formats/src/dance_chart.rs) (`parse` for the chart, `parse_tables` for the two scoring tables).
+All three tables are part of the overlay's static image, and nothing is loaded per song. Parser: [`legaia_minigame_formats::dance_chart`](../../crates/minigame-formats/src/dance_chart.rs) (`parse` for the chart, `parse_tables` for the two scoring tables).
 
 | Table | VA | File offset | Shape | Index |
 |---|---|---|---|---|
@@ -163,7 +165,7 @@ One chart row is 32 bytes, one byte per beat of the 32-beat cycle:
 | `2` | Circle | `0x20` |
 | `3` | Triangle - the [wildcard](#the-triangle-wildcard-the-groovy-move), produced only by the CPU feed | `0x10` |
 
-The row is the dancer's **difficulty lane**, `gauge / 1000`, so the three rows are three difficulty tiers and every dancer - human or CPU - reads the row its own gauge has promoted it to. The lane-0 row places every one of its steps on a 4-beat boundary (`0,0,0,1, 0,0,0,2, ...`), so lane 0's notes sit exactly on the combo slots (`beat & 3 == 3`).
+The row is the dancer's **difficulty lane**, `gauge / 1000`, so the three rows are three difficulty levels, and every dancer, human or CPU, reads the row selected by its own gauge. The lane-0 row places every one of its steps on a 4-beat boundary (`0,0,0,1, 0,0,0,2, ...`), so lane 0's notes all fall on the combo slots (`beat & 3 == 3`).
 
 ### Scoring tables
 
@@ -207,7 +209,7 @@ points    = base                                // CPU dancers
 
 ### The CPU auto-feed `FUN_801d1820`
 
-`FUN_801d1820(player)` answers "what does this dancer press right now". Its only caller is `FUN_801d4040`, whose only caller passes a non-zero player index, so it never runs for the human.
+`FUN_801d1820(player)` returns what a dancer presses on the current frame. Its only caller is `FUN_801d4040`, whose only caller passes a non-zero player index, so it never runs for the human.
 
 1. Outside the window (`phase > 0xd2`) it returns 0.
 2. On a combo slot (`beat & 3 == 3`) it checks the dancer's triangle schedule: `DAT_801d41e4` indexed by the cursor `DAT_801d574c[player]`, against the banked count `DAT_801d578c[player]`. When the schedule is due it advances the cursor, clears the counter and returns symbol `3`.
@@ -217,13 +219,13 @@ points    = base                                // CPU dancers
 
 ### Judged cell versus fed symbol
 
-The feed can substitute the triangle on a combo slot; the judge always reads the raw cell. Because lane 0's notes all sit on combo slots, the two diverge on exactly the beats that carry notes.
+The feed can substitute the triangle on a combo slot; the judge always reads the raw cell. Because lane 0's notes are all on combo slots, the two can differ on every note of that lane.
 
-For any host that renders the chart, **the note the player must press is the judged cell**, not `FUN_801d1820`'s return. The port exposes both: `DanceGame::judged_symbol` (the judge's source) and `DanceGame::required_symbol` (the CPU-feed source). The site's playable dance drives its note highway off the former.
+A host that draws the chart has to show the judged cell, because that is the note the player must press. `FUN_801d1820` can return a different one. The port exposes both: `DanceGame::judged_symbol` (the judge's source) and `DanceGame::required_symbol` (the CPU-feed source). The site's playable dance drives its note highway off the former.
 
 ## The triangle wildcard (the "groovy move")
 
-The Triangle button (`0x10`) has its own branch in the award routine and **matches no chart cell**. The how-to script teaches it as a wildcard: press it with the last command of a combo, three uses a song. `FUN_801d1af4`'s `0x10` branch, in order:
+The Triangle button (`0x10`) has its own branch in the award routine and matches no chart cell. The how-to script teaches it as a wildcard: press it with the last command of a combo, three uses a song. `FUN_801d1af4`'s `0x10` branch, in order:
 
 1. Gate on the hit-tier latch `DAT_801d548c[player]` being clear **and** on the stock `DAT_801d534c[player]` being non-zero. The stock is set to **3** per dancer in state 3 and is never replenished mid-song.
 2. Decrement the stock.
@@ -232,15 +234,15 @@ The Triangle button (`0x10`) has its own branch in the award routine and **match
 
 **Input lockout.** After step 4 the dancer spins `lane + 1` full turns: `FUN_801d1358` advances its yaw by `(lane * 0x20 + 0x80) * frame_delta` per frame and decrements the spin counter every `0x1000`. The award routine is only called while the dancer's bound clip is its idle or dance loop, so nothing that dancer presses is judged until the move's clip ends. The spin itself lasts 32 / 51 / 64 frame-delta units by lane, but the lock is the clip: Noa's groovy-move clips (ids 15 / 16 / 17; 18 / 34 / 48 frames at step 4) hold it for 72 / 138 / 192 units (24 / 46 / 64 game frames at the hall's frame delta of 3), which is 2.56 / 4.91 / 6.83 beats. The cursor moves `4 * 3 = 12` per game frame, so a clip whose end value `frames * 16 - 1` is not a multiple of 12 rounds up to the next frame.
 
-So the move is worth `8.3x` an ordinary press plus a lane promotion, but only on the combo slot, and it costs the dancer's input for the length of the move clip - at lanes 1 and 2 that covers the whole of the next combo slot, and at lane 2 also the first note of the next three-note combo, 6 beats on, so that combo cannot close. A press made during the clip is not judged and a Triangle is not spent; a held button does not carry over, because the judge reads the new-press pad word `0x8007B874`. It belongs on the **last** note of a combo, in the lane where `(lane + 1)` is biggest.
+On the combo slot the move is worth about `8.3x` its value elsewhere plus one lane, but the dancer's input is blocked for the length of the move clip. At lanes 1 and 2 this covers the whole of the next combo slot, and at lane 2 also the first note of the next three-note combo, 6 beats later, so that combo cannot close. A press made during the clip is not judged and a Triangle is not spent; a held button does not carry over, because the judge reads the new-press pad word `0x8007B874`. The move is best used on the last note of a combo in the highest lane.
 
 **Finale tier.** The `× 0x22` (34) multiplier in the same branch is selected by `DAT_801d5334 - 0xb < 2`, i.e. the game state being 11 or 12 - the finish countdown and result wipe, where the pad is still read. It is not a "perfect" tier. The arm at `0x801D1CE0..0x801D1D30` pays `(lane + 1) * 17 << 1` and raises `DAT_801d538c[player]`, which nothing reads: the store at `0x801D1D30` is the only access to `0x801D538C..0x801D5397` that the overlay forms (no other `lui 0x801D` base or offset reaches it, and no pointer word to it sits in PROT 0980 or `SCUS_942.54`). The port pays it while `DanceGame::in_finale` and keeps the flag as `finale_landed`.
 
 ## Scoring
 
-`FUN_801d1af4(player)` is the award routine for the **whole floor**: `FUN_801d1358` calls it once per frame for every spawned dancer. It first picks the pad word - the live pad `_DAT_8007b874` for player 0, `FUN_801d4040(player)` for every other dancer. It runs only in the play states (`DAT_801d5334 - 10U < 3`) with the pause flag `DAT_801d5130` clear.
+`FUN_801d1af4(player)` is the award routine for all dancers: `FUN_801d1358` calls it once per frame for every spawned dancer. It first picks the pad word - the live pad `_DAT_8007b874` for player 0, `FUN_801d4040(player)` for every other dancer. It runs only in the play states (`DAT_801d5334 - 10U < 3`) with the pause flag `DAT_801d5130` clear.
 
-**Score** `DAT_801d53cc[player]` is clamped to `999` (`0x3e7`). It has exactly two sources, the triangle and a closed chain:
+**Score** `DAT_801d53cc[player]` is clamped to `999` (`0x3e7`). Points come from the triangle and from a closed chain:
 
 | Press | Score | Gauge |
 |---|---|---|
@@ -250,23 +252,25 @@ So the move is worth `8.3x` an ordinary press plus a lane promotion, but only on
 | Direction that matches but does not close the chain | nothing (the cursor advances) | - |
 | Direction that misses | nothing (the miss counter `DAT_801d568c` rises, by `1` on Square and `2` on Circle) | - |
 
-**Groove gauge** `DAT_801d544c[player]` is clamped to `[0, 2999]`. The chart row is `gauge / 1000`, so crossing 1000 / 2000 promotes the dancer. **No path in the overlay lowers it** - not a miss, not a dropped chain: every writer in the image is an award, a clamp, or a run / tutorial reset. The how-to script says the same ("the level rises automatically").
+**Groove gauge** `DAT_801d544c[player]` is clamped to `[0, 2999]`. The chart row is `gauge / 1000`, so crossing 1000 / 2000 promotes the dancer. No code in the overlay lowers it. Every writer in the image is an award, a clamp, or a run / tutorial reset. The how-to script also states that "the level rises automatically".
 
 **Latch.** Every judged press sets the hit-tier latch `DAT_801d548c[player]` (0/1/2/3) and its timer `DAT_801d54cc[player]` (`0xf`, decayed `2 * frame_delta`), so a held button is not re-judged every frame. It runs out in three game frames at the hall's delta, and on a standing loop nothing else holds a dancer, so a second press inside one beat's window counts toward the chain. The chain cursor stands at zero through every frame of a bar's first beat (`0x801D164C..0x801D1688`).
 
 **Feedback** is player 0's only: a sound cue (`_DAT_8007b6de` / `_DAT_8007b6d8`) and a banner through the sprite spawner `FUN_801d3fd0`, both behind `bne s3,zero` at `0x801D20F0`. The miss's face stamp `FUN_801d03c4(dancer, 2)` sits ahead of that test (`0x801D20E8`), so a rival's miss stamps its own face too ([face stamp](#the-dancer-face-stamp-fun_801d03c4)). See [rating banners](#rating-banners-per-tier-fun_801d1af4-body) and [Sound](#sound).
 
-### The rival dancers
+### Rival dancers
 
-The competitors run the same award routine off a pad word synthesised from the same chart. They differ from the human only by **kind**, which selects their row of the two [scoring tables](#scoring-tables). A CPU dancer therefore hits every note its own lane calls for (so its gauge climbs and promotes it), takes the flat table bonus for each closed chain, and throws its groovy moves on the disc's schedule. Its cadence is limited by the same latch as the human's plus the move clip it is playing, and only those: it presses again as soon as both allow, several times a beat.
+<a id="the-rival-dancers"></a>
 
-The feed sits inside the award routine, so its schedule stands still while a move plays and moves on regardless of the latch and the stock: a due triangle that meets the latch is lost. The read is unbounded (`0x801D18DC..0x801D18F8`), so a free-play Disco King (kind `4`, past the table) reads on into the actor templates that follow it and spends at every combo slot. Free play's rivals copy the lead's gauge each frame and bank nothing (`0x801D1394..0x801D13BC`). A rival's spend arms the feedback window `DAT_801d5144` as the human's does.
+The competitors run the same award routine off a pad word synthesised from the same chart. They differ from the human only by **kind**, which selects their row of the two [scoring tables](#scoring-tables). A CPU dancer therefore hits every note of its own lane, so its gauge rises and moves it to a higher lane. It receives the unweighted table bonus for each closed chain and uses its groovy moves on the disc's schedule. Its cadence is limited by the same latch as the human's plus the move clip it is playing, and only those: it presses again as soon as both allow, several times a beat.
+
+The feed sits inside the award routine, so its schedule pauses while a move plays, but advances whatever the latch and the stock are. A triangle that is due while the latch is set is lost. The read is unbounded (`0x801D18DC..0x801D18F8`), so a free-play Disco King (kind `4`, past the table) reads on into the actor templates that follow it and spends at every combo slot. Free play's rivals copy the lead's gauge each frame and bank nothing (`0x801D1394..0x801D13BC`). A rival's spend arms the feedback window `DAT_801d5144` as the human's does.
 
 All of the Disco King's move clips are his own loop, so a judged press holds him for no time.
 
 `crates/retail-exec/tests/dance_floor.rs` holds `DanceGame` to the bytes through whole songs, every dancer, frame by frame, at frame deltas `1` and `3`. A second test runs the state machine `FUN_801cf470` itself from state `6` to the results, the beat clock, the song-end test, the finale and the wipe included, at the hall's delta of `3`; its hands-off qualifier passes through the retail capture's tally (`295` / `280` for the rivals at song timer `19800`).
 
-**Order within a frame.** The state's arm runs ahead of the tail's clock, and the song-end test sits in the tail (`0x801D00B0..0x801D010C`). The frame that reaches the limit only stores state `0xB`; that state's arm spawns the countdown on the next frame, and state `0xC` first adds to the wipe on the one after. The frame state `0xC` hands over to `0x14` is outside the band the tail clocks, so the beat phase stands still on it while the dancers tick once more.
+**Order within a frame.** The state's arm runs ahead of the tail's clock, and the song-end test sits in the tail (`0x801D00B0..0x801D010C`). The frame that reaches the limit only stores state `0xB`; that state's arm spawns the countdown on the next frame, and state `0xC` first adds to the wipe on the one after. The frame state `0xC` hands over to `0x14` is outside the band the tail clocks, so the beat phase does not advance on it while the dancers tick once more.
 
 ## The setumei (how-to) tutorial script (`FUN_801d0750`)
 
@@ -288,9 +292,9 @@ Mode 2 is driven by a dedicated actor script: the Disco King's per-frame state m
 
 **Timers.** Case `7`'s scold window `DAT_801d5140` counts **up** and snaps back to zero past `0x20` (a blink). Case `0xd`'s feedback window `DAT_801d5144` counts **down** to a floor of zero (a decay), and that case is its only decay: outside the lesson a spent triangle leaves the word at `0x3c` until the next spend. Both countdown holds seed `DAT_801d6080 = 0x3c` and advance only once it goes **negative**, so they run one frame longer than the seed reads.
 
-**The gate is time, not points.** `DAT_801d5150` is raised by the frame step in the hall's state `10` and by nothing else, and both free-dance cases clear the score on every frame they run. A lesson step therefore ends after `900` units of dancing whatever the player presses.
+The gate measures time. `DAT_801d5150` is raised by the frame step in the hall's state `10` and by nothing else, and both free-dance cases clear the score on every frame they run. A lesson step therefore ends after `900` units of dancing whatever the player presses.
 
-**The hall around it.** The opening prompt raises the song hold `DAT_801d5138`, which keeps the song timer `DAT_801d5820` still for the whole lesson. The pages at states `8`, `9` and `0xe` raise the load gate `DAT_801d5830`; with it up the award routine takes no press and the hall waits on state `2`. Four advances fade the song through `FUN_80062004` (to a half of the BGM volume from state `0xb`, a quarter from `7`, `0xe` and `0x10`).
+The opening prompt raises the song hold `DAT_801d5138`, which keeps the song timer `DAT_801d5820` still for the whole lesson. The pages at states `8`, `9` and `0xe` raise the load gate `DAT_801d5830`; with it up the award routine takes no press and the hall waits on state `2`. Four advances fade the song through `FUN_80062004` (to a half of the BGM volume from state `0xb`, a quarter from `7`, `0xe` and `0x10`).
 
 **Port.** `legaia_engine_minigames::dance_tutorial` (`crates/engine-minigames/src/dance_tutorial.rs`). `DanceTutorial::step` is the routine over the hall's words (`TutorialHall`), and the differential `dance_tutorial` runs it against `FUN_801d0750` whole: the state, every stored word, the printed lines by table address, the cursor, the cue, the probes and the music calls. `step_game` runs it over a live `DanceGame`, which holds the song hold, the load gate, the frames danced and both windows. The script's lines are Sony dialogue and stay unread: a frame names each by the address of its pointer word, and hosts draw placeholder captions at the retail positions.
 
@@ -335,7 +339,9 @@ The AI dancers are dedicated dancer NPCs, not party members. The host town scene
 
 Several choreography records carry frame data past the header's frame count. The retail cursor clamps at `frame_count*16 - 1`, so the tail never plays; `PlayerAnmBundle::record_lenient` accepts them.
 
-### The spawner's two actor kinds
+### Spawned actor kinds
+
+<a id="the-spawners-two-actor-kinds"></a>
 
 `FUN_801d0190` seats two kinds of actor (`overlay_dance_801d0190.txt`):
 
@@ -344,7 +350,9 @@ Several choreography records carry frame data past the header's frame count. The
 
 Under the entry camera the Disco King projects **below** the frame. He stands on the lower floor (`y = 0` against the dancers' `-0x80`) only `0x190` in front of the eye, where his vertices land at NDC `y` between `-1.4` and `-2.5`. Nothing moves the how-to camera (the keyframe block is gated off for mode `2`, and neither the lesson script nor the entry writes the camera globals again), so a retail lesson shows Noa alone centre-stage and the Disco King is an off-screen voice. A live how-to run confirms the entry pose every vsync - pitch `0x3C`, eye `(0, 0x62C, 0xFF0)`. The port frames the lesson the same way.
 
-### The dancer actor record
+### Dancer actor record
+
+<a id="the-dancer-actor-record"></a>
 
 Per floor slot, `FUN_801d0190` writes:
 
@@ -363,18 +371,22 @@ Per floor slot, `FUN_801d0190` writes:
 
 **Clip driver gate.** `FUN_801d4098` runs the shared clip driver `FUN_800204f8` only when `+0x5c > 0` (a clip is bound) or `+0x10` carries bit `0x1000` (the force-drive flag the field motion driver also uses).
 
-**Clip end and judging.** A dancer's clip returns to its loop when the clip driver raises its end flag (`+0x62 & 0x100`, tested at `0x801D14C8`). `FUN_801d1af4` is called only while the bound clip **is** the idle or the dance loop (`0x801D168C..0x801D16B4`), so that same end flag re-opens judging: a move, the miss reaction included, locks its dancer's presses out for its whole length, far past the eight-frame note latch. The same block sets the clip driver's hold bit (`+0x62 & 8`) on the clip it binds unless that clip is the kind's idle or dance loop (`0x801D16D0..0x801D1718`), so a move holds its last frame until the end flag and a loop wraps; the port's `Dancer::clamp` and the display track's `move_clip` carry it.
+**Clip end and judging.** A dancer's clip returns to its loop when the clip driver raises its end flag (`+0x62 & 0x100`, tested at `0x801D14C8`). `FUN_801d1af4` is called only while the bound clip is the idle or the dance loop (`0x801D168C..0x801D16B4`), so that same end flag re-opens judging: a move, including the miss reaction, blocks its dancer's presses until it ends, which is much longer than the eight-frame note latch. The same block sets the clip driver's hold bit (`+0x62 & 8`) on the clip it binds unless that clip is the kind's idle or dance loop (`0x801D16D0..0x801D1718`), so a move holds its last frame until the end flag and a loop wraps; the port's `Dancer::clamp` and the display track's `move_clip` carry it.
 
 Port: `minigame_actor::MinigameActor` is the record, `DanceGame::dancer_actors` the per-slot pool, `DanceGame::dancer_clip_frames` the gate's per-frame output (`dance_clip_driver_gate`). `DanceGame::attach_clip_bank` reads every descriptor clip's length from the hall's MOVE bundle (`actor_tick::clip_end_ticks` over the record's frame count and the rate's per-record step), and a bound move holds `+0x5C` and the lock until it runs out. A chart-only run has no clip lengths and falls back to the note latch.
 
 <a id="the-party-bank-bit-not-a-draw-mode"></a>
-### The party-bank bit
+### Party-bank bit
+
+<a id="the-party-bank-bit"></a>
 
 A descriptor anim word's bit `0x200` is not a translucent draw. `FUN_801d1358` folds it into actor flag `0x01000000` (`0x801D155C..0x801D1574` for a queued move, `0x801D171C..0x801D1748` for the award path, which also clears it when the bit is absent). That flag has one reader on the clip path: the clip selector `FUN_800204F8` tests it first and, when set, resolves the clip id against `_DAT_8007B75C` - the resident party clip bank, PROT 0874 section 1 - instead of the scene's own bank (`0x80020530..0x80020560`). It is the same flag the field's placement seater raises on a party-bank actor and the ambient move-VM's op `0x0E` raises when it switches an actor to the second model bank.
 
 No clip in the five descriptors on the disc carries the bit, so every dancer clip resolves against the hall's bank. Kind 0's spawn raises the flag, but its handler re-derives it from the bound loop's word on its first tick, so Noa's clips resolve against the hall's bank too. Port names: `DanceClip::party_bank`, `minigame_actor::FLAG_PARTY_CLIP_BANK`; with no carrier on the disc, the cast surface holds no second bank.
 
-### The dancer face stamp (`FUN_801d03c4`)
+### Dancer face stamp (`FUN_801d03c4`)
+
+<a id="the-dancer-face-stamp-fun_801d03c4"></a>
 
 The dancers are field-scene actors; the overlay animates their **faces**. `FUN_801d03c4(dancer, pose)` does two `MoveImage` (`FUN_80058490`) blits inside a per-dancer VRAM strip, copying an **eye cell** and a **mouth cell** from the strip's pose bank into its live window (the rows the head samples). The rig is picked through a jump table at `PTR_LAB_801ceec8`; frame tables are 4-byte `[eye_u, eye_v, mouth_u, mouth_v]` records, `u` in pixels `>> 2` to halfwords.
 
@@ -397,7 +409,7 @@ Port: `DanceGame::face_stamp` keeps the latch and the pose each rig's window hol
 
 ## Dance-floor rendering
 
-The floor is drawn by a small cluster that **reuses the field engine's scene infrastructure** rather than a dance-specific renderer: the scene-data base `_DAT_1f8003ec` (the per-scene pointer whose `+0x4000` slice is the field walkability grid - see [`field-locomotion.md`](field-locomotion.md)) and the actor-list head `_DAT_8007c36c`.
+The floor is drawn by a few routines that reuse the field engine's scene data: the scene-data base `_DAT_1f8003ec` (the per-scene pointer whose `+0x4000` slice is the field walkability grid - see [`field-locomotion.md`](field-locomotion.md)) and the actor-list head `_DAT_8007c36c`.
 
 | Function | Role |
 |---|---|
@@ -408,7 +420,9 @@ The floor is drawn by a small cluster that **reuses the field engine's scene inf
 
 Several interior addresses of `FUN_801d2a10` (`0x801d2b44`, `0x801d2c98`, `0x801d2cfc`, `0x801d2d1c`, `0x801d2d2c`) are real function entries in sibling overlays that load at the same base (menu / field). In the resident dance overlay they are loop-body PCs of the one function.
 
-### The floor pass
+### Floor pass
+
+<a id="the-floor-pass"></a>
 
 `FUN_801d3a2c` and `FUN_801d2a10` are the same walk over the scene floor buffer, and the byte-identical `FUN_801d6bbc` in the shared overlay band is a third copy (see [`minigame-fishing.md`](minigame-fishing.md#fishing-actors-and-scene-render)). Port: `legaia_engine_field::minigame_floor` (`crates/engine-field/src/minigame_floor.rs`).
 
@@ -430,18 +444,20 @@ Per cell, both passes:
 
 `FUN_801d2a10` adds two things. Before the walk it writes the 16-entry terrain height ladder `ramp[i] = i * 0x20` into scratchpad at `0x1f80035c` - the same table `FUN_801d6028` and both floor passes index by the terrain nibble. Its loop bounds are `x1 = a2 + a0` and `y1 = a3 + a1`, so the third and fourth arguments are extents, not end coordinates. And per cell it asks for a step marker.
 
-### Which placed records stand
+### Spawned records
+
+<a id="which-placed-records-stand"></a>
 
 The init runs both walks back to back, and only the first one spawns anything on the retail path:
 
 1. `FUN_801d2a10(0x28, 0x50, 0x14, 0x1e)` (`0x801CF1AC..0x801CF1BC`) walks the rect `x 40..60`, `z 80..110` and spawns a cell only when its anchor tile resolves a kind-1 record (`beq s2,zero` at `0x801D2BFC`), into `_DAT_8007C354`.
 2. The region box is latched at tile `(0x30, 0x66)` (`jal 0x800180EC` at `0x801CF1C4`) and `FUN_801d3a2c` runs. Its first two tests skip the whole pass when the dev word `_DAT_8007B868` has bit `2` or the field-entry word `_DAT_8007B8B8` is non-zero (`0x801D3A64..0x801D3A7C`). Leaving the field for mode `0x18` (the [door warp](script-vm/opcodes-yield-state.md#0x3e-warp-mode-24-minigame-door-warp)) runs the mode-change field snapshot in `FUN_80016230`, which sets that word to `1` (`ghidra/scripts/funcs/80016230.txt`, the `0x18` compare at `0x800163D4`), so the pass spawns nothing.
 
-The retail dance states (`minigame_dance_retail_ready`, `_dancing`, `_judged`) hold `_DAT_8007B8B8 = 1`, an empty `_DAT_8007C36C` list and 35 nodes on `_DAT_8007C354`, which is exactly the 35 triggered cells of the rect. The other 28 placed records of `other7` - the five whose anchor lacks `0x400`, and the bound ones north of the hall (rows `30..40`) and east of it (columns `85..93`) - stand nowhere in the dance. Port: `legaia_engine_minigame_scenes::venue_floor` (`marker_walk_cells`, `dance_floor_pass_runs`), which the venue's draw list keeps to; the marker pool walks the same rect.
+The retail dance states (`minigame_dance_retail_ready`, `_dancing`, `_judged`) hold `_DAT_8007B8B8 = 1`, an empty `_DAT_8007C36C` list and 35 nodes on `_DAT_8007C354`, which are the 35 triggered cells of the rectangle. The other 28 placed records of `other7` - the five whose anchor lacks `0x400`, and the bound ones north of the hall (rows `30..40`) and east of it (columns `85..93`) - are not spawned in the dance. Port: `legaia_engine_minigame_scenes::venue_floor` (`marker_walk_cells`, `dance_floor_pass_runs`), which the venue's draw list keeps to; the marker pool walks the same rect.
 
 ### Step-marker tiles
 
-The marker lookup is `FUN_801d3ec0(1, x + rec[6], z + rec[7])` - the neighbour cell step 2 probed, not the spawn cell (`0x801d2ba0..0x801d2be0`): kind **1** of the `.MAP` region block. That is the same 4-byte `[tile_x, tile_z, record, gate]` tile-trigger record the field's own per-tile lookup (`FUN_801D5630` / `FUN_801D5AE0`) resolves, scanned primary-then-fallback the same way - not a marker-specific format. See [`field-map.md`](../formats/field-map.md) and [`encounter.md`](../formats/encounter.md); the engine decodes it as `field_regions::TileTrigger`.
+The marker lookup is `FUN_801d3ec0(1, x + rec[6], z + rec[7])` - the neighbour cell step 2 probed, not the spawn cell (`0x801d2ba0..0x801d2be0`): kind **1** of the `.MAP` region block. That is the same 4-byte `[tile_x, tile_z, record, gate]` tile-trigger record the field's own per-tile lookup (`FUN_801D5630` / `FUN_801D5AE0`) resolves, scanned primary-then-fallback the same way. See [`field-map.md`](../formats/field-map.md) and [`encounter.md`](../formats/encounter.md); the engine decodes it as `field_regions::TileTrigger`.
 
 The clip index is the record's `record` byte plus one:
 
@@ -453,19 +469,21 @@ The clip index is the record's `record` byte plus one:
 
 **Pool.** `FUN_80024C88(&pos, template, list)` is called with `list` read from `0x8007C348 + 0xC` (`lw a2,0xc(t0)` at `0x801D2C1C` / `0x801D2C3C`), i.e. `_DAT_8007C354` - the field-actor list whose per-node tick is `FUN_8003BC08`. A marker tile is an ordinary field actor.
 
-**Tick.** Each marker runs `FUN_801d0640`, a mesh flipbook. It counts `+0x54` down by the frame delta and, on expiry, stages the next `[mesh, duration]` pair from `0x801D44CC + class * 0x80` through the set-model primitive `FUN_80024E08`, biased by the field actor pack base `_DAT_8007B6F8`. There are four `0x80`-byte rows of 25 pairs each, `[-1, -1]`-terminated, and the four rows are the same loop at four phase offsets, so the four marker classes flip out of step. Full read: [`minigames-debug.md`](../reference/functions/minigames-debug.md#801d0640-is-a-mesh-flipbook-on-the-marker-tiles).
+**Tick.** Each marker runs `FUN_801d0640`, a mesh flipbook. It counts `+0x54` down by the frame delta and, on expiry, stages the next `[mesh, duration]` pair from `0x801D44CC + class * 0x80` through the set-model primitive `FUN_80024E08`, biased by the field actor pack base `_DAT_8007B6F8`. There are four `0x80`-byte rows of 25 pairs each, `[-1, -1]`-terminated, and the four rows are the same loop at four phase offsets, so the four marker classes flip out of step. Full read: [`minigames-debug.md`](../reference/functions/minigames-debug.md#801d0640-marker-tile-mesh-animation).
 
-**Measured on the venue.** `other7`'s `.MAP` carries sixty kind-1 trigger records, ten of which land on drawn floor cells with a clip in `6..=9`, spread over the classes as `[2, 2, 2, 4]`; all ten swap mesh inside 240 frames (`crates/engine-scene/tests/dance_marker_floor_disc.rs`).
+`other7`'s `.MAP` carries sixty kind-1 trigger records, ten of which land on drawn floor cells with a clip in `6..=9`, spread over the classes as `[2, 2, 2, 4]`; all ten swap mesh inside 240 frames (`crates/engine-scene/tests/dance_marker_floor_disc.rs`).
 
 **Port.**
 
 - Kernel: `legaia_engine_field::dance_marker::step_marker`, with `MarkerActor` carrying the three fields the retail actor does (`+0x50` class, `+0x9C` script cursor, `+0x54` countdown). `DanceGame::advance` steps one cursor per class.
 - Pool: `minigame_floor::MarkerFloor` runs the `floor_tile_spawns` sweep over a venue's floor rect, keeps the cells `marker_template` classes as markers, advances every tile in `MarkerFloor::step`, and reports the staged meshes through `draws`.
-- `DanceVenue::markers` takes the cells a tile stands on out of the hall's static draws: the tile is that cell's draw, on the mesh its flipbook names. The hall's wall panels and stage screens are these tiles, so their moving art is this flipbook: at `(6144, 256, 13712)`, `(5760, 192, 13808)` and `(6496, 192, 13808)` in `minigame_dance_retail_go_out`, the actor's `+0x64` names the sheet of Noa or the emblem on screen.
+- `DanceVenue::markers` removes the cells that hold a tile from the hall's static draws. The tile is drawn for that cell instead, with the mesh its flipbook selects. The hall's wall panels and stage screens are these tiles, so their moving art is this flipbook: at `(6144, 256, 13712)`, `(5760, 192, 13808)` and `(6496, 192, 13808)` in `minigame_dance_retail_go_out`, the actor's `+0x64` names the sheet of Noa or the emblem on screen.
 - The native play window bakes each tile's row at its place and uploads the mesh `DanceGame::step_marker_mesh` names (`bake_venue_markers`, `refresh_dance_venue_view`). The browser pages bake every candidate mesh into the page's static-topology buffer (`bake_dance_markers` in `web-minigames::dance_presentation`); each frame `dance_marker_step` (`play_mg_dance_marker_step` on the play page) returns positions with the non-current meshes collapsed to a point, so the index buffer stays static.
 - The flipbook runs on the hall's game frames, count-in included: a step of `12` lasts five frames of step `3` (`12, 9, 6, 3, 0`, staged on `-3`). A game frame's length varies with what it draws, so the count-in's counter does not name a tile's phase: between `minigame_dance_retail_go_in` and `_go_out` the `GO!` accumulator walks `11` steps while the ambient leader takes `8` rows of one frame each. The retail comparison seats the tiles' steps off the state (`LEGAIA_SEAT_DANCE_MARKERS`, taken back the display lag).
 
-### The hall's animated props
+### Animated props
+
+<a id="the-halls-animated-props"></a>
 
 A cell whose clip is not a marker's spawns from the plain template `0x801D42FC`, and it is not all static geometry. The pass stamps the object record's class byte into the actor's clip `+0x5C` (`FUN_8003C8F0(record, 0)` then `FUN_8003D0BC` past the record's name, `0x801D2D14..0x801D2D40`) and halves the template rate into `+0x6A` (`0x801D2D0C`). The template's tick `FUN_801D4098` hands an actor whose `+0x5C` is above zero to the clip driver `FUN_800204F8` every pass, under the template's looping word `0x15`.
 
@@ -473,7 +491,7 @@ A cell whose clip is not a marker's spawns from the plain template `0x801D42FC`,
 
 Port: `DanceVenue::props` takes these draws out of the hall's static list; `legaia_engine_minigames::dance::HallProps` is the clock, one cursor per clip of the hall's ANM bank, built by `DanceGame::attach_clip_bank` and ticked on the markers' pass. `DanceVenue::prop_offsets` poses a prop through the field prop pose key and sampler. The native window re-poses each prop when its key changes; the browser pages carry the props in the marker block, each a span whose positions are its clip frame's (`DanceMarkers` in `web-minigames`), on the running dance's clock on the play page and on the block's own on the minigames page. The retail comparison seats each clip's cursor off the state, walked back the display lag (`LEGAIA_SEAT_DANCE_PROPS`), as it seats the tiles' steps.
 
-Through the count-in the props and the marker tiles step on the hall frame the count-in runs, as the song's frames step them: on their own vsync count they ran a pass behind retail's cursor on every frame of a [film](../tooling/minigame-film.md#what-the-dance-film-pins).
+During the count-in the props and the marker tiles also advance once per hall frame. A separate vsync count would leave them one pass behind retail's cursor on every frame of a [film](../tooling/minigame-film.md#what-the-dance-film-pins).
 
 The marker lookup is the read side of the step data in *floor space* ("is there a marker at cell (x, z)"); the chart read in [Input judging](#input-judging--timing-windows) is the *beat-space* side.
 
@@ -497,11 +515,15 @@ Modes past `4` draw nothing. The two shifting arms round with retail's `bgez / a
 
 **Caller.** The routine has no `jal` caller. The hall init installs it at `gp+0x714` (`0x801CF07C`) as the move VM's sprite hook, and a part's move program reaches it through op `0x20 2`, i.e. mode `2` - see [the finish countdown](#the-count-in-state-by-state). The port draws every part in mode `2`. For the judge's banner and star parts it drives `+0x78` downward as the part's age, which is a port decision: the store that writes `+0x78` for those parts is not pinned.
 
-### The dance hall itself
+### Hall geometry
 
-The hall - the raised stage, the yellow / black checkered floor, the portrait banners, the spotlight cones, the smoke columns, the speaker and lamp fixtures - is **the `other7` scene module's own field geometry**, not overlay art. The block is a full scene (65-mesh environment pack, `.MAP` placed-object and terrain-tile layers, walk-ground heightfield), and the qualifier spawn coordinates land mid-stage in its placement frame. Its texture pages are the `(512..832, 0/256)` rects of [PROT 1230](#the-art-pack-prot-1230).
+<a id="the-dance-hall-itself"></a>
 
-### How the hall is shaded
+The hall (the raised stage, the yellow / black checkered floor, the portrait banners, the spotlight cones, the smoke columns, the speaker and lamp fixtures) is the field geometry of the `other7` scene module. The block is a full scene (65-mesh environment pack, `.MAP` placed-object and terrain-tile layers, walk-ground heightfield), and the qualifier spawn coordinates land mid-stage in its placement frame. Its texture pages are the `(512..832, 0/256)` rects of [PROT 1230](#the-art-pack-prot-1230).
+
+### Hall shading
+
+<a id="how-the-hall-is-shaded"></a>
 
 The hall draws its baked TMD colour words, with two retail steps on top:
 
@@ -541,7 +563,9 @@ Entry and exit are two different routines forming a save / restore pair. The ent
 - `DanceVenue::build` loads the block the record's stream id names (`other7`), with Noa's field atlas, the HUD page and the face stamps in its VRAM, and resolves its terrain and placement draw list with coplanar lifts. The native window draws it under the venue camera in place of the walked-in scene for exactly the staged frames, with its own VRAM upload; the field VRAM is never touched.
 - Both browser pages build their hall through the same call, framed by a two-define CDNAME map (`venue_cdname_stub`), read the dance SFX VAB off the record's second stream id, and frame the hall through the same camera (`dance_venue_vp`) until the visitor drags the view.
 
-### The camera keyframe track
+### Camera keyframe track
+
+<a id="the-camera-keyframe-track"></a>
 
 The entry pose is only the camera's first key. `FUN_801cf470` flies the camera through a keyframe track every frame, in a block ahead of its state switch (`0x801CF51C..0x801CF7D8`). `0x801CF704` is an instruction inside that block (the `mult` of the eye's `z` lerp), not a table.
 
@@ -561,18 +585,18 @@ Both tracks open on pose 0, whose records are the entry's own stores, so the fir
 
 **Ease.** The weight is `ease[((0x151 - timer) << 10) / 0x151]` (the division is the `0x309E0185` multiply at `0x801CF638..0x801CF664`). The entry builds the table into BSS at `DAT_801D583C` from the SCUS sine table (`0x801CEF98..0x801CF054`): `(sin[0xC00 + 2i] + 0x1000) / 2` for the first 512 entries, `sin[2i] / 2 + 0x800` for the next 512, then 32 entries of `0x1000` - a half-cosine rise from `0` to `0x1000`. The table reads back byte-exact off the `minigame_dance_noa` save state. Each component is `a + (b - a) * w / 0x1000`, the product truncated toward zero; the eye trio is stored as words into `0x800840B8`, the angles as halfwords into `_DAT_8007B790`.
 
-**What the far poses draw.** Poses 1 and 3 ease the eye back to `z = 0x1810`, which puts it on the audience side of the stage-entrance curtain (the two-panel placed prop at `(0x1800, 0, 0x2F60)`, bound to clip 4). A live qualifier run reproduces the track value for value and shows the stage clear through the pull-back: the curtain never reaches the frame. Two retail rules keep it out, and the port applies both:
+Poses 1 and 3 ease the eye back to `z = 0x1810`, which puts it on the audience side of the stage-entrance curtain (the two-panel placed prop at `(0x1800, 0, 0x2F60)`, bound to clip 4). A live qualifier run reproduces the track value for value and shows the stage clear through the pull-back: the curtain never reaches the frame. Two retail rules keep it out, and the port applies both:
 
 - **NCLIP (back-face rejection).** The hall is drawn by the field render path (the decoration pass under game mode `0x19`, the placed actors through the prim dispatcher `FUN_80043390`). The placed actors' colour words read `0x40808080` in a live capture - no double-sided bit - so their back faces are rejected. Port: `camera_frame::nclip_cull_mode` arms for `SceneMode::Dance`.
 - **The GPU's polygon-size limit.** The GPU skips any polygon whose corners lie more than `1023` pixels apart horizontally or `511` vertically, and the prim leaves do no clipping of their own. From just behind the curtain every one of its quads is that wide. Port: `dance_venue::psx_gpu_visible_indices` (the GTE projection with its divide saturation and screen-XY clamp, then the span test).
 
 **Port.** `DanceCameraTrack` (`from_overlay` for the tables, `dance_camera_ease_table` for the ease, `tick` for the block), held by the run (`DanceGame::advance_camera` / `camera_pose`), plus `dance_venue::venue_camera_at` for the field-frame pose. `sync_dance_venue` advances it by the hall's delta on each staged frame the world's dance tick ran a game frame on (`MinigameState::dance_hall_frame`), on the native window and the browser play page; the minigames page steps it on the same cadence (`DanceGame::ran_game_frame`).
 
-The native window re-uploads its hall bake, each marker tile and each prop through the visibility rule whenever the kept set changes (`refresh_dance_venue_view`); the browser pages swap the hall's index span for `play_mg_dance_env_visible_indices` / `dance_env_visible_indices` and the marker block's for `play_mg_dance_marker_visible_indices` / `dance_marker_visible_indices`. The curtain is a prop, so it sits in the marker block: with only the hall cut, the pages drew it across the whole frame on the far poses. A disc-gated test pins the curtain out of the key-1 frame and the rest of the hall in it. The minigames page advances its track in `dance_tick`, which it does not call during its count-in, so there the camera starts moving with the song.
+The native window re-uploads its hall bake, each marker tile and each prop through the visibility rule whenever the kept set changes (`refresh_dance_venue_view`); the browser pages swap the hall's index span for `play_mg_dance_env_visible_indices` / `dance_env_visible_indices` and the marker block's for `play_mg_dance_marker_visible_indices` / `dance_marker_visible_indices`. The curtain is a prop and is stored in the marker block, so the rules have to be applied there too. Otherwise the pages draw it across the whole frame at the far poses. A disc-gated test pins the curtain out of the key-1 frame and the rest of the hall in it. The minigames page advances its track in `dance_tick`, which it does not call during its count-in, so there the camera starts moving with the song.
 
 ## Assets
 
-The overlay issues **no direct texture load and no mesh load**. A sweep of the 32 KB image finds no `jal 0x8003eb98` (PROT entry load), no `jal 0x8001f05c` (asset dispatcher) and no `jal 0x800198e0` (TIM → VRAM), and it never touches the global TMD pool `DAT_8007C018`. Its art arrives through the SCUS scene loaders its init calls, like any field scene's. Its own PROT loads are all sound:
+The overlay loads no textures or meshes directly. A sweep of the 32 KB image finds no `jal 0x8003eb98` (PROT entry load), no `jal 0x8001f05c` (asset dispatcher) and no `jal 0x800198e0` (TIM → VRAM), and it never touches the global TMD pool `DAT_8007C018`. Its art arrives through the SCUS scene loaders its init calls, like any field scene's. Its own PROT loads are all sound:
 
 | Raw | Extraction | Role |
 |---|---|---|
@@ -585,7 +609,9 @@ The `music_01` bank map is piecewise (extraction = `988 + index` for sound-test 
 
 PROT 1230 / 1231 sit against the PROT TOC's zeroed tail, where the indexed size formula `toc[p+5] - toc[p+3] + 4` underflows; the TOC readers fall back to the LBA footprint for them (`legaia_prot::archive`).
 
-### The BGM pick
+### BGM selection
+
+<a id="the-bgm-pick"></a>
 
 `FUN_801CF470` state 3 streams the song once the intro counter reaches `0x6F` (`slti v0,v0,0x6f` at `0x801CFAB4`), through `FUN_8001FC00(raw, 5, buf, 0)` with a `0x32000` size word. The mode picks the entry (`0x801CFAC0..0x801CFB80`):
 
@@ -599,7 +625,9 @@ Free play reads the counter at `0x80084140 + 0x328`: `0x81D`, `0x80C` or `0x812`
 
 Extraction 1065 is chart-sized like the other two: its SEQ (at `+0x1828`) runs 15 840 ticks. The piecewise map labels it sound-test #75, `M47B`; the bytes measured here do not test that label.
 
-### The staging chain in the init
+### Staging calls in the init
+
+<a id="the-staging-chain-in-the-init"></a>
 
 `FUN_801CEF54` (arm 6 of `FUN_80025980`'s switch, `jal` at SCUS `0x80025AE0`) makes the dance an ordinary scene load over the `other7` block (CDNAME raw `0x4CC`, extraction 1226..1232). It stores the block base into `0x80084540` (`sw v0,0x400(s0)` at `0x801CF100`, `s0 = 0x80084140`) and calls two SCUS loaders that key on it:
 
@@ -618,7 +646,9 @@ sequenceDiagram
 - **`efect.dat` (1228)** - `jal 0x8001F7C0` at `0x801CF0FC` with `a2 = 0x4CC`. On the retail by-index arm (`0x8001F9A4..0x8001F9B4`) the field-file loader reads `0x28` sectors from the block base in one call: `.MAP` (1226, `0x12000`), `.PCH` (1227, `0x800`) and the `+2` slot (1228) at scratch `+0x12800`, the `efect.dat` base [`field-pack.md`](../formats/field-pack.md#per-scene-runtime-ram-base) names.
 - **the art pack (1230)** - `jal 0x8002541C` at `0x801CF1A0` with `a0 = 0x14`, skipped when `_DAT_8007B8B8` is non-zero (`lw` at `0x801CF190`). Mode `0x14` is the scene-pack route: `FUN_800255B8` loads `*(0x80084540) + 4` = raw `0x4D0` = extraction 1230 by index, and `FUN_8002541C` walks its DATA_FIELD chunks into VRAM ([`field-pack.md`](../formats/field-pack.md#runtime-consumers)).
 
-### The art pack (PROT 1230)
+### Art pack (PROT 1230)
+
+<a id="the-art-pack-prot-1230"></a>
 
 Extraction PROT 1230 is a `prot::timpack` of **31 TIMs** - parser [`legaia_minigame_formats::dance_art`](../../crates/minigame-formats/src/dance_art.rs):
 
@@ -633,7 +663,9 @@ Extraction PROT 1230 is a `prot::timpack` of **31 TIMs** - parser [`legaia_minig
 
 The HUD member at `(512, 0)` matches live VRAM exactly: 16384 of 16384 halfwords, plus 256 of 256 CLUT entries at `(0, 500)`. The widget table's `tpage` / `clut` pair therefore resolves to disc data with no runtime edit in between.
 
-## The hall's ambient tree
+## Ambient tree
+
+<a id="the-halls-ambient-tree"></a>
 
 The hall's light show is palette work, not geometry. State `1` of `FUN_801cf470` spawns records `2` and `1` of the `other7` stager bundle at the origin (`FUN_800252EC` at `0x801CF9A8` and `0x801CF9C0`) and keeps record `2`'s part in `DAT_801D51A0`. The two records tree out into the mode-3 [CLUT-cell cyclers](field-ambient-fx.md#mechanism-2---the-ambient-move-vm-effect-tree) over rows `504..=508` (the floor, the walls and the stage lamps) and the scrollers and `MoveImage` strips of the wall panels.
 
@@ -650,19 +682,23 @@ The tree runs at the hall's frame step, `DAT_1F800393 = 3` in every parked dance
 
 Port: `World::stage_dance_ambient` moves the walked-in scene's ambient seat aside and installs the hall's, `World::step_dance_ambient` repaints the hall's own VRAM (the native window's venue copy, the page's `play_mg_dance_ambient_step`), and `MoveVmHostImpl::ext_20` carries arms `0` and `1` while the seat is the hall's. The walked-in scene's VRAM effects stop for the length of the dance, as they do in retail with that overlay swapped out.
 
-A follower's loop sets how far it can stand behind the leader. Most run `20 0 _, 09 0`, a copy every pass. The floor's two cells `(0, 506)` and `(16, 506)` run `20 0 _, 2D 0x80 0 0, 09 0, 09 0`: they copy every other pass and sit half a turn of hue off, so on a strobe frame the floor can show a different `V` from the walls.
+A follower's loop sets how far it can be behind the leader. Most run `20 0 _, 09 0`, a copy every pass. The floor's two cells `(0, 506)` and `(16, 506)` run `20 0 _, 2D 0x80 0 0, 09 0, 09 0`: they copy every other pass and sit half a turn of hue off, so on a strobe frame the floor can show a different `V` from the walls.
 
-### The hall's palettes are the field's last paint
+### Starting palettes
 
-The init loads the art pack only with the field-entry word `_DAT_8007B8B8` clear (`lw` at `0x801CF190`, `bne` at `0x801CF198`, `jal 0x8002541C` at `0x801CF1A0`). A door entry has the word up, so the hall stands on the VRAM `koin3` left, and the tree's op `0x2C`s capture their cells from there. `koin3` runs cyclers on the same cells, so what they capture is whatever strobe the field last painted, not the disc's palette. In the three retail count-in states the floor's captured entries read `0xB484, 0xB4A3, 0xB483` where the disc's palette has `0x99F4, 0x95B4, 0x95D4`: the disc's orange floor, turned to blue and darkened. Every later hue the hall shows is a rotation of that paint, so the hall's colours depend on the frame the player left the field on.
+<a id="the-halls-palettes-are-the-fields-last-paint"></a>
+
+The init loads the art pack only with the field-entry word `_DAT_8007B8B8` clear (`lw` at `0x801CF190`, `bne` at `0x801CF198`, `jal 0x8002541C` at `0x801CF1A0`). A door entry has the word up, so the hall uses the VRAM contents that `koin3` left, and the tree's op `0x2C`s capture their cells from there. `koin3` runs cyclers on the same cells, so what they capture is whatever strobe the field last painted, not the disc's palette. In the three retail count-in states the floor's captured entries read `0xB484, 0xB4A3, 0xB483` where the disc's palette has `0x99F4, 0x95B4, 0x95D4`: the disc's orange floor, turned to blue and darkened. Every later hue the hall shows is a rotation of that paint, so the hall's colours depend on the frame the player left the field on.
 
 Port: `World::carry_walked_in_cells`, called by both hosts just before `stage_dance_ambient`, copies each cell the walked-in scene's cyclers paint into the hall's VRAM. The rest of the hall's VRAM stays the venue build's. The same call copies the drop shadow's boot-resident blob and palette, which the venue build does not hold. Retail's VRAM also carries a white-keyed `64 x 128` block at `(384, 128)` the port's does not.
 
-### The stage lamps
+### Stage lamps
+
+<a id="the-stage-lamps"></a>
 
 The stage's front riser is two coplanar layers of one mesh: an opaque base (`0x7EC0`) and an additive lamp sheet (`0x7E84`, ABR `1`, a `(64, 506)` cycler cell). The sheet comes first in the mesh, and a later prim links ahead of an earlier one in its ordering-table bucket, so the base draws first and the sheet lands on it. `legaia_tmd::mesh::separate_coplanar_prims` follows that order between equal areas.
 
-The floor's three dancers carry the placement class bit (flags `0x8020880`), so retail's table holds their drop shadows too; `World::field_drop_shadows` builds them on retail's corners. Retail links each blob into the same ordering-table slot as the stage-floor quad under it and draws the floor first; the port takes the blob's depth six units nearer the eye, which wins that tie under the hall's level camera. What the blob does to the pixels is the GPU's 5-bit average, which leaves the hall's dark floor nearly where it was, on retail and in PSX mode alike ([renderer](renderer.md#the-field-drop-shadow-fun_8001c394)).
+The floor's three dancers carry the placement class bit (flags `0x8020880`), so retail's table holds their drop shadows too; `World::field_drop_shadows` builds them on retail's corners. Retail links each blob into the same ordering-table slot as the stage-floor quad under it and draws the floor first; the port takes the blob's depth six units nearer the eye, so that it is drawn over the floor under the hall's level camera. What the blob does to the pixels is the GPU's 5-bit average, which leaves the hall's dark floor nearly where it was, on retail and in PSX mode alike ([renderer](renderer.md#the-field-drop-shadow-fun_8001c394)).
 
 ## HUD
 
@@ -682,7 +718,7 @@ Every HUD element goes through the textured-quad emitter `FUN_801d2f38`, which i
 
 **Geometry.** Quads draw **centred** on the emitter's `(x, y)`. The `w` / `h` bytes are texel extents that become half-extents: `(extent * record_scale) >> 13` (`sra ...,0xd` at `0x801D319C` / `0x801D31D0`), then `(that * caller_scale) >> 12`. With both scales `0x1000` a cell draws 1:1 - widget 0's `0xA0 x 0x20` covers 160x32 stage pixels. Cell rects are **half-open**: the emitter writes `u + w` and `x + hw` straight out, where the Baka Fighter emitter's are inclusive (`u + w - 1`).
 
-**The `id` argument is two fields.** `id & 0x3FF` is the widget index; `id >> 10` (rounded toward zero) is a per-draw **blend mode** (`0x801D2F5C`):
+The `id` argument has two fields. `id & 0x3FF` is the widget index; `id >> 10` (rounded toward zero) is a per-draw **blend mode** (`0x801D2F5C`):
 
 | Mode | Effect |
 |---|---|
@@ -710,7 +746,9 @@ The ABR rate folds into the texpage attribute as `tpage + abr * 0x20`, so `abr =
 | scrolling notes | `x = 120 + i*16 - (phase*16/0x119 + 5) - 4`, under a draw area of `x ..= x+0x50` |
 | banner spawns (`FUN_801d3fd0`) | `(160, 120)` for `READY...` / `GO!` / the finish countdown; `(160, 128)` for `Miss!`; `(160, 144)` for the rating banners, star sparkles at `±0x38` / `±0x50` |
 
-### The widget table's two pages
+### Widget texture pages
+
+<a id="the-widget-tables-two-pages"></a>
 
 - **`tpage = 0x0008`** (31 rows): the 4bpp page at `(512, 0)` under the 256-entry CLUT strip at `(0, 500)`. Each widget CLUT id `0x7D00 + n` indexes a 16-colour column of it. Supplier: PROT 1230, of which exactly one member targets that origin and carries the strip as its CLUT block.
 - **`tpage = 0x001F`** (records `27` / `28` / `29`): the 4bpp page at `(960, 256)`, CLUT ids `0x443D` / `0x447D` / `0x44BD`, `0x10 x 0x10` cells at `u = 0x40` / `0x50` / `0x60`. These rows are drawn: the GPU control-register snapshot of a parked dance state reads `tex_page = (960, 256)`.
@@ -722,9 +760,11 @@ The `(960, 256)` page is in no extraction entry. It is boot-resident system UI, 
 
 So no second staging step exists: the page is up before the hall loads. Parser + uploader for the atlas half: `legaia_ui_formats::interior_page` (see [`formats/tim.md`](../formats/tim.md#flat-strip-clut-uploads)).
 
-### Where the HUD's texels come from
+### HUD texture source
 
-In retail the dance **is** the `other7` scene, so the whole art pack is resident before the minigame starts. The port hosts the session over whichever scene the player walked in from and keeps that scene's VRAM, so it stages the HUD art **selectively**: only the rects the run's own widget table names. The pack's eleven other 256x256 members target `(576, 0)` through `(768, 256)`, the columns a field scene's texture pack occupies.
+<a id="where-the-huds-texels-come-from"></a>
+
+In retail the dance runs in the `other7` scene, so the whole art pack is resident before the minigame starts. The port hosts the session over whichever scene the player walked in from and keeps that scene's VRAM, so it uploads only the parts of the HUD art that the run's widget table uses. The pack's eleven other 256x256 members target `(576, 0)` through `(768, 256)`, the columns a field scene's texture pack occupies.
 
 Port: `engine-minigame-scenes::dance_hud_art::stage_dance_hud_vram`, driven from `DanceGame::hud_vram_rects`. The residency flag is `World::minigames.dance_hud_art_staged`; both play hosts read it to choose between the retail sprites and placeholder font text.
 
@@ -736,7 +776,7 @@ Port: `engine-minigame-scenes::dance_hud_art::stage_dance_hud_vram`, driven from
 2. the human's groove gauge (`FUN_801d3e28`) and beat track (`FUN_801d2524`);
 3. **only while `_DAT_8007B6D0` is set**, the two rivals' gauges and tracks at `(0xDC, 0x40)` / `(0xDC, 0xD4)` and `(0x50, 0x40)` / `(0x18, 0xD4)`.
 
-**The rival rows never draw in retail.** `_DAT_8007B6D0` is the dev counter. Its only writers disc-wide are the boot clear (`sw zero,0x3b8(gp)` at `0x80015F64`), the world-map dev menu's pad ring (`0x801EA00C` / `0x801EA030`, cleared at `0x801EABF8`) and the debug menu (`0x801CED54`, PROT 0971) - enumerated over SCUS, every based overlay and every PROT entry in all reference forms (`find-address-word-refs.py`, `find-gp-relative-refs.py`). The dance tick reads it twice more as a dev switch: raised, it freezes the [camera track](#the-camera-keyframe-track) (`0x801CF4F8`) and skips the song-end test (`0x801D00B0`). Retail's versus HUD is therefore three score boxes plus the human's own gauge and track; `DanceGame::rival_hud_visible` returns that.
+The rival rows are not drawn in retail. `_DAT_8007B6D0` is the dev counter. Its only writers disc-wide are the boot clear (`sw zero,0x3b8(gp)` at `0x80015F64`), the world-map dev menu's pad ring (`0x801EA00C` / `0x801EA030`, cleared at `0x801EABF8`) and the debug menu (`0x801CED54`, PROT 0971) - enumerated over SCUS, every based overlay and every PROT entry in all reference forms (`find-address-word-refs.py`, `find-gp-relative-refs.py`). The dance tick reads it twice more as a dev switch: raised, it freezes the [camera track](#the-camera-keyframe-track) (`0x801CF4F8`) and skips the song-end test (`0x801D00B0`). Retail's versus HUD is therefore three score boxes plus the human's own gauge and track; `DanceGame::rival_hud_visible` returns that.
 
 **Score-box permutation.** Which score slot each box carries is per mode, chosen so the human always lands in the centre box:
 
@@ -750,7 +790,7 @@ Mode `3` skips both side boxes and both side digit runs. The default arm (a mode
 
 **Digits.** `FUN_801d32f8(style, x, y, value, brightness, size)` is an 8-place decimal split with leading zeros suppressed. Style `0` uses widget `1` at a 16-px step, any other style widget `0x21` at 8 px. It seeds its units slot with `0` before the fill (`sw zero,0x34(sp)` at `0x801D3358`), so a zero score draws one `0`.
 
-**The gauge has no number run.** `FUN_801d3e28(gauge, x, y)` is two `FUN_801d2f38` emits: widget `6` (`Lv.`) at `(x, y)` and widget `7` at `(x + 8, y)` with its `u` patched to `(gauge / 1000) * 8 - 0x30` (`0x801D3E88` / `0x801D3EA0`). The narrow style-B digits have one caller, the free-play (mode `3`) counter in `FUN_801cf470` (`a0 = 1` at `(0x2C, 0x10)`, `jal` at `0x801CF5E8`, after widget `0x20` at `(0x28, 0x10)`). A gauge counter beside the `Lv.` pair puts its units digit at `x + 0x50`, in the middle of the human's beat track, where retail draws nothing.
+The gauge shows only a level digit. `FUN_801d3e28(gauge, x, y)` is two `FUN_801d2f38` emits: widget `6` (`Lv.`) at `(x, y)` and widget `7` at `(x + 8, y)` with its `u` patched to `(gauge / 1000) * 8 - 0x30` (`0x801D3E88` / `0x801D3EA0`). The narrow style-B digits have one caller, the free-play (mode `3`) counter in `FUN_801cf470` (`a0 = 1` at `(0x2C, 0x10)`, `jal` at `0x801CF5E8`, after widget `0x20` at `(0x28, 0x10)`). A gauge counter beside the `Lv.` pair puts its units digit at `x + 0x50`, in the middle of the human's beat track, where retail draws nothing.
 
 **Draw order.** Every widget quad links into one ordering-table bucket through `AddPrim` (`jal 0x8003d2c4` at `0x801D32D8` in `FUN_801d2f38`), which prepends. The digit runs are emitted first (`0x801D23D0..0x801D2428`) and so draw last, over the box frames' opaque interiors (emitted at `0x801D2440..0x801D247C`).
 
@@ -760,7 +800,9 @@ The second note draws at brightness `0xFF` while the chain flash `DAT_801d558c` 
 
 Port: `dance::{dance_hud_draws, dance_score_box_slots}` behind `DanceGame::hud_draws`; `DanceGame::hud_draw_quads` keeps the retail emission order for the port's LIFO screen-primitive pass, and `DanceGame::beat_track_quads` applies the draw area by cropping. The second note's `0xFF` hit-flash pass (`DAT_801D558C`) is the one part not modelled: every note draws at `0x80`.
 
-### The count-in banner
+### Count-in banner
+
+<a id="the-count-in-banner"></a>
 
 `FUN_801d2d98` is the pre-song banner's animator (slide-in / hold / fade envelope plus the intro cue `0x200`). Its emit half is three `FUN_801d2f38` calls on **widget 0** (`clear a2` at every call), each storing `0x1000` at `sp + 0x10` as the caller scale:
 
@@ -771,7 +813,9 @@ Widget 0's cell is the word **`READY...`** alone: `u = 0x48`, `v = 0x90`, `0xA0 
 
 Port: `dance_countin_banner_envelope` + `engine-ui::dance::dance_countin_prims`.
 
-### The count-in, state by state
+### Count-in states
+
+<a id="the-count-in-state-by-state"></a>
 
 The pre-song states sit at `0x801CFA60` (3), `0x801CFBBC` (4) and `0x801CFC4C` (5). With the frame delta at `3`, every state body runs once per three vsyncs.
 
@@ -841,7 +885,7 @@ Cues go to the runtime SFX bank (ids `>= 0x200`; see [`sfx-table.md`](../formats
 
 Every cue is a **direct store** into the SFX ring (`sh id, 0x8007B6D8` and so on), not a call to the cue dispatcher `FUN_8004FCC8` - through the dispatcher the `>= 0x200` ids would classify as CD-XA voices. The award's sounds are the human's only: the block sits behind `bne s3,zero` at `0x801D20F0`, and its tier cues behind the triangle-landed flag `DAT_801d570c`.
 
-**The good-step sting.** A closed chain fires no ring cue. `FUN_801D3D78(r)` keys two SPU voices (`0x12` / `0x13`) directly: VAB **program 1, tones `2r` and `2r + 1` together**, at note `0x3C + r`, via `func_0x80065034`. Both calls fill the primitive's eight-argument shape `(voice, vab_id, program, tone, note, 0x40, vol_l, vol_r)` - the order the SCUS cue drainer `FUN_80016B6C` pins - with **`a1 = 2`** (`li a1,0x2`), a VAB id (the program-attr lookup at `0x80065034..`), so the stings sound out of the dance's own slot-2 bank. Both volume slots are the `(_DAT_80084580 << 0xf) >> 0x10` halving every ordinary cue uses.
+A closed chain uses no ring cue. `FUN_801D3D78(r)` keys two SPU voices (`0x12` / `0x13`) directly: VAB **program 1, tones `2r` and `2r + 1` together**, at note `0x3C + r`, via `func_0x80065034`. Both calls fill the primitive's eight-argument shape `(voice, vab_id, program, tone, note, 0x40, vol_l, vol_r)` - the order the SCUS cue drainer `FUN_80016B6C` pins - with **`a1 = 2`** (`li a1,0x2`), a VAB id (the program-attr lookup at `0x80065034..`), so the stings sound out of the dance's own slot-2 bank. Both volume slots are the `(_DAT_80084580 << 0xf) >> 0x10` halving every ordinary cue uses.
 
 The award routine reaches the sting from **four** sites: the chain-closed tier passes `rand() % 3` (the `0x55555556` magic-multiply divide), and each of the three groovy-move tiers passes the literal `5` - two as `li a0,0x5`, the third as a `move a0,v0` off the `li v0,0x5` its own tier compare just loaded. A groovy move therefore plays its cue *and* a sting at tones `0xA` / `0xB`, note `0x41`, which the random space never reaches. Exported as `dance::STING_RANDOM_VARIANTS` / `STING_TIER_VARIANT`.
 
@@ -924,7 +968,7 @@ Each row's dump is `overlay_dance_<addr>.txt`.
 | `FUN_801d40dc` | Sequence-clear (`Good!`) banner + two flanking stars. |
 | `FUN_801d414c` | Teardown: restores the caller's scene name and PROT block base, arms the BGM reload. |
 
-**Three dumps named `overlay_dance_*` are not dance code.** The image ends at `0x801D6818`, so `FUN_801D73B8`, `FUN_801D7D44`, `FUN_801D7DD8` and the globals `DAT_801D8610` / `DAT_801D8778` are past it. Their bytes belong to `overlay_fishing_0972.bin`, which loads at the same base and so is never co-resident (`0x801D73B8` = file `0x8BA0`). The descriptions are accurate reads of the fishing routines:
+Three dumps named `overlay_dance_*` do not contain dance code. The image ends at `0x801D6818`, so `FUN_801D73B8`, `FUN_801D7D44`, `FUN_801D7DD8` and the globals `DAT_801D8610` / `DAT_801D8778` are past it. Their bytes belong to `overlay_fishing_0972.bin`, which loads at the same base and so is never co-resident (`0x801D73B8` = file `0x8BA0`). The descriptions are accurate reads of the fishing routines:
 
 | Function | Role (fishing overlay) |
 |---|---|
@@ -949,7 +993,7 @@ The dance is fully playable in the port on all three surfaces. The rules, the ca
 
 **Rules.** `DanceGame::press` returns the full event (Miss / Hit / Sequence with its points / Groovy with its landed flag, lock frames and remaining stock / NoCharge / Ignored-while-spinning) and applies the score, gauge and latch side effects. `judge_press` folds it to a three-way Miss / Hit / Sequence result. `advance` steps the clock and runs the competitors' auto-fed presses through the same award path; `dancer_score(i)` / `dancer_triangles(i)` expose their runs.
 
-**Floor size is a property of the mode.** `DanceGame::from_overlay_for_mode` ports `FUN_801d0190`'s selection (three dancers in the competitive modes, one in the how-to, six in free play) and `DanceMode` carries the mapping; the mode picks the song's length as well, the short song for the how-to and the long one for the other three, since the song-end test reads the mode word alone (`0x801D00D4..0x801D00FC`). `DanceGame::from_overlay` is the qualifier entry point. The disc-gated `dance_minigame_real` test auto-plays the real chart end to end and drives a hands-off run to watch the rivals score.
+**Floor size.** The mode sets the number of dancers. `DanceGame::from_overlay_for_mode` ports `FUN_801d0190`'s selection (three dancers in the competitive modes, one in the how-to, six in free play) and `DanceMode` carries the mapping; the mode picks the song's length as well, the short song for the how-to and the long one for the other three, since the song-end test reads the mode word alone (`0x801D00D4..0x801D00FC`). `DanceGame::from_overlay` is the qualifier entry point. The disc-gated `dance_minigame_real` test auto-plays the real chart end to end and drives a hands-off run to watch the rivals score.
 
 **Entry and exit.** The door warp picks the mode through `dance::dance_mode_from_flags`, `World::enter_dance` runs state 1's flag writes, and the song's end applies `DanceGame::results_clear_win_flag`. These live in `engine-core`, so every host that drains the warp gets them. A `DanceMode::HowTo` run installs `minigames.dance_tutorial` in the same call; the dance tick steps it beside the session and publishes `dance_tutorial_frame` for `engine-ui::dance::dance_tutorial_draws_for`.
 
@@ -960,25 +1004,29 @@ The HUD kernels kept in the rules crate: `dance_number_digits` / `dance_score_di
 <a id="drawing-the-floor-one-cast-surface"></a>
 **Cast surface.** `DanceGame::body_frames` lists every body the spawner seats for the run's mode, each with a display track (the standing loop, the last judge move, the ticks since the track restarted), advanced every dance frame including the count-in. `legaia_engine_minigame_scenes::dance_cast_scene::DanceCastSurface` turns that into one posed vertex buffer in raw world coordinates: the meshes off the venue's scene TMD pool plus Noa's resident mesh (PROT 0874, capped to the ten live groups), the cursor through `actor_tick::clip_step` (`dance_cast_scene::resolve_clip`), the record's sub-frame blend, `Rz.Ry.Rx . v + T` per object, then the render scale, the spin yaw and the position. The buffers rebuild when the run's model list changes.
 
-**The display cursor steps on game frames.** The clip driver `FUN_800204F8` runs once a hall game frame and moves `+0x68` by the clip's step times the frame step `3`, and the frame that binds a clip steps it too. A loop wraps to `0` on the step that reaches `frames * 16 - 1` and drops the overshoot (`0x800205F0..0x8002072C`),
+**Display cursor.** The cursor advances on game frames. The clip driver `FUN_800204F8` runs once a hall game frame and moves `+0x68` by the clip's step times the frame step `3`, and the frame that binds a clip steps it too. A loop wraps to `0` on the step that reaches `frames * 16 - 1` and drops the overshoot (`0x800205F0..0x8002072C`),
 so it repeats every `ceil(end / (step * 3))` game frames; a move holds its end, and the loop `FUN_801d1358` rebinds off the end flag on the next frame starts at frame `0` and steps on that frame. So a body changes pose every third vsync, as retail's does.
 The RAM of two hands-off qualifier states reads it: Noa's 60-frame groove loop (step `8`, `24` a frame, period `40` frames) sits at cursor `0` on one and `480` on the other, `500` game frames apart, and a rival's 30-frame move (step `4`) followed by its loop reads `72`, six steps into the loop, `46` frames after the bind. Pinned by `dance_cast_scene_disc::the_clip_cursor_steps_on_game_frames_as_the_retail_ram_reads`.
 
 **Hosts.**
 
 - **Native `play-window`.** Reached by the door warp, or from the debug keys: `K` starts a qualifier (and aborts a running one), `U` starts the how-to floor with the tutorial runner. It judges the three retail pad bits, draws the hall and the cast surface under the venue camera, and draws the HUD.
-- **Browser play page.** The same world session; it poses the run through the same cast surface (`play_mg_dance_scene_*`), re-bases the positions onto its baked hall, and draws the marker tiles.
+- **Browser play page.** The same world session; it poses the run through the same cast surface (`play_mg_dance_scene_*`) in raw world space, and draws the hall, the marker tiles and the props record by record under each record's placement (`play_mg_dance_env_records` / `play_mg_dance_marker_records`, the native window's `VenueDraw::placement`), so PSX mode takes each record's own GTE registers ([divergence](../tooling/retail-compare/divergence.md#the-dance-halls-record-registers)).
 - **Browser minigames page.** Runs its own qualifier-only session and poses it in its own script (`crates/web-minigames/src/dance_presentation.rs` `dance_body_*` / `dance_cast_json`; `site/js/minigame-dance.js`): the retail cast at the spawn-table offsets, the descriptor-named clips, the dance loop synced to the beat clock, Noa's judge-triggered moves, and the two competitors scoring their own runs. It bakes the hall once at disc load (`dance_env_*`: the same `field_env` placement / terrain resolution the play page runs, bound props posed at frame 0 of their clip), re-based on the human dancer's spawn, with the hall's semi-transparent prims (spotlight glows, smoke) on an additive second pass.
 
-## Two descriptor / atlas questions that are closed as negatives
+## Negative findings
 
-**`desc+0x20` has no reader.** The spawner writes a kind-descriptor record's address into the dancer actor's `+0x48` and nowhere else. Two byte scans close the field. A materialised-base + runtime-index taint scan of the table over `SCUS_942.54` and 83 mapped overlays touches only `+0x0C`, `+0x10` and `+0x14`, all inside `FUN_801D0190`. A pointer scan - taint every `lw rX, 0x48(rY)` and record each displacement subsequently loaded off `rX` - sees `0x00 / 0x04 / 0x10 / 0x14 / 0x18 / 0x1C` in this overlay and nothing at `0x20`.
+<a id="two-descriptor--atlas-questions-that-are-closed-as-negatives"></a>
+
+`desc+0x20` has no reader. The spawner writes a kind-descriptor record's address into the dancer actor's `+0x48` and nowhere else. Two byte scans close the field. A materialised-base + runtime-index taint scan of the table over `SCUS_942.54` and 83 mapped overlays touches only `+0x0C`, `+0x10` and `+0x14`, all inside `FUN_801D0190`. A pointer scan - taint every `lw rX, 0x48(rY)` and record each displacement subsequently loaded off `rX` - sees `0x00 / 0x04 / 0x10 / 0x14 / 0x18 / 0x1C` in this overlay and nothing at `0x20`.
 
 The sole consumer `FUN_801D1358` derives `s5 = desc + 0x28` (`0x801D140C`), and both of its indexed reads are floored at or above that (`bltz` guard at `0x801D16BC`; the other path's minimum is `s5 + 0x10`). Four of the five records repeat a neighbouring clip id at `+0x20`, and only kind 2's value names a record no other slot does. Consumer absence is graded `disassembly`; "dead data" is `inference`.
 
-**The `Chicken!!` cell has no spawner.** The cell is real: PROT 1230 entry 6 at file `0x30D44` is the 4bpp HUD page, image rect `(512, 0, 64, 256)` / CLUT `(0, 500, 256, 1)`, and decoding its pixels puts `Chicken!!` on the same row and height as `Good!` and `Cool!`, inked at `u = 0x74..0xF6`. No widget record has a `u0` in that range on that row. A constant-propagating census of every `jal` into the two emitters - `FUN_801D2F38` and `FUN_801D3FD0` - shows the producible id set tops out at `0x21`; the only two non-constant sites are the beat-track note cells (`0x801D289C`) and a re-emit of a part's own id (`0x801D3980`). The banner is art with no drawer in this overlay; a results-screen drawer elsewhere stays possible and unevidenced.
+The `Chicken!!` cell has no spawner. The cell exists in the art: PROT 1230 entry 6 at file `0x30D44` is the 4bpp HUD page, image rect `(512, 0, 64, 256)` / CLUT `(0, 500, 256, 1)`, and decoding its pixels puts `Chicken!!` on the same row and height as `Good!` and `Cool!`, inked at `u = 0x74..0xF6`. No widget record has a `u0` in that range on that row. A constant-propagating census of every `jal` into the two emitters - `FUN_801D2F38` and `FUN_801D3FD0` - shows the producible id set tops out at `0x21`; the only two non-constant sites are the beat-track note cells (`0x801D289C`) and a re-emit of a part's own id (`0x801D3980`). The banner is art with no drawer in this overlay; a results-screen drawer elsewhere stays possible and unevidenced.
 
-## Open
+## Open questions
+
+<a id="open"></a>
 
 - The dancers' **yaw** on the retail floor: the spawn tables pin kind and world position but not the facing, and the actor records are not RAM-pinned live.
 - The writer of a banner / star part's `+0x78` fade word.

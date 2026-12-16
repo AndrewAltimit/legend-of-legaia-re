@@ -19,7 +19,7 @@ name beside them (`shop`,
 arguments (`party_compare_members_of`, `target_panel_view_model_of`), and
 the engine-core module holds the `World`-taking entry that passes them.
 
-## What belongs here
+## Scope
 
 A module moves here when its whole dependency closure inside the engine is in
 this crate, `legaia-engine-system` (pad input) or the other `World`-free crates

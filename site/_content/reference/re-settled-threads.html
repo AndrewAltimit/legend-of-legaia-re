@@ -1,7 +1,7 @@
 <header class="page-header">
   <div class="breadcrumb"><a href="../index.html">home</a> &middot; <a href="index.html">reference</a> &middot; settled threads</div>
   <h1>Settled reverse-engineering threads</h1>
-  <p class="lede">Questions about how Legaia works that have an answer, and how firmly each answer is pinned. This is the archive half of the RE register: the live hunts are on <a href="open-rev-eng-threads.html">open RE threads</a>, and the readings that turned out wrong are on <a href="re-do-not-re-walk.html">do not re-walk</a>. Every answer and write-up here is rendered from the source documents when the site is built.</p>
+  <p class="lede">This page lists the questions about how Legaia works that have been answered, with the strength of the evidence for each answer. Questions still open are on <a href="open-rev-eng-threads.html">open RE threads</a>, and disproved readings are on <a href="re-do-not-re-walk.html">do not re-walk</a>. Every answer and write-up here is rendered from the source documents when the site is built.</p>
 </header>
 
 <style>
@@ -22,8 +22,8 @@ details.reg-writeup > summary { font-size: 0.9rem; }
 
 <section class="doc-section" id="overview" data-doc="how-a-thread-is-laid-out">
   <h2>How to read this page</h2>
-  <p>A <strong>thread</strong> is one question the project stopped to ask - why a boss battle freezes with the camera circling, where the party's battle models come from, which routine swaps the music. A thread is <strong>settled</strong> when it has an answer that can be pointed at: an instruction sequence, a runtime capture, or a measurement taken off the disc. <code>resolved</code> is a claim, not a warranty - which is what the evidence column is for.</p>
-  <p>Each area below is one table. A row gives the question, its verdict, the <a href="#grades">evidence grade</a>, and under <em>Why</em> the full answer - addresses, captures and corrections. A thread whose answer outgrew a table cell links to its write-up under <em>Long write-ups in this area</em>. Every area, row and write-up is rendered from <code>docs/reference/re-settled-threads/</code> when the site is built, so this page cannot state a verdict the docs have since overturned. The areas run from the overworld inwards (world map, battle, field, text, animation, audio, boot, rendering) and end with the project's own instruments.</p>
+  <p>A thread is one question, for example why a boss battle freezes with the camera circling, where the party's battle models come from, or which routine changes the music. A thread is settled when its answer rests on identifiable evidence: an instruction sequence, a runtime capture, or a measurement of the disc. <code>resolved</code> answers can still be wrong, so check the evidence column before relying on one.</p>
+  <p>Each area below is one table. A row gives the question, its verdict, the <a href="#grades">evidence grade</a>, and under <em>Why</em> the full answer - addresses, captures and corrections. A thread with a longer answer links to its write-up under <em>Long write-ups in this area</em>. Every area, row and write-up is rendered from <code>docs/reference/re-settled-threads/</code> when the site is built, so this page always matches the documents. The areas are world map, battle, field, text, animation, audio, boot and rendering, followed by the project's own measuring tools.</p>
   <dl class="kv">
     <dt>Source of record</dt><dd><a href="https://github.com/AndrewAltimit/legend-of-legaia-re/blob/main/docs/reference/re-settled-threads.md" target="_blank" rel="noopener"><code>docs/reference/re-settled-threads.md</code></a></dd>
     <dt>Row lifecycle</dt><dd><a href="open-rev-eng-threads.html">open</a> &rarr; settled (here) &rarr; <a href="re-do-not-re-walk.html">falsified</a> if a later reading overturns it</dd>
@@ -33,7 +33,7 @@ details.reg-writeup > summary { font-size: 0.9rem; }
 
 <section class="doc-section" id="grades" data-doc="the-evidence-column">
   <h2>What an evidence grade means</h2>
-  <p>Every thread is graded by what its stated evidence rests on. A thread citing more than one kind is graded by the <strong>weakest load-bearing</strong> claim - the one that breaks the conclusion if it is wrong.</p>
+  <p>Every thread is graded by what its stated evidence rests on. A thread citing more than one kind is graded by the weakest claim its conclusion depends on.</p>
   <table>
     <thead><tr><th>Grade</th><th>The thread cites</th></tr></thead>
     <tbody>
@@ -43,8 +43,8 @@ details.reg-writeup > summary { font-size: 0.9rem; }
       <tr><td><span class="tag tag-partial">inference</span></td><td>Reasoning from surrounding facts, corpus absence, or analogy, with no direct evidence cited.</td></tr>
     </tbody>
   </table>
-  <p><strong><code>decompiled-C</code> is the re-audit bucket, not a wrong-answer bucket.</strong> It marks a claim nobody has confirmed against instructions. Three shapes carry most of the risk: evidence citing a call signature or a <code>funcs/&lt;addr&gt;.txt</code> dump rather than instructions, any claim about store <em>order</em> or <em>count</em>, and any claim about which boolean operator a predicate uses. The catalogue of C-rendering artifacts is on <a href="../tooling/ghidra.html#decompiler-artifacts">Ghidra workflow</a>.</p>
-  <p><strong>A <code>disassembly</code> grade is only as good as the addresses in its cell.</strong> A row that names a function and a behaviour but no instruction address reads the same as one that was checked, and is the same bucket in practice. Re-audits of such rows have found a &quot;nothing increments it&quot; beside an add-one, a &quot;neither subtracts HP&quot; beside two HP stores, and a pad test sitting in a hole in a function dump. A checked row carries the addresses that settle it.</p>
+  <p><code>decompiled-C</code> marks a claim that nobody has yet confirmed against the instructions; it does not mean the claim is wrong. Three kinds of claim carry most of the risk: evidence citing a call signature or a <code>funcs/&lt;addr&gt;.txt</code> dump rather than instructions, any claim about store <em>order</em> or <em>count</em>, and any claim about which boolean operator a predicate uses. The catalogue of C-rendering artifacts is on <a href="../tooling/ghidra.html#decompiler-artifacts">Ghidra workflow</a>.</p>
+  <p>A <code>disassembly</code> grade needs the instruction addresses in its cell. A row that names a function and a behaviour without an address should be treated as unchecked. Re-audits of such rows have found a "nothing increments it" beside an add-one, a "neither subtracts HP" beside two HP stores, and a pad test in a gap in a function dump. A checked row gives the addresses that prove it.</p>
 </section>
 
 <div class="reg-tools reg-filter" id="find">

@@ -15,7 +15,9 @@ NPC TMDs sample these slots via CBA cells `0x77C0..0x77CF`.
 The actual contents are **scene-specific**: each town/area embeds its
 own row-479 TIMs with the NPC palettes for that scene.
 
-## How the TIMs sit on disc
+<a id="how-the-tims-sit-on-disc"></a>
+
+## Layout on the disc
 
 Within a scene's [`scene_tmd_stream`](scene-bundles.md) PROT entries
 (e.g. `0006_town01.BIN`), each row-479 TIM lives inside a type-`0x01`
@@ -75,7 +77,7 @@ same VRAM cells, producing a CLUT race.
 The engine's targeted-upload CLUT pass at
 [`legaia_tmd::vram_targeted::build_vram_targeted_from_buffers`](../../crates/tmd/src/vram_targeted.rs)
 runs the CLUT block second (after image blocks) and uses
-**merge-zeros semantics**: a halfword of `0x0000` in a later upload
+merge-zeros semantics: a halfword of `0x0000` in a later upload
 does not overwrite a non-zero halfword from an earlier upload. The
 net effect is the union of every contributing TIM's non-zero slots -
 for town01, slots 0..14, a fully populated palette row.
@@ -94,7 +96,9 @@ full TIMs' slots 8..14 and the town01 prim keep-ratio collapses from
 99.3% to 78.6% (the four "field intersection" NPC TMDs lose their
 palette anchor).
 
-## What retail's dispatcher does instead
+<a id="what-retails-dispatcher-does-instead"></a>
+
+## Retail dispatch
 
 The retail engine uploads these TIMs only during **battle init**, via
 the `FUN_800520F0` → `FUN_8001FA88` → `FUN_8001FE70` chain. The
@@ -110,17 +114,19 @@ zero-size chunk header or a type-0x02 chunk; for every type-0x01
 chunk along the way it calls `LoadImage(payload)` to DMA the TIM to
 VRAM. The walker stops at the first terminator - and on a
 correctly-sized entry that terminator is followed only by zero
-padding, so the walk reaches **every** TIM chunk the entry owns.
+padding, so the walk reaches every TIM chunk the entry owns.
 Nothing is left cold-loaded.
 
 `0006_town01.BIN` has no "two-list" shape. The chunks at `0x3840` /
 `0xba64` are its own; the pair at `0x16c24` / `0x1ee48` past a zero-padded
-gap is PROT entry **0007**'s tail, visible from 0006 only through an
+gap is PROT entry 0007's tail, visible from 0006 only through an
 over-reading entry size, and `FUN_8001FE70` reaches it when it walks
 entry 0007. See
 [`scene-bundles.md`](scene-bundles.md#one-entry-one-stream-the-falsified-two-list-shape).
 
-## Engine port: field-mode vs battle-mode dispatch
+<a id="engine-port-field-mode-vs-battle-mode-dispatch"></a>
+
+## Field and battle dispatch in the port
 
 `SceneResources::build_targeted_with_options(..., kind:
 SceneLoadKind::Field)` mimics retail's lazy upload by excluding
@@ -150,9 +156,11 @@ Row 479 starts at byte offset `0xEF800` (= `479 * 2048`). Slicing 32
 bytes at `0xEF800 + slot * 32` gives one CLUT slot. See
 [`docs/tooling/mednafen-automation.md`](../tooling/mednafen-automation.md).
 
-## Boot-resident strip band (rows 510/511)
+<a id="boot-resident-strip-band-rows-510511"></a>
 
-Rows **510 and 511** look superficially like another NPC-palette band
+## Boot palettes (rows 510/511)
+
+Rows 510 and 511 look superficially like another NPC-palette band
 but are a **different mechanism entirely**: they hold the flat-strip
 CLUTs of the boot-resident **system-UI TIM bundle**, not scene data.
 The bundle is the `prot::timpack` at **raw PROT TOC entry 0**
@@ -160,7 +168,7 @@ The bundle is the `prot::timpack` at **raw PROT TOC entry 0**
 extraction index space skips, since extraction entry 0 is raw entry 2;
 a second single-TIM pack at raw entry 1, `gameover_data`, is the GAME
 OVER overlay's and is not boot-resident). The retail per-TIM
-uploader `FUN_800198E0` uploads **every** TIM's CLUT block as a
+uploader `FUN_800198E0` uploads every TIM's CLUT block as a
 `w*h × 1` strip at the block's declared origin (the rect
 `(clut_x, clut_y, w*h, 1)` is built inline before the `LoadImage`
 wrapper `FUN_800583C8`; `see ghidra/scripts/funcs/800198e0.txt`), so

@@ -8,7 +8,7 @@
 //!    at RAM `0x80160EFC`/`0x80176998`/`0x8018BA54`, where the combo is stored
 //!    in `1=L,2=R,3=D,4=U` form (0-terminated) at record `+0`, on a fixed `0xD0`
 //!    stride. Those records load from each character's player-data file
-//!    `record0` - Vahn `PROT 0861`, Noa `0864`, Gala `0865` ([`player_entry_index`]).
+//!    `record0` - Vahn `PROT 0863`, Noa `0864`, Gala `0865` ([`player_entry_index`]).
 //!    [`patch_player_record0`] decompresses `record0`, rewrites the combo bytes
 //!    (same length), and recompresses to fit.
 //! 2. **The display** is a glyph string in the static `SCUS_942.54` arts-name

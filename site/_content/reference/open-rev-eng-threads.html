@@ -1,7 +1,7 @@
 <header class="page-header">
   <div class="breadcrumb"><a href="../index.html">home</a> &middot; <a href="index.html">reference</a> &middot; open RE threads</div>
   <h1>Open reverse-engineering threads</h1>
-  <p class="lede">The live list of this project's unsolved mysteries. Every row is a reverse-engineering <em>question</em> about how Legaia's runtime works that is still contested, with what is already known and the concrete next step that would close it. If you are looking for a way to contribute, this page is the invitation.</p>
+  <p class="lede">This page lists the reverse-engineering questions about Legaia's runtime that are still open. Each row gives what is already known and the next step that would answer the question. It is the best starting point for anyone who wants to contribute research.</p>
 </header>
 
 <style>
@@ -18,14 +18,14 @@
 
 <!--REGISTER-NAV:open-->
 
-<section class="doc-section" id="overview" data-doc="what-this-page-is-for">
+<section class="doc-section" id="overview" data-doc="how-the-register-is-organised">
   <h2>How to use these three pages</h2>
-  <p>Reverse engineering a sealed game produces three kinds of knowledge: questions still being worked, questions answered, and readings that turned out to be wrong. Each has its own page. Before starting a hunt, check all three - if a question is not on this page, it is probably already answered or already disproved.</p>
+  <p>The research is recorded on three pages: open questions, answered questions, and readings that were disproved. Check all three before starting work on a question. If it is not on this page, it is probably already answered or disproved.</p>
   <figure class="diagram">
     <svg viewBox="0 0 760 200" role="img" aria-label="Thread lifecycle: a question moves from open to partial to mostly resolved, then to the settled register; a reading that is disproved leaves for the do-not-re-walk register">
       <defs><marker id="ore-arrow" class="dg-arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0,0 L10,5 L0,10 z"/></marker></defs>
       <rect class="dg-group" x="10" y="14" width="470" height="84" rx="8"/>
-      <text class="dg-sub" x="245" y="32">this page - live hunts</text>
+      <text class="dg-sub" x="245" y="32">this page - open questions</text>
       <rect class="dg-node-accent" x="24" y="44" width="120" height="42" rx="6"/>
       <text class="dg-label" x="84" y="70">open</text>
       <rect class="dg-node-accent" x="182" y="44" width="120" height="42" rx="6"/>
@@ -44,34 +44,34 @@
       <path class="dg-edge-dim" d="M242,86 V163 H296" marker-end="url(#ore-arrow)"/>
       <text class="dg-edge-label" x="252" y="122">reading disproved</text>
     </svg>
-    <figcaption>A question narrows left to right and leaves this page for one of two terminal registers. New evidence moves a row back here; it never edits a terminal row in place.</figcaption>
+    <figcaption>A question moves from left to right as it is narrowed, and leaves this page for one of the other two. If new evidence reopens it, its row moves back here; rows on the other two pages are not edited in place.</figcaption>
   </figure>
   <table>
     <thead><tr><th>Page</th><th>Holds</th><th>Read it when</th></tr></thead>
     <tbody>
-      <tr><td>This page</td><td>Live hunts: <span class="tag tag-open">open</span>, <span class="tag tag-partial">partial</span>, <span class="tag tag-mostly">mostly resolved</span></td><td>You are picking up work, or want to know whether a question is still contested.</td></tr>
+      <tr><td>This page</td><td>Open questions: <code>open</code>, <code>partial</code>, <code>mostly resolved</code></td><td>You are picking up work, or want to know whether a question is still contested.</td></tr>
       <tr><td><a href="re-settled-threads.html">Settled threads</a></td><td>Answered questions, each carrying an evidence grade</td><td>You need the answer to something, or are about to build on a claim and want to know how firmly it is pinned.</td></tr>
-      <tr><td><a href="re-do-not-re-walk.html">Do not re-walk</a></td><td>Falsified hypotheses, reasoning intact</td><td>A reading of the bytes looks obvious and you want to check nobody has already disproved it.</td></tr>
+      <tr><td><a href="re-do-not-re-walk.html">Do not re-walk</a></td><td>Falsified hypotheses, with the reasoning</td><td>A reading of the bytes looks obvious and you want to check nobody has already disproved it.</td></tr>
     </tbody>
   </table>
-  <p>A falsified row is kept with its reasoning, because the reasoning <em>is</em> the deliverable - "the world-map slot-4 bodies are coastline wireframes" is a very plausible reading of those bytes, and knowing why it is wrong is worth more than the row it occupies.</p>
+  <p>A falsified row is kept with its reasoning, because the same reading is likely to occur to someone else. For example, "the world-map slot-4 bodies are coastline wireframes" is a very plausible reading of those bytes.</p>
 </section>
 
 <section class="doc-section" id="at-a-glance" data-doc="-">
-  <h2>Where the live hunts are</h2>
-  <p>Each live hunt sits in one area of the game. The table counts them per area and by status, so you can see at a glance where the open questions cluster before reading any of them. Pick an area, jump to its list, and read a thread's <em>What would close it</em> line: it names the probe, dump or capture that would close the question.</p>
+  <h2>Open questions by area</h2>
+  <p>Each open question belongs to one area of the game, and the table counts them per area and by status. Pick an area, jump to its list, and read a thread's <em>What would close it</em> line: it names the probe, dump or capture that would close the question.</p>
   <!--REGISTER-SUMMARY:open-->
   <p class="hint">The counts, the areas and every row below are rendered from <code>docs/reference/open-rev-eng-threads.md</code> when the site is built, so a thread that opens or closes in the docs changes this table in the same build. A thread is either a row of an area's table or a write-up of its own whose first line states its status; a write-up that a row links to is that row's long form and is not counted twice.</p>
-  <p>Each thread is one card: the question with its status tag (<span class="tag tag-open">open</span>, <span class="tag tag-partial">partial</span> or <span class="tag tag-mostly">mostly resolved</span>), then <em>What is known</em> ending on the grade of the evidence behind it, then <em>What would close it</em>. A card's <em>write-up</em> link opens the long account under its area, with every measurement tried. The tags and grades are explained after the areas, in <a href="#grades">what an evidence grade means</a> and <a href="#status-conventions">status conventions</a>.</p>
-  <p>An area with nothing open stays on the page and says so - "this area has nothing open" is worth knowing before you start a hunt in it - and points at the settled and falsified pages for that area.</p>
+  <p>Each thread is one card: the question with its status tag (<span class="tag tag-open">open</span>, <span class="tag tag-partial">partial</span> or <span class="tag tag-mostly">mostly resolved</span>), then <em>What is known</em> ending on the grade of the evidence behind it, then <em>What would close it</em>. A card's <em>write-up</em> link opens the full account under its area, with the measurements. The tags and grades are explained after the areas, in <a href="#grades">what an evidence grade means</a> and <a href="#status-conventions">status conventions</a>.</p>
+  <p>An area with no open question stays on the page, says so, and links to the settled and falsified pages for that area.</p>
 </section>
 
 <!--REGISTER:open-->
 
 <section class="doc-section" id="grades" data-doc="what-an-evidence-grade-means">
   <h2>What an evidence grade means</h2>
-  <p>When a thread closes it moves to <a href="re-settled-threads.html">settled threads</a> carrying a <em>grade</em>: a label for what kind of evidence its answer actually rests on. Grades are explained here because they are the first thing to check when a settled fact is load-bearing for live work, and because a thread on this page is only closable by evidence of the strongest two kinds.</p>
-  <p>Where a row cites more than one kind, it is graded by the <strong>weakest load-bearing</strong> claim - the one that breaks the conclusion if it is wrong.</p>
+  <p>When a thread closes it moves to <a href="re-settled-threads.html">settled threads</a> carrying a <em>grade</em>: a label for what kind of evidence its answer actually rests on. Check the grade of a settled fact before building on it. A thread on this page can be closed only by evidence of the two strongest kinds.</p>
+  <p>Where a row cites more than one kind, it is graded by the weakest claim the conclusion depends on.</p>
   <table>
     <thead><tr><th>Grade</th><th>The row cites</th></tr></thead>
     <tbody>
@@ -81,40 +81,40 @@
       <tr><td><span class="tag tag-partial">inference</span></td><td>Reasoning from surrounding facts, corpus absence, or analogy, with no direct evidence cited.</td></tr>
     </tbody>
   </table>
-  <p><strong><code>decompiled-C</code> is the re-audit bucket, not a wrong-answer bucket.</strong> It marks a claim nobody has confirmed against instructions. Most are probably right; the point is that none has been checked.</p>
-  <p>The C is a rendering, and its artifacts have each already put a wrong statement on these pages:</p>
+  <p><code>decompiled-C</code> marks a claim that nobody has yet confirmed against the instructions. Most such claims are probably right, but none has been checked.</p>
+  <p>The decompiled C is approximate. Each of the following artifacts has put a wrong statement on these pages:</p>
   <ul class="bullets">
     <li>dropped register arguments;</li>
     <li><code>||</code> printed as nested <code>if</code>s;</li>
     <li>reordered or omitted stores;</li>
     <li>hand-written Ghidra annotations read as fact.</li>
   </ul>
-  <p>The catalogue of rendering artifacts on the <a href="../tooling/ghidra.html#decompiler-artifacts">Ghidra tooling</a> page is also the grading rubric. When a <code>decompiled-C</code> row is load-bearing for something you are about to build, re-derive it from the disassembly first.</p>
+  <p>The catalogue of rendering artifacts on the <a href="../tooling/ghidra.html#decompiler-artifacts">Ghidra tooling</a> page is also the grading rubric. Before building on a <code>decompiled-C</code> row, derive it again from the disassembly.</p>
 </section>
 
 <section class="doc-section" id="status-conventions" data-doc="status-conventions,how-a-thread-is-laid-out">
-  <h2>Status conventions, and how a thread is laid out</h2>
+  <h2>Status and layout of a thread</h2>
   <table>
     <thead><tr><th>Status</th><th>Meaning</th></tr></thead>
     <tbody>
-      <tr><td><span class="tag tag-open">open</span></td><td>Active hunt. A concrete next step exists; the row names it.</td></tr>
-      <tr><td><span class="tag tag-partial">partial</span></td><td>The main result is pinned; a residual sub-question remains.</td></tr>
-      <tr><td><span class="tag tag-mostly">mostly resolved</span></td><td>The mechanism is pinned; one leg is unconfirmed.</td></tr>
+      <tr><td><span class="tag tag-open">open</span></td><td>Under investigation. A concrete next step exists; the row names it.</td></tr>
+      <tr><td><span class="tag tag-partial">partial</span></td><td>The main result is known; a smaller question remains.</td></tr>
+      <tr><td><span class="tag tag-mostly">mostly resolved</span></td><td>The mechanism is known; one part is unconfirmed.</td></tr>
     </tbody>
   </table>
-  <p>Many rows qualify the status in parentheses - <em>partial (transcode closed)</em>, <em>open (narrowed)</em> - naming <em>how far</em> it got. Read the parenthetical.</p>
-  <p>Each area above opens with a list of threads. A thread states three things: the question, <em>what is known</em> with the grade of the evidence behind it, and <em>what would close it</em> - the concrete next step. The measurements behind a thread - every address, capture and reading that was tried and ruled out - live in a write-up after the list, which the thread links to; a write-up opens on what is <strong>Known</strong> and ends on the <strong>Next step</strong>.</p>
+  <p>Many rows qualify the status in parentheses - <em>partial (transcode closed)</em>, <em>open (narrowed)</em> - to say how far it got.</p>
+  <p>Each area above opens with a list of threads. A thread states three things: the question, <em>what is known</em> with the grade of the evidence behind it, and <em>what would close it</em> - the concrete next step. The measurements behind a thread are in a write-up after the list, which the thread links to. Every write-up gives the question, why it matters, what is established, what was ruled out and the next step.</p>
 </section>
 
 <section class="doc-section" id="adding-rows" data-doc="adding-a-thread">
   <h2>When to add a row</h2>
   <p>A thread belongs here when:</p>
   <ol class="bullets">
-    <li>There is something <em>specific</em> that would close it - a probe to run, a dump to read, a function to port. "Generally understand X better" is not closable; skip.</li>
+    <li>There is something <em>specific</em> that would close it - a probe to run, a dump to read, a function to port. "Generally understand X better" cannot be closed and does not qualify.</li>
     <li>The next step is non-obvious from the code or git log. If <code>grep</code> would surface it, no row needed.</li>
-    <li>The detail lives elsewhere (a docs page, a Ghidra dump). The row is the pointer, not the analysis.</li>
+    <li>The detail lives elsewhere (a docs page, a Ghidra dump). The row links to the analysis and does not repeat it.</li>
   </ol>
-  <p>When a thread closes, move its answer to <a href="re-settled-threads.html">settled threads</a> with an evidence grade, move any reading it disproved to <a href="re-do-not-re-walk.html">do not re-walk</a> with its reasoning, and delete the row here. Do not leave a "closed here" note behind: this page lists live hunts only.</p>
+  <p>When a thread closes, move its answer to <a href="re-settled-threads.html">settled threads</a> with an evidence grade, move any reading it disproved to <a href="re-do-not-re-walk.html">do not re-walk</a> with its reasoning, and delete the row here. Do not leave a "closed here" note behind: this page lists only open questions.</p>
 </section>
 
 <section class="doc-section" id="see-also" data-doc="related-pages">

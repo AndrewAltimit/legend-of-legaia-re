@@ -679,6 +679,12 @@ pub struct RetailBattle {
     /// Whether the walker tasks the pool keeps named [`Self::displayed_cam_live`]
     /// (`walker_tasks`), rather than an ease law's walk back.
     pub displayed_cam_chained: bool,
+    /// Whether that chain also leads onto the floor the pass before the RAM's
+    /// drew, to the last corner (`walker_tasks::floor_proven`).
+    pub displayed_cam_proven: bool,
+    /// The eye and focus words that floor proves only to a few values
+    /// (`walker_tasks::floor_open_words`).
+    pub displayed_open_words: Vec<(usize, Vec<i32>)>,
     /// A walk-in body's displayed pose one pass past arm 0, per style arm 0
     /// may have rolled (`camera_align::walk_entry_poses`): the image child
     /// stands on the one nearest its own replay's pose.
@@ -955,6 +961,10 @@ pub struct RetailBattle {
     /// ([`ram_read::displayed_walk_heading`]), or stood before a module
     /// cast's first walk pass ([`ram_read::displayed_cast_begin_heading`]).
     pub displayed_walk_heading: Option<u16>,
+    /// The heading a strike-loop attacker was drawn on in the displayed
+    /// frame, off the camera tasks' yaw endpoints
+    /// ([`walker_tasks::strike_heading_back`]).
+    pub displayed_loop_heading: Option<u16>,
     /// Each pool slot's playing clip `+0x1D9` and the cursor of its anim
     /// node (`*(+0x22C) + 0x68`, 12.4 sixteenths of a keyframe) taken back
     /// to the **displayed** frame, two game frames before the RAM's: as

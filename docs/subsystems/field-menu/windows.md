@@ -100,7 +100,7 @@ linked first. So where two windows overlap, the **lower id is on top**: a
 closing item list (15) covers the party panel (51) sliding in under it, and
 the closing command window (13) covers the root list (50).
 
-**The typewriter kind has no producer.** The walker's kind-`1` arm
+The typewriter kind has no producer. The walker's kind-`1` arm
 (`0x800321F0..0x800322DC`) is a typewriter: it draws nothing while the total
 `+0x14` is zero or the slide word `+0x20` is non-zero; otherwise the reveal
 counter `+0x1E` steps once a frame over the record string's length-prefixed
@@ -137,7 +137,9 @@ The format and the full program table are on
 dispatcher at the same VA is a different image (see
 [Overlay identity](../field-menu.md#overlay-identity--va-aliasing)).
 
-### Which painter draws a descriptor (`renderer_va` dispatch)
+<a id="which-painter-draws-a-descriptor-renderer_va-dispatch"></a>
+
+### Renderer dispatch (`renderer_va`)
 
 Retail resolves the renderer per window, not per screen: `FUN_800326AC` copies
 descriptor `+0xC` into live `+0x28`, and the per-frame walker `FUN_80031D00`
@@ -166,7 +168,9 @@ sell-quantity windows, the recipient picker (window 36,
 the disc-parsed rects. Shop composition is on
 [shop.md](../shop.md#screen-composition).
 
-### Which screen opens a window
+<a id="which-screen-opens-a-window"></a>
+
+### Screens and their windows
 
 The descriptor says what a window looks like; the **open script** says which
 screen shows it. Every `jal 0x801D6628` in the overlay carries its script
@@ -189,7 +193,7 @@ pins which sub-screen each site requests (66 writers).
 
 Notes on those rows:
 
-- **Window 25 is an Equip window.** Its id appears in exactly one `01`
+- Window 25 is an Equip window. Its id appears in exactly one `01`
   command in the overlay; the shop's own stat compare is window 41, and the
   shop's recipient sub-screen adds only window 36.
 - **Windows 5 / 6 belong to entry-context kind `0x0D`**, a scripted pre-battle
@@ -282,7 +286,7 @@ no host calls (see [Engine port](../field-menu.md#engine-port)).
 
 Three rules the shop-side painters encode:
 
-- **Window 36's character mask is a table, not a shift.** `FUN_801D56FC`
+- Window 36's character mask is a table, not a shift. `FUN_801D56FC`
   indexes four bytes at `0x801E43F0` (`01 02 04 00`). Classes `0..=2` agree
   with `1 << class`; class `3` gets mask zero and matches no equipment, not
   even the "any party member" mask `7` of
@@ -395,4 +399,4 @@ bar is orange, not red.
 
 Port: `engine-ui::{menu_hp_ink, menu_hp_ink_with_status, menu_mp_ink}`; the
 party view structs carry `+0x12E` as `status`. The battle HUD's resolution of
-the same tiers is [battle readout tint law (the panel's sibling)](other-windows.md#battle-readout-tint-law-the-panels-sibling).
+the same tiers is [battle readout tint](other-windows.md#battle-readout-tint-law-the-panels-sibling).

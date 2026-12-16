@@ -341,10 +341,79 @@ pub fn gte_view_translation(
         t[k] = whole(tr[k], WHOLE_UNIT_SLACK)?;
         f[k] = whole(focus[k], WHOLE_UNIT_SLACK)?;
     }
-    Some(view_fold_q12(angles, t, f).map(|acc| {
+    Some(held_fold(view_fold_q12(angles, t, f)))
+}
+
+/// A fold in 4096ths as the host carries it, its fraction held under the
+/// stages' margin ([`FOLD_FRACTION_MAX`]).
+fn held_fold(fold: [i64; 3]) -> [f32; 3] {
+    fold.map(|acc| {
         let fraction = (acc & 4095).min(FOLD_FRACTION_MAX);
         ((acc >> 12) as f64 + fraction as f64 / 4096.0) as f32
-    }))
+    })
+}
+
+/// `shift` moved by the part of a unit that stands a draw placed at it on the
+/// translation the GTE holds for it, when retail builds the draw a matrix of
+/// its own: the eye words plus the rotated `shift - focus`, floored once.
+///
+/// The host composes the frame's fold (`tr - R * focus`, with its fraction,
+/// [`gte_view_translation`]) with `shift` under the same matrix. The sum is
+/// the exact translation again except where the fold's fraction was pulled
+/// back, and the vertex stages read it a 64th of a unit high, so a sum within
+/// that 64th of the next unit floored one unit up: the whole draw stood a unit
+/// off along that axis. The result lands the sum half a unit past the GTE's
+/// word instead, clear of both margins.
+///
+/// `shift` is in raw units and `scale` the world scale the rotation carries
+/// (`4` in battle); `focus` is raw. Off the GTE's precision, or for a pose
+/// between two ticks, `shift` comes back as it went in.
+// REF: FUN_80026F50, FUN_8003D344
+pub fn gte_shift_for_own_matrix(
+    angles_rad: [f32; 3],
+    tr: [f32; 3],
+    focus: [f32; 3],
+    scale: i32,
+    shift: [i32; 3],
+) -> [f32; 3] {
+    let plain = shift.map(|s| s as f32);
+    let [pitch, yaw, roll] = angles_rad;
+    let scaled = focus.map(|f| f * scale as f32);
+    if gte_view_translation(pitch, yaw, roll, tr, scaled).is_none() {
+        return plain;
+    }
+    shift_onto_own_word(
+        angles_rad.map(|a| (a / std::f32::consts::TAU * 4096.0).round() as i32),
+        tr.map(|c| c.round() as i64),
+        scaled.map(|c| c.round() as i64),
+        scale,
+        shift,
+    )
+}
+
+/// [`gte_shift_for_own_matrix`] on whole angles, eye words and scaled focus.
+fn shift_onto_own_word(
+    angles: [i32; 3],
+    tr: [i64; 3],
+    focus: [i64; 3],
+    scale: i32,
+    shift: [i32; 3],
+) -> [f32; 3] {
+    let e = euler_q12(angles);
+    let at = shift.map(|s| i64::from(s) * i64::from(scale));
+    let exact = view_fold_q12(angles, tr, focus);
+    let fold = held_fold(exact);
+    // How far the host's translation stands from the middle of the GTE's unit.
+    let off: [f64; 3] = std::array::from_fn(|i| {
+        let turned: i64 = (0..3).map(|j| i64::from(e[i][j]) * at[j]).sum();
+        let word = (exact[i] + turned) >> 12;
+        word as f64 + 0.5 - (f64::from(fold[i]) + turned as f64 / 4096.0)
+    });
+    // `R` is a rotation to a 4096th, so its transpose takes the step back.
+    std::array::from_fn(|j| {
+        let back: f64 = (0..3).map(|i| f64::from(e[i][j]) / 4096.0 * off[i]).sum();
+        (f64::from(shift[j]) + back / f64::from(scale)) as f32
+    })
 }
 
 /// `tr - R * focus` in 4096ths of a unit, off the q3.12 Euler matrix. The
@@ -576,6 +645,51 @@ pub fn world_map_top_view_vp(
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    /// The battle grid's own matrix (`FUN_80026F50`): the shift lands the
+    /// host's sum half a unit past the word the GTE holds, on the pose whose
+    /// exact sum stands `4084 / 4096` into its unit (`jou_gala_chain_open`'s
+    /// return shot, whose near floor tiles drew a unit off) and over a spread
+    /// of others.
+    #[test]
+    fn a_shift_lands_on_the_translation_word_of_its_own_matrix() {
+        let grid = |f: i64| (f + 0x1FF).div_euclid(0x200) as i32 * 0x200;
+        let mut poses = vec![([84, 2208, 0], [0, 568, 3640], [168i64, 0, 1161])];
+        for n in 0..4000i64 {
+            let r = |k: i64, m: i64| (n * k + k / 3).rem_euclid(m);
+            poses.push((
+                [r(37, 400) as i32, r(401, 4096) as i32, 0],
+                [0, r(71, 1500), 2000 + r(577, 6000)],
+                [r(613, 4000) - 2000, 0, r(911, 4000) - 2000],
+            ));
+        }
+        let mut near_edge = 0;
+        for (angles, tr, focus) in poses {
+            let scaled = focus.map(|f| 4 * f);
+            let shift = [grid(focus[0]), focus[1] as i32, grid(focus[2])];
+            let e = euler_q12(angles);
+            let turn = |v: [f64; 3], i: usize| -> f64 {
+                (0..3).map(|j| f64::from(e[i][j]) / 4096.0 * v[j]).sum()
+            };
+            let moved = shift_onto_own_word(angles, tr, scaled, 4, shift);
+            let exact = view_fold_q12(angles, tr, scaled);
+            let fold = held_fold(exact);
+            for i in 0..3 {
+                let own: i64 = exact[i]
+                    + (0..3)
+                        .map(|j| i64::from(e[i][j]) * 4 * i64::from(shift[j]))
+                        .sum::<i64>();
+                let sum = f64::from(fold[i]) + turn(moved.map(|c| 4.0 * f64::from(c)), i);
+                assert!(
+                    (sum - 0.5 - (own >> 12) as f64).abs() < 0.02,
+                    "{angles:?} {tr:?} {focus:?} axis {i}: {sum} against {}",
+                    own >> 12
+                );
+                near_edge += u32::from(own & 4095 > 4032);
+            }
+        }
+        assert!(near_edge > 50, "{near_edge}");
+    }
 
     /// The view translation is the GTE's floored fold of the focus: a
     /// recording of the Acid Slime's divide holds the matrix

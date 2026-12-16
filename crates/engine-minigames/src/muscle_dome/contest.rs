@@ -57,9 +57,12 @@ pub const MASTER_LENGTH_GATES: [(u32, u16); 3] = [
     (12, MASTER_GATE_FLAG_12),
 ];
 
-/// Story flags that pick which course the arena opens on, with the sub-id
-/// word each seeds (`0x801CEB88` / `0x801CEBA8` / `0x801CEBBC`). Retail tests
-/// all three in order and lets the last one that is set win.
+/// Story flags that hold the course chosen in the menu, with the sub-id
+/// word each seeds (`0x801CEB88` / `0x801CEBA8` / `0x801CEBBC`). Each arm of
+/// the `koin1` course menu sets its own flag and clears the other two before
+/// the warp, so one flag is set on entry. They do not record which courses
+/// are unlocked. Retail tests all three in order and a later set flag
+/// overwrites an earlier one.
 pub const COURSE_UNLOCK_FLAGS: [(u16, u32); COURSE_COUNT] =
     [(0x536, 0x101), (0x537, 0x111), (0x538, 0x321)];
 
@@ -111,7 +114,7 @@ pub fn cursor_next_leg(word: u32) -> u32 {
 /// Re-pack `(course, round)` into the word's low byte, leaving every higher
 /// byte alone. The hub does this at the end of all but its settle state, so
 /// the word's high bytes survive a whole contest untouched - which is why the
-/// unlock seeds can carry `0x100` / `0x300` in them and still decode to
+/// course seeds can carry `0x100` / `0x300` in them and still decode to
 /// course 0 / 2.
 ///
 /// PORT: FUN_801cf870 (`0x801D00B8..0x801D00E4`)
@@ -141,9 +144,9 @@ pub struct ContestFlags {
     pub prize_awarded: bool,
 }
 
-/// The sub-id word a fresh contest opens on, given the unlock flags. Retail
+/// The sub-id word a fresh contest opens on, given the course flags. Retail
 /// seeds `1` and then lets each set flag overwrite it in turn, so the highest
-/// unlocked course wins.
+/// flagged course is the one that opens.
 ///
 /// PORT: FUN_801cea6c (`0x801CEB88..0x801CEBC8`)
 pub fn contest_entry_word(flags: &ContestFlags) -> u32 {
@@ -386,7 +389,7 @@ pub struct DomeContest {
 }
 
 impl DomeContest {
-    /// Open a contest on the course the unlock flags pick, with the course
+    /// Open a contest on the course the course flags pick, with the course
     /// lengths and score rows the disc declares.
     ///
     /// The tally starts at zero, mirroring the arena init's own

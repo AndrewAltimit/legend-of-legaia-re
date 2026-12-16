@@ -2,23 +2,20 @@
 
 Part of [the RAM map](../memory-map.md): one section per global whose meaning needs more than a table row.
 
-Full write-ups for the rows above whose detail outgrew a table cell. Linked from the section tables by **[details ↓]**.
+The **[details ↓]** links in the RAM map's tables lead here.
 
 ## The camera re-query gate
 
 The field's per-frame controller `FUN_801D1344` holds the only per-frame call
 into the camera-zone query, at `0x801D17FC..0x801D1830`, and it is gated on
 `_DAT_1F800394 & 0x400000`. With the bit clear the frame only eases
-(`FUN_801DB510`) and clamps (`FUN_801DAA50`), so **a bare tile crossing never
-re-queries the camera**; the block is held from wherever the player last crossed
-a tile some *other* site queried.
+(`FUN_801DB510`) and clamps (`FUN_801DAA50`), so crossing a tile does not query
+the camera again. The camera block keeps the values from the last tile at which
+another site made the query.
 
-The bit cannot arrive by accident. The word's per-mode reseed copies a `u16` out
-of the mode table, so the whole upper half starts clear on every mode change, and
-only a script raises it - ops `0x2E` / `0x2F` with operand `0x16`. Eight of the
-disc's scenes carry such a site (`ropeway`, `station`, `tunnela`, `tunnelb`, `tunnelc`, `nilboa`, `nilboa2`, `noaru`). That makes "does this scene follow the camera
-per frame" a property of the scene's own data rather than of the engine, which is
-why a port must read it rather than pick a policy. The arms and the other seven
+Only a script sets the bit. The word's per-mode reseed copies a `u16` out
+of the mode table, so the whole upper half starts clear on every mode change, and the bit is raised by ops `0x2E` / `0x2F` with operand `0x16`. Eight of the
+disc's scenes carry such a site (`ropeway`, `station`, `tunnela`, `tunnelb`, `tunnelc`, `nilboa`, `nilboa2`, `noaru`). Whether the camera follows the player per frame is therefore scene data, and a port must read it from the scene. The arms and the other seven
 query sites are in
 [`script-vm-menuctrl.md`](../../subsystems/script-vm-menuctrl.md#0x4c-nibble-0x380x3e---the-camera-zone-arms).
 
@@ -55,7 +52,7 @@ The nibble-9 arm's own write-up is in
 
 ## `0x8007B83C` - the front-end mode chain
 
-Six stores carry a cold boot from the logo to the field, and each one lives in
+Six stores carry a cold boot from the logo to the field, and each one is in
 the handler that hands off - there is no table field naming the next mode. A
 trace that samples the mode word once, early, sees `0x10`; the title screen
 runs under `0x17`.
@@ -95,7 +92,7 @@ A hit on the `pc=0x800422BC` store is not out-of-window evidence by itself: it e
 
 **The primitive is unreachable through the retail add call sites in normal play.** A `[0,256)` window holds at most 255 distinct ids (the merge pass keys on the id byte, `0` is the empty sentinel), so a hole always remains and the free-slot scan exits in-window; the half-windows are a transient solo phase whose real item population is well below 128. Only a non-add path (debug menu / cheat / crafted save) can force the `i == end` exit. See [`re-settled-threads.md`](../re-settled-threads/title-boot-overlays.md#full-window-item-add-oob-reachability).
 
-A memory-safe model of this accessor family, with the primitive surfaced as `AddOutcome::OobIdWrite { oob_target, written_id }`, lives in [`legaia_save::retail_inventory`](../../../crates/save/src/retail_inventory.rs).
+A memory-safe model of this accessor family, with the primitive surfaced as `AddOutcome::OobIdWrite { oob_target, written_id }`, is in [`legaia_save::retail_inventory`](../../../crates/save/src/retail_inventory.rs).
 
 ## `0x8007C018` - Global TMD pointer table
 
@@ -112,9 +109,11 @@ A mid-load state (the `geremi` field scene, scene id `0xa5`) shows fewer install
 
 Consumers: `FUN_801F69D8` (world-map top view), `FUN_80021B04` / `FUN_80024D78` (SCUS actor allocators), `FUN_801D77F4` (overlay actor allocator), `FUN_801D8280` (table walker), `FUN_8001E890` (per-pack count override), `FUN_8001EBEC` (per-party-member group-descriptor patch - the equipment-conditional mesh swap for 3 party slots at `DAT_8007C018[DAT_8007B824 + 0..2]`).
 
-## `0x80076C10` - one table, three names
+<a id="0x80076c10---one-table-three-names"></a>
 
-Three subsystems index this array, each under its own name: a battle **pose-slot array**, the party-panel **publish target**, and the Muscle Dome's **element layout table** / "battle HUD block base". All three cite the same base and the same `0x18` stride; they are one table. Prefer "screen-element placement table".
+## `0x80076C10` - screen-element placement table
+
+Three subsystems index this array, each under its own name: a battle **pose-slot array**, the party-panel **publish target**, and the Muscle Dome's **element layout table** / "battle HUD block base". All three cite the same base and the same `0x18` stride; they are one table, called the screen-element placement table on these pages.
 
 A record is a **screen-element placement**, not a pose. `FUN_801D5778` clones a record and writes `dst[+0xA] = src[+0xA] - 0x140`; `0x140` is 320, the PSX display width, so the field it shifts is a **screen X** and the operation is the slide-in idiom "place this element one screen to the left". The initialised data agrees: `+0x0A`/`+0x0C` carry a second x/y that goes negative (e.g. `-44`) where `+0x02`/`+0x04` do not, and `+0x14` is either null or a pointer into the `0x8007B6xx` gp-pool band.
 
@@ -139,7 +138,7 @@ A record is a **content box**, and the chrome around it is derived rather than s
 
 ## `0x8007B8C2` - build-mode (dev/retail) loader selector
 
-This halfword is the executable's most-consulted build-mode switch. Every one of its 40 read sites is an `lh` (signed halfword) at `0x8007B8C2`, and
+This halfword selects how the executable opens its files. Every one of its 40 read sites is an `lh` (signed halfword) at `0x8007B8C2`, and
 every one splits the same way:
 
 - **`!= 0` - retail.** Open by PROT-TOC index from the in-RAM table at
@@ -253,7 +252,7 @@ Four `sw` sites disc-wide, all in PROT 0897 and all `gp`-relative, so only a `gp
 | `0x801EAD1C` | the dev menu's `BGM CALL` row, installing a sound-test table id |
 | `0x801D6844` | a conditional `sw $zero` inside the per-scene field initializer `FUN_801D6704` |
 
-So the scene **loader clears** the id and the script installs it. The value `0x1000` is a park sentinel: the resolver compares against it at `0x8002454C` and copies the pending index onto the loaded-index barrier, skipping the load.
+The scene loader therefore clears the id and the script installs it. The value `0x1000` is a park sentinel: the resolver compares against it at `0x8002454C` and copies the pending index onto the loaded-index barrier, skipping the load.
 
 ## `0x8007BD0C` - the formation cell
 
@@ -315,7 +314,7 @@ Three sites set the flag to `1` after `FUN_801EED1C` clears it at its head (`0x8
 - the Super tail match (`0x801EFBD4`);
 - `FUN_801F0450` at `0x801F0518` - the head of its **auto-fill** arm, the first instruction past the `+0x16E & 0x404` veto, not its art insertion tail - so it is raised for every party slot that arm takes.
 
-Its one reader, `0x801E3840`, gates the strike loop's per-frame swing drift for a clip that carries a header byte (port `swing_drift`). That reader is what makes Miracle-before-Super ordering observable. See [`battle-action.md`](../../subsystems/battle-action.md).
+Its one reader, `0x801E3840`, gates the strike loop's per-frame swing drift for a clip that carries a header byte (port `swing_drift`). Through that reader the Miracle-before-Super order has a visible effect. See [`battle-action.md`](../../subsystems/battle-action.md).
 
 ## `0x1F800393` - the per-frame tick byte
 

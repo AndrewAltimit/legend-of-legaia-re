@@ -1,9 +1,8 @@
 # Place names
 
 A place name - "Rim Elm", "Sol Tower", "Ancient Wind Cave" - is shown in three
-different places in the game, and **each reads its own copy off the disc**.
-There is no single name table. Editing one carrier changes exactly one display,
-which is why a rename that only rewrites the well-known `SCUS_942.54` table
+different places in the game, and each reads its own copy off the disc. Editing
+one copy changes one display, so a rename that only rewrites the well-known `SCUS_942.54` table
 leaves the world map and the entry banner still saying the old name.
 
 Parsers: `legaia_game_tables::worldmap_menu` (site 1),
@@ -14,10 +13,10 @@ edits all three together. Disc pins in `crates/patcher/tests/place_names_real.rs
 ## Contents
 
 - [The three carriers](#the-three-carriers)
-- [Site 2 - the world-map location table](#site-2---the-world-map-location-table)
+- [World-map location table](#site-2---the-world-map-location-table)
   - [Record layout](#record-layout) · [The label pass](#the-label-pass)
-- [Site 3 - the scene display name](#site-3---the-scene-display-name)
-  - [The latch is the save screen's, not the banner's](#the-latch-is-the-save-screens-not-the-banners) · [How it was pinned](#how-it-was-pinned) · [What else reads it](#what-else-reads-it)
+- [Scene display name](#site-3---the-scene-display-name)
+  - [Latch](#the-latch-is-the-save-screens-not-the-banners) · [How it was pinned](#how-it-was-pinned) · [What else reads it](#what-else-reads-it)
 - [Editing notes](#editing-notes)
 - [Confidence](#confidence)
 
@@ -33,7 +32,7 @@ Sites 2 and 3 both live in a scene MAN and are reached through the section
 chain [`man_section`](../../crates/scene-formats/src/man_section.rs) already walks - no
 byte hunt is needed for either.
 
-The three name spaces are **not** the same set. Site 1 holds 16 names; site 2
+The three name spaces are not the same set. Site 1 holds 16 names; site 2
 holds 29, naming 14 places the quick-travel menu has no room for (Hunter's
 Spring, Mt. Rikuroa, Snowdrift Cave, West/East Voz Forest, Zeto's Dungeon,
 Shadow Gate, Mt. Letona, Dohati's Castle, Sol Tower, Nivora Ravine, Mt. Dhini,
@@ -49,7 +48,9 @@ with every scene's site-3 banner beside its CDNAME id. The scene-name table
 ([`scene-names.md`](../reference/scene-names.md)) records each banner and is
 held to the disc by `scene_name_table_banners_match_the_disc`.
 
-## Site 2 - the world-map location table
+<a id="site-2---the-world-map-location-table"></a>
+
+## World-map location table
 
 MAN section 5 is the chain terminator (`length == 0`) in every scene bundle, so
 its "body" is whatever trails the chain. In the three kingdom MANs that trailing
@@ -57,8 +58,7 @@ data is the location table, and the pointer `DAT_80073EE0` that `FUN_8003AEB0`
 installs points at its count byte.
 
 All three kingdom MANs carry a **byte-identical copy of the whole 29-record
-table** - each is filtered by `region` at draw time - so a rename must edit
-every kingdom MAN, not just the one whose continent the place sits on.
+table** - each is filtered by `region` at draw time, so a rename must edit every kingdom MAN.
 
 ### Record layout
 
@@ -101,7 +101,9 @@ ghidra/scripts/funcs/overlay_monster_test_0981_801ce850.txt`. The screen
 around the loop, and the port, are on
 [`world-map.md`](../subsystems/world-map/map-display.md#the-map-display---prot-0981).
 
-## Site 3 - the scene display name
+<a id="site-3---the-scene-display-name"></a>
+
+## Scene display name
 
 MAN section 2's body is the scene's display name. `FUN_8003AEB0` installs the
 body pointer into `_DAT_801C6EA0` and, as the last act of the same load, puts
@@ -142,7 +144,7 @@ finds its clean `SET` sites in the three kingdom MANs (`map01` / `map02` /
 `map03`) and in `koroutx2` - leaving the overworld for a place is what
 announces the place.
 
-**The body is not padded**: it is exactly `strlen + 1` bytes, so a longer name
+The body is not padded: it is exactly `strlen + 1` bytes, so a longer name
 needs the section resized. See [editing notes](#editing-notes).
 
 The engine port is `engine-scene-host::place_name_banner`, called from
@@ -153,7 +155,7 @@ their records through the field VM - the world-map entity keeps only the
 `0x3F` destination - so the transition drain replays the flag operations that
 open the entrance record (`record_leading_flag_writes`: SETs and CLEARs in
 order, TESTs followed the way the VM's `0x70` arm follows them, stopping at
-the first other instruction). That is what raises flag 2 on the crossing. Disc
+the first other instruction). This raises flag 2 on the crossing. Disc
 pins: `crates/engine-scene-host/tests/place_name_banner_disc.rs`, including the walk
 from `map01` into Rim Elm.
 
@@ -169,7 +171,9 @@ frame about the screen centre up to 304 pixels with the pen unchanged, and a
 line too wide for that is condensed into it. Pinned over both name sets by
 `crates/engine-screens/tests/balloon_fit.rs`.
 
-### The latch is the save screen's, not the banner's
+<a id="the-latch-is-the-save-screens-not-the-banners"></a>
+
+### Latch
 
 The field overlay's fill-fade actor `FUN_801EE5D4` - and the two sibling
 state machines whose latching stores sit at `0x801EAC7C` / `0x801EEAE4` - also
@@ -208,16 +212,16 @@ save screen rather than the field:
   block's location field (SC block `+0x200`; see
   [`save-screen.md`](../subsystems/save-screen.md)).
 
-That is why `0x80084340` holds the *last scene entered* rather than the current
+`0x80084340` therefore holds the *last scene entered* rather than the current
 one in a save state captured mid-scene: the buffer is filled at save time from
 the latch, not per frame.
 
 ## Editing notes
 
-- **Site 1** is a same-size overwrite of a 32-byte cell, zero-padded.
-- **Site 2** is a same-size overwrite of a record's fixed 24-byte name field,
+- Site 1 is a same-size overwrite of a 32-byte cell, zero-padded.
+- Site 2 is a same-size overwrite of a record's fixed 24-byte name field,
   then an LZS re-pack of the kingdom MAN.
-- **Site 3** resizes the section when the name length changes. That needs no
+- Site 3 resizes the section when the name length changes. That needs no
   relocation work: the partition record-offset tables and the header's
   `u24_at_28` both address the region *before* section 0, and sections 3..5 are
   reached by walking the chain (`next = section + 3 + length`), so rewriting
@@ -246,7 +250,7 @@ the latch, not per frame.
 
 ## Confidence
 
-**Confirmed** - the record layout, the section indices, the count byte, and
+Confirmed - the record layout, the section indices, the count byte, and
 both consumers are read off the disc and verified end-to-end: the three kingdom
 tables are byte-identical row for row, a rename re-parses at every site, and
 both the resized banner and the edited world-map table were read back out of

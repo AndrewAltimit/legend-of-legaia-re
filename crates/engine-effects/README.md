@@ -10,7 +10,7 @@ cpal, so it builds for native and `wasm32` alike.
 graph, the field VM's screen-effect ops and the battle animation tick.
 Consumers name the kernels here directly (`legaia_engine_effects::summon`).
 
-## What belongs here
+## Scope
 
 A module moves here when its whole dependency closure inside the engine is in
 this crate, `legaia-engine-vm`, or the other `World`-free crates below

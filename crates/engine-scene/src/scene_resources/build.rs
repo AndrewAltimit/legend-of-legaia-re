@@ -463,6 +463,15 @@ impl SceneResources {
             true,
         );
         let tim_count = tim_bufs.len();
+        let scene_tim_rects: Vec<(u16, u16, u16, u16)> = tim_bufs[shared_tim_count..]
+            .iter()
+            .filter_map(|b| psx_tim::parse(b).ok())
+            .flat_map(|tim| {
+                let image = (tim.image.fb_x, tim.image.fb_y, tim.image.fb_w, tim.image.h);
+                let clut = tim.clut.as_ref().map(|c| (c.fb_x, c.fb_y, c.w, c.h));
+                std::iter::once(image).chain(clut)
+            })
+            .collect();
 
         // The shared blocks' TIMs are the lower DMA layer: resident before the
         // scene loads, so a scene CLUT replaces their words outright, its
@@ -578,6 +587,7 @@ impl SceneResources {
                         options.kind.render_hint(),
                     ),
                 world_map_slot4: parse_world_map_slot4(scene, options.kind),
+                scene_tim_rects,
             },
             upload_stats,
         ))

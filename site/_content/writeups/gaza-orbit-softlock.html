@@ -1,16 +1,16 @@
 <header class="page-header">
   <div class="breadcrumb"><a href="../index.html">home</a> &middot; <a href="index.html">write-ups</a> &middot; the endless orbit</div>
   <h1>The endless camera orbit</h1>
-  <p class="lede">Some Legend of Legaia battles stop dead: mid-fight, almost always in the Gaza rematch, the next action never comes and the camera circles the party forever. It is a fault in the game's own code, not in an emulator - it reproduces from pad input on the retail disc under both CPU cores of the PCSX-Redux emulator, frame for frame. This page shows what stalls, why, and the nine-word patch that lets the game repair itself, shipped in the <a href="../tooling/rom-patcher.html">browser ROM patcher</a>.</p>
+  <p class="lede">In some <em>Legend of Legaia</em> battles, almost always the Gaza rematch, the next action never starts and the camera circles the party forever. The cause is a fault in the game's own code. It can be reproduced with controller input on the retail disc, on the same frame under both CPU cores of the PCSX-Redux emulator. This page explains what stops and why, and describes the nine-word patch in the browser ROM patcher that lets the battle recover.</p>
 </header>
 
 <div class="notice">
   <div class="notice-title">In short</div>
   <ul class="bullets">
-    <li><strong>What you see.</strong> Gaza starts a melee from across the arena, takes a step or two, stops short and never strikes. The camera keeps orbiting because it never asks the battle whether anything is happening.</li>
-    <li><strong>Why.</strong> A monster with no walk animation - 180 of the 186 - is moved to its target only by its looping &ldquo;Move&rdquo; clip, and the state that waits for it to arrive has <strong>no movement code and no timeout</strong>. Kemaro, the <a href="../reference/glossary.html#t-seru">Seru</a> spell that carries its target off the stage, leaves an &ldquo;exit to idle at the next clip end&rdquo; flag on Gaza when it puts him back. If his very next action is a melee from out of reach, that flag ends the Move clip after one loop, about 12 frames in, and the wait never ends.</li>
-    <li><strong>Why Gaza 2.</strong> He has the longest idle loop (the flag's lifetime) and the shortest Move loop of the walk-less roster, and enough HP to survive Kemaro again and again.</li>
-    <li><strong>The fix.</strong> Nine redundant words inside the wait are rewritten so a dead clip sends the state machine back to its own staging state, and the attacker resumes walking. Enable the <em>Approach-softlock fix</em> toggle.</li>
+    <li>What you see: Gaza starts a melee from across the arena, takes a step or two, stops short and never strikes. The camera keeps orbiting because it never asks the battle whether anything is happening.</li>
+    <li>Why: a monster with no walk animation - 180 of the 186 - is moved to its target only by its looping &ldquo;Move&rdquo; clip, and the state that waits for it to arrive has <strong>no movement code and no timeout</strong>. Kemaro, the <a href="../reference/glossary.html#t-seru">Seru</a> spell that carries its target off the stage, leaves an &ldquo;exit to idle at the next clip end&rdquo; flag on Gaza when it puts him back. If his very next action is a melee from out of reach, that flag ends the Move clip after one loop, about 12 frames in, and the wait never ends.</li>
+    <li>Why Gaza 2: He has the longest idle loop (the flag's lifetime) and the shortest Move loop of the walk-less roster, and enough HP to survive Kemaro again and again.</li>
+    <li>The fix: Nine redundant words inside the wait are rewritten so a dead clip sends the state machine back to its own staging state, and the attacker resumes walking. Enable the <em>Approach-softlock fix</em> toggle.</li>
   </ul>
 </div>
 
@@ -27,13 +27,13 @@
 </section>
 
 <section class="doc-section" id="symptom">
-  <h2>What the orbit means</h2>
-  <p>The orbiting camera carries no information of its own. The battle round driver sweeps the camera's idle azimuth every frame without consulting the action state machine, so an orbiting camera is what <em>any</em> stalled Legaia battle looks like. The component that stops advancing is the per-action state machine in the battle overlay.</p>
-  <p>Two independent live captures localise it. A poll-only emulator <a href="../reference/glossary.html#t-probe">probe</a> (a script that reads the running game's memory each frame without changing it) flags any action state held for thousands of frames; both captures park in the same state: <code>0x19</code>, the <strong>attack approach</strong>.</p>
+  <h2>The camera orbit</h2>
+  <p>The orbiting camera gives no information about the fault. The battle round driver sweeps the camera's idle azimuth every frame without consulting the action state machine, so an orbiting camera is what <em>any</em> stalled Legaia battle looks like. The component that stops advancing is the per-action state machine in the battle overlay.</p>
+  <p>Two separate captures of a running game locate the fault. A poll-only emulator <a href="../reference/glossary.html#t-probe">probe</a> (a script that reads the running game's memory each frame without changing it) flags any action state held for thousands of frames; both captures park in the same state: <code>0x19</code>, the <strong>attack approach</strong>.</p>
 </section>
 
 <section class="doc-section" id="state-machine">
-  <h2>Four ways out of an attack</h2>
+  <h2>Attack exits</h2>
   <p>Every physical attack enters approach setup, state <code>0x14</code>. Its first act is a range check - &ldquo;within reach&rdquo; is a size-scaled radius, about 416 units for a boss-sized actor. From there the attack routes four ways:</p>
 
   <figure class="overlay-strip">
@@ -101,14 +101,14 @@
       <text x="837" y="262" class="sm-t">0x1E strike</text>
       <text x="530" y="296" class="sm-badt">if the clip dies: no movement code, no timeout - the poll runs forever</text>
     </svg>
-    <figcaption>The bottom lane is where almost every monster melee lives - and the only lane whose forward motion depends on an animation staying alive.</figcaption>
+    <figcaption>Almost every monster melee attack uses the bottom lane, and it is the only lane whose forward motion depends on an animation that is still playing.</figcaption>
   </figure>
 
-  <p>The decisive branch is the walk gate. Out of reach, a monster attacker needs its <strong>approach-transition clip</strong> - action tag <code>0x20</code> in its per-monster action table. If the tag is missing, setup stages the ordinary tag-1 &ldquo;Move&rdquo; locomotion clip instead and drops into the wait-in-range poll. A sweep of the monster archive puts numbers on it: <strong>180 of 186 monsters have no tag <code>0x20</code></strong>, bosses included. All 186 carry the Move clip - the float or walk cycle the <a href="../monsters.html">enemy viewer</a> shows.</p>
+  <p>The walk gate decides the outcome. Out of reach, a monster attacker needs its <strong>approach-transition clip</strong> - action tag <code>0x20</code> in its per-monster action table. If the tag is missing, setup stages the ordinary tag-1 &ldquo;Move&rdquo; locomotion clip instead and drops into the wait-in-range poll. A sweep of the monster archive puts numbers on it: <strong>180 of 186 monsters have no tag <code>0x20</code></strong>, bosses included. All 186 carry the Move clip - the float or walk cycle the <a href="../monsters.html">enemy viewer</a> shows.</p>
 </section>
 
 <section class="doc-section" id="approach">
-  <h2>An approach the state machine does not perform</h2>
+  <h2>The approach step</h2>
   <p>The two approach mechanisms differ in one property. The walking states <code>0x15&ndash;0x18</code> contain the state machine's own stepping code - a monster in that chain is <em>moved by the engine</em>. The fallback state <code>0x19</code> contains none: it re-derives facing, re-polls the range check, and on failure bumps a counter that nothing reads as a timeout. All movement comes from the <em>staged animation's playback</em>: the Move clip slides the actor along its facing at about 19 units per frame.</p>
   <p>Position captures of ordinary play show this working every time: a healthy boss melee starts out of reach (438&ndash;1,078 units against a ~416 reach - standard formation spacing <em>is</em> out of reach; the models are large enough that it reads as adjacent) and the Move clip walks the boss in over 28&ndash;67 frames. The path fails only if the animation stops, and no code can observe that it stopped: the clip is staged once, in <code>0x14</code>, and never again.</p>
 
@@ -152,7 +152,7 @@
 </section>
 
 <section class="doc-section" id="trigger">
-  <h2>The trigger: Kemaro, then the melee</h2>
+  <h2>The trigger</h2>
   <p>The second capture logs the actor's animation pair - staged clip versus playing clip - every frame, which pins what kills the clip. Kemaro carries its target ~2,500 units off-arena and stages his hit reaction there, which sets the &ldquo;exit to idle at clip end&rdquo; flag. Its put-back starts his idle pose through the mid-clip commit - the path that swaps a clip in before the playing one reaches its end, and the one commit path that keeps that flag - so the flag waits for the end of his idle loop, 360 <a href="../reference/glossary.html#t-vsync-pass-frame-step">vsyncs</a> (screen refreshes, 60 a second). When his next action inside that window is the melee, the Move clip carries the flag and is swapped for idle at its first loop end, about 12 frames in.</p>
   <figure class="diagram">
     <svg viewBox="0 0 880 350" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="Timeline of one parked approach, in vsyncs, from a pad-driven retail run. At v2932 Kemaro stages Gaza's hit reaction off-arena, pinned on frame 3, and raises bit 2 of his anim event flags. At about v3169 the put-back starts his idle pose through the commit that keeps bit 2; the bit would expire at the end of his first idle loop, 360 vsyncs later. At v3269 his melee starts out of reach and enters the wait state 0x19 with the Move clip staged and the bit still set. At v3281 the Move clip reaches its first loop end, the bit swaps it for idle, and Gaza stands frozen out of reach while state 0x19 polls forever.">
@@ -201,11 +201,11 @@
   </figure>
 
   <ul>
-    <li><strong>The window is one idle loop.</strong> Kemaro &rarr; another combatant's turn &rarr; melee runs the same clip 64 frames to a clean hit: the turn in between outlasted the loop. A cast by the boss in the window spends the flag harmlessly.</li>
-    <li><strong>It reproduces on demand.</strong> Cast Kemaro with the caster acting directly before the boss, and the approach parks whenever his next action is the melee. A scripted run did exactly that on the first Kemaro, with the boss's HP and MP poked lower so that he melees; the patch's guard, poked into that park, unparked it.</li>
-    <li><strong>A plain hit cannot cause it.</strong> Every other hit reaction plays to its end before the action is over, and that end clears the flag. Only Kemaro's put-back keeps it.</li>
-    <li><strong>Gaza 2 is the extreme case.</strong> Of the 180 walk-less monsters he has the longest idle loop and the shortest Move loop, and the HP to survive Kemaro again and again. The few other candidates need a wide gap or die to Kemaro.</li>
-    <li><strong>It is not an emulator artifact.</strong> The same recipe parks under both PCSX-Redux CPU cores with an identical onset, and every length in the chain is counted in game frames. A failed repro elsewhere is most likely the chain not lining up.</li>
+    <li>The window is one idle loop: With another combatant's turn between Kemaro and the melee, the same clip runs 64 frames and the hit lands, because the turn in between lasts longer than the loop. If the boss casts a spell within the window, the flag is cleared without effect.</li>
+    <li>It reproduces on demand: Cast Kemaro with the caster acting directly before the boss, and the approach parks whenever his next action is the melee. A scripted run did exactly that on the first Kemaro, with the boss's HP and MP poked lower so that he melees; the patch's guard, poked into that park, unparked it.</li>
+    <li>A plain hit cannot cause it: every other hit reaction plays to its end before the action is over, and that end clears the flag. Only Kemaro's put-back keeps it.</li>
+    <li>Gaza 2 is the extreme case: Of the 180 walk-less monsters he has the longest idle loop and the shortest Move loop, and enough HP to survive Kemaro many times. The few other candidates need a wide gap or die to Kemaro.</li>
+    <li>It is not an emulator artifact: the same recipe parks under both PCSX-Redux CPU cores with an identical onset, and every length in the chain is counted in game frames. If an attempt to reproduce it fails elsewhere, the sequence of actions most likely did not match.</li>
   </ul>
 
   <details class="disclosure">
@@ -224,9 +224,9 @@ v26888  pair 0/0: clip DEAD after ~12 vsyncs / ~236 units
 </section>
 
 <section class="doc-section" id="fix">
-  <h2>The fix: teach the poll to re-stage</h2>
-  <p>Two fixes are possible. Retargeting the walk-gate fallback straight into the strike (one word - attack from wherever you stand) closes the softlock but removes every monster's approach walk, because out-of-reach is the norm. The shipped fix addresses the defect itself: <strong>the dead clip that nothing re-stages</strong>.</p>
-  <p>There is no free space for new code - every verified-dead run in the executable is occupied by other patch features - so the guard replaces nine redundant words <em>inside the poll itself</em>. State <code>0x19</code> recomputes the actor's facing every frame, but the target does not move during an approach and both neighbouring states recompute it anyway. Nine words with no observable effect, exactly where the guard needs to live.</p>
+  <h2>The fix</h2>
+  <p>Two fixes are possible. Retargeting the walk-gate fallback straight into the strike (one word - attack from any distance) prevents the softlock but removes every monster's approach walk, because out-of-reach is the norm. The shipped fix addresses the cause: the approach clip has ended and <strong>nothing starts it again</strong>.</p>
+  <p>The executable has no free space for new code, because other patch features occupy every unused run, so the guard replaces nine redundant words <em>inside the poll itself</em>. State <code>0x19</code> recomputes the actor's facing every frame, but the target does not move during an approach and both neighbouring states recompute it anyway. These nine words have no observable effect and are in the place where the guard is needed.</p>
   <p>The guard reads the staged-clip byte each poll. While the clip is alive nothing happens - healthy fights are byte-identical. If the clip is dead while the poll still fails, the guard sets the state byte back to <code>0x14</code>. That single write is enough because <strong>the staging logic already exists in retail</strong>: the <code>0x14</code> arm re-runs next frame, re-checks the range, re-stages the Move clip, and the attacker resumes walking. If the clip dies again, the guard fires again - a stuttering but monotonic approach that always arrives.</p>
 
   <details class="disclosure">
@@ -287,7 +287,7 @@ v26888  pair 0/0: clip DEAD after ~12 vsyncs / ~236 units
         <figcaption>One same-size nine-word rewrite at overlay offset <code>+0x14D50</code>. No injected routine, no reclaimed dead space, no new behaviour.</figcaption>
       </figure>
       <p>The walk gate that selects the lane: <code>801e3260 li a1,0x20</code> scans the action table for the approach-transition tag via <code>FUN_80050E2C</code>; not found &rarr; <code>li a1,0x1</code>, stage the Move clip into <code>actor+0x1DA</code>, jump to the <code>0x19</code> poll. Party reach comes from the static table <code>DAT_80078870</code> = {256, 384, 1024}; monster reach from the size-scaled check <code>FUN_8004E2F0</code>.</p>
-      <p>The same bounce protects a party attacker whose run clip dies. The one shape it cannot rescue - a monster with no Move clip at all - does not exist: the roster sweep finds zero.</p>
+      <p>The same bounce protects a party attacker whose run clip dies. The guard would not help a monster with no Move clip at all, but the roster sweep finds none.</p>
     </div>
   </details>
 </section>
@@ -303,7 +303,7 @@ v26888  pair 0/0: clip DEAD after ~12 vsyncs / ~236 units
 </section>
 
 <section class="doc-section" id="how-we-know">
-  <h2>How we know</h2>
+  <h2>Evidence</h2>
   <div class="table-wrap"><table>
     <thead><tr><th>Evidence</th><th>Address</th><th>What it proves</th></tr></thead>
     <tbody>
@@ -324,5 +324,5 @@ v26888  pair 0/0: clip DEAD after ~12 vsyncs / ~236 units
   <a href="../subsystems/battle-action.html">Battle action state machine</a>
   <a href="../formats/monster-animation.html">Monster animation format</a>
   <a href="../tooling/rom-patcher.html">ROM patcher (in browser)</a>
-  <a href="disc-patching/index.html">Patching a sealed disc</a>
+  <a href="disc-patching/index.html">Disc patching</a>
 </div>

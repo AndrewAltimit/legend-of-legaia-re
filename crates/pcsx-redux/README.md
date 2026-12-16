@@ -5,15 +5,15 @@ cataloged PCSX-Redux **playthrough anchors** (`s1_newgame_field` ..
 `s5_tetsu_battle`, captured by the `scripts/pcsx-redux/` probe harness) feed the
 engine's disc-gated oracle tests the same way the mednafen `.mc` saves already do.
 
-## What it does
+## Features
 
 A `.sstate` holds PCSX-Redux's protobuf-encoded state, **either gzipped or
 bare**. Which one depends on how the state was produced: the emulator's own
 save-state slots are gzipped, while a state written from a Lua probe's snapshot
 call is not - every `captures/**/snap_*.sstate` and `autosave_*.sstate` in this
 repo is bare, ~19 MB each. The reader dispatches on the `1f 8b` magic, so both
-shapes open; treating the format as "always gzip" silently drops most of the
-capture corpus with `invalid gzip header`.
+forms open. A reader that assumes gzip fails on most of the capture corpus with
+`invalid gzip header`.
 
 Either way the reader doesn't need the protobuf schema: it locates the 2 MiB
 main RAM **structurally**. The state's memory submessage is the one whose
@@ -84,7 +84,7 @@ one (`ScratchRAM.data8`). The blob is located structurally, by walking the
 protobuf for the memory submessage's 64 KiB member, so neither the field
 numbers nor the file offset are baked in.
 
-## Synthetic states and the worked example
+## Synthetic states and example
 
 `fixture::SyntheticState` writes a payload in exactly the shape the readers
 walk (memory submessage, GPU submessage, field numbers as PCSX-Redux writes
@@ -99,10 +99,9 @@ both emulators' state readers, RAM diff and bisect) on inputs built in code:
 cargo run -p psx-pcsx-redux --example bring_your_own_game -- <out_dir>
 ```
 
-`tests/bring_your_own_game.rs` runs the same code, so the example stays true
-in CI.
+`tests/bring_your_own_game.rs` runs the same code, so CI checks the example.
 
-## How it composes
+## Where it is used
 
 Disc-gated oracle tests load `saves/library/pcsx-redux/<fingerprint>.sstate`
 (resolved from `scripts/scenarios.toml`) through this reader and compare the

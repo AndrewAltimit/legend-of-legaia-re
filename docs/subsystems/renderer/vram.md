@@ -35,7 +35,9 @@ viewer drops bad prims at mesh-build time; the CLI can say why. The same
 filter runs in engine scene loads through
 `ResolvedTmd::build_filtered_vram_mesh`.
 
-### A CLUT row's width says nothing about a prim
+<a id="a-clut-rows-width-says-nothing-about-a-prim"></a>
+
+### CLUT row width
 
 The status enum keeps a
 `ClutDepthMismatch` variant (and the diagnostics keep its `depth_mm` /
@@ -93,7 +95,9 @@ another mesh's UV rectangle is normal: `town01`'s character TMDs have a
 and suppressing CLUT uploads on such an overlap drops 388 prims as
 `MissingClut`.
 
-### Where the player's data comes from
+<a id="where-the-players-data-comes-from"></a>
+
+### Source of the player's data
 
 `player_data` (PROT 876) is a
 streaming file - VAB + an empty `TIM_LIST` + a SEQ trailer - and carries
@@ -107,7 +111,9 @@ with per-character CLUTs on row 478. Not PROT 876 at `fb=(768, 0)` with CLUT
 and
 [`world-map-overlay.md` § Disc-side source of `[0..4]`](../formats/world-map-overlay.md#disc-side-source-of-04).
 
-### Render set vs parity set
+<a id="render-set-vs-parity-set"></a>
+
+### Render set and parity set
 
 The targeted upload writes only the texture
 bytes the current meshes sample, which keeps the prim filter and the uploaded
@@ -120,7 +126,9 @@ split. On `town01` that takes oracle coverage from about 4% (targeted) to
 about 38% of the runtime texture region, with engine-only texels falling
 from about 11.5k to about 250. The flag defaults `false`.
 
-### Kingdom overworlds overwrite CLUT zeros
+<a id="kingdom-overworlds-overwrite-clut-zeros"></a>
+
+### CLUT zeros on the overworlds
 
 An overworld's slot-0 atlas is
 a known, ordered DMA list, and retail's `LoadImage` replaces every word of
@@ -132,7 +140,9 @@ quads) keeps `0x8023`, an opaque near-black, where retail holds `0x0000`.
 Both hosts build the overworld VRAM through this kernel. Test:
 `engine-core/tests/world_map_kingdom_clut_overwrite.rs`.
 
-### The merge stops at the shared-block layer
+<a id="the-merge-stops-at-the-shared-block-layer"></a>
+
+### Extent of the CLUT merge
 
 The shared blocks' TIMs
 (`init_data`) are uploaded before the scene's own and stand for content
@@ -151,7 +161,9 @@ row 485 on `dolk` / `ropeway`). On the four with a retail state in the library
 retail's VRAM. Both hosts build field VRAM through
 this kernel. Test: `engine-core/tests/scene_clut_over_shared_layer.rs`.
 
-### The merge is one rect's race, not a row's
+<a id="the-merge-is-one-rects-race-not-a-rows"></a>
+
+### CLUT merge per rectangle
 
 The over-collected race the
 merge settles is one palette rect written by several TIMs. A 16-colour palette
@@ -183,7 +195,9 @@ render-node allocation and the mesh-chain follow-through - is under
 `legaia_engine_scene::actor_bind`, which carries the index rule as a unit
 test on the obj-114 case.
 
-#### Untextured props take the colour pipeline
+<a id="untextured-props-take-the-colour-pipeline"></a>
+
+#### Untextured props
 
 A prop whose prims carry no
 UVs is skipped by the VRAM-textured builder. `legaia_tmd::mesh::tmd_to_color_mesh`
@@ -196,7 +210,9 @@ mixed mesh renders both halves at the same placement: the colour mesh is
 built unconditionally and is disjoint from the VRAM mesh, because
 `tmd_to_color_mesh` skips textured groups.
 
-#### Some env prims sample the boot-resident page, not a scene TIM
+<a id="some-env-prims-sample-the-boot-resident-page-not-a-scene-tim"></a>
+
+#### Primitives that use the boot-resident page
 
 Pack 74 /
 obj 347's four prims sample texture page `(960, 256)` + CLUT `(64, 510)`.
@@ -212,7 +228,9 @@ VRAM oracles ride the same source, and `vram_oracle_e1` stays byte-exact on
 the static masks (the atlas rows that differ at runtime are the pack's own
 row patches).
 
-#### A placed object draws at its actor's render scale
+<a id="a-placed-object-draws-at-its-actors-render-scale"></a>
+
+#### Render scale of a placed object
 
 A bound placement is
 an actor, and the per-actor draw composes `actor[+0x72]` into the model
@@ -232,7 +250,9 @@ story-hidden gate's business. The scale is baked with the scene's draw
 lists, so a script that ramps it mid-scene is not followed. Pinned by
 `crates/engine-scene-host/tests/field_object_render_scale_disc.rs`.
 
-#### A placed object draws at its actor's angles
+<a id="a-placed-object-draws-at-its-actors-angles"></a>
+
+#### Rotation of a placed object
 
 The scene-init sweep copies
 the record's `+0x08 / +0x0A / +0x0C` into the actor's `+0x24 / +0x26 / +0x28`
@@ -252,7 +272,9 @@ difference (`World::object_draw_turn_matrices`,
 `field_env::live_placed_model`, which the play page reaches through
 `field_placement_live_models`.
 
-#### A placed object can lose its `.MAP` lift
+<a id="a-placed-object-can-lose-its-map-lift"></a>
+
+#### Height of a placed object
 
 The scene-init sweep seats a
 bound object at `lut[nibble] + y_off` (`FUN_8003A55C`, `0x8003A640`), but the
@@ -271,7 +293,9 @@ per-frame displacement of a follower is the floor's rise between the two
 (`World::object_draw_displacements`). `town01`'s record 8 is seated on a
 `16` floor and stands on a `-256` one through the opening.
 
-#### The tick samples the live ladder
+<a id="the-tick-samples-the-live-ladder"></a>
+
+#### Floor-height ladder changes
 
 `FUN_80019278` reads the rungs at
 `0x1F80035C`, so a ladder a script installs after the scene came up (`4C 9E`,
@@ -291,7 +315,9 @@ floor at scene setup stood at `-256`, and the player and both chests drew
 `664` units above the ledge. Disc-gated:
 `crates/engine-scene-host/tests/rikuroa_summit_ladder_disc.rs`.
 
-#### A scripted height is absolute, not a lift
+<a id="a-scripted-height-is-absolute-not-a-lift"></a>
+
+#### Scripted height
 
 The same sweep stores the seat
 `ladder[nibble] + y_off` in the actor's `+0x16` (`0x8003A62C..0x8003A64C`),

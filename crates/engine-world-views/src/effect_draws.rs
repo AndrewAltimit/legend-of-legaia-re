@@ -486,6 +486,9 @@ pub struct FxMeshModel {
     /// The quads go through handler bank 3's split leaf
     /// ([`legaia_engine_effects::effect_ribbon::RibbonDraw::tessellated`]).
     pub tessellated: bool,
+    /// The actor slot whose body casts a ground shadow: the shadow links
+    /// straight after it. `None` on a node.
+    pub seat: Option<usize>,
 }
 
 impl FxMeshModel {
@@ -947,6 +950,7 @@ fn effect_model_draws_at(
                 });
             }
             FxMeshModel {
+                seat: None,
                 model: match part_cam.filter(|_| rb.tessellated) {
                     Some(cam) => mat4_mul(&cam.tessellated_link_nearer(battle), &model),
                     None => model,
@@ -968,7 +972,8 @@ fn effect_model_draws_at(
         .collect();
     out.shadows = crate::battle_draws::battle_ground_shadows_at(world, plan_of, place)
         .into_iter()
-        .map(|(rb, node)| FxMeshModel {
+        .map(|(seat, rb, node)| FxMeshModel {
+            seat: Some(seat),
             // Placed like a part (the frame flip on the translation too),
             // with no rotation: a bare `T(world_pos)` put the disc's lift on
             // the wrong side of the floor in the Y-up frame.

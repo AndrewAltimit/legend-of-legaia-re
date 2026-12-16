@@ -4,7 +4,9 @@ Part of [field locomotion](../field-locomotion.md): retail's two clocks, the pla
 
 Every per-frame number on this page is counted in one of two retail clocks. Mixing them up is the usual cause of a "1.67x fast / 0.6x slow" field bug.
 
-## Retail's two clocks
+<a id="retails-two-clocks"></a>
+
+## Vsyncs and game ticks
 
 - **The vsync.** The display frame, 60 per second.
 - **The game tick.** One pass of the master frame driver `FUN_80016444`.
@@ -13,7 +15,9 @@ Every per-frame number on this page is counted in one of two retail clocks. Mixi
 
 The whole field frame lives inside that pass. `FUN_80016444` runs the actor-pool sweeps `FUN_8002519C`, which `jalr` each actor's `+0x0C` handler. The player's handler is `FUN_801D1344`, which calls the controller with `jal 0x801D01B0` at `0x801D16F4`. The only gates ahead of that call are the engaged flag, the system lock, the warp timer and the post-warp hold - not a cadence gate (see [the timed warp](timed-warp.md)).
 
-## The player tick's legs
+<a id="the-player-ticks-legs"></a>
+
+## Order of the player tick
 
 `FUN_801D1344` is short enough to read whole, and its order is what the port's field frame follows. With every callee answered by a logging hook, one call makes these legs in this order:
 
@@ -64,7 +68,9 @@ speed = ((base_step * player[+0x72]) >> 12) * DAT_1f800393
 
 At the field floor the controller runs 30 times a second and spends `2 * base_step` each time; at cadence 1 it runs 60 times and spends `base_step`. Both cover the same ground per second. A cadence change moves the *sample rate* - how many intermediate poses exist - and never a duration or a speed.
 
-## The engine's rule: one tick is one vsync
+<a id="the-engines-rule-one-tick-is-one-vsync"></a>
+
+## Ticks in the engine
 
 `World::tick` is denominated in **retail display frames**: one call advances the simulation by exactly one vsync. Both hosts drain wall time through one fixed-timestep kernel (`engine-field::frame_step::SimStepper`, `TICK_SECS = 1/60`, backlog capped at four ticks; the browser page reaches it through `play_drain_sim_steps`). See [`engine.md`](../engine/runtime.md#the-frame-model). `World::clock.display_frame_step` is `1` on every tick and `World::clock.display_frames == World::frame`; it survives as a unit marker on consumers whose durations are authored in display frames, not as a throttle.
 
@@ -72,7 +78,9 @@ The port takes the fine-grained half of retail's identity - the controller once 
 
 Do not oversample: a sim rate above 60 with the retail frame derived from an accumulator withholds frames from the gated consumers while the ungated ones keep 60, and a wall-time test that divides by the same constant cannot see it. If oversampling ever returns, every consumer has to be re-derived, not just the constant.
 
-## When the game sees a press
+<a id="when-the-game-sees-a-press"></a>
+
+## Input latency
 
 Retail reads the pad once a game frame, at the frame's end. The frame pacer `FUN_80016B6C` calls the pad builder `FUN_8001822C` after the frame body (`jal 0x8001822C` at `0x80017034`), ahead of the frame-time sample `FUN_800173BC` and the `VSync(step)` wait; the builder copies the libpad buffer `0x800840F8`, which the controller interrupt refreshes at every vblank, into the held word `_DAT_8007B850`, and the next frame's controller reads it. So a frame opened at vblank `B` samples the buffer as of the vblank its body ends after (`B + cost / 263`, the frame time in hblanks), and the frame opened at `B + step` is the first to act on it. A press shorter than a frame can land between two samples and never reach the game.
 

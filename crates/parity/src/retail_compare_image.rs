@@ -747,13 +747,15 @@ pub fn engine_frame_with(
     }
     // Diagnostic: `LEGAIA_RC_ENV_OVERRIDE="K=V;K=V"` replaces (or, with an
     // empty value, removes) seat variables over the computed seat, to test
-    // which one moves a frame without editing the seat code.
+    // which one moves a frame without editing the seat code. `{label}` in a
+    // value is the state's label, so a run of many states under one setting
+    // writes a diagnostic file each.
     if let Ok(over) = std::env::var("LEGAIA_RC_ENV_OVERRIDE") {
         for (k, v) in parse_env_override(&over) {
             if v.is_empty() {
                 cmd.env_remove(k);
             } else {
-                cmd.env(k, v);
+                cmd.env(k, v.replace("{label}", label));
             }
         }
     }

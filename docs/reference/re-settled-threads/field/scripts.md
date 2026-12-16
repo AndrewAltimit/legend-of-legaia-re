@@ -10,9 +10,9 @@ Field-VM ops and their sub-dispatchers, script contexts and slices, record spawn
 
 Threads whose answer needs more than a table cell. Every other thread is a row of the table under [Threads](#threads).
 
-- [Which op-`0x34` sub-3 installs fire at scene entry](#which-op-0x34-sub-3-installs-fire-at-scene-entry)
-- [What the op-`0x49` entry-context kind byte is, and which screens it selects](#what-the-op-0x49-entry-context-kind-byte-is-and-which-screens-it-selects)
-- [What the wedge at a party member's wrist is](#what-the-wedge-at-a-party-members-wrist-is)
+- [Op-`0x34` sub-3 installs at scene entry](#op-0x34-sub-3-installs-at-scene-entry)
+- [The op-`0x49` entry-context kind byte](#the-op-0x49-entry-context-kind-byte)
+- [Wedge at a party member's wrist](#wedge-at-a-party-members-wrist)
 
 ## Threads
 
@@ -56,13 +56,15 @@ Threads whose answer needs more than a table cell. Every other thread is a row o
 | Who spawns the scripted-scene actor `FUN_801D4A60`'s openers? | resolved (the two world-map travel arts) | `disassembly` | The only other `jal 0x801D5A24` sites are `0x801EE110` (Riremito, program 1) and `0x801EE3A4` (Rula, program 0); the pair it parks on is the side-band bank pair `_DAT_8007BABC` / `_DAT_8007BAA0` ([`field-locomotion/scripted-actor.md`](../../../subsystems/field-locomotion/scripted-actor.md#openers-and-closers)). |
 | What are `FUN_801DD330`'s arguments to `FUN_801DA9F8`? | resolved (a window id and an exit sub-screen) | `disassembly` | `(0, 9, 0x30, 1)`: `0x30` is the settings window's id, patched into bytes `+5` / `+9` of the script at `0x801E4E08` (`0x801DAA78`), and `1` is the sub-screen stored on exit (`0x801DAC24`), the root command picker - not an init word and not a slot selector ([`field-menu.md`](../../../subsystems/field-menu.md#options-screen)). |
 | How does a script hand a split party on to the next member? | resolved (it raises the leader's presence flag; no press) | `disassembly` + `capture` | The swap controller `FUN_801D27E0` is an actor the walk ticks once a game frame. Its state-0 arm reads the leader's presence flag while the player's `+0x10 & 0x80000` is up (`0x801D294C..0x801D2990`), and every stepping script context raises that bit (`0x80039DB8..0x80039DD4`). `nilboa`'s tunnel ends raise `0x451..0x453` and wait `0x40`; the Delilas intro lands the swap on Vahn a frame before its first op. The request edge is the game frame's newly-pressed word `_DAT_8007B874` ([the leader's flag](../../../subsystems/cutscene/script-helpers.md#a-script-hands-control-on-by-raising-the-leaders-flag)). |
-| What holds `uru` `P2[32]` for `18` vsyncs at `+0x2E0`? | resolved (a side-band load behind the battle pre-stage's read) | `disassembly` + `capture` | The record stores request `0x806` at `+0x1D8` (op `36` sub `1`) and parks on its sub `2` gate at `+0x1E0`. The slot walk's stage `0` waits on `FUN_8003DE7C(1)`, which answers the stream queue's read in flight (`gp+0x988`): a `16`-sector read of the pre-stage's `PLAYER` head, issued on the frame of the store, holds it up from vsync `364` to `382`. The port's walk waits on the same read ([the side-band slot's walk](../../../subsystems/audio/bgm-swap.md#the-side-band-slots-walk)). |
+| What holds `uru` `P2[32]` for `18` vsyncs at `+0x2E0`? | resolved (a side-band load behind the battle pre-stage's read) | `disassembly` + `capture` | The record stores request `0x806` at `+0x1D8` (op `36` sub `1`) and parks on its sub `2` gate at `+0x1E0`. The slot walk's stage `0` waits on `FUN_8003DE7C(1)`, which answers the stream queue's read in flight (`gp+0x988`): a `16`-sector read of the pre-stage's `PLAYER` head, issued on the frame of the store, holds it up from vsync `364` to `382`. The port's walk waits on the same read ([the side-band bank loading](../../../subsystems/audio/bgm-swap.md#the-side-band-slots-walk)). |
 | On which frame does a script-owned BGM swap commit? | resolved (the stage-4 pass, a frame after the stage word reads `4`) | `disassembly` + `capture` | `ropeway` `P2[31]` selects at `+0x9D..+0xA9` and parks on the sub-op `0xA` commit: retail's stage word reads `4` on vsync `93`, bit 3 rises on the stage-4 pass at `95`, and the commit lands on that frame. The install frame costs `554` hblanks, past the `0x1FF` rung, so the ring holds step `3` for sixteen frames ([a script-owned swap's commit](../../../subsystems/audio/bgm-swap.md#the-swap-takes-a-settle-and-a-read)). |
 | How many steps does a clip take on the frame an `A2` poke binds it? | resolved (two; a party-bank bind is the unread exception) | `disassembly` + `capture` | The poke runs the clip tick `FUN_800204F8` at the op (`jal` at `0x801DEAB4`) and the actor's own tick `FUN_8003BC08` runs it again (`0x8003BDC4`): `2740` of `2803` paired binds over the cutscene films read two steps. Clips `9` and `16` behind a `B1 <id> 18` read one on `19` of `32` binds, which is [still open](../../open-rev-eng-threads.md#the-cutscene-films-that-end-off-retail). |
 | How often does an arc jump (`C3`) step? | resolved (once a game frame, by the frame step) | `disassembly` + `capture` | The arc helper steps as `FUN_801D5C08`'s pool visit does, and its heights land on retail's samples frame for frame (`-121`, `-285`, `-344`, `-387` on `kor5` `P2[3]`'s first frames). Both sides land on the arc's eleventh frame. |
 | What is `noaru` `P2[31]`'s `95`-vsync stop at `+0xC00`? | resolved (the `WaitFrames 380` at `+0xB5D`, on dearer frames) | `capture` | The wait is `94` frames on both sides, of `6` vsyncs on retail: the frame draws Songi's tree through the shatter renderer under a voiced line's CD polls ([a shattering model](../../../subsystems/engine/derived-frame-cost.md)). The same record's title card at `+0x70B` loads its box whole behind the `4C E0 00` between the card's press and its line. |
 
-### Which op-`0x34` sub-3 installs fire at scene entry
+<a id="which-op-0x34-sub-3-installs-fire-at-scene-entry"></a>
+
+### Op-`0x34` sub-3 installs at scene entry
 
 *Status:* resolved - decoded from the disassembly and ported
 
@@ -90,7 +92,9 @@ coverage `crates/engine-core/tests/ambient_entry_install_census_disc.rs`.
 Owning page:
 [`field-ambient-fx.md`](../../../subsystems/field-ambient-fx.md#which-installs-fire-at-scene-entry).
 
-### What the op-`0x49` entry-context kind byte is, and which screens it selects
+<a id="what-the-op-0x49-entry-context-kind-byte-is-and-which-screens-it-selects"></a>
+
+### The op-`0x49` entry-context kind byte
 
 *Status:* resolved (disassembly + disc measurement) -
 [`save-screen.md § Root command picker`](../../../subsystems/save-screen.md#root-command-picker-fun_801d6b20)
@@ -118,7 +122,9 @@ op-`0x49` sub-op.
 - **Port.** `World::record_op49_park` / `World::menu_entry_context_kind`,
   `FieldMenuSession::{open_entry_screen, Notice, ReadyConfirm}`.
 
-### What the wedge at a party member's wrist is
+<a id="what-the-wedge-at-a-party-members-wrist-is"></a>
+
+### Wedge at a party member's wrist
 
 *Status:* resolved (disassembly + capture)
 

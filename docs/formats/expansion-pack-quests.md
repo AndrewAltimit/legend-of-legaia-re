@@ -84,7 +84,7 @@ Each objective is a table with a `kind`, that kind's keys, and an optional `text
 
 `count` defaults to 1. A `formation` is a number (a runtime formation id) or a string (a `battle.toml` formation id, resolved through `QuestWorld::pack_formation_id` to its compiled `0xE000+` id). A `win_boss` naming a `battle.toml` `boss` matches a won battle against that boss's formation; one naming a `formation`, or nothing, matches a won battle whose formation record carries a non-zero header byte (`FormationDef::header_flags`, retail's scripted and boss rows, and every pack boss's formation).
 
-**Event objectives** (`defeat_*`, `win_*`, `enter_scene`, `talk`) count events. **State objectives** (`reach_level`, `counter`, `flag`) are re-tested against the world and latch once met. A `collect_item` objective tracks the bag live and does not latch: dropping the items takes the progress back. With `hand_in = true`, completing the quest takes the items.
+Event objectives (`defeat_*`, `win_*`, `enter_scene`, `talk`) count events. **State objectives** (`reach_level`, `counter`, `flag`) are re-tested against the world and latch once met. A `collect_item` objective tracks the bag live and does not latch: dropping the items takes the progress back. With `hand_in = true`, completing the quest takes the items.
 
 In an ordered quest only the first objective that is not done takes an event, so one event never counts twice down the list; the objectives after it are re-tested only for state. The talk that starts a quest is not counted toward that quest's own `talk` objective: events reach the active quests before the giver check starts new ones.
 
@@ -210,7 +210,7 @@ The tracker (`QuestRuntime`) is a deterministic state machine: the same pack, pr
 | `Refresh` | Every world tick outside battle. |
 
 An NPC id is a pack's own name (`tower_guide`, raised by a map trigger) or a
-**retail NPC**: `<scene>:<slot>`, the CDNAME scene and the placement slot the
+retail NPC: `<scene>:<slot>`, the CDNAME scene and the placement slot the
 touch post engages (`town01:12`, `World::retail_npc_id`). Every talk to a
 retail villager reports its id while a pack is active, so a quest can name
 one as a giver or a `talk` objective; the retail talk runs unchanged and a

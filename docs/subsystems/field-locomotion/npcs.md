@@ -34,7 +34,9 @@ Only the **arc** is normalised into `0..0xFFF`. The heading write-back is raw 16
 
 The `0x38` / `0x04` endpoints are always compass entries; the `0x4C` endpoint is the live arctan bearing - the interact face-the-player write is a single instant bearing write with a non-compass endpoint (`1024 -> 1075` measured), and no walk snap re-quantises it. Frame-level oracle: `crates/engine-core/tests/recomp_facing_trace.rs` (gated on `LEGAIA_RECOMP_TRACE_DIR`), raw-value exact.
 
-### Which writer wins
+<a id="which-writer-wins"></a>
+
+### Order of heading writers
 
 Retail resolves conflicts by **execution order inside the per-actor tick** `FUN_8003BC08`: the last writer of the frame is the facing that draws. The whole block is gated on the global freeze bit `_DAT_1F800394 & 0x400`.
 
@@ -50,7 +52,9 @@ The port's compare runs behind the world tick, so on a spawning crossing (`World
 
 An actor running both a scripted leg and an ambient stream in one frame faces wherever the **ambient** stream put it. Stage 3's gate word `*(s16 *)(_DAT_801C6EA4 + 8)` is a bracket guard, not a pause: the scene-init bind sweep `FUN_8003AEB0` and the field VM's script-context spawn calls set it around one call and clear it after ([motion-vm.md](../motion-vm.md#the-driver-fun_8003bc08)). Outside this tick, the spawn-prologue pre-run writes the heading once at scene load, and the player's is set by `FUN_801D01B0` straight from the remapped pad, a snap.
 
-### `+0x16` is the actor's Y, and no consumer reads it as a tilt
+<a id="0x16-is-the-actors-y-and-no-consumer-reads-it-as-a-tilt"></a>
+
+### Field `+0x16`
 
 The actor tick's first block ramps `+0x16` from `FUN_80019278`, the floor sampler. It is a ground-follow smoother, not an angle ramp:
 
@@ -62,7 +66,7 @@ The actor tick's first block ramps `+0x16` from `FUN_80019278`, the floor sample
 Not a tilt, by two byte sweeps:
 
 - **Nothing angle-masks it.** A PSX angle is used by masking it `& 0xFFF` and indexing the sine / cosine tables. Of every load at displacement `0x16` with a base other than `sp`, the field overlay has **77** and masks none; `SCUS_942.54` has **44** and masks four, all of them re-bases behind a materialised `base + 0x80` (`0x80021E3C` `addiu s6,s5,0x80` in `FUN_80021DF4`, `0x80023088` `addiu s1,s2,0x80` in the move VM `FUN_80023070`), so they read `actor[+0x96]`, the tween-scale angle op `0x03` rotates ([`move-vm.md`](../move-vm.md#0x03---world_rotate_add-size-2)). The same sweep at displacement `0x26`, the real yaw, masks 10 of 42 in SCUS and 1 of 31 in the field overlay - the positive control.
-- **Every actor-shaped access groups it with the position pair.** In the field overlay 34 accesses sit on an actor-shaped base, and all 34 co-access `+0x14` and `+0x18` within +-20 instructions. Two copy the triple as raw bytes (`0x801D2498` / `0x801D2670`: `swl 0x17` + `swr 0x14`, then `swl 0x1b` + `swr 0x18`, an unaligned copy of `+0x14..+0x1B`), and the same routines read `+0x24`, `+0x26` and `+0x28` separately.
+- Every actor-shaped access groups it with the position pair. In the field overlay 34 accesses sit on an actor-shaped base, and all 34 co-access `+0x14` and `+0x18` within +-20 instructions. Two copy the triple as raw bytes (`0x801D2498` / `0x801D2670`: `swl 0x17` + `swr 0x14`, then `swl 0x1b` + `swr 0x18`, an unaligned copy of `+0x14..+0x1B`), and the same routines read `+0x24`, `+0x26` and `+0x28` separately.
 
 The engine ports `+0x16` as the actor's Y, which the settle, the [ledge classifier](settle-hop.md#fun_801d1878---probe-and-post) and the tile-placement op `FUN_801d03a4` all need. The reference table agrees ([`functions/game-modes.md`](../../reference/functions/game-modes.md#8003bc08-ground-follow)).
 

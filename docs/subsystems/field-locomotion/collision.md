@@ -8,7 +8,9 @@ It samples the **per-scene collision grid** at `*(_DAT_1f8003ec) + 0x4000`: one 
 
 ## Wall probes
 
-### Leading-edge footprint, not a centre point
+<a id="leading-edge-footprint-not-a-centre-point"></a>
+
+### Probe points
 
 A direction is blocked if **any** of three probe points along the player's leading edge hits a wall sub-cell. The offsets are the per-direction table `DAT_801f2214` (16-byte stride; `dir` in `{0=Z-, 1=X-, 2=Z+, 3=X+}`), three `(dx, dz)` pairs each, applied as `(x+dx, z-dz)` at the player's **pre-step** position. The footprint is a row of three points **47-48 units ahead** of the player centre, **spread +-16 laterally** - 48 in the positive directions and 47 in the negative ones. Each on-disc row carries a fourth half-distance centre pair the wall probe never reads.
 
@@ -30,13 +32,17 @@ quad = 1 << ((zc & 1) << 1 | (xc & 1))   ; tested against byte >> 4
 
 The `+2` (Z) and round-up / `-1` (X) push the half-tile-centred player (positions are `tile*128 + 64`) onto the **forward** tile, which is how the ~47-unit lookahead lands a full tile ahead.
 
-### The `+2` Z bias is authored into the wall bits
+<a id="the-2-z-bias-is-authored-into-the-wall-bits"></a>
+
+### The `+2` Z bias
 
 The floor sampler `FUN_80019278` indexes the *same bytes* with no bias (`>> 6`, then halved toward zero, so `-64..0` is tile `0`) for the low nibble, while the wall probe applies the bias to the high nibble. So one byte's two nibbles live under two different world-to-cell mappings, and grid **row 0's wall bits are unreachable** for `z >= 0`. In X, `ceil - 1` equals the floor everywhere except exact 64-multiples, where it still reads the column to the west. Capture evidence is under [Engine model](collision-engine-model.md).
 
 `FUN_801D56C4` (PROT 0897, `0x801D56C4..0x801D577C`) is the single-point form of the same sampler - same row / column / high-nibble / quadrant shape - which the wall-slide resolver calls. (`0x801D5718` is that probe's own row-index `sll` at `+0x54`, not an entry.)
 
-### A wall that is the only gate
+<a id="a-wall-that-is-the-only-gate"></a>
+
+### Passages gated by walls alone
 
 Some walk-on records carry no story gate, and the collision grid is what keeps the player off them. Octam station's lift is one. `station` `P2[17]` (tiles `(119..=120, 117)`, up) and `P2[18]` (tile `(120, 86)`, down) have empty C1 and C2 lists. The `.MAP` walls both doorways, and the entry script (`P1[0]` `+0xF1`) opens them with six `4C 72` paints only while `0x1D7` is set. The one record that sets it is the attendant `P1[8]`, who is off the map until `0x1D4` (Dohati's castle).
 
@@ -82,17 +88,21 @@ The static anchor is live-verified against four catalogued captures (town01 reco
   Nothing in the door's own record clears the bit again: the record that shuts it is another one, writing the same `+0x10` through the extended prefix (the dispatcher resolves `<id>` into `s5` at `0x801DE8A8`, and `0x32` clears `s5`'s word at `0x801DEDD8`). In `town01` that is `P2[15]` behind every house exit and `P2[6]` as the hunters' return ends: `CC 00 A0 00 05 00` skips the close while the door is shut, then `AB 00 07` plays the clip back and `B2 00 00` makes the door solid.
   The port keeps the door's own writes on its object channel as well as its prop, so the shutting write finds the bit to clear (`World::sync_prop_from_ctx`; disc-gated `engine-shell/tests/rim_elm_opening_issues.rs`).
   Every other route to the object's words keeps the two copies in step the same way. A cross-context write from a spawned record, the system script or a placement's slice carries the bits it moved onto the prop, after the copy has taken the bits the clip tick owns. A door record still running takes the prop's `+0x10` at each slice, so a write from another record between its slices survives.
-- **Every partition-1 placement is a candidate, talker or not.** `FUN_8003A1E4` ORs `0x20000` (plus `0x1000000` for a special model) into each placement actor's `+0x10` at spawn, so it is boxed on the moving arm at its live position, and the table builder's only exemption is `+0x10 & 3`. A script-only placement is solid until its script raises bit 0, and solid again once a script drops it. `rayman`'s plank bridges (`P1[70..=83]`, row 10) run `31 00` while they stand, and the ledge row stays walkable in the base grid; once the collapse flag is up (`0x1EB` east, `0x1FC` west) the same spawn section runs `32 00`, and the fallen planks wall the row off on their own tiles. Raised-height balcony NPCs (`bylon` `P1[39]`, `conc` `P1[57]`) run `31 00` and are walked through.
+- Every partition-1 placement is a candidate, talker or not. `FUN_8003A1E4` ORs `0x20000` (plus `0x1000000` for a special model) into each placement actor's `+0x10` at spawn, so it is boxed on the moving arm at its live position, and the table builder's only exemption is `+0x10 & 3`. A script-only placement is solid until its script raises bit 0, and solid again once a script drops it. `rayman`'s plank bridges (`P1[70..=83]`, row 10) run `31 00` while they stand, and the ledge row stays walkable in the base grid; once the collapse flag is up (`0x1EB` east, `0x1FC` west) the same spawn section runs `32 00`, and the fallen planks wall the row off on their own tiles. Raised-height balcony NPCs (`bylon` `P1[39]`, `conc` `P1[57]`) run `31 00` and are walked through.
   Bit 1 is not the script's: it is the visibility cull `FUN_801D79E8` rewrites every actor tick ([motion-vm.md](../motion-vm.md#the-driver-fun_8003bc08)), so an actor outside the region box or the camera's tile window is no candidate however near it stands. Across the library's field captures the engine's bit 0 matches retail's on every placed placement but one mid-load capture, and most retail placements carry bit 1 because they are off-window (`parity/tests/field_npc_state_parity_disc.rs`).
 - A **searchable prop's spawn prologue runs `31 1E`** (`+0x10 |= 0x40000000`, e.g. the `town01` cupboard P0[12] offset `0x09`), flipping its contact class to result bit `1`. It still blocks, but the locomotion dispatch never auto-posts bit-1 partners. That one authored op is the whole door-vs-cupboard discriminator: doors open on body contact, cupboards only on the interact button. `31 11` (bit 17, `0x20000`) also selects the bit-1 class and the moving-arm box.
 
-### The overworld walk runs the same probe
+<a id="the-overworld-walk-runs-the-same-probe"></a>
+
+### Overworld walk
 
 The world-map overlay's `FUN_801cfe4c` is instruction-identical to the field overlay's (217 instructions, matching by VA; `ghidra/scripts/funcs/overlay_0897_801cfe4c.txt` and `overlay_world_map_top_801cfe4c.txt`), both tables it indexes are data in overlay 0897, and the world-map-walk `FUN_801d01b0` commits in the same 2-unit increments (`overlay_world_map_walk_801d01b0.txt`).
 
 A higher overworld speed buys more sub-steps per frame, not a longer reach. The three kingdom maps carry real wall data (about 7968 / 2283 / 3837 high-nibble wall sub-cells). See [`world-map.md`](../world-map/walking.md#overworld-collision--walkability).
 
-### There is no second per-direction probe
+<a id="there-is-no-second-per-direction-probe"></a>
+
+### Probe count per direction
 
 `FUN_801c1634` is this same function printed at a phantom VA: an `overlay_0897` import based at `0x801C0000`, where `0x801CFE4C - 0x801C1634` is exactly the real base's `0xE818`. No overlay image bases below `0x801CE818`. See [`overlay-va-aliases.md`](../../reference/overlay-va-aliases.md) and [`dump-corpus-integrity.md`](../../tooling/dump-corpus-integrity.md).
 
@@ -100,7 +110,7 @@ A higher overworld speed buys more sub-steps per frame, not a longer reach. The 
 
 Each sub-step the controller also runs the touch / interact dispatch (`0x801d07c0..0x801d08dc`). It is gated off while the player's `+0x10 & 0x80000` engaged flag, scratchpad `_DAT_1f800394 & 0x400`, or the scene control block's touch hold `_DAT_801c6ea4+0x62` is set ([below](timed-warp.md#the-touch-hold)). The controller itself sits behind the player tick's walk gate, so a kind-0 warp in flight or an undrained pad hold `_DAT_8007B6B4` keeps the talk probe off too. The script runner's release leaves that hold at `0x10`: retail's `vozz` Genesis Tree record releases the player at vsync `555` (step `3`, hold `16, 13, 10, 7, 4, 1, 0`), ignores a Cross at `560` and takes one at `570`. The port's probe (`World::tick_field_interaction_probe`) tests the same gate.
 
-- **Prop walk-touch is automatic for the static (bit-4) class only.** A step whose probe result carries bit `4` posts the event on the spot - `FUN_801d5b5c` on the `+0x98` partner (test at `0x801d0800..0x801d0804`, post at `0x801d0750..0x801d0754`), every contact step, no button.
+- Prop walk-touch is automatic for the static (bit-4) class only. A step whose probe result carries bit `4` posts the event on the spot - `FUN_801d5b5c` on the `+0x98` partner (test at `0x801d0800..0x801d0804`, post at `0x801d0750..0x801d0754`), every contact step, no button.
   The probe runs before each 2-unit sub-step moves, from where that sub-step starts, so a step that ends one unit short of a box has not touched it: the next frame's first sub-step does, and is refused. `mei_house_door_pcsx` (`10-70:UP`) steps into `town01`'s doorway at vsync `12` and engages on `14`.
   The port's walk-touch dispatch (`World::check_field_walk_touch`) runs after the step and takes its leading points from the step's last probe (`FieldLocomotion::walk_probe_from`); probed from where the step ended, it touched a frame early and stood the player short of retail's step. The partner is the last actor any of the step's three probe points hit, so when one point is in a static prop and a later-tested one is in an NPC, the prop's contact is answered by the NPC. A bit-1-class prop (the `31 1E` cupboards) never reaches this arm.
 - **Everything else is button-gated.** With no bit `4`, and only when the interact button is **just pressed** (`_DAT_8007b874 & _DAT_800846d0`), it runs one facing-indexed probe: the table `DAT_801f2254` supplies one `(dx, dz)` pair per 45-degree facing sector (`sector = (facing & 0xfff) >> 9`), a single **radius-64 compass point ahead of the player**, box-tested through `FUN_801cf9f4` with extents `0x20`.
@@ -128,13 +138,17 @@ The probe compares the player's position against each actor's `+0x14` / `+0x18` 
 - the actor's facing `+0x26` saved into `+0x5A`;
 - `FUN_8003c9ac`, which sweeps the scene actor list and copies byte `0` of each moving-class actor's `0x801C6470` record (its standing move) into the requested-move pair `+0x5C` / `+0x88`. That is a clip request, not a hold: nothing counts down and the motion VM keeps running ([`motion-vm.md`](../motion-vm.md#the-motion-pause-kick)).
 
-### The snap toward the player is the dialog SM's, at the line
+<a id="the-snap-toward-the-player-is-the-dialog-sms-at-the-line"></a>
+
+### When the speaker turns
 
 The touch post only saves `+0x26`. The talker turns when its record lands on a text byte: `FUN_80039B7C` tests `sltiu v0,a2,0x20` at `0x80039F38` and, for a moving-class actor (`flags & 0x420000 == 0x20000`), stores the bearing `FUN_80019B28(player, self)` into `+0x26` at `0x80039F80`.
 
 A record that runs ops before its first line turns its speaker only then: `casino`'s ticket-counter talk turns the clerk beside the speaker for 21 vsyncs first, and the speaker snaps on the frame its box opens. The touch's own turn of the player is onto the `+0x98` partner, which for a talk proxy is the proxy, not the speaker its talk runs. Port: `World::save_talk_facing` at the touch, `World::snap_talker_to_player` where the inline runner opens a line, `World::field_interact_probe_hit` for the partner.
 
-### A leg on a placement spawned before the talker starts a frame later
+<a id="a-leg-on-a-placement-spawned-before-the-talker-starts-a-frame-later"></a>
+
+### Spawn order and turn timing
 
 The target's own actor tick runs the walk kernel (`FUN_8003BC08`), and the actor walk `FUN_8002519C` ticks placements in spawn order, so a talk that turns an earlier placement has already passed it this frame: the first step is the next frame's, and the leg's landing comes ahead of the talker's SM, so an op waiting on it runs on the landing frame. Port: `World::passed_by_talker`.
 
@@ -142,6 +156,8 @@ The **teardown** is the dialog SM's exit path (`FUN_80039b7c`): it restores `+0x
 
 <a id="contact-resumes-the-script-it-does-not-run-the-scripts-last-instruction"></a>
 
-### Contact resumes the script; it does not run the script's last instruction
+<a id="contact-resumes-the-script-it-does-not-run-the-scripts-last-instruction"></a>
+
+### Contact and script resumption
 
 `FUN_801d5b5c` resumes the touched actor's parked script from where it stopped. A `koin1` casino cabinet's script is a coin compare into a confirm dialogue, and only the taken arm reaches its `0x3E` minigame warp - brushing a slot machine costs nothing and opens nothing. A port that applies a script's structurally-decoded terminal effect on contact skips both gates.

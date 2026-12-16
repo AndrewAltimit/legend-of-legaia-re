@@ -211,7 +211,8 @@ impl World {
                 for (e, _) in self.ra_seru_row(monster_count) {
                     if let Some(m) = self.actors.get_mut(e) {
                         m.battle.render_flag = 0;
-                        m.battle.render_color = 0;
+                        m.battle.render_color =
+                            legaia_engine_battle_vm::battle_formulas::TINT_NEUTRAL;
                     }
                 }
                 self.casting.module_mushura_target = victim;

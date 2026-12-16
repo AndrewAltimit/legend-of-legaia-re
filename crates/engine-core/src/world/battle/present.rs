@@ -1147,6 +1147,8 @@ mod tests {
     #[test]
     fn a_cut_lands_effects_and_ghosts() {
         let ghost = |x: i32| crate::world::BattleGhostFrame {
+            last_key: None,
+            ring_cursor: None,
             pose: legaia_anm::PoseFrame {
                 bone_outputs: vec![([0, 0, 0], [0, 0, 0])],
                 factor: 0,

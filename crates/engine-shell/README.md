@@ -214,8 +214,8 @@ ticking, so unmuting resumes mid-track in sync. The state persists in
 `legaia-options.toml` (the engine-only `muted` knob next to the retail
 options rows) and the HUD status line reflects it. The runtime toggles are
 function keys where they can be: a letter is a pad-bindable key name, so
-binding one to a toggle costs the player that pad button (`V` is Square in the
-browser page's default table, which is what an earlier mute binding took away).
+binding one to a toggle takes that pad button from the player (`V` is Square in
+the browser page's default table).
 Four option hotkeys stay letters (`I`, `R`, `T`, `Y`), and the window's dev and
 minigame keys are `Ctrl` chords on their letter, so every other letter can
 carry a button.

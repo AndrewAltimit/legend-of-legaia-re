@@ -273,16 +273,49 @@ impl CastFxState {
         self.flush_module_part_pool_sparing(&[]);
     }
 
-    /// [`Self::flush_module_part_pool`] for a halt walk that does not reach
-    /// every part: those seated from a record in `spare` run on.
+    /// [`Self::flush_module_part_pool`] over the pool's words alone: the parts
+    /// seated from a record in `spare`, straight through `FUN_80021B04`, run on.
     pub fn flush_module_part_pool_sparing(&mut self, spare: &[u32]) {
-        if let Some(scene) = self.active_summon.as_mut() {
-            for part in &mut scene.parts {
-                if !part.tag.is_some_and(|t| spare.contains(&t)) {
-                    part.finished = true;
-                }
+        for part in self.pool_parts_mut(spare) {
+            part.finished = true;
+        }
+    }
+
+    /// A module's halt walk over its own handle table, which names its parts
+    /// whichever way they were seated, but those seated from a record in
+    /// `kept` (PROT 0946 arm 6, `0x801F7174..0x801F71A8`), and no hit's burst.
+    pub fn halt_module_handles(&mut self, kept: &[u32]) {
+        for part in self.active_summon.iter_mut().flat_map(|s| &mut s.parts) {
+            if !part.tag.is_some_and(|t| kept.contains(&t)) {
+                part.finished = true;
             }
         }
+    }
+
+    /// The parts in the pool's `0x80` words `0x801C90F0`: the module's own,
+    /// but those seated from a record in `direct`, and every part an effect
+    /// script seated. The flight `FUN_801E09F8` hands its spawns to the same
+    /// wrapper `FUN_80050ED4` (`0x801E0EC4`, `0x801E1224`, `0x801E14C4`), so a
+    /// hit's burst still running takes what a module does to the pool:
+    /// Thunder Storm's arm 6 writes its word over each struck member's burst
+    /// (`0x801F78B8..0x801F78E4`), which stays lit where its own program
+    /// would fade it.
+    pub fn pool_parts_mut(
+        &mut self,
+        direct: &[u32],
+    ) -> impl Iterator<Item = &mut legaia_engine_effects::summon::SummonPartRuntime> {
+        let module = self.active_summon.iter_mut().flat_map(|s| &mut s.parts);
+        module
+            .filter(move |p| !p.tag.is_some_and(|t| direct.contains(&t)))
+            .chain(self.active_action_fx.iter_mut().flat_map(|s| &mut s.parts))
+    }
+
+    /// The records PROT `entry`'s image seats straight through
+    /// `FUN_80021B04`, in no pool word.
+    pub fn module_direct_records(&self, entry: u32) -> Vec<u32> {
+        let m = self.effect_pool.as_ref().and_then(|p| p.module(entry));
+        m.map(|m| m.presentation.direct.iter().copied().collect())
+            .unwrap_or_default()
     }
 
     /// Seat one stager arm's `FUN_80021B04` call into the cast's running

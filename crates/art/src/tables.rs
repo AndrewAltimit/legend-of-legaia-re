@@ -53,15 +53,39 @@ pub fn art_name(character: Character, action: ActionConstant) -> Option<&'static
 }
 
 /// [`art_name`] as the game prints it on the battle plaque. The `(Hyper)` and
-/// `(Miracle)` these tables carry tell arts of one name apart for tools; the
-/// disc's name pool in `SCUS_942.54` has only the plain string, which is what a
-/// Hyper Art's plaque shows (`minigame_muscle_dome_retail_tornado_flame`).
+/// `(Miracle)` these tables carry tell arts of one name apart for tools, as
+/// the part numbers of a move split over several records do (`Hurricane
+/// Kick 2`); the disc's names have neither, so a Hyper Art's plaque shows the
+/// plain string (`minigame_muscle_dome_retail_tornado_flame`) and every part
+/// of Hurricane Kick or Jurassic Blow the same one.
 pub fn art_display_name(character: Character, action: ActionConstant) -> Option<&'static str> {
     art_name(character, action).map(|n| {
         n.strip_suffix(" (Hyper)")
             .or_else(|| n.strip_suffix(" (Miracle)"))
+            .or_else(|| {
+                n.strip_suffix(['1', '2', '3'])
+                    .and_then(|n| n.strip_suffix(' '))
+            })
             .unwrap_or(n)
     })
+}
+
+/// The string whose width seats the label of an art the arts-name table has
+/// no record for ([`art_in_name_table`]): record 17 of `DAT_80075EC4`, the
+/// pointer `0x80076024` the label arm of `FUN_8004AD80` measures ahead of the
+/// table walk (`0x8004BBB8..0x8004BBE4`).
+pub const UNLISTED_ART_LABEL_MEASURE: &str = "Vulture Blade";
+
+/// Whether the arts-name table `DAT_80075EC4` holds a record for this art, so
+/// that `FUN_8004C650` finds it and centres the label on its own width. The
+/// Super and Miracle finishers, and the later parts of a move split over
+/// several records, are named by their animation record alone.
+pub fn art_in_name_table(character: Character, action: ActionConstant) -> bool {
+    match (character, action.as_byte()) {
+        (Character::Noa, 0x1D | 0x1E) => false,
+        (Character::Noa, b) => (0x1B..=0x2B).contains(&b),
+        (_, b) => (0x1B..=0x29).contains(&b),
+    }
 }
 
 /// Test if an action constant resolves to an art for the given character.
@@ -384,6 +408,17 @@ mod tests {
             art_name(Character::Vahn, hyper),
             Some("Tornado Flame (Hyper)")
         );
+        // A move split over several records names each part the same.
+        for (b, name) in [
+            (0x1C, "Hurricane Kick"),
+            (0x1E, "Hurricane Kick"),
+            (0x2D, "Jurassic Blow"),
+        ] {
+            let part = ActionConstant::from_byte(b).unwrap();
+            assert_eq!(art_display_name(Character::Noa, part), Some(name));
+        }
+        let x3 = ActionConstant::from_byte(0x2B).unwrap();
+        assert_eq!(art_display_name(Character::Gala, x3), Some("Back Punch x3"));
     }
 
     use super::*;

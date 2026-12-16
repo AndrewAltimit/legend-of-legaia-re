@@ -139,6 +139,12 @@ pub trait BattleActionHost {
     /// no-op (a positionless host stays positionless).
     fn set_actor_position(&mut self, _slot: u8, _x: i16, _z: i16) {}
 
+    /// The strike loop's drift just moved `slot`'s live pair by `(dx, dz)`.
+    /// The pass's camera arm (`jal 0x801D5854` at `0x801E36E8`) ran ahead of
+    /// the drift block (`0x801E37C0`), so a host that frames the camera after
+    /// the state machine takes the step back off. Default no-op.
+    fn note_swing_drift(&mut self, _slot: u8, _dx: i16, _dz: i16) {}
+
     /// The slot's **seat** (anchor) pair - retail `actor[+0x3C]`/`+0x40`,
     /// the pair the battle setup authored and the range law measures the
     /// target by. Defaults to the live position (an unmoved actor's two

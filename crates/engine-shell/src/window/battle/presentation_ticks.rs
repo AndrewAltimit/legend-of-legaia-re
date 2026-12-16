@@ -117,39 +117,14 @@ impl PlayWindowApp {
         let Some(r) = self.win.renderer.as_ref() else {
             return;
         };
-        // The split the entry build made (`SceneHost::battle_stage_layers`).
         // The one mid-fight edit, the slot-0 rebind, leaves slot 1 holding
-        // the object it held, so the spun meshes stand; a list with no slot
-        // 1 drops them.
-        let layers = self.session.host.battle_stage_layers(tmd.objects.len());
-        if layers.spun.is_empty() {
-            self.battle_stage_spun_mesh = None;
-            self.battle_stage_spun_color_mesh = None;
+        // the object it held; its meshes are rebuilt for their places in the
+        // new list's link walk. A list with no slot 1 drops them.
+        let up = upload_stage_shell(r, &tmd, &raw, second, &objects);
+        if let Some(m) = up.fixed {
+            self.meshes[idx] = m;
         }
-        let (vmesh, cmesh) = stage_shell_meshes(&tmd, &raw, second, &layers.fixed);
-        match r.upload_vram_mesh(
-            &vmesh.positions,
-            &vmesh.uvs,
-            &vmesh.cba_tsb,
-            &vmesh.normals,
-            &vmesh.colors,
-            &vmesh.indices,
-        ) {
-            Ok(m) => self.meshes[idx] = m,
-            Err(e) => log::warn!("play-window: stage shell rebuild: {e:#}"),
-        }
-        let cm = (!cmesh.is_empty())
-            .then(|| {
-                r.upload_color_mesh_blended(
-                    &cmesh.positions,
-                    &cmesh.colors,
-                    &cmesh.indices,
-                    &cmesh.blend,
-                )
-                .ok()
-            })
-            .flatten();
-        match (self.battle_stage_color_mesh, cm) {
+        match (self.battle_stage_color_mesh, up.fixed_color) {
             (Some(ci), Some(cm)) => self.color_meshes[ci] = cm,
             (Some(_), None) => self.battle_stage_color_mesh = None,
             (None, Some(cm)) => {
@@ -157,6 +132,20 @@ impl PlayWindowApp {
                 self.color_meshes.push(cm);
             }
             (None, None) => {}
+        }
+        match (self.battle_stage_spun_mesh, up.spun) {
+            (Some(i), Some([a, b])) => {
+                self.meshes[i] = a;
+                self.meshes[i + 1] = b;
+            }
+            _ => self.battle_stage_spun_mesh = None,
+        }
+        match (self.battle_stage_spun_color_mesh, up.spun_color) {
+            (Some(i), Some([a, b])) => {
+                self.color_meshes[i] = a;
+                self.color_meshes[i + 1] = b;
+            }
+            _ => self.battle_stage_spun_color_mesh = None,
         }
         log::info!("play-window: battle stage shell re-bound to objects {objects:?}");
         self.battle_stage_shell = Some((objects, second));
@@ -205,14 +194,7 @@ impl PlayWindowApp {
         // owns its four vertices, which is what `reindex_vram_mesh` needs.
         if near != self.battle_ground_rgbc || self.battle_ground_built.is_none() {
             let g = build_battle_ground_grid(near);
-            match r.upload_vram_mesh(
-                &g.positions,
-                &g.uvs,
-                &g.cba_tsb,
-                &g.normals,
-                &g.colors,
-                &g.indices,
-            ) {
+            match upload_ground_grid(r, &g) {
                 Ok(m) => {
                     self.meshes[gi] = m;
                     self.battle_ground_rgbc = near;

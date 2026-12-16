@@ -14,7 +14,9 @@ glow sprites are derived there, and the two shader twins (`dyn_light` in
 `shaders.rs`, its GLSL copy in `site/js/webgl-shaders.js`) are mirrored on
 the CPU by `scene_lighting::shade`.
 
-## The mood
+<a id="the-mood"></a>
+
+## Mood
 
 A frame is lit under one `LightingMood` - ambient floor, key
 light colour and direction, screen-pool weight, lamp strength, emissive gain,

@@ -133,6 +133,38 @@ fn big_wave_enters_its_wash_ramp_on_a_whole_pass() {
     );
 }
 
+/// PROT 0965 (Doomsday) slides its starfield's `v` base by the frame step on
+/// every pass of arms 4 to 6, the one that leaves the arm included
+/// (`0x801F6ED8..0x801F6EE8`), and by twice the step on arm 7's
+/// (`0x801F70B4..0x801F70C4`). A recording holds `0xF6` then `0xF2` two
+/// passes of step `4` into it.
+#[test]
+fn doomsday_slides_its_starfield_by_whole_passes() {
+    let Some(mut w) = band_world() else {
+        eprintln!("[skip] LEGAIA_DISC_BIN unset or extracted/ incomplete");
+        return;
+    };
+    w.set_battle_frame_step(4);
+    let v = |w: &World| w.casting.module_pres.wash.v_base;
+    for _ in 0..4 {
+        w.fire_cast_presentation(965, None, None, 4, 4, false);
+    }
+    assert_eq!(v(&w), 0u8.wrapping_sub(4), "one a tick");
+    // The tick that hands over stands for the three its pass still owes.
+    w.casting.module_cam.countdown.1 = 3;
+    w.fire_cast_presentation(965, None, None, 4, 5, false);
+    assert_eq!(v(&w), 0u8.wrapping_sub(8), "the leaving pass slides whole");
+    w.casting.module_cam.countdown.1 = 0;
+    for _ in 0..4 {
+        w.fire_cast_presentation(965, None, None, 7, 7, false);
+    }
+    assert_eq!(
+        v(&w),
+        0u8.wrapping_sub(16),
+        "arm 7 slides at twice the step"
+    );
+}
+
 /// PROT 0906 (Gizam) arm 12's pass spawns its fade (`0x801F72BC`): kind 1,
 /// a `0x100`-vsync ramp from black to `(0xA0, 0xA0, 0xE0)`, held, and parks
 /// it in `ctx[+0x102C]` (`0x801F72D0`). Arm 13's pass kills it through that

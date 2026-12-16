@@ -2,6 +2,8 @@
 
 Part of the [key function directory](../functions.md) - the conventions for reading these tables (bare hex = function entry, `0x`-prefixed = data / instruction, overlay-VA caveats) are on the [index page](../functions.md#how-to-use-this-page).
 
+Functions of the minigames (fishing, slots, dance, Baka Fighter, the Muscle Dome hub) and of the development overlays left on the disc.
+
 ## Minigames
 
 Each minigame's per-frame controller, with the full per-overlay function tables in its subsystem page. These overlays **VA-alias** - the four minigame-hub overlays (fishing / slot machine / Baka Fighter / dance) are distinct files that share a common library core, so the *same* address hosts a *different* function in each; always read the overlay-qualified dump (`overlay_<minigame>_<addr>.txt`), not the bare address. The "main entry" addresses some captures label per minigame (`801d63b0` / `801d2cc0` / `801d5ed0` / `801d2f38`) are the shared **textured-quad sprite/HUD emitter** the minigame reuses for every draw (hence their high caller counts), not the controller - the real per-frame drivers are below.
@@ -26,7 +28,7 @@ Each minigame's per-frame controller, with the full per-overlay function tables 
 | `801D6BBC` | **Scene floor pass** - the shared-band sibling of `801D3A2C`: same cell walk, same tile-actor spawn, different overlay-local globals, and it opens with a bounds debug print. Not the field-VM tile board. `overlay_fishing_801d6bbc.txt`. |
 | `801CEF54` | **Dance init entry** (PROT 0980, 1308 B) - **arm 6** of the mode-24 OTHER-game init switch `FUN_80025980` (`jal 0x801cef54` at SCUS `0x80025AE0`, jump table `0x80010AE4`, 7 arms; see [`boot.md`](../../subsystems/boot.md)). The seven arms are the seven minigame overlays' init entries, which is what pins each overlay's identity from SCUS rather than from a label. Sets the display environment, loads the venue's field file at index `0x4CC`, spawns the floor, arms audio, and calls the face-stamp rig selector `FUN_801D03C4` five times before the beat SM `FUN_801CF470` takes over. Port `legaia_engine_minigames::dance::dance_scene_entry`, the inverse of the teardown `FUN_801D414C`; live through `dance_venue`. `overlay_dance_0980_801cef54.txt`. |
 | `801D03C4` | **Dance** dancer face stamp (PROT 0980, **636 B**; the 500-byte dump was a short read, and `0x801D05B8` is not an entry at all - it is a head *interior* to this body). Bounds its rig id with `sltiu s0, 5` at `0x801D0444` over four rigged arms, each doing two `FUN_80058490` (`MoveImage`) blits - an eye cell and a mouth cell - inside that dancer's VRAM strip. Nine in-image callers, five of them from the bring-up above. Per-rig strips, frame tables and cell sizes are tabulated in [`minigame-dance.md`](../../subsystems/minigame-dance.md#the-dancer-face-stamp-fun_801d03c4). `overlay_dance_0980_801d03c4.txt`. |
-| `801D0640` | **Dance** step-marker **mesh flipbook** (PROT 0980, 272 B). `(actor)`. Counts `actor+0x54` down by the frame delta `DAT_1F800393`; on expiry it reads a `[mesh, duration]` halfword pair from the table at `0x801D44CC` - 128-byte rows selected by `actor+0x50`, cursor `actor+0x9C` - stages the mesh through `FUN_80024E08(actor, mesh + _DAT_8007B6F8)`, latches the duration into `+0x54`, steps the cursor by 2 halfwords, and wraps to 0 when the next entry's first halfword reads negative. Then advances the move buffer with `FUN_800204F8` when `+0x5C > 0` or `actor+0x10` carries flag `0x1000`. Port `legaia_engine_field::dance_marker::step_marker`. See [the flipbook detail below](#801d0640-is-a-mesh-flipbook-on-the-marker-tiles). `overlay_dance_0980_801d0640.txt`. |
+| `801D0640` | **Dance** step-marker **mesh flipbook** (PROT 0980, 272 B). `(actor)`. Counts `actor+0x54` down by the frame delta `DAT_1F800393`; on expiry it reads a `[mesh, duration]` halfword pair from the table at `0x801D44CC` - 128-byte rows selected by `actor+0x50`, cursor `actor+0x9C` - stages the mesh through `FUN_80024E08(actor, mesh + _DAT_8007B6F8)`, latches the duration into `+0x54`, steps the cursor by 2 halfwords, and wraps to 0 when the next entry's first halfword reads negative. Then advances the move buffer with `FUN_800204F8` when `+0x5C > 0` or `actor+0x10` carries flag `0x1000`. Port `legaia_engine_field::dance_marker::step_marker`. See [the flipbook detail below](#801d0640-marker-tile-mesh-animation). `overlay_dance_0980_801d0640.txt`. |
 | `801D32F8` | **Dance** groove-gauge routine (PROT 0980, 1412 B): reads the gauge word `DAT_801D544C`, scales it through the `0x10624DD3` reciprocal, and draws via the shared sprite emitter `FUN_801D2F38`. Four in-image callers including the beat SM `FUN_801CF470`. **VA-aliases** the move-VM overlay-extension sub-handler `0x801D32F8` in PROT 0897 - different bytes, different routine. `overlay_dance_0980_801d32f8.txt`. |
 | `801D0750` | **Dance** setumei (how-to) tutorial script: the Disco King actor's per-frame state machine over `actor+0x9C`, a 19-slot jump table. See [`minigame-dance.md`](../../subsystems/minigame-dance.md#the-setumei-how-to-tutorial-script-fun_801d0750). `overlay_dance_801d0750.txt`. |
 | `801D0748` | The **battle-action overlay's round driver**, which is also the Muscle Dome's per-frame match controller - pad read, phase dispatch on the sub-state byte `_DAT_8007BD24[6]`, direction pick / commit / resolve. **Not a distinct overlay**: the `overlay_muscle_dome` / `overlay_magic_capture` / `overlay_magic_level_up` / `overlay_battle_action` / `overlay_0898` dumps are byte-identical across all 2781 instructions, and it owns no score loop (that is the arena hub's). See [`minigame-muscle-dome.md`](../../subsystems/minigame-muscle-dome.md) and [`battle.md`](../../subsystems/battle.md#battle-main-dispatcher-fun_801d0748). |
@@ -94,7 +96,9 @@ Ports: `legaia_engine_ui::muscle_dome_hud` (the two quad emitters + the decimal 
 
 The static PROT 0977 image also gives a correctly based dump of the corner-anchored quad emitter, `overlay_arena_init_0977_801d08ec.txt` (1000 B) - the same routine the `801D08EC` row above documents.
 
-### What the rest of PROT 0977's byte worklist turned out to be
+<a id="what-the-rest-of-prot-0977s-byte-worklist-turned-out-to-be"></a>
+
+### Remaining byte worklist of PROT 0977
 
 `0x801D1EF0..0x801D2018` **is** code, correcting an earlier claim on this page
 that it sits past the image's last `jr ra` and carries no function. The first
@@ -163,7 +167,9 @@ readouts are its volume and CD-return lines.
 | `801CEE80` | **OTHER3 init** (164 B) - the sub-id-2 entry, same shape as OTHER2's: `FUN_8001DAF8(0x140)`, `FUN_8001DCF8(0xB)`, one `FUN_80020DE0` spawn from `0x801CEF24`, then the CD/streaming arms `FUN_800654D8(4)` / `FUN_800655AC`. `overlay_other3_dev_0974_801cee80.txt`. |
 
 
-### PROT 0974's tail is not PROT 0974's code
+<a id="prot-0974s-tail-is-not-prot-0974s-code"></a>
+
+### Tail of PROT 0974
 
 The last `0x6FC` bytes of the OTHER3 image (`0x3104..0x3800`, VA
 `0x801D191C..0x801D2018`) are **byte-identical to the same file offsets of the
@@ -203,7 +209,9 @@ routine. `0x801F7624` onward is the image's data tail, not an un-dumped run.
 
 Full write-ups for the rows above whose detail outgrew a table cell. Linked from each section table by **[details ↓]**.
 
-### `801D0640` is a mesh flipbook on the marker tiles
+<a id="801d0640-is-a-mesh-flipbook-on-the-marker-tiles"></a>
+
+### `801D0640` (marker-tile mesh animation)
 
 Two facts about the halfword the tick reads settle what it is, and neither is
 about the number's magnitude. `FUN_80024E08` is the **set-model** primitive -
@@ -355,7 +363,7 @@ over are the ones recomputed under the stripped equipment.
 
 ### `801CFE20` / `801CFE5C`
 
-**MDEC in / out DMA sync.** Both live in the slot-A STR/FMV overlay and are
+**MDEC in / out DMA sync.** Both are in the slot-A STR/FMV overlay and are
 byte-identical in PROT 0970 (`cutscene_str`) and PROT 0971 (`debug_menu`) -
 the same co-residency the MDECin DMA-callback hook `FUN_801CFE98` shows (see
 [`subsystems/cutscene.md`](../../subsystems/cutscene.md)). They are **not**

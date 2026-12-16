@@ -251,7 +251,10 @@ pub fn retail_cue_clut_source(vram: &[u8]) -> Option<u8> {
 /// `FUN_80021DF4` part with `+0x5A = 4`, rect `+0xD0..+0xD6`
 /// (`legaia_engine_field::vram_scroll`) - with the
 /// texels the state's VRAM (`1024 x 512` BGR555 LE) holds there, taken back
-/// to the displayed frame ([`DISPLAY_LAG_FRAMES`]).
+/// to the displayed frame ([`DISPLAY_LAG_FRAMES`]). Parts that share a rect
+/// each roll it (`keikoku`'s mist holds two on `(576, 0, 32, 256)`, so it
+/// moves by both), and each one's rolls are taken back; a roll the GPU has
+/// not drawn yet ([`queued_scroll`]) is not in the VRAM to take back.
 pub fn retail_scroll_rects(ram: &[u8], vram: &[u8]) -> Vec<SeededVramRect> {
     retail_scroll_rects_lagged(ram, vram, DISPLAY_LAG_FRAMES)
 }
@@ -281,17 +284,30 @@ pub fn retail_scroll_rects_lagged(ram: &[u8], vram: &[u8], lag: i32) -> Vec<Seed
             game_anchors::u16_at(ram, n + 0xD6),
         );
         let (x, y, w, h) = rect;
-        if w == 0 || h == 0 || w > 1024 || h > 512 || out.iter().any(|(r, _)| *r == rect) {
+        if w == 0 || h == 0 || w > 1024 || h > 512 {
             continue;
         }
-        let texels = (0..h)
-            .flat_map(|row| (0..w).map(move |col| (row, col)))
-            .map(|(row, col)| {
-                let o =
-                    (((usize::from(y + row) & 0x1FF) * 1024) + (usize::from(x + col) & 0x3FF)) * 2;
-                u16::from_le_bytes([vram[o], vram[o + 1]])
-            })
-            .collect::<Vec<u16>>();
+        // Each part rolls the rect it names, whoever else does: a second on
+        // a rect already listed takes its own rolls back on top.
+        let seat = out.iter().position(|(r, _)| *r == rect);
+        let texels = match seat {
+            Some(i) => std::mem::take(&mut out[i].1),
+            None => {
+                let held = (0..h)
+                    .flat_map(|row| (0..w).map(move |col| (row, col)))
+                    .map(|(row, col)| {
+                        let o = (((usize::from(y + row) & 0x1FF) * 1024)
+                            + (usize::from(x + col) & 0x3FF))
+                            * 2;
+                        u16::from_le_bytes([vram[o], vram[o + 1]])
+                    })
+                    .collect::<Vec<u16>>();
+                // The rolls still queued, as if the GPU had drawn them.
+                let (left, up) = queued_scroll(ram, rect);
+                let (w, h) = (usize::from(w), usize::from(h));
+                unrotate_rect(&held, w, h, w - left % w, h - up % h)
+            }
+        };
         // The frame the seed stands for is `lag` game frames older than the
         // VRAM: take back the rotations the scroller fired in between.
         let period = game_anchors::i16_at(ram, n + 0xC4);
@@ -317,12 +333,62 @@ pub fn retail_scroll_rects_lagged(ram: &[u8], vram: &[u8], lag: i32) -> Vec<Seed
             (rolled * i32::from(step)).rem_euclid(e) as usize
         };
         let (bw, bh) = (back(0, w), back(1, h));
-        out.push((
-            rect,
-            unrotate_rect(&texels, usize::from(w), usize::from(h), bw, bh),
-        ));
+        let older = unrotate_rect(&texels, usize::from(w), usize::from(h), bw, bh);
+        match seat {
+            Some(i) => out[i].1 = older,
+            None => out.push((rect, older)),
+        }
     }
     out
+}
+
+/// How far left and up the GPU commands a state still holds queued roll `rect`.
+///
+/// A scroller's `StoreImage` / `MoveImage` / `LoadImage` go through libgpu's
+/// queue, which holds them behind a table the GPU is still drawing: a ring of
+/// 64 `0x60`-byte entries at `0x801C9590` (function, argument, third argument,
+/// then the argument's words), written at `0x80078E58` and drained from
+/// `0x80078E5C`. `MoveImage` (`FUN_80058490`) queues its packet under the
+/// linked-list kick `FUN_8005A120`: the tag, `0x80000000`, then the source,
+/// destination and size words. `keikoku_chest_open` holds six commands, both
+/// of its mist scrollers' rolls, and `keikoku_chest_pre`, a pass later on the
+/// same period, none.
+// REF: FUN_8005A1C0 (0x8005A308..0x8005A44C), FUN_80058490
+pub(super) fn queued_scroll(ram: &[u8], rect: (u16, u16, u16, u16)) -> (usize, usize) {
+    const RING: u32 = 0x801C_9590;
+    const ENTRY: u32 = 0x60;
+    const KICK: u32 = 0x8005_A120;
+    const MOVE_IMAGE: u32 = 0x8000_0000;
+    let head = game_anchors::u32_at(ram, 0x8007_8E58);
+    let mut at = game_anchors::u32_at(ram, 0x8007_8E5C);
+    let (mut left, mut up) = (0, 0);
+    if head > 63 || at > 63 {
+        return (0, 0);
+    }
+    let (x, y, w, h) = rect;
+    while at != head {
+        let e = RING + at * ENTRY;
+        at = (at + 1) & 63;
+        if game_anchors::u32_at(ram, e) != KICK || game_anchors::u32_at(ram, e + 0x10) != MOVE_IMAGE
+        {
+            continue;
+        }
+        let half = |o: u32| game_anchors::u16_at(ram, e + o);
+        let (src, dst, size) = (
+            (half(0x14), half(0x16)),
+            (half(0x18), half(0x1A)),
+            (half(0x1C), half(0x1E)),
+        );
+        if dst != (x, y) {
+            continue;
+        }
+        if src.1 == y && size.1 == h && src.0.checked_sub(x) == w.checked_sub(size.0) {
+            left += usize::from(w - size.0);
+        } else if src.0 == x && size.0 == w && src.1.checked_sub(y) == h.checked_sub(size.1) {
+            up += usize::from(h - size.1);
+        }
+    }
+    (left, up)
 }
 
 /// The actor pool's control block: the free stack's top index at `+0x00`,
@@ -2264,9 +2330,108 @@ pub fn retail_part_vm(ram: &[u8]) -> Vec<legaia_engine_core::world::ambient::Amb
                 loops: [0x88u32, 0x8A, 0x8C, 0x8E].map(|o| game_anchors::u16_at(ram, n + o)),
                 field_5c: game_anchors::i16_at(ram, n + 0x5C),
                 pos: [0x14u32, 0x16, 0x18].map(|o| game_anchors::i16_at(ram, n + o)),
+                cell: None,
             })
         })
         .collect()
+}
+
+/// Where the field's actor-pool block lives in RAM (`0x8007C348`), which a
+/// battle's mode-entry prologue parks in VRAM and the field init copies back.
+const ACTOR_POOL_BLOCK: u32 = 0x8007_C348;
+/// The field re-entry word `_DAT_8007B8B8`: the prologue stores `1` when it
+/// parks the pool.
+const FIELD_REENTRY_WORD: u32 = 0x8007_B8B8;
+
+/// [`retail_part_vm`] of the field a battle state will return to: the
+/// battle's mode-entry prologue `FUN_80016230` parks the whole `0x7B0C`-byte
+/// actor-pool block at `0x8007C348` in the VRAM rect `(960, 0, 64, 256)` and
+/// raises the re-entry word to `1`, the battle reseeds the pool for its own
+/// actors, and the field init `FUN_801D6704` copies the block back on the
+/// return, so the field's ambient parts resume where the fight stopped them.
+/// The block is spliced over a copy of the state's RAM and its part ticks
+/// read as a field state's are, with one difference: the battle has pointed
+/// the stager-bundle word `0x8007B8D0` at its own bundle (`0x8009D69C` on
+/// `battle_menu_rugi_barra_retail`, `0x8014BD30` on the field), so each
+/// seed's `record_off` is the record's absolute address, which the child
+/// rebases on the scene's records (`World::rebase_part_vm_seeds`). Empty
+/// when the word is not `1` or no VRAM is at hand.
+/// `battle_menu_rugi_barra_retail` holds sixteen parts there, Rogue's
+/// Tower's record 34 among them, inside its rock hold.
+pub fn retail_stashed_part_vm(
+    ram: &[u8],
+    vram: &[u8],
+) -> Vec<legaia_engine_core::world::ambient::AmbientVmSeed> {
+    let Some(ram) = &stashed_field_ram(ram, vram) else {
+        return Vec::new();
+    };
+    crate::retail_compare_script::actor_nodes(ram)
+        .into_iter()
+        .filter(|&n| {
+            game_anchors::u32_at(ram, n + 0x0C) == PART_TICK
+                && game_anchors::u32_at(ram, n + 0x10) & 0x8 == 0
+        })
+        .map(|n| legaia_engine_core::world::ambient::AmbientVmSeed {
+            record_off: game_anchors::u32_at(ram, n + 0x48),
+            pc: game_anchors::i16_at(ram, n + 0x70),
+            wait_timer: game_anchors::i16_at(ram, n + 0x54),
+            loops: [0x88u32, 0x8A, 0x8C, 0x8E].map(|o| game_anchors::u16_at(ram, n + o)),
+            field_5c: game_anchors::i16_at(ram, n + 0x5C),
+            pos: [0x14u32, 0x16, 0x18].map(|o| game_anchors::i16_at(ram, n + o)),
+            // A mode-3 cycler's levels: the torch rows ease on them.
+            cell: (game_anchors::i16_at(ram, n + 0x5A) == 3).then(|| {
+                let h = |o: u32| game_anchors::i16_at(ram, n + o);
+                legaia_engine_core::world::ambient::AmbientCellSeed {
+                    adds: [h(0x90), h(0x92), h(0x94)],
+                    rates: [h(0x96), h(0x98), h(0x9A)],
+                    white: [h(0x68), h(0x6A)],
+                    gate: h(0x9C),
+                    mode: game_anchors::u16_at(ram, n + 0x9E),
+                }
+            }),
+        })
+        .collect()
+}
+
+/// [`retail_ambient_streams`] of the field a battle state will return to,
+/// read out of the same parked pool: the placements' seats, headings and
+/// motion-stream cursors. The return branch of `FUN_8003AEB0` jumps from
+/// `0x8003B650` past the default-move arena's reset, the ramp pool's and the
+/// placement spawn loop, so every stream resumes where the fight stopped it
+/// (`battle_menu_rugi_barra_retail` holds flat 44 four units into the wait
+/// ahead of cue `0x210`). Empty as [`retail_stashed_part_vm`] is.
+pub fn retail_stashed_streams(ram: &[u8], vram: &[u8]) -> Vec<RetailAmbientStream> {
+    stashed_field_ram(ram, vram)
+        .map(|ram| retail_ambient_streams(&ram))
+        .unwrap_or_default()
+}
+
+/// A battle state's RAM with the field's parked actor-pool block copied back
+/// over it, as the return does; `None` when the re-entry word is not `1` or
+/// no VRAM is at hand.
+fn stashed_field_ram(ram: &[u8], vram: &[u8]) -> Option<Vec<u8>> {
+    use legaia_engine_mode::mode_transition::{ACTOR_POOL_BYTES, ACTOR_POOL_STASH_RECT};
+    if game_anchors::u32_at(ram, FIELD_REENTRY_WORD) != 1 {
+        return None;
+    }
+    let (x, y, w, h) = ACTOR_POOL_STASH_RECT;
+    let (x, y, w, h) = (
+        usize::from(x),
+        usize::from(y),
+        usize::from(w),
+        usize::from(h),
+    );
+    let mut block = Vec::with_capacity(w * h * 2);
+    for row in y..y + h {
+        let at = (row * 1024 + x) * 2;
+        block.extend_from_slice(vram.get(at..at + w * 2)?);
+    }
+    let start = (ACTOR_POOL_BLOCK & 0x1F_FFFF) as usize;
+    let mut spliced = ram.to_vec();
+    spliced
+        .get_mut(start..start + ACTOR_POOL_BYTES)?
+        .copy_from_slice(&block[..ACTOR_POOL_BYTES]);
+    Some(spliced)
 }
 
 /// The live positional sound emitters: [`retail_part_vm`]'s parts whose
@@ -2292,6 +2457,7 @@ pub fn retail_emitters(ram: &[u8]) -> Vec<legaia_engine_core::world::ambient::Am
                     loops: [0x88u32, 0x8A, 0x8C, 0x8E].map(|o| game_anchors::u16_at(ram, n + o)),
                     field_5c: h(0x5C),
                     pos: [h(0x14), h(0x16), h(0x18)],
+                    cell: None,
                 },
                 pos: [h(0x14), h(0x16), h(0x18)],
                 levels: (h(0x90), h(0x92)),

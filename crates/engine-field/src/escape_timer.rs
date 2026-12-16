@@ -40,14 +40,21 @@ pub enum TimerInk {
     Safe = 7,
 }
 
-/// The retail ink logic: `2` at zero, `6` while non-zero and `<= 0x707`,
-/// `7` above `0x707`.
+/// The retail ink logic on the NTSC-U overlay's threshold: `2` at zero, `6`
+/// while non-zero and `<= 0x707`, `7` above `0x707` ([`timer_ink_with`]).
+pub fn timer_ink(remaining: i32) -> TimerInk {
+    timer_ink_with(remaining, &EscapeTimerLimits::NTSC)
+}
+
+/// The retail ink logic on a clock's own threshold
+/// ([`EscapeTimerLimits::safe_from`]): `2` at zero, `6` below the threshold,
+/// `7` from it up. The HUD actor's caller.
 ///
 /// PORT: FUN_801D2EBC
-pub fn timer_ink(remaining: i32) -> TimerInk {
+pub fn timer_ink_with(remaining: i32, limits: &EscapeTimerLimits) -> TimerInk {
     if remaining == 0 {
         TimerInk::Neutral
-    } else if remaining > 0x707 {
+    } else if remaining >= limits.safe_from {
         TimerInk::Safe
     } else {
         TimerInk::Warning
@@ -180,6 +187,43 @@ pub const FIELD_RETURN_PENALTY: i32 = 0x4B0;
 /// itself: `+0x68 >= 0x79` (`slti v0,v0,0x79` at `0x801D3098`).
 pub const EXPIRED_HOLD: i16 = 0x79;
 
+/// The HUD actor's two wall-clock limits, in vsyncs of the clock the game
+/// runs on.
+///
+/// The PAL field overlays rescale both for a 50 Hz vsync where the NTSC-U
+/// one has them for 60 (`slti 0x79` at `0x801D3098` becomes `0x65`, the ink
+/// test's `0x708` at `0x801D30D8` becomes `0x5DC`; `docs/reference/pal-builds.md`
+/// § What a 50 Hz clock changes): two seconds of expired readout and thirty
+/// seconds of safe ink either way. The countdown itself, its flags and its
+/// `% 60` readout stay per vsync on every build.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct EscapeTimerLimits {
+    /// Vsyncs the expired readout holds before the actor kills itself.
+    pub expired_hold: i16,
+    /// The count from which the readout inks safe (`7`).
+    pub safe_from: i32,
+}
+
+impl EscapeTimerLimits {
+    /// The NTSC-U overlay's: [`EXPIRED_HOLD`] and `0x708`.
+    pub const NTSC: Self = Self {
+        expired_hold: EXPIRED_HOLD,
+        safe_from: 0x708,
+    };
+    /// The PAL overlays': `0x65` and `0x5DC`.
+    pub const PAL: Self = Self {
+        expired_hold: 0x65,
+        safe_from: 0x5DC,
+    };
+
+    /// The limits for a session on the PAL console's 50 Hz clock or not. A
+    /// PAL disc on the port's default 60 Hz clock keeps the NTSC-U values,
+    /// which hold the same wall-clock spans at that rate.
+    pub fn for_clock(pal_50hz: bool) -> Self {
+        if pal_50hz { Self::PAL } else { Self::NTSC }
+    }
+}
+
 /// The HUD actor's own phase machine, `+0x54` (`0x801D2FE8..0x801D30B4`).
 ///
 /// `FUN_801D2EBC` is the handler of the HUD actor the timer op spawns, so
@@ -262,6 +306,16 @@ impl EscapeTimerHud {
     /// One pass of the phase machine, after [`EscapeTimer::tick`] has drained
     /// the count this frame. `frame_step` is `DAT_1F800393`.
     pub fn step(&mut self, timer: &mut EscapeTimer, frame_step: u8) -> EscapeTimerHudFrame {
+        self.step_with(timer, frame_step, &EscapeTimerLimits::NTSC)
+    }
+
+    /// [`Self::step`] on a clock's own limits ([`EscapeTimerLimits`]).
+    pub fn step_with(
+        &mut self,
+        timer: &mut EscapeTimer,
+        frame_step: u8,
+        limits: &EscapeTimerLimits,
+    ) -> EscapeTimerHudFrame {
         let mut zeroed = false;
         let mut teardown = false;
         let mut phase2 = false;
@@ -285,7 +339,7 @@ impl EscapeTimerHud {
             timer.remaining = 0;
             zeroed = true;
             self.hold = self.hold.wrapping_add(i16::from(frame_step));
-            teardown = self.hold >= EXPIRED_HOLD;
+            teardown = self.hold >= limits.expired_hold;
         }
         let digits = if zeroed {
             (0, 0, 0)
@@ -294,7 +348,7 @@ impl EscapeTimerHud {
         };
         EscapeTimerHudFrame {
             digits,
-            ink: timer_ink(timer.remaining),
+            ink: timer_ink_with(timer.remaining, limits),
             teardown,
         }
     }
@@ -444,5 +498,25 @@ mod tests {
             }
         }
         assert_eq!(frames, EXPIRED_HOLD as i32);
+    }
+
+    #[test]
+    fn the_pal_clock_takes_the_pal_overlays_limits() {
+        let pal = EscapeTimerLimits::for_clock(true);
+        assert_eq!(pal, EscapeTimerLimits::PAL);
+        assert_eq!(EscapeTimerLimits::for_clock(false), EscapeTimerLimits::NTSC);
+        assert_eq!(timer_ink_with(0x5DB, &pal), TimerInk::Warning);
+        assert_eq!(timer_ink_with(0x5DC, &pal), TimerInk::Safe);
+        assert_eq!(timer_ink(0x707), TimerInk::Warning);
+        assert_eq!(timer_ink(0x708), TimerInk::Safe);
+        // The expired hold runs 0x65 vsyncs on the PAL clock.
+        let mut timer = EscapeTimer::default();
+        let mut hud = EscapeTimerHud::default();
+        let mut vsyncs = 0;
+        while !hud.step_with(&mut timer, 1, &pal).teardown {
+            vsyncs += 1;
+            assert!(vsyncs < 0x200);
+        }
+        assert_eq!(vsyncs, 0x65);
     }
 }

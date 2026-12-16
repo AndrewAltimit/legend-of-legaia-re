@@ -1,7 +1,7 @@
 <header class="page-header">
   <div class="breadcrumb"><a href="../index.html">home</a> &middot; <a href="index.html">tooling</a> &middot; pixel reasons</div>
   <h1>The register of pixel reasons</h1>
-  <p class="lede">A frame of the port matches retail when every pixel is the same 15-bit colour. Below that, the question is why each differing pixel differs. This register answers it pixel by pixel, and reports the share that has an answer.</p>
+  <p class="lede">A frame of the port matches retail when every pixel is the same 15-bit colour. This register records why each remaining pixel differs, and reports the share of them that is explained.</p>
 </header>
 
 <section class="doc-section" id="at-a-glance" data-doc="contents">
@@ -83,8 +83,8 @@ target/ot-soft ram.bin vram.bin 0 out/r0      # out/r0.fb, .own, .prev, .cnt, .p
   <p>Packets that pair on their corners and differ in colour are an input the port fed the rasteriser, whatever rule then drew them. Three one-step residues under blended layers read that way: a fading column one vsync up its ramp, a fire bowl seated a pass late, and a starfield on another alpha.</p>
 </section>
 
-<section class="doc-section" id="stale" data-doc="when-a-claim-goes-stale">
-  <h2>When a claim goes stale</h2>
+<section class="doc-section" id="stale" data-doc="outdated-claims">
+  <h2>Outdated claims</h2>
   <p>Each check compares a claim's hash with the fresh frame:</p>
   <div class="table-wrap"><table>
     <thead><tr><th>Verdict</th><th>Meaning</th><th>Check</th></tr></thead>
@@ -97,8 +97,8 @@ target/ot-soft ram.bin vram.bin 0 out/r0      # out/r0.fb, .own, .prev, .cnt, .p
   <p>A change elsewhere in the same still leaves a claim alone, unless the claim is on every differing pixel. A stale claim is measured again, or dropped, which puts its pixels back among the unexplained.</p>
 </section>
 
-<section class="doc-section" id="checks" data-doc="what-is-checked">
-  <h2>What is checked</h2>
+<section class="doc-section" id="checks" data-doc="checks">
+  <h2>Checks</h2>
   <p><strong>The full gate</strong> reads the output of the stills and the strict films. It fails on a stale claim, and on a set whose share fell while its unexplained pixels rose. The second condition matters: fixing a cause that was in the register lowers the share and is no loss.</p>
   <p><strong>Automated runs</strong> have no disc, so they hold the committed files to each other:</p>
   <ul class="bullets">
@@ -110,8 +110,8 @@ target/ot-soft ram.bin vram.bin 0 out/r0      # out/r0.fb, .own, .prev, .cnt, .p
   <p>The <a href="ratchet-integrity.html#loosening">loosening gate</a> holds each set's count of unexplained pixels. A bless keeps a floor the check passed, so only a rise the check failed moves the count, and that needs a ledger entry.</p>
 </section>
 
-<section class="doc-section" id="limits" data-doc="what-it-cannot-see">
-  <h2>What it cannot see</h2>
+<section class="doc-section" id="limits" data-doc="limits">
+  <h2>Limits</h2>
   <aside class="callout callout-limit">
     <p class="callout-title">Whether the reason is right</p>
     <p>The tool proves that a correction makes pixels retail's, not that the sentence beside it is true. That is what the evidence is for.</p>

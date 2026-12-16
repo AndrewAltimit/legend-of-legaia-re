@@ -520,12 +520,17 @@ int gteMvmva(ivec3 r, ivec3 v) {
   return hi.x + hi.y + hi.z + ((lo.x + lo.y + lo.z) >> 12);
 }
 
-/* Whether an eye-space row holds a whole register pair and the corner is a
- * whole vertex: engine-render's gte_whole_registers. */
+/* Whether an eye-space row holds whole q3.12 entries and the corner is a
+ * whole vertex: engine-render's gte_whole_row. */
+bool gteWholeRow(vec4 row, vec3 v) {
+  vec3 q = row.xyz * 4096.0;
+  return all(lessThan(abs(q - round(q)), vec3(0.03))) && all(lessThan(abs(v - round(v)), vec3(0.002)));
+}
+
+/* Whether the row's translation is a whole register too, under a frame that
+ * stages the registers themselves: engine-render's gte_whole_registers. */
 bool gteWholeRegisters(vec4 row, vec3 v) {
-  if (u_gte_focus.w < 0.5) return false;
-  vec4 q = vec4(row.xyz * 4096.0, row.w);
-  return all(lessThan(abs(q - round(q)), vec4(0.03))) && all(lessThan(abs(v - round(v)), vec3(0.002)));
+  return u_gte_focus.w >= 0.5 && abs(row.w - round(row.w)) < 0.03 && gteWholeRow(row, v);
 }
 
 vec3 gteEyePoint(mat4 m, vec3 v, bool ground) {
@@ -552,10 +557,19 @@ vec3 gteEyePoint(mat4 m, vec3 v, bool ground) {
     vec4 g = vec4(v, 1.0);
     return floor(vec3(dot(rx, g), dot(ry, g), dot(rz, g)) + GTE_FLOAT_SLACK);
   }
+  vec3 t = floor(vec3(rx.w, ry.w, rz.w) + GTE_FLOAT_SLACK);
+  /* A draw under the camera's own rotation (the battle's ground grid and
+   * backdrop): the product in integers, as engine-render's gte_eye_point. */
+  if (gteWholeRow(rx, v) && gteWholeRow(ry, v) && gteWholeRow(rz, v)) {
+    ivec3 c = ivec3(round(v));
+    return t + vec3(ivec3(
+      gteMvmva(ivec3(round(rx.xyz * 4096.0)), c),
+      gteMvmva(ivec3(round(ry.xyz * 4096.0)), c),
+      gteMvmva(ivec3(round(rz.xyz * 4096.0)), c)));
+  }
   vec3 r0 = floor(rx.xyz * 4096.0 + GTE_MATRIX_SLACK) / 4096.0;
   vec3 r1 = floor(ry.xyz * 4096.0 + GTE_MATRIX_SLACK) / 4096.0;
   vec3 r2 = floor(rz.xyz * 4096.0 + GTE_MATRIX_SLACK) / 4096.0;
-  vec3 t = floor(vec3(rx.w, ry.w, rz.w) + GTE_FLOAT_SLACK);
   return floor(vec3(dot(r0, v), dot(r1, v), dot(r2, v)) + GTE_FLOAT_SLACK) + t;
 }
 
@@ -1043,7 +1057,7 @@ out float v_fog_t;     /* distance-haze IR0 / 0x1000 (0..1) */
 out float v_view_z;    /* perspective view depth (clip w) for the depth cue */
 out float v_depth_w;   /* the w the log-depth write keys on */
 /* 1 on a sloped far-bucket field ground cell (fieldFarBucket), 2 on a flat
- * one (fieldFlatFarBucket), else 0. */
+ * one (fieldFlatFarBucket), 3 on either in a frame drawn by entry, else 0. */
 flat out float v_far_bucket;
 out vec3 v_normal;     /* object-space smoothed normal (dynamic light only) */
 out vec3 v_obj_pos;    /* object-space position: the facet-normal fallback */
@@ -1053,7 +1067,9 @@ uniform vec3 u_cue_far;
 uniform vec4 u_grade;
 uniform vec4 u_palette;
 /* The primitive's corners in whole stage pixels, packet order, and how many
- * there are (PSX_INTERP_GLSL); 0 off the native target. */
+ * there are (PSX_INTERP_GLSL); 0 off the native target, and 5 for a
+ * walk-ground cell (engine-render's PRIM_GROUND_CELL): four corners in its
+ * emitter's order, which is not the order the corner record lists them in. */
 flat out vec4 v_corner_x;
 flat out vec4 v_corner_y;
 flat out int v_prim_n;
@@ -1065,6 +1081,32 @@ flat out int v_wound;
 /* The fragment stage's NCLIP word (see there), read here for the overworld's
  * unbent winding. */
 uniform int u_nclip_cull;
+/* A clean battle frame's effects over the stage (webgl-stage-keys.js): 0 off, 1
+ * the stage's key pass, 2 an effect draw linked at its corners' mean, 3 one
+ * linked at its farthest corner (DRAW_ORDER_FAR_CORNER). */
+uniform int u_stage_link;
+/* The w the primitive links at, and its corners' clip w beside their clip x
+ * and y in v_corner_x / v_corner_y, which a clean frame leaves unused
+ * (v_prim_n is 0). */
+flat out float v_stage_link_w;
+flat out vec4 v_corner_w;
+
+/* engine-render's stage_link_depth, as a w. */
+void stageLink(mat4 m, float own_w) {
+  v_stage_link_w = own_w;
+  if (a_prim_c0.w < 2.5) return;
+  vec4 c0 = m * vec4(a_prim_c0.xyz, 1.0);
+  vec4 c1 = m * vec4(a_prim_c1, 1.0);
+  vec4 c2 = m * vec4(a_prim_c2, 1.0);
+  bool quad = a_prim_c0.w > 3.5;
+  vec4 c3 = quad ? m * vec4(a_prim_c3, 1.0) : c2;
+  v_corner_x = vec4(c0.x, c1.x, c2.x, c3.x);
+  v_corner_y = vec4(c0.y, c1.y, c2.y, c3.y);
+  v_corner_w = vec4(c0.w, c1.w, c2.w, c3.w);
+  vec4 z = max(v_corner_w, 0.0);
+  v_stage_link_w = quad ? (z.x + z.y + z.z + z.w) / 4.0 : (z.x + z.y + z.z) / 3.0;
+  if (u_stage_link == 3) v_stage_link_w = max(max(z.x, z.y), max(z.z, z.w));
+}
 
 /* One corner where the GTE put it, before the overworld bend, as clip xy / w
  * (snapped in PSX mode); z < 0 for one with no screen position. engine-render's
@@ -1168,13 +1210,20 @@ void primCornerStage(mat4 m, bool ground) {
   if (min(min(a.z, b.z), min(c.z, d.z)) < 0.0) return;
   v_corner_x = vec4(a.x, b.x, c.x, d.x);
   v_corner_y = vec4(a.y, b.y, c.y, d.y);
-  v_prim_n = n;
+  v_prim_n = ground ? 5 : n;
 }
 
 /* Which corner of its primitive record the vertex is, one-hot - the twin of
  * engine-render's prim_corner_weight. A vertex with no single owner (or an
  * unbound record) weighs all ones, which no texel-row clamp moves. */
 vec4 primCornerWeight() {
+  /* The walk ground binds no corner record; its flat reference holds the
+   * cell's corners, which tell a folded cell's halves apart (fragmentTri). */
+  if (a_prim_c0.w < 2.5 && a_ground_ref_xz.xyz != vec3(0.0)) {
+    bool hx = a_position.x > 0.5 * (a_ground_ref_xz.x + a_ground_ref_xz.z);
+    bool hz = a_position.z > 0.5 * (a_ground_ref_xz.y + a_ground_ref_xz.w);
+    return vec4(!hx && !hz, hx && !hz, !hx && hz, hx && hz);
+  }
   if (a_prim_c0.w < 2.5) return vec4(1.0);
   if (a_position == a_prim_c0.xyz) return vec4(1.0, 0.0, 0.0, 0.0);
   if (a_position == a_prim_c1) return vec4(0.0, 1.0, 0.0, 0.0);
@@ -1343,6 +1392,12 @@ void main() {
   if (flatW <= 0.0 && a_ground_ref_xz == vec4(0.0)) flatW = primMeanW(drawMvp, gl_Position.w);
   v_depth_w = flatW > 0.0 ? flatW : gl_Position.w;
   if (seatedCorner && flatW <= 0.0) v_depth_w = 1.0;
+  /* A PSX-mode primitive linked at its mean takes that depth whole, so no
+   * near plane trims it: engine-render's prim_mean_depth writes it over every
+   * corner's z. The fragment writes it here (v_depth_w); a corner nearer than
+   * the plane only has to stay inside the volume. */
+  if (flatW > 0.0 && u_psx.z >= 0.5 && gl_Position.w > 0.0)
+    gl_Position.z = max(gl_Position.z, -gl_Position.w);
   /* Off retail's vantage a bucketed cell is depth-tested as the level floor a
    * few units beyond it (fieldDroppedFloorScale); a plane is affine in 1/w on
    * screen, so the per-corner depth interpolates it exactly. */
@@ -1362,8 +1417,12 @@ void main() {
   }
   v_far_bucket = fieldFarBucket(a_ground_ref_xz) ? 1.0
     : (fieldFlatFarBucket(a_ground_ref_xz) ? 2.0 : 0.0);
+  if (v_far_bucket > 0.5 && u_gte_sat.z > 0.0) v_far_bucket = 3.0;
   v_normal = a_normal;
   v_obj_pos = a_position;
+  v_stage_link_w = 0.0;
+  v_corner_w = vec4(0.0);
+  if (u_stage_link != 0) stageLink(drawMvp, gl_Position.w);
 }
 `;
 
@@ -1603,6 +1662,65 @@ vec4 gbuf_word() {
   return vec4(n, w);
 }
 
+/* The stage's key pass (u_gbuf 2) and the effect draws that read it
+ * (u_stage_link 2 / 3), engine-render's stage_key_word and fx_depth. */
+uniform int u_stage_link;
+uniform highp sampler2D u_stage_keys;
+/* World down as a clip-space direction (x, y, w). */
+uniform vec3 u_stage_down;
+flat in float v_stage_link_w;
+flat in vec4 v_corner_w;
+/* A key texel is the stage's surface at a pixel: x its depth w (0 = no
+ * stage), y the w its primitive links at, zw the first two words of its plane
+ * k . p = 1 over clip-space points p = (x, y, w), or STAGE_FLOOR twice. */
+/* A stage surface is a floor where it faces up to the eye within 45 degrees
+ * of level. */
+const float STAGE_FLOOR_SLOPE = 0.7071;
+/* In place of a surface's plane: it is a floor. */
+const float STAGE_FLOOR = 1.0e20;
+/* The frame's normalised device x and y at this fragment. */
+vec2 stage_ndc() {
+  return (fragCoord().xy - u_gbuf_view.xy) / u_gbuf_view.zw * 2.0 - 1.0;
+}
+
+/* The surface under the pixel from its clip-space point p = (x, y, w) and its
+ * mesh-space point o by their screen derivatives, down the world's down as a
+ * clip-space direction. The eye is the clip-space origin, so k points away
+ * from it and a floor seen from above has it downward; the slope is the
+ * mesh's own, whose model only turns about Y. */
+vec4 stage_key(vec3 p, vec3 p_dx, vec3 p_dy, vec3 o_dx, vec3 o_dy, vec3 down, float w, float link_w) {
+  vec3 n = cross(p_dx, p_dy);
+  vec3 k = n / dot(n, p);
+  vec3 o = cross(o_dx, o_dy);
+  if (dot(k, down) > 0.0 && abs(o.y) > STAGE_FLOOR_SLOPE * length(o))
+    return vec4(w, link_w, STAGE_FLOOR, STAGE_FLOOR);
+  return vec4(w, link_w, k.xy);
+}
+
+/* Ahead of any discard, as gbuf_word is. */
+vec4 stage_key_word() {
+  float w = 1.0 / max(gl_FragCoord.w, 1e-8);
+  vec3 p = vec3(stage_ndc() * w, w);
+  return stage_key(p, dFdx(p), dFdy(p), dFdx(v_obj_pos), dFdy(v_obj_pos), u_stage_down,
+    v_depth_w, v_stage_link_w);
+}
+
+/* The depth w an effect fragment tests at: its own, or just in front of the
+ * stage's surface where that surface hides it, retail links the fragment's
+ * primitive in front of the surface's, and the surface is a floor or the
+ * primitive reaches through it - one wholly behind a wall stays behind it. */
+float stage_fx_w(float own_w) {
+  vec4 s = texelFetch(u_stage_keys, ivec2(gl_FragCoord.xy), 0);
+  if (s.x <= 0.0 || s.x >= own_w || v_stage_link_w > s.y) return own_w;
+  if (s.z < STAGE_FLOOR) {
+    vec3 k = vec3(s.zw, 1.0 / s.x - dot(s.zw, stage_ndc()));
+    vec4 side = k.x * v_corner_x + k.y * v_corner_y + k.z * v_corner_w;
+    if (min(min(side.x, side.y), min(side.z, side.w)) > 1.001) return own_w;
+  }
+  /* A sliver of its own depth keeps the lifted fragments in their order. */
+  return s.x * (1.0 - 4.0e-5 - 2.0e-4 * s.x / own_w);
+}
+
 /* Every colour exit of main(): the colour, or the G-buffer word in the
  * pre-pass. */
 void emit(vec4 c) {
@@ -1688,6 +1806,38 @@ bool quadFolded() {
   float a = (x.y - x.x) * (y.z - y.x) - (x.z - x.x) * (y.y - y.x);
   float b = (x.w - x.y) * (y.z - y.y) - (x.z - x.y) * (y.w - y.y);
   return a * b < 0.0;
+}
+
+/* The packet's triangle a fragment is drawn for - the console arm of
+ * engine-render's fragment_tri. A folded quad's halves lie on one side of their
+ * shared edge and overlap, so no side test tells them apart: a fragment takes
+ * the half its host triangle is. The host triangle's corner weights hold a zero
+ * for the corner it lacks; a ground cell's record lists its corners in another
+ * order, its first and last in the same places. */
+PrimTri fragmentTri(vec2 host) {
+  if (!quadFolded()) return primTriAt(host);
+  ivec4 x = ivec4(v_corner_x), y = ivec4(v_corner_y);
+  if (v_prim_bary.x == 0.0 && v_prim_bary.w != 0.0) return PrimTri(x.yzw, y.yzw);
+  return PrimTri(x.xyz, y.xyz);
+}
+
+/* Twice the signed area of the screen triangle a b c (engine-render's
+ * quad_turn). */
+float quadTurn(vec2 a, vec2 b, vec2 c) {
+  return (b.x - a.x) * (c.y - a.y) - (b.y - a.y) * (c.x - a.x);
+}
+
+/* Whether a folded walk-ground cell's second half covers this fragment of its
+ * first (engine-render's folded_cell_covered): the console draws the halves in
+ * turn, so the second is on top, where the depth test keeps the first of two
+ * equal links. The second half's own edges are the host fill rule's. */
+bool foldedCellCovered(vec2 host) {
+  if (u_psx.z < 1.5 || v_prim_n != 5 || v_prim_bary.w != 0.0 || !quadFolded()) return false;
+  vec2 a = vec2(v_corner_x.y, v_corner_y.y);
+  vec2 b = vec2(v_corner_x.w, v_corner_y.w);
+  vec2 c = vec2(v_corner_x.z, v_corner_y.z);
+  vec3 e = vec3(quadTurn(a, b, host), quadTurn(b, c, host), quadTurn(c, a, host));
+  return all(greaterThan(e, vec3(0.0))) || all(lessThan(e, vec3(0.0)));
 }
 
 /* v at the pixel (bytes), dx / dy its steps per stage column and row. */
@@ -2241,7 +2391,7 @@ void main() {
     v_prim_bary = taa_unjittered(v_prim_bary, bary_dx, bary_dy * fy, u_taa_jitter);
   }
   vec2 uv_raw = v_uv;
-  if (u_gbuf != 0) g_word = gbuf_word();
+  if (u_gbuf != 0) g_word = u_gbuf == 2 ? stage_key_word() : gbuf_word();
   v_uv = psxSampleUv(v_uv, uv_dy, v_prim_bary, bary_dy);
   v_flat_rgba = v_flat_rgba_pw / v_affine_w;
   /* The Gouraud colour at the pixel, not at the tie nudge's sub-row. */
@@ -2254,7 +2404,7 @@ void main() {
      * except in a flipped pass. */
     float down = u_flip_y != 0 ? 1.0 : -1.0;
     vec2 host = primHostPoint();
-    PrimTri tri = primTriAt(host);
+    PrimTri tri = fragmentTri(host);
     if (u_tex_filter == 0) {
       v_uv = vec2(float(gpuInterp(tri, uv_raw.x, uv_dx.x, uv_dy.x * down, host) & 255),
                   float(gpuInterp(tri, uv_raw.y, uv_dx.y, uv_dy.y * down, host) & 255)) + 0.5;
@@ -2272,12 +2422,18 @@ void main() {
     if (ey < u_eclip_b.x || ey > u_eclip_b.y) discard;
   }
   float far_bucket_depth = u_log_depth_on != 0 ? logDepthOfW(v_depth_w) : gl_FragCoord.z;
+  if (u_stage_link > 1 && u_log_depth_on != 0) far_bucket_depth = logDepthOfW(stage_fx_w(v_depth_w));
   /* A sloped far-bucket field ground cell draws under everything, as
    * retail's far bucket does: its depth goes into the thin slice in front of
    * the clear value, keeping its own per-pixel order inside the slice
    * (FIELD_FAR_BUCKET_DEPTH_SCALE in engine-render - same scale, mirrored for
    * this page's forward depth). */
-  if (v_far_bucket > 0.5) far_bucket_depth = 1.0 - (1.0 - far_bucket_depth) * 0.001;
+  if (v_far_bucket > 2.5) {
+    /* A frame drawn by entry: the bucket's cells share one depth, and the
+     * grid's mesh runs in the emitter's order, whose first cell is the one on
+     * top (engine-render's field_far_bucket_depth). */
+    far_bucket_depth = 1.0 - 2.0e-6;
+  } else if (v_far_bucket > 0.5) far_bucket_depth = 1.0 - (1.0 - far_bucket_depth) * 0.001;
   /* A whole draw the page marks far-bucket (u_far_slice: the battle ground
    * grid, which retail links into one far ordering-table entry) sits on one
    * depth just in front of the clear, behind everything else on the frame
@@ -2300,6 +2456,7 @@ void main() {
    * front) copy is the BACK-facing one, which is exactly what u_pair_front
    * encodes - so the rejected half is gl_FrontFacing. */
   if (u_nclip_cull >= 2 && v_wound != 1 && frontFacing() && !quadFolded()) discard;
+  if (u_semi_pass != 1 && foldedCellCovered(primHostPoint())) discard;
   /* Camera-occlusion fade: screen-door discard of fragments between the
    * camera and the player. Placed before the untextured early-return so
    * both prim families fade; identity while u_occl_focus.w is zero; actor

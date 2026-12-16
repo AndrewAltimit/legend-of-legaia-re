@@ -252,6 +252,15 @@ impl<'a> BattleActionHost for BattleHostImpl<'a> {
             a.move_state.world_z = z;
         }
     }
+    fn note_swing_drift(&mut self, slot: u8, dx: i16, dz: i16) {
+        let frame = Some(self.world.battle_frame_id());
+        let battle = &mut self.world.battle;
+        if battle.drift_frame != frame {
+            battle.drift_frame = frame;
+            battle.drift_nudges.clear();
+        }
+        battle.drift_nudges.push((usize::from(slot), dx, dz));
+    }
     /// The seat (anchor) pair `+0x3C`/`+0x40` - `BattleActor::seat`, seeded
     /// by the first locomotion tick and cleared at battle teardown. Falls
     /// back to the live pair for a not-yet-seeded slot.

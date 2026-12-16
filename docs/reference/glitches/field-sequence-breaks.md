@@ -26,7 +26,7 @@ Shared terms:
 **Status:** explained
 
 **Reported as:** when the notice that the Incense has worn off appears on the step that would have
-entered a cutscene trigger or loading zone, the notice wins and the trigger never fires (community
+entered a cutscene trigger or loading zone, the notice appears and the trigger never fires (community
 report).
 
 The trigger code never looks at the Incense. What the two share is the **movement lock**, the bit
@@ -41,10 +41,10 @@ still moves that frame.
 If that move crosses onto a trigger tile, the trigger compare finds a new tile and a locked player.
 Its rule for that case is to write the new tile down as handled and do nothing else. Once the
 notice is dismissed the player is standing on the trigger tile, and only a fresh crossing fires a
-trigger. The trigger is spent without running, and the player walks on.
+trigger. The trigger is used up without running, and the player walks on.
 
-Incense is simply the one way a player can raise the lock on a chosen frame of free walking. The
-window drains by time spent moving, which is why a fixed walking route reproduces the skip.
+Incense is the one way a player can raise the lock on a chosen frame of free walking. The window
+drains by time spent moving, which is why a fixed walking route reproduces the skip.
 
 ### Mechanism
 
@@ -228,17 +228,16 @@ Transfer and name the categories that use it "New Game+" (community report).
 games ship. The only thing that transfers is the remaining Incense steps. The name stuck because the
 trick splits the speedrun categories: a run that starts with Incense already burning skips the early
 random battles, and it also has the [trigger bypass](#incense-trigger-bypass) available from the
-first minutes, long before the item can be bought, so the route looks completely different from a
-run without it.
+first minutes, long before the item can be bought, so the route differs from that of a run without it.
 
 The window is a single number kept in the game program's own memory rather than in the block that
 gets saved to the memory card. Loading a file does not restore it and starting a new game does not
 clear it, so whatever was left keeps draining as the party walks. Only a reset or power cycle,
 which reloads the program, returns it to zero.
 
-Two consequences follow. Saving, using Incense and reloading keeps both the effect and the item.
-And because the wear-off notice still appears, the trigger bypass above becomes available in a
-file that owns no Incense.
+Two consequences follow. Saving, using Incense and reloading keeps both the effect and the item. And
+because the wear-off notice still appears, the trigger bypass above becomes available in a file that
+has no Incense.
 
 ### Mechanism
 
@@ -306,11 +305,11 @@ exact spot beside one guard, and one press of the interact button opens the door
 report; the method is shown in
 [this community video](https://www.youtube.com/shorts/z5rk_CL5H9Q)).
 
-Nothing gets past the guards. The door has no lock of its own while they stand there; the guards
-are the lock. Standing beside one of them, a single press of the interact button reaches a point
-that is inside the guard's talk box and the door's box at the same time. The guard makes the press
-count as a talk; the door, which comes later in the game's list of actors, is the one that receives
-it. The door opens and its own script walks the party through.
+The party does not walk past the guards. The door has no lock of its own while they stand there, so
+anything that reaches the door opens it. Standing beside one of them, a single press of the interact
+button reaches a point that is inside the guard's talk box and the door's box at the same time. The
+guard makes the press count as a talk; the door, which comes later in the game's list of actors, is
+the one that receives it. The door opens and its own script walks the party through.
 
 The spot is narrow. Along the outer side of each guard there is a strip about eight units wide
 where he does not stop a player walking up. Stand in that strip level with the guard, face
@@ -545,16 +544,17 @@ guard, and the scene changes to `jagaroom` about 77 vsyncs later. Repeat from `z
 **Reported as:** in Nivora Ravine, where the Door of Light is greyed out, standing on the glowing
 crest on Noa's route makes it usable (community report).
 
-The crest does nothing to the Door. It stands inside a small rectangle of the map that is marked
-"Door of Light allowed", surrounded by tunnels that are marked "not allowed".
+The Door works there because of where the crest stands: inside a small rectangle of the map that is
+marked "Door of Light allowed", surrounded by tunnels that are marked "not allowed". The crest
+itself has no effect on it.
 
 Every dungeon map is divided into rectangles that set the random encounters for that area. Each
 rectangle also carries one bit saying whether a Door of Light may be used there. Every time the
 player steps onto a new tile the game finds the first rectangle that contains it and copies that
 bit into a flag; the item menu greys the Door when the flag says no.
 
-In Nivora the tunnel rectangles say no. A nine-by-nine box over the ravine's two-level crossing
-says yes, and it comes earlier in the list, so it wins wherever it overlaps. The crest sits on the
+In Nivora the tunnel rectangles say no. A nine-by-nine box over the ravine's two-level crossing says
+yes, and it comes earlier in the list, so it applies wherever the two overlap. The crest sits on the
 east edge of that box. Step onto it and the flag flips; step one tile further east and it flips
 back.
 
@@ -685,11 +685,11 @@ breakpoint at `0x801DA0C8` stops on the clear, with `s2` pointing at the matched
 **Reported as:** after Mei measures Vahn for his hunting clothes, the hunters never come back and
 the story cannot go on (a player of the port; the order of events below is what produces it).
 
-On the morning before the hunt, Rim Elm (`town01`) waits on three beats in order: Mei finds Vahn at
-the Genesis Tree, Mei measures him at home, and Tetsu spars with him. The hunters' return
-(`P2[6]`) starts only from Tetsu's talk, when the player answers "Nothing in particular" after a
-spar that counted. Nothing stops the player from finding Tetsu and asking to practise between the
-first beat and the second, and a spar fought then never counts.
+On the morning before the hunt, Rim Elm (`town01`) waits on three events in order: Mei finds Vahn at
+the Genesis Tree, Mei measures him at home, and Tetsu spars with him. The hunters' return (`P2[6]`)
+starts only from Tetsu's talk, when the player answers "Nothing in particular" after a spar that
+counted. Nothing stops the player from finding Tetsu and asking to practise between the first event
+and the second, and a spar fought then never counts.
 
 | Step | Script (`town01`, `P1[10]` unless named) | Flag |
 |---|---|---|

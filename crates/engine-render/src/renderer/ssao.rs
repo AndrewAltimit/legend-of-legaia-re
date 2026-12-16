@@ -791,6 +791,28 @@ pub(crate) fn ssao_gate(on: bool, camera: Option<Mat4>) -> Option<[f32; 3]> {
     (!k.contains(&0.0)).then_some(k)
 }
 
+/// The contact-shadow word (`legaia_render_kernels::ssao::contact_light`)
+/// under the staged scene camera. Every camera a host stages here takes
+/// retail's Y-down points: the field, world-map, scripted and debug cameras
+/// post-multiply the window's world flip, and a battle's is composed with
+/// the battle stage model. (The browser play page keeps a Y-up field frame
+/// and passes that to the kernel itself.)
+pub fn contact_key_light(
+    params: &SsaoParams,
+    camera: &Mat4,
+    mood: &legaia_render_kernels::scene_lighting::LightingMood,
+    enhanced: bool,
+) -> [f32; 4] {
+    legaia_render_kernels::ssao::contact_light(
+        params,
+        &camera.to_cols_array(),
+        mood.key_dir,
+        mood.key_rgb,
+        true,
+        enhanced,
+    )
+}
+
 impl Renderer {
     /// Toggle the **SSAO enhancement** (see the module docs). Off by default,
     /// and off draws the frame exactly as without the feature. The play
@@ -806,18 +828,10 @@ impl Renderer {
 
     /// Stage this frame's scene camera (world to clip, before the reversed-Z
     /// remap) for SSAO's view-space reconstruction; `None` leaves the pass
-    /// inert for the frame. Held until the next call.
+    /// inert for the frame. Held until the next call. It takes retail's
+    /// Y-down points ([`contact_key_light`]).
     pub fn set_ssao_camera(&self, world_to_clip: Option<Mat4>) {
         self.ssao_camera.set(world_to_clip);
-    }
-
-    /// Which frame the staged SSAO camera takes points in: `false` (the
-    /// default) the Y-up render frame the field and world-map cameras use,
-    /// `true` retail's Y-down one (a battle camera composed with the battle
-    /// stage model). Only the contact-shadow march reads it, to aim at the
-    /// mood's key light (`legaia_render_kernels::ssao::contact_light`).
-    pub fn set_ssao_camera_y_down(&self, y_down: bool) {
-        self.ssao_camera_y_down.set(y_down);
     }
 
     /// Replace the SSAO response (the shared defaults otherwise).
@@ -852,14 +866,7 @@ impl Renderer {
         let [p0, p1, p2, p3] = legaia_render_kernels::ssao::shader_words(&params);
         let mood = self.lighting_mood.get();
         let light = self.ssao_camera.get().map_or([0.0; 4], |cam| {
-            legaia_render_kernels::ssao::contact_light(
-                &params,
-                &cam.to_cols_array(),
-                mood.key_dir,
-                mood.key_rgb,
-                self.ssao_camera_y_down.get(),
-                self.dyn_lighting.get(),
-            )
+            contact_key_light(&params, &cam, &mood, self.dyn_lighting.get())
         });
         let base = SsaoFrameUniform {
             view_k: [k[0], k[1], k[2], 0.0],

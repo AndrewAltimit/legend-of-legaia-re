@@ -101,14 +101,14 @@ pub(crate) type PosedPropFrames = (
 
 pub(super) use legaia_engine_session::battle_vram::BattleMemberFace;
 
-/// Windowed in-flow cutscene playback state: the decoded STR frames the
+/// Windowed in-flow cutscene playback state: the STR frames the
 /// field VM's FMV-trigger op resolved to, plus the current frame cursor and
 /// the live GPU upload. Held on [`PlayWindowApp`] while the world sits in
 /// [`SceneMode::Cutscene`]; the world resumes (`finish_cutscene`) once the
 /// frames drain. Paced to the stream's detected frame rate (wall-clock gated),
 /// like [`StrPlayerApp`], so the movie isn't tied to the display refresh rate.
 pub(super) struct WindowedCutscene {
-    pub(super) frames: Vec<psx_mdec::VideoFrame>,
+    pub(super) frames: crate::cutscene_av::MovieFrames,
     pub(super) idx: usize,
     pub(super) uploaded: Option<legaia_engine_render::UploadedTexture>,
     /// Wall-clock duration to hold each frame (from `StrTiming::frame_period`).
@@ -642,6 +642,15 @@ pub(super) struct PlayWindowApp {
     /// The pose and GTE-state buffers a redraw's body placement reuses
     /// (`ExactScratch`), so a re-placed body allocates nothing.
     pub(super) exact_scratch: std::cell::RefCell<super::event_handler::ExactScratch>,
+    /// The battle bodies' masked TMDs (`MaskedTmdMemo`), so a posed body
+    /// does not clone its TMD every frame to hide the objects it does not draw.
+    pub(super) masked_tmds: std::cell::RefCell<super::event_handler::MaskedTmdMemo>,
+    /// Each morphing env-pack TMD's staged copy, keyed by its source TMD's
+    /// object list and bytes (address and length): a morph rebuild restages
+    /// the vertices in place rather than cloning the TMD every frame.
+    /// Cleared with the scene's TMDs.
+    pub(super) morph_tmd_scratch:
+        std::cell::RefCell<std::collections::HashMap<[usize; 4], legaia_tmd::Tmd>>,
     /// Memoised posed NPC meshes, keyed by `(placement slot, clip frame)`.
     ///
     /// An NPC's clip is a short **loop** over a fixed set of poses, so the
@@ -977,7 +986,9 @@ pub(super) struct PlayWindowApp {
     /// textured prims; leaving them out punches holes in the arena shell.
     /// `None` when the stage shell has no untextured prims.
     pub(super) battle_stage_color_mesh: Option<usize>,
-    /// Mesh index of the backdrop's drawn slot 1, one copy
+    /// Mesh index of the backdrop's drawn slot 1 under copy A, copy B's the
+    /// next one: one geometry, each copy's primitives at their own places in
+    /// the link walk
     /// (`SceneHost::battle_stage_layers`): the object the backdrop draw
     /// turns about Y every frame - on a stage that keeps object 1, the
     /// horizon mist ribbon. Drawn twice a frame, once per backdrop copy,
@@ -1098,6 +1109,9 @@ pub(super) struct PlayWindowApp {
     /// (`--screenshot-every`) captures. Advanced by `every` on each capture;
     /// unused when no sweep is configured.
     pub(super) sweep_next_tick: u64,
+    /// The sweep's further view being drawn
+    /// ([`super::ScreenshotSweep::aspects`]), for that draw alone.
+    pub(super) sweep_view: Option<super::SweepView>,
     /// Rolling battle-event log surfaced in the HUD. Each tick drains
     /// `World::pending_battle_events` and folds the most recent N entries
     /// into this ring buffer (`ApplyArtStrike` events also get applied to
@@ -1183,6 +1197,10 @@ pub(super) struct PlayWindowApp {
     /// Start in PSX-faithful rasterisation (`--psx-render` or
     /// `LEGAIA_PSX_RENDER=1`), applied to the renderer once it opens.
     pub(super) psx_render: bool,
+    /// The look the scene's uploaded meshes were built for (`psx_render` at
+    /// their upload): a mesh of the PlayStation look keeps its coplanar
+    /// primitives in place (`legaia_tmd::mesh::set_coplanar_nudge`).
+    pub(super) scene_meshes_psx: bool,
     /// `--fullscreen` / `--windowed` / `--window-scale`, over the persisted
     /// `OptionsState::fullscreen` / `window_scale` ([`Self::window_setup`]).
     pub(super) window_launch: crate::window::WindowLaunch,

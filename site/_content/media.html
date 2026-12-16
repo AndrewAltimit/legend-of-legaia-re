@@ -113,7 +113,7 @@
   <div class="breadcrumb"><a href="index.html">home</a> &middot; media</div>
   <h1>Media browser</h1>
   <p class="lede">
-    Hear every tune and voice in <em>Legend of Legaia</em>, and watch every cutscene, straight from your own copy of the game. The music is performed live by a recreation of the console's sound chip; the movies are decoded frame by frame.
+    Play the music, voices and movies of <em>Legend of Legaia</em> from your own copy of the game. Load your disc image to start.
   </p>
 </header>
 
@@ -165,7 +165,7 @@
     </div>
     <ul class="audio-list" id="fmv-list"></ul>
     <p class="hint" style="margin-top: 0.5rem; font-size: 0.78rem;">
-      Playing a movie decodes its <a href="formats/xa.html">XA audio</a> and drives the <a href="subsystems/cutscene.html">MDEC video</a> off the audio clock; longer streams take a few seconds to decode.
+      Longer movies take a few seconds to decode before they play. The <a href="subsystems/cutscene.html">video</a> is timed from its <a href="formats/xa.html">audio track</a>.
     </p>
   </div>
 
@@ -177,89 +177,83 @@
     </div>
     <ul class="audio-list" id="se-list"></ul>
     <p class="hint" style="margin-top: 0.5rem; font-size: 0.78rem;">
-      Each bank demuxes into its per-<code>(file_no, ch_no)</code> voices on first click (which can take a moment); every voice decodes independently to <a href="formats/xa.html">XA-ADPCM</a> audio.
+      A bank holds several voices. The first click splits it into them by <code>(file_no, ch_no)</code>, which can take a moment. Each voice is <a href="formats/xa.html">XA-ADPCM</a> audio and plays on its own.
     </p>
   </div>
 </section>
 
 <details class="about-data">
-  <summary>About this page - what the three tabs are, how the audio is made, caveats</summary>
+  <summary>The three tabs, the audio decoders and troubleshooting</summary>
   <div class="about-body">
     <p>
-      Load a <code>.bin</code> disc image once and flip between <strong>BGM</strong> (the music),
-      <strong>FMV</strong> (the cutscene movies) and <strong>SE</strong> (the streamed voice and
-      sound banks). Everything is parsed, decoded and played locally in WebAssembly by the
-      project's own decoders. Nothing is uploaded; your disc is cached in the browser and shared
-      across pages (<em>Forget</em> on the disc chip clears it).
+      Load a <code>.bin</code> disc image once, then use the three tabs. The project's own decoders run in your
+      browser, and nothing is uploaded. The browser keeps a copy of the disc for the other pages on this site;
+      <em>Forget</em> on the disc chip removes it.
     </p>
-    <p class="hint">
-      This page needs the full Mode2/2352 <code>.bin</code>: the movies and voice streams are not
-      in the game's archive but in their own CD sectors, and a 2048-byte-sector image has already
-      thrown away the part that carries them. Browsers also refuse to start audio until you click,
-      so the first <em>Play</em> is the one that unlocks sound.
+    <p>
+      This page needs the full Mode2/2352 <code>.bin</code>. The movies and voices are stored in CD sectors that
+      use more than 2048 bytes, and an image with 2048-byte sectors has lost part of them. Browsers do not start
+      audio until you click something, so sound begins with the first <em>Play</em>.
     </p>
-    <h3>What each tab is</h3>
+
+    <h3>Tabs</h3>
     <table>
-      <thead><tr><th>Tab</th><th>What it holds</th><th>How it is played</th></tr></thead>
+      <thead><tr><th>Tab</th><th>Contents</th><th>Playback</th></tr></thead>
       <tbody>
         <tr>
-          <td><strong>BGM</strong></td>
-          <td>The music - not recordings, but a <em>score</em> plus an <em>instrument bank</em>
-            for each track (<a href="formats/seq.html">SEQ</a> + <a href="formats/vab.html">VAB</a>),
-            the way a MIDI file plus a soundfont works.</td>
-          <td>Performed by the project's from-scratch recreation of the PlayStation sound chip and
-            sequencer - the same code the <a href="play.html">engine port</a> uses for in-game
-            music (<a href="subsystems/audio.html">audio subsystem</a>). Rendered ahead in
-            one-minute chunks, so there is no live pause.</td>
+          <td>BGM</td>
+          <td>The music. Each track is a score and an instrument bank
+          (<a href="formats/seq.html">SEQ</a> + <a href="formats/vab.html">VAB</a>), like a MIDI file
+          with a soundfont.</td>
+          <td>The project's recreation of the PlayStation sound chip and sequencer plays it, as in
+          the <a href="play.html">engine port</a> (<a href="subsystems/audio.html">audio subsystem</a>).
+          It is rendered ahead in one-minute chunks, so there is no live pause.</td>
         </tr>
         <tr>
-          <td><strong>FMV</strong></td>
-          <td>The <code>MV*.STR</code> movies: video frames interleaved with their audio track in one
-            stream.</td>
-          <td>Video decoded frame by frame by the project's MDEC decoder, timed off the audio
-            clock, exactly as the console does (<a href="subsystems/cutscene.html">cutscene
-            pipeline</a>). Longer movies take a few seconds to prepare.</td>
+          <td>FMV</td>
+          <td>The <code>MV*.STR</code> movies: video frames interleaved with their audio track.</td>
+          <td>The project's MDEC decoder decodes the video frame by frame, timed from the audio clock as on
+          the console (<a href="subsystems/cutscene.html">cutscene pipeline</a>).</td>
         </tr>
         <tr>
-          <td><strong>SE</strong></td>
-          <td>The <code>XA*.XA</code> banks: streamed audio the game plays straight from the CD -
-            battle shouts, cutscene voices, ambience. Each file holds several interleaved voices,
-            so expanding one lists what is inside.</td>
-          <td>Decoded from <a href="formats/xa.html">XA-ADPCM</a>; every voice plays or downloads
-            independently.</td>
+          <td>SE</td>
+          <td>The <code>XA*.XA</code> banks, which the game streams from the CD: battle shouts, cutscene voices
+          and ambience. Each file holds several interleaved voices, which you see when you expand it.</td>
+          <td>Decoded from <a href="formats/xa.html">XA-ADPCM</a>. Each voice plays or downloads
+          separately.</td>
         </tr>
       </tbody>
     </table>
-    <h3>Sound Test vs PROT entries</h3>
+
+    <h3>Sound Test and PROT entries</h3>
     <p>
-      The BGM tab has two views of the same data. <strong>Sound Test</strong> lists the score the
-      way the game's own hidden debug menu does - by track number and name, with the official
-      soundtrack title beside it where one exists - from the curated
+      The BGM tab has two lists. <em>Sound Test</em> follows the game's own hidden debug menu, with track numbers
+      and names, and the official soundtrack title where there is one, from the
       <a href="reference/music-tracks.html">music-track table</a>. Slots with no audio on the
-      retail disc still appear, greyed, so the whole sound-test space is visible.
-      <strong>PROT entries</strong> is the raw view: every score-plus-bank pair in the archive,
-      including the duplicate copies the boot and battle code keep for themselves, which carry no
-      catalogued name.
+      disc are shown in grey.
+    </p>
+    <p>
+      <em>PROT entries</em> lists every score and bank pair in the archive. It includes the copies that the
+      boot and battle code keep, which have no name in the table.
     </p>
     <details class="disclosure">
-      <summary>How a sound-test number finds its disc entry</summary>
+      <summary>Sound-test numbers and disc entries</summary>
       <div class="disclosure-body">
-        <p>The join is structural, not by name: in-game music id <code>2000 + i</code> is sound-test
-          track <code>i</code>, and the game loads it from archive entry <code>988 + i</code>, one flat
-          run. The curated list's own entry numbers step by two past the middle of the bank, and
-          from track 68 on they disagree with what the game loads. The
-          <a href="reference/music-tracks.html">music tracks</a> page has the mapping and the four
-          naming spaces each cue lives in.</p>
+        <p>In-game music id <code>2000 + i</code> is sound-test
+        track <code>i</code>, and the game loads it from archive entry <code>988 + i</code>. The entry
+        numbers in the curated list step by two past the middle of the bank, and
+        from track 68 on they disagree with what the game loads. The
+        <a href="reference/music-tracks.html">music tracks</a> page has the mapping and the four
+        sets of names and numbers for each track.</p>
       </div>
     </details>
     <div id="legal">
       <h3>If something sounds wrong</h3>
       <p>
-        The <code>.wav</code> button downloads the raw decoded audio, byte-equal to what the native
-        <code>xa</code> tool writes. If that file sounds right but the browser playback does not,
-        the problem is on the browser's audio side, not in the decoder. Decoded media stays in your
-        browser either way.
-      </p>
+        The <code>.wav</code> button downloads the decoded audio, byte for byte the same as the native
+      <code>xa</code> tool writes. If that file sounds right and the page does not, the problem is in the
+      browser's audio output and not in the decoder.
+    </p>
       <div class="see-also">
         <span class="see-also-label">Reference</span>
         <a href="formats/seq.html">SEQ</a>

@@ -38,7 +38,7 @@
 //!
 //! ## The routine (lives in preserved rodata padding)
 //!
-//! The injected routine + an equipment-id table are written into the 1028-byte
+//! The injected routine + an equipment-id table are written into the 1024-byte
 //! zero gap at `0x8007AB38` - the same loaded-and-preserved rodata padding the
 //! [`crate::item_name`] string injection uses, but at a non-overlapping offset
 //! ([`ROUTINE_VA`], clear of the Seru-Bell string at `0x8007AB40`). On PSX all

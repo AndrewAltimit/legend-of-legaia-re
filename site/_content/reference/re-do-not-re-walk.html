@@ -1,7 +1,7 @@
 <header class="page-header">
   <div class="breadcrumb"><a href="../index.html">home</a> &middot; <a href="index.html">reference</a> &middot; do not re-walk</div>
   <h1>Falsified RE readings - do not re-walk</h1>
-  <p class="lede">Every reverse-engineering project accumulates readings of the bytes that looked right, were believed, and turned out wrong. This page indexes Legaia's: what each reading claimed, the verdict, and the reasoning - <em>why</em> it was convincing and what killed it. Check here before committing to a reading that looks obvious.</p>
+  <p class="lede">This page lists readings of Legaia's data and code that looked right and were later disproved. Each entry gives what the reading claimed, the verdict, why it was convincing and what disproved it. Check here before relying on a reading that looks obvious.</p>
 </header>
 
 <style>
@@ -21,14 +21,14 @@ details.reg-writeup > summary { font-size: 0.9rem; }
 <!--REGISTER-NAV:falsified-->
 
 <section class="doc-section" id="overview" data-doc="-">
-  <h2>What a falsified reading is, and why it is kept</h2>
-  <p>A reverse engineer looks at a routine or a table and forms a story about what it does. Most stories survive the disassembly or a runtime capture. The ones here did not - but each was <em>plausible</em>, usually backed by real evidence read the wrong way, and the shape of the trap recurs in other subsystems.</p>
-  <p>Rows are terminal: new evidence moves a row back to <a href="open-rev-eng-threads.html">open RE threads</a>, never edits it in place. The answered questions are on <a href="re-settled-threads.html">settled threads</a>.</p>
-  <p>Each row opens to its full reasoning - why it convinced, what killed it - and the longer cases sit under <em>Long write-ups in this area</em>. Every area, row and write-up is rendered from <code>docs/reference/re-do-not-re-walk/</code> (one page per area) when the site is built.</p>
-  <h3>Three traps behind most rows</h3>
+  <h2>What the register contains</h2>
+  <p>A falsified reading is an explanation of a routine or a table that the disassembly or a runtime capture contradicted. Each one here was plausible and usually rested on real evidence that was misread. They are kept because the same mistake can be made again, including in other subsystems.</p>
+  <p>If new evidence reopens a row, it moves back to <a href="open-rev-eng-threads.html">open RE threads</a> instead of being edited in place. The answered questions are on <a href="re-settled-threads.html">settled threads</a>.</p>
+  <p>Each row opens to its full reasoning, and the longer cases are under <em>Long write-ups in this area</em>. Every area, row and write-up is rendered from <code>docs/reference/re-do-not-re-walk/</code> (one page per area) when the site is built.</p>
+  <h3>Three common causes</h3>
   <ul class="bullets">
-    <li><strong>VA aliasing.</strong> A bare virtual address is not an identity. The game swaps different overlays into the same RAM window (<code>0x801CE818</code> for slot A, <code>0x801F69D8</code> for slot B), so a dump labelled by address can be a different function entirely. See <a href="#overlay-band">the overlay band</a>.</li>
-    <li><strong>Ghidra's collapsed switch.</strong> A jump table's arms render in the decompiled C as bare <code>break</code>s or fake <code>FUN_x</code> calls, inventing opcode semantics the raw table does not have. The cure is the disassembly, never the C (<a href="../tooling/ghidra.html">Ghidra workflow</a>).</li>
+    <li><strong>VA aliasing.</strong> A virtual address alone does not identify a function. The game swaps different overlays into the same RAM window (<code>0x801CE818</code> for slot A, <code>0x801F69D8</code> for slot B), so a dump labelled by address can be a different function entirely. See <a href="#overlay-band">the overlay band</a>.</li>
+    <li><strong>Ghidra's collapsed switch.</strong> A jump table's arms render in the decompiled C as bare <code>break</code>s or fake <code>FUN_x</code> calls, which suggests opcode behaviour the raw table does not have. Read the disassembly instead of the C (<a href="../tooling/ghidra.html">Ghidra workflow</a>).</li>
     <li><strong>The over-reading entry size.</strong> A PROT entry's size is the sector gap to the next entry. An older expression read past that end, so a "field at offset K" was really the <em>next</em> entry (<a href="../formats/prot.html">PROT.DAT</a>).</li>
   </ul>
 </section>

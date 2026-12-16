@@ -5,7 +5,7 @@ Rust accessors. The data lives in [`data/gamedata/`](../../data/gamedata/)
 as TOML files; this crate parses them at compile time with `include_str!`
 and surfaces them through a stable API.
 
-## What's covered
+## Coverage
 
 | Module | Coverage |
 |---|---|

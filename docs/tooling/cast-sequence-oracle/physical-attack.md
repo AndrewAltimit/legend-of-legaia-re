@@ -2,9 +2,8 @@
 
 Part of [the cast-sequence oracle](../cast-sequence-oracle.md): the `--physical` film and a party strike's damage.
 
-`--physical` records the strike a harvested state already holds instead of injecting a cast
-(`battle_*_strike`: a monster eight vsyncs into its strike loop `0x1E`). Neither side is
-steered onto an action:
+`--physical` records the strike that a save state already holds, instead of injecting a cast.
+The `battle_*_strike` states each hold a monster eight vsyncs into its strike loop `0x1E`:
 
 ```bash
 scripts/ci/cast-sequence.py --physical --state battle_korb2_warhalf_strike --every 8
@@ -15,19 +14,21 @@ scripts/ci/cast-sequence.py --physical --state battle_korb2_warhalf_strike --eve
 - **Engine.** The child keeps the state's own pad drive, so its strike is the round
   `BattleDrive::reached` accepts, and starts recording on that gate
   (`LEGAIA_DIAG_CAST_SEQ_BEGIN=gate`). `LEGAIA_DIAG_CAPTURE_TICK` pushes the child's frame past
-  the recording. A first `0x1E` is not that round: the drive may replay rounds until its target
-  and clip match, and a recording started on an earlier one reads as a strike that "lands
-  nothing". A retail recording whose first row has already left the state (`cam.csv` differs
+  the recording. The first `0x1E` can belong to an earlier round, because the drive replays rounds until its target
+  and clip match. A recording started there shows a strike that does not land. A retail recording whose first row has already left the state (`cam.csv` differs
   from the seated pose) is a pass ahead of the gate tick, so the score drops the engine's leading
   rows on that pose (`--engine-skip`, counted by the driver). A strike's camera sweeps fastest in
   that opening: one step of skew costs its `0x1E` segment about `.08` of `within`.
 
-Each of the following is a harness seat the child takes off the state at the gate; none moves
-a rule.
+## Values set at the gate
 
-- **Frame phase.** A recording whose first row still holds the pose sits somewhere inside the
-  state's frame: its next pass shows that many vsyncs on, where the engine's gate tick has just
-  opened a frame and shows its next pass a whole step later. The driver counts the vsyncs to the
+The *gate* is the moment in the engine's replay that corresponds to the save state. The engine
+reaches it by playing the fight, so the values below can differ from the state's and are copied
+from it. They are harness seats and don't change a rule of the engine. See also [the gate of a
+physical film](camera.md#what-a-physical-films-gate-stands-on).
+
+- **Frame phase.** A recording can start in the middle of the state's frame, while the engine's
+  gate tick has just opened one and shows its next pass a whole step later. The driver counts the vsyncs to the
   recording's first change of pose (`LEGAIA_DIAG_CAST_SEQ_PASS_LEFT`), and the child opens its
   next frame that many ticks after the gate (`World::seat_battle_frame_phase`), keeping the
   frame's id and step.
@@ -56,20 +57,30 @@ a rule.
   timers (`LEGAIA_FILM_POPUPS`, `BattleHud::seat_popup_ring`) at the gate. A state with none
   retires the replay's, and the gate's own pass steps neither again: the RAM's have had that
   pass.
-- **The stage cue and the near-camera ghosts.** The still's seats for both wait for the captured
-  tick, which a film never takes. The gate stands the backdrop pair on the RAM's own weight
-  (`LEGAIA_FILM_BACKDROP_CUE`; otherwise `uru2_nurga_heal`'s sky opens half again as bright),
-  and the ghost bits of `+0x08` on the RAM's (`LEGAIA_FILM_GHOSTS`): the gate pass's test reads
-  the replay's camera, so a body beside the seated pose draws solid for a pass. The ground
-  grid's ambient base takes the RAM's too (`LEGAIA_FILM_AMBIENT_BASE`, the base word
-  `ctx[+0x890]` that `FUN_80050120`'s ramp steps, with the colour it stores), and the still's
-  displayed-frame seat (`LEGAIA_BATTLE_AMBIENT_BASE`) is dropped: it is stood on every tick
-  the gate holds, which pinned a monster magic's dimming ground on its displayed value. Seated
-  on the stored colour alone, the first pass stepped the replay's own word:
-  `nilboa_aluru_v2_aluru_cannon`'s ground stood a step bright for three passes.
-- **Ground.** The child stands each seat on the RAM's pairs (`LEGAIA_BATTLE_GROUND_SNAP_RAM`),
-  not on the displayed frame's ground the still stands a walker on. The film runs on from the
-  gate on the RAM's clip cursors, so a walker seated on its ring slot two passes back starts that
+- **The after-image ring.** A film that opens inside a swing draws its first ghosts off the
+  passes behind the gate, which the replay's ring holds from its lead-in. The gate seats the
+  history the state's RAM holds, a slot a pass (`LEGAIA_DIAG_FILM_GHOST_RING`,
+  `state_ghost_ring` in `cast-sequence.py`): the cursor `+0x17A`, the live pair `+0x4C` and
+  the ring id `+0x1FB`, for the slots of the clip the body still plays. The still's own seat
+  (`LEGAIA_SEAT_GHOST_RING`) holds the displayed frame's two depths only
+  (`nilboa_gi_delilas_strike` reads `.9996`).
+- **Stage cue and near-camera ghosts.** The still's seats for both wait for
+  the captured tick, which a film never takes. The gate sets the backdrop pair
+  to the RAM's own weight (`LEGAIA_FILM_BACKDROP_CUE`; otherwise
+  `uru2_nurga_heal`'s sky opens half again as bright), and the ghost bits of
+  `+0x08` on the RAM's (`LEGAIA_FILM_GHOSTS`): the gate pass's test reads the
+  replay's camera, so a body beside the seated pose draws solid for a pass. The
+  ground grid's ambient base takes the RAM's too (`LEGAIA_FILM_AMBIENT_BASE`,
+  the base word `ctx[+0x890]` that `FUN_80050120`'s ramp steps, with the colour
+  it stores), and the still's displayed-frame seat
+  (`LEGAIA_BATTLE_AMBIENT_BASE`) is dropped: it is stood on every tick the gate
+  holds, which pinned a monster magic's dimming ground on its displayed value.
+  Seated on the stored colour alone, the first pass stepped the replay's own
+  word: `nilboa_aluru_v2_aluru_cannon`'s ground stood a step bright for three
+  passes.
+- **Ground.** The child places each seat on the RAM's pairs (`LEGAIA_BATTLE_GROUND_SNAP_RAM`)
+  and not, as a still does, on the displayed frame's ground. The film continues from the
+  gate on the RAM's clip cursors, so a walker placed two passes back would start that
   far back along its walk. A walker in the strike loop stands at the edge of its reach: each
   in-range pass the back-off steps it `12` units back (`0x80047C3C..0x80047D1C`), and the pass
   that carries it out of reach lets the walk's root motion (`+0x0C`) step it forward again (`60`
@@ -84,7 +95,7 @@ a rule.
 - **Burning puffs.** A burning body sheds one effect-pool puff per `0x10` of the frame driver's
   accumulator `ctx[+0x328]`, which gains `step << 3` a frame and keeps its low nibble
   (`FUN_8004998C`, `0x8004A5FC..0x8004A8D8`), so a step-`3` pass sheds one or two by the nibble's
-  phase. That phase is time the replay's fight does not keep, so the child seats the state's word
+  phase. The replay does not keep that phase, so the child sets the state's word
   once, where the film begins (`LEGAIA_BATTLE_BURN_ACCUM`, read off the state for every
   `--physical` film); held through the replay before the gate, the replayed rounds' puffs would
   move the stream the replay meets its gate on. A spell film opens on the cast's begin, not on
@@ -126,17 +137,19 @@ A heal's state stands in the Spirit / Item flow (`0x3C..=0x40`, the harvester sa
 starts on a state held on `0x2B` or `0x70`, with `--retail-only`: `LEGAIA_RAM_AT` then films a
 monster cast from the state on the fast core, where the `--monster-pick` run is an interpreter's.
 
-Once the capture's own instant is passed, nothing holds the two rounds together: the block
-roll, the monster's next queue byte and any later pick draw on each side's own stream, so the
-channel's number mixes rule differences with deals.
-`scripts/asset-investigation/cue_by_clip.py <dir>` takes the deal out of a read: it files each
-cue under the seat and clip it landed in, with its offset from the clip's commit, on both sides,
-so a clip both sides played can be read cue for cue.
+## Comparing the two sides
+
+After the gate, the block roll, the monster's next queue byte and any later pick use each side's
+own random stream. The score therefore mixes real differences with different random values.
+`scripts/asset-investigation/cue_by_clip.py <dir>` separates them for sound: it lists each
+cue under the seat and clip it belongs to, with its offset from the clip's commit, on both sides,
+so a clip that both sides played can be compared cue by cue.
 
 ## The strike deal
 
-`--strike-deal` takes the deal out of the score as well. When the capture's gate opens, the
-engine child stands on the hand retail held, a monster's strike or a party member's:
+`--strike-deal` removes the random differences from the score. When the gate opens, the engine
+child takes the values that retail's strike used (its *deal*), for a monster's strike or a party
+member's:
 
 - a monster striker's queue `+0x1DF..` off the state (a party striker's is its own command input,
   which the drive already replays). A monster's swings were rolled at its pick, so the drive's
@@ -187,15 +200,15 @@ scripts/ci/cast-sequence.py --physical --state battle_rugi_barra_strike --engine
 scripts/ci/cast-sequence.py --physical --state battle_jou_nova_v3_strike --strike-deal --hit-trace
 ```
 
-A strike film scored without the deal is also a statement about every round the engine played up
-to the gate: a change to battle timing moves how many passes those rounds take, each pass draws,
-and the strike is dealt another hand (moving the cast tick behind the node ticks,
+Without the deal, the score also depends on every round that the engine played up
+to the gate. A change to battle timing changes how many passes those rounds take, each pass draws,
+and the strike gets other random values (moving the cast tick behind the node ticks,
 [the order inside the pass](../../subsystems/battle-stage-camera/frame-step.md), changes six
 caster fights' strike films on the engine's own stream and none dealt). Compare an engine change
 across strike films with `--strike-deal` on both sides.
 
 Most strike recordings dealt this way match retail cue for cue: block verdict, damage rolls, the
-flinch's impact pick and the times. The burst reading is not complete: a blocked swing leaves no
+flinch's impact pick and the times. The values read from the spark bursts are not complete: a blocked swing leaves no
 word, and an emitter's draw can fall between the frame's first word and the hit
 (`battle_jou_nova_v3_strike`'s burst words name the frame before the hit for its third to fifth
 swings, `0xEC2A0320` where the roll draws from `0x68CC220A`). On the traced words the engine's
@@ -206,23 +219,27 @@ roll's verdict stands). A party strike is dealt the same way: Vahn's `0x0E` swin
 capture's gate can also open past the first swing (`battle_retona_king_frog_strike`), and a
 defender's own stats stay the replay's.
 
-## A recording that opens past `0x1E` is the state's own action
+<a id="a-recording-that-opens-past-0x1e-is-the-states-own-action"></a>
+
+## Recordings that start after `0x1E`
 
 The probe starts a `--physical` film on `0x1E`, `0x1F` or `0x20`, from the state's first vsync.
 A recording that waits through the state's action instead films the next seat's strike
 (`battle_doman_killer_wolf_strike` would pair a Freed striking Vahn with the engine's Killer Wolf
-striking Gala). A strike film whose retail side shows another attacker than the engine's is
-re-recorded (`--recapture`) before it is read.
+striking Gala). A strike film whose retail side shows another attacker than the engine's has to be
+recorded again (`--recapture`).
 
-## A walk's phase at arrival is the frame steps it ran on
+<a id="a-walks-phase-at-arrival-is-the-frame-steps-it-ran-on"></a>
+
+## Walk phase at arrival
 
 A monster whose walk entry is locked plays the walk on into the strike loop, and the first byte
 commits on the walk's natural end. `battle_map02_mad_ogre_strike` stands there: clip `1` at
-cursor `96` with `7` staged, the walk ending thirty vsyncs on with two `0x12` step cues. The law
+cursor `96` with `7` staged, the walk ending thirty vsyncs on with two `0x12` step cues. The rule
 is the same on both sides. The cursor at arrival is the walk's passes times `8 * step`, and
 retail's yaw counter at the capture reads `638`, off the `512 + 4k` lattice a walk at step `3`
-keeps, so retail ran some of that walk at step `2` (the table's `0x19` row). Read such a film as
-the frame cost's, not as a missing walk.
+keeps, so retail ran some of that walk at step `2` (the table's `0x19` row). The difference
+in such a film comes from the frame cost, and no walk is missing.
 
 `--engine-env LEGAIA_DIAG_CAST_SEQ_PRE=1` prints the acting seat's attack band up to the gate into
 `engine.log`, a line a tick (state, clip, staged byte, `+0x1DC`, cursor, live pair, heading, the
@@ -232,21 +249,20 @@ target's pair, the yaw counter, the step, the strike cursor): the engine half of
 Over the strike states every clip both sides play carries the same ids within two vsyncs: Vahn's
 flinch `0x54` and block `0x51` + `0x0C`, Noa's block `0x249`, Gala's block `0x58` + `0x0C`, and
 each monster's swing (`0x2D0` Frog, `0x2E4` / `0x311` Warhalf, `0x2E3` Mad Ogre, `0x19` Gilium,
-`0x308` Freed). Every other difference is a block roll or queue byte the two streams dealt apart,
-not a wrong cue. A cue on a walk clip (`warhalf`'s `0x311`) sits on that seat's walk cycle, which
+`0x308` Freed). Every other difference comes from a block roll or queue byte that the two streams gave different values. A cue on a walk clip (`warhalf`'s `0x311`) sits on that seat's walk cycle, which
 the capture's instant does not fix.
 
 ## A party strike's damage
 
-A party strike's numerals are the melee kernel's (`FUN_801EC3E4`), and on retail's words the
-engine rolls retail's numbers. The `--hit-trace` recording's `damage.csv` holds each landed hit's
+A party strike's numerals come from the melee kernel (`FUN_801EC3E4`). With retail's random words the
+engine gets retail's numbers. The `--hit-trace` recording's `damage.csv` holds each landed hit's
 inputs and its two rolled sides; `LEGAIA_DIAG_DAMAGE=1` prints the engine's. On
 `battle_ropeway_party_gala_flying_knee_mid` and `battle_jou_party_vahn_chain_open` every input
 pairs (folded ATK, the defence half, the scalar, the juggle, the approach terms, attacker HP, the
 clip) and so does every roll: Flying Knee `239 - 179 = 60` and `334 - 162 = 172`, Vahn's chain
 `346`, `464`, Charging Scorch `1237 - 279 = 958` and `459`.
 
-Two deals put other numbers on the screen:
+The numbers differ in two cases:
 
 - **The spark-burst reading.** A recording without `hits.csv` reads each hit's word off the
   frame's first word stepped once, and an emitter's draws can fall ahead of the hit inside that
@@ -258,6 +274,8 @@ Two deals put other numbers on the screen:
   slack). So a traced deal carries no vsyncs: `hits.csv` holds every hit the kernel resolved, and
   the words go out in order.
 
+### Juggle counter
+
 A traced deal also needs the frame step, through the juggle counter. The counter reads the
 defender's `+0x1F7` window, which the anim tick derives from the flinch's cursor, and the cursor
 gains `(step * speed * rate) >> 1` a pass
@@ -267,6 +285,8 @@ pass, whose cost the slow motion's two ghosts carry over `0x2D0`
 ([a party member's ghosts](../../subsystems/battle-stage-camera/frame-cost-gpu.md#a-party-members-ghosts));
 with the ghosts costed by the drawn objects every one of the ten hits reads retail's juggle and
 rolls retail's numeral on the engine's own steps.
+
+### Weapon fold
 
 The weapon fold reads the input cursor the hit was admitted on. The kernel's head refuses a
 cursor `+0x1F4` of `4` or more (`sltiu v0,v1,0x4` at `0x801EC480`) and bumps the cursor only in

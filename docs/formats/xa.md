@@ -68,7 +68,7 @@ byte:  0  1  2  3   4  5  6  7   8  9 10 11  12 13 14 15
 unit: p0 p1 p2 p3  p0 p1 p2 p3  p4 p5 p6 p7  p4 p5 p6 p7
 ```
 
-So unit `u`'s parameter byte is at `u + (if u < 4 { 0 } else { 4 })`. Each byte is `(filter << 4) | range`, filter ∈ 0..=3, range ∈ 0..=12. (Reading bytes 0..8 as eight sequential params - the "appended mirror" reading - mis-assigns the parameters of units 4..7 and is the classic CD-XA decode trap.)
+So unit `u`'s parameter byte is at `u + (if u < 4 { 0 } else { 4 })`. Each byte is `(filter << 4) | range`, filter ∈ 0..=3, range ∈ 0..=12. (Reading bytes 0..8 as eight sequential params - the "appended mirror" reading - gives units 4..7 the wrong parameters, a common error in CD-XA decoders.)
 
 **Sample nibbles (16..128).** 28 lines of 4 bytes. Unit `u` reads byte `u / 2` of each line, taking the **low** nibble when `u` is even and the **high** nibble when `u` is odd:
 
@@ -125,30 +125,34 @@ Pacing is data-driven per channel. The decoder handles 4-bit and 8-bit widths
 as each channel's `coding_info` reports them; any other width is skipped with a
 warning rather than mis-decoded.
 
-## "Non-standard interleave" - what it is and isn't
+<a id="non-standard-interleave---what-it-is-and-isnt"></a>
 
-Legaia's XA files have no bespoke muxing scheme. The appearance of one comes from reading the sectors as Form 1, which keeps 2048 bytes of each and so:
+## Form 1 truncation
+
+Legaia's XA files use the standard interleave. They look non-standard when the sectors are read as Form 1, which keeps 2048 bytes of each and:
 
 1. **drops 276 bytes of audio per sector** (Form 2 payload is 2324 bytes), and
 2. **collapses every channel into one shuffled byte sequence**, because the per-sector `(file_no, ch_no)` subheader is discarded.
 
 In that stream only about 10 % of 128-byte sound groups pass the standard XA validation rule `bytes 8..16 == bytes 0..8`, and a stereo track read as mono plays at 2x speed.
 
-The `extracted/XA/*.XA` files copied by the disc-extract step are exactly those Form-1-truncated bytes. They are usable for byte-stable hashing only, not for decoding.
+The `extracted/XA/*.XA` files copied by the disc-extract step are those Form-1-truncated bytes. They can be used for hashing but not for decoding.
 
-## From decoded PCM to the mix
+<a id="from-decoded-pcm-to-the-mix"></a>
 
-The decoded 37.8 kHz PCM is not what the SPU hears. The CD decoder converts it
+## Mixing
+
+Before the decoded 37.8 kHz PCM reaches the mix, the CD decoder converts it
 to 44.1 kHz with a fixed 29-tap zig-zag filter, and the SPU scales the result
 by its CD-input volume, which the game sets per use (one level for voice cues,
 another for movies). Both belong to playback, not to the format; see
-[The CD decoder's rate converter](../subsystems/audio/voice-shouts.md#the-cd-decoders-rate-converter)
-and [The CD input volume](../subsystems/audio/voice-shouts.md#the-cd-input-volume).
+[Rate conversion](../subsystems/audio/voice-shouts.md#the-cd-decoders-rate-converter)
+and [Playback level](../subsystems/audio/voice-shouts.md#the-cd-input-volume).
 
 ## Scope limits
 
-- **8-bit ADPCM is decoded but has no disc to test against.** Every channel on the NA disc is 4-bit at 37.8 kHz ([settled](../reference/re-settled-threads/audio.md)), so the 8-bit path (see "Sound-group decode (8-bit)" above) is covered by synthetic unit tests only. It is wired through the demux, CLI and cutscene consumers, which map each channel's reported width, so a disc that uses 8-bit would decode without code changes; it is not verified bit-exact against a real 8-bit reference.
-- **Which event plays which channel is not part of this format.** `demux-disc` emits one WAV per channel keyed by `(file_no, ch_no)`. The clip → channel routing is game logic: the voice-cue dispatchers and SCUS cue tables in [`audio/voice-clips.md`](../subsystems/audio/voice-clips.md) and the movie channel selection in [`cutscene.md`](../subsystems/cutscene.md#xa-channel-selection). The extracted WAV filenames carry no scene labels.
+- 8-bit ADPCM is decoded but has no disc to test against. Every channel on the NA disc is 4-bit at 37.8 kHz ([settled](../reference/re-settled-threads/audio.md)), so the 8-bit path (see "Sound-group decode (8-bit)" above) is covered by synthetic unit tests only. It is wired through the demux, CLI and cutscene consumers, which map each channel's reported width, so a disc that uses 8-bit would decode without code changes; it is not verified bit-exact against a real 8-bit reference.
+- Which event plays which channel is not part of this format. `demux-disc` emits one WAV per channel keyed by `(file_no, ch_no)`. The clip → channel routing is game logic: the voice-cue dispatchers and SCUS cue tables in [`audio/voice-clips.md`](../subsystems/audio/voice-clips.md) and the movie channel selection in [`cutscene.md`](../subsystems/cutscene.md#xa-channel-selection). The extracted WAV filenames carry no scene labels.
 
 ## Provenance
 

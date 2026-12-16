@@ -131,10 +131,12 @@ re-capturing. Same launch shape, same emulator constraints, same
   coherence per site - `GFlagSite::clean`). The `DAT_8007B7FC` battle-id
   write was falsified live (see the correction banner: silent at the Zeto
   trigger, Zeto is a `garmel` record-path fight) and is no longer a standing
-  target. TWO capture targets stand: flag `549` (`0x225`) and flag `0x482`
-  (Drake mist walls) - both direct code paths; for `0x482` arm a write-watch
-  across the post-Zeto Drake-revival beat (`chapter2_garmel_pre_zeto`
-  brackets it).
+  target. Flag `549` (`0x225`) is closed statically: `town01` `P2[3]` sets it
+  with `52 25` at body `+0x3`
+  ([flag writers](../subsystems/script-vm/flag-writers.md)). One capture
+  target stands, flag `0x482` (Drake mist walls), a direct code path: arm a
+  write-watch across the post-Zeto Drake-revival beat
+  (`chapter2_garmel_pre_zeto` brackets it).
 
 ## Running the probe
 

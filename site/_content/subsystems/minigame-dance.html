@@ -1,16 +1,16 @@
 <header class="page-header">
   <div class="breadcrumb"><a href="../index.html">home</a> &middot; <a href="index.html">subsystems</a> &middot; dance</div>
   <h1>Dance minigame</h1>
-  <p class="lede">Noa&rsquo;s dance contest in the Sol Fever Disco is a rhythm game. A beat counter advances with the music, a step chart says which button to press on each beat, and a press counts only inside a timing window that opens on the beat. Closing a chain of correct presses pays points and fills a groove gauge, which promotes the dancer to a denser, higher-scoring chart row. Two rivals play the <em>same</em> chart through the <em>same</em> judge, so their scores are real runs rather than a scripted curve.</p>
+  <p class="lede">Noa&rsquo;s dance contest in the Sol Fever Disco is a rhythm game. A beat counter advances with the music, a step chart says which button to press on each beat, and a press counts only inside a timing window that opens on the beat. Closing a chain of correct presses pays points and fills a groove gauge, which promotes the dancer to a denser, higher-scoring chart row. Two rivals dance the same chart and are judged by the same code, so their scores are calculated and not scripted. This page covers the session states, the chart, the timing and scoring rules, the groovy move, the dancers, and how the hall is drawn.</p>
 </header>
 
 <section class="doc-section" id="at-a-glance" data-doc="at-a-glance">
   <h2>At a glance</h2>
   <dl class="kv">
-    <dt>Buttons</dt><dd><strong>Square</strong> and <strong>Circle</strong> are the chart notes. <strong>Triangle</strong> is a three-per-song wildcard, the &ldquo;groovy move&rdquo;.</dd>
-    <dt>Timing</dt><dd>A beat is 281 clock units. A press counts from the beat to 210 units after it; the last 71 units before the next beat are dead.</dd>
-    <dt>Points</dt><dd>Only two things score: closing a chain of notes, and a Triangle. A matching note that does not close a chain scores nothing.</dd>
-    <dt>Groove gauge</dt><dd><code>0..2999</code>, never lowered. Each 1000 is a level: the dancer moves to a harder chart row whose chains are longer and pay more.</dd>
+    <dt>Buttons</dt><dd><strong>Square</strong> and <strong>Circle</strong> are the chart notes. <strong>Triangle</strong> is a wildcard that can be used three times per song, called the &ldquo;groovy move&rdquo;.</dd>
+    <dt>Timing</dt><dd>A beat is 281 clock units. A press counts from the beat to 210 units after it; a press in the last 71 units before the next beat is a miss.</dd>
+    <dt>Points</dt><dd>Closing a chain of notes scores, and so does a Triangle. A matching note that does not close a chain scores nothing.</dd>
+    <dt>Groove gauge</dt><dd><code>0..2999</code>. It only rises. Each 1000 is a level: the dancer moves to a harder chart row whose chains are longer and pay more.</dd>
     <dt>Score cap</dt><dd>999 per dancer.</dd>
     <dt>Song</dt><dd>92 beats (60 in the how-to lesson); the chart repeats every 32 beats.</dd>
     <dt>Outcome</dt><dd>Story flag <code>0x50A</code>: set on entry, cleared on a loss. The field script that follows reads it.</dd>
@@ -19,16 +19,16 @@
 </section>
 
 <section class="doc-section" id="entry" data-doc="entry-from-the-field">
-  <h2>Getting there</h2>
-  <p>The dance hall sits behind a members-only door at the end of the <code>koin3</code> corridor, in the Sol casino. Its doorman asks for a Gold Card: answering Yes with the card in the bag raises the flag the door tests, and from then on the door swings open on contact. Without it, walking into the door has the doorman step into the doorway and push the player back; the door does not open. See <a href="field-locomotion-internals.html#prop-door-rides">prop-door rides</a>.</p>
-  <p>Past the door, the way in is the <strong>mode-24 minigame warp</strong>: field-VM op <code>0x3E</code> with <code>op0 = 106</code> (sub-id 6) sets game mode <code>0x18</code> and loads the overlay. It is the ordinary scene-backup, overlay-load, return-to-field sequence, so the game returns to the exact field state it suspended. The mechanism is on the <a href="script-vm-opcodes.html#0x3e-warp-mode-24-minigame-door-warp">field / event VM</a> page.</p>
-  <p>This is the one sub-id where the loader&rsquo;s index arithmetic steps: sub-ids of 6 and above add two, so sub-id 6 resolves to PROT 0980 rather than 0978.</p>
-  <p>A disc-wide walk of every scene puts every dance door in the casino scene <code>koin3</code>; the hall&rsquo;s own scene module <code>other7</code> carries no genuine warp.</p>
+  <h2>Entering and leaving</h2>
+  <p>The dance hall is behind a members-only door at the end of the <code>koin3</code> corridor, in the Sol casino. Its doorman asks for a Gold Card. Answering Yes while carrying the card sets a flag, and the door then opens on contact. Without the flag the doorman steps into the doorway and pushes the player back. See <a href="field-locomotion-internals.html#prop-door-rides">prop-door rides</a>.</p>
+  <p>Past the door, the dance starts with field-VM op <code>0x3E</code> with <code>op0 = 106</code> (sub-id 6), which sets game mode <code>0x18</code> and loads the overlay. The scene is backed up first and restored on return. The mechanism is on the <a href="script-vm-opcodes.html#0x3e-warp-mode-24-minigame-door-warp">field / event VM</a> page.</p>
+  <p>The loader adds two to the index for sub-ids of 6 and above, so sub-id 6 resolves to PROT 0980 and not 0978.</p>
+  <p>A disc-wide walk of every scene puts every dance door in the casino scene <code>koin3</code>; the hall&rsquo;s own scene module <code>other7</code> contains no warp.</p>
   <p class="dg-note">The tick routine has no direct caller: it is the tick word of a static actor template the init spawns, reached every frame through the actor-pool walk.</p>
 </section>
 
 <section class="doc-section" id="session" data-doc="beat-clock-state-machine">
-  <h2>How a session flows</h2>
+  <h2>Session states</h2>
   <p>A session is one state machine: a count-in, the song, a finish countdown and the results.</p>
   <figure class="diagram">
     <svg viewBox="0 0 880 300" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="The dance session. Setup picks the mode from a story flag and sets the win flag. The how-to mode waits on a load gate. Then the READY banner, GO in and GO out, a four-run lead-in, the play loop until the song timer reaches 92 beats or 60 in the how-to, the finish countdown 3 2 1 FINISH, the result wipe, and the results state, which grades the run and returns to the field.">
@@ -79,11 +79,11 @@
       <text class="dg-sub" x="535" y="258">the finale tier: a Triangle here pays (lane + 1) &#215; 34</text>
       <text class="dg-sub dg-start" x="10" y="290">State 0, a four-row debug mode menu, is reached only when the field-entry word is zero.</text>
     </svg>
-    <figcaption>The beat clock runs in states 10, 11 and 12, so the countdown and the wipe still accept presses. The song ends when its timer reaches 92 beats (60 in the how-to); the timer is tested in the play state only.</figcaption>
+    <figcaption>The beat clock runs in states 10, 11 and 12, so the countdown and the wipe still accept presses. The song ends when its timer reaches 92 beats (60 in the how-to); the timer is tested only in the play state.</figcaption>
   </figure>
 
-  <h3>The count-in</h3>
-  <p>The hall runs at a <a href="../reference/glossary.html#t-vsync-pass-frame-step">frame step</a> of 3. The frame step is how many vsyncs (display refreshes, a sixtieth of a second each) one game frame lasts, so every state body runs once per three vsyncs. The count-in is counted in those runs:</p>
+  <h3>Count-in</h3>
+  <p>The hall runs at a <a href="../reference/glossary.html#t-vsync-pass-frame-step">frame step</a> of 3. The frame step is how many vsyncs (display refreshes, a sixtieth of a second each) one game frame lasts, so the code of each state runs once every three vsyncs. The table counts those runs:</p>
   <table class="data-table compact narrow">
     <thead><tr><th>Stretch</th><th class="num">Runs</th><th>What happens</th></tr></thead>
     <tbody>
@@ -93,9 +93,9 @@
       <tr><td>lead-in</td><td class="num">4</td><td>the beat clock waits; its first frame is the lead-in&rsquo;s last</td></tr>
     </tbody>
   </table>
-  <p>So the count-in is <strong>38 READY runs, 11 GO!-in runs and 11 GO!-out runs</strong>, and the four-run lead-in follows before the beat clock moves: the clock starts four game frames after the music.</p>
-  <h3>The finish countdown</h3>
-  <p>There is no <code>1 2 3</code> before the song: the digits belong to the <em>finish</em> countdown, four sprite parts spawned at once whose move programs differ only in their wait and their cue. The spawn runs each program once itself, so a part's wait counts from the spawn frame: the <code>3</code> sounds four game frames after it.</p>
+  <p>The count-in is therefore 38 READY runs, 11 runs of <code>GO!</code> fading in and 11 of it fading out. The four-run lead-in follows, so the beat clock starts four game frames after the music.</p>
+  <h3>Finish countdown</h3>
+  <p>The digits <code>3 2 1</code> appear at the end of the song. They and <code>FINISH!</code> are four sprite parts spawned together, whose move programs differ only in their wait and their sound cue. The spawn already runs each program once, so a part&rsquo;s wait counts from the spawn frame, and the <code>3</code> sounds four game frames after it.</p>
   <div class="table-wrap">
   <table class="compact">
     <thead><tr><th>Part</th><th>Wait (ticks)</th><th>Cue</th></tr></thead>
@@ -108,8 +108,8 @@
   </table>
   </div>
 
-  <h3>Four modes</h3>
-  <p>The same hall runs four kinds of session. The field script picks the mode by setting a <a href="../reference/glossary.html#t-story-flag">story flag</a> before the warp. Setup tests <code>0x133</code> (how-to), <code>0x134</code> (qualifier), <code>0x135</code> (finals) and <code>0x428</code> (free play) in that order, so the last flag set wins; it then clears the first three but not <code>0x428</code>, the standing free-play state.</p>
+  <h3>Modes</h3>
+  <p>The same hall runs four kinds of session. The field script picks the mode by setting a <a href="../reference/glossary.html#t-story-flag">story flag</a> before the warp. Setup tests <code>0x133</code> (how-to), <code>0x134</code> (qualifier), <code>0x135</code> (finals) and <code>0x428</code> (free play) in that order and uses the last one that is set. It then clears the first three. <code>0x428</code> stays set, so free play remains available.</p>
   <div class="table-wrap">
   <table>
     <thead><tr><th>Mode</th><th>Floor</th><th>Song</th><th>How it grades</th></tr></thead>
@@ -121,19 +121,19 @@
     </tbody>
   </table>
   </div>
-  <p>The results state copies the three scores into the field script&rsquo;s counter slots, which is how the Disco King can announce Noa&rsquo;s points back in the town.</p>
+  <p>The results state copies the three scores into the field script&rsquo;s counter slots, and the Disco King&rsquo;s dialogue in the town reads Noa&rsquo;s points from there.</p>
   <ul class="bullets">
     <li><strong>Saved best.</strong> The saved best score (<code>0x80084464</code>, save block <code>0x324</code>) is raised by the tick&rsquo;s head on every frame of a run outside the how-to whenever the human&rsquo;s score beats it. Free play draws it on its personal-best panel at the top left; the port carries it in its saves and draws the panel on every host.</li>
-    <li><strong>Song rotation.</strong> Free play&rsquo;s song rotation counter lives in the game-state window the save block is composed from, so it carries across visits and saves.</li>
+    <li><strong>Song rotation.</strong> Free play&rsquo;s song rotation counter is stored in the part of the game state that goes into the save block, so it is kept between visits and in saves.</li>
   </ul>
   <p>The English glosses of the four mode labels are inferred.</p>
   <p class="dg-note">State machine <code>FUN_801CF470</code> on <code>DAT_801D5334</code> through a 21-word jump table at <code>0x801CEE68</code>. A dev shortcut ahead of the switch forces the results with the human score at 999.</p>
 </section>
 
 <section class="doc-section" id="chart" data-doc="step-chart-and-scoring-tables">
-  <h2>The chart, the lanes and the bonus table</h2>
-  <p>The step chart is three rows of 32 bytes, one byte per beat. A dancer&rsquo;s row is its <strong>lane</strong>, <code>gauge / 1000</code>, where the gauge is the dancer&rsquo;s <a href="#gauge">groove gauge</a>. So the three rows are three difficulty tiers and every dancer, human or rival, reads the row its own gauge has promoted it to.</p>
-  <p>All three tables are baked into the overlay image; nothing is loaded per song.</p>
+  <h2>Step chart and bonus table</h2>
+  <p>The step chart is three rows of 32 bytes, one byte per beat. A dancer&rsquo;s row is its <strong>lane</strong>, <code>gauge / 1000</code>, where the gauge is the dancer&rsquo;s <a href="#gauge">groove gauge</a>. The three rows are three difficulty levels, and every dancer, human or rival, reads the row that its own gauge selects.</p>
+  <p>All three tables are part of the overlay, and nothing is loaded per song.</p>
   <div class="table-wrap">
   <table class="compact">
     <thead><tr><th>Symbol</th><th>Meaning</th><th>Pad bit</th></tr></thead>
@@ -145,7 +145,7 @@
     </tbody>
   </table>
   </div>
-  <p>The lane-0 row puts every one of its steps on a 4-beat boundary (<code>0,0,0,1, 0,0,0,2, ...</code>), so its notes sit exactly on the <strong>combo slots</strong>, the beats where <code>beat &amp; 3 == 3</code>.</p>
+  <p>The lane-0 row puts every one of its steps on a 4-beat boundary (<code>0,0,0,1, 0,0,0,2, ...</code>), so its notes fall on the <strong>combo slots</strong>, the beats where <code>beat &amp; 3 == 3</code>.</p>
   <figure class="diagram">
     <svg viewBox="0 0 880 170" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="One 8-beat bar. Beats 3 and 7 are combo slots, where the Triangle wildcard pays its multiplier. The chain cursor is cleared at beat 0, so a chain must close inside the bar.">
       <rect class="dg-node" x="62" y="20" width="91" height="46" rx="3"/>
@@ -173,17 +173,17 @@
       <text class="dg-sub dg-start" x="62" y="156">The chart cycle is four of these bars; the song is 92 beats.</text>
     </svg>
   </figure>
-  <p>Two scoring tables sit beside the chart, both indexed by the dancer&rsquo;s <strong>kind</strong> (the same id that picks its mesh):</p>
+  <p>Two scoring tables follow the chart, both indexed by the dancer&rsquo;s <strong>kind</strong> (the same id that picks its mesh):</p>
   <ul class="bullets">
-    <li><strong>Bonus points</strong>, four kinds by four lanes. Each retail row is <code>k, 2k, 3k</code>: the <code>(lane + 1)</code> scaling is baked into the data. Noa&rsquo;s row (kind 0) is the richest; the competitor kinds are progressively poorer.</li>
-    <li><strong>CPU triangle schedule</strong>, four kinds by 16 slots. Entry <code>n</code> is how many combo slots the dancer must bank before spending its <code>n</code>-th groovy move; a huge value means never. Noa&rsquo;s row is all zeros, because the human&rsquo;s Triangles are pressed, not scheduled.</li>
+    <li><strong>Bonus points</strong>, four kinds by four lanes. Each retail row is <code>k, 2k, 3k</code>: the data already includes the factor <code>(lane + 1)</code>. Noa&rsquo;s row (kind 0) has the highest values, and each competitor kind has lower ones than the one before.</li>
+    <li><strong>CPU triangle schedule</strong>, four kinds by 16 slots. Entry <code>n</code> is how many combo slots the dancer must bank before spending its <code>n</code>-th groovy move; a huge value means never. Noa&rsquo;s row is all zeros, because the player presses Triangle.</li>
   </ul>
   <p class="dg-note">Chart <code>0x801D509C</code> (PROT 0980 file <code>0x6884</code>), bonus points <code>0x801D41A4</code> (<code>0x598C</code>), triangle schedule <code>0x801D41E4</code> (<code>0x59CC</code>); shapes pinned by the index arithmetic in the judge and the CPU feed.</p>
 </section>
 
 <section class="doc-section" id="timing" data-doc="input-judging--timing-windows">
-  <h2>The timing window and the judge</h2>
-  <p>Every press is judged against one clock. <code>phase</code> is where the clock sits inside the current beat (<code>0..280</code>), and a press counts only while <code>phase &le; 0xD2</code> (210). The window is <strong>not centred on the beat</strong>: it opens on the beat and closes 210 units later. The 71 units before each beat are a dead zone, so a press made early lands there and misses.</p>
+  <h2>Timing and judging</h2>
+  <p>Every press is judged against one clock. <code>phase</code> is the position of the clock within the current beat (<code>0..280</code>), and a press counts only while <code>phase &le; 0xD2</code> (210). The window opens on the beat and closes 210 units later. The 71 units before each beat are a dead zone, where a press is a miss, so pressing early does not count.</p>
   <figure class="diagram">
     <svg viewBox="0 0 640 280" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="Timing window chart. The horizontal axis is phase inside one beat, 0 to 281 units. From 0 to 210 is the acceptance window; the human's points fall linearly from 100 percent of the table value on the beat to 50 percent at the window edge. From 210 to 281 is the dead zone, where a press is a miss.">
       <rect x="60" y="40" width="404" height="160" style="fill: var(--ok-soft)"/>
@@ -215,7 +215,7 @@
       <text class="dg-sub" x="330" y="246">phase inside the beat (clock units; one game frame = 30 units)</text>
       <text class="dg-sub dg-start" x="60" y="268">0..0x46: the beat track flashes on its flash beats</text>
     </svg>
-    <figcaption>The curve is the human&rsquo;s share of the chain bonus: <code>points = base / 2 + (base &times; w) &gt;&gt; 13</code> with the weight <code>w = 0x1000 - phase &times; 0x1000 / 0xD2</code>. A rival takes the flat table value. The frame and second figures here are derived from the doc&rsquo;s numbers: the clock adds 30 units per game frame at the hall&rsquo;s frame step of 3, so a beat is about 9.4 game frames (28 vsyncs, a little under half a second) and the window about 7.</figcaption>
+    <figcaption>The curve is the human&rsquo;s share of the chain bonus: <code>points = base / 2 + (base &times; w) &gt;&gt; 13</code> with the weight <code>w = 0x1000 - phase &times; 0x1000 / 0xD2</code>. A rival takes the flat table value. The figures in frames are derived: the clock adds 30 units per game frame at the hall&rsquo;s frame step of 3, so a beat is about 9.4 game frames (28 vsyncs, a little under half a second) and the window about 7.</figcaption>
   </figure>
   <div class="table-wrap">
   <table class="compact">
@@ -231,34 +231,34 @@
   </table>
   </div>
 
-  <h3>What one press does</h3>
+  <h3>Result of a press</h3>
   <div class="table-wrap">
   <table>
     <thead><tr><th>Press</th><th>Result</th><th>Score</th><th>Gauge</th><th>Chain</th></tr></thead>
     <tbody>
       <tr><td>in the dead zone</td><td>miss</td><td>-</td><td>-</td><td>unchanged</td></tr>
       <tr><td>in window, wrong button</td><td>miss</td><td>-</td><td>-</td><td>unchanged</td></tr>
-      <tr><td>in window, right button, chain still open</td><td>hit</td><td><strong>nothing</strong></td><td>-</td><td>+1</td></tr>
+      <tr><td>in window, right button, chain still open</td><td>hit</td><td>nothing</td><td>-</td><td>+1</td></tr>
       <tr><td>in window, right button, chain closes</td><td>chain closed</td><td>the bonus points</td><td class="num">+250</td><td>reset</td></tr>
     </tbody>
   </table>
   </div>
   <ul class="bullets">
-    <li><strong>A chain is <code>lane + 1</code> matched notes.</strong> One note at level 1, two at level 2, three at level 3.</li>
-    <li><strong>A chain must close inside one 8-beat bar.</strong> The chain cursor is cleared every 8 beats, so a figure left half done when the bar turns over is lost.</li>
-    <li><strong>There is no Perfect / Good text tier in the judge.</strong> Hit quality is carried only by the weight above.</li>
-    <li><strong>A press is judged once.</strong> Every judged press sets a short latch, so a held button is not re-judged every frame; the judge reads the new-press pad word.</li>
+    <li>A chain is <code>lane + 1</code> matched notes: one note at level 1, two at level 2, three at level 3.</li>
+    <li>A chain must be completed within one 8-beat bar. The chain cursor is cleared every 8 beats, so an unfinished chain is lost at the end of the bar.</li>
+    <li>The accuracy of a press affects only the weight above. The judge has no &ldquo;Perfect&rdquo; or &ldquo;Good&rdquo; grades.</li>
+    <li>A press is judged once. The judge reads only new presses, and every judged press sets a short latch.</li>
   </ul>
   <div class="callout callout-trap">
-    <p class="callout-title">The note to press is the judged cell</p>
-    <p>The CPU feed can substitute a Triangle on a combo slot, but the judge always reads the raw chart cell. Because lane 0&rsquo;s notes all sit on combo slots, the two diverge on exactly the beats that carry notes. Anything that draws the chart for a player must draw the judged cell; the port exposes both (<code>DanceGame::judged_symbol</code> and <code>required_symbol</code>), and the site&rsquo;s playable dance drives its note highway off the former.</p>
+    <p class="callout-title">Drawing the chart for a player</p>
+    <p>The CPU feed can substitute a Triangle on a combo slot, but the judge always reads the raw chart cell. In lane 0 all notes are on combo slots, so the two can differ on every note. A display for the player therefore has to show the judged cell. The port exposes both (<code>DanceGame::judged_symbol</code> and <code>required_symbol</code>), and the site&rsquo;s playable dance drives its note highway off the former.</p>
   </div>
   <p class="dg-note">Judge <code>FUN_801D1960(player, lane, pressed)</code>: returns 0 miss, 1 matched, 2 chain closed. CPU feed <code>FUN_801D1820</code>, symbol to pad bit <code>FUN_801D4040</code>.</p>
 </section>
 
 <section class="doc-section" id="gauge" data-doc="scoring">
-  <h2>Score and the groove gauge</h2>
-  <p>One award routine runs once per frame for every dancer on the floor. The human&rsquo;s input is the live pad; every other dancer&rsquo;s is a pad word synthesised from the chart. Score has exactly two sources:</p>
+  <h2>Score and groove gauge</h2>
+  <p>One award routine runs once per frame for every dancer on the floor. The player&rsquo;s input is the controller. For every other dancer the game generates button presses from the chart. The events are scored as follows:</p>
   <div class="table-wrap">
   <table>
     <thead><tr><th>Press</th><th>Score</th><th>Gauge</th></tr></thead>
@@ -294,30 +294,30 @@
       <text class="dg-sub dg-start" x="40" y="164">Nothing lowers the gauge: not a miss, not a dropped chain.</text>
       <text class="dg-sub dg-start" x="40" y="186">Four closed chains, or one landed groovy move, climb one level.</text>
     </svg>
-    <figcaption>The gauge is both the difficulty and the multiplier: a higher lane asks for longer chains and pays the larger bonus column, and every Triangle payout scales by <code>lane + 1</code>. The how-to script says the same as the code: &ldquo;the level rises automatically&rdquo;.</figcaption>
+    <figcaption>The gauge sets both the difficulty and the payout. A higher lane needs longer chains and pays a larger bonus, and every Triangle payout is multiplied by <code>lane + 1</code>. The how-to lesson states that &ldquo;the level rises automatically&rdquo;.</figcaption>
   </figure>
   <ul class="bullets">
-    <li><strong>Score is clamped to 999</strong> and the gauge to <code>[0, 2999]</code>. Every writer of the gauge in the overlay is an award, a clamp, or a run / tutorial reset.</li>
-    <li><strong>Feedback is the human&rsquo;s only.</strong> The banner and the sound fire for player 0; the rivals score silently, though a rival&rsquo;s miss still stamps its own face.</li>
+    <li>The score is clamped to 999 and the gauge to <code>[0, 2999]</code>. Every writer of the gauge in the overlay is an award, a clamp, or a run / tutorial reset.</li>
+    <li>Banners and sounds are produced only for the player (index 0). A rival&rsquo;s miss still changes its face.</li>
   </ul>
-  <h3>The rivals</h3>
-  <p>The competitors run the same award routine off a pad word synthesised from the same chart. They differ from the human only by kind, which selects their row of the two scoring tables. A rival therefore:</p>
+  <h3>Rivals</h3>
+  <p>The competitors go through the same award routine with presses generated from the same chart. They differ from the player only by kind, which selects their row of the two scoring tables. A rival therefore:</p>
   <ul class="bullets">
-    <li>hits every note its own lane calls for (so its gauge climbs and promotes it);</li>
+    <li>hits every note of its own lane, so its gauge rises and moves it to a higher lane;</li>
     <li>takes the flat table bonus for each closed chain with no accuracy weighting;</li>
-    <li>throws its groovy moves on the disc&rsquo;s schedule.</li>
+    <li>uses its groovy moves according to the schedule on the disc.</li>
   </ul>
-  <p>Only the press latch and the move clip it is playing hold a rival, so it presses again as soon as both allow, several times a beat. So can you: a second press inside one beat&rsquo;s window counts toward the chain. In free play the rivals ride your gauge.</p>
+  <p>A rival presses again as soon as the press latch is clear and its move clip has ended, several times a beat. The player can do the same: a second press inside one beat&rsquo;s window counts toward the chain. In free play the rivals use the player&rsquo;s gauge.</p>
 </section>
 
 <section class="doc-section" id="triangle" data-doc="the-triangle-wildcard-the-groovy-move">
-  <h2>The groovy move (Triangle)</h2>
-  <p>Triangle matches no chart cell. It has its own branch, taught by the how-to as a wildcard to press with the last command of a combo, three uses a song. The stock is set to <strong>3</strong> per dancer before the song and is never replenished.</p>
+  <h2>Groovy move (Triangle)</h2>
+  <p>Triangle matches no chart cell. It has its own branch in the award routine. The how-to lesson describes it as a wildcard to press with the last command of a combo. Each dancer has three per song, and the stock is not refilled.</p>
   <ol class="steps steps-vertical">
-    <li><b>Gate</b><span>Only when the press latch is clear and the stock is non-zero.</span></li>
+    <li><b>Condition</b><span>Only when the press latch is clear and the stock is non-zero.</span></li>
     <li><b>Spend</b><span>The stock drops by one wherever the press lands.</span></li>
     <li><b>Pay</b><span>On a combo slot inside the window: <code>(lane + 1) &times; 25</code> and a full <code>+1000</code> on the gauge. Anywhere else: only <code>(lane + 1) &times; 3</code>.</span></li>
-    <li><b>Move</b><span>The dancer plays the lane&rsquo;s groovy-move clip and spins <code>lane + 1</code> full turns. Nothing it presses is judged until the clip ends.</span></li>
+    <li><b>Move</b><span>The dancer plays the lane&rsquo;s groovy-move clip and spins <code>lane + 1</code> full turns. Its presses are not judged until the clip ends.</span></li>
   </ol>
   <div class="table-wrap">
   <table>
@@ -348,44 +348,44 @@
       <text class="dg-sub" x="586" y="210">8 beats</text>
       <text class="dg-sub dg-start" x="10" y="226">thrown on a combo slot at beat 0; the slot&rsquo;s window spans 0.75 beat after it</text>
     </svg>
-    <figcaption>The lock is the move clip, not the spin: Noa&rsquo;s groovy-move clips hold it for 72 / 138 / 192 clock units by lane. At lanes 1 and 2 it covers the whole next combo slot, and at lane 2 also the first note of the next three-note combo, so that combo cannot close. A press made during the clip is not judged and does not spend a Triangle.</figcaption>
+    <figcaption>The lock lasts as long as the move clip. For Noa&rsquo;s groovy moves this is 72 / 138 / 192 clock units by lane. At lanes 1 and 2 it covers the whole next combo slot, and at lane 2 also the first note of the next three-note combo, so that combo cannot close. A press made during the clip is not judged and does not spend a Triangle.</figcaption>
   </figure>
-  <p>So the move is worth about 8.3 times an ordinary press plus a level, but only on the combo slot, and it costs the dancer&rsquo;s input for the length of the clip. It belongs on the <strong>last</strong> note of a combo, in the lane where <code>lane + 1</code> is biggest.</p>
-  <p><strong>The finale tier.</strong> In the finish countdown and the result wipe (states 11 and 12) the pad is still read, and the same branch pays <code>(lane + 1) &times; 17 &lt;&lt; 1</code>, the &times;34 column above, and raises a per-dancer flag that nothing reads: the store is the only access the overlay makes to it. It is a timing tier, not a &ldquo;perfect&rdquo; one.</p>
+  <p>On a combo slot the move is worth about 8.3 times its value elsewhere, plus a level, but the dancer cannot press anything until the clip ends. It is best used on the last note of a combo, in the highest lane.</p>
+  <p>In the finish countdown and the result wipe (states 11 and 12) the pad is still read, and the same branch pays a higher finale rate, <code>(lane + 1) &times; 17 &lt;&lt; 1</code>, shown in the &times;34 column above. It also sets a per-dancer flag that nothing in the overlay reads. The rate depends on when the press is made and not on its accuracy.</p>
   <p class="dg-note">Award routine <code>FUN_801D1AF4</code>, <code>0x10</code> branch; finale arm <code>0x801D1CE0..0x801D1D30</code>. Lock figures from the clip lengths at the hall&rsquo;s frame step of 3.</p>
 </section>
 
 <section class="doc-section" id="tutorial" data-doc="the-setumei-how-to-tutorial-script-fun_801d0750">
-  <h2>The how-to lesson</h2>
-  <p>Mode 2, the how-to, is driven by the Disco King&rsquo;s own script, a state machine that prints a line, waits for any face button, and resets the shared run state between segments. In order:</p>
+  <h2>How-to lesson</h2>
+  <p>Mode 2, the how-to, is run by the Disco King&rsquo;s script, a state machine that prints a line, waits for any face button, and resets the shared run state between segments. In order:</p>
   <ol class="steps steps-vertical">
     <li><b>Prompt</b><span>A yes / no choice, moved by Left / Right although the options are stacked vertically. &ldquo;No thanks&rdquo; skips to an acknowledgement.</span></li>
     <li><b>Button pages</b><span>Four text pages on the buttons.</span></li>
     <li><b>Square / Circle practice</b><span>Probes the press through the real judge and praises a correct one; ends when a progress accumulator reaches 900.</span></li>
-    <li><b>Level page</b><span>&ldquo;The level rises automatically&rdquo;; arms the load gate.</span></li>
-    <li><b>Groovy-move practice</b><span>Praise or a timing scold off the triangle-landed flag, for the length of the feedback window; shares the 900 gate.</span></li>
+    <li><b>Level page</b><span>&ldquo;The level rises automatically&rdquo;. It also enables the load wait.</span></li>
+    <li><b>Groovy-move practice</b><span>Praise, or a comment on the timing, depending on whether the Triangle landed on a combo slot. It uses the same limit of 900.</span></li>
   </ol>
-  <p>Two countdown holds clear the beat clock before advancing; both seed <code>0x3C</code> and advance only once the timer goes negative, so they run one frame longer than the seed reads. The port carries the script&rsquo;s shape only (<code>dance_tutorial</code>): the dialogue is Sony text, so hosts draw placeholder captions at the retail line positions.</p>
+  <p>Two countdown waits clear the beat clock before advancing. Both start at <code>0x3C</code> and end once the timer is negative, so they last one frame longer than that value. The port implements the script&rsquo;s steps (<code>dance_tutorial</code>) without its dialogue, which is copyrighted. The hosts draw placeholder captions at the original line positions.</p>
   <p class="dg-note">Script <code>FUN_801D0750</code>, a 19-slot jump table at <code>0x801CEEE8</code>, 18 working states.</p>
 </section>
 
 <section class="doc-section" id="tips" data-doc="-">
-  <h2>Tips that follow from the rules</h2>
+  <h2>Playing tips</h2>
   <p>Each of these follows from a rule in the sections before it.</p>
   <ul class="bullets">
-    <li><strong>Press on the beat or just after, never early.</strong> The window opens on the beat; the stretch before it is dead.</li>
-    <li><strong>Accuracy only matters on the closing note.</strong> A note that does not close a chain scores nothing whatever its timing, and the closing note&rsquo;s weight sets the whole chain&rsquo;s bonus, from 50% at the window edge to 100% on the beat.</li>
-    <li><strong>Finish figures inside the bar.</strong> The chain resets every 8 beats.</li>
-    <li><strong>Climb early.</strong> The gauge never falls, and every payout scales with the lane. Each level costs four closed chains or one landed groovy move.</li>
-    <li><strong>Save Triangles for combo slots, ideally the last note of a combo at the highest lane.</strong> Off a combo slot it still spends a use for <code>(lane + 1) &times; 3</code>.</li>
-    <li><strong>Budget the lockout.</strong> At lanes 1 and 2 a groovy move swallows the next combo slot; at lane 2 also the start of the next three-note combo.</li>
-    <li><strong>A Triangle still pays after the song.</strong> The countdown and the wipe read the pad, at the &times;34 finale tier.</li>
+    <li>Press on the beat or just after it. A press just before the beat is a miss.</li>
+    <li>Accuracy matters only on the closing note. A note that does not close a chain scores nothing whatever its timing, and the closing note&rsquo;s weight sets the whole chain&rsquo;s bonus, from 50% at the window edge to 100% on the beat.</li>
+    <li>Complete each chain inside its bar, because the chain resets every 8 beats.</li>
+    <li>Raise the gauge early. It never falls, and every payout increases with the lane. Each level costs four closed chains or one landed groovy move.</li>
+    <li>Keep Triangles for combo slots, ideally the last note of a combo in the highest lane. Anywhere else a Triangle is used up for only <code>(lane + 1) &times; 3</code>.</li>
+    <li>A groovy move in lanes 1 and 2 also covers the next combo slot, and in lane 2 the start of the next three-note combo.</li>
+    <li>A Triangle still scores during the finish countdown and the result wipe, at the &times;34 rate.</li>
   </ul>
 </section>
 
 <section class="doc-section" id="cast" data-doc="dancers">
-  <h2>The dancers</h2>
-  <p>The overlay names every dancer through a per-mode spawn table and a five-record kind descriptor table; the bodies and clips come from the dance-hall scene module <code>other7</code>, whose first motion section is a 60-record animation bundle (PROT 1229). The rivals are dedicated dancer NPCs, not party members; the casino scene <code>koin3</code> places the same NPCs on its own floor.</p>
+  <h2>Dancers</h2>
+  <p>The overlay names every dancer through a per-mode spawn table and a five-record kind descriptor table; the bodies and clips come from the dance-hall scene module <code>other7</code>, whose first motion section is a 60-record animation bundle (PROT 1229). The rivals are dancer NPCs. The casino scene <code>koin3</code> places the same NPCs on its own floor.</p>
   <div class="table-wrap">
   <table>
     <thead><tr><th>Kind</th><th>Who</th><th>Mesh</th><th>Rig bones</th></tr></thead>
@@ -399,21 +399,21 @@
   </table>
   </div>
   <ul class="bullets">
-    <li><strong>A move is a clip.</strong> Each descriptor carries eleven move pairs: the miss reaction for Square and Circle, a chain-complete move per lane, and a groovy-move step per lane. A dancer is judged only while its bound clip is the idle or the dance loop, so any move, the miss reaction included, locks its presses out for its whole length.</li>
-    <li><strong>Faces are stamped, not modelled.</strong> Each dancer&rsquo;s eyes and mouth are two VRAM blits from a per-rig pose bank (open / blink / intense / wink) into the window the head samples. A miss stamps the dancer&rsquo;s pose 2; the end of a spin stamps pose 3; and each time a dancer&rsquo;s dance loop comes round, Noa&rsquo;s face is re-stamped, with the sad pose 4 once she has missed four times. The port runs the same stamps every frame on the native window, the play page and the minigames page.</li>
-    <li><strong>The Disco King is an off-screen voice.</strong> He stands on the lower floor so close to the eye that, under the how-to&rsquo;s fixed camera, he projects below the frame; nothing judges or scores him. A retail lesson shows Noa alone centre-stage, and the port frames it the same way.</li>
+    <li><strong>Moves.</strong> Each descriptor carries eleven move pairs: the miss reaction for Square and Circle, a chain-complete move per lane, and a groovy-move step per lane. A dancer is judged only while its bound clip is the idle or the dance loop, so any move, the miss reaction included, blocks its presses until it ends.</li>
+    <li><strong>Faces.</strong> Each dancer&rsquo;s eyes and mouth are two VRAM blits from a per-rig pose bank (open / blink / intense / wink) into the window the head samples. A miss shows the dancer&rsquo;s pose 2 and the end of a spin shows pose 3. Each time a dancer&rsquo;s dance loop restarts, Noa&rsquo;s face is copied again, with the sad pose 4 once she has missed four times. The port runs the same stamps every frame on the native window, the play page and the minigames page.</li>
+    <li><strong>Disco King.</strong> In the how-to he stands on the lower floor, close to the fixed camera and below the visible frame. He is not judged or scored. A retail lesson shows only Noa at centre stage, and the port does the same.</li>
   </ul>
   <p class="dg-note">Spawner <code>FUN_801D0190</code>, descriptors at <code>0x801D4E1C</code>, face stamp <code>FUN_801D03C4</code>, per-dancer handler <code>FUN_801D1358</code>. The party-clip-bank bit <code>0x200</code> of a descriptor anim word is carried by no clip on the disc.</p>
 </section>
 
 <section class="doc-section" id="presentation" data-doc="hud,sound">
-  <h2>What you see and hear</h2>
-  <h3>The HUD</h3>
+  <h2>HUD and sound</h2>
+  <h3>HUD</h3>
   <ul class="bullets">
     <li><strong>Three score boxes</strong> along the top, with the human always in the centre box. Free play draws only the centre one.</li>
-    <li><strong>The human&rsquo;s gauge and beat track only.</strong> Rival gauge rows exist in the code but draw only while a dev counter is raised; retail never draws them. The gauge reads <code>Lv.</code> plus one digit, with no number run.</li>
+    <li><strong>Gauge and beat track</strong> of the player. The code can also draw the rivals&rsquo; gauges, but only when a development counter is set, which never happens in retail. The gauge shows <code>Lv.</code> and one digit.</li>
     <li><strong>The beat track</strong> is twelve body tiles and the next eight chart cells as notes, scrolling under a clipped draw area. Body and caps flash on <code>beat &amp; 7 == 3</code> (<code>beat &amp; 3</code> at level 0) inside the first <code>0x46</code> phase units. Three stock markers show the Triangles left.</li>
-    <li><strong>The whole HUD draws additively</strong>: every widget record carries the additive blend rate.</li>
+    <li>The whole HUD is blended additively, because every widget record has the additive blend rate.</li>
   </ul>
   <h3>Banners and sound</h3>
   <div class="table-wrap">
@@ -430,50 +430,50 @@
   </table>
   </div>
   <p>A closed chain fires no SFX-ring cue: its sting keys two SPU voices directly out of the dance&rsquo;s own sample bank, one of three random tone pairs. A groovy move plays its cue <em>and</em> a sting at a fixed variant (<code>r = 5</code>) that the random pick (<code>r = 0..2</code>) never reaches. The <code>Chicken!!</code> art on the HUD page has no widget record and no spawner.</p>
-  <h3>The music</h3>
-  <p>The song is loaded and started in two steps, which is why the count-in mentions it twice. READY&rsquo;s state streams the song off the disc into a buffer once the READY counter reaches <code>0x6F</code>, the run that ends READY. The song is opened later, on the last run of <code>GO!</code>&rsquo;s fade-out: the run that takes the fade below zero tests the stream load and, once it reads clear, opens the song that READY loaded. A retail film reads the sequencer slot opening on that frame and playing from the next state&rsquo;s run.</p>
+  <h3>Music</h3>
+  <p>The song is loaded and started in two steps. READY&rsquo;s state streams the song off the disc into a buffer once the READY counter reaches <code>0x6F</code>, the run that ends READY. The song is opened later, on the last run of <code>GO!</code>&rsquo;s fade-out: the run that takes the fade below zero tests the stream load and, once it reads clear, opens the song that READY loaded. A retail film reads the sequencer slot opening on that frame and playing from the next state&rsquo;s run.</p>
   <p class="provenance">Load: <code>FUN_801CF470</code> state 3, <code>slti v0,v0,0x6f</code> at <code>0x801CFAB4</code>, through <code>FUN_8001FC00(raw, 5, buf, 0)</code>. Open: state 5, <code>func_0x8003DE7C(1)</code> then <code>func_0x8001E54C(5, buf, 0)</code>, <code>0x801CFC68..0x801CFCA0</code>.</p>
   <p>Each mode picks its own entry: extraction 1048 (<code>music_01</code> #60, &ldquo;Sol disco final 1&rdquo;) for the qualifier and the how-to, 1054 (#66, &ldquo;Sol disco final 2&rdquo;) for the finals, and a rotation over 1065 / 1048 / 1054 in free play. The songs are short loops of about one 32-beat chart cycle. See <a href="../reference/music-tracks.html">music tracks</a>.</p>
   <p class="dg-note">HUD driver <code>FUN_801D231C</code> over a 34-record widget table at <code>0x801D46CC</code>; cues are direct stores into the SFX ring (<a href="../formats/sfx-table.html">SFX table</a>), descriptor block PROT 1228, samples PROT 1231; sting <code>FUN_801D3D78</code>.</p>
 </section>
 
 <section class="doc-section" id="stage" data-doc="camera-and-scene-staging,dance-floor-rendering,assets">
-  <h2>The hall, the floor and the camera</h2>
-  <h3>The dance is an ordinary scene load</h3>
-  <p>The hall - the raised stage, the checkered floor, banners, spotlight cones, smoke columns and fixtures - is the <code>other7</code> scene module&rsquo;s own field geometry, staged by the SCUS loaders the init calls. The overlay issues no texture or mesh load of its own; its own loads are all sound. Its art pack (PROT 1230, 31 TIMs) carries the HUD page, the three dancer face strips and the venue textures, and 27 of its 31 images match a live retail VRAM capture byte for byte.</p>
-  <h3>Entry and exit are a save / restore pair</h3>
-  <p>The init saves the walked-in scene&rsquo;s name and PROT block base and points the block base at <code>other7</code>; the teardown restores both, arms a BGM reload and takes the minigame return warp back to the field, once the results fade to black completes (22 of the hall's game frames).</p>
-  <h3>The camera flies a keyframe track</h3>
-  <p>From the entry pose it eases (a half-cosine) from key to key, one segment per 113 game frames. That is 339 vsyncs: the block runs once a game frame on a frame step of three, so the pose holds three vsyncs and then steps. The track wraps from key 13 back to key 1, so key 0 plays only once and the flight is not locked to the beat. The how-to holds the entry pose throughout.</p>
-  <p>On the far poses the eye passes behind the stage-entrance curtain. Back-face rejection and the GPU&rsquo;s polygon-size limit keep the curtain out of the frame, and the port applies both rules on every host, to the hall, the marker tiles and the animated props alike: the curtain is a prop, and a page that cut only the hall drew it across the whole frame.</p>
-  <h3>How the hall is shaded</h3>
-  <p>The hall draws its baked TMD colours with two retail steps on top. Its light-source rows - the spotlight fixtures among them - shade under the field light the mode initialiser leaves on the switch into the dance, not the host scene&rsquo;s own light. Draws whose record carries a cull radius or the farthest-corner flag go through the depth cue at weight 1 toward <code>0x80</code>, which takes every channel above <code>0x80</code> down one unit: retail&rsquo;s stage panel draws <code>0x8F</code> where the mesh bakes <code>0x90</code>. The native window applies the cue in PSX mode, as it does for the field; every host applies the light.</p>
-  <h3>The floor reuses the field engine</h3>
+  <h2>Hall, floor and camera</h2>
+  <h3>Scene load</h3>
+  <p>The hall, with its raised stage, checkered floor, banners, spotlight cones, smoke columns and fixtures, is the <code>other7</code> scene module&rsquo;s own field geometry, staged by the SCUS loaders the init calls. The overlay itself loads only sound. Its art pack (PROT 1230, 31 TIMs) carries the HUD page, the three dancer face strips and the venue textures, and 27 of its 31 images match a live retail VRAM capture byte for byte.</p>
+  <h3>Scene save and restore</h3>
+  <p>The init saves the walked-in scene&rsquo;s name and PROT block base and points the block base at <code>other7</code>; the teardown restores both, requests a BGM reload and takes the minigame return warp back to the field, once the results fade to black completes (22 of the hall's game frames).</p>
+  <h3>Camera track</h3>
+  <p>From the entry pose the camera eases (a half-cosine) from key to key, one segment per 113 game frames. That is 339 vsyncs, and because the code runs once per game frame the pose changes every third vsync. The track returns from key 13 to key 1, so key 0 is used only once. The camera is not synchronised with the beat. In the how-to it stays at the entry pose.</p>
+  <p>At the far poses the camera is behind the stage-entrance curtain. Back-face rejection and the GPU&rsquo;s polygon-size limit keep the curtain from being drawn. The port applies both rules on every host to the hall, the marker tiles and the animated props, which include the curtain.</p>
+  <h3>Shading</h3>
+  <p>The hall is drawn with its stored TMD colours, followed by two further steps. Its light-source rows, which include the spotlight fixtures, use the field light that the mode initialiser sets on the switch into the dance. Draws whose record carries a cull radius or the farthest-corner flag go through the depth cue at weight 1 toward <code>0x80</code>, which takes every channel above <code>0x80</code> down one unit: retail&rsquo;s stage panel draws <code>0x8F</code> where the mesh bakes <code>0x90</code>. The native window applies the cue in PSX mode, as it does for the field; every host applies the light.</p>
+  <h3>Floor tiles and props</h3>
   <p>The floor passes walk the scene&rsquo;s cell grid, and the step-marker tiles are the scene&rsquo;s own tile-trigger records with clip <code>6..=9</code>: ordinary field actors that each run a mesh flipbook, four classes out of step. On <code>other7</code> ten such tiles land on drawn floor cells. </p>
   <p>Every other cell spawns a plain actor, and when its record names a clip the actor runs it every pass: the spotlight beams that sweep above the stage, their fixtures and the stage curtain all loop thirty-frame clips on one shared cursor. The port poses them on that clock on every host.</p>
-  <h3>Only the hall stands</h3>
-  <p>The init's step-marker walk covers one rect around the stage and spawns only the cells with a trigger record; the second floor pass is switched off by the flag the door warp leaves raised, so it spawns nothing. Every retail dance state holds exactly the 35 cells of that rect, and the hall's other placed props - those north of it and east of it - are not there. The port's hall draws the same 35.</p>
+  <h3>Spawned area</h3>
+  <p>The init's step-marker walk covers one rect around the stage and spawns only the cells with a trigger record; the second floor pass is disabled by a flag that the door warp sets. Every retail dance state contains the 35 cells of that rectangle and none of the props north or east of it. The port draws the same 35.</p>
   <p class="dg-note">Init <code>FUN_801CEF54</code>, exit <code>FUN_801D414C</code>; camera block <code>0x801CF51C..0x801CF7D8</code>; floor passes <code>FUN_801D3A2C</code> / <code>FUN_801D2A10</code>; marker tick <code>FUN_801D0640</code>; floor kernel <code>legaia_engine_field::minigame_floor</code>.</p>
 </section>
 
-<section class="doc-section" id="ambient" data-doc="the-halls-ambient-tree">
-  <h2>The hall&rsquo;s light show</h2>
-  <p>The hall&rsquo;s light show is palette work, not geometry. The session&rsquo;s first state spawns two records of the <code>other7</code> stager bundle at the origin, and they tree out into two kinds of worker:</p>
+<section class="doc-section" id="ambient" data-doc="ambient-tree">
+  <h2>Light show</h2>
+  <p>The light show is made by changing palettes. The session&rsquo;s first state spawns two records of the <code>other7</code> stager bundle at the origin, which in turn spawn two kinds of worker:</p>
   <ul class="bullets">
     <li>mode-3 <a href="field-ambient-fx.html#tree">CLUT-cell cyclers</a> over rows <code>504..=508</code> (the floor, the walls and the stage lamps);</li>
     <li>the scrollers and <code>MoveImage</code> strips of the wall panels.</li>
   </ul>
-  <p>The cyclers follow one leader. The overlay installs its own handler in move-VM op <code>0x20</code>, with two arms (numbered cases): arm 0 copies the leader&rsquo;s HSV adds into the caller and zeroes the caller&rsquo;s rates, and arm 1 sets the caller&rsquo;s V add. Arm 1 with <code>-200</code> on the leader&rsquo;s first frames is why the hall opens dark. The tree runs at the hall&rsquo;s frame step, <code>3</code> in every parked dance state.</p>
-  <h3>The light show in the port</h3>
-  <p><code>World::stage_dance_ambient</code> moves the walked-in scene&rsquo;s ambient seat aside and installs the hall&rsquo;s, and <code>World::step_dance_ambient</code> repaints the hall&rsquo;s own VRAM on <a href="../reference/glossary.html#t-host">both play hosts</a> (the native window and the browser play page). The walked-in scene&rsquo;s VRAM effects stop for the length of the dance, as they do in retail with that overlay swapped out. The hall&rsquo;s wall panels and stage screens are step-marker tiles, drawn in place on the hall&rsquo;s game frames, so their moving art is the tiles&rsquo; flipbook.</p>
-  <h3 id="the-halls-palettes-are-the-fields-last-paint">The colours depend on when you walked in</h3>
-  <p>Coming through the door, the game does not reload the hall&rsquo;s art: it keeps the video memory the dance club left, and the light show captures its palettes from there. Those palette cells are themselves strobing in the club, so the hall&rsquo;s floor is a rotation of whatever colour the club last painted, not of the palette on the disc. The floor&rsquo;s cells also copy the show&rsquo;s leader only every other game frame, so on a strobe frame they can be a step behind the walls.</p>
-  <p class="dg-note">Spawns <code>FUN_800252EC</code> at <code>0x801CF9A8</code>, <code>0x801CF9C0</code>; op <code>0x20</code> handler <code>FUN_801D387C</code>, installed at <code>0x801CF07C</code>. The leader&rsquo;s rows match retail&rsquo;s program row for row, but its phase is a clock of game frames, and seating it in a replay means seating every cycler&rsquo;s phase; the floor&rsquo;s colour in the two count-in comparison frames is what that leaves.</p>
+  <p>The cyclers follow one leader. The overlay installs its own handler in move-VM op <code>0x20</code>, with two arms (numbered cases): arm 0 copies the leader&rsquo;s HSV adds into the caller and zeroes the caller&rsquo;s rates, and arm 1 sets the caller&rsquo;s V add. The leader calls arm 1 with <code>-200</code> on its first frames, so the hall is dark at the start. The tree runs at the hall&rsquo;s frame step, <code>3</code> in every parked dance state.</p>
+  <h3>Light show in the port</h3>
+  <p><code>World::stage_dance_ambient</code> moves the walked-in scene&rsquo;s ambient seat aside and installs the hall&rsquo;s, and <code>World::step_dance_ambient</code> repaints the hall&rsquo;s own VRAM on <a href="../reference/glossary.html#t-host">both play hosts</a> (the native window and the browser play page). The walked-in scene&rsquo;s VRAM effects stop for the length of the dance, as they do in retail with that overlay swapped out. The hall&rsquo;s wall panels and stage screens are step-marker tiles, drawn in place on the hall&rsquo;s game frames, so their animation is the tiles&rsquo; flipbook.</p>
+  <h3 id="the-halls-palettes-are-the-fields-last-paint">Starting colours</h3>
+  <p>The hall&rsquo;s starting colours depend on the moment you walk in. The game does not reload the hall&rsquo;s art at the door. It keeps the contents of video memory from the dance club, and the light show takes its palettes from there. Those palettes are already changing in the club, so the floor uses variations of the colour last shown there and not of the palette on the disc. The floor&rsquo;s cells also copy the leader only every other game frame, so they can be one step behind the walls.</p>
+  <p class="dg-note">Spawns <code>FUN_800252EC</code> at <code>0x801CF9A8</code>, <code>0x801CF9C0</code>; op <code>0x20</code> handler <code>FUN_801D387C</code>, installed at <code>0x801CF07C</code>. The leader&rsquo;s rows match retail&rsquo;s program row for row, but its phase is a clock of game frames, and a replay would have to restore every cycler&rsquo;s phase. The floor&rsquo;s colour in the two count-in comparison frames differs for this reason.</p>
 </section>
 
 <section class="doc-section" id="port" data-doc="engine-port">
-  <h2>Where this is in the port</h2>
-  <p>The dance is fully playable in the port on all three surfaces (the native window, the browser play page and the site&rsquo;s minigames page), with the rules, the cast, the HUD, the camera and the sound all running off disc data you supply.</p>
+  <h2>In the port</h2>
+  <p>The dance is fully playable in the port on all three surfaces (the native window, the browser play page and the site&rsquo;s minigames page), using the data from your own disc.</p>
   <div class="card-grid cols-2 compact">
     <a class="card" href="../minigames.html#play">
       <div class="card-title">Play it in the browser</div>
@@ -487,13 +487,13 @@
   <ul class="bullets">
     <li><strong>Rules</strong> are <code>legaia_engine_minigames::dance</code>: the beat clock, the judge, the CPU feed, the award, the count-in and the finish countdown. A press returns the full event (miss, hit, chain with its points, groovy with its landed flag and lock).</li>
     <li><strong>Floor size follows the mode</strong>: three dancers in the contests, one in the how-to, six in free play. The door warp picks the mode from the story flags and the song&rsquo;s end applies the win-flag rule, in <code>engine-core</code>, so every host that drains the warp gets them.</li>
-    <li><strong>A press is judged on the game frame after the one it was made in</strong>: the pad pump builds the new-press word once, at the start of a game frame. A retail film of the qualifier, hands off and with a press schedule, agrees with the port on every rule word, clock and camera word over the whole song.</li>
-    <li><strong>Every host draws the hall&rsquo;s moving parts</strong>: the step-marker tiles on their flipbooks and the animated props on their clip cursor, the native window re-posing each prop as its frame changes and the browser pages moving them in the marker block.</li>
-    <li><strong>The tiles and props step on the hall frame</strong>, the count-in's as well as the song's. Stepped on their own vsync count through the count-in, they ran a pass behind retail's cursor on every frame of a film.</li>
+    <li><strong>Input delay.</strong> A press is judged on the game frame after the one it was made in, because the pad pump builds the new-press word once, at the start of a game frame. </li>
+    <li><strong>Moving parts of the hall</strong> are drawn on every host: the step-marker tiles with their flipbooks and the animated props with their clip cursor. The native window re-poses each prop as its frame changes, and the browser pages move them in the marker block.</li>
+    <li><strong>Animation clock.</strong> The tiles and props advance once per game frame of the hall, during the count-in as well as the song.</li>
   </ul>
 </section>
 
-<section class="doc-section" id="internals" data-doc="ram-state,key-functions,two-descriptor--atlas-questions-that-are-closed-as-negatives,open">
+<section class="doc-section" id="internals" data-doc="ram-state,key-functions,negative-findings,open-questions">
   <h2>Internals</h2>
   <details class="disclosure">
     <summary>Key RAM</summary>
@@ -542,7 +542,7 @@
     </div>
   </details>
   <details class="disclosure">
-    <summary>Closed as negatives, and still open</summary>
+    <summary>Negative findings and open questions</summary>
     <div class="disclosure-body">
       <ul class="bullets">
         <li><strong>Descriptor <code>+0x20</code> has no reader.</strong> Two byte scans over SCUS and every mapped overlay find no load at that displacement; &ldquo;dead data&rdquo; is an inference.</li>
@@ -551,6 +551,13 @@
       </ul>
     </div>
   </details>
+</section>
+
+<section class="doc-section" id="case-notes" data-doc="-">
+  <h2>Case notes</h2>
+  <p>A retail recording of the qualifier was made twice, once without input and once with a fixed schedule of presses. The port agrees with it on every rule word, clock and camera word over the whole song.</p>
+  <p>In the same recordings the tiles and props advance once per hall frame during the count-in too. Advancing them on a separate vsync count during the count-in leaves them one pass behind retail&rsquo;s cursor on every frame.</p>
+  <p>A browser page that applied back-face rejection and the polygon-size limit only to the hall mesh drew the stage-entrance curtain, which is a prop, across the whole frame.</p>
 </section>
 
 <section class="doc-section" id="see-also" data-doc="see-also">

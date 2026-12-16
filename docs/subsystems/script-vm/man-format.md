@@ -26,7 +26,9 @@ name. With entry size `toc[p+3] - toc[p+2]` the count is zero. See
 synchronous-spawn census in
 [`script-vm-menuctrl.md`](../script-vm-menuctrl.md#where-0x4c-0xd8-occurs-on-the-disc).
 
-## Record headers are per-partition; the record index space is flat
+<a id="record-headers-are-per-partition-the-record-index-space-is-flat"></a>
+
+## Record headers and the record index
 
 Every partition prefixes its script with a **different** header, so the offset
 of a record's first opcode (`pc0`) depends on which partition the record is in:
@@ -52,7 +54,9 @@ script-table teleport. Op `0x44` SPAWN_RECORD is the exception that proves it:
 its operand is also flat, and the dispatcher re-bases it into partition 2
 (`- N0 - N1`) itself. Engine: `man_field_scripts::flat_record_span`.
 
-## Text segments and pickers are strides of the stream
+<a id="text-segments-and-pickers-are-strides-of-the-stream"></a>
+
+## Text segments and pickers
 
 Field dialogue has no opcode (see [§ Field dialogue](dialogue.md)),
 but the bytes are still in the script stream, between the ops: a bare `0x1F
@@ -75,7 +79,9 @@ occurs inside instruction operands too - `CC 1F 50 4B 00` is a cross-context
 MENU_CTRL whose bytes read `1F "PK" 00` - and only the instruction boundary
 says which is which (`man_edit::text_site`).
 
-## Placement header: model + animation resolution
+<a id="placement-header-model--animation-resolution"></a>
+
+## Placement header
 
 The 4-byte header after the locals block is `[model][anim_id][bx][bz]`
 (`legaia_scene_formats::man_section::ActorPlacement`). Runtime-pinned against the
@@ -100,8 +106,8 @@ byte-consistent):
 
 Disc-gated pin: `engine-scene/tests/field_npc_placements_disc.rs`.
 
-**The `scene_event_scripts` prescript is a move-VM stager table, not field-VM
-bytecode.** Its `[u16 count][u16 offsets[count]]` records are **move-VM
+The `scene_event_scripts` prescript is a move-VM stager table, not field-VM
+bytecode. Its `[u16 count][u16 offsets[count]]` records are **move-VM
 (`FUN_80023070`) records in the summon-stager format**
 `[i16 model_sel][u16 reserved][move-VM bytecode]`: the `0xFFFF 0x0000` lead is
 `model_sel = -1` (a transform/pivot node) plus the zero `reserved` halfword,

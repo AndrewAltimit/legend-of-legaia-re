@@ -64,10 +64,13 @@ const SKIP = +arg('skip', 120);
 const GL = arg('gl', 'egl');
 const SCENES = {
   town01: { scene: 'town01', pad: 'walk' },
+  mist: { scene: 'ropeway', pad: 'walk' }, /* fog sheets over drop shadows: the blend merge's worst field */
   bio_castle: { scene: 'jouina' },
   world_map: { scene: 'map01' },
   battle: { scene: 'map01', battle: true },
   summon_cast: { scene: 'map01', battle: true, cast: [0, 138, 3] },
+  /* The dance hall, warped to from Rim Elm as host-pair's `dance` is (`play_mg_debug_warp`). */
+  dance: { scene: 'town01', warp: 6 },
   /* A fight, back to the field through the scene list, and the fight this row times. */
   second_fight: { scene: 'map01', battle: true, again: true },
 };
@@ -1007,6 +1010,10 @@ async function main() {
           await new Promise((res) => setTimeout(res, 50));
         }
         await window.__benchBattleProfile('start');
+      }
+      if (sc.warp) {
+        await after(20);
+        window.__playRuntime.play_mg_debug_warp(sc.warp);
       }
       if (sc.cast) window.__playRuntime.debug_seed_inflight_cast(...sc.cast);
       B.firstFrame = undefined; B.entryWorst = 0;

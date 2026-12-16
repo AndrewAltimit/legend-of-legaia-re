@@ -570,8 +570,10 @@ fn gte_saturate_clip(clip: vec4<f32>, e: vec3<f32>) -> vec4<f32> {
 // Under a retail camera PSX mode stages the registers themselves
 // (`legaia_render_kernels::gte::GteDrawCamera`): whole entries, which the
 // f32 carries exactly, over whole corners. The product then runs in integers
-// (`gte_mvmva`), and a ground cell takes the frame's focus and eye words. A
-// draw off that grid keeps the floats, read a margin past each floor.
+// (`gte_mvmva`), and a ground cell takes the frame's focus and eye words. With
+// whole entries alone (`gte_whole_row`) the product runs the same way under the
+// floored translation. A draw off that grid keeps the floats, read a margin
+// past each floor.
 const GTE_MATRIX_SLACK: f32 = 0.0625;
 
 // `(r . v) >> 12` over q3.12 entries, the shift flooring the exact sum, whose
@@ -583,14 +585,17 @@ fn gte_mvmva(r: vec3<i32>, v: vec3<i32>) -> i32 {
     return hi.x + hi.y + hi.z + ((lo.x + lo.y + lo.z) >> 12u);
 }
 
-// Whether an eye-space row holds a whole register pair and the corner is a
-// whole vertex.
+// Whether an eye-space row holds whole q3.12 entries and the corner is a
+// whole vertex: the product then runs in integers.
+fn gte_whole_row(row: vec4<f32>, v: vec3<f32>) -> bool {
+    let q = row.xyz * 4096.0;
+    return all(abs(q - round(q)) < vec3<f32>(0.03)) && all(abs(v - round(v)) < vec3<f32>(0.002));
+}
+
+// Whether the row's translation is a whole register too, under a frame that
+// stages the registers themselves.
 fn gte_whole_registers(row: vec4<f32>, v: vec3<f32>) -> bool {
-    if (gte_focus_word().w < 0.5) {
-        return false;
-    }
-    let q = vec4<f32>(row.xyz * 4096.0, row.w);
-    return all(abs(q - round(q)) < vec4<f32>(0.03)) && all(abs(v - round(v)) < vec3<f32>(0.002));
+    return gte_focus_word().w >= 0.5 && abs(row.w - round(row.w)) < 0.03 && gte_whole_row(row, v);
 }
 
 fn gte_eye_point(v: vec3<f32>, ground: bool) -> vec3<f32> {
@@ -618,11 +623,22 @@ fn gte_eye_point(v: vec3<f32>, ground: bool) -> vec3<f32> {
         let g = vec4<f32>(v, 1.0);
         return floor(vec3<f32>(dot(rx, g), dot(ry, g), dot(rz, g)) + GTE_FLOAT_SLACK);
     }
+    let t = floor(vec3<f32>(rx.w, ry.w, rz.w) + GTE_FLOAT_SLACK);
+    if (gte_whole_row(rx, v) && gte_whole_row(ry, v) && gte_whole_row(rz, v)) {
+        // A draw under the camera's own rotation (the battle's ground grid
+        // and backdrop): the floats lose the product's low bits on a far
+        // corner, which the margin below would read a unit up.
+        let c = vec3<i32>(round(v));
+        return t + vec3<f32>(vec3<i32>(
+            gte_mvmva(vec3<i32>(round(rx.xyz * 4096.0)), c),
+            gte_mvmva(vec3<i32>(round(ry.xyz * 4096.0)), c),
+            gte_mvmva(vec3<i32>(round(rz.xyz * 4096.0)), c),
+        ));
+    }
     let q = vec3<f32>(GTE_MATRIX_SLACK);
     let r0 = floor(rx.xyz * 4096.0 + q) / 4096.0;
     let r1 = floor(ry.xyz * 4096.0 + q) / 4096.0;
     let r2 = floor(rz.xyz * 4096.0 + q) / 4096.0;
-    let t = floor(vec3<f32>(rx.w, ry.w, rz.w) + GTE_FLOAT_SLACK);
     return floor(vec3<f32>(dot(r0, v), dot(r1, v), dot(r2, v)) + GTE_FLOAT_SLACK) + t;
 }
 

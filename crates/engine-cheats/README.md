@@ -18,7 +18,7 @@ Cheats applied to a running `World`. Two halves, both host-facing:
   `play-window --cheat-file`; codes that land in no known cell are reported
   as unmapped.
 
-## Place in the layering
+## Layering
 
 The crate sits directly above `legaia-engine-core`. It writes a `World` the
 host already owns and nothing in the simulation calls it, so a cheat change

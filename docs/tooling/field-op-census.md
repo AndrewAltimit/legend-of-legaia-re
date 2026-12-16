@@ -2,8 +2,7 @@
 
 `asset field-op-census` walks every field-VM bytecode carrier on the disc,
 decodes it, and counts opcode occurrences - with the sub-dispatched opcodes
-(`0x4C`, `0x43`, `0x45`, `0x49`, `0x34`) broken out by sub-arm. It answers one
-question, for an **arbitrary** opcode:
+(`0x4C`, `0x43`, `0x45`, `0x49`, `0x34`) broken out by sub-arm. For any opcode, it answers this question:
 
 > does any shipped scene carry op X at a decoded instruction boundary?
 
@@ -26,7 +25,9 @@ parse); `--context` prints the decoded neighbourhood of each of its clean hits.
 `--csv` writes the whole per-carrier x per-op table. Output goes under
 `target/`, regenerable from the disc; nothing about it is committed.
 
-## Why a byte scan is not the instrument
+<a id="why-a-byte-scan-is-not-the-instrument"></a>
+
+## Limits of a byte scan
 
 A field-VM record embeds Shift-JIS message text, and every opcode byte value
 occurs in prose. Scanning `PROT.DAT` for the bytes `4C EA` finds the pair
@@ -52,7 +53,9 @@ bytes late and desyncs it - which is how an entire class of door records goes
 missing from a census. See `partition_record_span` in
 [`field_disasm/census.rs`](../../crates/scene-formats/src/field_disasm/census.rs).
 
-## `clean` versus `total`, and what a zero means
+<a id="clean-versus-total-and-what-a-zero-means"></a>
+
+## `clean` and `total`
 
 The walk is an over-approximating linear disassembly. Once it hits a decode
 error inside a record - a truncated operand, an unsized sub-op, a byte that is
@@ -89,7 +92,9 @@ census's `total` exactly: `[4C 38]` 250, `[4C 39]` 323, `[4C C4]` 44, `[4C 3E]`
 scenes, `[4C 3E]` in two - which is the useful check, because those are the
 counts a coherence gate could have moved and did not.
 
-## What the census settled
+<a id="what-the-census-settled"></a>
+
+## Findings
 
 ### `[4C EA]` - the scripted game-over - has one carrier per kingdom map
 
@@ -130,7 +135,9 @@ them beside `0x45 C0` camera applies and `CamCfg` writes. See
 [`script-vm-menuctrl.md`](../subsystems/script-vm-menuctrl.md) for what the arm
 does; the census is what says one scene uses it and ninety-odd do not.
 
-### A third reach row the census speaks to, and does not close
+<a id="a-third-reach-row-the-census-speaks-to-and-does-not-close"></a>
+
+### A row that stays open
 
 `field_actor_timers.rs` asks for a scene script issuing `0x43 0C` (the
 cinematic wipe) or `0x43 09` (the three-axis tween). The census finds **zero**

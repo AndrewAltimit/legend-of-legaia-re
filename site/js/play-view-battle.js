@@ -14,10 +14,13 @@
   } = window.LegaiaPlayShared;
 
   /* `camera_frame::BattleLinkClass`: the order retail links a battle's draws
-   * in. The bodies, their ghosts and the grid take the default, class 0; the
-   * ground shadows name it. The effect pool's billboards link ahead of the
+   * in. The bodies run a seat at a time inside class 0, a seat's ghosts ahead
+   * of its body (`battle_body_link_rank`). Retail links each ground shadow
+   * straight after its own body; the page bakes them into one stream, linked
+   * behind every body. The effect pool's billboards link ahead of the
    * bodies (the body draw tick's preamble runs the pool's walker). */
-  const LINK_POOL = -1, LINK_BODY = 0, LINK_STAGE = 1, LINK_EFFECT = 2;
+  const LINK_POOL = -1, LINK_SHADOWS = 0.999, LINK_STAGE = 1, LINK_EFFECT = 2;
+  const linkSeat = (i, ghost) => (3 * i + (ghost ? 1 : 2)) / 4096;
 
   /* Collapse the vertices of the objects a battle body leaves out this frame
    * to a point - the page's not-drawn convention. The list is the engine's:
@@ -175,7 +178,8 @@
           ? rt.play_battle_backdrop_nclip() : undefined;
         draws.push({
           meshId: b.backdrop, x: 0, y: 0, z: 0, rotY: 0, scale: 1.0, cue: backdropCue,
-          nclip: shellNclip, meanDepth: true, linkClass: LINK_STAGE,
+          nclip: shellNclip, meanDepth: true, linkClass: LINK_STAGE, stageKey: true,
+          linkSpan: b.backdropLinks && b.backdropSpun ? 0 : b.backdropLinks || undefined,
         });
       }
       /* The backdrop's drawn slot 1 (on a stage that keeps object 1, the
@@ -194,7 +198,9 @@
           draws.push({
             meshId: b.backdropSpun, model: models.slice(o, o + 16), cue: backdropCue,
             nclip: (spunNclip && k < spunNclip.length) ? spunNclip[k] : undefined,
-            meanDepth: true, linkClass: LINK_STAGE,
+            meanDepth: true, linkClass: LINK_STAGE, stageKey: true,
+            linkOffset: k * b.backdropLinks / 2,
+            linkSpan: b.backdropLinks ? (o + 32 <= models.length ? 0 : b.backdropLinks) : undefined,
           });
         }
       }
@@ -268,6 +274,9 @@
            * to a whole cell, and at the focus height: the translation
            * retail's render pass gives it alone
            * (`World::battle_ground_grid_shift`, in scaled world units).
+           * The shift is Y-down as the engine holds it and a placement's
+           * `y` is Y-up, so the lift goes in negated: the window's
+           * `battle_stage_model` carries the same flip.
            * Guarded against a cached WASM without the exports. */
           const shift = (typeof rt.play_battle_ground_shift_x === 'function')
             ? [rt.play_battle_ground_shift_x(), rt.play_battle_ground_shift_z()] : null;
@@ -277,8 +286,9 @@
            * (`0x3FEC >> otshift`): the floor never hides what is drawn after
            * it - the native host's `pin_to_far_bucket`. */
           draws.push({
-            meshId: b.ground, x: shift ? shift[0] : 0, y: lift, z: shift ? shift[1] : 0,
+            meshId: b.ground, x: shift ? shift[0] : 0, y: -lift, z: shift ? shift[1] : 0,
             rotY: 0, scale: 1.0, cue: b.groundCue, farBucket: true,
+            linkSpan: 0, /* keyed on no entry, so it takes no link place */
           });
         }
       }
@@ -406,6 +416,7 @@
             this.renderer.updateSceneMeshPositions(a.meshId, src);
           }
           a.morphed = src !== a.base || !!(hidden && hidden.length && !pose.length);
+          a.rig = src;
           /* The untextured half takes the same pose, morph and hidden
            * objects through its own rig. */
           if (a.color) {
@@ -415,6 +426,7 @@
               const cm = rt.play_battle_actor_color_morph(i);
               if (cm.length === c.base.length) csrc = cm;
             }
+            c.rig = csrc;
             const ckey = key && csrc === c.base ? key : null;
             if (ckey && this.renderer.sceneMeshPositionsKey(c.meshId) === ckey) {
               this.renderer.keepSceneMeshPositions(c.meshId);
@@ -470,6 +482,7 @@
          * Its NCLIP word is already the both-sides one
          * (`play_battle_actor_nclip`). Guarded against a cached WASM. */
         let drawMeshId = a.meshId;
+        let shardPlaced = false;
         if (a.objectIds.length && typeof rt.play_battle_actor_shatter === 'function') {
           const sp = rt.play_battle_actor_shatter(i);
           if (sp.length) {
@@ -489,8 +502,17 @@
                 rt.play_battle_actor_uvs(i), ct, fl, a.objectIds);
               a.shard.key = shardKey;
             }
+            /* PSX mode stands each shard corner where the GTE puts it, as it
+             * does a whole body's. Guarded against a cached WASM. */
+            const sx = exactOn && typeof rt.play_battle_actor_shatter_exact === 'function'
+              ? rt.play_battle_actor_shatter_exact(i) : null;
             const pose = rt.play_battle_actor_pose(i);
-            if (pose.length) {
+            if (sx && sx.length === sp.length) {
+              a.shard.out.set(sx);
+              hideObjects(a.shard.out, a.shard.objectIds, hiddenOf(rt, i));
+              this.renderer.updateSceneMeshPositions(a.shard.meshId, a.shard.out);
+              shardPlaced = true;
+            } else if (pose.length) {
               poseInto(a.shard.out, sp, a.shard.objectIds, pose, pose.length / 6, 0);
               hideObjects(a.shard.out, a.shard.objectIds, hiddenOf(rt, i));
               this.renderer.updateSceneMeshPositions(a.shard.meshId, a.shard.out);
@@ -498,6 +520,37 @@
               this.renderer.updateSceneMeshPositions(a.shard.meshId, sp);
             }
             drawMeshId = a.shard.meshId;
+          }
+        }
+        /* Under PSX mode the table renderer's slab clip writes new corners,
+         * their vertices, texels and colours stepped in retail's integers:
+         * both halves of a placed raised body are the engine's clipped
+         * corners, uploaded as companions of this frame and drawn without
+         * the shader clip (`play_battle_clip_build`, the native window's
+         * `table_clip_vram_mesh`). A count of 0 is a half the slab keeps
+         * none of. Guarded against a cached WASM without the export. */
+        let cut = null;
+        if (placed && exactOn && drawMeshId === a.meshId && a.rig
+            && typeof rt.play_battle_clip_build === 'function') {
+          const hid = Uint32Array.from(hiddenOf(rt, i) || []);
+          const half = (color, rig, ids, meshId) => {
+            const n = rt.play_battle_clip_build(i, color, rig, ids, hid);
+            if (n > 0) {
+              this.renderer.uploadSceneMesh(meshId, rt.play_battle_clip_positions(),
+                rt.play_battle_clip_uvs(), rt.play_battle_clip_cba_tsb(),
+                rt.play_battle_clip_indices(), rt.play_battle_clip_flat_rgba());
+            }
+            return n;
+          };
+          const n = half(false, a.rig, a.objectIds, BATTLE_MESH_BASE + 192 + i);
+          if (n >= 0) {
+            a.fan = null;   /* its mesh slot holds the clipped corners now */
+            const c = a.color;
+            cut = {
+              body: n,
+              color: c && c.rig ? half(true, c.rig, c.objectIds, BATTLE_MESH_BASE + 224 + i) : 0,
+            };
+            drawMeshId = BATTLE_MESH_BASE + 192 + i;
           }
         }
         /* A body whose node's `+0x42` is raised draws through the table
@@ -522,7 +575,7 @@
                 : ((typeof rt.play_battle_actor_flat_rgba === 'function')
                   ? rt.play_battle_actor_flat_rgba(i) : null);
               a.fan = window.LegaiaFieldActors.shardMesh(this.renderer,
-                BATTLE_MESH_BASE + 192 + i, fidx, rt.play_battle_actor_uvs(i), ct, fl, a.objectIds);
+                BATTLE_MESH_BASE + 192 + i, fidx, rt.play_battle_actor_uvs(i), ct, fl, a.objectIds, true);
               a.fan.idx = fidx;
               a.fan.key = fanKey;
             }
@@ -538,7 +591,7 @@
         const c = (cursor && cursor.length >= (i + 1) * 6) ? i * 6 : -1;
         const roll = (rolls && i < rolls.length) ? rolls[i] : 0;
         draws.push({
-          meshId: drawMeshId,
+          meshId: drawMeshId, linkClass: linkSeat(i, false),
           /* Retail translation with the frame flip on its Y (`T(F pos)`, like
            * the native actor_model): the battle VP ends in a Y-flip, and the
            * placement model's own flip only turns the mesh, so a body's
@@ -552,7 +605,7 @@
           rotY: -tf[o + 3],
           scale: (c >= 0) ? S * cursor[c + 5] : S,
           nclip: (nclip && i < nclip.length) ? nclip[i] : undefined,
-          effectClip: clipOf(placed && placedClips ? placedClips : floorClips, i),
+          effectClip: cut ? undefined : clipOf((placed || shardPlaced) && placedClips ? placedClips : floorClips, i),
           cue: (c >= 0 && cursor[c] > 0.5)
             ? {
               far: [cursor[c + 1], cursor[c + 2], cursor[c + 3]],
@@ -572,7 +625,8 @@
             new Float32Array([cr, sr, 0, 0, -sr, cr, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1]));
         }
         const pitch = (pitches && i < pitches.length) ? pitches[i] : 0;
-        if (placed && (drawMeshId === a.meshId || (a.fan && drawMeshId === a.fan.meshId))) {
+        if (shardPlaced
+            || (placed && (cut || drawMeshId === a.meshId || (a.fan && drawMeshId === a.fan.meshId)))) {
           /* Placed corners are the world-scaled render frame already. The
            * table renderer's fan companion holds the body mesh's corners of
            * this frame, so it is placed whenever the body is: under the
@@ -592,7 +646,12 @@
         }
         /* The body's untextured half: the same draw (placement, cue, clip,
          * NCLIP word) on its companion mesh. A shattering body draws none. */
-        if (a.color && drawMeshId === a.meshId) {
+        if (cut) {
+          const body = cut.body > 0 ? draws[draws.length - 1] : draws.pop();
+          if (cut.color > 0) {
+            draws.push(Object.assign({}, body, { meshId: BATTLE_MESH_BASE + 224 + i }));
+          }
+        } else if (a.color && (drawMeshId === a.meshId || (a.fan && drawMeshId === a.fan.meshId))) {
           draws.push(Object.assign({}, draws[draws.length - 1], { meshId: a.color.meshId }));
         }
         /* Arts after-image ghosts: the engine's ghost plan (rate-scheduled
@@ -677,7 +736,7 @@
               ? rt.play_battle_actor_ghost_link_pos(i, g) : null;
             const at = link && link.length === 3 ? link : null;
             draws.push({
-              meshId: ghostMeshId,
+              meshId: ghostMeshId, linkClass: linkSeat(i, true),
               x: (at ? at[0] : gh[j]) * S, y: (at ? at[1] : gh[j + 1]) * S, z: (at ? at[2] : gh[j + 2]) * S,
               rotY: -tf[o + 3],
               scale: at ? S : S * gh[j + 6],
@@ -704,6 +763,10 @@
       this._battleFxDraws(rt, b, draws);
       for (let i = fxAt; i < draws.length; i++) {
         if (draws[i].linkClass === undefined) draws[i].linkClass = LINK_EFFECT;
+        draws[i].stageFx = true;
+        /* An effect takes no ambient occlusion, as every draw past the native
+         * stage's does: a body in front of a card left a halo on it. */
+        draws[i].noOccl = true;
       }
       /* Retail links every battle mesh primitive - bodies, ghosts, effect
        * parts, the backdrop shell - at its corners' mean in one ordering
@@ -767,7 +830,7 @@
       if (typeof rt.play_battle_fx_shadow_vertex_count === 'function'
           && rt.play_battle_fx_shadow_vertex_count() > 0) {
         uploadFxStream(rt, this.renderer, BATTLE_FX_SHADOW_MESH, 'play_battle_fx_shadow_');
-        draws.push({ meshId: BATTLE_FX_SHADOW_MESH, model: IDENTITY_MODEL, linkClass: LINK_BODY });
+        draws.push({ meshId: BATTLE_FX_SHADOW_MESH, model: IDENTITY_MODEL, linkClass: LINK_SHADOWS });
       }
       const n = rt.play_battle_fx_model_count();
       if (!n) return;
@@ -824,10 +887,10 @@
       this.renderer.uploadVram(vram, 'battle');
       const vramSerial = (typeof rt.play_battle_vram_serial === 'function')
         ? rt.play_battle_vram_serial() : null;
-      const up = (meshId, pos, uvs, ct, idx, flat) => {
+      const up = (meshId, pos, uvs, ct, idx, flat, linkPlaces) => {
         if (!pos.length || !idx.length) return 0;
         this.renderer.uploadSceneMesh(meshId, pos, uvs, ct, idx,
-          (flat && flat.length) ? flat : null);
+          (flat && flat.length) ? flat : null, undefined, undefined, linkPlaces);
         return meshId;
       };
       const b = {
@@ -852,15 +915,22 @@
           };
         }
       } catch (e) { /* an unreadable cue just leaves the grid uncued */ }
+      /* The pair links a copy at a time, the spun slot inside its own copy's
+       * walk: the shell's and the slot's primitives take their places in it.
+       * Guarded against a cached WASM without the exports. */
+      const walked = typeof rt.play_battle_backdrop_link_places === 'function';
+      b.backdropLinks = walked ? rt.play_battle_backdrop_link_total() : 0;
       b.backdrop = up(BATTLE_MESH_BASE, rt.play_battle_backdrop_positions(),
         rt.play_battle_backdrop_uvs(), rt.play_battle_backdrop_cba_tsb(),
-        rt.play_battle_backdrop_indices(), rt.play_battle_backdrop_flat_rgba());
+        rt.play_battle_backdrop_indices(), rt.play_battle_backdrop_flat_rgba(),
+        walked ? rt.play_battle_backdrop_link_places() : undefined);
       /* Guarded against a cached WASM without the exports. */
       if (typeof rt.play_battle_backdrop_spun_positions === 'function') {
         b.backdropSpun = up(BATTLE_BACKDROP_SPUN_MESH,
           rt.play_battle_backdrop_spun_positions(), rt.play_battle_backdrop_spun_uvs(),
           rt.play_battle_backdrop_spun_cba_tsb(), rt.play_battle_backdrop_spun_indices(),
-          rt.play_battle_backdrop_spun_flat_rgba());
+          rt.play_battle_backdrop_spun_flat_rgba(),
+          walked ? rt.play_battle_backdrop_spun_link_places() : undefined);
       }
       b.groundCullKey = 0;
       b.groundCulled = null;

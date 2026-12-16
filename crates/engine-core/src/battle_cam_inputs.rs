@@ -990,7 +990,7 @@ pub fn battle_action_framing(world: &World, acting_slot: u8) -> script::ActionFr
         anim_id: 0,
         accum: 0,
         ramp: 0,
-        body_radius: script::PARTY_BODY_RADIUS,
+        body_radius: i32::from(world.battle_separation_radius(usize::from(acting_slot))),
         // Case 7 tests the latch itself (`lbu v0,0x243(v1)` at `0x801D6770`), so
         // a later swing whose clip has no solo byte stays pulled in. A strike
         // pass reads it before its tail clears it (`strike_arm_latch`): the

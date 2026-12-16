@@ -17,9 +17,9 @@ bundles from the `v*` tag on the commit it builds
 (`legaia_engine_netplay::room::engine_build`, which keys on `RELEASE`)
 admits a desktop release and the site's play page of that release alike.
 
-## What decides that a module sits here
+## Scope
 
-Nothing but the version string. The crate has no dependencies, so a format
+The crate holds only the version string. It has no dependencies, so a format
 crate's binary takes it (behind its `cli` feature) without pulling anything
 else into its build.
 

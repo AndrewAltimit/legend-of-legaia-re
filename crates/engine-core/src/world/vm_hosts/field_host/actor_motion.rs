@@ -431,7 +431,13 @@ impl FieldHostImpl<'_> {
             if let Some(actor) = self.world.actors.get_mut(slot as usize) {
                 actor.move_state.world_x = world_x as i16;
                 actor.move_state.world_z = world_z as i16;
-                actor.move_state.world_y = y;
+                // The floor gate skips an actor under the script-held height
+                // `0x20000000` (`0x801DEC28..0x801DEC68`, as the `4C 51`
+                // seat's): `deroa` `P2[9]` hides Vahn with `A3 F8 0A A3`
+                // while his law holds `Y = 1470`, which retail's film keeps.
+                if actor.move_state.flags & crate::world::field_loop::PLAYER_Y_FROM_8E == 0 {
+                    actor.move_state.world_y = y;
+                }
             }
         }
         // The player arm's camera re-centre, `FUN_80017EC8(op[1] & 0x7F,
@@ -720,6 +726,15 @@ impl FieldHostImpl<'_> {
             // The player arm then aims its move id at the player's clip
             // (`0x801E1954..0x801E1A3C`: clip base + pick + bind).
             self.world.field_player_script_clip(move_id);
+            // The floor sample sits ahead of the identity split and skips an
+            // actor under the script-held height `0x20000000`
+            // (`bne v0,zero,0x801E1948` at `0x801E190C`): the player keeps
+            // the `-(+0x8E)` an op `4C 42` sub-2 just pinned. `deroa`
+            // `P2[9]` seats Vahn at `+0x0D26` with the law up after
+            // `CC F8 42 4C FF`, and retail's film holds him at `Y = 180`
+            // on the seat's frame, where a re-sample dropped him to the
+            // floor for a vsync. (Only the law's half of the gate: the
+            // class-bit half is not read off the player here.)
             let y = self
                 .world
                 .sample_field_floor_height(i32::from(world_x as i16), i32::from(world_z as i16))
@@ -729,7 +744,9 @@ impl FieldHostImpl<'_> {
             {
                 actor.move_state.world_x = world_x as i16;
                 actor.move_state.world_z = world_z as i16;
-                actor.move_state.world_y = y;
+                if actor.move_state.flags & crate::world::field_loop::PLAYER_Y_FROM_8E == 0 {
+                    actor.move_state.world_y = y;
+                }
                 if let Some(heading) =
                     legaia_engine_field::man_field_scripts::facing_index_to_engine_heading(
                         depth_byte & 0xF,

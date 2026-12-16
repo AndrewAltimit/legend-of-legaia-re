@@ -23,6 +23,7 @@ mod page_glsl;
 mod psx_spans;
 mod shader_eval;
 mod shading_law_parity;
+mod stage_links_parity;
 mod texture_filter_parity;
 mod vertex_law_parity;
 // The field ground's free-vantage drop, swept over a disc scene.

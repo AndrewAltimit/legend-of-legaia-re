@@ -9,7 +9,7 @@ outside sit directly above it: the scene host
 ([`engine-scene-host`](../engine-scene-host/README.md)) and the pause-menu
 runtime ([`engine-menu-runtime`](../engine-menu-runtime/README.md)).
 
-## What lives here
+## Contents
 
 - **`World` and its state.** The VM contexts, the actor table and the
   scene-flow latches are direct fields; everything else is one plain-data
@@ -55,7 +55,7 @@ runtime ([`engine-menu-runtime`](../engine-menu-runtime/README.md)).
   above this crate. The `.glb` export is
   [`engine-export`](../engine-export/README.md), above it too.
 
-## The split line
+## Crate boundary
 
 A rule or a state machine that never touches `World` does not belong here. It
 lives in the kernel crate for its area, where it can be unit-tested alone:
@@ -78,7 +78,7 @@ A module here that shares its name with a kernel module holds only the
 functions that need a `World` or a loaded scene; the rules are in the kernel
 crate. Paths name the owning crate - nothing is re-exported.
 
-## What it must not depend on
+## Dependency limits
 
 - **No renderer, window or audio device.** No `wgpu`, `winit` or `cpal`, and
   none of `engine-render`, `engine-audio`, `engine-ui` or `engine-screens`.
@@ -91,7 +91,7 @@ crate. Paths name the owning crate - nothing is re-exported.
   save-state readers appear only under `[dev-dependencies]`, for the
   disc-gated runtime oracles.
 
-## Place in the layering
+## Layering
 
 ```text
 engine-shell / web-play / asset-viewer        hosts

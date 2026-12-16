@@ -12,7 +12,7 @@ renderer in `site/js/`) and what plays (`engine-audio`'s WebAudio output).
 Module by module, the exports are in
 [`docs/subsystems/browser-host.md`](../../docs/subsystems/browser-host.md).
 
-## What lives here
+## Contents
 
 | Area | Modules |
 |---|---|
@@ -35,7 +35,7 @@ bundle links this crate too, for the field actor layer, so the same exports are 
 that module as well.
 [`scripts/ci/build-wasm.sh`](../../scripts/ci/build-wasm.sh) builds both.
 
-## What it must not depend on
+## Dependency limits
 
 - **No `wgpu`, `winit` or `cpal`.** It never links `engine-render`, and it
   takes `engine-audio` with the `audio-webaudio` feature.
@@ -45,7 +45,7 @@ that module as well.
 - **No inspector or patcher.** The viewer pages and the ROM patcher are
   `legaia-web-viewer`'s; this crate never names it.
 
-## Place in the layering
+## Layering
 
 A host, at the top of the graph beside `engine-shell`: it sits on
 `engine-session` and `engine-screens` (the game loop and the screens both

@@ -602,6 +602,19 @@ impl BattleCamera {
         self.escape_shot = true;
     }
 
+    /// The Spikefish flute's own pull on the eye-Z word on the pass its arm 8
+    /// grants the flee: `*0x800840C0 -= step * *0x1F80037D * 4`
+    /// (`0x801F7924..0x801F7950`), behind the shot it armed. The run band's
+    /// `0x64` pull ([`run_band_eye_z_pull`](crate::battle_action::run_band_eye_z_pull))
+    /// by another route: this flee enters at `0x65`, so the camera never opens
+    /// a pass on `0x64`.
+    ///
+    /// PORT: FUN_801F6A00 (PROT 0925, `0x801F7924..0x801F7950`)
+    pub fn pull_flute_flee_eye(&mut self) {
+        self.pose.tr[2] -=
+            crate::battle_action::run_band_eye_z_pull(0x64, true, self.frame_step) as f32;
+    }
+
     /// Drop the module's shot on the way out of its states.
     pub(super) fn release_module_shot(&mut self, state: u8, prev: u8) {
         if self.escape_shot {

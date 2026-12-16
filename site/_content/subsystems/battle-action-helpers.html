@@ -1,7 +1,7 @@
 <header class="page-header">
   <div class="breadcrumb"><a href="../index.html">home</a> &middot; <a href="index.html">subsystems</a> &middot; <a href="battle-action.html">battle action</a> &middot; helpers</div>
   <h1>Battle action helpers</h1>
-  <p class="lede">The <a href="battle-action.html">battle action state machine</a> - the routine that plays a chosen command out over many frames - owns the order of a turn and almost none of its arithmetic. Range tests, damage rolls, the escape roll, AI picks, effect and summon spawns, camera framings and voice cues all live in helper routines it calls, or that run beside it each frame. This page is the map of those helpers: what each reads and writes, and the constants it carries.</p>
+  <p class="lede">The <a href="battle-action.html">battle action state machine</a> plays a chosen command out over many frames. It sets the order of a turn and leaves almost all of the arithmetic to helper routines. Range tests, damage rolls, the escape roll, AI picks, effect and summon spawns, camera framings and voice cues all live in helpers that it calls, or that run beside it each frame. This page lists those helpers, what each reads and writes, and the constants each uses.</p>
 </header>
 
 <section class="doc-section" id="at-a-glance">
@@ -14,18 +14,18 @@
     <dt>Slot B</dt><dd>The second overlay slot at <code>0x801F69D8</code> where <a href="cast-module.html">cast modules</a> page in</dd>
     <dt>Port</dt><dd><code>engine-battle-vm::battle_action</code>, <code>battle_formulas</code>, <code>battle_cam_script</code>; world glue in <code>engine-core::world::battle</code></dd>
   </dl>
-  <p>On this page an <strong>actor</strong> is one combatant&rsquo;s record and <code>actor[+N]</code> (or a bare <code>+N</code>) a byte offset into it. A <strong>seat</strong> is one slot of that table: seat 0 is the first party slot, and a monster seat is slot 3 or above. The <strong>stage seat</strong> is something else, the position stamped into a slot at setup. A <a href="../reference/glossary.html#t-vsync-pass-frame-step"><strong>pass</strong></a> is one run of the game&rsquo;s per-frame logic.</p>
+  <p>On this page an <strong>actor</strong> is one combatant's record and <code>actor[+N]</code> (or a bare <code>+N</code>) a byte offset into it. A <strong>seat</strong> is one slot of that table: seat 0 is the first party slot, and a monster seat is slot 3 or above. The <strong>stage seat</strong> is a different thing: the position stamped into a slot at setup. A <a href="../reference/glossary.html#t-vsync-pass-frame-step"><strong>pass</strong></a> is one run of the game's per-frame logic.</p>
 </section>
 
 <section class="doc-section" id="map">
-  <h2>Five families of helper around one state machine</h2>
-  <p>The sections below take the families left to right, then the helpers that keep the formation spaced.</p>
+  <h2>Overview</h2>
+  <p>The sections below cover the five families from left to right, then the helpers that keep the formation spaced.</p>
   <figure class="diagram">
     <svg viewBox="0 0 880 400" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="The battle action state machine in the centre calls five families of helper: damage and status, AI and turn budget, effects and summons, camera and pose, audio and voice. Each family box lists its main routines.">
       <defs><marker id="bah-arrow" class="dg-arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0,0 L10,5 L0,10 z"/></marker></defs>
       <rect class="dg-node-accent" x="330" y="16" width="220" height="50" rx="4"/>
       <text class="dg-label" x="440" y="38">Action SM FUN_801E295C</text>
-      <text class="dg-sub" x="440" y="54">owns the order of a turn</text>
+      <text class="dg-sub" x="440" y="54">sets the order of a turn</text>
       <rect class="dg-group" x="10" y="130" width="164" height="150" rx="6"/>
       <text class="dg-label" x="92" y="152">Damage + status</text>
       <text class="dg-sub" x="92" y="180">range FUN_8004E2F0</text>
@@ -70,40 +70,40 @@
       <path class="dg-edge-dim" d="M270 280 L270 318" marker-end="url(#bah-arrow)"/>
       <path class="dg-edge-dim" d="M610 280 L610 318" marker-end="url(#bah-arrow)"/>
     </svg>
-    <figcaption>The state machine sequences a turn; the arithmetic lives in the helpers. Most are in the battle overlay (PROT 0898, base <code>0x801CE818</code>); the range metric, stat aggregator, XA player and loader B are in the main executable. Every scan pairs the status halfword with the liveness halfword, because a dead actor is only one whose HP reads zero.</figcaption>
+    <figcaption>The state machine sequences a turn and the helpers do the arithmetic. Most are in the battle overlay (PROT 0898, base <code>0x801CE818</code>); the range metric, stat aggregator, XA player and loader B are in the main executable. Every scan reads the status halfword together with the HP halfword, because HP reading zero is the only mark of a dead actor.</figcaption>
   </figure>
 </section>
 
 <section class="doc-section" id="range">
-  <h2>The range metric: is the attacker close enough</h2>
-  <p><code>FUN_8004E2F0</code> answers &ldquo;is the attacker close enough&rdquo; for the attack chain and for the animation tick&rsquo;s root-motion gate. It returns a 16-bit distance, and <strong>zero means in range</strong>.</p>
+  <h2>Range check</h2>
+  <p><code>FUN_8004E2F0</code> tells the attack chain, and the animation tick's root-motion gate, whether the attacker is close enough. It returns a 16-bit distance, and zero means in range.</p>
   <ul class="bullets">
-    <li><strong>The position read is asymmetric:</strong> the attacker&rsquo;s <em>live</em> pair <code>+0x34 / +0x38</code> against the target&rsquo;s <em>seat</em> pair <code>+0x3C / +0x40</code>. That pair is stamped with the stage seat at setup and rewritten each drawn frame; it is the &ldquo;body pair&rdquo; of the <a href="#spacing">separation pass</a>.</li>
-    <li><strong>A monster&rsquo;s size class</strong> is its record byte <code>+0x1F</code>. Small classes compare against the thresholds <code>{256, 384, 1024}</code> at <code>DAT_80078870</code>; a larger class compares against <code>size &lt;&lt; 4</code>, unsigned.</li>
-    <li><strong>Each party member carries a reach offset</strong> at <code>DAT_80078878</code>: <code>{+43, 0, -53, -100}</code> for roster ids 1 to 4. It is <em>added to the distance</em>, so a positive value is a shorter reach.</li>
-    <li><strong>An unreachable target is a tool.</strong> A target code the law reads as out of range is how the flee staging walks the party away: the walk&rsquo;s root motion never finds its target.</li>
+    <li>The attacker and target positions come from different fields: the attacker's <em>live</em> pair <code>+0x34 / +0x38</code> and the target's <em>seat</em> pair <code>+0x3C / +0x40</code>. The seat pair is stamped with the stage seat at setup and rewritten each drawn frame; it is the "body pair" of the <a href="#spacing">separation pass</a>.</li>
+    <li>A monster's size class is its record byte <code>+0x1F</code>. Small classes compare against the thresholds <code>{256, 384, 1024}</code> at <code>DAT_80078870</code>. A larger class compares against <code>size &lt;&lt; 4</code>, unsigned.</li>
+    <li>Each party member has a reach offset at <code>DAT_80078878</code>: <code>{+43, 0, -53, -100}</code> for roster ids 1 to 4. It is <em>added to the distance</em>, so a positive value is a shorter reach.</li>
+    <li>The flee staging uses an unreachable target deliberately. It gives the party a target code that always reads as out of range, so the walk's root motion never arrives and the party walks off.</li>
   </ul>
 </section>
 
 <section class="doc-section" id="damage">
-  <h2>The two damage-roll wrappers</h2>
+  <h2>Damage-roll wrappers</h2>
   <p>Every capture-class hit goes through one of two sibling wrappers. Each draws an attacker roll and a defender roll, applies the element-affinity scale <code>FUN_801DD864</code>, then the closed-form finisher <code>FUN_801DDB30</code>.</p>
   <div class="table-wrap">
   <table>
     <thead><tr><th>Wrapper</th><th>Stat mixed into both rolls</th><th>Fifth finisher argument</th><th>Party resist ladder</th></tr></thead>
     <tbody>
       <tr><td><code>FUN_801DD4B0</code></td><td>INT-working <code>+0x168</code></td><td><code>0</code></td><td>runs: jewels, elemental guards, All Guard</td></tr>
-      <tr><td><code>FUN_801DD6B4</code></td><td>ATK-working <code>+0x158</code></td><td><code>1</code></td><td><strong>skipped</strong></td></tr>
+      <tr><td><code>FUN_801DD6B4</code></td><td>ATK-working <code>+0x158</code></td><td><code>1</code></td><td>skipped</td></tr>
     </tbody>
   </table>
   </div>
-  <p>The fifth argument is the resist bypass: the finisher tests it once (<code>bne a3,zero</code> at <code>0x801DDBD4</code>) and jumps past the whole party-defender block. That is the mechanism behind the boss casts that ignore elemental guards.</p>
+  <p>The fifth argument is the resist bypass: the finisher tests it once (<code>bne a3,zero</code> at <code>0x801DDBD4</code>) and jumps past the whole party-defender block. Boss casts that ignore elemental guards do so through this argument.</p>
   <p>The affinity scale still reads the caster&rsquo;s element either way. Formulas: <a href="battle-formulas.html">battle formulas</a>.</p>
 </section>
 
 <section class="doc-section" id="status">
-  <h2>One status word carries every condition</h2>
-  <p>One actor halfword, <code>+0x16E</code>, carries every condition. Its bits are pinned by the HUD icon selector&rsquo;s priority ladder and by the appliers that set them.</p>
+  <h2>Status word</h2>
+  <p>One actor halfword, <code>+0x16E</code>, carries every condition. The bits are pinned by the HUD icon selector's priority ladder and by the appliers that set them.</p>
   <div class="table-wrap">
   <table>
     <thead><tr><th>Bits</th><th>Condition</th></tr></thead>
@@ -124,14 +124,14 @@
     <li><code>0x0F80</code> is what taking damage clears;</li>
     <li><code>0x0404</code> is the whole-actor inert test.</li>
   </ul>
-  <p>There is no KO bit: a dead actor is one whose HP halfword is zero, which is why every consumer pairs the two.</p>
-  <h3>The port stores the word in two halves and reads it whole</h3>
-  <p>The port keeps the word in two halves, the raw bits a cast writes and a typed tracker a hit&rsquo;s status arm fills, and composes them back into one halfword for every reader. Retail reads the halfword whole everywhere, so each reader does too: the pickers, the Counterattack roll, the Auto fill, the HUD&rsquo;s gauge colour and status element, the limb dimming and the cast modules&rsquo; seats.</p>
-  <p>A reader of one half misses a Confuse the tracker holds or a Curse a cast wrote; the off-disc differentials hold each one to the whole word.</p>
+  <p>There is no KO bit. A dead actor is one whose HP halfword is zero, so every consumer reads both halfwords.</p>
+  <h3 id="the-port-stores-the-word-in-two-halves-and-reads-it-whole">Status word in the port</h3>
+  <p>The port stores the word in two halves: the raw bits a cast writes, and a typed tracker that a hit's status arm fills. It composes them back into one halfword for every reader, because retail always reads the whole halfword. The readers are the pickers, the Counterattack roll, the Auto fill, the HUD's gauge colour and status element, the limb dimming and the cast modules' seats.</p>
+  <p>A reader that used only one half would miss a Confuse held by the tracker or a Curse written by a cast. The off-disc differentials check that each reader uses the whole word.</p>
 </section>
 
 <section class="doc-section" id="escape">
-  <h2>The escape roll</h2>
+  <h2>Escape roll</h2>
   <p><code>FUN_801E791C</code> decides a flee. Both sides score from speed plus how hurt they are, and each rolls <code>rand() % score</code>:</p>
 <pre class="formula"><code>party_score = sum over party   (SPD * 3) &gt;&gt; 1 + (maxHP - curHP) &gt;&gt; 4
 enemy_score = sum over enemies  SPD           + (maxHP - curHP) &gt;&gt; 5
@@ -139,29 +139,29 @@ Escape Boost:  roll_p += roll_p &gt;&gt; 1
 Great Escape, a pre-emptive strike, or the forced-flee flag:  roll_p = roll_e
 FAIL iff  not forced  and  (roll_p &lt; roll_e  or  ctx[+0x287] != 0)</code></pre>
   <ul class="bullets">
-    <li><strong>&ldquo;Assured&rdquo; describes the compare, not the outcome.</strong> Great Escape forces a tie so the compare cannot fail, but the scripted-fight flag <code>ctx[+0x287]</code> is tested afterwards and still blocks the flee. That is why the Chicken King is assured escape <em>from non-boss fights</em>.</li>
-    <li><strong>A pre-emptive strike&rsquo;s unfailable compare lasts one round.</strong> The pre-emptive latch <code>ctx[+0x291]</code> is re-copied from a cell the first round clears.</li>
-    <li><strong>On success the routine also stages the scene:</strong> the party turns its back, takes an out-of-range target and walks off; downed members are floored at 1 HP in their records.</li>
+    <li>Great Escape forces a tie, so the compare cannot fail. The scripted-fight flag <code>ctx[+0x287]</code> is tested afterwards and still blocks the flee, so the Chicken King assures escape <em>from non-boss fights</em> only.</li>
+    <li>A pre-emptive strike also makes the compare unfailable, but only for one round. The pre-emptive latch <code>ctx[+0x291]</code> is re-copied from a cell that the first round clears.</li>
+    <li>On success the routine also stages the scene. The party turns its back, takes an out-of-range target and walks off, and downed members are floored at 1 HP in their records.</li>
   </ul>
   <aside class="callout callout-trap">
-    <p class="callout-title">Trap</p>
+    <p class="callout-title">Note</p>
     <p><code>ctx[+0x287]</code> is not a counter-attack byte. Battle setup derives it as <code>(DAT_8007BD60 &gt;&gt; 5) &amp; 4</code>, so it reads <code>0</code> or <code>4</code>.</p>
   </aside>
 </section>
 
 <section class="doc-section" id="ai">
   <h2>AI picks and the turn budget</h2>
-  <p>Three kinds of combatant have their action chosen for them, each by a different routine.</p>
+  <p>Three kinds of combatant have their action chosen for them, each by its own routine.</p>
   <ul class="bullets">
-    <li><strong>The companion watches the wrong actor by design.</strong> <code>FUN_801EED1C</code>&rsquo;s character-id-4 arm reads seat 0&rsquo;s HP and status and writes seat 1&rsquo;s queue. All three of its spell records carry applier classes, so the action state lands a companion heal the way it lands an item. Its physical leg redraws <code>rand() % monster_count + 3</code> until the seat is alive.</li>
-    <li><strong>Auto and Rage members</strong> get their queue from the auto arts-combo assembler <code>FUN_801F0450</code>, which fills the same byte string a player would enter.</li>
-    <li><strong>Monsters</strong> queue several actions out of an agility budget (<code>FUN_801E9FD4</code>); a delegated or confused monster re-rolls its target through <code>FUN_801E7320</code> at the turn seed.</li>
+    <li><strong>Companion:</strong> <code>FUN_801EED1C</code>'s character-id-4 arm reads seat 0's HP and status and writes seat 1's queue. Retail reads the other seat by design. All three of its spell records carry applier classes, so the action state applies a companion heal the same way as an item. Its physical arm redraws <code>rand() % monster_count + 3</code> until the seat is alive.</li>
+    <li><strong>Auto and Rage members:</strong> the auto arts-combo assembler <code>FUN_801F0450</code> fills the same byte string a player would enter.</li>
+    <li><strong>Monsters:</strong> <code>FUN_801E9FD4</code> queues several actions out of an agility budget. A delegated or confused monster re-rolls its target through <code>FUN_801E7320</code> at the turn seed.</li>
   </ul>
   <p>The queue itself is on the <a href="battle-action-queue.html">action queue</a> page.</p>
 </section>
 
 <section class="doc-section" id="effects">
-  <h2>Effects, summons and the per-frame walkers</h2>
+  <h2>Effects, summons and per-frame walkers</h2>
   <p>These routines put sprites, projectiles, damage numbers and paged summon code on screen. The pool model behind them is on the <a href="effect-vm.html">effect VM</a> page; what a paged module does is on <a href="cast-module.html">cast modules</a>.</p>
   <div class="table-wrap">
   <table>
@@ -179,39 +179,39 @@ FAIL iff  not forced  and  (roll_p &lt; roll_e  or  ctx[+0x287] != 0)</code></pr
   </table>
   </div>
 
-  <h3>A burning body sheds puffs only when it is drawn</h3>
-  <p>The burn-puff loop lives in the per-body pose decode, which only the draw callback reaches. A hidden body (colour word zero) or one rejected for standing at the lens therefore sheds nothing and draws no <code>rand()</code>, whatever impact selector it keeps.</p>
-  <p>The loop runs once per <em>draw</em>, and each after-image ghost is a draw: a burning body with two ghosts sheds three times a lone body's puffs, as Astral Wave's charge shows. The port gates its burn sprites on the draw plan's verdict.</p>
+  <h3 id="a-burning-body-sheds-puffs-only-when-it-is-drawn">Burning-body puffs</h3>
+  <p>A burning body sheds puffs only when it is drawn. The loop is in the per-body pose decode, which only the draw callback reaches. A hidden body (colour word zero), or one rejected for standing at the lens, therefore sheds nothing and draws no <code>rand()</code>, whatever impact selector it keeps.</p>
+  <p>The loop runs once per <em>draw</em>, and each after-image ghost is a draw, so a burning body with two ghosts sheds three times the puffs of a body alone. Astral Wave's charge is an example. The port gates its burn sprites on whether the draw plan draws the body.</p>
 
-  <h3 id="fun_801e09f8---cast-effect-census--projectile-flight--impact">Projectiles: counted late, and marking their victim every pass</h3>
-  <p><strong>The projectile census runs in the draw tick's preamble</strong>, after every node's tick of the pass. The action state machine therefore reads the census one pass later, and a landing's reaction commits on the victim's next node tick.</p>
-  <p><strong>A landed slot marks its victim on every pass.</strong> While a slot drains, each pass does two things to the victim:</p>
+  <h3 id="fun_801e09f8---cast-effect-census--projectile-flight--impact">Projectiles</h3>
+  <p>The count of outstanding projectiles is taken in the draw tick's preamble, after every node's tick of the pass. The action state machine therefore reads it one pass later, and a landing's reaction commits on the victim's next node tick.</p>
+  <p>A projectile slot that has landed marks its victim on every pass until it drains. Each pass does two things:</p>
   <ul class="bullets">
     <li>it stores the record's impact selector and its tint on the victim;</li>
     <li>every <code>0xFF</code> byte of the landing list draws a streak ribbon on the victim.</li>
   </ul>
-  <p>A flying slot draws the same ribbons at its head from its flight list. Thunder Break is the visible case: its victim stays blue under four lightning columns from the landing until the hit. A landing-list byte of <code>0x64</code> spawns a screen fade instead.</p>
+  <p>A flying slot draws the same ribbons at its head from its flight list. In Thunder Break, for example, the victim stays blue under four lightning columns from the landing until the hit. A landing-list byte of <code>0x64</code> spawns a screen fade instead.</p>
 
-  <h3>Damage numbers: one step a frame, one numeral per hit</h3>
-  <p><strong>The damage number steps once a battle frame</strong>, in the draw, so a fresh numeral first appears at one step's size and holds through the frame's other vsyncs. Close to the camera its square keeps the near corner and becomes a fixed 32-pixel box.</p>
-  <p>Every digit links into the HUD text's ordering-table bucket after the HUD's own packets, so the digits draw <em>first</em> and the plates and glyphs cover them; the combo window and the Arts banner link one bucket nearer, over the text.</p>
-  <p><strong>Every hit keeps its own numeral.</strong> The popup routine walks all eight slots of the damage ring each frame, oldest first, and draws every live entry on its own timer. A four-hit combo on one actor therefore shows four figures stacked up the body, each risen by its own age, rather than the newest replacing the last.</p>
+  <h3 id="damage-numbers-one-step-a-frame-one-numeral-per-hit">Damage numbers</h3>
+  <p>The damage number steps once a battle frame, in the draw. A new numeral first appears at one step's size and holds that size through the frame's other vsyncs. Close to the camera its square keeps the near corner and becomes a fixed 32-pixel box.</p>
+  <p>Every digit links into the HUD text's ordering-table bucket after the HUD's own packets. The digits therefore draw <em>first</em>, and the plates and glyphs cover them. The combo window and the Arts banner link one bucket nearer, over the text.</p>
+  <p>Each hit keeps its own numeral. The popup routine walks all eight slots of the damage ring each frame, oldest first, and draws every live entry on its own timer. A four-hit combo on one actor shows four figures stacked up the body, each raised by its own age.</p>
 </section>
 
 <section class="doc-section" id="camera">
   <h2>Camera and pose</h2>
-  <p id="fun_801d5854---per-actor-pose-driver"><code>FUN_801D5854</code> is the pose driver: one presentation program per pose id <code>0..9</code>, called with the acting slot.</p>
+  <p id="fun_801d5854---per-actor-pose-driver"><code>FUN_801D5854</code> is the pose driver. It has one presentation program per pose id <code>0..9</code> and is called with the acting slot.</p>
   <p>Three of its arms read the per-action style byte <code>ctx[+0xD]</code> through the same compare ladder:</p>
   <ul class="bullets">
     <li>values <code>1</code> and <code>3</code> add half a turn of yaw;</li>
     <li>values <code>2</code> and <code>3</code> tilt the pitch by <code>0x80</code> and store <code>TR.y = 0x400</code>.</li>
   </ul>
-  <p><code>FUN_801D829C</code> arms the eased tween every framing change goes through. The framings themselves are on <a href="battle-stage-camera.html">battle stage and camera</a>.</p>
+  <p><code>FUN_801D829C</code> arms the eased tween that every framing change uses. The framings themselves are on <a href="battle-stage-camera.html">battle stage and camera</a>.</p>
 </section>
 
 <section class="doc-section" id="spacing">
-  <h2>Keeping the party apart</h2>
-  <p>Nothing walks a combatant home after an action. Three helpers, plus the round start&rsquo;s recentre, are what keep a formation in frame and its members out of each other&rsquo;s way.</p>
+  <h2>Formation spacing</h2>
+  <p>No routine walks a combatant back to its place after an action. Three helpers, and the recentre at the start of the round, keep the formation in frame and its members apart.</p>
   <figure class="diagram">
     <svg viewBox="0 0 880 300" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="Three top-down stage sketches. One, the action seed's recentre: the attack target's box is moved onto the stage origin and the whole formation translates with it. Two, the make-way step: while the attacker walks in toward its target, every bystander steps a quarter turn off the attack heading, for a countdown seeded from the melee monster's size class. Three, the separation pass: two actors whose body pairs are closer than a sixth of their summed radii are nudged apart along the line between them, once a battle frame.">
       <defs><marker id="bah-sp-arrow" class="dg-arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0,0 L10,5 L0,10 z"/></marker></defs>
@@ -255,44 +255,44 @@ FAIL iff  not forced  and  (roll_p &lt; roll_e  or  ctx[+0x287] != 0)</code></pr
     <figcaption>Top-down stage, party at the bottom. Each sketch is one helper; the round start runs the first one&rsquo;s whole-formation form as well.</figcaption>
   </figure>
 
-  <h3 id="fun_801efe44---the-action-seeds-formation-recentre">1. The seed recentre puts an Attack&rsquo;s target on the origin</h3>
-  <p>The seed recentre (<code>FUN_801EFE44</code>) runs for every category but Run. It squashes a span over <code>0x800</code>, then boxes only an Attack&rsquo;s target (or its whole side for the group codes) and subtracts the box&rsquo;s centre from every included actor, so a melee opens with its target on the stage origin. The round start&rsquo;s <code>FUN_801DB318</code> does the same over the whole formation.</p>
-  <p>The camera&rsquo;s focus moves with the formation: the recentre adds the same shift onto the stored focus, and the attack&rsquo;s framing eases on from there. A retail recording of a Gobu Gobu strike reads the focus jump <code>934</code> units on the seed frame as the formation moves <code>800</code>. Without the shift the picture slid the whole formation across the screen while the camera caught up over the approach run.</p>
-  <p><strong>Empty party seats count.</strong> Retail keeps a struct behind every pool slot, so in a solo fight the two empty party seats move with the formation and weigh in every later box. The port keeps their ground positions for exactly that reason.</p>
+  <h3 id="fun_801efe44---the-action-seeds-formation-recentre">Recentring at the action seed</h3>
+  <p>The seed recentre (<code>FUN_801EFE44</code>) runs for every category but Run. It first squashes a span over <code>0x800</code>. It then takes the bounding box of an Attack's target only (or of its whole side for the group codes) and subtracts the box's centre from every included actor, so a melee opens with its target on the stage origin. The round start's <code>FUN_801DB318</code> does the same over the whole formation.</p>
+  <p>The camera's focus moves with the formation. The recentre adds the same shift to the stored focus, and the attack's framing eases on from there. In a retail recording of a Gobu Gobu strike the focus jumps <code>934</code> units on the seed frame while the formation moves <code>800</code>. Without the shift, the whole formation slides across the screen while the camera catches up during the approach run.</p>
+  <p>Empty party seats are included. Retail keeps a struct behind every pool slot, so in a solo fight the two empty party seats move with the formation and count in every later box. The port keeps their ground positions for this reason.</p>
 
-  <h3 id="the-make-way-step-state-0x14-and-the-sm-tail">2. The make-way step clears the attacker&rsquo;s lane</h3>
-  <p>State <code>0x14</code> gives each bystander a heading a quarter turn off the attack line, on whichever side it already stands, and seeds a countdown from the melee monster&rsquo;s size class. The action state machine&rsquo;s shared tail then steps those actors each pass until the countdown drains. Without it, an approach runs straight through a partner standing in the lane.</p>
+  <h3 id="the-make-way-step-state-0x14-and-the-sm-tail">Make-way step</h3>
+  <p>The make-way step moves bystanders out of the attacker's lane. State <code>0x14</code> gives each bystander a heading a quarter turn off the attack line, on whichever side it already stands, and seeds a countdown from the melee monster's size class. The action state machine's shared tail then steps those actors each pass until the countdown drains. Without it, an attacker would run straight through a partner standing in the lane.</p>
 
-  <h3>3. The separation pass nudges overlapping bodies apart</h3>
-  <p>The separation pass (<code>FUN_80050BB8</code>, driven by <code>FUN_80051078</code> after the action state machine) reads each pair&rsquo;s radii and nudges both live positions apart when their body pairs sit closer than a sixth of the summed radii. The radii come from the seat stager:</p>
+  <h3 id="3-the-separation-pass-nudges-overlapping-bodies-apart">Separation pass</h3>
+  <p>The separation pass pushes apart any two actors whose body pairs are closer than a sixth of their summed radii. It is <code>FUN_80050BB8</code>, driven by <code>FUN_80051078</code> after the action state machine, and it moves the live positions. The radii come from the seat stager:</p>
   <ul class="bullets">
     <li><code>0x280</code> on a party seat;</li>
     <li><code>0x400</code> on Terra&rsquo;s;</li>
     <li>a monster&rsquo;s size class <code>&lt;&lt; 5</code>.</li>
   </ul>
-  <p>Neither routine reads the frame step, so the port runs it once a battle frame on either cadence.</p>
-  <p><strong>A hidden body pushes from where it was last drawn.</strong> A body pair is stored only when the body is drawn (the pose decode runs inside the draw), so a body behind the lens or hidden by a cast keeps the pair it last drew with, and the pass keeps pushing against that spot. After Doomsday&rsquo;s line-up, Noa stands behind the camera and evolved Cort is pushed off her old position until his own pair clears it. The cast&rsquo;s own seat moves store the live position only, never the body pair, so the port leaves that pair for the draw too.</p>
-  <p><strong>A body released from a hide joins a pass late.</strong> The pass skips a body whose colour word is <code>0</code>, and the tint tween that raises a released word runs after it in the same frame. So the walk starts on the pass after the one that lifts the hide, and the Done band&rsquo;s camera, which reads the positions before the pass nudges them, follows the walk one pass behind.</p>
+  <p>Neither routine reads the frame step, so the port runs the pass once a battle frame on either cadence.</p>
+  <p>A hidden body pushes from where it was last drawn. The body pair is stored only when the body is drawn, because the pose decode runs inside the draw. A body behind the lens or hidden by a cast keeps its last pair, and the pass keeps pushing against that position. After Doomsday's line-up, for example, Noa stands behind the camera and evolved Cort is pushed off her old position until his own pair clears it. A cast's own seat moves also store the live position only, so the port leaves the body pair for the draw to update.</p>
+  <p>A body released from a hide joins the pass one frame later. The pass skips a body whose colour word is <code>0</code>, and the tint tween that raises the word runs after it in the same frame. The push therefore starts on the pass after the one that lifts the hide. The Done band's camera reads the positions before the pass moves them, so it follows one pass behind.</p>
 
-  <p class="provenance">Ports: <code>battle_action::seed_formation_recentre</code>, <code>arm_make_way</code> and <code>make_way_step</code> in <code>engine-battle-vm</code>, and <code>battle_separation::push_apart</code> driven by <code>World::tick_battle_separation</code>.</p>
+  <p class="provenance">The port's versions are <code>battle_action::seed_formation_recentre</code>, <code>arm_make_way</code> and <code>make_way_step</code> in <code>engine-battle-vm</code>, and <code>battle_separation::push_apart</code> driven by <code>World::tick_battle_separation</code>.</p>
 </section>
 
 <section class="doc-section" id="audio">
   <h2>Audio and voice</h2>
-  <p>Battle voices are CD-XA clips played through <code>FUN_8003D53C</code>. Three kinds of cue use it:</p>
+  <p>Battle voices are CD-XA clips played through <code>FUN_8003D53C</code>, for three kinds of cue:</p>
   <ul class="bullets">
     <li>a grunt per normal move;</li>
     <li>a shout per Tactical Art, chosen by <code>FUN_8004C140</code>;</li>
     <li>a fanfare per Hyper Art.</li>
   </ul>
   <p><code>FUN_801F3990</code> fires the item and Spirit voice cue from the wait state <code>0x3D</code>.</p>
-  <h3>When an art&rsquo;s shout fires</h3>
-  <p>A retail capture of Noa's Lizard Tail into Acrobatic Blitz pins the shout: one selector call per art, on the commit of the art's starter clip, the first art on the "more follows" table and the last on the plain one. The port makes the same calls on the same commits.</p>
-  <p>While a shout streams, retail's own frames stretch to 6-10 vsyncs, so its arts play slower than their animation data; the port does not copy that load.</p>
+  <h3 id="when-an-arts-shout-fires">Art shout timing</h3>
+  <p>The shout plays once per art, on the commit of the art's starter clip. A retail capture of Noa's Lizard Tail into Acrobatic Blitz shows one selector call per art, the first art on the "more follows" table and the last on the plain one. The port makes the same calls on the same commits.</p>
+  <p>While a shout streams, retail's own frames stretch to 6-10 vsyncs, so its arts play slower than their animation data. The port does not reproduce that slowdown.</p>
   <aside class="callout callout-trap">
-    <p class="callout-title">Two names that mislead</p>
+    <p class="callout-title">Misleading names</p>
     <p><code>_DAT_8007B910</code> is the <strong>live audio level</strong>, not screen brightness. The summon and capture arms ramp it down and back; two of those duck arms sit behind the scripted-fight flag and never run in an ordinary encounter.</p>
-    <p>The overlay also carries its own small PRNG (<code>FUN_801D0290</code>). It is a shape hash for the lightning ribbon emitter and feeds no gameplay roll - those draw the BIOS <code>rand</code>.</p>
+    <p>The overlay also carries its own small PRNG (<code>FUN_801D0290</code>). It is a shape hash for the lightning ribbon emitter. Gameplay rolls do not use it; they draw the BIOS <code>rand</code>.</p>
   </aside>
 </section>
 

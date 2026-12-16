@@ -471,9 +471,13 @@ Prescript record 34, installed through `P1[1]`'s `34 30 00`, runs the change onc
 
 Records 35 and 36 step the page frames (`(800, 0)`.. onto `(768, 0)`) on the same clock, and records 23 / 25 / 26 / 28 ease the torch rows `506` / `507` on `0x462` / `0x463`. The port runs all of it through the move VM's op `0x40` (`rugi_illusion_flicker_disc`: rock 639 ticks after entry, brick again at 869).
 
-A battle does not interrupt the cycle. The tree's parts stay in their lists through the fight without ticking, and the battle's return reloads the scene's whole TIM list (images and CLUTs back to the disc), so the first field frame draws bricks and the resumed part steps the rock palette back in within a hold step. A PCSX-Redux run of `battle_menu_rugi_barra_retail` to its field return reads all 17 TIM images at the disc bytes on the second field frame, row 508 back at rock by frame 100 with `0x462` still set, and bricks with both flags clear by frame 300 (capture). The port keeps the field VRAM across the fight instead of reloading it, so it holds the rock through those first frames.
+A battle does not interrupt the cycle. The tree's parts stay in their lists through the fight without ticking, and the battle's return reloads the scene's whole TIM list (images and CLUTs back to the disc), so the first field frame draws bricks and the resumed part steps the rock palette back in within a hold step. The reload is the return's field init walking the scene's main entry again: `FUN_801D6704` calls the descriptor walk `FUN_80020224` at `0x801D6B0C` on every entry, the re-entry one included, and the walk hands each chunk to the dispatcher `FUN_8001F05C`, which uploads the TIMs (disassembly).
+A PCSX-Redux run of `battle_menu_rugi_barra_retail` to its field return reads all 17 TIM images at the disc bytes on the second field frame, row 508 back at rock by frame 100 with `0x462` still set, and bricks with both flags clear by frame 300 (capture).
 
-A replay resumed from a battle state seats a fresh tree, so its record 34 starts at step 1: the `rugi_flee` battle-end film draws bricks after the flee where retail, saved inside the hold, draws rock.
+The port does the same on both hosts: the field entry keeps the rects the scene's own TIMs load into with the texels the load put there (`SceneResources::scene_tim_rects`, `World::seat_field_tim_reload`), the scene host's battle return arms the reload, and the next field VRAM pass writes them back (`World::reload_field_tims`, at the head of `World::step_field_vram_effects`, which the native window, the browser page and the headless drivers all run). `rugi_battle_return_reloads_the_brick_palette_and_the_hold_steps_rock_back` holds it: a return inside the rock hold draws the disc's brick palette, and the hold's next step copies a rock palette back in. The overworld's kingdom loader is a different walk and keeps its VRAM.
+
+A replay resumed from a battle state seats a fresh tree, so its record 34 would start at step 1 and draw bricks after the flee where retail, saved inside the hold, draws rock. The tree is in the state all the same: the battle's mode-entry prologue `FUN_80016230` parks the field's whole actor-pool block (`0x8007C348`, `0x7B0C` bytes) in the VRAM rect `(960, 0, 64, 256)` and the return copies it back, so a battle state's VRAM holds the field's parts as the fight stopped them (sixteen on `battle_menu_rugi_barra_retail`).
+The battle repoints the stager-bundle word `0x8007B8D0` at its own bundle (`0x8009D69C` there, `0x8014BD30` on the field), so the parked parts' record addresses are rebased on the scene's own record offsets (`World::rebase_part_vm_seeds`). The retail comparison reads them (`retail_stashed_part_vm`) and the child seats them over its fresh tree on the first field frame after the return (`LEGAIA_DIAG_RETURN_PART_VM`, `World::seat_ambient_part_vm`): the program words, and for a mode-3 cycler its adds, rates, white and gate, which the torch rows ease on. The `rugi_flee` battle-end film's field state reads `.992` with it, rock and purple flames on both sides.
 
 ### The VRAM-rect scroller (render mode 4)
 
@@ -1130,6 +1134,11 @@ is two cloud wisps in the effect-texture pool: texture page `0x0027` (VRAM
 left half samples staged row 1 (`v 0x58..0x6F`), the right half row 0
 (`v 0x40..0x57`), each `u 0..0x3F`. Rows 2 and 3 are staged and unread.
 
+A battle does not carry the sheets back. The field init allocates the pool afresh on every entry, the battle return's included: all of `FUN_801D6704`'s arms join at `0x801D7324`, which allocates `0x824` bytes, seeds the free stack (`FUN_8001FA00` at `0x801D7384`) and clears each record's alive byte (`0x801D73AC..0x801D73D4`), so the field comes back with no fog and the spawner fills it from the first pass (disassembly).
+The gate, the regions and the cap are the field reset's, and the live word `_DAT_8007BCA8` is the render walk's, so only the records go.
+The port clears them on the scene host's battle return (`World::reset_fog_for_battle_return`); it used to keep the fight's sheets.
+On the battle-end films the `ropeway_noa_javelin_kill` field state reads `.998` and Gimard's (`gimard_solo`) `.922`; where each new sheet stands is the spawner's `rand()` draw, which those films do not share with retail.
+
 ### Where the fog texels come from
 
 The page halfword is the upper half of word 1 of a staged UV row
@@ -1244,6 +1253,10 @@ which crept one unit a vsync there.
 The entity tick's node sits behind the player's in the actor walk and ahead of every record slice, so "stand still" means the player's `+0x16` / `+0x18` as the player's tick left them still equal `+0x1E` / `+0x20`, the pair as the previous pass ended.
 A record that walks the player is never motion to the ease: `deroa` `P2[9]`'s retail film creeps one a pass while a record walks the player 8 a pass along Z, and takes the footing's 24-a-pass fall on the passes it lands.
 The port runs the field's ease behind the player's tick and copies the pair at each pass's tail. Ahead of the tick, against its own previous reading, it eased a frame late and stepped twelve a pass under the walk, which lifted the fog sheets' height offset until the spawner kept a sheet retail frees and the `rand()` stream parted.
+A scripted arc (op `0x43`, the helper `FUN_801D5C08`) is motion to the ease, because the player's settle `FUN_801D1BA0` still glides `+0x16` toward the floor on each arc frame (the locked arm's `sh v0,0x16(s1)` at `0x801D1D68`) and the helper puts the arc's height back only later in the pass (`0x801D5D18..0x801D5D24`). `deroa` `P2[9]`'s film reads both stores on every frame of its `C3 F8 0A` arc from vsync `1243` (`captures/film-retail/_w83-s1c/deroa_p2_9_arc_writes`), and the ease steps `2, 3, 4, 5` a pass where a settled player creeps one. Grade `capture` + `disassembly`.
+The port runs the glide and the tail on an arc's pass frames and holds the arc's height on the vsync between passes.
+
+The seat `4C 51` re-samples the floor ahead of its player / NPC split and skips an actor under the script-held height `0x20000000` (`bne` at `0x801E190C`), so a seat right behind a `4C 42` sub-2 pin keeps the pinned `-(+0x8E)`: `deroa` `P2[9]` seats Vahn at `+0x0D26` on `Y = 180` and the ease reads him settled on the next pass. Grade `disassembly` + `capture`.
 
 #### The texture blend is 5-bit
 

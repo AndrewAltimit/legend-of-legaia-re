@@ -1,9 +1,8 @@
 # Space and budgets
 
-Every translated string has to fit somewhere on a disc whose layout was fixed
-at mastering. This page collects every room rule in one place: how many bytes
-each kind of text may take, where that room comes from, and what the importer
-does when a translation needs more.
+A translated string has to fit on a disc whose layout is fixed. This page says how
+many bytes each kind of text may take, where that room comes from, and what the
+importer does when a translation needs more.
 
 A translation's size is always its **encoded** length in bytes - markup tokens
 count as the bytes they encode to ([`pack-format.md`](pack-format.md#text-markup-and-encoding)),
@@ -202,7 +201,9 @@ patched image ([`ui-strings.md`](ui-strings.md#what-the-port-reads)); so do
 the field-overlay readers (the code lock, the flag window, the coin counter,
 the Incense notice, the tile board's quit prompt).
 
-## Where the text lives
+<a id="where-the-text-lives"></a>
+
+## Location of the text
 
 The memory map of every translatable category, and what room it has:
 
@@ -246,8 +247,8 @@ reference names it. The item applier's selector arms are its row; arm 14, the
 Point Card strike, has no effect descriptor and is reached by item id. A test
 rejects any region overlapping it.
 
-That is why a language pack and the mods compose in either order: neither
-places anything in the other's room. The one crossing is deliberate: a mod
+A language pack and the mods can therefore be applied in either order, because
+neither uses the other's room. The one crossing is deliberate: a mod
 routine that loads a label the pack then moves is itself a reference to that
 label, so the import rewrites it like any other, and `--seru-trade` reads the
 shop's "Quit" label from the instruction pair that loads it rather than from
@@ -289,7 +290,9 @@ make it dead:
 The map display (PROT 0981) swaps over the overlay's first `0x1000` bytes
 only, so the region survives it.
 
-### Zero is not room: runtime buffers
+<a id="zero-is-not-room-runtime-buffers"></a>
+
+### Runtime buffers
 
 A zero run in the file is not spare while the overlay is resident if the game
 writes it, or reads it as live data. The ledger lists those spans too, as
@@ -328,7 +331,9 @@ list reads the atlas page only up to row 160, plus rows 224..239 from the icon
 sheet. The band also reads zero in every library capture with the overlay
 resident.
 
-### What composes with what
+<a id="what-composes-with-what"></a>
+
+### Compatibility with mods
 
 | Growth | Room it uses | Mods writing the same image | Composes |
 |---|---|---|---|
@@ -340,7 +345,9 @@ resident.
 | longer monster names | the record, inside its `0x14000` slot | `legaia-patcher monster-model` re-packs the same block; `--monster-stats` / `--enemy-stat-scale` write fields in it | yes, while the re-packed block fits its slot |
 | longer place names | none (31-byte cells) | `--rename-location` writes the same cells | the later write wins |
 
-## Room that is not used, and why
+<a id="room-that-is-not-used-and-why"></a>
+
+## Unused room
 
 Each place a larger text pool could live was measured:
 
@@ -417,7 +424,9 @@ recompression, the rollback order and the relayout are described on
 Every `raw:` write also passes the
 [dialog-carrier gate](dialog-import.md#the-dialog-carrier-gate-raw-writes).
 
-## Byte room is not screen room
+<a id="byte-room-is-not-screen-room"></a>
+
+## Width on screen
 
 The budget is a byte count, not a width: a list still has the column it has.
 The pause menu's item list draws the quantity at a fixed column, so an item
@@ -434,12 +443,13 @@ code form.
 
 `translate stats` checks all of this offline. On import each target is also
 verified against the pack's `source`; a mismatch (wrong disc revision, or a
-conflicting randomizer patch that moved the text) skips the entry with a
-per-key warning rather than writing blind. A distributable pack, which has no
+conflicting randomizer patch that moved the text) skips the entry with a warning for that key. A distributable pack, which has no
 `source`, is checked by its `budget` hint instead
 ([two pack shapes](index.md#two-pack-shapes)).
 
-## Seeing your space
+<a id="seeing-your-space"></a>
+
+## Space report
 
 `legaia-patcher translate space` reports how much room every translatable
 string has and what uses it:

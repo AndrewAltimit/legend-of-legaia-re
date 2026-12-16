@@ -142,7 +142,8 @@ impl World {
     pub(super) fn tick_escape_timer(&mut self) {
         // The countdown runs for exactly as long as its HUD actor lives: the
         // arming op spawns it, and after expiry it holds a zeroed readout
-        // for `EXPIRED_HOLD` frames before killing itself.
+        // for `EXPIRED_HOLD` frames (the PAL overlays' `0x65` on the 50 Hz clock)
+        // before killing itself.
         if self.battle.escape_timer_actor.is_none() {
             if !self.battle.escape_timer.armed {
                 self.battle.escape_timer_hud = None;
@@ -168,7 +169,9 @@ impl World {
         let Some(mut actor) = self.battle.escape_timer_actor else {
             return;
         };
-        let frame = actor.step(&mut self.battle.escape_timer, 1);
+        let limits =
+            legaia_engine_field::escape_timer::EscapeTimerLimits::for_clock(self.toggles.pal_50hz);
+        let frame = actor.step_with(&mut self.battle.escape_timer, 1, &limits);
         if frame.teardown {
             self.battle.escape_timer_actor = None;
             self.battle.escape_timer_hud = None;

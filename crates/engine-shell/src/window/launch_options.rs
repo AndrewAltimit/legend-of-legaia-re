@@ -287,6 +287,11 @@ pub struct ScreenshotConfig {
     /// `KeyCode::ControlLeft` ahead of its key, and the delivery holds `Ctrl`
     /// for that one key.
     pub key_script: std::collections::HashMap<u64, Vec<KeyCode>>,
+    /// `LEGAIA_DIAG_PSX_LOOK=<tick>:<on|off>,..`: turn the PlayStation pixel
+    /// look on or off at those world ticks through the settings panel's own
+    /// call (`PlayWindowApp::set_psx_render`). The panel takes no input in a
+    /// scripted run, so this is how a capture switches the look mid-scene.
+    pub psx_look_at: std::collections::HashMap<u64, bool>,
     /// `LEGAIA_HUD_COUNTDOWN=<n>`: the field party HUD's idle countdown
     /// (retail's `_DAT_801F348C`) the capture must land on, so a stationary
     /// seat shows the readout exactly when the retail frame does
@@ -858,6 +863,21 @@ pub struct ScreenshotConfig {
     /// (`World::seat_ambient_part_banks`); taken once.
     pub seat_turning_parts:
         std::cell::Cell<Option<Vec<legaia_engine_core::world::ambient::AmbientBankSeed>>>,
+    /// `LEGAIA_DIAG_RETURN_PART_VM`: a battle state's field ambient parts as
+    /// the battle parked them (`legaia_parity::retail_compare::retail_stashed_part_vm`),
+    /// seated over the engine's fresh tree on the first field frame after the
+    /// return (`World::seat_ambient_part_vm`); taken once.
+    pub seat_return_part_vm:
+        std::cell::Cell<Option<Vec<legaia_engine_core::world::ambient::AmbientVmSeed>>>,
+    /// `LEGAIA_DIAG_RETURN_STREAMS`: the same field's placements, their seats
+    /// and motion streams (`retail_stashed_streams`), seated on the same
+    /// frame (`World::seed_ambient_stream`); taken once.
+    pub seat_return_streams:
+        std::cell::Cell<Option<Vec<legaia_engine_capture::field_seeds::StreamRow>>>,
+    /// Whether the run has been in a battle since start, which arms
+    /// [`Self::seat_return_part_vm`] and [`Self::seat_return_streams`] for
+    /// the return.
+    pub seat_return_part_vm_armed: std::cell::Cell<bool>,
     /// `LEGAIA_SEAT_DANCE_MARKERS`: the dance's marker tiles as a retail
     /// state's displayed frame drew them, written over the game's on the frame
     /// the capture is taken (`DanceGame::seat_step_marker`); taken once.
@@ -943,6 +963,10 @@ pub struct ScreenshotConfig {
     /// endpoint the replay's framing agrees with
     /// (`RetailBattle::stand_on_displayed_pose` in `legaia-parity`).
     pub battle_cam_stand_displayed: bool,
+    /// `LEGAIA_BATTLE_CAM_OPEN_WORDS=<component>:<v>|<v>,...`: that pose's
+    /// words the RAM leaves a few values, picked on the replay's own walk
+    /// (`legaia_engine_capture::camera_align::pick_open_words`).
+    pub battle_cam_open_words: Vec<(usize, Vec<i32>)>,
     pub retake_yaw: Option<f32>,
     /// `LEGAIA_CAPTURE_RETAKE_POSE=pitch,yaw,x,y,z,fx,fy,fz`: on a shot retake,
     /// the whole pose the displayed frame stood on
@@ -955,10 +979,19 @@ pub struct ScreenshotConfig {
     /// `scripts/ci/cast-sequence.py`; taken once.
     pub cast_seq_seat_pose:
         std::cell::Cell<Option<legaia_engine_camera::projection::BattleCamPose>>,
+    /// `LEGAIA_DIAG_FILM_GHOST_POSE`, in [`Self::cast_seq_seat_pose`]'s
+    /// format: the pose of the pass before an injected film's begin, which the
+    /// near-camera ghost pass of the film's first pass reads.
+    pub film_ghost_pose: std::cell::Cell<Option<legaia_engine_camera::projection::BattleCamPose>>,
     /// `LEGAIA_FILM_GHOSTS=slot,..`: the bodies a gate film's state holds as
     /// near-camera ghosts (`+0x08 & 0x83000000`), by engine slot; empty for
     /// none. Seated once on the gate.
     pub film_ghosts: std::cell::Cell<Option<Vec<u8>>>,
+    /// `LEGAIA_DIAG_FILM_GHOST_RING`: the after-image history rings a gate
+    /// film's state holds, a depth a pass from the state's own (`0`), in
+    /// `LEGAIA_SEAT_GHOST_RING`'s format. Seated once on the gate.
+    pub film_ghost_ring:
+        std::cell::Cell<Option<Vec<legaia_engine_capture::ghost_ring::GhostRingSeed>>>,
     /// `LEGAIA_SEAT_MODULE_SHOT=pitch,yaw,x,y,z,fx,fy,fz,left`: retail's module
     /// shot still walking at a `0x70` capture, its endpoints and the vsyncs
     /// its table has left (`RetailBattle::module_shot_seat` in
@@ -979,7 +1012,7 @@ pub struct ScreenshotConfig {
     /// (`clip,cursor,effect,cue`), seated with the clip cursor
     /// (`World::seat_battle_walk_cursors`).
     pub cast_seq_seat_cursor: std::cell::Cell<Option<SeatCursor>>,
-    /// `LEGAIA_DIAG_CAST_SEQ_SEAT_CLIPS=slot:clip:cursor[:rate],..`: every other
+    /// `LEGAIA_DIAG_CAST_SEQ_SEAT_CLIPS=slot:clip:cursor[:rate[:effect:cue]],..`: every other
     /// body's clip and cursor, on engine slots, seated with the acting body's
     /// ([`Self::cast_seq_seat_cursor`]): a gate film's from the state's own
     /// RAM on the gate (the capture's clip seeds land on the still's capture
@@ -997,6 +1030,10 @@ pub struct ScreenshotConfig {
     /// The animation rates a gate film's [`Self::cast_seq_seat_clips`] value
     /// carries behind the cursors, seated with them. Taken once.
     pub cast_seq_seat_rates: std::cell::Cell<Option<Vec<(u8, u8)>>>,
+    /// The effect-script and cue walk cursors a gate film's
+    /// [`Self::cast_seq_seat_clips`] value carries behind the rate, as
+    /// `(slot, effect, cue)`.
+    pub cast_seq_seat_walks: std::cell::Cell<Option<Vec<(u8, u8, u8)>>>,
     /// `LEGAIA_CAPTURE_RETAKE_ENTRY=1`: a monster's capture-band gate under
     /// the lag into its state may still retake: the displayed frame is the
     /// pass before the band's first arm spawned its parts, and it stands on
@@ -1470,6 +1507,20 @@ pub struct ScreenshotSweep {
     pub dir: std::path::PathBuf,
     pub every: u64,
     pub last_tick: Option<u64>,
+    /// `--screenshot-aspects`: each captured tick is drawn again at these
+    /// view aspects, without a tick between (`tick_%05d_<label>.png`, the
+    /// label's `:` an `x`), and once more at the run's own (`_again`): the
+    /// widescreen sweep's twins and the control that says a second draw of
+    /// one tick changes nothing by itself.
+    pub aspects: Vec<legaia_engine_camera::widescreen::ViewAspect>,
+}
+
+/// One further draw of a captured tick ([`ScreenshotSweep::aspects`]).
+#[derive(Debug, Clone, Copy)]
+pub struct SweepView {
+    pub aspect: legaia_engine_camera::widescreen::ViewAspect,
+    /// The closing draw at the run's own aspect.
+    pub again: bool,
 }
 
 impl ScreenshotConfig {
@@ -1486,6 +1537,17 @@ impl ScreenshotConfig {
                 ..
             })
         )
+    }
+
+    /// `--screenshot-aspects` ([`ScreenshotSweep::aspects`]).
+    pub fn with_sweep_aspects(
+        mut self,
+        aspects: Vec<legaia_engine_camera::widescreen::ViewAspect>,
+    ) -> Self {
+        if let Some(sweep) = self.sweep.as_mut() {
+            sweep.aspects = aspects;
+        }
+        self
     }
 
     /// `--screenshot-chrome` ([`Self::chrome`]).
@@ -1518,6 +1580,7 @@ impl ScreenshotConfig {
                     dir,
                     every,
                     last_tick,
+                    aspects: Vec::new(),
                 })
             }
             (None, None) => None,
@@ -1611,6 +1674,17 @@ impl ScreenshotConfig {
             battle_row: std::env::var("LEGAIA_CAPTURE_BATTLE")
                 .ok()
                 .and_then(|v| v.split_once('@')?.1.trim().parse().ok()),
+            psx_look_at: std::env::var("LEGAIA_DIAG_PSX_LOOK")
+                .ok()
+                .map(|v| {
+                    v.split(',')
+                        .filter_map(|e| {
+                            let (t, on) = e.trim().split_once(':')?;
+                            Some((t.parse().ok()?, on == "on"))
+                        })
+                        .collect()
+                })
+                .unwrap_or_default(),
             prize_at: std::env::var("LEGAIA_SEAT_PRIZE").ok().and_then(|v| {
                 let (t, b) = v.split_once(':')?;
                 Some((t.parse().ok()?, b.parse().ok()?))
@@ -1994,6 +2068,17 @@ impl ScreenshotConfig {
                     .ok()
                     .map(|v| legaia_engine_capture::field_seeds::turning_parts_from_env(&v)),
             ),
+            seat_return_part_vm: std::cell::Cell::new(
+                std::env::var("LEGAIA_DIAG_RETURN_PART_VM")
+                    .ok()
+                    .map(|v| legaia_engine_capture::field_seeds::part_vm_from_env(&v)),
+            ),
+            seat_return_streams: std::cell::Cell::new(
+                std::env::var("LEGAIA_DIAG_RETURN_STREAMS")
+                    .ok()
+                    .map(|v| legaia_engine_capture::field_seeds::streams_from_env(&v)),
+            ),
+            seat_return_part_vm_armed: std::cell::Cell::new(false),
             seat_clear: std::env::var("LEGAIA_SEAT_CLEAR").ok().and_then(|v| {
                 let c: Vec<u8> = v.split(',').filter_map(|e| e.trim().parse().ok()).collect();
                 <[u8; 3]>::try_from(c).ok()
@@ -2117,6 +2202,9 @@ impl ScreenshotConfig {
             gate_met_tick: std::cell::Cell::new(None),
             retake_shot_only: std::env::var("LEGAIA_CAPTURE_RETAKE_SHOT")
                 .is_ok_and(|v| v.trim() == "1"),
+            battle_cam_open_words: std::env::var("LEGAIA_BATTLE_CAM_OPEN_WORDS")
+                .map(|v| legaia_engine_capture::camera_align::open_words_from_env(&v))
+                .unwrap_or_default(),
             battle_cam_stand_displayed: std::env::var("LEGAIA_BATTLE_CAM_STAND_DISPLAYED")
                 .is_ok_and(|v| v.trim() == "1"),
             retake_yaw: std::env::var("LEGAIA_CAPTURE_RETAKE_YAW")
@@ -2171,6 +2259,11 @@ impl ScreenshotConfig {
                     .ok()
                     .map(|v| legaia_engine_capture::clip_cursors::clip_rates_from_env(&v)),
             ),
+            cast_seq_seat_walks: std::cell::Cell::new(
+                std::env::var("LEGAIA_DIAG_CAST_SEQ_SEAT_CLIPS")
+                    .ok()
+                    .map(|v| legaia_engine_capture::clip_cursors::clip_walks_from_env(&v)),
+            ),
             seat_module_shot: std::cell::Cell::new(
                 std::env::var("LEGAIA_SEAT_MODULE_SHOT").ok().and_then(|v| {
                     let (pose, left) = v.rsplit_once(',')?;
@@ -2179,6 +2272,16 @@ impl ScreenshotConfig {
                         left.trim().parse().ok()?,
                     ))
                 }),
+            ),
+            film_ghost_pose: std::cell::Cell::new(
+                std::env::var("LEGAIA_DIAG_FILM_GHOST_POSE")
+                    .ok()
+                    .and_then(|v| legaia_engine_capture::camera_align::cam_pose_from_env(&v)),
+            ),
+            film_ghost_ring: std::cell::Cell::new(
+                std::env::var("LEGAIA_DIAG_FILM_GHOST_RING")
+                    .ok()
+                    .map(|v| legaia_engine_capture::ghost_ring::ghost_ring_from_env(&v)),
             ),
             film_ghosts: std::cell::Cell::new(
                 std::env::var("LEGAIA_FILM_GHOSTS")

@@ -1,8 +1,8 @@
 <header class="page-header">
   <div class="breadcrumb"><a href="../index.html">home</a> &middot; <a href="index.html">tooling</a> &middot; reusing for other PS1 games</div>
   <h1>Reusing this repo for other PS1 games</h1>
-  <p class="lede">What here can another PlayStation project take? Most of this project describes one game, but a fair share of it describes the PlayStation itself: the disc's sector layout, Sony's file formats (<a href="../reference/glossary.html#t-tim">TIM</a>, <a href="../reference/glossary.html#t-vab-seq">VAB, SEQ</a>, <a href="../reference/glossary.html#t-xa">XA</a>, <a href="../reference/glossary.html#t-str-mdec">STR</a>), the <a href="../reference/glossary.html#t-gte">GTE</a> and SPU hardware (the geometry coprocessor and the sound chip), emulator save states.</p>
-  <p class="lede">This page sorts the crates (the Rust libraries the project is built from) and the scripts by how far they carry to another title. It names every Legend of Legaia assumption that would trip a second game, and points at the working method the project runs on, which transfers whole.</p>
+  <p class="lede">Part of this project describes the PlayStation and not one game: the disc's sector layout, Sony's file formats (<a href="../reference/glossary.html#t-tim">TIM</a>, <a href="../reference/glossary.html#t-vab-seq">VAB, SEQ</a>, <a href="../reference/glossary.html#t-xa">XA</a>, <a href="../reference/glossary.html#t-str-mdec">STR</a>), the <a href="../reference/glossary.html#t-gte">GTE</a> and SPU hardware (the geometry coprocessor and the sound chip), emulator save states.</p>
+  <p class="lede">This page sorts the crates (the Rust libraries the project is built from) and the scripts by how far they can be reused for another title. It lists the assumptions about Legend of Legaia that would be wrong for a second game, and describes the project's working method, which can be reused as a whole.</p>
 </header>
 
 <section class="doc-section" id="at-a-glance" data-doc="-">
@@ -138,7 +138,7 @@
   </ul>
   <p>A test runs the same code in CI, with no disc. To run it yourself:</p>
   <pre><code>cargo run -p psx-pcsx-redux --example bring_your_own_game -- &lt;out_dir&gt;</code></pre>
-  <div class="callout callout-trap"><p class="callout-title">The SEQ step is not evidence about other games</p><p>It builds the shape <code>psx-seq</code> parses: meta events without a length byte, which is what the libsnd reader in Legaia's executable consumes. No other title's SEQ is tested here. The step also shows the trap: an SMF-style tempo event (<code>FF 51 03 tt tt tt</code>) does not read as the right tempo.</p></div>
+  <div class="callout callout-trap"><p class="callout-title">The SEQ step is not evidence about other games</p><p>It builds the shape <code>psx-seq</code> parses: meta events without a length byte, which is what the libsnd reader in Legaia's executable consumes. No other title's SEQ is tested here. The step also shows a common error: an SMF-style tempo event (<code>FF 51 03 tt tt tt</code>) does not read as the right tempo.</p></div>
 </section>
 
 <section class="doc-section" id="legaia-only" data-doc="legaia-only-crates">
@@ -199,7 +199,7 @@
     </a>
   </div>
   <p>Related pages: <a href="byte-accounting.html">byte accounting</a>, <a href="address-reference-scan.html">address reference scans</a> and the <a href="soak-harness.html">soak harness</a>.</p>
-  <h3 id="instruments">How far each instrument carries</h3>
+  <h3 id="instruments">Reusing the checks</h3>
   <p>The method pages transfer as method. The code behind them does not transfer evenly: some of it describes the PlayStation or nothing but git, and some of it is this game's addresses from the first line. The table says which, so a second project knows what it takes and what it writes.</p>
   <div class="table-wrap">
   <table class="stack">
@@ -226,7 +226,7 @@
     <li><strong>The ratchet's two guards</strong> (a baseline may not loosen without a ledger entry, a skip is not a pass) cost an afternoon and protect every score that comes after.</li>
   </ul>
   <p><a href="porting-by-reimplementation.html#coverage">The coverage map</a> lists every instrument by the gap it closes.</p>
-  <h3 id="traps">Traps any PS1 project meets</h3>
+  <h3 id="traps">Common errors in PS1 projects</h3>
   <ul class="bullets">
     <li>A save state replays the RAM of the disc that booted it: a state loaded onto a patched image still runs the old code. Verify disc edits from a cold boot or a memory-card load.</li>
     <li>PCSX-Redux silently applies a <code>.ppf</code> sitting beside the image (<a href="pcsx-redux-automation.html#patched-disc-taint">patched-disc taint</a>).</li>

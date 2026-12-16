@@ -4,201 +4,162 @@ Part of [the randomizer / disc patcher](../randomizer.md): scene doors, house do
 
 ## Doors (scene transitions)
 
-A field scene reaches another scene through the field-VM **`0x3F`
-named-scene-change op**, which carries its destination inline: `[i16 index]
-[u8 name_len][name][entry_x][entry_z][dir]`. These ops are **partition-2 MAN
-records**, addressed at runtime through the partition-2 record-offset table (the
-controller sets the VM bytecode base to `man_base + data_region +
-partition2[slot]` and runs the record - pinned by a PCSX-Redux dispatch trace;
-see [MAN relocation](../../formats/man-relocation.md)). On the retail disc there are
-160 doors across 48 scenes; the overworld scenes (`map01`/`map02`/`map03`) are
-the hubs.
+`--doors shuffle|random` changes where the exits between scenes lead. On the retail disc there are
+160 doors in 48 scenes; the overworld scenes (`map01`/`map02`/`map03`) are the hubs.
 
-**Not every `0x3F` site is a walk-through door**, so the shuffle pool is gated
+A scene leads to another through the field-VM `0x3F` named-scene-change op, which holds its
+destination inline: `[i16 index] [u8 name_len][name][entry_x][entry_z][dir]`. These ops are
+partition-2 MAN records, addressed at runtime through the partition-2 record-offset table: the
+controller sets the VM bytecode base to `man_base + data_region + partition2[slot]` and runs the
+record ([MAN relocation](../../formats/man-relocation.md), confirmed by a dispatch trace on the
+emulator).
+
+### Which doors are shuffled
+
+Some `0x3F` ops are not doors that the player walks through, and those keep their destination
 (`door::DoorSiteClass`; `legaia-patcher doors` prints each site's class):
 
-- **Walk-trigger evidence.** A genuine door's partition-2 record is spawned by
-  a `.MAP` **kind-1 gate-1** tile trigger (`[tile_x, tile_z, record, gate]`,
-  retail `FUN_801D1EC4` → `FUN_8003BDE0`), looked up in the primary trigger
-  block (`+0x10000`) and the `+0x12000` fallback window (the sibling PROT
-  entry's first sectors - retail scans both). A site whose carrying record no
-  gate-1 trigger references is **script/cutscene-invoked** (event warps, the
-  Retock wall gates' scripted passages) and stays vanilla: shuffling one hands
-  a cutscene a random destination *and* gives a random door the cutscene's
-  descriptor - walking through that door re-enters the cutscene.
-- **World-map endpoints.** Any site whose home scene *or* destination is a
-  kingdom-overworld hub stays vanilla, in both directions of every
-  town↔overworld connection. The hubs' own records are dominated by
-  story/arrival scripts - e.g. the Drake hub's Genesis-Tree-revival return to
-  Rim Elm (`dest town0b`, entry `(0x7f,0x7f)` "keep position"), which runs at
-  world-map arrival under story state; shuffled, it replays on every overworld
-  arrival and warps the player to one arbitrary town.
-- Non-partition-2 sites (the handful of P0/P1 `0x3F` ops) are script
-  choreography by construction and stay vanilla.
+- **No walk trigger.** A real door's record is started by a `.MAP` kind-1 gate-1 tile trigger
+  (`[tile_x, tile_z, record, gate]`, retail `FUN_801D1EC4` → `FUN_8003BDE0`), looked up in the
+  primary trigger block (`+0x10000`) and in the `+0x12000` fallback window (the first sectors of
+  the next PROT entry; retail scans both). A site whose record no such trigger references is
+  started by a script: an event warp, or the Retock wall gates' scripted passages. Shuffling one
+  would send a cutscene to a random place, and would give some door the cutscene's destination, so
+  walking through it would start the cutscene again.
+- **An overworld endpoint.** A site whose home scene or destination is an overworld hub stays as
+  it is, in both directions. Most of the hubs' own records are story and arrival scripts. The
+  Drake hub's Genesis-Tree-revival return to Rim Elm, for example (`dest town0b`, entry
+  `(0x7f,0x7f)`, "keep position"), runs on arrival at the world map; shuffled, it would send the
+  player to one arbitrary town on every arrival.
+- **Outside partition 2.** The few `0x3F` ops in P0/P1 are always part of a script.
 
-Excluded records come through byte-identical (asserted per seed and per
-coupling by `door_exclusions_real`); the report + manifest carry the
-`excluded_script` / `excluded_world_map` counts.
+Excluded records stay byte-identical (checked per seed and per coupling by
+`door_exclusions_real`), and the report and manifest give the `excluded_script` /
+`excluded_world_map` counts.
 
-Because the destination name is variable length, `apply::randomize_doors` is the
-only randomizer that **resizes** an asset: it rewrites the `0x3F` op through the
-relocation engine, recompresses the MAN, and rewrites the descriptor's
-decompressed-size word. The whole destination descriptor (scene + entry tile +
-facing) moves as one unit, so a re-pointed door always lands you somewhere valid.
+The destination moves as one unit (scene, entry tile and facing), so a door always leads to a
+valid position. Its name has a variable length, so `apply::randomize_doors` is the only randomizer
+that resizes an asset: it rewrites the op through the relocation engine, recompresses the MAN and
+rewrites the descriptor's decompressed-size word.
 
-`--door-coupling` picks the connectivity:
+### Coupling
 
-- **`coupled` (bidirectional, default)** re-pairs doors into two-way connections
-  via a random involution over the sites - for matched doors `A` and `B`, `A` is
-  sent to where `B` is reached from and vice versa, so walking through a door and
-  turning around returns you the way you came. To guarantee that this never
-  half-applies, coupled mode restricts itself to **length-preserving** swaps: it
-  re-pairs only *balanced* connections (equal door counts in each direction)
-  whose destination names match in length, so the decompressed MAN size is
-  unchanged and **no scene - including the un-growable overworld hubs - can
-  overflow**. The result introduces zero new one-way edges (a whole-graph
-  symmetry invariant, asserted by `door_patch_real`). Doors with no
-  length-compatible reverse partner (dead-end / one-way story warps, or doors
-  orphaned by an unequal-direction connection) are left at their original
-  destination - never given a one-way reassignment - and reported as `unpaired`.
-- **`decoupled` (one-way)** reassigns every door's destination independently
-  (`shuffle` permutes the existing destinations, `random` draws from the global
-  pool), so going back through the destination's own doors is not guaranteed to
-  return you. This is the variable-length path: a destination of any name length
-  can land in any door.
+`--door-coupling` sets whether a door leads back:
 
-In **decoupled** mode a scene whose rebuilt MAN can't grow within its on-disc
-footprint (the big overworld hubs, whose next asset sits flush after the MAN) is
-**skipped** - it keeps its original doors - and reported, rather than relocating
-the whole bundle. (Coupled mode is same-size, so this doesn't arise; should a
-recompress ever overflow anyway, the revert is a transitive closure over both
-the new and original pairings, so a whole connection cycle reverts together
-rather than half-applying.)
+- **`coupled`** (default) pairs doors in both directions. For a pair `A` and `B`, `A` leads to
+  where `B` is reached from and the reverse, so turning around returns the player to where they
+  came from. Only connections with equal door counts in each direction and destination names of
+  the same length are paired, so the decompressed MAN size does not change and no scene can
+  overflow, including the hubs. A door without such a partner (a dead end, a one-way story warp,
+  or a connection with unequal directions) keeps its original destination and is reported as
+  `unpaired`. `door_patch_real` checks over the whole graph that no new one-way connection
+  appears.
+- **`decoupled`** reassigns every door independently. `shuffle` permutes the existing destinations
+  and `random` draws from the global pool. Going back through the destination's own doors may not
+  return the player. Any door can take a destination of any name length.
+
+In `decoupled` mode, a scene whose rebuilt MAN does not fit its space on the disc is skipped,
+keeps its original doors and is reported. This affects the large overworld hubs, whose next asset
+follows the MAN directly. In `coupled` mode, if a recompressed MAN did not fit, every connection
+in the same cycle would be reverted together, in both the new and the original pairing.
 
 ## House doors (intra-town)
 
-Entering a house/interior within a town is **not** a scene change - it's an
-**intra-scene reposition**: the field VM runs a `MOVE_TO` that teleports the
-player to an interior sub-area tile in the *same* scene (pinned at the
-instruction level by `probe.step.find_writer`; the writer is `FUN_801de840`
-`case 0x23` - see [pcsx-redux-automation.md](../pcsx-redux-automation.md)).
+`--house-doors shuffle` changes which interior a house door leads to, within the same town.
+Entering a house does not change scene. The field VM runs a `MOVE_TO` that moves the player to an
+interior tile of the same scene; the writer is `FUN_801de840` `case 0x23`, found with
+`probe.step.find_writer` ([pcsx-redux-automation.md](../pcsx-redux-automation.md)). Towns whose
+interiors are separate scenes, such as `retock` → `retockin`, use `0x3F` scene-change doors and
+belong to the [door randomizer](#doors-scene-transitions). The option has no `random` mode,
+because a random tile could be off the map. It also runs the [map-door
+pass](#map-doors-map-kind-0-intra-scene-teleports), since most house exits are of that kind.
 
-**The door warp has a clean structural signature.** A house-door reposition is
-not a plain `0x23 xb zb` (that form moves the *executing actor* - it's how NPC
-/ prop / cutscene scripts position things). It is the **cross-context form
-`0xA3 0xF8 xb zb`**: opcode `0x23 | 0x80` dispatched into the system/player
-script channel `0xF8`, i.e. "make the *player* MOVE_TO this tile"
-(`tile = byte & 0x7F`). These ops live in the scene MAN's **partition-0
-interaction records** - whose header is `[u8 n][n*2 SJIS name][u8 attr]`, *not*
-partition 1's `[n][n*2][4-byte header]` shape - and the records carry an
-explicit door-pairing convention in their SJIS names: fullwidth `ＩＮ`/`ＯＵＴ`
-(optionally digit-suffixed - the Ratayu inn is one `ＩＮ` with three numbered
-`ＯＵＴ`s), the 入口/出口 entrance/exit kanji (the Sol city gates), or trailing
-`Ａ`/`Ｂ` endpoint letters (the tower elevators). The runtime-pinned Mei's-house
-entry (`town01`) is exactly the `0xA3 0xF8 0x61 0x36` (interior tile `(97, 54)`)
-in the record named `…ＩＮ`.
+A door warp is recognised by its structure:
 
-`legaia_patcher::house_door::SceneHouseDoors` enumerates these classified door
-warps (the record walk skips inline-dialogue `0x1F` segments, the same
-ground-truthed rule as the chest walk) and `--house-doors shuffle` does a
-**per-scene, class-preserving shuffle**: `ＩＮ`-class targets (interior landing
-tiles) permute among the scene's entry warps, `ＯＵＴ`-class targets (exterior
-doorsteps) among its exit warps. Every target stays a tile the scene's door
-system already uses, NPC / prop / cutscene positions never move (plain
-actor-context `MOVE_TO`s are untouched), and every exit still lands outside -
-no interior-to-interior cycle (no softlock) is constructible. Each edit is a
-same-size 2-byte operand swap recompressed in place (no relocation). On retail:
-56 classified door warps (27 entries + 29 exits) across 12 scenes; a handful of
-class-less partition-0 story warps (e.g. the town01 intro "inside the house"
-reposition) are detected but deliberately left vanilla.
+- **Op.** The plain `0x23 xb zb` moves the actor that executes it, and NPC, prop and cutscene
+  scripts use it to position things. A door uses the cross-context form `0xA3 0xF8 xb zb`: opcode
+  `0x23 | 0x80` sent to the system/player script channel `0xF8`, which moves the player to the
+  tile (`tile = byte & 0x7F`).
+- **Record.** The ops are in the scene MAN's partition-0 interaction records, whose header is
+  `[u8 n][n*2 SJIS name][u8 attr]` (partition 1's is `[n][n*2][4-byte header]`).
+- **Name.** The SJIS name marks the pair: fullwidth `ＩＮ`/`ＯＵＴ`, sometimes with a digit (the Ratayu
+  inn has one `ＩＮ` and three numbered `ＯＵＴ`s), the kanji 入口/出口 for entrance and exit (the Sol city
+  gates), or a trailing `Ａ`/`Ｂ` (the tower elevators).
 
-**Shuffle eligibility = exactly one player warp per door record, with a real
-target.** A door-named record carrying *several* player warps is riding
-choreography, not a door endpoint: the tower's elevator-2 pair (`エレ２Ａ`/
-`エレ２Ｂ`) is a multi-stop elevator whose records branch between floor tiles
-and interleave `(0, 0)` sync repositions between `WaitFrames` ops - permuting
-those mid-sequence targets would corrupt the ride (and could land the player at
-the map corner). Those warps are counted in the audit (`unclassified`) and left
-vanilla; the scene's seven single-warp elevator endpoint pairs stay in the
-shuffle pool.
+The entry to Mei's house in `town01`, confirmed at runtime, is `0xA3 0xF8 0x61 0x36` (interior
+tile `(97, 54)`) in a record named `…ＩＮ`.
 
-The feature is opt-in and `shuffle`-only (a `random` draw would place the
-player off-map), and the same `--house-doors` option also runs the
-[map-door pass](#map-doors-map-kind-0-intra-scene-teleports) - the `.MAP`
-kind-0 teleports most house *exits* belong to. The read-only `house-doors`
-listing shows the population per scene. The disc-gated `house_door_classifier_real` test pins the per-scene
-ＩＮ/ＯＵＴ census, the `0xA3 0xF8` signature of every site, and the captured
-Mei's-house anchor; `house_door_patch_real` round-trips the shuffle off a
-patched image and asserts the per-scene, per-class target multisets, EDC/ECC
-validity, and seed determinism; and the engine-side
-`house_door_randomizer_runtime_e2e` drives the patched warp op through the real
-field VM, asserting the runtime lands on the patched interior tile (baseline =
-the live-captured Mei's-house world coords).
+`legaia_patcher::house_door::SceneHouseDoors` lists these warps (the walk skips inline `0x1F`
+dialogue, like the chest walk). The shuffle works per scene and per class: `ＩＮ` targets (interior
+tiles) are exchanged among the scene's entry warps and `ＯＵＴ` targets (exterior doorsteps) among
+its exit warps. Every target is a tile that the scene's doors already use, every exit still leads
+outside, so interiors cannot form a closed loop, and plain `MOVE_TO`s are not changed. Each edit
+swaps a 2-byte operand and recompresses the MAN in place. The retail disc has 56 classified warps
+(27 entries and 29 exits) in 12 scenes. A few partition-0 story warps without a class, such as the
+`town01` intro's "inside the house" move, are detected and left alone.
 
-Towns whose interiors are separate scenes (e.g. `retock` → `retockin`) reach
-them through `0x3F` scene-change doors - those are the [door
-randomizer](#doors-scene-transitions)'s population, not this one's.
+A door record is shuffled only if it has a single player warp with a real target. A door-named
+record with several is a scripted ride. The tower's elevator-2 pair (`エレ２Ａ`/ `エレ２Ｂ`) is an
+elevator with several stops: its records branch between floor tiles and place `(0, 0)` sync moves
+between `WaitFrames` ops, so exchanging those targets would break the ride and could put the
+player at the map corner. These warps are counted as `unclassified` in the audit. The scene's
+seven single-warp elevator pairs stay in the pool.
+
+The read-only `house-doors` command lists the warps per scene. Three tests cover the feature:
+
+| Test | What it checks |
+|---|---|
+| `house_door_classifier_real` (disc) | the per-scene ＩＮ/ＯＵＴ census, the `0xA3 0xF8` signature of every site, and the captured Mei's-house entry |
+| `house_door_patch_real` (disc) | per-scene, per-class target multisets off a patched image, EDC/ECC validity, the same result per seed |
+| `house_door_randomizer_runtime_e2e` (engine) | the patched op, run through the real field VM, puts the player on the patched tile (the baseline is the captured Mei's-house position) |
 
 ## Map doors (`.MAP` kind-0 intra-scene teleports)
 
-The third door class lives entirely in **map data**, not in any script: the
-per-scene `.MAP` file's trigger block (`+0x10000`) carries a **kind-0
-sub-table** of `[tile_x][tile_z][dest_x][dest_z]` records - crossing onto the
-trigger tile repositions the player outright, with no object, no MAN record
-and no name (retail arm `FUN_801D1EC4` at `0x801d21c0` → `FUN_801D5630`; the
-engine dispatch is `SceneHost::dispatch_intra_scene_teleport` over
-`legaia_engine_field::field_regions::IntraSceneTeleport`). **Most house exits
-are this class** - Vahn's house in Rim Elm is entered through a script door
-and left through the kind-0 record at the tile just inside the doorway - and
-it is by far the largest door population on the disc: 2319 records inside the
-`.MAP` files' own `0x12000` footprints, across 72 scenes (`nilboa2` alone
-carries 128). Destinations are in half-tiles: the landing is
-`world = (dest_x*64 + 64, (dest_z+1)*64)`.
+Most house exits are a third kind of door, stored in map data and not in a script. The per-scene
+`.MAP` file's trigger block (`+0x10000`) has a kind-0 sub-table of
+`[tile_x][tile_z][dest_x][dest_z]` records, and stepping onto the trigger tile moves the player
+directly. Vahn's house in Rim Elm, for example, is entered through a script door and left through
+the kind-0 record at the tile just inside the doorway.
 
-`--house-doors shuffle` drives this pass too (`legaia_patcher::map_door`,
-applied by `apply::randomize_map_doors` inside `randomize_house_doors` -
-which is also how the browser patcher exposes it). Each edit is a **same-size
-2-byte in-place write** into the raw `.MAP` sectors - the `.MAP` is not
-compressed, so there is no repack and no relocation, and the trigger tiles
-never move.
+This is the largest group of doors on the disc: 2319 records inside the `.MAP` files' own
+`0x12000` footprints, in 72 scenes (`nilboa2` alone has 128). Destinations are in half-tiles:
+`world = (dest_x*64 + 64, (dest_z+1)*64)`. The retail code is `FUN_801D1EC4` at `0x801d21c0` →
+`FUN_801D5630`; the engine's is `SceneHost::dispatch_intra_scene_teleport` over
+`legaia_engine_field::field_regions::IntraSceneTeleport`.
 
-Kind-0 records carry no ＩＮ/ＯＵＴ name to classify by, so the softlock
-policy is **reachability verification** over the scene's own walk geometry.
-The walkable surface (the object grid's authored walk-visible floor at
-`+0x8000` minus the collision grid's wall bits at `+0x4000` - the same two
-samplers the engine's spawn resolver flood-fills) partitions into 4-connected
-components; every record is a directed edge from the component(s) its trigger
-tile touches to the component its destination lands in. The shuffle permutes
-the destinations of the scene's attributable records, then accepts the
-permutation only if the resulting component graph (walking free within a
-component, teleports as edges) **preserves every retail reachability pair**
-and **creates no new one-way trap** from the scene's main (largest)
-component; it retries deterministically up to a bounded attempt budget and
-keeps the scene vanilla when nothing verifies. Records whose endpoint can't
-be attributed on the base grid (story-gated collision paints open some areas
-only at runtime) stay vanilla, as does anything parked past the `.MAP`'s own
-footprint (the `+0x12000` fallback window is the next PROT entry's sectors).
-Because the permutation preserves the destination multiset outright, every
-landing stays a retail landing spot and every component that received a
-landing still receives one.
+`--house-doors shuffle` also shuffles these (`legaia_patcher::map_door`, applied by
+`apply::randomize_map_doors` inside `randomize_house_doors`, in the browser as well). A `.MAP` is
+not compressed, so each edit writes 2 bytes in place. The trigger tiles do not move.
 
-The run manifest gets one `map_door = "scene#entry tile (x,z): dest (a,b) ->
-(c,d)"` spoiler line per rewired teleport. The read-only `map-doors`
-subcommand lists the population with each record's walk-component class. The
-disc-gated `map_door_patch_real` test round-trips the shuffle off a patched
-image (destination multisets, the reachability oracle re-derived from the
-patched bytes, EDC/ECC validity, seed determinism), and the engine-side
-`map_door_randomizer_runtime_e2e` drives the patched bytes through the
-engine's kind-0 dispatch kernels, asserting the player is seated at the
-rewired destination (baseline = the runtime-pinned Vahn's-house doorstep
-seat).
+The records have no ＩＮ/ＯＵＴ name, so the pass checks that the player can still reach everything:
+
+1. The walkable surface is the object grid's authored floor (`+0x8000`) minus the collision grid's
+   wall bits (`+0x4000`), the same two samplers that the engine's spawn resolver uses. It is
+   divided into 4-connected components.
+2. Each record is a directed edge from the component that its trigger tile touches to the
+   component that its destination is in.
+3. The pass permutes the scene's destinations and accepts the result only if everything reachable
+   in retail stays reachable and no new one-way trap leads out of the largest component. It
+   retries a bounded number of times, deterministically, and leaves the scene as it was if no
+   permutation passes.
+
+Records with an endpoint that cannot be placed on the base grid stay as they are, because
+story-gated collision opens some areas only at runtime. So do records past the `.MAP`'s own
+footprint, since the `+0x12000` fallback window is the next PROT entry's sectors. The set of
+destinations does not change, so the player always lands on a retail landing spot.
+
+The manifest lists each changed teleport as
+`map_door = "scene#entry tile (x,z): dest (a,b) -> (c,d)"`. The read-only `map-doors` command
+lists the records with their component class. `map_door_patch_real` (disc-gated) checks the
+destination multisets, reachability derived again from the patched bytes, EDC/ECC validity and
+determinism. `map_door_randomizer_runtime_e2e` drives the patched bytes through the engine's
+kind-0 dispatch and checks where the player lands (the baseline is the runtime-confirmed doorstep
+of Vahn's house).
 
 ## Location names
 
-A place name is shown in **three** places and each reads its own copy off the
-disc, so renaming a town means editing three carriers - the well-known
-`SCUS_942.54` table alone leaves the world map and the entry banner saying the
-old name. The three, their byte layouts and their consumers are on
+`--rename-location TARGET=NAME` renames a place everywhere the game shows it. A place name is
+shown in three places, and each reads its own copy off the disc. The layouts and consumers are on
 [`place-names.md`](../../formats/place-names.md):
 
 | Site | Display | Carrier |
@@ -207,33 +168,25 @@ old name. The three, their byte layouts and their consumers are on
 | 2 | the label drawn over the world map at the place's map position | the 29-record location table trailing every kingdom MAN |
 | 3 | the banner on entering the scene (and the save-screen location row) | that scene MAN's section-2 display name |
 
-`--rename-location TARGET=NAME` rewrites all three. `TARGET` is either a
-landmark cell index or the place's **current name** - the latter is how the 13
-places with a world-map label but no quick-travel cell (Hunter's Spring,
-Snowdrift Cave, Sol Tower, Mt. Letona, ...) are addressable. Matching is exact,
-so renaming `Conkram` leaves `Conkram (Past)` alone and renaming the `Sol` cell
-does not touch the `Sol Tower` scenes. `legaia-patcher locations` lists all
-three sites. In the browser patcher the same editor lists every target with its
-current name, and the raw list under **Manual value edits** takes one
-`target=name` per line.
+`TARGET` is a landmark cell index or the place's current name. The 14 places with a world-map
+label but no quick-travel cell (Hunter's Spring, Snowdrift Cave, Sol Tower, Mt. Letona, ...) can
+only be addressed by name. Matching is exact: renaming `Conkram` leaves `Conkram (Past)` alone,
+and renaming the `Sol` cell does not change the `Sol Tower` scenes. `legaia-patcher locations`
+lists all three sites. In the browser patcher the editor lists every target with its current name,
+and the raw list under Manual value edits takes one `target=name` per line.
 
-Names are ASCII, up to **23** characters - the tightest of the three carriers
-(site 2's 24-byte name field minus its NUL). Sites 1 and 2 are same-size
-overwrites; site 3 is not padded (`strlen + 1`), so a longer name resizes the
-section, which re-packs that scene MAN and rewrites its descriptor size word.
-Since that moves MAN bytes, run this in the same slot as the door randomizer -
-**after** a language pack, whose dialog edits are keyed by byte offsets into the
-same buffers.
+Names are ASCII and at most 23 characters, the limit of site 2's 24-byte name field minus its NUL.
+Sites 1 and 2 are same-size overwrites. Site 3 is not padded (`strlen + 1`), so a longer name
+resizes the section, re-packs that scene's MAN and rewrites its descriptor size word. Run the
+option after a language pack, whose dialog edits are keyed by byte offsets into the same buffers;
+this is also where the door randomizer runs.
 
-> Verified by the `location_name_real` + `place_names_real` disc oracles: the
-> pinned SCUS names decode at their coordinates (idx 3/4 = the element caves at
-> `0x64378`/`0x64398`), the three kingdom MANs carry one identical 29-record
-> table, `town01`'s section 2 is `"Rim Elm"` at exactly `strlen + 1` bytes, a
-> two-place rename lands 1 landmark cell + 6 world-map records + 20 banners
-> across 23 bundles, near-miss names and every unrelated banner are untouched,
-> every sector stays EDC/ECC-valid, re-applying is a no-op, and an
-> oversized / non-ASCII / out-of-range name is refused without a write. The
-> banner and world-map halves are additionally runtime-verified on a patched
-> disc under PCSX-Redux (`autorun_location_banner_source.lua`): the on-entry
-> draw arrives with the new name, and the live table the label pass walks
-> carries it too.
+The `location_name_real` and `place_names_real` disc oracles check that the SCUS names decode at
+their coordinates (idx 3/4 are the element caves at `0x64378`/`0x64398`), that the three kingdom
+MANs hold one identical 29-record table, and that `town01`'s section 2 is `"Rim Elm"` at
+`strlen + 1` bytes. A two-place rename changes 1 landmark cell, 6 world-map records and 20 banners
+in 23 bundles and nothing else, keeps every sector EDC/ECC-valid and changes nothing when
+re-applied. A name that is too long, not ASCII or out of range is refused without a write. The
+banner and world-map halves are also verified at runtime on a patched disc under PCSX-Redux
+(`autorun_location_banner_source.lua`): the entry banner draws the new name, and the live table
+that the label pass reads holds it too.

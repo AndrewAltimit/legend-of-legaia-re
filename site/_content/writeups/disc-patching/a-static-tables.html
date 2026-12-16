@@ -5,14 +5,14 @@
 </header>
 
 <div class="notice">
-  <div class="notice-title">The technique in one box</div>
+  <div class="notice-title">Summary</div>
   Find the routine that <em>reads</em> a stat at runtime, walk back to the table it indexes, recover the stride and the field offset, and check every record against the published game data. Then overwrite only the value column, in place, and re-encode the touched <a href="../../reference/glossary.html#t-sector-edc-ecc">sector</a> (its error-detection and error-correction fields cover the payload, so they are recomputed). Structural bytes - ids, masks, slot types, progression gates - never move.
 </div>
 
 <section class="doc-section" id="at-a-glance">
   <h2>At a glance</h2>
   <dl class="kv">
-    <dt>Ladder</dt><dd>Rung 1 of 7 in <a href="index.html">Patching a sealed disc</a>, the series on how the randomizer (<code>legaia-patcher</code>) edits a retail disc image. This is the bottom rung: every later tier ends in the same in-place write</dd>
+    <dt>Ladder</dt><dd>Rung 1 of 7 in <a href="index.html">Disc patching</a>, the series on how the randomizer (<code>legaia-patcher</code>) edits a retail disc image. This is the bottom rung: every later tier ends in the same in-place write</dd>
     <dt>Lets you change</dt><dd>Any value the game keeps uncompressed in a fixed-width table: what a monster yields to Steal, a spell's MP cost, an equipment bonus, a price, a move's power, an element matchup, a casino prize</dd>
     <dt>Costs first</dt><dd>No new tooling beyond the sector write-back. The reverse engineering is per table: find the routine that reads it, recover base, stride and field offset, and validate every record</dd>
     <dt>Cannot reach</dt><dd>A value inside a compressed record (<a href="b-lzs-slots.html">tier B</a>), a value written into a scene script (<a href="c-field-vm-operands.html">tier C</a>), or behaviour the game has no table for (<a href="e-rodata-gap-code.html">tier E</a>)</dd>
@@ -27,7 +27,7 @@
 
 <section class="doc-section" id="how-it-works">
   <h2>How a table is pinned</h2>
-  <p>None of these tables is labelled. Each is located from its <strong>consumer</strong> - the routine that reads it while the game runs - and validated against the curated tables before a single byte is written.</p>
+  <p>None of these tables has a label in the executable. Each is located from its <strong>consumer</strong> - the routine that reads it while the game runs - and validated against the curated tables before a single byte is written.</p>
   <div class="flow">
     <div class="num">1</div><div class="layer">Find the reader</div><div class="desc">The steal resolver, the cast-MP deduction, the damage kernel, the shop pricer. Most live in overlays, not the executable.</div><div class="crate"><a href="../../reference/glossary.html#t-mips-ghidra">Ghidra</a> + overlay capture</div>
     <div class="num">2</div><div class="layer">Recover the base</div><div class="desc">MIPS forms a 32-bit address as a <code>lui</code>/<code>addiu</code> pair; scan for the pair, since a plain cross-reference finds nothing.</div><div class="crate">find_lui_writers.py</div>
@@ -80,16 +80,16 @@
 </section>
 
 <section class="doc-section" id="variants">
-  <h2>Two variants that ride on the same shape</h2>
+  <h2>Two variants</h2>
   <ul>
-    <li><strong>New-game seed stamp (the <em>stamp</em> variant, <code>--starting-level</code>).</strong> The executable holds the roster the game seeds at New Game. Overwriting its displayed-level byte, growth-curve rows and the lead's cumulative-XP words is a same-size edit aimed at the boot template instead of a gameplay table - <a href="../../formats/new-game-table.html">new-game table</a>.</li>
-    <li><strong>String injection (the <em>string</em> variant, <code>--unused-items</code>).</strong> Naming an unused item re-points its name-table pointer (a tier-A write) <em>and</em> writes the new string into a reserved zero run - the executable's rodata gap, the contended region the <a href="e-rodata-gap-code.html#gap-map">tier E</a> map lays out.</li>
+    <li>New-game seed stamp (the <em>stamp</em> variant, <code>--starting-level</code>). The executable holds the roster the game seeds at New Game. Overwriting its displayed-level byte, growth-curve rows and the lead's cumulative-XP words is a same-size edit aimed at the boot template instead of a gameplay table - <a href="../../formats/new-game-table.html">new-game table</a>.</li>
+    <li>String injection (the <em>string</em> variant, <code>--unused-items</code>): Naming an unused item re-points its name-table pointer (a tier-A write) <em>and</em> writes the new string into a reserved zero run - the executable's rodata gap, the contended region the <a href="e-rodata-gap-code.html#gap-map">tier E</a> map lays out.</li>
   </ul>
   <p>Tier A composes with everything: every edit is same-size and self-contained, so none can disturb another's offsets.</p>
 </section>
 
 <section class="doc-section" id="how-we-know">
-  <h2>How we know</h2>
+  <h2>Evidence</h2>
   <table>
     <thead><tr><th>Claim</th><th>Evidence</th><th>Reference</th></tr></thead>
     <tbody>

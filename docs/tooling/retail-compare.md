@@ -1,18 +1,19 @@
 # Retail comparison corpus
 
-A corpus-wide oracle: for every retail save state in the library that the
-engine can be put into, seed the engine into the same situation, let it
-settle, and score what it shows against what retail showed - per channel,
-per state, with a ratcheted summary. It is the breadth sibling of the
-single-subsystem oracles (`field_camera_zone_oracle`,
-`retail_frame_oracles`, `vram-oracle`, `audio-trace`): those pin one
-mechanism exactly, this one asks how far the whole port is from retail at
-every captured moment, and ranks the moments by how far.
+This check compares the engine with a library of save states from the original game
+(*retail*). For each state, the engine is put in the same situation and left to
+settle. Then the frame and the values it holds are scored against retail's, per
+state and per *channel* (one compared aspect, such as the camera or the music). The
+scores are held to a baseline that may only rise.
 
-Nothing here runs an emulator. A save state's RAM holds every retail
-observable the corpus compares, and its VRAM holds the frame on the TV - the
-display registers say which rectangle - so retail's side is read offline, the
-way `mednafen-state vram-dump --display-crop` reads it.
+Other checks test one mechanism exactly (`field_camera_zone_oracle`,
+`retail_frame_oracles`, `vram-oracle`, `audio-trace`). This one covers the whole port
+at every captured moment, and lists the states with the lowest scores first.
+
+No emulator runs during the comparison. A save state's RAM holds every value that is
+compared, and its VRAM holds the displayed frame, so retail's side is read offline, the
+way `mednafen-state vram-dump --display-crop` reads it. The engine's side is a real
+session, loaded through the port's own memory-card path and run forward.
 
 | Piece | Lives in | Role |
 |---|---|---|
@@ -41,51 +42,32 @@ flowchart LR
     chan --> ratchet["ratchet against the baseline JSON"]
 ```
 
-A state the engine cannot be seeded into stays in the report with its reason.
-Start with [Running it](#running-it) and [Reading the report](#reading-the-report);
-the pages listed under [Contents](#contents) define the model the scores come from.
+To *seed* a state is to put the engine into the captured situation. A state that
+cannot be seeded stays in the report with the reason.
 
-**A still cannot see a cast.** The corpus scores one frame per state, and a cast runs
-for hundreds of vsyncs, so a high image score on a `*_mid_cast` state says that frame
-is close and nothing about the order, timing or length of the cast around it: an arm
-that runs late, a record seated all at once and a missing camera arm can all sit in
-frames no state holds. On most summons the state's one instant is the white flash,
-which the metric cannot see under. Before treating a cast as matched, record it with
-the [cast-sequence oracle](cast-sequence-oracle.md).
+**Limits.** A save state is one frame. A cast (a spell, a summon or a monster's
+special) runs for hundreds of vsyncs, so a high image score on a `*_mid_cast` state
+says nothing about the order, timing or length of the rest of the cast. On most
+summons the captured frame is the white flash, which hides everything under it.
+Before treating a cast as matched, record it with the [cast-sequence
+oracle](cast-sequence-oracle.md).
 
 ## Contents
 
-This page holds the operator's half: [running it](#running-it),
-[reading the report](#reading-the-report), [the ratchet](#the-ratchet),
-[the corpus](#the-corpus) and the [retail observables](#retail-observables) it
-reads. The model the scores come from is on its own pages, one topic each; the
-stubs further down route to them by section.
+This page covers how to use the check: [running it](#running-it), [reading the
+report](#reading-the-report), [the ratchet](#the-ratchet), [the
+corpus](#the-corpus) and the [values read from retail](#retail-observables). The
+sections after those summarise how each kind of state is seeded and scored, and link
+to the pages with the details:
 
-| Page | Covers |
-|---|---|
-| [Running the corpus](retail-compare/running.md) | Parallel states, the result cache and probing the image child's seat. |
-| [The seeding model](retail-compare/seeding.md) | How a field, overworld or menu state is put back into the engine before anything is scored |
-| [Seeding: timing and phase alignment](retail-compare/seeding-timing.md) | The clocks and phases the seed holds or takes back so both halves score the same instant |
-| [Mid-script states](retail-compare/mid-script.md) | Field captures taken while a spawned record runs, and the gate that runs the engine to the same phase |
-| [Battle states: entering the fight](retail-compare/battle-seeding.md) | What a battle capture holds, and how the seed enters the same fight on the same stream |
-| [Battle states: where the combatants stand](retail-compare/battle-standing.md) | Ground, heading, tint and the HUD glides a battle capture had already landed |
-| [Battle states: pushes, recentres and walks](retail-compare/battle-walks.md) | The arts list, double pushes, recentres, the walk phase, spent turns and the Mystic Shield |
-| [Battle states: effect parts and billboards](retail-compare/battle-effects.md) | Module parts seated every pass, turning effect banks, effect-pool billboards and the double buffer's phase |
-| [Battle states: clips, hits, shots and rewards](retail-compare/battle-history.md) | The keyframe each body stands on, landed hits, the previous actor's shot, granted rewards and field script state |
-| [Battle states: placing the phase](retail-compare/battle-phase.md) | The seed plans keyed on the command-flow byte, and the battle-only channels |
-| [Battle states: driving to the phase](retail-compare/battle-drive.md) | The pad drive that brings the engine to a capture's action-state phase |
-| [Battle states: placing a capture inside a state](retail-compare/battle-drive-capture.md) | The clocks that place a capture inside one action state, special captures and the open cases |
-| [Battle states: replayed casts and the track word](retail-compare/battle-casts.md) | Summon-band captures replayed rather than parked, and the BGM track word in battle |
-| [Battle states: an ease-out camera carries its history](retail-compare/battle-camera-ease.md) | The battle camera's eased tween, its yaw counter and the pins that align a capture's glide |
-| [Battle states: ease-out camera cases](retail-compare/battle-camera-ease-cases.md) | The worked captures behind the ease-out camera rules, each a start no word records |
-| [Menu, movie and minigame states](retail-compare/other-states.md) | Menu-class, STR movie and minigame captures |
-| [Channels](retail-compare/channels.md) | Every scored channel's rule, including the facing and npcs channels |
-| [The image channel](retail-compare/image.md) | How retail's displayed frame and the engine's frame are made comparable, and the pixel scores |
-| [A drive's frame is the one the display showed](retail-compare/displayed-frame.md) | The display-lag retake of a battle drive: which pose, camera and step the image child draws |
-| [The displayed frame: casters, strikes and shots](retail-compare/displayed-frame-shots.md) | Per-case rules for casters, strikes and camera shots on the displayed frame |
-| [Divergence shapes](retail-compare/divergence.md) | The shapes a low score takes and what each indicates, with the framebuffer and ghost cases |
-| [Divergence shapes: field scripts, flags and geometry](retail-compare/divergence-field.md) | Field divergences from script history, entry flags and wall / floor geometry |
-| [Divergence shapes: arrivals, tracks and cutscene captures](retail-compare/divergence-arrival.md) | Field divergences from glide timing, arrival focus, held tracks and mid-cutscene captures |
+- [The seeding model](#the-seeding-model)
+- [Mid-script states](#mid-script-states)
+- [Battle states](#battle-states)
+- [Menu](#menu-states), [movie](#movie-states) and [minigame](#minigame-states) states
+- [Channels](#channels)
+- [The image channel](#the-image-channel)
+- [Divergence shapes](#divergence-shapes), a lookup from the kind of low score to its
+  usual cause
 
 ## Running it
 
@@ -105,174 +87,180 @@ LEGAIA_SAVES_LIBRARY=... LEGAIA_EXTRACTED_DIR=... \
   cargo test -p legaia-engine-shell --profile release-test --test integration retail_compare_corpus:: -- --nocapture
 ```
 
-The driver builds `legaia-engine` under the `release-test` profile first
-(`--no-build` skips that, and `--bless` refuses it: a baseline comes from the
-tree it is committed with), writes the report to `--out` (default
-`captures/retail-compare/`), and exits 0 with a `[skip]` line when the
-library or the extracted disc is missing; it looks for both in the worktree
-and then in the main checkout.
-`LEGAIA_ENGINE_BIN` names another binary to run with `--no-build`, which is how
-[`full-gate.py`](build-and-test-speed.md#the-full-gate) holds one copy across its
-gates; the audio and coverage drivers read it too.
+The driver builds `legaia-engine` under the `release-test` profile, runs it and
+writes the report to `--out` (default `captures/retail-compare/`).
 
-Two things make it fast, and neither moves a score
-([parallel states and the result cache](retail-compare/running.md#parallel-states-and-the-result-cache)): states run in parallel
-(`--jobs`), and a state whose inputs all match a previous run is reused from a
-cache under `target/retail-compare-cache/` (`--fresh` ignores it).
+- `--no-build` skips the build. `--bless` refuses `--no-build`, because a baseline
+  has to come from the tree it is committed with.
+- The driver looks for the save library and the extracted disc in the worktree and
+  then in the main checkout. If either is missing, it prints a `[skip]` line and
+  exits 0.
+- `LEGAIA_ENGINE_BIN` names another binary to run with `--no-build`.
+  [`full-gate.py`](build-and-test-speed.md#the-full-gate) uses it to run one copy in
+  all of its gates, and the audio and coverage drivers read it too.
+- States run in parallel (`--jobs`). A state whose inputs all match a previous run is
+  taken from a cache under `target/retail-compare-cache/`, which `--fresh` ignores.
+  Neither changes a score ([parallel states and the result
+  cache](retail-compare/running.md#parallel-states-and-the-result-cache)).
 
 The subcommand is `legaia-engine retail-compare`, which takes `--library`,
 `--extracted-root`, `--manifest`, `--out`, `--images`, `--filter`,
 `--flags-first`, `--write-baseline` (the driver's `--bless`),
 `--check-baseline` (the driver's `--check`), `--render` / `--smoke-check`
 (the driver's `--smoke`, [the smoke tier](retail-compare/image.md#the-smoke-tier)), and `--jobs`, `--cache` and
-`--progress`, which the driver sets for you. It builds only with
+`--progress`, which the driver sets. It builds only with
 `engine-shell`'s `oracles` feature, which the driver passes to its own
 `cargo build`; a binary built without it names the feature instead of
 running ([crate README](../../crates/engine-shell/README.md#parity-oracles)).
 
-How a seated image child is probed when a frame stands somewhere unexpected is
+To find out which seeded value put something in the wrong place in the frame, see
 [probing the image child's seat](retail-compare/running.md#probing-the-image-childs-seat).
 
 ## Reading the report
 
-`report.md` opens with the channel means over the seeded states and the
-class counts, then lists every seeded state **worst first**, each channel
-with both sides' values and, when the frame ran, the side-by-side image.
-The unseeded states close it, each with its reason. `report.json` carries
-the same rows for scripts.
+`report.md` starts with the channel means over the seeded states and the number of
+states in each class. Then it lists every seeded state, lowest score first, with both
+sides' values for each channel and the side-by-side image if the frame was rendered.
+The unseeded states are at the end, each with its reason. `report.json` has the same
+rows for scripts.
 
-The worst states are the product. For each, decide first whether the
-divergence is the instrument's - a [seeding gap](#the-seeding-model) - or
-the engine's: a camera channel at 1 with a bad image is a rendering
-question; a camera channel far off on a state whose label names a cutscene
-is script progress; a `bgm` miss on an arrival state is capture timing
-([arrival states are captured before the town runs](retail-compare/divergence-arrival.md#arrival-states-are-captured-before-the-town-runs)).
+For each low-scoring state, decide first whether the difference comes from the
+comparison (a [seeding gap](#the-seeding-model)) or from the engine:
 
-Environment switches that open up a battle state's channels:
+- If the camera channel is at 1 and the image is bad, look at rendering.
+- If the camera is far off on a state whose label names a cutscene, the script is at a
+  different point.
+- If only `bgm` misses on an arrival state, the capture was taken before the new
+  scene's field init ran ([arrival
+  states](retail-compare/divergence-arrival.md#arrival-states-are-captured-before-the-town-runs)).
+
+These environment variables print more about a battle state:
 
 | Switch | Adds |
 |---|---|
 | `LEGAIA_RC_CAM_TRACE=1` | to the `camera` detail: the engine's camera phase, live pose and glide target against retail's live pose and tween-table endpoints, the origin-alignment mask, and per combatant both sides' live pair, body pair, heading, clip and monster size class |
 | `LEGAIA_RC_POS_TRACE=1` | on stderr, one line per drive tick: the acting seat, the action state, the camera's yaw counter, focus, glide-target focus and yaw, and each of the first four combatants' live pair, body pair, heading, clip and target |
 | `LEGAIA_RC_DRIVE_TRACE=1` | on stderr, one line per tick of a replayed cast's run to its gate: the action state, the yaw counter, the close-up accumulator, every heading, the caster's body pair, the glide-target focus and the camera pose |
-| `LEGAIA_RC_NPC_EXTRA=1` | on stderr, one `[npc-extra]` line for each placement the engine stands on the map with no retail node for its flat index: the `npcs` channel walks retail's nodes, so an extra is scored nowhere. What remains is a record retail ran earlier in the visit (`chapter2_garmel_pre_songi`: `P2[12]` / `P2[14]` retire slots 13..26) |
+| `LEGAIA_RC_NPC_EXTRA=1` | on stderr, one `[npc-extra]` line for each placement the engine stands on the map with no retail node for its flat index: the `npcs` channel walks retail's nodes, so an extra is not scored. The remaining cases are a record retail ran earlier in the visit (`chapter2_garmel_pre_songi`: `P2[12]` / `P2[14]` retire slots 13..26) |
 | `LEGAIA_RC_NPC_Y=1` | on stderr, one `[npc-y]` line for each drawn placement whose height stands more than 8 units from retail's, read at retail's `(X, Z)`: the `npcs` channel scores `(X, Z)` alone |
-| `LEGAIA_RC_FX_TRACE=1` | on stderr, at the sampled tick: each active combatant's live pair, burn selector `+0x21F` and colour word, then the effect-VM pool (`FUN_801E0080`'s masters and children) with positions in the retail pool's whole units - the engine half of a side-by-side against the capture's `_DAT_8007BD30` pool |
+| `LEGAIA_RC_FX_TRACE=1` | on stderr, at the sampled tick: each active combatant's live pair, burn selector `+0x21F` and colour word, then the effect-VM pool (`FUN_801E0080`'s masters and children) with positions in the retail pool's whole units for comparison with the capture's `_DAT_8007BD30` pool |
 | `LEGAIA_RC_SEED_TRACE=1` | on stderr, one line per stream the battle search tried (prompt, drive or cast outcome, surprise opening, measured ground drift) and one for the undrift re-run's verdict |
 | `LEGAIA_RC_SEED_SCAN=1` | the battle search runs every stream instead of stopping at the first that reaches, so the seed trace lists each one's outcome ([pin search](retail-compare/battle-seeding.md#the-stream-at-the-entry)) |
 | `LEGAIA_RC_NO_PINS=1` | drops `BATTLE_RNG_PINS`: each state scores its first reaching list stream |
 
-The first says which component of a framing misses its endpoint and which
-input put it there - a heading, a body pair, a yaw counter; the second
-replays how the combatants got where they stand. A run seeded from an
-[undrifted](#battle-states) capture names the ground it was seeded on in
-its drift, and the capture's own pairs in the trace.
+The camera trace shows which component of a framing misses its endpoint and which
+input (a heading, a body pair or a yaw counter) caused it. The position trace shows
+how the combatants reached their positions. A run seeded from an
+[undrifted](#battle-states) capture names the ground it was seeded on in its drift,
+and the capture's own pairs in the trace.
 
 ## The ratchet
 
-`scripts/ci/retail-compare-baseline.json` holds, per state label, each
-measured channel's score, plus every state's class, plus (in `pixels`) each
-scored frame's [`exact`](retail-compare/image.md#the-pixel-scores). The test
-`retail_compare_corpus` re-runs the corpus and fails when any state's
-channel falls more than `0.0005` (the JSON round-trip slack) below its
-baselined score, when a frame's `exact` falls more than `0.002`
-(`PIXEL_RATCHET_MARGIN`, `143` pixels) below its own, when a frame that was
-identical to retail's loses a single pixel, when a baselined channel of a state the run did seed goes
-unmeasured, when a seedable state fails to seed, or when no state is seeded
-at all. A rise is allowed and is folded in
-by a reviewed `--bless`. A bless merges into the existing file: a state
-outside a `--filter`, or one the run could not seed, keeps its baselined
-channels, a run without a display keeps each state's baselined image
-score, and so does a state whose frame could not be produced (the run prints
-`[frame-failed]`, and a later check still reports it `not measured` if the
-failure repeats). A state the run did seed otherwise takes the run's channel set, so a
-channel that no longer applies to it (a field state re-classed `world_map`
-has no `facing`) leaves the file rather than failing every later check as
-`not measured`. A baselined state missing from the local library is
-skipped (backups are per-machine), and the image channel is skipped unless
-the run renders frames (`LEGAIA_RETAIL_COMPARE_IMAGES=1`, which needs a
-display).
+`scripts/ci/retail-compare-baseline.json` holds each state's class, the score of each
+measured channel, and (in `pixels`) the
+[`exact`](retail-compare/image.md#the-pixel-scores) score of each rendered frame. The
+disc-gated test `retail_compare_corpus` runs the corpus again and fails when:
 
-A state the manifest tags with a `resident_patch` was made on a patched
-disc, so it replays a modified executable and its RAM and frame are not
-retail's: it is a mod state (the Delilas party swap, shiny-Seru, the location
-rename, the seed-code starting bag), and `resident_patch` is the manifest's
-one non-retail marker. Those states stay in the corpus - several are the only
-capture of their scene - but the baseline files them in a list of their own,
-`patched_states`, beside the retail list `states`, and they sit outside both
-the headline and the ratchet: the channel means and the mean state score are
-taken over the retail-disc states, the patched-disc states get a channel
-table of their own in the report, and a drop on one prints as
-`[patched-drift]` for review instead of failing the check. A bless files each
-state under the list its manifest entry names, and a row found under the
-other list prints as `[misfiled]` (it is still compared, by its own entry).
-A difference on a patched-disc state is a lead to confirm against a retail
-capture, not a measured engine defect, and nothing that reads the baseline as
-the retail scores (the site's frame-match tile, `play-depth.py`) takes
-`patched_states` in.
+- a channel falls more than `0.0005` (the JSON round-trip slack) below its baseline
+- a frame's `exact` falls more than `0.002` (`PIXEL_RATCHET_MARGIN`, `143` pixels)
+- a frame that was identical to retail's loses a single pixel
+- a baselined channel of a state that was seeded is not measured
+- a seedable state fails to seed, or no state is seeded at all
 
-`retail-compare.py --check-split` holds the two lists to the manifest with
-neither the disc nor a build, and runs in the Repo Gates job: every
-`patched_states` row must name a scenario with a `resident_patch`, every
-`states` row one without, and the scenarios sharing one backup must agree.
-The loosening gate reads `patched_states/<state>/<channel>` under the same
-`states/...` key, so moving a row between the lists is no loosening and a
-fall on a patched-disc state still needs its ledger entry.
+A baselined state that is missing from the local library is skipped, because save
+backups are per machine. The image channel is skipped unless the run renders frames
+(`LEGAIA_RETAIL_COMPARE_IMAGES=1`, which needs a display). The test needs
+`LEGAIA_DISC_BIN`. It finds the library and the extracted disc through
+`LEGAIA_SAVES_LIBRARY` / `LEGAIA_EXTRACTED_DIR`, then through the repo-relative
+defaults; in a git worktree the data is in the main checkout.
 
-A patched-disc scenario that also names the image it was made on
-(`resident_disc`, the file name `legaia-patcher` wrote) runs the engine on
-that image's own files, so a party-swap capture's fighter is the same mesh on
-both sides. The image is looked up by name in the directories
-`LEGAIA_PATCHED_DISCS` lists, else beside `LEGAIA_DISC_BIN` and one directory
-up; its `PROT.DAT`, `CDNAME.TXT` and `SCUS_942.54` are extracted once under
-the report directory (`resident-discs/`). The name may carry a subdirectory
-(`old/legaia_shiny_charm_100.bin`). Each such state's report entry names the
-disc the engine ran. An image missing from the machine falls back to the
-retail disc: the report flags the state at its head and in its entry, and the
-ratchet neither compares it against the baseline (cut on its own image) nor
-writes it into one - `--check` prints it as `[skip]` with the reason. The
-images are never committed.
+### Accepting new scores
 
-A `shiny-seru` state also replays that build's battle-entry draw. The patch's
-setup routine calls `rand()` once at battle init for its shiny roll
-(`legaia_code_hooks::shiny_seru`), ahead of the formation draws, and the
-engine's twin is the `WorldToggles::shiny_seru` roll. Both halves run the
-[retail-faithful mode](retail-compare/seeding.md#both-halves-run-retail-faithful), which turns that
-roll off, so the run sets `RetailBattle::resident_shiny_seru`: the headless
-seed turns the roll back on and the child gets `LEGAIA_BATTLE_SHINY_SERU=1`,
-and both sides deal the fight off the same stream position the build did.
-Without it the child replays `shiny_refactor_gimard_levelup`'s Gimard cast
-one draw short, and its frame shows the cast's hit counter where retail shows
-the magic level-up notice. No other resident patch in the corpus has an
-engine switch behind it, so every other state runs the pin unchanged.
+`--bless` writes reviewed rises into the baseline. It merges into the existing file:
 
-Which image a state was made on is read off its resident executable: every
-`SCUS_942.54` byte where a candidate image differs from retail must hold the
-candidate's value in the state's RAM, and what else differs must fall inside
-the runtime mask of the retail-clean states (the same mask
-[`patch_taint_audit.py scan`](pcsx-redux-automation.md#patched-disc-taint)
-learns). The executable cannot tell builds apart that share it - the three
-Delilas images do - and there the capture's own description names the image.
+- A state outside a `--filter`, or one that the run could not seed, keeps its
+  baselined channels.
+- A run without a display keeps every baselined image score. So does a state whose
+  frame could not be produced: the run prints `[frame-failed]`, and a later check
+  reports it as `not measured` if the failure repeats.
+- Any other seeded state takes the channels of the new run. A channel that no longer
+  applies (a field state re-classed as `world_map` has no `facing`) is removed from
+  the file, and later checks don't expect it.
 
-The Delilas captures record defects of the patcher builds they were made on
-(the welded hammer slab and its stray texels, Gi's detached fist), and on
-their own images the engine draws those defects too. Pointing
-`LEGAIA_PATCHED_DISCS` at a directory holding a fresh `legaia-patcher` build
-under the capture's image name renders the same battle instant on the
-current patch instead - a check of the mod, not a score: the retail frame
-still shows the old build.
+### States made on a patched disc
 
-The test is disc-gated (`LEGAIA_DISC_BIN`) and finds the library and the
-extracted disc through `LEGAIA_SAVES_LIBRARY` / `LEGAIA_EXTRACTED_DIR`
-before the repo-relative defaults - in a git worktree the data lives in the
-main checkout.
+A state that the manifest tags with a `resident_patch` was made on a patched disc (the
+Delilas party swap, shiny Seru, the location rename, the seed-code starting bag). Its
+RAM and frame are not retail's. These states stay in the corpus, because several are
+the only capture of their scene, but they don't count as retail scores:
+
+- The baseline keeps them in a separate list, `patched_states`, beside `states`.
+- The channel means and the mean state score use the retail-disc states only. The
+  report has a second channel table for the patched-disc states.
+- A drop prints `[patched-drift]` and does not fail the check.
+- `--bless` files each state under the list that its manifest entry names. A row found
+  in the other list prints `[misfiled]` and is still compared.
+- The readers that take the baseline as retail scores (the site's frame-match tile,
+  `play-depth.py`) ignore `patched_states`.
+
+Confirm a difference on one of these states against a retail capture before treating
+it as an engine defect.
+
+`retail-compare.py --check-split` compares the two lists with the manifest. It needs
+neither the disc nor a build, and runs in the Repo Gates job. Every `patched_states`
+row must name a scenario with a `resident_patch`, every `states` row one without, and
+scenarios that share a backup must agree. The loosening gate reads
+`patched_states/<state>/<channel>` under the same `states/...` key. Moving a row
+between the lists is therefore not a loosening, and a fall on a patched-disc state
+still needs a ledger entry.
+
+**The patched image.** A scenario can also name the image its state was made on
+(`resident_disc`, the file name that `legaia-patcher` wrote). The engine then runs on
+that image's files, so that both sides draw the same mesh for a swapped fighter.
+
+- The image is looked up by name in the directories that `LEGAIA_PATCHED_DISCS` lists,
+  then beside `LEGAIA_DISC_BIN` and one directory up. The name may include a
+  subdirectory (`old/legaia_shiny_charm_100.bin`).
+- `PROT.DAT`, `CDNAME.TXT` and `SCUS_942.54` are extracted once into
+  `resident-discs/` under the report directory.
+- The state's report entry names the disc that the engine ran.
+- If the image is missing, the engine runs on the retail disc. The report says so at
+  its head and in the state's entry, `--check` prints `[skip]` with the reason, and
+  the state is neither compared with the baseline nor written to it.
+- The images are never committed.
+
+**Which image a state was made on.** The resident executable shows it. At every
+`SCUS_942.54` byte where a candidate image differs from retail, the state's RAM must
+hold the candidate's value. Any other difference must fall inside the runtime mask of
+the retail-clean states, the same mask that [`patch_taint_audit.py
+scan`](pcsx-redux-automation.md#patched-disc-taint) learns. Builds that share an
+executable can't be told apart this way. The three Delilas images do, so there the
+capture's description names the image.
+
+**Shiny Seru states.** The patch calls `rand()` once at battle init for its shiny roll
+(`legaia_code_hooks::shiny_seru`), before the formation draws. The engine's equivalent
+is the `WorldToggles::shiny_seru` roll, which the [retail-faithful
+mode](retail-compare/seeding.md#both-halves-run-retail-faithful) used by both halves
+turns off. For these states the run sets `RetailBattle::resident_shiny_seru`: the
+headless seed turns the roll back on, and the child gets `LEGAIA_BATTLE_SHINY_SERU=1`.
+Both then start the fight at the same stream position as the patched build. Without
+it, the child replays `shiny_refactor_gimard_levelup`'s Gimard cast one draw short,
+and its frame shows the cast's hit counter where retail shows the magic level-up
+notice. No other resident patch in the corpus has an engine switch.
+
+**Delilas captures.** These record defects of the patcher builds they were made on
+(the welded hammer slab and its stray texels, Gi's detached fist). On those images the
+engine draws the same defects. To see the same battle on the current patch, put a new
+`legaia-patcher` build in a directory under the capture's image name and point
+`LEGAIA_PATCHED_DISCS` at it. The result checks the mod and is not a score, because
+the retail frame still shows the old build.
 
 ## The corpus
 
 Every `[[scenarios]]` block in [`scripts/scenarios.toml`](../../scripts/scenarios.toml)
 whose `backup_fingerprint` resolves to a file under `saves/library/mednafen/`
-or `saves/library/pcsx-redux/` is one corpus state; a backup several
-scenarios name is walked once, under the first label. The scenarios with a
+or `saves/library/pcsx-redux/` is one corpus state; a backup that several
+scenarios name is used once, under the first label. The scenarios with a
 `resident_patch` are corpus states too, scored and filed under
 `patched_states` ([above](#the-ratchet) for how they are kept apart). Each
 state is classed by the game-mode word and the scene label:
@@ -288,29 +276,29 @@ state is classed by the game-mode word and the scene label:
 | `cutscene` | mode `0x1A` / `0x1B` (STR playback) | the movie frame, image only ([below](#movie-states)) |
 | `other` | anything else | no |
 
-Unseeded states stay in the report with their reason, so the summary counts
-what the instrument cannot reach instead of dropping it. A minigame the
-retail state shows *inside* a field-run frame (the casino floor, the dance
-hall before the song) is a `field` state and is scored as the field it is.
+Unseeded states stay in the report with their reason, so its summary also shows what
+the check does not reach. A minigame that retail shows inside a field-run frame (the
+casino floor, the dance hall before the song) is a `field` state and is scored as one.
 
-A field-run state is named by the scene it is **running**, which is not
-always the label. A walked door writes the destination label to `0x8007050C`
-with the scene-change packet, frames before the field init loads the block
-and stores its raw CDNAME define to `0x80084540`. A capture in that window
-shows the outgoing scene - its frame, camera, player and track - under the
-incoming label, so the corpus scores it as the scene the define names and
-records the label as `pending_scene` in the detail
-(`RetailObs::settle_on_loaded_scene`;
-[the arrival states](retail-compare/divergence-arrival.md#arrival-states-are-captured-before-the-town-runs)).
-Such a state holds the outgoing scene's records, which the engine leaves
-with the change the gate's resume replays. A still keeps the deadline. Under
-a [walk film](walk-film.md) a gate the engine meets films from its gate as
-any other (`s2_rimelm_town01` and `son_arrival_from_doman` meet theirs on
-the outgoing world map, deep into its cutscene), while one it never meets
-is seeded again with the gate ending at the settle window, where the film
-runs on from: `doman_arrival_from_korb2` holds map03's flat `49` on its
-idle `26` at `+0x2E`, a record the engine's map03 never runs as a context,
-so the seed ran to the deadline and no film ever started behind it.
+### Names of field states
+
+A field state is scored as the scene that is running, which can differ from the label.
+A walked door writes the destination's label to `0x8007050C` with the scene-change
+packet. The field init loads the block some frames later and stores its raw CDNAME
+define to `0x80084540`. A capture between the two has the new label but still shows the
+old scene's frame, camera, player and track. The corpus scores it as the scene that the
+define names, and records the label as `pending_scene` in the detail
+(`RetailObs::settle_on_loaded_scene`; [the arrival
+states](retail-compare/divergence-arrival.md#arrival-states-are-captured-before-the-town-runs)).
+
+Such a state holds the old scene's records. The engine leaves that scene when the
+gate's resume replays the scene change. A still samples at the gate's deadline. A [walk
+film](walk-film.md) starts at the gate if the engine reaches it, as
+`s2_rimelm_town01` and `son_arrival_from_doman` do on the outgoing world map, deep into
+its cutscene. If the engine never reaches the gate, the state is seeded again with the
+gate at the end of the settle window, and the film runs from there. An example is
+`doman_arrival_from_korb2`: it holds map03's flat `49` on its idle `26` at `+0x2E`, a
+record that the engine's map03 never runs as a context.
 
 ## Retail observables
 
@@ -331,88 +319,92 @@ so the seed ran to the deadline and no film ever started behind it.
 | party / flags / bag / gold | `0x80084140`, `0x1A18` bytes | the live game-state window |
 | displayed frame | VRAM + display registers | [below](#the-image-channel) |
 
-The live game-state window is byte for byte the front of a save block - the
-save composer copies exactly these bytes over its buffer
-([save-screen](../subsystems/save-screen.md#which-buffer-the-sum-runs-over)) -
-so the corpus pads it to a block and lifts it through
-`legaia_save::SaveFile::from_retail_sc_block`, the same parse a memory-card
-load goes through. Party, story flags, the 256-slot bag and gold therefore
-come out in the engine's own schema on both sides.
+The live game-state window is the front of a save block, byte for byte: the save
+composer copies these bytes over its buffer
+([save-screen](../subsystems/save-screen.md#which-buffer-the-sum-runs-over)). The
+corpus pads it to a block and reads it through
+`legaia_save::SaveFile::from_retail_sc_block`, as a memory-card load does. Both
+sides therefore have party, story flags, the 256-slot bag and gold in the
+engine's own format.
 
 A PCSX-Redux state carries its GPU as one protobuf submessage: the `GPUSTAT`
 word, a `0x400`-byte log of the last value written to each GP1 command, and
 the 1 MiB VRAM. `psx_pcsx_redux::gpu` finds it by shape (a `0x400` and a
 `0x100000` member side by side) and reads the display start off `GP1(0x05)`
-and the mode off `GP1(0x08)` - the same pair a mednafen state stores as
-`DisplayFB_XStart/YStart` and `DisplayMode` - so both emulators crop the
-displayed frame by one rule.
+and the mode off `GP1(0x08)`. A mednafen state stores the same two values as
+`DisplayFB_XStart/YStart` and `DisplayMode`, so states from both emulators are
+cropped by one rule.
 
 ## The seeding model
 
-Seeding puts the engine into the situation a capture holds before anything is
-scored: the save is resumed through the engine's own card-load path (story
-flags first, then the scene entry, then party, flags, bag and gold), the player
-is seated on retail's `(X, Z)`, the camera's arrival snap is re-armed from the
-state's own camera block, the frame step retail ran at is handed over, and the
-session settles. The image child is seeded the same way through
-`play-window --resume-save`. What the seed cannot carry stays an instrument
-limit, and each piece of history it copies from the capture instead is listed
-with its reason.
+A state is seeded in these steps:
+
+1. The save is loaded through the engine's card-load path: story flags, then the
+   scene entry, then party, flags, bag and gold.
+2. The player is placed on retail's `(X, Z)`.
+3. The camera's arrival snap is re-armed from the state's own camera block.
+4. The engine is given the frame step that retail was running at.
+5. The session runs until it settles.
+
+The *image child*, the `play-window --resume-save` process that renders the engine's
+frame, is seeded the same way. A save does not hold everything that happened before the
+capture. Some of that history is copied from the capture, and each copied value is
+listed with its reason. The rest is a limit of the check.
 
 - [The seeding model](retail-compare/seeding.md) - how a field, overworld or menu state is put back into the engine before anything is scored.
-- [Seeding: timing and phase alignment](retail-compare/seeding-timing.md) - the clocks and phases the seed holds or takes back so both halves score the same instant.
+- [Seeding: timing and phase alignment](retail-compare/seeding-timing.md) - the clocks and phases copied from a state's RAM, with the display lag taken off, so that both halves score the same moment.
 
 ## Mid-script states
 
 A field capture taken while a spawned script record runs is not sampled a
-fixed window after the entry: the seed reads where that record stood off the
-actor lists and runs the engine until its own copy stands in the same place.
+fixed time after the scene entry. The seed reads the record's position from the
+actor lists and runs the engine until its own copy is at the same position.
 
-- [Mid-script states](retail-compare/mid-script.md) - field captures taken while a spawned record runs, and the gate that runs the engine to the same phase.
+- [Mid-script states](retail-compare/mid-script.md) - field captures taken while a script record runs, and the gate that brings the engine to the same point.
 
 ## Battle states
 
-A battle capture carries its encounter in RAM. The seed enters the same fight
-from a running field on the same random stream, stands the combatants and the
-HUD where the capture holds them, and drives the engine to the capture's
-action-state phase. Each step exists because leaving it out moves a channel for
-a reason that is not a port defect.
+A battle capture holds its whole encounter in RAM. The seed starts the same fight
+from a running field with the same random stream, places the combatants and the
+HUD where the capture has them, and presses buttons until the engine reaches the
+capture's action state. Without any one of these steps, a channel would score low
+for a reason that is not a port defect.
 
-- [Battle states: entering the fight](retail-compare/battle-seeding.md) - what a battle capture holds, and how the seed enters the same fight on the same stream.
-- [Battle states: where the combatants stand](retail-compare/battle-standing.md) - ground, heading, tint and the HUD glides a battle capture had already landed.
-- [Battle states: pushes, recentres and walks](retail-compare/battle-walks.md) - the arts list, double pushes, recentres, the walk phase, spent turns and the Mystic Shield.
-- [Battle states: effect parts and billboards](retail-compare/battle-effects.md) - module parts seated every pass, turning effect banks, effect-pool billboards and the double buffer's phase.
-- [Battle states: clips, hits, shots and rewards](retail-compare/battle-history.md) - the keyframe each body stands on, landed hits, the previous actor's shot, granted rewards and field script state.
-- [Battle states: placing the phase](retail-compare/battle-phase.md) - the seed plans keyed on the command-flow byte, and the battle-only channels.
-- [Battle states: driving to the phase](retail-compare/battle-drive.md) - the pad drive that brings the engine to a capture's action-state phase.
-- [Battle states: placing a capture inside a state](retail-compare/battle-drive-capture.md) - the clocks that place a capture inside one action state, special captures and the open cases.
-- [Battle states: replayed casts and the track word](retail-compare/battle-casts.md) - summon-band captures replayed rather than parked, and the BGM track word in battle.
-- [Battle states: an ease-out camera carries its history](retail-compare/battle-camera-ease.md) - the battle camera's eased tween, its yaw counter and the pins that align a capture's glide.
-- [Battle states: ease-out camera cases](retail-compare/battle-camera-ease-cases.md) - the worked captures behind the ease-out camera rules, each a start no word records.
+- [Battle states: entering the fight](retail-compare/battle-seeding.md) - what a battle capture holds, and how the engine enters the same fight on a fixed random stream.
+- [Battle states: where the combatants stand](retail-compare/battle-standing.md) - positions, headings, colours and HUD glides copied from the capture.
+- [Battle states: pushes, recentres and walks](retail-compare/battle-walks.md) - pushes, recentring, the attacker's walk, turn order, the open arts list and the Mystic Shield.
+- [Battle states: effect parts and billboards](retail-compare/battle-effects.md) - effect parts, billboards and fades that depend on earlier passes or random draws.
+- [Battle states: clips, hits, shots and rewards](retail-compare/battle-history.md) - clips, landed hits, the previous actor's shot, granted rewards and field script state.
+- [Battle states: placing the phase](retail-compare/battle-phase.md) - how the seed decides where in the fight the capture was saved, and the battle-only channels.
+- [Battle states: driving to the phase](retail-compare/battle-drive.md) - the presses that play the engine to the moment of the save.
+- [Battle states: placing a capture inside a state](retail-compare/battle-drive-capture.md) - the clocks that place a capture inside one action state, captures that need special handling, and the open cases.
+- [Battle states: replayed casts and the track word](retail-compare/battle-casts.md) - captures inside a summon, reached by replaying the cast, and the BGM track word in battle.
+- [Battle states: aligning an ease-out camera](retail-compare/battle-camera-ease.md) - how the corpus places the battle camera of a capture taken while the camera was still easing.
+- [Battle states: ease-out camera cases](retail-compare/battle-camera-ease-cases.md) - the captures behind the ease-out camera rules, by the clock or value that places each one.
 
 ## Menu states
 
-A menu-class capture (mode `0x17`) names its screen in the menu overlay's
-sub-screen word `DAT_801E46A4`: a pause-menu screen is reached through the pad,
-a script-entered screen is armed the way its script arms it, and a capture with
-the word clear is the title screen's.
+A menu capture (mode `0x17`) stores its screen in the menu overlay's sub-screen
+word `DAT_801E46A4`. A pause-menu screen is reached with pad input, and a screen
+that a script opens is opened the way the script does it. If the word is clear,
+the capture is of the title screen.
 
-- [Menu, movie and minigame states](retail-compare/other-states.md) - menu-class, STR movie and minigame captures.
+- [Menu, movie and minigame states](retail-compare/other-states.md) - how menu, movie and minigame captures are seeded and scored.
 
 ## Movie states
 
-An STR movie (modes `0x1A` / `0x1B`) has nothing to seed, so a movie-class state
-scores the image channel alone against the frame the stream word names.
+An STR movie (modes `0x1A` / `0x1B`) has nothing to seed. Only the image channel
+is scored, against the movie frame that the stream word names.
 
-- [Menu, movie and minigame states](retail-compare/other-states.md) - menu-class, STR movie and minigame captures.
+- [Menu, movie and minigame states](retail-compare/other-states.md) - how menu, movie and minigame captures are seeded and scored.
 
 ## Minigame states
 
-A minigame-class capture (mode `0x19`) names its minigame by the door warp's
-sub-id; the seed lands the departure scene and takes the same warp, and only a
-phase the warp or a fixed pad sequence reaches is seeded.
+A minigame capture (mode `0x19`) identifies its minigame by the door warp's
+sub-id. The seed loads the scene that the player left and takes the same warp.
+Only a phase that the warp or a fixed pad sequence reaches can be seeded.
 
-- [Menu, movie and minigame states](retail-compare/other-states.md) - menu-class, STR movie and minigame captures.
+- [Menu, movie and minigame states](retail-compare/other-states.md) - how menu, movie and minigame captures are seeded and scored.
 
 ## Channels
 
@@ -425,19 +417,21 @@ a cut-off.
 ## The image channel
 
 The image channel compares the frame retail had on screen with the frame the
-engine draws for the same state. It is the corpus's accuracy metric, so most of
-what follows makes the two frames comparable: the same rows, the same
-rasteriser rules, the same instant.
+engine draws for the same state. For the score to measure accuracy, the two frames
+must cover the same rows, follow the same rasteriser rules and show the same
+instant. The pages below describe how each of these is arranged.
 
 - [The image channel](retail-compare/image.md) - how retail's displayed frame and the engine's frame are made comparable, and the pixel scores.
-- [A drive's frame is the one the display showed](retail-compare/displayed-frame.md) - the display-lag retake of a battle drive: which pose, camera and step the image child draws.
+- [The displayed frame of a battle drive](retail-compare/displayed-frame.md) - the display-lag retake of a battle drive: which pose, camera and step the image child draws.
+- [The displayed frame: evidence in the RAM](retail-compare/displayed-frame-floor.md) - the older table's floor, once-built tables, the striker's heading and stale rings.
 - [The displayed frame: casters, strikes and shots](retail-compare/displayed-frame-shots.md) - per-case rules for casters, strikes and camera shots on the displayed frame.
 
 ## Divergence shapes
 
-A low score has a shape, and the shape says where to look: the engine drew
-retail's other framebuffer, an emulator's dither, a mesh retail does not draw,
-script history a card load undoes, or a clock the seed does not replay.
+Low scores fall into a small number of kinds, and each kind has a usual cause.
+Examples are a frame that matches retail's other framebuffer, an emulator's dither, a
+mesh that retail does not draw, script history that a card load undoes, and a
+clock that the seed does not replay.
 
 - [Divergence shapes](retail-compare/divergence.md) - the shapes a low score takes and what each indicates, with the framebuffer and ghost cases.
 - [Divergence shapes: field scripts, flags and geometry](retail-compare/divergence-field.md) - field divergences from script history, entry flags and wall / floor geometry.
@@ -445,12 +439,12 @@ script history a card load undoes, or a clock the seed does not replay.
 
 ## See also
 
-- [capture-coverage](capture-coverage.md) - the corpus's denominator taken
-  from the disc: which scenes, monsters, enemy attacks, casts and screens a
+- [capture-coverage](capture-coverage.md) - how much of the disc's content the
+  corpus covers: which scenes, monsters, enemy attacks, casts and screens a
   retail state shows, and the ranked worklist of the rest.
 - [cast-sequence-oracle](cast-sequence-oracle.md) - one cast recorded on both
-  sides and scored frame by frame, paired on the action-SM clock; the answer
-  to a cast whose only state is a white-flash frame.
+  sides and scored frame by frame, paired on the action state machine's
+  clock.
 - [recomp-differential](recomp-differential.md) - the frame-tagged
   differential against the static recomp.
 - [host-drift](host-drift.md) - the three-host parity gates.

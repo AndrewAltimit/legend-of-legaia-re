@@ -93,11 +93,16 @@ pub fn venue_camera_at(e: &DanceSceneEntry, pose: DanceCameraPose) -> FieldCamer
 
 // --- what the GPU refuses to draw (the hall under the far poses) ---------
 
-/// The GTE screen offset (`OFX`, `OFY`) a projected corner is centred on.
-/// Only the SXY saturation below reads it, and a polygon that saturates is
-/// already wider than the screen, so the exact origin does not move a verdict
-/// on an on-screen polygon.
-const GTE_SCREEN_OFFSET: [i64; 2] = [160, 120];
+/// The GTE screen offset (`OFX`, `OFY`) a projected corner is centred on:
+/// retail's `(160, 114)` ([`legaia_engine_camera::projection::GTE_OFY`]),
+/// the origin the hosts' PSX projection draws from. The span verdict reads it
+/// only through the SXY saturation, but the corners
+/// [`psx_screen_points`] reports are screen pixels, set beside a retail
+/// table's packet corners.
+const GTE_SCREEN_OFFSET: [i64; 2] = [
+    legaia_engine_camera::projection::GTE_OFX as i64,
+    legaia_engine_camera::projection::GTE_OFY as i64,
+];
 
 /// The widest polygon the PSX GPU rasterises: a primitive whose vertices lie
 /// more than `1023` pixels apart horizontally or `511` vertically is skipped
@@ -444,6 +449,57 @@ pub struct VenueDraw {
     /// placed object's do (`L * Rot`) where a cell's take the per-cell
     /// prep's `L * Rz * Ry * Rx` ([`venue_draw_colours`]).
     pub placed: bool,
+}
+
+/// Where one venue draw stands as both hosts draw it: the model matrix its
+/// object-local corners take and how it links.
+///
+/// Retail draws each record through its own GTE registers: a decoration
+/// cell's `RT` is the camera matrix times the record's q3.12 rotation and its
+/// `TR` the record's place less the focus under the eye words
+/// (`FUN_801F7088`), a placed object's `TR` its place under the camera's own
+/// `TR` (`FUN_8001ADA4`), both floored by `MulMatrix` / `MVMVA`. Drawn under
+/// [`Self::psx`], a host's PSX vertex stage rebuilds those registers whole
+/// (`legaia_render_kernels::gte::GteDrawCamera::draw_registers`), where a
+/// bake in world space folds the floors into one `f32` point.
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub struct VenuePlacement {
+    /// The record's whole-unit place times its rotation (`FUN_80026988`,
+    /// `Rx * Ry * Rz`), column-major.
+    pub psx: [f32; 16],
+    /// [`Self::psx`] with the cross-draw coplanar lift, for the clean
+    /// frame's per-pixel depth (a frame drawn by link sorts coplanar draws
+    /// by their links instead, as the console does).
+    pub clean: [f32; 16],
+    /// Record flag `0x800`: the draw links at its farthest corner
+    /// (`FUN_80045194`).
+    pub far_corner: bool,
+    /// A terrain or decoration cell rather than a placed object: its `TR`
+    /// floors under the eye words.
+    pub cell: bool,
+}
+
+impl VenueDraw {
+    /// Where this draw stands ([`VenuePlacement`]).
+    pub fn placement(&self) -> VenuePlacement {
+        let d = &self.draw;
+        let rot =
+            legaia_render_kernels::battle_intro::placement_rotation(d.rot_x, d.rot_y, d.rot_z)
+                .to_cols_array();
+        let at = [d.world_x as f32, d.world_y as f32, d.world_z as f32];
+        let mut psx = rot;
+        let mut clean = rot;
+        for i in 0..3 {
+            psx[12 + i] = at[i];
+            clean[12 + i] = at[i] + self.lift[i];
+        }
+        VenuePlacement {
+            psx,
+            clean,
+            far_corner: d.far_corner_order,
+            cell: !self.placed,
+        }
+    }
 }
 
 /// A step-marker tile as the venue places it: the actor retail's floor pass
@@ -1127,7 +1183,7 @@ mod tests {
         let behind = psx_screen_xy(&v, [300.0, 0.0, -200.0]);
         assert_eq!(behind[0], 0x3FF);
         let ahead = psx_screen_xy(&v, [0.0, 0.0, 0.0]);
-        assert_eq!(ahead, [160, 120]);
+        assert_eq!(ahead, [160, 114]);
     }
 
     #[test]

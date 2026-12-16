@@ -2,8 +2,7 @@
 
 Part of [cast modules](../cast-module.md): baked per-hit powers, the clamp shapes, row sweeps and the hit tint.
 
-Each hit is one call into a roll wrapper with a **baked per-hit power** in
-`a0`, then an apply: clamp the roll against the victim's HP `+0x14C`,
+Each hit of a cast is one call into a roll wrapper with a **baked per-hit power** in `a0`, followed by an apply: clamp the roll against the victim's HP `+0x14C`,
 accumulate into the damage-popup word `+0x10`, write HP back. The power is an
 immediate compiled into the module image, so a cast never reads the
 move-power table for its magnitude. Which wrapper a module calls is tabulated
@@ -38,16 +37,15 @@ Further constants are in the [tick-body tables](routine-catalogue.md#tick-bodies
 (`cast_module_ticks::baked_power_for`, `CAPTURE_SITE_POWERS`), feeding
 `capture_bypass_predamage` / `capture_respect_predamage`.
 
-Reading rules:
+When reading a power off an image:
 
-- **Stager and tick are two routines.** 966's stager bakes `0x100` and clamps
+- The stager and the tick are two routines with their own sites. 966's stager bakes `0x100` and clamps
   shape B; its tick bakes `0x327` and clamps shape A at `0x801F863C`. 0927 has
-  `0x12` on both sides and only the clamp differs. A module's entry number
-  answers for its stager.
-- **Read the delay slot.** PROT 0951's `0x5B` body sets `a0` after the call
+  `0x12` on both sides and only the clamp differs. A module's entry number names its stager.
+- The power can be set in the call's delay slot. PROT 0951's `0x5B` body sets `a0` after the call
   word: `jal 0x801DD4B0` at `0x801F7F88` with `addiu a0, zero, 0x80` in its
   delay slot.
-- **A power can ride a reused register.** PROT 0918's arm gate
+- The power can come from a register used for something else. PROT 0918's arm gate
   `addiu v0, zero, 0x12; bne v1, v0` compares the phase byte against `0x12`
   and the call reuses the register (`move a0, v0` at `0x801F8798`), so the
   phase number and the baked power are one constant.
@@ -64,22 +62,21 @@ Measured rolls (`capture`, one driven cast each; see
 | 0910 | `0x801F887C` | `0x12` | 427, 427, 380, 384 | 106, 106, 95, 96 |
 | 0959 | three sites | `0x80`, `0x80`, `0x30` | 67 / 71 / 26 / 25 / 30 / 25 | applied unscaled |
 
-PROT 0910 takes `return >> 2` per slash: the `srl s1, s1, 2` at `0x801F8898`
+PROT 0910 takes a quarter of the roll (`return >> 2`) per slash: the `srl s1, s1, 2` at `0x801F8898`
 sits between the two operands of the running-total update at `0x8007BD14` and
 rewrites the register the clamp at `0x801F88F0` and both stores at
-`0x801F8900..0x801F8910` then use. The two heals land on their arithmetic: at
-magic level `3`, PROT 0905 restored `320` (`3 * 0x20 + 0xE0`) into a seat on
+`0x801F8900..0x801F8910` then use. The two heals match their formulas: at magic level `3`, PROT 0905 restored `320` (`3 * 0x20 + 0xE0`) into a seat on
 `42` of `999` HP and PROT 0911 restored `640` (`(3 << 6) + 0x1C0`). MP costs
 read off the same casts: `0x81` 10, `0x82` 24, `0x83` 6, `0x85` 13, `0x86` 36,
 `0x88` 32, `0x89` 18.
 
-## Astral Slash rolls no wrapper
+## Astral Slash
 
 <a id="astral-slash-rolls-no-wrapper"></a>
 
-PROT 0952's `0xB8` body (`0x801F6A0C`) has no damage site. Arm 2 stages clip
+Astral Slash deals its damage through the melee kernel and not through a wrapper. PROT 0952's `0xB8` body (`0x801F6A0C`) has no damage site. Arm 2 stages clip
 `0x0A` on the caster and parks the battle's strike cursor (`ctx[+0x15] = 0xFF`,
-`0x801F6E74..0x801F6E78`), and the damage is the melee kernel's: the anim tick
+`0x801F6E74..0x801F6E78`), and the anim tick
 `FUN_80047430` calls `FUN_801EC3E4` on the playing entry every frame
 (`0x800478A0`), and Gaza's entry `0x0A` carries four beats (`14 15 16 17`) with
 power bytes `0D 0E 0F 10`. Four melee hits accumulate and, the cursor parked,
@@ -88,7 +85,7 @@ inlined copy, keyed on the attacking monster's element, so a Luminous Jewel
 halves the cast against light-element Gaza
 ([melee ladder](../battle-formulas.md#underdog-rewrite-chip-floor-and-cap)).
 
-The body arms its own camera. Arm 2 turns the caster onto the victim's body
+**Camera.** The body arms its own. Arm 2 turns the caster onto the victim's body
 pair (`0x801F6D58`) and frames the caster at pitch `0x40`, yaw `0xA00 - facing`,
 TR `(0, 0x500, 0x600)` over `0xC` frames (`0x801F6DE8`), seeding the countdown
 `scalar << 6`. Arm 3 re-aims on the caster every pass (`0x801F6F8C`): yaw
@@ -98,8 +95,7 @@ frames the victim's body pair (`0x801F70BC`): yaw `cd / 32 + 0xB80 - facing`, TR
 reads the arms pass for pass; `cast_module_camera::astral_slash_camera` is the
 port.
 
-The strike plays on a black stage, and no store of the body's makes it so.
-Entry `0x0A` carries the solo byte `+0x87 = 2`; the commit `FUN_8004E13C`
+**Black stage.** The strike plays on a black stage because of the clip's own data. Entry `0x0A` carries the solo byte `+0x87 = 2`; the commit `FUN_8004E13C`
 writes it to `ctx[+0x243]` (`0x8004E2C0`), and the stage ramp of
 `FUN_80050120` then lifts the backdrop pair's ceiling from `0x800` to `0x1000`
 ([the stage meshes](../battle-stage-camera/background.md#near-colour-and-depth-cue)). A
@@ -111,16 +107,11 @@ exit's clear.
 **Port.** `World::run_cast_module_code` parks the caster's strike index on arm
 2 and marks the band's fold as owed nothing (`module_skips_fold`), so the
 cast's outcome is the hits `World::tick_battle_hit_events` lands off the
-staged clip. That word and the arm latch beside it (`module_hit_arm`) are one
-cast's bookkeeping: both arming seams clear them (`World::arm_summon_stager`,
-`World::arm_capture_cast_module`), so a split cast whose second hit arm raises
-the word after its fold has run cannot hand it to the next cast. The clip commits from inside the action SM's step, which runs on
-a copy of the context: in the module band `World::step_battle` carries the
+staged clip. That word and the arm latch beside it (`module_hit_arm`) belong to one cast. Both arming seams clear them (`World::arm_summon_stager`, `World::arm_capture_cast_module`), so a split cast whose second hit arm raises the word after its fold has run cannot pass it to the next cast.
+
+The clip commits from inside the action SM's step, which runs on a copy of the context. In the module band `World::step_battle` carries the
 commit's stores (`CommitCtxStores`: the latch, the swing re-seed, the coin)
-over the copy's write-back, as retail's commit writes the context in the anim
-tick. Lost
-there, the latch stayed `1` and the film drew the arena behind the strike.
-Disc oracle: `engine-core/tests/astral_slash_clip_damage_disc.rs`.
+over the copy's write-back, as retail's commit writes the context in the anim tick. Without them the latch would stay `1` and the arena would be drawn behind the strike. Disc oracle: `engine-core/tests/astral_slash_clip_damage_disc.rs`.
 
 ## The three clamp shapes
 
@@ -149,9 +140,7 @@ victim[+0x10]  += dmg      if v0 { dmg = v1 }         if v0 { dmg = v1 }
 victim[+0x14C] -= dmg      (same two stores)          (same two stores)
 ```
 
-The wrapper's return is a signed word, which is what makes the
-signed / unsigned choice matter. "0927 / 0966 never kill" is true of their
-stager sweeps and false of their ticks, which clamp shape A.
+The wrapper's return is a signed word, so a negative roll behaves differently under a signed and an unsigned compare. The stager sweeps of 0927 and 0966 cannot kill, but their ticks clamp shape A and can.
 
 Shape C sites:
 
@@ -168,14 +157,14 @@ Shape C sites:
 0929 and 0934 park the return in a saved register across a branch, so a census
 has to follow the roll register to its apply rather than window the call.
 
-**PROT 0910 picks its cap at run time.** The applier `0x801F81DC` counts its
-slashes in the module word `0x801F8DAC` and chooses the cap from that count:
+### Swordie's four slashes
+
+PROT 0910 picks its cap at run time, so only the last of its four slashes can kill. The applier `0x801F81DC` counts its slashes in the module word `0x801F8DAC` and chooses the cap from that count:
 `HP - 1` on slashes 1..3 (`0x801F88D8` / `0x801F88E4`), live HP on slash 4
-(`0x801F88E8`), with one `sltu` at `0x801F88F0` either way. Kill capability
-there is per hit. A cap of `HP - 1` on a victim already at `0` is `0xFFFFFFFF`
+(`0x801F88E8`), with one `sltu` at `0x801F88F0` either way. A cap of `HP - 1` on a victim already at `0` is `0xFFFFFFFF`
 (`lhu` then `addiu -1`), so nothing clamps.
 
-The applier is a per-slash state machine. Each slash owns a progress word at
+The applier is a per-slash state machine. Each slash has a progress word at
 `0x801F8D9C + slash * 4`. A call returns at once when the word has reached
 `speed << 6` (`0x801F8264`); otherwise it grows the word by `rate * speed`
 (`0x801F8280`, `rate` = `0x1F800393`, `speed` = `0x1F80037D`) and lands the
@@ -188,8 +177,7 @@ over the limit. The tick `0x801F69EC` calls it from three sites
 `(i + 2) * speed * 16`, so the four slashes overlap, and arm `0x0A` keeps
 calling all four until the last has landed and a `speed << 7` countdown
 (`0x801F8DB0`) has drained. Arm `9` tests its exit once a pass (`0x801F7960`), so at a
-frame step of `4` it leaves on timer `800`, a whole pass past `96 * speed`; leaving on the first
-vsync over that drops the pass's other slash steps and lands the later three hits a pass late.
+frame step of `4` it leaves on timer `800`, a whole pass past `96 * speed`; leaving on the first vsync over that would drop the pass's other slash steps and land the later three hits a pass late.
 At four vsyncs a tick those gates give arm `7` 65
 ticks and arm `9` 25, the measured dwell. Port:
 `seru_magic_ticks::swordie_slash_step`, driven by
@@ -202,7 +190,7 @@ cluster opens on it as `4 HIT`.
 
 <a id="the-two-aoe-sweeps"></a>
 
-Two **stagers** apply damage across a row, driven by the move script through
+Some modules hit a whole row at once. Two stagers do it, driven by the move script through
 opcode `0x20` rather than by the phase machine:
 
 | | PROT 0927 (Juggernaut) `0x801F85A8` | PROT 0966 (Evil Seru Magic) `0x801F8D64` |
@@ -214,47 +202,37 @@ opcode `0x20` rather than by the phase machine:
 | clamp | shape B | shape B |
 | also writes | - | `+0x1DA = +0x1F1`, `+0x1DC += 1`, `+0x21D = 2` |
 
-Cort's ESM sweep stages each victim's knockdown and drops every hit seat into
-slow motion. Four **tick** bodies sweep the party row
+Cort's Evil Seru Magic sweep stages each victim's knockdown and slows every hit seat. Four tick bodies sweep the party row
 `actor_table[0 .. ctx[+0]]` too, all with shape A, so they kill:
 
 | Body | Sweep arm | Site |
 |---|---|---|
 | 938 `0x4E` Chaos Breath | phase `2` | `0x801F7750` |
-| 938 `0xB7` Mystic Circle | phase `3` (table word 3 at `0x801F69E4`) | tests only `+0x14C == 0` (`0x801F70D0`): **no Stone guard**, it hits a petrified seat |
+| 938 `0xB7` Mystic Circle | phase `3` (table word 3 at `0x801F69E4`) | tests only `+0x14C == 0` (`0x801F70D0`), with no Stone guard, so it hits a petrified seat |
 | 965 `0xB6` Doomsday | phase `0x0B` (the `beq v1,0x0C` / `slt` pair at `0x801F6AE8` sends it to `0x801F7648`) | |
 | 966 tick | arm 26 | power `0x327`, see [PROT 0966](notes-enemy-casts-late.md#prot-0966-evil-seru-magic) |
 
-**Only Chaos Breath draws between seats.** Its seat body follows the wrapper with two
-`rand()` calls for Venom and Toxic (`jal 0x80056798` at `0x801F7888` / `0x801F78B0`).
-Mystic Circle's (`jal 0x801DD4B0` at `0x801F70EC`, the numeral at `0x801F7100`) and
-Doomsday's (`0x801F77B4..0x801F7840`: the wrapper, the numeral, the clamp, the HP store
-and the knockdown stage) run from one wrapper call to the next with no draw. A
-`--wrapper-trace` recording of Doomsday enters its three rolls on seeds exactly three
-draws apart. The port drew the status pair for all three bodies, so the second and
-third victims rolled on other words: on retail's seed the film landed `2243`, `2370`
-and `2359` against the recording's `2243`, `2188` and `2308`, and lands all three with
-the two draws gone (`World::sweep_status_rolls`). Grade `disassembly` + `capture`.
+**Draws between seats.** Only Chaos Breath draws `rand()` between its seats. Its seat body follows the wrapper with two calls for Venom and Toxic (`jal 0x80056798` at `0x801F7888` / `0x801F78B0`, `World::sweep_status_rolls`). Mystic Circle's (`jal 0x801DD4B0` at `0x801F70EC`, the numeral at `0x801F7100`) and Doomsday's (`0x801F77B4..0x801F7840`: the wrapper, the numeral, the clamp, the HP store and the knockdown stage) run from one wrapper call to the next with no draw.
 
-**Each of the three raises its numerals.** Every seat body pushes the raw roll
+A `--wrapper-trace` recording of Doomsday enters its three rolls on seeds exactly three draws apart, and on retail's seed the port lands the recording's `2243`, `2188` and `2308`. With the status pair drawn for all three bodies the later victims would roll on other words (`2370` and `2359`). Grade `disassembly` + `capture`.
+
+**Numerals.** Every seat body of the three pushes the raw roll
 through the popup push `FUN_801F44A0(roll, seat)` between the wrapper and the clamp:
 `0x801F77D4` in Chaos Breath's, `0x801F7100` in Mystic Circle's and `0x801F77C8` in
-Doomsday's. The bodies own the HP outcome and the band's fold is waived, so nothing
-else raises them, and the port's three sweeps landed their HP with no number over the
-party. With the pushes (`World::push_sweep_popups`) `dohaty_dohati_chaos_breath`'s
+Doomsday's. The bodies write the HP themselves and the band's fold is waived, so nothing else raises the numbers. With the pushes (`World::push_sweep_popups`) `dohaty_dohati_chaos_breath`'s
 arm 3 holds retail's `366`, `343` and `358` over the row and reads `.936` against
 `.926` on `--retail-steps`. Grade `disassembly` + `capture`.
 
-## The hit tint: colour, blend and impact selector
+<a id="the-hit-tint-colour-blend-and-impact-selector"></a>
 
-Beside its HP write a hit arm stores the struck seat's colour word `+0x04`,
-its blend `+0x0C = 0x1000` and the impact selector `+0x21F`. The selector is
-not a tint: the anim decode `FUN_8004998C` sheds an effect-`0x0B` fire puff off
+## Hit tint
+
+A hit colours the struck body and can make it burn or spark. Beside its HP write a hit arm stores the struck seat's colour word `+0x04`,
+its blend `+0x0C = 0x1000` and the impact selector `+0x21F`. The selector controls particles: the anim decode `FUN_8004998C` emits an effect-`0x0B` fire puff off
 a selector-`1` body once its node's red lane reaches `0xB0`, and an
 effect-`0x10` spark off a selector-`2` one
 ([the emitter](../battle-action-helpers.md#the-burning-body-emitter-at-the-tail-of-fun_8004998c)), for as long as the tint state
-machine keeps the byte. Blade Breath's burning victim is that emitter, not a
-spawn record of the module: PROT 0962's arm 3 writes `1` (`0x801F7F68`) and the
+machine keeps the byte. Blade Breath's burning victim, for example, comes from that emitter and not from a spawn record of the module: PROT 0962's arm 3 writes `1` (`0x801F7F68`) and the
 fire comes off Gala's body on the anim tick's accumulator.
 
 | Module | Arm, edge | Seat | `+0x04` | `+0x21F` |
@@ -286,16 +264,17 @@ The table is `legaia_engine_cast::cast_module_impact`, applied by
 through its chain (`BladeBreathShape::strike_sub_flag`), and PROT 0903 and 0904
 through their tick ports. Theeder's arm 4 stores its creature's `2` right behind the
 installer `FUN_801F19EC` (`0x801F6EC4..0x801F6EDC`), which the host runs after the tick,
-so the store waits for the seat (`ModuleCamState::creature_impact`) as a clip staged on
-the same pass does. A store is told from a word the tick left alone by the view's copy
-from before the tick, and the view of a creature not yet seated starts on the words the
-installer leaves (`+0x04 = -1`, `+0x21C = 0`), not on what the slot last held: a hide
-that stores a colour word of `0` over a slot already at `0` is still a store, and a
+so the store waits for the seat (`ModuleCamState::creature_impact`) as a clip staged on the same pass does.
+
+The port tells a store from a word the tick left alone by comparing with the view's copy from before the tick, and the view of a creature not yet seated starts on the words the
+installer leaves (`+0x04 = -1`, `+0x21C = 0`), not on what the slot last held. A hide that stores a colour word of `0` over a slot already at `0` is still a store, and a
 flag-only store carries no colour.
 
-**A selector outlives its colour only under a full blend.** The tint pass retires
+### How long a body burns
+
+A hit arm has to store the blend as well as the selector for the fire to last. The tint pass retires
 `+0x21F` once `+0x0C` has drained to zero, so a hit arm that stamps the selector
-without the blend leaves the fire a few frames. Blade Breath's `0xA2` and `0xA3` hit
+without the blend gives a few frames of fire. Blade Breath's `0xA2` and `0xA3` hit
 arms stamp `+0x04` and `+0x0C = 0x1000` beside it (`0x801F7F50..0x801F7F68`,
 `0x801F78CC..0x801F78E8`): a write watch of the victim reads the blend draining `0x80`
 a battle frame from the fourteenth frame on, the fire burning some forty. Plasma
@@ -303,36 +282,29 @@ Strike's arms 5 and `0x10` clear the victim's selector with its colour and state
 they pass (`0x801F7C0C..0x801F7C18`, `0x801F85CC..0x801F85D4`). Grade `disassembly` +
 `capture`.
 
-**The selector burns only a red body.** A selector-`1` body sheds fire once its red
-lane reaches `0xB0`, and a store of the selector alone leaves a body's colour where it
-stood. Rolling Flare's arm 3 also stores the tint state `+0x21C = 7`, the soft red,
+### Rolling Flare's burn
+
+A selector-`1` body emits fire only once its red lane reaches `0xB0`, and a store of the selector alone does not change a body's colour. Rolling Flare's arm 3 also stores the tint state `+0x21C = 7`, the soft red,
 through the last `0x60` scalars of its countdown (`0x801F7F00..0x801F7F28`), ahead of
 the selector's last `0x40`, and its pass puts the state back to `0`
-(`0x801F800C` / `0x801F8010`) while the selector stands: the red ramps down and the
-fire stops with it. The table carries a tint-state store beside the selector. Without
-the red the Gola Gola recording's two bodies shed nothing and its `rand()` stream ran
-four draws a body a battle frame short; with it the draws match retail frame for frame
-and the film reads `.893` against `.878`. Grade `disassembly` + `capture`.
+(`0x801F800C` / `0x801F8010`) while the selector stands: the red ramps down and the fire stops with it. The table carries a tint-state store beside the selector. With the red, the Gola Gola recording's draws match retail frame for frame and the film reads `.893` against `.878`; without it the two bodies would emit nothing, four draws a body a battle frame short. Grade `disassembly` + `capture`.
 
-The same pass turns the victim onto the caster: `FUN_80019B28(caster, victim) + 0x800` into
+**Victim's turn.** The same pass turns the victim onto the caster: `FUN_80019B28(caster, victim) + 0x800` into
 `+0x46` (`0x801F7FE4..0x801F7FFC`), behind the knockdown's stage, so the knockdown slides along
 that heading and arm 4's shot on the victim's display pair follows it.
-`rugi_gola_gola_v2_rolling_flare`'s Vahn turns `684` to `724` on the hit; unturned, his slide ran
-`40` units of heading off and the film read `.9801` on `--retail-steps`, where it reads `.9976`
-(arm 4 `.994` against `.935`). Grade `disassembly` + `capture`.
+`rugi_gola_gola_v2_rolling_flare`'s Vahn turns `684` to `724` on the hit. The film reads `.9976` on `--retail-steps` (arm 4 `.994`), and `.9801` (arm 4 `.935`) without the turn, his slide `40` units of heading off. Grade `disassembly` + `capture`.
 
-**Both stores read the drained word.** Arm 3 stores the word less `scalar * delta`
+**Timing.** Both stores read the drained word. Arm 3 stores the word less `scalar * delta`
 (`sw v1,-0x7950(s0)` at `0x801F7ED8`) and loads it back for each test (`lw` at
 `0x801F7F10` and `0x801F7F30`), so the red and the selector land on the pass whose drain
 takes the word to `scalar * 0x60` and `scalar << 6`. The pass also adds `scalar << 6` to the
-drained word for arm 4 (`0x801F7F64..0x801F7F74`). Tested on the word the pass opened on,
-both stores come a pass late, the fire starts a frame behind retail's, and its `rand()`
-draws part from the recording there: `rugi_gola_gola_v2_rolling_flare` reads `.956`
+drained word for arm 4 (`0x801F7F64..0x801F7F74`). Tested on the word the pass opened on, both stores would come a pass late and the fire would start a frame behind retail's: `rugi_gola_gola_v2_rolling_flare` reads `.956`
 against `.906` on the opening word plain, `.971` against `.915` on `--retail-steps` and `.974` against `.972` on arm 3 with
 `--rand-track`. Grade `disassembly` + `capture`.
 
-**PROT 0964's Element Strike body** writes through the standing-in creature (seat 7)
-and its hit loops. Its arm 1 forks into Flame (phases `2..=7`), Wind (`0x32..=0x37`)
+### Element Strike's burn
+
+PROT 0964's Element Strike body writes through the golem that stands in for the caster (seat 7) and through its hit loops. Its arm 1 branches into Flame (phases `2..=7`), Wind (`0x32..=0x37`)
 and Thunder (`0x64..=0x69`), and the stores sit on each run's `k = 3` and `k = 4`:
 
 | Run, arm | Edge | Seat | `+0x04` | `+0x21C` | `+0x21F` |
@@ -348,34 +320,14 @@ and Thunder (`0x64..=0x69`), and the stores sit on each run's `k = 3` and `k = 4
 `k = 4`'s every-pass store reads the prologue's stack word `1` (`lbu t3,0x28(sp)`),
 on Thunder too. The hit loops skip a seat with no HP or with `+0x16E & 4` ahead of the
 hit (`0x801F850C..0x801F8528`); the host reads the HP after the tick's hits and does
-not read the status bit. With these the Rogue Flame recording's arm-6 `rand()` draws
-read `293` against retail's `645` (`27` without them), arm 7 `791` against `1590`. Grade
-`disassembly`.
+not read the status bit.
 
-What the burn still sheds in retail shows on a rand-word watch of the same cast
-(`--watch 0x80009010`, each draw with its caller). Through arm 7 retail runs `322`
-burning-body emits (`0x8004A61C`, four draws each, `ra` `0x8004A634`, `0x8004A670`,
-`0x8004A6B0`, `0x8004A744`) over its `49` passes, some six a pass to the arm's end,
-beside `200` draws from `0x801E01D4` and one frame-driver draw a pass (`0x80046D34`).
-On the engine's film arm 7's draws fall from `61` a pass to `11` by its fourteenth
-pass (`1178` against `1632`), and retail's ghost walk keeps drawing seat 7 through the
-arm's first `294` vsyncs where the engine's stops twenty ticks in. Grade `capture`.
+**What burns.** Seat 7 burns to the arm's end, and the party does not. The golem's `+0x21F` stays `1` (the `k = 4` every-pass store) under a red word `0x3FC`. Its strike clip `1` keeps the committed id `0x11` until its natural end, `265` vsyncs into the arm, so the after-image walk draws its two ghosts and each emits the body's fire.
 
-No store keeps the party lit. Sampled each vsync on
-`battle_rugi_rogue_rogue_flame_mid_cast`, a party seat's `+0x21F` is `1` from the hit
-loop's pass to the moment its colour word reaches neutral: `+0x21C` is `0`, `+0x0C` is
-`0`, and the tint machine's decay arm eases the word from `(0x3FF, 0, 0)` by `32` a lane
-a battle frame (step `4`) and then retires the selector, `16` frames on and well before
-the arm ends. The engine's party seats run the same law. What burns to the arm's end is
-seat 7: the golem's `+0x21F` stays `1` (the `k = 4` every-pass store) under a red word
-`0x3FC`, and its strike clip `1` keeps the committed id `0x11` until its natural end,
-`265` vsyncs into the arm, so the after-image walk draws its two ghosts and each sheds
-the body's fire. `k = 4` stages `0` bare (`sb zero,0x1da(v0)` at `0x801F8378`, Wind's at
-`0x801F7B78`, Thunder's at `0x801F72E4`, no `+0x1DC` store beside it), which waits for
-that end; the engine had committed it at once, and the golem stood on its idle from
-the arm's first pass. The port holds the stage to the clip's end
-(`CLIP_GATED_MODULES`, the capture band's spell naming the module), and a creature the
-`k = 5` pass takes off draws no ghosts from the history it keeps
-(`battle_ghost_draws`). The engine's clip still ends sooner in the arm than retail's,
-which is the arm's [frame span](../battle-stage-camera/frame-step.md#a-frames-span). Grade
-`disassembly` + `capture`.
+A party seat's fire is short. Sampled each vsync on `battle_rugi_rogue_rogue_flame_mid_cast`, its `+0x21F` is `1` from the hit loop's pass to the moment its colour word reaches neutral: `+0x21C` is `0`, `+0x0C` is `0`, and the tint machine's decay arm eases the word from `(0x3FF, 0, 0)` by `32` a lane a battle frame (step `4`) and then retires the selector, `16` frames on and well before the arm ends. The engine's party seats follow the same rule.
+
+**The golem's clip.** `k = 4` stages `0` without the bump (`sb zero,0x1da(v0)` at `0x801F8378`, Wind's at `0x801F7B78`, Thunder's at `0x801F72E4`, no `+0x1DC` store beside it), so the idle waits for the strike clip's end. The port holds the stage to the clip's end (`CLIP_GATED_MODULES`, the capture band's spell naming the module), and a creature the `k = 5` pass takes off draws no ghosts from the history it keeps (`battle_ghost_draws`). Committed at once, the golem would be on its idle from the arm's first pass.
+
+**Draw counts.** The port still draws fewer words than retail in these arms. With the table's stores the Rogue Flame recording's arm-6 `rand()` draws read `293` against retail's `645` (`27` without them), and arm 7 `791` against `1590`.
+
+A rand-word watch of the same cast (`--watch 0x80009010`, each draw with its caller) shows where retail's go. Through arm 7 retail runs `322` burning-body emits (`0x8004A61C`, four draws each, `ra` `0x8004A634`, `0x8004A670`, `0x8004A6B0`, `0x8004A744`) over its `49` passes, some six a pass to the arm's end, beside `200` draws from `0x801E01D4` and one frame-driver draw a pass (`0x80046D34`). On the engine's film arm 7's draws fall from `61` a pass to `11` by its fourteenth pass (`1178` against `1632`). Retail's ghost walk keeps drawing seat 7 through the arm's first `294` vsyncs, where the engine's stops twenty ticks in, because the engine's clip ends sooner in the arm. That is the arm's [frame span](../battle-stage-camera/frame-step.md#a-frames-span). Grade `disassembly` + `capture`.

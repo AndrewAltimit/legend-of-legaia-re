@@ -47,7 +47,7 @@
 <header class="page-header">
   <div class="breadcrumb"><a href="../index.html">home</a> &middot; <a href="index.html">reference</a> &middot; PSX RAM map</div>
   <h1>PSX RAM map</h1>
-  <p class="lede">The PlayStation has exactly 2 MB of main RAM, and everything the running game <em>is</em> - its code, the party's stats, the loaded scene, the story flags, the item bag - lives somewhere in that window. This page walks it bottom to top: the executable, the save block, the heap, the two overlay slots the per-mode code is streamed into, and the stack at the very top - then the 1 KB scratchpad that sits outside the 2 MB altogether.</p>
+  <p class="lede">The PlayStation has 2 MB of main RAM, which holds the running game's code, the party's stats, the loaded scene, the story flags and the item bag. This page describes it in address order: the executable, the save block, the heap, the two overlay slots that hold the code of the current game mode, and the stack at the top. The 1 KB scratchpad, which is separate from main RAM, comes last.</p>
 </header>
 
 <section class="doc-section" id="at-a-glance">
@@ -60,7 +60,7 @@
     <dt>Heap</dt><dd><code>0x80091800..0x801C5FFF</code> (<code>InitHeap(0x80091800, 0x134800)</code>): scene bundles, models, the battle context and actor pool.</dd>
     <dt>Overlays</dt><dd>Slot A at <code>0x801CE818</code> (field, battle, menu, minigames - one at a time); slot B at <code>0x801F69D8</code> (summon / cast modules, world-map render).</dd>
     <dt>Stack</dt><dd>Starts at <code>0x80200000</code> (the startup code replaces the header's <code>0x801FFFF0</code>) and grows down.</dd>
-    <dt>Full table</dt><dd><a href="https://github.com/AndrewAltimit/legend-of-legaia-re/blob/main/docs/reference/memory-map.md" target="_blank" rel="noopener"><code>docs/reference/memory-map.md</code></a> - every row, in the same region order; grep it for your address</dd>
+    <dt>Full table</dt><dd><a href="https://github.com/AndrewAltimit/legend-of-legaia-re/blob/main/docs/reference/memory-map.md" target="_blank" rel="noopener"><code>docs/reference/memory-map.md</code></a> - every row, in the same region order, searchable by address</dd>
   </dl>
 </section>
 
@@ -121,14 +121,14 @@
         <div class="amap-guide"><b class="start" style="--l:14.66%">0x801CE818</b><b style="--l:83.82%">0x801F69D8</b></div>
       </div>
     </div>
-    <figcaption id="amap-cap">The heap dominates the machine; the executable is about a fifth of it. In the zoom, every slot-A image starts at the same <code>0x801CE818</code>, which is why an address there means nothing without the mode - and the battle image's extent runs <code>0x640</code> bytes into slot B, so a module paged during battle and the battle overlay share that sliver.</figcaption>
+    <figcaption id="amap-cap">The heap takes up more than half of main RAM and the executable about a fifth. The zoomed strip shows that every slot-A image starts at <code>0x801CE818</code>, so an address there has a meaning only together with the game mode. The battle image extends <code>0x640</code> bytes into slot B, so the battle overlay and a module loaded during battle share those bytes.</figcaption>
   </figure>
 
   <div class="table-wrap">
   <table>
     <thead><tr><th>Starts at</th><th>Size</th><th>Holds</th></tr></thead>
     <tbody>
-      <tr><td><code>0x80000000</code></td><td>64 KB</td><td>Kernel RAM: exception vectors and the BIOS's own tables. The game never addresses it.</td></tr>
+      <tr><td><code>0x80000000</code></td><td>64 KB</td><td>Kernel RAM: exception vectors and the BIOS's own tables. The game reaches it only through BIOS calls.</td></tr>
       <tr><td><code>0x80010000</code></td><td>24 KB</td><td><code>SCUS_942.54</code> image head: jump tables, constant matrices, strings - no code.</td></tr>
       <tr><td><code>0x80015E90</code></td><td>357 KB</td><td><code>SCUS_942.54</code> code: the game plus the statically linked PsyQ libraries.</td></tr>
       <tr><td><code>0x8006F180</code></td><td>50 KB</td><td><code>SCUS_942.54</code> data segment: static game tables, then the <code>gp</code> small-data block.</td></tr>
@@ -153,8 +153,8 @@
         <li><strong>The overlay bases</strong> are recovered from each image's own call graph (<a href="../tooling/static-overlay-pipeline.html#a-resolution-ratio-is-not-a-base-test">static overlay pipeline</a>).</li>
       </ul>
       <aside class="callout callout-trap">
-        <p class="callout-title">A layout that does not survive the header</p>
-        <p>A layout that splits the executable at <code>0x80060000</code>, gives it ~960 KB, places a 256 KB overlay window at <code>0x801C0000</code> with a title overlay at its base, and adds an "extended overlay region" past <code>0x80200000</code> is wrong on every count. The header and the overlay bases are what show it:</p>
+        <p class="callout-title">Incorrect alternative layout</p>
+        <p>A layout that splits the executable at <code>0x80060000</code>, gives it ~960 KB, places a 256 KB overlay window at <code>0x801C0000</code> with a title overlay at its base, and adds an "extended overlay region" past <code>0x80200000</code> is wrong in each respect. According to the header and the overlay bases:</p>
         <ul>
           <li>the title screen is PROT 0899 code at <code>0x801CE818</code>;</li>
           <li><code>0x801C0000..0x801C5FFF</code> is heap;</li>
@@ -169,16 +169,16 @@
   <h2>How to read an address</h2>
   <ul class="bullets">
     <li><strong>Every address is a PSX virtual address.</strong> Main RAM starts at <code>0x80000000</code>, so <code>0x80084708</code> is byte <code>0x84708</code> into the 2 MB. <code>DAT_8007B83C</code> is Ghidra's automatic label for data at that address, the way <code>FUN_8003E4E8</code> labels a function (<a href="functions.html">key functions</a>).</li>
-    <li><strong>The executable is only the bottom of the picture.</strong> Its data holds the persistent state, but most game <em>logic</em> lives in overlays streamed off the disc per game mode.</li>
-    <li><strong>An overlay address is ambiguous on its own.</strong> Every slot-A image links at <code>0x801CE818</code> and only one is resident, so the same address means different things in field, battle and menu mode. The overlay rows below say which image they belong to.</li>
-    <li><strong>A heap address is a snapshot.</strong> It depends on the allocation order; the ones listed are those that stay put across the captured states.</li>
-    <li><strong><code>0x1F800000</code> is not main RAM.</strong> It is the scratchpad, and a flag a script tests may live there.</li>
+    <li>The executable and its data segment are always loaded. Most game logic is in overlays, which are streamed from the disc for each game mode.</li>
+    <li>An overlay address needs its image. Every slot-A image links at <code>0x801CE818</code> and only one is resident, so the same address means different things in field, battle and menu mode. The overlay rows below say which image they belong to.</li>
+    <li>A heap address depends on the allocation order. The ones listed here are the same in every captured state.</li>
+    <li><code>0x1F800000</code> is the scratchpad, not main RAM. Some of the flags that scripts test are stored there.</li>
   </ul>
 </section>
 
 <section class="doc-section" id="kernel" data-doc-sub="kernel-ram-0x80000000-0x8000ffff">
   <h2>Kernel and executable</h2>
-  <p>The first 64 KB belong to the BIOS - exception vectors at <code>0x80000080</code>, the kernel's tables and work area - and the game only reaches them through the BIOS call vectors. One kernel word is game state all the same: <code>0x80009010</code> is the BIOS <code>rand()</code> seed every random draw in the game steps, so a save state's word there is where the game's one random stream stands. <code>SCUS_942.54</code> follows at <code>0x80010000</code>: 24 KB of tables, the code from <code>main()</code> up, then the data segment.</p>
+  <p>The first 64 KB belong to the BIOS - exception vectors at <code>0x80000080</code>, the kernel's tables and work area - and the game only reaches them through the BIOS call vectors. One kernel word is game state: <code>0x80009010</code> is the BIOS <code>rand()</code> seed, which every random draw in the game advances. A save state's value there is the position of the game's random stream. <code>SCUS_942.54</code> follows at <code>0x80010000</code>: 24 KB of tables, the code from <code>main()</code> up, then the data segment.</p>
   <div class="table-wrap" id="scus">
   <table>
     <thead><tr><th>Address</th><th>Type</th><th>Purpose</th></tr></thead>
@@ -194,7 +194,7 @@
   <details class="disclosure">
     <summary>Cheat-code patch sites in the code</summary>
     <div class="disclosure-body">
-      <p>A GameShark code that writes <code>0x2400</code> to an instruction's <strong>upper</strong> halfword (address <code>% 4 == 2</code>) turns it into <code>addiu $zero, $zero, imm</code> - a no-op. These make useful Ghidra anchors.</p>
+      <p>A GameShark code that writes <code>0x2400</code> to an instruction's <strong>upper</strong> halfword (address <code>% 4 == 2</code>) turns it into <code>addiu $zero, $zero, imm</code> - a no-op. The patched addresses are useful starting points in Ghidra.</p>
       <table class="layout">
         <thead><tr><th>Address</th><th>Effect</th><th>Cheat</th></tr></thead>
         <tbody>
@@ -203,7 +203,7 @@
           <tr><td><code>0x8004390E</code></td><td>No-ops a draw-call site</td><td>Remove Vahn's Chest</td></tr>
         </tbody>
       </table>
-      <p>The fourth code-patch-shaped cheat, <em>Maxed HP for All Characters</em>, writes <code>0x2400</code> to <code>0x8007EA96</code> - past the image's end, so whatever it patches is not executable code. The field overlay's <em>Walk Thru Walls</em> sites are <a href="#ov-field">below</a>.</p>
+      <p>The fourth code-patch-shaped cheat, <em>Maxed HP for All Characters</em>, writes <code>0x2400</code> to <code>0x8007EA96</code> - past the image's end, so whatever it patches is not executable code. The field overlay's <em>Walk Thru Walls</em> sites are <a href="#ov-field">listed below</a>.</p>
     </div>
   </details>
 </section>
@@ -223,7 +223,7 @@
       <tr><td><code>0x80073F00</code></td><td>i16</td><td>Dialog pager auto-press countdown: op <code>4C 89</code> sets it, and the waiting box presses confirm when it runs out.</td></tr>
       <tr><td><code>0x80073F14</code></td><td>u8[8]</td><td>Compass axis <strong>bitmasks</strong> for the motion VM's eight-direction walk: <code>1</code> +Z, <code>2</code> -Z, <code>4</code> +X, <code>8</code> -X, combined for diagonals.</td></tr>
       <tr><td><code>0x80074358</code></td><td>u32[4]</td><td>Global ability bitmask; the party's per-character ability blocks are ORed into it.</td></tr>
-      <tr><td><code>0x80076C10</code></td><td>u8[0x18] &times; 103</td><td><strong>Screen-element placement table</strong> - the content boxes every battle plate, party panel and Muscle Dome layout derives its chrome from. <a href="#one-table">One table, three names.</a></td></tr>
+      <tr><td><code>0x80076C10</code></td><td>u8[0x18] &times; 103</td><td><strong>Screen-element placement table</strong> - the content boxes every battle plate, party panel and Muscle Dome layout derives its chrome from. <a href="#one-table">See <a href="#one-table">below</a>.</a></td></tr>
       <tr><td><code>0x80077828</code></td><td>u8[2] per monster</td><td><strong>Per-monster steal table</strong>, 1-based id, each entry <code>[chance, item]</code> - chance first. Not in the monster record (<a href="../formats/steal-table.html">steal table</a>).</td></tr>
       <tr><td><code>0x80077998</code></td><td>u8[5] per character</td><td>Rot limb object ranges: which mesh objects the battle draw dims for each Rot bit.</td></tr>
       <tr><td><code>0x80078630</code></td><td>u8[6] per character</td><td>Rot CLUT windows: three <code>[lo, hi)</code> palette ranges per character that the status CLUT pass tints blue for each Rot limb bit (<a href="../subsystems/battle.html#per-frame">battle</a>).</td></tr>
@@ -238,9 +238,9 @@
   </table>
   </div>
   <details class="disclosure">
-    <summary id="one-table"><code>0x80076C10</code> - one table, three names</summary>
+    <summary id="one-table">Screen-element placement table at <code>0x80076C10</code></summary>
     <div class="disclosure-body">
-      <p>Three subsystems index this array and each named it after itself - a battle "pose-slot array", the party-panel "publish target", the Muscle Dome "element layout table". They cite the same base and the same <code>0x18</code> stride; a record is a <strong>screen-element placement</strong>. The clone helper <code>FUN_801D5778</code> writes <code>dst[+0xA] = src[+0xA] - 0x140</code>, and <code>0x140</code> is 320, the display width: the field is a screen X and the operation is "stage this element one screen to the left".</p>
+      <p>Three subsystems index this array, and the documentation has used a name for each: a battle "pose-slot array", the party-panel "publish target" and the Muscle Dome "element layout table". All three use the same base and the same <code>0x18</code> stride. A record is a <strong>screen-element placement</strong>. The clone helper <code>FUN_801D5778</code> writes <code>dst[+0xA] = src[+0xA] - 0x140</code>, and <code>0x140</code> is 320, the display width: the field is a screen X and the operation is "stage this element one screen to the left".</p>
       <table class="layout">
         <thead><tr><th>Offset</th><th>Field</th></tr></thead>
         <tbody>
@@ -253,7 +253,7 @@
           <tr><td><code>+0x14</code></td><td>content <strong>string</strong> pointer, measured by the rendered-width kernel <code>FUN_80035F04</code> into <code>+0x06</code>; the battle name plaque points it at the actor's display-name buffer <code>actor+0x1BC</code></td></tr>
         </tbody>
       </table>
-      <p>103 initialised records run <code>0x80076C10..0x800775B8</code>; index 129 would be the steal table, and the placement shape stops at 103 (every coordinate within &plusmn;416). A record is a content box; the chrome is derived, not stored - <code>pen = (x, y - 2)</code>, <code>plate = (x - 8, y - 6)</code> sized <code>(w + 16, 20)</code>. Parser <code>legaia_ui_formats::screen_elements</code>; packet evidence on <a href="../subsystems/battle.html">battle</a>.</p>
+      <p>103 initialised records run <code>0x80076C10..0x800775B8</code>; index 129 would be the steal table, and the placement shape stops at 103 (every coordinate within &plusmn;416). A record stores a content box, and the frame around it is computed from it: <code>pen = (x, y - 2)</code>, <code>plate = (x - 8, y - 6)</code> sized <code>(w + 16, 20)</code>. Parser <code>legaia_ui_formats::screen_elements</code>; packet evidence on <a href="../subsystems/battle.html">battle</a>.</p>
     </div>
   </details>
 </section>
@@ -267,7 +267,7 @@
   <table>
     <thead><tr><th>Address</th><th>Type</th><th>Purpose</th></tr></thead>
     <tbody>
-      <tr><td><code>0x8007B83C</code></td><td>u16</td><td><strong>Next game-mode index</strong>, the master mode selector: <code>0x02</code>/<code>0x03</code> field INIT/MAIN, <code>0x14</code>/<code>0x15</code> battle, <code>0x16</code>/<code>0x17</code> the menu and title (<code>CARD</code>), <code>0x1A</code> STR FMV. The front end writes it six times on the way from the logo to the field, each store in the handler that hands off.</td></tr>
+      <tr><td><code>0x8007B83C</code></td><td>u16</td><td><strong>Next game-mode index</strong>, the master mode selector: <code>0x02</code>/<code>0x03</code> field INIT/MAIN, <code>0x14</code>/<code>0x15</code> battle, <code>0x16</code>/<code>0x17</code> the menu and title (<code>CARD</code>), <code>0x1A</code> STR FMV. The front end writes it six times on the way from the logo to the field, each store in the handler that ends the current mode.</td></tr>
       <tr><td><code>0x8007B850</code></td><td>u32</td><td>Per-frame held button mask, packed (face/shoulder byte in bits 0-7, d-pad/system byte in bits 8-15).</td></tr>
       <tr><td><code>0x8007B868</code></td><td>u32</td><td>Dev/dual-mode gate (retail <code>0</code>); the developer screens it gates are unreachable on a retail disc.</td></tr>
       <tr><td><code>0x8007B874</code></td><td>u32</td><td>Newly-pressed edge mask, <code>held &amp; ~prev</code> - what most menus test.</td></tr>
@@ -285,7 +285,7 @@
   </table>
   </div>
   <details class="disclosure" id="debug-flags">
-    <summary id="build-mode"><code>0x8007B8C2</code> - the build-mode selector</summary>
+    <summary id="build-mode">Build-mode selector at <code>0x8007B8C2</code></summary>
     <div class="disclosure-body">
       <p>Every one of its 40 read sites splits the same way: <strong>non-zero</strong> opens assets by PROT-TOC index through the in-RAM table; <strong>zero</strong> opens by filename through <code>FUN_800608F0</code>, whose whole body is <code>break 0x103</code> - a PsyQ dev-station host trap retail hardware cannot service. <code>main()</code> writes the halfword once at cold boot:</p>
 <pre><code>80015f00  jal  0x8003F084      ; two-instruction leaf: returns 1
@@ -374,7 +374,7 @@
 
 <section class="doc-section" id="resident">
   <h2>Resident buffers</h2>
-  <p>The 34 KB between the heap and the overlay base are fixed buffers that survive every mode change - which is why an overlay can hand data to its successor here.</p>
+  <p>The 34 KB between the heap and the overlay base are fixed buffers that no mode change overwrites, so one overlay can leave data here for the next.</p>
   <div class="table-wrap">
   <table>
     <thead><tr><th>Address</th><th>Type</th><th>Purpose</th></tr></thead>
@@ -395,7 +395,7 @@
 
 <section class="doc-section" id="overlays">
   <h2>Overlay slot A (<code>0x801CE818</code>)</h2>
-  <p>The per-mode code window. Every image links at <code>0x801CE818</code>, each mode's INIT handler streams its PROT entry in, and only one is resident - the same address is a dialog routine in the field and the battle state machine in battle. The pause menu replaces the field overlay at the same base.</p>
+  <p>Slot A holds the code of the current game mode. Every image links at <code>0x801CE818</code>, each mode's INIT handler streams its PROT entry in, and only one is resident at a time, so the same address is a dialog routine in the field and the battle state machine in battle. The pause menu replaces the field overlay at the same base.</p>
   <div class="table-wrap">
   <table>
     <thead><tr><th>PROT</th><th>Ends at</th><th>Image</th><th>Loaded by</th></tr></thead>
@@ -433,7 +433,7 @@
     <thead><tr><th>Address</th><th>Type</th><th>Purpose</th></tr></thead>
     <tbody>
       <tr><td><code>0x801CED44</code></td><td>u32[]</td><td>Battle action-SM jump table, indexed by <code>ctx[+0x07]</code> (<a href="../subsystems/battle-action.html">battle action</a>).</td></tr>
-      <tr><td><code>0x801F6950</code></td><td>u32</td><td>Overlay PRNG state - its draws never perturb the SCUS <code>rand()</code> stream.</td></tr>
+      <tr><td><code>0x801F6950</code></td><td>u32</td><td>Overlay PRNG state - its draws do not advance the SCUS <code>rand()</code> stream.</td></tr>
       <tr><td><code>0x801F6980</code></td><td>u8[8]</td><td>Multi-cast value-readout window; PROT 0915 writes it from slot B, reaching down into the battle image.</td></tr>
       <tr><td><code>0x801F6990</code></td><td>u32[16]</td><td>The arts queue-builder's per-token marks (accepted starter, Super tail-replace).</td></tr>
     </tbody>
@@ -504,7 +504,7 @@
   </table>
   <p><code>0x801FD000..0x801FE000</code> is therefore free, which is why the disc patcher parks injected code there (<a href="../tooling/randomizer-internals.html#conkram-freeze-fix">randomizer</a>).</p>
   <p>No code on the disc builds an address from <code>0x801FA9D8</code> up; the stack top comes from a data word.</p>
-  <p>The loader reads exactly as many sectors as the PROT table of contents gives, so a larger PROT 0900 / 0901 would carry its extra bytes into this space on every field load, and they would stay until power-off. The catch is that those two entries have no spare room on the disc, so growing them means moving every later PROT entry, which a same-size patch cannot do.</p>
+  <p>The loader reads exactly as many sectors as the PROT table of contents gives, so a larger PROT 0900 / 0901 would carry its extra bytes into this space on every field load, and they would stay until power-off. Those two entries have no spare room on the disc, however, so growing them means moving every later PROT entry, which a same-size patch cannot do.</p>
   <p>In the same way, while the field or menu overlay is loaded, the range <code>0x801F3818..0x801F69D7</code> only holds leftovers from whichever image last used it.</p>
 </section>
 
@@ -535,7 +535,7 @@
 </section>
 
 <section class="doc-section" id="how-we-know">
-  <h2>How we know</h2>
+  <h2>Evidence for the map</h2>
   <p>Ghidra's reference manager does not resolve MIPS <code>lui</code>+<code>addiu</code> pairs or <code>gp</code>-relative stores, so most rows were pinned by a writer hunt (<a href="../tooling/ghidra.html#decompiler-artifacts">Ghidra tooling</a>), a save-state diff, or a cheat code that names the cell. The region boundaries come from the executable's header and the overlays' own call graphs.</p>
   <div class="table-wrap">
   <table>
