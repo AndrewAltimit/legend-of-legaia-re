@@ -18,9 +18,9 @@ table at `0x801F8968`
 This page also documents that pool and the prim dispatcher, because the
 animated draw passes through both.
 
-Not a coastline wireframe and not a vertex pool. Both readings treated
-the entries as geometry and are falsified; see
-[Falsified readings](#falsified-hypotheses).
+Two earlier readings, a coastline wireframe and a vertex pool, took the
+entries for geometry. Both are disproved; see [Superseded
+readings](#superseded-readings).
 
 ## At a glance
 
@@ -135,8 +135,8 @@ use the names on this page.
 +...    trailer (8 bytes)                 ; always 8 zero bytes
 ```
 
-Body size is always `8 + part_count * frame_count * 8 + 8`. The law fits
-every body in all three kingdoms, and every trailer is eight zero bytes
+Body size is always `8 + part_count * frame_count * 8 + 8`. This size holds
+for every body in all three kingdoms, and every trailer is eight zero bytes
 (47 of 47 bodies). The pose reader computes the frame-major index at
 `0x8001BAC0..0x8001BAEC`: `frame = (i16)actor[+0x68] >> 4`,
 `entry0 = rec + 8 + frame*part_count*8`, then `+8` per part.
@@ -376,12 +376,12 @@ actor[+0x4C] = rec;  actor[+0x68] = 0;  actor[+0x56] = 1;
 The missing `+4` in `bank + id*4` makes the id 1-based: id `1` reads
 `offsets[0]`.
 
-`_DAT_8007B888` has exactly **six** references across SCUS and every
-extracted overlay (`scripts/ghidra-analysis/find-gp-relative-refs.py --va
-0x8007b888`): the case-5 store `0x8001F3A8`, a reset in `FUN_8002541C`
-(`0x800254E8`), the `FUN_800204F8` read (`0x8002055C`), and three reads in
-the Baka Fighter overlay (PROT 0976). No world-map overlay reads it, and
-`FUN_80043390` never receives it.
+`_DAT_8007B888` has **six** references across SCUS and every extracted overlay
+(`scripts/ghidra-analysis/find-gp-relative-refs.py --va 0x8007b888`): the
+case-5 store `0x8001F3A8`, a reset in `FUN_8002541C` (`0x800254E8`), the
+`FUN_800204F8` read (`0x8002055C`), and three reads in the Baka Fighter
+overlay (PROT 0976). No world-map overlay reads it, and `FUN_80043390` never
+receives it.
 
 ### Live `map01` actor list (slot 4 in use)
 
@@ -507,7 +507,7 @@ if (fade_flags != 0) {
 }
 ```
 
-The two inner `if`s are sequential, so `0x20000000` wins when both are set.
+The two inner `if`s are sequential, so `0x20000000` takes precedence when both are set.
 
 | `fade_flags` | `cmd_flags` bits | Bank offset | Effect |
 |---|---|---:|---|
@@ -914,7 +914,9 @@ loader `FUN_800520F0` issues disc indices `0x369` / `0x36A`, which are
 extraction 871 / 872 (`etmd` / `vdf`), and installs the latter through
 `FUN_8001FBCC`; it does not load the character pack.
 
-## Falsified hypotheses
+<a id="falsified-hypotheses"></a>
+
+## Superseded readings
 
 Both readings treat the 8 bytes as geometry. They are a transform, so no
 projection of them matches anything. Full reasoning:
@@ -929,8 +931,8 @@ projection of them matches anything. Full reasoning:
   every frame.
 
 Any `i16`-pair view of an entry (the old "span" columns, the `attr`
-statistics, the "vertical pillars" in an `xy` plot) straddles the packed
-fields and measures nothing.
+statistics, the "vertical pillars" in an `xy` plot) crosses the packed fields'
+boundaries, so its numbers have no meaning.
 
 ## Tooling
 
@@ -939,7 +941,7 @@ fields and measures nothing.
 | `asset kingdom-slot <PROT>.BIN --slot 4` | Per-body inventory (parts / frames / rate / flags). `--out` writes the decoded payload. |
 | `asset player-anm <PROT>.BIN --desc-count 7` | The generic ANM detector; reports a kingdom bundle like any scene's type-`0x05` section. |
 | `legaia_scene_formats::world_map_overlay::{parse, Slot4Body, Slot4Transform, translation_path_segments}` | Rust API. `Slot4Record::transform()` decodes one entry; `translation_path_segments` emits each part's translation path across the clip. |
-| `legaia_scene_formats::world_map_overlay::{top_down_lines, wireframe_segments_3d, record_points, body_axis_range}` | Raw `i16`-pair byte views. Byte-inspection aids only, never geometry. |
+| `legaia_scene_formats::world_map_overlay::{top_down_lines, wireframe_segments_3d, record_points, body_axis_range}` | Raw `i16`-pair byte views. For inspecting bytes; they do not show geometry. |
 | `asset slot4-png --input <PROT>.BIN --out <png>` | PNG renderer over those byte views. `--style row\|col\|pairs\|grid\|points`, `--axes xz\|xy\|zy`, `--only-body N`, `--from-raw <bin>`. |
 | `scripts/pcsx-redux/autorun_dump_slot4.lua` (via `run_probe.sh`) | Loads a save state, dumps the live slot-4 RAM region, quits. |
 | `scripts/pcsx-redux/autorun_dump_full_ram.lua` / `autorun_dump_full_ram_hold.lua` | Full 2 MiB main-RAM dump; the `_hold` variant drives the warp first. |
