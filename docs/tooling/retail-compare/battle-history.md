@@ -98,8 +98,9 @@ pass therefore draws the sphere on the trio that the pass before decoded:
 `cort_guilty_cross_mid_cast`'s RAM holds the sphere node's `+0x14` at `(6, -424, 827)` beside
 Cort's trio `(4, -423, 829)`. When Cort's clip is set, the sphere is put on the pair that his clip
 held one pass's cursor advance earlier (`World::settle_mystic_shield_a_pass_back`). On the same
-pair as Cort it was one pass ahead of retail's, and its scrolled texture was smeared across the
-frame in rows.
+pair as Cort it was one pass ahead of retail's, and its scrolled texture was
+smeared across the frame in rows. `cort_guilty_cross_mid_cast`,
+`battle_chitei2_cort_guilty_cross_mid_cast` and `cort_mystic_circle_mid_cast` read `image` `1.000`.
 
 ### Downed party members
 

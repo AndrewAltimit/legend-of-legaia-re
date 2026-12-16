@@ -88,7 +88,11 @@ started.
   `play-window` reads both as `LEGAIA_BATTLE_STAGE=variant,keep`). In a battle capture the player
   actor is no longer the field walker whose tile names them, so both come from the region reader.
   The keep byte matters in nilboa's Thunder Ravine region, which keeps the backdrop shell's object
-  1, the horizon mist ribbon. The map id `0x80084540`, to which the variant is added, is set too
+  1, the horizon mist ribbon.
+  The ribbon's angle `0x800891D2` is set too (`LEGAIA_BATTLE_BACKDROP_YAW`), less half of each of
+  the display lag's two passes' own steps (`RetailBattle::displayed_backdrop_slot_1_yaw`). By the
+  history's single step `battle_korb2_aluru_cannon_mid_cast`'s mist band was two units off
+  (`.9629`; `.9995` with the passes' own). The map id `0x80084540`, to which the variant is added, is set too
   (`World::seed_battle_map_define`, the third `LEGAIA_BATTLE_STAGE` field), because a fight start
   can point it away from the current scene. The Muscle Dome captures are in `koin1` with the word
   at `0x4C6`, the arena data file, so the stage is the arena backdrop (extraction 1225) and not a
@@ -121,6 +125,8 @@ that rolled again would use the other order half the time and score the roll ins
 - The scene's MAN row is matched on the capture's ids as authored, and failing
   that as the rebuild would leave them (`seat_pin::rebuilt_order`), so a
   capture that holds the rolled order still enters through its row.
+
+<a id="the-stream-at-the-entry"></a>
 
 ## Random stream at the entry
 
@@ -249,7 +255,7 @@ halves read all three:
   aim at the capture's target while that member stands (`BattleDrive::steer`). If that misses too,
   the child uses the default step, first unaimed and then aimed. Only a missed gate is run this
   way, because aiming every turn from the start lets an earlier turn than retail's meet the gate,
-  which lowered `battle_jou_gola_gola_v3_strike`'s camera from `1.000` to `.873`.
+  which lowered `battle_jou_gola_gola_v3_strike`'s camera from `1.000` to `.873` (`.127`).
 - **Target, in the search.** The headless search uses the same aim once no stream reached the
   phase on the targets the replay picked itself (`RetailBattle::strike_aim_steer`,
   `ActionSteer::strike_aim`). `battle_balden_verial_strike`'s replay aimed at Gala where retail's

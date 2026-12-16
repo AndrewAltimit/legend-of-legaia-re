@@ -98,7 +98,7 @@ ring, two slots down for the display lag, when the ring holds the clip that the 
 | a running fight | nobody by default | the replayed rounds set the headings |
 | the same, turn already taken | [combatants with a finished turn](battle-walks.md#combatants-that-had-already-acted) | they sit the replayed round out, so nothing restores the heading |
 | the same, the action's target | only until the first strike lands | the hit turns it onto the attacker (`0x801EEC34..0x801EECBC`), and the replay makes that turn itself |
-| a [replayed cast](battle-casts.md#replayed-casts) | each placed combatant except the caster and the cast's targets (the target byte's seat, or its whole side for `8` / `9`) | it is dispatched at the fight's first prompt with no earlier round; `0x28` recomputes the caster's heading from the target bearing |
+| a [replayed cast](battle-casts.md#replayed-casts) | each placed combatant except the caster and any target (the target byte's seat, or its whole side for `8` / `9`) that the cast has already put on a reaction clip | it is dispatched at the fight's first prompt with no earlier round; `0x28` recomputes the caster's heading alone, from the target bearing (`0x801E4334..0x801E43A4`) |
 
 - **When a hit turns the target.** The turn is part of the melee kernel `FUN_801EC3E4`, which the
   anim tick's hit event calls partway into the swing (SCUS `0x800478A0`), not of the swing's
@@ -118,8 +118,10 @@ ring, two slots down for the display lag, when the ring holds the clip that the 
   way and `.909` without.
 
 - **Casts.** With the rule `theeder_summon_mid_cast` reads `.867` (`.857` without) and
-  `orb_summon_mid_cast` `1.0` (`.995`). It lowers `shiny_refactor_gimard_levelup`'s `camera` by a
-  step if it also covers the cast's target, which the cast has turned.
+  `orb_summon_mid_cast` `1.0` (`.995`). It lowers `shiny_refactor_gimard_levelup`'s `camera` by a step
+  if it also covers a target that the cast has turned. A target still idling in the RAM has not been
+  turned: `flute_lippian_midcast` and `flute_spikefish_midcast` hold the Gobu Gobu on `2138` and
+  `2136`, where a fresh seat has `0x800` and draws the whole body a few degrees round.
 
 ### Colours and tints
 
@@ -191,7 +193,8 @@ glides in four cases:
   the previous action, which the replay reached on its own history, so the child also names their
   contents (`LEGAIA_SEAT_HUD_CLOSE`, `World::seat_battle_hud_close`): the finished actor
   `ctx[+0x13]`, still set through the next actor's `0x0A`, and the bar's member `ctx[+0x20]`.
-  Three `*_pre_*` monster-cast states get their bottom rows from it. The two Slippery states,
+  Three `*_pre_*` monster-cast states get their
+  bottom rows from it (`noaru_barra_v2_pre_multi_cutter`). The two Slippery states,
   whose replay ends on the same Spirit turn as retail, gain theirs from the game-side close alone.
 - **The combo cluster leaving.** The `0x51` close sends the cluster's anchor (record 80) from
   `(168, 168)` back to `(328, 168)`, and the readout pass `FUN_801E805C` draws the cluster there
@@ -199,7 +202,9 @@ glides in four cases:
   `ctx[+0x273]` of one, `HIT` / `TOTAL` otherwise, over the value `DAT_8007BD14`. The glide
   outlives the action, so the next actor's `0x0A` still shows the label leaving at the right edge,
   and a replay that starts on that actor never counted the hits. The child names them
-  (`LEGAIA_SEAT_COMBO_CLOSE=hits:total`) and uses the glide's elapsed.
+  (`LEGAIA_SEAT_COMBO_CLOSE=hits:total`) and
+  uses the glide's elapsed. `deene_ironman_pre_jagged_earth`, `taiku_thermo_pre_void_accessories`
+  and `chitei2_kemaro_v2_pre_lava_breath` read `1.000`.
 
 ### Records that finished inside the display lag
 
@@ -256,8 +261,9 @@ these widgets:
   plaques ended at `13`, both tables draw them at rest, and the weight is `0x500` (twenty vsyncs:
   the `13`, its step-`3` finishing pass and the step-`4` pass in which the state was saved). The
   weight less the display lag is the rise's age on screen, and a weight at its ceiling sets
-  nothing. The replay's own plaques have finished by then, because its `0x3D` waits out a longer
-  idle than retail's.
+  nothing. The replay's own plaques have finished by then, because its `0x3D` waits out a longer idle
+  than retail's. `battle_jou_spoon_v3_hyper_heal_mid_cast` reads `.996` and
+  `battle_bubu2_wailing_bird_power_up_mid_cast` `1.000`.
 
 ### Roster panels and the Spirit gauge
 
