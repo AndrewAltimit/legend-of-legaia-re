@@ -416,8 +416,9 @@ differences; steps are the paired passes off retail's step):
 | Enemy casts (`163`) | `+.097`, `1` | `1729` | `-.070`, `5` | `1724` | `1737` |
 | Battle end (`12`) | Garmel's holds `.990`, ropeway's `1.000` | `135` | both `1.000` | `115` | `141` |
 
-Neither is a default. The films that fall are single passes at a step edge, where another fitted
-term's error decides. The largest is the shadow price: `10.5` hblanks a body where the ring build
+Neither is a default. The falling films read pass by pass (eight of them) turn on prices beside a
+step edge, one pass in Nighto's strike and Noa's Chain, where the rest of the fitted line decides.
+Its largest misprice is the shadow: `10.5` hblanks a body where the ring build
 costs `3.6`, standing in for each body's draw, decode and ticks. It reads Gizam's, Gilium's and Neo
 Grude's many-body frames `4` to `8` over retail, where the
 [grounded table](frame-cost-grounded.md#the-grounded-table) reads them `2` to `5` under. Maximum
