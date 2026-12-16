@@ -272,3 +272,110 @@ That door holds mode `2` for `241` vsyncs, and for `286` with the pause menu ope
 the way ([first door after a menu](bgm-swap.md#first-door-after-a-menu)). A Door of Light used
 from `kor` after a menu starts its ramp `48` vsyncs into mode `2`, where a walked door starts it
 on the third.
+
+## Sound effects
+
+### Cutscene banks in slot 6
+
+`vozz`'s Genesis Tree touch `P1[7]` requests `3103` (`36 01 80 1F 0C` at `+0x5B`) and pushes
+`0x211`, a category-`3` row of `vozz`'s record 0. The retail states from
+`vozz_tree_vahn_touch_box` on play its two voices out of VAB slot 6 (voice records 22 and 23,
+`+0x18 = 6`, latch `1`). `map01`'s story-cutscene arms request `3001` ahead of each spawn, and
+each tears it down before its scene change. The rule is [side-band bank in slot
+6](sfx.md#a-slot-6-side-band-bank-takes-every-cue).
+
+### Knockdown cues under Theeder
+
+The three monsters struck by Theeder each ring the sustained cue `0x27A` from their knockdown. The
+recording was frame-stepped from `theeder_summon_mid_cast` with every seat's anim bytes and the
+drainer's latch logged (`scripts/mednafen/drive-timeline.py --seats-out`), in vsyncs from the
+state:
+
+| Vsync | Event |
+|---|---|
+| `+881`, `+890`, `+917` | the three monsters commit their knockdown `4`; each rings the cue `36` vsyncs in |
+| `+918` | seat 3's cue keys, and `gp+0x40C` reads `0x27A` with one voice held |
+| `+926` | seat 5's push is a held repeat and is dropped |
+| `+941` | seat 3's hand-off to idle (`+0x1DB` `4`, staged `0`) writes `-1` and releases the voice |
+| `+953` | seat 4's push keys again |
+| `+977` | seat 4's own hand-off releases that |
+
+On its own steps the engine keys three `0x27A` where retail keys two. The [release
+rule](sfx.md#a-hit-reactions-commits-release-the-run-too) is the same and the pacing differs. The
+three hits land a constant `6` ticks off retail's and each knockdown rings its cue `36` vsyncs in
+on both sides, but the flinches run `99`, `100` and `102` ticks against retail's `98`, `99` and
+`98`. Retail's seat 4 commits its knockdown on the vsync before seat 3's cue drains (`+917`
+against `+918`), so its teardown finds nothing held. The engine's commits three ticks after and
+tears the cue down. Driven on the recording's own steps (`LEGAIA_CAST_STEP_TRACK`), the flinch
+ends do not move.
+
+### Slot 2 and slot 6 captures
+
+Two probes of
+[`autorun_w5b_field_watch.lua`](../../../scripts/pcsx-redux/autorun_w5b_field_watch.lua) watch the
+latch `0x8007BAFC` for writes, exec-break the VAB loader `FUN_8001FC00` (`a0` raw PROT index, `a1`
+slot), the closer `FUN_8001FF58`, the mode initialiser `FUN_8001DCF8` and the warp `FUN_80025980`,
+and sample both enable bytes every vsync. The rule they support is [residency of slots 2 and
+6](sfx.md#residency-of-slots-2-and-6).
+
+**Field to battle to field** (`retona_field_card_boot`, the step counter `0x8007B5FC` poked to
+`1`, a Cross cadence through the fight):
+
+| vsync | event |
+|---|---|
+| 174 | `FUN_8001DCF8(0x0A)` - the encounter transition; latch still `1` |
+| 444 | `FUN_8001DCF8(0x0C)` with the mode word `0x14`: closes `6` (`0x8001DFB4`) and `3` (`0x8001DFBC`), latch `-> 0` at `0x8001DFC0`; slot 6's enable drops |
+| 638, 674 | the battle scene loader (`ra 0x8005241C`) loads raw `0x367` (PROT 0869) into slot `2`, twice; slot 2 enabled at 675 |
+| 3853 | raw `0x37B` (PROT 0889) into slot `11` at results, closed again at 3886 |
+| 4252 | the field init closes `2`, `7`, `8`, `11` (`0x801D68A4..0x801D68BC`); slot 2's enable drops |
+| 4379 | the field init loads raw `0x36E` (PROT 0876) into slot `6` (`ra 0x801D7034`), latch `-> 1` at `0x801D7028`; slot 6 enabled at 4437 |
+
+**Field to minigame** (`baka_fighter_entry_pretransition`; that state's resident SCUS carries the
+new-game starting-bag seed, a patch site outside every audio path):
+
+1. The warp `FUN_80025980` (`ra 0x800161A4`) clears the latch at `0x800259A4` and closes nothing.
+2. `FUN_8001DCF8(0x0C)` runs from the minigame overlay (`ra 0x801CF05C`) with the mode word
+   `0x18`. Its close-and-clear arm requires the mode word to read `0x14`
+   (`0x8001DF74..0x8001DF80`), so it does **not** run.
+3. The overlay loads PROT 0869 into slot `2` (`0x801CF250` / `0x801CF288`).
+
+From vsync 381 on, slots 2 **and** 6 are both enabled over the one region: slot 6's header is PROT
+0876's and the samples under it are PROT 0869's.
+
+**Muscle Dome hub** (`minigame_muscle_dome`, a retail mednafen state at mode `0x19`): latch `0`,
+slot 2 **closed**, slot 6 **open**, and the shared header at `0x8008D708` is PROT 0876's (`pBAV`,
+total size `0x2C090`, the same header bytes as the field state `s3_rimelm_freeroam`). The hub's
+region holds the field bank intact and no class-2 bank.
+
+**Muscle Dome round.**
+[`run_w3a_captures.sh dome`](../../../scripts/pcsx-redux/run_w3a_captures.sh) starts from
+`baka_fighter_entry_pretransition`, changes the warp's `u16` sub-id `0x8007BA34` from `4` to `5`
+so the mode-24 init streams the arena (PROT 0977) and not the Baka overlay, and drives a Cross
+cadence into a round:
+
+| vsync | event |
+|---|---|
+| 140 | the warp `FUN_80025980` clears the latch at `0x800259A4` |
+| 347 | the hub runs (mode `0x19`): slot 2 closed, slot 6 open, header at `0x8008D708` PROT 0876's |
+| 933 | `FUN_8001DCF8(0x0C)` from `0x80055D64` with the mode word `0x14`: closes `6` (`0x8001DFB4`) and `3` (`0x8001DFBC`); slot 6's enable drops |
+| 1095, 1131 | the battle scene loader (`ra 0x800523B4`, `0x8005241C`) loads raw `0x367` (PROT 0869) into slot `2`; slot 2 enabled at 1132 |
+
+In the round the shared header is PROT 0869's (`pBAV`, total size `0x2FB00`), so the class-2 bank
+replaces the field bank.
+
+### Side-band cue after Caruban
+
+`rikuroa`'s entry script, with flag `0x289` up after the Caruban fight, requests side-band `2012`,
+starts track `2025` and spawns P2[50]. That record shatters Caruban and rings cue `0x20D`, a
+side-band one-shot whose sample ends on an end flag with no repeat. The track loads a few frames
+after it and, in the port, overwrites the bank. A voice left on the old span would read the new track's instruments, and a looped one would
+sound as a horn over the scene, so the port moves such voices
+[with their bank](sfx.md#voices-on-a-moved-bank). Pinned by
+`engine-session/tests/rikuroa_caruban_aftermath_audio_disc.rs`.
+
+### Rumble in `rayman`
+
+`rayman`'s collapse scenes (`P2[7]`, `P2[19]`) start parts with [looping
+emitters](loading.md#ending-a-scripted-loop): the rumble, cue `0x3E` on voices 16..17, and a
+runtime cue on voice 19. They loop while the record's flags are up (`0x5A0` / `0x5A1` for the
+rumble) and halt once it clears them.
