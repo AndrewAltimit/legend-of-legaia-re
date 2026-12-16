@@ -163,3 +163,25 @@ table leaves out, so the PCSX-Redux films keep the fitted line ([priced unit by 
 The cues' one-vsync-early stretch from the `0x1F` strike on is the frame step's: on Mednafen's own steps
 (`cast_steps`) it keys on retail's vsync, while the `0x1E` strike's cues stay two vsyncs late on either
 clock. Grade `capture`.
+
+## The ME reader on the console's clock
+
+The battle frame clock prices an art commit's `"ME"` decode (`FUN_8002B28C`) by the battle CD timing (`frame_clock::me_decode_steps_work`). On PCSX-Redux's it is `2.275` cycles an instruction, the retail interpreter's clock over every `readef.DAT` entry and within `2%` of seven breakpoint-traced calls in the battle-end films. On a console's and Mednafen's it is `1.165` (`ME_DECODE_CONSOLE_CYCLES_PER_STEP_MILLI`), and the results sequencer's two heavy-pass terms are not priced there.
+
+The two emulators part on the CPU, not on the CD, the DMA or the interrupts. PCSX-Redux's interpreter charges two cycles an instruction and one a data access whatever the region. Mednafen (`1.29.0`, `psx/cpu.cpp`, `psx/psx.cpp`) runs code out of the R3000's 4 KiB instruction cache at one cycle an issued instruction, charges a line fill on a miss, overlaps a main-RAM load with the instructions after it until one reads its register, and charges nothing for a scratchpad load or a store. The reader's loop fits in the cache and its codec works out of the scratchpad, so it runs near one cycle an instruction there.
+
+The retail interpreter's console clock (`psx_retail_exec::console_clock`) follows that model; over every `readef.DAT` entry it reads the reader at `1.153` to `1.186` cycles an instruction (`retail-exec`'s `the_archive_reader_costs_its_console_cycles`).
+
+The Mednafen recordings of the victory load-hold measurement (`evil_medallion_rage_battle` and `player_steal_skeleton_pre` played to the battle's end, the frame-cost ring per frame) show a decode pass as the commit frame's cost over the steady frames around it:
+
+| Recording, vsync | Stream | Instructions | Commit / around | Over | At `1.165` |
+|---|---|---|---|---|---|
+| Rage, `9098` | `0x22` | `171779` | `716` / `612` | `104` | `93` |
+| steal, `128936` | `0x19` | `115377` | `484` / `410` | `73` | `62` |
+| steal, `129047` | `0x19` | `115377` | `496` / `402` | `94` | `62` |
+| steal, `128967` | `0x27` | `111462` | `541` / `431` | `110` | `60` |
+| steal, `129078` | `0x27` | `111462` | `543` / `445` | `98` | `60` |
+
+Every pass sits over the modelled decode, by `11` to `50` hblanks, and the decode is not what parts them. Seated in the interpreter, Rage's commit pass costs `709` hblanks on the console clock with its interrupts in, against the `716` recorded: the longer pass reaches one more vertical blank, eighteen hblanks on Mednafen. The steal's first `0x19` commit issues a shout and costs `441` there against the `484` recorded, the clip's polls opening inside it; its first `0x27` runs under those polls whole, `411` against `541` ([the console's clock](#the-consoles-clock)). Grade `capture` for the passes, the emulator's source for the model.
+
+A shout's commands load its own pass from its seek's end, and the port times them there. No console has been timed ([its frame cost](../../reference/open-rev-eng-threads.md#a-real-consoles-frame-cost)): on hardware the rate is Mednafen's model of the cache.

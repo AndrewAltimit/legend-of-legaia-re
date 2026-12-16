@@ -71,6 +71,13 @@ once is the cheapest place to look for a claim that is still wrong. The list
 stays short: an older correction leaves it and keeps its row in the
 [settled](re-settled-threads.md) or [falsified](re-do-not-re-walk.md) register.
 
+- **Theeder's score lost one calc; no note was late on its own.** Three held
+  notes on one tone read `151`, `91` and `69` vsyncs old, and no lost calc shortens
+  a gap between two notes. The ages were read off the voices' places in a looped
+  tone: two of the three were keyed together `813` vsyncs back and had looped. One
+  lost calc between them and the next note puts all nine held voices on the
+  state's samples
+  ([settled](re-settled-threads/audio.md#what-keyed-theeders-held-notes-apart)).
 - **A cutscene's cut frame was short on its length, not its price.** `conc2`
   `P2[12]`'s camera cut read as a view priced ten hblanks low in its decoration
   and ground passes. Those passes price to retail's; the frame is `522` hblanks
@@ -118,12 +125,6 @@ stays short: an older correction leaves it and keeps its row in the
   stores (`0x801E66EC`, `0x801E6740`, `0x801E6760`) are `ctx[+0x13]` stores. A
   search for `0x13(` offsets missed them and read the leader as the poser
   ([settled](re-settled-threads/battle/actions.md#battle-end---the-results-sequencers-timeline-and-who-strikes-the-pose)).
-- **Worn gear teaches a summon, and the port never ran it.** The stat aggregator's
-  grant and revoke scans were documented and tagged, but no code wrote the spell
-  list: a Talisman taught nothing and a final-form Ra-Seru no Meta, Terra or Ozma.
-  Running `FUN_80042558` off the disc against the port showed it, and the same
-  instrument showed level-ups never rolling their stat spread
-  ([method](../tooling/retail-kernel-differential.md)).
 
 ## Field / locomotion
 
@@ -188,9 +189,7 @@ Most live hunts in this area are about pacing rather than law: the port's battle
 | What does a real console's frame cost read? | partial (measured) | The GPU half is modelled with no free constant and the CD half is PCSX-Redux's response time; on Mednafen's CPU model with the GTE's latency in, a battle pass costs `.93` of PCSX-Redux's cycles. Grade `capture`. | A real console's frame ring in a full party's strike and a cast's voice ([write-up](#a-real-consoles-frame-cost)). |
 | What is left of the battle camera against retail? | open (narrowed to sub-unit rows) | On retail's steps and words the strike and arts films hold `0.00` and `0.01` px, the enemy casts `0.001` and the Seru `0.021`; no film is over `0.4` px. Plain runs part on pacing. Grade `disassembly` + `capture`. | `s86`'s focus, `4` units, against a RAM read of the pass ([write-up](#the-battle-camera-against-retail)). |
 | What holds Seru arms low on every film seat? | open (narrowed) | Ozma's arms 8 and 9, Theeder's first sweep frame and Viguro's arm 12 hold retail's objects in retail's places, and what is left is ribbon and ray edges or the frame pairing. Zenoir's arm-7 rays and arm-8 focus are settled. Freed's arms 8 and 9 are settled (the ring nodes' scale goes over their shards). Slippery's arm 10 is the recording emulator's line rasteriser. Kemaro's spear leaves its jaws a pass before retail's. Grade `disassembly` + `capture`. | A part recording of Kemaro's arm 13 ([write-up](#seru-arms-low-on-retails-steps)). |
-| What step do a summon's opening states run on Mednafen? | open (narrowed to Theeder's close-up tail) | The interpreter reads Mednafen's `0x34` CPU words to a few hblanks, and the census links retail's counts under the flash once the state's place in `0x34` is read off the caster's clip. Census-priced on the console clock (the default), the opening runs retail's steps on Nighto and Swordie; Theeder's flash falls to step `2` thirty vsyncs early, its close-up tail short by the `summon.dat` read's sectors and the slot's last pass. Grade `capture`. | What the slot's last pass costs retail, which differs between the two slots ([write-up](#a-summons-opening-on-mednafen)). |
-| What does the `"ME"` reader cost on a console's timing? | partial (rate modelled) | On PCSX-Redux the reader runs `2.275` cycles an instruction; on a console's and Mednafen's timing it runs out of the instruction cache at `1.165`, the retail interpreter's console clock (Mednafen's cache and load model) over every `readef.DAT` entry. A commit pass over that decode is one more blank, or its own shout's polls. Grade `capture`. | A real console's commit pass ([write-up](#the-me-readers-rate-on-a-consoles-timing)). |
-| Which floors place most battle effects' corners? | partial (the read-back closed; a camera-relative node's packets unread) | The node chain's `RTPT` pixels are retail's for the sprite arm's quads and for the ring builder's rings near and far: `443` of `448` ray corners in a RAM image of Theeder's arm 9 stand on them. The window hands the stage those eye points, and the float read now lands on the same pixels, so no film parts on the read-back. Grade `disassembly` + `capture`. | A RAM image of a camera-relative (`0x780`) node against the chain's partial rotation and `0x6000` scale ([write-up](#the-floors-of-a-battle-effects-corners)). |
+| What step do a summon's opening states run on Mednafen? | mostly resolved (retail's frames accounted for; the port's price is short on Theeder) | The interpreter reads Mednafen's `0x34` CPU words to a few hblanks, and the census links retail's counts under the flash. Census-priced on the console clock (the default), the opening runs retail's steps on Nighto and Swordie. Theeder's close-up tail is work, the `summon.dat` read's sectors and, on its last pass, one more vertical blank; the port prices neither and its flash falls to step `2` early. Grade `capture`. | The read's sectors and the blank they reach priced on the tail's passes, over a census that stands ten hblanks under the interpreter there ([write-up](#a-summons-opening-on-mednafen)). |
 
 ### The frame step's per-fight offset
 
@@ -265,7 +264,7 @@ Retail's table links the bodies' faces whose `NCLIP` is zero (`172` of `1042` bo
 
 The steal's ring cues are closed on Mednafen's timing. A cue keys on the first blank after its drain, and the art commit's pass carries the commit's own work beside its `"ME"` decode, so it runs three vsyncs at step `2` as retail's does: every ring cue of the steal keys on retail's vsync on the port's own clock, and its `cast` reads `.986` ([the steal's frames](../subsystems/audio/pcm-drive.md#the-steals-frames-stand-on-a-rung), [settled](re-settled-threads/battle/timing.md#threads)). Grade `capture` + `disassembly`.
 
-**Next step.** A real console's ring (`0x80084098`) with `gp+0x3A8` / `gp+0x3AC`, logged through a full party's strike and a cast's voice, decides both halves. The bodies' share is now priced on the census's linked packets ([the GPU wait on the census's packets](../subsystems/battle-stage-camera/frame-cost-gpu.md#the-gpu-wait-on-the-censuss-packets)); the stage, grid and effects are still the host's draws.
+**Next step.** A real console's ring (`0x80084098`) with `gp+0x3A8` / `gp+0x3AC`, logged through a full party's strike and a cast's voice, decides both halves; a strike with an art's commit in it also reads the [`"ME"` decode](../subsystems/battle-stage-camera/frame-cost-console.md#the-me-reader-on-the-consoles-clock). The bodies' share is now priced on the census's linked packets ([the GPU wait on the census's packets](../subsystems/battle-stage-camera/frame-cost-gpu.md#the-gpu-wait-on-the-censuss-packets)); the stage, grid and effects are still the host's draws.
 
 ### The battle camera against retail
 
@@ -340,7 +339,7 @@ With the floor lifted the run reads `1.000` and the film rises on retail's steps
 
 Ozma's body close-up (`sA0` arms 7 and 8, `.82` a pair) was the creature's quads cut along the wrong diagonal. The creature's node raises `+0x42`, which sends its objects through the table renderer, and that renderer fans each quad from its first corner as two `GT3`s on `v0`-`v3`, each in its own bucket ([a raised actor's quads](../subsystems/renderer/mesh-leaf.md#what-a-raised-0x42-draws)); the port drew them as the dispatcher's `GT4`, cut on `v1`-`v2`.
 A RAM image of the arm, drawn by `ot-soft`, reproduces retail's frame to the pixel and holds `169` of the creature's quads as such pairs, and a `--watch` on one packet finds the fan's stores (`0x80027CD8`, `0x80027E68`).
-Re-cut on both hosts, every Seru film whose creature raises `+0x42` rises and no film falls: `sA0`, `s9E` `.9987`, `s8D` `.9973`, `s8B` `.9982`, `s99` `.9914`, Thunder Needle `.9914`. Grade `disassembly` + `capture`.
+Re-cut on both hosts, every Seru film whose creature raises `+0x42` rises and no film falls: `sA0`, `s9E` `.9987`, `s8D` `.9973`, `s8B` `.9982`, `s99` (with its row's clip and shadow radius since ported) `.9998`, Thunder Needle `.9914`. Grade `disassembly` + `capture`.
 
 **Next step.** For Kemaro, a `--retail-parts` recording of arm 13: which pass first adds to the spear's node, against the port's first step of it ([where a film leaves retail's words](../tooling/cast-sequence-oracle/seru-set.md#where-a-plain-film-leaves-retails-words)).
 
@@ -390,30 +389,6 @@ Tri-Somersault's cue `0x019` stands between cursors `186` and `192` of the Somer
 
 **Next step.** The HUD an arts frame shows and the actor render's list walk are priced and opt-in, because two strike films fall with them on; what would let them on is the strikes' [per-fight offset](#the-frame-steps-per-fight-offset), not another term. The passes left after that are knife edges with no term of their own.
 
-### The ME reader's rate on a console's timing
-
-**Known.** The battle frame clock prices an art commit's `"ME"` decode (`FUN_8002B28C`) by the battle CD timing (`frame_clock::me_decode_steps_work`). On PCSX-Redux's it is `2.275` cycles an instruction, the retail interpreter's clock over every `readef.DAT` entry and within `2%` of seven breakpoint-traced calls in the battle-end films. On a console's and Mednafen's it is `1.165` (`ME_DECODE_CONSOLE_CYCLES_PER_STEP_MILLI`), and the results sequencer's two heavy-pass terms are not priced there.
-
-The two emulators part on the CPU, not on the CD, the DMA or the interrupts. PCSX-Redux's interpreter charges two cycles an instruction and one a data access whatever the region. Mednafen (`1.29.0`, `psx/cpu.cpp`, `psx/psx.cpp`) runs code out of the R3000's 4 KiB instruction cache at one cycle an issued instruction, charges a line fill on a miss, overlaps a main-RAM load with the instructions after it until one reads its register, and charges nothing for a scratchpad load or a store. The reader's loop fits in the cache and its codec works out of the scratchpad, so it runs near one cycle an instruction there.
-
-The retail interpreter's console clock (`psx_retail_exec::console_clock`) follows that model; over every `readef.DAT` entry it reads the reader at `1.153` to `1.186` cycles an instruction (`retail-exec`'s `the_archive_reader_costs_its_console_cycles`).
-
-The Mednafen recordings of the victory load-hold measurement (`evil_medallion_rage_battle` and `player_steal_skeleton_pre` played to the battle's end, the frame-cost ring per frame) show a decode pass as the commit frame's cost over the steady frames around it:
-
-| Recording, vsync | Stream | Instructions | Commit / around | Over | At `1.165` |
-|---|---|---|---|---|---|
-| Rage, `9098` | `0x22` | `171779` | `716` / `612` | `104` | `93` |
-| steal, `128936` | `0x19` | `115377` | `484` / `410` | `73` | `62` |
-| steal, `129047` | `0x19` | `115377` | `496` / `402` | `94` | `62` |
-| steal, `128967` | `0x27` | `111462` | `541` / `431` | `110` | `60` |
-| steal, `129078` | `0x27` | `111462` | `543` / `445` | `98` | `60` |
-
-Every pass sits over the modelled decode, by `11` to `50` hblanks, and the decode is not what parts them. Seated in the interpreter, Rage's commit pass costs `709` hblanks on the console clock with its interrupts in, against the `716` recorded: the longer pass reaches one more vertical blank, eighteen hblanks on Mednafen. The steal's first `0x19` commit issues a shout and costs `441` there against the `484` recorded, the clip's polls opening inside it; its first `0x27` runs under those polls whole, `411` against `541` ([the console's clock](../subsystems/battle-stage-camera/frame-cost-console.md#the-consoles-clock)). Grade `capture` for the passes, the emulator's source for the model.
-
-A shout's commands load its own pass from its seek's end, and the port times them there ([the console's clock](../subsystems/battle-stage-camera/frame-cost-console.md#the-consoles-clock)). What stays open is a real console's rate.
-
-**Next step.** A real console's commit pass, as for [its frame cost](#a-real-consoles-frame-cost).
-
 ### A summon's opening on Mednafen
 
 **Known.** Priced on a seeking drive, the side-band stage drops `-1` to `5` vsyncs past the module's arm 1 on Orb, Theeder, Nighto and Swordie, where retail drops it `-1` to `9` past ([the side-band token](../subsystems/cast-module/cast-voice.md#the-side-band-token)). Grade `capture`.
@@ -431,139 +406,25 @@ Priced on the census on the console clock (`WorldToggles::battle_summon_opening_
 Theeder's does not. Retail's close-up tail climbs `488`, `499`, `505`, `506` and `531` on its ring, which holds step `3` sixteen passes past the `531` to `16` vsyncs before `0x35`; the census prices the same passes `476..489` on the console clock (`501..509` on PCSX-Redux's), and its last dear pass is the close-up's first, so the flash falls to `2` `44` vsyncs before. The linked counts agree there (`1574` and `1351` against retail's `1591` and `1350`), so the tail's excess is work the census does not count. Grade `capture`.
 
 Most of that excess is the `summon.dat` read. A frame-stepped recording of the tail with its RAM images (`captures/film-retail/_w76-s4d/mednafen-theeder-tail/`), each frame's image seated in the interpreter (`battle-cost --frame-image --console-clock --mode irq --pad-exchange`), reads Mednafen's word to `-7..+0` hblanks on the passes with the drive paused or seeking (`2911`, `2912`, `2916`, `2922`) and `13`, `15`, `19` and `14` hblanks short on passes while the drive streams the slot's sectors (`DriveStatus 5`, `2.5` sectors a vsync): about `1.9` hblanks a sector, which the interpreter, with no drive, does not run.
-The pass the first slot's last sector lands on (`2910`, `CdlPause` issued behind it) reads `37` short, the second slot's (`2921`) `8`. The census's console price stands about `10` hblanks under the interpreter on the tail (`476..480` against `486..493`). Grade `capture`.
+The census's console price stands about `10` hblanks under the interpreter on the tail (`476..480` against `486..493`). Grade `capture`.
 
-A sector term alone would not move the step: it lifts the port's tail to about `495`, under the `512` rung, and the pass that crosses it on retail is the slot's last, whose excess differs between the two slots. Neither is priced.
+The tail's dearest pass is those sectors and one more vertical blank. Its word (`530`) stands `37` over the interpreter's `493`, where the streaming passes ahead of it stand `13` to `19` over. The recording samples every vsync: those passes are caught working on one vsync edge and waiting in `VSync` on the next, and the `530` pass is caught working on two (`23840`, `23841`). So it runs the streaming passes' `19` over, which carries it past the second edge, and a blank costs a Mednafen frame eighteen. Grade `capture`.
+
+A sector term alone would not move the step: it lifts the port's tail to about `495`, under the `512` rung and short of the second edge. The port crosses both only once the census's ten hblanks are in as well.
 
 The default ladder seed reads the same with the census pricing the opening and without it: part C reaches `35` of `35` milestones on its first attempt with no reload either way, part B `140` of `140`. The stream re-deals from the Caruban fight on, so the frames differ (the credits at `17598124` against `18041330`). Grade `capture`.
 
-The `CdlPause`'s completion is not that pass's work. The same recording carries Mednafen's pending command each frame (`frame-cost-film.py`'s `cmd`, `cmd_phase`, `cmd_left`: the drive's `PendingCommand`, its phase and its counter): on the row the pause is issued (`23843`, frame `2910`) the command is already `9` in phase `2` with `1215878` cycles to its second response, and the counter runs out `2.15` vsyncs on (`649756`, `83631`, `0` on the next three rows), inside frame `2911`, whose word the interpreter reads to `-7..+0`. The first response stands ahead of the issue row, so what frame `2910` runs past the interpreter is the issue side: the last sector's interrupt and the poller's `CdControl` up to the first response. Grade `capture`.
+The `CdlPause` behind the slot's last sector is no part of it. At vsync `23842` the `530` word is already written and the CPU waits in `VSync`, with the drive still reading (`DriveStatus 5`, command `6`) and the cast still in `0x33`; the pause stands in the next row, with the next pass drawing. That pass reads `454` against the interpreter's `451`, and the second slot's last pass `8` over: neither the command nor its first response costs a visible wait. Grade `capture`.
 
 Mednafen's completion time is its own estimate, not a console's: `Command_Pause` (`src/psx/cdc.cpp`) writes the first response and returns the delay to the second as `1124584` cycles, plus `CurSector * 42596 / 4500` for the head's place on the disc, plus a random `0..100000` (`PSX_GetRandU32`), doubled at single speed and marked in the source as an approximation. A completion read off a Mednafen recording can therefore move by up to `100000` cycles (`0.18` vsyncs) between two runs of one frame, and only the console can price it. Grade `docs`.
 
-**Next step.** What the first slot's last pass costs retail (`37` hblanks over the interpreter, the second slot's `8`): the cycle the poller issues `CdlPause` at and the cycle its first response lands, against the pass's end of frame, for both slots, to name whether a wait on the first response is the difference.
+**Next step.** The port's price of the tail: the census's ten hblanks against the interpreter's parts of one of these passes (`battle-cost --frame-image --mode parts`), then `1.9` hblanks a sector while a `summon.dat` slot streams and the blank they reach, checked on Theeder's flash and on Orb, Nighto and Swordie, whose openings must hold.
 
 Answered questions: [settled battle / arts / level-up](re-settled-threads/battle.md), [settled rendering / camera](re-settled-threads/rendering-camera.md), [settled world map](re-settled-threads/world-map.md); falsified readings: [battle](re-do-not-re-walk.md#battle--arts--level-up), [rendering / camera](re-do-not-re-walk.md#rendering--camera).
 
-### The floors of a battle effect's corners
-
-**Known.** Every draw-kind-4 arm falls into one model draw (case 4 at `0x8001B128..0x8001B160` into `0x8001B160`), which loads the camera times the node's scaled rotation with the translation the dispatcher's `MVMVA` stored (`0x8001B240..0x8001B408`) ahead of the leaf's `RTPT`. `ActorGtePlace::node` ports that chain, and it is retail's for the plain nodes read so far:
-
-- The sprite arm's unsplit quads (`FUN_8002A5A4`): Death Game's cards stand on retail's columns, placed there by default (`taiku_puera_death_game` `.9942`; [renderer port](../subsystems/renderer-port/posed-bodies.md#what-else-a-battle-places)).
-- The ring builder's far rings (`FUN_80028158`): `s91`'s arm-8 ground discs gain on the chain's pixels (the arm's mean `.9901` to `.9911`, its worst pair `.9213` to `.9297`).
-- The ring builder's near fans: a RAM image inside Theeder's arm 9 (`captures/film-retail/_w81-s5d/s82_arm9_ram`, retail vsync `975`) holds `112` ray packets, and `443` of their `448` corners stand on the pixel the chain's divide writes. Read through the primitive census with the rings on their pixels' middles, each corner sits half a pixel past retail's `SX` / `SY` on one plane in screen position (a `0.19%` scale, the host camera's own float read), within `0.07` px; a corner on another pixel would stand a whole pixel off that plane. The five left are one ray's tip.
-
-Grade `disassembly` + `capture`.
-
-What parted the films under the earlier probes was the port's read-back, not the law: the vertex stage reads a placed corner back through the camera's `f32` rows floored to q3.12 and floors the eye point. Both halves of that are closed on the native window.
-A PSX-mode battle hands the stage every GTE-placed kind as the eye points the chain holds, under the camera's projection alone, so the stage only divides (`effect_draws::eye_placed`, [what else a battle places](../subsystems/renderer-port/posed-bodies.md#what-else-a-battle-places)); and with the view translation folded as `MVMVA` folds it (`psx_camera::gte_view_translation`) the float read lands on the eye points' pixels.
-Filmed strict on retail's steps and words, `s82`, `s87`, `s8F` and `s91` read the same with every kind back on the float read (`LEGAIA_DIAG_FX_EYE=0`) as by default, to the fifth place, identical frames and all. Grade `capture`.
-
-The pixel probes are the float read's alone. `LEGAIA_DIAG_FX_PIXELS` moves a battle kind only once `LEGAIA_DIAG_FX_EYE` has taken it off the eye points, so by default `LEGAIA_DIAG_FX_PIXELS=ring` films those four films identical to the default, and the page, which reads no environment and has no eye path, draws on the float read with the sprite arm's quads on their pixels. On the float read the rings on their pixels' middles still cost `s82` (`.99709` to `.99552`), and every kind on its units (`all,mid`) reads the default to the fifth place: the unit placement no longer buys a film anything. Grade `capture`.
-
-Zenoir's arm-7 rays are camera-relative rings (`+0x52 = 0x380`, the `FUN_8001CF50` arm). Their residual was where they were seated, not their floors ([Seru arms](#seru-arms-low-on-retails-steps)).
-
-**Next step.** The camera-relative arm's own packet read: a RAM image of a `0x780` node against the chain's partial rotation and `0x6000` scale. The enemy sets and the battle stills have not been filmed with every kind back on the float read; that run would say whether the page's float read parts anywhere the window's eye points do not.
-
 ## Audio / BGM
 
-| Thread | Status | What is known | What would close it |
-|---|---|---|---|
-| Why does Theeder's score not subtract out of its recording? | open (narrowed) | One held note of the score is keyed a vsync late against the notes keyed before and after it. Lost sequencer calcs cannot do that: a loss holds every later event alike, so it never shortens the gap between two notes. Grade `disassembly` + `capture`. | What holds one key-on a vsync with the score's clock unchanged, since neither a lost calc nor an accumulator writer can (every one runs inside the calc or under its lock): a mednafen state ahead of the cast, run with that voice's KON and KOFF bits watched ([write-up](#why-does-theeders-score-not-subtract-out-of-its-recording)). |
-
-Answered questions: [settled audio](re-settled-threads/audio.md); falsified readings: [audio / sound driver](re-do-not-re-walk.md#audio--sound-driver).
-
-### Why does Theeder's score not subtract out of its recording?
-
-**Known.** `theeder_summon_mid_cast` reads `0.71` on the [cast channel](../subsystems/audio/pcm.md#the-cast-channel)
-with the state's [Monaural](../subsystems/audio/pcm-cast.md#the-monaural-states) seated and its cast offset free
-to a frame step. What is left is the score's held notes, not its keying and not its sound:
-
-- The score keys alike from its top: `seq-differential` on track `2013` reads `3354` of `3354`
-  key-ons with `key 0`.
-- Band by band (30 Hz to 22 kHz, octaves) the track render's level is the recording's within `1` dB
-  over the first four seconds, so no part of the spectrum is missing.
-- Split note by note (`audio-note-fit.py`), every note keyed after the state fits at offset `0`, and
-  the gain of each falls from `1.0` to `0.55` from `2.1` to `2.9` s - the duck's `161 / 215` through
-  the square taper. Two notes held from before the state, on tone `0x8008`, are what the whole-mix
-  correlation loses: re-phasing those two alone lifts the first four seconds from `0.61` to `0.88`.
-- At the state's own instant the port's voice for one of them (pitch `0x3AB`) stands six ADPCM blocks
-  past the state's - one vsync at its pitch, `91` vsyncs after its key-on - while two others on the
-  same tone keyed `151` and `69` vsyncs back stand where retail's do.
-
-So retail keyed one note of that score a vsync later than a run from the top does.
-
-**Tried and ruled out.** Standing the held
-notes on the state's SPU instead (decoder, pitch counter, envelope, one vsync short of the match for
-the port's KON lead) moves the cast row to `0.79` but costs the clean track rows a little, and it is
-not kept. Three readings are ruled out. The tone's loop hiding a vsync on the other two: the pad
-(`0x8008`, loop at `0x8038`) loops `666` blocks (`18648` samples) and a vsync moves its voices
-`75`, `113` and `169` samples at pitches `0x1A2`, `0x272` and `0x3AB`, so a one-vsync shift shows
-on every voice (read off the state's SPU RAM and voice registers). The silent history's phase: seated on the state's index,
-the keying differential reads no `key` or `voice` row on `2013` and the cast row does not move. A
-parked KON: the KON path never defers ([a key-on is never deferred](../subsystems/audio/trace-oracle.md#a-key-on-is-never-deferred)).
-
-**The measured mechanism.** Watched over this cast, the calc is not once a vsync: mednafen loses two of `1079`, the vsyncs
-whose vblank lands inside the drainer's cue key-on, which holds the calc's lock
-([settled](re-settled-threads/audio.md#does-the-scores-calc-run-once-a-vsync-across-a-summon)). A
-lost calc delays every later event and the flush of the notes staged the vsync before it, so a
-loss between that note's key-on and its flush keys it a vsync late, as measured. What does not
-fit yet is the note keyed `151` vsyncs back standing on time, which a loss after it would put a
-vsync early against the render's alignment on the state's wait. The duck's re-volume is ruled
-out (`seq-differential --duck` keys `2013` alike under any ramp), and so is cue contention for
-the voices (the seated `--cues` run keys `2013` alike). A PCSX-Redux Theeder cast (`0x82` from
-`party_basic_attack_vs_gobu_gobu`, `cast-sequence.py --calc-clock`) enters `FUN_80062F98` once a
-vsync across `1451` vsyncs, which the lock does not contradict: a locked call is entered and returns
-at its first branch.
-
-On PCSX-Redux's clock the cast loses no calc. `theeder_pre_cast_vs_gobu_gobu` (that cast, saved
-`248` vsyncs before it begins) run under `--calc-clock`, which reads the lock word and the flush
-index at every calc entry, enters all `1451` calcs with the lock clear and steps the flush index
-once a calc. Its `22` cue key-ons hold the lock `1628` to `5421` cycles each, and the nearest one
-lets it go `41606` cycles (about `19` hblanks) before a vblank. So which drains straddle is the
-emulated machine's frame cost to within a few hblanks: two of nine on mednafen, none on the
-emulator whose cost scale the frame-cost model takes. The port's calc never skips, which is what
-that scale measures; a model of the straddle would have to place each drain inside its frame
-finer than any frame-cost model does. Grade `capture`.
-
-**A lost calc is not what moved that note.** The calc flushes at its head, before any score
-event (`jal 0x80065bac` at `0x80062FDC`), and each sequence's wait moves by a fixed tick a call
-(`FUN_800639A0`, `+0x90` against `+0x54`), so a skipped calc is never made up: it holds the flush it
-skipped and every later event by one vsync alike. Losses therefore only ever lengthen the time between
-two notes of the score, whatever the render's alignment. The three notes on tone `0x8008` were keyed
-`151`, `91` and `69` vsyncs before the state by the render. In the state the gap between the first two
-reads `61` vsyncs and the gap between the last two `21`. One loss between the first two explains the
-`61`, but no loss shortens `22` to `21`. The middle note was keyed late on its own, and the score's
-clock did not move with it. The release path is not the race either: `FUN_800653C8` takes the calc's
-lock (`0x800653D4..0x800653F0`) around its key-off `FUN_80067480`, whose read-modify-write of the
-key-on accumulator (`0x80067504..0x80067544`) would otherwise put a flushed note back for the next
-flush. Grade `disassembly` for the clock, `capture` for the gaps.
-
-**No writer races the flush in a battle.** Every routine that read-modify-writes the key-on
-accumulator `0x801CDB48` runs under the calc's lock or inside the calc: the cue key-on `FUN_80065034`
-(holding it from `0x800650A4`) and its two calls, `FUN_80066F4C` and the note-on `FUN_80067550`; the
-release `FUN_800653C8`; and the sequencer's note-on `FUN_80066308` and the key-offs it reaches through
-`FUN_8006688C` and `FUN_800684CC`, all called from `FUN_80062F98`. The two that take no lock from the
-main loop are `SsSeqClose` (`FUN_80061D18`, which keys off through `FUN_800684CC`) and the all-voice
-reset `FUN_80064BD0` (from the executable reload `FUN_80017714` and the field overlays' dialogue
-paths), and neither runs across a cast whose score plays on. `FUN_8006688C`'s two callers that no
-`jal` reaches are inside the calc or nowhere. The note callback `FUN_80061B24` is stored at
-`_DAT_801CD220` by `FUN_80026234` (`0x80026238..0x80026240`, the only reference to it in the
-executable or any PROT entry), and that slot is read only by the event reader `FUN_80063CEC`
-(`0x80063E54`, `0x80063F98`) into its `jalr` at `0x80063FA0`, under the calc's
-`0x80063068` into `FUN_80063974`, `FUN_800639A0` and `0x80063A58`. The selector-`0x21` key-off
-`FUN_80066AC4` has no reference at all: no `jal`, `j`, branch, address word or `lui` pair names it
-in the executable or in any of the `1234` images of the PROT sweep
-(`find-address-word-refs.py --prot`). So no writer runs off the lock to put the flushed note
-back. Grade `disassembly`.
-
-**The score keys on time outside the fight.** Retail playing `2013` from a mednafen field state (`audio-pcm-tracks.py`, the track word stored into `mei_house_inside`) keys every flush of its first `42` s on the render's vsync: the note fit reads `0` of `379` flushes a vsync off, and the state's bars (event `443`) lie inside them. So the late note is not the score's or libsnd's at those bars on that emulator; it is something the fight does. Grade `capture`.
-
-**Next step.** A state from the mednafen battle that leads into `theeder_summon_mid_cast`, run with
-that voice's KON and KOFF bits and its envelope watched per vsync: whether its note keyed once a vsync
-late or keyed on time and keyed again (a re-key looks the same at the state). The library holds no
-state of that fight before the cast, and neither do the emulator's own slots and their backups (none
-is on `jouind` with the state's party and Gilium HP); a new mednafen Theeder cast filmed from its fight's start is the way left.
+No open threads. Answered questions: [settled audio](re-settled-threads/audio.md); falsified readings: [audio / sound driver](re-do-not-re-walk.md#audio--sound-driver).
 
 ## Title / boot / overlays
 
