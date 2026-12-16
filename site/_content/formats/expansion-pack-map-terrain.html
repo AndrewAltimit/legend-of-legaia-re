@@ -5,7 +5,7 @@
 </header>
 
 <section class="doc-section" id="pages">
-  <h2>Where this page sits</h2>
+  <h2>Related map pages</h2>
   <p>A pack map is one file, <code>maps/&lt;id&gt;.toml</code>, documented on three pages. The first is the one to write a map from; the other two cover optional tables of the same file, and every key they describe has its row in the first page&rsquo;s <a href="expansion-pack-maps.html#file-layout">file layout</a> table.</p>
   <table class="compact">
     <thead><tr><th>Page</th><th>What it holds</th></tr></thead>
@@ -61,7 +61,7 @@ backdrop = { tpage = 11, clut = 32523, tile = 38, height = 1152, distance = 2, s
   <p>The wall faces the map. The follow camera stands on the map's <code>-Z</code> side, so the default <code>"esw"</code> leaves that side open and does not wall the camera out.</p>
   <p>The faces darken over their top two fifths to <code>fade</code>, so a top in view fades into the dark instead of ending on a line. They ride the surround's own cells, one record for each shape, and are drawn, never walked.</p>
   <details class="disclosure">
-    <summary>How the surround is drawn, and why the floor sorts over it</summary>
+    <summary>Details: drawing the surround</summary>
     <div class="disclosure-body">
       <p>The surround goes in through the decoration-cell path (<a href="https://github.com/AndrewAltimit/legend-of-legaia-re/blob/main/crates/engine-scene/src/expansion_map/surround.rs" target="_blank" rel="noopener"><code>expansion_map::surround</code></a>). A cell that already draws something - a kept retail cell, a wall, a decoration - keeps it.</p>
       <p>One shared record serves every cell of the same bordered sides and floor height (a cell draws at its corners' mean tier height, so the mesh carries the rest of the drop), which costs a handful of the map's object records.</p>

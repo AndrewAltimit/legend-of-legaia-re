@@ -1,11 +1,11 @@
 <header class="page-header">
   <div class="breadcrumb"><a href="../../index.html">home</a> &middot; <a href="../index.html">write-ups</a> &middot; disc patching</div>
   <h1>Disc patching</h1>
-  <p class="lede">A randomizer seed changes what a chest holds, what a monster drops, where a door leads and what a shop sells - on a retail disc that ships no source, no SDK and no extension points. Every one of those changes is one of seven <strong>injection techniques</strong>, and the techniques form a ladder: from same-size byte edits, through editing inside compression and rewriting bytecode, up to hand-assembled MIPS hosted in an overlay's dead space. This series walks the ladder one rung per page.</p>
+  <p class="lede">A randomizer seed changes what a chest holds, what a monster drops, where a door leads and what a shop sells, on a retail disc that comes without source code, an SDK or extension points. Every one of those changes uses one of seven techniques. They range from same-size byte edits, through edits inside compressed data and scene scripts, to hand-written MIPS code placed in an overlay's dead space. This series walks the ladder one rung per page.</p>
 </header>
 
 <div class="notice">
-  <div class="notice-title">The idea in one box</div>
+  <div class="notice-title">Summary</div>
   The disc is never resized. Almost every edit overwrites bytes <strong>in place</strong> and re-encodes the sector's error-correction fields, so no file offset or table of contents ever moves. Where an edit's meaning forces a length change (a door name), the scene's script is rebuilt and recompressed into the <em>same</em> footprint - or the scene is skipped. New behaviour is hand-written MIPS parked in bytes the game never reads, reached by a two-instruction detour.
 </div>
 
@@ -22,8 +22,8 @@
 </section>
 
 <section class="doc-section" id="ladder">
-  <h2>The technique ladder</h2>
-  <p>Seven techniques in ascending order of what they let you change - and of how much reverse engineering each demands before the first byte can move.</p>
+  <h2>The seven techniques</h2>
+  <p>The seven techniques are listed in order of what they can change, which is also the order of how much reverse engineering each one needs first.</p>
   <figure class="overlay-strip">
     <svg viewBox="0 0 880 510" width="100%" style="max-width:880px" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="The disc-patching technique ladder: tier A static-table overwrites at the bottom, up through LZS editing, field-VM bytecode, variable-length relocation, rodata-gap code and overlay dead-region injection, to tier G carrying a RAM patch on disc at the top">
       <title>The disc-patching technique ladder, tier A (simplest) up to tier G (most advanced)</title>
@@ -98,7 +98,7 @@
 
 <section class="doc-section" id="tiers">
   <h2>Uses and limits of each tier</h2>
-  <p>A tier is chosen by what has to change, not by preference: each one exists because the tier below it could not make some edit. The price of going up is in the third column - what has to be reverse engineered or built before the first byte moves - and the fourth says where the technique stops, which is where the next tier starts.</p>
+  <p>The tier depends on what has to change, and each tier covers an edit that the one below it cannot make. The third column gives what has to be reverse engineered or built first, and the fourth gives the limit of the technique.</p>
   <table>
     <thead><tr><th>Tier</th><th>What it lets you change</th><th>What it needs first</th><th>Where it stops</th></tr></thead>
     <tbody>

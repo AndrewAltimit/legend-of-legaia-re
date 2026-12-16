@@ -214,7 +214,7 @@ without a window. It builds the same `.lxpack`.
   [waves](../formats/expansion-pack-battle.md#waves).
 - Tile heights are set at tile corners, so a raised block of tiles slopes down
   along its high-X and high-Z edges. The *Heights* overlay shows where
-  ([tiers](../formats/expansion-pack-maps.md#tiers-are-corner-heights)).
+  ([tiers](../formats/expansion-pack-maps.md#tiers-and-corner-heights)).
 - An NPC's model is one of the base scene's characters. If the base scene has
   none, the checks report it on the NPC.
 - A pack's entrance needs a tile the player can walk to in the original game

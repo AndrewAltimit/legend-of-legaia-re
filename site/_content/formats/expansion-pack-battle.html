@@ -19,7 +19,7 @@
 </section>
 
 <section class="doc-section" id="ids" data-doc="ids">
-  <h2>Ids: pack keys and disc coordinates</h2>
+  <h2>Ids</h2>
   <p>These files name two kinds of thing: the pack's own content, by key, and the disc's, by coordinate.</p>
   <p>Every key in these files is local to the pack. The engine qualifies it with the pack id: key <code>ash_court</code> in pack <code>sample</code> is <code>sample:ash_court</code>. A reference may use either form; a reference into another pack is refused.</p>
   <p>Disc content is named only by coordinate (<a href="expansion-pack.html#disc-references"><code>DiscRef</code></a>):</p>
@@ -34,7 +34,7 @@
 </section>
 
 <section class="doc-section" id="monsters" data-doc="monsters">
-  <h2>Monsters: a retail monster with new numbers</h2>
+  <h2>Monsters</h2>
   <p>A pack monster is always <strong>derived</strong> from a retail one. It keeps the base monster's mesh, animations, attack set, sounds and Seru, which the engine reads off the player's disc; the pack changes its numbers.</p>
 <pre><code>[monsters.ashen_caruban]
 base = { kind = "monster", id = 73 }
@@ -69,7 +69,7 @@ spells = [0x81]</code></pre>
     </ul>
     <p>Record stats clamp to <code>0x3FFF</code> so the scripted doubling cannot wrap 16 bits.</p>
   </aside>
-  <h3 id="base-id">Pack monsters fight under their base monster's id</h3>
+  <h3 id="base-id">Monster id in battle</h3>
   <p>The monster id a battle seat carries keys every disc read for that seat - mesh, action clips, the AI's swing entries, the battle heap layout - in both play hosts. A pack monster therefore keeps its base monster's id.</p>
   <p>For the length of a fight the engine swaps the pack monster's numbers into the catalog under that id and restores the scene's entry when the fight ends (<code>World::expansion_prepare_battle</code> / <code>expansion_end_battle</code>).</p>
   <div class="callout callout-warn">
@@ -79,7 +79,7 @@ spells = [0x81]</code></pre>
 </section>
 
 <section class="doc-section" id="formations" data-doc="formations">
-  <h2>Formations: who stands in a fight</h2>
+  <h2>Formations</h2>
   <p>A formation is the list of monsters a fight opens on, up to four.</p>
 <pre><code>[formations.ash_court]
 label = "Ash Court"
@@ -113,7 +113,7 @@ scripted = false</code></pre>
 </section>
 
 <section class="doc-section" id="waves" data-doc="waves">
-  <h2>Waves: more monsters in the same fight</h2>
+  <h2>Waves</h2>
   <p>A wave is a further group of monsters that enters a fight already in progress, taking the seats that fallen monsters leave.</p>
 <pre><code>[formations.tower_gauntlet]
 label = "Tower Gauntlet"
@@ -173,7 +173,7 @@ max_standing = 3</code></pre>
     </tbody>
   </table>
   <p>A formation lists at most 16 waves after its first.</p>
-  <h3 id="when-a-wave-arrives">When a wave arrives</h3>
+  <h3 id="when-a-wave-arrives">Wave arrival</h3>
   <p>The two arrival kinds enter at different moments of a round:</p>
   <ul class="bullets">
     <li>A <code>wipe</code> wave arrives at the moment the action that downed the last standing monster resolves: the battle action state machine's end-of-action wipe scan asks the <code>World</code> for more monsters before it signals the victory, and seats them before any frame sees an empty monster side. The round then runs on: party members still owed a turn act against the new arrivals, and the next round opens with every seat's initiative rolled afresh.</li>
@@ -195,7 +195,7 @@ max_standing = 3</code></pre>
 </section>
 
 <section class="doc-section" id="encounter-overrides" data-doc="encounter-overrides">
-  <h2>Encounter overrides: what a scene's random fights roll</h2>
+  <h2>Encounter overrides</h2>
   <p>An override changes what one scene (by CDNAME name) rolls.</p>
 <pre><code>[[encounters]]
 scene = "chitei2"
@@ -208,19 +208,19 @@ steps = [120, 240]</code></pre>
       <tr><td><code>scene</code></td><td data-label="type">string</td><td data-label="default">required</td><td>The scene the override applies to, by CDNAME name.</td></tr>
       <tr><td><code>formations</code></td><td data-label="type">list of tables</td><td data-label="default">required</td><td>The pack formations the roll picks among, each <code>{ formation, weight }</code>; <code>weight</code> defaults to <code>1</code>.</td></tr>
       <tr><td><code>retail_weight</code></td><td data-label="type">integer</td><td data-label="default"><code>0</code></td><td>The weight the retail roll's own formation keeps; <code>0</code> replaces every retail fight in the scene.</td></tr>
-      <tr><td><code>steps</code></td><td data-label="type"><code>[min, max]</code></td><td data-label="default">unset</td><td>Set, the pack owns the encounter rate as well.</td></tr>
+      <tr><td><code>steps</code></td><td data-label="type"><code>[min, max]</code></td><td data-label="default">unset</td><td>When set, the pack controls the encounter rate as well.</td></tr>
     </tbody>
   </table>
   <p>Whether the override also decides <em>when</em> a fight comes depends on <code>steps</code>:</p>
   <ul class="bullets">
     <li>Without <code>steps</code>, retail's own rate decides <em>when</em> a fight comes - the region roll or the mean-rate stand-in, every Incense and accessory modifier included - and the override decides <em>which</em>: one <code>rand()</code> picks among the listed formations by weight, with the retail roll's own formation keeping <code>retail_weight</code> (default <code>0</code>, which replaces every retail fight in the scene).</li>
-    <li>With <code>steps = [min, max]</code>, the pack owns the rate: a counter drawn in <code>min..=max</code> counts field steps and fights when it runs out, so a scene retail never fights in can hold encounters. The session's transition and post-battle grace, the Incense window and the engaged hold still gate it.</li>
+    <li>With <code>steps = [min, max]</code>, the pack controls the rate: a counter drawn in <code>min..=max</code> counts field steps and fights when it runs out, so a scene retail never fights in can hold encounters. The session's transition and post-battle grace, the Incense window and the engaged hold still gate it.</li>
   </ul>
   <p>The <code>scene</code> key is a free string, so a pack map's encounter zones name their tables here too (<a href="expansion-pack-maps.html">maps</a>).</p>
 </section>
 
 <section class="doc-section" id="bosses" data-doc="bosses">
-  <h2>Bosses: a formation plus staging</h2>
+  <h2>Bosses</h2>
   <p>A boss is a formation plus staging: whether the party can run, the music, the rewards, and whether the fight can be had twice.</p>
 <pre><code>[bosses.ash_king]
 formation = "ash_court"
@@ -257,7 +257,7 @@ outro = "ash_king_fallen"           # cutscenes.toml: played on the field after 
   </ul>
   <p>The fight's own moments - a phase's banner, music and sound - belong to the <a href="#boss-phases">boss script's phases</a>.</p>
   <h3 id="battle-stage">Battle stage</h3>
-  <p>A fight is fought on the retail stage of the room it starts in: the stage stream the room's region names (<a href="../subsystems/battle-stage-camera.html#stage">stage stream selection</a>). <code>stage</code> names another by coordinate, on a boss or a formation; a boss's own wins over its formation's.</p>
+  <p>A fight is fought on the retail stage of the room it starts in: the stage stream the room's region names (<a href="../subsystems/battle-stage-camera.html#stage">stage stream selection</a>). <code>stage</code> names another by coordinate, on a boss or a formation; a boss's setting takes precedence over its formation's.</p>
 <pre><code>[bosses.ash_king]
 formation = "ash_court"
 stage = { scene = "jou", index = 1, tint = [150, 110, 170] }
@@ -286,7 +286,7 @@ stage = { scene = "rikuroa" }              # the block's own pick</code></pre>
 </section>
 
 <section class="doc-section" id="boss-scripts" data-doc="boss-scripts">
-  <h2>Boss scripts: a pack monster's own battle AI</h2>
+  <h2>Boss scripts</h2>
   <p>A pack monster with a <code>script</code> table fights with the script's AI in place of its base monster's retail AI: on each of its turns the script, not the retail picker, chooses the action and the target.</p>
 <pre><code>[monsters.cinder_warden.script]
 target = "random"
@@ -331,7 +331,7 @@ moves = [
     <li><b>Each frame</b><span>immunities stripped, banners dequeued, the last stand's catch-all &middot; <code>World::expansion_boss_frame</code></span></li>
   </ol>
 
-  <h3 id="boss-moves">Moves are disc content</h3>
+  <h3 id="boss-moves">Moves</h3>
   <p>A move is either one of the base monster's own swings or a spell from the disc's spell table; the script picks, the disc supplies the action.</p>
   <ul class="bullets">
     <li><code>attack = n</code> is the <code>n</code>th (0-based) swing of the base monster's attack list: its archive swing records, the entries the retail picker rolls over (tags <code>0x0C..=0x1F</code> with an AGL cost, listed by <code>asset monster-archive --id N</code> and by the workbench's swing picker). The move stages that entry through the ordinary attack band, so the clip, the hit events and the swing's power byte are the disc's. <code>hits</code> chains the swing up to eight times in one turn.</li>
@@ -396,7 +396,7 @@ moves = [
     <li>The pick: each turn draws once from the battle RNG over the standing moves' <code>weight</code>s (no draw when only one move is ready), so a fight replays bit for bit.</li>
     <li>Cooldowns: <code>cooldown</code> keeps a move out of the draw for that many of the monster's own turns; with every move cooling, the one nearest ready is used.</li>
     <li>The target: <code>target</code> picks among the living party: <code>random</code> (one draw), <code>lowest_hp</code>, <code>highest_attack</code>, and <code>healer</code> (a member who knows an ally-side spell, the most MP first; with none, the most MP).</li>
-    <li>Which rule wins: a move's own rule comes first, then the phase's, then the script's (<code>random</code> by default). A spell whose shape is not one enemy - the whole party, an ally - keeps its shape's targets.</li>
+    <li>Order of precedence: a move's own rule comes first, then the phase's, then the script's (<code>random</code> by default). A spell whose shape is not one enemy - the whole party, an ally - keeps its shape's targets.</li>
     <li>The telegraph: a move with <code>charge = true</code> is telegraphed: the turn it is picked the monster only gathers power, <code>charge_line</code> (or a generic "gathering power" line) stands as the banner, and <code>charge_sound</code> plays. On its next turn the move lands with no draw.</li>
     <li>MP: a spell move casts through the retail cast path, which turns a cast the monster cannot afford into a swing. <code>ignore_mp = true</code> casts it whatever MP is left and spends none, so a scripted signature spell always lands; the validator refuses it on a swing.</li>
     <li>How <code>ignore_mp</code> spends none: the pick tops the monster's MP up by the spell's cost, which the cast band's debit takes back.</li>
@@ -453,7 +453,7 @@ text = "&lt;name&gt; ne tombe pas !"</code></pre>
 </section>
 
 <section class="doc-section" id="progression" data-doc="progression">
-  <h2>Progression: levels, rewards and enemy scaling</h2>
+  <h2>Progression</h2>
   <p><code>progression.toml</code> sets how fast the party levels, what a won fight pays, and how enemies keep pace with a high-level party.</p>
 <pre><code>xp_mul = 1.5
 gold_mul = 1.25
@@ -521,7 +521,7 @@ character = 0</code></pre>
 </section>
 
 <section class="doc-section" id="engine-wiring" data-doc="engine-wiring">
-  <h2>Engine wiring: where each hook sits</h2>
+  <h2>Engine hooks</h2>
   <p>A pack fight passes through the same <code>World</code> paths as a retail one; each hook below is the identity with no pack active. The strip is a fight in the order it runs; the table lists every hook with the function that holds it.</p>
   <ol class="steps">
     <li><b>Activate</b><span>formations installed, XP curve swapped &middot; <code>World::activate_expansion</code></span></li>

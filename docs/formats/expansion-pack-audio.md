@@ -64,8 +64,8 @@ tower-high-table = { kind = "bgm", id = 45 } # by instance id (wins)
 | `loop_start`, `loop_end` | The loop `[start, end)` in sample frames. Unset, they take the file's own loop - a WAV `smpl` chunk's first loop (`dwEnd` is inclusive, so the region ends one past it), an Ogg `LOOPSTART` with `LOOPLENGTH` or `LOOPEND` comment - and else the whole clip. |
 | `music.battle` | The battle theme of a fight on one of the pack's maps that no boss scores. Unset keeps retail's battle-sound-set pick. |
 | `music.boss` | The track of a pack boss with no `music` of its own. |
-| `music.victory`, `music.boss_victory` | What starts as a won fight's results open (the spoils step): `boss_victory` for a pack boss, falling back to `victory`; `victory` for any fight on a pack map. The field track the battle swap stashed comes back after, as ever. |
-| `music.modes.<key>` | Music while a mode instance runs, keyed by instance id or mode kind (`poker`, `card_duel`, `golf`, `race`, `prop_hunt`, `party_night`); an instance key wins. What played before comes back when the mode closes. |
+| `music.victory`, `music.boss_victory` | What starts as a won fight's results open (the spoils step): `boss_victory` for a pack boss, falling back to `victory`; `victory` for any fight on a pack map. The field track that was playing before the battle comes back afterwards. |
+| `music.modes.<key>` | Music while a mode instance runs, keyed by instance id or mode kind (`poker`, `card_duel`, `golf`, `race`, `prop_hunt`, `party_night`). An instance key takes precedence. What played before comes back when the mode closes. |
 
 ## A map's `[audio]`
 
@@ -117,7 +117,9 @@ moves = [{ spell = 0x63, charge = true, charge_sound = { kind = "sound", id = "c
 
 The phase's music becomes `AudioState::current_bgm` for the rest of the fight; the battle's end restores the stashed field track as for any fight.
 
-## How music reaches the director
+<a id="how-music-reaches-the-director"></a>
+
+## Music changes in the engine
 
 Every music change is an ordinary `FieldEvent::Bgm` start, with `AudioState::current_bgm` kept in step, so the battle swap stashes and restores a zone's track exactly as it does a retail scene's, and both hosts route it through `SceneHost::route_bgm_events`. Two things are new:
 

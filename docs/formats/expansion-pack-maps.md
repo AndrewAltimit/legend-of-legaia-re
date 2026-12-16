@@ -81,7 +81,9 @@ A style is:
 - `wall` is what stands on the tile so a modder can see it
   ([Visible walls](#visible-walls)). It draws only: collision stays `walls`.
 
-### Tiers are corner heights
+<a id="tiers-are-corner-heights"></a>
+
+### Tiers and corner heights
 
 The retail floor is a vertex grid, not a set of flat tiles. The sampler
 `FUN_80019278` reads a tile's tier as the height at its **low-X / low-Z
@@ -244,7 +246,7 @@ The floor sampler (`World::sample_field_floor_height`, the
 the grid floor and the top inside the box. The tier grid is untouched: a
 top is not a corner height, so it neither slopes into its neighbours nor
 bends the ground mesh around it, which is why it is a separate surface
-rather than a raised tier ([Tiers are corner heights](#tiers-are-corner-heights)).
+rather than a raised tier ([Tiers are corner heights](#tiers-and-corner-heights)).
 The prop's mesh draws on the tile's floor as before; matching `top` to the
 mesh's visible height is the modder's call.
 
@@ -407,15 +409,14 @@ off-map hide box (`World::expansion_hide_absent_npcs`) - until a cutscene's
 
 ### NPC clip postures
 
-A clip id says nothing about the pose it plays: a borrowed placement's ANM
-bundle holds standing idles, gestures, walk cycles and seated poses side by
-side, and a seated clip on a bare tile draws an NPC sitting on air (the
-`koin1` slot players' own clip is one). The posture table
+A clip id does not indicate the pose it plays. A borrowed placement's ANM bundle holds
+standing idles, gestures, walk cycles and seated poses side by side, and a seated clip on a
+bare tile draws an NPC sitting on air (the `koin1` slot players' own clip is one). The posture
+table
 ([`legaia_expansion_format::npc_postures`](../../crates/expansion-format/src/npc_postures.rs),
-`crates/expansion-format/data/npc_postures.toml`) lists, for each
-placement of the scenes it covers, every clip the model can play (bone
-count equal to the model's object count) under the pose it measures as.
-It holds disc coordinates and clip ids only.
+`crates/expansion-format/data/npc_postures.toml`) lists, for each placement of the scenes it
+covers, every clip the model can play (bone count equal to the model's object count) under the
+pose it measures as. It holds disc coordinates and clip ids only.
 
 The measurement
 ([`legaia_web_expansion::npc_posture`](../../crates/web-expansion/src/npc_posture.rs))
@@ -490,7 +491,7 @@ every decoration cell does, so a box on the edge between two floors would
 stand clear of the lower one. The box reaches on down to its cell's lowest
 corner (`wall_box_tmd_from`), which is what lets a wall take the tier of
 the floor on its north or west side: tiers are corner heights
-([Tiers are corner heights](#tiers-are-corner-heights)), so a wall on
+([Tiers are corner heights](#tiers-and-corner-heights)), so a wall on
 another tier than that floor would tilt the floor's last row up or down
 into it, while the wall's own cell can slope unseen under its box. A wall
 between a terrace and the lower hall south of it stands on the terrace's
@@ -1726,7 +1727,9 @@ Off a terrain a decal is one flat polygon, as before.
 The sample pack's Isles beach, village, grotto and Thornwood are built on
 it.
 
-## How large a map can be
+<a id="how-large-a-map-can-be"></a>
+
+## Map size
 
 One map is one field grid: at most `120 x 120` tiles of `128` world units
 (`MAX_MAP_TILES`; the grid is `128` a side and the map keeps a margin row

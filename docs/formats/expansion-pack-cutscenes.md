@@ -4,7 +4,9 @@
 
 Every hook is the identity with no pack active: no cutscene can start, nothing locks the player, and the camera, the screen layer and the save gates read as before.
 
-## Why a step list, not field-VM bytecode
+<a id="why-a-step-list-not-field-vm-bytecode"></a>
+
+## Step lists and field-VM bytecode
 
 Retail's own cutscenes are field-VM records (MAN partition 2, [`cutscene.md`](../subsystems/cutscene.md#in-engine-3d-opening-the-five-scene-new-game-chain)): camera beats through op `0x45`, actor moves through op `0x23`, inline dialogue, flag ops. A pack could in principle carry such bytecode and run it on the ported VM, but a pack cutscene is a list of named steps run by a small sequencer of its own, for three reasons:
 

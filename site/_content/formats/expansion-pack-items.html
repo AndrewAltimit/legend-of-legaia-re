@@ -18,8 +18,8 @@
   </dl>
 </section>
 
-<section class="doc-section" id="where-pack-items-live" data-doc="where-pack-items-live">
-  <h2>Where pack items live</h2>
+<section class="doc-section" id="where-pack-items-live" data-doc="item-storage">
+  <h2>Item storage</h2>
   <p>Pack items do not share the retail id space; they live in a store of their own. The reason is how few retail ids are free.</p>
   <p>Retail's item id is a <code>u8</code>, and every id but six names an item the player can hold. The static <a href="item-table.html">item table</a> accounts for the six like this:</p>
   <table>
@@ -31,7 +31,7 @@
     </tbody>
   </table>
   <p>So exactly five ids are spare - <code>0x12</code>, <code>0x1A</code>, <code>0x52</code>, <code>0xB9</code> and <code>0xFD</code> (<code>items::ALIAS_POOL</code>). <code>0x00</code> is blank as well but is not one of them, because it is the value that says a slot is empty.</p>
-  <p>A pack item cannot take a retail id without displacing a real item, and five spare ids are too few for a gear set. So a pack item is not a retail id: the engine keeps pack items in their own store, keyed by their local <code>items.toml</code> key, beside the retail structures rather than inside them.</p>
+  <p>A pack item cannot take a retail id without displacing a real item, and five spare ids are too few for a gear set. The engine keeps pack items in their own store, keyed by their local <code>items.toml</code> key, beside the retail structures rather than inside them.</p>
   <table>
     <thead><tr><th>What</th><th>Retail</th><th>Pack</th></tr></thead>
     <tbody>
@@ -40,7 +40,7 @@
       <tr><td>Saved in</td><td>The SC block</td><td>The pack's expansion block, tail record <code>4</code></td></tr>
     </tbody>
   </table>
-  <p>Neither retail structure ever holds a pack item, which is what keeps a retail save's bytes and a no-pack session untouched.</p>
+  <p>Neither retail structure ever holds a pack item, so a retail save and a session without a pack are unaffected.</p>
   <p>The trade is that a pack item reaches the game only through the hooks on this page: the retail pause menu's Items and Equip screens do not list pack items, and the pack item screen does.</p>
   <h3 id="battle-aliases">Battle aliases</h3>
   <p>A fight is the one place a pack item needs a <code>u8</code>: a monster's drop byte, a steal entry and an Item command row are all item ids. For the length of a fight the engine lends the five spare ids to the pack items that take part in it.</p>
@@ -85,7 +85,7 @@ id = "tower_armory"
 name = "Tower Armory"
 stock = ["phoenix_plume", 0x79, { item = "vigil_crown", requires = { bosses = ["iron_regent"] } }]</code></pre>
 
-  <h3 id="items-key"><code>[items.&lt;key&gt;]</code>: one item</h3>
+  <h3 id="items-key"><code>[items.&lt;key&gt;]</code></h3>
   <table class="keys">
     <thead><tr><th>Key</th><th>Type</th><th>Default</th><th>Meaning</th></tr></thead>
     <tbody>
@@ -117,7 +117,7 @@ stock = ["phoenix_plume", 0x79, { item = "vigil_crown", requires = { bosses = ["
     </tbody>
   </table>
 
-  <h3 id="effects">Effects: what a consumable does</h3>
+  <h3 id="effects">Consumable effects</h3>
   <p>Each effect is one of the engine's retail item handlers (<code>legaia_engine_menus::items::ItemEffect</code>), so a pack consumable behaves exactly as a retail item with that handler would.</p>
   <table>
     <thead><tr><th><code>effect</code></th><th>Handler</th></tr></thead>
@@ -133,7 +133,7 @@ stock = ["phoenix_plume", 0x79, { item = "vigil_crown", requires = { bosses = ["
   </table>
   <p><code>all_party</code> fans heals, cures and revives across the party, as the retail party heals do.</p>
 
-  <h3 id="sets-key"><code>[sets.&lt;key&gt;]</code>: an equipment set</h3>
+  <h3 id="sets-key"><code>[sets.&lt;key&gt;]</code></h3>
   <table class="keys">
     <thead><tr><th>Key</th><th>Type</th><th>Meaning</th></tr></thead>
     <tbody>
@@ -143,7 +143,7 @@ stock = ["phoenix_plume", 0x79, { item = "vigil_crown", requires = { bosses = ["
   </table>
   <p>A tier applies while at least <code>pieces</code> (two or more) items of the set are worn by one character, and tiers stack.</p>
 
-  <h3 id="shops"><code>[[shops]]</code>: a shop</h3>
+  <h3 id="shops"><code>[[shops]]</code></h3>
   <table class="keys">
     <thead><tr><th>Key</th><th>Type</th><th>Meaning</th></tr></thead>
     <tbody>
@@ -210,7 +210,7 @@ stock = ["phoenix_plume", 0x79, { item = "vigil_crown", requires = { bosses = ["
   </ul>
 
   <h3 id="the-item-screen">The item screen</h3>
-  <p>The pack item screen owns the frame under <code>SceneMode::Expansion</code>, as the card screen does, and both play hosts draw it through the same seat (<code>engine-screens::expansion_modes</code>, <code>engine-ui::expansion_modes::items</code>).</p>
+  <p>The pack item screen draws the whole frame under <code>SceneMode::Expansion</code>, as the card screen does, and the native and browser hosts draw it through the same code (<code>engine-screens::expansion_modes</code>, <code>engine-ui::expansion_modes::items</code>).</p>
   <table>
     <thead><tr><th>Opened by</th><th>Screen</th></tr></thead>
     <tbody>
@@ -246,7 +246,7 @@ stock = ["phoenix_plume", 0x79, { item = "vigil_crown", requires = { bosses = ["
   </table>
   <p>A <code>str</code> is a <code>u16</code> byte length and then UTF-8, as everywhere in the block.</p>
   <ul class="bullets">
-    <li>Written only when needed: the record is written only while the player holds or wears a pack item, so a block without it is the layout an older writer made, and a save made with no pack carries no block at all.</li>
+    <li>The record is written only while the player holds or wears a pack item, so a block without it is the layout an older writer made, and a save made with no pack carries no block at all.</li>
     <li>Without the pack: a session played without the pack keeps the block dormant: the worn pack item's retail byte stays empty and adds nothing, and the item is back when the pack is.</li>
   </ul>
 </section>

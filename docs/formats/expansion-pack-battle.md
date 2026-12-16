@@ -40,7 +40,9 @@ A pack monster is always **derived** from a retail one. It keeps the base monste
 
 The battle stats are **record** values, not what the fight installs. The battle loader boosts the record by the fight's class exactly as it does a retail one: a scripted fight installs ATK `x5/4` and both defences `x2`, a random encounter defences `x7/4` and INT `x5/4` (`MonsterDef::installed_stats`, [`battle.md`](../subsystems/battle.md)). Record stats clamp to `0x3FFF` so the scripted doubling cannot wrap 16 bits.
 
-### Pack monsters fight under their base monster's id
+<a id="pack-monsters-fight-under-their-base-monsters-id"></a>
+
+### Monster id in battle
 
 The monster id a battle seat carries keys every disc read for that seat - mesh, action clips, the AI's swing entries, the battle heap layout - in both play hosts. A pack monster therefore keeps its base monster's id. For the length of a fight the engine swaps the pack monster's numbers into the catalog under that id and restores the scene's entry when the fight ends (`World::expansion_prepare_battle` / `expansion_end_battle`).
 
@@ -91,7 +93,9 @@ max_standing = 3
 
 A formation lists at most 16 waves after its first.
 
-### When a wave arrives
+<a id="when-a-wave-arrives"></a>
+
+### Wave arrival
 
 A `wipe` wave arrives at the moment the action that downed the last standing monster resolves: the battle action SM's end-of-action wipe scan asks the `World` for more monsters before it signals the victory, and seats them before any frame sees an empty monster side. The round then runs on: party members still owed a turn act against the new arrivals, and the next round opens with every seat's initiative rolled afresh.
 
@@ -154,7 +158,7 @@ monsters = ["ashen_caruban"]
 stage = { scene = "rikuroa" }              # the block's own pick
 ```
 
-A fight is fought on the retail stage of the room it starts in: the stage stream the room's region names ([stage stream selection](../subsystems/battle-stage-camera/background-backdrop.md#stage-stream-selection)). `stage` names another by coordinate, on a boss or a formation; a boss's own wins over its formation's.
+A fight is fought on the retail stage of the room it starts in: the stage stream the room's region names ([stage stream selection](../subsystems/battle-stage-camera/background-backdrop.md#stage-stream-selection)). `stage` names another by coordinate, on a boss or a formation; a boss's setting takes precedence over its formation's.
 `scene` is a CDNAME block and `index` the block's `index`-th battle-stage stream (`scene_tmd_stream`) in bundle-slot order, `0` the first; left out, the stream a fight in that block takes when no region names one (`ProtIndex::battle_stage_entry_for_scene`). The stream brings the whole stage: the backdrop shell drawn twice, its second-copy transform and outdoor class from the stage tables, and the ground-grid tile, whose page and palette every stage stream carries at the grid's fixed address.
 
 `keep_object_1` keeps the shell's object 1, which battle init drops unless the room's region says otherwise (nilboa's horizon ribbon is one such object). `tint` multiplies the stage's own palettes per channel, `128` unchanged and `255` about double (`psx_tim::tint::tint_bgr555`): the textured shell and the ground tile take it; the shell's untextured `F*` / `G*` panels keep their colours. The stage's palettes are tinted as the stage stream re-uploads them on the battle edge (`resolve_battle_stage`), so both hosts draw the same stage from one VRAM.
@@ -193,7 +197,9 @@ A pack monster with a `script` table fights with the script's AI in place of its
 
 The parser is `legaia_expansion_format::boss_script`; the kernel `legaia_engine_expansion::boss_script`; the `World` hooks `crates/engine-core/src/world/expansion_boss.rs`.
 
-### Moves are disc content
+<a id="moves-are-disc-content"></a>
+
+### Moves
 
 A move names retail content by index and never carries a number of its own:
 

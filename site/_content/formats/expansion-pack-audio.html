@@ -68,7 +68,7 @@ boss_victory = { kind = "bgm", id = 65 }    # victory when unset
 poker = { kind = "bgm", id = 18 }           # by mode kind
 tower-high-table = { kind = "bgm", id = 45 } # by instance id (wins)</code></pre>
 
-  <h3 id="clips"><code>[tracks.&lt;id&gt;]</code> and <code>[sounds.&lt;id&gt;]</code>: the pack's clips</h3>
+  <h3 id="clips"><code>[tracks.&lt;id&gt;]</code> and <code>[sounds.&lt;id&gt;]</code></h3>
   <p>A track is music; a sound is a stinger, an effect or an ambient loop. Both take the same keys:</p>
   <table class="keys">
     <thead><tr><th>Key</th><th>Type</th><th>Default</th><th>Meaning</th></tr></thead>
@@ -86,7 +86,7 @@ tower-high-table = { kind = "bgm", id = 45 } # by instance id (wins)</code></pre
     <li>Ogg: a <code>LOOPSTART</code> comment with <code>LOOPLENGTH</code> or <code>LOOPEND</code>.</li>
   </ul>
 
-  <h3 id="music-picks"><code>[music]</code>: the pack's music picks</h3>
+  <h3 id="music-picks"><code>[music]</code></h3>
   <table class="keys">
     <thead><tr><th>Key</th><th>Type</th><th>Default</th><th>Meaning</th></tr></thead>
     <tbody>
@@ -94,11 +94,11 @@ tower-high-table = { kind = "bgm", id = 45 } # by instance id (wins)</code></pre
       <tr><td><code>music.boss</code></td><td data-label="type">music ref</td><td data-label="default">unset</td><td>The track of a pack boss with no <code>music</code> of its own.</td></tr>
       <tr><td><code>music.victory</code></td><td data-label="type">music ref</td><td data-label="default">unset</td><td>What starts as a won fight's results open (the spoils step), for any fight on a pack map.</td></tr>
       <tr><td><code>music.boss_victory</code></td><td data-label="type">music ref</td><td data-label="default"><code>victory</code></td><td>The same for a pack boss, falling back to <code>victory</code>.</td></tr>
-      <tr><td><code>music.modes.&lt;key&gt;</code></td><td data-label="type">music ref</td><td data-label="default">none</td><td>Music while a mode instance runs, keyed by instance id or mode kind; an instance key wins.</td></tr>
+      <tr><td><code>music.modes.&lt;key&gt;</code></td><td data-label="type">music ref</td><td data-label="default">none</td><td>Music while a mode instance runs, keyed by instance id or mode kind (<code>poker</code>, <code>card_duel</code>, <code>golf</code>, <code>race</code>, <code>prop_hunt</code>, <code>party_night</code>). An instance key takes precedence.</td></tr>
     </tbody>
   </table>
   <ul class="bullets">
-    <li>After the results: the field track the battle swap stashed comes back after the victory music, as ever.</li>
+    <li>After the results, the field track that was playing before the battle comes back.</li>
     <li>Mode kinds: the mode-kind keys are <code>poker</code>, <code>card_duel</code>, <code>golf</code>, <code>race</code>, <code>prop_hunt</code> and <code>party_night</code>.</li>
     <li>After a mode: what played before comes back when the mode closes.</li>
   </ul>
@@ -166,7 +166,7 @@ volume = 0.5                    # 0..=1</code></pre>
   <ul class="bullets">
     <li>Changes: a change cross-fades over <code>fade_frames</code>; the first pick after the map is entered starts with a cut, as a retail scene's music does.</li>
     <li>A script's pick: a script's pick (<code>World::expansion_set_music</code>, <a href="#the-world-api">below</a>) holds over the zones until it is cleared.</li>
-    <li>Leaving: Walking off the pack's maps stops a pack track nobody replaced; a retail scene's own music replaces it the ordinary way.</li>
+    <li>Leaving: Leaving the pack's maps stops a pack track that is still playing. A retail scene's own music replaces it as usual.</li>
     <li>Ambient limit: a map places at most 16 ambient sources, at most 4 of them retail cues.</li>
   </ul>
   <h3 id="map-sound-triggers">Map sound triggers</h3>
@@ -192,8 +192,8 @@ moves = [{ spell = 0x63, charge = true, charge_sound = { kind = "sound", id = "c
   <p>The phase's music becomes <code>AudioState::current_bgm</code> for the rest of the fight; the battle's end restores the stashed field track as for any fight.</p>
 </section>
 
-<section class="doc-section" id="how-music-reaches-the-director" data-doc="how-music-reaches-the-director">
-  <h2>How music reaches the director</h2>
+<section class="doc-section" id="how-music-reaches-the-director" data-doc="music-changes-in-the-engine">
+  <h2>Music changes in the engine</h2>
   <p>Every music change is an ordinary <code>FieldEvent::Bgm</code> start, with <code>AudioState::current_bgm</code> kept in step. So the battle swap stashes and restores a zone's track exactly as it does a retail scene's, and both hosts route it through <code>SceneHost::route_bgm_events</code>. Two things are new:</p>
   <table>
     <thead><tr><th>Piece</th><th>Meaning</th></tr></thead>

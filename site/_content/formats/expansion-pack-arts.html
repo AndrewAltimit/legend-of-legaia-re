@@ -42,7 +42,7 @@
   <p>The commit latches <code>+0x1DB</code> with the <strong>retail constant</strong> the segment borrows, not the pack byte. Every reader of the latch - the per-art attack camera (<a href="battle-attack-camera-table.html">attack camera table</a>), the art record's side data, the slow-motion arms - therefore treats a pack segment as the retail art whose clip it plays.</p>
   <p>The pack art itself is remembered per actor (<code>ArtsRuntime::playing</code>) for the label and the hit seams below.</p>
 
-  <h3 id="matching">Matching: a second walk after retail's</h3>
+  <h3 id="matching">Matching</h3>
   <p>The queue builder <code>FUN_801EED1C</code> normalises the entered arrows with one walk over the character's bank (<code>legaia_art::tokenize_bank</code>):</p>
   <ul class="bullets">
     <li>for each start position from the tail, every record from <code>0x1B</code> up is tried;</li>
@@ -52,7 +52,7 @@
   <p>Every Super Art record on the disc carries a one-arrow stub combo (<code>Down</code> for all of Vahn's), so a record placed after them would be cut off by any input holding that arrow.</p>
   <p>Known pack arts therefore walk <strong>second</strong> (<code>legaia_art::tokenize_bank_over</code>): the same walk, over the queue the retail walk produced, with a bank whose retail rows are blank and whose pack rows sit at the index of each art's first byte, past retail's 24.</p>
   <ul class="bullets">
-    <li>Retail is untouched: only arrows the retail walk left can match, so a retail art matches exactly as without a pack, and with no pack art known the second pass does not run.</li>
+    <li>Retail arts match as they do without a pack, because the second pass uses only the arrows the retail pass left. If the hero knows no pack art, the second pass does not run.</li>
     <li>Further segments: a pack art's further segments are inserted behind its first byte after the retail finish (Miracle replacement, Super tail-replace).</li>
   </ul>
   <p><code>R U R D U</code> for the sample pack's Ember Cascade on Vahn:</p>
@@ -70,7 +70,7 @@ segments    0D 0F 0D 0E 19 33 34 00    second segment (Somersault's clip)</code>
     </ul>
     <p>The workbench's Arts tab checks a combo against the disc's arts table.</p>
   </aside>
-  <p class="callout callout-provenance">The proof is <code>world::tests::expansion_arts</code>: every retail combo, alone and behind a leading arrow, builds the same queue, starter marks and art list with the pack active and its arts known as with no pack, over a bank shaped as the disc's (the Super stubs included). <code>expansion_arts_disc</code> runs the same build on the disc's own bank in a real battle.</p>
+  <p class="callout callout-provenance">The test for this is <code>world::tests::expansion_arts</code>: every retail combo, alone and behind a leading arrow, builds the same queue, starter marks and art list with the pack active and its arts known as with no pack, over a bank shaped as the disc's (the Super stubs included). <code>expansion_arts_disc</code> runs the same build on the disc's own bank in a real battle.</p>
 
   <h3 id="chains">Chains</h3>
   <p><code>[chains.&lt;key&gt;]</code> is the pack's Super Art. When the arts a turn performs (retail constants and pack arts, in queue order) <strong>end with</strong> the chain's <code>arts</code>, the queue gets <code>0x1A</code> and the finisher's segment bytes appended.</p>
@@ -84,7 +84,7 @@ segments    0D 0F 0D 0E 19 33 34 00    second segment (Somersault's clip)</code>
                ^^^^^       ^^^^^ ^^^^^
            Ember Cascade  Hyper  Knell Blaze</code></pre>
 
-  <h3 id="what-it-costs">What it costs</h3>
+  <h3 id="what-it-costs">AP cost</h3>
   <p>Retail stores no per-art AP: the builder computes <code>multiplier x arrows</code> and charges the Spirit gauge <code>actor[+0x170]</code> (<a href="../subsystems/arts-command-gauge.html#art-cost">arts command gauge</a>). A pack art states its cost (<code>ap</code>) instead.</p>
   <p>The engine charges the sum of the pack arts a turn performs, a chain's finisher included, halved under AP Used Down (<code>+0xF8 &amp; 0x800</code>) as retail's are. The arrows themselves are paid from the entry pool as for any input.</p>
 
@@ -120,7 +120,7 @@ learn = { level = 55, requires = { bosses = ["cinder_warden"] } }
 character = "vahn"
 arts = ["ember_cascade", 0x29]
 finisher = "knell_blaze"</code></pre>
-  <h3 id="arts-key"><code>[arts.&lt;key&gt;]</code>: one art</h3>
+  <h3 id="arts-key"><code>[arts.&lt;key&gt;]</code></h3>
   <table class="keys">
     <thead><tr><th>Key</th><th>Type</th><th>Default</th><th>Meaning</th></tr></thead>
     <tbody>
@@ -147,7 +147,7 @@ finisher = "knell_blaze"</code></pre>
     </tbody>
   </table>
 
-  <h3 id="chains-key"><code>[chains.&lt;key&gt;]</code>: one chain</h3>
+  <h3 id="chains-key"><code>[chains.&lt;key&gt;]</code></h3>
   <table class="keys">
     <thead><tr><th>Key</th><th>Type</th><th>Meaning</th></tr></thead>
     <tbody>
@@ -299,7 +299,7 @@ learn = { capture = "hearth_gola", requires = { bosses = ["cinder_warden"] } }</
     <li>A spell keeps its base's presentation, except where its <code>target</code> widens a one-enemy base to <code>all_enemies</code> (below).</li>
     <li>Where known arts are listed. The pause menu lists a hero's known pack arts (name, commands and AP) under the saved chains of the arts screen Triangle opens from the Status page (<code>World::expansion_known_arts_lines</code>); the Journal's Arts page lists the known arts and spells. The port draws no retail Moves page for either to join.</li>
   </ul>
-  <h3 id="widened-spells">A one-enemy base widened to all enemies</h3>
+  <h3 id="widened-spells">Widening a one-enemy base to all enemies</h3>
   <p>Where a pack spell's <code>target</code> widens a one-enemy base to <code>all_enemies</code>, the cast runs as a player Seru whose own shape is every enemy, so the creature and camera strike the row the damage folds on (<code>World::widened_presentation</code>; Gimard widens to Gola Gola).</p>
   <ul class="bullets">
     <li>Which Seru: one of the base's element first, then an elementless one (the catalog files captured Seru as neutral), then any - nearest the base in MP.</li>

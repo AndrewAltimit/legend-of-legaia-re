@@ -646,7 +646,7 @@ synthetic field image the engine enters
 ([`expansion-pack-maps.md`](../formats/expansion-pack-maps.md#the-synthetic-field-image))
 and reads its collision grid. Each tile shows its tier, lighter for higher, and
 a cell whose four corner heights disagree is hatched. That is the
-[corner rule](../formats/expansion-pack-maps.md#tiers-are-corner-heights): a
+[corner rule](../formats/expansion-pack-maps.md#tiers-and-corner-heights): a
 tile's tier is the height of its low-X / low-Z corner, so along a raised
 block's top and left edges the cell outside the block ramps up onto it, and
 along its bottom and right edges the block's own last row and column ramp down.
@@ -710,7 +710,7 @@ mode was picked by hand; 2D opens it in **View**.
 
 **The grid.** The Grid layer draws each tile's edges at its four corner
 heights, and fills a cell whose corners disagree - a ramp, by the
-[corner rule](../formats/expansion-pack-maps.md#tiers-are-corner-heights).
+[corner rule](../formats/expansion-pack-maps.md#tiers-and-corner-heights).
 The heights are `map_preview`'s `corners` (the synthetic field image's
 tiers), or on a terrain map its heightfield sampled at each tile corner, so
 the grid is the one the Heights overlay shades in 2D.

@@ -32,7 +32,7 @@
 </section>
 
 <section class="doc-section" id="queststoml" data-doc="queststoml">
-  <h2><code>quests.toml</code>: quests</h2>
+  <h2><code>quests.toml</code></h2>
   <p>A quest is a list of objectives with conditions for starting it and rewards for finishing it. One <code>[[quests]]</code> table is one quest:</p>
 <pre><code>[[quests]]
 id = "tower_trial"
@@ -176,7 +176,7 @@ rewards = { gold = 10000, set_flags = ["tower_open"] }</code></pre>
 </section>
 
 <section class="doc-section" id="challenges" data-doc="challenges">
-  <h2>Challenges: one battle under rules</h2>
+  <h2>Challenges</h2>
   <p>A challenge is a rule set over one battle, with a score for winning inside the rules.</p>
 <pre><code>[[challenges]]
 id = "bare_hands"
@@ -227,7 +227,7 @@ rewards = { gold = 2000 }</code></pre>
 </section>
 
 <section class="doc-section" id="dialogtoml" data-doc="dialogtoml">
-  <h2><code>dialog.toml</code>: dialogue lines</h2>
+  <h2><code>dialog.toml</code></h2>
   <p>A line is the text of one talk: rows and pages of a dialog box, optionally ending on a menu. Quests, map NPCs, triggers and boss scripts name lines by id.</p>
 <pre><code>[lines.guide_intro]
 speaker = "Tower Guide"
@@ -318,7 +318,7 @@ line    = text 0x21                  no menu: the talk ends
 </section>
 
 <section class="doc-section" id="runtime" data-doc="runtime">
-  <h2>Runtime: the quest tracker</h2>
+  <h2>Runtime</h2>
   <p>The tracker (<code>QuestRuntime</code>) is a deterministic state machine: the same pack, progress and events give the same notices, grants and progress bytes.</p>
   <p>It reads world state through <code>QuestWorld</code> (party levels, bag counts, system flags, the play clock, named formations) and consumes <code>QuestEvent</code>s:</p>
   <table>
@@ -332,11 +332,11 @@ line    = text 0x21                  no menu: the talk ends
       <tr><td><code>Refresh</code></td><td>Every world tick outside battle.</td></tr>
     </tbody>
   </table>
-  <h3 id="npc-ids">NPC ids, and naming a retail villager</h3>
+  <h3 id="npc-ids">NPC ids</h3>
   <p>An NPC id is a pack's own name (<code>tower_guide</code>, a pack map NPC or a map trigger) or a <strong>retail NPC</strong>: <code>&lt;scene&gt;:&lt;slot&gt;</code>, the CDNAME scene and the placement slot the touch post engages (<code>town01:12</code>, <code>World::retail_npc_id</code>).</p>
   <p>Every talk to a retail villager reports its id while a pack is active, so a quest can name one as a giver or a <code>talk</code> objective; the retail talk runs unchanged and a pack line it raises waits for that dialogue to close.</p>
   <p class="callout callout-tip">The engine logs each id at debug level (<code>expansion: talked to retail NPC ...</code>), which is how a modder reads off a villager's slot.</p>
-  <h3 id="event-cycle">What the tracker does with an event</h3>
+  <h3 id="event-cycle">Event handling</h3>
   <p>The per-tick <code>Refresh</code> re-tests state objectives and prerequisites, which is how a level up, an item gained or a story flag set reaches quests without a hook on each of those paths.</p>
   <p>After each event the tracker runs three steps, repeating until nothing moves so a completion's flags can open the next quest of a chain in one call:</p>
   <ol class="steps">
@@ -358,7 +358,7 @@ line    = text 0x21                  no menu: the talk ends
 </section>
 
 <section class="doc-section" id="saves" data-doc="saves">
-  <h2>Saves: the <code>LXP1</code> expansion block</h2>
+  <h2>Saves</h2>
   <p>The save carries one pack's progress as the <strong>expansion block</strong>, a byte string <code>quest_save</code> owns (<a href="https://github.com/AndrewAltimit/legend-of-legaia-re/blob/main/crates/engine-expansion/src/quest_save.rs" target="_blank" rel="noopener">quest_save.rs</a>). An armed challenge, queued notices and the line on screen are not saved.</p>
   <p>The encoding has three conventions:</p>
   <ul class="bullets">
@@ -466,7 +466,7 @@ line    = text 0x21                  no menu: the talk ends
     <p class="callout-title">An unknown tag rejects the whole block</p>
     <p>The reader takes records until the block ends; a tag it does not know, or a block with bytes left over, decodes to nothing (<code>ExpansionProgress::decode</code> answers <code>None</code>), so a new record kind needs a tag the reader learns at the same time.</p>
   </div>
-  <h3 id="where-the-block-lives">Where the block lives</h3>
+  <h3 id="where-the-block-lives">Storage of the block</h3>
   <p><code>legaia_save</code> stores the block opaquely as <code>SaveExtV2::expansion</code>. Each of the two save containers has a place for it:</p>
   <ul class="bullets">
     <li>An <code>LGSF</code> file carries it as the optional <code>LGXD</code> block after <code>LGXC</code>.</li>

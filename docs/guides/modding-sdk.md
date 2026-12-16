@@ -305,7 +305,7 @@ They have these limits:
 - They cannot write one of the game's story flags or run field-VM bytecode (the
   game's own script language). A pack's cutscenes run on the engine's own
   sequencer, so a pack cannot change the state of the game's scripts
-  ([why](../formats/expansion-pack-cutscenes.md#why-a-step-list-not-field-vm-bytecode)).
+  ([why](../formats/expansion-pack-cutscenes.md#step-lists-and-field-vm-bytecode)).
 - They cannot move the other party members. The field draws only the leader, in
   the original and in the port. `move` works on pack NPCs and on a scene's own
   characters (`retail:<slot>`).
