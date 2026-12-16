@@ -1,13 +1,16 @@
 # Retail frame cost
 
-`crates/retail-exec` prices retail code on PCSX-Redux's clock, the scale every
-PCSX-Redux film and frame-time ring in the library is measured on. A routine
-run in the interpreter reports its instructions and its data accesses by
-region, and `2 * instructions + accesses` is what the emulator charges for it.
-The `frame-cost` runner resumes a library state and prices each pass of the
-next frames that way, with the arguments, camera, lists and scratchpad
-retail hands them, and it lands on the emulator's own profile of the same
-frame to the cycle.
+`retail-exec` (the crate `crates/retail-exec`) measures what a frame of the original game costs in
+CPU time, broken down by routine and by unit of work (a primitive, an actor, a fog record). The
+port's frame-cost models are built from these figures: they decide how many vertical blanks a game
+frame takes, and so how fast the game runs in a busy scene.
+
+It runs retail's code in an interpreter and prices it on PCSX-Redux's clock, the scale on which
+every PCSX-Redux film and frame-time ring in the library is measured. A routine reports its
+instructions and its data accesses by region, and `2 * instructions + accesses` is what the
+emulator charges for it. The `frame-cost` runner resumes a library state and prices each pass of
+the next frames that way, with the arguments, camera, lists and scratchpad that retail hands them.
+Its figures match the emulator's own profile of the same frame to the cycle.
 
 ```bash
 cargo build --release -p psx-retail-exec
@@ -15,6 +18,17 @@ cargo build --release -p psx-retail-exec
 ./target/release/retail-exec frame-cost --scenario jou_field_card_walk --frames 1 --calls
 ./target/release/retail-exec frame-cost --state path/to.sstate --csv --funcs 80043390,8003D2C4
 ```
+
+| Command | Prints |
+|---|---|
+| `frame-cost` | [each pass of the next frames](#the-frame-runner) |
+| `field-units`, `actor-units` | [cost per repeated unit](#per-unit-costs) of a field frame, or of one actor |
+| `actor-draws`, `actor-ticks` | every entry of the render lists or tick lists, with its cost |
+| `battle-cost --mode ...` | [a battle frame by unit](#battle-frames-by-unit) |
+| `first-passes` | when retail's first game frames open after a save |
+
+Costs are in cycles or in hblanks, the time of one scanline (`33868800 / 60 / 263` cycles,
+`PCSX_CYCLES_PER_HBLANK`). The frame pacer's ring counts in hblanks.
 
 ## What PCSX-Redux charges
 
@@ -27,40 +41,35 @@ cargo build --release -p psx-retail-exec
 | An instruction fetch | `0` | `readICache` reads with `ReadType::Instr` |
 | A GTE command, a GPU primitive | `0` | no cycle accounting in `gte-instructions.cc`; the soft GPU draws at once |
 
-The access charge is the same in every region: RAM, the scratchpad, the I/O
-registers and the BIOS ROM all cost one. `Cpu::accesses` still keeps them apart
-(`ram`, `scratch`, `io`, `bios`, `other`) for a timing model that does not. A
-scanline is `33868800 / 60 / 263` cycles (`PCSX_CYCLES_PER_HBLANK`), the unit the
-frame pacer's ring counts in.
+The access charge is the same in every region: RAM, the scratchpad, the I/O registers and the BIOS
+ROM all cost one. `Cpu::accesses` still keeps them apart (`ram`, `scratch`, `io`, `bios`, `other`)
+for a timing model that does distinguish them.
 
-On the interpreter:
+The interpreter's calls for pricing:
 
 - `Cpu::cost_pcsx()` is the last call's cycles; `Cpu::call_with_budget` raises
   the instruction budget for one call (a whole pass runs past the default).
-- `Cpu::profile(va)` collects a routine's inclusive cost the way the emulator
-  profiler does: reaching `va` opens a call on the `ra` it holds there, reaching
-  that address closes it. `Cpu::spent(va)` sums the calls, `Cpu::profile_log`
-  lists each one, and `Cpu::profile_mark` takes a reading as each opens and
-  closes.
-- `Cpu::resume(pc, halt, n, budget)` runs on from wherever a state's CPU stood
-  until it reaches `halt` the `n`-th time.
+- `Cpu::profile(va)` collects a routine's inclusive cost as the emulator profiler does: reaching
+  `va` opens a call on the `ra` that it holds there, and reaching that address closes it.
+  `Cpu::spent(va)` sums the calls, `Cpu::profile_log` lists each one, and `Cpu::profile_mark`
+  takes a reading as each opens and closes.
+- `Cpu::resume(pc, halt, n, budget)` continues from the point at which the state was saved until
+  it reaches `halt` the `n`-th time.
 
 ## The frame runner
 
-`pcsx_state::PcsxState` reads a PCSX-Redux `.sstate` (protobuf, bare or
-gzipped): RAM, the 64 KiB hardware blob (scratchpad, then the I/O window), the
-BIOS ROM, VRAM and the CPU, COP0 and GTE register files. `frame_runner::FrameRunner`
-stands a CPU on it and resumes it at its saved `pc`: it runs the frame in
-progress out to the next entry of the field mode's per-frame handler
-`0x80025EEC` (`FUN_8001698C`, `FUN_80016444(1)`, `FUN_80016B6C`), then one
-frame per `frame()` call. Every library field state is saved inside a frame
-(mostly mid decoration pass), so the first whole frame is the one after the
-state, the same frame the emulator profiles first.
+`pcsx_state::PcsxState` reads a PCSX-Redux `.sstate` (protobuf, bare or gzipped): RAM, the 64 KiB
+hardware blob (scratchpad, then the I/O window), the BIOS ROM, VRAM and the CPU, COP0 and GTE
+register files. `frame_runner::FrameRunner` sets a CPU up from it and resumes it at its saved
+`pc`. It runs the frame in progress out to the next entry of the field mode's per-frame handler
+`0x80025EEC` (`FUN_8001698C`, `FUN_80016444(1)`, `FUN_80016B6C`), then one frame per `frame()`
+call. Every library field state is saved inside a frame (mostly in mid decoration pass), so the
+first whole frame is the one after the state, which is also the first frame that the emulator
+profiles.
 
-Nothing is seated by hand. The master loop, the mode handler, the kernel's
-syscalls (taken through the exception vector, `Cpu::syscall_exceptions`) and
-libgpu all run as retail runs them, so each pass sees the camera, lists and
-packet cursor its own frame built. The I/O window is a thin stand-in:
+The master loop, the mode handler, the kernel's syscalls (taken through the exception vector,
+`Cpu::syscall_exceptions`) and libgpu all run as retail runs them, so each pass sees the camera,
+lists and packet cursor that its own frame built. Only the I/O window is a stand-in:
 
 | Register | Behaviour |
 |---|---|
@@ -71,53 +80,58 @@ packet cursor its own frame built. The I/O window is a thin stand-in:
 | Root counter 1 `0x1F801110` | counts scanlines off the clock, so `VSync(1)` reads elapsed time |
 | everything else | reads as saved, writes dropped |
 
-VRAM is kept as data only: `LoadImage` and `MoveImage` write the state's VRAM
-and `StoreImage` reads it back into RAM as each is entered, and each then runs
-on, priced. A routine that captures VRAM, such as the CLUT-cell cycler
-`FUN_80019D50`, reads what retail reads on every frame; drawing never reaches
-VRAM.
+VRAM is kept as data only. `LoadImage` and `MoveImage` write the state's VRAM and `StoreImage`
+reads it back into RAM as each is entered, and each then runs on and is priced. A routine that
+captures VRAM, such as the CLUT-cell cycler `FUN_80019D50`, therefore reads what retail reads on
+every frame. Drawing never reaches VRAM.
 
-By default no interrupt is taken. The vblank still counts (`Cpu::vblank_counter`
-adds one to libetc's counter `0x8007A894` each time the clock passes a vblank),
-so a `VSync` wait spins until its vblank as it does on the emulator.
-`--interrupts` (`FrameRunner::take_interrupts`) takes the vblank interrupt
-instead, through the kernel the state holds, as PCSX-Redux does (after a delay
-slot, with `SR` bits 0 and 10 set): the kernel's dispatch and libetc's
-callbacks run and their time lands in the routine they interrupt. The pad
-driver's verifier (`FUN_8006CFC8`, chained on the vblank) returns `0` at once,
-so the kernel never runs its handler `FUN_8006D030`, whose SIO exchange would
-wait on a port nothing answers. That exchange is half of PCSX-Redux's blank:
-`12658` cycles of its `24400..26200`. `--pad-exchange`
-(`FrameRunner::answer_pad_exchange`) charges it once a blank
-([the pad exchange](#the-pad-exchange)).
+### Interrupt options
 
-Each row the command prints is one routine over one frame: calls, instructions,
-accesses by region, cycles, hblanks, and the primitives it linked into the
-frame's ordering table (`linked_primitives` at each call's return less at its
-entry: the chain `DrawOTag` takes, walked from `*(0x1F8003F4) + 4 * len - 4`).
-`--calls` lists every call, `--csv` writes one row per routine per frame,
-`--funcs` adds routines to price, and `--watch name=ADDR:kind,...` prints RAM
-words at each frame's end (a cabinet's state word, the step byte `0x1F800393`).
-`--poke ADDR=VALUE` (or `*PTR+OFF=VALUE`, through the word at `PTR`) writes a
-halfword once the state's frame in progress has run out: a what-if on a retail
-state, such as `--poke '*8007C364+42=1'`, which sends the player's model through
-the object-effect clip arm for every frame after.
+| Option | Effect |
+|---|---|
+| none | No interrupt is taken. The vblank still counts (`Cpu::vblank_counter` adds one to libetc's counter `0x8007A894` each time the clock passes a vblank), so a `VSync` wait spins until its vblank as it does on the emulator |
+| `--interrupts` (`FrameRunner::take_interrupts`) | Takes the vblank interrupt through the kernel that the state holds, as PCSX-Redux does (after a delay slot, with `SR` bits 0 and 10 set). The kernel's dispatch and libetc's callbacks run, and their time lands in the routine that they interrupt |
+| `--pad-exchange` (`FrameRunner::answer_pad_exchange`) | Also charges the exchange with the controller once a blank ([the pad exchange](#the-pad-exchange)) |
+| `--gpu-dma` | Also times the GPU's DMA channel ([below](#a-passs-window-and-its-interrupts)) |
 
-`actor-draws` and `actor-ticks` take `--skip N` to list the frame after `N` more whole frames, where a film's change lands later than the first. `first-passes` resumes a state as the census does (vblank interrupt taken, the CD-ROM answered from `LEGAIA_DISC_BIN`) and prints the state's frame phase and step beside the vblanks to each of the next frame-handler entries: where retail's first game frames open after the save, read off the code rather than a seat's rule.
+With `--interrupts` alone the pad driver's verifier (`FUN_8006CFC8`, chained on the vblank)
+returns `0` at once. The kernel then never runs its handler `FUN_8006D030`, whose SIO exchange
+would wait on a port that nothing answers. That exchange is half of PCSX-Redux's blank: `12658`
+cycles of its `24400..26200`.
 
-## Held against the emulator
+### Output and options
 
-[`autorun_field_frame_profile.lua`](../../scripts/pcsx-redux/autorun_field_frame_profile.lua)
-is the emulator side. Beside the per-vsync `frame_profile.csv` it writes
-`calls.csv`, every call with the cycle counter at its entry (so calls group by
-game frame on the handler's entries), and the time each spent inside the
-exception handler on an interrupt (`irq_cycles`: a breakpoint on the vector
-`0x80000080` with `Cause` code `0`, closed when the run reaches the `EPC` it
-saved). `cycles - irq_cycles` is what the runner reproduces.
+Each row that the command prints is one routine over one frame: calls, instructions, accesses by
+region, cycles, hblanks, and the primitives that it linked into the frame's ordering table
+(`linked_primitives` at each call's return less at its entry: the chain that `DrawOTag` takes,
+walked from `*(0x1F8003F4) + 4 * len - 4`).
 
-On the first whole frame of `son_field_door_hop`, `stone_field_door_hop`,
-`jou_field_card_walk`, `retona_field_card_boot` and `bubu2_field_door_hop`
-every pass lands on the profile to the cycle (hblanks, interrupts out):
+| Option | Effect |
+|---|---|
+| `--calls` | lists every call |
+| `--csv` | writes one row per routine per frame |
+| `--funcs` | adds routines to price |
+| `--watch name=ADDR:kind,...` | prints RAM words at each frame's end (a cabinet's state word, the step byte `0x1F800393`) |
+| `--poke ADDR=VALUE` (or `*PTR+OFF=VALUE`, through the word at `PTR`) | writes a halfword once the state's frame in progress has run out, to try a change on a retail state. `--poke '*8007C364+42=1'` sends the player's model through the object-effect clip arm for every frame after |
+| `--skip N` (`actor-draws`, `actor-ticks`) | lists the frame after `N` more whole frames, for a film whose change comes later than the first |
+
+`first-passes` resumes a state as the census does (vblank interrupt taken, the CD-ROM answered
+from `LEGAIA_DISC_BIN`). It prints the state's frame phase and step beside the vblanks to each of
+the next frame-handler entries, so it shows from the code where retail's first game frames open
+after the save.
+
+## Comparison with the emulator
+
+[`autorun_field_frame_profile.lua`](../../scripts/pcsx-redux/autorun_field_frame_profile.lua) is
+the emulator side. It writes the per-vsync `frame_profile.csv` and `calls.csv`, which lists every
+call with the cycle counter at its entry (so calls group by game frame on the handler's entries)
+and the time that each spent inside the exception handler on an interrupt. That time,
+`irq_cycles`, comes from a breakpoint on the vector `0x80000080` with `Cause` code `0`, closed
+when the run reaches the `EPC` that it saved. The runner reproduces `cycles - irq_cycles`.
+
+On the first whole frame of `son_field_door_hop`, `stone_field_door_hop`, `jou_field_card_walk`,
+`retona_field_card_boot` and `bubu2_field_door_hop` every pass but one matches the profile to the
+cycle (hblanks, interrupts out):
 
 | State | Decoration less ground | Ground | Actor draw | Tick | Fog walk |
 |---|---:|---:|---:|---:|---:|
@@ -127,51 +141,49 @@ every pass lands on the profile to the cycle (hblanks, interrupts out):
 | `retona_field_card_boot` | `299.4` | `47.2` | `57.2` | `20.2` | `14.2` |
 | `bubu2_field_door_hop` | `202.4` | `120.2` | `199.8` | `44.6` | `11.0` |
 
-The one miss is `jou`'s tick passes, `0.7` hblanks (`0.6%`) under the profile. The
-cycler's own calls inside them agree: `jou`'s seventeen sixteen-texel rows cost
-`10502..11145` cycles each on both sides. On the New Game opening's `opstati`
-(a state played forward from `s1_newgame_field`), the narrow strip `(0, 473,
-320, 2)` and the wide one `(0, 476, 320, 34)` come to `73.7` and `1171.0`
-hblanks, within `0.3%` of the profile, and the frames that recolour a capture
-of rows the frame before recoloured agree as well, through the VRAM the runner
-keeps.
+The exception is `jou`'s tick passes, `0.7` hblanks (`0.6%`) under the profile. The cycler's own
+calls inside them agree: `jou`'s seventeen sixteen-texel rows cost `10502..11145` cycles each on
+both sides. On the New Game opening's `opstati` (a state played forward from `s1_newgame_field`),
+the narrow strip `(0, 473, 320, 2)` and the wide one `(0, 476, 320, 34)` come to `73.7` and
+`1171.0` hblanks, within `0.3%` of the profile. The frames that recolour rows that the frame
+before captured and recoloured agree as well, because the runner keeps the VRAM.
 
-Frames after the first part slightly in the tick passes, by up to a few
-percent (`son`'s third frame `11.9` hblanks against `13.0`); the render passes
-stay on the profile. Taking the vblank interrupt does not close it (`son` and
-`jou` tick alike either way), so what the ticks read is advanced by something
-else the runner does not model, the DMA and CD-ROM interrupts or a DMA's busy
-window among the candidates.
+Frames after the first differ slightly in the tick passes, by up to a few percent (`son`'s third
+frame `11.9` hblanks against `13.0`), while the render passes stay on the profile. Taking the
+vblank interrupt does not change this (`son` and `jou` tick alike either way), so something else
+that the runner does not model advances what the ticks read. Candidates are the DMA and CD-ROM
+interrupts and a DMA's busy window.
 
-Gates, disc- and library-gated: `crates/retail-exec/tests/frame_cost.rs` (the
-five states, every pass within `3%`) and `clut_cell.rs`'s
-`the_clut_cell_writer_costs_what_pcsx_redux_measures` (each cycler call within
-`2%`; the `opstati` case runs where the library holds its state).
+The tests need the disc and the library: `crates/retail-exec/tests/frame_cost.rs` (the five
+states, every pass within `3%`) and `clut_cell.rs`'s
+`the_clut_cell_writer_costs_what_pcsx_redux_measures` (each cycler call within `2%`; the `opstati`
+case runs where the library holds its state).
 
 ## What the interrupts cost
 
-The interrupt time the runner leaves out is a large, steady term. On
-PCSX-Redux the vblank interrupt (the kernel's dispatch, libetc's callbacks, the
-pad exchange over SIO) costs `11.4..12.2` hblanks (`24400..26200` cycles) on
-every vblank of these states, and the DMA and CD-ROM interrupts (`2081..4500`
-cycles each) add `0.6..3.8` hblanks a vsync (mean `2.3`): `12.2..15.4` hblanks
-a vsync in all. A frame's measured time is its passes' work plus whatever
-interrupts land inside it: `son`'s frame driver spends `580.4` hblanks of work
-and `610` with them. A derived model carries the term apart from the per-pass
-work (`field_frame_units::VBLANK_INTERRUPT_CYCLES`,
+A frame's measured time is its passes' work plus the interrupts that fall inside it. The runner
+leaves the interrupts out by default, and they are a large, steady term on PCSX-Redux (hblanks a
+vsync):
+
+| Interrupt | Cost |
+|---|---|
+| vblank (the kernel's dispatch, libetc's callbacks, the pad exchange over SIO) | `11.4..12.2` (`24400..26200` cycles) on every vblank of these states |
+| DMA and CD-ROM (`2081..4500` cycles each) | `0.6..3.8`, mean `2.3` |
+| in all | `12.2..15.4` |
+
+`son`'s frame driver, for example, spends `580.4` hblanks of work and `610` with them. A derived
+model keeps the term apart from the per-pass work (`field_frame_units::VBLANK_INTERRUPT_CYCLES`,
 `OTHER_INTERRUPT_CYCLES_PER_VSYNC`).
 
 ## Per-unit costs
 
-`retail-exec field-units --scenario <label>` breaks the first whole frame's
-decoration pass, ground emitter, actor render passes and fog records into the
-units they repeat, each with its count and the cycles it ran
-(`pass,unit,count,cycles,cycles_per_unit`). It times every loop iteration
-between two arrivals at the loop's head, names the path it took by the marks
-it passed, and takes a nested routine's time out of the iteration that called
-it (`psx_retail_exec::field_units`, `PASSES` and `LEAVES`). What a pass spends
-outside its loops is its per-call cost, so the units add up to the pass to the
-cycle.
+`retail-exec field-units --scenario <label>` breaks the first whole frame's decoration pass,
+ground emitter, actor render passes and fog records into the units that they repeat, each with its
+count and the cycles it ran (`pass,unit,count,cycles,cycles_per_unit`). It times every loop
+iteration between two arrivals at the loop's head, names the path that it took by the marks it
+passed, and subtracts a nested routine's time from the iteration that called it
+(`psx_retail_exec::field_units`, `PASSES` and `LEAVES`). What a pass spends outside its loops is
+its per-call cost, so the units add up to the pass to the cycle.
 
 The pooled means over ten library field states (`son`, `stone`, `jou`,
 `retona`, `bubu2`, `kor3`, `uru`, `town01`, `doman`, `korb2`) are the table in
@@ -206,15 +218,21 @@ on every state to the cycle; the rest vary by what the path computes:
 | fog record | `635..677` | `0.30` | each live fog record |
 | fog half-sheet | `149` culled / `233` kept | `0.069` / `0.109` | each half-sheet the walk emits |
 
-A primitive costs by its leaf (kind `flags >> 1`, bank) and what became of it.
-The colour word `+0x74` picks the bank: a non-zero high byte the depth-cued
-leaves, and bit `0x40000000` the off-screen test inside them. The decoration
-draws through the depth-cued leaves with the test, the models through the
-opaque leaves, and a placed actor through whichever its descriptor raises: a
-cull radius (`+0x1E`) sets the test bit, flags `0x800` bit `0x10000000`. A
-primitive the winding rejects never reaches the test, so a mesh on the tested
-bank pools at `190..210` cycles a gouraud primitive where the opaque bank's is
-`104..152`:
+### Primitives by leaf
+
+A leaf is the routine that draws one kind of primitive. A primitive's cost depends on its leaf
+(kind `flags >> 1`, and the bank) and on whether it is rejected or drawn. The colour word `+0x74`
+picks the bank: a non-zero high byte selects the depth-cued leaves, and bit `0x40000000` the
+off-screen test inside them.
+
+| Pass | Leaves |
+|---|---|
+| decoration | depth-cued, with the test |
+| models | opaque |
+| placed actor | whichever its descriptor raises: a cull radius (`+0x1E`) sets the test bit, flags `0x800` bit `0x10000000` |
+
+A primitive that the winding test rejects never reaches the off-screen test, so a mesh on the
+tested bank averages `190..210` cycles a gouraud primitive where the opaque bank's is `104..152`:
 
 | Leaf | Rejected (back face, near) | Off-screen rejected | Linked |
 |---|---:|---:|---:|
@@ -225,27 +243,26 @@ bank pools at `190..210` cycles a gouraud primitive where the opaque bank's is
 | `k19` / `k18` opaque gouraud textured quad / tri | `97` / `72` | - | `184` / `151` |
 | `k13` / `k12` opaque flat quad / tri | `98` / `73` | - | `142` / `120` |
 
-Every primitive of a drawn mesh is transformed (`RTPT`, then `NCLIP` against
-the dispatcher's winding mask), so a mesh costs its whole primitive count; the
-link count is only the visible part. `son_field_door_hop`'s decoration pass
-transforms `2480` primitives in `92` drawn cells (`504` `k17`, `736` `k18`,
-`1240` `k19`), rejects `1087` by winding and `1254` past an edge of the screen
-(`FUN_80044798`), and links `139`: the engine's `2480` decoration primitives
-are retail's transformed count, not an overcount. A derived model needs each
-draw's primitive count by leaf, and the share that faces the camera and lands
-on screen; at the shares these states hold, a decoration primitive costs
-`150..205` cycles (`0.070..0.096` hblanks) and an actor primitive `115..168`
-(`0.054..0.078`).
-The derived model takes the decoration share per primitive
-(`engine-core` `world::field_deco_outcomes`): each drawn cell's mesh through the
-frame's camera, each primitive down its leaf's path, priced at that path's row.
-On `conc3_ceremony_mist_pillar`, which rejects `224` of `240` kind-15 quads, the
-pass prices `187` hblanks against the runner's `190`, where the pooled mix
-priced `205` ([engine](../subsystems/engine/derived-frame-cost.md)).
+Every primitive of a drawn mesh is transformed (`RTPT`, then `NCLIP` against the dispatcher's
+winding mask), so a mesh costs its whole primitive count and not only its visible part.
+`son_field_door_hop`'s decoration pass transforms `2480` primitives in `92` drawn cells (`504`
+`k17`, `736` `k18`, `1240` `k19`), rejects `1087` by winding and `1254` past an edge of the screen
+(`FUN_80044798`), and links `139`. The engine's count of `2480` decoration primitives is therefore
+retail's transformed count and not an overcount.
 
-Priced from the table off each state's own counts, every pass lands within
-`4%` of what it ran (`crates/retail-exec/tests/field_units.rs` holds `5%`, and
-the fixed-path units within `2%`):
+A derived model needs each draw's primitive count by leaf, and the share that faces the camera and
+lands on screen. At the shares in these states, a decoration primitive costs `150..205` cycles
+(`0.070..0.096` hblanks) and an actor primitive `115..168` (`0.054..0.078`). The model takes the
+decoration share per primitive (`engine-core` `world::field_deco_outcomes`): each drawn cell's
+mesh goes through the frame's camera and each primitive down its leaf's path, priced at that
+path's row. On `conc3_ceremony_mist_pillar`, which rejects `224` of `240` kind-15 quads, the pass
+prices `187` hblanks against the runner's `190`, where a pooled average gives `205`
+([engine](../subsystems/engine/derived-frame-cost.md)).
+
+### Table against measured passes
+
+Priced from the table with each state's own counts, every pass is within `4%` of what it ran
+(`crates/retail-exec/tests/field_units.rs` allows `5%`, and `2%` for the fixed-path units):
 
 | State | Decoration | Ground | Actor | Fog |
 |---|---:|---:|---:|---:|
@@ -260,55 +277,61 @@ the fixed-path units within `2%`):
 | `doman` | `-1.08%` | `+0.01%` | `-3.03%` | - |
 | `korb2` | `-1.01%` | `+0.00%` | `-0.22%` | `+4.04%` |
 
-The actor rows carry what the table averages: a model's set-up and its objects
-vary with the model (`695..1785` and `777..1084` cycles), and a non-model kind
-(`gate1+gate2+kind`, `103..1670`) with what it draws.
+The actor rows differ most because the table averages them: a model's set-up and its objects vary
+with the model (`695..1785` and `777..1084` cycles), and a non-model kind (`gate1+gate2+kind`,
+`103..1670`) with what it draws.
 
-`retail-exec actor-draws --scenario <label>` lists every entry the five actor
-render lists walk on the first whole frame: the record, its draw kind
-(`+0x56`), flags, origin, view-space position and depth, the dispatcher draws,
-groups, primitives and cycles its drawing ran, the vertices the morph blend ran
-over, and its colour word. It is what the engine's model, placed, bank and
-morph counts are checked against.
+### Actor lists
 
-`retail-exec actor-units --state <state> --actor <record>` breaks one of those
-entries into the actor pass's units, as `field-units` does the whole pass: the
-model draw, the morph stage, each dispatcher draw and group decode, and each
-primitive by its leaf (kind and bank) and its fate (`linked`, `rejected`,
-`+offtest`), with the header word of each group the dispatcher read
-(`group word <word> k<kind>`, the kind `word >> 17`). `--entry N` takes the
-actor's `N`-th list entry, `--skip N` a later frame. It is what a model's
-priced leaf outcomes are checked against, primitive class by primitive class.
+`retail-exec actor-draws --scenario <label>` lists every entry the five actor render lists walk on
+the first whole frame: the record, its draw kind (`+0x56`), flags, origin, view-space position and
+depth, the dispatcher draws, groups, primitives and cycles its drawing ran, the vertices the morph
+blend ran over, and its colour word. The engine's model, placed, bank and morph counts are checked
+against it.
 
-`retail-exec actor-ticks --scenario <label>` lists every entry the five tick
-passes (`FUN_8002519C`) walk: the record, its tick handler (`+0x0C`), draw
-kind, sub-mode, flags and the cycles its tick ran. Over thirteen states a
-script actor's tick (`FUN_8003BC08`) costs `485` cycles on the mean; the
-player's (`FUN_801D1344`) `3106..6010` standing and `17350..44018` walking or
-running; a move-VM part (`FUN_80021DF4`) `689..3940` off a cycler upload and
-`10..20k` on one, `1475` on draw kind `4`; the system actors (the ambient
-emitter `FUN_801D6058`, `FUN_801DA51C`, `FUN_801D84D0` and the rest) `2967..24399`
-together. The engine's live field-VM channels land within a few entries of the
-script actors retail ticks (`son` `30` against `31`, `town01` `89` against `89`,
-`concnow` `91` against `97`).
+`retail-exec actor-units --state <state> --actor <record>` breaks one of those entries into the
+actor pass's units, as `field-units` does the whole pass: the model draw, the morph stage, each
+dispatcher draw and group decode, and each primitive by its leaf (kind and bank) and its fate
+(`linked`, `rejected`, `+offtest`), with the header word of each group the dispatcher read
+(`group word <word> k<kind>`, the kind `word >> 17`). `--entry N` takes the actor's `N`-th list
+entry, `--skip N` a later frame. A model's priced leaf outcomes are checked against it, one
+primitive class at a time.
 
-A model actor whose `+0x10 & 4` is up passes the render dispatcher's on-screen
-probe `FUN_8001B73C` before its draw (`0x8001AEBC..0x8001AED8`): the eight
-corners of a box `(r + 1) * 64` either side of its origin in X and Z and
-`(r + 1) * 128` up (`r` the cull radius `+0x58`) are projected, and a model none
-of whose corners lands at `0..320` across and `0..=240` down is not drawn (its
-list entry costs `533` cycles). A move-VM part on draw kind `4` (the sprite
-emitter) costs `3300` cycles drawn and `705` off screen.
+`retail-exec actor-ticks --scenario <label>` lists every entry that the five tick passes
+(`FUN_8002519C`) walk: the record, its tick handler (`+0x0C`), draw kind, sub-mode, flags and the
+cycles that its tick ran. Over thirteen states:
 
-The morph stage runs on every object of a gated actor, whatever its lanes
-weigh: `FUN_8001C604` copies the object's vertices to scratch, then for each
-armed lane (`+0x6C`) walks the lane's VDF entry and blends each record naming
-that object (`FUN_8005B038`), with no test of the weight
-(`0x8001C680..0x8001C730`). `rim_elm_zoom_intro_pcsx`'s four tide meshes copy
-`448` vertices and blend `1344`; `son_field_door_hop`'s four animated models
-stage `56` objects, copying `893` and blending `120`.
+| Actor | Cycles a tick |
+|---|---|
+| script actor (`FUN_8003BC08`) | `485` on the mean |
+| player (`FUN_801D1344`) | `3106..6010` standing, `17350..44018` walking or running |
+| move-VM part (`FUN_80021DF4`) | `689..3940` without a cycler upload, `10..20k` on one, `1475` on draw kind `4` |
+| system actors (the ambient emitter `FUN_801D6058`, `FUN_801DA51C`, `FUN_801D84D0` and the rest) | `2967..24399` together |
 
-### Against the fitted weights
+The engine's live field-VM channels are within a few entries of the script actors that retail
+ticks (`son` `30` against `31`, `town01` `89` against `89`, `concnow` `91` against `97`).
+
+Two kinds of actor are tested against the screen before they are drawn:
+
+- A model actor whose `+0x10 & 4` is up goes through the render dispatcher's probe `FUN_8001B73C`
+  (`0x8001AEBC..0x8001AED8`). It projects the eight corners of a box `(r + 1) * 64` either side of
+  the origin in X and Z and `(r + 1) * 128` up (`r` is the cull radius `+0x58`). If no corner
+  lands at `0..320` across and `0..=240` down the model is not drawn, and its list entry costs
+  `533` cycles.
+- A move-VM part on draw kind `4` (the sprite emitter) costs `3300` cycles drawn and `705` off
+  screen.
+
+The morph stage runs on every object of a gated actor, whatever the weights of its lanes.
+`FUN_8001C604` copies the object's vertices to scratch, then for each armed lane (`+0x6C`) walks
+the lane's VDF entry and blends each record that names the object (`FUN_8005B038`), with no test
+of the weight (`0x8001C680..0x8001C730`). `rim_elm_zoom_intro_pcsx`'s four tide meshes copy `448`
+vertices and blend `1344`; `son_field_door_hop`'s four animated models stage `56` objects, copying
+`893` and blending `120`.
+
+### Comparison with the fitted weights
+
+The table below compares these costs with the weights of a model that was fitted to
+measured frame times.
 
 | Fitted term | Fitted hb | Derived | Reading |
 |---|---:|---|---|
@@ -322,9 +345,8 @@ stage `56` objects, copying `893` and blending `120`.
 
 ## Battle frames by unit
 
-`battle_cost::PartRunner` resumes a battle state the way the frame runner does
-and times every part of each frame on its own. Nothing is hooked or seated;
-probes mark where each unit opens and closes:
+`battle_cost::PartRunner` resumes a battle state as the frame runner does and times every part of
+each frame separately. Probes mark where each unit opens and closes:
 
 | Unit | Opens | Closes |
 |---|---|---|
@@ -334,81 +356,81 @@ probes mark where each unit opens and closes:
 | Walker child draw | past the live test `0x801E06F4` | the slot advance `0x801E09B0` |
 | A routine's call | its entry | its return address |
 
-A primitive is linked when the packet cursor `t1` moved over its loop pass,
-off-screen when the pass entered `FUN_80044798` and wrote nothing, and culled
-otherwise (the winding test, or the near floor). A child step that reaches the
-frame advance `0x801E0594` more than once is a retired child reading on past
-its batch (the overrun). The parts nest; each one's own cycles are its span
-less the spans inside it, so the parts sum to the frame. On every battle frame
-read they sum to the ring entry within `3` hblanks, the pacer's own work up to
-its mark.
+A primitive is linked when the packet cursor `t1` moved over its loop pass, off-screen when the
+pass entered `FUN_80044798` and wrote nothing, and culled otherwise (the winding test, or the near
+floor). A child step that reaches the frame advance `0x801E0594` more than once is a retired child
+that reads on past its batch (the overrun). The parts nest. Each one's own cycles are its span
+less the spans inside it, so the parts sum to the frame. On every battle frame read, that sum is
+within `3` hblanks of the ring entry; the difference is the pacer's own work up to its mark.
 
-`retail-exec battle-cost --mode parts --scenario <label>` prints a frame's
-parts; `--mode series` prints the routines of each frame beside the pool's live
-children, `--mode walker` each walker visit, `--mode spans` every reached
-routine's calls with their clock spans (a routine's own cycles are its span
-less the spans inside it), `--mode primhist` each leaf's passes by their
-cycles, and `--mode drawctx` each body draw `FUN_80048A08` beside what its
-actor holds as the call opens: the seat `+0x5A`, the stream's object count,
-the cursor `+0x68`, the party record's `+0x16E` flags, the lanes, records
-and vertices of the entry's [clip morphs](../formats/monster-animation.md#clip-morphs-fun_800495c8--fun_80049858).
+`retail-exec battle-cost --scenario <label>` has these modes:
 
-The runner carries no interrupts, so its own ring can drop to another step than the
-recording's, and from that pass on every animation cursor stands elsewhere than the film's.
-`--steps 2,2,3,...` runs each frame of `--mode parts` on the recording's step
-(`retail-steps.txt`); without it a term-by-term comparison past the first step change pairs
-frames of two trajectories.
+| `--mode` | Prints |
+|---|---|
+| `parts` | a frame's parts |
+| `series` | the routines of each frame beside the pool's live children |
+| `walker` | each walker visit |
+| `spans` | every reached routine's calls with their clock spans (a routine's own cycles are its span less the spans inside it) |
+| `primhist` | each leaf's passes by their cycles |
+| `drawctx` | each body draw `FUN_80048A08` beside what its actor holds as the call opens: the seat `+0x5A`, the stream's object count, the cursor `+0x68`, the party record's `+0x16E` flags, the lanes, records and vertices of the entry's [clip morphs](../formats/monster-animation.md#clip-morphs-fun_800495c8--fun_80049858) |
+| `console`, `irq`, `dma` | [a pass's window and its interrupts](#a-passs-window-and-its-interrupts) |
+
+The runner takes no interrupts in `--mode parts`, so its own ring can drop to another step than
+the recording's, and from that pass on every animation cursor is at another point than the film's.
+`--steps 2,2,3,...` runs each frame on the recording's step (`retail-steps.txt`). Use it for any
+comparison past the first step change.
 
 ### A pass's window and its interrupts
 
-`retail-exec battle-cost --mode console` runs each pass from the frame end's `VSync(n)`
-return (`0x800171C8`) to the pass's own `VSync(1)` (`0x800174CC`), the window the ring entry
-measures ([what a real console's frame costs](../subsystems/battle-stage-camera/frame-cost-console.md#what-a-real-consoles-frame-costs)),
-and prints its cycles on PCSX-Redux's clock and on the console clock (`console_clock`,
-Mednafen's CPU model). `--mode irq` takes the vblank interrupt (`FrameRunner::take_interrupts`)
-and lists each interrupt's cycles, vector to `rfe` (`Cpu::irq_log`), with the calls it reached.
-With interrupts in, the window reads the interpreter's own stored ring entry to the hblank.
+| `--mode` | Interrupts | Use |
+|---|---|---|
+| `console` | none | runs each pass from the frame end's `VSync(n)` return (`0x800171C8`) to the pass's own `VSync(1)` (`0x800174CC`), the window that the ring entry measures ([what a real console's frame costs](../subsystems/battle-stage-camera/frame-cost-console.md#what-a-real-consoles-frame-costs)). Prints its cycles on PCSX-Redux's clock and on the console clock (`console_clock`, Mednafen's CPU model) |
+| `irq` | vblank (`FrameRunner::take_interrupts`) | lists each interrupt's cycles, vector to `rfe` (`Cpu::irq_log`), with the calls that it reached. The window then reads the interpreter's own stored ring entry to the hblank |
+| `dma` | vblank and the GPU's DMA channel | times the channel as PCSX-Redux does, a cycle a word, and takes its interrupt (`Memory::gpu_dma`). Lists each pass's transfers as `cycle:words` |
 
-The interpreter's vblank interrupt costs `5.9` hblanks (`12700` cycles) on a sound tick that
-dispatches nothing, and `7` to `24` on one where libsnd's sequencer runs events (the note
-dispatch `FUN_80066308` and the voice routines under it, `FUN_80061B24` to `FUN_80068B98`).
-Over the `65` strike film states, `40` passes each, a fight's mean interrupt reads `6.2` to
-`7.5` hblanks (`10.1` on Gobu Gobu's), sd `.5` across fights; `370` of the `2600` passes take a
-long one, and with every interrupt priced at `6.0` six passes change step.
+**Vblank interrupt.** In the interpreter it costs `5.9` hblanks (`12700` cycles) on a sound tick
+that dispatches nothing, and `7` to `24` on one where libsnd's sequencer runs events (the note
+dispatch `FUN_80066308` and the voice routines under it, `FUN_80061B24` to `FUN_80068B98`). Over
+the `65` strike film states, `40` passes each, a fight's mean interrupt reads `6.2` to `7.5`
+hblanks (`10.1` on Gobu Gobu's), sd `.5` across fights. `370` of the `2600` passes take a long
+one, and with every interrupt priced at `6.0` six passes change step.
 
-Against the same films' PCSX-Redux recordings, the recording's entry runs over the
-interpreter's (interrupts in) by a level that is nearly flat inside a fight: `18` to `23`
-hblanks on the fights whose passes span two blanks, `10` to `12` on the lone member's
-fights whose passes span one (sd about one hblank a fight, `64` fights). The level moves with the fight by the DMA interrupts `--mode irq` does not raise.
-`--mode dma` times the GPU's channel as PCSX-Redux does, a cycle a word, and takes its
-interrupt (`Memory::gpu_dma`); against it the level is `15.6` hblanks on two-blank passes
-and `9.3` on one-blank passes, sd about one over the `74` strike and arts films: a step of
-`5.9` a blank, the pad exchange, over a pass level of about `3.5`
-([the pad exchange](#the-pad-exchange)). Why the count of DMA interrupts differs
-between fights is in
-[the three strikes against the runner](../subsystems/battle-stage-camera/frame-cost-grounded.md#the-three-strikes-against-the-runner).
-Each pass's transfers are listed as `cycle:words`. Grade `capture` (runner and recordings).
+**Recording against interpreter.** The PCSX-Redux recordings of the same films read higher than
+the interpreter with interrupts in, by a level that is nearly flat inside a fight:
+
+| Compared with | Passes of two blanks | Passes of one blank | Spread |
+|---|---|---|---|
+| `--mode irq` | `18` to `23` hblanks | `10` to `12` (the lone member's fights) | sd about one hblank a fight, `64` fights |
+| `--mode dma` | `15.6` | `9.3` | sd about one over the `74` strike and arts films |
+
+Without the DMA interrupts the level moves with the fight. With them it is a step of `5.9` a
+blank, the pad exchange, over a pass level of about `3.5` ([the pad exchange](#the-pad-exchange)).
+[The three strikes against the
+runner](../subsystems/battle-stage-camera/frame-cost-grounded.md#the-three-strikes-against-the-runner)
+explains why the count of DMA interrupts differs between fights. Grade `capture` (runner and
+recordings).
 
 #### The pad exchange
 
-On a pending, unmasked vertical blank the pad driver's verifier `FUN_8006CFC8` reads
-`I_MASK` and `I_STAT` bit 0 (`0x8006CFD8..0x8006CFF8`) and returns `1`, and the kernel runs
-the handler installed beside it (`FUN_8006CF9C` stores both). The handler `FUN_8006D030`
-starts each port's transfer (`FUN_8006D358`: reset, mode `0xD`, baud `0x88`) and walks its
-bytes (`FUN_8006D470` through `FUN_8006D4F4`), each one a busy wait: on the ack interrupt,
-`I_STAT` bit 7 (`FUN_8006D684`), on `SIO_STAT` bit 7 (`FUN_8006D6D8`), and on root counter 2
-against a deadline (`FUN_8006ED34` / `FUN_8006ED50`). Grade `disassembly`.
+The game reads the controllers inside the vblank interrupt, and waits while it does. On a pending,
+unmasked vertical blank the pad driver's verifier `FUN_8006CFC8` reads `I_MASK` and `I_STAT` bit 0
+(`0x8006CFD8..0x8006CFF8`) and returns `1`, and the kernel runs the handler installed beside it
+(`FUN_8006CF9C` stores both). The handler `FUN_8006D030` starts each port's transfer
+(`FUN_8006D358`: reset, mode `0xD`, baud `0x88`) and walks its bytes (`FUN_8006D470` through
+`FUN_8006D4F4`). Each byte is a busy wait: on the ack interrupt, `I_STAT` bit 7 (`FUN_8006D684`),
+on `SIO_STAT` bit 7 (`FUN_8006D6D8`), and on root counter 2 against a deadline (`FUN_8006ED34` /
+`FUN_8006ED50`). Grade `disassembly`.
 
 On PCSX-Redux (a digital pad in port 1, port 2 empty; its SIO raises the ack `baud * 8` cycles
-after a byte) the handler costs the same every blank: `12658` cycles on `36` of `40` blanks of
-`battle_kor_spoon_strike` (`12656..12692`), `37` of `45` of `battle_retona_king_frog_strike`,
+after a byte) the handler costs nearly the same every blank: `12658` cycles on `36` of `40` blanks
+of `battle_kor_spoon_strike` (`12656..12692`), `37` of `45` of `battle_retona_king_frog_strike`,
 and `12669` on `37` of `45` of `party_basic_attack_vs_gobu_gobu`
 (`autorun_field_frame_profile.lua` with `LEGAIA_PROFILE_FUNCS=8006D030`, recordings in
-`captures/film-retail/_w76-s4c/`). The rest of PCSX-Redux's blank is the handler the
+`captures/film-retail/_w76-s4c/`). The rest of PCSX-Redux's blank is the handler that the
 interpreter already runs: `24932..25088` in all on a quiet tick against its `12700`.
 
-Charged once a blank (`--pad-exchange`), `battle-cost --mode dma` reads each state's
-recording pass for pass:
+With the exchange charged once a blank (`--pad-exchange`), `battle-cost --mode dma` is a few
+hblanks under each state's recording:
 
 | State | Passes | Blanks a pass | Recording less runner |
 |---|---:|---:|---|
@@ -416,51 +438,57 @@ recording pass for pass:
 | `battle_kor_spoon_strike` | `12` | two | `+1` to `+6`, mean `3.4` |
 | `battle_retona_king_frog_strike` | `14` | two | `+2` to `+4` |
 
-The runner's interrupts in those windows stand within a hblank of the recording's (Spoon's
-DMA interrupts `1.2` and `1.9` hblanks against `0.97` and `2.3`, its blank `11.8` against
-`11.7`), so the hblanks left are not interrupt time. Grade `capture`.
+What remains is neither interrupt time nor the pass's work, but the way the ring entry is counted:
+root counter 1 read across the window by `VSync(1)`. Two measurements show it.
 
-They are not the pass's work either. On Gobu Gobu's state, routine by routine
-(`frame-cost --interrupts --pad-exchange --gpu-dma` against the same profile on
-`FUN_80025EEC`, `FUN_80016444`, `FUN_8002519C`, `FUN_8001D140`, `FUN_8001ADA4`, the body
-draw `FUN_80048A08`, the dispatcher `FUN_80043390`, `FUN_80028158`, `FUN_80047430`,
-`FUN_8004C7B4`, `FUN_80026CE4`, `FUN_800173BC` and `DrawSync` `FUN_80058104`), each
-routine's cycles, interrupts in, are the recording's to within `10` cycles a frame,
-and the frame handler's span is `525.9` hblanks on both sides. The ring entry still
-reads `2` over on every pass (`329`, `331`, `328` against `331`, `333`, `330`), so the
-two hblanks lie in how the entry is counted: root counter 1 read across the window by
-`VSync(1)`, not in anything the frame runs. `--pad-exchange` puts the charge in the
-routine the blank lands in (as accesses), which the per-routine rows read; the clock
-alone carried it before, so only the pacer's wait saw it.
+- The runner's interrupts in those windows are within a hblank of the recording's (Spoon's DMA
+  interrupts `1.2` and `1.9` hblanks against `0.97` and `2.3`, its blank `11.8` against `11.7`).
+  Grade `capture`.
 
-On the console clock, with the GTE's latency in, a battle pass costs `.93` of its
-PCSX-Redux cycles (sd `.02`, `1740` passes of the strike and arts states, `.77` to `.97`);
-without the GTE's latency it read `.85`, so on Mednafen's model the CPU spends about a
-twelfth of a battle pass waiting on the GTE. Grade `capture` (runner).
+- On Gobu Gobu's state each routine's cycles, interrupts in, are the recording's to within `10`
+  cycles a frame, and the frame handler's span is `525.9` hblanks on both sides. The ring entry
+  still reads `2` over on every pass (`329`, `331`, `328` against `331`, `333`, `330`).
+
+The second compares `frame-cost --interrupts --pad-exchange --gpu-dma` with the same profile on
+`FUN_80025EEC`, `FUN_80016444`, `FUN_8002519C`, `FUN_8001D140`, `FUN_8001ADA4`, the body draw
+`FUN_80048A08`, the dispatcher `FUN_80043390`, `FUN_80028158`, `FUN_80047430`, `FUN_8004C7B4`,
+`FUN_80026CE4`, `FUN_800173BC` and `DrawSync` `FUN_80058104`. `--pad-exchange` puts the charge in
+the routine that the blank lands in (as accesses), so the per-routine rows include it.
+
+#### Console clock
+
+On the console clock, with the GTE's latency in, a battle pass costs `.93` of its PCSX-Redux
+cycles (sd `.02`, `1740` passes of the strike and arts states, `.77` to `.97`). Without the GTE's
+latency it reads `.85`, so on Mednafen's model the CPU spends about a twelfth of a battle pass
+waiting on the GTE. Grade `capture` (runner).
 
 ### A Mednafen frame in the interpreter
 
-`retail-exec` resumes PCSX-Redux states, whose registers it can read. A Mednafen film's
-frame needs none of them: `battle-cost --frame-image <ram+scratchpad>` stands a raw image
-taken inside the frame end's `VSync(n)` on any battle state's registers. The frame end
-(`FUN_80016B6C`) reloads every saved register from its own stack frame behind that wait, so
-only the stack pointer, the GTE and the kernel's RAM below `0x10000` are the state's, and the
-tool refuses an image whose return address differs. The first image of each frame in a film
-written by `frame-cost-film.py --ram-out` is such an image. `--console-clock` prices every
-mode on the console clock in place of PCSX-Redux's.
+A frame of a Mednafen film can be priced too, although `retail-exec` reads no Mednafen registers.
+`battle-cost --frame-image <ram+scratchpad>` puts a raw image, taken inside the frame end's
+`VSync(n)`, on any battle state's registers. This works because the frame end (`FUN_80016B6C`)
+reloads every saved register from its own stack frame after that wait. Only the stack pointer, the
+GTE and the kernel's RAM below `0x10000` are the state's, and the tool refuses an image whose
+return address differs. The first image of each frame in a film written by
+`frame-cost-film.py --ram-out` is such an image. `--console-clock` prices every mode on the
+console clock in place of PCSX-Redux's.
 
-Held against Mednafen's own CPU word `gp+0x3A8` on `evil_medallion_rage_battle` (`184`
-frames, states `0x0A` to `0x20`), the console clock with the interpreter's interrupts in
-reads every steady frame `15` hblanks under with two vertical blanks inside the window and
-`24` under with three, to about one hblank; interrupts out, the word runs `19.2`, `37.6` and
-`54.7` over the clock with one, two and three blanks. So Mednafen's battle frame is the
-console clock's work plus eighteen hblanks a blank. On `player_steal_skeleton_pre` the frames
-no clip polls read the same, the frames under its shouts `1.27` to `1.31` times the clock
-([the polls' share](emulator-timing.md#cd-response-psxcdccpp)), and the lone member's idle
-frames are the GPU's (`350` of CPU under a `400`-hblank table).
+Mednafen's battle frame is the console clock's work plus eighteen hblanks a blank. This was
+measured against Mednafen's own CPU word `gp+0x3A8` on `evil_medallion_rage_battle` (`184` frames,
+states `0x0A` to `0x20`):
 
-The ratio of the two clocks belongs to the routine. Over the `87` strike and arts states,
-three frames each:
+| Console clock | One blank | Two | Three |
+|---|---|---|---|
+| interrupts in: hblanks under the word, steady frames, to about one hblank | - | `15` | `24` |
+| interrupts out: hblanks under the word | `19.2` | `37.6` | `54.7` |
+
+On `player_steal_skeleton_pre` the frames on which no clip polls the drive read the same, and the
+frames under its shouts `1.27` to `1.31` times the clock ([the polls'
+share](emulator-timing.md#cd-response-psxcdccpp)). The lone member's idle frames are set by the
+GPU (`350` of CPU under a `400`-hblank table).
+
+The ratio of the two clocks depends on the routine. Over the `87` strike and arts states, three
+frames each:
 
 | Routine | Console cycles over PCSX-Redux's |
 |---|---:|
@@ -476,9 +504,9 @@ three frames each:
 | A culled primitive, by leaf | `1.01` to `1.39` |
 | The `"ME"` reader `FUN_8002B28C` | `.515` |
 
-A culled primitive costs a console more than PCSX-Redux because the CPU waits out the
-transform it then throws away. Priced unit by unit the library's frames read the console
-clock at rms `2.8` hblanks, at a flat `.926` at `10.2`. Grade `capture` (runner and films).
+A culled primitive costs a console more than PCSX-Redux because the CPU waits for the transform
+before it discards the result. Priced unit by unit, the library's frames read the console clock at
+rms `2.8` hblanks; at a flat `.926`, at `10.2`. Grade `capture` (runner and films).
 
 ### What each unit costs
 
@@ -522,37 +550,36 @@ The leaves the battle frames reach:
 | `0x80045584` | 19, bank 1 | `236` | `206` | `92` |
 | `0x80045988` | 19, bank 2 | `208` | - | `92` |
 
-Each path is nearly fixed. A linked primitive spreads over a few cycles, a
-culled one over the winding reject (the cheap end) and the near reject (up to
-twice that). The columns are each leaf's own mix of paths, so two rows are not two leaves'
-prices of the same primitive: bank 1's `92` against bank 2's `68` is its near rejects, and its
-`236` against `208` holds the backdrop's off-screen tests. The culled column is the two paths' mix; apart
-(`retail-exec battle-cost --mode primhist` prints each leaf's passes by their
-cycles), a triangle leaf's winding reject is `68` cycles on every leaf and its near
-reject `127` to `152` (`140` kind `16`, `152` kind `18` bank `1`), a quad's `92` and
-`120..144`. One culled triangle in six on the film states is a near reject, and a close
-shot of the stage runs most of its culled triangles there: Death Game's capture band
-culls `320` triangles a frame, `244` of them under the near floor. The kind-18 bank-2 leaf enters the off-screen test on triangles as
+A linked primitive varies by a few cycles and a culled one between the winding reject (the cheap
+end) and the near reject (up to twice that). Each column is the leaf's own mix of paths, so two
+rows do not compare two leaves' prices of the same primitive: bank 1's `92` against bank 2's `68`
+comes from its near rejects, and its `236` against `208` from the backdrop's off-screen tests.
+
+Read separately (`--mode primhist`), a triangle leaf's winding reject is `68` cycles on every leaf
+and its near reject `127` to `152` (`140` kind `16`, `152` kind `18` bank `1`); a quad's are `92`
+and `120..144`. One culled triangle in six on the film states is a near reject, and in a close
+shot of the stage most of them are: Death Game's capture band culls `320` triangles a frame, `244`
+of them under the near floor. The kind-18 bank-2 leaf enters the off-screen test on triangles as
 well as quads (`jal 0x80044798` at `0x80045940`, under no colour-word test).
 
-Over the dispatcher, a linked primitive and its share of the culled and
-off-screen ones beside it and of the groups and calls come to `.202` hblanks a
-link on the measured frames: `.116` its own pass, `.072` the rejected ones,
-`.014` the groups and calls.
+Over the dispatcher, a linked primitive costs `.202` hblanks on the measured frames: `.116` its
+own pass, `.072` its share of the culled and off-screen ones, and `.014` its share of the groups
+and calls.
 
-The units outside that table are priced by their own count. An art's `"ME"`
-keyframe decode `FUN_8002B28C` is `95` to `122` hblanks on its commit pass
-(Noa's Frost Breath, Gala's Thunder Punch, Vahn's Slash Kick): `2.27` cycles an
-instruction with its data accesses, `1162` a part-frame at `512` instructions.
-A sinking body's floor-clipped walk (`FUN_8002735C`) costs `445` cycles a
-primitive with most of the body under the floor and `740` as the sink opens,
-where the same body costs `273` a primitive through the dispatcher.
+Two units are outside the table and are priced by their own count:
+
+- An art's `"ME"` keyframe decode `FUN_8002B28C` is `95` to `122` hblanks on its commit pass
+  (Noa's Frost Breath, Gala's Thunder Punch, Vahn's Slash Kick): `2.27` cycles an instruction with
+  its data accesses, `1162` a part-frame at `512` instructions.
+- A sinking body's floor-clipped walk (`FUN_8002735C`) costs `445` cycles a primitive with most of
+  the body under the floor and `740` as the sink opens. The same body costs `273` a primitive
+  through the dispatcher.
 
 ### The paths through a leaf
 
-A leaf's pass is not one price a fate. `--mode primhist` over the `195` film
-states (three frames each, about `2.5` million primitives) lands every pass of
-a leaf on a handful of cycle counts, each one a path through its loop:
+A leaf has several paths for each outcome, and each path has a fixed cost. `--mode primhist` over
+the `195` film states (three frames each, about `2.5` million primitives) puts every pass of a
+leaf on a handful of cycle counts:
 
 | Leaf | Winding reject | Near reject | Off screen, less the test | Linked, less the test | Linked, no test |
 |---|---:|---:|---:|---:|---:|
@@ -567,24 +594,24 @@ a leaf on a handful of cycle counts, each one a path through its loop:
 | `0x80045584` (19, bank 1) | `92` | `125` | `139` | `243` | `223` |
 | `0x80045988` (19, bank 2) | `92` | `125` | `139` | `227` | `207` |
 
-Path for path, bank 2 runs `6` cycles under bank 1 on a kind-18 pass past the winding test and
-`16` under on a linked kind-19 quad, and the same cycles on every reject before that. Over `427`
-retail battle states and six inside Garmel's Tornado Flame, every one of the `1.5` million bank-2
-passes lands on these counts plus the test's exit and a second half's `6` cycles (`343` of the
-states draw on bank 2, Slippery, Caruban, Gola Gola and Gizam among them). The kind-19 bank-2 leaf's two tested paths are read off its instructions: no
-state reaches them.
+On the same path, bank 2 runs `6` cycles under bank 1 on a kind-18 pass past the winding test and
+`16` under on a linked kind-19 quad, and takes the same cycles on every reject before that. Over
+`427` retail battle states and six inside Garmel's Tornado Flame, every one of the `1.5` million
+bank-2 passes has one of these counts plus the test's exit and a second half's `6` cycles (`343`
+of the states draw on bank 2, Slippery, Caruban, Gola Gola and Gizam among them). The kind-19
+bank-2 leaf's two tested paths are read from its instructions, because no state reaches them.
 
-A quad whose first half fails the winding test and whose second decides runs
-three instructions more (`6` cycles: `mfc2` / `and` / the branch at
-`0x8004565C..0x80045668` on kind 19). The loop's back edge and its delay slot
-add `4` to every pass outside these counts, and the tessellating leaf
-`0x80045BB4` links a quad as sixteen `GT3` in `4890`.
+A quad whose first half fails the winding test, so that the second half decides, runs three
+instructions more (`6` cycles: `mfc2` / `and` / the branch at `0x8004565C..0x80045668` on kind
+19). The loop's back edge and its delay slot add `4` to every pass outside these counts, and the
+tessellating leaf `0x80045BB4` links a quad as sixteen `GT3` in `4890`.
 
-The off-screen test `FUN_80044798` is the rest. It tests one screen edge at a
-time over the four corners it is handed (`s3`'s corner, then `SXY0..SXY2`: a
-quad's four in the order the leaf projects them, a triangle's last corner
-ahead of its three, `mfc2 s3,0x7000` at `0x80045534`) and leaves an edge's
-test at the first corner inside it, two cycles an instruction:
+#### Off-screen test
+
+`FUN_80044798` tests one screen edge at a time over the four corners that it is handed. These are
+`s3`'s corner, then `SXY0..SXY2`: a quad's four in the order in which the leaf projects them, or a
+triangle's last corner ahead of its three (`mfc2 s3,0x7000` at `0x80045534`). It leaves an edge's
+test at the first corner inside that edge, at two cycles an instruction:
 
 | Exit | Instructions | Kind 18, bank 1 |
 |---|---|---:|
@@ -594,46 +621,48 @@ test at the first corner inside it, two cycles an instruction:
 | Every `x >= 320` (`0x80044864..0x80044894`) | `39 + 2(k + m + p)` | `266..302` |
 | On screen | `30 + 2(k + m + p + q)` | `275..323` |
 
-`k`, `m`, `p` and `q` are the one-based corners that end each edge's test. A
-primitive off the top of the screen costs `50` cycles of test and one off the
-right edge `90` and up, so two stages with the same off-screen count cost
-apart by where the camera leaves their primitives: the per-fight offset a
-class mean cannot read. `legaia_engine_battle_loop::grounded_cost` holds the
-table (`LEAF_PATHS`, `off_screen_test`), and the engine's census prices each
-primitive on it as it decides the primitive's fate.
+`k`, `m`, `p` and `q` are the one-based corners that end each edge's test. A primitive off the top
+of the screen costs `50` cycles of test and one off the right edge `90` and up, so two stages with
+the same off-screen count have different costs if the camera leaves their primitives past
+different edges. `legaia_engine_battle_loop::grounded_cost` holds the table (`LEAF_PATHS`,
+`off_screen_test`), and the engine's census prices each primitive on it as it decides the
+primitive's outcome.
 
-### The body draw by its actor
+### Body draw by actor
 
-`--mode drawctx` reads `3072` calls of the per-actor draw `FUN_80048A08` over
-the film states. Outside its dispatcher calls, its pose decode and its
-shadow's build, a call costs `682` cycles, `296` an object of its stream and
-`79` more an object on a party seat (the three equipment-range tests a seat
-under `3` runs, `0x80048C0C..0x80048D64`), `173` more under the ghost walk
-and `171` for the shadow's branch, rms `82` cycles a call. It composes each
-object's matrix with one call an axis whose decoded angle is not zero
-(`FUN_800461A4` `126`, `FUN_8004629C` `122`, `FUN_8004638C` `134`, each
-behind a `beq a0,zero`).
+`--mode drawctx` reads `3072` calls of the per-actor draw `FUN_80048A08` over the film states.
+Outside its dispatcher calls, its pose decode and its shadow's build, a call costs (rms `82`
+cycles a call):
 
-Three calls it makes carry the rest:
+| Part | Cycles |
+|---|---|
+| fixed | `682` |
+| an object of its stream | `296` |
+| an object on a party seat, more | `79` (the three equipment-range tests that a seat under `3` runs, `0x80048C0C..0x80048D64`) |
+| under the ghost walk, more | `173` |
+| the shadow's branch | `171` |
 
-- **The pose decode `FUN_8004998C`** costs `397 + 185` an object on a cursor
-  that stands on a keyframe (`1201` calls, rms `14` cycles) and `434 + 544`
-  an object between two (`1871` calls, rms `117`).
-- **The clip-morph pair** (`FUN_800495C8` before the draw, `FUN_80049858`
-  after) costs `228` on an entry that names no lane. On one that does it
-  costs `247`, `122` a lane, `117` a record and `173` a vertex, whatever the
-  lane's weight: the blend saves and blends every vertex and the restore
-  copies each back. A morphing body is `1` to `18` hblanks of a frame
-  (`286` morphing draws, rms `17` cycles; Noa's battle form `10.8`, Caruban
-  `3.3`, Mush Mush `2.9`, Gala `3.3`).
+It composes each object's matrix with one call for each axis whose decoded angle is not zero
+(`FUN_800461A4` `126`, `FUN_8004629C` `122`, `FUN_8004638C` `134`, each behind a `beq a0,zero`).
+
+Three calls that it makes are priced separately:
+
+- **The pose decode `FUN_8004998C`** costs `397 + 185` an object when the cursor is on a keyframe
+  (`1201` calls, rms `14` cycles) and `434 + 544` an object when it is between two (`1871` calls,
+  rms `117`).
+- **The clip-morph pair** (`FUN_800495C8` before the draw, `FUN_80049858` after) costs `228` on an
+  entry that names no lane. On one that names lanes it costs `247`, `122` a lane, `117` a record
+  and `173` a vertex, whatever the lane's weight: the blend saves and blends every vertex and the
+  restore copies each back. A morphing body is `1` to `18` hblanks of a frame (`286` morphing
+  draws, rms `17` cycles; Noa's battle form `10.8`, Caruban `3.3`, Mush Mush `2.9`, Gala `3.3`).
 - **The shadow's build** is the ring builder's shape-`0` call on `24`
   columns, `7768` cycles on every call, made whether or not the disc is then
   linked.
 
-### The frame's fixed routines
+### Fixed routines of a frame
 
-The routines no drawn unit carries are not one base. Each one's own cycles
-(`--mode spans`, the film states' frames) by what it walks:
+These routines have no drawn unit. The table gives each one's own cycles (`--mode spans`, the film
+states' frames) by what it walks:
 
 | Routine | Cycles | Rms (hblanks) |
 |---|---|---:|
@@ -645,22 +674,19 @@ The routines no drawn unit carries are not one base. Each one's own cycles
 | The template tick `FUN_8004DA00` | `1384`, `231` a packet, `78` more past `85` | `.23` |
 | The handler, the master driver, the pacer to its mark | `10500` | `1.8` |
 
-The driver's fixed part is the action state machine's arm: `1772` cycles in
-the capture band `0x70` (whose module's own tick is not in the driver),
-`6100..6900` on a strike or a cast's states, `12941` on `0x28` and `19118` on
-`0x0C`. Priced at one fixed part for every state the driver reads rms `2.1`
-hblanks. The widest term left is the handler's: `FUN_80067E9C`, the sequence
-volume walk, runs every frame of a sound fade at `9576..12396` cycles (`5.4`
-hblanks, on thirteen of the cast states), which no count the table holds
-reads.
+The driver's fixed part depends on the arm of the action state machine: `1772` cycles in the
+capture band `0x70` (whose module's own tick is not in the driver), `6100..6900` in a strike's or
+a cast's states, `12941` in `0x28` and `19118` in `0x0C`. Priced at one fixed part for every
+state, the driver reads rms `2.1` hblanks. The least certain term is the handler's:
+`FUN_80067E9C`, the sequence volume walk, runs every frame of a sound fade at `9576..12396` cycles
+(`5.4` hblanks, on thirteen of the cast states), and no count in the table covers it.
 
-### The table against the frames
+### Table against measured battle frames
 
-`battle_frame_cost.rs` prices each frame's units with the table and holds the
-sum against the ring entry (`the_derived_table_reproduces_the_battle_frames`,
-each state's mean within `5%`, rms under `20` hblanks), and each leaf path's
-mean against its row (`each_leaf_path_costs_what_the_table_says`, `6%`). Four
-frames each, clamped entries and `"ME"` or floor-clip frames left out:
+`battle_frame_cost.rs` prices each frame's units with the table and compares the sum with the ring
+entry (`the_derived_table_reproduces_the_battle_frames`, each state's mean within `5%`, rms under
+`20` hblanks), and each leaf path's mean with its row (`each_leaf_path_costs_what_the_table_says`,
+`6%`). Four frames each, without clamped entries and `"ME"` or floor-clip frames:
 
 | State | Ring | Derived |
 |---|---:|---:|
@@ -675,24 +701,27 @@ frames each, clamped entries and `"ME"` or floor-clip frames left out:
 | `battle_dohaty_dohati_strike` | `583.5` | `582.2` |
 | `battle_noaru_songi_strike` | `625.8` | `625.9` |
 
-The rms over those `40` frames is `6.9` hblanks; over all `36` states it is
-`12`. What spreads most is what the table prices at a mean: a part tick runs
-its part's bytecode (a frame's mean spreads `650..28000` cycles with the op
-mix), and the base and the actor-list walks move
-with the party. The worst states read `7%` under (`battle_tunnelc_xain_bull_charge_mid_cast`)
-and `5.7%` under (`battle_jou_party_noa_chain_mid`), and the Seru summon close-up
-`gimard_summon_visible` (`54` hblanks, no stage) `23%` over, whose base the
-fight's own does not fit. How the table stands beside the fitted census line is
-in [the census](../subsystems/battle-stage-camera/frame-cost-census.md#the-census).
+The rms over those `40` frames is `6.9` hblanks; over all `36` states it is `12`. Most of the
+spread is in what the table prices at a mean: a part tick runs its part's bytecode (a frame's mean
+varies over `650..28000` cycles with the op mix), and the base and the actor-list walks vary with
+the party. The worst states:
+
+| State | Derived against ring |
+|---|---|
+| `battle_tunnelc_xain_bull_charge_mid_cast` | `7%` under |
+| `battle_jou_party_noa_chain_mid` | `5.7%` under |
+| `gimard_summon_visible`, the Seru summon close-up (`54` hblanks, no stage) | `23%` over; a fight's base does not fit it |
+
+[The census](../subsystems/battle-stage-camera/frame-cost-census.md#the-census) compares the table
+with the fitted census line.
 
 ### States from inside a film
 
-A film's own frames can be priced too. `LEGAIA_RAM_AT` (a comma list of vsyncs after
-the cast begin, read by `autorun_cast_sequence.lua`) has the recording write a
-`state_<vsync>.rawsstate` beside its `ram_<vsync>.bin`, and `battle-cost --state` runs
-the frames after it. The runner's frames hold to the recording's for several frames
-from each state, so the units of a frame deep inside a strike can be read against
-the engine's census of the same pass:
+A film's own frames can be priced too. `LEGAIA_RAM_AT` (a comma list of vsyncs after the cast
+begins, read by `autorun_cast_sequence.lua`) makes the recording write a `state_<vsync>.rawsstate`
+beside its `ram_<vsync>.bin`, and `battle-cost --state` runs the frames after it. The runner's
+frames follow the recording's for several frames from each state, so the units of a frame deep
+inside a strike can be compared with the engine's census of the same pass:
 
 ```bash
 LEGAIA_RAM_AT=320,329 scripts/ci/cast-sequence.py --physical \
@@ -702,37 +731,42 @@ LEGAIA_RAM_AT=320,329 scripts/ci/cast-sequence.py --physical \
     --frames 4 --mode parts
 ```
 
-Over the unclamped frames the runner reaches from `28` such states across Dragon
-Fangs (`jou_noa_dragon_fangs_super_open`, `64` frames) and `21` across King
-Frog's strike (`27`), the recorded ring entry runs `31` to `33` hblanks over the
-runner's on the median (`21..49` over frames of `440` to `711`): the interrupts
-the runner leaves out. The term changes in steps. Over the first frames of every
-film's own library state (`894` frames, `114` films) and `220` frames from
-states inside Dragon Fangs, King Frog, Neo Grude, Caruban's strike and Death
-Game, the recording runs `11` over the runner on frames that cross no vblank
-(Death Game's capture band, `232` against `243`), `18` to `22` on frames that
-cross one and `33` to `35` on frames that cross two, flat between the steps:
-`10.3` hblanks a frame of its own and `11.6` a vblank the window crosses, the
-crossing counted with the interrupts in (`derived_cost::FRAME_IRQ_CYCLES`,
-`VBLANK_IRQ_CYCLES`). The runner's own work with that term lands on the
-recording at rms `4.6` hblanks, against `12.2` with the vblanks' term alone,
-which read every frame `11` under. The `DrawSync(0)` wait the ring entry
-includes (`FUN_800173BC` stores `VSync(1)` before it at `gp+0x3A8` and after it
-at `gp+0x3AC`, and the frame driver pushes the second) is `0` to `2` hblanks on
-every Dragon Fangs state and on fifteen through Megaton Press
-(`nivora_duel_pre_megaton_press`, its arm 15 among them): on PCSX-Redux the GPU
-has drawn the last table before the CPU finishes the next.
+#### Interrupt term of a frame
+
+The recorded ring entry is higher than the runner's by the interrupts that the runner leaves out,
+and the difference changes in steps with the vblanks that the frame crosses. Measured over the
+first frames of every film's own library state (`894` frames, `114` films) and `220` frames from
+states inside Dragon Fangs, King Frog, Neo Grude, Caruban's strike and Death Game:
+
+| Vblanks crossed | Recording over runner, hblanks |
+|---|---|
+| none | `11` (Death Game's capture band, `232` against `243`) |
+| one | `18` to `22` |
+| two | `33` to `35` |
+
+That is `10.3` hblanks a frame and `11.6` a vblank that the window crosses, the crossing counted
+with the interrupts in (`derived_cost::FRAME_IRQ_CYCLES`, `VBLANK_IRQ_CYCLES`). With that term the
+runner's work is within rms `4.6` hblanks of the recording; with the vblanks' term alone it is
+`12.2`, because every frame reads `11` under.
+
+Over the unclamped frames that the runner reaches from `28` such states across Dragon Fangs
+(`jou_noa_dragon_fangs_super_open`, `64` frames) and `21` across King Frog's strike (`27`), the
+median difference is `31` to `33` hblanks (`21..49` over frames of `440` to `711`).
+
+The ring entry also includes the `DrawSync(0)` wait (`FUN_800173BC` stores `VSync(1)` before it at
+`gp+0x3A8` and after it at `gp+0x3AC`, and the frame driver pushes the second). It is `0` to `2`
+hblanks on every Dragon Fangs state and on fifteen through Megaton Press
+(`nivora_duel_pre_megaton_press`, its arm 15 among them), because on PCSX-Redux the GPU has drawn
+the last table before the CPU finishes the next.
 
 ### Command-surface frames
 
-A battle frame with a command surface up runs every pass an action frame
-runs: the frame driver `FUN_80046A20` (the menu SM `FUN_801D0748`, about
-`2000` cycles, then the action SM), the ground grid, the stage, every body
-and its shadow, and the battle template's tick `FUN_8004DA00`, which links
-the HUD and the surface's windows, rows and cursors. Nothing is skipped
-because the pad belongs to a menu. What the surface adds is the template
-tick's packets, `266` cycles each. On the library's full-party menu states
-(interrupts out, frame `1` of `battle-cost --mode parts`):
+A battle frame with a command surface up (a menu window, the command ring, a target cursor) runs
+every pass that an action frame runs: the frame driver `FUN_80046A20` (the menu SM `FUN_801D0748`,
+about `2000` cycles, then the action SM), the ground grid, the stage, every body and its shadow,
+and the battle template's tick `FUN_8004DA00`, which links the HUD and the surface's windows, rows
+and cursors. The surface adds only the template tick's packets, at `266` cycles each. On the
+library's full-party menu states (interrupts out, frame `1` of `battle-cost --mode parts`):
 
 | State | Flow | Ring | Template packets | Template hblanks |
 |---|---|---:|---:|---:|
@@ -749,27 +783,26 @@ tick's packets, `266` cycles each. On the library's full-party menu states
 | `battle_commit_confirm_gaza2_retail` | `0x6E` | `640` | `209` | `23.9` |
 | `battle_auto_prompt_gaza2_retail` | `0x78` | `502` | `162` | `18.3` |
 
-The rest of each ring entry is the stage and the bodies under the framing the
-surface holds, which the census counts. The framing decides which bodies
-draw at all: the actor-list walk `FUN_8001ADA4` drops a body node (kind
-`+0x56 = 2`) whose origin transforms nearer than `0xA1` (`+0x34`, the
-`RTPS` depth stored at `0x8001AE2C`; the test at `0x8001AE94..0x8001AEB4`,
-`+0x52 & 0x20` exempting), before its draw callback runs. Gaza's origin
-stands behind the eye (`-3601`) under the item window, the magic window and
-the Auto / Command prompt, so three bodies draw there; under the round
-prompt, the target cursor and the arts entry it stands in front (`9988`,
-`9280`) and Gaza's `854` primitives draw too (`475..500` linked, about `87`
-hblanks). The port prices
-these frames on the census line plus the surface's packets over the bare
-HUD's (`frame_clock::surface_frame_work`,
+The rest of each ring entry is the stage and the bodies under the surface's camera framing, which
+the census counts. The framing decides which bodies draw. The actor-list walk `FUN_8001ADA4` drops
+a body node (kind `+0x56 = 2`) whose origin transforms nearer than `0xA1` before its draw callback
+runs (`+0x34`, the `RTPS` depth stored at `0x8001AE2C`; the test at `0x8001AE94..0x8001AEB4`,
+`+0x52 & 0x20` exempting).
+
+In Gaza's fight this changes the cost by about `87` hblanks. Under the item window, the magic
+window and the Auto / Command prompt Gaza's origin is behind the eye (`-3601`), and three bodies
+draw. Under the round prompt, the target cursor and the arts entry it is in front (`9988`,
+`9280`), and Gaza's `854` primitives draw too (`475..500` linked).
+
+The port prices these frames on the census line plus the surface's packets over the bare HUD's
+(`frame_clock::surface_frame_work`,
 [battle-command-flow](../subsystems/battle-command-flow.md#the-flow-reads-the-pad-once-a-battle-frame)).
 
 ## Baka Fighter frames
 
-Mode `0x19` runs the same handler, so the runner prices the Baka Fighter
-cabinet's frames as they stand. On `minigame_baka_fighter_retail_fight`
-(cabinet state `0x38`, the first rung) and `..._round2` (the spin `0x35`, then
-`0x36`), interrupts in:
+Mode `0x19` runs the same handler, so the runner prices the Baka Fighter cabinet's frames without
+changes. On `minigame_baka_fighter_retail_fight` (cabinet state `0x38`, the first rung) and
+`..._round2` (the spin `0x35`, then `0x36`), interrupts in:
 
 | Part | Hblanks | Primitives linked |
 |---|---:|---:|
@@ -781,16 +814,18 @@ cabinet's frames as they stand. On `minigame_baka_fighter_retail_fight`
 | The duel HUD `FUN_801D2AFC` | `2.5` | `21` |
 | The attract card's frame | `7` | |
 
-A PCSX-Redux film of the cabinet stores `165..170` for the settled duel frame,
-the CD and DMA interrupts' few hblanks over the runner's. What the film's
-frames cost past that is the announcer's CD stop watch, which the runner does
-not model (the drive never answers it): see
-[Baka Fighter frame pacing](../subsystems/minigame-baka-fighter.md#frame-pacing).
-The runner reaches no state inside the KO's special; a fighter's mesh on the
-depth-cued leaves its ghosts draw through is priced off the leaf table above.
+A PCSX-Redux film of the cabinet stores `165..170` for the settled duel frame, the CD and DMA
+interrupts' few hblanks over the runner's. The film's frames that cost more than that include the
+announcer's CD stop watch, which the runner does not model, because the drive never answers it
+([Baka Fighter frame pacing](../subsystems/minigame-baka-fighter.md#frame-pacing)). The runner
+reaches no state inside the KO's special; a fighter's mesh on the depth-cued leaves that its
+ghosts draw through is priced from the leaf table above.
 
-The other minigame states in the library, twenty frames each with the
-interrupts in, against the floor each venue stores (`_DAT_8007B9D8`):
+## Other minigame frames
+
+The other minigame states in the library, twenty frames each with the interrupts in, against the
+floor that each venue stores (`_DAT_8007B9D8`). "Law alone" is the step that the frame cost gives
+before the floor is applied:
 
 | States | Runner's frames | Law alone | Floor | Step |
 |---|---:|---:|---:|---:|
@@ -801,26 +836,24 @@ interrupts in, against the floor each venue stores (`_DAT_8007B9D8`):
 | Muscle Dome hub cards | `6..11` | `1` | `2` | `2` |
 | Baka Fighter attract card | `6..7` | `1` | `1` | `1` |
 
-The dance hall's step is its floor on any machine, so the port's pinned `3`
-is retail's. The pond's frames read `3` on their own work, with the drive
-idle: on PCSX-Redux's scale the venue runs above its floor of `2` wherever a
-frame passes `0x1FF`, and the port runs the law over a per-phase price of
-each frame (`PondPacer`,
+The dance hall's step is its floor on any machine, so the port's pinned `3` is retail's. The
+pond's frames reach `3` from their own work, with the drive idle: on PCSX-Redux's scale the venue
+runs above its floor of `2` wherever a frame passes `0x1FF`. The port applies the law to a
+per-phase price of each frame (`PondPacer`,
 [fishing](../subsystems/minigame-fishing.md#the-venues-game-tick)).
 
 ## Limits
 
 - PCSX-Redux states only; a Mednafen state carries no register file this
   reader takes.
-- Frames are cut at the per-frame handler `0x80025EEC`, which twelve of the
-  mode table's per-frame modes share, the field and the battle among them. A
-  battle state runs as it stands: on `party_basic_attack_vs_gobu_gobu` the
-  actor render passes (`200.2` hblanks), the bodies `FUN_80048A08` (`135.8`)
-  and the field render (`90.4`) land on the profile to the cycle; ask for the
-  battle routines with `--funcs`. The world map (`0x80025F2C`) and the menu
+- Frames are cut at the per-frame handler `0x80025EEC`, which twelve of the mode table's per-frame
+  modes share, the field and the battle among them. The world map (`0x80025F2C`) and the menu
   (`0x80025F74`) have handlers of their own.
-- The GPU and DMA take no time, which is PCSX-Redux's scale and not
-  hardware's: a DMA's busy window (PCSX-Redux keeps a chain busy for as many
-  cycles as it holds words) and any wait on it are not modelled.
+- A battle state runs without changes: on `party_basic_attack_vs_gobu_gobu` the actor render
+  passes (`200.2` hblanks), the bodies `FUN_80048A08` (`135.8`) and the field render (`90.4`)
+  match the profile to the cycle. Name the battle routines with `--funcs`.
+- The GPU and DMA take no time, which is PCSX-Redux's scale and not the hardware's. A DMA's busy
+  window (PCSX-Redux keeps a chain busy for as many cycles as it holds words) and any wait on it
+  are not modelled.
 - Drawing never reaches VRAM, so a routine that reads back rendered pixels
   reads stale ones.
