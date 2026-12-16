@@ -48,7 +48,7 @@ the step each arm spends the most vsyncs on. Measured against that and three oth
   pass counts through the band (Gimard's arms 2..6 `64`, `1`, `9`, `8`, `99`, as the
   recording), and since each pass draws the frame driver's `rand()`, the plain film's
   stream stays on retail's words as far as the counts hold
-  ([the band's pass count](../../tooling/cast-sequence-oracle/seru-set.md#the-bands-pass-count)).
+  ([the pass counts](../../tooling/cast-sequence-oracle/seru-set.md#the-bands-pass-count)).
   The table is the generator's whole output over the Seru set's recordings, not a hand
   fit: hand rows that skip the own-entry read stand a pass
   off in a third of the arms (Juggernaut's arm 25 drops to `3` on its `31`st pass where

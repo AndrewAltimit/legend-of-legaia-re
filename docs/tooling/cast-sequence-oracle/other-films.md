@@ -1,6 +1,7 @@
 # Cast-sequence oracle: item, Spirit and harvested-state films
 
-Part of [the cast-sequence oracle](../cast-sequence-oracle.md): item and Spirit films and a monster cast from any battle state.
+Part of [the cast-sequence oracle](../cast-sequence-oracle.md): films of items and Spirit turns,
+and films of a monster's cast from any battle state.
 
 ## Item and Spirit films
 
@@ -11,39 +12,41 @@ scripts/ci/cast-sequence.py --spirit --state party_basic_attack_vs_gobu_gobu --c
 ```
 
 The set is [`film-sets/item.txt`](../../../scripts/ci/film-sets/item.txt). An item runs the band
-`0x3C..0x40`, a Spirit turn `0x46..0x48`, and a flute (`0x98`, `0x99`) the summon band with
-its own module. Three traps:
+`0x3C..0x40`, a Spirit turn `0x46..0x48`, and a flute (`0x98`, `0x99`) the summon band with its
+own module. Set these before a run:
 
-- The target must be seated. `--target` is retail's numbering; an item aimed at
-  an empty party seat films the band with nobody in it. A Phoenix wants a fallen
-  one: `battle_jou_puera_v3_strike` holds Noa and Gala down.
-- A healing item needs a wound. `--party-hp` cuts the party so the readout has
-  something to count up.
-- A flute's sparks are drawn from `rand()`. The Spikefish's anger marks and rays
-  can land elsewhere on each side; on the jou state arm 8 reads low with camera,
-  creature and cues all matching, and near `1.0` under `--rand-track`.
+- **Target.** `--target` is retail's numbering. An item aimed at an empty party seat films the
+  band with nobody in it. A Phoenix needs a fallen member: `battle_jou_puera_v3_strike` has Noa
+  and Gala down.
+- **Party HP.** A healing item needs a wounded party. `--party-hp` lowers the HP so that the
+  readout has something to count up.
+- **Random words.** A flute's sparks are drawn from `rand()`, so the Spikefish's anger marks and
+  rays can land in different places on each side. On the jou state arm 8 scores low while camera,
+  creature and cues all match, and scores near `1.0` under `--rand-track`.
 
-The harness seats two words the replay cannot know, both in `LEGAIA_DIAG_INFLIGHT_CATEGORY`:
-the party's live AGL `+0x154` from the state (a Spirit turn the round before leaves `288` over a
-base of `280`, and the AP bar is sized on it) and the camera variant the action seed rolled,
-read off the recording's settled caster shot.
+The harness sets two values that the replay cannot derive, both in
+`LEGAIA_DIAG_INFLIGHT_CATEGORY`:
+
+- the party's live AGL `+0x154`, from the state. A Spirit turn in the round before leaves `288`
+  over a base of `280`, and the AP bar's size depends on it.
+- the camera variant that the action seed rolled, read off the recording's settled caster shot.
 
 ## A monster cast from any battle state
 
-A monster's turn runs its AI pick `FUN_801E9FD4` inside `FUN_801DABA4`
-(`jal 0x801E9FD4` at `0x801DAF48`, `a0 = ctx[+0x274] - 3`) and calls
-`FUN_801DB124` straight after (`0x801DAF50`), in the same pass as the
-category read, so no vsync hook can get between the pick and its use. With
-`--monster-pick` the probe arms a breakpoint on `0x801DAF50`: the seat is
-`ctx[+0x274]`, and the queue the pick has just written is final and unread
-there. It writes `+0x1DE = 2`, `+0x1DF = spell`, `+0x1DD = target` - the same
-two stores the AI's own cast arms make (`0x801EB7C0..0x801EB81C`), plus the
-target - and tops the seat's MP up. The rest of the turn is retail's.
+### Monster pick
 
-`--save-inject` then keeps the state one vsync later, the cast queued and
-nothing else changed, for the save library. The states saved this way are
-labelled `<fight>_pre_<spell>` in `scripts/scenarios.toml` and replay on
-the fast core with a plain `--caster`:
+A monster's turn runs its AI pick `FUN_801E9FD4` inside `FUN_801DABA4` (`jal 0x801E9FD4` at
+`0x801DAF48`, `a0 = ctx[+0x274] - 3`) and calls `FUN_801DB124` straight after (`0x801DAF50`), in
+the same pass as the category read. A vsync hook therefore cannot run between the pick and its
+use. With `--monster-pick` the probe sets a breakpoint on `0x801DAF50`, where the seat is
+`ctx[+0x274]` and the queue that the pick has just written is final and unread. It writes
+`+0x1DE = 2`, `+0x1DF = spell` and `+0x1DD = target`, and refills the seat's MP. The first two
+stores are the ones the AI's own cast arms make (`0x801EB7C0..0x801EB81C`). The rest of the turn
+is retail's.
+
+`--save-inject` then saves the state one vsync later, with the cast queued and nothing else
+changed, for the save library. These states are labelled `<fight>_pre_<spell>` in
+`scripts/scenarios.toml` and replay on the fast core with a plain `--caster`:
 
 | State | Cast |
 |---|---|
@@ -52,90 +55,94 @@ the fast core with a plain `--caster`:
 | `cort_evolved_card_pre_doomsday` | the evolved Cort's `0xB6` (PROT 0965), party-wide target |
 | `gaza2_pre_neo_star_slash` / `cort_evolved_pre_doomsday` | the same two casts; patched resident executable |
 
-The action in each is the probe's, not the AI's: a capture is a statement
-about the cast, not about when the monster would have chosen it. A
-`<scene>_<monster>_pre_<spell>` state from the
-[harvest route](../capture-coverage.md#filling-the-worklist) is the opposite: saved
-at the action's `0x0A`, ahead of a pick the AI makes itself. Pass the seat the
-fight gave the caster (the formation row's order, which `--filter`'s report names as
-`seat=`). The probe writes the target the cast began on to `done.txt`
-(`cast_target`), and the engine child lands a single-target cast there
-(`,t<slot>` on `LEGAIA_BATTLE_MONSTER_CAST`): the victim's voice cue and every
-victim shot follow it. The slot is the engine's, so a monster target (a self-cast:
-Koru's Ultra Charge, whose pick stores `+0x1DD = 3`) is re-keyed as the caster is,
-`party_count + seat - 3`. Left on the retail number it would name no engine actor in
-a one-member party, and the cast would fall back to the spell's own class (retail ghosts
-Vahn in front of Koru and shows Koru's plate alone).
+The probe chooses the action in these states, so a capture from one shows the cast and says
+nothing about when the monster would have chosen it. A `<scene>_<monster>_pre_<spell>` state from
+the [harvest route](../capture-coverage.md#filling-the-worklist) is saved at the action's `0x0A`,
+ahead of a pick that the AI makes itself.
 
-A party cast's inject lands at the same `0x0A`, ahead of the turn picker, so a
-`--target` naming a monster that died before the turn is redirected on both sides:
-the picker calls `FUN_801DB124` at `0x801DAF14`, whose Magic arm re-rolls a living
-seat (`rand() % monster_count + 3` until one lives), and the engine's film seed runs
-the same kernel (`World::dispatch_inflight_seed`, gated on `seed_mp_unpaid` so a
-mid-cast still's seed keeps its byte). Barra on `battle_tower_swordie_strike`
-(`--target 3`, seat 3 dead from the strike) shows it: retail's `cast_target` is `4`,
-and the cues are seat 4's death clip (`0x2DB`, three `0x14`, `0x0D` over arms `0xE`
-and `0xF`).
+### Caster and target
 
-A cast with a pad-driven hold needs `LEGAIA_PARK` past it: Fatal Decision's arm 6
-holds about `1200` vsyncs on an undecided party victim, which the default bound
-reads as a park.
+Pass the seat that the fight gave the caster (the formation row's order, which `--filter`'s report
+prints as `seat=`). The probe writes the target that the cast began on to `done.txt`
+(`cast_target`), and the engine child aims a single-target cast there (`,t<slot>` on
+`LEGAIA_BATTLE_MONSTER_CAST`). The victim's voice cue and every victim shot follow it.
 
-A saved state keeps the executable its source state held. The first Gaza 2
-and evolved-Cort states were made on patched discs (`battle_gaza2_prompt`,
-`cort_evolved_battle_first_menu`), so the two casts saved from them carry
-the same `resident_patch`; the driver refuses a `resident_patch` state
-unless given `--allow-patched`. The `*_card_*` states are their retail
-replacements: a cold boot of a staged image, a memory-card CONTINUE
-(`playthrough-ladder-pro00-14` block 11 for Sol Tower, `playthrough-endgame-7saves`
-block 6 for Bio Castle), the player set beside each fight's walk-on band
-and walked onto it, and the fight's own scripted entry (`korb3` P2[2]'s
-`3E FF 0F`, `jouine`'s arrival record). `gaza2_card_first_menu` and
-`cort_evolved_card_first_menu` stand at the first command input; the
-evolved Cort's arrival holds the flow on `0x0C` for about 3200 vsyncs
+The slot is the engine's, so a monster target is renumbered as the caster is,
+`party_count + seat - 3`. This applies to a self-cast such as Koru's Ultra Charge, whose pick
+stores `+0x1DD = 3`. In a one-member party the retail number names no engine actor, and the cast
+would fall back to the spell's own class (retail ghosts Vahn in front of Koru and shows Koru's
+plate alone).
+
+A party cast's inject is at the same `0x0A`, ahead of the turn picker, so a `--target` naming a
+monster that died before the turn is redirected on both sides. The picker calls `FUN_801DB124` at
+`0x801DAF14`, whose Magic arm rolls again until it finds a living seat
+(`rand() % monster_count + 3`). The engine's film seed runs the same kernel
+(`World::dispatch_inflight_seed`, gated on `seed_mp_unpaid` so that the seed of a mid-cast still
+keeps its byte). Barra on `battle_tower_swordie_strike` is an example (`--target 3`, seat 3 dead
+from the strike): retail's `cast_target` is `4`, and the cues are seat 4's death clip (`0x2DB`,
+three `0x14`, `0x0D` over arms `0xE` and `0xF`).
+
+A cast that waits for the pad needs `LEGAIA_PARK` set longer than its wait. Fatal Decision's arm 6
+waits about `1200` vsyncs on an undecided party victim, and the default bound treats that as a
+stalled run.
+
+### States from patched discs
+
+A saved state keeps the executable that its source state held. The first Gaza 2 and evolved-Cort
+states were made on patched discs (`battle_gaza2_prompt`, `cort_evolved_battle_first_menu`), so
+the two casts saved from them carry the same `resident_patch`. The driver refuses a
+`resident_patch` state unless given `--allow-patched`.
+
+The `*_card_*` states replace them with retail ones. Each starts from a cold boot of a staged
+image and a memory-card CONTINUE (`playthrough-ladder-pro00-14` block 11 for Sol Tower,
+`playthrough-endgame-7saves` block 6 for Bio Castle). The player is placed beside the fight's
+walk-on band and walked onto it, and the fight starts through its own scripted entry (`korb3`
+P2[2]'s `3E FF 0F`, `jouine`'s arrival record). `gaza2_card_first_menu` and
+`cort_evolved_card_first_menu` are saved at the first command input. The evolved Cort's arrival
+holds the flow on `0x0C` for about 3200 vsyncs
 ([battle-command-flow.md](../../subsystems/battle-command-flow.md#flow-0x0c-is-the-boss-stage-modules-baton)),
-so a probe run from the fight's opening needs `LEGAIA_PRESS_UNTIL` past it.
+so a probe run from the fight's opening needs a longer `LEGAIA_PRESS_UNTIL`.
 
-### What a harvested state needs passed
+<a id="what-a-harvested-state-needs-passed"></a>
 
-A `<scene>_<monster>_pre_<spell>` state replays the AI's pick, but the probe's
-`--target` store into `+0x1DD` is the one the cast begins on (`cast_target` in
-`done.txt` follows it, whatever seat the pick chose). So:
+### Options for a harvested state
 
-- Pass the seat the corpus's `*_mid_cast` state of the same cast holds, and for a
-  group spell `--target 8`: the [spell table](../../formats/spell-table.md#target-shape-2)
-  reads `0x64` for all opponents, `0x44` for one. A `--target 0` on Multi Cutter
-  records retail hitting Vahn alone against the engine's sweep; a `--target 8` on Astral
-  Wave (`0x44`) records retail sweeping the party against the engine's single hit.
-- The harvester plays Spirit, so a state saved in those rounds holds every party seat
-  at `+0x1DE == 4`. Both per-move wrappers double the defender roll on it and the
-  finisher halves the hit, so an engine child standing the party out of the stance
-  takes about twice retail's damage (the Rogue casts' `751` on Vahn).
-  The driver stands the probe's `guard=` seats (the state's stance for an older
-  recording, read with `pcsxr-state`, which the driver's build step builds; it warns when
-  the state cannot be read rather than standing no seat); `--guard` overrides it. A `--monster-pick` run several rounds on from a
-  `*_strike` state has tapped Attack since: its `guard=` reads the stance at the cast,
-  and a recording without the field stands no seat.
-- A monster-pick run from a `*_strike` state wants `LEGAIA_PRESS_UNTIL=7000` and
-  `--frames 12000`: the default window ends at the next round's command input. Some
-  still inject nothing in that span (`inject=-1`). `--physical --retail-only` from the
-  corpus's `*_mid_cast` state then records the cast from its instant, and
-  `--spell .. --engine-only` runs the engine side, which pairs by arm.
+A `<scene>_<monster>_pre_<spell>` state replays the AI's pick, but the cast begins on the probe's
+`--target` store into `+0x1DD`, whatever seat the pick chose (`cast_target` in `done.txt` follows
+it).
 
-A `--physical` recording runs on past the cast into the next action, and its `done.txt`
-names that action's caster and target, which the engine half then reads. Patch the
+- **Target.** Pass the seat that the corpus's `*_mid_cast` state of the same cast holds, and
+  `--target 8` for a group spell. The [spell table](../../formats/spell-table.md#target-shape-2)
+  reads `0x64` for all opponents and `0x44` for one. A `--target 0` on Multi Cutter records retail
+  hitting Vahn alone against the engine's sweep; a `--target 8` on Astral Wave (`0x44`) records
+  retail sweeping the party against the engine's single hit.
+- **Guard stance.** The harvester plays Spirit, so a state saved in those rounds holds every party
+  seat at `+0x1DE == 4`. Both per-move wrappers double the defender roll on it and the finisher
+  halves the hit, so without the stance the engine takes about twice retail's damage (the Rogue
+  casts' `751` on Vahn). The driver sets the stance on the probe's `guard=` seats. For an older
+  recording it reads the state's stance with `pcsxr-state`, which its build step builds, and it
+  warns if the state cannot be read. `--guard` overrides it. A `--monster-pick` run several rounds
+  on from a `*_strike` state has tapped Attack since, so its `guard=` gives the stance at the
+  cast, and a recording without the field sets no seat.
+- **Run length.** A monster-pick run from a `*_strike` state needs `LEGAIA_PRESS_UNTIL=7000` and
+  `--frames 12000`, because the default window ends at the next round's command input. Some still
+  inject nothing in that span (`inject=-1`). For those, record the cast from its own moment with
+  `--physical --retail-only` from the corpus's `*_mid_cast` state, then run the engine side with
+  `--spell .. --engine-only`, which pairs by arm.
+
+A `--physical` recording continues past the cast into the next action, and its `done.txt` names
+that action's caster and target, which the engine half then reads. Before scoring, set the
 recording's `caster=` and `cast_target=` to the state's own seat and cut its `sfx.csv` and
-`meta.csv` at the cast's Done band before scoring, or the engine dispatches another cast.
+`meta.csv` at the cast's Done band. Otherwise the engine dispatches another cast.
 
 <a id="the-target-has-to-be-the-engines"></a>
 
 ### Target of the cast
 
-The engine half dispatches the monster's cast with the target class its
-spell table gives (`World::pick_monster_action`): a party-wide spell aims
-at `+0x1DD = 8`. The battle HUD keys on that byte: a party-wide action
-keeps the three party panels up through the cast
-([battle-hud.md](../../subsystems/battle-hud.md)), a single target shows one
-plate. A capture injected with `--target 0` for a party-wide spell records
-retail's one-plate HUD against the engine's three panels in every frame (Neo Star
-Slash, Doomsday). Inject the target the monster's own pick would write.
+The engine half dispatches the monster's cast with the target class its spell table gives
+(`World::pick_monster_action`): a party-wide spell aims at `+0x1DD = 8`. The battle HUD keys on
+that byte: a party-wide action keeps the three party panels up through the cast
+([battle-hud.md](../../subsystems/battle-hud.md)), a single target shows one plate. Inject the
+target that the monster's own pick would write. A capture injected with `--target 0` for a
+party-wide spell records retail's one-plate HUD against the engine's three panels in every frame
+(Neo Star Slash, Doomsday).

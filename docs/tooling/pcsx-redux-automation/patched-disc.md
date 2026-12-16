@@ -125,8 +125,8 @@ One run crashed because of the patch. `w3a/registrar_sol` crossed a
 field-to-battle load from `karisto_sol_pre_encounter`: the battle load read
 the patched `0898` from the image, and its oscillating-AP guard detour
 jumped into SCUS arena 1, which the state held as retail. The emulator
-logged `ReservedInstruction` at `0x8007AF3C`, where the zero run of the
-arena ends. It is the only first-chance exception at a battle load in any
+logged `ReservedInstruction` at `0x8007AF3C`, the second of the libspu
+runtime words that follow the arena, whose zero run ends at `0x8007AF38`. It is the only first-chance exception at a battle load in any
 retail-path capture, and no capture on an unpatched image logs one at a
 battle load. The runner's isolated profile zeroes the emulator's
 first-chance exception mask on the reading that a retail battle load raises

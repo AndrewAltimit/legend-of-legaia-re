@@ -118,7 +118,7 @@ scripts/ci/cast-sequence.py --spell 0x86 --state party_basic_attack_vs_gobu_gobu
       <li><strong>The target has to suit the spell.</strong> A heal aimed at a monster parks the module; the probe quits on a park and the driver reports it.</li>
       <li><strong>A cast longer than the grab cap is cut</strong> unless the cap is raised.</li>
       <li><strong>A flute's sparks are random.</strong> The Spikefish's anger marks and rays land elsewhere on each side, so its last arms score low with camera, creature and cues all matching.</li>
-      <li><strong>A stage&rsquo;s cyclers and scrollers are set to retail&rsquo;s clock.</strong> The seat gives a mode-3 cycler the state&rsquo;s adds, rates, program position and capture and runs it on to the recording&rsquo;s cast begin, and rolls each seeded scroller rect on by the vsyncs between the state and the recording&rsquo;s first row, so the evolved Cort&rsquo;s flame-streak backdrop matches retail&rsquo;s through Doomsday (B6 <code>.990</code> on retail&rsquo;s steps).</li>
+      <li><strong>A stage&rsquo;s cyclers and scrollers are set to retail&rsquo;s clock.</strong> The seat gives a mode-3 cycler the state&rsquo;s adds, rates, program position and capture and runs it on to the recording&rsquo;s cast begin, and rolls each seeded scroller rect on by the vsyncs between the state and the recording&rsquo;s first row, so the evolved Cort&rsquo;s flame-streak backdrop matches retail&rsquo;s through Doomsday (that cast&rsquo;s film, action id <code>0xB6</code>, reads <code>.990</code> on retail&rsquo;s steps).</li>
       <li><strong>A physical film seats the state&rsquo;s body pairs on the gate.</strong> A capture module&rsquo;s arm frames its shot on the caster&rsquo;s stored body pair, which the replay&rsquo;s own pose decode stood elsewhere (Ogre&rsquo;s Power Charge).</li>
     </ul>
   </aside>
@@ -309,7 +309,7 @@ scripts/ci/cast-sequence.py --spell 0x86 --state party_basic_attack_vs_gobu_gobu
       <tr><td>State <code>0x32</code></td><td>the read the cast trigger started in <code>0x29</code></td><td>about 16 vsyncs</td><td>one pass</td></tr>
       <tr><td>The side-band arm</td><td>the applier stage that streams the cast's slots of <code>summon.dat</code></td><td>28 to 30 vsyncs a slot</td><td>held for the same CD time</td></tr>
       <tr><td>A stream-poll arm</td><td>the creature's own read</td><td>a few vsyncs</td><td>one pass</td></tr>
-      <tr><td>Capture states <code>0x6E</code> / <code>0x6F</code></td><td>the queued read, then the module's own</td><td>14..17 and 4..6 vsyncs</td><td>held 14 and 4 ticks</td></tr>
+      <tr><td>Capture states <code>0x6E</code> / <code>0x6F</code></td><td>the queued read, then the module's own</td><td>14..17 and 4..6 vsyncs</td><td>held 14 ticks, and 4 in a film. In play the second takes the modelled drive's seek: 33 vsyncs for Glare, 32 for Evil Seru Magic</td></tr>
     </tbody>
   </table>
   </div>

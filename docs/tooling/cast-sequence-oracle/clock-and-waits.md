@@ -113,7 +113,7 @@ the recording drive's seek time on the engine child (`LEGAIA_SEAT_DRIVE_SEEK=2`,
 vsyncs, so the seek arm does not block and the poll holds one pass, as PCSX-Redux's `1..4`-vsync
 seeks do. A harness seat, which no play path sets; `--engine-env LEGAIA_SEAT_DRIVE_SEEK=` with
 another value overrides it. A recording whose drive took longer carries its own seat, read off the
-recording's poll ([the band's pass count](seru-set.md#the-bands-pass-count)).
+recording's poll ([the pass counts](seru-set.md#the-bands-pass-count)).
 
 ### The capture read seat
 

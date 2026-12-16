@@ -63,7 +63,7 @@ four sectors or fewer, `16` for the rest
 ([state `0x32`](../../subsystems/battle-action/states-attack-magic.md#state-0x32---summon---invoke)), which the port reads
 off the module image. And the band's opening arms must be priced on their own (`s85`'s arm 3 draws
 `117` in retail, `101` priced off the ordinary frame,
-[the band's pass count](seru-set.md#the-bands-pass-count)).
+[the pass counts](seru-set.md#the-bands-pass-count)).
 
 `--rand-track` seats the summon flash `0x34` too, on phase `0`. The pass that leaves the flash opens
 in it and runs the module's arm 0 in the same pass, and a verdict module draws its roll there:

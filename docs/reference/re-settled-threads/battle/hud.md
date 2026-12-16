@@ -404,7 +404,7 @@ the `jal` at `0x801D0DFC`) lays the labels out itself and hands each to the text
   `FUN_801D8DE8` nor the glide `FUN_801DB7B0`.
 - One monster suppresses the banner: monster-slot-0 id `0xB5` (evolved Cort) skips the composer and
   parks `ctx[+0x06] = 0x0C`, which the flow ladder at `0x801D0C84` has no arm for; the boss stage
-  module moves it on (see [The evolved-Cort flow park](casts-films-arts.md#the-evolved-cort-flow-park)).
+  module moves it on (see [Evolved Cort's battle intro](casts-films-arts.md#the-evolved-cort-flow-park)).
 
 Owning page: [`battle.md`](../../../subsystems/battle.md#the-battle-intro-enemy-name-banner).
 
