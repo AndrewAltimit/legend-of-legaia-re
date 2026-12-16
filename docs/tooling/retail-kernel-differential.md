@@ -37,19 +37,35 @@ The topic pages under `docs/tooling/retail-kernel-differential/`:
 |---|---|
 | [Declaring what a test runs](retail-kernel-differential/declaring.md) | The declarations each test makes, what they may name and what reads them. |
 | [Branch coverage and checked arms](retail-kernel-differential/coverage.md) | How much of a routine the suite runs and which taken directions a comparison sees. |
-| [Findings: battle kernels](retail-kernel-differential/findings-battle.md) | Stats, hits, the round, the bag, the action state machine, casts, Auto and the field VM. |
-| [Findings: minigames, shops and menus](retail-kernel-differential/findings-minigames.md) | The slot machine, Baka Fighter, the dance hall, fishing, the Muscle Dome, the shop and the pager. |
-| [Findings: field, menu and motion kernels](retail-kernel-differential/findings-field-menu.md) | The bearing, the Use list, the floor sampler, the turn picker, the motion VMs, the walk-on dispatcher and the object sweep. |
-| [Findings: cues, records and the field camera](retail-kernel-differential/findings-cues.md) | The battle cue router, the records page, counters, the follow camera, fades and the field VM's stores. |
-| [The cast walks and the band shadow](retail-kernel-differential/cast-walks.md) | The GTE kernels, the cast stages, the capture cameras and the band shadows. |
-| [The drive poll and host-owned summon arms](retail-kernel-differential/cast-walks-host.md) | The drive poll, the summon arms the host owns and the images the walk does not run. |
-| [The tick-body walk and frame steps above 1](retail-kernel-differential/frame-steps.md) | The tick-body walk and both walks run at frame steps above 1. |
-| [Findings: spawned records, frameless kernels and the sound tier](retail-kernel-differential/findings-frameless.md) | The spawned records, the battle side's frameless kernels, the sound driver's per-frame tier and the mesh builder. |
-| [Findings: battle arms, the move VM and effects](retail-kernel-differential/findings-battle-arms.md) | Battle routines run arm by arm, the projectile, the move VM, the effect pool, the trail, the intro seeders and the crop. |
-| [Findings: menu screens, HUDs and the player tick](retail-kernel-differential/findings-screens.md) | The menu sub-screens, minigame HUDs, system leaves, the streak ribbon, the pause painters and the player tick. |
-| [Findings: battle init, assets and text](retail-kernel-differential/findings-loaders.md) | Battle init, the card-load seat, the asset dispatcher, CD plumbing, the actor bind, text, the dance lesson and the contest hub. |
-| [Findings: streams, swaps, meshes and lists](retail-kernel-differential/findings-late.md) | The equipment selector, the BGM swap, the logo sequencer, the party mesh, the Items screens, scene packets and the list kernel. |
-| [Findings: the mutation sample](retail-kernel-differential/findings-mutation.md) | What a mutation sample of the checked arms found, and the arms it led to. |
+| [The cast walks and the band shadow](retail-kernel-differential/cast-walks.md) | Whole cast modules run pass by pass, with an engine world stepped beside each. |
+| [The drive poll and host-owned summon arms](retail-kernel-differential/cast-walks-host.md) | How the summon walk stands in for the CD drive, the host's half of a summon, and the seeds. |
+| [The tick-body walk and frame steps above 1](retail-kernel-differential/frame-steps.md) | The walk over the summons' tick bodies, and the rules for battle frames longer than one vsync. |
+| [Findings: battle rules](retail-kernel-differential/findings-battle.md) | Stats, rewards, the round, hits, the action state machine, status, items in battle, arts and the command menu. |
+| [Findings: casts, effects and battle drawing](retail-kernel-differential/findings-battle-arms.md) | The cast kernel, single cast arms, projectiles, the effect pool, the weapon trail and the battle transition. |
+| [Findings: cues, records and cameras](retail-kernel-differential/findings-cues.md) | Battle sound cues, the records page, the battle cameras, and the field's camera and fades. |
+| [Findings: field movement, scripts and actors](retail-kernel-differential/findings-field-menu.md) | The walk step, triggers, object spawns, the field VM, the motion and move VMs, fog and the world map. |
+| [Findings: menus, windows and shops](retail-kernel-differential/findings-screens.md) | The bag, the Items, Equip, Status and Magic screens, the window and list kernels and the shops. |
+| [Findings: text, saves and the front end](retail-kernel-differential/findings-late.md) | The dialog pager, text measure, the naming screen, saves, the card screens, logos and the developer menu. |
+| [Findings: minigames](retail-kernel-differential/findings-minigames.md) | The slot machine, Baka Fighter, the dance hall, fishing, the Muscle Dome and the tile board. |
+| [Findings: loading and scene set-up](retail-kernel-differential/findings-loaders.md) | Battle init, the battle's loaders, the MAN installer, the asset dispatcher and the CD layer. |
+| [Findings: sound, rendering and system](retail-kernel-differential/findings-frameless.md) | The sound driver, sound effects, projection and meshes, movies and the pad. |
+| [Findings: the mutation sample](retail-kernel-differential/findings-mutation.md) | How a mutation sample finds arms that no test compares, and what it led to. |
+
+### Common causes of a difference
+
+Most defects that the runs found fall under one of these causes.
+
+| Cause | Examples |
+|---|---|
+| A word read from one of its two halves | [The status word](retail-kernel-differential/findings-battle.md#two-halves-of-the-status-word) |
+| A `rand()` drawn in another order, or not at all | Level-ups before drops, a fallen actor's initiative, the [cast arms](retail-kernel-differential/findings-battle-arms.md#order-of-the-random-draws), battle init |
+| Rounding | The [bearing](retail-kernel-differential/findings-field-menu.md#bearing)'s truncated table, shifts that floor in the [battle transition](retail-kernel-differential/findings-battle-arms.md#battle-transition), the [anim cursor](retail-kernel-differential/findings-battle.md#anim-cursor) |
+| Integer width | Halfwords that wrap (Spirit fill, strip width, the [camera mover](retail-kernel-differential/findings-cues.md#scripted-camera-mover)'s progress), signed operands read unsigned |
+| A division with no guard | The formation roll, the [after-images](retail-kernel-differential/findings-battle-arms.md#after-images), the [fade loader](retail-kernel-differential/findings-cues.md#fade-actor) |
+| Retail's seven seats against the port's compacted slots | [Separation](retail-kernel-differential/findings-battle.md#separation), the anim-rate restore, the round sweep |
+| A seat tested on HP where retail tests its colour word | Separation, the [cast camera](retail-kernel-differential/findings-cues.md#cast-camera)'s group aim |
+| A port that nothing called | The bag's window selector, the cursor auto-repeat, the level-up jitter, Baka Fighter's bonus tables |
+| Work done on every tick that retail does once a pass | The [larger frame steps](retail-kernel-differential/frame-steps.md#rules-for-a-pass-longer-than-one-tick) |
 
 ## What it can run
 

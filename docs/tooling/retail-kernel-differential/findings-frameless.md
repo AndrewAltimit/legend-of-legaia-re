@@ -1,131 +1,249 @@
-# Kernel differential findings: spawned records, frameless kernels and the sound tier
+# Kernel differential findings: sound, rendering and system
 
-Part of [the retail kernel differential](../retail-kernel-differential.md): the spawned records, the battle side's frameless kernels, the sound driver's per-frame tier and the mesh builder.
+Part of [the retail kernel differential](../retail-kernel-differential.md): the sound driver,
+sound effects and music changes, projection and mesh routines, movies, the pad and the
+executable's small leaves. Each entry states what retail's routine does and, where a run exposed
+one, the defect in the port. The defects are fixed unless the entry says that the port differs on
+purpose. A name in parentheses is the test under `crates/retail-exec/tests/`.
 
-**The spawned records.** The capture and chain walks log every `FUN_80021B04` / `FUN_80050ED4` call a pass makes,
-as record, point, angle trio and scale, and every literal-anchored record a director seats (its charge records and
-per-pass spawns) must match one of them. The chain walk had run without the SCUS sine and cosine table pointers
-(`0x8007B81C` / `0x8007B7F8`), so every placement off a heading read zeros and its rounding fix-ups never ran. With
-them it found PROT 0964's far records on the wrong trios: they take the arm's own focus and angle trios
-`sp+0x20` / `sp+0x10`, which hold the cut's yaw `0x800 - facing` on a cutting pass and the prologue's zeros on
-`k = 4`'s, where the director gave them the caster's facing. It also found Chaos Breath's cloud a unit off: the arm
-takes a sixth of the whole product through the `0x2AAAAAAB` multiply-high and corrects the sign after the shift.
-The chain walk hands each director the module's countdown word as retail's pass opens on it, so an arm whose
-records follow its pass's whole drain (PROT 0947's trail) is compared too; PROT 0947's trail agrees. The summon walk
-makes the same comparison over each director's anchored spawns, resolved on the seats the host resolves them on,
-and runs half its casts with the Battles vibration row `0x800845C8` off: every module's rumble store, the Puera
-landing and Ozma's spray agree that nothing is written then.
+## Sound driver
 
-The capture-camera walk also starts every fifth round on a framing depth below zero: state `0x6F` drains
-`ctx[+0x6D0]` by `16 * step` a vsync with no floor while it waits on the module's seek, so a negative depth reaches
-a module (Death Game's `/ 4` fix-up at `0x801F7B2C` takes it).
+### Keying
 
-That line-up and the `0xFF` arm's restore now run off the module image against their port (`dead_end_crisis`): all
-eight records whole, the module's saved words and the context. The `cort_evolved_final_crisis_mid_cast` capture
-reads the stood seats and the saved poses. PROT 0927's stager arm 7, which jitters its caller's `+0x84` and rotation
-`+0x28` off three `rand()`s (`stager_states`), had no port either: every Dark Eclipse ray stood on one angle.
+The driver runs through [its own
+harness](../../subsystems/audio/differentials.md#the-keying-differential), because a track takes
+minutes of vsyncs and the SPU has to feed `ENVX` back: libsnd's `FUN_80062F98` over a state's RAM,
+with its registers applied to the port's `Spu`. The port differed in five ways:
 
-The phase-chain tick bodies (`chain_ticks`) run from arm 0 to their Done off their images, pass by pass, against the
-port's pass: the chain runner, the body's camera director on every pass, the band's caster pre-pass, the party-row
-rate and the fold's hit rate. The whole context and all eight records are compared, but for the bytes another owner
-writes (the fold's HP side and reaction, presentation, poses, the cue byte, PROT 0963's lighting) and the rate-rule
-gaps the test names. Five arms differed. Dead End Crisis's arm 5 holds the party at rate `2` (`0x801F7524`) where the
-director froze it, which held the engine's Done band for some 1800 ticks after Final Crisis. Genocidal Cannon's
-sweep slows each struck seat and holds the party row at `2`, which the port carried neither of. Megaton Press freezes a
-victim that plays its `+0x1F2` clip under lead roster `1`. Hyper Lightning's arm 7 leaves on the pass its fourth hit
-counts, a pass before the director did. A replayed caster's stage-0 store, its return to idle, belongs to the chain
-runner, not the wind-up pre-pass. The summon tick bodies' phase walks, PROT 0918, 0922, 0924, 0925, 0927, 0949 and
-0958, match but for Water Crystals, whose arm 5 is terminal; the port ended a pass later.
+- `FUN_8006688C` keys a note-off on the program. The port keyed it on the channel.
+- A pan or volume event reaches voices that are already released.
+- The sequence volume does not re-read a moved pan.
+- A pause silences the tails.
+- The allocation scan reads the flush's own record, where the port read live voices. This made the
+  voice numbers differ in every score.
 
-The rest of the battle side's frameless kernels match on their first run: the Seru learn `FUN_801E92DC` over whole
-records and the magic-level line `FUN_801F452C` (`seru_learn`); the swing camera's height `FUN_801F0348`
-(`camera_height`); the popup ring push `FUN_801F44A0`; the cursor step `FUN_801D32BC` and the placement copies
-`FUN_801D57E8` / `FUN_801D5718` / `FUN_801D5778` (`cursor_leaves`); the Super tail replace `FUN_801EF9E4` over every
-character's resident rows and the learned-art check `FUN_801EFBFC` with its gate and draw (`super_learn`); the
-monster install `FUN_80054CB0`, both boost profiles and the reaction map (`monster_install`); the MES escape append
-`FUN_8003CB54`, the event-list probe `FUN_80050E00` and the side-band arm `FUN_80055B4C` (`battle_small_leaves`); the
-dead-target redirect `FUN_801DB124` with its draw count (`target_redirect`); the arts flash ramp `FUN_801E2524` and
-its emitter `FUN_801E2650`, packet by packet (`flash_ramp`); the cast-start cue `FUN_801F3990` and the Seru reward
-line `FUN_801DBA90` (`cast_cue`); the party attach swap `FUN_8004CCD4` (`attach_swap`); the command ring's four
-chip marks `FUN_801DBC30` / `FUN_801DBD04` / `FUN_801DBDDC` / `FUN_801DBEC4` (`chip_marks`); the arts list pager
-`FUN_801D3748` (`arts_pager`); the applier's cue-group expander `FUN_801E22C8` (`cue_group`); the target banner
-`FUN_801E6D84` (`target_banner`); the bolt ribbon `FUN_801CFA48` with the overlay generator `FUN_801D0290`
-(`ribbon`); the near-camera ghost pass `FUN_8004DC68` with the bearing live beneath it (`camera_ghost`); and the clip
-crossing-vertex interpolator `FUN_80029724` (`clip_vertex`).
-The CLUT-cell HSV writer `FUN_80019D50` (`clut_cell`) found the texel repack ORing the three channels where
-the bytes add them (`0x80019FC8..0x80019FE0`). Op `0x44` takes a signed white-blend velocity and the mode-3
-integrator has no floor, so the white amount can go below zero; a channel then goes negative and its sign
-bits carry into the next field rather than being masked. The RGB / HSV pair under it (`hsv`) matches.
+### Sequencer
 
-The field and menu leaves under the VMs match on their first run: the system flag bank and the operand
-loaders the field VM calls (`field_leaves`), the handler finder and retire sweep, the text packet length,
-the actor node pool (`actor_node_pool`), the MAN record resolver `FUN_8003C8F0` over every scene MAN
-(`man_record`), the default-move readers (`default_move`), the pad's camera ring remap and wall-slide
-resolver called on their own (`pad_resolve`), the walkability probe and the kind-2 elevation lookup over every
-field `.MAP` (`tile_lookups`), the camera height ease, the floor-ladder oscillator and the eased move
-(`field_timers`), their spawners and the colour tween's (`field_spawners`), the camera-zone record loader and
-its re-query (`zone_record`, `zone_requery`), the reflection controller, the Ra-Seru mesh swap, the morph
-envelope and the clip cursor (`morph_envelope`, `clip_cursor`), the property-ramp pool (`ramp_pool`), the arc
-hop's two spawners and its phase watcher (`hop_spawn`, `hop_session`), the fog emitter, spawner and trig LUT
-install (`ambient_emitter`, `fog_spawn`), the world map's entry fade, the L1 map display's enter, tick,
-stepper and clamp in PROT 0981 (`map_display`, `map_display_tick`), and the menu overlay's category check and
-preview mode (`menu_leaves`). Two stores have no port and no reader the port runs: the post-box byte
-classification `FUN_80038050` (`talk_dispatch`) stores a `4C FE xx` operand to the pager's box-gone count
-(`0x80038144..0x8003814C`), an arm no shipped script reaches; and the fog spawner writes halfword `1` at
-record `+0x12`. The ramp
-ticker's order is below.
+`SsSeqCalc` `FUN_80062F98` runs with its tempo slide, both volume slides, the track end and the
+chained restart, stop, start, the event decoder and the delta-time pump (`seq_calc`). Two
+volume-slide arms differed:
 
-The sound driver's per-frame tier runs in the interpreter too: libsnd's `SsSeqCalc` `FUN_80062F98` with its tempo
-slide, both volume slides, the track end and the chained restart, stop, start, the event decoder and the delta-time
-pump (`seq_calc`); the voice chooser `FUN_80066B00` (`voice_choose`); the key-on volume chain `FUN_80067550` on the
-sequencer and cue paths (`key_on_volume`); the key-on and bend pitch `FUN_80066D8C` / `FUN_80066E50` / `FUN_80067A1C`
-(`audio_pitch`); and the SEQ slot release `FUN_8001FF58`. Two volume-slide arms differed: the slide's cached pair is
-read back through the set `FUN_80067E9C`, which clamps each side to `0x7F`, where the port cached the unclamped
-commit, and the ascending fast arm's ceiling test is a 32-bit sum where the port wrapped a halfword. The pitch arms
-match on every shift the disc's VABs hold (`0..=0x7F`); a larger one would read past the 192-entry table.
+- The slide's cached pair is read back through the set `FUN_80067E9C`, which clamps each side to
+  `0x7F`. The port cached the unclamped commit.
+- The ascending fast arm's ceiling test is a 32-bit sum. The port wrapped a halfword.
 
-The LZS decoder `FUN_8001A55C` matches over every container section on the disc and both packers. The SCUS root
-`FUN_8005AF0C` under the fishing lure's record counted a negative input's leading zeros, where the GTE's `LZCR` counts
-its leading ones. The field animator's sampler `FUN_8001BE80` and angle lerp `FUN_8001D088` over real clip banks, the
-`"ME"` reader `FUN_8002B28C` and codec `FUN_8002A9CC` over every slot of `summon.dat` / `readef.DAT`, the VDF morph
-`FUN_8001C604` / `FUN_8005B038`, the action-tag lookup `FUN_80050E2C`, the record's spell-list helpers, the MAN
-section-0 carve `FUN_8003A110` and the motion-script installer `FUN_8003A9D4` over every scene, the slot machine's LCG,
-landing search and marquee blits, the fishing prize gate and reel decoder, the coin counter's entry panel, the
-publisher-logo quads, and the mode table's per-frame and INIT handlers match. The CARD body's readout takes the
-scratchpad byte `0x1F800391`, which two notes gave as `0x1F800393`, and the dance HUD's displayed-note helper carried
-the CPU feed's tag without the feed's schedule.
-The field-to-battle transition (PROT 0979) runs off the disc packet for packet. The particle fields
-`FUN_801CFDA0` / `FUN_801D0370` showed every per-frame integration term rounded toward zero in the
-port, where retail multiplies by the frame step and shifts with `sra`, which floors; only the
-spin-up's z adds `7` to a negative product first (`0x801D0628..0x801D0638`). The tile shatter
-`FUN_801D0D24` / `FUN_801D0E54`, with the SCUS dispatcher `FUN_80043390` and its leaves live, showed
-every flying tile drawn at its face's full grey: the emitter hands the dispatcher the record's
-progress, a non-zero one selects the depth-cue bank, and slot 17 is then `FUN_80044DC8`, which drops a
-quad wholly off the screen (`FUN_80044798`) and fades the colour toward black by `IR0 = progress`.
-The swirl's early submit `FUN_801D1A20` rides the same bank through its flag word's top byte, which
-also links each quad at its largest corner `SZ`; and under the double-sided `NCLIP` mask an edge-on
-quad still drops, which the port's double-sided arm had skipped. The tick `FUN_801D1888` matches. The
-late swirl, which hands the band to the shatter renderer `FUN_80029888`, runs through the port's
-shatter kernel, but the test leaves it out.
+### Voices, volume and pitch
 
-The procedural mesh builder `FUN_80028158` matches `effect_default_arm::build` byte for byte over
-every shape and texture mode; shapes 1 and 3 on the planes that start at `z` extrapolate vertex 6
-through two pads nothing wrote, so the test seeds the pads zero. The field frame blender
-`FUN_8001BE80` with the angle lerp `FUN_8001D088`, the camera-relative glide `FUN_80021248` /
-`FUN_8002149C` from spawn to retirement, the field-entry camera reset `FUN_80025C24`, the `LZCS`
-square root `FUN_8005B0B8` and the `GPF` morph blend `FUN_8005B038` match.
+The voice chooser `FUN_80066B00` (`voice_choose`), the key-on volume chain `FUN_80067550` on the
+sequencer and cue paths (`key_on_volume`), the key-on and bend pitch `FUN_80066D8C` /
+`FUN_80066E50` / `FUN_80067A1C` (`audio_pitch`) and the SEQ slot release `FUN_8001FF58` match. The
+pitch arms match on every shift that the disc's VABs hold (`0..=0x7F`); a larger one would read
+past the 192-entry table. The monaural fold of libsnd's three volume paths, compared as sound,
+agrees.
+
+libsnd's per-voice walks run on one voice file beside the port's sequencer: the note-off
+`FUN_8006688C`, the bend `FUN_80067C1C`, the CC7 / CC10 re-volume `FUN_8006861C`, the
+sequence-volume walk `FUN_80067E9C`, the flush's envelope read and silent history `FUN_80065BAC`,
+the explicit cue key-on `FUN_80065034` and the game's BGM pause `FUN_80026740`. Each run seats a
+random record file on both sides (notes of the sequence sounding or released, voices that a cue
+took, records that another sequence holds) and compares the shadow registers and dirty bits that
+each walk writes with the port's voices. They agree. Two differences are left, neither audible: a
+second key-off of a voice that is already releasing, and a pause that keys off a vsync sooner
+under a level already zero.
+
+### Closing a sound source
+
+`FUN_80026520` runs over random voice files against the sequencer's close. A track change silences
+the outgoing score. After the stop keys the notes off, `SsSeqClose` `FUN_80061D18` opens with the
+sequence-volume walk at level `0` (`0x80061D38`), so every voice that the score holds, a release
+tail included, is at `(0, 0)` by the next flush. The port only keyed off and let the tails sound
+under the next track.
+
+In its closed-bank case the volume walk uses the bank last selected, because `FUN_80068B98`'s `-1`
+is ignored. Every such voice in the save-state corpus sits in the Muscle Dome with its envelope at
+zero.
+
+## Sound effects and music changes
+
+### Cue ring
+
+The cue ring runs frame by frame with the libsnd key calls logged: the enqueue trio `FUN_80035B50`
+/ `FUN_80035BAC` / `FUN_80035BD0`, the aging loop of `FUN_8001698C` (`0x80016AF4..0x80016B58`) and
+the drainer `FUN_80016B6C` up to its loop's exit. It is compared with `SfxScheduler` and the
+`SfxBank` voice choice. For a sustained runtime row with no voices, the drainer releases the held
+run before it tests the count (`0x80016DC4..0x80016E00`); the port keyed nothing and the old run
+kept sounding. The ring, the one-shot cursor, the sustained run and its latch match. The drainer
+goes on past the ring into the frame's vsync pacing, which rewrites the frame step, so the test
+stops it at `0x80016EA4`.
+
+### Positional emitter
+
+The release `FUN_800250D4` (`sfx_emitter_release`) walks the row's own count and skips a negative
+first voice. The session's emitter ops clamped the count to one and filtered per voice, so a
+runtime-bank row of count `0` keyed and released a voice that retail never touches. The list
+walk's emitter release `FUN_8002519C` and the sustained-cue teardown (in `sfx_drain`) match.
+
+### Music change
+
+The BGM poller `FUN_800243F0` runs from a changed track word through its first three stages to the
+payload read (`bgm_resolver`). Retail loads `_DAT_8007BC64 + id - 2000`, one linear run from
+extraction `988`. The port routed an id through the curated sound-test row's entry, a map that
+steps two entries past `1055`, so it was two entries off from `2069` on:
+
+| Scene | Id | Retail | Port |
+|---|---|---|---|
+| `jouine` | `2071` | extraction `1059`, as a retail state shows | `1061` |
+| `town0e` | `2070` | `1058` | `1060` |
+
+The battle bank's tenth copy keeps its bytes under its linear id `2075`. The poller's stage walk,
+run call by call against `BgmSwapPoller` at one call a game frame, matches.
+
+## Projection and meshes
+
+### Camera-relative rotation
+
+`FUN_8001CF50` builds its axis factors from the truncated sine LUT (`FUN_800461A4` /
+`FUN_8004629C` / `FUN_8004638C`) and post-multiplies through MVMVA. The port built them from
+rounded `f32` trigonometry, which misses the LUT on three angles in four; the composed rotation
+was off on three cases in four, by up to four units of 4.12. `camera_view_rotation` quantises the
+hosts' radians back to the 12-bit angle and builds from the LUT (`GteMat3::rot_x_psx` and its
+siblings), and matches.
+
+The routine's `0x400` arm leaves the node at the base block times its `+0x14`, which is where
+`camera_relative_part` puts it under any host camera.
+
+### Register-file GTE
+
+The engine's `Gte` struct differed from the hardware in three registers. It read `H`, `DQA`,
+`ZSF3` and `ZSF4` back as raw words, where `cfc2` sign-extends the halfword. It clamped `MAC0` on
+`NCLIP` / `AVSZ`, where the register keeps the low 32 bits. It raised `FLAG` bit 31 for an `IR3`
+saturation, which the hardware leaves out of it.
+
+### Field camera and integer projection
 
 The field camera build `FUN_800172C0` and the single-point `RTPS` `FUN_8003D368` match
-`render_kernels::gte::FieldGteView`, an integer port of the matrix the build loads. The kernels that
-stand for one of retail's own `RTPS` calls had projected through the hosts' `f32` view instead: on
-screen it missed retail's `SXY` on nearly every point, by a pixel from the divide and the integer
-matrix, and by hundreds where a point sits within `H / 2` of the eye and the divide saturates. The
-framebuffer grab's `rtps_point` and the drop shadow's grid now project through `FieldGteView`.
-The fog particle pass joins them (`fog_render`): the walk `FUN_8003F348`, the per-particle step
-`FUN_8003F3FC` and the half-sheet emitter `FUN_8003F86C`, run whole and step by step over random
-cameras the matrix build made, pools, windows, tints and both arms of the overworld bit, record for
-record and packet for packet with each packet's ordering-table bucket. Through the `f32` view the
-port's corners matched retail's on fewer than one half in twenty; a map01 capture's 104 sheets are
-6 exact on it and 103 on the integer view. The `f32` path also dropped a particle at or behind the eye where retail draws the
-saturated corners, and its overworld `NCLIP` bent all three corners where retail bends only the one it
-writes back (`SXY2`).
+`render_kernels::gte::FieldGteView`, an integer port of the matrix that the build loads. The
+kernels that stand for one of retail's own `RTPS` calls had projected through the hosts' `f32`
+view. On screen that missed retail's `SXY` on nearly every point: by a pixel from the divide and
+the integer matrix, and by hundreds where a point sits within `H / 2` of the eye and the divide
+saturates. The framebuffer grab's `rtps_point` and the drop shadow's grid project through
+`FieldGteView`, and so does the [fog pass](findings-field-menu.md#fog).
+
+### Cast scale, group aim and body tint
+
+Three kernels differed only on values that no staged fight reaches:
+
+| Routine | Retail | Port |
+|---|---|---|
+| Cast roll's scale stage `FUN_801DD864` (`scale_stage`) | Products wrap at the word (`mult` / `mflo` at `0x801DD954` and the weaken's `sll` / `addu`) | Saturated |
+| Group aim `FUN_801DCEAC` (`group_aim`) | Reads its extent back as a halfword before the `0x400` floor (`0x801DD084..0x801DD08C`), so a spread past `0x7FFF` takes the floor | Floored the word |
+| Body colour pass `FUN_8004A908` (`actor_tint`), view transform hooked | Scales each depth-cue channel with a signed `mult` over whole words and a `divu` (`0x8004AAC8`) | Truncated both operands to 16 bits, which coloured a negative radius or a depth past `0xFFFF` sixteenths differently |
+
+The scale stage runs against the kernels that the port splits it into, over the affinity tables in
+PROT 0898. It matches on every seat pairing, both weaken bits, the Spirit stance and the summon
+body's magic-level arm, with the unlearned spell's slot `0x20` included.
+
+### TMD renderer
+
+`FUN_8002735C` matches on its corner loads over every TMD on the disc. A second run has its clip
+live and its packet call hooked, and compares each ring it hands on with `far_arm_mesh`. A flat
+object is one colour throughout, and the triangles drawn before its quads leave that colour in the
+corner records, so the test poisons the records ahead of the shape arms. The animated-mesh
+renderer `FUN_8001B964`, posing a sprite-arm node's parts, matches.
+
+### Mesh builder
+
+The procedural builder `FUN_80028158` matches `effect_default_arm::build` byte for byte over every
+shape and texture mode. Shapes 1 and 3 on the planes that start at `z` extrapolate vertex 6
+through two pads that nothing wrote, so the test seeds the pads zero.
+
+### CLUT colour cycling
+
+The HSV writer `FUN_80019D50` (`clut_cell`) adds the three channels when it repacks a texel
+(`0x80019FC8..0x80019FE0`). The port ORed them. Op `0x44` takes a signed white-blend velocity and
+the mode-3 integrator has no floor, so the white amount can go below zero; a channel then goes
+negative and its sign bits carry into the next field. The RGB / HSV pair under it matches (`hsv`).
+
+### Sprite descriptors
+
+The dispatcher `FUN_800198E0` (`title_prims`) closes every upload other than type `0x11` by
+recording the texpage's CLUT row in the table at `0x8007BEC0`, which the port did not do. It
+stores the strip width as a halfword, so a `w * h` past `0xFFFF` wraps; the port saturated.
+
+### Projection and drawing routines that match
+
+| Routine | Test |
+|---|---|
+| `MulMatrix` `FUN_8005B3A8`; Euler builder `FUN_80026988` (both its ports) | |
+| Overworld curvature table `FUN_800271A8`: scene-load, rebuilt and flat | |
+| Billboard projector `FUN_800195A8` | |
+| Drop shadow's grid `FUN_800460AC` and packets `FUN_8001C394` (see below) | |
+| Field frame blender `FUN_8001BE80` with the angle lerp `FUN_8001D088`, over real clip banks | |
+| Camera-relative glide `FUN_80021248` / `FUN_8002149C`, from spawn to retirement; field-entry camera reset `FUN_80025C24` | |
+| VDF morph `FUN_8001C604` and its `GPF` blend `FUN_8005B038` | |
+| `LZCS` square root `FUN_8005B0B8` | |
+| Gouraud colour spread and display X mirror | `render_leaves` |
+| Warp fade repack `FUN_801D58F0` | |
+
+One arm of the drop shadow differs on purpose. A near actor whose blob sorts within ten slots of
+the front links below the ordering table's base in retail, and the port floors the slot at `0`.
+Field depths keep the blob far from it.
+
+## Movies
+
+### STR overlay
+
+PROT 0970 runs from the frame bytes to the MDEC word list. The Iki converter `FUN_801D0378` with
+the table LZSS `FUN_801D0604` (`iki_decode`) matches `psx_mdec::iki_mdec_codes` word for word over
+sampled frames of all six movies, header copy and `0xFE00` padding included.
+`MdecDecoder::decode_frame` runs through that list and the MDEC stage `decode_mdec_codes`, as
+retail splits the work, and is pixel-identical to a fused decoder. The STRv2 decoder
+`FUN_801D070C` (`strv2_decode`), one-shot and resumed in chunks, and its table unpacker
+`FUN_801F1A00` match on generated streams.
+
+The play loop `FUN_801CF098` and the master dispatch `FUN_801CEA3C` match, with the context init,
+the frame poll and slice callback, the stream open and frame pump over the nine retail dispatch
+slots on their own movies, the MDEC output word, the slice-callback install and the four MDEC DMA
+sync routines (`str_player`, `mdec_sync`). Further points:
+
+- An empty ring takes the frame poll through its `0x7D0` spins to `0`, and the pump through its
+  own to `-1`, which is the port's `PumpIdle::NeedSectors`.
+- Every other movie runs with the Iki word clear, which is the dispatch to the STRv2 decoder that
+  the dev slots take.
+- The play loop's first-slice kick and the slice callback's match `slice_word_count` on a frame
+  with no rows too.
+- The loop's CD search retry and its stall re-seeks are not ported: the engine reads each movie
+  off the disc image a sector at a time.
+
+### Stream ring
+
+The PsyQ `St` ring (`st_ring`) runs as one stream of operations over generated movies:
+`StSetRing`, `StSetStream` with its window installer, the demux `FUN_8005F024` on its
+memory-source path, `StGetNext` and `StFreeRing`. It matches `StRing` on every slot status, the
+cursors (`StRing::cursors`), the trace codes and the frames read. The demux compares `chunks - 1`
+as a word, so a header that claims zero chunks leaves its frame filling, where the port completed
+it. The frame latch `FUN_8005ECD4` matches.
+
+## System
+
+### Pad and frame begin
+
+The pad pump `FUN_8001822C` (`pad_pump`) runs as one stream of calls over digital and analog
+reports, missing pads, the stick fold-ins on both sides of their dead zone, opposed directions and
+every frame step. It matches on the held, changed and pressed words, the 32-vsync word and the
+repeat pulse. The frame-begin pass `FUN_8001698C` (`frame_begin`) matches on the SFX ring's aging,
+the audio level's apply and the debug frame skip.
+
+### Square root
+
+The SCUS root `FUN_8005AF0C`, under the fishing lure's record, reads the GTE's `LZCR`, which
+counts a negative input's leading ones. The port counted its leading zeros.
+
+### System routines that match
+
+| Routine | Test |
+|---|---|
+| Boot SPU-base seeder, staged character pair, prompt line counter, DRAWENV seed, fade ramp step, rumble actuator kernel, scene-name sync | `system_leaves` |
+| Status element `FUN_8002C2E4` | `status_icon` |
+| Pool flush `FUN_80050E74`, rect-copy enqueue `FUN_800468A4`, on-screen test `FUN_8005126C`, MoveImage wrapper `FUN_80058490`, record copy `FUN_800557B8` | |
+| Action-tag lookup `FUN_80050E2C`, the record's spell-list helpers | |

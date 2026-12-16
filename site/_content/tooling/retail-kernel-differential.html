@@ -434,57 +434,79 @@ fn the_port_arctan_table_is_the_retail_one() {
 
 <section class="doc-section" id="what-it-has-found" data-doc="-">
   <h2>Findings</h2>
-  <p>Every finding is a disagreement between the bytes and a port that read as finished, or a routine that matched on its run, which is a finding too. The catalogue is long, so it lives on three reference pages; this section says what each holds.</p>
-  <p>The first routine in the differential shows the kind of thing it turns up. The stat aggregator <code>FUN_80042558</code> showed its grant and revoke scans had no port at all, behind a module heading that tagged them ported. Nothing in the engine put a Talisman's summon or a final-form Ra-Seru's summon on a spell list (<a href="../writeups/glitches/summons-and-jette.html">the mechanism</a>). It also showed the record's live stat window was only rebuilt for HP and MP, so an accessory's percent boost never reached the status screen's ATK.</p>
+  <p>A run ends in one of two results: a difference between the original routine and the port, or a match. The results are listed on four reference pages:</p>
   <div class="table-wrap">
   <table class="compact">
     <thead><tr><th>Page</th><th>What it holds</th></tr></thead>
     <tbody>
-      <tr><td><a href="retail-kernel-differential-findings.html">Findings by routine</a></td><td>Routines compared a call, a frame or a session at a time, from the stat aggregator through Mule's arm 16 and the scene-init sweeps.</td></tr>
-      <tr><td><a href="retail-kernel-differential-cast-walks.html">The cast walks</a></td><td>The battle cue router, the slot-B stagers, the constant-scale arms, and the capture and summon casts walked pass by pass, each with its band shadow.</td></tr>
-      <tr><td><a href="retail-kernel-differential-frame-steps.html">Tick bodies and frame steps</a></td><td>The tick-body walk, both walks at frame steps above 1, and the records the casts spawn.</td></tr>
+      <tr><td><a href="retail-kernel-differential-findings.html">Battle and minigame findings</a></td><td>Battle rules, casts, effects, cues and cameras, and the minigames, one entry per routine.</td></tr>
+      <tr><td><a href="retail-kernel-differential-findings-field.html">Field, menu and system findings</a></td><td>Field movement and scripts, menus, text, saves, loading, sound and rendering, one entry per routine.</td></tr>
+      <tr><td><a href="retail-kernel-differential-cast-walks.html">The cast walks</a></td><td>Whole cast modules run pass by pass, with an engine <code>World</code> stepped beside each.</td></tr>
+      <tr><td><a href="retail-kernel-differential-frame-steps.html">Tick bodies and frame steps</a></td><td>The walk over the summons&rsquo; tick bodies, and the rules for battle frames longer than one vsync.</td></tr>
+    </tbody>
+  </table>
+  </div>
+  <p>As an example, the stat aggregator <code>FUN_80042558</code> grants and revokes the spells that equipment carries. The port had no grant or revoke scan, although a module heading tagged them as ported, so a Talisman&rsquo;s summon or a final-form Ra-Seru&rsquo;s summon never reached a spell list (<a href="../writeups/glitches/summons-and-jette.html">the mechanism</a>). It also rebuilt only HP and MP in the live stat window, so an accessory&rsquo;s percent boost did not show in the status screen&rsquo;s ATK.</p>
+
+  <h3 id="common-causes-of-a-difference">Common causes of a difference</h3>
+  <p>Most defects that the runs found fall under one of these causes.</p>
+  <div class="table-wrap">
+  <table class="compact">
+    <thead><tr><th>Cause</th><th>Examples</th></tr></thead>
+    <tbody>
+      <tr><td>A word read from one of its two halves</td><td><a href="retail-kernel-differential-findings.html#two-halves-of-the-status-word">The status word</a></td></tr>
+      <tr><td>A <code>rand()</code> drawn in another order, or not at all</td><td>Level-ups before drops, a fallen actor's initiative, the <a href="retail-kernel-differential-findings.html#order-of-the-random-draws">cast arms</a>, battle init</td></tr>
+      <tr><td>Rounding</td><td>The <a href="retail-kernel-differential-findings-field.html#bearing">bearing</a>'s truncated table, shifts that floor in the <a href="retail-kernel-differential-findings.html#battle-transition">battle transition</a>, the <a href="retail-kernel-differential-findings.html#anim-cursor">anim cursor</a></td></tr>
+      <tr><td>Integer width</td><td>Halfwords that wrap (Spirit fill, strip width, the <a href="retail-kernel-differential-findings.html#scripted-camera-mover">camera mover</a>'s progress), signed operands read unsigned</td></tr>
+      <tr><td>A division with no guard</td><td>The formation roll, the <a href="retail-kernel-differential-findings.html#after-images">after-images</a>, the <a href="retail-kernel-differential-findings.html#fade-actor">fade loader</a></td></tr>
+      <tr><td>Retail's seven seats against the port's compacted slots</td><td><a href="retail-kernel-differential-findings.html#separation">Separation</a>, the anim-rate restore, the round sweep</td></tr>
+      <tr><td>A seat tested on HP where retail tests its colour word</td><td>Separation, the <a href="retail-kernel-differential-findings.html#cast-camera">cast camera</a>'s group aim</td></tr>
+      <tr><td>A port that nothing called</td><td>The bag's window selector, the cursor auto-repeat, the level-up jitter, Baka Fighter's bonus tables</td></tr>
+      <tr><td>Work done on every tick that retail does once a pass</td><td>The <a href="retail-kernel-differential-frame-steps.html#rules-for-a-pass-longer-than-one-tick">larger frame steps</a></td></tr>
     </tbody>
   </table>
   </div>
 
   <h3 id="findings-by-routine">Findings by routine</h3>
-  <p>The <a href="retail-kernel-differential-findings.html">first page</a> has one entry per routine, grouped by the part of the game the routine belongs to:</p>
   <ul class="bullets cols-2">
     <li><a href="retail-kernel-differential-findings.html#stats-and-rewards">Stats, level-ups and battle rewards</a></li>
-    <li><a href="retail-kernel-differential-findings.html#round-and-turn-order">The round, the turn order and the pickers</a></li>
-    <li><a href="retail-kernel-differential-findings.html#hits-and-actions">Hits, the action state machine, animation</a></li>
+    <li><a href="retail-kernel-differential-findings.html#round-and-turn-order">Round and turn order</a></li>
+    <li><a href="retail-kernel-differential-findings.html#hits-and-actions">Hits, the action state machine and battle animation</a></li>
     <li><a href="retail-kernel-differential-findings.html#status-and-guards">Status words, ailments and guards</a></li>
-    <li><a href="retail-kernel-differential-findings.html#casts-and-items-in-battle">Items in battle, casts, enemy specials</a></li>
+    <li><a href="retail-kernel-differential-findings.html#items-in-battle">Items in battle</a></li>
     <li><a href="retail-kernel-differential-findings.html#arts-and-auto">Arts, the queue builder and Auto</a></li>
-    <li><a href="retail-kernel-differential-findings.html#items-menus-shops">Items, the bag, menus and shops</a></li>
-    <li><a href="retail-kernel-differential-findings.html#minigames">Minigames</a></li>
-    <li><a href="retail-kernel-differential-findings.html#field">Field: movement, scripts, scene setup</a></li>
-    <li><a href="retail-kernel-differential-findings.html#sound-and-text">Sound, dialog and text</a></li>
-  </ul>
-  <p>Three examples:</p>
-  <ul class="bullets">
-    <li><strong>A rule with no port.</strong> The <a href="retail-kernel-differential-findings.html#passive-sweep-party-walk">party walk of the per-frame actor pass</a> <code>FUN_8004CE2C</code> had none, so a Poison, Curse or Numb Guard stopped nothing that reached the status word by a melee arm, an enemy special or a cast.</li>
-    <li><strong>A table one unit off.</strong> The <a href="retail-kernel-differential-findings.html#bearing-arctan-table">bearing</a> <code>FUN_80019B28</code> disagreed on about half of all inputs by one unit, because the port rounded the arctan table at <code>0x8006F4C8</code> where the retail table truncates.</li>
-    <li><strong>A draw in the wrong order.</strong> The <a href="retail-kernel-differential-findings.html#spoils-arm">spoils arm</a> of <code>FUN_8004E568</code> draws its level-ups' <code>rand()</code> ahead of the drop walk, and the port drew them in the other order, so a level-up changed which item dropped.</li>
+    <li><a href="retail-kernel-differential-findings.html#casts-and-enemy-specials">Casts and enemy specials</a></li>
+    <li><a href="retail-kernel-differential-findings.html#projectiles-and-effects">Projectiles and effects</a></li>
+    <li><a href="retail-kernel-differential-findings.html#battle-cameras">Battle cameras</a></li>
+    <li><a href="retail-kernel-differential-findings.html#slot-machine">Minigames</a></li>
+    <li><a href="retail-kernel-differential-findings-field.html#movement-and-collision">Field movement and collision</a></li>
+    <li><a href="retail-kernel-differential-findings-field.html#encounters-and-triggers">Encounters and triggers</a></li>
+    <li><a href="retail-kernel-differential-findings-field.html#the-field-vm">The field VM</a></li>
+    <li><a href="retail-kernel-differential-findings-field.html#items-and-the-bag">Items and the bag</a></li>
+    <li><a href="retail-kernel-differential-findings-field.html#equip-and-status-screens">Equip and Status screens</a></li>
+    <li><a href="retail-kernel-differential-findings-field.html#shops">Shops</a></li>
+    <li><a href="retail-kernel-differential-findings-field.html#dialog-and-text">Dialog and text</a></li>
+    <li><a href="retail-kernel-differential-findings-field.html#save-screen-and-memory-card">Save screen and memory card</a></li>
+    <li><a href="retail-kernel-differential-findings-field.html#battle-loading">Battle loading</a></li>
+    <li><a href="retail-kernel-differential-findings-field.html#sound-driver">Sound driver</a></li>
   </ul>
 
-  <h3 id="the-cast-walks">The cast walks</h3>
-  <p>A cast module is one of the small overlays, PROT entries <code>0903..0966</code>, that each hold one summon or special attack. The <a href="retail-kernel-differential-cast-walks.html">second page</a> holds the runs that take such a module's routines arm by arm and pass by pass, together with the battle cue router and the animation cue walker. Its capture and summon walks each run a <em>band shadow</em> beside retail: an engine <code>World</code> seated off the same actor records and stepped while the walk follows retail's phase, so every layer that writes a seat is in the comparison.</p>
+  <h3 id="the-cast-walks">Cast walks</h3>
+  <p>A cast module is one of the small overlays, PROT entries <code>0903..0966</code>, that each hold one summon or special attack. A <a href="retail-kernel-differential-cast-walks.html">cast walk</a> runs such a module pass by pass from its first phase to its end. Beside it runs a <em>band shadow</em>: an engine <code>World</code> built from the same actor records and stepped through the same cast, so that the comparison covers every layer of the port that writes a seat.</p>
 
   <h3 id="the-tick-body-walk">The tick-body walk</h3>
-  <p>A summon's tick body is the routine the battle re-enters every pass while the cast plays. <code>cast_theeder</code>'s walk runs a tick body from arm 0 to its end beside the port's module half (<code>World::drive_summon_module_pass</code>) on retail's phase, like the summon walk, and adds what that walk holds still: mirrored layouts, a group run and a single-seat run with a monster fallen and one Stoned, and waits that are made to hold.</p>
-  <p>After each pass the port's phase, the shot it builds, every seat's colour word, render flag, status word and HP, and each monster's staged reaction and facing must match. Over PROT 0904 (Theeder) and 0906 (Gizam) it found, among others, Theeder's strike word <code>0x3FF00000</code> stored as <code>0x03FF0000</code>. The entry is <a href="retail-kernel-differential-frame-steps.html#the-tick-body-walk">on the third page</a>.</p>
+  <p>A summon&rsquo;s tick body is the routine that the battle re-enters every pass while the cast plays. <code>cast_theeder</code> runs a tick body from arm 0 to its end beside the port&rsquo;s module half (<code>World::drive_summon_module_pass</code>) on retail&rsquo;s phase, on mirrored layouts, a group and a single seat, a solo party, and with every wait made to hold. After each pass the port&rsquo;s phase, its camera shot, every seat&rsquo;s colour word, render flag, status word and HP, and each monster&rsquo;s staged reaction and facing must match. The details are on <a href="retail-kernel-differential-frame-steps.html#the-tick-body-walk">the tick-body page</a>; one of the differences was Theeder&rsquo;s strike word <code>0x3FF00000</code>, stored as <code>0x03FF0000</code>.</p>
 
   <h3 id="both-walks-at-frame-steps-above-1">The walks at larger frame steps</h3>
-  <p>A console's battle CD timing runs battle frames of 2 vsyncs and more, so both walks run every body at frame steps 1, 2, 3 and 4. The differences that appear only above step 1 are places where a port written in one-vsync ticks does something on every tick that retail does once a pass: a gate that tests its word once ahead of its drain, a shot aimed on the word the pass opened on, a store retail makes by the whole <code>scalar * delta</code> in one pass.</p>
-  <p>The list of what the walks found there, arm by arm, is <a href="retail-kernel-differential-frame-steps.html#both-walks-at-frame-steps-above-1">on the third page</a>, with the records the casts spawn.</p>
+  <p>A console&rsquo;s battle CD timing gives battle frames of 2 vsyncs and more, so both walks run every body at frame steps 1, 2, 3 and 4. The differences that appear only above step 1 are places where a port written in one-vsync ticks does on every tick what retail does once a pass: a gate that tests its word once ahead of its drain, a shot aimed on the word that the pass opened on, or a store of the whole <code>scalar * delta</code> in one pass. The <a href="retail-kernel-differential-frame-steps.html#rules-for-a-pass-longer-than-one-tick">rules and their cases</a> are on the same page.</p>
 </section>
 
 <section class="doc-section" id="see-also" data-doc="-">
   <h2>See also</h2>
   <div class="see-also">
     <span class="see-also-label">Reference</span>
-    <a href="retail-kernel-differential-findings.html">Findings by routine</a>
+    <a href="retail-kernel-differential-findings.html">Battle and minigame findings</a>
+    <a href="retail-kernel-differential-findings-field.html">Field, menu and system findings</a>
     <a href="retail-kernel-differential-cast-walks.html">The cast walks</a>
     <a href="retail-kernel-differential-frame-steps.html">Tick bodies and frame steps</a>
     <a href="measuring-parity.html">Measuring against retail</a>

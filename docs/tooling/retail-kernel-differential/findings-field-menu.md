@@ -1,226 +1,451 @@
-# Kernel differential findings: field, menu and motion kernels
+# Kernel differential findings: field movement, scripts and actors
 
-Part of [the retail kernel differential](../retail-kernel-differential.md): the bearing, the Use list, the floor sampler, the turn picker, the motion VMs, the walk-on dispatcher and the object sweep.
+Part of [the retail kernel differential](../retail-kernel-differential.md): the field's walk step
+and floor, triggers and object spawns, the field VM, the motion and move VMs, placements, fog and
+the world map. Each entry states what retail's routine does and, where a run exposed one, the
+defect in the port. The defects are fixed unless the entry says that the port differs on purpose.
+A name in parentheses is the test under `crates/retail-exec/tests/`.
 
-The bearing `FUN_80019B28`, run over the `i16` plane against `bearing_12bit_approx`, disagreed on
-about half of all inputs by one unit: the port computed the arctan table at `0x8006F4C8` by rounding
-where the retail table truncates, so 1037 of its 2049 entries stood one high. Every battle facing,
-approach and separation nudge read through it, and the motion VM's face-target ramp and the field
-NPC facings used a rounded `f32` `atan2` with the same error. The one table and the one integer
-bearing now sit in `legaia_engine_system::trig`, and the separation pair `FUN_80050BB8` matches
-`push_apart` over it. Reading the bearing's callers found the move VM's sub-op `0x3A` measuring from
-`+X` (`atan2(dz, dx)`), which mirrored every angle it wrote.
+## Movement and collision
 
-The take-item fallback `FUN_800430AC` walks the present-party list at `0x80084598`; the port walked
-the whole roster, so a script could take an accessory off a member who was not in the party. The
-shout selector `FUN_8004C140` matches over every roster id and action constant.
+### Walk step
 
-The Use list's applicability probe `FUN_8003043C`, run with the validator live beneath it over every
-field-usable item, found the port answering it from the catalog's effect where retail asks the validator.
-An MP restore lit for a fallen member, a stat seed for a member already at the stat's cap, and an arts
-book for a party without its reader (classes `0x0B..0x0D` match one roster id); the Doors never read
-system flags `5` / `6`. The Items screen's confirm used the same stand-in, so it could use a row the list
-had greyed. The probe runs the ported validator over the roster records, and the party heal's walk
-reads a present id of `3` as the dead quad: out of battle the validator's pointer arrays stop at three,
-so that read is stale stack in retail. The spell twin `FUN_8003053C`, which greys a Magic row and refuses
-its cast, matches over the same seeding.
+`FUN_801D01B0`, with its helpers, uses the mask that the slide resolver returned for everything
+after the resolver. The port read the held mask, so a skid along a wall neither turned the player
+nor took the diagonal's quarter off. The quarter also has a camera-mode gate that the port lacked,
+and the slow terrain tile had no port. The scene control byte of that tile is set by field-VM op
+`4C DF`. A held pad among seated moving and static actors matches (`FUN_801CFC40`, `walk_step`).
 
-The floor sampler `FUN_80019278`, with the kind-2 lookup `FUN_801D5630` live beneath it, matches on every
-tile of the grid, ramps and stairs included. Off it the port called the floor `0`, where retail halves the
-sub-cell toward zero (a position in `-64..0` stands on tile `0`), wraps the object cell through its masks
-and reads the corner block on into the descriptor table or the object map.
+### Wall probes
 
-The Arrange kernel `FUN_801D64A8` matches the port's sort over every window. Reading its caller for the
-differential found the port sorting only the screen's rows: the bag never moved, so the next Items screen,
-the battle window and the save all kept the old order.
+`FUN_801CFE4C` matches, except that a negative coordinate wraps through the grid's masks. The port
+treated it as a wall.
 
-The menu's stat block, the seeder `FUN_801CF5D0` and the summer `FUN_801CF650` the Status page, the Equip
-compare columns and the shop preview draw, matches `menu_stat_block` over the disc's equipment table.
+### Bearing
 
-The whole turn picker `FUN_801DABA4`, with the monster picker, the redirect and the Counterattack roll live
-beneath it, found four defects. The picker's Numb tail had no port: a Numbed monster cast or struck where
-retail's turn arms nothing. A walk that matched nothing stored category `3` in the port, so the redirect
-re-rolled and the Counterattack coin was flipped where retail's stale `0` does neither, and the roll never
-read the stored category at all. The side scans counted a seat down only on a Stone the status tracker held,
-so a cast-written Stone left a petrified side's monster deciding a turn. The sweep, the tie pick and the
-item refund match. The Confirm-path sale `ShopSession::try_sell` priced per unit off the shop's stock; it
-now pays the stepper's `(item-table price * qty) >> 1`.
+`FUN_80019B28` reads an arctan table at `0x8006F4C8` that truncates. The port computed the table
+by rounding, so 1037 of its 2049 entries were one high and about half of all inputs over the `i16`
+plane differed by one unit. Every battle facing, approach and separation step reads the bearing.
+The motion VM's face-target ramp and the field NPC facings used a rounded `f32` `atan2` with the
+same error.
 
-The round end's waker `FUN_801F45A4` read only the raw half of the port's status word, so a Numb the
-status tracker held drew no `rand()` and never woke; it also wore off on a three-round count retail does
-not have. The waker reads and clears both halves, and Numb lasts until it or a hit's strip clears it.
+The port keeps one table and one integer bearing, in `legaia_engine_system::trig`
+(`bearing_12bit_approx`), and the separation pair `FUN_80050BB8` matches `push_apart` over it. The
+move VM's sub-op `0x3A` also calls it; the port measured that op from `+X` (`atan2(dz, dx)`),
+which mirrored every angle it wrote.
 
-The partition-2 record dispatcher `FUN_8003BDE0` matches over every such record of every scene MAN on the
-disc: the record it locates, its C1-any and C2-all story-flag gates, and the script entry it installs.
+### Floor sampler
 
-Comparing the monster picker's stored category itself, rather than reading a stored `0` as a strike, found two
-more. A pass whose later cast entry fails its MP test keeps what an earlier entry of the same walk stored
-(`0x801EA51C` sits ahead of the `+0x1DE` store at `0x801EA528`); the port dropped it, so the retry's empty walk
-left the seat without the cast retail plays. And monsters `0x97` / `0x98` under a `0x380` status clear a stored
-cast to `0` and keep the ring, or keep any other category and skip the ring (`0x801EAD58..0x801EAD80`); the
-port ran neither.
+`FUN_80019278`, with the kind-2 lookup `FUN_801D5630` live beneath it, matches on every tile of
+the grid, ramps and stairs included. Off the grid the port returned a floor of `0`. Retail halves
+the sub-cell toward zero (a position in `-64..0` stands on tile `0`), wraps the object cell
+through its masks, and reads the corner block on into the descriptor table or the object map.
 
-The round tick run over six rounds with an ailment the port's status tracker holds, beside the same bits in
-retail's word, found Sleep (`0x800`) and the `0x380` group wearing off after three rounds in the port, where
-retail's tick never clears them: like Numb they last until a hit's `0x0F80` strip, a cure or the battle's end.
-The port's hit strip also left a tracked Confuse standing; it now clears the whole family.
+### Walk regeneration
 
-The camera-register zone ramp's handler `FUN_80037018`, read from its disassembly, matches
-`zone_ramp_tick` over every gate, store width, the retire arm and the zero-span trap.
+`FUN_801D0B90` (PROT 0897) matches `tick_walk_regen` over the present party's records: the step
+counter, the HP / MP / AP Walk gains with their clamps (a current value above its cap snaps down),
+a fallen member's gain, and the edge where the Incense window wears off, with its event pointer
+and flag.
 
-The party walk of the per-frame actor pass `FUN_8004CE2C` (`0x8004CE6C..0x8004D018`), which the battle
-template's tick `FUN_8004DA00` tail-calls on every battle frame, had no port. Retail's melee status arms,
-an enemy special's Venom and Toxic and a cast's raw bits are written whatever the target wears, and this
-walk takes off each bit the wearer's guards cover, fallen or not; so in the port a Poison, Curse or Numb
-Guard stopped nothing that reached the word that way, and Master Guard only stopped Rot. Maximum AP, which
-the same walk uses to hold a living wearer's gauge at 100, did nothing. `World::tick_battle_passive_sweep`
-runs the walk at the head of each battle frame and matches it over every guard combination, with the
-word split between the port's raw half and its tracker. The infliction-time guard tests the port keeps
-(Glare, the Rot arms) are retail's own: PROT 0940 tests Stone and Master Guard before it writes the bit
-(`0x801F7054..0x801F7070`), and the Rot arms read both guards ahead of their draw.
+### Order of the player tick
 
-The motion VM `FUN_8003774C`, run leg by leg frame by frame over all six ops, found the tile walk `0x47`
-taking one step of the whole frame's distance where the arm takes the frame step's count of steps, each
-re-reading the deltas: a frame that closed the dominant axis stopped there instead of starting the
-diagonal, and an approach mode's second axis waited a frame. It also ended a leg on the frame that landed
-on the target, where retail ends it on the next frame's first iteration, so every scripted walk and the
-script parked on it resumed a frame early. The compass walks, the compass ramp, the hold and the
-face-target ramp match.
+`player_tick` runs `FUN_801D1344` whole with its callees logged. It holds the pad-hold drain, the
+walk gate and [the order of the frame's
+legs](../../subsystems/field-locomotion/frame-law.md#the-player-ticks-legs). Retail runs the
+walk-regeneration tick before the pad controller, only past the walk gate, and tests the system
+lock `0x1F800394 & 0x400` there. The port ran it after the step on every field frame, without the
+lock.
 
-The tile board's walk machine `FUN_801EF2B0` reads the cell under the player flat, `row * width + col`
-with no column bound, in its arrival, its pad-octant read and its exit fade's event-tile test. A board
-under five columns seats the player off its east edge, where the port's bounded lookup found nothing:
-it skipped the arrival and faded the event tile retail keeps. Water Hazard's arm 3
-(`FUN_801F7298` in PROT 0956) holds after its countdown until every seat its target code names has
-settled, a live seat idle and a dead one on its down clip or faded out; the port's director passed
-on the countdown alone, so the band could end while a hit seat still played its reaction.
+The tick's intro-skip arm reads a held Select (`_DAT_8007B850 & 0x100`, the packed held word).
+Both play hosts took a press of Cross, so a player who pressed Cross to hurry the opening's
+narration skipped the whole opening.
 
-Holding the Stone and Curse arms to the module images found that no cast module calls the applier
-`FUN_800402F4`. Stone Circle (PROT 0941) writes no status at all and is a damage cast, where the port
-rolled Stone on every party seat and drew a `rand()` for each; Curse and Curse All write `ori 0x1000`
-with no roll and no guard test, where the port rolled for them. Glare repeats the class-9 roll inline,
-guard test first, as the port had it.
+## Encounters and triggers
 
-The ambient motion VM `FUN_80038158`, run tick by tick over generated streams of every op that stays
-off the GPU, the model loader, the floor sampler and the ramp pool, with the two overlay probes and
-`rand()` answered alike on both sides, found two defects. A restamp of the requested move from the
-default-move record left the pair `+0x88` / `+0x5C` an earlier `0x02` had written, where retail stores
-the record's byte to both, so the height pass and the ambient lifetime read a stale word. And the
-directional steps probed the player even with the VM's own flag bit `0` set, where the arm skips the
-call (`0x80038484..0x80038490`). The wander, the home step, the facing ramp, the touch-woken wait and
-the flag, cue and bit ops match.
+### Encounter roll
 
-The battle frame's gauge loop `FUN_80046A20` (`0x80046A80..0x80046D28`), against the rows both hosts sync
-each battle frame, found the HUD reading the tracker's statuses where the loop and the status element
-`FUN_8002C2E4` read the whole `+0x16E` word: a Curse a cast wrote, an enemy special's Venom or a rotted limb
-greyed no gauge and drew no element. The rows now carry `World::raw_status_word`. The range metric
-`FUN_8004E2F0` matches `range_metric` over every seat pairing, reach and size class.
+`FUN_801D9E1C` keeps its anti-repeat latch across scenes. The port cleared it on every scene
+entry. The counter, the rate shifts, the story-group walk and the region's battle setup match, and
+so does the counter's scene-entry top-up (`0x8003AC78..0x8003ACB4`, `encounter_top_up`).
 
-Seating the port's half of each `+0x16E` word the way a game reaches it, the tracked kinds in the tracker
-and the rest in the raw half (`common::seat_status`), turned the monster picker, the turn picker and the Auto
-delegation differentials red: a Confuse the tracker held was invisible to the picker's own `0x380` arms and to
-the Counterattack roll, and a Stone or Numb it held did not veto the Auto fill (`0x801F04FC`). The same split
-reader sat in the seed's retarget gate (`0x801E2C8C`), the victory re-pick's `0x404` test and the win pose's
-status tier (`0x8004E828`). All of them now read `World::raw_status_word` or the host's `status_word`. Reading
-the seed's gate whole showed the engine running the retarget `FUN_801E7320` twice for a raw Confuse, once where
-it arms the monster's turn and again at the seed; retail calls it once (`0x801E2CA0`), so the seed hook no
-longer repeats it. The cast modules' seat view had the same split: a module's Stone test and its cure masks
-(Vera's `+0x16E` mask) saw the raw half alone, so a cure left a Venom a hit had dealt. The view now carries
-the whole word, and a tracked ailment whose bits a module clears leaves the tracker.
+### Hold after a talk
 
-The shop's quantity steppers, buy `FUN_801DB7F4` and sell `FUN_801DBD94`, match the port's sessions and the
-runtime's purse and bag writes over generated pad scripts, bounds and stacks. One arm differs by choice: at 99
-held retail opens the buy stepper with a bound of `0`, buys the one copy it starts on and takes the gold for a
-copy the add then trims, where the port's runtime refuses the buy. In play the list refuses a row built at 99 before
-the stepper opens ([shop.md](../../subsystems/shop.md#screen-composition)), so the arm is latent.
+The touch post `FUN_801D5B5C` sets an encounter hold, `_DAT_8007B604`. The system entity's idle
+state spends it one game tick at a time in place of the region reader, so for eight ticks after a
+talk or a prop touch (four after a record spawn, `FUN_8003BDE0`) no step is sampled, counted or
+rolled. The port had no such hold.
 
-The field interact probe `FUN_801CF9F4`, run over crowds of actors around the probe point, confirms the port's
-box and finds the pick differ: every hit overwrites the caller's `+0x98` link, so the last actor in list order
-is talked to, where the port takes the nearest. Switching to slot order changed the casino's `koin1` door
-`P1[56]` into a talk with `P1[63]`, so the port keeps the nearest until a capture reads that scene's spawn
-order.
+### Walk-on triggers
 
-The text-width measurer `FUN_80035F04`, with its expander, matches `Font::measure` over strings with author
-escapes, colour codes, accent cells and newlines at both glyph pads, and disagrees with `Font::layout` on most of
-them: the layout draws `0x5E X` and `0xFF X` as glyphs and gives `0xCE` its sprite's advance or none. The balloon
-spawner's and the world-map labels' widths read the layout and now read the measure. The battle-intro name
-banner `FUN_801D9D3C` matches `enemy_menu_rows` and `layout_enemy_menu_rows` over the measure. On four labels that
-cannot sit side by side inside `6..0x13A`, retail's relax-and-clamp loop never settles and spins for ever, where the
-port stops at its bound.
+The idle half of `FUN_801D1EC4` runs over every field scene's real `.MAP` and fallback window,
+with the grid-mark refresh `FUN_80017BEC` run first (`walk_on`).
 
-The SFX cue ring, run frame by frame - the enqueue trio `FUN_80035B50` / `FUN_80035BAC` /
-`FUN_80035BD0`, the aging loop of `FUN_8001698C` (`0x80016AF4..0x80016B58`) and the drainer
-`FUN_80016B6C` up to its loop's exit, with the libsnd key calls logged - against `SfxScheduler`
-and the `SfxBank` voice choice, found one defect: a sustained runtime row with no voices keyed
-nothing in the port, where the drainer releases the held run before it tests the count
-(`0x80016DC4..0x80016E00`). The ring, the one-shot cursor, the sustained run and its latch match.
-The drainer goes on past the ring into the frame's vsync pacing, which rewrites the frame step,
-so the test stops it at `0x80016EA4`.
+- **Fallback stamp.** The map init's `FUN_8003AEB0` (`0x8003AFA8..0x8003B018`) ORs `0x400` into
+  every `.PCH` kind-1 tile, 2317 cells over the disc that the `.MAP` and the refresh leave clear.
+  The sub-area window sweep reads that bit as "already handled by the init sweep", although no
+  spawnable object's anchor is among those cells. The port had no stamp, and its dispatch skipped
+  the `cell & 0x600` filter instead. With both stamps in, the filter stops no table tile on the
+  disc.
+- **Spawn gate.** The kind-1 arm spawns on any non-zero gate (`0x8003BDF0`) and resets the clip
+  base on every hit, gate `0` included. The port spawned on gate `1` only.
+- The crossing and re-poll arms, `walk_on_crossing` / `walk_on_repoll`, match over every trigger
+  tile in both lock states.
+- The timer half (`0x801D1EEC..0x801D2064`), from a running warp to its landing, matches
+  `tick_warp_timer` and the landing that the World applies: the balloon tag every frame, the
+  post-warp hold, the lock drop, the step counter re-rolled only when spent, the seat, the
+  crossing tile and the landing tile's record.
 
-A spell cast from the pause Magic screen, the single-target and group commits of `FUN_801D9594` /
-`FUN_801D9280` against the Magic sub-session and `apply_spell_outcome`, found the port healing a
-catalog placeholder (`MP * 8`, `MP * 6`) where the applier `FUN_800402F4` caps the heal at its
-level-scaled amount, so 122 of 125 casts wrote different records. The port also charged MP for a
-cast on a member already at full HP, which retail's confirm refuses through the validator.
+### Partition-2 records
 
-The field walk-regen tick `FUN_801D0B90` (PROT 0897) matches `tick_walk_regen` over the present party's
-records: the step counter, the HP / MP / AP Walk bumps with their clamps (a current above its cap snaps
-down), a fallen member's bump, and the Incense window's wear-off edge with its event pointer and flag.
+The dispatcher `FUN_8003BDE0` matches over every such record of every scene MAN on the disc: the
+record it locates, its C1-any and C2-all story-flag gates, and the script entry it installs.
 
-The cast arms whose host draws `rand()` for them, each run through its arm off the module image, found four
-draw-order defects. PROT 0941's Steal (`FUN_801F730C`) opens a party victim's draw with a `rand()` gate
-(`0x801F779C`) the port skipped, and a monster robbing a monster raises a line (`"`" + name + the module's
-`0x801F83E0` text) the port left blank. PROT 0940's split (`FUN_801F78B8`) throws its coin only for `0xAE`,
-where the host drew for `0x50` too; it copies the clone's HP off the caster before the coin (`0x801F8090`), so
-a weakened caster left both halves on 1 HP in the port, and it zeroes the weakened caster's MP. PROT 0964's
-Element Change (`FUN_801F88EC`) re-draws only while the draw repeats the last, where the host pre-drew 33. PROT
-0956's Water Hazard (`FUN_801F7298`) draws each seat's damage and then its Venom before the next seat, where the
-host rolled the whole row's damage first. The attack ring's builder `FUN_801D8A88` and step `FUN_801D8D00`
-match.
+### Choice of the actor to talk to
 
-A second pass over the same hosts found three more. Water Hazard's monster leg sweeps the whole monster row
-whatever single seat the code names, where the port struck the one seat and rolled neither damage nor Venom on
-that leg. PROT 0915's Mushura chase trades its target with `rand() % 4 + 3` redrawn on a repeat, over all four
-monster seats, where the port drew once from the other living seats. PROT 0907's Nighto skips the resist throw
-for an immune target (`0x801F6C20`), where the host drew it anyway. PROT 0922's crystal deal and PROT 0955's
-Void Accessories and PROT 0957's Death Game deals match (the first by test, the other two by their disassembly).
+The probe `FUN_801CF9F4`, run over crowds of actors around the probe point, confirms the port's
+box. The choice differs on purpose. Every hit overwrites the caller's `+0x98` link, so retail
+talks to the last actor in list order, and the port takes the nearest. In the casino's `koin1`,
+slot order turns the door `P1[56]` into a talk with `P1[63]`, so the port keeps the nearest until
+a capture shows that scene's spawn order.
 
-PROT 0934's Ozma, arm `0x18` run pass by pass against `World::summon_stager_tick` with `FUN_801DD0AC`
-live beneath both sides (`ozma_ladder`), found the arm drawing its spray's six `rand()`s at its head
-where the port seated the spray after the module's tick, so every ladder hit rolled off different draws;
-and each ladder roll going without the finisher's spell XP and spirit, where every `FUN_801DD0AC` call
-runs `FUN_801DDB30`. The same bare roll sat in Mule's wave, and the fold threw away what the pre-hits had
-banked: it took `module_hit_xp` and then overwrote it with the inline grant. Kiss of Death's arm 4
-(`kiss_of_death`) matches `kiss_of_death_tick` on both legs, the refund and a Stoned victim's skip.
+The probe boxes a placed object `0x50` either side of the footprint offset that its record names
+(`collision_footprint_offset`), passes over an actor with a bit of `+0x10 & 3`, and reads the wall
+bit that `World::field_tile_is_wall` reads. Its word keeps bit `1` for any touch-class hit, while
+the link it leaves is the last hit of any class, and the caller's touch goes to that one. The port
+agrees on these.
 
-Mule's arm 16 against the same seat (`mule_wave`) found the wave walking every monster seat to `ctx[+1]` and
-testing HP inside the loop (`0x801F7DEC`), so a fallen seat takes the skip path, losing its staged clip
-(`0x801F80A0`) and riding the lift; the port walked the living row only. Its draws and rolls match. A sweep of
-the slot-B images (`summon_roll_sites`) finds every `jal FUN_801DD0AC` in `0903..0966`, thirty-two in the
-images' own code and two in inherited tails, and holds each to the port routine that rolls it through the
-finisher. The encounter counter's scene-entry top-up (`0x8003AC78..0x8003ACB4`, `encounter_top_up`) matches.
+The contact broad phase `FUN_801CF754` matches (`contact_candidates`).
 
-The walk-on dispatcher `FUN_801D1EC4`, idle half, over every field scene's real `.MAP` and fallback window
-with the grid-mark refresh `FUN_80017BEC` run first (`walk_on`), found the map init's fallback stamp
-(`FUN_8003AEB0`, `0x8003AFA8..0x8003B018`) with no port: it ORs `0x400` into every `.PCH` kind-1 tile, 2317
-cells over the disc that the `.MAP` and the refresh leave clear. The sub-area window sweep reads that bit as
-"owned by the init sweep", though no spawnable object's anchor is among those cells. The port's dispatch had
-skipped the `cell & 0x600` filter in its place, which only held while those cells went unstamped; with both
-stamps in, the filter stops no table tile on the disc. The kind-1 arm spawns on any non-zero gate (`0x8003BDF0`), where the port
-spawned on gate `1` only, and resets the clip base on every hit, gate `0` included. The crossing and re-poll
-arms now run as `walk_on_crossing` / `walk_on_repoll` and match over every trigger tile in both lock states.
-The timer half (`0x801D1EEC..0x801D2064`), from a running warp to its landing, matches `tick_warp_timer` and
-the landing the World applies: the balloon tag every frame, the post-warp hold, the lock drop, the step counter
-re-rolled only when spent, the seat, the crossing tile and the landing tile's record.
+## Scene objects and placements
 
-The scene-init object sweep `FUN_8003A55C` (`object_spawn`), over the same scenes with the kind-1 lookup live
-beneath it, matches `parse_map_objects` joined with the lookup on all 2291 binds: which objects spawn, the seat,
-the floor rung, the angles and the record. It also holds the port's own bind list
-(`object_script_bind_objects`: seat, height, angles, record) and the object contexts `World::seed_object_channels`
-spawns from it over the scene's real MAN against the sweep, in order: one context per bound object, script id
-`+0x50`, 855 of them on a record an earlier object binds, and the five `edbalden` objects whose record lies past
-the MAN's count on the default record (see [one context per object](../../subsystems/field-locomotion/trigger-block.md#one-context-per-object)).
-The region scan `FUN_80017FBC` under the attribute refresh `FUN_800180EC`, and the camera zone query
-`FUN_801DBA20` over the box the refresh latched (`region_scan`), match `refresh_region_attributes` and
-`zone_query` on every field scene's region table, at tiles on and around every record edge, off the grid and in
-world-map mode.
+### Object sweep
+
+The scene-init sweep `FUN_8003A55C` (`object_spawn`) runs over the same scenes with the kind-1
+lookup live beneath it. It matches `parse_map_objects` joined with the lookup on all 2291 binds:
+which objects spawn, the seat, the floor rung, the angles and the record.
+
+The test also holds the port's own bind list (`object_script_bind_objects`: seat, height, angles,
+record) and the object contexts that `World::seed_object_channels` spawns from it over the scene's
+real MAN, in order: one context per bound object, script id `+0x50`. 855 of them run a record that
+an earlier object also binds, and the five `edbalden` objects whose record lies past the MAN's
+count run the default record ([one context per
+object](../../subsystems/field-locomotion/trigger-block.md#one-context-per-object)).
+
+The sweep's spawn template is compared as well: retail spawns `jiji`'s five counter records on
+draw kind `0`, so they are not drawn, where the port drew them.
+
+### Placement spawner
+
+`model_select` runs the spawner whole: every placement of every scene in spawn order, with the
+real field VM pre-running each `0x24` / `0x25` prologue, on a fresh flag bank and on a random one.
+Seats, headings, retire bits and stopping pcs match the World's own pre-run
+(`World::pre_run_field_channel_prologues`). The test sets up what the scene init sets up around
+the loop:
+
+- the actor list that the context resolver `FUN_8003C83C` walks, holding the placements already
+  spawned
+- the spawn bracket `*(_DAT_801C6EA4) + 8` (`0x8003B73C`), without which every cross-context op on
+  a halted actor stalls the pre-run
+- the node pool that `FUN_800203EC` seeds, because ops that free and append nodes relink the actor
+  lists
+
+Generated scenes aim cross-context ops at earlier placements, later ones and ids that nothing
+carries. Retail's resolver answers zero for an id with no context and for a placement not spawned
+yet; the dispatcher then returns the pc it was given and the pre-run ends. The World ran the first
+on the calling actor, so a move or turn landed on the wrong placement, and ran the second as if
+the placement existed.
+
+### Cull and visible window
+
+The actor cull `FUN_801D79E8` (`actor_cull`) and the window rebuild `FUN_801D7B50` over every
+field scene's `.MAP` (`window_rebuild`) match. The visible-tile crop's decoration pass
+`FUN_801F7088` (`view_window`), run whole over random maps, focus words, windows and region boxes,
+draws the cells that `view_cells` and `ViewCells::decoration_visible` pass, hands its ground
+emitter the clamped window and restores the scratchpad bytes after it.
+
+### Actor pool
+
+The pool allocator `FUN_80020DE0` sets the clip rate `+0x6A = 0x10`, the neutral colour
+`+0x74 = 0x808080` and the `+0x10` bit that it ORs onto every descriptor. `Actor::init_allocated`
+left them at zero. Retail does not clear the whole record: `+0x16`, `+0x50`, the move PC `+0x70`
+and the tail past `+0x8F` keep the last occupant's bytes.
+
+The actor render bind `FUN_80020F88` (`actor_bind`) returns before it stores the node bit `0x800`
+when the node allocation fails. The port left the bit set.
+
+### Part tick
+
+`FUN_80021DF4` leaves straight from the sound emitter's arm on the tick that takes its stop
+request, with no move-VM run and no clamps. Its mode-4 VRAM scroll matches, with StoreImage /
+MoveImage / LoadImage applied to a stand-in VRAM.
+
+## The field VM
+
+### Instruction sweep
+
+`FUN_801DE840` runs one instruction at a time over every distinct instruction in the disc's scene
+scripts, with its calls stubbed. The operand widths of the port's `step` are right everywhere the
+sweep can compare them. `Cpu::stub_outside` counts toward the step budget because a call can land
+on an empty function pointer.
+
+A second set of runs (`field_calls`) adds a context with a seeded actor table. Arms that branch on
+an actor lookup, on a player target or on a flag that only gates a call into the executable look
+the same to a one-context test. Further runs take a synthetic operand corpus under seeded story
+flags, pad, region mask and halted or player contexts.
+
+| Op | Retail | Port's defect |
+|---|---|---|
+| `23` | Masks its tile bytes `+0x8C` / `+0x8D` with `0x7F` | Kept the half-tile bit |
+| `35 .. .. 07` | Stores the battle sound set `_DAT_8007B880` as `-1` when the operand's high byte is `0xFF` (`lbu v1,0x1(s6)` over the little-endian halfword), else as the signed halfword | Tested the low byte and stored unsigned; differs on `0x00FF` or `0x80xx`, not on a shipped operand (`0..=8`, `0xFFFF`) |
+| `36 FF FF` | Waits out a field XA one-shot's drive word `_DAT_8007BC20` | Ran on |
+| `3D` | Keeps the leader byte when it empties the list | Cleared it |
+| `3E` | The minigame warp clears `0x80000` on the player object (`0x801E07BC..0x801E07D8`) | Cleared it on the running context, so a door's warp left the player's walk lock up |
+| `43 02` | Skips the three-actor talk when any of its talkers is missing | Staged it anyway: the party collapse, the talk flags and the lock |
+| `4A`, 7-byte `4E` | Operands are signed (reader `FUN_8003CE9C` sign-extends) | Read unsigned; no shipped operand reaches `0x8000` |
+| `4B` | Writes its keyframe count at `+0x6C` (`0x801E08AC`) | Wrote it over `+0x6D`, the face-rotation byte |
+| `4C 4E` / `4C 4F` | The nibble-4 head steps six bytes first | Halted |
+| `4C 53` | Holds on the staged mode switch `FUN_801D65D8` | Stepped past it on one frame |
+| `4C 80` | Walks past the child records | Left the parent's PC on them |
+| `4C C9` | Holds while a BGM swap is in flight | Ran on |
+| `4C DC` | Does not match an empty bag slot | Matched item id `0` |
+| `4C EA` | Runs once and advances | Re-ran at its own PC |
+| `4C Fx` | Only `4C FF` advances | All advanced |
+| Local-flag ops | A bit of 16 or more is dropped, by a 32-bit shift stored with `sh` | Wrapped onto the low bits |
+| Acquiring ops | Park the caller as well when the target is the player, for the `4C` acquires (`4C 61`, `4C 80`, `4C 85`, `4C 8E`, `4C 8F`) as for the yielding ones | `step_with_caller` parked the caller only on a yield |
+
+Every other arm that the first sweep could not compare agrees on both polarities of its test; a
+test seeded with no actor and no item covers the skip paths. The clone `4C 14`, the reflection
+`4C 86`, the re-seat `4C D2`, the morph lanes `4B`, the rumble words `4C 46` / `4C 47` and op
+`36`'s cue push, delay, release and XA start agree. Op `43`'s arc jump hands `FUN_801D25EC` the
+landing, apex and frames that `ScriptArcRequest::landing` builds. The inn's restore ops `4C 82`
+and `3A` match; `4C 82` writes the two HP and MP words that the port writes.
+
+Two stores have no port and no reader that the port runs. The post-box byte classification
+`FUN_80038050` (`talk_dispatch`) stores a `4C FE xx` operand to the pager's box-gone count
+(`0x80038144..0x8003814C`), an arm that no shipped script reaches. The fog spawner writes halfword
+`1` at record `+0x12`.
+
+### Context stores and host globals
+
+`field_ctx` runs the same instructions on a context of generated bytes with `step` beside it, and
+compares every store that `step` makes. A field that the port leaves to its host is counted and
+not compared, because the host is inert there.
+
+The host-globals pass holds op `0x3F`'s scene-change packet (name, entry words `0x80073EF4` /
+`0x80073EF8` and arrival facing `0x80073EFC`) against the scene host's own conversion. The entry
+operand that the host arms before the destination's initialiser took the whole entry byte as the
+tile. On the 25 shipped scene changes whose entry byte asks for the far half of the tile (bit 7),
+the operand stood `0x3FC0` off the map until the player's re-seat after the initialiser.
+
+### Seat and warp ops on a real World
+
+The port hands some ops to its host whole. These are run on the real `World`, as a live placement
+channel's op.
+
+- **Tile warp `23`** (`a_tile_warp_lands_on_the_context_it_names`), with the player pointer and
+  the per-scene MAN flag dealt. It lands its tile, world pair and walk byte on the context it
+  names. Its floor gate was not ported, so a seated context kept its old `+0x16`, and the player
+  context took the NPC arm's tile bytes. The first does not show on screen, since the actor
+  driver's height arm re-floors every placement every tick (`field_npc_height`). The second only
+  reaches a script op that reads the player context's `+0x8C` / `+0x8D` after a `0x23`.
+- **Seat `4C 51`.** The tile on the context and on the drawn seat, the party-bank bit, `+0x62`,
+  `+0x5C` and the stored heading match for every seat. Tile `(127, 127)` is a hiding place with no
+  early return: the arm writes it like any tile (`0x801E1880`, `0x801E1898`) and the cull hides
+  the actor. `town01`'s blackboard tour parks the villagers round the map that way and re-seats
+  them with `CC <id> C3`, which the talk runner runs on the placement and not on the talker's own
+  context. The player arm keeps its guard, not measured against the follow camera.
+- **Floor under `4C 51`.** The seat re-floors under the scene's overworld byte `_DAT_8007B6A8`, as
+  op `23` does, and otherwise only under a `0x20200` class bit. The World dropped a placement's
+  held height whatever its class word, and never read the byte.
+- **Tint `4C 81`.** All three forms (the running placement, `CC <id> 81` on another, `CC F8 81` on
+  the player) land in `actor_tints` as retail leaves `+0x74` / `+0x78`. Its tweens run through the
+  real ramp pool (`FUN_8003C5F0` installs, `FUN_80036D80` ticks, at frame steps 1 to 3). The pool
+  computes `end + (start - end) * remaining / total`; the port computed
+  `start + (end - start) * elapsed / total`, a unit off on most frames, with the colour lanes off
+  by kind 3's scaled-lane rule. The ticks word is signed, so a `0x8000..` count lands at once,
+  where the port tweened for minutes.
+
+The run still leaves to the host the floor sample and the cull that a warp calls, and the
+cross-context ops whose target state the port keeps off the context: the halt bit and ramps of the
+rotate `B8` and arc `C3` legs, `4C C3`'s re-seat on the placement, and the player-aimed `3E` /
+`4C DA` / `4C E3` stores.
+
+### Script runner
+
+`FUN_80039B7C` ends its pass on a stalled `A1 <id>`, whose masked byte reads `0x21`. In its
+state-2 arm, run over every text lead in the disc's records, the walk past shown text continues
+over zero padding and other yield bytes. The port resumed at the page's dispatch byte. The
+run-to-next-text helper `FUN_8003CF7C` matches, and the script target resolver `FUN_8003C83C` is
+ported as a kernel.
+
+The scene-entry install `FUN_8003AB2C`, with its dispatcher live over marker scripts, leaves the
+PC where `World::run_entry_script_install_slice` leaves it, retires the first actor whose handler
+is the system tick, and takes the executable's fallback script for a MAN with no record past
+partition 0. The port agrees.
+
+### Flag window and hub panels
+
+- The flag-window picker `FUN_801EF014` behind `49 04` is the Uru Mais lift's floor list. With the
+  list cursor live beneath it, it and its painter `FUN_801E6984` (`flag_window`) match the port's
+  tick, row loop and legend pens over the disc's two descriptors and generated ones.
+- The op-`0x49` hub family (`hub_actors`) is the dispatcher `FUN_801F159C`, the six panel machines
+  it indexes and the seven window painters, with every draw and call logged. The release arm reads
+  the board flag `_DAT_8007B450` after the handler has run (`0x801F1678`). The port read the
+  frame's snapshot, so a handler that zeroes the cell and finds the completion gate already down
+  took the flag store and not the busy-bit arm.
+- The panel-script interpreter `FUN_801E9B3C` and the shared list cursor `FUN_801E9DC8`
+  (`panel_script`), and the brightness flash, sub-list, records slide and fill fade actors
+  (`panel_actors`), match. The flash's phase 0 also clears a byte at `0x801F2AA8` that nothing in
+  the field overlay or the executable reads.
+- The submode open `FUN_801D9C3C` seeds twelve words of the context block one by one, `0x801F3530`
+  and `0x801F3534` among them after the tail clear. The port listed ten. The scene actor spawn
+  `FUN_801DE478` matches.
+
+## Motion, move and ramp interpreters
+
+### Motion VM
+
+`FUN_8003774C` runs leg by leg, frame by frame, over all six ops. The tile walk `0x47` takes as
+many steps as the frame step, and reads the deltas again before each. The port took one step of
+the whole distance, so a frame that closed the dominant axis stopped there and did not start the
+diagonal, and an approach mode's second axis waited a frame. Retail also ends a leg on the next
+frame's first iteration after it lands on the target. The port ended it on the landing frame, so
+every scripted walk, and the script waiting for it, resumed a frame early. The compass walks, the
+compass ramp, the hold and the face-target ramp match.
+
+### Ambient motion VM
+
+`FUN_80038158` runs tick by tick over generated streams of every op that stays off the GPU, the
+model loader, the floor sampler and the ramp pool, with the two overlay probes and `rand()`
+answered alike on both sides.
+
+- A restamp of the requested move from the default-move record stores the record's byte to both
+  `+0x88` and `+0x5C`. The port left the pair that an earlier `0x02` had written, so the height
+  pass and the ambient lifetime read a stale word.
+- The directional steps do not probe the player when the VM's own flag bit `0` is set
+  (`0x80038484..0x80038490`).
+- A variant swap resets the actor's default-move record and wander state. The port kept them.
+- Op `0x0D` compares unsigned.
+
+The wander, the home step, the facing ramp, the touch-woken wait and the flag, cue and bit ops
+match. The player box `FUN_801CF8AC` and the wander fan `FUN_801D5A68` match `AmbientPlayerProbe`
+(`ambient_probe`) on the class arm that every placement takes.
+
+### Move VM
+
+`FUN_80023070` runs over short random programs on a record of random bytes (`move_vm`).
+
+- An opcode past `0x46` does not end the frame. The bound check branches to the epilogue
+  `0x80024150`, which adds the width that the previous opcode left in `$a2` and loops. Op `0x0B`'s
+  jump-table word is the same epilogue. The port ended the frame on the first and looped for ever
+  on the second. `move_vm::FrameStep` carries the width across a frame, for `run_until_break` and
+  the ambient part tick alike.
+- Op `0x46` stores three words: `+0xB8 = 1` and the sign-extended operand at `+0xBC` and `+0xC0`
+  (`0x80024134..0x8002414C`). The port wrote two halfwords.
+
+Every other opcode matches over the whole record, including op `0x3C` / `0x3D`'s pose block, op
+`0x1D`'s global and op `0x21`'s deformation row.
+
+### Overlay escape of the move VM
+
+`FUN_801D362C` runs over every sub-op, with a host that answers each global from a copy of the RAM
+the arm touches (`move_ext`).
+
+| Sub-op | Retail | Port's defect |
+|---|---|---|
+| `0x11`, `0x25`, `0x26` | Move the 8-byte position vector `+0x14..+0x1B` with `lwl` / `lwr`, so a slot's fourth halfword is the vector's pad `+0x1A` | Saved and restored the `+0x2A` mirror |
+| `0x0E`, `0x12` (Bezier `FUN_801E45BC`) | Split each weight into whole and fraction in 32-bit words over an `lhu` parameter | A widened form that agreed only inside `0..=0x1000` |
+| `0x29` | Negates its operand as a word (`negu` at `0x801D4418`), so `-0x8000` ramps toward `+0x8000` | Negated a halfword |
+| `0x3C` | Ramps toward the operand's `lh` | The fade request carries a byte; no larger operand is generated |
+
+Sub-op `0x29` writes rung `op[2]` of the scene floor-height ladder at `0x1F80035C`, and its arm
+for a non-zero duration installs a property ramp (`FUN_8003C5F0`, `0x801D43F0..0x801D4428`). The
+engine's world host stored the end value in an array that nothing read, so the ladder neither
+moved nor ramped. It writes `FieldTerrain::floor_height_lut` and ramps through a `RampScheduler`
+that the field frame ticks.
+
+After `0x0E` / `0x12`, `+0x1A` is not compared: the curve's point is copied out as a whole SVECTOR
+whose pad is stack that the arm never wrote. The hop arc's tick `FUN_801D5C08` over the same
+Bezier (`hop_arc`) and the ledge-hop probe `FUN_801D1878` (`ledge_hop`) match.
+
+### Property ramps
+
+The ticker `FUN_80036D80` walks a list and not the slots. The installer `FUN_8003C5F0` links each
+new slot at the tail through `+0x1A` / `+0x1C` (`0x8003C664..0x8003C688`), whichever slot its
+first-free scan found. Two live ramps on one word therefore end on the newer one's value. The port
+walked slot order, so an older ramp in a higher slot overwrote it. `RampScheduler` keeps the
+install order, and `ramp_pool` shares destinations.
+
+## Fog, colour and the world map
+
+### Fog
+
+The spawner `FUN_801D629C` runs its overworld arm (`0x1F800394 & 1`) with the GTE holding the
+frame's camera matrix. Retail compares the GTE's integer `MAC3` with a depth limit of `0x4000`.
+The port measured the depth in `f32` through the host view and refused a sheet at `0x3FFD`; a
+refusal spends two `rand()` draws and a spawn five. The port takes the depth from `FieldGteView`'s
+integer matrix. The arm's `0x28` lift and the empty free stack's refusal match.
+
+In the particle pass (`fog_render`), the walk `FUN_8003F348`, the per-particle step `FUN_8003F3FC`
+and the half-sheet emitter `FUN_8003F86C` run whole and step by step over random cameras from the
+matrix build, pools, windows, tints and both arms of the overworld bit. They match record for
+record and packet for packet, with each packet's ordering-table bucket, when the port projects
+through the [integer view](findings-frameless.md#field-camera-and-integer-projection).
+
+Through the hosts' `f32` view the corners matched on fewer than one half in twenty, and of the 104
+sheets in a `map01` capture, 6 were exact, against 103 on the integer view. The `f32` path also
+dropped a particle at or behind the eye, where retail draws the saturated corners. Its overworld
+`NCLIP` bent all three corners, where retail bends only the one it writes back (`SXY2`).
+
+### Geometry colour grade
+
+Behind `4C E6` are the object walk `FUN_801D5E20` and the resident-table walk `FUN_801D8280`
+(`colour_grade`), run over TMDs off the disc. A record's colours are its leading words, and the
+stride add that the port's notes called an over-run is the group's footer slot. The port took a
+flat list of colour words. The count table at `0x801F26F0` covers selectors `0xC..=0x13`.
+
+### World-map entity
+
+`FUN_801DA51C` (`world_map_entity`) runs over every state with its callees answered by recording
+hooks.
+
+- The Activating state sets bit `0x80000` on the player, and the transition clears it
+  (`_DAT_8007C364[+0x10]`, `0x801DA5C0..0x801DA5E0`, `0x801DA730..0x801DA74C`). The port wrote the
+  entity's own word and so blocked the wrong actor.
+- The encounter roll receives the BGM poll `FUN_800243F0`'s return (`0x801DA548`), which
+  `FUN_801D9E1C` requires to be non-zero (`0x801DA16C`). The port passed `0`.
+
+### World-map text box, horizon and controller
+
+- The text box `FUN_801EE90C` sends an out-of-range phase to the epilogue, so a negative phase
+  skips nothing after it but still runs the text-actor tick. The port skipped the tick.
+- The horizon emitter `FUN_801D7EA0` matches packet by packet. Its multiplies wrap as `mflo` does,
+  so a large staged scale cannot overflow a debug build.
+- The controller `FUN_801E76D4` steps the focus Z word on Up / Down and X on Right / Left. The
+  port had the two the other way round and panned the stored, negated words as world units, so the
+  top-view debug camera moved across the axis that retail moves along.
+- The overworld sky band `FUN_801F73E4` matches over random overworld cameras (`world_map_sky`).
+
+## Field routines that match
+
+| Routines | Tests |
+|---|---|
+| System flag bank and the operand loaders that the field VM calls | `field_leaves` |
+| Handler finder and retire sweep, text packet length, actor node pool | `actor_node_pool` |
+| MAN record resolver `FUN_8003C8F0` over every scene MAN; default-move readers | `man_record`, `default_move` |
+| Pad's camera ring remap and wall-slide resolver, called on their own | `pad_resolve` |
+| Walkability probe and kind-2 elevation lookup over every field `.MAP` | `tile_lookups` |
+| Camera height ease, floor-ladder oscillator, eased move; their spawners and the colour tween's | `field_timers`, `field_spawners` |
+| Camera-zone record loader and its re-query | `zone_record`, `zone_requery` |
+| Reflection controller, Ra-Seru mesh swap, morph envelope, clip cursor | `morph_envelope`, `clip_cursor` |
+| Property-ramp pool; the arc hop's two spawners and its phase watcher | `ramp_pool`, `hop_spawn`, `hop_session` |
+| Fog emitter, spawner and trig LUT install | `ambient_emitter`, `fog_spawn` |
+| World map's entry fade; L1 map display's enter, tick, stepper and clamp (PROT 0981) | `map_display`, `map_display_tick` |
+| Menu overlay's category check and preview mode | `menu_leaves` |
+| Screen shutter `FUN_801DE754`, screen frame `FUN_801DE7BC`, countdown HUD install / remove `FUN_801D596C` (whole records) | `timer_spawns` |
+| Field-load entry step | `field_load_entry` |
+| CLUT-walk stepper on the actor walker's case `0xB` | `clut_walk` |
+| Object-table stamp `FUN_80024D78`, three-actor talk spawner `FUN_801D2D38` | |
+| Scene-transition actor `FUN_80021934`, over whole transitions, both stream arms and the name-buffer rotation | `scene_transition` |
+| Ground emitter's cell loop `FUN_801F6D48`, stage placement `FUN_801D6D60` | |
