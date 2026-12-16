@@ -91,25 +91,35 @@ both lumas) for scripts.
 
 ## Limits
 
-**The fight.** The engine's fight is the one that `retail-compare` seeds for the state. A
+### The fight
+
+The engine's fight is the one that `retail-compare` seeds for the state. A
 state that it cannot image (a retail frame that is a fade) has no engine side. A forced
 formation is retail-only ([the flag table](cast-sequence-oracle/running.md)).
 
-**Before the module starts.** The cast is dispatched from the first prompt, and not in
+### Before the module starts
+
+The cast is dispatched from the first prompt, and not in
 retail's turn order. Ground positions are carried over. Facing, status, HP already lost,
 and the camera left by an earlier action are not, so the frames before the module takes
 the camera (`0x28..=0x34`) can differ on framing alone.
 
-**Timing.** One tick is one vsync on the engine side. The engine's battle state machine is
+### Timing
+
+One tick is one vsync on the engine side. The engine's battle state machine is
 not on retail's frame step, so a segment's length is compared in vsyncs of game time.
 Retail's arms that count in passes (not in drained steps) run `step` times longer than the
 pass count.
 
-**Damage and random numbers** are not aligned unless `--rand-at` holds the stream on one
+### Damage and random numbers
+
+Damage and random numbers are not aligned unless `--rand-at` holds the stream on one
 key ([the rand stream](cast-sequence-oracle/rand-stream.md)). Popups and HP readouts can
 differ.
 
-**Monster casts.** A monster cast needs `--monster-pick`, unless the state already holds
+### Monster casts
+
+A monster cast needs `--monster-pick`, unless the state already holds
 the queued cast (`nivora_duel_pre_megaton_press`, the `*_pre_*` states that the pick probe
 saved). Without it the probe writes the monster's queue on the first `0x0A`, and the
 monster's own AI pick overwrites it in the pass that reads it ([a monster cast from any
@@ -124,7 +134,9 @@ at `0x50` (`FUN_801DABA4`) would choose the same seat, its AI would store Attack
 `+0x1DE` that the band's framing reads, and the `0x51` camera would leave the caster for
 case `8` on its target.
 
-**The target** has to suit the spell. A heal aimed at a monster seat parks the module (Orb
+### The target
+
+The target has to suit the spell. A heal aimed at a monster seat parks the module (Orb
 on seat `3` stays in its phase `9`), so pass `--target 0` for an ally spell. A party
 caster's group codes are the player picker's (`0x801D1CF8`, `0x801D1D68`): `--target 9`
 for every enemy (spell byte `0x64`), `--target 8` for the whole party (`0x24` / `0x26`). A
@@ -132,20 +144,24 @@ group offensive spell injected with `8` frames the band as a party-wide cast and
 low on the framing alone. The probe quits on a park (`LEGAIA_PARK`, state and module phase
 unchanged for `900` vsyncs) and the driver reports it.
 
-**An unlearned spell** rolls a capped hit
+### Special casts
+
+An unlearned spell rolls a capped hit
 ([battle-formulas](../subsystems/battle-formulas.md#a-spell-the-caster-has-not-learned)).
 The engine does the same, so popups match but read `9999`.
 
-**A cast that wipes the party** has no Done band. Koru's Dead End Crisis (`0xA1`) from
+A cast that wipes the party has no Done band. Koru's Dead End Crisis (`0xA1`) from
 `nilboa_koru_pre_dead_end_crisis`, whose party is Vahn alone, runs its module phases
 `0..6` and then leaves for `0x22` and the game-over flow `0x3C`. The probe reports a park
 and there is nothing to pair. A film of it needs a state whose party survives the cast.
 
-**A long cast** is cut at `LEGAIA_MAX_SHOTS` (default `1500` grabs). At `--every 2` that is
+A long cast is cut at `LEGAIA_MAX_SHOTS` (default `1500` grabs). At `--every 2` that is
 3000 vsyncs, and the closing arms of Meta and Ozma have no pairs. Set the variable higher
 to score them.
 
-**Without a retail recording**, `--engine-only` runs the engine half alone. The corpus's
+### Without a retail recording
+
+`--engine-only` runs the engine half alone. The corpus's
 `*_summon_mid_cast` states are mednafen captures that PCSX-Redux cannot load, but their
 child commands seed the cast. This shows the engine's own segment lengths for the cast in
 the fight that the corpus scores.
