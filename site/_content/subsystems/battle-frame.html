@@ -26,7 +26,7 @@
 </section>
 
 <section class="doc-section" id="the-frame">
-  <h2>The frame in one picture</h2>
+  <h2>Overview</h2>
   <p>Read it top to bottom. The top band is the <em>tick</em>: everything that changes state. The middle band is the <em>draw</em>: nothing here decides anything about the fight except the cast tick, which is the one piece of game logic that runs from the draw. The bottom band is the GPU's walk of what the draw linked.</p>
   <figure class="diagram">
     <svg viewBox="0 0 900 564" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="A battle frame in three bands. Tick band, in order: the action state machine FUN_801E295C, the separation pass, the stage colour pass, the camera, then the anim tick FUN_80047430 for each body: cursor advance, root motion, hit walk, commits. Draw band: the first drawn body runs a once-a-frame preamble behind the latch ctx+0x272, holding the effect walker FUN_801E0080 and the cast tick FUN_801E09F8; then each body runs its tint pass FUN_8004A908, its pose decoder FUN_8004998C and its per-primitive dispatch FUN_80043390 through the GTE, and every primitive is linked into an ordering table bucket by its mean depth. The HUD and other screen-space emitters link into the same table. GPU band: DrawOTag walks the table from the far bucket to the near one, and each packet goes through texel, palette, modulate, blend and dither into the 15-bit framebuffer. An arrow from the cast tick back to the next frame's tick says the state machine reads the cast tick's census one pass later.">
@@ -122,7 +122,7 @@
 </section>
 
 <section class="doc-section" id="tick">
-  <h2>1. The tick decides</h2>
+  <h2>1. Battle tick</h2>
   <p>The master frame driver <code>FUN_80016444</code> runs every list's tick pass before any of its draw passes. For a battle that means, in this order:</p>
   <ol class="seq">
     <li><strong>The action state machine</strong> <code>FUN_801E295C</code> runs one state of the acting seat's turn and drains its timers by the frame step.</li>
@@ -138,7 +138,7 @@
 </section>
 
 <section class="doc-section" id="cast-tick">
-  <h2>2. The cast tick runs from the draw</h2>
+  <h2>2. Cast tick</h2>
   <p>The cast tick is the routine that counts outstanding effects, flies projectiles and lands them. It is game logic, but it has one caller, and that caller is not the tick pass: it is the battle draw tick <code>FUN_800480D8</code>. So it runs <em>after</em> every body has ticked.</p>
   <p>The call sits in a preamble that the frame's first drawn body runs behind the latch <code>ctx+0x272</code>. That preamble also holds the effect-pool walker <code>FUN_801E0080</code>, the damage popup and the effect-node sweep.</p>
   <p class="provenance">Cast tick <code>FUN_801E09F8</code>; its one call is <code>jal 0x801E09F8</code> at <code>0x80048130</code>.</p>
@@ -159,7 +159,7 @@
 </section>
 
 <section class="doc-section" id="draw">
-  <h2>3. The draw emits packets</h2>
+  <h2>3. Drawing</h2>
   <p>Every battle body, whether a monster, a party member or a part of a summoned creature, goes through <code>FUN_80048A08</code> once a rendered frame. That routine does four things:</p>
   <ol class="seq">
     <li><strong>Compose:</strong> the body's matrix under the camera's.</li>
@@ -173,7 +173,7 @@
 </section>
 
 <section class="doc-section" id="ordering-table">
-  <h2>4. The ordering table sorts</h2>
+  <h2>4. Ordering table</h2>
   <p>Nothing is drawn as it is emitted. Each packet is linked into an <em>ordering table</em>, an array of buckets indexed by depth, and the GPU later walks the array from the far end to the near end. There is no depth buffer: a nearer bucket paints over a farther one, and inside one bucket the packet linked last is drawn first.</p>
   <p>3D primitives and screen-space packets share the one table. A plain battle frame's table reads, from far to near:</p>
   <figure class="diagram">
@@ -236,7 +236,7 @@
 </section>
 
 <section class="doc-section" id="dither">
-  <h2>5. The GPU colours, and sometimes dithers</h2>
+  <h2>5. GPU and dithering</h2>
   <p>For each pixel of a textured primitive the GPU:</p>
   <ol class="seq">
     <li><strong>Reads a texel index</strong> from the texture page.</li>
@@ -245,7 +245,7 @@
     <li><strong>Blends with the framebuffer</strong> when the primitive and the palette entry both ask for it.</li>
     <li><strong>Writes 15 bits.</strong> With dithering on, a 4x4 ordered offset is added before each channel is cut to 5 bits; that is the fine cross-hatch on a gradient.</li>
   </ol>
-  <h3>Why some frames lose their dither</h3>
+  <h3 id="why-some-frames-lose-their-dither">Frames without dithering</h3>
   <p>Retail boots with dithering on and the frame-begin driver <code>FUN_80016B6C</code> copies the setting into the draw environment every frame. But the enable is a bit of the draw mode, and two battle draws link a draw-mode packet of their own:</p>
   <ul class="bullets">
     <li><strong>A cast's armed wash</strong> goes through the fade quad <code>FUN_80024EE4</code> in the farthest bucket, and that routine links <code>SetDrawMode</code> (<code>FUN_80059010</code>) with the dither argument clear ahead of its quad. Everything behind the next packet that sets the bit is undithered.</li>
@@ -317,12 +317,12 @@
 </section>
 
 <section class="doc-section" id="pacing">
-  <h2>What paces a battle frame</h2>
+  <h2>Frame length</h2>
   <p>At the end of the frame the driver <code>FUN_80016B6C</code> puts the frame's cost, a count of hblanks (horizontal blanks, one per scanline), into a sixteen-entry ring and bins the ring's maximum into the next frame step: 1, 2, 3 or 4 vsyncs. The pass above then runs once with that step folded into every counter.</p>
   <p>A busy cast (many additive sheets, a full party) costs more, the step rises, and the same clip plays over fewer, longer passes. This is why a recording is compared pass for pass on the game's own clock rather than vsync for vsync. The ring, the bins and what the port does for a console's cost are on <a href="battle-internals.html#frame-step">battle internals</a>.</p>
   <p>Because the step is binned, a frame's cost matters most where it sits near the boundary between two steps. This section calls that boundary a <em>step threshold</em>.</p>
 
-  <h3>A frame runs long only on what it costs</h3>
+  <h3 id="a-frame-runs-long-only-on-what-it-costs">Frame cost</h3>
   <p>No battle routine waits on its own: no battle overlay calls <code>VSync</code> or <code>DrawSync</code>, and nothing in a battle writes the forced step or the step floor. A frame that runs past its step does so on what it costs. Three things make a frame dear.</p>
 
   <h4 id="a-voice-clips-cd-polls">A voice clip's CD polls</h4>
@@ -351,23 +351,23 @@
   <p>The backdrop costs a frame even where little of it shows: every backdrop primitive is transformed before the off-screen reject drops it and the ground grid walks its cells, about 42 hblanks the count of linked primitives does not see.</p>
   <p>A black-backdrop close-up (Final Crisis's sixth arm, Fatal Decision's) skips that work and runs step 1 on retail; the port prices the term only while the backdrop or the grid draws.</p>
 
-  <h3>How long a spoken line loads the frames</h3>
+  <h3 id="how-long-a-spoken-line-loads-the-frames">Voice lines</h3>
   <p>A monster's spoken line ends its load where the drive stops reading it. The clip player sets the read's end two and a half sectors a vsync past its start, the drive's double speed, and the stop watch pauses the drive once the head passes it.</p>
   <p>On the emulator the head runs a little behind, and twelve traced lines pause 13 vsyncs plus 1.3% of their length late, from 195 vsyncs for a 180-vsync clip to 1469 for Megaton Press's 1437.</p>
   <p>The port opens each line's load for that long, and an arm whose step 4 was the line's alone runs on its own work once the line stops: Zeto's Call Wave drops to step 3 within four vsyncs of retail, rather than holding step 4 to the end of the arm.</p>
   <p>Each monster speaks its own line: Jette's Clone plays its own 473-vsync line, not Divide's, and Koru's Thunder Needle, Blade Breath and Gigaton Press each play their own, not Ultra Charge's.</p>
 
-  <h3>A line is spent by the time the action settles</h3>
+  <h3 id="a-line-is-spent-by-the-time-the-action-settles">End of a voice line</h3>
   <p>A voice line is timed on vsyncs, and retail&rsquo;s frames under its polls run six to nine of them, so a cast&rsquo;s line has ended by the time the action settles. Of some two thousand full-party settle frames in the recordings, seventeen are loaded, in a handful of films whose line starts late in the action.</p>
   <p>The port&rsquo;s loaded frames run shorter, so the same line covers more of its passes. On enemy casts it would reach into the Done band (states <code>0x50</code> to <code>0x52</code> of the action state machine, after the strike) and pan the HP-bar settle on step 4 against retail&rsquo;s 3 or 2.</p>
   <p>The port therefore counts a line a second time on retail&rsquo;s frames, and when the action reaches the Done band the load is cut to what that count has left: a cast&rsquo;s line is spent, a line cued a few passes earlier is not. The drive itself stays busy for the line&rsquo;s own span.</p>
 
-  <h3>Frames that sit on a step threshold</h3>
+  <h3 id="frames-that-sit-on-a-step-threshold">Frames near a step threshold</h3>
   <p>Some films sit right on a threshold. Dragon Fangs drifts on one frame: the pass after the slow motion&rsquo;s lone ghost costs <code>716</code> hblanks on retail, four under step 4, and the port prices it at <code>745</code>. An otherwise retail-paced film reads <code>.950</code>, and <code>.905</code> with that one frame set to the port&rsquo;s step.</p>
   <p>What the port counts there is retail&rsquo;s. A recording that saves states inside the strike lets the retail interpreter run that very pass, and its primitive dispatcher links, culls and rejects within a few primitives of the port&rsquo;s count. The difference is the price per primitive, which no census model (a model that prices a frame from a count of what it draws) holds to four hblanks.</p>
   <p>The same reading caught one count the opt-in derived pricing had wrong: a draw-kind-4 effect node is built by one of three emitters its flag word picks, and the twelve sprite-arm sparks of Dragon Fangs cost <code>472</code> cycles each, not the ring builder&rsquo;s <code>6386</code>. Details on <a href="battle-internals.html#frame-step">battle internals</a>.</p>
 
-  <h3>Two terms the derived pricing has to carry</h3>
+  <h3 id="two-terms-the-derived-pricing-has-to-carry">Additional cost terms</h3>
   <p>Holding that pricing against the retail interpreter term by term finds two more terms that are easy to price wrong:</p>
   <ul class="bullets">
     <li><strong>The interrupts.</strong> A recorded frame runs about <code>10</code> hblanks over the interpreter's even when it crosses no vblank, and a vblank's own interrupt on top of that, so a model that charges only the vblanks reads every frame low.</li>
@@ -381,7 +381,7 @@
 </section>
 
 <section class="doc-section" id="measured">
-  <h2>How the port is held to this order</h2>
+  <h2>Verification in the port</h2>
   <ul class="bullets">
     <li><strong>The order of the tick</strong> is pinned by a counter the camera and the anim tick both touch: the close-up accumulator gains <code>8 * step</code> in the state machine's framing prologue and a clip commit zeroes it. Retail save states hold the pair of values only one ordering produces.</li>
     <li><strong>The commit sites of the anim tick</strong> run against retail's own routine in the <a href="../tooling/retail-kernel-differential.html">retail kernel differential</a>.</li>

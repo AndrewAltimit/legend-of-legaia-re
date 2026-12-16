@@ -27,7 +27,7 @@
 </section>
 
 <section class="doc-section" id="pipeline">
-  <h2>The draw pipeline: what is drawn, and how it is posed</h2>
+  <h2>Draw pipeline</h2>
   <figure class="diagram">
     <svg viewBox="0 0 880 430" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="Battle actor draw pipeline. Player battle files are assembled into party meshes and monster archive records give monster meshes; both are relocated and uploaded, then registered. Clip producers write the staged byte, which the commit installs and the animation tick advances. The draw tick runs the tint pass, the weapon trail and the after-image walk, and the draw pass hands packets to the packet wrapper.">
       <defs><marker id="bar-arrow" class="dg-arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0,0 L10,5 L0,10 z"/></marker></defs>
@@ -97,7 +97,7 @@
     </svg>
     <figcaption>Two independent chains meet at the per-actor draw tick: <em>what</em> is drawn (assembled mesh, relocated textures) and <em>how it is posed</em> (one staged clip byte, committed and ticked). Every colour effect is a pair of words the tint pass hands to the <a href="../reference/glossary.html#t-gte">GTE</a> <a href="../reference/glossary.html#t-depth-cue">depth cue</a>, so a hit flash is the actor&rsquo;s own texture pushed toward a colour, never a flat silhouette.</figcaption>
   </figure>
-  <h3 id="model-table">The model table: which object each channel draws</h3>
+  <h3 id="model-table">Model table</h3>
   <p>Retail draws a party body channel by channel: <code>FUN_80048A08</code> draws as many channels as the playing stream has parts, each with the object the render node's per-channel table (<code>*(node+0x44)+4</code>) holds. The table is the identity at registration; every anim tick the mesh-variant swap <code>FUN_8004CCD4</code> writes each attach-bone channel's default or <code>0xFF</code> variant from the entry's <code>+0xA4</code> windows (<a href="../formats/battle-data-pack-animations.html#equipment-variant-track">battle data pack</a>).</p>
   <ul class="bullets">
     <li>The port keeps the table per party seat (<code>Actor::battle_model_table</code>, kernel <code>engine-battle::battle_attach_swap</code>) and steps it with every battle pose; <code>engine-world-views::battle_draws::battle_live_drawn_objects</code> is the drawn set, folded with the after-image walk's per-ghost re-runs.</li>
@@ -113,7 +113,7 @@
 </section>
 
 <section class="doc-section" id="clips" data-doc-sub="one-staged-anim-channel-actor0x1da">
-  <h2>Every clip goes through one staged byte</h2>
+  <h2>Staged animation byte</h2>
   <p>Which clip an actor plays is a single byte, <code>actor[+0x1DA]</code>. Every producer writes it and the last writer wins; the commit <code>FUN_8004AD80</code> snaps the playing id to it.</p>
   <p>A hit reaction is therefore not a mode the actor is in - it is only the current value of the staged byte, and the next thing staged replaces it.</p>
   <div class="table-wrap">
@@ -133,7 +133,7 @@
   <h3>Flinch or knockdown</h3>
   <p>The choice is made in the damage arm: flinch only when the actor has no get-up entry <em>and</em> the damage is survivable. Every player battle file carries a get-up entry, so a party member takes the knockdown arm on any hit.</p>
 
-  <h3>When a staged clip commits</h3>
+  <h3 id="when-a-staged-clip-commits">Commit timing</h3>
   <ul class="bullets">
     <li><strong>Mid-clip, at once:</strong> commit-flag bit 0 commits at once.</li>
     <li><strong>Mid-clip, at a gate:</strong> bit 1 commits once the cursor is past the entry&rsquo;s gate frame.</li>
@@ -141,7 +141,7 @@
   </ul>
   <p>The third case sets the timing of everything chained behind a clip: a reaction&rsquo;s last pass is the pass that lands the next entry on its first keyframe, and state <code>0x20</code>&rsquo;s hold reads the idle on the following pass. A clip left staged behind itself re-commits from frame one, which is how a loop loops.</p>
 
-  <h3>One natural end is one commit</h3>
+  <h3 id="one-natural-end-is-one-commit">Natural end of a clip</h3>
   <p>A loop whose end hands over to another staged clip commits that clip once, with no re-commit of the loop beside it, so the commit&rsquo;s tail runs once too.</p>
   <p>In the strike loop that tail walks the attacker onto the edge of its reach, and the swing&rsquo;s own root step then carries it forward: a monster arriving on a locked walk strikes from the spot retail&rsquo;s recording holds.</p>
   <aside class="callout callout-trap">
@@ -152,7 +152,7 @@
   <p>A summon's flash waits on that same end. State <code>0x34</code> leaves once the caster's invoke clip has handed back to idle, so it leaves one pass after the clip runs out: sixty vsyncs on retail's film of Zenoir, and sixty in the port.</p>
   <p>The summon module's first arm opens two vsyncs sooner for it, and the side-band read's modelled seek, which is fitted against that arm, drops from nine vsyncs to seven so the two keep their distance.</p>
 
-  <h3>Each actor commits inside its own tick</h3>
+  <h3 id="each-actor-commits-inside-its-own-tick">Order of commits</h3>
   <p>The actor list ticks the battle bodies one after another in seat order, and each tick advances its clip, runs its hits and only then commits. Two things follow:</p>
   <ul class="bullets">
     <li>A Super Art&rsquo;s freeze lands on the monster before its own tick that frame.</li>
@@ -162,7 +162,7 @@
 </section>
 
 <section class="doc-section" id="ladder" data-doc-sub="the-commits-clip-tag-ladder">
-  <h2>The clip-tag ladder: what a commit stages next</h2>
+  <h2>Clip-tag ladder</h2>
   <p>Each clip entry carries a tag byte. When a clip commits, the commit routine tests the new clip's tag once and, depending on it, stages the clip that follows. A knockdown therefore brings its own get-up behind it, and a fallen party member's clips chain down to a kneel. The page calls that chain the clip-tag ladder.</p>
   <figure class="diagram">
     <svg viewBox="0 0 880 190" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="The downed-party clip chain: a hit commits the knockdown clip, tagged 4. If HP is not zero the get-up clip, tagged 5, follows and returns to idle. If HP is zero on a party seat, entry 7 follows, then entry 8, which re-commits itself with the root-motion latch raised.">
@@ -195,7 +195,7 @@
     </svg>
     <figcaption>The commit tests the <em>new</em> clip&rsquo;s tag byte once and stages whatever comes next. The downed kneel is entry 8 re-committing itself; the latch that stops its root motion is raised by entry 8&rsquo;s commit, not by the knockdown.</figcaption>
   </figure>
-  <h3>A monster's death, and a Seru's absorb</h3>
+  <h3 id="a-monsters-death-and-a-serus-absorb">Monster death and Seru absorb</h3>
   <p>A monster&rsquo;s death runs through an earlier arm of the same routine: the knockdown is held on its last frame, the spoils run, and the actor takes the capture / defeat fade.</p>
   <p>With a Seru staged for capture the monster is stood back up for the absorb:</p>
   <ol class="seq">
@@ -235,7 +235,7 @@
   </table>
   </div>
 
-  <h3 id="the-after-image-ghost-walk-fun_80049348">The after-images are two ghost copies of the mesh</h3>
+  <h3 id="the-after-image-ghost-walk-fun_80049348">After-images</h3>
   <p id="arts-presentation-slow-motion-and-after-image-ghosts">The mesh after-images behind an art are two ghost copies drawn from the actor&rsquo;s pose-history rings (<code>FUN_80049348</code>), additive, only while the ring id marks an art.</p>
   <ul class="bullets">
     <li><strong>What a ghost costs.</strong> Each ghost re-runs the body&rsquo;s whole object draw, so it costs the frame about what the body does: about <code>90</code> hblanks (horizontal blanks, the unit a frame's cost is counted in) for a party member. That puts a Super Art&rsquo;s two-ghost passes on retail&rsquo;s step 4 and its one-ghost passes on step 3 (<a href="battle-frame.html#pacing">what paces a battle frame</a>).</li>
@@ -248,7 +248,7 @@
 </section>
 
 <section class="doc-section" id="tint" data-doc-sub="how-the-tint-words-reach-the-pixel">
-  <h2>Tint and blend: every colour effect is a depth cue</h2>
+  <h2>Tint and blend</h2>
   <p>The tint pass packs the actor&rsquo;s colour lanes into the render node and the draw pass stages them as the GTE far colour and <code>IR0</code>: the tint and the blend weight of the formula below. The primitive&rsquo;s modulation colour becomes</p>
 <pre class="formula">baked + (tint - baked) * blend / 0x1000</pre>
   <p>and the GPU still multiplies the texel through it.</p>
@@ -283,7 +283,7 @@
   </table>
   </div>
 
-  <h3>Where the weapon trail lands</h3>
+  <h3 id="where-the-weapon-trail-lands">Weapon trail position</h3>
   <p>The sweep is retail&rsquo;s cursor walk: the playing clip decoded again at the live cursor and then <code>2 * record[+0x78]</code> back a step, sixteen steps at most, down to the clip&rsquo;s first keyframe. That is clip time, not frames, so the trail spans the same stretch of the swing under an art&rsquo;s slow motion and never reaches into the strike before.</p>
   <p>Each control point is then placed in three moves:</p>
   <ol class="seq">
@@ -298,7 +298,7 @@
     <p>The bands composite over the scene; retail&rsquo;s ordering-table interleave with scene depth is not reproduced.</p>
   </aside>
 
-  <h3>The move-FX layer sits under the HUD</h3>
+  <h3 id="the-move-fx-layer-sits-under-the-hud">Move-FX layer</h3>
   <p>Its buckets in the <a href="../reference/glossary.html#t-ordering-table">ordering table</a>, <code>0x18</code> and deeper, lie behind the HUD&rsquo;s <code>1</code> and <code>0</code>. Both hosts therefore composite the ribbons and afterimages under the text layer (<code>engine-screens::screen_layers</code>): the status panels and the caption draw over a ribbon, as retail&rsquo;s ordering table paints them.</p>
   <p>A Thunder Storm ribbon, for example, passes behind Noa&rsquo;s panel and the caption&rsquo;s last word rather than across them.</p>
   <p>Gala&rsquo;s Heaven&rsquo;s Drop calls the same ribbon from its clip, once a frame while the swing is in its window, anchored on the target. The anchor is the target&rsquo;s drawn point, at its body&rsquo;s height rather than on the floor, and the strip projects through the camera the previous frame drew, since the call runs before the frame loads its own. On those two rules the port&rsquo;s strip stands where retail&rsquo;s does and is built from the same number of segments, so the game&rsquo;s random stream stays in step with retail&rsquo;s through the art.</p>

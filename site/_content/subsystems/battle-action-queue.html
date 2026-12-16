@@ -20,7 +20,7 @@
 </section>
 
 <section class="doc-section" id="alphabet">
-  <h2>The queue alphabet</h2>
+  <h2>Queue bytes</h2>
   <p>For a party attack, each queue byte is one of these:</p>
   <div class="table-wrap">
   <table>
@@ -40,7 +40,7 @@
 </section>
 
 <section class="doc-section" id="art" data-doc-sub="a-tactical-art-is-an-ordinary-attack-band-action,the-retail-queue-builder-fun_801eed1c-and-super-applier-fun_801ef9e4">
-  <h2>What recognising an art does to the queue</h2>
+  <h2>Art recognition</h2>
   <p>On a match the builder does <strong>not</strong> collapse the combo into one constant. It overwrites only the <em>last</em> matched arrow with a starter, and <em>inserts</em> the art constant after it, shifting the tail right by one. Every arrow before it stays in the stream and still executes as its own swing - so a three-arrow art is two swings plus the art.</p>
   <figure class="diagram">
     <svg viewBox="0 0 880 250" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="Queue rewrite for a three-arrow art: the entered stream holds three direction bytes and a terminator. After the builder runs, the first two direction bytes are unchanged, the third is overwritten with the starter 0x19 or 0x1A, and the art constant is inserted after it, pushing the terminator one slot right.">
@@ -66,7 +66,7 @@
     <figcaption>The match against an art record compares <code>stream[i] - 0x0B</code> with the record's command bytes; the commit writes the starter over the last matched arrow and inserts <code>art_id + 0x1B</code> after it.</figcaption>
   </figure>
 
-  <h3>Hyper Arts are the exception: their arrows collapse</h3>
+  <h3 id="hyper-arts-are-the-exception-their-arrows-collapse">Hyper Arts</h3>
   <p>The builder walks the character's art records in groups, and the first four groups (the Miracle Art and the three Hyper Arts) take a separate arm. What that arm does depends on the Ra-Seru marker:</p>
   <ul class="bullets">
     <li><strong>With the marker set,</strong> a matched Hyper Art's arrows <em>do</em> collapse: the run becomes <code>0x1A</code> and the art constant, and the rest of the queue moves down behind them. Gala's Lightning Storm (Right, Right, Up, Left) reads <code>1A 1D</code>.</li>
@@ -74,7 +74,7 @@
   </ul>
   <p>The groups are counted per record group, not per constant: Noa's Hurricane Kick spans three records, so her Vulture Blade and Frost Breath are her second and third Hyper Arts.</p>
 
-  <h3>Then two trigger passes rewrite whole chains</h3>
+  <h3 id="then-two-trigger-passes-rewrite-whole-chains">Miracle and Super Arts</h3>
   <p>After the per-art commits come two trigger passes, Miracle and Super, with a clean-up step between them:</p>
   <ol class="seq">
     <li><strong>Miracle.</strong> If the input equals the character's Miracle command string, and the Ra-Seru marker is set, the whole queue is replaced with the Miracle row.</li>
@@ -85,20 +85,20 @@
 </section>
 
 <section class="doc-section" id="consume">
-  <h2>How the queue is consumed</h2>
+  <h2>Reading the queue</h2>
   <p>Two different routines read the queue&rsquo;s effects out: the state machine turns bytes into animations, and the animation turns hit events into damage.</p>
 
-  <h3>The strike loop stages one byte per swing and applies no damage</h3>
+  <h3 id="the-strike-loop-stages-one-byte-per-swing-and-applies-no-damage">Strike loop</h3>
   <p>State <code>0x1E</code> of the action state machine reads the byte at the strike cursor, post-increments the cursor by exactly one, and stages the byte as the actor's next clip. The action state machine never calls a damage kernel: the call does not appear anywhere in it.</p>
 
-  <h3>Damage is one power byte per animation hit event</h3>
+  <h3 id="damage-is-one-power-byte-per-animation-hit-event">Power bytes and hit events</h3>
   <p>The animation tick calls the hit resolver with the hit-event frame, and each call consumes exactly one power byte from the art record, indexed by the actor's own hit counter (bounded at four).</p>
   <p>So one staged art constant produces as many damage applications as its clip has hit events - the art's power list is walked by the animation, not by the stream. A Hyper or Super clip that replays its loop window re-fires its hits each cycle.</p>
   <aside class="callout">
     <p>A swing entry's first power byte is equipment-spliced, not a property of the command: the swing clips are per weapon, and the same Down swing reads different bytes on different saves.</p>
   </aside>
 
-  <h3>The total lands once</h3>
+  <h3 id="the-total-lands-once">Applying the total</h3>
   <p>Every admitted hit adds to the target's combo word and its HP-bar word; live HP is written by one arm, normally only when the strike cursor is parked and this is the clip's last listed beat. Two exceptions:</p>
   <ul class="bullets">
     <li><strong>Nothing left can connect.</strong> A look-ahead over every remaining hit of the action finds none whose height class can reach the target's size class (the limb-versus-height &ldquo;Miss&rdquo; law): the total lands now.</li>
@@ -113,13 +113,13 @@
     <p>The marks cannot be recovered from the finished queue bytes, because both starters read <code>0x1A</code>.</p>
   </aside>
 
-  <h3>Why only arts get an attack camera</h3>
+  <h3 id="why-only-arts-get-an-attack-camera">Attack camera</h3>
   <p>The clip commit ends with an unconditional copy of the staged byte into the latch byte <code>+0x1DB</code>, which is what the per-art attack camera dispatches on (<code>0x1A..=0x2D</code>). An action whose stream carries only direction swings never puts a value in that range there, so the camera is unreachable for it.</p>
   <p>The tracks themselves are on the <a href="../formats/battle-attack-camera-table.html">attack-camera table</a> page.</p>
 </section>
 
 <section class="doc-section" id="sources">
-  <h2>Where a queue comes from</h2>
+  <h2>Queue sources</h2>
   <p>The player&rsquo;s arrows are one source of three.</p>
   <ul class="bullets">
     <li><strong>The saved chain.</strong> Before the gauge opens, <code>FUN_801DA34C</code> preseeds the queue from one of the character's two saved 16-byte arts-input strings (character record <code>+0x76F</code> / <code>+0x77F</code>). The slot pick and its fallback are asymmetric: one leg prefers the first string and falls back to the second; the other reads only the second. After an arts action <code>FUN_801DA59C</code> writes the queue back, which is what the next preseed replays.</li>
