@@ -461,7 +461,10 @@ alone (`renderer/stage_links.rs`; on the page `webgl-stage-keys.js` and
 
 The cast rain's lines and Aluru's bands, screen quads already tested at their
 link, need no such rule: no stage surface hides any of them. PSX mode runs none of it, and neither does a
-frame with no effect; `LEGAIA_DIAG_NO_STAGE_LINKS` draws the frame without it, and
+frame with no effect. The page also skips the key pass on a frame where no effect
+triangle has a corner past the plane of a stage triangle it overlaps on screen
+(`reaches`): no fragment is hidden there, and most frames' only effects are ground
+shadows standing clear of the shell. `LEGAIA_DIAG_NO_STAGE_LINKS` draws the frame without it, and
 `LEGAIA_DIAG_STAGE_EFFECTS=<dir>` counts, per captured frame, the pixels it changes.
 The rule is one law on both hosts (`tests/stage_links_parity.rs`).
 
