@@ -42,7 +42,7 @@
     <li><code>FUN_8001FA88</code> loads <code>bse.dat</code>, and also the per-set <code>.dpk</code> sound pack (<code>byindex_sync_loader(param_1 + 5, &hellip;)</code>).</li>
   </ol>
   <p>So the bank is loaded at battle-scene setup and reloaded on every battle (<code>ghidra/scripts/funcs/8001fa88.txt</code>, <code>800513f0.txt</code>, <code>80046a20.txt</code>).</p>
-  <details class="disclosure"><summary>The sweep behind "exactly one caller"</summary><div class="disclosure-body">
+  <details class="disclosure"><summary>Search for other callers</summary><div class="disclosure-body">
     <p><code>find-address-word-refs.py 8001fa88 --prot</code> runs over <code>SCUS_942.54</code>, the 31 based overlay images and all 1233 PROT entries. It returns that one <code>jal</code> and no word, <code>j</code>, branch or materialisation pair.</p>
   </div></details>
 
@@ -52,13 +52,13 @@
   <table>
     <thead><tr><th>Pointer</th><th>Absolute</th><th>What it is</th><th>What its users do</th></tr></thead>
     <tbody>
-      <tr><td><code>gp+0x5B8</code></td><td><code>0x8007B8D0</code></td><td>the sound subsystem's shared <em>current-bundle</em> slot; whatever loaded last owns it</td><td><strong>read</strong> a descriptor for a cue <code>&gt;= 0x200</code> out of whatever bundle is current</td></tr>
+      <tr><td><code>gp+0x5B8</code></td><td><code>0x8007B8D0</code></td><td>the sound subsystem's shared current-bundle slot; it points at whichever bundle was loaded last</td><td><strong>read</strong> a descriptor for a cue <code>&gt;= 0x200</code> out of whatever bundle is current</td></tr>
       <tr><td><code>gp+0x678</code></td><td><code>0x8007B990</code></td><td>the session handle to <em>this</em> bank's record table</td><td><strong>write</strong> one descriptor column before enqueueing the cue</td></tr>
     </tbody>
   </table>
   </div>
-  <p><code>_DAT_8007B8D0</code> is where the bank lands, and it holds this bank only until the next field scene loads. The field asset loader repoints the slot at the scene's prescript bundle on every field load: <code>FUN_8001F7C0</code> at <code>0x8001F840..0x8001F864</code> computes <code>*(0x1F800314 + 0xD8) + 0x12800</code> and stores it to <code>0x8007B8D0</code> (<code>sw v0,-0x4730(at)</code>). The slot-machine and arena overlays do the same.</p>
-  <p>That is why the loader does not leave the address only there. Its tail (<code>0x8001FB8C..0x8001FBC0</code>) re-reads the buffer, resolves <code>base + offsets[0]</code> through the <code>+0x02</code> header word, and stores that to <code>gp+0x678</code> with <code>sw a0,0x678(gp)</code> , the only writer (<code>ghidra/scripts/funcs/8001fa88.txt</code>, <code>8001f7c0.txt</code>).</p>
+  <p><code>_DAT_8007B8D0</code> points at the bank from battle setup until the next field scene loads. The field asset loader repoints the slot at the scene's prescript bundle on every field load: <code>FUN_8001F7C0</code> at <code>0x8001F840..0x8001F864</code> computes <code>*(0x1F800314 + 0xD8) + 0x12800</code> and stores it to <code>0x8007B8D0</code> (<code>sw v0,-0x4730(at)</code>). The slot-machine and arena overlays do the same.</p>
+  <p>The loader therefore stores the address in a second place as well. Its tail (<code>0x8001FB8C..0x8001FBC0</code>) re-reads the buffer, resolves <code>base + offsets[0]</code> through the <code>+0x02</code> header word, and stores that to <code>gp+0x678</code> with <code>sw a0,0x678(gp)</code> , the only writer (<code>ghidra/scripts/funcs/8001fa88.txt</code>, <code>8001f7c0.txt</code>).</p>
   <p>Every caller of the router is battle-side, so the writer only ever runs while <code>gp[0x5B8]</code> still holds this bank, and the write and the read land on the same row. The debug sound test in overlay 0971 writes the same column through the same pointer without that guarantee.</p>
   <details class="disclosure"><summary>Every site that touches the two pointers</summary><div class="disclosure-body">
     <div class="table-wrap"><table>
@@ -119,7 +119,7 @@
     <div class="bm-cell bm-accent" style="--w:1"><span class="bm-off">+4</span><span class="bm-name">id: category</span><span class="bm-size">u8</span></div>
     <div class="bm-cell bm-pad" style="--w:3"><span class="bm-off">+5</span><span class="bm-name">unused</span><span class="bm-size">3 bytes</span></div>
   </div>
-  <p>These are the <a href="sfx-table.html">static table's</a> columns not by analogy but because <strong>one block of code decodes both tables</strong>. The drainer <code>FUN_80016B6C</code> picks the arm at <code>0x80016C24</code> (<code>slti v0,s0,0x200</code>), resolves either the static row <code>0x8006F198 + id*8</code> (<code>0x80016CA4</code>) or this bank's <code>record[id - 0x200]</code> (<code>0x80016C5C..0x80016C70</code>), and then falls into the same field reads at <code>0x80016CB0</code> onward.</p>
+  <p>These are the same columns as the static table's, because <strong>one block of code decodes both tables</strong>. The drainer <code>FUN_80016B6C</code> picks the arm at <code>0x80016C24</code> (<code>slti v0,s0,0x200</code>), resolves either the static row <code>0x8006F198 + id*8</code> (<code>0x80016CA4</code>) or this bank's <code>record[id - 0x200]</code> (<code>0x80016C5C..0x80016C70</code>), and then falls into the same field reads at <code>0x80016CB0</code> onward.</p>
   <div class="table-wrap"><table>
     <thead><tr><th>Offset</th><th>Name</th><th>Field</th><th>Load site in <code>FUN_80016B6C</code></th></tr></thead>
     <tbody>
@@ -135,7 +135,7 @@
   <p>The field names are the designer's own. They come from the runtime debug format string <code>FUN_80016B6C</code> prints off <code>+0..+4</code> at <code>0x80016C74..0x80016C98</code> - the same string the <a href="sfx-table.html">static table's page</a> records.</p>
 
   <h3 id="column-statistics">Contents of entry 888</h3>
-  <p>The disc bears the layout out.</p>
+  <p>The disc data agrees with this layout.</p>
   <div class="table-wrap"><table>
     <thead><tr><th>Column</th><th>Values across the 297 rows</th></tr></thead>
     <tbody>
@@ -150,24 +150,23 @@
 
   <aside class="callout callout-trap">
     <p class="callout-title"><code>Size of field <code>+4</code></code></p>
-    <p>The record was once read by shape as <code>[a][b][key][flags][u32 v]</code>. Those names described column behaviour, and one was wrong about the type: <code>+4</code> is a <code>u8</code> category followed by three bytes nothing reads. "Only 0 and 2 occur" is a real observation about the authored defaults, not about the field's range.</p>
+    <p><code>+4</code> is a <code>u8</code> category followed by three bytes that nothing reads. It is easily mistaken for a <code>u32</code>, because only <code>0</code> and <code>2</code> occur on the disc; those are the authored defaults, and the field can hold other values at run time. An earlier reading of the record had the shape <code>[a][b][key][flags][u32 v]</code>.</p>
   </aside>
 </section>
 
 <section class="doc-section" id="rewrite">
   <h2>Category rewrite</h2>
-  <p>The authored category column is a <em>default</em>. Before it enqueues a cue, the battle cue router <code>FUN_8004FE5C</code> writes that row's category, so <strong>a live cue's sound-bank slot is chosen by the actor that fired it</strong>, so one cue can play from a party member's bank or a monster's.</p>
-  <p>The value written is a per-actor byte, <code>*(0x801C9370[category] + 0x22C) + 0x80</code>, or the literal <code>2</code>. The router then pushes the cue id into the 4-slot ring <code>DAT_8007B6D8</code>. It has two legs, selected by the incoming id:</p>
+  <p>The category stored in the file is a default. Before it enqueues a cue, the battle cue router <code>FUN_8004FE5C</code> overwrites that row's category, so <strong>the sound-bank slot of a cue is chosen by the actor that fired it</strong>. The same cue can play from a party member's bank or from a monster's.</p>
+  <p>The value written is a per-actor byte, <code>*(0x801C9370[category] + 0x22C) + 0x80</code>, or the literal <code>2</code>. The router then pushes the cue id into the 4-slot ring <code>DAT_8007B6D8</code>. It has two branches, selected by the incoming id:</p>
   <div class="table-wrap"><table>
-    <thead><tr><th>Leg</th><th>Store</th><th>Address written</th><th>Ring id</th><th>Row</th></tr></thead>
+    <thead><tr><th>Branch</th><th>Store</th><th>Address written</th><th>Ring id</th><th>Row</th></tr></thead>
     <tbody>
       <tr><td>high (<code>id &gt;= 0x64</code>)</td><td><code>sb v1,-0x31c(v0)</code> at <code>0x8004FFEC</code></td><td><code>gp[0x678] + id*8 - 0x31C</code></td><td><code>id + 0x19C</code></td><td><code>id - 100</code></td></tr>
       <tr><td>low (<code>0x1B &lt;= id &lt; 0x48</code>, non-party)</td><td><code>sb v1,0x40c(v0)</code> at <code>0x80050084</code></td><td><code>gp[0x678] + id*8 + 0x40C</code></td><td><code>id + 0x281</code></td><td><code>id + 129</code></td></tr>
     </tbody>
   </table></div>
-  <p>Written against the ring id, both legs reduce to the same expression: <code>gp[0x678] + ring_id*8 - 0x1000 + 4</code>, which is <strong><code>record[ring_id - 0x200] + 4</code></strong> - byte <code>+4</code> of row <code>cue_id - 0x200</code>, exactly the row the drainer will resolve for that cue.</p>
-  <p>The two legs tile the table: ids <code>0x64..0xFF</code> land on rows <code>0..155</code> and ids <code>0x1B..0x47</code> on rows <code>156..200</code>.</p>
-  <p>The high leg also takes <code>id &gt;= 0x100</code> when the attacker is not a party seat (<code>category &gt;= 3</code>); the arts-voice leg claims those ids only for <code>category &lt; 3</code>. Its <code>row = id - 100</code> keeps climbing there, which is what the 297-row table leaves headroom for.</p>
+  <p>In terms of the ring id, both branches reduce to the same expression: <code>gp[0x678] + ring_id*8 - 0x1000 + 4</code>, which is <strong><code>record[ring_id - 0x200] + 4</code></strong> - byte <code>+4</code> of row <code>cue_id - 0x200</code>, the row the drainer reads for that cue. The two branches together cover rows 0 to 200: ids <code>0x64..0xFF</code> land on rows <code>0..155</code> and ids <code>0x1B..0x47</code> on rows <code>156..200</code>.</p>
+  <p>The high branch also takes <code>id &gt;= 0x100</code> when the attacker is not a party seat (<code>category &gt;= 3</code>); the arts-voice branch takes those ids only for <code>category &lt; 3</code>. There <code>row = id - 100</code> continues past 200, into the remaining rows of the 297-row table.</p>
   <h3 id="debug-sound-test">Debug sound test</h3>
   <p>The debug sound test in overlay 0971 writes the same column through the same pointer.</p>
   <ul class="bullets">
@@ -179,7 +178,7 @@
 
 <section class="doc-section" id="occupants">
   <h2>Bank users</h2>
-  <p>The <code>&gt;= 0x200</code> bank is a <em>role</em>, and this format is what fills it; which file fills it depends on the mode. Two archive entries match the format, and they are not rival readings of one asset.</p>
+  <p>The bank for ids <code>&gt;= 0x200</code> is filled by a different file in each mode, always in this format. Two archive entries match the format, and each is a separate bank:</p>
   <div class="table-wrap" id="888-vs-1195"><table>
     <thead><tr><th>Extraction entry</th><th>Extent (bytes)</th><th>Records</th><th>Role</th></tr></thead>
     <tbody>
@@ -187,25 +186,24 @@
       <tr><td>1195</td><td class="num">2048</td><td class="num">7</td><td>one scene block's prescript record 0: the same bank format, per scene</td></tr>
     </tbody>
   </table></div>
-  <p>In battle the occupant is <code>bse.dat</code>. In the field it is the scene's own <a href="../subsystems/field-ambient-fx.html#the-master-ambient-record-0---the-per-scene-sfx-descriptor-bank">prescript record 0</a>, authored per scene: the scene <code>jou</code> reserves 96 rows and fills 40, and <code>rugi</code> carries 21.</p>
+  <p>In battle the bank is <code>bse.dat</code>. In the field it is the scene's own <a href="../subsystems/field-ambient-fx.html#the-master-ambient-record-0---the-per-scene-sfx-descriptor-bank">prescript record 0</a>, authored per scene: the scene <code>jou</code> reserves 96 rows and fills 40, and <code>rugi</code> carries 21.</p>
   <h3 id="entry-1195">Entry 1195</h3>
   <p>Entry 1195 is <code>other1 + 2</code>, a <a href="scene-bundles.html#scene-event-scripts-prescript-only"><code>scene_event_scripts</code></a> prescript slot, and its whole payload is one such bank.</p>
   <ul class="bullets">
     <li>Its header is <code>[u16 count = 1][u16 offsets[0] = 4]</code> - the same four bytes a <code>[tag][body_offset]</code> header would be.</li>
     <li>Seven rows follow, then zero fill to the sector end; the last non-zero byte is at <code>0x38</code>.</li>
-    <li>Every row carries <code>id = 2</code>. One constant category is what a per-scene bank keying one variable VAB slot looks like. The town prescripts carry <code>3</code>, so the constant is per scene, not global.</li>
+    <li>Every row carries <code>id = 2</code>. A constant category is what one expects of a per-scene bank that plays from one VAB slot. The town prescripts carry <code>3</code>, so the constant is per scene, not global.</li>
   </ul>
   <p>Both entries therefore have the same format, and one bank slot can hold either.</p>
-  <p>The detector keeps matching 1195, and should: it is this record format. The class name <code>bse_bank</code> means <em>the format</em>, not <em>the file</em>; <code>bse.dat</code> is the carrier that named it.</p>
+  <p>The detector matches 1195 for that reason. The class name <code>bse_bank</code> refers to the format, which is named after <code>bse.dat</code>, the first file found in it.</p>
 </section>
 
 <section class="doc-section" id="residue">
   <h2>Bytes after the table</h2>
-  <p>Entry 888's table ends at <code>0x94C</code> (<code>4 + 297*8</code>), well before the entry does. The remaining 1,716 bytes are neither padding nor a second record family.</p>
-  <p>They are <strong>PsyQ <code>VagAtr</code> tone rows</strong> - the 32-byte per-tone attribute records of a <a href="vab.html">VAB</a> sound bank - left in the sector by whatever occupied this disc slot before <code>bse.dat</code> was written over its head. They are byte-identical to a neighbouring entry's tone table at the same file offsets, and nothing in them indexes the bank above.</p>
+  <p>Entry 888's table ends at <code>0x94C</code> (<code>4 + 297*8</code>), well before the entry does. The remaining 1,716 bytes are <strong>PsyQ <code>VagAtr</code> tone rows</strong>, the 32-byte per-tone attribute records of a VAB sound bank. They are left over from the file that occupied this part of the disc before <code>bse.dat</code> was written over its start, and are not part of the bank. They are byte-identical to a neighbouring entry's tone table at the same file offsets, and nothing in them indexes the bank above.</p>
 
   <h3 id="residue-grid">Row grid</h3>
-  <p>Every row start is <code>&equiv; 4 (mod 0x20)</code>. That is exactly where a VAB laid out from file offset 4 puts its tone table: <code>0x04</code> + <code>0x20</code> header + <code>0x800</code> program table = <code>0x824</code>. The fields land where <code>VagAtr</code> puts them:</p>
+  <p>Every row start is <code>≡ 4 (mod 0x20)</code>, which is where a VAB laid out from file offset 4 puts its tone table: <code>0x04</code> + <code>0x20</code> header + <code>0x800</code> program table = <code>0x824</code>. The fields land where <code>VagAtr</code> puts them:</p>
   <div class="table-wrap"><table>
     <thead><tr><th>Row offset</th><th><code>VagAtr</code> field</th><th>What the residue rows hold</th></tr></thead>
     <tbody>
@@ -231,7 +229,7 @@
 
   <aside class="callout callout-warn" id="entry-888-has-no-authored-terminator">
     <p class="callout-title">Terminator in entry 888</p>
-    <p>The walk stops at 297 records because the four bytes at <code>0x94C</code> are zero - and those four bytes are the first residue row's <code>vibW vibT porW porT</code>, zero on every retail tone. The stop is correct and reliable, because the field is structurally zero rather than incidentally so. It is a field of a row from another file, and no terminator was written for the bank. Entry 1195 does carry a real zero trailer.</p>
+    <p>The walk stops at 297 records because the four bytes at <code>0x94C</code> are zero. Those bytes are the <code>vibW vibT porW porT</code> fields of the first leftover row, which are zero on every retail tone, so the stop is reliable although no terminator was written for the bank. Entry 1195 has a real zero trailer.</p>
   </aside>
 </section>
 
@@ -241,7 +239,7 @@
   <ul class="bullets">
     <li><code>u16@+0x02 == 4</code>, and a small <code>u16@+0x00</code>.</li>
     <li>At least six 8-byte records whose <code>+5..+7</code> are zero.</li>
-    <li>The run ends at a record whose first four bytes are zero: an authored trailer in 1195, a foreign <code>VagAtr</code> field in 888.</li>
+    <li>The run ends at a record whose first four bytes are zero: a real trailer in 1195, the leftover <code>VagAtr</code> field in 888.</li>
   </ul>
   <p>Across the PROT corpus that matches entries 888 and 1195 and nothing else. The per-scene banks do not match, because in a scene bundle record 0 sits inside the prescript container rather than at offset 0 of the PROT entry.</p>
   <p>The zero-trailer test identifies the format. "The <code>u32</code> at <code>+4</code> is under <code>0x100</code>" is the same predicate: a category byte can never exceed <code>0xFF</code>, so that bound can only fail on a non-zero trailer.</p>

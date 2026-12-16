@@ -1,18 +1,18 @@
 # `bse.dat` - the battle sound-effect descriptor bank
 
-`bse.dat` is the **runtime half of the sound-effect descriptor table**: the
-rows that back cue ids `>= 0x200` while a battle is on screen, in exactly the
-row format the static `SCUS_942.54` table uses for ids `< 0x200`
-([`sfx-table.md`](sfx-table.md)). Detection class: `bse_bank`. Parser
+The game describes each sound effect with a small record giving the sample, the tone and the
+number of voices. Cue ids below `0x200` use a table in the executable
+([`sfx-table.md`](sfx-table.md)). Ids from `0x200` up use a bank loaded at run time. During a
+battle that bank is `bse.dat`, which uses the same record format. Detection class:
+`bse_bank`. Parser
 [`crates/container-formats/src/bse_bank.rs`](../../crates/container-formats/src/bse_bank.rs).
-Confidence: **Confirmed** (disassembly) for the identification, the header
-word, the stride, the record columns and the row-to-cue-id mapping.
+Confidence: **Confirmed** (disassembly) for the identification, the header word, the stride,
+the record columns and the row-to-cue-id mapping.
 
-Two pointers matter and they are not the same thing. `_DAT_8007B8D0`
-(`gp+0x5B8`) is the sound subsystem's shared **current-bundle** slot, which
-whatever loaded last owns; `gp+0x678` is the session handle to *this* bank's
-record table, and it is the one the battle cue router writes through - see
-[below](#the-two-pointers).
+Two pointers lead to the bank. `_DAT_8007B8D0` (`gp+0x5B8`) is the sound
+subsystem's shared **current-bundle** slot, which points at whichever bundle
+was loaded last. `gp+0x678` points at *this* bank's record table, and the
+battle cue router writes through it; see [below](#the-two-pointers).
 
 <a id="which-entry-it-is-and-when-it-loads"></a>
 
@@ -42,16 +42,15 @@ gives 88 sectors there, which would not fit; see
 
 ### Battle load
 
-`FUN_8001FA88` has exactly one caller anywhere on the disc: `jal 0x8001fa88`
-at `0x80051A3C`, inside `FUN_800513F0` - **battle init**, the routine that also
-installs the battle-form party meshes
-([`battle-data-pack.md`](battle-data-pack.md)). `FUN_800513F0` in turn is called
-once, from the battle-scene per-frame tick `FUN_80046A20` at `0x80046F74`, under
-the setup-phase gate `ctx[+0x11] == 0` (`ctx = gp[0xA0C]`), which the same block
-then increments. So the bank is loaded at **battle-scene setup** and reloaded on
-every battle.
+`FUN_8001FA88` has one caller on the disc: `jal 0x8001fa88` at `0x80051A3C`,
+inside `FUN_800513F0` - **battle init**, the routine that also installs the
+battle-form party meshes ([`battle-data-pack.md`](battle-data-pack.md)).
+`FUN_800513F0` in turn is called once, from the battle-scene per-frame tick
+`FUN_80046A20` at `0x80046F74`, under the setup-phase gate `ctx[+0x11] == 0`
+(`ctx = gp[0xA0C]`), which the same block then increments. So the bank is loaded
+at **battle-scene setup** and reloaded on every battle.
 
-So the bank is not loaded once at sound init and kept for the session.
+The bank is therefore loaded for each battle rather than once at start-up.
 `FUN_8001FA88` looks like a sound-init routine (it also loads the per-set
 `.dpk`, `byindex_sync_loader(param_1 + 5, …)`), but its caller is battle init.
 Sweeps: `find-address-word-refs.py 8001fa88 --prot` over SCUS, the 31 based
@@ -76,7 +75,7 @@ through the `+0x02` header word, and stores that to `gp+0x678` -
 `sw a0,0x678(gp)`, the one and only writer. `see ghidra/scripts/funcs/8001fa88.txt`,
 `8001f7c0.txt`.
 
-The consequence is a clean split of duties, both of them pinned:
+The two pointers have separate users:
 
 | Pointer | Absolute | Who touches it | What for |
 |---|---|---|---|
@@ -120,7 +119,7 @@ round-to-even of the offset, leaving `gp[0x678]` pointing at the record table.
 It is the identical expression `FUN_80016B6C` applies to `gp[0x5B8]`
 (`0x80016C38..0x80016C58`) and that `FUN_800252EC` / `FUN_800250D4` apply to the
 same slot - which is why the two readings of entry 1195
-[below](#888-vs-1195) are decoded by one piece of code.
+[below](#entries-888-and-1195) are decoded by one piece of code.
 
 ### Record columns
 
@@ -144,17 +143,16 @@ The field names are the designer's own, from the runtime debug format string
 `FUN_80016B6C` prints off `+0..+4` at `0x80016C74..0x80016C98` - the same string
 [`sfx-table.md`](sfx-table.md) records for the static table.
 
-The disc bears the layout out. Entry 888's 297 rows: `p` spans `0..76`, `t`
-spans `0..12`, `l` is `60..69` and equals `60 + t` in all but a handful of rows,
-`n` takes only `0x01`, `0x02`, `0x21`, `0x22` (voice count 1 or 2, with or
+The disc data agrees with this layout. Entry 888's 297 rows: `p` spans `0..76`,
+`t` spans `0..12`, `l` is `60..69` and equals `60 + t` in all but a handful of
+rows, `n` takes only `0x01`, `0x02`, `0x21`, `0x22` (voice count 1 or 2, with or
 without the sustained bit), `id` is `0` in 289 rows and `2` in 8, and `+5..7`
 are zero in all 297.
 
-This supersedes the `[a][b][key][flags][u32 v]` shape reading this page
-carried while the consumer was untraced. The names were descriptions of column
-*behaviour*, and one of them was wrong about the type: `+4` is a `u8` category
-followed by three unused bytes, not a `u32`. "Only 0 and 2 occur" was a real
-observation about the authored defaults, not about the field's range.
+`+4` is a `u8` category followed by three unused bytes. It is easily mistaken
+for a `u32`, because only `0` and `2` occur on the disc; those are the
+authored defaults, and the field can hold other values at run time. An earlier
+reading of the record had the shape `[a][b][key][flags][u32 v]`.
 
 <a id="row-index--cue-id--0x200-and-4-is-rewritten-per-cue"></a>
 
@@ -165,59 +163,57 @@ is about to enqueue, from a per-actor byte
 (`*(0x801C9370[category] + 0x22C) + 0x80`, or the literal `2`), then pushes the
 cue id into the 4-slot ring `DAT_8007B6D8`:
 
-| Leg | Site | Address written | Ring id |
+| Branch | Site | Address written | Ring id |
 |---|---|---|---|
 | high (`id >= 0x64`) | `sb v1,-0x31c(v0)` at `0x8004FFEC` | `gp[0x678] + id*8 - 0x31C` | `id + 0x19C` |
 | low (`0x1B <= id < 0x48`, non-party) | `sb v1,0x40c(v0)` at `0x80050084` | `gp[0x678] + id*8 + 0x40C` | `id + 0x281` |
 
-Both reduce to the same expression once written against the ring id: `gp[0x678]
-+ ring_id*8 - 0x1000 + 4`, i.e. **`record[ring_id - 0x200] + 4`** - byte `+4` of
-exactly the row the drainer will resolve for that cue. In row terms the high
-leg is `row = id - 100` and the low leg `row = id + 129`, so the two tile
-`id 0x64..0xFF` onto rows `0..155` and `id 0x1B..0x47` onto rows `156..200`.
-The high leg also takes `id >= 0x100` when the attacker is not a party seat
-(`category >= 3`) - the arts-voice leg claims those only for `category < 3` -
-and its `row = id - 100` keeps climbing there, which is what the 297-row table
-leaves headroom for.
+Both reduce to the same expression once written against the ring id:
+`gp[0x678] + ring_id*8 - 0x1000 + 4`, i.e. **`record[ring_id - 0x200] + 4`** -
+byte `+4` of the row the drainer reads for that cue. In row terms the high
+branch is `row = id - 100` and the low branch `row = id + 129`, so the two map
+`id 0x64..0xFF` onto rows `0..155` and `id 0x1B..0x47` onto rows `156..200`. The
+high branch also takes `id >= 0x100` when the attacker is not a party seat
+(`category >= 3`); the arts-voice branch takes those ids only for
+`category < 3`. There `row = id - 100` continues past 200, into the remaining
+rows of the 297-row table.
 
-The debug sound test in overlay 0971 confirms the mapping independently and
-without arithmetic. At `0x801CEE44..0x801CEE5C` it stores `7` at `0xDC(gp[0x678])`
+The debug sound test in overlay 0971 confirms the mapping independently. At
+`0x801CEE44..0x801CEE5C` it stores `7` at `0xDC(gp[0x678])`
 - byte `+4` of row 27 - and enqueues cue `0x21B` = `0x200 + 27`. Its other three
 arms (`0x801CEFD0`, `0x801CF048`, `0x801CF0B0`) write categories `7`, `8` and
 `2` through the `-0x31C` expression for a menu-selected id, then enqueue
 `id + 0x19C`.
 
-So the authored `id` column is a **default**, and a live cue's VAB slot is
-chosen by the actor that fired it. `see ghidra/scripts/funcs/8004fe5c.txt`,
-`80016b6c.txt`; overlay 0971 read with
-`disasm-overlay-fn.py --base 0x801CE818 --addr 0x801CEDF0`.
+The `id` column in the file is therefore a **default**, and the VAB slot of a
+cue is chosen by the actor that fired it.
+`see ghidra/scripts/funcs/8004fe5c.txt`, `80016b6c.txt`; overlay 0971 read
+with `disasm-overlay-fn.py --base 0x801CE818 --addr 0x801CEDF0`.
 
-## 888 vs 1195
+<a id="888-vs-1195"></a>
+
+## Entries 888 and 1195
 
 | Extraction | Extent | Records | Role |
 |---|---:|---:|---|
 | 888 | 4096 | 297 | `bse.dat` - the battle occupant of the `>= 0x200` bank, loaded by `FUN_8001FA88` (`0x37A`) |
 | 1195 | 2048 | 7 | one scene block's prescript record 0 - the same bank format, per scene |
 
-The two are not rival readings of one asset. The `>= 0x200` bank is a
-*role*, and the format on this page is what fills it; which file fills it
-depends on the mode. In battle that is `bse.dat`; in the field it is the
+Each entry is a separate bank. The bank for ids `>= 0x200` is filled by a different file in each
+mode, always in the format on this page. In battle that file is `bse.dat`; in the field it is the
 scene's own prescript record 0
 ([`field-ambient-fx.md`](../subsystems/field-ambient-fx.md#the-master-ambient-record-0---the-per-scene-sfx-descriptor-bank)),
 authored per scene - jou reserves 96 rows and fills 40, `rugi` carries 21.
 
 Entry 1195 is `other1 + 2`, a
-[`scene_event_scripts`](scene-bundles.md#scene_event_scripts---prescript-only)
-prescript slot, and its whole payload is one such bank: header `[u16 count = 1]
-[u16 offsets[0] = 4]` - the same four bytes a `[tag][body_offset]` header would
-be - then 7 rows, then zero fill to the sector end (the last non-zero byte is at
-`0x38`). Every row carries `id = 2` - one constant category, which is what a
-per-scene bank keying one variable VAB slot looks like (the town prescripts
+[`scene_event_scripts`](scene-bundles.md#scene_event_scripts---prescript-only) prescript slot, and
+its whole payload is one such bank: header `[u16 count = 1] [u16 offsets[0] = 4]` - the same four
+bytes a `[tag][body_offset]` header would be - then 7 rows, then zero fill to the sector end (the
+last non-zero byte is at `0x38`). Every row carries `id = 2` , a constant category, as one expects
+of a per-scene bank that plays from one VAB slot (the town prescripts
 [`field-ambient-fx.md`](../subsystems/field-ambient-fx.md#the-master-ambient-record-0---the-per-scene-sfx-descriptor-bank)
-works carry `3`; the constant is per scene, not global). That is a scene's bank,
-not a second `bse.dat`, and the earlier
-"nothing in the bytes decides it" hedge is resolved by the format being one
-format with two occupants rather than by position alone.
+works carry `3`; the constant is per scene, not global). Entry 1195 is therefore a scene's bank in
+the same format, not a second `bse.dat`.
 
 The detector keeps matching 1195, and should: it is genuinely this record
 format. What the class name `bse_bank` means is *the format*, not *the file* -
@@ -228,26 +224,26 @@ format. What the class name `bse_bank` means is *the format*, not *the file* -
 ## Bytes after the table
 
 Entry 888's table ends at `0x94C` (`4 + 297*8`) and the remaining 1,716 bytes
-are neither padding nor a second record family. They are **PsyQ `VagAtr` tone
-rows** - the 32-byte per-tone attribute records of a [VAB](vab.md) - left in
-the sector by whatever occupied this disc slot before `bse.dat` was written
-over its head.
+are **PsyQ `VagAtr` tone rows**, the 32-byte per-tone attribute records of a
+[VAB](vab.md). They are left over from the file that occupied this part of the
+disc before `bse.dat` was written over its start, and are not part of the
+bank.
 
-The grid says so before any comparison does. Every row start is `≡ 4 (mod
-0x20)`, which is exactly where a VAB laid out from file offset 4 puts its tone
-table (`0x04` + `0x20` header + `0x800` program table = `0x824`), and the
-fields land where `VagAtr` puts them: `+0x08..+0x0B` (`vibW vibT porW porT`)
-zero on every retail tone, `+0x0E..+0x0F` the builder's `b1 b2` fill,
-`+0x10`/`+0x12` the `0x80FF` / `0x5FC0` default ADSR pair, `+0x14` the program
-number stepping once per 16 rows, and `+0x18..+0x1F` the builder's
-`00C0 00C1 00C2 00C3` fill. Nothing in a row indexes the 297-row bank above it.
+The row grid identifies them. Every row start is `≡ 4 (mod 0x20)`, which is
+where a VAB laid out from file offset 4 puts its tone table (`0x04` + `0x20`
+header + `0x800` program table = `0x824`), and the fields land where `VagAtr`
+puts them: `+0x08..+0x0B` (`vibW vibT porW porT`) zero on every retail tone,
+`+0x0E..+0x0F` the builder's `b1 b2` fill, `+0x10`/`+0x12` the `0x80FF` /
+`0x5FC0` default ADSR pair, `+0x14` the program number stepping once per 16
+rows, and `+0x18..+0x1F` the builder's `00C0 00C1 00C2 00C3` fill. Nothing in a
+row indexes the 297-row bank above it.
 
-The corpus closes it. Sweeping every extracted PROT entry for the `+0x18` fill run
-finds it in 221 entries, and in every one the hit sits at a file offset
+The other entries agree. Sweeping every extracted PROT entry for the `+0x18` fill
+run finds it in 221 entries, and in every one the hit sits at a file offset
 `≡ 0x1C (mod 0x20)` - the `VagAtr[k] + 0x18` phase, with no exceptions. All but
-two of those entries are live VAB carriers. The two that are not are 888 and
-1062, and both are byte-exact copies of a neighbour's tone table at the *same*
-file offsets:
+two of those entries are live VAB carriers. The two that are not are 888 and 1062,
+and both are byte-exact copies of a neighbour's tone table at the *same* file
+offsets:
 
 | Entry | Residue | Donor | Match |
 |---|---|---|---|
@@ -263,11 +259,10 @@ PROT 0968 over 0967 in
 
 ### Terminator in entry 888
 
-`detect` stops at 297 records because the four bytes at `0x94C` are zero - and
-those four bytes are the residue row's `vibW vibT porW porT`, which is zero on
-every retail tone. The stop is correct and reliable (the field is structurally
-zero, not incidentally so), but it is a foreign row's field, not a terminator
-the bank's author wrote. Entry 1195 does carry a real zero trailer.
+`detect` stops at 297 records because the four bytes at `0x94C` are zero .
+Those bytes are the `vibW vibT porW porT` fields of the first leftover row,
+which are zero on every retail tone, so the stop is reliable although no
+terminator was written for the bank. Entry 1195 has a real zero trailer.
 
 ## Detection
 
