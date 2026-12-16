@@ -1946,6 +1946,11 @@ def opening_pass_wind(out: Path, cast: int) -> int:
     frame `145` in the RAM, `146` on three rows) holds the row's own seed word, so the
     state stands ahead of the pass's head draw and its wind alike. With the pass left on
     its horizon mist stood two units round and the film read `.9666`; taken off, `.9986`.
+
+    A state inside the pass can hold the first row's seed word and still stand ahead of
+    the head draw, when the draw lands after that row: `tunnela_mad_bird_strike`'s word
+    moves on its second row under the same counter, its RAM has not wound the pass, and
+    its mist fits the RAM's angle (`.9998` against `.9892` a unit short).
     """
     try:
         with open(out / "retail" / "meta.csv", newline="") as f:
@@ -1977,6 +1982,11 @@ def opening_pass_wind(out: Path, cast: int) -> int:
         return 0
     if ram is not None and ram_u32(ram, 0x8007B798) == rows[0][1] \
             and ram_u32(ram, 0x80009010) != rows[0][3]:
+        return 0
+    # Saved inside the pass with the row's seed word: past the head draw, or still ahead
+    # of it. The rows tell: a word that moves on under the same counter is the head draw.
+    if ram is not None and ram_u32(ram, 0x8007B798) == rows[0][1] \
+            and any(f == rows[0][1] and r != rows[0][3] for _, f, _, r in rows[1:held]):
         return 0
     return step >> 1
 
