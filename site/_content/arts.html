@@ -110,20 +110,20 @@ body.arts-live .art-card[data-art]:hover { outline: 1px solid #8C88EC; }
   <div class="breadcrumb"><a href="index.html">home</a> &middot; tactical arts</div>
   <h1>Tactical Arts</h1>
   <p class="lede">
-    Arts are the direction-input combos Vahn, Noa and Gala throw in battle: each turn you get a bar of inputs, and the right sequence turns a string of punches into a named move. This page lists every art with its inputs and AP cost, and - with your own disc image loaded - plays each one on the character's real battle model, in your browser.
+    Arts are the combos that Vahn, Noa and Gala use in battle. Each turn you enter a row of directions, and the right sequence becomes a named move. This page lists every art with its inputs and AP cost. With your own disc image loaded, it also plays each one in a battle.
   </p>
 </header>
 
 <div class="disc-bar">
   <label for="arts-file">Disc:</label>
   <input type="file" id="arts-file" accept=".bin,.DAT,.dat">
-  <span class="arts-status" id="arts-status">No disc loaded - the cards below stay a static reference until you provide a <code>.bin</code> Mode2/2352 image (or a raw <code>PROT.DAT</code>).</span>
+  <span class="arts-status" id="arts-status">No disc loaded. The cards below list every art; to play them, provide a <code>.bin</code> Mode2/2352 image (or a raw <code>PROT.DAT</code>).</span>
 </div>
 
 <section class="doc-section" id="arts-motion">
-  <h2>Watch the arts</h2>
-  <p>Pick a character below, then click any art card to watch it here, in a real battle: the character's model, the enemy, the stage, the camera, and the voice, run by the game engine on your disc. The battle opens on the character's turn with the art already starting: the battle intro and the enemy names run behind the scenes, so there is nothing to wait through. The toggle flips to the bare model, where you can orbit it and play the character's other battle clips - idle, walk, flinches, knockdown, block and the four weapon swings. An art plays once, then the character drops back to the battle idle.</p>
-  <p class="arts-legend-note arts-legend-note-dim">The model here wears the default gear. To watch the same clips on a character you have dressed - weapon in hand, every action and art in one strip - use the <a href="characters.html">characters page</a>.</p>
+  <h2>Play an art</h2>
+  <p>Pick a character below, then click an art card. The game engine plays the art in a real battle, with the enemy, the stage, the camera and the voice. The battle opens on the character's turn, without the battle intro. Switch to <em>Model only</em> to orbit the model and play the other battle clips: idle, walk, flinches, knockdown, block and the four weapon swings. An art plays once, and then the character returns to the battle idle.</p>
+  <p class="arts-legend-note arts-legend-note-dim">The model here wears the default gear. The <a href="characters.html">characters page</a> plays the same clips on a character in any gear.</p>
   <div class="arts-stage stage-root" id="arts-stage" hidden data-view="scene">
     <div class="arts-controls">
       <span><span class="stage-toggle-label">View</span>
@@ -176,58 +176,64 @@ body.arts-live .art-card[data-art]:hover { outline: 1px solid #8C88EC; }
         <svg class="ar-icon"><use href="#ar-dn-y"/></svg>
         <svg class="ar-icon"><use href="#ar-lt-y"/></svg>
         <svg class="ar-icon"><use href="#ar-rt-y"/></svg>
-        <span><strong>Yellow</strong> = trigger input (the finisher that lands the art)</span>
+        <span>Yellow: the trigger, the last input of the art</span>
       </div>
       <div class="arts-legend-row">
         <svg class="ar-icon"><use href="#ar-up-p"/></svg>
         <svg class="ar-icon"><use href="#ar-dn-p"/></svg>
         <svg class="ar-icon"><use href="#ar-lt-p"/></svg>
         <svg class="ar-icon"><use href="#ar-rt-p"/></svg>
-        <span><strong>Purple</strong> = setup input (queued combo step)</span>
+        <span>Purple: an input before the trigger</span>
       </div>
     </div>
   </div>
   <ul>
-    <li><strong>Arrows</strong> are the inputs, left to right. Up and Down are the high and low attacks, Left and Right are the two arm attacks. Regular arts light only the trigger yellow; Hyper, Super and Miracle arts light every input, the way the game's own arts list does.</li>
-    <li><strong>AP</strong> is what the art costs from the arts gauge. A Super Art has no cost of its own - the number shown is what the chain of arts that triggers it pays. The Miracle Art is always 99.</li>
-    <li><strong>Noa is left-handed</strong>, so her arm inputs mirror Vahn's and Gala's: same move, mirrored direction.</li>
-    <li>Arts can overlap inside one input bar: the game matches the longest art whose inputs fit, then keeps going from its trigger - so a long bar can land two or three arts in a row.</li>
+    <li>The arrows are the inputs, from left to right. Up and Down are the high and low attacks, and Left and Right are the two arm attacks. On a Regular art only the trigger is yellow. On Hyper, Super and Miracle arts every input is, as in the game's own arts list.</li>
+    <li>AP is what the art costs from the arts gauge. A Super Art has no cost of its own, so its card shows the total cost of the arts that trigger it. A Miracle Art always costs 99.</li>
+    <li>Noa is left-handed, so her arm inputs are mirrored from Vahn's and Gala's.</li>
+    <li>Arts can overlap in one row of inputs. The game finds the longest art that fits, then continues from its trigger, so a long row can give two or three arts.</li>
   </ul>
 </section>
 
 <section class="doc-section" id="kinds">
-  <h2>The four kinds of art</h2>
+  <h2>Kinds of art</h2>
   <table>
     <thead><tr><th>Kind</th><th>How you get it</th><th>What it is</th></tr></thead>
     <tbody>
-      <tr><td><strong>Regular</strong></td><td>Learned by trying inputs in battle</td><td>Short combos; the AP cost grows with the number of inputs</td></tr>
-      <tr><td><strong>Hyper</strong></td><td>Taught by the Fire / Wind / Thunder Books; the string does nothing until the book is read</td><td>Longer pre-set combos, entered as one chain; they play a fanfare instead of a voice shout</td></tr>
-      <tr><td><strong>Super</strong></td><td>No unlock of its own: it is there once every art in its chain is learned</td><td>Fires automatically when the right chain of arts is entered in one bar; the chain pays the AP</td></tr>
-      <tr><td><strong>Miracle</strong></td><td>One per character, from the Ra-Seru</td><td>The most powerful unique animation, at a fixed 99 AP</td></tr>
+      <tr><td>Regular</td><td>Learned by trying inputs in battle</td><td>Short combos; the AP cost grows with the number of inputs</td></tr>
+      <tr><td>Hyper</td><td>Taught by the Fire, Wind and Thunder Books. The inputs do nothing until the book is read</td><td>Longer combos, entered as one chain. They play a fanfare instead of a shout</td></tr>
+      <tr><td>Super</td><td>Available once every art in its chain is learned</td><td>Starts by itself when the right arts are entered in one row. Those arts pay the AP</td></tr>
+      <tr><td>Miracle</td><td>One per character, from the Ra-Seru</td><td>The character's most powerful art, at a fixed 99 AP</td></tr>
     </tbody>
   </table>
 </section>
 
 <details class="about-data">
-  <summary>About this data &mdash; where the animations and voices come from, the .glb export</summary>
+  <summary>About this data: animations, voices and the .glb export</summary>
   <div class="about-body">
   <h3>Playback</h3>
-  <p>
-    With a disc loaded, every art card plays that art in a real battle, run by the game engine, with the character, the enemy, the stage, the camera and the voice. The Model only view shows the same art on the bare battle model, posed from the on-disc keyframes at the game's own pace: an art commits with the battle's clock slowed to half (regular arts) or a quarter (Hyper, Super and Miracle), which is what lines the swing up with its shout. The voice shout rides along as in retail: each shout is a CD-XA channel from the character's own voice bank (Vahn <code>XA2.XA</code>, Noa <code>XA4.XA</code>, Gala <code>XA6.XA</code>). Retail rolls a random channel from the art's candidate pool each time; this page plays the channel a live instrumented battle was captured firing for that art where one is pinned, else a fixed member of the same pool.
-  </p>
-  <p>
-    <strong>Hyper Arts play no shout in retail</strong> - each fires a stereo fanfare from the character's fanfare bank (Vahn <code>XA1.XA</code>, Noa <code>XA3.XA</code>, Gala <code>XA5.XA</code>), coin-flipped between the art's own pair of channels; Super and Miracle Arts open with the same bank's generic fanfare. Every per-art channel was verified against a live instrumented battle.
-  </p>
-  <p>
-    Retail also draws a tinted after-image trail behind the character (Vahn <span style="color:#e0524a">red</span>, Noa <span style="color:#2f9e44">green</span>, Gala <span style="color:#5a7ae8">blue</span>). It starts off here for a clean view; tick the box to switch it on.
-  </p>
-  <h3>The .glb export</h3>
-  <p>
-    The <strong>.glb</strong> button bakes the selected character's assembled battle model with its <em>entire</em> battle-animation set as named glTF animations - the action bank (Idle, Walk / Approach, the flinches, Knockdown, Get Up, Ready / Recover / Defeat, Block), the four direction-command weapon swings, and every art - ready for Blender or three.js. Retail has no separate <em>run</em> clip: Walk / Approach is the battle locomotion. Nothing is uploaded; the disc never leaves your machine.
-  </p>
+    <p>
+      An art card plays the art in a battle run by the game engine. <em>Model only</em> poses the battle model from the keyframes on the disc. It runs at the game's pace: the battle clock slows to half for a Regular art, and to a quarter for Hyper, Super and Miracle arts, which keeps the swing in time with the shout.
+    </p>
+    <h3 id="voices">Voices</h3>
+    <p>
+      Each shout is a CD-XA channel in the character's voice bank (Vahn <code>XA2.XA</code>, Noa <code>XA4.XA</code>, Gala <code>XA6.XA</code>). The game picks one at random from the art's set each time. This page always plays the same one: the channel recorded for that art in a live battle where there is one, or else a fixed member of the set.
+    </p>
+    <p>
+      Hyper Arts have no shout. Each plays one of two stereo fanfares, chosen at random, from the character's fanfare bank (Vahn <code>XA1.XA</code>, Noa <code>XA3.XA</code>, Gala <code>XA5.XA</code>). Super and Miracle Arts open with the same bank's general fanfare. Every channel assigned to an art was checked against a live battle.
+    </p>
+    <h3 id="trail">After-image trail</h3>
+    <p>
+      The game draws a tinted after-image behind the character (Vahn <span style="color:#e0524a">red</span>, Noa <span style="color:#2f9e44">green</span>, Gala <span style="color:#5a7ae8">blue</span>). <em>Model only</em> leaves it off until you tick the box.
+    </p>
 
-<section class="doc-section" id="related">
-  <h3>Under the hood</h3>
+    <h3>The .glb export</h3>
+    <p>
+      The <em>.glb</em> button saves the character's battle model with all of its battle animations as named glTF animations, for Blender or three.js: the action bank (Idle, Walk / Approach, the flinches, Knockdown, Get Up, Ready / Recover / Defeat, Block), the four weapon swings and every art. The game has no separate run clip in battle; it uses Walk / Approach.
+    </p>
+
+  <section class="doc-section" id="related">
+  <h3>Related</h3>
   <div class="see-also">
     <span class="see-also-label">Reference</span>
     <a href="formats/art-data.html">Art-data format</a>
