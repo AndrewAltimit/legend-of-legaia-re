@@ -4,44 +4,43 @@ Part of [cast modules](../cast-module.md): the cue dispatcher every module calls
 
 <a id="the-casts-own-cd-xa-voice"></a>
 
-Near its head every module calls the cue dispatcher `FUN_8004FCC8` (a few
-reach the battle sound funnel `FUN_8004FE5C`) with a **literal** id in `$a0`.
-That id selects the `XA*.XA` file, the sector-filter channel and the read
-span the CD-XA clip starter `FUN_8003D53C` runs with. Nothing about the caster
-enters the choice.
+Every cast module starts one CD-XA voice clip near its head. It calls the cue dispatcher `FUN_8004FCC8` (a few reach the battle sound funnel `FUN_8004FE5C`) with a literal id in `$a0`. The id selects the `XA*.XA` file, the sector-filter channel and the read span that the CD-XA clip starter `FUN_8003D53C` runs with. The caster does not affect the choice, except where a module picks its id by caster ([below](#modules-with-more-than-one-cue)).
 
-The call sits on one arm of the phase byte `ctx[+0x279]`, after the arm that seeks
-(`FUN_8003EAE4`) and the poll of the drive (`FUN_8003F2B8(1)`): arm `3` in PROT 0903..0905,
-`4` in 0906..0908, `2` in most of the rest and `0` in the capture band from 0935
-(`module_head_cue_arm` walks each tick's dispatch). The poll holds the arm for as long as the drive
-takes over the seek and the one the battle's seek-ahead selector issued before it, which the port runs
-on a drive model ([the drive holds a summon's voice](../audio/pcm-drive.md#the-drive-holds-a-summons-voice)). So a cast
-is heard well after it arms: PROT 0904's call comes `119` vsyncs into arm 2, PROT 0927's `3`. PROT 0926's
-call is outside its tick, and raises at the arming seam.
+## When the cue is raised
 
-PROT 0905 (Vera) seeks on its seek arm's way out, not at its head. Arm 2 (`0x801F6DA4`)
-drains its countdown and waits on `ctx[+0x276]` before the `jal 0x8003EAE4`, so the seek
-goes out on the pass that leaves the arm and arm 3's `FUN_8003F2B8(1)` returns busy on its
-first pass (`World::module_seek_on_arm_exit`). Issued at the arm's head, the seek was long
-done when arm 3 came round thirty passes on, and the poll arm ran one frame where the
-`0x83` recording runs two: one frame-driver `rand()` short for the rest of the cast.
+The call sits on one arm of the phase byte `ctx[+0x279]`, after the arm that seeks (`FUN_8003EAE4`) and the poll of the drive (`FUN_8003F2B8(1)`): arm `3` in PROT 0903..0905, `4` in 0906..0908, `2` in most of the rest and `0` in the capture band from 0935 (`module_head_cue_arm` walks each tick's dispatch).
 
-A multi-spell module's bodies make their own calls (`body_head_cue`), and some pick the line from who
-is casting or which branch arm 0 takes (`forked_head_cue`, `latch_forked_head_cue`): Call Wave's `0x150`
-against Big Wave's `0x151`, Terio Punch's charge `0x159` against its punch `0x15A`, Glare is Zora's line or everyone's (`0x801F6ACC`), PROT 0947 forks on Neo
-Windhash, PROT 0961 and 0962 on the formation's first monster, Terror Scream on three monster-id bands
-with no line outside them (`0x801F7758..0x801F77B8`), and the Rogue strikes on their element. PROT 0944's
-fork on the victim's HP (`0x801F6B20..0x801F6B38`) is not carried.
+The poll holds the arm for as long as the drive takes over the seek and the one the battle's seek-ahead selector issued before it. The port runs both on a drive model ([the drive holds a summon's voice](../audio/pcm-drive.md#the-drive-holds-a-summons-voice)). A cast is therefore heard well after it arms: PROT 0904's call comes `119` vsyncs into arm 2, PROT 0927's `3`. PROT 0926's call is outside its tick, and raises at the arming seam.
 
-Glare also sounds its landing, and that is not a voice. Arm 2 of PROT 0940's `0x3C` body counts out at
+**Vera's seek.** PROT 0905 seeks on its seek arm's way out, not at its head. Arm 2 (`0x801F6DA4`) drains its countdown and waits on `ctx[+0x276]` before the `jal 0x8003EAE4`, so the seek goes out on the pass that leaves the arm, and arm 3's `FUN_8003F2B8(1)` returns busy on its first pass (`World::module_seek_on_arm_exit`). The `0x83` recording runs the poll arm two frames. Issued at the arm's head, the seek would be done thirty passes before arm 3, the poll arm would run one frame, and the rest of the cast would be one frame-driver `rand()` short.
+
+### Modules with more than one cue
+
+A multi-spell module's bodies make their own calls (`body_head_cue`), and some pick the line by caster or by the branch arm 0 takes (`forked_head_cue`, `latch_forked_head_cue`):
+
+| Module | Choice |
+|---|---|
+| PROT 0946 | Call Wave's `0x150`, Big Wave's `0x151` |
+| PROT 0953 Terio Punch | the charge `0x159`, the punch `0x15A` |
+| PROT 0940 Glare | Zora's line or everyone's (`0x801F6ACC`) |
+| PROT 0947 | Neo Windhash has its own |
+| PROT 0961, 0962 | by the formation's first monster |
+| PROT 0955 Terror Scream | by three monster-id bands, with no line outside them (`0x801F7758..0x801F77B8`) |
+| PROT 0964, the Rogue strikes | by element |
+
+PROT 0944's choice on the victim's HP (`0x801F6B20..0x801F6B38`) is not carried.
+
+### Glare's landing cue
+
+Glare also sounds its landing, with an SFX and not a voice. Arm 2 of PROT 0940's `0x3C` body counts out at
 `0x801F6F30`, tests Stone, and on a landing calls `FUN_8004FE5C(0xF4, ctx[+0x13])` (`0x15B` for Zora,
 `0x801F7018`, ring id `0x290`) ahead of the guard tests; then it steps to arm 3. The port folds the status-only
 cast on that pass (`World::fold_glare_on_its_arm`) rather than at the band's closing seam, right after the
 module tick that counted arm 2 out. The roll is that tick's draw (`jal 0x80056798` at `0x801F6F9C`), the
 second of the pass after the frame driver's: `battle_korb2_medusa_glare_mid_cast`'s recording steps the seed
-twice across it. Folded at the head of the next pass instead, the roll would take that pass's word and miss, and the
-landing cue never play (cue `0.000`); on `--retail-steps --rand-track` it lands as retail's does, cue
-`1.000`, film `.903`, arm 3 `.973`. Grade `disassembly` + `capture`.
+twice across it. Folded at the head of the next pass, the roll would take that pass's word and miss, and the landing cue would never play (cue `0.000`). On `--retail-steps --rand-track` it lands as retail's does, cue `1.000`, film `.903`, arm 3 `.973`. Grade `disassembly` + `capture`.
+
+### The character-voice dispatcher
 
 The cast-audio dispatcher `FUN_801F3990` emits a different, character-split
 band (`char_kind * 0x10 + 0xF8..0xFC`, plus `0x20C..0x20E` on the enemy leg).
@@ -71,11 +70,11 @@ no range check. The table's real extent is `0x110` entries (ASCII text begins
 at index `0x110`; cast ids run to `0x20F`, index `0x10F`). A reader that stops
 at `0x40` entries covers the menu / jingle band only.
 
-The decline gates mean a cue can resolve and still play nothing. The battle
+A cue can therefore resolve and still play nothing. The battle
 sound funnel `FUN_8004FE5C` runs the same pair on its voice leg
 (`0x8004FE84..0x8004FEA4`).
 
-- `ctx[+0x276]` is the **side-band applier stage**: the per-turn
+- `ctx[+0x276]` is the [side-band applier stage](#the-side-band-token): the per-turn
   `summon.dat` / `readef.DAT` streaming phase byte that `FUN_801DABA4` seeds
   to `1` every turn and `FUN_801F12D0` steps back to `0`
   ([`summon-readef.md`](../../formats/summon-readef.md)). No CD-XA clip starts
@@ -115,7 +114,7 @@ head cue; every head cue is `>= 0x130`.
 Two live casts confirm the chain: Vera (`0905`) started
 `FUN_8003D53C(6, 1, 568)` and Gimard (`0903`) `FUN_8003D53C(6, 4, 686)`.
 
-**Two modules pick their take at random.** `0936` and `0937` call the BIOS RNG
+**Random takes.** `0936` and `0937` pick one of two takes at random. They call the BIOS RNG
 (`jal 0x80056798`), reduce it to `v0 % 2`, and add it to a base:
 `addiu a0, v0, 0x1b0` in `0936` and `addiu a0, v0, 0x1b2` in `0937`. Hyper
 Crush speaks on `XA23.XA` channel 0 or 1 and Hyper Lightning on channel 2 or
@@ -125,7 +124,7 @@ Crush speaks on `XA23.XA` channel 0 or 1 and Hyper Lightning on channel 2 or
 
 <a id="the-side-band-token"></a>
 
-The summon invoke `0x32` seeds the applier stage `ctx[+0x276] = 1` with the
+The side-band token is the applier stage byte `ctx[+0x276]`, which stays non-zero while the battle streams creature data from the disc. Summon modules wait for it to clear before they install their creature. The summon invoke `0x32` seeds the applier stage `ctx[+0x276] = 1` with the
 base slot `ctx[+0x277]`, and `FUN_801F12D0` walks it: odd stages request a
 slot of `summon.dat` (`FUN_80055B4C`), even stages wait for the transfer SM
 `FUN_801F17F8` to land it (`ctx[+0x26B]` back to `0`) and upload it. It
@@ -135,52 +134,35 @@ PCSX-Redux capture of each read (the cast-sequence probe's `c276` column)
 runs about `30` vsyncs a slot: Mule's four-slot seed drops `119` vsyncs
 after `0x32` stores it, a two-slot turn seed `62`.
 
-The applier runs behind the action SM, so the stage it drops is down from the **next** pass on.
-That pass finds it down in a module's seek arm and blocks inside `CdlSetloc`, having made the frame
-driver's `rand()` once. PCSX-Redux recordings of `0x9D` (step `1`, vsync `458`) and of `0x9A`,
-`0x9C` and `0xA0` (step `2`, vsync `459`) read the same law. On the battle frame cadence the port
-walks a summon's seed on passes and drops the stage at a pass's end
-(`World::close_sideband_summon_pass`); dropped inside a pass, the arm ran one pass too many and
-the stream stood a word ahead for the rest of the cast. Run on a recording's own passes, the law
-(issue a pass after the request, `26` vsyncs to the poll that finds the slot, the drop a pass later)
-names the recorded pass on all `29` Seru films.
+### When the stage drops
 
-The law's read is the drive's. On Mednafen's, and the console timing a player runs on, a slot behind
-another takes `19.0` vsyncs and the first seeks in from the cast's module
-([data reads](../../tooling/emulator-timing.md#data-reads)), so a slot costs `26` vsyncs at step `2` and `30` at
-step `3`: `nighto_summon_mid_cast` and `theeder_summon_mid_cast` read both, frame-stepped. Priced on PCSX-Redux's
-`25.6`, the stage dropped `9` to `15` vsyncs past the module's arm 1 where retail drops it `-1` to `9` past it
-(Orb, Theeder, Nighto, Swordie); on the seeking drive it drops `-1` to `5` past. What is left is the frame step under
-the flash `0x34` ([open thread](../../reference/open-rev-eng-threads.md#a-summons-opening-on-mednafen)): the port prices it off a
-flat full-party row where Mednafen's flash frames fall from `371` to `149` (Theeder) and `202` to `86` (Nighto);
-priced on the census instead on a console's timing (the default; `LEGAIA_BATTLE_SUMMON_OPENING_CENSUS=0` restores the row), Nighto's and Swordie's run Mednafen's steps.
-A state saved past the stage keeps the drop in its pacer ring, as the `700` of the pass blocked in `CdlSetloc`, and
-the ring with the band's word names every pass since the band opened: the opening pass drains nothing, each later one
-its step, and the pass behind the hold runs at `4` ([the hold's frame](../battle-stage-camera.md)).
-`zenoir_summon_mid_cast` spent its `23` vsyncs as `1 + 2 + 2 + 2`, `4`, `4 x 3`, `nova` its `25` as `3 x 1`, `4`, `6 x 3` and
-`mushura` its `22` as `1 + 2`, `4`, `5 x 3`.
-A turn pick's two slots from a voice file take `70` vsyncs the same way (`party_battle_gobu_gobu`), and the
-port takes them so with the load pauses kept; with them skipped it keeps PCSX-Redux's `64`.
+The applier runs behind the action SM, so modules see the stage down from the next pass on. That pass finds it down in a module's seek arm and blocks inside `CdlSetloc`, having made the frame driver's `rand()` once. PCSX-Redux recordings of `0x9D` (step `1`, vsync `458`) and of `0x9A`, `0x9C` and `0xA0` (step `2`, vsync `459`) agree.
 
-A pass drains by the frame before's measure and lasts as long as its own work, so one whose work runs
-over `263` hblanks on a step of `1` takes two vsyncs. A port pass spans its step, so the read's clock
-counts the difference (`BattleState::late_vsyncs`, off the census's price). Over `5378` recorded
-passes under a read every pass the rule names ran late; the `20` late ones it misses are frames whose
-cost word is saturated, and one other. Under a Seru cast's read it fires once, on `0x9C`. A turn's
-seed keeps the plain count.
+On the battle frame cadence the port advances a summon's seed on passes and drops the stage at a pass's end (`World::close_sideband_summon_pass`). Dropped inside a pass, the arm would run one pass too many and the stream would be a word ahead for the rest of the cast. The rule is: a read is issued a pass after the request, takes `26` vsyncs to the poll that finds the slot, and drops a pass later. Run on a recording's own passes, it names the recorded pass on all `29` Seru films.
 
-Mule's arm 1 pushes its anchor ahead of the stage test, and arm 0's one-frame cut lands in the camera
-walker behind the arm's first pass, over that pass's push (`ModuleCamState::land_mule_cut`): the `0x9B` recording's anchor reads `0` with the band timer
-at `119` and `-4` at `118`. The pass that leaves pushes for its whole step.
+### Read time per slot
 
-Off that cadence the engine's side-band is resident, so it keeps the byte up for that CD
-time alone (`SIDEBAND_SLOT_READ_VSYNCS` a slot, `World::tick_sideband_token`)
-and then drops it. While it is up, a module arm that polls it holds (Horn's
-arm 2, Mule's arm 1; `cast_module_camera::sideband_wait_arm`), the `0x35`
-band word is clamped at `1`, and the Done band's `0x51` exit waits. A
-capture replay standing on a poll arm holds it there as well
-(`PhaseGate::sideband_wait`). The per-turn `readef` seed `FUN_801DABA4`
-makes is not modelled: the engine's turn opens with the byte down.
+The read time is the drive's. On Mednafen's drive, and the console timing a player runs on, a slot behind another takes `19.0` vsyncs and the first seeks in from the cast's module ([data reads](../../tooling/emulator-timing.md#data-reads)). A slot therefore costs `26` vsyncs at step `2` and `30` at step `3`; `nighto_summon_mid_cast` and `theeder_summon_mid_cast`, frame-stepped, show both.
+
+Retail drops the stage `-1` to `9` vsyncs past the module's arm 1 (Orb, Theeder, Nighto, Swordie). The port drops it `-1` to `5` past on the seeking drive, and would drop it `9` to `15` past on PCSX-Redux's `25.6` a slot.
+
+The remaining difference is the frame step under the flash `0x34` ([open thread](../../reference/open-rev-eng-threads.md#a-summons-opening-on-mednafen)). The port prices it off a flat full-party row, where Mednafen's flash frames fall from `371` to `149` (Theeder) and `202` to `86` (Nighto). Priced on the census on a console's timing (the default; `LEGAIA_BATTLE_SUMMON_OPENING_CENSUS=0` restores the row), Nighto's and Swordie's run Mednafen's steps.
+
+**Turn picks.** A turn pick's two slots from a voice file take `70` vsyncs the same way (`party_battle_gobu_gobu`), and the port takes them so with the load pauses kept. With them skipped it keeps PCSX-Redux's `64`.
+
+### States saved during the read
+
+A state saved past the stage keeps the drop in its pacer ring, as the `700` of the pass blocked in `CdlSetloc`. The ring with the band's word names every pass since the band opened: the opening pass drains nothing, each later one its step, and the pass behind the hold runs at `4` ([the hold's frame](../battle-stage-camera.md)). `zenoir_summon_mid_cast` spent its `23` vsyncs as `1 + 2 + 2 + 2`, `4`, `4 x 3`, `nova` its `25` as `3 x 1`, `4`, `6 x 3` and `mushura` its `22` as `1 + 2`, `4`, `5 x 3`.
+
+### Passes that run late
+
+A pass drains by the frame before's measure and lasts as long as its own work, so one whose work runs over `263` hblanks on a step of `1` takes two vsyncs. A port pass spans its step, so the read's clock counts the difference (`BattleState::late_vsyncs`, off the census's price). Over `5378` recorded passes under a read, every pass the rule names ran late. The `20` late ones it misses are frames whose cost word is saturated, and one other. Under a Seru cast's read it fires once, on `0x9C`. A turn's seed keeps the plain count.
+
+### What waits on the stage
+
+Off the battle frame cadence the engine's side-band is resident, so it keeps the byte up for that CD time alone (`SIDEBAND_SLOT_READ_VSYNCS` a slot, `World::tick_sideband_token`) and then drops it. While it is up, a module arm that polls it holds (Horn's arm 2, Mule's arm 1; `cast_module_camera::sideband_wait_arm`), the `0x35` band word is clamped at `1`, and the Done band's `0x51` exit waits. A capture replay on a poll arm holds it there as well (`PhaseGate::sideband_wait`). The per-turn `readef` seed `FUN_801DABA4` makes is not modelled: the engine's turn opens with the byte down.
+
+Mule's arm 1 pushes its anchor ahead of the stage test, and arm 0's one-frame cut lands in the camera walker behind the arm's first pass, over that pass's push (`ModuleCamState::land_mule_cut`). The `0x9B` recording's anchor reads `0` with the band timer at `119` and `-4` at `118`. The pass that leaves pushes for its whole step.
 
 ## Per-module cue census
 
@@ -188,8 +170,8 @@ The **head** cue of each image: the first dispatcher call inside the image's
 own `content_bytes`, never its inherited tail. Several modules raise further
 cues later (`0955` has six sites, `0962` four, `0941` seven counting the
 funnel); those are per-phase beds. `0925` and `0926` share a cue because
-`0926` is the null-stager sibling of `0925`. Two single-body modules fork their
-arm 0 on the caster's latch ahead of the call, and the scan reads the branch laid
+`0926` is the null-stager sibling of `0925`. Two single-body modules branch
+on the caster's latch ahead of the call, and the scan reads the branch laid
 out first: PROT 0946's is Big Wave's, while Call Wave calls `0x150` (`XA11.XA`
 channel `0`, `0x801F6CF4`), and PROT 0953's is the punch, while the charge calls
 `0x159` (`0x801F6E5C`). The port resolves both branches (`forked_head_cue`,
